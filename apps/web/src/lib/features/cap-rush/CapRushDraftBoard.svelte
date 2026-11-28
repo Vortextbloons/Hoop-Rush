@@ -22,10 +22,10 @@
   import {
     capRushSpinOutcomeRows,
     capRushSpinPurchaseLabel,
-    formatMillions,
     initialsOf,
     variantLabel,
   } from './cap-rush-presentation.ts';
+  import { formatMillions } from '#lib/format.js';
   import PageShell from '#lib/components/ui/PageShell.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';

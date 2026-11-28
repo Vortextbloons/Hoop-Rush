@@ -21,7 +21,7 @@
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
   import StatTile from '#lib/components/ui/StatTile.svelte';
-  import { formatMillions } from '#lib/features/cap-rush/cap-rush-presentation.js';
+  import { formatMillions } from '#lib/format.js';
   import FullCourtDefensiveMatchupsPanel from './FullCourtDefensiveMatchupsPanel.svelte';
   import FullCourtFilmRoomPanel from './FullCourtFilmRoomPanel.svelte';
   import FullCourtFrontOfficePanel from './FullCourtFrontOfficePanel.svelte';

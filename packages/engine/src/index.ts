@@ -441,6 +441,7 @@ export {
 export {
   createFullCourtSeasonCheckpoint,
   lockFullCourtRegularSeason,
+  assembleFullCourtSlot,
   simulateFullCourtAiGames,
   simulateFullCourtSeasonSlot,
   simulateFullCourtUserSlot,

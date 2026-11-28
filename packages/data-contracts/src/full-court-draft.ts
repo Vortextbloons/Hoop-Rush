@@ -7,7 +7,7 @@ import {
   capRushCatalogSourceSchema,
 } from './cap-rush-versions.ts';
 import { capRushSourcePlayerSchema } from './cap-rush-draft.ts';
-export const FULL_COURT_DRAFT_SCHEMA_VERSION = 1;
+export const FULL_COURT_DRAFT_SCHEMA_VERSION = 2;
 export const FULL_COURT_MONEY_VERSION = 'full-court-money-v1';
 export const FULL_COURT_POOL_VERSION = 'full-court-pool-v1';
 export const FULL_COURT_OPPONENT_VERSION = 'full-court-opponents-v2';
@@ -51,9 +51,10 @@ export type FullCourtMoneyConfig = z.infer<typeof fullCourtMoneyConfigSchema>;
 
 // Provisional Phase 1 tuning, measured against the packaged catalog's cheapest version of
 // each real player: a twelve-player budget build (~$65M) stays under the cap line, a
-// twelve-player depth build (~$172M) lands between the cap line and the first apron, and a
-// deeper competitive build (~$232M) needs more than the hard limit. Aprons stay derived from
-// the cap line so retuning one number keeps every tier consistent.
+// twelve-player depth build (~$172M) sits just above the cap line, an eight-player
+// competitive build (~$232M) clears the first apron and edges past the hard limit, and a
+// star-heavy build needs more than the hard limit. Aprons stay derived from the cap line so
+// retuning one number keeps every tier consistent.
 export const FULL_COURT_CAP_LINE_DOLLARS = 165_000_000;
 export const FULL_COURT_FIRST_APRON_DOLLARS = Math.round(FULL_COURT_CAP_LINE_DOLLARS * 1.2);
 export const FULL_COURT_HARD_LIMIT_DOLLARS = Math.round(FULL_COURT_CAP_LINE_DOLLARS * 1.4);

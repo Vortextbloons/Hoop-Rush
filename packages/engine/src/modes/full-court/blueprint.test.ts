@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import {
+  FULL_COURT_BLUEPRINT_SCHEMA_VERSION,
   FULL_COURT_DEFAULT_TACTICS,
   fullCourtBlueprintSchema,
   playerIdSchema,
@@ -51,7 +52,7 @@ function makeBlueprint(
   hierarchy?: FullCourtBlueprint['hierarchy'],
 ): FullCourtBlueprint {
   return fullCourtBlueprintSchema.parse({
-    schemaVersion: 1,
+    schemaVersion: FULL_COURT_BLUEPRINT_SCHEMA_VERSION,
     name,
     tactics: { ...FULL_COURT_DEFAULT_TACTICS, pace: 'fast' },
     ...(hierarchy === undefined ? {} : { hierarchy }),
@@ -144,7 +145,7 @@ describe('Full Court portable blueprint scoring roles', () => {
     const assignedRoles = { primaryPlayerId: 'p1', floorGeneralPlayerId: 'p1' };
     const hierarchy = buildFullCourtBlueprintHierarchy({ hierarchy: assignedRoles, roster });
     const blueprint = fullCourtBlueprintSchema.parse({
-      schemaVersion: 1,
+      schemaVersion: FULL_COURT_BLUEPRINT_SCHEMA_VERSION,
       name: 'Scoring playmaker',
       tactics: FULL_COURT_DEFAULT_TACTICS,
       hierarchy,

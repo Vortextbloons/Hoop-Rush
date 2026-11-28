@@ -3,7 +3,7 @@ import { NBA_REGULAR_SEASON_GAMES_PER_TEAM, NBA_TEAM_COUNT } from './nba-league-
 import { fullCourtTeamHealthSchema } from './full-court-health.ts';
 import { idSchema, seedSchema } from './ids.ts';
 
-export const FULL_COURT_SEASON_SAVE_SCHEMA_VERSION = 1;
+export const FULL_COURT_SEASON_SAVE_SCHEMA_VERSION = 2;
 
 /**
  * Perk charges that depend on games already played. The checkpoint is the owner
@@ -203,9 +203,21 @@ export const fullCourtPlayerGameStatsSchema = z.object({
 });
 export type FullCourtPlayerGameStats = z.infer<typeof fullCourtPlayerGameStatsSchema>;
 
+const fullCourtPlayerGameStatsSideSchema = z
+  .array(fullCourtPlayerGameStatsSchema)
+  .superRefine((lines, context) => {
+    const ids = new Set<string>();
+    for (const line of lines) {
+      if (ids.has(line.playerId)) {
+        context.addIssue({ code: 'custom', message: `player ${line.playerId} appears twice` });
+      }
+      ids.add(line.playerId);
+    }
+  });
+
 export const fullCourtGamePlayerStatsSchema = z.object({
-  home: z.array(fullCourtPlayerGameStatsSchema),
-  away: z.array(fullCourtPlayerGameStatsSchema),
+  home: fullCourtPlayerGameStatsSideSchema,
+  away: fullCourtPlayerGameStatsSideSchema,
 });
 export type FullCourtGamePlayerStats = z.infer<typeof fullCourtGamePlayerStatsSchema>;
 
@@ -265,6 +277,18 @@ const playedScoreSchema = z
       }
     }
     for (const side of ['home', 'away'] as const) {
+      const playerStats = score.playerStats?.[side];
+      if (playerStats !== undefined) {
+        const teamPoints = side === 'home' ? score.homePoints : score.awayPoints;
+        const statPoints = playerStats.reduce((total, line) => total + line.points, 0);
+        if (statPoints !== teamPoints) {
+          context.addIssue({
+            code: 'custom',
+            path: ['playerStats', side],
+            message: 'Player points must sum to the team score',
+          });
+        }
+      }
       const benchPoints = score.benchPoints?.[side];
       if (benchPoints === undefined) continue;
       const teamPoints = side === 'home' ? score.homePoints : score.awayPoints;

@@ -7,8 +7,8 @@
     bucketLabel,
     capStatusClass,
     capStatusLabel,
-    formatMillions,
   } from '#lib/features/cap-rush/cap-rush-presentation.js';
+  import { formatMillions } from '#lib/format.js';
   import type { FullCourtArt } from './full-court-art.js';
   import type { FullCourtCatalogRow } from './full-court-draft-presentation.js';
   import FullCourtPortrait from './FullCourtPortrait.svelte';

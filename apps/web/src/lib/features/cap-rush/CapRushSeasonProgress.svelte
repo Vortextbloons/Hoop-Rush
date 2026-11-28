@@ -15,19 +15,23 @@
   import { capRushPlayerSeasonLines } from '@hoop-rush/engine';
   import PlayerFace from '#lib/components/PlayerFace.svelte';
   import GameScoreboard from '#lib/components/GameScoreboard.svelte';
+  import PlayerStatsSection from '#lib/components/basketball/PlayerStatsSection.svelte';
+  import PlayerStatsTable from '#lib/components/PlayerStatsTable.svelte';
+  import type { PlayerStatColumn, PlayerStatsTotals } from '#lib/components/player-stats-table.js';
   import ScheduleGrid from '#lib/components/screens/ScheduleGrid.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import type { ScheduleCell } from '#lib/components/ui/types.js';
-  import { trueShootingPct, usagePct, usagePossessions } from '#lib/format.js';
-  import type { CapRushArt } from './cap-rush-art.ts';
   import {
     formatAverage,
     formatMillions,
     formatShootingPercentage,
-    initialsOf,
     recordLabel,
-    variantLabel,
-  } from './cap-rush-presentation.ts';
+    trueShootingPct,
+    usagePct,
+    usagePossessions,
+  } from '#lib/format.js';
+  import type { CapRushArt } from './cap-rush-art.ts';
+  import { initialsOf, variantLabel } from './cap-rush-presentation.ts';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
@@ -92,6 +96,100 @@
       totalOf(slotLines, 'turnovers'),
     ),
   );
+  const seasonColumns: readonly PlayerStatColumn<CapRushPlayerSeasonLine>[] = [
+    { key: 'points', label: 'Pts', value: (line) => formatAverage(line.points, line.gamesPlayed) },
+    {
+      key: 'rebounds',
+      label: 'Reb',
+      value: (line) => formatAverage(line.rebounds, line.gamesPlayed),
+    },
+    {
+      key: 'assists',
+      label: 'Ast',
+      value: (line) => formatAverage(line.assists, line.gamesPlayed),
+    },
+    { key: 'steals', label: 'Stl', value: (line) => formatAverage(line.steals, line.gamesPlayed) },
+    { key: 'blocks', label: 'Blk', value: (line) => formatAverage(line.blocks, line.gamesPlayed) },
+    {
+      key: 'turnovers',
+      label: 'TO',
+      value: (line) => formatAverage(line.turnovers, line.gamesPlayed),
+    },
+    {
+      key: 'fieldGoalPct',
+      label: 'FG%',
+      value: (line) => formatShootingPercentage(line.fieldGoalsMade, line.fieldGoalsAttempted),
+    },
+    {
+      key: 'freeThrowPct',
+      label: 'FT%',
+      value: (line) => formatShootingPercentage(line.freeThrowsMade, line.freeThrowsAttempted),
+    },
+    {
+      key: 'threePct',
+      label: '3P%',
+      value: (line) => formatShootingPercentage(line.threesMade, line.threesAttempted),
+    },
+    {
+      key: 'trueShooting',
+      label: 'TS%',
+      value: (line) =>
+        trueShootingPct(line.points, line.fieldGoalsAttempted, line.freeThrowsAttempted),
+    },
+    {
+      key: 'usage',
+      label: 'USG%',
+      value: (line) =>
+        usagePct(
+          usagePossessions(line.fieldGoalsAttempted, line.freeThrowsAttempted, line.turnovers),
+          teamUsagePossessions,
+        ),
+    },
+  ];
+  const seasonTotals = $derived.by((): PlayerStatsTotals<CapRushPlayerSeasonLine> => ({
+    label: 'Season totals',
+    value: (column) => {
+      switch (column.key) {
+        case 'points':
+          return totalOf(slotLines, 'points');
+        case 'rebounds':
+          return totalOf(slotLines, 'rebounds');
+        case 'assists':
+          return totalOf(slotLines, 'assists');
+        case 'steals':
+          return totalOf(slotLines, 'steals');
+        case 'blocks':
+          return totalOf(slotLines, 'blocks');
+        case 'turnovers':
+          return totalOf(slotLines, 'turnovers');
+        case 'fieldGoalPct':
+          return formatShootingPercentage(
+            totalOf(slotLines, 'fieldGoalsMade'),
+            totalOf(slotLines, 'fieldGoalsAttempted'),
+          );
+        case 'freeThrowPct':
+          return formatShootingPercentage(
+            totalOf(slotLines, 'freeThrowsMade'),
+            totalOf(slotLines, 'freeThrowsAttempted'),
+          );
+        case 'threePct':
+          return formatShootingPercentage(
+            totalOf(slotLines, 'threesMade'),
+            totalOf(slotLines, 'threesAttempted'),
+          );
+        case 'trueShooting':
+          return trueShootingPct(
+            totalOf(slotLines, 'points'),
+            totalOf(slotLines, 'fieldGoalsAttempted'),
+            totalOf(slotLines, 'freeThrowsAttempted'),
+          );
+        case 'usage':
+          return usagePct(teamUsagePossessions, teamUsagePossessions);
+        default:
+          return '—';
+      }
+    },
+  }));
   const selectedGame = $derived(
     selectedGameNumber === null ? null : (gamesByNumber.get(selectedGameNumber) ?? null),
   );
@@ -163,6 +261,34 @@
 
   function participantKindLabel(kind: HavocParticipantLine['kind']): string {
     return kind === 'starter' ? 'Starter' : kind === 'replacement' ? 'Replacement' : 'Clone';
+  }
+
+  function boxColumns(teamUsage: number): readonly PlayerStatColumn<HavocParticipantLine>[] {
+    return [
+      { key: 'minutes', label: 'Min', value: (line) => line.minutes },
+      { key: 'points', label: 'Pts', value: (line) => line.points, cellClass: 'font-bold' },
+      { key: 'rebounds', label: 'Reb', value: (line) => line.rebounds.total },
+      { key: 'assists', label: 'Ast', value: (line) => line.assists },
+      { key: 'steals', label: 'Stl', value: (line) => line.steals },
+      { key: 'blocks', label: 'Blk', value: (line) => line.blocks },
+      { key: 'turnovers', label: 'TO', value: (line) => line.turnovers },
+      { key: 'fouls', label: 'PF', value: (line) => line.fouls },
+      {
+        key: 'trueShooting',
+        label: 'TS%',
+        value: (line) =>
+          trueShootingPct(line.points, line.fieldGoals.attempted, line.freeThrows.attempted),
+      },
+      {
+        key: 'usage',
+        label: 'USG%',
+        value: (line) =>
+          usagePct(
+            usagePossessions(line.fieldGoals.attempted, line.freeThrows.attempted, line.turnovers),
+            teamUsage,
+          ),
+      },
+    ];
   }
 
   function teamIdentityOf(team: HavocTeamResult) {
@@ -366,66 +492,23 @@
                 >
               </div>
               <div class="mt-2 overflow-x-auto">
-                <table class="ui-stats-table text-[11px]">
-                  <caption class="sr-only">Box score for {team.displayName}</caption>
-                  <thead>
-                    <tr
-                      class="border-b border-border/70 font-mono text-[9px] tracking-[0.08em] text-muted-foreground uppercase"
-                    >
-                      <th scope="col" class="px-1.5 py-1 text-left font-medium">Player</th>
-                      <th scope="col" class="px-1.5 py-1 text-right font-medium">Min</th>
-                      <th scope="col" class="px-1.5 py-1 text-right font-medium">Pts</th>
-                      <th scope="col" class="px-1.5 py-1 text-right font-medium">Reb</th>
-                      <th scope="col" class="px-1.5 py-1 text-right font-medium">Ast</th>
-                      <th scope="col" class="px-1.5 py-1 text-right font-medium">Stl</th>
-                      <th scope="col" class="px-1.5 py-1 text-right font-medium">Blk</th>
-                      <th scope="col" class="px-1.5 py-1 text-right font-medium">TO</th>
-                      <th scope="col" class="px-1.5 py-1 text-right font-medium">PF</th>
-                      <th scope="col" class="px-1.5 py-1 text-right font-medium">TS%</th>
-                      <th scope="col" class="px-1.5 py-1 text-right font-medium">USG%</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {#each team.participants as line (line.instanceId)}
-                      <tr class="border-b border-border/40">
-                        <th
-                          scope="row"
-                          class="max-w-40 truncate px-1.5 py-1 text-left font-semibold"
-                        >
-                          {line.displayName}
-                          <span class="ml-1 font-mono text-[9px] font-normal text-muted-foreground">
-                            {line.slot} · {participantKindLabel(line.kind)}
-                          </span>
-                        </th>
-                        <td class="px-1.5 py-1 text-right font-mono">{line.minutes}</td>
-                        <td class="px-1.5 py-1 text-right font-mono font-bold">{line.points}</td>
-                        <td class="px-1.5 py-1 text-right font-mono">{line.rebounds.total}</td>
-                        <td class="px-1.5 py-1 text-right font-mono">{line.assists}</td>
-                        <td class="px-1.5 py-1 text-right font-mono">{line.steals}</td>
-                        <td class="px-1.5 py-1 text-right font-mono">{line.blocks}</td>
-                        <td class="px-1.5 py-1 text-right font-mono">{line.turnovers}</td>
-                        <td class="px-1.5 py-1 text-right font-mono">{line.fouls}</td>
-                        <td class="px-1.5 py-1 text-right font-mono"
-                          >{trueShootingPct(
-                            line.points,
-                            line.fieldGoals.attempted,
-                            line.freeThrows.attempted,
-                          )}</td
-                        >
-                        <td class="px-1.5 py-1 text-right font-mono"
-                          >{usagePct(
-                            usagePossessions(
-                              line.fieldGoals.attempted,
-                              line.freeThrows.attempted,
-                              line.turnovers,
-                            ),
-                            teamUsage,
-                          )}</td
-                        >
-                      </tr>
-                    {/each}
-                  </tbody>
-                </table>
+                <PlayerStatsTable
+                  columns={boxColumns(teamUsage)}
+                  rows={team.participants}
+                  rowKey={(line) => line.instanceId}
+                  caption={`Box score for ${team.displayName}`}
+                  tableClass="text-[11px]"
+                  statCellClass="font-mono"
+                >
+                  {#snippet identity(line)}
+                    <span class="min-w-0">
+                      <span class="block max-w-40 truncate font-semibold">{line.displayName}</span>
+                      <span class="font-mono text-[9px] font-normal text-muted-foreground">
+                        {line.slot} · {participantKindLabel(line.kind)}
+                      </span>
+                    </span>
+                  {/snippet}
+                </PlayerStatsTable>
               </div>
             </div>
           {/each}
@@ -434,178 +517,68 @@
     </Panel>
   {/if}
 
-  <Panel as="section" padding="md" aria-label="Season player totals and averages">
-    <SectionHeading title="Season averages" level={3} size="sm">
-      {#snippet actions()}
-        <p class="ui-micro">
-          {#if boxScoresComplete}
-            {storedGames.length} stored {storedGames.length === 1 ? 'game' : 'games'}
-          {:else if hasBoxScores}
-            {storedGames.length} of {played} box scores
+  <PlayerStatsSection
+    title="Season averages"
+    ariaLabel="Season player totals and averages"
+    description={hasBoxScores && !boxScoresComplete
+      ? `Only the ${storedGames.length} box scores accepted in this session are loaded, so the totals below cover those games rather than the full ${played}-game season.`
+      : null}
+    rows={hasBoxScores ? slotLines : null}
+    columns={seasonColumns}
+    rowKey={(line) => line.slot}
+    totalsRow={seasonTotals}
+    playerLabel="Slot"
+    caption="Cap Rush season totals and averages for the five signed slots"
+    tableClass="text-[11px]"
+    statCellClass="font-mono"
+    stickyIdentity
+  >
+    {#snippet actions()}
+      <p class="ui-micro">
+        {#if boxScoresComplete}
+          {storedGames.length} stored {storedGames.length === 1 ? 'game' : 'games'}
+        {:else if hasBoxScores}
+          {storedGames.length} of {played} box scores
+        {:else}
+          No stored box scores
+        {/if}
+      </p>
+    {/snippet}
+    {#snippet identity(line)}
+      {@const pick = picksBySlot.get(line.slot) ?? null}
+      {@const face = art !== null && pick !== null ? art.faceFor(pick.card.source) : null}
+      <span class="flex min-w-0 items-center gap-2">
+        <span class="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[9px] font-bold"
+          >{line.slot}</span
+        >
+        {#if art !== null}
+          {#if face !== null}
+            <PlayerFace
+              player={face}
+              manifest={art.manifest}
+              size="sm"
+              fallbackInitials={initialsOf(line.displayName)}
+            />
           {:else}
-            No stored box scores
+            <span
+              class="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-surface-3 font-display text-xs font-extrabold text-muted-foreground"
+              aria-hidden="true">{initialsOf(line.displayName)}</span
+            >
           {/if}
-        </p>
-      {/snippet}
-    </SectionHeading>
-
-    {#if !hasBoxScores}
-      <p class="mt-2 text-xs leading-relaxed text-muted-foreground">
+        {/if}
+        <span class="min-w-0">
+          <span class="block truncate text-xs font-bold">{line.displayName}</span>
+          <span class="font-mono text-[9px] text-muted-foreground uppercase">
+            {formatMillions(line.salaryDollars)}
+          </span>
+        </span>
+      </span>
+    {/snippet}
+    {#snippet empty()}
+      <p class="text-xs leading-relaxed text-muted-foreground">
         Season player totals need the stored box scores from this run. They appear as games are
         played and accepted in this session.
       </p>
-    {:else if !boxScoresComplete}
-      <p class="mt-2 text-xs leading-relaxed text-muted-foreground">
-        Only the {storedGames.length} box scores accepted in this session are loaded, so the totals below
-        cover those games rather than the full {played}-game season.
-      </p>
-    {/if}
-    {#if hasBoxScores}
-      <div class="mt-3 overflow-x-auto">
-        <table class="ui-stats-table text-[11px]">
-          <caption class="sr-only">
-            Cap Rush season totals and averages for the five signed slots
-          </caption>
-          <thead>
-            <tr
-              class="border-b border-border/70 font-mono text-[9px] tracking-[0.08em] text-muted-foreground uppercase"
-            >
-              <th scope="col" class="px-2 py-1 text-left font-medium">Slot</th>
-              <th scope="col" class="px-2 py-1 text-right font-medium">Pts</th>
-              <th scope="col" class="px-2 py-1 text-right font-medium">Reb</th>
-              <th scope="col" class="px-2 py-1 text-right font-medium">Ast</th>
-              <th scope="col" class="px-2 py-1 text-right font-medium">Stl</th>
-              <th scope="col" class="px-2 py-1 text-right font-medium">Blk</th>
-              <th scope="col" class="px-2 py-1 text-right font-medium">TO</th>
-              <th scope="col" class="px-2 py-1 text-right font-medium">FG%</th>
-              <th scope="col" class="px-2 py-1 text-right font-medium">FT%</th>
-              <th scope="col" class="px-2 py-1 text-right font-medium">3P%</th>
-              <th scope="col" class="px-2 py-1 text-right font-medium">TS%</th>
-              <th scope="col" class="px-2 py-1 text-right font-medium">USG%</th>
-            </tr>
-          </thead>
-          <tbody>
-            {#each slotLines as line (line.slot)}
-              {@const pick = picksBySlot.get(line.slot) ?? null}
-              {@const face = art !== null && pick !== null ? art.faceFor(pick.card.source) : null}
-              <tr class="border-b border-border/40">
-                <th scope="row" class="px-2 py-1.5 text-left font-semibold">
-                  <span class="flex min-w-0 items-center gap-2">
-                    <span
-                      class="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[9px] font-bold"
-                      >{line.slot}</span
-                    >
-                    {#if art !== null}
-                      {#if face !== null}
-                        <PlayerFace
-                          player={face}
-                          manifest={art.manifest}
-                          size="sm"
-                          fallbackInitials={initialsOf(line.displayName)}
-                        />
-                      {:else}
-                        <span
-                          class="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-surface-3 font-display text-xs font-extrabold text-muted-foreground"
-                          aria-hidden="true">{initialsOf(line.displayName)}</span
-                        >
-                      {/if}
-                    {/if}
-                    <span class="min-w-0">
-                      <span class="block truncate text-xs font-bold">{line.displayName}</span>
-                      <span class="font-mono text-[9px] text-muted-foreground uppercase">
-                        {formatMillions(line.salaryDollars)}
-                      </span>
-                    </span>
-                  </span>
-                </th>
-                <td class="px-2 py-1.5 text-right font-mono font-bold">
-                  {formatAverage(line.points, line.gamesPlayed)}
-                </td>
-                <td class="px-2 py-1.5 text-right font-mono">
-                  {formatAverage(line.rebounds, line.gamesPlayed)}
-                </td>
-                <td class="px-2 py-1.5 text-right font-mono">
-                  {formatAverage(line.assists, line.gamesPlayed)}
-                </td>
-                <td class="px-2 py-1.5 text-right font-mono">
-                  {formatAverage(line.steals, line.gamesPlayed)}
-                </td>
-                <td class="px-2 py-1.5 text-right font-mono">
-                  {formatAverage(line.blocks, line.gamesPlayed)}
-                </td>
-                <td class="px-2 py-1.5 text-right font-mono">
-                  {formatAverage(line.turnovers, line.gamesPlayed)}
-                </td>
-                <td class="px-2 py-1.5 text-right font-mono"
-                  >{formatShootingPercentage(line.fieldGoalsMade, line.fieldGoalsAttempted)}</td
-                >
-                <td class="px-2 py-1.5 text-right font-mono"
-                  >{formatShootingPercentage(line.freeThrowsMade, line.freeThrowsAttempted)}</td
-                >
-                <td class="px-2 py-1.5 text-right font-mono"
-                  >{formatShootingPercentage(line.threesMade, line.threesAttempted)}</td
-                >
-                <td class="px-2 py-1.5 text-right font-mono"
-                  >{trueShootingPct(
-                    line.points,
-                    line.fieldGoalsAttempted,
-                    line.freeThrowsAttempted,
-                  )}</td
-                >
-                <td class="px-2 py-1.5 text-right font-mono"
-                  >{usagePct(
-                    usagePossessions(
-                      line.fieldGoalsAttempted,
-                      line.freeThrowsAttempted,
-                      line.turnovers,
-                    ),
-                    teamUsagePossessions,
-                  )}</td
-                >
-              </tr>
-            {/each}
-          </tbody>
-          <tfoot>
-            <tr class="font-semibold">
-              <th scope="row" class="px-2 py-1.5 text-left">Season totals</th>
-              <td class="px-2 py-1.5 text-right font-mono">{totalOf(slotLines, 'points')}</td>
-              <td class="px-2 py-1.5 text-right font-mono">{totalOf(slotLines, 'rebounds')}</td>
-              <td class="px-2 py-1.5 text-right font-mono">{totalOf(slotLines, 'assists')}</td>
-              <td class="px-2 py-1.5 text-right font-mono">{totalOf(slotLines, 'steals')}</td>
-              <td class="px-2 py-1.5 text-right font-mono">{totalOf(slotLines, 'blocks')}</td>
-              <td class="px-2 py-1.5 text-right font-mono">{totalOf(slotLines, 'turnovers')}</td>
-              <td class="px-2 py-1.5 text-right font-mono"
-                >{formatShootingPercentage(
-                  totalOf(slotLines, 'fieldGoalsMade'),
-                  totalOf(slotLines, 'fieldGoalsAttempted'),
-                )}</td
-              >
-              <td class="px-2 py-1.5 text-right font-mono"
-                >{formatShootingPercentage(
-                  totalOf(slotLines, 'freeThrowsMade'),
-                  totalOf(slotLines, 'freeThrowsAttempted'),
-                )}</td
-              >
-              <td class="px-2 py-1.5 text-right font-mono"
-                >{formatShootingPercentage(
-                  totalOf(slotLines, 'threesMade'),
-                  totalOf(slotLines, 'threesAttempted'),
-                )}</td
-              >
-              <td class="px-2 py-1.5 text-right font-mono"
-                >{trueShootingPct(
-                  totalOf(slotLines, 'points'),
-                  totalOf(slotLines, 'fieldGoalsAttempted'),
-                  totalOf(slotLines, 'freeThrowsAttempted'),
-                )}</td
-              >
-              <td class="px-2 py-1.5 text-right font-mono"
-                >{usagePct(teamUsagePossessions, teamUsagePossessions)}</td
-              >
-            </tr>
-          </tfoot>
-        </table>
-      </div>
-    {/if}
-  </Panel>
+    {/snippet}
+  </PlayerStatsSection>
 </div>

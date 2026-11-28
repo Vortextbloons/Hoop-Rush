@@ -35,6 +35,7 @@
   import FullCourtGameMomentsStrip from './FullCourtGameMomentsStrip.svelte';
   import FullCourtPortrait from './FullCourtPortrait.svelte';
   import FullCourtPlayerScoutSheet from './FullCourtPlayerScoutSheet.svelte';
+  import { fullCourtGameProfileStats } from './full-court-scout-profile.ts';
   import type { FullCourtArt } from './full-court-art.ts';
   import {
     fullCourtBestLineup,
@@ -67,7 +68,15 @@
 
   let scoutPlayerId = $state<string | null>(null);
   let boxOpen = $state(false);
-  const canOpenProfile = $derived(draft !== null && index !== null);
+  const canOpenProfile = $derived(index !== null);
+  const scoutStats = $derived.by(() => {
+    if (scoutPlayerId === null) return null;
+    for (const team of [game.result.home, game.result.away]) {
+      const line = team.players.find((player) => player.playerId === scoutPlayerId);
+      if (line !== undefined) return fullCourtGameProfileStats(line);
+    }
+    return null;
+  });
 
   function injuryExitLabel(injury: { inGame?: boolean; period?: number }): string {
     if (injury.inGame !== true || injury.period === undefined) return '';
@@ -150,6 +159,21 @@
   }));
   const paused = $derived(playback.paused);
   const speed = playback.speed;
+
+  // Reading a profile should not advance the tape underneath the dialog. Hold
+  // the play state the reader had and give it back when the sheet closes.
+  let resumePlayback = $state<boolean | null>(null);
+  $effect(() => {
+    if (scoutPlayerId !== null) {
+      if (resumePlayback === null) {
+        resumePlayback = !playback.paused;
+        playback.pause();
+      }
+      return;
+    }
+    if (resumePlayback === true) playback.resume();
+    resumePlayback = null;
+  });
 
   const fold = $derived(fullCourtLiveBoxFold(game));
   const liveBox = $derived(fold.linesAt(cursor));
@@ -251,24 +275,24 @@
         detail: rowDetail(line, team, onCourt[teamSide]),
       })),
     });
-    const userPanel = build(userTeam, userSide, 'home', userBox, 'You', userScore);
+    const select = canOpenProfile
+      ? (row: FullCourtPanelRow) => {
+          scoutPlayerId = row.playerId;
+        }
+      : null;
     return [
+      { ...build(userTeam, userSide, 'home', userBox, 'You', userScore), onselect: select },
       {
-        ...userPanel,
-        onselect: canOpenProfile
-          ? (row) => {
-              scoutPlayerId = row.playerId;
-            }
-          : null,
+        ...build(
+          game.result[homeIsUser ? 'away' : 'home'],
+          homeIsUser ? 'away' : 'home',
+          'away',
+          opponentBox,
+          'Opponent',
+          opponentScore,
+        ),
+        onselect: select,
       },
-      build(
-        game.result[homeIsUser ? 'away' : 'home'],
-        homeIsUser ? 'away' : 'home',
-        'away',
-        opponentBox,
-        'Opponent',
-        opponentScore,
-      ),
     ];
   });
 
@@ -688,14 +712,14 @@
               {columns}
               rows={team.players}
               rowKey={(player) => player.playerId}
-              onrowselected={isUserTeam && canOpenProfile
+              onrowselected={canOpenProfile
                 ? (player) => {
                     scoutPlayerId = player.playerId;
                   }
                 : null}
             >
               {#snippet identity(player)}
-                {#if isUserTeam && canOpenProfile}
+                {#if canOpenProfile}
                   <button
                     type="button"
                     class="ui-stats-player min-h-10 border-0 bg-transparent p-0 text-left outline-none hover:text-accent focus-visible:ring-2 focus-visible:ring-ring"
@@ -708,7 +732,9 @@
                   >
                     <FullCourtPortrait {player} {art} size="sm" />
                     <span class="ui-stats-player-text">
-                      <span class="ui-stats-player-name text-primary">{player.displayName}</span>
+                      <span class="ui-stats-player-name {isUserTeam ? 'text-primary' : ''}"
+                        >{player.displayName}</span
+                      >
                     </span>
                     <ArrowUpRight size={12} aria-hidden="true" class="text-muted-foreground" />
                   </button>
@@ -736,12 +762,13 @@
   />
 </div>
 
-{#if canOpenProfile && draft !== null && index !== null}
+{#if canOpenProfile && index !== null}
   <FullCourtPlayerScoutSheet
     {draft}
     {index}
     {art}
     playerId={scoutPlayerId}
+    stats={scoutStats}
     onOpenChange={(open) => {
       if (!open) scoutPlayerId = null;
     }}

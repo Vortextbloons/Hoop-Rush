@@ -3,18 +3,17 @@ import {
   NBA_TEAM_COUNT,
   FULL_COURT_HEALTH_VERSION,
   FULL_COURT_SEASON_SAVE_SCHEMA_VERSION,
+  HAVOC_SEED_DERIVATION_VERSION,
+  HAVOC_SEED_ROOT,
   canonicalJson,
   fullCourtSeasonCheckpointSchema,
   fullCourtSeasonScoreSchema,
   fullCourtHealthProfileSetSchema,
   seasonDigestHex,
   seedSchema,
-  type FullCourtCoachingRule,
-  type FullCourtDefensiveMatchups,
-  type FullCourtOffensiveHierarchy,
   type FullCourtSeasonCheckpoint,
   type FullCourtSeasonScore,
-  type FullCourtTactics,
+  type FullCourtSeasonSlotOptions as FullCourtSeasonSlotOptionsContract,
   type FullCourtHealthProfileSet,
   type Seed,
 } from '@hoop-rush/data-contracts';
@@ -42,7 +41,7 @@ import {
   fullCourtSeasonIndexOf,
   type FullCourtRegularSeason,
 } from './regular-season.ts';
-import { FULL_COURT_ROTATION_VERSION, type FullCourtRotationPlanInput } from './rotation.ts';
+import { FULL_COURT_ROTATION_VERSION } from './rotation.ts';
 import { fullCourtScoreOutcome } from './score.ts';
 
 export interface FullCourtSeasonLock {
@@ -51,21 +50,7 @@ export interface FullCourtSeasonLock {
   readonly injuryProfiles?: FullCourtHealthProfileSet;
 }
 
-export interface FullCourtSeasonSlotOptions {
-  readonly rotation?: FullCourtRotationPlanInput;
-  readonly tactics?: FullCourtTactics;
-  /** Ordered conditional rules applied to the user team's game only. */
-  readonly rules?: readonly FullCourtCoachingRule[];
-  /** Per-player offensive hierarchy applied to the user team's game only. */
-  readonly hierarchy?: FullCourtOffensiveHierarchy;
-  /** Per-fixture defensive matchup assignments applied only when opponent and game match. */
-  readonly defensiveMatchups?: FullCourtDefensiveMatchups;
-  readonly restingPlayerIds?: readonly string[];
-  readonly acceptForfeit?: boolean;
-  readonly record?: boolean;
-  /** Run perks projected onto this fixture's user game. */
-  readonly perkEffects?: FullCourtPerkEffects;
-}
+export type FullCourtSeasonSlotOptions = FullCourtSeasonSlotOptionsContract;
 
 type ResolvedGame = Exclude<FullCourtGameHealthOutcome, { kind: 'rest-conflict' }>;
 
@@ -142,6 +127,8 @@ export function lockFullCourtRegularSeason(
         engineVersion: ENGINE_VERSION,
         rotationVersion: FULL_COURT_ROTATION_VERSION,
         seedVersion: FULL_COURT_SEED_VERSION,
+        seedDerivationVersion: HAVOC_SEED_DERIVATION_VERSION,
+        seedRoot: HAVOC_SEED_ROOT,
         opponentPlanning: 'user-matchup-v1',
         healthVersion: FULL_COURT_HEALTH_VERSION,
         experimentalInjuries:
@@ -474,6 +461,133 @@ export function simulateFullCourtAiGames(
   return { scores, healthByTeam };
 }
 
+/**
+ * Joins a prepared user outcome and the AI results for one slot into the
+ * checkpoint and ordered score list the season commits. Every fixture and
+ * health row must match the locked calendar before anything is returned.
+ */
+export function assembleFullCourtSlot(
+  lock: FullCourtSeasonLock,
+  previous: FullCourtSeasonCheckpoint,
+  userOutcome: FullCourtUserSlotOutcome,
+  aiChunks: readonly FullCourtAiGameChunk[],
+): FullCourtSeasonSlotOutcome {
+  const validated = validatedSlotContext(lock, previous);
+  if (validated.kind === 'season-complete') return validated;
+  if (userOutcome.kind === 'season-complete') {
+    throw new Error('The completed Full Court slot cannot accept a user result');
+  }
+  const { checkpoint, slot, entries, userFixture } = validated;
+  if (userOutcome.kind === 'decision') {
+    if (userOutcome.fixture.gameId !== userFixture.gameId) {
+      throw new Error(
+        `Full Court decision does not match the locked fixture ${userFixture.gameId}`,
+      );
+    }
+    return {
+      kind: 'decision',
+      reason: userOutcome.reason,
+      fixture: userFixture,
+    };
+  }
+  if (userOutcome.slot !== slot || userOutcome.userGameId !== userFixture.gameId) {
+    throw new Error(`Full Court user result does not belong to slot ${String(slot)}`);
+  }
+
+  const fixturesById = new Map(entries.map((fixture) => [fixture.gameId, fixture]));
+  const scoresById = new Map<string, FullCourtSeasonScore>();
+  const healthByTeam = new Map<string, FullCourtSeasonCheckpoint['healthByTeam'][string]>();
+  const expectedDayByTeam = new Map<string, number>();
+  for (const fixture of entries) {
+    for (const teamId of [fixture.homeTeamId, fixture.awayTeamId]) {
+      if (expectedDayByTeam.has(teamId)) {
+        throw new Error(`Full Court slot repeats team ${teamId}`);
+      }
+      expectedDayByTeam.set(teamId, fixture.dayOffset);
+    }
+  }
+
+  const addScore = (raw: FullCourtSeasonScore): void => {
+    const score = fullCourtSeasonScoreSchema.parse(raw);
+    const fixture = fixturesById.get(score.gameId);
+    if (fixture === undefined) {
+      throw new Error(`Full Court score ${score.gameId} is not part of slot ${String(slot)}`);
+    }
+    if (
+      score.slot !== fixture.slot ||
+      score.homeTeamId !== fixture.homeTeamId ||
+      score.awayTeamId !== fixture.awayTeamId
+    ) {
+      throw new Error(`Full Court score ${score.gameId} does not match its fixture`);
+    }
+    if (scoresById.has(score.gameId)) {
+      throw new Error(`Full Court slot records ${score.gameId} twice`);
+    }
+    scoresById.set(score.gameId, score);
+  };
+
+  const addHealth = (
+    teamId: string,
+    health: FullCourtSeasonCheckpoint['healthByTeam'][string],
+  ): void => {
+    const expectedDay = expectedDayByTeam.get(teamId);
+    if (expectedDay === undefined) {
+      throw new Error(`Full Court health references ${teamId}, which is not in this slot`);
+    }
+    if (health.teamId !== teamId || health.throughDay !== expectedDay) {
+      throw new Error(`Full Court health for ${teamId} does not match the locked calendar`);
+    }
+    if (healthByTeam.has(teamId)) {
+      throw new Error(`Full Court slot records health for ${teamId} twice`);
+    }
+    healthByTeam.set(teamId, health);
+  };
+
+  addScore(userOutcome.userScore);
+  for (const [teamId, health] of Object.entries(userOutcome.healthByTeam)) {
+    addHealth(teamId, health);
+  }
+  for (const chunk of aiChunks) {
+    for (const score of chunk.scores) addScore(score);
+    for (const [teamId, health] of Object.entries(chunk.healthByTeam)) {
+      addHealth(teamId, health);
+    }
+  }
+
+  const scores = entries.map((fixture) => {
+    const score = scoresById.get(fixture.gameId);
+    if (score === undefined) {
+      throw new Error(`Full Court slot is missing the score for ${fixture.gameId}`);
+    }
+    return score;
+  });
+  const orderedHealth: FullCourtSeasonCheckpoint['healthByTeam'] = {};
+  for (const fixture of entries) {
+    for (const teamId of [fixture.homeTeamId, fixture.awayTeamId]) {
+      const health = healthByTeam.get(teamId);
+      if (health === undefined) {
+        throw new Error(`Full Court slot is missing health for ${teamId}`);
+      }
+      orderedHealth[teamId] = health;
+    }
+  }
+  if (healthByTeam.size !== NBA_TEAM_COUNT) {
+    throw new Error('Full Court slot health must cover every team');
+  }
+
+  return {
+    kind: 'simulated',
+    checkpoint: {
+      ...checkpoint,
+      completedThroughSlot: slot,
+      healthByTeam: orderedHealth,
+      ...(userOutcome.perkRuntime === undefined ? {} : { perkRuntime: userOutcome.perkRuntime }),
+    },
+    scores,
+    userGame: userOutcome.userGame,
+  };
+}
+
 export function simulateFullCourtSeasonSlot(
   lock: FullCourtSeasonLock,
   previous: FullCourtSeasonCheckpoint,
@@ -482,58 +596,13 @@ export function simulateFullCourtSeasonSlot(
 ): FullCourtSeasonSlotOutcome {
   const validated = validatedSlotContext(lock, previous);
   if (validated.kind === 'season-complete') return validated;
-  const { checkpoint, slot, entries, userFixture, userSide } = validated;
-
-  const userGame = playSlotFixture(lock, checkpoint, userFixture, true, userSide, context, options);
-  if (userGame.kind === 'rest-conflict') {
-    return { kind: 'decision', reason: 'rest-conflict', fixture: userFixture };
+  const userOutcome = simulateFullCourtUserSlot(lock, previous, context, options);
+  if (userOutcome.kind !== 'user-ready') {
+    return assembleFullCourtSlot(lock, previous, userOutcome, []);
   }
-  if (
-    userGame.kind === 'forfeit' &&
-    userGame.sides.includes(userSide) &&
-    options.acceptForfeit !== true
-  ) {
-    return { kind: 'decision', reason: 'confirm-forfeit', fixture: userFixture };
-  }
-  const userLineups = userLineupsOf(userGame, userFixture.gameId, userSide);
-  const opponentTeamId = userSide === 'home' ? userFixture.awayTeamId : userFixture.homeTeamId;
-  const usedDefensiveMatchups =
-    fixtureFullCourtDefensiveMatchups(
-      options.defensiveMatchups,
-      userFixture.gameId,
-      opponentTeamId,
-    ) !== undefined;
-
-  const healthByTeam: FullCourtSeasonCheckpoint['healthByTeam'] = {};
-  const scores = entries.map((fixture) => {
-    const isUser = fixture === userFixture;
-    const game = isUser
-      ? userGame
-      : playSlotFixture(lock, checkpoint, fixture, false, userSide, context, {});
-    if (game.kind === 'rest-conflict') throw new Error(`Invalid AI rotation for ${fixture.gameId}`);
-    healthByTeam[fixture.homeTeamId] = game.health.home;
-    healthByTeam[fixture.awayTeamId] = game.health.away;
-    return checkedScoreFor(
-      fixture,
-      game,
-      isUser,
-      isUser ? userLineups : undefined,
-      isUser && usedDefensiveMatchups,
-    );
-  });
-  const perkRuntime = appliedPerkRuntime(checkpoint, userGame, userSide, slot, options);
-  return {
-    kind: 'simulated',
-    checkpoint: {
-      ...checkpoint,
-      completedThroughSlot: slot,
-      healthByTeam,
-      ...(perkRuntime === undefined ? {} : { perkRuntime }),
-    },
-    scores,
-    userGame:
-      userGame.kind === 'played' && options.record !== true
-        ? { ...userGame, tape: null }
-        : userGame,
-  };
+  const aiGameIds = validated.entries
+    .filter((fixture) => fixture.gameId !== validated.userFixture.gameId)
+    .map((fixture) => fixture.gameId);
+  const aiChunk = simulateFullCourtAiGames(lock, previous, aiGameIds, context);
+  return assembleFullCourtSlot(lock, previous, userOutcome, [aiChunk]);
 }

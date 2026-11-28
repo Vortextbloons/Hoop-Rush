@@ -138,7 +138,7 @@ describe('cap rush completion matching', () => {
         signedPlayerIds: new Set(),
         slots: POSITIONS,
       }),
-    ).toBe(16_390_000);
+    ).toBe(16_935_000);
   });
 
   it('includes sub-60 wildcard salaries when checking completion and signings', () => {
@@ -149,7 +149,7 @@ describe('cap rush completion matching', () => {
     );
     expect(
       capRushMinimumCompletionPayroll({ index, signedPlayerIds: new Set(), slots: POSITIONS }),
-    ).toBe(5_465_000);
+    ).toBe(6_010_000);
     const card = { ...cardOf(playerOf(index, 'PG', 40), 'PG'), bucket: 'wildcard' as const };
     expect(capRushAssessSigning({ picks: [] }, index, card).legal).toBe(true);
   });
@@ -182,7 +182,7 @@ describe('cap rush completion matching', () => {
         signedPlayerIds: new Set(),
         slots: ['SF', 'PF'],
       }),
-    ).toBe(6_993_000);
+    ).toBe(7_211_000);
   });
 
   it('excludes already signed people from the completion pool', () => {
@@ -209,23 +209,24 @@ describe('cap rush budget-safe signing', () => {
     const card = cardOf(playerOf(index, 'PG', 60), 'PG');
     const assessment = capRushAssessSigning({ picks }, index, card);
     expect(assessment.legal).toBe(true);
-    expect(assessment.payrollAfterSigning).toBe(139_185_000);
-    expect(assessment.minimumCompletionPayroll).toBe(3_278_000);
-    expect(assessment.projectedPayroll).toBe(142_463_000);
+    expect(assessment.payrollAfterSigning).toBe(131_242_000);
+    expect(assessment.minimumCompletionPayroll).toBe(3_387_000);
+    expect(assessment.projectedPayroll).toBe(134_629_000);
   });
 
   it('rejects a signing whose completion would exceed the hard limit', () => {
-    const index = testIndex(
-      buildCapRushTestCatalog({ extraPlayers: [{ positions: ['SG'], overall: 91 }] }),
-    );
+    const index = testIndex();
     const picks = picksOf(index, [
       { slot: 'C', overall: 99 },
-      { slot: 'SG', overall: 91 },
+      { slot: 'SG', overall: 92 },
+      { slot: 'SF', overall: 86 },
     ]);
-    const card = cardOf(playerOf(index, 'PG', 99), 'PG');
+    const card = cardOf(playerOf(index, 'PG', 96), 'PG');
     const assessment = capRushAssessSigning({ picks }, index, card);
     expect(assessment.legal).toBe(false);
     expect(assessment.reason).toBe('completion');
+    expect(assessment.payrollAfterSigning).toBe(179_020_000);
+    expect(assessment.projectedPayroll).toBe(182_407_000);
     expect(assessment.payrollAfterSigning).toBeLessThanOrEqual(CAP_RUSH_HARD_LIMIT_DOLLARS);
     expect(assessment.projectedPayroll).toBeGreaterThan(CAP_RUSH_HARD_LIMIT_DOLLARS);
   });

@@ -160,6 +160,65 @@ describe('signed Full Court scoring contract', () => {
     ).toEqual({ kind: 'played', homePoints: 100, awayPoints: 90 });
   });
 
+  it('requires player points to reconcile with the team score and unique player ids', () => {
+    const line = (playerId: string, points: number) => ({
+      playerId,
+      started: true,
+      seconds: 1_800,
+      points,
+      rebounds: 4,
+      offRebounds: 1,
+      defRebounds: 3,
+      assists: 3,
+      steals: 1,
+      blocks: 0,
+      turnovers: 1,
+      fouls: 2,
+      fgm: 8,
+      fga: 16,
+      tpm: 2,
+      tpa: 5,
+      ftm: 2,
+      fta: 2,
+    });
+    expect(() =>
+      fullCourtSeasonScoreSchema.parse(
+        score({
+          homePoints: 100,
+          awayPoints: 90,
+          playerStats: {
+            home: [line('p1', 60), line('p2', 40)],
+            away: [line('p3', 90)],
+          },
+        }),
+      ),
+    ).not.toThrow();
+    expect(() =>
+      fullCourtSeasonScoreSchema.parse(
+        score({
+          homePoints: 100,
+          awayPoints: 90,
+          playerStats: {
+            home: [line('p1', 60), line('p2', 39)],
+            away: [line('p3', 90)],
+          },
+        }),
+      ),
+    ).toThrow(/Player points must sum to the team score/);
+    expect(() =>
+      fullCourtSeasonScoreSchema.parse(
+        score({
+          homePoints: 100,
+          awayPoints: 90,
+          playerStats: {
+            home: [line('p1', 50), line('p1', 50)],
+            away: [line('p3', 90)],
+          },
+        }),
+      ),
+    ).toThrow(/appears twice/);
+  });
+
   it('accepts canonical compact lineups and preserves them through the score contract', () => {
     const lineups = {
       version: 1,

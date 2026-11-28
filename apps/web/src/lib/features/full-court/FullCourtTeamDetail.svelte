@@ -22,6 +22,7 @@
   import type { FullCourtArt } from './full-court-art.ts';
   import FullCourtPlayerScoutSheet from './FullCourtPlayerScoutSheet.svelte';
   import FullCourtPortrait from './FullCourtPortrait.svelte';
+  import { fullCourtSeasonProfileStats } from './full-court-scout-profile.ts';
   import {
     fullCourtSeasonStatColumns,
     fullCourtSeasonTotalsRow,
@@ -54,8 +55,9 @@
 
   let statValues = $state<'game' | 'totals'>('game');
   let scoutPlayerId = $state<string | null>(null);
+  let scoutPlayerVersionId = $state<string | null>(null);
 
-  const canOpenProfile = $derived(isUserTeam && draft !== null && index !== null);
+  const canOpenProfile = $derived(index !== null);
 
   // The sheet portals to the body, so the dialog that owns this panel treats
   // that as an outside click and closes itself. Tell the parent while it is up.
@@ -71,6 +73,22 @@
       scores,
     }),
   );
+  const statsByPlayerId = $derived(
+    new Map(playerRows.map((row) => [row.playerId, fullCourtSeasonProfileStats(row)])),
+  );
+  const versionByPlayerId = $derived(
+    new Map<string, string>(
+      team.roster.map((player) => [player.playerId as string, player.playerVersionId as string]),
+    ),
+  );
+  const scoutStats = $derived(
+    scoutPlayerId === null ? null : (statsByPlayerId.get(scoutPlayerId) ?? null),
+  );
+
+  function openScout(playerId: string, playerVersionId?: string | null): void {
+    scoutPlayerId = playerId;
+    scoutPlayerVersionId = playerVersionId ?? versionByPlayerId.get(playerId) ?? null;
+  }
 
   function signed(value: number): string {
     return value > 0 ? `+${String(value)}` : String(value);
@@ -173,11 +191,7 @@
     statCellClass="font-mono"
     rowKey={(row) => row.playerId}
     caption={`${team.displayName} player season stats`}
-    onrowselected={canOpenProfile
-      ? (row) => {
-          scoutPlayerId = row.playerId;
-        }
-      : null}
+    onrowselected={canOpenProfile ? (row) => openScout(row.playerId, row.playerVersionId) : null}
     stickyIdentity
   >
     {#snippet identity(row)}
@@ -189,7 +203,7 @@
           aria-label={`View ${row.displayName} player profile`}
           onclick={(event) => {
             event.stopPropagation();
-            scoutPlayerId = row.playerId;
+            openScout(row.playerId, row.playerVersionId);
           }}
         >
           <FullCourtPortrait player={row} {art} size="sm" />
@@ -212,14 +226,19 @@
   </PlayerStatsSection>
 </div>
 
-{#if canOpenProfile && draft !== null && index !== null}
+{#if canOpenProfile && index !== null}
   <FullCourtPlayerScoutSheet
     {draft}
     {index}
     {art}
     playerId={scoutPlayerId}
+    playerVersionId={scoutPlayerVersionId}
+    stats={scoutStats}
     onOpenChange={(open) => {
-      if (!open) scoutPlayerId = null;
+      if (!open) {
+        scoutPlayerId = null;
+        scoutPlayerVersionId = null;
+      }
     }}
   />
 {/if}

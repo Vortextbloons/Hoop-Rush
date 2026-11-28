@@ -6,7 +6,7 @@
   } from '@hoop-rush/data-contracts';
   import PlayerStatsTable from '#lib/components/PlayerStatsTable.svelte';
   import type { PlayerStatColumn } from '#lib/components/player-stats-table.js';
-  import { formatShootingPercentage } from './cap-rush-presentation.ts';
+  import { formatShootingPercentage } from '#lib/format.js';
   import Panel from '#lib/components/ui/Panel.svelte';
 
   let {

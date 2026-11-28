@@ -17,6 +17,7 @@ import type {
   SimulationPlayer,
 } from '@hoop-rush/data-contracts';
 import {
+  CLASSIC_DRAFT_SCHEMA_VERSION,
   LINEUP_STRUCTURE,
   commandIdSchema,
   contentHashSchema,
@@ -874,7 +875,7 @@ describe('multiplayer repositioning', () => {
   it('locks classic repositions once the draft is complete', () => {
     const { catalog } = chainAssets();
     const state: ClassicDraftState = {
-      schemaVersion: 1,
+      schemaVersion: CLASSIC_DRAFT_SCHEMA_VERSION,
       draftId: 'classic-lock',
       variant: 'ratings',
       seed: fixedFiveDraftSeed(ROOT, 'p1'),

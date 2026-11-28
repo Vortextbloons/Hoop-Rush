@@ -202,29 +202,39 @@ function peakPlayerToRosterDetails(player: ReturnType<typeof parsePool>['players
     tendencies: player.tendencies,
   };
 }
+// Preloaded pools are keyed by filename so lookups line up with the sorted
+// pool files. The parsed objects are supplied by `run()` after it has already
+// read and validated them, avoiding a second read/parse of every pool.
+type PreloadedPools = ReadonlyMap<string, FranchiseEraPool>;
+function forEachParsedPool(
+  dataDir: string,
+  context: string,
+  preloaded: PreloadedPools | undefined,
+  visit: (pool: FranchiseEraPool) => void,
+): void {
+  const poolsDir = join(dataDir, 'pools');
+  for (const name of sortedJsonFiles(poolsDir)) {
+    try {
+      const pool = preloaded?.get(name) ?? parsePool(readJson(join(poolsDir, name)));
+      visit(pool);
+    } catch (error) {
+      throw new Error(`pool ${name} fails validation for ${context}: ${(error as Error).message}`);
+    }
+  }
+}
 export function rebuildPlayersIndex(
   dataDir = PUBLIC_DATA,
-  preloaded?: ReadonlyMap<string, unknown>,
+  preloaded?: PreloadedPools,
 ): {
   url: string;
   contentHash: string;
 } | null {
-  const poolsDir = join(dataDir, 'pools');
-  const poolFiles = sortedJsonFiles(poolsDir);
   const indexPlayers: ReturnType<typeof peakPlayerToDraftEntry>[] = [];
-  for (const name of poolFiles) {
-    try {
-      const raw = preloaded?.get(name) ?? readJson(join(poolsDir, name));
-      const validated = parsePool(raw);
-      for (const player of validated.players) {
-        indexPlayers.push(peakPlayerToDraftEntry(player));
-      }
-    } catch (error) {
-      throw new Error(
-        `pool ${name} fails validation for the players index: ${(error as Error).message}`,
-      );
+  forEachParsedPool(dataDir, 'the players index', preloaded, (pool) => {
+    for (const player of pool.players) {
+      indexPlayers.push(peakPlayerToDraftEntry(player));
     }
-  }
+  });
   if (indexPlayers.length === 0) return null;
   const indexPath = join(dataDir, 'players-index.json');
   const index = parsePlayersIndex({
@@ -240,40 +250,30 @@ export function rebuildPlayersIndex(
 }
 export function rebuildRosterDetails(
   dataDir = PUBLIC_DATA,
-  preloaded?: ReadonlyMap<string, unknown>,
+  preloaded?: PreloadedPools,
   splitPlayoffProfiles = false,
 ): {
   url: string;
   contentHash: string;
   playoffProfilesSplit?: true;
 } | null {
-  const poolsDir = join(dataDir, 'pools');
-  const poolFiles = sortedJsonFiles(poolsDir);
   const detailPlayers: Array<
     ReturnType<typeof peakPlayerToRosterDetails> & {
       playoffPerformance?: FranchiseEraPool['players'][number]['playoffPerformance'];
     }
   > = [];
   const recoverAdvanced = rosterAdvancedLoader();
-  for (const name of poolFiles) {
-    try {
-      const raw = preloaded?.get(name) ?? readJson(join(poolsDir, name));
-      const validated = parsePool(raw);
-      for (const player of validated.players) {
-        detailPlayers.push({
-          ...peakPlayerToRosterDetails(player),
-          ...recoverAdvanced(player),
-          ...(!splitPlayoffProfiles && player.playoffPerformance !== undefined
-            ? { playoffPerformance: player.playoffPerformance }
-            : {}),
-        });
-      }
-    } catch (error) {
-      throw new Error(
-        `pool ${name} fails validation for roster details: ${(error as Error).message}`,
-      );
+  forEachParsedPool(dataDir, 'roster details', preloaded, (pool) => {
+    for (const player of pool.players) {
+      detailPlayers.push({
+        ...peakPlayerToRosterDetails(player),
+        ...recoverAdvanced(player),
+        ...(!splitPlayoffProfiles && player.playoffPerformance !== undefined
+          ? { playoffPerformance: player.playoffPerformance }
+          : {}),
+      });
     }
-  }
+  });
   if (detailPlayers.length === 0) return null;
   const detailsPath = join(dataDir, 'roster-details.json');
   const details = parseRosterDetails({
@@ -344,6 +344,7 @@ export function run(dataDir = PUBLIC_DATA): void {
   const poolsDir = join(dataDir, 'pools');
   const poolFiles = sortedJsonFiles(poolsDir);
   const poolByKey = new Map<string, FranchiseEraPool>();
+  const poolByName = new Map<string, FranchiseEraPool>();
   const poolTextByKey = new Map<string, string>();
   const poolEntries: z.infer<typeof manifestPoolEntrySchema>[] = [];
   for (const name of poolFiles) {
@@ -369,6 +370,7 @@ export function run(dataDir = PUBLIC_DATA): void {
       );
     }
     poolByKey.set(`${franchiseId}/${eraId}`, pool);
+    poolByName.set(name, pool);
     poolTextByKey.set(`${franchiseId}/${eraId}`, poolText);
     poolEntries.push({
       franchiseId,
@@ -380,13 +382,13 @@ export function run(dataDir = PUBLIC_DATA): void {
   manifest.pools = poolEntries;
   const draftAssets =
     poolByKey.size === 0 ? null : rebuildDraftCatalog([...poolByKey.values()], dataDir);
-  const playersIndexEntry = rebuildPlayersIndex(dataDir, poolByKey);
+  const playersIndexEntry = rebuildPlayersIndex(dataDir, poolByName);
   if (playersIndexEntry !== null) {
     manifest.playersIndex = playersIndexEntry;
   }
   const rosterDetailsEntry = rebuildRosterDetails(
     dataDir,
-    poolByKey,
+    poolByName,
     draftAssets?.playoffProfiles != null,
   );
   if (rosterDetailsEntry !== null) {

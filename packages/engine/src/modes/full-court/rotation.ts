@@ -1,4 +1,10 @@
-import type { FullCourtCoachingRule, SimulationPlayer } from '@hoop-rush/data-contracts';
+import type {
+  FullCourtAvailabilityEntry as FullCourtAvailabilityEntryContract,
+  FullCourtAvailabilityReason as FullCourtAvailabilityReasonContract,
+  FullCourtRotationPlanInput as FullCourtRotationPlanInputContract,
+  FullCourtRotationUnitInput as FullCourtRotationUnitInputContract,
+  SimulationPlayer,
+} from '@hoop-rush/data-contracts';
 import { FULL_COURT_UNIT_MINUTE_BUDGET, LINEUP_STRUCTURE } from '@hoop-rush/data-contracts';
 import { clamp } from '../../domain/math.ts';
 import { canPlay } from '../../domain/positions.ts';
@@ -73,38 +79,14 @@ export class FullCourtSetupError extends Error {
   }
 }
 
-export type FullCourtAvailabilityReason = 'injury' | 'rest' | 'suspension' | 'other';
+export type FullCourtAvailabilityReason = FullCourtAvailabilityReasonContract;
 
 /** Pregame availability, starting energy, and stamina supplied by health systems. */
-export interface FullCourtAvailabilityEntry {
-  readonly playerId: string;
-  readonly available: boolean;
-  readonly reason?: FullCourtAvailabilityReason;
-  /** Starting energy in 0..1; defaults to 1. */
-  readonly energy?: number;
-  /** Catalog stamina rating in 45..95, from the derived health profile. */
-  readonly staminaRating?: number;
-  /** Direct 0..1 stamina index; overrides `staminaRating`. */
-  readonly stamina?: number;
-}
+export type FullCourtAvailabilityEntry = FullCourtAvailabilityEntryContract;
 
-export interface FullCourtRotationUnitInput {
-  readonly name: string;
-  readonly playerIds: readonly string[];
-  readonly plannedMinutes?: number;
-}
+export type FullCourtRotationUnitInput = FullCourtRotationUnitInputContract;
 
-export interface FullCourtRotationPlanInput {
-  readonly startingFive?: readonly string[];
-  /** Regulation minute targets by player id; omitted players default to zero. */
-  readonly minuteTargets?: Readonly<Record<string, number>>;
-  readonly substitutionPriority?: Readonly<Record<string, number>>;
-  readonly closingFive?: readonly string[];
-  readonly units?: readonly FullCourtRotationUnitInput[];
-  readonly rules?: readonly FullCourtCoachingRule[];
-  /** Keep one assigned primary or secondary scorer on the floor when viable. */
-  readonly staggerStars?: boolean;
-}
+export type FullCourtRotationPlanInput = FullCourtRotationPlanInputContract;
 
 /** Optional scorer coverage derived from the user's saved offensive hierarchy. */
 export interface FullCourtStaggeringInput {

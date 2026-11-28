@@ -11,7 +11,7 @@
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
   import StatTile from '#lib/components/ui/StatTile.svelte';
   import type { BadgeTone } from '#lib/components/ui/types.js';
-  import { formatAverage } from '#lib/features/cap-rush/cap-rush-presentation.js';
+  import { formatAverage } from '#lib/format.js';
   import type { FullCourtArt } from './full-court-art.ts';
   import type { FullCourtHistoryEntryView } from './full-court-history-presentation.ts';
 

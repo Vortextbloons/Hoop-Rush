@@ -3,6 +3,8 @@ import {
   LEAGUE_RECORD_VERSION,
   LEAGUE_SCHEDULE_VERSION,
   POSITION_SLOTS,
+  RUN_SCHEMA_VERSION,
+  SAVE_SCHEMA_VERSION,
   SIMULATION_RATINGS,
   SIMULATION_TENDENCIES,
   bracketOpponentSchema,
@@ -228,7 +230,7 @@ export function buildChallengeRun(overrides: Partial<ChallengeRun> = {}): Challe
   const bracket = buildFixtureBracket();
   const players = buildUserTeam().players;
   return challengeRunSchema.parse({
-    schemaVersion: 2,
+    schemaVersion: RUN_SCHEMA_VERSION,
     runId: 'run-1',
     mode: 'sandbox',
     franchiseId: 'lakers',
@@ -246,7 +248,7 @@ export function buildChallengeRun(overrides: Partial<ChallengeRun> = {}): Challe
     players,
     runSeed: seedFromString('fixture-run-1'),
     versions: {
-      saveSchemaVersion: 2,
+      saveSchemaVersion: SAVE_SCHEMA_VERSION,
       dataVersion: 'data-v1',
       ratingVersion: 'ratings-v1',
       positionNormalizationVersion: 'position-v3',

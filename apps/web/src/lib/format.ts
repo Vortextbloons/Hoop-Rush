@@ -72,3 +72,19 @@ export function usageSharePct(
 export function perGameText(total: number, games: number): string {
   return oneDecimal(total / Math.max(1, games));
 }
+export function formatMillions(amount: number): string {
+  const sign = amount < 0 ? '-' : '';
+  const rounded = Math.round(Math.abs(amount) / 100_000);
+  const approximate = Math.abs(amount) !== rounded * 100_000 ? '~' : '';
+  const text = (rounded / 10).toFixed(1).replace(/\.0$/, '');
+  return `${approximate}${sign}$${text}M`;
+}
+export function recordLabel(wins: number, losses: number): string {
+  return `${String(wins)}–${String(losses)}`;
+}
+export function formatAverage(total: number, games: number): string {
+  return games <= 0 ? '—' : perGameText(total, games);
+}
+export function formatShootingPercentage(made: number, attempted: number): string {
+  return ratioPct(made, attempted);
+}

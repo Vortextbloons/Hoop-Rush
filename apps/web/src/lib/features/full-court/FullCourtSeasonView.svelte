@@ -22,6 +22,7 @@
   import { Dialog } from 'bits-ui';
   import { onMount } from 'svelte';
   import { franchiseIdentityOf } from '#lib/branding.js';
+  import { recordLabel } from '#lib/format.js';
   import ConferenceStandingsTable from '#lib/components/basketball/ConferenceStandingsTable.svelte';
   import DialogShell from '#lib/components/DialogShell.svelte';
   import GameScoreboard from '#lib/components/GameScoreboard.svelte';
@@ -287,10 +288,6 @@
 
   function identityOf(teamId: string) {
     return manifest === null ? null : franchiseIdentityOf(manifest, teamId);
-  }
-
-  function recordLabel(wins: number, losses: number): string {
-    return `${String(wins)}–${String(losses)}`;
   }
 
   function signed(value: number): string {

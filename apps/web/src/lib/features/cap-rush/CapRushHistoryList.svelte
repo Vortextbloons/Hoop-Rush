@@ -10,12 +10,11 @@
   import {
     capStatusClass,
     capStatusShortLabel,
-    formatMillions,
     postseasonOutcomeLabel,
     postseasonResultClass,
-    recordLabel,
     variantLabel,
   } from './cap-rush-presentation.ts';
+  import { formatMillions, recordLabel } from '#lib/format.js';
 
   let { state }: { state: CapRushHistoryState } = $props();
 </script>

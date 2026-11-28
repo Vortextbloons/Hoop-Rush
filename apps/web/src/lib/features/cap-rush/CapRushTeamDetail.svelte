@@ -12,13 +12,8 @@
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import DialogShell from '#lib/components/DialogShell.svelte';
   import type { CapRushArt } from './cap-rush-art.ts';
-  import {
-    capStatusLabel,
-    apronPenaltyRows,
-    formatMillions,
-    initialsOf,
-    recordLabel,
-  } from './cap-rush-presentation.ts';
+  import { capStatusLabel, apronPenaltyRows, initialsOf } from './cap-rush-presentation.ts';
+  import { formatMillions, recordLabel } from '#lib/format.js';
   import CapRushPlayoffMark from './CapRushPlayoffMark.svelte';
   import CapRushPlayoffPanel from './CapRushPlayoffPanel.svelte';
   import {

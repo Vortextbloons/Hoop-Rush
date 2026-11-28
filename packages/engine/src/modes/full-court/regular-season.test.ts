@@ -39,9 +39,13 @@ import {
 import { buildFullCourtSeasonStats } from './report-season.ts';
 import {
   createFullCourtSeasonCheckpoint,
+  assembleFullCourtSlot,
   lockFullCourtRegularSeason,
+  simulateFullCourtAiGames,
   simulateFullCourtSeasonSlot,
+  simulateFullCourtUserSlot,
   type FullCourtSeasonLock,
+  type FullCourtSeasonSlotOptions,
 } from './season-slot.ts';
 
 function preparedSeason() {
@@ -255,6 +259,93 @@ test('pins the checked injury profile to the slot lock', () => {
   );
 });
 
+function assembledSlot(
+  lock: FullCourtSeasonLock,
+  checkpoint: ReturnType<typeof createFullCourtSeasonCheckpoint>,
+  context: ReturnType<typeof createEngineContext>,
+  options: FullCourtSeasonSlotOptions = {},
+  chunkSize = 7,
+) {
+  const user = simulateFullCourtUserSlot(lock, checkpoint, context, options);
+  if (user.kind !== 'user-ready') return assembleFullCourtSlot(lock, checkpoint, user, []);
+  const entries = fullCourtSeasonIndexOf(lock.season).gamesBySlot.get(user.slot) ?? [];
+  const aiGameIds = entries
+    .filter((fixture) => fixture.gameId !== user.userGameId)
+    .map((fixture) => fixture.gameId);
+  const chunks = [];
+  for (let index = 0; index < aiGameIds.length; index += chunkSize) {
+    chunks.push(
+      simulateFullCourtAiGames(
+        lock,
+        checkpoint,
+        aiGameIds.slice(index, index + chunkSize),
+        context,
+      ),
+    );
+  }
+  return assembleFullCourtSlot(lock, checkpoint, user, chunks);
+}
+
+test('assembles split user and AI results into the same slot as a single pass', () => {
+  const { season } = preparedSeason();
+  const lock = lockFullCourtRegularSeason(season);
+  const initial = createFullCourtSeasonCheckpoint(lock);
+  const context = createEngineContext();
+  const direct = simulateFullCourtSeasonSlot(lock, initial, context);
+  expect(assembledSlot(lock, initial, context)).toEqual(direct);
+  expect(assembledSlot(lock, initial, context, {}, 1)).toEqual(direct);
+});
+
+test('assembles rest-conflict decisions without touching AI fixtures', () => {
+  const { season, chosen } = preparedSeason();
+  const lock = lockFullCourtRegularSeason(season);
+  const initial = createFullCourtSeasonCheckpoint(lock);
+  const context = createEngineContext();
+  const options = {
+    restingPlayerIds: chosen.slice(0, 2).map((player) => player.playerId),
+  };
+  const direct = simulateFullCourtSeasonSlot(lock, initial, context, options);
+  expect(direct).toMatchObject({ kind: 'decision', reason: 'rest-conflict' });
+  expect(assembledSlot(lock, initial, context, options)).toEqual(direct);
+});
+
+test('assembles injury and insurance slots with the same checkpoint and perk charge', () => {
+  const { season } = preparedSeason();
+  const catalogHash = contentHashSchema.parse('e'.repeat(64));
+  const players: FullCourtHealthProfileSet['players'] = {};
+  for (const team of season.teams) {
+    for (const { playerVersionId } of team.roster) {
+      if (playerVersionId === undefined) throw new Error('Missing fixture profile key');
+      players[playerVersionId] = {
+        cohortId: 'assembly-injury',
+        episodesPer10kAppearances: 100_000,
+        playerEvidence: { source: 'population' },
+      };
+    }
+  }
+  const profiles: FullCourtHealthProfileSet = {
+    version: FULL_COURT_HEALTH_PROFILE_VERSION,
+    catalogHash,
+    evidenceHash: contentHashSchema.parse('f'.repeat(64)),
+    cohorts: {
+      'assembly-injury': { durationCounts: [1, 0, 0, 0], observedAppearances: 1_000 },
+    },
+    players,
+  };
+  const lock = lockFullCourtRegularSeason(season, { profiles, catalogAssetHash: catalogHash });
+  const initial = createFullCourtSeasonCheckpoint(lock);
+  const context = createEngineContext();
+  const options = { perkEffects: { insurance: true } };
+  const direct = simulateFullCourtSeasonSlot(lock, initial, context, options);
+  const assembled = assembledSlot(lock, initial, context, options);
+  expect(assembled).toEqual(direct);
+  if (direct.kind !== 'simulated') throw new Error('Expected a simulated injury slot');
+  expect(assembled).toMatchObject({
+    kind: 'simulated',
+    checkpoint: { perkRuntime: { insuranceUsedSlot: 1 } },
+  });
+});
+
 test('simulates an entire slot, resumes serialized health, and pauses for decisions', () => {
   const { season, chosen } = preparedSeason();
   const lock = lockFullCourtRegularSeason(season);
@@ -323,10 +414,11 @@ test('simulates an entire slot, resumes serialized health, and pauses for decisi
   for (const player of chosen.slice(0, 2)) {
     userHealth.players[player.playerId] = { loadBasisPoints: 0, availableFromDay: 100 };
   }
-  expect(simulateFullCourtSeasonSlot(lock, restored, context)).toMatchObject({
-    kind: 'decision',
-    reason: 'confirm-forfeit',
-  });
+  const directForfeit = simulateFullCourtSeasonSlot(lock, restored, context);
+  expect(directForfeit).toMatchObject({ kind: 'decision', reason: 'confirm-forfeit' });
+  expect(assembledSlot(lock, restored, context)).toEqual(directForfeit);
+  const forfeitDecision = simulateFullCourtUserSlot(lock, restored, context);
+  expect(assembleFullCourtSlot(lock, restored, forfeitDecision, [])).toEqual(directForfeit);
   const accepted = simulateFullCourtSeasonSlot(lock, restored, context, { acceptForfeit: true });
   if (accepted.kind !== 'simulated' || accepted.userGame.kind !== 'forfeit') {
     throw new Error('Expected an accepted forfeit');
@@ -459,6 +551,14 @@ function completedSeason() {
   });
   return { lock, regular, scores };
 }
+
+test('pins the regular-season and playoff seed digests', () => {
+  const { lock, regular, scores } = completedSeason();
+  expect(String(lock.digest)).toBe('dd4059b7a8346b0b790d2279e779bc47');
+  expect(String(lockFullCourtPlayoffs(lock, regular, scores).digest)).toBe(
+    '245f345c6efe9a907957ec062cfe0b2c',
+  );
+});
 
 test('advances a serialized playoffs through four rounds and a champion', () => {
   const { lock, regular, scores } = completedSeason();

@@ -35,6 +35,7 @@
     type FullCourtSeasonLock,
     type FullCourtStandings,
   } from '@hoop-rush/engine';
+  import { recordLabel } from '#lib/format.js';
 
   let {
     lock,
@@ -179,10 +180,6 @@
 
   function seedOf(teamId: string): number {
     return rowByTeam.get(teamId)?.seed ?? 0;
-  }
-
-  function recordLabel(wins: number, losses: number): string {
-    return `${String(wins)}–${String(losses)}`;
   }
 
   function identityOf(teamId: string) {

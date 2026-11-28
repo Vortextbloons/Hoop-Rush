@@ -1,43 +1,51 @@
 <script lang="ts">
   import type { FullCourtDraftState } from '@hoop-rush/data-contracts';
   import type { FullCourtCatalogIndex } from '@hoop-rush/engine';
-  import PlayerProfileSheet from '#lib/components/PlayerProfileSheet.svelte';
+  import PlayerProfileDialog from '#lib/components/PlayerProfileDialog.svelte';
   import type { ProfileTab } from '#lib/components/PlayerProfileSheet.svelte';
+  import type { PlayerProfileStats } from '#lib/players/player-profile.js';
   import type { FullCourtArt } from './full-court-art.ts';
   import FullCourtScoutReport from './FullCourtScoutReport.svelte';
-  import { fullCourtScoutProfile, fullCourtScoutingOwned } from './full-court-scout-profile.ts';
+  import {
+    fullCourtPlayerById,
+    fullCourtScoutProfile,
+    fullCourtScoutingOwned,
+  } from './full-court-scout-profile.ts';
 
   let {
-    draft,
+    draft = null,
     index,
     playerId,
+    playerVersionId = null,
+    stats = null,
     art = null,
     onOpenChange,
   }: {
-    draft: FullCourtDraftState;
+    draft?: FullCourtDraftState | null;
     index: FullCourtCatalogIndex;
     playerId: string | null;
+    playerVersionId?: string | null;
+    stats?: PlayerProfileStats | null;
     art?: FullCourtArt | null;
     onOpenChange: (open: boolean) => void;
   } = $props();
 
   let tab = $state<ProfileTab>('details');
 
-  const pick = $derived(
-    playerId === null
-      ? null
-      : (draft.picks.find((entry) => entry.player.playerId === playerId) ?? null),
+  const player = $derived(
+    playerId === null ? null : fullCourtPlayerById(index, playerId, playerVersionId),
   );
-  const scoutingOwned = $derived(fullCourtScoutingOwned(draft));
+  const scoutingOwned = $derived(draft !== null && fullCourtScoutingOwned(draft));
   const scout = $derived.by(() => {
-    if (pick === null) return null;
+    if (player === null) return null;
     return {
-      ...fullCourtScoutProfile(index, pick.player, art?.manifest ?? null),
-      face: art?.faceFor(pick.player) ?? null,
+      ...fullCourtScoutProfile(index, player, art?.manifest ?? null, stats),
+      face: art?.faceFor(player) ?? null,
     };
   });
   const tabs = $derived<ProfileTab[]>([
     'details',
+    ...(stats === null ? [] : (['production'] as const)),
     'tendencies',
     'ratings',
     ...(scoutingOwned ? (['scouting'] as const) : []),
@@ -49,7 +57,7 @@
 </script>
 
 {#if scout !== null}
-  <PlayerProfileSheet
+  <PlayerProfileDialog
     profile={scout.profile}
     face={scout.face}
     manifest={art?.manifest ?? null}
@@ -61,5 +69,5 @@
     {#snippet scouting()}
       <FullCourtScoutReport report={scout.report} />
     {/snippet}
-  </PlayerProfileSheet>
+  </PlayerProfileDialog>
 {/if}

@@ -8,7 +8,7 @@
     fullCourtStandings,
     fullCourtWarChestDollars,
   } from '@hoop-rush/engine';
-  import { formatMillions } from '#lib/features/cap-rush/cap-rush-presentation.js';
+  import { formatMillions } from '#lib/format.js';
   import ActionLink from '#lib/components/ui/ActionLink.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Button from '#lib/components/ui/Button.svelte';

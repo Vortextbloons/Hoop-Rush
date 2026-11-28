@@ -44,7 +44,7 @@
   import RosterTable from '#lib/components/RosterTable.svelte';
   import PageShell from '#lib/components/ui/PageShell.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
-  import PlayerProfileSheet from '#lib/components/PlayerProfileSheet.svelte';
+  import PlayerProfileDialog from '#lib/components/PlayerProfileDialog.svelte';
   import type { ProfileTab } from '#lib/components/PlayerProfileSheet.svelte';
   import {
     buildPlayerProfile,
@@ -337,6 +337,13 @@
   });
 
   let dialogTab = $state<ProfileTab>('details');
+
+  /** Identity-only fallback while details load, or when the artifact predates ratings. */
+  const dialogSheetProfile = $derived.by(() => {
+    if (dialogProfile !== null) return dialogProfile;
+    if (dialogPlayer === null || manifest === null) return null;
+    return buildPlayerProfile(identityProfileInput(dialogPlayer), null);
+  });
 
   /**
    * Identity-only fallback while details are still loading, or when the artifact
@@ -651,28 +658,15 @@
     />
   {/if}
 
-  {#if dialogProfile}
-    <PlayerProfileSheet
-      profile={dialogProfile}
-      face={dialogPlayer}
-      {manifest}
-      tabs={['details', 'production', 'tendencies', 'ratings']}
-      bind:tab={dialogTab}
-      open
-      onOpenChange={(next) => {
-        if (!next) closePlayer();
-      }}
-    />
-  {:else if dialogPlayer}
-    <PlayerProfileSheet
-      profile={buildPlayerProfile(identityProfileInput(dialogPlayer), null)}
-      face={dialogPlayer}
-      {manifest}
-      bind:tab={dialogTab}
-      open
-      onOpenChange={(next) => {
-        if (!next) closePlayer();
-      }}
-    />
-  {/if}
+  <PlayerProfileDialog
+    open={dialogKey !== null}
+    onOpenChange={(next) => {
+      if (!next) closePlayer();
+    }}
+    profile={dialogSheetProfile}
+    face={dialogPlayer}
+    {manifest}
+    tabs={['details', 'production', 'tendencies', 'ratings']}
+    bind:tab={dialogTab}
+  />
 </PageShell>

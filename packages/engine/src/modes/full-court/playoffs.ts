@@ -2,6 +2,8 @@ import {
   NBA_REGULAR_SEASON_GAMES_PER_TEAM,
   NBA_PLAYOFF_ROUNDS,
   NBA_PLAYOFF_SERIES_WINS,
+  CAP_RUSH_SEED_DERIVATION_VERSION,
+  CAP_RUSH_SEED_ROOT,
   FULL_COURT_PLAYOFFS_VERSION,
   canonicalJson,
   capRushPlayoffGameSeed,
@@ -176,7 +178,15 @@ export function lockFullCourtPlayoffs(
     return score;
   });
   const digest = seedSchema.parse(
-    seasonDigestHex(canonicalJson([FULL_COURT_PLAYOFFS_VERSION, regular, regularScores])),
+    seasonDigestHex(
+      canonicalJson({
+        schemaVersion: FULL_COURT_PLAYOFFS_VERSION,
+        seedDerivationVersion: CAP_RUSH_SEED_DERIVATION_VERSION,
+        seedRoot: CAP_RUSH_SEED_ROOT,
+        regularSeason: regular,
+        regularScores,
+      }),
+    ),
   );
   const inputs = frozenCopy({
     regularScores,

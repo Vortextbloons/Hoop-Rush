@@ -23,6 +23,16 @@ describe('drawFullCourtRoundOffer', () => {
 
     const playerIds = new Set(first?.cards.map((card) => card.player.playerId));
     expect(playerIds.size).toBe(8);
+    expect(first?.cards.map((card) => card.player.playerVersionId)).toEqual([
+      'pv-bb27ba9755c0bf73011778e5b7fa43e7',
+      'pv-b30ac291148fb3c57cb7f5e77915e6a1',
+      'pv-5733c9a6cf2575cad9294fbc75009cf6',
+      'pv-ec737bf1c60c782daf9481ab439f1881',
+      'pv-06a2ade29e8cbe763fdcea880c2b5bb2',
+      'pv-bd321008a8048f7448ccd37e7104af58',
+      'pv-f6567a2519f773a1050e1a3f259a1435',
+      'pv-46d5f84fd1bfa3b3e11ac25923b4495f',
+    ]);
 
     // Check across multiple rounds that star counts vary and card order is not strictly OVR-descending.
     const starCounts = new Set<number>();

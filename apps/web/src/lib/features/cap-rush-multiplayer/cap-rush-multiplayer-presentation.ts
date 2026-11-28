@@ -19,7 +19,7 @@ import {
   POSITIONS,
 } from '@hoop-rush/data-contracts';
 import { capRushPayrollStatus } from '@hoop-rush/engine';
-import { formatMillions } from '../cap-rush/cap-rush-presentation.js';
+import { formatMillions } from '#lib/format.js';
 
 export function seatLabel(seat: CapRushMultiplayerSeatId): string {
   return seat === 'p1' ? 'Host' : 'Guest';

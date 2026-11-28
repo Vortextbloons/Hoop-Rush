@@ -18,7 +18,7 @@ import {
   type FullCourtCatalogIndex,
 } from '@hoop-rush/engine';
 import { buildCapRushTestCatalog, capRushTestCatalogSource } from '@hoop-rush/test-fixtures';
-import { formatMillions } from '#lib/features/cap-rush/cap-rush-presentation.js';
+import { formatMillions } from '#lib/format.js';
 import {
   FULL_COURT_CATALOG_PAGE_SIZE,
   fullCourtCatalogPage,

@@ -158,6 +158,7 @@ describe('full court money', () => {
     expect(twelveBudget).toBeLessThan(config.capLineDollars);
     expect(twelveDepth).toBeGreaterThan(config.capLineDollars);
     expect(twelveDepth).toBeLessThan(config.firstApronDollars);
+    expect(eightCompetitive).toBeGreaterThan(config.firstApronDollars);
     expect(eightCompetitive).toBeGreaterThan(config.hardLimitDollars);
     expect(sixStarHeavy).toBeGreaterThan(config.hardLimitDollars);
   });
@@ -180,8 +181,8 @@ describe('full court catalog completion cost', () => {
 
   it('sums the cheapest distinct people for six and twelve open places', () => {
     const setup = fullCourtTestSetup();
-    expect(fullCourtMinimumCompletionDollars(setup.index, new Set(), 6)).toBe(20_105_000);
-    expect(fullCourtMinimumCompletionDollars(setup.index, new Set(), 12)).toBe(43_705_000);
+    expect(fullCourtMinimumCompletionDollars(setup.index, new Set(), 6)).toBe(20_759_000);
+    expect(fullCourtMinimumCompletionDollars(setup.index, new Set(), 12)).toBe(45_013_000);
     expect(fullCourtMinimumCompletionDollars(setup.index, new Set(), 0)).toBe(0);
   });
 
@@ -204,7 +205,7 @@ describe('full court catalog completion cost', () => {
       POSITIONS.map((slot) => ({ slot, overall: 60 })),
     );
     expect(fullCourtDepthForecast({ index: setup.index, state: five })).toEqual({
-      costDollars: 3_715_000,
+      costDollars: 3_824_000,
       missingPlayers: 1,
     });
     const six = stateWith(setup, [
@@ -212,7 +213,7 @@ describe('full court catalog completion cost', () => {
       { slot: 'PG', overall: 62 },
     ]);
     expect(fullCourtDepthForecast({ index: setup.index, state: six })).toEqual({
-      costDollars: 3_715_000,
+      costDollars: 3_824_000,
       missingPlayers: 0,
     });
     expect(
@@ -240,11 +241,11 @@ describe('full court pick affordability', () => {
       salaryDollars,
     });
     expect(assessment.legal).toBe(true);
-    expect(assessment.payrollAfterPick).toBe(75_383_000);
-    expect(assessment.minimumCompletionDollars).toBe(13_112_000);
-    expect(assessment.projectedPayroll).toBe(88_495_000);
+    expect(assessment.payrollAfterPick).toBe(69_887_000);
+    expect(assessment.minimumCompletionDollars).toBe(13_548_000);
+    expect(assessment.projectedPayroll).toBe(83_435_000);
     expect(assessment.warChestAfterPick).toBe(
-      FULL_COURT_DEFAULT_MONEY.startingWarChestDollars - 75_383_000,
+      FULL_COURT_DEFAULT_MONEY.startingWarChestDollars - 69_887_000,
     );
   });
 
@@ -253,7 +254,7 @@ describe('full court pick affordability', () => {
     const config = scale({
       capLineDollars: 80_000_000,
       firstApronDollars: 82_000_000,
-      hardLimitDollars: 85_000_000,
+      hardLimitDollars: 82_000_000,
     });
     const state = stateWith(setup, [], config);
     const player = playerAt(setup, 'PG', 99);
@@ -265,9 +266,9 @@ describe('full court pick affordability', () => {
     });
     expect(assessment.legal).toBe(false);
     expect(assessment.reason).toBe('completion');
-    expect(assessment.payrollAfterPick).toBe(72_105_000);
-    expect(assessment.minimumCompletionDollars).toBe(16_390_000);
-    expect(assessment.projectedPayroll).toBe(88_495_000);
+    expect(assessment.payrollAfterPick).toBe(66_500_000);
+    expect(assessment.minimumCompletionDollars).toBe(16_935_000);
+    expect(assessment.projectedPayroll).toBe(83_435_000);
   });
 
   it('rejects a pick the War Chest cannot cover, independently of the hard limit', () => {
@@ -283,9 +284,9 @@ describe('full court pick affordability', () => {
     });
     expect(assessment.legal).toBe(false);
     expect(assessment.reason).toBe('cash');
-    expect(assessment.warChestAfterPick).toBe(7_895_000);
-    expect(assessment.minimumCompletionDollars).toBe(16_390_000);
-    expect(assessment.projectedPayroll).toBe(88_495_000);
+    expect(assessment.warChestAfterPick).toBe(13_500_000);
+    expect(assessment.minimumCompletionDollars).toBe(16_935_000);
+    expect(assessment.projectedPayroll).toBe(83_435_000);
     expect(assessment.projectedPayroll).toBeLessThan(FULL_COURT_DEFAULT_MONEY.hardLimitDollars);
   });
 
@@ -338,7 +339,7 @@ describe('full court pick affordability', () => {
     expect(assessment.legal).toBe(true);
     expect(assessment.minimumCompletionDollars).toBeNull();
     expect(assessment.projectedPayroll).toBeNull();
-    expect(assessment.payrollAfterPick).toBe(20_105_000 + 72_105_000);
+    expect(assessment.payrollAfterPick).toBe(87_259_000);
     expect(fullCourtDepthForecast({ index: setup.index, state: six }).missingPlayers).toBe(0);
   });
 });
@@ -347,8 +348,8 @@ describe('full court roster state totals', () => {
   it('keeps payroll and War Chest integer and independent', () => {
     const setup = fullCourtTestSetup();
     const config = money({
-      capLineDollars: 150_000_000,
-      firstApronDollars: 155_000_000,
+      capLineDollars: 140_000_000,
+      firstApronDollars: 145_000_000,
       hardLimitDollars: 160_000_000,
       startingWarChestDollars: 200_000_000,
     });
@@ -365,7 +366,7 @@ describe('full court roster state totals', () => {
       config,
     );
     const payroll = fullCourtPayrollDollars(state.picks);
-    expect(payroll).toBe(151_204_000);
+    expect(payroll).toBe(142_211_000);
     expect(Number.isInteger(payroll)).toBe(true);
     expect(fullCourtWarChestDollars(state)).toBe(config.startingWarChestDollars - payroll);
     expect(fullCourtPayrollStatus(payroll, config)).toBe('first-apron');

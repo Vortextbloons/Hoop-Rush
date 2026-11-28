@@ -1,6 +1,7 @@
 import type {
   FullCourtCampFocus,
   FullCourtFilmExploit,
+  FullCourtPerkEffects as FullCourtPerkEffectsContract,
   PlayerId,
   SimulationPlayer,
   SimulationRatings,
@@ -12,13 +13,7 @@ import type { FullCourtTeamGameInput } from './game.ts';
  * Run-perk effects that reach the simulation. Purchases live on the draft; the
  * controller projects them onto the user's next fixture.
  */
-export interface FullCourtPerkEffects {
-  readonly campFocus?: FullCourtCampFocus;
-  readonly sportsScience?: boolean;
-  readonly homeFortress?: boolean;
-  readonly insurance?: boolean;
-  readonly filmExploit?: FullCourtFilmExploit;
-}
+export type FullCourtPerkEffects = FullCourtPerkEffectsContract;
 
 export interface FullCourtPerkHealth {
   /** Multiplies between-game load and cumulative-load recovery. */

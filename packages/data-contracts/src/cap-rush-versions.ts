@@ -3,7 +3,7 @@ import { contentHashSchema } from './ids.ts';
 
 export const CAP_RUSH_SCHEMA_VERSION = 1;
 export const CAP_RUSH_RULES_VERSION = 'cap-rush-rules-v4';
-export const CAP_RUSH_SALARY_CURVE_VERSION = 'cap-rush-salary-v3';
+export const CAP_RUSH_SALARY_CURVE_VERSION = 'cap-rush-salary-v4';
 export const CAP_RUSH_SEED_DERIVATION_VERSION = 'cap-rush-seeds-v1';
 export const CAP_RUSH_REPORT_VERSION = 'cap-rush-report-v1';
 /**
@@ -14,7 +14,7 @@ export const CAP_RUSH_REPORT_VERSION = 'cap-rush-report-v1';
  * progress row. Only this version is readable: older runs report an
  * unsupported save so the player can abandon them without losing profiles.
  */
-export const CAP_RUSH_SAVE_SCHEMA_VERSION = 4;
+export const CAP_RUSH_SAVE_SCHEMA_VERSION = 5;
 export const CAP_RUSH_GAME_COUNT = 82;
 export const CAP_RUSH_DRAFT_ROUNDS = 5;
 export const CAP_RUSH_OFFER_SIZE = 10;
@@ -53,17 +53,17 @@ export interface CapRushSalaryAnchor {
 }
 
 export const CAP_RUSH_SALARY_ANCHORS: readonly CapRushSalaryAnchor[] = [
-  { overall: 40, thousands: 1_000 },
-  { overall: 60, thousands: 3_000 },
-  { overall: 65, thousands: 4_000 },
-  { overall: 70, thousands: 5_000 },
-  { overall: 75, thousands: 8_000 },
-  { overall: 80, thousands: 13_000 },
-  { overall: 85, thousands: 20_000 },
-  { overall: 90, thousands: 30_000 },
-  { overall: 95, thousands: 46_000 },
-  { overall: 98, thousands: 60_000 },
-  { overall: 99, thousands: 66_000 },
+  { overall: 40, thousands: 1_100 },
+  { overall: 60, thousands: 3_100 },
+  { overall: 65, thousands: 4_100 },
+  { overall: 70, thousands: 5_200 },
+  { overall: 75, thousands: 8_200 },
+  { overall: 80, thousands: 13_200 },
+  { overall: 85, thousands: 20_200 },
+  { overall: 90, thousands: 29_000 },
+  { overall: 95, thousands: 42_000 },
+  { overall: 98, thousands: 56_500 },
+  { overall: 99, thousands: 60_870 },
 ];
 
 export interface CapRushOfferBucketRule {

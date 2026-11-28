@@ -11,7 +11,6 @@ import {
   apronTierLabel,
   apronTierShortLabel,
 } from '#lib/players/player-apron.js';
-import { defaultSlotForPositions, type PlayerProfileInput } from '#lib/players/player-profile.js';
 
 /** First- and second-apron rule text, matching the locked-run behaviour. */
 const APRON_RULES: Readonly<
@@ -122,39 +121,4 @@ export function capRushApronStrip(view: PlayerApronView): string | null {
 export function capRushApronHeadline(view: PlayerApronView): string | null {
   if (view.status.kind === 'none') return null;
   return apronTierLabel(view.status.tier);
-}
-
-/** Profile input shared by the draft card and the lineup, so both agree. */
-export function capRushProfileInput(
-  player: CapRushSourcePlayer,
-  franchiseLabel: string,
-  slot?: string | null,
-): PlayerProfileInput {
-  return {
-    displayName: player.displayName,
-    franchiseLabel,
-    seasonKey: player.seasonKey,
-    positions: player.positions,
-    heightInches: player.physical.heightInches,
-    weightLbs: player.physical.weightLbs,
-    overall: player.originalOverall,
-    offense: null,
-    defense: null,
-    ratings: player.profile.ratings,
-    tendencies: player.profile.tendencies,
-    anchors: player.profile.anchors ?? null,
-    slot: slot ?? defaultSlotForPositions(player.positions, player.physical.heightInches),
-  };
-}
-
-export function capRushProfileSamples(players: readonly CapRushSourcePlayer[]): readonly {
-  positions: readonly string[];
-  ratings: CapRushSourcePlayer['profile']['ratings'];
-  tendencies: CapRushSourcePlayer['profile']['tendencies'];
-}[] {
-  return players.map((player) => ({
-    positions: player.positions,
-    ratings: player.profile.ratings,
-    tendencies: player.profile.tendencies,
-  }));
 }

@@ -8,6 +8,7 @@ import type {
   FullCourtSeasonScore,
   SimulationPlayer,
 } from '@hoop-rush/data-contracts';
+import { FULL_COURT_COACHING_SCHEMA_VERSION } from '@hoop-rush/data-contracts';
 import type { FullCourtAwardsBoard, FullCourtPlayerSeasonRow } from './awards.ts';
 import {
   evaluateFullCourtAchievements,
@@ -66,7 +67,7 @@ function draft(picks: FullCourtDraftState['picks']): FullCourtDraftState {
 
 function coaching(overrides: Partial<FullCourtCoachingPlan> = {}): FullCourtCoachingPlan {
   return {
-    schemaVersion: 1,
+    schemaVersion: FULL_COURT_COACHING_SCHEMA_VERSION,
     tactics: { pace: 'balanced', offense: 'balanced', defense: 'balanced' },
     ...overrides,
   };
@@ -953,7 +954,7 @@ describe('evaluateFullCourtAchievements', () => {
           winner: { player: finals, score: 1, summary: '' },
         },
       }),
-      draft: draft(Array.from({ length: 10 }, (_, index) => pick(index, { salary: 20_000_000 }))),
+      draft: draft(Array.from({ length: 11 }, (_, index) => pick(index, { salary: 20_000_000 }))),
     });
     const unlocked = ids(input);
     expect(unlocked).toContain('the-grand-slam');

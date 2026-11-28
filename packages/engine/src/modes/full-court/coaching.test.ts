@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'bun:test';
-import type { FullCourtCoachingPlan, FullCourtCoachingRule } from '@hoop-rush/data-contracts';
+import {
+  FULL_COURT_COACHING_SCHEMA_VERSION,
+  type FullCourtCoachingPlan,
+  type FullCourtCoachingRule,
+} from '@hoop-rush/data-contracts';
 import { assertFullCourtCoachingRoster, withFullCourtCoaching } from './coaching.ts';
 import { fullCourtTestRoster } from './game-test-support.ts';
 
@@ -8,7 +12,7 @@ const IDS = ROSTER.map((player) => player.playerId);
 
 function planWithRules(rules: readonly FullCourtCoachingRule[]): FullCourtCoachingPlan {
   return {
-    schemaVersion: 1,
+    schemaVersion: FULL_COURT_COACHING_SCHEMA_VERSION,
     tactics: { pace: 'balanced', offense: 'balanced', defense: 'balanced' },
     rules: [...rules],
   };

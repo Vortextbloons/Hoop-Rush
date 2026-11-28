@@ -426,7 +426,7 @@ describe('FullCourtController single-game broadcast', () => {
     });
 
     try {
-      const { runId, assets, lock } = await seedCompletedDraft(first);
+      const { assets, lock } = await seedCompletedDraft(first);
       const seasonRepo = createFullCourtSeasonRepository(first);
       const initial = createFullCourtSeasonCheckpoint(lock);
       await seasonRepo.create(initial);

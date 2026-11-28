@@ -1,6 +1,6 @@
 import {
   havocInstanceSeed,
-  type CapRushLeagueScheduleEntry,
+  type FullCourtLeagueGame as FullCourtLeagueGameContract,
   type PlayerVersionId,
   type SeasonDraftCandidate,
   type SeasonDraftCatalog,
@@ -111,9 +111,7 @@ export function buildFullCourtHistoricalField(input: {
   });
 }
 
-export interface FullCourtLeagueGame extends CapRushLeagueScheduleEntry {
-  readonly dayOffset: number;
-}
+export type FullCourtLeagueGame = FullCourtLeagueGameContract;
 
 export function buildFullCourtLeagueSchedule(input: {
   readonly field: readonly LeagueFieldTeam[];

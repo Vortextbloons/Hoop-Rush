@@ -13,11 +13,8 @@ import {
   fullCourtPayrollStatus,
   fullCourtWarChestDollars,
 } from '@hoop-rush/engine';
-import {
-  capStatusClass,
-  capStatusLabel,
-  formatMillions,
-} from '#lib/features/cap-rush/cap-rush-presentation.js';
+import { capStatusClass, capStatusLabel } from '#lib/features/cap-rush/cap-rush-presentation.js';
+import { formatMillions } from '#lib/format.js';
 import { fullCourtVariantLabel } from './full-court-draft-presentation.js';
 
 const TACTICS_LABELS: {
@@ -146,13 +143,15 @@ export function presentFullCourtHistoryEntry(
         ? 'negative'
         : 'neutral';
 
-  const bench = record.bench;
+  // Compact bench totals arrived after the first archives, so read the field
+  // defensively even though current records always carry it.
+  const bench = Object.hasOwn(record, 'bench') ? record.bench : null;
   const benchSummaryLabel =
-    bench === undefined
+    bench === null
       ? null
       : `Bench scoring: ${String(bench.totalBenchPoints)} total · ${String(bench.averageBenchPoints)} average over ${String(bench.gamesRecorded)} game${bench.gamesRecorded === 1 ? '' : 's'}`;
   const benchBestGameLabel =
-    bench?.bestGame === undefined || bench.bestGame === null
+    bench === null || bench.bestGame === null
       ? null
       : `Best bench game: ${String(bench.bestGame.benchPoints)} points in game ${String(bench.bestGame.gameNumber)}`;
 

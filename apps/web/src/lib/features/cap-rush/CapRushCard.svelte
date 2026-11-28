@@ -5,9 +5,12 @@
   import { ChevronDown } from '@lucide/svelte';
   import PlayerFace from '#lib/components/PlayerFace.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
-  import PlayerProfileSheet from '#lib/components/PlayerProfileSheet.svelte';
+  import PlayerProfileDialog from '#lib/components/PlayerProfileDialog.svelte';
+  import type { ProfileTab } from '#lib/components/PlayerProfileSheet.svelte';
   import { buildPlayerProfile, defaultSlotForPositions } from '#lib/players/player-profile.js';
   import type { PlayerProfileReferences } from '#lib/players/player-profile.js';
+  import { sourcePlayerProfileInput } from '#lib/players/source-player-profile.js';
+  import { formatMillions } from '#lib/format.js';
   import type { CapRushArt } from './cap-rush-art.ts';
   import {
     bucketClass,
@@ -15,15 +18,9 @@
     capStatusClass,
     capStatusLabel,
     capStatusShortLabel,
-    formatMillions,
     initialsOf,
   } from './cap-rush-presentation.ts';
-  import {
-    NO_APRON,
-    capRushApronStrip,
-    capRushProfileInput,
-    capRushProjectedApron,
-  } from './cap-rush-player-profile.ts';
+  import { NO_APRON, capRushApronStrip, capRushProjectedApron } from './cap-rush-player-profile.ts';
 
   let {
     entry,
@@ -62,10 +59,10 @@
       card.slot ?? defaultSlotForPositions(player.positions, player.physical.heightInches);
     const reference = references?.forSlot(slot) ?? null;
     return buildPlayerProfile(
-      capRushProfileInput(
+      sourcePlayerProfileInput(
         player,
         team?.abbreviation ?? franchiseAbbreviation(player.franchiseId),
-        slot,
+        { slot },
       ),
       reference,
     );
@@ -84,7 +81,7 @@
   // archetype and trait chips, and the sheet holds the full rating spread.
   let expanded = $state(false);
   let sheetOpen = $state(false);
-  let sheetTab = $state<'details' | 'tendencies' | 'ratings' | 'apron'>('details');
+  let sheetTab = $state<ProfileTab>('details');
 
   function openSheet(tab: 'details' | 'ratings'): void {
     sheetTab = tab;
@@ -288,7 +285,7 @@
     {/if}
   </div>
 
-  <PlayerProfileSheet
+  <PlayerProfileDialog
     {profile}
     {apron}
     {face}

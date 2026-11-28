@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'bun:test';
-import type { FullCourtCoachingPlan } from '@hoop-rush/data-contracts';
+import {
+  FULL_COURT_COACHING_SCHEMA_VERSION,
+  type FullCourtCoachingPlan,
+} from '@hoop-rush/data-contracts';
 import { createEngineContext } from '../../sim/kernel.ts';
 import { assertFullCourtCoachingRoster, withFullCourtCoaching } from './coaching.ts';
 import {
@@ -176,7 +179,7 @@ describe('Full Court offensive hierarchy', () => {
     const input = inputFor('hierarchy-legacy', undefined);
     const legacy = simulateFullCourtGame(input, ctx);
     const fromPlan: FullCourtCoachingPlan = {
-      schemaVersion: 1,
+      schemaVersion: FULL_COURT_COACHING_SCHEMA_VERSION,
       tactics: { pace: 'balanced', offense: 'balanced', defense: 'balanced' },
     };
     expect(() => assertFullCourtCoachingRoster(fromPlan, ROSTER)).not.toThrow();

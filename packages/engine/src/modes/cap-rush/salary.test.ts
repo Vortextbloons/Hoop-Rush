@@ -26,26 +26,26 @@ describe('cap rush salary curve', () => {
   });
 
   it('interpolates and rounds half up in integer thousands', () => {
-    expect(capRushSalaryThousands(41)).toBe(1_100);
-    expect(capRushSalaryThousands(50)).toBe(2_000);
-    expect(capRushSalaryThousands(59)).toBe(2_900);
-    expect(capRushSalaryThousands(76)).toBe(9_000);
-    expect(capRushSalaryThousands(86)).toBe(22_000);
-    expect(capRushSalaryThousands(96)).toBe(50_667);
-    expect(capRushSalaryThousands(97)).toBe(55_333);
+    expect(capRushSalaryThousands(41)).toBe(1_200);
+    expect(capRushSalaryThousands(50)).toBe(2_100);
+    expect(capRushSalaryThousands(59)).toBe(3_000);
+    expect(capRushSalaryThousands(76)).toBe(9_200);
+    expect(capRushSalaryThousands(86)).toBe(21_960);
+    expect(capRushSalaryThousands(96)).toBe(46_833);
+    expect(capRushSalaryThousands(97)).toBe(51_667);
   });
 
   it('prices seasons by decade and rounds the combined adjustment to thousands', () => {
-    expect(capRushSalaryDollars(85, '1959-60')).toBe(23_000_000);
-    expect(capRushSalaryDollars(85, '1960-61')).toBe(16_100_000);
-    expect(capRushSalaryDollars(85, '1969-70')).toBe(16_100_000);
-    expect(capRushSalaryDollars(85, '1970-71')).toBe(19_550_000);
-    expect(capRushSalaryDollars(85, '1980-81')).toBe(20_700_000);
-    expect(capRushSalaryDollars(85, '1990-91')).toBe(21_850_000);
-    expect(capRushSalaryDollars(85, '2000-01')).toBe(22_310_000);
-    expect(capRushSalaryDollars(85, '2009-10')).toBe(22_310_000);
-    expect(capRushSalaryDollars(85, '2010-11')).toBe(23_000_000);
-    expect(capRushSalaryDollars(96, '1989-90')).toBe(52_440_000);
+    expect(capRushSalaryDollars(85, '1959-60')).toBe(23_230_000);
+    expect(capRushSalaryDollars(85, '1960-61')).toBe(16_261_000);
+    expect(capRushSalaryDollars(85, '1969-70')).toBe(16_261_000);
+    expect(capRushSalaryDollars(85, '1970-71')).toBe(19_746_000);
+    expect(capRushSalaryDollars(85, '1980-81')).toBe(20_907_000);
+    expect(capRushSalaryDollars(85, '1990-91')).toBe(22_069_000);
+    expect(capRushSalaryDollars(85, '2000-01')).toBe(22_533_000);
+    expect(capRushSalaryDollars(85, '2009-10')).toBe(22_533_000);
+    expect(capRushSalaryDollars(85, '2010-11')).toBe(23_230_000);
+    expect(capRushSalaryDollars(96, '1989-90')).toBe(48_472_000);
   });
 
   it('is strictly monotone across the draft range', () => {

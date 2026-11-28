@@ -3,15 +3,17 @@
   import type { CapRushLockedInputs } from '@hoop-rush/data-contracts';
   import { Crown } from '@lucide/svelte';
   import PlayerFace from '#lib/components/PlayerFace.svelte';
-  import PlayerProfileSheet from '#lib/components/PlayerProfileSheet.svelte';
+  import PlayerProfileDialog from '#lib/components/PlayerProfileDialog.svelte';
+  import type { ProfileTab } from '#lib/components/PlayerProfileSheet.svelte';
   import { buildPlayerProfile, defaultSlotForPositions } from '#lib/players/player-profile.js';
   import type { PlayerProfileReferences } from '#lib/players/player-profile.js';
+  import { sourcePlayerProfileInput } from '#lib/players/source-player-profile.js';
+  import { formatMillions } from '#lib/format.js';
   import type { CapRushArt } from './cap-rush-art.ts';
-  import { formatMillions, initialsOf } from './cap-rush-presentation.ts';
+  import { initialsOf } from './cap-rush-presentation.ts';
   import {
     NO_APRON,
     capRushLockedApron,
-    capRushProfileInput,
     capRushProjectedApron,
   } from './cap-rush-player-profile.ts';
   import CapRushPlayoffMark from './CapRushPlayoffMark.svelte';
@@ -59,7 +61,11 @@
   };
 
   let selectedId = $state<string | null>(null);
-  let sheetTab = $state<'details' | 'tendencies' | 'ratings' | 'apron'>('details');
+  let sheetTab = $state<ProfileTab>('details');
+
+  $effect(() => {
+    if (selectedId === null) sheetTab = 'details';
+  });
 
   const selectedSlot = $derived(
     selectedId === null
@@ -85,7 +91,9 @@
     const slot =
       selectedSlot?.slot ?? defaultSlotForPositions(player.positions, player.physical.heightInches);
     return buildPlayerProfile(
-      capRushProfileInput(player, selectedTeam?.abbreviation ?? player.franchiseId, slot),
+      sourcePlayerProfileInput(player, selectedTeam?.abbreviation ?? player.franchiseId, {
+        slot,
+      }),
       references?.forSlot(slot) ?? null,
     );
   });
@@ -202,7 +210,7 @@
 </section>
 
 {#if selectedProfile !== null}
-  <PlayerProfileSheet
+  <PlayerProfileDialog
     profile={selectedProfile}
     apron={selectedApron}
     face={selectedFace}

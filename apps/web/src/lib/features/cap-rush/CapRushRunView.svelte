@@ -20,7 +20,8 @@
   import type { CapRushSeasonController } from './cap-rush-season-state.svelte.js';
   import { capRushPlayoffStatusOf } from './cap-rush-playoff-presentation.ts';
   import type { CapRushArt } from './cap-rush-art.ts';
-  import { formatMillions, recordLabel, variantLabel } from './cap-rush-presentation.ts';
+  import { variantLabel } from './cap-rush-presentation.ts';
+  import { formatMillions, recordLabel } from '#lib/format.js';
   import Panel from '#lib/components/ui/Panel.svelte';
   import { loadCapRushProfileReferences } from './cap-rush-profile-references.ts';
   import type { PlayerProfileReferences } from '#lib/players/player-profile.js';

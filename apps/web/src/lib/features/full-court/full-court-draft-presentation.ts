@@ -17,12 +17,12 @@ import {
   fullCourtWarChestDollars,
   type FullCourtCatalogIndex,
 } from '@hoop-rush/engine';
-import { formatMillions } from '#lib/features/cap-rush/cap-rush-presentation.js';
-import { capRushProfileSamples } from '#lib/features/cap-rush/cap-rush-player-profile.js';
+import { formatMillions } from '#lib/format.js';
 import {
   buildPlayerProfileReferences,
   type PlayerProfileReferences,
 } from '#lib/players/player-profile.js';
+import { sourcePlayerProfileSamples } from '#lib/players/source-player-profile.js';
 
 export const FULL_COURT_CATALOG_PAGE_SIZE = 24;
 
@@ -324,7 +324,9 @@ export function fullCourtLockCopy(
 export function fullCourtProfileReferences(index: FullCourtCatalogIndex): PlayerProfileReferences {
   const cached = profileReferencesCache.get(index);
   if (cached !== undefined) return cached;
-  const references = buildPlayerProfileReferences(capRushProfileSamples(index.catalog.candidates));
+  const references = buildPlayerProfileReferences(
+    sourcePlayerProfileSamples(index.catalog.candidates),
+  );
   profileReferencesCache.set(index, references);
   return references;
 }

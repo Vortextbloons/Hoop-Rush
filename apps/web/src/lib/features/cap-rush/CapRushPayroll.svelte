@@ -10,8 +10,8 @@
     apronPenaltyTitle,
     capStatusClass,
     capStatusLabel,
-    formatMillions,
   } from './cap-rush-presentation.ts';
+  import { formatMillions } from '#lib/format.js';
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
   import StatTile from '#lib/components/ui/StatTile.svelte';
 

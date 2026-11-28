@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import {
+  FULL_COURT_BLUEPRINT_SCHEMA_VERSION,
   FULL_COURT_COACHING_SCHEMA_VERSION,
   FULL_COURT_DEFAULT_TACTICS,
   fullCourtBlueprintSchema,
@@ -207,19 +208,19 @@ describe('Full Court coaching plan', () => {
     expect(
       accepts(plan({ tactics: { pace: 'warp', offense: 'balanced', defense: 'balanced' } })),
     ).toBe(false);
-    expect(accepts({ ...plan(), schemaVersion: 2 })).toBe(false);
+    expect(accepts({ ...plan(), schemaVersion: 3 })).toBe(false);
   });
 });
 
 describe('Full Court blueprint schema', () => {
   it('accepts older tactics-only blueprints and optional portable scoring roles', () => {
     const legacy = fullCourtBlueprintSchema.parse({
-      schemaVersion: 1,
+      schemaVersion: FULL_COURT_BLUEPRINT_SCHEMA_VERSION,
       name: '  Fast Break  ',
       tactics: { pace: 'fast', offense: 'perimeter', defense: 'pressure' },
     });
     expect(legacy).toEqual({
-      schemaVersion: 1,
+      schemaVersion: FULL_COURT_BLUEPRINT_SCHEMA_VERSION,
       name: 'Fast Break',
       tactics: { pace: 'fast', offense: 'perimeter', defense: 'pressure' },
     });
@@ -227,7 +228,7 @@ describe('Full Court blueprint schema', () => {
 
     const withHierarchy = normalizeFullCourtBlueprint(
       fullCourtBlueprintSchema.parse({
-        schemaVersion: 1,
+        schemaVersion: FULL_COURT_BLUEPRINT_SCHEMA_VERSION,
         name: 'Motion Wing',
         tactics: { pace: 'balanced', offense: 'ball-movement', defense: 'balanced' },
         hierarchy: {
@@ -262,7 +263,7 @@ describe('Full Court blueprint schema', () => {
   it('rejects pinned run player IDs, duplicate slots, empty hierarchy, and empty role-fit refs', () => {
     expect(
       fullCourtBlueprintSchema.safeParse({
-        schemaVersion: 1,
+        schemaVersion: FULL_COURT_BLUEPRINT_SCHEMA_VERSION,
         name: 'Invalid Run ID',
         tactics: FULL_COURT_DEFAULT_TACTICS,
         hierarchy: { primaryPlayerId: 'p1' },
@@ -271,7 +272,7 @@ describe('Full Court blueprint schema', () => {
 
     expect(
       fullCourtBlueprintSchema.safeParse({
-        schemaVersion: 1,
+        schemaVersion: FULL_COURT_BLUEPRINT_SCHEMA_VERSION,
         name: 'Empty Hierarchy',
         tactics: FULL_COURT_DEFAULT_TACTICS,
         hierarchy: {},
@@ -280,7 +281,7 @@ describe('Full Court blueprint schema', () => {
 
     expect(
       fullCourtBlueprintSchema.safeParse({
-        schemaVersion: 1,
+        schemaVersion: FULL_COURT_BLUEPRINT_SCHEMA_VERSION,
         name: 'Duplicate Scoring Slot',
         tactics: FULL_COURT_DEFAULT_TACTICS,
         hierarchy: {
@@ -292,7 +293,7 @@ describe('Full Court blueprint schema', () => {
 
     expect(
       fullCourtBlueprintSchema.safeParse({
-        schemaVersion: 1,
+        schemaVersion: FULL_COURT_BLUEPRINT_SCHEMA_VERSION,
         name: 'Empty Role Fit',
         tactics: FULL_COURT_DEFAULT_TACTICS,
         hierarchy: {

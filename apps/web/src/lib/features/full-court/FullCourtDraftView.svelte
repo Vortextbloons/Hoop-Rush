@@ -25,7 +25,7 @@
   import { onMount } from 'svelte';
   import { Check, Lock, RefreshCw, Users, X } from '@lucide/svelte';
   import DraftPoolFilters from '#lib/components/draft/DraftPoolFilters.svelte';
-  import PlayerProfileSheet from '#lib/components/PlayerProfileSheet.svelte';
+  import PlayerProfileDialog from '#lib/components/PlayerProfileDialog.svelte';
   import type { ProfileTab } from '#lib/components/PlayerProfileSheet.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
@@ -42,12 +42,9 @@
   import { teamLabelFor } from '#lib/branding.js';
   import { formatPositions } from '#lib/player-positions.js';
   import { buildPlayerProfile, defaultSlotForPositions } from '#lib/players/player-profile.js';
-  import { capRushProfileInput } from '#lib/features/cap-rush/cap-rush-player-profile.js';
-  import {
-    capStatusClass,
-    capStatusLabel,
-    formatMillions,
-  } from '#lib/features/cap-rush/cap-rush-presentation.js';
+  import { sourcePlayerProfileInput } from '#lib/players/source-player-profile.js';
+  import { formatMillions } from '#lib/format.js';
+  import { capStatusClass, capStatusLabel } from '#lib/features/cap-rush/cap-rush-presentation.js';
   import { loadFullCourtArt, type FullCourtArt } from './full-court-art.js';
   import {
     FULL_COURT_CATALOG_PAGE_SIZE,
@@ -115,6 +112,10 @@
   let inspectorPanel = $state<HTMLDivElement>();
   let profileVersionId = $state<string | null>(null);
   let profileTab = $state<ProfileTab>('details');
+
+  $effect(() => {
+    if (profileVersionId === null) profileTab = 'details';
+  });
 
   onMount(() => {
     let mounted = true;
@@ -286,7 +287,10 @@
   function profileFor(player: CapRushSourcePlayer) {
     const slot = defaultSlotForPositions(player.positions, player.physical.heightInches);
     const reference = fullCourtProfileReferences(index).forSlot(slot) ?? null;
-    return buildPlayerProfile(capRushProfileInput(player, teamLabel(player), slot), reference);
+    return buildPlayerProfile(
+      sourcePlayerProfileInput(player, teamLabel(player), { slot }),
+      reference,
+    );
   }
 
   function updateSearch(value: string): void {
@@ -1094,7 +1098,7 @@
 
 {#if selectedProfile !== null}
   <!-- No apron tab: Cap Rush's apron view keys off its fixed cap constants, not this draft's pinned money. -->
-  <PlayerProfileSheet
+  <PlayerProfileDialog
     profile={selectedProfile.view}
     face={selectedProfile.face}
     manifest={art?.manifest ?? null}

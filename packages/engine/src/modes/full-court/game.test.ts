@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'bun:test';
-import type { FullCourtCoachingRule } from '@hoop-rush/data-contracts';
+import {
+  fullCourtGameResultSchema,
+  fullCourtTapeEventSchema,
+  type FullCourtCoachingRule,
+} from '@hoop-rush/data-contracts';
 import { createEngineContext } from '../../sim/kernel.ts';
 import { fnv1a32 } from '../../sim/rng.ts';
 import {
@@ -805,3 +809,22 @@ describe('rotation allocation arithmetic', () => {
 const GOLDEN_FULL_COURT_HASH = 476644250;
 const GOLDEN_FULL_COURT_HOME_POINTS = 107;
 const GOLDEN_FULL_COURT_HOME_SECONDS = [1868, 1957, 1407, 1941, 1214, 1125, 1755, 1608, 1525];
+
+describe('full court serialized contracts', () => {
+  it('parses recorded results and every tape event into the shared schemas', () => {
+    const run = simulateRecordedFullCourtGame(
+      fullCourtTestInput({
+        seed: 'serialized-contract',
+        homeRoster: fullCourtTestRoster('contract-home', 9),
+        awayRoster: fullCourtTestRoster('contract-away', 9),
+      }),
+      ctx,
+    );
+    expect(fullCourtGameResultSchema.parse(run.result)).toEqual(
+      JSON.parse(JSON.stringify(run.result)),
+    );
+    for (const event of run.tape) {
+      expect(fullCourtTapeEventSchema.parse(event)).toEqual(JSON.parse(JSON.stringify(event)));
+    }
+  });
+});

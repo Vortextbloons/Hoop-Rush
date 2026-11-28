@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { FULL_COURT_MAX_ROSTER_SIZE } from './full-court-draft.ts';
 import { fullCourtDefensiveMatchupsSchema } from './full-court-matchups.ts';
 
-export const FULL_COURT_NEXT_GAME_PLAN_SCHEMA_VERSION = 1;
+export const FULL_COURT_NEXT_GAME_PLAN_SCHEMA_VERSION = 2;
 
 const fixtureGameIdSchema = z.string().trim().min(1).max(128);
 const teamRefSchema = z.string().trim().min(1).max(64);

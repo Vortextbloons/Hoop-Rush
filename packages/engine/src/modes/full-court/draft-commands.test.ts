@@ -251,7 +251,7 @@ describe('full court picking', () => {
       ...FULL_COURT_DEFAULT_MONEY,
       capLineDollars: 80_000_000,
       firstApronDollars: 82_000_000,
-      hardLimitDollars: 85_000_000,
+      hardLimitDollars: 83_000_000,
     });
     const state = createFullCourtDraftState({ ...setup.createCommand, money }, setup.index, {
       pool: 'open',

@@ -60,7 +60,7 @@ describe('cap rush offers', () => {
         capRushSalaryDollars(card.source.originalOverall, card.source.seasonKey),
       );
       expect(card.salaryDollars).toBeGreaterThanOrEqual(920_000);
-      expect(card.salaryDollars).toBeLessThanOrEqual(75_900_000);
+      expect(card.salaryDollars).toBeLessThanOrEqual(70_010_000);
     }
   });
 

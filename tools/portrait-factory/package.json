@@ -1,0 +1,13 @@
+{
+  "name": "@hoop-rush/portrait-factory",
+  "private": true,
+  "type": "module",
+  "description": "Local portrait generation factory. Python package; this manifest only exposes Bun scripts so root verify tooling can run it uniformly.",
+  "scripts": {
+    "check": "python -c \"import compileall,sys; sys.exit(0 if compileall.compile_dir('portrait_factory', quiet=1) and compileall.compile_dir('tests', quiet=1) else 1)\"",
+    "lint": "python -c \"import compileall,sys; sys.exit(0 if compileall.compile_dir('portrait_factory', quiet=1) and compileall.compile_dir('tests', quiet=1) else 1)\"",
+    "test": "python run_tests.py -v",
+    "test:run": "python run_tests.py",
+    "test:quick": "python run_tests.py --path-ignore-patterns \"**/*generator*\" --path-ignore-patterns \"**/*integration*\""
+  }
+}

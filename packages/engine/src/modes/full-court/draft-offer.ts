@@ -5,12 +5,17 @@ import type {
   FullCourtOfferCard,
   FullCourtRoundOffer,
 } from '@hoop-rush/data-contracts';
-import { fullCourtRoundOfferSchema, havocInstanceSeed } from '@hoop-rush/data-contracts';
+import {
+  HAVOC_SEED_DERIVATION_VERSION,
+  HAVOC_SEED_ROOT,
+  fullCourtRoundOfferSchema,
+  havocInstanceSeed,
+} from '@hoop-rush/data-contracts';
 import { createRng, shuffle } from '../../sim/rng.ts';
 import { fullCourtSalaryDollarsOf, type FullCourtCatalogIndex } from './draft-catalog.ts';
 import { fullCourtAssessPick } from './draft-economy.ts';
 
-const OFFER_SEED_PURPOSE = 'full-court-offer-v1';
+const OFFER_SEED_PURPOSE = `full-court-offer-v1:${HAVOC_SEED_DERIVATION_VERSION}:${HAVOC_SEED_ROOT}`;
 const MAX_OFFER_ATTEMPTS = 64;
 const ELITE_SLOT_CHANCE = 0.25;
 const STAR_SLOT_CHANCE = 0.45;

@@ -66,27 +66,6 @@ export function capRushSpinOutcomeRows(
   });
 }
 
-export function formatMillions(amount: number): string {
-  const sign = amount < 0 ? '-' : '';
-  const rounded = Math.round(Math.abs(amount) / 100_000);
-  const approximate = Math.abs(amount) !== rounded * 100_000 ? '~' : '';
-  const text = (rounded / 10).toFixed(1).replace(/\.0$/, '');
-  return `${approximate}${sign}$${text}M`;
-}
-
-export function recordLabel(wins: number, losses: number): string {
-  return `${String(wins)}–${String(losses)}`;
-}
-
-export function formatAverage(total: number, games: number): string {
-  if (games <= 0) return '—';
-  return (total / games).toFixed(1);
-}
-
-export function formatShootingPercentage(made: number, attempted: number): string {
-  return attempted === 0 ? '\u2014' : `${((made / attempted) * 100).toFixed(1)}%`;
-}
-
 export function capStatusLabel(status: CapRushPayrollStatus): string {
   switch (status) {
     case 'under-cap':

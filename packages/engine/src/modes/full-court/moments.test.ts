@@ -113,8 +113,8 @@ describe('buildFullCourtNotableMoments', () => {
         slot: 1,
         homeTeamId: 'lakers',
         awayTeamId: 'celtics',
-        homePoints: 124,
-        awayPoints: 118,
+        homePoints: 73,
+        awayPoints: 20,
         homePlayers: [
           // Qualifies for 40-pt night, triple-double, and efficiency clinic — must collapse to 1 moment
           statLine('u1', {
@@ -154,8 +154,8 @@ describe('buildFullCourtNotableMoments', () => {
         slot: 2,
         homeTeamId: 'nuggets',
         awayTeamId: 'heat',
-        homePoints: 130,
-        awayPoints: 110,
+        homePoints: 22,
+        awayPoints: 0,
         homePlayers: [
           statLine('n1', {
             points: 22,
@@ -211,8 +211,8 @@ describe('buildFullCourtNotableMoments', () => {
             winnerTeamId: 'lakers',
             outcome: {
               kind: 'played',
-              homePoints: 112,
-              awayPoints: 104,
+              homePoints: 18,
+              awayPoints: 14,
               playerStats: {
                 home: [
                   statLine('u3', {
@@ -259,19 +259,26 @@ describe('buildFullCourtNotableMoments', () => {
         slot: 3,
         homeTeamId: 'lakers',
         awayTeamId: 'heat',
-        homePoints: 115,
-        awayPoints: 108,
-        benchPoints: { home: 56, away: 20 },
-        homePlayers: [statLine('u1', { points: 16 })],
+        homePoints: 60,
+        awayPoints: 0,
+        benchPoints: { home: 56, away: 0 },
+        homePlayers: [
+          statLine('u1', { points: 16 }),
+          statLine('u2', { points: 11 }),
+          statLine('u3', { points: 11 }),
+          statLine('u4', { points: 11 }),
+          statLine('u5', { points: 11 }),
+        ],
       }),
       makeScore({
         gameId: 'g-close',
         slot: 4,
         homeTeamId: 'lakers',
         awayTeamId: 'celtics',
-        homePoints: 101,
-        awayPoints: 102,
+        homePoints: 20,
+        awayPoints: 21,
         homePlayers: [statLine('u1', { points: 20 })],
+        awayPlayers: [statLine('o1', { points: 21 })],
       }),
     ];
 

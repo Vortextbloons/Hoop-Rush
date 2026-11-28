@@ -5,6 +5,8 @@ import {
   type CapRushConference,
   type CapRushDivision,
   type FullCourtSeasonScore,
+  type FullCourtStandings as FullCourtStandingsContract,
+  type FullCourtStandingsRow as FullCourtStandingsRowContract,
 } from '@hoop-rush/data-contracts';
 import { NBA_LEAGUE_RULES } from '../../league/nba.ts';
 import { validateLeagueField, type LeagueFieldTeam } from '../../league/schedule.ts';
@@ -14,20 +16,15 @@ import {
   rankConferenceTeams,
   recordHeadToHead,
   recordPlayed,
-  type LeagueStanding,
   type TeamTotals,
 } from '../../league/standings.ts';
 
 type FullCourtLeagueField = LeagueFieldTeam;
 type FullCourtTeamTotals = TeamTotals<CapRushConference, CapRushDivision>;
 
-export type FullCourtStandingsRow = LeagueStanding<CapRushConference, CapRushDivision>;
+export type FullCourtStandingsRow = FullCourtStandingsRowContract;
 
-export interface FullCourtStandings {
-  readonly west: readonly FullCourtStandingsRow[];
-  readonly east: readonly FullCourtStandingsRow[];
-  readonly qualifiedTeamIds: readonly string[];
-}
+export type FullCourtStandings = FullCourtStandingsContract;
 
 export interface FullCourtPlayoffSeeds {
   readonly west: readonly string[];

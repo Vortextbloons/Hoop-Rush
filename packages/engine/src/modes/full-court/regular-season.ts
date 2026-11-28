@@ -7,9 +7,9 @@ import {
   type CapRushPlayoffApplied,
   type EraSimulationProfile,
   type FullCourtDraftState,
+  type FullCourtSeasonTeam as FullCourtSeasonTeamContract,
   type SeasonDraftCandidate,
   type SeasonDraftCatalog,
-  type SeasonKey,
   type Seed,
   type SimulationPlayer,
 } from '@hoop-rush/data-contracts';
@@ -24,7 +24,7 @@ import {
   fullCourtPayrollDollars,
   fullCourtPayrollStatus,
 } from './draft-economy.ts';
-import type { FullCourtGameInput, FullCourtTeamGameInput } from './game.ts';
+import type { FullCourtGameInput } from './game.ts';
 import { runFullCourtGameWithHealth, type FullCourtGameHealthOptions } from './health.ts';
 import {
   buildFullCourtHistoricalField,
@@ -32,9 +32,7 @@ import {
   type FullCourtLeagueGame,
 } from './league.ts';
 import { planFullCourtOpponent } from './opponent-planning.ts';
-export interface FullCourtRegularSeasonTeam extends FullCourtTeamGameInput {
-  readonly anchorSeason: SeasonKey | null;
-}
+export type FullCourtRegularSeasonTeam = FullCourtSeasonTeamContract;
 
 export interface FullCourtRegularSeason {
   readonly runId: FullCourtDraftState['runId'];

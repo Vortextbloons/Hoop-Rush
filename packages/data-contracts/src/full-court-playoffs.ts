@@ -8,7 +8,7 @@ import {
   NBA_TEAM_COUNT,
 } from './nba-league-format.ts';
 
-export const FULL_COURT_PLAYOFFS_VERSION = 1;
+export const FULL_COURT_PLAYOFFS_VERSION = 2;
 
 export const fullCourtPlayoffAdaptationDefenseSchema = z.enum(['protect-paint', 'pressure']);
 export type FullCourtPlayoffAdaptationDefense = z.infer<
@@ -66,7 +66,7 @@ export type FullCourtPlayoffMatchupAdaptations = z.infer<
   typeof fullCourtPlayoffMatchupAdaptationsSchema
 >;
 
-const fullCourtPlayoffScoreSchema = z
+export const fullCourtPlayoffScoreSchema = z
   .object({
     gameId: z.string().regex(/^fcp-[1-4]-[0-7]-[1-7]$/),
     dayOffset: z.number().int().nonnegative(),

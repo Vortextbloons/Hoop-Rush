@@ -1,0 +1,327 @@
+"""Command-line entry point: `python -m portrait_factory ...`.
+
+Thin argument parsing over the package's layers. Long-running commands accept
+SIGINT/CTRL-C for a graceful pause that leaves the plan intact.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from .appearance.sampling import CoverageView
+from .appearance.taxonomy import load_taxonomy
+from .backends import GenerationError, create_backend
+from .production.benchmark import run_benchmark
+from .production.cleanup import cleanup
+from .production.planner import Planner
+from .production.repository import ProductionRepository
+from .production.runner import ProductionRunner
+from .reports.contact_sheet import render_contact_sheet
+from .reports.coverage_tree import build_coverage_tree, coverage_counts
+from .reports.manifest import export_manifest
+from .reports.status import status_report, validate_library
+from .diagnostics import run_doctor
+from .imaging.subject_matte import build_subject_matte
+from .settings import FactorySettings, SettingsError, load_settings
+from .store import Database
+
+
+def _context(args) -> tuple[FactorySettings, Database, ProductionRepository, object]:
+    settings = load_settings(Path(args.config) if args.config else None)
+    settings = settings.with_overrides(
+        target_portraits=getattr(args, "target", None),
+        published_resolution=getattr(args, "resolution", None),
+        backend=getattr(args, "backend", None),
+        model_id=getattr(args, "model", None),
+        preset=getattr(args, "preset", None),
+    )
+    database = Database(settings.database_path)
+    database.initialize()
+    taxonomy = load_taxonomy(settings.appearance_path)
+    repository = ProductionRepository(database)
+    return settings, database, repository, taxonomy
+
+
+def _print(value: object) -> None:
+    print(json.dumps(value, indent=2, default=str))
+
+
+def _cmd_plan(args) -> int:
+    settings, database, repository, taxonomy = _context(args)
+    planner = Planner(database, repository, taxonomy, settings)
+    _print(planner.plan().__dict__)
+    return 0
+
+
+def _cmd_produce(args) -> int:
+    settings, database, repository, taxonomy = _context(args)
+    planner = Planner(database, repository, taxonomy, settings)
+    plan = planner.plan()
+    print(
+        f"plan: {plan.total_candidates} candidates, {plan.total_configs} configs, "
+        f"target {plan.target} (accepted {plan.accepted_before})"
+    )
+
+    backend = create_backend(settings)
+    matte = build_subject_matte(settings.backend.matte_model or None)
+    runner = ProductionRunner(
+        database=database,
+        repository=repository,
+        taxonomy=taxonomy,
+        settings=settings,
+        backend=backend,
+        matte=matte,
+    )
+    try:
+        stats = runner.run(limit=args.limit)
+    except GenerationError as error:
+        print(f"generation stopped: {error}", file=sys.stderr)
+        return 2
+    except KeyboardInterrupt:
+        print("interrupted; in-flight candidates returned to pending", file=sys.stderr)
+        return 130
+
+    if runner.error is not None:
+        print(f"generation stopped: {runner.error}", file=sys.stderr)
+    _print(stats.snapshot())
+    return 0
+
+
+def _cmd_benchmark(args) -> int:
+    settings, database, repository, taxonomy = _context(args)
+    from .appearance.sampling import sample_configurations
+    import random
+
+    rng = random.Random(args.seed)
+    appearances = [
+        config.as_dict()
+        for config in sample_configurations(
+            taxonomy, rng, CoverageView(taxonomy), max(1, args.appearances)
+        )
+    ]
+    backend = create_backend(settings)
+    try:
+        rows = run_benchmark(
+            backend=backend,
+            taxonomy=taxonomy,
+            settings=settings,
+            appearances=appearances,
+            images=args.images,
+            resolutions=args.resolutions,
+        )
+    finally:
+        backend.close()
+    _print([row.as_dict() for row in rows])
+    return 0
+
+
+def _cmd_status(args) -> int:
+    settings, database, repository, taxonomy = _context(args)
+    _print(status_report(database, repository, settings, taxonomy))
+    return 0
+
+
+def _cmd_coverage(args) -> int:
+    settings, database, repository, taxonomy = _context(args)
+    report = status_report(database, repository, settings, taxonomy)
+    _print(report["diversity"])
+    return 0
+
+
+def _cmd_validate(args) -> int:
+    settings, database, repository, _taxonomy = _context(args)
+    report = validate_library(database, repository, settings)
+    _print(report)
+    return 0 if report["ok"] else 1
+
+
+def _cmd_sheet(args) -> int:
+    settings, database, repository, _taxonomy = _context(args)
+    output = Path(args.output) if args.output else settings.reports_dir / "contact-sheet.png"
+    try:
+        path = render_contact_sheet(
+            database,
+            repository,
+            settings,
+            output=output,
+            limit=args.limit,
+            columns=args.columns,
+            with_masks=args.masks,
+        )
+    except ValueError as error:
+        print(str(error), file=sys.stderr)
+        return 1
+    print(path)
+    return 0
+
+
+def _cmd_export(args) -> int:
+    settings, database, repository, _taxonomy = _context(args)
+    output = (
+        Path(args.output) if args.output else settings.library_dir / "portraits-manifest.json"
+    )
+    path = export_manifest(database, repository, settings, output)
+    print(path)
+    return 0
+
+
+def _cmd_clean(args) -> int:
+    settings, database, repository, _taxonomy = _context(args)
+    result = cleanup(database, repository, settings)
+    _print(result.__dict__)
+    return 0
+
+
+def _cmd_doctor(args) -> int:
+    settings, _database, _repository, _taxonomy = _context(args)
+    report = run_doctor(settings)
+    _print(report.as_dict())
+    return 0 if report.ok else 1
+
+
+def _cmd_models(args) -> int:
+    from .backends.presets import DEFAULT_RECOMMENDATION, PRESETS
+
+    _print(
+        {
+            "recommended": DEFAULT_RECOMMENDATION,
+            "presets": [
+                {
+                    "id": preset.id,
+                    "label": preset.label,
+                    "family": preset.family,
+                    "steps": preset.steps,
+                    "cfg_scale": preset.cfg_scale,
+                    "generation_resolution": preset.recommended_resolution,
+                    "speed": preset.speed,
+                    "realism": preset.realism,
+                    "license": preset.license,
+                    "shippable": preset.redistribution_ok,
+                    "notes": preset.notes,
+                }
+                for preset in PRESETS
+            ],
+        }
+    )
+    return 0
+
+
+def _cmd_coverage_tree(args) -> int:
+    settings, database, repository, taxonomy = _context(args)
+    result = build_coverage_tree(database, repository, settings, taxonomy)
+    payload = result.as_dict()
+    payload["counts"] = coverage_counts(settings)
+    _print(payload)
+    return 0
+
+
+def _cmd_review(args) -> int:
+    """Set a portrait's validation status from the review workflow."""
+    settings, database, repository, _taxonomy = _context(args)
+    if args.status not in {"accepted", "flagged", "rejected"}:
+        print("status must be accepted, flagged, or rejected", file=sys.stderr)
+        return 2
+    with database.open() as connection:
+        row = connection.execute(
+            "SELECT portrait_id FROM portraits WHERE portrait_id = ?", (args.portrait_id,)
+        ).fetchone()
+        if row is None:
+            print(f"unknown portrait: {args.portrait_id}", file=sys.stderr)
+            return 1
+        repository.set_review(connection, args.portrait_id, args.status, args.note)
+    print(f"{args.portrait_id} -> {args.status}")
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="portrait-factory", description=__doc__)
+    parser.add_argument("--config", help="path to factory.toml")
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    plan = subparsers.add_parser("plan", help="plan production work for the target")
+    plan.add_argument("--target", type=int)
+    plan.set_defaults(func=_cmd_plan)
+
+    produce = subparsers.add_parser("produce", help="generate, process, and publish")
+    produce.add_argument("--target", type=int)
+    produce.add_argument("--limit", type=int, help="candidates to generate this run")
+    produce.add_argument("--backend")
+    produce.add_argument("--model")
+    produce.add_argument("--preset", help="model preset id; see `models`")
+    produce.add_argument("--resolution", type=int)
+    produce.set_defaults(func=_cmd_produce)
+
+    benchmark = subparsers.add_parser("benchmark", help="A2 throughput and quality benchmark")
+    benchmark.add_argument("--images", type=int, default=32)
+    benchmark.add_argument("--appearances", type=int, default=8)
+    benchmark.add_argument("--seed", type=int, default=7)
+    benchmark.add_argument("--backend")
+    benchmark.add_argument("--model")
+    benchmark.add_argument(
+        "--resolutions",
+        type=int,
+        nargs="+",
+        default=[384, 512],
+        help="generation resolutions to compare",
+    )
+    benchmark.set_defaults(func=_cmd_benchmark)
+
+    status = subparsers.add_parser("status", help="library, diversity, and storage summary")
+    status.add_argument("--target", type=int)
+    status.set_defaults(func=_cmd_status)
+
+    coverage = subparsers.add_parser("coverage", help="diversity coverage per category")
+    coverage.set_defaults(func=_cmd_coverage)
+
+    validate = subparsers.add_parser("validate", help="validate published assets")
+    validate.set_defaults(func=_cmd_validate)
+
+    sheet = subparsers.add_parser("sheet", help="render a contact sheet for review")
+    sheet.add_argument("--output")
+    sheet.add_argument("--limit", type=int, default=60)
+    sheet.add_argument("--columns", type=int, default=6)
+    sheet.add_argument("--masks", action="store_true", help="include jersey masks")
+    sheet.set_defaults(func=_cmd_sheet)
+
+    export = subparsers.add_parser("export", help="write the runtime portrait manifest")
+    export.add_argument("--output")
+    export.set_defaults(func=_cmd_export)
+
+    clean = subparsers.add_parser("clean", help="delete raw files and trim references")
+    clean.set_defaults(func=_cmd_clean)
+
+    doctor = subparsers.add_parser("doctor", help="verify GPU, backend, and matte availability")
+    doctor.set_defaults(func=_cmd_doctor)
+
+    models = subparsers.add_parser("models", help="list model presets with speed and licensing")
+    models.set_defaults(func=_cmd_models)
+
+    coverage_tree = subparsers.add_parser(
+        "coverage-tree", help="mirror published portraits into per-variation folders"
+    )
+    coverage_tree.set_defaults(func=_cmd_coverage_tree)
+
+    review = subparsers.add_parser("review", help="record a manual review decision")
+    review.add_argument("portrait_id")
+    review.add_argument("--status", default="flagged")
+    review.add_argument("--note")
+    review.set_defaults(func=_cmd_review)
+
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    try:
+        return int(args.func(args))
+    except SettingsError as error:
+        print(str(error), file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())

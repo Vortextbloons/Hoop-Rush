@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import {
   playerIdSchema,
+  type FullCourtPlayerGameStats,
   type FullCourtPlayoffScore,
   type FullCourtSeasonScore,
   type SimulationPlayer,
@@ -56,8 +57,8 @@ describe('full-court awards and player stats', () => {
       awayTeamId: 'team-b',
       outcome: {
         kind: 'played',
-        homePoints: 112,
-        awayPoints: 98,
+        homePoints: 66,
+        awayPoints: 28,
         playerStats: {
           home: [
             {
@@ -156,8 +157,8 @@ describe('full-court awards and player stats', () => {
         winnerTeamId: 'team-a',
         outcome: {
           kind: 'played',
-          homePoints: 108,
-          awayPoints: 99,
+          homePoints: 38,
+          awayPoints: 0,
           playerStats: {
             home: [
               {
@@ -289,11 +290,11 @@ describe('full-court awards and player stats', () => {
       gameId: `fc-g-${String(slot)}`,
       slot,
       homeTeamId: 'team-a',
-      awayTeamId: 'team-a',
+      awayTeamId: 'team-b',
       outcome: {
         kind: 'played',
-        homePoints: 112,
-        awayPoints: 98,
+        homePoints: 114,
+        awayPoints: 0,
         playerStats: {
           home: [
             makeLine('p-star', 32, 2280),
@@ -342,6 +343,102 @@ describe('full-court awards and player stats', () => {
     const ids = awards.sixthMan.finalists.map((candidate) => candidate.player.playerId);
     expect(ids).not.toContain('p-star');
     expect(ids).not.toContain('p-heavy');
+  });
+
+  test('aggregates a midseason team change by player id and awards the heavier stint', () => {
+    const traded = makePlayer('p-traded', 'Casey Nomad');
+    const teammate = makePlayer('p-teammate', 'Riley Anchor');
+    const opponent = makePlayer('p-opponent', 'Jordan Rival');
+    const teams = [
+      {
+        teamId: 'team-a',
+        displayName: 'Alpha',
+        conference: 'east' as const,
+        roster: [traded, teammate],
+      },
+      {
+        teamId: 'team-b',
+        displayName: 'Beta',
+        conference: 'west' as const,
+        roster: [traded, opponent],
+      },
+    ];
+    const line = (
+      playerId: string,
+      points: number,
+      seconds: number,
+      started = true,
+    ): FullCourtPlayerGameStats => ({
+      playerId,
+      started,
+      seconds,
+      points,
+      rebounds: 5,
+      offRebounds: 1,
+      defRebounds: 4,
+      assists: 4,
+      steals: 1,
+      blocks: 0,
+      turnovers: 2,
+      fouls: 2,
+      fgm: 9,
+      fga: 18,
+      tpm: 2,
+      tpa: 5,
+      ftm: 2,
+      fta: 2,
+    });
+    const firstStint = [30, 25].map((points): FullCourtSeasonScore => ({
+      gameId: `fc-a-${String(points)}`,
+      slot: 1,
+      homeTeamId: 'team-a',
+      awayTeamId: 'team-b',
+      outcome: {
+        kind: 'played',
+        homePoints: points,
+        awayPoints: 0,
+        playerStats: { home: [line('p-traded', points, 1_200)], away: [] },
+      },
+    }));
+    const secondStint = [20, 15].map((points, index): FullCourtSeasonScore => ({
+      gameId: `fc-b-${String(points)}`,
+      slot: index + 3,
+      homeTeamId: 'team-b',
+      awayTeamId: 'team-a',
+      outcome: {
+        kind: 'played',
+        homePoints: points,
+        awayPoints: 0,
+        playerStats: { home: [line('p-traded', points, 1_500)], away: [] },
+      },
+    }));
+
+    const rows = buildFullCourtPlayerSeasonStats({
+      teams,
+      scores: [...firstStint, ...secondStint],
+    });
+    const tradedRows = rows.filter((row) => row.playerId === 'p-traded');
+    expect(tradedRows).toHaveLength(1);
+    expect(tradedRows[0]).toMatchObject({
+      games: 4,
+      points: 90,
+      ppg: 22.5,
+      teamId: 'team-b',
+      teamName: 'Beta',
+      teamStints: [
+        { teamId: 'team-b', teamName: 'Beta', games: 2, minutes: 50, points: 35 },
+        { teamId: 'team-a', teamName: 'Alpha', games: 2, minutes: 40, points: 55 },
+      ],
+    });
+
+    const awards = buildFullCourtAwards({
+      teams,
+      regularScores: [...firstStint, ...secondStint],
+      standings: { west: [], east: [], qualifiedTeamIds: [] },
+      completedSlots: 4,
+    });
+    expect(awards.mvp.winner?.player.playerId).toBe('p-traded');
+    expect(awards.mvp.winner?.player.teamId).toBe('team-b');
   });
 
   test('handles empty or legacy scores without playerStats gracefully', () => {

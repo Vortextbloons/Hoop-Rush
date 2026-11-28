@@ -33,15 +33,20 @@
   import CapRushBracket from './CapRushBracket.svelte';
   import { loadCapRushArt, type CapRushArt } from './cap-rush-art.js';
   import { Crown, Trophy } from '@lucide/svelte';
-  import { ratioPct, trueShootingPct, usagePct, usagePossessions } from '#lib/format.js';
+  import {
+    formatAverage,
+    formatMillions,
+    ratioPct,
+    recordLabel,
+    trueShootingPct,
+    usagePct,
+    usagePossessions,
+  } from '#lib/format.js';
   import {
     apronPenaltyRows,
     apronPenaltyTitle,
     capStatusLabel,
-    formatAverage,
-    formatMillions,
     initialsOf,
-    recordLabel,
     variantLabel,
   } from './cap-rush-presentation.ts';
 

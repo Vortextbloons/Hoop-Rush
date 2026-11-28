@@ -16,8 +16,8 @@
     capStatusClass,
     capStatusShortLabel,
     initialsOf,
-    formatMillions,
   } from '../cap-rush/cap-rush-presentation.js';
+  import { formatMillions } from '#lib/format.js';
   import {
     exactMoney,
     seatLabel,

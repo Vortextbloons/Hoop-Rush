@@ -1,18 +1,15 @@
 import {
   FULL_COURT_PRACTICE_REPORT_SCHEMA_VERSION,
   havocInstanceSeed,
-  type FullCourtCoachingRule,
-  type FullCourtDefensiveMatchups,
-  type FullCourtOffensiveHierarchy,
   type FullCourtPracticeReport,
-  type FullCourtTactics,
+  type FullCourtTrainingCampOptions as FullCourtTrainingCampOptionsContract,
   type Seed,
 } from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../../sim/kernel.ts';
 import { simulateFullCourtGame, type FullCourtGameInput } from './game.ts';
 import { fixtureFullCourtDefensiveMatchups } from './matchups.ts';
 import type { FullCourtRegularSeason } from './regular-season.ts';
-import { FULL_COURT_TIRED_ENERGY, type FullCourtRotationPlanInput } from './rotation.ts';
+import { FULL_COURT_TIRED_ENERGY } from './rotation.ts';
 
 export const FULL_COURT_TRAINING_CAMP_SEED_PURPOSE = 'full-court-training-camp-v1';
 
@@ -25,18 +22,12 @@ export function fullCourtTrainingCampSeed(runSeed: Seed, reportId: string): Seed
   return havocInstanceSeed(runSeed, FULL_COURT_TRAINING_CAMP_SEED_PURPOSE, reportId);
 }
 
-export interface FullCourtTrainingCampOptions {
-  readonly rotation?: FullCourtRotationPlanInput;
-  readonly tactics?: FullCourtTactics;
-  readonly rules?: readonly FullCourtCoachingRule[];
-  readonly hierarchy?: FullCourtOffensiveHierarchy;
-  readonly defensiveMatchups?: FullCourtDefensiveMatchups;
-}
+export type FullCourtTrainingCampOptions = FullCourtTrainingCampOptionsContract;
 
-export interface FullCourtTrainingCampInput extends FullCourtTrainingCampOptions {
+export type FullCourtTrainingCampInput = FullCourtTrainingCampOptions & {
   readonly seed: Seed;
   readonly opponentTeamId: string;
-}
+};
 
 function oneDecimal(value: number): number {
   return Math.round(value * 10) / 10;

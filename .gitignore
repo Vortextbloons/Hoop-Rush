@@ -54,6 +54,11 @@ ratings-before.json
 target/
 *.wasm
 
+# Portrait factory build output (local, disposable)
+tools/portrait-factory/.build/
+tools/portrait-factory/.venv*/
+__pycache__/
+
 # Logs / caches
 *.log
 isolate-*.log

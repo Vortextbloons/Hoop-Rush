@@ -26,7 +26,8 @@
   import CapRushTeamDetail from './CapRushTeamDetail.svelte';
   import CapRushSeasonProgress from './CapRushSeasonProgress.svelte';
   import type { CapRushArt } from './cap-rush-art.ts';
-  import { formatAverage, initialsOf, recordLabel } from './cap-rush-presentation.ts';
+  import { initialsOf } from './cap-rush-presentation.ts';
+  import { formatAverage, recordLabel } from '#lib/format.js';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
   import StatGrid from '#lib/components/ui/StatGrid.svelte';

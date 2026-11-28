@@ -9,7 +9,8 @@
   import PlayerFace from '#lib/components/PlayerFace.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import type { CapRushArt } from '../cap-rush/cap-rush-art.js';
-  import { formatAverage, initialsOf } from '../cap-rush/cap-rush-presentation.js';
+  import { initialsOf } from '../cap-rush/cap-rush-presentation.js';
+  import { formatAverage } from '#lib/format.js';
   import { capRushMultiplayerPlayerAverages } from './cap-rush-multiplayer-derived.js';
   import { money, positionLabel, seatLabelFor } from './cap-rush-multiplayer-presentation.js';
 

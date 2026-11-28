@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import { positionUnionSchema } from './positions.ts';
 
-export const FULL_COURT_COACHING_SCHEMA_VERSION = 1;
-export const FULL_COURT_BLUEPRINT_SCHEMA_VERSION = 1;
+export const FULL_COURT_COACHING_SCHEMA_VERSION = 2;
+export const FULL_COURT_BLUEPRINT_SCHEMA_VERSION = 2;
 export const FULL_COURT_BLUEPRINT_MAX_NAME_LENGTH = 48;
 export const FULL_COURT_MAX_COACHING_RULES = 8;
 export const FULL_COURT_MAX_NAMED_UNITS = 6;
