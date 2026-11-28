@@ -5,9 +5,9 @@ import {
 import { loadManifestAsset } from '#lib/manifest-assets.js';
 
 /**
- * The pinned profile set is optional so legacy manifests and runs without
- * historical injury evidence keep working. The asset itself must match the
- * packaged catalog bytes it was fitted from.
+ * The pinned profile set is optional so manifests without historical injury
+ * evidence keep working. The asset itself must match the packaged catalog
+ * bytes it was fitted from.
  */
 export async function loadFullCourtHealthProfiles(
   catalogAssetHash: string,

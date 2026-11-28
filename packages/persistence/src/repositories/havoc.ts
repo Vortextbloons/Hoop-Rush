@@ -67,7 +67,6 @@ import {
   listCompletedHistory,
   parseOptionalRecord,
   parseRecord,
-  revisionMatches,
 } from './support.ts';
 import type { HavocApplyGameBatchInput, HavocApplyOutcomeInput } from '@hoop-rush/data-contracts';
 
@@ -629,7 +628,7 @@ export class DexieHavocRepository {
       const currentHead = createShaped
         ? 0
         : targetActive
-          ? (active?.state.revision ?? 0)
+          ? active.state.revision
           : targetCompleted !== null
             ? targetCompleted.state.revision
             : result.revisionBefore;
@@ -674,7 +673,7 @@ export class DexieHavocRepository {
         invariant(state.phase === 'draft', 'create commands must produce a draft-phase run');
       } else if (decision.kind === 'stale') {
         const actual = targetActive
-          ? (active?.state.revision ?? 0)
+          ? active.state.revision
           : (targetCompleted?.state.revision ?? 0);
         throw new HavocStaleRevisionError(result.commandId, result.revisionBefore, actual);
       }
@@ -854,7 +853,7 @@ export class DexieHavocRepository {
         throw new HavocRunNotFoundError(runId);
       }
       const currentHead = targetActive
-        ? (active?.state.revision ?? 0)
+        ? active.state.revision
         : (targetCompleted?.state.revision ?? 0);
       const decision = classifyAdvance({
         stored: null,

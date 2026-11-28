@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import numpy as np
 from PIL import Image
 
 from ..imaging.align import HeadBox, HeadGeometryError, SilhouetteHeadDetector, plan_crop
@@ -27,8 +28,12 @@ from ..imaging.matte import BorderColorMatte, apply_alpha, subject_fraction
 from ..imaging.quality import (
     QualityVerdict,
     check_framing,
+    check_front_facing,
     check_jersey,
+    check_monochrome,
+    check_plain_jersey,
     check_sharpness,
+    check_single_subject,
     check_subject_fraction,
 )
 from ..settings import FactorySettings
@@ -95,11 +100,20 @@ def process_candidate(
     if not verdict.ok:
         return ProcessingOutcome.reject(verdict)
 
+    raw_rgb = np.asarray(raw.convert("RGB"), dtype=np.float32)
     alpha = active_matte.alpha(raw)
+    verdict = check_monochrome(raw_rgb, alpha)
+    if not verdict.ok:
+        return ProcessingOutcome.reject(verdict)
+
     fraction = subject_fraction(alpha)
     verdict = check_subject_fraction(
         fraction, quality.min_subject_fraction, quality.max_subject_fraction
     )
+    if not verdict.ok:
+        return ProcessingOutcome.reject(verdict)
+
+    verdict = check_single_subject(alpha)
     if not verdict.ok:
         return ProcessingOutcome.reject(verdict)
 
@@ -111,6 +125,27 @@ def process_candidate(
     verdict = check_framing(head, alpha, raw.width)
     if not verdict.ok:
         return ProcessingOutcome.reject(verdict)
+
+    # Orientation is checked on the source at the detected head box, before the
+    # crop, so a profile view cannot be normalized into an acceptable frame.
+    verdict = check_front_facing(raw_rgb, head)
+    if not verdict.ok:
+        return ProcessingOutcome.reject(verdict)
+
+    # A head box filled almost entirely by subject is usually a crop that lost
+    # the face (hair-only or scalp close-up), not a tight portrait.
+    head_box = alpha[
+        max(0, head.y) : head.y + head.height,
+        max(0, head.x) : head.x + head.width,
+    ]
+    head_coverage = float((head_box > 0.5).mean()) if head_box.size else 0.0
+    if head_coverage > 0.92:
+        return ProcessingOutcome.reject(
+            QualityVerdict.reject(
+                "cropped_hairstyle",
+                f"head box is {head_coverage:.0%} subject; face likely cropped out",
+            )
+        )
 
     source = apply_alpha(raw, alpha)
     plan = plan_crop(head, raw.width, raw.height)
@@ -140,6 +175,9 @@ def process_candidate(
     if not verdict.ok:
         return ProcessingOutcome.reject(verdict)
     assert jersey is not None
+    verdict = check_plain_jersey(np.asarray(cropped_rgb, dtype=np.float32), jersey)
+    if not verdict.ok:
+        return ProcessingOutcome.reject(verdict)
     mask_small = mask_image(jersey).resize((edge, edge), Image.Resampling.LANCZOS)
 
     descriptor = face_descriptor(portrait, (0, 0, edge, edge))

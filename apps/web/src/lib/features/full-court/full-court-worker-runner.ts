@@ -4,18 +4,18 @@ import {
   type FullCourtPlayoffCheckpoint,
   type FullCourtPracticeReport,
   type FullCourtSeasonCheckpoint,
-  type FullCourtSeasonScore,
   type Seed,
 } from '@hoop-rush/data-contracts';
-import type {
-  FullCourtAiGameChunk,
-  FullCourtPlayoffGameOutcome,
-  FullCourtPlayoffLock,
-  FullCourtSeasonLock,
-  FullCourtSeasonSlotOptions,
-  FullCourtSeasonSlotOutcome,
-  FullCourtTrainingCampOptions,
-  FullCourtUserSlotOutcome,
+import {
+  assembleFullCourtSlot,
+  type FullCourtAiGameChunk,
+  type FullCourtPlayoffGameOutcome,
+  type FullCourtPlayoffLock,
+  type FullCourtSeasonLock,
+  type FullCourtSeasonSlotOptions,
+  type FullCourtSeasonSlotOutcome,
+  type FullCourtTrainingCampOptions,
+  type FullCourtUserSlotOutcome,
 } from '@hoop-rush/engine';
 import { newRequestId } from '#lib/ids.js';
 import { StreamingWorkerRunner } from '#lib/workers/streaming-worker.js';
@@ -157,6 +157,13 @@ class BrowserFullCourtWorkerRunner implements FullCourtWorkerRunner {
       options,
     };
 
+    // A decision must not burn the AI lane jobs: only a resolved user game can
+    // be joined with the rest of the slot.
+    const userOutcome = await this.runSeasonJob<FullCourtUserSlotOutcome>(userRequest, (message) =>
+      message.type === 'full-court-user-slot-result' ? message.outcome : null,
+    );
+    if (userOutcome.kind !== 'user-ready') return userOutcome;
+
     const activeLanes = Math.min(this.lanes.length, aiGameIds.length);
     const chunkSize = Math.ceil(aiGameIds.length / activeLanes);
     const aiPromises: Promise<FullCourtAiGameChunk>[] = [];
@@ -194,40 +201,8 @@ class BrowserFullCourtWorkerRunner implements FullCourtWorkerRunner {
       );
     }
 
-    const userPromise = this.runSeasonJob<FullCourtUserSlotOutcome>(userRequest, (message) =>
-      message.type === 'full-court-user-slot-result' ? message.outcome : null,
-    );
-
-    const [userOutcome, ...aiChunks] = await Promise.all([userPromise, ...aiPromises]);
-    if (userOutcome.kind !== 'user-ready') return userOutcome;
-
-    const scoreByGameId = new Map<string, FullCourtSeasonScore>();
-    scoreByGameId.set(userOutcome.userGameId, userOutcome.userScore);
-    const healthByTeam: FullCourtSeasonCheckpoint['healthByTeam'] = {
-      ...userOutcome.healthByTeam,
-    };
-    for (const chunk of aiChunks) {
-      for (const score of chunk.scores) scoreByGameId.set(score.gameId, score);
-      Object.assign(healthByTeam, chunk.healthByTeam);
-    }
-    const scores = entries.map((fixture) => {
-      const score = scoreByGameId.get(fixture.gameId);
-      if (score === undefined) {
-        throw new Error(`missing parallel Full Court score for ${fixture.gameId}`);
-      }
-      return score;
-    });
-    return {
-      kind: 'simulated',
-      checkpoint: {
-        ...checkpoint,
-        completedThroughSlot: userOutcome.slot,
-        healthByTeam,
-        ...(userOutcome.perkRuntime === undefined ? {} : { perkRuntime: userOutcome.perkRuntime }),
-      },
-      scores,
-      userGame: userOutcome.userGame,
-    };
+    const aiChunks = await Promise.all(aiPromises);
+    return assembleFullCourtSlot(lock, checkpoint, userOutcome, aiChunks);
   }
 
   private runSingleSlot(

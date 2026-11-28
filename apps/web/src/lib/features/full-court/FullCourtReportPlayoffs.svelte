@@ -36,22 +36,20 @@
     };
   });
 
-  const userTeamId = $derived(data.seasonLock.season.userTeamId);
+  const userTeamId = $derived(data.userTeamId);
   const teamsById = $derived(
-    new Map(data.seasonLock.season.teams.map((team) => [team.teamId, team.displayName])),
+    new Map(data.seasonFacts.teams.map((team) => [team.teamId, team.displayName])),
   );
   const seedsById = $derived(
     new Map([...data.standings.west, ...data.standings.east].map((row) => [row.teamId, row.seed])),
   );
   const bracket = $derived(data.bracket);
   const userSeries = $derived(
-    bracket === null
-      ? []
-      : bracket.series.filter(
-          (series) => series.highTeamId === userTeamId || series.lowTeamId === userTeamId,
-        ),
+    bracket.series.filter(
+      (series) => series.highTeamId === userTeamId || series.lowTeamId === userTeamId,
+    ),
   );
-  const championId = $derived(bracket?.championTeamId ?? null);
+  const championId = $derived(bracket.championTeamId);
   const championIdentity = $derived(
     championId === null || art === null ? null : art.teamFor(championId),
   );
@@ -118,7 +116,7 @@
   </div>
 </Panel>
 
-{#if bracket !== null}
+{#if bracket.series.length > 0}
   <PlayoffBracket
     series={bracket.series}
     {manifest}
@@ -134,7 +132,7 @@
   <Panel as="section" padding="md" aria-label="Bracket unavailable">
     <SectionHeading eyebrow="Bracket" title="No bracket was saved" level={2} size="sm" />
     <p class="mt-2 text-xs leading-relaxed text-muted-foreground">
-      This run's playoff rows are not on disk, so the bracket cannot be rebuilt. The final finish is
+      This run's archive has no playoff series, so the bracket cannot be drawn. The final finish is
       still recorded above.
     </p>
   </Panel>

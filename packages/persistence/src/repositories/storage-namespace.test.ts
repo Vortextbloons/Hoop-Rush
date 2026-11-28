@@ -4,14 +4,7 @@ import {
   HOOP_RUSH_DATABASE_NAME,
   HOOP_RUSH_DATABASE_STORES,
   HOOP_RUSH_DATABASE_STORES_V15,
-  HOOP_RUSH_DATABASE_STORES_V16,
-  HOOP_RUSH_DATABASE_STORES_V17,
-  HOOP_RUSH_DATABASE_STORES_V18,
-  HOOP_RUSH_DATABASE_STORES_V19,
-  HOOP_RUSH_DATABASE_STORES_V20,
-  HOOP_RUSH_DATABASE_STORES_V21,
-  HOOP_RUSH_DATABASE_STORES_V22,
-  HOOP_RUSH_DATABASE_STORES_V23,
+  HOOP_RUSH_DATABASE_STORES_V24,
   HoopRushDatabase,
 } from './dexie.ts';
 import {
@@ -21,254 +14,120 @@ import {
 } from '../testing/repo-test-support.ts';
 
 const LEGACY_DATABASE_NAME = 'hoop-rush-saves';
+const PROFILE_TABLES = new Set([
+  'profiles',
+  'archivedProfiles',
+  'profileBindings',
+  'profileGames',
+  'profileSelection',
+]);
 
 afterEach(restoreIndexedDb);
 
+async function expectModeTablesEmpty(db: HoopRushDatabase): Promise<void> {
+  for (const table of db.tables) {
+    if (PROFILE_TABLES.has(table.name)) continue;
+    expect([table.name, await table.count()]).toEqual([table.name, 0]);
+  }
+}
+
 describe('storage namespace', () => {
-  it('opens the new namespace at version 24 with every store', async () => {
+  it('opens the current namespace at version 25 with every store', async () => {
     resetIndexedDb();
     const db = new HoopRushDatabase(testDatabaseName('namespace-new'));
     await db.open();
     expect(HOOP_RUSH_DATABASE_NAME).toBe('hoop-rush-saves-v2');
     expect(db.name).not.toBe(LEGACY_DATABASE_NAME);
-    expect(db.verno).toBe(24);
+    expect(db.verno).toBe(25);
     const tableNames = db.tables.map((table) => table.name).sort();
     expect(tableNames).toEqual(Object.keys(HOOP_RUSH_DATABASE_STORES).sort());
+    expect(tableNames).toContain('fullCourtActive');
+    expect(tableNames).not.toContain('fullCourtWatchedReplays');
     db.close();
   });
 
-  it('upgrades a version-15 database without clearing its records', async () => {
+  it('clears old game-mode saves in a version-15 database and keeps profiles', async () => {
     resetIndexedDb();
     const name = testDatabaseName('v15-upgrade');
     const old = new Dexie(name);
     old.version(15).stores(HOOP_RUSH_DATABASE_STORES_V15);
     await old.open();
     await old.table('profileSelection').put({ id: 'selection', profileId: 'v15-profile' });
+    await old.table('profiles').put({ id: 'v15-profile', displayName: 'V15 Profile' });
+    await old.table('completed').put({ recordId: 'v15-run' });
     await old.table('capRushActive').put({ recordId: 'cap-rush-draft', saveSchemaVersion: 3 });
     old.close();
 
     const current = new HoopRushDatabase(name);
     await current.open();
-    expect(current.verno).toBe(24);
+    expect(current.verno).toBe(25);
     expect(await current.table('profileSelection').get('selection')).toEqual({
       id: 'selection',
       profileId: 'v15-profile',
     });
-    expect(await current.table('capRushActive').get('cap-rush-draft')).toEqual({
-      recordId: 'cap-rush-draft',
-      saveSchemaVersion: 3,
+    expect(await current.table('profiles').get('v15-profile')).toEqual({
+      id: 'v15-profile',
+      displayName: 'V15 Profile',
     });
-    expect(await current.capRushLockedInputs.count()).toBe(0);
-    expect(await current.capRushLeagueResults.count()).toBe(0);
-    expect(await current.fullCourtSeasonCheckpoints.count()).toBe(0);
-    expect(await current.fullCourtSeasonScores.count()).toBe(0);
-    expect(await current.fullCourtCoaching.count()).toBe(0);
-    expect(await current.fullCourtBlueprints.count()).toBe(0);
-    expect(await current.fullCourtHistory.count()).toBe(0);
+    await expectModeTablesEmpty(current);
+    expect(await current.fullCourtActive.count()).toBe(0);
     current.close();
   });
 
-  it('adds Full Court draft and season storage without clearing version-16 saves', async () => {
+  it('drops version-24 mode tables while preserving profiles and removing watched replays', async () => {
     resetIndexedDb();
-    const name = testDatabaseName('v16-upgrade');
+    const name = testDatabaseName('v24-upgrade');
+    const stores = {
+      ...HOOP_RUSH_DATABASE_STORES_V24,
+      fullCourtWatchedReplays: 'runId',
+    };
     const old = new Dexie(name);
-    old.version(16).stores(HOOP_RUSH_DATABASE_STORES_V16);
+    old.version(24).stores(stores);
     await old.open();
-    await old.table('capRushLockedInputs').put({ runId: 'saved-run', digest: 'saved' });
-    old.close();
-
-    const current = new HoopRushDatabase(name);
-    await current.open();
-    expect(current.verno).toBe(24);
-    expect(await current.table('capRushLockedInputs').get('saved-run')).toEqual({
-      runId: 'saved-run',
-      digest: 'saved',
-    });
-    expect(await current.fullCourtDrafts.count()).toBe(0);
-    expect(await current.fullCourtDraftCommands.count()).toBe(0);
-    expect(await current.fullCourtSeasonCheckpoints.count()).toBe(0);
-    expect(await current.fullCourtSeasonScores.count()).toBe(0);
-    current.close();
-  });
-
-  it('upgrades a version-17 database and keeps its Full Court draft', async () => {
-    resetIndexedDb();
-    const name = testDatabaseName('v17-upgrade');
-    const old = new Dexie(name);
-    old.version(17).stores(HOOP_RUSH_DATABASE_STORES_V17);
-    await old.open();
-    await old.table('fullCourtDrafts').put({
-      saveSchemaVersion: 1,
-      runId: 'saved-draft',
-      state: { runId: 'saved-draft' },
-      stateDigest: 'saved',
-    });
-    await old.table('fullCourtDraftCommands').put({
-      saveSchemaVersion: 1,
-      runId: 'saved-draft',
-      commandId: 'create',
-    });
-    old.close();
-
-    const current = new HoopRushDatabase(name);
-    await current.open();
-    expect(current.verno).toBe(24);
-    expect(await current.table('fullCourtDrafts').get('saved-draft')).toEqual({
-      saveSchemaVersion: 1,
-      runId: 'saved-draft',
-      state: { runId: 'saved-draft' },
-      stateDigest: 'saved',
-    });
-    expect(await current.table('fullCourtDraftCommands').get(['saved-draft', 'create'])).toEqual({
-      saveSchemaVersion: 1,
-      runId: 'saved-draft',
-      commandId: 'create',
-    });
-    expect(await current.fullCourtSeasonCheckpoints.count()).toBe(0);
-    expect(await current.fullCourtSeasonScores.count()).toBe(0);
-    current.close();
-  });
-
-  it('upgrades version 18 and keeps the regular-season checkpoint', async () => {
-    resetIndexedDb();
-    const name = testDatabaseName('v18-upgrade');
-    const old = new Dexie(name);
-    old.version(18).stores(HOOP_RUSH_DATABASE_STORES_V18);
-    const checkpoint = { runId: 'saved-season', saveSchemaVersion: 1 };
-    await old.table('fullCourtSeasonCheckpoints').put(checkpoint);
-    old.close();
-
-    const current = new HoopRushDatabase(name);
-    await current.open();
-    expect(current.verno).toBe(24);
-    expect(await current.table('fullCourtSeasonCheckpoints').get('saved-season')).toEqual(
-      checkpoint,
-    );
-    expect(await current.fullCourtPlayoffs.count()).toBe(0);
-    expect(await current.fullCourtCoaching.count()).toBe(0);
-    expect(await current.fullCourtBlueprints.count()).toBe(0);
-    expect(await current.fullCourtHistory.count()).toBe(0);
-    current.close();
-  });
-
-  it('upgrades version 19 and keeps the playoff checkpoint', async () => {
-    resetIndexedDb();
-    const name = testDatabaseName('v19-upgrade');
-    const old = new Dexie(name);
-    old.version(19).stores(HOOP_RUSH_DATABASE_STORES_V19);
-    const checkpoint = { runId: 'saved-playoffs', saveSchemaVersion: 1 };
-    await old.table('fullCourtPlayoffs').put(checkpoint);
-    old.close();
-
-    const current = new HoopRushDatabase(name);
-    await current.open();
-    expect(current.verno).toBe(24);
-    expect(await current.table('fullCourtPlayoffs').get('saved-playoffs')).toEqual(checkpoint);
-    expect(await current.fullCourtCoaching.count()).toBe(0);
-    expect(await current.fullCourtBlueprints.count()).toBe(0);
-    expect(await current.fullCourtHistory.count()).toBe(0);
-    current.close();
-  });
-
-  it('upgrades version 20 and keeps the coaching plan', async () => {
-    resetIndexedDb();
-    const name = testDatabaseName('v20-upgrade');
-    const old = new Dexie(name);
-    old.version(20).stores(HOOP_RUSH_DATABASE_STORES_V20);
-    const coaching = {
-      runId: 'saved-coaching',
-      saveSchemaVersion: 1,
-      plan: {
-        schemaVersion: 1,
-        tactics: { pace: 'fast', offense: 'perimeter', defense: 'pressure' },
-      },
+    const modeRows: Record<string, unknown> = {
+      active: { recordId: 'active' },
+      activeGames: { runId: 'run', gameNumber: 1 },
+      completed: { recordId: 'run' },
+      history: { recordId: 'run' },
+      classicDrafts: { recordId: 'classic-draft' },
+      fixedFiveActive: { roomId: 'room' },
+      draftDuelActive: { roomId: 'room' },
+      havocActiveRuns: { recordId: 'active' },
+      capRushActive: { recordId: 'cap-rush-draft' },
+      capRushLeagueResults: { runId: 'run', gameId: 'crl-01' },
+      fullCourtDrafts: { runId: 'run' },
+      fullCourtSeasonCheckpoints: { runId: 'run' },
+      fullCourtPlayoffs: { runId: 'run' },
+      fullCourtHistory: { runId: 'run' },
+      fullCourtWatchedReplays: { runId: 'run' },
     };
-    await old.table('fullCourtCoaching').put(coaching);
+    for (const [table, row] of Object.entries(modeRows)) {
+      await old.table(table).put(row);
+    }
+    await old.table('profiles').put({ id: 'v24-profile', displayName: 'V24 Profile' });
+    await old.table('archivedProfiles').put({ id: 'archived-profile', displayName: 'Archived' });
+    await old.table('profileBindings').put({ id: 'binding', profileId: 'v24-profile' });
+    await old.table('profileGames').put({ id: 'game', profileId: 'v24-profile' });
+    await old.table('profileSelection').put({ id: 'selection', profileId: 'v24-profile' });
     old.close();
 
     const current = new HoopRushDatabase(name);
     await current.open();
-    expect(current.verno).toBe(24);
-    expect(await current.table('fullCourtCoaching').get('saved-coaching')).toEqual(coaching);
-    expect(await current.fullCourtBlueprints.count()).toBe(0);
-    expect(await current.fullCourtHistory.count()).toBe(0);
-    current.close();
-  });
-
-  it('upgrades version 21 and keeps saved tactics blueprints', async () => {
-    resetIndexedDb();
-    const name = testDatabaseName('v21-upgrade');
-    const old = new Dexie(name);
-    old.version(21).stores(HOOP_RUSH_DATABASE_STORES_V21);
-    const blueprint = {
-      saveSchemaVersion: 1,
-      key: 'fast break',
-      blueprint: {
-        schemaVersion: 1,
-        name: 'Fast Break',
-        tactics: { pace: 'fast', offense: 'perimeter', defense: 'pressure' },
-      },
-    };
-    await old.table('fullCourtBlueprints').put(blueprint);
-    old.close();
-
-    const current = new HoopRushDatabase(name);
-    await current.open();
-    expect(current.verno).toBe(24);
-    expect(await current.table('fullCourtBlueprints').get('fast break')).toEqual(blueprint);
-    expect(await current.fullCourtHistory.count()).toBe(0);
-    current.close();
-  });
-
-  it('upgrades version 22 and keeps Full Court history and blueprints', async () => {
-    resetIndexedDb();
-    const name = testDatabaseName('v22-upgrade');
-    const old = new Dexie(name);
-    old.version(22).stores(HOOP_RUSH_DATABASE_STORES_V22);
-    const historyRow = {
-      saveSchemaVersion: 1,
-      runId: 'saved-history',
-      completedAtIso: '2026-10-01T00:00:00.000Z',
-      record: { runId: 'saved-history' },
-    };
-    const blueprintRow = {
-      saveSchemaVersion: 1,
-      key: 'motion',
-      blueprint: { schemaVersion: 1, name: 'Motion' },
-    };
-    await old.table('fullCourtHistory').put(historyRow);
-    await old.table('fullCourtBlueprints').put(blueprintRow);
-    old.close();
-
-    const current = new HoopRushDatabase(name);
-    await current.open();
-    expect(current.verno).toBe(24);
-    expect(await current.table('fullCourtHistory').get('saved-history')).toEqual(historyRow);
-    expect(await current.table('fullCourtBlueprints').get('motion')).toEqual(blueprintRow);
-    expect(await current.fullCourtNextGamePlans.count()).toBe(0);
-    current.close();
-  });
-
-  it('upgrades version 23 without dropping its leftover rows while adding next-game plans', async () => {
-    resetIndexedDb();
-    const name = testDatabaseName('v23-upgrade');
-    const old = new Dexie(name);
-    old.version(23).stores(HOOP_RUSH_DATABASE_STORES_V23);
-    // The v23 watched-replay table is no longer read or written; the upgrade
-    // must still leave any existing row in place rather than wiping it.
-    const legacyRow = {
-      saveSchemaVersion: 1,
-      runId: 'saved-replay',
-      replay: { identity: { runId: 'saved-replay', gameId: 'crl-01-bos-nyk' } },
-    };
-    await old.table('fullCourtWatchedReplays').put(legacyRow);
-    old.close();
-
-    const current = new HoopRushDatabase(name);
-    await current.open();
-    expect(current.verno).toBe(24);
-    expect(await current.table('fullCourtWatchedReplays').get('saved-replay')).toEqual(legacyRow);
-    expect(await current.fullCourtNextGamePlans.count()).toBe(0);
+    expect(current.verno).toBe(25);
+    expect(await current.table('profiles').get('v24-profile')).toEqual({
+      id: 'v24-profile',
+      displayName: 'V24 Profile',
+    });
+    expect(await current.table('archivedProfiles').get('archived-profile')).toBeDefined();
+    expect(await current.table('profileBindings').get('binding')).toBeDefined();
+    expect(await current.table('profileGames').get('game')).toBeDefined();
+    expect(await current.table('profileSelection').get('selection')).toEqual({
+      id: 'selection',
+      profileId: 'v24-profile',
+    });
+    await expectModeTablesEmpty(current);
+    expect(current.tables.map((table) => table.name)).not.toContain('fullCourtWatchedReplays');
+    expect(await current.fullCourtActive.count()).toBe(0);
     current.close();
   });
 
@@ -278,12 +137,22 @@ describe('storage namespace', () => {
     const db = new HoopRushDatabase(name);
     await db.open();
     await db.table('profileSelection').put({ id: 'selection', profileId: 'current' });
+    await db.table('fullCourtActive').put({
+      recordId: 'active',
+      runId: 'current-run',
+      updatedAtIso: '2026-11-01T00:00:00.000Z',
+    });
     db.close();
     const reopened = new HoopRushDatabase(name);
     await reopened.open();
     expect(await reopened.table('profileSelection').get('selection')).toEqual({
       id: 'selection',
       profileId: 'current',
+    });
+    expect(await reopened.table('fullCourtActive').get('active')).toEqual({
+      recordId: 'active',
+      runId: 'current-run',
+      updatedAtIso: '2026-11-01T00:00:00.000Z',
     });
     reopened.close();
   });
@@ -299,7 +168,7 @@ describe('storage namespace', () => {
       old.close();
       const current = new HoopRushDatabase(name);
       await current.open();
-      expect(current.verno).toBe(24);
+      expect(current.verno).toBe(25);
       for (const table of current.tables) expect(await table.count()).toBe(0);
       await current.table('capRushMultiplayerActive').put({ roomId: 'new-room' });
       current.close();
@@ -316,7 +185,7 @@ describe('storage namespace', () => {
   it('leaves the legacy database untouched and unread', async () => {
     resetIndexedDb();
     const legacy = new Dexie(LEGACY_DATABASE_NAME);
-    legacy.version(21).stores({
+    legacy.version(24).stores({
       completed: 'recordId',
       history: 'recordId, completedAtIso',
     });
@@ -341,7 +210,7 @@ describe('storage namespace', () => {
     db.close();
 
     const reopened = new Dexie(LEGACY_DATABASE_NAME);
-    reopened.version(21).stores({
+    reopened.version(24).stores({
       completed: 'recordId',
       history: 'recordId, completedAtIso',
     });

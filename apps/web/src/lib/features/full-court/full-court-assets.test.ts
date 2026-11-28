@@ -35,7 +35,6 @@ function loaders(manifest: HoopRushManifest, eraId = '2020s'): FullCourtAssetLoa
         manifest,
         profile: buildEraSimulationProfile({ eraId: eraIdSchema.parse(eraId) }),
         bracket: buildFixtureBracket(),
-        legacyProfile: buildEraSimulationProfile({ eraId: eraIdSchema.parse('1990s') }),
       }),
   };
 }
@@ -60,7 +59,6 @@ describe('loadFullCourtAssets', () => {
     expect(assets.field).toHaveLength(30);
     expect(assets.field.map((team) => team.teamId)).toContain('lakers');
     expect(assets.profile.eraId).toBe(eraIdSchema.parse('2020s'));
-    expect((await assets.loadLegacyProfile?.())?.eraId).toBe(eraIdSchema.parse('1990s'));
   });
 
   it('falls back to the asset hash for a legacy draft catalog entry', async () => {

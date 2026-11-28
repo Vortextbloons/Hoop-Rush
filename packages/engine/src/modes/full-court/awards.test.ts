@@ -345,8 +345,8 @@ describe('full-court awards and player stats', () => {
     expect(ids).not.toContain('p-heavy');
   });
 
-  test('aggregates a midseason team change by player id and awards the heavier stint', () => {
-    const traded = makePlayer('p-traded', 'Casey Nomad');
+  test('keeps the same player on different historical teams in separate rows', () => {
+    const duplicate = makePlayer('p-duplicate', 'Casey Nomad');
     const teammate = makePlayer('p-teammate', 'Riley Anchor');
     const opponent = makePlayer('p-opponent', 'Jordan Rival');
     const teams = [
@@ -354,13 +354,13 @@ describe('full-court awards and player stats', () => {
         teamId: 'team-a',
         displayName: 'Alpha',
         conference: 'east' as const,
-        roster: [traded, teammate],
+        roster: [duplicate, teammate],
       },
       {
         teamId: 'team-b',
         displayName: 'Beta',
         conference: 'west' as const,
-        roster: [traded, opponent],
+        roster: [duplicate, opponent],
       },
     ];
     const line = (
@@ -388,7 +388,7 @@ describe('full-court awards and player stats', () => {
       ftm: 2,
       fta: 2,
     });
-    const firstStint = [30, 25].map((points): FullCourtSeasonScore => ({
+    const alphaGames = [30, 25].map((points): FullCourtSeasonScore => ({
       gameId: `fc-a-${String(points)}`,
       slot: 1,
       homeTeamId: 'team-a',
@@ -397,10 +397,10 @@ describe('full-court awards and player stats', () => {
         kind: 'played',
         homePoints: points,
         awayPoints: 0,
-        playerStats: { home: [line('p-traded', points, 1_200)], away: [] },
+        playerStats: { home: [line('p-duplicate', points, 1_200)], away: [] },
       },
     }));
-    const secondStint = [20, 15].map((points, index): FullCourtSeasonScore => ({
+    const betaGames = [20, 15].map((points, index): FullCourtSeasonScore => ({
       gameId: `fc-b-${String(points)}`,
       slot: index + 3,
       homeTeamId: 'team-b',
@@ -409,36 +409,42 @@ describe('full-court awards and player stats', () => {
         kind: 'played',
         homePoints: points,
         awayPoints: 0,
-        playerStats: { home: [line('p-traded', points, 1_500)], away: [] },
+        playerStats: { home: [line('p-duplicate', points, 1_500)], away: [] },
       },
     }));
 
     const rows = buildFullCourtPlayerSeasonStats({
       teams,
-      scores: [...firstStint, ...secondStint],
+      scores: [...alphaGames, ...betaGames],
     });
-    const tradedRows = rows.filter((row) => row.playerId === 'p-traded');
-    expect(tradedRows).toHaveLength(1);
-    expect(tradedRows[0]).toMatchObject({
-      games: 4,
-      points: 90,
-      ppg: 22.5,
+    const duplicateRows = rows
+      .filter((row) => row.playerId === 'p-duplicate')
+      .sort((left, right) => left.teamId.localeCompare(right.teamId));
+    expect(duplicateRows).toHaveLength(2);
+    expect(duplicateRows[0]).toMatchObject({
+      teamId: 'team-a',
+      teamName: 'Alpha',
+      games: 2,
+      points: 55,
+      ppg: 27.5,
+    });
+    expect(duplicateRows[1]).toMatchObject({
       teamId: 'team-b',
       teamName: 'Beta',
-      teamStints: [
-        { teamId: 'team-b', teamName: 'Beta', games: 2, minutes: 50, points: 35 },
-        { teamId: 'team-a', teamName: 'Alpha', games: 2, minutes: 40, points: 55 },
-      ],
+      games: 2,
+      points: 35,
+      ppg: 17.5,
     });
 
     const awards = buildFullCourtAwards({
       teams,
-      regularScores: [...firstStint, ...secondStint],
+      regularScores: [...alphaGames, ...betaGames],
       standings: { west: [], east: [], qualifiedTeamIds: [] },
       completedSlots: 4,
     });
-    expect(awards.mvp.winner?.player.playerId).toBe('p-traded');
-    expect(awards.mvp.winner?.player.teamId).toBe('team-b');
+    expect(awards.scoringChamp.winner?.player.playerId).toBe('p-duplicate');
+    expect(awards.scoringChamp.winner?.player.teamId).toBe('team-a');
+    expect(awards.scoringChamp.winner?.player.ppg).toBe(27.5);
   });
 
   test('handles empty or legacy scores without playerStats gracefully', () => {

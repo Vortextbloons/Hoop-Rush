@@ -4,7 +4,6 @@ import {
   FULL_COURT_DRAFT_SCHEMA_VERSION,
   FULL_COURT_HEALTH_VERSION,
   FULL_COURT_SEASON_SAVE_SCHEMA_VERSION,
-  canonicalJson,
   capRushLeagueGameId,
   commandIdSchema,
   fullCourtCreateDraftCommandSchema,
@@ -13,7 +12,6 @@ import {
   fullCourtPurchaseReportCommandSchema,
   idSchema,
   seedSchema,
-  seasonDigestHex,
   type FullCourtCommandResult,
   type FullCourtDraftState,
 } from '@hoop-rush/data-contracts';
@@ -64,6 +62,7 @@ test('reopens a draft and serializes competing writes without charging a replay 
       rejection: null,
     };
     await repository.commit(create, draft, created);
+    expect(await repository.loadActiveRunId()).toBe(create.runId);
 
     const [firstPlayer, secondPlayer] = catalog.candidates;
     if (firstPlayer === undefined || secondPlayer === undefined)
@@ -122,9 +121,7 @@ test('reopens a draft and serializes competing writes without charging a replay 
     await second.table('fullCourtDrafts').put({
       ...stored,
       state: previousState,
-      stateDigest: seasonDigestHex(
-        `full-court-draft-state-v1\u0000${canonicalJson(previousState)}`,
-      ),
+      stateDigest: fullCourtStateDigest(previousState),
     });
     expect(await other.load(create.runId)).toEqual(winning.state);
     const wrongSalary = {
@@ -448,5 +445,22 @@ test('serializes a guarded purchase against the opener from a second connection'
   } finally {
     first.close();
     second.close();
+  }
+});
+
+test('tracks and clears the durable active run pointer', async () => {
+  resetIndexedDb();
+  const { first } = openTestDatabasePair('full-court-active-run');
+  try {
+    const repository = new DexieFullCourtDraftRepository(first);
+    expect(await repository.loadActiveRunId()).toBeNull();
+
+    await repository.saveActiveRunId('full-court-active-run');
+    expect(await repository.loadActiveRunId()).toBe('full-court-active-run');
+
+    await repository.clearActiveRunId();
+    expect(await repository.loadActiveRunId()).toBeNull();
+  } finally {
+    first.close();
   }
 });

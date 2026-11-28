@@ -89,8 +89,22 @@ class, realism class, and whether it may legally ship.
 | `realvisxl-lightning-4step` | 4 | balanced | highest | yes (openrail++) |
 | `sdxl-turbo` | 1 | fastest | medium | **no** (non-commercial) |
 
-Start with `sdxl-lightning-2step`. It is the fastest preset that still produces
-photographic faces at 512, and it is license-clean for a shipped library.
+**Measured on the target RX 9060 XT (see `docs/benchmark-results.md`):**
+
+- Vulkan 4-step: **1.61 s/image, 37 images/min**, 4.9 GB VRAM.
+- ROCm 10.1 4-step: 3.26 s/image. **Vulkan is ~2x faster** and needs no HIP SDK.
+- 2 steps produces scanline artifacts on both backends. **Use 4 steps.**
+
+Start with `sdxl-lightning-4step`. It is the fastest preset that produces clean
+faces on measured hardware, and it is license-clean for a shipped library.
+
+### sd.cpp invocation details that are not obvious
+
+- LoRAs are activated from the prompt, not a flag: prefix with
+  `<lora:sdxl_lightning_2step_lora:1>` and pass `--lora-model-dir`.
+- The default `immediately` LoRA apply mode **fails** on these weights
+  (`LoRA graph execution failed`). Pass `--lora-apply-mode at_runtime`.
+- `--diffusion-fa` is deprecated; use `--flash-attn off,diffusion=on` or omit it.
 
 ## Production behavior
 

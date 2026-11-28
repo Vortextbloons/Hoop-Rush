@@ -14,8 +14,6 @@ export interface FullCourtSeasonLockInput {
   readonly checkpoint: FullCourtSeasonCheckpoint | null;
   readonly catalogAssetHash: string;
   readonly loadProfiles: () => Promise<FullCourtHealthProfileSet | null>;
-  /** Optional fallback season built from the legacy era profile for older saves. */
-  readonly loadLegacySeason?: () => Promise<FullCourtRegularSeason | null>;
 }
 
 async function matchSeasonLock(
@@ -46,9 +44,8 @@ async function matchSeasonLock(
 /**
  * New runs use the packaged historical injury profiles when present. A resumed
  * run is matched to its saved checkpoint digest, so a run initialized without
- * profiles keeps its legacy inputs and a run initialized with profiles never
- * switches to another profile set on refresh. When the primary era profile does
- * not match an older save, `loadLegacySeason` allows resuming legacy-era runs.
+ * profiles keeps its inputs and a run initialized with profiles never switches
+ * to another profile set on refresh.
  */
 export async function resolveFullCourtSeasonLock(
   input: FullCourtSeasonLockInput,
@@ -69,20 +66,6 @@ export async function resolveFullCourtSeasonLock(
     input.loadProfiles,
   );
   if (primary.lock !== null) return primary.lock;
-
-  if (input.loadLegacySeason !== undefined) {
-    const legacySeason = await input.loadLegacySeason();
-    if (legacySeason !== null) {
-      const legacy = await matchSeasonLock(
-        legacySeason,
-        input.checkpoint.lockDigest,
-        input.catalogAssetHash,
-        input.loadProfiles,
-        primary.profiles,
-      );
-      if (legacy.lock !== null) return legacy.lock;
-    }
-  }
 
   if (primary.profiles === null) {
     throw new Error(

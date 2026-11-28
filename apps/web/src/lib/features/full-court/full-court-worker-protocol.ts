@@ -1,31 +1,22 @@
 import {
   NBA_REGULAR_SEASON_GAMES_PER_TEAM,
-  CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS,
-  CAP_RUSH_CONFERENCE_SIZE,
   NBA_TEAM_COUNT,
-  capRushCatalogSourceSchema,
-  capRushConferenceSchema,
-  capRushDivisionSchema,
   capRushLeagueGameIdSchema,
   capRushPlayoffGamePlanSchema,
-  eraSimulationProfileSchema,
-  fullCourtCoachingRulesSchema,
-  fullCourtCampFocusSchema,
-  fullCourtDefensiveMatchupsSchema,
-  fullCourtFilmExploitSchema,
   fullCourtHealthProfileSetSchema,
-  fullCourtOffensiveHierarchySchema,
+  fullCourtLeagueGameSchema,
   fullCourtPerkRuntimeSchema,
   fullCourtPlayoffCheckpointSchema,
   fullCourtPracticeReportSchema,
   fullCourtSeasonCheckpointSchema,
+  fullCourtSeasonLockSchema,
   fullCourtSeasonScoreSchema,
-  fullCourtTacticsSchema,
+  fullCourtSeasonSlotOptionsSchema,
+  fullCourtStandingsSchema,
   fullCourtTeamHealthSchema,
+  fullCourtTrainingCampOptionsSchema,
   idSchema,
-  seasonKeySchema,
   seedSchema,
-  simulationPlayerSchema,
   type FullCourtPlayoffCheckpoint,
   type FullCourtSeasonCheckpoint,
   type Seed,
@@ -44,98 +35,13 @@ import { z } from 'zod';
 
 export const FULL_COURT_WORKER_WIRE_SCHEMA_VERSION = 1;
 
-const LEAGUE_GAMES = (NBA_TEAM_COUNT * NBA_REGULAR_SEASON_GAMES_PER_TEAM) / 2;
 const SLOT_GAMES = NBA_TEAM_COUNT / 2;
+const LEAGUE_GAMES = (NBA_TEAM_COUNT * NBA_REGULAR_SEASON_GAMES_PER_TEAM) / 2;
 
 const sideSchema = z.enum(['home', 'away']);
 const sideHealthSchema = z.object({
   home: fullCourtTeamHealthSchema,
   away: fullCourtTeamHealthSchema,
-});
-
-const fullCourtAvailabilitySchema = z.object({
-  playerId: z.string().min(1).max(64),
-  available: z.boolean(),
-  reason: z.enum(['injury', 'rest', 'suspension', 'other']).optional(),
-  energy: z.number().min(0).max(1).optional(),
-  staminaRating: z.number().min(0).max(100).optional(),
-  stamina: z.number().min(0).max(1).optional(),
-});
-
-const fullCourtRotationPlanInputSchema = z.object({
-  startingFive: z.array(z.string().min(1).max(64)).max(5).optional(),
-  minuteTargets: z.record(z.string().min(1).max(64), z.number().nonnegative()).optional(),
-  substitutionPriority: z.record(z.string().min(1).max(64), z.number()).optional(),
-  closingFive: z.array(z.string().min(1).max(64)).max(5).optional(),
-  units: z
-    .array(
-      z.object({
-        name: z.string().min(1).max(64),
-        playerIds: z.array(z.string().min(1).max(64)).min(1).max(12),
-      }),
-    )
-    .max(20)
-    .optional(),
-  rules: fullCourtCoachingRulesSchema.optional(),
-  staggerStars: z.boolean().optional(),
-});
-
-const fullCourtSeasonTeamSchema = z.object({
-  teamId: z.string().min(1).max(64),
-  displayName: z.string().min(1).max(96),
-  anchorSeason: seasonKeySchema.nullable(),
-  roster: z.array(simulationPlayerSchema).min(5).max(12),
-  rotation: fullCourtRotationPlanInputSchema.optional(),
-  tactics: fullCourtTacticsSchema.optional(),
-  availability: z.array(fullCourtAvailabilitySchema).max(12).optional(),
-});
-
-const fullCourtLeagueGameSchema = z.object({
-  gameId: capRushLeagueGameIdSchema,
-  slot: z.number().int().min(1).max(NBA_REGULAR_SEASON_GAMES_PER_TEAM),
-  homeTeamId: z.string().min(1).max(64),
-  awayTeamId: z.string().min(1).max(64),
-  dayOffset: z.number().int().nonnegative(),
-});
-
-const fullCourtSeasonSchema = z.object({
-  runId: idSchema,
-  runSeed: seedSchema,
-  catalog: capRushCatalogSourceSchema,
-  profile: eraSimulationProfileSchema,
-  userTeamId: z.string().min(1).max(64),
-  teams: z.array(fullCourtSeasonTeamSchema).length(NBA_TEAM_COUNT),
-  games: z.array(fullCourtLeagueGameSchema).length(LEAGUE_GAMES),
-});
-
-export const fullCourtSeasonLockSchema = z.object({
-  digest: seedSchema,
-  season: fullCourtSeasonSchema,
-  injuryProfiles: fullCourtHealthProfileSetSchema.optional(),
-});
-
-const fullCourtStandingsRowSchema = z.object({
-  teamId: z.string().min(1).max(64),
-  displayName: z.string().min(1).max(96),
-  conference: capRushConferenceSchema,
-  division: capRushDivisionSchema,
-  wins: z.number().int().nonnegative(),
-  losses: z.number().int().nonnegative(),
-  conferenceWins: z.number().int().nonnegative(),
-  conferenceLosses: z.number().int().nonnegative(),
-  pointsFor: z.number().int().nonnegative(),
-  pointsAgainst: z.number().int().nonnegative(),
-  pointDifferential: z.number().int(),
-  seed: z.number().int().min(1).max(CAP_RUSH_CONFERENCE_SIZE),
-  qualified: z.boolean(),
-});
-
-const fullCourtStandingsSchema = z.object({
-  west: z.array(fullCourtStandingsRowSchema).length(CAP_RUSH_CONFERENCE_SIZE),
-  east: z.array(fullCourtStandingsRowSchema).length(CAP_RUSH_CONFERENCE_SIZE),
-  qualifiedTeamIds: z
-    .array(z.string().min(1).max(64))
-    .length(CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS * 2),
 });
 
 /**
@@ -155,29 +61,6 @@ export const fullCourtWorkerPlayoffPayloadSchema = z.object({
 });
 export type FullCourtWorkerPlayoffPayload = z.infer<typeof fullCourtWorkerPlayoffPayloadSchema>;
 export type FullCourtWorkerSeasonLock = z.infer<typeof fullCourtSeasonLockSchema>;
-
-const fullCourtTrainingCampOptionsSchema = z.object({
-  rotation: fullCourtRotationPlanInputSchema.optional(),
-  tactics: fullCourtTacticsSchema.optional(),
-  rules: fullCourtCoachingRulesSchema.optional(),
-  hierarchy: fullCourtOffensiveHierarchySchema.optional(),
-  defensiveMatchups: fullCourtDefensiveMatchupsSchema.optional(),
-});
-
-const fullCourtPerkEffectsSchema = z.object({
-  campFocus: fullCourtCampFocusSchema.optional(),
-  sportsScience: z.boolean().optional(),
-  homeFortress: z.boolean().optional(),
-  insurance: z.boolean().optional(),
-  filmExploit: fullCourtFilmExploitSchema.optional(),
-});
-
-const fullCourtSeasonSlotOptionsSchema = fullCourtTrainingCampOptionsSchema.extend({
-  restingPlayerIds: z.array(z.string().min(1).max(64)).max(12).optional(),
-  acceptForfeit: z.boolean().optional(),
-  record: z.boolean().optional(),
-  perkEffects: fullCourtPerkEffectsSchema.optional(),
-});
 
 const fullCourtPlayoffFixtureSchema = capRushPlayoffGamePlanSchema.extend({
   gameId: z.string().min(1).max(128),

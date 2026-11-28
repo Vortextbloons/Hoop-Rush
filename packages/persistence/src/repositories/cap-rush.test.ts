@@ -1007,6 +1007,42 @@ describe('cap rush repository', () => {
     expect(await db.capRushLeagueResults.count()).toBe(0);
   });
 
+  it('retains completed league and playoff rows when clearing a finalized run', async () => {
+    const run = await startLockedRun(repository, { league: true });
+    if (run.state.locked === null) throw new Error('missing locked inputs');
+    const leagueGames = simulateCapRushLeagueSlot({
+      locked: run.state.locked,
+      slot: 1,
+      context: createEngineContext(),
+    });
+    const command = capRushAcceptLeagueGamesCommandSchema.parse({
+      command: 'accept-cap-rush-league-games',
+      commandId: commandIdSchema.parse('cmd-league-complete-clear'),
+      runId: run.state.runId,
+      expectedRevision: run.state.revision,
+      slot: 1,
+      leagueGameIds: leagueGames.map((game) => game.gameId),
+    });
+    const outcome = applyCapRushCommand(run.state, command, { index: run.index });
+    expect(outcome.result.status).toBe('accepted');
+    await repository.applyOutcome(prepareCommandCommit({ outcome, command, leagueGames }));
+    await db.capRushReports.put({ runId: run.state.runId } as never);
+    await db.capRushPlayoffGames.put({ runId: run.state.runId, gameId: 'fcp-test' } as never);
+
+    await repository.clearActiveDraft();
+
+    expect(await db.capRushActive.get(CAP_RUSH_ACTIVE_DRAFT_RECORD_ID)).toBeUndefined();
+    expect(await db.capRushLockedInputs.count()).toBe(0);
+    expect(await db.capRushLeagueGames.where('runId').equals(run.state.runId).count()).toBe(
+      leagueGames.length,
+    );
+    expect(await db.capRushLeagueResults.where('runId').equals(run.state.runId).count()).toBe(
+      leagueGames.length,
+    );
+    expect(await db.capRushPlayoffGames.where('runId').equals(run.state.runId).count()).toBe(1);
+    expect(await repository.readLeagueAggregate(run.state.runId)).not.toBeNull();
+  });
+
   it('orders history newest first and skips runs from older save schemas', async () => {
     const rows = [
       { runId: 'run-older', completedAtIso: '2026-01-01T00:00:00.000Z', wins: 50, losses: 32 },

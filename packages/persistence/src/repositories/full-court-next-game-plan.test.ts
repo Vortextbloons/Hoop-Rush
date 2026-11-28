@@ -130,7 +130,7 @@ test('validates stored next-game plan records on read', async () => {
 
     await first.table('fullCourtNextGamePlans').put({
       ...stored,
-      plan: { ...stored.plan, schemaVersion: 2 },
+      plan: { ...stored.plan, schemaVersion: FULL_COURT_NEXT_GAME_PLAN_SCHEMA_VERSION + 1 },
     });
     await expect(repository.load(RUN_ID)).rejects.toThrow('Invalid Full Court next-game plan save');
 

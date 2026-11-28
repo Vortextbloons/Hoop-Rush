@@ -12,8 +12,12 @@ imports engine, never the reverse.
 - Mode code lives under `src/lib/features/<mode>/` (mode views, presenters,
   controllers, transports, runners, and composition). Shared UI primitives stay
   in `src/lib/components/`; shared helpers (ids, data, sleep, draft
-  presentation/fit/slots, player refs, run preamble, supabase runtime,
-  membership storage) stay in `src/lib/`.
+  presentation/fit/slots, player refs, source-player profile mapping in
+  `src/lib/players/source-player-profile.ts`, formatting in `src/lib/format.ts`,
+  run preamble, supabase runtime, membership storage) stay in `src/lib/`.
+  `src/lib/components/PlayerProfileDialog.svelte` is the shared profile dialog;
+  Cap Rush apron/projection math stays in
+  `src/lib/features/cap-rush/cap-rush-player-profile.ts`.
 - `src/lib/gamecast/` owns neutral playback. The five-man `GameResult` helpers
   live beside the home/away battle selectors, feed folding, box folding, and
   `GamecastBattleBox.svelte`, which Havoc multiplayer and Cap Rush share. Keep

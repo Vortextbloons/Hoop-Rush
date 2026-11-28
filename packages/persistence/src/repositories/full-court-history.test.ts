@@ -1,14 +1,18 @@
 import { afterEach, expect, test } from 'bun:test';
 import {
   CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
+  CAP_RUSH_FRANCHISE_ALIGNMENT,
   CAP_RUSH_PLAYOFF_ROUNDS,
   FULL_COURT_COACHING_SCHEMA_VERSION,
   FULL_COURT_DEFAULT_TACTICS,
   FULL_COURT_HISTORY_SCHEMA_VERSION,
+  FULL_COURT_HISTORY_SEASON_FACTS_VERSION,
+  POSITIONS,
   commandIdSchema,
   fullCourtCreateDraftCommandSchema,
   fullCourtHistoryRecordSchema,
   idSchema,
+  playerIdSchema,
   seedSchema,
   type FullCourtHistoryRecord,
 } from '@hoop-rush/data-contracts';
@@ -17,7 +21,11 @@ import {
   createFullCourtDraftState,
   fullCourtDraftIndexOf,
 } from '@hoop-rush/engine';
-import { buildCapRushTestCatalog, capRushTestCatalogSource } from '@hoop-rush/test-fixtures';
+import {
+  buildCapRushTestCatalog,
+  buildSimulationPlayer,
+  capRushTestCatalogSource,
+} from '@hoop-rush/test-fixtures';
 import {
   openTestDatabasePair,
   resetIndexedDb,
@@ -70,6 +78,72 @@ function completedDraft(runId: string) {
   ).state;
 }
 
+function emptyAward(
+  id: 'mvp' | 'dpoy' | 'sixth-man' | 'scoring-champ' | 'finals-mvp',
+  title: string,
+) {
+  return { id, title, subtitle: 'Archived season', winner: null, finalists: [] };
+}
+
+function seasonFacts() {
+  const roster = POSITIONS.map((position, index) =>
+    buildSimulationPlayer({
+      playerId: playerIdSchema.parse(`history-player-${String(index)}`),
+      displayName: `History ${position}`,
+      positions: [position],
+    }),
+  );
+  const teams = CAP_RUSH_FRANCHISE_ALIGNMENT.map(({ franchiseId }) => ({
+    teamId: franchiseId,
+    displayName: franchiseId,
+    roster,
+  }));
+  const standingsRow = (entry: (typeof CAP_RUSH_FRANCHISE_ALIGNMENT)[number], index: number) => ({
+    teamId: entry.franchiseId,
+    displayName: entry.franchiseId,
+    conference: entry.conference,
+    division: entry.division,
+    wins: 41,
+    losses: 41,
+    conferenceWins: 20,
+    conferenceLosses: 20,
+    pointsFor: 8_300,
+    pointsAgainst: 8_300,
+    pointDifferential: 0,
+    seed: index + 1,
+    qualified: index < 8,
+  });
+  const west = CAP_RUSH_FRANCHISE_ALIGNMENT.filter((entry) => entry.conference === 'west').map(
+    standingsRow,
+  );
+  const east = CAP_RUSH_FRANCHISE_ALIGNMENT.filter((entry) => entry.conference === 'east').map(
+    standingsRow,
+  );
+  const qualifiedTeamIds = [...west, ...east]
+    .filter((row) => row.qualified)
+    .map((row) => row.teamId);
+  return {
+    version: FULL_COURT_HISTORY_SEASON_FACTS_VERSION,
+    versions: {
+      engineVersion: 'test-engine',
+      dataVersion: 'test-data',
+      catalogAssetHash: 'a'.repeat(64),
+      profileVersion: 'test-profile',
+      profileDigest: 'b'.repeat(64),
+    },
+    teams,
+    standings: { west, east, qualifiedTeamIds },
+    awards: {
+      mvp: emptyAward('mvp', 'Most Valuable Player'),
+      dpoy: emptyAward('dpoy', 'Defensive Player of the Year'),
+      sixthMan: emptyAward('sixth-man', 'Sixth Man of the Year'),
+      scoringChamp: emptyAward('scoring-champ', 'Scoring Champion'),
+      finalsMvp: emptyAward('finals-mvp', 'Finals MVP'),
+    },
+    playoffs: { series: [], championTeamId: 'hawks' },
+  };
+}
+
 function historyRecord(runId: string, completedAtIso: string, wins = 58): FullCourtHistoryRecord {
   const draft = completedDraft(runId);
   return fullCourtHistoryRecordSchema.parse({
@@ -77,8 +151,8 @@ function historyRecord(runId: string, completedAtIso: string, wins = 58): FullCo
     runId: draft.runId,
     completedAtIso,
     draft,
-    teamId: 'atl',
-    teamName: 'Atlanta Hawks',
+    teamId: 'hawks',
+    teamName: 'hawks',
     coaching: {
       schemaVersion: FULL_COURT_COACHING_SCHEMA_VERSION,
       tactics: FULL_COURT_DEFAULT_TACTICS,
@@ -88,10 +162,17 @@ function historyRecord(runId: string, completedAtIso: string, wins = 58): FullCo
       losses: CAP_RUSH_CONFERENCE_GAMES_PER_TEAM - wins,
       pointDifferential: 410,
     },
+    bench: {
+      gamesRecorded: 0,
+      totalBenchPoints: 0,
+      averageBenchPoints: 0,
+      bestGame: null,
+    },
+    seasonFacts: seasonFacts(),
     playoffs: {
       status: 'champion',
-      championTeamId: 'atl',
-      championName: 'Atlanta Hawks',
+      championTeamId: 'hawks',
+      championName: 'hawks',
       seriesWon: CAP_RUSH_PLAYOFF_ROUNDS,
       eliminatedRound: null,
     },

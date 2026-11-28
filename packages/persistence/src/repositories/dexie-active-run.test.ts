@@ -7,6 +7,7 @@ import {
   createGameInput,
   simulateGame,
 } from '@hoop-rush/engine';
+import { SAVE_SCHEMA_VERSION } from '@hoop-rush/data-contracts';
 import { storedRunRecordSchema } from '../schemas/run-record.ts';
 import { DexieChallengeRepository } from './dexie.ts';
 import { DexieProfileRepository } from './profile.ts';
@@ -38,7 +39,7 @@ describe('dexie active run save/load round-trip', () => {
     expect(run2.games).toHaveLength(2);
     const record = storedRunRecordSchema.parse({
       recordId: 'active',
-      saveSchemaVersion: 2,
+      saveSchemaVersion: SAVE_SCHEMA_VERSION,
       run: run2,
       updatedAtIso: '2026-01-01T00:00:00.000Z',
     });
@@ -73,7 +74,7 @@ describe('dexie active run save/load round-trip', () => {
     const withGame = acceptGameResult(base, simulateGame(input, context));
     await repo.saveActiveRun({
       recordId: 'active',
-      saveSchemaVersion: 2,
+      saveSchemaVersion: SAVE_SCHEMA_VERSION,
       run: withGame,
       updatedAtIso: '2026-01-01T00:00:00.000Z',
     });
@@ -82,7 +83,7 @@ describe('dexie active run save/load round-trip', () => {
     const fresh = buildChallengeRun({ runId: 'overwrite-run' });
     await repo.saveActiveRun({
       recordId: 'active',
-      saveSchemaVersion: 2,
+      saveSchemaVersion: SAVE_SCHEMA_VERSION,
       run: fresh,
       updatedAtIso: '2026-01-02T00:00:00.000Z',
     });
@@ -104,7 +105,7 @@ describe('dexie active run save/load round-trip', () => {
     };
     await repo.saveActiveRun({
       recordId: 'active',
-      saveSchemaVersion: 2,
+      saveSchemaVersion: SAVE_SCHEMA_VERSION,
       run: base,
       updatedAtIso: '2026-01-01T00:00:00.000Z',
     });
@@ -142,7 +143,7 @@ describe('dexie active run save/load round-trip', () => {
     };
     await repo.saveActiveRun({
       recordId: 'active',
-      saveSchemaVersion: 2,
+      saveSchemaVersion: SAVE_SCHEMA_VERSION,
       run: base,
       updatedAtIso: '2026-01-01T00:00:00.000Z',
     });
@@ -185,7 +186,7 @@ describe('dexie active run save/load round-trip', () => {
       await profiles.bind(bindingId);
       await repo.saveActiveRun({
         recordId: 'active',
-        saveSchemaVersion: 2,
+        saveSchemaVersion: SAVE_SCHEMA_VERSION,
         run: base,
         updatedAtIso: '2026-01-01T00:00:00.000Z',
       });
@@ -251,7 +252,7 @@ describe('dexie active run save/load round-trip', () => {
       await profiles.bind(bindingId);
       const record = storedRunRecordSchema.parse({
         recordId: 'active',
-        saveSchemaVersion: 2,
+        saveSchemaVersion: SAVE_SCHEMA_VERSION,
         run,
       });
       await repo.saveActiveRun(record);

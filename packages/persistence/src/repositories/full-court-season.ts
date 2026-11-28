@@ -15,6 +15,12 @@ import {
 } from '../schemas/full-court-season-record.ts';
 import type { HoopRushDatabase } from './dexie.ts';
 import {
+  classifyAdvance,
+  SaveConflictError,
+  SaveLoadError,
+  SaveStaleError,
+} from './save-envelope.ts';
+import {
   assertSaveSchemaVersion,
   canonicalEquals,
   getParsedRecord,
@@ -30,14 +36,14 @@ export type FullCourtSeasonCommitResult =
 type SlotCommitOutcome =
   | { readonly kind: 'committed' }
   | { readonly kind: 'replayed' }
-  | { readonly kind: 'rejected'; readonly message: string };
+  | { readonly kind: 'rejected'; readonly error: Error };
 
 function rejected(message: string): SlotCommitOutcome {
-  return { kind: 'rejected', message };
+  return { kind: 'rejected', error: new Error(message) };
 }
 
-function invalidSave(message: string): Error {
-  return new Error(`Invalid Full Court season save: ${message}`);
+function invalidSave(message: string): SaveLoadError {
+  return new SaveLoadError('corrupt', [message], `Invalid Full Court season save: ${message}`);
 }
 
 function parseCheckpointRecord<T>(schema: ParseableSchema<T>, row: unknown): T {
@@ -154,15 +160,21 @@ export class DexieFullCourtSeasonRepository {
     const failure = await this.db.transaction(
       'rw',
       [fullCourtSeasonCheckpoints, fullCourtSeasonScores],
-      async (): Promise<string | null> => {
+      async (): Promise<Error | null> => {
         const existing = await this.getCheckpointRecord(validated.runId);
         if (existing !== null) {
           return canonicalEquals(existing.checkpoint, validated)
             ? null
-            : `Full Court season checkpoint for ${validated.runId} already exists`;
+            : new SaveConflictError(
+                `Full Court season checkpoint for ${validated.runId} already exists`,
+              );
         }
         if ((await fullCourtSeasonScores.where('runId').equals(validated.runId).count()) > 0) {
-          return `Full Court season scores for ${validated.runId} have no checkpoint`;
+          return new SaveLoadError(
+            'corrupt',
+            ['season scores have no checkpoint'],
+            `Full Court season scores for ${validated.runId} have no checkpoint`,
+          );
         }
         await fullCourtSeasonCheckpoints.put(
           fullCourtSeasonCheckpointRecordSchema.parse({
@@ -174,7 +186,7 @@ export class DexieFullCourtSeasonRepository {
         return null;
       },
     );
-    if (failure !== null) throw new Error(failure);
+    if (failure !== null) throw failure;
   }
 
   async commitSlot(
@@ -207,36 +219,67 @@ export class DexieFullCourtSeasonRepository {
           validated.runId,
           validated.completedThroughSlot,
         );
-        if (validated.completedThroughSlot === previous.completedThroughSlot) {
-          if (
-            canonicalEquals(previous, validated) &&
-            canonicalEquals(storedScores, sortScores(validatedScores))
-          ) {
-            return { kind: 'replayed' };
-          }
-          return rejected(
-            `Full Court season slot ${String(validated.completedThroughSlot)} was already committed with different results`,
-          );
+        const sameSlot = validated.completedThroughSlot === previous.completedThroughSlot;
+        const decision = classifyAdvance({
+          stored: sameSlot ? existing : null,
+          incoming: { checkpoint: validated, scores: validatedScores },
+          expectedHead: validated.completedThroughSlot - 1,
+          currentHead: previous.completedThroughSlot,
+          payloadOf: (row) => ({
+            checkpoint: row.checkpoint,
+            scores: sortScores(storedScores),
+          }),
+          incomingPayloadOf: (incoming) => ({
+            checkpoint: incoming.checkpoint,
+            scores: sortScores(incoming.scores),
+          }),
+          resultOf: () => undefined,
+        });
+        if (decision.kind === 'replayed') return { kind: 'replayed' };
+        if (decision.kind === 'conflict') {
+          return {
+            kind: 'rejected',
+            error: new SaveConflictError(
+              `Full Court season slot ${String(validated.completedThroughSlot)} was already committed with different results`,
+            ),
+          };
         }
-        if (validated.completedThroughSlot < previous.completedThroughSlot) {
-          return rejected(
-            `Full Court season slot ${String(validated.completedThroughSlot)} is stale; ${validated.runId} is committed through ${String(previous.completedThroughSlot)}`,
-          );
-        }
-        if (validated.completedThroughSlot !== previous.completedThroughSlot + 1) {
-          return rejected(
-            `Full Court season slot ${String(validated.completedThroughSlot)} is out of order; expected ${String(previous.completedThroughSlot + 1)}`,
-          );
+        if (decision.kind === 'stale') {
+          return {
+            kind: 'rejected',
+            error:
+              validated.completedThroughSlot < previous.completedThroughSlot
+                ? new SaveStaleError(
+                    `Full Court season slot ${String(validated.completedThroughSlot)} is stale; ${validated.runId} is committed through ${String(previous.completedThroughSlot)}`,
+                    {
+                      expected: validated.completedThroughSlot,
+                      actual: previous.completedThroughSlot,
+                    },
+                  )
+                : new SaveStaleError(
+                    `Full Court season slot ${String(validated.completedThroughSlot)} is out of order; expected ${String(previous.completedThroughSlot + 1)}`,
+                    {
+                      expected: previous.completedThroughSlot + 1,
+                      actual: validated.completedThroughSlot,
+                    },
+                  ),
+          };
         }
         try {
           validateSlotScores(validated, validatedScores, previous);
         } catch (error) {
-          return rejected(error instanceof Error ? error.message : String(error));
+          return {
+            kind: 'rejected',
+            error: error instanceof Error ? error : new Error(String(error)),
+          };
         }
         if (storedScores.length > 0) {
-          return rejected(
-            `Full Court season slot ${String(validated.completedThroughSlot)} already has stored scores`,
-          );
+          return {
+            kind: 'rejected',
+            error: new SaveConflictError(
+              `Full Court season slot ${String(validated.completedThroughSlot)} already has stored scores`,
+            ),
+          };
         }
         await fullCourtSeasonScores.bulkPut(
           validatedScores.map((score) =>
@@ -258,7 +301,7 @@ export class DexieFullCourtSeasonRepository {
         return { kind: 'committed' };
       },
     );
-    if (outcome.kind === 'rejected') throw new Error(outcome.message);
+    if (outcome.kind === 'rejected') throw outcome.error;
     return { status: outcome.kind };
   }
 }

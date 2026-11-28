@@ -251,11 +251,18 @@
     <p role="status" class="text-sm text-muted-foreground">Opening Full Court…</p>
   {:else}
     {#if current.error !== null}
-      <Alert tone="danger" class="mb-4">
+      <Alert
+        tone="danger"
+        class="mb-4"
+        title={current.unsupportedSave ? 'This Full Court save uses an older format' : undefined}
+      >
         {current.error}
         {#snippet actions()}
-          <Button size="sm" tone="secondary" onclick={() => void current.load()}>Reload save</Button
-          >
+          {#if !current.unsupportedSave}
+            <Button size="sm" tone="secondary" onclick={() => void current.load()}
+              >Reload save</Button
+            >
+          {/if}
           <Button
             size="sm"
             tone="danger"
@@ -449,6 +456,14 @@
               {:else}
                 <Alert tone="warning" title="Season summary unavailable">
                   You can still review the standings, stats, awards, and playoff bracket.
+                  {#snippet actions()}
+                    <Button
+                      size="sm"
+                      tone="secondary"
+                      loading={current.busy}
+                      onclick={() => void current.finishRun()}>Archive this run</Button
+                    >
+                  {/snippet}
                 </Alert>
               {/if}
             {/await}
@@ -521,6 +536,24 @@
           </Button>
         {/if}
       {/if}
+    {:else if draft?.stage === 'complete' && current.index !== null}
+      <Panel as="section" padding="md" class="mt-4" aria-label="Start the Full Court season">
+        <SectionHeading
+          level={2}
+          size="md"
+          align="start"
+          title="Start your season"
+          description="Your draft is locked. Start the 82-game season when you are ready; opening a saved run never starts it automatically."
+        />
+        <Button
+          class="mt-4"
+          tone="primary"
+          loading={current.busy}
+          onclick={() => void current.startSeason()}
+        >
+          Start season
+        </Button>
+      </Panel>
     {:else if draft?.stage === 'drafting' && current.index !== null}
       <FullCourtDraftView
         {draft}

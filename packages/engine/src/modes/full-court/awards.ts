@@ -2,7 +2,6 @@ import {
   NBA_REGULAR_SEASON_GAMES_PER_TEAM,
   NBA_PLAYOFF_ROUNDS,
   type FullCourtPlayerGameStats,
-  type FullCourtPlayerTeamStint,
   type FullCourtPlayoffScore,
   type FullCourtSeasonScore,
   type SimulationPlayer,
@@ -54,8 +53,6 @@ export interface FullCourtPlayerSeasonRow {
   readonly fta: number;
   /** Hollinger-style per-game Game Score average for deterministic ranking. */
   readonly gameScorePg: number;
-  /** Present when a player appeared for more than one team this season. */
-  readonly teamStints?: readonly FullCourtPlayerTeamStint[];
 }
 
 export interface FullCourtAwardCandidate {
@@ -95,20 +92,10 @@ export interface FullCourtAwardsBoard {
   readonly leaders: FullCourtLeagueLeaders;
 }
 
-interface PlayerStintAccumulator {
-  readonly teamId: string;
-  readonly teamName: string;
-  games: number;
-  starts: number;
-  seconds: number;
-  points: number;
-}
-
 interface PlayerAccumulator {
   readonly player: SimulationPlayer;
   readonly teamId: string;
   readonly teamName: string;
-  readonly stints: Map<string, PlayerStintAccumulator>;
   games: number;
   starts: number;
   seconds: number;
@@ -127,6 +114,10 @@ interface PlayerAccumulator {
   tpa: number;
   ftm: number;
   fta: number;
+}
+
+function keyOf(teamId: string, playerId: string): string {
+  return `${teamId}::${playerId}`;
 }
 
 function roundTenth(value: number): number {
@@ -164,13 +155,6 @@ function gameScoreTotal(acc: PlayerAccumulator): number {
 function toRow(acc: PlayerAccumulator): FullCourtPlayerSeasonRow {
   const gp = Math.max(1, acc.games);
   const minutes = acc.seconds / 60;
-  const stints = [...acc.stints.values()].sort(
-    (left, right) =>
-      right.seconds - left.seconds ||
-      right.games - left.games ||
-      left.teamId.localeCompare(right.teamId),
-  );
-  const awardStint = stints[0];
   return {
     playerId: acc.player.playerId,
     ...(acc.player.playerVersionId === undefined
@@ -178,8 +162,8 @@ function toRow(acc: PlayerAccumulator): FullCourtPlayerSeasonRow {
       : { playerVersionId: acc.player.playerVersionId }),
     displayName: acc.player.displayName,
     positions: acc.player.positions,
-    teamId: awardStint?.teamId ?? acc.teamId,
-    teamName: awardStint?.teamName ?? acc.teamName,
+    teamId: acc.teamId,
+    teamName: acc.teamName,
     games: acc.games,
     starts: acc.starts,
     minutes: roundTenth(minutes),
@@ -211,44 +195,15 @@ function toRow(acc: PlayerAccumulator): FullCourtPlayerSeasonRow {
     ftm: acc.ftm,
     fta: acc.fta,
     gameScorePg: acc.games === 0 ? 0 : roundTenth(gameScoreTotal(acc) / gp),
-    ...(stints.length <= 1
-      ? {}
-      : {
-          teamStints: stints.map((stint) => ({
-            teamId: stint.teamId,
-            teamName: stint.teamName,
-            games: stint.games,
-            starts: stint.starts,
-            minutes: roundTenth(stint.seconds / 60),
-            points: stint.points,
-          })),
-        }),
   };
 }
 
-function addStatLine(
-  acc: PlayerAccumulator,
-  line: FullCourtPlayerGameStats,
-  teamId: string,
-  teamName: string,
-): void {
+function addStatLine(acc: PlayerAccumulator, line: FullCourtPlayerGameStats): void {
   if (line.seconds <= 0 && line.points === 0) return;
-  const stintKey = teamId;
-  let stint = acc.stints.get(stintKey);
-  if (stint === undefined) {
-    stint = { teamId, teamName, games: 0, starts: 0, seconds: 0, points: 0 };
-    acc.stints.set(stintKey, stint);
-  }
   acc.games += 1;
-  stint.games += 1;
-  if (line.started) {
-    acc.starts += 1;
-    stint.starts += 1;
-  }
+  if (line.started) acc.starts += 1;
   acc.seconds += line.seconds;
-  stint.seconds += line.seconds;
   acc.points += line.points;
-  stint.points += line.points;
   acc.rebounds += line.rebounds;
   acc.offRebounds += line.offRebounds;
   acc.defRebounds += line.defRebounds;
@@ -272,17 +227,13 @@ export function buildFullCourtPlayerSeasonStats(input: {
   readonly scores: readonly ScoreLike[];
 }): FullCourtPlayerSeasonRow[] {
   const accumulators = new Map<string, PlayerAccumulator>();
-  const teamNameById = new Map<string, string>();
 
   for (const team of input.teams) {
-    teamNameById.set(team.teamId, team.displayName);
     for (const player of team.roster) {
-      if (accumulators.has(player.playerId)) continue;
-      accumulators.set(player.playerId, {
+      accumulators.set(keyOf(team.teamId, player.playerId), {
         player,
         teamId: team.teamId,
         teamName: team.displayName,
-        stints: new Map<string, PlayerStintAccumulator>(),
         games: 0,
         starts: 0,
         seconds: 0,
@@ -306,9 +257,9 @@ export function buildFullCourtPlayerSeasonStats(input: {
   }
 
   const recordLine = (teamId: string, line: FullCourtPlayerGameStats): void => {
-    const acc = accumulators.get(line.playerId);
+    const acc = accumulators.get(keyOf(teamId, line.playerId));
     if (acc === undefined) return;
-    addStatLine(acc, line, teamId, teamNameById.get(teamId) ?? teamId);
+    addStatLine(acc, line);
   };
 
   for (const score of input.scores) {
@@ -377,10 +328,10 @@ export function buildFullCourtAwards(input: {
   const standingsByTeam = new Map(
     [...input.standings.west, ...input.standings.east].map((row) => [row.teamId, row]),
   );
-  const playerById = new Map<string, SimulationPlayer>();
+  const playerByTeamAndId = new Map<string, SimulationPlayer>();
   for (const team of input.teams) {
     for (const player of team.roster) {
-      if (!playerById.has(player.playerId)) playerById.set(player.playerId, player);
+      playerByTeamAndId.set(keyOf(team.teamId, player.playerId), player);
     }
   }
 
@@ -405,7 +356,7 @@ export function buildFullCourtAwards(input: {
     (row) => {
       const team = standingsByTeam.get(row.teamId);
       const winPct = team === undefined ? 0.5 : team.wins / Math.max(1, team.wins + team.losses);
-      const simPlayer = playerById.get(row.playerId);
+      const simPlayer = playerByTeamAndId.get(keyOf(row.teamId, row.playerId));
       const defRating =
         simPlayer === undefined
           ? 70

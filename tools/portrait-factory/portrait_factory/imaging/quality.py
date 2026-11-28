@@ -29,8 +29,10 @@ MAX_HEAD_WIDTH_RATIO = 0.95
 MAX_HEAD_CENTER_OFFSET = 0.22
 # A head whose crown touches the source top edge is probably cropped.
 HEAD_CROP_EDGE_TOLERANCE = 2
-# Minimum fraction of the head box that must be subject (hair included).
-MIN_HEAD_SUBJECT_COVERAGE = 0.55
+# Minimum fraction of the head box that must be subject (hair included). The box
+# spans hair, face, and the background margin around them, so a healthy front-
+# facing portrait sits near 0.50. Much lower means the box missed the subject.
+MIN_HEAD_SUBJECT_COVERAGE = 0.35
 
 
 @dataclass(frozen=True)
@@ -115,4 +117,125 @@ def check_framing(head: HeadBox, alpha: np.ndarray, source_width: int) -> Qualit
 def check_jersey(mask: JerseyMask, error: Exception | None) -> QualityVerdict:
     if error is not None:
         return QualityVerdict.reject("invalid_jersey_mask", str(error))
+    return QualityVerdict.accept()
+
+
+# Head-box aspect (height / width). A front-facing head reads close to 1.0-1.5;
+# a profile view or a head-plus-torso misdetection climbs past 1.9. Measured on
+# real generations: front-facing 0.82-1.6, profile 2.1+.
+MAX_HEAD_ASPECT = 1.85
+
+
+def check_front_facing(rgb: np.ndarray, head: HeadBox) -> QualityVerdict:
+    """Flag profile views and torso misdetections via head-box proportions.
+
+    The dark-share eye heuristic measured no better than chance on real output
+    (front-facing portraits scored as low as 0.03, profiles 0.33), so rejection
+    relies on proportions instead: a profile view is markedly narrower for its
+    height than a front-facing head.
+    """
+    if head.width <= 0:
+        return QualityVerdict.reject("face_missing", "head box has no width")
+    aspect = head.height / float(head.width)
+    if aspect > MAX_HEAD_ASPECT:
+        return QualityVerdict.reject(
+            "not_front_facing",
+            f"head aspect {aspect:.2f} suggests a profile view or torso crop",
+        )
+    return QualityVerdict.accept()
+
+
+def check_single_subject(alpha: np.ndarray) -> QualityVerdict:
+    """Reject frames containing more than one person."""
+    mask = (alpha > 0.5).astype(np.uint8)
+    if mask.sum() == 0:
+        return QualityVerdict.reject("no_subject", "empty subject mask")
+
+    # Column occupancy: a second person creates a separated column cluster.
+    columns = mask.sum(axis=0)
+    occupied = columns > max(1, int(mask.shape[0] * 0.04))
+    if not occupied.any():
+        return QualityVerdict.reject("no_subject", "no sustained column occupancy")
+    runs = 0
+    previous = False
+    gap = 0
+    min_gap = max(3, int(mask.shape[1] * 0.02))
+    for value in occupied:
+        if value:
+            if not previous and gap >= min_gap:
+                runs += 1
+            elif not previous:
+                runs += 1 if runs == 0 else 0
+            previous = True
+            gap = 0
+        else:
+            previous = False
+            gap += 1
+    if runs > 1:
+        return QualityVerdict.reject("multiple_faces", f"{runs} separated subjects detected")
+    return QualityVerdict.accept()
+
+
+def check_monochrome(rgb: np.ndarray, alpha: np.ndarray | None = None) -> QualityVerdict:
+    """Reject desaturated output, which indicates a broken decode, not a portrait.
+
+    Measured on the subject when a matte is available: a neutral grey backdrop
+    can dominate a frame with a small head and would otherwise mask real colour.
+    """
+    sample_rgb = rgb
+    if alpha is not None and alpha.shape == rgb.shape[:2]:
+        subject = alpha > 0.5
+        if subject.any():
+            sample_rgb = rgb[subject]
+
+    if sample_rgb.size == 0:
+        return QualityVerdict.accept()
+    if sample_rgb.ndim == 2:
+        pixels = sample_rgb[::4].astype(np.float32)
+    else:
+        pixels = sample_rgb.astype(np.float32)
+    channel_spread = float((pixels.max(axis=-1) - pixels.min(axis=-1)).mean())
+    # Real photographs average well above 12 on the subject; a grey frame is near 0.
+    if channel_spread < 12.0:
+        return QualityVerdict.reject("monochrome", f"channel spread {channel_spread:.1f}")
+    return QualityVerdict.accept()
+
+
+# Jersey colour calibration, measured on 48 real SDXL-Lightning generations.
+# Plain white jerseys: mean saturation < 0.15 and < 12% strongly coloured pixels.
+# Visible team colour or trim: mean saturation > 0.37 and > 45% strongly coloured.
+MAX_JERSEY_SATURATION = 0.22
+MAX_JERSEY_STRONG_FRACTION = 0.20
+STRONG_SATURATION = 0.45
+
+
+def check_plain_jersey(rgb: np.ndarray, mask: JerseyMask) -> QualityVerdict:
+    """Reject jerseys with visible team colour or trim.
+
+    The standard requires a plain white jersey so team colour can be applied
+    through the mask; generated dye or trim cannot be removed downstream. Two
+    signals are combined because either alone misfires: mean saturation is
+    diluted by white fabric, and the strong-pixel fraction is noisy on small
+    jersey regions.
+    """
+    region = mask.coverage > 0.55
+    if int(region.sum()) < 400:
+        # Too little jersey visible to judge; the mask check already ran.
+        return QualityVerdict.accept()
+
+    pixels = rgb[region]
+    if pixels.size == 0:
+        return QualityVerdict.accept()
+
+    maximum = pixels.max(axis=1)
+    minimum = pixels.min(axis=1)
+    saturation = np.where(maximum > 0, (maximum - minimum) / np.maximum(maximum, 1.0), 0.0)
+    mean_saturation = float(saturation.mean())
+    strong_fraction = float((saturation > STRONG_SATURATION).mean())
+
+    if mean_saturation > MAX_JERSEY_SATURATION and strong_fraction > MAX_JERSEY_STRONG_FRACTION:
+        return QualityVerdict.reject(
+            "colored_jersey",
+            f"saturation {mean_saturation:.3f} with {strong_fraction:.0%} strongly coloured",
+        )
     return QualityVerdict.accept()

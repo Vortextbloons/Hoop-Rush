@@ -1,10 +1,11 @@
-import { HAVOC_GAME_COUNT, type HavocGameSummary } from '@hoop-rush/data-contracts';
+import { HAVOC_GAME_COUNT, HavocLoadError, type HavocGameSummary } from '@hoop-rush/data-contracts';
 import type {
   HavocRunView,
   HavocService,
   HavocServiceEvent,
   HavocSimulationProgress,
 } from '@hoop-rush/application/havoc';
+import { SaveLoadError } from '@hoop-rush/persistence';
 import { foldHavocSeasonStats, type HavocSeasonStats } from './havoc-presentation';
 import { HavocGamecastState } from './havoc-gamecast-state.svelte.ts';
 import { errorMessageOf } from '#lib/errors.js';
@@ -27,9 +28,17 @@ export class HavocHubState {
   private unsubscribe: (() => void) | null = null;
   private destroyed = false;
   private statsRequested = false;
+  private unsupportedSave = false;
 
   private isDestroyed(): boolean {
     return this.destroyed;
+  }
+
+  private setError(error: unknown): void {
+    this.unsupportedSave =
+      (error instanceof HavocLoadError && error.code === 'unsupported') ||
+      (error instanceof SaveLoadError && error.kind === 'unsupported');
+    this.error = errorMessageOf(error);
   }
 
   constructor(service: HavocService) {
@@ -53,6 +62,7 @@ export class HavocHubState {
     if (this.run === null) {
       this.loading = true;
       this.error = null;
+      this.unsupportedSave = false;
     }
     try {
       const snapshot = await this.service.loadActive();
@@ -66,7 +76,7 @@ export class HavocHubState {
       if (this.isDestroyed()) return;
       this.games = games;
     } catch (error) {
-      if (!this.isDestroyed()) this.error = errorMessageOf(error);
+      if (!this.isDestroyed()) this.setError(error);
     } finally {
       if (!this.isDestroyed()) this.loading = false;
     }
@@ -77,6 +87,7 @@ export class HavocHubState {
     this.busy = true;
     this.cancelling = false;
     this.error = null;
+    this.unsupportedSave = false;
     this.notice = null;
     this.progress = null;
     try {
@@ -89,7 +100,7 @@ export class HavocHubState {
       }
       if (this.statsRequested) void this.loadSeasonStats();
     } catch (error) {
-      if (!this.isDestroyed()) this.error = errorMessageOf(error);
+      if (!this.isDestroyed()) this.setError(error);
     } finally {
       if (!this.isDestroyed()) {
         this.busy = false;
@@ -114,6 +125,7 @@ export class HavocHubState {
     if (this.busy || this.isDestroyed()) return false;
     this.busy = true;
     this.error = null;
+    this.unsupportedSave = false;
     this.notice = null;
     this.progress = null;
     try {
@@ -147,7 +159,7 @@ export class HavocHubState {
       await this.load();
       return !this.isDestroyed() && !this.hasError() && this.reportReady();
     } catch (error) {
-      if (!this.isDestroyed()) this.error = errorMessageOf(error);
+      if (!this.isDestroyed()) this.setError(error);
       return false;
     } finally {
       if (!this.isDestroyed()) {
@@ -171,7 +183,7 @@ export class HavocHubState {
     try {
       await this.service.cancelSimulation();
     } catch (error) {
-      this.error = errorMessageOf(error);
+      this.setError(error);
     }
   }
 
@@ -180,13 +192,14 @@ export class HavocHubState {
     if (gameNumber === null || this.watchBusy) return;
     this.watchBusy = true;
     this.error = null;
+    this.unsupportedSave = false;
     try {
       const session = await this.service.watchGame({ gameNumber, variant: 'havoc' });
       const result = await this.service.readGame({ gameNumber, variant: 'havoc' });
       if (this.isDestroyed()) return;
       this.gamecast = new HavocGamecastState(this.service, session, result);
     } catch (error) {
-      if (!this.isDestroyed()) this.error = errorMessageOf(error);
+      if (!this.isDestroyed()) this.setError(error);
     } finally {
       if (!this.isDestroyed()) this.watchBusy = false;
     }
@@ -197,6 +210,7 @@ export class HavocHubState {
     if (gamecast === null || this.busy) return;
     this.busy = true;
     this.error = null;
+    this.unsupportedSave = false;
     try {
       const accepted = await gamecast.accept();
       if (!accepted) {
@@ -220,6 +234,7 @@ export class HavocHubState {
     this.statsRequested = true;
     this.statsLoading = true;
     this.error = null;
+    this.unsupportedSave = false;
     try {
       const results = [];
       for (const summary of this.games) {
@@ -232,7 +247,7 @@ export class HavocHubState {
       if (this.isDestroyed()) return;
       this.seasonStats = foldHavocSeasonStats(results);
     } catch (error) {
-      if (!this.isDestroyed()) this.error = errorMessageOf(error);
+      if (!this.isDestroyed()) this.setError(error);
     } finally {
       if (!this.isDestroyed()) this.statsLoading = false;
     }
@@ -242,6 +257,7 @@ export class HavocHubState {
     if (this.busy) return false;
     this.busy = true;
     this.error = null;
+    this.unsupportedSave = false;
     try {
       const result = await this.service.abandon();
       if (this.isDestroyed()) return false;
@@ -255,7 +271,7 @@ export class HavocHubState {
       this.seasonStats = null;
       return true;
     } catch (error) {
-      if (!this.isDestroyed()) this.error = errorMessageOf(error);
+      if (!this.isDestroyed()) this.setError(error);
       return false;
     } finally {
       if (!this.isDestroyed()) this.busy = false;
@@ -263,13 +279,14 @@ export class HavocHubState {
   }
 
   isUnsupportedVersionError(): boolean {
-    return this.error !== null && this.error.includes('havoc-rules-v');
+    return this.unsupportedSave;
   }
 
   async discardStaleRun(): Promise<boolean> {
     if (this.busy) return false;
     this.busy = true;
     this.error = null;
+    this.unsupportedSave = false;
     try {
       await this.service.discardStaleActiveRun();
       if (this.isDestroyed()) return false;
@@ -280,7 +297,7 @@ export class HavocHubState {
       this.notice = 'The outdated run was discarded. Start a fresh draft.';
       return true;
     } catch (error) {
-      if (!this.isDestroyed()) this.error = errorMessageOf(error);
+      if (!this.isDestroyed()) this.setError(error);
       return false;
     } finally {
       if (!this.isDestroyed()) this.busy = false;

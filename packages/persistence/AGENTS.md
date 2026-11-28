@@ -19,10 +19,10 @@ Record-level schemas live here; domain schemas live in
 - **Storage namespace**: the database is `hoop-rush-saves-v2`
   (`HOOP_RUSH_DATABASE_NAME` in `src/repositories/dexie.ts`). The previous
   `hoop-rush-saves` database is never read or migrated; do not add upgrade
-  hooks for it. Database versions 15 through 23 upgrade additively to version 24
-  without clearing records. Databases older than version 15 reset all
-  local saves, history, and profiles during upgrade. Do not restore historical
-  migrations.
+  hooks for it. Databases older than version 15 reset all local saves,
+  history, and profiles during upgrade. The version-25 upgrade clears every
+  game-mode save table while leaving the profile stores intact. Do not restore
+  historical migrations or reintroduce retired stores.
 - **Full Court save layout.** Save schema 1 keeps the season checkpoint in
   `fullCourtSeasonCheckpoints` (key `runId`) and compact results in
   `fullCourtSeasonScores` (key `[runId+gameId]`). A slot commit writes the
@@ -35,10 +35,11 @@ Record-level schemas live here; domain schemas live in
   blueprints live in `fullCourtBlueprints` (keyed by trimmed/NFC
   case-insensitive name `key`), and the pinned next-game rest and defensive
   matchup plan lives in `fullCourtNextGamePlans` (key `runId`). A guarded clear
-  compares the stored plan's fixture id before deleting. The version-23
-  `fullCourtWatchedReplays` table is retired: a watched single game is replayed
-  from the tape returned by the simulation worker, and the recorder keeps no
-  second stored copy of a game.
+  compares the stored plan's fixture id before deleting. The durable active-run
+  pointer lives in `fullCourtActive` (key `recordId`, id `active`) and is written
+  with the draft/command transaction. There is no watched-replay store: a
+  watched single game replays from the tape returned by the simulation worker,
+  and the recorder keeps no second stored copy of a game.
 - **Record envelopes**: every stored record carries its domain
   `saveSchemaVersion`. Readers raise unsupported-version errors through the
   mode's load error; never silently delete or rewrite a record on read.
@@ -61,7 +62,11 @@ Record-level schemas live here; domain schemas live in
 - **Shared repository helpers**: `repositories/support.ts` owns record
   envelopes, parse helpers, scoped compound-index reads and deletes, command
   receipt comparison, command-row dedupe planning, verified-preserving result
-  upserts, and revision/digest guards. Extend it instead of duplicating.
+  upserts, and revision/digest guards. `repositories/save-envelope.ts` owns the
+  shared compare-and-swap commit order (`classifyAdvance`) and the
+  `SaveLoadError`, `SaveConflictError`, and `SaveStaleError` bases that mode
+  repositories extend; table sets and artifact shapes stay per mode. Extend
+  these instead of duplicating.
 
 ## Testing
 

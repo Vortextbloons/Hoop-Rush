@@ -1,5 +1,4 @@
 """Generation backends.
-
 A backend turns (prompt, seed, resolution) into one RGB image. Everything about
 which model or runtime produced the image stays behind this interface so the
 pipeline, planner, and records never depend on a specific tool.
@@ -12,6 +11,7 @@ stable-diffusion.cpp binary and is selected only after A2 benchmarking.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Protocol
 
 from PIL import Image
@@ -59,7 +59,9 @@ def create_backend(settings) -> Backend:
         return SdcppBackend(
             binary=settings.backend.sdcpp_binary,
             model=settings.backend.sdcpp_model,
-            model_id=settings.backend.model_id or settings.backend.preset,
+            model_id=settings.backend.model_id
+            if settings.backend.model_id != "synthetic-v1"
+            else (settings.backend.preset or Path(settings.backend.sdcpp_model).stem),
             extra_args=settings.backend.sdcpp_extra_args,
             steps=steps,
             cfg_scale=cfg_scale,

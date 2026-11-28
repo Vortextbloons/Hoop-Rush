@@ -20,7 +20,6 @@
   import ActionLink from '#lib/components/ui/ActionLink.svelte';
   import ModeCard from '#lib/components/ui/ModeCard.svelte';
   import PageShell from '#lib/components/ui/PageShell.svelte';
-  import { FULL_COURT_ACTIVE_RUN_KEY } from '#lib/features/full-court/full-court-active-run.js';
 
   type HistoryPath =
     'classic/history/' | 'sandbox/history/' | 'cap-rush/history/' | 'havoc/history/';
@@ -144,8 +143,8 @@
               challengeRepository.loadClassicDraft(),
               capRushRepository.loadActiveDraft(),
               havocRepository.loadActiveRun(),
-              Promise.resolve().then(() => {
-                const runId = localStorage.getItem(FULL_COURT_ACTIVE_RUN_KEY);
+              Promise.resolve().then(async () => {
+                const runId = await fullCourtDraftRepository.loadActiveRunId();
                 return runId === null ? null : fullCourtDraftRepository.load(runId);
               }),
             ]);

@@ -11,9 +11,15 @@ import {
   getParsedRecord,
   parseRecord,
 } from './support.ts';
+import {
+  classifyAdvance,
+  SaveConflictError,
+  SaveLoadError,
+  SaveStaleError,
+} from './save-envelope.ts';
 
-function invalidSave(message: string): Error {
-  return new Error(`Invalid Full Court playoff save: ${message}`);
+function invalidSave(message: string): SaveLoadError {
+  return new SaveLoadError('corrupt', [message], `Invalid Full Court playoff save: ${message}`);
 }
 
 export function createFullCourtPlayoffRepository(db: HoopRushDatabase) {
@@ -43,7 +49,7 @@ export function createFullCourtPlayoffRepository(db: HoopRushDatabase) {
         const current = await load(checkpoint.runId);
         if (current === null) await write(checkpoint);
         else if (current.lockDigest !== checkpoint.lockDigest)
-          throw invalidSave('playoff lock mismatch');
+          throw new SaveConflictError('Invalid Full Court playoff save: playoff lock mismatch');
       });
     },
     async commitGame(input: FullCourtPlayoffCheckpoint): Promise<void> {
@@ -54,7 +60,28 @@ export function createFullCourtPlayoffRepository(db: HoopRushDatabase) {
         const current = await load(checkpoint.runId);
         if (current === null || current.lockDigest !== checkpoint.lockDigest)
           throw invalidSave('playoff lock mismatch');
-        if (canonicalEquals(current, checkpoint)) return;
+        const sameLength = checkpoint.games.length === current.games.length;
+        const decision = classifyAdvance({
+          stored: sameLength ? current : null,
+          incoming: checkpoint,
+          expectedHead: checkpoint.games.length - 1,
+          currentHead: current.games.length,
+          payloadOf: (row) => row,
+          incomingPayloadOf: (incoming) => incoming,
+          resultOf: () => current,
+        });
+        if (decision.kind === 'replayed') return;
+        if (decision.kind === 'conflict') {
+          throw new SaveConflictError(
+            'Invalid Full Court playoff save: game does not append to the saved playoff results',
+          );
+        }
+        if (decision.kind === 'stale') {
+          throw new SaveStaleError(
+            'Invalid Full Court playoff save: game does not append to the saved playoff results',
+            { expected: decision.expectedHead, actual: decision.currentHead },
+          );
+        }
         if (
           checkpoint.games.length !== current.games.length + 1 ||
           !canonicalEquals(checkpoint.games.slice(0, -1), current.games) ||

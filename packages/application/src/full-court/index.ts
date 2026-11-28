@@ -69,6 +69,7 @@ export {
   archiveFullCourtRun,
   fullCourtHistoryFromSeason,
   type FullCourtHistoryRepository,
+  type FullCourtHistoryVersionMetadata,
 } from './history.ts';
 
 export interface FullCourtDraftCommitOptions {

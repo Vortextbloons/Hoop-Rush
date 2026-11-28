@@ -113,7 +113,7 @@ test('validates stored coaching records on read', async () => {
 
     await first.table('fullCourtCoaching').put({
       ...stored,
-      plan: { ...stored.plan, schemaVersion: 2 },
+      plan: { ...stored.plan, schemaVersion: FULL_COURT_COACHING_SCHEMA_VERSION + 1 },
     });
     await expect(repository.load(RUN_ID)).rejects.toThrow('Invalid Full Court coaching save');
 

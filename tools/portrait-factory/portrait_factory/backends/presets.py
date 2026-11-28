@@ -132,7 +132,12 @@ PRESETS_BY_ID = {preset.id: preset for preset in PRESETS}
 
 # Only the 512 class is needed: 384 loses facial detail after WebP compression at
 # 192 published, and 768 costs roughly 2x without surviving the downscale.
-DEFAULT_RECOMMENDATION = "sdxl-lightning-2step"
+#
+# 4-step is the measured default, not 2-step. On the RX 9060 XT, 2 steps produces
+# horizontal scanline artifacts on both Vulkan and ROCm (see
+# docs/benchmark-results.md), so the nominal "2-step Lightning" candidate is not
+# shippable as-is.
+DEFAULT_RECOMMENDATION = "sdxl-lightning-4step"
 
 
 def preset(preset_id: str) -> ModelPreset:

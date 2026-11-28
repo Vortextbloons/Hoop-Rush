@@ -43,6 +43,10 @@ describe('final report rebuild', () => {
     const rows = buildFullCourtPlayerSeasonStats({ teams: lock.season.teams, scores });
     expect(rows.length).toBeGreaterThan(0);
     expect(rows.every((row) => row.games > 0)).toBe(true);
+    // Historical opponents can share real player ids; each team stint stays its own row.
+    expect(new Set(rows.map((row) => `${row.teamId}::${row.playerId}`)).size).toBe(rows.length);
+    expect(new Set(rows.map((row) => row.playerId)).size).toBeLessThan(rows.length);
+    expect(rows.every((row) => row.games <= CAP_RUSH_CONFERENCE_GAMES_PER_TEAM)).toBe(true);
 
     const awards = buildFullCourtAwards({
       teams: lock.season.teams,

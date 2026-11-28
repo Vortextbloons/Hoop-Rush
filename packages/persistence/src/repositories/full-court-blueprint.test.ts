@@ -23,7 +23,7 @@ function makeBlueprint(
   },
 ): FullCourtBlueprint {
   return fullCourtBlueprintSchema.parse({
-    schemaVersion: 1,
+    schemaVersion: FULL_COURT_BLUEPRINT_SCHEMA_VERSION,
     name,
     tactics,
   });
@@ -156,14 +156,14 @@ test('rejects invalid blueprint input without modifying stored blueprints', asyn
     await expect(repository.create(makeBlueprint('Motion'))).rejects.toThrow('already exists');
     await expect(
       repository.create({
-        schemaVersion: 1,
+        schemaVersion: FULL_COURT_BLUEPRINT_SCHEMA_VERSION,
         name: '   ',
         tactics: saved.tactics,
       }),
     ).rejects.toThrow();
     await expect(
       repository.create({
-        schemaVersion: 2,
+        schemaVersion: FULL_COURT_BLUEPRINT_SCHEMA_VERSION + 1,
         name: 'Valid Name',
         tactics: saved.tactics,
       } as unknown as FullCourtBlueprint),
@@ -210,7 +210,10 @@ test('validates stored blueprint records on read for schema and key match', asyn
 
     await first.table('fullCourtBlueprints').put({
       ...stored,
-      blueprint: { ...stored.blueprint, schemaVersion: 2 },
+      blueprint: {
+        ...stored.blueprint,
+        schemaVersion: FULL_COURT_BLUEPRINT_SCHEMA_VERSION + 1,
+      },
     });
     await expect(repository.list()).rejects.toThrow('Invalid Full Court blueprint save');
     await first.table('fullCourtBlueprints').clear();
@@ -222,26 +225,29 @@ test('validates stored blueprint records on read for schema and key match', asyn
   }
 });
 
-test('stores portable scoring roles, rejects pinned player IDs, and keeps v21/v22 tactics-only rows', async () => {
+test('stores portable scoring roles and rejects pinned player IDs and older save rows', async () => {
   resetIndexedDb();
   const { first, second } = openTestDatabasePair('full-court-blueprint-roles');
   try {
     const repository = createFullCourtBlueprintRepository(first);
     const other = createFullCourtBlueprintRepository(second);
 
-    // Legacy v21/v22 tactics-only row stored directly in IndexedDB.
+    // The v25 database upgrade clears this table, so a row from an older save
+    // schema can no longer be read as a blueprint.
     await first.table('fullCourtBlueprints').put({
-      saveSchemaVersion: 1,
+      saveSchemaVersion: FULL_COURT_BLUEPRINT_SCHEMA_VERSION - 1,
       key: 'legacy pace',
       blueprint: {
-        schemaVersion: 1,
+        schemaVersion: FULL_COURT_BLUEPRINT_SCHEMA_VERSION - 1,
         name: 'Legacy Pace',
         tactics: { pace: 'fast', offense: 'perimeter', defense: 'balanced' },
       },
     });
+    await expect(repository.list()).rejects.toThrow('stored save schema');
+    await first.fullCourtBlueprints.clear();
 
     const withRoles = fullCourtBlueprintSchema.parse({
-      schemaVersion: 1,
+      schemaVersion: FULL_COURT_BLUEPRINT_SCHEMA_VERSION,
       name: '  Motion Wing  ',
       tactics: { pace: 'balanced', offense: 'ball-movement', defense: 'pressure' },
       hierarchy: {
@@ -266,27 +272,20 @@ test('stores portable scoring roles, rejects pinned player IDs, and keeps v21/v2
     });
     await repository.create(withRoles);
 
-    expect(await other.list()).toEqual([
-      {
-        schemaVersion: 1,
-        name: 'Legacy Pace',
-        tactics: { pace: 'fast', offense: 'perimeter', defense: 'balanced' },
-      },
-      withRoles,
-    ]);
+    expect(await other.list()).toEqual([withRoles]);
 
-    // Never overwrite an existing tactics-only name with a new role blueprint.
+    // Never overwrite an existing name with a new role blueprint.
     await expect(
       repository.create({
         ...withRoles,
-        name: 'LEGACY PACE',
+        name: 'MOTION WING',
       }),
     ).rejects.toThrow('already exists');
 
     // Reject pinned run IDs inside blueprint hierarchy.
     await expect(
       repository.create({
-        schemaVersion: 1,
+        schemaVersion: FULL_COURT_BLUEPRINT_SCHEMA_VERSION,
         name: 'Pinned Run ID',
         tactics: withRoles.tactics,
         hierarchy: { primaryPlayerId: 'p1' },

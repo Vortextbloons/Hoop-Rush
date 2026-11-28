@@ -8,7 +8,6 @@
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
   import PageShell from '#lib/components/ui/PageShell.svelte';
-  import { FULL_COURT_ACTIVE_RUN_KEY } from '#lib/features/full-court/full-court-active-run.js';
   import FullCourtReportView from '#lib/features/full-court/FullCourtReportView.svelte';
   import { loadFullCourtArt, type FullCourtArt } from '#lib/features/full-court/full-court-art.ts';
   import {
@@ -30,9 +29,10 @@
   let data = $state.raw<FullCourtReportData | null>(null);
   let art = $state.raw<FullCourtArt | null>(null);
 
-  function startNewGame(): void {
-    localStorage.removeItem(FULL_COURT_ACTIVE_RUN_KEY);
-    void goto(resolve('/full-court'));
+  async function startNewGame(): Promise<void> {
+    const { getPersistence } = await import('#lib/persistence.js');
+    await getPersistence().fullCourtDraftRepository.clearActiveRunId();
+    await goto(resolve('/full-court'));
   }
 
   onMount(() => {
@@ -83,7 +83,7 @@
     </ActionLink>
     <div class="flex flex-wrap items-center gap-2">
       <ActionLink href={resolve('/full-court')} tone="ghost" size="sm">Full Court home</ActionLink>
-      <Button tone="primary" size="sm" onclick={startNewGame}>Start new game</Button>
+      <Button tone="primary" size="sm" onclick={() => void startNewGame()}>Start new game</Button>
     </div>
   </div>
 

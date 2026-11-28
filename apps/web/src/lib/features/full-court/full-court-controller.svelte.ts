@@ -23,8 +23,10 @@ import {
   NBA_REGULAR_SEASON_GAMES_PER_TEAM,
   FULL_COURT_DEFAULT_COACHING_PLAN,
   FULL_COURT_NEXT_GAME_PLAN_SCHEMA_VERSION,
+  canonicalJson,
   fullCourtDefensiveMatchupsSchema,
   idSchema,
+  seasonDigestHex,
   type FullCourtBlueprint,
   type FullCourtCampFocus,
   type FullCourtCoachingPlan,
@@ -41,11 +43,14 @@ import {
   type Seed,
 } from '@hoop-rush/data-contracts';
 import {
+  ENGINE_VERSION,
   buildFullCourtRegularSeason,
   assertFullCourtCoachingRoster,
   fullCourtDraftIndexOf,
+  fullCourtPlayoffView,
   fullCourtTrainingCampSeed,
   fullCourtUserNextPlayoffMatchup,
+  lockFullCourtPlayoffs,
   validateFullCourtDefensiveMatchups,
   type FullCourtCatalogIndex,
   type FullCourtGameHealthOutcome,
@@ -54,10 +59,10 @@ import {
   type FullCourtPlayoffOpponentPreview,
   type FullCourtSeasonLock,
 } from '@hoop-rush/engine';
+import { SaveLoadError } from '@hoop-rush/persistence';
 import { errorMessageOf } from '#lib/errors.js';
 import { newRequestId, newSeasonId, randomUUID, seasonRootSeed } from '#lib/ids.js';
 import { getPersistence, type Persistence } from '#lib/persistence.js';
-import { FULL_COURT_ACTIVE_RUN_KEY } from './full-court-active-run.js';
 import { loadFullCourtAssets } from './full-court-assets.js';
 import { loadFullCourtHealthProfiles } from './full-court-health-profiles.js';
 import { resolveFullCourtSeasonLock } from './full-court-season-lock.js';
@@ -83,13 +88,12 @@ type SeasonState = FullCourtAdvanceSeasonState;
 type PlayoffState = FullCourtAdvancePlayoffState;
 type PlayedGame = Extract<FullCourtGameHealthOutcome, { kind: 'played' }>;
 
-/** One recorded user game plus the broadcast cursor it is being watched at. */
+/** One recorded user game awaiting its broadcast. */
 export interface FullCourtPlayback {
   readonly game: PlayedGame;
   readonly userTeamId: string;
   readonly label: string;
   readonly note: string | null;
-  cursor: number;
 }
 
 export class FullCourtController {
@@ -109,6 +113,7 @@ export class FullCourtController {
   /** Why the last simulation batch returned control, when it stopped for a decision. */
   notice = $state.raw<FullCourtSimulationNotice | null>(null);
   error = $state<string | null>(null);
+  unsupportedSave = $state(false);
   pendingForfeit = $state(false);
   busy = $state(false);
   simulating = $state(false);
@@ -180,7 +185,8 @@ export class FullCourtController {
       const assets = (this.#assets ??= await this.#loadAssets());
       if (this.#isDisposed()) return;
       this.index ??= fullCourtDraftIndexOf(assets.catalog, assets.catalogSource);
-      const runId = localStorage.getItem(FULL_COURT_ACTIVE_RUN_KEY);
+      const runId = await this.#repositories.fullCourtDraftRepository.loadActiveRunId();
+      if (this.#isDisposed()) return;
       if (runId !== null) await this.#openRun(runId);
     });
   }
@@ -201,7 +207,7 @@ export class FullCourtController {
         variant,
         catalog: this.#assets.catalogSource,
       });
-      localStorage.setItem(FULL_COURT_ACTIVE_RUN_KEY, runId);
+      await this.#repositories.fullCourtDraftRepository.saveActiveRunId(runId);
       await this.#openRun(runId);
     });
   }
@@ -211,8 +217,8 @@ export class FullCourtController {
       const runId =
         this.draft?.runId ??
         this.season?.lock.season.runId ??
-        localStorage.getItem(FULL_COURT_ACTIVE_RUN_KEY);
-      localStorage.removeItem(FULL_COURT_ACTIVE_RUN_KEY);
+        (await this.#repositories.fullCourtDraftRepository.loadActiveRunId());
+      await this.#repositories.fullCourtDraftRepository.clearActiveRunId();
       if (runId !== null) {
         await this.#nextGamePlanWrite;
         await this.#repositories.fullCourtNextGamePlanRepository.clear(runId);
@@ -245,16 +251,48 @@ export class FullCourtController {
       };
       if (command === 'finish-full-court-draft') {
         await this.#submit({ command, ...stamp });
-        await this.#openRun(stamp.runId);
+        await this.#startSeason();
       } else if (playerVersionId !== undefined) {
         await this.#submit({ command, ...stamp, playerVersionId });
       }
     });
   }
 
+  startSeason(): Promise<void> {
+    return this.#act(() => this.#startSeason());
+  }
+
+  async #startSeason(): Promise<void> {
+    const draft = this.draft;
+    if (draft?.stage !== 'complete') return;
+    const repository = this.#repositories.fullCourtSeasonRepository;
+    const existing = await repository.load(draft.runId);
+    const lock = await this.#resolveSeasonLock(draft, existing);
+    if (this.#isDisposed()) return;
+    const checkpoint = await startFullCourtSeason(lock, repository);
+    if (this.#isDisposed()) return;
+    await this.#restoreSeason(lock, checkpoint);
+  }
+
   startPlayoffs(): Promise<void> {
     return this.#act(async () => {
-      if (this.season !== null) await this.#openPlayoffs(this.season.lock);
+      const season = this.season;
+      if (season === null) return;
+      const state = await startFullCourtPlayoffs(season.lock, {
+        regular: this.#repositories.fullCourtSeasonRepository,
+        playoffs: this.#repositories.fullCourtPlayoffRepository,
+      });
+      if (this.#isDisposed()) return;
+      this.#progression.reset();
+      this.playoffs = state;
+    });
+  }
+
+  finishRun(): Promise<void> {
+    return this.#act(async () => {
+      const playoffs = this.playoffs;
+      if (playoffs === null || playoffs.view.nextGame !== null) return;
+      await this.#archiveCompletedRun(playoffs.lock, playoffs.checkpoint);
     });
   }
 
@@ -463,10 +501,7 @@ export class FullCourtController {
     const plan = await repository.load(runId);
     if (plan === null || this.#isDisposed()) return;
     const fixture = this.#nextUserFixture();
-    if (fixture?.gameId !== plan.gameId || fixture.opponentTeamId !== plan.opponentTeamId) {
-      await repository.clear(runId, plan.gameId);
-      return;
-    }
+    if (fixture?.gameId !== plan.gameId || fixture.opponentTeamId !== plan.opponentTeamId) return;
     this.#setRestingPlayers(plan.restingPlayerIds, false);
     if (plan.defensiveMatchups !== undefined) {
       const restError = this.error;
@@ -779,7 +814,6 @@ export class FullCourtController {
           userTeamId: lock.season.userTeamId,
           label: nextFixture?.label ?? 'Full Court game',
           note: nextFixture === null ? null : this.#playbackNote(lock, nextFixture),
-          cursor: 0,
         };
       }
       if (outcome.kind === 'decision') {
@@ -824,14 +858,6 @@ export class FullCourtController {
     ]
       .filter((part): part is string => part !== null)
       .join(' ');
-  }
-
-  /** Advances the broadcast cursor in memory; closing the game commits the choice. */
-  seekPlayback(cursor: number): void {
-    const playback = this.playback;
-    if (playback === null || this.#isDisposed()) return;
-    if (cursor <= playback.cursor) return;
-    this.playback = { ...playback, cursor };
   }
 
   /** Ends the broadcast and returns to the hub; the game stays in `latestGame`. */
@@ -885,62 +911,67 @@ export class FullCourtController {
       this.playoffs = null;
       return;
     }
-    const assets = this.#assets;
     const regular = this.#repositories.fullCourtSeasonRepository;
-    const reused = this.season?.lock.season.runId === runId ? this.season.lock : null;
-    const existing = reused === null ? await regular.load(runId) : null;
+    const existing = await regular.load(runId);
     if (this.#isDisposed()) return;
-    const lock =
-      reused ??
-      (await resolveFullCourtSeasonLock({
-        season: buildFullCourtRegularSeason({ ...assets, draft }),
-        checkpoint: existing,
-        catalogAssetHash: assets.catalogAssetHash,
-        loadProfiles: () => this.#loadHealthProfiles(assets.catalogAssetHash),
-        ...(assets.loadLegacyProfile === undefined
-          ? {}
-          : {
-              loadLegacySeason: async () => {
-                const legacyProfile = await assets.loadLegacyProfile?.();
-                return legacyProfile == null
-                  ? null
-                  : buildFullCourtRegularSeason({ ...assets, profile: legacyProfile, draft });
-              },
-            }),
-      }));
-    const [checkpoint, savedCoaching] = await Promise.all([
-      startFullCourtSeason(lock, regular),
+    if (existing === null) {
+      // Opening a run never starts its season; the page offers startSeason().
+      this.season = null;
+      this.playoffs = null;
+      return;
+    }
+    const reused = this.season?.lock.season.runId === runId ? this.season.lock : null;
+    const lock = reused ?? (await this.#resolveSeasonLock(draft, existing));
+    if (this.#isDisposed()) return;
+    await this.#restoreSeason(lock, existing);
+  }
+
+  async #resolveSeasonLock(
+    draft: FullCourtDraftState,
+    checkpoint: FullCourtSeasonCheckpoint | null,
+  ): Promise<FullCourtSeasonLock> {
+    const assets = this.#assets;
+    if (assets === null) throw new Error('The Full Court data assets are unavailable.');
+    return resolveFullCourtSeasonLock({
+      season: buildFullCourtRegularSeason({ ...assets, draft }),
+      checkpoint,
+      catalogAssetHash: assets.catalogAssetHash,
+      loadProfiles: () => this.#loadHealthProfiles(assets.catalogAssetHash),
+    });
+  }
+
+  async #restoreSeason(
+    lock: FullCourtSeasonLock,
+    checkpoint: FullCourtSeasonCheckpoint,
+  ): Promise<void> {
+    const runId = lock.season.runId;
+    const [savedCoaching, allScores] = await Promise.all([
       this.#repositories.fullCourtCoachingRepository.load(runId),
+      this.#repositories.fullCourtSeasonRepository.listScores(runId),
     ]);
+    if (this.#isDisposed()) return;
     const coaching = savedCoaching ?? FULL_COURT_DEFAULT_COACHING_PLAN;
     const userTeam = lock.season.teams.find((team) => team.teamId === lock.season.userTeamId);
     if (userTeam === undefined) throw new Error('The Full Court roster is unavailable.');
     assertFullCourtCoachingRoster(coaching, userTeam.roster);
-    const scores = (await regular.listScores(runId)).filter(
-      (score) => score.slot <= checkpoint.completedThroughSlot,
-    );
+    const scores = allScores.filter((score) => score.slot <= checkpoint.completedThroughSlot);
     const playoffSave =
       checkpoint.completedThroughSlot === NBA_REGULAR_SEASON_GAMES_PER_TEAM
         ? await this.#repositories.fullCourtPlayoffRepository.load(runId)
         : null;
     if (this.#isDisposed()) return;
     this.season = { lock, checkpoint, scores, coaching };
-    if (playoffSave === null) this.playoffs = null;
-    else await this.#openPlayoffs(lock);
-    if (!this.#isDisposed()) await this.#restoreNextGamePlan(runId);
-  }
-
-  async #openPlayoffs(lock: FullCourtSeasonLock): Promise<void> {
-    const state = await startFullCourtPlayoffs(lock, {
-      regular: this.#repositories.fullCourtSeasonRepository,
-      playoffs: this.#repositories.fullCourtPlayoffRepository,
-    });
-    if (this.#isDisposed()) return;
-    this.#progression.reset();
-    this.playoffs = state;
-    if (state.view.nextGame === null) {
-      await this.#archiveCompletedRun(state.lock, state.checkpoint);
+    if (playoffSave === null) {
+      this.playoffs = null;
+    } else {
+      const playoffLock = lockFullCourtPlayoffs(lock, checkpoint, scores);
+      this.playoffs = {
+        lock: playoffLock,
+        checkpoint: playoffSave,
+        view: fullCourtPlayoffView(playoffLock, playoffSave),
+      };
     }
+    await this.#restoreNextGamePlan(runId);
   }
 
   async #archiveCompletedRun(
@@ -950,12 +981,22 @@ export class FullCourtController {
     const draft = this.draft;
     const season = this.season;
     if (draft === null || season === null || draft.runId !== lock.seasonLock.season.runId) return;
+    const assets = this.#assets;
+    const seasonInput = lock.seasonLock.season;
+    const profileJson = canonicalJson(seasonInput.profile);
     const record = await archiveFullCourtRun(
       {
         draft,
         coaching: season.coaching,
         lock,
         checkpoint,
+        versions: {
+          engineVersion: ENGINE_VERSION,
+          dataVersion: assets?.catalogSource.dataVersion ?? seasonInput.profile.dataVersion,
+          catalogAssetHash: assets?.catalogAssetHash ?? seasonInput.catalog.catalogHash,
+          profileVersion: seasonInput.profile.profileVersion,
+          profileDigest: `${seasonDigestHex(`full-court-profile-v1:${profileJson}`)}${seasonDigestHex(`full-court-profile-v2:${profileJson}`)}`,
+        },
       },
       this.#repositories.fullCourtHistoryRepository,
     );
@@ -968,16 +1009,21 @@ export class FullCourtController {
       this.#repositories.profileRepository,
     );
     await this.#repositories.fullCourtNextGamePlanRepository.clear(draft.runId);
+    await this.#repositories.fullCourtDraftRepository.clearActiveRunId();
   }
 
   async #act(action: () => Promise<void>): Promise<void> {
     if (this.busy || this.#isDisposed()) return;
     this.busy = true;
     this.error = null;
+    this.unsupportedSave = false;
     try {
       await action();
     } catch (error) {
-      if (!this.#isDisposed()) this.error = errorMessageOf(error);
+      if (!this.#isDisposed()) {
+        this.unsupportedSave = error instanceof SaveLoadError && error.kind === 'unsupported';
+        this.error = errorMessageOf(error);
+      }
     } finally {
       if (!this.#isDisposed()) {
         this.busy = false;

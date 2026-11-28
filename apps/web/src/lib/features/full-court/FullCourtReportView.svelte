@@ -39,9 +39,7 @@
   let activeTab = $state<FullCourtReportTab>('summary');
 
   const userTeam = $derived(
-    data.seasonLock.season.teams.find(
-      (team) => team.teamId === data.seasonLock.season.userTeamId,
-    ) ?? null,
+    data.seasonFacts.teams.find((team) => team.teamId === data.userTeamId) ?? null,
   );
   const identity = $derived(
     userTeam === null || art === null ? null : art.teamFor(userTeam.teamId),
@@ -49,18 +47,18 @@
   const champion = $derived(entry.playoffStatus === 'champion');
   const userRow = $derived(
     [...data.standings.west, ...data.standings.east].find(
-      (row) => row.teamId === data.seasonLock.season.userTeamId,
+      (row) => row.teamId === data.userTeamId,
     ) ?? null,
   );
   const rosterStats = $derived<readonly FullCourtPlayerSeasonRow[]>(
-    data.playerRows.filter((row) => row.teamId === data.seasonLock.season.userTeamId),
+    data.playerRows.filter((row) => row.teamId === data.userTeamId),
   );
   const moments = $derived(
     buildFullCourtNotableMoments({
-      teams: data.seasonLock.season.teams,
-      userTeamId: data.seasonLock.season.userTeamId,
+      teams: data.seasonFacts.teams,
+      userTeamId: data.userTeamId,
       regularScores: data.regularScores,
-      ...(data.bracket === null ? {} : { series: data.bracket.series }),
+      series: data.bracket.series,
     }),
   );
 </script>
@@ -166,7 +164,7 @@
       <FullCourtReportStats
         awards={data.awards}
         {rosterStats}
-        userTeamId={data.seasonLock.season.userTeamId}
+        userTeamId={data.userTeamId}
         standings={data.standings}
         {art}
         {moments}

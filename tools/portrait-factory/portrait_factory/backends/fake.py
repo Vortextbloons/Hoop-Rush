@@ -42,11 +42,20 @@ class FakeBackend:
         left = center_x - head_width / 2
         right = center_x + head_width / 2
 
+        # Skin tones span the full range the taxonomy describes. A fixed channel
+        # spread is guaranteed on top of the tone ramp so every seed produces a
+        # frame with real chroma rather than a grey illustration the monochrome
+        # check would reject; the ramp alone dips too low for the darkest tones.
+        tone = digest[4] % 100
+        base_r = 90 + tone * 1.45
         skin = (
-            150 + digest[4] % 90,
-            110 + digest[5] % 70,
-            85 + digest[6] % 60,
+            int(max(70, min(245, base_r + digest[5] % 20))),
+            int(max(38, min(190, base_r * 0.66 + digest[6] % 14))),
+            int(max(26, min(160, base_r * 0.44 + digest[7] % 12))),
         )
+        # Widen separation for very dark tones so the spread stays visible.
+        if skin[0] - skin[2] < 46:
+            skin = (min(245, skin[0] + 20), skin[1], max(20, skin[2] - 26))
 
         shoulder_top = bottom + 3 * unit
         draw.polygon(

@@ -39,7 +39,12 @@ BACKDROP = (198, 198, 200)
 
 
 def portrait_fixture(width: int = 512, *, seed_offset: int = 0) -> Image.Image:
-    """Head-and-shoulders fixture on the enforced flat backdrop."""
+    """Head-and-shoulders fixture on the enforced flat backdrop.
+
+    Colours are deliberately not pure greys: the pipeline rejects monochrome
+    frames, and a synthetic fixture must exercise the same colour path as a
+    generated photograph.
+    """
     image = Image.new("RGB", (width, width), BACKDROP)
     draw = ImageDraw.Draw(image)
     unit = width / 100.0
@@ -49,16 +54,39 @@ def portrait_fixture(width: int = 512, *, seed_offset: int = 0) -> Image.Image:
     head_h = 34 * unit
     bottom = top + head_h
     draw.polygon(
-        [(width * 0.05, width), (width * 0.18, bottom + 6 * unit), (width * 0.82, bottom + 6 * unit), (width * 0.95, width)],
-        fill=(246, 246, 246),
+        [
+            (width * 0.05, width),
+            (width * 0.18, bottom + 6 * unit),
+            (width * 0.82, bottom + 6 * unit),
+            (width * 0.95, width),
+        ],
+        fill=(242, 240, 236),
     )
-    draw.ellipse([cx - head_w / 2, top, cx + head_w / 2, bottom], fill=(168, 124, 96))
-    draw.chord([cx - head_w / 2, top, cx + head_w / 2, bottom], 180, 360, fill=(52, 38, 32))
+    draw.ellipse([cx - head_w / 2, top, cx + head_w / 2, bottom], fill=(186, 128, 88))
+    draw.chord([cx - head_w / 2, top, cx + head_w / 2, bottom], 180, 360, fill=(64, 40, 26))
+    # Cheek warmth and a lit forehead, so the fixture carries real chroma the
+    # way a photograph does instead of reading as a flat monochrome illustration.
+    draw.ellipse(
+        [cx - head_w * 0.30, top + head_h * 0.52, cx - head_w * 0.08, top + head_h * 0.72],
+        fill=(198, 132, 96),
+    )
+    draw.ellipse(
+        [cx + head_w * 0.08, top + head_h * 0.52, cx + head_w * 0.30, top + head_h * 0.72],
+        fill=(198, 132, 96),
+    )
+    draw.ellipse(
+        [cx - head_w * 0.22, top + head_h * 0.14, cx + head_w * 0.22, top + head_h * 0.30],
+        fill=(206, 148, 112),
+    )
     for direction in (-1, 1):
         eye_x = cx + direction * head_w * 0.18
         eye_y = top + head_h * 0.55
-        draw.ellipse([eye_x - 2, eye_y - 2, eye_x + 2, eye_y + 2], fill=(30, 30, 34))
-    draw.line([(cx - 6, top + head_h * 0.78), (cx + 6, top + head_h * 0.78)], fill=(96, 60, 58), width=2)
+        draw.ellipse([eye_x - 3, eye_y - 3, eye_x + 3, eye_y + 3], fill=(28, 22, 20))
+    draw.line(
+        [(cx - 6, top + head_h * 0.78), (cx + 6, top + head_h * 0.78)],
+        fill=(122, 62, 58),
+        width=2,
+    )
     return image
 
 
