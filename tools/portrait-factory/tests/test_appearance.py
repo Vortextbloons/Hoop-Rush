@@ -4,7 +4,12 @@ from __future__ import annotations
 
 import random
 
-from portrait_factory.appearance.prompt import NEGATIVE_PROMPT, SUBJECT_TEMPLATE, build_prompt
+from portrait_factory.appearance.prompt import (
+    MAX_PROMPT_WORDS,
+    NEGATIVE_PROMPT,
+    SUBJECT_TEMPLATE,
+    build_prompt,
+)
 from portrait_factory.appearance.sampling import (
     CoverageView,
     config_key,
@@ -167,5 +172,29 @@ class PromptTests(FactoryTestCase):
         self.assertEqual(prompt.negative, NEGATIVE_PROMPT)
 
     def test_negative_prompt_forbids_branding_and_crops(self) -> None:
-        for term in ("jersey number", "lettering", "cropped hair", "multiple people"):
+        for term in ("jersey number", "lettering", "cropped head", "multiple people"):
             self.assertIn(term, NEGATIVE_PROMPT)
+
+    def test_prompt_stays_within_clip_budget(self) -> None:
+        # SDXL's CLIP encoders take 77 tokens each and words cost ~1.3 tokens.
+        # Exceeding this silently truncates the appearance fragments and the
+        # model renders collages instead of portraits (measured 0.015 coverage
+        # at 68-76 words against 0.516 at 55).
+        config = sample_configuration(
+            self.taxonomy, random.Random(4), CoverageView(self.taxonomy)
+        )
+        prompt = build_prompt(self.taxonomy, config.as_dict())
+        self.assertLessEqual(len(prompt.positive.split()), MAX_PROMPT_WORDS)
+        self.assertIn("one man", prompt.positive)
+
+    def test_dropped_fragments_prefer_least_visible_categories(self) -> None:
+        # The budget must sacrifice low-impact attributes, never skin tone or
+        # hairstyle, because those define the portrait's identity.
+        config = sample_configuration(
+            self.taxonomy, random.Random(8), CoverageView(self.taxonomy)
+        )
+        prompt = build_prompt(self.taxonomy, config.as_dict())
+        skin = self.taxonomy.category("skinTone").variation(config.values["skinTone"]).prompt
+        hair = self.taxonomy.category("hairstyle").variation(config.values["hairstyle"]).prompt
+        self.assertIn(skin, prompt.positive)
+        self.assertIn(hair, prompt.positive)
