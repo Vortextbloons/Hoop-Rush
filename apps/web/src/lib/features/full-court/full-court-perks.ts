@@ -18,7 +18,7 @@ export const FULL_COURT_PERK_PRESENTATION: Readonly<
     title: 'Scouting',
     category: 'draft',
     description:
-      'Reveal playstyle, tendencies, and roles on every draft card and in the inspector.',
+      'Reveal playstyle, tendencies, ratings, and roles on every draft card and in the inspector.',
   },
   'extra-board': {
     title: 'Extra Board',

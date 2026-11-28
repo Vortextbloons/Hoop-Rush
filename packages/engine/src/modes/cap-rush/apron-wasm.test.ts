@@ -54,22 +54,22 @@ describe('cap rush apron wasm module', () => {
 
   it('keeps counters, rules, and numeric fact records in the Rust kernel', () => {
     const wasm = createApronWasm(0, SECOND);
-    expect(wasm.apron_interception_chance(0)).toBe(0.07);
+    expect(wasm.apron_interception_chance(0)).toBe(0.05);
     expect(wasm.apron_interception_chance(1)).toBe(0);
-    for (let ordinal = 1; ordinal <= 8; ordinal += 1) {
+    for (let ordinal = 1; ordinal <= 10; ordinal += 1) {
       expect(wasm.apron_begin(1)).toBe(0);
       expect(wasm.apron_offense_ordinal()).toBe(ordinal);
       expect(wasm.apron_defense_ordinal()).toBe(0);
-      expect(wasm.apron_strike()).toBe(ordinal === 8 ? 1 : 0);
+      expect(wasm.apron_strike()).toBe(ordinal === 10 ? 1 : 0);
       expect(wasm.apron_isolation()).toBe(0);
       expect(wasm.apron_record_interception()).toBe(0);
       wasm.apron_end();
     }
-    expect(wasm.apron_fact_count()).toBe(9);
-    expect(wasm.apron_fact_kind(7)).toBe(1);
-    expect(wasm.apron_fact_ordinal(7)).toBe(8);
-    expect(wasm.apron_fact_kind(8)).toBe(2);
-    expect(wasm.apron_fact_ordinal(8)).toBe(8);
+    expect(wasm.apron_fact_count()).toBe(11);
+    expect(wasm.apron_fact_kind(9)).toBe(1);
+    expect(wasm.apron_fact_ordinal(9)).toBe(10);
+    expect(wasm.apron_fact_kind(10)).toBe(2);
+    expect(wasm.apron_fact_ordinal(10)).toBe(10);
   });
 
   it('ignores interception records outside a possession and rejects bad inputs', () => {
@@ -78,7 +78,7 @@ describe('cap rush apron wasm module', () => {
     expect(wasm.apron_fact_count()).toBe(0);
     expect(wasm.apron_begin(2)).toBe(1);
     expect(wasm.apron_interception_chance(0)).toBe(0);
-    expect(wasm.apron_interception_chance(1)).toBe(0.015);
+    expect(wasm.apron_interception_chance(1)).toBe(0.012);
   });
 });
 
@@ -86,7 +86,7 @@ describe('cap rush apron facts through the wasm-backed runtime', () => {
   it('preserves the live facts array across subsequent possessions', () => {
     const apron = runtime(SECOND);
     const facts = apron.recordedFacts();
-    for (let i = 0; i < 8; i++) apron.beginPossession(1);
+    for (let i = 0; i < 10; i++) apron.beginPossession(1);
     expect(facts).toHaveLength(1);
     apron.onPassIntercepted(player('passer'), player('defender'));
     expect(facts).toHaveLength(2);
@@ -98,7 +98,7 @@ describe('cap rush apron facts through the wasm-backed runtime', () => {
     const passer = player('p-passer');
     const defender = player('p-defender');
     const expected = [];
-    for (let possession = 1; possession <= 16; possession += 1) {
+    for (let possession = 1; possession <= 20; possession += 1) {
       apron.beginPossession(1);
       const strike = capRushStrikeDue(SECOND, possession);
       expect(apron.strikeActive()).toBe(strike);
@@ -129,7 +129,7 @@ describe('cap rush apron facts through the wasm-backed runtime', () => {
     apron.bindTargetId('p-target', 'v-target');
     const target = player('p-target', 'v-target');
     const team = { teamId: 't', displayName: 'T', players: [player('p-other'), target] };
-    for (let possession = 1; possession <= 8; possession += 1) {
+    for (let possession = 1; possession <= 10; possession += 1) {
       apron.beginPossession(1);
     }
     expect(apron.struckDefender(team)).toBe(target);

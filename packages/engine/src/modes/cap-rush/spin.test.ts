@@ -111,11 +111,11 @@ function skip(setup: CapRushTestSetup, state: CapRushDraftState) {
 
 describe('cap rush spin eligibility', () => {
   it('applies the purchase-specific payroll ceiling', () => {
-    expect(capRushSpinEligibility(120_000_000, 'standard').eligible).toBe(true);
-    expect(capRushSpinEligibility(120_000_001, 'standard').eligible).toBe(false);
-    expect(capRushSpinEligibility(120_000_000, 'standard').priceDollars).toBe(10_000_000);
-    expect(capRushSpinEligibility(120_000_000, 'standard').maxEligiblePayrollDollars).toBe(
-      120_000_000,
+    expect(capRushSpinEligibility(115_000_000, 'standard').eligible).toBe(true);
+    expect(capRushSpinEligibility(115_000_001, 'standard').eligible).toBe(false);
+    expect(capRushSpinEligibility(115_000_000, 'standard').priceDollars).toBe(10_000_000);
+    expect(capRushSpinEligibility(115_000_000, 'standard').maxEligiblePayrollDollars).toBe(
+      115_000_000,
     );
   });
 });
@@ -123,7 +123,7 @@ describe('cap rush spin eligibility', () => {
 describe('cap rush spin purchase', () => {
   it('buys exactly one mutation at the payroll ceiling', () => {
     const setup = capRushTestSetup();
-    const state = buildCompleteState(setup, payrollSplit(120_000_000));
+    const state = buildCompleteState(setup, payrollSplit(115_000_000));
     const outcome = purchase(setup, state, 'standard');
     expect(outcome.result.status).toBe('accepted');
     if (outcome.state.spin.status !== 'purchased') throw new Error('spin was not purchased');
@@ -175,7 +175,7 @@ describe('cap rush spin purchase', () => {
 
   it('rejects an unaffordable purchase without moving the revision', () => {
     const setup = capRushTestSetup();
-    const state = buildCompleteState(setup, payrollSplit(120_000_001));
+    const state = buildCompleteState(setup, payrollSplit(115_000_001));
     const outcome = purchase(setup, state, 'standard');
     expect(outcome.result.status).toBe('rejected');
     expect(outcome.result.rejection?.code).toBe('spin-ineligible');
@@ -191,7 +191,7 @@ describe('cap rush spin purchase', () => {
 
   it('buys multiple spins for distinct players up to the cap and replays deterministically', () => {
     const setup = capRushTestSetup();
-    const state = buildCompleteState(setup, payrollSplit(110_000_000));
+    const state = buildCompleteState(setup, payrollSplit(105_000_000));
     const first = purchase(setup, state, 'standard');
     expect(purchase(setup, first.state, 'standard').result.rejection?.code).toBe(
       'spin-unavailable',
@@ -204,7 +204,7 @@ describe('cap rush spin purchase', () => {
     expect(second.result.status).toBe('accepted');
     expect(second.state).toEqual(replay.state);
     if (second.state.spin.status !== 'purchased') throw new Error('spin was not purchased');
-    expect(second.state.spin.additionalReceipts?.[0]?.payrollDollars).toBe(120_000_000);
+    expect(second.state.spin.additionalReceipts?.[0]?.payrollDollars).toBe(115_000_000);
     expect(second.state.spin.additionalReceipts?.[0]?.target.cardId).toBe(target);
     expect(
       purchase(setup, second.state, 'standard', state.picks[2]?.card.cardId ?? '').result.rejection

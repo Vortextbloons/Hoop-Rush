@@ -8,6 +8,7 @@
   import {
     apronPenaltyRows,
     apronPenaltyTitle,
+    apronPressurePercent,
     capStatusClass,
     capStatusLabel,
   } from './cap-rush-presentation.ts';
@@ -21,7 +22,7 @@
   const pct = $derived(Math.min(100, (payroll / view.hardLimitDollars) * 100));
   const capPct = $derived((CAP_RUSH_CAP_LINE_DOLLARS / view.hardLimitDollars) * 100);
   const firstApronPct = $derived((CAP_RUSH_FIRST_APRON_DOLLARS / view.hardLimitDollars) * 100);
-  const penaltyRows = $derived(apronPenaltyRows(view.status));
+  const penaltyRows = $derived(apronPenaltyRows(view.payrollDollars));
   const target = $derived(view.slots.find((slot) => slot.highestPaid) ?? null);
 </script>
 
@@ -111,6 +112,11 @@
       </p>
     {:else}
       <p class="text-[11px] font-bold">{apronPenaltyTitle(view.status)}</p>
+      {#if view.status === 'first-apron' || view.status === 'second-apron'}
+        <span class="font-mono text-[10px] text-muted-foreground">
+          {apronPressurePercent(view.payrollDollars)}% pressure
+        </span>
+      {/if}
       {#if penaltyRows.length > 0}
         <details class="text-[10px] text-muted-foreground">
           <summary

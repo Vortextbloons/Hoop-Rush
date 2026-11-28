@@ -1,5 +1,4 @@
 import type {
-  CapRushPayrollStatus,
   CapRushSourcePlayer,
   HavocEffectiveProfile,
   HavocMutationPackage,
@@ -8,7 +7,7 @@ import type {
 } from '@hoop-rush/data-contracts';
 import { havocEffectiveProfileSchema } from '@hoop-rush/data-contracts';
 import { applyHavocMutationPackage } from '../havoc/transform.ts';
-import { capRushEffectiveRatings } from './salary.ts';
+import { capRushEffectiveRatings, type CapRushApronMoney } from './salary.ts';
 
 export function capRushHavocSourceOf(player: CapRushSourcePlayer): HavocSourcePlayer {
   return {
@@ -29,7 +28,8 @@ export function capRushHavocSourceOf(player: CapRushSourcePlayer): HavocSourcePl
 export function capRushEffectiveProfileOf(input: {
   readonly player: CapRushSourcePlayer;
   readonly slot: Position;
-  readonly payrollStatus: CapRushPayrollStatus;
+  readonly payrollDollars: number;
+  readonly apronMoney?: CapRushApronMoney;
   readonly mutationPackage: HavocMutationPackage;
 }): HavocEffectiveProfile {
   const mutated = applyHavocMutationPackage(
@@ -39,6 +39,6 @@ export function capRushEffectiveProfileOf(input: {
   );
   return havocEffectiveProfileSchema.parse({
     ...mutated,
-    ratings: capRushEffectiveRatings(mutated.ratings, input.payrollStatus),
+    ratings: capRushEffectiveRatings(mutated.ratings, input.payrollDollars, input.apronMoney),
   });
 }

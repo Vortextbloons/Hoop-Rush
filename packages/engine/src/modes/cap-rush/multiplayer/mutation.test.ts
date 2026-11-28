@@ -166,7 +166,7 @@ describe('cap rush multiplayer mutation receipts', () => {
     const payroll = harn.state.locked?.seats.p1.payrollDollars ?? 0;
     expect(payroll).toBe(picks.reduce((total, pick) => total + pick.salaryDollars, 0));
     expect(payroll).toBeGreaterThan(95_000_000);
-    expect(payroll).toBeLessThanOrEqual(120_000_000);
+    expect(payroll).toBeLessThanOrEqual(115_000_000);
 
     const prepared = harn.state;
     expect(prepared.phase).toBe('preparation');
@@ -202,7 +202,7 @@ describe('cap rush multiplayer mutation receipts', () => {
     });
     expect(gamePlayer?.mutationPackage).toEqual(mutated.mutationPackage);
     expect(gamePlayer?.effective.ratings).toEqual(
-      capRushEffectiveRatings(expected.ratings, seat.payrollStatus),
+      capRushEffectiveRatings(expected.ratings, seat.payrollDollars),
     );
 
     const surge = purchase(standard.state, harn.commands, 'surge', pg.playerId);
@@ -214,7 +214,7 @@ describe('cap rush multiplayer mutation receipts', () => {
   test('rejects every spin above the normal cap eligibility ceiling', () => {
     const harn = prepareRecruitment(150_000_000);
     const payroll = harn.state.locked?.seats.p1.payrollDollars ?? 0;
-    expect(payroll).toBeGreaterThan(120_000_000);
+    expect(payroll).toBeGreaterThan(115_000_000);
     const pick = harn.state.locked?.seats.p1.picks[0];
     if (pick === undefined) throw new Error('no pick');
     const prepared = harn.state;
@@ -265,7 +265,7 @@ describe('cap rush multiplayer mutation receipts', () => {
     const pg = picks.find((pick) => pick.slot === 'PG');
     if (pg === undefined) throw new Error('no PG');
     const basePayroll = base.state.locked?.seats.p1.payrollDollars ?? 0;
-    const harn = prepareRecruitment(110_000_000 - (basePayroll - pg.salaryDollars));
+    const harn = prepareRecruitment(105_000_000 - (basePayroll - pg.salaryDollars));
     const targets = harn.state.locked?.seats.p1.picks ?? [];
     const [firstTarget, secondTarget, thirdTarget] = targets;
     if (firstTarget === undefined || secondTarget === undefined || thirdTarget === undefined)
@@ -274,7 +274,7 @@ describe('cap rush multiplayer mutation receipts', () => {
     if (!first.ok) throw new Error(first.message);
     const second = purchase(first.state, harn.commands, 'standard', secondTarget.playerId);
     if (!second.ok) throw new Error(second.message);
-    expect(second.state.locked?.seats.p1.additionalSpins?.[0]?.payrollDollars).toBe(120_000_000);
+    expect(second.state.locked?.seats.p1.additionalSpins?.[0]?.payrollDollars).toBe(115_000_000);
     const third = purchase(second.state, harn.commands, 'standard', thirdTarget.playerId);
     expect(third.ok).toBe(false);
     if (!third.ok) expect(third.code).toBe('budget-rejected');

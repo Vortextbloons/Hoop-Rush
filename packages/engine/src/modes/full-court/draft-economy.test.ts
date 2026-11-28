@@ -131,14 +131,17 @@ describe('full court money', () => {
     expect(() => fullCourtPayrollStatus(-1, config)).toThrow();
   });
 
-  it('reuses the Cap Rush apron reduction tables', () => {
-    expect(fullCourtEffectiveRatings(SIMULATION_RATINGS, 'under-cap')).toEqual(SIMULATION_RATINGS);
-    expect(fullCourtEffectiveRatings(SIMULATION_RATINGS, 'first-apron').passing).toBe(
-      SIMULATION_RATINGS.passing - 3,
+  it('reuses the Cap Rush apron reduction curve', () => {
+    const config = money();
+    expect(fullCourtEffectiveRatings(SIMULATION_RATINGS, config.capLineDollars, config)).toEqual(
+      SIMULATION_RATINGS,
     );
-    expect(fullCourtEffectiveRatings(SIMULATION_RATINGS, 'second-apron').passing).toBe(
-      SIMULATION_RATINGS.passing - 8,
-    );
+    expect(
+      fullCourtEffectiveRatings(SIMULATION_RATINGS, config.firstApronDollars, config).passing,
+    ).toBe(SIMULATION_RATINGS.passing - 2);
+    expect(
+      fullCourtEffectiveRatings(SIMULATION_RATINGS, config.hardLimitDollars, config).passing,
+    ).toBe(SIMULATION_RATINGS.passing - 4);
   });
 
   it('converts War Chest dollars into CR with one fixed unit', () => {

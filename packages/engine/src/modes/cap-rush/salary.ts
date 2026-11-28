@@ -14,30 +14,29 @@ import {
 
 type RatingField = keyof SimulationRatings;
 
-const FIRST_APRON_REDUCTIONS: Partial<Record<RatingField, number>> = {
-  passing: 3,
-  ballHandling: 2,
-  offensiveIq: 3,
-  defensiveIq: 3,
+const APRON_MAX_REDUCTIONS: Partial<Record<RatingField, number>> = {
+  passing: 4,
+  ballHandling: 3,
+  offensiveIq: 4,
+  defensiveIq: 4,
   perimeterDefense: 3,
   interiorDefense: 3,
-  threePoint: 1,
-  midrange: 1,
+  threePoint: 2,
+  midrange: 2,
+  insideScoring: 2,
+  closeShot: 2,
+  offensiveRebound: 1,
+  defensiveRebound: 1,
 };
 
-const SECOND_APRON_REDUCTIONS: Partial<Record<RatingField, number>> = {
-  passing: 8,
-  ballHandling: 5,
-  offensiveIq: 7,
-  defensiveIq: 7,
-  perimeterDefense: 5,
-  interiorDefense: 5,
-  threePoint: 3,
-  midrange: 3,
-  insideScoring: 3,
-  closeShot: 3,
-  offensiveRebound: 2,
-  defensiveRebound: 2,
+export interface CapRushApronMoney {
+  readonly capLineDollars: number;
+  readonly hardLimitDollars: number;
+}
+
+export const CAP_RUSH_APRON_MONEY: CapRushApronMoney = {
+  capLineDollars: CAP_RUSH_CAP_LINE_DOLLARS,
+  hardLimitDollars: CAP_RUSH_HARD_LIMIT_DOLLARS,
 };
 
 function roundHalfUp(numerator: number, denominator: number): number {
@@ -100,6 +99,34 @@ export function capRushPayrollStatus(payrollDollars: number): CapRushPayrollStat
   return 'illegal';
 }
 
+function roundHalfUpValue(value: number): number {
+  return Math.floor(value + 0.5);
+}
+
+export function capRushApronProgress(
+  payrollDollars: number,
+  money: CapRushApronMoney = CAP_RUSH_APRON_MONEY,
+): number {
+  if (!Number.isInteger(payrollDollars) || payrollDollars < 0) {
+    throw new Error(
+      `cap rush apron progress requires a nonnegative integer dollar payroll (got ${String(payrollDollars)})`,
+    );
+  }
+  const span = money.hardLimitDollars - money.capLineDollars;
+  if (span <= 0) {
+    throw new Error('cap rush apron money requires a hard limit above the cap line');
+  }
+  return Math.min(1, Math.max(0, (payrollDollars - money.capLineDollars) / span));
+}
+
+function apronReductionsAtProgress(progress: number): Partial<Record<RatingField, number>> {
+  const table: Partial<Record<RatingField, number>> = {};
+  for (const field of Object.keys(APRON_MAX_REDUCTIONS) as RatingField[]) {
+    table[field] = roundHalfUpValue(progress * (APRON_MAX_REDUCTIONS[field] ?? 0));
+  }
+  return table;
+}
+
 function reducedRatings(
   ratings: SimulationRatings,
   reductions: Partial<Record<RatingField, number>>,
@@ -115,11 +142,13 @@ function reducedRatings(
 
 export function capRushEffectiveRatings(
   ratings: SimulationRatings,
-  status: CapRushPayrollStatus,
+  payrollDollars: number,
+  money: CapRushApronMoney = CAP_RUSH_APRON_MONEY,
 ): SimulationRatings {
-  if (status === 'first-apron') return reducedRatings(ratings, FIRST_APRON_REDUCTIONS);
-  if (status === 'second-apron') return reducedRatings(ratings, SECOND_APRON_REDUCTIONS);
-  return { ...ratings };
+  return reducedRatings(
+    ratings,
+    apronReductionsAtProgress(capRushApronProgress(payrollDollars, money)),
+  );
 }
 
 export interface CapRushApronPreview {
@@ -133,24 +162,19 @@ export interface CapRushApronReduction {
 }
 
 export function capRushApronReductions(
-  status: CapRushPayrollStatus,
+  payrollDollars: number,
+  money: CapRushApronMoney = CAP_RUSH_APRON_MONEY,
 ): readonly CapRushApronReduction[] {
-  const table =
-    status === 'first-apron'
-      ? FIRST_APRON_REDUCTIONS
-      : status === 'second-apron'
-        ? SECOND_APRON_REDUCTIONS
-        : null;
-  if (table === null) return [];
-  return (Object.keys(table) as RatingField[]).map((field) => ({
-    field,
-    reduction: table[field] ?? 0,
-  }));
+  const table = apronReductionsAtProgress(capRushApronProgress(payrollDollars, money));
+  return (Object.keys(table) as RatingField[])
+    .map((field) => ({ field, reduction: table[field] ?? 0 }))
+    .filter((entry) => entry.reduction > 0);
 }
 
+/** First-apron preview at the first/second boundary, second-apron preview at the hard limit. */
 export function capRushApronPreview(profile: CapRushPlayerProfile): CapRushApronPreview {
   return {
-    firstApron: capRushEffectiveRatings(profile.ratings, 'first-apron'),
-    secondApron: capRushEffectiveRatings(profile.ratings, 'second-apron'),
+    firstApron: reducedRatings(profile.ratings, apronReductionsAtProgress(0.5)),
+    secondApron: reducedRatings(profile.ratings, apronReductionsAtProgress(1)),
   };
 }

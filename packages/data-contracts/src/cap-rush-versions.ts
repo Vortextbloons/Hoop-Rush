@@ -2,17 +2,18 @@ import { z } from 'zod';
 import { contentHashSchema } from './ids.ts';
 
 export const CAP_RUSH_SCHEMA_VERSION = 1;
-export const CAP_RUSH_RULES_VERSION = 'cap-rush-rules-v4';
+export const CAP_RUSH_RULES_VERSION = 'cap-rush-rules-v6';
 export const CAP_RUSH_SALARY_CURVE_VERSION = 'cap-rush-salary-v4';
 export const CAP_RUSH_SEED_DERIVATION_VERSION = 'cap-rush-seeds-v1';
 export const CAP_RUSH_REPORT_VERSION = 'cap-rush-report-v1';
 /**
  * Current Cap Rush save envelope.
  *
- * Version 4 stores the immutable extended-draft `locked` inputs once in their
- * own record and keeps only a `{ runId, digest }` reference in the active draft
- * progress row. Only this version is readable: older runs report an
- * unsupported save so the player can abandon them without losing profiles.
+ * Version 5 drops older save compatibility. Version 4 stored the immutable
+ * extended-draft `locked` inputs once in their own record and kept only a
+ * `{ runId, digest }` reference in the active draft progress row. Older runs
+ * report an unsupported save so the player can abandon them without losing
+ * profiles.
  */
 export const CAP_RUSH_SAVE_SCHEMA_VERSION = 5;
 export const CAP_RUSH_GAME_COUNT = 82;
@@ -21,7 +22,7 @@ export const CAP_RUSH_OFFER_SIZE = 10;
 export const CAP_RUSH_REROLL_LIMIT = 2;
 export const CAP_RUSH_MIN_OVERALL = 40;
 export const CAP_RUSH_MAX_OVERALL = 99;
-export const CAP_RUSH_CAP_LINE_DOLLARS = 130_000_000;
+export const CAP_RUSH_CAP_LINE_DOLLARS = 125_000_000;
 export const CAP_RUSH_FIRST_APRON_DOLLARS = CAP_RUSH_CAP_LINE_DOLLARS * 1.2;
 export const CAP_RUSH_HARD_LIMIT_DOLLARS = CAP_RUSH_CAP_LINE_DOLLARS * 1.4;
 export const CAP_RUSH_SEED_ROOT = 'cap-rush-v1';

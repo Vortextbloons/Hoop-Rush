@@ -411,7 +411,7 @@
                   {apronPenaltyTitle(detail.payrollStatus)}
                 </p>
                 <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1">
-                  {#each apronPenaltyRows(detail.payrollStatus) as row (row.label)}<p
+                  {#each apronPenaltyRows(detail.payrollDollars ?? 0) as row (row.label)}<p
                       class="text-xs text-muted-foreground"
                     >
                       {row.label}: -{row.reduction}

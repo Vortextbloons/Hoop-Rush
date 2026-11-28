@@ -97,6 +97,15 @@ describe('cap rush apron gating', () => {
     const view = capRushProjectedApron(sourcePlayer(), CAP_RUSH_CAP_LINE_DOLLARS + 1);
     expect(view.status.kind).toBe('projected');
     expect(view.status.kind === 'none' ? null : view.status.tier).toBe('first');
+    expect(view.reductions).toEqual([]);
+    expect(capRushApronStrip(view)).toBe('1st apron · no cuts yet');
+  });
+
+  it('adds first-apron rating cuts as payroll climbs', () => {
+    const view = capRushProjectedApron(
+      sourcePlayer(),
+      CAP_RUSH_CAP_LINE_DOLLARS + (CAP_RUSH_FIRST_APRON_DOLLARS - CAP_RUSH_CAP_LINE_DOLLARS) / 2,
+    );
     expect(view.reductions.length).toBeGreaterThan(0);
   });
 
@@ -123,8 +132,8 @@ describe('cap rush apron gating', () => {
   });
 
   it('reduces the second apron harder than the first for the same rating', () => {
-    const first = capRushProjectedApron(sourcePlayer(), CAP_RUSH_CAP_LINE_DOLLARS + 1);
-    const second = capRushProjectedApron(sourcePlayer(), CAP_RUSH_FIRST_APRON_DOLLARS + 1);
+    const first = capRushProjectedApron(sourcePlayer(), CAP_RUSH_FIRST_APRON_DOLLARS);
+    const second = capRushProjectedApron(sourcePlayer(), CAP_RUSH_HARD_LIMIT_DOLLARS);
     const drop = (view: typeof first, label: string) => {
       const row = view.reductions.find((entry) => entry.label === label);
       return row === undefined ? 0 : row.original - row.effective;

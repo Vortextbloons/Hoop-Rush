@@ -6,6 +6,7 @@ import type {
   CapRushStoredGame,
 } from '@hoop-rush/data-contracts';
 import {
+  CAP_RUSH_CAP_LINE_DOLLARS,
   CAP_RUSH_GAME_COUNT,
   CAP_RUSH_RULES_VERSION,
   CAP_RUSH_SALARY_CURVE_VERSION,
@@ -1019,7 +1020,7 @@ describe('cap rush repository', () => {
           runId: row.runId,
           variant: 'roulette',
           payrollStatus: 'first-apron',
-          payrollDollars: 130_000_000,
+          payrollDollars: CAP_RUSH_CAP_LINE_DOLLARS,
           wins: row.wins,
           losses: row.losses,
           perfectSeason: row.losses === 0,

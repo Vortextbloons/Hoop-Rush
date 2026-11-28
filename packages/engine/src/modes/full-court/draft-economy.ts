@@ -51,12 +51,16 @@ export function fullCourtPayrollStatus(
   return 'illegal';
 }
 
-/** Full Court's pinned payroll status feeds the shared Cap Rush apron reduction tables. */
+/** Full Court's pinned payroll feeds the shared Cap Rush apron reduction curve. */
 export function fullCourtEffectiveRatings(
   ratings: SimulationRatings,
-  status: CapRushPayrollStatus,
+  payrollDollars: number,
+  money: FullCourtMoneyConfig,
 ): SimulationRatings {
-  return capRushEffectiveRatings(ratings, status);
+  return capRushEffectiveRatings(ratings, payrollDollars, {
+    capLineDollars: money.capLineDollars,
+    hardLimitDollars: money.hardLimitDollars,
+  });
 }
 
 export type FullCourtPickRejectionReason =

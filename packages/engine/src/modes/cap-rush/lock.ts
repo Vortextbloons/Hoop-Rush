@@ -5,7 +5,6 @@ import type {
   CapRushLeagueScheduleEntry,
   CapRushLockedInputs,
   CapRushLockedPick,
-  CapRushPayrollStatus,
   CapRushPlayoffPerformance,
   CapRushScheduleEntry,
   CapRushSpinReceipt,
@@ -99,7 +98,7 @@ export function capRushHighestPaidOf(
 export function buildCapRushHumanTeam(input: {
   readonly runSeed: Seed;
   readonly picks: readonly CapRushDraftPick[];
-  readonly payrollStatus: CapRushPayrollStatus;
+  readonly payrollDollars: number;
   readonly spin: CapRushSpinReceipt | null;
   readonly additionalSpins?: readonly CapRushSpinReceipt[] | undefined;
   readonly teamId?: string | undefined;
@@ -128,7 +127,7 @@ export function buildCapRushHumanTeam(input: {
       effective: capRushEffectiveProfileOf({
         player: pick.card.source,
         slot: pick.slot,
-        payrollStatus: input.payrollStatus,
+        payrollDollars: input.payrollDollars,
         mutationPackage,
       }),
     };
@@ -148,7 +147,7 @@ export function buildCapRushHumanTeam(input: {
       effective: capRushEffectiveProfileOf({
         player: pick.card.source,
         slot: pick.slot,
-        payrollStatus: input.payrollStatus,
+        payrollDollars: input.payrollDollars,
         mutationPackage: [],
       }),
     };
@@ -262,7 +261,7 @@ export function buildCapRushLockedInputs(input: {
   const human = buildCapRushHumanTeam({
     runSeed: input.runSeed,
     picks: input.picks,
-    payrollStatus,
+    payrollDollars,
     spin: input.spin,
     additionalSpins: input.additionalSpins,
     ...(takeover === undefined

@@ -203,13 +203,6 @@ export const fullCourtHistoryPlayoffSeriesSchema = z
     if (series.highTeamId === series.lowTeamId) {
       context.addIssue({ code: 'custom', path: ['lowTeamId'], message: 'series teams repeat' });
     }
-    if (series.highSeed >= series.lowSeed) {
-      context.addIssue({
-        code: 'custom',
-        path: ['lowSeed'],
-        message: 'the high seed must sit below the low seed',
-      });
-    }
     for (const game of series.games) {
       if (
         ![series.highTeamId, series.lowTeamId].includes(game.homeTeamId) ||

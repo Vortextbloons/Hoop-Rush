@@ -26,6 +26,8 @@ export interface PlayerApronReduction {
 
 export interface PlayerApronView {
   readonly status: PlayerApronStatus;
+  /** 0 at the cap line, 1 at the hard limit. */
+  readonly progress: number;
   /** Empty unless the status is projected or applied. */
   readonly reductions: readonly PlayerApronReduction[];
   /** Rule names that fire with the tier, e.g. "Locker Room Meltdown". */

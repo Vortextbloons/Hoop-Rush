@@ -1,6 +1,6 @@
 import type { CapRushSourcePlayer } from '@hoop-rush/data-contracts';
 import { CAP_RUSH_CAP_LINE_DOLLARS, CAP_RUSH_FIRST_APRON_DOLLARS } from '@hoop-rush/data-contracts';
-import { capRushApronReductions } from '@hoop-rush/engine';
+import { capRushApronProgress, capRushApronReductions } from '@hoop-rush/engine';
 import type {
   PlayerApronReduction,
   PlayerApronStatus,
@@ -18,12 +18,12 @@ const APRON_RULES: Readonly<
 > = {
   first: {
     names: ['Superstar Syndrome', 'Telegraphed Passes'],
-    detail: 'Telegraphed Passes adds 1.5% interception chance to every pass.',
+    detail: 'Telegraphed Passes adds 1.2% interception chance to every pass.',
   },
   second: {
     names: ['Locker Room Meltdown', 'Telegraphed Passes', 'Defensive Strike'],
     detail:
-      'Telegraphed Passes adds 7% interception chance to every pass, and Defensive Strike fires.',
+      'Telegraphed Passes adds 5% interception chance to every pass, and Defensive Strike fires every 10 opponent possessions.',
   },
 };
 
@@ -44,6 +44,7 @@ const APRON_REDUCTION_LABELS: Readonly<Record<string, string>> = {
 
 export const NO_APRON: PlayerApronView = {
   status: { kind: 'none' },
+  progress: 0,
   reductions: [],
   rules: [],
   ruleDetail: null,
@@ -56,27 +57,29 @@ function tierOf(payrollDollars: number): 'first' | 'second' | null {
 
 function reductionsOf(
   player: CapRushSourcePlayer,
-  status: PlayerApronStatus,
+  payrollDollars: number,
 ): readonly PlayerApronReduction[] {
-  if (status.kind === 'none') return [];
-  return capRushApronReductions(status.tier === 'first' ? 'first-apron' : 'second-apron').map(
-    (entry) => {
-      const original = player.profile.ratings[entry.field];
-      return {
-        label: APRON_REDUCTION_LABELS[entry.field] ?? entry.field,
-        original,
-        effective: Math.max(0, original - entry.reduction),
-      };
-    },
-  );
+  return capRushApronReductions(payrollDollars).map((entry) => {
+    const original = player.profile.ratings[entry.field];
+    return {
+      label: APRON_REDUCTION_LABELS[entry.field] ?? entry.field,
+      original,
+      effective: Math.max(0, original - entry.reduction),
+    };
+  });
 }
 
-function viewOf(player: CapRushSourcePlayer, status: PlayerApronStatus): PlayerApronView {
+function viewOf(
+  player: CapRushSourcePlayer,
+  status: PlayerApronStatus,
+  payrollDollars: number,
+): PlayerApronView {
   if (status.kind === 'none') return NO_APRON;
   const rule = APRON_RULES[status.tier];
   return {
     status,
-    reductions: reductionsOf(player, status),
+    progress: capRushApronProgress(payrollDollars),
+    reductions: reductionsOf(player, payrollDollars),
     rules: rule.names,
     ruleDetail: rule.detail,
   };
@@ -92,7 +95,7 @@ export function capRushLockedApron(
 ): PlayerApronView {
   const tier = tierOf(payrollDollars);
   if (tier === null) return NO_APRON;
-  return viewOf(player, { kind: 'applied', tier, payrollDollars });
+  return viewOf(player, { kind: 'applied', tier, payrollDollars }, payrollDollars);
 }
 
 /**
@@ -106,7 +109,11 @@ export function capRushProjectedApron(
 ): PlayerApronView {
   const tier = tierOf(payrollAfterSigningDollars);
   if (tier === null) return NO_APRON;
-  return viewOf(player, { kind: 'projected', tier, payrollDollars: payrollAfterSigningDollars });
+  return viewOf(
+    player,
+    { kind: 'projected', tier, payrollDollars: payrollAfterSigningDollars },
+    payrollAfterSigningDollars,
+  );
 }
 
 /** One-line card strip text, or null when no apron applies. */
@@ -115,6 +122,9 @@ export function capRushApronStrip(view: PlayerApronView): string | null {
   const headline = apronHeadlineReductions(view.reductions)
     .map((row) => `${row.label} \u2212${String(row.original - row.effective)}`)
     .join(', ');
+  if (headline.length === 0) {
+    return `${apronTierShortLabel(view.status.tier)} \u00b7 no cuts yet`;
+  }
   return `${apronTierShortLabel(view.status.tier)} \u00b7 ${headline}`;
 }
 

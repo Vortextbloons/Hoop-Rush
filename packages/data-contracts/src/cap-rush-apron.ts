@@ -10,7 +10,7 @@ import {
 
 export const CAP_RUSH_CLASH_ISOLATION_EVERY = 6;
 export const CAP_RUSH_HERO_BALL_ISOLATION_EVERY = 3;
-export const CAP_RUSH_STRIKE_EVERY = 8;
+export const CAP_RUSH_STRIKE_EVERY = 10;
 
 export const capRushApronMechanicSchema = z.enum(['isolation', 'strike', 'pass-interception']);
 

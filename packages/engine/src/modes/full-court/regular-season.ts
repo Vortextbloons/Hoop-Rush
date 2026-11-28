@@ -3,7 +3,6 @@ import {
   fullCourtDraftStateSchema,
   havocInstanceSeed,
   type CapRushCatalogSource,
-  type CapRushPayrollStatus,
   type CapRushPlayoffApplied,
   type EraSimulationProfile,
   type FullCourtDraftState,
@@ -19,11 +18,7 @@ import type { EngineContext } from '../../sim/kernel.ts';
 import { assertCapRushCatalogSourceMatches } from '../cap-rush/catalog.ts';
 import { capRushPlayoffEffectOf, capRushPlayoffIsNeutral } from '../cap-rush/playoff.ts';
 import { fullCourtDraftIndexOf, fullCourtSalaryDollarsOf } from './draft-catalog.ts';
-import {
-  fullCourtEffectiveRatings,
-  fullCourtPayrollDollars,
-  fullCourtPayrollStatus,
-} from './draft-economy.ts';
+import { fullCourtEffectiveRatings, fullCourtPayrollDollars } from './draft-economy.ts';
 import type { FullCourtGameInput } from './game.ts';
 import { runFullCourtGameWithHealth, type FullCourtGameHealthOptions } from './health.ts';
 import {
@@ -47,7 +42,8 @@ export interface FullCourtRegularSeason {
 
 function simulationRoster(
   players: readonly SeasonDraftCandidate[],
-  apron: CapRushPayrollStatus,
+  payrollDollars: number,
+  money: FullCourtDraftState['money'],
 ): SimulationPlayer[] {
   return players.map((player) => ({
     playerId: player.playerId,
@@ -56,7 +52,7 @@ function simulationRoster(
     positions: player.positions.playable,
     heightInches: player.heightInches,
     weightLbs: player.weightLbs,
-    ratings: fullCourtEffectiveRatings(player.detailedRatings, apron),
+    ratings: fullCourtEffectiveRatings(player.detailedRatings, payrollDollars, money),
     tendencies: player.tendencies,
     anchors: player.anchors,
     reconstructedThreePoint: player.reconstructedThreePoint,
@@ -114,8 +110,8 @@ export function buildFullCourtRegularSeason(input: {
     runSeed,
     variedStrength: draft.opponentVersion !== undefined,
   });
-  const apron = fullCourtPayrollStatus(fullCourtPayrollDollars(draft.picks), draft.money);
-  const userRoster = simulationRoster(chosen, apron);
+  const payrollDollars = fullCourtPayrollDollars(draft.picks);
+  const userRoster = simulationRoster(chosen, payrollDollars, draft.money);
   const teams: FullCourtRegularSeasonTeam[] = [
     {
       teamId: assignment.franchiseId,
@@ -125,7 +121,7 @@ export function buildFullCourtRegularSeason(input: {
       availability: staminaAvailability(chosen),
     },
     ...opponents.map((team) => {
-      const roster = simulationRoster(team.players, 'under-cap');
+      const roster = simulationRoster(team.players, 0, draft.money);
       const idByVersion = new Map(
         team.players.map((player) => [player.playerVersionId, player.playerId]),
       );

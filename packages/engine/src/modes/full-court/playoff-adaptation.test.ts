@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import {
   CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
+  FULL_COURT_DEFAULT_MONEY,
   FULL_COURT_HEALTH_VERSION,
   FULL_COURT_PLAYOFFS_VERSION,
   fullCourtPlayoffCheckpointSchema,
@@ -27,8 +28,7 @@ import {
 } from './playoffs.ts';
 import { createFullCourtSeasonCheckpoint } from './season-slot.ts';
 
-function completedPlayoffSetup(userWinsEveryGame = true) {
-  const lock = fullCourtTestSeasonLock();
+function completedPlayoffSetup(userWinsEveryGame = true, lock = fullCourtTestSeasonLock()) {
   const regular = createFullCourtSeasonCheckpoint(lock);
   regular.completedThroughSlot = CAP_RUSH_CONFERENCE_GAMES_PER_TEAM;
   const scores = lock.season.games.map((fixture): FullCourtSeasonScore => {
@@ -310,7 +310,10 @@ describe('full court playoff adaptation', () => {
   });
 
   test('proves real tactical counterplay on paired seeds for both protect-paint and pressure without altering ratings', () => {
-    const { lock } = completedPlayoffSetup(true);
+    const { lock } = completedPlayoffSetup(
+      true,
+      fullCourtTestSeasonLock({ money: FULL_COURT_DEFAULT_MONEY }),
+    );
     const context = createEngineContext();
     const userTeam = lock.season.teams.find((team) => team.teamId === lock.season.userTeamId);
     const aiTeam = lock.season.teams.find((team) => team.teamId !== lock.season.userTeamId);
@@ -386,7 +389,7 @@ describe('full court playoff adaptation', () => {
     let baseAiDreb = 0;
     let pressureAiDreb = 0;
 
-    for (let index = 0; index < 32; index += 1) {
+    for (let index = 0; index < 128; index += 1) {
       const seed = seedSchema.parse(`${'a'.repeat(24)}${String(index).padStart(8, '0')}`);
       const baseGame = simulateFullCourtGame(
         {
@@ -472,12 +475,12 @@ describe('full court playoff adaptation', () => {
       pressureAiDreb += pressureGame.away.box.rebounds.defensive;
     }
 
-    expect(paintRim / 32).toBeLessThan(baseRim / 32 - 2);
-    expect(paintThrees / 32).toBeGreaterThan(baseThrees / 32 + 0.2);
+    expect(paintRim / 128).toBeLessThan(baseRim / 128 - 2);
+    expect(paintThrees / 128).toBeGreaterThan(baseThrees / 128 + 0.2);
     expect(paintThrees / paintFga).toBeGreaterThan(baseThrees / baseFga);
-    expect(pressureUserTurnovers / 32).toBeGreaterThan(baseUserTurnovers / 32 + 0.25);
-    expect(pressureAiSteals / 32).toBeGreaterThan(baseAiSteals / 32 + 0.05);
-    expect(pressureAiDreb / 32).toBeLessThan(baseAiDreb / 32 - 0.5);
+    expect(pressureUserTurnovers / 128).toBeGreaterThan(baseUserTurnovers / 128 + 0.25);
+    expect(pressureAiSteals / 128).toBeGreaterThan(baseAiSteals / 128 + 0.05);
+    expect(pressureAiDreb / 128).toBeLessThan(baseAiDreb / 128 - 0.5);
     expect(JSON.stringify(userTeam.roster)).toBe(userSnapshot);
     expect(JSON.stringify(aiTeam.roster)).toBe(aiSnapshot);
   }, 30_000);

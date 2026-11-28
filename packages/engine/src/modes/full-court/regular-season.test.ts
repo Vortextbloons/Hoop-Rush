@@ -19,6 +19,7 @@ import {
 import { DEFAULT_ERA_SIM_PROFILE, capRushTestCatalogSource } from '@hoop-rush/test-fixtures';
 import { createEngineContext } from '../../sim/kernel.ts';
 import { defaultFullCourtCoachingRotation } from './coaching.ts';
+import { fullCourtEffectiveRatings, fullCourtPayrollDollars } from './draft-economy.ts';
 import { fullCourtDraftIndexOf } from './draft-catalog.ts';
 import { applyFullCourtCommand, createFullCourtDraftState } from './draft-commands.ts';
 import { fullCourtTestSetup } from './draft-test-support.ts';
@@ -109,7 +110,7 @@ function preparedSeason() {
     catalogSource,
     profile: DEFAULT_ERA_SIM_PROFILE,
   });
-  return { season, chosen };
+  return { season, chosen, draft };
 }
 
 test('indexes every fixture and future day set for the locked season', () => {
@@ -194,7 +195,7 @@ test('insurance suppresses a real injury and holds its charge on the next game',
 });
 
 test('a confirmed six-guard roster plays a scheduled game against a historical rotation', () => {
-  const { season, chosen } = preparedSeason();
+  const { season, chosen, draft } = preparedSeason();
   expect(season.teams).toHaveLength(30);
   const fixture = season.games.find(
     (game) => game.homeTeamId === season.userTeamId || game.awayTeamId === season.userTeamId,
@@ -210,7 +211,15 @@ test('a confirmed six-guard roster plays a scheduled game against a historical r
   expect(user.availability?.map((entry) => entry.staminaRating)).toEqual(
     chosen.map((player) => player.stamina.rating),
   );
-  expect(user.roster[0]?.ratings.passing).toBe((chosen[0]?.detailedRatings.passing ?? 0) - 8);
+  const expectedPassing =
+    chosen[0] === undefined
+      ? 0
+      : fullCourtEffectiveRatings(
+          chosen[0].detailedRatings,
+          fullCourtPayrollDollars(draft.picks),
+          draft.money,
+        ).passing;
+  expect(user.roster[0]?.ratings.passing).toBe(expectedPassing);
   expect(opponent.roster).toHaveLength(12);
   expect(opponent.rotation?.startingFive).toHaveLength(5);
 
@@ -554,9 +563,9 @@ function completedSeason() {
 
 test('pins the regular-season and playoff seed digests', () => {
   const { lock, regular, scores } = completedSeason();
-  expect(String(lock.digest)).toBe('dd4059b7a8346b0b790d2279e779bc47');
+  expect(String(lock.digest)).toBe('07eab84266a305f6055267ac6549b1d2');
   expect(String(lockFullCourtPlayoffs(lock, regular, scores).digest)).toBe(
-    '245f345c6efe9a907957ec062cfe0b2c',
+    '6ddf60bf68a4f42b7a9903a9338b69ef',
   );
 });
 

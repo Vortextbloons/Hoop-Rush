@@ -1,5 +1,4 @@
 import type {
-  FullCourtCampFocus,
   FullCourtFilmExploit,
   FullCourtPerkEffects as FullCourtPerkEffectsContract,
   PlayerId,

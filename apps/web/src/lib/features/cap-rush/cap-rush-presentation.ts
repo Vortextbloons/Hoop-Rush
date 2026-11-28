@@ -6,7 +6,11 @@ import type {
   CapRushVariant,
 } from '@hoop-rush/data-contracts';
 import { capRushConferenceRoundName, capRushRoundName } from '@hoop-rush/data-contracts';
-import { capRushApronReductions, type CapRushApronReduction } from '@hoop-rush/engine';
+import {
+  capRushApronProgress,
+  capRushApronReductions,
+  type CapRushApronReduction,
+} from '@hoop-rush/engine';
 
 export { initialsOf } from '#lib/branding.js';
 
@@ -158,19 +162,25 @@ export interface ApronPenaltyRow {
   readonly reduction: number;
 }
 
-export function apronPenaltyRows(status: CapRushPayrollStatus): ApronPenaltyRow[] {
-  return capRushApronReductions(status).map((entry: CapRushApronReduction): ApronPenaltyRow => ({
-    label: RATING_LABELS[entry.field] ?? entry.field,
-    reduction: entry.reduction,
-  }));
+export function apronPenaltyRows(payrollDollars: number): ApronPenaltyRow[] {
+  return capRushApronReductions(payrollDollars).map(
+    (entry: CapRushApronReduction): ApronPenaltyRow => ({
+      label: RATING_LABELS[entry.field] ?? entry.field,
+      reduction: entry.reduction,
+    }),
+  );
+}
+
+export function apronPressurePercent(payrollDollars: number): number {
+  return Math.round(capRushApronProgress(payrollDollars) * 100);
 }
 
 export function apronPenaltyTitle(status: CapRushPayrollStatus): string {
   switch (status) {
     case 'first-apron':
-      return 'Superstar Syndrome + Telegraphed Passes (1.5% extra interception chance per pass)';
+      return 'Superstar Syndrome + Telegraphed Passes (1.2% extra interception chance per pass)';
     case 'second-apron':
-      return 'Locker Room Meltdown + Telegraphed Passes (7% extra interception chance per pass) + Defensive Strike';
+      return 'Locker Room Meltdown + Telegraphed Passes (5% extra interception chance per pass) + Defensive Strike';
     default:
       return 'No apron penalties';
   }
@@ -185,9 +195,9 @@ export interface ApronImpactRow {
 
 export function apronImpact(
   ratings: Readonly<Record<string, number>>,
-  status: CapRushPayrollStatus,
+  payrollDollars: number,
 ): ApronImpactRow[] {
-  return capRushApronReductions(status).map((entry: CapRushApronReduction) => {
+  return capRushApronReductions(payrollDollars).map((entry: CapRushApronReduction) => {
     const original = ratings[entry.field] ?? 0;
     return {
       label: RATING_LABELS[entry.field] ?? entry.field,

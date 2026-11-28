@@ -8,6 +8,7 @@ import {
   fullCourtCreateDraftCommandSchema,
   playerVersionId,
   seedSchema,
+  type FullCourtMoneyConfig,
   type FullCourtSeasonScore,
   type SeasonDraftCatalog,
 } from '@hoop-rush/data-contracts';
@@ -40,7 +41,9 @@ export function fullCourtTestField(): CapRushLeagueField[] {
  * A 30-franchise historical field from the shared test catalog, mirroring the
  * engine's own Full Court fixtures with public APIs only.
  */
-export function fullCourtTestSeasonLock(): FullCourtSeasonLock {
+export function fullCourtTestSeasonLock(
+  options: { readonly money?: FullCourtMoneyConfig } = {},
+): FullCourtSeasonLock {
   const field = fullCourtTestField();
   const base = buildCapRushTestCatalog({ overalls: [70, 71, 72, 73, 74, 75] });
   const catalog: SeasonDraftCatalog = {
@@ -63,7 +66,11 @@ export function fullCourtTestSeasonLock(): FullCourtSeasonLock {
       runSeed: seedSchema.parse('a'.repeat(32)),
       variant: 'standard',
       catalog: catalogSource,
-      money: { ...FULL_COURT_DEFAULT_MONEY, capLineDollars: 0, firstApronDollars: 0 },
+      money: options.money ?? {
+        ...FULL_COURT_DEFAULT_MONEY,
+        capLineDollars: 0,
+        firstApronDollars: 0,
+      },
     }),
     index,
     { pool: 'open' },

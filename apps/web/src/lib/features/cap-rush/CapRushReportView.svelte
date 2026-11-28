@@ -75,7 +75,7 @@
       .slice()
       .sort((left, right) => POSITIONS.indexOf(left.slot) - POSITIONS.indexOf(right.slot)),
   );
-  const penaltyRows = $derived(apronPenaltyRows(report.payrollStatus));
+  const penaltyRows = $derived(apronPenaltyRows(report.payrollDollars));
   const spins = $derived(
     report.spin === null ? [] : [report.spin, ...(report.additionalSpins ?? [])],
   );

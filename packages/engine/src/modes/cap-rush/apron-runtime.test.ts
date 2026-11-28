@@ -56,13 +56,13 @@ describe('cap rush strike cadence', () => {
     }
   });
 
-  it('strikes every eighth opponent possession in the second apron', () => {
+  it('strikes every tenth opponent possession in the second apron', () => {
     const hits: number[] = [];
-    for (let ordinal = 1; ordinal <= 18; ordinal += 1) {
+    for (let ordinal = 1; ordinal <= 20; ordinal += 1) {
       if (capRushStrikeDue(SECOND, ordinal)) hits.push(ordinal);
     }
-    expect(hits).toEqual([8, 16]);
-    expect(CAP_RUSH_STRIKE_EVERY).toBe(8);
+    expect(hits).toEqual([10, 20]);
+    expect(CAP_RUSH_STRIKE_EVERY).toBe(10);
   });
 });
 
@@ -89,9 +89,9 @@ describe('cap rush apron runtime', () => {
   it('strikes only opponent possessions, in the second apron only', () => {
     const second = runtime(SECOND, 0);
     const first = runtime(FIRST, 0);
-    for (let possession = 1; possession <= 16; possession += 1) {
+    for (let possession = 1; possession <= 20; possession += 1) {
       second.beginPossession(1);
-      expect(second.strikeActive()).toBe(possession === 8 || possession === 16);
+      expect(second.strikeActive()).toBe(possession === 10 || possession === 20);
       second.endPossession();
       first.beginPossession(1);
       expect(first.strikeActive()).toBe(false);
@@ -101,13 +101,13 @@ describe('cap rush apron runtime', () => {
 
   it('records strike facts only in the second apron', () => {
     const apron = runtime(SECOND, 0);
-    for (let possession = 1; possession <= 16; possession += 1) {
+    for (let possession = 1; possession <= 20; possession += 1) {
       apron.beginPossession(1);
       apron.endPossession();
     }
     const facts = apron.recordedFacts();
     expect(facts.every((fact) => fact.kind === 'strike')).toBe(true);
-    expect(facts.map((fact) => fact.possessionOrdinal)).toEqual([8, 16]);
+    expect(facts.map((fact) => fact.possessionOrdinal)).toEqual([10, 20]);
   });
 
   it('never forces usage during opponent possessions', () => {
@@ -127,7 +127,7 @@ describe('cap rush apron runtime', () => {
     const target = { playerId: 'p-target' } as unknown as SimulationPlayer;
     const team = { teamId: 't', displayName: 'T', players: [target] };
     apron.bindTarget(target);
-    for (let possession = 1; possession <= 7; possession += 1) {
+    for (let possession = 1; possession <= 9; possession += 1) {
       apron.beginPossession(1);
       expect(apron.struckDefender(team)).toBeNull();
       apron.endPossession();
@@ -138,7 +138,7 @@ describe('cap rush apron runtime', () => {
 });
 
 describe('cap rush telegraphed passes rules', () => {
-  it('uses the eighth-possession strike cadence without restoring forced usage', () => {
+  it('uses the tenth-possession strike cadence without restoring forced usage', () => {
     const apron = new CapRushApronRuntime({
       side: 0,
       rules: SECOND,
@@ -146,7 +146,7 @@ describe('cap rush telegraphed passes rules', () => {
       targetSlot: 'C',
     });
     const strikes: number[] = [];
-    for (let ordinal = 1; ordinal <= 24; ordinal += 1) {
+    for (let ordinal = 1; ordinal <= 30; ordinal += 1) {
       apron.beginPossession(1);
       if (apron.strikeActive()) strikes.push(ordinal);
       apron.endPossession();
@@ -155,7 +155,7 @@ describe('cap rush telegraphed passes rules', () => {
       expect(apron.strikeActive()).toBe(false);
       apron.endPossession();
     }
-    expect(strikes).toEqual([8, 16, 24]);
+    expect(strikes).toEqual([10, 20, 30]);
   });
 
   it('only increases interception risk for the user offense', () => {
@@ -167,7 +167,7 @@ describe('cap rush telegraphed passes rules', () => {
           targetInstanceId: `hvi-${'a'.repeat(32)}`,
           targetSlot: 'C',
         });
-        expect(apron.passInterceptionChance(side)).toBe(rules === FIRST ? 0.015 : 0.07);
+        expect(apron.passInterceptionChance(side)).toBe(rules === FIRST ? 0.012 : 0.05);
         expect(apron.passInterceptionChance(side === 0 ? 1 : 0)).toBe(0);
       }
     }

@@ -581,6 +581,9 @@
             </span>
           </div>
           <p class="font-display mt-1 text-base font-extrabold uppercase">{apronTier}</p>
+          <p class="font-mono text-[9px] tracking-[0.08em] text-muted-foreground uppercase">
+            {sharePct(apron.progress)} apron pressure
+          </p>
           <p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
             {#if apron.status.kind === 'applied'}
               Active for this entire season. Every rating below is already reduced in the sim and in

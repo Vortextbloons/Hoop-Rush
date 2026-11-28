@@ -221,12 +221,12 @@ describe('cap rush budget-safe signing', () => {
       { slot: 'SG', overall: 92 },
       { slot: 'SF', overall: 86 },
     ]);
-    const card = cardOf(playerOf(index, 'PG', 96), 'PG');
+    const card = cardOf(playerOf(index, 'PG', 95), 'PG');
     const assessment = capRushAssessSigning({ picks }, index, card);
     expect(assessment.legal).toBe(false);
     expect(assessment.reason).toBe('completion');
-    expect(assessment.payrollAfterSigning).toBe(179_020_000);
-    expect(assessment.projectedPayroll).toBe(182_407_000);
+    expect(assessment.payrollAfterSigning).toBe(173_740_000);
+    expect(assessment.projectedPayroll).toBe(177_127_000);
     expect(assessment.payrollAfterSigning).toBeLessThanOrEqual(CAP_RUSH_HARD_LIMIT_DOLLARS);
     expect(assessment.projectedPayroll).toBeGreaterThan(CAP_RUSH_HARD_LIMIT_DOLLARS);
   });

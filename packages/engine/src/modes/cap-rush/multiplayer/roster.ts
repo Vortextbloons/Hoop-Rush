@@ -5,7 +5,6 @@ import type {
   CapRushMultiplayerSeatId,
   CapRushMultiplayerSeatLock,
   CapRushMultiplayerSigning,
-  CapRushPayrollStatus,
   CapRushSourcePlayer,
   CapRushSpinReceipt,
   HavocTeamInput,
@@ -54,7 +53,7 @@ export function buildCapRushMultiplayerTeam(input: {
   readonly seat: CapRushMultiplayerSeatId;
   readonly picks: readonly CapRushLockedPick[];
   readonly sources: ReadonlyMap<string, CapRushSourcePlayer>;
-  readonly payrollStatus: CapRushPayrollStatus;
+  readonly payrollDollars: number;
   readonly spin: CapRushSpinReceipt | null;
   readonly additionalSpins?: readonly CapRushSpinReceipt[] | undefined;
   readonly teamId: string;
@@ -94,7 +93,7 @@ export function buildCapRushMultiplayerTeam(input: {
       effective: capRushEffectiveProfileOf({
         player: source,
         slot: pick.slot,
-        payrollStatus: input.payrollStatus,
+        payrollDollars: input.payrollDollars,
         mutationPackage,
       }),
     };
@@ -126,7 +125,7 @@ export function buildCapRushMultiplayerTeam(input: {
       effective: capRushEffectiveProfileOf({
         player: source,
         slot: pick.slot,
-        payrollStatus: input.payrollStatus,
+        payrollDollars: input.payrollDollars,
         mutationPackage: [],
       }),
     };
@@ -231,7 +230,7 @@ export function buildCapRushMultiplayerSeatLock(input: {
       seat: input.seat,
       picks,
       sources,
-      payrollStatus,
+      payrollDollars,
       spin: input.spin,
       additionalSpins: input.additionalSpins,
       teamId: input.franchise.franchiseId,

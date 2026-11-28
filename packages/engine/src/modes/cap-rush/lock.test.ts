@@ -187,11 +187,11 @@ describe('cap rush lineup lock', () => {
     const starter = locked.human.starters[0];
     const pick = state.picks[0];
     if (starter === undefined || pick === undefined) throw new Error('missing starter');
-    const expected = capRushEffectiveRatings(pick.card.source.profile.ratings, 'second-apron');
-    expect(starter.effective.ratings).toEqual(expected);
-    expect(starter.effective.ratings.passing).toBe(
-      Math.max(0, pick.card.source.profile.ratings.passing - 8),
+    const expected = capRushEffectiveRatings(
+      pick.card.source.profile.ratings,
+      locked.payrollDollars,
     );
+    expect(starter.effective.ratings).toEqual(expected);
   });
 
   it('leaves under-cap ratings untouched', () => {
@@ -488,9 +488,6 @@ describe('cap rush locked spin and replacement roles', () => {
     expect(replacement.ownerInstanceId).toBe(starter.instanceId);
     expect(replacement.mutationPackage).toEqual([]);
     expect(replacement.effective.ratings).toEqual(starter.effective.ratings);
-    expect(replacement.effective.ratings.passing).toBe(
-      Math.max(0, pick.card.source.profile.ratings.passing - 8),
-    );
   });
   it('retains the frozen franchise season and canonical opponent overall without changing its effective profile', () => {
     const setup = capRushTestSetup();

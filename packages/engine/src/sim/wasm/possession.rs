@@ -138,7 +138,7 @@ pub extern "C" fn apron_begin(handle: u32, offense: u32) -> u32 {
     state.ordinals[index] += 1;
     let ordinal = state.ordinals[index];
     let defense_ordinal = state.ordinals[1 - index];
-    let strike = offense != state.side && state.payroll == 2 && ordinal % 8 == 0;
+    let strike = offense != state.side && state.payroll == 2 && ordinal % 10 == 0;
     state.active = true;
     state.offense = offense;
     state.ordinal = ordinal;
@@ -186,7 +186,7 @@ pub extern "C" fn apron_interception_chance(handle: u32, offense: u32) -> f64 {
     if offense != state.side {
         return 0.0;
     }
-    if state.payroll == 1 { 0.015 } else { 0.07 }
+    if state.payroll == 1 { 0.012 } else { 0.05 }
 }
 
 #[unsafe(no_mangle)]

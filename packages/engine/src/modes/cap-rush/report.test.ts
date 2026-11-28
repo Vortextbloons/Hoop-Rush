@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'bun:test';
-import { CAP_RUSH_GAME_COUNT, POSITIONS } from '@hoop-rush/data-contracts';
+import {
+  CAP_RUSH_CAP_LINE_DOLLARS,
+  CAP_RUSH_GAME_COUNT,
+  POSITIONS,
+} from '@hoop-rush/data-contracts';
 import type { CapRushDraftPick, CapRushStoredGame } from '@hoop-rush/data-contracts';
 import { capRushCardSchema, capRushOfferIdSchema } from '@hoop-rush/data-contracts';
 import { createEngineContext } from '../../sim/kernel.ts';
@@ -130,7 +134,7 @@ describe('cap rush full season report', () => {
     expect(report.payrollDollars).toBe(50_000_000);
     expect(report.spinSpendDollars).toBe(0);
     expect(report.totalSpendDollars).toBe(50_000_000);
-    expect(report.unusedCapDollars).toBe(80_000_000);
+    expect(report.unusedCapDollars).toBe(CAP_RUSH_CAP_LINE_DOLLARS - 50_000_000);
     expect(report.spin).toBeNull();
     expect(report.winsPerMillion).toBeCloseTo(season.aggregate.wins / 50, 10);
     expect(report.apronTriggers.isolations).toBe(0);
@@ -171,7 +175,7 @@ describe('cap rush full season report', () => {
     expect(report.spin).not.toBeNull();
     expect(report.spinSpendDollars).toBe(20_000_000);
     expect(report.totalSpendDollars).toBe(100_000_000);
-    expect(report.unusedCapDollars).toBe(30_000_000);
+    expect(report.unusedCapDollars).toBe(CAP_RUSH_CAP_LINE_DOLLARS - 100_000_000);
     expect(report.winsPerMillion).toBeCloseTo(season.aggregate.wins / 80, 10);
     expect(report.spin?.targetCardId).toBe('crc-22222222222222222222222222222222');
     expect(report.spin?.tier).toBeGreaterThanOrEqual(1);

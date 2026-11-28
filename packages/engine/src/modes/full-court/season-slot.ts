@@ -8,6 +8,7 @@ import {
   canonicalJson,
   fullCourtSeasonCheckpointSchema,
   fullCourtSeasonScoreSchema,
+  fullCourtTeamHealthSchema,
   fullCourtHealthProfileSetSchema,
   seasonDigestHex,
   seedSchema,
@@ -534,14 +535,22 @@ export function assembleFullCourtSlot(
     if (expectedDay === undefined) {
       throw new Error(`Full Court health references ${teamId}, which is not in this slot`);
     }
-    if (health.teamId !== teamId || health.throughDay !== expectedDay) {
+    const parsed = fullCourtTeamHealthSchema.parse(health);
+    if (parsed.teamId !== teamId || parsed.throughDay !== expectedDay) {
       throw new Error(`Full Court health for ${teamId} does not match the locked calendar`);
     }
     if (healthByTeam.has(teamId)) {
       throw new Error(`Full Court slot records health for ${teamId} twice`);
     }
-    healthByTeam.set(teamId, health);
+    healthByTeam.set(teamId, parsed);
   };
+
+  if (userOutcome.userGame.kind === 'played') {
+    const { home, away } = userOutcome.userGame.result;
+    if (home.teamId !== userFixture.homeTeamId || away.teamId !== userFixture.awayTeamId) {
+      throw new Error(`Full Court user game does not match fixture ${userFixture.gameId}`);
+    }
+  }
 
   addScore(userOutcome.userScore);
   for (const [teamId, health] of Object.entries(userOutcome.healthByTeam)) {

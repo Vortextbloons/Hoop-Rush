@@ -104,7 +104,7 @@ export class CapRushApronRuntime {
 
   passInterceptionChance(offense: SideIndex): number {
     if (offense !== this.spec.side) return 0;
-    return this.spec.rules.payrollStatus === 'first-apron' ? 0.015 : 0.07;
+    return this.spec.rules.payrollStatus === 'first-apron' ? 0.012 : 0.05;
   }
 
   onPassIntercepted(passer: SimulationPlayer, defender: SimulationPlayer): void {

@@ -250,6 +250,9 @@
   }
 
   const scoutingOwned = $derived(ownedKinds.has('player-scouting'));
+  const profileTabs = $derived<ProfileTab[]>(
+    scoutingOwned ? ['details', 'tendencies', 'ratings'] : ['details'],
+  );
   const selectedProfile = $derived.by(() => {
     if (profileVersionId === null) return null;
     const player = index.byVersionId.get(profileVersionId);
@@ -912,13 +915,15 @@
                     {rowActionLabel(row)}
                   </Button>
                 {/if}
-                <Button
-                  tone="secondary"
-                  size="sm"
-                  onclick={() => openProfile(row.player.playerVersionId, 'ratings')}
-                >
-                  All attributes
-                </Button>
+                {#if scoutingOwned}
+                  <Button
+                    tone="secondary"
+                    size="sm"
+                    onclick={() => openProfile(row.player.playerVersionId, 'ratings')}
+                  >
+                    All attributes
+                  </Button>
+                {/if}
               </div>
               <div class="mt-3">
                 {#if scoutingOwned && inspectedProfile !== null}
@@ -1107,7 +1112,7 @@
       statusLabel: selectedProfile.signed ? 'Signed' : 'Projected',
       note: null,
     }}
-    tabs={['details', 'tendencies', 'ratings']}
+    tabs={profileTabs}
     bind:tab={profileTab}
     open
     onOpenChange={(open) => {

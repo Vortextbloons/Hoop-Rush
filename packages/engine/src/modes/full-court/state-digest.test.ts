@@ -4,5 +4,5 @@ import { fullCourtStateDigest } from './state-digest.ts';
 
 test('pins the draft state digest to the external seed derivation versions', () => {
   const setup = fullCourtTestSetup();
-  expect(fullCourtStateDigest(setup.state)).toBe('a0fe56686efe17d4b69a81de42f31ab8');
+  expect(fullCourtStateDigest(setup.state)).toBe('4b5284f4d52d0540e6fe1ec6825b5204');
 });

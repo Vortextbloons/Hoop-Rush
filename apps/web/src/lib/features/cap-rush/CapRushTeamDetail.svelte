@@ -83,7 +83,7 @@
         result: leagueResults.get(game.gameId) ?? null,
       }));
   });
-  const penalties = $derived(isUserTeam ? apronPenaltyRows(locked.payrollStatus) : []);
+  const penalties = $derived(isUserTeam ? apronPenaltyRows(locked.payrollDollars) : []);
   const playoffStatus = $derived(draft === null ? 'no-sample' : capRushPlayoffStatusOf(draft));
   const playoffCoverage = $derived(
     capRushPlayoffCoverage(

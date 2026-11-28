@@ -9,6 +9,8 @@ import {
 } from '@hoop-rush/data-contracts';
 import {
   capRushApronPreview,
+  capRushApronProgress,
+  capRushApronReductions,
   capRushEffectiveRatings,
   capRushPayrollStatus,
   capRushSalaryDollars,
@@ -77,39 +79,58 @@ describe('cap rush payroll boundaries', () => {
   });
 });
 
+describe('cap rush apron progress', () => {
+  it('runs from the cap line to the hard limit', () => {
+    expect(capRushApronProgress(CAP_RUSH_CAP_LINE_DOLLARS)).toBe(0);
+    expect(capRushApronProgress(CAP_RUSH_FIRST_APRON_DOLLARS)).toBe(0.5);
+    expect(capRushApronProgress(CAP_RUSH_HARD_LIMIT_DOLLARS)).toBe(1);
+  });
+
+  it('clamps outside the apron band and rejects bad input', () => {
+    expect(capRushApronProgress(0)).toBe(0);
+    expect(capRushApronProgress(CAP_RUSH_HARD_LIMIT_DOLLARS + 1)).toBe(1);
+    expect(() => capRushApronProgress(-1)).toThrow();
+    expect(() => capRushApronProgress(1.5)).toThrow();
+  });
+});
+
 describe('cap rush apron ratings', () => {
-  it('applies the first-apron table once from original ratings', () => {
-    const reduced = capRushEffectiveRatings(SIMULATION_RATINGS, 'first-apron');
-    expect(reduced.passing).toBe(SIMULATION_RATINGS.passing - 3);
+  it('scales the flat field cuts halfway at the first-apron boundary', () => {
+    const reduced = capRushEffectiveRatings(SIMULATION_RATINGS, CAP_RUSH_FIRST_APRON_DOLLARS);
+    expect(reduced.passing).toBe(SIMULATION_RATINGS.passing - 2);
     expect(reduced.ballHandling).toBe(SIMULATION_RATINGS.ballHandling - 2);
-    expect(reduced.offensiveIq).toBe(SIMULATION_RATINGS.offensiveIq - 3);
-    expect(reduced.defensiveIq).toBe(SIMULATION_RATINGS.defensiveIq - 3);
-    expect(reduced.perimeterDefense).toBe(SIMULATION_RATINGS.perimeterDefense - 3);
-    expect(reduced.interiorDefense).toBe(SIMULATION_RATINGS.interiorDefense - 3);
+    expect(reduced.offensiveIq).toBe(SIMULATION_RATINGS.offensiveIq - 2);
+    expect(reduced.defensiveIq).toBe(SIMULATION_RATINGS.defensiveIq - 2);
+    expect(reduced.perimeterDefense).toBe(SIMULATION_RATINGS.perimeterDefense - 2);
+    expect(reduced.interiorDefense).toBe(SIMULATION_RATINGS.interiorDefense - 2);
     expect(reduced.threePoint).toBe(SIMULATION_RATINGS.threePoint - 1);
     expect(reduced.midrange).toBe(SIMULATION_RATINGS.midrange - 1);
-    expect(reduced.insideScoring).toBe(SIMULATION_RATINGS.insideScoring);
-    expect(reduced.offensiveRebound).toBe(SIMULATION_RATINGS.offensiveRebound);
+    expect(reduced.insideScoring).toBe(SIMULATION_RATINGS.insideScoring - 1);
+    expect(reduced.closeShot).toBe(SIMULATION_RATINGS.closeShot - 1);
+    expect(reduced.offensiveRebound).toBe(SIMULATION_RATINGS.offensiveRebound - 1);
+    expect(reduced.defensiveRebound).toBe(SIMULATION_RATINGS.defensiveRebound - 1);
   });
 
-  it('replaces first-apron effects with the second-apron table', () => {
-    const reduced = capRushEffectiveRatings(SIMULATION_RATINGS, 'second-apron');
-    expect(reduced.passing).toBe(SIMULATION_RATINGS.passing - 8);
-    expect(reduced.ballHandling).toBe(SIMULATION_RATINGS.ballHandling - 5);
-    expect(reduced.offensiveIq).toBe(SIMULATION_RATINGS.offensiveIq - 7);
-    expect(reduced.defensiveIq).toBe(SIMULATION_RATINGS.defensiveIq - 7);
-    expect(reduced.perimeterDefense).toBe(SIMULATION_RATINGS.perimeterDefense - 5);
-    expect(reduced.interiorDefense).toBe(SIMULATION_RATINGS.interiorDefense - 5);
-    expect(reduced.threePoint).toBe(SIMULATION_RATINGS.threePoint - 3);
-    expect(reduced.midrange).toBe(SIMULATION_RATINGS.midrange - 3);
-    expect(reduced.insideScoring).toBe(SIMULATION_RATINGS.insideScoring - 3);
-    expect(reduced.closeShot).toBe(SIMULATION_RATINGS.closeShot - 3);
-    expect(reduced.offensiveRebound).toBe(SIMULATION_RATINGS.offensiveRebound - 2);
-    expect(reduced.defensiveRebound).toBe(SIMULATION_RATINGS.defensiveRebound - 2);
+  it('uses the full flat field at the hard limit', () => {
+    const reduced = capRushEffectiveRatings(SIMULATION_RATINGS, CAP_RUSH_HARD_LIMIT_DOLLARS);
+    expect(reduced.passing).toBe(SIMULATION_RATINGS.passing - 4);
+    expect(reduced.ballHandling).toBe(SIMULATION_RATINGS.ballHandling - 3);
+    expect(reduced.offensiveIq).toBe(SIMULATION_RATINGS.offensiveIq - 4);
+    expect(reduced.defensiveIq).toBe(SIMULATION_RATINGS.defensiveIq - 4);
+    expect(reduced.perimeterDefense).toBe(SIMULATION_RATINGS.perimeterDefense - 3);
+    expect(reduced.interiorDefense).toBe(SIMULATION_RATINGS.interiorDefense - 3);
+    expect(reduced.threePoint).toBe(SIMULATION_RATINGS.threePoint - 2);
+    expect(reduced.midrange).toBe(SIMULATION_RATINGS.midrange - 2);
+    expect(reduced.insideScoring).toBe(SIMULATION_RATINGS.insideScoring - 2);
+    expect(reduced.closeShot).toBe(SIMULATION_RATINGS.closeShot - 2);
+    expect(reduced.offensiveRebound).toBe(SIMULATION_RATINGS.offensiveRebound - 1);
+    expect(reduced.defensiveRebound).toBe(SIMULATION_RATINGS.defensiveRebound - 1);
   });
 
-  it('leaves ratings untouched under the cap', () => {
-    expect(capRushEffectiveRatings(SIMULATION_RATINGS, 'under-cap')).toEqual(SIMULATION_RATINGS);
+  it('leaves ratings untouched at the cap line', () => {
+    expect(capRushEffectiveRatings(SIMULATION_RATINGS, CAP_RUSH_CAP_LINE_DOLLARS)).toEqual(
+      SIMULATION_RATINGS,
+    );
   });
 
   it('floors reduced ratings at zero', () => {
@@ -117,22 +138,30 @@ describe('cap rush apron ratings', () => {
       ...SIMULATION_RATINGS,
       passing: 4,
       ballHandling: 2,
-      threePoint: 3,
+      threePoint: 2,
     };
-    const reduced = capRushEffectiveRatings(ratings, 'second-apron');
+    const reduced = capRushEffectiveRatings(ratings, CAP_RUSH_HARD_LIMIT_DOLLARS);
     expect(reduced.passing).toBe(0);
     expect(reduced.ballHandling).toBe(0);
     expect(reduced.threePoint).toBe(0);
   });
 
-  it('previews both aprons without mutating the original', () => {
+  it('lists only the fields that are actually cut', () => {
+    const atCap = capRushApronReductions(CAP_RUSH_CAP_LINE_DOLLARS);
+    expect(atCap).toEqual([]);
+    const atHardLimit = capRushApronReductions(CAP_RUSH_HARD_LIMIT_DOLLARS);
+    expect(atHardLimit).toHaveLength(12);
+    expect(atHardLimit.find((entry) => entry.field === 'passing')?.reduction).toBe(4);
+  });
+
+  it('previews the first/second boundary and the hard limit without mutating the original', () => {
     const profile = {
       ratings: { ...SIMULATION_RATINGS },
       tendencies: { ...SIMULATION_TENDENCIES },
     };
     const preview = capRushApronPreview(profile);
-    expect(preview.firstApron.passing).toBe(SIMULATION_RATINGS.passing - 3);
-    expect(preview.secondApron.passing).toBe(SIMULATION_RATINGS.passing - 8);
+    expect(preview.firstApron.passing).toBe(SIMULATION_RATINGS.passing - 2);
+    expect(preview.secondApron.passing).toBe(SIMULATION_RATINGS.passing - 4);
     expect(profile.ratings.passing).toBe(SIMULATION_RATINGS.passing);
   });
 });
