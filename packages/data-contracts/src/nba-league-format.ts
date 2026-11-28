@@ -1,0 +1,6 @@
+export const NBA_TEAM_COUNT = 30;
+export const NBA_REGULAR_SEASON_GAMES_PER_TEAM = 82;
+export const NBA_PLAYOFF_ROUNDS = 4;
+export const NBA_PLAYOFF_SERIES_WINS = 4;
+export const NBA_PLAYOFF_TEAM_COUNT = 16;
+export const NBA_PLAYOFF_SERIES_MAX_GAMES = NBA_PLAYOFF_SERIES_WINS * 2 - 1;

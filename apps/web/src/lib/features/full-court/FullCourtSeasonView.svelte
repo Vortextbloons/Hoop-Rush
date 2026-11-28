@@ -1,7 +1,7 @@
 <script lang="ts">
   import SimulationStatus from '#lib/components/screens/SimulationStatus.svelte';
   import {
-    CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
+    NBA_REGULAR_SEASON_GAMES_PER_TEAM,
     CAP_RUSH_CONFERENCE_NAMES,
     franchiseAbbreviation,
     type FullCourtDraftState,
@@ -10,14 +10,7 @@
     type FullCourtTeamHealth,
     type HoopRushManifest,
   } from '@hoop-rush/data-contracts';
-  import {
-    ArrowUpRight,
-    FastForward,
-    Play,
-    ShieldAlert,
-    SkipForward,
-    Trophy,
-  } from '@lucide/svelte';
+  import { ArrowUpRight } from '@lucide/svelte';
   import {
     buildFullCourtAwards,
     buildFullCourtNotableMoments,
@@ -51,6 +44,7 @@
   import FullCourtMomentsPanel from './FullCourtMomentsPanel.svelte';
   import FullCourtPortrait from './FullCourtPortrait.svelte';
   import FullCourtPostseasonView from './FullCourtPostseasonView.svelte';
+  import FullCourtSimulationControls from './FullCourtSimulationControls.svelte';
   import FullCourtTeamDetail from './FullCourtTeamDetail.svelte';
   import {
     fullCourtGameDayReadiness,
@@ -59,7 +53,6 @@
     fullCourtResultOf,
     fullCourtUserSchedule,
     type FullCourtAdvanceOptions,
-    type FullCourtHomeAction,
     type FullCourtPlayoffView,
     type FullCourtSeasonSection,
     type FullCourtSimulationNotice,
@@ -203,10 +196,10 @@
     userRow === null ? null : CAP_RUSH_CONFERENCE_NAMES[userRow.conference],
   );
   const played = $derived(
-    Math.min(CAP_RUSH_CONFERENCE_GAMES_PER_TEAM, checkpoint.completedThroughSlot),
+    Math.min(NBA_REGULAR_SEASON_GAMES_PER_TEAM, checkpoint.completedThroughSlot),
   );
-  const remaining = $derived(CAP_RUSH_CONFERENCE_GAMES_PER_TEAM - played);
-  const regularComplete = $derived(played === CAP_RUSH_CONFERENCE_GAMES_PER_TEAM);
+  const remaining = $derived(NBA_REGULAR_SEASON_GAMES_PER_TEAM - played);
+  const regularComplete = $derived(played === NBA_REGULAR_SEASON_GAMES_PER_TEAM);
 
   const schedule = $derived(fullCourtUserSchedule(lock, scores));
   const moments = $derived(
@@ -330,123 +323,35 @@
       .filter((part): part is string => part !== null)
       .join(' · ');
   }
-
-  function runAction(action: FullCourtHomeAction): void {
-    if (busy || pendingForfeit) return;
-    if (action.kind === 'start-playoffs') {
-      onStartPlayoffs();
-      return;
-    }
-    if (action.count <= 0) return;
-    onAdvance(action.count, false, {
-      stopAtInjury: action.stopAtInjury,
-      stopAtReview: action.stopAtReview,
-    });
-  }
-
-  /**
-   * A batch may already have committed the slots before the forfeit, so only
-   * retry the single pending game after the explicit confirmation.
-   */
-  function confirmForfeit(): void {
-    if (busy) return;
-    onAdvance(1, true);
-  }
 </script>
 
 {#snippet simControlsBar()}
-  <div class="mt-4 border-t border-line-soft pt-4" aria-busy={busy}>
-    {#if simulating}
-      <SimulationStatus
-        label="Season simulation progress"
-        progress={simProgress}
-        stopping={stopRequested}
-        onStop={onStopAfterGame}
-      />
-    {:else}
-      <div class="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:gap-3">
-        <div class="flex shrink-0 flex-wrap items-center gap-2">
-          {#if controls.primary !== null}
-            <Button
-              tone="primary"
-              class="flex-1 whitespace-nowrap sm:flex-initial"
-              disabled={busy}
-              onclick={() => {
-                if (controls.primary !== null) runAction(controls.primary);
-              }}
-            >
-              {#if controls.primary.kind === 'start-playoffs'}
-                <Trophy size={15} aria-hidden="true" />
-              {:else}
-                <Play size={15} aria-hidden="true" />
-              {/if}
-              {controls.primary.label}
-            </Button>
-          {/if}
-          {#if onEditGamePlan !== undefined && section === 'home'}
-            <Button
-              size="sm"
-              tone="secondary"
-              class="flex-1 whitespace-nowrap sm:flex-initial"
-              disabled={busy}
-              onclick={onEditGamePlan}>Edit game plan</Button
-            >
-          {/if}
-        </div>
-
-        {#if controls.secondary.length > 0}
-          <div class="flex flex-wrap items-center gap-1.5">
-            {#each controls.secondary as action (action.label)}
-              <Button size="sm" tone="secondary" disabled={busy} onclick={() => runAction(action)}>
-                {#if action.count >= 5}
-                  <FastForward size={13} aria-hidden="true" />
-                {:else}
-                  <SkipForward size={13} aria-hidden="true" />
-                {/if}
-                {action.label}
-              </Button>
-            {/each}
-          </div>
-        {/if}
-      </div>
-    {/if}
-  </div>
-
-  {#if controls.status}
-    <p class="mt-2 text-[11px] text-muted-foreground" role="status">
-      {controls.status}
-    </p>
-  {/if}
-
-  {#if notice !== null && !busy}
-    {#if notice.stop.kind === 'injury'}
-      <Alert class="mt-3" tone={notice.tone} title={notice.title}>
-        <p>{notice.message}</p>
-        {#snippet actions()}
-          <Button size="sm" tone="secondary" onclick={() => onDismissNotice?.()}>Dismiss</Button>
-        {/snippet}
-      </Alert>
-    {:else}
-      <p class="mt-2 text-xs font-medium text-muted-foreground" role="status">
-        <span class="font-semibold text-foreground">{notice.title}</span> · {notice.message}
-      </p>
-    {/if}
-  {/if}
-
-  {#if pendingForfeit}
-    <Alert class="mt-3" tone="warning" title="Confirm the forfeit">
-      <p>
-        The next Full Court game is a forfeit. Confirm it to record the result and continue the
-        season.
-      </p>
-      {#snippet actions()}
-        <Button tone="primary" disabled={busy} onclick={confirmForfeit}>
-          <ShieldAlert size={15} aria-hidden="true" />
-          {busy ? 'Recording…' : 'Confirm forfeit'}
-        </Button>
-      {/snippet}
-    </Alert>
-  {/if}
+  <FullCourtSimulationControls
+    phase="regular"
+    {controls}
+    {busy}
+    {simulating}
+    {simProgress}
+    {stopRequested}
+    {pendingForfeit}
+    {notice}
+    {onAdvance}
+    {onStartPlayoffs}
+    {onStopAfterGame}
+    {onDismissNotice}
+  >
+    {#snippet extraAction()}
+      {#if onEditGamePlan !== undefined && section === 'home'}
+        <Button
+          size="sm"
+          tone="secondary"
+          class="flex-1 whitespace-nowrap sm:flex-initial"
+          disabled={busy}
+          onclick={onEditGamePlan}>Edit game plan</Button
+        >
+      {/if}
+    {/snippet}
+  </FullCourtSimulationControls>
 {/snippet}
 
 {#snippet latestStatus()}
@@ -539,7 +444,7 @@
             </h2>
             <p class="mt-2 truncate text-sm font-semibold" title={userTeamName}>{userTeamName}</p>
             <p class="ui-micro mt-1 text-muted-foreground">
-              {played} of {CAP_RUSH_CONFERENCE_GAMES_PER_TEAM} games played
+              {played} of {NBA_REGULAR_SEASON_GAMES_PER_TEAM} games played
               {#if userConferenceName !== null}
                 · {userConferenceName}
               {/if}
@@ -1022,7 +927,7 @@
   <Panel as="section" padding="md" aria-label="Full Court regular season">
     <SectionHeading
       eyebrow="League"
-      title={`${recordLabel(userRow?.wins ?? 0, userRow?.losses ?? 0)} · ${String(played)} of ${String(CAP_RUSH_CONFERENCE_GAMES_PER_TEAM)}`}
+      title={`${recordLabel(userRow?.wins ?? 0, userRow?.losses ?? 0)} · ${String(played)} of ${String(NBA_REGULAR_SEASON_GAMES_PER_TEAM)}`}
       level={2}
       size="md"
     >
@@ -1121,7 +1026,7 @@
     <Panel as="section" padding="md" aria-label="Full Court postseason">
       <SectionHeading
         eyebrow="Postseason"
-        title="The bracket opens after 82 games"
+        title={`The bracket opens after ${String(NBA_REGULAR_SEASON_GAMES_PER_TEAM)} games`}
         level={2}
         size="md"
       />

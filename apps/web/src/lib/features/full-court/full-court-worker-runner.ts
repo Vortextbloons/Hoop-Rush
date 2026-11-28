@@ -1,6 +1,6 @@
 import {
-  CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
-  CAP_RUSH_TAKEOVER_TEAMS,
+  NBA_REGULAR_SEASON_GAMES_PER_TEAM,
+  NBA_TEAM_COUNT,
   type FullCourtPlayoffCheckpoint,
   type FullCourtPracticeReport,
   type FullCourtSeasonCheckpoint,
@@ -91,12 +91,14 @@ class BrowserFullCourtWorkerRunner implements FullCourtWorkerRunner {
   constructor(options: FullCourtWorkerRunnerOptions) {
     this.nextRequestId = options.newRequestId ?? (() => newRequestId('full-court'));
     const create = options.createWorker ?? defaultWorker;
-    this.transport = new StreamingWorkerRunner({
-      createWorker: create,
-      responseSchema: fullCourtWorkerMessageSchema,
-      invalidMessage: 'the full court worker sent an unrecognised message',
-      crashed: 'the full court worker crashed',
-    });
+    const createTransport = () =>
+      new StreamingWorkerRunner({
+        createWorker: create,
+        responseSchema: fullCourtWorkerMessageSchema,
+        invalidMessage: 'the full court worker sent an unrecognised message',
+        crashed: 'the full court worker crashed',
+      });
+    this.transport = createTransport();
     if (
       options.createWorker === undefined &&
       typeof navigator !== 'undefined' &&
@@ -105,12 +107,7 @@ class BrowserFullCourtWorkerRunner implements FullCourtWorkerRunner {
       const auxCount = Math.min(5, Math.max(0, navigator.hardwareConcurrency - 1));
       for (let index = 0; index < auxCount; index += 1) {
         this.lanes.push({
-          transport: new StreamingWorkerRunner({
-            createWorker: defaultWorker,
-            responseSchema: fullCourtWorkerMessageSchema,
-            invalidMessage: 'the full court worker sent an unrecognised message',
-            crashed: 'the full court worker crashed',
-          }),
+          transport: createTransport(),
           hydratedSeason: null,
         });
       }
@@ -124,7 +121,7 @@ class BrowserFullCourtWorkerRunner implements FullCourtWorkerRunner {
   ): Promise<FullCourtSeasonSlotOutcome> {
     if (
       this.lanes.length > 0 &&
-      checkpoint.completedThroughSlot < CAP_RUSH_CONFERENCE_GAMES_PER_TEAM
+      checkpoint.completedThroughSlot < NBA_REGULAR_SEASON_GAMES_PER_TEAM
     ) {
       return this.simulateSlotParallel(lock, checkpoint, options);
     }
@@ -142,7 +139,7 @@ class BrowserFullCourtWorkerRunner implements FullCourtWorkerRunner {
     const aiGameIds = entries
       .filter((game) => game.homeTeamId !== userTeamId && game.awayTeamId !== userTeamId)
       .map((game) => game.gameId);
-    if (entries.length !== CAP_RUSH_TAKEOVER_TEAMS / 2 || aiGameIds.length !== entries.length - 1) {
+    if (entries.length !== NBA_TEAM_COUNT / 2 || aiGameIds.length !== entries.length - 1) {
       // Fall back to single-worker validation if the schedule is malformed.
       return this.runSingleSlot(lock, checkpoint, options);
     }
@@ -197,20 +194,8 @@ class BrowserFullCourtWorkerRunner implements FullCourtWorkerRunner {
       );
     }
 
-    const userPromise = this.runJob<FullCourtUserSlotOutcome>(userRequest, (message) =>
+    const userPromise = this.runSeasonJob<FullCourtUserSlotOutcome>(userRequest, (message) =>
       message.type === 'full-court-user-slot-result' ? message.outcome : null,
-    ).then(
-      (outcome) => {
-        if (this.generation === generation) {
-          this.hydratedSeason = { runId, digest: lock.digest };
-          if (this.hydratedPlayoffs?.runId !== runId) this.hydratedPlayoffs = null;
-        }
-        return outcome;
-      },
-      (error: unknown) => {
-        if (this.generation === generation) this.clearHydration();
-        throw error;
-      },
     );
 
     const [userOutcome, ...aiChunks] = await Promise.all([userPromise, ...aiPromises]);
@@ -257,21 +242,8 @@ class BrowserFullCourtWorkerRunner implements FullCourtWorkerRunner {
       checkpoint,
       options,
     };
-    const generation = this.generation;
-    return this.runJob<FullCourtSeasonSlotOutcome>(request, (message) =>
+    return this.runSeasonJob<FullCourtSeasonSlotOutcome>(request, (message) =>
       message.type === 'full-court-slot-result' ? message.outcome : null,
-    ).then(
-      (outcome) => {
-        if (this.generation === generation) {
-          this.hydratedSeason = { runId, digest: lock.digest };
-          if (this.hydratedPlayoffs?.runId !== runId) this.hydratedPlayoffs = null;
-        }
-        return outcome;
-      },
-      (error: unknown) => {
-        if (this.generation === generation) this.clearHydration();
-        throw error;
-      },
     );
   }
 
@@ -296,21 +268,8 @@ class BrowserFullCourtWorkerRunner implements FullCourtWorkerRunner {
       opponentTeamId: input.opponentTeamId,
       ...(input.options === undefined ? {} : { options: input.options }),
     };
-    const generation = this.generation;
-    return this.runJob<FullCourtPracticeReport>(request, (message) =>
+    return this.runSeasonJob<FullCourtPracticeReport>(request, (message) =>
       message.type === 'full-court-practice-result' ? message.report : null,
-    ).then(
-      (report) => {
-        if (this.generation === generation) {
-          this.hydratedSeason = { runId, digest: lock.digest };
-          if (this.hydratedPlayoffs?.runId !== runId) this.hydratedPlayoffs = null;
-        }
-        return report;
-      },
-      (error: unknown) => {
-        if (this.generation === generation) this.clearHydration();
-        throw error;
-      },
     );
   }
 
@@ -346,20 +305,12 @@ class BrowserFullCourtWorkerRunner implements FullCourtWorkerRunner {
       checkpoint,
       options,
     };
-    const generation = this.generation;
-    return this.runJob<FullCourtPlayoffGameOutcome>(request, (message) =>
-      message.type === 'full-court-game-result' ? message.outcome : null,
-    ).then(
-      (outcome) => {
-        if (this.generation === generation) {
-          this.hydratedSeason = { runId, digest: seasonDigest };
-          this.hydratedPlayoffs = { runId, digest: lock.digest, seasonDigest };
-        }
-        return outcome;
-      },
-      (error: unknown) => {
-        if (this.generation === generation) this.clearHydration();
-        throw error;
+    return this.runJob<FullCourtPlayoffGameOutcome>(
+      request,
+      (message) => (message.type === 'full-court-game-result' ? message.outcome : null),
+      () => {
+        this.hydratedSeason = { runId, digest: seasonDigest };
+        this.hydratedPlayoffs = { runId, digest: lock.digest, seasonDigest };
       },
     );
   }
@@ -373,11 +324,34 @@ class BrowserFullCourtWorkerRunner implements FullCourtWorkerRunner {
     }
   }
 
+  private runSeasonJob<T>(
+    request:
+      | FullCourtWorkerSlotRequestInput
+      | FullCourtWorkerUserSlotRequestInput
+      | FullCourtWorkerPracticeRequestInput,
+    completeOf: (message: FullCourtWorkerMessage) => T | null,
+  ): Promise<T> {
+    const { runId, lockDigest: digest } = request;
+    return this.runJob(request, completeOf, () => {
+      this.hydratedSeason = { runId, digest };
+      if (this.hydratedPlayoffs?.runId !== runId) this.hydratedPlayoffs = null;
+    });
+  }
+
   private async runJob<T>(
     request: FullCourtWorkerRequestInput,
     completeOf: (message: FullCourtWorkerMessage) => T | null,
+    hydrate: () => void,
   ): Promise<T> {
-    return this.runOnTransport(this.transport, request, completeOf);
+    const generation = this.generation;
+    try {
+      const result = await this.runOnTransport(this.transport, request, completeOf);
+      if (this.generation === generation) hydrate();
+      return result;
+    } catch (error) {
+      if (this.generation === generation) this.clearHydration();
+      throw error;
+    }
   }
 
   private async runOnTransport<T>(

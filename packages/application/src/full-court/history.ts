@@ -1,5 +1,5 @@
 import {
-  CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
+  NBA_REGULAR_SEASON_GAMES_PER_TEAM,
   FULL_COURT_HISTORY_SCHEMA_VERSION,
   fullCourtHistoryRecordSchema,
   type FullCourtAchievementUnlock,
@@ -14,10 +14,9 @@ import {
   buildFullCourtSeasonStats,
   buildFullCourtSeasonSummary,
   evaluateFullCourtAchievements,
+  fullCourtCompletedGameScoreFacts,
   fullCourtPlayoffSeeds,
   fullCourtPlayoffView,
-  fullCourtStandings,
-  type FullCourtCompletedGameFacts,
   type FullCourtPlayoffLock,
 } from '@hoop-rush/engine';
 
@@ -31,25 +30,11 @@ function completedGameFacts(
   score: Pick<FullCourtSeasonScore, 'gameId' | 'homeTeamId' | 'awayTeamId' | 'outcome'>,
   gameNumber: number,
   teamId: string,
-): FullCourtCompletedGameFacts[] {
+) {
   const side = score.homeTeamId === teamId ? 'home' : score.awayTeamId === teamId ? 'away' : null;
-  const { outcome } = score;
-  if (side === null || outcome.kind !== 'played' || !outcome.benchPoints || !outcome.benchPlayers)
-    return [];
-  const teamPoints = side === 'home' ? outcome.homePoints : outcome.awayPoints;
-  const benchPoints = outcome.benchPoints[side];
-  const teamBonusPoints = outcome.teamBonusPoints?.[side] ?? 0;
-  return [
-    {
-      gameId: score.gameId,
-      gameNumber,
-      teamPoints,
-      benchPoints,
-      starterPoints: outcome.starterPoints?.[side] ?? teamPoints - benchPoints - teamBonusPoints,
-      teamBonusPoints,
-      benchPlayerCount: outcome.benchPlayers[side],
-    },
-  ];
+  const facts =
+    side === null ? null : fullCourtCompletedGameScoreFacts({ score, side, gameNumber });
+  return facts === null ? [] : [facts];
 }
 
 export function fullCourtHistoryFromSeason(input: {
@@ -78,20 +63,20 @@ export function fullCourtHistoryFromSeason(input: {
     completedGames: [
       ...lock.regularScores.flatMap((score) => completedGameFacts(score, score.slot, userTeamId)),
       ...checkpoint.games.flatMap((score, index) =>
-        completedGameFacts(score, CAP_RUSH_CONFERENCE_GAMES_PER_TEAM + index + 1, userTeamId),
+        completedGameFacts(score, NBA_REGULAR_SEASON_GAMES_PER_TEAM + index + 1, userTeamId),
       ),
     ],
   });
   if (!summary.completion.complete || summary.postseason === null) return null;
 
-  const standings = fullCourtStandings(teams, lock.regularScores);
+  const { standings } = lock;
   const seeds = fullCourtPlayoffSeeds(standings);
   const playoffGames = view.series.flatMap((series) => series.games);
   const awards = buildFullCourtAwards({
     teams,
     regularScores: lock.regularScores,
     standings,
-    completedSlots: CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
+    completedSlots: NBA_REGULAR_SEASON_GAMES_PER_TEAM,
     playoffGames,
     championTeamId: view.championTeamId,
   });

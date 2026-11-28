@@ -8,21 +8,16 @@
   import { Award, Crown, Flame, Shield, Sparkles, Trophy } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import PlayerStatsSection from '#lib/components/basketball/PlayerStatsSection.svelte';
-  import type { PlayerStatColumn, PlayerStatsTotals } from '#lib/components/player-stats-table.js';
-  import { seasonStatColumns } from '#lib/components/season-stat-columns.js';
-  import {
-    perGameText,
-    trueShootingPct,
-    usagePct,
-    usagePossessions,
-    usageSharePct,
-  } from '#lib/format.js';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
   import FullCourtPortrait from './FullCourtPortrait.svelte';
   import type { FullCourtArt } from './full-court-art.ts';
+  import {
+    fullCourtSeasonStatColumns,
+    fullCourtSeasonTotalsRow,
+  } from './full-court-season-stats.ts';
 
   let {
     awards,
@@ -65,143 +60,17 @@
     { value: 'threes', label: '3PM/G' },
   ] as const;
 
-  const teamUsage = $derived(
-    rosterStats.reduce((sum, row) => sum + usagePossessions(row.fga, row.fta, row.turnovers), 0),
+  const statColumns = $derived(
+    fullCourtSeasonStatColumns(rosterStats, {
+      values: statValues,
+      includeUsage: statScope === 'team',
+      includeTeamColumn: statScope === 'leaders',
+    }),
   );
 
-  const statColumns = $derived.by((): PlayerStatColumn<FullCourtPlayerSeasonRow>[] => {
-    const totals = statValues === 'totals';
-    const stat = (total: number, pg: number, games: number): string => {
-      if (totals) return String(Math.round(total));
-      return games === 0 ? '0.0' : pg.toFixed(1);
-    };
-    const rawStat = (total: number, games: number): string =>
-      totals ? String(Math.round(total)) : games === 0 ? '0.0' : perGameText(total, games);
-
-    const columns = seasonStatColumns<FullCourtPlayerSeasonRow>(
-      {
-        games: (row) => row.games,
-        points: (row) => stat(row.points, row.ppg, row.games),
-        rebounds: (row) => stat(row.rebounds, row.rpg, row.games),
-        assists: (row) => stat(row.assists, row.apg, row.games),
-        steals: (row) => stat(row.steals, row.spg, row.games),
-        blocks: (row) => stat(row.blocks, row.bpg, row.games),
-        turnovers: (row) => stat(row.turnovers, row.topg, row.games),
-        fgPct: (row) => pctText(row.fgPct),
-        threePct: (row) => pctText(row.tpPct),
-        ftPct: (row) => pctText(row.ftPct),
-        tsPct: (row) => pctText(row.tsPct),
-        ...(statScope === 'team'
-          ? {
-              usagePct: (row) => usageSharePct(row, rosterStats),
-            }
-          : {}),
-        fgAttempts: (row) => rawStat(row.fga, row.games),
-        threeAttempts: (row) => rawStat(row.tpa, row.games),
-        ftAttempts: (row) => rawStat(row.fta, row.games),
-        threeMade: (row) => stat(row.tpm, row.tpmPg, row.games),
-      },
-      { includeGames: true, includeDetailed: true },
-    ).map((column) =>
-      column.key === 'points' ? { ...column, cellClass: 'ui-stats-value-strong' } : column,
-    );
-
-    const withMinutes: PlayerStatColumn<FullCourtPlayerSeasonRow>[] = [
-      ...columns.slice(0, 1),
-      {
-        key: 'mpg',
-        label: totals ? 'MIN' : 'MPG',
-        value: (row) => (totals ? String(Math.round(row.minutes)) : row.mpg.toFixed(1)),
-      },
-      ...columns.slice(1),
-    ];
-
-    if (statScope === 'leaders') {
-      return [
-        {
-          key: 'team',
-          label: 'Team',
-          align: 'start',
-          value: (row) => franchiseAbbreviation(row.teamId),
-          cellClass: 'text-muted-foreground',
-        },
-        ...withMinutes,
-      ];
-    }
-    return withMinutes;
-  });
-
-  const teamTotalsRow = $derived.by((): PlayerStatsTotals<FullCourtPlayerSeasonRow> | null => {
-    if (statScope !== 'team' || rosterStats.length === 0) return null;
-    const totals = statValues === 'totals';
-    const teamGames = rosterStats.reduce((max, row) => Math.max(max, row.games), 0);
-    const sum = (pick: (row: FullCourtPlayerSeasonRow) => number): number =>
-      rosterStats.reduce((acc, row) => acc + pick(row), 0);
-    const pts = sum((r) => r.points);
-    const reb = sum((r) => r.rebounds);
-    const ast = sum((r) => r.assists);
-    const stl = sum((r) => r.steals);
-    const blk = sum((r) => r.blocks);
-    const tov = sum((r) => r.turnovers);
-    const pf = sum((r) => r.fouls);
-    const min = sum((r) => r.minutes);
-    const fgm = sum((r) => r.fgm);
-    const fga = sum((r) => r.fga);
-    const tpm = sum((r) => r.tpm);
-    const tpa = sum((r) => r.tpa);
-    const ftm = sum((r) => r.ftm);
-    const fta = sum((r) => r.fta);
-    const fmt = (total: number): string =>
-      totals ? String(Math.round(total)) : teamGames === 0 ? '0.0' : perGameText(total, teamGames);
-    const ratio = (made: number, att: number): string =>
-      att === 0 ? '—' : `${((100 * made) / att).toFixed(1)}%`;
-
-    return {
-      label: 'Team',
-      value: (column) => {
-        switch (column.key) {
-          case 'games':
-            return teamGames;
-          case 'mpg':
-            return fmt(min);
-          case 'points':
-            return fmt(pts);
-          case 'rebounds':
-            return fmt(reb);
-          case 'assists':
-            return fmt(ast);
-          case 'steals':
-            return fmt(stl);
-          case 'blocks':
-            return fmt(blk);
-          case 'turnovers':
-            return fmt(tov);
-          case 'fouls':
-            return fmt(pf);
-          case 'fgPct':
-            return ratio(fgm, fga);
-          case 'threePct':
-            return ratio(tpm, tpa);
-          case 'ftPct':
-            return ratio(ftm, fta);
-          case 'tsPct':
-            return trueShootingPct(pts, fga, fta);
-          case 'usagePct':
-            return teamUsage > 0 ? '100.0%' : '—';
-          case 'fgAttempts':
-            return fmt(fga);
-          case 'threeAttempts':
-            return fmt(tpa);
-          case 'ftAttempts':
-            return fmt(fta);
-          case 'threeMade':
-            return fmt(tpm);
-          default:
-            return '—';
-        }
-      },
-    };
-  });
+  const teamTotalsRow = $derived(
+    statScope === 'team' ? fullCourtSeasonTotalsRow(rosterStats, { values: statValues }) : null,
+  );
 
   type AwardStat = { readonly label: string; readonly value: string };
 

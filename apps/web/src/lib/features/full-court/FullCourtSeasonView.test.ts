@@ -396,24 +396,26 @@ test('shows opponent tactical adjustment in playoff preview only once series evi
       : entry,
   );
 
+  const nextUserGame = {
+    seriesId: userSeries.seriesId,
+    round: 1,
+    seriesSlot: userSeries.seriesSlot,
+    gameOrdinal: 3,
+    homeTeamId: opponentId,
+    awayTeamId: userTeamId,
+    homeSeed: userSeries.lowSeed,
+    awaySeed: userSeries.highSeed,
+    userSide: 'away' as const,
+    isFinals: false,
+    seed: seedSchema.parse('a'.repeat(32)),
+    gameId: `fcp-1-${String(userSeries.seriesSlot)}-3`,
+    dayOffset: 177,
+  };
   const adaptedView: FullCourtPlayoffView = {
     ...initial,
     series: adaptedSeries,
-    nextGame: {
-      seriesId: userSeries.seriesId,
-      round: 1,
-      seriesSlot: userSeries.seriesSlot,
-      gameOrdinal: 3,
-      homeTeamId: opponentId,
-      awayTeamId: userTeamId,
-      homeSeed: userSeries.lowSeed,
-      awaySeed: userSeries.highSeed,
-      userSide: 'away',
-      isFinals: false,
-      seed: seedSchema.parse('a'.repeat(32)),
-      gameId: `fcp-1-${String(userSeries.seriesSlot)}-3`,
-      dayOffset: 177,
-    },
+    nextGame: nextUserGame,
+    nextUserGame,
   };
 
   const homeBody = renderView({

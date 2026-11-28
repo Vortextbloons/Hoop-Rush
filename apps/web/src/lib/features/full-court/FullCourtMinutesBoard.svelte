@@ -6,6 +6,7 @@
   import {
     FULL_COURT_MAX_PLAYER_MINUTES,
     FULL_COURT_MINUTE_TOTAL,
+    clampFullCourtPlayerMinutes,
     type FullCourtTeamMinutesRow,
   } from './full-court-coaching-presenter.ts';
   import FullCourtPortrait from './FullCourtPortrait.svelte';
@@ -50,11 +51,6 @@
   function roleLabel(row: FullCourtTeamMinutesRow): string {
     if (row.starterSlot !== null) return `Starter ${String(row.starterSlot + 1)}`;
     return row.minutes === 0 ? 'Out of rotation' : 'Bench';
-  }
-
-  function clampMinutes(value: number): number {
-    if (!Number.isFinite(value)) return 0;
-    return Math.max(0, Math.min(FULL_COURT_MAX_PLAYER_MINUTES, Math.round(value)));
   }
 
   function rangeFill(minutes: number): string {
@@ -179,7 +175,7 @@
                       oninput={(event) =>
                         onMinutes(
                           row.player.playerId,
-                          clampMinutes(event.currentTarget.valueAsNumber),
+                          clampFullCourtPlayerMinutes(event.currentTarget.valueAsNumber),
                         )}
                     />
                     <span class="minute-unit" aria-hidden="true">min</span>
@@ -206,7 +202,10 @@
                   aria-label={`Minutes slider for ${row.player.displayName}`}
                   aria-valuetext={`${String(row.minutes)} minutes`}
                   oninput={(event) =>
-                    onMinutes(row.player.playerId, clampMinutes(event.currentTarget.valueAsNumber))}
+                    onMinutes(
+                      row.player.playerId,
+                      clampFullCourtPlayerMinutes(event.currentTarget.valueAsNumber),
+                    )}
                 />
               </div>
 

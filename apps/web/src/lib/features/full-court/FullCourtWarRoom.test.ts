@@ -219,6 +219,7 @@ describe('FullCourtWarRoom', () => {
         homeTeamId: userTeam.teamId,
         awayTeamId: opponentTeam.teamId,
         userSide: 'home',
+        opponentTeamId: opponentTeam.teamId,
       },
       userTeam,
       opponentTeam,

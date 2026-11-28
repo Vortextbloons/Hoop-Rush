@@ -21,7 +21,7 @@ type SimulatedPlayoffOutcome = Extract<FullCourtPlayoffGameOutcome, { kind: 'sim
 export type FullCourtPlayoffAdvanceResult =
   | Exclude<FullCourtPlayoffGameOutcome, { kind: 'simulated' }>
   | { readonly kind: 'stale'; readonly committedGames: number }
-  | SimulatedPlayoffOutcome;
+  | (SimulatedPlayoffOutcome & { readonly view: ReturnType<typeof fullCourtPlayoffView> });
 
 export async function startFullCourtPlayoffs(
   season: FullCourtSeasonLock,
@@ -67,7 +67,7 @@ export async function advanceFullCourtPlayoffs(
   if (outcome.kind !== 'simulated') return outcome;
   if (outcome.checkpoint.games.length !== checkpoint.games.length + 1)
     throw new Error('Full Court playoffs did not return the next game');
-  fullCourtPlayoffView(lock, outcome.checkpoint);
+  const view = fullCourtPlayoffView(lock, outcome.checkpoint);
   await dependencies.repository.commitGame(outcome.checkpoint);
-  return outcome;
+  return { ...outcome, view };
 }

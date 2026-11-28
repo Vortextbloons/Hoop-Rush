@@ -1,9 +1,12 @@
 import { z } from 'zod';
-import { CAP_RUSH_TAKEOVER_TEAMS } from './cap-rush-league.ts';
-import { CAP_RUSH_PLAYOFF_TEAMS, CAP_RUSH_SERIES_GAMES } from './cap-rush-postseason.ts';
 import { fullCourtTeamHealthSchema } from './full-court-health.ts';
 import { fullCourtScoreOutcomeSchema } from './full-court-season.ts';
 import { idSchema, seedSchema } from './ids.ts';
+import {
+  NBA_PLAYOFF_SERIES_MAX_GAMES,
+  NBA_PLAYOFF_TEAM_COUNT,
+  NBA_TEAM_COUNT,
+} from './nba-league-format.ts';
 
 export const FULL_COURT_PLAYOFFS_VERSION = 1;
 
@@ -102,11 +105,11 @@ export const fullCourtPlayoffCheckpointSchema = z
     lockDigest: seedSchema,
     games: z
       .array(fullCourtPlayoffScoreSchema)
-      .max((CAP_RUSH_PLAYOFF_TEAMS - 1) * CAP_RUSH_SERIES_GAMES),
+      .max((NBA_PLAYOFF_TEAM_COUNT - 1) * NBA_PLAYOFF_SERIES_MAX_GAMES),
     healthByTeam: z.record(z.string().min(1), fullCourtTeamHealthSchema),
   })
   .refine((checkpoint) => {
     const rows = Object.entries(checkpoint.healthByTeam);
-    return rows.length === CAP_RUSH_TAKEOVER_TEAMS && rows.every(([id, row]) => row.teamId === id);
+    return rows.length === NBA_TEAM_COUNT && rows.every(([id, row]) => row.teamId === id);
   }, 'Full Court playoffs require one health row per team');
 export type FullCourtPlayoffCheckpoint = z.infer<typeof fullCourtPlayoffCheckpointSchema>;

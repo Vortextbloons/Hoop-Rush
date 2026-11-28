@@ -1,7 +1,7 @@
 import {
-  CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
-  CAP_RUSH_PLAYOFF_ROUNDS,
-  CAP_RUSH_SERIES_WINS,
+  NBA_REGULAR_SEASON_GAMES_PER_TEAM,
+  NBA_PLAYOFF_ROUNDS,
+  NBA_PLAYOFF_SERIES_WINS,
   FULL_COURT_ACHIEVEMENT_IDS,
   FULL_COURT_CAP_LINE_DOLLARS,
   FULL_COURT_FIRST_APRON_DOLLARS,
@@ -45,7 +45,7 @@ import type { FullCourtPlayoffSeeds, FullCourtStandings } from './standings.ts';
  * - The Grand Slam is team-level: the user's team owns all four award winners.
  */
 
-const MIN_REGULAR_GAMES = Math.floor(CAP_RUSH_CONFERENCE_GAMES_PER_TEAM / 2);
+const MIN_REGULAR_GAMES = Math.floor(NBA_REGULAR_SEASON_GAMES_PER_TEAM / 2);
 const MINUTES_FOR_SECONDS = 60;
 const CENTERLESS_SECONDS = 12 * MINUTES_FOR_SECONDS;
 const SECOND_UNIT_POINTS = 45;
@@ -266,7 +266,7 @@ export function evaluateFullCourtAchievements(
     .sort((left, right) => (left.slot ?? 0) - (right.slot ?? 0));
 
   const playoffGames: UserGame[] = [];
-  let playoffGameNumber = CAP_RUSH_CONFERENCE_GAMES_PER_TEAM;
+  let playoffGameNumber = NBA_REGULAR_SEASON_GAMES_PER_TEAM;
   for (const entry of [...series].sort(
     (left, right) => left.round - right.round || left.seriesId.localeCompare(right.seriesId),
   )) {
@@ -308,8 +308,8 @@ export function evaluateFullCourtAchievements(
       games,
       userWins,
       opponentWins,
-      won: userWins >= CAP_RUSH_SERIES_WINS,
-      finals: entry.round === CAP_RUSH_PLAYOFF_ROUNDS,
+      won: userWins >= NBA_PLAYOFF_SERIES_WINS,
+      finals: entry.round === NBA_PLAYOFF_ROUNDS,
     });
   }
   userSeries.sort(
@@ -531,7 +531,7 @@ export function evaluateFullCourtAchievements(
   if (input.injuriesEnabled) {
     const injuredEarlier = new Set<string>();
     for (const game of playoffGames.filter(
-      (entry) => entry.round === CAP_RUSH_PLAYOFF_ROUNDS && entry.played,
+      (entry) => entry.round === NBA_PLAYOFF_ROUNDS && entry.played,
     )) {
       const injuredNow = new Set(game.facts?.injuredPlayerIds[game.side] ?? []);
       for (const line of game.playerStats) {
@@ -585,7 +585,7 @@ export function evaluateFullCourtAchievements(
     openingStarters.length === 5 &&
     openingStarters.every(
       (line) =>
-        (regularRowById.get(line.playerId)?.games ?? 0) >= CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
+        (regularRowById.get(line.playerId)?.games ?? 0) >= NBA_REGULAR_SEASON_GAMES_PER_TEAM,
     )
   ) {
     add('the-iron-curtain', 'All five opening-night starters played all 82 games');
@@ -711,7 +711,7 @@ export function evaluateFullCourtAchievements(
 
   const secondUnit =
     benchFactsComplete &&
-    regularBenchGames.length === CAP_RUSH_CONFERENCE_GAMES_PER_TEAM &&
+    regularBenchGames.length === NBA_REGULAR_SEASON_GAMES_PER_TEAM &&
     regularBenchAverage >= SECOND_UNIT_POINTS;
   if (secondUnit) {
     add('the-second-unit', `Bench averaged ${regularBenchAverage.toFixed(1)} points over 82 games`);
@@ -841,15 +841,15 @@ export function evaluateFullCourtAchievements(
       for (const game of record.games) {
         if (
           game.played &&
-          seriesLosses === CAP_RUSH_SERIES_WINS - 1 &&
-          seriesWins < CAP_RUSH_SERIES_WINS &&
+          seriesLosses === NBA_PLAYOFF_SERIES_WINS - 1 &&
+          seriesWins < NBA_PLAYOFF_SERIES_WINS &&
           game.won
         ) {
           eliminationWins += 1;
         }
         if (game.won) seriesWins += 1;
         else seriesLosses += 1;
-        if (seriesWins >= CAP_RUSH_SERIES_WINS || seriesLosses >= CAP_RUSH_SERIES_WINS) break;
+        if (seriesWins >= NBA_PLAYOFF_SERIES_WINS || seriesLosses >= NBA_PLAYOFF_SERIES_WINS) break;
       }
     }
     if (eliminationWins >= 6) {
@@ -859,9 +859,9 @@ export function evaluateFullCourtAchievements(
     const playoffWins = playoffGames.filter((game) => game.won).length;
     const playoffLosses = playoffGames.length - playoffWins;
     if (
-      input.regularSeason.wins === CAP_RUSH_CONFERENCE_GAMES_PER_TEAM &&
+      input.regularSeason.wins === NBA_REGULAR_SEASON_GAMES_PER_TEAM &&
       input.regularSeason.losses === 0 &&
-      playoffWins === CAP_RUSH_PLAYOFF_ROUNDS * CAP_RUSH_SERIES_WINS &&
+      playoffWins === NBA_PLAYOFF_ROUNDS * NBA_PLAYOFF_SERIES_WINS &&
       playoffLosses === 0
     ) {
       add('98-0-the-untouchables', 'Went undefeated in the regular season and playoffs');
@@ -877,7 +877,7 @@ export function evaluateFullCourtAchievements(
     (game) =>
       game.played &&
       game.won &&
-      game.round === CAP_RUSH_PLAYOFF_ROUNDS &&
+      game.round === NBA_PLAYOFF_ROUNDS &&
       game.teamPoints - game.opponentPoints >= 40,
   );
   if (lightsOut) add('lights-out', 'Won a Finals game by 40+ points');

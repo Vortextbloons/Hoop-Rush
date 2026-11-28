@@ -1,28 +1,25 @@
 <script lang="ts">
   import PlayoffSeriesWins from '#lib/components/screens/PlayoffSeriesWins.svelte';
   import PlayoffGameRow from '#lib/components/screens/PlayoffGameRow.svelte';
-  import SimulationStatus from '#lib/components/screens/SimulationStatus.svelte';
   import ChampionshipBanner from '#lib/components/screens/ChampionshipBanner.svelte';
   import {
-    CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
-    CAP_RUSH_SERIES_WINS,
+    NBA_REGULAR_SEASON_GAMES_PER_TEAM,
+    NBA_PLAYOFF_SERIES_WINS,
     capRushConferenceRoundName,
     capRushSeriesWins,
     type FullCourtSeasonCheckpoint,
     type HoopRushManifest,
   } from '@hoop-rush/data-contracts';
-  import { FastForward, Play, ShieldAlert, SkipForward, Trophy } from '@lucide/svelte';
   import { onMount } from 'svelte';
   import { franchiseIdentityOf } from '#lib/branding.js';
   import PlayoffBracket from '#lib/components/basketball/PlayoffBracket.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
-  import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
-  import Button from '#lib/components/ui/Button.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
   import StatTile from '#lib/components/ui/StatTile.svelte';
   import { getManifest } from '#lib/data.js';
+  import FullCourtSimulationControls from './FullCourtSimulationControls.svelte';
   import type { FullCourtArt } from './full-court-art.js';
   import {
     fullCourtHomeControls,
@@ -30,7 +27,6 @@
     fullCourtSeriesGames,
     fullCourtUserSeries,
     type FullCourtAdvanceOptions,
-    type FullCourtHomeAction,
     type FullCourtPlayoffView,
     type FullCourtSimulationNotice,
   } from './full-court-season-presenter.js';
@@ -98,9 +94,9 @@
   );
   const userRow = $derived(rowByTeam.get(userTeamId) ?? null);
   const played = $derived(
-    Math.min(CAP_RUSH_CONFERENCE_GAMES_PER_TEAM, checkpoint.completedThroughSlot),
+    Math.min(NBA_REGULAR_SEASON_GAMES_PER_TEAM, checkpoint.completedThroughSlot),
   );
-  const remaining = $derived(CAP_RUSH_CONFERENCE_GAMES_PER_TEAM - played);
+  const remaining = $derived(NBA_REGULAR_SEASON_GAMES_PER_TEAM - played);
   const regularComplete = $derived(remaining === 0);
 
   const userSeries = $derived(
@@ -122,8 +118,8 @@
   );
   const userSeriesActive = $derived(
     userSeries !== null &&
-      userSeriesWins < CAP_RUSH_SERIES_WINS &&
-      opponentWins < CAP_RUSH_SERIES_WINS,
+      userSeriesWins < NBA_PLAYOFF_SERIES_WINS &&
+      opponentWins < NBA_PLAYOFF_SERIES_WINS,
   );
   const opponentId = $derived(
     userSeries === null
@@ -199,23 +195,12 @@
     };
   }
 
-  function runAction(action: FullCourtHomeAction): void {
-    if (busy || pendingForfeit) return;
-    if (action.kind === 'start-playoffs') {
-      onStartPlayoffs();
-      return;
-    }
-    if (action.count <= 0) return;
-    onAdvance(action.count, false, {
-      stopAtInjury: action.stopAtInjury,
-      stopAtReview: action.stopAtReview,
-    });
-  }
-
   /** Headline copy per postseason state, in the broadcast register Cap Rush uses. */
   const headline = $derived.by(() => {
     if (playoff === null) {
-      return regularComplete ? 'The bracket is ready to seed' : 'The bracket opens after 82 games';
+      return regularComplete
+        ? 'The bracket is ready to seed'
+        : `The bracket opens after ${String(NBA_REGULAR_SEASON_GAMES_PER_TEAM)} games`;
     }
     if (championId !== null) {
       return isChampion ? 'Champions.' : `${teamName(championId)} take the title`;
@@ -243,7 +228,9 @@
           {userRow.conference} seed {userRow.seed} · {recordLabel(userRow.wins, userRow.losses)}
         </span>
       {:else}
-        <span class="seed-pill" data-tone="muted">82 games complete</span>
+        <span class="seed-pill" data-tone="muted"
+          >{NBA_REGULAR_SEASON_GAMES_PER_TEAM} games complete</span
+        >
       {/if}
       {#if playoff !== null}
         <Badge tone={championId === null ? 'accent' : 'positive'}>
@@ -295,83 +282,20 @@
   {/if}
 
   <Panel padding="none" class="p-4" aria-label="Postseason action">
-    <div class="flex flex-wrap items-center gap-2">
-      {#if simulating}
-        <SimulationStatus
-          class="w-full"
-          label="Postseason simulation progress"
-          progress={simProgress}
-          stopping={stopRequested}
-          onStop={onStopAfterGame}
-        />
-      {:else if controls.primary !== null}
-        <Button
-          tone="primary"
-          disabled={busy}
-          onclick={() => {
-            if (controls.primary !== null) runAction(controls.primary);
-          }}
-        >
-          {#if controls.primary.kind === 'start-playoffs'}
-            <Trophy size={15} aria-hidden="true" />
-          {:else}
-            <Play size={15} aria-hidden="true" />
-          {/if}
-          {controls.primary.label}
-        </Button>
-      {:else}
-        <span
-          class="inline-flex min-h-11 items-center gap-2 font-mono text-[10px] font-bold text-muted-foreground uppercase"
-        >
-          <Trophy size={14} aria-hidden="true" />
-          Bracket complete
-        </span>
-      {/if}
-
-      {#if !simulating && !pendingForfeit}
-        {#each controls.secondary as action (action.label)}
-          <Button size="sm" tone="secondary" disabled={busy} onclick={() => runAction(action)}>
-            {#if action.count >= 5}
-              <FastForward size={13} aria-hidden="true" />
-            {:else}
-              <SkipForward size={13} aria-hidden="true" />
-            {/if}
-            {action.label}
-          </Button>
-        {/each}
-      {/if}
-    </div>
-    {#if controls.status}
-      <p class="mt-2 text-[11px] text-muted-foreground" role="status">{controls.status}</p>
-    {/if}
-
-    {#if pendingForfeit}
-      <Alert class="mt-3" tone="warning" title="Confirm the forfeit">
-        <p>
-          The next playoff game is a forfeit. Confirm it to record the result and keep the bracket
-          moving.
-        </p>
-        {#snippet actions()}
-          <Button tone="primary" disabled={busy} onclick={() => onAdvance(1, true)}>
-            <ShieldAlert size={15} aria-hidden="true" />
-            {busy ? 'Recording…' : 'Confirm forfeit'}
-          </Button>
-        {/snippet}
-      </Alert>
-    {:else if notice !== null && !busy}
-      {#if notice.stop.kind === 'injury'}
-        <Alert class="mt-3" tone={notice.tone} title={notice.title}>
-          <p>{notice.message}</p>
-          {#snippet actions()}
-            <Button size="sm" tone="secondary" onclick={() => onDismissNotice?.()}>Dismiss</Button>
-          {/snippet}
-        </Alert>
-      {:else}
-        <p class="mt-2 text-xs font-medium text-muted-foreground" role="status">
-          <span class="font-semibold text-foreground">{notice.title}</span> · {notice.message}
-        </p>
-      {/if}
-    {/if}
+    <FullCourtSimulationControls
+      phase="playoff"
+      {controls}
+      {busy}
+      {simulating}
+      {simProgress}
+      {stopRequested}
+      {pendingForfeit}
+      {notice}
+      {onAdvance}
+      {onStartPlayoffs}
+      {onStopAfterGame}
+      {onDismissNotice}
+    />
   </Panel>
 
   {#if userSeries !== null && championId === null}
@@ -387,7 +311,7 @@
           </h2>
         </div>
         <p class="font-mono text-[10px] text-muted-foreground uppercase">
-          Best of seven · First to {CAP_RUSH_SERIES_WINS}
+          Best of seven · First to {NBA_PLAYOFF_SERIES_WINS}
         </p>
       </div>
 
@@ -395,7 +319,7 @@
         {#each [userSeries.highTeamId, userSeries.lowTeamId] as teamId, index (teamId)}
           {@const identity = identityOf(teamId)}
           {@const wins = capRushSeriesWins(userSeries, teamId)}
-          {@const won = wins >= CAP_RUSH_SERIES_WINS}
+          {@const won = wins >= NBA_PLAYOFF_SERIES_WINS}
           {@const isUser = teamId === userTeamId}
           <div
             class="series-side {isUser ? 'series-side-user' : ''} {index === 1

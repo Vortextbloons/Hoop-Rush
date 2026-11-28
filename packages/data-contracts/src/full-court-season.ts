@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CAP_RUSH_CONFERENCE_GAMES_PER_TEAM, CAP_RUSH_TAKEOVER_TEAMS } from './cap-rush-league.ts';
+import { NBA_REGULAR_SEASON_GAMES_PER_TEAM, NBA_TEAM_COUNT } from './nba-league-format.ts';
 import { fullCourtTeamHealthSchema } from './full-court-health.ts';
 import { idSchema, seedSchema } from './ids.ts';
 
@@ -10,13 +10,13 @@ export const fullCourtSeasonCheckpointSchema = z
     schemaVersion: z.literal(FULL_COURT_SEASON_SAVE_SCHEMA_VERSION),
     runId: idSchema,
     lockDigest: seedSchema,
-    completedThroughSlot: z.number().int().min(0).max(CAP_RUSH_CONFERENCE_GAMES_PER_TEAM),
+    completedThroughSlot: z.number().int().min(0).max(NBA_REGULAR_SEASON_GAMES_PER_TEAM),
     healthByTeam: z.record(z.string().min(1), fullCourtTeamHealthSchema),
   })
   .refine((checkpoint) => {
     const teams = Object.entries(checkpoint.healthByTeam);
     return (
-      teams.length === (checkpoint.completedThroughSlot === 0 ? 0 : CAP_RUSH_TAKEOVER_TEAMS) &&
+      teams.length === (checkpoint.completedThroughSlot === 0 ? 0 : NBA_TEAM_COUNT) &&
       teams.every(([teamId, health]) => health.teamId === teamId)
     );
   }, 'Full Court checkpoint health must cover the completed slot');
@@ -315,7 +315,7 @@ export const fullCourtScoreOutcomeSchema = z.discriminatedUnion('kind', [
 export const fullCourtSeasonScoreSchema = z
   .object({
     gameId: z.string().min(1),
-    slot: z.number().int().min(1).max(CAP_RUSH_CONFERENCE_GAMES_PER_TEAM),
+    slot: z.number().int().min(1).max(NBA_REGULAR_SEASON_GAMES_PER_TEAM),
     homeTeamId: z.string().min(1),
     awayTeamId: z.string().min(1),
     outcome: fullCourtScoreOutcomeSchema,

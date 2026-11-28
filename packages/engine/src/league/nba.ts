@@ -1,9 +1,9 @@
 import {
   CAP_RUSH_CONFERENCE_DIVISIONS,
-  CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
+  NBA_REGULAR_SEASON_GAMES_PER_TEAM,
   CAP_RUSH_DIVISION_TEAMS,
   CAP_RUSH_FRANCHISE_ALIGNMENT,
-  CAP_RUSH_TAKEOVER_TEAMS,
+  NBA_TEAM_COUNT,
   capRushAlignmentOf,
   capRushFranchiseAssignmentSeed,
   capRushLeagueGameId,
@@ -14,9 +14,9 @@ import {
 import type { LeagueScheduleRules } from './schedule.ts';
 
 export const NBA_LEAGUE_RULES: LeagueScheduleRules<CapRushConference, CapRushDivision> = {
-  teamCount: CAP_RUSH_TAKEOVER_TEAMS,
+  teamCount: NBA_TEAM_COUNT,
   teamIds: CAP_RUSH_FRANCHISE_ALIGNMENT.map((entry) => entry.franchiseId),
-  gamesPerTeam: CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
+  gamesPerTeam: NBA_REGULAR_SEASON_GAMES_PER_TEAM,
   divisionGamesPerTeam: 16,
   conferenceGamesPerTeam: 36,
   conferences: ['east', 'west'],

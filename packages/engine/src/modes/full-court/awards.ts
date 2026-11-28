@@ -1,6 +1,6 @@
 import {
-  CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
-  CAP_RUSH_PLAYOFF_ROUNDS,
+  NBA_REGULAR_SEASON_GAMES_PER_TEAM,
+  NBA_PLAYOFF_ROUNDS,
   type FullCourtPlayerGameStats,
   type FullCourtPlayoffScore,
   type FullCourtSeasonScore,
@@ -314,7 +314,7 @@ export function buildFullCourtAwards(input: {
   readonly playoffGames?: readonly FullCourtPlayoffScore[];
   readonly championTeamId?: string | null;
 }): FullCourtAwardsBoard {
-  const regularComplete = input.completedSlots >= CAP_RUSH_CONFERENCE_GAMES_PER_TEAM;
+  const regularComplete = input.completedSlots >= NBA_REGULAR_SEASON_GAMES_PER_TEAM;
   const rows = buildFullCourtPlayerSeasonStats({
     teams: input.teams,
     scores: input.regularScores,
@@ -418,7 +418,7 @@ export function buildFullCourtAwards(input: {
 
   let finalsMvpCandidates: FullCourtAwardCandidate[] = [];
   if (input.championTeamId && input.playoffGames && input.playoffGames.length > 0) {
-    const finalsPrefix = `fcp-${String(CAP_RUSH_PLAYOFF_ROUNDS)}-`;
+    const finalsPrefix = `fcp-${String(NBA_PLAYOFF_ROUNDS)}-`;
     const finalsGames = input.playoffGames.filter((game) => game.gameId.startsWith(finalsPrefix));
     const championTeam = input.teams.find((team) => team.teamId === input.championTeamId);
     if (championTeam !== undefined && finalsGames.length > 0) {

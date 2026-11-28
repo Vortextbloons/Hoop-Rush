@@ -6,13 +6,13 @@
     SimulationPlayer,
   } from '@hoop-rush/data-contracts';
   import Button from '#lib/components/ui/Button.svelte';
-  import { formatPositions } from '#lib/player-positions.js';
   import {
     FULL_COURT_MAX_RULES,
     FULL_COURT_STARTER_SLOTS,
     fullCourtUnitNameForLineup,
     type FullCourtNamedUnitDraft,
   } from './full-court-coaching-presenter.ts';
+  import FullCourtLineupSlots from './FullCourtLineupSlots.svelte';
 
   let {
     rules,
@@ -34,7 +34,6 @@
     onMove: (index: number, delta: number) => void;
   } = $props();
 
-  const SLOTS = [0, 1, 2, 3, 4] as const;
   const SELECT_CLASS =
     'mt-1 min-h-11 w-full min-w-0 rounded-lg border border-line-soft bg-surface-2 px-2.5 text-sm font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50';
   const NUMBER_CLASS =
@@ -65,14 +64,6 @@
       ...rule,
       scoreMarginMax: Number.isFinite(margin) ? Math.round(Math.min(40, Math.max(0, margin))) : 0,
     });
-  }
-
-  function setLineupSlot(rule: FullCourtClosingLineupRule, slot: number, playerId: string): void {
-    const lineup = [...rule.lineup];
-    const existing = lineup.indexOf(playerId);
-    if (existing >= 0 && existing !== slot) lineup[existing] = lineup[slot] ?? playerId;
-    lineup[slot] = playerId;
-    update({ ...rule, lineup });
   }
 
   function setNamedUnit(rule: FullCourtClosingLineupRule, name: string): void {
@@ -239,24 +230,15 @@
                 </select>
               </label>
             {/if}
-            <div class="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
-              {#each SLOTS as slot (slot)}
-                <label class="min-w-0">
-                  <span class="ui-micro">Player {slot + 1}</span>
-                  <select
-                    class={SELECT_CLASS}
-                    value={rule.lineup[slot] ?? ''}
-                    disabled={locked}
-                    onchange={(event) => setLineupSlot(rule, slot, event.currentTarget.value)}
-                  >
-                    {#each roster as player (player.playerId)}
-                      <option value={player.playerId}>
-                        {player.displayName} · {formatPositions(player.positions)}
-                      </option>
-                    {/each}
-                  </select>
-                </label>
-              {/each}
+            <div class="mt-2">
+              <FullCourtLineupSlots
+                playerIds={rule.lineup}
+                {roster}
+                labelPrefix="Player"
+                layout="fixed"
+                disabled={locked}
+                onChange={(lineup) => update({ ...rule, lineup })}
+              />
             </div>
           {:else}
             <div class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">

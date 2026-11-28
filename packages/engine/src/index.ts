@@ -485,6 +485,7 @@ export {
 export {
   buildFullCourtSeasonStats,
   buildFullCourtSeasonSummary,
+  fullCourtCompletedGameScoreFacts,
   type FullCourtSeasonLineupOmitted,
   type FullCourtSeasonLineupRow,
   type FullCourtSeasonLineupSummary,

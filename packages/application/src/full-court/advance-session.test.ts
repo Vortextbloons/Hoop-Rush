@@ -115,7 +115,17 @@ function playoffLock(): FullCourtPlayoffLock {
   } as unknown as FullCourtPlayoffLock;
 }
 
-function playoffFixture(gameId: string, userSide: 'home' | 'away' | null) {
+function playoffFixture(
+  gameId: string,
+  userSide: 'home' | 'away' | null,
+  overrides: Partial<{
+    readonly round: number;
+    readonly seriesSlot: number;
+    readonly gameOrdinal: number;
+    readonly homeTeamId: string;
+    readonly awayTeamId: string;
+  }> = {},
+) {
   return {
     gameId,
     dayOffset: 100,
@@ -127,6 +137,7 @@ function playoffFixture(gameId: string, userSide: 'home' | 'away' | null) {
     round: 1,
     seriesSlot: 0,
     gameOrdinal: 1,
+    ...overrides,
   };
 }
 
@@ -166,9 +177,11 @@ function playoffSeries(input: {
 function playoffView(input: {
   readonly series?: readonly FullCourtPlayoffSeries[];
   readonly nextGame?: ReturnType<typeof playoffFixture> | null;
+  readonly nextUserGame?: ReturnType<typeof playoffFixture> | null;
   readonly userStatus?: 'pending' | 'not-qualified' | 'eliminated' | 'champion';
   readonly championTeamId?: string | null;
 }): FullCourtPlayoffView {
+  const nextGame = input.nextGame ?? null;
   return {
     series: input.series ?? [],
     championTeamId: input.championTeamId ?? null,
@@ -176,7 +189,13 @@ function playoffView(input: {
       input.userStatus === undefined || input.userStatus === 'pending'
         ? { status: 'pending', round: null }
         : { status: input.userStatus, round: 1 },
-    nextGame: input.nextGame ?? null,
+    nextGame,
+    nextUserGame:
+      input.nextUserGame === undefined
+        ? nextGame?.userSide === null
+          ? null
+          : nextGame
+        : input.nextUserGame,
   } as unknown as FullCourtPlayoffView;
 }
 
@@ -553,7 +572,7 @@ describe('FullCourtAdvanceSession playoffs', () => {
         Promise.resolve<FullCourtPlayoffProgressionResult>({
           kind: 'simulated',
           checkpoint: playoffCheckpoint(1),
-          view: playoffView({ nextGame: fixture, series: [series] }),
+          view: playoffView({ nextGame: fixture, nextUserGame: null, series: [series] }),
           game: { kind: 'forfeit', sides: ['home'], winner: 'away', health: {} } as never,
         }),
       observer: seen.value,
@@ -561,7 +580,7 @@ describe('FullCourtAdvanceSession playoffs', () => {
 
     const outcome = await session.advance(
       playoffRequest({
-        view: playoffView({ nextGame: fixture, series: [series] }),
+        view: playoffView({ nextGame: fixture, nextUserGame: null, series: [series] }),
         count: 1,
       }),
     );
@@ -593,7 +612,10 @@ describe('FullCourtAdvanceSession playoffs', () => {
       highTeamId: 'user',
       lowTeamId: 'next-opponent',
     });
-    const fixture = playoffFixture('playoff-round-2', 'home');
+    const fixture = playoffFixture('playoff-round-2', 'home', {
+      round: 2,
+      awayTeamId: 'next-opponent',
+    });
     let commands = 0;
     const seen = observer();
     const session = new FullCourtAdvanceSession({

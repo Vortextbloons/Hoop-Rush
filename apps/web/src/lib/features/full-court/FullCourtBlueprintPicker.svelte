@@ -30,6 +30,7 @@
   import { formatPositions, SLOT_LABELS } from '#lib/player-positions.js';
   import {
     fullCourtOffensiveHierarchy,
+    fullCourtTacticsSummary,
     type FullCourtOffensiveHierarchyDraft,
   } from './full-court-coaching-presenter.ts';
 
@@ -37,22 +38,6 @@
     'min-h-11 w-full min-w-0 rounded-lg border border-line-soft bg-surface-2 px-2.5 text-sm font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50';
   const DEFAULT_PRESET_KEY = `historical:${FULL_COURT_HISTORICAL_PRESETS[0].id}`;
 
-  const PACE_LABELS: Record<FullCourtTactics['pace'], string> = {
-    slow: 'Slow',
-    balanced: 'Balanced',
-    fast: 'Fast',
-  };
-  const OFFENSE_LABELS: Record<FullCourtTactics['offense'], string> = {
-    balanced: 'Balanced',
-    perimeter: 'Perimeter',
-    interior: 'Interior',
-    'ball-movement': 'Ball movement',
-  };
-  const DEFENSE_LABELS: Record<FullCourtTactics['defense'], string> = {
-    balanced: 'Balanced',
-    pressure: 'Pressure',
-    'protect-paint': 'Protect paint',
-  };
   const ROLE_LABELS: Record<FullCourtBlueprintRoleKey, string> = {
     primary: 'Primary option',
     secondary: 'Second option',
@@ -174,10 +159,6 @@
       onSaveBlueprint !== undefined ||
       onRemoveBlueprint !== undefined,
   );
-
-  function formatTacticsSummary(value: FullCourtTactics): string {
-    return `${PACE_LABELS[value.pace]} pace · ${OFFENSE_LABELS[value.offense]} offense · ${DEFENSE_LABELS[value.defense]} defense`;
-  }
 
   function formatPortableRef(ref: FullCourtBlueprintRoleRef): string {
     if (ref.kind === 'starter-slot') {
@@ -416,9 +397,9 @@
     <p class="mt-1.5 text-xs leading-snug text-muted-foreground">
       {selectedHistorical.description}
     </p>
-    <p class="ui-micro mt-0.5">{formatTacticsSummary(selectedHistorical.tactics)}</p>
+    <p class="ui-micro mt-0.5">{fullCourtTacticsSummary(selectedHistorical.tactics, true)}</p>
   {:else if selectedBlueprint !== null}
-    <p class="ui-micro mt-1.5">{formatTacticsSummary(selectedBlueprint.tactics)}</p>
+    <p class="ui-micro mt-1.5">{fullCourtTacticsSummary(selectedBlueprint.tactics, true)}</p>
     {#if selectedPreview !== null}
       <div
         class="mt-2 rounded-lg border border-line-soft bg-surface-1 px-3 py-2"

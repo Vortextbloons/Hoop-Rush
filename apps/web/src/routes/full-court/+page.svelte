@@ -168,11 +168,9 @@
   );
   const matchupContext = $derived.by((): FullCourtMatchupEditorContext | null => {
     if (!current || !season || !userTeam || !nextUserFixture) return null;
-    const opponentId =
-      nextUserFixture.homeTeamId === userTeam.teamId
-        ? nextUserFixture.awayTeamId
-        : nextUserFixture.homeTeamId;
-    const opponentTeam = season.lock.season.teams.find((team) => team.teamId === opponentId);
+    const opponentTeam = season.lock.season.teams.find(
+      (team) => team.teamId === nextUserFixture.opponentTeamId,
+    );
     if (!opponentTeam) return null;
     return {
       fixture: nextUserFixture,

@@ -38,6 +38,7 @@ const FIXTURE: FullCourtUserFixture = {
   homeTeamId: 'usr',
   awayTeamId: 'opp',
   userSide: 'home',
+  opponentTeamId: 'opp',
 };
 
 const USER_TEAM: FullCourtRegularSeason['teams'][number] = {

@@ -1,7 +1,7 @@
 import {
-  CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
-  CAP_RUSH_PLAYOFF_TEAMS,
-  CAP_RUSH_SERIES_GAMES,
+  NBA_REGULAR_SEASON_GAMES_PER_TEAM,
+  NBA_PLAYOFF_TEAM_COUNT,
+  NBA_PLAYOFF_SERIES_MAX_GAMES,
   capRushConferenceRoundName,
   franchiseAbbreviation,
   type FullCourtPlayoffAdaptation,
@@ -83,6 +83,18 @@ export interface FullCourtHomeControls {
   readonly status: string;
 }
 
+/**
+ * Adapts a presented simulation action back into the typed advance options
+ * the controller forwards, so batch behavior like a whole-series sim survives.
+ */
+export function fullCourtHomeActionOptions(action: FullCourtHomeAction): FullCourtAdvanceOptions {
+  return {
+    stopAtInjury: action.stopAtInjury,
+    stopAtReview: action.stopAtReview,
+    ignoreOpponentAdjustment: action.ignoreOpponentAdjustment,
+  };
+}
+
 type ScoreWithOutcome = Pick<FullCourtSeasonScore, 'homeTeamId' | 'awayTeamId' | 'outcome'>;
 
 export function fullCourtResultOf(
@@ -138,7 +150,7 @@ export function fullCourtUserSchedule(
       .map((score) => [score.gameId, score]),
   );
 
-  return Array.from({ length: CAP_RUSH_CONFERENCE_GAMES_PER_TEAM }, (_, index) => {
+  return Array.from({ length: NBA_REGULAR_SEASON_GAMES_PER_TEAM }, (_, index) => {
     const slot = index + 1;
     const fixture = fixtureBySlot.get(slot);
     if (fixture === undefined) {
@@ -413,8 +425,8 @@ export function fullCourtHomeControls(input: {
   readonly restConflict?: boolean;
 }): FullCourtHomeControls {
   const { lock, checkpoint, playoff, pendingForfeit, busy, restConflict = false } = input;
-  const played = Math.min(CAP_RUSH_CONFERENCE_GAMES_PER_TEAM, checkpoint.completedThroughSlot);
-  const remaining = CAP_RUSH_CONFERENCE_GAMES_PER_TEAM - played;
+  const played = Math.min(NBA_REGULAR_SEASON_GAMES_PER_TEAM, checkpoint.completedThroughSlot);
+  const remaining = NBA_REGULAR_SEASON_GAMES_PER_TEAM - played;
   const regularComplete = remaining === 0;
   const sim = (
     label: string,
@@ -447,8 +459,11 @@ export function fullCourtHomeControls(input: {
         primary: sim('Play next game', 1),
         secondary: [
           userAlive
-            ? sim('Sim series', CAP_RUSH_SERIES_GAMES, { ignoreOpponentAdjustment: true })
-            : sim('Sim rest of bracket', (CAP_RUSH_PLAYOFF_TEAMS - 1) * CAP_RUSH_SERIES_GAMES),
+            ? sim('Sim series', NBA_PLAYOFF_SERIES_MAX_GAMES, { ignoreOpponentAdjustment: true })
+            : sim(
+                'Sim rest of bracket',
+                (NBA_PLAYOFF_TEAM_COUNT - 1) * NBA_PLAYOFF_SERIES_MAX_GAMES,
+              ),
         ],
       },
       '',

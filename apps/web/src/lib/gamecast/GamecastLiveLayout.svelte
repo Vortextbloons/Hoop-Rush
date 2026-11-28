@@ -43,11 +43,19 @@
 <section class={className} aria-label={label}>
   {@render scoreboard()}
   {#if progress !== null}
-    <div class="bc-progress" aria-hidden="true">
+    <div
+      class="bc-progress"
+      role="progressbar"
+      aria-label="Broadcast progress"
+      aria-valuemin="0"
+      aria-valuemax="100"
+      aria-valuenow={progressPct}
+    >
       <div
         class="bc-progress-fill"
         data-active={progress >= 1 ? undefined : 'true'}
         style:width={`${progressPct}%`}
+        aria-hidden="true"
       ></div>
     </div>
   {/if}

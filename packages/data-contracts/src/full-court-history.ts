@@ -1,6 +1,4 @@
 import { z } from 'zod';
-import { CAP_RUSH_CONFERENCE_GAMES_PER_TEAM } from './cap-rush-league.ts';
-import { CAP_RUSH_PLAYOFF_ROUNDS, CAP_RUSH_SERIES_WINS } from './cap-rush-postseason.ts';
 import {
   FULL_COURT_ACHIEVEMENT_IDS,
   fullCourtAchievementIdSchema,
@@ -8,11 +6,16 @@ import {
 import { fullCourtCoachingPlanSchema } from './full-court-coaching.ts';
 import { fullCourtDraftStateSchema } from './full-court-draft.ts';
 import { idSchema } from './ids.ts';
+import {
+  NBA_PLAYOFF_ROUNDS,
+  NBA_PLAYOFF_SERIES_MAX_GAMES,
+  NBA_REGULAR_SEASON_GAMES_PER_TEAM,
+} from './nba-league-format.ts';
 
 export const FULL_COURT_HISTORY_SCHEMA_VERSION = 1;
 
 const FULL_COURT_MAX_COMPLETED_GAMES =
-  CAP_RUSH_CONFERENCE_GAMES_PER_TEAM + CAP_RUSH_PLAYOFF_ROUNDS * (CAP_RUSH_SERIES_WINS * 2 - 1);
+  NBA_REGULAR_SEASON_GAMES_PER_TEAM + NBA_PLAYOFF_ROUNDS * NBA_PLAYOFF_SERIES_MAX_GAMES;
 
 export const fullCourtHistoryBenchGameSchema = z.object({
   gameId: z.string().min(1),
@@ -84,8 +87,8 @@ export const fullCourtHistoryRecordSchema = z
       status: z.enum(['champion', 'eliminated', 'not-qualified']),
       championTeamId: z.string().min(1),
       championName: z.string().min(1),
-      seriesWon: z.number().int().min(0).max(CAP_RUSH_PLAYOFF_ROUNDS),
-      eliminatedRound: z.number().int().min(1).max(CAP_RUSH_PLAYOFF_ROUNDS).nullable(),
+      seriesWon: z.number().int().min(0).max(NBA_PLAYOFF_ROUNDS),
+      eliminatedRound: z.number().int().min(1).max(NBA_PLAYOFF_ROUNDS).nullable(),
     }),
     achievements: z.array(fullCourtAchievementIdSchema).max(FULL_COURT_ACHIEVEMENT_IDS.length),
     /**
@@ -106,7 +109,7 @@ export const fullCourtHistoryRecordSchema = z
     }
     if (
       record.regularSeason.wins + record.regularSeason.losses !==
-      CAP_RUSH_CONFERENCE_GAMES_PER_TEAM
+      NBA_REGULAR_SEASON_GAMES_PER_TEAM
     ) {
       context.addIssue({
         code: 'custom',
@@ -118,7 +121,7 @@ export const fullCourtHistoryRecordSchema = z
     const validFinish =
       playoffs.status === 'champion'
         ? playoffs.championTeamId === record.teamId &&
-          playoffs.seriesWon === CAP_RUSH_PLAYOFF_ROUNDS &&
+          playoffs.seriesWon === NBA_PLAYOFF_ROUNDS &&
           playoffs.eliminatedRound === null
         : playoffs.championTeamId !== record.teamId &&
           (playoffs.status === 'eliminated'

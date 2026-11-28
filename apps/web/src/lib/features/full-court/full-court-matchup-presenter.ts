@@ -92,8 +92,7 @@ export function buildFullCourtMatchupEditorView(
     forOpponentId,
   } = context;
 
-  const expectedOpponentId =
-    fixture.homeTeamId === userTeam.teamId ? fixture.awayTeamId : fixture.homeTeamId;
+  const expectedOpponentId = fixture.opponentTeamId;
   if (opponentTeam.teamId !== expectedOpponentId) return null;
 
   const drifted =

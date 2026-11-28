@@ -6,6 +6,12 @@ import { positionSchema } from './positions.ts';
 import { capRushDigestSchema } from './cap-rush-versions.ts';
 import { havocGameAuditSchema, havocGameResultSchema } from './havoc-game.ts';
 import {
+  NBA_PLAYOFF_ROUNDS,
+  NBA_PLAYOFF_SERIES_MAX_GAMES,
+  NBA_PLAYOFF_SERIES_WINS,
+  NBA_PLAYOFF_TEAM_COUNT,
+} from './nba-league-format.ts';
+import {
   CAP_RUSH_CONFERENCE_SIZE,
   capRushConferenceSchema,
   capRushBoxScoreSchema,
@@ -14,10 +20,10 @@ import {
 
 export const CAP_RUSH_CONFERENCE_POSTSEASON_VERSION = 'cap-rush-postseason-v2';
 export const CAP_RUSH_FINALS_MVP_VERSION = 'cap-rush-finals-mvp-v1';
-export const CAP_RUSH_PLAYOFF_TEAMS = 16;
-export const CAP_RUSH_PLAYOFF_ROUNDS = 4;
-export const CAP_RUSH_SERIES_WINS = 4;
-export const CAP_RUSH_SERIES_GAMES = 7;
+export const CAP_RUSH_PLAYOFF_TEAMS = NBA_PLAYOFF_TEAM_COUNT;
+export const CAP_RUSH_PLAYOFF_ROUNDS = NBA_PLAYOFF_ROUNDS;
+export const CAP_RUSH_SERIES_WINS = NBA_PLAYOFF_SERIES_WINS;
+export const CAP_RUSH_SERIES_GAMES = NBA_PLAYOFF_SERIES_MAX_GAMES;
 export const CAP_RUSH_LEAGUE_TEAMS = 31;
 export const CAP_RUSH_USER_TEAM_ID = 'cap-rush-human';
 

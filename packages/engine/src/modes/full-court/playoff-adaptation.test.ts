@@ -490,11 +490,16 @@ describe('full court playoff adaptation', () => {
     // Advance until user's series has 2 played games with interior offense, triggering protect-paint for Game 3.
     let game3Preview = null as ReturnType<typeof fullCourtUserNextPlayoffMatchup>;
     for (let step = 0; step < 30; step += 1) {
+      const view = fullCourtPlayoffView(playoffs, checkpoint);
       const preview = fullCourtUserNextPlayoffMatchup({
         userTeamId: lock.season.userTeamId,
         runSeed: lock.season.runSeed,
-        series: fullCourtPlayoffView(playoffs, checkpoint).series,
+        series: view.series,
       });
+      expect(view.nextUserGame?.gameId).toBe(preview?.gameId);
+      if (view.nextGame?.userSide != null) {
+        expect(view.nextUserGame).toEqual(view.nextGame);
+      }
       if (preview !== null && preview.gameOrdinal === 3) {
         game3Preview = preview;
         break;

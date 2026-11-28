@@ -21,7 +21,7 @@
     gamecastBoxScoreTotals,
   } from '#lib/gamecast/gamecast-box-score.js';
   import { gamecastPeriodLabel } from '#lib/gamecast/gamecast-broadcast-view.js';
-  import { GAMECAST_TICK_MS, gamecastPlaybackStep } from '#lib/gamecast/gamecast-playback.js';
+  import { GamecastPlaybackLifecycle } from '#lib/gamecast/gamecast-playback-lifecycle.svelte.js';
   import { ArrowUpRight } from '@lucide/svelte';
   import { onMount } from 'svelte';
   import GameScoreboard from '#lib/components/GameScoreboard.svelte';
@@ -128,17 +128,26 @@
   );
   const totalFrames = $derived(Math.max(1, frames.length - 1));
 
-  // Same cadence as the Cap Rush Simcast and the multiplayer broadcasts: a
-  // 100ms tick reveals 4% of the tape, so the whole game plays in ~2.5s.
+  // The shared 100ms tick reveals 4% of the tape per step, so the whole game
+  // plays in about two and a half seconds. The component owns the cursor; the
+  // lifecycle owns cadence and controls.
   let cursor = $state(0);
-  let paused = $state(false);
-  const speed = 4;
+  const playback = new GamecastPlaybackLifecycle(() => ({
+    total: frames.length,
+    maxCursor: Math.max(0, frames.length - 1),
+    cursor,
+    seek: (next) => {
+      cursor = next;
+    },
+  }));
+  const paused = $derived(playback.paused);
+  const speed = playback.speed;
 
   const fold = $derived(fullCourtLiveBoxFold(game));
   const liveBox = $derived(fold.linesAt(cursor));
   const frame = $derived(frames[cursor]);
-  const finished = $derived(cursor >= frames.length - 1);
-  const progress = $derived(cursor / totalFrames);
+  const finished = $derived(playback.finished);
+  const progress = $derived(playback.progress);
 
   const userBox = $derived(homeIsUser ? liveBox.home : liveBox.away);
   const opponentBox = $derived(homeIsUser ? liveBox.away : liveBox.home);
@@ -282,25 +291,15 @@
       : [],
   );
 
-  // Cap Rush and the multiplayer broadcasts tick every 100ms and reveal
-  // `speed` percent of the tape, so 4x lands in about two and a half seconds.
-  onMount(() => {
-    const timer = setInterval(() => {
-      if (paused || finished) return;
-      cursor = Math.min(frames.length - 1, cursor + gamecastPlaybackStep(frames.length, speed));
-    }, GAMECAST_TICK_MS);
-    return () => clearInterval(timer);
-  });
+  onMount(() => playback.start());
 
   function step(direction: -1 | 1): void {
-    paused = true;
-    cursor = fullCourtPossessionCursor(frames, cursor, direction);
+    playback.pause();
+    playback.seek(fullCourtPossessionCursor(frames, cursor, direction));
   }
 
   function seek(value: number): void {
-    if (value <= cursor) return;
-    paused = true;
-    cursor = Math.min(frames.length - 1, value);
+    playback.scrub(value);
   }
 
   function clockLabel(secondsRemaining: number): string {
@@ -418,12 +417,9 @@
         <GamecastPlaybackControls
           {paused}
           complete={finished}
-          ontoggle={() => (paused = !paused)}
-          onskip={() => (cursor = frames.length - 1)}
-          onreplay={() => {
-            cursor = 0;
-            paused = false;
-          }}
+          ontoggle={() => playback.toggle()}
+          onskip={() => playback.skip()}
+          onreplay={() => playback.replay()}
         >
           {#snippet trailing()}
             <span class="font-mono text-[10px] text-muted-foreground uppercase">{speed}× speed</span

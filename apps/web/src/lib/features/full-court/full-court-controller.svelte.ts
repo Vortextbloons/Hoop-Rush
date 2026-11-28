@@ -16,12 +16,11 @@ import {
   type FullCourtAdvanceSeasonCommandInput,
   type FullCourtAdvanceSeasonState,
   type FullCourtPinnedGamePlan,
-  type FullCourtPlayoffProgressionResult,
   type FullCourtUserFixture,
   type SaveFullCourtBlueprintOptions,
 } from '@hoop-rush/application/full-court';
 import {
-  CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
+  NBA_REGULAR_SEASON_GAMES_PER_TEAM,
   FULL_COURT_DEFAULT_COACHING_PLAN,
   FULL_COURT_NEXT_GAME_PLAN_SCHEMA_VERSION,
   fullCourtDefensiveMatchupsSchema,
@@ -42,7 +41,6 @@ import {
   buildFullCourtRegularSeason,
   assertFullCourtCoachingRoster,
   fullCourtDraftIndexOf,
-  fullCourtPlayoffView,
   fullCourtTrainingCampSeed,
   fullCourtUserNextPlayoffMatchup,
   validateFullCourtDefensiveMatchups,
@@ -373,8 +371,7 @@ export class FullCourtController {
       this.#clearDefensiveMatchups();
       return assignments.length === 0;
     }
-    const opponentTeamId =
-      fixture.homeTeamId === userTeam.teamId ? fixture.awayTeamId : fixture.homeTeamId;
+    const opponentTeamId = fixture.opponentTeamId;
     const opponentTeam = season.lock.season.teams.find((team) => team.teamId === opponentTeamId);
     if (opponentTeam === undefined) {
       this.#clearDefensiveMatchups();
@@ -442,9 +439,8 @@ export class FullCourtController {
   #saveNextGamePlan(fixture: FullCourtUserFixture): void {
     const season = this.season;
     if (season === null) return;
-    const { runId, userTeamId } = season.lock.season;
-    const opponentTeamId =
-      fixture.homeTeamId === userTeamId ? fixture.awayTeamId : fixture.homeTeamId;
+    const { runId } = season.lock.season;
+    const opponentTeamId = fixture.opponentTeamId;
     const gameId = fixture.gameId;
     const restingPlayerIds = this.restingForGameId === gameId ? [...this.restingPlayerIds] : [];
     const defensiveMatchups = this.#activeDefensiveMatchupsFor(gameId, opponentTeamId);
@@ -473,10 +469,7 @@ export class FullCourtController {
     const plan = await repository.load(runId);
     if (plan === null || this.#isDisposed()) return;
     const fixture = this.#nextUserFixture();
-    const userTeamId = this.season?.lock.season.userTeamId;
-    const opponentId =
-      fixture?.homeTeamId === userTeamId ? fixture?.awayTeamId : fixture?.homeTeamId;
-    if (fixture?.gameId !== plan.gameId || opponentId !== plan.opponentTeamId) {
+    if (fixture?.gameId !== plan.gameId || fixture.opponentTeamId !== plan.opponentTeamId) {
       await repository.clear(runId, plan.gameId);
       return;
     }
@@ -516,34 +509,10 @@ export class FullCourtController {
   }
 
   nextFilmTarget(): Extract<FullCourtReportTarget, { kind: 'opponent-film' }> | null {
-    const season = this.season;
-    if (season === null) return null;
-    if (this.playoffs !== null) {
-      const nextPlayoff = this.nextPlayoffPreview();
-      return nextPlayoff === null
-        ? null
-        : {
-            kind: 'opponent-film',
-            gameId: nextPlayoff.gameId,
-            opponentTeamId: nextPlayoff.opponentTeamId,
-          };
-    }
-    const { userTeamId, games } = season.lock.season;
-    const next = games.find(
-      (game) =>
-        game.slot === season.checkpoint.completedThroughSlot + 1 &&
-        (game.homeTeamId === userTeamId || game.awayTeamId === userTeamId),
-    );
-    if (!next) return null;
-    const opponentTeamId =
-      next.homeTeamId === userTeamId
-        ? next.awayTeamId
-        : next.awayTeamId === userTeamId
-          ? next.homeTeamId
-          : null;
-    return opponentTeamId === null
+    const fixture = this.#nextUserFixture();
+    return fixture === null
       ? null
-      : { kind: 'opponent-film', gameId: next.gameId, opponentTeamId };
+      : { kind: 'opponent-film', gameId: fixture.gameId, opponentTeamId: fixture.opponentTeamId };
   }
 
   purchaseReport(target: FullCourtReportTarget): Promise<void> {
@@ -698,12 +667,7 @@ export class FullCourtController {
       if (this.restingForGameId !== null && this.restingForGameId !== nextFixture?.gameId) {
         this.#clearRest();
       }
-      const nextOpponentId =
-        nextFixture === null
-          ? null
-          : nextFixture.homeTeamId === season.lock.season.userTeamId
-            ? nextFixture.awayTeamId
-            : nextFixture.homeTeamId;
+      const nextOpponentId = nextFixture?.opponentTeamId ?? null;
       if (
         this.defensiveMatchupsForGameId !== null &&
         (this.defensiveMatchupsForGameId !== nextFixture?.gameId ||
@@ -784,12 +748,12 @@ export class FullCourtController {
 
   /** Matchup and venue copy for the broadcast header, read from the locked fixture. */
   #playbackNote(lock: FullCourtSeasonLock, fixture: FullCourtUserFixture): string {
-    const opponentId =
-      fixture.homeTeamId === lock.season.userTeamId ? fixture.awayTeamId : fixture.homeTeamId;
-    const opponent = lock.season.teams.find((team) => team.teamId === opponentId)?.displayName;
+    const opponent = lock.season.teams.find(
+      (team) => team.teamId === fixture.opponentTeamId,
+    )?.displayName;
     return [
       fixture.userSide === 'home' ? 'vs' : 'at',
-      opponent ?? opponentId,
+      opponent ?? fixture.opponentTeamId,
       fixture.phase === 'playoff' ? '· Playoffs' : null,
     ]
       .filter((part): part is string => part !== null)
@@ -817,17 +781,12 @@ export class FullCourtController {
     });
   }
 
-  async #advancePlayoffGame(
-    input: FullCourtAdvancePlayoffCommandInput,
-  ): Promise<FullCourtPlayoffProgressionResult> {
+  #advancePlayoffGame(input: FullCourtAdvancePlayoffCommandInput) {
     const worker = (this.#worker ??= this.#createWorker());
-    const outcome = await advanceFullCourtPlayoffs(input, {
+    return advanceFullCourtPlayoffs(input, {
       repository: this.#repositories.fullCourtPlayoffRepository,
       simulateGame: (...args) => worker.simulateGame(...args),
     });
-    return outcome.kind === 'simulated'
-      ? { ...outcome, view: fullCourtPlayoffView(input.lock, outcome.checkpoint) }
-      : outcome;
   }
 
   async #submit(command: FullCourtCommand): Promise<void> {
@@ -895,7 +854,7 @@ export class FullCourtController {
       (score) => score.slot <= checkpoint.completedThroughSlot,
     );
     const playoffSave =
-      checkpoint.completedThroughSlot === CAP_RUSH_CONFERENCE_GAMES_PER_TEAM
+      checkpoint.completedThroughSlot === NBA_REGULAR_SEASON_GAMES_PER_TEAM
         ? await this.#repositories.fullCourtPlayoffRepository.load(runId)
         : null;
     if (this.#isDisposed()) return;

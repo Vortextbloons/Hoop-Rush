@@ -1,5 +1,5 @@
 import {
-  CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
+  NBA_REGULAR_SEASON_GAMES_PER_TEAM,
   type FullCourtHistoryRecord,
   type FullCourtPlayoffCheckpoint,
   type FullCourtSeasonCheckpoint,
@@ -83,7 +83,7 @@ export async function loadFullCourtReport(runId: string): Promise<FullCourtRepor
   }
 
   const regularScores = (await persistence.fullCourtSeasonRepository.listScores(runId)).filter(
-    (score) => score.slot <= CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
+    (score) => score.slot <= NBA_REGULAR_SEASON_GAMES_PER_TEAM,
   );
   if (regularScores.length === 0) return null;
 

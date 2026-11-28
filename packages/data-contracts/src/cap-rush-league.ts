@@ -2,12 +2,14 @@ import { z } from 'zod';
 import { playerIdSchema } from './ids.ts';
 import { positionSchema } from './positions.ts';
 import { capRushDigestSchema } from './cap-rush-versions.ts';
+import { NBA_REGULAR_SEASON_GAMES_PER_TEAM, NBA_TEAM_COUNT } from './nba-league-format.ts';
 
 export const CAP_RUSH_LEAGUE_VERSION = 'cap-rush-league-v1';
-export const CAP_RUSH_TAKEOVER_TEAMS = 30;
-export const CAP_RUSH_CONFERENCE_GAMES_PER_TEAM = 82;
-export const CAP_RUSH_CONFERENCE_GAMES = 1230;
-export const CAP_RUSH_CONFERENCE_AI_GAMES = 1148;
+export const CAP_RUSH_TAKEOVER_TEAMS = NBA_TEAM_COUNT;
+export const CAP_RUSH_CONFERENCE_GAMES_PER_TEAM = NBA_REGULAR_SEASON_GAMES_PER_TEAM;
+export const CAP_RUSH_CONFERENCE_GAMES = (NBA_TEAM_COUNT * NBA_REGULAR_SEASON_GAMES_PER_TEAM) / 2;
+export const CAP_RUSH_CONFERENCE_AI_GAMES =
+  CAP_RUSH_CONFERENCE_GAMES - NBA_REGULAR_SEASON_GAMES_PER_TEAM;
 export const CAP_RUSH_CONFERENCE_SIZE = 15;
 export const CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS = 8;
 

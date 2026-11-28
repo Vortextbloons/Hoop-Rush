@@ -1,6 +1,6 @@
 import {
-  CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
-  CAP_RUSH_TAKEOVER_TEAMS,
+  NBA_REGULAR_SEASON_GAMES_PER_TEAM,
+  NBA_TEAM_COUNT,
   FULL_COURT_HEALTH_VERSION,
   FULL_COURT_SEASON_SAVE_SCHEMA_VERSION,
   canonicalJson,
@@ -215,7 +215,7 @@ function validatedSlotContext(
       }
     }
   }
-  if (previousSlot === CAP_RUSH_CONFERENCE_GAMES_PER_TEAM) return { kind: 'season-complete' };
+  if (previousSlot === NBA_REGULAR_SEASON_GAMES_PER_TEAM) return { kind: 'season-complete' };
   const slot = previousSlot + 1;
   const entries = seasonIndex.gamesBySlot.get(slot) ?? [];
   const participants = new Set(entries.flatMap((game) => [game.homeTeamId, game.awayTeamId]));
@@ -223,8 +223,8 @@ function validatedSlotContext(
     (game) => game.homeTeamId === season.userTeamId || game.awayTeamId === season.userTeamId,
   );
   if (
-    entries.length !== CAP_RUSH_TAKEOVER_TEAMS / 2 ||
-    participants.size !== CAP_RUSH_TAKEOVER_TEAMS ||
+    entries.length !== NBA_TEAM_COUNT / 2 ||
+    participants.size !== NBA_TEAM_COUNT ||
     userFixture === undefined
   ) {
     throw new Error('Full Court slot must contain one fixture per team');

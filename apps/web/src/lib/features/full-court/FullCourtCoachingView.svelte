@@ -12,8 +12,6 @@
   } from '@hoop-rush/data-contracts';
   import type { FullCourtBlueprintBindingPreview } from '@hoop-rush/engine';
   import { untrack } from 'svelte';
-  import { AlertTriangle, Check, Hand, Send, Target } from '@lucide/svelte';
-  import type { LucideIcon } from '@lucide/svelte';
   import ActionRow from '#lib/components/ui/ActionRow.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
@@ -21,39 +19,64 @@
   import Panel from '#lib/components/ui/Panel.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
-  import { formatPositions } from '#lib/player-positions.js';
   import FullCourtBlueprintPicker from './FullCourtBlueprintPicker.svelte';
+  import FullCourtClosingFiveEditor from './FullCourtClosingFiveEditor.svelte';
   import FullCourtCourtLineup from './FullCourtCourtLineup.svelte';
-  import FullCourtHierarchyCards from './FullCourtHierarchyCards.svelte';
   import FullCourtMinutesBoard from './FullCourtMinutesBoard.svelte';
-  import FullCourtRoleCards from './FullCourtRoleCards.svelte';
+  import FullCourtPlaymakingPanel from './FullCourtPlaymakingPanel.svelte';
+  import FullCourtReadOnlyGamePlan from './FullCourtReadOnlyGamePlan.svelte';
   import FullCourtRotationLadder from './FullCourtRotationLadder.svelte';
   import FullCourtRuleEditor from './FullCourtRuleEditor.svelte';
+  import FullCourtTacticsPanel from './FullCourtTacticsPanel.svelte';
   import FullCourtUnitPlanner from './FullCourtUnitPlanner.svelte';
   import type { FullCourtArt } from './full-court-art.ts';
   import {
-    FULL_COURT_MAX_PLAYER_MINUTES,
     FULL_COURT_MAX_UNITS,
     FULL_COURT_MINUTE_TOTAL,
-    FULL_COURT_UNIT_MINUTE_BUDGET,
     activeRotationForBlueprint,
     applyFullCourtBlueprintToDraft,
-    defaultFullCourtCoachingDraft,
-    historicalThreePointShare,
-    rebalanceFullCourtMinuteTargets,
-    fullCourtCoachingDraft,
     fullCourtCoachingPlan,
     fullCourtCoachingSignature,
+    fullCourtMinuteGapMessage,
+    fullCourtMinuteSummary,
+    fullCourtRotationPreviewDraft,
     fullCourtTeamMinutes,
-    newFullCourtClosingRule,
-    newFullCourtFoulTroubleRule,
-    nextFullCourtRuleId,
     validateFullCourtCoachingDraft,
     type FullCourtCoachingDraft,
-    type FullCourtNamedUnitDraft,
     type FullCourtOffensiveHierarchyDraft,
     type FullCourtRotationMode,
   } from './full-court-coaching-presenter.ts';
+  import {
+    addFullCourtRule,
+    addFullCourtUnit,
+    copyFullCourtStaffMinutes,
+    defaultFullCourtCoachingEditorSnapshot,
+    fullCourtCoachingEditorSnapshot,
+    moveFullCourtRule,
+    rebalanceFullCourtDraftMinutes,
+    removeFullCourtRule,
+    removeFullCourtUnit,
+    renameFullCourtUnit,
+    replaceFullCourtTactics,
+    setFullCourtBallMovement,
+    setFullCourtClosingFive,
+    setFullCourtHierarchyRole,
+    setFullCourtMinutes,
+    setFullCourtPlaymakingRole,
+    setFullCourtRotationMode,
+    setFullCourtShotEmphasis,
+    setFullCourtStarter,
+    setFullCourtUnitLineup,
+    setFullCourtUnitMinutes,
+    setFullCourtUnitRole,
+    toggleFullCourtClosingFive,
+    toggleFullCourtMinuteLock,
+    updateFullCourtRule,
+    updateFullCourtTactics,
+    useFullCourtUnitAsClosingFive,
+    type FullCourtCoachingEditorSnapshot,
+    type FullCourtPlaymakingRole,
+  } from './full-court-coaching-editor.ts';
 
   import { LINEUP_FINDING_LABELS } from './full-court-scout-labels';
 
@@ -99,55 +122,18 @@
     art?: FullCourtArt | null;
   } = $props();
 
-  const SLOTS = [0, 1, 2, 3, 4] as const;
-  const PACE_OPTIONS = [
-    { value: 'slow', label: 'Slow' },
-    { value: 'balanced', label: 'Balanced' },
-    { value: 'fast', label: 'Fast' },
-  ] as const satisfies readonly { value: FullCourtTactics['pace']; label: string }[];
-  const OFFENSE_OPTIONS = [
-    { value: 'balanced', label: 'Balanced' },
-    { value: 'perimeter', label: 'Perimeter' },
-    { value: 'interior', label: 'Interior' },
-  ] as const satisfies readonly { value: FullCourtTactics['offense']; label: string }[];
-  const DEFENSE_OPTIONS = [
-    { value: 'balanced', label: 'Balanced' },
-    { value: 'pressure', label: 'Pressure' },
-    { value: 'protect-paint', label: 'Protect paint' },
-  ] as const satisfies readonly { value: FullCourtTactics['defense']; label: string }[];
   const ROTATION_OPTIONS = [
     { value: 'automatic', label: 'Staff plan' },
     { value: 'custom', label: 'My plan' },
   ] as const satisfies readonly { value: FullCourtRotationMode; label: string }[];
-  const HIERARCHY_ROLES = [
-    {
-      key: 'primaryPlayerId',
-      label: 'Primary option',
-      hint: 'Gets the strongest boost to scoring opportunities.',
-    },
-    {
-      key: 'secondaryPlayerId',
-      label: 'Second option',
-      hint: 'Takes a moderate share behind the primary option.',
-    },
-    {
-      key: 'floorGeneralPlayerId',
-      label: 'Floor general',
-      hint: 'Starts more possessions and looks to pass. Can also be a scoring option.',
-    },
-  ] as const satisfies readonly {
-    key: keyof FullCourtOffensiveHierarchyDraft;
-    label: string;
-    hint: string;
-  }[];
-  const SELECT_CLASS =
-    'mt-1 min-h-11 w-full min-w-0 rounded-lg border border-line-soft bg-surface-2 px-2.5 text-sm font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50';
 
   const rosterIds = $derived(roster.map((player) => player.playerId));
-  let draft = $state<FullCourtCoachingDraft>(
-    untrack(() => fullCourtCoachingDraft(plan, defaultRotation, rosterIds)),
+  const initialEditor = untrack(() =>
+    fullCourtCoachingEditorSnapshot(plan, defaultRotation, rosterIds),
   );
-  let savedSignature = $state(untrack(() => fullCourtCoachingSignature(plan)));
+  let draft = $state<FullCourtCoachingDraft>(initialEditor.draft);
+  let savedSignature = $state(initialEditor.savedSignature);
+  let readHandler = $state(initialEditor.readHandler);
   let lockedMinutes = $state<string[]>([]);
   let saving = $state(false);
   let saveError = $state<string | null>(null);
@@ -162,12 +148,7 @@
     if (rosterKey === seededRoster) return;
     untrack(() => {
       seededRoster = rosterKey;
-      draft = fullCourtCoachingDraft(plan, defaultRotation, rosterIds);
-      savedSignature = fullCourtCoachingSignature(plan);
-      readHandler = firstConfiguredReadHandler(draft.passingReads, rosterIds);
-      lockedMinutes = [];
-      saveError = null;
-      savedMessage = null;
+      applySnapshot(fullCourtCoachingEditorSnapshot(plan, defaultRotation, rosterIds));
     });
   });
 
@@ -176,7 +157,7 @@
   const editingRotation = $derived(draft.rotationMode === 'custom');
   const minutes = $derived(
     fullCourtTeamMinutes(
-      editingRotation ? draft : { ...draft, ...defaultRotation, closingFive: null },
+      fullCourtRotationPreviewDraft(draft, defaultRotation),
       roster,
       plan,
       health,
@@ -216,21 +197,6 @@
   const fatiguedRotation = $derived(rotationRows.filter((row) => row.health?.tone === 'fatigued'));
   const playersUsed = $derived(
     minutes.starters.length + minutes.bench.filter((row) => row.minutes > 0).length,
-  );
-  const styleSummary = $derived(
-    `${labelFor(PACE_OPTIONS, draft.tactics.pace)} · ${
-      draft.tactics.offense === 'ball-movement'
-        ? 'Ball movement'
-        : labelFor(OFFENSE_OPTIONS, draft.tactics.offense)
-    } · ${labelFor(DEFENSE_OPTIONS, draft.tactics.defense)}`,
-  );
-  const opponentThreePointShare = $derived(
-    opponent === null ? null : historicalThreePointShare(opponent.roster),
-  );
-  const opponentThreePointRead = $derived(
-    opponentThreePointShare === null || leagueThreePointShare === null
-      ? null
-      : Math.round(opponentThreePointShare) - Math.round(leagueThreePointShare),
   );
   const hasHealthData = $derived(rotationRows.some((row) => row.health !== null));
   const availabilityHeadline = $derived(
@@ -278,48 +244,40 @@
       ? 'Ready'
       : `${String(validation.errors.length)} ${validation.errors.length === 1 ? 'issue' : 'issues'}`,
   );
-  function labelFor<T extends string>(
-    options: readonly { value: T; label: string }[],
-    value: T,
-  ): string {
-    return options.find((option) => option.value === value)?.label ?? value;
-  }
-
-  function addRule(kind: FullCourtCoachingRule['kind']): void {
-    const ruleId = nextFullCourtRuleId(draft.rules);
-    draft.rules = [
-      ...draft.rules,
-      kind === 'closing-lineup'
-        ? newFullCourtClosingRule(ruleId, rosterIds)
-        : newFullCourtFoulTroubleRule(ruleId, rosterIds),
-    ];
-    markEdited();
-  }
-
-  function updateRule(index: number, rule: FullCourtCoachingRule): void {
-    draft.rules = draft.rules.map((current, position) => (position === index ? rule : current));
-    markEdited();
-  }
-
-  function removeRule(index: number): void {
-    draft.rules = draft.rules.filter((_rule, position) => position !== index);
-    markEdited();
-  }
-
-  function moveRule(index: number, delta: number): void {
-    const target = index + delta;
-    if (target < 0 || target >= draft.rules.length) return;
-    const rules = [...draft.rules];
-    const [moved] = rules.splice(index, 1);
-    if (moved === undefined) return;
-    rules.splice(target, 0, moved);
-    draft.rules = rules;
-    markEdited();
-  }
-
   function markEdited(): void {
     saveError = null;
     savedMessage = null;
+  }
+
+  function applyDraft(next: FullCourtCoachingDraft): void {
+    if (next === draft) return;
+    draft = next;
+    markEdited();
+  }
+
+  function applySnapshot(snapshot: FullCourtCoachingEditorSnapshot): void {
+    draft = snapshot.draft;
+    savedSignature = snapshot.savedSignature;
+    readHandler = snapshot.readHandler;
+    lockedMinutes = [];
+    saveError = null;
+    savedMessage = null;
+  }
+
+  function addRule(kind: FullCourtCoachingRule['kind']): void {
+    applyDraft(addFullCourtRule(draft, kind, rosterIds));
+  }
+
+  function updateRule(index: number, rule: FullCourtCoachingRule): void {
+    applyDraft(updateFullCourtRule(draft, index, rule));
+  }
+
+  function removeRule(index: number): void {
+    applyDraft(removeFullCourtRule(draft, index));
+  }
+
+  function moveRule(index: number, delta: number): void {
+    applyDraft(moveFullCourtRule(draft, index, delta));
   }
 
   function applyStrategyTactics(tactics: FullCourtTactics, label: string): void {
@@ -331,8 +289,7 @@
       announcement = `${label} tactics are already selected.`;
       return;
     }
-    draft.tactics = { ...tactics };
-    markEdited();
+    applyDraft(replaceFullCourtTactics(draft, tactics));
     announcement = `Applied ${label} tactics to draft. Save changes to use them.`;
   }
 
@@ -376,35 +333,15 @@
   }
 
   function setRotationMode(mode: FullCourtRotationMode): void {
-    draft.rotationMode = mode;
-    markEdited();
+    applyDraft(setFullCourtRotationMode(draft, mode));
   }
 
   function setStarter(slot: number, playerId: string): void {
-    const existingSlot = draft.startingFive.indexOf(playerId);
-    if (existingSlot >= 0 && existingSlot !== slot) {
-      draft.startingFive[existingSlot] = draft.startingFive[slot]!;
-    }
-    draft.startingFive[slot] = playerId;
-    markEdited();
-  }
-
-  function setCloser(slot: number, playerId: string): void {
-    const closers = draft.closingFive;
-    if (closers === null) return;
-    const existingSlot = closers.indexOf(playerId);
-    if (existingSlot >= 0 && existingSlot !== slot) {
-      closers[existingSlot] = closers[slot]!;
-    }
-    closers[slot] = playerId;
-    markEdited();
+    applyDraft(setFullCourtStarter(draft, slot, playerId));
   }
 
   function setMinutes(playerId: string, minutes: number): void {
-    const next = Number.isFinite(minutes)
-      ? Math.max(0, Math.min(FULL_COURT_MAX_PLAYER_MINUTES, Math.round(minutes)))
-      : 0;
-    draft.minuteTargets[playerId] = next;
+    draft = setFullCourtMinutes(draft, playerId, minutes);
     lastMinutesEdit = playerId;
     markEdited();
   }
@@ -416,13 +353,11 @@
   }
 
   function toggleMinuteLock(playerId: string): void {
-    lockedMinutes = lockedMinuteSet.has(playerId)
-      ? lockedMinutes.filter((id) => id !== playerId)
-      : [...lockedMinutes, playerId];
+    lockedMinutes = toggleFullCourtMinuteLock(lockedMinutes, playerId);
   }
 
   function rebalanceMinutes(): void {
-    draft.minuteTargets = rebalanceFullCourtMinuteTargets(
+    draft = rebalanceFullCourtDraftMinutes(
       draft,
       rosterIds,
       defaultRotation.minuteTargets,
@@ -434,81 +369,37 @@
     announcement = 'Rotation minutes rebalanced.';
   }
 
-  function setUnitMinutes(index: number, minutes: number): void {
-    const unit = draft.units[index];
-    if (unit === undefined) return;
-    const next = Number.isFinite(minutes)
-      ? Math.max(0, Math.min(FULL_COURT_UNIT_MINUTE_BUDGET, Math.round(minutes)))
-      : 0;
-    if (next === 0) delete unit.plannedMinutes;
-    else unit.plannedMinutes = next;
-    markEdited();
+  function autofillMinutes(): void {
+    applyDraft(copyFullCourtStaffMinutes(draft, defaultRotation.minuteTargets));
+    lockedMinutes = [];
+    announcement = 'Staff minutes copied. Save changes to use them.';
   }
 
-  function nextUnitName(): string {
-    const taken = new Set(draft.units.map((unit) => unit.name.trim().toLowerCase()));
-    for (let index = 1; ; index += 1) {
-      const candidate = `Unit ${String(index)}`;
-      if (!taken.has(candidate.toLowerCase())) return candidate;
-    }
+  function setUnitMinutes(index: number, minutes: number): void {
+    applyDraft(setFullCourtUnitMinutes(draft, index, minutes));
   }
 
   function addUnit(): void {
     if (locked || draft.units.length >= FULL_COURT_MAX_UNITS) return;
-    const playerIds =
-      draft.startingFive.length === SLOTS.length
-        ? [...draft.startingFive]
-        : rosterIds.slice(0, SLOTS.length);
-    draft.units = [...draft.units, { name: nextUnitName(), playerIds }];
-    markEdited();
+    applyDraft(addFullCourtUnit(draft, rosterIds));
   }
 
   function renameUnit(index: number, name: string): void {
-    draft.units = draft.units.map((unit, position) =>
-      position === index ? { ...unit, name } : unit,
-    );
-    markEdited();
+    applyDraft(renameFullCourtUnit(draft, index, name));
   }
 
-  function setUnitPlayer(index: number, slot: number, playerId: string): void {
-    draft.units = draft.units.map((unit, position) => {
-      if (position !== index) return unit;
-      const playerIds = [...unit.playerIds];
-      const existingSlot = playerIds.indexOf(playerId);
-      if (existingSlot >= 0 && existingSlot !== slot) {
-        playerIds[existingSlot] = playerIds[slot] ?? playerId;
-      }
-      playerIds[slot] = playerId;
-      const roles = unitRoles(unit);
-      if (roles && !playerIds.every((id) => unit.playerIds.includes(id))) {
-        draft.unitRoles = (draft.unitRoles ?? []).filter((entry) => entry !== roles);
-        if (!unitRoles({ ...unit, playerIds })) {
-          const primary = roles.primaryPlayerId;
-          const initiator = roles.floorGeneralPlayerId;
-          const next = {
-            playerIds,
-            ...(primary && playerIds.includes(primary) ? { primaryPlayerId: primary } : {}),
-            ...(initiator && playerIds.includes(initiator)
-              ? { floorGeneralPlayerId: initiator }
-              : {}),
-          };
-          if (next.primaryPlayerId || next.floorGeneralPlayerId) draft.unitRoles.push(next);
-        }
-      }
-      return { ...unit, playerIds };
-    });
-    markEdited();
+  function setUnitLineup(index: number, playerIds: string[]): void {
+    applyDraft(setFullCourtUnitLineup(draft, index, playerIds));
   }
 
   function removeUnit(index: number): void {
-    draft.units = draft.units.filter((_unit, position) => position !== index);
-    markEdited();
+    applyDraft(removeFullCourtUnit(draft, index));
   }
 
-  function useUnitAsClosingFive(unit: FullCourtNamedUnitDraft): void {
-    draft.rotationMode = 'custom';
-    draft.closingFive = [...unit.playerIds];
-    markEdited();
+  function useUnitAsClosingFive(index: number): void {
+    const unit = draft.units[index];
+    if (unit === undefined) return;
+    applyDraft(useFullCourtUnitAsClosingFive(draft, index));
     announcement = `${unit.name || 'Named unit'} copied to the closing five. Save changes to use it.`;
   }
 
@@ -516,8 +407,41 @@
     role: keyof FullCourtOffensiveHierarchyDraft,
     playerId: string | null,
   ): void {
-    draft.hierarchy[role] = playerId === null || playerId === '' ? null : playerId;
-    markEdited();
+    applyDraft(setFullCourtHierarchyRole(draft, role, playerId));
+  }
+
+  function setPlaymakingRole(role: FullCourtPlaymakingRole, playerId: string | null): void {
+    const selection = setFullCourtPlaymakingRole(draft, readHandler, role, playerId);
+    readHandler = selection.readHandler;
+    applyDraft(selection.draft);
+  }
+
+  function setUnitRole(
+    index: number,
+    role: 'primaryPlayerId' | 'floorGeneralPlayerId',
+    playerId: string,
+  ): void {
+    applyDraft(setFullCourtUnitRole(draft, index, role, playerId));
+  }
+
+  function toggleClosingFive(enabled: boolean): void {
+    applyDraft(toggleFullCourtClosingFive(draft, enabled));
+  }
+
+  function setClosingFive(playerIds: string[]): void {
+    applyDraft(setFullCourtClosingFive(draft, playerIds));
+  }
+
+  function cancel(): void {
+    applySnapshot(fullCourtCoachingEditorSnapshot(plan, defaultRotation, rosterIds));
+    announcement = 'Changes discarded.';
+  }
+
+  function reset(): void {
+    const level = draft.interfaceLevel;
+    applySnapshot(defaultFullCourtCoachingEditorSnapshot(plan, defaultRotation, rosterIds, level));
+    announcement =
+      'Reset to balanced tactics, automatic rotation, no scoring roles, no star staggering, no named units, and no conditional rules.';
   }
 
   const WORKSPACES = [
@@ -525,30 +449,7 @@
     { id: 'rotation', label: 'Rotation' },
     { id: 'situations', label: 'Game Situations' },
   ] as const;
-  function firstConfiguredReadHandler(
-    passingReads: FullCourtCoachingDraft['passingReads'],
-    validIds: readonly string[],
-  ): string {
-    const valid = new Set(validIds);
-    for (const [handler, targets] of Object.entries(passingReads ?? {})) {
-      if (valid.has(handler) && targets.length > 0) return handler;
-    }
-    return '';
-  }
-
   let lastMinutesEdit: string | null = null;
-  let readHandler = $state(
-    untrack(() => firstConfiguredReadHandler(draft.passingReads, rosterIds)),
-  );
-  const configuredPassingReads = $derived(
-    Object.entries(draft.passingReads ?? {})
-      .filter(([handler, targets]) => playerNames.has(handler) && targets.length > 0)
-      .map(([handler, targets]) => ({
-        handler,
-        handlerName: playerNames.get(handler) ?? handler,
-        targetNames: targets.map((id) => playerNames.get(id) ?? id),
-      })),
-  );
   const starterStrengths = $derived(
     scoutedRoster === null
       ? []
@@ -556,134 +457,6 @@
           scoutedRoster.filter((player) => draft.startingFive.includes(player.playerId)),
         ).strengths,
   );
-  const reads = $derived(draft.passingReads?.[readHandler] ?? []);
-
-  const PLAYMAKING_ROLES = [
-    {
-      key: 'handler',
-      label: 'Ball handler',
-      hint: 'Runs the offense and looks for the first passing target.',
-      icon: Hand,
-      emptyText: 'Choose a player',
-    },
-    {
-      key: 'target0',
-      label: 'Top passing target',
-      hint: 'Gets the strongest preference when the handler looks to pass.',
-      icon: Target,
-      emptyText: 'Use player tendencies',
-    },
-    {
-      key: 'target1',
-      label: 'Second passing target',
-      hint: 'The fallback read when the top target is covered.',
-      icon: Send,
-      emptyText: 'Use player tendencies',
-    },
-  ] as const satisfies readonly {
-    key: 'handler' | 'target0' | 'target1';
-    label: string;
-    hint: string;
-    icon: LucideIcon;
-    emptyText: string;
-  }[];
-
-  type PlaymakingRole = (typeof PLAYMAKING_ROLES)[number]['key'];
-
-  const playmakingValues = $derived<Partial<Record<PlaymakingRole, string | null>>>({
-    handler: readHandler === '' ? null : readHandler,
-    target0: reads[0] ?? null,
-    target1: reads[1] ?? null,
-  });
-
-  const playmakingDisabled = $derived<readonly PlaymakingRole[]>(
-    readHandler === '' ? ['target0', 'target1'] : reads.length === 0 ? ['target1'] : [],
-  );
-
-  function passingExclusions(role: PlaymakingRole): readonly string[] {
-    if (role === 'handler') return [];
-    const other = reads[role === 'target0' ? 1 : 0];
-    return [readHandler, other].filter((id): id is string => id !== undefined && id !== '');
-  }
-
-  function setPlaymakingRole(role: PlaymakingRole, playerId: string | null): void {
-    if (role === 'handler') {
-      readHandler = playerId ?? '';
-      return;
-    }
-    if (readHandler === '') return;
-    setRead(role === 'target0' ? 0 : 1, playerId ?? '');
-  }
-
-  function setRead(slot: number, target: string): void {
-    const next = [...reads];
-    if (target === '') next.splice(slot, 1);
-    else next[slot] = target;
-    draft.passingReads ??= {};
-    if (next.length === 0) delete draft.passingReads[readHandler];
-    else draft.passingReads[readHandler] = next;
-    markEdited();
-  }
-
-  function unitRoles(unit: FullCourtNamedUnitDraft) {
-    return draft.unitRoles?.find((entry) =>
-      entry.playerIds.every((id) => unit.playerIds.includes(id)),
-    );
-  }
-
-  function setUnitRole(
-    unit: FullCourtNamedUnitDraft,
-    role: 'primaryPlayerId' | 'floorGeneralPlayerId',
-    playerId: string,
-  ): void {
-    const current = unitRoles(unit);
-    const next = { ...current, playerIds: [...unit.playerIds] };
-    if (playerId === '') delete next[role];
-    else next[role] = playerId;
-    draft.unitRoles = (draft.unitRoles ?? []).filter((entry) => entry !== current);
-    if (next.primaryPlayerId || next.floorGeneralPlayerId) draft.unitRoles.push(next);
-    markEdited();
-  }
-
-  function toggleClosingFive(enabled: boolean): void {
-    draft.closingFive = enabled ? [...draft.startingFive] : null;
-    markEdited();
-  }
-
-  function cancel(): void {
-    draft = fullCourtCoachingDraft(plan, defaultRotation, rosterIds);
-    savedSignature = fullCourtCoachingSignature(plan);
-    readHandler = firstConfiguredReadHandler(draft.passingReads, rosterIds);
-    lockedMinutes = [];
-    saveError = null;
-    savedMessage = null;
-    announcement = 'Changes discarded.';
-  }
-
-  function reset(): void {
-    const level = draft.interfaceLevel;
-    draft = defaultFullCourtCoachingDraft(defaultRotation, rosterIds);
-    draft.interfaceLevel = level;
-    savedSignature = fullCourtCoachingSignature(plan);
-    readHandler = '';
-    lockedMinutes = [];
-    saveError = null;
-    savedMessage = null;
-    announcement =
-      'Reset to balanced tactics, automatic rotation, no scoring roles, no star staggering, no named units, and no conditional rules.';
-  }
-
-  function minutesSummary(): string {
-    if (displayedMinutes === FULL_COURT_MINUTE_TOTAL) {
-      return `All ${String(FULL_COURT_MINUTE_TOTAL)} minutes assigned.`;
-    }
-    if (displayedMinutes < FULL_COURT_MINUTE_TOTAL) {
-      const amount = FULL_COURT_MINUTE_TOTAL - displayedMinutes;
-      return `${String(amount)} ${amount === 1 ? 'minute' : 'minutes'} left to assign.`;
-    }
-    const amount = displayedMinutes - FULL_COURT_MINUTE_TOTAL;
-    return `${String(amount)} ${amount === 1 ? 'minute' : 'minutes'} over ${String(FULL_COURT_MINUTE_TOTAL)}.`;
-  }
 
   async function save(): Promise<void> {
     if (!validation.valid || locked) return;
@@ -835,193 +608,34 @@
               />
             </Panel>
           {/if}
-          <Panel as="section" padding="sm" aria-label="Style">
-            <SectionHeading level={4} size="sm" title="Team tactics" description={styleSummary} />
-            <div class="mt-3 grid gap-2">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <span class="text-sm font-semibold">Pace</span>
-                <SegmentedControl
-                  label="Pace"
-                  value={draft.tactics.pace}
-                  options={PACE_OPTIONS.map((option) => ({ ...option, disabled: locked }))}
-                  onchange={(value) => {
-                    draft.tactics.pace = value;
-                    markEdited();
-                  }}
-                />
-              </div>
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <span class="text-sm font-semibold">Shot emphasis</span>
-                <SegmentedControl
-                  label="Shot emphasis"
-                  value={draft.tactics.offense === 'ball-movement'
-                    ? 'balanced'
-                    : draft.tactics.offense}
-                  options={OFFENSE_OPTIONS.map((option) => ({ ...option, disabled: locked }))}
-                  onchange={(value) => {
-                    if (draft.tactics.offense === 'ball-movement')
-                      draft.tactics.ballMovement = true;
-                    draft.tactics.offense = value;
-                    markEdited();
-                  }}
-                />
-              </div>
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <label class="flex items-start gap-2">
-                  <input
-                    type="checkbox"
-                    class="mt-1 accent-primary"
-                    disabled={locked}
-                    checked={draft.tactics.ballMovement === true ||
-                      draft.tactics.offense === 'ball-movement'}
-                    onchange={(event) => {
-                      if (draft.tactics.offense === 'ball-movement')
-                        draft.tactics.offense = 'balanced';
-                      if (event.currentTarget.checked) draft.tactics.ballMovement = true;
-                      else delete draft.tactics.ballMovement;
-                      markEdited();
-                    }}
-                  />
-                  <span>
-                    <span class="block text-sm font-semibold">Move the ball</span>
-                    <span class="text-xs text-muted-foreground"
-                      >More passing and assists, with more turnover risk.</span
-                    >
-                  </span>
-                </label>
-              </div>
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <span class="text-sm font-semibold">Defense</span>
-                <SegmentedControl
-                  label="Defense"
-                  value={draft.tactics.defense}
-                  options={DEFENSE_OPTIONS.map((option) => ({ ...option, disabled: locked }))}
-                  onchange={(value) => {
-                    draft.tactics.defense = value;
-                    markEdited();
-                  }}
-                />
-              </div>
-            </div>
-            <p class="mt-2 text-xs text-muted-foreground">
-              {draft.tactics.defense === 'pressure'
-                ? 'Force more steals at the cost of energy and defensive rebounds.'
-                : draft.tactics.defense === 'protect-paint'
-                  ? 'Give up more outside shots to protect the rim and secure rebounds.'
-                  : 'Use each player’s usual defensive tendencies.'}
-            </p>
-            {#if !readOnly && opponent !== null && opponentThreePointShare !== null}
-              <p class="mt-1 text-xs text-muted-foreground">
-                {opponent.displayName} &middot; {Math.round(opponentThreePointShare)}% historical
-                three-point share
-                {#if opponentThreePointRead !== null}
-                  {#if opponentThreePointRead === 0}
-                    &middot; matches the league average
-                  {:else}
-                    &middot; {Math.abs(opponentThreePointRead)} pts
-                    {opponentThreePointRead > 0 ? 'above' : 'below'} the league average
-                  {/if}
-                {/if}
-              </p>
-            {/if}
-          </Panel>
+          <FullCourtTacticsPanel
+            tactics={draft.tactics}
+            {opponent}
+            {leagueThreePointShare}
+            {readOnly}
+            {locked}
+            onPace={(pace) => applyDraft(updateFullCourtTactics(draft, { pace }))}
+            onShotEmphasis={(offense) => applyDraft(setFullCourtShotEmphasis(draft, offense))}
+            onBallMovement={(enabled) => applyDraft(setFullCourtBallMovement(draft, enabled))}
+            onDefense={(defense) => applyDraft(updateFullCourtTactics(draft, { defense }))}
+          />
         </div>
         {#if !readOnly}
-          <Panel as="section" padding="sm" aria-label="Offensive roles">
-            <SectionHeading
-              level={4}
-              size="sm"
-              title="Scoring hierarchy"
-              description="Choose who the offense plays through, in order."
-            />
-            <FullCourtHierarchyCards
-              hierarchy={draft.hierarchy}
-              {roster}
-              {art}
-              {locked}
-              onChange={setHierarchyRole}
-            />
-          </Panel>
-        {/if}
-        {#if !readOnly}
-          <Panel as="section" padding="sm" aria-label="Offensive roles">
-            <SectionHeading
-              level={4}
-              size="sm"
-              title="Playmaking"
-              description="Choose the ball handler, then the reads he looks for."
-            />
-            <FullCourtRoleCards
-              roles={PLAYMAKING_ROLES}
-              values={playmakingValues}
-              {roster}
-              {art}
-              {locked}
-              disabledKeys={playmakingDisabled}
-              excludedIds={passingExclusions}
-              onChange={setPlaymakingRole}
-            />
-            <p class="mt-2 text-xs text-muted-foreground">
-              The top target gets the strongest preference. Players still follow their tendencies.
-            </p>
-            {#if configuredPassingReads.length > 0}
-              <div
-                class="mt-2 flex flex-wrap items-center gap-1.5"
-                aria-label="Saved passing reads"
-              >
-                <span class="ui-micro">Saved reads</span>
-                {#each configuredPassingReads as entry (entry.handler)}
-                  <button
-                    type="button"
-                    class="rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors {readHandler ===
-                    entry.handler
-                      ? 'border-primary bg-primary/10 text-primary'
-                      : 'border-line-soft bg-surface-1 text-muted-foreground hover:text-foreground'}"
-                    aria-pressed={readHandler === entry.handler}
-                    onclick={() => (readHandler = entry.handler)}
-                  >
-                    {entry.handlerName} &rarr; {entry.targetNames.join(', ')}
-                  </button>
-                {/each}
-              </div>
-            {/if}
-            {#each draft.units as unit, index (index)}
-              <fieldset class="mt-4 grid gap-2 md:grid-cols-2">
-                <legend class="text-sm font-semibold">{unit.name}</legend>
-                {#if scoutedRoster !== null}
-                  {@const strengths = fullCourtLineupFitReport(
-                    scoutedRoster.filter((player) => unit.playerIds.includes(player.playerId)),
-                  ).strengths}
-                  {#if strengths.length}
-                    <p class="text-xs text-muted-foreground md:col-span-2">
-                      {strengths.map((strength) => LINEUP_FINDING_LABELS[strength.code]).join(', ')}
-                    </p>
-                  {/if}
-                {/if}
-                {#each ['floorGeneralPlayerId', 'primaryPlayerId'] as role (role)}
-                  {@const key =
-                    role === 'primaryPlayerId' ? 'primaryPlayerId' : 'floorGeneralPlayerId'}
-                  <label class="grid gap-1">
-                    <span class="text-xs"
-                      >{key === 'primaryPlayerId' ? 'Scoring priority' : 'Initiator'}</span
-                    >
-                    <select
-                      class={SELECT_CLASS}
-                      disabled={locked}
-                      value={unitRoles(unit)?.[key] ?? ''}
-                      onchange={(event) => setUnitRole(unit, key, event.currentTarget.value)}
-                    >
-                      <option value="">Use team role</option>
-                      {#each unit.playerIds as id (id)}
-                        <option value={id}>{playerNames.get(id)}</option>
-                      {/each}
-                    </select>
-                  </label>
-                {/each}
-              </fieldset>
-            {/each}
-            <div class="mt-4 rounded-lg border border-line-soft bg-surface-1 px-3 py-2.5"></div>
-          </Panel>
+          <FullCourtPlaymakingPanel
+            hierarchy={draft.hierarchy}
+            passingReads={draft.passingReads}
+            {readHandler}
+            units={draft.units}
+            unitRoles={draft.unitRoles}
+            {roster}
+            {scoutedRoster}
+            {art}
+            {locked}
+            onHierarchyRole={setHierarchyRole}
+            onPlaymakingRole={setPlaymakingRole}
+            onSelectHandler={(handler) => (readHandler = handler)}
+            onUnitRole={setUnitRole}
+          />
         {/if}
       </div>
       <div class="workspace-content" hidden={workspace !== 'rotation'}>
@@ -1030,9 +644,7 @@
             class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-accent/40 bg-accent/10 px-3 py-2"
           >
             <p class="text-xs font-semibold text-accent">
-              {minutesGap > 0
-                ? `Add ${String(minutesGap)} more ${minutesGap === 1 ? 'minute' : 'minutes'} to reach ${String(FULL_COURT_MINUTE_TOTAL)}.`
-                : `Remove ${String(Math.abs(minutesGap))} ${Math.abs(minutesGap) === 1 ? 'minute' : 'minutes'} to reach ${String(FULL_COURT_MINUTE_TOTAL)}.`}
+              {fullCourtMinuteGapMessage(minutesGap)}
             </p>
             <Button
               size="sm"
@@ -1147,17 +759,7 @@
             <SectionHeading level={4} size="sm" title="Minutes">
               {#snippet actions()}
                 {#if !readOnly && editingRotation}
-                  <Button
-                    tone="secondary"
-                    size="sm"
-                    disabled={locked}
-                    onclick={() => {
-                      draft.minuteTargets = { ...defaultRotation.minuteTargets };
-                      lockedMinutes = [];
-                      markEdited();
-                      announcement = 'Staff minutes copied. Save changes to use them.';
-                    }}
-                  >
+                  <Button tone="secondary" size="sm" disabled={locked} onclick={autofillMinutes}>
                     Autofill minutes
                   </Button>
                 {/if}
@@ -1180,7 +782,7 @@
             {/if}
             <FullCourtMinutesBoard
               groups={minuteGroups}
-              summary={minutesSummary()}
+              summary={fullCourtMinuteSummary(displayedMinutes)}
               {displayedMinutes}
               locked={locked || !editingRotation}
               readOnly={readOnly || !editingRotation}
@@ -1193,43 +795,14 @@
           </div>
 
           {#if editingRotation}
-            <div class="mt-4 border-t border-line-soft pt-3">
-              <label class="flex items-center gap-2 text-sm font-semibold">
-                <input
-                  type="checkbox"
-                  class="size-4 accent-primary"
-                  checked={draft.closingFive !== null}
-                  disabled={locked}
-                  onchange={(event) => toggleClosingFive(event.currentTarget.checked)}
-                />
-                Set a closing five
-              </label>
-              <p class="mt-1 text-[11px] leading-snug text-muted-foreground">
-                Optional. Used in late, close games.
-              </p>
-              {#if draft.closingFive !== null}
-                {@const closers = draft.closingFive}
-                <div class="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
-                  {#each SLOTS as slot (slot)}
-                    <label class="min-w-0">
-                      <span class="ui-micro">Closer {slot + 1}</span>
-                      <select
-                        class={SELECT_CLASS}
-                        value={closers[slot] ?? ''}
-                        disabled={locked}
-                        onchange={(event) => setCloser(slot, event.currentTarget.value)}
-                      >
-                        {#each roster as player (player.playerId)}
-                          <option value={player.playerId}>
-                            {player.displayName} · {formatPositions(player.positions)}
-                          </option>
-                        {/each}
-                      </select>
-                    </label>
-                  {/each}
-                </div>
-              {/if}
-            </div>
+            <FullCourtClosingFiveEditor
+              enabled={draft.closingFive !== null}
+              playerIds={draft.closingFive ?? []}
+              {roster}
+              {locked}
+              onToggle={toggleClosingFive}
+              onLineup={setClosingFive}
+            />
           {/if}
         </Panel>
       </div>
@@ -1256,7 +829,7 @@
                 onRemove={removeUnit}
                 onRename={renameUnit}
                 onMinutes={setUnitMinutes}
-                onPlayer={setUnitPlayer}
+                onLineup={setUnitLineup}
                 onUseAsClosingFive={useUnitAsClosingFive}
               />
             </div>
@@ -1288,57 +861,14 @@
           </Panel>
         {/if}
         {#if readOnly}
-          <Panel as="section" padding="sm" aria-label="Saved situations and roles">
-            <SectionHeading level={4} size="sm" title="Game plan" />
-            <dl class="mt-3 grid gap-3 text-sm sm:grid-cols-2">
-              {#each HIERARCHY_ROLES as role (role.key)}
-                {@const id = draft.hierarchy[role.key]}
-                <div>
-                  <dt class="text-muted-foreground">{role.label}</dt>
-                  <dd class="font-semibold">{id === null ? 'Staff choice' : lineupNames([id])}</dd>
-                </div>
-              {/each}
-              <div>
-                <dt class="text-muted-foreground">Star rotation</dt>
-                <dd>
-                  {draft.staggerStars && hasStaggerScorers
-                    ? 'Keep a leading scorer on the floor when possible'
-                    : 'Normal substitutions'}
-                </dd>
-              </div>
-            </dl>
-            <details class="mt-3 rounded-lg border border-line-soft bg-surface-1 p-3">
-              <summary class="cursor-pointer text-sm font-semibold"
-                >Lineup groups and game situations</summary
-              >
-              <ul class="mt-2 grid gap-2 text-sm">
-                {#each draft.units as unit, index (index)}
-                  <li><strong>{unit.name}</strong> · {lineupNames(unit.playerIds)}</li>
-                {:else}
-                  <li class="text-muted-foreground">No saved lineup groups.</li>
-                {/each}
-                {#each draft.rules as rule (rule.ruleId)}
-                  {#if rule.kind === 'closing-lineup'}
-                    <li>
-                      With {Math.floor(rule.secondsRemainingMax / 60)}:{String(
-                        rule.secondsRemainingMax % 60,
-                      ).padStart(2, '0')} or less left and the score within {rule.scoreMarginMax} points,
-                      use {lineupNames(rule.lineup)}.
-                    </li>
-                  {:else}
-                    <li>
-                      At {rule.foulLimit} fouls, replace {lineupNames([rule.playerId])} with {rule.replacementPlayerId ==
-                      null
-                        ? 'a staff-selected substitute'
-                        : lineupNames([rule.replacementPlayerId])}.
-                    </li>
-                  {/if}
-                {:else}
-                  <li class="text-muted-foreground">The staff handles in-game adjustments.</li>
-                {/each}
-              </ul>
-            </details>
-          </Panel>
+          <FullCourtReadOnlyGamePlan
+            hierarchy={draft.hierarchy}
+            units={draft.units}
+            rules={draft.rules}
+            staggerStars={draft.staggerStars}
+            {hasStaggerScorers}
+            {lineupNames}
+          />
         {/if}
       </div>
     </fieldset>
@@ -1479,12 +1009,8 @@
     .save-state {
       flex-basis: 100%;
     }
-    .coaching-view :global(.ui-segmented button),
-    summary {
+    .coaching-view :global(.ui-segmented button) {
       min-height: 2.75rem;
-    }
-    summary {
-      align-content: center;
     }
   }
 </style>

@@ -14,6 +14,7 @@ import {
 import {
   FULL_COURT_REVIEW_SLOTS,
   fullCourtGameDayReadiness,
+  fullCourtHomeActionOptions,
   fullCourtHomeControls,
   fullCourtNextReviewSlot,
   fullCourtNextUserFixture,
@@ -408,6 +409,24 @@ describe('full court simulation interruptions', () => {
     expect(controls.secondary[0]?.label).toBe('Sim series');
     expect(controls.secondary[0]?.count).toBe(7);
     expect(controls.secondary[0]?.ignoreOpponentAdjustment).toBe(true);
+  });
+
+  test('preserves batch options when a home action becomes an advance call', () => {
+    const playoffs = fullCourtTestPlayoffLock(lock);
+    const view = fullCourtPlayoffView(playoffs.lock, playoffs.checkpoint);
+    const controls = fullCourtHomeControls({
+      checkpoint: { ...opened, completedThroughSlot: 82 },
+      playoff: view,
+      pendingForfeit: false,
+      busy: false,
+    });
+    const series = controls.secondary[0];
+    if (series === undefined) throw new Error('Missing series action');
+    expect(fullCourtHomeActionOptions(series)).toEqual({
+      stopAtInjury: undefined,
+      stopAtReview: undefined,
+      ignoreOpponentAdjustment: true,
+    });
   });
 
   test('regular-season batches stay uninterrupted once the season is over', () => {

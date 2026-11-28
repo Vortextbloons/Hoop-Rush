@@ -1,19 +1,19 @@
 <script lang="ts">
   import type { SimulationPlayer } from '@hoop-rush/data-contracts';
-  import { formatPositions } from '#lib/player-positions.js';
   import Button from '#lib/components/ui/Button.svelte';
   import type { FullCourtArt } from './full-court-art.ts';
   import {
     FULL_COURT_MAX_UNITS,
     FULL_COURT_UNIT_MINUTE_BUDGET,
     FULL_COURT_UNIT_NAME_MAX_LENGTH,
+    clampFullCourtUnitMinutes,
+    fullCourtLineupMatches,
     type FullCourtNamedUnitDraft,
   } from './full-court-coaching-presenter.ts';
+  import FullCourtLineupSlots from './FullCourtLineupSlots.svelte';
   import FullCourtPortrait from './FullCourtPortrait.svelte';
 
   const SLOTS = [0, 1, 2, 3, 4] as const;
-  const SELECT_CLASS =
-    'mt-1 min-h-9 w-full min-w-0 rounded-lg border border-line-soft bg-surface-2 px-2 text-xs font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50';
 
   let {
     units,
@@ -25,7 +25,7 @@
     onRemove,
     onRename,
     onMinutes,
-    onPlayer,
+    onLineup,
     onUseAsClosingFive,
   }: {
     units: readonly FullCourtNamedUnitDraft[];
@@ -37,8 +37,8 @@
     onRemove: (index: number) => void;
     onRename: (index: number, name: string) => void;
     onMinutes: (index: number, minutes: number) => void;
-    onPlayer: (index: number, slot: number, playerId: string) => void;
-    onUseAsClosingFive: (unit: FullCourtNamedUnitDraft) => void;
+    onLineup: (index: number, playerIds: string[]) => void;
+    onUseAsClosingFive: (index: number) => void;
   } = $props();
 
   const playerById = $derived(
@@ -53,11 +53,6 @@
   const remaining = $derived(Math.max(0, FULL_COURT_UNIT_MINUTE_BUDGET - planned));
   const overBudget = $derived(planned > FULL_COURT_UNIT_MINUTE_BUDGET);
 
-  function clampUnitMinutes(value: number): number {
-    if (!Number.isFinite(value)) return 0;
-    return Math.max(0, Math.min(FULL_COURT_UNIT_MINUTE_BUDGET, Math.round(value)));
-  }
-
   function unitPlayers(unit: FullCourtNamedUnitDraft): SimulationPlayer[] {
     return unit.playerIds
       .map((playerId) => playerById.get(playerId))
@@ -65,9 +60,7 @@
   }
 
   function matchesClosingFive(unit: FullCourtNamedUnitDraft): boolean {
-    if (closingFive === null) return false;
-    const target = new Set(closingFive);
-    return unit.playerIds.length === target.size && unit.playerIds.every((id) => target.has(id));
+    return closingFive !== null && fullCourtLineupMatches(unit.playerIds, closingFive);
   }
 </script>
 
@@ -147,7 +140,7 @@
                   aria-label={`Planned minutes slider for ${unit.name || 'unit'}`}
                   aria-valuetext={`${String(unit.plannedMinutes ?? 0)} minutes`}
                   oninput={(event) =>
-                    onMinutes(index, clampUnitMinutes(event.currentTarget.valueAsNumber))}
+                    onMinutes(index, clampFullCourtUnitMinutes(event.currentTarget.valueAsNumber))}
                 />
                 <input
                   type="number"
@@ -159,7 +152,7 @@
                   disabled={locked}
                   aria-label={`Planned minutes for ${unit.name || 'unit'}`}
                   oninput={(event) =>
-                    onMinutes(index, clampUnitMinutes(event.currentTarget.valueAsNumber))}
+                    onMinutes(index, clampFullCourtUnitMinutes(event.currentTarget.valueAsNumber))}
                 />
                 <span class="ui-micro" aria-hidden="true">min</span>
               </span>
@@ -184,7 +177,7 @@
                 size="sm"
                 type="button"
                 disabled={locked}
-                onclick={() => onUseAsClosingFive(unit)}
+                onclick={() => onUseAsClosingFive(index)}
               >
                 Use as closing five
               </Button>
@@ -200,24 +193,15 @@
             </div>
           </div>
 
-          <div class="unit-lineup">
-            {#each SLOTS as slot (slot)}
-              <label class="min-w-0">
-                <span class="ui-micro">Player {slot + 1}</span>
-                <select
-                  class={SELECT_CLASS}
-                  value={unit.playerIds[slot] ?? ''}
-                  disabled={locked}
-                  onchange={(event) => onPlayer(index, slot, event.currentTarget.value)}
-                >
-                  {#each roster as player (player.playerId)}
-                    <option value={player.playerId}>
-                      {player.displayName} · {formatPositions(player.positions)}
-                    </option>
-                  {/each}
-                </select>
-              </label>
-            {/each}
+          <div class="mt-2">
+            <FullCourtLineupSlots
+              playerIds={unit.playerIds}
+              {roster}
+              labelPrefix="Player"
+              compact
+              disabled={locked}
+              onChange={(playerIds) => onLineup(index, playerIds)}
+            />
           </div>
 
           {#if matchesClosingFive(unit)}
@@ -447,13 +431,6 @@
     color: var(--color-foreground);
     font-size: 0.8125rem;
     font-weight: 600;
-  }
-
-  .unit-lineup {
-    display: grid;
-    gap: 0.4rem;
-    margin-top: 0.55rem;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
   }
 
   .unit-warning {

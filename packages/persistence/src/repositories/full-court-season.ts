@@ -1,5 +1,5 @@
 import {
-  CAP_RUSH_TAKEOVER_TEAMS,
+  NBA_TEAM_COUNT,
   FULL_COURT_SEASON_SAVE_SCHEMA_VERSION,
   capRushLeagueGameId,
   fullCourtSeasonCheckpointSchema,
@@ -22,7 +22,7 @@ import {
   type ParseableSchema,
 } from './support.ts';
 
-const GAMES_PER_SLOT = CAP_RUSH_TAKEOVER_TEAMS / 2;
+const GAMES_PER_SLOT = NBA_TEAM_COUNT / 2;
 
 export type FullCourtSeasonCommitResult =
   { readonly status: 'committed' } | { readonly status: 'replayed' };
@@ -89,10 +89,8 @@ function validateSlotScores(
     }
   }
   const healthTeams = Object.keys(checkpoint.healthByTeam);
-  if (healthTeams.length !== CAP_RUSH_TAKEOVER_TEAMS) {
-    throw new Error(
-      `Full Court season checkpoint requires ${String(CAP_RUSH_TAKEOVER_TEAMS)} health rows`,
-    );
+  if (healthTeams.length !== NBA_TEAM_COUNT) {
+    throw new Error(`Full Court season checkpoint requires ${String(NBA_TEAM_COUNT)} health rows`);
   }
   for (const teamId of healthTeams) {
     if (!teamIds.has(teamId)) {

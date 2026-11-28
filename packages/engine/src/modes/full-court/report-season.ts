@@ -1,7 +1,7 @@
 import {
-  CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
-  CAP_RUSH_PLAYOFF_ROUNDS,
-  CAP_RUSH_SERIES_WINS,
+  NBA_REGULAR_SEASON_GAMES_PER_TEAM,
+  NBA_PLAYOFF_ROUNDS,
+  NBA_PLAYOFF_SERIES_WINS,
   fullCourtSeasonScoreSchema,
   fullCourtVariantSchema,
   type FullCourtPlayoffScore,
@@ -348,9 +348,9 @@ function summarizeRegular(games: readonly UserRegularGame[]): FullCourtSeasonReg
 
   const gamesRecorded = games.length;
   return {
-    gamesExpected: CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
+    gamesExpected: NBA_REGULAR_SEASON_GAMES_PER_TEAM,
     gamesRecorded,
-    complete: gamesRecorded === CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
+    complete: gamesRecorded === NBA_REGULAR_SEASON_GAMES_PER_TEAM,
     wins,
     losses,
     playedGames,
@@ -371,17 +371,13 @@ function playoffOrdinal(gameId: string): number {
 }
 
 function deriveSeries(series: FullCourtSeriesFacts): DerivedSeries {
-  if (
-    !Number.isInteger(series.round) ||
-    series.round < 1 ||
-    series.round > CAP_RUSH_PLAYOFF_ROUNDS
-  ) {
+  if (!Number.isInteger(series.round) || series.round < 1 || series.round > NBA_PLAYOFF_ROUNDS) {
     throw new Error(`Full Court summary: invalid playoff round on ${series.seriesId}`);
   }
   if (series.highTeamId === series.lowTeamId) {
     throw new Error(`Full Court summary: ${series.seriesId} has the same team on both sides`);
   }
-  if (series.games.length > CAP_RUSH_SERIES_WINS * 2 - 1) {
+  if (series.games.length > NBA_PLAYOFF_SERIES_WINS * 2 - 1) {
     throw new Error(`Full Court summary: ${series.seriesId} has too many games`);
   }
 
@@ -419,12 +415,12 @@ function deriveSeries(series: FullCourtSeriesFacts): DerivedSeries {
     }
     if (game.winnerTeamId === series.highTeamId) highWins += 1;
     else lowWins += 1;
-    if (highWins > CAP_RUSH_SERIES_WINS || lowWins > CAP_RUSH_SERIES_WINS) {
+    if (highWins > NBA_PLAYOFF_SERIES_WINS || lowWins > NBA_PLAYOFF_SERIES_WINS) {
       throw new Error(`Full Court summary: ${series.seriesId} has too many wins`);
     }
     if (
       clinchedAt === -1 &&
-      (highWins === CAP_RUSH_SERIES_WINS || lowWins === CAP_RUSH_SERIES_WINS)
+      (highWins === NBA_PLAYOFF_SERIES_WINS || lowWins === NBA_PLAYOFF_SERIES_WINS)
     ) {
       clinchedAt = index;
     }
@@ -438,9 +434,9 @@ function deriveSeries(series: FullCourtSeriesFacts): DerivedSeries {
     highWins,
     lowWins,
     winnerTeamId:
-      highWins === CAP_RUSH_SERIES_WINS
+      highWins === NBA_PLAYOFF_SERIES_WINS
         ? series.highTeamId
-        : lowWins === CAP_RUSH_SERIES_WINS
+        : lowWins === NBA_PLAYOFF_SERIES_WINS
           ? series.lowTeamId
           : null,
   };
@@ -455,7 +451,7 @@ function comebackFromThreeOne(
   userTeamId: string,
   opponentTeamId: string,
 ): boolean {
-  if (games.length < 4 || winsOf(games, userTeamId) !== CAP_RUSH_SERIES_WINS) return false;
+  if (games.length < 4 || winsOf(games, userTeamId) !== NBA_PLAYOFF_SERIES_WINS) return false;
   return (
     winsOf(games.slice(0, 4), userTeamId) === 1 && winsOf(games.slice(0, 4), opponentTeamId) === 3
   );
@@ -482,12 +478,12 @@ function summarizePostseason(input: FullCourtSeasonCompletionInput): {
     }
     rounds.add(series.input.round);
   }
-  if (userSeries.length > CAP_RUSH_PLAYOFF_ROUNDS) {
+  if (userSeries.length > NBA_PLAYOFF_ROUNDS) {
     throw new Error('Full Court summary: user has more than four playoff series');
   }
 
-  const finalsSeries = derived.find((series) => series.input.round === CAP_RUSH_PLAYOFF_ROUNDS);
-  if (derived.filter((series) => series.input.round === CAP_RUSH_PLAYOFF_ROUNDS).length > 1) {
+  const finalsSeries = derived.find((series) => series.input.round === NBA_PLAYOFF_ROUNDS);
+  if (derived.filter((series) => series.input.round === NBA_PLAYOFF_ROUNDS).length > 1) {
     throw new Error('Full Court summary: more than one Finals series was supplied');
   }
   const derivedChampion = finalsSeries?.winnerTeamId ?? null;
@@ -529,7 +525,7 @@ function summarizePostseason(input: FullCourtSeasonCompletionInput): {
   let eliminatedRound: number | null = null;
   const loss = seriesSummaries.find((series) => series.won === false);
   const finalsWin = seriesSummaries.find(
-    (series) => series.round === CAP_RUSH_PLAYOFF_ROUNDS && series.won === true,
+    (series) => series.round === NBA_PLAYOFF_ROUNDS && series.won === true,
   );
   if (championTeamId === input.userTeamId) {
     if (loss !== undefined) {
@@ -549,7 +545,7 @@ function summarizePostseason(input: FullCourtSeasonCompletionInput): {
       last !== undefined &&
       last.complete &&
       last.won === true &&
-      last.round < CAP_RUSH_PLAYOFF_ROUNDS
+      last.round < NBA_PLAYOFF_ROUNDS
     ) {
       userOutcome = 'pending';
     } else if (last !== undefined && !last.complete) {
@@ -679,14 +675,7 @@ function summarizeBench(
         left.gameId.localeCompare(right.gameId),
     )[0] ?? null;
   const benchMobGame =
-    facts
-      .filter((fact) => fact.benchPoints >= FULL_COURT_BENCH_MOB_POINTS)
-      .sort(
-        (left, right) =>
-          right.benchPoints - left.benchPoints ||
-          left.gameNumber - right.gameNumber ||
-          left.gameId.localeCompare(right.gameId),
-      )[0] ?? null;
+    bestGame !== null && bestGame.benchPoints >= FULL_COURT_BENCH_MOB_POINTS ? bestGame : null;
   const gamesExpected = playedRegular.size + playedPlayoff.size;
 
   return {
@@ -706,7 +695,9 @@ interface CompletedGameScore {
   readonly gameNumber: number;
 }
 
-function completedGameFactsOf(game: CompletedGameScore): FullCourtCompletedGameFacts | null {
+export function fullCourtCompletedGameScoreFacts(
+  game: CompletedGameScore,
+): FullCourtCompletedGameFacts | null {
   const { outcome } = game.score;
   if (outcome.kind !== 'played' || outcome.benchPoints === undefined) return null;
   if (outcome.benchPlayers === undefined) return null;
@@ -744,7 +735,7 @@ function userPlayoffGames(
     );
   const games: UserPlayoffGame[] = [];
   const seen = new Set<string>();
-  let gameNumber = CAP_RUSH_CONFERENCE_GAMES_PER_TEAM;
+  let gameNumber = NBA_REGULAR_SEASON_GAMES_PER_TEAM;
   for (const entry of derived) {
     for (const score of entry.games) {
       gameNumber += 1;
@@ -1002,7 +993,7 @@ export function buildFullCourtSeasonStats(
     ...playoffGames,
   ];
   const facts = allGames
-    .map(completedGameFactsOf)
+    .map(fullCourtCompletedGameScoreFacts)
     .filter((fact): fact is FullCourtCompletedGameFacts => fact !== null);
   const bench = summarizeBench(
     { completedGames: facts, userTeamId: input.userTeamId },

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import PlayerFace from '#lib/components/PlayerFace.svelte';
-  import PlayerStatsTable from '#lib/components/PlayerStatsTable.svelte';
+  import PlayerStatsSection from '#lib/components/basketball/PlayerStatsSection.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import BoxScorePanel from '#lib/components/screens/BoxScorePanel.svelte';
   import MvpCard from '#lib/components/screens/MvpCard.svelte';
@@ -33,14 +33,13 @@
   import CapRushBracket from './CapRushBracket.svelte';
   import { loadCapRushArt, type CapRushArt } from './cap-rush-art.js';
   import { Crown, Trophy } from '@lucide/svelte';
-  import { trueShootingPct, usagePct, usagePossessions } from '#lib/format.js';
+  import { ratioPct, trueShootingPct, usagePct, usagePossessions } from '#lib/format.js';
   import {
     apronPenaltyRows,
     apronPenaltyTitle,
     capStatusLabel,
     formatAverage,
     formatMillions,
-    formatShootingPercentage,
     initialsOf,
     recordLabel,
     variantLabel,
@@ -152,9 +151,9 @@
     steals: (line) => formatAverage(line.steals, line.gamesPlayed),
     blocks: (line) => formatAverage(line.blocks, line.gamesPlayed),
     turnovers: (line) => formatAverage(line.turnovers, line.gamesPlayed),
-    fgPct: (line) => formatShootingPercentage(line.fieldGoalsMade, line.fieldGoalsAttempted),
-    threePct: (line) => formatShootingPercentage(line.threesMade, line.threesAttempted),
-    ftPct: (line) => formatShootingPercentage(line.freeThrowsMade, line.freeThrowsAttempted),
+    fgPct: (line) => ratioPct(line.fieldGoalsMade, line.fieldGoalsAttempted),
+    threePct: (line) => ratioPct(line.threesMade, line.threesAttempted),
+    ftPct: (line) => ratioPct(line.freeThrowsMade, line.freeThrowsAttempted),
     tsPct: (line) =>
       trueShootingPct(line.points, line.fieldGoalsAttempted, line.freeThrowsAttempted),
     usagePct: (line) =>
@@ -601,57 +600,49 @@
     {/if}
     {#if statRows.length > 0}
       <BoxScorePanel class="mt-4" label="Season statistics" teams={seasonTeams}>
-        <div class="overflow-x-auto">
-          <PlayerStatsTable
-            columns={statColumns}
-            rows={statRows}
-            rowKey={(line) => `${line.slot}:${line.phase}`}
-            caption={`${comparing ? 'Regular season and postseason' : statsView === 'postseason' ? 'Postseason' : 'Regular season'} averages for the five signed slots`}
-            tableClass="min-w-[860px] text-xs"
-            headClass="border-b border-border/70 font-mono text-[9px] tracking-[0.08em] text-muted-foreground uppercase"
-            rowClass={(line) => {
-              if (!comparing) return 'border-b border-border/40';
-              return line.phase === 'postseason' ? 'border-b border-border/60 bg-surface-2' : '';
-            }}
-            playerCellClass="px-3 py-2 text-left font-semibold"
-            playerHeadCellClass="px-2 py-1 text-left font-medium"
-            headCellClass="px-2 py-1 text-right font-medium"
-            statCellClass="px-2 py-1 text-right font-mono"
-            footClass="font-semibold"
-            playerTotalCellClass="px-2 py-1 text-left"
-            totalCellClass="px-2 py-1 text-right font-mono"
-          >
-            {#snippet identity(line)}
-              {@const face = playerIndex?.players.find((entry) => entry.playerId === line.playerId)}
-              {#if comparing && line.phase === 'postseason'}
-                <span class="sr-only">{line.displayName} {line.slot}</span>
-                <span class="pl-11 font-mono text-[9px] text-muted-foreground">Postseason</span>
-              {:else}
-                <div class="flex min-w-40 items-center gap-2">
-                  {#if manifest && face}
-                    <PlayerFace
-                      player={face}
-                      {manifest}
-                      size="sm"
-                      fallbackInitials={initialsOf(line.displayName)}
-                    />
-                  {:else}
-                    <span
-                      class="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-surface-3 font-display text-xs text-muted-foreground"
-                      >{initialsOf(line.displayName)}</span
-                    >
-                  {/if}
+        <PlayerStatsSection
+          surface="none"
+          columns={statColumns}
+          rows={statRows}
+          rowKey={(line) => `${line.slot}:${line.phase}`}
+          caption={`${comparing ? 'Regular season and postseason' : statsView === 'postseason' ? 'Postseason' : 'Regular season'} averages for the five signed slots`}
+          tableClass="min-w-[860px] text-xs"
+          rowClass={(line) => {
+            if (!comparing) return 'border-b border-border/40';
+            return line.phase === 'postseason' ? 'border-b border-border/60 bg-surface-2' : '';
+          }}
+          statCellClass="font-mono"
+        >
+          {#snippet identity(line)}
+            {@const face = playerIndex?.players.find((entry) => entry.playerId === line.playerId)}
+            {#if comparing && line.phase === 'postseason'}
+              <span class="sr-only">{line.displayName} {line.slot}</span>
+              <span class="pl-11 font-mono text-[9px] text-muted-foreground">Postseason</span>
+            {:else}
+              <div class="flex min-w-40 items-center gap-2">
+                {#if manifest && face}
+                  <PlayerFace
+                    player={face}
+                    {manifest}
+                    size="sm"
+                    fallbackInitials={initialsOf(line.displayName)}
+                  />
+                {:else}
                   <span
-                    ><span class="block">{line.displayName}</span><span
-                      class="font-mono text-[9px] text-muted-foreground"
-                      >{line.slot}{comparing ? ' · Regular season' : ''}</span
-                    ></span
+                    class="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-surface-3 font-display text-xs text-muted-foreground"
+                    >{initialsOf(line.displayName)}</span
                   >
-                </div>
-              {/if}
-            {/snippet}
-          </PlayerStatsTable>
-        </div>
+                {/if}
+                <span
+                  ><span class="block">{line.displayName}</span><span
+                    class="font-mono text-[9px] text-muted-foreground"
+                    >{line.slot}{comparing ? ' · Regular season' : ''}</span
+                  ></span
+                >
+              </div>
+            {/if}
+          {/snippet}
+        </PlayerStatsSection>
       </BoxScorePanel>
     {/if}
   </Panel>

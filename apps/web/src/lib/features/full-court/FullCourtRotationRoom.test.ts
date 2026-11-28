@@ -4,6 +4,7 @@ import { buildSimulationPlayer } from '@hoop-rush/test-fixtures';
 import { render } from 'svelte/server';
 import FullCourtCourtLineup from './FullCourtCourtLineup.svelte';
 import FullCourtHierarchyCards from './FullCourtHierarchyCards.svelte';
+import FullCourtLineupSlots from './FullCourtLineupSlots.svelte';
 import FullCourtMinutesBoard from './FullCourtMinutesBoard.svelte';
 import FullCourtRotationLadder from './FullCourtRotationLadder.svelte';
 import FullCourtUnitPlanner from './FullCourtUnitPlanner.svelte';
@@ -134,6 +135,24 @@ describe('Full Court rotation room', () => {
     expect(body).toContain('Point Guard: Player 1');
   });
 
+  test('lineup slots share the labelled five-player selector', () => {
+    const body = render(FullCourtLineupSlots, {
+      props: {
+        playerIds: ['p1', 'p2', 'p3', 'p4', 'p5'],
+        roster: ROSTER,
+        labelPrefix: 'Closer',
+        layout: 'fixed',
+        onChange: () => undefined,
+      },
+    }).body;
+
+    expect(body).toContain('Closer 1');
+    expect(body).toContain('Closer 5');
+    expect(body).toContain('value="p1"');
+    expect(body).toContain('Player 1');
+    expect(body.split('Closer ').length - 1 >= 5).toBe(true);
+  });
+
   test('unit planner shows the shared 12-minute strip and closing-five tag', () => {
     const unit = {
       name: 'Small Ball',
@@ -149,7 +168,7 @@ describe('Full Court rotation room', () => {
         onRemove: () => undefined,
         onRename: () => undefined,
         onMinutes: () => undefined,
-        onPlayer: () => undefined,
+        onLineup: () => undefined,
         onUseAsClosingFive: () => undefined,
       },
     }).body;

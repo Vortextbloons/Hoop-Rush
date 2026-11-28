@@ -1,5 +1,5 @@
 import {
-  CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
+  NBA_REGULAR_SEASON_GAMES_PER_TEAM,
   capRushPlayoffSeriesId,
   capRushSeriesWinner,
   capRushSeriesWins,
@@ -8,13 +8,14 @@ import {
   type FullCourtSeasonScore,
 } from '@hoop-rush/data-contracts';
 import {
-  fullCourtUserNextPlayoffMatchup,
+  fullCourtPlayoffAdaptationForTeam,
   type FullCourtPlayoffLock,
   type FullCourtSeasonLock,
   type FullCourtSeasonSlotOptions,
 } from '@hoop-rush/engine';
 import type { FullCourtPlayoffAdvanceResult } from './playoffs.ts';
 import {
+  fullCourtFixtureOpponent,
   fullCourtNextReviewSlot,
   fullCourtPlayoffAdjustmentChanged,
   fullCourtRegularSeasonInjuryStop,
@@ -25,7 +26,6 @@ import {
   type FullCourtAdvanceSeasonState,
   type FullCourtPinnedGamePlan,
   type FullCourtPlayedGame,
-  type FullCourtPlayoffView,
   type FullCourtSimulationStop,
 } from './progression.ts';
 import type { FullCourtSeasonAdvanceResult } from './season.ts';
@@ -42,11 +42,7 @@ export interface FullCourtAdvancePlayoffCommandInput {
   readonly options?: FullCourtSeasonSlotOptions;
 }
 
-export type FullCourtPlayoffProgressionResult =
-  | Exclude<FullCourtPlayoffAdvanceResult, { kind: 'simulated' }>
-  | (Extract<FullCourtPlayoffAdvanceResult, { kind: 'simulated' }> & {
-      readonly view: FullCourtPlayoffView;
-    });
+export type FullCourtPlayoffProgressionResult = FullCourtPlayoffAdvanceResult;
 
 export interface FullCourtSeasonCommit {
   readonly checkpoint: FullCourtSeasonCheckpoint;
@@ -134,12 +130,12 @@ export class FullCourtAdvanceSession {
     const { observer } = this.#dependencies;
     const { lock, coaching } = request.season;
     const userTeamId = lock.season.userTeamId;
-    let season = request.season;
+    let checkpoint = request.season.checkpoint;
     let acceptNextForfeit = request.acceptForfeit;
     let played = 0;
     const total = Math.min(
       request.count,
-      Math.max(0, CAP_RUSH_CONFERENCE_GAMES_PER_TEAM - season.checkpoint.completedThroughSlot),
+      Math.max(0, NBA_REGULAR_SEASON_GAMES_PER_TEAM - checkpoint.completedThroughSlot),
     );
     if (total > 0) observer.progress(0, total);
 
@@ -147,27 +143,9 @@ export class FullCourtAdvanceSession {
       if (observer.stopRequested()) {
         return { kind: 'finished', stop: { kind: 'stopped', userGames: played, bracketGames: 0 } };
       }
-      if (season.checkpoint.completedThroughSlot >= CAP_RUSH_CONFERENCE_GAMES_PER_TEAM) {
-        return {
-          kind: 'finished',
-          stop:
-            request.count > 1 && played > 0
-              ? { kind: 'game-limit', userGames: played, bracketGames: 0 }
-              : null,
-        };
-      }
-      if (played >= request.count) {
-        return {
-          kind: 'finished',
-          stop:
-            request.count > 1 && played > 0
-              ? { kind: 'game-limit', userGames: played, bracketGames: 0 }
-              : null,
-        };
-      }
-
-      const slot = season.checkpoint.completedThroughSlot + 1;
-      const completedBefore = season.checkpoint.completedThroughSlot;
+      const completedBefore = checkpoint.completedThroughSlot;
+      if (completedBefore >= NBA_REGULAR_SEASON_GAMES_PER_TEAM || played >= request.count) break;
+      const slot = completedBefore + 1;
       const userFixture = lock.season.games.find(
         (game) =>
           game.slot === slot && (game.homeTeamId === userTeamId || game.awayTeamId === userTeamId),
@@ -175,7 +153,7 @@ export class FullCourtAdvanceSession {
       const userGameId = userFixture?.gameId ?? null;
       const outcome = await this.#dependencies.advanceSeasonSlot({
         lock,
-        expectedThroughSlot: season.checkpoint.completedThroughSlot,
+        expectedThroughSlot: completedBefore,
         options: fullCourtSlotOptions({
           coaching,
           pinned: request.pinned,
@@ -196,11 +174,7 @@ export class FullCourtAdvanceSession {
       observer.progress(played, Math.max(total, played));
       observer.publishedGame(outcome.userGame.kind === 'played' ? outcome.userGame : null);
       observer.seasonCommitted({ checkpoint: outcome.checkpoint, scores: outcome.scores });
-      season = {
-        ...season,
-        checkpoint: outcome.checkpoint,
-        scores: [...season.scores, ...outcome.scores],
-      };
+      checkpoint = outcome.checkpoint;
       await observer.clearGamePlan({
         runId: lock.season.runId,
         gameId: userGameId,
@@ -208,15 +182,11 @@ export class FullCourtAdvanceSession {
       });
 
       const completed = outcome.checkpoint.completedThroughSlot;
-      if (completed >= CAP_RUSH_CONFERENCE_GAMES_PER_TEAM) {
+      if (completed >= NBA_REGULAR_SEASON_GAMES_PER_TEAM) {
         if (request.options.stopAtReview === true) {
           return { kind: 'finished', stop: { kind: 'review', slot: completed } };
         }
-        return {
-          kind: 'finished',
-          stop:
-            request.count > 1 ? { kind: 'game-limit', userGames: played, bracketGames: 0 } : null,
-        };
+        break;
       }
       if (request.options.stopAtInjury === true) {
         const injury = fullCourtRegularSeasonInjuryStop(outcome, lock);
@@ -279,12 +249,16 @@ export class FullCourtAdvanceSession {
       }
       const fixture = view.nextGame;
       const nextIsUser = fixture.userSide !== null;
-      if (userAlive && nextIsUser && !request.record) {
-        const preview = fullCourtUserNextPlayoffMatchup({
-          userTeamId,
-          runSeed: lock.season.runSeed,
-          series: view.series,
-        });
+      const nextUserGame = view.nextUserGame;
+      const nextOpponentTeamId =
+        nextUserGame === null ? null : fullCourtFixtureOpponent(nextUserGame);
+      if (
+        userAlive &&
+        nextIsUser &&
+        !request.record &&
+        nextUserGame !== null &&
+        nextOpponentTeamId !== null
+      ) {
         const lastDecided = view.series
           .filter(
             (series) =>
@@ -292,12 +266,9 @@ export class FullCourtAdvanceSession {
               capRushSeriesWinner(series) !== null,
           )
           .at(-1);
-        const nextSeriesId =
-          preview === null ? null : capRushPlayoffSeriesId(preview.round, preview.seriesSlot);
+        const nextSeriesId = capRushPlayoffSeriesId(nextUserGame.round, nextUserGame.seriesSlot);
         if (
-          preview !== null &&
-          nextSeriesId !== null &&
-          preview.gameOrdinal === 1 &&
+          nextUserGame.gameOrdinal === 1 &&
           lastDecided !== undefined &&
           lastDecided.seriesId !== nextSeriesId &&
           this.#controlReturnedForSeriesId !== nextSeriesId
@@ -307,9 +278,9 @@ export class FullCourtAdvanceSession {
             kind: 'finished',
             stop: {
               kind: 'opponent-change',
-              round: preview.round,
-              opponentTeamId: preview.opponentTeamId,
-              gameOrdinal: preview.gameOrdinal,
+              round: nextUserGame.round,
+              opponentTeamId: nextOpponentTeamId,
+              gameOrdinal: nextUserGame.gameOrdinal,
             },
           };
         }
@@ -352,31 +323,18 @@ export class FullCourtAdvanceSession {
         view: outcome.view,
       };
       observer.playoffsCommitted(current);
-      if (!nextIsUser) {
-        if (outcome.view.nextGame === null) {
-          await observer.archiveRun(current.lock, current.checkpoint);
-          return {
-            kind: 'finished',
-            stop: {
-              kind: 'playoffs-complete',
-              championTeamId: outcome.view.championTeamId ?? '',
-              userTeamId,
-            },
-          };
-        }
-        continue;
+      if (nextIsUser) {
+        userGames += 1;
+        observer.progress(userGames, Math.max(total, userGames));
+        acceptNextForfeit = false;
+        this.#controlReturnedForSeriesId = null;
+        observer.publishedGame(outcome.game.kind === 'played' ? outcome.game : null);
+        await observer.clearGamePlan({
+          runId: lock.season.runId,
+          gameId: userGameId,
+          pinned: request.pinned,
+        });
       }
-
-      userGames += 1;
-      observer.progress(userGames, Math.max(total, userGames));
-      acceptNextForfeit = false;
-      this.#controlReturnedForSeriesId = null;
-      observer.publishedGame(outcome.game.kind === 'played' ? outcome.game : null);
-      await observer.clearGamePlan({
-        runId: lock.season.runId,
-        gameId: userGameId,
-        pinned: request.pinned,
-      });
       const nextView = current.view;
       if (nextView.nextGame === null) {
         await observer.archiveRun(current.lock, current.checkpoint);
@@ -389,6 +347,7 @@ export class FullCourtAdvanceSession {
           },
         };
       }
+      if (!nextIsUser) continue;
 
       const series = fullCourtUserSeries(nextView.series, userTeamId);
       if (
@@ -411,27 +370,35 @@ export class FullCourtAdvanceSession {
         };
       }
 
-      const nextPreview = fullCourtUserNextPlayoffMatchup({
-        userTeamId,
-        runSeed: lock.season.runSeed,
-        series: nextView.series,
-      });
+      const followingUserGame = nextView.nextUserGame;
+      const followingOpponentId =
+        followingUserGame === null ? null : fullCourtFixtureOpponent(followingUserGame);
+      const adaptation =
+        series === null || followingOpponentId === null
+          ? null
+          : (fullCourtPlayoffAdaptationForTeam({
+              seriesGames: series.games,
+              adaptingTeamId: followingOpponentId,
+              opponentTeamId: userTeamId,
+              userTeamId,
+            }) ?? null);
       const opponentSide = fixture.userSide === 'home' ? 'away' : 'home';
       const applied = outcome.checkpoint.games.at(-1)?.adaptations?.[opponentSide];
       if (
         request.options.ignoreOpponentAdjustment !== true &&
-        nextPreview?.adaptation !== null &&
-        nextPreview?.adaptation !== undefined &&
-        fullCourtPlayoffAdjustmentChanged(applied, nextPreview.adaptation)
+        adaptation !== null &&
+        followingUserGame !== null &&
+        followingOpponentId !== null &&
+        fullCourtPlayoffAdjustmentChanged(applied, adaptation)
       ) {
         return {
           kind: 'finished',
           stop: {
             kind: 'opponent-adjustment',
-            round: nextPreview.round,
-            opponentTeamId: nextPreview.opponentTeamId,
-            gameOrdinal: nextPreview.gameOrdinal,
-            adaptation: nextPreview.adaptation,
+            round: followingUserGame.round,
+            opponentTeamId: followingOpponentId,
+            gameOrdinal: followingUserGame.gameOrdinal,
+            adaptation,
           },
         };
       }

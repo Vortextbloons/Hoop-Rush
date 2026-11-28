@@ -14,6 +14,7 @@ import {
   fullCourtSlotOptions,
   fullCourtUserSeries,
   type FullCourtPinnedGamePlan,
+  type FullCourtPlayoffView,
 } from './progression.ts';
 
 function lock(): FullCourtSeasonLock {
@@ -92,13 +93,40 @@ test('labels the next regular-season and unavailable fixtures', () => {
     phase: 'regular',
     dayOffset: 3,
     userSide: 'home',
+    opponentTeamId: 'opponent',
   });
   expect(fullCourtNextUserFixture(base, checkpoint(1), null)).toMatchObject({
     gameId: 'game-2',
     dayOffset: 5,
     userSide: 'away',
+    opponentTeamId: 'opponent',
   });
   expect(fullCourtNextUserFixture(base, checkpoint(82), null)).toBeNull();
+});
+
+test('reads the playoff fixture and opponent from the validated view', () => {
+  const nextUserGame = {
+    gameId: 'playoff-1',
+    round: 2,
+    seriesSlot: 1,
+    gameOrdinal: 3,
+    dayOffset: 120,
+    homeTeamId: 'opponent',
+    awayTeamId: 'user',
+    userSide: 'away',
+  };
+  const fixture = fullCourtNextUserFixture(lock(), checkpoint(82), {
+    nextUserGame,
+  } as unknown as FullCourtPlayoffView);
+  expect(fixture).toMatchObject({
+    gameId: 'playoff-1',
+    phase: 'playoff',
+    dayOffset: 120,
+    homeTeamId: 'opponent',
+    awayTeamId: 'user',
+    userSide: 'away',
+    opponentTeamId: 'opponent',
+  });
 });
 
 test('only reports injuries that affect the next fixture', () => {

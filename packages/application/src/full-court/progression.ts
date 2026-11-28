@@ -1,7 +1,6 @@
 import {
-  CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
+  NBA_REGULAR_SEASON_GAMES_PER_TEAM,
   capRushConferenceRoundName,
-  capRushPlayoffSeriesId,
   type FullCourtCoachingPlan,
   type FullCourtDefensiveMatchupAssignment,
   type FullCourtPlayoffAdaptation,
@@ -11,7 +10,6 @@ import {
 } from '@hoop-rush/data-contracts';
 import {
   fullCourtPlayoffView,
-  fullCourtUserNextPlayoffMatchup,
   type FullCourtGameHealthOutcome,
   type FullCourtPlayoffLock,
   type FullCourtPlayoffSeries,
@@ -105,42 +103,20 @@ export interface FullCourtUserFixture {
   readonly homeTeamId: string;
   readonly awayTeamId: string;
   readonly userSide: 'home' | 'away';
+  readonly opponentTeamId: string;
 }
 
-/** Engine bracket spacing, mirrored here only to label the next user fixture day. */
-const FULL_COURT_PLAYOFF_ROUND_GAP_DAYS = 3;
-const FULL_COURT_PLAYOFF_GAME_GAP_DAYS = 2;
-
-function fullCourtPlayoffSeriesStartDay(
-  lock: FullCourtSeasonLock,
-  playoff: FullCourtPlayoffView,
-  round: number,
-): number | null {
-  if (round <= 1) {
-    return (
-      Math.max(...lock.season.games.map((game) => game.dayOffset)) +
-      FULL_COURT_PLAYOFF_ROUND_GAP_DAYS
-    );
-  }
-  const priorGames = playoff.series
-    .filter((series) => series.round === round - 1)
-    .flatMap((series) => series.games);
-  if (priorGames.length === 0) return null;
-  return Math.max(...priorGames.map((game) => game.dayOffset)) + FULL_COURT_PLAYOFF_ROUND_GAP_DAYS;
-}
-
-function fullCourtPlayoffUserGameDay(
-  lock: FullCourtSeasonLock,
-  playoff: FullCourtPlayoffView,
-  series: FullCourtPlayoffSeries,
-  gameOrdinal: number,
-): number | null {
-  const lastGame = series.games.at(-1);
-  if (lastGame !== undefined) {
-    return lastGame.dayOffset + FULL_COURT_PLAYOFF_GAME_GAP_DAYS;
-  }
-  const startDay = fullCourtPlayoffSeriesStartDay(lock, playoff, series.round);
-  return startDay === null ? null : startDay + (gameOrdinal - 1) * FULL_COURT_PLAYOFF_GAME_GAP_DAYS;
+/**
+ * The opponent on a fixture the user is playing, or null when the user is not
+ * in it. Scoreboards, film, rest plans, and matchups all read the same side.
+ */
+export function fullCourtFixtureOpponent(fixture: {
+  readonly homeTeamId: string;
+  readonly awayTeamId: string;
+  readonly userSide: 'home' | 'away' | null;
+}): string | null {
+  if (fixture.userSide === null) return null;
+  return fixture.userSide === 'home' ? fixture.awayTeamId : fixture.homeTeamId;
 }
 
 /**
@@ -155,43 +131,38 @@ export function fullCourtNextUserFixture(
 ): FullCourtUserFixture | null {
   const { userTeamId } = lock.season;
   if (playoff !== null) {
-    const preview = fullCourtUserNextPlayoffMatchup({
-      userTeamId,
-      runSeed: lock.season.runSeed,
-      series: playoff.series,
-    });
-    if (preview === null) return null;
-    const series = playoff.series.find(
-      (entry) => entry.seriesId === capRushPlayoffSeriesId(preview.round, preview.seriesSlot),
-    );
-    if (series === undefined) return null;
-    const dayOffset = fullCourtPlayoffUserGameDay(lock, playoff, series, preview.gameOrdinal);
-    if (dayOffset === null) return null;
+    const fixture = playoff.nextUserGame;
+    if (fixture === null || fixture.userSide === null) return null;
+    const opponentTeamId = fullCourtFixtureOpponent(fixture);
+    if (opponentTeamId === null) return null;
     return {
-      gameId: preview.gameId,
+      gameId: fixture.gameId,
       phase: 'playoff',
-      label: `Game ${String(preview.gameOrdinal)} · ${capRushConferenceRoundName(preview.round)}`,
-      dayOffset,
-      homeTeamId: preview.homeTeamId,
-      awayTeamId: preview.awayTeamId,
-      userSide: preview.userSide,
+      label: `Game ${String(fixture.gameOrdinal)} · ${capRushConferenceRoundName(fixture.round)}`,
+      dayOffset: fixture.dayOffset,
+      homeTeamId: fixture.homeTeamId,
+      awayTeamId: fixture.awayTeamId,
+      userSide: fixture.userSide,
+      opponentTeamId,
     };
   }
-  if (checkpoint.completedThroughSlot >= CAP_RUSH_CONFERENCE_GAMES_PER_TEAM) return null;
+  if (checkpoint.completedThroughSlot >= NBA_REGULAR_SEASON_GAMES_PER_TEAM) return null;
   const slot = checkpoint.completedThroughSlot + 1;
   const fixture = lock.season.games.find(
     (game) =>
       game.slot === slot && (game.homeTeamId === userTeamId || game.awayTeamId === userTeamId),
   );
   if (fixture === undefined) return null;
+  const userSide = fixture.homeTeamId === userTeamId ? 'home' : 'away';
   return {
     gameId: fixture.gameId,
     phase: 'regular',
-    label: `Game ${String(slot)} of ${String(CAP_RUSH_CONFERENCE_GAMES_PER_TEAM)}`,
+    label: `Game ${String(slot)} of ${String(NBA_REGULAR_SEASON_GAMES_PER_TEAM)}`,
     dayOffset: fixture.dayOffset,
     homeTeamId: fixture.homeTeamId,
     awayTeamId: fixture.awayTeamId,
-    userSide: fixture.homeTeamId === userTeamId ? 'home' : 'away',
+    userSide,
+    opponentTeamId: userSide === 'home' ? fixture.awayTeamId : fixture.homeTeamId,
   };
 }
 

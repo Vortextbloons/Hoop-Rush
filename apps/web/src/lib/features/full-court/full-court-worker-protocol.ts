@@ -1,8 +1,8 @@
 import {
-  CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
+  NBA_REGULAR_SEASON_GAMES_PER_TEAM,
   CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS,
   CAP_RUSH_CONFERENCE_SIZE,
-  CAP_RUSH_TAKEOVER_TEAMS,
+  NBA_TEAM_COUNT,
   capRushCatalogSourceSchema,
   capRushConferenceSchema,
   capRushDivisionSchema,
@@ -41,8 +41,8 @@ import { z } from 'zod';
 
 export const FULL_COURT_WORKER_WIRE_SCHEMA_VERSION = 1;
 
-const LEAGUE_GAMES = (CAP_RUSH_TAKEOVER_TEAMS * CAP_RUSH_CONFERENCE_GAMES_PER_TEAM) / 2;
-const SLOT_GAMES = CAP_RUSH_TAKEOVER_TEAMS / 2;
+const LEAGUE_GAMES = (NBA_TEAM_COUNT * NBA_REGULAR_SEASON_GAMES_PER_TEAM) / 2;
+const SLOT_GAMES = NBA_TEAM_COUNT / 2;
 
 const sideSchema = z.enum(['home', 'away']);
 const sideHealthSchema = z.object({
@@ -89,7 +89,7 @@ const fullCourtSeasonTeamSchema = z.object({
 
 const fullCourtLeagueGameSchema = z.object({
   gameId: capRushLeagueGameIdSchema,
-  slot: z.number().int().min(1).max(CAP_RUSH_CONFERENCE_GAMES_PER_TEAM),
+  slot: z.number().int().min(1).max(NBA_REGULAR_SEASON_GAMES_PER_TEAM),
   homeTeamId: z.string().min(1).max(64),
   awayTeamId: z.string().min(1).max(64),
   dayOffset: z.number().int().nonnegative(),
@@ -101,7 +101,7 @@ const fullCourtSeasonSchema = z.object({
   catalog: capRushCatalogSourceSchema,
   profile: eraSimulationProfileSchema,
   userTeamId: z.string().min(1).max(64),
-  teams: z.array(fullCourtSeasonTeamSchema).length(CAP_RUSH_TAKEOVER_TEAMS),
+  teams: z.array(fullCourtSeasonTeamSchema).length(NBA_TEAM_COUNT),
   games: z.array(fullCourtLeagueGameSchema).length(LEAGUE_GAMES),
 });
 
