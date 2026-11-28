@@ -81,7 +81,6 @@ export interface FullCourtDraftCommitOptions {
 
 export interface FullCourtDraftRepository {
   load(runId: string): Promise<FullCourtDraftState | null>;
-  getReceipt(command: FullCourtCommand): Promise<FullCourtCommandResult | null>;
   commit(
     command: FullCourtCommand,
     state: FullCourtDraftState,
@@ -96,8 +95,6 @@ export async function submitFullCourtDraftCommand(
 ): Promise<FullCourtCommandResult> {
   const command = fullCourtCommandSchema.parse(commandInput);
   const { repository, index } = dependencies;
-  const receipt = await repository.getReceipt(command);
-  if (receipt !== null) return receipt;
   const existing = await repository.load(command.runId);
   if (existing !== null) {
     const { state, result } = applyFullCourtCommand(existing, command, { index });

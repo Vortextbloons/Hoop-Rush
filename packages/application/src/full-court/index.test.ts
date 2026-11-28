@@ -40,8 +40,8 @@ test('stores a rejected attempt and returns its receipt on retry', async () => {
   let receipt: FullCourtCommandResult | null = null;
   const repository = {
     load: mock(() => Promise.resolve(state)),
-    getReceipt: mock(() => Promise.resolve(receipt)),
     commit: mock<FullCourtDraftRepository['commit']>((_, __, result) => {
+      if (receipt !== null) return Promise.resolve(receipt);
       receipt = result;
       return Promise.resolve(result);
     }),
@@ -51,8 +51,8 @@ test('stores a rejected attempt and returns its receipt on retry', async () => {
   expect(rejected.rejection?.code).toBe('stale-revision');
   expect(repository.commit).toHaveBeenCalledWith(command, state, rejected);
   expect(await submitFullCourtDraftCommand(command, { repository, index })).toEqual(rejected);
-  expect(repository.load).toHaveBeenCalledTimes(1);
-  expect(repository.commit).toHaveBeenCalledTimes(1);
+  expect(repository.load).toHaveBeenCalledTimes(2);
+  expect(repository.commit).toHaveBeenCalledTimes(2);
 });
 
 const PURCHASE_CATALOG = buildCapRushTestCatalog({ overalls: [70, 71, 72, 73, 74, 75] });
@@ -115,8 +115,8 @@ function guardedRepository(state: FullCourtDraftState, phase: FullCourtPurchaseP
   let receipt: FullCourtCommandResult | null = null;
   return {
     load: mock(() => Promise.resolve(state)),
-    getReceipt: mock(() => Promise.resolve(receipt)),
     commit: mock<FullCourtDraftRepository['commit']>((_command, _state, result, options) => {
+      if (receipt !== null) return Promise.resolve(receipt);
       const blocked = options?.guard?.(phase) ?? null;
       if (blocked !== null) return Promise.resolve(blocked);
       receipt = result;
@@ -144,7 +144,6 @@ test('refuses an accepted purchase when the durable phase already closed', async
     'Training camp closes before the first regular-season game.',
   );
   expect(repository.commit).toHaveBeenCalledTimes(1);
-  expect(repository.getReceipt).toHaveBeenCalledTimes(1);
   expect(await submitFullCourtDraftCommand(command, { repository, index: PURCHASE_INDEX })).toEqual(
     rejected,
   );
@@ -170,7 +169,7 @@ test('keeps an accepted purchase receipt once the durable phase closes', async (
   expect(await submitFullCourtDraftCommand(command, { repository, index: PURCHASE_INDEX })).toEqual(
     accepted,
   );
-  expect(repository.commit).toHaveBeenCalledTimes(1);
+  expect(repository.commit).toHaveBeenCalledTimes(2);
 });
 
 test('creates new drafts with a deterministic seeded pool through the application entry point', async () => {
@@ -188,7 +187,6 @@ test('creates new drafts with a deterministic seeded pool through the applicatio
   let committedState = null as FullCourtDraftState | null;
   const repository = {
     load: mock(() => Promise.resolve(committedState)),
-    getReceipt: mock(() => Promise.resolve(null)),
     commit: mock<FullCourtDraftRepository['commit']>((_, state, result) => {
       committedState = state;
       return Promise.resolve(result);

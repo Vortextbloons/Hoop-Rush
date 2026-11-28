@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import {
   FULL_COURT_DEFAULT_COACHING_PLAN,
+  FULL_COURT_SEASON_SAVE_SCHEMA_VERSION,
   type FullCourtPlayoffAdaptation,
   type FullCourtSeasonCheckpoint,
   type FullCourtSeasonScore,
@@ -50,7 +51,7 @@ function lock(): FullCourtSeasonLock {
 
 function checkpoint(completedThroughSlot: number): FullCourtSeasonCheckpoint {
   return {
-    schemaVersion: 1,
+    schemaVersion: FULL_COURT_SEASON_SAVE_SCHEMA_VERSION,
     runId: 'run',
     lockDigest: 'a'.repeat(32),
     completedThroughSlot,

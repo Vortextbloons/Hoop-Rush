@@ -186,7 +186,7 @@ function finishPlayoffs(
   }
 }
 
-test('archives a signed bench aggregate and keeps legacy records loadable', () => {
+test('archives a signed bench aggregate with self-contained season facts', () => {
   const { draft, lock, initialCheckpoint } = signedRun();
   const finished = finishPlayoffs(lock, initialCheckpoint);
   const record = fullCourtHistoryFromSeason({
@@ -205,11 +205,10 @@ test('archives a signed bench aggregate and keeps legacy records loadable', () =
     totalBenchPoints: -CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
     averageBenchPoints: -1,
   });
-  expect(record.bench?.bestGame?.benchPoints).toBe(-1);
-
-  const legacy: Record<string, unknown> = { ...record };
-  delete legacy.bench;
-  expect(fullCourtHistoryRecordSchema.parse(legacy).bench).toBeUndefined();
+  expect(record.bench.bestGame?.benchPoints).toBe(-1);
+  expect(record.seasonFacts.teams).toHaveLength(30);
+  expect(record.seasonFacts.playoffs.series).toEqual(fullCourtPlayoffView(lock, finished).series);
+  expect(fullCourtHistoryRecordSchema.safeParse(record).success).toBe(true);
 });
 
 test('rejects a signed archive whose compact starter evidence is inconsistent', () => {

@@ -1,15 +1,21 @@
 import {
   NBA_REGULAR_SEASON_GAMES_PER_TEAM,
   FULL_COURT_HISTORY_SCHEMA_VERSION,
+  FULL_COURT_HISTORY_SEASON_FACTS_VERSION,
+  canonicalJson,
   fullCourtHistoryRecordSchema,
+  fullCourtHistoryVersionPinsSchema,
+  seasonDigestHex,
   type FullCourtAchievementUnlock,
   type FullCourtCoachingPlan,
   type FullCourtDraftState,
   type FullCourtHistoryRecord,
+  type FullCourtHistorySeasonFacts,
   type FullCourtPlayoffCheckpoint,
   type FullCourtSeasonScore,
 } from '@hoop-rush/data-contracts';
 import {
+  ENGINE_VERSION,
   buildFullCourtAwards,
   buildFullCourtSeasonStats,
   buildFullCourtSeasonSummary,
@@ -26,6 +32,44 @@ export interface FullCourtHistoryRepository {
   save(record: FullCourtHistoryRecord): Promise<'saved' | 'existing'>;
 }
 
+type FullCourtHistoryVersionPins = FullCourtHistorySeasonFacts['versions'];
+
+export interface FullCourtHistoryVersionMetadata {
+  readonly engineVersion?: string;
+  readonly dataVersion?: string;
+  readonly catalogAssetHash?: string;
+  readonly profileVersion?: string;
+  readonly profileDigest?: string;
+}
+
+interface FullCourtHistorySource {
+  readonly draft: FullCourtDraftState;
+  readonly coaching: FullCourtCoachingPlan;
+  readonly lock: FullCourtPlayoffLock;
+  readonly checkpoint: FullCourtPlayoffCheckpoint;
+  readonly versions?: FullCourtHistoryVersionMetadata;
+}
+
+function versionPins(
+  lock: FullCourtPlayoffLock,
+  overrides: FullCourtHistoryVersionMetadata | undefined,
+): FullCourtHistoryVersionPins {
+  const season = lock.seasonLock.season;
+  const profileJson = canonicalJson(season.profile);
+  return fullCourtHistoryVersionPinsSchema.parse({
+    engineVersion: overrides?.engineVersion ?? ENGINE_VERSION,
+    dataVersion: overrides?.dataVersion ?? season.profile.dataVersion,
+    catalogAssetHash:
+      overrides?.catalogAssetHash ??
+      lock.seasonLock.injuryProfiles?.catalogHash ??
+      season.catalog.catalogHash,
+    profileVersion: overrides?.profileVersion ?? season.profile.profileVersion,
+    profileDigest:
+      overrides?.profileDigest ??
+      `${seasonDigestHex(`full-court-profile-v1:${profileJson}`)}${seasonDigestHex(`full-court-profile-v2:${profileJson}`)}`,
+  });
+}
+
 function completedGameFacts(
   score: Pick<FullCourtSeasonScore, 'gameId' | 'homeTeamId' | 'awayTeamId' | 'outcome'>,
   gameNumber: number,
@@ -37,13 +81,9 @@ function completedGameFacts(
   return facts === null ? [] : [facts];
 }
 
-export function fullCourtHistoryFromSeason(input: {
-  readonly draft: FullCourtDraftState;
-  readonly coaching: FullCourtCoachingPlan;
-  readonly lock: FullCourtPlayoffLock;
-  readonly checkpoint: FullCourtPlayoffCheckpoint;
-  readonly completedAtIso: string;
-}): FullCourtHistoryRecord | null {
+export function fullCourtHistoryFromSeason(
+  input: FullCourtHistorySource & { readonly completedAtIso: string },
+): FullCourtHistoryRecord | null {
   const { draft, coaching, lock, checkpoint } = input;
   const view = fullCourtPlayoffView(lock, checkpoint);
   if (
@@ -112,6 +152,12 @@ export function fullCourtHistoryFromSeason(input: {
   for (const achievement of achievements) {
     achievementEvidence[achievement.id] = achievement.evidence;
   }
+  const bench = summary.bench ?? {
+    gamesRecorded: 0,
+    totalBenchPoints: 0,
+    averageBenchPoints: 0,
+    bestGame: null,
+  };
 
   return fullCourtHistoryRecordSchema.parse({
     schemaVersion: FULL_COURT_HISTORY_SCHEMA_VERSION,
@@ -122,23 +168,30 @@ export function fullCourtHistoryFromSeason(input: {
     teamName: teams.find((team) => team.teamId === userTeamId)?.displayName ?? userTeamId,
     coaching,
     regularSeason: summary.regularSeason,
-    ...(summary.bench === null
-      ? {}
-      : {
-          bench: {
-            gamesRecorded: summary.bench.gamesRecorded,
-            totalBenchPoints: summary.bench.totalBenchPoints,
-            averageBenchPoints: summary.bench.averageBenchPoints,
-            bestGame:
-              summary.bench.bestGame === null
-                ? null
-                : {
-                    gameId: summary.bench.bestGame.gameId,
-                    gameNumber: summary.bench.bestGame.gameNumber,
-                    benchPoints: summary.bench.bestGame.benchPoints,
-                  },
-          },
-        }),
+    bench: {
+      gamesRecorded: bench.gamesRecorded,
+      totalBenchPoints: bench.totalBenchPoints,
+      averageBenchPoints: bench.averageBenchPoints,
+      bestGame:
+        bench.bestGame === null
+          ? null
+          : {
+              gameId: bench.bestGame.gameId,
+              gameNumber: bench.bestGame.gameNumber,
+              benchPoints: bench.bestGame.benchPoints,
+            },
+    },
+    seasonFacts: {
+      version: FULL_COURT_HISTORY_SEASON_FACTS_VERSION,
+      versions: versionPins(lock, input.versions),
+      teams: teams.map(({ teamId, displayName, roster }) => ({ teamId, displayName, roster })),
+      standings,
+      awards,
+      playoffs: {
+        series: view.series,
+        championTeamId: view.championTeamId,
+      },
+    },
     playoffs: {
       status: view.userOutcome.status,
       championTeamId: view.championTeamId,
@@ -166,22 +219,17 @@ function mergeAchievements(
 }
 
 export async function archiveFullCourtRun(
-  input: {
-    readonly draft: FullCourtDraftState;
-    readonly coaching: FullCourtCoachingPlan;
-    readonly lock: FullCourtPlayoffLock;
-    readonly checkpoint: FullCourtPlayoffCheckpoint;
-    readonly completedAtIso?: string;
-  },
+  input: FullCourtHistorySource & { readonly completedAtIso?: string },
   repository: FullCourtHistoryRepository,
 ): Promise<FullCourtHistoryRecord | null> {
-  const existing = await repository.load(input.lock.seasonLock.season.runId);
+  const runId = input.lock.seasonLock.season.runId;
+  const existing = await repository.load(runId);
   if (existing !== null) return existing;
   const record = fullCourtHistoryFromSeason({
     ...input,
     completedAtIso: input.completedAtIso ?? new Date().toISOString(),
   });
   if (record === null) return null;
-  await repository.save(record);
-  return record;
+  if ((await repository.save(record)) === 'saved') return record;
+  return (await repository.load(runId)) ?? record;
 }

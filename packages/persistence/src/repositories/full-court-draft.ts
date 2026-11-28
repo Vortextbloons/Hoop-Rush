@@ -13,8 +13,11 @@ import {
   type FullCourtPurchasePhase,
 } from '@hoop-rush/engine';
 import {
+  FULL_COURT_ACTIVE_RECORD_ID,
+  fullCourtActiveRunRecordSchema,
   fullCourtDraftCommandRecordSchema,
   fullCourtDraftRecordSchema,
+  type StoredFullCourtActive,
   type StoredFullCourtDraft,
 } from '../schemas/full-court-draft-record.ts';
 import {
@@ -27,39 +30,58 @@ import {
 } from '../schemas/full-court-season-record.ts';
 import type { HoopRushDatabase } from './dexie.ts';
 import {
+  classifyAdvance,
+  SaveConflictError,
+  SaveLoadError,
+  SaveStaleError,
+} from './save-envelope.ts';
+import {
   assertSaveSchemaVersion,
   commandReceiptMatches,
   getParsedRecord,
   parseRecord,
-  revisionMatches,
   type ParseableSchema,
 } from './support.ts';
 
+function invalidDraftSave(message: string): SaveLoadError {
+  return new SaveLoadError('corrupt', [message], message);
+}
+
 function parseDraftRecord<T>(schema: ParseableSchema<T>, row: unknown): T {
-  assertSaveSchemaVersion(row, FULL_COURT_DRAFT_SCHEMA_VERSION, (message) => new Error(message));
-  return parseRecord(schema, row, 'Invalid Full Court save', (message) => new Error(message));
+  assertSaveSchemaVersion(row, FULL_COURT_DRAFT_SCHEMA_VERSION, invalidDraftSave);
+  return parseRecord(schema, row, 'Invalid Full Court save', invalidDraftSave);
 }
 
 function validateDraftState(row: StoredFullCourtDraft): StoredFullCourtDraft {
   for (const pick of row.state.picks) {
     if (pick.salaryDollars !== fullCourtSalaryDollarsOf(pick.player)) {
-      throw new Error('Invalid Full Court save: roster salary differs from the salary curve');
+      throw new SaveLoadError(
+        'corrupt',
+        ['roster salary differs from the salary curve'],
+        'Invalid Full Court save: roster salary differs from the salary curve',
+      );
     }
   }
   if (row.stateDigest !== fullCourtStateDigest(row.state)) {
-    throw new Error('Invalid Full Court save: draft digest differs from its state');
+    throw new SaveLoadError(
+      'corrupt',
+      ['draft digest differs from its state'],
+      'Invalid Full Court save: draft digest differs from its state',
+    );
   }
   return row;
 }
 
 function parseSeasonCheckpointRecord(row: unknown): StoredFullCourtSeasonCheckpoint {
-  const invalid = (message: string) => new Error(`Invalid Full Court season save: ${message}`);
+  const invalid = (message: string) =>
+    new SaveLoadError('corrupt', [message], `Invalid Full Court season save: ${message}`);
   assertSaveSchemaVersion(row, FULL_COURT_SEASON_SAVE_SCHEMA_VERSION, invalid);
   return parseRecord(fullCourtSeasonCheckpointRecordSchema, row, 'checkpoint', invalid);
 }
 
 function parsePlayoffRecord(row: unknown): StoredFullCourtPlayoffs {
-  const invalid = (message: string) => new Error(`Invalid Full Court playoff save: ${message}`);
+  const invalid = (message: string) =>
+    new SaveLoadError('corrupt', [message], `Invalid Full Court playoff save: ${message}`);
   assertSaveSchemaVersion(row, FULL_COURT_PLAYOFFS_VERSION, invalid);
   return parseRecord(fullCourtPlayoffRecordSchema, row, 'checkpoint', invalid);
 }
@@ -94,6 +116,35 @@ export class DexieFullCourtDraftRepository {
     return row?.state ?? null;
   }
 
+  async loadActiveRunId(): Promise<string | null> {
+    const row = await getParsedRecord(
+      this.db.fullCourtActive,
+      FULL_COURT_ACTIVE_RECORD_ID,
+      (value) =>
+        parseRecord<StoredFullCourtActive>(
+          fullCourtActiveRunRecordSchema,
+          value,
+          'Invalid Full Court active run save',
+          (message) => new SaveLoadError('corrupt', [message], message),
+        ),
+    );
+    return row?.runId ?? null;
+  }
+
+  async saveActiveRunId(runId: string): Promise<void> {
+    await this.db.fullCourtActive.put(
+      fullCourtActiveRunRecordSchema.parse({
+        recordId: FULL_COURT_ACTIVE_RECORD_ID,
+        runId,
+        updatedAtIso: new Date().toISOString(),
+      }),
+    );
+  }
+
+  async clearActiveRunId(): Promise<void> {
+    await this.db.fullCourtActive.delete(FULL_COURT_ACTIVE_RECORD_ID);
+  }
+
   async getReceipt(command: FullCourtCommand): Promise<FullCourtCommandResult | null> {
     const row = await getParsedRecord(
       this.db.fullCourtDraftCommands,
@@ -102,7 +153,7 @@ export class DexieFullCourtDraftRepository {
     );
     if (row === null) return null;
     if (!commandReceiptMatches(row.command, command)) {
-      throw new Error(
+      throw new SaveConflictError(
         `Full Court command ${command.commandId} was reused with a different payload`,
       );
     }
@@ -139,22 +190,61 @@ export class DexieFullCourtDraftRepository {
     result: FullCourtCommandResult,
     options?: FullCourtDraftCommitOptions,
   ): Promise<FullCourtCommandResult> {
-    const { fullCourtDrafts, fullCourtDraftCommands } = this.db;
+    const { fullCourtDrafts, fullCourtDraftCommands, fullCourtActive } = this.db;
     const guard = options?.guard;
     return this.db.transaction(
       'rw',
       guard === undefined
-        ? [fullCourtDrafts, fullCourtDraftCommands]
+        ? [fullCourtDrafts, fullCourtDraftCommands, fullCourtActive]
         : [
             fullCourtDrafts,
             fullCourtDraftCommands,
+            fullCourtActive,
             this.db.fullCourtSeasonCheckpoints,
             this.db.fullCourtSeasonScores,
             this.db.fullCourtPlayoffs,
           ],
       async () => {
-        const receipt = await this.getReceipt(command);
-        if (receipt !== null) return receipt;
+        const previous = await this.getDraftRecord(command.runId);
+        const stored = await getParsedRecord(
+          fullCourtDraftCommands,
+          [command.runId, command.commandId],
+          (value) => parseDraftRecord(fullCourtDraftCommandRecordSchema, value),
+        );
+        const decision = classifyAdvance({
+          stored,
+          incoming: command,
+          expectedHead: command.command === 'create-full-court-draft' ? 0 : result.revisionBefore,
+          currentHead: previous?.state.revision ?? 0,
+          payloadOf: (row) => row.command,
+          incomingPayloadOf: (incoming) => incoming,
+          resultOf: (row) => row.result,
+        });
+        if (decision.kind === 'replayed') return decision.result;
+        if (decision.kind === 'conflict') {
+          throw new SaveConflictError(
+            `Full Court command ${command.commandId} was reused with a different payload`,
+          );
+        }
+        if (decision.kind === 'stale') {
+          throw new SaveStaleError('Full Court draft changed before the command could be saved', {
+            expected: decision.expectedHead,
+            actual: decision.currentHead,
+          });
+        }
+        if (command.command === 'create-full-court-draft') {
+          if (previous !== null) {
+            throw new SaveStaleError('Full Court draft changed before the command could be saved', {
+              expected: 0,
+              actual: previous.state.revision,
+            });
+          }
+        } else if (previous === null) {
+          throw new SaveStaleError('Full Court draft changed before the command could be saved', {
+            expected: result.revisionBefore,
+            actual: null,
+          });
+        }
         if (guard !== undefined && result.status === 'accepted') {
           const blocked = guard(await this.purchasePhase(command.runId));
           if (blocked !== null) return blocked;
@@ -175,20 +265,27 @@ export class DexieFullCourtDraftRepository {
           result,
         });
         if (result.revisionAfter !== next.state.revision) {
-          throw new Error('Full Court receipt does not match the committed draft');
-        }
-        const previous = await this.getDraftRecord(command.runId);
-        const revisionMatchesCommand =
-          command.command === 'create-full-court-draft' && result.status === 'accepted'
-            ? previous === null
-            : revisionMatches(previous?.state ?? null, result.revisionBefore);
-        if (!revisionMatchesCommand) {
-          throw new Error('Full Court draft changed before the command could be saved');
+          throw new SaveLoadError(
+            'corrupt',
+            ['receipt does not match the committed draft'],
+            'Full Court receipt does not match the committed draft',
+          );
         }
         if (result.status === 'accepted') {
           await fullCourtDrafts.put(next);
+          await fullCourtActive.put(
+            fullCourtActiveRunRecordSchema.parse({
+              recordId: FULL_COURT_ACTIVE_RECORD_ID,
+              runId: command.runId,
+              updatedAtIso: new Date().toISOString(),
+            }),
+          );
         } else if (previous?.stateDigest !== next.stateDigest) {
-          throw new Error('Full Court rejection must leave the draft unchanged');
+          throw new SaveLoadError(
+            'corrupt',
+            ['rejection must leave the draft unchanged'],
+            'Full Court rejection must leave the draft unchanged',
+          );
         }
         await fullCourtDraftCommands.add(row);
         return row.result;

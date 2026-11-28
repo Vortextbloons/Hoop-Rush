@@ -53,7 +53,12 @@ import {
 } from '../schemas/havoc-record.ts';
 import { HoopRushDatabase } from './dexie.ts';
 import { DexieProfileRepository } from './profile.ts';
-import { classifyCommandReplay, readStoredCommand } from './save-envelope.ts';
+import {
+  classifyAdvance,
+  readStoredCommand,
+  SaveConflictError,
+  SaveStaleError,
+} from './save-envelope.ts';
 import {
   assertSaveSchemaVersion,
   canonicalEquals,
@@ -81,6 +86,15 @@ export type { HavocLoadFailureCode } from '@hoop-rush/data-contracts';
 
 export { HavocLoadError };
 
+class HavocPersistenceLoadError extends HavocLoadError {
+  readonly kind: 'corrupt' | 'unsupported';
+
+  constructor(code: 'corrupt' | 'unsupported', diagnostics: readonly string[]) {
+    super(code, diagnostics);
+    this.kind = code;
+  }
+}
+
 export class HavocOutcomeIntegrityError extends Error {
   readonly diagnostics: readonly string[];
   constructor(diagnostics: readonly string[]) {
@@ -90,7 +104,7 @@ export class HavocOutcomeIntegrityError extends Error {
   }
 }
 
-export class HavocCommandConflictError extends Error {
+export class HavocCommandConflictError extends SaveConflictError {
   readonly commandId: string;
   constructor(commandId: string) {
     super(`havoc command ${commandId} was reused with a different payload`);
@@ -99,13 +113,14 @@ export class HavocCommandConflictError extends Error {
   }
 }
 
-export class HavocStaleRevisionError extends Error {
+export class HavocStaleRevisionError extends SaveStaleError {
   readonly commandId: string;
   readonly expectedRevision: number;
   readonly actualRevision: number;
   constructor(commandId: string, expectedRevision: number, actualRevision: number) {
     super(
       `havoc command ${commandId} expected revision ${String(expectedRevision)} but the stored run is at ${String(actualRevision)}`,
+      { expected: expectedRevision, actual: actualRevision },
     );
     this.name = 'HavocStaleRevisionError';
     this.commandId = commandId;
@@ -203,7 +218,7 @@ function parseStored<T>(schema: z.ZodType<T>, row: unknown, label: string): T {
   assertSaveSchemaVersion(
     row,
     HAVOC_SAVE_SCHEMA_VERSION,
-    (message) => new HavocLoadError('unsupported', [`${label}: ${message}`]),
+    (message) => new HavocPersistenceLoadError('unsupported', [`${label}: ${message}`]),
   );
   const parsed = schema.safeParse(row);
   if (!parsed.success) {
@@ -218,11 +233,11 @@ function parseStored<T>(schema: z.ZodType<T>, row: unknown, label: string): T {
     ]);
     const stale = [...new Set(seen)].filter((version) => !current.has(version));
     if (stale.length > 0) {
-      throw new HavocLoadError('unsupported', [
+      throw new HavocPersistenceLoadError('unsupported', [
         `${label}: stored version ${stale.join(', ')} does not match current ${HAVOC_RULES_VERSION}/${HAVOC_MUTATION_CATALOG_VERSION}; a balance patch changed scoring so older runs cannot be replayed — discard the stale active run to start fresh (${parsed.error.message})`,
       ]);
     }
-    throw new HavocLoadError('corrupt', [`${label}: ${parsed.error.message}`]);
+    throw new HavocPersistenceLoadError('corrupt', [`${label}: ${parsed.error.message}`]);
   }
   return parsed.data;
 }
@@ -594,9 +609,41 @@ export class DexieHavocRepository {
         parse: (row) =>
           parseStored(storedHavocCommandRowSchema, row, `command ${result.commandId}`),
       });
-      const replay = classifyCommandReplay({
+      const active = await getParsedRecord(this.db.havocActiveRuns, HAVOC_ACTIVE_RECORD_ID, (row) =>
+        parseStored<StoredHavocActiveRun>(storedHavocActiveRunSchema, row, 'active run'),
+      );
+      const completed = await getParsedRecord(this.db.havocCompletedRuns, result.runId, (row) =>
+        parseStored<StoredHavocCompletedRun>(
+          storedHavocCompletedRunSchema,
+          row,
+          `completed run ${result.runId}`,
+        ),
+      );
+      const createShaped =
+        command !== null ? command.command === 'create-havoc-draft' : result.revisionBefore === 0;
+      const targetActive = !createShaped && active !== null && active.runId === result.runId;
+      const targetCompleted = targetActive || createShaped ? null : completed;
+      if (!createShaped && !targetActive && targetCompleted === null && existing === null) {
+        throw new HavocRunNotFoundError(result.runId);
+      }
+      const currentHead = createShaped
+        ? 0
+        : targetActive
+          ? (active?.state.revision ?? 0)
+          : targetCompleted !== null
+            ? targetCompleted.state.revision
+            : result.revisionBefore;
+      const decision = classifyAdvance({
         stored: existing,
         incoming: { command, result, outcomeDigest },
+        expectedHead: result.revisionBefore,
+        currentHead,
+        payloadOf: (row) => [row.command, row.result, row.outcomeDigest],
+        incomingPayloadOf: (incoming) => [
+          incoming.command,
+          incoming.result,
+          incoming.outcomeDigest,
+        ],
         resultOf: (row) => row.result,
         /*
          * Havoc replays on either a matching command envelope or a matching
@@ -613,24 +660,9 @@ export class DexieHavocRepository {
           );
         },
       });
-      if (replay.kind === 'replayed') return replay.result;
-      if (replay.kind === 'conflict') throw new HavocCommandConflictError(result.commandId);
+      if (decision.kind === 'replayed') return decision.result;
+      if (decision.kind === 'conflict') throw new HavocCommandConflictError(result.commandId);
 
-      const active = await getParsedRecord(this.db.havocActiveRuns, HAVOC_ACTIVE_RECORD_ID, (row) =>
-        parseStored<StoredHavocActiveRun>(storedHavocActiveRunSchema, row, 'active run'),
-      );
-      const completed = await getParsedRecord(this.db.havocCompletedRuns, result.runId, (row) =>
-        parseStored<StoredHavocCompletedRun>(
-          storedHavocCompletedRunSchema,
-          row,
-          `completed run ${result.runId}`,
-        ),
-      );
-
-      const createShaped =
-        command !== null ? command.command === 'create-havoc-draft' : result.revisionBefore === 0;
-      let targetActive = false;
-      let targetCompleted: StoredHavocCompletedRun | null = null;
       if (createShaped) {
         if (active !== null || completed !== null) {
           throw new HavocActiveRunExistsError(
@@ -640,27 +672,11 @@ export class DexieHavocRepository {
         }
         invariant(result.revisionBefore === 0, 'create commands must start at revision zero');
         invariant(state.phase === 'draft', 'create commands must produce a draft-phase run');
-        targetActive = true;
-      } else if (active !== null && active.runId === result.runId) {
-        if (!revisionMatches(active.state, result.revisionBefore)) {
-          throw new HavocStaleRevisionError(
-            result.commandId,
-            result.revisionBefore,
-            active.state.revision,
-          );
-        }
-        targetActive = true;
-      } else if (completed !== null) {
-        if (!revisionMatches(completed.state, result.revisionBefore)) {
-          throw new HavocStaleRevisionError(
-            result.commandId,
-            result.revisionBefore,
-            completed.state.revision,
-          );
-        }
-        targetCompleted = completed;
-      } else {
-        throw new HavocRunNotFoundError(result.runId);
+      } else if (decision.kind === 'stale') {
+        const actual = targetActive
+          ? (active?.state.revision ?? 0)
+          : (targetCompleted?.state.revision ?? 0);
+        throw new HavocStaleRevisionError(result.commandId, result.revisionBefore, actual);
       }
 
       const archiveSnapshot =
@@ -790,9 +806,13 @@ export class DexieHavocRepository {
             parseStored(storedHavocCommandRowSchema, row, `command ${commit.result.commandId}`),
         });
         if (existing === null) continue;
-        const replay = classifyCommandReplay({
+        const replay = classifyAdvance({
           stored: existing,
           incoming: commit,
+          expectedHead: commit.result.revisionBefore,
+          currentHead: existing.result.revisionBefore,
+          payloadOf: (row) => [row.command, row.result],
+          incomingPayloadOf: (incoming) => [incoming.command, incoming.result],
           resultOf: (row) => row.result,
           matches: (row, incoming) =>
             commandReceiptMatches(row.command, incoming.command) &&
@@ -803,6 +823,9 @@ export class DexieHavocRepository {
         }
         if (replay.kind === 'conflict') {
           throw new HavocCommandConflictError(commit.result.commandId);
+        }
+        if (replay.kind === 'stale') {
+          throw integrityError(`stored command ${commit.result.commandId} lost its revision`);
         }
         existingCount += 1;
         replayResult = replay.result;
@@ -825,28 +848,29 @@ export class DexieHavocRepository {
           `completed run ${runId}`,
         ),
       );
-      let targetActive = false;
-      let targetCompleted: StoredHavocCompletedRun | null = null;
-      if (active !== null && active.runId === runId) {
-        if (!revisionMatches(active.state, input.expectedRevision)) {
-          throw new HavocStaleRevisionError(
-            last.result.commandId,
-            input.expectedRevision,
-            active.state.revision,
-          );
-        }
-        targetActive = true;
-      } else if (completed !== null) {
-        if (!revisionMatches(completed.state, input.expectedRevision)) {
-          throw new HavocStaleRevisionError(
-            last.result.commandId,
-            input.expectedRevision,
-            completed.state.revision,
-          );
-        }
-        targetCompleted = completed;
-      } else {
+      const targetActive = active !== null && active.runId === runId;
+      const targetCompleted = targetActive ? null : completed;
+      if (!targetActive && targetCompleted === null) {
         throw new HavocRunNotFoundError(runId);
+      }
+      const currentHead = targetActive
+        ? (active?.state.revision ?? 0)
+        : (targetCompleted?.state.revision ?? 0);
+      const decision = classifyAdvance({
+        stored: null,
+        incoming: last,
+        expectedHead: input.expectedRevision,
+        currentHead,
+        payloadOf: (row: typeof last) => row,
+        incomingPayloadOf: (incoming) => incoming,
+        resultOf: (row) => row.result,
+      });
+      if (decision.kind === 'stale') {
+        throw new HavocStaleRevisionError(
+          last.result.commandId,
+          input.expectedRevision,
+          currentHead,
+        );
       }
 
       const acceptedState = last.state;
@@ -1135,13 +1159,15 @@ export class DexieHavocRepository {
     const raw = await getParsedRecord(this.db.havocLockedInputs, asRunId(state.runId), (stored) =>
       parseStored(storedHavocLockedInputsSchema, stored, 'locked inputs'),
     );
-    if (raw === null) throw new HavocLoadError('corrupt', ['locked inputs are missing']);
+    if (raw === null) throw new HavocPersistenceLoadError('corrupt', ['locked inputs are missing']);
     if (
       raw.runId !== state.locked.runId ||
       raw.digest !== state.locked.digest ||
       raw.digest !== seasonDigestHex(canonicalJson(raw.locked))
     ) {
-      throw new HavocLoadError('corrupt', ['locked inputs digest does not match the saved run']);
+      throw new HavocPersistenceLoadError('corrupt', [
+        'locked inputs digest does not match the saved run',
+      ]);
     }
     const hydrated = havocRunStateSchema.parse({ ...state, locked: raw.locked });
     if (hydrated.locked !== null) freezeHavocLockedInputs(hydrated.locked);

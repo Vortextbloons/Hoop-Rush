@@ -21,8 +21,11 @@ from .jersey import JerseyMask
 # standard (head size and vertical placement) is enforced by `plan_crop`, which
 # normalizes every portrait to the same crop. So these only reject source images
 # where normalization could not produce a faithful crop.
-MIN_HEAD_WIDTH_RATIO = 0.12
-MAX_HEAD_WIDTH_RATIO = 0.72
+MIN_HEAD_WIDTH_RATIO = 0.08
+# Portrait generators routinely frame the head at 60-80% of the frame width; the
+# crop then scales it down. Only reject when the head is so large that the
+# hairstyle or chin is clipped (checked separately by `check_framing`).
+MAX_HEAD_WIDTH_RATIO = 0.95
 MAX_HEAD_CENTER_OFFSET = 0.22
 # A head whose crown touches the source top edge is probably cropped.
 HEAD_CROP_EDGE_TOLERANCE = 2

@@ -67,23 +67,27 @@ def _row_extents(mask: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
 
 
 class SilhouetteHeadDetector:
-    """Detects the head as the top subject band ending at the neck narrowing.
+    """Locates the head from the subject silhouette.
 
-    Walks down from the crown tracking the widest row seen so far. The chin is
-    the last row before the silhouette widens sharply into the shoulders, so a
-    plain head-and-shoulders portrait resolves without a landmark model.
+    Walks down from the crown accumulating head rows. The head ends where the
+    silhouette widens sharply (shoulders) or where the accumulated band stops
+    looking like a head (aspect ratio, width growth). Works on both flat
+    procedural art and real photographs, which have hair wisps and gradual
+    neck-to-shoulder transitions that defeat a naive "first widening" rule.
     """
 
-    name = "silhouette-v1"
+    name = "silhouette-v2"
 
     def __init__(
         self,
         *,
         ceiling: float = HEAD_SEARCH_CEILING,
         shoulder_ratio: float = SHOULDER_WIDEN_RATIO,
+        max_aspect: float = 1.9,
     ) -> None:
         self.ceiling = ceiling
         self.shoulder_ratio = shoulder_ratio
+        self.max_aspect = max_aspect
 
     def detect(self, alpha: np.ndarray) -> HeadBox:
         mask = alpha > 0.5
@@ -98,25 +102,31 @@ class SilhouetteHeadDetector:
             raise HeadGeometryError("no subject in the head search band")
 
         top = int(subject_rows[0])
-        crown_width = max(1, int(widths[top : min(limit, top + 4)].max()))
+        # Ignore one-pixel hair wisps when establishing the crown width.
+        window = widths[top : min(limit, top + 6)]
+        crown = max(1, int(window.max()))
 
-        head_width = crown_width
+        head_width = crown
         chin = top
         for y in range(top, limit):
-            row_width = int(widths[y])
-            if row_width <= 0:
+            row = int(widths[y])
+            if row <= 0:
                 continue
-            if row_width > head_width * self.shoulder_ratio and y > top + 2:
+            height_so_far = y - top + 1
+            # Shoulders: a sudden jump well past the head's widest row.
+            if row > head_width * self.shoulder_ratio and height_so_far > crown * 0.6:
                 break
-            if row_width > head_width:
-                head_width = row_width
+            # A band that has grown far taller than it is wide is a torso, not a head.
+            if height_so_far / max(1, head_width) > self.max_aspect:
+                break
+            head_width = max(head_width, row)
             chin = y
         if chin <= top:
             raise HeadGeometryError("head band is degenerate")
 
         head_height = max(1, chin - top)
-        band_first = first[top:chin + 1]
-        band_last = last[top:chin + 1]
+        band_first = first[top : chin + 1]
+        band_last = last[top : chin + 1]
         valid = band_last >= band_first
         if not valid.any():
             raise HeadGeometryError("no head rows with usable horizontal extents")
@@ -124,9 +134,7 @@ class SilhouetteHeadDetector:
         right = int(band_last[valid].max())
         head_width = max(head_width, right - left + 1)
 
-        row_start = left
-        row_end = right
-        center_x = (row_start + row_end) / 2.0
+        center_x = (left + right) / 2.0
         x = int(round(center_x - head_width / 2.0))
 
         return HeadBox(x=x, y=top, width=head_width, height=head_height)

@@ -19,6 +19,15 @@ export const fullCourtDraftRecordSchema = z
   .refine((row) => row.runId === row.state.runId, { message: 'Draft run ID differs from its key' });
 export type StoredFullCourtDraft = z.infer<typeof fullCourtDraftRecordSchema>;
 
+export const FULL_COURT_ACTIVE_RECORD_ID = 'active';
+
+export const fullCourtActiveRunRecordSchema = z.object({
+  recordId: z.literal(FULL_COURT_ACTIVE_RECORD_ID),
+  runId: idSchema,
+  updatedAtIso: z.iso.datetime(),
+});
+export type StoredFullCourtActive = z.infer<typeof fullCourtActiveRunRecordSchema>;
+
 export const fullCourtDraftCommandRecordSchema = z
   .object({
     saveSchemaVersion: z.literal(FULL_COURT_DRAFT_SCHEMA_VERSION),

@@ -14,7 +14,7 @@ import {
 
 export { draftDuelActiveStateSchema, draftDuelCompletionRecapSchema };
 export type { DraftDuelActiveState, DraftDuelCompletionRecap };
-export const DRAFT_DUEL_SAVE_SCHEMA_VERSION = 1;
+export const DRAFT_DUEL_SAVE_SCHEMA_VERSION = 2;
 const roomIdSchema = z.string().min(1).max(64);
 const roomRecordIdSchema = z.string().min(1).max(64);
 const isoDateSchema = z.string().min(1).max(64);

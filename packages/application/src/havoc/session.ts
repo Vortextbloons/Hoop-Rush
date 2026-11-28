@@ -760,8 +760,6 @@ export class HavocSession implements HavocService {
     return this.guard(async () => {
       const state = this.requireRun();
       const command = build(state);
-      const existing = await this.repository.loadCommandResult(command.commandId);
-      if (existing !== null) return existing;
       const assets = await this.loadAssets();
       this.assertSupportedVersion(state, assets);
       const environment = createHavocCommandEnvironment(assets.catalog);

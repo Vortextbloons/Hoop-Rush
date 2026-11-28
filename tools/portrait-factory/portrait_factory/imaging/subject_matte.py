@@ -108,16 +108,15 @@ class OnnxSubjectMatte:
         learned = np.asarray(mask, dtype=np.float32) / 255.0
         learned = np.clip((learned - self.threshold) / (1.0 - self.threshold), 0.0, 1.0)
 
-        refined = self._fallback.alpha(image)
-        if float((learned > 0.5).mean()) < 0.02:
-            # Model returned almost nothing; trust the colour matte alone.
-            return refined
-        # Union: the flat enforced backdrop makes the colour matte free of false
-        # positives, so combining keeps model-recovered hair and shoulder edges
-        # while the colour matte still clears any backdrop the model retained.
-        combined = np.maximum(learned, refined)
-        combined[refined < 0.02] = 0.0
-        return combined
+        fraction = float((learned > 0.5).mean())
+        if fraction < 0.02 or fraction > 0.97:
+            # The model found nothing plausible; trust the colour matte instead.
+            return self._fallback.alpha(image)
+
+        # The learned mask is authoritative. Generated backdrops carry a gradient
+        # and vignette, so the colour matte over-selects on real photography; it
+        # is used only to soften the alpha edge, never to extend the subject.
+        return learned
 
 
 def build_subject_matte(

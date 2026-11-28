@@ -84,6 +84,7 @@ import type {
   StoredCapRushMultiplayerHistoryRow,
 } from '../schemas/cap-rush-multiplayer-record.ts';
 import type {
+  StoredFullCourtActive,
   StoredFullCourtDraft,
   StoredFullCourtDraftCommand,
 } from '../schemas/full-court-draft-record.ts';
@@ -159,96 +160,105 @@ export const HOOP_RUSH_DATABASE_STORES_V15: Record<string, string> = {
 };
 
 /**
- * Version 16 adds Cap Rush's immutable locked-input
- * record and the compact league score rows; opening a version-15 database only
- * creates these tables and keeps every existing record.
+ * Version 24 is the last save layout before old saves were dropped. It gained
+ * the Full Court next-game plan table after the watched-replay table was
+ * retired; neither that dead table nor the v25 active-run pointer is present.
  */
-export const HOOP_RUSH_DATABASE_STORES_V16: Record<string, string> = {
+export const HOOP_RUSH_DATABASE_STORES_V24: Record<string, string> = {
   ...HOOP_RUSH_DATABASE_STORES_V15,
   capRushLockedInputs: 'runId',
   capRushLeagueResults: '[runId+gameId], runId',
-};
-
-/**
- * Version 17 adds the Full Court draft and its command receipts; opening a
- * version-16 database only creates these tables and keeps every existing record.
- */
-export const HOOP_RUSH_DATABASE_STORES_V17: Record<string, string> = {
-  ...HOOP_RUSH_DATABASE_STORES_V16,
   fullCourtDrafts: 'runId',
   fullCourtDraftCommands: '[runId+commandId], runId',
-};
-
-/**
- * Version 18 adds the Full Court season checkpoint and compact score rows;
- * opening a version-17 database only creates these tables and keeps every
- * existing record.
- */
-export const HOOP_RUSH_DATABASE_STORES_V18: Record<string, string> = {
-  ...HOOP_RUSH_DATABASE_STORES_V17,
   fullCourtSeasonCheckpoints: 'runId',
   fullCourtSeasonScores: '[runId+gameId], runId',
-};
-
-/**
- * Version 19 adds the Full Court playoff checkpoint; opening a version-18
- * database only creates that table and keeps every existing record.
- */
-export const HOOP_RUSH_DATABASE_STORES_V19: Record<string, string> = {
-  ...HOOP_RUSH_DATABASE_STORES_V18,
   fullCourtPlayoffs: 'runId',
-};
-
-/**
- * Version 20 adds the per-run Full Court coaching plan; opening a version-19
- * database only creates that table and keeps every existing record.
- */
-export const HOOP_RUSH_DATABASE_STORES_V20: Record<string, string> = {
-  ...HOOP_RUSH_DATABASE_STORES_V19,
   fullCourtCoaching: 'runId',
-};
-
-/**
- * Version 21 adds the Full Court tactics blueprint library; opening a
- * version-20 database only creates that table and keeps every existing record.
- */
-export const HOOP_RUSH_DATABASE_STORES_V21: Record<string, string> = {
-  ...HOOP_RUSH_DATABASE_STORES_V20,
   fullCourtBlueprints: 'key',
-};
-
-/**
- * Version 22 adds the durable Full Court completed run history; opening a
- * version-21 database only creates that table and keeps every existing record.
- */
-export const HOOP_RUSH_DATABASE_STORES_V22: Record<string, string> = {
-  ...HOOP_RUSH_DATABASE_STORES_V21,
   fullCourtHistory: 'runId, completedAtIso',
-};
-
-/**
- * Version 23 added the bounded latest watched replay table for Full Court. That
- * table is no longer read or written: the broadcast replays the committed game
- * straight from the season checkpoint. It stays in the schema so old databases
- * still upgrade without losing their other records.
- */
-export const HOOP_RUSH_DATABASE_STORES_V23: Record<string, string> = {
-  ...HOOP_RUSH_DATABASE_STORES_V22,
-  fullCourtWatchedReplays: 'runId',
-};
-
-/**
- * Version 24 adds the fixture-scoped Full Court next-game plan table; opening a
- * version-23 database only creates that table and keeps every existing record.
- *
- * The watched-replay table introduced in version 23 is no longer read or
- * written; the broadcast replays the committed game directly from the season
- * checkpoint, so the table stays behind for old saves only.
- */
-export const HOOP_RUSH_DATABASE_STORES: Record<string, string> = {
-  ...HOOP_RUSH_DATABASE_STORES_V23,
   fullCourtNextGamePlans: 'runId',
 };
+
+/**
+ * Version 25 drops every stored game-mode save from older versions and adds the
+ * durable Full Court active-run pointer. Upgrade handlers clear the save tables
+ * below while leaving the profile stores intact.
+ */
+export const HOOP_RUSH_DATABASE_STORES: Record<string, string> = {
+  ...HOOP_RUSH_DATABASE_STORES_V24,
+  fullCourtActive: 'recordId',
+};
+
+const GAME_MODE_SAVE_TABLES = [
+  'active',
+  'activeGames',
+  'completed',
+  'history',
+  'classicDrafts',
+  'fixedFiveActive',
+  'fixedFiveCommands',
+  'fixedFivePendingResults',
+  'fixedFiveCompleted',
+  'fixedFiveHistory',
+  'draftDuelActive',
+  'draftDuelCommands',
+  'draftDuelResults',
+  'draftDuelCompleted',
+  'draftDuelHistory',
+  'havocActiveRuns',
+  'havocCommands',
+  'havocGames',
+  'havocRetainedTapes',
+  'havocCompletedRuns',
+  'havocHistory',
+  'havocMultiplayerActive',
+  'havocMultiplayerCommands',
+  'havocMultiplayerResults',
+  'havocMultiplayerCompleted',
+  'havocMultiplayerHistory',
+  'havocLockedInputs',
+  'capRushActive',
+  'capRushCommands',
+  'capRushGames',
+  'capRushHistory',
+  'capRushReports',
+  'capRushPlayoffGames',
+  'capRushLeagueGames',
+  'capRushLeagueAggregates',
+  'capRushPlaybackEvidence',
+  'capRushPlaybackCursors',
+  'capRushMultiplayerActive',
+  'capRushMultiplayerCommands',
+  'capRushMultiplayerGames',
+  'capRushMultiplayerCompleted',
+  'capRushMultiplayerHistory',
+  'capRushLockedInputs',
+  'capRushLeagueResults',
+  'fullCourtDrafts',
+  'fullCourtDraftCommands',
+  'fullCourtSeasonCheckpoints',
+  'fullCourtSeasonScores',
+  'fullCourtPlayoffs',
+  'fullCourtCoaching',
+  'fullCourtBlueprints',
+  'fullCourtHistory',
+  'fullCourtNextGamePlans',
+  'fullCourtActive',
+] as const;
+
+function clearStores(
+  transaction: {
+    storeNames: readonly string[];
+    table(name: string): { clear(): Promise<unknown> };
+  },
+  names: readonly string[],
+): Promise<unknown> {
+  return Dexie.Promise.all(
+    names
+      .filter((name) => transaction.storeNames.includes(name))
+      .map((name) => transaction.table(name).clear()),
+  );
+}
 
 export class HoopRushDatabase extends Dexie {
   profiles!: EntityTable<PlayerProfile, 'id'>;
@@ -309,28 +319,20 @@ export class HoopRushDatabase extends Dexie {
   fullCourtBlueprints!: EntityTable<StoredFullCourtBlueprint, 'key'>;
   fullCourtHistory!: EntityTable<StoredFullCourtHistory, 'runId'>;
   fullCourtNextGamePlans!: EntityTable<StoredFullCourtNextGamePlan, 'runId'>;
+  fullCourtActive!: EntityTable<StoredFullCourtActive, 'recordId'>;
   constructor(name = HOOP_RUSH_DATABASE_NAME) {
     super(name);
-    // Versions below 15 are unsupported and reset. Versions 15 through 23 keep
-    // every record and only gain the tables and indexes added after them.
+    // Versions below 15 are unsupported and reset. Version 15 keeps that reset
+    // behavior; version 25 drops every older game-mode save while preserving
+    // the profile stores.
     this.version(15)
       .stores(HOOP_RUSH_DATABASE_STORES_V15)
       .upgrade((transaction) =>
-        Dexie.Promise.all(
-          Object.keys(HOOP_RUSH_DATABASE_STORES_V15)
-            .filter((name) => transaction.storeNames.includes(name))
-            .map((name) => transaction.table(name).clear()),
-        ),
+        clearStores(transaction, Object.keys(HOOP_RUSH_DATABASE_STORES_V15)),
       );
-    this.version(16).stores(HOOP_RUSH_DATABASE_STORES_V16);
-    this.version(17).stores(HOOP_RUSH_DATABASE_STORES_V17);
-    this.version(18).stores(HOOP_RUSH_DATABASE_STORES_V18);
-    this.version(19).stores(HOOP_RUSH_DATABASE_STORES_V19);
-    this.version(20).stores(HOOP_RUSH_DATABASE_STORES_V20);
-    this.version(21).stores(HOOP_RUSH_DATABASE_STORES_V21);
-    this.version(22).stores(HOOP_RUSH_DATABASE_STORES_V22);
-    this.version(23).stores(HOOP_RUSH_DATABASE_STORES_V23);
-    this.version(24).stores(HOOP_RUSH_DATABASE_STORES);
+    this.version(25)
+      .stores(HOOP_RUSH_DATABASE_STORES)
+      .upgrade((transaction) => clearStores(transaction, GAME_MODE_SAVE_TABLES));
   }
 }
 function individualPlayerLines(

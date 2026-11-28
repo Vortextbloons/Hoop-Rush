@@ -67,10 +67,15 @@ import {
 } from '../schemas/cap-rush-record.ts';
 import { HoopRushDatabase } from './dexie.ts';
 import { DexieProfileRepository } from './profile.ts';
-import { classifyCommandReplay, readStoredCommand } from './save-envelope.ts';
+import {
+  classifyAdvance,
+  readStoredCommand,
+  SaveConflictError,
+  SaveLoadError,
+  SaveStaleError,
+} from './save-envelope.ts';
 import {
   canonicalEquals,
-  commandReceiptMatches,
   getParsedRecord,
   listCompletedHistory,
   parseOptionalRecord,
@@ -89,18 +94,20 @@ export interface CapRushCompletedRun {
   readonly report: CapRushReport | null;
 }
 
-export class CapRushLoadError extends Error {
+export class CapRushLoadError extends SaveLoadError {
   readonly code: 'unsupported' | 'malformed';
-  readonly diagnostics: readonly string[];
   constructor(code: 'unsupported' | 'malformed', diagnostics: readonly string[]) {
-    super(`cap rush draft could not be loaded: ${diagnostics.join('; ')}`);
+    super(
+      code === 'unsupported' ? 'unsupported' : 'corrupt',
+      diagnostics,
+      `cap rush draft could not be loaded: ${diagnostics.join('; ')}`,
+    );
     this.name = 'CapRushLoadError';
     this.code = code;
-    this.diagnostics = diagnostics;
   }
 }
 
-export class CapRushCommandConflictError extends Error {
+export class CapRushCommandConflictError extends SaveConflictError {
   readonly commandId: string;
   constructor(commandId: string) {
     super(`cap rush command ${commandId} was reused with a different payload`);
@@ -109,13 +116,14 @@ export class CapRushCommandConflictError extends Error {
   }
 }
 
-export class CapRushStaleRevisionError extends Error {
+export class CapRushStaleRevisionError extends SaveStaleError {
   readonly commandId: string;
   readonly expectedRevision: number;
   readonly actualRevision: number;
   constructor(commandId: string, expectedRevision: number, actualRevision: number) {
     super(
       `cap rush command ${commandId} expected revision ${String(expectedRevision)} but the stored draft is at ${String(actualRevision)}`,
+      { expected: expectedRevision, actual: actualRevision },
     );
     this.name = 'CapRushStaleRevisionError';
     this.commandId = commandId;
@@ -649,16 +657,18 @@ export class DexieCapRushRepository {
           parse: (row) =>
             parseStored(storedCapRushCommandRowSchema, row, `cap rush command ${result.commandId}`),
         });
-        const replay = classifyCommandReplay({
+        const active = await this.readActiveDraftEnvelope();
+        const decision = classifyAdvance({
           stored: existing,
-          incoming: command,
+          incoming: { command, status: result.status },
+          expectedHead: result.revisionBefore,
+          currentHead: active?.revision ?? 0,
+          payloadOf: (row) => [row.command, row.result.status],
+          incomingPayloadOf: (incoming) => [incoming.command, incoming.status],
           resultOf: (row) => row.result,
-          // Cap Rush replays only when both the command and the result status match.
-          matches: (row, incoming) =>
-            commandReceiptMatches(incoming, row.command) && row.result.status === result.status,
         });
-        if (replay.kind === 'replayed') return replay.result;
-        if (replay.kind === 'conflict') throw new CapRushCommandConflictError(result.commandId);
+        if (decision.kind === 'replayed') return decision.result;
+        if (decision.kind === 'conflict') throw new CapRushCommandConflictError(result.commandId);
 
         const pendingPlayback = await this.db.capRushPlaybackEvidence
           .where('runId')
@@ -668,17 +678,17 @@ export class DexieCapRushRepository {
           return null;
         }
 
+        if (decision.kind === 'stale') {
+          throw new CapRushStaleRevisionError(
+            result.commandId,
+            result.revisionBefore,
+            active?.revision ?? 0,
+          );
+        }
+
         const now = new Date().toISOString();
-        const active = await this.readActiveDraftEnvelope();
         let createdAtIso = now;
         if (active !== null) {
-          if (active.revision !== result.revisionBefore) {
-            throw new CapRushStaleRevisionError(
-              result.commandId,
-              result.revisionBefore,
-              active.revision,
-            );
-          }
           if (active.runId !== result.runId) {
             throw new CapRushActiveDraftExistsError(active.runId, result.runId);
           }
@@ -686,9 +696,6 @@ export class DexieCapRushRepository {
         }
 
         if (accepted) {
-          if (active === null && result.revisionBefore !== 0) {
-            throw new CapRushStaleRevisionError(result.commandId, result.revisionBefore, 0);
-          }
           const lockedRef = await this.writeLockedInputsOnce(state, active, now);
           await this.db.capRushActive.put(
             storedCapRushDraftProgressRowSchema.parse({
@@ -1020,6 +1027,8 @@ export class DexieCapRushRepository {
         this.db.capRushLeagueResults,
         this.db.capRushLockedInputs,
         this.db.capRushLeagueAggregates,
+        this.db.capRushReports,
+        this.db.capRushHistory,
       ],
       async () => {
         const row: unknown = await this.db.capRushActive.get(CAP_RUSH_ACTIVE_DRAFT_RECORD_ID);
@@ -1027,16 +1036,19 @@ export class DexieCapRushRepository {
         if (row === undefined) return;
         const runId =
           typeof row === 'object' && row !== null ? (row as { runId?: unknown }).runId : undefined;
-        if (typeof runId === 'string') {
-          await this.db.capRushCommands.where('runId').equals(runId).delete();
-          await this.db.capRushPlaybackCursors.where('runId').equals(runId).delete();
-          await this.db.capRushPlaybackEvidence.where('runId').equals(runId).delete();
-          await this.db.capRushPlayoffGames.where('runId').equals(runId).delete();
-          await this.db.capRushLeagueGames.where('runId').equals(runId).delete();
-          await this.db.capRushLeagueResults.where('runId').equals(runId).delete();
-          await this.db.capRushLockedInputs.delete(runId as Id);
-          await this.db.capRushLeagueAggregates.delete(runId as Id);
-        }
+        if (typeof runId !== 'string') return;
+        const completed =
+          (await this.db.capRushReports.get(runId as Id)) !== undefined ||
+          (await this.db.capRushHistory.get(runId as Id)) !== undefined;
+        await this.db.capRushCommands.where('runId').equals(runId).delete();
+        await this.db.capRushPlaybackCursors.where('runId').equals(runId).delete();
+        await this.db.capRushPlaybackEvidence.where('runId').equals(runId).delete();
+        await this.db.capRushLockedInputs.delete(runId as Id);
+        if (completed) return;
+        await this.db.capRushPlayoffGames.where('runId').equals(runId).delete();
+        await this.db.capRushLeagueGames.where('runId').equals(runId).delete();
+        await this.db.capRushLeagueResults.where('runId').equals(runId).delete();
+        await this.db.capRushLeagueAggregates.delete(runId as Id);
       },
     );
   }

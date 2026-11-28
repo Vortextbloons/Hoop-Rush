@@ -13,6 +13,7 @@ import {
   fullCourtCreateDraftCommandSchema,
   playerVersionId,
   seedSchema,
+  type FullCourtCoachingPlan,
   type FullCourtHistoryRecord,
   type FullCourtPlayoffCheckpoint,
   type FullCourtSeasonScore,
@@ -200,8 +201,8 @@ function finishPlayoffs(
 
 test('returns null before finals finish and reconciles teamBonusPoints + Bench Mob after completion', async () => {
   const { draft, lock, initialCheckpoint } = buildPlayoffRun({ userQualifies: true });
-  const coaching = {
-    schemaVersion: FULL_COURT_COACHING_SCHEMA_VERSION as 1,
+  const coaching: FullCourtCoachingPlan = {
+    schemaVersion: FULL_COURT_COACHING_SCHEMA_VERSION,
     tactics: FULL_COURT_DEFAULT_TACTICS,
   };
   expect(
@@ -250,6 +251,13 @@ test('returns null before finals finish and reconciles teamBonusPoints + Bench M
   // Bench scored 50 against 66 starter + 4 teamBonus = 120 team points; >=50 triggers Bench Mob.
   expect(first?.achievements).toContain('bench-mob');
   expect(first?.achievementEvidence?.['bench-mob']).toContain('Bench scored');
+  expect(first?.bench.gamesRecorded).toBeGreaterThan(0);
+  expect(first?.seasonFacts.teams).toHaveLength(30);
+  expect(first?.seasonFacts.versions.catalogAssetHash).toMatch(/^[0-9a-f]{64}$/);
+  expect(first?.seasonFacts.versions.profileDigest).toMatch(/^[0-9a-f]{64}$/);
+  expect(first?.seasonFacts.standings.qualifiedTeamIds).toHaveLength(16);
+  expect(first?.seasonFacts.awards.mvp.id).toBe('mvp');
+  expect(first?.seasonFacts.playoffs.championTeamId).toBe(first?.playoffs.championTeamId);
   expect(saveCalls).toBe(1);
 
   // Resume call returns the archived record without rewriting.

@@ -237,7 +237,7 @@ export function fullCourtSlotOptions(input: {
     ...(pinned.restGameId !== null &&
     pinned.restGameId === userGameId &&
     pinned.restingPlayerIds.length > 0
-      ? { restingPlayerIds: pinned.restingPlayerIds }
+      ? { restingPlayerIds: [...pinned.restingPlayerIds] }
       : {}),
     ...(matchupGameId !== null &&
     matchupOpponentId !== null &&

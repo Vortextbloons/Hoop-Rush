@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import {
   FULL_COURT_DEFAULT_COACHING_PLAN,
+  FULL_COURT_PLAYOFFS_VERSION,
+  FULL_COURT_SEASON_SAVE_SCHEMA_VERSION,
   type FullCourtPlayoffCheckpoint,
   type FullCourtSeasonCheckpoint,
   type FullCourtSeasonScore,
@@ -50,7 +52,7 @@ function seasonLock(): FullCourtSeasonLock {
 
 function seasonCheckpoint(completedThroughSlot: number): FullCourtSeasonCheckpoint {
   return {
-    schemaVersion: 1,
+    schemaVersion: FULL_COURT_SEASON_SAVE_SCHEMA_VERSION,
     runId: 'run',
     lockDigest: 'a'.repeat(32),
     completedThroughSlot,
@@ -86,7 +88,7 @@ function seasonStep(slot: number, userGame = playedSeasonGame()): SeasonStep {
 
 function playoffCheckpoint(games: number): FullCourtPlayoffCheckpoint {
   return {
-    schemaVersion: 1,
+    schemaVersion: FULL_COURT_PLAYOFFS_VERSION,
     runId: 'run',
     lockDigest: 'b'.repeat(32),
     games: Array.from({ length: games }, (_, index) => ({

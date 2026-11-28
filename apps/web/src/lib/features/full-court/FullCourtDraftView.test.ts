@@ -163,11 +163,17 @@ describe('FullCourtDraftView', () => {
     expect(body.match(/id="draft-roster"/g)).toHaveLength(1);
   });
 
-  test('gates all attributes behind the scouting perk', () => {
+  test('gates all attributes behind the scouting perk during the draft', () => {
     const { state, index } = setup();
 
     expect(renderView(state, index)).not.toContain('All attributes');
     expect(renderView(scoutingReportState(index, state), index)).toContain('All attributes');
+  });
+
+  test('unlocks all attributes once the draft is complete', () => {
+    const { state, index } = setup();
+
+    expect(renderView({ ...state, stage: 'complete' }, index)).toContain('All attributes');
   });
 
   test('gates Show playstyle in the selected player panel until scouting is owned', () => {

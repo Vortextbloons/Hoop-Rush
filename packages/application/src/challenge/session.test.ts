@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import type { ChallengeRun, GameResult } from '@hoop-rush/data-contracts';
+import { SAVE_SCHEMA_VERSION, type ChallengeRun, type GameResult } from '@hoop-rush/data-contracts';
 import {
   acceptGameResult,
   createEngineContext,
@@ -62,7 +62,7 @@ function resultsUntilFinished(base: ChallengeRun): GameResult[] {
 function storedRecord(run: ChallengeRun): StoredRunRecord {
   return {
     recordId: 'active',
-    saveSchemaVersion: 2,
+    saveSchemaVersion: SAVE_SCHEMA_VERSION,
     run,
     updatedAtIso: '2026-01-01T00:00:00.000Z',
   };

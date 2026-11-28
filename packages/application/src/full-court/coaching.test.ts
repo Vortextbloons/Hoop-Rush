@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
 import {
+  FULL_COURT_BLUEPRINT_SCHEMA_VERSION,
+  FULL_COURT_COACHING_SCHEMA_VERSION,
   FULL_COURT_DEFAULT_TACTICS,
   idSchema,
   playerIdSchema,
@@ -27,7 +29,11 @@ test('saves edited tactics as a portable blueprint', async () => {
     },
   });
 
-  expect(blueprint).toEqual({ schemaVersion: 1, name: 'My motion offense', tactics });
+  expect(blueprint).toEqual({
+    schemaVersion: FULL_COURT_BLUEPRINT_SCHEMA_VERSION,
+    name: 'My motion offense',
+    tactics,
+  });
   expect(saved).toEqual([blueprint]);
 });
 
@@ -54,7 +60,7 @@ const LOCK = {
 
 function hierarchyPlan(hierarchy: FullCourtCoachingPlan['hierarchy']): FullCourtCoachingPlan {
   return {
-    schemaVersion: 1,
+    schemaVersion: FULL_COURT_COACHING_SCHEMA_VERSION,
     tactics: { ...FULL_COURT_DEFAULT_TACTICS },
     ...(hierarchy === undefined ? {} : { hierarchy }),
   };
@@ -141,7 +147,7 @@ test('saves and reapplies a blueprint with portable scoring roles across runs wi
     }),
   );
   const existingPlan: FullCourtCoachingPlan = {
-    schemaVersion: 1,
+    schemaVersion: FULL_COURT_COACHING_SCHEMA_VERSION,
     tactics: { ...FULL_COURT_DEFAULT_TACTICS },
     interfaceLevel: 'mastermind',
     rotation: {
@@ -190,7 +196,7 @@ test('saves and reapplies a blueprint with portable scoring roles across runs wi
   // Tactics-only blueprint preserves existing hierarchy and rotation.
   const tacticsOnly = applyFullCourtBlueprintToPlan({
     blueprint: {
-      schemaVersion: 1,
+      schemaVersion: FULL_COURT_COACHING_SCHEMA_VERSION,
       name: 'Legacy Tactics',
       tactics: { pace: 'slow', offense: 'interior', defense: 'protect-paint' },
     },
@@ -216,7 +222,7 @@ test('merges saved named units into the engine rotation input', () => {
   const units = [{ name: 'Small Ball', playerIds: ['p1', 'p2', 'p3', 'p4', 'p6'] }];
   expect(
     fullCourtRotationInputForPlan({
-      schemaVersion: 1,
+      schemaVersion: FULL_COURT_COACHING_SCHEMA_VERSION,
       tactics: { ...FULL_COURT_DEFAULT_TACTICS },
       rotation,
       units,
@@ -224,21 +230,21 @@ test('merges saved named units into the engine rotation input', () => {
   ).toEqual({ ...rotation, units });
   expect(
     fullCourtRotationInputForPlan({
-      schemaVersion: 1,
+      schemaVersion: FULL_COURT_COACHING_SCHEMA_VERSION,
       tactics: { ...FULL_COURT_DEFAULT_TACTICS },
       units,
     }),
   ).toEqual({ units });
   expect(
     fullCourtRotationInputForPlan({
-      schemaVersion: 1,
+      schemaVersion: FULL_COURT_COACHING_SCHEMA_VERSION,
       tactics: { ...FULL_COURT_DEFAULT_TACTICS },
       rotation,
     }),
   ).toEqual(rotation);
   expect(
     fullCourtRotationInputForPlan({
-      schemaVersion: 1,
+      schemaVersion: FULL_COURT_COACHING_SCHEMA_VERSION,
       tactics: { ...FULL_COURT_DEFAULT_TACTICS },
       rotation,
       staggerStars: true,
@@ -246,14 +252,14 @@ test('merges saved named units into the engine rotation input', () => {
   ).toEqual({ ...rotation, staggerStars: true });
   expect(
     fullCourtRotationInputForPlan({
-      schemaVersion: 1,
+      schemaVersion: FULL_COURT_COACHING_SCHEMA_VERSION,
       tactics: { ...FULL_COURT_DEFAULT_TACTICS },
       staggerStars: true,
     }),
   ).toEqual({ staggerStars: true });
   expect(
     fullCourtRotationInputForPlan({
-      schemaVersion: 1,
+      schemaVersion: FULL_COURT_COACHING_SCHEMA_VERSION,
       tactics: { ...FULL_COURT_DEFAULT_TACTICS },
       staggerStars: false,
     }),
