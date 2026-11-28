@@ -804,6 +804,14 @@ export function defaultSlotForPositions(
     if (positions.includes('PG') && !hasBig && heightInches <= 81) return 'PG';
     if (positions.includes('SG') && !hasBig && heightInches <= 78) return 'SG';
     if (positions.includes('PF') && heightInches >= 82) return 'PF';
+    if (
+      positions.includes('PF') &&
+      heightInches >= 81 &&
+      !positions.includes('PG') &&
+      !positions.includes('SG')
+    ) {
+      return 'PF';
+    }
     if (positions.includes('SF') && heightInches >= 77) return 'SF';
     if (positions.includes('SG') && heightInches >= 74) return 'SG';
     if (positions.includes('PF')) return 'PF';
@@ -848,6 +856,19 @@ export function defaultSlotForPositions(
   return positions[0] ?? 'PG';
 }
 
+/** Scoring-first labels a high-usage player should get over a near-equal stopper label. */
+const SCORING_ARCHETYPES = new Set([
+  'Point forward',
+  'Playmaking big',
+  'Scoring big',
+  'Scoring guard',
+  'Scoring wing',
+  'Shot creator',
+  'Shot-creating wing',
+  'Two-way anchor',
+  'Two-way big',
+  'Two-way guard',
+]);
 /**
  * Single-trait labels describe a specialist. They keep their identity when they
  * are the only elite skill, but a nearly-equal two-trait profile is the better
@@ -987,10 +1008,17 @@ function archetypeOf(
     }
   } else if (isBig) {
     if (has('Table-setting passer')) {
-      if (has('High-usage engine')) {
+      const playmakingPartner = has('High-usage engine')
+        ? 'High-usage engine'
+        : has('Post scorer')
+          ? 'Post scorer'
+          : has('Pick-and-roll maestro')
+            ? 'Pick-and-roll maestro'
+            : null;
+      if (playmakingPartner !== null) {
         candidates.push({
           label: hasWing && !isCenter ? 'Point forward' : 'Playmaking big',
-          score: evidence('Table-setting passer', 'High-usage engine'),
+          score: evidence('Table-setting passer', playmakingPartner),
         });
       } else {
         candidates.push({ label: 'Connector', score: evidence('Table-setting passer') });
@@ -1053,6 +1081,15 @@ function archetypeOf(
       candidates.push({
         label: 'Scoring big',
         score: evidence(bigScoring, 'High-usage engine'),
+      });
+    }
+    if (has('Pick-and-roll maestro') && (has('Downhill driver') || has('Post scorer'))) {
+      candidates.push({
+        label: 'Scoring big',
+        score: evidence(
+          'Pick-and-roll maestro',
+          has('Downhill driver') ? 'Downhill driver' : 'Post scorer',
+        ),
       });
     }
     if (has('Paint enforcer') && (has('Owns the glass') || has('Strong upper body'))) {
@@ -1180,18 +1217,13 @@ function archetypeOf(
   const tied = adjusted.filter((entry) => best !== null && entry.score === best.score);
   const floor = isGuard ? 'Rotation guard' : isBig ? 'Rotation big' : 'Rotation wing';
   if (best === null || best.score <= 0) return floor;
+  if (tendencies.usageRate >= 30) {
+    const scoring = adjusted
+      .filter((entry) => SCORING_ARCHETYPES.has(entry.label))
+      .sort((left, right) => right.score - left.score)[0];
+    if (scoring !== undefined && scoring.score >= best.score - 0.06) return scoring.label;
+  }
   if (tied.length > 1) {
-    const scoring = tied.find(
-      (entry) =>
-        entry.label === 'Scoring guard' ||
-        entry.label === 'Scoring wing' ||
-        entry.label === 'Two-way anchor' ||
-        entry.label === 'Two-way guard' ||
-        entry.label === 'Point forward' ||
-        entry.label === 'Playmaking big' ||
-        entry.label === 'Scoring big',
-    );
-    if (scoring !== undefined && tendencies.usageRate >= 30) return scoring.label;
     const gravity = tied.find((entry) => entry.label === 'Gravity shooter');
     if (gravity !== undefined) return gravity.label;
   }

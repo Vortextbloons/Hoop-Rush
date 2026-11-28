@@ -438,7 +438,8 @@ describe('player profile traits', () => {
   it('uses size to separate tall forwards from centers and wings', () => {
     expect(defaultSlotForPositions(['C', 'PF', 'SF'], 84)).toBe('C');
     expect(defaultSlotForPositions(['C', 'PF', 'SF'], 80)).toBe('C');
-    expect(defaultSlotForPositions(['PF', 'SF'], 81)).toBe('SF');
+    expect(defaultSlotForPositions(['PF', 'SF'], 81)).toBe('PF');
+    expect(defaultSlotForPositions(['PF', 'SF'], 80)).toBe('SF');
     expect(defaultSlotForPositions(['PF', 'PG', 'SF', 'SG'], 83)).toBe('PF');
     expect(defaultSlotForPositions(['PF', 'PG', 'SF', 'SG'], 79)).toBe('SF');
     expect(defaultSlotForPositions(['SG', 'SF'], 78)).toBe('SG');
