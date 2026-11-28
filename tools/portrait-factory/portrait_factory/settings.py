@@ -69,6 +69,9 @@ class BackendSettings:
     sdcpp_extra_args: tuple[str, ...] = ("--diffusion-fa",)
     preset: str = ""
     matte_model: str = ""
+    # Used by the `sdcpp-server` backend.
+    server_endpoint: str = "http://127.0.0.1:1234"
+    server_timeout: float = 300.0
 
 
 @dataclass(frozen=True)
@@ -248,6 +251,10 @@ def load_settings(path: Path | None = None) -> FactorySettings:
             sdcpp_extra_args=_require(backend, "sdcpp_extra_args", tuple, ("--diffusion-fa",)),  # type: ignore[arg-type]
             preset=str(_require(backend, "preset", str, "")),
             matte_model=str(_require(backend, "matte_model", str, "")),
+            server_endpoint=str(
+                _require(backend, "server_endpoint", str, "http://127.0.0.1:1234")
+            ),
+            server_timeout=float(_require(backend, "server_timeout", float, 300.0)),
         ),
         versions=VersionSettings(
             prompt_template=str(_require(versions, "prompt_template", str, "portrait-prompt-v1")),

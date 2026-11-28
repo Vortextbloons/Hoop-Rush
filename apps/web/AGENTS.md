@@ -32,7 +32,11 @@ imports engine, never the reverse.
 - `cap-rush/`: Cap Rush draft, season, postseason, and playback views with
   their state presenters and the parallel worker runner.
 - `full-court/`: Full Court Standard draft and season hub, local save
-  composition, and regular-season and playoff worker transport.
+  composition, and regular-season and playoff worker transport. The
+  durable active-run pointer is Dexie
+  (`fullCourtDraftRepository.loadActiveRunId` / `saveActiveRunId` /
+  `clearActiveRunId`), not localStorage. Opening a run is read-only;
+  `startSeason()`, `startPlayoffs()`, and `finishRun()` are explicit.
 - `cap-rush-multiplayer/`: Cap Rush room views, auction draft controller,
   presenter, transport, runner, and derived state.
 - `havoc/`: havoc views, presenters, runner (transport), and service

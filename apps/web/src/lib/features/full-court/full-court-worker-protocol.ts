@@ -3,7 +3,6 @@ import {
   NBA_TEAM_COUNT,
   capRushLeagueGameIdSchema,
   capRushPlayoffGamePlanSchema,
-  fullCourtHealthProfileSetSchema,
   fullCourtLeagueGameSchema,
   fullCourtPerkRuntimeSchema,
   fullCourtPlayoffCheckpointSchema,

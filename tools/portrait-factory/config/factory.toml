@@ -68,6 +68,11 @@ preset = ""
 # ONNX salient-object model for background matting. Empty means the default
 # (~/.u2net/u2net.onnx); if absent, the colour matte is used instead.
 matte_model = ""
+# Used by backend = "sdcpp-server": a running sd-server process. Preferred for
+# production because it keeps weights resident (~1.2 s/image against ~5.3 s for
+# a fresh CLI process per image) while still honouring one explicit seed each.
+server_endpoint = "http://127.0.0.1:1234"
+server_timeout = 300.0
 
 [versions]
 prompt_template = "portrait-prompt-v1"

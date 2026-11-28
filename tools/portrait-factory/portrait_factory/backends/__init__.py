@@ -68,4 +68,24 @@ def create_backend(settings) -> Backend:
             steps=steps,
             cfg_scale=cfg_scale,
         )
+    if name == "sdcpp-server":
+        from .presets import preset as load_preset
+        from .sdcpp_server import SdcppServerBackend
+
+        steps = 4
+        cfg_scale = 1.0
+        model_id = settings.backend.model_id
+        if settings.backend.preset:
+            chosen = load_preset(settings.backend.preset)
+            steps = chosen.steps
+            cfg_scale = chosen.cfg_scale
+            if model_id == "synthetic-v1":
+                model_id = chosen.id
+        return SdcppServerBackend(
+            endpoint=settings.backend.server_endpoint,
+            model_id=model_id,
+            steps=steps,
+            cfg_scale=cfg_scale,
+            timeout=settings.backend.server_timeout,
+        )
     raise GenerationError(f"unknown backend: {name!r}")

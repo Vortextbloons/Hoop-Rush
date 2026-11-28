@@ -130,6 +130,16 @@ class ProductionRunner:
         for thread in processing_threads:
             thread.start()
 
+        # A server backend needs its weights loaded before real requests; a cold
+        # first call fails and would waste a candidate.
+        warmup = getattr(self.backend, "warmup", None)
+        if callable(warmup):
+            try:
+                warmup()
+            except GenerationError:
+                # Not fatal: the first real request will surface the error.
+                pass
+
         finished = 0
         try:
             while not self._stop.is_set():
