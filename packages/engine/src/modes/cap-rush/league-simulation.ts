@@ -179,16 +179,18 @@ export function simulateCapRushLeagueSlot(input: {
   readonly locked: CapRushLockedInputs;
   readonly slot: number;
   readonly context: EngineContext;
-  readonly partition?: 0 | 1;
+  readonly partition?: number;
+  readonly partitionCount?: number;
 }): CapRushLeagueGame[] {
   const entries = capRushLeagueSlotGames(input.locked, input.slot);
-  const midpoint = Math.ceil(entries.length / 2);
+  const count = input.partitionCount ?? 2;
   const selected =
     input.partition === undefined
       ? entries
-      : input.partition === 0
-        ? entries.slice(0, midpoint)
-        : entries.slice(midpoint);
+      : entries.slice(
+          Math.ceil((entries.length * input.partition) / count),
+          Math.ceil((entries.length * (input.partition + 1)) / count),
+        );
   return selected.map((entry) =>
     simulateCapRushLeagueGame({ locked: input.locked, entry, context: input.context }),
   );

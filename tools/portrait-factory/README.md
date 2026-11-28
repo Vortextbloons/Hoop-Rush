@@ -77,11 +77,13 @@ Measured working recipe (RX 9060 XT, Vulkan):
 
 | Setting | Value | Why |
 |---|---|---|
-| Model | `sdxl_lightning_4step.safetensors` (6.6 GB) | Full distilled checkpoint; no `<lora:>` tag needed, so it cannot silently run undstilled |
-| Steps / CFG | 4 / 1.0 | Lightning's distillation point |
-| Sampler | `Euler` | `euler_a` degrades Lightning badly; sent explicitly |
+| Model | `RealVisXL_V5.0_Lightning_fp16.safetensors` (6.46 GB) | Photoreal SDXL + Lightning distillation in one checkpoint; **90% acceptance** |
+| Steps / CFG | 4 / 1.0 | Tested; author's 5-step DPM++ SDE is slower with no gain for faces |
+| Sampler | `Euler` | `euler_a` degrades Lightning; `dpm++sde` fails (sd.cpp name is `dpm++2m_sde`) |
 | Resolution | 512 | 1024 is 4x slower and does not survive the 192px downscale |
-| Throughput | 1.2 s/img, 45-50 img/min | 4.9 GB VRAM |
+| Throughput | ~1.4 s/img, 43 img/min | 4.9 GB VRAM, 5.5 KB published per player |
+
+At 90% acceptance, 20,000 portraits is ~8.6 hours of GPU time.
 
 Fallbacks: `backend = "sdcpp"` (one CLI process per image) is identical in
 quality but ~5.3 s/image. `backend = "fake"` is deterministic procedural art for
@@ -94,8 +96,8 @@ Select a production backend only after `doctor` and `benchmark` pass.
 | --- | --- | --- | --- | --- |
 | `sdxs-512-dreamshaper` | 1 | fastest | medium | yes (Apache-2.0) |
 | `sdxl-lightning-2step` | 2 | fast | high | yes (openrail++) |
-| **`sdxl-lightning-4step`** | **4** | **fast** | **high** | **yes (openrail++)** |
-| `realvisxl-lightning-4step` | 4 | balanced | highest | yes (openrail++) |
+| `sdxl-lightning-4step` | 4 | fast | high | yes (openrail++) |
+| **`realvisxl-lightning-4step`** | **4** | **fast** | **highest** | **yes (OpenRAIL++-M)** |
 | `sdxl-turbo` | 1 | fastest | medium | **no** (non-commercial) |
 
 See `docs/benchmark-results.md` for the full measurement log, including three

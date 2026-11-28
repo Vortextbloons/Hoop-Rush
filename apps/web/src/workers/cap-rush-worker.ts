@@ -78,7 +78,8 @@ function postLeagueSlot(
   requestId: string,
   locked: CapRushLockedInputs,
   slot: number,
-  partition?: 0 | 1,
+  partition?: number,
+  partitionCount?: number,
 ): boolean {
   let leagueGames;
   try {
@@ -87,6 +88,7 @@ function postLeagueSlot(
       slot,
       context: engineContext,
       partition,
+      partitionCount,
     });
   } catch (error) {
     postError(requestId, 'internal', failureMessage(error), slot);
@@ -110,7 +112,8 @@ async function simulate(
     count: number;
     includeTape?: boolean;
     leagueOnly?: boolean;
-    partition?: 0 | 1;
+    partition?: number;
+    partitionCount?: number;
     backfillLeagueFrom?: number;
     backfillLeagueTo?: number;
   },
@@ -135,7 +138,15 @@ async function simulate(
     let lastYieldAt = Date.now();
     for (let slot = backfillFrom; slot <= backfillTo; slot += 1) {
       if (signal.cancelled || cancelledRequests.has(request.requestId)) return 'cancelled';
-      if (!postLeagueSlot(request.requestId, request.locked, slot, request.partition))
+      if (
+        !postLeagueSlot(
+          request.requestId,
+          request.locked,
+          slot,
+          request.partition,
+          request.partitionCount,
+        )
+      )
         return 'failed';
       if (Date.now() - lastProgressAt >= PROGRESS_INTERVAL_MS) {
         lastProgressAt = Date.now();
@@ -178,7 +189,16 @@ async function simulate(
         postCancelled(request.requestId, delivered, lastCursor);
         return;
       }
-      if (!postLeagueSlot(request.requestId, request.locked, slot, request.partition)) return;
+      if (
+        !postLeagueSlot(
+          request.requestId,
+          request.locked,
+          slot,
+          request.partition,
+          request.partitionCount,
+        )
+      )
+        return;
       delivered += 1;
       lastCursor = slot;
       if (Date.now() - lastProgressAt >= PROGRESS_INTERVAL_MS) {
@@ -248,6 +268,7 @@ async function simulate(
           locked: request.locked,
           slot: gameNumber,
           partition: request.partition,
+          partitionCount: request.partitionCount,
           context: engineContext,
         });
       } catch (error) {
@@ -287,7 +308,16 @@ async function simulate(
     }
 
     if (leagueGames === undefined && request.locked.leagueSchedule !== undefined) {
-      if (!postLeagueSlot(request.requestId, request.locked, gameNumber, request.partition)) return;
+      if (
+        !postLeagueSlot(
+          request.requestId,
+          request.locked,
+          gameNumber,
+          request.partition,
+          request.partitionCount,
+        )
+      )
+        return;
     }
 
     if (Date.now() - lastProgressAt >= PROGRESS_INTERVAL_MS) {

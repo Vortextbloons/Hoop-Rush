@@ -31,10 +31,10 @@ class FakeWorker {
   }
 }
 
-function harness() {
+function harness(parallelism = 2) {
   const workers: FakeWorker[] = [];
   const runner = new CapRushRunner({
-    parallelism: 2,
+    parallelism,
     createWorker: () => {
       const worker = new FakeWorker();
       workers.push(worker);
@@ -54,104 +54,125 @@ const base = {
   requestId: 'parallel-test',
 } as const;
 
-test('single-player partitions merge complete slots in order and drain asynchronous acceptance', async () => {
-  const { runner, lane, workers } = harness();
-  const locked = lockedRun();
-  const context = createEngineContext();
-  const delivered: number[] = [];
-  const expected = [1, 2].map((slot) => simulateCapRushLeagueSlot({ locked, slot, context }));
-  try {
-    const pending = runner.simulate({
-      requestId: base.requestId,
-      locked,
-      startGame: 1,
-      count: 2,
-      handlers: {
-        onGame: async (message) => {
-          await Promise.resolve();
-          expect(message.leagueGames).toEqual(expected[message.cursor - 1]);
-          delivered.push(message.cursor);
+test.each([2, 4])(
+  '%i worker partitions merge complete slots in order and drain asynchronous acceptance',
+  async (partitionCount) => {
+    const { runner, lane, workers } = harness(partitionCount);
+    const partitions = Array.from({ length: partitionCount }, (_, laneIndex) => laneIndex);
+    const locked = lockedRun();
+    const context = createEngineContext();
+    const delivered: number[] = [];
+    const expected = [1, 2].map((slot) => simulateCapRushLeagueSlot({ locked, slot, context }));
+    try {
+      const pending = runner.simulate({
+        requestId: base.requestId,
+        locked,
+        startGame: 1,
+        count: 2,
+        handlers: {
+          onGame: async (message) => {
+            await Promise.resolve();
+            expect(message.leagueGames).toEqual(expected[message.cursor - 1]);
+            delivered.push(message.cursor);
+          },
         },
-      },
-    });
-    expect(lane(0).requests[0]).toMatchObject({
-      partition: 0,
-      locked,
-      runId: locked.runId,
-    });
-    expect(lane(1).requests[0]).toMatchObject({
-      partition: 1,
-      leagueOnly: true,
-      locked,
-      runId: locked.runId,
-    });
-    for (const slot of [2, 1]) {
-      lane(1).emit({
-        ...base,
-        type: 'cap-rush-league-games',
-        slot,
-        leagueGames: simulateCapRushLeagueSlot({ locked, slot, context, partition: 1 }),
       });
-      const game = simulateCapRushGame({ locked, gameNumber: slot, context });
-      lane(0).emit({
-        ...base,
-        type: 'cap-rush-game',
-        cursor: slot,
-        summary: game.summary,
-        audit: game.audit,
-        result: game.result,
-        inputDigest: game.summary.inputDigest,
-        resultDigest: game.summary.resultDigest,
-        isolations: 0,
-        strikes: 0,
-        leagueGames: simulateCapRushLeagueSlot({ locked, slot, context, partition: 0 }),
+      expect(lane(0).requests[0]).toMatchObject({
+        partition: 0,
+        partitionCount,
+        locked,
+        runId: locked.runId,
       });
+      expect(lane(1).requests[0]).toMatchObject({
+        partition: 1,
+        leagueOnly: true,
+        locked,
+        runId: locked.runId,
+      });
+      for (const slot of [2, 1]) {
+        for (const partition of partitions.slice(1).reverse()) {
+          lane(partition).emit({
+            ...base,
+            type: 'cap-rush-league-games',
+            slot,
+            leagueGames: simulateCapRushLeagueSlot({
+              locked,
+              slot,
+              context,
+              partition,
+              partitionCount,
+            }),
+          });
+        }
+        const game = simulateCapRushGame({ locked, gameNumber: slot, context });
+        lane(0).emit({
+          ...base,
+          type: 'cap-rush-game',
+          cursor: slot,
+          summary: game.summary,
+          audit: game.audit,
+          result: game.result,
+          inputDigest: game.summary.inputDigest,
+          resultDigest: game.summary.resultDigest,
+          isolations: 0,
+          strikes: 0,
+          leagueGames: simulateCapRushLeagueSlot({
+            locked,
+            slot,
+            context,
+            partition: 0,
+            partitionCount,
+          }),
+        });
+      }
+      for (const index of [...partitions].reverse())
+        lane(index).emit({
+          ...base,
+          type: 'cap-rush-complete',
+          gamesDelivered: 2,
+          lastCursor: 2,
+          cancelled: false,
+        });
+      expect(await pending).toMatchObject({ gamesDelivered: 2, lastCursor: 2, cancelled: false });
+      expect(delivered).toEqual([1, 2]);
+
+      // The next job is small: the wrapper only forwards the run id. Cancelling
+      // terminates the lanes, and the following job rehydrates new lanes from the
+      // wrapper's validated copy without another 1 MB round trip.
+      const next = runner.simulate({
+        requestId: 'parallel-hydrated',
+        locked,
+        startGame: 1,
+        count: 1,
+        handlers: { onGame: () => {} },
+      });
+      for (const partition of partitions) {
+        expect(lane(partition).requests[1]).toMatchObject({ runId: locked.runId });
+        expect(lane(partition).requests[1]).not.toHaveProperty('locked');
+      }
+      runner.cancel();
+      expect(await next).toMatchObject({ cancelled: true });
+      expect(workers.every((worker) => worker.terminated)).toBe(true);
+
+      const rehydrated = runner.simulate({
+        requestId: 'parallel-rehydrate',
+        locked,
+        startGame: 1,
+        count: 1,
+        handlers: { onGame: () => {} },
+      });
+      for (const partition of partitions)
+        expect(lane(partitionCount + partition).requests[0]).toMatchObject({
+          locked,
+          runId: locked.runId,
+        });
+      runner.cancel();
+      expect(await rehydrated).toMatchObject({ cancelled: true });
+    } finally {
+      runner.destroy();
     }
-    for (const index of [1, 0])
-      lane(index).emit({
-        ...base,
-        type: 'cap-rush-complete',
-        gamesDelivered: 2,
-        lastCursor: 2,
-        cancelled: false,
-      });
-    expect(await pending).toMatchObject({ gamesDelivered: 2, lastCursor: 2, cancelled: false });
-    expect(delivered).toEqual([1, 2]);
-
-    // The next job is small: the wrapper only forwards the run id. Cancelling
-    // terminates the lanes, and the following job rehydrates new lanes from the
-    // wrapper's validated copy without another 1 MB round trip.
-    const next = runner.simulate({
-      requestId: 'parallel-hydrated',
-      locked,
-      startGame: 1,
-      count: 1,
-      handlers: { onGame: () => {} },
-    });
-    expect(lane(0).requests[1]).toMatchObject({ runId: locked.runId });
-    expect(lane(0).requests[1]).not.toHaveProperty('locked');
-    expect(lane(1).requests[1]).toMatchObject({ runId: locked.runId });
-    expect(lane(1).requests[1]).not.toHaveProperty('locked');
-    runner.cancel();
-    expect(await next).toMatchObject({ cancelled: true });
-    expect(workers[0]?.terminated).toBe(true);
-    expect(workers[1]?.terminated).toBe(true);
-
-    const rehydrated = runner.simulate({
-      requestId: 'parallel-rehydrate',
-      locked,
-      startGame: 1,
-      count: 1,
-      handlers: { onGame: () => {} },
-    });
-    expect(lane(2).requests[0]).toMatchObject({ locked, runId: locked.runId });
-    expect(lane(3).requests[0]).toMatchObject({ locked, runId: locked.runId });
-    runner.cancel();
-    expect(await rehydrated).toMatchObject({ cancelled: true });
-  } finally {
-    runner.destroy();
-  }
-});
+  },
+);
 
 test('parallel cancellation and crashes settle and terminate both workers', async () => {
   const { runner, lane, workers } = harness();

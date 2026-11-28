@@ -44,6 +44,7 @@
     fullCourtCoachingDraft,
     fullCourtCoachingPlan,
     fullCourtCoachingSignature,
+    fullCourtMinuteGapMessage,
     fullCourtMinuteSummary,
     fullCourtTacticsSummary,
     fullCourtTeamMinutes,
@@ -317,6 +318,11 @@
           : 'Availability appears once the season starts.',
   );
   const minutesGap = $derived(FULL_COURT_MINUTE_TOTAL - displayedMinutes);
+  // The gap has its own red total and summary in the minutes board; keep it out
+  // of the issue list so typing a target does not push the board down.
+  const coachingIssues = $derived(
+    validation.errors.filter((error) => error !== fullCourtMinuteGapMessage(minutesGap)),
+  );
   const lockedMinuteSet = $derived(new Set(lockedMinutes));
   const hierarchyRolesSet = $derived(
     [
@@ -339,9 +345,9 @@
     { label: `${String(draft.units.length)} units`, tone: 'neutral' as const },
   ]);
   const planCheckHeadline = $derived(
-    validation.valid
+    coachingIssues.length === 0
       ? 'Ready'
-      : `${String(validation.errors.length)} ${validation.errors.length === 1 ? 'issue' : 'issues'}`,
+      : `${String(coachingIssues.length)} ${coachingIssues.length === 1 ? 'issue' : 'issues'}`,
   );
   function markEdited(): void {
     saveError = null;
@@ -723,8 +729,10 @@
             <Badge tone={pulse.tone}>{pulse.label}</Badge>
           {/each}
         {/if}
-        <Badge tone={validation.valid ? 'positive' : 'negative'}>
-          {validation.valid ? 'Ready' : planCheckHeadline}
+        <Badge
+          tone={coachingIssues.length > 0 ? 'negative' : validation.valid ? 'positive' : 'accent'}
+        >
+          {planCheckHeadline}
         </Badge>
       </div>
     </header>
@@ -754,13 +762,13 @@
 
     <fieldset class="m-0 min-w-0 border-0 p-0" disabled={locked}>
       <legend class="sr-only">Coaching plan</legend>
-      {#if !validation.valid}
+      {#if coachingIssues.length > 0}
         <div
           class="mt-3 rounded-lg border border-negative/40 bg-negative/10 px-3 py-2"
           role="alert"
         >
           <ul class="space-y-0.5 text-xs font-semibold text-negative">
-            {#each validation.errors as error (error)}
+            {#each coachingIssues as error (error)}
               <li>{error}</li>
             {/each}
           </ul>

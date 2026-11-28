@@ -164,16 +164,15 @@ class BrowserFullCourtWorkerRunner implements FullCourtWorkerRunner {
     );
     if (userOutcome.kind !== 'user-ready') return userOutcome;
 
-    const activeLanes = Math.min(this.lanes.length, aiGameIds.length);
-    const chunkSize = Math.ceil(aiGameIds.length / activeLanes);
+    const activeLanes = Math.min(this.lanes.length + 1, aiGameIds.length);
     const aiPromises: Promise<FullCourtAiGameChunk>[] = [];
     for (let laneIndex = 0; laneIndex < activeLanes; laneIndex += 1) {
-      const slice = aiGameIds.slice(laneIndex * chunkSize, (laneIndex + 1) * chunkSize);
-      if (slice.length === 0) continue;
-      const lane = this.lanes[laneIndex];
-      if (lane === undefined) continue;
+      const start = Math.ceil((laneIndex * aiGameIds.length) / activeLanes);
+      const end = Math.ceil(((laneIndex + 1) * aiGameIds.length) / activeLanes);
+      const lane = laneIndex === activeLanes - 1 ? undefined : this.lanes[laneIndex];
       const includeLaneLock =
-        lane.hydratedSeason?.runId !== runId || lane.hydratedSeason.digest !== lock.digest;
+        lane !== undefined &&
+        (lane.hydratedSeason?.runId !== runId || lane.hydratedSeason.digest !== lock.digest);
       const aiRequest: FullCourtWorkerAiGamesRequestInput = {
         schemaVersion: FULL_COURT_WORKER_WIRE_SCHEMA_VERSION,
         type: 'full-court-simulate-ai-games',
@@ -182,12 +181,16 @@ class BrowserFullCourtWorkerRunner implements FullCourtWorkerRunner {
         lockDigest: lock.digest,
         ...(includeLaneLock ? { lock } : {}),
         checkpoint,
-        gameIds: slice,
+        gameIds: aiGameIds.slice(start, end),
       };
+      const completeOf = (message: FullCourtWorkerMessage) =>
+        message.type === 'full-court-ai-games-result' ? message.chunk : null;
+      if (lane === undefined) {
+        aiPromises.push(this.runSeasonJob(aiRequest, completeOf));
+        continue;
+      }
       aiPromises.push(
-        this.runOnTransport<FullCourtAiGameChunk>(lane.transport, aiRequest, (message) =>
-          message.type === 'full-court-ai-games-result' ? message.chunk : null,
-        ).then(
+        this.runOnTransport(lane.transport, aiRequest, completeOf).then(
           (chunk) => {
             if (this.generation === generation)
               lane.hydratedSeason = { runId, digest: lock.digest };
@@ -201,7 +204,10 @@ class BrowserFullCourtWorkerRunner implements FullCourtWorkerRunner {
       );
     }
 
-    const aiChunks = await Promise.all(aiPromises);
+    const aiChunks = (await Promise.allSettled(aiPromises)).map((result) => {
+      if (result.status === 'rejected') throw result.reason;
+      return result.value;
+    });
     return assembleFullCourtSlot(lock, checkpoint, userOutcome, aiChunks);
   }
 
@@ -307,6 +313,7 @@ class BrowserFullCourtWorkerRunner implements FullCourtWorkerRunner {
   private runSeasonJob<T>(
     request:
       | FullCourtWorkerSlotRequestInput
+      | FullCourtWorkerAiGamesRequestInput
       | FullCourtWorkerUserSlotRequestInput
       | FullCourtWorkerPracticeRequestInput,
     completeOf: (message: FullCourtWorkerMessage) => T | null,

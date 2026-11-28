@@ -42,7 +42,8 @@ export const capRushWorkerSimulateRequestSchema = capRushWorkerBase.extend({
   count: z.number().int().min(1).max(CAP_RUSH_GAME_COUNT),
   includeTape: z.boolean().optional(),
   leagueOnly: z.boolean().optional(),
-  partition: z.union([z.literal(0), z.literal(1)]).optional(),
+  partition: z.number().int().min(0).max(3).optional(),
+  partitionCount: z.number().int().min(2).max(4).optional(),
   backfillLeagueFrom: z.number().int().min(1).max(CAP_RUSH_GAME_COUNT).optional(),
   backfillLeagueTo: z.number().int().min(1).max(CAP_RUSH_GAME_COUNT).optional(),
 });
@@ -71,6 +72,14 @@ export const capRushWorkerRequestSchema = z
         ? request.runId !== undefined
         : request.runId === undefined || request.runId === request.locked.runId),
     'provide locked inputs or the matching run id',
+  )
+  .refine(
+    (request) =>
+      request.type !== 'cap-rush-simulate' ||
+      (request.partition === undefined
+        ? request.partitionCount === undefined
+        : request.partition < (request.partitionCount ?? 2)),
+    'provide a valid league partition index and count',
   );
 export type CapRushWorkerRequest = z.infer<typeof capRushWorkerRequestSchema>;
 

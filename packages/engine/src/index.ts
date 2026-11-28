@@ -334,6 +334,7 @@ export {
 } from './modes/draft-duel/digests.ts';
 export * from './modes/havoc/index.ts';
 export * from './modes/cap-rush/index.ts';
+export * from './modes/hoop-legacy/index.ts';
 export {
   buildFullCourtHistoricalField,
   buildFullCourtLeagueSchedule,
@@ -392,6 +393,7 @@ export {
   type FullCourtMatchupValidationInput,
 } from './modes/full-court/matchups.ts';
 export {
+  FullCourtSetupError,
   projectFullCourtRotation,
   unitNameFor,
   unitNameForPlayerIds,
@@ -399,6 +401,7 @@ export {
   type FullCourtRotationProjection,
   type FullCourtRotationUnit,
   type FullCourtRotationUnitInput,
+  type FullCourtSetupErrorCode,
   type FullCourtStaggeringInput,
 } from './modes/full-court/rotation.ts';
 export {

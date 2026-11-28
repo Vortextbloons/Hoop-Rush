@@ -1,0 +1,786 @@
+<script lang="ts">
+  import { ArrowRight, Play, RefreshCw, RotateCcw } from '@lucide/svelte';
+  import SimulationProgress from '#lib/components/screens/SimulationProgress.svelte';
+  import Badge from '#lib/components/ui/Badge.svelte';
+  import Button from '#lib/components/ui/Button.svelte';
+  import EmptyState from '#lib/components/ui/EmptyState.svelte';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import PageHeader from '#lib/components/ui/PageHeader.svelte';
+  import PageShell from '#lib/components/ui/PageShell.svelte';
+  import Panel from '#lib/components/ui/Panel.svelte';
+  import {
+    hoopLegacyFinalLabel,
+    hoopLegacyWinner,
+    type HoopLegacyFixtureView,
+    type HoopLegacyFoundationViewProps,
+    type HoopLegacyTeamView,
+    type HoopLegacyUniverseView,
+    type HoopLegacyViewAction,
+  } from './hoop-legacy-view.js';
+
+  let {
+    state,
+    onCreateUniverse,
+    onSimulate,
+    onReloadUniverse,
+    onRetry,
+  }: HoopLegacyFoundationViewProps = $props();
+
+  const universe = $derived(
+    state.phase === 'ready' || state.phase === 'simulating' || state.phase === 'saved'
+      ? state.universe
+      : null,
+  );
+  const fixture = $derived(
+    state.phase === 'ready' || state.phase === 'simulating' || state.phase === 'saved'
+      ? state.fixture
+      : null,
+  );
+  const score = $derived(state.phase === 'saved' ? state.score : null);
+  const progress = $derived(state.phase === 'simulating' ? state.progress : null);
+  const winner = $derived(score === null ? null : hoopLegacyWinner(score));
+  const finalLabel = $derived(score === null ? null : hoopLegacyFinalLabel(score));
+  const resultCopy = $derived.by(() => {
+    if (score === null || fixture === null) return null;
+    const outcome = hoopLegacyWinner(score);
+    if (outcome === 'tie') {
+      return `${fixture.home.label} and ${fixture.away.label} finish level, ${String(score.home)}–${String(score.away)}.`;
+    }
+    const winningTeam = outcome === 'home' ? fixture.home : fixture.away;
+    const winningScore = outcome === 'home' ? score.home : score.away;
+    const losingScore = outcome === 'home' ? score.away : score.home;
+    return `${winningTeam.label} win, ${String(winningScore)}–${String(losingScore)}.`;
+  });
+
+  const copy = $derived.by(() => {
+    switch (state.phase) {
+      case 'launch':
+        return {
+          title: 'Start your universe',
+          description:
+            'Create a local 30-team league from the modern roster snapshot, then take the first fixture.',
+        };
+      case 'loading':
+        return {
+          title: 'Opening your universe',
+          description: 'Checking this device for the saved league and its next fixture.',
+        };
+      case 'ready':
+        return {
+          title: 'The league is ready',
+          description:
+            'Your 30-team universe is scheduled. Simulate the next game to set the first result.',
+        };
+      case 'simulating':
+        return {
+          title: 'Game in progress',
+          description: 'The result saves to this device when the simulation finishes.',
+        };
+      case 'saved':
+        return {
+          title: 'Result saved',
+          description:
+            'The score is part of this universe. Reload at any time to pick up the same league.',
+        };
+      case 'error':
+        return {
+          title: 'Universe unavailable',
+          description: 'The last read did not finish. Retry or reopen the saved universe.',
+        };
+    }
+  });
+
+  function run(action: HoopLegacyViewAction): void {
+    void action();
+  }
+</script>
+
+{#snippet launchPanel()}
+  <Panel as="section" padding="lg" class="hl-launch" aria-label="Create a Hoop Legacy universe">
+    <div class="hl-launch-copy">
+      <p class="hl-kicker">New universe</p>
+      <h2 class="hl-launch-title">A 30-team league, ready to run.</h2>
+      <p class="hl-launch-text">
+        Create the league from the modern roster snapshot, then take the first fixture. Your
+        universe and its results stay on this device.
+      </p>
+      <dl class="hl-facts">
+        <div>
+          <dt>League</dt>
+          <dd>30 modern franchises</dd>
+        </div>
+        <div>
+          <dt>Schedule</dt>
+          <dd>82 games per team</dd>
+        </div>
+        <div>
+          <dt>Save</dt>
+          <dd>Local to this device</dd>
+        </div>
+      </dl>
+      <div class="hl-actions">
+        <Button tone="primary" onclick={() => run(onCreateUniverse)}>
+          <ArrowRight size={16} aria-hidden="true" />
+          Create universe
+        </Button>
+      </div>
+    </div>
+    <div class="hl-launch-mark" aria-hidden="true">
+      <span class="hl-mark-line"></span>
+      <span class="hl-mark-word">Modern</span>
+      <span class="hl-mark-word hl-mark-word--gold">League</span>
+      <span class="hl-mark-line"></span>
+    </div>
+  </Panel>
+{/snippet}
+
+{#snippet fixtureSide(team: HoopLegacyTeamView, side: 'away' | 'home', value: number | null)}
+  <div class="hl-side" data-winner={winner === side}>
+    <span class="hl-role">{side === 'home' ? 'Home' : 'Away'}</span>
+    {#if value !== null}
+      <span class="hl-score">{value}</span>
+    {/if}
+    <span class="hl-abbr" aria-hidden="true">{team.abbreviation}</span>
+    <span class="hl-name">{team.label}</span>
+  </div>
+{/snippet}
+
+{#snippet fixtureActions()}
+  <div class="hl-actions">
+    {#if state.phase === 'ready'}
+      <Button tone="primary" onclick={() => run(onSimulate)}>
+        <Play size={16} aria-hidden="true" />
+        Simulate game
+      </Button>
+      <Button tone="secondary" onclick={() => run(onReloadUniverse)}>
+        <RefreshCw size={15} aria-hidden="true" />
+        Reload saved universe
+      </Button>
+    {:else if state.phase === 'simulating'}
+      <Button tone="primary" loading>
+        <Play size={16} aria-hidden="true" />
+        Simulating game…
+      </Button>
+    {:else if state.phase === 'saved'}
+      {#if state.nextFixture !== null}
+        <Button tone="primary" onclick={() => run(onSimulate)}>
+          <Play size={16} aria-hidden="true" />
+          Simulate next game
+        </Button>
+        <Button tone="secondary" onclick={() => run(onReloadUniverse)}>
+          <RefreshCw size={15} aria-hidden="true" />
+          Reload saved universe
+        </Button>
+      {:else}
+        <Button tone="primary" onclick={() => run(onReloadUniverse)}>
+          <RefreshCw size={15} aria-hidden="true" />
+          Reload saved universe
+        </Button>
+      {/if}
+    {/if}
+  </div>
+  {#if state.phase === 'saved' && state.nextFixture !== null}
+    <p class="hl-next">
+      Up next: {state.nextFixture.away.label} at {state.nextFixture.home.label} · {state.nextFixture
+        .label}
+    </p>
+  {/if}
+  <p class="hl-save-note">
+    {state.phase === 'saved'
+      ? 'This result and the league state are saved on this device.'
+      : 'Results save locally after each simulated game.'}
+  </p>
+{/snippet}
+
+{#snippet fixturePanel(view: HoopLegacyFixtureView)}
+  <Panel
+    as="section"
+    padding="lg"
+    class="hl-fixture"
+    data-phase={state.phase}
+    aria-label={score === null ? 'Scheduled fixture' : 'Saved result'}
+  >
+    <div class="hl-fixture-head">
+      <p class="hl-kicker">{score === null ? 'Next fixture' : 'Latest result'}</p>
+      <p class="hl-fixture-label">{view.label}</p>
+    </div>
+
+    <div class="hl-matchup" data-saved={score !== null}>
+      {@render fixtureSide(view.away, 'away', score?.away ?? null)}
+      <div class="hl-versus" aria-hidden="true">
+        <span>{score === null ? 'at' : (finalLabel ?? 'Final')}</span>
+      </div>
+      {@render fixtureSide(view.home, 'home', score?.home ?? null)}
+    </div>
+
+    {#if score !== null && resultCopy !== null}
+      <p class="hl-result" role="status">{resultCopy}</p>
+    {:else if state.phase === 'simulating'}
+      <div class="hl-simulating">
+        <p class="hl-status" role="status">
+          Simulating {view.away.label} at {view.home.label}…
+        </p>
+        <SimulationProgress label="Game simulation progress" {progress} />
+      </div>
+    {:else}
+      <p class="hl-fixture-note">The final score saves locally as soon as the game finishes.</p>
+    {/if}
+
+    {@render fixtureActions()}
+  </Panel>
+{/snippet}
+
+{#snippet universePanel(view: HoopLegacyUniverseView)}
+  <Panel
+    as="section"
+    padding="md"
+    class="hl-universe"
+    aria-label="Universe identity"
+    data-universe-id={view.id}
+  >
+    <p class="hl-kicker">Universe</p>
+    <h2 class="hl-universe-name">{view.name}</h2>
+    <dl class="hl-facts">
+      <div>
+        <dt>League</dt>
+        <dd>{view.teamCount} teams</dd>
+      </div>
+      <div>
+        <dt>Roster</dt>
+        <dd>{view.seasonLabel}</dd>
+      </div>
+      <div>
+        <dt>Save</dt>
+        <dd>{view.savedAtLabel ?? 'Local to this device'}</dd>
+      </div>
+    </dl>
+  </Panel>
+{/snippet}
+
+<div class="hl-world">
+  <PageShell as="section" width="lg" padding="lg" aria-label="Hoop Legacy foundation">
+    <PageHeader eyebrow="Hoop Legacy" title={copy.title} description={copy.description}>
+      {#snippet actions()}
+        {#if universe !== null}
+          <Badge
+            tone={state.phase === 'saved'
+              ? 'positive'
+              : state.phase === 'simulating'
+                ? 'accent'
+                : 'primary'}
+          >
+            {state.phase === 'saved'
+              ? 'Saved locally'
+              : state.phase === 'simulating'
+                ? 'Simulating'
+                : 'Local universe'}
+          </Badge>
+        {/if}
+      {/snippet}
+    </PageHeader>
+
+    <div class="hl-stack">
+      {#if state.phase === 'launch'}
+        {@render launchPanel()}
+      {:else if state.phase === 'loading'}
+        <Panel as="section" padding="lg" class="hl-loading" aria-label="Opening universe">
+          <LoadingState
+            variant="skeleton"
+            title="Opening your universe"
+            message={state.message ?? 'Loading the 30-team league and its saved schedule.'}
+            lines={4}
+          />
+        </Panel>
+      {:else if state.phase === 'error'}
+        <EmptyState kind="error" title="Universe unavailable" message={state.message}>
+          {#snippet actions()}
+            {#if state.recoverable}
+              <Button tone="primary" onclick={() => run(onRetry)}>
+                <RotateCcw size={15} aria-hidden="true" />
+                Try again
+              </Button>
+            {/if}
+            <Button tone="secondary" onclick={() => run(onReloadUniverse)}>
+              <RefreshCw size={15} aria-hidden="true" />
+              Reload saved universe
+            </Button>
+          {/snippet}
+        </EmptyState>
+      {:else if universe !== null && fixture !== null}
+        <div class="hl-board">
+          {@render fixturePanel(fixture)}
+          {@render universePanel(universe)}
+        </div>
+      {/if}
+    </div>
+  </PageShell>
+</div>
+
+<style>
+  .hl-world {
+    --hl-navy: #09121c;
+    --hl-panel: #12202e;
+    --hl-panel-raised: #182a3b;
+    --hl-paper: #f5f7fa;
+    --hl-muted: #b4c1cf;
+    --hl-blue: #1b5fce;
+    --hl-focus: #8bc5ff;
+    --hl-gold: #e4bc68;
+    --hl-line: #26384a;
+    --hl-line-strong: #35506a;
+
+    --color-background: var(--hl-navy);
+    --color-foreground: var(--hl-paper);
+    --color-card: var(--hl-panel);
+    --color-surface-1: var(--hl-panel);
+    --color-surface-2: var(--hl-panel-raised);
+    --color-surface-3: #213447;
+    --color-border: var(--hl-line);
+    --color-line-soft: #223446;
+    --color-line-strong: var(--hl-line-strong);
+    --color-muted-foreground: var(--hl-muted);
+    --color-primary: var(--hl-blue);
+    --color-primary-foreground: #ffffff;
+    --color-accent: var(--hl-gold);
+    --color-ring: var(--hl-focus);
+    --color-positive: #7ed3a3;
+    --color-negative: #ff9a8a;
+
+    --ui-focus: var(--hl-focus);
+    --ui-panel-bg: var(--hl-panel);
+    --ui-panel-line: var(--hl-line);
+    --ui-panel-radius: 1rem;
+    --ui-control-bg: var(--hl-panel-raised);
+    --ui-control-fg: var(--hl-paper);
+    --ui-control-border: var(--hl-line-strong);
+    --ui-control-font: var(--font-sans);
+    --ui-control-size: 0.875rem;
+    --ui-control-weight: 700;
+    --ui-control-tracking: 0;
+    --ui-control-transform: none;
+    --ui-control-radius: 0.7rem;
+    --ui-control-hover-filter: none;
+    --ui-control-hover-transform: translateY(-1px);
+    --ui-primary-bg: var(--hl-blue);
+    --ui-primary-fg: #ffffff;
+    --ui-primary-border: var(--hl-blue);
+    --ui-secondary-bg: var(--hl-panel-raised);
+    --ui-secondary-fg: var(--hl-paper);
+    --ui-secondary-border: var(--hl-line-strong);
+    --ui-ghost-fg: var(--hl-muted);
+    --ui-badge-bg: var(--hl-panel-raised);
+    --ui-badge-border: var(--hl-line-strong);
+    --ui-badge-fg: var(--hl-muted);
+
+    min-height: calc(100svh - 4rem);
+    color: var(--hl-paper);
+    background:
+      radial-gradient(
+        ellipse 80% 55% at 50% -10%,
+        color-mix(in srgb, var(--hl-blue) 18%, transparent),
+        transparent 70%
+      ),
+      var(--hl-navy);
+  }
+
+  .hl-world :global(.ui-page-eyebrow) {
+    color: var(--hl-focus);
+  }
+
+  .hl-stack {
+    display: grid;
+    gap: 1rem;
+    margin-top: 1.75rem;
+  }
+
+  .hl-board {
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) minmax(15rem, 0.85fr);
+    align-items: start;
+    gap: 1rem;
+  }
+
+  .hl-kicker {
+    color: var(--hl-focus);
+    font-family: var(--font-sans);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    line-height: 1.4;
+    text-transform: uppercase;
+  }
+
+  :global(.hl-fixture) {
+    position: relative;
+    overflow: hidden;
+    border-color: #2b4560;
+    background:
+      linear-gradient(135deg, color-mix(in srgb, var(--hl-blue) 12%, transparent), transparent 46%),
+      var(--hl-panel);
+  }
+
+  :global(.hl-fixture)::before {
+    position: absolute;
+    right: -6rem;
+    bottom: -7rem;
+    width: 18rem;
+    height: 18rem;
+    border: 1px solid color-mix(in srgb, var(--hl-focus) 14%, transparent);
+    border-radius: 999px;
+    pointer-events: none;
+    content: '';
+  }
+
+  :global(.hl-fixture)[data-phase='saved'] {
+    border-top: 3px solid var(--hl-gold);
+  }
+
+  .hl-fixture-head {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .hl-fixture-label {
+    color: var(--hl-muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+
+  .hl-matchup {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: stretch;
+    gap: 0.75rem;
+    margin-top: 1.25rem;
+  }
+
+  .hl-side {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.2rem;
+    padding: 1.1rem 0.75rem;
+    border: 1px solid #2b4560;
+    border-radius: 0.8rem;
+    background: color-mix(in srgb, var(--hl-blue) 5%, transparent);
+    text-align: center;
+  }
+
+  .hl-side[data-winner='true'] {
+    border-color: color-mix(in srgb, var(--hl-gold) 55%, transparent);
+    background: color-mix(in srgb, var(--hl-gold) 8%, transparent);
+  }
+
+  .hl-role {
+    color: var(--hl-muted);
+    font-family: var(--font-sans);
+    font-size: 0.625rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    line-height: 1.4;
+    text-transform: uppercase;
+  }
+
+  .hl-abbr {
+    color: var(--hl-focus);
+    font-family: var(--font-display);
+    font-size: clamp(2.4rem, 6vw, 3.2rem);
+    font-weight: 900;
+    letter-spacing: 0.01em;
+    line-height: 1;
+    text-transform: uppercase;
+  }
+
+  .hl-matchup[data-saved='true'] .hl-abbr {
+    color: var(--hl-muted);
+    font-size: 1.4rem;
+  }
+
+  .hl-name {
+    color: var(--hl-paper);
+    font-size: 0.8rem;
+    font-weight: 600;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+
+  .hl-score {
+    color: var(--hl-paper);
+    font-family: var(--font-display);
+    font-size: clamp(3.4rem, 9vw, 5rem);
+    font-variant-numeric: tabular-nums;
+    font-weight: 900;
+    letter-spacing: -0.01em;
+    line-height: 0.9;
+  }
+
+  .hl-side[data-winner='true'] .hl-score {
+    color: var(--hl-gold);
+  }
+
+  .hl-versus {
+    display: grid;
+    min-width: 2.5rem;
+    place-items: center;
+    color: var(--hl-muted);
+    font-family: var(--font-display);
+    font-size: 1rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .hl-result {
+    position: relative;
+    z-index: 1;
+    margin-top: 1.1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--hl-line);
+    color: var(--hl-paper);
+    font-size: 0.9rem;
+    font-weight: 600;
+    line-height: 1.5;
+    text-align: center;
+  }
+
+  .hl-simulating {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    gap: 0.6rem;
+    margin-top: 1.1rem;
+  }
+
+  .hl-status {
+    color: var(--hl-muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+    line-height: 1.5;
+  }
+
+  .hl-fixture-note {
+    position: relative;
+    z-index: 1;
+    margin-top: 1.1rem;
+    color: var(--hl-muted);
+    font-size: 0.8rem;
+    line-height: 1.5;
+  }
+
+  .hl-actions {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.625rem;
+    margin-top: 1.25rem;
+  }
+
+  .hl-next {
+    position: relative;
+    z-index: 1;
+    margin-top: 0.9rem;
+    padding-top: 0.8rem;
+    border-top: 1px solid var(--hl-line);
+    color: var(--hl-paper);
+    font-size: 0.78rem;
+    line-height: 1.45;
+  }
+
+  .hl-save-note {
+    position: relative;
+    z-index: 1;
+    margin-top: 0.75rem;
+    color: var(--hl-muted);
+    font-size: 0.72rem;
+    line-height: 1.5;
+  }
+
+  :global(.hl-universe) {
+    background: color-mix(in srgb, var(--hl-panel) 88%, var(--hl-navy));
+  }
+
+  .hl-universe-name {
+    margin-top: 0.35rem;
+    color: var(--hl-paper);
+    font-family: var(--font-display);
+    font-size: 1.65rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    line-height: 1.05;
+    overflow-wrap: anywhere;
+    text-transform: uppercase;
+  }
+
+  .hl-facts {
+    display: grid;
+    gap: 0.55rem;
+    margin-top: 1rem;
+  }
+
+  .hl-facts > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-top: 0.55rem;
+    border-top: 1px solid #223446;
+  }
+
+  .hl-facts > div:first-child {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .hl-facts dt {
+    color: var(--hl-muted);
+    font-family: var(--font-sans);
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .hl-facts dd {
+    margin: 0;
+    color: var(--hl-paper);
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-align: right;
+  }
+
+  :global(.hl-launch) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(12rem, 0.55fr);
+    gap: 2rem;
+    overflow: hidden;
+    border-color: #2b4560;
+    background:
+      linear-gradient(115deg, color-mix(in srgb, var(--hl-blue) 14%, transparent), transparent 58%),
+      var(--hl-panel);
+  }
+
+  .hl-launch-copy {
+    min-width: 0;
+  }
+
+  .hl-launch-title {
+    margin-top: 0.4rem;
+    color: var(--hl-paper);
+    font-family: var(--font-display);
+    font-size: clamp(2rem, 4vw, 3rem);
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    line-height: 1;
+    text-transform: uppercase;
+  }
+
+  .hl-launch-text {
+    max-width: 34rem;
+    margin-top: 0.75rem;
+    color: var(--hl-muted);
+    font-size: 0.9rem;
+    line-height: 1.6;
+  }
+
+  .hl-launch-mark {
+    display: flex;
+    min-height: 15rem;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    border-left: 1px solid #2b4560;
+  }
+
+  .hl-mark-line {
+    width: 2.5rem;
+    height: 1px;
+    background: var(--hl-gold);
+    opacity: 0.7;
+  }
+
+  .hl-mark-word {
+    color: var(--hl-paper);
+    font-family: var(--font-display);
+    font-size: clamp(2.6rem, 6vw, 4rem);
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    line-height: 0.85;
+    text-transform: uppercase;
+  }
+
+  .hl-mark-word--gold {
+    color: var(--hl-gold);
+  }
+
+  @media (max-width: 900px) {
+    .hl-board {
+      grid-template-columns: 1fr;
+    }
+
+    :global(.hl-launch) {
+      grid-template-columns: 1fr;
+    }
+
+    .hl-launch-mark {
+      min-height: 5.5rem;
+      flex-direction: row;
+      flex-wrap: wrap;
+      justify-content: flex-start;
+      gap: 0.5rem 0.75rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid #2b4560;
+      border-left: 0;
+    }
+
+    .hl-mark-line {
+      display: none;
+    }
+
+    .hl-mark-word {
+      font-size: 2rem;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .hl-matchup {
+      grid-template-columns: 1fr;
+    }
+
+    .hl-side {
+      padding: 0.9rem 0.65rem;
+    }
+
+    .hl-versus {
+      min-height: 1.5rem;
+    }
+
+    .hl-score {
+      font-size: clamp(3rem, 16vw, 4.5rem);
+    }
+
+    .hl-actions > :global(.ui-btn) {
+      flex: 1 1 100%;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hl-world :global(.ui-btn) {
+      transition: none;
+    }
+
+    .hl-world :global(.ui-btn:hover:not(:disabled):not([aria-disabled='true'])) {
+      transform: none;
+    }
+  }
+</style>

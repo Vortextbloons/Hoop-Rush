@@ -21,6 +21,7 @@ export class CapRushParallelWorker {
   private cursor = 0;
   private next = 0;
   private done = 0;
+  private activeLanes = 0;
   private generation = 0;
   private readonly games = new Map<number, CapRushWorkerGameMessage>();
   private readonly league = new Map<number, Map<number, CapRushLeagueGame[]>>();
@@ -34,7 +35,10 @@ export class CapRushParallelWorker {
   private readonly hydratedLanes = new Set<number>();
   private singleRequestId: string | null = null;
 
-  constructor(private readonly createWorker: () => Worker) {}
+  constructor(
+    private readonly createWorker: () => Worker,
+    private readonly parallelism: number,
+  ) {}
 
   postMessage(value: unknown): void {
     const request = capRushWorkerRequestSchema.parse(value);
@@ -90,10 +94,12 @@ export class CapRushParallelWorker {
       this.next = request.startGame;
       this.cursor = request.startGame - 1;
       this.start(
-        [
-          { ...request, partition: 0 },
-          { ...request, partition: 1, leagueOnly: true },
-        ],
+        Array.from({ length: this.parallelism }, (_, partition) => ({
+          ...request,
+          partition,
+          partitionCount: this.parallelism,
+          leagueOnly: partition > 0 || request.leagueOnly === true,
+        })),
         (message, lane) => {
           this.accept(message, lane);
         },
@@ -101,10 +107,11 @@ export class CapRushParallelWorker {
     } else {
       this.job = request;
       this.next = 0;
+      const lanes = Math.min(this.parallelism, series.length);
       this.start(
-        [0, 1].map((lane) => ({
+        Array.from({ length: lanes }, (_, lane) => ({
           ...request,
-          games: request.games.filter((game) => series.indexOf(game.seriesId) % 2 === lane),
+          games: request.games.filter((game) => series.indexOf(game.seriesId) % lanes === lane),
         })),
         (message, lane) => {
           this.accept(message, lane);
@@ -117,6 +124,7 @@ export class CapRushParallelWorker {
     requests: Job[],
     accept: (message: CapRushWorkerMessage, lane: number) => void,
   ): void {
+    this.activeLanes = requests.length;
     const generation = ++this.generation;
     requests.forEach((request, lane) => {
       let worker = this.workers[lane];
@@ -193,7 +201,7 @@ export class CapRushParallelWorker {
       }
     }
     this.drain();
-    if (this.done === 2) {
+    if (this.done === this.activeLanes) {
       const expected =
         job.type === 'cap-rush-playoffs'
           ? job.games.length
@@ -237,12 +245,12 @@ export class CapRushParallelWorker {
     }
     for (;;) {
       const parts = this.league.get(this.next);
-      const first = parts?.get(0);
-      const second = parts?.get(1);
       const game = this.games.get(this.next);
-      if (first === undefined || second === undefined || (!job.leagueOnly && game === undefined))
-        break;
-      const leagueGames = [...first, ...second];
+      if (parts?.size !== this.activeLanes || (!job.leagueOnly && game === undefined)) break;
+      const leagueGames = Array.from(
+        { length: this.activeLanes },
+        (_, lane) => parts.get(lane) ?? [],
+      ).flat();
       this.league.delete(this.next);
       this.games.delete(this.next);
       this.cursor = this.next;

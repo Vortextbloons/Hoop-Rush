@@ -72,10 +72,11 @@ sdcpp_extra_args = []
 # Model preset from `python -m portrait_factory models`. Sets sampler steps and
 # CFG for the sdcpp backends and records the license decision.
 #
-# MEASURED BEST: the full `sdxl_lightning_4step.safetensors` checkpoint (6.6 GB)
-# at 4 steps / CFG 1.0 / Euler / 512px. It needs no <lora:> tag because the
-# distillation is baked in, and it hit 52.5% acceptance at 1.34 s/image.
-preset = "sdxl-lightning-4step"
+# MEASURED BEST: RealVisXL V5.0 Lightning (6.46 GB single checkpoint) at 4 steps
+# / CFG 1.0 / Euler / 512px scored 90% acceptance at 1.4 s/image, against 52% for
+# SDXL-Lightning at the same speed. It needs no <lora:> tag and no separate
+# encoder or VAE.
+preset = "realvisxl-lightning-4step"
 # ONNX salient-object model for background matting. Empty means the default
 # (~/.u2net/u2net.onnx); if absent, the colour matte is used instead.
 matte_model = ""

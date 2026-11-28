@@ -94,19 +94,21 @@ PRESETS: tuple[ModelPreset, ...] = (
     ),
     ModelPreset(
         id="realvisxl-lightning-4step",
-        label="RealVisXL V4 Lightning 4-step",
+        label="RealVisXL V5.0 Lightning 4-step",
         family="sdxl",
         steps=4,
         cfg_scale=1.0,
         native_resolution=1024,
-        speed="balanced",
+        speed="fast",
         realism="highest",
-        license="openrail++",
+        license="CreativeML OpenRAIL++-M",
         redistribution_ok=True,
         notes=(
-            "Photoreal-tuned SDXL. Best facial realism of the set and still usable at "
-            "512, but slower than Lightning 2-step and heavier on VRAM. Fallback if "
-            "A1 review finds Lightning faces too stylized."
+            "MEASURED BEST. Photoreal-tuned SDXL distilled with SDXL-Lightning. "
+            "90% acceptance at 1.4 s/image against SDXL-Lightning's 52%, i.e. the "
+            "same throughput with far fewer rejects. Use Euler at 4 steps and CFG "
+            "1.0; the author's DPM++ SDE Karras recommendation is much slower and "
+            "not needed for portraits. Single fp16 checkpoint, no separate encoder."
         ),
     ),
     ModelPreset(
@@ -133,11 +135,10 @@ PRESETS_BY_ID = {preset.id: preset for preset in PRESETS}
 # Only the 512 class is needed: 384 loses facial detail after WebP compression at
 # 192 published, and 768 costs roughly 2x without surviving the downscale.
 #
-# 4-step is the measured default, not 2-step. On the RX 9060 XT, 2 steps produces
-# horizontal scanline artifacts on both Vulkan and ROCm (see
-# docs/benchmark-results.md), so the nominal "2-step Lightning" candidate is not
-# shippable as-is.
-DEFAULT_RECOMMENDATION = "sdxl-lightning-4step"
+# RealVisXL V5.0 Lightning wins on measured acceptance: 90% against
+# SDXL-Lightning's 52% at the same 1.4 s/image through the server path. Both are
+# SDXL-architecture single checkpoints, so this is a straight swap.
+DEFAULT_RECOMMENDATION = "realvisxl-lightning-4step"
 
 
 def preset(preset_id: str) -> ModelPreset:

@@ -61,13 +61,13 @@ export class CapRushRunner {
 
   constructor(options: CapRushRunnerOptions = {}) {
     const createWorker = options.createWorker ?? defaultWorker;
-    const parallelism =
-      options.parallelism ??
-      (typeof navigator !== 'undefined' && navigator.hardwareConcurrency >= 4 ? 2 : 1);
+    const reportedCores = typeof navigator === 'undefined' ? 1 : navigator.hardwareConcurrency;
+    const requestedWorkers = options.parallelism ?? reportedCores - 1;
+    const parallelism = Math.min(4, Math.max(1, Math.floor(requestedWorkers || 1)));
     this.transport = new StreamingWorkerRunner({
       createWorker:
         parallelism > 1
-          ? () => new CapRushParallelWorker(createWorker) as unknown as Worker
+          ? () => new CapRushParallelWorker(createWorker, parallelism) as unknown as Worker
           : createWorker,
       responseSchema: capRushWorkerMessageSchema,
       invalidMessage: 'cap rush worker sent an unrecognised message',

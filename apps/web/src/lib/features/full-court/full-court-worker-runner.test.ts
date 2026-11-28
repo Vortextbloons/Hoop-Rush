@@ -286,12 +286,15 @@ describe('FullCourtWorkerRunner', () => {
       const lanes = harness.workers.slice(1);
       expect(lanes).toHaveLength(2);
       expect(lanes.every((lane) => lane.posted.length === 1)).toBe(true);
-      for (const lane of lanes) {
-        const request = postedRequest(lane, 0);
+      const chunkSizes = [];
+      for (const lane of [...lanes, main]) {
+        const request = postedRequest(lane, lane === main ? 1 : 0);
         expect(request).toMatchObject({
           type: 'full-court-simulate-ai-games',
-          lock: { digest: lock.digest, injuryProfiles: { catalogHash: CATALOG_HASH } },
         });
+        if (lane === main) expect(request).not.toHaveProperty('lock');
+        else expect(request).toHaveProperty('lock.digest', lock.digest);
+        chunkSizes.push((request.gameIds as string[]).length);
         const chunk = simulateFullCourtAiGames(
           lock,
           checkpoint,
@@ -306,6 +309,7 @@ describe('FullCourtWorkerRunner', () => {
         });
       }
 
+      expect(chunkSizes).toEqual([5, 5, 4]);
       const expected = simulateFullCourtSeasonSlot(
         lock,
         checkpoint,
