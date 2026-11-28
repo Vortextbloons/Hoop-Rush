@@ -96,7 +96,6 @@ export const havocCommandSchema = z.discriminatedUnion('command', [
   havocAbandonRunCommandSchema,
 ]);
 export type HavocCommand = z.infer<typeof havocCommandSchema>;
-export type HavocCommandKind = HavocCommand['command'];
 
 export const havocCommandRejectionCodeSchema = z.enum([
   'duplicate-command',

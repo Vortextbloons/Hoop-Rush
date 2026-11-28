@@ -45,7 +45,6 @@ export const FULL_COURT_BLUEPRINT_ARCHETYPES = [
   'postAnchor',
   'glue',
 ] as const;
-export type FullCourtBlueprintArchetype = (typeof FULL_COURT_BLUEPRINT_ARCHETYPES)[number];
 
 const fullCourtBlueprintStarterSlotRefSchema = z
   .object({

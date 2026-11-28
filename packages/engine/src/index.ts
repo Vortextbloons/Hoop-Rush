@@ -249,7 +249,6 @@ export {
   type FixedFivePickRef,
   type DraftReplay,
   type ClassicDraftReplay,
-  type SandboxDraftReplay,
   type SandboxSnakeDraftReplay,
   type DuelDraftReplay,
   type SandboxDuelDraftReplay,

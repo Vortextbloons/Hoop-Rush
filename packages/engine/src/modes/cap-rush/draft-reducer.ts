@@ -91,7 +91,6 @@ export function createCapRushDraftState(
     ...(franchise === undefined ? {} : { franchise }),
     locked: null,
     season: capRushEmptySeasonState(),
-    postseasonEligible: true,
     playoffFormulaVersion: CAP_RUSH_PLAYOFF_FORMULA_VERSION,
   });
   return state;

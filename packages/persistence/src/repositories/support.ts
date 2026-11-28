@@ -95,10 +95,6 @@ export function canonicalEquals(left: unknown, right: unknown): boolean {
   return canonicalJson(left) === canonicalJson(right);
 }
 
-export function revisionMatches(current: { revision: number } | null, expected: number): boolean {
-  return current !== null && current.revision === expected;
-}
-
 export async function listCompletedHistory<T, TKey, TInsertType>(
   table: Pick<Table<T, TKey, TInsertType>, 'orderBy'>,
   index = 'completedAtIso',

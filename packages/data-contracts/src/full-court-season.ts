@@ -15,7 +15,6 @@ export const fullCourtPerkRuntimeSchema = z.object({
   filmUsedSlot: z.number().int().nonnegative().optional(),
   filmUsedSeriesIds: z.array(z.string().min(1).max(64)).max(64).optional(),
 });
-export type FullCourtPerkRuntime = z.infer<typeof fullCourtPerkRuntimeSchema>;
 
 export const fullCourtSeasonCheckpointSchema = z
   .object({
@@ -92,7 +91,6 @@ export const fullCourtLineupFactSchema = z
       });
     }
   });
-export type FullCourtLineupFact = z.infer<typeof fullCourtLineupFactSchema>;
 
 export const fullCourtLineupOmittedSchema = z.object({
   lineups: z.number().int().nonnegative(),
@@ -102,7 +100,6 @@ export const fullCourtLineupOmittedSchema = z.object({
   pointsFor: z.number().int(),
   pointsAgainst: z.number().int(),
 });
-export type FullCourtLineupOmitted = z.infer<typeof fullCourtLineupOmittedSchema>;
 
 /**
  * Compact per-game lineup facts for the user fixture only. AI boxes and full

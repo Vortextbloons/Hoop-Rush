@@ -7,6 +7,7 @@ import type {
 } from '@hoop-rush/data-contracts';
 import {
   CAP_RUSH_CAP_LINE_DOLLARS,
+  CAP_RUSH_CONFERENCE_AI_GAMES,
   CAP_RUSH_GAME_COUNT,
   CAP_RUSH_RULES_VERSION,
   CAP_RUSH_SALARY_CURVE_VERSION,
@@ -117,6 +118,7 @@ function setup() {
 }
 
 function lockedRun(options: { league?: boolean } = {}) {
+  const league = options.league ?? true;
   const { index, command: createCommand, state: created, result: createResult } = setup();
   const picks = POSITIONS.map((slot, ordinal) => {
     const player = index.bySlot.get(slot)?.[0];
@@ -136,16 +138,15 @@ function lockedRun(options: { league?: boolean } = {}) {
     };
   });
   const bracket = buildFixtureBracket();
-  const takeover =
-    options.league === true
-      ? (() => {
-          const field = capRushLeagueFieldOf(bracket);
-          return {
-            franchise: capRushAssignFranchise({ runSeed: created.runSeed, field }),
-            games: buildCapRushLeagueSchedule({ runSeed: created.runSeed, field }).games,
-          };
-        })()
-      : undefined;
+  const takeover = league
+    ? (() => {
+        const field = capRushLeagueFieldOf(bracket);
+        return {
+          franchise: capRushAssignFranchise({ runSeed: created.runSeed, field }),
+          games: buildCapRushLeagueSchedule({ runSeed: created.runSeed, field }).games,
+        };
+      })()
+    : undefined;
   const locked = buildCapRushLockedInputs({
     runId: created.runId,
     runSeed: created.runSeed,
@@ -162,7 +163,6 @@ function lockedRun(options: { league?: boolean } = {}) {
     ...created,
     revision: created.revision + 1,
     stage: 'locked',
-    postseasonEligible: takeover !== undefined,
     round: 5,
     offer: null,
     picks,
@@ -484,18 +484,6 @@ describe('cap rush repository', () => {
     });
     await db.capRushActive.put(row);
     await expect(repository.loadActiveDraft()).rejects.toBeInstanceOf(CapRushLoadError);
-  });
-
-  it('rejects an old locked season without deleting the save', async () => {
-    await startLockedRun(repository);
-    const row = await db.capRushActive.get(CAP_RUSH_ACTIVE_DRAFT_RECORD_ID);
-    if (!row) throw new Error('missing version-4 locked run');
-    await db.capRushActive.put({
-      ...row,
-      draft: { ...row.draft, postseasonEligible: true },
-    });
-    await expect(repository.loadActiveDraft()).rejects.toMatchObject({ code: 'unsupported' });
-    expect(await db.capRushActive.get(CAP_RUSH_ACTIVE_DRAFT_RECORD_ID)).toBeDefined();
   });
 
   it('rejects an old postseason without deleting the save', async () => {
@@ -1164,12 +1152,12 @@ describe('cap rush repository', () => {
     }
     const completed: CapRushDraftState = capRushDraftStateSchema.parse({
       ...state,
-      postseasonEligible: false,
       revision: state.revision + CAP_RUSH_GAME_COUNT,
       season: {
         games: games.map((game) => game.summary),
         aggregate,
         apronTriggers,
+        leagueGamesAccepted: CAP_RUSH_CONFERENCE_AI_GAMES,
         completedAt: null,
       },
     });
@@ -1218,6 +1206,7 @@ describe('cap rush repository', () => {
         losses: outcome.state.season.aggregate.losses,
         perfectSeason: outcome.state.season.aggregate.perfectSeason,
         completedAtIso: completedAt,
+        franchise: state.locked.franchise,
       },
       report,
     });

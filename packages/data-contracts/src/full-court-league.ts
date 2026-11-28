@@ -133,7 +133,6 @@ export const fullCourtSeasonSchema = z
       }
     }
   });
-export type FullCourtSeason = z.infer<typeof fullCourtSeasonSchema>;
 
 export const fullCourtSeasonLockSchema = z.object({
   digest: seedSchema,

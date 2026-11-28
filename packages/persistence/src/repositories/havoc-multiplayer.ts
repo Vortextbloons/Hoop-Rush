@@ -342,4 +342,3 @@ export class DexieHavocMultiplayerRepository {
     return listCompletedHistory(this.db.havocMultiplayerHistory);
   }
 }
-export type HavocMultiplayerRepository = DexieHavocMultiplayerRepository;

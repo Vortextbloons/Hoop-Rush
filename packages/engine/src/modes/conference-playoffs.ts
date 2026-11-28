@@ -1,10 +1,5 @@
 import { capRushPlayoffSeriesId } from '@hoop-rush/data-contracts';
-import {
-  PLAYOFF_OPENING_PAIRS,
-  playoffSeriesFields as playoffSeriesFieldsLeague,
-} from '../league/playoffs.ts';
-
-export const CONFERENCE_OPENING_PAIRS = PLAYOFF_OPENING_PAIRS;
+import { playoffSeriesFields as playoffSeriesFieldsLeague } from '../league/playoffs.ts';
 
 export { openingSeries as conferenceOpeningSeries, finalsHomeCourtOf } from '../league/playoffs.ts';
 

@@ -47,4 +47,3 @@ export const workerMessageSchema = z.discriminatedUnion('type', [
   workerCompleteMessageSchema,
   workerErrorMessageSchema,
 ]);
-export type WorkerMessage = z.infer<typeof workerMessageSchema>;

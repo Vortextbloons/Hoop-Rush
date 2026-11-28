@@ -5,7 +5,6 @@ import {
   buildSimulationPlayer,
   seedFromString,
 } from '@hoop-rush/test-fixtures';
-import type { EngineContext } from '../../sim/kernel.ts';
 import {
   type FullCourtAvailabilityEntry,
   type FullCourtGameInput,
@@ -153,5 +152,3 @@ export function staminaOf(
     stamina: stamina(index),
   }));
 }
-
-export type FullCourtTestGameContext = EngineContext;

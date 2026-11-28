@@ -3,7 +3,6 @@ import type {
   HavocSeasonAggregate,
   HavocStatLine,
 } from '@hoop-rush/data-contracts';
-import { HAVOC_MVP_INDEX_WEIGHTS } from '@hoop-rush/data-contracts';
 
 export type HavocProductionLine = Pick<
   HavocStatLine,
@@ -68,15 +67,4 @@ export function addHavocStatLine(target: HavocStatLine, source: HavocStatLine): 
   target.fouls += source.fouls;
   target.chargedFouls += source.chargedFouls;
   target.adjustments += source.adjustments;
-}
-
-export function havocProductionIndexOf(line: HavocProductionLine): number {
-  return (
-    HAVOC_MVP_INDEX_WEIGHTS.points * line.points +
-    HAVOC_MVP_INDEX_WEIGHTS.rebounds * line.rebounds.total +
-    HAVOC_MVP_INDEX_WEIGHTS.assists * line.assists +
-    HAVOC_MVP_INDEX_WEIGHTS.steals * line.steals +
-    HAVOC_MVP_INDEX_WEIGHTS.blocks * line.blocks +
-    HAVOC_MVP_INDEX_WEIGHTS.turnovers * line.turnovers
-  );
 }

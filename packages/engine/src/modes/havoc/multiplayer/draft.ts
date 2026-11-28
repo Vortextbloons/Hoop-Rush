@@ -23,7 +23,6 @@ import type {
   Seed,
 } from '@hoop-rush/data-contracts';
 import {
-  HAVOC_MULTIPLAYER_LEGACY_RULES_VERSION,
   HAVOC_MULTIPLAYER_REROLLS_PER_PARTICIPANT,
   HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION,
   HAVOC_MULTIPLAYER_TURNS,
@@ -112,7 +111,7 @@ function otherParticipant(
   return participantId === 'p1' ? 'p2' : 'p1';
 }
 
-export type HavocMultiplayerDraftLogic = 'legacy' | 'balanced' | 'curated';
+export type HavocMultiplayerDraftLogic = 'balanced' | 'curated';
 
 export interface HavocMultiplayerDraftSettings {
   readonly variant: HavocMultiplayerVariant;
@@ -126,19 +125,11 @@ export function defaultHavocMultiplayerDraftSettings(
 }
 
 /**
- * Rooms created before the balanced-offer release locked the legacy rules
- * version and keep the offer algorithm they were drafted under. The new
- * target-window algorithm never reinterprets them.
+ * The current rules version selects the target-window offer algorithm.
  */
 export function havocMultiplayerDraftLogicOf(
   settings: HavocMultiplayerDraftSettings,
 ): HavocMultiplayerDraftLogic {
-  if (settings.rulesVersion === HAVOC_MULTIPLAYER_LEGACY_RULES_VERSION) {
-    if (settings.variant === 'curated') {
-      throw new Error('curated havoc drafts require the current rules version');
-    }
-    return 'legacy';
-  }
   if (settings.rulesVersion === HAVOC_RULES_VERSION) {
     return settings.variant === 'curated' ? 'curated' : 'balanced';
   }
@@ -418,36 +409,31 @@ export function generateHavocMultiplayerOffer(
     );
   }
 
-  let pool: HavocMultiplayerPersonGroup[];
   let selectedWindow: HavocOverallWindow | null = null;
-  if (logic === 'legacy') {
-    pool = [...candidates];
-  } else {
-    const windows = enumerateHavocOverallWindows(
-      candidates.map((person) => overallsByPersonId.get(person.playerId) ?? []),
+  const windows = enumerateHavocOverallWindows(
+    candidates.map((person) => overallsByPersonId.get(person.playerId) ?? []),
+  );
+  if (windows.length === 0) {
+    throw new HavocCatalogCoverageError(
+      slot,
+      `no ±${String(HAVOC_OFFER_TARGET_RADIUS)} target window holds ${String(HAVOC_OFFER_SIZE)} eligible people`,
     );
-    if (windows.length === 0) {
-      throw new HavocCatalogCoverageError(
-        slot,
-        `no ±${String(HAVOC_OFFER_TARGET_RADIUS)} target window holds ${String(HAVOC_OFFER_SIZE)} eligible people`,
-      );
-    }
-    const windowRng = environment.rngFactory(
-      offerStreamSeed(rootSeed, participantId, turnOrdinal, offerIndex, 'window'),
+  }
+  const windowRng = environment.rngFactory(
+    offerStreamSeed(rootSeed, participantId, turnOrdinal, offerIndex, 'window'),
+  );
+  const window = windowRng.pick(windows);
+  selectedWindow = window;
+  const pool = candidates.filter((person) =>
+    (overallsByPersonId.get(person.playerId) ?? []).some((overall) =>
+      havocOverallInWindow(overall, window),
+    ),
+  );
+  if (pool.length < HAVOC_OFFER_SIZE) {
+    throw new HavocCatalogCoverageError(
+      slot,
+      `only ${String(pool.length)} eligible people hold the selected overall window`,
     );
-    const window = windowRng.pick(windows);
-    selectedWindow = window;
-    pool = candidates.filter((person) =>
-      (overallsByPersonId.get(person.playerId) ?? []).some((overall) =>
-        havocOverallInWindow(overall, window),
-      ),
-    );
-    if (pool.length < HAVOC_OFFER_SIZE) {
-      throw new HavocCatalogCoverageError(
-        slot,
-        `only ${String(pool.length)} eligible people hold the selected overall window`,
-      );
-    }
   }
 
   const playersRng = environment.rngFactory(

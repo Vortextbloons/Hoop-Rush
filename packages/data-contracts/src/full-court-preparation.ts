@@ -21,7 +21,6 @@ export const fullCourtPracticePlayerSchema = z.object({
   energyRemaining: z.number().min(0).max(1),
   fatigueLevel: z.number().int().nonnegative(),
 });
-export type FullCourtPracticePlayer = z.infer<typeof fullCourtPracticePlayerSchema>;
 
 export const fullCourtPracticeReportSchema = z.object({
   schemaVersion: z.literal(FULL_COURT_PRACTICE_REPORT_SCHEMA_VERSION),

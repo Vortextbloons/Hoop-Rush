@@ -19,8 +19,6 @@ import { conferenceOpeningSeries, playoffSeriesFields } from '../conference-play
 import { capRushFinalsMvpOf, capRushNextPlayoffGamePlan } from './playoff-shared.ts';
 import { capRushFinalsHomeCourtOf } from './conference-standings.ts';
 
-export { CONFERENCE_OPENING_PAIRS } from '../conference-playoffs.ts';
-
 function entryOf(
   standings: CapRushConferenceStandings,
   teamId: string,

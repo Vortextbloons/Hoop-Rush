@@ -269,4 +269,3 @@ export class DexieDraftDuelRepository {
     return listCompletedHistory(this.db.draftDuelHistory);
   }
 }
-export type DraftDuelRepository = DexieDraftDuelRepository;

@@ -198,9 +198,7 @@
     const sandboxReplay =
       mode === 'duel' && replay.mode === 'sandbox-duel'
         ? replay
-        : mode === 'sandbox-shared-82' &&
-            replay.mode === 'sandbox-shared-82' &&
-            replay.draftStyle === 'snake'
+        : mode === 'sandbox-shared-82' && replay.mode === 'sandbox-shared-82'
           ? replay
           : null;
     if (!sandboxReplay) return null;
@@ -275,24 +273,19 @@
           }));
       }
       if (replay.mode === 'sandbox-shared-82') {
-        if (replay.draftStyle === 'snake') {
-          return replay.state.picks
-            .filter((p) => p.participantId === selfId)
-            .map((p) => ({
-              playerId: p.playerId,
-              slotIndex: p.slotIndex,
-              playerVersionId: p.playerVersionId,
-            }));
-        }
-        const builder = selfId === 'p1' ? replay.p1 : replay.p2;
-        return builder.placements.map((p) => ({ playerId: p.playerId, slotIndex: p.slotIndex }));
+        return replay.state.picks
+          .filter((p) => p.participantId === selfId)
+          .map((p) => ({
+            playerId: p.playerId,
+            slotIndex: p.slotIndex,
+            playerVersionId: p.playerVersionId,
+          }));
       }
       const draft = selfId === 'p1' ? replay.p1 : replay.p2;
       return draft.picks.map((p) => ({ playerId: p.playerId, slotIndex: p.slotIndex }));
     },
   );
   const myCourtRows = $derived.by((): (PlayersIndexEntry | null)[] => {
-    if (replay.mode === 'sandbox-shared-82' && replay.draftStyle === 'legacy') return courtRows;
     const rows: (PlayersIndexEntry | null)[] = [null, null, null, null, null];
     for (const pick of myPicks) {
       rows[pick.slotIndex] =
@@ -305,35 +298,7 @@
   function displayNameOf(playerId: PlayerId): string {
     return indexById.get(playerId)?.displayName ?? playerId;
   }
-  const sandboxRows = $derived(
-    sortDraftRows(
-      assets.index.players.filter((row) => !sandboxDuelView?.claimedPlayerIds.has(row.playerId)),
-      presentation,
-    ),
-  );
-  const courtRows = $derived.by((): (PlayersIndexEntry | null)[] => {
-    if (replay.mode !== 'sandbox-shared-82' || replay.draftStyle !== 'legacy')
-      return [null, null, null, null, null];
-    const builder = selfId === 'p1' ? replay.p1 : replay.p2;
-    const rows: (PlayersIndexEntry | null)[] = [null, null, null, null, null];
-    for (const placement of builder.placements) {
-      rows[placement.slotIndex] = indexById.get(placement.playerId) ?? null;
-    }
-    return rows;
-  });
-  const sandboxLocked = $derived(
-    replay.mode === 'sandbox-shared-82' && replay.draftStyle === 'legacy'
-      ? (selfId === 'p1' ? replay.p1 : replay.p2).locked
-      : false,
-  );
-  const activeCourtRows = $derived(
-    mode === 'sandbox-shared-82' &&
-      replay.mode === 'sandbox-shared-82' &&
-      replay.draftStyle === 'legacy'
-      ? courtRows
-      : myCourtRows,
-  );
-  const pickedCount = $derived(activeCourtRows.filter((p) => p !== null).length);
+  const pickedCount = $derived(myCourtRows.filter((p) => p !== null).length);
   const allowDisplacement = true;
   const rollManifest = $derived(assets.manifest);
   const rollFranchise = $derived(
@@ -378,13 +343,7 @@
       (replay.mode === 'classic-shared-82' || replay.mode === 'duel') &&
       presentation === 'ratings',
   );
-  const legacySandbox = $derived(
-    mode === 'sandbox-shared-82' &&
-      replay.mode === 'sandbox-shared-82' &&
-      replay.draftStyle === 'legacy' &&
-      presentation === 'ratings',
-  );
-  const sandboxFitActive = $derived(legacySandbox || sandboxDuelFit);
+  const sandboxFitActive = $derived(sandboxDuelFit);
   $effect(() => {
     if ((!boundedRoll || !rollView || rollView.complete) && !sandboxFitActive) {
       rollPoolDetails = [];
@@ -461,7 +420,7 @@
     const pool = rollPoolDetails.filter((player) => available.has(player.playerId));
     if (pool.length === 0) return null;
     try {
-      const lockedSlots = activeCourtRows.flatMap((player, index) =>
+      const lockedSlots = myCourtRows.flatMap((player, index) =>
         player ? [DRAFT_FIT_SLOT_ORDER[index]!] : [],
       );
       return rollFitContext === null
@@ -490,7 +449,7 @@
     ) {
       return null;
     }
-    const lockedSlots = activeCourtRows.flatMap((player, index) =>
+    const lockedSlots = myCourtRows.flatMap((player, index) =>
       player ? [DRAFT_FIT_SLOT_ORDER[index]!] : [],
     );
     try {
@@ -551,7 +510,7 @@
     );
   });
   $effect(() => {
-    const rows = activeCourtRows;
+    const rows = myCourtRows;
     const manifest = assets.manifest;
     const refs = rows
       .filter((player): player is PlayersIndexEntry => player !== null)
@@ -590,12 +549,6 @@
       if (row) openPicker(row);
       return;
     }
-    if (legacySandbox) {
-      if (sandboxLocked) return;
-      const row = sandboxRows.find((candidate) => candidate.playerId === playerId);
-      if (row) openPicker(row);
-      return;
-    }
     if (!sandboxDuelFit || sandboxDuelView === null || !sandboxDuelView.turn) return;
     const row = sandboxDuelRows.find((candidate) => candidate.playerId === playerId);
     if (row) openPicker(row);
@@ -619,7 +572,7 @@
     onPick(player, slotIndex as SlotIndex);
   }
   function openPickerForCourt(player: PlayersIndexEntry) {
-    if (rollView?.complete || sandboxDuelView?.complete || sandboxLocked) return;
+    if (rollView?.complete || sandboxDuelView?.complete) return;
     openPicker(player);
   }
   const takeover = $derived.by(
@@ -643,19 +596,6 @@
           label: sandboxDuelView.turnText,
           ordinal: sandboxDuelView.pickOrdinal,
           total: 10,
-        };
-      }
-      if (
-        mode === 'sandbox-shared-82' &&
-        replay.mode === 'sandbox-shared-82' &&
-        replay.draftStyle === 'legacy'
-      ) {
-        const lockedCount = sandboxLocked ? 5 : pickedCount;
-        return {
-          turn: sandboxLocked ? null : 'you',
-          label: `${pickedCount}/5 locked`,
-          ordinal: lockedCount,
-          total: 5,
         };
       }
       if (rollView && !rollView.complete) {
@@ -916,64 +856,6 @@
     </aside>
   {/if}
 
-  {#if mode === 'sandbox-shared-82' && replay.mode === 'sandbox-shared-82' && replay.draftStyle === 'legacy'}
-    <div class="draft-pool">
-      <div class="min-w-0 rounded-xl bg-surface-1 p-3 sm:p-4">
-        <h3 class="font-display text-sm font-extrabold uppercase">Build your five</h3>
-        <p class="mt-1 text-xs text-muted-foreground">
-          Same player may appear on both teams. Five minutes to build and lock; timeouts auto-fill
-          from safe moves and then lock.
-        </p>
-      </div>
-      <DraftPoolBrowser
-        heading="Global pool"
-        rows={sandboxRows}
-        slots={courtRows}
-        countLabel={`${sandboxRows.length} players · ${poolSortLabel(presentation)}`}
-        filtersEditable={true}
-        manifest={assets.manifest}
-        {presentation}
-        fitByRow={sandboxFitByRow}
-        error={null}
-        emptyMessage="No players match."
-        allowDisplacement={true}
-        selectionDisabled={disabled || sandboxLocked}
-        onpick={openPicker}
-        onvisible={handleSandboxVisible}
-      />
-    </div>
-    <aside class="draft-lineup" aria-label="Your lineup">
-      <h3 class="lineup-heading">Your five <span>{pickedCount}/5</span></h3>
-      <LineupCourt
-        slots={courtRows}
-        manifest={assets.manifest}
-        ready={sandboxLocked}
-        allowRemove={!sandboxLocked}
-        onmove={openPickerForCourt}
-        onremove={(index) => onRemove(index as SlotIndex)}
-      />
-      <DraftValuePanel
-        players={resolvedLineupPlayers}
-        {presentation}
-        poolScores={sandboxFitReport?.scores ?? null}
-        missingNeeds={sandboxFitReport?.missingNeeds ?? []}
-        refinedCount={sandboxFitReport?.refinedCount ?? 0}
-        onSuggestionPick={disabled || sandboxLocked ? undefined : pickSuggested}
-      />
-      {#if !sandboxLocked}
-        <div>
-          <button
-            type="button"
-            onclick={onLock}
-            disabled={disabled || sandboxLocked}
-            class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-5 py-3 font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            Lock my five
-          </button>
-        </div>
-      {/if}
-    </aside>
-  {/if}
   <nav class="draft-jump" aria-label="Draft shortcuts">
     <a href="#your-five">View your lineup</a><span>{pickedCount}/5 picked</span>
   </nav>
@@ -983,7 +865,7 @@
   {#await loadSlotPickerDialog() then { default: SlotPickerDialog }}
     <SlotPickerDialog
       player={pickerPlayer}
-      slots={activeCourtRows}
+      slots={myCourtRows}
       manifest={assets.manifest}
       {presentation}
       {allowDisplacement}

@@ -399,7 +399,6 @@ export const benchmarkReportSchema = z.object({
   }),
   baselineComparison: benchmarkBaselineComparisonSchema,
 });
-export type BenchmarkReport = z.infer<typeof benchmarkReportSchema>;
 
 const capRushBenchmarkPhasesSchema = z.object({
   seasonSimulate: timingStatsSchema,

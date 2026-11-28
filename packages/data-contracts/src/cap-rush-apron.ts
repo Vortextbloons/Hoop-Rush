@@ -12,8 +12,6 @@ export const CAP_RUSH_CLASH_ISOLATION_EVERY = 6;
 export const CAP_RUSH_HERO_BALL_ISOLATION_EVERY = 3;
 export const CAP_RUSH_STRIKE_EVERY = 10;
 
-export const capRushApronMechanicSchema = z.enum(['isolation', 'strike', 'pass-interception']);
-
 export const capRushIsolationReasonSchema = z.enum(['give-me-the-ball', 'hero-ball']);
 export type CapRushIsolationReason = z.infer<typeof capRushIsolationReasonSchema>;
 
@@ -63,10 +61,6 @@ export function capRushIsolationEvery(rules: CapRushApronRules): number | null {
   return rules.payrollStatus === 'second-apron'
     ? CAP_RUSH_HERO_BALL_ISOLATION_EVERY
     : CAP_RUSH_CLASH_ISOLATION_EVERY;
-}
-
-export function capRushIsolationReason(rules: CapRushApronRules): CapRushIsolationReason {
-  return rules.payrollStatus === 'second-apron' ? 'hero-ball' : 'give-me-the-ball';
 }
 
 export function capRushStrikeApplies(rules: CapRushApronRules): boolean {

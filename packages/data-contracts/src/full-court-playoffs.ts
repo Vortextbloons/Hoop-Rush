@@ -11,17 +11,11 @@ import {
 export const FULL_COURT_PLAYOFFS_VERSION = 2;
 
 export const fullCourtPlayoffAdaptationDefenseSchema = z.enum(['protect-paint', 'pressure']);
-export type FullCourtPlayoffAdaptationDefense = z.infer<
-  typeof fullCourtPlayoffAdaptationDefenseSchema
->;
 
 export const fullCourtPlayoffAdaptationReasonSchema = z.enum([
   'persistent-inside-scoring',
   'persistent-opportunity-concentration',
 ]);
-export type FullCourtPlayoffAdaptationReason = z.infer<
-  typeof fullCourtPlayoffAdaptationReasonSchema
->;
 
 export const fullCourtPlayoffAdaptationSchema = z.object({
   defense: fullCourtPlayoffAdaptationDefenseSchema,

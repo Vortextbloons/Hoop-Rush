@@ -84,7 +84,6 @@ export function fullCourtCrAmount(dollars: number): number {
 }
 
 export const fullCourtSpendingKindSchema = z.enum(['salary', 'scouting']);
-export type FullCourtSpendingKind = z.infer<typeof fullCourtSpendingKindSchema>;
 
 export const fullCourtSpendingEntrySchema = z
   .object({
@@ -289,7 +288,6 @@ export const fullCourtReportRecordSchema = z
       ctx.addIssue({ code: 'custom', message: 'training camp focus does not match its target' });
     }
   });
-export type FullCourtReportRecord = z.infer<typeof fullCourtReportRecordSchema>;
 
 export const fullCourtDraftPickSchema = z.object({
   pickOrdinal: z

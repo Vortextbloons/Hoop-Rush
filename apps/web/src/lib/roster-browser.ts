@@ -203,10 +203,6 @@ export function perGame(stats: PlayerSeasonStats, key: keyof PlayerSeasonStats):
   if (typeof value !== 'number') return 0;
   return value / stats.gamesPlayed;
 }
-export function shotPct(made: number | null, attempted: number | null): number | null {
-  if (made === null || attempted === null || attempted <= 0) return null;
-  return made / attempted;
-}
 export function formatPct(value: number | null): string {
   if (value === null) return '—';
   if (value === 0) return '0%';

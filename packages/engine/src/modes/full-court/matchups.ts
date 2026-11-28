@@ -1,6 +1,5 @@
 import {
   FULL_COURT_MAX_DEFENSIVE_MATCHUPS,
-  type FullCourtDefensiveMatchupAssignment,
   type FullCourtDefensiveMatchups,
   type SimulationPlayer,
 } from '@hoop-rush/data-contracts';
@@ -273,24 +272,4 @@ export function applyFullCourtDefensiveMatchupsToPrep(
       pickTables,
     },
   };
-}
-
-export function normalizeDefensiveMatchupAssignments(
-  assignments: readonly FullCourtDefensiveMatchupAssignment[],
-): FullCourtDefensiveMatchupAssignment[] {
-  const seenOpponents = new Set<string>();
-  const seenDefenders = new Set<string>();
-  const normalized: FullCourtDefensiveMatchupAssignment[] = [];
-  for (const assignment of assignments) {
-    if (normalized.length >= FULL_COURT_MAX_DEFENSIVE_MATCHUPS) break;
-    if (seenOpponents.has(assignment.opponentPlayerId)) continue;
-    if (seenDefenders.has(assignment.defenderPlayerId)) continue;
-    seenOpponents.add(assignment.opponentPlayerId);
-    seenDefenders.add(assignment.defenderPlayerId);
-    normalized.push({
-      opponentPlayerId: assignment.opponentPlayerId,
-      defenderPlayerId: assignment.defenderPlayerId,
-    });
-  }
-  return normalized;
 }

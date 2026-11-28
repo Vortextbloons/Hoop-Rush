@@ -846,7 +846,6 @@ export const havocCliGameEntrySchema = z.object({
   tapeDigest: havocDigestSchema,
   summary: havocGameSummarySchema,
 });
-export type HavocCliGameEntryReport = z.infer<typeof havocCliGameEntrySchema>;
 
 export const havocCliFailureSchema = z.object({
   variant: havocVariantSchema,
@@ -859,7 +858,6 @@ export const havocCliDraftPinSchema = z.object({
   slot: positionSchema,
   playerVersionId: playerVersionIdSchema,
 });
-export type HavocCliDraftPinReport = z.infer<typeof havocCliDraftPinSchema>;
 
 export const havocCliDraftReportSchema = z.object({
   mode: z.enum(['auto', 'pinned']),

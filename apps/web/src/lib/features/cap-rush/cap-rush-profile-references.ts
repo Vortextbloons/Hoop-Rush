@@ -25,7 +25,3 @@ export function loadCapRushProfileReferences(): Promise<PlayerProfileReferences>
   });
   return promise;
 }
-
-export function clearCapRushProfileReferences(): void {
-  cached = null;
-}

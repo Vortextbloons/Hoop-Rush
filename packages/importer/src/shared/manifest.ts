@@ -84,7 +84,6 @@ const poolManifestSchema = importerManifestSchema.extend({
   eras: z.array(poolManifestEraSchema),
   pools: z.array(manifestPoolEntrySchema),
 });
-export type EraEntry = z.infer<typeof poolManifestEraSchema>;
 export type PoolIndexEntry = z.infer<typeof manifestPoolEntrySchema>;
 export type PoolManifest = z.infer<typeof poolManifestSchema>;
 

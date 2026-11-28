@@ -1200,20 +1200,3 @@ export class DexieHavocRepository {
     await this.db.havocHistory.put(row);
   }
 }
-
-export type HavocRepository = Pick<
-  DexieHavocRepository,
-  | 'loadActiveRun'
-  | 'clearActiveRun'
-  | 'loadCommandResult'
-  | 'applyOutcome'
-  | 'applyGameBatch'
-  | 'listRunGames'
-  | 'readRunGame'
-  | 'readRetainedTape'
-  | 'writeRetainedTape'
-  | 'readComparison'
-  | 'readReport'
-  | 'listHistory'
-  | 'readCompletedRun'
->;

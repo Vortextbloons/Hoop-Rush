@@ -1,8 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
 import {
   HAVOC_MULTIPLAYER_BROADCAST_MS,
-  HAVOC_MULTIPLAYER_LEGACY_RULES_VERSION,
-  HAVOC_MULTIPLAYER_LEGACY_VERSION,
   HAVOC_MULTIPLAYER_PICK_TIMEOUT_MS,
   HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION,
   HAVOC_MULTIPLAYER_TURNS,
@@ -614,26 +612,12 @@ describe('HavocMultiplayerSession lifecycle', () => {
   });
 
   const versionMismatch = 'This room was created with different engine or data versions.';
-  const legacyLocks = {
-    multiplayerVersion: HAVOC_MULTIPLAYER_LEGACY_VERSION,
-    rulesVersion: HAVOC_MULTIPLAYER_LEGACY_RULES_VERSION,
-  } as const;
   for (const scenario of [
     {
       name: 'refuses to sync a room locked to different versions',
       options: { lockOverrides: { catalogHash: contentHashSchema.parse('cd'.repeat(32)) } },
       error: versionMismatch,
       expectNoRefetch: true,
-    },
-    {
-      name: 'accepts legacy v1 room locks for standard rooms',
-      options: { lockOverrides: legacyLocks },
-      error: null,
-    },
-    {
-      name: 'rejects curated rooms locked to the legacy rules version',
-      options: { variant: 'curated' as const, lockOverrides: legacyLocks },
-      error: versionMismatch,
     },
   ]) {
     it(scenario.name, async () => {

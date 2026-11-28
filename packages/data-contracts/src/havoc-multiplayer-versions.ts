@@ -1,6 +1,4 @@
 export const HAVOC_MULTIPLAYER_VERSION = 'havoc-multiplayer-v2';
-export const HAVOC_MULTIPLAYER_LEGACY_VERSION = 'havoc-multiplayer-v1';
-export const HAVOC_MULTIPLAYER_LEGACY_RULES_VERSION = 'havoc-rules-v5';
 export const HAVOC_MULTIPLAYER_SEED_DERIVATION_VERSION = 'havoc-multiplayer-seeds-v1';
 export const HAVOC_MULTIPLAYER_SEED_ROOT = 'havoc-multiplayer-v1';
 export const HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION = 2;

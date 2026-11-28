@@ -13,7 +13,6 @@ export const seasonPlayoffProfileSchema = z.object({
   playerVersionId: playerVersionIdSchema,
   playoffPerformance: playoffPerformanceSchema,
 });
-export type SeasonPlayoffProfile = z.infer<typeof seasonPlayoffProfileSchema>;
 
 export const seasonPlayoffProfilesSchema = z
   .object({

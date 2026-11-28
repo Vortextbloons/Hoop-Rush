@@ -103,11 +103,3 @@ export const FULL_COURT_FILM_EXPLOIT_PRESENTATION: Readonly<
     description: '+5 offensive rebound and −2 transition defense for your team.',
   },
 };
-
-export function fullCourtPerkPriceLabel(millions: string, priceDollars: number): string {
-  return priceDollars === 0 ? 'Free' : millions;
-}
-
-export const FULL_COURT_FILM_REFRESH_GAMES = 10;
-export const FULL_COURT_INSURANCE_REFRESH_GAMES = 20;
-export const FULL_COURT_INSURANCE_REFRESH_PLAYOFF_GAMES = 6;

@@ -626,46 +626,22 @@ export class FixedFiveRoomSession {
           this.publish();
           return;
         }
-        if (replay.draftStyle === 'snake') {
-          const own = replay.state.picks.filter((p) => p.participantId === this.selfId);
-          if (own.some((p) => p.playerId === playerId)) {
-            await this.sendCommand({ kind: 'sandbox-reposition', playerId, slotIndex: slot });
-            return;
-          }
-          if (!isFixedFiveDraftTurn(replay, this.selfId)) {
-            this.draftError = 'Wait for your opponent to finish this pick.';
-            this.publish();
-            return;
-          }
-          await this.sendCommand({
-            kind: 'sandbox-place',
-            playerId,
-            playerVersionId: playerVersion,
-            slotIndex: slot,
-          });
+        const own = replay.state.picks.filter((p) => p.participantId === this.selfId);
+        if (own.some((p) => p.playerId === playerId)) {
+          await this.sendCommand({ kind: 'sandbox-reposition', playerId, slotIndex: slot });
           return;
         }
-        const builder = this.selfId === 'p1' ? replay.p1 : replay.p2;
-        const incumbent = builder.placements.find((p) => p.slotIndex === slot) ?? null;
-        const subjectPlaced = builder.placements.some((p) => p.playerId === playerId);
-        if (!incumbent && !subjectPlaced) {
-          await this.sendCommand({
-            kind: 'sandbox-place',
-            playerId,
-            playerVersionId: playerVersion,
-            slotIndex: slot,
-          });
+        if (!isFixedFiveDraftTurn(replay, this.selfId)) {
+          this.draftError = 'Wait for your opponent to finish this pick.';
+          this.publish();
           return;
         }
-        const repositioned = await this.sendCommand({
-          kind: 'sandbox-reposition',
+        await this.sendCommand({
+          kind: 'sandbox-place',
           playerId,
+          playerVersionId: playerVersion,
           slotIndex: slot,
         });
-        if (!repositioned) {
-          this.draftError = 'That rearrangement is no longer legal — resync and try again.';
-          this.publish();
-        }
         return;
       }
       if (mode === 'duel') {
@@ -1096,7 +1072,6 @@ export class FixedFiveRoomSession {
           cache.replay,
           assets,
           this.commands.slice(cache.commandCount),
-          versions.multiplayerVersion,
         );
         this.replayCache = {
           ...cache,
@@ -1120,7 +1095,6 @@ export class FixedFiveRoomSession {
         assets,
         this.commands,
         sourceMode,
-        versions.multiplayerVersion,
       );
       this.replayCache = {
         replay,

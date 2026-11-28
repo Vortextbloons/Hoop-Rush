@@ -6,11 +6,7 @@ import type {
   PlayerApronStatus,
   PlayerApronView,
 } from '#lib/players/player-apron.js';
-import {
-  apronHeadlineReductions,
-  apronTierLabel,
-  apronTierShortLabel,
-} from '#lib/players/player-apron.js';
+import { apronHeadlineReductions, apronTierShortLabel } from '#lib/players/player-apron.js';
 
 /** First- and second-apron rule text, matching the locked-run behaviour. */
 const APRON_RULES: Readonly<
@@ -126,9 +122,4 @@ export function capRushApronStrip(view: PlayerApronView): string | null {
     return `${apronTierShortLabel(view.status.tier)} \u00b7 no cuts yet`;
   }
   return `${apronTierShortLabel(view.status.tier)} \u00b7 ${headline}`;
-}
-
-export function capRushApronHeadline(view: PlayerApronView): string | null {
-  if (view.status.kind === 'none') return null;
-  return apronTierLabel(view.status.tier);
 }

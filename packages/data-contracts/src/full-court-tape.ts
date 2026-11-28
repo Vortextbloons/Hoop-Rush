@@ -6,8 +6,6 @@ import {
   teamBoxScoreSchema,
   teamDiagnosticsSchema,
 } from './result.ts';
-
-export const FULL_COURT_MAX_TAPE_EVENTS = 4000;
 export const FULL_COURT_MAX_STINTS = 512;
 export const FULL_COURT_MAX_GAME_PLAYERS = 24;
 
@@ -42,7 +40,6 @@ export const FULL_COURT_TAPE_STAT_FIELDS = [
   'turnovers',
   'fouls',
 ] as const;
-export type FullCourtTapeStatField = (typeof FULL_COURT_TAPE_STAT_FIELDS)[number];
 
 const tapeStatSchema = z.number().int().min(-10000).max(10000);
 const tapeStatLineShape = FULL_COURT_TAPE_STAT_FIELDS.map(() => tapeStatSchema) as [
@@ -50,7 +47,6 @@ const tapeStatLineShape = FULL_COURT_TAPE_STAT_FIELDS.map(() => tapeStatSchema) 
   ...(typeof tapeStatSchema)[],
 ];
 export const fullCourtTapeStatLineSchema = z.tuple(tapeStatLineShape);
-export type FullCourtTapeStatLine = z.infer<typeof fullCourtTapeStatLineSchema>;
 
 export const fullCourtTapePlayerDeltaSchema = z.object({
   playerId: playerIdSchema,
@@ -241,4 +237,3 @@ export const fullCourtGameResultSchema = z
       });
     }
   });
-export type FullCourtGameResultContract = z.infer<typeof fullCourtGameResultSchema>;

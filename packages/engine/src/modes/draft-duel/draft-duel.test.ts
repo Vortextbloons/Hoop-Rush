@@ -1832,7 +1832,7 @@ describe('replayDraftDuelLog', () => {
         }),
       );
       ordinal += 1;
-      state = applyDraftDuelPick(state, catalog, pick);
+      state = applyDraftDuelPick(state, catalog, pick, { allowDisplacement: true });
     }
     commands.push(
       draftDuelCommandSchema.parse({
@@ -1887,7 +1887,7 @@ describe('replayDraftDuelLog', () => {
     ).toEqual(expected);
   });
 
-  it('applies repositions only for reposition-aware multiplayer versions', () => {
+  it('applies repositions in log order', () => {
     const catalog = buildCatalogFromSpecs(standardSpecs());
     let state = createDraftDuelDraft({ rootSeed: SEED_C, fairness: 'fair', catalog });
     const commands: DraftDuelCommand[] = [
@@ -1964,7 +1964,6 @@ describe('replayDraftDuelLog', () => {
       fairness: 'fair',
       catalog,
       commands,
-      multiplayerVersion: 'draft-duel-multiplayer-v2',
     });
     expect(modern.rounds).toEqual(modernExpected.rounds);
     expect(modern.pickOrdinal).toBe(modernExpected.pickOrdinal);
@@ -1973,17 +1972,7 @@ describe('replayDraftDuelLog', () => {
       fairness: 'fair',
       catalog,
       commands,
-      multiplayerVersion: 'draft-duel-multiplayer-v2',
     });
     expect(again).toEqual(modern);
-    const legacy = replayDraftDuelLog({
-      rootSeed: SEED_C,
-      fairness: 'fair',
-      catalog,
-      commands,
-      multiplayerVersion: 'draft-duel-multiplayer-v1',
-    });
-    expect(legacy.rounds).toEqual(state.rounds);
-    expect(legacy.pickOrdinal).toBe(state.pickOrdinal);
   });
 });

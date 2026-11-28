@@ -478,7 +478,6 @@ describe('replayFixedFiveLog', () => {
       assets,
       commands,
       'classic',
-      'fixed-five-multiplayer-v4',
     );
     expect(modern.mode).toBe('duel');
     if (modern.mode !== 'duel') throw new Error('unexpected replay mode');
@@ -493,26 +492,11 @@ describe('replayFixedFiveLog', () => {
       assets,
       commands,
       'classic',
-      'fixed-five-multiplayer-v4',
     );
     expect(again).toEqual(modern);
-    const legacy = replayFixedFiveLog(
-      'duel',
-      ROOM_ID,
-      ROOT,
-      'data-v1',
-      'ratings',
-      assets,
-      commands,
-      'classic',
-      'fixed-five-multiplayer-v3',
-    );
-    expect(legacy.mode).toBe('duel');
-    if (legacy.mode !== 'duel') throw new Error('unexpected replay mode');
-    expect(legacy.state.picks).toEqual(state.picks);
   });
 
-  it('applies sandbox snake repositions only for reposition-aware versions', () => {
+  it('applies sandbox snake repositions', () => {
     const { pool: basePool } = poolFixture();
     const pool = basePool.map((candidate, index) => ({
       ...candidate,
@@ -552,12 +536,6 @@ describe('replayFixedFiveLog', () => {
       slotIndex: move1.slotIndex,
       actor: other,
     });
-    const legacyExpected = claimSandboxDuelPlayer(claimed, pool, {
-      playerId: move1.playerId,
-      playerVersionId: move1.playerVersionId,
-      slotIndex: move1.slotIndex,
-      actor: other,
-    });
     const commands: FixedFiveCommand[] = [
       commandOf(0, 'p1', { kind: 'start' }),
       commandOf(1, first, {
@@ -587,30 +565,13 @@ describe('replayFixedFiveLog', () => {
       assets,
       commands,
       'sandbox',
-      'fixed-five-multiplayer-v4',
     );
     expect(modern.mode).toBe('sandbox-shared-82');
-    if (modern.mode !== 'sandbox-shared-82' || modern.draftStyle !== 'snake') {
+    if (modern.mode !== 'sandbox-shared-82') {
       throw new Error('unexpected replay style');
     }
     expect(modern.skipped).toBe(0);
     expect(modern.state.picks).toEqual(expected.picks);
-    const legacy = replayFixedFiveLog(
-      'sandbox-shared-82',
-      ROOM_ID,
-      ROOT,
-      'data-v1',
-      'ratings',
-      assets,
-      commands,
-      'sandbox',
-      'fixed-five-multiplayer-v3',
-    );
-    expect(legacy.mode).toBe('sandbox-shared-82');
-    if (legacy.mode !== 'sandbox-shared-82' || legacy.draftStyle !== 'snake') {
-      throw new Error('unexpected replay style');
-    }
-    expect(legacy.state.picks).toEqual(legacyExpected.picks);
   });
 
   it('computes a deterministic due autopick from the replay', () => {

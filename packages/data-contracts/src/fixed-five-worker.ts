@@ -73,9 +73,6 @@ export const fixedFiveWorkerShared82H2HGameRequestSchema = z.object({
   dataVersion: z.string().min(1).max(64),
   engineVersion: z.string().min(1).max(64),
 });
-export type FixedFiveWorkerShared82H2HGameRequest = z.infer<
-  typeof fixedFiveWorkerShared82H2HGameRequestSchema
->;
 export const fixedFiveWorkerCancelSchema = z.object({
   schemaVersion: z.literal(FIXED_FIVE_WORKER_WIRE_VERSION),
   type: z.literal('fixed-five-cancel'),
@@ -117,7 +114,6 @@ export const fixedFiveWorkerProgressSchema = z.object({
   completedGames: z.number().int().nonnegative(),
   totalGames: z.number().int().positive(),
 });
-export const fixedFiveWorkerResultTagSchema = z.enum(['p1', 'p2', 'h2h', 'duel']);
 export const fixedFiveWorkerResultEntrySchema = z.discriminatedUnion('tag', [
   z.object({
     tag: z.literal('h2h'),
@@ -147,9 +143,6 @@ export const fixedFiveWorkerShared82H2HGameMessageSchema = z.object({
   requestId: z.string().min(1).max(64),
   output: fixedFiveShared82H2HGameOutputSchema,
 });
-export type FixedFiveWorkerShared82H2HGameMessage = z.infer<
-  typeof fixedFiveWorkerShared82H2HGameMessageSchema
->;
 export const fixedFiveWorkerCompleteSchema = z.object({
   schemaVersion: z.literal(FIXED_FIVE_WORKER_WIRE_VERSION),
   type: z.literal('fixed-five-complete'),
@@ -176,9 +169,6 @@ export const fixedFiveWorkerVerificationFailedSchema = z.object({
   requestId: z.string().min(1).max(64),
   failures: z.array(z.string().min(1).max(1024)).min(1),
 });
-export type FixedFiveWorkerVerificationFailed = z.infer<
-  typeof fixedFiveWorkerVerificationFailedSchema
->;
 export const fixedFiveWorkerMessageSchema = z.discriminatedUnion('type', [
   fixedFiveWorkerProgressSchema,
   fixedFiveWorkerResultsSchema,

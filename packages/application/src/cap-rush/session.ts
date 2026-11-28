@@ -341,37 +341,15 @@ export class CapRushSession implements CapRushService {
         `stored games (${String(games.length)}) disagree with the accepted season (${String(state.season.games.length)})`,
       );
     }
-    if (state.postseasonEligible === true) {
-      await this.dispatch((current) =>
-        capRushFinalizeSeasonCommandSchema.parse({
-          command: 'finalize-cap-rush-season',
-          commandId: this.ids.newCommandId(),
-          runId: current.runId,
-          expectedRevision: current.revision,
-        }),
-      );
-      return null;
-    }
-    const report = capRushReport({
-      locked: state.locked,
-      games,
-      aggregate: state.season.aggregate,
-      apronTriggers: state.season.apronTriggers,
-      ...(state.locked.leagueSchedule === undefined
-        ? {}
-        : { leagueAggregate: await this.leagueAggregateOf(state.runId) }),
-    });
-    await this.dispatch(
-      (current) =>
-        capRushFinalizeSeasonCommandSchema.parse({
-          command: 'finalize-cap-rush-season',
-          commandId: this.ids.newCommandId(),
-          runId: current.runId,
-          expectedRevision: current.revision,
-        }),
-      { report },
+    await this.dispatch((current) =>
+      capRushFinalizeSeasonCommandSchema.parse({
+        command: 'finalize-cap-rush-season',
+        commandId: this.ids.newCommandId(),
+        runId: current.runId,
+        expectedRevision: current.revision,
+      }),
     );
-    return report;
+    return null;
   }
 
   async acceptConferenceStandings(standings: CapRushConferenceStandings): Promise<void> {

@@ -192,18 +192,3 @@ export interface ApronImpactRow {
   readonly effective: number;
   readonly reduction: number;
 }
-
-export function apronImpact(
-  ratings: Readonly<Record<string, number>>,
-  payrollDollars: number,
-): ApronImpactRow[] {
-  return capRushApronReductions(payrollDollars).map((entry: CapRushApronReduction) => {
-    const original = ratings[entry.field] ?? 0;
-    return {
-      label: RATING_LABELS[entry.field] ?? entry.field,
-      original,
-      effective: Math.max(0, original - entry.reduction),
-      reduction: entry.reduction,
-    };
-  });
-}

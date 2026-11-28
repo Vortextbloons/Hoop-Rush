@@ -15,7 +15,6 @@ export const calibrationMetricSchema = z.object({
   key: z.string(),
   observed: z.number(),
 });
-export type CalibrationMetric = z.infer<typeof calibrationMetricSchema>;
 export const calibrationPayloadSchema = z.object({
   command: z.string(),
   eraId: z.string(),
@@ -64,7 +63,6 @@ const frozenProfileSchema = z.looseObject({
   baselineReport: z.string(),
   targets: frozenTargetsSchema,
 });
-export type FrozenProfile = z.infer<typeof frozenProfileSchema>;
 const round4 = (value: number): number => Math.round(value * 10000) / 10000;
 export function extractCalibrationPayload(raw: string): CalibrationPayload {
   const start = raw.indexOf('{');

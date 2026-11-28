@@ -62,7 +62,7 @@ import { defaultWorkerCount, runWorker } from '../shared/worker-pool.ts';
 import { sortedJsonFiles } from '../shared/fs.ts';
 import { loadManifest, manifestPath, type PoolManifest as Manifest } from '../shared/manifest.ts';
 export { loadManifest, manifestPath } from '../shared/manifest.ts';
-export type { EraEntry, PoolIndexEntry, PoolManifest as Manifest } from '../shared/manifest.ts';
+export type { PoolIndexEntry, PoolManifest as Manifest } from '../shared/manifest.ts';
 import { buildPlayerPositions } from './positions.ts';
 import { positionOverrideFor } from '../positions/overrides.ts';
 import {

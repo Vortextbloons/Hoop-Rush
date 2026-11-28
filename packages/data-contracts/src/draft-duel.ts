@@ -281,7 +281,6 @@ export const draftDuelCommandPayloadSchema = z.discriminatedUnion('kind', [
   draftDuelRemoveGuestPayloadSchema,
 ]);
 export type DraftDuelCommandPayload = z.infer<typeof draftDuelCommandPayloadSchema>;
-export type DraftDuelCommandKind = DraftDuelCommandPayload['kind'];
 export const draftDuelCommandSchema = z.object({
   schemaVersion: z.literal(1),
   roomId: idSchema,
@@ -411,7 +410,6 @@ export const DRAFT_DUEL_TAPE_STAT_FIELDS = [
   'fouls',
   'teamRebounds',
 ] as const;
-export type DraftDuelTapeStatField = (typeof DRAFT_DUEL_TAPE_STAT_FIELDS)[number];
 export const draftDuelTapeTripSchema = z.object({
   kind: z.literal('trip'),
   index: z.number().int().nonnegative(),
@@ -562,11 +560,6 @@ export const draftDuelMultiplayerErrorCodeSchema = z.enum([
   'generation-failed',
   'integrity-failed',
 ]);
-export const draftDuelMultiplayerErrorSchema = z.object({
-  code: draftDuelMultiplayerErrorCodeSchema,
-  message: z.string().min(1).max(512),
-  retryable: z.boolean(),
-});
 
 const receiptHexSchema = z.string().regex(/^[0-9a-f]{64}$/);
 export const draftDuelReceiptGameSeedSchema = z.object({

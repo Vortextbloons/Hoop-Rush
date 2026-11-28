@@ -351,27 +351,21 @@ export const fullCourtWorkerRequestSchema = z.discriminatedUnion('type', [
   fullCourtWorkerGameRequestSchema,
   fullCourtWorkerPracticeRequestSchema,
 ]);
-export type FullCourtWorkerRequest = z.infer<typeof fullCourtWorkerRequestSchema>;
 
 export const fullCourtWorkerSlotResultSchema = fullCourtWorkerBase.extend({
   type: z.literal('full-court-slot-result'),
   outcome: seasonSlotOutcomeSchema,
 });
-export type FullCourtWorkerSlotResultMessage = z.infer<typeof fullCourtWorkerSlotResultSchema>;
 
 export const fullCourtWorkerGameResultSchema = fullCourtWorkerBase.extend({
   type: z.literal('full-court-game-result'),
   outcome: playoffGameOutcomeSchema,
 });
-export type FullCourtWorkerGameResultMessage = z.infer<typeof fullCourtWorkerGameResultSchema>;
 
 export const fullCourtWorkerPracticeResultSchema = fullCourtWorkerBase.extend({
   type: z.literal('full-court-practice-result'),
   report: fullCourtPracticeReportSchema,
 });
-export type FullCourtWorkerPracticeResultMessage = z.infer<
-  typeof fullCourtWorkerPracticeResultSchema
->;
 
 export const fullCourtWorkerErrorSchema = fullCourtWorkerBase.extend({
   type: z.literal('full-court-error'),
@@ -384,17 +378,11 @@ export const fullCourtWorkerUserSlotResultSchema = fullCourtWorkerBase.extend({
   type: z.literal('full-court-user-slot-result'),
   outcome: userSlotOutcomeSchema,
 });
-export type FullCourtWorkerUserSlotResultMessage = z.infer<
-  typeof fullCourtWorkerUserSlotResultSchema
->;
 
 export const fullCourtWorkerAiGamesResultSchema = fullCourtWorkerBase.extend({
   type: z.literal('full-court-ai-games-result'),
   chunk: aiGameChunkSchema,
 });
-export type FullCourtWorkerAiGamesResultMessage = z.infer<
-  typeof fullCourtWorkerAiGamesResultSchema
->;
 
 export const fullCourtWorkerMessageSchema = z.discriminatedUnion('type', [
   fullCourtWorkerSlotResultSchema,

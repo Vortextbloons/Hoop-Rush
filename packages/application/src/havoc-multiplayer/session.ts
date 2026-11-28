@@ -1,7 +1,6 @@
 import {
   HAVOC_MULTIPLAYER_GAME_READY_TIMEOUT_MS,
   HAVOC_MULTIPLAYER_GAME_RESULTS_HOLD_MS,
-  HAVOC_MULTIPLAYER_LEGACY_RULES_VERSION,
   HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION,
   canonicalJson,
   contentHashSchema,
@@ -435,14 +434,9 @@ export class HavocMultiplayerSession extends SeriesRoomSession<
     if (!assets || !snapshot) return true;
     const locks = snapshot.settings.versions;
     const versions = assets.versionSet;
-    const rulesSupported =
-      locks.rulesVersion === versions.rulesVersion ||
-      locks.rulesVersion === HAVOC_MULTIPLAYER_LEGACY_RULES_VERSION;
-    const variantSupported =
-      snapshot.settings.variant !== 'curated' || locks.rulesVersion === versions.rulesVersion;
+    const rulesSupported = locks.rulesVersion === versions.rulesVersion;
     const matches =
       rulesSupported &&
-      variantSupported &&
       locks.engineVersion === versions.engineVersion &&
       locks.mutationCatalogVersion === versions.mutationCatalogVersion &&
       locks.profileVersion === versions.profileVersion &&

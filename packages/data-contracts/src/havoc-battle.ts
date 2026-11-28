@@ -60,7 +60,6 @@ export type HavocBattleScoringEntry = z.infer<typeof havocBattleScoringEntrySche
 
 export const havocBattleEventSchema = buildHavocEventSchema(havocHomeAwaySchema);
 export type HavocBattleEvent = z.infer<typeof havocBattleEventSchema>;
-export type HavocBattleEventKind = HavocBattleEvent['kind'];
 
 export const havocBattleMutationRollupSchema = buildHavocMutationRollupSchema(havocHomeAwaySchema);
 export type HavocBattleMutationRollup = z.infer<typeof havocBattleMutationRollupSchema>;

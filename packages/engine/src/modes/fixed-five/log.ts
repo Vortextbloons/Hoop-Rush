@@ -1,5 +1,4 @@
 import {
-  FIXED_FIVE_MULTIPLAYER_VERSION,
   LINEUP_STRUCTURE,
   canonicalJson,
   contentHashSchema,
@@ -30,13 +29,7 @@ import {
   createParticipantClassicDraft,
   type ClassicBuilderCommand,
 } from '../classic/draft.ts';
-import {
-  applySandboxBuilderCommand,
-  createSandboxBuilder,
-  enumerateSandboxSafeMoves,
-  type FixedFiveCandidate,
-  type SandboxBuilderState,
-} from './sandbox-builder.ts';
+import { type FixedFiveCandidate } from './sandbox-builder.ts';
 import {
   claimDuelPlayer,
   createDuelDraft,
@@ -86,14 +79,6 @@ export interface ClassicDraftReplay {
   skipped: number;
 }
 
-export interface SandboxDraftReplay {
-  hasStart: boolean;
-  draftStyle: 'legacy';
-  p1: SandboxBuilderState;
-  p2: SandboxBuilderState;
-  skipped: number;
-}
-
 export interface SandboxSnakeDraftReplay {
   hasStart: boolean;
   draftStyle: 'snake';
@@ -119,7 +104,7 @@ export type DraftReplay =
     } & ClassicDraftReplay)
   | ({
       mode: 'sandbox-shared-82';
-    } & (SandboxDraftReplay | SandboxSnakeDraftReplay))
+    } & SandboxSnakeDraftReplay)
   | ({
       mode: 'duel';
     } & DuelDraftReplay)
@@ -130,16 +115,6 @@ export type DraftReplay =
 function draftIdFor(roomId: string, participant: FixedFiveParticipantId): string {
   return `${roomId.slice(0, 48)}:${participant}`;
 }
-
-const SNAKE_MULTIPLAYER_VERSIONS: ReadonlySet<string> = new Set([
-  'fixed-five-multiplayer-v3',
-  'fixed-five-multiplayer-v4',
-  FIXED_FIVE_MULTIPLAYER_VERSION,
-]);
-const REPOSITION_MULTIPLAYER_VERSIONS: ReadonlySet<string> = new Set([
-  'fixed-five-multiplayer-v4',
-  FIXED_FIVE_MULTIPLAYER_VERSION,
-]);
 
 function applyClassicPayload(
   state: ClassicDraftState,
@@ -169,34 +144,6 @@ function applyClassicPayload(
       undefined,
       options,
     );
-  }
-  return state;
-}
-
-function applySandboxPayload(
-  state: SandboxBuilderState,
-  assets: FixedFiveDraftLogInputs,
-  payload: FixedFiveCommandPayload,
-): SandboxBuilderState {
-  if (
-    payload.kind === 'sandbox-place' ||
-    payload.kind === 'sandbox-reposition' ||
-    payload.kind === 'timeout-autopick'
-  ) {
-    return applySandboxBuilderCommand(state, assets.pool, {
-      kind: payload.kind === 'sandbox-reposition' ? 'sandbox-reposition' : 'sandbox-place',
-      playerId: payload.playerId,
-      slotIndex: payload.slotIndex,
-    });
-  }
-  if (payload.kind === 'sandbox-remove') {
-    return applySandboxBuilderCommand(state, assets.pool, {
-      kind: 'sandbox-remove',
-      slotIndex: payload.slotIndex,
-    });
-  }
-  if (payload.kind === 'sandbox-lock') {
-    return applySandboxBuilderCommand(state, assets.pool, { kind: 'sandbox-lock' });
   }
   return state;
 }
@@ -323,13 +270,12 @@ function createFixedFiveReplayBase(
   variant: FixedFiveRoomSettings['variant'],
   assets: FixedFiveDraftLogInputs,
   sourceMode: FixedFiveRoomSettings['sourceMode'],
-  snake: boolean,
 ): DraftReplay {
   if (mode === 'duel' && sourceMode === 'sandbox') {
     return {
       mode: 'sandbox-duel',
       hasStart: false,
-      state: createSandboxDuelDraft(rootSeed, undefined, snake ? 'snake' : 'alternating'),
+      state: createSandboxDuelDraft(rootSeed, undefined, 'snake'),
       skipped: 0,
     };
   }
@@ -342,21 +288,11 @@ function createFixedFiveReplayBase(
     };
   }
   if (mode === 'sandbox-shared-82') {
-    if (snake) {
-      return {
-        mode,
-        hasStart: false,
-        draftStyle: 'snake',
-        state: createSandboxDuelDraft(rootSeed),
-        skipped: 0,
-      };
-    }
     return {
       mode,
       hasStart: false,
-      draftStyle: 'legacy',
-      p1: createSandboxBuilder(),
-      p2: createSandboxBuilder(),
+      draftStyle: 'snake',
+      state: createSandboxDuelDraft(rootSeed),
       skipped: 0,
     };
   }
@@ -430,45 +366,27 @@ function applyFixedFiveCommands(
     return { mode: 'duel', hasStart, state, skipped };
   }
   if (replay.mode === 'sandbox-shared-82') {
-    if (replay.draftStyle === 'snake') {
-      let state = replay.state;
-      let skipped = replay.skipped;
-      for (const command of ordered) {
-        if (
-          !isDraftPayload('sandbox-shared-82', command.payload.kind, {
-            sandboxSnake: true,
-            allowReposition,
-          })
-        ) {
-          continue;
-        }
-        try {
-          state = applySandboxDuelPayload(state, assets, command, {
-            allowDisplacement: allowReposition,
-            allowReposition,
-          });
-        } catch {
-          skipped += 1;
-        }
-      }
-      return { mode: 'sandbox-shared-82', hasStart, draftStyle: 'snake', state, skipped };
-    }
-    let p1 = replay.p1;
-    let p2 = replay.p2;
+    let state = replay.state;
     let skipped = replay.skipped;
     for (const command of ordered) {
-      if (!isDraftPayload('sandbox-shared-82', command.payload.kind)) continue;
+      if (
+        !isDraftPayload('sandbox-shared-82', command.payload.kind, {
+          sandboxSnake: true,
+          allowReposition,
+        })
+      ) {
+        continue;
+      }
       try {
-        if (command.actorParticipantId === 'p1') {
-          p1 = applySandboxPayload(p1, assets, command.payload);
-        } else {
-          p2 = applySandboxPayload(p2, assets, command.payload);
-        }
+        state = applySandboxDuelPayload(state, assets, command, {
+          allowDisplacement: allowReposition,
+          allowReposition,
+        });
       } catch {
         skipped += 1;
       }
     }
-    return { mode: 'sandbox-shared-82', hasStart, draftStyle: 'legacy', p1, p2, skipped };
+    return { mode: 'sandbox-shared-82', hasStart, draftStyle: 'snake', state, skipped };
   }
   let p1 = replay.p1;
   let p2 = replay.p2;
@@ -501,11 +419,8 @@ export function replayFixedFiveLog(
   assets: FixedFiveDraftLogInputs,
   commands: FixedFiveCommand[],
   sourceMode: FixedFiveRoomSettings['sourceMode'] = 'classic',
-  multiplayerVersion = FIXED_FIVE_MULTIPLAYER_VERSION,
 ): DraftReplay {
   const ordered = [...commands].sort((a, b) => a.ordinal - b.ordinal);
-  const snake = SNAKE_MULTIPLAYER_VERSIONS.has(multiplayerVersion);
-  const allowReposition = REPOSITION_MULTIPLAYER_VERSIONS.has(multiplayerVersion);
   const base = createFixedFiveReplayBase(
     mode,
     roomId,
@@ -514,30 +429,25 @@ export function replayFixedFiveLog(
     variant,
     assets,
     sourceMode,
-    snake,
   );
-  return applyFixedFiveCommands(base, assets, ordered, allowReposition);
+  return applyFixedFiveCommands(base, assets, ordered, true);
 }
 
 export function replayFixedFiveLogTail(
   replay: DraftReplay,
   assets: FixedFiveDraftLogInputs,
   commands: FixedFiveCommand[],
-  multiplayerVersion = FIXED_FIVE_MULTIPLAYER_VERSION,
 ): DraftReplay {
   if (commands.length === 0) return replay;
   const ordered = [...commands].sort((a, b) => a.ordinal - b.ordinal);
-  const allowReposition = REPOSITION_MULTIPLAYER_VERSIONS.has(multiplayerVersion);
-  return applyFixedFiveCommands(replay, assets, ordered, allowReposition);
+  return applyFixedFiveCommands(replay, assets, ordered, true);
 }
 
 export function isDraftComplete(replay: DraftReplay): boolean {
   if (replay.mode === 'duel') return replay.state.status === 'complete';
   if (replay.mode === 'sandbox-duel') return replay.state.status === 'complete';
   if (replay.mode === 'sandbox-shared-82') {
-    return replay.draftStyle === 'snake'
-      ? replay.state.status === 'complete'
-      : replay.p1.locked && replay.p2.locked;
+    return replay.state.status === 'complete';
   }
   return replay.p1.status === 'complete' && replay.p2.status === 'complete';
 }
@@ -557,10 +467,7 @@ export function isFixedFiveDraftTurn(
     return replay.state.status === 'drafting' && sandboxDuelPicker(replay.state) === participant;
   }
   if (replay.mode === 'sandbox-shared-82') {
-    if (replay.draftStyle === 'snake') {
-      return replay.state.status === 'drafting' && sandboxDuelPicker(replay.state) === participant;
-    }
-    return !(participant === 'p1' ? replay.p1 : replay.p2).locked;
+    return replay.state.status === 'drafting' && sandboxDuelPicker(replay.state) === participant;
   }
   return (participant === 'p1' ? replay.p1 : replay.p2).status === 'drafting';
 }
@@ -573,11 +480,7 @@ export function picksCommittedOf(replay: DraftReplay, participant: FixedFivePart
     return replay.state.picks.filter((p) => p.participantId === participant).length;
   }
   if (replay.mode === 'sandbox-shared-82') {
-    if (replay.draftStyle === 'snake') {
-      return replay.state.picks.filter((p) => p.participantId === participant).length;
-    }
-    const builder = participant === 'p1' ? replay.p1 : replay.p2;
-    return builder.placements.length;
+    return replay.state.picks.filter((p) => p.participantId === participant).length;
   }
   const draft = participant === 'p1' ? replay.p1 : replay.p2;
   return draft.picks.length;
@@ -587,8 +490,7 @@ export function lockedOf(replay: DraftReplay, participant: FixedFiveParticipantI
   if (replay.mode === 'duel') return replay.state.status === 'complete';
   if (replay.mode === 'sandbox-duel') return replay.state.status === 'complete';
   if (replay.mode === 'sandbox-shared-82') {
-    if (replay.draftStyle === 'snake') return replay.state.status === 'complete';
-    return (participant === 'p1' ? replay.p1 : replay.p2).locked;
+    return replay.state.status === 'complete';
   }
   return (participant === 'p1' ? replay.p1 : replay.p2).status === 'complete';
 }
@@ -731,10 +633,7 @@ export function deriveEffectivePhase(
 export function pickOrdinalOf(replay: DraftReplay, participant: FixedFiveParticipantId): number {
   if (replay.mode === 'duel') return replay.state.pickOrdinal;
   if (replay.mode === 'sandbox-duel') return replay.state.pickOrdinal;
-  if (replay.mode === 'sandbox-shared-82') {
-    if (replay.draftStyle === 'snake') return replay.state.pickOrdinal;
-    return (participant === 'p1' ? replay.p1 : replay.p2).placements.length;
-  }
+  if (replay.mode === 'sandbox-shared-82') return replay.state.pickOrdinal;
   return (participant === 'p1' ? replay.p1 : replay.p2).picks.length;
 }
 
@@ -749,15 +648,8 @@ export function computeDueAutopick(
   const ordinal = pickOrdinalOf(replay, participant);
   if (mode === 'sandbox-shared-82') {
     if (replay.mode !== 'sandbox-shared-82') return null;
-    if (replay.draftStyle === 'snake') {
-      if (!isFixedFiveDraftTurn(replay, participant)) return null;
-      const safe = enumerateSandboxDuelSafeMoves(assets.pool, replay.state);
-      if (safe.length === 0) return null;
-      return chooseAutopick(rootSeed, mode, participant, ordinal, safe);
-    }
-    const builder = participant === 'p1' ? replay.p1 : replay.p2;
-    if (builder.locked) return null;
-    const safe = enumerateSandboxSafeMoves(assets.pool, builder);
+    if (!isFixedFiveDraftTurn(replay, participant)) return null;
+    const safe = enumerateSandboxDuelSafeMoves(assets.pool, replay.state);
     if (safe.length === 0) return null;
     return chooseAutopick(rootSeed, mode, participant, ordinal, safe);
   }

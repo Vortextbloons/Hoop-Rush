@@ -11,7 +11,6 @@ import type {
 } from '@hoop-rush/data-contracts';
 import {
   HAVOC_CURATED_RECIPE,
-  HAVOC_MULTIPLAYER_LEGACY_RULES_VERSION,
   PLAYER_VERSION_ID_VERSION,
   POSITION_NORMALIZATION_VERSION,
   POSITIONS,
@@ -70,10 +69,6 @@ const fixture = buildHavocCatalogFixture();
 const environment = buildHavocEnvironmentFixture(fixture.adapted);
 const STANDARD = defaultHavocMultiplayerDraftSettings();
 const CURATED = defaultHavocMultiplayerDraftSettings('curated');
-const LEGACY_STANDARD: HavocMultiplayerDraftSettings = {
-  variant: 'standard',
-  rulesVersion: HAVOC_MULTIPLAYER_LEGACY_RULES_VERSION,
-};
 
 function testSeed(value: string): Seed {
   return seedSchema.parse(seedFromString(value));
@@ -796,39 +791,14 @@ describe('havoc multiplayer draft', () => {
     }
   });
 
-  it('keeps legacy rooms on the pre-window offer algorithm', () => {
-    const { adapted, environment: customEnvironment } = adaptedFixture(
-      customCatalog(lowOverallCandidates()),
-    );
-    let sawLow = false;
-    for (let index = 0; index < 60; index += 1) {
-      const offer = generateHavocMultiplayerOffer(
-        {
-          catalog: adapted,
-          rootSeed: testSeed(`havoc-mp-legacy-${String(index)}`),
-          participantId: 'p1',
-          turnOrdinal: 0,
-          offerIndex: 0,
-          claimedPlayerIds: [],
-          picks: [],
-          settings: LEGACY_STANDARD,
-        },
-        customEnvironment,
-      );
-      if (offer.cards.some((card) => card.source.playerId === 'p-low')) sawLow = true;
-    }
-    expect(sawLow).toBe(true);
-    expect(havocMultiplayerDraftLogicOf(LEGACY_STANDARD)).toBe('legacy');
+  it('rejects unsupported rules versions', () => {
     expect(havocMultiplayerDraftLogicOf(STANDARD)).toBe('balanced');
     expect(havocMultiplayerDraftLogicOf(CURATED)).toBe('curated');
     expect(() =>
-      havocMultiplayerDraftLogicOf({
-        variant: 'curated',
-        rulesVersion: HAVOC_MULTIPLAYER_LEGACY_RULES_VERSION,
-      }),
+      havocMultiplayerDraftLogicOf({ variant: 'standard', rulesVersion: 'havoc-rules-v0' }),
     ).toThrow();
     expect(() =>
-      havocMultiplayerDraftLogicOf({ variant: 'standard', rulesVersion: 'havoc-rules-v0' }),
+      havocMultiplayerDraftLogicOf({ variant: 'standard', rulesVersion: 'havoc-rules-v5' }),
     ).toThrow();
   });
 

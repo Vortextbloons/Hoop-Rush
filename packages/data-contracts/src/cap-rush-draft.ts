@@ -135,7 +135,6 @@ export const capRushDraftStateSchema = z
     franchise: capRushFranchiseAssignmentSchema.optional(),
     locked: capRushLockedInputsSchema.nullable(),
     season: capRushSeasonStateSchema,
-    postseasonEligible: z.boolean().optional(),
     postseason: capRushPostseasonSchema.optional(),
     playoffFormulaVersion: capRushPlayoffFormulaVersionSchema,
   })
@@ -165,10 +164,10 @@ export const capRushDraftStateSchema = z
             message: 'the postseason opens only after the regular season',
           });
         }
-        if (state.postseasonEligible !== true || state.postseason === undefined) {
+        if (state.postseason === undefined) {
           ctx.addIssue({
             code: 'custom',
-            message: 'only a postseason-eligible run enters the postseason',
+            message: 'a postseason run requires its postseason',
           });
         } else if (state.postseason.phase === 'complete') {
           ctx.addIssue({ code: 'custom', message: 'a complete postseason ends the stage' });
@@ -188,13 +187,11 @@ export const capRushDraftStateSchema = z
         if (state.season.completedAt === null) {
           ctx.addIssue({ code: 'custom', message: 'a completed run requires a completion time' });
         }
-        if (state.postseasonEligible === true) {
-          if (state.postseason === undefined || state.postseason.phase !== 'complete') {
-            ctx.addIssue({
-              code: 'custom',
-              message: 'a postseason-eligible run completes only with its postseason',
-            });
-          }
+        if (state.postseason === undefined || state.postseason.phase !== 'complete') {
+          ctx.addIssue({
+            code: 'custom',
+            message: 'a completed run requires its completed postseason',
+          });
         }
       }
       if (state.stage === 'abandoned' && state.season.completedAt !== null) {

@@ -17,7 +17,6 @@ import { havocBattleResultSchema, havocBattleTapeSchema } from './havoc-battle.t
 import {
   HAVOC_CURATED_RATING_BANDS,
   HAVOC_CURATED_RATING_BAND_NAMES,
-  HAVOC_MULTIPLAYER_LEGACY_VERSION,
   HAVOC_MULTIPLAYER_REROLLS_PER_PARTICIPANT,
   HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION,
   HAVOC_MULTIPLAYER_SERIES_GAMES,
@@ -58,7 +57,7 @@ export type HavocMultiplayerPhase = z.infer<typeof havocMultiplayerPhaseSchema>;
 
 export const havocMultiplayerVersionLocksSchema = z.object({
   schemaVersion: z.literal(HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION),
-  multiplayerVersion: z.enum([HAVOC_MULTIPLAYER_VERSION, HAVOC_MULTIPLAYER_LEGACY_VERSION]),
+  multiplayerVersion: z.literal(HAVOC_MULTIPLAYER_VERSION),
   engineVersion: z.string().min(1).max(64),
   rulesVersion: z.string().min(1).max(64),
   mutationCatalogVersion: z.string().min(1).max(64),
@@ -327,7 +326,6 @@ export const havocMultiplayerCommandPayloadSchema = z.discriminatedUnion('kind',
   havocMultiplayerRemoveGuestPayloadSchema,
 ]);
 export type HavocMultiplayerCommandPayload = z.infer<typeof havocMultiplayerCommandPayloadSchema>;
-export type HavocMultiplayerCommandKind = HavocMultiplayerCommandPayload['kind'];
 
 export const havocMultiplayerCommandSchema = z.object({
   schemaVersion: z.literal(HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION),
@@ -408,9 +406,6 @@ export const havocMultiplayerSeriesGameStatusSchema = z.enum([
   'verified',
   'mismatch',
 ]);
-export type HavocMultiplayerSeriesGameStatus = z.infer<
-  typeof havocMultiplayerSeriesGameStatusSchema
->;
 
 export const havocMultiplayerSeriesGameSchema = z
   .object({
@@ -603,11 +598,6 @@ export const havocMultiplayerErrorCodeSchema = z.enum([
   'generation-failed',
   'integrity-failed',
 ]);
-export const havocMultiplayerErrorSchema = z.object({
-  code: havocMultiplayerErrorCodeSchema,
-  message: z.string().min(1).max(512),
-  retryable: z.boolean(),
-});
 
 const havocMultiplayerRoomIdSchema = z.string().min(1).max(64);
 const havocMultiplayerGameNumberSchema = z

@@ -54,16 +54,21 @@ processing_workers = 4
 generation_batch = 8
 
 [backend]
-# fake | sdcpp. `fake` is deterministic procedural art for pipeline work; it is
-# never published to the game.
+# fake | sdcpp | sdcpp-server.
+#
+#   fake         deterministic procedural art for pipeline work; never published.
+#   sdcpp        one CLI process per image. Verified correct, ~5.3 s/image.
+#   sdcpp-server a resident sd-server process. ~1.4 s/image but the current
+#                server build corrupts SDXL + Lightning LoRA output; see
+#                docs/benchmark-results.md before switching.
 backend = "fake"
 model_id = "synthetic-v1"
 # Used by the sdcpp backend only. Run `doctor` to verify both paths resolve.
-sdcpp_binary = ""   # e.g. C:/tools/stable-diffusion.cpp/sd.exe
+sdcpp_binary = ""   # e.g. C:/tools/stable-diffusion.cpp/sd-cli.exe
 sdcpp_model = ""    # e.g. C:/models/sdxl-lightning-2step.safetensors
-sdcpp_extra_args = ["--diffusion-fa"]
+sdcpp_extra_args = []
 # Model preset from `python -m portrait_factory models`. Sets sampler steps and
-# CFG for the sdcpp backend and records the license decision.
+# CFG for the sdcpp backends and records the license decision.
 preset = ""
 # ONNX salient-object model for background matting. Empty means the default
 # (~/.u2net/u2net.onnx); if absent, the colour matte is used instead.

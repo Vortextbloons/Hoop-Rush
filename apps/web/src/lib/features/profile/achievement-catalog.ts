@@ -542,5 +542,3 @@ export const achievementCatalog = {
   },
   ...fullCourtCatalog,
 } satisfies Record<AchievementUnlock['id'], AchievementCatalogEntry>;
-
-export type AchievementCatalogId = keyof typeof achievementCatalog;

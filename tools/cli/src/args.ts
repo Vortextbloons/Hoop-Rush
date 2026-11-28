@@ -13,16 +13,6 @@ export function parseCount(value: string | undefined, option: string, fallback: 
 export interface SeedRangeOptionBag {
   workers?: string | null;
 }
-export function parseWorkers(
-  args: Pick<SeedRangeOptionBag, 'workers'>,
-  fallback: number,
-  options: {
-    clampToAtLeastOne?: boolean;
-  } = {},
-): number {
-  const workers = parseCount(args.workers ?? undefined, '--workers', fallback);
-  return options.clampToAtLeastOne === true ? Math.max(1, workers) : workers;
-}
 export interface ParsedArgs {
   command: string[];
   positional: string[];

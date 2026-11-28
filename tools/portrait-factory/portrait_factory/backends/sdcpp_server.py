@@ -1,18 +1,23 @@
 """stable-diffusion.cpp server backend.
 
 Talks to a running `sd-server` over its A1111-compatible `/sdapi/v1/txt2img`
-endpoint. This is the fastest correct path: the CLI backend must launch a
-process per image, which reloads the 6.6 GB checkpoint every time (~5.3 s/image),
-whereas the server keeps weights resident and answers in ~1.2 s/image while
-still honouring an explicit seed per request.
+endpoint. The server keeps weights resident and answers in ~1.4 s/image against
+~5.3 s for a fresh CLI process per image.
 
-The server is a separate local process. Start it once, for example:
+**Not recommended as of build `master-1154-3d0df00`.** This server build produces
+corrupted output for SDXL + the Lightning LoRA while the CLI binary, same build,
+same prompt and same seed, produces a correct image. Verified symptoms:
 
-    sd-server.exe -m sd_xl_base_1.0.safetensors \
-        --lora-model-dir models --listen-port 1234 --model-dir models
+* output is a tiled, scanline-corrupted grid with subject coverage ~0.00-0.13
+  where the CLI yields 0.40-0.58 on identical inputs
+* reproducing with an explicit `sampler_name`, every scheduler, no conditioned
+  caching, and a fresh server process, so it is not sampler, scheduler, or
+  state contamination
+* an unrelated prompt ("a red apple") renders fine, so it is specific to this
+  model/LoRA combination rather than a dead server
 
-Licensing and model selection are unchanged; this only changes how inference is
-reached.
+Prefer the `sdcpp` CLI backend for production until the upstream issue is fixed.
+Keep this backend for experimentation, since its throughput is 3-4x better.
 """
 
 from __future__ import annotations
@@ -31,6 +36,13 @@ from . import GenerationError, GenerationRequest
 
 DEFAULT_ENDPOINT = "http://127.0.0.1:1234"
 DEFAULT_TIMEOUT = 300.0
+# sd-server defaults to `euler_a` ("Euler a"). That sampler injects noise and
+# destroys SDXL-Lightning LoRA output: measured subject coverage dropped to
+# 0.00-0.18 and produced tiled, scanline-corrupted frames. The CLI path uses
+# plain `euler`, which is what the Lightning checkpoints were distilled against,
+# and scored 0.52-0.58 on the same prompts and seeds. The sampler must therefore
+# be sent explicitly on every request.
+DEFAULT_SAMPLER = "Euler"
 
 
 @dataclass(frozen=True)
@@ -50,12 +62,14 @@ class SdcppServerBackend:
         steps: int,
         cfg_scale: float,
         timeout: float = DEFAULT_TIMEOUT,
+        sampler: str = DEFAULT_SAMPLER,
     ) -> None:
         self.endpoint = endpoint.rstrip("/")
         self.model_id = model_id
         self.steps = steps
         self.cfg_scale = cfg_scale
         self.timeout = timeout
+        self.sampler = sampler
 
     # ---- transport ------------------------------------------------------
 
@@ -123,6 +137,7 @@ class SdcppServerBackend:
             "seed": request.seed,
             "batch_size": 1,
             "n_iter": 1,
+            "sampler_name": self.sampler,
         }
         response = self._post("/sdapi/v1/txt2img", payload)
         images = response.get("images") or []

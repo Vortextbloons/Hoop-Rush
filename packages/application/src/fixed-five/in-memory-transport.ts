@@ -43,20 +43,11 @@ function isSandboxSnakeRoom(settings: FixedFiveRoomSettings): boolean {
     (settings.mode === 'duel' && settings.sourceMode === 'sandbox')
   );
 }
-const FIXED_FIVE_SNAKE_ROOM_VERSIONS: ReadonlySet<string> = new Set([
-  'fixed-five-multiplayer-v3',
-  'fixed-five-multiplayer-v4',
-  FIXED_FIVE_MULTIPLAYER_VERSION,
-]);
-const FIXED_FIVE_REPOSITION_VERSIONS: ReadonlySet<string> = new Set([
-  'fixed-five-multiplayer-v4',
-  FIXED_FIVE_MULTIPLAYER_VERSION,
-]);
 const FIXED_FIVE_DUEL_BROADCAST_VERSIONS: ReadonlySet<string> = new Set([
   FIXED_FIVE_MULTIPLAYER_VERSION,
 ]);
 function isRepositionAwareRoom(settings: FixedFiveRoomSettings): boolean {
-  return FIXED_FIVE_REPOSITION_VERSIONS.has(settings.versions.multiplayerVersion);
+  return settings.versions.multiplayerVersion === FIXED_FIVE_MULTIPLAYER_VERSION;
 }
 function isDuelBroadcastRoom(settings: FixedFiveRoomSettings): boolean {
   return (
@@ -614,9 +605,7 @@ export function createInMemoryFixedFiveTransport(options: {
     if (!parsed.success) {
       return reject('illegal-move');
     }
-    const sandboxSnake =
-      isSandboxSnakeRoom(record.snapshot.settings) &&
-      FIXED_FIVE_SNAKE_ROOM_VERSIONS.has(record.snapshot.settings.versions.multiplayerVersion);
+    const sandboxSnake = isSandboxSnakeRoom(record.snapshot.settings);
     const repositionAware = isRepositionAwareRoom(record.snapshot.settings);
     if (
       parsed.data.payload.kind === 'duel-reposition' &&

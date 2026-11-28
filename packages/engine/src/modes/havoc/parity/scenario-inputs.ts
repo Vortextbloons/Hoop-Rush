@@ -410,12 +410,6 @@ export const PARITY_SCENARIOS: readonly ParityScenario[] = [
   },
 ];
 
-export function scenarioById(id: string): ParityScenario {
-  const scenario = PARITY_SCENARIOS.find((candidate) => candidate.id === id);
-  if (scenario === undefined) throw new Error(`unknown parity scenario: ${id}`);
-  return scenario;
-}
-
 /** Deterministic candidate seeds used when the capture harness searches for a feature. */
 export function searchSeed(prefix: string, index: number): string {
   return `${prefix}-${String(index)}`;

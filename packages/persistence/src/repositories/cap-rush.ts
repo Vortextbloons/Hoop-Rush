@@ -237,7 +237,6 @@ function assertSupportedDraftFormat(
   }
   const locked = value.locked;
   if (
-    value.postseasonEligible === true &&
     options.lockedIsReference !== true &&
     typeof locked === 'object' &&
     locked !== null &&
@@ -1266,19 +1265,3 @@ export class DexieCapRushRepository {
     );
   }
 }
-
-export type CapRushRepository = Pick<
-  DexieCapRushRepository,
-  | 'loadActiveDraft'
-  | 'loadCommandResult'
-  | 'applyOutcome'
-  | 'listRunGames'
-  | 'listPlayoffGames'
-  | 'listLeagueResults'
-  | 'readLeagueGame'
-  | 'readLeagueAggregate'
-  | 'listHistory'
-  | 'readReport'
-  | 'updatePlayback'
-  | 'clearActiveDraft'
->;

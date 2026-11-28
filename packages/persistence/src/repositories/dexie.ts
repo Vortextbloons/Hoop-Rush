@@ -626,4 +626,3 @@ export class DexieChallengeRepository {
     );
   }
 }
-export type ChallengeRepository = DexieChallengeRepository;

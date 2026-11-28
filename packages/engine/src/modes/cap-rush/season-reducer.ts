@@ -242,25 +242,16 @@ function applyFinalizeSeason(
       `the background league has ${String(state.season.leagueGamesAccepted ?? 0)} of ${String(CAP_RUSH_CONFERENCE_AI_GAMES)} games`,
     );
   }
-  if (state.postseasonEligible === true && state.locked.leagueSchedule === undefined) {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'phase-mismatch',
-      'this legacy season is no longer supported',
-    );
+  if (state.locked.leagueSchedule === undefined) {
+    return rejectCapRushCommand(state, command, 'phase-mismatch', 'the league schedule is missing');
   }
   const completedAt = environment.nowIso?.() ?? new Date().toISOString();
   const nextState = capRushDraftStateSchema.parse({
     ...state,
     revision: state.revision + 1,
-    stage: state.postseasonEligible === true ? 'postseason' : 'completed',
+    stage: 'postseason',
     season: { ...state.season, completedAt },
-    ...(state.postseasonEligible === true
-      ? {
-          postseason: capRushEmptyConferencePostseason(),
-        }
-      : {}),
+    postseason: capRushEmptyConferencePostseason(),
   });
   return acceptCapRushCommand(state, command, nextState);
 }

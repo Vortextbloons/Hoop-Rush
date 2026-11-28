@@ -227,7 +227,6 @@ export const fixedFiveCommandPayloadSchema = z.discriminatedUnion('kind', [
   fixedFiveRemoveGuestPayloadSchema,
 ]);
 export type FixedFiveCommandPayload = z.infer<typeof fixedFiveCommandPayloadSchema>;
-export type FixedFiveCommandKind = FixedFiveCommandPayload['kind'];
 export const fixedFiveCommandSchema = z.object({
   schemaVersion: z.literal(1),
   roomId: idSchema,
@@ -344,9 +343,6 @@ export const fixedFiveShared82ParticipantSummarySchema = z.object({
   differential: z.number().int(),
   h2hWins: z.number().int().min(0).max(3),
 });
-export type FixedFiveShared82ParticipantSummary = z.infer<
-  typeof fixedFiveShared82ParticipantSummarySchema
->;
 export const fixedFiveShared82ResultSchema = z.object({
   competition: z.literal('shared-82'),
   gamesPerParticipant: z.literal(82),
@@ -466,11 +462,6 @@ export const fixedFiveMultiplayerErrorCodeSchema = z.enum([
   'not-ready',
   'already-locked',
 ]);
-export const fixedFiveMultiplayerErrorSchema = z.object({
-  code: fixedFiveMultiplayerErrorCodeSchema,
-  message: z.string().min(1).max(512),
-  retryable: z.boolean(),
-});
 export interface FixedFiveMultiplayerTransport {
   create(
     settings: Omit<FixedFiveRoomSettings, 'schemaVersion' | 'timerPolicyVersion'> &

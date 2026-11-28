@@ -88,7 +88,6 @@ export const storedCapRushDraftProgressStateSchema = z.object({
   ...capRushDraftStateSchema.shape,
   locked: capRushStoredLockedInputsRefSchema.nullable(),
 });
-export type StoredCapRushDraftProgressState = z.infer<typeof storedCapRushDraftProgressStateSchema>;
 
 export const storedCapRushDraftProgressRowSchema = z
   .object({
@@ -152,9 +151,6 @@ export const storedCapRushDraftProgressEnvelopeRowSchema = z
       });
     }
   });
-export type StoredCapRushDraftProgressEnvelopeRow = z.infer<
-  typeof storedCapRushDraftProgressEnvelopeRowSchema
->;
 
 export const storedCapRushLockedInputsRowSchema = z
   .object({
@@ -294,9 +290,6 @@ export const storedCapRushLeagueGameResultRowSchema = z
       ctx.addIssue({ code: 'custom', message: 'stored league game id does not match its row' });
     }
   });
-export type StoredCapRushLeagueGameResultRow = z.infer<
-  typeof storedCapRushLeagueGameResultRowSchema
->;
 
 /**
  * Compact league score row. `listLeagueResults` reads these (a few hundred

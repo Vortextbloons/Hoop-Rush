@@ -6,7 +6,7 @@ import {
 import { fullCourtCoachingPlanSchema } from './full-court-coaching.ts';
 import { fullCourtDraftStateSchema } from './full-court-draft.ts';
 import { fullCourtStandingsSchema } from './full-court-league.ts';
-import { fullCourtPlayoffScoreSchema, type FullCourtPlayoffScore } from './full-court-playoffs.ts';
+import { fullCourtPlayoffScoreSchema } from './full-court-playoffs.ts';
 import { contentHashSchema, idSchema } from './ids.ts';
 import {
   NBA_PLAYOFF_ROUNDS,
@@ -28,7 +28,6 @@ export const fullCourtHistoryBenchGameSchema = z.object({
   gameNumber: z.number().int().min(1).max(FULL_COURT_MAX_COMPLETED_GAMES),
   benchPoints: z.number().int(),
 });
-export type FullCourtHistoryBenchGame = z.infer<typeof fullCourtHistoryBenchGameSchema>;
 
 /**
  * Compact season bench totals. Bench points are signed because deductions
@@ -71,14 +70,12 @@ export const fullCourtHistoryBenchSchema = z
       });
     }
   });
-export type FullCourtHistoryBench = z.infer<typeof fullCourtHistoryBenchSchema>;
 
 export const fullCourtHistoryTeamSchema = z.object({
   teamId: z.string().min(1).max(64),
   displayName: z.string().min(1).max(96),
   roster: z.array(simulationPlayerSchema).min(5).max(12),
 });
-export type FullCourtHistoryTeam = z.infer<typeof fullCourtHistoryTeamSchema>;
 
 export const fullCourtPlayerTeamStintSchema = z.object({
   teamId: z.string().min(1).max(64),
@@ -88,7 +85,6 @@ export const fullCourtPlayerTeamStintSchema = z.object({
   minutes: z.number().nonnegative(),
   points: z.number().int(),
 });
-export type FullCourtPlayerTeamStint = z.infer<typeof fullCourtPlayerTeamStintSchema>;
 
 const percentSchema = z.number().nonnegative().nullable();
 
@@ -132,7 +128,6 @@ export const fullCourtHistoryPlayerSeasonRowSchema = z.object({
   gameScorePg: z.number(),
   teamStints: z.array(fullCourtPlayerTeamStintSchema).min(1).optional(),
 });
-export type FullCourtHistoryPlayerSeasonRow = z.infer<typeof fullCourtHistoryPlayerSeasonRowSchema>;
 
 export const fullCourtHistoryAwardIdSchema = z.enum([
   'mvp',
@@ -148,7 +143,6 @@ export const fullCourtHistoryAwardCandidateSchema = z.object({
   score: z.number(),
   summary: z.string().min(1).max(250),
 });
-export type FullCourtHistoryAwardCandidate = z.infer<typeof fullCourtHistoryAwardCandidateSchema>;
 
 export const fullCourtHistoryAwardSchema = z.object({
   id: fullCourtHistoryAwardIdSchema,
@@ -157,7 +151,6 @@ export const fullCourtHistoryAwardSchema = z.object({
   winner: fullCourtHistoryAwardCandidateSchema.nullable(),
   finalists: z.array(fullCourtHistoryAwardCandidateSchema).max(3),
 });
-export type FullCourtHistoryAward = z.infer<typeof fullCourtHistoryAwardSchema>;
 
 const awardKeys = ['mvp', 'dpoy', 'sixthMan', 'scoringChamp', 'finalsMvp'] as const;
 const AWARD_IDS: Readonly<Record<(typeof awardKeys)[number], FullCourtHistoryAwardId>> = {
@@ -186,7 +179,6 @@ export const fullCourtHistoryAwardsSchema = z
       });
     }
   });
-export type FullCourtHistoryAwards = z.infer<typeof fullCourtHistoryAwardsSchema>;
 
 export const fullCourtHistoryPlayoffSeriesSchema = z
   .object({
@@ -216,7 +208,6 @@ export const fullCourtHistoryPlayoffSeriesSchema = z
       }
     }
   });
-export type FullCourtHistoryPlayoffSeries = z.infer<typeof fullCourtHistoryPlayoffSeriesSchema>;
 
 export const fullCourtHistoryPlayoffsSchema = z.object({
   series: z
@@ -377,6 +368,3 @@ export const fullCourtHistoryRecordSchema = z
     }
   });
 export type FullCourtHistoryRecord = z.infer<typeof fullCourtHistoryRecordSchema>;
-
-/** Kept for callers that still narrow archived playoff rows independently. */
-export type FullCourtHistoryPlayoffScore = FullCourtPlayoffScore;

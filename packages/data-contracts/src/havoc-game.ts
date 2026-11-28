@@ -522,7 +522,6 @@ export function buildHavocEventSchema<TSide extends string>(sideSchema: z.ZodTyp
 
 export const havocEventSchema = buildHavocEventSchema(havocSideSchema);
 export type HavocEvent = z.infer<typeof havocEventSchema>;
-export type HavocEventKind = HavocEvent['kind'];
 
 export function buildHavocGameTapeSchema<TSide extends string>(sideSchema: z.ZodType<TSide>) {
   const eventSchema = buildHavocEventSchema(sideSchema);

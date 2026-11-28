@@ -46,31 +46,18 @@ export function refsForParticipant(
       });
   }
   if (replay.mode === 'sandbox-shared-82') {
-    if (replay.draftStyle === 'snake') {
-      return replay.state.picks
-        .filter((p) => p.participantId === participant)
-        .map((pick) => {
-          const candidate = sandboxCandidateForPick(assets, pick.playerId, pick.playerVersionId);
-          return {
-            playerId: pick.playerId,
-            franchiseId: candidate.franchiseId,
-            eraId: candidate.eraId,
-            slotIndex: pick.slotIndex,
-            playerVersionId: candidate.playerVersionId,
-          };
-        });
-    }
-    const builder = participant === 'p1' ? replay.p1 : replay.p2;
-    return builder.placements.map((placement) => {
-      const candidate = assets.poolById.get(placement.playerId);
-      if (!candidate) throw new Error(`sandbox pick ${placement.playerId} has no pool record`);
-      return {
-        playerId: placement.playerId,
-        franchiseId: candidate.franchiseId,
-        eraId: candidate.eraId,
-        slotIndex: placement.slotIndex,
-      };
-    });
+    return replay.state.picks
+      .filter((p) => p.participantId === participant)
+      .map((pick) => {
+        const candidate = sandboxCandidateForPick(assets, pick.playerId, pick.playerVersionId);
+        return {
+          playerId: pick.playerId,
+          franchiseId: candidate.franchiseId,
+          eraId: candidate.eraId,
+          slotIndex: pick.slotIndex,
+          playerVersionId: candidate.playerVersionId,
+        };
+      });
   }
   const draft = participant === 'p1' ? replay.p1 : replay.p2;
   return draft.picks.map((pick) => ({

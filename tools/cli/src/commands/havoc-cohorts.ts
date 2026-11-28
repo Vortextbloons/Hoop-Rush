@@ -936,7 +936,6 @@ export const havocCliMultiplayerCohortSchema = z.object({
   train: havocCliMultiplayerStatsSchema,
   holdout: havocCliMultiplayerStatsSchema,
 });
-export type HavocCliMultiplayerCohort = z.infer<typeof havocCliMultiplayerCohortSchema>;
 
 export function havocMultiplayerStatsOf(
   runs: readonly HavocMultiplayerSeriesRun[],
@@ -1489,7 +1488,6 @@ export const havocCalibrateReportSchema = z.object({
   auditFailures: z.number().int().nonnegative(),
   pass: z.boolean(),
 });
-export type HavocCalibrateReport = z.infer<typeof havocCalibrateReportSchema>;
 
 function typedFailuresOf(
   runs: readonly { readonly failures: readonly HavocCliFailure[] }[],
