@@ -143,7 +143,7 @@ export function capRushProfileInput(
     ratings: player.profile.ratings,
     tendencies: player.profile.tendencies,
     anchors: player.profile.anchors ?? null,
-    slot: slot ?? defaultSlotForPositions(player.positions),
+    slot: slot ?? defaultSlotForPositions(player.positions, player.physical.heightInches),
   };
 }
 

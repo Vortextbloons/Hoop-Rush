@@ -18,6 +18,7 @@ import {
 import { buildCapRushTestCatalog, capRushTestCatalogSource } from '@hoop-rush/test-fixtures';
 import { render } from 'svelte/server';
 import FullCourtDraftView from './FullCourtDraftView.svelte';
+import { FULL_COURT_PERK_PRESENTATION } from './full-court-perks.js';
 import FullCourtScoutReport from './FullCourtScoutReport.svelte';
 import { FULL_COURT_MIN_ROSTER_SIZE, fullCourtDraftStateSchema } from '@hoop-rush/data-contracts';
 function setup(): { index: FullCourtCatalogIndex; state: FullCourtDraftState } {
@@ -55,14 +56,31 @@ function scoutingReportState(
   index: FullCourtCatalogIndex,
   state: FullCourtDraftState,
 ): FullCourtDraftState {
+  return buyPerk(index, state, 'player-scouting', 'cmd-scouting-report');
+}
+
+function buyPerk(
+  index: FullCourtCatalogIndex,
+  state: FullCourtDraftState,
+  kind: 'player-scouting' | 'second-opinion',
+  command: string,
+): FullCourtDraftState {
+  const offers =
+    state.perkOffers === undefined
+      ? undefined
+      : [kind, ...state.perkOffers.filter((entry) => entry !== kind)].slice(0, 4);
+  const offered =
+    offers === undefined
+      ? state
+      : fullCourtDraftStateSchema.parse({ ...state, perkOffers: offers });
   return applyFullCourtCommand(
-    state,
+    offered,
     {
       command: 'purchase-full-court-report',
-      commandId: commandIdSchema.parse('cmd-scouting-report'),
+      commandId: commandIdSchema.parse(command),
       runId: state.runId,
       expectedRevision: state.revision,
-      target: { kind: 'player-scouting' },
+      target: { kind },
     },
     { index },
   ).state;
@@ -165,6 +183,24 @@ describe('FullCourtDraftView', () => {
     expect(body).toContain('Scouting');
     expect(body).not.toContain('Buy · $5M');
     expect(body).not.toContain('aria-label="Buy the $5M scouting report"');
+  });
+
+  test('offers four seeded perks and a free perk reroll', () => {
+    const { state, index } = setup();
+    const body = renderView(state, index);
+    expect(body).toContain('0 / 2 chosen');
+    expect(body).toContain('Free reroll');
+    for (const kind of state.perkOffers ?? []) {
+      expect(body).toContain(FULL_COURT_PERK_PRESENTATION[kind].title);
+    }
+  });
+
+  test('counts a purchased offer toward the two-perk limit and unlocks board rerolls', () => {
+    const { state, index } = setup();
+    const body = renderView(buyPerk(index, state, 'second-opinion', 'cmd-second'), index);
+    expect(body).toContain('1 / 2 chosen');
+    expect(body).toContain('Owned');
+    expect(body).toContain('Reroll board · 3');
   });
 
   test('unlocks the paid read and Show playstyle across the draft after the setup purchase', () => {

@@ -19,7 +19,7 @@ export function fullCourtScoutProfile(
   player: CapRushSourcePlayer,
   manifest: HoopRushManifest | null,
 ) {
-  const slot = defaultSlotForPositions(player.positions);
+  const slot = defaultSlotForPositions(player.positions, player.physical.heightInches);
   const reference = fullCourtProfileReferences(index).forSlot(slot) ?? null;
   const label =
     manifest === null

@@ -16,6 +16,7 @@
     index,
     busy,
     art = null,
+    swapOpen = true,
     onSwap = () => undefined,
     ariaLabel = 'Full Court War Room front office',
   }: {
@@ -23,6 +24,7 @@
     index: FullCourtCatalogIndex | null;
     busy: boolean;
     art?: FullCourtArt | null;
+    swapOpen?: boolean;
     onSwap?: (outPlayerVersionId: string, inPlayerVersionId: string) => void;
     ariaLabel?: string;
   } = $props();
@@ -55,7 +57,7 @@
   });
 </script>
 
-<Panel as="section" padding="md" {ariaLabel}>
+<Panel as="section" padding="md" aria-label={ariaLabel}>
   <SectionHeading level={2} size="md" eyebrow="Roster" title="Front Office">
     {#snippet actions()}
       {#if !owned}
@@ -78,6 +80,10 @@
     <p class="mt-3 text-xs text-muted-foreground">This run's Front Office swap is spent.</p>
   {:else if draft.stage !== 'complete'}
     <p class="mt-3 text-xs text-muted-foreground">Lock the roster to open the swap.</p>
+  {:else if !swapOpen}
+    <p class="mt-3 text-xs text-muted-foreground">
+      Front Office swaps close before the first regular-season game.
+    </p>
   {:else}
     <div class="mt-3">
       <p class="ui-label">Player leaving</p>

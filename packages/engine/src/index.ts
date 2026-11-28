@@ -351,6 +351,7 @@ export {
   applyFullCourtCommand,
   createFullCourtDraftState,
   fullCourtPurchasePhaseRejection,
+  fullCourtSwapPhaseRejection,
   type FullCourtPurchasePhase,
 } from './modes/full-court/draft-commands.ts';
 export {
@@ -392,9 +393,11 @@ export {
   type FullCourtMatchupValidationInput,
 } from './modes/full-court/matchups.ts';
 export {
+  projectFullCourtRotation,
   unitNameFor,
   unitNameForPlayerIds,
   type FullCourtRotationPlanInput,
+  type FullCourtRotationProjection,
   type FullCourtRotationUnit,
   type FullCourtRotationUnitInput,
   type FullCourtStaggeringInput,
@@ -448,6 +451,7 @@ export {
   type FullCourtSeasonSlotOutcome,
 } from './modes/full-court/season-slot.ts';
 export { type FullCourtInjuryEvent } from './modes/full-court/injuries.ts';
+export { fullCourtPressureEnergyScale } from './modes/full-court/tactics.ts';
 export {
   fullCourtFreePlayerReport,
   fullCourtLineupFitReport,

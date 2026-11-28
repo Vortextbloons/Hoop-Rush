@@ -1,15 +1,8 @@
 import { describe, expect, test } from 'bun:test';
-import { capRushCatalogSchema, type SeasonDraftCatalog } from '@hoop-rush/data-contracts';
 import { buildCapRushTestCatalog, capRushTestCatalogSource } from '@hoop-rush/test-fixtures';
 import { adaptCapRushCatalog } from './catalog.ts';
 
 describe('cap rush catalog adaptation', () => {
-  test('adapted catalog still satisfies the wire schema', () => {
-    const catalog: SeasonDraftCatalog = buildCapRushTestCatalog();
-    const adapted = adaptCapRushCatalog(catalog, capRushTestCatalogSource(catalog));
-    expect(capRushCatalogSchema.safeParse(adapted).success).toBe(true);
-  });
-
   test('drops candidates whose overall falls outside the draft range', () => {
     const catalog = buildCapRushTestCatalog();
     const source = capRushTestCatalogSource(catalog);

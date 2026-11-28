@@ -82,7 +82,8 @@
   const selectedProfile = $derived.by(() => {
     const player = selectedSlot?.player ?? null;
     if (player === null) return null;
-    const slot = selectedSlot?.slot ?? defaultSlotForPositions(player.positions);
+    const slot =
+      selectedSlot?.slot ?? defaultSlotForPositions(player.positions, player.physical.heightInches);
     return buildPlayerProfile(
       capRushProfileInput(player, selectedTeam?.abbreviation ?? player.franchiseId, slot),
       references?.forSlot(slot) ?? null,

@@ -22,10 +22,14 @@ import {
   buildFullCourtBlueprintHierarchy,
   defaultFullCourtCoachingRotation,
   fullCourtAvailabilityForGame,
+  fullCourtPressureEnergyScale,
+  projectFullCourtRotation,
   resolveFullCourtBlueprintHierarchy,
   type FullCourtBlueprintBindingPreview,
   type FullCourtBlueprintRotationRef,
   type FullCourtGameInput,
+  type FullCourtRotationPlanInput,
+  type FullCourtRotationProjection,
 } from '@hoop-rush/engine';
 
 export const FULL_COURT_MINUTE_TOTAL = 240;
@@ -682,6 +686,15 @@ export interface FullCourtTeamMinutesRow {
   readonly closer: boolean;
   readonly health: FullCourtPlayerHealthView | null;
   readonly cumulativeLoad: number;
+  /** Projected regulation minutes and end energy for the current plan. */
+  readonly projection: FullCourtTeamMinutesProjection | null;
+}
+
+export interface FullCourtTeamMinutesProjection {
+  readonly minutes: number;
+  readonly energy: number;
+  /** True when fatigue and substitutions keep the player below the target. */
+  readonly capped: boolean;
 }
 
 export interface FullCourtTeamMinutesView {
@@ -689,6 +702,45 @@ export interface FullCourtTeamMinutesView {
   readonly bench: readonly FullCourtTeamMinutesRow[];
   readonly starterMinutes: number;
   readonly benchMinutes: number;
+}
+
+function fullCourtRotationProjection(
+  draft: FullCourtCoachingDraft,
+  roster: readonly SimulationPlayer[],
+  health: FullCourtTeamHealth | null,
+  dayOffset: number | null,
+): FullCourtRotationProjection | null {
+  try {
+    const rotation: FullCourtRotationPlanInput = {
+      startingFive: draft.startingFive,
+      minuteTargets: draft.minuteTargets,
+      ...(draft.closingFive === null ? {} : { closingFive: draft.closingFive }),
+      units: draft.units.map((unit) => ({
+        name: unit.name,
+        playerIds: unit.playerIds,
+        ...(unit.plannedMinutes === undefined ? {} : { plannedMinutes: unit.plannedMinutes }),
+      })),
+      rules: draft.rules,
+      staggerStars: draft.staggerStars,
+    };
+    const availability =
+      health === null
+        ? []
+        : fullCourtAvailabilityForGame(
+            { teamId: 'projection', displayName: 'Projection', roster },
+            dayOffset ?? 0,
+            health,
+          );
+    const scorers = [draft.hierarchy.primaryPlayerId, draft.hierarchy.secondaryPlayerId].filter(
+      (playerId): playerId is string => playerId !== null,
+    );
+    return projectFullCourtRotation(roster, rotation, availability, {
+      exertionScale: fullCourtPressureEnergyScale(draft.tactics),
+      ...(scorers.length === 0 ? {} : { staggering: { scorerPlayerIds: scorers } }),
+    });
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -704,18 +756,32 @@ export function fullCourtTeamMinutes(
 ): FullCourtTeamMinutesView {
   const savedMinutes = savedPlan.rotation?.minuteTargets ?? null;
   const closers = new Set(draft.closingFive ?? []);
-  const rows = roster.map((player): FullCourtTeamMinutesRow => {
+  const projection = fullCourtRotationProjection(draft, roster, health, dayOffset);
+  const rows = roster.map((player, index): FullCourtTeamMinutesRow => {
     const starterSlot = draft.startingFive.indexOf(player.playerId);
+    const target = draft.minuteTargets[player.playerId] ?? 0;
+    const projectedSeconds = projection?.seconds[index] ?? null;
+    const projectedEnergy = projection?.energy[index] ?? null;
+    const projectedMinutes =
+      projectedSeconds === null ? null : Math.round((projectedSeconds / 60) * 10) / 10;
     return {
       player,
       starterSlot: starterSlot === -1 ? null : starterSlot,
-      minutes: draft.minuteTargets[player.playerId] ?? 0,
+      minutes: target,
       savedMinutes: savedMinutes?.[player.playerId] ?? null,
       closer: closers.has(player.playerId),
       health: fullCourtPlayerHealthView(health?.players[player.playerId], dayOffset),
       cumulativeLoad: Math.round(
         (health?.players[player.playerId]?.cumulativeLoadBasisPoints ?? 0) / 100,
       ),
+      projection:
+        projectedMinutes === null || projectedEnergy === null
+          ? null
+          : {
+              minutes: projectedMinutes,
+              energy: projectedEnergy,
+              capped: target - projectedMinutes >= 3,
+            },
     };
   });
   const starters = rows

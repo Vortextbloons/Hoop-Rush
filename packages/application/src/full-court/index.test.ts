@@ -140,7 +140,9 @@ test('refuses an accepted purchase when the durable phase already closed', async
   });
   expect(rejected.status).toBe('rejected');
   expect(rejected.rejection?.code).toBe('report-unavailable');
-  expect(rejected.rejection?.message).toBe('Run perks close before the first regular-season game.');
+  expect(rejected.rejection?.message).toBe(
+    'Training camp closes before the first regular-season game.',
+  );
   expect(repository.commit).toHaveBeenCalledTimes(1);
   expect(repository.getReceipt).toHaveBeenCalledTimes(1);
   expect(await submitFullCourtDraftCommand(command, { repository, index: PURCHASE_INDEX })).toEqual(

@@ -123,7 +123,7 @@ export function rosterProfileInput(
     postseason:
       postseasonGroupsOf(row.playoffPerformance) ??
       postseasonGroupsOf(detail.playoffPerformance ?? null),
-    slot: defaultSlotForPositions(row.positionsPlayable),
+    slot: defaultSlotForPositions(row.positionsPlayable, detail.heightInches),
   };
 }
 

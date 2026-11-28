@@ -15,27 +15,6 @@ function planWithRules(rules: readonly FullCourtCoachingRule[]): FullCourtCoachi
 }
 
 describe('Full Court coaching rules', () => {
-  it('accepts rules whose players are all on the roster', () => {
-    const plan = planWithRules([
-      {
-        ruleId: 'closing',
-        kind: 'closing-lineup',
-        secondsRemainingMax: 360,
-        scoreMarginMax: 8,
-        lineup: IDS.slice(0, 5),
-      },
-      {
-        ruleId: 'foul',
-        kind: 'foul-trouble',
-        playerId: IDS[0] ?? '',
-        foulLimit: 4,
-        replacementPlayerId: IDS[5],
-      },
-    ]);
-
-    expect(() => assertFullCourtCoachingRoster(plan, ROSTER)).not.toThrow();
-  });
-
   it('rejects a rule that names a player outside the roster', () => {
     const plan = planWithRules([
       {

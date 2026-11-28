@@ -28,7 +28,7 @@
   const owned = $derived((draft.reports ?? []).some((report) => report.kind === 'opponent-film'));
 </script>
 
-<Panel as="section" padding="md" {ariaLabel}>
+<Panel as="section" padding="md" aria-label={ariaLabel}>
   <SectionHeading level={2} size="md" eyebrow="Tactics" title="Film Room">
     {#snippet actions()}
       {#if owned}

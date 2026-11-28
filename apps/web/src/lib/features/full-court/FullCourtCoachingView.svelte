@@ -294,6 +294,7 @@
     rotationRows.filter((row) => row.health?.tone === 'unavailable'),
   );
   const fatiguedRotation = $derived(rotationRows.filter((row) => row.health?.tone === 'fatigued'));
+  const cappedRotation = $derived(rotationRows.filter((row) => row.projection?.capped === true));
   const playersUsed = $derived(
     minutes.starters.length + minutes.bench.filter((row) => row.minutes > 0).length,
   );
@@ -1024,6 +1025,14 @@
                 >{rotationRows.filter((row) => row.minutes >= 40).length} heavy-minute players</strong
               >
               <span>40 or more planned minutes</span>
+            </div>
+            <div>
+              <strong>{cappedRotation.length} fatigue-capped</strong>
+              <span
+                >{cappedRotation.length === 0
+                  ? 'Targets hold up'
+                  : 'Projected 3+ min below target'}</span
+              >
             </div>
             <div>
               <strong>{availabilityHeadline}</strong>

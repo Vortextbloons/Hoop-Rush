@@ -9,6 +9,7 @@ import type {
   FullCourtPickPlayerCommand,
   FullCourtPurchaseReportCommand,
   FullCourtRemovePlayerCommand,
+  FullCourtRerollDraftOfferCommand,
   FullCourtRerollPerkOffersCommand,
   FullCourtReportTarget,
   FullCourtSpendingEntry,
@@ -19,6 +20,7 @@ import {
   FULL_COURT_DRAFT_SCHEMA_VERSION,
   FULL_COURT_MAX_PERKS,
   FULL_COURT_MAX_PERK_REROLLS,
+  FULL_COURT_MAX_BOARD_REROLLS,
   FULL_COURT_MAX_REPORTS,
   FULL_COURT_MAX_ROSTER_SIZE,
   FULL_COURT_MIN_ROSTER_SIZE,
@@ -138,11 +140,12 @@ export function createFullCourtDraftState(
   const offer =
     options.pool === 'open'
       ? undefined
-      : drawFullCourtRoundOffer({ index, state: initialBase, round: 0 });
+      : drawFullCourtRoundOffer({ index, state: initialBase, round: 0, reroll: 0 });
   return fullCourtDraftStateSchema.parse({
     ...initialBase,
     perkOffers: drawFullCourtPerkOffers(parsed.runSeed, 0),
     perkRerollsUsed: 0,
+    boardRerollsUsed: 0,
     ...(offer === undefined ? {} : { offer }),
   });
 }
@@ -256,6 +259,7 @@ function applyPickPlayer(
           index: environment.index,
           state: { ...state, picks, spending },
           round: picks.length,
+          reroll: state.boardRerollsUsed ?? 0,
         });
   const nextState = fullCourtDraftStateSchema.parse({
     ...withoutOffer(state),
@@ -301,6 +305,7 @@ function applyRemovePlayer(
           index: environment.index,
           state: { ...state, picks, spending },
           round: picks.length,
+          reroll: state.boardRerollsUsed ?? 0,
         });
   const nextState = fullCourtDraftStateSchema.parse({
     ...withoutOffer(state),
@@ -369,7 +374,10 @@ function applyPurchaseReport(
       `this run already bought ${command.target.kind} for that target`,
     );
   }
-  if (state.perkOffers !== undefined) {
+  const legacyTarget =
+    (command.target.kind === 'opponent-film' && command.target.gameId !== undefined) ||
+    (command.target.kind === 'player-scouting' && command.target.playerVersionId !== undefined);
+  if (state.perkOffers !== undefined && !legacyTarget) {
     if (!state.perkOffers.includes(command.target.kind)) {
       return rejectFullCourtCommand(
         state,
@@ -461,6 +469,7 @@ function applyPurchaseReport(
         index: environment.index,
         state: { ...state, reports },
         round: state.picks.length,
+        reroll: state.boardRerollsUsed ?? 0,
       })
     : state.offer;
   const nextState = fullCourtDraftStateSchema.parse({
@@ -541,6 +550,61 @@ function applyRerollPerkOffers(
             },
           ],
         }),
+  });
+  return acceptFullCourtCommand(state, command, nextState);
+}
+
+function applyRerollDraftOffer(
+  state: FullCourtDraftState,
+  command: FullCourtRerollDraftOfferCommand,
+  environment: FullCourtCommandEnvironment,
+): FullCourtCommandOutcome {
+  const mismatch = validateFullCourtRunAndRevision(state, command, environment);
+  if (mismatch !== null) return mismatch;
+  if (state.stage !== 'drafting' || state.offer === undefined) {
+    return rejectFullCourtCommand(
+      state,
+      command,
+      'phase-mismatch',
+      'the draft board is only open while drafting',
+    );
+  }
+  if (!(state.reports ?? []).some((report) => report.kind === 'second-opinion')) {
+    return rejectFullCourtCommand(
+      state,
+      command,
+      'report-unavailable',
+      'Second Opinion was not purchased for this run',
+    );
+  }
+  const used = state.boardRerollsUsed ?? 0;
+  if (used >= FULL_COURT_MAX_BOARD_REROLLS) {
+    return rejectFullCourtCommand(
+      state,
+      command,
+      'perk-limit',
+      `Second Opinion has ${String(FULL_COURT_MAX_BOARD_REROLLS)} board rerolls per run`,
+    );
+  }
+  const offer = drawFullCourtRoundOffer({
+    index: environment.index,
+    state,
+    round: state.picks.length,
+    reroll: used + 1,
+  });
+  if (offer === undefined) {
+    return rejectFullCourtCommand(
+      state,
+      command,
+      'player-unavailable',
+      'the catalog cannot draw another draft board',
+    );
+  }
+  const nextState = fullCourtDraftStateSchema.parse({
+    ...state,
+    revision: state.revision + 1,
+    offer,
+    boardRerollsUsed: used + 1,
   });
   return acceptFullCourtCommand(state, command, nextState);
 }
@@ -663,7 +727,13 @@ export function fullCourtPurchasePhaseRejection(
     command.target.kind === 'home-fortress'
   ) {
     if (phase.postseasonStarted || (phase.completedThroughSlot ?? 0) > 0) {
-      return reject('Run perks close before the first regular-season game.');
+      return reject(
+        command.target.kind === 'training-camp'
+          ? 'Training camp closes before the first regular-season game.'
+          : command.target.kind === 'lineup-fit'
+            ? 'Roster fit closes before the first regular-season game.'
+            : 'Run perks close before the first regular-season game.',
+      );
     }
     return null;
   }
@@ -677,6 +747,23 @@ export function fullCourtPurchasePhaseRejection(
     if (phase.playedGameIds.has(command.target.gameId)) {
       return reject('Film study is available for your next game.');
     }
+  }
+  return null;
+}
+
+/** Front Office is a preseason action; it closes once the opener is committed. */
+export function fullCourtSwapPhaseRejection(
+  state: FullCourtDraftState,
+  command: FullCourtSwapPlayerCommand,
+  phase: FullCourtPurchasePhase,
+): FullCourtCommandResult | null {
+  if (phase.postseasonStarted || (phase.completedThroughSlot ?? 0) > 0) {
+    return rejectFullCourtCommand(
+      state,
+      command,
+      'phase-mismatch',
+      'Front Office swaps close before the first regular-season game.',
+    ).result;
   }
   return null;
 }
@@ -713,6 +800,8 @@ export function applyFullCourtDraftCommand(
       return applyPurchaseReport(state, command, environment);
     case 'reroll-full-court-perk-offers':
       return applyRerollPerkOffers(state, command, environment);
+    case 'reroll-full-court-draft-offer':
+      return applyRerollDraftOffer(state, command, environment);
     case 'swap-full-court-player':
       return applySwapPlayer(state, command, environment);
   }

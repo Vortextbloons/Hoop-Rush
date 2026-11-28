@@ -4,26 +4,18 @@ import type {
   SimulationTeam,
 } from '@hoop-rush/data-contracts';
 import { projectExpectedScoring } from '../../projection/expected-ledger.ts';
-import {
-  meanTripSeconds,
-  REGULATION_PERIOD_SECONDS as PERIOD_SECONDS,
-  REGULATION_TOTAL_SECONDS,
-} from '../../sim/clock.ts';
+import { meanTripSeconds, REGULATION_TOTAL_SECONDS } from '../../sim/clock.ts';
 import { ENGINE_CONSTANTS } from '../../sim/constants.ts';
 import { prepareTeam } from '../../sim/prepare.ts';
 import type { FullCourtTeamGameInput } from './game.ts';
 import {
   allocateSeconds,
-  drainedEnergy,
   fatigueLevelOf,
   fatiguedPlayer,
-  FULL_COURT_HALFTIME_RECOVERY,
   FULL_COURT_MAX_PLAYER_SECONDS,
-  FULL_COURT_PERIOD_BREAK_RECOVERY,
   FULL_COURT_REGULATION_TEAM_SECONDS,
-  planSubstitution,
-  recoveredEnergy,
   resolveRotationPlan,
+  simulateFullCourtRotation,
 } from './rotation.ts';
 import {
   applyFullCourtTacticsToPrep,
@@ -43,70 +35,20 @@ function projectedLineups(
   tactics: FullCourtTactics,
 ): SimulationTeam[] {
   const plan = resolveRotationPlan(team.roster, team.rotation, team.availability);
-  const slots = [...plan.startingSlots];
-  const energies = [...plan.startingEnergy];
-  const playedSeconds = plan.roster.map(() => 0);
-  const fouls = plan.roster.map(() => 0);
-  const emergency = plan.roster.map(() => false);
-  const stintSeconds = slots.map(() => 0);
-  const samples: SimulationTeam[] = [];
-  for (let seconds = 0; seconds < REGULATION_TOTAL_SECONDS; seconds += STEP_SECONDS) {
-    const periodSecondsRemaining = PERIOD_SECONDS - (seconds % PERIOD_SECONDS);
-    if (seconds > 0) {
-      if (periodSecondsRemaining === PERIOD_SECONDS) {
-        const recovery =
-          seconds === 2 * PERIOD_SECONDS
-            ? FULL_COURT_HALFTIME_RECOVERY
-            : FULL_COURT_PERIOD_BREAK_RECOVERY;
-        for (const [index, energy] of energies.entries()) {
-          energies[index] = Math.min(1, energy + recovery);
-        }
-      }
-      const decision = planSubstitution(
-        { plan, slots, energies, fouls, emergency, playedSeconds, stintSeconds },
-        {
-          globalSeconds: seconds,
-          period: Math.floor(seconds / PERIOD_SECONDS),
-          periodSecondsRemaining,
-          scoreMargin: 0,
-        },
-      );
-      if (decision.kind === 'swap') {
-        slots[decision.slot] = decision.inIndex;
-        stintSeconds[decision.slot] = 0;
-      }
-    }
-    if (SAMPLE_SECONDS.includes(seconds)) {
-      samples.push({
-        teamId: team.teamId,
-        displayName: team.displayName,
-        players: slots.map((index) => {
-          const player = plan.roster[index];
-          if (player === undefined)
-            throw new Error('Projected lineup has an invalid rotation slot');
-          return fatiguedPlayer(player, fatigueLevelOf(energies[index] ?? 1));
-        }),
-      });
-      if (samples.length === SAMPLE_SECONDS.length) break;
-    }
-    for (const [index, stamina] of plan.stamina.entries()) {
-      const energy = energies[index] ?? 1;
-      if (slots.includes(index)) {
-        energies[index] = drainedEnergy(
-          energy,
-          stamina,
-          STEP_SECONDS * fullCourtPressureEnergyScale(tactics),
-        );
-        playedSeconds[index] = (playedSeconds[index] ?? 0) + STEP_SECONDS;
-      } else {
-        energies[index] = recoveredEnergy(energy, STEP_SECONDS);
-      }
-    }
-    for (const [slot, secondsPlayed] of stintSeconds.entries()) {
-      stintSeconds[slot] = secondsPlayed + STEP_SECONDS;
-    }
-  }
-  return samples;
+  const projection = simulateFullCourtRotation(plan, {
+    stepSeconds: STEP_SECONDS,
+    exertionScale: fullCourtPressureEnergyScale(tactics),
+    sampleSeconds: SAMPLE_SECONDS,
+  });
+  return projection.samples.map((sample) => ({
+    teamId: team.teamId,
+    displayName: team.displayName,
+    players: sample.slots.map((index) => {
+      const player = plan.roster[index];
+      if (player === undefined) throw new Error('Projected lineup has an invalid rotation slot');
+      return fatiguedPlayer(player, fatigueLevelOf(sample.energies[index] ?? 1));
+    }),
+  }));
 }
 
 export function projectFullCourtMatchup(

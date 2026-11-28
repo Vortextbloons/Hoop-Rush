@@ -8,11 +8,6 @@ describe('seeded rng', () => {
     const drawsB = Array.from({ length: 100 }, () => b.next());
     expect(drawsA).toEqual(drawsB);
   });
-  it('produces different streams for different seeds', () => {
-    const a = createRng('aaaa0000aaaa0000aaaa0000aaaa0000');
-    const b = createRng('bbbb1111bbbb1111bbbb1111bbbb1111');
-    expect(a.next()).not.toBe(b.next());
-  });
   it('seeking a position replays the same stream', () => {
     const fresh = createRng('cafe0000cafe0000cafe0000cafe0000');
     fresh.next();

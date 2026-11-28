@@ -89,6 +89,8 @@ describe('FullCourtCoachingView', () => {
     expect(body).toContain('type="submit"');
     expect(body).toContain('Starter 1');
     expect(body).toContain('240 / 240 min');
+    expect(body).toContain('Proj');
+    expect(body).toContain('% energy');
     expect(body).not.toContain('Minutes for Player 1');
   });
 

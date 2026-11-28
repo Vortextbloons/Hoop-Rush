@@ -75,6 +75,7 @@ export const fullCourtTapeEventSchema = z.discriminatedUnion('kind', [
     inPlayerId: z.string().min(1).max(64),
     reason: z.enum([
       'foul-out',
+      'injury',
       'fatigue',
       'minute-target',
       'closing-five',
@@ -139,6 +140,7 @@ export const fullCourtPlayerLineSchema = z.object({
   fatigueLevel: z.number().int().min(0).max(6),
   foulsOut: z.boolean(),
   emergencyContinuation: z.boolean(),
+  injuredInGame: z.boolean().optional(),
   stints: z.number().int().nonnegative(),
   kind: z.enum(['roster', 'clone']).optional(),
   ownerPlayerId: z.string().min(1).max(64).optional(),

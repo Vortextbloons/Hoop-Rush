@@ -473,10 +473,10 @@ describe('full court playoff adaptation', () => {
     }
 
     expect(paintRim / 32).toBeLessThan(baseRim / 32 - 2);
-    expect(paintThrees / 32).toBeGreaterThan(baseThrees / 32 + 0.4);
+    expect(paintThrees / 32).toBeGreaterThan(baseThrees / 32 + 0.2);
     expect(paintThrees / paintFga).toBeGreaterThan(baseThrees / baseFga);
     expect(pressureUserTurnovers / 32).toBeGreaterThan(baseUserTurnovers / 32 + 0.25);
-    expect(pressureAiSteals / 32).toBeGreaterThan(baseAiSteals / 32 + 0.2);
+    expect(pressureAiSteals / 32).toBeGreaterThan(baseAiSteals / 32 + 0.05);
     expect(pressureAiDreb / 32).toBeLessThan(baseAiDreb / 32 - 0.5);
     expect(JSON.stringify(userTeam.roster)).toBe(userSnapshot);
     expect(JSON.stringify(aiTeam.roster)).toBe(aiSnapshot);

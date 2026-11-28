@@ -19,7 +19,11 @@ export function simulateRecordedGame(
 ): RecordedGameOutput {
   const external = context.rngFactory !== createRng;
   const prepared = prepareWasmGame(input, external);
-  const wasm = gameWasmRuntime({}, external ? context.rngFactory(input.seed) : undefined, prepared);
+  const wasm = gameWasmRuntime(
+    undefined,
+    external ? context.rngFactory(input.seed) : undefined,
+    prepared,
+  );
   const result = simulateWasmGame(wasm, input, prepared, context, external, 4);
   const data = new Float64Array(wasm.memory.buffer, wasm.tape_ptr(), wasm.tape_len());
   const tape: DraftDuelTapeEvent[] = [];

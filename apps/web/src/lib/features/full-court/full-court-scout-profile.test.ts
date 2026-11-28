@@ -54,7 +54,10 @@ test('scouting ownership follows the purchased report', () => {
   expect(fullCourtScoutingOwned(state)).toBe(false);
 
   const purchased = applyFullCourtCommand(
-    state,
+    fullCourtDraftStateSchema.parse({
+      ...state,
+      perkOffers: ['player-scouting', 'extra-board', 'second-opinion', 'lineup-fit'],
+    }),
     {
       command: 'purchase-full-court-report',
       commandId: commandIdSchema.parse('cmd-scout-report'),

@@ -19,6 +19,7 @@ import {
   fatiguedPlayer,
   isClosingWindow,
   planSubstitution,
+  projectFullCourtRotation,
   recoveredEnergy,
   resolveRotationPlan,
   staminaProfileOf,
@@ -357,8 +358,14 @@ describe('rotation plan construction', () => {
     expect(fatigueLevelOf(0)).toBe(FULL_COURT_FATIGUE_STEPS);
     expect(fatiguePenaltyOf(0)).toBe(0);
     expect(fatiguePenaltyOf(FULL_COURT_FATIGUE_STEPS)).toBe(1);
-    // Early steps cost less than late ones, so a short stint barely matters.
-    expect(fatiguePenaltyOf(2)).toBeLessThan(fatiguePenaltyOf(3) - fatiguePenaltyOf(2));
+    // The first step is visible, and later steps cost progressively more.
+    expect(fatiguePenaltyOf(1)).toBeGreaterThan(0);
+    expect(fatiguePenaltyOf(2) - fatiguePenaltyOf(1)).toBeGreaterThan(
+      fatiguePenaltyOf(1) - fatiguePenaltyOf(0),
+    );
+    expect(fatiguePenaltyOf(3) - fatiguePenaltyOf(2)).toBeGreaterThan(
+      fatiguePenaltyOf(2) - fatiguePenaltyOf(1),
+    );
 
     const base = fullCourtTestPlayer({ prefix: 'fat', index: 0, rating: 80 });
     expect(fatiguedPlayer(base, 0)).toBe(base);
@@ -384,6 +391,18 @@ describe('substitution decisions', () => {
     expect(decision.kind).toBe('swap');
     if (decision.kind !== 'swap') return;
     expect(decision.reason).toBe('foul-out');
+    expect(decision.outIndex).toBe(out);
+    expect(plan.startingSlots).not.toContain(decision.inIndex);
+  });
+
+  it('removes an injured player at the next opportunity', () => {
+    const plan = resolveRotationPlan(fullCourtTestRoster('injury-swap', 7));
+    const out = plan.startingSlots[0] ?? 0;
+    const injured = plan.roster.map((_player, index) => index === out);
+    const decision = planSubstitution(snapshotOfPlan(plan, { injured }), EARLY);
+    expect(decision.kind).toBe('swap');
+    if (decision.kind !== 'swap') return;
+    expect(decision.reason).toBe('injury');
     expect(decision.outIndex).toBe(out);
     expect(plan.startingSlots).not.toContain(decision.inIndex);
   });
@@ -1157,6 +1176,42 @@ describe('coaching rules', () => {
       },
     ];
     expectSetupError(() => resolveRotationPlan(roster, { rules }), 'invalid-lineup');
+  });
+});
+
+describe('rotation projection', () => {
+  it('projects 240 team minutes and bounded end energy for a valid plan', () => {
+    const roster = fullCourtTestRoster('projection', 9);
+    const startingFive = roster.slice(0, 5).map((player) => player.playerId);
+    const minuteTargets = Object.fromEntries(
+      roster.map((player, index) => [player.playerId, index < 5 ? 36 : 15]),
+    );
+    const projection = projectFullCourtRotation(roster, { startingFive, minuteTargets });
+    expect(projection.seconds.reduce((sum, seconds) => sum + seconds, 0)).toBe(
+      FULL_COURT_REGULATION_TEAM_SECONDS,
+    );
+    expect(projection.seconds.slice(0, 5).every((seconds) => seconds > 0)).toBe(true);
+    expect(projection.energy.every((energy) => energy >= 0 && energy <= 1)).toBe(true);
+    expect(projection.samples).toEqual([]);
+  });
+
+  it('shows a low-stamina heavy-minute plan losing minutes to fatigue', () => {
+    const roster = fullCourtTestRoster('projection-fatigue', 9);
+    const startingFive = roster.slice(0, 5).map((player) => player.playerId);
+    const minuteTargets = Object.fromEntries(
+      roster.map((player, index) => [player.playerId, index < 5 ? 46 : 2.5]),
+    );
+    const availability = (staminaRating: number) =>
+      roster.map((player) => ({ playerId: player.playerId, available: true, staminaRating }));
+    const starterSeconds = (projection: ReturnType<typeof projectFullCourtRotation>) =>
+      projection.seconds.slice(0, 5).reduce((sum, seconds) => sum + seconds, 0);
+    const high = projectFullCourtRotation(
+      roster,
+      { startingFive, minuteTargets },
+      availability(95),
+    );
+    const low = projectFullCourtRotation(roster, { startingFive, minuteTargets }, availability(45));
+    expect(starterSeconds(low)).toBeLessThan(starterSeconds(high));
   });
 });
 

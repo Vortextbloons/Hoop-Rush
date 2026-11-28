@@ -29,6 +29,7 @@
     tableClass = '',
     rowClass = null,
     rowAttributes = null,
+    onrowselected = null,
     stickyIdentity = false,
     statCellClass = '',
     note = null,
@@ -60,6 +61,7 @@
     tableClass?: string;
     rowClass?: ((row: Row, index: number) => string) | null;
     rowAttributes?: ((row: Row, index: number) => Record<string, string>) | null;
+    onrowselected?: ((row: Row, index: number) => void) | null;
     stickyIdentity?: boolean;
     statCellClass?: string;
     note?: string | null;
@@ -130,6 +132,7 @@
         {tableClass}
         {rowClass}
         {rowAttributes}
+        {onrowselected}
         {stickyIdentity}
         playerCellClass="ui-stats-player-cell"
         playerHeadCellClass="ui-stats-player-cell"

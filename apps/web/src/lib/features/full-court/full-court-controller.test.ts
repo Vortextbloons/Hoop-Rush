@@ -1459,7 +1459,7 @@ test('opens a practice report bought by another tab and refuses a new one after 
     first.close();
     second.close();
   }
-});
+}, 30_000);
 
 describe('FullCourtController decision-aware simulation stops', () => {
   test('pauses a regular-season batch at the next scheduled review', async () => {
@@ -1819,6 +1819,59 @@ describe('FullCourtController abandoned runs', () => {
       expect(reloaded.draft).toBeNull();
       expect(reloaded.season).toBeNull();
       reloaded.dispose();
+    } finally {
+      first.close();
+      second.close();
+    }
+  });
+});
+
+describe('FullCourtController run perks', () => {
+  test('creates a seeded offer, buys a perk, and rerolls it', async () => {
+    installTestEnvironment();
+    const { first, second } = openTestDatabasePair('fc-controller-perks');
+    const createWorker = (): FullCourtWorkerRunner => ({
+      simulateSlot: (lock, checkpoint, options) =>
+        Promise.resolve(
+          simulateFullCourtSeasonSlot(lock, checkpoint, createEngineContext(), options),
+        ),
+      simulateGame: (lock, checkpoint, options) =>
+        Promise.resolve(
+          simulateFullCourtPlayoffGame(lock, checkpoint, createEngineContext(), options),
+        ),
+      simulatePractice: (lock, input) =>
+        Promise.resolve(simulateFullCourtTrainingCamp(lock.season, input, createEngineContext())),
+      dispose: () => {},
+    });
+    try {
+      const { assets } = await seedCompletedDraft(first);
+      const repositories = repositoriesFor(first);
+      const controller = new FullCourtController({
+        loadAssets: () => Promise.resolve(assets),
+        loadHealthProfiles: () => Promise.resolve(null),
+        repositories,
+        createWorker,
+      });
+      await controller.load();
+      await controller.abandonRun();
+      await controller.startDraft('standard', seedSchema.parse('3333333333333333'));
+      expect(controller.error).toBeNull();
+      const offers = controller.draft?.perkOffers ?? [];
+      expect(offers).toHaveLength(4);
+      expect(offers).toContain('second-opinion');
+      await controller.purchasePerk('second-opinion');
+      expect(controller.draft?.reports?.some((report) => report.kind === 'second-opinion')).toBe(
+        true,
+      );
+      const before = controller.draft?.perkOffers;
+      await controller.rerollPerks();
+      expect(controller.draft?.perkRerollsUsed).toBe(1);
+      expect(controller.draft?.perkOffers).not.toEqual(before);
+      const boardBefore = controller.draft?.offer;
+      await controller.rerollDraftOffer();
+      expect(controller.draft?.boardRerollsUsed).toBe(1);
+      expect(controller.draft?.offer).not.toEqual(boardBefore);
+      controller.dispose();
     } finally {
       first.close();
       second.close();

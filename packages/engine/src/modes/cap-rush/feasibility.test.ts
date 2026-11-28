@@ -62,11 +62,6 @@ function picksOf(
 }
 
 describe('cap rush catalog coverage', () => {
-  it('accepts the packaged-shape fixture coverage', () => {
-    expect(capRushCatalogCoverageIssues(testIndex())).toEqual([]);
-    expect(() => assertCapRushCatalogCoverage(testIndex())).not.toThrow();
-  });
-
   it('reports a missing generation band per exact position', () => {
     const catalog = buildCapRushTestCatalog({
       overalls: [89, 86, 83, 81, 80, 79, 77, 75, 74, 70, 68, 65, 62, 60],

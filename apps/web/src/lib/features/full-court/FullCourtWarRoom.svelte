@@ -91,6 +91,8 @@
     filmCreditAvailable = false,
     filmUntilNextCredit = null,
     filmExploit = null,
+    insuranceReady = false,
+    swapOpen = true,
     onFilmExploitChange = () => undefined,
     onSwapPlayer = () => undefined,
   }: {
@@ -110,6 +112,8 @@
     filmCreditAvailable?: boolean;
     filmUntilNextCredit?: number | null;
     filmExploit?: FullCourtFilmExploit | null;
+    insuranceReady?: boolean;
+    swapOpen?: boolean;
     onFilmExploitChange?: (exploit: FullCourtFilmExploit | null) => void;
     onSwapPlayer?: (outPlayerVersionId: string, inPlayerVersionId: string) => void;
   } = $props();
@@ -117,6 +121,9 @@
   const fitOwned = $derived((draft.reports ?? []).some((report) => report.kind === 'lineup-fit'));
   const campOwned = $derived(
     (draft.reports ?? []).some((report) => report.kind === 'training-camp'),
+  );
+  const insuranceOwned = $derived(
+    (draft.reports ?? []).some((report) => report.kind === 'insurance-policy'),
   );
   const leagueFilmRecord = $derived(
     (draft.reports ?? []).find((report) => report.kind === 'opponent-film') ?? null,
@@ -216,11 +223,11 @@
           value={campOwned ? 'Booked' : 'Not purchased'}
         />
         <StatTile
-          label="Opponent Film"
+          label="Insurance"
           size="sm"
           surface="tile"
-          tone={leagueFilmRecord !== null ? 'default' : 'muted'}
-          value={leagueFilmRecord !== null ? 'Owned' : 'Not purchased'}
+          tone={insuranceOwned ? (insuranceReady ? 'default' : 'muted') : 'muted'}
+          value={!insuranceOwned ? 'Not purchased' : insuranceReady ? 'Ready' : 'Recharging'}
         />
       </StatGrid>
     </div>
@@ -237,7 +244,7 @@
   <div class="grid gap-3 {shownTab === 'all' ? 'xl:grid-cols-2 xl:items-start' : ''}">
     <div class="space-y-3" hidden={shownTab !== 'all' && shownTab !== 'fit'}>
       <FullCourtRosterFitPanel {draft} {art} />
-      <FullCourtFrontOfficePanel {draft} {index} {busy} {art} onSwap={onSwapPlayer} />
+      <FullCourtFrontOfficePanel {draft} {index} {busy} {art} {swapOpen} onSwap={onSwapPlayer} />
     </div>
 
     <div class="space-y-3" hidden={shownTab !== 'all' && shownTab !== 'camp'}>

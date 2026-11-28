@@ -61,6 +61,13 @@
     if (load >= 60) return 'negative';
     return load >= 25 ? 'accent' : 'muted';
   }
+
+  function projectionTone(
+    projection: NonNullable<FullCourtTeamMinutesRow['projection']>,
+  ): 'fresh' | 'tired' | 'capped' {
+    if (projection.capped || projection.energy <= 0.35) return 'capped';
+    return projection.energy <= 0.6 ? 'tired' : 'fresh';
+  }
 </script>
 
 <div class="minute-summary">
@@ -143,6 +150,35 @@
                   {row.cumulativeLoad}%
                 </span>
               </div>
+              {#if row.projection !== null && row.minutes > 0}
+                {@const projection = row.projection}
+                <div
+                  class="minute-projection"
+                  data-tone={projectionTone(projection)}
+                  aria-label={`Projected ${String(projection.minutes)} minutes and ${String(
+                    Math.round(projection.energy * 100),
+                  )} percent energy for ${row.player.displayName}`}
+                >
+                  <span class="minute-projection-label">Proj</span>
+                  <span class="minute-projection-value">{projection.minutes} min</span>
+                  <span class="minute-projection-sep" aria-hidden="true">·</span>
+                  <span>{Math.round(projection.energy * 100)}% energy</span>
+                  <span class="minute-projection-meter" aria-hidden="true">
+                    <span
+                      class="minute-projection-fill"
+                      style:width={`${Math.round(projection.energy * 100)}%`}
+                    ></span>
+                  </span>
+                  {#if projection.capped}
+                    <span
+                      class="minute-projection-flag"
+                      title="Fatigue and substitutions keep this player below the target"
+                    >
+                      capped
+                    </span>
+                  {/if}
+                </div>
+              {/if}
             </div>
 
             {#if readOnly}
@@ -456,6 +492,70 @@
 
   .minute-load-value[data-tone='muted'] {
     color: var(--color-muted-foreground);
+  }
+
+  .minute-projection {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem;
+    margin-top: 0.1rem;
+    color: var(--color-muted-foreground);
+    font-family: var(--font-mono);
+    font-size: 0.5625rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    line-height: 1.2;
+  }
+
+  .minute-projection-meter {
+    display: block;
+    width: 1.6rem;
+    height: 0.25rem;
+    flex: none;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--color-surface-3);
+  }
+
+  .minute-projection-fill {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--color-positive);
+  }
+
+  .minute-projection[data-tone='tired'] .minute-projection-fill {
+    background: var(--color-accent);
+  }
+
+  .minute-projection[data-tone='capped'] .minute-projection-fill {
+    background: var(--color-negative);
+  }
+
+  .minute-projection-label {
+    color: var(--color-muted-foreground);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .minute-projection-value {
+    color: var(--color-foreground);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .minute-projection-sep {
+    opacity: 0.6;
+  }
+
+  .minute-projection-flag {
+    padding: 0.05rem 0.3rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-negative) 14%, transparent);
+    color: var(--color-negative);
+    font-size: 0.5rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
   }
 
   .minute-control {

@@ -2,7 +2,12 @@
   import SimulationStatus from '#lib/components/screens/SimulationStatus.svelte';
   import { resolve } from '$app/paths';
   import { onMount } from 'svelte';
-  import { fullCourtStandings, fullCourtWarChestDollars } from '@hoop-rush/engine';
+  import {
+    fullCourtInsuranceAvailable,
+    fullCourtInsuranceAvailablePlayoffs,
+    fullCourtStandings,
+    fullCourtWarChestDollars,
+  } from '@hoop-rush/engine';
   import { formatMillions } from '#lib/features/cap-rush/cap-rush-presentation.js';
   import ActionLink from '#lib/components/ui/ActionLink.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
@@ -141,6 +146,25 @@
     const used = filmRuntime?.filmUsedSlot;
     return used === undefined ? null : Math.max(1, 10 - (nextSlot - used));
   });
+  const insuranceOwned = $derived(
+    draft?.reports?.some((report) => report.kind === 'insurance-policy') ?? false,
+  );
+  const insuranceReady = $derived.by(() => {
+    if (!insuranceOwned) return false;
+    if (playoff !== null) {
+      return fullCourtInsuranceAvailablePlayoffs(
+        current?.playoffs?.checkpoint.perkRuntime?.insuranceUsedPlayoffGame,
+        current?.playoffs?.checkpoint.games.length ?? 0,
+      );
+    }
+    return fullCourtInsuranceAvailable(
+      season?.checkpoint.perkRuntime?.insuranceUsedSlot,
+      (season?.checkpoint.completedThroughSlot ?? 0) + 1,
+    );
+  });
+  const swapOpen = $derived(
+    playoff === null && (season?.checkpoint.completedThroughSlot ?? 0) === 0,
+  );
   const allHealth = $derived(
     current?.playoffs?.checkpoint.healthByTeam ?? season?.checkpoint.healthByTeam ?? null,
   );
@@ -396,6 +420,8 @@
             {filmCreditAvailable}
             {filmUntilNextCredit}
             filmExploit={current.filmExploit}
+            {insuranceReady}
+            {swapOpen}
             onFilmExploitChange={(exploit) => current.setFilmExploit(exploit)}
             onSwapPlayer={(outId, inId) => void current.swapPlayer(outId, inId)}
             onMatchupsChange={(assignments) => current.setDefensiveMatchups(assignments)}
@@ -505,6 +531,7 @@
         onAbandon={() => void abandonRun(current)}
         onPurchasePerk={(kind, focus) => void current.purchasePerk(kind, focus)}
         onRerollPerks={() => void current.rerollPerks()}
+        onRerollDraftOffer={() => void current.rerollDraftOffer()}
         onFinish={() => {
           selectSection('home');
           void current.editDraft('finish-full-court-draft');

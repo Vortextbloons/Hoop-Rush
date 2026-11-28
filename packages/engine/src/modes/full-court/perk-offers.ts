@@ -38,5 +38,5 @@ export function drawFullCourtPerkOffers(runSeed: Seed, rerollIndex: number): Ful
   if (picks.length !== FULL_COURT_PERK_OFFER_SIZE) {
     throw new Error('Full Court perk pool cannot fill a four-perk offer');
   }
-  return picks as FullCourtPerkOffer;
+  return picks;
 }

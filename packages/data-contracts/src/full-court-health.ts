@@ -4,10 +4,18 @@ import { playerVersionIdSchema } from './season-identity.ts';
 
 export const FULL_COURT_HEALTH_VERSION = 'full-court-health-v1';
 
+export const fullCourtRecentLoadSchema = z.object({
+  day: z.number().int().nonnegative(),
+  loadBasisPoints: z.number().int().min(0).max(10_000),
+});
+export type FullCourtRecentLoad = z.infer<typeof fullCourtRecentLoadSchema>;
+
 export const fullCourtPlayerHealthSchema = z.object({
   loadBasisPoints: z.number().int().min(0).max(10_000),
   cumulativeLoadBasisPoints: z.number().int().min(1).max(10_000).optional(),
   availableFromDay: z.number().int().nonnegative().nullable(),
+  /** Compact per-game loads for the acute:chronic risk window. */
+  recentLoads: z.array(fullCourtRecentLoadSchema).max(40).optional(),
 });
 export type FullCourtPlayerHealth = z.infer<typeof fullCourtPlayerHealthSchema>;
 

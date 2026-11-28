@@ -38,6 +38,7 @@ import {
   type FullCourtReportKind,
   type FullCourtReportTarget,
   type FullCourtTactics,
+  type Seed,
 } from '@hoop-rush/data-contracts';
 import {
   buildFullCourtRegularSeason,
@@ -54,7 +55,7 @@ import {
   type FullCourtSeasonLock,
 } from '@hoop-rush/engine';
 import { errorMessageOf } from '#lib/errors.js';
-import { newRequestId, newSeasonId, seasonRootSeed } from '#lib/ids.js';
+import { newRequestId, newSeasonId, randomUUID, seasonRootSeed } from '#lib/ids.js';
 import { getPersistence, type Persistence } from '#lib/persistence.js';
 import { FULL_COURT_ACTIVE_RUN_KEY } from './full-court-active-run.js';
 import { loadFullCourtAssets } from './full-court-assets.js';
@@ -186,16 +187,17 @@ export class FullCourtController {
 
   #practiceRunCount = 0;
 
-  startDraft(variant: 'standard' = 'standard'): Promise<void> {
+  startDraft(variant: 'standard' = 'standard', runSeed: Seed = seasonRootSeed()): Promise<void> {
     return this.#act(async () => {
       if (this.#assets === null) return;
       const runId = idSchema.parse(newRequestId('full-court'));
+      await this.#repositories.profileRepository.initialize(randomUUID());
       await this.#repositories.profileRepository.bind(`full-court:${runId}`);
       await this.#submit({
         command: 'create-full-court-draft',
         commandId: newSeasonId('command'),
         runId,
-        runSeed: seasonRootSeed(),
+        runSeed,
         variant,
         catalog: this.#assets.catalogSource,
       });
@@ -543,6 +545,19 @@ export class FullCourtController {
       if (draft === null) return;
       await this.#submit({
         command: 'reroll-full-court-perk-offers',
+        commandId: newSeasonId('command'),
+        runId: draft.runId,
+        expectedRevision: draft.revision,
+      });
+    });
+  }
+
+  rerollDraftOffer(): Promise<void> {
+    return this.#act(async () => {
+      const draft = this.draft;
+      if (draft === null) return;
+      await this.#submit({
+        command: 'reroll-full-court-draft-offer',
         commandId: newSeasonId('command'),
         runId: draft.runId,
         expectedRevision: draft.revision,

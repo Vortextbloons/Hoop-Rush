@@ -9,8 +9,17 @@ import {
 } from '@hoop-rush/data-contracts';
 import { createEngineContext } from '../../sim/kernel.ts';
 import { checkFullCourtGameResult } from './game.ts';
-import { fullCourtTestInput, fullCourtTestRoster } from './game-test-support.ts';
-import { runFullCourtGameWithHealth, fullCourtAvailabilityForGame } from './health.ts';
+import {
+  fullCourtTestInput,
+  fullCourtTestPlayer,
+  fullCourtTestRoster,
+} from './game-test-support.ts';
+import {
+  fullCourtAvailabilityForGame,
+  fullCourtRecentLoadRiskMultiplier,
+  runFullCourtGameWithHealth,
+  workloadIntensityOf,
+} from './health.ts';
 import { buildFullCourtGameLineups, buildFullCourtGameLineupsFromFacts } from './report.ts';
 import { fullCourtScoreOutcome } from './score.ts';
 
@@ -134,6 +143,38 @@ test('repeated heavy minutes outlast acute fatigue and recover with rest', () =>
   expect(load(rested.health.home)).toBeLessThan(load(home));
 });
 
+test('usage weights the between-game load without changing the neutral rate', () => {
+  const low = fullCourtTestPlayer({ prefix: 'usage-low', index: 0, usageRate: 8 });
+  const neutral = fullCourtTestPlayer({ prefix: 'usage-neutral', index: 0, usageRate: 20 });
+  const high = fullCourtTestPlayer({ prefix: 'usage-high', index: 0, usageRate: 38 });
+  expect(workloadIntensityOf(neutral)).toBeCloseTo(1, 6);
+  expect(workloadIntensityOf(low)).toBeLessThan(1);
+  expect(workloadIntensityOf(high)).toBeGreaterThan(1);
+});
+
+test('recent load spikes raise risk while old loads leave the window', () => {
+  expect(fullCourtRecentLoadRiskMultiplier(undefined, 28)).toBe(1);
+  expect(fullCourtRecentLoadRiskMultiplier([], 28)).toBe(1);
+
+  const steady = [
+    { day: 1, loadBasisPoints: 5_000 },
+    { day: 8, loadBasisPoints: 5_000 },
+    { day: 15, loadBasisPoints: 5_000 },
+    { day: 22, loadBasisPoints: 5_000 },
+  ];
+  expect(fullCourtRecentLoadRiskMultiplier(steady, 28)).toBe(1);
+  // One early-season game is a short history, not a spike over a long baseline.
+  expect(fullCourtRecentLoadRiskMultiplier([{ day: 26, loadBasisPoints: 5_000 }], 28)).toBe(1);
+
+  const spiked = [...steady, { day: 26, loadBasisPoints: 5_000 }];
+  const multiplier = fullCourtRecentLoadRiskMultiplier(spiked, 28);
+  expect(multiplier).toBeGreaterThan(1);
+  expect(multiplier).toBeLessThanOrEqual(1.5);
+
+  // A load older than the 28-day window contributes nothing.
+  expect(fullCourtRecentLoadRiskMultiplier([{ day: 0, loadBasisPoints: 10_000 }], 40)).toBe(1);
+});
+
 test('a documented injury forces a forfeit until the calendar return day', () => {
   const [injured, ...reserves] = fullCourtTestRoster('short-health', 5);
   const awayRoster = fullCourtTestRoster('short-away', 5);
@@ -240,6 +281,7 @@ test('experimental injuries are opt-in and leave the completed game unchanged', 
   expect(baseline.injuries).toEqual([]);
   const enabled = runFullCourtGameWithHealth(game, 0, context, {
     injuryProfiles: injuryProfilesOf(homeRoster),
+    inGameInjuries: false,
     futureGameDays: { home: [2, 4, 6, 8, 10, 12] },
   });
   if (enabled.kind !== 'played') throw new Error('Expected a playable injury game');
@@ -256,6 +298,79 @@ test('experimental injuries are opt-in and leave the completed game unchanged', 
     expect(enabled.health.home.players[event.playerId]?.availableFromDay).toBe(3);
   }
   expect(fullCourtTeamHealthSchema.parse(enabled.health.home)).toEqual(enabled.health.home);
+});
+
+test('an in-game injury removes the player and records the exit', () => {
+  const homeRoster = fullCourtTestRoster('in-game-injury', 6);
+  const game = fullCourtTestInput({ seed: 'in-game-injury', homeRoster });
+  const outcome = runFullCourtGameWithHealth(game, 0, context, {
+    injuryProfiles: injuryProfilesOf(homeRoster),
+    futureGameDays: { home: [2, 4, 6] },
+  });
+  if (outcome.kind !== 'played') throw new Error('Expected a playable game');
+  const inGame = outcome.injuries.filter((event) => event.inGame === true);
+  expect(inGame.length).toBeGreaterThan(0);
+  for (const event of inGame) {
+    const line = outcome.result.home.players.find((player) => player.playerId === event.playerId);
+    expect(line).toMatchObject({ available: false, injuredInGame: true });
+    expect(line?.seconds ?? 0).toBeLessThanOrEqual(48 * 60);
+    expect(outcome.health.home.players[event.playerId]?.availableFromDay).toBe(
+      event.availableFromDay,
+    );
+    expect(event.availableFromDay).toBeGreaterThan(event.onsetDay);
+  }
+});
+
+test('insurance suppresses the drawn injury and reports the shielded side', () => {
+  const homeRoster = fullCourtTestRoster('injury-shield', 6);
+  const game = fullCourtTestInput({ seed: 'injury-shield', homeRoster });
+  const outcome = runFullCourtGameWithHealth(game, 0, context, {
+    injuryProfiles: injuryProfilesOf(homeRoster),
+    futureGameDays: { home: [2, 4, 6, 8, 10, 12] },
+    perkHealth: {
+      home: {
+        recoveryScale: 1,
+        workloadScale: 1,
+        recoveryDaysBonus: 0,
+        injuryShield: true,
+      },
+    },
+  });
+  if (outcome.kind !== 'played') throw new Error('Expected a playable injury game');
+  expect(outcome.injuries).toEqual([]);
+  expect(outcome.shieldedSides).toEqual(['home']);
+  for (const player of homeRoster) {
+    expect(outcome.health.home.players[player.playerId]?.availableFromDay ?? null).toBeNull();
+  }
+});
+
+test('sports science recovers more load between games', () => {
+  const homeRoster = fullCourtTestRoster('perk-recovery', 6);
+  const game = fullCourtTestInput({ seed: 'perk-recovery', homeRoster });
+  const opener = runFullCourtGameWithHealth(game, 0, context);
+  if (opener.kind !== 'played') throw new Error('Expected a playable opener');
+  const normal = runFullCourtGameWithHealth(game, 4, context, {
+    health: { home: opener.health.home },
+  });
+  const boosted = runFullCourtGameWithHealth(game, 4, context, {
+    health: { home: opener.health.home },
+    perkHealth: {
+      home: {
+        recoveryScale: 1.5,
+        workloadScale: 0.8,
+        recoveryDaysBonus: 0,
+        injuryShield: false,
+      },
+    },
+  });
+  if (normal.kind !== 'played' || boosted.kind !== 'played') {
+    throw new Error('Expected two playable games');
+  }
+  for (const player of homeRoster) {
+    expect(boosted.health.home.players[player.playerId]?.loadBasisPoints ?? 0).toBeLessThanOrEqual(
+      normal.health.home.players[player.playerId]?.loadBasisPoints ?? 0,
+    );
+  }
 });
 
 test('injury draws cover both teams and persist on each side', () => {

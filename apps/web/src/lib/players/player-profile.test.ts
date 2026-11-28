@@ -435,6 +435,28 @@ describe('player profile traits', () => {
     expect(defaultSlotForPositions(['PG', 'SG'])).toBe('PG');
   });
 
+  it('uses size to separate tall forwards from centers and wings', () => {
+    expect(defaultSlotForPositions(['C', 'PF', 'SF'], 84)).toBe('C');
+    expect(defaultSlotForPositions(['C', 'PF', 'SF'], 80)).toBe('C');
+    expect(defaultSlotForPositions(['PF', 'SF'], 81)).toBe('SF');
+    expect(defaultSlotForPositions(['PF', 'PG', 'SF', 'SG'], 83)).toBe('PF');
+    expect(defaultSlotForPositions(['PF', 'PG', 'SF', 'SG'], 79)).toBe('SF');
+    expect(defaultSlotForPositions(['SG', 'SF'], 78)).toBe('SG');
+    expect(defaultSlotForPositions(['PG', 'SG'], 81)).toBe('PG');
+  });
+
+  it('names a shooting wing, not a shooting big, for a wing with unlimited range', () => {
+    const view = profileOf(
+      {
+        ratings: ratings({ threePoint: 92 }),
+        tendencies: tendencies({ threePointRate: 48 }),
+      },
+      [...samples, ...cohort(60, 'SF')],
+      { positions: ['SF'], slot: 'SF' },
+    );
+    expect(view.archetype).toBe('Shooting wing');
+  });
+
   it('names a 3-and-D big for a center with rim protection and floor spacing', () => {
     const view = profileOf(
       {

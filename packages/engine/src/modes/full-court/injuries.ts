@@ -54,6 +54,11 @@ export interface FullCourtInjuryEvent {
   readonly availableFromDay: number;
   /** True when the supplied future calendar could not cover every missed game. */
   readonly projected: boolean;
+  /** True when the player left the completed game with the injury. */
+  readonly inGame?: boolean;
+  /** Zero-based period when the in-game injury occurred. */
+  readonly period?: number;
+  readonly clockSeconds?: number;
 }
 
 /** One player's completed-game exposure, kept free of narrative detail. */
@@ -76,6 +81,10 @@ export interface FullCourtInjuryDrawInput {
   /** Team fixture days strictly after `dayOffset`. */
   readonly futureDays?: readonly number[] | undefined;
   readonly context: EngineContext;
+  /** Scale the postgame draw; in-game injuries take the other share. */
+  readonly rateScale?: number;
+  /** Players already removed by an in-game injury. */
+  readonly excludePlayerIds?: readonly string[];
 }
 
 export interface FullCourtInjuryReturnProjection {
@@ -174,7 +183,7 @@ function returnSpacingDays(dayOffset: number, futureDays: readonly number[]): nu
   return spacing;
 }
 
-function sampleGamesMissed(
+export function sampleGamesMissed(
   rng: Rng,
   durationCounts: readonly [number, number, number, number],
 ): number {
@@ -204,8 +213,11 @@ export function drawFullCourtInjuries(
   }
   const futureDays = input.futureDays ?? [];
   validateFullCourtFutureDays(futureDays, input.dayOffset);
+  const rateScale = input.rateScale ?? 1;
+  const excluded = new Set(input.excludePlayerIds ?? []);
   const events: FullCourtInjuryEvent[] = [];
   for (const participant of input.participants) {
+    if (excluded.has(participant.playerId)) continue;
     if (!participant.available || participant.seconds <= 0) continue;
     const playerVersionId = participant.playerVersionId;
     // A version id is the profile key; without one there is no supported prior.
@@ -220,7 +232,8 @@ export function drawFullCourtInjuries(
       1,
       (profile.episodesPer10kAppearances / APPEARANCES_PER_RATE) *
         fullCourtInjuryExposureFactor(participant.seconds, participant.historicalMpg) *
-        (participant.workloadRiskMultiplier ?? 1),
+        (participant.workloadRiskMultiplier ?? 1) *
+        rateScale,
     );
     if (probability <= 0) continue;
     const rng = input.context.rngFactory(

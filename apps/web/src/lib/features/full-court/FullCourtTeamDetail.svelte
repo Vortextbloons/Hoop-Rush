@@ -55,7 +55,7 @@
   let statValues = $state<'game' | 'totals'>('game');
   let scoutPlayerId = $state<string | null>(null);
 
-  const canScout = $derived(isUserTeam && draft !== null && index !== null);
+  const canOpenProfile = $derived(isUserTeam && draft !== null && index !== null);
 
   // The sheet portals to the body, so the dialog that owns this panel treats
   // that as an outside click and closes itself. Tell the parent while it is up.
@@ -173,16 +173,24 @@
     statCellClass="font-mono"
     rowKey={(row) => row.playerId}
     caption={`${team.displayName} player season stats`}
+    onrowselected={canOpenProfile
+      ? (row) => {
+          scoutPlayerId = row.playerId;
+        }
+      : null}
     stickyIdentity
   >
     {#snippet identity(row)}
-      {#if canScout}
+      {#if canOpenProfile}
         <button
           type="button"
           class="ui-stats-player min-h-10 border-0 bg-transparent p-0 text-left outline-none hover:text-accent focus-visible:ring-2 focus-visible:ring-ring"
           aria-haspopup="dialog"
-          aria-label={`View ${row.displayName} scouting report`}
-          onclick={() => (scoutPlayerId = row.playerId)}
+          aria-label={`View ${row.displayName} player profile`}
+          onclick={(event) => {
+            event.stopPropagation();
+            scoutPlayerId = row.playerId;
+          }}
         >
           <FullCourtPortrait player={row} {art} size="sm" />
           <span class="ui-stats-player-text">
@@ -204,7 +212,7 @@
   </PlayerStatsSection>
 </div>
 
-{#if canScout && draft !== null && index !== null}
+{#if canOpenProfile && draft !== null && index !== null}
   <FullCourtPlayerScoutSheet
     {draft}
     {index}

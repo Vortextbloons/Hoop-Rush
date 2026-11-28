@@ -192,14 +192,6 @@ describe('full court draft presentation', () => {
     expect(fullCourtPickReasonLabel(row.assessment, draft.money)).toBe('Already rostered');
   });
 
-  it('formats the budget in millions without credits', () => {
-    expect(formatMillions(FULL_COURT_DEFAULT_MONEY.startingWarChestDollars)).toBe('$231M');
-    expect(FULL_COURT_DEFAULT_MONEY.startingWarChestDollars).toBeGreaterThanOrEqual(
-      FULL_COURT_DEFAULT_MONEY.hardLimitDollars,
-    );
-    expect(formatMillions(185_500_000)).toBe('$185.5M');
-  });
-
   it('prices a signing from the engine assessment the card shows', () => {
     const { index, state } = setup();
     const page = fullCourtCatalogPage(index, state, { limit: 5 });

@@ -86,8 +86,11 @@ export function drawFullCourtRoundOffer(input: {
     'runSeed' | 'picks' | 'money' | 'spending' | 'stage' | 'pool' | 'reports'
   >;
   readonly round: number;
+  /** Second Opinion redraws; zero keeps the original board. */
+  readonly reroll?: number;
 }): FullCourtRoundOffer | undefined {
   if (input.state.stage !== 'drafting') return undefined;
+  const reroll = input.reroll ?? 0;
   const extraBoard = input.state.reports?.some((report) => report.kind === 'extra-board') === true;
   const assessState = input.state as FullCourtDraftState;
   const excluded = new Set(input.state.picks.map((pick) => pick.player.playerId));
@@ -101,7 +104,7 @@ export function drawFullCourtRoundOffer(input: {
       havocInstanceSeed(
         input.state.runSeed,
         OFFER_SEED_PURPOSE,
-        `r${String(input.round)}-a${String(attempt)}-recipe`,
+        `r${String(input.round)}-x${String(reroll)}-a${String(attempt)}-recipe`,
       ),
       extraBoard,
     );
@@ -110,7 +113,7 @@ export function drawFullCourtRoundOffer(input: {
       const seed = havocInstanceSeed(
         input.state.runSeed,
         OFFER_SEED_PURPOSE,
-        `r${String(input.round)}-a${String(attempt)}-${rule.bucket}-${String(slot)}`,
+        `r${String(input.round)}-x${String(reroll)}-a${String(attempt)}-${rule.bucket}-${String(slot)}`,
       );
       const player = drawBucketPlayer({
         candidates,
@@ -131,7 +134,7 @@ export function drawFullCourtRoundOffer(input: {
         havocInstanceSeed(
           input.state.runSeed,
           OFFER_SEED_PURPOSE,
-          `r${String(input.round)}-a${String(attempt)}-shuffle`,
+          `r${String(input.round)}-x${String(reroll)}-a${String(attempt)}-shuffle`,
         ),
       ),
     );

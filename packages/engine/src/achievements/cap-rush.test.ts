@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'bun:test';
-import type { CapRushReport } from '@hoop-rush/data-contracts';
 import {
   capRushAchievementFactsFromReport,
   evaluateCapRushAchievements,
@@ -473,11 +472,5 @@ describe('capRushAchievementFactsFromReport', () => {
   it('reports no purchased spins when the report has none', () => {
     const report = { ...reportSource(), spin: null, additionalSpins: undefined };
     expect(capRushAchievementFactsFromReport(report, []).purchasedSpins).toBe(0);
-  });
-
-  it('accepts a real CapRushReport type', () => {
-    const acceptsReport = (report: CapRushReport): CapRushAchievementFacts =>
-      capRushAchievementFactsFromReport(report, []);
-    expect(typeof acceptsReport).toBe('function');
   });
 });

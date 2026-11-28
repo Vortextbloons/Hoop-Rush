@@ -26,6 +26,8 @@ export function fullCourtSubstitutionReasonLabel(
   switch (reason) {
     case 'foul-out':
       return 'foul out';
+    case 'injury':
+      return 'injury';
     case 'fatigue':
       return 'fatigue';
     case 'minute-target':

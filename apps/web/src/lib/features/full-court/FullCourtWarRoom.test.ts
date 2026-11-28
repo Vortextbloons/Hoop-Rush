@@ -101,8 +101,20 @@ function buy(
   target: FullCourtReportTarget,
   label: string,
 ): FullCourtDraftState {
+  // New runs gate purchases on the seeded offer; tests stage the target into it.
+  const offers =
+    state.perkOffers === undefined
+      ? undefined
+      : [target.kind, ...state.perkOffers.filter((kind) => kind !== target.kind)].slice(0, 4);
+  const offered =
+    offers === undefined
+      ? state
+      : fullCourtDraftStateSchema.parse({
+          ...state,
+          perkOffers: offers,
+        });
   return applyFullCourtCommand(
-    state,
+    offered,
     {
       command: 'purchase-full-court-report',
       commandId: commandIdSchema.parse(`cmd-war-${label}`),
@@ -120,6 +132,7 @@ function renderWarRoom(input: {
   practiceOpen?: boolean;
   practice?: ReturnType<typeof simulateFullCourtTrainingCamp> | null;
   matchupContext?: FullCourtMatchupEditorContext | null;
+  filmCreditAvailable?: boolean;
 }): string {
   return render(FullCourtWarRoom, {
     props: {
@@ -129,6 +142,7 @@ function renderWarRoom(input: {
       practiceOpen: input.practiceOpen ?? false,
       practice: input.practice ?? null,
       matchupContext: input.matchupContext ?? null,
+      filmCreditAvailable: input.filmCreditAvailable ?? false,
       onRunPractice: () => undefined,
     },
   }).body;
@@ -241,5 +255,15 @@ describe('FullCourtWarRoom', () => {
     const withMatchups = renderWarRoom({ draft, season, matchupContext });
     expect(withMatchups).toContain('aria-label="Full Court defensive matchups"');
     expect(withMatchups).toContain('Defensive matchups');
+  });
+
+  test('renders the Film Room and Front Office panels with credit state', () => {
+    const { index, draft, season } = setup();
+    const purchased = buy(index, draft, { kind: 'opponent-film' }, 'film-panel');
+    const body = renderWarRoom({ draft: purchased, season, filmCreditAvailable: true });
+    expect(body).toContain('aria-label="Full Court War Room film room"');
+    expect(body).toContain('aria-label="Full Court War Room front office"');
+    expect(body).toContain('Credit ready');
+    expect(body).toContain('Front Office');
   });
 });

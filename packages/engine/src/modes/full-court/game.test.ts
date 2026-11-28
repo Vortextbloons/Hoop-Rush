@@ -302,6 +302,21 @@ describe('full court game accounting', () => {
       againstPlayerId: player?.playerId,
       side: 1,
     });
+    let homeScore = 0;
+    let awayScore = 0;
+    const largestDeficit = { home: 0, away: 0 };
+    for (const event of tape) {
+      if (event.kind === 'trip') {
+        homeScore = event.homeScore;
+        awayScore = event.awayScore;
+      } else if (event.kind === 'technical' && event.made) {
+        if (event.side === 0) homeScore += 1;
+        else awayScore += 1;
+      }
+      largestDeficit.home = Math.max(largestDeficit.home, awayScore - homeScore);
+      largestDeficit.away = Math.max(largestDeficit.away, homeScore - awayScore);
+    }
+    expect(result.largestDeficit).toEqual(largestDeficit);
     expect(checkFullCourtGameResult(result)).toEqual([]);
   });
 });
@@ -465,7 +480,7 @@ describe('full court determinism and recording', () => {
 
   it('derives independent named seed streams from the game seed', () => {
     const seed = fullCourtTestSeed('streams');
-    const streams = ['possession', 'tip', 'technical'] as const;
+    const streams = ['possession', 'tip', 'technical', 'injury'] as const;
     const derived = streams.map((stream) => fullCourtStreamSeed(seed, stream));
     expect(new Set(derived).size).toBe(streams.length);
     expect(derived).toHaveLength(streams.length);
@@ -786,6 +801,7 @@ describe('rotation allocation arithmetic', () => {
   });
 });
 
-const GOLDEN_FULL_COURT_HASH = 2570531333;
-const GOLDEN_FULL_COURT_HOME_POINTS = 100;
-const GOLDEN_FULL_COURT_HOME_SECONDS = [2118, 2100, 1984, 1292, 1568, 1172, 1708, 1031, 1427];
+// Re-pinned with the 2026-11-28 fatigue curve; the digest covers the same fixture.
+const GOLDEN_FULL_COURT_HASH = 476644250;
+const GOLDEN_FULL_COURT_HOME_POINTS = 107;
+const GOLDEN_FULL_COURT_HOME_SECONDS = [1868, 1957, 1407, 1941, 1214, 1125, 1755, 1608, 1525];

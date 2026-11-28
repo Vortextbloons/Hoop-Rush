@@ -6,7 +6,6 @@ import type {
 } from '@hoop-rush/data-contracts';
 import {
   FULL_COURT_DEFAULT_MONEY,
-  FULL_COURT_MAX_REPORTS,
   FULL_COURT_MAX_PERKS,
   commandIdSchema,
   fullCourtDraftStateSchema,
@@ -118,28 +117,6 @@ const PURCHASE_TEST_OFFER: FullCourtReportTarget['kind'][] = [
 ];
 
 describe('full court report purchases', () => {
-  it('preserves the legacy report limit without charging the War Chest', () => {
-    const setup = fullCourtTestSetup();
-    const confirmed = finish(
-      setup,
-      sixPickState(setup, { ...FULL_COURT_DEFAULT_MONEY, startingWarChestDollars: 500_000_000 }),
-    );
-    const { perkOffers: _offers, perkRerollsUsed: _rerolls, ...legacy } = confirmed;
-    let state = fullCourtDraftStateSchema.parse(legacy);
-    for (let game = 1; game <= FULL_COURT_MAX_REPORTS; game++) {
-      const purchase = buy(setup, state, {
-        kind: 'opponent-film',
-        gameId: `fixture-${String(game)}`,
-        opponentTeamId: 'celtics',
-      });
-      expect(purchase.result.status).toBe('accepted');
-      state = purchase.state;
-    }
-    const overLimit = buy(setup, state, { kind: 'lineup-fit' });
-    expect(overLimit.result.rejection?.code).toBe('report-unavailable');
-    expect(overLimit.state).toEqual(state);
-  });
-
   it('publishes one price and one access scope per report kind', () => {
     expect(fullCourtReportPriceDollars('player-scouting')).toBe(5_000_000);
     expect(fullCourtReportPriceDollars('lineup-fit')).toBe(10_000_000);
@@ -486,7 +463,7 @@ describe('full court report purchases', () => {
     }[] = [
       {
         target: { kind: 'lineup-fit' },
-        message: 'Run perks close before the first regular-season game.',
+        message: 'Roster fit closes before the first regular-season game.',
       },
       {
         target: { kind: 'opponent-film' },
@@ -536,5 +513,255 @@ describe('full court report purchases', () => {
     expect(stale?.status).toBe('rejected');
     expect(stale?.rejection?.code).toBe('report-unavailable');
     expect(stale?.stateDigest).toBe(fullCourtStateDigest(confirmed));
+  });
+});
+
+function withOffers(
+  state: FullCourtDraftState,
+  kinds: FullCourtReportTarget['kind'][],
+): FullCourtDraftState {
+  return fullCourtDraftStateSchema.parse({ ...state, perkOffers: kinds });
+}
+
+function reroll(setup: FullCourtTestSetup, state: FullCourtDraftState) {
+  return applyFullCourtCommand(
+    state,
+    {
+      command: 'reroll-full-court-perk-offers',
+      commandId: commandId(`cmd-reroll-${String(state.revision)}`, state.revision),
+      runId: state.runId,
+      expectedRevision: state.revision,
+    },
+    { index: setup.index },
+  );
+}
+
+function rerollBoard(setup: FullCourtTestSetup, state: FullCourtDraftState) {
+  return applyFullCourtCommand(
+    state,
+    {
+      command: 'reroll-full-court-draft-offer',
+      commandId: commandId(`cmd-board-reroll-${String(state.revision)}`, state.revision),
+      runId: state.runId,
+      expectedRevision: state.revision,
+    },
+    { index: setup.index },
+  );
+}
+
+describe('full court run perks', () => {
+  it('seeds one deterministic four-perk offer per run', () => {
+    const setup = fullCourtTestSetup();
+    expect(setup.state.perkOffers).toHaveLength(4);
+    const again = createFullCourtDraftState(setup.createCommand, setup.index);
+    expect(again.perkOffers).toEqual(setup.state.perkOffers);
+    expect(new Set(setup.state.perkOffers).size).toBe(4);
+  });
+
+  it('limits a run to two purchased perks', () => {
+    const setup = fullCourtTestSetup();
+    const state = withOffers(setup.state, [
+      'player-scouting',
+      'extra-board',
+      'second-opinion',
+      'lineup-fit',
+    ]);
+    const first = buy(setup, state, { kind: 'player-scouting' }, 'cmd-perk-1');
+    expect(first.result.status).toBe('accepted');
+    const second = buy(setup, first.state, { kind: 'extra-board' }, 'cmd-perk-2');
+    expect(second.result.status).toBe('accepted');
+    const third = buy(setup, second.state, { kind: 'lineup-fit' }, 'cmd-perk-3');
+    expect(third.result.status).toBe('rejected');
+    expect(third.result.rejection?.code).toBe('perk-limit');
+  });
+
+  it('rejects a perk that is not in the offer', () => {
+    const setup = fullCourtTestSetup();
+    const state = withOffers(setup.state, [
+      'player-scouting',
+      'extra-board',
+      'second-opinion',
+      'lineup-fit',
+    ]);
+    const outcome = buy(setup, state, { kind: 'insurance-policy' }, 'cmd-perk-offer');
+    expect(outcome.result.status).toBe('rejected');
+    expect(outcome.result.rejection?.code).toBe('perk-not-offered');
+  });
+
+  it('draws ten cards after Extra Board and keeps the offer seeded', () => {
+    const setup = fullCourtTestSetup();
+    const state = withOffers(setup.state, [
+      'extra-board',
+      'player-scouting',
+      'second-opinion',
+      'lineup-fit',
+    ]);
+    expect(state.offer?.cards).toHaveLength(8);
+    const outcome = buy(setup, state, { kind: 'extra-board' }, 'cmd-extra-board');
+    expect(outcome.result.status).toBe('accepted');
+    expect(outcome.state.offer?.cards).toHaveLength(10);
+  });
+
+  it('requires Second Opinion before rerolling the draft board', () => {
+    const setup = fullCourtTestSetup();
+    const state = withOffers(setup.state, [
+      'second-opinion',
+      'player-scouting',
+      'extra-board',
+      'lineup-fit',
+    ]);
+    const outcome = rerollBoard(setup, state);
+    expect(outcome.result.status).toBe('rejected');
+    expect(outcome.result.rejection?.message).toBe('Second Opinion was not purchased for this run');
+  });
+
+  it('redraws the draft board three times with Second Opinion', () => {
+    const setup = fullCourtTestSetup();
+    const state = withOffers(setup.state, [
+      'second-opinion',
+      'player-scouting',
+      'extra-board',
+      'lineup-fit',
+    ]);
+    const bought = buy(setup, state, { kind: 'second-opinion' }, 'cmd-second-board');
+    expect(bought.result.status).toBe('accepted');
+    const before = bought.state.offer;
+    let current = bought.state;
+    for (let use = 1; use <= 3; use += 1) {
+      const outcome = rerollBoard(setup, current);
+      expect(outcome.result.status).toBe('accepted');
+      expect(outcome.state.boardRerollsUsed).toBe(use);
+      expect(outcome.state.offer?.cards[0]?.player.playerVersionId).not.toBe(
+        current.offer?.cards[0]?.player.playerVersionId,
+      );
+      current = outcome.state;
+    }
+    expect(current.offer).not.toEqual(before);
+    const exhausted = rerollBoard(setup, current);
+    expect(exhausted.result.status).toBe('rejected');
+    expect(exhausted.result.rejection?.code).toBe('perk-limit');
+  });
+
+  it('gives the first perk reroll free and charges the next', () => {
+    const setup = fullCourtTestSetup();
+    const state = withOffers(setup.state, [
+      'second-opinion',
+      'player-scouting',
+      'extra-board',
+      'lineup-fit',
+    ]);
+    const bought = buy(setup, state, { kind: 'second-opinion' }, 'cmd-second-opinion');
+    expect(bought.result.status).toBe('accepted');
+    const before = fullCourtWarChestDollars(bought.state);
+    const firstReroll = reroll(setup, bought.state);
+    expect(firstReroll.result.status).toBe('accepted');
+    expect(fullCourtWarChestDollars(firstReroll.state)).toBe(before);
+    expect(firstReroll.state.perkOffers).not.toEqual(bought.state.perkOffers);
+    const secondReroll = reroll(setup, firstReroll.state);
+    expect(secondReroll.result.status).toBe('accepted');
+    expect(fullCourtWarChestDollars(secondReroll.state)).toBe(before - 2_000_000);
+  });
+
+  it('stores the chosen training camp focus', () => {
+    const setup = fullCourtTestSetup();
+    const state = withOffers(setup.state, [
+      'training-camp',
+      'player-scouting',
+      'extra-board',
+      'lineup-fit',
+    ]);
+    const outcome = buy(
+      setup,
+      state,
+      { kind: 'training-camp', focus: 'chemistry' },
+      'cmd-camp-focus',
+    );
+    expect(outcome.result.status).toBe('accepted');
+    expect(outcome.state.reports?.[0]?.focus).toBe('chemistry');
+  });
+
+  it('allows one Front Office swap after the roster is confirmed', () => {
+    const setup = fullCourtTestSetup();
+    const offers: FullCourtReportTarget['kind'][] = [
+      'lineup-fit',
+      'player-scouting',
+      'training-camp',
+      'sports-science',
+    ];
+    let state = withOffers(sixPickState(setup), offers);
+    const poolPlayers = (state.pool?.playerVersionIds ?? [])
+      .map((versionId) => setup.index.byVersionId.get(versionId))
+      .filter(
+        (player): player is NonNullable<typeof player> =>
+          player !== undefined &&
+          !state.picks.some((pick) => pick.player.playerId === player.playerId),
+      );
+    const expensive = [...poolPlayers].sort(
+      (left, right) => fullCourtSalaryDollarsOf(right) - fullCourtSalaryDollarsOf(left),
+    )[0];
+    if (expensive === undefined) throw new Error('missing expensive player');
+    const withExpensive = applyFullCourtCommand(
+      state,
+      {
+        command: 'pick-full-court-player',
+        commandId: commandId('cmd-front-office-pick', state.revision),
+        runId: state.runId,
+        expectedRevision: state.revision,
+        playerVersionId: expensive.playerVersionId,
+      },
+      { index: setup.index },
+    );
+    expect(withExpensive.result.status).toBe('accepted');
+    state = withExpensive.state;
+    const bought = buy(setup, state, { kind: 'lineup-fit' }, 'cmd-front-office');
+    expect(bought.result.status).toBe('accepted');
+    state = finish(setup, bought.state);
+    const outgoing = state.picks[state.picks.length - 1];
+    if (outgoing === undefined) throw new Error('missing outgoing pick');
+    const incoming = setup.index.catalog.candidates.find(
+      (player) =>
+        !state.picks.some((pick) => pick.player.playerId === player.playerId) &&
+        fullCourtSalaryDollarsOf(player) <= outgoing.salaryDollars,
+    );
+    if (incoming === undefined) throw new Error('missing incoming player');
+    const swap = applyFullCourtCommand(
+      state,
+      {
+        command: 'swap-full-court-player',
+        commandId: commandId('cmd-front-office-swap', state.revision),
+        runId: state.runId,
+        expectedRevision: state.revision,
+        outPlayerVersionId: outgoing.player.playerVersionId,
+        inPlayerVersionId: incoming.playerVersionId,
+      },
+      { index: setup.index },
+    );
+    expect(swap.result.status).toBe('accepted');
+    expect(swap.state.frontOfficeSwapUsed).toBe(true);
+    expect(
+      swap.state.picks.some((pick) => pick.player.playerVersionId === incoming.playerVersionId),
+    ).toBe(true);
+    expect(
+      swap.state.spending.some((entry) => entry.playerVersionId === incoming.playerVersionId),
+    ).toBe(true);
+    expect(
+      swap.state.spending.some(
+        (entry) => entry.playerVersionId === outgoing.player.playerVersionId,
+      ),
+    ).toBe(false);
+    const again = applyFullCourtCommand(
+      swap.state,
+      {
+        command: 'swap-full-court-player',
+        commandId: commandId('cmd-front-office-again', swap.state.revision),
+        runId: swap.state.runId,
+        expectedRevision: swap.state.revision,
+        outPlayerVersionId: swap.state.picks[0]?.player.playerVersionId ?? '',
+        inPlayerVersionId: incoming.playerVersionId,
+      },
+      { index: setup.index },
+    );
+    expect(again.result.status).toBe('rejected');
+    expect(again.result.rejection?.code).toBe('swap-unavailable');
   });
 });

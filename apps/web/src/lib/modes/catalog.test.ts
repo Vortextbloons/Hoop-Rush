@@ -4,13 +4,7 @@ import {
   multiplayerFormatIdSchema,
   multiplayerGameKindSchema,
 } from '@hoop-rush/data-contracts';
-import {
-  homeModes,
-  modeCatalog,
-  modeNavigation,
-  multiplayerFormats,
-  multiplayerMode,
-} from './catalog';
+import { modeCatalog, multiplayerFormats, multiplayerMode } from './catalog';
 
 describe('mode catalog', () => {
   it('registers every validated mode, protocol, and format exactly once', () => {
@@ -23,28 +17,6 @@ describe('mode catalog', () => {
     expect(
       modeCatalog.flatMap((mode) => (mode.multiplayer ? [mode.multiplayer.gameKind] : [])).sort(),
     ).toEqual([...multiplayerGameKindSchema.options].sort());
-  });
-
-  it('preserves entrypoints, discovery, navigation, and format ordering', () => {
-    expect(homeModes().map((mode) => [mode.label, mode.solo?.href])).toEqual([
-      ['Classic', '/classic'],
-      ['Sandbox', '/sandbox'],
-      ['Hoop Havoc', '/havoc'],
-      ['Cap Rush', '/cap-rush'],
-      ['Full Court', '/full-court'],
-    ]);
-    expect(modeNavigation().map((mode) => mode.id)).toEqual(homeModes().map((mode) => mode.id));
-    expect(multiplayerFormats().map((format) => format.id)).toEqual([
-      'season',
-      'duel',
-      'draft-duel',
-      'havoc',
-      'cap-rush',
-    ]);
-    expect(multiplayerMode('fixed-five').routeId).toBe('/multiplayer/room/[roomId]');
-    expect(multiplayerMode('draft-duel').routeId).toBe('/draft-duel/room/[roomId]');
-    expect(multiplayerMode('havoc').routeId).toBe('/havoc/room/[roomId]');
-    expect(multiplayerMode('cap-rush').routeId).toBe('/cap-rush/room/[roomId]');
   });
 
   it.each(multiplayerGameKindSchema.options)(

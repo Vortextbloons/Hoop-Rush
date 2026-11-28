@@ -16,6 +16,7 @@
     footClass = '',
     rowClass = null,
     rowAttributes = null,
+    onrowselected = null,
     playerCellClass = '',
     statCellClass = '',
     headCellClass = '',
@@ -38,6 +39,7 @@
     footClass?: string;
     rowClass?: ((row: Row, index: number) => string) | null;
     rowAttributes?: ((row: Row, index: number) => Record<string, string>) | null;
+    onrowselected?: ((row: Row, index: number) => void) | null;
     playerCellClass?: string;
     statCellClass?: string;
     headCellClass?: string;
@@ -76,7 +78,12 @@
   <tbody class={bodyClass}>
     {#each rows as row, index (rowKey(row, index))}
       {@const attrs = rowAttributes === null ? {} : rowAttributes(row, index)}
-      <tr class={rowClass?.(row, index) ?? ''} {...attrs}>
+      <tr
+        class={rowClass?.(row, index) ?? ''}
+        {...attrs}
+        data-selectable={onrowselected === null ? undefined : 'true'}
+        onclick={onrowselected === null ? undefined : () => onrowselected(row, index)}
+      >
         <th scope="row" data-align="start" class={playerCellClass}>{@render identity(row)}</th>
         {#each columns as column (column.key)}
           <td

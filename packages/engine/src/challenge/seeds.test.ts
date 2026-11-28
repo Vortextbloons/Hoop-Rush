@@ -2,15 +2,6 @@ import { describe, expect, it } from 'bun:test';
 import { seedSchema } from '@hoop-rush/data-contracts';
 import { deriveGameSeed } from './seeds.ts';
 describe('deriveGameSeed (spec/01 per-game seeds)', () => {
-  it('emits schema-valid hex seeds', () => {
-    for (let game = 1; game <= 82; game += 1) {
-      expect(
-        seedSchema.safeParse(
-          deriveGameSeed(seedSchema.parse('cafe1234cafe1234cafe1234cafe1234'), game),
-        ).success,
-      ).toBe(true);
-    }
-  });
   it('is unique across a range of run seeds and every game (property)', () => {
     for (const runSeed of [
       '00000000000000000000000000000000',

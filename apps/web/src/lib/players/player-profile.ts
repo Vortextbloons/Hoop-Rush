@@ -366,31 +366,42 @@ const STRENGTH_RULES: readonly TraitRule[] = [
     label: 'Perimeter pickpocket',
     phrase: 'steals',
     signal: { ratings: ['steal'], tendencies: ['stealAttemptRate'] },
-    test: (c) => c.rating('steal') >= 0.85 && c.tendency('stealAttemptRate') >= 0.65,
+    test: (c) =>
+      c.rating('steal') >= 0.85 && c.tendency('stealAttemptRate') >= 0.65 && c.ratings.steal >= 72,
   },
   {
     label: 'Table-setting passer',
     phrase: 'passing',
     signal: { ratings: ['passing'] },
-    test: (c) => c.rating('passing') >= 0.85 && c.tendency('passRate') >= 0.55,
+    test: (c) =>
+      c.rating('passing') >= 0.85 && c.tendency('passRate') >= 0.55 && c.ratings.passing >= 75,
   },
   {
     label: 'Perimeter stopper',
     phrase: 'perimeter defense',
     signal: { ratings: ['perimeterDefense'] },
-    test: (c) => c.rating('perimeterDefense') >= 0.85 && c.rating('defensiveIq') >= 0.6,
+    test: (c) =>
+      c.rating('perimeterDefense') >= 0.85 &&
+      c.rating('defensiveIq') >= 0.6 &&
+      c.ratings.perimeterDefense >= 70,
   },
   {
     label: 'Rim protector',
     phrase: 'rim protection',
     signal: { ratings: ['block', 'interiorDefense'] },
-    test: (c) => c.rating('block') >= 0.85 && c.rating('interiorDefense') >= 0.75,
+    test: (c) =>
+      c.rating('block') >= 0.85 &&
+      c.rating('interiorDefense') >= 0.75 &&
+      c.ratings.block >= 70 &&
+      c.ratings.interiorDefense >= 72,
   },
   {
     label: 'Owns the glass',
     phrase: 'rebounding',
     signal: { ratings: ['defensiveRebound', 'offensiveRebound'] },
-    test: (c) => c.rating('defensiveRebound') >= 0.9 || c.rating('offensiveRebound') >= 0.9,
+    test: (c) =>
+      (c.rating('defensiveRebound') >= 0.9 || c.rating('offensiveRebound') >= 0.9) &&
+      (c.ratings.defensiveRebound >= 85 || c.ratings.offensiveRebound >= 80),
   },
   {
     label: 'Unlimited range',
@@ -405,61 +416,86 @@ const STRENGTH_RULES: readonly TraitRule[] = [
     label: 'High-volume shooter',
     phrase: 'three-point volume',
     signal: { ratings: ['threePoint'], tendencies: ['threePointRate'] },
-    test: (c) => c.rating('threePoint') >= 0.85 && c.tendency('threePointRate') >= 0.6,
+    test: (c) =>
+      c.rating('threePoint') >= 0.85 &&
+      c.tendency('threePointRate') >= 0.6 &&
+      c.ratings.threePoint >= 70,
   },
   {
     label: 'Floor spacer',
     phrase: 'off-ball shooting',
     signal: { ratings: ['threePoint'], tendencies: ['threePointRate'] },
-    test: (c) => c.rating('threePoint') >= 0.7 && c.tendency('threePointRate') >= 0.45,
+    test: (c) =>
+      c.rating('threePoint') >= 0.7 &&
+      c.tendency('threePointRate') >= 0.45 &&
+      c.ratings.threePoint >= 63,
   },
   {
     label: 'Post scorer',
     phrase: 'post scoring',
     signal: { tendencies: ['postUpRate'], ratings: ['insideScoring'] },
-    test: (c) => c.tendency('postUpRate') >= 0.85 && c.rating('insideScoring') >= 0.85,
+    test: (c) =>
+      c.tendency('postUpRate') >= 0.85 &&
+      c.rating('insideScoring') >= 0.85 &&
+      c.tendencies.postUpRate >= 7 &&
+      c.ratings.insideScoring >= 70,
   },
   {
     label: 'Rim finisher',
     phrase: 'finishing inside',
     signal: { ratings: ['insideScoring'], tendencies: ['rimFrequency'] },
-    test: (c) => c.rating('insideScoring') >= 0.85 && c.tendency('rimFrequency') >= 0.5,
+    test: (c) =>
+      c.rating('insideScoring') >= 0.85 &&
+      c.tendency('rimFrequency') >= 0.5 &&
+      c.ratings.insideScoring >= 75,
   },
   {
     label: 'Downhill driver',
     phrase: 'driving',
     signal: { tendencies: ['driveRate'] },
-    test: (c) => c.tendency('driveRate') >= 0.85 && c.tendency('rimFrequency') >= 0.5,
+    test: (c) =>
+      c.tendency('driveRate') >= 0.85 &&
+      c.tendency('rimFrequency') >= 0.5 &&
+      c.tendencies.driveRate >= 15,
   },
   {
     label: 'Lives at the line',
     phrase: 'drawing fouls',
     signal: { tendencies: ['freeThrowRate'] },
-    test: (c) => c.tendency('freeThrowRate') >= 0.85 && c.ratings.freeThrow >= 70,
+    test: (c) =>
+      c.tendency('freeThrowRate') >= 0.85 &&
+      c.ratings.freeThrow >= 70 &&
+      c.tendencies.freeThrowRate >= 25,
   },
   {
     label: 'High-usage engine',
     phrase: 'shot volume',
     signal: { tendencies: ['usageRate'] },
-    test: (c) => c.tendency('usageRate') >= 0.8 && c.rating('offensiveIq') >= 0.6,
+    test: (c) =>
+      c.tendency('usageRate') >= 0.8 &&
+      c.rating('offensiveIq') >= 0.6 &&
+      c.tendencies.usageRate >= 22,
   },
   {
     label: 'Isolation scorer',
     phrase: 'isolation scoring',
     signal: { tendencies: ['isolationRate'] },
-    test: (c) => c.tendency('isolationRate') >= 0.85 && c.tendency('shotRate') >= 0.6,
+    test: (c) =>
+      c.tendency('isolationRate') >= 0.85 &&
+      c.tendency('shotRate') >= 0.6 &&
+      c.tendencies.isolationRate >= 6,
   },
   {
     label: 'Transition weapon',
     phrase: 'open-floor play',
     signal: { tendencies: ['transitionRate'] },
-    test: (c) => c.tendency('transitionRate') >= 0.9,
+    test: (c) => c.tendency('transitionRate') >= 0.9 && c.tendencies.transitionRate >= 12,
   },
   {
     label: 'Strong upper body',
     phrase: 'strength',
     signal: { ratings: ['strength'] },
-    test: (c) => c.rating('strength') >= 0.9,
+    test: (c) => c.rating('strength') >= 0.9 && c.ratings.strength >= 70,
   },
   {
     label: 'Midrange maestro',
@@ -467,13 +503,18 @@ const STRENGTH_RULES: readonly TraitRule[] = [
     signal: { ratings: ['midrange'], tendencies: ['shortMidFrequency', 'longMidFrequency'] },
     test: (c) =>
       c.rating('midrange') >= 0.85 &&
-      (c.tendency('shortMidFrequency') >= 0.5 || c.tendency('longMidFrequency') >= 0.5),
+      (c.tendency('shortMidFrequency') >= 0.5 || c.tendency('longMidFrequency') >= 0.5) &&
+      c.ratings.midrange >= 70,
   },
   {
     label: 'Paint enforcer',
     phrase: 'interior deterrence',
     signal: { ratings: ['interiorDefense', 'strength'] },
-    test: (c) => c.rating('interiorDefense') >= 0.85 && c.rating('strength') >= 0.8,
+    test: (c) =>
+      c.rating('interiorDefense') >= 0.85 &&
+      c.rating('strength') >= 0.8 &&
+      c.ratings.interiorDefense >= 72 &&
+      c.ratings.strength >= 65,
   },
   {
     label: 'Pick-and-roll maestro',
@@ -481,25 +522,38 @@ const STRENGTH_RULES: readonly TraitRule[] = [
     signal: { tendencies: ['pickAndRollBallHandlerRate'] },
     test: (c) =>
       c.tendency('pickAndRollBallHandlerRate') >= 0.85 &&
-      (c.rating('passing') >= 0.75 || c.rating('offensiveIq') >= 0.75),
+      (c.rating('passing') >= 0.75 || c.rating('offensiveIq') >= 0.75) &&
+      c.tendencies.pickAndRollBallHandlerRate >= 18,
   },
   {
     label: 'Off-ball cutter',
     phrase: 'off-ball cutting',
     signal: { tendencies: ['cutRate'], ratings: ['insideScoring'] },
-    test: (c) => c.tendency('cutRate') >= 0.85 && c.rating('insideScoring') >= 0.75,
+    test: (c) =>
+      c.tendency('cutRate') >= 0.85 &&
+      c.rating('insideScoring') >= 0.75 &&
+      c.tendencies.cutRate >= 8 &&
+      c.ratings.insideScoring >= 70,
   },
   {
     label: 'Roll-man threat',
     phrase: 'roll-man finishing',
     signal: { tendencies: ['pickAndRollRollManRate'], ratings: ['insideScoring'] },
-    test: (c) => c.tendency('pickAndRollRollManRate') >= 0.85 && c.rating('insideScoring') >= 0.75,
+    test: (c) =>
+      c.tendency('pickAndRollRollManRate') >= 0.85 &&
+      c.rating('insideScoring') >= 0.75 &&
+      c.tendencies.pickAndRollRollManRate >= 12 &&
+      c.ratings.insideScoring >= 70,
   },
   {
     label: 'Explosive athlete',
     phrase: 'vertical athleticism',
     signal: { ratings: ['vertical', 'speed'] },
-    test: (c) => c.rating('vertical') >= 0.9 && c.rating('speed') >= 0.75,
+    test: (c) =>
+      c.rating('vertical') >= 0.9 &&
+      c.rating('speed') >= 0.75 &&
+      c.ratings.vertical >= 75 &&
+      c.ratings.speed >= 60,
   },
 ];
 
@@ -520,49 +574,53 @@ const WEAKNESS_RULES: readonly TraitRule[] = [
     label: 'Turnover-prone',
     phrase: 'ball security',
     signal: { tendencies: ['turnoverRate'] },
-    test: (c) => c.tendency('turnoverRate') >= 0.85,
+    test: (c) => c.tendency('turnoverRate') >= 0.85 && c.tendencies.turnoverRate >= 15,
   },
   {
     label: 'Foul trouble',
     phrase: 'foul discipline',
     signal: { tendencies: ['foulRate'] },
-    test: (c) => c.tendency('foulRate') >= 0.85,
+    test: (c) => c.tendency('foulRate') >= 0.85 && c.tendencies.foulRate >= 9,
   },
   {
     label: 'Cannot guard the perimeter',
     phrase: 'foot speed on the perimeter',
     signal: { ratings: ['perimeterDefense'] },
-    test: (c) => c.rating('perimeterDefense') <= 0.12,
+    test: (c) => c.rating('perimeterDefense') <= 0.12 && c.ratings.perimeterDefense <= 62,
   },
   {
     label: 'Gets pushed off his spot',
     phrase: 'lower-body strength',
     signal: { ratings: ['strength'] },
-    test: (c) => c.rating('strength') <= 0.15,
+    test: (c) => c.rating('strength') <= 0.15 && c.ratings.strength <= 48,
   },
   {
     label: 'Below-average jump shot',
     phrase: 'jump shooting',
     signal: { ratings: ['threePoint', 'midrange'] },
-    test: (c) => c.rating('threePoint') <= 0.45 && c.rating('midrange') <= 0.45,
+    test: (c) =>
+      c.rating('threePoint') <= 0.45 &&
+      c.rating('midrange') <= 0.45 &&
+      c.ratings.threePoint <= 60 &&
+      c.ratings.midrange <= 60,
   },
   {
     label: 'Passive on offense',
     phrase: 'scoring aggression',
     signal: { tendencies: ['usageRate'] },
-    test: (c) => c.tendency('usageRate') <= 0.15,
+    test: (c) => c.tendency('usageRate') <= 0.15 && c.tendencies.usageRate <= 16,
   },
   {
     label: 'Ignores the glass',
     phrase: 'the defensive glass',
     signal: { ratings: ['defensiveRebound'] },
-    test: (c) => c.rating('defensiveRebound') <= 0.12,
+    test: (c) => c.rating('defensiveRebound') <= 0.12 && c.ratings.defensiveRebound <= 50,
   },
   {
     label: 'Rarely blocks shots',
     phrase: 'shot blocking',
     signal: { ratings: ['block'] },
-    test: (c) => c.rating('block') <= 0.12,
+    test: (c) => c.rating('block') <= 0.12 && c.ratings.block <= 55,
   },
   {
     label: 'Tunnel vision',
@@ -571,37 +629,44 @@ const WEAKNESS_RULES: readonly TraitRule[] = [
     test: (c) =>
       c.rating('passing') <= 0.2 &&
       c.tendency('passRate') <= 0.25 &&
-      c.tendency('usageRate') >= 0.5,
+      c.tendency('usageRate') >= 0.5 &&
+      c.ratings.passing <= 55,
   },
   {
     label: 'Interior liability',
     phrase: 'interior defense',
     signal: { ratings: ['interiorDefense'] },
-    test: (c) => c.rating('interiorDefense') <= 0.15,
+    test: (c) => c.rating('interiorDefense') <= 0.15 && c.ratings.interiorDefense <= 50,
   },
   {
     label: 'Lacks burst',
     phrase: 'foot speed',
     signal: { ratings: ['speed'] },
-    test: (c) => c.rating('speed') <= 0.12,
+    test: (c) => c.rating('speed') <= 0.12 && c.ratings.speed <= 55,
   },
   {
     label: 'Loose handle',
     phrase: 'ball handling',
     signal: { ratings: ['ballHandling'], tendencies: ['turnoverRate'] },
-    test: (c) => c.rating('ballHandling') <= 0.12 && c.tendency('turnoverRate') >= 0.6,
+    test: (c) =>
+      c.rating('ballHandling') <= 0.12 &&
+      c.tendency('turnoverRate') >= 0.6 &&
+      c.ratings.ballHandling <= 55,
   },
   {
     label: 'Struggles inside',
     phrase: 'finishing at the rim',
     signal: { ratings: ['insideScoring'] },
-    test: (c) => c.rating('insideScoring') <= 0.15 && c.tendency('rimFrequency') >= 0.4,
+    test: (c) =>
+      c.rating('insideScoring') <= 0.15 &&
+      c.tendency('rimFrequency') >= 0.4 &&
+      c.ratings.insideScoring <= 55,
   },
   {
     label: 'Misses rotations',
     phrase: 'defensive awareness',
     signal: { ratings: ['defensiveIq'] },
-    test: (c) => c.rating('defensiveIq') <= 0.12,
+    test: (c) => c.rating('defensiveIq') <= 0.12 && c.ratings.defensiveIq <= 55,
   },
 ];
 
@@ -724,9 +789,27 @@ function joinPhrases(phrases: readonly string[]): string {
   return `${first}, ${second}${rest.length > 1 ? `, ${rest.slice(0, -1).join(', ')}` : ''}, and ${last}`;
 }
 
-export function defaultSlotForPositions(positions: readonly string[]): string {
+export function defaultSlotForPositions(
+  positions: readonly string[],
+  heightInches: number | null = null,
+): string {
   if (positions.length === 0) return 'PG';
   if (positions.length === 1) return positions[0] ?? 'PG';
+
+  // The catalog keeps playable positions sorted, not primary-first, so use size
+  // to separate a 7-footer with wing eligibility from an actual wing.
+  if (heightInches !== null) {
+    const hasBig = positions.includes('PF') || positions.includes('C');
+    if (positions.includes('C') && heightInches >= 80) return 'C';
+    if (positions.includes('PG') && !hasBig && heightInches <= 81) return 'PG';
+    if (positions.includes('SG') && !hasBig && heightInches <= 78) return 'SG';
+    if (positions.includes('PF') && heightInches >= 82) return 'PF';
+    if (positions.includes('SF') && heightInches >= 77) return 'SF';
+    if (positions.includes('SG') && heightInches >= 74) return 'SG';
+    if (positions.includes('PF')) return 'PF';
+    if (positions.includes('C')) return 'C';
+  }
+
   if (
     positions.includes('PG') &&
     !positions.includes('SF') &&
@@ -766,6 +849,24 @@ export function defaultSlotForPositions(positions: readonly string[]): string {
 }
 
 /**
+ * Single-trait labels describe a specialist. They keep their identity when they
+ * are the only elite skill, but a nearly-equal two-trait profile is the better
+ * description, so nudge the specialists down when a combo is close.
+ */
+const SPECIALIST_LABEL_DISCOUNT = 0.92;
+const SPECIALIST_LABELS = new Set([
+  'Connector',
+  'Floor spacer',
+  'Glass specialist',
+  'Post hub',
+  'Rim runner',
+  'Slashing guard',
+  'Slashing wing',
+  'Stretch big',
+  'Wing stopper',
+]);
+
+/**
  * Picks the archetype backed by the strongest evidence rather than the first
  * fixed rule that matches. A guard with elite steals and passing should not be
  * labelled a scorer just because one usage marker also fired.
@@ -775,7 +876,9 @@ function archetypeOf(
   allWeaknesses: readonly PlayerProfileTrait[],
   positions: readonly string[],
   tendencies: Readonly<SimulationTendencies>,
+  context: TraitContext,
   slot?: string | null,
+  heightInches: number | null = null,
 ): string {
   const labels = new Set([...allStrengths, ...allWeaknesses].map((trait) => trait.label));
   const has = (label: string) => labels.has(label);
@@ -787,18 +890,20 @@ function archetypeOf(
     return required.reduce((sum, label) => sum + strengthOf(label), 0) / required.length;
   };
 
-  const effectiveSlot = slot && slot.length > 0 ? slot : defaultSlotForPositions(positions);
+  const effectiveSlot =
+    slot && slot.length > 0 ? slot : defaultSlotForPositions(positions, heightInches);
   const isGuard = effectiveSlot === 'PG' || effectiveSlot === 'SG';
   const isBig = effectiveSlot === 'C' || effectiveSlot === 'PF';
   const isCenter = effectiveSlot === 'C';
-  const hasWing = effectiveSlot === 'SF';
-  const shootsIt = has('Unlimited range') || has('High-volume shooter');
+  // A big with SF eligibility can still read as a point forward.
+  const hasWing = effectiveSlot === 'SF' || positions.includes('SF');
+  const shootsIt = has('Unlimited range') || has('High-volume shooter') || has('Floor spacer');
 
   const candidates: { label: string; score: number }[] = [];
 
   if (has('Unlimited range')) {
     candidates.push({
-      label: isGuard ? 'Gravity shooter' : 'Shooting big',
+      label: isGuard ? 'Gravity shooter' : isBig ? 'Shooting big' : 'Shooting wing',
       score: evidence('Unlimited range'),
     });
   }
@@ -821,20 +926,23 @@ function archetypeOf(
         label: 'Defensive guard',
         score: evidence('Perimeter pickpocket', 'Perimeter stopper'),
       });
+    } else if (has('Perimeter pickpocket')) {
+      candidates.push({
+        label: 'Defensive guard',
+        score: strengthOf('Perimeter pickpocket') * 0.85,
+      });
     }
     candidates.push({ label: 'Creator', score: evidence('Table-setting passer') });
-    if (has('Pick-and-roll maestro')) {
-      if (has('Table-setting passer')) {
-        candidates.push({
-          label: 'Pick-and-roll maestro',
-          score: evidence('Pick-and-roll maestro', 'Table-setting passer'),
-        });
-      } else {
-        candidates.push({
-          label: 'Pick-and-roll maestro',
-          score: strengthOf('Pick-and-roll maestro') * 0.88,
-        });
-      }
+    if (has('Pick-and-roll maestro') && has('Table-setting passer')) {
+      candidates.push({
+        label: 'Pick-and-roll maestro',
+        score: evidence('Pick-and-roll maestro', 'Table-setting passer'),
+      });
+    } else if (has('Pick-and-roll maestro') && context.rating('passing') >= 0.75) {
+      candidates.push({
+        label: 'Pick-and-roll maestro',
+        score: strengthOf('Pick-and-roll maestro') * 0.88,
+      });
     }
     if (has('Midrange maestro') && (has('Isolation scorer') || has('High-usage engine'))) {
       candidates.push({
@@ -851,18 +959,14 @@ function archetypeOf(
         score: evidence('High-usage engine', 'High-volume shooter'),
       });
     }
-    if (has('High-usage engine') && (has('Isolation scorer') || has('Downhill driver'))) {
+    candidates.push({
+      label: 'Scoring guard',
+      score: evidence('High-usage engine', 'Isolation scorer'),
+    });
+    if (has('Isolation scorer')) {
       candidates.push({
         label: 'Scoring guard',
-        score: evidence(
-          'High-usage engine',
-          has('Isolation scorer') ? 'Isolation scorer' : 'Downhill driver',
-        ),
-      });
-    } else {
-      candidates.push({
-        label: 'Scoring guard',
-        score: evidence('High-usage engine', 'Isolation scorer'),
+        score: strengthOf('Isolation scorer') * 0.9,
       });
     }
     candidates.push({ label: 'Slashing guard', score: evidence('Downhill driver') });
@@ -875,8 +979,12 @@ function archetypeOf(
         ),
       });
     }
-    if (shootsIt)
-      candidates.push({ label: 'Floor spacer', score: evidence('High-volume shooter') });
+    if (shootsIt) {
+      candidates.push({
+        label: 'Floor spacer',
+        score: Math.max(strengthOf('High-volume shooter'), strengthOf('Floor spacer')),
+      });
+    }
   } else if (isBig) {
     if (has('Table-setting passer')) {
       if (has('High-usage engine')) {
@@ -889,13 +997,17 @@ function archetypeOf(
       }
     }
     if (has('Rim protector')) {
-      if (has('Post scorer') || has('High-usage engine')) {
+      const anchorScoring = has('Post scorer')
+        ? 'Post scorer'
+        : has('High-usage engine')
+          ? 'High-usage engine'
+          : has('Isolation scorer')
+            ? 'Isolation scorer'
+            : null;
+      if (anchorScoring !== null) {
         candidates.push({
           label: 'Two-way anchor',
-          score: evidence(
-            'Rim protector',
-            has('Post scorer') ? 'Post scorer' : 'High-usage engine',
-          ),
+          score: evidence('Rim protector', anchorScoring),
         });
       } else if (has('Owns the glass')) {
         candidates.push({
@@ -910,7 +1022,38 @@ function archetypeOf(
             has('High-volume shooter') ? 'High-volume shooter' : 'Floor spacer',
           ),
         });
+      } else {
+        candidates.push({
+          label: 'Anchor big',
+          score: strengthOf('Rim protector') * 0.9,
+        });
       }
+    }
+    if (has('Perimeter stopper')) {
+      const wingPartner = has('Rim protector')
+        ? 'Rim protector'
+        : has('High-usage engine')
+          ? 'High-usage engine'
+          : has('Owns the glass')
+            ? 'Owns the glass'
+            : null;
+      if (wingPartner !== null) {
+        candidates.push({
+          label: 'Two-way big',
+          score: evidence('Perimeter stopper', wingPartner),
+        });
+      }
+    }
+    const bigScoring = has('Isolation scorer')
+      ? 'Isolation scorer'
+      : has('Pick-and-roll maestro')
+        ? 'Pick-and-roll maestro'
+        : null;
+    if (bigScoring !== null && has('High-usage engine')) {
+      candidates.push({
+        label: 'Scoring big',
+        score: evidence(bigScoring, 'High-usage engine'),
+      });
     }
     if (has('Paint enforcer') && (has('Owns the glass') || has('Strong upper body'))) {
       candidates.push({
@@ -935,7 +1078,12 @@ function archetypeOf(
     if (has('Rim finisher') && !has('Post scorer')) {
       candidates.push({ label: 'Rim runner', score: evidence('Rim finisher') });
     }
-    if (shootsIt) candidates.push({ label: 'Stretch big', score: evidence('High-volume shooter') });
+    if (shootsIt) {
+      candidates.push({
+        label: 'Stretch big',
+        score: Math.max(strengthOf('High-volume shooter'), strengthOf('Floor spacer')),
+      });
+    }
   } else {
     if (has('Table-setting passer')) {
       if (has('High-usage engine')) {
@@ -947,24 +1095,29 @@ function archetypeOf(
         candidates.push({ label: 'Connector', score: evidence('Table-setting passer') });
       }
     }
-    if (has('Perimeter stopper')) {
+    const wingDefense = has('Perimeter stopper')
+      ? 'Perimeter stopper'
+      : has('Perimeter pickpocket')
+        ? 'Perimeter pickpocket'
+        : null;
+    if (wingDefense !== null) {
       if (has('High-volume shooter')) {
         candidates.push({
           label: 'Two-way wing',
-          score: evidence('Perimeter stopper', 'High-volume shooter'),
+          score: evidence(wingDefense, 'High-volume shooter'),
         });
       } else if (has('Floor spacer')) {
         candidates.push({
           label: '3-and-D wing',
-          score: evidence('Perimeter stopper', 'Floor spacer'),
+          score: evidence(wingDefense, 'Floor spacer'),
         });
       } else if (has('Downhill driver')) {
         candidates.push({
           label: 'Two-way slasher',
-          score: evidence('Perimeter stopper', 'Downhill driver'),
+          score: evidence(wingDefense, 'Downhill driver'),
         });
       } else {
-        candidates.push({ label: 'Wing stopper', score: evidence('Perimeter stopper') });
+        candidates.push({ label: 'Wing stopper', score: evidence(wingDefense) });
       }
     }
     if (has('Midrange maestro') && (has('Isolation scorer') || has('High-usage engine'))) {
@@ -985,11 +1138,21 @@ function archetypeOf(
         ),
       });
     }
+    const wingScoring = has('Isolation scorer')
+      ? 'Isolation scorer'
+      : has('Pick-and-roll maestro')
+        ? 'Pick-and-roll maestro'
+        : null;
+    if (wingScoring !== null) {
+      candidates.push({
+        label: 'Scoring wing',
+        score: evidence('High-usage engine', wingScoring),
+      });
+    }
     candidates.push({
-      label: 'Scoring wing',
-      score: evidence('High-usage engine', 'Isolation scorer'),
+      label: 'Floor spacer',
+      score: Math.max(strengthOf('High-volume shooter'), strengthOf('Floor spacer')),
     });
-    candidates.push({ label: 'Floor spacer', score: evidence('High-volume shooter') });
     candidates.push({ label: 'Slashing wing', score: evidence('Downhill driver') });
     if (has('Transition weapon') && (has('Downhill driver') || has('Rim finisher'))) {
       candidates.push({
@@ -1004,11 +1167,17 @@ function archetypeOf(
 
   // Ties are common at the ceiling (many traits reach the 100th percentile), so
   // usage decides: a scorer with elite volume is described by his scoring first.
-  const best = candidates.reduce<{ label: string; score: number } | null>(
+  const adjusted = candidates.map((entry) => ({
+    ...entry,
+    score: SPECIALIST_LABELS.has(entry.label)
+      ? entry.score * SPECIALIST_LABEL_DISCOUNT
+      : entry.score,
+  }));
+  const best = adjusted.reduce<{ label: string; score: number } | null>(
     (winner, entry) => (winner === null || entry.score > winner.score ? entry : winner),
     null,
   );
-  const tied = candidates.filter((entry) => best !== null && entry.score === best.score);
+  const tied = adjusted.filter((entry) => best !== null && entry.score === best.score);
   const floor = isGuard ? 'Rotation guard' : isBig ? 'Rotation big' : 'Rotation wing';
   if (best === null || best.score <= 0) return floor;
   if (tied.length > 1) {
@@ -1019,7 +1188,8 @@ function archetypeOf(
         entry.label === 'Two-way anchor' ||
         entry.label === 'Two-way guard' ||
         entry.label === 'Point forward' ||
-        entry.label === 'Playmaking big',
+        entry.label === 'Playmaking big' ||
+        entry.label === 'Scoring big',
     );
     if (scoring !== undefined && tendencies.usageRate >= 30) return scoring.label;
     const gravity = tied.find((entry) => entry.label === 'Gravity shooter');
@@ -1162,7 +1332,9 @@ export function buildPlayerProfile(
       allWeaknesses,
       input.positions,
       input.tendencies,
+      context,
       input.slot,
+      input.heightInches,
     ),
     summary: summaryOf(strengths, weaknesses),
     strengths,

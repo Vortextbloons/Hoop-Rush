@@ -278,14 +278,18 @@ export function recoveredEnergy(energy: number, benchSeconds: number): number {
 export function fatigueLevelOf(energy: number): number {
   return Math.min(
     FULL_COURT_FATIGUE_STEPS,
-    Math.max(0, Math.floor((1 - clamp(energy, 0, 1)) * FULL_COURT_FATIGUE_STEPS + 1e-9)),
+    Math.max(0, Math.round((1 - clamp(energy, 0, 1)) * FULL_COURT_FATIGUE_STEPS)),
   );
 }
 
-/** Quadratic so early minutes barely register and long stints bite. */
+/**
+ * Power 1.5 keeps the first fatigue step visible without making a tired player
+ * useless: the first step costs about one rating point, and the last step
+ * carries the full drop.
+ */
 export function fatiguePenaltyOf(level: number): number {
   const fraction = clamp(level, 0, FULL_COURT_FATIGUE_STEPS) / FULL_COURT_FATIGUE_STEPS;
-  return fraction * fraction;
+  return Math.pow(fraction, 1.5);
 }
 
 type RatingKey = keyof SimulationPlayer['ratings'];
@@ -915,6 +919,7 @@ export function unitNameForPlayerIds(
 
 export type FullCourtSubstitutionReason =
   | 'foul-out'
+  | 'injury'
   | 'fatigue'
   | 'minute-target'
   | 'closing-five'
@@ -929,6 +934,8 @@ export interface FullCourtRotationSnapshot {
   readonly fouls: readonly number[];
   /** Players already re-entered after disqualification. */
   readonly emergency: readonly boolean[];
+  /** Players who left with an in-game injury and cannot return. */
+  readonly injured?: readonly boolean[];
   readonly playedSeconds: readonly number[];
   /** Seconds the current occupant of each slot has been on the floor. */
   readonly stintSeconds: readonly number[];
@@ -972,6 +979,7 @@ function benchCandidates(snapshot: FullCourtRotationSnapshot): number[] {
   for (let index = 0; index < snapshot.plan.roster.length; index += 1) {
     if (onCourt.has(index)) continue;
     if (snapshot.plan.available[index] !== true) continue;
+    if (snapshot.injured?.[index] === true) continue;
     if ((snapshot.fouls[index] ?? 0) >= FULL_COURT_FOUL_LIMIT) continue;
     result.push(index);
   }
@@ -1268,9 +1276,9 @@ function evaluateCoachingRules(
 }
 
 /**
- * Chooses at most one change per call. Forced disqualification exits come first,
- * then severe fatigue, then ordered coaching rules, then the closing five or
- * minute-target pace, then ordinary fatigue. Equal candidates resolve by
+ * Chooses at most one change per call. In-game injuries and disqualifications
+ * come first, then severe fatigue, then ordered coaching rules, then the closing
+ * five or minute-target pace, then ordinary fatigue. Equal candidates resolve by
  * priority and then roster order.
  *
  * When the plan staggers stars, an automatic swap may not bench the last
@@ -1291,6 +1299,16 @@ export function planSubstitution(
     boundarySeconds: -1,
     boundaryRuleIndex: -1,
   };
+
+  for (const [slot, outIndex] of snapshot.slots.entries()) {
+    if (snapshot.injured?.[outIndex] !== true) continue;
+    const candidates = slotCandidatesFor(snapshot, slot, bench);
+    const byNeed = pickHighestNeed(snapshot, candidates);
+    const replacement = byNeed ?? pickByPriority(snapshot, candidates);
+    if (replacement !== null) {
+      return { kind: 'swap', slot, outIndex, inIndex: replacement, reason: 'injury' };
+    }
+  }
 
   for (const [slot, outIndex] of snapshot.slots.entries()) {
     if ((snapshot.fouls[outIndex] ?? 0) < FULL_COURT_FOUL_LIMIT) continue;
@@ -1448,4 +1466,111 @@ export function planSubstitution(
     reason: 'fatigue',
   });
   return covered ?? { kind: 'none' };
+}
+
+export interface FullCourtRotationSample {
+  readonly seconds: number;
+  readonly slots: readonly number[];
+  readonly energies: readonly number[];
+}
+
+export interface FullCourtRotationProjection {
+  /** Actual projected live seconds by roster index. */
+  readonly seconds: readonly number[];
+  /** Projected energy at the end of regulation by roster index. */
+  readonly energy: readonly number[];
+  readonly samples: readonly FullCourtRotationSample[];
+}
+
+export interface FullCourtRotationProjectionOptions {
+  readonly stepSeconds?: number;
+  /** Pressure defense raises in-game exertion without changing the plan. */
+  readonly exertionScale?: number;
+  readonly sampleSeconds?: readonly number[];
+  readonly scoreMargin?: number;
+  readonly staggering?: FullCourtStaggeringInput;
+}
+
+const PROJECTION_PERIOD_SECONDS = FULL_COURT_REGULATION_SECONDS / 4;
+
+/**
+ * Deterministic regulation projection of a resolved rotation. It uses the same
+ * substitution, fatigue, and bench-recovery rules as the live game so coaches
+ * can see the minutes a target will actually produce.
+ */
+export function simulateFullCourtRotation(
+  plan: FullCourtRotationPlan,
+  options: FullCourtRotationProjectionOptions = {},
+): FullCourtRotationProjection {
+  const requestedStep = Math.max(1, Math.round(options.stepSeconds ?? 120));
+  const exertionScale = options.exertionScale ?? 1;
+  const sampleSeconds = new Set(options.sampleSeconds ?? []);
+  const scoreMargin = options.scoreMargin ?? 0;
+  const slots = [...plan.startingSlots];
+  const energies = [...plan.startingEnergy];
+  const playedSeconds = plan.roster.map(() => 0);
+  const fouls = plan.roster.map(() => 0);
+  const emergency = plan.roster.map(() => false);
+  const stintSeconds = slots.map(() => 0);
+  const samples: FullCourtRotationSample[] = [];
+  let seconds = 0;
+  while (seconds < FULL_COURT_REGULATION_SECONDS) {
+    const periodSecondsRemaining =
+      PROJECTION_PERIOD_SECONDS - (seconds % PROJECTION_PERIOD_SECONDS);
+    if (seconds > 0) {
+      if (periodSecondsRemaining === PROJECTION_PERIOD_SECONDS) {
+        const recovery =
+          seconds === 2 * PROJECTION_PERIOD_SECONDS
+            ? FULL_COURT_HALFTIME_RECOVERY
+            : FULL_COURT_PERIOD_BREAK_RECOVERY;
+        for (const [index, energy] of energies.entries()) {
+          energies[index] = Math.min(1, energy + recovery);
+        }
+      }
+      const decision = planSubstitution(
+        { plan, slots, energies, fouls, emergency, playedSeconds, stintSeconds },
+        {
+          globalSeconds: seconds,
+          period: Math.floor(seconds / PROJECTION_PERIOD_SECONDS),
+          periodSecondsRemaining,
+          scoreMargin,
+        },
+      );
+      if (decision.kind === 'swap') {
+        slots[decision.slot] = decision.inIndex;
+        stintSeconds[decision.slot] = 0;
+      }
+    }
+    if (sampleSeconds.has(seconds)) {
+      samples.push({ seconds, slots: [...slots], energies: [...energies] });
+    }
+    const step = Math.min(requestedStep, FULL_COURT_REGULATION_SECONDS - seconds);
+    for (const [index, stamina] of plan.stamina.entries()) {
+      const energy = energies[index] ?? 1;
+      if (slots.includes(index)) {
+        energies[index] = drainedEnergy(energy, stamina, step * exertionScale);
+        playedSeconds[index] = (playedSeconds[index] ?? 0) + step;
+      } else {
+        energies[index] = recoveredEnergy(energy, step);
+      }
+    }
+    for (const [slot, secondsPlayed] of stintSeconds.entries()) {
+      stintSeconds[slot] = secondsPlayed + step;
+    }
+    seconds += step;
+  }
+  return { seconds: playedSeconds, energy: energies, samples };
+}
+
+/** Resolves a coaching rotation input and projects its regulation minutes. */
+export function projectFullCourtRotation(
+  roster: readonly SimulationPlayer[],
+  input: FullCourtRotationPlanInput = {},
+  availability: readonly FullCourtAvailabilityEntry[] = [],
+  options: FullCourtRotationProjectionOptions = {},
+): FullCourtRotationProjection {
+  return simulateFullCourtRotation(
+    resolveRotationPlan(roster, input, availability, options.staggering),
+    options,
+  );
 }

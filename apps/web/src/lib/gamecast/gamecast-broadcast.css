@@ -268,6 +268,36 @@
   gap: 10px;
 }
 
+.bc-row-item {
+  margin: 0;
+  padding: 0;
+}
+
+.bc-row-button {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--color-line-soft);
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bc-row-button:hover {
+  background: color-mix(in srgb, var(--color-surface-2) 80%, white 6%);
+}
+
+.bc-row-button.hot:hover {
+  background: color-mix(in srgb, var(--color-primary) 12%, transparent);
+}
+
+.bc-row-button:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: -2px;
+}
+
 .bc-face {
   display: grid;
   width: 36px;

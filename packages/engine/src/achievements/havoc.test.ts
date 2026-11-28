@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import type { HavocComparison, HavocGameResult } from '@hoop-rush/data-contracts';
+import type { HavocGameResult } from '@hoop-rush/data-contracts';
 import { buildHavocGameResult } from '@hoop-rush/test-fixtures';
 import type { HavocStoredGame } from '../modes/havoc/api.ts';
 import {
@@ -390,24 +390,5 @@ describe('havocAchievementFactsFromRun', () => {
     expect(unlocked).toContain('havoc-built-different');
     expect(unlocked).not.toContain('better-without-the-boost');
     expect(unlocked).not.toContain('the-monstars');
-  });
-
-  it('accepts real HavocComparison and HavocStoredGame types', () => {
-    const acceptsComparison = (comparison: HavocComparison): HavocAchievementFacts =>
-      havocAchievementFactsFromRun({
-        totals: comparison.havoc,
-        starters: [],
-        havocGames: [],
-        comparison,
-      });
-    expect(typeof acceptsComparison).toBe('function');
-
-    const acceptsStoredGame = (game: HavocStoredGame): HavocAchievementFacts =>
-      havocAchievementFactsFromRun({
-        totals: { games: 1, wins: 1, losses: 0 },
-        starters: [],
-        havocGames: [game],
-      });
-    expect(typeof acceptsStoredGame).toBe('function');
   });
 });

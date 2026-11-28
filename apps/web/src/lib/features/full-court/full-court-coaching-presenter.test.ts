@@ -620,6 +620,35 @@ describe('Full Court team minutes', () => {
     expect(view.starters[0]?.savedMinutes).toBe(40);
   });
 
+  test('projects actual minutes and end energy for the current plan', () => {
+    const draft = customDraft();
+    const view = fullCourtTeamMinutes(draft, ROSTER, CUSTOM_PLAN);
+    const rows = [...view.starters, ...view.bench];
+    expect(rows.every((row) => row.projection !== null)).toBe(true);
+    for (const row of rows) {
+      expect(row.projection?.minutes ?? 0).toBeGreaterThanOrEqual(0);
+      expect(row.projection?.energy ?? -1).toBeGreaterThanOrEqual(0);
+      expect(row.projection?.energy ?? 2).toBeLessThanOrEqual(1);
+    }
+    expect(view.starters[0]?.projection?.minutes ?? 0).toBeGreaterThan(0);
+  });
+
+  test('flags a heavy target that fatigue will cap', () => {
+    const draft = customDraft();
+    draft.minuteTargets = {
+      p1: 48,
+      p2: 48,
+      p3: 48,
+      p4: 48,
+      p5: 48,
+      p6: 0,
+      p7: 0,
+      p8: 0,
+    };
+    const view = fullCourtTeamMinutes(draft, ROSTER, CUSTOM_PLAN);
+    expect(view.starters.some((row) => row.projection?.capped === true)).toBe(true);
+  });
+
   test('reads health into an availability label for the fixture day', () => {
     const draft = customDraft();
     const health = {

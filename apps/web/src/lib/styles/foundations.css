@@ -937,6 +937,22 @@
     border-top: 0;
   }
 
+  .ui-stats-table tbody tr[data-selectable='true'] {
+    cursor: pointer;
+  }
+
+  .ui-stats-table tbody tr[data-selectable='true']:hover {
+    background: color-mix(in srgb, var(--color-primary) 7%, transparent);
+  }
+
+  .ui-stats-table tbody tr[data-selectable='true']:hover th.ui-stats-player-cell {
+    background: color-mix(
+      in srgb,
+      var(--color-primary) 7%,
+      var(--ui-stats-sticky-bg, var(--color-card))
+    );
+  }
+
   .ui-stats-table tbody th {
     font-weight: 600;
   }

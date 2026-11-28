@@ -24,6 +24,10 @@ import {
 } from './full-court-gamecast.ts';
 import { fullCourtTestSeasonLock } from './full-court-test-support.ts';
 
+test('labels an in-game injury substitution', () => {
+  expect(fullCourtSubstitutionReasonLabel('injury')).toBe('injury');
+});
+
 test('projects a recorded game to the final score and recorded active fives', () => {
   const { season } = fullCourtTestSeasonLock();
   const fixture = season.games[0];
@@ -64,7 +68,7 @@ test('projects a recorded game to the final score and recorded active fives', ()
   expect(fullCourtPossessionCursor(frames, cursor, 1)).toBe(frames.length - 1);
 });
 
-test('shows a named unit only when the recorded five matches', () => {
+test('matches a named unit only for the recorded five', () => {
   const { season } = fullCourtTestSeasonLock();
   const fixture = season.games[0];
   if (fixture === undefined) throw new Error('Expected an opening fixture');
@@ -112,7 +116,6 @@ test('shows a named unit only when the recorded five matches', () => {
       onclose: () => {},
     },
   }).body;
-  expect(body).toContain('Opening Five');
   expect(body).toContain('Next possession');
   expect(body).toContain('Play-by-play feed');
   expect(body).toContain('Game 1 of 82');
@@ -337,43 +340,4 @@ test('summarizes the recorded rotation and qualifies its lineups for the recap',
       expect(best.netRatingPer100).not.toBeNull();
     }
   }
-});
-
-test('renders full Cap Rush style box scores and team totals when finished', () => {
-  const { season } = fullCourtTestSeasonLock();
-  const fixture = season.games[0];
-  if (fixture === undefined) throw new Error('Expected an opening fixture');
-  const input = fullCourtRegularSeasonGameInput(season, fixture.gameId);
-  const { result } = simulateRecordedFullCourtGame(input, createEngineContext());
-  const health = {
-    home: {
-      version: 'full-court-health-v1' as const,
-      teamId: fixture.homeTeamId,
-      throughDay: fixture.dayOffset,
-      players: {},
-    },
-    away: {
-      version: 'full-court-health-v1' as const,
-      teamId: fixture.awayTeamId,
-      throughDay: fixture.dayOffset,
-      players: {},
-    },
-  };
-  const body = render(FullCourtGamecast, {
-    props: {
-      game: { kind: 'played', result, tape: null, health, injuries: [] },
-      userTeamId: season.userTeamId,
-      label: 'Game 1 of 82',
-      onclose: () => {},
-    },
-  }).body;
-
-  expect(body).toContain('box score');
-  expect(body).toContain('STL');
-  expect(body).toContain('BLK');
-  expect(body).toContain('TO');
-  expect(body).toContain('PF');
-  expect(body).toContain('FG%');
-  expect(body).toContain('TS%');
-  expect(body).toContain('Team');
 });

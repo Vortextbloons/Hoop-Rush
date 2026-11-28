@@ -131,6 +131,64 @@ test('indexes every fixture and future day set for the locked season', () => {
   }
 });
 
+test('records the film charge on the season checkpoint and keeps it until the window refreshes', () => {
+  const { season } = preparedSeason();
+  const lock = lockFullCourtRegularSeason(season);
+  const initial = createFullCourtSeasonCheckpoint(lock);
+  const context = createEngineContext();
+  const first = simulateFullCourtSeasonSlot(lock, initial, context, {
+    perkEffects: { filmExploit: 'crash-glass' },
+  });
+  if (first.kind !== 'simulated') throw new Error('Expected a simulated first slot');
+  expect(first.checkpoint.perkRuntime?.filmUsedSlot).toBe(1);
+  const second = simulateFullCourtSeasonSlot(lock, first.checkpoint, context, {
+    perkEffects: { filmExploit: 'crash-glass' },
+  });
+  if (second.kind !== 'simulated') throw new Error('Expected a simulated second slot');
+  expect(second.checkpoint.perkRuntime?.filmUsedSlot).toBe(1);
+});
+
+test('insurance suppresses a real injury and holds its charge on the next game', () => {
+  const { season } = preparedSeason();
+  const catalogHash = contentHashSchema.parse('c'.repeat(64));
+  const players: FullCourtHealthProfileSet['players'] = {};
+  for (const team of season.teams) {
+    for (const { playerVersionId } of team.roster) {
+      if (playerVersionId === undefined) throw new Error('Missing fixture profile key');
+      players[playerVersionId] = {
+        cohortId: 'insurance-test',
+        episodesPer10kAppearances: 100_000,
+        playerEvidence: { source: 'population' },
+      };
+    }
+  }
+  const profiles: FullCourtHealthProfileSet = {
+    version: FULL_COURT_HEALTH_PROFILE_VERSION,
+    catalogHash,
+    evidenceHash: contentHashSchema.parse('d'.repeat(64)),
+    cohorts: {
+      'insurance-test': { durationCounts: [1, 0, 0, 0], observedAppearances: 1_000 },
+    },
+    players,
+  };
+  const lock = lockFullCourtRegularSeason(season, { profiles, catalogAssetHash: catalogHash });
+  const context = createEngineContext();
+  const first = simulateFullCourtSeasonSlot(lock, createFullCourtSeasonCheckpoint(lock), context, {
+    perkEffects: { insurance: true },
+  });
+  if (first.kind !== 'simulated') throw new Error('Expected a simulated first slot');
+  expect(first.checkpoint.perkRuntime?.insuranceUsedSlot).toBe(1);
+  if (first.userGame.kind !== 'played') throw new Error('Expected a played user game');
+  expect(first.userGame.injuries.filter((injury) => injury.teamId === season.userTeamId)).toEqual(
+    [],
+  );
+  const second = simulateFullCourtSeasonSlot(lock, first.checkpoint, context, {
+    perkEffects: { insurance: true },
+  });
+  if (second.kind !== 'simulated') throw new Error('Expected a simulated second slot');
+  expect(second.checkpoint.perkRuntime?.insuranceUsedSlot).toBe(1);
+});
+
 test('a confirmed six-guard roster plays a scheduled game against a historical rotation', () => {
   const { season, chosen } = preparedSeason();
   expect(season.teams).toHaveLength(30);

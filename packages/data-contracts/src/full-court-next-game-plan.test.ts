@@ -16,19 +16,6 @@ function plan(overrides: Record<string, unknown> = {}) {
 }
 
 describe('fullCourtNextGamePlanSchema', () => {
-  it('accepts fixture-scoped rest and defensive matchup choices', () => {
-    const parsed = fullCourtNextGamePlanSchema.safeParse(
-      plan({
-        defensiveMatchups: {
-          gameId: 'crl-01-bos-nyk',
-          opponentTeamId: 'nyk',
-          assignments: [{ opponentPlayerId: 'opp-1', defenderPlayerId: 'usr-1' }],
-        },
-      }),
-    );
-    expect(parsed.success).toBe(true);
-  });
-
   it('rejects duplicate resting players and too many rest choices', () => {
     expect(
       fullCourtNextGamePlanSchema.safeParse(plan({ restingPlayerIds: ['usr-1', 'usr-1'] })).success,

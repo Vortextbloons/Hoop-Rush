@@ -10,6 +10,7 @@ import {
   createFullCourtDraftState,
   fullCourtPurchasePhaseRejection,
   fullCourtStateDigest,
+  fullCourtSwapPhaseRejection,
   type FullCourtCatalogIndex,
   type FullCourtPurchasePhase,
 } from '@hoop-rush/engine';
@@ -103,6 +104,11 @@ export async function submitFullCourtDraftCommand(
     if (command.command === 'purchase-full-court-report' && result.status === 'accepted') {
       return repository.commit(command, state, result, {
         guard: (phase) => fullCourtPurchasePhaseRejection(existing, command, phase),
+      });
+    }
+    if (command.command === 'swap-full-court-player' && result.status === 'accepted') {
+      return repository.commit(command, state, result, {
+        guard: (phase) => fullCourtSwapPhaseRejection(existing, command, phase),
       });
     }
     return repository.commit(command, state, result);

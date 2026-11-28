@@ -58,7 +58,8 @@
   const apronStrip = $derived(capRushApronStrip(apron));
 
   const profile = $derived.by(() => {
-    const slot = card.slot ?? defaultSlotForPositions(player.positions);
+    const slot =
+      card.slot ?? defaultSlotForPositions(player.positions, player.physical.heightInches);
     const reference = references?.forSlot(slot) ?? null;
     return buildPlayerProfile(
       capRushProfileInput(

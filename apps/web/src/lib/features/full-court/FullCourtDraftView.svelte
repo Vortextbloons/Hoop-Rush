@@ -7,6 +7,7 @@
     Position,
   } from '@hoop-rush/data-contracts';
   import {
+    FULL_COURT_MAX_BOARD_REROLLS,
     FULL_COURT_MAX_PERKS,
     FULL_COURT_MAX_PERK_REROLLS,
     FULL_COURT_MAX_ROSTER_SIZE,
@@ -82,6 +83,7 @@
     onAbandon,
     onPurchasePerk = () => undefined,
     onRerollPerks = () => undefined,
+    onRerollDraftOffer = () => undefined,
   }: {
     draft: FullCourtDraftState;
     index: FullCourtCatalogIndex;
@@ -92,6 +94,7 @@
     onAbandon?: () => void;
     onPurchasePerk?: (kind: FullCourtReportKind, focus?: FullCourtCampFocus) => void;
     onRerollPerks?: () => void;
+    onRerollDraftOffer?: () => void;
   } = $props();
 
   const ROSTER_TICKS = Array.from({ length: FULL_COURT_MAX_ROSTER_SIZE }, (_, slot) => slot);
@@ -221,6 +224,9 @@
   const perkOffers = $derived(draft.perkOffers ?? []);
   const perkOffersOpen = $derived(draft.stage === 'drafting' && perkOffers.length > 0);
   const canBuyAnotherPerk = $derived(ownedKinds.size < FULL_COURT_MAX_PERKS);
+  const secondOpinionOwned = $derived(ownedKinds.has('second-opinion'));
+  const boardRerollsUsed = $derived(draft.boardRerollsUsed ?? 0);
+  const boardRerollsLeft = $derived(FULL_COURT_MAX_BOARD_REROLLS - boardRerollsUsed);
   const rerollsUsed = $derived(draft.perkRerollsUsed ?? 0);
   const rerollCostDollars = $derived(rerollsUsed === 0 ? 0 : FULL_COURT_PERK_REROLL_PRICE_DOLLARS);
   const rerollDisabled = $derived(busy || rerollsUsed >= FULL_COURT_MAX_PERK_REROLLS);
@@ -278,7 +284,7 @@
   }
 
   function profileFor(player: CapRushSourcePlayer) {
-    const slot = defaultSlotForPositions(player.positions);
+    const slot = defaultSlotForPositions(player.positions, player.physical.heightInches);
     const reference = fullCourtProfileReferences(index).forSlot(slot) ?? null;
     return buildPlayerProfile(capRushProfileInput(player, teamLabel(player), slot), reference);
   }
@@ -683,7 +689,24 @@
               size="sm"
               title="Round offer"
               description="Select a player to see the cost and sign them."
-            />
+            >
+              {#snippet actions()}
+                {#if secondOpinionOwned}
+                  <Button
+                    size="sm"
+                    tone="secondary"
+                    loading={busy}
+                    disabled={busy || boardRerollsLeft <= 0}
+                    onclick={onRerollDraftOffer}
+                  >
+                    <RefreshCw size={14} aria-hidden="true" />
+                    {boardRerollsLeft <= 0
+                      ? 'No board rerolls'
+                      : `Reroll board · ${boardRerollsLeft}`}
+                  </Button>
+                {/if}
+              {/snippet}
+            </SectionHeading>
           </div>
         {/if}
         {#if candidateRows.length === 0}

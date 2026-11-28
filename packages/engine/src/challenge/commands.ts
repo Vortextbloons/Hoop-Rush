@@ -536,8 +536,8 @@ export function simulateChallenge(
   run: ChallengeRun,
   profile: EraSimulationProfile,
   context: EngineContext,
+  simulate = createGameBatchSimulator(context),
 ): ChallengeRun {
-  const simulate = createGameBatchSimulator(context);
   let current = run;
   while (current.status === 'active') {
     const input = createNextGameInput(current, profile);

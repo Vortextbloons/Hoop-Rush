@@ -23,6 +23,8 @@
     readonly score: number;
     readonly bonusPoints?: number;
     readonly rows: readonly Row[];
+    /** When set, each player identity becomes a button. */
+    readonly onselect?: ((row: Row) => void) | null;
   }
 </script>
 
@@ -43,6 +45,27 @@
     Math.max(0, ...side.rows.map((row) => row.points));
 </script>
 
+{#snippet rowContent(row: Row, hot: boolean)}
+  <span class="bc-ident">
+    {@render avatar(row)}
+    <span class="bc-ident-text">
+      <span class="bc-name">{row.displayName}</span>
+      <span class="bc-sub">
+        {row.detail}
+        {#if hot}<span class="bc-hot">Top scorer</span>{/if}
+      </span>
+    </span>
+  </span>
+  <span class="bc-stat big" data-stat="pts">{row.points}</span>
+  <span class="bc-stat" data-stat="reb">{row.rebounds}</span>
+  <span class="bc-stat" data-stat="ast">{row.assists}</span>
+  <span class="bc-stat" data-stat="tov">{row.turnovers}</span>
+  <span class="bc-stat" data-stat="fg">{ratioPct(row.fieldGoalsMade, row.fieldGoalsAttempted)}</span
+  >
+  <span class="bc-stat" data-stat="ft">{ratioPct(row.freeThrowsMade, row.freeThrowsAttempted)}</span
+  >
+{/snippet}
+
 <div class="bc-panels">
   {#each sides as side (side.side)}
     {@const topPoints = topPointsOf(side)}
@@ -60,28 +83,24 @@
       <ul class="bc-rows">
         {#each side.rows as row (row.key)}
           {@const hot = row.points > 0 && row.points === topPoints}
-          <li class="bc-row" class:hot>
-            <span class="bc-ident">
-              {@render avatar(row)}
-              <span class="bc-ident-text">
-                <span class="bc-name">{row.displayName}</span>
-                <span class="bc-sub">
-                  {row.detail}
-                  {#if hot}<span class="bc-hot">Top scorer</span>{/if}
-                </span>
-              </span>
-            </span>
-            <span class="bc-stat big" data-stat="pts">{row.points}</span>
-            <span class="bc-stat" data-stat="reb">{row.rebounds}</span>
-            <span class="bc-stat" data-stat="ast">{row.assists}</span>
-            <span class="bc-stat" data-stat="tov">{row.turnovers}</span>
-            <span class="bc-stat" data-stat="fg"
-              >{ratioPct(row.fieldGoalsMade, row.fieldGoalsAttempted)}</span
-            >
-            <span class="bc-stat" data-stat="ft"
-              >{ratioPct(row.freeThrowsMade, row.freeThrowsAttempted)}</span
-            >
-          </li>
+          {#if side.onselect}
+            <li class="bc-row-item">
+              <button
+                type="button"
+                class="bc-row bc-row-button"
+                class:hot
+                aria-haspopup="dialog"
+                aria-label={`View ${row.displayName} player profile`}
+                onclick={() => side.onselect?.(row)}
+              >
+                {@render rowContent(row, hot)}
+              </button>
+            </li>
+          {:else}
+            <li class="bc-row" class:hot>
+              {@render rowContent(row, hot)}
+            </li>
+          {/if}
         {/each}
       </ul>
       <p

@@ -171,6 +171,8 @@ export const FULL_COURT_PERK_OFFER_SIZE = 4;
 export const FULL_COURT_MAX_PERKS = 2;
 export const FULL_COURT_MAX_PERK_REROLLS = 3;
 export const FULL_COURT_PERK_REROLL_PRICE_DOLLARS = 2_000_000;
+/** Second Opinion grants three draft-board redraws. */
+export const FULL_COURT_MAX_BOARD_REROLLS = 3;
 
 export const fullCourtCampFocusSchema = z.enum(['conditioning', 'fundamentals', 'chemistry']);
 export type FullCourtCampFocus = z.infer<typeof fullCourtCampFocusSchema>;
@@ -366,6 +368,7 @@ export const fullCourtDraftStateSchema = z
     /** Seeded four-perk offer; absent on legacy saves. */
     perkOffers: fullCourtPerkOfferSchema.optional(),
     perkRerollsUsed: z.number().int().min(0).max(FULL_COURT_MAX_PERK_REROLLS).optional(),
+    boardRerollsUsed: z.number().int().min(0).max(FULL_COURT_MAX_BOARD_REROLLS).optional(),
     /** Front Office allows one post-draft replacement per run. */
     frontOfficeSwapUsed: z.boolean().optional(),
   })
@@ -557,6 +560,16 @@ export type FullCourtRerollPerkOffersCommand = z.infer<
   typeof fullCourtRerollPerkOffersCommandSchema
 >;
 
+export const fullCourtRerollDraftOfferCommandSchema = z.object({
+  command: z.literal('reroll-full-court-draft-offer'),
+  commandId: commandIdSchema,
+  runId: idSchema,
+  expectedRevision: z.number().int().nonnegative(),
+});
+export type FullCourtRerollDraftOfferCommand = z.infer<
+  typeof fullCourtRerollDraftOfferCommandSchema
+>;
+
 export const fullCourtSwapPlayerCommandSchema = z.object({
   command: z.literal('swap-full-court-player'),
   commandId: commandIdSchema,
@@ -574,6 +587,7 @@ export const fullCourtCommandSchema = z.discriminatedUnion('command', [
   fullCourtFinishDraftCommandSchema,
   fullCourtPurchaseReportCommandSchema,
   fullCourtRerollPerkOffersCommandSchema,
+  fullCourtRerollDraftOfferCommandSchema,
   fullCourtSwapPlayerCommandSchema,
 ]);
 export type FullCourtCommand = z.infer<typeof fullCourtCommandSchema>;

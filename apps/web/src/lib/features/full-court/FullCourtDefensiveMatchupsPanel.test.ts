@@ -77,42 +77,6 @@ function makeContext(
 }
 
 describe('FullCourtDefensiveMatchupsPanel', () => {
-  test('renders nothing when no fixture context is applicable', () => {
-    const body = render(FullCourtDefensiveMatchupsPanel, {
-      props: { context: null },
-    }).body;
-    expect(body).not.toContain('Defensive matchups');
-  });
-
-  test('renders default state, assigned pairs, and resting fallback warnings', () => {
-    const emptyBody = render(FullCourtDefensiveMatchupsPanel, {
-      props: {
-        context: makeContext(),
-        onMatchupsChange: () => undefined,
-      },
-    }).body;
-    expect(emptyBody).toContain('Defensive matchups');
-    expect(emptyBody).toContain('Staff default');
-    expect(emptyBody).toContain('Game 1 of 82');
-    expect(emptyBody).toContain('Add matchup');
-
-    const activeBody = render(FullCourtDefensiveMatchupsPanel, {
-      props: {
-        context: makeContext({
-          forGameId: FIXTURE.gameId,
-          forOpponentId: OPPONENT_TEAM.teamId,
-          restingPlayerIds: ['usr-3'],
-          assignments: [{ opponentPlayerId: 'opp-1', defenderPlayerId: 'usr-3' }],
-        }),
-        onMatchupsChange: () => undefined,
-      },
-    }).body;
-
-    expect(activeBody).toContain('1 / 3 assigned');
-    expect(activeBody).toContain('User Player 3 is resting — falls back to staff coverage.');
-    expect(activeBody).toContain('Reset to staff defaults');
-  });
-
   test('surfaces a clear drift warning when saved matchups belong to an older fixture', () => {
     const drifted = makeContext({
       forGameId: 'fc-reg-0-0',

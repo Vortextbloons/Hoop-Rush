@@ -6,7 +6,6 @@ import {
   CAP_RUSH_RULES_VERSION,
   CAP_RUSH_STRIKE_EVERY,
   capRushIsolationDue,
-  capRushIsolationReason,
   capRushStrikeApplies,
   capRushStrikeDue,
 } from '@hoop-rush/data-contracts';
@@ -41,11 +40,6 @@ describe('cap rush isolation cadence', () => {
   it('fires every third possession in the second apron', () => {
     expect(ordinalsWhere(SECOND, 12)).toEqual([3, 6, 9, 12]);
     expect(CAP_RUSH_HERO_BALL_ISOLATION_EVERY).toBe(3);
-  });
-
-  it('names the mechanism after the apron it belongs to', () => {
-    expect(capRushIsolationReason(FIRST)).toBe('give-me-the-ball');
-    expect(capRushIsolationReason(SECOND)).toBe('hero-ball');
   });
 
   it('rejects a nonpositive possession ordinal', () => {

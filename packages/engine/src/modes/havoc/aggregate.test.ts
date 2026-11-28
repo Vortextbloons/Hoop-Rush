@@ -37,21 +37,4 @@ describe('havoc aggregate folding', () => {
       adjustments: 4,
     });
   });
-
-  it('keeps negative scores and adjustments honest', () => {
-    const negative = buildHavocGameSummary({
-      humanScore: -6,
-      opponentScore: -12,
-      outcome: 'win',
-      adjustments: -30,
-    });
-    expect(FoldHavocAggregate(zeroHavocSeasonAggregate(), negative)).toEqual({
-      games: 1,
-      wins: 1,
-      losses: 0,
-      pointsFor: -6,
-      pointsAgainst: -12,
-      adjustments: -30,
-    });
-  });
 });

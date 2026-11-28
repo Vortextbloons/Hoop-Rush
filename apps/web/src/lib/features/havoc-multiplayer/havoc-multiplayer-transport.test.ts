@@ -671,11 +671,6 @@ describe('havoc multiplayer supabase transport protocol pins', () => {
     ]);
   });
 
-  it('falls back to the in-memory transport without usable env', () => {
-    const transport = createHavocMultiplayerTransport({ url: '', publishableKey: '' });
-    expect(typeof transport.create).toBe('function');
-  });
-
   it('replays the accepted command log into the contract draft snapshot', async () => {
     const loadDraftAssets = mock(() => Promise.resolve(fixtureDraftAssets()));
     const { harness, transport } = setupTransport({

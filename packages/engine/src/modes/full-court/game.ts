@@ -115,7 +115,7 @@ const REGULATION_PERIOD_SECONDS = 720;
 const OVERTIME_PERIOD_SECONDS = 300;
 const MAX_SUBSTITUTIONS_PER_BOUNDARY = 8;
 
-export type FullCourtSeedStream = 'possession' | 'tip' | 'technical';
+export type FullCourtSeedStream = 'possession' | 'tip' | 'technical' | 'injury';
 
 /** Named per-subsystem seed streams derived from the game seed. */
 export function fullCourtStreamSeed(seed: Seed, stream: FullCourtSeedStream): Seed {
@@ -189,6 +189,8 @@ export interface FullCourtPlayerLine {
   readonly fatigueLevel: number;
   readonly foulsOut: boolean;
   readonly emergencyContinuation: boolean;
+  /** The player left this game with an injury and did not return. */
+  readonly injuredInGame?: boolean;
   /** Number of recorded lineup stints that include this player. */
   readonly stints: number;
 }
@@ -232,7 +234,7 @@ export interface FullCourtGameResult {
   /** Live seconds elapsed in the game. */
   readonly totalSeconds: number;
   /**
-   * Largest lead each side held at any point. Optional on legacy recorded
+   * Largest deficit each side faced at any point. Optional on legacy recorded
    * results that predate the field.
    */
   readonly largestDeficit?: { readonly home: number; readonly away: number };
@@ -281,6 +283,15 @@ export type FullCourtTapeEvent =
       readonly deltas?: readonly FullCourtTapePlayerDelta[];
     };
 
+export interface FullCourtInGameInjury {
+  readonly teamId: string;
+  readonly playerId: SimulationPlayer['playerId'];
+  readonly playerVersionId: string | undefined;
+  /** Zero-based period; 4 and above are overtime. */
+  readonly period: number;
+  readonly clockSeconds: number;
+}
+
 export interface FullCourtGameOptions {
   /** Opt-in event writer. It never consumes RNG, so results are unchanged. */
   readonly record?: boolean;
@@ -288,6 +299,13 @@ export interface FullCourtGameOptions {
   readonly lineupFacts?: boolean;
   /** Optional possession effects. Within-game fatigue applies through player ratings. */
   readonly effects?: EffectsHook;
+  /**
+   * Per-second injury hazards by side and player id. Absent leaves the game
+   * untouched; the health layer supplies hazards only when profiles are enabled.
+   */
+  readonly inGameInjuryHazards?: Readonly<
+    Partial<Record<'home' | 'away', Readonly<Record<string, number>>>>
+  >;
 }
 
 export interface FullCourtRecordedGameOutput {
@@ -480,6 +498,7 @@ class RotationRuntime {
   readonly stintSeconds: number[];
   readonly fouls: number[];
   readonly emergency: boolean[];
+  readonly injured: boolean[];
   readonly ruleState: FullCourtRuleRuntimeState;
   readonly stints: FullCourtLineupStint[] = [];
   technicalFouls = 0;
@@ -523,6 +542,7 @@ class RotationRuntime {
     this.stintSeconds = plan.roster.map(() => 0);
     this.fouls = plan.roster.map(() => 0);
     this.emergency = plan.roster.map(() => false);
+    this.injured = plan.roster.map(() => false);
     this.ruleState = {
       activated: plan.rules.map(() => false),
       cooldownsUntil: plan.rules.map(() => 0),
@@ -552,6 +572,22 @@ class RotationRuntime {
 
   levelOf(index: number): number {
     return fatigueLevelOf(this.energy[index] ?? 0);
+  }
+
+  injure(index: number): void {
+    this.injured[index] = true;
+  }
+
+  /** True when a healthy reserve can replace an injured player. */
+  hasHealthyReserve(): boolean {
+    const onCourt = new Set(this.slots);
+    return this.plan.roster.some(
+      (_player, index) =>
+        !onCourt.has(index) &&
+        this.plan.available[index] === true &&
+        this.injured[index] !== true &&
+        (this.fouls[index] ?? 0) < FULL_COURT_FOUL_LIMIT,
+    );
   }
 
   activeRecorderIndices(): readonly number[] {
@@ -660,6 +696,7 @@ class RotationRuntime {
       energies: this.energy,
       fouls: this.fouls,
       emergency: this.emergency,
+      injured: this.injured,
       playedSeconds: this.playedSeconds,
       stintSeconds: this.slots.map((index) => this.stintSeconds[index] ?? 0),
     };
@@ -743,6 +780,8 @@ export interface FullCourtGameRun {
   readonly tape: readonly FullCourtTapeEvent[] | null;
   /** Null or absent when compact lineup facts were not requested. */
   readonly lineupFacts?: FullCourtGameLineupFacts | null;
+  /** Players who left this game with an injury; empty when hazards are absent. */
+  readonly inGameInjuries?: readonly FullCourtInGameInjury[];
 }
 
 export function runFullCourtGame(
@@ -827,6 +866,11 @@ export function runFullCourtGame(
   const possessionRng = context.rngFactory(fullCourtStreamSeed(input.seed, 'possession'));
   const tipRng = context.rngFactory(fullCourtStreamSeed(input.seed, 'tip'));
   const technicalRng = context.rngFactory(fullCourtStreamSeed(input.seed, 'technical'));
+  const injuryRng =
+    options.inGameInjuryHazards === undefined
+      ? null
+      : context.rngFactory(fullCourtStreamSeed(input.seed, 'injury'));
+  const inGameInjuries: FullCourtInGameInjury[] = [];
   const tacticalEffects = fullCourtTacticsEffects(options.effects, [homeTactics, awayTactics]);
   // The shared effects channel looks up player versions. Legacy rosters still use lineup tactics.
   const effects =
@@ -864,8 +908,12 @@ export function runFullCourtGame(
   let offense = openingTipWinner;
   let globalSeconds = 0;
   let period = 0;
-  /** Largest lead each side held at any point, tracked from live scoring. */
   const largestDeficit = { home: 0, away: 0 };
+  const trackDeficit = () => {
+    const margin = recorder.sides[0].points - recorder.sides[1].points;
+    if (margin > largestDeficit.away) largestDeficit.away = margin;
+    else if (-margin > largestDeficit.home) largestDeficit.home = -margin;
+  };
 
   for (;;) {
     if (period > 0) {
@@ -946,10 +994,19 @@ export function runFullCourtGame(
       secondsRemaining = state.secondsRemaining;
       globalSeconds += secondsElapsed;
       chargeTime(runtimes, secondsElapsed, effects);
+      if (injuryRng !== null && options.inGameInjuryHazards !== undefined) {
+        drawInGameInjuries(
+          runtimes,
+          options.inGameInjuryHazards,
+          secondsElapsed,
+          injuryRng,
+          period,
+          secondsRemaining,
+          inGameInjuries,
+        );
+      }
       const foulCharges = refreshFouls(runtimes, ctx);
-      const margin = recorder.sides[0].points - recorder.sides[1].points;
-      if (margin > largestDeficit.home) largestDeficit.home = margin;
-      else if (-margin > largestDeficit.away) largestDeficit.away = -margin;
+      trackDeficit();
 
       if (tape !== null && homeUnit !== null && awayUnit !== null) {
         const deltas = tripDeltas?.capture(recorder);
@@ -1010,6 +1067,7 @@ export function runFullCourtGame(
           secondsRemaining,
           tape,
           lineupFacts,
+          trackDeficit,
         );
       }
       resolveSubstitutions(
@@ -1056,7 +1114,12 @@ export function runFullCourtGame(
     totalSeconds: globalSeconds,
     largestDeficit,
   };
-  return { result, tape, lineupFacts: lineupFacts?.finish(result) ?? null };
+  return {
+    result,
+    tape,
+    lineupFacts: lineupFacts?.finish(result) ?? null,
+    ...(options.inGameInjuryHazards === undefined ? {} : { inGameInjuries }),
+  };
 }
 
 function setRecorderActiveUnits(
@@ -1066,6 +1129,45 @@ function setRecorderActiveUnits(
 ): void {
   if (indices.length === 5) recorder.setActiveFive(side, indices);
   else recorder.setActiveUnits(side, indices);
+}
+
+/**
+ * Draws at most one in-game injury per side per trip. The guard skips a team
+ * with no healthy reserve so the five-on-the-floor invariant is never broken.
+ */
+function drawInGameInjuries(
+  runtimes: readonly RotationRuntime[],
+  hazards: NonNullable<FullCourtGameOptions['inGameInjuryHazards']>,
+  secondsElapsed: number,
+  rng: Rng,
+  period: number,
+  clockSeconds: number,
+  events: FullCourtInGameInjury[],
+): void {
+  if (secondsElapsed <= 0) return;
+  for (const runtime of runtimes) {
+    const side = runtime.side === 0 ? 'home' : 'away';
+    const sideHazards = hazards[side];
+    if (sideHazards === undefined) continue;
+    for (const index of runtime.slots) {
+      if (runtime.injured[index] === true) continue;
+      const player = runtime.playerAt(index);
+      const hazard = sideHazards[player.playerId];
+      if (hazard === undefined || hazard <= 0) continue;
+      if (!runtime.hasHealthyReserve()) continue;
+      const probability = 1 - Math.exp(-hazard * secondsElapsed);
+      if (!rng.chance(probability)) continue;
+      runtime.injure(index);
+      events.push({
+        teamId: runtime.teamId,
+        playerId: player.playerId,
+        playerVersionId: player.playerVersionId,
+        period,
+        clockSeconds,
+      });
+      break;
+    }
+  }
 }
 
 function chargeTime(
@@ -1212,6 +1314,7 @@ function awardEmergencyTechnicals(
   clockSeconds: number,
   tape: FullCourtTapeEvent[] | null,
   lineupFacts: LineupFactTracker | null,
+  trackDeficit: () => void,
 ): void {
   for (const charge of charges) {
     const runtime = runtimes[charge.side];
@@ -1227,6 +1330,7 @@ function awardEmergencyTechnicals(
       runtime.technicalFouls += 1;
       const made = rng.chance(freeThrowProbability(shooter, profile));
       recorder.freeThrow(opponent.side, slot, made);
+      if (made) trackDeficit();
       if (!made) recorder.teamRebound(runtime.side);
       lineupFacts?.recordTechnical(homeUnit, awayUnit, opponent.side, made);
       tape?.push({
@@ -1284,7 +1388,8 @@ function resolveSubstitutions(
       (index) =>
         (runtime.fouls[index] ?? 0) >= FULL_COURT_FOUL_LIMIT && runtime.emergency[index] !== true,
     );
-    const forced = disqualified !== undefined;
+    const injured = runtime.slots.some((index) => runtime.injured[index] === true);
+    const forced = disqualified !== undefined || injured;
     if (!forced && !request.legalWindow) continue;
     for (let attempt = 0; attempt < MAX_SUBSTITUTIONS_PER_BOUNDARY; attempt += 1) {
       const decision = planSubstitution(runtime.snapshot(), context, runtime.ruleState);
@@ -1293,7 +1398,9 @@ function resolveSubstitutions(
         runtime.emergency[decision.playerIndex] = true;
         continue;
       }
-      if (!request.legalWindow && decision.reason !== 'foul-out') break;
+      if (!request.legalWindow && decision.reason !== 'foul-out' && decision.reason !== 'injury') {
+        break;
+      }
       // Close the stint before the swap so minutes, points, and possessions belong
       // to the five that was actually on the floor.
       applySwap(runtime, recorder, request.globalSeconds, decision.slot, decision.inIndex);
@@ -1376,7 +1483,7 @@ function teamResult(runtime: RotationRuntime, recorder: GameRecorder): FullCourt
       playerId: player.playerId,
       displayName: player.displayName,
       startedGame: started.has(index),
-      available: runtime.plan.available[index] === true,
+      available: runtime.plan.available[index] === true && runtime.injured[index] !== true,
       plannedSeconds: runtime.plan.targetSeconds[index] ?? 0,
       seconds: played,
       minutes: Math.round((played / 60) * 10) / 10,
@@ -1396,6 +1503,7 @@ function teamResult(runtime: RotationRuntime, recorder: GameRecorder): FullCourt
       fatigueLevel: fatigueLevelOf(energy),
       foulsOut: (runtime.fouls[index] ?? 0) >= FULL_COURT_FOUL_LIMIT,
       emergencyContinuation: runtime.emergency[index] === true,
+      ...(runtime.injured[index] === true ? { injuredInGame: true } : {}),
       stints: stintTotals?.count ?? 0,
     };
   });

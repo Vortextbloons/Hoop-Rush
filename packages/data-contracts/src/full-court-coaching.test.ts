@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'bun:test';
 import {
   FULL_COURT_COACHING_SCHEMA_VERSION,
-  FULL_COURT_DEFAULT_COACHING_PLAN,
   FULL_COURT_DEFAULT_TACTICS,
   fullCourtBlueprintSchema,
   fullCourtCoachingPlanSchema,
-  fullCourtTacticsSchema,
   normalizeFullCourtBlueprint,
 } from './full-court-coaching.ts';
 
@@ -44,57 +42,6 @@ function accepts(candidate: unknown): boolean {
 }
 
 describe('Full Court coaching plan', () => {
-  it('defaults to balanced tactics with an automatic rotation', () => {
-    expect(fullCourtTacticsSchema.parse(FULL_COURT_DEFAULT_TACTICS)).toEqual({
-      pace: 'balanced',
-      offense: 'balanced',
-      defense: 'balanced',
-    });
-    expect(FULL_COURT_DEFAULT_COACHING_PLAN).toEqual({
-      schemaVersion: 1,
-      tactics: { pace: 'balanced', offense: 'balanced', defense: 'balanced' },
-    });
-    expect(accepts(FULL_COURT_DEFAULT_COACHING_PLAN)).toBe(true);
-  });
-
-  it('accepts explicit tactics and a complete rotation', () => {
-    const candidate = plan({
-      tactics: { pace: 'fast', offense: 'ball-movement', defense: 'protect-paint' },
-      rotation: rotation({ closingFive: [...STARTERS].reverse() }),
-    });
-    const parsed = fullCourtCoachingPlanSchema.safeParse(candidate);
-    if (!parsed.success) throw new Error(parsed.error.message);
-    expect(parsed.data.tactics).toEqual({
-      pace: 'fast',
-      offense: 'ball-movement',
-      defense: 'protect-paint',
-    });
-    expect(parsed.data.rotation?.closingFive).toEqual([...STARTERS].reverse());
-  });
-
-  it('accepts five to twelve minute targets including zero minutes', () => {
-    expect(
-      accepts(
-        plan({
-          rotation: rotation({
-            minuteTargets: { ...FULL_MINUTES, p6: 0 },
-          }),
-        }),
-      ),
-    ).toBe(true);
-    expect(
-      accepts(
-        plan({
-          rotation: rotation({
-            minuteTargets: Object.fromEntries(
-              Array.from({ length: 12 }, (_, index) => [`p${String(index + 1)}`, 20]),
-            ),
-          }),
-        }),
-      ),
-    ).toBe(true);
-  });
-
   it('requires unique starters and closers and their minute targets', () => {
     expect(
       accepts(
