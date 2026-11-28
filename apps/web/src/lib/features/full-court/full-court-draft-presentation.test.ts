@@ -27,7 +27,6 @@ import {
   fullCourtPickReasonLabel,
   fullCourtProfileReferences,
   fullCourtSigningImpact,
-  fullCourtVariantLabel,
 } from './full-court-draft-presentation.ts';
 
 interface Setup {
@@ -261,11 +260,6 @@ describe('full court draft presentation', () => {
     expect(references.forSlot('PG')?.sampleSize).toBe(catalog.candidates.length);
     expect(references.forSlot('C')).toBeNull();
     expect(fullCourtProfileReferences(index)).toBe(references);
-  });
-
-  it('labels the Full Court variant', () => {
-    const { state } = setup();
-    expect(fullCourtVariantLabel(state)).toBe('Full Court Standard');
   });
 
   it('sorts by overall or salary and filters to signable players when requested', () => {

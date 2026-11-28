@@ -30,7 +30,7 @@ const BUCKET_RULES: Readonly<Record<CapRushBucket, OfferBucketRule>> = {
   wildcard: { bucket: 'wildcard', minOverall: 40, maxOverall: 99 },
 };
 
-function roundBucketRecipe(seed: string): readonly OfferBucketRule[] {
+function roundBucketRecipe(seed: string, extraBoard: boolean): readonly OfferBucketRule[] {
   const rng = createRng(seed);
   const topSlot1: CapRushBucket =
     rng.next() < ELITE_SLOT_CHANCE ? 'elite' : rng.next() < 0.5 ? 'strong' : 'rotation';
@@ -45,6 +45,7 @@ function roundBucketRecipe(seed: string): readonly OfferBucketRule[] {
     'budget',
     'budget',
     'wildcard',
+    ...(extraBoard ? (['strong', 'rotation'] as const) : []),
   ];
   return buckets.map((bucket) => BUCKET_RULES[bucket]);
 }
@@ -75,18 +76,19 @@ function drawBucketPlayer(input: {
 }
 
 /**
- * Draws a positionless 8-card offer for the current Full Court round with varied
- * per-round star odds and shuffled card order (like Cap Rush).
+ * Draws a positionless eight-card offer (ten with Extra Board) for the current
+ * Full Court round with varied per-round star odds and shuffled card order.
  */
 export function drawFullCourtRoundOffer(input: {
   readonly index: FullCourtCatalogIndex;
   readonly state: Pick<
     FullCourtDraftState,
-    'runSeed' | 'picks' | 'money' | 'spending' | 'stage' | 'pool'
+    'runSeed' | 'picks' | 'money' | 'spending' | 'stage' | 'pool' | 'reports'
   >;
   readonly round: number;
 }): FullCourtRoundOffer | undefined {
   if (input.state.stage !== 'drafting') return undefined;
+  const extraBoard = input.state.reports?.some((report) => report.kind === 'extra-board') === true;
   const assessState = input.state as FullCourtDraftState;
   const excluded = new Set(input.state.picks.map((pick) => pick.player.playerId));
   const candidates = input.index.catalog.candidates;
@@ -101,6 +103,7 @@ export function drawFullCourtRoundOffer(input: {
         OFFER_SEED_PURPOSE,
         `r${String(input.round)}-a${String(attempt)}-recipe`,
       ),
+      extraBoard,
     );
 
     for (const [slot, rule] of recipe.entries()) {

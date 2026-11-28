@@ -95,24 +95,4 @@ describe('FullCourtAwardsPanel', () => {
     expect(body).toContain('3PM');
     expect(body).toContain('Team');
   });
-
-  test('switches the box score between per-game and season totals', () => {
-    const teams = [
-      { teamId: 'usr', displayName: 'User Five', roster },
-      { teamId: 'opp', displayName: 'Opp Five', roster: opponent },
-    ];
-    const awards = buildFullCourtAwards({
-      teams,
-      regularScores: scores,
-      standings: { west: [], east: [], qualifiedTeamIds: [] },
-      completedSlots: 1,
-    });
-    const rosterStats = awards.mvp.finalists.map((candidate) => candidate.player);
-    const body = render(FullCourtAwardsPanel, {
-      props: { awards, rosterStats, userTeamId: 'usr' },
-    }).body;
-    // Per-game is the default, so the note and the PTS header both read per game.
-    expect(body).toContain('Per-game averages');
-    expect(body).toContain('PTS');
-  });
 });

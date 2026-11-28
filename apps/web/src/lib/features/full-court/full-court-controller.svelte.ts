@@ -26,11 +26,13 @@ import {
   fullCourtDefensiveMatchupsSchema,
   idSchema,
   type FullCourtBlueprint,
+  type FullCourtCampFocus,
   type FullCourtCoachingPlan,
   type FullCourtCommand,
   type FullCourtDefensiveMatchupAssignment,
   type FullCourtDefensiveMatchups,
   type FullCourtDraftState,
+  type FullCourtFilmExploit,
   type FullCourtPlayoffCheckpoint,
   type FullCourtPracticeReport,
   type FullCourtReportKind,
@@ -46,6 +48,7 @@ import {
   validateFullCourtDefensiveMatchups,
   type FullCourtCatalogIndex,
   type FullCourtGameHealthOutcome,
+  type FullCourtPerkEffects,
   type FullCourtPlayoffLock,
   type FullCourtPlayoffOpponentPreview,
   type FullCourtSeasonLock,
@@ -95,6 +98,8 @@ export class FullCourtController {
   playoffs = $state.raw<PlayoffState | null>(null);
   latestGame = $state.raw<PlayedGame | null>(null);
   practice = $state.raw<FullCourtPracticeReport | null>(null);
+  /** Film Room exploit chosen for the next user fixture, if any. */
+  filmExploit = $state.raw<FullCourtFilmExploit | null>(null);
   /**
    * The one broadcast awaiting a Continue. A watched sim lands here instead of
    * the hub, so the next sim cannot begin until the player closes it.
@@ -181,10 +186,7 @@ export class FullCourtController {
 
   #practiceRunCount = 0;
 
-  startDraft(
-    variant: 'standard' = 'standard',
-    perks: readonly FullCourtReportKind[] = [],
-  ): Promise<void> {
+  startDraft(variant: 'standard' = 'standard'): Promise<void> {
     return this.#act(async () => {
       if (this.#assets === null) return;
       const runId = idSchema.parse(newRequestId('full-court'));
@@ -197,17 +199,6 @@ export class FullCourtController {
         variant,
         catalog: this.#assets.catalogSource,
       });
-      for (const perk of perks) {
-        if (this.draft === null) break;
-        const target: FullCourtReportTarget = { kind: perk };
-        await this.#submit({
-          command: 'purchase-full-court-report',
-          commandId: newSeasonId('command'),
-          runId,
-          expectedRevision: this.draft.revision,
-          target,
-        });
-      }
       localStorage.setItem(FULL_COURT_ACTIVE_RUN_KEY, runId);
       await this.#openRun(runId);
     });
@@ -231,6 +222,7 @@ export class FullCourtController {
       this.practice = null;
       this.playback = null;
       this.notice = null;
+      this.filmExploit = null;
       this.pendingForfeit = false;
       this.#progression.reset();
       this.#clearRest();
@@ -539,6 +531,61 @@ export class FullCourtController {
     });
   }
 
+  purchasePerk(kind: FullCourtReportKind, focus?: FullCourtCampFocus): Promise<void> {
+    const target: FullCourtReportTarget =
+      kind === 'training-camp' ? { kind, ...(focus === undefined ? {} : { focus }) } : { kind };
+    return this.purchaseReport(target);
+  }
+
+  rerollPerks(): Promise<void> {
+    return this.#act(async () => {
+      const draft = this.draft;
+      if (draft === null) return;
+      await this.#submit({
+        command: 'reroll-full-court-perk-offers',
+        commandId: newSeasonId('command'),
+        runId: draft.runId,
+        expectedRevision: draft.revision,
+      });
+    });
+  }
+
+  swapPlayer(outPlayerVersionId: string, inPlayerVersionId: string): Promise<void> {
+    return this.#act(async () => {
+      const draft = this.draft;
+      if (draft === null) return;
+      await this.#submit({
+        command: 'swap-full-court-player',
+        commandId: newSeasonId('command'),
+        runId: draft.runId,
+        expectedRevision: draft.revision,
+        outPlayerVersionId,
+        inPlayerVersionId,
+      });
+    });
+  }
+
+  setFilmExploit(exploit: FullCourtFilmExploit | null): void {
+    this.filmExploit = exploit;
+  }
+
+  /** Projects owned perks onto the next user fixture. */
+  perkEffects(): FullCourtPerkEffects | undefined {
+    const reports = this.draft?.reports ?? [];
+    if (reports.length === 0) return undefined;
+    const camp = reports.find((report) => report.kind === 'training-camp');
+    const filmExploit = reports.some((report) => report.kind === 'opponent-film')
+      ? (this.filmExploit ?? undefined)
+      : undefined;
+    return {
+      ...(camp === undefined ? {} : { campFocus: camp.focus ?? 'conditioning' }),
+      sportsScience: reports.some((report) => report.kind === 'sports-science'),
+      homeFortress: reports.some((report) => report.kind === 'home-fortress'),
+      insurance: reports.some((report) => report.kind === 'insurance-policy'),
+      ...(filmExploit === undefined ? {} : { filmExploit }),
+    };
+  }
+
   runPractice(requestedOpponentId?: string): Promise<void> {
     return this.#act(async () => {
       const season = this.season;
@@ -699,8 +746,12 @@ export class FullCourtController {
         season,
         playoffs: this.playoffs,
         pinned,
+        ...(this.perkEffects() === undefined ? {} : { perkEffects: this.perkEffects() }),
       });
       if (this.#isDisposed()) return;
+      if (this.latestGame !== previousGame && this.filmExploit !== null) {
+        this.filmExploit = null;
+      }
       if (
         record &&
         count === 1 &&

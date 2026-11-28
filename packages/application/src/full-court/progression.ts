@@ -13,6 +13,7 @@ import {
   type FullCourtGameHealthOutcome,
   type FullCourtPlayoffLock,
   type FullCourtPlayoffSeries,
+  type FullCourtPerkEffects,
   type FullCourtSeasonLock,
   type FullCourtSeasonSlotOptions,
   type FullCourtSeasonSlotOutcome,
@@ -220,6 +221,7 @@ export function fullCourtSlotOptions(input: {
   readonly userGameId: string | null;
   readonly acceptForfeit: boolean;
   readonly record: boolean;
+  readonly perkEffects?: FullCourtPerkEffects;
 }): FullCourtSeasonSlotOptions {
   const { coaching, pinned, userGameId } = input;
   const matchupGameId = pinned.matchupGameId;
@@ -231,6 +233,7 @@ export function fullCourtSlotOptions(input: {
     rules: coaching.rules,
     hierarchy: coaching.hierarchy,
     record: input.record,
+    ...(input.perkEffects === undefined ? {} : { perkEffects: input.perkEffects }),
     ...(pinned.restGameId !== null &&
     pinned.restGameId === userGameId &&
     pinned.restingPlayerIds.length > 0

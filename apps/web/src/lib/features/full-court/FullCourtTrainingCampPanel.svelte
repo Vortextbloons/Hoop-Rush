@@ -8,6 +8,7 @@
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
   import FullCourtPortrait from './FullCourtPortrait.svelte';
   import type { FullCourtArt } from './full-court-art.ts';
+  import { FULL_COURT_CAMP_FOCUS_PRESENTATION } from './full-court-perks.js';
 
   const CAMP_TARGET = { kind: 'training-camp' } as const;
 
@@ -37,6 +38,9 @@
     (draft.reports ?? []).find(
       (report) => fullCourtReportTargetKey(report.target) === fullCourtReportTargetKey(CAMP_TARGET),
     ) ?? null,
+  );
+  const campFocus = $derived(
+    campRecord?.focus === undefined ? null : FULL_COURT_CAMP_FOCUS_PRESENTATION[campRecord.focus],
   );
 
   function minutesText(value: number): string {
@@ -78,6 +82,14 @@
   {#if campRecord === null}
     <p class="mt-3 text-xs text-muted-foreground">Not purchased at run setup.</p>
   {:else}
+    {#if campFocus !== null}
+      <div
+        class="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-line-soft bg-surface-1 p-2.5"
+      >
+        <Badge tone="positive">{campFocus.title}</Badge>
+        <p class="min-w-0 flex-1 text-xs text-muted-foreground">{campFocus.description}</p>
+      </div>
+    {/if}
     <div class="mt-3 border-t border-line-soft pt-3">
       {#if practiceOpen}
         <div class="flex flex-wrap items-center gap-2">

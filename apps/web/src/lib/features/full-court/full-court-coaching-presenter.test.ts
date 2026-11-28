@@ -10,19 +10,29 @@ import {
 import { buildSimulationPlayer } from '@hoop-rush/test-fixtures';
 import {
   FULL_COURT_MAX_UNITS,
-  applyFullCourtBlueprintToDraft,
   blueprintHierarchyFromDraft,
+  clampFullCourtPlayerMinutes,
+  clampFullCourtUnitMinutes,
   defaultFullCourtCoachingDraft,
+  fullCourtBlueprintChanges,
   fullCourtCoachingDraft,
   fullCourtCoachingPlan,
   fullCourtCoachingSignature,
+  fullCourtLineupMatches,
+  fullCourtMinuteGapMessage,
+  fullCourtMinuteSummary,
   fullCourtPlayerHealthView,
   fullCourtStaffRotation,
-  rebalanceFullCourtMinuteTargets,
   fullCourtTeamMinutes,
   fullCourtUnitNameForLineup,
+  fullCourtUnitRolesAfterLineupChange,
+  fullCourtUnitRolesForLineup,
+  fullCourtUnitRolesWithRole,
+  rebalanceFullCourtMinuteTargets,
+  replaceFullCourtLineupSlot,
   validateFullCourtCoachingDraft,
   type FullCourtCoachingDraft,
+  type FullCourtUnitRole,
 } from './full-court-coaching-presenter.ts';
 
 const ROSTER: readonly SimulationPlayer[] = Array.from({ length: 8 }, (_, index) =>
@@ -724,7 +734,7 @@ describe('Full Court blueprint presenter glue', () => {
     expect(autoHierarchy?.primary).toMatchObject({ kind: 'starter-slot', slot: 0 });
   });
 
-  test('applies blueprint tactics and portable roles while preserving rotations, rules, and interface level', () => {
+  test('resolves blueprint tactics and portable roles without mutating the draft', () => {
     const draft = fullCourtCoachingDraft(
       {
         ...CUSTOM_PLAN,
@@ -745,6 +755,7 @@ describe('Full Court blueprint presenter glue', () => {
       DEFAULT_ROTATION,
       ROSTER_IDS,
     );
+    const before = JSON.stringify(draft);
 
     // Tactics-only blueprint preserves existing hierarchy and rotation.
     const legacyBlueprint = fullCourtBlueprintSchema.parse({
@@ -752,23 +763,17 @@ describe('Full Court blueprint presenter glue', () => {
       name: 'Legacy Pace',
       tactics: { pace: 'slow', offense: 'interior', defense: 'protect-paint' },
     });
-    const afterLegacy = applyFullCourtBlueprintToDraft(
-      draft,
-      legacyBlueprint,
-      ROSTER,
-      DEFAULT_ROTATION,
-    );
+    const afterLegacy = fullCourtBlueprintChanges(draft, legacyBlueprint, ROSTER, DEFAULT_ROTATION);
     expect(afterLegacy.changed).toBe(true);
-    expect(afterLegacy.draft.tactics).toEqual(legacyBlueprint.tactics);
-    expect(afterLegacy.draft.hierarchy).toEqual({
+    expect(afterLegacy.tactics).toEqual(legacyBlueprint.tactics);
+    expect(afterLegacy.hierarchy).toEqual({
       primaryPlayerId: 'p1',
       secondaryPlayerId: null,
       floorGeneralPlayerId: null,
     });
-    expect(afterLegacy.draft.rotationMode).toBe('custom');
-    expect(afterLegacy.draft.startingFive).toEqual(DEFAULT_ROTATION.startingFive);
-    expect(afterLegacy.draft.rules).toEqual(draft.rules);
-    expect(afterLegacy.draft.interfaceLevel).toBe('quick');
+    expect(draft.rotationMode).toBe('custom');
+    expect(draft.startingFive).toEqual(DEFAULT_ROTATION.startingFive);
+    expect(draft.interfaceLevel).toBe('quick');
 
     // Blueprint with portable roles updates tactics and binds distinct roles, flagging ties deterministically.
     const roleBlueprint = fullCourtBlueprintSchema.parse({
@@ -781,18 +786,12 @@ describe('Full Court blueprint presenter glue', () => {
         floorGeneral: { kind: 'starter-slot', slot: 0, preferredPositions: ['PG'] },
       },
     });
-    const afterRoles = applyFullCourtBlueprintToDraft(
-      afterLegacy.draft,
-      roleBlueprint,
-      ROSTER,
-      DEFAULT_ROTATION,
-    );
-    expect(afterRoles.draft.tactics).toEqual(roleBlueprint.tactics);
-    expect(afterRoles.draft.rotationMode).toBe('custom');
-    expect(afterRoles.draft.startingFive).toEqual(DEFAULT_ROTATION.startingFive);
-    expect(afterRoles.draft.rules).toEqual(draft.rules);
-    expect(afterRoles.draft.interfaceLevel).toBe('quick');
-    expect(afterRoles.draft.hierarchy).toEqual({
+    const afterRoles = fullCourtBlueprintChanges(draft, roleBlueprint, ROSTER, DEFAULT_ROTATION);
+    expect(afterRoles.tactics).toEqual(roleBlueprint.tactics);
+    expect(draft.rotationMode).toBe('custom');
+    expect(draft.startingFive).toEqual(DEFAULT_ROTATION.startingFive);
+    expect(draft.interfaceLevel).toBe('quick');
+    expect(afterRoles.hierarchy).toEqual({
       primaryPlayerId: 'p4',
       secondaryPlayerId: 'p2',
       floorGeneralPlayerId: 'p1',
@@ -850,8 +849,8 @@ describe('Full Court blueprint presenter glue', () => {
         floorGeneral: { kind: 'bench-slot', benchIndex: 2, preferredPositions: ['PG'] },
       },
     });
-    const afterFallbackAndVacant = applyFullCourtBlueprintToDraft(
-      afterRoles.draft,
+    const afterFallbackAndVacant = fullCourtBlueprintChanges(
+      draft,
       fallbackAndVacantBlueprint,
       distinctSix,
       sixRotation,
@@ -866,12 +865,113 @@ describe('Full Court blueprint presenter glue', () => {
       ['secondary', 'fallback', 'p2'],
       ['floorGeneral', 'vacant', null],
     ]);
-    expect(afterFallbackAndVacant.draft.hierarchy).toEqual({
+    expect(afterFallbackAndVacant.hierarchy).toEqual({
       primaryPlayerId: 'p1',
       secondaryPlayerId: 'p2',
       floorGeneralPlayerId: null,
     });
-    expect(afterFallbackAndVacant.draft.rules).toEqual(draft.rules);
-    expect(afterFallbackAndVacant.draft.interfaceLevel).toBe('quick');
+    expect(draft.interfaceLevel).toBe('quick');
+    expect(JSON.stringify(draft)).toBe(before);
+  });
+});
+
+describe('Full Court coaching plan helpers', () => {
+  test('swaps a player already in the five instead of duplicating him', () => {
+    expect(replaceFullCourtLineupSlot(['a', 'b', 'c', 'd', 'e'], 0, 'b')).toEqual([
+      'b',
+      'a',
+      'c',
+      'd',
+      'e',
+    ]);
+    expect(replaceFullCourtLineupSlot(['a', 'b', 'c', 'd', 'e'], 4, 'f')).toEqual([
+      'a',
+      'b',
+      'c',
+      'd',
+      'f',
+    ]);
+    expect(fullCourtLineupMatches(['a', 'b', 'c', 'd', 'e'], ['e', 'd', 'c', 'b', 'a'])).toBe(true);
+    expect(fullCourtLineupMatches(['a', 'a', 'c', 'd', 'e'], ['a', 'b', 'c', 'd', 'e'])).toBe(
+      false,
+    );
+  });
+
+  test('keeps applicable unit roles and drops roles that leave the five', () => {
+    const previousPlayerIds = ['p1', 'p2', 'p3', 'p4', 'p5'];
+    const roles: FullCourtUnitRole[] = [
+      {
+        playerIds: previousPlayerIds,
+        primaryPlayerId: 'p1',
+        floorGeneralPlayerId: 'p2',
+      },
+    ];
+
+    const swapped = fullCourtUnitRolesAfterLineupChange(roles, previousPlayerIds, [
+      'p1',
+      'p2',
+      'p3',
+      'p4',
+      'p6',
+    ]);
+    expect(swapped).toEqual([
+      {
+        playerIds: ['p1', 'p2', 'p3', 'p4', 'p6'],
+        primaryPlayerId: 'p1',
+        floorGeneralPlayerId: 'p2',
+      },
+    ]);
+    expect(fullCourtUnitRolesForLineup(swapped, ['p1', 'p2', 'p3', 'p4', 'p6'])).toEqual(
+      swapped?.[0],
+    );
+
+    const replacedPrimary = fullCourtUnitRolesAfterLineupChange(roles, previousPlayerIds, [
+      'p7',
+      'p2',
+      'p3',
+      'p4',
+      'p6',
+    ]);
+    expect(replacedPrimary).toEqual([
+      {
+        playerIds: ['p7', 'p2', 'p3', 'p4', 'p6'],
+        floorGeneralPlayerId: 'p2',
+      },
+    ]);
+  });
+
+  test('editing one unit role leaves another unit role intact', () => {
+    const first: FullCourtUnitRole = {
+      playerIds: ['p1', 'p2', 'p3', 'p4', 'p5'],
+      primaryPlayerId: 'p1',
+    };
+    const second: FullCourtUnitRole = {
+      playerIds: ['p1', 'p2', 'p3', 'p6', 'p7'],
+      floorGeneralPlayerId: 'p2',
+    };
+    const roles = [first, second];
+
+    expect(fullCourtUnitRolesWithRole(roles, second.playerIds, 'floorGeneralPlayerId', '')).toEqual(
+      [first],
+    );
+    expect(fullCourtUnitRolesWithRole(roles, second.playerIds, 'primaryPlayerId', 'p1')).toEqual([
+      first,
+      { ...second, primaryPlayerId: 'p1' },
+    ]);
+  });
+
+  test('clamps minute inputs and shares the summary copy', () => {
+    expect(clampFullCourtPlayerMinutes(61.4)).toBe(48);
+    expect(clampFullCourtPlayerMinutes(-3)).toBe(0);
+    expect(clampFullCourtPlayerMinutes(Number.NaN)).toBe(0);
+    expect(clampFullCourtUnitMinutes(99)).toBe(12);
+    expect(clampFullCourtUnitMinutes(Number.POSITIVE_INFINITY)).toBe(0);
+
+    expect(fullCourtMinuteSummary(240)).toBe('All 240 minutes assigned.');
+    expect(fullCourtMinuteSummary(239)).toBe('1 minute left to assign.');
+    expect(fullCourtMinuteSummary(242)).toBe('2 minutes over 240.');
+    expect(fullCourtMinuteGapMessage(1)).toBe('Add 1 more minute to reach 240.');
+    expect(fullCourtMinuteGapMessage(-2)).toBe('Remove 2 minutes to reach 240.');
+    expect(fullCourtMinuteGapMessage(0)).toBeNull();
   });
 });

@@ -18,6 +18,8 @@ import {
   fullCourtInjuryParticipants,
   type FullCourtInjuryEvent,
 } from './injuries.ts';
+import { planFullCourtOpponent } from './opponent-planning.ts';
+import type { FullCourtPerkHealth } from './perks.ts';
 import {
   FULL_COURT_MIN_ROSTER,
   FULL_COURT_REGULATION_SECONDS,
@@ -44,6 +46,7 @@ export interface FullCourtGameHealthOptions {
   readonly health?: Readonly<Partial<Record<Side, FullCourtTeamHealth>>>;
   readonly restingPlayerIds?: Readonly<Partial<Record<Side, readonly string[]>>>;
   readonly record?: boolean;
+  readonly opponentPlanningSide?: Side;
   /** Accumulate compact lineup facts without retaining a playback tape. */
   readonly lineupFacts?: boolean;
   /**
@@ -54,6 +57,8 @@ export interface FullCourtGameHealthOptions {
   readonly injuryProfiles?: FullCourtHealthProfileSet;
   /** Each side's future fixture days, strictly after this game's day. */
   readonly futureGameDays?: Readonly<Partial<Record<Side, readonly number[]>>>;
+  /** Run-perk recovery and injury modifiers, user side only. */
+  readonly perkHealth?: Readonly<Partial<Record<Side, FullCourtPerkHealth>>>;
 }
 
 export type FullCourtGameHealthOutcome =
@@ -69,6 +74,8 @@ export type FullCourtGameHealthOutcome =
       readonly health: Readonly<Record<Side, FullCourtTeamHealth>>;
       /** Postgame time-loss events; empty when the injury slice is disabled. */
       readonly injuries: readonly FullCourtInjuryEvent[];
+      /** Sides whose injury draw was cancelled by an Insurance charge. */
+      readonly shieldedSides?: readonly Side[];
       /** Pregame availability actually used, including injury and rest reasons. */
       readonly availability?: Readonly<Record<Side, readonly FullCourtAvailabilityEntry[]>>;
     } & FullCourtGameRun);
@@ -78,6 +85,7 @@ function prepareTeamHealth(
   dayOffset: number,
   previous: FullCourtTeamHealth | undefined,
   restIds: readonly string[] | undefined,
+  perk?: FullCourtPerkHealth,
 ) {
   const snapshot = previous === undefined ? undefined : fullCourtTeamHealthSchema.parse(previous);
   if (
@@ -97,7 +105,10 @@ function prepareTeamHealth(
     if (!rosterIds.has(id)) throw new Error(`Full Court health references unknown player ${id}`);
   }
   const days = snapshot === undefined ? 0 : dayOffset - snapshot.throughDay;
-  const recovery = days * RECOVERY_PER_DAY;
+  const recoveryDays = days + (perk?.recoveryDaysBonus ?? 0);
+  const recovery = recoveryDays * RECOVERY_PER_DAY * (perk?.recoveryScale ?? 1);
+  const cumulativeRecovery =
+    recoveryDays * CUMULATIVE_RECOVERY_PER_DAY * (perk?.recoveryScale ?? 1);
   const players: Record<string, FullCourtPlayerHealth> = {};
   let eligible = 0;
   let playing = 0;
@@ -106,7 +117,7 @@ function prepareTeamHealth(
     const loadBasisPoints = Math.max(0, (prior?.loadBasisPoints ?? 0) - recovery);
     const cumulativeLoadBasisPoints = Math.max(
       0,
-      (prior?.cumulativeLoadBasisPoints ?? 0) - days * CUMULATIVE_RECOVERY_PER_DAY,
+      (prior?.cumulativeLoadBasisPoints ?? 0) - cumulativeRecovery,
     );
     const returnDay = prior?.availableFromDay ?? null;
     const availableFromDay = returnDay !== null && returnDay > dayOffset ? returnDay : null;
@@ -153,7 +164,7 @@ export function fullCourtAvailabilityForGame(
   dayOffset: number,
   health: FullCourtTeamHealth | undefined,
 ): readonly FullCourtAvailabilityEntry[] {
-  return prepareTeamHealth(team, dayOffset, health, undefined).team.availability;
+  return prepareTeamHealth(team, dayOffset, health, undefined, undefined).team.availability;
 }
 
 function playerStrainFactor(
@@ -181,6 +192,7 @@ function addWorkload(
   result: FullCourtTeamResult,
   team: FullCourtTeamGameInput,
   injuryProfiles: FullCourtHealthProfileSet | undefined,
+  workloadScale = 1,
 ): void {
   const playersById = new Map(team.roster.map((player) => [player.playerId, player]));
   const staminaById = new Map(
@@ -192,7 +204,7 @@ function addWorkload(
     const prior = health.players[player.playerId];
     const rosterPlayer = playersById.get(player.playerId);
     const minutesLoad = Math.round(
-      (player.seconds / FULL_COURT_REGULATION_SECONDS) * REGULATION_LOAD,
+      (player.seconds / FULL_COURT_REGULATION_SECONDS) * REGULATION_LOAD * workloadScale,
     );
     const normalMinutes = Math.max(18, rosterPlayer?.anchors?.minutesPerGame ?? 32);
     const excessMinutes = Math.max(0, player.seconds / 60 - normalMinutes - 1);
@@ -205,7 +217,10 @@ function addWorkload(
     const cumulativeLoadBasisPoints = Math.min(
       FULL_LOAD,
       (prior?.cumulativeLoadBasisPoints ?? 0) +
-        Math.min(CUMULATIVE_GRACE, Math.round(excessMinutes * OVERLOAD_PER_MINUTE * strainFactor)),
+        Math.min(
+          CUMULATIVE_GRACE,
+          Math.round(excessMinutes * OVERLOAD_PER_MINUTE * strainFactor * workloadScale),
+        ),
     );
     health.players[player.playerId] = {
       ...(cumulativeLoadBasisPoints > 0 ? { cumulativeLoadBasisPoints } : {}),
@@ -238,12 +253,14 @@ export function runFullCourtGameWithHealth(
     dayOffset,
     options.health?.home,
     options.restingPlayerIds?.home,
+    options.perkHealth?.home,
   );
   const away = prepareTeamHealth(
     game.away,
     dayOffset,
     options.health?.away,
     options.restingPlayerIds?.away,
+    options.perkHealth?.away,
   );
   const prepared = { home, away };
   const sides = ['home', 'away'] as const;
@@ -255,11 +272,22 @@ export function runFullCourtGameWithHealth(
     const winner = sides.find((side) => !short.includes(side)) ?? null;
     return { kind: 'forfeit', sides: short, winner, health };
   }
-  const run = runFullCourtGame({ ...game, home: home.team, away: away.team }, context, {
+  const plannedGame = { ...game, home: home.team, away: away.team };
+  const planningSide = options.opponentPlanningSide;
+  if (planningSide !== undefined) {
+    const rivalSide = planningSide === 'home' ? 'away' : 'home';
+    plannedGame[planningSide] = planFullCourtOpponent(
+      plannedGame[planningSide],
+      [plannedGame[rivalSide]],
+      game.profile,
+    );
+  }
+  const run = runFullCourtGame(plannedGame, context, {
     record: options.record === true,
     lineupFacts: options.lineupFacts === true,
   });
   const injuries: FullCourtInjuryEvent[] = [];
+  const shieldedSides: Side[] = [];
   const profiles = options.injuryProfiles;
   if (profiles !== undefined) {
     for (const side of sides) {
@@ -283,17 +311,28 @@ export function runFullCourtGameWithHealth(
         futureDays: options.futureGameDays?.[side],
         context,
       });
+      if (options.perkHealth?.[side]?.injuryShield === true && drawn.length > 0) {
+        shieldedSides.push(side);
+        continue;
+      }
       for (const injury of drawn) applyInjury(health[side], injury);
       injuries.push(...drawn);
     }
   }
   for (const side of sides)
-    addWorkload(health[side], run.result[side], prepared[side].team, profiles);
+    addWorkload(
+      health[side],
+      run.result[side],
+      prepared[side].team,
+      profiles,
+      options.perkHealth?.[side]?.workloadScale ?? 1,
+    );
   return {
     kind: 'played',
     ...run,
     health,
     injuries,
+    ...(shieldedSides.length === 0 ? {} : { shieldedSides }),
     availability: {
       home: prepared.home.team.availability,
       away: prepared.away.team.availability,

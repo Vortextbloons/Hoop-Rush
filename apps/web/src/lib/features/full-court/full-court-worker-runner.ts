@@ -219,7 +219,12 @@ class BrowserFullCourtWorkerRunner implements FullCourtWorkerRunner {
     });
     return {
       kind: 'simulated',
-      checkpoint: { ...checkpoint, completedThroughSlot: userOutcome.slot, healthByTeam },
+      checkpoint: {
+        ...checkpoint,
+        completedThroughSlot: userOutcome.slot,
+        healthByTeam,
+        ...(userOutcome.perkRuntime === undefined ? {} : { perkRuntime: userOutcome.perkRuntime }),
+      },
       scores,
       userGame: userOutcome.userGame,
     };

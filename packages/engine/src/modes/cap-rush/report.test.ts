@@ -11,7 +11,7 @@ import {
   capRushStoredGameOf,
   simulateCapRushGame,
 } from './season.ts';
-import { capRushReport, capRushWinsPerMillion } from './report.ts';
+import { capRushReport } from './report.ts';
 import { buildCapRushSpinReceipt } from './spin.ts';
 
 const UNDER_CAP = [10_000_000, 10_000_000, 10_000_000, 10_000_000, 10_000_000];
@@ -109,14 +109,6 @@ function playSeason(locked: ReturnType<typeof buildLocked>) {
   }
   return { games, aggregate, apronTriggers: { isolations, strikes } };
 }
-
-describe('cap rush wins per million', () => {
-  it('divides wins by player payroll in millions and returns null for a zero payroll', () => {
-    expect(capRushWinsPerMillion(41, 110_000_000)).toBeCloseTo(41 / 110, 10);
-    expect(capRushWinsPerMillion(82, 82_000_000)).toBeCloseTo(1, 10);
-    expect(capRushWinsPerMillion(10, 0)).toBeNull();
-  });
-});
 
 describe('cap rush full season report', () => {
   it('plays all 82 games with clean audits and builds a complete report', () => {

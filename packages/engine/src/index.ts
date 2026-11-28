@@ -354,6 +354,20 @@ export {
   type FullCourtPurchasePhase,
 } from './modes/full-court/draft-commands.ts';
 export {
+  FULL_COURT_PERK_OFFER_SEED_PURPOSE,
+  drawFullCourtPerkOffers,
+} from './modes/full-court/perk-offers.ts';
+export {
+  fullCourtFilmAvailable,
+  fullCourtFilmAvailablePlayoffs,
+  fullCourtInsuranceAvailable,
+  fullCourtInsuranceAvailablePlayoffs,
+  fullCourtPerkHealth,
+  withFullCourtPerkTeamEffects,
+  type FullCourtPerkEffects,
+  type FullCourtPerkHealth,
+} from './modes/full-court/perks.ts';
+export {
   fullCourtAbsenceTolerance,
   fullCourtAssessPick,
   fullCourtAssessPurchase,

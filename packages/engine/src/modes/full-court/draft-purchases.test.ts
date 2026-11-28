@@ -7,6 +7,7 @@ import type {
 import {
   FULL_COURT_DEFAULT_MONEY,
   FULL_COURT_MAX_REPORTS,
+  FULL_COURT_MAX_PERKS,
   commandIdSchema,
   fullCourtDraftStateSchema,
   fullCourtMoneyConfigSchema,
@@ -109,10 +110,22 @@ function buy(
   );
 }
 
+const PURCHASE_TEST_OFFER: FullCourtReportTarget['kind'][] = [
+  'lineup-fit',
+  'opponent-film',
+  'training-camp',
+  'player-scouting',
+];
+
 describe('full court report purchases', () => {
-  it('rejects a purchase past the report limit without charging the War Chest', () => {
+  it('preserves the legacy report limit without charging the War Chest', () => {
     const setup = fullCourtTestSetup();
-    let state = finish(setup, sixPickState(setup));
+    const confirmed = finish(
+      setup,
+      sixPickState(setup, { ...FULL_COURT_DEFAULT_MONEY, startingWarChestDollars: 500_000_000 }),
+    );
+    const { perkOffers: _offers, perkRerollsUsed: _rerolls, ...legacy } = confirmed;
+    let state = fullCourtDraftStateSchema.parse(legacy);
     for (let game = 1; game <= FULL_COURT_MAX_REPORTS; game++) {
       const purchase = buy(setup, state, {
         kind: 'opponent-film',
@@ -129,9 +142,9 @@ describe('full court report purchases', () => {
 
   it('publishes one price and one access scope per report kind', () => {
     expect(fullCourtReportPriceDollars('player-scouting')).toBe(5_000_000);
-    expect(fullCourtReportPriceDollars('lineup-fit')).toBe(5_000_000);
-    expect(fullCourtReportPriceDollars('opponent-film')).toBe(3_000_000);
-    expect(fullCourtReportPriceDollars('training-camp')).toBe(5_000_000);
+    expect(fullCourtReportPriceDollars('lineup-fit')).toBe(10_000_000);
+    expect(fullCourtReportPriceDollars('opponent-film')).toBe(10_000_000);
+    expect(fullCourtReportPriceDollars('training-camp')).toBe(8_000_000);
     expect(fullCourtReportScope('player-scouting')).toBe('run');
     expect(fullCourtReportScope('lineup-fit')).toBe('run');
     expect(fullCourtReportScope('opponent-film')).toBe('run');
@@ -273,24 +286,28 @@ describe('full court report purchases', () => {
     expect(outcome.result.rejection?.code).toBe('player-unavailable');
   });
 
-  it('allows buying run perks at the beginning before the roster is confirmed', () => {
+  it('enforces the offer and purchase limit before roster confirmation', () => {
     const setup = fullCourtTestSetup();
-    let state = setup.state;
-    for (const target of [
-      { kind: 'lineup-fit' },
-      { kind: 'opponent-film' },
-      { kind: 'training-camp' },
-    ] as const) {
-      const outcome = buy(setup, state, target);
+    let state = fullCourtDraftStateSchema.parse({
+      ...setup.state,
+      perkOffers: PURCHASE_TEST_OFFER,
+    });
+    const unoffered = buy(setup, state, { kind: 'sports-science' });
+    expect(unoffered.result.rejection?.code).toBe('perk-not-offered');
+    expect(unoffered.state).toEqual(state);
+    for (const kind of PURCHASE_TEST_OFFER.slice(0, FULL_COURT_MAX_PERKS)) {
+      const outcome = buy(setup, state, { kind });
       expect(outcome.result.status).toBe('accepted');
       state = outcome.state;
     }
-    expect(state.reports ?? []).toHaveLength(3);
+    const overLimit = buy(setup, state, { kind: 'training-camp' });
+    expect(overLimit.result.rejection?.code).toBe('perk-limit');
+    expect(overLimit.state).toEqual(state);
   });
 
-  it('sells lineup fit and one film per fixture after confirmation', () => {
+  it('sells lineup fit and run-wide film after confirmation', () => {
     const setup = fullCourtTestSetup();
-    const confirmed = finish(setup, sixPickState(setup));
+    const confirmed = finish(setup, { ...sixPickState(setup), perkOffers: PURCHASE_TEST_OFFER });
     const payrollBefore = fullCourtPayrollDollars(confirmed.picks);
     const lineup = buy(setup, confirmed, { kind: 'lineup-fit' });
     expect(lineup.result.status).toBe('accepted');
@@ -298,8 +315,6 @@ describe('full court report purchases', () => {
     expect(fullCourtPayrollDollars(lineup.state.picks)).toBe(payrollBefore);
     const filmTarget: FullCourtReportTarget = {
       kind: 'opponent-film',
-      gameId: 'full-court-game-1',
-      opponentTeamId: 'celtics',
     };
     const film = buy(setup, lineup.state, filmTarget);
     expect(film.result.status).toBe('accepted');
@@ -311,7 +326,7 @@ describe('full court report purchases', () => {
 
   it('sells training camp once after confirmation without touching payroll', () => {
     const setup = fullCourtTestSetup();
-    const confirmed = finish(setup, sixPickState(setup));
+    const confirmed = finish(setup, { ...sixPickState(setup), perkOffers: PURCHASE_TEST_OFFER });
     const payrollBefore = fullCourtPayrollDollars(confirmed.picks);
     const warChestBefore = fullCourtWarChestDollars(confirmed);
     const camp = buy(setup, confirmed, { kind: 'training-camp' });
@@ -332,7 +347,7 @@ describe('full court report purchases', () => {
 
   it('rejects training camp when the War Chest cannot cover the price', () => {
     const setup = fullCourtTestSetup();
-    const confirmed = finish(setup, sixPickState(setup));
+    const confirmed = finish(setup, { ...sixPickState(setup), perkOffers: PURCHASE_TEST_OFFER });
     const payroll = fullCourtPayrollDollars(confirmed.picks);
     const broke = fullCourtDraftStateSchema.parse({
       ...confirmed,
@@ -471,7 +486,7 @@ describe('full court report purchases', () => {
     }[] = [
       {
         target: { kind: 'lineup-fit' },
-        message: 'Roster fit closes before the first regular-season game.',
+        message: 'Run perks close before the first regular-season game.',
       },
       {
         target: { kind: 'opponent-film' },

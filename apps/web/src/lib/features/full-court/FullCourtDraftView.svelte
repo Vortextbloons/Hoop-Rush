@@ -1,13 +1,18 @@
 <script lang="ts">
   import type {
     CapRushSourcePlayer,
+    FullCourtCampFocus,
     FullCourtDraftState,
     FullCourtReportKind,
     Position,
   } from '@hoop-rush/data-contracts';
   import {
+    FULL_COURT_MAX_PERKS,
+    FULL_COURT_MAX_PERK_REROLLS,
     FULL_COURT_MAX_ROSTER_SIZE,
     FULL_COURT_MIN_ROSTER_SIZE,
+    FULL_COURT_PERK_REROLL_PRICE_DOLLARS,
+    FULL_COURT_REPORT_PRICES_DOLLARS,
     POSITIONS,
     franchiseAbbreviation,
   } from '@hoop-rush/data-contracts';
@@ -17,7 +22,7 @@
     type FullCourtCatalogIndex,
   } from '@hoop-rush/engine';
   import { onMount } from 'svelte';
-  import { Lock, Users, X } from '@lucide/svelte';
+  import { Check, Lock, RefreshCw, Users, X } from '@lucide/svelte';
   import DraftPoolFilters from '#lib/components/draft/DraftPoolFilters.svelte';
   import PlayerProfileSheet from '#lib/components/PlayerProfileSheet.svelte';
   import type { ProfileTab } from '#lib/components/PlayerProfileSheet.svelte';
@@ -61,6 +66,11 @@
   import FullCourtPortrait from './FullCourtPortrait.svelte';
   import FullCourtRating from './FullCourtRating.svelte';
   import FullCourtRosterFitPanel from './FullCourtRosterFitPanel.svelte';
+  import {
+    FULL_COURT_CAMP_FOCUS_PRESENTATION,
+    FULL_COURT_PERK_CATEGORY_LABELS,
+    FULL_COURT_PERK_PRESENTATION,
+  } from './full-court-perks.js';
 
   let {
     draft,
@@ -70,6 +80,8 @@
     onRemove,
     onFinish,
     onAbandon,
+    onPurchasePerk = () => undefined,
+    onRerollPerks = () => undefined,
   }: {
     draft: FullCourtDraftState;
     index: FullCourtCatalogIndex;
@@ -78,6 +90,8 @@
     onRemove: (versionId: string) => void;
     onFinish: () => void;
     onAbandon?: () => void;
+    onPurchasePerk?: (kind: FullCourtReportKind, focus?: FullCourtCampFocus) => void;
+    onRerollPerks?: () => void;
   } = $props();
 
   const ROSTER_TICKS = Array.from({ length: FULL_COURT_MAX_ROSTER_SIZE }, (_, slot) => slot);
@@ -193,15 +207,42 @@
    */
   const PERK_LABELS: readonly { kind: FullCourtReportKind; label: string }[] = [
     { kind: 'player-scouting', label: 'Scouting' },
-    { kind: 'lineup-fit', label: 'Roster fit' },
-    { kind: 'opponent-film', label: 'Opponent film' },
-    { kind: 'training-camp', label: 'Training camp' },
+    { kind: 'extra-board', label: 'Extra Board' },
+    { kind: 'second-opinion', label: 'Second Opinion' },
+    { kind: 'lineup-fit', label: 'Front Office' },
+    { kind: 'training-camp', label: 'Training Camp' },
+    { kind: 'insurance-policy', label: 'Insurance' },
+    { kind: 'sports-science', label: 'Sports Science' },
+    { kind: 'opponent-film', label: 'Film Room' },
+    { kind: 'home-fortress', label: 'Home Fortress' },
   ];
-  const ownedPerks = $derived.by(() => {
-    const owned = new Set((draft.reports ?? []).map((report) => report.kind));
-    return PERK_LABELS.filter((perk) => owned.has(perk.kind));
-  });
-  const scoutingOwned = $derived(ownedPerks.some((perk) => perk.kind === 'player-scouting'));
+  const ownedKinds = $derived(new Set((draft.reports ?? []).map((report) => report.kind)));
+  const ownedPerks = $derived(PERK_LABELS.filter((perk) => ownedKinds.has(perk.kind)));
+  const perkOffers = $derived(draft.perkOffers ?? []);
+  const perkOffersOpen = $derived(draft.stage === 'drafting' && perkOffers.length > 0);
+  const canBuyAnotherPerk = $derived(ownedKinds.size < FULL_COURT_MAX_PERKS);
+  const rerollsUsed = $derived(draft.perkRerollsUsed ?? 0);
+  const rerollCostDollars = $derived(rerollsUsed === 0 ? 0 : FULL_COURT_PERK_REROLL_PRICE_DOLLARS);
+  const rerollDisabled = $derived(busy || rerollsUsed >= FULL_COURT_MAX_PERK_REROLLS);
+  let campFocus = $state<FullCourtCampFocus>('conditioning');
+  let campFocusOpen = $state(false);
+
+  function purchasePerk(kind: FullCourtReportKind): void {
+    if (busy || !canBuyAnotherPerk || ownedKinds.has(kind)) return;
+    if (kind === 'training-camp') {
+      campFocusOpen = true;
+      return;
+    }
+    onPurchasePerk(kind);
+  }
+
+  function confirmCampFocus(): void {
+    if (busy) return;
+    campFocusOpen = false;
+    onPurchasePerk('training-camp', campFocus);
+  }
+
+  const scoutingOwned = $derived(ownedKinds.has('player-scouting'));
   const selectedProfile = $derived.by(() => {
     if (profileVersionId === null) return null;
     const player = index.byVersionId.get(profileVersionId);
@@ -476,6 +517,111 @@
         {/each}
       </div>
     </Panel>
+
+    {#if perkOffersOpen}
+      <Panel as="section" padding="md" aria-label="Run perks">
+        <SectionHeading
+          level={2}
+          size="sm"
+          title="Run perks"
+          description="Four offers this run. Buy up to two; every perk lasts the whole run."
+        >
+          {#snippet actions()}
+            <Badge tone={canBuyAnotherPerk ? 'neutral' : 'positive'}>
+              {ownedKinds.size} / {FULL_COURT_MAX_PERKS} chosen
+            </Badge>
+          {/snippet}
+        </SectionHeading>
+
+        <div class="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+          {#each perkOffers as kind (kind)}
+            {@const meta = FULL_COURT_PERK_PRESENTATION[kind]}
+            {@const owned = ownedKinds.has(kind)}
+            <button
+              type="button"
+              aria-pressed={owned}
+              disabled={busy || owned || !canBuyAnotherPerk}
+              onclick={() => purchasePerk(kind)}
+              class="flex flex-col items-start rounded-xl border p-3 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed {owned
+                ? 'border-primary bg-primary/10'
+                : canBuyAnotherPerk
+                  ? 'border-border bg-surface-1 hover:border-line-strong'
+                  : 'border-border bg-surface-1 opacity-60'}"
+            >
+              <div class="flex w-full items-start justify-between gap-2">
+                <span class="ui-micro">{FULL_COURT_PERK_CATEGORY_LABELS[meta.category]}</span>
+                <span class="font-mono text-[10px] font-bold tabular-nums text-accent">
+                  {formatMillions(FULL_COURT_REPORT_PRICES_DOLLARS[kind])}
+                </span>
+              </div>
+              <span
+                class="font-display mt-0.5 flex items-center gap-1.5 text-sm font-extrabold uppercase"
+              >
+                {meta.title}
+                {#if owned}
+                  <Check class="text-primary" size={14} aria-hidden="true" />
+                {/if}
+              </span>
+              <p class="mt-1 text-xs leading-snug text-muted-foreground">{meta.description}</p>
+            </button>
+          {/each}
+        </div>
+
+        {#if campFocusOpen}
+          <div class="mt-3 rounded-xl border border-primary/40 bg-primary/5 p-3">
+            <p class="ui-label">Training camp focus</p>
+            <div class="mt-2 grid gap-2 sm:grid-cols-3">
+              {#each Object.entries(FULL_COURT_CAMP_FOCUS_PRESENTATION) as [focus, copy] (focus)}
+                <button
+                  type="button"
+                  aria-pressed={campFocus === focus}
+                  onclick={() => (campFocus = focus as FullCourtCampFocus)}
+                  class="rounded-lg border p-2.5 text-left transition-colors {campFocus === focus
+                    ? 'border-primary bg-primary/10'
+                    : 'border-border bg-surface-1 hover:border-line-strong'}"
+                >
+                  <span class="font-display text-xs font-extrabold uppercase">{copy.title}</span>
+                  <p class="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+                    {copy.description}
+                  </p>
+                </button>
+              {/each}
+            </div>
+            <div class="mt-3 flex flex-wrap items-center gap-2">
+              <Button size="sm" tone="primary" loading={busy} onclick={confirmCampFocus}>
+                Book camp · {formatMillions(FULL_COURT_REPORT_PRICES_DOLLARS['training-camp'])}
+              </Button>
+              <Button size="sm" tone="secondary" onclick={() => (campFocusOpen = false)}>
+                Cancel
+              </Button>
+            </div>
+          </div>
+        {/if}
+
+        <div
+          class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line-soft pt-3"
+        >
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="ui-micro">
+              {ownedKinds.size === 0 ? 'No perks chosen' : 'Owned'}
+            </span>
+            {#each ownedPerks as perk (perk.kind)}
+              <Badge tone="positive">{perk.label}</Badge>
+            {/each}
+          </div>
+          <Button
+            size="sm"
+            tone="secondary"
+            loading={busy}
+            disabled={rerollDisabled}
+            onclick={onRerollPerks}
+          >
+            <RefreshCw size={14} aria-hidden="true" />
+            {rerollsUsed === 0 ? 'Free reroll' : `Reroll · ${formatMillions(rerollCostDollars)}`}
+          </Button>
+        </div>
+      </Panel>
+    {/if}
 
     <div
       class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(300px,370px)] xl:grid-cols-[minmax(0,1fr)_400px]"

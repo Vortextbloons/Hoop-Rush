@@ -32,7 +32,11 @@
   }
 </script>
 
-<div class="lineup-slots" data-layout={layout}>
+<div
+  class={layout === 'fixed'
+    ? 'grid gap-2 grid-cols-1 sm:grid-cols-2 lg:grid-cols-5'
+    : 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,7.5rem),1fr))] gap-2'}
+>
   {#each SLOTS as slot (slot)}
     <label class="min-w-0">
       <span class="ui-micro">{labelPrefix} {slot + 1}</span>
@@ -51,28 +55,3 @@
     </label>
   {/each}
 </div>
-
-<style>
-  .lineup-slots {
-    display: grid;
-    gap: 0.5rem;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
-  }
-
-  .lineup-slots[data-layout='fixed'] {
-    gap: 0.5rem;
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  @media (min-width: 640px) {
-    .lineup-slots[data-layout='fixed'] {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
-  @media (min-width: 1024px) {
-    .lineup-slots[data-layout='fixed'] {
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-    }
-  }
-</style>

@@ -37,6 +37,13 @@ import { checkFullCourtGameResult, type FullCourtTeamGameInput } from './game.ts
 import { runFullCourtGameWithHealth, type FullCourtGameHealthOutcome } from './health.ts';
 import { fixtureFullCourtDefensiveMatchups } from './matchups.ts';
 import {
+  fullCourtFilmAvailablePlayoffs,
+  fullCourtInsuranceAvailablePlayoffs,
+  fullCourtPerkHealth,
+  withFullCourtPerkTeamEffects,
+  type FullCourtPerkEffects,
+} from './perks.ts';
+import {
   fullCourtPlayoffAdaptationForTeam,
   fullCourtPlayoffAdaptationsEqual,
   fullCourtPlayoffGameEvidence,
@@ -501,6 +508,27 @@ export function simulateFullCourtPlayoffGame(
     (_, index) => fixture.dayOffset + (index + 1) * SERIES_GAME_GAP_DAYS,
   );
   const side = fixture.userSide;
+  const playoffGameIndex = checkpoint.games.length;
+  const insuranceAvailable =
+    side !== null &&
+    options.perkEffects?.insurance === true &&
+    fullCourtInsuranceAvailablePlayoffs(
+      checkpoint.perkRuntime?.insuranceUsedPlayoffGame,
+      playoffGameIndex,
+    );
+  const filmAvailable =
+    side !== null &&
+    options.perkEffects?.filmExploit !== undefined &&
+    fullCourtFilmAvailablePlayoffs(checkpoint.perkRuntime?.filmUsedSeriesIds, fixture.seriesId);
+  const perkEffects: FullCourtPerkEffects | undefined =
+    side === null
+      ? undefined
+      : {
+          ...options.perkEffects,
+          homeFortress: options.perkEffects?.homeFortress === true && side === 'home',
+          insurance: insuranceAvailable,
+          ...(filmAvailable ? {} : { filmExploit: undefined }),
+        };
   const userDefensiveMatchups =
     side === null
       ? undefined
@@ -510,15 +538,23 @@ export function simulateFullCourtPlayoffGame(
           side === 'home' ? away.teamId : home.teamId,
         );
   const homeTeam = withFullCourtPlayoffEffects(
-    side === 'home'
-      ? withFullCourtCoaching(home, { ...options, defensiveMatchups: userDefensiveMatchups })
-      : applyAiAdaptation(home, adaptations?.home),
+    withFullCourtPerkTeamEffects(
+      side === 'home'
+        ? withFullCourtCoaching(home, { ...options, defensiveMatchups: userDefensiveMatchups })
+        : applyAiAdaptation(home, adaptations?.home),
+      perkEffects,
+      side === 'home' ? 'user' : 'opponent',
+    ),
     season.playoffEffects,
   );
   const awayTeam = withFullCourtPlayoffEffects(
-    side === 'away'
-      ? withFullCourtCoaching(away, { ...options, defensiveMatchups: userDefensiveMatchups })
-      : applyAiAdaptation(away, adaptations?.away),
+    withFullCourtPerkTeamEffects(
+      side === 'away'
+        ? withFullCourtCoaching(away, { ...options, defensiveMatchups: userDefensiveMatchups })
+        : applyAiAdaptation(away, adaptations?.away),
+      perkEffects,
+      side === 'away' ? 'user' : 'opponent',
+    ),
     season.playoffEffects,
   );
   const game = runFullCourtGameWithHealth(
@@ -549,6 +585,13 @@ export function simulateFullCourtPlayoffGame(
             // only reaches the caller when a watch replay was requested.
             record: options.record === true,
             lineupFacts: true,
+            ...(perkEffects === undefined
+              ? {}
+              : {
+                  perkHealth: {
+                    [side]: fullCourtPerkHealth(perkEffects, 'user', side === 'home'),
+                  },
+                }),
           }),
     },
   );
@@ -592,6 +635,18 @@ export function simulateFullCourtPlayoffGame(
   };
   const winnerTeamId = winnerOf(score, series.highTeamId);
   if (winnerTeamId === null) throw new Error('Missing Full Court playoff winner');
+  let perkRuntime = checkpoint.perkRuntime;
+  if (side !== null && game.kind === 'played') {
+    if (game.shieldedSides?.includes(side) === true && insuranceAvailable) {
+      perkRuntime = { ...(perkRuntime ?? {}), insuranceUsedPlayoffGame: playoffGameIndex };
+    }
+    if (options.perkEffects?.filmExploit !== undefined && filmAvailable) {
+      perkRuntime = {
+        ...(perkRuntime ?? {}),
+        filmUsedSeriesIds: [...(perkRuntime?.filmUsedSeriesIds ?? []), fixture.seriesId],
+      };
+    }
+  }
   return {
     kind: 'simulated',
     game:
@@ -606,6 +661,7 @@ export function simulateFullCourtPlayoffGame(
         [home.teamId]: game.health.home,
         [away.teamId]: game.health.away,
       },
+      ...(perkRuntime === undefined ? {} : { perkRuntime }),
     },
   };
 }

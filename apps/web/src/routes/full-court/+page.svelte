@@ -1,14 +1,11 @@
 <script lang="ts">
   import SimulationStatus from '#lib/components/screens/SimulationStatus.svelte';
   import { resolve } from '$app/paths';
-  import { Check } from '@lucide/svelte';
   import { onMount } from 'svelte';
-  import { FULL_COURT_DEFAULT_MONEY, fullCourtReportPriceDollars } from '@hoop-rush/data-contracts';
   import { fullCourtStandings, fullCourtWarChestDollars } from '@hoop-rush/engine';
   import { formatMillions } from '#lib/features/cap-rush/cap-rush-presentation.js';
   import ActionLink from '#lib/components/ui/ActionLink.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
-  import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import PageShell from '#lib/components/ui/PageShell.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
@@ -53,49 +50,8 @@
   let dirtyCoachingRunId = $state<string | null>(null);
   let coachingWorkspace = $state<'plan' | 'rotation' | 'situations'>('plan');
   let warRoomTab = $state<'all' | 'fit' | 'camp' | 'film' | 'matchups'>('all');
-  const RUN_PERK_OPTIONS = [
-    {
-      kind: 'player-scouting' as const,
-      title: 'Scouting',
-      priceDollars: fullCourtReportPriceDollars('player-scouting'),
-      description:
-        'Unlock Show playstyle across the draft to view attributes, tendencies, and roles.',
-    },
-    {
-      kind: 'lineup-fit' as const,
-      title: 'Roster fit',
-      priceDollars: fullCourtReportPriceDollars('lineup-fit'),
-      description: 'Live roster strengths and gaps from draft night through the season.',
-    },
-    {
-      kind: 'opponent-film' as const,
-      title: 'Opponent film',
-      priceDollars: fullCourtReportPriceDollars('opponent-film'),
-      description: 'One-time league scan surfacing top contenders and their weaknesses.',
-    },
-    {
-      kind: 'training-camp' as const,
-      title: 'Training camp',
-      priceDollars: fullCourtReportPriceDollars('training-camp'),
-      description: 'Sandbox scrimmage simulator against random or chosen league opponents.',
-    },
-  ];
-  type RunPerkKind = (typeof RUN_PERK_OPTIONS)[number]['kind'];
-  let selectedPerks = $state<RunPerkKind[]>([]);
-  const selectedPerkCost = $derived(
-    selectedPerks.reduce((sum, kind) => sum + fullCourtReportPriceDollars(kind), 0),
-  );
-  const startingBudgetRemaining = $derived(
-    FULL_COURT_DEFAULT_MONEY.startingWarChestDollars - selectedPerkCost,
-  );
-  function togglePerk(kind: RunPerkKind): void {
-    selectedPerks = selectedPerks.includes(kind)
-      ? selectedPerks.filter((item) => item !== kind)
-      : [...selectedPerks, kind];
-  }
-
   function startRun(instance: FullCourtController): void {
-    void instance.startDraft('standard', selectedPerks);
+    void instance.startDraft('standard');
   }
 
   function selectSection(value: typeof section) {
@@ -163,6 +119,28 @@
   const nextUserFixture = $derived(
     season ? fullCourtNextUserFixture(season.lock, season.checkpoint, playoff) : null,
   );
+  const filmRuntime = $derived(
+    current?.playoffs?.checkpoint.perkRuntime ?? season?.checkpoint.perkRuntime,
+  );
+  const filmOwned = $derived(
+    draft?.reports?.some((report) => report.kind === 'opponent-film') ?? false,
+  );
+  const filmCreditAvailable = $derived.by(() => {
+    if (!filmOwned) return false;
+    if (playoff !== null) {
+      const seriesId = nextUserFixture?.gameId.split('-').slice(0, 3).join('-') ?? null;
+      return seriesId === null || filmRuntime?.filmUsedSeriesIds?.includes(seriesId) !== true;
+    }
+    const nextSlot = (season?.checkpoint.completedThroughSlot ?? 0) + 1;
+    const used = filmRuntime?.filmUsedSlot;
+    return used === undefined || nextSlot - used >= 10;
+  });
+  const filmUntilNextCredit = $derived.by(() => {
+    if (filmCreditAvailable || playoff !== null) return null;
+    const nextSlot = (season?.checkpoint.completedThroughSlot ?? 0) + 1;
+    const used = filmRuntime?.filmUsedSlot;
+    return used === undefined ? null : Math.max(1, 10 - (nextSlot - used));
+  });
   const allHealth = $derived(
     current?.playoffs?.checkpoint.healthByTeam ?? season?.checkpoint.healthByTeam ?? null,
   );
@@ -414,6 +392,12 @@
             practice={current.practice}
             {matchupContext}
             {art}
+            index={current.index}
+            {filmCreditAvailable}
+            {filmUntilNextCredit}
+            filmExploit={current.filmExploit}
+            onFilmExploitChange={(exploit) => current.setFilmExploit(exploit)}
+            onSwapPlayer={(outId, inId) => void current.swapPlayer(outId, inId)}
             onMatchupsChange={(assignments) => current.setDefensiveMatchups(assignments)}
             onResetMatchups={() => current.clearDefensiveMatchups()}
             onRunPractice={(opponentTeamId) => void current.runPractice(opponentTeamId)}
@@ -519,6 +503,8 @@
         onPick={(versionId) => void current.editDraft('pick-full-court-player', versionId)}
         onRemove={(versionId) => void current.editDraft('remove-full-court-player', versionId)}
         onAbandon={() => void abandonRun(current)}
+        onPurchasePerk={(kind, focus) => void current.purchasePerk(kind, focus)}
+        onRerollPerks={() => void current.rerollPerks()}
         onFinish={() => {
           selectSection('home');
           void current.editDraft('finish-full-court-draft');
@@ -529,61 +515,22 @@
     {:else if current.index !== null && draft == null}
       <SectionHeading title="Build your roster" level={2} size="md" align="start" />
 
-      <Panel as="section" padding="md" class="mt-4" aria-label="Pre-run perks">
+      <Panel as="section" padding="md" class="mt-4" aria-label="Start a Full Court run">
         <SectionHeading
           level={3}
           size="sm"
           align="start"
-          title="Pre-run perks"
-          description="Optional upgrades paid from the starting budget. Every perk lasts the entire run and can only be chosen now."
+          title="Build your roster"
+          description="The draft room opens with four seeded perk offers. Buy up to two, then pick your six to twelve players."
+        />
+        <Button
+          class="mt-4"
+          tone="primary"
+          loading={current.busy}
+          onclick={() => startRun(current)}
         >
-          {#snippet actions()}
-            <Badge tone="neutral">{formatMillions(startingBudgetRemaining)} starting budget</Badge>
-          {/snippet}
-        </SectionHeading>
-
-        <div class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-          {#each RUN_PERK_OPTIONS as perk (perk.kind)}
-            {@const active = selectedPerks.includes(perk.kind)}
-            <button
-              type="button"
-              aria-pressed={active}
-              onclick={() => togglePerk(perk.kind)}
-              class="flex flex-col items-start rounded-xl border p-3 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring {active
-                ? 'border-primary bg-primary/10'
-                : 'border-border bg-surface-1 hover:border-line-strong'}"
-            >
-              <div class="flex w-full items-baseline justify-between gap-2">
-                <span
-                  class="font-display flex items-center gap-1.5 text-sm font-extrabold uppercase"
-                >
-                  {perk.title}
-                  {#if active}
-                    <Check class="text-primary" size={14} aria-hidden="true" />
-                  {/if}
-                </span>
-                <span class="font-mono text-xs font-bold tabular-nums text-accent">
-                  {formatMillions(perk.priceDollars)}
-                </span>
-              </div>
-              <p class="mt-1 text-xs leading-snug text-muted-foreground">{perk.description}</p>
-            </button>
-          {/each}
-        </div>
-
-        <div
-          class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line-soft pt-4"
-        >
-          <p class="font-mono text-[10px] text-muted-foreground uppercase">
-            {selectedPerks.length === 0
-              ? 'No perks'
-              : `${String(selectedPerks.length)} perk${selectedPerks.length === 1 ? '' : 's'} · ${formatMillions(selectedPerkCost)} spent`}
-            · {formatMillions(startingBudgetRemaining)} budget
-          </p>
-          <Button tone="primary" loading={current.busy} onclick={() => startRun(current)}>
-            Start draft
-          </Button>
-        </div>
+          Start draft
+        </Button>
       </Panel>
     {/if}
   {/if}

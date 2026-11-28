@@ -106,24 +106,37 @@ export const fullCourtSpendingEntrySchema = z
   });
 export type FullCourtSpendingEntry = z.infer<typeof fullCourtSpendingEntrySchema>;
 
+/**
+ * Run perks. Legacy names (`lineup-fit`, `opponent-film`, `training-camp`) stay
+ * for save compatibility even though the shipped labels changed.
+ */
 export const fullCourtReportKindSchema = z.enum([
   'player-scouting',
+  'extra-board',
+  'second-opinion',
   'lineup-fit',
-  'opponent-film',
   'training-camp',
+  'insurance-policy',
+  'sports-science',
+  'opponent-film',
+  'home-fortress',
 ]);
 export type FullCourtReportKind = z.infer<typeof fullCourtReportKindSchema>;
 
 /**
- * War Room prices in integer dollars. Scouting and preseason preparation buy
- * information only: they never enter payroll, so they cannot move the apron.
- * Tuning stays here so previews and command validation quote the same number.
+ * War Room prices in integer dollars. Perk money leaves the War Chest, so every
+ * purchase is payroll room the roster cannot spend.
  */
 export const FULL_COURT_REPORT_PRICES_DOLLARS = {
   'player-scouting': 5_000_000,
-  'lineup-fit': 5_000_000,
-  'opponent-film': 3_000_000,
-  'training-camp': 5_000_000,
+  'extra-board': 9_000_000,
+  'second-opinion': 7_000_000,
+  'lineup-fit': 10_000_000,
+  'training-camp': 8_000_000,
+  'insurance-policy': 10_000_000,
+  'sports-science': 8_000_000,
+  'opponent-film': 10_000_000,
+  'home-fortress': 7_000_000,
 } as const satisfies Record<FullCourtReportKind, number>;
 
 export function fullCourtReportPriceDollars(kind: FullCourtReportKind): number {
@@ -135,6 +148,49 @@ export function fullCourtReportScope(_kind: FullCourtReportKind): 'run' | 'game'
   void _kind;
   return 'run';
 }
+
+export const fullCourtPerkCategorySchema = z.enum(['draft', 'roster', 'season', 'tactics']);
+export type FullCourtPerkCategory = z.infer<typeof fullCourtPerkCategorySchema>;
+
+export const FULL_COURT_PERK_CATEGORIES: Readonly<
+  Record<FullCourtReportKind, FullCourtPerkCategory>
+> = {
+  'player-scouting': 'draft',
+  'extra-board': 'draft',
+  'second-opinion': 'draft',
+  'lineup-fit': 'roster',
+  'training-camp': 'season',
+  'insurance-policy': 'season',
+  'sports-science': 'season',
+  'opponent-film': 'tactics',
+  'home-fortress': 'tactics',
+};
+
+/** Each run offers four perks; the player may buy at most two. */
+export const FULL_COURT_PERK_OFFER_SIZE = 4;
+export const FULL_COURT_MAX_PERKS = 2;
+export const FULL_COURT_MAX_PERK_REROLLS = 3;
+export const FULL_COURT_PERK_REROLL_PRICE_DOLLARS = 2_000_000;
+
+export const fullCourtCampFocusSchema = z.enum(['conditioning', 'fundamentals', 'chemistry']);
+export type FullCourtCampFocus = z.infer<typeof fullCourtCampFocusSchema>;
+
+export const fullCourtFilmExploitSchema = z.enum([
+  'dare-shooter',
+  'ice-pick-and-roll',
+  'crash-glass',
+]);
+export type FullCourtFilmExploit = z.infer<typeof fullCourtFilmExploitSchema>;
+
+export const fullCourtPerkOfferSchema = z
+  .array(fullCourtReportKindSchema)
+  .length(FULL_COURT_PERK_OFFER_SIZE)
+  .superRefine((kinds, ctx) => {
+    if (new Set(kinds).size !== kinds.length) {
+      ctx.addIssue({ code: 'custom', message: 'a perk offer repeats a perk' });
+    }
+  });
+export type FullCourtPerkOffer = z.infer<typeof fullCourtPerkOfferSchema>;
 
 export const FULL_COURT_MAX_REPORTS = 32;
 
@@ -149,13 +205,21 @@ export const fullCourtReportTargetSchema = z.discriminatedUnion('kind', [
      */
     playerVersionId: playerVersionIdSchema.optional(),
   }),
+  z.object({ kind: z.literal('extra-board') }),
+  z.object({ kind: z.literal('second-opinion') }),
   z.object({ kind: z.literal('lineup-fit') }),
+  z.object({
+    kind: z.literal('training-camp'),
+    focus: fullCourtCampFocusSchema.optional(),
+  }),
+  z.object({ kind: z.literal('insurance-policy') }),
+  z.object({ kind: z.literal('sports-science') }),
   z.object({
     kind: z.literal('opponent-film'),
     gameId: fullCourtGameReferenceSchema.optional(),
     opponentTeamId: fullCourtGameReferenceSchema.optional(),
   }),
-  z.object({ kind: z.literal('training-camp') }),
+  z.object({ kind: z.literal('home-fortress') }),
 ]);
 export type FullCourtReportTarget = z.infer<typeof fullCourtReportTargetSchema>;
 
@@ -167,14 +231,24 @@ export function fullCourtReportTargetKey(target: FullCourtReportTarget): string 
       return target.playerVersionId === undefined
         ? 'player-scouting'
         : `player-scouting:${target.playerVersionId}`;
+    case 'extra-board':
+      return 'extra-board';
+    case 'second-opinion':
+      return 'second-opinion';
     case 'lineup-fit':
       return 'lineup-fit';
+    case 'training-camp':
+      return 'training-camp';
+    case 'insurance-policy':
+      return 'insurance-policy';
+    case 'sports-science':
+      return 'sports-science';
     case 'opponent-film':
       return target.opponentTeamId !== undefined && target.gameId !== undefined
         ? `opponent-film:${target.opponentTeamId}:${target.gameId}`
         : 'opponent-film';
-    case 'training-camp':
-      return 'training-camp';
+    case 'home-fortress':
+      return 'home-fortress';
   }
 }
 
@@ -192,10 +266,24 @@ export const fullCourtReportRecordSchema = z
     priceDollars: z.number().int().positive(),
     commandId: commandIdSchema,
     purchasedRevision: z.number().int().nonnegative(),
+    /** Training camp is the only perk with a player-chosen focus. */
+    focus: fullCourtCampFocusSchema.optional(),
   })
   .superRefine((report, ctx) => {
     if (report.target.kind !== report.kind) {
       ctx.addIssue({ code: 'custom', message: 'report target does not match its kind' });
+    }
+    if (report.kind !== 'training-camp' && report.focus !== undefined) {
+      ctx.addIssue({ code: 'custom', message: 'only training camp carries a focus' });
+    }
+    if (
+      report.kind === 'training-camp' &&
+      report.target.kind === 'training-camp' &&
+      report.focus !== undefined &&
+      report.target.focus !== undefined &&
+      report.focus !== report.target.focus
+    ) {
+      ctx.addIssue({ code: 'custom', message: 'training camp focus does not match its target' });
     }
   });
 export type FullCourtReportRecord = z.infer<typeof fullCourtReportRecordSchema>;
@@ -275,6 +363,11 @@ export const fullCourtDraftStateSchema = z
     picks: z.array(fullCourtDraftPickSchema).max(FULL_COURT_MAX_ROSTER_SIZE),
     spending: z.array(fullCourtSpendingEntrySchema).max(64),
     reports: z.array(fullCourtReportRecordSchema).max(FULL_COURT_MAX_REPORTS).optional(),
+    /** Seeded four-perk offer; absent on legacy saves. */
+    perkOffers: fullCourtPerkOfferSchema.optional(),
+    perkRerollsUsed: z.number().int().min(0).max(FULL_COURT_MAX_PERK_REROLLS).optional(),
+    /** Front Office allows one post-draft replacement per run. */
+    frontOfficeSwapUsed: z.boolean().optional(),
   })
   .superRefine((state, ctx) => {
     const seenPeople = new Set<string>();
@@ -376,6 +469,13 @@ export const fullCourtDraftStateSchema = z
       }
     }
 
+    if (state.perkOffers !== undefined && (state.reports?.length ?? 0) > FULL_COURT_MAX_PERKS) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `a run may buy at most ${String(FULL_COURT_MAX_PERKS)} perks`,
+      });
+    }
+
     const payroll = state.picks.reduce((total, pick) => total + pick.salaryDollars, 0);
     if (payroll > state.money.hardLimitDollars) {
       ctx.addIssue({
@@ -447,12 +547,34 @@ export const fullCourtPurchaseReportCommandSchema = z.object({
 });
 export type FullCourtPurchaseReportCommand = z.infer<typeof fullCourtPurchaseReportCommandSchema>;
 
+export const fullCourtRerollPerkOffersCommandSchema = z.object({
+  command: z.literal('reroll-full-court-perk-offers'),
+  commandId: commandIdSchema,
+  runId: idSchema,
+  expectedRevision: z.number().int().nonnegative(),
+});
+export type FullCourtRerollPerkOffersCommand = z.infer<
+  typeof fullCourtRerollPerkOffersCommandSchema
+>;
+
+export const fullCourtSwapPlayerCommandSchema = z.object({
+  command: z.literal('swap-full-court-player'),
+  commandId: commandIdSchema,
+  runId: idSchema,
+  expectedRevision: z.number().int().nonnegative(),
+  outPlayerVersionId: playerVersionIdSchema,
+  inPlayerVersionId: playerVersionIdSchema,
+});
+export type FullCourtSwapPlayerCommand = z.infer<typeof fullCourtSwapPlayerCommandSchema>;
+
 export const fullCourtCommandSchema = z.discriminatedUnion('command', [
   fullCourtCreateDraftCommandSchema,
   fullCourtPickPlayerCommandSchema,
   fullCourtRemovePlayerCommandSchema,
   fullCourtFinishDraftCommandSchema,
   fullCourtPurchaseReportCommandSchema,
+  fullCourtRerollPerkOffersCommandSchema,
+  fullCourtSwapPlayerCommandSchema,
 ]);
 export type FullCourtCommand = z.infer<typeof fullCourtCommandSchema>;
 
@@ -470,6 +592,9 @@ export const fullCourtCommandRejectionCodeSchema = z.enum([
   'roster-too-small',
   'report-owned',
   'report-unavailable',
+  'perk-limit',
+  'perk-not-offered',
+  'swap-unavailable',
 ]);
 export type FullCourtCommandRejectionCode = z.infer<typeof fullCourtCommandRejectionCodeSchema>;
 

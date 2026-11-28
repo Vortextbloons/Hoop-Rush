@@ -28,6 +28,13 @@ import { runFullCourtGameWithHealth, type FullCourtGameHealthOutcome } from './h
 import { FULL_COURT_INJURY_VERSION } from './injuries.ts';
 import type { FullCourtLeagueGame } from './league.ts';
 import { fixtureFullCourtDefensiveMatchups } from './matchups.ts';
+import {
+  fullCourtFilmAvailable,
+  fullCourtInsuranceAvailable,
+  fullCourtPerkHealth,
+  withFullCourtPerkTeamEffects,
+  type FullCourtPerkEffects,
+} from './perks.ts';
 import { buildFullCourtGameLineupsFromFacts } from './report.ts';
 import {
   fullCourtFutureDaysOf,
@@ -56,6 +63,8 @@ export interface FullCourtSeasonSlotOptions {
   readonly restingPlayerIds?: readonly string[];
   readonly acceptForfeit?: boolean;
   readonly record?: boolean;
+  /** Run perks projected onto this fixture's user game. */
+  readonly perkEffects?: FullCourtPerkEffects;
 }
 
 type ResolvedGame = Exclude<FullCourtGameHealthOutcome, { kind: 'rest-conflict' }>;
@@ -133,6 +142,7 @@ export function lockFullCourtRegularSeason(
         engineVersion: ENGINE_VERSION,
         rotationVersion: FULL_COURT_ROTATION_VERSION,
         seedVersion: FULL_COURT_SEED_VERSION,
+        opponentPlanning: 'user-matchup-v1',
         healthVersion: FULL_COURT_HEALTH_VERSION,
         experimentalInjuries:
           injuryProfiles === undefined
@@ -182,6 +192,7 @@ export type FullCourtUserSlotOutcome =
       readonly userGameId: string;
       readonly userScore: FullCourtSeasonScore;
       readonly healthByTeam: FullCourtSeasonCheckpoint['healthByTeam'];
+      readonly perkRuntime?: FullCourtSeasonCheckpoint['perkRuntime'];
       readonly userGame: ResolvedGame;
     };
 
@@ -245,16 +256,40 @@ function playSlotFixture(
   const { season } = lock;
   const input = fullCourtRegularSeasonGameInput(season, fixture.gameId);
   const opponentTeamId = userSide === 'home' ? fixture.awayTeamId : fixture.homeTeamId;
+  const opponentSide = userSide === 'home' ? 'away' : 'home';
   const defensiveMatchups = isUserGame
     ? fixtureFullCourtDefensiveMatchups(options.defensiveMatchups, fixture.gameId, opponentTeamId)
+    : undefined;
+  const insuranceAvailable =
+    isUserGame &&
+    options.perkEffects?.insurance === true &&
+    fullCourtInsuranceAvailable(checkpoint.perkRuntime?.insuranceUsedSlot, fixture.slot);
+  const filmAvailable =
+    isUserGame &&
+    options.perkEffects?.filmExploit !== undefined &&
+    fullCourtFilmAvailable(checkpoint.perkRuntime?.filmUsedSlot, fixture.slot);
+  const perkEffects: FullCourtPerkEffects | undefined = isUserGame
+    ? {
+        ...options.perkEffects,
+        ...(options.perkEffects?.homeFortress === true && userSide === 'home'
+          ? { homeFortress: true }
+          : { homeFortress: false }),
+        insurance: insuranceAvailable,
+        ...(filmAvailable ? {} : { filmExploit: undefined }),
+      }
     : undefined;
   const game = isUserGame
     ? {
         ...input,
-        [userSide]: withFullCourtCoaching(input[userSide], {
-          ...options,
-          defensiveMatchups,
-        }),
+        [userSide]: withFullCourtPerkTeamEffects(
+          withFullCourtCoaching(input[userSide], {
+            ...options,
+            defensiveMatchups,
+          }),
+          perkEffects,
+          'user',
+        ),
+        [opponentSide]: withFullCourtPerkTeamEffects(input[opponentSide], perkEffects, 'opponent'),
       }
     : input;
   return runFullCourtGameWithHealth(game, fixture.dayOffset, context, {
@@ -273,14 +308,50 @@ function playSlotFixture(
         }),
     ...(isUserGame
       ? {
+          opponentPlanningSide: opponentSide,
           restingPlayerIds: { [userSide]: options.restingPlayerIds },
           // Summaries need compact lineup facts, not a playback tape. The tape
           // is built only when a watched replay was requested.
           record: options.record === true,
           lineupFacts: true,
+          ...(perkEffects === undefined
+            ? {}
+            : {
+                perkHealth: {
+                  [userSide]: fullCourtPerkHealth(perkEffects, 'user', userSide === 'home'),
+                },
+              }),
         }
       : {}),
   });
+}
+
+function appliedPerkRuntime(
+  checkpoint: FullCourtSeasonCheckpoint,
+  game: FullCourtGameHealthOutcome,
+  userSide: 'home' | 'away',
+  slot: number,
+  options: FullCourtSeasonSlotOptions,
+): FullCourtSeasonCheckpoint['perkRuntime'] {
+  if (game.kind !== 'played') return checkpoint.perkRuntime;
+  const current = checkpoint.perkRuntime;
+  let next = current;
+  const write = (patch: NonNullable<FullCourtSeasonCheckpoint['perkRuntime']>) => {
+    next = { ...(next ?? {}), ...patch };
+  };
+  if (
+    game.shieldedSides?.includes(userSide) === true &&
+    fullCourtInsuranceAvailable(current?.insuranceUsedSlot, slot)
+  ) {
+    write({ insuranceUsedSlot: slot });
+  }
+  if (
+    options.perkEffects?.filmExploit !== undefined &&
+    fullCourtFilmAvailable(current?.filmUsedSlot, slot)
+  ) {
+    write({ filmUsedSlot: slot });
+  }
+  return next;
 }
 
 function userLineupsOf(
@@ -357,6 +428,7 @@ export function simulateFullCourtUserSlot(
     userLineups,
     usedDefensiveMatchups,
   );
+  const perkRuntime = appliedPerkRuntime(checkpoint, userGame, userSide, slot, options);
   return {
     kind: 'user-ready',
     slot,
@@ -366,6 +438,7 @@ export function simulateFullCourtUserSlot(
       [userFixture.homeTeamId]: userGame.health.home,
       [userFixture.awayTeamId]: userGame.health.away,
     },
+    ...(perkRuntime === undefined ? {} : { perkRuntime }),
     userGame:
       userGame.kind === 'played' && options.record !== true
         ? { ...userGame, tape: null }
@@ -448,9 +521,15 @@ export function simulateFullCourtSeasonSlot(
       isUser && usedDefensiveMatchups,
     );
   });
+  const perkRuntime = appliedPerkRuntime(checkpoint, userGame, userSide, slot, options);
   return {
     kind: 'simulated',
-    checkpoint: { ...checkpoint, completedThroughSlot: slot, healthByTeam },
+    checkpoint: {
+      ...checkpoint,
+      completedThroughSlot: slot,
+      healthByTeam,
+      ...(perkRuntime === undefined ? {} : { perkRuntime }),
+    },
     scores,
     userGame:
       userGame.kind === 'played' && options.record !== true

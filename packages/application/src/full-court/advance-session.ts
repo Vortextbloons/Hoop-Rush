@@ -9,6 +9,7 @@ import {
 } from '@hoop-rush/data-contracts';
 import {
   fullCourtPlayoffAdaptationForTeam,
+  type FullCourtPerkEffects,
   type FullCourtPlayoffLock,
   type FullCourtSeasonLock,
   type FullCourtSeasonSlotOptions,
@@ -92,6 +93,8 @@ export interface FullCourtAdvanceRequest {
   readonly season: FullCourtAdvanceSeasonState;
   readonly playoffs: FullCourtAdvancePlayoffState | null;
   readonly pinned: FullCourtPinnedGamePlan;
+  /** Purchased run perks projected onto each user game in this batch. */
+  readonly perkEffects?: FullCourtPerkEffects;
 }
 
 export type FullCourtAdvanceOutcome =
@@ -160,6 +163,7 @@ export class FullCourtAdvanceSession {
           userGameId,
           acceptForfeit: acceptNextForfeit,
           record: request.record && request.count === 1,
+          ...(request.perkEffects === undefined ? {} : { perkEffects: request.perkEffects }),
         }),
       });
       if (!observer.isActive()) return { kind: 'finished', stop: null };
@@ -295,6 +299,7 @@ export class FullCourtAdvanceSession {
           userGameId,
           acceptForfeit: acceptNextForfeit && nextIsUser,
           record: request.record && request.count === 1 && nextIsUser,
+          ...(request.perkEffects === undefined ? {} : { perkEffects: request.perkEffects }),
         }),
       });
       if (!observer.isActive()) return { kind: 'finished', stop: null };

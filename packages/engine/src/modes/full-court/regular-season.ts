@@ -248,12 +248,15 @@ export function simulateFullCourtRegularSeasonGame(
   options: FullCourtGameHealthOptions = {},
 ) {
   const fixture = scheduledGameOf(season, gameId);
-  return runFullCourtGameWithHealth(
-    gameInputOf(season, fixture),
-    fixture.dayOffset,
-    context,
-    options,
-  );
+  return runFullCourtGameWithHealth(gameInputOf(season, fixture), fixture.dayOffset, context, {
+    ...options,
+    opponentPlanningSide:
+      fixture.homeTeamId === season.userTeamId
+        ? 'away'
+        : fixture.awayTeamId === season.userTeamId
+          ? 'home'
+          : undefined,
+  });
 }
 
 function scheduledGameOf(season: FullCourtRegularSeason, gameId: string): FullCourtLeagueGame {

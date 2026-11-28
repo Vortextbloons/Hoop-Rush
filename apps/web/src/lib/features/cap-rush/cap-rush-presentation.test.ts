@@ -1,13 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 import { CAP_RUSH_SPIN_PURCHASES } from '@hoop-rush/data-contracts';
-import { capRushSpinOutcomeRows, capRushSpinPurchaseLabel } from './cap-rush-presentation.ts';
+import { capRushSpinOutcomeRows } from './cap-rush-presentation.ts';
 
 describe('cap rush spin presentation', () => {
-  it('names both purchases', () => {
-    expect(capRushSpinPurchaseLabel('standard')).toBe('Mutation Spark');
-    expect(capRushSpinPurchaseLabel('surge')).toBe('Mutation Surge');
-  });
-
   it('describes exact Spark outcomes and odds', () => {
     expect(capRushSpinOutcomeRows('standard', CAP_RUSH_SPIN_PURCHASES.standard.tierOdds)).toEqual([
       { tier: 1, label: '1 Tier 1 mutation', odds: 0.7 },

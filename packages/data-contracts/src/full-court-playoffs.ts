@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { fullCourtTeamHealthSchema } from './full-court-health.ts';
-import { fullCourtScoreOutcomeSchema } from './full-court-season.ts';
+import { fullCourtPerkRuntimeSchema, fullCourtScoreOutcomeSchema } from './full-court-season.ts';
 import { idSchema, seedSchema } from './ids.ts';
 import {
   NBA_PLAYOFF_SERIES_MAX_GAMES,
@@ -107,6 +107,7 @@ export const fullCourtPlayoffCheckpointSchema = z
       .array(fullCourtPlayoffScoreSchema)
       .max((NBA_PLAYOFF_TEAM_COUNT - 1) * NBA_PLAYOFF_SERIES_MAX_GAMES),
     healthByTeam: z.record(z.string().min(1), fullCourtTeamHealthSchema),
+    perkRuntime: fullCourtPerkRuntimeSchema.optional(),
   })
   .refine((checkpoint) => {
     const rows = Object.entries(checkpoint.healthByTeam);

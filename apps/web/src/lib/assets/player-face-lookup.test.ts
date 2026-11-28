@@ -80,6 +80,10 @@ describe('resolvePlayerFace', () => {
       })?.playerExternalId,
     ).toBe('123456');
     expect(
+      resolvePlayerFace(index, { playerVersionId: secondVersion, displayName: 'Player One' })
+        ?.playerExternalId,
+    ).toBe('654321');
+    expect(
       resolvePlayerFace(index, { displayName: 'Player One' }, { fallbackToDisplayName: true })
         ?.playerExternalId,
     ).toBe('123456');

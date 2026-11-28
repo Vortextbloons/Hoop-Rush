@@ -5,6 +5,18 @@ import { idSchema, seedSchema } from './ids.ts';
 
 export const FULL_COURT_SEASON_SAVE_SCHEMA_VERSION = 1;
 
+/**
+ * Perk charges that depend on games already played. The checkpoint is the owner
+ * because it is committed once per slot and survives reload.
+ */
+export const fullCourtPerkRuntimeSchema = z.object({
+  insuranceUsedSlot: z.number().int().nonnegative().optional(),
+  insuranceUsedPlayoffGame: z.number().int().nonnegative().optional(),
+  filmUsedSlot: z.number().int().nonnegative().optional(),
+  filmUsedSeriesIds: z.array(z.string().min(1).max(64)).max(64).optional(),
+});
+export type FullCourtPerkRuntime = z.infer<typeof fullCourtPerkRuntimeSchema>;
+
 export const fullCourtSeasonCheckpointSchema = z
   .object({
     schemaVersion: z.literal(FULL_COURT_SEASON_SAVE_SCHEMA_VERSION),
@@ -12,6 +24,7 @@ export const fullCourtSeasonCheckpointSchema = z
     lockDigest: seedSchema,
     completedThroughSlot: z.number().int().min(0).max(NBA_REGULAR_SEASON_GAMES_PER_TEAM),
     healthByTeam: z.record(z.string().min(1), fullCourtTeamHealthSchema),
+    perkRuntime: fullCourtPerkRuntimeSchema.optional(),
   })
   .refine((checkpoint) => {
     const teams = Object.entries(checkpoint.healthByTeam);

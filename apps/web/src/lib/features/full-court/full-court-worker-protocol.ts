@@ -10,9 +10,12 @@ import {
   capRushPlayoffGamePlanSchema,
   eraSimulationProfileSchema,
   fullCourtCoachingRulesSchema,
+  fullCourtCampFocusSchema,
   fullCourtDefensiveMatchupsSchema,
+  fullCourtFilmExploitSchema,
   fullCourtHealthProfileSetSchema,
   fullCourtOffensiveHierarchySchema,
+  fullCourtPerkRuntimeSchema,
   fullCourtPlayoffCheckpointSchema,
   fullCourtPracticeReportSchema,
   fullCourtSeasonCheckpointSchema,
@@ -161,10 +164,19 @@ const fullCourtTrainingCampOptionsSchema = z.object({
   defensiveMatchups: fullCourtDefensiveMatchupsSchema.optional(),
 });
 
+const fullCourtPerkEffectsSchema = z.object({
+  campFocus: fullCourtCampFocusSchema.optional(),
+  sportsScience: z.boolean().optional(),
+  homeFortress: z.boolean().optional(),
+  insurance: z.boolean().optional(),
+  filmExploit: fullCourtFilmExploitSchema.optional(),
+});
+
 const fullCourtSeasonSlotOptionsSchema = fullCourtTrainingCampOptionsSchema.extend({
   restingPlayerIds: z.array(z.string().min(1).max(64)).max(12).optional(),
   acceptForfeit: z.boolean().optional(),
   record: z.boolean().optional(),
+  perkEffects: fullCourtPerkEffectsSchema.optional(),
 });
 
 const fullCourtPlayoffFixtureSchema = capRushPlayoffGamePlanSchema.extend({
@@ -269,6 +281,8 @@ const userSlotOutcomeSchema = z.custom<FullCourtUserSlotOutcome>((value) => {
     fullCourtSeasonScoreSchema.safeParse(outcome.userScore).success &&
     z.record(z.string().min(1).max(64), fullCourtTeamHealthSchema).safeParse(outcome.healthByTeam)
       .success &&
+    (outcome.perkRuntime === undefined ||
+      fullCourtPerkRuntimeSchema.safeParse(outcome.perkRuntime).success) &&
     isResolvedGameOutcome(outcome.userGame)
   );
 }, 'invalid full court user slot outcome');

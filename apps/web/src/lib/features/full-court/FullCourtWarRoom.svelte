@@ -2,11 +2,13 @@
   import type {
     FullCourtDefensiveMatchupAssignment,
     FullCourtDraftState,
+    FullCourtFilmExploit,
     FullCourtPracticeReport,
   } from '@hoop-rush/data-contracts';
   import {
     fullCourtLeagueWeaknesses,
     fullCourtWarChestDollars,
+    type FullCourtCatalogIndex,
     type FullCourtOpponentWeaknessCode,
     type FullCourtPlayoffOpponentPreview,
     type FullCourtRegularSeason,
@@ -21,10 +23,13 @@
   import StatTile from '#lib/components/ui/StatTile.svelte';
   import { formatMillions } from '#lib/features/cap-rush/cap-rush-presentation.js';
   import FullCourtDefensiveMatchupsPanel from './FullCourtDefensiveMatchupsPanel.svelte';
+  import FullCourtFilmRoomPanel from './FullCourtFilmRoomPanel.svelte';
+  import FullCourtFrontOfficePanel from './FullCourtFrontOfficePanel.svelte';
   import FullCourtRosterFitPanel from './FullCourtRosterFitPanel.svelte';
   import FullCourtTrainingCampPanel from './FullCourtTrainingCampPanel.svelte';
   import type { FullCourtArt } from './full-court-art.ts';
   import type { FullCourtMatchupEditorContext } from './full-court-matchup-presenter.ts';
+  import { FULL_COURT_PERK_PRESENTATION } from './full-court-perks.js';
 
   type WarRoomTab = 'all' | 'fit' | 'camp' | 'film' | 'matchups';
 
@@ -82,6 +87,12 @@
     onMatchupsChange,
     onResetMatchups,
     art = null,
+    index = null,
+    filmCreditAvailable = false,
+    filmUntilNextCredit = null,
+    filmExploit = null,
+    onFilmExploitChange = () => undefined,
+    onSwapPlayer = () => undefined,
   }: {
     draft: FullCourtDraftState;
     season: FullCourtRegularSeason;
@@ -95,6 +106,12 @@
     onMatchupsChange?: (assignments: readonly FullCourtDefensiveMatchupAssignment[]) => void;
     onResetMatchups?: () => void;
     art?: FullCourtArt | null;
+    index?: FullCourtCatalogIndex | null;
+    filmCreditAvailable?: boolean;
+    filmUntilNextCredit?: number | null;
+    filmExploit?: FullCourtFilmExploit | null;
+    onFilmExploitChange?: (exploit: FullCourtFilmExploit | null) => void;
+    onSwapPlayer?: (outPlayerVersionId: string, inPlayerVersionId: string) => void;
   } = $props();
 
   const fitOwned = $derived((draft.reports ?? []).some((report) => report.kind === 'lineup-fit'));
@@ -103,6 +120,11 @@
   );
   const leagueFilmRecord = $derived(
     (draft.reports ?? []).find((report) => report.kind === 'opponent-film') ?? null,
+  );
+  const ownedPerkLabels = $derived(
+    [...new Set((draft.reports ?? []).map((report) => report.kind))].map(
+      (kind) => FULL_COURT_PERK_PRESENTATION[kind].title,
+    ),
   );
   const shownTab = $derived(
     activeTab === 'matchups' && matchupContext === null ? 'all' : activeTab,
@@ -202,11 +224,20 @@
         />
       </StatGrid>
     </div>
+    {#if ownedPerkLabels.length > 0}
+      <div class="mt-3 flex flex-wrap items-center gap-1.5 border-t border-line-soft pt-2.5">
+        <span class="ui-micro">Run perks</span>
+        {#each ownedPerkLabels as label (label)}
+          <Badge tone="neutral">{label}</Badge>
+        {/each}
+      </div>
+    {/if}
   </Panel>
 
   <div class="grid gap-3 {shownTab === 'all' ? 'xl:grid-cols-2 xl:items-start' : ''}">
     <div class="space-y-3" hidden={shownTab !== 'all' && shownTab !== 'fit'}>
       <FullCourtRosterFitPanel {draft} {art} />
+      <FullCourtFrontOfficePanel {draft} {index} {busy} {art} onSwap={onSwapPlayer} />
     </div>
 
     <div class="space-y-3" hidden={shownTab !== 'all' && shownTab !== 'camp'}>
@@ -220,6 +251,17 @@
         {art}
       />
     </div>
+  </div>
+
+  <div hidden={shownTab !== 'all' && shownTab !== 'film'}>
+    <FullCourtFilmRoomPanel
+      {draft}
+      {busy}
+      creditAvailable={filmCreditAvailable}
+      untilNextCredit={filmUntilNextCredit}
+      selected={filmExploit}
+      onSelect={onFilmExploitChange}
+    />
   </div>
 
   <div hidden={shownTab !== 'all' && shownTab !== 'film'}>

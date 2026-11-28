@@ -9,16 +9,21 @@ import type {
   FullCourtPickPlayerCommand,
   FullCourtPurchaseReportCommand,
   FullCourtRemovePlayerCommand,
+  FullCourtRerollPerkOffersCommand,
   FullCourtReportTarget,
   FullCourtSpendingEntry,
+  FullCourtSwapPlayerCommand,
 } from '@hoop-rush/data-contracts';
 import {
   FULL_COURT_DEFAULT_MONEY,
   FULL_COURT_DRAFT_SCHEMA_VERSION,
+  FULL_COURT_MAX_PERKS,
+  FULL_COURT_MAX_PERK_REROLLS,
   FULL_COURT_MAX_REPORTS,
   FULL_COURT_MAX_ROSTER_SIZE,
   FULL_COURT_MIN_ROSTER_SIZE,
   FULL_COURT_OPPONENT_VERSION,
+  FULL_COURT_PERK_REROLL_PRICE_DOLLARS,
   canonicalJson,
   fullCourtCreateDraftCommandSchema,
   fullCourtDraftStateSchema,
@@ -41,6 +46,7 @@ import {
 } from './draft-catalog.ts';
 import { createFullCourtDraftPool } from './draft-pool.ts';
 import { drawFullCourtRoundOffer } from './draft-offer.ts';
+import { drawFullCourtPerkOffers } from './perk-offers.ts';
 import {
   acceptFullCourtCommand,
   rejectFullCourtCommand,
@@ -56,6 +62,10 @@ function reportEntryIdOf(runId: string, target: FullCourtReportTarget): string {
   return `fcs-${seasonDigestHex(
     canonicalJson({ runId, report: fullCourtReportTargetKey(target) }),
   )}`;
+}
+
+function rerollEntryIdOf(runId: string, commandId: CommandId): string {
+  return `fcs-${seasonDigestHex(canonicalJson({ runId, reroll: commandId }))}`;
 }
 
 function salariesOf(
@@ -131,6 +141,8 @@ export function createFullCourtDraftState(
       : drawFullCourtRoundOffer({ index, state: initialBase, round: 0 });
   return fullCourtDraftStateSchema.parse({
     ...initialBase,
+    perkOffers: drawFullCourtPerkOffers(parsed.runSeed, 0),
+    perkRerollsUsed: 0,
     ...(offer === undefined ? {} : { offer }),
   });
 }
@@ -357,7 +369,24 @@ function applyPurchaseReport(
       `this run already bought ${command.target.kind} for that target`,
     );
   }
-  if ((state.reports?.length ?? 0) >= FULL_COURT_MAX_REPORTS) {
+  if (state.perkOffers !== undefined) {
+    if (!state.perkOffers.includes(command.target.kind)) {
+      return rejectFullCourtCommand(
+        state,
+        command,
+        'perk-not-offered',
+        `${command.target.kind} is not part of this run's offer`,
+      );
+    }
+    if ((state.reports?.length ?? 0) >= FULL_COURT_MAX_PERKS) {
+      return rejectFullCourtCommand(
+        state,
+        command,
+        'perk-limit',
+        `this run already bought ${String(FULL_COURT_MAX_PERKS)} perks`,
+      );
+    }
+  } else if ((state.reports?.length ?? 0) >= FULL_COURT_MAX_REPORTS) {
     return rejectFullCourtCommand(
       state,
       command,
@@ -406,8 +435,36 @@ function applyPurchaseReport(
     );
   }
   const reportId = reportEntryIdOf(state.runId, command.target);
+  const focus =
+    command.target.kind === 'training-camp' ? (command.target.focus ?? 'conditioning') : undefined;
+  const reports = [
+    ...(state.reports ?? []),
+    {
+      reportId,
+      kind: command.target.kind,
+      target: command.target,
+      priceDollars,
+      commandId: command.commandId,
+      purchasedRevision: state.revision + 1,
+      ...(focus === undefined ? {} : { focus }),
+    },
+  ];
+  // Extra Board changes the board size, so the unpicked current round is redrawn
+  // through the same seeded recipe with the new reports in scope.
+  const redrawOffer =
+    command.target.kind === 'extra-board' &&
+    state.stage === 'drafting' &&
+    state.offer !== undefined &&
+    state.picks.length < FULL_COURT_MAX_ROSTER_SIZE;
+  const nextOffer = redrawOffer
+    ? drawFullCourtRoundOffer({
+        index: environment.index,
+        state: { ...state, reports },
+        round: state.picks.length,
+      })
+    : state.offer;
   const nextState = fullCourtDraftStateSchema.parse({
-    ...state,
+    ...(redrawOffer ? withoutOffer(state) : state),
     revision: state.revision + 1,
     spending: [
       ...state.spending,
@@ -418,21 +475,160 @@ function applyPurchaseReport(
         commandId: command.commandId,
       },
     ],
-    reports: [
-      ...(state.reports ?? []),
-      {
-        reportId,
-        kind: command.target.kind,
-        target: command.target,
-        priceDollars,
-        commandId: command.commandId,
-        purchasedRevision: state.revision + 1,
-      },
-    ],
+    reports,
+    ...(nextOffer === undefined ? {} : { offer: nextOffer }),
   });
   return acceptFullCourtCommand(state, command, nextState);
 }
 
+function applyRerollPerkOffers(
+  state: FullCourtDraftState,
+  command: FullCourtRerollPerkOffersCommand,
+  environment: FullCourtCommandEnvironment,
+): FullCourtCommandOutcome {
+  const mismatch = validateFullCourtRunAndRevision(state, command, environment);
+  if (mismatch !== null) return mismatch;
+  if (state.stage !== 'drafting' || state.perkOffers === undefined) {
+    return rejectFullCourtCommand(
+      state,
+      command,
+      'phase-mismatch',
+      'perk offers are only available while the draft is open',
+    );
+  }
+  const used = state.perkRerollsUsed ?? 0;
+  if (used >= FULL_COURT_MAX_PERK_REROLLS) {
+    return rejectFullCourtCommand(
+      state,
+      command,
+      'perk-limit',
+      `this run already rerolled ${String(FULL_COURT_MAX_PERK_REROLLS)} times`,
+    );
+  }
+  const priceDollars = used === 0 ? 0 : FULL_COURT_PERK_REROLL_PRICE_DOLLARS;
+  if (priceDollars > 0) {
+    const assessment = fullCourtAssessPurchase({
+      index: environment.index,
+      state,
+      priceDollars,
+    });
+    if (!assessment.legal) {
+      return rejectFullCourtCommand(
+        state,
+        command,
+        'budget-rejected',
+        assessment.reason === 'completion'
+          ? 'the catalog cannot complete a legal roster after this reroll'
+          : `the War Chest cannot afford a $${String(priceDollars)} perk reroll`,
+      );
+    }
+  }
+  const nextState = fullCourtDraftStateSchema.parse({
+    ...state,
+    revision: state.revision + 1,
+    perkOffers: drawFullCourtPerkOffers(state.runSeed, used + 1),
+    perkRerollsUsed: used + 1,
+    ...(priceDollars === 0
+      ? {}
+      : {
+          spending: [
+            ...state.spending,
+            {
+              entryId: rerollEntryIdOf(state.runId, command.commandId),
+              kind: 'scouting' as const,
+              dollars: priceDollars,
+              commandId: command.commandId,
+            },
+          ],
+        }),
+  });
+  return acceptFullCourtCommand(state, command, nextState);
+}
+
+function applySwapPlayer(
+  state: FullCourtDraftState,
+  command: FullCourtSwapPlayerCommand,
+  environment: FullCourtCommandEnvironment,
+): FullCourtCommandOutcome {
+  const mismatch = validateFullCourtRunAndRevision(state, command, environment);
+  if (mismatch !== null) return mismatch;
+  if (state.stage !== 'complete') {
+    return rejectFullCourtCommand(
+      state,
+      command,
+      'phase-mismatch',
+      'Front Office swaps open after the roster is confirmed',
+    );
+  }
+  if (!(state.reports ?? []).some((report) => report.kind === 'lineup-fit')) {
+    return rejectFullCourtCommand(
+      state,
+      command,
+      'swap-unavailable',
+      'Front Office was not purchased for this run',
+    );
+  }
+  if (state.frontOfficeSwapUsed === true) {
+    return rejectFullCourtCommand(
+      state,
+      command,
+      'swap-unavailable',
+      'Front Office allows one swap per run',
+    );
+  }
+  const outgoing = state.picks.find(
+    (pick) => pick.player.playerVersionId === command.outPlayerVersionId,
+  );
+  if (outgoing === undefined) {
+    return rejectFullCourtCommand(
+      state,
+      command,
+      'player-not-rostered',
+      `player version ${command.outPlayerVersionId} is not on the roster`,
+    );
+  }
+  const incoming =
+    fullCourtPoolPlayerOf(environment.index, state, command.inPlayerVersionId) ??
+    fullCourtPlayerOf(environment.index, command.inPlayerVersionId);
+  if (incoming === null) {
+    return rejectFullCourtCommand(
+      state,
+      command,
+      'player-unavailable',
+      `player version ${command.inPlayerVersionId} is not available`,
+    );
+  }
+  if (state.picks.some((pick) => pick.player.playerId === incoming.playerId)) {
+    return rejectFullCourtCommand(
+      state,
+      command,
+      'duplicate-player',
+      `${incoming.displayName} is already on the roster`,
+    );
+  }
+  const salaryDollars = fullCourtSalaryDollarsOf(incoming);
+  if (salaryDollars > outgoing.salaryDollars) {
+    return rejectFullCourtCommand(
+      state,
+      command,
+      'budget-rejected',
+      `${incoming.displayName} earns more than the player leaving`,
+    );
+  }
+  const picks = state.picks.map((pick) =>
+    pick.player.playerVersionId === command.outPlayerVersionId
+      ? { ...pick, player: incoming, salaryDollars }
+      : pick,
+  );
+  const nextState = fullCourtDraftStateSchema.parse({
+    ...state,
+    revision: state.revision + 1,
+    picks,
+    spending: salariesOf(state, picks, command.commandId),
+    frontOfficeSwapUsed: true,
+  });
+  return acceptFullCourtCommand(state, command, nextState);
+}
 /**
  * Durable facts the draft itself cannot know. `completedThroughSlot` is null
  * until the regular-season checkpoint exists, so an old save without one stays
@@ -457,13 +653,17 @@ export function fullCourtPurchasePhaseRejection(
 ): FullCourtCommandResult | null {
   const reject = (message: string): FullCourtCommandResult =>
     rejectFullCourtCommand(state, command, 'report-unavailable', message).result;
-  if (command.target.kind === 'training-camp' || command.target.kind === 'lineup-fit') {
+  if (
+    command.target.kind === 'training-camp' ||
+    command.target.kind === 'lineup-fit' ||
+    command.target.kind === 'extra-board' ||
+    command.target.kind === 'second-opinion' ||
+    command.target.kind === 'insurance-policy' ||
+    command.target.kind === 'sports-science' ||
+    command.target.kind === 'home-fortress'
+  ) {
     if (phase.postseasonStarted || (phase.completedThroughSlot ?? 0) > 0) {
-      return reject(
-        command.target.kind === 'training-camp'
-          ? 'Training camp closes before the first regular-season game.'
-          : 'Roster fit closes before the first regular-season game.',
-      );
+      return reject('Run perks close before the first regular-season game.');
     }
     return null;
   }
@@ -511,5 +711,9 @@ export function applyFullCourtDraftCommand(
       return applyFinishDraft(state, command, environment);
     case 'purchase-full-court-report':
       return applyPurchaseReport(state, command, environment);
+    case 'reroll-full-court-perk-offers':
+      return applyRerollPerkOffers(state, command, environment);
+    case 'swap-full-court-player':
+      return applySwapPlayer(state, command, environment);
   }
 }
