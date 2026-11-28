@@ -39,6 +39,7 @@ import {
   type FullCourtPracticeReport,
   type FullCourtReportKind,
   type FullCourtReportTarget,
+  type FullCourtSeasonCheckpoint,
   type FullCourtTactics,
   type Seed,
 } from '@hoop-rush/data-contracts';

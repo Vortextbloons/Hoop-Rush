@@ -59,10 +59,10 @@ export class HavocHubState {
   }
 
   async load(): Promise<void> {
+    this.unsupportedSave = false;
     if (this.run === null) {
       this.loading = true;
       this.error = null;
-      this.unsupportedSave = false;
     }
     try {
       const snapshot = await this.service.loadActive();

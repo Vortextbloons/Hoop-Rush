@@ -109,13 +109,13 @@ class OnnxSubjectMatte:
         learned = np.clip((learned - self.threshold) / (1.0 - self.threshold), 0.0, 1.0)
 
         fraction = float((learned > 0.5).mean())
-        if fraction < 0.02 or fraction > 0.97:
-            # The model found nothing plausible; trust the colour matte instead.
+        if fraction > 0.97:
+            # The model kept nearly the whole frame; it lost the subject boundary.
             return self._fallback.alpha(image)
-
-        # The learned mask is authoritative. Generated backdrops carry a gradient
-        # and vignette, so the colour matte over-selects on real photography; it
-        # is used only to soften the alpha edge, never to extend the subject.
+        # A near-empty mask is a real result (tight crop, dark backdrop), not a
+        # failure. Falling back to the colour matte here would flood the frame,
+        # so the learned mask is returned as-is and `check_subject_fraction`
+        # decides whether the framing is usable.
         return learned
 
 

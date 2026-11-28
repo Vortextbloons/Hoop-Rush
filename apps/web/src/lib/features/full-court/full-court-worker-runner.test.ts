@@ -1,11 +1,24 @@
 /* eslint-disable @typescript-eslint/await-thenable, @typescript-eslint/no-confusing-void-expression -- bun-types declares .resolves/.rejects matchers as void; Bun docs require awaiting them */
 import { describe, expect, it } from 'bun:test';
-import { idSchema, seedSchema, type FullCourtCoachingRule } from '@hoop-rush/data-contracts';
+import {
+  FULL_COURT_HEALTH_PROFILE_VERSION,
+  fullCourtHealthProfileSetSchema,
+  idSchema,
+  seedSchema,
+  type FullCourtCoachingRule,
+  type FullCourtHealthProfileSet,
+} from '@hoop-rush/data-contracts';
 import {
   createEngineContext,
   createFullCourtSeasonCheckpoint,
   fullCourtTrainingCampSeed,
+  lockFullCourtRegularSeason,
+  simulateFullCourtAiGames,
+  simulateFullCourtSeasonSlot,
   simulateFullCourtTrainingCamp,
+  simulateFullCourtUserSlot,
+  type FullCourtRegularSeason,
+  type FullCourtSeasonSlotOptions,
 } from '@hoop-rush/engine';
 import type { FullCourtWorkerMessage } from './full-court-worker-protocol';
 import { createFullCourtWorkerRunner } from './full-court-worker-runner';
@@ -80,6 +93,58 @@ function postedRequest(fake: FakeWorker, index: number): Record<string, unknown>
   return request as Record<string, unknown>;
 }
 
+const CATALOG_HASH = 'a'.repeat(64);
+
+function profilesOf(season: FullCourtRegularSeason): FullCourtHealthProfileSet {
+  const players: Record<string, unknown> = {};
+  for (const team of season.teams) {
+    for (const player of team.roster) {
+      if (player.playerVersionId === undefined) throw new Error('Missing test player version');
+      players[player.playerVersionId] = {
+        cohortId: 'test-cohort',
+        episodesPer10kAppearances: 100,
+        playerEvidence: { source: 'population' },
+      };
+    }
+  }
+  return fullCourtHealthProfileSetSchema.parse({
+    version: FULL_COURT_HEALTH_PROFILE_VERSION,
+    catalogHash: CATALOG_HASH,
+    evidenceHash: 'b'.repeat(64),
+    cohorts: { 'test-cohort': { observedAppearances: 1_000, durationCounts: [1, 0, 0, 0] } },
+    players,
+  });
+}
+
+function installWorkerLanes(auxCount: number): {
+  readonly workers: FakeWorker[];
+  restore(): void;
+} {
+  const workers: FakeWorker[] = [];
+  const originalWorker = (globalThis as { Worker?: typeof Worker }).Worker;
+  const originalNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  class PoolWorker extends FakeWorker {
+    constructor() {
+      super();
+      workers.push(this);
+    }
+  }
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true,
+    value: { hardwareConcurrency: auxCount + 1 },
+  });
+  (globalThis as { Worker?: typeof Worker }).Worker = PoolWorker as unknown as typeof Worker;
+  return {
+    workers,
+    restore() {
+      (globalThis as { Worker?: typeof Worker }).Worker = originalWorker;
+      if (originalNavigator === undefined)
+        delete (globalThis as { navigator?: Navigator }).navigator;
+      else Object.defineProperty(globalThis, 'navigator', originalNavigator);
+    },
+  };
+}
+
 describe('FullCourtWorkerRunner', () => {
   it('sends the locked season once and references it by run and digest later', async () => {
     const fake = new FakeWorker();
@@ -129,6 +194,129 @@ describe('FullCourtWorkerRunner', () => {
     expect(postedRequest(fake, 3)).toHaveProperty('lock', otherRun);
     fake.emit(slotResult('full-court-test-4'));
     await fourth;
+  });
+
+  it('returns a rest or forfeit decision before dispatching any AI lane job', async () => {
+    const harness = installWorkerLanes(2);
+    try {
+      const runner = createFullCourtWorkerRunner({ newRequestId: requestIds() });
+      const fixture = LOCK.season.games.find(
+        (game) =>
+          game.slot === 1 &&
+          (game.homeTeamId === LOCK.season.userTeamId ||
+            game.awayTeamId === LOCK.season.userTeamId),
+      );
+      if (fixture === undefined) throw new Error('missing opening fixture');
+
+      const rest = runner.simulateSlot(LOCK, CHECKPOINT);
+      const main = harness.workers[0];
+      if (main === undefined) throw new Error('missing main worker');
+      const restRequest = postedRequest(main, 0);
+      expect(restRequest.type).toBe('full-court-simulate-user-slot');
+      main.emit({
+        schemaVersion: 1,
+        type: 'full-court-user-slot-result',
+        requestId: restRequest.requestId as string,
+        outcome: { kind: 'decision', reason: 'rest-conflict', fixture },
+      });
+      await expect(rest).resolves.toMatchObject({ kind: 'decision', reason: 'rest-conflict' });
+      // Only the main worker was ever created: no AI lane ran for the decision.
+      expect(harness.workers).toHaveLength(1);
+
+      const forfeit = runner.simulateSlot(LOCK, CHECKPOINT);
+      const forfeitRequest = postedRequest(main, 1);
+      main.emit({
+        schemaVersion: 1,
+        type: 'full-court-user-slot-result',
+        requestId: forfeitRequest.requestId as string,
+        outcome: { kind: 'decision', reason: 'confirm-forfeit', fixture },
+      });
+      await expect(forfeit).resolves.toMatchObject({ kind: 'decision', reason: 'confirm-forfeit' });
+      expect(harness.workers).toHaveLength(1);
+      runner.dispose();
+    } finally {
+      harness.restore();
+    }
+  });
+
+  it('assembles a multi-lane injury and perk slot exactly like the engine', async () => {
+    const harness = installWorkerLanes(2);
+    try {
+      const runner = createFullCourtWorkerRunner({ newRequestId: requestIds() });
+      const profiles = profilesOf(LOCK.season);
+      const lock = lockFullCourtRegularSeason(LOCK.season, {
+        profiles,
+        catalogAssetHash: CATALOG_HASH,
+      });
+      const checkpoint = createFullCourtSeasonCheckpoint(lock);
+      const options: FullCourtSeasonSlotOptions = {
+        perkEffects: {
+          campFocus: 'conditioning',
+          sportsScience: true,
+          insurance: true,
+          homeFortress: true,
+        },
+      };
+
+      const pending = runner.simulateSlot(lock, checkpoint, options);
+      const main = harness.workers[0];
+      if (main === undefined) throw new Error('missing main worker');
+      const userRequest = postedRequest(main, 0);
+      expect(userRequest).toMatchObject({
+        type: 'full-court-simulate-user-slot',
+        lock: { digest: lock.digest, injuryProfiles: { catalogHash: CATALOG_HASH } },
+        options,
+      });
+      expect(harness.workers).toHaveLength(1);
+      const userOutcome = simulateFullCourtUserSlot(
+        lock,
+        checkpoint,
+        createEngineContext(),
+        options,
+      );
+      expect(userOutcome.kind).toBe('user-ready');
+      main.emit({
+        schemaVersion: 1,
+        type: 'full-court-user-slot-result',
+        requestId: userRequest.requestId as string,
+        outcome: userOutcome,
+      });
+
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      const lanes = harness.workers.slice(1);
+      expect(lanes).toHaveLength(2);
+      expect(lanes.every((lane) => lane.posted.length === 1)).toBe(true);
+      for (const lane of lanes) {
+        const request = postedRequest(lane, 0);
+        expect(request).toMatchObject({
+          type: 'full-court-simulate-ai-games',
+          lock: { digest: lock.digest, injuryProfiles: { catalogHash: CATALOG_HASH } },
+        });
+        const chunk = simulateFullCourtAiGames(
+          lock,
+          checkpoint,
+          request.gameIds as string[],
+          createEngineContext(),
+        );
+        lane.emit({
+          schemaVersion: 1,
+          type: 'full-court-ai-games-result',
+          requestId: request.requestId as string,
+          chunk,
+        });
+      }
+
+      const expected = simulateFullCourtSeasonSlot(
+        lock,
+        checkpoint,
+        createEngineContext(),
+        options,
+      );
+      await expect(pending).resolves.toEqual(expected);
+      runner.dispose();
+    } finally {
+      harness.restore();
+    }
   });
 
   it('validates and forwards ordered coaching rules in slot options', async () => {

@@ -4,6 +4,8 @@ import {
   type SaveFullCourtBlueprintOptions,
 } from '@hoop-rush/application/full-court';
 import {
+  FULL_COURT_BLUEPRINT_SCHEMA_VERSION,
+  FULL_COURT_COACHING_SCHEMA_VERSION,
   FULL_COURT_DEFAULT_COACHING_PLAN,
   FULL_COURT_HEALTH_VERSION,
   fullCourtTeamHealthSchema,
@@ -29,7 +31,7 @@ const DEFAULT_ROTATION: NonNullable<FullCourtCoachingPlan['rotation']> = {
   minuteTargets: { p1: 40, p2: 38, p3: 36, p4: 34, p5: 32, p6: 28, p7: 20, p8: 12 },
 };
 const CUSTOM_PLAN: FullCourtCoachingPlan = {
-  schemaVersion: 1,
+  schemaVersion: FULL_COURT_COACHING_SCHEMA_VERSION,
   tactics: { pace: 'fast', offense: 'perimeter', defense: 'pressure' },
   rotation: {
     startingFive: ['p1', 'p2', 'p3', 'p4', 'p5'],
@@ -290,7 +292,8 @@ describe('FullCourtCoachingView', () => {
     const body = renderView({
       plan: CUSTOM_PLAN,
       onListBlueprints: () => Promise.resolve([]),
-      onSaveBlueprint: (name, tactics) => Promise.resolve({ schemaVersion: 1, name, tactics }),
+      onSaveBlueprint: (name, tactics) =>
+        Promise.resolve({ schemaVersion: FULL_COURT_BLUEPRINT_SCHEMA_VERSION, name, tactics }),
       onRemoveBlueprint: () => Promise.resolve(),
     });
 
@@ -302,7 +305,8 @@ describe('FullCourtCoachingView', () => {
       plan: CUSTOM_PLAN,
       readOnly: true,
       onListBlueprints: () => Promise.resolve([]),
-      onSaveBlueprint: (name, tactics) => Promise.resolve({ schemaVersion: 1, name, tactics }),
+      onSaveBlueprint: (name, tactics) =>
+        Promise.resolve({ schemaVersion: FULL_COURT_BLUEPRINT_SCHEMA_VERSION, name, tactics }),
       onRemoveBlueprint: () => Promise.resolve(),
     });
     expect(readOnlyBody).not.toContain('data-testid="full-court-strategy-presets"');
@@ -311,7 +315,8 @@ describe('FullCourtCoachingView', () => {
     const busyBody = renderView({
       plan: CUSTOM_PLAN,
       busy: true,
-      onSaveBlueprint: (name, tactics) => Promise.resolve({ schemaVersion: 1, name, tactics }),
+      onSaveBlueprint: (name, tactics) =>
+        Promise.resolve({ schemaVersion: FULL_COURT_BLUEPRINT_SCHEMA_VERSION, name, tactics }),
     });
     expect(busyBody).toContain('<fieldset class="m-0 min-w-0 border-0 p-0" disabled');
     expect(busyBody).not.toContain('Include portable scoring roles');
@@ -325,7 +330,7 @@ describe('FullCourtCoachingView', () => {
       onListBlueprints: () => Promise.resolve([]),
       onSaveBlueprint: (name, tactics, options) =>
         Promise.resolve({
-          schemaVersion: 1,
+          schemaVersion: FULL_COURT_BLUEPRINT_SCHEMA_VERSION,
           name,
           tactics,
           ...(options?.hierarchy === undefined ? {} : { hierarchy: options.hierarchy }),

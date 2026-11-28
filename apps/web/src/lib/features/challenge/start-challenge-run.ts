@@ -2,6 +2,7 @@ import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
 import {
   LINEUP_STRUCTURE,
+  SAVE_SCHEMA_VERSION,
   type ClassicDraftState,
   type EraSimulationProfile,
   type LeagueRecord,
@@ -91,7 +92,7 @@ export async function startClassicRun(draft: ClassicDraftState, runSeed: Seed): 
   await selectedProfile();
   await profileRepository().bind(`challenge:${firstAttemptRun.runId}`);
   await challengeRepository.promoteClassicDraftToRun(
-    { recordId: 'active', saveSchemaVersion: 2, run: firstAttemptRun },
+    { recordId: 'active', saveSchemaVersion: SAVE_SCHEMA_VERSION, run: firstAttemptRun },
     draft.draftId,
   );
   setClassicGuardBypass(true);
@@ -145,7 +146,7 @@ export async function startSandboxRun(players: PeakPlayerSeason[], seed: Seed): 
   await profileRepository().bind(`challenge:${firstAttemptRun.runId}`);
   await challengeRepository.saveActiveRun({
     recordId: 'active',
-    saveSchemaVersion: 2,
+    saveSchemaVersion: SAVE_SCHEMA_VERSION,
     run: firstAttemptRun,
   });
   void goto(resolve('sandbox/challenge/'));

@@ -6,6 +6,7 @@ candidates, or published identities.
 
 from __future__ import annotations
 
+import hashlib
 import random
 import sqlite3
 from dataclasses import dataclass
@@ -150,9 +151,14 @@ class Planner:
         return max(1, (candidates + per_config - 1) // per_config)
 
     def _seed_for(self, connection: sqlite3.Connection, config_key: str, position: int) -> int:
-        """Deterministic seed from the config identity so replays reproduce."""
+        """Deterministic seed from the config identity so replays reproduce.
+
+        A cryptographic digest is used deliberately: a polynomial hash over
+        near-identical strings ("...:0", "...:1") yields consecutive outputs, and
+        adjacent seeds make the model produce near-identical faces. That silently
+        destroyed the eight-seeds-per-configuration premise.
+        """
         base = self.database.meta(connection, "plan_seed") or "1"
-        digest = 0
-        for character in f"{base}:{config_key}:{position}":
-            digest = (digest * 131 + ord(character)) % (2**31 - 1)
-        return digest or 1
+        digest = hashlib.sha256(f"{base}:{config_key}:{position}".encode("utf-8")).digest()
+        # Non-zero, within SDXL's accepted seed range, decorrelated from position.
+        return int.from_bytes(digest[:4], "big") % (2**31 - 1) + 1

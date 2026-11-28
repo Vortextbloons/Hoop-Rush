@@ -131,6 +131,36 @@ class ProductionRepository:
             )
         return candidates
 
+    def claim_pending_for_config(
+        self, connection: sqlite3.Connection, config_id: int, limit: int
+    ) -> Sequence[PlannedCandidate]:
+        """Claim pending candidates for one configuration, oldest seed first."""
+        rows = connection.execute(
+            """
+            SELECT id, config_id, seed, batch_position
+            FROM candidates
+            WHERE status = ? AND config_id = ?
+            ORDER BY batch_position, id
+            LIMIT ?
+            """,
+            (STATUS_PENDING, config_id, limit),
+        ).fetchall()
+        candidates = [
+            PlannedCandidate(
+                candidate_id=int(row["id"]),
+                config_id=int(row["config_id"]),
+                seed=int(row["seed"]),
+                batch_position=int(row["batch_position"]),
+            )
+            for row in rows
+        ]
+        if candidates:
+            connection.executemany(
+                "UPDATE candidates SET status = ? WHERE id = ?",
+                [(STATUS_PROCESSING, candidate.candidate_id) for candidate in candidates],
+            )
+        return candidates
+
     def mark_pending(self, connection: sqlite3.Connection, candidate_id: int) -> None:
         connection.execute(
             "UPDATE candidates SET status = ? WHERE id = ?", (STATUS_PENDING, candidate_id)

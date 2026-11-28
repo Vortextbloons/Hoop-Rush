@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  FULL_COURT_BLUEPRINT_SCHEMA_VERSION,
+  FULL_COURT_COACHING_SCHEMA_VERSION,
   FULL_COURT_DEFAULT_COACHING_PLAN,
   fullCourtBlueprintSchema,
   fullCourtCoachingPlanSchema,
@@ -48,7 +50,7 @@ const DEFAULT_ROTATION: NonNullable<FullCourtCoachingPlan['rotation']> = {
   minuteTargets: { p1: 40, p2: 38, p3: 36, p4: 34, p5: 32, p6: 28, p7: 20, p8: 12 },
 };
 const CUSTOM_PLAN: FullCourtCoachingPlan = {
-  schemaVersion: 1,
+  schemaVersion: FULL_COURT_COACHING_SCHEMA_VERSION,
   tactics: { pace: 'fast', offense: 'perimeter', defense: 'pressure' },
   rotation: { ...DEFAULT_ROTATION },
 };
@@ -158,7 +160,7 @@ describe('Full Court coaching draft', () => {
 
   test('uses a saved custom rotation instead of the default rotation', () => {
     const saved: FullCourtCoachingPlan = {
-      schemaVersion: 1,
+      schemaVersion: FULL_COURT_COACHING_SCHEMA_VERSION,
       tactics: { pace: 'fast', offense: 'perimeter', defense: 'pressure' },
       rotation: {
         startingFive: ['p6', 'p7', 'p8', 'p1', 'p2'],
@@ -197,7 +199,7 @@ describe('Full Court coaching draft', () => {
         tactics: { pace: 'slow', offense: 'interior', defense: 'protect-paint' },
       }),
     ).toEqual({
-      schemaVersion: 1,
+      schemaVersion: FULL_COURT_COACHING_SCHEMA_VERSION,
       tactics: { pace: 'slow', offense: 'interior', defense: 'protect-paint' },
     });
     expect(plan.rotation).toBeDefined();
@@ -217,7 +219,7 @@ describe('Full Court coaching draft', () => {
 
   test('keeps a legacy plan clean and marks no false unsaved change', () => {
     const legacy: FullCourtCoachingPlan = {
-      schemaVersion: 1,
+      schemaVersion: FULL_COURT_COACHING_SCHEMA_VERSION,
       tactics: { pace: 'fast', offense: 'perimeter', defense: 'pressure' },
       rotation: { ...DEFAULT_ROTATION },
     };
@@ -554,7 +556,7 @@ describe('Full Court coaching validation', () => {
     };
     const draft = fullCourtCoachingDraft(
       {
-        schemaVersion: 1,
+        schemaVersion: FULL_COURT_COACHING_SCHEMA_VERSION,
         tactics: { pace: 'balanced', offense: 'balanced', defense: 'balanced' },
         rotation,
       },
@@ -788,7 +790,7 @@ describe('Full Court blueprint presenter glue', () => {
 
     // Tactics-only blueprint preserves existing hierarchy and rotation.
     const legacyBlueprint = fullCourtBlueprintSchema.parse({
-      schemaVersion: 1,
+      schemaVersion: FULL_COURT_BLUEPRINT_SCHEMA_VERSION,
       name: 'Legacy Pace',
       tactics: { pace: 'slow', offense: 'interior', defense: 'protect-paint' },
     });
@@ -806,7 +808,7 @@ describe('Full Court blueprint presenter glue', () => {
 
     // Blueprint with portable roles updates tactics and binds distinct roles, flagging ties deterministically.
     const roleBlueprint = fullCourtBlueprintSchema.parse({
-      schemaVersion: 1,
+      schemaVersion: FULL_COURT_BLUEPRINT_SCHEMA_VERSION,
       name: 'Two Guard Plus Wing',
       tactics: { pace: 'fast', offense: 'ball-movement', defense: 'pressure' },
       hierarchy: {
@@ -869,7 +871,7 @@ describe('Full Court blueprint presenter glue', () => {
       minuteTargets: { p1: 42, p2: 42, p3: 42, p4: 42, p5: 42, p6: 30 },
     };
     const fallbackAndVacantBlueprint = fullCourtBlueprintSchema.parse({
-      schemaVersion: 1,
+      schemaVersion: FULL_COURT_BLUEPRINT_SCHEMA_VERSION,
       name: 'Fallback And Vacant',
       tactics: { pace: 'balanced', offense: 'perimeter', defense: 'balanced' },
       hierarchy: {

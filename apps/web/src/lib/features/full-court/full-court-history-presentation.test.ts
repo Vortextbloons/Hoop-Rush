@@ -4,18 +4,23 @@ import {
   CAP_RUSH_PLAYOFF_ROUNDS,
   FULL_COURT_COACHING_SCHEMA_VERSION,
   FULL_COURT_HISTORY_SCHEMA_VERSION,
+  FULL_COURT_HISTORY_SEASON_FACTS_VERSION,
   commandIdSchema,
   fullCourtCreateDraftCommandSchema,
   fullCourtHistoryRecordSchema,
   idSchema,
   seedSchema,
+  type FullCourtSeasonScore,
 } from '@hoop-rush/data-contracts';
 import {
   applyFullCourtCommand,
+  buildFullCourtAwards,
   createFullCourtDraftState,
   fullCourtDraftIndexOf,
+  fullCourtStandings,
 } from '@hoop-rush/engine';
 import { buildCapRushTestCatalog, capRushTestCatalogSource } from '@hoop-rush/test-fixtures';
+import { fullCourtTestSeasonLock } from './full-court-test-support.ts';
 import { presentFullCourtHistoryEntry } from './full-court-history-presentation.ts';
 
 test('presents variant, roster, strategy, economy, season finish, and achievements', () => {
@@ -61,13 +66,29 @@ test('presents variant, roster, strategy, economy, season finish, and achievemen
 
   const rosterIds = draft.picks.map((pick) => pick.player.playerId);
   const minuteTargets = Object.fromEntries(rosterIds.map((id, idx) => [id, idx < 5 ? 40 : 40]));
+  const seasonLock = fullCourtTestSeasonLock();
+  const userTeamId = seasonLock.season.userTeamId;
+  const userTeam = seasonLock.season.teams.find((team) => team.teamId === userTeamId);
+  if (userTeam === undefined) throw new Error('Missing the archived user team');
+  const regularScores: FullCourtSeasonScore[] = seasonLock.season.games.map((fixture) => ({
+    ...fixture,
+    outcome: { kind: 'played', homePoints: 100, awayPoints: 90 },
+  }));
+  const standings = fullCourtStandings(seasonLock.season.teams, regularScores);
+  const awardBoard = buildFullCourtAwards({
+    teams: seasonLock.season.teams,
+    regularScores,
+    standings,
+    completedSlots: CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
+    championTeamId: userTeamId,
+  });
   const record = fullCourtHistoryRecordSchema.parse({
     schemaVersion: FULL_COURT_HISTORY_SCHEMA_VERSION,
     runId: draft.runId,
     completedAtIso: '2026-10-05T12:00:00.000Z',
     draft,
-    teamId: 'atl',
-    teamName: 'Atlanta Hawks',
+    teamId: userTeamId,
+    teamName: userTeam.displayName,
     coaching: {
       schemaVersion: FULL_COURT_COACHING_SCHEMA_VERSION,
       tactics: { pace: 'fast', offense: 'perimeter', defense: 'pressure' },
@@ -81,10 +102,40 @@ test('presents variant, roster, strategy, economy, season finish, and achievemen
       losses: CAP_RUSH_CONFERENCE_GAMES_PER_TEAM - 55,
       pointDifferential: 320,
     },
+    bench: {
+      gamesRecorded: 0,
+      totalBenchPoints: 0,
+      averageBenchPoints: 0,
+      bestGame: null,
+    },
+    seasonFacts: {
+      version: FULL_COURT_HISTORY_SEASON_FACTS_VERSION,
+      versions: {
+        engineVersion: 'test-engine',
+        dataVersion: 'test-data',
+        catalogAssetHash: 'a'.repeat(64),
+        profileVersion: 'test-profile',
+        profileDigest: 'b'.repeat(64),
+      },
+      teams: seasonLock.season.teams.map(({ teamId, displayName, roster }) => ({
+        teamId,
+        displayName,
+        roster,
+      })),
+      standings,
+      awards: {
+        mvp: awardBoard.mvp,
+        dpoy: awardBoard.dpoy,
+        sixthMan: awardBoard.sixthMan,
+        scoringChamp: awardBoard.scoringChamp,
+        finalsMvp: awardBoard.finalsMvp,
+      },
+      playoffs: { series: [], championTeamId: userTeamId },
+    },
     playoffs: {
       status: 'champion',
-      championTeamId: 'atl',
-      championName: 'Atlanta Hawks',
+      championTeamId: userTeamId,
+      championName: userTeam.displayName,
       seriesWon: CAP_RUSH_PLAYOFF_ROUNDS,
       eliminatedRound: null,
     },
@@ -107,7 +158,7 @@ test('presents variant, roster, strategy, economy, season finish, and achievemen
   expect(overalls).toEqual([...overalls].sort((left, right) => right - left));
   expect(new Set(overalls).size).toBeGreaterThan(1);
   expect(presented.achievements.map((a) => a.name)).toEqual(['The Chess Match', 'Bench Mob']);
-  expect(presented.benchSummaryLabel).toBeNull();
+  expect(presented.benchSummaryLabel).toContain('0 total');
   expect(presented.benchBestGameLabel).toBeNull();
 
   const withBench = fullCourtHistoryRecordSchema.parse({

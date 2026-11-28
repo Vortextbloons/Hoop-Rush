@@ -1,5 +1,6 @@
-import type { HavocDraftState } from '@hoop-rush/data-contracts';
+import { HavocLoadError, type HavocDraftState } from '@hoop-rush/data-contracts';
 import type { HavocRunView, HavocService } from '@hoop-rush/application/havoc';
+import { SaveLoadError } from '@hoop-rush/persistence';
 import { errorMessageOf } from '#lib/errors.js';
 
 export class HavocDraftController {
@@ -12,19 +13,28 @@ export class HavocDraftController {
 
   private readonly service: HavocService;
   private destroyed = false;
+  private unsupportedSave = false;
 
   constructor(service: HavocService) {
     this.service = service;
   }
 
+  private setError(error: unknown): void {
+    this.unsupportedSave =
+      (error instanceof HavocLoadError && error.code === 'unsupported') ||
+      (error instanceof SaveLoadError && error.kind === 'unsupported');
+    this.error = errorMessageOf(error);
+  }
+
   async load(): Promise<void> {
+    this.unsupportedSave = false;
     try {
       const snapshot = await this.service.loadActive();
       if (this.destroyed) return;
       this.run = snapshot.run;
       this.draft = snapshot.draft;
     } catch (error) {
-      if (!this.destroyed) this.error = errorMessageOf(error);
+      if (!this.destroyed) this.setError(error);
     } finally {
       if (!this.destroyed) this.loading = false;
     }
@@ -39,6 +49,7 @@ export class HavocDraftController {
     if (this.busy) return false;
     this.busy = true;
     this.error = null;
+    this.unsupportedSave = false;
     try {
       const result = await command();
       if (result.status === 'rejected') {
@@ -48,7 +59,7 @@ export class HavocDraftController {
       await this.load();
       return true;
     } catch (error) {
-      this.error = errorMessageOf(error);
+      this.setError(error);
       return false;
     } finally {
       this.busy = false;
@@ -75,19 +86,20 @@ export class HavocDraftController {
   }
 
   isUnsupportedVersionError(): boolean {
-    return this.error !== null && this.error.includes('havoc-rules-v');
+    return this.unsupportedSave;
   }
 
   async discardStaleRun(): Promise<boolean> {
     if (this.busy) return false;
     this.busy = true;
     this.error = null;
+    this.unsupportedSave = false;
     try {
       await this.service.discardStaleActiveRun();
       await this.load();
       return true;
     } catch (error) {
-      this.error = errorMessageOf(error);
+      this.setError(error);
       return false;
     } finally {
       this.busy = false;

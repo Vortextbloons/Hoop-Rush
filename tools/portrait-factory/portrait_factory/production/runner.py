@@ -141,37 +141,42 @@ class ProductionRunner:
                     time.sleep(0.05)
                     continue
 
-                job = self._claim_next()
-                if job is None:
+                jobs = self._claim_batch(limit - finished if limit is not None else self._batch_size())
+                if not jobs:
                     break
-                candidate_id, appearance = job
 
-                prompt = build_prompt(self.taxonomy, appearance)
-                request = GenerationRequest(
-                    prompt=prompt.positive,
-                    negative_prompt=prompt.negative,
-                    seed=candidate_id.seed,
-                    width=self.settings.image.working_resolution,
-                    height=self.settings.image.working_resolution,
-                )
+                requests = []
+                for candidate, appearance in jobs:
+                    prompt = build_prompt(self.taxonomy, appearance)
+                    requests.append(
+                        GenerationRequest(
+                            prompt=prompt.positive,
+                            negative_prompt=prompt.negative,
+                            seed=candidate.seed,
+                            width=self.settings.image.working_resolution,
+                            height=self.settings.image.working_resolution,
+                        )
+                    )
 
                 started = time.perf_counter()
                 try:
-                    image = self.backend.generate(request)
+                    images = self.backend.generate_batch(requests)
                 except GenerationError as error:
                     with self._lock:
                         self._error = error
-                    self._release_to_pending(candidate_id.candidate_id)
+                    for candidate, _appearance in jobs:
+                        self._release_to_pending(candidate.candidate_id)
                     break
                 with self._lock:
                     self.stats.generation_seconds += time.perf_counter() - started
-                    self.stats.generated += 1
+                    self.stats.generated += len(images)
 
-                raw_path = assets.raw_candidate_path(self.settings, candidate_id.candidate_id)
-                raw_path.parent.mkdir(parents=True, exist_ok=True)
-                image.save(raw_path, format="PNG")
-                self._queue.put((candidate_id.candidate_id, appearance, raw_path))
-                finished += 1
+                for (candidate, appearance), image in zip(jobs, images):
+                    raw_path = assets.raw_candidate_path(self.settings, candidate.candidate_id)
+                    raw_path.parent.mkdir(parents=True, exist_ok=True)
+                    image.save(raw_path, format="PNG")
+                    self._queue.put((candidate.candidate_id, appearance, raw_path))
+                    finished += 1
         finally:
             self._queue.join()
             for _ in processing_threads:
@@ -182,19 +187,40 @@ class ProductionRunner:
 
         return self.stats
 
-    def _claim_next(self):
+    def _batch_size(self) -> int:
+        return max(1, self.settings.runner.generation_batch)
+
+    def _claim_batch(self, count: int) -> list[tuple[object, dict[str, str]]]:
+        """Claim pending candidates sharing one appearance configuration.
+
+        Seeds within a configuration share a prompt, which is what makes GPU
+        batching pay off: the checkpoint and LoRA load once for the whole group
+        instead of once per image. Claiming across configurations would give
+        every candidate a distinct prompt and forfeit that entirely.
+        """
+        limit = max(1, count)
         with self.database.open() as connection:
-            claimed = self.repository.claim_pending(connection, 1)
-            if not claimed:
-                return None
-            candidate = claimed[0]
             row = connection.execute(
-                "SELECT values_json FROM appearance_configs WHERE id = ?",
-                (candidate.config_id,),
+                "SELECT config_id FROM candidates WHERE status = 'pending' "
+                "ORDER BY id LIMIT 1"
             ).fetchone()
-        if row is None:  # pragma: no cover - foreign key guarantees the row
-            return None
-        return candidate, json.loads(str(row["values_json"]))
+            if row is None:
+                return []
+            config_id = int(row["config_id"])
+            claimed = self.repository.claim_pending_for_config(connection, config_id, limit)
+            if not claimed:
+                return []
+            config_row = connection.execute(
+                "SELECT values_json FROM appearance_configs WHERE id = ?", (config_id,)
+            ).fetchone()
+        if config_row is None:  # pragma: no cover - foreign key guarantees the row
+            return []
+        appearance = json.loads(str(config_row["values_json"]))
+        return [(candidate, appearance) for candidate in claimed]
+
+    def _claim_next(self):
+        jobs = self._claim_batch(1)
+        return jobs[0] if jobs else None
 
     def _release_to_pending(self, candidate_id: int) -> None:
         with self.database.open() as connection:

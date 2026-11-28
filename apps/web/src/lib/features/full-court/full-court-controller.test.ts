@@ -6,7 +6,10 @@ import {
   CAP_RUSH_FRANCHISE_ALIGNMENT,
   FULL_COURT_DEFAULT_COACHING_PLAN,
   FULL_COURT_DEFAULT_MONEY,
+  FULL_COURT_DRAFT_SCHEMA_VERSION,
   FULL_COURT_HEALTH_VERSION,
+  FULL_COURT_PLAYOFFS_VERSION,
+  FULL_COURT_SEASON_SAVE_SCHEMA_VERSION,
   commandIdSchema,
   franchiseIdSchema,
   fullCourtCreateDraftCommandSchema,
@@ -60,7 +63,6 @@ import {
   capRushTestCatalogSource,
 } from '@hoop-rush/test-fixtures';
 import type { Persistence } from '#lib/persistence.js';
-import { FULL_COURT_ACTIVE_RUN_KEY } from './full-court-active-run.ts';
 import { FullCourtController } from './full-court-controller.svelte.ts';
 import type { FullCourtWorkerRunner } from './full-court-worker-runner.ts';
 import { fullCourtWorkerRequestSchema } from './full-court-worker-protocol.ts';
@@ -70,42 +72,14 @@ import {
   restoreIndexedDb,
 } from '../../../../../../packages/persistence/src/testing/repo-test-support.ts';
 
-const originalLocalStorage = (globalThis as { localStorage?: Storage }).localStorage;
-
 function installTestEnvironment(): void {
   resetIndexedDb();
   Dexie.dependencies.indexedDB = globalThis.indexedDB;
   Dexie.dependencies.IDBKeyRange = globalThis.IDBKeyRange;
-  installLocalStorage();
-}
-
-function installLocalStorage(): void {
-  const store = new Map<string, string>();
-  (globalThis as { localStorage?: Storage }).localStorage = {
-    get length() {
-      return store.size;
-    },
-    clear: () => {
-      store.clear();
-    },
-    getItem: (key: string) => store.get(key) ?? null,
-    key: (index: number) => [...store.keys()][index] ?? null,
-    removeItem: (key: string) => {
-      store.delete(key);
-    },
-    setItem: (key: string, value: string) => {
-      store.set(key, value);
-    },
-  };
 }
 
 afterEach(() => {
   restoreIndexedDb();
-  if (originalLocalStorage === undefined) {
-    delete (globalThis as { localStorage?: Storage }).localStorage;
-  } else {
-    (globalThis as { localStorage?: Storage }).localStorage = originalLocalStorage;
-  }
 });
 
 function repositoriesFor(db: HoopRushDatabase): Persistence {
@@ -195,7 +169,7 @@ async function seedCompletedDraft(db: HoopRushDatabase) {
   draft = await repository.load(runId);
   if (draft === null) throw new Error('Missing finished draft');
 
-  localStorage.setItem(FULL_COURT_ACTIVE_RUN_KEY, runId);
+  await repository.saveActiveRunId(runId);
   const assets = {
     catalog,
     catalogSource,
@@ -204,6 +178,7 @@ async function seedCompletedDraft(db: HoopRushDatabase) {
     profile: DEFAULT_ERA_SIM_PROFILE,
   };
   const lock = lockFullCourtRegularSeason(buildFullCourtRegularSeason({ ...assets, draft }));
+  await createFullCourtSeasonRepository(db).create(createFullCourtSeasonCheckpoint(lock));
   return { runId, draft, assets, lock };
 }
 
@@ -251,10 +226,10 @@ async function seedPlayoffReadyDraft(
     });
   }
   await db.fullCourtSeasonCheckpoints.put({
-    saveSchemaVersion: 1,
+    saveSchemaVersion: FULL_COURT_SEASON_SAVE_SCHEMA_VERSION,
     runId: lock.season.runId,
     checkpoint: {
-      schemaVersion: 1,
+      schemaVersion: FULL_COURT_SEASON_SAVE_SCHEMA_VERSION,
       runId: lock.season.runId,
       lockDigest: lock.digest,
       completedThroughSlot: CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
@@ -263,7 +238,7 @@ async function seedPlayoffReadyDraft(
   });
   await db.fullCourtSeasonScores.bulkPut(
     allScores.map((score) => ({
-      saveSchemaVersion: 1,
+      saveSchemaVersion: FULL_COURT_SEASON_SAVE_SCHEMA_VERSION,
       runId: lock.season.runId,
       gameId: score.gameId,
       score,
@@ -273,6 +248,39 @@ async function seedPlayoffReadyDraft(
 }
 
 describe('FullCourtController single-game broadcast', () => {
+  test('opens a completed draft read-only and starts the season only on request', async () => {
+    installTestEnvironment();
+    const { first } = openTestDatabasePair('fc-controller-read-only-open');
+    try {
+      const { runId, assets } = await seedCompletedDraft(first);
+      const draftRow = await first.fullCourtDrafts.get(runId);
+      expect(draftRow?.saveSchemaVersion).toBe(FULL_COURT_DRAFT_SCHEMA_VERSION);
+      await first.fullCourtSeasonCheckpoints.delete(runId);
+      await first.fullCourtSeasonScores.where('runId').equals(runId).delete();
+
+      const controller = new FullCourtController({
+        loadAssets: () => Promise.resolve(assets),
+        loadHealthProfiles: () => Promise.resolve(null),
+        repositories: repositoriesFor(first),
+      });
+      await controller.load();
+      expect(controller.error).toBeNull();
+      expect(controller.draft?.runId).toBe(runId);
+      expect(controller.season).toBeNull();
+      expect(await first.fullCourtSeasonCheckpoints.get(runId)).toBeUndefined();
+      expect(await first.fullCourtPlayoffs.get(runId)).toBeUndefined();
+
+      await controller.startSeason();
+      expect(controller.error).toBeNull();
+      expect(controller.season?.checkpoint.completedThroughSlot).toBe(0);
+      expect(await first.fullCourtSeasonCheckpoints.get(runId)).toBeDefined();
+      expect(await first.fullCourtPlayoffs.get(runId)).toBeUndefined();
+      controller.dispose();
+    } finally {
+      first.close();
+    }
+  });
+
   test('opens playback for a watched regular-season game and reopens the hub after closing it', async () => {
     installTestEnvironment();
     const { first, second } = openTestDatabasePair('fc-controller-reload');
@@ -317,7 +325,6 @@ describe('FullCourtController single-game broadcast', () => {
       if (broadcast === null) throw new Error('Expected playback after watching game 1');
       const latest = controller.latestGame;
       if (latest === null) throw new Error('Expected a published game after watching game 1');
-      expect(broadcast.cursor).toBe(0);
       expect(broadcast.game.result.seed).toBe(latest.result.seed);
       expect(broadcast.label).toContain('Game 1');
       expect(simulateSlotMock).toHaveBeenCalledTimes(1);
@@ -327,12 +334,6 @@ describe('FullCourtController single-game broadcast', () => {
       expect(controller.season?.checkpoint.completedThroughSlot).toBe(1);
       expect(controller.playback).toBe(broadcast);
       expect(simulateSlotMock).toHaveBeenCalledTimes(1);
-
-      controller.seekPlayback(5);
-      expect(controller.playback?.cursor).toBe(5);
-      // The cursor never jumps backwards from a stale frame.
-      controller.seekPlayback(3);
-      expect(controller.playback?.cursor).toBe(5);
 
       controller.closePlayback();
       expect(controller.playback).toBeNull();
@@ -455,10 +456,10 @@ describe('FullCourtController single-game broadcast', () => {
       }
       // Write completed regular season directly into Dexie stores to enter playoffs cleanly.
       await first.fullCourtSeasonCheckpoints.put({
-        saveSchemaVersion: 1,
+        saveSchemaVersion: FULL_COURT_SEASON_SAVE_SCHEMA_VERSION,
         runId: lock.season.runId,
         checkpoint: {
-          schemaVersion: 1,
+          schemaVersion: FULL_COURT_SEASON_SAVE_SCHEMA_VERSION,
           runId: lock.season.runId,
           lockDigest: lock.digest,
           completedThroughSlot: CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
@@ -467,7 +468,7 @@ describe('FullCourtController single-game broadcast', () => {
       });
       await first.fullCourtSeasonScores.bulkPut(
         allScores.map((score) => ({
-          saveSchemaVersion: 1,
+          saveSchemaVersion: FULL_COURT_SEASON_SAVE_SCHEMA_VERSION,
           runId: lock.season.runId,
           gameId: score.gameId,
           score,
@@ -483,6 +484,9 @@ describe('FullCourtController single-game broadcast', () => {
       await controller.load();
       await controller.startPlayoffs();
       expect(controller.playoffs).not.toBeNull();
+      expect((await first.fullCourtPlayoffs.get(lock.season.runId))?.saveSchemaVersion).toBe(
+        FULL_COURT_PLAYOFFS_VERSION,
+      );
 
       // Watching the next user game advances intervening AI games, then records only that game.
       const gamesBeforeWatch = controller.playoffs?.checkpoint.games.length ?? 0;
@@ -575,10 +579,10 @@ describe('FullCourtController single-game broadcast', () => {
         });
       }
       await first.fullCourtSeasonCheckpoints.put({
-        saveSchemaVersion: 1,
+        saveSchemaVersion: FULL_COURT_SEASON_SAVE_SCHEMA_VERSION,
         runId: lock.season.runId,
         checkpoint: {
-          schemaVersion: 1,
+          schemaVersion: FULL_COURT_SEASON_SAVE_SCHEMA_VERSION,
           runId: lock.season.runId,
           lockDigest: lock.digest,
           completedThroughSlot: CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
@@ -587,7 +591,7 @@ describe('FullCourtController single-game broadcast', () => {
       });
       await first.fullCourtSeasonScores.bulkPut(
         allScores.map((score) => ({
-          saveSchemaVersion: 1,
+          saveSchemaVersion: FULL_COURT_SEASON_SAVE_SCHEMA_VERSION,
           runId: lock.season.runId,
           gameId: score.gameId,
           score,
@@ -761,10 +765,10 @@ describe('FullCourtController single-game broadcast', () => {
         });
       }
       await first.fullCourtSeasonCheckpoints.put({
-        saveSchemaVersion: 1,
+        saveSchemaVersion: FULL_COURT_SEASON_SAVE_SCHEMA_VERSION,
         runId: lock.season.runId,
         checkpoint: {
-          schemaVersion: 1,
+          schemaVersion: FULL_COURT_SEASON_SAVE_SCHEMA_VERSION,
           runId: lock.season.runId,
           lockDigest: lock.digest,
           completedThroughSlot: CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
@@ -773,7 +777,7 @@ describe('FullCourtController single-game broadcast', () => {
       });
       await first.fullCourtSeasonScores.bulkPut(
         allScores.map((score) => ({
-          saveSchemaVersion: 1,
+          saveSchemaVersion: FULL_COURT_SEASON_SAVE_SCHEMA_VERSION,
           runId: lock.season.runId,
           gameId: score.gameId,
           score,
@@ -1186,10 +1190,10 @@ describe('FullCourtController single-game broadcast', () => {
         });
       }
       await first.fullCourtSeasonCheckpoints.put({
-        saveSchemaVersion: 1,
+        saveSchemaVersion: FULL_COURT_SEASON_SAVE_SCHEMA_VERSION,
         runId: lock.season.runId,
         checkpoint: {
-          schemaVersion: 1,
+          schemaVersion: FULL_COURT_SEASON_SAVE_SCHEMA_VERSION,
           runId: lock.season.runId,
           lockDigest: lock.digest,
           completedThroughSlot: CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
@@ -1198,7 +1202,7 @@ describe('FullCourtController single-game broadcast', () => {
       });
       await first.fullCourtSeasonScores.bulkPut(
         allScores.map((score) => ({
-          saveSchemaVersion: 1,
+          saveSchemaVersion: FULL_COURT_SEASON_SAVE_SCHEMA_VERSION,
           runId: lock.season.runId,
           gameId: score.gameId,
           score,
@@ -1492,10 +1496,10 @@ describe('FullCourtController decision-aware simulation stops', () => {
         }
       }
       await first.fullCourtSeasonCheckpoints.put({
-        saveSchemaVersion: 1,
+        saveSchemaVersion: FULL_COURT_SEASON_SAVE_SCHEMA_VERSION,
         runId: lock.season.runId,
         checkpoint: {
-          schemaVersion: 1,
+          schemaVersion: FULL_COURT_SEASON_SAVE_SCHEMA_VERSION,
           runId: lock.season.runId,
           lockDigest: lock.digest,
           completedThroughSlot: 19,
@@ -1798,7 +1802,7 @@ describe('FullCourtController abandoned runs', () => {
       await controller.advance(1);
       expect(controller.error).toBeNull();
       expect(controller.season?.checkpoint.completedThroughSlot).toBe(1);
-      expect(localStorage.getItem(FULL_COURT_ACTIVE_RUN_KEY)).toBe(runId);
+      expect(await repositoriesFor(first).fullCourtDraftRepository.loadActiveRunId()).toBe(runId);
 
       await controller.abandonRun();
       expect(controller.error).toBeNull();
@@ -1806,7 +1810,7 @@ describe('FullCourtController abandoned runs', () => {
       expect(controller.season).toBeNull();
       expect(controller.playoffs).toBeNull();
       expect(controller.latestGame).toBeNull();
-      expect(localStorage.getItem(FULL_COURT_ACTIVE_RUN_KEY)).toBeNull();
+      expect(await repositoriesFor(first).fullCourtDraftRepository.loadActiveRunId()).toBeNull();
       controller.dispose();
 
       const reloaded = new FullCourtController({

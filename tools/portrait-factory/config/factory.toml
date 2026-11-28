@@ -19,16 +19,19 @@ reference_retention = 50
 plan_seed = 20261028
 
 [image]
-# Working resolution for alignment and masking before publication.
-working_resolution = 1024
-# Published square edge length; 192 is the spec default, smaller is preferred.
+# Working resolution for alignment and masking before publication. 512 is the
+# measured optimum on the target GPU: 4-step at 512 costs ~6.9 s/image whereas
+# 1024 costs ~29 s, and 1024 detail does not survive the 192px downscale.
+working_resolution = 512
+# Published resolution. 192 measured at ~6.1 KB/player; 160 is the fallback if
+# the size budget tightens.
 published_resolution = 192
 webp_quality = 58
 webp_method = 6
 mask_format = "webp"
 # Published targets are averages, not hard per-image limits.
-average_portrait_bytes = 4600
-average_mask_bytes = 1400
+average_portrait_bytes = 5000
+average_mask_bytes = 1100
 
 [quality]
 # Laplacian variance below this reads as a soft or motion-blurred result.
@@ -43,9 +46,12 @@ max_face_similarity = 0.965
 
 [runner]
 # Bounded hand-off between GPU generation and CPU processing.
-queue_limit = 8
+queue_limit = 16
 generation_workers = 1
 processing_workers = 4
+# Images per GPU process launch. Measured: 1 image costs ~6.9 s (checkpoint load
+# dominates) but ~1.6 s/image over a batch of 48.
+generation_batch = 8
 
 [backend]
 # fake | sdcpp. `fake` is deterministic procedural art for pipeline work; it is

@@ -51,7 +51,7 @@
     <span class="bc-ident-text">
       <span class="bc-name">{row.displayName}</span>
       <span class="bc-sub">
-        {row.detail}
+        <span class="bc-sub-detail">{row.detail}</span>
         {#if hot}<span class="bc-hot">Top scorer</span>{/if}
       </span>
     </span>

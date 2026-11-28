@@ -5,7 +5,11 @@ import {
   fullCourtHealthProfileSetSchema,
   type FullCourtHealthProfileSet,
 } from '@hoop-rush/data-contracts';
-import { createFullCourtSeasonCheckpoint, lockFullCourtRegularSeason } from '@hoop-rush/engine';
+import {
+  createFullCourtSeasonCheckpoint,
+  lockFullCourtRegularSeason,
+  type FullCourtRegularSeason,
+} from '@hoop-rush/engine';
 import { fullCourtTestSeasonLock } from './full-court-test-support';
 import { resolveFullCourtSeasonLock } from './full-court-season-lock';
 

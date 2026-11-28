@@ -289,7 +289,7 @@
                           className="h-3 w-3"
                         />
                       {/if}
-                      {row.position}
+                      <span class="bc-sub-detail">{row.position}</span>
                       {#if row.hot}<span class="bc-hot">Top scorer</span>{/if}
                     </span>
                   </span>

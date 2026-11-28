@@ -54,6 +54,10 @@ class RunnerSettings:
     queue_limit: int = 8
     generation_workers: int = 1
     processing_workers: int = 4
+    # Images rendered per GPU process launch. Reloading the checkpoint costs far
+    # more than one image, so batching is the difference between ~25 s and
+    # ~1.6 s per image on the measured hardware.
+    generation_batch: int = 8
 
 
 @dataclass(frozen=True)
@@ -234,6 +238,7 @@ def load_settings(path: Path | None = None) -> FactorySettings:
             queue_limit=int(_require(runner, "queue_limit", int, 8)),
             generation_workers=int(_require(runner, "generation_workers", int, 1)),
             processing_workers=int(_require(runner, "processing_workers", int, 4)),
+            generation_batch=int(_require(runner, "generation_batch", int, 8)),
         ),
         backend=BackendSettings(
             backend=str(_require(backend, "backend", str, "fake")),

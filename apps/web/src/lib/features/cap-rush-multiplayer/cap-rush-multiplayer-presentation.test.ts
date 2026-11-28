@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { CAP_RUSH_MULTIPLAYER_HARD_LIMIT_DOLLARS } from '@hoop-rush/data-contracts';
 import type {
   CapRushLeagueGame,
   CapRushLeagueScheduleEntry,
@@ -251,7 +252,7 @@ describe('cap rush multiplayer bidding presentation', () => {
     expect(projection.signedPayrollDollars).toBe(40_000_000);
     expect(projection.bindingBidDollars).toBe(12_000_000);
     expect(projection.projectedPayrollDollars).toBe(55_000_000);
-    expect(projection.headroomDollars).toBe(127_000_000);
+    expect(projection.headroomDollars).toBe(CAP_RUSH_MULTIPLAYER_HARD_LIMIT_DOLLARS - 55_000_000);
     expect(projection.overHardLimit).toBe(false);
   });
 

@@ -28,6 +28,12 @@ class FakeBackend:
         self.model_id = model_id
 
     def generate(self, request) -> Image.Image:
+        return self.generate_batch([request])[0]
+
+    def generate_batch(self, requests: list) -> list[Image.Image]:
+        return [self._render(request) for request in requests]
+
+    def _render(self, request) -> Image.Image:
         digest = _seed_bytes(request.seed, request.prompt)
         size = request.width
         image = Image.new("RGB", (size, size), BACKGROUND)

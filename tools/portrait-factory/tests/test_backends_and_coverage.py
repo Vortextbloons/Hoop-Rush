@@ -42,10 +42,13 @@ class PresetTests(FactoryTestCase):
         for item in blocked:
             self.assertNotIn(item.id, shippable_ids)
 
-    def test_recommended_preset_ships_and_is_two_step(self) -> None:
+    def test_recommended_preset_ships_and_avoids_two_steps(self) -> None:
+        # 2-step Lightning produces scanline artifacts on the measured GPU, so the
+        # shipped recommendation is the 4-step variant despite the spec naming
+        # 2-step as the primary candidate.
         chosen = preset(DEFAULT_RECOMMENDATION)
         self.assertTrue(chosen.redistribution_ok)
-        self.assertEqual(chosen.steps, 2)
+        self.assertGreaterEqual(chosen.steps, 4)
 
     def test_fastest_shippable_preset_exists(self) -> None:
         fastest = [item for item in production_presets() if item.speed == "fastest"]

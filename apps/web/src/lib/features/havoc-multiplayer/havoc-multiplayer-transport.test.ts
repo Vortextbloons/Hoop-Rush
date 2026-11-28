@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/await-thenable, @typescript-eslint/no-confusing-void-expression -- bun-types@1.4.4 declares .resolves/.rejects matchers as void; Bun docs require awaiting them */
 import { describe, expect, it, mock } from 'bun:test';
 import {
+  HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION,
   commandIdSchema,
   contentHashSchema,
   defaultHavocMultiplayerVersionLocks,
@@ -268,7 +269,7 @@ describe('havoc multiplayer supabase transport protocol pins', () => {
     }));
 
     const accepted = await transport.submitCommand({
-      schemaVersion: 1,
+      schemaVersion: HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION,
       roomId,
       commandId: commandIdSchema.parse('cmd-9'),
       actorParticipantId: 'p1',
@@ -314,7 +315,7 @@ describe('havoc multiplayer supabase transport protocol pins', () => {
       revision: 6,
     }));
     const rejected = await transport.submitCommand({
-      schemaVersion: 1,
+      schemaVersion: HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION,
       roomId,
       commandId: commandIdSchema.parse('cmd-10'),
       actorParticipantId: 'p2',

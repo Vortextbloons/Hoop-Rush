@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  FULL_COURT_COACHING_SCHEMA_VERSION,
   commandIdSchema,
   fullCourtCreateDraftCommandSchema,
   fullCourtDraftStateSchema,
@@ -241,7 +242,7 @@ describe('FullCourtWarRoom', () => {
       opponentHealth: null,
       restingPlayerIds: [],
       coachingPlan: {
-        schemaVersion: 1,
+        schemaVersion: FULL_COURT_COACHING_SCHEMA_VERSION,
         tactics: { pace: 'balanced', offense: 'balanced', defense: 'balanced' },
       },
       assignments: [],

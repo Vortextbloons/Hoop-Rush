@@ -331,6 +331,7 @@
 
 .bc-sub {
   display: flex;
+  min-width: 0;
   align-items: center;
   gap: 6px;
   font-family: var(--font-mono);
@@ -341,11 +342,20 @@
   color: var(--color-muted-foreground);
 }
 
+.bc-sub-detail {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .bc-hot {
+  flex: none;
   padding: 1px 6px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--color-primary) 16%, transparent);
   color: var(--color-primary);
+  white-space: nowrap;
 }
 
 .bc-stat {
