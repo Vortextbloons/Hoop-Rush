@@ -28,11 +28,17 @@ from ..appearance.taxonomy import Taxonomy
 # player" makes SDXL render a contact sheet of many players (measured coverage
 # 0.0-0.13, collages of faces) whereas "portrait of one man" yields a single
 # subject (0.33-0.65) on the same seeds and the same rest of the prompt.
+# "one man in a plain white sleeveless jersey" opens the template on purpose.
+# The jersey clause must come before the framing clauses: measured over 6
+# configurations, leading with the jersey gave 5/6 plain-white jerseys and mean
+# saturation 0.17, against 4/6 and 0.24 when the jersey phrase came later.
+# "plain white sleeveless basketball jersey" was also dropped for simply
+# "plain white sleeveless jersey" — "basketball" pulls team colours in.
 SUBJECT_TEMPLATE = (
-    "photorealistic studio portrait photograph of one man, head and shoulders, "
-    "front facing, whole hairstyle visible, plain white sleeveless basketball "
-    "jersey, neutral grey backdrop, soft studio lighting, sharp focus, "
-    "high detail skin"
+    "photorealistic studio portrait photograph, tight head and shoulders crop "
+    "of one man in a plain white sleeveless jersey, face fills the frame, "
+    "front facing, whole hairstyle visible, neutral grey backdrop, "
+    "soft studio lighting, sharp focus, high detail skin"
 )
 
 # Negatives are also CLIP-encoded and, at Lightning's CFG 1.0, are ignored

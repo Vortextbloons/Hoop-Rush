@@ -40,6 +40,7 @@ const ALL_AUTHORITATIVE: HavocEvidence = { isAuthoritative: () => true };
 const STAT_FIELDS = 40;
 const OUTPUT_DOUBLES = 2048;
 const INPUT_DOUBLES = 131_072;
+const DYNAMIC_DOUBLES = 16 + 2 * 10 + 2 * 10;
 const HOOK_DOUBLES = 64;
 
 interface PickTableEntry {
@@ -452,7 +453,21 @@ function buildStatic(ctx: TripContext): StaticLayout {
     adjustedPreps[side] = prepareTeam(pool, profile, { aggregateDivisor: 5 });
   }
   const eraPoss = eraPossEstimatePerTrip(profile) ?? 1;
-  const data: number[] = [
+  let buffer = new Float64Array(4096);
+  let length = 0;
+  const append = (values: readonly number[]): number => {
+    const end = length + values.length;
+    if (end > buffer.length) {
+      const grown = new Float64Array(Math.max(end, buffer.length * 2));
+      grown.set(buffer);
+      buffer = grown;
+    }
+    buffer.set(values, length);
+    length = end;
+    return length;
+  };
+  const data = { push: (...values: number[]) => append(values) };
+  append([
     1,
     0,
     meanTripSeconds(profile),
@@ -493,10 +508,10 @@ function buildStatic(ctx: TripContext): StaticLayout {
     struckKeys[0] === null ? 0 : 1,
     struckKeys[1] === null ? 0 : 1,
     internalRng ? 1 : 0,
-  ];
+  ]);
   const pickTables = new Map<number, PickTableEntry>();
   const table = (value: WeightedPickTable, items: readonly unknown[]): void => {
-    pickTables.set(data.length, { items, table: value });
+    pickTables.set(length, { items, table: value });
     data.push(value.total, ...value.weights);
   };
   const evidenceOf = (player: SimulationPlayer): HavocEvidence | undefined =>
@@ -518,11 +533,11 @@ function buildStatic(ctx: TripContext): StaticLayout {
 
     if (ctx.havoc === undefined) {
       const cached = buildCachedTeamTables(team, prep, profile, ctx.passingAnchorFactor);
-      const pickBase = data.length;
+      const pickBase = length;
       for (const rel of cached.pickTables) {
         pickTables.set(pickBase + rel.offset, rel.entry);
       }
-      data.push(...cached.pickData);
+      append(cached.pickData);
       const turnoverValues: number[] = [];
       for (const player of team.players) {
         const effectsAdjustment =
@@ -544,11 +559,11 @@ function buildStatic(ctx: TripContext): StaticLayout {
         );
       }
       data.push(...turnoverValues, ...turnoverValues);
-      const restBase = data.length;
+      const restBase = length;
       for (const rel of cached.restTables) {
         pickTables.set(restBase + rel.offset, rel.entry);
       }
-      data.push(...cached.restData);
+      append(cached.restData);
       for (const shooter of team.players) {
         for (const defender of teams[other].players) {
           for (const zone of SHOT_ZONES) {
@@ -556,7 +571,8 @@ function buildStatic(ctx: TripContext): StaticLayout {
           }
         }
       }
-      data.push(...cached.assistData, ...cached.assistData);
+      append(cached.assistData);
+      append(cached.assistData);
     } else {
       encodeTeamPickTables(data, table, prep, team.players, profile);
       const turnoverVariants: number[][] = [];
@@ -709,14 +725,15 @@ function buildStatic(ctx: TripContext): StaticLayout {
       encodeStruckTables(data, table, adjusted, pool, team.players, shooters);
     }
   }
-  data[1] = data.length;
-  const dynamicOffset = data.length;
-  if (dynamicOffset + 35 > data.length + 35) throw new Error('possession: preparation overflow');
+  buffer[1] = length;
+  const dynamicOffset = length;
+  if (dynamicOffset + DYNAMIC_DOUBLES > INPUT_DOUBLES)
+    throw new Error('possession: preparation overflow');
   return {
     prep: preps,
     struck: struckKeys,
     hasHavoc: ctx.havoc !== undefined,
-    data: Float64Array.from(data),
+    data: buffer.slice(0, length),
     dynamicOffset,
     count: counts,
     internalRng,
@@ -1084,7 +1101,7 @@ function writeDynamic(runtime: Runtime, offense: SideIndex): void {
   const values = new Float64Array(
     wasmRuntime().memory.buffer,
     wasmRuntime().input_ptr() + layout.dynamicOffset * 8,
-    16 + 2 * 10 + 2 * 10,
+    DYNAMIC_DOUBLES,
   );
   let clock = -1;
   if (ctx.havoc !== undefined) clock = ctx.havoc.fullShotClock(offense);

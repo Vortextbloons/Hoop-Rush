@@ -11,15 +11,9 @@
     art?: FullCourtArt | null;
   } = $props();
 
-  const ordered = $derived(
-    [...rows]
-      .filter((row) => row.minutes > 0)
-      .sort(
-        (left, right) =>
-          right.minutes - left.minutes ||
-          (left.player.displayName < right.player.displayName ? -1 : 1),
-      ),
-  );
+  // Mirror the minutes board's stable order instead of re-sorting on every
+  // slider move, which made the distribution jump while a coach was editing.
+  const ordered = $derived(rows.filter((row) => row.minutes > 0));
 </script>
 
 {#if ordered.length === 0}

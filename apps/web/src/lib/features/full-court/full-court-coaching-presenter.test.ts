@@ -609,6 +609,18 @@ describe('Full Court team minutes', () => {
     expect(view.benchMinutes).toBe(60);
   });
 
+  test('keeps bench rows in saved order while live minutes change', () => {
+    const draft = customDraft();
+    const original = fullCourtTeamMinutes(draft, ROSTER, CUSTOM_PLAN);
+
+    draft.minuteTargets.p8 = 40;
+    const edited = fullCourtTeamMinutes(draft, ROSTER, CUSTOM_PLAN);
+
+    expect(edited.bench.map((row) => String(row.player.playerId))).toEqual(
+      original.bench.map((row) => String(row.player.playerId)),
+    );
+  });
+
   test('marks closers and reads saved minutes beside the draft', () => {
     const draft = customDraft();
     draft.closingFive = ['p1', 'p2', 'p3', 'p4', 'p6'];
@@ -668,6 +680,7 @@ describe('Full Court team minutes', () => {
     expect(view.starters[1]?.health).toEqual({ tone: 'unavailable', label: 'Out to day 14' });
     expect(view.starters[2]?.health).toBeNull();
     expect(view.starters.map((row) => row.cumulativeLoad)).toEqual([68, 0, 0, 0, 0]);
+    expect(view.starters.every((row) => row.projection !== null)).toBe(true);
   });
 
   test('treats a return day on the fixture day as available', () => {

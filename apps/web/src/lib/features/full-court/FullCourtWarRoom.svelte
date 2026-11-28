@@ -196,7 +196,7 @@
     <div class="flex flex-wrap items-center justify-between gap-3">
       <SegmentedControl
         label="War Room sections"
-        class="max-w-full flex-wrap max-sm:[&>button]:min-h-11"
+        class="w-full max-w-full max-sm:grid max-sm:grid-cols-3 max-sm:[&>button]:min-h-11 sm:w-auto sm:flex-wrap"
         value={shownTab}
         onchange={(next) => (activeTab = next)}
         options={warRoomTabOptions}

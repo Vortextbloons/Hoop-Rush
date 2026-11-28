@@ -727,7 +727,7 @@ function fullCourtRotationProjection(
       health === null
         ? []
         : fullCourtAvailabilityForGame(
-            { teamId: 'projection', displayName: 'Projection', roster },
+            { teamId: health.teamId, displayName: 'Projection', roster },
             dayOffset ?? 0,
             health,
           );
@@ -745,7 +745,8 @@ function fullCourtRotationProjection(
 
 /**
  * Orders the roster for the team editor: starters in court-slot order, then the
- * bench by workload so the minute hierarchy reads top to bottom.
+ * bench by the saved workload so the minute hierarchy reads top to bottom
+ * without reordering rows while the coach edits a live target.
  */
 export function fullCourtTeamMinutes(
   draft: FullCourtCoachingDraft,
@@ -791,7 +792,7 @@ export function fullCourtTeamMinutes(
     .filter((row) => row.starterSlot === null)
     .sort(
       (left, right) =>
-        right.minutes - left.minutes ||
+        (right.savedMinutes ?? 0) - (left.savedMinutes ?? 0) ||
         (left.player.displayName < right.player.displayName
           ? -1
           : left.player.displayName > right.player.displayName

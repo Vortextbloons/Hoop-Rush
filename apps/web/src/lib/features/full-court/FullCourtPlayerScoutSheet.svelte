@@ -46,9 +46,8 @@
   const tabs = $derived<ProfileTab[]>([
     'details',
     ...(stats === null ? [] : (['production'] as const)),
-    'tendencies',
-    'ratings',
-    ...(scoutingOwned ? (['scouting'] as const) : []),
+    // The scouting perk is what unlocks tendencies and ratings for the run.
+    ...(scoutingOwned ? (['tendencies', 'ratings', 'scouting'] as const) : []),
   ]);
 
   $effect(() => {

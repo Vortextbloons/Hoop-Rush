@@ -111,7 +111,7 @@
             </div>
             <div class="minute-id">
               <span class="minute-name">{row.player.displayName}</span>
-              <span class="ui-micro flex flex-wrap items-center gap-x-1.5">
+              <span class="minute-meta ui-micro flex flex-wrap items-center gap-x-1.5">
                 <span>{roleLabel(row)}</span>
                 <span aria-hidden="true">·</span>
                 <span>{formatPositions(row.player.positions)}</span>
@@ -150,7 +150,7 @@
                   {row.cumulativeLoad}%
                 </span>
               </div>
-              {#if row.projection !== null && row.minutes > 0}
+              {#if row.projection !== null}
                 {@const projection = row.projection}
                 <div
                   class="minute-projection"
@@ -162,21 +162,23 @@
                   <span class="minute-projection-label">Proj</span>
                   <span class="minute-projection-value">{projection.minutes} min</span>
                   <span class="minute-projection-sep" aria-hidden="true">·</span>
-                  <span>{Math.round(projection.energy * 100)}% energy</span>
+                  <span class="minute-projection-energy"
+                    >{Math.round(projection.energy * 100)}% energy</span
+                  >
                   <span class="minute-projection-meter" aria-hidden="true">
                     <span
                       class="minute-projection-fill"
                       style:width={`${Math.round(projection.energy * 100)}%`}
                     ></span>
                   </span>
-                  {#if projection.capped}
-                    <span
-                      class="minute-projection-flag"
-                      title="Fatigue and substitutions keep this player below the target"
-                    >
-                      capped
-                    </span>
-                  {/if}
+                  <span
+                    class="minute-projection-flag"
+                    data-visible={projection.capped}
+                    title="Fatigue and substitutions keep this player below the target"
+                    aria-hidden={projection.capped ? undefined : 'true'}
+                  >
+                    capped
+                  </span>
                 </div>
               {/if}
             </div>
@@ -426,6 +428,11 @@
     grid-area: id;
   }
 
+  .minute-meta {
+    min-height: 1.6rem;
+    align-content: flex-start;
+  }
+
   .minute-name {
     overflow: hidden;
     font-size: 0.8125rem;
@@ -496,16 +503,18 @@
 
   .minute-projection {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     gap: 0.3rem;
     margin-top: 0.1rem;
+    overflow: hidden;
     color: var(--color-muted-foreground);
     font-family: var(--font-mono);
     font-size: 0.5625rem;
     font-weight: 700;
     letter-spacing: 0.02em;
     line-height: 1.2;
+    white-space: nowrap;
   }
 
   .minute-projection-meter {
@@ -534,21 +543,29 @@
   }
 
   .minute-projection-label {
+    flex: none;
     color: var(--color-muted-foreground);
     letter-spacing: 0.05em;
     text-transform: uppercase;
   }
 
   .minute-projection-value {
+    flex: none;
     color: var(--color-foreground);
     font-variant-numeric: tabular-nums;
   }
 
   .minute-projection-sep {
+    flex: none;
     opacity: 0.6;
   }
 
+  .minute-projection-energy {
+    flex: none;
+  }
+
   .minute-projection-flag {
+    flex: none;
     padding: 0.05rem 0.3rem;
     border-radius: 999px;
     background: color-mix(in srgb, var(--color-negative) 14%, transparent);
@@ -556,6 +573,10 @@
     font-size: 0.5rem;
     letter-spacing: 0.05em;
     text-transform: uppercase;
+  }
+
+  .minute-projection-flag[data-visible='false'] {
+    visibility: hidden;
   }
 
   .minute-control {
@@ -733,10 +754,16 @@
     .minute-actions {
       justify-content: flex-start;
       flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+
+    .minute-actions :global(.ui-btn) {
+      margin-inline-start: auto;
     }
 
     .minute-stepper {
-      justify-content: flex-start;
+      width: 100%;
+      justify-content: space-between;
     }
 
     .minute-preset {

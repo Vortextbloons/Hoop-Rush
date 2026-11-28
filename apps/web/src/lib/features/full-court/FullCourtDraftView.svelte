@@ -250,8 +250,8 @@
   }
 
   const scoutingOwned = $derived(ownedKinds.has('player-scouting'));
-  // Scouting only withholds detail while the draft is live. Once the roster is
-  // locked, every player profile is available in the season views.
+  // Detail is withheld while the draft is live; the season player sheet keeps
+  // the same scouting gate for the run.
   const draftScoutingLocked = $derived(draft.stage === 'drafting' && !scoutingOwned);
   const profileTabs = $derived<ProfileTab[]>(
     draftScoutingLocked ? ['details'] : ['details', 'tendencies', 'ratings'],

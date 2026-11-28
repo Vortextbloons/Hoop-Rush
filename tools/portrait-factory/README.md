@@ -62,48 +62,53 @@ manifest and the game resolve only the sharded `library/portraits/` paths.
 
 ### Backends
 
-`config/factory.toml` defaults to `backend = "fake"`, a deterministic procedural
-backend used to validate the pipeline without a GPU. It is never published to
-the game.
+`config/factory.toml` defaults to `sdcpp-server`, the production path: a resident
+`sd-server` process answering in **~1.2 s/image** at **~52% acceptance**.
 
-The GPU backend shells out to a local `stable-diffusion.cpp` binary built with
-the Vulkan backend:
+```powershell
+# start once; keeps the checkpoint resident
+sd-server.exe -m sdxl_lightning_4step.safetensors --listen-port 1234 --model-dir models
 
-```toml
-[backend]
-backend = "sdcpp"
-preset = "sdxl-lightning-2step"
-sdcpp_binary = "C:/tools/stable-diffusion.cpp/sd.exe"
-sdcpp_model = "C:/models/sdxl-lightning-2step.safetensors"
+# then produce
+python -m portrait_factory produce --limit 100
 ```
 
-The `preset` supplies sampler steps and CFG and records the license decision.
-`python -m portrait_factory models` lists every preset with its measured speed
-class, realism class, and whether it may legally ship.
+Measured working recipe (RX 9060 XT, Vulkan):
+
+| Setting | Value | Why |
+|---|---|---|
+| Model | `sdxl_lightning_4step.safetensors` (6.6 GB) | Full distilled checkpoint; no `<lora:>` tag needed, so it cannot silently run undstilled |
+| Steps / CFG | 4 / 1.0 | Lightning's distillation point |
+| Sampler | `Euler` | `euler_a` degrades Lightning badly; sent explicitly |
+| Resolution | 512 | 1024 is 4x slower and does not survive the 192px downscale |
+| Throughput | 1.2 s/img, 45-50 img/min | 4.9 GB VRAM |
+
+Fallbacks: `backend = "sdcpp"` (one CLI process per image) is identical in
+quality but ~5.3 s/image. `backend = "fake"` is deterministic procedural art for
+pipeline work and is never published.
+
+`python -m portrait_factory models` lists presets with license gating.
+Select a production backend only after `doctor` and `benchmark` pass.
 
 | Preset | Steps | Speed | Realism | Shippable |
 | --- | --- | --- | --- | --- |
 | `sdxs-512-dreamshaper` | 1 | fastest | medium | yes (Apache-2.0) |
 | `sdxl-lightning-2step` | 2 | fast | high | yes (openrail++) |
-| `sdxl-lightning-4step` | 4 | balanced | high | yes (openrail++) |
+| **`sdxl-lightning-4step`** | **4** | **fast** | **high** | **yes (openrail++)** |
 | `realvisxl-lightning-4step` | 4 | balanced | highest | yes (openrail++) |
 | `sdxl-turbo` | 1 | fastest | medium | **no** (non-commercial) |
 
-**Measured on the target RX 9060 XT (see `docs/benchmark-results.md`):**
-
-- Vulkan 4-step: **1.61 s/image, 37 images/min**, 4.9 GB VRAM.
-- ROCm 10.1 4-step: 3.26 s/image. **Vulkan is ~2x faster** and needs no HIP SDK.
-- 2 steps produces scanline artifacts on both backends. **Use 4 steps.**
-
-Start with `sdxl-lightning-4step`. It is the fastest preset that produces clean
-faces on measured hardware, and it is license-clean for a shipped library.
+See `docs/benchmark-results.md` for the full measurement log, including three
+earlier conclusions that were later proven wrong.
 
 ### sd.cpp invocation details that are not obvious
 
-- LoRAs are activated from the prompt, not a flag: prefix with
-  `<lora:sdxl_lightning_2step_lora:1>` and pass `--lora-model-dir`.
-- The default `immediately` LoRA apply mode **fails** on these weights
-  (`LoRA graph execution failed`). Pass `--lora-apply-mode at_runtime`.
+- `-b/--batch-count` is **not** a seed list: it renders N images from one
+  `--seed`, deriving the rest internally. Do not map batch positions to planned
+  seeds.
+- The full checkpoint needs no LoRA tag. For a base model + LoRA, LoRAs activate
+  from the prompt (`<lora:name:1>`), and the default `immediately` apply mode
+  fails on the Lightning LoRA — pass `--lora-apply-mode at_runtime`.
 - `--diffusion-fa` is deprecated; use `--flash-attn off,diffusion=on` or omit it.
 
 ## Production behavior

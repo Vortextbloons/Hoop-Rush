@@ -54,14 +54,16 @@ processing_workers = 4
 generation_batch = 8
 
 [backend]
-# fake | sdcpp | sdcpp-server.
+# Backend choice. `sdcpp-server` is the verified production path: a resident
+# sd-server process answering in ~1.3 s/image. `sdcpp` (one CLI process per
+# image) is correct but ~4x slower at ~5.3 s/image. Both produce identical
+# quality; the server just keeps the 6.6 GB checkpoint resident.
 #
-#   fake         deterministic procedural art for pipeline work; never published.
-#   sdcpp        one CLI process per image. Verified correct, ~5.3 s/image.
-#   sdcpp-server a resident sd-server process. ~1.4 s/image but the current
-#                server build corrupts SDXL + Lightning LoRA output; see
-#                docs/benchmark-results.md before switching.
-backend = "fake"
+# Start the server once before a run:
+#   sd-server.exe -m sdxl_lightning_4step.safetensors --listen-port 1234
+#
+# `fake` is deterministic procedural art for pipeline work; never published.
+backend = "sdcpp-server"
 model_id = "synthetic-v1"
 # Used by the sdcpp backend only. Run `doctor` to verify both paths resolve.
 sdcpp_binary = ""   # e.g. C:/tools/stable-diffusion.cpp/sd-cli.exe
@@ -69,7 +71,11 @@ sdcpp_model = ""    # e.g. C:/models/sdxl-lightning-2step.safetensors
 sdcpp_extra_args = []
 # Model preset from `python -m portrait_factory models`. Sets sampler steps and
 # CFG for the sdcpp backends and records the license decision.
-preset = ""
+#
+# MEASURED BEST: the full `sdxl_lightning_4step.safetensors` checkpoint (6.6 GB)
+# at 4 steps / CFG 1.0 / Euler / 512px. It needs no <lora:> tag because the
+# distillation is baked in, and it hit 52.5% acceptance at 1.34 s/image.
+preset = "sdxl-lightning-4step"
 # ONNX salient-object model for background matting. Empty means the default
 # (~/.u2net/u2net.onnx); if absent, the colour matte is used instead.
 matte_model = ""

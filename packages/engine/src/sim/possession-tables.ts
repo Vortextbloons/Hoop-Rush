@@ -27,7 +27,7 @@ export function zeroTable(count: number): WeightedPickTable {
  * `encodeTeamActionAndShotTables`.
  */
 export function encodeTeamPickTables(
-  data: number[],
+  data: Pick<number[], 'push'>,
   table: PickTableWriter,
   prep: TeamPrep,
   players: readonly SimulationPlayer[],
@@ -61,7 +61,7 @@ export function encodeTeamPickTables(
  * prefix while this function owns the ABI order and values.
  */
 export function encodeTeamActionAndShotTables(
-  data: number[],
+  data: Pick<number[], 'push'>,
   table: PickTableWriter,
   prep: TeamPrep,
   players: readonly SimulationPlayer[],
@@ -107,7 +107,7 @@ export function encodeTeamActionAndShotTables(
  * sections share the same leading slot.
  */
 export function encodeStruckTables(
-  data: number[],
+  data: Pick<number[], 'push'>,
   table: PickTableWriter,
   prep: TeamPrep,
   pool: readonly SimulationPlayer[],

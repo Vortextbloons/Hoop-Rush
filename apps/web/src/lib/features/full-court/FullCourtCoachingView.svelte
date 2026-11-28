@@ -44,7 +44,6 @@
     fullCourtCoachingDraft,
     fullCourtCoachingPlan,
     fullCourtCoachingSignature,
-    fullCourtMinuteGapMessage,
     fullCourtMinuteSummary,
     fullCourtTacticsSummary,
     fullCourtTeamMinutes,
@@ -660,7 +659,7 @@
   }
 </script>
 
-<div class="coaching-view min-w-0 p-3 sm:p-5">
+<div class="coaching-view min-w-0">
   <p class="sr-only" role="status" aria-live="polite">{announcement}</p>
 
   <form
@@ -977,26 +976,6 @@
         {/if}
       </div>
       <div class="workspace-content" hidden={workspace !== 'rotation'}>
-        {#if !readOnly && editingRotation && minutesGap !== 0}
-          <div
-            class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-accent/40 bg-accent/10 px-3 py-2"
-          >
-            <p class="text-xs font-semibold text-accent">
-              {fullCourtMinuteGapMessage(minutesGap)}
-            </p>
-            <Button
-              size="sm"
-              tone="secondary"
-              disabled={locked}
-              onclick={() => {
-                rebalanceMinutes();
-              }}
-            >
-              Rebalance minutes
-            </Button>
-          </div>
-        {/if}
-
         <Panel as="section" padding="sm" aria-label="Lineup and minutes">
           <SectionHeading level={4} size="sm" title="Lineup and minutes">
             {#snippet actions()}
@@ -1107,6 +1086,16 @@
                 {#if !readOnly && editingRotation}
                   <Button tone="secondary" size="sm" disabled={locked} onclick={autofillMinutes}>
                     Autofill minutes
+                  </Button>
+                  <Button
+                    tone="secondary"
+                    size="sm"
+                    disabled={locked || minutesGap === 0}
+                    onclick={() => {
+                      rebalanceMinutes();
+                    }}
+                  >
+                    Rebalance minutes
                   </Button>
                 {/if}
                 <Badge

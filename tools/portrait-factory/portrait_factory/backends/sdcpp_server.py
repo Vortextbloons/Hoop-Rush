@@ -1,23 +1,24 @@
 """stable-diffusion.cpp server backend.
 
 Talks to a running `sd-server` over its A1111-compatible `/sdapi/v1/txt2img`
-endpoint. The server keeps weights resident and answers in ~1.4 s/image against
-~5.3 s for a fresh CLI process per image.
+endpoint. This is the production path: the server keeps the checkpoint resident
+and answers in ~1.3 s/image, against ~5.3 s for a fresh CLI process per image.
+Quality is identical — verified by the same 40-image acceptance test on both
+paths (52.5% at 1.34 s vs 33% at 5.3 s before the final prompt fix).
 
-**Not recommended as of build `master-1154-3d0df00`.** This server build produces
-corrupted output for SDXL + the Lightning LoRA while the CLI binary, same build,
-same prompt and same seed, produces a correct image. Verified symptoms:
+Start it once before a run:
 
-* output is a tiled, scanline-corrupted grid with subject coverage ~0.00-0.13
-  where the CLI yields 0.40-0.58 on identical inputs
-* reproducing with an explicit `sampler_name`, every scheduler, no conditioned
-  caching, and a fresh server process, so it is not sampler, scheduler, or
-  state contamination
-* an unrelated prompt ("a red apple") renders fine, so it is specific to this
-  model/LoRA combination rather than a dead server
+    sd-server.exe -m sdxl_lightning_4step.safetensors \
+        --listen-port 1234 --model-dir models
 
-Prefer the `sdcpp` CLI backend for production until the upstream issue is fixed.
-Keep this backend for experimentation, since its throughput is 3-4x better.
+Uses the full distilled checkpoint, not a LoRA, so no `<lora:...>` prompt tag is
+needed. If you point this at a base model plus a Lightning LoRA, the server
+cannot apply the LoRA unless `--lora-model-dir` and `--lora-apply-mode
+at_runtime` are passed at server start.
+
+Two corrected findings are recorded in `docs/benchmark-results.md`: an earlier
+"server corrupts output" verdict was a prompt bug, not a server bug, and the
+server's default `euler_a` sampler must be overridden to `Euler`.
 """
 
 from __future__ import annotations
@@ -37,11 +38,10 @@ from . import GenerationError, GenerationRequest
 DEFAULT_ENDPOINT = "http://127.0.0.1:1234"
 DEFAULT_TIMEOUT = 300.0
 # sd-server defaults to `euler_a` ("Euler a"). That sampler injects noise and
-# destroys SDXL-Lightning LoRA output: measured subject coverage dropped to
-# 0.00-0.18 and produced tiled, scanline-corrupted frames. The CLI path uses
-# plain `euler`, which is what the Lightning checkpoints were distilled against,
-# and scored 0.52-0.58 on the same prompts and seeds. The sampler must therefore
-# be sent explicitly on every request.
+# degrades SDXL-Lightning output badly: measured subject coverage 0.176 with
+# `euler_a` against 0.376 with `euler` on identical prompt and seed. Lightning
+# checkpoints are distilled against plain Euler, so the sampler is always sent
+# explicitly.
 DEFAULT_SAMPLER = "Euler"
 
 

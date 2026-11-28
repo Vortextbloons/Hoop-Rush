@@ -341,14 +341,14 @@
 
       <nav
         aria-label="Full Court season"
-        class="mt-4 mb-5 flex flex-wrap gap-1 border-b border-line-soft pb-2"
+        class="mt-4 mb-5 grid grid-cols-3 gap-1 border-b border-line-soft pb-2 sm:flex sm:flex-wrap"
       >
         {#each seasonSections as item (item.value)}
           <button
             type="button"
             aria-current={section === item.value ? 'page' : undefined}
             onclick={() => selectSection(item.value)}
-            class="font-display relative flex min-h-9 items-center gap-1.5 rounded-lg px-3.5 text-sm font-extrabold tracking-wide uppercase transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring {section ===
+            class="font-display relative flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-2 text-sm font-extrabold tracking-wide uppercase transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring sm:justify-start sm:px-3.5 {section ===
             item.value
               ? 'bg-primary text-primary-foreground'
               : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'}"
