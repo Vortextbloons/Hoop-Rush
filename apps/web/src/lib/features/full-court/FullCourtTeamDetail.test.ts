@@ -66,3 +66,28 @@ test('opponent rosters stay read-only without the user draft', () => {
 
   expect(body).not.toContain('aria-haspopup="dialog"');
 });
+
+test('accepts the scout-sheet callback so an enclosing dialog can stay open', () => {
+  const team = fullCourtTestSeasonLock().season.teams[0];
+  if (team === undefined) throw new Error('Missing test team');
+  const { draft, index } = draftFixture();
+
+  // The sheet portals outside the team dialog, so the panel reports when the
+  // sheet is up. Without that report the dialog closed itself on the click.
+  const seen: boolean[] = [];
+  const body = render(FullCourtTeamDetail, {
+    props: {
+      team,
+      standing: null,
+      scores: [],
+      isUserTeam: true,
+      draft,
+      index,
+      onScoutOpenChange: (open: boolean) => seen.push(open),
+    },
+  }).body;
+
+  // Still renders the clickable identity, and the callback is optional-safe.
+  expect(body).toContain('aria-haspopup="dialog"');
+  expect(seen).toEqual([]);
+});

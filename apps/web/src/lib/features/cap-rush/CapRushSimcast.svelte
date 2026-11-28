@@ -10,6 +10,7 @@
   import type { CapRushArt } from './cap-rush-art.js';
   import { capRushPlaybackItems } from './cap-rush-playback.js';
   import type { CapRushSeasonController } from './cap-rush-season-state.svelte.js';
+  import { GAMECAST_TICK_MS, gamecastPlaybackStep } from '#lib/gamecast/gamecast-playback.js';
   import {
     gamecastBattlePlaybackFold,
     type GamecastBattlePlaybackItem,
@@ -19,6 +20,10 @@
     gamecastBattleFinalBoxes,
   } from '#lib/gamecast/gamecast-battle-view.js';
   import GamecastBattleBox from '#lib/gamecast/GamecastBattleBox.svelte';
+  import GamecastLivePanels, {
+    type GamecastLivePanelRow,
+    type GamecastLivePanelSide,
+  } from '#lib/gamecast/GamecastLivePanels.svelte';
   import GamecastPlaybackControls from '#lib/gamecast/GamecastPlaybackControls.svelte';
   import {
     formatHavocClock,
@@ -89,14 +94,34 @@
   const localSide = $derived(playback?.result.humanSide ?? 'home');
   const localBox = $derived(boxes.find((box) => box.side === localSide));
   const opponentBox = $derived(boxes.find((box) => box.side !== localSide));
-  const sides = $derived(
-    localBox === undefined || opponentBox === undefined
-      ? []
-      : [localBox, opponentBox].map((box) => ({
-          ...box,
-          topPoints: Math.max(0, ...box.lines.map((line) => line.points)),
-        })),
-  );
+  interface CapRushPanelRow extends GamecastLivePanelRow {
+    readonly sourcePlayerId?: string;
+  }
+
+  const sides = $derived.by((): GamecastLivePanelSide<CapRushPanelRow>[] => {
+    if (localBox === undefined || opponentBox === undefined) return [];
+    return [localBox, opponentBox].map((box) => ({
+      side: box.side,
+      label: box.side === localSide ? 'You' : 'Opponent',
+      score: box.score,
+      bonusPoints: box.bonusPoints,
+      rows: box.lines.map((line) => ({
+        key: line.instanceId,
+        displayName: line.displayName,
+        // Carried so the avatar snippet can look up a face.
+        sourcePlayerId: line.sourcePlayerId,
+        points: line.points,
+        rebounds: line.rebounds,
+        assists: line.assists,
+        turnovers: line.turnovers,
+        fieldGoalsMade: line.fieldGoalsMade,
+        fieldGoalsAttempted: line.fieldGoalsAttempted,
+        freeThrowsMade: line.freeThrowsMade,
+        freeThrowsAttempted: line.freeThrowsAttempted,
+        detail: `${line.slot} · ${line.kind}`,
+      })),
+    }));
+  });
   const leader = $derived(
     localBox?.score === opponentBox?.score
       ? null
@@ -164,9 +189,9 @@
   onMount(() => {
     const timer = setInterval(() => {
       if (paused || finished || controller.error !== null) return;
-      const step = Math.max(1, Math.ceil((items.length * speed) / 100));
+      const step = gamecastPlaybackStep(items.length, speed);
       controller.seekPlayback(Math.min(items.length, cursor + step));
-    }, 100);
+    }, GAMECAST_TICK_MS);
     return () => clearInterval(timer);
   });
 </script>
@@ -281,64 +306,18 @@
       >
     </Alert>
   {/if}
-  <div class="bc-panels">
-    {#each sides as side (side.side)}
-      <section class="bc-panel" aria-label={`${side.displayName} player stats`}>
-        <header class="bc-panel-head">
-          <span class="bc-panel-team" data-side={side.side}
-            >{side.side === localSide ? 'You' : 'Opponent'}</span
-          ><strong class="bc-panel-score">{side.score}</strong>
-        </header>
-        <div class="bc-panel-cols" aria-hidden="true">
-          <span>Player</span><span>PTS</span><span>REB</span><span>AST</span><span>TO</span><span
-            >FG%</span
-          ><span>FT%</span>
-        </div>
-        <ul class="bc-rows">
-          {#each side.lines as row (row.instanceId)}
-            {@const face =
-              row.sourcePlayerId === undefined ? null : art?.faceForPlayerId(row.sourcePlayerId)}
-            {@const hot = row.points > 0 && row.points === side.topPoints}
-            <li class="bc-row" class:hot>
-              <span class="bc-ident">
-                {#if face && art}<PlayerFace
-                    manifest={art.manifest}
-                    player={face}
-                    size="sm"
-                    fallbackInitials={initialsOf(row.displayName)}
-                  />{:else}<span class="bc-face">{initialsOf(row.displayName)}</span>{/if}
-                <span class="bc-ident-text"
-                  ><span class="bc-name">{row.displayName}</span><span class="bc-sub"
-                    >{row.slot} &middot; {row.kind}{#if hot}<span class="bc-hot">Top scorer</span
-                      >{/if}</span
-                  ></span
-                >
-              </span>
-              <span class="bc-stat big" data-stat="pts">{row.points}</span><span
-                class="bc-stat"
-                data-stat="reb">{row.rebounds}</span
-              ><span class="bc-stat" data-stat="ast">{row.assists}</span><span
-                class="bc-stat"
-                data-stat="tov">{row.turnovers}</span
-              ><span class="bc-stat" data-stat="fg"
-                >{ratioPct(row.fieldGoalsMade, row.fieldGoalsAttempted)}</span
-              ><span class="bc-stat" data-stat="tp"
-                >{ratioPct(row.freeThrowsMade, row.freeThrowsAttempted)}</span
-              >
-            </li>
-          {/each}
-        </ul>
-        <p
-          class="px-4 py-2 font-mono text-xs text-muted-foreground {side.bonusPoints === 0
-            ? 'invisible'
-            : ''}"
-          aria-hidden={side.bonusPoints === 0}
-        >
-          Team bonus {side.bonusPoints > 0 ? '+' : ''}{side.bonusPoints}
-        </p>
-      </section>
-    {/each}
-  </div>
+  <GamecastLivePanels {sides}>
+    {#snippet avatar(row)}
+      {@const face =
+        row.sourcePlayerId === undefined ? null : art?.faceForPlayerId(row.sourcePlayerId)}
+      {#if face && art}<PlayerFace
+          manifest={art.manifest}
+          player={face}
+          size="sm"
+          fallbackInitials={initialsOf(row.displayName)}
+        />{:else}<span class="bc-face">{initialsOf(row.displayName)}</span>{/if}
+    {/snippet}
+  </GamecastLivePanels>
   {#if playback !== null}
     <details class="ui-panel p-4" data-padding="none" bind:open={boxOpen}>
       <summary class="cursor-pointer text-sm font-bold"

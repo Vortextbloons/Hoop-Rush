@@ -154,9 +154,10 @@ export function fixedFiveAchievementCandidates(
       player.displayName,
     ]),
   );
+  const individualMode = run?.mode === 'sandbox' ? 'sandbox' : 'multiplayer';
   const individual = careerFacts.flatMap((game) =>
     evaluateIndividualGameAchievements({
-      mode: 'multiplayer',
+      mode: individualMode,
       players: game.players.map((line) =>
         individualGameLineFromBoxScore(line, displayNames.get(line.playerId) ?? null),
       ),
@@ -172,7 +173,7 @@ export function fixedFiveAchievementCandidates(
     return [
       ...individual,
       ...evaluateIndividualSeasonAchievements({
-        mode: 'multiplayer',
+        mode: individualMode,
         players: fixedFiveSeasonPlayerFacts(
           careerFacts.map((game) => ({
             players: game.players.map((line) =>

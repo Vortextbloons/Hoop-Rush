@@ -10,6 +10,10 @@
   import type { FullCourtDraftState } from '@hoop-rush/data-contracts';
   import type { BroadcastFeedRow } from '#lib/gamecast/GamecastFeed.svelte';
   import GamecastLiveLayout from '#lib/gamecast/GamecastLiveLayout.svelte';
+  import GamecastLivePanels, {
+    type GamecastLivePanelRow,
+    type GamecastLivePanelSide,
+  } from '#lib/gamecast/GamecastLivePanels.svelte';
   import GamecastPlaybackControls from '#lib/gamecast/GamecastPlaybackControls.svelte';
   import {
     gamecastBoxScoreColumns,
@@ -17,9 +21,11 @@
     gamecastBoxScoreTotals,
   } from '#lib/gamecast/gamecast-box-score.js';
   import { gamecastPeriodLabel } from '#lib/gamecast/gamecast-broadcast-view.js';
+  import { GAMECAST_TICK_MS, gamecastPlaybackStep } from '#lib/gamecast/gamecast-playback.js';
   import { ArrowUpRight } from '@lucide/svelte';
   import { onMount } from 'svelte';
   import GameScoreboard from '#lib/components/GameScoreboard.svelte';
+  import TeamLogo from '#lib/components/TeamLogo.svelte';
   import PlayerStatsSection from '#lib/components/basketball/PlayerStatsSection.svelte';
   import type { PlayerStatColumn, PlayerStatsTotals } from '#lib/components/player-stats-table.js';
   import Button from '#lib/components/ui/Button.svelte';
@@ -36,6 +42,7 @@
     fullCourtLiveBoxFold,
     fullCourtPossessionCursor,
     fullCourtRotationSummary,
+    type FullCourtLiveLine,
   } from './full-court-gamecast.ts';
 
   let {
@@ -121,8 +128,11 @@
   );
   const totalFrames = $derived(Math.max(1, frames.length - 1));
 
+  // Same cadence as the Cap Rush Simcast and the multiplayer broadcasts: a
+  // 100ms tick reveals 4% of the tape, so the whole game plays in ~2.5s.
   let cursor = $state(0);
   let paused = $state(false);
+  const speed = 4;
 
   const fold = $derived(fullCourtLiveBoxFold(game));
   const liveBox = $derived(fold.linesAt(cursor));
@@ -149,8 +159,6 @@
   const leader = $derived(
     userScore === opponentScore ? null : userScore > opponentScore ? 'local' : 'opponent',
   );
-  const topUserPoints = $derived(Math.max(0, ...userBox.map((line) => line.points)));
-  const topOpponentPoints = $derived(Math.max(0, ...opponentBox.map((line) => line.points)));
   const possession = $derived(
     frame?.kind !== 'trip' || frame.side === null
       ? null
@@ -168,6 +176,45 @@
   const opponentUnitName = $derived(
     unitNameFor(game.result[homeIsUser ? 'away' : 'home'], onCourt.opponent),
   );
+
+  /**
+   * The shared panel's rows. The sub-line reads like Cap Rush's `PG · starter`:
+   * the named unit on the floor when one matches, otherwise starter/bench.
+   */
+  interface FullCourtPanelRow extends GamecastLivePanelRow {
+    readonly playerId: string;
+  }
+  const sides = $derived.by((): GamecastLivePanelSide<FullCourtPanelRow>[] => {
+    const build = (
+      box: readonly FullCourtLiveLine[],
+      side: 'home' | 'away',
+      label: string,
+      score: number,
+      unitName: string | null,
+    ): GamecastLivePanelSide<FullCourtPanelRow> => ({
+      side,
+      label,
+      score,
+      rows: box.map((line) => ({
+        key: line.playerId,
+        playerId: line.playerId,
+        displayName: line.displayName,
+        points: line.points,
+        rebounds: line.rebounds,
+        assists: line.assists,
+        turnovers: line.turnovers,
+        fieldGoalsMade: line.fieldGoalsMade,
+        fieldGoalsAttempted: line.fieldGoalsAttempted,
+        freeThrowsMade: line.freeThrowsMade,
+        freeThrowsAttempted: line.freeThrowsAttempted,
+        detail: unitName ?? (line.startedGame ? 'Starter' : 'Bench'),
+      })),
+    });
+    return [
+      build(userBox, 'home', 'You', userScore, userUnitName),
+      build(opponentBox, 'away', 'Opponent', opponentScore, opponentUnitName),
+    ];
+  });
 
   const FEED_TAIL = 16;
   const feed = $derived.by((): BroadcastFeedRow[] => {
@@ -235,14 +282,13 @@
       : [],
   );
 
-  // Cap Rush paces its Simcast to finish in about two and a half seconds; a
-  // Full Court tape is a few hundred frames, so step 1% of it per tick.
+  // Cap Rush and the multiplayer broadcasts tick every 100ms and reveal
+  // `speed` percent of the tape, so 4x lands in about two and a half seconds.
   onMount(() => {
     const timer = setInterval(() => {
       if (paused || finished) return;
-      const step = Math.max(1, Math.ceil(frames.length / 100));
-      cursor = Math.min(frames.length - 1, cursor + step);
-    }, 100);
+      cursor = Math.min(frames.length - 1, cursor + gamecastPlaybackStep(frames.length, speed));
+    }, GAMECAST_TICK_MS);
     return () => clearInterval(timer);
   });
 
@@ -286,10 +332,6 @@
       playerIds,
     );
   }
-
-  function pct(made: number, attempted: number): string {
-    return attempted === 0 ? '—' : `${((made / attempted) * 100).toFixed(1)}%`;
-  }
 </script>
 
 <section class="broadcast" aria-label="Full Court gamecast">
@@ -311,12 +353,24 @@
         {#snippet team(entry)}
           {@const team =
             entry.key === 'local' ? userTeam : game.result[homeIsUser ? 'away' : 'home']}
+          {@const identity = art === null ? null : art.teamFor(team.teamId)}
           <div
             class={entry.key === 'local' ? 'bc-team you' : 'bc-team opp'}
             data-leading={entry.key === leader}
           >
             <span class="bc-team-label">{entry.key === 'local' ? 'You' : 'Opp'}</span>
-            <span class="simcast-team-name">{team.displayName}</span>
+            <span class="simcast-team-name">
+              {#if identity !== null && art !== null}
+                <TeamLogo
+                  manifest={art.manifest}
+                  franchiseId={identity.franchiseId}
+                  teamExternalId={identity.teamExternalId}
+                  alt=""
+                  className="h-6 w-6"
+                />
+              {/if}
+              {team.displayName}
+            </span>
             {#if entry.key === leader}
               <span class="bc-leader">{finished ? 'Winner' : 'Leading'}</span>
             {:else}
@@ -372,7 +426,8 @@
           }}
         >
           {#snippet trailing()}
-            <span class="font-mono text-[10px] text-muted-foreground uppercase">2.5s playback</span>
+            <span class="font-mono text-[10px] text-muted-foreground uppercase">{speed}× speed</span
+            >
           {/snippet}
         </GamecastPlaybackControls>
       </div>
@@ -392,61 +447,17 @@
         </label>
       {/if}
 
-      <div class="bc-panels mt-3">
-        {#each [{ box: userBox, side: 'local' as const, top: topUserPoints, unit: userUnitName }, { box: opponentBox, side: 'opponent' as const, top: topOpponentPoints, unit: opponentUnitName }] as side (side.side)}
-          <section
-            class="bc-panel"
-            aria-label={`${side.side === 'local' ? 'You' : 'Opponent'} player stats`}
-          >
-            <header class="bc-panel-head">
-              <span class="bc-panel-team" data-side={side.side}>
-                {side.side === 'local' ? 'You' : 'Opponent'}
-              </span>
-              {#if side.unit !== null}
-                <span class="bc-unit">{side.unit}</span>
-              {/if}
-              <strong class="bc-panel-score"
-                >{side.side === 'local' ? userScore : opponentScore}</strong
-              >
-            </header>
-            <div class="bc-panel-cols" aria-hidden="true">
-              <span>Player</span><span>PTS</span><span>REB</span><span>AST</span><span>TO</span
-              ><span>FG%</span><span>3P%</span>
-            </div>
-            <ul class="bc-rows">
-              {#each side.box as row (row.playerId)}
-                {@const hot = row.points > 0 && row.points === side.top}
-                <li class="bc-row" class:hot>
-                  <span class="bc-ident">
-                    <FullCourtPortrait
-                      player={{ playerId: row.playerId, displayName: row.displayName }}
-                      {art}
-                      size="sm"
-                      eager
-                    />
-                    <span class="bc-ident-text">
-                      <span class="bc-name">{row.displayName}</span>
-                      <span class="bc-sub">
-                        {row.startedGame ? 'Starter' : 'Bench'}
-                        {#if hot}<span class="bc-hot">Top scorer</span>{/if}
-                      </span>
-                    </span>
-                  </span>
-                  <span class="bc-stat big" data-stat="pts">{row.points}</span>
-                  <span class="bc-stat" data-stat="reb">{row.rebounds}</span>
-                  <span class="bc-stat" data-stat="ast">{row.assists}</span>
-                  <span class="bc-stat" data-stat="tov">{row.turnovers}</span>
-                  <span class="bc-stat" data-stat="fg"
-                    >{pct(row.fieldGoalsMade, row.fieldGoalsAttempted)}</span
-                  >
-                  <span class="bc-stat" data-stat="tp"
-                    >{pct(row.threeMade, row.threeAttempted)}</span
-                  >
-                </li>
-              {/each}
-            </ul>
-          </section>
-        {/each}
+      <div class="mt-3">
+        <GamecastLivePanels {sides}>
+          {#snippet avatar(row)}
+            <FullCourtPortrait
+              player={{ playerId: row.playerId, displayName: row.displayName }}
+              {art}
+              size="sm"
+              eager
+            />
+          {/snippet}
+        </GamecastLivePanels>
       </div>
     {/snippet}
   </GamecastLiveLayout>
@@ -666,13 +677,5 @@
     font-size: 12px;
     font-weight: 600;
     color: var(--color-muted-foreground);
-  }
-  .bc-unit {
-    margin-left: 6px;
-    font-family: var(--font-mono);
-    font-size: 9px;
-    letter-spacing: 0.08em;
-    color: var(--color-accent);
-    text-transform: uppercase;
   }
 </style>

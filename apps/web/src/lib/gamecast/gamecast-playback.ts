@@ -16,6 +16,27 @@ export interface GamecastVisibleState {
   periods: GamecastVisiblePeriod[];
 }
 
+/**
+ * Broadcast cadence shared by every gamecast: one 100ms tick reveals `speed`
+ * percent of the tape, so 4x finishes in about two and a half seconds.
+ */
+export const GAMECAST_TICK_MS = 100;
+export type GamecastSpeed = 2 | 4;
+
+export function gamecastPlaybackStep(total: number, speed: GamecastSpeed): number {
+  return Math.max(1, Math.ceil((total * speed) / 100));
+}
+
+/** Cursor for an elapsed clock, clamped to the tape's last frame. */
+export function gamecastBroadcastCursor(
+  elapsedMs: number,
+  total: number,
+  speed: GamecastSpeed,
+): number {
+  const step = gamecastPlaybackStep(total, speed);
+  return Math.min(total, Math.floor(elapsedMs / GAMECAST_TICK_MS) * step);
+}
+
 function zeroLine(): GameTapeStatLine {
   return [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 }

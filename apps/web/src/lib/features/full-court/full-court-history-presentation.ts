@@ -1,7 +1,10 @@
 import {
+  FULL_COURT_ACHIEVEMENT_CATALOG,
   capRushConferenceRoundName,
   franchiseAbbreviation,
   type CapRushPayrollStatus,
+  type FullCourtAchievementCategory,
+  type FullCourtAchievementRarity,
   type FullCourtHistoryRecord,
   type FullCourtTactics,
 } from '@hoop-rush/data-contracts';
@@ -31,12 +34,6 @@ const TACTICS_LABELS: {
   },
   defense: { balanced: 'Balanced', pressure: 'Pressure', 'protect-paint': 'Protect paint' },
 };
-
-const ACHIEVEMENT_NAMES: Readonly<Record<FullCourtHistoryRecord['achievements'][number], string>> =
-  {
-    'bench-mob': 'Bench Mob',
-    'the-chess-match': 'The Chess Match',
-  };
 
 export interface FullCourtHistoryRosterRow {
   readonly playerId: string;
@@ -81,6 +78,10 @@ export interface FullCourtHistoryEntryView {
   readonly achievements: readonly {
     readonly id: FullCourtHistoryRecord['achievements'][number];
     readonly name: string;
+    readonly description: string;
+    readonly category: FullCourtAchievementCategory;
+    readonly rarity: FullCourtAchievementRarity;
+    readonly evidence?: string;
   }[];
 }
 
@@ -183,6 +184,36 @@ export function presentFullCourtHistoryEntry(
     strategySummary,
     customRotation: rotation !== undefined,
     roster,
-    achievements: record.achievements.map((id) => ({ id, name: ACHIEVEMENT_NAMES[id] })),
+    achievements: [...record.achievements]
+      .map((id) => {
+        const definition = FULL_COURT_ACHIEVEMENT_CATALOG[id];
+        return {
+          id,
+          name: definition.name,
+          description: definition.description,
+          category: definition.category,
+          rarity: definition.rarity,
+          ...(record.achievementEvidence?.[id] === undefined
+            ? {}
+            : { evidence: record.achievementEvidence[id] }),
+        };
+      })
+      .sort(
+        (left, right) =>
+          rarityRank(right.rarity) - rarityRank(left.rarity) || left.name.localeCompare(right.name),
+      ),
   };
+}
+
+function rarityRank(rarity: FullCourtAchievementRarity): number {
+  switch (rarity) {
+    case 'mythic':
+      return 4;
+    case 'legendary':
+      return 3;
+    case 'epic':
+      return 2;
+    case 'rare':
+      return 1;
+  }
 }

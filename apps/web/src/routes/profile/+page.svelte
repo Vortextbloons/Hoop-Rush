@@ -34,6 +34,11 @@
     { category: 'individual', name: 'Individual' },
     { category: 'cap-rush', name: 'Cap Rush' },
     { category: 'havoc', name: 'Hoop Havoc' },
+    { category: 'full-court-roster', name: 'Full Court · Roster Construction' },
+    { category: 'full-court-coaching', name: 'Full Court · Coaching' },
+    { category: 'full-court-injuries', name: 'Full Court · Injuries & Adversity' },
+    { category: 'full-court-championship', name: 'Full Court · Championship Runs' },
+    { category: 'full-court-front-office', name: 'Full Court · Front Office' },
     { category: 'multiplayer', name: 'Multiplayer' },
   ].map(({ category, name }) => ({
     name,

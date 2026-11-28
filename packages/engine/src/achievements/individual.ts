@@ -72,11 +72,15 @@ export interface IndividualSeasonFacts {
 }
 
 /**
- * Modes where individual stat-line records are trusted. Cap Rush and Havoc are
- * intentionally absent: both can apply mutations that inflate counting stats.
- * Full Court is standard-sim but does not yet award profile achievements.
+ * Modes where individual stat-line records are trusted. Havoc and Sandbox are
+ * excluded by product choice; Cap Rush and Full Court are included.
  */
-const CORE_MODES: readonly IndividualAchievementMode[] = ['classic', 'sandbox', 'multiplayer'];
+const CORE_MODES: readonly IndividualAchievementMode[] = [
+  'classic',
+  'cap-rush',
+  'full-court',
+  'multiplayer',
+];
 
 const MODE_ELIGIBILITY: Record<IndividualAchievementId, readonly IndividualAchievementMode[]> = {
   'the-hakeem-special': CORE_MODES,

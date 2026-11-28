@@ -1,17 +1,18 @@
 <script lang="ts">
   import { buildFullCourtNotableMoments, type FullCourtPlayerSeasonRow } from '@hoop-rush/engine';
-  import { Award, Coins, LayoutGrid, Trophy, Users } from '@lucide/svelte';
+  import { Award, Coins, LayoutGrid, Medal, Trophy, Users } from '@lucide/svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import type { FullCourtArt } from './full-court-art.ts';
   import type { FullCourtHistoryEntryView } from './full-court-history-presentation.ts';
   import type { FullCourtReportData } from './full-court-report-data.ts';
+  import FullCourtReportAchievements from './FullCourtReportAchievements.svelte';
   import FullCourtReportPlayoffs from './FullCourtReportPlayoffs.svelte';
   import FullCourtReportRoster from './FullCourtReportRoster.svelte';
   import FullCourtReportStats from './FullCourtReportStats.svelte';
   import FullCourtReportSummary from './FullCourtReportSummary.svelte';
 
-  export type FullCourtReportTab = 'summary' | 'roster' | 'stats' | 'playoffs';
+  export type FullCourtReportTab = 'summary' | 'roster' | 'stats' | 'achievements' | 'playoffs';
 
   let {
     entry,
@@ -27,6 +28,7 @@
     { value: 'summary', label: 'Summary', icon: LayoutGrid },
     { value: 'roster', label: 'Roster', icon: Users },
     { value: 'stats', label: 'Stats & Awards', icon: Award },
+    { value: 'achievements', label: 'Achievements', icon: Medal },
     { value: 'playoffs', label: 'Playoffs', icon: Trophy },
   ] as const satisfies readonly {
     value: FullCourtReportTab;
@@ -111,12 +113,17 @@
 
     {#if entry.achievements.length > 0}
       <div class="report-achievements">
-        {#each entry.achievements as achievement (achievement.id)}
+        {#each entry.achievements.slice(0, 4) as achievement (achievement.id)}
           <span class="report-achievement">
             <Award size={12} aria-hidden="true" />
             {achievement.name}
           </span>
         {/each}
+        {#if entry.achievements.length > 4}
+          <span class="report-achievement report-achievement-more">
+            +{entry.achievements.length - 4} more
+          </span>
+        {/if}
       </div>
     {/if}
   </header>
@@ -164,6 +171,8 @@
         {art}
         {moments}
       />
+    {:else if activeTab === 'achievements'}
+      <FullCourtReportAchievements {entry} runId={data.record.runId} />
     {:else}
       <FullCourtReportPlayoffs {entry} {data} {art} />
     {/if}
@@ -301,6 +310,12 @@
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
+  }
+
+  .report-achievement-more {
+    border-color: var(--color-line-soft);
+    background: transparent;
+    color: var(--color-muted-foreground);
   }
 
   /* Tabs */

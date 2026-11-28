@@ -261,6 +261,18 @@ test('opens the broadcast at tipoff and folds per-player lines as the cursor adv
       .home.map((line) => line.points),
   );
 
+  // Each advance must publish new line objects. Reusing the mutated objects
+  // left the keyed rows frozen until the final frame swapped in the result box.
+  const beforeTick = fold.linesAt(Math.floor(tape.length / 4));
+  const previousIds = new Map(beforeTick.home.map((line) => [line.playerId, line] as const));
+  const afterTick = fold.linesAt(Math.floor(tape.length / 2));
+  for (const line of afterTick.home) {
+    expect(line).not.toBe(previousIds.get(line.playerId));
+  }
+  expect(afterTick.home.reduce((total, line) => total + line.points, 0)).toBeGreaterThan(
+    beforeTick.home.reduce((total, line) => total + line.points, 0),
+  );
+
   const report = buildFullCourtGameReport({
     kind: 'played',
     gameId: fixture.gameId,

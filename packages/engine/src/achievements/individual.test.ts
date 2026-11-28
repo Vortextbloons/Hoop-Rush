@@ -164,7 +164,7 @@ describe('individual game achievements', () => {
     expect(wilt).toContain('wilt-was-here');
   });
 
-  it('does not award individual lines outside standard-sim modes', () => {
+  it('applies only to eligible modes', () => {
     const prolific = line({
       points: 100,
       rebounds: { total: 30, offensive: 15 },
@@ -174,11 +174,11 @@ describe('individual game achievements', () => {
       threes: { made: 12, attempted: 20 },
       rim: { made: 10, attempted: 12 },
     });
-    for (const mode of ['havoc', 'cap-rush', 'full-court'] as const) {
-      expect(ids(game(prolific, mode))).toEqual([]);
+    expect(ids(game(prolific, 'havoc'))).toEqual([]);
+    expect(ids(game(prolific, 'sandbox'))).toEqual([]);
+    for (const mode of ['classic', 'cap-rush', 'full-court', 'multiplayer'] as const) {
+      expect(ids(game(prolific, mode))).toContain('wilt-was-here');
     }
-    expect(ids(game(prolific, 'sandbox'))).toContain('wilt-was-here');
-    expect(ids(game(prolific, 'multiplayer'))).toContain('wilt-was-here');
   });
 });
 
@@ -230,11 +230,19 @@ describe('individual season achievements', () => {
     expect(
       ids(
         evaluateIndividualSeasonAchievements({
-          mode: 'cap-rush',
+          mode: 'sandbox',
           players: [seasonPlayer()],
         }),
       ),
     ).toEqual([]);
+    expect(
+      ids(
+        evaluateIndividualSeasonAchievements({
+          mode: 'cap-rush',
+          players: [seasonPlayer()],
+        }),
+      ),
+    ).toEqual(['the-quiet-superstar']);
   });
 });
 

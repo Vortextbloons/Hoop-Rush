@@ -128,6 +128,11 @@
   let impactPlayerId = $state<string | null>(null);
 
   let selectedTeamId = $state<string | null>(null);
+  /**
+   * The scout sheet portals outside the team dialog, so the dialog must not
+   * treat it as an outside click and close the panel out from under it.
+   */
+  let scoutSheetOpen = $state(false);
 
   onMount(() => {
     let mounted = true;
@@ -1135,6 +1140,8 @@
   size="xl"
   layout="center"
   headerClass="mb-4"
+  interactOutsideBehavior={scoutSheetOpen ? 'ignore' : 'close'}
+  escapeKeydownBehavior={scoutSheetOpen ? 'ignore' : 'close'}
 >
   {#snippet header()}
     <p class="ui-label">Team detail</p>
@@ -1149,6 +1156,7 @@
       {art}
       {draft}
       {index}
+      onScoutOpenChange={(open) => (scoutSheetOpen = open)}
     />
   {/if}
 </DialogShell>

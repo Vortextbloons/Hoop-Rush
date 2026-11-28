@@ -106,7 +106,7 @@ test('presents variant, roster, strategy, economy, season finish, and achievemen
   const overalls = presented.roster.map((row) => row.overall);
   expect(overalls).toEqual([...overalls].sort((left, right) => right - left));
   expect(new Set(overalls).size).toBeGreaterThan(1);
-  expect(presented.achievements.map((a) => a.name)).toEqual(['Bench Mob', 'The Chess Match']);
+  expect(presented.achievements.map((a) => a.name)).toEqual(['The Chess Match', 'Bench Mob']);
   expect(presented.benchSummaryLabel).toBeNull();
   expect(presented.benchBestGameLabel).toBeNull();
 

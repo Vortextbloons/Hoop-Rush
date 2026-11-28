@@ -2,6 +2,7 @@ import {
   CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
   FULL_COURT_HISTORY_SCHEMA_VERSION,
   fullCourtHistoryRecordSchema,
+  type FullCourtAchievementUnlock,
   type FullCourtCoachingPlan,
   type FullCourtDraftState,
   type FullCourtHistoryRecord,
@@ -9,8 +10,13 @@ import {
   type FullCourtSeasonScore,
 } from '@hoop-rush/data-contracts';
 import {
+  buildFullCourtAwards,
+  buildFullCourtSeasonStats,
   buildFullCourtSeasonSummary,
+  evaluateFullCourtAchievements,
+  fullCourtPlayoffSeeds,
   fullCourtPlayoffView,
+  fullCourtStandings,
   type FullCourtCompletedGameFacts,
   type FullCourtPlayoffLock,
 } from '@hoop-rush/engine';
@@ -77,6 +83,51 @@ export function fullCourtHistoryFromSeason(input: {
     ],
   });
   if (!summary.completion.complete || summary.postseason === null) return null;
+
+  const standings = fullCourtStandings(teams, lock.regularScores);
+  const seeds = fullCourtPlayoffSeeds(standings);
+  const playoffGames = view.series.flatMap((series) => series.games);
+  const awards = buildFullCourtAwards({
+    teams,
+    regularScores: lock.regularScores,
+    standings,
+    completedSlots: CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
+    playoffGames,
+    championTeamId: view.championTeamId,
+  });
+  const seasonStats = buildFullCourtSeasonStats({
+    userTeamId,
+    regularScores: lock.regularScores,
+    series: view.series,
+  });
+  const achievements = mergeAchievements(
+    summary.achievements.map((achievement) => ({
+      id: achievement.id,
+      evidence: achievement.evidence,
+    })),
+    evaluateFullCourtAchievements({
+      draft,
+      coaching,
+      teams,
+      userTeamId,
+      regularScores: lock.regularScores,
+      series: view.series,
+      standings,
+      seeds,
+      awards,
+      seasonStats,
+      regularSeason: summary.regularSeason,
+      bench: summary.bench,
+      championTeamId: view.championTeamId,
+      userOutcome: view.userOutcome.status,
+      injuriesEnabled: lock.seasonLock.injuryProfiles !== undefined,
+    }),
+  );
+  const achievementEvidence: Partial<Record<(typeof achievements)[number]['id'], string>> = {};
+  for (const achievement of achievements) {
+    achievementEvidence[achievement.id] = achievement.evidence;
+  }
+
   return fullCourtHistoryRecordSchema.parse({
     schemaVersion: FULL_COURT_HISTORY_SCHEMA_VERSION,
     runId,
@@ -112,8 +163,21 @@ export function fullCourtHistoryFromSeason(input: {
       seriesWon: summary.postseason.userSeries.filter((series) => series.won === true).length,
       eliminatedRound: summary.postseason.eliminatedRound,
     },
-    achievements: summary.achievements.map((achievement) => achievement.id),
+    achievements: achievements.map((achievement) => achievement.id),
+    ...(achievements.length === 0 ? {} : { achievementEvidence }),
   });
+}
+
+function mergeAchievements(
+  ...groups: readonly (readonly FullCourtAchievementUnlock[])[]
+): FullCourtAchievementUnlock[] {
+  const byId = new Map<FullCourtAchievementUnlock['id'], string>();
+  for (const group of groups) {
+    for (const achievement of group) {
+      if (!byId.has(achievement.id)) byId.set(achievement.id, achievement.evidence);
+    }
+  }
+  return [...byId.entries()].map(([id, evidence]) => ({ id, evidence }));
 }
 
 export async function archiveFullCourtRun(

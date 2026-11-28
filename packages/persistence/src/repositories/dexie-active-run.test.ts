@@ -175,7 +175,7 @@ describe('dexie active run save/load round-trip', () => {
       const profiles = new DexieProfileRepository(db);
       const context = createEngineContext();
       const playerProfile = buildGameSimulationInput().profile;
-      const fixture = buildChallengeRun({ runId: 'individual-run' });
+      const fixture = buildChallengeRun({ runId: 'individual-run', mode: 'classic' });
       const base = {
         ...fixture,
         versions: { ...fixture.versions, engineVersion: context.engineVersion },

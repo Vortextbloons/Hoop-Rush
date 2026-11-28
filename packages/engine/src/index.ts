@@ -478,6 +478,11 @@ export {
   type FullCourtNotableMomentTier,
 } from './modes/full-court/moments.ts';
 export {
+  evaluateFullCourtAchievements,
+  type FullCourtAchievementInput,
+  type FullCourtAchievementTeam,
+} from './modes/full-court/achievements.ts';
+export {
   buildFullCourtSeasonStats,
   buildFullCourtSeasonSummary,
   type FullCourtSeasonLineupOmitted,

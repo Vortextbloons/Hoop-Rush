@@ -64,6 +64,10 @@ import {
   fullCourtSimulationNotice,
   type FullCourtSimulationNotice,
 } from './full-court-season-presenter.js';
+import {
+  awardFullCourtIndividualAchievements,
+  awardFullCourtSeasonAchievements,
+} from './full-court-profile-achievements.js';
 import { createFullCourtWorkerRunner } from './full-court-worker-runner.js';
 
 export interface FullCourtControllerDependencies {
@@ -186,6 +190,7 @@ export class FullCourtController {
     return this.#act(async () => {
       if (this.#assets === null) return;
       const runId = idSchema.parse(newRequestId('full-court'));
+      await this.#repositories.profileRepository.bind(`full-court:${runId}`);
       await this.#submit({
         command: 'create-full-court-draft',
         commandId: newSeasonId('command'),
@@ -920,7 +925,7 @@ export class FullCourtController {
     const draft = this.draft;
     const season = this.season;
     if (draft === null || season === null || draft.runId !== lock.seasonLock.season.runId) return;
-    await archiveFullCourtRun(
+    const record = await archiveFullCourtRun(
       {
         draft,
         coaching: season.coaching,
@@ -928,6 +933,14 @@ export class FullCourtController {
         checkpoint,
       },
       this.#repositories.fullCourtHistoryRepository,
+    );
+    if (record !== null) {
+      await awardFullCourtSeasonAchievements(record, this.#repositories.profileRepository);
+    }
+    await awardFullCourtIndividualAchievements(
+      lock,
+      checkpoint,
+      this.#repositories.profileRepository,
     );
     await this.#repositories.fullCourtNextGamePlanRepository.clear(draft.runId);
   }

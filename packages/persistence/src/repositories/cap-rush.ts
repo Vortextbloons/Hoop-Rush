@@ -11,7 +11,9 @@ import type {
   CapRushReport,
   CapRushStoredGame,
   CapRushStoredPlayoffGame,
+  CapRushTeamBox,
   CommandId,
+  HavocGameResult,
   Id,
 } from '@hoop-rush/data-contracts';
 import {
@@ -35,7 +37,11 @@ import {
   capRushEmptyLeagueAggregate,
   capRushFoldLeagueAggregate,
   evaluateCapRushAchievements,
+  evaluateIndividualGameAchievements,
+  evaluateIndividualSeasonAchievements,
   havocBattleGameInputDigest,
+  type IndividualAchievement,
+  type IndividualGamePlayerLine,
   soloToBattleResult,
   capRushStateDigest,
 } from '@hoop-rush/engine';
@@ -248,6 +254,36 @@ function assertSupportedDraftFormat(
       throw unsupported('active cap rush draft uses an unsupported rules version');
     }
   }
+}
+
+function havocIndividualLines(result: HavocGameResult): IndividualGamePlayerLine[] {
+  return result[result.humanSide].participants.map((line) => ({
+    playerId: line.sourcePlayerId,
+    displayName: line.displayName,
+    points: line.points,
+    rebounds: line.rebounds,
+    assists: line.assists,
+    steals: line.steals,
+    blocks: line.blocks,
+    turnovers: line.turnovers,
+    fieldGoals: line.fieldGoals,
+    threes: line.threes,
+  }));
+}
+
+function capRushBoxIndividualLines(team: CapRushTeamBox): IndividualGamePlayerLine[] {
+  return team.participants.map((line) => ({
+    playerId: line.playerId,
+    displayName: line.displayName,
+    points: line.points,
+    rebounds: { total: line.rebounds, offensive: line.offensiveRebounds },
+    assists: line.assists,
+    steals: line.steals,
+    blocks: line.blocks,
+    turnovers: line.turnovers,
+    fieldGoals: { made: line.fieldGoalsMade, attempted: line.fieldGoalsAttempted },
+    threes: { made: line.threesMade, attempted: line.threesAttempted },
+  }));
 }
 
 export class DexieCapRushRepository {
@@ -601,14 +637,10 @@ export class DexieCapRushRepository {
         this.db.capRushLeagueAggregates,
         this.db.capRushHistory,
         this.db.capRushReports,
-        ...(championship
-          ? [
-              this.db.profileBindings,
-              this.db.profileGames,
-              this.db.profiles,
-              this.db.archivedProfiles,
-            ]
-          : []),
+        this.db.profileBindings,
+        this.db.profileGames,
+        this.db.profiles,
+        this.db.archivedProfiles,
       ],
       async (): Promise<CapRushCommandResult | null> => {
         const existing = await readStoredCommand({
@@ -748,6 +780,76 @@ export class DexieCapRushRepository {
                 updatedAtIso: now,
               }),
             );
+          }
+          {
+            const bindingId = `cap-rush:${result.runId}`;
+            if (await this.db.profileBindings.get(bindingId)) {
+              const profiles = new DexieProfileRepository(this.db);
+              const individual: IndividualAchievement[] = [];
+              if (game !== null) {
+                individual.push(
+                  ...evaluateIndividualGameAchievements({
+                    mode: 'cap-rush',
+                    players: havocIndividualLines(game.result),
+                  }),
+                );
+              }
+              if (playoffGame?.result != null) {
+                individual.push(
+                  ...evaluateIndividualGameAchievements({
+                    mode: 'cap-rush',
+                    players: havocIndividualLines(playoffGame.result),
+                  }),
+                );
+              }
+              const userTeamId = state.locked?.human.teamId ?? null;
+              if (userTeamId !== null) {
+                for (const leagueGame of leagueGames) {
+                  const team =
+                    leagueGame.box.home.teamId === userTeamId
+                      ? leagueGame.box.home
+                      : leagueGame.box.away.teamId === userTeamId
+                        ? leagueGame.box.away
+                        : null;
+                  if (team !== null) {
+                    individual.push(
+                      ...evaluateIndividualGameAchievements({
+                        mode: 'cap-rush',
+                        players: capRushBoxIndividualLines(team),
+                      }),
+                    );
+                  }
+                }
+              }
+              if (individual.length > 0) {
+                await profiles.awardAchievements(
+                  bindingId,
+                  `individual:${result.commandId}`,
+                  individual,
+                );
+              }
+              if (report !== null) {
+                await profiles.awardAchievements(
+                  bindingId,
+                  'individual-season',
+                  evaluateIndividualSeasonAchievements({
+                    mode: 'cap-rush',
+                    players: report.players.map((player) => ({
+                      playerId: player.playerId,
+                      displayName: player.displayName,
+                      gamesPlayed: player.gamesPlayed,
+                      points: player.points,
+                      rebounds: player.rebounds,
+                      assists: player.assists,
+                      fieldGoals: {
+                        made: player.fieldGoalsMade,
+                        attempted: player.fieldGoalsAttempted,
+                      },
+                    })),
+                  }),
+                );
+              }
+            }
           }
           if (report !== null) {
             await this.db.capRushReports.put(

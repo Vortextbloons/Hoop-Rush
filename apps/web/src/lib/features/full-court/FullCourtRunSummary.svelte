@@ -33,13 +33,18 @@
       </h2>
     </div>
     {#if entry.achievements.length > 0}
-      <div class="flex flex-wrap gap-1.5" aria-label="Achievements">
-        {#each entry.achievements as achievement (achievement.id)}
+      <div class="flex flex-wrap items-center gap-1.5" aria-label="Achievements">
+        {#each entry.achievements.slice(0, 4) as achievement (achievement.id)}
           <Badge tone="accent" class="inline-flex items-center gap-1">
             <Trophy size={12} aria-hidden="true" />
             {achievement.name}
           </Badge>
         {/each}
+        {#if entry.achievements.length > 4}
+          <span class="text-xs font-semibold text-muted-foreground">
+            +{entry.achievements.length - 4} more
+          </span>
+        {/if}
       </div>
     {/if}
   </div>

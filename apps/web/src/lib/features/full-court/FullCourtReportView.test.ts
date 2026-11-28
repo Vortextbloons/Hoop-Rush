@@ -195,7 +195,8 @@ describe('FullCourtReport tabs', () => {
     expect(body).toContain('Closer');
     expect(body).toContain('36m target');
     expect(body).toContain('24.5');
-    expect(body).toContain('Bench Mob');
+    expect(body).toContain('1 earned');
+    expect(body).toContain('See the Achievements tab');
   });
 
   test('summary renders signature performances when topMoments are supplied', () => {

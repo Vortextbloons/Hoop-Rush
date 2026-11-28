@@ -93,7 +93,7 @@ export const fullCourtHistoryRecordSchema = z
      * must describe a recorded achievement, and profile reveals can reuse it.
      */
     achievementEvidence: z
-      .record(fullCourtAchievementIdSchema, z.string().min(1).max(250))
+      .partialRecord(fullCourtAchievementIdSchema, z.string().min(1).max(250))
       .optional(),
   })
   .superRefine((record, context) => {

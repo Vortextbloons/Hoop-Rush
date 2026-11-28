@@ -248,7 +248,8 @@ test('returns null before finals finish and reconciles teamBonusPoints + Bench M
   expect(first?.playoffs.status).toBe('champion');
   expect(first?.playoffs.seriesWon).toBe(CAP_RUSH_PLAYOFF_ROUNDS);
   // Bench scored 50 against 66 starter + 4 teamBonus = 120 team points; >=50 triggers Bench Mob.
-  expect(first?.achievements).toEqual(['bench-mob']);
+  expect(first?.achievements).toContain('bench-mob');
+  expect(first?.achievementEvidence?.['bench-mob']).toContain('Bench scored');
   expect(saveCalls).toBe(1);
 
   // Resume call returns the archived record without rewriting.
@@ -283,6 +284,6 @@ test('records non-qualified runs once the bracket finishes', () => {
   expect(record?.playoffs.seriesWon).toBe(0);
   expect(record?.playoffs.eliminatedRound).toBeNull();
   expect(record?.playoffs.championTeamId).not.toBe(record?.teamId);
-  expect(record?.achievements).toEqual(['bench-mob']);
+  expect(record?.achievements).toContain('bench-mob');
   expect(CAP_RUSH_SERIES_WINS).toBe(4);
 });

@@ -1,6 +1,8 @@
-export const BROADCAST_TICK_MS = 100;
+import { GAMECAST_TICK_MS, gamecastBroadcastCursor } from '#lib/gamecast/gamecast-playback.js';
+
+/** The multiplayer broadcast shares the one gamecast cadence. */
+export const BROADCAST_TICK_MS = GAMECAST_TICK_MS;
 
 export function broadcastCursor(elapsedMs: number, total: number, speed: 2 | 4): number {
-  const step = Math.max(1, Math.ceil((total * speed) / 100));
-  return Math.min(total, Math.floor(elapsedMs / BROADCAST_TICK_MS) * step);
+  return gamecastBroadcastCursor(elapsedMs, total, speed);
 }

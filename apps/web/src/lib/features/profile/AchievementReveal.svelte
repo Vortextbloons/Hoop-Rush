@@ -26,6 +26,7 @@
     if (rarity === 'mythic') return 4;
     if (rarity === 'legendary') return 3;
     if (rarity === 'epic') return 2;
+    if (rarity === 'rare') return 1;
     return Number(collectionIds.has(id));
   }
 
@@ -171,6 +172,16 @@
     --rarity-inner: color-mix(in srgb, var(--color-accent) 16%, transparent);
     --rarity-glow: color-mix(in srgb, var(--color-accent) 22%, transparent);
     --rarity-shine: color-mix(in srgb, var(--color-accent) 42%, transparent);
+  }
+
+  .badge-icon[data-rarity='rare'] {
+    --rarity-fg: color-mix(in srgb, hsl(152 55% 55%) 72%, var(--color-foreground));
+    --rarity-border: hsl(152 50% 48% / 0.45);
+    --rarity-bg-start: hsl(152 50% 48% / 0.12);
+    --rarity-bg-end: hsl(180 45% 48% / 0.05);
+    --rarity-inner: hsl(152 70% 85% / 0.1);
+    --rarity-glow: hsl(152 50% 48% / 0.18);
+    --rarity-shine: hsl(150 100% 92% / 0.5);
   }
 
   .badge-icon[data-rarity='epic'] {

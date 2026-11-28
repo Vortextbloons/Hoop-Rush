@@ -1,14 +1,22 @@
-import type { AchievementUnlock } from '@hoop-rush/data-contracts';
+import {
+  FULL_COURT_ACHIEVEMENT_CATALOG,
+  type AchievementUnlock,
+  type FullCourtAchievementCategory,
+  type FullCourtAchievementId,
+} from '@hoop-rush/data-contracts';
 import {
   ArrowDown,
   Award,
+  Ban,
   Banknote,
   Blocks,
+  Coins,
   CalendarCheck,
   CircleDot,
   ClipboardList,
   Crosshair,
   Crown,
+  Diamond,
   Dice5,
   Dna,
   Droplets,
@@ -40,10 +48,13 @@ import {
   Sparkles,
   Star,
   Swords,
+  Syringe,
   Target,
   Timer,
   TrendingUp,
   Trophy,
+  Users,
+  Utensils,
   WandSparkles,
   Wind,
   Workflow,
@@ -52,9 +63,19 @@ import {
 import type { Component } from 'svelte';
 
 export type AchievementCategory =
-  'classic' | 'player' | 'individual' | 'cap-rush' | 'havoc' | 'multiplayer';
+  | 'classic'
+  | 'player'
+  | 'individual'
+  | 'cap-rush'
+  | 'havoc'
+  | 'multiplayer'
+  | 'full-court-roster'
+  | 'full-court-coaching'
+  | 'full-court-injuries'
+  | 'full-court-championship'
+  | 'full-court-front-office';
 
-export type AchievementRarity = 'epic' | 'legendary' | 'mythic';
+export type AchievementRarity = 'rare' | 'epic' | 'legendary' | 'mythic';
 
 export type AchievementCatalogEntry = {
   name: string;
@@ -63,6 +84,75 @@ export type AchievementCatalogEntry = {
   icon: Component<{ class?: string }>;
   rarity?: AchievementRarity;
 };
+
+const FULL_COURT_CATEGORY: Record<FullCourtAchievementCategory, AchievementCategory> = {
+  roster: 'full-court-roster',
+  coaching: 'full-court-coaching',
+  injuries: 'full-court-injuries',
+  championship: 'full-court-championship',
+  'front-office': 'full-court-front-office',
+};
+
+function fullCourtEntry<const Icon extends Component<{ class?: string }>>(
+  id: FullCourtAchievementId,
+  icon: Icon,
+) {
+  const definition = FULL_COURT_ACHIEVEMENT_CATALOG[id];
+  return {
+    name: definition.name,
+    description: definition.description,
+    category: FULL_COURT_CATEGORY[definition.category],
+    icon,
+    rarity: definition.rarity,
+  } as const;
+}
+
+const fullCourtCatalog = {
+  'bench-mob': fullCourtEntry('bench-mob', Sparkles),
+  'the-chess-match': fullCourtEntry('the-chess-match', Swords),
+  'strength-in-numbers': fullCourtEntry('strength-in-numbers', Users),
+  'the-sixth-sense': fullCourtEntry('the-sixth-sense', Eye),
+  'the-skeleton-crew': fullCourtEntry('the-skeleton-crew', Users),
+  'everybody-eats': fullCourtEntry('everybody-eats', Utensils),
+  'the-48-minute-problem': fullCourtEntry('the-48-minute-problem', Timer),
+  'the-second-unit': fullCourtEntry('the-second-unit', Layers),
+  'no-vip-section': fullCourtEntry('no-vip-section', Users),
+  'the-peoples-champion': fullCourtEntry('the-peoples-champion', HeartHandshake),
+  'the-expendables': fullCourtEntry('the-expendables', HardHat),
+  'not-in-the-starting-five': fullCourtEntry('not-in-the-starting-five', TrendingUp),
+  'seven-seconds-or-less': fullCourtEntry('seven-seconds-or-less', Zap),
+  'welcome-to-the-grindhouse': fullCourtEntry('welcome-to-the-grindhouse', Shield),
+  'the-triangle-offense': fullCourtEntry('the-triangle-offense', Network),
+  'pass-the-rock': fullCourtEntry('pass-the-rock', Workflow),
+  'no-fly-zone': fullCourtEntry('no-fly-zone', Ban),
+  'death-lineup': fullCourtEntry('death-lineup', Crosshair),
+  'twin-towers': fullCourtEntry('twin-towers', Layers),
+  'out-of-the-laboratory': fullCourtEntry('out-of-the-laboratory', WandSparkles),
+  'pick-your-poison': fullCourtEntry('pick-your-poison', Target),
+  'the-mastermind': fullCourtEntry('the-mastermind', ClipboardList),
+  'next-man-up': fullCourtEntry('next-man-up', HeartPulse),
+  'the-hospital-ring': fullCourtEntry('the-hospital-ring', Syringe),
+  'load-managed-to-perfection': fullCourtEntry('load-managed-to-perfection', HeartPulse),
+  'running-on-fumes': fullCourtEntry('running-on-fumes', Gauge),
+  'the-willis-reed-moment': fullCourtEntry('the-willis-reed-moment', Heart),
+  'the-show-goes-on': fullCourtEntry('the-show-goes-on', Flame),
+  'six-fouls-zero-problems': fullCourtEntry('six-fouls-zero-problems', Shield),
+  'the-iron-curtain': fullCourtEntry('the-iron-curtain', Shield),
+  '98-0-the-untouchables': fullCourtEntry('98-0-the-untouchables', Trophy),
+  'the-1995-rockets': fullCourtEntry('the-1995-rockets', Rocket),
+  'never-say-die': fullCourtEntry('never-say-die', Heart),
+  'road-warriors': fullCourtEntry('road-warriors', Wind),
+  'nobody-believed': fullCourtEntry('nobody-believed', TrendingUp),
+  'the-grand-slam': fullCourtEntry('the-grand-slam', Crown),
+  'not-today-history': fullCourtEntry('not-today-history', Swords),
+  'the-resurrection': fullCourtEntry('the-resurrection', RefreshCcw),
+  'lights-out': fullCourtEntry('lights-out', Zap),
+  'the-last-dance': fullCourtEntry('the-last-dance', ScrollText),
+  'the-salary-cap-is-a-suggestion': fullCourtEntry('the-salary-cap-is-a-suggestion', Banknote),
+  'champagne-on-a-budget': fullCourtEntry('champagne-on-a-budget', Coins),
+  'the-diamond-in-the-rough': fullCourtEntry('the-diamond-in-the-rough', Diamond),
+  'the-30-million-bench': fullCourtEntry('the-30-million-bench', Coins),
+} satisfies Record<FullCourtAchievementId, AchievementCatalogEntry>;
 
 export const achievementCatalog = {
   'better-than-73-9': {
@@ -450,6 +540,7 @@ export const achievementCatalog = {
     category: 'multiplayer',
     icon: Repeat2,
   },
+  ...fullCourtCatalog,
 } satisfies Record<AchievementUnlock['id'], AchievementCatalogEntry>;
 
 export type AchievementCatalogId = keyof typeof achievementCatalog;

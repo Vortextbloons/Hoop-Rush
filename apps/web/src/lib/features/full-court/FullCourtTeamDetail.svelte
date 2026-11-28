@@ -43,6 +43,7 @@
     art = null,
     draft = null,
     index = null,
+    onScoutOpenChange,
   }: {
     team: LeagueTeam;
     standing: FullCourtStandingsRow | null;
@@ -52,12 +53,20 @@
     art?: FullCourtArt | null;
     draft?: FullCourtDraftState | null;
     index?: FullCourtCatalogIndex | null;
+    /** Lets an enclosing dialog stay open while the scout sheet is up. */
+    onScoutOpenChange?: (open: boolean) => void;
   } = $props();
 
   let statValues = $state<'game' | 'totals'>('game');
   let scoutPlayerId = $state<string | null>(null);
 
   const canScout = $derived(isUserTeam && draft !== null && index !== null);
+
+  // The sheet portals to the body, so the dialog that owns this panel treats
+  // that as an outside click and closes itself. Tell the parent while it is up.
+  $effect(() => {
+    onScoutOpenChange?.(scoutPlayerId !== null);
+  });
 
   const identity = $derived(manifest === null ? null : franchiseIdentityOf(manifest, team.teamId));
   const gamesPlayed = $derived(standing === null ? 0 : standing.wins + standing.losses);

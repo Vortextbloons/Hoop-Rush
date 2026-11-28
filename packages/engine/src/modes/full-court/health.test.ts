@@ -12,6 +12,7 @@ import { checkFullCourtGameResult } from './game.ts';
 import { fullCourtTestInput, fullCourtTestRoster } from './game-test-support.ts';
 import { runFullCourtGameWithHealth, fullCourtAvailabilityForGame } from './health.ts';
 import { buildFullCourtGameLineups, buildFullCourtGameLineupsFromFacts } from './report.ts';
+import { fullCourtScoreOutcome } from './score.ts';
 
 const context = createEngineContext();
 
@@ -427,4 +428,21 @@ test('an injury near the end of the calendar carries a projected return date', (
       event.availableFromDay,
     );
   }
+});
+
+test('a played outcome carries compact achievement facts', () => {
+  const game = fullCourtTestInput({
+    seed: 'achievement-facts',
+    homeRoster: fullCourtTestRoster('achievement-facts', 8),
+  });
+  const outcome = runFullCourtGameWithHealth(game, 0, context);
+  if (outcome.kind !== 'played') throw new Error('Expected a playable game');
+  expect(outcome.result.largestDeficit).toBeDefined();
+  const score = fullCourtScoreOutcome(outcome, true, undefined, true);
+  if (score.kind !== 'played') throw new Error('Expected a played score');
+  expect(score.achievementFacts).toBeDefined();
+  expect(score.achievementFacts?.possessions.home).toBeGreaterThan(0);
+  expect(score.achievementFacts?.overtimePeriods).toBeGreaterThanOrEqual(0);
+  expect(score.achievementFacts?.largestDeficit.home).toBeGreaterThanOrEqual(0);
+  expect(score.achievementFacts?.injuredPlayerIds.home).toEqual([]);
 });

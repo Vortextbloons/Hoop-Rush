@@ -296,7 +296,7 @@ export const FULL_COURT_ACHIEVEMENT_CATALOG: Readonly<
   'the-grand-slam': {
     name: 'The Grand Slam',
     description:
-      'Win MVP, DPOY, Sixth Man of the Year, Finals MVP, and the championship in one season.',
+      'Have your team win MVP, DPOY, Sixth Man of the Year, Finals MVP, and the championship in one season.',
     category: 'championship',
     rarity: 'mythic',
   },

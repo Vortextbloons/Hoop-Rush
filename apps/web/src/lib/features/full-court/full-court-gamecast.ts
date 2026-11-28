@@ -404,7 +404,14 @@ export function fullCourtLiveBoxFold(game: FullCourtPlayedGameOutcome): FullCour
         if (event !== undefined) apply(event);
       }
       folded = count;
-      published = { home: [...home], away: [...away] };
+      // Publish copies, not the folded objects: the template's keyed rows only
+      // re-render when an item's identity changes. Mutating the same line
+      // objects in place left the live box frozen until the final frame
+      // swapped in a fresh box from the audited result.
+      published = {
+        home: home.map((line) => ({ ...line })),
+        away: away.map((line) => ({ ...line })),
+      };
       return published;
     },
   };

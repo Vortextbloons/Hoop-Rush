@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { Crown, Sparkles } from '@lucide/svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
@@ -110,22 +109,12 @@
   </ul>
 
   {#if entry.achievements.length > 0}
-    <div class="mt-4 border-t border-line-soft pt-3">
+    <div class="mt-4 flex flex-wrap items-center gap-2 border-t border-line-soft pt-3">
       <p class="ui-label" data-tone="muted">Achievements</p>
-      <ul class="mt-2 flex flex-wrap gap-1.5">
-        {#each entry.achievements as achievement (achievement.id)}
-          <li
-            class="inline-flex items-center gap-1.5 rounded-full border border-accent/45 bg-accent/10 px-2.5 py-1 font-mono text-[10px] font-bold tracking-[0.08em] text-accent uppercase"
-          >
-            {#if achievement.id === 'bench-mob'}
-              <Sparkles size={12} aria-hidden="true" />
-            {:else}
-              <Crown size={12} aria-hidden="true" />
-            {/if}
-            {achievement.name}
-          </li>
-        {/each}
-      </ul>
+      <span class="text-sm font-semibold text-accent">
+        {entry.achievements.length} earned
+      </span>
+      <span class="text-xs text-muted-foreground">See the Achievements tab</span>
     </div>
   {/if}
 </Panel>
