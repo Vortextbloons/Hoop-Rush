@@ -19,6 +19,7 @@
     "lint": "prettier --cache --check src eslint.config.js && eslint --cache .",
     "test": "bun test --watch --isolate",
     "test:run": "bun test --isolate",
+    "acceptance:autonomous": "bun src/hoop-legacy/acceptance-autonomous.ts",
     "test:quick": "bun test --isolate --path-ignore-patterns \"**/*generator*\" --path-ignore-patterns \"**/*integration*\""
   },
   "dependencies": {

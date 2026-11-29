@@ -19,8 +19,9 @@ imports engine, never the reverse.
   Cap Rush apron/projection math stays in
   `src/lib/features/cap-rush/cap-rush-player-profile.ts`.
 - `src/lib/portraits/` owns fiction-player portraits: manifest and URL
-  resolution against the published library, the Cache Storage asset cache, and
-  the TypeScript mirror of the factory's jersey recolour. `PortraitFace.svelte`
+  resolution against the published library, the Cache Storage asset cache,
+  franchise jersey palettes, character-creation browsing (`PortraitPicker`),
+  and the TypeScript mirror of the factory's jersey recolour. `PortraitFace`
   is the shared renderer; it never blocks gameplay when an asset is missing.
 - `src/lib/gamecast/` owns neutral playback. The five-man `GameResult` helpers
   live beside the home/away battle selectors, feed folding, box folding, and
@@ -41,12 +42,18 @@ imports engine, never the reverse.
   (`fullCourtDraftRepository.loadActiveRunId` / `saveActiveRunId` /
   `clearActiveRunId`), not localStorage. Opening a run is read-only;
   `startSeason()`, `startPlayoffs()`, and `finishRun()` are explicit.
-- `hoop-legacy/`: the single-universe V1 foundation route, its presentation
-  contract, and the browser controller that composes the Dexie universe
-  repository with the fixture worker. Opening reads only the saved universe;
-  packaged roster and profile data load when creating the league. Advancing
-  derives every worker request from the pinned roster and profile stored with
-  the universe.
+- `hoop-legacy/`: the local universe library and V1 career route, their
+  presentation contracts, and the browser controllers that compose the Dexie
+  universe and library repositories with the season worker. The library lists
+  named saves, opens each save in its own journey controller, archives and
+  resumes saves, and exports or restores backup files; the selected universe id
+  is remembered locally. Opening a save reads only the saved universe, career,
+  season checkpoint, and completed summary; packaged roster and profile data
+  load when creating the league. The career view owns the athlete dashboard,
+  pregame approach decision, bounded Simulate Career/Next Game batches, shared
+  Gamecast watch path, standings, awards, and season recap. Advancing derives
+  every worker request from the pinned roster and profile stored with the
+  universe and commits through the shared season commands.
 - `cap-rush-multiplayer/`: Cap Rush room views, auction draft controller,
   presenter, transport, runner, and derived state.
 - `havoc/`: havoc views, presenters, runner (transport), and service

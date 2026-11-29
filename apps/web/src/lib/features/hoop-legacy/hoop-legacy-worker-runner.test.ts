@@ -1,15 +1,18 @@
 /* eslint-disable @typescript-eslint/await-thenable, @typescript-eslint/no-confusing-void-expression -- bun-types declares .rejects as void while it runs asynchronously */
 import { expect, test } from 'bun:test';
 import {
+  FULL_COURT_HEALTH_PROFILE_VERSION,
   SIMULATION_RATINGS,
   SIMULATION_TENDENCIES,
   eraSimulationProfileSchema,
+  fullCourtHealthProfileSetSchema,
   hoopLegacyGameFactsSchema,
   hoopLegacyScheduledFixtureSchema,
   playerIdSchema,
   positionSchema,
   seedSchema,
   seasonKeySchema,
+  type FullCourtHealthProfileSet,
   type HoopLegacyGameFacts,
   type SimulationPlayer,
 } from '@hoop-rush/data-contracts';
@@ -17,8 +20,8 @@ import type { HoopLegacyFixtureSimulationRequest } from '@hoop-rush/application/
 import { hoopLegacyGameFactsFromSimulation } from '@hoop-rush/application/hoop-legacy';
 import {
   createEngineContext,
-  simulateHoopLegacyFixture,
-  simulateRecordedHoopLegacyFixture,
+  simulateHoopLegacyHealthFixture,
+  simulateRecordedHoopLegacyHealthFixture,
   type HoopLegacyRecordedFixtureResult,
 } from '@hoop-rush/engine';
 import { DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
@@ -62,6 +65,7 @@ function request(): HoopLegacyFixtureSimulationRequest {
   return {
     seasonKey: seasonKeySchema.parse('2025-26'),
     fixture,
+    dayOffset: 0,
     input: {
       schemaVersion: 1,
       runSeed: seedSchema.parse('0123456789abcdef'),
@@ -98,17 +102,28 @@ function facts(): HoopLegacyGameFacts {
       ftm: 2,
       fta: 2,
     }));
+  const health = (teamId: string) => ({
+    version: 'full-court-health-v1' as const,
+    teamId,
+    throughDay: input.dayOffset,
+    players: {},
+  });
   return hoopLegacyGameFactsSchema.parse({
-    factsVersion: 1,
+    factsVersion: 2,
     fixtureId: input.fixture.fixtureId,
     scheduleOrder: 0,
     seasonKey: input.seasonKey,
+    dayOffset: input.dayOffset,
     homeFranchiseId: 'home',
     awayFranchiseId: 'away',
     winnerFranchiseId: 'home',
     homePoints: 100,
     awayPoints: 90,
     overtimePeriods: 0,
+    outcome: 'played',
+    forfeitFranchiseIds: [],
+    health: { home: health('home'), away: health('away') },
+    injuries: [],
     teamStats: {
       home: { franchiseId: 'home', points: 100, possessions: 95, periods: [25, 25, 25, 25] },
       away: { franchiseId: 'away', points: 90, possessions: 94, periods: [22, 22, 23, 23] },
@@ -182,6 +197,50 @@ test('accepts a valid fixture request and returns validated facts', async () => 
   expect(fake.terminated).toBe(true);
 });
 
+function healthProfiles(): FullCourtHealthProfileSet {
+  return fullCourtHealthProfileSetSchema.parse({
+    version: FULL_COURT_HEALTH_PROFILE_VERSION,
+    catalogHash: 'a'.repeat(64),
+    evidenceHash: 'b'.repeat(64),
+    cohorts: { 'test-cohort': { observedAppearances: 100, durationCounts: [1, 0, 0, 0] } },
+    players: {},
+  });
+}
+
+test('sends packaged health profiles once and reuses their key', async () => {
+  const fake = new FakeWorker();
+  const profiles = healthProfiles();
+  const runner = createHoopLegacyWorkerRunner({
+    createWorker: () => fake.asWorker(),
+    newRequestId: () => `hoop-legacy-health-${String(fake.posted.length + 1)}`,
+    injuryProfiles: profiles,
+  });
+  const first = runner(request());
+  const firstRequest = hoopLegacyWorkerRequestSchema.parse(fake.posted[0]);
+  expect(firstRequest.healthProfilesKey).toBeDefined();
+  expect(firstRequest.injuryProfiles).toEqual(profiles);
+  fake.emit({
+    schemaVersion: HOOP_LEGACY_WORKER_WIRE_SCHEMA_VERSION,
+    type: 'hoop-legacy-fixture-result',
+    requestId: firstRequest.requestId,
+    facts: facts(),
+  });
+  await first;
+
+  const second = runner(request());
+  const secondRequest = hoopLegacyWorkerRequestSchema.parse(fake.posted[1]);
+  expect(secondRequest.healthProfilesKey).toBe(firstRequest.healthProfilesKey);
+  expect(secondRequest.injuryProfiles).toBeUndefined();
+  fake.emit({
+    schemaVersion: HOOP_LEGACY_WORKER_WIRE_SCHEMA_VERSION,
+    type: 'hoop-legacy-fixture-result',
+    requestId: secondRequest.requestId,
+    facts: facts(),
+  });
+  await second;
+  runner.dispose();
+});
+
 test('rejects a malformed fixture request before it reaches the worker', () => {
   const fake = new FakeWorker();
   const runner = createHoopLegacyWorkerRunner({
@@ -242,8 +301,13 @@ test('turns a worker error message into a rejected simulation', async () => {
 
 test('watches the same game the fast path records and returns its tape', async () => {
   const input = request();
-  const fast = simulateHoopLegacyFixture(input.input, ENGINE_CONTEXT);
-  const recorded = simulateRecordedHoopLegacyFixture(input.input, ENGINE_CONTEXT);
+  const fast = simulateHoopLegacyHealthFixture(input.input, ENGINE_CONTEXT, {
+    dayOffset: input.dayOffset,
+  });
+  const recorded = simulateRecordedHoopLegacyHealthFixture(input.input, ENGINE_CONTEXT, {
+    dayOffset: input.dayOffset,
+  });
+  if (recorded.kind === 'forfeit') throw new Error('Expected a played watched fixture');
   const fastFacts = hoopLegacyGameFactsFromSimulation(input, fast);
   const watchedFacts = hoopLegacyGameFactsFromSimulation(input, recorded);
   const playback = playbackOf(input, recorded);
@@ -315,6 +379,7 @@ test('carries the controlled athlete and team plan through the wire request', ()
     seasonKey: base.seasonKey,
     fixture: base.fixture,
     input: input.input,
+    dayOffset: base.dayOffset,
   };
   const parsed = hoopLegacyWorkerRequestSchema.safeParse(message);
   expect(parsed.success).toBe(true);
@@ -341,7 +406,10 @@ test('carries the controlled athlete and team plan through the wire request', ()
 
 test('rejects watched facts that disagree with the recorded playback', () => {
   const input = request();
-  const recorded = simulateRecordedHoopLegacyFixture(input.input, ENGINE_CONTEXT);
+  const recorded = simulateRecordedHoopLegacyHealthFixture(input.input, ENGINE_CONTEXT, {
+    dayOffset: input.dayOffset,
+  });
+  if (recorded.kind === 'forfeit') throw new Error('Expected a played watched fixture');
   const watchedFacts = hoopLegacyGameFactsFromSimulation(input, recorded);
   const message = {
     schemaVersion: HOOP_LEGACY_WORKER_WIRE_SCHEMA_VERSION,

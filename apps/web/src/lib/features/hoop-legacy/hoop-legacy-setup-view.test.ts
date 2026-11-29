@@ -3,6 +3,7 @@ import {
   franchiseAbbreviation,
   playerExternalIdSchema,
   playerIdSchema,
+  type HoopLegacyOriginStoryId,
   type HoopRushManifest,
 } from '@hoop-rush/data-contracts';
 import { buildManifest } from '@hoop-rush/test-fixtures';
@@ -11,8 +12,11 @@ import HoopLegacyUniverseSetupView from './HoopLegacyUniverseSetupView.svelte';
 import {
   hoopLegacyEraSeasonCount,
   hoopLegacyEraSeasonRange,
+  type HoopLegacyCareerModeId,
+  type HoopLegacyCareerModeView,
   type HoopLegacyEraOptionView,
   type HoopLegacyEraTeamView,
+  type HoopLegacyOriginStoryOptionView,
 } from './hoop-legacy-setup-view.js';
 
 const MANIFEST = buildManifest();
@@ -142,12 +146,70 @@ const ERAS: readonly HoopLegacyEraOptionView[] = [
   },
 ];
 
+const CAREER_MODES: readonly HoopLegacyCareerModeView[] = [
+  {
+    id: 'rise',
+    label: 'The Rise',
+    description: 'The standard rookie path.',
+    classificationLabel: 'Standard league',
+    detail: 'The shared build budget applies.',
+  },
+  {
+    id: 'lab',
+    label: 'The Lab',
+    description: 'Build without a budget.',
+    classificationLabel: 'Custom league',
+    detail: 'No budget limit. Ratings still cap at 90.',
+  },
+  {
+    id: 'origin-stories',
+    label: 'Origin Stories',
+    description: 'Start from a fictional prospect.',
+    classificationLabel: 'Standard league',
+    detail: 'Each story supplies an editable starting build.',
+  },
+];
+
+const STORIES: readonly HoopLegacyOriginStoryOptionView[] = [
+  {
+    id: 'small-guard-big-stage',
+    title: 'Small Guard, Big Stage',
+    circumstances: 'A 5-foot-10 scoring point guard with elite shooting.',
+    classificationLabel: 'Standard league',
+    objectives: [
+      {
+        id: 'small-guard-rotation',
+        label: 'Earn a rotation role',
+        description: 'Try to become a regular rotation guard.',
+      },
+    ],
+  },
+  {
+    id: 'second-look-lockdown-wing',
+    title: 'Second Look Lockdown Wing',
+    circumstances: 'A 6-foot-7 wing who defends several positions.',
+    classificationLabel: 'Standard league',
+    objectives: [
+      {
+        id: 'lockdown-closing-role',
+        label: 'Become a trusted stopper',
+        description: 'Earn late-game defensive minutes.',
+      },
+    ],
+  },
+];
+
 function renderSetup(
   overrides: Partial<{
     selectedEraId: string | null;
     manifest: HoopRushManifest | null;
     busy: boolean;
     error: { message: string; recoverable: boolean } | null;
+    careerModes: readonly HoopLegacyCareerModeView[];
+    selectedCareerMode: HoopLegacyCareerModeId;
+    stories: readonly HoopLegacyOriginStoryOptionView[];
+    selectedStoryId: HoopLegacyOriginStoryId | null;
+    selectedObjectiveIds: readonly string[];
   }> = {},
 ): string {
   return render(HoopLegacyUniverseSetupView, {
@@ -155,9 +217,17 @@ function renderSetup(
       eras: ERAS,
       selectedEraId: overrides.selectedEraId ?? null,
       manifest: overrides.manifest === undefined ? MANIFEST : overrides.manifest,
+      careerModes: overrides.careerModes ?? CAREER_MODES,
+      selectedCareerMode: overrides.selectedCareerMode ?? 'rise',
+      stories: overrides.stories ?? STORIES,
+      selectedStoryId: overrides.selectedStoryId ?? null,
+      selectedObjectiveIds: overrides.selectedObjectiveIds ?? [],
       busy: overrides.busy ?? false,
       error: overrides.error ?? null,
       onSelectEra: () => undefined,
+      onSelectCareerMode: () => undefined,
+      onSelectStory: () => undefined,
+      onToggleObjective: () => undefined,
       onContinue: () => undefined,
       onRetry: () => undefined,
       onBack: () => undefined,
@@ -169,7 +239,7 @@ describe('HoopLegacyUniverseSetupView', () => {
   test('offers the four real starting eras with exact packaged season labels', () => {
     const body = renderSetup();
 
-    expect(body).toContain('Choose your starting era');
+    expect(body).toContain('Set up your universe');
     expect(body).toContain('1990s');
     expect(body).toContain('2000s');
     expect(body).toContain('2010s');
@@ -215,15 +285,16 @@ describe('HoopLegacyUniverseSetupView', () => {
     expect(body).toContain('data-selected="true"');
     expect(body).toContain('checked');
     expect(body).toContain('Selected');
-    expect(body).toContain('1990s universe');
-    expect(body).toContain('Starts 1999-00');
+    expect(body).toContain('The Rise · Standard league');
+    expect(body).toContain('1990s · starts 1999-00');
     expect(continueButton).not.toContain('disabled');
   });
 
   test('requires a selection and keeps the reason visible', () => {
     const body = renderSetup();
 
-    expect(body).toContain('No era selected');
+    expect(body).toContain('The Rise');
+    expect(body).toContain('Pick the season your league begins.');
     expect(body).toContain('Choose an era to continue.');
     const continueButton = body.slice(
       body.lastIndexOf('<button', body.indexOf('Continue to player builder')),
@@ -268,6 +339,58 @@ describe('HoopLegacyUniverseSetupView', () => {
     expect(errorBody).toContain('role="alert"');
     expect(errorBody).toContain('The 2010s roster package is missing.');
     expect(errorBody).toContain('Try again');
+  });
+
+  test('offers Rise as the default path, Lab as a custom league, and Origin Stories', () => {
+    const body = renderSetup({ selectedEraId: '2020s' });
+
+    expect(body).toContain('Career path');
+    expect(body).toContain('The Rise');
+    expect(body).toContain('The Lab');
+    expect(body).toContain('Origin Stories');
+    expect(body).toContain('Standard league');
+    expect(body).toContain('Custom league');
+    expect(body).toContain('No budget limit. Ratings still cap at 90.');
+    expect(body).toContain('The Rise · Standard league');
+    const rise = body.slice(body.indexOf('name="hoop-legacy-career-mode"'));
+    expect(rise).toContain('checked');
+  });
+
+  test('shows origin story circumstances and requires a story before continuing', () => {
+    const body = renderSetup({
+      selectedEraId: '2020s',
+      selectedCareerMode: 'origin-stories',
+    });
+
+    expect(body).toContain('Fictional origin stories');
+    expect(body).toContain('Small Guard, Big Stage');
+    expect(body).toContain('A 5-foot-10 scoring point guard with elite shooting.');
+    expect(body).toContain('Second Look Lockdown Wing');
+    expect(body).toContain('Choose an origin story to continue.');
+    const continueButton = body.slice(
+      body.lastIndexOf('<button', body.indexOf('Continue to player builder')),
+    );
+    expect(continueButton).toContain('disabled');
+  });
+
+  test('shows the selected story and its optional objectives with classification', () => {
+    const body = renderSetup({
+      selectedEraId: '2020s',
+      selectedCareerMode: 'origin-stories',
+      selectedStoryId: 'small-guard-big-stage',
+      selectedObjectiveIds: ['small-guard-rotation'],
+    });
+
+    expect(body).toContain('Origin Stories · Standard league');
+    expect(body).toContain('Modern · starts 2025-26');
+    expect(body).toContain('Small Guard, Big Stage');
+    expect(body).toContain('Earn a rotation role');
+    expect(body).toContain('Try to become a regular rotation guard.');
+    expect(body).toContain('data-selected="true"');
+    const continueButton = body.slice(
+      body.lastIndexOf('<button', body.indexOf('Continue to player builder')),
+    );
+    expect(continueButton).not.toContain('disabled');
   });
 
   test('summarizes season data without inventing labels', () => {

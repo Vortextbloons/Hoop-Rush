@@ -1,10 +1,17 @@
 import type {
+  FullCourtHealthProfileSet,
   HoopLegacyAppliedApproach,
   HoopLegacyCareerCommandReceipt,
   HoopLegacyDraftFacts,
   HoopLegacyFixtureCommitInput,
   HoopLegacyFixtureCommitReceipt,
+  HoopLegacyFreeAgentSigningCommand,
+  HoopLegacyFreeAgentSigningCommitInput,
+  HoopLegacyFreeAgentSigningReceipt,
   HoopLegacyGameFacts,
+  HoopLegacyOffseasonCommand,
+  HoopLegacyOffseasonCommitInput,
+  HoopLegacyOffseasonReceipt,
   HoopLegacyPlayoffBatchCommitInput,
   HoopLegacyPlayoffBatchReceipt,
   HoopLegacyPlayoffGameFacts,
@@ -14,8 +21,10 @@ import type {
   HoopLegacySeasonBatchCommitInput,
   HoopLegacySeasonBatchReceipt,
   HoopLegacySeasonCheckpoint,
+  HoopLegacySeasonEdition,
   HoopLegacySeasonSummary,
   HoopLegacyScheduledFixture,
+  HoopLegacyTeamHealthMap,
   HoopLegacyStartCareerCommand,
   HoopLegacyStartCareerCommitInput,
   HoopLegacyStartCareerReceipt,
@@ -56,8 +65,11 @@ export interface HoopLegacyFixtureCommitResult {
 
 /** A committed career command, used to replay the original request safely. */
 export interface HoopLegacyCareerCommandLookup {
-  readonly kind: 'start-career' | 'undrafted-signing';
-  readonly command: HoopLegacyStartCareerCommand | HoopLegacyUndraftedSigningCommand;
+  readonly kind: 'start-career' | 'undrafted-signing' | 'free-agent-signing';
+  readonly command:
+    | HoopLegacyStartCareerCommand
+    | HoopLegacyUndraftedSigningCommand
+    | HoopLegacyFreeAgentSigningCommand;
   readonly receipt: HoopLegacyCareerCommandReceipt;
 }
 
@@ -69,6 +81,11 @@ export interface HoopLegacyStartCareerCommitResult {
 export interface HoopLegacyUndraftedSigningCommitResult {
   readonly status: 'committed' | 'replayed';
   readonly receipt: HoopLegacyUndraftedSigningReceipt;
+}
+
+export interface HoopLegacyFreeAgentSigningCommitResult {
+  readonly status: 'committed' | 'replayed';
+  readonly receipt: HoopLegacyFreeAgentSigningReceipt;
 }
 
 /**
@@ -84,6 +101,9 @@ export interface HoopLegacyCareerRepositoryPort extends HoopLegacyUniverseReposi
   commitUndraftedSigning(
     input: HoopLegacyUndraftedSigningCommitInput,
   ): Promise<HoopLegacyUndraftedSigningCommitResult>;
+  commitFreeAgentSigning(
+    input: HoopLegacyFreeAgentSigningCommitInput,
+  ): Promise<HoopLegacyFreeAgentSigningCommitResult>;
 }
 
 export interface HoopLegacySeasonCommandLookup {
@@ -111,6 +131,17 @@ export interface HoopLegacyPlayoffBatchCommitResult {
   readonly receipt: HoopLegacyPlayoffBatchReceipt;
 }
 
+export interface HoopLegacyOffseasonCommitResult {
+  readonly status: 'committed' | 'replayed';
+  readonly receipt: HoopLegacyOffseasonReceipt;
+}
+
+export interface HoopLegacyOffseasonCommandLookup {
+  readonly kind: 'offseason';
+  readonly command: HoopLegacyOffseasonCommand;
+  readonly receipt: HoopLegacyOffseasonReceipt;
+}
+
 export interface HoopLegacyPlayoffPregameChoiceCommitResult {
   readonly status: 'committed' | 'replayed';
   readonly receipt: HoopLegacyPregameChoiceReceipt;
@@ -136,9 +167,18 @@ export interface HoopLegacySeasonRepositoryPort extends HoopLegacyCareerReposito
     universeId: string,
     offset?: number,
     limit?: number,
+    seasonKey?: string,
   ): Promise<HoopLegacyGameFacts[]>;
-  listPlayoffGames(universeId: string): Promise<HoopLegacyPlayoffGameFacts[]>;
+  listPlayoffGames(universeId: string, seasonKey?: string): Promise<HoopLegacyPlayoffGameFacts[]>;
   getSeasonSummary(universeId: string, seasonKey: string): Promise<HoopLegacySeasonSummary | null>;
+  getOffseasonCommand(commandId: string): Promise<HoopLegacyOffseasonCommandLookup | null>;
+  commitOffseason(input: HoopLegacyOffseasonCommitInput): Promise<HoopLegacyOffseasonCommitResult>;
+  getSeasonEdition(universeId: string, seasonKey: string): Promise<HoopLegacySeasonEdition | null>;
+  listSeasonEditions(
+    universeId: string,
+    offset?: number,
+    limit?: number,
+  ): Promise<HoopLegacySeasonEdition[]>;
 }
 
 /**
@@ -147,7 +187,21 @@ export interface HoopLegacySeasonRepositoryPort extends HoopLegacyCareerReposito
  * live career overlay into engine inputs before handing this across the
  * boundary.
  */
-export interface HoopLegacyFixtureSimulationRequest {
+export interface HoopLegacyFixtureHealthOptions {
+  /** Absolute league day for this fixture. */
+  readonly dayOffset: number;
+  /** Prior bounded team health, keyed by franchise. */
+  readonly health?: HoopLegacyTeamHealthMap;
+  /** Absolute future fixture days for each side, strictly after `dayOffset`. */
+  readonly futureGameDays?: {
+    readonly home?: readonly number[];
+    readonly away?: readonly number[];
+  };
+  /** Packaged injury profiles. Absent disables new injury draws. */
+  readonly injuryProfiles?: FullCourtHealthProfileSet;
+}
+
+export interface HoopLegacyFixtureSimulationRequest extends HoopLegacyFixtureHealthOptions {
   readonly seasonKey: SeasonKey;
   readonly fixture: HoopLegacyScheduledFixture;
   readonly input: HoopLegacyFixtureInput;
@@ -157,7 +211,7 @@ export type HoopLegacyFixtureSimulator = (
   request: HoopLegacyFixtureSimulationRequest,
 ) => Promise<HoopLegacyGameFacts>;
 
-export interface HoopLegacyPlayoffFixtureSimulationRequest {
+export interface HoopLegacyPlayoffFixtureSimulationRequest extends HoopLegacyFixtureHealthOptions {
   readonly universeId: string;
   readonly seasonDigest: string;
   readonly universe: HoopLegacyUniverse;
@@ -165,6 +219,8 @@ export interface HoopLegacyPlayoffFixtureSimulationRequest {
   readonly plan: HoopLegacyPlayoffFixture;
   readonly fixture: HoopLegacyScheduledFixture;
   readonly input: HoopLegacyFixtureInput;
+  /** Zero-based index of this game through the whole postseason. */
+  readonly playoffGameIndex: number;
   readonly approach?: 'scoring-load' | 'creation-load' | 'defensive-assignment' | null;
 }
 
@@ -182,6 +238,9 @@ export interface HoopLegacySeasonBatchSimulationRequest {
   readonly seasonDigest: string;
   readonly universe: HoopLegacyUniverse;
   readonly fixtures: readonly HoopLegacySeasonBatchFixtureRequest[];
+  /** Health as of the committed cursor; the worker folds each fixture into it. */
+  readonly health?: HoopLegacyTeamHealthMap;
+  readonly injuryProfiles?: FullCourtHealthProfileSet;
 }
 
 export interface HoopLegacySeasonBatchFixtureRequest {
@@ -215,5 +274,6 @@ export interface HoopLegacySeasonDependencies {
   readonly repository: HoopLegacySeasonRepositoryPort;
   readonly simulateSeasonBatch: HoopLegacySeasonBatchSimulator;
   readonly simulatePlayoffFixture: HoopLegacyPlayoffFixtureSimulator;
+  readonly injuryProfiles?: FullCourtHealthProfileSet;
   readonly nowIso?: () => string;
 }

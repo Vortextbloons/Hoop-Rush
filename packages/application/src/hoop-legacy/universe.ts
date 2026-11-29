@@ -54,7 +54,9 @@ export function hoopLegacyNextFixture(
 }
 
 export function hoopLegacyUniverseFixtures(
-  universe: Pick<HoopLegacyUniverse, 'seed' | 'pinnedRoster'>,
+  universe: Pick<HoopLegacyUniverse, 'seed' | 'pinnedRoster'> & {
+    readonly seasonKey?: string;
+  },
 ): HoopLegacyScheduledFixture[] {
   const field = hoopLegacyLeagueFieldOf(universe.pinnedRoster);
   validateHoopLegacyLeagueField(field);
@@ -70,7 +72,15 @@ export function hoopLegacyUniverseFixtures(
   }
   return schedule.games.map((game, scheduleOrder) =>
     hoopLegacyScheduledFixtureSchema.parse({
-      fixtureId: game.gameId,
+      /**
+       * Season-scoped fixture keys keep a later season's game from reusing an
+       * earlier season's stored box. Without the scope, every season's slot 0
+       * would share one key.
+       */
+      fixtureId:
+        universe.seasonKey === undefined
+          ? game.gameId
+          : idSchema.parse(`${game.gameId}-${universe.seasonKey}`),
       scheduleOrder,
       homeFranchiseId: game.homeTeamId,
       awayFranchiseId: game.awayTeamId,
@@ -134,6 +144,7 @@ export async function createHoopLegacyUniverse(
     universeId: parsed.universeId,
     universeKind: parsed.universeKind,
     seasonKey: roster.source.seasonKey,
+    seasonNumber: 1,
     source: {
       provider: roster.source.provider,
       seasonKey: roster.source.seasonKey,
@@ -150,7 +161,11 @@ export async function createHoopLegacyUniverse(
     nextFixtureIndex: 0,
     pinnedRoster: roster,
     pinnedProfile: profile,
-    fixtures: hoopLegacyUniverseFixtures({ seed: parsed.seed, pinnedRoster: roster }),
+    fixtures: hoopLegacyUniverseFixtures({
+      seed: parsed.seed,
+      pinnedRoster: roster,
+      seasonKey: roster.source.seasonKey,
+    }),
     createdAtIso: parsed.createdAtIso,
   });
   const created = await dependencies.repository.create(universe);

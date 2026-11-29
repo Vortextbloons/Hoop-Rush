@@ -30,6 +30,10 @@ const PHYSICAL_TRADEOFF_LIMIT = 8;
 export type HoopLegacyRatingKey = keyof SimulationRatings;
 export type HoopLegacyTendencyKey = keyof SimulationTendencies;
 
+export type HoopLegacyBuildMode = 'rise' | 'lab' | 'origin-stories';
+export type HoopLegacyBuildRules =
+  { readonly mode: 'rise' } | { readonly mode: 'lab' } | { readonly mode: 'origin-stories' };
+
 export interface HoopLegacyCreationCostStep {
   /** Highest rating point charged at this step, inclusive. */
   readonly upTo: number;
@@ -150,13 +154,10 @@ export interface HoopLegacyBuildAdvisory {
   readonly message: string;
 }
 
-export interface HoopLegacyBuildPreview {
+interface HoopLegacyBuildPreviewFields {
   readonly valid: boolean;
   readonly issues: readonly HoopLegacyBuildIssue[];
-  readonly budget: number;
   readonly spent: number;
-  /** Budget left; negative values are possible only on an invalid preview. */
-  readonly remaining: number;
   /** Effective overall after body trade-offs, matching the created player. */
   readonly overall: number;
   readonly archetype: Archetype;
@@ -184,6 +185,19 @@ export interface HoopLegacyBuildPreview {
   /** Non-blocking size guidance; confirmation depends on `issues` only. */
   readonly advisories: readonly HoopLegacyBuildAdvisory[];
   readonly tendencies: SimulationTendencies;
+}
+
+export interface HoopLegacyBuildPreview extends HoopLegacyBuildPreviewFields {
+  readonly budgetPolicy: 'standard';
+  readonly budget: number;
+  /** Budget left; negative values are possible only on an invalid preview. */
+  readonly remaining: number;
+}
+
+export interface HoopLegacyUnrestrictedBuildPreview extends HoopLegacyBuildPreviewFields {
+  readonly budgetPolicy: 'unrestricted';
+  readonly budget: null;
+  readonly remaining: null;
 }
 
 export class HoopLegacyBuildError extends Error {
@@ -617,7 +631,26 @@ function previewPlayer(
   };
 }
 
-export function previewHoopLegacyBuild(input: HoopLegacyBuildInput): HoopLegacyBuildPreview {
+export function previewHoopLegacyBuild(
+  input: HoopLegacyBuildInput,
+  rules: HoopLegacyBuildRules & { readonly mode: 'lab' },
+): HoopLegacyUnrestrictedBuildPreview;
+export function previewHoopLegacyBuild(
+  input: HoopLegacyBuildInput,
+  rules: HoopLegacyBuildRules & { readonly mode: 'rise' | 'origin-stories' },
+): HoopLegacyBuildPreview;
+export function previewHoopLegacyBuild(
+  input: HoopLegacyBuildInput,
+  rules: HoopLegacyBuildRules,
+): HoopLegacyBuildPreview | HoopLegacyUnrestrictedBuildPreview;
+export function previewHoopLegacyBuild(
+  input: HoopLegacyBuildInput,
+  rules?: HoopLegacyBuildRules & { readonly mode: 'rise' | 'origin-stories' },
+): HoopLegacyBuildPreview;
+export function previewHoopLegacyBuild(
+  input: HoopLegacyBuildInput,
+  buildRules: HoopLegacyBuildRules = { mode: 'rise' },
+): HoopLegacyBuildPreview | HoopLegacyUnrestrictedBuildPreview {
   const rules = HOOP_LEGACY_CREATION_RULES;
   const issues: HoopLegacyBuildIssue[] = [];
   const playablePositions = [...new Set(input.positions)];
@@ -713,7 +746,7 @@ export function previewHoopLegacyBuild(input: HoopLegacyBuildInput): HoopLegacyB
       });
     }
   }
-  if (spent > rules.budget) {
+  if (buildRules.mode !== 'lab' && spent > rules.budget) {
     issues.push({
       code: 'budget-exceeded',
       field: 'budget',
@@ -805,12 +838,10 @@ export function previewHoopLegacyBuild(input: HoopLegacyBuildInput): HoopLegacyB
     modelHeight,
     modelWeight,
   );
-  return {
+  const preview = {
     valid: issues.length === 0,
     issues,
-    budget: rules.budget,
     spent,
-    remaining: rules.budget - spent,
     overall: hoopLegacyOverallOf(effectiveRatings, normalizedPositions),
     archetype: classifyArchetype(player),
     positions: normalizedPositions,
@@ -831,10 +862,37 @@ export function previewHoopLegacyBuild(input: HoopLegacyBuildInput): HoopLegacyB
     advisories,
     tendencies,
   };
+  return buildRules.mode === 'lab'
+    ? { ...preview, budgetPolicy: 'unrestricted', budget: null, remaining: null }
+    : {
+        ...preview,
+        budgetPolicy: 'standard',
+        budget: rules.budget,
+        remaining: rules.budget - spent,
+      };
 }
 
-export function assertHoopLegacyBuild(input: HoopLegacyBuildInput): HoopLegacyBuildPreview {
-  const preview = previewHoopLegacyBuild(input);
+export function assertHoopLegacyBuild(
+  input: HoopLegacyBuildInput,
+  rules: HoopLegacyBuildRules & { readonly mode: 'lab' },
+): HoopLegacyUnrestrictedBuildPreview;
+export function assertHoopLegacyBuild(
+  input: HoopLegacyBuildInput,
+  rules: HoopLegacyBuildRules & { readonly mode: 'rise' | 'origin-stories' },
+): HoopLegacyBuildPreview;
+export function assertHoopLegacyBuild(
+  input: HoopLegacyBuildInput,
+  rules: HoopLegacyBuildRules,
+): HoopLegacyBuildPreview | HoopLegacyUnrestrictedBuildPreview;
+export function assertHoopLegacyBuild(
+  input: HoopLegacyBuildInput,
+  rules?: HoopLegacyBuildRules & { readonly mode: 'rise' | 'origin-stories' },
+): HoopLegacyBuildPreview;
+export function assertHoopLegacyBuild(
+  input: HoopLegacyBuildInput,
+  rules: HoopLegacyBuildRules = { mode: 'rise' },
+): HoopLegacyBuildPreview | HoopLegacyUnrestrictedBuildPreview {
+  const preview = previewHoopLegacyBuild(input, rules);
   if (!preview.valid) throw new HoopLegacyBuildError(preview.issues);
   return preview;
 }
@@ -926,8 +984,9 @@ export function createHoopLegacyProspect(input: {
   readonly seed: Seed;
   readonly ordinal?: number;
   readonly portraitId?: PortraitId;
+  readonly buildRules?: HoopLegacyBuildRules;
 }): HoopLegacyProspect {
-  const preview = assertHoopLegacyBuild(input.build);
+  const preview = assertHoopLegacyBuild(input.build, input.buildRules ?? { mode: 'rise' });
   const ordinal = input.ordinal ?? 0;
   const playerId = input.build.playerId ?? hoopLegacyProspectPlayerId(input.seed, ordinal);
   return assembleProspect({

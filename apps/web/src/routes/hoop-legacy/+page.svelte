@@ -3,19 +3,20 @@
   import ServiceErrorPanel from '#lib/components/ServiceErrorPanel.svelte';
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
   import PageShell from '#lib/components/ui/PageShell.svelte';
+  import HoopLegacyCareerView from '#lib/features/hoop-legacy/HoopLegacyCareerView.svelte';
   import HoopLegacyDraftView from '#lib/features/hoop-legacy/HoopLegacyDraftView.svelte';
-  import HoopLegacyFoundationView from '#lib/features/hoop-legacy/HoopLegacyFoundationView.svelte';
+  import HoopLegacyLibraryView from '#lib/features/hoop-legacy/HoopLegacyLibraryView.svelte';
   import HoopLegacyRookieBuilderView from '#lib/features/hoop-legacy/HoopLegacyRookieBuilderView.svelte';
+  import HoopLegacySaveBar from '#lib/features/hoop-legacy/HoopLegacySaveBar.svelte';
   import HoopLegacyUniverseSetupView from '#lib/features/hoop-legacy/HoopLegacyUniverseSetupView.svelte';
-  import { HoopLegacyController } from '#lib/features/hoop-legacy/hoop-legacy-controller.svelte.js';
-  import type { HoopLegacyFoundationState } from '#lib/features/hoop-legacy/hoop-legacy-view.js';
+  import { HoopLegacyLibraryController } from '#lib/features/hoop-legacy/hoop-legacy-library-controller.svelte.js';
   import { openService } from '#lib/service-state.js';
 
-  let controller = $state.raw<HoopLegacyController | null>(null);
+  let controller = $state.raw<HoopLegacyLibraryController | null>(null);
   let startupError = $state<string | null>(null);
 
   onMount(() => {
-    const opened = openService(() => new HoopLegacyController());
+    const opened = openService(() => new HoopLegacyLibraryController());
     if (!opened.ok) {
       startupError = opened.error;
       return;
@@ -26,54 +27,59 @@
     return () => instance.dispose();
   });
 
-  const view = $derived(controller?.view ?? null);
-  const setup = $derived(controller?.setupView ?? null);
-  const builder = $derived(controller?.builderView ?? null);
-  const draft = $derived(controller?.draftView ?? null);
-  const foundation = $derived(view !== null && isFoundationState(view) ? view : null);
-
-  function isFoundationState(state: NonNullable<typeof view>): state is HoopLegacyFoundationState {
-    return (
-      state.phase === 'loading' ||
-      state.phase === 'ready' ||
-      state.phase === 'simulating' ||
-      state.phase === 'saved' ||
-      state.phase === 'error'
-    );
-  }
+  const phase = $derived(controller?.phase ?? 'loading');
+  const library = $derived(controller?.libraryView ?? null);
+  const journey = $derived(controller?.journey ?? null);
+  const journeyView = $derived(journey?.view ?? null);
+  const saveBar = $derived(controller?.saveBarView ?? null);
+  const setup = $derived(journey?.setupView ?? null);
+  const builder = $derived(journey?.builderView ?? null);
+  const draft = $derived(journey?.draftView ?? null);
+  const career = $derived(journey?.careerView ?? null);
 </script>
 
 <svelte:head>
-  <title>Hoop Legacy · Hoop Rush</title>
+  <title>Hoop Legacy — Hoop Rush</title>
 </svelte:head>
 
 {#if startupError !== null}
   <PageShell as="section" width="sm" padding="xl">
     <ServiceErrorPanel title="Hoop Legacy could not start" message={startupError} homeLink />
   </PageShell>
-{:else if controller !== null && view !== null}
-  {#if view.phase === 'setup' && setup !== null}
+{:else if controller === null || phase === 'loading'}
+  <PageShell as="section" width="lg" padding="xl">
+    <LoadingState title="Opening Hoop Legacy" message="Checking this device for your universes." />
+  </PageShell>
+{:else if phase === 'library' && library !== null}
+  <HoopLegacyLibraryView {...library} />
+{:else if journey !== null && journeyView !== null}
+  {#if saveBar !== null}
+    <HoopLegacySaveBar {...saveBar} />
+  {/if}
+
+  {#if journeyView.phase === 'setup' && setup !== null}
     <HoopLegacyUniverseSetupView {...setup} />
-  {:else if view.phase === 'builder' && builder !== null}
+  {:else if journeyView.phase === 'builder' && builder !== null}
     <HoopLegacyRookieBuilderView {...builder} />
-  {:else if view.phase === 'draft' && draft !== null}
+  {:else if journeyView.phase === 'draft' && draft !== null}
     <HoopLegacyDraftView {...draft} />
-  {:else if foundation !== null}
-    <HoopLegacyFoundationView
-      state={foundation}
-      manifest={controller.manifest}
-      onSimulate={() => void controller?.simulate()}
-      onReloadUniverse={() => void controller?.load()}
-      onAbandonRun={() => void controller?.abandonRun()}
-      onRetry={() => void controller?.retry()}
-    />
+  {:else if journeyView.phase === 'career' && career !== null}
+    <HoopLegacyCareerView {...career} />
+  {:else if journeyView.phase === 'error'}
+    <PageShell as="section" width="sm" padding="xl">
+      <ServiceErrorPanel
+        title="Hoop Legacy could not open this save"
+        message={journeyView.message}
+        homeLink
+      />
+    </PageShell>
   {:else}
     <PageShell as="section" width="lg" padding="xl">
-      <LoadingState title="Opening Hoop Legacy" message="Loading the next saved checkpoint." />
+      <LoadingState title="Opening your save" message="Loading the next saved checkpoint." />
     </PageShell>
   {/if}
 {:else}
   <PageShell as="section" width="lg" padding="xl">
-    <LoadingState title="Opening Hoop Legacy" message="Checking this device for your universe." />
+    <LoadingState title="Opening Hoop Legacy" message="Checking this device for your universes." />
   </PageShell>
 {/if}

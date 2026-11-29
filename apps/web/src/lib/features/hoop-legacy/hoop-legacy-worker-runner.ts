@@ -1,4 +1,8 @@
-import type { HoopLegacyPlayoffGameFacts, HoopLegacyUniverse } from '@hoop-rush/data-contracts';
+import type {
+  FullCourtHealthProfileSet,
+  HoopLegacyPlayoffGameFacts,
+  HoopLegacyUniverse,
+} from '@hoop-rush/data-contracts';
 import type {
   HoopLegacyFixtureSimulationRequest,
   HoopLegacyFixtureSimulator,
@@ -10,6 +14,7 @@ import { newRequestId } from '#lib/ids.js';
 import { StreamingWorkerRunner } from '#lib/workers/streaming-worker.js';
 import {
   HOOP_LEGACY_WORKER_WIRE_SCHEMA_VERSION,
+  hoopLegacyHealthProfilesKey,
   hoopLegacyWorkerMessageSchema,
   hoopLegacyWorkerRequestSchema,
   type HoopLegacyFixturePlayback,
@@ -22,6 +27,8 @@ export type { HoopLegacyFixturePlayback };
 export interface HoopLegacyWorkerRunnerOptions {
   createWorker?: () => Worker;
   newRequestId?: () => string;
+  /** Packaged injury profiles; sent once per worker and reused by its cache. */
+  injuryProfiles?: FullCourtHealthProfileSet;
 }
 
 /** The durable facts plus the transient tape a watched fixture replays. */
@@ -76,6 +83,23 @@ export function createHoopLegacyWorkerRunner(
   const nextRequestId = options.newRequestId ?? (() => newRequestId('hoop-legacy'));
   const busy = 'a hoop legacy fixture is already running';
   let hydrated: HydratedSeason | null = null;
+  let hydratedProfilesKey: string | null = null;
+
+  function healthProfilesOf(profiles: FullCourtHealthProfileSet | undefined): {
+    readonly injuryProfiles?: FullCourtHealthProfileSet;
+    readonly healthProfilesKey?: string;
+  } {
+    const resolved = profiles ?? options.injuryProfiles;
+    if (resolved === undefined) return {};
+    const key = hoopLegacyHealthProfilesKey(resolved);
+    if (hydratedProfilesKey === key) return { healthProfilesKey: key };
+    return { injuryProfiles: resolved, healthProfilesKey: key };
+  }
+
+  function markHealthProfiles(profiles: FullCourtHealthProfileSet | undefined): void {
+    const resolved = profiles ?? options.injuryProfiles;
+    if (resolved !== undefined) hydratedProfilesKey = hoopLegacyHealthProfilesKey(resolved);
+  }
 
   function requestOf(
     type: HoopLegacyWorkerRequest['type'],
@@ -88,6 +112,10 @@ export function createHoopLegacyWorkerRunner(
       seasonKey: input.seasonKey,
       fixture: input.fixture,
       input: input.input,
+      dayOffset: input.dayOffset,
+      ...(input.health === undefined ? {} : { health: input.health }),
+      ...(input.futureGameDays === undefined ? {} : { futureGameDays: input.futureGameDays }),
+      ...healthProfilesOf(input.injuryProfiles),
     });
   }
 
@@ -127,14 +155,20 @@ export function createHoopLegacyWorkerRunner(
   const simulateFixture: HoopLegacyFixtureSimulator = (input) =>
     run(requestOf('hoop-legacy-simulate-fixture', input), (message) =>
       message.type === 'hoop-legacy-fixture-result' ? message.facts : null,
-    );
+    ).then((facts) => {
+      markHealthProfiles(input.injuryProfiles);
+      return facts;
+    });
 
   const simulateWatchedFixture: HoopLegacyWatchedFixtureSimulator = (input) =>
     run(requestOf('hoop-legacy-simulate-watched-fixture', input), (message) =>
       message.type === 'hoop-legacy-watched-fixture-result'
         ? { facts: message.facts, playback: message.playback }
         : null,
-    );
+    ).then((result) => {
+      markHealthProfiles(input.injuryProfiles);
+      return result;
+    });
 
   const simulateSeasonBatch: HoopLegacySeasonBatchSimulator = (input) => {
     const universe = includeUniverse(input.universeId, input.seasonDigest, input.universe);
@@ -149,6 +183,8 @@ export function createHoopLegacyWorkerRunner(
         fixture: entry.fixture,
         ...(entry.approach === undefined ? {} : { approach: entry.approach }),
       })),
+      ...(input.health === undefined ? {} : { health: input.health }),
+      ...healthProfilesOf(input.injuryProfiles),
     });
     return run(request, (message) => {
       if (message.type !== 'hoop-legacy-season-batch-result') return null;
@@ -158,6 +194,7 @@ export function createHoopLegacyWorkerRunner(
       return message.results;
     }).then((results) => {
       hydrate(input.universeId, input.seasonDigest);
+      markHealthProfiles(input.injuryProfiles);
       return results;
     });
   };
@@ -176,6 +213,11 @@ export function createHoopLegacyWorkerRunner(
       ...(universe === undefined ? {} : { universe }),
       plan: input.plan,
       ...(input.approach === undefined ? {} : { approach: input.approach }),
+      playoffGameIndex: input.playoffGameIndex,
+      dayOffset: input.dayOffset,
+      ...(input.futureGameDays === undefined ? {} : { futureGameDays: input.futureGameDays }),
+      ...(input.health === undefined ? {} : { health: input.health }),
+      ...healthProfilesOf(input.injuryProfiles),
     });
   }
 
@@ -184,6 +226,7 @@ export function createHoopLegacyWorkerRunner(
       message.type === 'hoop-legacy-playoff-fixture-result' ? message.facts : null,
     ).then((facts) => {
       hydrate(input.universeId, input.seasonDigest);
+      markHealthProfiles(input.injuryProfiles);
       return facts;
     });
 
@@ -194,6 +237,7 @@ export function createHoopLegacyWorkerRunner(
         : null,
     ).then((result) => {
       hydrate(input.universeId, input.seasonDigest);
+      markHealthProfiles(input.injuryProfiles);
       return result;
     });
 
@@ -204,6 +248,7 @@ export function createHoopLegacyWorkerRunner(
     simulateWatchedPlayoffFixture,
     dispose: () => {
       hydrated = null;
+      hydratedProfilesKey = null;
       transport.dispose('the hoop legacy worker runner was disposed');
     },
   });

@@ -103,8 +103,10 @@ import type {
   StoredHoopLegacyGameFact,
   StoredHoopLegacyPlayoffGame,
   StoredHoopLegacySeason,
+  StoredHoopLegacySeasonEdition,
   StoredHoopLegacySeasonSummary,
   StoredHoopLegacyUniverse,
+  StoredHoopLegacyUniverseLibrary,
 } from '../schemas/hoop-legacy-record.ts';
 import { getParsedRecord, listCompletedHistory } from './support.ts';
 import { DexieProfileRepository } from './profile.ts';
@@ -213,11 +215,26 @@ export const HOOP_RUSH_DATABASE_STORES_V27: Record<string, string> = {
 };
 
 /** Version 28 adds the Hoop Legacy season cursor, postseason, and recaps. */
-export const HOOP_RUSH_DATABASE_STORES: Record<string, string> = {
+export const HOOP_RUSH_DATABASE_STORES_V28: Record<string, string> = {
   ...HOOP_RUSH_DATABASE_STORES_V27,
   hoopLegacySeasons: 'universeId',
   hoopLegacyPlayoffGames: '[universeId+gameId], universeId',
   hoopLegacySeasonSummaries: '[universeId+seasonKey], universeId',
+};
+
+/** Version 29 adds season-scoped game keys and completed-season editions. */
+export const HOOP_RUSH_DATABASE_STORES_V29: Record<string, string> = {
+  ...HOOP_RUSH_DATABASE_STORES_V28,
+  hoopLegacyGameFacts:
+    '[universeId+fixtureId], universeId, [universeId+seasonKey+scheduleOrder], [universeId+scheduleOrder]',
+  hoopLegacyPlayoffGames: '[universeId+gameId], universeId, [universeId+seasonKey]',
+  hoopLegacySeasonEditions: '[universeId+seasonKey], universeId',
+};
+
+/** Version 30 adds local universe names, archive state, and backup import metadata. */
+export const HOOP_RUSH_DATABASE_STORES: Record<string, string> = {
+  ...HOOP_RUSH_DATABASE_STORES_V29,
+  hoopLegacyUniverseLibrary: 'universeId, updatedAtIso',
 };
 
 const GAME_MODE_SAVE_TABLES = [
@@ -358,6 +375,8 @@ export class HoopRushDatabase extends Dexie {
   hoopLegacySeasons!: EntityTable<StoredHoopLegacySeason, 'universeId'>;
   hoopLegacyPlayoffGames!: Table<StoredHoopLegacyPlayoffGame, [string, string]>;
   hoopLegacySeasonSummaries!: Table<StoredHoopLegacySeasonSummary, [string, string]>;
+  hoopLegacySeasonEditions!: Table<StoredHoopLegacySeasonEdition, [string, string]>;
+  hoopLegacyUniverseLibrary!: EntityTable<StoredHoopLegacyUniverseLibrary, 'universeId'>;
   constructor(name = HOOP_RUSH_DATABASE_NAME) {
     super(name);
     // Versions below 15 are unsupported and reset. Version 15 keeps that reset
@@ -373,7 +392,29 @@ export class HoopRushDatabase extends Dexie {
       .upgrade((transaction) => clearStores(transaction, GAME_MODE_SAVE_TABLES));
     this.version(26).stores(HOOP_RUSH_DATABASE_STORES_V26);
     this.version(27).stores(HOOP_RUSH_DATABASE_STORES_V27);
-    this.version(28).stores(HOOP_RUSH_DATABASE_STORES);
+    this.version(28).stores(HOOP_RUSH_DATABASE_STORES_V28);
+    this.version(29)
+      .stores(HOOP_RUSH_DATABASE_STORES_V29)
+      .upgrade((transaction) => {
+        const facts = transaction.table('hoopLegacyGameFacts');
+        const playoffGames = transaction.table('hoopLegacyPlayoffGames');
+        const backfill = async (): Promise<void> => {
+          await facts.toCollection().modify((row: unknown) => {
+            const candidate = row as { seasonKey?: unknown; facts?: { seasonKey?: unknown } };
+            if (candidate.seasonKey === undefined) {
+              candidate.seasonKey = candidate.facts?.seasonKey;
+            }
+          });
+          await playoffGames.toCollection().modify((row: unknown) => {
+            const candidate = row as { seasonKey?: unknown; facts?: { seasonKey?: unknown } };
+            if (candidate.seasonKey === undefined) {
+              candidate.seasonKey = candidate.facts?.seasonKey;
+            }
+          });
+        };
+        return backfill();
+      });
+    this.version(30).stores(HOOP_RUSH_DATABASE_STORES);
   }
 }
 function individualPlayerLines(

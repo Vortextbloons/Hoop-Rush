@@ -14,12 +14,15 @@
   import HoopLegacyScoutingPanel from './HoopLegacyScoutingPanel.svelte';
   import {
     HOOP_LEGACY_BUILDER_STAGES,
+    hoopLegacyAssessmentAdjustmentLabel,
     hoopLegacyBlockingIssues,
     hoopLegacyBuilderStage,
+    hoopLegacyDraftRangeLabel,
     hoopLegacyIssueForField,
     hoopLegacyNextBuilderStage,
     hoopLegacyPreviousBuilderStage,
     hoopLegacyStageIndex,
+    type HoopLegacyAssessmentReadView,
     type HoopLegacyBuilderViewProps,
     type HoopLegacyMeasurementInputView,
   } from './hoop-legacy-builder-view.js';
@@ -35,6 +38,8 @@
     ratingGroups,
     scouting,
     validation,
+    assessment = null,
+    entry = null,
     tradeoff = null,
     busy = false,
     busyLabel = 'Saving your prospect…',
@@ -48,6 +53,8 @@
     onMeasurementChange,
     onRatingChange,
     onPortraitSelect,
+    onWorkoutFocusChange,
+    onInterviewRoleChange,
     onResetStage,
     onResetBuild,
     onComplete,
@@ -70,9 +77,23 @@
       return `${String(blockingIssues.length)} ${blockingIssues.length === 1 ? 'item needs' : 'items need'} attention before you continue.`;
     }
     if (stage === 'game') {
-      return `${String(budget.remaining)} of ${String(budget.total)} build points remaining.`;
+      return budget.unlimited
+        ? `${String(budget.spent)} build points spent. No budget limit in The Lab.`
+        : `${String(budget.remaining)} of ${String(budget.total)} build points remaining.`;
     }
-    if (stage === 'future') return 'Your draft estimates are set. Enter the draft when ready.';
+    if (stage === 'future') {
+      if (assessment !== null) {
+        if (assessment.status === 'pending') return 'Reading the workout and interview…';
+        if (assessment.status === 'unavailable') {
+          return 'Enter the draft when ready; assessment results are unavailable.';
+        }
+        if (assessment.status === 'idle') {
+          return 'Choose a workout focus and an interview role, then enter the draft.';
+        }
+        return 'Assessment estimates are in. Enter the draft when ready.';
+      }
+      return 'Your draft estimates are set. Enter the draft when ready.';
+    }
     return stageView.summary;
   });
   const actionDescription = $derived(
@@ -81,9 +102,44 @@
       : 'hl-builder-action-note',
   );
   const budgetProgress = $derived(
-    budget.total <= 0
+    budget.total === null || budget.total <= 0
       ? '0%'
       : `${String(Math.min(100, Math.max(0, (budget.spent / budget.total) * 100)))}%`,
+  );
+  const assessmentStatusLabel = $derived(
+    assessment === null
+      ? ''
+      : (assessment.statusLabel ??
+          (assessment.status === 'idle'
+            ? 'Not run'
+            : assessment.status === 'pending'
+              ? 'Running'
+              : assessment.status === 'complete'
+                ? 'Complete'
+                : 'Unavailable')),
+  );
+  const assessmentStatusTone = $derived.by((): 'neutral' | 'accent' | 'positive' | 'negative' => {
+    if (assessment === null) return 'neutral';
+    if (assessment.status === 'complete') return 'positive';
+    if (assessment.status === 'pending') return 'accent';
+    if (assessment.status === 'unavailable') return 'negative';
+    return 'neutral';
+  });
+  const assessmentLocked = $derived(
+    busy ||
+      assessment?.status === 'pending' ||
+      onWorkoutFocusChange === undefined ||
+      onInterviewRoleChange === undefined,
+  );
+  const assessmentReads = $derived(
+    assessment === null
+      ? []
+      : [
+          assessment.workout == null ? null : { key: 'workout', read: assessment.workout },
+          assessment.interview == null ? null : { key: 'interview', read: assessment.interview },
+        ].filter(
+          (entry): entry is { key: string; read: HoopLegacyAssessmentReadView } => entry !== null,
+        ),
   );
 
   function run(action: (() => void | Promise<void>) | undefined): void {
@@ -106,9 +162,14 @@
 </script>
 
 <div class="hl-world hl-builder-world" aria-busy={busy ? 'true' : undefined}>
-  <PageShell as="section" width="full" padding="lg" aria-label="The Rise rookie builder">
+  <PageShell
+    as="section"
+    width="full"
+    padding="lg"
+    aria-label={`Hoop Legacy ${entry?.modeLabel ?? 'The Rise'} rookie builder`}
+  >
     <PageHeader
-      eyebrow="Hoop Legacy · The Rise"
+      eyebrow={`Hoop Legacy · ${entry?.modeLabel ?? 'The Rise'}`}
       title="Build your prospect"
       description="Four decisions take an unknown name to draft night. Every change is graded by live scouting."
     >
@@ -118,6 +179,44 @@
         {/if}
       {/snippet}
     </PageHeader>
+
+    {#if entry}
+      <section class="hl-entry" aria-label="Career entry path">
+        <div class="hl-entry-head">
+          <span class="hl-entry-mode">{entry.modeLabel}</span>
+          <span
+            class="hl-entry-classification"
+            data-classification={entry.classificationLabel === 'Custom league'
+              ? 'custom'
+              : 'standard'}
+          >
+            {entry.classificationLabel}
+          </span>
+          <span class="hl-entry-budget">{entry.budgetLabel}</span>
+        </div>
+        <p class="hl-entry-summary">{entry.summary}</p>
+        {#if entry.story}
+          <div class="hl-entry-story">
+            <h2>{entry.story.title}</h2>
+            <p>{entry.story.circumstances}</p>
+            {#if entry.story.objectives.length > 0}
+              <ul aria-label="Your objectives">
+                {#each entry.story.objectives as objective (objective.id)}
+                  <li>
+                    <strong>{objective.label}</strong>
+                    {#if objective.note}
+                      <span>{objective.note}</span>
+                    {/if}
+                  </li>
+                {/each}
+              </ul>
+            {:else}
+              <p class="hl-entry-objectives-empty">No optional objectives selected.</p>
+            {/if}
+          </div>
+        {/if}
+      </section>
+    {/if}
 
     <nav class="hl-stepper" aria-label="Builder stages">
       <ol>
@@ -347,7 +446,11 @@
             <div class="hl-budget" aria-label="Attribute budget">
               <div class="hl-budget-metric hl-budget-metric--primary">
                 <span>Remaining budget</span>
-                <strong>{budget.remaining} <small>/ {budget.total} pts</small></strong>
+                {#if budget.unlimited}
+                  <strong>No limit <small>Lab build</small></strong>
+                {:else}
+                  <strong>{budget.remaining} <small>/ {budget.total} pts</small></strong>
+                {/if}
               </div>
               <div class="hl-budget-metric">
                 <span>Total spent</span>
@@ -361,9 +464,11 @@
                 <span>Base range</span>
                 <strong>{budget.ratingRange.min}–{budget.ratingRange.max}</strong>
               </div>
-              <div class="hl-budget-bar" aria-hidden="true">
-                <span style:width={budgetProgress}></span>
-              </div>
+              {#if !budget.unlimited}
+                <div class="hl-budget-bar" aria-hidden="true">
+                  <span style:width={budgetProgress}></span>
+                </div>
+              {/if}
             </div>
             <p class="hl-budget-note">{budget.note}</p>
 
@@ -414,34 +519,212 @@
               <span class="hl-kicker">Step {stageIndex + 1} of 4 · {stageView.summary}</span>
               <h2 id="hl-stage-future-title">{stageView.label}</h2>
               <p>
-                Your build is on the board. Draft range and potential are estimates; team needs and
-                the order decide the rest.
+                {#if assessment}
+                  Pick the workout teams will grade and the role you want to make your case for.
+                  Then take your updated range and team fit into the draft.
+                {:else}
+                  Your build is on the board. Draft range and potential are estimates; team needs
+                  and the order decide the rest.
+                {/if}
               </p>
             </div>
 
-            <ol class="hl-draft-steps">
-              <li>
-                <span class="hl-draft-step-number">01</span>
-                <div>
-                  <h3>Scouts finalize the range</h3>
-                  <p>Potential and draft projection stay labelled as estimates.</p>
+            {#if assessment}
+              <section
+                class="hl-assessment"
+                aria-labelledby="hl-stage-assessment-title"
+                aria-busy={assessment.status === 'pending' ? 'true' : undefined}
+              >
+                <header class="hl-assessment-head">
+                  <div>
+                    <span class="hl-kicker">Pre-draft assessment</span>
+                    <h3 id="hl-stage-assessment-title">Combine, workout, and interview</h3>
+                  </div>
+                  <Badge tone={assessmentStatusTone}>{assessmentStatusLabel}</Badge>
+                </header>
+
+                <p class="hl-assessment-intro">
+                  Your choices change how teams read the same build. They do not change your
+                  ratings, and every projection here is an estimate.
+                </p>
+
+                {#if assessment.status === 'pending'}
+                  <p class="hl-assessment-status" role="status">
+                    {assessment.message ?? 'Running the combine, workout, and interview…'}
+                  </p>
+                {:else if assessment.status === 'unavailable'}
+                  <Alert tone="warning" title="Assessment unavailable">
+                    {assessment.message ?? 'The workout and interview results could not be read.'}
+                  </Alert>
+                {:else if assessment.message}
+                  <p class="hl-assessment-status">{assessment.message}</p>
+                {/if}
+
+                <div class="hl-assessment-choices">
+                  <fieldset class="hl-fieldset hl-assessment-fieldset">
+                    <legend class="hl-fieldset-title">Workout focus</legend>
+                    <div class="hl-assessment-options">
+                      {#each assessment.workoutFocus.options as option (option.id)}
+                        <button
+                          type="button"
+                          class="hl-assessment-option"
+                          aria-pressed={option.id === assessment.workoutFocus.selected}
+                          disabled={assessmentLocked}
+                          onclick={() => onWorkoutFocusChange?.(option.id)}
+                        >
+                          <span class="hl-assessment-option-label">{option.label}</span>
+                          {#if option.note}
+                            <span class="hl-assessment-option-note">{option.note}</span>
+                          {/if}
+                        </button>
+                      {/each}
+                    </div>
+                  </fieldset>
+
+                  <fieldset class="hl-fieldset hl-assessment-fieldset">
+                    <legend class="hl-fieldset-title">Interview role</legend>
+                    <div class="hl-assessment-options">
+                      {#each assessment.interviewRole.options as option (option.id)}
+                        <button
+                          type="button"
+                          class="hl-assessment-option"
+                          aria-pressed={option.id === assessment.interviewRole.selected}
+                          disabled={assessmentLocked}
+                          onclick={() => onInterviewRoleChange?.(option.id)}
+                        >
+                          <span class="hl-assessment-option-label">{option.label}</span>
+                          {#if option.note}
+                            <span class="hl-assessment-option-note">{option.note}</span>
+                          {/if}
+                        </button>
+                      {/each}
+                    </div>
+                  </fieldset>
                 </div>
-              </li>
-              <li>
-                <span class="hl-draft-step-number">02</span>
-                <div>
-                  <h3>The commissioner calls the picks</h3>
-                  <p>Your frame, ratings, and scouting report go on the board.</p>
-                </div>
-              </li>
-              <li>
-                <span class="hl-draft-step-number">03</span>
-                <div>
-                  <h3>Sign if your name waits</h3>
-                  <p>Undrafted players can still sign and earn a role.</p>
-                </div>
-              </li>
-            </ol>
+
+                {#if assessmentReads.length > 0}
+                  <div class="hl-assessment-reads">
+                    {#each assessmentReads as entry (entry.key)}
+                      {@const read = entry.read}
+                      <article class="hl-assessment-read" aria-label={read.label}>
+                        <div class="hl-assessment-read-head">
+                          <span class="hl-kicker">{read.label}</span>
+                          <span class="hl-assessment-estimate">Estimate</span>
+                        </div>
+                        <strong class="hl-assessment-read-value">{read.valueLabel}</strong>
+                        {#if read.note}
+                          <p class="hl-assessment-read-note">{read.note}</p>
+                        {/if}
+                        {#if read.metrics.length > 0}
+                          <dl class="hl-assessment-metrics">
+                            {#each read.metrics as metric (metric.id)}
+                              <div>
+                                <dt>{metric.label}</dt>
+                                <dd>{metric.valueLabel}</dd>
+                              </div>
+                            {/each}
+                          </dl>
+                        {/if}
+                      </article>
+                    {/each}
+                  </div>
+                {/if}
+
+                {#if assessment.scouting}
+                  <div class="hl-assessment-update">
+                    <div class="hl-assessment-update-copy">
+                      <span class="hl-kicker">Scouting update · Estimate</span>
+                      <p>
+                        {assessment.scouting.label ??
+                          'How the assessment moved the league-wide read.'}
+                      </p>
+                      {#if assessment.scouting.note}
+                        <p class="hl-assessment-update-note">{assessment.scouting.note}</p>
+                      {/if}
+                    </div>
+                    <div class="hl-assessment-adjustment">
+                      <strong
+                        >{hoopLegacyAssessmentAdjustmentLabel(
+                          assessment.scouting.scoutingAdjustment,
+                        )}</strong
+                      >
+                      <span>board points</span>
+                    </div>
+                    {#if assessment.scouting.draftRange}
+                      <div class="hl-assessment-projection">
+                        <span class="hl-scout-range-label">Updated projection</span>
+                        <strong>{hoopLegacyDraftRangeLabel(assessment.scouting.draftRange)}</strong>
+                        <span class="hl-assessment-estimate">Estimate</span>
+                      </div>
+                    {/if}
+                  </div>
+                {/if}
+
+                {#if assessment.teamFits && assessment.teamFits.length > 0}
+                  <section class="hl-assessment-fits" aria-labelledby="hl-assessment-fits-title">
+                    <header class="hl-assessment-fits-head">
+                      <h4 id="hl-assessment-fits-title">Team fit</h4>
+                      <span class="hl-assessment-estimate">Estimate</span>
+                    </header>
+                    <ul>
+                      {#each assessment.teamFits as fit (fit.franchiseId)}
+                        <li>
+                          <span class="hl-team-fit-name">
+                            {fit.teamLabel}
+                            {#if fit.abbreviation}
+                              <span class="hl-team-fit-abbreviation">{fit.abbreviation}</span>
+                            {/if}
+                          </span>
+                          <span class="hl-team-fit-stats">
+                            <span>Need <strong>{fit.roleNeed}</strong></span>
+                            <span>Fit <strong>{fit.roleFit}</strong></span>
+                            <span
+                              >Board
+                              <strong
+                                >{hoopLegacyAssessmentAdjustmentLabel(fit.draftAdjustment)}</strong
+                              ></span
+                            >
+                          </span>
+                        </li>
+                      {/each}
+                    </ul>
+                  </section>
+                {/if}
+
+                {#if assessment.updatedLabel}
+                  <p class="hl-assessment-updated">{assessment.updatedLabel}</p>
+                {/if}
+              </section>
+
+              <p class="hl-draft-reminder">
+                Draft night still follows team needs, readiness, and the order. Your range and team
+                fit are estimates, not a promise.
+              </p>
+            {:else}
+              <ol class="hl-draft-steps">
+                <li>
+                  <span class="hl-draft-step-number">01</span>
+                  <div>
+                    <h3>Scouts finalize the range</h3>
+                    <p>Potential and draft projection stay labelled as estimates.</p>
+                  </div>
+                </li>
+                <li>
+                  <span class="hl-draft-step-number">02</span>
+                  <div>
+                    <h3>The commissioner calls the picks</h3>
+                    <p>Your frame, ratings, and scouting report go on the board.</p>
+                  </div>
+                </li>
+                <li>
+                  <span class="hl-draft-step-number">03</span>
+                  <div>
+                    <h3>Sign if your name waits</h3>
+                    <p>Undrafted players can still sign and earn a role.</p>
+                  </div>
+                </li>
+              </ol>
+            {/if}
 
             <div class="hl-future-summary">
               <div>
@@ -507,6 +790,7 @@
               portraitId={portrait.id}
               size="fill"
               class="hl-athlete-photo"
+              enhance
               fallbackInitials={portrait.initials || '—'}
             />
           {:else}
@@ -613,6 +897,117 @@
     letter-spacing: 0.11em;
     line-height: 1.4;
     text-transform: uppercase;
+  }
+
+  .hl-entry {
+    display: grid;
+    gap: 0.45rem;
+    margin-top: 1.15rem;
+    padding: 0.9rem 1rem;
+    border: 1px solid var(--hl-line-strong);
+    border-radius: 0.85rem;
+    background:
+      linear-gradient(150deg, color-mix(in srgb, var(--hl-gold) 5%, transparent), transparent 50%),
+      color-mix(in srgb, var(--hl-panel) 92%, var(--hl-navy));
+  }
+
+  .hl-entry-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .hl-entry-mode {
+    color: var(--hl-paper);
+    font-family: var(--font-display);
+    font-size: 1.05rem;
+    font-weight: 900;
+    letter-spacing: 0.03em;
+    line-height: 1;
+    text-transform: uppercase;
+  }
+
+  .hl-entry-classification,
+  .hl-entry-budget {
+    padding: 0.16rem 0.45rem;
+    border: 1px solid color-mix(in srgb, var(--hl-focus) 45%, var(--hl-line));
+    border-radius: 999px;
+    color: var(--hl-focus);
+    font-family: var(--font-mono);
+    font-size: 0.52rem;
+    letter-spacing: 0.05em;
+    line-height: 1.3;
+    text-transform: uppercase;
+  }
+
+  .hl-entry-classification[data-classification='custom'] {
+    border-color: color-mix(in srgb, var(--hl-gold) 55%, var(--hl-line));
+    color: var(--hl-gold);
+  }
+
+  .hl-entry-budget {
+    border-color: var(--hl-line-strong);
+    color: var(--hl-muted);
+  }
+
+  .hl-entry-summary {
+    max-width: 78ch;
+    margin: 0;
+    color: var(--hl-muted);
+    font-size: 0.74rem;
+    line-height: 1.5;
+  }
+
+  .hl-entry-story {
+    display: grid;
+    gap: 0.25rem;
+    padding-top: 0.55rem;
+    border-top: 1px solid var(--hl-line);
+  }
+
+  .hl-entry-story h2 {
+    margin: 0;
+    color: var(--hl-paper);
+    font-family: var(--font-display);
+    font-size: 1.05rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    line-height: 1.05;
+    text-transform: uppercase;
+  }
+
+  .hl-entry-story p {
+    margin: 0;
+    color: var(--hl-muted);
+    font-size: 0.7rem;
+    line-height: 1.5;
+  }
+
+  .hl-entry-story ul {
+    display: grid;
+    gap: 0.2rem;
+    margin: 0.35rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .hl-entry-story li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.5rem;
+    color: var(--hl-muted);
+    font-size: 0.68rem;
+    line-height: 1.4;
+  }
+
+  .hl-entry-story strong {
+    color: var(--hl-gold);
+    font-weight: 600;
+  }
+
+  .hl-entry-objectives-empty {
+    font-style: italic;
   }
 
   .hl-stepper {
@@ -1269,6 +1664,378 @@
     margin-top: 0.85rem;
   }
 
+  .hl-assessment {
+    display: grid;
+    gap: 0.85rem;
+    margin-top: 1.15rem;
+    padding: 0.9rem;
+    border: 1px solid var(--hl-line-strong);
+    border-radius: 0.75rem;
+    background: color-mix(in srgb, var(--hl-navy) 30%, transparent);
+  }
+
+  .hl-assessment-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding-bottom: 0.7rem;
+    border-bottom: 1px solid var(--hl-line);
+  }
+
+  .hl-assessment-head h3 {
+    margin: 0.12rem 0 0;
+    color: var(--hl-paper);
+    font-family: var(--font-display);
+    font-size: 1.2rem;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+    line-height: 1.05;
+    text-transform: uppercase;
+  }
+
+  .hl-assessment-intro {
+    margin: 0;
+    color: var(--hl-muted);
+    font-size: 0.72rem;
+    line-height: 1.5;
+  }
+
+  .hl-assessment-status {
+    margin: 0;
+    padding: 0.55rem 0.65rem;
+    border: 1px solid color-mix(in srgb, var(--hl-focus) 30%, var(--hl-line));
+    border-radius: 0.55rem;
+    background: color-mix(in srgb, var(--hl-blue) 10%, transparent);
+    color: var(--hl-paper);
+    font-size: 0.72rem;
+    line-height: 1.45;
+  }
+
+  .hl-assessment-choices {
+    display: grid;
+    gap: 0.85rem;
+  }
+
+  .hl-assessment-fieldset {
+    margin-top: 0;
+  }
+
+  .hl-assessment-options {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.4rem;
+    margin-top: 0.5rem;
+  }
+
+  .hl-assessment-option {
+    display: grid;
+    min-height: 3.1rem;
+    align-content: center;
+    gap: 0.15rem;
+    padding: 0.5rem 0.55rem;
+    border: 1px solid var(--hl-line-strong);
+    border-radius: 0.55rem;
+    background: color-mix(in srgb, var(--hl-navy) 45%, transparent);
+    color: var(--hl-paper);
+    cursor: pointer;
+    outline: none;
+    text-align: left;
+    transition:
+      border-color 150ms ease,
+      background-color 150ms ease;
+  }
+
+  .hl-assessment-option:hover:not(:disabled) {
+    border-color: var(--hl-focus);
+  }
+
+  .hl-assessment-option:focus-visible {
+    outline: 3px solid var(--hl-focus);
+    outline-offset: 2px;
+  }
+
+  .hl-assessment-option[aria-pressed='true'] {
+    border-color: var(--hl-gold);
+    background: color-mix(in srgb, var(--hl-gold) 12%, transparent);
+  }
+
+  .hl-assessment-option:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  .hl-assessment-option-label {
+    font-family: var(--font-display);
+    font-size: 0.82rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    line-height: 1.15;
+    text-transform: uppercase;
+  }
+
+  .hl-assessment-option-note {
+    color: var(--hl-muted);
+    font-size: 0.56rem;
+    line-height: 1.3;
+  }
+
+  .hl-assessment-estimate {
+    color: var(--hl-muted);
+    font-family: var(--font-mono);
+    font-size: 0.5rem;
+    letter-spacing: 0.08em;
+    line-height: 1.3;
+    text-transform: uppercase;
+  }
+
+  .hl-assessment-reads {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+
+  .hl-assessment-read {
+    display: grid;
+    gap: 0.25rem;
+    align-content: start;
+    padding: 0.7rem;
+    border: 1px solid var(--hl-line);
+    border-radius: 0.6rem;
+    background: color-mix(in srgb, var(--hl-panel) 82%, var(--hl-navy));
+  }
+
+  .hl-assessment-read-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .hl-assessment-read-value {
+    color: var(--hl-gold);
+    font-family: var(--font-display);
+    font-size: 1.9rem;
+    font-weight: 900;
+    letter-spacing: 0.01em;
+    line-height: 0.9;
+  }
+
+  .hl-assessment-read-note {
+    margin: 0;
+    color: var(--hl-muted);
+    font-size: 0.64rem;
+    line-height: 1.4;
+  }
+
+  .hl-assessment-metrics {
+    display: grid;
+    gap: 0.22rem;
+    margin: 0.2rem 0 0;
+    padding-top: 0.4rem;
+    border-top: 1px solid var(--hl-line);
+  }
+
+  .hl-assessment-metrics > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.4rem;
+  }
+
+  .hl-assessment-metrics dt {
+    color: var(--hl-muted);
+    font-family: var(--font-mono);
+    font-size: 0.55rem;
+    letter-spacing: 0.04em;
+    line-height: 1.35;
+    text-transform: uppercase;
+  }
+
+  .hl-assessment-metrics dd {
+    margin: 0;
+    color: var(--hl-paper);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hl-assessment-update {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.7rem;
+    border: 1px solid color-mix(in srgb, var(--hl-gold) 30%, var(--hl-line));
+    border-radius: 0.6rem;
+    background: color-mix(in srgb, var(--hl-gold) 5%, transparent);
+  }
+
+  .hl-assessment-update-copy p {
+    margin: 0.15rem 0 0;
+    color: var(--hl-paper);
+    font-size: 0.72rem;
+    line-height: 1.45;
+  }
+
+  .hl-assessment-update-copy .hl-assessment-update-note {
+    color: var(--hl-muted);
+    font-size: 0.64rem;
+  }
+
+  .hl-assessment-adjustment {
+    display: grid;
+    justify-items: center;
+    padding: 0.35rem 0.55rem;
+    border: 1px solid var(--hl-line-strong);
+    border-radius: 0.5rem;
+    background: color-mix(in srgb, var(--hl-navy) 55%, transparent);
+  }
+
+  .hl-assessment-adjustment strong {
+    color: var(--hl-gold);
+    font-family: var(--font-display);
+    font-size: 1.35rem;
+    font-weight: 900;
+    line-height: 1;
+  }
+
+  .hl-assessment-adjustment span {
+    color: var(--hl-muted);
+    font-family: var(--font-mono);
+    font-size: 0.5rem;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+    text-transform: uppercase;
+  }
+
+  .hl-assessment-projection {
+    display: flex;
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 0.6rem;
+    padding-top: 0.55rem;
+    border-top: 1px solid var(--hl-line);
+  }
+
+  .hl-scout-range-label {
+    color: var(--hl-muted);
+    font-size: 0.62rem;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+
+  .hl-assessment-projection strong {
+    color: var(--hl-gold);
+    font-family: var(--font-display);
+    font-size: 1.1rem;
+    font-weight: 900;
+    line-height: 1.1;
+    text-transform: uppercase;
+  }
+
+  .hl-assessment-fits {
+    display: grid;
+    gap: 0.45rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--hl-line);
+  }
+
+  .hl-assessment-fits-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .hl-assessment-fits h4 {
+    margin: 0;
+    color: var(--hl-paper);
+    font-family: var(--font-display);
+    font-size: 0.9rem;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    line-height: 1.2;
+    text-transform: uppercase;
+  }
+
+  .hl-assessment-fits ul {
+    display: grid;
+    gap: 0.3rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .hl-assessment-fits li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 0.6rem;
+    padding: 0.45rem 0.55rem;
+    border: 1px solid var(--hl-line);
+    border-radius: 0.5rem;
+    background: color-mix(in srgb, var(--hl-navy) 26%, transparent);
+  }
+
+  .hl-team-fit-name {
+    min-width: 0;
+    color: var(--hl-paper);
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+
+  .hl-team-fit-abbreviation {
+    margin-left: 0.3rem;
+    color: var(--hl-focus);
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
+    font-weight: 400;
+    letter-spacing: 0.04em;
+  }
+
+  .hl-team-fit-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.6rem;
+    color: var(--hl-muted);
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
+    letter-spacing: 0.02em;
+    line-height: 1.35;
+    text-transform: uppercase;
+  }
+
+  .hl-team-fit-stats strong {
+    color: var(--hl-paper);
+    font-size: 0.62rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hl-assessment-updated {
+    margin: 0;
+    color: var(--hl-muted);
+    font-size: 0.6rem;
+    line-height: 1.4;
+  }
+
+  .hl-draft-reminder {
+    margin: 1rem 0 0;
+    padding: 0.6rem 0.7rem;
+    border: 1px solid color-mix(in srgb, var(--hl-gold) 35%, var(--hl-line));
+    border-radius: 0.55rem;
+    background: color-mix(in srgb, var(--hl-gold) 6%, transparent);
+    color: var(--hl-muted);
+    font-size: 0.72rem;
+    line-height: 1.5;
+  }
+
   .hl-draft-steps {
     display: grid;
     gap: 0.55rem;
@@ -1543,6 +2310,10 @@
       padding-bottom: calc(9rem + env(safe-area-inset-bottom));
     }
 
+    .hl-entry {
+      padding: 0.8rem;
+    }
+
     .hl-stepper {
       padding: 0.3rem;
     }
@@ -1585,6 +2356,27 @@
 
     .hl-budget {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .hl-assessment {
+      padding: 0.75rem;
+    }
+
+    .hl-assessment-options {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .hl-assessment-reads,
+    .hl-assessment-update {
+      grid-template-columns: 1fr;
+    }
+
+    .hl-assessment-adjustment {
+      grid-auto-flow: column;
+      align-items: baseline;
+      justify-items: start;
+      justify-self: start;
+      gap: 0.35rem;
     }
 
     .hl-future-summary {
@@ -1647,9 +2439,16 @@
     }
   }
 
+  @media (max-width: 380px) {
+    .hl-assessment-options {
+      grid-template-columns: 1fr;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .hl-step,
-    .hl-position {
+    .hl-position,
+    .hl-assessment-option {
       transition: none;
     }
   }

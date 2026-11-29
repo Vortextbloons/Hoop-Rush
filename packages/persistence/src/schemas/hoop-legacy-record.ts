@@ -5,21 +5,32 @@ import {
   hoopLegacyDraftFactsSchema,
   hoopLegacyFixtureCommitInputSchema,
   hoopLegacyFixtureCommitReceiptSchema,
+  hoopLegacyFreeAgentSigningCommandSchema,
+  hoopLegacyFreeAgentSigningReceiptSchema,
   hoopLegacyGameFactsSchema,
+  hoopLegacyOffseasonCommandSchema,
+  hoopLegacyOffseasonReceiptSchema,
   hoopLegacyPlayoffBatchCommitInputSchema,
+  hoopLegacyPlayoffBatchCommandSchema,
   hoopLegacyPlayoffBatchReceiptSchema,
   hoopLegacyPlayoffGameFactsSchema,
+  hoopLegacyPregameChoiceCommandSchema,
   hoopLegacyPregameChoiceCommitInputSchema,
   hoopLegacyPregameChoiceReceiptSchema,
   hoopLegacyPlayoffPregameChoiceCommitInputSchema,
+  hoopLegacyCommitDigest,
+  hoopLegacyCommitDigestSchema,
   hoopLegacySeasonBatchCommitInputSchema,
+  hoopLegacySeasonBatchCommandSchema,
   hoopLegacySeasonBatchReceiptSchema,
   hoopLegacySeasonCheckpointSchema,
+  hoopLegacySeasonEditionSchema,
   hoopLegacySeasonSummarySchema,
   hoopLegacyStartCareerCommandSchema,
   hoopLegacyStartCareerReceiptSchema,
   hoopLegacyUndraftedSigningCommandSchema,
   hoopLegacyUndraftedSigningReceiptSchema,
+  hoopLegacyUniverseLibraryMetadataSchema,
   hoopLegacyUniverseSchema,
   idSchema,
   seasonKeySchema,
@@ -41,13 +52,17 @@ export const hoopLegacyGameFactRecordSchema = z
   .object({
     saveSchemaVersion: z.literal(HOOP_LEGACY_SAVE_SCHEMA_VERSION),
     universeId: idSchema,
+    seasonKey: seasonKeySchema,
     fixtureId: idSchema,
     scheduleOrder: z.number().int().nonnegative(),
     facts: hoopLegacyGameFactsSchema,
   })
   .strict()
   .refine(
-    (row) => row.fixtureId === row.facts.fixtureId && row.scheduleOrder === row.facts.scheduleOrder,
+    (row) =>
+      row.fixtureId === row.facts.fixtureId &&
+      row.scheduleOrder === row.facts.scheduleOrder &&
+      row.seasonKey === row.facts.seasonKey,
     { message: 'Hoop Legacy game facts differ from their storage key' },
   );
 export type StoredHoopLegacyGameFact = z.infer<typeof hoopLegacyGameFactRecordSchema>;
@@ -81,14 +96,33 @@ export const hoopLegacyPlayoffGameRecordSchema = z
   .object({
     saveSchemaVersion: z.literal(HOOP_LEGACY_SAVE_SCHEMA_VERSION),
     universeId: idSchema,
+    seasonKey: seasonKeySchema,
     gameId: idSchema,
     facts: hoopLegacyPlayoffGameFactsSchema,
   })
   .strict()
-  .refine((row) => row.gameId === row.facts.gameId, {
+  .refine((row) => row.gameId === row.facts.gameId && row.seasonKey === row.facts.seasonKey, {
     message: 'Hoop Legacy playoff facts differ from their key',
   });
 export type StoredHoopLegacyPlayoffGame = z.infer<typeof hoopLegacyPlayoffGameRecordSchema>;
+
+export const hoopLegacySeasonEditionRecordSchema = z
+  .object({
+    saveSchemaVersion: z.literal(HOOP_LEGACY_SAVE_SCHEMA_VERSION),
+    universeId: idSchema,
+    seasonKey: seasonKeySchema,
+    editionId: idSchema,
+    edition: hoopLegacySeasonEditionSchema,
+  })
+  .strict()
+  .refine(
+    (row) =>
+      row.editionId === row.edition.editionId &&
+      row.universeId === row.edition.universeId &&
+      row.seasonKey === row.edition.seasonKey,
+    { message: 'Hoop Legacy season edition differs from its key' },
+  );
+export type StoredHoopLegacySeasonEdition = z.infer<typeof hoopLegacySeasonEditionRecordSchema>;
 
 export const hoopLegacySeasonSummaryRecordSchema = z
   .object({
@@ -138,7 +172,30 @@ export const hoopLegacyUndraftedSigningCommandRowSchema = hoopLegacyCommandIdent
   })
   .strict();
 
+export const hoopLegacyFreeAgentSigningCommandRowSchema = hoopLegacyCommandIdentitySchema
+  .extend({
+    kind: z.literal('free-agent-signing'),
+    input: hoopLegacyFreeAgentSigningCommandSchema,
+    receipt: hoopLegacyFreeAgentSigningReceiptSchema,
+  })
+  .strict();
+
+/**
+ * Season command rows keep the original typed command and a digest of the
+ * commit input. The commit's universe, facts, and checkpoint already live in
+ * their own tables; storing them again in the receipt log multiplied a save by
+ * its command count.
+ */
 export const hoopLegacySeasonBatchCommandRowSchema = hoopLegacyCommandIdentitySchema
+  .extend({
+    kind: z.literal('season-batch'),
+    input: hoopLegacySeasonBatchCommandSchema,
+    payloadDigest: hoopLegacyCommitDigestSchema,
+    receipt: hoopLegacySeasonBatchReceiptSchema,
+  })
+  .strict();
+
+const hoopLegacySeasonBatchLegacyCommandRowSchema = hoopLegacyCommandIdentitySchema
   .extend({
     kind: z.literal('season-batch'),
     input: hoopLegacySeasonBatchCommitInputSchema,
@@ -146,15 +203,24 @@ export const hoopLegacySeasonBatchCommandRowSchema = hoopLegacyCommandIdentitySc
   })
   .strict();
 
-const hoopLegacyPregameChoiceInputSchema = z.union([
+export const hoopLegacyPregameChoiceCommandRowSchema = hoopLegacyCommandIdentitySchema
+  .extend({
+    kind: z.literal('pregame-choice'),
+    input: hoopLegacyPregameChoiceCommandSchema,
+    payloadDigest: hoopLegacyCommitDigestSchema,
+    receipt: hoopLegacyPregameChoiceReceiptSchema,
+  })
+  .strict();
+
+const hoopLegacyPregameChoiceLegacyInputSchema = z.union([
   hoopLegacyPregameChoiceCommitInputSchema,
   hoopLegacyPlayoffPregameChoiceCommitInputSchema,
 ]);
 
-export const hoopLegacyPregameChoiceCommandRowSchema = hoopLegacyCommandIdentitySchema
+const hoopLegacyPregameChoiceLegacyCommandRowSchema = hoopLegacyCommandIdentitySchema
   .extend({
     kind: z.literal('pregame-choice'),
-    input: hoopLegacyPregameChoiceInputSchema,
+    input: hoopLegacyPregameChoiceLegacyInputSchema,
     receipt: hoopLegacyPregameChoiceReceiptSchema,
   })
   .strict();
@@ -162,32 +228,80 @@ export const hoopLegacyPregameChoiceCommandRowSchema = hoopLegacyCommandIdentity
 export const hoopLegacyPlayoffBatchCommandRowSchema = hoopLegacyCommandIdentitySchema
   .extend({
     kind: z.literal('playoff-batch'),
+    input: hoopLegacyPlayoffBatchCommandSchema,
+    payloadDigest: hoopLegacyCommitDigestSchema,
+    receipt: hoopLegacyPlayoffBatchReceiptSchema,
+  })
+  .strict();
+
+const hoopLegacyPlayoffBatchLegacyCommandRowSchema = hoopLegacyCommandIdentitySchema
+  .extend({
+    kind: z.literal('playoff-batch'),
     input: hoopLegacyPlayoffBatchCommitInputSchema,
     receipt: hoopLegacyPlayoffBatchReceiptSchema,
   })
   .strict();
 
-export const hoopLegacyCommandRowSchema = z
+export const hoopLegacyOffseasonCommandRowSchema = hoopLegacyCommandIdentitySchema
+  .extend({
+    kind: z.literal('offseason'),
+    input: hoopLegacyOffseasonCommandSchema,
+    receipt: hoopLegacyOffseasonReceiptSchema,
+  })
+  .strict();
+
+const hoopLegacyCommandRowCompactSchema = z.discriminatedUnion('kind', [
+  hoopLegacyFixtureCommandRowSchema,
+  hoopLegacyStartCareerCommandRowSchema,
+  hoopLegacyUndraftedSigningCommandRowSchema,
+  hoopLegacyFreeAgentSigningCommandRowSchema,
+  hoopLegacySeasonBatchCommandRowSchema,
+  hoopLegacyPregameChoiceCommandRowSchema,
+  hoopLegacyPlayoffBatchCommandRowSchema,
+  hoopLegacyOffseasonCommandRowSchema,
+]);
+
+/**
+ * Current-version rows written before the compact command log stored a full
+ * commit input for the season commands. They stay readable (and are normalized
+ * on read without rewriting the row) because the save schema version is
+ * unchanged.
+ */
+const hoopLegacyCommandRowLegacySchema = z
   .discriminatedUnion('kind', [
-    hoopLegacyFixtureCommandRowSchema,
-    hoopLegacyStartCareerCommandRowSchema,
-    hoopLegacyUndraftedSigningCommandRowSchema,
-    hoopLegacySeasonBatchCommandRowSchema,
-    hoopLegacyPregameChoiceCommandRowSchema,
-    hoopLegacyPlayoffBatchCommandRowSchema,
+    hoopLegacySeasonBatchLegacyCommandRowSchema,
+    hoopLegacyPregameChoiceLegacyCommandRowSchema,
+    hoopLegacyPlayoffBatchLegacyCommandRowSchema,
   ])
+  .transform((row) => {
+    switch (row.kind) {
+      case 'season-batch':
+        return {
+          ...row,
+          input: row.input.command,
+          payloadDigest: hoopLegacyCommitDigest(row.input),
+        };
+      case 'pregame-choice':
+        return {
+          ...row,
+          input: row.input.command,
+          payloadDigest: hoopLegacyCommitDigest(row.input),
+        };
+      case 'playoff-batch':
+        return {
+          ...row,
+          input: row.input.command,
+          payloadDigest: hoopLegacyCommitDigest(row.input),
+        };
+    }
+  });
+
+export const hoopLegacyCommandRowSchema = z
+  .union([hoopLegacyCommandRowCompactSchema, hoopLegacyCommandRowLegacySchema])
   .superRefine((row, context) => {
-    const commandId =
-      row.kind === 'season-batch' || row.kind === 'pregame-choice' || row.kind === 'playoff-batch'
-        ? row.input.command.commandId
-        : row.input.commandId;
-    const universeId =
-      row.kind === 'season-batch' || row.kind === 'pregame-choice' || row.kind === 'playoff-batch'
-        ? row.input.command.universeId
-        : row.input.universeId;
     if (
-      commandId !== row.commandId ||
-      universeId !== row.universeId ||
+      row.input.commandId !== row.commandId ||
+      row.input.universeId !== row.universeId ||
       row.receipt.commandId !== row.commandId ||
       row.receipt.universeId !== row.universeId
     ) {
@@ -217,6 +331,9 @@ export type StoredHoopLegacyStartCareerCommandRow = z.infer<
 export type StoredHoopLegacyUndraftedSigningCommandRow = z.infer<
   typeof hoopLegacyUndraftedSigningCommandRowSchema
 >;
+export type StoredHoopLegacyFreeAgentSigningCommandRow = z.infer<
+  typeof hoopLegacyFreeAgentSigningCommandRowSchema
+>;
 export type StoredHoopLegacySeasonBatchCommandRow = z.infer<
   typeof hoopLegacySeasonBatchCommandRowSchema
 >;
@@ -226,3 +343,14 @@ export type StoredHoopLegacyPregameChoiceCommandRow = z.infer<
 export type StoredHoopLegacyPlayoffBatchCommandRow = z.infer<
   typeof hoopLegacyPlayoffBatchCommandRowSchema
 >;
+export type StoredHoopLegacyOffseasonCommandRow = z.infer<
+  typeof hoopLegacyOffseasonCommandRowSchema
+>;
+
+export const hoopLegacyUniverseLibraryRecordSchema = z
+  .object({
+    saveSchemaVersion: z.literal(HOOP_LEGACY_SAVE_SCHEMA_VERSION),
+    ...hoopLegacyUniverseLibraryMetadataSchema.shape,
+  })
+  .strict();
+export type StoredHoopLegacyUniverseLibrary = z.infer<typeof hoopLegacyUniverseLibraryRecordSchema>;

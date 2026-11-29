@@ -1,5 +1,5 @@
 /**
- * Presentation contract for The Rise rookie builder.
+ * Presentation contract for the Hoop Legacy career-entry rookie builder.
  *
  * All budget accounting, rating legality, physical eligibility, scouting
  * estimates, and draft outcomes stay outside this view. The caller supplies
@@ -12,9 +12,11 @@ import type {
   PortraitLibrary,
   SimulationRatings,
 } from '@hoop-rush/data-contracts';
+import type { HoopLegacyInterviewRole, HoopLegacyWorkoutFocus } from '@hoop-rush/engine';
 import type { HoopLegacyPortraitView } from './hoop-legacy-view.js';
 
 export type { HoopLegacyPortraitView };
+export type { HoopLegacyInterviewRole, HoopLegacyWorkoutFocus };
 
 export type HoopLegacyBuilderStageId = 'player' | 'body' | 'game' | 'future';
 
@@ -105,11 +107,14 @@ export interface HoopLegacyMeasurementEdit {
 }
 
 export interface HoopLegacyBudgetView {
-  readonly remaining: number;
-  readonly total: number;
+  /** Null in an unrestricted build such as The Lab. */
+  readonly remaining: number | null;
+  /** Null in an unrestricted build such as The Lab. */
+  readonly total: number | null;
   readonly spent: number;
   readonly ratingCap: number;
   readonly ratingRange: { readonly min: number; readonly max: number };
+  readonly unlimited?: boolean;
   readonly note: string;
 }
 
@@ -127,6 +132,8 @@ export interface HoopLegacyRatingView {
   readonly max: number;
   /** Highest rating the remaining build budget can reach right now. */
   readonly maxAffordable: number;
+  /** True when the build has no budget limit, so cost stops constraining. */
+  readonly unlimited?: boolean;
   /** Feedback for an entry that the cap or budget clamped. */
   readonly notice?: string | null;
   readonly canIncrease: boolean;
@@ -193,6 +200,79 @@ export interface HoopLegacyScoutingView {
   readonly updatedLabel?: string | null;
 }
 
+export type HoopLegacyAssessmentStatus = 'idle' | 'pending' | 'complete' | 'unavailable';
+
+export interface HoopLegacyAssessmentChoiceView<TId extends string> {
+  readonly id: TId;
+  readonly label: string;
+  /** What the choice tests, in plain basketball language. */
+  readonly note?: string | null;
+}
+
+export interface HoopLegacyAssessmentMetricView {
+  readonly id: string;
+  readonly label: string;
+  readonly valueLabel: string;
+}
+
+/** One supplied combine or interview read. */
+export interface HoopLegacyAssessmentReadView {
+  readonly label: string;
+  readonly valueLabel: string;
+  /** Context such as the chosen focus or role. */
+  readonly note?: string | null;
+  readonly metrics: readonly HoopLegacyAssessmentMetricView[];
+}
+
+export interface HoopLegacyAssessmentScoutingView {
+  /** Board points this assessment adds to the scout consensus, -2..2. */
+  readonly scoutingAdjustment: number;
+  /** Updated projection from the caller's scout report; shown as an estimate. */
+  readonly draftRange?: HoopLegacyScoutRangeView | null;
+  readonly label?: string | null;
+  readonly note?: string | null;
+}
+
+export interface HoopLegacyAssessmentTeamFitView {
+  readonly franchiseId: string;
+  readonly teamLabel: string;
+  readonly abbreviation?: string | null;
+  /** Need at the interviewed role, 0 (little need) to 40 (clear opening). */
+  readonly roleNeed: number;
+  /** Prospect's fit for the interviewed role, 0–100. */
+  readonly roleFit: number;
+  /** This team's board adjustment from the assessment, -2..2. */
+  readonly draftAdjustment: number;
+}
+
+/**
+ * The optional one-time combine, workout, and interview assessment for the
+ * final builder stage. The caller supplies the choices, the persisted readings,
+ * the updated scouting summary, and the team-fit rows; the view never reruns
+ * the assessment or recalculates its numbers.
+ */
+export interface HoopLegacyAssessmentView {
+  readonly status: HoopLegacyAssessmentStatus;
+  readonly statusLabel?: string | null;
+  readonly message?: string | null;
+  readonly workoutFocus: {
+    readonly selected: HoopLegacyWorkoutFocus;
+    readonly options: readonly HoopLegacyAssessmentChoiceView<HoopLegacyWorkoutFocus>[];
+  };
+  readonly interviewRole: {
+    readonly selected: HoopLegacyInterviewRole;
+    readonly options: readonly HoopLegacyAssessmentChoiceView<HoopLegacyInterviewRole>[];
+  };
+  /** Workout/combine read; null until the assessment has run. */
+  readonly workout?: HoopLegacyAssessmentReadView | null;
+  /** Interview read; null until the assessment has run. */
+  readonly interview?: HoopLegacyAssessmentReadView | null;
+  readonly scouting?: HoopLegacyAssessmentScoutingView | null;
+  /** Short, caller-ordered fit list; the view renders it as given. */
+  readonly teamFits?: readonly HoopLegacyAssessmentTeamFitView[];
+  readonly updatedLabel?: string | null;
+}
+
 export interface HoopLegacyValidationIssueView {
   readonly id: string;
   readonly field?: string | null;
@@ -211,6 +291,21 @@ export interface HoopLegacyBuilderErrorView {
   readonly recoverable: boolean;
 }
 
+export interface HoopLegacyCareerEntryStoryView {
+  readonly title: string;
+  readonly circumstances: string;
+  readonly objectives: readonly HoopLegacyAssessmentChoiceView<string>[];
+}
+
+/** The chosen Rise, Lab, or Origin Stories entry path, for builder context. */
+export interface HoopLegacyCareerEntryView {
+  readonly modeLabel: string;
+  readonly classificationLabel: string;
+  readonly summary: string;
+  readonly budgetLabel: string;
+  readonly story: HoopLegacyCareerEntryStoryView | null;
+}
+
 export interface HoopLegacyBuilderViewProps {
   readonly stage: HoopLegacyBuilderStageId;
   readonly identity: HoopLegacyBuilderIdentityView;
@@ -222,6 +317,10 @@ export interface HoopLegacyBuilderViewProps {
   readonly ratingGroups: readonly HoopLegacyRatingGroupView[];
   readonly scouting: HoopLegacyScoutingView;
   readonly validation: HoopLegacyBuilderValidationView;
+  /** Optional pre-draft combine/workout/interview view for the final stage. */
+  readonly assessment?: HoopLegacyAssessmentView | null;
+  /** Career path context shown above the editor. */
+  readonly entry?: HoopLegacyCareerEntryView | null;
   readonly tradeoff?: HoopLegacyTradeoffView | null;
   readonly busy?: boolean;
   readonly busyLabel?: string;
@@ -236,6 +335,8 @@ export interface HoopLegacyBuilderViewProps {
   readonly onPortraitSelect: (portraitId: string) => void;
   readonly onMeasurementChange: (edit: HoopLegacyMeasurementEdit) => void;
   readonly onRatingChange: (edit: HoopLegacyRatingEdit) => void;
+  readonly onWorkoutFocusChange?: (focus: HoopLegacyWorkoutFocus) => void;
+  readonly onInterviewRoleChange?: (role: HoopLegacyInterviewRole) => void;
   readonly onResetStage: () => void;
   readonly onResetBuild: () => void;
   readonly onComplete: () => void;
@@ -292,4 +393,8 @@ export function hoopLegacyDraftRangeLabel(range: HoopLegacyScoutRangeView): stri
   return range.low === range.high
     ? `Pick ${String(range.low)}`
     : `Pick ${String(range.low)}–${String(range.high)}`;
+}
+
+export function hoopLegacyAssessmentAdjustmentLabel(value: number): string {
+  return value > 0 ? `+${String(value)}` : String(value);
 }

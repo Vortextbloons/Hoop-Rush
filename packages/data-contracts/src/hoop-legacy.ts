@@ -10,7 +10,7 @@ import {
 } from './ids.ts';
 import { eraSimulationProfileSchema } from './era-sim-profile.ts';
 import { fullCourtPlayerGameStatsSchema } from './full-court-season.ts';
-import { NBA_REGULAR_SEASON_GAMES_PER_TEAM, NBA_TEAM_COUNT } from './nba-league-format.ts';
+import { NBA_REGULAR_SEASON_GAMES_PER_TEAM } from './nba-league-format.ts';
 import { modernRosterSchema, MODERN_ROSTER_VERSION } from './modern-roster.ts';
 import { positionNormalizationVersionSchema, positionSchema } from './positions.ts';
 import { portraitIdSchema } from './portraits.ts';
@@ -29,17 +29,29 @@ import {
   HOOP_LEGACY_RULES_VERSION,
   HOOP_LEGACY_UNIVERSE_SCHEMA_VERSION,
 } from './hoop-legacy-versions.ts';
+import {
+  HOOP_LEGACY_DRAFT_CLASS_SIZE,
+  HOOP_LEGACY_MAX_ROSTER_PLAYERS_PER_TEAM,
+  HOOP_LEGACY_SEASON_FIXTURE_COUNT,
+} from './hoop-legacy-constants.ts';
+import { hoopLegacyLeagueSchema } from './hoop-legacy-league.ts';
+import {
+  hoopLegacyFixtureHealthSchema,
+  hoopLegacyGameOutcomeSchema,
+  hoopLegacyInjuryEventSchema,
+} from './hoop-legacy-health.ts';
+import {
+  hoopLegacyCareerSetupSchema,
+  hoopLegacyCareerSetupSelectionSchema,
+  hoopLegacyPreDraftChoicesSchema,
+  hoopLegacyPreDraftReportSchema,
+} from './hoop-legacy-career-entry.ts';
 
-export const HOOP_LEGACY_SEASON_FIXTURE_COUNT =
-  (NBA_TEAM_COUNT * NBA_REGULAR_SEASON_GAMES_PER_TEAM) / 2;
-export const HOOP_LEGACY_MAX_ROSTER_PLAYERS_PER_TEAM = 20;
-
-/**
- * V1 uses the NBA's two-round, 30-team draft: 60 selections. The class is
- * deliberately larger so a genuine undrafted outcome exists for the controlled
- * prospect and the league still has undrafted players.
- */
-export const HOOP_LEGACY_DRAFT_CLASS_SIZE = 75;
+export {
+  HOOP_LEGACY_DRAFT_CLASS_SIZE,
+  HOOP_LEGACY_MAX_ROSTER_PLAYERS_PER_TEAM,
+  HOOP_LEGACY_SEASON_FIXTURE_COUNT,
+};
 
 export const HOOP_LEGACY_ARCHETYPES = [
   'primaryCreator',
@@ -239,6 +251,7 @@ export const hoopLegacyDraftPickFactsSchema = z
     upside: z.number().int().min(0).max(100),
     teamFit: z.number().int().min(0).max(100),
     score: z.number().int().min(0).max(100),
+    preDraftAdjustment: z.number().int().min(-2).max(2).optional(),
   })
   .strict();
 export type HoopLegacyDraftPickFacts = z.infer<typeof hoopLegacyDraftPickFactsSchema>;
@@ -284,6 +297,10 @@ export const hoopLegacyDraftFactsSchema = z
     userOutcome: hoopLegacyDraftOutcomeSchema,
     undraftedOffers: z.array(hoopLegacyUndraftedOfferSchema).max(5),
     scouting: hoopLegacyScoutReportSchema,
+    /** Additive so draft facts saved before the setup flow continue to parse. */
+    setup: hoopLegacyCareerSetupSchema.optional(),
+    /** Exact seeded combine/workout/interview result used for this draft. */
+    preDraftReport: hoopLegacyPreDraftReportSchema.optional(),
     signedFranchiseId: franchiseIdSchema.nullable(),
     signedContractKind: hoopLegacyUndraftedContractKindSchema.nullable(),
     signedAtIso: z.iso.datetime().nullable(),
@@ -349,6 +366,73 @@ export const hoopLegacyDraftFactsSchema = z
         message: 'scouting must describe the controlled prospect',
       });
     }
+    if (draft.preDraftReport !== undefined) {
+      const controlled = draft.prospects.find(
+        (prospect) => prospect.prospectId === draft.userProspectId,
+      );
+      if (draft.preDraftReport.assessmentSeed !== draft.seed) {
+        context.addIssue({
+          code: 'custom',
+          path: ['preDraftReport', 'assessmentSeed'],
+          message: 'the assessment must use the draft seed',
+        });
+      }
+      if (
+        draft.preDraftReport.prospectId !== draft.userProspectId ||
+        draft.preDraftReport.prospectSeed !== controlled?.seed
+      ) {
+        context.addIssue({
+          code: 'custom',
+          path: ['preDraftReport'],
+          message: 'the assessment must belong to the controlled prospect',
+        });
+      }
+      const orderFranchises = new Set(draft.order.map((entry) => entry.franchiseId));
+      const readFranchises = new Set(
+        draft.preDraftReport.teamReads.map((read) => read.franchiseId),
+      );
+      if (
+        orderFranchises.size !== readFranchises.size ||
+        [...orderFranchises].some((franchiseId) => !readFranchises.has(franchiseId))
+      ) {
+        context.addIssue({
+          code: 'custom',
+          path: ['preDraftReport', 'teamReads'],
+          message: 'assessment team reads must match the draft franchises',
+        });
+      }
+      const userPick = draft.picks.find((pick) => pick.prospectId === draft.userProspectId);
+      if (userPick !== undefined) {
+        const expectedAdjustment =
+          draft.preDraftReport.teamReads.find((read) => read.franchiseId === userPick.franchiseId)
+            ?.draftAdjustment ?? 0;
+        if (userPick.preDraftAdjustment !== expectedAdjustment) {
+          context.addIssue({
+            code: 'custom',
+            path: ['picks'],
+            message: 'the controlled prospect pick must store its assessment adjustment',
+          });
+        }
+      }
+      if (
+        draft.picks.some(
+          (pick) =>
+            pick.prospectId !== draft.userProspectId && pick.preDraftAdjustment !== undefined,
+        )
+      ) {
+        context.addIssue({
+          code: 'custom',
+          path: ['picks'],
+          message: 'the user assessment cannot adjust other prospects',
+        });
+      }
+    } else if (draft.picks.some((pick) => pick.preDraftAdjustment !== undefined)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['picks'],
+        message: 'a draft pick adjustment requires its stored assessment report',
+      });
+    }
     if ((draft.signedFranchiseId === null) !== (draft.signedAtIso === null)) {
       context.addIssue({
         code: 'custom',
@@ -408,6 +492,18 @@ export const hoopLegacyCareerRoleSchema = z
   .strict();
 export type HoopLegacyCareerRole = z.infer<typeof hoopLegacyCareerRoleSchema>;
 
+/** One deterministic veteran free-agent offer the controlled athlete may accept. */
+export const hoopLegacyFreeAgentOfferSchema = z
+  .object({
+    offerId: idSchema,
+    franchiseId: franchiseIdSchema,
+    yearsRemaining: z.number().int().min(1).max(10),
+    annualSalary: z.number().int().nonnegative(),
+    role: hoopLegacyCareerRoleSchema,
+  })
+  .strict();
+export type HoopLegacyFreeAgentOffer = z.infer<typeof hoopLegacyFreeAgentOfferSchema>;
+
 export const hoopLegacyCareerPlacementSchema = z.discriminatedUnion('kind', [
   z
     .object({
@@ -424,8 +520,34 @@ export const hoopLegacyCareerPlacementSchema = z.discriminatedUnion('kind', [
       contractKind: hoopLegacyUndraftedContractKindSchema,
     })
     .strict(),
+  z
+    .object({
+      kind: z.literal('free-agent'),
+      franchiseId: franchiseIdSchema,
+    })
+    .strict(),
 ]);
 export type HoopLegacyCareerPlacement = z.infer<typeof hoopLegacyCareerPlacementSchema>;
+
+export const hoopLegacyCareerStatusSchema = z.enum([
+  'awaiting-signing',
+  'active',
+  'free-agent',
+  'retired',
+]);
+export type HoopLegacyCareerStatus = z.infer<typeof hoopLegacyCareerStatusSchema>;
+
+export const hoopLegacyCareerRetirementSchema = z
+  .object({
+    seasonKey: seasonKeySchema,
+    reason: z.enum(['natural', 'voluntary']),
+    age: z.number().int().min(0).max(99),
+    overall: z.number().int().min(0).max(100),
+    franchiseId: franchiseIdSchema.nullable(),
+    retiredAtIso: z.iso.datetime(),
+  })
+  .strict();
+export type HoopLegacyCareerRetirement = z.infer<typeof hoopLegacyCareerRetirementSchema>;
 
 export const hoopLegacyCareerSchema = z
   .object({
@@ -434,10 +556,14 @@ export const hoopLegacyCareerSchema = z
     controlledPersonId: idSchema,
     controlledPlayerVersionId: playerVersionIdSchema,
     draftId: idSchema,
-    status: z.enum(['awaiting-signing', 'active']),
+    status: hoopLegacyCareerStatusSchema,
     placement: hoopLegacyCareerPlacementSchema.nullable(),
     role: hoopLegacyCareerRoleSchema.nullable(),
     pendingOffers: z.array(hoopLegacyUndraftedOfferSchema).max(5),
+    /** Deterministic veteran offers while the controlled athlete is unsigned. */
+    freeAgentOffers: z.array(hoopLegacyFreeAgentOfferSchema).max(5).optional(),
+    /** Present only after natural or voluntary retirement. */
+    retirement: hoopLegacyCareerRetirementSchema.nullable().optional(),
     rulesVersion: z.literal(HOOP_LEGACY_CAREER_RULES_VERSION),
     startedAtIso: z.iso.datetime(),
   })
@@ -458,7 +584,7 @@ export const hoopLegacyCareerSchema = z
           message: 'an unsigned career must keep at least one required signing choice',
         });
       }
-    } else {
+    } else if (career.status === 'active') {
       if (career.placement === null || career.role === null) {
         context.addIssue({
           code: 'custom',
@@ -473,6 +599,60 @@ export const hoopLegacyCareerSchema = z
           message: 'an active career must clear its signing choices',
         });
       }
+      if ((career.freeAgentOffers ?? []).length > 0) {
+        context.addIssue({
+          code: 'custom',
+          path: ['freeAgentOffers'],
+          message: 'an active career must clear its free-agent offers',
+        });
+      }
+    } else {
+      if (career.placement !== null || career.role !== null) {
+        context.addIssue({
+          code: 'custom',
+          path: ['placement'],
+          message: 'a non-roster career cannot keep a placement or role',
+        });
+      }
+      if (career.pendingOffers.length > 0) {
+        context.addIssue({
+          code: 'custom',
+          path: ['pendingOffers'],
+          message: 'a non-roster career must clear its signing choices',
+        });
+      }
+      if (career.status !== 'free-agent' && (career.freeAgentOffers ?? []).length > 0) {
+        context.addIssue({
+          code: 'custom',
+          path: ['freeAgentOffers'],
+          message: 'only a free-agent career can keep veteran offers',
+        });
+      }
+    }
+    if (career.status === 'awaiting-signing' && (career.freeAgentOffers ?? []).length > 0) {
+      context.addIssue({
+        code: 'custom',
+        path: ['freeAgentOffers'],
+        message: 'an unsigned prospect keeps draft offers, not veteran offers',
+      });
+    }
+    const offerFranchises = new Set<string>();
+    for (const offer of career.freeAgentOffers ?? []) {
+      if (offerFranchises.has(offer.franchiseId)) {
+        context.addIssue({
+          code: 'custom',
+          path: ['freeAgentOffers'],
+          message: `free-agent offers repeat ${offer.franchiseId}`,
+        });
+      }
+      offerFranchises.add(offer.franchiseId);
+    }
+    if ((career.status === 'retired') !== (career.retirement != null)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['retirement'],
+        message: 'only a retired career stores its retirement outcome',
+      });
     }
     for (const offer of career.pendingOffers) {
       if (offer.prospectId !== career.controlledPlayerId) {
@@ -485,44 +665,6 @@ export const hoopLegacyCareerSchema = z
     }
   });
 export type HoopLegacyCareer = z.infer<typeof hoopLegacyCareerSchema>;
-
-export const hoopLegacyLeagueAdditionSourceSchema = z.enum(['draft', 'undrafted-signing']);
-export const hoopLegacyLeagueAdditionSchema = z
-  .object({
-    franchiseId: franchiseIdSchema,
-    personId: idSchema,
-    player: simulationPlayerSchema,
-    source: hoopLegacyLeagueAdditionSourceSchema,
-    draftPick: z.number().int().min(1).nullable(),
-  })
-  .strict()
-  .superRefine((addition, context) => {
-    if (addition.player.playerVersionId === undefined) {
-      context.addIssue({
-        code: 'custom',
-        path: ['player', 'playerVersionId'],
-        message: 'a league addition needs a stable player version id',
-      });
-    }
-    if ((addition.source === 'draft') !== (addition.draftPick !== null)) {
-      context.addIssue({
-        code: 'custom',
-        path: ['draftPick'],
-        message: 'only drafted additions carry a draft pick',
-      });
-    }
-  });
-export type HoopLegacyLeagueAddition = z.infer<typeof hoopLegacyLeagueAdditionSchema>;
-
-export const hoopLegacyLeagueSchema = z
-  .object({
-    version: z.literal(1),
-    additions: z
-      .array(hoopLegacyLeagueAdditionSchema)
-      .max(HOOP_LEGACY_MAX_ROSTER_PLAYERS_PER_TEAM * NBA_TEAM_COUNT),
-  })
-  .strict();
-export type HoopLegacyLeague = z.infer<typeof hoopLegacyLeagueSchema>;
 
 export const hoopLegacyUniverseSourceSchema = z
   .object({
@@ -561,6 +703,8 @@ export const hoopLegacyUniverseSchema = z
     universeId: idSchema,
     universeKind: z.enum(['standard', 'custom']),
     seasonKey: seasonKeySchema,
+    /** One-based count of the active season; omitted means the first season. */
+    seasonNumber: z.number().int().min(1).optional(),
     source: hoopLegacyUniverseSourceSchema,
     rulesVersion: z.literal(HOOP_LEGACY_RULES_VERSION),
     seed: seedSchema,
@@ -588,7 +732,10 @@ export const hoopLegacyUniverseSchema = z
     }
     const source = universe.source;
     const roster = universe.pinnedRoster;
-    if (!universe.pinnedProfile.seasons.includes(universe.seasonKey)) {
+    if (
+      universe.seasonKey === roster.source.seasonKey &&
+      !universe.pinnedProfile.seasons.includes(universe.seasonKey)
+    ) {
       context.addIssue({
         code: 'custom',
         path: ['pinnedProfile', 'seasons'],
@@ -640,37 +787,91 @@ export const hoopLegacyUniverseSchema = z
         livePlayerIds.add(player.playerId);
       }
     }
-    const additions = universe.league?.additions ?? [];
-    for (const [additionIndex, addition] of additions.entries()) {
-      if (!franchiseIds.has(addition.franchiseId)) {
-        context.addIssue({
-          code: 'custom',
-          path: ['league', 'additions', additionIndex, 'franchiseId'],
-          message: `league addition references unknown franchise ${addition.franchiseId}`,
-        });
+    const league = universe.league ?? null;
+    const additions = league?.version === 1 ? league.additions : [];
+    const canonicalTeams = league?.version === 2 ? league.teams : null;
+    const canonicalPlayerTeam = new Map<
+      string,
+      {
+        readonly franchiseId: string;
+        readonly personId: string;
+        readonly playerVersionId: string | undefined;
       }
-      if (livePlayerIds.has(addition.player.playerId)) {
-        context.addIssue({
-          code: 'custom',
-          path: ['league', 'additions', additionIndex, 'player', 'playerId'],
-          message: `league repeats player ${addition.player.playerId}`,
-        });
+    >();
+    if (canonicalTeams !== null) {
+      for (const [teamIndex, team] of canonicalTeams.entries()) {
+        if (!franchiseIds.has(team.franchiseId)) {
+          context.addIssue({
+            code: 'custom',
+            path: ['league', 'teams', teamIndex, 'franchiseId'],
+            message: `canonical roster references unknown franchise ${team.franchiseId}`,
+          });
+        }
+        if (team.roster.length > HOOP_LEGACY_MAX_ROSTER_PLAYERS_PER_TEAM) {
+          context.addIssue({
+            code: 'custom',
+            path: ['league', 'teams', teamIndex, 'roster'],
+            message: `${team.franchiseId} cannot exceed ${String(HOOP_LEGACY_MAX_ROSTER_PLAYERS_PER_TEAM)} live roster players`,
+          });
+        }
+        for (const player of team.roster) {
+          const existing = canonicalPlayerTeam.get(player.player.playerId);
+          if (existing !== undefined) {
+            context.addIssue({
+              code: 'custom',
+              path: ['league', 'teams', teamIndex, 'roster'],
+              message: `canonical roster repeats player ${player.player.playerId}`,
+            });
+            continue;
+          }
+          canonicalPlayerTeam.set(player.player.playerId, {
+            franchiseId: team.franchiseId,
+            personId: player.personId,
+            playerVersionId: player.player.playerVersionId,
+          });
+        }
       }
-      livePlayerIds.add(addition.player.playerId);
-      const count = (rosterCountByFranchise.get(addition.franchiseId) ?? 0) + 1;
-      rosterCountByFranchise.set(addition.franchiseId, count);
-      if (count > HOOP_LEGACY_MAX_ROSTER_PLAYERS_PER_TEAM) {
-        context.addIssue({
-          code: 'custom',
-          path: ['league', 'additions', additionIndex],
-          message: `${addition.franchiseId} cannot exceed ${String(HOOP_LEGACY_MAX_ROSTER_PLAYERS_PER_TEAM)} live roster players`,
-        });
+      for (const player of league?.version === 2 ? league.freeAgents : []) {
+        if (canonicalPlayerTeam.has(player.player.playerId)) {
+          context.addIssue({
+            code: 'custom',
+            path: ['league', 'freeAgents'],
+            message: `free agency repeats rostered player ${player.player.playerId}`,
+          });
+        }
+      }
+    } else {
+      for (const [additionIndex, addition] of additions.entries()) {
+        if (!franchiseIds.has(addition.franchiseId)) {
+          context.addIssue({
+            code: 'custom',
+            path: ['league', 'additions', additionIndex, 'franchiseId'],
+            message: `league addition references unknown franchise ${addition.franchiseId}`,
+          });
+        }
+        if (livePlayerIds.has(addition.player.playerId)) {
+          context.addIssue({
+            code: 'custom',
+            path: ['league', 'additions', additionIndex, 'player', 'playerId'],
+            message: `league repeats player ${addition.player.playerId}`,
+          });
+        }
+        livePlayerIds.add(addition.player.playerId);
+        const count = (rosterCountByFranchise.get(addition.franchiseId) ?? 0) + 1;
+        rosterCountByFranchise.set(addition.franchiseId, count);
+        if (count > HOOP_LEGACY_MAX_ROSTER_PLAYERS_PER_TEAM) {
+          context.addIssue({
+            code: 'custom',
+            path: ['league', 'additions', additionIndex],
+            message: `${addition.franchiseId} cannot exceed ${String(HOOP_LEGACY_MAX_ROSTER_PLAYERS_PER_TEAM)} live roster players`,
+          });
+        }
       }
     }
 
     const career = universe.career ?? null;
     if (career !== null) {
-      if (universe.league === undefined) {
+      if (league === null) {
         context.addIssue({
           code: 'custom',
           path: ['league'],
@@ -685,41 +886,78 @@ export const hoopLegacyUniverseSchema = z
           message: `career placement references unknown franchise ${placement.franchiseId}`,
         });
       }
-      const controlledAddition = additions.find(
-        (addition) => addition.player.playerId === career.controlledPlayerId,
+      if (career.retirement != null && career.retirement.franchiseId !== null) {
+        if (!franchiseIds.has(career.retirement.franchiseId)) {
+          context.addIssue({
+            code: 'custom',
+            path: ['career', 'retirement', 'franchiseId'],
+            message: 'career retirement references an unknown franchise',
+          });
+        }
+      }
+      const canonical = canonicalPlayerTeam.get(career.controlledPlayerId);
+      const addition = additions.find(
+        (candidate) => candidate.player.playerId === career.controlledPlayerId,
       );
+      const liveTeamId = canonical?.franchiseId ?? addition?.franchiseId ?? null;
+      const livePersonId = canonical?.personId ?? addition?.personId ?? null;
+      const liveVersionId = canonical?.playerVersionId ?? addition?.player.playerVersionId ?? null;
       if (career.status === 'active') {
-        if (controlledAddition === undefined) {
+        if (liveTeamId === null) {
           context.addIssue({
             code: 'custom',
             path: ['career', 'controlledPlayerId'],
             message: 'an active career requires the controlled player on a live roster',
           });
         } else {
-          if (placement !== null && controlledAddition.franchiseId !== placement.franchiseId) {
+          if (placement !== null && liveTeamId !== placement.franchiseId) {
             context.addIssue({
               code: 'custom',
-              path: ['league', 'additions'],
+              path: ['league'],
               message: 'the controlled player is assigned to a different franchise',
             });
           }
           if (
-            controlledAddition.personId !== career.controlledPersonId ||
-            controlledAddition.player.playerVersionId !== career.controlledPlayerVersionId
+            livePersonId !== career.controlledPersonId ||
+            liveVersionId !== career.controlledPlayerVersionId
           ) {
             context.addIssue({
               code: 'custom',
               path: ['career'],
-              message: 'career person and version ids must match the live roster addition',
+              message: 'career person and version ids must match the live roster assignment',
             });
           }
         }
-      } else if (controlledAddition !== undefined) {
+      } else if (liveTeamId !== null) {
         context.addIssue({
           code: 'custom',
-          path: ['league', 'additions'],
-          message: 'an unsigned career cannot already hold a live roster assignment',
+          path: ['league'],
+          message: 'an inactive career cannot hold a live roster assignment',
         });
+      }
+      if (career.status === 'free-agent') {
+        const freeAgent =
+          league?.version === 2
+            ? league.freeAgents.find(
+                (candidate) => candidate.player.playerId === career.controlledPlayerId,
+              )
+            : undefined;
+        if (freeAgent === undefined) {
+          context.addIssue({
+            code: 'custom',
+            path: ['league', 'freeAgents'],
+            message: 'a free-agent career must keep the controlled player in free agency',
+          });
+        }
+        for (const [index, offer] of (career.freeAgentOffers ?? []).entries()) {
+          if (!franchiseIds.has(offer.franchiseId)) {
+            context.addIssue({
+              code: 'custom',
+              path: ['career', 'freeAgentOffers', index, 'franchiseId'],
+              message: `free-agent offer references unknown franchise ${offer.franchiseId}`,
+            });
+          }
+        }
       }
     }
 
@@ -775,7 +1013,6 @@ const hoopLegacyTeamGameStatsSchema = z
 
 const hoopLegacyGamePlayerStatsSideSchema = z
   .array(fullCourtPlayerGameStatsSchema)
-  .min(5)
   .max(HOOP_LEGACY_MAX_ROSTER_PLAYERS_PER_TEAM)
   .superRefine((players, context) => {
     const ids = new Set<string>();
@@ -801,12 +1038,20 @@ export const hoopLegacyGameFactsSchema = z
       .min(0)
       .max(HOOP_LEGACY_SEASON_FIXTURE_COUNT - 1),
     seasonKey: seasonKeySchema,
+    /** Absolute league day for this fixture; schedules never restart inside a season. */
+    dayOffset: z.number().int().nonnegative(),
     homeFranchiseId: franchiseIdSchema,
     awayFranchiseId: franchiseIdSchema,
     winnerFranchiseId: franchiseIdSchema,
     homePoints: z.number().int().nonnegative(),
     awayPoints: z.number().int().nonnegative(),
     overtimePeriods: z.number().int().min(0).max(8),
+    outcome: hoopLegacyGameOutcomeSchema,
+    /** Sides that could not field five available players. Empty for a played game. */
+    forfeitFranchiseIds: z.array(franchiseIdSchema).max(2),
+    health: hoopLegacyFixtureHealthSchema,
+    /** Time-loss injuries drawn from this completed game. */
+    injuries: z.array(hoopLegacyInjuryEventSchema),
     teamStats: z
       .object({ home: hoopLegacyTeamGameStatsSchema, away: hoopLegacyTeamGameStatsSchema })
       .strict(),
@@ -859,6 +1104,134 @@ export const hoopLegacyGameFactsSchema = z
         message: 'a player cannot appear on both sides of one game',
       });
     }
+    const forfeiting = new Set(facts.forfeitFranchiseIds);
+    if (forfeiting.size !== facts.forfeitFranchiseIds.length) {
+      context.addIssue({
+        code: 'custom',
+        path: ['forfeitFranchiseIds'],
+        message: 'a forfeit cannot repeat the same franchise',
+      });
+    }
+    for (const forfeitId of forfeiting) {
+      if (forfeitId !== facts.homeFranchiseId && forfeitId !== facts.awayFranchiseId) {
+        context.addIssue({
+          code: 'custom',
+          path: ['forfeitFranchiseIds'],
+          message: `forfeit references unknown franchise ${forfeitId}`,
+        });
+      }
+    }
+    if (facts.health.home.teamId !== facts.homeFranchiseId) {
+      context.addIssue({
+        code: 'custom',
+        path: ['health', 'home', 'teamId'],
+        message: 'home health must belong to the home franchise',
+      });
+    }
+    if (facts.health.away.teamId !== facts.awayFranchiseId) {
+      context.addIssue({
+        code: 'custom',
+        path: ['health', 'away', 'teamId'],
+        message: 'away health must belong to the away franchise',
+      });
+    }
+    for (const side of ['home', 'away'] as const) {
+      if (facts.health[side].throughDay !== facts.dayOffset) {
+        context.addIssue({
+          code: 'custom',
+          path: ['health', side, 'throughDay'],
+          message: 'health must be current through the game day',
+        });
+      }
+    }
+    for (const [index, injury] of facts.injuries.entries()) {
+      if (injury.teamId !== facts.homeFranchiseId && injury.teamId !== facts.awayFranchiseId) {
+        context.addIssue({
+          code: 'custom',
+          path: ['injuries', index, 'teamId'],
+          message: 'an injury must belong to one of the fixture teams',
+        });
+      }
+      if (injury.onsetDay !== facts.dayOffset) {
+        context.addIssue({
+          code: 'custom',
+          path: ['injuries', index, 'onsetDay'],
+          message: 'an injury must occur on the game day',
+        });
+      }
+    }
+    if (facts.outcome === 'played') {
+      if (facts.forfeitFranchiseIds.length > 0) {
+        context.addIssue({
+          code: 'custom',
+          path: ['forfeitFranchiseIds'],
+          message: 'a played game cannot record a forfeit',
+        });
+      }
+      for (const side of ['home', 'away'] as const) {
+        if (facts.playerStats[side].length < 5) {
+          context.addIssue({
+            code: 'custom',
+            path: ['playerStats', side],
+            message: 'a played game needs at least five player lines per side',
+          });
+        }
+      }
+      return;
+    }
+    if (facts.forfeitFranchiseIds.length === 0) {
+      context.addIssue({
+        code: 'custom',
+        path: ['forfeitFranchiseIds'],
+        message: 'a forfeit must name the short-handed side',
+      });
+    }
+    if (facts.playerStats.home.length > 0 || facts.playerStats.away.length > 0) {
+      context.addIssue({
+        code: 'custom',
+        path: ['playerStats'],
+        message: 'a forfeit does not create player box stats',
+      });
+    }
+    if (facts.injuries.length > 0) {
+      context.addIssue({
+        code: 'custom',
+        path: ['injuries'],
+        message: 'a forfeit does not draw new injuries',
+      });
+    }
+    const homeForfeited = forfeiting.has(facts.homeFranchiseId);
+    const awayForfeited = forfeiting.has(facts.awayFranchiseId);
+    if (homeForfeited && awayForfeited) {
+      if (facts.winnerFranchiseId !== facts.homeFranchiseId) {
+        context.addIssue({
+          code: 'custom',
+          path: ['winnerFranchiseId'],
+          message: 'a double forfeit is settled by the home side',
+        });
+      }
+    } else if (homeForfeited && facts.winnerFranchiseId !== facts.awayFranchiseId) {
+      context.addIssue({
+        code: 'custom',
+        path: ['winnerFranchiseId'],
+        message: 'the non-forfeiting side must win',
+      });
+    } else if (awayForfeited && facts.winnerFranchiseId !== facts.homeFranchiseId) {
+      context.addIssue({
+        code: 'custom',
+        path: ['winnerFranchiseId'],
+        message: 'the non-forfeiting side must win',
+      });
+    }
+    const loserPoints =
+      facts.winnerFranchiseId === facts.homeFranchiseId ? facts.awayPoints : facts.homePoints;
+    if (loserPoints !== 0) {
+      context.addIssue({
+        code: 'custom',
+        path: ['homePoints'],
+        message: 'a forfeit awards no points to the short-handed side',
+      });
+    }
   });
 export type HoopLegacyGameFacts = z.infer<typeof hoopLegacyGameFactsSchema>;
 
@@ -899,6 +1272,10 @@ export const hoopLegacyStartCareerCommandSchema = z
     expectedRevision: z.number().int().nonnegative(),
     commandId: commandIdSchema,
     build: hoopLegacyProspectBuildSchema,
+    /** Omitted by older Rise callers; application treats it as Rise. */
+    setup: hoopLegacyCareerSetupSelectionSchema.optional(),
+    /** Omitted choices use the application’s stable default assessment. */
+    preDraftChoices: hoopLegacyPreDraftChoicesSchema.optional(),
     /** Face chosen during creation; omitted uses the identity's stable assignment. */
     portraitId: portraitIdSchema.optional(),
     startedAtIso: z.iso.datetime(),
@@ -954,8 +1331,26 @@ export const hoopLegacyUndraftedSigningReceiptSchema = hoopLegacyCareerCommandRe
 export type HoopLegacyUndraftedSigningReceipt = z.infer<
   typeof hoopLegacyUndraftedSigningReceiptSchema
 >;
+
+export const hoopLegacyFreeAgentSigningReceiptSchema = hoopLegacyCareerCommandReceiptBaseSchema
+  .extend({
+    offerId: idSchema,
+    franchiseId: franchiseIdSchema,
+    yearsRemaining: z.number().int().min(1).max(10),
+    annualSalary: z.number().int().nonnegative(),
+  })
+  .strict()
+  .refine((receipt) => receipt.revisionAfter === receipt.revisionBefore + 1, {
+    message: 'a free-agent signing must advance one revision',
+  });
+export type HoopLegacyFreeAgentSigningReceipt = z.infer<
+  typeof hoopLegacyFreeAgentSigningReceiptSchema
+>;
+
 export type HoopLegacyCareerCommandReceipt =
-  HoopLegacyStartCareerReceipt | HoopLegacyUndraftedSigningReceipt;
+  | HoopLegacyStartCareerReceipt
+  | HoopLegacyUndraftedSigningReceipt
+  | HoopLegacyFreeAgentSigningReceipt;
 
 export const hoopLegacyStartCareerCommitInputSchema = z
   .object({
@@ -998,6 +1393,59 @@ export const hoopLegacyStartCareerCommitInputSchema = z
         code: 'custom',
         path: ['draft', 'seed'],
         message: 'a draft must use the universe seed',
+      });
+    }
+    if (draft.setup !== undefined) {
+      const selection = command.setup ?? { mode: 'rise' as const };
+      if (draft.setup.mode !== selection.mode) {
+        context.addIssue({
+          code: 'custom',
+          path: ['draft', 'setup', 'mode'],
+          message: 'saved setup must match the start-career selection',
+        });
+      } else if (
+        selection.mode === 'origin-stories' &&
+        draft.setup.mode === 'origin-stories' &&
+        (draft.setup.story.id !== selection.storyId ||
+          draft.setup.objectiveIds.length !== (selection.objectiveIds?.length ?? 0) ||
+          draft.setup.objectiveIds.some(
+            (objectiveId, index) => objectiveId !== selection.objectiveIds?.[index],
+          ))
+      ) {
+        context.addIssue({
+          code: 'custom',
+          path: ['draft', 'setup'],
+          message: 'saved origin story and objectives must match the start-career selection',
+        });
+      }
+      if (draft.setup.universeClassification !== universe.universeKind) {
+        context.addIssue({
+          code: 'custom',
+          path: ['draft', 'setup', 'universeClassification'],
+          message: 'saved setup classification must match the universe',
+        });
+      }
+      const controlled = draft.prospects.find(
+        (prospect) => prospect.prospectId === draft.userProspectId,
+      );
+      if (draft.setup.buildProvenance.portraitId !== (controlled?.portraitId ?? null)) {
+        context.addIssue({
+          code: 'custom',
+          path: ['draft', 'setup', 'buildProvenance', 'portraitId'],
+          message: 'saved portrait provenance must match the controlled prospect',
+        });
+      }
+    }
+    if (
+      draft.preDraftReport !== undefined &&
+      command.preDraftChoices !== undefined &&
+      (draft.preDraftReport.choices.workoutFocus !== command.preDraftChoices.workoutFocus ||
+        draft.preDraftReport.choices.interviewRole !== command.preDraftChoices.interviewRole)
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['draft', 'preDraftReport', 'choices'],
+        message: 'the stored assessment must match the accepted choices',
       });
     }
     if (draft.signedFranchiseId !== null || draft.signedAtIso !== null) {
@@ -1053,7 +1501,8 @@ export const hoopLegacyStartCareerCommitInputSchema = z
         });
       }
     }
-    const additions = universe.league?.additions ?? [];
+    const league = universe.league;
+    const additions = league !== undefined && league.version === 1 ? league.additions : [];
     const picksByProspect = new Map(draft.picks.map((pick) => [pick.prospectId, pick]));
     for (const addition of additions) {
       const pick = picksByProspect.get(addition.player.playerId);
@@ -1160,7 +1609,8 @@ export const hoopLegacyUndraftedSigningCommitInputSchema = z
         message: 'the accepted signing must be one of the recorded offers',
       });
     }
-    const additions = universe.league?.additions ?? [];
+    const league = universe.league;
+    const additions = league !== undefined && league.version === 1 ? league.additions : [];
     const picksByProspect = new Map(draft.picks.map((pick) => [pick.prospectId, pick]));
     const draftAdditions = additions.filter((addition) => addition.source === 'draft');
     for (const addition of draftAdditions) {

@@ -2,6 +2,7 @@ import type { Position, SimulationRatings, SimulationTendencies } from '@hoop-ru
 import type { Archetype } from '../../domain/archetypes.ts';
 import { clamp, compareStrings } from '../../domain/math.ts';
 import { createRng } from '../../sim/rng.ts';
+import { assertHoopLegacyPreDraftProspect, type HoopLegacyPreDraftReport } from './pre-draft.ts';
 import type { HoopLegacyProspect } from './prospect.ts';
 
 export type HoopLegacyScoutField = keyof SimulationRatings | keyof SimulationTendencies;
@@ -91,6 +92,8 @@ export interface HoopLegacyScoutOptions {
    * range is a consensus rank against that class instead of an absolute band.
    */
   readonly classProspects?: readonly HoopLegacyProspect[];
+  /** Optional one-time combine/interview receipt for this prospect. */
+  readonly preDraftReport?: HoopLegacyPreDraftReport;
 }
 
 function confidenceForAge(age: number): HoopLegacyScoutConfidence {
@@ -167,10 +170,21 @@ export function estimateHoopLegacyDraftRange(
   }
   const rng = createRng(`hoop-legacy-scout-v1:${prospect.seed}:${prospect.prospectId}:range`);
   const jitter = rng.nextInt(-2, 2);
+  if (options.preDraftReport !== undefined) {
+    assertHoopLegacyPreDraftProspect(options.preDraftReport, prospect);
+  }
+  const scoutingAdjustment = Math.round(
+    clamp(options.preDraftReport?.scoutingAdjustment ?? 0, -2, 2),
+  );
   const classProspects = options.classProspects;
   if (classProspects !== undefined && classProspects.length > 1) {
     const ranked = classProspects
-      .map((entry) => ({ prospectId: entry.prospectId, score: consensusScore(entry) }))
+      .map((entry) => ({
+        prospectId: entry.prospectId,
+        score:
+          consensusScore(entry) +
+          (entry.prospectId === prospect.prospectId ? scoutingAdjustment : 0),
+      }))
       .sort((left, right) => {
         const score = right.score - left.score;
         return score !== 0 ? score : compareStrings(left.prospectId, right.prospectId);
@@ -199,8 +213,9 @@ export function estimateHoopLegacyDraftRange(
   }
 
   const band = draftRangeBand(consensusScore(prospect));
-  const lowPick = Math.round(clamp(band.low + jitter, 1, pickCount));
-  const highPick = Math.round(clamp(band.high + jitter, lowPick, pickCount));
+  const perceptionShift = -scoutingAdjustment;
+  const lowPick = Math.round(clamp(band.low + jitter + perceptionShift, 1, pickCount));
+  const highPick = Math.round(clamp(band.high + jitter + perceptionShift, lowPick, pickCount));
   const couldGoUndrafted = band.tier === 'undrafted' || highPick >= pickCount - 1;
   const tier: HoopLegacyDraftRangeTier = band.tier === 'undrafted' ? 'undrafted' : band.tier;
   return {

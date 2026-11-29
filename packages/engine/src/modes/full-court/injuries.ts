@@ -72,6 +72,15 @@ export interface FullCourtInjuryParticipant {
   readonly available: boolean;
 }
 
+/**
+ * Population prior for players without a packaged profile, such as generated
+ * rookies. Callers must supply a fitted cohort; the rate is only a draw hazard.
+ */
+export interface FullCourtInjuryFallbackProfile {
+  readonly cohortId: string;
+  readonly episodesPer10kAppearances: number;
+}
+
 export interface FullCourtInjuryDrawInput {
   readonly seed: Seed;
   readonly dayOffset: number;
@@ -85,6 +94,8 @@ export interface FullCourtInjuryDrawInput {
   readonly rateScale?: number;
   /** Players already removed by an in-game injury. */
   readonly excludePlayerIds?: readonly string[];
+  /** Optional population profile for participants without a packaged entry. */
+  readonly fallback?: FullCourtInjuryFallbackProfile;
 }
 
 export interface FullCourtInjuryReturnProjection {
@@ -220,33 +231,36 @@ export function drawFullCourtInjuries(
     if (excluded.has(participant.playerId)) continue;
     if (!participant.available || participant.seconds <= 0) continue;
     const playerVersionId = participant.playerVersionId;
-    // A version id is the profile key; without one there is no supported prior.
-    if (playerVersionId === undefined) continue;
-    const profile = input.profiles.players[playerVersionId];
-    if (profile === undefined) continue;
-    const cohort = input.profiles.cohorts[profile.cohortId];
+    const profile =
+      playerVersionId === undefined ? undefined : input.profiles.players[playerVersionId];
+    const fallback = input.fallback;
+    const episodesPer10kAppearances =
+      profile?.episodesPer10kAppearances ?? fallback?.episodesPer10kAppearances;
+    const cohortId = profile?.cohortId ?? fallback?.cohortId;
+    // Without a packaged profile or a supplied population prior there is no rate.
+    if (episodesPer10kAppearances === undefined || cohortId === undefined) continue;
+    const cohort = input.profiles.cohorts[cohortId];
     if (cohort === undefined) {
-      throw new Error(`Full Court injury profile references unknown cohort ${profile.cohortId}`);
+      throw new Error(`Full Court injury profile references unknown cohort ${cohortId}`);
     }
     const probability = Math.min(
       1,
-      (profile.episodesPer10kAppearances / APPEARANCES_PER_RATE) *
+      (episodesPer10kAppearances / APPEARANCES_PER_RATE) *
         fullCourtInjuryExposureFactor(participant.seconds, participant.historicalMpg) *
         (participant.workloadRiskMultiplier ?? 1) *
         rateScale,
     );
     if (probability <= 0) continue;
-    const rng = input.context.rngFactory(
-      fullCourtInjurySeed(input.seed, input.teamId, playerVersionId),
-    );
+    const profileKey = playerVersionId ?? participant.playerId;
+    const rng = input.context.rngFactory(fullCourtInjurySeed(input.seed, input.teamId, profileKey));
     if (!rng.chance(probability)) continue;
     const gamesMissed = sampleGamesMissed(rng, cohort.durationCounts);
     const projection = projectFullCourtInjuryReturn(input.dayOffset, futureDays, gamesMissed);
     events.push({
       teamId: input.teamId,
       playerId: participant.playerId,
-      playerVersionId,
-      cohortId: profile.cohortId,
+      playerVersionId: profileKey,
+      cohortId,
       onsetDay: input.dayOffset,
       gamesMissed,
       availableFromDay: projection.availableFromDay,

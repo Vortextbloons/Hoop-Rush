@@ -1,6 +1,8 @@
 import {
   REQUIRED_RATING_KEYS,
   type HoopLegacyCareerRole,
+  type HoopLegacyDevelopmentFocus,
+  type HoopLegacyDevelopmentPlan,
   type HoopLegacyPlayerTotals,
   type Seed,
   type SimulationPlayer,
@@ -11,18 +13,7 @@ import { clamp } from '../../domain/math.ts';
 import { createRng } from '../../sim/rng.ts';
 import { hoopLegacyOverallOf, type HoopLegacyRatingKey } from './prospect.ts';
 
-export type HoopLegacyDevelopmentFocus =
-  | HoopLegacyRatingKey
-  | 'scoring'
-  | 'shooting'
-  | 'playmaking'
-  | 'defense'
-  | 'rebounding'
-  | 'athleticism';
-
-export interface HoopLegacyDevelopmentPlan {
-  readonly focus: HoopLegacyDevelopmentFocus;
-}
+export type { HoopLegacyDevelopmentFocus, HoopLegacyDevelopmentPlan };
 
 export interface HoopLegacyDevelopmentInput {
   readonly player: SimulationPlayer;

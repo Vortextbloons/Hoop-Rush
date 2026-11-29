@@ -6,6 +6,7 @@ import {
   fullCourtAvailabilitySchema,
   fullCourtDefensiveMatchupsSchema,
   fullCourtGameResultSchema,
+  fullCourtHealthProfileSetSchema,
   fullCourtOffensiveHierarchySchema,
   fullCourtRotationPlanInputSchema,
   fullCourtTacticsSchema,
@@ -16,6 +17,7 @@ import {
   hoopLegacyGameFactsSchema,
   hoopLegacyPlayoffGameFactsSchema,
   hoopLegacyScheduledFixtureSchema,
+  hoopLegacyTeamHealthMapSchema,
   hoopLegacyUniverseSchema,
   idSchema,
   playerIdSchema,
@@ -34,6 +36,29 @@ import type {
 import { z } from 'zod';
 
 export const HOOP_LEGACY_WORKER_WIRE_SCHEMA_VERSION = 1;
+
+/** Stable identity for a packaged health profile set, so it crosses once. */
+export function hoopLegacyHealthProfilesKey(profiles: {
+  readonly version: string;
+  readonly catalogHash: string;
+  readonly evidenceHash: string;
+}): string {
+  return `${profiles.version}:${profiles.catalogHash}:${profiles.evidenceHash}`;
+}
+
+const futureGameDaysSchema = z
+  .object({
+    home: z.array(z.number().int().nonnegative()).optional(),
+    away: z.array(z.number().int().nonnegative()).optional(),
+  })
+  .strict();
+
+const healthRequestFields = {
+  health: hoopLegacyTeamHealthMapSchema.optional(),
+  futureGameDays: futureGameDaysSchema.optional(),
+  injuryProfiles: fullCourtHealthProfileSetSchema.optional(),
+  healthProfilesKey: z.string().min(1).max(160).optional(),
+};
 
 const HOOP_LEGACY_APPROACH_VALUES = [
   'scoring-load',
@@ -89,6 +114,8 @@ const fixtureRequestShape = requestBase.extend({
   seasonKey: seasonKeySchema,
   fixture: hoopLegacyScheduledFixtureSchema,
   input: fixtureInputSchema,
+  dayOffset: z.number().int().nonnegative(),
+  ...healthRequestFields,
 });
 
 function refineFixtureRequest(
@@ -152,6 +179,9 @@ const seasonBatchRequestSchema = requestBase.extend({
   seasonDigest: z.string().min(1).max(64),
   universe: hoopLegacyUniverseSchema.optional(),
   fixtures: z.array(seasonBatchEntrySchema).min(1).max(64),
+  health: hoopLegacyTeamHealthMapSchema.optional(),
+  injuryProfiles: fullCourtHealthProfileSetSchema.optional(),
+  healthProfilesKey: z.string().min(1).max(160).optional(),
 });
 
 const playoffPlanSchema = z
@@ -193,6 +223,9 @@ const playoffFixtureRequestShape = requestBase.extend({
   universe: hoopLegacyUniverseSchema.optional(),
   plan: playoffPlanSchema,
   approach: hoopLegacyApproachSchema.nullable().optional(),
+  playoffGameIndex: z.number().int().nonnegative(),
+  dayOffset: z.number().int().nonnegative(),
+  ...healthRequestFields,
 });
 
 const seasonBatchResultSchema = z
@@ -220,6 +253,16 @@ export const hoopLegacyWorkerRequestSchema = z
     }),
   ])
   .superRefine((request, context) => {
+    if (
+      request.injuryProfiles !== undefined &&
+      request.healthProfilesKey !== hoopLegacyHealthProfilesKey(request.injuryProfiles)
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['healthProfilesKey'],
+        message: 'the health profile key does not match the supplied profiles',
+      });
+    }
     if (
       request.type === 'hoop-legacy-simulate-fixture' ||
       request.type === 'hoop-legacy-simulate-watched-fixture'

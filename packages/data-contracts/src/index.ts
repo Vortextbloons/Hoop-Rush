@@ -118,7 +118,15 @@ export { ROOM_PROTOCOL_VERSION, describeLegacyRoomRejection } from './multiplaye
 
 export * from './command-commit.ts';
 export * from './hoop-legacy-versions.ts';
+export * from './hoop-legacy-constants.ts';
+export * from './hoop-legacy-totals.ts';
+export * from './hoop-legacy-league.ts';
+export * from './hoop-legacy-career-entry.ts';
 export * from './hoop-legacy.ts';
+export * from './hoop-legacy-health.ts';
 export * from './hoop-legacy-season.ts';
+export * from './hoop-legacy-offseason.ts';
+export * from './hoop-legacy-free-agency.ts';
+export * from './hoop-legacy-library.ts';
 export * from './portraits.ts';
 export * from './loaders/portraits.ts';

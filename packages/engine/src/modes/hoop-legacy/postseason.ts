@@ -8,6 +8,7 @@ import {
   capRushSeriesWinner,
   havocInstanceSeed,
   type HoopLegacyGameFacts,
+  type SeasonKey,
   type Seed,
 } from '@hoop-rush/data-contracts';
 import {
@@ -71,6 +72,7 @@ export function hoopLegacyPlayoffGameSeed(
   round: number,
   seriesSlot: number,
   gameOrdinal: number,
+  seasonKey?: SeasonKey,
 ): Seed {
   const slotCount = slotCountForRound(round);
   if (
@@ -86,7 +88,7 @@ export function hoopLegacyPlayoffGameSeed(
   return havocInstanceSeed(
     runSeed,
     HOOP_LEGACY_PLAYOFF_GAME_SEED_PURPOSE,
-    `${String(round)}:${String(seriesSlot)}:${String(gameOrdinal)}`,
+    `${seasonKey === undefined ? '' : `${seasonKey}:`}${String(round)}:${String(seriesSlot)}:${String(gameOrdinal)}`,
   );
 }
 
@@ -119,6 +121,7 @@ export function hoopLegacyPlayoffGameId(
   round: number,
   seriesSlot: number,
   gameOrdinal: number,
+  seasonKey?: SeasonKey,
 ): string {
   const slotCount = slotCountForRound(round);
   if (
@@ -131,7 +134,9 @@ export function hoopLegacyPlayoffGameId(
   ) {
     throw new Error('Hoop Legacy playoffs: invalid game identity');
   }
-  return `hlpg-${String(round)}-${String(seriesSlot)}-${String(gameOrdinal)}`;
+  return seasonKey === undefined
+    ? `hlpg-${String(round)}-${String(seriesSlot)}-${String(gameOrdinal)}`
+    : `hlpg-${seasonKey}-${String(round)}-${String(seriesSlot)}-${String(gameOrdinal)}`;
 }
 
 function checkedGame(raw: HoopLegacyPlayoffGameFact): HoopLegacyPlayoffGameFact {
@@ -141,7 +146,9 @@ function checkedGame(raw: HoopLegacyPlayoffGameFact): HoopLegacyPlayoffGameFact 
     !Number.isSafeInteger(game.seriesSlot) ||
     game.seriesSlot < 0 ||
     game.seriesSlot >= slotCount ||
-    game.gameId !== hoopLegacyPlayoffGameId(game.round, game.seriesSlot, game.gameOrdinal)
+    (game.gameId !== hoopLegacyPlayoffGameId(game.round, game.seriesSlot, game.gameOrdinal) &&
+      game.gameId !==
+        hoopLegacyPlayoffGameId(game.round, game.seriesSlot, game.gameOrdinal, game.seasonKey))
   ) {
     throw new Error(`Hoop Legacy playoffs: invalid game identity for ${game.gameId}`);
   }
@@ -224,7 +231,13 @@ function attachGames(
     }
     const plan = nextPlayoffGamePlan({
       series: { ...series, games: accumulated },
-      seed: hoopLegacyPlayoffGameSeed(runSeed, series.round, series.seriesSlot, game.gameOrdinal),
+      seed: hoopLegacyPlayoffGameSeed(
+        runSeed,
+        series.round,
+        series.seriesSlot,
+        game.gameOrdinal,
+        game.seasonKey,
+      ),
       userTeamId: userTeamId ?? '',
       finalsRound: NBA_PLAYOFF_ROUNDS,
     });
@@ -246,6 +259,8 @@ export function deriveHoopLegacyPostseason(input: {
   readonly playoffGames: readonly HoopLegacyPlayoffGameFact[];
   readonly runSeed: Seed;
   readonly userTeamId?: string;
+  /** When supplied, playoff game keys and seeds stay scoped to this season. */
+  readonly seasonKey?: SeasonKey;
 }): HoopLegacyPostseason {
   if (input.regularSeasonGames.length !== HOOP_LEGACY_SEASON_FIXTURE_COUNT) {
     throw new Error('Hoop Legacy playoffs require a complete regular season');
@@ -404,13 +419,19 @@ export function deriveHoopLegacyPostseason(input: {
               nextSeries.round,
               nextSeries.seriesSlot,
               ordinal,
+              input.seasonKey,
             ),
             userTeamId: input.userTeamId ?? '',
             finalsRound: NBA_PLAYOFF_ROUNDS,
           });
           return {
             ...plan,
-            gameId: hoopLegacyPlayoffGameId(plan.round, plan.seriesSlot, plan.gameOrdinal),
+            gameId: hoopLegacyPlayoffGameId(
+              plan.round,
+              plan.seriesSlot,
+              plan.gameOrdinal,
+              input.seasonKey,
+            ),
           };
         })();
 
@@ -449,6 +470,8 @@ export function appendHoopLegacyPlayoffGame(input: {
   readonly regularSeasonGames: readonly HoopLegacyGameFacts[];
   readonly runSeed: Seed;
   readonly userTeamId?: string;
+  /** When supplied, the next fixture keeps season-scoped game keys. */
+  readonly seasonKey?: SeasonKey;
 }): HoopLegacyPostseason {
   const next = input.postseason.nextFixture;
   if (next === null) {
@@ -517,13 +540,19 @@ export function appendHoopLegacyPlayoffGame(input: {
               nextSeries.round,
               nextSeries.seriesSlot,
               ordinal,
+              input.seasonKey,
             ),
             userTeamId: input.userTeamId ?? '',
             finalsRound: NBA_PLAYOFF_ROUNDS,
           });
           return {
             ...plan,
-            gameId: hoopLegacyPlayoffGameId(plan.round, plan.seriesSlot, plan.gameOrdinal),
+            gameId: hoopLegacyPlayoffGameId(
+              plan.round,
+              plan.seriesSlot,
+              plan.gameOrdinal,
+              input.seasonKey,
+            ),
           };
         })();
 

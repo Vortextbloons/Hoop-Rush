@@ -52,6 +52,9 @@ export {
   type HoopLegacyCareerCommandLookup,
   type HoopLegacyFixtureCommandLookup,
   type HoopLegacyFixtureCommitResult,
+  type HoopLegacyFreeAgentSigningCommitResult,
+  type HoopLegacyOffseasonCommandLookup,
+  type HoopLegacyOffseasonCommitResult,
   type HoopLegacyPlayoffBatchCommitResult,
   type HoopLegacyPregameChoiceCommitResult,
   type HoopLegacySeasonBatchCommitResult,
@@ -59,3 +62,7 @@ export {
   type HoopLegacyStartCareerCommitResult,
   type HoopLegacyUndraftedSigningCommitResult,
 } from './repositories/hoop-legacy-universe.ts';
+export {
+  DexieHoopLegacyLibraryRepository,
+  createHoopLegacyLibraryRepository,
+} from './repositories/hoop-legacy-library.ts';

@@ -4,8 +4,27 @@ export {
   type HoopLegacyAdvanceOutcome,
 } from './commands.ts';
 export {
+  advanceHoopLegacyOffseason,
+  openHoopLegacyCareerRecap,
+  openHoopLegacyLeagueHistory,
+  openHoopLegacySeasonEdition,
+  openHoopLegacySeasonHistory,
+  hoopLegacySeasonPlayerTotals,
+  type AdvanceHoopLegacyOffseasonInput,
+  type HoopLegacyCareerRecap,
+  type HoopLegacyCareerRecapSeason,
+  type HoopLegacyLeagueHistory,
+  type HoopLegacyOffseasonOutcome,
+  type HoopLegacyOffseasonSnapshot,
+  type HoopLegacySeasonHistory,
+  type OpenHoopLegacyOffseasonInput,
+  type OpenHoopLegacySeasonHistoryInput,
+} from './offseason.ts';
+export {
   advanceHoopLegacyPlayoffs,
   advanceHoopLegacySeason,
+  foldHoopLegacyHealth,
+  hoopLegacyRegularHealthAtCursor,
   openHoopLegacySeason,
   openHoopLegacySeasonSummary,
   submitHoopLegacyPregameChoice,
@@ -25,6 +44,7 @@ export {
   hoopLegacyAppliedApproachOf,
   hoopLegacyControlledPlacement,
   hoopLegacyDecisionIdOf,
+  hoopLegacyForfeitApproach,
   hoopLegacyInitialSeasonCheckpoint,
   hoopLegacyPlayoffGameFactsFromSimulation,
   hoopLegacyPlayoffPregameDecisionFor,
@@ -33,6 +53,17 @@ export {
   hoopLegacySeasonStageOf,
 } from './season-game.ts';
 export { buildHoopLegacySeasonSummary } from './season-summary.ts';
+export {
+  hoopLegacyFreeAgentOffersOf,
+  hoopLegacyPendingFreeAgencyOf,
+  openHoopLegacyFreeAgency,
+  signHoopLegacyFreeAgent,
+  type HoopLegacyFreeAgencySnapshot,
+  type HoopLegacyPendingFreeAgencyDecision,
+  type OpenHoopLegacyFreeAgencyInput,
+  type SignHoopLegacyFreeAgentInput,
+  type SignHoopLegacyFreeAgentOutcome,
+} from './free-agency.ts';
 export {
   hoopLegacyRoleForDraftPick,
   hoopLegacyRoleForUndraftedSigning,
@@ -48,9 +79,21 @@ export {
   type StartHoopLegacyCareerOutcome,
 } from './career.ts';
 export {
+  HOOP_LEGACY_DEFAULT_PRE_DRAFT_CHOICES,
+  previewHoopLegacyCareerBuild,
+  reportHoopLegacyDraftClass,
+  type HoopLegacyCareerBuildPreview,
+  type HoopLegacyDraftClassReport,
+  type PreviewHoopLegacyCareerBuildInput,
+  type ReportHoopLegacyDraftClassInput,
+} from './career-entry.ts';
+export {
+  HOOP_LEGACY_FORFEIT_POINTS,
   HOOP_LEGACY_MODERN_ERA_ID,
   assertHoopLegacyGameFacts,
   buildHoopLegacyFixtureSimulationRequest,
+  hoopLegacyRebaseOpeningHealth,
+  hoopLegacyFixtureSideHealth,
   hoopLegacyGameFactsFromSimulation,
   hoopLegacyLeagueFieldOf,
   hoopLegacyLiveRosterPlayers,
@@ -68,6 +111,9 @@ export type {
   HoopLegacyFixtureCommitResult,
   HoopLegacyFixtureSimulationRequest,
   HoopLegacyFixtureSimulator,
+  HoopLegacyFreeAgentSigningCommitResult,
+  HoopLegacyOffseasonCommandLookup,
+  HoopLegacyOffseasonCommitResult,
   HoopLegacyPlayoffBatchCommitResult,
   HoopLegacyPlayoffFixtureSimulationRequest,
   HoopLegacyPlayoffFixtureSimulator,
@@ -94,3 +140,23 @@ export {
   type HoopLegacyUniverseSnapshot,
   type OpenHoopLegacyUniverseInput,
 } from './universe.ts';
+export {
+  archiveHoopLegacyUniverse,
+  createHoopLegacyUniverseInLibrary,
+  exportHoopLegacyUniverse,
+  importHoopLegacyUniverse,
+  listHoopLegacyUniverses,
+  resumeHoopLegacyUniverse,
+  type ArchiveHoopLegacyUniverseInput,
+  type CreateHoopLegacyUniverseInLibraryInput,
+  type ExportHoopLegacyUniverseInput,
+  type HoopLegacyLibraryCreationDependencies,
+  type HoopLegacyLibraryDependencies,
+  type HoopLegacyLibraryRepositoryPort,
+  type HoopLegacyUniverseExport,
+  type HoopLegacyUniverseImportRejectionReason,
+  type HoopLegacyUniverseImportResult,
+  type HoopLegacyUniverseLibraryCreation,
+  type ImportHoopLegacyUniverseInput,
+  type ListHoopLegacyUniversesInput,
+} from './library.ts';

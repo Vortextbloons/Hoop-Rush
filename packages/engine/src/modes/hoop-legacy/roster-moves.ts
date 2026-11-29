@@ -61,6 +61,8 @@ export interface HoopLegacyRosterPlayer {
   readonly playoffStats?: HoopLegacyPlayerTotals;
   readonly role: HoopLegacyCareerRole | null;
   readonly potentialOverall?: number;
+  /** Controlled-athlete development points banked for the next offseason. */
+  readonly bankedDevelopmentPoints?: number;
   readonly editions?: readonly HoopLegacyPlayerEdition[];
   /**
    * Health-owned availability. The offseason carries this row unchanged; it
@@ -81,7 +83,8 @@ export type HoopLegacyRosterMoveKind =
   | 'contract-expired'
   | 'retired'
   | 'rookie-signed'
-  | 'free-agent-signed';
+  | 'free-agent-signed'
+  | 're-signed';
 
 /** Auditable roster consequence. The caller decides how to present it. */
 export interface HoopLegacyRosterMove {
@@ -232,7 +235,14 @@ function teamById(
   franchiseId: string,
   errorCode: HoopLegacyRosterMoveErrorCode = 'unknown-franchise',
 ): HoopLegacyRosterTeam {
-  const team = teams.find((candidate) => candidate.franchiseId === franchiseId);
+  const matches = teams.filter((candidate) => candidate.franchiseId === franchiseId);
+  if (matches.length > 1) {
+    throw new HoopLegacyRosterMoveError(
+      'duplicate-franchise',
+      `hoop legacy roster state repeats franchise ${franchiseId}`,
+    );
+  }
+  const team = matches[0];
   if (team === undefined) {
     throw new HoopLegacyRosterMoveError(
       errorCode,
@@ -262,6 +272,16 @@ function validateRosterAfterMove(team: HoopLegacyRosterTeam): void {
       'roster-size',
       `hoop legacy roster move leaves ${team.franchiseId} with ${String(team.roster.length)} players`,
     );
+  }
+  const ids = new Set<string>();
+  for (const player of team.roster) {
+    if (ids.has(player.player.playerId)) {
+      throw new HoopLegacyRosterMoveError(
+        'duplicate-player',
+        `hoop legacy roster move repeats ${player.player.playerId} on ${team.franchiseId}`,
+      );
+    }
+    ids.add(player.player.playerId);
   }
   if (!hoopLegacyRosterIsLegal(team.roster.map((player) => player.player))) {
     throw new HoopLegacyRosterMoveError(
@@ -438,6 +458,12 @@ export function assertHoopLegacyRosterPlayer(player: HoopLegacyRosterPlayer, lab
     if (availability.playerId !== player.player.playerId) {
       throw new Error(`hoop legacy: ${label} availability belongs to another player`);
     }
+  }
+  if (
+    player.bankedDevelopmentPoints !== undefined &&
+    (!Number.isSafeInteger(player.bankedDevelopmentPoints) || player.bankedDevelopmentPoints < 0)
+  ) {
+    throw new Error(`hoop legacy: ${label} has invalid banked development points`);
   }
   for (const edition of player.editions ?? []) {
     if (edition.playerId !== player.player.playerId || edition.personId !== player.personId) {

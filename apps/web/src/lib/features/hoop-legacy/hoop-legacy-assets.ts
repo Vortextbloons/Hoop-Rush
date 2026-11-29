@@ -1,8 +1,10 @@
 import {
+  fullCourtHealthProfileSetSchema,
   loadStartingRoster,
   parseStartingRoster,
   startingRosterEntryFor,
   type EraSimulationProfile,
+  type FullCourtHealthProfileSet,
   type HoopRushManifest,
   type ModernRoster,
   type PortraitLibrary,
@@ -42,6 +44,26 @@ export async function loadHoopLegacySimulationProfile(
     throw new Error(`The ${eraId} simulation profile is unavailable.`);
   }
   return getEraSimulationProfile(entry);
+}
+
+/**
+ * The packaged injury prior fitted from the same historical catalog. Optional:
+ * manifests without the artifact still simulate, just without new injuries.
+ */
+let healthProfilesPromise: Promise<FullCourtHealthProfileSet | null> | null = null;
+
+export function loadHoopLegacyHealthProfiles(): Promise<FullCourtHealthProfileSet | null> {
+  if (healthProfilesPromise === null) {
+    healthProfilesPromise = loadManifestAsset({
+      key: 'hoop-legacy/health-profiles',
+      label: 'Hoop Legacy historical injury profiles',
+      parse: (value) => fullCourtHealthProfileSetSchema.parse(value),
+      find: (manifest) => manifest.fullCourtHealthProfiles ?? null,
+      missingMessage: 'The Hoop Legacy historical injury profiles are unavailable.',
+      optional: true,
+    }).catch(() => null);
+  }
+  return healthProfilesPromise;
 }
 
 /**

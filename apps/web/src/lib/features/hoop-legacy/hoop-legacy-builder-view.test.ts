@@ -9,12 +9,14 @@ import { buildManifest } from '@hoop-rush/test-fixtures';
 import { render } from 'svelte/server';
 import HoopLegacyRookieBuilderView from './HoopLegacyRookieBuilderView.svelte';
 import {
+  hoopLegacyAssessmentAdjustmentLabel,
   hoopLegacyBuilderStage,
   hoopLegacyDraftRangeLabel,
   hoopLegacyIssueForField,
   hoopLegacyNextBuilderStage,
   hoopLegacyPreviousBuilderStage,
   hoopLegacyScoutRangeLabel,
+  type HoopLegacyAssessmentView,
   type HoopLegacyBuilderViewProps,
   type HoopLegacyRatingKey,
   type HoopLegacyRatingView,
@@ -254,11 +256,85 @@ const BASE_PROPS: HoopLegacyBuilderViewProps = {
   onPortraitSelect: () => undefined,
   onMeasurementChange: () => undefined,
   onRatingChange: () => undefined,
+  onWorkoutFocusChange: () => undefined,
+  onInterviewRoleChange: () => undefined,
   onResetStage: () => undefined,
   onResetBuild: () => undefined,
   onComplete: () => undefined,
   onRetry: () => undefined,
   onRetryScouting: () => undefined,
+};
+
+const ASSESSMENT: HoopLegacyAssessmentView = {
+  status: 'complete',
+  statusLabel: 'Complete',
+  workoutFocus: {
+    selected: 'playmaking',
+    options: [
+      { id: 'shooting', label: 'Shooting', note: 'Threes, midrange, free throws' },
+      { id: 'finishing', label: 'Finishing', note: 'Rim pressure and contact' },
+      { id: 'playmaking', label: 'Playmaking', note: 'Handle, passing, offensive IQ' },
+      { id: 'perimeter-defense', label: 'Perimeter defense', note: 'On-ball and steals' },
+      { id: 'interior-defense', label: 'Interior defense', note: 'Rim protection and glass' },
+      { id: 'athleticism', label: 'Athleticism', note: 'Speed, strength, vertical' },
+    ],
+  },
+  interviewRole: {
+    selected: 'three-and-d',
+    options: [
+      { id: 'primary-creator', label: 'Primary creator', note: 'On-ball engine' },
+      { id: 'scoring-wing', label: 'Scoring wing', note: 'Bucket-getting wing' },
+      { id: 'three-and-d', label: 'Three-and-D', note: 'Spacing and perimeter stops' },
+      { id: 'defensive-anchor', label: 'Defensive anchor', note: 'Back-line leader' },
+      { id: 'stretch-big', label: 'Stretch big', note: 'Pick-and-pop size' },
+      { id: 'connector', label: 'Connector', note: 'Glue and second-side reads' },
+    ],
+  },
+  workout: {
+    label: 'Workout grade',
+    valueLabel: '78 / 100',
+    note: 'Playmaking group',
+    metrics: [
+      { id: 'ballHandling', label: 'Ball handling', valueLabel: '78' },
+      { id: 'passing', label: 'Passing', valueLabel: '75' },
+      { id: 'offensiveIq', label: 'Offensive IQ', valueLabel: '76' },
+    ],
+  },
+  interview: {
+    label: 'Role fit',
+    valueLabel: '74 / 100',
+    note: 'Three-and-D',
+    metrics: [
+      { id: 'threePoint', label: 'Three-point', valueLabel: '82' },
+      { id: 'perimeterDefense', label: 'Perimeter defense', valueLabel: '71' },
+      { id: 'steal', label: 'Steal', valueLabel: '69' },
+    ],
+  },
+  scouting: {
+    scoutingAdjustment: 1,
+    draftRange: { low: 12, high: 18 },
+    label: 'The league moved the projection up one board slot.',
+    note: 'The workout confirmed the shooting and the interview matched a clear wing role.',
+  },
+  teamFits: [
+    {
+      franchiseId: 'por',
+      teamLabel: 'Portland Pioneers',
+      abbreviation: 'POR',
+      roleNeed: 32,
+      roleFit: 71,
+      draftAdjustment: 2,
+    },
+    {
+      franchiseId: 'cha',
+      teamLabel: 'Charlotte Flight',
+      abbreviation: 'CHA',
+      roleNeed: 24,
+      roleFit: 68,
+      draftAdjustment: 0,
+    },
+  ],
+  updatedLabel: 'Assessment recorded for this build.',
 };
 
 function renderBuilder(overrides: Partial<HoopLegacyBuilderViewProps> = {}): string {
@@ -461,6 +537,63 @@ describe('HoopLegacyRookieBuilderView', () => {
     expect(next).toContain('hl-builder-issues');
   });
 
+  test('shows The Lab as a custom league with no budget limit', () => {
+    const body = renderBuilder({
+      stage: 'game',
+      entry: {
+        modeLabel: 'The Lab',
+        classificationLabel: 'Custom league',
+        summary: 'A custom league with no build budget, used to test unusual prospects.',
+        budgetLabel: 'No budget limit',
+        story: null,
+      },
+      budget: {
+        remaining: null,
+        total: null,
+        spent: 812,
+        ratingCap: 90,
+        ratingRange: { min: 25, max: 90 },
+        unlimited: true,
+        note: 'The Lab has no budget limit. Every rating still caps at 90 and every body and position rule still applies.',
+      },
+    });
+
+    expect(body).toContain('Hoop Legacy · The Lab');
+    expect(body).toContain('Custom league');
+    expect(body).toContain('No limit');
+    expect(body).toContain('Lab build');
+    expect(body).toContain('No budget limit in The Lab.');
+    expect(body).toContain('Every rating still caps at 90');
+  });
+
+  test('shows the origin story backstory and selected objectives', () => {
+    const body = renderBuilder({
+      stage: 'player',
+      entry: {
+        modeLabel: 'Origin Stories',
+        classificationLabel: 'Standard league',
+        summary: 'A 5-foot-10 scoring point guard with elite shooting.',
+        budgetLabel: 'Standard budget',
+        story: {
+          title: 'Small Guard, Big Stage',
+          circumstances: 'A 5-foot-10 scoring point guard with elite shooting.',
+          objectives: [
+            {
+              id: 'small-guard-rotation',
+              label: 'Earn a rotation role',
+              note: 'Try to become a regular rotation guard.',
+            },
+          ],
+        },
+      },
+    });
+
+    expect(body).toContain('Hoop Legacy · Origin Stories');
+    expect(body).toContain('Small Guard, Big Stage');
+    expect(body).toContain('Earn a rotation role');
+    expect(body).toContain('Try to become a regular rotation guard.');
+  });
+
   test('renders busy state with a live label and disabled navigation', () => {
     const body = renderBuilder({ busy: true, busyLabel: 'Saving your prospect…' });
     const next = buttonOpeningTag(body, 'Saving your prospect…');
@@ -481,6 +614,115 @@ describe('HoopLegacyRookieBuilderView', () => {
     expect(body).toContain('Undrafted players can still sign and earn a role.');
     expect(body).toContain('Build identity');
     expect(body).toContain('Scoring creator');
+    expect(body).not.toContain('Pre-draft assessment');
+    expect(body).toContain('Your draft estimates are set. Enter the draft when ready.');
+    expect(buttonOpeningTag(body, 'Enter the draft')).not.toContain('disabled');
+  });
+
+  test('emits typed workout focus and interview role choices with selected state', () => {
+    const body = renderBuilder({
+      stage: 'future',
+      assessment: {
+        ...ASSESSMENT,
+        status: 'idle',
+        statusLabel: null,
+        workout: null,
+        interview: null,
+        scouting: null,
+        teamFits: [],
+        updatedLabel: null,
+      },
+    });
+
+    expect(body).toContain('Pre-draft assessment');
+    expect(body).toContain('Not run');
+    expect(body).toContain('Workout focus');
+    expect(body).toContain('Interview role');
+    expect(body).toContain('Threes, midrange, free throws');
+    expect(body).toContain('Glue and second-side reads');
+    expect(buttonOpeningTag(body, 'Playmaking')).toContain('aria-pressed="true"');
+    expect(buttonOpeningTag(body, 'Shooting')).toContain('aria-pressed="false"');
+    expect(buttonOpeningTag(body, 'Three-and-D')).toContain('aria-pressed="true"');
+    expect(buttonOpeningTag(body, 'Primary creator')).toContain('aria-pressed="false"');
+    expect(body).toContain('Choose a workout focus and an interview role, then enter the draft.');
+    expect(body).not.toContain('Scouts finalize the range');
+  });
+
+  test('renders supplied combine reads, scouting update, and team fit as estimates', () => {
+    const body = renderBuilder({ stage: 'future', assessment: ASSESSMENT });
+
+    expect(body).toContain('Complete');
+    expect(body).toContain('Workout grade');
+    expect(body).toContain('78 / 100');
+    expect(body).toContain('Playmaking group');
+    expect(body).toContain('Ball handling');
+    expect(body).toContain('Offensive IQ');
+    expect(body).toContain('Role fit');
+    expect(body).toContain('74 / 100');
+    expect(body).toContain('Three-and-D');
+    expect(body).toContain('Perimeter defense');
+    expect(body).toContain('Scouting update · Estimate');
+    expect(body).toContain('+1');
+    expect(body).toContain('board points');
+    expect(body).toContain('Updated projection');
+    expect(body).toContain('Pick 12–18');
+    expect(body).toContain('The league moved the projection up one board slot.');
+    expect(body).toContain('Team fit');
+    expect(body).toContain('Portland Pioneers');
+    expect(body).toContain('POR');
+    expect(body).toContain('Need');
+    expect(body).toContain('32');
+    expect(body).toContain('Fit');
+    expect(body).toContain('71');
+    expect(body).toContain('Board');
+    expect(body).toContain('+2');
+    expect(body).toContain('Charlotte Flight');
+    expect(body).toContain('Assessment recorded for this build.');
+    expect(body).toContain('Assessment estimates are in. Enter the draft when ready.');
+    expect(buttonOpeningTag(body, 'Shooting')).not.toContain('disabled');
+  });
+
+  test('announces a running assessment and locks the choices', () => {
+    const body = renderBuilder({
+      stage: 'future',
+      assessment: {
+        ...ASSESSMENT,
+        status: 'pending',
+        statusLabel: null,
+        message: 'Reading the workout and interview…',
+        workout: null,
+        interview: null,
+        scouting: null,
+        teamFits: [],
+      },
+    });
+
+    expect(body).toContain('aria-busy="true"');
+    expect(body).toContain('Reading the workout and interview…');
+    expect(buttonOpeningTag(body, 'Shooting')).toContain('disabled');
+    expect(buttonOpeningTag(body, 'Three-and-D')).toContain('disabled');
+  });
+
+  test('keeps the draft action available when the assessment is unavailable', () => {
+    const body = renderBuilder({
+      stage: 'future',
+      assessment: {
+        ...ASSESSMENT,
+        status: 'unavailable',
+        statusLabel: null,
+        message: 'The combine data was incomplete.',
+        workout: null,
+        interview: null,
+        scouting: null,
+        teamFits: [],
+        updatedLabel: null,
+      },
+    });
+
+    expect(body).toContain('Assessment unavailable');
+    expect(body).toContain('The combine data was incomplete.');
+    expect(body).toContain('Enter the draft when ready; assessment results are unavailable.');
+    expect(body).not.toContain('Workout grade');
     expect(buttonOpeningTag(body, 'Enter the draft')).not.toContain('disabled');
   });
 
@@ -511,6 +753,9 @@ describe('HoopLegacyRookieBuilderView', () => {
     expect(hoopLegacyScoutRangeLabel({ low: 90, high: 90 })).toBe('90');
     expect(hoopLegacyDraftRangeLabel({ low: 8, high: 14 })).toBe('Pick 8–14');
     expect(hoopLegacyDraftRangeLabel({ low: 1, high: 1 })).toBe('Pick 1');
+    expect(hoopLegacyAssessmentAdjustmentLabel(2)).toBe('+2');
+    expect(hoopLegacyAssessmentAdjustmentLabel(0)).toBe('0');
+    expect(hoopLegacyAssessmentAdjustmentLabel(-1)).toBe('-1');
   });
 
   test('finds the visible issue attached to a field', () => {

@@ -17,7 +17,7 @@ import {
 } from '@hoop-rush/data-contracts';
 import {
   createEngineContext,
-  simulateHoopLegacyFixture,
+  simulateHoopLegacyHealthFixture,
   type EngineContext,
 } from '@hoop-rush/engine';
 import {
@@ -172,7 +172,10 @@ function rosterPlayerIdentities(roster: ModernRoster) {
 function engineSimulator(context: EngineContext): HoopLegacyFixtureSimulator {
   return (request: HoopLegacyFixtureSimulationRequest): Promise<HoopLegacyGameFacts> =>
     Promise.resolve(
-      hoopLegacyGameFactsFromSimulation(request, simulateHoopLegacyFixture(request.input, context)),
+      hoopLegacyGameFactsFromSimulation(
+        request,
+        simulateHoopLegacyHealthFixture(request.input, context, { dayOffset: request.dayOffset }),
+      ),
     );
 }
 

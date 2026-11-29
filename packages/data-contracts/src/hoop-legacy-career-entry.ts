@@ -1,0 +1,171 @@
+import { z } from 'zod';
+import {
+  contentHashSchema,
+  franchiseIdSchema,
+  idSchema,
+  playerIdSchema,
+  seedSchema,
+} from './ids.ts';
+import { portraitIdSchema } from './portraits.ts';
+import { REQUIRED_RATING_KEYS } from './simulation.ts';
+
+export const HOOP_LEGACY_SETUP_RULES_VERSION = 'hoop-legacy-setup-v1';
+export const HOOP_LEGACY_ORIGIN_STORIES_VERSION = 'hoop-legacy-origin-stories-v1';
+export const HOOP_LEGACY_PRE_DRAFT_RULES_VERSION = 'hoop-legacy-pre-draft-v1';
+
+export const hoopLegacyOriginStoryIdSchema = z.enum([
+  'small-guard-big-stage',
+  'second-look-lockdown-wing',
+  'overseas-rim-anchor',
+]);
+export type HoopLegacyOriginStoryId = z.infer<typeof hoopLegacyOriginStoryIdSchema>;
+
+export const hoopLegacyWorkoutFocusSchema = z.enum([
+  'shooting',
+  'finishing',
+  'playmaking',
+  'perimeter-defense',
+  'interior-defense',
+  'athleticism',
+]);
+export type HoopLegacyWorkoutFocus = z.infer<typeof hoopLegacyWorkoutFocusSchema>;
+
+export const hoopLegacyInterviewRoleSchema = z.enum([
+  'primary-creator',
+  'scoring-wing',
+  'three-and-d',
+  'defensive-anchor',
+  'stretch-big',
+  'connector',
+]);
+export type HoopLegacyInterviewRole = z.infer<typeof hoopLegacyInterviewRoleSchema>;
+
+export const hoopLegacyPreDraftChoicesSchema = z
+  .object({
+    workoutFocus: hoopLegacyWorkoutFocusSchema,
+    interviewRole: hoopLegacyInterviewRoleSchema,
+  })
+  .strict();
+export type HoopLegacyPreDraftChoices = z.infer<typeof hoopLegacyPreDraftChoicesSchema>;
+
+export const hoopLegacyCareerSetupSelectionSchema = z.discriminatedUnion('mode', [
+  z.object({ mode: z.literal('rise') }).strict(),
+  z.object({ mode: z.literal('lab') }).strict(),
+  z
+    .object({
+      mode: z.literal('origin-stories'),
+      storyId: hoopLegacyOriginStoryIdSchema,
+      objectiveIds: z.array(idSchema).max(12).optional(),
+    })
+    .strict(),
+]);
+export type HoopLegacyCareerSetupSelection = z.input<typeof hoopLegacyCareerSetupSelectionSchema>;
+
+const hoopLegacyCareerBuildProvenanceSchema = z
+  .object({
+    source: z.enum(['player-authored', 'origin-story']),
+    buildDigest: contentHashSchema,
+    portraitId: portraitIdSchema.nullable(),
+  })
+  .strict();
+
+export const hoopLegacyCareerSetupSchema = z.discriminatedUnion('mode', [
+  z
+    .object({
+      rulesVersion: z.literal(HOOP_LEGACY_SETUP_RULES_VERSION),
+      mode: z.literal('rise'),
+      universeClassification: z.literal('standard'),
+      objectiveIds: z.array(idSchema).max(0),
+      buildProvenance: hoopLegacyCareerBuildProvenanceSchema.extend({
+        source: z.literal('player-authored'),
+      }),
+    })
+    .strict(),
+  z
+    .object({
+      rulesVersion: z.literal(HOOP_LEGACY_SETUP_RULES_VERSION),
+      mode: z.literal('lab'),
+      universeClassification: z.literal('custom'),
+      objectiveIds: z.array(idSchema).max(0),
+      buildProvenance: hoopLegacyCareerBuildProvenanceSchema.extend({
+        source: z.literal('player-authored'),
+      }),
+    })
+    .strict(),
+  z
+    .object({
+      rulesVersion: z.literal(HOOP_LEGACY_SETUP_RULES_VERSION),
+      originStoriesVersion: z.literal(HOOP_LEGACY_ORIGIN_STORIES_VERSION),
+      mode: z.literal('origin-stories'),
+      universeClassification: z.enum(['standard', 'custom']),
+      story: z.object({ id: hoopLegacyOriginStoryIdSchema, version: z.literal(1) }).strict(),
+      objectiveIds: z.array(idSchema).max(12),
+      buildProvenance: hoopLegacyCareerBuildProvenanceSchema.extend({
+        source: z.literal('origin-story'),
+      }),
+    })
+    .strict(),
+]);
+export type HoopLegacyCareerSetup = z.infer<typeof hoopLegacyCareerSetupSchema>;
+
+export const hoopLegacyPreDraftRatingEvidenceSchema = z
+  .object({
+    field: z.enum(REQUIRED_RATING_KEYS),
+    value: z.number().int().min(0).max(100),
+  })
+  .strict();
+
+export const hoopLegacyPreDraftTeamReadSchema = z
+  .object({
+    franchiseId: franchiseIdSchema,
+    roleNeed: z.number().int().min(0).max(40),
+    roleFit: z.number().int().min(0).max(100),
+    draftAdjustment: z.number().int().min(-2).max(2),
+  })
+  .strict();
+
+export const hoopLegacyPreDraftReportSchema = z
+  .object({
+    rulesVersion: z.literal(HOOP_LEGACY_PRE_DRAFT_RULES_VERSION),
+    assessmentSeed: seedSchema,
+    prospectSeed: seedSchema,
+    prospectId: playerIdSchema,
+    choices: hoopLegacyPreDraftChoicesSchema,
+    workout: z
+      .object({
+        evidence: z.array(hoopLegacyPreDraftRatingEvidenceSchema).min(1).max(4),
+        score: z.number().int().min(0).max(100),
+      })
+      .strict(),
+    interview: z
+      .object({
+        role: hoopLegacyInterviewRoleSchema,
+        roleFit: z.number().int().min(0).max(100),
+        evidence: z.array(hoopLegacyPreDraftRatingEvidenceSchema).min(1).max(4),
+      })
+      .strict(),
+    scoutingAdjustment: z.number().int().min(-2).max(2),
+    teamReads: z.array(hoopLegacyPreDraftTeamReadSchema).max(64),
+  })
+  .strict()
+  .superRefine((report, context) => {
+    if (report.interview.role !== report.choices.interviewRole) {
+      context.addIssue({
+        code: 'custom',
+        path: ['interview', 'role'],
+        message: 'the interview role must match the selected role',
+      });
+    }
+    const franchiseIds = new Set<string>();
+    for (const read of report.teamReads) {
+      if (franchiseIds.has(read.franchiseId)) {
+        context.addIssue({
+          code: 'custom',
+          path: ['teamReads'],
+          message: `pre-draft report repeats franchise ${read.franchiseId}`,
+        });
+      }
+      franchiseIds.add(read.franchiseId);
+    }
+  });
+export type HoopLegacyPreDraftReport = z.infer<typeof hoopLegacyPreDraftReportSchema>;

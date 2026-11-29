@@ -56,6 +56,7 @@ import {
   createFullCourtNextGamePlanRepository,
   createFullCourtPlayoffRepository,
   createFullCourtSeasonRepository,
+  createHoopLegacyLibraryRepository,
   createHoopLegacyUniverseRepository,
 } from '@hoop-rush/persistence';
 import {
@@ -101,6 +102,7 @@ function repositoriesFor(db: HoopRushDatabase): Persistence {
     fullCourtHistoryRepository: createFullCourtHistoryRepository(db),
     fullCourtNextGamePlanRepository: createFullCourtNextGamePlanRepository(db),
     hoopLegacyUniverseRepository: createHoopLegacyUniverseRepository(db),
+    hoopLegacyLibraryRepository: createHoopLegacyLibraryRepository(db),
     profileRepository: new DexieProfileRepository(db),
   };
 }

@@ -13,6 +13,8 @@ import {
   type HoopLegacyDraftFacts,
   type HoopLegacyFixtureCommitInput,
   type HoopLegacyFixtureCommitReceipt,
+  type HoopLegacyFreeAgentSigningCommitInput,
+  type HoopLegacyFreeAgentSigningReceipt,
   type HoopLegacyGameFacts,
   type HoopLegacyStartCareerCommitInput,
   type HoopLegacyStartCareerReceipt,
@@ -25,7 +27,7 @@ import {
 import {
   createEngineContext,
   hoopLegacyStandardPresetBuild,
-  simulateHoopLegacyFixture,
+  simulateHoopLegacyHealthFixture,
 } from '@hoop-rush/engine';
 import {
   advanceHoopLegacyFixture,
@@ -43,6 +45,10 @@ import {
 const SEED = seedSchema.parse('0123456789abcdef'.repeat(2));
 const CREATED_AT = '2026-11-28T12:00:00.000Z';
 const STARTED_AT = '2026-11-28T13:00:00.000Z';
+
+function additionsOf(universe: HoopLegacyUniverse) {
+  return universe.league?.version === 1 ? universe.league.additions : [];
+}
 
 class MemoryHoopLegacyCareerRepository implements HoopLegacyCareerRepositoryPort {
   universe: HoopLegacyUniverse | null = null;
@@ -215,6 +221,53 @@ class MemoryHoopLegacyCareerRepository implements HoopLegacyCareerRepositoryPort
     });
     return { status: 'committed', receipt };
   }
+
+  async commitFreeAgentSigning(input: HoopLegacyFreeAgentSigningCommitInput): Promise<{
+    status: 'committed' | 'replayed';
+    receipt: HoopLegacyFreeAgentSigningReceipt;
+  }> {
+    const stored = this.commands.get(input.command.commandId);
+    if (stored !== undefined) {
+      if (
+        stored.kind !== 'free-agent-signing' ||
+        canonicalJson(stored.command) !== canonicalJson(input.command)
+      ) {
+        throw new Error('command payload changed');
+      }
+      return {
+        status: 'replayed',
+        receipt: stored.receipt as HoopLegacyFreeAgentSigningReceipt,
+      };
+    }
+    const universe = this.universe;
+    if (universe === null) throw new Error('missing universe');
+    if (universe.revision !== input.command.expectedRevision) {
+      throw Object.assign(new Error('stale expected revision'), { name: 'SaveStaleError' });
+    }
+    const career = input.universe.career ?? null;
+    if (career === null) throw new Error('missing career');
+    const offer = input.command.offer;
+    const receipt: HoopLegacyFreeAgentSigningReceipt = {
+      commandId: input.command.commandId,
+      universeId: input.command.universeId,
+      revisionBefore: universe.revision,
+      revisionAfter: input.universe.revision,
+      draftId: career.draftId,
+      careerId: career.careerId,
+      controlledPlayerId: career.controlledPlayerId,
+      offerId: offer.offerId,
+      franchiseId: offer.franchiseId,
+      yearsRemaining: offer.yearsRemaining,
+      annualSalary: offer.annualSalary,
+    };
+    this.universe = input.universe;
+    this.commands.set(input.command.commandId, {
+      kind: 'free-agent-signing',
+      command: input.command,
+      receipt,
+    });
+    return { status: 'committed', receipt };
+  }
 }
 
 async function loadPackagedRoster(): Promise<ModernRoster> {
@@ -338,7 +391,7 @@ test('enters the draft, records the real order, picks, and scouting, and assigns
   );
   if (franchise === undefined) throw new Error('Missing drafted franchise');
   expect(franchise.players.length).toBeGreaterThan(0);
-  const additions = outcome.universe.league?.additions ?? [];
+  const additions = additionsOf(outcome.universe);
   expect(additions).toHaveLength(60);
   const controlled = additions.find(
     (addition) => addition.player.playerId === outcome.career?.controlledPlayerId,
@@ -368,7 +421,9 @@ test('advances the first fixture from the career revision and replays it', async
       Promise.resolve(
         hoopLegacyGameFactsFromSimulation(
           request,
-          simulateHoopLegacyFixture(request.input, createEngineContext()),
+          simulateHoopLegacyHealthFixture(request.input, createEngineContext(), {
+            dayOffset: request.dayOffset,
+          }),
         ),
       ),
   };
@@ -490,7 +545,7 @@ test('stops an undrafted prospect at a durable signing decision and applies the 
   expect(outcome.pendingSigning?.offers).toEqual(outcome.career?.pendingOffers);
   expect(outcome.pendingSigning?.offers.length).toBeGreaterThan(0);
   expect(
-    (outcome.universe.league?.additions ?? []).some(
+    additionsOf(outcome.universe).some(
       (addition) => addition.player.playerId === outcome.career?.controlledPlayerId,
     ),
   ).toBe(false);
@@ -524,7 +579,7 @@ test('stops an undrafted prospect at a durable signing decision and applies the 
   expect(signed.draft?.signedFranchiseId).toBe(offer.franchiseId);
   expect(signed.draft?.signedContractKind).toBe(offer.contractKind);
   expect(signed.draft?.signedAtIso).toBe(signingInput.signedAtIso);
-  const additions = signed.universe.league?.additions ?? [];
+  const additions = additionsOf(signed.universe);
   expect(additions).toHaveLength(61);
   const controlled = additions.find(
     (addition) => addition.player.playerId === signed.career?.controlledPlayerId,
@@ -554,7 +609,7 @@ test('stops an undrafted prospect at a durable signing decision and applies the 
   expect(replayed.kind).toBe('replayed');
   if (replayed.kind !== 'replayed') throw new Error('Expected a signing replay');
   expect(replayed.receipt).toEqual(signed.receipt);
-  expect((replayed.universe.league?.additions ?? []).length).toBe(61);
+  expect(additionsOf(replayed.universe).length).toBe(61);
 
   await expect(
     signHoopLegacyUndraftedProspect(
@@ -625,7 +680,9 @@ test('resolves the signed rookie into the controlled team fixture with role minu
   expect(controlledSide.roster.length).toBeGreaterThan(12);
   expect(controlledSide.activePlayerIds?.length).toBe(12);
 
-  const simulation = simulateHoopLegacyFixture(request.input, createEngineContext());
+  const simulation = simulateHoopLegacyHealthFixture(request.input, createEngineContext(), {
+    dayOffset: request.dayOffset,
+  });
   const facts = hoopLegacyGameFactsFromSimulation(request, simulation);
   const side =
     facts.homeFranchiseId === career.placement.franchiseId
@@ -649,7 +706,9 @@ test('keeps the foundation fixture path working when no career exists', async ()
   expect(request.input.home.activePlayerIds).toBeUndefined();
   expect(request.input.home.rotation).toBeUndefined();
 
-  const simulation = simulateHoopLegacyFixture(request.input, createEngineContext());
+  const simulation = simulateHoopLegacyHealthFixture(request.input, createEngineContext(), {
+    dayOffset: request.dayOffset,
+  });
   const facts = hoopLegacyGameFactsFromSimulation(request, simulation);
   expect(facts.homePoints).not.toBe(facts.awayPoints);
 });

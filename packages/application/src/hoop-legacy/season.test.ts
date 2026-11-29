@@ -10,8 +10,8 @@ import {
 import {
   createEngineContext,
   hoopLegacyStandardPresetBuild,
-  simulateHoopLegacyFixture,
-  simulateRecordedHoopLegacyFixture,
+  simulateHoopLegacyHealthFixture,
+  simulateRecordedHoopLegacyHealthFixture,
 } from '@hoop-rush/engine';
 import {
   advanceHoopLegacySeason,
@@ -119,11 +119,15 @@ test('advances a bounded batch, persists a decision, applies the choice, and rep
   });
   const scoringFacts = hoopLegacyGameFactsFromSimulation(
     scoringRequest,
-    simulateHoopLegacyFixture(scoringRequest.input, context),
+    simulateHoopLegacyHealthFixture(scoringRequest.input, context, {
+      dayOffset: scoringRequest.dayOffset,
+    }),
   );
   const creationFacts = hoopLegacyGameFactsFromSimulation(
     creationRequest,
-    simulateHoopLegacyFixture(creationRequest.input, context),
+    simulateHoopLegacyHealthFixture(creationRequest.input, context, {
+      dayOffset: creationRequest.dayOffset,
+    }),
   );
   expect(scoringFacts).not.toEqual(creationFacts);
 
@@ -227,11 +231,13 @@ test('produces the same fixture facts from a batch, a single request, and a watc
   const context = createEngineContext();
   const single = hoopLegacyGameFactsFromSimulation(
     request,
-    simulateHoopLegacyFixture(request.input, context),
+    simulateHoopLegacyHealthFixture(request.input, context, { dayOffset: request.dayOffset }),
   );
   const recorded = hoopLegacyGameFactsFromSimulation(
     request,
-    simulateRecordedHoopLegacyFixture(request.input, context),
+    simulateRecordedHoopLegacyHealthFixture(request.input, context, {
+      dayOffset: request.dayOffset,
+    }),
   );
   const batch = await dependencies.simulateSeasonBatch({
     universeId: season.universe.universeId,

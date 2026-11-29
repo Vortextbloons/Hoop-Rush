@@ -1,21 +1,32 @@
 import {
+  HOOP_LEGACY_GAME_FACTS_SCHEMA_VERSION,
+  franchiseIdSchema,
   hoopLegacyGameFactsSchema,
   eraIdSchema,
   playerVersionId as stablePlayerVersionId,
   type EraSimulationProfile,
+  type FullCourtHealthProfileSet,
   type FullCourtRotationPlanInput,
+  type FullCourtTeamHealth,
   type HoopLegacyGameFacts,
+  type HoopLegacyRosterTeam,
   type HoopLegacyScheduledFixture,
+  type HoopLegacyTeamHealthMap,
   type HoopLegacyUniverse,
   type ModernRosterFranchise,
   type ModernRosterPlayer,
   type PlayerId,
   type SimulationPlayer,
 } from '@hoop-rush/data-contracts';
-import type {
-  HoopLegacyFixtureInput,
-  HoopLegacyFixtureResult,
-  HoopLegacyLeagueField,
+import {
+  hoopLegacyFutureGameDays,
+  hoopLegacyRebaseCarriedSeasonHealth,
+  hoopLegacyRebaseRegularSeasonHealth,
+  hoopLegacyRegularSeasonDayOffset,
+  type HoopLegacyFixtureInput,
+  type HoopLegacyFixtureResult,
+  type HoopLegacyAnyHealthOutcome,
+  type HoopLegacyLeagueField,
 } from '@hoop-rush/engine';
 import type { HoopLegacyFixtureSimulationRequest } from './ports.ts';
 
@@ -44,10 +55,30 @@ export function requireHoopLegacyEraProfile(
   },
   profile: EraSimulationProfile,
 ): EraSimulationProfile {
-  if (universe.rosterSeasonKey !== undefined && universe.rosterSeasonKey !== universe.seasonKey) {
+  const continuation =
+    universe.rosterSeasonKey !== undefined && universe.seasonKey > universe.rosterSeasonKey;
+  if (
+    !continuation &&
+    universe.rosterSeasonKey !== undefined &&
+    universe.rosterSeasonKey !== universe.seasonKey
+  ) {
     throw new Error(
       `hoop legacy: universe season ${universe.seasonKey} does not match pinned roster season ${universe.rosterSeasonKey}`,
     );
+  }
+
+  if (continuation) {
+    /**
+     * Future seasons inherit the pinned source profile's parameters. The
+     * packaged era profiles stop at the source snapshot, so V1 carries the
+     * latest validated profile forward rather than inventing calibration.
+     */
+    return profile.seasons.includes(universe.seasonKey)
+      ? profile
+      : {
+          ...profile,
+          seasons: [...profile.seasons, universe.seasonKey],
+        };
   }
 
   const seasonStartYear = Number(universe.seasonKey.slice(0, 4));
@@ -132,14 +163,29 @@ export function hoopLegacyPinnedPlayerVersionId(
   );
 }
 
+function canonicalRosterOf(
+  universe: HoopLegacyUniverse,
+  franchiseId: string,
+): SimulationPlayer[] | null {
+  if (universe.league?.version !== 2) return null;
+  const team = universe.league.teams.find((candidate) => candidate.franchiseId === franchiseId);
+  if (team === undefined) {
+    throw new Error(`hoop legacy: canonical league is missing franchise ${franchiseId}`);
+  }
+  return team.roster.map((state) => ({ ...state.player }));
+}
+
 /**
- * Resolves the live V1 roster: the pinned source snapshot plus drafted and
- * signed rookies. The pinned roster itself is never mutated.
+ * Resolves the live V1 roster. Before turnover this is the pinned source
+ * snapshot plus drafted and signed rookies; afterwards the canonical league
+ * roster state is the sole owner of ratings, age, and contracts.
  */
 export function hoopLegacyLiveRosterPlayers(
   universe: HoopLegacyUniverse,
   franchiseId: string,
 ): SimulationPlayer[] {
+  const canonical = canonicalRosterOf(universe, franchiseId);
+  if (canonical !== null) return canonical;
   const franchise = franchiseOf(universe, franchiseId);
   const players = franchise.players.map((player) =>
     toHoopLegacySimulationPlayer(
@@ -147,10 +193,19 @@ export function hoopLegacyLiveRosterPlayers(
       hoopLegacyPinnedPlayerVersionId(universe, franchise.franchiseId, player.playerId),
     ),
   );
-  for (const addition of universe.league?.additions ?? []) {
+  for (const addition of universe.league?.version === 1 ? universe.league.additions : []) {
     if (addition.franchiseId === franchiseId) players.push(addition.player);
   }
   return players;
+}
+
+/** The canonical team state a turnover season simulates, when one exists. */
+export function hoopLegacyCanonicalTeam(
+  universe: HoopLegacyUniverse,
+  franchiseId: string,
+): HoopLegacyRosterTeam | null {
+  if (universe.league?.version !== 2) return null;
+  return universe.league.teams.find((candidate) => candidate.franchiseId === franchiseId) ?? null;
 }
 
 function selectionScore(player: SimulationPlayer): number {
@@ -223,9 +278,109 @@ function teamInputOf(
   };
 }
 
+export function hoopLegacyFixtureSideHealth(
+  health: HoopLegacyTeamHealthMap | undefined,
+  fixture: { readonly homeFranchiseId: string; readonly awayFranchiseId: string },
+): {
+  readonly home?: FullCourtTeamHealth;
+  readonly away?: FullCourtTeamHealth;
+} {
+  const rows = health === undefined ? [] : Object.entries(health);
+  const home = rows.find(([teamId]) => teamId === fixture.homeFranchiseId)?.[1];
+  const away = rows.find(([teamId]) => teamId === fixture.awayFranchiseId)?.[1];
+  return {
+    ...(home === undefined ? {} : { home }),
+    ...(away === undefined ? {} : { away }),
+  };
+}
+
+function futureFixtureDays(
+  universe: HoopLegacyUniverse,
+  franchiseId: string,
+  afterScheduleOrder: number,
+): number[] {
+  const seasonNumber = universe.seasonNumber ?? 1;
+  return hoopLegacyFutureGameDays(universe.fixtures, franchiseId, afterScheduleOrder).map((day) =>
+    hoopLegacyRegularSeasonDayOffset(seasonNumber, day),
+  );
+}
+
+/** Recomputes opener injury returns from facts when its old day value is ambiguous. */
+export function hoopLegacyRebaseOpeningHealth(input: {
+  readonly universe: HoopLegacyUniverse;
+  readonly health: HoopLegacyTeamHealthMap;
+  readonly openingFacts: HoopLegacyGameFacts;
+}): HoopLegacyTeamHealthMap {
+  const opener = input.universe.fixtures[0];
+  if (
+    opener === undefined ||
+    opener.fixtureId !== input.openingFacts.fixtureId ||
+    input.openingFacts.scheduleOrder !== 0 ||
+    input.openingFacts.injuries.length === 0
+  ) {
+    return input.health;
+  }
+  const returnDays = new Map<string, Map<string, number>>();
+  for (const injury of input.openingFacts.injuries) {
+    const futureDays = futureFixtureDays(input.universe, injury.teamId, 0);
+    const missedThrough = futureDays[injury.gamesMissed - 1];
+    if (missedThrough === undefined) continue;
+    const teamReturns = returnDays.get(injury.teamId) ?? new Map<string, number>();
+    teamReturns.set(
+      injury.playerId,
+      Math.max(missedThrough + 1, teamReturns.get(injury.playerId) ?? 0),
+    );
+    returnDays.set(injury.teamId, teamReturns);
+  }
+  if (returnDays.size === 0) return input.health;
+
+  const rebased = { ...input.health };
+  for (const franchiseId of [opener.homeFranchiseId, opener.awayFranchiseId]) {
+    const franchiseKey = franchiseIdSchema.parse(franchiseId);
+    const previous = rebased[franchiseKey];
+    if (previous === undefined || previous.throughDay !== input.openingFacts.dayOffset) continue;
+    const players = { ...previous.players };
+    for (const [playerId, availableFromDay] of returnDays.get(franchiseId) ?? []) {
+      const player = players[playerId as PlayerId];
+      if (player === undefined) continue;
+      players[playerId as PlayerId] = { ...player, availableFromDay };
+    }
+    rebased[franchiseKey] = { ...previous, players };
+  }
+  return rebased;
+}
+
+function healthForRegularFixture(
+  universe: HoopLegacyUniverse,
+  fixture: HoopLegacyScheduledFixture,
+  health: HoopLegacyTeamHealthMap | undefined,
+): HoopLegacyTeamHealthMap | undefined {
+  if (health === undefined) return undefined;
+  const lastScheduleOrder = new Map<string, number>();
+  for (let order = 0; order < fixture.scheduleOrder; order += 1) {
+    const previous = universe.fixtures[order];
+    if (previous === undefined) break;
+    lastScheduleOrder.set(previous.homeFranchiseId, order);
+    lastScheduleOrder.set(previous.awayFranchiseId, order);
+  }
+  const seasonNumber = universe.seasonNumber ?? 1;
+  const rebased: HoopLegacyTeamHealthMap = {};
+  for (const [franchiseId, snapshot] of Object.entries(health)) {
+    const previousOrder = lastScheduleOrder.get(franchiseId);
+    const normalized =
+      previousOrder === undefined
+        ? hoopLegacyRebaseCarriedSeasonHealth(snapshot, seasonNumber)
+        : hoopLegacyRebaseRegularSeasonHealth(snapshot, seasonNumber, previousOrder);
+    if (normalized !== null) rebased[franchiseIdSchema.parse(franchiseId)] = normalized;
+  }
+  return rebased;
+}
+
 export function buildHoopLegacyFixtureSimulationRequest(input: {
   readonly universe: HoopLegacyUniverse;
   readonly fixture: HoopLegacyScheduledFixture;
+  readonly health?: HoopLegacyTeamHealthMap;
+  readonly injuryProfiles?: FullCourtHealthProfileSet;
 }): HoopLegacyFixtureSimulationRequest {
   const { universe, fixture } = input;
   const profile = requireHoopLegacyEraProfile(
@@ -250,6 +405,15 @@ export function buildHoopLegacyFixtureSimulationRequest(input: {
     seasonKey: universe.seasonKey,
     fixture,
     input: fixtureInput,
+    dayOffset: hoopLegacyRegularSeasonDayOffset(universe.seasonNumber ?? 1, fixture.scheduleOrder),
+    futureGameDays: {
+      home: futureFixtureDays(universe, fixture.homeFranchiseId, fixture.scheduleOrder),
+      away: futureFixtureDays(universe, fixture.awayFranchiseId, fixture.scheduleOrder),
+    },
+    ...(input.health === undefined
+      ? {}
+      : { health: healthForRegularFixture(universe, fixture, input.health) ?? {} }),
+    ...(input.injuryProfiles === undefined ? {} : { injuryProfiles: input.injuryProfiles }),
   };
 }
 
@@ -278,13 +442,39 @@ function playerStatsOf(
   }));
 }
 
-/**
- * Projects the engine's audited game into the compact durable facts the save
- * repository stores. Runs inside the worker so only the box crosses back.
- */
-export function hoopLegacyGameFactsFromSimulation(
+/** The fixed award for a short-handed side: the opponent wins 2-0. */
+export const HOOP_LEGACY_FORFEIT_POINTS = 2;
+
+export function hoopLegacyInjuryFacts(
+  injuries: readonly {
+    readonly teamId: string;
+    readonly playerId: PlayerId;
+    readonly playerVersionId: string;
+    readonly cohortId: string;
+    readonly onsetDay: number;
+    readonly gamesMissed: number;
+    readonly availableFromDay: number;
+    readonly projected: boolean;
+    readonly inGame?: boolean;
+    readonly period?: number;
+    readonly clockSeconds?: number;
+  }[],
+): HoopLegacyGameFacts['injuries'] {
+  return injuries.map((injury) => ({
+    ...injury,
+    teamId: franchiseIdSchema.parse(injury.teamId),
+  }));
+}
+
+function forfeitSideOf(
+  outcome: Extract<HoopLegacyAnyHealthOutcome, { kind: 'forfeit' }>,
+): 'home' | 'away' {
+  return outcome.winner ?? 'home';
+}
+
+function playedGameFacts(
   request: HoopLegacyFixtureSimulationRequest,
-  simulation: HoopLegacyFixtureResult,
+  simulation: Extract<HoopLegacyAnyHealthOutcome, { kind: 'played' }>,
 ): HoopLegacyGameFacts {
   const { fixture, input, seasonKey } = request;
   const result = simulation.result;
@@ -302,17 +492,22 @@ export function hoopLegacyGameFactsFromSimulation(
   if (!periodsMatch) {
     throw new Error('hoop legacy: worker result has inconsistent period accounting');
   }
-  const facts: HoopLegacyGameFacts = {
-    factsVersion: 1,
+  return {
+    factsVersion: HOOP_LEGACY_GAME_FACTS_SCHEMA_VERSION,
     fixtureId: fixture.fixtureId,
     scheduleOrder: fixture.scheduleOrder,
     seasonKey,
+    dayOffset: request.dayOffset,
     homeFranchiseId: fixture.homeFranchiseId,
     awayFranchiseId: fixture.awayFranchiseId,
     winnerFranchiseId: result.winner === 'home' ? fixture.homeFranchiseId : fixture.awayFranchiseId,
     homePoints: result.home.box.points,
     awayPoints: result.away.box.points,
     overtimePeriods: result.overtimePeriods,
+    outcome: 'played',
+    forfeitFranchiseIds: [],
+    health: simulation.health,
+    injuries: hoopLegacyInjuryFacts(simulation.injuries),
     teamStats: {
       home: {
         franchiseId: fixture.homeFranchiseId,
@@ -332,6 +527,69 @@ export function hoopLegacyGameFactsFromSimulation(
       away: playerStatsOf(result.away.players),
     },
   };
+}
+
+function forfeitGameFacts(
+  request: HoopLegacyFixtureSimulationRequest,
+  outcome: Extract<HoopLegacyAnyHealthOutcome, { kind: 'forfeit' }>,
+): HoopLegacyGameFacts {
+  const { fixture, seasonKey } = request;
+  if (outcome.fixtureId !== fixture.fixtureId) {
+    throw new Error('hoop legacy: forfeit does not match the requested fixture');
+  }
+  const winner = forfeitSideOf(outcome);
+  const winnerId = winner === 'home' ? fixture.homeFranchiseId : fixture.awayFranchiseId;
+  const homePoints = winner === 'home' ? HOOP_LEGACY_FORFEIT_POINTS : 0;
+  const awayPoints = winner === 'away' ? HOOP_LEGACY_FORFEIT_POINTS : 0;
+  return {
+    factsVersion: HOOP_LEGACY_GAME_FACTS_SCHEMA_VERSION,
+    fixtureId: fixture.fixtureId,
+    scheduleOrder: fixture.scheduleOrder,
+    seasonKey,
+    dayOffset: request.dayOffset,
+    homeFranchiseId: fixture.homeFranchiseId,
+    awayFranchiseId: fixture.awayFranchiseId,
+    winnerFranchiseId: winnerId,
+    homePoints,
+    awayPoints,
+    overtimePeriods: 0,
+    outcome: 'forfeit',
+    forfeitFranchiseIds: outcome.sides.map((side) =>
+      franchiseIdSchema.parse(side === 'home' ? fixture.homeFranchiseId : fixture.awayFranchiseId),
+    ),
+    health: outcome.health,
+    injuries: [],
+    teamStats: {
+      home: {
+        franchiseId: fixture.homeFranchiseId,
+        points: homePoints,
+        possessions: 0,
+        periods: [homePoints, 0, 0, 0],
+      },
+      away: {
+        franchiseId: fixture.awayFranchiseId,
+        points: awayPoints,
+        possessions: 0,
+        periods: [awayPoints, 0, 0, 0],
+      },
+    },
+    playerStats: { home: [], away: [] },
+  };
+}
+
+/**
+ * Projects the engine's audited game or forfeit into the compact durable facts
+ * the save repository stores. Runs inside the worker so only the compact game
+ * crosses back.
+ */
+export function hoopLegacyGameFactsFromSimulation(
+  request: HoopLegacyFixtureSimulationRequest,
+  outcome: HoopLegacyAnyHealthOutcome,
+): HoopLegacyGameFacts {
+  const facts =
+    outcome.kind === 'forfeit'
+      ? forfeitGameFacts(request, outcome)
+      : playedGameFacts(request, outcome);
   return hoopLegacyGameFactsSchema.parse(facts);
 }
 
@@ -360,9 +618,24 @@ export function assertHoopLegacyGameFacts(
     parsed.scheduleOrder !== fixture.scheduleOrder ||
     parsed.seasonKey !== seasonKey ||
     parsed.homeFranchiseId !== fixture.homeFranchiseId ||
-    parsed.awayFranchiseId !== fixture.awayFranchiseId
+    parsed.awayFranchiseId !== fixture.awayFranchiseId ||
+    parsed.dayOffset !== request.dayOffset
   ) {
     throw new Error('hoop legacy: game facts do not match the scheduled fixture');
+  }
+  if (parsed.health.home.teamId !== fixture.homeFranchiseId) {
+    throw new Error('hoop legacy: home health does not match the fixture team');
+  }
+  if (parsed.health.away.teamId !== fixture.awayFranchiseId) {
+    throw new Error('hoop legacy: away health does not match the fixture team');
+  }
+  const knownPlayers = new Set(
+    [...input.home.roster, ...input.away.roster].map((player) => player.playerId),
+  );
+  for (const injury of parsed.injuries) {
+    if (!knownPlayers.has(injury.playerId)) {
+      throw new Error(`hoop legacy: injury names unknown player ${injury.playerId}`);
+    }
   }
   assertSidePlayers('home', parsed.playerStats.home, input.home.roster);
   assertSidePlayers('away', parsed.playerStats.away, input.away.roster);

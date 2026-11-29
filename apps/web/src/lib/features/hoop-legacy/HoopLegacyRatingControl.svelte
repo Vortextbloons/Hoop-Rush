@@ -55,7 +55,11 @@
       {:else}
         Next point {rating.cost} pt
       {/if}
-      · Highest affordable {rating.maxAffordable}
+      {#if rating.unlimited}
+        · No budget limit
+      {:else}
+        · Highest affordable {rating.maxAffordable}
+      {/if}
       {#if rating.effectiveValue != null && rating.delta != null && rating.delta !== 0}
         · Eff {rating.effectiveValue} ({rating.delta > 0 ? '+' : ''}{rating.delta})
       {/if}
@@ -127,7 +131,9 @@
     disabled={sliderDisabled}
     style={fill}
     aria-label={`${rating.label} slider for ${athleteName}`}
-    aria-valuetext={`${String(rating.value)} of ${String(rating.max)}. Highest affordable ${String(rating.maxAffordable)}.`}
+    aria-valuetext={rating.unlimited
+      ? `${String(rating.value)} of ${String(rating.max)}. No budget limit.`
+      : `${String(rating.value)} of ${String(rating.max)}. Highest affordable ${String(rating.maxAffordable)}.`}
     oninput={(event) => applyValue(event.currentTarget.valueAsNumber)}
   />
 

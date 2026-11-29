@@ -1,5 +1,7 @@
 import {
+  foldHoopLegacyHealth,
   hoopLegacyAppliedApproachOf,
+  hoopLegacyFixtureSideHealth,
   hoopLegacyGameFactsFromSimulation,
   hoopLegacyPlayoffGameFactsFromSimulation,
   buildHoopLegacyPlayoffFixtureRequest,
@@ -8,13 +10,22 @@ import {
 } from '@hoop-rush/application/hoop-legacy';
 import {
   createEngineContext,
-  simulateHoopLegacyFixture,
-  simulateRecordedHoopLegacyFixture,
-  type HoopLegacyRecordedFixtureResult,
+  simulateHoopLegacyHealthFixture,
+  simulateRecordedHoopLegacyHealthFixture,
+  type FullCourtGameResult,
+  type FullCourtTapeEvent,
+  type HoopLegacyAnyHealthOutcome,
+  type HoopLegacyHealthRecordedOutcome,
 } from '@hoop-rush/engine';
-import type { HoopLegacyUniverse } from '@hoop-rush/data-contracts';
+import type {
+  FullCourtHealthProfileSet,
+  FullCourtTeamHealth,
+  HoopLegacyTeamHealthMap,
+  HoopLegacyUniverse,
+} from '@hoop-rush/data-contracts';
 import {
   HOOP_LEGACY_WORKER_WIRE_SCHEMA_VERSION,
+  hoopLegacyHealthProfilesKey,
   hoopLegacyWorkerMessageSchema,
   hoopLegacyWorkerRequestSchema,
   type HoopLegacyFixturePlayback,
@@ -25,6 +36,7 @@ import {
 const engineContext = createEngineContext();
 
 let hydrated: { universeId: string; digest: string; universe: HoopLegacyUniverse } | null = null;
+let hydratedProfiles: { key: string; profiles: FullCourtHealthProfileSet } | null = null;
 
 function post(message: unknown): void {
   self.postMessage(hoopLegacyWorkerMessageSchema.parse(message));
@@ -53,7 +65,11 @@ function playbackOf(input: {
   readonly gameNumber: number;
   readonly homeFranchiseId: string;
   readonly awayFranchiseId: string;
-  readonly simulation: HoopLegacyRecordedFixtureResult;
+  readonly simulation: {
+    readonly seed: HoopLegacyFixturePlayback['seed'];
+    readonly result: FullCourtGameResult;
+    readonly tape: readonly FullCourtTapeEvent[];
+  };
 }): HoopLegacyFixturePlayback {
   return {
     fixtureId: input.fixtureId,
@@ -93,10 +109,68 @@ function universeFor(request: {
   throw new Error('the hoop legacy worker does not have that season loaded');
 }
 
+function profilesFor(request: {
+  readonly injuryProfiles?: FullCourtHealthProfileSet;
+  readonly healthProfilesKey?: string;
+}): FullCourtHealthProfileSet | undefined {
+  if (request.injuryProfiles !== undefined) {
+    const key = hoopLegacyHealthProfilesKey(request.injuryProfiles);
+    if (request.healthProfilesKey !== undefined && request.healthProfilesKey !== key) {
+      throw new Error('the hoop legacy request supplied mismatched health profiles');
+    }
+    hydratedProfiles = { key, profiles: request.injuryProfiles };
+    return request.injuryProfiles;
+  }
+  if (request.healthProfilesKey === undefined) return undefined;
+  if (hydratedProfiles?.key !== request.healthProfilesKey) {
+    throw new Error('the hoop legacy worker does not have those health profiles loaded');
+  }
+  return hydratedProfiles.profiles;
+}
+
+function healthOptionsOf(
+  request: {
+    readonly dayOffset: number;
+    readonly health?: HoopLegacyTeamHealthMap;
+    readonly futureGameDays?: {
+      readonly home?: readonly number[];
+      readonly away?: readonly number[];
+    };
+    readonly injuryProfiles?: FullCourtHealthProfileSet;
+    readonly healthProfilesKey?: string;
+  },
+  fixture: { readonly homeFranchiseId: string; readonly awayFranchiseId: string },
+): {
+  readonly dayOffset: number;
+  readonly health?: {
+    readonly home?: FullCourtTeamHealth;
+    readonly away?: FullCourtTeamHealth;
+  };
+  readonly futureGameDays?: {
+    readonly home?: readonly number[];
+    readonly away?: readonly number[];
+  };
+  readonly injuryProfiles?: FullCourtHealthProfileSet;
+} {
+  const injuryProfiles = profilesFor(request);
+  return {
+    dayOffset: request.dayOffset,
+    ...(request.health === undefined
+      ? {}
+      : { health: hoopLegacyFixtureSideHealth(request.health, fixture) }),
+    ...(request.futureGameDays === undefined ? {} : { futureGameDays: request.futureGameDays }),
+    ...(injuryProfiles === undefined ? {} : { injuryProfiles }),
+  };
+}
+
 function simulateFast(request: HoopLegacyFixtureSimulationRequest, requestId: string): void {
-  let simulation: ReturnType<typeof simulateHoopLegacyFixture>;
+  let outcome: HoopLegacyAnyHealthOutcome;
   try {
-    simulation = simulateHoopLegacyFixture(request.input, engineContext);
+    outcome = simulateHoopLegacyHealthFixture(
+      request.input,
+      engineContext,
+      healthOptionsOf(request, request.fixture),
+    );
   } catch (error) {
     postError(requestId, 'simulation-failed', error);
     return;
@@ -106,7 +180,7 @@ function simulateFast(request: HoopLegacyFixtureSimulationRequest, requestId: st
       schemaVersion: HOOP_LEGACY_WORKER_WIRE_SCHEMA_VERSION,
       type: 'hoop-legacy-fixture-result',
       requestId,
-      facts: hoopLegacyGameFactsFromSimulation(request, simulation),
+      facts: hoopLegacyGameFactsFromSimulation(request, outcome),
     });
   } catch (error) {
     postError(requestId, 'invalid-result', error);
@@ -114,15 +188,27 @@ function simulateFast(request: HoopLegacyFixtureSimulationRequest, requestId: st
 }
 
 function simulateWatched(request: HoopLegacyFixtureSimulationRequest, requestId: string): void {
-  let simulation: HoopLegacyRecordedFixtureResult;
+  let outcome: ReturnType<typeof simulateRecordedHoopLegacyHealthFixture>;
   try {
-    simulation = simulateRecordedHoopLegacyFixture(request.input, engineContext);
+    outcome = simulateRecordedHoopLegacyHealthFixture(
+      request.input,
+      engineContext,
+      healthOptionsOf(request, request.fixture),
+    );
   } catch (error) {
     postError(requestId, 'simulation-failed', error);
     return;
   }
+  if (outcome.kind === 'forfeit') {
+    postError(
+      requestId,
+      'simulation-failed',
+      new Error('the watched fixture is a forfeit and has no recorded game to replay'),
+    );
+    return;
+  }
   try {
-    const facts = hoopLegacyGameFactsFromSimulation(request, simulation);
+    const facts = hoopLegacyGameFactsFromSimulation(request, outcome);
     post({
       schemaVersion: HOOP_LEGACY_WORKER_WIRE_SCHEMA_VERSION,
       type: 'hoop-legacy-watched-fixture-result',
@@ -134,7 +220,7 @@ function simulateWatched(request: HoopLegacyFixtureSimulationRequest, requestId:
         gameNumber: request.fixture.scheduleOrder + 1,
         homeFranchiseId: request.fixture.homeFranchiseId,
         awayFranchiseId: request.fixture.awayFranchiseId,
-        simulation,
+        simulation: outcome,
       }),
     });
   } catch (error) {
@@ -148,16 +234,36 @@ function simulateSeasonBatch(
 ): void {
   try {
     const universe = universeFor(request);
+    const injuryProfiles = profilesFor(request);
+    let health: HoopLegacyTeamHealthMap = { ...(request.health ?? {}) };
     const results = request.fixtures.map((entry) => {
       const fixtureRequest = buildHoopLegacySeasonFixtureRequest({
         universe,
         fixture: entry.fixture,
         approach: entry.approach ?? null,
+        health,
+        ...(injuryProfiles === undefined ? {} : { injuryProfiles }),
       });
-      const simulation = simulateHoopLegacyFixture(fixtureRequest.input, engineContext);
+      const outcome = simulateHoopLegacyHealthFixture(
+        fixtureRequest.input,
+        engineContext,
+        healthOptionsOf(
+          {
+            dayOffset: fixtureRequest.dayOffset,
+            health,
+            ...(fixtureRequest.futureGameDays === undefined
+              ? {}
+              : { futureGameDays: fixtureRequest.futureGameDays }),
+            ...(injuryProfiles === undefined ? {} : { injuryProfiles }),
+          },
+          fixtureRequest.fixture,
+        ),
+      );
+      const facts = hoopLegacyGameFactsFromSimulation(fixtureRequest, outcome);
+      health = foldHoopLegacyHealth(health, [facts]);
       return {
-        facts: hoopLegacyGameFactsFromSimulation(fixtureRequest, simulation),
-        approach: hoopLegacyAppliedApproachOf(simulation),
+        facts,
+        approach: outcome.kind === 'played' ? hoopLegacyAppliedApproachOf(outcome) : null,
       };
     });
     post({
@@ -181,24 +287,44 @@ function simulatePlayoff(
   requestId: string,
 ): void {
   const watched = request.type === 'hoop-legacy-simulate-watched-playoff-fixture';
-  let simulation: ReturnType<typeof simulateHoopLegacyFixture> | HoopLegacyRecordedFixtureResult;
+  let outcome: HoopLegacyAnyHealthOutcome;
+  let recorded: HoopLegacyHealthRecordedOutcome | null = null;
   let fixtureRequest: ReturnType<typeof buildHoopLegacyPlayoffFixtureRequest>;
   try {
     const universe = universeFor(request);
+    const injuryProfiles = profilesFor(request);
     fixtureRequest = buildHoopLegacyPlayoffFixtureRequest({
       universe,
       plan: request.plan,
       approach: request.approach ?? null,
+      playoffGameIndex: request.playoffGameIndex,
+      health: request.health ?? {},
+      ...(injuryProfiles === undefined ? {} : { injuryProfiles }),
     });
-    simulation = watched
-      ? simulateRecordedHoopLegacyFixture(fixtureRequest.input, engineContext)
-      : simulateHoopLegacyFixture(fixtureRequest.input, engineContext);
+    const healthRequest = {
+      ...request,
+      futureGameDays: request.futureGameDays ?? fixtureRequest.futureGameDays,
+    };
+    if (watched) {
+      recorded = simulateRecordedHoopLegacyHealthFixture(
+        fixtureRequest.input,
+        engineContext,
+        healthOptionsOf(healthRequest, fixtureRequest.fixture),
+      );
+      outcome = recorded;
+    } else {
+      outcome = simulateHoopLegacyHealthFixture(
+        fixtureRequest.input,
+        engineContext,
+        healthOptionsOf(healthRequest, fixtureRequest.fixture),
+      );
+    }
   } catch (error) {
     postError(requestId, 'simulation-failed', error);
     return;
   }
   try {
-    const facts = hoopLegacyPlayoffGameFactsFromSimulation(fixtureRequest, simulation);
+    const facts = hoopLegacyPlayoffGameFactsFromSimulation(fixtureRequest, outcome);
     if (!watched) {
       post({
         schemaVersion: HOOP_LEGACY_WORKER_WIRE_SCHEMA_VERSION,
@@ -206,6 +332,14 @@ function simulatePlayoff(
         requestId,
         facts,
       });
+      return;
+    }
+    if (recorded === null || recorded.kind === 'forfeit') {
+      postError(
+        requestId,
+        'simulation-failed',
+        new Error('the watched playoff game is a forfeit and has no recorded game to replay'),
+      );
       return;
     }
     post({
@@ -219,7 +353,7 @@ function simulatePlayoff(
         gameNumber: fixtureRequest.input.gameNumber,
         homeFranchiseId: fixtureRequest.plan.homeTeamId,
         awayFranchiseId: fixtureRequest.plan.awayTeamId,
-        simulation: simulation as HoopLegacyRecordedFixtureResult,
+        simulation: recorded,
       }),
     });
   } catch (error) {
@@ -249,6 +383,10 @@ self.onmessage = (event: MessageEvent<unknown>): void => {
     seasonKey: request.seasonKey,
     fixture: request.fixture,
     input: request.input,
+    dayOffset: request.dayOffset,
+    ...(request.health === undefined ? {} : { health: request.health }),
+    ...(request.futureGameDays === undefined ? {} : { futureGameDays: request.futureGameDays }),
+    ...(request.injuryProfiles === undefined ? {} : { injuryProfiles: request.injuryProfiles }),
   };
   if (request.type === 'hoop-legacy-simulate-watched-fixture') {
     simulateWatched(simulationRequest, request.requestId);

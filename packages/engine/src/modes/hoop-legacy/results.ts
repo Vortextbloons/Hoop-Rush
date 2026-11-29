@@ -185,7 +185,13 @@ function checkedLegacyGameFacts(raw: HoopLegacyGameFacts): HoopLegacyGameFacts {
         `Hoop Legacy results: ${facts.fixtureId} ${side} period points do not reconcile with team score`,
       );
     }
-    assertPlayerSideReconciles(facts.fixtureId, side, team.points, facts.playerStats[side]);
+    if (facts.outcome === 'forfeit') {
+      if (facts.playerStats[side].length > 0) {
+        throw new Error(`Hoop Legacy results: ${facts.fixtureId} forfeit has player box stats`);
+      }
+    } else {
+      assertPlayerSideReconciles(facts.fixtureId, side, team.points, facts.playerStats[side]);
+    }
   }
   return facts;
 }
@@ -214,11 +220,14 @@ function checkedPlayoffGame(raw: HoopLegacyPlayoffGameFact): HoopLegacyPlayoffGa
   const allPlayerIds = [...raw.playerStats.home, ...raw.playerStats.away].map(
     (player) => player.playerId,
   );
+  const forfeit = raw.playerStats.home.length === 0 && raw.playerStats.away.length === 0;
   if (
-    raw.playerStats.home.length < 5 ||
-    raw.playerStats.home.length > 20 ||
-    raw.playerStats.away.length < 5 ||
-    raw.playerStats.away.length > 20 ||
+    (!forfeit &&
+      (raw.playerStats.home.length < 5 ||
+        raw.playerStats.home.length > 20 ||
+        raw.playerStats.away.length < 5 ||
+        raw.playerStats.away.length > 20)) ||
+    (forfeit && (raw.playerStats.home.length > 0 || raw.playerStats.away.length > 0)) ||
     new Set(allPlayerIds).size !== allPlayerIds.length
   ) {
     throw new Error(`Hoop Legacy results: ${raw.gameId} has invalid playoff player identities`);
@@ -245,7 +254,9 @@ function checkedPlayoffGame(raw: HoopLegacyPlayoffGameFact): HoopLegacyPlayoffGa
     ) {
       throw new Error(`Hoop Legacy results: ${raw.gameId} playoff periods do not reconcile`);
     }
-    assertPlayerSideReconciles(raw.gameId, side, team.points, raw.playerStats[side]);
+    if (!forfeit) {
+      assertPlayerSideReconciles(raw.gameId, side, team.points, raw.playerStats[side]);
+    }
   }
   return raw;
 }

@@ -16,8 +16,10 @@ import {
   type HoopLegacyPregameChoiceReceipt,
   type HoopLegacyPlayoffBatchReceipt,
   type HoopLegacySeasonBatchReceipt,
+  type FullCourtTeamHealth,
   type HoopLegacySeasonCheckpoint,
   type HoopLegacySeasonSummary,
+  type HoopLegacyTeamHealthMap,
   type HoopLegacyUniverse,
 } from '@hoop-rush/data-contracts';
 import {
@@ -25,14 +27,16 @@ import {
   deriveHoopLegacyPostseason,
   hoopLegacyIsMeaningfulRegularGame,
   hoopLegacyPlayoffGameSeed,
+  hoopLegacyRegularSeasonDayOffset,
   type HoopLegacyPlayoffFixture,
 } from '@hoop-rush/engine';
 import { z } from 'zod';
-import { assertHoopLegacyGameFacts } from './game.ts';
+import { assertHoopLegacyGameFacts, hoopLegacyRebaseOpeningHealth } from './game.ts';
 import {
   buildHoopLegacyPlayoffFixtureRequest,
   buildHoopLegacySeasonFixtureRequest,
   hoopLegacyControlledPlacement,
+  hoopLegacyForfeitApproach,
   hoopLegacyInitialSeasonCheckpoint,
   hoopLegacyPlayoffPregameDecisionFor,
   hoopLegacyPregameDecisionFor,
@@ -43,6 +47,7 @@ import type {
   HoopLegacySeasonBatchFixtureResult,
   HoopLegacySeasonCommandLookup,
   HoopLegacySeasonDependencies,
+  HoopLegacySeasonRepositoryPort,
 } from './ports.ts';
 
 const MAX_SEASON_BATCH = 64;
@@ -63,6 +68,8 @@ export interface HoopLegacySeasonSnapshot {
   readonly regularSeasonGamesPlayed: number;
   readonly playoffGamesPlayed: number;
   readonly summaryId: string | null;
+  /** Current bounded health for every franchise that has played. */
+  readonly health?: HoopLegacyTeamHealthMap;
 }
 
 export type AdvanceHoopLegacySeasonInput = {
@@ -169,6 +176,49 @@ function normalizedCheckpoint(
   return checkpoint;
 }
 
+export function foldHoopLegacyHealth(
+  health: HoopLegacyTeamHealthMap | undefined,
+  facts: readonly {
+    readonly homeFranchiseId: string;
+    readonly awayFranchiseId: string;
+    readonly health: HoopLegacyGameFacts['health'];
+  }[],
+): HoopLegacyTeamHealthMap {
+  const folded: Record<string, FullCourtTeamHealth> = { ...health };
+  for (const fact of facts) {
+    folded[fact.homeFranchiseId] = fact.health.home;
+    folded[fact.awayFranchiseId] = fact.health.away;
+  }
+  return folded;
+}
+
+export async function hoopLegacyRegularHealthAtCursor(input: {
+  readonly universe: HoopLegacyUniverse;
+  readonly health: HoopLegacyTeamHealthMap;
+  readonly repository: HoopLegacySeasonRepositoryPort;
+}): Promise<HoopLegacyTeamHealthMap> {
+  const opener = input.universe.fixtures[0];
+  if (opener === undefined) return input.health;
+  const openingDay = hoopLegacyRegularSeasonDayOffset(
+    input.universe.seasonNumber ?? 1,
+    opener.scheduleOrder,
+  );
+  const openerTeams = [opener.homeFranchiseId, opener.awayFranchiseId];
+  if (!openerTeams.some((franchiseId) => input.health[franchiseId]?.throughDay === openingDay)) {
+    return input.health;
+  }
+  const openingFacts = await input.repository.getGameFacts(
+    input.universe.universeId,
+    opener.fixtureId,
+  );
+  if (openingFacts === null) return input.health;
+  return hoopLegacyRebaseOpeningHealth({
+    universe: input.universe,
+    health: input.health,
+    openingFacts,
+  });
+}
+
 function snapshotOf(
   universe: HoopLegacyUniverse,
   checkpoint: HoopLegacySeasonCheckpoint,
@@ -182,6 +232,7 @@ function snapshotOf(
     regularSeasonGamesPlayed: universe.nextFixtureIndex,
     playoffGamesPlayed: checkpoint.playoffGamesPlayed,
     summaryId: checkpoint.summaryId,
+    health: checkpoint.health ?? {},
   };
 }
 
@@ -355,6 +406,14 @@ export async function advanceHoopLegacySeason(
     universe.nextFixtureIndex,
     universe.nextFixtureIndex + count,
   );
+  const health =
+    count === 0
+      ? (checkpoint.health ?? {})
+      : await hoopLegacyRegularHealthAtCursor({
+          universe,
+          health: checkpoint.health ?? {},
+          repository: dependencies.repository,
+        });
   const results =
     count === 0
       ? []
@@ -363,6 +422,10 @@ export async function advanceHoopLegacySeason(
           seasonDigest: hoopLegacySeasonDigest(universe),
           universe,
           fixtures: fixtures.map((fixture) => ({ fixture, approach: null })),
+          health,
+          ...(dependencies.injuryProfiles === undefined
+            ? {}
+            : { injuryProfiles: dependencies.injuryProfiles }),
         });
   checkBatchFacts(universe, fixtures, results);
   const nextFixtureIndex = universe.nextFixtureIndex + count;
@@ -379,6 +442,10 @@ export async function advanceHoopLegacySeason(
     ...checkpoint,
     stage,
     pendingDecision,
+    health: foldHoopLegacyHealth(
+      health,
+      results.map((result) => result.facts),
+    ),
     updatedAtIso: command.committedAtIso,
   });
   const nextUniverse: HoopLegacyUniverse = {
@@ -431,6 +498,7 @@ function planOfDecision(
     decision.round,
     decision.seriesSlot,
     decision.gameOrdinal,
+    universe.seasonKey,
   );
   return {
     seriesId: `hlp-${String(decision.round)}-${String(decision.seriesSlot)}`,
@@ -516,18 +584,31 @@ export async function submitHoopLegacyPregameChoice(
       if (fixture === undefined) {
         throw new Error('hoop legacy: the pending decision lost its scheduled fixture');
       }
+      const health = await hoopLegacyRegularHealthAtCursor({
+        universe,
+        health: checkpoint.health ?? {},
+        repository: dependencies.repository,
+      });
       const results = await dependencies.simulateSeasonBatch({
         universeId: universe.universeId,
         seasonDigest: hoopLegacySeasonDigest(universe),
         universe,
         fixtures: [{ fixture, approach: command.approach }],
+        health,
+        ...(dependencies.injuryProfiles === undefined
+          ? {}
+          : { injuryProfiles: dependencies.injuryProfiles }),
       });
       const result = results[0];
       if (result === undefined) {
         throw new Error('hoop legacy: the season worker returned no chosen fixture');
       }
       checkBatchFacts(universe, [fixture], [result]);
-      if (result.approach === null) {
+      const applied =
+        result.facts.outcome === 'forfeit'
+          ? hoopLegacyForfeitApproach(decision, command.approach)
+          : result.approach;
+      if (applied === null) {
         throw new Error('hoop legacy: the chosen fixture did not resolve an approach plan');
       }
       const nextFixtureIndex = decision.scheduleOrder + 1;
@@ -541,6 +622,7 @@ export async function submitHoopLegacyPregameChoice(
         ...checkpoint,
         stage,
         pendingDecision,
+        health: foldHoopLegacyHealth(health, [result.facts]),
         updatedAtIso: command.committedAtIso,
       });
       const nextUniverse: HoopLegacyUniverse = {
@@ -554,7 +636,7 @@ export async function submitHoopLegacyPregameChoice(
         checkpoint: nextCheckpoint,
         decision,
         facts: result.facts,
-        applied: result.approach,
+        applied,
       });
       const commitResult = await dependencies.repository.commitPregameChoice(commit);
       return {
@@ -565,14 +647,31 @@ export async function submitHoopLegacyPregameChoice(
     }
 
     const plan = planOfDecision(universe, decision);
+    const previousPlayoffGames = await dependencies.repository.listPlayoffGames(
+      command.universeId,
+      universe.seasonKey,
+    );
+    if (previousPlayoffGames.length !== checkpoint.playoffGamesPlayed) {
+      throw new Error('hoop legacy: the saved playoff facts disagree with the season cursor');
+    }
     const request = buildHoopLegacyPlayoffFixtureRequest({
       universe,
       plan,
       approach: command.approach,
+      playoffGameIndex: checkpoint.playoffGamesPlayed,
+      health: checkpoint.health ?? {},
+      previousPlayoffGames,
+      ...(dependencies.injuryProfiles === undefined
+        ? {}
+        : { injuryProfiles: dependencies.injuryProfiles }),
     });
     const facts = await dependencies.simulatePlayoffFixture(request);
     assertPlayoffFacts(facts, decision);
-    if (facts.approach === null || facts.approach.approach !== command.approach) {
+    const applied =
+      facts.outcome === 'forfeit'
+        ? hoopLegacyForfeitApproach(decision, command.approach)
+        : facts.approach;
+    if (applied === null || applied.approach !== command.approach) {
       throw new Error('hoop legacy: the playoff worker did not apply the chosen approach');
     }
     const nextCheckpoint = hoopLegacySeasonCheckpointSchema.parse({
@@ -580,6 +679,7 @@ export async function submitHoopLegacyPregameChoice(
       stage: 'postseason',
       pendingDecision: null,
       playoffGamesPlayed: checkpoint.playoffGamesPlayed + 1,
+      health: foldHoopLegacyHealth(checkpoint.health, [facts]),
       updatedAtIso: command.committedAtIso,
     });
     const nextUniverse: HoopLegacyUniverse = {
@@ -592,7 +692,7 @@ export async function submitHoopLegacyPregameChoice(
       checkpoint: nextCheckpoint,
       decision,
       facts,
-      applied: facts.approach,
+      applied,
     });
     const commitResult = await dependencies.repository.commitPlayoffPregameChoice(commit);
     return {
@@ -613,6 +713,7 @@ export async function submitHoopLegacyPregameChoice(
 
 async function allRegularSeasonFacts(
   universeId: string,
+  seasonKey: string,
   count: number,
   dependencies: HoopLegacySeasonDependencies,
 ): Promise<HoopLegacyGameFacts[]> {
@@ -622,6 +723,7 @@ async function allRegularSeasonFacts(
       universeId,
       offset,
       Math.min(100, count - offset),
+      seasonKey,
     );
     facts.push(...page);
   }
@@ -706,10 +808,14 @@ export async function advanceHoopLegacyPlayoffs(
   }
   const regularSeasonGames = await allRegularSeasonFacts(
     command.universeId,
+    universe.seasonKey,
     HOOP_LEGACY_SEASON_FIXTURE_COUNT,
     dependencies,
   );
-  const storedPlayoffGames = await dependencies.repository.listPlayoffGames(command.universeId);
+  const storedPlayoffGames = await dependencies.repository.listPlayoffGames(
+    command.universeId,
+    universe.seasonKey,
+  );
   if (storedPlayoffGames.length !== checkpoint.playoffGamesPlayed) {
     throw new Error('hoop legacy: the saved playoff facts disagree with the season cursor');
   }
@@ -719,8 +825,10 @@ export async function advanceHoopLegacyPlayoffs(
     playoffGames: storedPlayoffGames.map(playoffGameOfFacts),
     runSeed: universe.seed,
     userTeamId: hoopLegacyControlledPlacement(universe)?.franchiseId,
+    seasonKey: universe.seasonKey,
   });
   let pendingDecision: HoopLegacyPregameDecision | null = null;
+  let health = checkpoint.health ?? {};
   const collected: HoopLegacyPlayoffGameFacts[] = [];
   for (let played = 0; played < command.maxGames; played += 1) {
     const next = postseason.nextFixture;
@@ -734,16 +842,27 @@ export async function advanceHoopLegacyPlayoffs(
       pendingDecision = decision;
       break;
     }
-    const request = buildHoopLegacyPlayoffFixtureRequest({ universe, plan: next });
+    const request = buildHoopLegacyPlayoffFixtureRequest({
+      universe,
+      plan: next,
+      playoffGameIndex: checkpoint.playoffGamesPlayed + collected.length,
+      health,
+      previousPlayoffGames: [...storedPlayoffGames, ...collected],
+      ...(dependencies.injuryProfiles === undefined
+        ? {}
+        : { injuryProfiles: dependencies.injuryProfiles }),
+    });
     const facts = await dependencies.simulatePlayoffFixture(request);
     assertPlayoffFactsForPlan(facts, next);
     collected.push(facts);
+    health = foldHoopLegacyHealth(health, [facts]);
     postseason = appendHoopLegacyPlayoffGame({
       postseason,
       game: playoffGameOfFacts(facts),
       regularSeasonGames,
       runSeed: universe.seed,
       userTeamId: hoopLegacyControlledPlacement(universe)?.franchiseId,
+      seasonKey: universe.seasonKey,
     });
   }
   const playoffGamesPlayed = checkpoint.playoffGamesPlayed + collected.length;
@@ -764,10 +883,11 @@ export async function advanceHoopLegacyPlayoffs(
           stage: 'postseason',
           pendingDecision,
           playoffGamesPlayed,
+          health,
           updatedAtIso: command.committedAtIso,
         })
       : completedCheckpoint({
-          checkpoint,
+          checkpoint: { ...checkpoint, health },
           universe,
           summary,
           playoffGamesPlayed,

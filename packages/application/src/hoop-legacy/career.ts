@@ -1,6 +1,5 @@
 ﻿import {
   HOOP_LEGACY_CAREER_RULES_VERSION,
-  HOOP_LEGACY_DRAFT_CLASS_SIZE,
   HOOP_LEGACY_MAX_ROSTER_PLAYERS_PER_TEAM,
   canonicalJson,
   hoopLegacyDraftFactsSchema,
@@ -10,29 +9,35 @@
   hoopLegacyUndraftedSigningCommandSchema,
   hoopLegacyUndraftedSigningCommitInputSchema,
   idSchema,
-  playerVersionIdSchema,
   seasonDigestHex,
   type HoopLegacyCareer,
   type HoopLegacyCareerRole,
+  type HoopLegacyCareerSetupSelection,
   type HoopLegacyDraftFacts,
   type HoopLegacyLeagueAddition,
+  type HoopLegacyPreDraftChoices,
   type HoopLegacyStartCareerReceipt,
   type HoopLegacyUndraftedOffer,
   type HoopLegacyUndraftedSigningReceipt,
   type HoopLegacyUniverse,
   type Id,
-  type PlayerVersionId,
 } from '@hoop-rush/data-contracts';
 import {
   HOOP_LEGACY_CREATION_RULES_VERSION,
   HOOP_LEGACY_DRAFT_RULES_VERSION,
-  createHoopLegacyProspect,
-  generateHoopLegacyDraftClass,
-  runHoopLegacyDraft,
-  scoutHoopLegacyProspect,
+  type HoopLegacyBuildInput,
   type HoopLegacyProspect,
 } from '@hoop-rush/engine';
 import { z } from 'zod';
+import {
+  HOOP_LEGACY_DEFAULT_PRE_DRAFT_CHOICES,
+  prepareHoopLegacyCareerEntry,
+  stableHoopLegacyPlayerVersionId,
+} from './career-entry.ts';
+import {
+  hoopLegacyPendingFreeAgencyOf,
+  type HoopLegacyPendingFreeAgencyDecision,
+} from './free-agency.ts';
 import { hoopLegacyLiveRosterPlayers } from './game.ts';
 import type { HoopLegacyCareerDependencies } from './ports.ts';
 
@@ -59,13 +64,17 @@ export interface HoopLegacyCareerSnapshot {
   readonly draft: HoopLegacyDraftFacts | null;
   /** Present only while an undrafted prospect must choose a team. */
   readonly pendingSigning: HoopLegacyPendingSigningDecision | null;
+  /** Present only while an active career is unsigned in free agency. */
+  readonly pendingFreeAgency: HoopLegacyPendingFreeAgencyDecision | null;
 }
 
 export type StartHoopLegacyCareerInput = {
   readonly universeId: string;
   readonly expectedRevision: number;
   readonly commandId: string;
-  readonly build: Parameters<typeof createHoopLegacyProspect>[0]['build'];
+  readonly build: HoopLegacyBuildInput;
+  readonly setup?: HoopLegacyCareerSetupSelection;
+  readonly preDraftChoices?: HoopLegacyPreDraftChoices;
   readonly portraitId?: string;
   readonly startedAtIso: string;
 };
@@ -121,16 +130,6 @@ function stablePersonId(seed: string, playerId: string): Id {
   );
 }
 
-function stablePlayerVersionId(
-  seed: string,
-  dataVersion: string,
-  playerId: string,
-): PlayerVersionId {
-  return playerVersionIdSchema.parse(
-    `pv-${seasonDigestHex(`hoop-legacy-player-version-v1\u0000${seed}\u0000${dataVersion}\u0000${playerId}`)}`,
-  );
-}
-
 function stableCareerId(universeId: string, draftId: string): Id {
   return idSchema.parse(
     `hl-career-${seasonDigestHex(`hoop-legacy-career-v1\u0000${universeId}\u0000${draftId}`)}`,
@@ -167,7 +166,11 @@ function leagueAdditionFor(input: {
   const player = input.prospect.player;
   const playerVersionId =
     player.playerVersionId ??
-    stablePlayerVersionId(input.universe.seed, input.universe.source.dataVersion, player.playerId);
+    stableHoopLegacyPlayerVersionId(
+      input.universe.seed,
+      input.universe.source.dataVersion,
+      player.playerId,
+    );
   return hoopLegacyLeagueAdditionSchema.parse({
     franchiseId: input.franchiseId,
     personId: stablePersonId(input.universe.seed, player.playerId),
@@ -183,7 +186,13 @@ async function snapshotOf(
 ): Promise<HoopLegacyCareerSnapshot> {
   const career = universe.career ?? null;
   if (career === null) {
-    return { universe, career: null, draft: null, pendingSigning: null };
+    return {
+      universe,
+      career: null,
+      draft: null,
+      pendingSigning: null,
+      pendingFreeAgency: null,
+    };
   }
   const draft = await dependencies.repository.getDraft(universe.universeId, career.draftId);
   if (draft === null) {
@@ -207,7 +216,13 @@ async function snapshotOf(
       offers: career.pendingOffers,
     };
   }
-  return { universe, career, draft, pendingSigning };
+  return {
+    universe,
+    career,
+    draft,
+    pendingSigning,
+    pendingFreeAgency: hoopLegacyPendingFreeAgencyOf(universe),
+  };
 }
 
 async function reloadSnapshot(
@@ -237,7 +252,13 @@ async function replayStartCareer(
 ): Promise<StartHoopLegacyCareerOutcome | null> {
   const stored = await dependencies.repository.getCareerCommand(command.commandId);
   if (stored === null) return null;
-  if (stored.kind !== 'start-career' || canonicalJson(stored.command) !== canonicalJson(command)) {
+  if (stored.kind !== 'start-career') {
+    throw careerConflict(
+      `hoop legacy: command ${command.commandId} was reused with a different career request`,
+    );
+  }
+  const storedCommand = hoopLegacyStartCareerCommandSchema.parse(stored.command);
+  if (canonicalJson(normalizedStartCareerCommand(storedCommand)) !== canonicalJson(command)) {
     throw careerConflict(
       `hoop legacy: command ${command.commandId} was reused with a different career request`,
     );
@@ -247,6 +268,16 @@ async function replayStartCareer(
     receipt: stored.receipt as HoopLegacyStartCareerReceipt,
     ...(await reloadSnapshot(command.universeId, dependencies)),
   };
+}
+
+function normalizedStartCareerCommand(
+  command: ReturnType<typeof hoopLegacyStartCareerCommandSchema.parse>,
+): ReturnType<typeof hoopLegacyStartCareerCommandSchema.parse> {
+  return hoopLegacyStartCareerCommandSchema.parse({
+    ...command,
+    setup: command.setup ?? { mode: 'rise' },
+    preDraftChoices: command.preDraftChoices ?? HOOP_LEGACY_DEFAULT_PRE_DRAFT_CHOICES,
+  });
 }
 
 async function replayUndraftedSigning(
@@ -281,7 +312,7 @@ export async function startHoopLegacyCareer(
   input: StartHoopLegacyCareerInput,
   dependencies: HoopLegacyCareerDependencies,
 ): Promise<StartHoopLegacyCareerOutcome> {
-  const command = hoopLegacyStartCareerCommandSchema.parse(input);
+  const command = normalizedStartCareerCommand(hoopLegacyStartCareerCommandSchema.parse(input));
   const replayed = await replayStartCareer(command, dependencies);
   if (replayed !== null) return replayed;
 
@@ -303,44 +334,17 @@ export async function startHoopLegacyCareer(
     throw careerConflict('hoop legacy: this universe already has a controlled career');
   }
 
-  const controlled = createHoopLegacyProspect({
+  const entry = prepareHoopLegacyCareerEntry({
+    universe,
     build: command.build,
-    seed: universe.seed,
-    ordinal: 0,
+    setup: command.setup,
+    preDraftChoices: command.preDraftChoices,
     ...(command.portraitId === undefined ? {} : { portraitId: command.portraitId }),
   });
-  const classProspects: HoopLegacyProspect[] = [
-    controlled,
-    ...generateHoopLegacyDraftClass({
-      seed: universe.seed,
-      size: HOOP_LEGACY_DRAFT_CLASS_SIZE - 1,
-    }),
-  ].map((prospect) => ({
-    ...prospect,
-    player: {
-      ...prospect.player,
-      playerVersionId: stablePlayerVersionId(
-        universe.seed,
-        universe.source.dataVersion,
-        prospect.player.playerId,
-      ),
-    },
-  }));
-
-  const teams = universe.pinnedRoster.franchises.map((franchise) => ({
-    franchiseId: franchise.franchiseId,
-    roster: hoopLegacyLiveRosterPlayers(universe, franchise.franchiseId),
-  }));
-  const draft = runHoopLegacyDraft({
-    seed: universe.seed,
-    teams,
-    prospects: classProspects,
-    userProspectId: controlled.prospectId,
-  });
-  const scouting = scoutHoopLegacyProspect(classProspects[0] ?? controlled, {
-    pickCount: draft.order.length,
-    classProspects,
-  });
+  const controlled = entry.controlledProspect;
+  const draft = entry.draft;
+  const classProspects = draft.prospects;
+  const scouting = entry.scouting;
 
   /**
    * V1 roster turnover: every actual draft pick joins its team's live roster.
@@ -375,12 +379,26 @@ export async function startHoopLegacyCareer(
     seed: draft.seed,
     classSize: classProspects.length,
     order: draft.order.map((entry) => ({ ...entry })),
-    picks: draft.picks.map((pick) => ({ ...pick })),
+    picks: draft.picks.map((pick) => ({
+      pick: pick.pick,
+      round: pick.round,
+      franchiseId: pick.franchiseId,
+      prospectId: pick.prospectId,
+      readiness: pick.readiness,
+      upside: pick.upside,
+      teamFit: pick.teamFit,
+      score: pick.score,
+      ...(pick.preDraftAdjustment === undefined
+        ? {}
+        : { preDraftAdjustment: pick.preDraftAdjustment }),
+    })),
     prospects: classProspects,
     userProspectId: controlled.prospectId,
     userOutcome: draft.userOutcome,
     undraftedOffers: draft.undraftedOffers.map((offer) => ({ ...offer })),
     scouting,
+    setup: entry.setup,
+    preDraftReport: entry.preDraftReport,
     signedFranchiseId: null,
     signedContractKind: null,
     signedAtIso: null,
@@ -417,7 +435,7 @@ export async function startHoopLegacyCareer(
     careerId,
     controlledPlayerId: controlled.prospectId,
     controlledPersonId: stablePersonId(universe.seed, controlled.prospectId),
-    controlledPlayerVersionId: stablePlayerVersionId(
+    controlledPlayerVersionId: stableHoopLegacyPlayerVersionId(
       universe.seed,
       universe.source.dataVersion,
       controlled.prospectId,
@@ -545,7 +563,7 @@ export async function signHoopLegacyUndraftedProspect(
     revision: command.expectedRevision + 1,
     league: {
       version: 1,
-      additions: [...(universe.league?.additions ?? []), addition],
+      additions: [...(universe.league?.version === 1 ? universe.league.additions : []), addition],
     },
     career: nextCareer,
   };

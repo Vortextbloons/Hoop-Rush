@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { portraitLibrarySchema } from '@hoop-rush/data-contracts';
+import { portraitLibrarySchema, type PortraitLibraryEntry } from '@hoop-rush/data-contracts';
 import {
   PORTRAIT_PAGE_SIZE,
   portraitAppearanceLabel,
@@ -84,7 +84,9 @@ describe('portrait picker', () => {
   });
 
   it('describes a portrait by its looked-up appearance', () => {
-    expect(portraitAppearanceLabel(LIBRARY.portraits[0]!)).toBe('fair, buzz-cut');
+    expect(portraitAppearanceLabel(LIBRARY.portraits[0] as PortraitLibraryEntry)).toBe(
+      'fair, buzz-cut',
+    );
   });
 
   it('returns an empty page for a variation with no portraits', () => {

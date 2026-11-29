@@ -96,6 +96,20 @@ export function fullCourtRecentLoadRiskMultiplier(
 }
 
 /**
+ * Combined cumulative and acute:chronic risk for one player before a game.
+ * Bounded so a heavy stretch raises exposure without scripting an injury.
+ */
+export function fullCourtWorkloadRiskMultiplier(
+  prior: FullCourtPlayerHealth | undefined,
+  dayOffset: number,
+): number {
+  const cumulativeMultiplier =
+    1 + MAX_CUMULATIVE_INJURY_INCREASE * cumulativeStress(prior?.cumulativeLoadBasisPoints ?? 0);
+  const recentMultiplier = fullCourtRecentLoadRiskMultiplier(prior?.recentLoads, dayOffset);
+  return Math.min(MAX_INJURY_RISK_MULTIPLIER, cumulativeMultiplier * recentMultiplier);
+}
+
+/**
  * Share of time-loss episodes that happen in-game. The postgame draw keeps the
  * rest so aggregate injury frequency stays close to the packaged profile.
  */
@@ -203,7 +217,7 @@ export type FullCourtGameHealthOutcome =
       readonly availability?: Readonly<Record<Side, readonly FullCourtAvailabilityEntry[]>>;
     } & FullCourtGameRun);
 
-function prepareTeamHealth(
+export function fullCourtPrepareTeamHealth(
   team: FullCourtTeamGameInput,
   dayOffset: number,
   previous: FullCourtTeamHealth | undefined,
@@ -295,7 +309,8 @@ export function fullCourtAvailabilityForGame(
   dayOffset: number,
   health: FullCourtTeamHealth | undefined,
 ): readonly FullCourtAvailabilityEntry[] {
-  return prepareTeamHealth(team, dayOffset, health, undefined, undefined).team.availability;
+  return fullCourtPrepareTeamHealth(team, dayOffset, health, undefined, undefined).team
+    .availability;
 }
 
 function playerStrainFactor(
@@ -318,7 +333,7 @@ function playerStrainFactor(
   return Math.max(0.65, Math.min(1.45, staminaScale * durabilityScale));
 }
 
-function addWorkload(
+export function fullCourtAddWorkload(
   health: FullCourtTeamHealth,
   result: FullCourtTeamResult,
   team: FullCourtTeamGameInput,
@@ -383,7 +398,10 @@ function addWorkload(
 }
 
 /** Extends an existing return day; an injury never shortens another absence. */
-function applyInjury(health: FullCourtTeamHealth, injury: FullCourtInjuryEvent): void {
+export function fullCourtApplyInjury(
+  health: FullCourtTeamHealth,
+  injury: FullCourtInjuryEvent,
+): void {
   const prior = health.players[injury.playerId];
   health.players[injury.playerId] = {
     ...prior,
@@ -400,14 +418,14 @@ export function runFullCourtGameWithHealth(
 ): FullCourtGameHealthOutcome {
   if (!Number.isSafeInteger(dayOffset) || dayOffset < 0)
     throw new Error('Invalid Full Court game day');
-  const home = prepareTeamHealth(
+  const home = fullCourtPrepareTeamHealth(
     game.home,
     dayOffset,
     options.health?.home,
     options.restingPlayerIds?.home,
     options.perkHealth?.home,
   );
-  const away = prepareTeamHealth(
+  const away = fullCourtPrepareTeamHealth(
     game.away,
     dayOffset,
     options.health?.away,
@@ -470,7 +488,7 @@ export function runFullCourtGameWithHealth(
       );
       if (injury === null) continue;
       inGamePlayerIds[side].add(event.playerId);
-      applyInjury(health[side], injury);
+      fullCourtApplyInjury(health[side], injury);
       injuries.push(injury);
     }
     for (const side of sides) {
@@ -483,24 +501,13 @@ export function runFullCourtGameWithHealth(
           run.result[side].players,
         )
           .filter((participant) => !inGamePlayerIds[side].has(participant.playerId))
-          .map((participant) => {
-            const prior = health[side].players[participant.playerId];
-            const cumulativeMultiplier =
-              1 +
-              MAX_CUMULATIVE_INJURY_INCREASE *
-                cumulativeStress(prior?.cumulativeLoadBasisPoints ?? 0);
-            const recentMultiplier = fullCourtRecentLoadRiskMultiplier(
-              prior?.recentLoads,
+          .map((participant) => ({
+            ...participant,
+            workloadRiskMultiplier: fullCourtWorkloadRiskMultiplier(
+              health[side].players[participant.playerId],
               dayOffset,
-            );
-            return {
-              ...participant,
-              workloadRiskMultiplier: Math.min(
-                MAX_INJURY_RISK_MULTIPLIER,
-                cumulativeMultiplier * recentMultiplier,
-              ),
-            };
-          }),
+            ),
+          })),
         profiles,
         futureDays: options.futureGameDays?.[side],
         context,
@@ -510,12 +517,12 @@ export function runFullCourtGameWithHealth(
         shieldedSides.push(side);
         continue;
       }
-      for (const injury of drawn) applyInjury(health[side], injury);
+      for (const injury of drawn) fullCourtApplyInjury(health[side], injury);
       injuries.push(...drawn);
     }
   }
   for (const side of sides)
-    addWorkload(
+    fullCourtAddWorkload(
       health[side],
       run.result[side],
       prepared[side].team,

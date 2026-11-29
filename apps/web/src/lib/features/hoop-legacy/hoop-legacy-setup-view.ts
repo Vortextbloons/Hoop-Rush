@@ -5,9 +5,40 @@
  * and representative player art. This view only renders those values and
  * raises the chosen era back to the caller.
  */
-import type { HoopRushManifest, PeakPlayerSeason } from '@hoop-rush/data-contracts';
+import type {
+  HoopLegacyOriginStoryId,
+  HoopRushManifest,
+  PeakPlayerSeason,
+} from '@hoop-rush/data-contracts';
 
 export type HoopLegacySetupAction = () => void | Promise<void>;
+
+export type HoopLegacyCareerModeId = 'rise' | 'lab' | 'origin-stories';
+
+export interface HoopLegacyCareerModeView {
+  readonly id: HoopLegacyCareerModeId;
+  readonly label: string;
+  /** One line naming the path and who it is for. */
+  readonly description: string;
+  /** The universe classification this path creates. */
+  readonly classificationLabel: string;
+  /** Plain-language rules summary, for example the budget policy. */
+  readonly detail: string;
+}
+
+export interface HoopLegacyOriginStoryObjectiveView {
+  readonly id: string;
+  readonly label: string;
+  readonly description: string;
+}
+
+export interface HoopLegacyOriginStoryOptionView {
+  readonly id: HoopLegacyOriginStoryId;
+  readonly title: string;
+  readonly circumstances: string;
+  readonly classificationLabel: string;
+  readonly objectives: readonly HoopLegacyOriginStoryObjectiveView[];
+}
 
 export type HoopLegacyEraPlayerFace = Pick<
   PeakPlayerSeason,
@@ -67,13 +98,29 @@ export interface HoopLegacyUniverseSetupViewProps {
   readonly selectedEraId: string | null;
   /** Used for team marks and the representative player's headshot. */
   readonly manifest: HoopRushManifest | null;
+  /** Rise, Lab, and Origin Stories. Rise is the default when omitted. */
+  readonly careerModes?: readonly HoopLegacyCareerModeView[];
+  readonly selectedCareerMode?: HoopLegacyCareerModeId;
+  /** Fictional starting builds for the Origin Stories path. */
+  readonly stories?: readonly HoopLegacyOriginStoryOptionView[];
+  readonly selectedStoryId?: HoopLegacyOriginStoryId | null;
+  readonly selectedObjectiveIds?: readonly string[];
   readonly busy?: boolean;
   readonly busyLabel?: string;
   readonly error?: HoopLegacySetupErrorView | null;
   readonly onSelectEra: (eraId: string) => void;
+  readonly onSelectCareerMode?: (mode: HoopLegacyCareerModeId) => void;
+  readonly onSelectStory?: (storyId: HoopLegacyOriginStoryId) => void;
+  readonly onToggleObjective?: (objectiveId: string) => void;
   readonly onContinue: HoopLegacySetupAction;
   readonly onRetry?: HoopLegacySetupAction;
   readonly onBack?: HoopLegacySetupAction;
+}
+
+export function hoopLegacyCareerModeLabel(mode: HoopLegacyCareerModeId): string {
+  if (mode === 'lab') return 'The Lab';
+  if (mode === 'origin-stories') return 'Origin Stories';
+  return 'The Rise';
 }
 
 export function hoopLegacyEraSeasonCount(option: HoopLegacyEraOptionView): number {

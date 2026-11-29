@@ -1,26 +1,34 @@
 import '../../../../../../packages/persistence/src/test-setup.ts';
 import { afterEach, expect, test } from 'bun:test';
 import {
+  buildHoopLegacySeasonFixtureRequest,
   hoopLegacyGameFactsFromSimulation,
+  hoopLegacyPinnedPlayerVersionId,
+  openHoopLegacyCareer,
+  toHoopLegacySimulationPlayer,
   type HoopLegacyFixtureSimulationRequest,
-  type HoopLegacyUniverseRepositoryPort,
+  type HoopLegacySeasonBatchSimulationRequest,
 } from '@hoop-rush/application/hoop-legacy';
 import {
   HOOP_LEGACY_DRAFT_CLASS_SIZE,
   HOOP_LEGACY_SAVE_SCHEMA_VERSION,
+  hoopLegacyUniverseSchema,
   hoopRushManifestSchema,
   parseEraSimulationProfile,
   parseModernRoster,
   seedSchema,
   startingRosterEntryFor,
   type EraSimulationProfile,
-  type HoopLegacyGameFacts,
+  type FullCourtHealthProfileSet,
+  type HoopLegacyFreeAgentSigningCommitInput,
+  type HoopLegacyPlayerState,
   type ModernRoster,
 } from '@hoop-rush/data-contracts';
 import {
   createEngineContext,
+  hoopLegacyPersonId,
   hoopLegacyRatingCost,
-  simulateHoopLegacyFixture,
+  simulateHoopLegacyHealthFixture,
 } from '@hoop-rush/engine';
 import { HoopRushDatabase, createHoopLegacyUniverseRepository } from '@hoop-rush/persistence';
 import Dexie from 'dexie';
@@ -32,12 +40,15 @@ import {
 import { HoopLegacyController } from './hoop-legacy-controller.svelte.ts';
 import type { HoopLegacyBuilderDraft } from './hoop-legacy-builder-presenter.js';
 import type { HoopLegacyRatingKey } from './hoop-legacy-builder-view.js';
-import type { HoopLegacyViewState } from './hoop-legacy-view.js';
+import {
+  createEngineHoopLegacyWorker,
+  type EngineHoopLegacyWorker,
+} from './hoop-legacy-test-worker.js';
+import type { HoopLegacyCareerState, HoopLegacyViewState } from './hoop-legacy-view.js';
 
 const UNIVERSE_ID = 'legacy-controller-test';
 const SEED = seedSchema.parse('0123456789abcdef'.repeat(2));
 const CREATED_AT = '2026-11-28T12:00:00.000Z';
-const STARTED_AT = '2026-11-28T13:00:00.000Z';
 
 const MANIFEST = hoopRushManifestSchema.parse(
   await Bun.file(new URL('../../../../static/data/manifest.json', import.meta.url)).json(),
@@ -100,128 +111,172 @@ function installTestEnvironment(): void {
   Dexie.dependencies.IDBKeyRange = globalThis.IDBKeyRange;
 }
 
-function engineSimulation(
-  request: HoopLegacyFixtureSimulationRequest,
-): Promise<HoopLegacyGameFacts> {
-  return Promise.resolve(
-    hoopLegacyGameFactsFromSimulation(
-      request,
-      simulateHoopLegacyFixture(request.input, createEngineContext()),
-    ),
-  );
+function createController(
+  repository: ReturnType<typeof createHoopLegacyUniverseRepository>,
+  overrides: {
+    readonly worker?: EngineHoopLegacyWorker;
+    readonly initialBuild?: HoopLegacyBuilderDraft;
+    readonly loadHealthProfiles?: () => Promise<FullCourtHealthProfileSet | null>;
+    readonly nowIso?: () => string;
+  } = {},
+): { controller: HoopLegacyController; worker: EngineHoopLegacyWorker } {
+  const worker = overrides.worker ?? createEngineHoopLegacyWorker();
+  const controller = new HoopLegacyController({
+    repository,
+    universeId: UNIVERSE_ID,
+    loadManifest: () => Promise.resolve(MANIFEST),
+    loadRoster: () => Promise.resolve(ROSTER),
+    loadProfile: () => Promise.resolve(PROFILE),
+    loadPortraitLibrary: () => Promise.resolve(null),
+    loadHealthProfiles: overrides.loadHealthProfiles ?? (() => Promise.resolve(null)),
+    createWorker: () => worker,
+    createSeed: () => SEED,
+    nowIso: overrides.nowIso ?? (() => CREATED_AT),
+    ...(overrides.initialBuild === undefined ? {} : { initialBuild: overrides.initialBuild }),
+  });
+  return { controller, worker };
 }
 
-function requireSaved(view: HoopLegacyViewState): Extract<HoopLegacyViewState, { phase: 'saved' }> {
-  if (view.phase !== 'saved') throw new Error(`Expected a saved view, got ${view.phase}`);
+async function reachCareer(
+  controller: HoopLegacyController,
+  identity = { firstName: 'Drafted', lastName: 'Rookie' },
+): Promise<HoopLegacyCareerState> {
+  await controller.load();
+  controller.selectEra('2020s');
+  await controller.continueFromSetup();
+  controller.setIdentity(identity);
+  await controller.startCareer();
+  await controller.continueToCareer();
+  return requireCareer(controller.view);
+}
+
+function requireCareer(view: HoopLegacyViewState): HoopLegacyCareerState {
+  if (view.phase !== 'career') throw new Error(`Expected a career view, got ${view.phase}`);
   return view;
 }
 
-function requireReady(view: HoopLegacyViewState): Extract<HoopLegacyViewState, { phase: 'ready' }> {
-  if (view.phase !== 'ready') throw new Error(`Expected a ready view, got ${view.phase}`);
-  return view;
+function repositoryWith<T extends object>(
+  real: T,
+  overrides: Partial<Record<keyof T, unknown>>,
+): T {
+  return new Proxy(real, {
+    get(target, property, receiver) {
+      if (Object.hasOwn(overrides, property)) {
+        return overrides[property as keyof T];
+      }
+      const value: unknown = Reflect.get(target, property, receiver);
+      return typeof value === 'function'
+        ? (value as (...args: unknown[]) => unknown).bind(target)
+        : value;
+    },
+  });
 }
 
-test('creates one universe, enters the draft, plays one committed game, and treats duplicate clicks as one', async () => {
+test('drafts a rookie, reaches a decision, resolves it, and reloads the durable career', async () => {
   installTestEnvironment();
-  const db = new HoopRushDatabase(testDatabaseName('hoop-legacy-controller'));
+  const db = new HoopRushDatabase(testDatabaseName('hoop-legacy-career'));
   await db.open();
   try {
     const repository = createHoopLegacyUniverseRepository(db);
-    let simulations = 0;
-    const controller = new HoopLegacyController({
-      repository,
-      universeId: UNIVERSE_ID,
-      loadManifest: () => Promise.resolve(MANIFEST),
-      loadRoster: () => Promise.resolve(ROSTER),
-      loadProfile: () => Promise.resolve(PROFILE),
-      loadPortraitLibrary: () => Promise.resolve(null),
-      simulateFixture: (request) => {
-        simulations += 1;
-        return engineSimulation(request);
-      },
-      createSeed: () => SEED,
-      nowIso: () => CREATED_AT,
-    });
+    const { controller, worker } = createController(repository);
+    const career = await reachCareer(controller);
+    expect(career.universe.name).toBe('Modern League');
+    expect(career.universe.leagueLabel).toBe('Modern · 2025-26');
+    expect(career.universe.career?.displayName).toBe('Drafted Rookie');
+    expect(career.season.stage).toBe('regular-season');
 
-    await controller.load();
-    expect(controller.view.phase).toBe('setup');
-    expect(controller.setupView.eras.map((era) => era.id)).toEqual([
-      '1990s',
-      '2000s',
-      '2010s',
-      '2020s',
-    ]);
+    await controller.simulateCareer();
+    const withDecision = requireCareer(controller.view);
+    expect(withDecision.season.decision).not.toBeNull();
+    const decision = withDecision.season.decision;
+    if (decision === null) throw new Error('Expected a pending decision');
+    expect(decision.options).toHaveLength(3);
+    expect(worker.simulatedBatches).toBeGreaterThan(0);
 
-    controller.selectEra('2020s');
-    await controller.continueFromSetup();
-    expect(controller.view.phase).toBe('builder');
-    controller.setIdentity({ firstName: 'Drafted', lastName: 'Rookie' });
-    expect(controller.builderView?.validation.valid).toBe(true);
+    const beforeReload = await repository.openSeason(UNIVERSE_ID);
+    expect(beforeReload?.pendingDecision?.decisionId).toBe(decision.decisionId);
 
-    await controller.startCareer();
-    expect(controller.view.phase).toBe('draft');
-    expect(controller.draftView?.outcome.kind).toBe('drafted');
-    expect(controller.draftView?.offers).toHaveLength(0);
+    const reloaded = createController(repository).controller;
+    await reloaded.load();
+    const reopened = requireCareer(reloaded.view);
+    expect(reopened.season.decision?.decisionId).toBe(decision.decisionId);
 
-    controller.continueToCareer();
-    const ready = requireReady(controller.view);
-    const home = ROSTER.franchises.find(
-      (franchise) => franchise.franchiseId === ready.fixture.home.id,
-    );
-    expect(ready.universe.name).toBe('Modern League');
-    expect(ready.universe.leagueLabel).toBe('Modern · 2025-26');
-    expect(ready.universe.seasonLabel).toBe(ROSTER.source.seasonKey);
-    expect(ready.universe.teamCount).toBe(30);
-    expect(ready.universe.career?.displayName).toBe('Drafted Rookie');
-    expect(ready.universe.career?.roleLabel).toBeTruthy();
-    expect(ready.universe.career?.minutesLabel).toMatch(/min \/ game/);
-    expect(ready.fixture.label).toMatch(/^League game 1 of [\d,]+$/);
-    expect(ready.fixture.home.label).toBe(home?.displayName ?? ready.fixture.home.id);
-
-    await Promise.all([controller.simulate(), controller.simulate()]);
-    const saved = requireSaved(controller.view);
-    expect(simulations).toBe(1);
-    expect(saved.score.home + saved.score.away).toBeGreaterThan(0);
-    expect(saved.score.home).not.toBe(saved.score.away);
-    expect(saved.nextFixture?.label).toMatch(/^League game 2 of [\d,]+$/);
-    expect(saved.universe.career?.displayName).toBe('Drafted Rookie');
-    expect(await db.hoopLegacyGameFacts.count()).toBe(1);
-    expect(await db.hoopLegacyCommands.count()).toBe(2);
-    expect(await repository.open(UNIVERSE_ID)).toMatchObject({
-      revision: 2,
-      nextFixtureIndex: 1,
-    });
+    reloaded.selectApproach('scoring-load');
+    expect(reloaded.careerView?.season.decision?.selectedApproach).toBe('scoring-load');
+    await reloaded.simulateDecision();
+    const resolved = requireCareer(reloaded.view);
+    expect(resolved.season.decision).toBeNull();
+    expect(resolved.season.lastResult).not.toBeNull();
+    expect(resolved.season.lastResult?.appliedLabel).toContain('Scoring load applied');
+    const saved = await repository.open(UNIVERSE_ID);
+    expect(saved?.nextFixtureIndex).toBeGreaterThan(0);
+    expect(await db.hoopLegacyGameFacts.count()).toBe(saved?.nextFixtureIndex ?? -1);
+    reloaded.dispose();
     controller.dispose();
   } finally {
+    await db.delete();
     db.close();
   }
-});
+}, 60_000);
 
-test('reopens the committed career and result from the pinned save without packaged data', async () => {
+test('watches the pending decision and commits the same facts as fast simulation', async () => {
+  installTestEnvironment();
+  const db = new HoopRushDatabase(testDatabaseName('hoop-legacy-watch'));
+  await db.open();
+  try {
+    const repository = createHoopLegacyUniverseRepository(db);
+    const { controller, worker } = createController(repository);
+    await reachCareer(controller);
+    await controller.simulateCareer();
+    const decision = requireCareer(controller.view).season.decision;
+    if (decision === null) throw new Error('Expected a pending decision');
+    const universe = await repository.open(UNIVERSE_ID);
+    if (universe === null) throw new Error('Expected the saved universe');
+
+    controller.selectApproach('creation-load');
+    await controller.watchDecision();
+    const watched = requireCareer(controller.view);
+    expect(watched.season.decision).toBeNull();
+    expect(controller.playback).not.toBeNull();
+    expect(worker.watchedFixtures).toBe(1);
+
+    const fixtureId = watched.season.lastResult?.fixture.id;
+    const savedFixture = universe.fixtures.find((entry) => entry.fixtureId === fixtureId);
+    if (savedFixture === undefined) throw new Error('Expected the watched fixture');
+    const committed = await repository.getGameFacts(UNIVERSE_ID, savedFixture.fixtureId);
+    if (committed === null) throw new Error('Expected committed watched facts');
+    const fastRequest = buildHoopLegacySeasonFixtureRequest({
+      universe,
+      fixture: savedFixture,
+      approach: 'creation-load',
+    });
+    const fast = hoopLegacyGameFactsFromSimulation(
+      fastRequest,
+      simulateHoopLegacyHealthFixture(fastRequest.input, createEngineContext(), {
+        dayOffset: fastRequest.dayOffset,
+      }),
+    );
+    expect(committed.homePoints).toBe(fast.homePoints);
+    expect(committed.awayPoints).toBe(fast.awayPoints);
+    expect(committed.playerStats).toEqual(fast.playerStats);
+
+    controller.dismissPlayback();
+    expect(controller.playback).toBeNull();
+    controller.dispose();
+  } finally {
+    await db.delete();
+    db.close();
+  }
+}, 60_000);
+
+test('reopens an active career from the pinned save without packaged data', async () => {
   installTestEnvironment();
   const db = new HoopRushDatabase(testDatabaseName('hoop-legacy-reload'));
   await db.open();
   try {
     const repository = createHoopLegacyUniverseRepository(db);
-    const first = new HoopLegacyController({
-      repository,
-      universeId: UNIVERSE_ID,
-      loadManifest: () => Promise.resolve(MANIFEST),
-      loadRoster: () => Promise.resolve(ROSTER),
-      loadProfile: () => Promise.resolve(PROFILE),
-      loadPortraitLibrary: () => Promise.resolve(null),
-      simulateFixture: engineSimulation,
-      createSeed: () => SEED,
-      nowIso: () => CREATED_AT,
-    });
-    await first.load();
-    first.selectEra('2020s');
-    await first.continueFromSetup();
-    first.setIdentity({ firstName: 'Reload', lastName: 'Rookie' });
-    await first.startCareer();
-    first.continueToCareer();
-    await first.simulate();
-    const committed = requireSaved(first.view);
+    const first = createController(repository).controller;
+    await reachCareer(first, { firstName: 'Reload', lastName: 'Rookie' });
     first.dispose();
 
     let profileLoads = 0;
@@ -239,18 +294,18 @@ test('reopens the committed career and result from the pinned save without packa
         return Promise.reject(new Error('packaged profile unavailable'));
       },
       loadPortraitLibrary: () => Promise.resolve(null),
-      simulateFixture: engineSimulation,
+      createWorker: () => createEngineHoopLegacyWorker(),
     });
     await offline.load();
-    const reloaded = requireSaved(offline.view);
-    expect(reloaded.score).toEqual(committed.score);
-    expect(reloaded.fixture.id).toBe(committed.fixture.id);
+    const reloaded = requireCareer(offline.view);
     expect(reloaded.universe.career?.displayName).toBe('Reload Rookie');
     expect(reloaded.universe.career?.placementLabel).toContain('Drafted');
+    expect(reloaded.season.stage).toBe('regular-season');
     expect(rosterLoads).toBe(0);
     expect(profileLoads).toBe(0);
     offline.dispose();
   } finally {
+    await db.delete();
     db.close();
   }
 });
@@ -261,17 +316,7 @@ test('stops an undrafted prospect at a durable offer, reloads the offers, then s
   await db.open();
   try {
     const repository = createHoopLegacyUniverseRepository(db);
-    const first = new HoopLegacyController({
-      repository,
-      universeId: UNIVERSE_ID,
-      loadManifest: () => Promise.resolve(MANIFEST),
-      loadRoster: () => Promise.resolve(ROSTER),
-      loadProfile: () => Promise.resolve(PROFILE),
-      loadPortraitLibrary: () => Promise.resolve(null),
-      initialBuild: WEAK_BUILD,
-      createSeed: () => SEED,
-      nowIso: () => CREATED_AT,
-    });
+    const first = createController(repository, { initialBuild: WEAK_BUILD }).controller;
     await first.load();
     first.selectEra('2020s');
     await first.continueFromSetup();
@@ -286,16 +331,7 @@ test('stops an undrafted prospect at a durable offer, reloads the offers, then s
     const offers = decision.offers;
     first.dispose();
 
-    const reopened = new HoopLegacyController({
-      repository,
-      universeId: UNIVERSE_ID,
-      loadManifest: () => Promise.resolve(MANIFEST),
-      loadRoster: () => Promise.resolve(ROSTER),
-      loadProfile: () => Promise.resolve(PROFILE),
-      loadPortraitLibrary: () => Promise.resolve(null),
-      createSeed: () => SEED,
-      nowIso: () => STARTED_AT,
-    });
+    const reopened = createController(repository).controller;
     await reopened.load();
     expect(reopened.view.phase).toBe('draft');
     expect(reopened.draftView?.offers).toEqual(offers);
@@ -303,20 +339,110 @@ test('stops an undrafted prospect at a durable offer, reloads the offers, then s
     const offer = offers[0];
     if (offer === undefined) throw new Error('Expected a stored offer');
     await reopened.signUndrafted(offer.franchiseId, offer.contractKind);
-    expect(reopened.view.phase).toBe('ready');
-    const ready = requireReady(reopened.view);
-    expect(ready.universe.career?.placementLabel).toContain('Signed');
-    expect(ready.universe.career?.team.id).toBe(offer.franchiseId);
+    const career = requireCareer(reopened.view);
+    expect(career.universe.career?.placementLabel).toContain('Signed');
+    expect(career.universe.career?.team.id).toBe(offer.franchiseId);
     expect(await repository.open(UNIVERSE_ID)).toMatchObject({
-      revision: 2,
       career: { status: 'active' },
     });
 
     await reopened.load();
-    expect(reopened.view.phase).toBe('ready');
+    expect(requireCareer(reopened.view).universe.career?.team.id).toBe(offer.franchiseId);
     expect(reopened.draftView).toBeNull();
     reopened.dispose();
   } finally {
+    await db.delete();
+    db.close();
+  }
+});
+
+test('retrying after a committed signing reuses the stored offer and opens the career', async () => {
+  installTestEnvironment();
+  const db = new HoopRushDatabase(testDatabaseName('hoop-legacy-signing-retry'));
+  await db.open();
+  try {
+    const real = createHoopLegacyUniverseRepository(db);
+    let failAfterCommit = true;
+    const repository = repositoryWith(real, {
+      commitUndraftedSigning: async (input: Parameters<typeof real.commitUndraftedSigning>[0]) => {
+        const result = await real.commitUndraftedSigning(input);
+        if (failAfterCommit) {
+          failAfterCommit = false;
+          throw new Error('connection lost after commit');
+        }
+        return result;
+      },
+    });
+    const controller = createController(repository, { initialBuild: WEAK_BUILD }).controller;
+
+    await controller.load();
+    controller.selectEra('2020s');
+    await controller.continueFromSetup();
+    await controller.startCareer();
+    expect(controller.view.phase).toBe('draft');
+    const offer = controller.draftView?.offers[0];
+    if (offer === undefined) throw new Error('Expected a stored offer');
+
+    await controller.signUndrafted(offer.franchiseId, offer.contractKind);
+    expect(controller.view.phase).toBe('draft');
+    expect(controller.draftView?.error?.recoverable).toBe(true);
+    expect(await db.hoopLegacyCommands.count()).toBe(2);
+
+    await controller.retry();
+    const career = requireCareer(controller.view);
+    expect(career.universe.career?.team.id).toBe(offer.franchiseId);
+    expect(controller.draftView).toBeNull();
+    expect((await real.open(UNIVERSE_ID))?.career).toMatchObject({
+      status: 'active',
+      placement: { kind: 'signed', franchiseId: offer.franchiseId },
+    });
+    expect(await db.hoopLegacyCommands.count()).toBe(2);
+    const universe = await real.open(UNIVERSE_ID);
+    expect(universe?.league?.version).toBe(1);
+    controller.dispose();
+  } finally {
+    await db.delete();
+    db.close();
+  }
+});
+
+test('retries a committed season batch without simulating the same games twice', async () => {
+  installTestEnvironment();
+  const db = new HoopRushDatabase(testDatabaseName('hoop-legacy-season-retry'));
+  await db.open();
+  try {
+    const real = createHoopLegacyUniverseRepository(db);
+    let failAfterCommit = true;
+    let commits = 0;
+    const repository = repositoryWith(real, {
+      commitSeasonBatch: async (input: Parameters<typeof real.commitSeasonBatch>[0]) => {
+        commits += 1;
+        const result = await real.commitSeasonBatch(input);
+        if (failAfterCommit) {
+          failAfterCommit = false;
+          throw new Error('connection lost after commit');
+        }
+        return result;
+      },
+    });
+    const { controller } = createController(repository);
+    await reachCareer(controller);
+    await controller.simulateCareer();
+    const failed = requireCareer(controller.view);
+    expect(failed.season.error).not.toBeNull();
+    expect(commits).toBe(1);
+    const afterCommit = await real.open(UNIVERSE_ID);
+    const factsAfterCommit = await db.hoopLegacyGameFacts.count();
+    expect(factsAfterCommit).toBe(afterCommit?.nextFixtureIndex ?? -1);
+
+    await controller.retry();
+    const recovered = requireCareer(controller.view);
+    expect(recovered.season.error).toBeNull();
+    expect(await db.hoopLegacyGameFacts.count()).toBe(factsAfterCommit);
+    expect((await real.open(UNIVERSE_ID))?.nextFixtureIndex).toBe(factsAfterCommit);
+    controller.dispose();
+  } finally {
+    await db.delete();
     db.close();
   }
 });
@@ -339,17 +465,7 @@ test('keeps an unsupported save until abandoned and then allows a fresh run', as
       .put({ fixtureId: 'old-fixture', universeId: UNIVERSE_ID });
     await db.table('hoopLegacyUniverses').put({ ...oldRow, universeId: 'another-universe' });
 
-    const controller = new HoopLegacyController({
-      repository,
-      universeId: UNIVERSE_ID,
-      loadManifest: () => Promise.resolve(MANIFEST),
-      loadRoster: () => Promise.resolve(ROSTER),
-      loadProfile: () => Promise.resolve(PROFILE),
-      loadPortraitLibrary: () => Promise.resolve(null),
-      simulateFixture: engineSimulation,
-      createSeed: () => SEED,
-    });
-
+    const { controller } = createController(repository);
     await controller.load();
     const view = controller.view;
     expect(view.phase).toBe('error');
@@ -369,77 +485,7 @@ test('keeps an unsupported save until abandoned and then allows a fresh run', as
     expect(controller.view.phase).toBe('builder');
     controller.dispose();
   } finally {
-    db.close();
-  }
-});
-
-test('retrying after a committed fixture write publishes the stored result without simulating again', async () => {
-  installTestEnvironment();
-  const db = new HoopRushDatabase(testDatabaseName('hoop-legacy-retry'));
-  await db.open();
-  try {
-    const real = createHoopLegacyUniverseRepository(db);
-    let simulations = 0;
-    let failAfterCommit = true;
-    const repository: HoopLegacyUniverseRepositoryPort &
-      Pick<
-        typeof real,
-        'delete' | 'getDraft' | 'getCareerCommand' | 'commitStartCareer' | 'commitUndraftedSigning'
-      > = {
-      delete: (universeId) => real.delete(universeId),
-      create: (universe) => real.create(universe),
-      open: (universeId) => real.open(universeId),
-      getGameFacts: (universeId, fixtureId) => real.getGameFacts(universeId, fixtureId),
-      getDraft: (universeId, draftId) => real.getDraft(universeId, draftId),
-      getCareerCommand: (commandId) => real.getCareerCommand(commandId),
-      commitStartCareer: (input) => real.commitStartCareer(input),
-      commitUndraftedSigning: (input) => real.commitUndraftedSigning(input),
-      commitFixture: async (input) => {
-        const result = await real.commitFixture(input);
-        if (failAfterCommit) {
-          failAfterCommit = false;
-          throw new Error('connection lost after commit');
-        }
-        return result;
-      },
-    };
-    const controller = new HoopLegacyController({
-      repository,
-      universeId: UNIVERSE_ID,
-      loadManifest: () => Promise.resolve(MANIFEST),
-      loadRoster: () => Promise.resolve(ROSTER),
-      loadProfile: () => Promise.resolve(PROFILE),
-      loadPortraitLibrary: () => Promise.resolve(null),
-      simulateFixture: (request) => {
-        simulations += 1;
-        return engineSimulation(request);
-      },
-      createSeed: () => SEED,
-      nowIso: () => CREATED_AT,
-    });
-
-    await controller.load();
-    controller.selectEra('2020s');
-    await controller.continueFromSetup();
-    controller.setIdentity({ firstName: 'Retry', lastName: 'Rookie' });
-    await controller.startCareer();
-    controller.continueToCareer();
-    await controller.simulate();
-    const failed = controller.view;
-    expect(failed.phase).toBe('error');
-    if (failed.phase !== 'error') throw new Error('Expected the lost response error');
-    expect(failed.recoverable).toBe(true);
-    expect(simulations).toBe(1);
-    expect(await db.hoopLegacyGameFacts.count()).toBe(1);
-
-    await controller.retry();
-    const saved = requireSaved(controller.view);
-    expect(simulations).toBe(1);
-    expect(await db.hoopLegacyGameFacts.count()).toBe(1);
-    expect(saved.score.home).not.toBe(saved.score.away);
-    expect(await real.open(UNIVERSE_ID)).toMatchObject({ revision: 2, nextFixtureIndex: 1 });
-    controller.dispose();
-  } finally {
+    await db.delete();
     db.close();
   }
 });
@@ -449,18 +495,9 @@ test('applies slider, numeric, and step rating edits with exact tier costs, refu
   const db = new HoopRushDatabase(testDatabaseName('hoop-legacy-rating-edits'));
   await db.open();
   try {
-    const controller = new HoopLegacyController({
-      repository: createHoopLegacyUniverseRepository(db),
-      universeId: UNIVERSE_ID,
-      loadManifest: () => Promise.resolve(MANIFEST),
-      loadRoster: () => Promise.resolve(ROSTER),
-      loadProfile: () => Promise.resolve(PROFILE),
-      loadPortraitLibrary: () => Promise.resolve(null),
-      createSeed: () => SEED,
-      nowIso: () => CREATED_AT,
+    const { controller } = createController(createHoopLegacyUniverseRepository(db), {
       initialBuild: WEAK_BUILD,
     });
-
     await controller.load();
     controller.selectEra('2020s');
     await controller.continueFromSetup();
@@ -540,6 +577,451 @@ test('applies slider, numeric, and step rating edits with exact tier costs, refu
 
     controller.dispose();
   } finally {
+    await db.delete();
     db.close();
   }
 });
+
+test('creates a custom Lab universe with no budget limit and a legal 7-foot point guard', async () => {
+  installTestEnvironment();
+  const db = new HoopRushDatabase(testDatabaseName('hoop-legacy-lab-entry'));
+  await db.open();
+  try {
+    const repository = createHoopLegacyUniverseRepository(db);
+    const controller = createController(repository).controller;
+    await controller.load();
+    controller.selectEra('2020s');
+    controller.selectCareerMode('lab');
+    await controller.continueFromSetup();
+
+    expect((await repository.open(UNIVERSE_ID))?.universeKind).toBe('custom');
+    const builder = () => {
+      const view = controller.builderView;
+      if (view === null) throw new Error('Expected the builder view');
+      return view;
+    };
+
+    expect(builder().entry?.modeLabel).toBe('The Lab');
+    expect(builder().entry?.classificationLabel).toBe('Custom league');
+    expect(builder().budget.unlimited).toBe(true);
+    expect(builder().budget.remaining).toBeNull();
+    expect(builder().budget.total).toBeNull();
+
+    controller.setStage('game');
+    for (const key of [
+      'insideScoring',
+      'closeShot',
+      'midrange',
+      'threePoint',
+      'freeThrow',
+      'ballHandling',
+      'passing',
+      'offensiveIq',
+      'offensiveRebound',
+      'defensiveRebound',
+      'perimeterDefense',
+      'interiorDefense',
+      'steal',
+      'block',
+      'defensiveIq',
+      'speed',
+      'strength',
+      'vertical',
+    ] as const) {
+      builder().onRatingChange({ key, value: 90 });
+    }
+
+    controller.setPosition('PG');
+    controller.setMeasurement({ id: 'heightInches', value: 84 });
+    controller.setIdentity({ firstName: 'Lab', lastName: 'Guard' });
+
+    const exhausted = builder();
+    expect(exhausted.validation.valid).toBe(true);
+    expect(exhausted.budget.spent).toBeGreaterThan(800);
+    expect(exhausted.body.measurements[0]?.valueLabel).toContain('7\'0"');
+    expect(
+      exhausted.ratingGroups
+        .flatMap((group) => group.ratings)
+        .every((rating) => rating.maxAffordable === 90 && rating.unlimited === true),
+    ).toBe(true);
+
+    await controller.startCareer();
+    expect(controller.view.phase).toBe('draft');
+    const saved = await openHoopLegacyCareer({ universeId: UNIVERSE_ID }, { repository });
+    expect(saved?.draft?.setup).toMatchObject({
+      mode: 'lab',
+      universeClassification: 'custom',
+    });
+    controller.dispose();
+  } finally {
+    await db.delete();
+    db.close();
+  }
+});
+
+test('seeds an origin story and submits the same assessment choices', async () => {
+  installTestEnvironment();
+  const db = new HoopRushDatabase(testDatabaseName('hoop-legacy-origin-entry'));
+  await db.open();
+  try {
+    const repository = createHoopLegacyUniverseRepository(db);
+    const controller = createController(repository).controller;
+    await controller.load();
+    controller.selectEra('2020s');
+    controller.selectCareerMode('origin-stories');
+    controller.selectOriginStory('small-guard-big-stage');
+    controller.toggleOriginStoryObjective('small-guard-rotation');
+    controller.selectOriginStory('small-guard-big-stage');
+    expect(controller.setupView.selectedObjectiveIds).toEqual(['small-guard-rotation']);
+    await controller.continueFromSetup();
+
+    const builder = () => {
+      const view = controller.builderView;
+      if (view === null) throw new Error('Expected the builder view');
+      return view;
+    };
+
+    expect(builder().entry?.modeLabel).toBe('Origin Stories');
+    expect(builder().entry?.story?.title).toBe('Small Guard, Big Stage');
+    expect(builder().entry?.story?.objectives.map((objective) => objective.id)).toEqual([
+      'small-guard-rotation',
+    ]);
+    expect(builder().identity.firstName).toBe('Mika');
+    expect(builder().identity.lastName).toBe('Reyes');
+    expect(builder().validation.valid).toBe(true);
+
+    controller.setStage('future');
+    expect(builder().assessment?.status).toBe('complete');
+    expect(builder().assessment?.workout?.valueLabel).toMatch(/\/ 100$/);
+    expect(builder().assessment?.teamFits?.length).toBeGreaterThan(0);
+
+    controller.setWorkoutFocus('interior-defense');
+    controller.setInterviewRole('defensive-anchor');
+    controller.setPortrait('portrait_000042');
+    expect(builder().assessment?.workoutFocus.selected).toBe('interior-defense');
+    expect(builder().assessment?.interviewRole.selected).toBe('defensive-anchor');
+    expect(builder().assessment?.interview?.note).toContain('Defensive anchor');
+
+    await controller.startCareer();
+    const saved = await openHoopLegacyCareer({ universeId: UNIVERSE_ID }, { repository });
+    expect(saved?.draft?.setup).toMatchObject({
+      mode: 'origin-stories',
+      universeClassification: 'standard',
+      story: { id: 'small-guard-big-stage', version: 1 },
+      objectiveIds: ['small-guard-rotation'],
+      buildProvenance: { source: 'origin-story', portraitId: 'portrait_000042' },
+    });
+    expect(saved?.draft?.preDraftReport?.choices).toEqual({
+      workoutFocus: 'interior-defense',
+      interviewRole: 'defensive-anchor',
+    });
+    controller.dispose();
+  } finally {
+    await db.delete();
+    db.close();
+  }
+});
+
+test('wraps a completed season into the next one, retires, and reloads the history', async () => {
+  installTestEnvironment();
+  const db = new HoopRushDatabase(testDatabaseName('hoop-legacy-season-wrap'));
+  await db.open();
+  try {
+    const repository = createHoopLegacyUniverseRepository(db);
+    const first = createController(repository).controller;
+    await reachCareer(first, { firstName: 'Season', lastName: 'Wrap' });
+    const firstSeasonKey = requireCareer(first.view).universe.seasonLabel;
+    for (let guard = 0; guard < 80; guard += 1) {
+      const season = requireCareer(first.view).season;
+      if (season.stage === 'complete') break;
+      if (season.decision !== null) {
+        first.selectApproach('scoring-load');
+        await first.simulateDecision();
+      } else {
+        await first.simulateCareer();
+      }
+    }
+    const complete = requireCareer(first.view);
+    expect(complete.season.stage).toBe('complete');
+    expect(complete.offseason).not.toBeNull();
+    expect(complete.offseason?.status).toBe('active');
+    expect(complete.history).toBeNull();
+
+    first.setDevelopmentFocus('shooting');
+    first.setVoluntaryRetirement(true);
+    expect(requireCareer(first.view).offseason?.actionLabel).toBe('Retire and start next season');
+    await first.advanceOffseason();
+    const nextSeason = requireCareer(first.view);
+    expect(nextSeason.universe.seasonLabel).not.toBe(firstSeasonKey);
+    expect(nextSeason.season.stage).toBe('regular-season');
+    expect(nextSeason.universe.career?.status).toBe('retired');
+    expect(nextSeason.universe.career?.statusLabel).toBe('Retired');
+    expect(nextSeason.history?.seasons).toHaveLength(1);
+    expect(nextSeason.history?.champions).toHaveLength(1);
+    first.dispose();
+
+    const reopened = createController(repository).controller;
+    await reopened.load();
+    const reloaded = requireCareer(reopened.view);
+    expect(reloaded.universe.career?.status).toBe('retired');
+    expect(reloaded.season.stage).toBe('regular-season');
+    expect(reloaded.history?.seasons[0]?.seasonKey).toBe(firstSeasonKey);
+    expect(reloaded.history?.champions[0]?.seasonKey).toBe(firstSeasonKey);
+    await reopened.simulateCareer();
+    const leagueComplete = requireCareer(reopened.view);
+    expect(leagueComplete.season.stage).toBe('complete');
+    await reopened.advanceOffseason();
+    const continued = requireCareer(reopened.view);
+    expect(continued.universe.seasonLabel).not.toBe(leagueComplete.universe.seasonLabel);
+    expect(continued.season.stage).toBe('regular-season');
+    expect(continued.season.leagueOnly).toBe(true);
+    expect(continued.season.statusLabel).toContain('League');
+    expect(continued.universe.career?.status).toBe('retired');
+    reopened.dispose();
+  } finally {
+    await db.delete();
+    db.close();
+  }
+}, 600_000);
+
+test('sends packaged injury profiles and committed health through batched and watched games', async () => {
+  installTestEnvironment();
+  const db = new HoopRushDatabase(testDatabaseName('hoop-legacy-health-wiring'));
+  await db.open();
+  try {
+    const repository = createHoopLegacyUniverseRepository(db);
+    const inner = createEngineHoopLegacyWorker();
+    const watchedRequests: HoopLegacyFixtureSimulationRequest[] = [];
+    const batchRequests: HoopLegacySeasonBatchSimulationRequest[] = [];
+    const worker = Object.assign((request: HoopLegacyFixtureSimulationRequest) => inner(request), {
+      simulateWatchedFixture: (request: HoopLegacyFixtureSimulationRequest) => {
+        watchedRequests.push(request);
+        return inner.simulateWatchedFixture(request);
+      },
+      simulateSeasonBatch: (request: HoopLegacySeasonBatchSimulationRequest) => {
+        batchRequests.push(request);
+        return inner.simulateSeasonBatch(request);
+      },
+      simulatePlayoffFixture: (request: Parameters<typeof inner.simulatePlayoffFixture>[0]) =>
+        inner.simulatePlayoffFixture(request),
+      simulateWatchedPlayoffFixture: (
+        request: Parameters<typeof inner.simulateWatchedPlayoffFixture>[0],
+      ) => inner.simulateWatchedPlayoffFixture(request),
+      dispose: () => {
+        inner.dispose();
+      },
+    }) as unknown as EngineHoopLegacyWorker;
+    const healthProfiles = {
+      version: 'full-court-health-profile-v1',
+      catalogHash: 'a'.repeat(64),
+      evidenceHash: 'b'.repeat(64),
+      cohorts: {
+        'all-players': {
+          observedAppearances: 10_000,
+          durationCounts: [100, 100, 100, 100],
+        },
+      },
+      players: {},
+    } as unknown as FullCourtHealthProfileSet;
+    const { controller } = createController(repository, {
+      worker,
+      loadHealthProfiles: () => Promise.resolve(healthProfiles),
+    });
+    await reachCareer(controller);
+    await controller.simulateCareer();
+    const decision = requireCareer(controller.view).season.decision;
+    if (decision === null) throw new Error('Expected a pending decision');
+    expect(batchRequests.length).toBeGreaterThan(0);
+    expect(batchRequests[0]?.injuryProfiles).toEqual(healthProfiles);
+    expect(batchRequests[0]?.health).toBeDefined();
+
+    controller.selectApproach('scoring-load');
+    await controller.watchDecision();
+    expect(watchedRequests).toHaveLength(1);
+    expect(watchedRequests[0]?.injuryProfiles).toEqual(healthProfiles);
+    expect(watchedRequests[0]?.health).toBeDefined();
+    expect(watchedRequests[0]?.futureGameDays?.home).toBeDefined();
+    controller.dispose();
+  } finally {
+    await db.delete();
+    db.close();
+  }
+}, 60_000);
+
+test('gates a veteran free agent on an explicit saved offer, survives a stale reload, and resumes the career', async () => {
+  installTestEnvironment();
+  const db = new HoopRushDatabase(testDatabaseName('hoop-legacy-free-agency'));
+  await db.open();
+  try {
+    const real = createHoopLegacyUniverseRepository(db);
+    const setup = createController(real).controller;
+    await reachCareer(setup, { firstName: 'Free', lastName: 'Agent' });
+    const created = await real.open(UNIVERSE_ID);
+    if (created === null || created.career == null) throw new Error('Expected a saved career');
+    const baseCareer = created.career;
+    setup.dispose();
+
+    const teams = created.pinnedRoster.franchises.map((franchise) => {
+      const roster = franchise.players.map((player) => {
+        const state: HoopLegacyPlayerState = {
+          player: toHoopLegacySimulationPlayer(
+            player,
+            hoopLegacyPinnedPlayerVersionId(created, franchise.franchiseId, player.playerId),
+          ),
+          personId: hoopLegacyPersonId(created.seed, player.playerId),
+          age: player.age,
+          contract: { yearsRemaining: 3, annualSalary: 2_000_000 },
+          potentialOverall: null,
+          availability: { playerId: player.playerId, available: true },
+          development: { bankedPoints: 0, plan: null },
+        };
+        return state;
+      });
+      return { franchiseId: franchise.franchiseId, roster };
+    });
+    const draft = await real.getDraft(UNIVERSE_ID, baseCareer.draftId);
+    const prospect = draft?.prospects.find(
+      (candidate) => candidate.prospectId === baseCareer.controlledPlayerId,
+    );
+    if (prospect === undefined) throw new Error('Expected the controlled prospect');
+    const freeAgent: HoopLegacyPlayerState = {
+      player: prospect.player,
+      personId: baseCareer.controlledPersonId,
+      age: prospect.age,
+      contract: { yearsRemaining: 0, annualSalary: 2_000_000 },
+      potentialOverall: prospect.truePotentialOverall,
+      availability: { playerId: prospect.player.playerId, available: true },
+      development: { bankedPoints: 0, plan: null },
+    };
+
+    let stored = hoopLegacyUniverseSchema.parse({
+      ...created,
+      revision: created.revision + 1,
+      league: {
+        version: 2,
+        teams,
+        freeAgents: [freeAgent],
+      },
+      career: {
+        ...baseCareer,
+        status: 'free-agent',
+        placement: null,
+        role: null,
+        pendingOffers: [],
+        freeAgentOffers: [],
+        retirement: null,
+      },
+    });
+
+    const commands = new Map<string, { kind: string; command: unknown; receipt: unknown }>();
+    let commits = 0;
+    let failAfterCommit = false;
+    const repository = repositoryWith(real, {
+      open: () => Promise.resolve(stored),
+      getCareerCommand: (commandId: string) => Promise.resolve(commands.get(commandId) ?? null),
+      commitFreeAgentSigning: (input: HoopLegacyFreeAgentSigningCommitInput) => {
+        commits += 1;
+        const existing = commands.get(input.command.commandId);
+        if (existing !== undefined) {
+          return Promise.resolve({ status: 'replayed', receipt: existing.receipt });
+        }
+        const career = input.universe.career;
+        if (career == null) throw new Error('Expected a signed career');
+        const receipt = {
+          commandId: input.command.commandId,
+          universeId: input.command.universeId,
+          revisionBefore: input.command.expectedRevision,
+          revisionAfter: input.command.expectedRevision + 1,
+          draftId: career.draftId,
+          careerId: career.careerId,
+          controlledPlayerId: career.controlledPlayerId,
+          offerId: input.command.offer.offerId,
+          franchiseId: input.command.offer.franchiseId,
+          yearsRemaining: input.command.offer.yearsRemaining,
+          annualSalary: input.command.offer.annualSalary,
+        };
+        commands.set(input.command.commandId, {
+          kind: 'free-agent-signing',
+          command: input.command,
+          receipt,
+        });
+        stored = input.universe;
+        if (failAfterCommit) {
+          failAfterCommit = false;
+          throw new Error('connection lost after commit');
+        }
+        return Promise.resolve({ status: 'committed', receipt });
+      },
+    });
+
+    const first = createController(repository).controller;
+    await first.load();
+    const pending = requireCareer(first.view);
+    expect(pending.freeAgency).not.toBeNull();
+    const offers = pending.freeAgency?.offers ?? [];
+    expect(offers.length).toBeGreaterThan(0);
+    expect(pending.freeAgency?.canSign).toBe(false);
+    expect(pending.freeAgency?.selectedOfferId).toBeNull();
+    expect(commits).toBe(0);
+    expect(pending.season.stage).toBe('regular-season');
+    first.dispose();
+
+    let clock = 0;
+    const nextNow = () => new Date(Date.parse(CREATED_AT) + clock++ * 60_000).toISOString();
+    const reopened = createController(repository, { nowIso: nextNow }).controller;
+    await reopened.load();
+    const reloaded = requireCareer(reopened.view);
+    expect(reloaded.freeAgency?.offers.map((offer) => offer.offerId)).toEqual(
+      offers.map((offer) => offer.offerId),
+    );
+    expect(commits).toBe(0);
+
+    const target = offers[1];
+    if (target === undefined) throw new Error('Expected a second saved offer');
+    reopened.setFreeAgentOffer(target.offerId);
+    expect(reopened.careerView?.freeAgency?.selectedOfferId).toBe(target.offerId);
+    expect(reopened.careerView?.freeAgency?.canSign).toBe(true);
+
+    stored = hoopLegacyUniverseSchema.parse({ ...stored, revision: stored.revision + 1 });
+    await reopened.signFreeAgent();
+    const stale = requireCareer(reopened.view);
+    expect(commits).toBe(0);
+    expect(stale.freeAgency).not.toBeNull();
+    expect(stale.freeAgency?.selectedOfferId).toBeNull();
+    expect(stale.freeAgency?.error?.message).toContain('changed');
+
+    reopened.setFreeAgentOffer(target.offerId);
+    failAfterCommit = true;
+    await reopened.signFreeAgent();
+    expect(commits).toBe(1);
+    const failed = requireCareer(reopened.view);
+    expect(failed.freeAgency?.error?.recoverable).toBe(true);
+    const committedCommandId = [...commands.keys()][0];
+    if (committedCommandId === undefined) throw new Error('Expected a stored command');
+
+    await reopened.retry();
+    expect(commits).toBe(1);
+    expect([...commands.keys()]).toEqual([committedCommandId]);
+    const signed = requireCareer(reopened.view);
+    expect(signed.freeAgency).toBeNull();
+    expect(signed.universe.career?.status).toBe('active');
+    expect(signed.universe.career?.team.id).toBe(target.team.id);
+    expect(signed.season.stage).toBe('regular-season');
+    expect(signed.season.canSimulateCareer).toBe(true);
+    expect(signed.season.simulateLabel).toBe('Simulate career');
+    await reopened.retry();
+    expect(commits).toBe(1);
+
+    const afterReload = createController(repository, { nowIso: nextNow }).controller;
+    await afterReload.load();
+    const resumed = requireCareer(afterReload.view);
+    expect(resumed.freeAgency).toBeNull();
+    expect(resumed.universe.career?.status).toBe('active');
+    expect(resumed.universe.career?.team.id).toBe(target.team.id);
+    afterReload.dispose();
+    reopened.dispose();
+  } finally {
+    await db.delete();
+    db.close();
+  }
+}, 60_000);

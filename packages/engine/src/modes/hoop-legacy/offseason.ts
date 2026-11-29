@@ -13,6 +13,10 @@ import {
   seasonKeySchema,
   seedSchema,
   type FullCourtAvailabilityEntry,
+  type HoopLegacyCareerRole,
+  type HoopLegacyDevelopmentFocus,
+  type HoopLegacyDevelopmentPlan,
+  type HoopLegacyFreeAgentOffer,
   type Id,
   type PlayerId,
   type PlayerVersionId,
@@ -24,6 +28,7 @@ import {
 import { clamp, compareStrings } from '../../domain/math.ts';
 import { createRng, shuffle, type Rng } from '../../sim/rng.ts';
 import { developHoopLegacyPlayer } from './development.ts';
+import { createHoopLegacyFreeAgentOffers } from './free-agency.ts';
 import {
   buildHoopLegacyDraftOrder,
   evaluateHoopLegacyDraftProspect,
@@ -67,6 +72,15 @@ export interface HoopLegacyOffseasonCareer {
   readonly personId: Id;
   /** The app's explicit retirement choice; it overrides the natural roll. */
   readonly voluntaryRetirement?: boolean;
+  /** Controlled development plan applied to natural growth. */
+  readonly developmentPlan?: HoopLegacyDevelopmentPlan | null;
+  /** Banked development points to spend this offseason. */
+  readonly manualUpgrade?: {
+    readonly focus: HoopLegacyDevelopmentFocus;
+    readonly points: number;
+  } | null;
+  /** Re-sign with the current team when the contract expires. */
+  readonly contractChoice?: 're-sign' | 'test-free-agency' | null;
 }
 
 export interface HoopLegacyOffseasonInput {
@@ -75,8 +89,9 @@ export interface HoopLegacyOffseasonInput {
   readonly seasonKey: SeasonKey;
   readonly teams: readonly HoopLegacyRosterTeam[];
   readonly career?: HoopLegacyOffseasonCareer | null;
-  /** Optional roster moves applied before progression. */
+  /** Trades are applied before progression. */
   readonly trades?: readonly HoopLegacyTradeRequest[];
+  /** Waivers are applied after progression and release the player to free agency. */
   readonly waivers?: readonly HoopLegacyWaiverRequest[];
   /**
    * Optional source data version. When supplied, generated players receive the
@@ -99,11 +114,15 @@ export interface HoopLegacyRetirement {
 export interface HoopLegacyOffseasonCareerResult {
   readonly playerId: PlayerId;
   readonly personId: Id;
+  readonly playerVersionId?: PlayerVersionId;
   readonly age: number;
   readonly overall: number;
   readonly franchiseId: string | null;
   readonly contract: HoopLegacyContract | null;
+  readonly role: HoopLegacyCareerRole | null;
   readonly retirement: HoopLegacyRetirement | null;
+  /** Deterministic veteran market while the controlled athlete is unsigned. */
+  readonly freeAgentOffers?: readonly HoopLegacyFreeAgentOffer[];
 }
 
 export interface HoopLegacyOffseasonResult {
@@ -318,7 +337,7 @@ function validateInput(input: HoopLegacyOffseasonInput): void {
   }
 }
 
-function applyInputMoves(input: HoopLegacyOffseasonInput): {
+function applyInputTrades(input: HoopLegacyOffseasonInput): {
   readonly teams: readonly HoopLegacyRosterTeam[];
   readonly moves: readonly HoopLegacyRosterMove[];
 } {
@@ -329,12 +348,41 @@ function applyInputMoves(input: HoopLegacyOffseasonInput): {
     teams = outcome.teams;
     moves.push(...outcome.moves);
   }
-  for (const request of input.waivers ?? []) {
+  return { teams, moves };
+}
+
+/**
+ * Waivers are applied after player progression so the released player keeps
+ * their completed-season development and edition, then enters free agency.
+ */
+function applyInputWaivers(input: {
+  readonly waivers: readonly HoopLegacyWaiverRequest[];
+  readonly processing: readonly TeamProcessing[];
+  readonly freeAgentPool: HoopLegacyRosterPlayer[];
+  readonly moves: HoopLegacyRosterMove[];
+}): void {
+  if (input.waivers.length === 0) return;
+  let teams: readonly HoopLegacyRosterTeam[] = input.processing.map((team) => ({
+    franchiseId: team.franchiseId,
+    roster: team.roster,
+  }));
+  for (const request of input.waivers) {
     const outcome = applyHoopLegacyWaiver({ teams, request });
     teams = outcome.teams;
-    moves.push(outcome.move);
+    input.moves.push(outcome.move);
+    input.freeAgentPool.push({
+      ...outcome.waived,
+      contract: {
+        yearsRemaining: 0,
+        annualSalary: outcome.waived.contract.annualSalary,
+      },
+    });
   }
-  return { teams, moves };
+  for (const team of input.processing) {
+    const next = teams.find((candidate) => candidate.franchiseId === team.franchiseId);
+    if (next === undefined) continue;
+    team.roster.splice(0, team.roster.length, ...next.roster);
+  }
 }
 
 function retirementProbability(age: number, overall: number): number {
@@ -503,6 +551,7 @@ function bestFreeAgent(input: {
   readonly roster: readonly HoopLegacyRosterPlayer[];
   readonly pool: readonly HoopLegacyRosterPlayer[];
   readonly coverageBefore: number;
+  readonly excludePlayerId?: PlayerId | null;
 }): HoopLegacyRosterPlayer | undefined {
   const players = input.roster.map((player) => player.player);
   let best:
@@ -512,6 +561,7 @@ function bestFreeAgent(input: {
       }
     | undefined;
   for (const candidate of input.pool) {
+    if (candidate.player.playerId === input.excludePlayerId) continue;
     const coverageAfter =
       input.coverageBefore < 5 ? hoopLegacyRosterLineupCoverage([...players, candidate.player]) : 5;
     if (coverageAfter < input.coverageBefore) continue;
@@ -554,6 +604,12 @@ export function runHoopLegacyOffseason(input: HoopLegacyOffseasonInput): HoopLeg
   const nextSeasonKey = nextHoopLegacySeasonKey(input.seasonKey);
   const cycleSeed = subSeed(input.seed, `cycle:${input.seasonKey}`);
   const career = input.career ?? null;
+  /**
+   * The controlled athlete never receives an AI offer. If their contract
+   * expires or they are waived they stay unsigned and the application presents
+   * the deterministic veteran market instead.
+   */
+  const protectedPlayerId = career?.playerId ?? null;
   const careerInputPlayer =
     career === null
       ? undefined
@@ -579,7 +635,7 @@ export function runHoopLegacyOffseason(input: HoopLegacyOffseasonInput): HoopLeg
     }),
   }));
 
-  const applied = applyInputMoves({
+  const applied = applyInputTrades({
     ...input,
     teams: teamsWithEditions,
   });
@@ -598,6 +654,8 @@ export function runHoopLegacyOffseason(input: HoopLegacyOffseasonInput): HoopLeg
       fail('duplicate-franchise', `hoop legacy offseason lost ${team.franchiseId}`);
     }
     for (const player of team.roster) {
+      const careerInput =
+        career !== null && career.playerId === player.player.playerId ? career : null;
       const development = developHoopLegacyPlayer({
         player: player.player,
         age: player.age,
@@ -607,6 +665,16 @@ export function runHoopLegacyOffseason(input: HoopLegacyOffseasonInput): HoopLeg
         ...(player.potentialOverall === undefined
           ? {}
           : { potentialOverall: player.potentialOverall }),
+        ...(careerInput === null
+          ? {}
+          : {
+              controlledPlayer: true,
+              bankedDevelopmentPoints: player.bankedDevelopmentPoints ?? 0,
+              developmentPlan: careerInput.developmentPlan ?? null,
+              ...(careerInput.manualUpgrade == null
+                ? {}
+                : { manualUpgrade: careerInput.manualUpgrade }),
+            }),
       });
       const versionId =
         development.player.playerVersionId ??
@@ -622,14 +690,12 @@ export function runHoopLegacyOffseason(input: HoopLegacyOffseasonInput): HoopLeg
         player: { ...development.player, playerVersionId: versionId },
         age: development.age,
         potentialOverall: development.potentialOverall,
+        bankedDevelopmentPoints: development.developmentPointsRemaining,
         editions: player.editions ?? [],
         availability: availabilityOf(player),
       };
       const overall = hoopLegacyPlayerOverall(nextPlayer.player);
-      const voluntary =
-        career !== null &&
-        career.playerId === player.player.playerId &&
-        career.voluntaryRetirement === true;
+      const voluntary = careerInput?.voluntaryRetirement === true;
       const natural =
         !voluntary &&
         shouldRetire(
@@ -671,6 +737,26 @@ export function runHoopLegacyOffseason(input: HoopLegacyOffseasonInput): HoopLeg
             yearsRemaining: remainingYears,
           },
         });
+      } else if (careerInput?.contractChoice === 're-sign') {
+        const contract: HoopLegacyContract = {
+          yearsRemaining: 1,
+          annualSalary: Math.max(
+            HOOP_LEGACY_OFFSEASON_MINIMUM_SALARY,
+            player.contract.annualSalary,
+          ),
+        };
+        const reSigned: HoopLegacyRosterPlayer = { ...nextPlayer, contract };
+        nextTeam.roster.push(reSigned);
+        moves.push(
+          hoopLegacyRosterMove(
+            're-signed',
+            reSigned,
+            team.franchiseId,
+            team.franchiseId,
+            're-signed',
+            contract,
+          ),
+        );
       } else {
         const expired: HoopLegacyRosterPlayer = {
           ...nextPlayer,
@@ -693,6 +779,13 @@ export function runHoopLegacyOffseason(input: HoopLegacyOffseasonInput): HoopLeg
       }
     }
   }
+
+  applyInputWaivers({
+    waivers: input.waivers ?? [],
+    processing,
+    freeAgentPool,
+    moves,
+  });
 
   for (const team of processing) {
     const cut = cutToTarget({
@@ -840,6 +933,7 @@ export function runHoopLegacyOffseason(input: HoopLegacyOffseasonInput): HoopLeg
         roster: team.roster,
         pool,
         coverageBefore,
+        excludePlayerId: protectedPlayerId,
       });
       if (candidate === undefined) continue;
       const contract = freeAgentContractOf(candidate);
@@ -898,13 +992,17 @@ export function runHoopLegacyOffseason(input: HoopLegacyOffseasonInput): HoopLeg
   if (career !== null) {
     const retirement = retirements.find((candidate) => candidate.playerId === career.playerId);
     if (retirement !== undefined) {
+      const finalEdition = retirement.editions[retirement.editions.length - 1];
+      const versionId = finalEdition?.playerVersionId ?? careerInputPlayer?.player.playerVersionId;
       careerResult = {
         playerId: career.playerId,
         personId: career.personId,
+        ...(versionId === undefined ? {} : { playerVersionId: versionId }),
         age: retirement.age,
         overall: retirement.overall,
         franchiseId: retirement.franchiseId,
         contract: null,
+        role: null,
         retirement,
       };
     } else {
@@ -922,14 +1020,30 @@ export function runHoopLegacyOffseason(input: HoopLegacyOffseasonInput): HoopLeg
       }
       const unsigned = pool.find((candidate) => candidate.player.playerId === career.playerId);
       const fallback = holderPlayer ?? unsigned ?? careerInputPlayer;
+      const versionId = fallback?.player.playerVersionId;
+      const freeAgentOffers =
+        unsigned === undefined
+          ? []
+          : createHoopLegacyFreeAgentOffers({
+              seed: input.seed,
+              seasonKey: nextSeasonKey,
+              player: unsigned,
+              teams: teams.map((team) => ({
+                franchiseId: team.franchiseId,
+                roster: team.roster,
+              })),
+            });
       careerResult = {
         playerId: career.playerId,
         personId: career.personId,
+        ...(versionId === undefined ? {} : { playerVersionId: versionId }),
         age: fallback?.age ?? 0,
         overall: fallback === undefined ? 0 : hoopLegacyPlayerOverall(fallback.player),
         franchiseId: holder?.franchiseId ?? null,
         contract: holderPlayer?.contract ?? null,
+        role: holderPlayer?.role ?? null,
         retirement: null,
+        ...(unsigned === undefined ? {} : { freeAgentOffers }),
       };
     }
   }
@@ -986,11 +1100,6 @@ function validateOutput(teams: readonly HoopLegacyRosterTeam[]): void {
       personIds.add(player.personId);
     }
   }
-}
-
-/** Convenience wrapper for callers that only need the next season key. */
-export function hoopLegacyOffseasonNextSeasonKey(seasonKey: SeasonKey): SeasonKey {
-  return nextHoopLegacySeasonKey(seasonKey);
 }
 
 /** The contract a generated rookie or minimum free agent receives. */

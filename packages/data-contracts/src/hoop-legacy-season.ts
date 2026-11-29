@@ -9,6 +9,13 @@ import {
   hoopLegacyUniverseSchema,
 } from './hoop-legacy.ts';
 import {
+  hoopLegacyFixtureHealthSchema,
+  hoopLegacyGameOutcomeSchema,
+  hoopLegacyInjuryEventSchema,
+  hoopLegacyTeamHealthMapSchema,
+} from './hoop-legacy-health.ts';
+import { hoopLegacyPlayerTotalsSchema } from './hoop-legacy-totals.ts';
+import {
   HOOP_LEGACY_PLAYOFF_GAME_FACTS_SCHEMA_VERSION,
   HOOP_LEGACY_SEASON_SCHEMA_VERSION,
   HOOP_LEGACY_SEASON_SUMMARY_SCHEMA_VERSION,
@@ -21,6 +28,7 @@ import {
   seasonKeySchema,
 } from './ids.ts';
 import { NBA_PLAYOFF_ROUNDS, NBA_PLAYOFF_SERIES_MAX_GAMES } from './nba-league-format.ts';
+import { canonicalJson, seasonDigestHex } from './season-hash.ts';
 
 /**
  * Hoop Legacy season decisions.
@@ -169,6 +177,8 @@ export const hoopLegacySeasonCheckpointSchema = z
     summaryId: idSchema.nullable(),
     completedAtIso: z.iso.datetime().nullable(),
     updatedAtIso: z.iso.datetime(),
+    /** Current bounded team health. Optional for saves written before injuries. */
+    health: hoopLegacyTeamHealthMapSchema.optional(),
   })
   .strict()
   .superRefine((checkpoint, context) => {
@@ -252,7 +262,6 @@ const hoopLegacyPlayoffTeamGameStatsSchema = z
 
 const hoopLegacyPlayoffPlayerStatsSideSchema = z
   .array(fullCourtPlayerGameStatsSchema)
-  .min(5)
   .max(HOOP_LEGACY_MAX_ROSTER_PLAYERS_PER_TEAM)
   .superRefine((players, context) => {
     const ids = new Set<string>();
@@ -283,6 +292,12 @@ export const hoopLegacyPlayoffGameFactsSchema = z
     homePoints: z.number().int().nonnegative(),
     awayPoints: z.number().int().nonnegative(),
     overtimePeriods: z.number().int().min(0).max(8),
+    /** Absolute league day for this game, continuing after the regular season. */
+    dayOffset: z.number().int().nonnegative(),
+    outcome: hoopLegacyGameOutcomeSchema,
+    forfeitFranchiseIds: z.array(franchiseIdSchema).max(2),
+    health: hoopLegacyFixtureHealthSchema,
+    injuries: z.array(hoopLegacyInjuryEventSchema),
     teamStats: z
       .object({
         home: hoopLegacyPlayoffTeamGameStatsSchema,
@@ -342,12 +357,27 @@ export const hoopLegacyPlayoffGameFactsSchema = z
           message: 'playoff period scoring must reconcile with the team score',
         });
       }
-      const playerPoints = facts.playerStats[side].reduce((sum, line) => sum + line.points, 0);
-      if (playerPoints !== team.points) {
+      if (facts.outcome === 'played') {
+        const playerPoints = facts.playerStats[side].reduce((sum, line) => sum + line.points, 0);
+        if (facts.playerStats[side].length < 5) {
+          context.addIssue({
+            code: 'custom',
+            path: ['playerStats', side],
+            message: 'a played playoff game needs at least five player lines per side',
+          });
+        }
+        if (playerPoints !== team.points) {
+          context.addIssue({
+            code: 'custom',
+            path: ['playerStats', side],
+            message: 'playoff player points must reconcile with the team score',
+          });
+        }
+      } else if (facts.playerStats[side].length > 0) {
         context.addIssue({
           code: 'custom',
           path: ['playerStats', side],
-          message: 'playoff player points must reconcile with the team score',
+          message: 'a playoff forfeit does not create player box stats',
         });
       }
     }
@@ -361,32 +391,123 @@ export const hoopLegacyPlayoffGameFactsSchema = z
         message: 'a player cannot appear on both sides of one playoff game',
       });
     }
+    if (facts.health.home.teamId !== facts.homeFranchiseId) {
+      context.addIssue({
+        code: 'custom',
+        path: ['health', 'home', 'teamId'],
+        message: 'home health must belong to the home franchise',
+      });
+    }
+    if (facts.health.away.teamId !== facts.awayFranchiseId) {
+      context.addIssue({
+        code: 'custom',
+        path: ['health', 'away', 'teamId'],
+        message: 'away health must belong to the away franchise',
+      });
+    }
+    for (const side of ['home', 'away'] as const) {
+      if (facts.health[side].throughDay !== facts.dayOffset) {
+        context.addIssue({
+          code: 'custom',
+          path: ['health', side, 'throughDay'],
+          message: 'health must be current through the playoff game day',
+        });
+      }
+    }
+    for (const [index, injury] of facts.injuries.entries()) {
+      if (injury.teamId !== facts.homeFranchiseId && injury.teamId !== facts.awayFranchiseId) {
+        context.addIssue({
+          code: 'custom',
+          path: ['injuries', index, 'teamId'],
+          message: 'an injury must belong to one of the playoff teams',
+        });
+      }
+      if (injury.onsetDay !== facts.dayOffset) {
+        context.addIssue({
+          code: 'custom',
+          path: ['injuries', index, 'onsetDay'],
+          message: 'an injury must occur on the playoff game day',
+        });
+      }
+    }
+    const forfeiting = new Set(facts.forfeitFranchiseIds);
+    if (forfeiting.size !== facts.forfeitFranchiseIds.length) {
+      context.addIssue({
+        code: 'custom',
+        path: ['forfeitFranchiseIds'],
+        message: 'a forfeit cannot repeat the same franchise',
+      });
+    }
+    for (const forfeitId of forfeiting) {
+      if (forfeitId !== facts.homeFranchiseId && forfeitId !== facts.awayFranchiseId) {
+        context.addIssue({
+          code: 'custom',
+          path: ['forfeitFranchiseIds'],
+          message: `forfeit references unknown franchise ${forfeitId}`,
+        });
+      }
+    }
+    if (facts.outcome === 'played') {
+      if (facts.forfeitFranchiseIds.length > 0) {
+        context.addIssue({
+          code: 'custom',
+          path: ['forfeitFranchiseIds'],
+          message: 'a played playoff game cannot record a forfeit',
+        });
+      }
+      return;
+    }
+    if (facts.forfeitFranchiseIds.length === 0) {
+      context.addIssue({
+        code: 'custom',
+        path: ['forfeitFranchiseIds'],
+        message: 'a playoff forfeit must name the short-handed side',
+      });
+    }
+    if (facts.injuries.length > 0) {
+      context.addIssue({
+        code: 'custom',
+        path: ['injuries'],
+        message: 'a playoff forfeit does not draw new injuries',
+      });
+    }
+    const homeForfeited = forfeiting.has(facts.homeFranchiseId);
+    const awayForfeited = forfeiting.has(facts.awayFranchiseId);
+    if (homeForfeited && awayForfeited) {
+      if (facts.winnerFranchiseId !== facts.homeFranchiseId) {
+        context.addIssue({
+          code: 'custom',
+          path: ['winnerFranchiseId'],
+          message: 'a double forfeit is settled by the home side',
+        });
+      }
+    } else if (homeForfeited && facts.winnerFranchiseId !== facts.awayFranchiseId) {
+      context.addIssue({
+        code: 'custom',
+        path: ['winnerFranchiseId'],
+        message: 'the non-forfeiting side must win',
+      });
+    } else if (awayForfeited && facts.winnerFranchiseId !== facts.homeFranchiseId) {
+      context.addIssue({
+        code: 'custom',
+        path: ['winnerFranchiseId'],
+        message: 'the non-forfeiting side must win',
+      });
+    }
+    const loserPoints =
+      facts.winnerFranchiseId === facts.homeFranchiseId ? facts.awayPoints : facts.homePoints;
+    if (loserPoints !== 0) {
+      context.addIssue({
+        code: 'custom',
+        path: ['homePoints'],
+        message: 'a forfeit awards no points to the short-handed side',
+      });
+    }
   });
 export type HoopLegacyPlayoffGameFacts = z.infer<typeof hoopLegacyPlayoffGameFactsSchema>;
 
-export const hoopLegacyPlayerTotalsSchema = z
-  .object({
-    gamesPlayed: z.number().int().nonnegative(),
-    gamesStarted: z.number().int().nonnegative(),
-    seconds: z.number().int().nonnegative(),
-    points: z.number().int().nonnegative(),
-    rebounds: z.number().int().nonnegative(),
-    offRebounds: z.number().int().nonnegative(),
-    defRebounds: z.number().int().nonnegative(),
-    assists: z.number().int().nonnegative(),
-    steals: z.number().int().nonnegative(),
-    blocks: z.number().int().nonnegative(),
-    turnovers: z.number().int().nonnegative(),
-    fouls: z.number().int().nonnegative(),
-    fgm: z.number().int().nonnegative(),
-    fga: z.number().int().nonnegative(),
-    tpm: z.number().int().nonnegative(),
-    tpa: z.number().int().nonnegative(),
-    ftm: z.number().int().nonnegative(),
-    fta: z.number().int().nonnegative(),
-  })
-  .strict();
-export type HoopLegacyPlayerTotals = z.infer<typeof hoopLegacyPlayerTotalsSchema>;
+export { hoopLegacyPlayerTotalsSchema };
+export type { HoopLegacyPlayerTotals } from './hoop-legacy-totals.ts';
 
 export const hoopLegacyAwardWinnerSchema = z
   .object({
@@ -510,6 +631,19 @@ export const hoopLegacySeasonSummarySchema = z
   });
 export type HoopLegacySeasonSummary = z.infer<typeof hoopLegacySeasonSummarySchema>;
 
+/**
+ * Stable digest of a validated commit input. A season command row keeps the
+ * original typed command and this digest instead of a second copy of the
+ * universe, facts, and checkpoint the commit produced. Replay conflict checks
+ * still compare the exact commit input through the digest.
+ */
+export const hoopLegacyCommitDigestSchema = z.string().regex(/^[0-9a-f]{32}$/);
+export type HoopLegacyCommitDigest = z.infer<typeof hoopLegacyCommitDigestSchema>;
+
+export function hoopLegacyCommitDigest(input: unknown): string {
+  return seasonDigestHex(canonicalJson(input));
+}
+
 export const hoopLegacySeasonBatchCommandSchema = z
   .object({
     universeId: idSchema,
@@ -529,7 +663,7 @@ export const hoopLegacySeasonBatchReceiptSchema = z
     revisionBefore: z.number().int().nonnegative(),
     revisionAfter: z.number().int().positive(),
     fixtureIndexBefore: z.number().int().nonnegative(),
-    fixtureIndexAfter: z.number().int().positive(),
+    fixtureIndexAfter: z.number().int().nonnegative(),
     fixtureIds: z.array(idSchema).max(64),
     pendingDecisionId: idSchema.nullable(),
     stage: hoopLegacySeasonStageSchema,

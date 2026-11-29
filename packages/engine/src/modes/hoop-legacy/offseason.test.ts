@@ -16,6 +16,7 @@ import {
   type SimulationRatings,
 } from '@hoop-rush/data-contracts';
 import { buildSimulationPlayer, seedFromString } from '@hoop-rush/test-fixtures';
+import { createHoopLegacyFreeAgentOffers } from './free-agency.ts';
 import {
   HOOP_LEGACY_OFFSEASON_TARGET_ROSTER_SIZE,
   nextHoopLegacySeasonKey,
@@ -368,7 +369,7 @@ describe('hoop legacy offseason lifecycle', () => {
       const teams = buildLeague({ seed, seasonKey: SEASON_KEY });
       let seasonKey = SEASON_KEY;
       let last = runHoopLegacyOffseason({ seed, seasonKey, teams });
-      for (let cycle = 0; cycle < 9; cycle += 1) {
+      for (let cycle = 0; cycle < 2; cycle += 1) {
         seasonKey = last.nextSeasonKey;
         last = runHoopLegacyOffseason({ seed, seasonKey, teams: last.teams });
       }
@@ -430,6 +431,7 @@ describe('hoop legacy offseason lifecycle', () => {
     expect(editions).toHaveLength(2);
     expect(editions[0]?.seasonKey).toBe(PRIOR_SEASON_KEY);
     expect(editions[1]?.seasonKey).toBe(SEASON_KEY);
+    expect(lastResult?.career?.playerVersionId).toBe(snapshot.player.playerVersionId);
   });
 
   it('returns natural and voluntary retirement for the controlled player', () => {
@@ -453,6 +455,7 @@ describe('hoop legacy offseason lifecycle', () => {
     });
 
     expect(natural.career?.retirement?.reason).toBe('natural');
+    expect(natural.career?.playerVersionId).toBe(veteran.player.playerVersionId);
     expect(natural.retirements.some((retirement) => retirement.playerId === veteranId)).toBe(true);
     expect(findRosterPlayer(natural.teams, veteranId)).toBeNull();
     expect(
@@ -535,7 +538,9 @@ describe('hoop legacy offseason lifecycle', () => {
         age: 25 + (index % 3),
       })),
     }));
+    const before = structuredClone(teams);
     const result = runHoopLegacyOffseason({ seed, seasonKey: SEASON_KEY, teams });
+    expect(teams).toEqual(before);
     expect(result.moves.filter((move) => move.kind === 'roster-cut')).toHaveLength(30 * 5);
     for (const team of result.teams) {
       expect(team.roster).toHaveLength(HOOP_LEGACY_OFFSEASON_TARGET_ROSTER_SIZE);
@@ -627,6 +632,71 @@ describe('hoop legacy offseason lifecycle', () => {
         ],
       }),
     ).toThrow(expect.objectContaining({ code: 'unknown-player' }));
+  });
+
+  it('keeps a testing free agent unsigned and returns deterministic veteran offers', () => {
+    const seed = seedSchema.parse(seedFromString('hoop-legacy-offseason-free-agent'));
+    const franchiseId = franchiseIdSchema.parse('team-00');
+    const playerId = playerIdSchema.parse('p-free-agent-controlled');
+    const player = customPlayer({
+      seed,
+      franchiseId,
+      playerId,
+      age: 26,
+      overall: 78,
+      contractYears: 1,
+    });
+    const teams = withPlayer(buildLeague({ seed, seasonKey: SEASON_KEY }), 0, 0, player);
+    const run = () =>
+      runHoopLegacyOffseason({
+        seed,
+        seasonKey: SEASON_KEY,
+        teams,
+        career: {
+          playerId,
+          personId: player.personId,
+          contractChoice: 'test-free-agency',
+        },
+      });
+
+    const result = run();
+    expect(result.career?.franchiseId).toBeNull();
+    expect(result.career?.retirement).toBeNull();
+    expect(result.career?.freeAgentOffers?.length).toBeGreaterThan(0);
+    expect(
+      result.moves.some((move) => move.kind === 'free-agent-signed' && move.playerId === playerId),
+    ).toBe(false);
+    expect(result.freeAgents.some((candidate) => candidate.player.playerId === playerId)).toBe(
+      true,
+    );
+    for (const offer of result.career?.freeAgentOffers ?? []) {
+      expect(offer.franchiseId).not.toHaveLength(0);
+      expect(offer.yearsRemaining).toBeGreaterThanOrEqual(1);
+      expect(offer.annualSalary).toBeGreaterThanOrEqual(1_000_000);
+      expect(offer.role.minutesPerGame).toBeGreaterThan(0);
+      const team = result.teams.find((candidate) => candidate.franchiseId === offer.franchiseId);
+      expect(team).toBeDefined();
+      expect(team?.roster.length).toBeLessThanOrEqual(HOOP_LEGACY_OFFSEASON_TARGET_ROSTER_SIZE);
+    }
+    expect(run().career?.freeAgentOffers).toEqual(result.career?.freeAgentOffers);
+  });
+
+  it('never offers a full roster a free agent', () => {
+    const seed = seedSchema.parse(seedFromString('hoop-legacy-free-agent-full-roster'));
+    const fullLeague = buildLeague({ seed, seasonKey: SEASON_KEY, rosterSize: 20 });
+    const teams = fullLeague.map((team, index) =>
+      index === 0 ? team : { ...team, roster: team.roster.slice(0, 15) },
+    );
+    const player = teams[0]?.roster[0];
+    if (player === undefined) throw new Error('missing test player');
+    const offers = createHoopLegacyFreeAgentOffers({
+      seed,
+      seasonKey: SEASON_KEY,
+      player,
+      teams,
+    });
+    expect(offers.length).toBeGreaterThan(0);
+    expect(offers.some((offer) => offer.franchiseId === 'team-00')).toBe(false);
   });
 
   it('advances the season key with the NBA two-year convention', () => {

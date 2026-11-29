@@ -12,6 +12,11 @@ import {
   hoopLegacyOverallOf,
   type HoopLegacyProspect,
 } from './prospect.ts';
+import {
+  assertHoopLegacyPreDraftProspect,
+  hoopLegacyPreDraftAdjustmentForTeam,
+  type HoopLegacyPreDraftReport,
+} from './pre-draft.ts';
 
 export const HOOP_LEGACY_DRAFT_RULES_VERSION = 'hoop-legacy-draft-v1';
 
@@ -38,8 +43,10 @@ export interface HoopLegacyDraftEvaluation {
   readonly upside: number;
   /** Positional need and current depth at the prospect's positions. */
   readonly teamFit: number;
-  /** Weighted draft board score: 45% readiness, 30% fit, 25% upside. */
+  /** Weighted board score: 45% readiness, 30% fit, 25% upside. */
   readonly score: number;
+  /** Present only when a pre-draft report was supplied; bounded to -2..2. */
+  readonly preDraftAdjustment?: number;
 }
 
 export interface HoopLegacyDraftPick extends HoopLegacyDraftEvaluation {
@@ -116,6 +123,8 @@ export interface HoopLegacyDraftInput {
   readonly teams: readonly HoopLegacyDraftTeam[];
   readonly prospects: readonly HoopLegacyProspect[];
   readonly userProspectId: PlayerId;
+  /** Optional persisted pre-draft read for the controlled prospect. */
+  readonly preDraftReport?: HoopLegacyPreDraftReport;
   /** Defaults to the NBA's two rounds. */
   readonly rounds?: number;
   readonly undraftedOfferLimit?: number;
@@ -153,20 +162,33 @@ export function hoopLegacyTeamFit(team: HoopLegacyDraftTeam, prospect: HoopLegac
 export function evaluateHoopLegacyDraftProspect(input: {
   readonly team: HoopLegacyDraftTeam;
   readonly prospect: HoopLegacyProspect;
+  readonly preDraftReport?: HoopLegacyPreDraftReport;
 }): HoopLegacyDraftEvaluation {
   const readiness = input.prospect.overall;
   const upside = Math.round(
     clamp((input.prospect.truePotentialOverall - input.prospect.overall) * 4, 0, 100),
   );
   const teamFit = hoopLegacyTeamFit(input.team, input.prospect);
-  const score = Math.round(readiness * 0.45 + teamFit * 0.3 + upside * 0.25);
+  const baseScore = Math.round(readiness * 0.45 + teamFit * 0.3 + upside * 0.25);
+  if (
+    input.preDraftReport !== undefined &&
+    input.preDraftReport.prospectId === input.prospect.prospectId
+  ) {
+    assertHoopLegacyPreDraftProspect(input.preDraftReport, input.prospect);
+  }
+  const preDraftAdjustment =
+    input.preDraftReport === undefined ||
+    input.preDraftReport.prospectId !== input.prospect.prospectId
+      ? undefined
+      : hoopLegacyPreDraftAdjustmentForTeam(input.preDraftReport, input.team.franchiseId);
   return {
     prospectId: input.prospect.prospectId,
     franchiseId: input.team.franchiseId,
     readiness,
     upside,
     teamFit,
-    score,
+    score: baseScore + (preDraftAdjustment ?? 0),
+    ...(preDraftAdjustment === undefined ? {} : { preDraftAdjustment }),
   };
 }
 
@@ -222,11 +244,16 @@ function assertUniqueProspects(prospects: readonly HoopLegacyProspect[]): void {
 function pickBestAvailable(input: {
   readonly team: HoopLegacyDraftTeam;
   readonly available: readonly HoopLegacyProspect[];
+  readonly preDraftReport?: HoopLegacyPreDraftReport;
 }): { readonly prospect: HoopLegacyProspect; readonly evaluation: HoopLegacyDraftEvaluation } {
   const ranked = input.available
     .map((prospect) => ({
       prospect,
-      evaluation: evaluateHoopLegacyDraftProspect({ team: input.team, prospect }),
+      evaluation: evaluateHoopLegacyDraftProspect({
+        team: input.team,
+        prospect,
+        ...(input.preDraftReport === undefined ? {} : { preDraftReport: input.preDraftReport }),
+      }),
     }))
     .sort((left, right) => {
       if (left.evaluation.score !== right.evaluation.score) {
@@ -320,6 +347,9 @@ export function runHoopLegacyDraft(input: HoopLegacyDraftInput): HoopLegacyDraft
   if (userProspect === undefined) {
     throw new Error(`hoop legacy: draft class is missing user prospect ${input.userProspectId}`);
   }
+  if (input.preDraftReport !== undefined) {
+    assertHoopLegacyPreDraftProspect(input.preDraftReport, userProspect);
+  }
   const teamById = new Map(input.teams.map((team) => [team.franchiseId, team]));
   const order = buildHoopLegacyDraftOrder({
     seed: input.seed,
@@ -340,7 +370,11 @@ export function runHoopLegacyDraft(input: HoopLegacyDraftInput): HoopLegacyDraft
       franchiseId: team.franchiseId,
       roster: workingRosters.get(team.franchiseId) ?? [],
     };
-    const best = pickBestAvailable({ team: workingTeam, available });
+    const best = pickBestAvailable({
+      team: workingTeam,
+      available,
+      ...(input.preDraftReport === undefined ? {} : { preDraftReport: input.preDraftReport }),
+    });
     const availableIndex = available.findIndex(
       (prospect) => prospect.prospectId === best.prospect.prospectId,
     );

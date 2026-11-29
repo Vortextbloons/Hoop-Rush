@@ -87,6 +87,7 @@
               portraitId={prospect.portrait.id}
               size="fill"
               class="hl-draft-photo"
+              enhance
               fallbackInitials={prospect.portrait.initials || 'HL'}
             />
           {:else}

@@ -1,18 +1,26 @@
 import {
   HOOP_LEGACY_CREATION_RULES,
   createHoopLegacyProspect,
+  getHoopLegacyOriginStory,
   hoopLegacyRatingCap,
   hoopLegacyRatingCost,
   hoopLegacyRatingPointCost,
   hoopLegacyStandardPresetBuild,
-  previewHoopLegacyBuild,
   scoutHoopLegacyProspect,
   type HoopLegacyBuildInput,
+  type HoopLegacyBuildPreview,
+  type HoopLegacyInterviewRole,
+  type HoopLegacyOriginStoryId,
   type HoopLegacyProspect,
+  type HoopLegacyUnrestrictedBuildPreview,
+  type HoopLegacyWorkoutFocus,
 } from '@hoop-rush/engine';
 import {
   POSITIONS,
   type HoopLegacyArchetype,
+  type HoopLegacyCareerSetupSelection,
+  type HoopLegacyPreDraftChoices,
+  type HoopLegacyUniverse,
   type HoopRushManifest,
   type PortraitId,
   type PortraitLibrary,
@@ -20,10 +28,19 @@ import {
   type Seed,
   type SimulationRatings,
 } from '@hoop-rush/data-contracts';
+import {
+  previewHoopLegacyCareerBuild,
+  reportHoopLegacyDraftClass,
+  type HoopLegacyDraftClassReport,
+} from '@hoop-rush/application/hoop-legacy';
 import type {
+  HoopLegacyAssessmentChoiceView,
+  HoopLegacyAssessmentReadView,
+  HoopLegacyAssessmentView,
   HoopLegacyBuilderErrorView,
   HoopLegacyBuilderStageId,
   HoopLegacyBuilderViewProps,
+  HoopLegacyCareerEntryView,
   HoopLegacyComparisonView,
   HoopLegacyPortraitView,
   HoopLegacyRatingKey,
@@ -99,6 +116,32 @@ const RATING_GROUPS: readonly {
     label: 'Physical & glass',
     keys: ['speed', 'strength', 'vertical', 'offensiveRebound', 'defensiveRebound'],
   },
+];
+
+const WORKOUT_FOCUS_OPTIONS: readonly HoopLegacyAssessmentChoiceView<HoopLegacyWorkoutFocus>[] = [
+  { id: 'shooting', label: 'Shooting', note: 'Threes, midrange, free throws' },
+  { id: 'finishing', label: 'Finishing', note: 'Rim scoring, strength, and lift' },
+  { id: 'playmaking', label: 'Playmaking', note: 'Handle, passing, and offensive reads' },
+  {
+    id: 'perimeter-defense',
+    label: 'Perimeter defense',
+    note: 'On-ball defense, steals, and speed',
+  },
+  {
+    id: 'interior-defense',
+    label: 'Interior defense',
+    note: 'Rim protection, boards, and strength',
+  },
+  { id: 'athleticism', label: 'Athleticism', note: 'Speed, strength, and vertical' },
+];
+
+const INTERVIEW_ROLE_OPTIONS: readonly HoopLegacyAssessmentChoiceView<HoopLegacyInterviewRole>[] = [
+  { id: 'primary-creator', label: 'Primary creator', note: 'Run the offense and create shots' },
+  { id: 'scoring-wing', label: 'Scoring wing', note: 'Create and finish on the wing' },
+  { id: 'three-and-d', label: 'Three-and-D', note: 'Spot-up shooting and wing defense' },
+  { id: 'defensive-anchor', label: 'Defensive anchor', note: 'Protect the rim and the glass' },
+  { id: 'stretch-big', label: 'Stretch big', note: 'Shoot and rebound from the frontcourt' },
+  { id: 'connector', label: 'Connector', note: 'Glue and second-side reads' },
 ];
 
 const ARCHETYPE_LABELS: Readonly<Record<HoopLegacyArchetype, string>> = {
@@ -250,22 +293,48 @@ export function hoopLegacyArchetypeLabel(archetype: HoopLegacyArchetype): string
   return ARCHETYPE_LABELS[archetype];
 }
 
+function splitDisplayName(displayName: string): { firstName: string; lastName: string } {
+  const parts = displayName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return { firstName: '', lastName: '' };
+  if (parts.length === 1) return { firstName: parts[0] ?? '', lastName: '' };
+  return { firstName: parts.slice(0, -1).join(' '), lastName: parts[parts.length - 1] ?? '' };
+}
+
+function draftFromBuild(build: HoopLegacyBuildInput): HoopLegacyBuilderDraft {
+  const name = splitDisplayName(build.displayName);
+  return {
+    firstName: name.firstName,
+    lastName: name.lastName,
+    age: build.age,
+    position: build.positions[0] ?? 'SG',
+    heightInches: build.heightInches,
+    weightLbs: build.weightLbs,
+    ratings: { ...build.ratings },
+    portraitId: null,
+  };
+}
+
 /**
  * The engine's standard preset is the starting point; every edit is validated
  * by the same engine rules as a fully custom build.
  */
 export function hoopLegacyInitialBuilderDraft(): HoopLegacyBuilderDraft {
-  const preset = hoopLegacyStandardPresetBuild();
-  return {
-    firstName: '',
-    lastName: '',
-    age: preset.age,
-    position: preset.positions[0] ?? 'SG',
-    heightInches: preset.heightInches,
-    weightLbs: preset.weightLbs,
-    ratings: { ...preset.ratings },
-    portraitId: null,
-  };
+  return draftFromBuild(hoopLegacyStandardPresetBuild({ displayName: '' }));
+}
+
+/** An editable builder draft seeded from a fictional origin story. */
+export function hoopLegacyOriginStoryBuilderDraft(
+  storyId: HoopLegacyOriginStoryId,
+): HoopLegacyBuilderDraft {
+  return draftFromBuild(getHoopLegacyOriginStory(storyId).build);
+}
+
+/** The builder draft for the chosen career entry path. */
+export function hoopLegacyCareerEntryBuilderDraft(
+  setup: HoopLegacyCareerSetupSelection,
+): HoopLegacyBuilderDraft {
+  if (setup.mode === 'origin-stories') return hoopLegacyOriginStoryBuilderDraft(setup.storyId);
+  return hoopLegacyInitialBuilderDraft();
 }
 
 export function hoopLegacyBuilderInput(draft: HoopLegacyBuilderDraft): HoopLegacyBuildInput {
@@ -298,9 +367,10 @@ export function hoopLegacyIsStandardDraft(draft: HoopLegacyBuilderDraft): boolea
 export function hoopLegacyHighestAffordableRating(
   key: HoopLegacyRatingKey,
   currentValue: number,
-  remainingBudget: number,
+  remainingBudget: number | null,
 ): number {
   const maximum = Math.min(hoopLegacyRatingCap(key), HOOP_LEGACY_CREATION_RULES.ratingMaximum);
+  if (remainingBudget === null) return maximum;
   const currentCost = hoopLegacyRatingCost(currentValue);
   let highest = currentValue;
   for (let candidate = currentValue + 1; candidate <= maximum; candidate += 1) {
@@ -393,7 +463,7 @@ export function hoopLegacyScoutingViewOf(
 }
 
 function validationOf(
-  preview: ReturnType<typeof previewHoopLegacyBuild>,
+  preview: HoopLegacyBuildPreview | HoopLegacyUnrestrictedBuildPreview,
   draft: HoopLegacyBuilderDraft,
 ): {
   valid: boolean;
@@ -445,6 +515,12 @@ export interface HoopLegacyBuilderPresentationInput {
   readonly leagueLabel: string | null;
   readonly portrait: HoopLegacyPortraitView | null;
   readonly portraitLibrary: PortraitLibrary | null;
+  /** The universe already created for this run; null before setup finishes. */
+  readonly universe: HoopLegacyUniverse | null;
+  readonly setup: HoopLegacyCareerSetupSelection;
+  readonly preDraftChoices: HoopLegacyPreDraftChoices;
+  /** Team labels for the assessment's fit list. */
+  readonly teamLabelOf?: (franchiseId: string) => { label: string; abbreviation: string };
   readonly busy: boolean;
   readonly error: HoopLegacyBuilderErrorView | null;
   readonly ratingNotice?: HoopLegacyRatingNotice | null;
@@ -456,6 +532,8 @@ export interface HoopLegacyBuilderPresentationInput {
     | 'onMeasurementChange'
     | 'onRatingChange'
     | 'onPortraitSelect'
+    | 'onWorkoutFocusChange'
+    | 'onInterviewRoleChange'
     | 'onResetStage'
     | 'onResetBuild'
     | 'onComplete'
@@ -463,15 +541,178 @@ export interface HoopLegacyBuilderPresentationInput {
   >;
 }
 
+function careerEntryViewOf(setup: HoopLegacyCareerSetupSelection): HoopLegacyCareerEntryView {
+  if (setup.mode === 'origin-stories') {
+    const story = getHoopLegacyOriginStory(setup.storyId);
+    const selected = new Set(setup.objectiveIds ?? []);
+    return {
+      modeLabel: 'Origin Stories',
+      classificationLabel:
+        story.universeClassification === 'custom' ? 'Custom league' : 'Standard league',
+      summary: story.circumstances,
+      budgetLabel: 'Standard budget',
+      story: {
+        title: story.title,
+        circumstances: story.circumstances,
+        objectives: story.optionalObjectives
+          .filter((objective) => selected.has(objective.id))
+          .map((objective) => ({
+            id: objective.id,
+            label: objective.label,
+            note: objective.description,
+          })),
+      },
+    };
+  }
+  if (setup.mode === 'lab') {
+    return {
+      modeLabel: 'The Lab',
+      classificationLabel: 'Custom league',
+      summary: 'A custom league with no build budget, used to test unusual prospects.',
+      budgetLabel: 'No budget limit',
+      story: null,
+    };
+  }
+  return {
+    modeLabel: 'The Rise',
+    classificationLabel: 'Standard league',
+    summary: 'The standard rookie path with the shared build budget.',
+    budgetLabel: 'Standard budget',
+    story: null,
+  };
+}
+
+function ratingLabel(key: HoopLegacyRatingKey): string {
+  return RATING_LABELS[key];
+}
+
+function choiceLabel<TId extends string>(
+  options: readonly HoopLegacyAssessmentChoiceView<TId>[],
+  id: TId,
+): string {
+  return options.find((option) => option.id === id)?.label ?? id;
+}
+
+function assessmentViewOf(input: {
+  readonly report: HoopLegacyDraftClassReport;
+  readonly choices: HoopLegacyPreDraftChoices;
+  readonly teamLabelOf?: (franchiseId: string) => { label: string; abbreviation: string };
+}): HoopLegacyAssessmentView {
+  const { report, choices, teamLabelOf } = input;
+  const preDraft = report.preDraftReport;
+  const workout: HoopLegacyAssessmentReadView = {
+    label: 'Workout grade',
+    valueLabel: `${String(preDraft.workout.score)} / 100`,
+    note: `${choiceLabel(WORKOUT_FOCUS_OPTIONS, choices.workoutFocus)} group`,
+    metrics: preDraft.workout.evidence.map((entry) => ({
+      id: entry.field,
+      label: ratingLabel(entry.field),
+      valueLabel: String(entry.value),
+    })),
+  };
+  const interview: HoopLegacyAssessmentReadView = {
+    label: 'Role fit',
+    valueLabel: `${String(preDraft.interview.roleFit)} / 100`,
+    note: `${choiceLabel(INTERVIEW_ROLE_OPTIONS, choices.interviewRole)} interview`,
+    metrics: preDraft.interview.evidence.map((entry) => ({
+      id: entry.field,
+      label: ratingLabel(entry.field),
+      valueLabel: String(entry.value),
+    })),
+  };
+  const adjustment = preDraft.scoutingAdjustment;
+  const fits = [...preDraft.teamReads]
+    .sort(
+      (left, right) =>
+        right.draftAdjustment - left.draftAdjustment || right.roleNeed - left.roleNeed,
+    )
+    .slice(0, 3)
+    .map((read) => {
+      const team = teamLabelOf?.(read.franchiseId) ?? {
+        label: read.franchiseId,
+        abbreviation: '',
+      };
+      return {
+        franchiseId: read.franchiseId,
+        teamLabel: team.label,
+        abbreviation: team.abbreviation,
+        roleNeed: read.roleNeed,
+        roleFit: read.roleFit,
+        draftAdjustment: read.draftAdjustment,
+      };
+    });
+  return {
+    status: 'complete',
+    statusLabel: 'Live estimate',
+    message: null,
+    workoutFocus: {
+      selected: choices.workoutFocus,
+      options: WORKOUT_FOCUS_OPTIONS,
+    },
+    interviewRole: {
+      selected: choices.interviewRole,
+      options: INTERVIEW_ROLE_OPTIONS,
+    },
+    workout,
+    interview,
+    scouting: {
+      scoutingAdjustment: adjustment,
+      draftRange: {
+        low: report.scouting.draftRange.lowPick,
+        high: report.scouting.draftRange.highPick,
+      },
+      label: 'Updated projection · Estimate',
+      note:
+        adjustment === 0
+          ? 'The assessment left the league-wide read unchanged.'
+          : `The assessment moved the league-wide read ${adjustment > 0 ? 'up' : 'down'} ${String(Math.abs(adjustment))} board ${Math.abs(adjustment) === 1 ? 'point' : 'points'}.`,
+    },
+    teamFits: fits,
+    updatedLabel: 'Updates with the workout and interview choices.',
+  };
+}
+
+function unavailableAssessmentView(
+  message: string,
+  choices: HoopLegacyPreDraftChoices,
+): HoopLegacyAssessmentView {
+  return {
+    status: 'unavailable',
+    statusLabel: 'Unavailable',
+    message,
+    workoutFocus: {
+      selected: choices.workoutFocus,
+      options: WORKOUT_FOCUS_OPTIONS,
+    },
+    interviewRole: {
+      selected: choices.interviewRole,
+      options: INTERVIEW_ROLE_OPTIONS,
+    },
+    workout: null,
+    interview: null,
+    scouting: null,
+    teamFits: [],
+    updatedLabel: null,
+  };
+}
+
 export function hoopLegacyBuilderViewOf(
   input: HoopLegacyBuilderPresentationInput,
 ): HoopLegacyBuilderViewProps {
   const { draft, seed, generatedClass } = input;
   const build = hoopLegacyBuilderInput(draft);
-  const preview = previewHoopLegacyBuild(build);
+  const careerPreview = previewHoopLegacyCareerBuild({ build, setup: input.setup });
+  const preview = careerPreview.preview;
+  const setupRules = careerPreview.setupRules;
+  const budgetUnlimited = preview.budgetPolicy === 'unrestricted';
   const validation = validationOf(preview, draft);
   const controlled = validation.valid
-    ? createHoopLegacyProspect({ build, seed, ordinal: 0 })
+    ? createHoopLegacyProspect({
+        build,
+        seed,
+        ordinal: 0,
+        buildRules: setupRules.buildRules,
+      })
     : null;
   const classProspects = controlled === null ? null : [controlled, ...generatedClass];
   const report =
@@ -483,7 +724,53 @@ export function hoopLegacyBuilderViewOf(
         });
   const archetype = controlled?.archetype ?? preview.archetype;
   const displayName = build.displayName || 'Unnamed prospect';
+  const entry = careerEntryViewOf(input.setup);
   const standard = hoopLegacyIsStandardDraft(draft) ? 'Standard preset' : 'Custom build';
+  const badgeLabel =
+    input.setup.mode === 'origin-stories'
+      ? 'Origin story build'
+      : budgetUnlimited
+        ? 'Lab build'
+        : standard;
+
+  let assessment: HoopLegacyAssessmentView | null = null;
+  if (input.stage === 'future') {
+    if (!validation.valid) {
+      assessment = unavailableAssessmentView(
+        'Finish the blocking build issues and the combine report appears here.',
+        input.preDraftChoices,
+      );
+    } else if (
+      input.universe === null ||
+      input.universe.universeKind !== setupRules.universeClassification
+    ) {
+      assessment = unavailableAssessmentView(
+        `This ${setupRules.mode} entry needs a ${setupRules.universeClassification} universe.`,
+        input.preDraftChoices,
+      );
+    } else {
+      try {
+        const draftReport = reportHoopLegacyDraftClass({
+          universe: input.universe,
+          build,
+          setup: input.setup,
+          preDraftChoices: input.preDraftChoices,
+        });
+        assessment = assessmentViewOf({
+          report: draftReport,
+          choices: input.preDraftChoices,
+          ...(input.teamLabelOf === undefined ? {} : { teamLabelOf: input.teamLabelOf }),
+        });
+      } catch (error) {
+        assessment = unavailableAssessmentView(
+          error instanceof Error
+            ? error.message
+            : 'The workout and interview results could not be read.',
+          input.preDraftChoices,
+        );
+      }
+    }
+  }
 
   const ratingGroups = RATING_GROUPS.map((group) => {
     let spent = 0;
@@ -507,6 +794,7 @@ export function hoopLegacyBuilderViewOf(
         min,
         max,
         maxAffordable,
+        unlimited: budgetUnlimited,
         notice: input.ratingNotice?.key === key ? input.ratingNotice.message : null,
         canIncrease: value < maxAffordable,
         canDecrease: value > min,
@@ -546,7 +834,7 @@ export function hoopLegacyBuilderViewOf(
       positionLabel: POSITION_LABELS[draft.position],
       overall: controlled?.overall ?? preview.overall,
       archetypeLabel: ARCHETYPE_LABELS[archetype],
-      badgeLabel: standard,
+      badgeLabel,
     },
     portrait,
     portraitLibrary: input.portraitLibrary,
@@ -600,18 +888,23 @@ export function hoopLegacyBuilderViewOf(
         min: HOOP_LEGACY_CREATION_RULES.ratingMinimum,
         max: HOOP_LEGACY_CREATION_RULES.ratingMaximum,
       },
-      note: `Ratings are free up to ${String(HOOP_LEGACY_CREATION_RULES.ratingBase)}. Each point above costs 1–6 build points from the ${String(preview.budget)}-point budget.`,
+      unlimited: budgetUnlimited,
+      note: budgetUnlimited
+        ? `The Lab has no budget limit. Every rating still caps at ${String(HOOP_LEGACY_CREATION_RULES.ratingMaximum)} and every body and position rule still applies.`
+        : `Ratings are free up to ${String(HOOP_LEGACY_CREATION_RULES.ratingBase)}. Each point above costs 1–6 build points from the ${String(preview.budget)}-point budget.`,
     },
     ratingGroups,
     scouting: hoopLegacyScoutingViewOf(report, reasons.join(', ') || null),
     validation,
+    assessment,
+    entry,
     tradeoff:
       preview.physicalTradeoffs.length > 0
         ? {
             title: 'Body trade-off',
             message: preview.physicalTradeoffs.map((entry) => entry.reason).join(' '),
           }
-        : preview.remaining < 20
+        : preview.remaining !== null && preview.remaining < 20
           ? {
               title: 'Budget is nearly spent',
               message:

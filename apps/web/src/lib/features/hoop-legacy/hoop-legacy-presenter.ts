@@ -25,6 +25,7 @@ import {
   hoopLegacyPositionLabel,
   hoopLegacyScoutingViewOf,
 } from './hoop-legacy-builder-presenter.js';
+import { hoopLegacyControlledPlayerStateOf } from './hoop-legacy-career-model.js';
 import type {
   HoopLegacyDraftOfferView,
   HoopLegacyDraftOutcomeView,
@@ -36,10 +37,13 @@ import {
   hoopLegacyDraftRoundLabel,
   hoopLegacyPickLabel,
 } from './hoop-legacy-draft-view.js';
+import { listHoopLegacyOriginStories } from '@hoop-rush/engine';
 import type {
+  HoopLegacyCareerModeView,
   HoopLegacyEraOptionView,
   HoopLegacyEraPlayerView,
   HoopLegacyEraTeamView,
+  HoopLegacyOriginStoryOptionView,
 } from './hoop-legacy-setup-view.js';
 import type {
   HoopLegacyCareerSummaryView,
@@ -130,6 +134,53 @@ const POSITION_LABEL: Readonly<Record<Position, string>> = {
   C: hoopLegacyPositionLabel('C'),
 };
 
+const CAREER_MODE_VIEWS: readonly HoopLegacyCareerModeView[] = [
+  {
+    id: 'rise',
+    label: 'The Rise',
+    description:
+      'The standard rookie path: build a prospect, get drafted, and play a first season.',
+    classificationLabel: 'Standard league',
+    detail: 'The shared build budget and every legality rule apply.',
+  },
+  {
+    id: 'lab',
+    label: 'The Lab',
+    description: 'Build without a budget and test unusual prospects in a saved custom league.',
+    classificationLabel: 'Custom league',
+    detail:
+      'No budget limit. Ratings still cap at 90 and every body and position rule still applies.',
+  },
+  {
+    id: 'origin-stories',
+    label: 'Origin Stories',
+    description:
+      'Start from a fictional prospect with a written backstory and optional objectives.',
+    classificationLabel: 'Standard league',
+    detail: 'Each story supplies a starting build you can still edit before draft night.',
+  },
+];
+
+/** The three career-entry paths, Rise first. */
+export function hoopLegacyCareerModeViews(): HoopLegacyCareerModeView[] {
+  return CAREER_MODE_VIEWS.map((mode) => ({ ...mode }));
+}
+
+function storyClassificationLabel(classification: 'standard' | 'custom'): string {
+  return classification === 'custom' ? 'Custom league' : 'Standard league';
+}
+
+/** Fictional origin stories from the engine catalog, with their objectives. */
+export function hoopLegacyOriginStoryViews(): HoopLegacyOriginStoryOptionView[] {
+  return listHoopLegacyOriginStories().map((story) => ({
+    id: story.id,
+    title: story.title,
+    circumstances: story.circumstances,
+    classificationLabel: storyClassificationLabel(story.universeClassification),
+    objectives: story.optionalObjectives.map((objective) => ({ ...objective })),
+  }));
+}
+
 export function hoopLegacyEraLabel(eraId: string): string {
   const label = (ERA_LABELS as Readonly<Record<string, string | undefined>>)[eraId];
   return label ?? eraId;
@@ -219,6 +270,23 @@ function eraPlayerViewOf(
   };
 }
 
+function supplementalTeamViewOf(
+  manifest: HoopRushManifest,
+  eraId: HoopLegacyEraId,
+): HoopLegacyEraTeamView | null {
+  if (eraId !== '1990s') return null;
+  const slot = manifest.modernFranchiseSlots.find((entry) => entry.franchiseId === 'pelicans');
+  if (slot === undefined) return null;
+  return {
+    franchiseId: 'pelicans',
+    teamExternalId: slot.teamExternalId,
+    label: '1999-00 Supplemental',
+    abbreviation: 'SUP',
+    neutral: true,
+    neutralLabel: 'League-format supplement',
+  };
+}
+
 /** Builds the setup screen's choices from the packaged manifest and profiles. */
 export function hoopLegacyEraOptionsOf(
   manifest: HoopRushManifest,
@@ -232,6 +300,8 @@ export function hoopLegacyEraOptionsOf(
     const teams = FEATURED_TEAMS[eraId]
       .map((franchiseId) => eraTeamViewOf(manifest, franchiseId, startingSeasonLabel))
       .filter((team): team is HoopLegacyEraTeamView => team !== null);
+    const supplemental = supplementalTeamViewOf(manifest, eraId);
+    if (supplemental !== null) teams.push(supplemental);
     const available =
       entry !== null && profile !== null && profile.seasons.includes(entry.seasonKey);
     return {
@@ -258,9 +328,10 @@ function franchiseOf(
   );
 }
 
-function teamViewOf(
+export function hoopLegacyTeamViewForSeason(
   universe: HoopLegacyUniverse,
   franchiseId: string,
+  seasonKey: string,
   manifest: HoopRushManifest | null,
 ): HoopLegacyTeamView {
   const franchise = franchiseOf(universe, franchiseId);
@@ -280,12 +351,7 @@ function teamViewOf(
       neutral: true,
     };
   }
-  const span = seasonSpanOf(
-    manifest,
-    universe.pinnedProfile.eraId,
-    franchiseId,
-    universe.seasonKey,
-  );
+  const span = seasonSpanOf(manifest, universe.pinnedProfile.eraId, franchiseId, seasonKey);
   return {
     id: franchiseId,
     label: span?.displayName ?? franchise.displayName,
@@ -293,6 +359,14 @@ function teamViewOf(
     teamExternalId: franchise.teamExternalId,
     logoCandidates: span?.logoCandidates ?? [],
   };
+}
+
+export function hoopLegacyTeamViewOf(
+  universe: HoopLegacyUniverse,
+  franchiseId: string,
+  manifest: HoopRushManifest | null,
+): HoopLegacyTeamView {
+  return hoopLegacyTeamViewForSeason(universe, franchiseId, universe.seasonKey, manifest);
 }
 
 function careerTeamOf(
@@ -304,7 +378,7 @@ function careerTeamOf(
   if (placement === null) {
     return { id: '', label: 'Unsigned', abbreviation: '—' };
   }
-  return teamViewOf(universe, placement.franchiseId, manifest);
+  return hoopLegacyTeamViewOf(universe, placement.franchiseId, manifest);
 }
 
 function careerSummaryOf(input: {
@@ -315,30 +389,61 @@ function careerSummaryOf(input: {
 }): HoopLegacyCareerSummaryView | null {
   const career = input.careerSnapshot?.career ?? null;
   const draft = input.careerSnapshot?.draft ?? null;
-  if (career === null || career.status !== 'active' || career.role === null) return null;
+  if (career === null) return null;
   const prospect = draft?.prospects.find(
     (candidate) => candidate.prospectId === career.controlledPlayerId,
   );
-  const displayName = prospect?.player.displayName ?? draft?.scouting.displayName ?? 'Your player';
-  const positions = prospect?.player.positions ?? draft?.scouting.positions ?? [];
-  const team = careerTeamOf(input.universe, career, input.manifest);
+  const player = hoopLegacyControlledPlayerStateOf(input.universe, career, draft);
+  const displayName = player.displayName;
+  const team =
+    career.placement !== null
+      ? careerTeamOf(input.universe, career, input.manifest)
+      : career.retirement?.franchiseId !== null && career.retirement?.franchiseId !== undefined
+        ? hoopLegacyTeamViewOf(input.universe, career.retirement.franchiseId, input.manifest)
+        : {
+            id: '',
+            label: career.status === 'free-agent' ? 'Free agent' : 'No team',
+            abbreviation: '—',
+          };
   const placement =
     career.placement?.kind === 'drafted'
       ? `Drafted ${hoopLegacyPickLabel(career.placement.pick, career.placement.round)}`
       : career.placement?.kind === 'signed'
         ? `Signed ${hoopLegacyContractKindLabel(career.placement.contractKind).toLowerCase()}`
-        : 'Signed';
+        : career.placement?.kind === 'free-agent'
+          ? 'Signed as a free agent'
+          : career.status === 'free-agent'
+            ? 'Free agent · no team'
+            : career.status === 'retired'
+              ? `Retired after ${career.retirement?.seasonKey ?? input.universe.seasonKey}`
+              : 'Awaiting signing';
+  const roleLabel =
+    career.role === null
+      ? career.status === 'free-agent'
+        ? 'Free agent'
+        : career.status === 'retired'
+          ? 'Retired'
+          : 'No role'
+      : (ROLE_LABELS[career.role.assignment] ?? career.role.assignment);
+  const statusLabel =
+    career.status === 'active'
+      ? 'Active roster'
+      : career.status === 'free-agent'
+        ? 'Free agent'
+        : career.status === 'retired'
+          ? 'Retired'
+          : 'Awaiting signing';
   return {
     displayName,
-    age: prospect?.age ?? draft?.scouting.age ?? 0,
-    overall: prospect?.overall ?? draft?.scouting.overall ?? 0,
-    positionLabel: positions.map((position) => POSITION_LABEL[position]).join(' / '),
+    age: player.age,
+    overall: player.overall,
+    positionLabel: player.positions.map((position) => POSITION_LABEL[position]).join(' / '),
     archetypeLabel: hoopLegacyArchetypeLabel(
       prospect?.archetype ?? draft?.scouting.archetype ?? 'glue',
     ),
     team,
-    roleLabel: ROLE_LABELS[career.role.assignment] ?? career.role.assignment,
-    minutesLabel: `${String(career.role.minutesPerGame)} min / game`,
+    roleLabel,
+    minutesLabel: career.role === null ? '—' : `${String(career.role.minutesPerGame)} min / game`,
     placementLabel: placement,
     seasonLabel: input.universe.seasonKey,
     portrait: hoopLegacyPortraitViewOf(
@@ -347,6 +452,18 @@ function careerSummaryOf(input: {
       displayName,
       prospect?.portraitId ?? null,
     ),
+    status: career.status,
+    statusLabel,
+    statusDetail:
+      career.status === 'retired'
+        ? `${career.retirement?.reason === 'voluntary' ? 'Voluntary' : 'Natural'} retirement at age ${String(career.retirement?.age ?? player.age)} · ${String(career.retirement?.overall ?? player.overall)} OVR.`
+        : career.status === 'free-agent'
+          ? 'The athlete is unsigned. Pick a saved veteran offer to get back on the floor.'
+          : null,
+    retirementLabel:
+      career.retirement === null || career.retirement === undefined
+        ? null
+        : `Retired after ${career.retirement.seasonKey}`,
   };
 }
 
@@ -379,8 +496,8 @@ export function hoopLegacyFixtureViewOf(
   return {
     id: fixture.fixtureId,
     label: `League game ${String(fixture.scheduleOrder + 1)} of ${formattedCount(HOOP_LEGACY_SEASON_FIXTURE_COUNT)}`,
-    home: teamViewOf(universe, fixture.homeFranchiseId, manifest),
-    away: teamViewOf(universe, fixture.awayFranchiseId, manifest),
+    home: hoopLegacyTeamViewOf(universe, fixture.homeFranchiseId, manifest),
+    away: hoopLegacyTeamViewOf(universe, fixture.awayFranchiseId, manifest),
   };
 }
 
@@ -431,7 +548,7 @@ export function hoopLegacyDraftViewOf(input: {
   const offers: HoopLegacyDraftOfferView[] = (careerSnapshot.pendingSigning?.offers ?? []).map(
     (offer) => ({
       franchiseId: offer.franchiseId,
-      team: teamViewOf(universe, offer.franchiseId, manifest),
+      team: hoopLegacyTeamViewOf(universe, offer.franchiseId, manifest),
       contractKind: offer.contractKind,
       contractLabel: hoopLegacyContractKindLabel(offer.contractKind),
       teamFit: offer.teamFit,
@@ -464,7 +581,7 @@ function draftOutcomeOf(input: {
 }): HoopLegacyDraftOutcomeView {
   const outcome = input.draft.userOutcome;
   if (outcome.kind === 'drafted') {
-    const team = teamViewOf(input.universe, outcome.franchiseId, input.manifest);
+    const team = hoopLegacyTeamViewOf(input.universe, outcome.franchiseId, input.manifest);
     return {
       kind: 'drafted',
       headline: `Drafted by the ${team.label}`,

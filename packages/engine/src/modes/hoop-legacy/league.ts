@@ -1,4 +1,4 @@
-import type { Seed } from '@hoop-rush/data-contracts';
+import { HOOP_LEGACY_SEASON_FIXTURE_COUNT, type Seed } from '@hoop-rush/data-contracts';
 import { NBA_LEAGUE_RULES } from '../../league/nba.ts';
 import {
   buildLeagueSchedule,
@@ -16,6 +16,25 @@ const HOOP_LEGACY_LEAGUE_RULES = {
   gameIdOf: (slot: number, homeTeamId: string, awayTeamId: string): string =>
     `hll-${String(slot).padStart(2, '0')}-${homeTeamId}-${awayTeamId}`,
 };
+
+/** Number of games in one simultaneous regular-season slate. */
+export const HOOP_LEGACY_GAMES_PER_SLATE = NBA_LEAGUE_RULES.teamCount / 2;
+
+/**
+ * The shared schedule's entries are emitted slot by slot. Persisted Hoop Legacy
+ * fixtures keep their global array order, so this recovers the source slate
+ * without changing fixture ids or the saved fixture row shape.
+ */
+export function hoopLegacyScheduleSlotForOrder(scheduleOrder: number): number {
+  if (
+    !Number.isSafeInteger(scheduleOrder) ||
+    scheduleOrder < 0 ||
+    scheduleOrder >= HOOP_LEGACY_SEASON_FIXTURE_COUNT
+  ) {
+    throw new Error('hoop legacy: schedule order is outside the regular season');
+  }
+  return Math.floor(scheduleOrder / HOOP_LEGACY_GAMES_PER_SLATE) + 1;
+}
 
 export interface HoopLegacyLeagueSchedule {
   readonly teams: readonly HoopLegacyLeagueField[];
