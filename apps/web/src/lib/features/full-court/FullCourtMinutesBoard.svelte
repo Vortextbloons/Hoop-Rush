@@ -19,6 +19,7 @@
     readOnly = false,
     lockedIds = [],
     art = null,
+    onOpenPlayer,
     onMinutes,
     onToggleLock,
     onSit,
@@ -33,6 +34,7 @@
     locked: boolean;
     readOnly?: boolean;
     lockedIds?: readonly string[];
+    onOpenPlayer?: (playerId: string) => void;
     art?: FullCourtArt | null;
     onMinutes: (playerId: string, minutes: number) => void;
     onToggleLock: (playerId: string) => void;
@@ -110,7 +112,16 @@
               <FullCourtPortrait player={row.player} {art} size="md" />
             </div>
             <div class="minute-id">
-              <span class="minute-name">{row.player.displayName}</span>
+              {#if onOpenPlayer}
+                <button
+                  type="button"
+                  class="minute-name cursor-pointer text-left underline decoration-dotted underline-offset-2 hover:decoration-solid"
+                  aria-label={`View profile for ${row.player.displayName}`}
+                  onclick={() => onOpenPlayer(row.player.playerId)}>{row.player.displayName}</button
+                >
+              {:else}
+                <span class="minute-name">{row.player.displayName}</span>
+              {/if}
               <span class="minute-meta ui-micro flex flex-wrap items-center gap-x-1.5">
                 <span>{roleLabel(row)}</span>
                 <span aria-hidden="true">·</span>

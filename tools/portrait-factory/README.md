@@ -14,7 +14,7 @@ The factory never runs in the game and does not import from `apps/web` or
 | `portrait_factory/settings.py` | `config/factory.toml` parsing, build paths, version constants |
 | `portrait_factory/appearance/` | taxonomy parsing, diversity-aware sampling, prompt template |
 | `portrait_factory/backends/` | generation backends (`fake` for dev, `sdcpp` for GPU) |
-| `portrait_factory/imaging/` | matte, alignment, jersey mask, hashing, dedupe, quality, encoding |
+| `portrait_factory/imaging/` | matte, alignment, jersey mask, team recolour, hashing, dedupe, quality, encoding |
 | `portrait_factory/production/` | planner, pipeline, concurrent runner, repository, cleanup, assets |
 | `portrait_factory/reports/` | status/diversity/storage, validation, contact sheets, coverage tree, manifest export |
 | `portrait_factory/backends/presets.py` | model presets with speed, realism, and license gating |
@@ -44,8 +44,13 @@ python -m portrait_factory status
 python -m portrait_factory coverage-tree
 python -m portrait_factory sheet --masks
 python -m portrait_factory validate
+python -m portrait_factory remask
 python -m portrait_factory export
 ```
+
+`remask` rebuilds published jersey masks from the published portraits, so a
+change to mask extraction does not cost a full GPU regeneration. New art still
+flows through `produce`.
 
 Tests run without a GPU: `bun run --filter @hoop-rush/portrait-factory test:run`,
 or `python run_tests.py` from this directory. `test:quick` honors the root

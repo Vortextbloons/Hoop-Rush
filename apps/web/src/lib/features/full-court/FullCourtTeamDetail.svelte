@@ -228,6 +228,7 @@
 
 {#if canOpenProfile && index !== null}
   <FullCourtPlayerScoutSheet
+    ownRosterPlayer={isUserTeam}
     {draft}
     {index}
     {art}

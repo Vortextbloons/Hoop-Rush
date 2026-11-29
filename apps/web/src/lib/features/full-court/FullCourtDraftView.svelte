@@ -112,7 +112,7 @@
   let inspectorPanel = $state<HTMLDivElement>();
   let profileVersionId = $state<string | null>(null);
   let profileTab = $state<ProfileTab>('details');
-  let previousPickCount = draft.picks.length;
+  let previousPickCount = untrack(() => draft.picks.length);
 
   function isNarrowViewport(): boolean {
     return !window.matchMedia('(min-width: 64rem)').matches;
@@ -120,6 +120,13 @@
 
   function scrollToPool(): void {
     document.getElementById('draft-pool')?.scrollIntoView({ block: 'start' });
+  }
+
+  function scrollToSelectedCard(): void {
+    const selected = document.querySelector<HTMLElement>(
+      '#draft-pool article button[aria-pressed="true"]',
+    );
+    (selected ?? document.getElementById('draft-pool'))?.scrollIntoView({ block: 'center' });
   }
 
   $effect(() => {
@@ -796,7 +803,12 @@
         >
           <Panel as="section" padding="md" aria-label="Selected player">
             {#if inspectedRow !== null}
-              <Button class="-ml-1 mb-2 lg:hidden" tone="ghost" size="sm" onclick={scrollToPool}>
+              <Button
+                class="-ml-1 mb-2 lg:hidden"
+                tone="ghost"
+                size="sm"
+                onclick={scrollToSelectedCard}
+              >
                 <ArrowLeft size={14} aria-hidden="true" />
                 Back to players
               </Button>
@@ -1117,7 +1129,9 @@
         <span>Roster {summary.rosterCount}</span>
       </a>
       <div class="min-w-0 flex-1">
-        <p class="font-display truncate text-xs font-extrabold uppercase">{lock.headline}</p>
+        <p class="font-display truncate text-[10px] font-extrabold uppercase sm:text-xs">
+          {lock.headline}
+        </p>
       </div>
       <Button size="sm" tone="primary" disabled={busy || !summary.canFinish} onclick={onFinish}>
         <Lock size={14} aria-hidden="true" />

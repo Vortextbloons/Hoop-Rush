@@ -7,6 +7,7 @@ import {
   seasonKeySchema,
   seedSchema,
 } from './ids.ts';
+import { eraSimulationProfileSchema } from './era-sim-profile.ts';
 import { fullCourtPlayerGameStatsSchema } from './full-court-season.ts';
 import { NBA_REGULAR_SEASON_GAMES_PER_TEAM, NBA_TEAM_COUNT } from './nba-league-format.ts';
 import { modernRosterSchema, MODERN_ROSTER_VERSION } from './modern-roster.ts';
@@ -64,6 +65,7 @@ export const hoopLegacyUniverseSchema = z
     revision: z.number().int().nonnegative(),
     nextFixtureIndex: z.number().int().min(0).max(HOOP_LEGACY_SEASON_FIXTURE_COUNT),
     pinnedRoster: modernRosterSchema,
+    pinnedProfile: eraSimulationProfileSchema,
     fixtures: z.array(hoopLegacyScheduledFixtureSchema).length(HOOP_LEGACY_SEASON_FIXTURE_COUNT),
     createdAtIso: z.iso.datetime(),
   })
@@ -78,6 +80,13 @@ export const hoopLegacyUniverseSchema = z
     }
     const source = universe.source;
     const roster = universe.pinnedRoster;
+    if (!universe.pinnedProfile.seasons.includes(universe.seasonKey)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['pinnedProfile', 'seasons'],
+        message: 'the pinned simulation profile must cover the universe season',
+      });
+    }
     for (const [field, value] of Object.entries({
       provider: roster.source.provider,
       seasonKey: roster.source.seasonKey,

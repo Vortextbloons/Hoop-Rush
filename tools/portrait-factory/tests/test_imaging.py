@@ -22,10 +22,12 @@ from portrait_factory.imaging.hashing import (
 from portrait_factory.imaging.jersey import (
     JerseyMaskError,
     extract_jersey_mask,
+    keep_fabric_regions,
     mask_image,
     validate_jersey_mask,
 )
 from portrait_factory.imaging.matte import BorderColorMatte, apply_alpha, subject_fraction
+from portrait_factory.imaging.recolour import recolour
 from portrait_factory.imaging.quality import (
     check_framing,
     check_sharpness,
@@ -171,6 +173,45 @@ class JerseyTests(FactoryTestCase):
         rendered = mask_image(mask)
         self.assertEqual(rendered.mode, "L")
         self.assertEqual(rendered.size, image.size)
+
+    def test_wide_neckline_keeps_both_straps_and_drops_a_speck(self) -> None:
+        # A deep neckline splits the garment in two; keeping only the largest
+        # region left one strap of a real jersey untinted.
+        coverage = np.zeros((256, 256), dtype=np.float32)
+        coverage[150:250, 40:110] = 1.0
+        coverage[150:250, 146:216] = 1.0
+        coverage[120:126, 120:126] = 1.0
+
+        kept = keep_fabric_regions(coverage)
+
+        self.assertGreater(float(kept[200, 75]), 0.9)
+        self.assertGreater(float(kept[200, 180]), 0.9)
+        self.assertLess(float(kept[123, 123]), 0.1)
+
+
+class RecolourTests(FactoryTestCase):
+    def test_both_straps_of_a_wide_neckline_take_team_colour(self) -> None:
+        # 192px portrait: white fabric straps either side of a deep bare neckline.
+        image = Image.new("RGBA", (192, 192), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(image)
+        draw.rectangle([20, 120, 80, 191], fill=(238, 236, 232, 255))
+        draw.rectangle([112, 120, 172, 191], fill=(238, 236, 232, 255))
+        mask = Image.new("L", (192, 192), 0)
+        mask_draw = ImageDraw.Draw(mask)
+        mask_draw.rectangle([20, 120, 80, 191], fill=255)
+        mask_draw.rectangle([112, 120, 172, 191], fill=255)
+
+        tinted = recolour(image, mask, (206, 17, 65))
+        pixels = np.asarray(tinted.convert("RGB"))
+        for x in (50, 142):
+            red, green, blue = (int(value) for value in pixels[170, x])
+            self.assertGreater(red, green + 40, f"strap at x={x} kept its original colour")
+            self.assertGreater(red, blue + 40, f"strap at x={x} kept its original colour")
+
+    def test_empty_mask_leaves_the_portrait_untouched(self) -> None:
+        image = Image.new("RGBA", (64, 64), (238, 236, 232, 255))
+        blank = Image.new("L", (64, 64), 0)
+        self.assertEqual(recolour(image, blank, (206, 17, 65)).tobytes(), image.tobytes())
 
 
 class HashingTests(FactoryTestCase):

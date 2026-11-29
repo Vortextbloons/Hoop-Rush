@@ -17,6 +17,7 @@
     index,
     playerId,
     playerVersionId = null,
+    ownRosterPlayer = false,
     stats = null,
     art = null,
     onOpenChange,
@@ -25,6 +26,7 @@
     index: FullCourtCatalogIndex;
     playerId: string | null;
     playerVersionId?: string | null;
+    ownRosterPlayer?: boolean;
     stats?: PlayerProfileStats | null;
     art?: FullCourtArt | null;
     onOpenChange: (open: boolean) => void;
@@ -46,8 +48,9 @@
   const tabs = $derived<ProfileTab[]>([
     'details',
     ...(stats === null ? [] : (['production'] as const)),
-    // The scouting perk is what unlocks tendencies and ratings for the run.
-    ...(scoutingOwned ? (['tendencies', 'ratings', 'scouting'] as const) : []),
+    ...(scoutingOwned || (ownRosterPlayer && draft?.stage === 'complete')
+      ? (['tendencies', 'ratings', 'scouting'] as const)
+      : []),
   ]);
 
   $effect(() => {

@@ -10,6 +10,7 @@ import {
   MODERN_ROSTER_VERSION,
   SIMULATION_RATINGS,
   SIMULATION_TENDENCIES,
+  eraIdSchema,
   hoopLegacyFixtureCommitInputSchema,
   hoopLegacyScheduledFixtureSchema,
   modernRosterSchema,
@@ -18,6 +19,7 @@ import {
   type HoopLegacyUniverse,
   type ModernRoster,
 } from '@hoop-rush/data-contracts';
+import { buildEraSimulationProfile } from '@hoop-rush/test-fixtures';
 import { restoreIndexedDb, testDatabaseName } from '../testing/repo-test-support.ts';
 import { HoopRushDatabase } from './dexie.ts';
 import { createHoopLegacyUniverseRepository } from './hoop-legacy-universe.ts';
@@ -155,6 +157,10 @@ function makeUniverse(universeId = 'legacy-universe-test'): HoopLegacyUniverse {
     revision: 0,
     nextFixtureIndex: 0,
     pinnedRoster,
+    pinnedProfile: buildEraSimulationProfile({
+      eraId: eraIdSchema.parse('2020s'),
+      seasons: [SEASON_KEY],
+    }),
     fixtures: makeFixtures(),
     createdAtIso: '2026-11-28T12:00:00.000Z',
   });
@@ -296,6 +302,7 @@ test('reopens a universe with its pinned roster, source, seed, and schedule', as
     const reopened = await createHoopLegacyUniverseRepository(reopenedDb).open(universe.universeId);
     expect(reopened).toEqual(universe);
     expect(String(reopened?.pinnedRoster.source.rawRosterHash)).toBe(SOURCE_HASH);
+    expect(reopened?.pinnedProfile).toEqual(universe.pinnedProfile);
     expect(reopened?.fixtures).toHaveLength(HOOP_LEGACY_SEASON_FIXTURE_COUNT);
   } finally {
     reopenedDb.close();

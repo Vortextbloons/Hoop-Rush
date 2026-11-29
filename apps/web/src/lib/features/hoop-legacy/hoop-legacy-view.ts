@@ -67,6 +67,7 @@ export interface HoopLegacyFoundationViewProps {
   readonly state: HoopLegacyViewState;
   readonly onCreateUniverse: HoopLegacyViewAction;
   readonly onSimulate: HoopLegacyViewAction;
+  readonly onAbandonRun?: HoopLegacyViewAction;
   readonly onReloadUniverse: HoopLegacyViewAction;
   readonly onRetry: HoopLegacyViewAction;
 }

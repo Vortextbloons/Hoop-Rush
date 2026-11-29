@@ -75,6 +75,7 @@
     busy,
     onSave,
     onDirtyChange,
+    onOpenPlayer,
     workspace = $bindable('plan'),
     onListBlueprints,
     onSaveBlueprint,
@@ -92,6 +93,7 @@
     plan: FullCourtCoachingPlan;
     busy: boolean;
     onSave: (plan: FullCourtCoachingPlan) => Promise<boolean>;
+    onOpenPlayer?: (playerId: string) => void;
     onDirtyChange?: (dirty: boolean) => void;
     workspace?: (typeof WORKSPACES)[number]['id'];
     onListBlueprints?: () => Promise<FullCourtBlueprint[]>;
@@ -1084,7 +1086,7 @@
                 <p class="ui-label">Rotation share</p>
                 <p class="ui-micro">0–48 minutes</p>
               </div>
-              <FullCourtRotationLadder rows={rotationRows} {art} />
+              <FullCourtRotationLadder rows={rotationRows} {art} {onOpenPlayer} />
             </section>
           </div>
 
@@ -1131,6 +1133,7 @@
               readOnly={readOnly || !editingRotation}
               lockedIds={lockedMinutes}
               {art}
+              {onOpenPlayer}
               onMinutes={setMinutes}
               onToggleLock={toggleMinuteLock}
               onSit={sitPlayer}

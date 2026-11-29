@@ -119,8 +119,19 @@ function engineSimulator(context: EngineContext): HoopLegacyFixtureSimulator {
     );
 }
 
+function recordingSimulator(
+  context: EngineContext,
+  seen: EraSimulationProfile[],
+): HoopLegacyFixtureSimulator {
+  const simulate = engineSimulator(context);
+  return (request) => {
+    seen.push(request.input.profile);
+    return simulate(request);
+  };
+}
+
 test('creates the actual packaged modern league with stable identities and the shared schedule', async () => {
-  const roster = await loadPackagedRoster();
+  const [roster, profile] = await Promise.all([loadPackagedRoster(), loadPackagedProfile()]);
   const repository = new MemoryHoopLegacyRepository();
   const created = await createHoopLegacyUniverse(
     {
@@ -128,6 +139,7 @@ test('creates the actual packaged modern league with stable identities and the s
       universeKind: 'standard',
       seed: SEED,
       roster,
+      profile,
       createdAtIso: CREATED_AT,
     },
     { repository },
@@ -136,6 +148,7 @@ test('creates the actual packaged modern league with stable identities and the s
   expect(created.universe.rulesVersion).toBe(HOOP_LEGACY_RULES_VERSION);
   expect(created.universe.seed).toBe(SEED);
   expect(created.universe.pinnedRoster.franchises).toHaveLength(30);
+  expect(created.universe.pinnedProfile).toEqual(profile);
   expect(created.universe.fixtures).toHaveLength(1230);
   expect(created.universe.revision).toBe(0);
   expect(created.nextFixture).toBe(created.universe.fixtures[0] ?? null);
@@ -170,9 +183,10 @@ test('creates the actual packaged modern league with stable identities and the s
 
 test('commits one accounted game, replays it idempotently, and reloads the same result', async () => {
   const [roster, profile] = await Promise.all([loadPackagedRoster(), loadPackagedProfile()]);
+  const seen: EraSimulationProfile[] = [];
   const dependencies = {
     repository: new MemoryHoopLegacyRepository(),
-    simulateFixture: engineSimulator(createEngineContext()),
+    simulateFixture: recordingSimulator(createEngineContext(), seen),
   };
   const created = await createHoopLegacyUniverse(
     {
@@ -180,6 +194,7 @@ test('commits one accounted game, replays it idempotently, and reloads the same 
       universeKind: 'standard',
       seed: SEED,
       roster,
+      profile,
       createdAtIso: CREATED_AT,
     },
     dependencies,
@@ -192,10 +207,10 @@ test('commits one accounted game, replays it idempotently, and reloads the same 
       universeId: created.universe.universeId,
       expectedRevision: 0,
       commandId: 'legacy-game-command-0',
-      profile,
     },
     dependencies,
   );
+  expect(seen).toEqual([profile]);
   expect(outcome.kind).toBe('committed');
   if (outcome.kind !== 'committed') throw new Error('Expected a committed game');
   expect(outcome.receipt).toMatchObject({
@@ -238,7 +253,6 @@ test('commits one accounted game, replays it idempotently, and reloads the same 
       universeId: created.universe.universeId,
       expectedRevision: 0,
       commandId: 'legacy-game-command-0',
-      profile,
     },
     dependencies,
   );
@@ -273,6 +287,7 @@ test('replays the same seeded fixture identically in a separate universe', async
         universeKind: 'standard',
         seed: SEED,
         roster,
+        profile,
         createdAtIso: CREATED_AT,
       },
       dependencies,
@@ -282,7 +297,6 @@ test('replays the same seeded fixture identically in a separate universe', async
         universeId,
         expectedRevision: 0,
         commandId: `${universeId}-game-0`,
-        profile,
       },
       dependencies,
     );
@@ -295,4 +309,65 @@ test('replays the same seeded fixture identically in a separate universe', async
   const first = await factsFor('legacy-reproducible-a');
   const second = await factsFor('legacy-reproducible-b');
   expect(second).toEqual(first);
+});
+
+test('rejects a creation profile that is not the modern profile for the pinned season', async () => {
+  const [roster, profile] = await Promise.all([loadPackagedRoster(), loadPackagedProfile()]);
+  const repository = new MemoryHoopLegacyRepository();
+  const create = (creationProfile: EraSimulationProfile) =>
+    createHoopLegacyUniverse(
+      {
+        universeId: 'legacy-profile-mismatch',
+        universeKind: 'standard',
+        seed: SEED,
+        roster,
+        profile: creationProfile,
+        createdAtIso: CREATED_AT,
+      },
+      { repository },
+    );
+
+  await expect(
+    create(eraSimulationProfileSchema.parse({ ...profile, eraId: '1990s' })),
+  ).rejects.toThrow(/2020s/);
+  await expect(
+    create(eraSimulationProfileSchema.parse({ ...profile, seasons: ['1999-00'] })),
+  ).rejects.toThrow(/does not cover/);
+  expect(repository.universe).toBeNull();
+});
+
+test('advances a reopened universe from the profile pinned at creation', async () => {
+  const [roster, profile] = await Promise.all([loadPackagedRoster(), loadPackagedProfile()]);
+  const seen: EraSimulationProfile[] = [];
+  const dependencies = {
+    repository: new MemoryHoopLegacyRepository(),
+    simulateFixture: recordingSimulator(createEngineContext(), seen),
+  };
+  await createHoopLegacyUniverse(
+    {
+      universeId: 'legacy-pinned-profile',
+      universeKind: 'standard',
+      seed: SEED,
+      roster,
+      profile,
+      createdAtIso: CREATED_AT,
+    },
+    dependencies,
+  );
+  const reopened = await openHoopLegacyUniverse(
+    { universeId: 'legacy-pinned-profile' },
+    dependencies,
+  );
+  expect(reopened?.universe.pinnedProfile).toEqual(profile);
+
+  const outcome = await advanceHoopLegacyFixture(
+    {
+      universeId: 'legacy-pinned-profile',
+      expectedRevision: 0,
+      commandId: 'legacy-pinned-profile-game-0',
+    },
+    dependencies,
+  );
+  expect(outcome.kind).toBe('committed');
+  expect(seen).toEqual([profile]);
 });

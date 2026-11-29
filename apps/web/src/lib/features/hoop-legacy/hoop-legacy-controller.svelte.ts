@@ -33,10 +33,14 @@ import {
 /** The foundation keeps one stable local universe until multiple universes arrive. */
 export const HOOP_LEGACY_FOUNDATION_UNIVERSE_ID = 'hoop-legacy-foundation';
 
+type HoopLegacyLocalRepository = HoopLegacyUniverseRepositoryPort & {
+  delete(universeId: string): Promise<void>;
+};
+
 type RetryKind = 'load' | 'create' | 'simulate';
 
 export interface HoopLegacyControllerDependencies {
-  readonly repository?: HoopLegacyUniverseRepositoryPort;
+  readonly repository?: HoopLegacyLocalRepository;
   readonly universeId?: string;
   readonly loadRoster?: () => Promise<ModernRoster>;
   readonly loadProfile?: () => Promise<EraSimulationProfile>;
@@ -49,7 +53,8 @@ export interface HoopLegacyControllerDependencies {
 
 /**
  * Owns the foundation route's single durable universe. Opening only reads Dexie;
- * packaged roster and profile data load when the league is created or advanced.
+ * packaged roster and profile data load when the league is created. Advancing
+ * uses the pinned copies stored with the universe.
  */
 export class HoopLegacyController {
   #snapshot = $state.raw<HoopLegacyUniverseSnapshot | null>(null);
@@ -61,8 +66,8 @@ export class HoopLegacyController {
   #error = $state<string | null>(null);
   #recoverable = $state(true);
 
-  #repository: HoopLegacyUniverseRepositoryPort | null;
-  #repositoryPort: HoopLegacyUniverseRepositoryPort | null = null;
+  #repository: HoopLegacyLocalRepository | null;
+  #repositoryPort: HoopLegacyLocalRepository | null = null;
   #universeId: string;
   #loadRoster: () => Promise<ModernRoster>;
   #loadProfile: () => Promise<EraSimulationProfile>;
@@ -73,7 +78,6 @@ export class HoopLegacyController {
   #nowIso: () => string;
   #commandIdFor: (revision: number) => CommandId;
 
-  #profile: EraSimulationProfile | null = null;
   #retryKind: RetryKind = 'load';
   #busy = false;
   #disposed = false;
@@ -159,11 +163,20 @@ export class HoopLegacyController {
     });
   }
 
+  abandonRun(): Promise<void> {
+    return this.#run('load', 'Abandoning your run', async () => {
+      await this.#requireRepository().delete(this.#universeId);
+      if (this.#isDisposed()) return;
+      this.#applySnapshot(null);
+      this.#commandIds.clear();
+      this.#loaded = true;
+    });
+  }
+
   createUniverse(): Promise<void> {
     return this.#run('create', 'Creating the modern league', async () => {
       if (this.#snapshot !== null) return;
       const [roster, profile] = await Promise.all([this.#loadRoster(), this.#loadProfile()]);
-      this.#profile = profile;
       if (this.#isDisposed()) return;
       let created: HoopLegacyUniverseSnapshot;
       try {
@@ -173,6 +186,7 @@ export class HoopLegacyController {
             universeKind: 'standard',
             seed: this.#createSeed(),
             roster,
+            profile,
             createdAtIso: this.#nowIso(),
           },
           { repository: this.#requireRepository() },
@@ -211,14 +225,11 @@ export class HoopLegacyController {
           this.#retryKind = 'load';
           return;
         }
-        const profile = await this.#requireProfile();
-        if (this.#isDisposed()) return;
         const outcome = await advanceHoopLegacyFixture(
           {
             universeId: snapshot.universe.universeId,
             expectedRevision,
             commandId: this.#commandIdOf(expectedRevision),
-            profile,
           },
           {
             repository: this.#requireRepository(),
@@ -303,14 +314,9 @@ export class HoopLegacyController {
     );
   }
 
-  #requireRepository(): HoopLegacyUniverseRepositoryPort {
+  #requireRepository(): HoopLegacyLocalRepository {
     this.#repositoryPort ??= this.#repository ?? getPersistence().hoopLegacyUniverseRepository;
     return this.#repositoryPort;
-  }
-
-  async #requireProfile(): Promise<EraSimulationProfile> {
-    this.#profile ??= await this.#loadProfile();
-    return this.#profile;
   }
 
   #simulator(): HoopLegacyFixtureSimulator {

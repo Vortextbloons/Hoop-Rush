@@ -6,8 +6,10 @@
   let {
     rows,
     art = null,
+    onOpenPlayer,
   }: {
     rows: readonly FullCourtTeamMinutesRow[];
+    onOpenPlayer?: (playerId: string) => void;
     art?: FullCourtArt | null;
   } = $props();
 
@@ -29,7 +31,16 @@
       >
         <span class="ladder-id">
           <FullCourtPortrait player={row.player} {art} size="xs" />
-          <span class="ladder-name">{row.player.displayName}</span>
+          {#if onOpenPlayer}
+            <button
+              type="button"
+              class="ladder-name cursor-pointer text-left underline decoration-dotted underline-offset-2 hover:decoration-solid"
+              aria-label={`View profile for ${row.player.displayName}`}
+              onclick={() => onOpenPlayer(row.player.playerId)}>{row.player.displayName}</button
+            >
+          {:else}
+            <span class="ladder-name">{row.player.displayName}</span>
+          {/if}
         </span>
         <span class="ladder-track" aria-hidden="true">
           <span

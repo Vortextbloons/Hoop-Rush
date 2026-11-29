@@ -6,6 +6,7 @@ import {
   type HoopLegacyUniverseRepositoryPort,
 } from '@hoop-rush/application/hoop-legacy';
 import {
+  HOOP_LEGACY_SAVE_SCHEMA_VERSION,
   eraSimulationProfileSchema,
   franchiseAbbreviation,
   parseModernRoster,
@@ -118,7 +119,7 @@ test('creates one universe, simulates one committed game, and treats duplicate c
   }
 });
 
-test('reopens the committed result from Dexie without packaged roster or profile data', async () => {
+test('reopens the committed result and advances from the pinned profile without packaged data', async () => {
   installTestEnvironment();
   const db = new HoopRushDatabase(testDatabaseName('hoop-legacy-reload'));
   await db.open();
@@ -135,16 +136,25 @@ test('reopens the committed result from Dexie without packaged roster or profile
     });
     await first.load();
     await first.createUniverse();
+    expect((await repository.open(UNIVERSE_ID))?.pinnedProfile).toEqual(profile);
     await first.simulate();
     const committed = requireSaved(first.view);
     first.dispose();
 
+    let profileLoads = 0;
+    const requests: HoopLegacyFixtureSimulationRequest[] = [];
     const offline = new HoopLegacyController({
       repository,
       universeId: UNIVERSE_ID,
       loadRoster: () => Promise.reject(new Error('packaged roster unavailable')),
-      loadProfile: () => Promise.reject(new Error('packaged profile unavailable')),
-      simulateFixture: () => Promise.reject(new Error('worker unavailable')),
+      loadProfile: () => {
+        profileLoads += 1;
+        return Promise.reject(new Error('packaged profile unavailable'));
+      },
+      simulateFixture: (request) => {
+        requests.push(request);
+        return engineSimulation(request);
+      },
     });
     await offline.load();
     const reloaded = requireSaved(offline.view);
@@ -155,7 +165,69 @@ test('reopens the committed result from Dexie without packaged roster or profile
 
     await offline.load();
     expect(requireSaved(offline.view).score).toEqual(committed.score);
+    expect(requests).toHaveLength(0);
+    expect(profileLoads).toBe(0);
+
+    await offline.simulate();
+    const advanced = requireSaved(offline.view);
+    if (reloaded.nextFixture === null) throw new Error('Expected a next fixture');
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.input.profile).toEqual(profile);
+    expect(advanced.fixture.id).toBe(reloaded.nextFixture.id);
+    expect(profileLoads).toBe(0);
+    expect(await repository.open(UNIVERSE_ID)).toMatchObject({
+      revision: 2,
+      nextFixtureIndex: 2,
+    });
     offline.dispose();
+  } finally {
+    db.close();
+  }
+});
+
+test('keeps an unsupported save until abandoned and then allows a fresh run', async () => {
+  installTestEnvironment();
+  const db = new HoopRushDatabase(testDatabaseName('hoop-legacy-unsupported'));
+  await db.open();
+  try {
+    const repository = createHoopLegacyUniverseRepository(db);
+    const oldRow = {
+      saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION - 1,
+      universeId: UNIVERSE_ID,
+      universe: {},
+    };
+    await db.table('hoopLegacyUniverses').put(oldRow);
+    await db.table('hoopLegacyCommands').put({ commandId: 'old-command', universeId: UNIVERSE_ID });
+    await db
+      .table('hoopLegacyGameFacts')
+      .put({ fixtureId: 'old-fixture', universeId: UNIVERSE_ID });
+    await db.table('hoopLegacyUniverses').put({ ...oldRow, universeId: 'another-universe' });
+
+    const controller = new HoopLegacyController({
+      repository,
+      universeId: UNIVERSE_ID,
+      loadRoster: () => Promise.resolve(roster),
+      loadProfile: () => Promise.resolve(profile),
+      simulateFixture: engineSimulation,
+    });
+
+    await controller.load();
+    const view = controller.view;
+    expect(view.phase).toBe('error');
+    if (view.phase !== 'error') throw new Error('Expected an unsupported save error');
+    expect(view.recoverable).toBe(false);
+    expect(view.message).toContain('Unsupported Hoop Legacy save');
+    expect(await db.table('hoopLegacyUniverses').get(UNIVERSE_ID)).toEqual(oldRow);
+
+    await controller.abandonRun();
+    expect(controller.view.phase).toBe('launch');
+    expect(await repository.open(UNIVERSE_ID)).toBeNull();
+    expect(await db.hoopLegacyCommands.count()).toBe(0);
+    expect(await db.hoopLegacyGameFacts.count()).toBe(0);
+    expect(await db.table('hoopLegacyUniverses').get('another-universe')).toBeDefined();
+    await controller.createUniverse();
+    expect(controller.view.phase).toBe('ready');
+    controller.dispose();
   } finally {
     db.close();
   }
@@ -169,7 +241,8 @@ test('retrying after a committed write publishes the stored result without simul
     const real = createHoopLegacyUniverseRepository(db);
     let simulations = 0;
     let failAfterCommit = true;
-    const repository: HoopLegacyUniverseRepositoryPort = {
+    const repository: HoopLegacyUniverseRepositoryPort & Pick<typeof real, 'delete'> = {
+      delete: (universeId) => real.delete(universeId),
       create: (universe) => real.create(universe),
       open: (universeId) => real.open(universeId),
       getGameFacts: (universeId, fixtureId) => real.getGameFacts(universeId, fixtureId),

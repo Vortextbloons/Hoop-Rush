@@ -86,10 +86,9 @@ function teamInputOf(
 export function buildHoopLegacyFixtureSimulationRequest(input: {
   readonly universe: HoopLegacyUniverse;
   readonly fixture: HoopLegacyScheduledFixture;
-  readonly profile: EraSimulationProfile;
 }): HoopLegacyFixtureSimulationRequest {
   const { universe, fixture } = input;
-  const profile = requireHoopLegacyModernProfile(universe, input.profile);
+  const profile = requireHoopLegacyModernProfile(universe, universe.pinnedProfile);
   const fixtureInput: HoopLegacyFixtureInput = {
     schemaVersion: 1,
     runSeed: universe.seed,

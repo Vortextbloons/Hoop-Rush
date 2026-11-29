@@ -2,6 +2,7 @@ import {
   HOOP_LEGACY_RULES_VERSION,
   HOOP_LEGACY_SEASON_FIXTURE_COUNT,
   HOOP_LEGACY_UNIVERSE_SCHEMA_VERSION,
+  eraSimulationProfileSchema,
   hoopLegacyScheduledFixtureSchema,
   hoopLegacyUniverseSchema,
   idSchema,
@@ -17,7 +18,7 @@ import {
   validateHoopLegacyLeagueSchedule,
 } from '@hoop-rush/engine';
 import { z } from 'zod';
-import { hoopLegacyLeagueFieldOf } from './game.ts';
+import { hoopLegacyLeagueFieldOf, requireHoopLegacyModernProfile } from './game.ts';
 import type { HoopLegacyRepositoryDependencies } from './ports.ts';
 
 const createHoopLegacyUniverseSchema = z
@@ -26,6 +27,7 @@ const createHoopLegacyUniverseSchema = z
     universeKind: z.enum(['standard', 'custom']),
     seed: seedSchema,
     roster: modernRosterSchema,
+    profile: eraSimulationProfileSchema,
     createdAtIso: z.iso.datetime(),
   })
   .strict();
@@ -101,9 +103,9 @@ async function snapshotOf(
 }
 
 /**
- * Creates one versioned universe. The source, seed, rules, pinned roster, and
- * full 1,230-game schedule are fixed at creation; later packaged data does not
- * change this world.
+ * Creates one versioned universe. The source, seed, rules, pinned roster,
+ * pinned simulation profile, and full 1,230-game schedule are fixed at
+ * creation; later packaged data does not change this world.
  */
 export async function createHoopLegacyUniverse(
   input: CreateHoopLegacyUniverseInput,
@@ -111,6 +113,10 @@ export async function createHoopLegacyUniverse(
 ): Promise<HoopLegacyUniverseSnapshot> {
   const parsed = createHoopLegacyUniverseSchema.parse(input);
   const roster = parsed.roster;
+  const profile = requireHoopLegacyModernProfile(
+    { seasonKey: roster.source.seasonKey },
+    parsed.profile,
+  );
   const universe = hoopLegacyUniverseSchema.parse({
     schemaVersion: HOOP_LEGACY_UNIVERSE_SCHEMA_VERSION,
     universeId: parsed.universeId,
@@ -131,6 +137,7 @@ export async function createHoopLegacyUniverse(
     revision: 0,
     nextFixtureIndex: 0,
     pinnedRoster: roster,
+    pinnedProfile: profile,
     fixtures: hoopLegacyUniverseFixtures({ seed: parsed.seed, pinnedRoster: roster }),
     createdAtIso: parsed.createdAtIso,
   });

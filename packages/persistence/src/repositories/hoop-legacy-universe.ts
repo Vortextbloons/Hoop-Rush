@@ -125,6 +125,20 @@ export class DexieHoopLegacyUniverseRepository {
     return outcome;
   }
 
+  async delete(universeId: string): Promise<void> {
+    const key = idSchema.parse(universeId);
+    const { hoopLegacyUniverses, hoopLegacyGameFacts, hoopLegacyCommands } = this.db;
+    await this.db.transaction(
+      'rw',
+      [hoopLegacyUniverses, hoopLegacyGameFacts, hoopLegacyCommands],
+      async () => {
+        await hoopLegacyGameFacts.where('universeId').equals(key).delete();
+        await hoopLegacyCommands.where('universeId').equals(key).delete();
+        await hoopLegacyUniverses.delete(key);
+      },
+    );
+  }
+
   async open(universeId: string): Promise<HoopLegacyUniverse | null> {
     const key = idSchema.parse(universeId);
     const row = await getParsedRecord(this.db.hoopLegacyUniverses, key, parseUniverseRecord);

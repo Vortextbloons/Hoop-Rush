@@ -26,6 +26,7 @@
   import FullCourtCoachingView from '#lib/features/full-court/FullCourtCoachingView.svelte';
   import FullCourtDraftView from '#lib/features/full-court/FullCourtDraftView.svelte';
   import FullCourtFinalReview from '#lib/features/full-court/FullCourtFinalReview.svelte';
+  import FullCourtPlayerScoutSheet from '#lib/features/full-court/FullCourtPlayerScoutSheet.svelte';
   import FullCourtGamecast from '#lib/features/full-court/FullCourtGamecast.svelte';
   import { presentFullCourtHistoryEntry } from '#lib/features/full-court/full-court-history-presentation.js';
   import { getPersistence } from '#lib/persistence.js';
@@ -54,12 +55,14 @@
   let confirmNewDraft = $state(false);
   let dirtyCoachingRunId = $state<string | null>(null);
   let coachingWorkspace = $state<'plan' | 'rotation' | 'situations'>('plan');
+  let rosterProfileId = $state<string | null>(null);
   let warRoomTab = $state<'all' | 'fit' | 'camp' | 'film' | 'matchups'>('all');
   function startRun(instance: FullCourtController): void {
     void instance.startDraft('standard');
   }
 
   function selectSection(value: typeof section) {
+    rosterProfileId = null;
     section = value;
     confirmNewDraft = false;
   }
@@ -106,6 +109,9 @@
   );
   const league = $derived(season?.lock.season);
   const userTeam = $derived(league?.teams.find((team) => team.teamId === league.userTeamId));
+  const rosterProfilePlayer = $derived(
+    userTeam?.roster.find((player) => player.playerId === rosterProfileId),
+  );
   const userIdentity = $derived(
     userTeam === undefined || art === null ? null : art.teamFor(userTeam.teamId),
   );
@@ -378,6 +384,9 @@
         <div hidden={section !== 'team'}>
           <FullCourtCoachingView
             roster={userTeam.roster}
+            onOpenPlayer={draft?.stage !== 'complete' || current.index === null
+              ? undefined
+              : (playerId) => (rosterProfileId = playerId)}
             scoutedRoster={draft?.reports?.some((report) => report.target.kind === 'lineup-fit')
               ? draft.picks.map((pick) => pick.player)
               : null}
@@ -400,6 +409,19 @@
               current.saveBlueprint(name, tactics, options)}
             onRemoveBlueprint={(name) => current.removeBlueprint(name)}
           />
+          {#if section === 'team' && draft?.stage === 'complete' && current.index !== null}
+            <FullCourtPlayerScoutSheet
+              {draft}
+              {art}
+              index={current.index}
+              playerId={rosterProfilePlayer?.playerId ?? null}
+              playerVersionId={rosterProfilePlayer?.playerVersionId ?? null}
+              ownRosterPlayer
+              onOpenChange={(open) => {
+                if (!open) rosterProfileId = null;
+              }}
+            />
+          {/if}
           <div class="mt-6 border-t border-line-soft pt-3">
             <p class="ui-micro mb-1">Run management</p>
             <FullCourtAbandonRun busy={current.busy} onAbandon={() => void abandonRun(current)} />

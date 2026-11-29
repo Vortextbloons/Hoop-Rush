@@ -52,6 +52,7 @@ function renderView(props: {
     tactics: FullCourtTactics,
     options?: SaveFullCourtBlueprintOptions,
   ) => Promise<FullCourtBlueprint>;
+  onOpenPlayer?: (playerId: string) => void;
   onRemoveBlueprint?: (name: string) => Promise<void>;
 }): string {
   return render(FullCourtCoachingView, {
@@ -60,6 +61,7 @@ function renderView(props: {
       defaultRotation: DEFAULT_ROTATION,
       plan: props.plan,
       busy: props.busy ?? false,
+      ...(props.onOpenPlayer === undefined ? {} : { onOpenPlayer: props.onOpenPlayer }),
       onSave: () => Promise.resolve(true),
       ...(props.readOnly === undefined ? {} : { readOnly: props.readOnly }),
       ...(props.health === undefined ? {} : { health: props.health }),
@@ -74,6 +76,18 @@ function renderView(props: {
 }
 
 describe('FullCourtCoachingView', () => {
+  test('offers player profiles in both rotation lists when the team route enables them', () => {
+    const body = renderView({
+      plan: FULL_COURT_DEFAULT_COACHING_PLAN,
+      onOpenPlayer: () => {},
+    });
+
+    expect(body.match(/aria-label="View profile for Player 1"/g)).toHaveLength(2);
+    expect(renderView({ plan: FULL_COURT_DEFAULT_COACHING_PLAN })).not.toContain(
+      'View profile for Player 1',
+    );
+  });
+
   test('shows tactics, automatic rotation, and the next-game note', () => {
     const body = renderView({ plan: FULL_COURT_DEFAULT_COACHING_PLAN });
 

@@ -40,7 +40,9 @@ imports engine, never the reverse.
 - `hoop-legacy/`: the single-universe V1 foundation route, its presentation
   contract, and the browser controller that composes the Dexie universe
   repository with the fixture worker. Opening reads only the saved universe;
-  packaged roster and profile data load on create or advance.
+  packaged roster and profile data load when creating the league. Advancing
+  derives every worker request from the pinned roster and profile stored with
+  the universe.
 - `cap-rush-multiplayer/`: Cap Rush room views, auction draft controller,
   presenter, transport, runner, and derived state.
 - `havoc/`: havoc views, presenters, runner (transport), and service

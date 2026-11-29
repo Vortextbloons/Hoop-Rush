@@ -39,6 +39,7 @@
     onCreateUniverse={() => void controller?.createUniverse()}
     onSimulate={() => void controller?.simulate()}
     onReloadUniverse={() => void controller?.load()}
+    onAbandonRun={() => void controller?.abandonRun()}
     onRetry={() => void controller?.retry()}
   />
 {:else}

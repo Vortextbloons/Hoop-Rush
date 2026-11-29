@@ -36,6 +36,15 @@ SKIN_RED_EXCESS = 26.0
 # Maximum share of the visible subject the mask may cover before it is suspect.
 MAX_MASK_FRACTION = 0.80
 MIN_MASK_FRACTION = 0.04
+# A wide neckline splits the garment into two disconnected straps, so every
+# region above this share of the largest survives and only genuine islands —
+# specks on a chin or cheek — are dropped. Keeping just the largest region left
+# half the jersey untinted on 17 of 28 published portraits.
+MIN_REGION_SHARE = 0.25
+# Regions are labelled on a coarse grid: the garment is large and the islands to
+# reject are small, so 64x64 cells answer the same question for a fraction of a
+# flood fill's cost, and the result is re-expanded before it is applied.
+REGION_GRID = 64
 
 
 class JerseyMaskError(ValueError):
@@ -72,6 +81,66 @@ def _skin_likelihood(rgb: np.ndarray) -> np.ndarray:
     return np.clip((ratio - SKIN_ONSET) / (SKIN_FULL - SKIN_ONSET), 0.0, 1.0)
 
 
+def _kept_regions(solid: np.ndarray) -> np.ndarray:
+    """Boolean grid of the connected regions worth keeping."""
+    labels = np.zeros(solid.shape, dtype=np.int32)
+    sizes = [0]
+    for start_y, start_x in zip(*np.nonzero(solid)):
+        if labels[start_y, start_x]:
+            continue
+        index = len(sizes)
+        sizes.append(0)
+        labels[start_y, start_x] = index
+        stack = [(int(start_y), int(start_x))]
+        while stack:
+            y, x = stack.pop()
+            sizes[index] += 1
+            for ny in (y - 1, y, y + 1):
+                if not 0 <= ny < solid.shape[0]:
+                    continue
+                for nx in (x - 1, x, x + 1):
+                    if 0 <= nx < solid.shape[1] and solid[ny, nx] and not labels[ny, nx]:
+                        labels[ny, nx] = index
+                        stack.append((ny, nx))
+    threshold = MIN_REGION_SHARE * max(sizes)
+    keep = np.zeros(solid.shape, dtype=bool)
+    for index, size in enumerate(sizes):
+        if index and size >= threshold:
+            keep |= labels == index
+    return keep
+
+
+def keep_fabric_regions(coverage: np.ndarray) -> np.ndarray:
+    """Zero mask islands too small to be part of the garment."""
+    rows, cols = coverage.shape
+    block = max(1, min(rows, cols) // REGION_GRID)
+    blocks_r, blocks_c = rows // block, cols // block
+    if not blocks_r or not blocks_c:  # pragma: no cover - published art is far larger
+        return coverage
+
+    # Max-pool, so a narrow strap survives downsampling instead of averaging away.
+    pooled = coverage[: blocks_r * block, : blocks_c * block]
+    pooled = pooled.reshape(blocks_r, block, blocks_c, block).max(axis=(1, 3))
+    solid = pooled > 0.5
+    if not solid.any():
+        return coverage
+
+    keep = _kept_regions(solid)
+    if keep.all():
+        return coverage
+
+    # One cell of margin, so the blocky gate can never trim the real neckline.
+    grown = keep.copy()
+    grown[1:, :] |= keep[:-1, :]
+    grown[:-1, :] |= keep[1:, :]
+    grown[:, 1:] |= keep[:, :-1]
+    grown[:, :-1] |= keep[:, 1:]
+
+    gate = np.repeat(np.repeat(grown, block, axis=0), block, axis=1)
+    gate = np.pad(gate, ((0, rows - gate.shape[0]), (0, cols - gate.shape[1])))
+    return coverage * gate
+
+
 def extract_jersey_mask(
     rgba: Image.Image,
     alpha: np.ndarray,
@@ -94,7 +163,7 @@ def extract_jersey_mask(
     # Soft coverage: original alpha * clothing region * non-skin, lightly
     # smoothed so edges do not band when team colour is applied.
     coverage = alpha * clothing.astype(np.float32) * keep
-    coverage = np.clip(coverage, 0.0, 1.0)
+    coverage = np.clip(keep_fabric_regions(coverage), 0.0, 1.0)
     return JerseyMask(coverage=coverage, chin_row=chin_row, skin_suppressed=skin_share)
 
 

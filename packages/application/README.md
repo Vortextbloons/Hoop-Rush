@@ -91,9 +91,9 @@ gathers intent, the engine owns basketball rules, adapters own I/O.
 - `CapRushMultiplayerSession` + ports: the shared auction draft, league season,
   and playoff coordination (`src/cap-rush-multiplayer/`).
 - Hoop Legacy foundation commands (`src/hoop-legacy/`): typed create, open, and
-  advance; the pinned modern universe and 1,230-game schedule; modern roster to
-  engine-input conversion; and the compact fixture worker port. The Dexie
-  repository and the browser worker are injected from web.
+  advance; the pinned modern universe and 1,230-game schedule; modern roster and
+  simulation-profile to engine-input conversion; and the compact fixture worker
+  port. The Dexie repository and the browser worker are injected from web.
 
 ## History
 

@@ -1,7 +1,6 @@
 import {
   HOOP_LEGACY_SEASON_FIXTURE_COUNT,
   commandIdSchema,
-  eraSimulationProfileSchema,
   hoopLegacyFixtureCommitInputSchema,
   idSchema,
   type HoopLegacyFixtureCommitReceipt,
@@ -18,7 +17,6 @@ const advanceHoopLegacyFixtureSchema = z
     /** Revision of the committed checkpoint the command was issued against. */
     expectedRevision: z.number().int().min(0).max(HOOP_LEGACY_SEASON_FIXTURE_COUNT),
     commandId: commandIdSchema,
-    profile: eraSimulationProfileSchema,
   })
   .strict();
 export type AdvanceHoopLegacyFixtureInput = z.input<typeof advanceHoopLegacyFixtureSchema>;
@@ -100,7 +98,6 @@ export async function advanceHoopLegacyFixture(
   const request = buildHoopLegacyFixtureSimulationRequest({
     universe,
     fixture,
-    profile: parsed.profile,
   });
   const facts = await dependencies.simulateFixture(request);
   assertHoopLegacyGameFacts(facts, request);

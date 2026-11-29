@@ -18,6 +18,7 @@ from .production.benchmark import run_benchmark
 from .production.cleanup import cleanup
 from .production.planner import Planner
 from .production.preview import ensure_server
+from .production.remask import remask_library
 from .production.repository import ProductionRepository
 from .production.runner import ProductionRunner
 from .reports.contact_sheet import render_contact_sheet
@@ -203,6 +204,14 @@ def _cmd_gallery(args) -> int:
     return 0
 
 
+def _cmd_remask(args) -> int:
+    """Rebuild published jersey masks without regenerating the portraits."""
+    settings, database, repository, _taxonomy = _context(args)
+    result = remask_library(database, repository, settings)
+    _print(result.as_dict())
+    return 0 if not result.skipped else 1
+
+
 def _cmd_sheet(args) -> int:
     settings, database, repository, _taxonomy = _context(args)
     output = Path(args.output) if args.output else settings.reports_dir / "contact-sheet.png"
@@ -343,6 +352,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     validate = subparsers.add_parser("validate", help="validate published assets")
     validate.set_defaults(func=_cmd_validate)
+
+    remask = subparsers.add_parser(
+        "remask", help="rebuild published jersey masks from the published portraits"
+    )
+    remask.set_defaults(func=_cmd_remask)
 
     sheet = subparsers.add_parser("sheet", help="render a contact sheet for review")
     sheet.add_argument("--output")

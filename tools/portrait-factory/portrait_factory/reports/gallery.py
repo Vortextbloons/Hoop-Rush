@@ -15,24 +15,11 @@ from pathlib import Path
 
 from PIL import Image
 
+from ..imaging.recolour import recolour
 from ..production import assets
 from ..production.repository import ProductionRepository
 from ..settings import FactorySettings
 from ..store import Database
-
-# Darkest a fabric shadow may become, as a fraction of full team colour.
-# Measured: raw jersey shadows reach luminance 27-47 of 255, and multiplying the
-# team colour by that produced solid black blobs on collars.
-SHADOW_FLOOR = 0.55
-# Collar and armhole trim is dark and neutral, measured at RGB(33,34,27) with
-# chroma 0.02 against fabric's 0.05-0.14. Trim keeps its original colour.
-TRIM_MAX_LUMINANCE = 0.34
-TRIM_MAX_CHROMA = 0.20
-# Mask coverage ramp. Below the low mark is background or skin, above the high
-# mark is confidently fabric. Smoothstep between them keeps the neckline edge
-# smooth; a hard threshold produced a visible staircase.
-MASK_SOFT_LO = 0.45
-MASK_SOFT_HI = 0.80
 
 # Representative franchise colour pairs (primary, secondary).
 TEAMS: tuple[tuple[str, tuple[int, int, int] | None], ...] = (
@@ -53,109 +40,6 @@ def _data_uri(image: Image.Image, fmt: str = "PNG") -> str:
     encoded = base64.b64encode(buffer.getvalue()).decode("ascii")
     mime = "image/png" if fmt == "PNG" else "image/webp"
     return f"data:{mime};base64,{encoded}"
-
-
-def _keep_main_region(weight: np.ndarray) -> np.ndarray:
-    """Zero out mask islands not connected to the largest fabric region.
-
-    A stray speck of mask on a chin or cheek picks up team colour and reads as a
-    coloured dot on skin. The jersey is one connected region, so anything not
-    reachable from the largest component is a false positive and is dropped.
-    """
-    import numpy as np
-
-    solid = weight > 0.5
-    if not solid.any():
-        return weight
-
-    labels = np.zeros(solid.shape, dtype=np.int32)
-    current = 0
-    for start_y, start_x in zip(*np.nonzero(solid)):
-        if labels[start_y, start_x] != 0:
-            continue
-        current += 1
-        stack = [(int(start_y), int(start_x))]
-        labels[start_y, start_x] = current
-        while stack:
-            y, x = stack.pop()
-            for dy in (-1, 0, 1):
-                for dx in (-1, 0, 1):
-                    ny, nx = y + dy, x + dx
-                    if 0 <= ny < solid.shape[0] and 0 <= nx < solid.shape[1]:
-                        if solid[ny, nx] and labels[ny, nx] == 0:
-                            labels[ny, nx] = current
-                            stack.append((ny, nx))
-    if current <= 1:
-        return weight
-    sizes = np.bincount(labels.ravel())
-    sizes[0] = 0
-    largest = int(sizes.argmax())
-    return np.where(labels == largest, weight, 0.0)
-
-
-def _recolour(portrait: Image.Image, mask: Image.Image, colour: tuple[int, int, int]) -> Image.Image:
-    """Apply team colour through the mask, preserving fabric shading and trim.
-
-    Three corrections, each from a measured failure on published output:
-
-    1. The mask edge is thresholded, not feathered. A sleeveless jersey exposes
-       bare skin between the straps, so a soft blend tinted necks across every
-       franchise colour.
-
-    2. Shading is normalised to the jersey's own range and floored, because
-       fabric shadows reach luminance 27-47 and a straight multiply kept them
-       near-black.
-
-    3. Neutral dark pixels are *trim*, not fabric, and keep their original
-       colour. Collar and armhole trim measured at RGB(33,34,27) — dark with no
-       chroma. Recolouring it turned collars solid team colour, which is the
-       "green bleeding onto the neck" artifact. Real trim is deliberately not
-       tinted: it would be wrong to paint a black collar purple.
-    """
-    import numpy as np
-
-    pixels = np.asarray(portrait.convert("RGBA"), dtype=np.float32)
-    coverage = np.asarray(mask.convert("L"), dtype=np.float32) / 255.0
-    rgb = pixels[..., :3]
-    if not (coverage > 0.5).any():
-        return portrait
-
-    # Sharpen rather than binarise. A hard threshold gave a visible staircase on
-    # the neckline; a steep ramp keeps fabric coverage smooth while still
-    # excluding skin that the mask only partially covers.
-    weight = np.clip((coverage - MASK_SOFT_LO) / (MASK_SOFT_HI - MASK_SOFT_LO), 0.0, 1.0)
-    weight = weight * weight * (3.0 - 2.0 * weight)
-    weight = _keep_main_region(weight)
-
-    luminance = (0.299 * rgb[..., 0] + 0.587 * rgb[..., 1] + 0.114 * rgb[..., 2]) / 255.0
-    base = np.array(colour, dtype=np.float32) / 255.0
-
-    # Trim: dark and near-neutral. Chroma is the discriminator, since shadowed
-    # white fabric stays slightly cool while printed black trim is neutral.
-    maximum = rgb.max(axis=2) / 255.0
-    minimum = rgb.min(axis=2) / 255.0
-    chroma = np.where(maximum > 0, (maximum - minimum) / np.maximum(maximum, 1e-6), 0.0)
-    trim = ((luminance < TRIM_MAX_LUMINANCE) & (chroma < TRIM_MAX_CHROMA)).astype(np.float32)
-    fabric = weight * (1.0 - trim)
-
-    region = fabric > 0.5
-    if not region.any():
-        return portrait
-
-    low = float(np.percentile(luminance[region], 3))
-    high = float(np.percentile(luminance[region], 97))
-    span = max(0.08, high - low)
-    normalised = np.clip((luminance - low) / span, 0.0, 1.0)
-    shade = SHADOW_FLOOR + (1.0 - SHADOW_FLOOR) * normalised
-
-    tinted = np.clip(base[None, None, :] * shade[..., None], 0.0, 1.0) * 255.0
-
-    detail = np.clip((luminance - 0.5) * 0.22, -0.06, 0.06)[..., None]
-    tinted = np.clip(tinted * (1.0 + detail), 0.0, 255.0)
-
-    blended = rgb * (1 - fabric[..., None]) + tinted * fabric[..., None]
-    combined = np.concatenate([blended, pixels[..., 3:]], axis=2)
-    return Image.fromarray(np.clip(combined, 0, 255).astype(np.uint8), "RGBA")
 
 
 def build_gallery(
@@ -183,7 +67,7 @@ def build_gallery(
         appearance = json.loads(str(row["appearance_json"]))
         variants = []
         for name, colour in TEAMS:
-            image = portrait if colour is None else _recolour(portrait, mask, colour)
+            image = portrait if colour is None else recolour(portrait, mask, colour)
             variants.append({"team": name, "src": _data_uri(image.resize((192, 192), Image.LANCZOS))})
 
         entries.append(

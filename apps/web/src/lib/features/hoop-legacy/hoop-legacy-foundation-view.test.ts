@@ -37,6 +37,7 @@ function renderState(state: HoopLegacyViewState): string {
       onCreateUniverse: () => undefined,
       onSimulate: () => undefined,
       onReloadUniverse: () => undefined,
+      onAbandonRun: () => undefined,
       onRetry: () => undefined,
     },
   }).body;
@@ -174,7 +175,7 @@ describe('HoopLegacyFoundationView', () => {
     expect(body).not.toContain('Simulate game');
   });
 
-  test('unrecoverable error keeps the reload route without a retry action', () => {
+  test('unrecoverable error offers reload and abandon actions', () => {
     const body = renderState({
       phase: 'error',
       message: 'This universe was saved with an unsupported ruleset.',
@@ -184,6 +185,7 @@ describe('HoopLegacyFoundationView', () => {
     expect(body).toContain('This universe was saved with an unsupported ruleset.');
     expect(body).not.toContain('Try again');
     expect(body).toContain('Reload saved universe');
+    expect(body).toContain('Abandon run');
   });
 
   test('derives final labels and winners from the input score', () => {

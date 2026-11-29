@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ArrowRight, Play, RefreshCw, RotateCcw } from '@lucide/svelte';
   import SimulationProgress from '#lib/components/screens/SimulationProgress.svelte';
+  import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
@@ -19,25 +20,28 @@
   } from './hoop-legacy-view.js';
 
   let {
-    state,
+    state: screen,
     onCreateUniverse,
     onSimulate,
     onReloadUniverse,
     onRetry,
+    onAbandonRun,
   }: HoopLegacyFoundationViewProps = $props();
 
+  let confirmAbandon = $state(false);
+
   const universe = $derived(
-    state.phase === 'ready' || state.phase === 'simulating' || state.phase === 'saved'
-      ? state.universe
+    screen.phase === 'ready' || screen.phase === 'simulating' || screen.phase === 'saved'
+      ? screen.universe
       : null,
   );
   const fixture = $derived(
-    state.phase === 'ready' || state.phase === 'simulating' || state.phase === 'saved'
-      ? state.fixture
+    screen.phase === 'ready' || screen.phase === 'simulating' || screen.phase === 'saved'
+      ? screen.fixture
       : null,
   );
-  const score = $derived(state.phase === 'saved' ? state.score : null);
-  const progress = $derived(state.phase === 'simulating' ? state.progress : null);
+  const score = $derived(screen.phase === 'saved' ? screen.score : null);
+  const progress = $derived(screen.phase === 'simulating' ? screen.progress : null);
   const winner = $derived(score === null ? null : hoopLegacyWinner(score));
   const finalLabel = $derived(score === null ? null : hoopLegacyFinalLabel(score));
   const resultCopy = $derived.by(() => {
@@ -52,13 +56,13 @@
     return `${winningTeam.label} win, ${String(winningScore)}–${String(losingScore)}.`;
   });
   const saveNote = $derived(
-    state.phase === 'saved'
+    screen.phase === 'saved'
       ? 'This result and the league state are saved on this device.'
       : 'The result saves on this device when the game finishes.',
   );
 
   const copy = $derived.by(() => {
-    switch (state.phase) {
+    switch (screen.phase) {
       case 'launch':
         return {
           title: 'Start your universe',
@@ -152,7 +156,7 @@
 
 {#snippet fixtureActions()}
   <div class="hl-actions">
-    {#if state.phase === 'ready'}
+    {#if screen.phase === 'ready'}
       <Button tone="primary" onclick={() => run(onSimulate)}>
         <Play size={16} aria-hidden="true" />
         Simulate game
@@ -161,13 +165,13 @@
         <RefreshCw size={15} aria-hidden="true" />
         Reload saved universe
       </Button>
-    {:else if state.phase === 'simulating'}
+    {:else if screen.phase === 'simulating'}
       <Button tone="primary" loading>
         <Play size={16} aria-hidden="true" />
         Simulating game…
       </Button>
-    {:else if state.phase === 'saved'}
-      {#if state.nextFixture !== null}
+    {:else if screen.phase === 'saved'}
+      {#if screen.nextFixture !== null}
         <Button tone="primary" onclick={() => run(onSimulate)}>
           <Play size={16} aria-hidden="true" />
           Simulate next game
@@ -184,10 +188,10 @@
       {/if}
     {/if}
   </div>
-  {#if state.phase === 'saved' && state.nextFixture !== null}
+  {#if screen.phase === 'saved' && screen.nextFixture !== null}
     <p class="hl-next">
-      Up next: {state.nextFixture.away.label} at {state.nextFixture.home.label} · {state.nextFixture
-        .label}
+      Up next: {screen.nextFixture.away.label} at {screen.nextFixture.home.label} · {screen
+        .nextFixture.label}
     </p>
   {/if}
 {/snippet}
@@ -197,7 +201,7 @@
     as="section"
     padding="lg"
     class="hl-fixture"
-    data-phase={state.phase}
+    data-phase={screen.phase}
     aria-label={score === null ? 'Scheduled fixture' : 'Saved result'}
   >
     <div class="hl-fixture-head">
@@ -215,7 +219,7 @@
 
     {#if score !== null && resultCopy !== null}
       <p class="hl-result" role="status">{resultCopy}</p>
-    {:else if state.phase === 'simulating'}
+    {:else if screen.phase === 'simulating'}
       <div class="hl-simulating">
         <p class="hl-status" role="status">
           Simulating {view.away.label} at {view.home.label}…
@@ -227,7 +231,7 @@
     {/if}
 
     {@render fixtureActions()}
-    {#if state.phase === 'ready' || state.phase === 'saved'}
+    {#if screen.phase === 'ready' || screen.phase === 'saved'}
       <p class="hl-save-note">{saveNote}</p>
     {/if}
   </Panel>
@@ -266,15 +270,15 @@
       {#snippet actions()}
         {#if universe !== null}
           <Badge
-            tone={state.phase === 'saved'
+            tone={screen.phase === 'saved'
               ? 'positive'
-              : state.phase === 'simulating'
+              : screen.phase === 'simulating'
                 ? 'accent'
                 : 'primary'}
           >
-            {state.phase === 'saved'
+            {screen.phase === 'saved'
               ? 'Saved locally'
-              : state.phase === 'simulating'
+              : screen.phase === 'simulating'
                 ? 'Simulating'
                 : 'Local universe'}
           </Badge>
@@ -283,21 +287,36 @@
     </PageHeader>
 
     <div class="hl-stack">
-      {#if state.phase === 'launch'}
+      {#if screen.phase === 'launch'}
         {@render launchPanel()}
-      {:else if state.phase === 'loading'}
+      {:else if screen.phase === 'loading'}
         <Panel as="section" padding="lg" class="hl-loading" aria-label="Opening universe">
           <LoadingState
             variant="skeleton"
             title="Opening your universe"
-            message={state.message ?? 'Loading the 30-team league and its saved schedule.'}
+            message={screen.message ?? 'Loading the 30-team league and its saved schedule.'}
             lines={4}
           />
         </Panel>
-      {:else if state.phase === 'error'}
-        <EmptyState kind="error" title="Universe unavailable" message={state.message}>
+      {:else if screen.phase === 'error' && confirmAbandon && onAbandonRun}
+        <Alert tone="warning" title="Abandon this run?">
+          This permanently deletes your saved Hoop Legacy universe and all its progress from this
+          device.
           {#snippet actions()}
-            {#if state.recoverable}
+            <Button tone="secondary" onclick={() => (confirmAbandon = false)}>Keep run</Button>
+            <Button
+              tone="danger"
+              onclick={() => {
+                confirmAbandon = false;
+                run(onAbandonRun);
+              }}>Abandon run</Button
+            >
+          {/snippet}
+        </Alert>
+      {:else if screen.phase === 'error'}
+        <EmptyState kind="error" title="Universe unavailable" message={screen.message}>
+          {#snippet actions()}
+            {#if screen.recoverable}
               <Button tone="primary" onclick={() => run(onRetry)}>
                 <RotateCcw size={15} aria-hidden="true" />
                 Try again
@@ -307,6 +326,9 @@
               <RefreshCw size={15} aria-hidden="true" />
               Reload saved universe
             </Button>
+            {#if onAbandonRun}
+              <Button tone="danger" onclick={() => (confirmAbandon = true)}>Abandon run</Button>
+            {/if}
           {/snippet}
         </EmptyState>
       {:else if universe !== null && fixture !== null}
