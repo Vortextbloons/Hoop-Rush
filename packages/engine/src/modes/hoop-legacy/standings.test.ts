@@ -108,10 +108,11 @@ describe('Hoop Legacy standings', () => {
     const standings = hoopLegacyStandings(FIELD, games);
     const celtics = standings.east.find((row) => row.teamId === 'celtics');
     const nets = standings.east.find((row) => row.teamId === 'nets');
+    if (celtics === undefined || nets === undefined) throw new Error('Missing tied team');
 
     expect(celtics).toMatchObject({ wins: 1, losses: 1, pointDifferential: 10, qualified: true });
     expect(nets).toMatchObject({ wins: 1, losses: 1, pointDifferential: -10, qualified: true });
-    expect(standings.east.indexOf(celtics!)).toBeLessThan(standings.east.indexOf(nets!));
+    expect(standings.east.indexOf(celtics)).toBeLessThan(standings.east.indexOf(nets));
     expect(standings.west).toHaveLength(15);
     expect(standings.east).toHaveLength(15);
     expect(standings.qualifiedTeamIds).toHaveLength(16);

@@ -1,7 +1,6 @@
 import {
   CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS,
   CAP_RUSH_CONFERENCE_SIZE,
-  hoopLegacyGameFactsSchema,
   type CapRushConference,
   type CapRushDivision,
   type HoopLegacyGameFacts,
@@ -61,7 +60,7 @@ export function hoopLegacyStandings(
   );
   const seenGames = new Set<string>();
   for (const raw of rawGames) {
-    const game = assertHoopLegacyGameFactsAccounted(hoopLegacyGameFactsSchema.parse(raw));
+    const game = assertHoopLegacyGameFactsAccounted(raw);
     if (seenGames.has(game.fixtureId)) {
       throw new Error(`Hoop Legacy standings: duplicate fixture ${game.fixtureId}`);
     }

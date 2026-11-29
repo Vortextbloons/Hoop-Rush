@@ -486,7 +486,13 @@ export function run(dataDir = PUBLIC_DATA): void {
     ];
   } else if (previous?.modernRoster !== undefined) {
     manifest.modernRoster = previous.modernRoster;
-    manifest.startingRosters = previous.startingRosters;
+    const previousModernStarting = previous.startingRosters?.find(
+      (entry) => entry.eraId === '2020s',
+    );
+    manifest.startingRosters =
+      previousModernStarting === undefined
+        ? startingRosterEntries
+        : [...startingRosterEntries, previousModernStarting];
   }
   const healthProfilesPath = join(dataDir, FULL_COURT_HEALTH_PROFILES_ASSET);
   if (fileExists(healthProfilesPath)) {

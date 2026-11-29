@@ -26,7 +26,11 @@ import { positionOverrideFor } from '../positions/overrides.ts';
 import { deriveContract } from '../ratings/contracts.ts';
 import { getEra } from '../ratings/era.ts';
 import { loadRatingsModelArtifact } from '../ratings/artifact.ts';
-import { loadTeamRecords, observedTeamRecord } from '../ratings/overall-evidence.ts';
+import {
+  loadOverallEvidence,
+  loadTeamRecords,
+  observedTeamRecord,
+} from '../ratings/overall-evidence.ts';
 import { derivePlayerRecord } from '../ratings/v2.ts';
 import { loadThreePointReconstructionArtifact } from '../reconstruction/artifact.ts';
 import { buildModernRoster } from '../modern-roster/artifact.ts';
@@ -252,11 +256,13 @@ function supplementalRawRows(
   const artifact = loadRatingsModelArtifact();
   const reconstruction = loadThreePointReconstructionArtifact();
   const teamRecords = loadTeamRecords(seasonKey);
+  const overallEvidence = loadOverallEvidence(seasonKey, artifact.schemaVersion === 4);
   const rows: Record<string, unknown>[] = [];
   const sources: SupplementalSource[] = [];
   for (const candidate of selected) {
     const identity = candidate.identity.row;
     const positions = normalizedPositions(identity);
+    const evidence = overallEvidence.get(candidate.playerExternalId);
     const derived = derivePlayerRecord({
       season: seasonKey,
       playerId: `p-${candidate.playerExternalId}`,
@@ -264,7 +270,7 @@ function supplementalRawRows(
       heightInches: identity.heightInches ?? null,
       weightLbs: identity.weightLbs ?? null,
       age: candidate.age,
-      stats: candidate.stats,
+      stats: evidence === undefined ? candidate.stats : { ...candidate.stats, ...evidence },
       era: getEra(seasonKey),
       artifact,
       threePointReconstruction: reconstruction,

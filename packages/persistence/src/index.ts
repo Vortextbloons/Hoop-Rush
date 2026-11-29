@@ -49,5 +49,8 @@ export * from './schemas/hoop-legacy-record.ts';
 export {
   DexieHoopLegacyUniverseRepository,
   createHoopLegacyUniverseRepository,
+  type HoopLegacyCareerCommandLookup,
   type HoopLegacyFixtureCommitResult,
+  type HoopLegacyStartCareerCommitResult,
+  type HoopLegacyUndraftedSigningCommitResult,
 } from './repositories/hoop-legacy-universe.ts';

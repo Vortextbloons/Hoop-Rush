@@ -150,6 +150,34 @@ class RunnerTests(FactoryTestCase):
         leftover = list(self.settings.raw_dir.glob("candidate_*.png"))
         self.assertEqual(leftover, [])
 
+    def test_a_large_limit_still_claims_one_generation_batch_at_a_time(self) -> None:
+        # Passing --limit straight through claimed the whole run as one batch,
+        # which rendered sequentially while holding every image in memory.
+        class RecordingBackend(FakeBackend):
+            def __init__(self) -> None:
+                self.batch_sizes: list[int] = []
+
+            def generate_batch(self, requests):
+                self.batch_sizes.append(len(requests))
+                return super().generate_batch(requests)
+
+        settings = replace(
+            self.settings,
+            runner=replace(self.settings.runner, generation_batch=3),
+        )
+        Planner(self.database, self.repository, self.taxonomy, settings).plan()
+        backend = RecordingBackend()
+        ProductionRunner(
+            database=self.database,
+            repository=self.repository,
+            taxonomy=self.taxonomy,
+            settings=settings,
+            backend=backend,
+        ).run(limit=12)
+
+        self.assertTrue(backend.batch_sizes)
+        self.assertLessEqual(max(backend.batch_sizes), 3)
+
     def test_rejections_record_a_reason(self) -> None:
         Planner(self.database, self.repository, self.taxonomy, self.settings).plan()
         stats = self._runner().run(limit=8)

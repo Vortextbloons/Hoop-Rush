@@ -937,10 +937,11 @@ function generatedProspectBuild(rng: Rng): { build: HoopLegacyBuildInput } {
   }
   const first = rng.pick(PROSPECT_FIRST_NAMES);
   const last = rng.pick(PROSPECT_LAST_NAMES);
-  const suffix = rng.nextInt(0, 9);
+  const suffix = rng.nextInt(0, 3);
+  const suffixText = suffix === 0 ? '' : suffix === 1 ? ' Jr.' : suffix === 2 ? ' II' : ' III';
   return {
     build: {
-      displayName: `${first} ${last}${suffix === 0 ? '' : ` ${String.fromCharCode(73 + suffix)}`}`,
+      displayName: `${first} ${last}${suffixText}`,
       age,
       positions: [position],
       heightInches,

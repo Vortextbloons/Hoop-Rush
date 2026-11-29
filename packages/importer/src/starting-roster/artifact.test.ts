@@ -66,6 +66,13 @@ it('labels the 1990s supplemental franchise and keeps its real source teams', ()
   );
 });
 
+it('rejects a season that is not the pinned snapshot for the era', () => {
+  const source = sourceOf('2009-10');
+  expect(() =>
+    buildStartingRoster(source.raw, '2009-10', contentHashSchema.parse(source.hash), '2010s'),
+  ).toThrow('is not the packaged season for era');
+});
+
 it('uses the historical club names for observed franchises', () => {
   const twoThousands = build('2000s', '2009-10');
   expect(

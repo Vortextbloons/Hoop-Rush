@@ -1,6 +1,6 @@
 import type { Position, SimulationRatings, SimulationTendencies } from '@hoop-rush/data-contracts';
 import type { Archetype } from '../../domain/archetypes.ts';
-import { clamp } from '../../domain/math.ts';
+import { clamp, compareStrings } from '../../domain/math.ts';
 import { createRng } from '../../sim/rng.ts';
 import type { HoopLegacyProspect } from './prospect.ts';
 
@@ -169,10 +169,12 @@ export function estimateHoopLegacyDraftRange(
   const jitter = rng.nextInt(-2, 2);
   const classProspects = options.classProspects;
   if (classProspects !== undefined && classProspects.length > 1) {
-    const ranked = [...classProspects].sort((left, right) => {
-      const score = consensusScore(right) - consensusScore(left);
-      return score !== 0 ? score : left.prospectId < right.prospectId ? -1 : 1;
-    });
+    const ranked = classProspects
+      .map((entry) => ({ prospectId: entry.prospectId, score: consensusScore(entry) }))
+      .sort((left, right) => {
+        const score = right.score - left.score;
+        return score !== 0 ? score : compareStrings(left.prospectId, right.prospectId);
+      });
     const rank = ranked.findIndex((entry) => entry.prospectId === prospect.prospectId) + 1;
     if (rank > 0) {
       const lowPick = Math.round(clamp(rank - 2 + jitter, 1, pickCount));

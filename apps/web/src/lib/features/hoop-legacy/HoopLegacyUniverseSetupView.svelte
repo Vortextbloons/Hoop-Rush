@@ -110,6 +110,7 @@
               {#if option.teams.length > 0}
                 <span
                   class="hl-era-teams"
+                  role="group"
                   aria-label={`Featured teams: ${option.teams.map((team) => team.label).join(', ')}`}
                 >
                   {#each option.teams as team (team.franchiseId)}
@@ -226,7 +227,7 @@
 
       <div class="hl-setup-buttons">
         {#if onBack}
-          <Button tone="ghost" disabled={busy} onclick={() => run(onBack)}>Back</Button>
+          <Button tone="secondary" disabled={busy} onclick={() => run(onBack)}>Back</Button>
         {/if}
         <Button
           tone="primary"

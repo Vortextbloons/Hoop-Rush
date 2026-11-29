@@ -1,8 +1,10 @@
 import {
   CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS,
   CAP_RUSH_CONFERENCE_SIZE,
+  HOOP_LEGACY_SEASON_FIXTURE_COUNT,
   NBA_PLAYOFF_ROUNDS,
   NBA_PLAYOFF_SERIES_WINS,
+  NBA_REGULAR_SEASON_GAMES_PER_TEAM,
   capRushSeriesWinner,
   havocInstanceSeed,
   type HoopLegacyGameFacts,
@@ -16,11 +18,13 @@ import {
   type PlayoffGamePlan,
   type PlayoffSeriesLike,
 } from '../../league/playoffs.ts';
+import type { LeagueFieldTeam } from '../../league/schedule.ts';
+import { assertHoopLegacyPlayoffGameFactAccounted } from './results.ts';
 import {
-  assertHoopLegacyGameFactsAccounted,
-  assertHoopLegacyPlayoffGameFactAccounted,
-} from './results.ts';
-import type { HoopLegacyStandings, HoopLegacyStandingsRow } from './standings.ts';
+  hoopLegacyStandings,
+  type HoopLegacyStandings,
+  type HoopLegacyStandingsRow,
+} from './standings.ts';
 
 export const HOOP_LEGACY_PLAYOFF_GAME_SEED_PURPOSE = 'hoop-legacy-playoff-game-v1';
 
@@ -55,6 +59,7 @@ export type HoopLegacyPostseasonUserOutcome =
   | { readonly status: 'champion'; readonly round: typeof NBA_PLAYOFF_ROUNDS };
 
 export interface HoopLegacyPostseason {
+  readonly standings: HoopLegacyStandings;
   readonly series: readonly HoopLegacyPlayoffSeries[];
   readonly nextFixture: HoopLegacyPlayoffFixture | null;
   readonly championTeamId: string | null;
@@ -151,12 +156,11 @@ function headToHeadWins(
   let leftWins = 0;
   let rightWins = 0;
   for (const raw of games) {
-    const game = raw;
     const pair =
-      (game.homeFranchiseId === leftTeamId && game.awayFranchiseId === rightTeamId) ||
-      (game.homeFranchiseId === rightTeamId && game.awayFranchiseId === leftTeamId);
+      (raw.homeFranchiseId === leftTeamId && raw.awayFranchiseId === rightTeamId) ||
+      (raw.homeFranchiseId === rightTeamId && raw.awayFranchiseId === leftTeamId);
     if (!pair) continue;
-    if (game.winnerFranchiseId === leftTeamId) leftWins += 1;
+    if (raw.winnerFranchiseId === leftTeamId) leftWins += 1;
     else rightWins += 1;
   }
   return [leftWins, rightWins];
@@ -237,13 +241,50 @@ function attachGames(
  * from regular-season standings plus settled playoff game facts.
  */
 export function deriveHoopLegacyPostseason(input: {
-  readonly standings: HoopLegacyStandings;
+  readonly field: readonly LeagueFieldTeam[];
   readonly regularSeasonGames: readonly HoopLegacyGameFacts[];
   readonly playoffGames: readonly HoopLegacyPlayoffGameFact[];
   readonly runSeed: Seed;
   readonly userTeamId?: string;
 }): HoopLegacyPostseason {
-  for (const rows of [input.standings.west, input.standings.east]) {
+  if (input.regularSeasonGames.length !== HOOP_LEGACY_SEASON_FIXTURE_COUNT) {
+    throw new Error('Hoop Legacy playoffs require a complete regular season');
+  }
+  const standings = hoopLegacyStandings(input.field, input.regularSeasonGames);
+  const scheduleOrders = new Set<number>();
+  const appearances = new Map(input.field.map((team) => [team.teamId, 0]));
+  let seasonKey = input.regularSeasonGames[0]?.seasonKey;
+  for (const game of input.regularSeasonGames) {
+    if (scheduleOrders.has(game.scheduleOrder)) {
+      throw new Error(
+        `Hoop Legacy playoffs: duplicate regular-season schedule order ${String(game.scheduleOrder)}`,
+      );
+    }
+    scheduleOrders.add(game.scheduleOrder);
+    if (seasonKey !== game.seasonKey) {
+      throw new Error('Hoop Legacy playoffs: regular-season facts span multiple seasons');
+    }
+    for (const teamId of [game.homeFranchiseId, game.awayFranchiseId]) {
+      const gamesPlayed = appearances.get(teamId);
+      if (gamesPlayed === undefined) {
+        throw new Error(
+          `Hoop Legacy playoffs: regular-season game references unknown franchise ${teamId}`,
+        );
+      }
+      appearances.set(teamId, gamesPlayed + 1);
+    }
+  }
+  for (const [teamId, gamesPlayed] of appearances) {
+    if (gamesPlayed !== NBA_REGULAR_SEASON_GAMES_PER_TEAM) {
+      throw new Error(
+        `Hoop Legacy playoffs: ${teamId} has ${String(gamesPlayed)} regular-season games`,
+      );
+    }
+  }
+  if (scheduleOrders.size !== HOOP_LEGACY_SEASON_FIXTURE_COUNT) {
+    throw new Error('Hoop Legacy playoffs: regular-season schedule is incomplete');
+  }
+  for (const rows of [standings.west, standings.east]) {
     if (
       rows.length !== CAP_RUSH_CONFERENCE_SIZE ||
       rows.some((row, index) => row.seed !== index + 1)
@@ -258,36 +299,32 @@ export function deriveHoopLegacyPostseason(input: {
       );
     }
   }
-  const expectedQualifiedIds = [...input.standings.west, ...input.standings.east]
+  const expectedQualifiedIds = [...standings.west, ...standings.east]
     .filter((row) => row.qualified)
     .map((row) => row.teamId);
   if (
-    input.standings.qualifiedTeamIds.length !== expectedQualifiedIds.length ||
-    input.standings.qualifiedTeamIds.some((teamId, index) => teamId !== expectedQualifiedIds[index])
+    standings.qualifiedTeamIds.length !== expectedQualifiedIds.length ||
+    standings.qualifiedTeamIds.some((teamId, index) => teamId !== expectedQualifiedIds[index])
   ) {
     throw new Error('Hoop Legacy playoffs: qualified team ids do not match standings');
   }
-  const rows = rowsOf(input.standings);
-  const qualified = new Set(input.standings.qualifiedTeamIds);
+  const rows = rowsOf(standings);
+  const qualified = new Set(standings.qualifiedTeamIds);
   if (qualified.size !== CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS * 2) {
     throw new Error('Hoop Legacy playoffs: standings must directly qualify 16 teams');
   }
   if (rows.size !== CAP_RUSH_CONFERENCE_SIZE * 2) {
     throw new Error('Hoop Legacy playoffs: standings contain duplicate teams');
   }
-  const regularSeasonGames = input.regularSeasonGames.map(assertHoopLegacyGameFactsAccounted);
-  const regularIds = new Set<string>();
-  for (const game of regularSeasonGames) {
-    if (regularIds.has(game.fixtureId)) {
-      throw new Error(`Hoop Legacy playoffs: duplicate regular-season game ${game.fixtureId}`);
-    }
-    regularIds.add(game.fixtureId);
-  }
   const rawByRoundAndSlot = new Map<string, HoopLegacyPlayoffGameFact[]>();
   const seenGameIds = new Set<string>();
   const seenOrdinals = new Set<string>();
   for (const raw of input.playoffGames) {
     const game = checkedGame(raw);
+    if (seasonKey === undefined) seasonKey = game.seasonKey;
+    else if (seasonKey !== game.seasonKey) {
+      throw new Error('Hoop Legacy playoffs: playoff facts do not match the regular season');
+    }
     if (seenGameIds.has(game.gameId)) {
       throw new Error(`Hoop Legacy playoffs: duplicate game ${game.gameId}`);
     }
@@ -304,7 +341,7 @@ export function deriveHoopLegacyPostseason(input: {
   }
 
   let current = openingSeries(
-    [input.standings.west, input.standings.east],
+    [standings.west, standings.east],
     (slot, high, low) => seriesOf(1, slot, high, low),
     'Hoop Legacy playoffs: missing direct-qualification seed',
   );
@@ -334,7 +371,7 @@ export function deriveHoopLegacyPostseason(input: {
       round: activeRound,
       previous: roundSeries,
       rows,
-      regularSeasonGames,
+      regularSeasonGames: input.regularSeasonGames,
     });
   }
 
@@ -397,5 +434,5 @@ export function deriveHoopLegacyPostseason(input: {
           : { status: 'pending', round: null };
     }
   }
-  return { series: allSeries, nextFixture, championTeamId, userOutcome };
+  return { standings, series: allSeries, nextFixture, championTeamId, userOutcome };
 }

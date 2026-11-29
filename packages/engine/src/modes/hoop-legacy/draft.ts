@@ -105,6 +105,7 @@ export interface HoopLegacyDraftFacts {
     readonly franchiseId: string;
     readonly prospectId: PlayerId;
     readonly contractKind: HoopLegacyUndraftedContractKind;
+    readonly teamFit: number;
   }[];
   readonly signedFranchiseId: string | null;
   readonly signedContractKind: HoopLegacyUndraftedContractKind | null;
@@ -416,6 +417,7 @@ export function hoopLegacyDraftFactsFromResult(
       franchiseId: offer.franchiseId,
       prospectId: offer.prospectId,
       contractKind: offer.contractKind,
+      teamFit: offer.teamFit,
     })),
     signedFranchiseId: signing?.franchiseId ?? null,
     signedContractKind: signing?.contractKind ?? null,

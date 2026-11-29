@@ -151,7 +151,13 @@ class ProductionRunner:
                     time.sleep(0.05)
                     continue
 
-                jobs = self._claim_batch(limit - finished if limit is not None else self._batch_size())
+                # Claim no more than one generation batch at a time. Passing the
+                # remaining --limit straight through claimed the whole run as a
+                # single batch, which the backend then rendered sequentially while
+                # holding every image in RAM, so nothing was written for minutes.
+                remaining = None if limit is None else max(0, limit - finished)
+                claim = self._batch_size() if remaining is None else min(self._batch_size(), remaining)
+                jobs = self._claim_batch(claim)
                 if not jobs:
                     break
 

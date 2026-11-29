@@ -94,8 +94,8 @@ function addTotals(
 
 function totalsWithLine(totals: HoopLegacyPlayerTotals, line: PlayerLine): HoopLegacyPlayerTotals {
   return addTotals(totals, {
-    gamesPlayed: 1,
-    gamesStarted: line.started ? 1 : 0,
+    gamesPlayed: line.seconds > 0 ? 1 : 0,
+    gamesStarted: line.started && line.seconds > 0 ? 1 : 0,
     seconds: line.seconds,
     points: line.points,
     rebounds: line.rebounds,
@@ -130,7 +130,27 @@ function assertPlayerSideReconciles(
 ): void {
   const playerPoints = players.reduce((sum, player) => sum + player.points, 0);
   for (const player of players) {
+    const numericValues = [
+      player.seconds,
+      player.points,
+      player.rebounds,
+      player.offRebounds,
+      player.defRebounds,
+      player.assists,
+      player.steals,
+      player.blocks,
+      player.turnovers,
+      player.fouls,
+      player.fgm,
+      player.fga,
+      player.tpm,
+      player.tpa,
+      player.ftm,
+      player.fta,
+    ];
     if (
+      numericValues.some((value) => !Number.isSafeInteger(value) || value < 0) ||
+      (player.started && player.seconds === 0) ||
       player.points !== 2 * player.fgm + player.tpm + player.ftm ||
       player.rebounds !== player.offRebounds + player.defRebounds ||
       player.tpm > player.fgm ||
@@ -191,6 +211,18 @@ function checkedPlayoffGame(raw: HoopLegacyPlayoffGameFact): HoopLegacyPlayoffGa
   ) {
     throw new Error(`Hoop Legacy results: invalid playoff game ${raw.gameId}`);
   }
+  const allPlayerIds = [...raw.playerStats.home, ...raw.playerStats.away].map(
+    (player) => player.playerId,
+  );
+  if (
+    raw.playerStats.home.length < 5 ||
+    raw.playerStats.home.length > 20 ||
+    raw.playerStats.away.length < 5 ||
+    raw.playerStats.away.length > 20 ||
+    new Set(allPlayerIds).size !== allPlayerIds.length
+  ) {
+    throw new Error(`Hoop Legacy results: ${raw.gameId} has invalid playoff player identities`);
+  }
   if (
     raw.teamStats.home.franchiseId !== raw.homeTeamId ||
     raw.teamStats.away.franchiseId !== raw.awayTeamId ||
@@ -202,7 +234,15 @@ function checkedPlayoffGame(raw: HoopLegacyPlayoffGameFact): HoopLegacyPlayoffGa
   for (const side of ['home', 'away'] as const) {
     const team = raw.teamStats[side];
     const periodPoints = team.periods.reduce((sum, points) => sum + points, 0);
-    if (team.periods.length !== 4 + raw.overtimePeriods || periodPoints !== team.points) {
+    if (
+      !Number.isSafeInteger(team.points) ||
+      team.points < 0 ||
+      !Number.isSafeInteger(team.possessions) ||
+      team.possessions < 0 ||
+      team.periods.length !== 4 + raw.overtimePeriods ||
+      team.periods.some((points) => !Number.isSafeInteger(points) || points < 0) ||
+      periodPoints !== team.points
+    ) {
       throw new Error(`Hoop Legacy results: ${raw.gameId} playoff periods do not reconcile`);
     }
     assertPlayerSideReconciles(raw.gameId, side, team.points, raw.playerStats[side]);

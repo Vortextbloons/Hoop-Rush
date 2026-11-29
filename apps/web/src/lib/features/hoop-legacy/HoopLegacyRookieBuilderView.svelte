@@ -181,6 +181,7 @@
                   type="text"
                   autocomplete="given-name"
                   value={identity.firstName}
+                  disabled={busy}
                   aria-invalid={firstNameIssue !== null ? 'true' : undefined}
                   aria-describedby={firstNameIssue !== null
                     ? 'hl-player-first-name-error'
@@ -200,6 +201,7 @@
                   type="text"
                   autocomplete="family-name"
                   value={identity.lastName}
+                  disabled={busy}
                   aria-invalid={lastNameIssue !== null ? 'true' : undefined}
                   aria-describedby={lastNameIssue !== null
                     ? 'hl-player-last-name-error'
@@ -220,6 +222,7 @@
                   inputmode="numeric"
                   step="1"
                   value={identity.age}
+                  disabled={busy}
                   aria-invalid={ageIssue !== null ? 'true' : undefined}
                   aria-describedby={ageIssue !== null ? 'hl-player-age-error' : undefined}
                   oninput={(event) => {
@@ -361,6 +364,7 @@
                       <HoopLegacyRatingControl
                         {rating}
                         athleteName={displayName}
+                        disabled={busy}
                         onchange={onRatingChange}
                       />
                     {/each}
@@ -549,9 +553,14 @@
 
       <div class="hl-action-buttons">
         {#if previousStage}
-          <Button tone="secondary" disabled={busy} onclick={() => onStageChange(previousStage.id)}>
+          <Button
+            tone="secondary"
+            disabled={busy}
+            aria-label={`Back to ${previousStage.label}`}
+            onclick={() => onStageChange(previousStage.id)}
+          >
             <ArrowLeft size={16} aria-hidden="true" />
-            Back to {previousStage.label}
+            Back
           </Button>
         {/if}
         <Button
@@ -561,7 +570,7 @@
           aria-describedby={actionDescription}
           onclick={goNext}
         >
-          {primaryLabel}
+          {busy ? busyLabel : primaryLabel}
           {#if nextStage === null}
             <Trophy size={16} aria-hidden="true" />
           {:else}
@@ -575,7 +584,7 @@
 
 <style>
   .hl-builder-world {
-    padding-bottom: 1rem;
+    padding-bottom: calc(8.5rem + env(safe-area-inset-bottom));
   }
 
   .hl-kicker {
@@ -1364,16 +1373,30 @@
   }
 
   .hl-actionbar {
+    position: fixed;
+    z-index: 30;
+    right: 0.75rem;
+    bottom: calc(0.75rem + env(safe-area-inset-bottom));
+    left: 0.75rem;
     display: flex;
+    max-width: 87rem;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 0.85rem;
-    margin-top: 1rem;
+    margin-inline: auto;
     padding: 0.85rem 1rem;
     border: 1px solid var(--hl-line-strong);
     border-radius: 0.9rem;
-    background: color-mix(in srgb, var(--hl-panel) 94%, var(--hl-navy));
+    background: color-mix(in srgb, var(--hl-panel) 97%, var(--hl-navy));
+    box-shadow: 0 1rem 2.5rem color-mix(in srgb, var(--hl-navy) 72%, transparent);
+  }
+
+  @media (min-width: 640px) {
+    .hl-actionbar {
+      right: 1.5rem;
+      left: 1.5rem;
+    }
   }
 
   .hl-action-copy {
@@ -1479,18 +1502,13 @@
       grid-column: 1 / -1;
       border-top: 1px solid var(--hl-line);
     }
-
-    .hl-actionbar {
-      position: sticky;
-      z-index: 20;
-      bottom: 0;
-      padding-bottom: calc(0.85rem + env(safe-area-inset-bottom));
-      background: color-mix(in srgb, var(--hl-panel) 96%, var(--hl-navy));
-      box-shadow: 0 -0.75rem 1.5rem color-mix(in srgb, var(--hl-navy) 55%, transparent);
-    }
   }
 
   @media (max-width: 560px) {
+    .hl-builder-world {
+      padding-bottom: calc(9rem + env(safe-area-inset-bottom));
+    }
+
     .hl-stepper {
       padding: 0.3rem;
     }
@@ -1562,21 +1580,36 @@
     }
 
     .hl-actionbar {
-      align-items: stretch;
-      padding: 0.75rem;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.65rem 0.7rem;
+    }
+
+    .hl-action-copy {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0.15rem 0.5rem;
+    }
+
+    .hl-action-name {
+      display: none;
     }
 
     .hl-action-buttons {
-      display: grid;
-      grid-template-columns: 1fr;
+      display: flex;
+      width: 100%;
+      align-items: center;
+      gap: 0.4rem;
     }
 
     .hl-action-buttons :global(.ui-btn) {
-      width: 100%;
+      width: auto;
     }
 
     .hl-action-buttons :global(.ui-btn[data-tone='primary']) {
       min-width: 0;
+      flex: 1 1 auto;
     }
   }
 

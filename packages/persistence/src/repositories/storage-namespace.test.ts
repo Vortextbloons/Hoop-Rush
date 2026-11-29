@@ -33,13 +33,13 @@ async function expectModeTablesEmpty(db: HoopRushDatabase): Promise<void> {
 }
 
 describe('storage namespace', () => {
-  it('opens the current namespace at version 26 with every store', async () => {
+  it('opens the current namespace at version 27 with every store', async () => {
     resetIndexedDb();
     const db = new HoopRushDatabase(testDatabaseName('namespace-new'));
     await db.open();
     expect(HOOP_RUSH_DATABASE_NAME).toBe('hoop-rush-saves-v2');
     expect(db.name).not.toBe(LEGACY_DATABASE_NAME);
-    expect(db.verno).toBe(26);
+    expect(db.verno).toBe(27);
     const tableNames = db.tables.map((table) => table.name).sort();
     expect(tableNames).toEqual(Object.keys(HOOP_RUSH_DATABASE_STORES).sort());
     expect(tableNames).toContain('fullCourtActive');
@@ -61,7 +61,7 @@ describe('storage namespace', () => {
 
     const current = new HoopRushDatabase(name);
     await current.open();
-    expect(current.verno).toBe(26);
+    expect(current.verno).toBe(27);
     expect(await current.table('profileSelection').get('selection')).toEqual({
       id: 'selection',
       profileId: 'v15-profile',
@@ -114,7 +114,7 @@ describe('storage namespace', () => {
 
     const current = new HoopRushDatabase(name);
     await current.open();
-    expect(current.verno).toBe(26);
+    expect(current.verno).toBe(27);
     expect(await current.table('profiles').get('v24-profile')).toEqual({
       id: 'v24-profile',
       displayName: 'V24 Profile',
@@ -158,7 +158,7 @@ describe('storage namespace', () => {
     reopened.close();
   });
 
-  it('adds Legacy stores to version 25 without changing existing saves or profiles', async () => {
+  it('adds Legacy stores through version 27 without changing existing saves or profiles', async () => {
     resetIndexedDb();
     const name = testDatabaseName('v25-upgrade');
     const old = new Dexie(name);
@@ -170,7 +170,7 @@ describe('storage namespace', () => {
 
     const current = new HoopRushDatabase(name);
     await current.open();
-    expect(current.verno).toBe(26);
+    expect(current.verno).toBe(27);
     expect(await current.table('profileSelection').get('selection')).toEqual({
       id: 'selection',
       profileId: 'v25-profile',
@@ -194,7 +194,7 @@ describe('storage namespace', () => {
       old.close();
       const current = new HoopRushDatabase(name);
       await current.open();
-      expect(current.verno).toBe(26);
+      expect(current.verno).toBe(27);
       for (const table of current.tables) expect(await table.count()).toBe(0);
       await current.table('capRushMultiplayerActive').put({ roomId: 'new-room' });
       current.close();

@@ -221,11 +221,13 @@ function renderBuilder(overrides: Partial<HoopLegacyBuilderViewProps> = {}): str
 }
 
 function buttonOpeningTag(body: string, label: string): string {
-  const labelIndex = body.indexOf(label);
-  if (labelIndex < 0) throw new Error(`missing button label ${label}`);
-  const start = body.lastIndexOf('<button', labelIndex);
-  const end = body.indexOf('>', start);
-  return body.slice(start, end + 1);
+  for (const match of body.matchAll(/<button\b[^>]*>[\s\S]*?<\/button>/g)) {
+    if (match[0].includes(label)) {
+      const markup = match[0];
+      return markup.slice(0, markup.indexOf('>') + 1);
+    }
+  }
+  throw new Error(`missing button label ${label}`);
 }
 
 describe('HoopLegacyRookieBuilderView', () => {
@@ -362,7 +364,7 @@ describe('HoopLegacyRookieBuilderView', () => {
 
   test('renders busy state with a live label and disabled navigation', () => {
     const body = renderBuilder({ busy: true, busyLabel: 'Saving your prospect…' });
-    const next = buttonOpeningTag(body, 'Continue to Your NBA Future');
+    const next = buttonOpeningTag(body, 'Saving your prospect…');
 
     expect(body).toContain('aria-busy="true"');
     expect(body).toContain('Saving your prospect…');

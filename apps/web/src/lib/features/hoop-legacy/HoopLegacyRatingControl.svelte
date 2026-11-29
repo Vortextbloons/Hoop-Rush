@@ -5,10 +5,12 @@
   let {
     rating,
     athleteName,
+    disabled = false,
     onchange,
   }: {
     rating: HoopLegacyRatingView;
     athleteName: string;
+    disabled?: boolean;
     onchange: (edit: HoopLegacyRatingEdit) => void;
   } = $props();
 
@@ -31,7 +33,7 @@
     <button
       type="button"
       class="hl-rating-step"
-      disabled={!rating.canDecrease}
+      disabled={disabled || !rating.canDecrease}
       aria-label={`Decrease ${rating.label} for ${athleteName}`}
       onclick={() => onchange({ key: rating.key, delta: -1 })}
     >
@@ -40,7 +42,7 @@
     <button
       type="button"
       class="hl-rating-step"
-      disabled={!rating.canIncrease}
+      disabled={disabled || !rating.canIncrease}
       aria-label={`Increase ${rating.label} for ${athleteName}`}
       onclick={() => onchange({ key: rating.key, delta: 1 })}
     >

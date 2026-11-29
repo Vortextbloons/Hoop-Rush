@@ -191,6 +191,7 @@ describe('hoop legacy first draft', () => {
     const facts = hoopLegacyDraftFactsFromResult(result, signing);
     expect(facts.signedFranchiseId).toBe(offer.franchiseId);
     expect(facts.signedContractKind).toBe(offer.contractKind);
+    expect(facts.undraftedOffers[0]?.teamFit).toBe(offer.teamFit);
     expect(facts.prospects).toEqual(prospects);
     expect(facts.picks).toHaveLength(result.picks.length);
   });

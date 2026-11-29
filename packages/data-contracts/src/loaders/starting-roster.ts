@@ -1,4 +1,3 @@
-import type { EraId } from '../ids.ts';
 import type { HoopRushManifest, StartingRosterIndexEntry } from '../manifest.ts';
 import { modernRosterSchema, type ModernRoster } from '../modern-roster.ts';
 import { loadAsset } from './index.ts';
@@ -7,7 +6,7 @@ export { parseModernRoster as parseStartingRoster } from './modern-roster.ts';
 
 export function startingRosterEntryFor(
   manifest: HoopRushManifest,
-  eraId: EraId,
+  eraId: string,
 ): StartingRosterIndexEntry | null {
   return manifest.startingRosters?.find((entry) => entry.eraId === eraId) ?? null;
 }

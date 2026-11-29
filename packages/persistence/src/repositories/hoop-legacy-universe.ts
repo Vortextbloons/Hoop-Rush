@@ -3,11 +3,19 @@ import {
   HOOP_LEGACY_SEASON_FIXTURE_COUNT,
   hoopLegacyFixtureCommitInputSchema,
   hoopLegacyFixtureCommitReceiptSchema,
+  hoopLegacyStartCareerCommitInputSchema,
+  hoopLegacyUndraftedSigningCommitInputSchema,
   hoopLegacyUniverseSchema,
   idSchema,
+  type HoopLegacyCareerCommandReceipt,
+  type HoopLegacyDraftFacts,
   type HoopLegacyFixtureCommitInput,
   type HoopLegacyFixtureCommitReceipt,
   type HoopLegacyGameFacts,
+  type HoopLegacyStartCareerCommitInput,
+  type HoopLegacyStartCareerReceipt,
+  type HoopLegacyUndraftedSigningCommitInput,
+  type HoopLegacyUndraftedSigningReceipt,
   type HoopLegacyUniverse,
 } from '@hoop-rush/data-contracts';
 import type { HoopRushDatabase } from './dexie.ts';
@@ -26,16 +34,32 @@ import {
 } from './support.ts';
 import {
   hoopLegacyCommandRowSchema,
+  hoopLegacyDraftRecordSchema,
   hoopLegacyGameFactRecordSchema,
   hoopLegacyUniverseRecordSchema,
   type StoredHoopLegacyCommandRow,
+  type StoredHoopLegacyDraft,
   type StoredHoopLegacyGameFact,
   type StoredHoopLegacyUniverse,
 } from '../schemas/hoop-legacy-record.ts';
-
 export type HoopLegacyFixtureCommitResult =
   | { readonly status: 'committed'; readonly receipt: HoopLegacyFixtureCommitReceipt }
   | { readonly status: 'replayed'; readonly receipt: HoopLegacyFixtureCommitReceipt };
+
+export type HoopLegacyStartCareerCommitResult =
+  | { readonly status: 'committed'; readonly receipt: HoopLegacyStartCareerReceipt }
+  | { readonly status: 'replayed'; readonly receipt: HoopLegacyStartCareerReceipt };
+
+export type HoopLegacyUndraftedSigningCommitResult =
+  | { readonly status: 'committed'; readonly receipt: HoopLegacyUndraftedSigningReceipt }
+  | { readonly status: 'replayed'; readonly receipt: HoopLegacyUndraftedSigningReceipt };
+
+export interface HoopLegacyCareerCommandLookup {
+  readonly kind: 'start-career' | 'undrafted-signing';
+  readonly command:
+    HoopLegacyStartCareerCommitInput['command'] | HoopLegacyUndraftedSigningCommitInput['command'];
+  readonly receipt: HoopLegacyCareerCommandReceipt;
+}
 
 const MAX_GAME_FACT_PAGE_SIZE = 100;
 
@@ -64,6 +88,49 @@ function parseCommandRow(row: unknown): StoredHoopLegacyCommandRow {
   return parseStored(hoopLegacyCommandRowSchema, row, 'command receipt');
 }
 
+function parseDraftRecord(row: unknown): StoredHoopLegacyDraft {
+  return parseStored(hoopLegacyDraftRecordSchema, row, 'draft');
+}
+
+/**
+ * Compares everything except the fields a command is allowed to advance. A
+ * career command cannot rewrite the pinned source snapshot or the schedule.
+ */
+function assertOnlyMutableFieldsChanged(
+  current: HoopLegacyUniverse,
+  next: HoopLegacyUniverse,
+): void {
+  const expected = {
+    ...current,
+    revision: next.revision,
+    league: next.league,
+    career: next.career,
+  };
+  if (!canonicalEquals(expected, next)) {
+    throw new SaveConflictError('Hoop Legacy command attempted to change pinned universe facts');
+  }
+}
+
+function assertDraftTransition(
+  current: HoopLegacyDraftFacts,
+  next: HoopLegacyDraftFacts,
+  signing: {
+    readonly franchiseId: string;
+    readonly contractKind: string;
+    readonly signedAtIso: string;
+  },
+): void {
+  const expected = {
+    ...current,
+    signedFranchiseId: signing.franchiseId,
+    signedContractKind: signing.contractKind,
+    signedAtIso: signing.signedAtIso,
+  };
+  if (!canonicalEquals(expected, next)) {
+    throw new SaveConflictError('Hoop Legacy command attempted to change recorded draft facts');
+  }
+}
+
 function verifyFactsMatchSchedule(universe: HoopLegacyUniverse, facts: HoopLegacyGameFacts): void {
   const scheduled = universe.fixtures[facts.scheduleOrder];
   if (
@@ -90,10 +157,11 @@ export class DexieHoopLegacyUniverseRepository {
     if (validated.revision !== 0 || validated.nextFixtureIndex !== 0) {
       throw new Error('a new Hoop Legacy universe must start at revision 0 before fixture 0');
     }
-    const { hoopLegacyUniverses, hoopLegacyGameFacts, hoopLegacyCommands } = this.db;
+    const { hoopLegacyUniverses, hoopLegacyGameFacts, hoopLegacyCommands, hoopLegacyDrafts } =
+      this.db;
     const outcome = await this.db.transaction(
       'rw',
-      [hoopLegacyUniverses, hoopLegacyGameFacts, hoopLegacyCommands],
+      [hoopLegacyUniverses, hoopLegacyGameFacts, hoopLegacyCommands, hoopLegacyDrafts],
       async (): Promise<HoopLegacyUniverse | Error> => {
         const existing = await hoopLegacyUniverses.get(validated.universeId);
         if (existing !== undefined) {
@@ -107,7 +175,8 @@ export class DexieHoopLegacyUniverseRepository {
         if (
           (await hoopLegacyGameFacts.where('universeId').equals(validated.universeId).count()) >
             0 ||
-          (await hoopLegacyCommands.where('universeId').equals(validated.universeId).count()) > 0
+          (await hoopLegacyCommands.where('universeId').equals(validated.universeId).count()) > 0 ||
+          (await hoopLegacyDrafts.where('universeId').equals(validated.universeId).count()) > 0
         ) {
           return corruptSave(`universe ${validated.universeId} has records without a checkpoint`);
         }
@@ -127,13 +196,15 @@ export class DexieHoopLegacyUniverseRepository {
 
   async delete(universeId: string): Promise<void> {
     const key = idSchema.parse(universeId);
-    const { hoopLegacyUniverses, hoopLegacyGameFacts, hoopLegacyCommands } = this.db;
+    const { hoopLegacyUniverses, hoopLegacyGameFacts, hoopLegacyCommands, hoopLegacyDrafts } =
+      this.db;
     await this.db.transaction(
       'rw',
-      [hoopLegacyUniverses, hoopLegacyGameFacts, hoopLegacyCommands],
+      [hoopLegacyUniverses, hoopLegacyGameFacts, hoopLegacyCommands, hoopLegacyDrafts],
       async () => {
         await hoopLegacyGameFacts.where('universeId').equals(key).delete();
         await hoopLegacyCommands.where('universeId').equals(key).delete();
+        await hoopLegacyDrafts.where('universeId').equals(key).delete();
         await hoopLegacyUniverses.delete(key);
       },
     );
@@ -157,6 +228,11 @@ export class DexieHoopLegacyUniverseRepository {
           validated.commandId,
           parseCommandRow,
         );
+        if (storedCommand !== null && storedCommand.kind !== 'fixture') {
+          throw new SaveConflictError(
+            `Hoop Legacy command ${validated.commandId} already belongs to another operation`,
+          );
+        }
         const checkpoint = await getParsedRecord(
           hoopLegacyUniverses,
           validated.universeId,
@@ -254,6 +330,232 @@ export class DexieHoopLegacyUniverseRepository {
         });
 
         await hoopLegacyGameFacts.put(factRow);
+        await hoopLegacyUniverses.put(checkpointRow);
+        await hoopLegacyCommands.put(commandRow);
+        return { status: 'committed', receipt };
+      },
+    );
+  }
+
+  async getDraft(universeId: string, draftId: string): Promise<HoopLegacyDraftFacts | null> {
+    const key = idSchema.parse(universeId);
+    const draftKey = idSchema.parse(draftId);
+    const row = await getParsedRecord(this.db.hoopLegacyDrafts, [key, draftKey], parseDraftRecord);
+    return row?.draft ?? null;
+  }
+
+  async getCareerCommand(commandId: string): Promise<HoopLegacyCareerCommandLookup | null> {
+    const key = idSchema.parse(commandId);
+    const row = await getParsedRecord(this.db.hoopLegacyCommands, key, parseCommandRow);
+    if (row === null || row.kind === 'fixture') return null;
+    return {
+      kind: row.kind,
+      command: row.input,
+      receipt: row.receipt,
+    };
+  }
+
+  async commitStartCareer(
+    input: HoopLegacyStartCareerCommitInput,
+  ): Promise<HoopLegacyStartCareerCommitResult> {
+    const validated = hoopLegacyStartCareerCommitInputSchema.parse(input);
+    const { command, universe, draft } = validated;
+    const { hoopLegacyUniverses, hoopLegacyCommands, hoopLegacyDrafts } = this.db;
+    return this.db.transaction(
+      'rw',
+      [hoopLegacyUniverses, hoopLegacyCommands, hoopLegacyDrafts],
+      async (): Promise<HoopLegacyStartCareerCommitResult> => {
+        const storedCommand = await getParsedRecord(
+          hoopLegacyCommands,
+          command.commandId,
+          parseCommandRow,
+        );
+        if (storedCommand !== null) {
+          if (
+            storedCommand.kind !== 'start-career' ||
+            !canonicalEquals(storedCommand.input, command)
+          ) {
+            throw new SaveConflictError(
+              `Hoop Legacy command ${command.commandId} was reused with a different career request`,
+            );
+          }
+          return { status: 'replayed', receipt: storedCommand.receipt };
+        }
+        const checkpoint = await getParsedRecord(
+          hoopLegacyUniverses,
+          command.universeId,
+          parseUniverseRecord,
+        );
+        if (checkpoint === null) {
+          throw corruptSave(`universe ${command.universeId} does not exist`);
+        }
+        const current = checkpoint.universe;
+        if (current.revision !== command.expectedRevision) {
+          throw new SaveStaleError(
+            `Hoop Legacy career expected revision ${String(command.expectedRevision)} but the universe is at ${String(current.revision)}`,
+            { expected: command.expectedRevision, actual: current.revision },
+          );
+        }
+        if (current.nextFixtureIndex !== 0 || (current.career ?? null) !== null) {
+          throw new SaveConflictError('Hoop Legacy career can only start before the first fixture');
+        }
+        if (universe.revision !== current.revision + 1) {
+          throw new SaveConflictError('Hoop Legacy career entry must advance one revision');
+        }
+        assertOnlyMutableFieldsChanged(current, universe);
+        const career = universe.career ?? null;
+        if (career === null) {
+          throw corruptSave('career entry is missing its career state');
+        }
+        const existingDraft = await hoopLegacyDrafts.get([command.universeId, draft.draftId]);
+        if (existingDraft !== undefined) {
+          parseDraftRecord(existingDraft);
+          throw new SaveConflictError(`Hoop Legacy draft ${draft.draftId} already exists`);
+        }
+        const receipt = {
+          commandId: command.commandId,
+          universeId: command.universeId,
+          revisionBefore: current.revision,
+          revisionAfter: current.revision + 1,
+          draftId: draft.draftId,
+          careerId: career.careerId,
+          controlledPlayerId: career.controlledPlayerId,
+          outcomeKind: draft.userOutcome.kind,
+          placementFranchiseId:
+            draft.userOutcome.kind === 'drafted' ? draft.userOutcome.franchiseId : null,
+        };
+        const draftRow = hoopLegacyDraftRecordSchema.parse({
+          saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION,
+          universeId: command.universeId,
+          draftId: draft.draftId,
+          draft,
+        });
+        const checkpointRow = hoopLegacyUniverseRecordSchema.parse({
+          saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION,
+          universeId: command.universeId,
+          universe,
+        });
+        const commandRow = hoopLegacyCommandRowSchema.parse({
+          saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION,
+          commandId: command.commandId,
+          universeId: command.universeId,
+          kind: 'start-career',
+          input: command,
+          receipt,
+        });
+
+        await hoopLegacyDrafts.put(draftRow);
+        await hoopLegacyUniverses.put(checkpointRow);
+        await hoopLegacyCommands.put(commandRow);
+        return { status: 'committed', receipt };
+      },
+    );
+  }
+
+  async commitUndraftedSigning(
+    input: HoopLegacyUndraftedSigningCommitInput,
+  ): Promise<HoopLegacyUndraftedSigningCommitResult> {
+    const validated = hoopLegacyUndraftedSigningCommitInputSchema.parse(input);
+    const { command, universe, draft } = validated;
+    const { hoopLegacyUniverses, hoopLegacyCommands, hoopLegacyDrafts } = this.db;
+    return this.db.transaction(
+      'rw',
+      [hoopLegacyUniverses, hoopLegacyCommands, hoopLegacyDrafts],
+      async (): Promise<HoopLegacyUndraftedSigningCommitResult> => {
+        const storedCommand = await getParsedRecord(
+          hoopLegacyCommands,
+          command.commandId,
+          parseCommandRow,
+        );
+        if (storedCommand !== null) {
+          if (
+            storedCommand.kind !== 'undrafted-signing' ||
+            !canonicalEquals(storedCommand.input, command)
+          ) {
+            throw new SaveConflictError(
+              `Hoop Legacy command ${command.commandId} was reused with a different signing request`,
+            );
+          }
+          return { status: 'replayed', receipt: storedCommand.receipt };
+        }
+        const checkpoint = await getParsedRecord(
+          hoopLegacyUniverses,
+          command.universeId,
+          parseUniverseRecord,
+        );
+        if (checkpoint === null) {
+          throw corruptSave(`universe ${command.universeId} does not exist`);
+        }
+        const current = checkpoint.universe;
+        if (current.revision !== command.expectedRevision) {
+          throw new SaveStaleError(
+            `Hoop Legacy signing expected revision ${String(command.expectedRevision)} but the universe is at ${String(current.revision)}`,
+            { expected: command.expectedRevision, actual: current.revision },
+          );
+        }
+        const currentCareer = current.career ?? null;
+        if (currentCareer === null || currentCareer.status !== 'awaiting-signing') {
+          throw new SaveConflictError('Hoop Legacy career is not awaiting a signing decision');
+        }
+        if (currentCareer.draftId !== command.draftId) {
+          throw new SaveConflictError('Hoop Legacy signing names a different draft');
+        }
+        const storedDraft = await getParsedRecord(
+          hoopLegacyDrafts,
+          [command.universeId, command.draftId],
+          parseDraftRecord,
+        );
+        if (storedDraft === null) {
+          throw corruptSave(`draft ${command.draftId} is missing`);
+        }
+        if (storedDraft.draft.signedFranchiseId !== null) {
+          throw new SaveConflictError(`draft ${command.draftId} is already signed`);
+        }
+        if (universe.revision !== current.revision + 1) {
+          throw new SaveConflictError('Hoop Legacy signing must advance one revision');
+        }
+        assertOnlyMutableFieldsChanged(current, universe);
+        assertDraftTransition(storedDraft.draft, draft, {
+          franchiseId: command.franchiseId,
+          contractKind: command.contractKind,
+          signedAtIso: command.signedAtIso,
+        });
+        const career = universe.career ?? null;
+        if (career === null) {
+          throw corruptSave('signing is missing its career state');
+        }
+        const receipt = {
+          commandId: command.commandId,
+          universeId: command.universeId,
+          revisionBefore: current.revision,
+          revisionAfter: current.revision + 1,
+          draftId: draft.draftId,
+          careerId: career.careerId,
+          controlledPlayerId: career.controlledPlayerId,
+          franchiseId: command.franchiseId,
+          contractKind: command.contractKind,
+        };
+        const draftRow = hoopLegacyDraftRecordSchema.parse({
+          saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION,
+          universeId: command.universeId,
+          draftId: draft.draftId,
+          draft,
+        });
+        const checkpointRow = hoopLegacyUniverseRecordSchema.parse({
+          saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION,
+          universeId: command.universeId,
+          universe,
+        });
+        const commandRow = hoopLegacyCommandRowSchema.parse({
+          saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION,
+          commandId: command.commandId,
+          universeId: command.universeId,
+          kind: 'undrafted-signing',
+          input: command,
+          receipt,
+        });
+
+        await hoopLegacyDrafts.put(draftRow);
         await hoopLegacyUniverses.put(checkpointRow);
         await hoopLegacyCommands.put(commandRow);
         return { status: 'committed', receipt };

@@ -1,11 +1,14 @@
 import {
   hoopLegacyGameFactsSchema,
+  playerVersionId as stablePlayerVersionId,
   type EraSimulationProfile,
+  type FullCourtRotationPlanInput,
   type HoopLegacyGameFacts,
   type HoopLegacyScheduledFixture,
   type HoopLegacyUniverse,
   type ModernRosterFranchise,
   type ModernRosterPlayer,
+  type PlayerId,
   type SimulationPlayer,
 } from '@hoop-rush/data-contracts';
 import type {
@@ -49,9 +52,13 @@ export function requireHoopLegacyModernProfile(
  * packaged player ID is already the canonical stable ID (`p-<externalId>`), so
  * every fixture, box score, and reload references the same identity.
  */
-export function toHoopLegacySimulationPlayer(player: ModernRosterPlayer): SimulationPlayer {
+export function toHoopLegacySimulationPlayer(
+  player: ModernRosterPlayer,
+  playerVersionId?: string,
+): SimulationPlayer {
   return {
     playerId: player.playerId,
+    ...(playerVersionId === undefined ? {} : { playerVersionId }),
     displayName: player.displayName,
     positions: player.positions.playable,
     heightInches: player.heightInches,
@@ -71,15 +78,112 @@ function franchiseOf(universe: HoopLegacyUniverse, franchiseId: string): ModernR
   return franchise;
 }
 
+/**
+ * Pinned roster players are immutable source facts. Their stable version id is
+ * derived from the pinned source identity, so a reload resolves the same player
+ * even though the source metadata is not rewritten.
+ */
+export function hoopLegacyPinnedPlayerVersionId(
+  universe: Pick<HoopLegacyUniverse, 'pinnedProfile' | 'seasonKey'>,
+  franchiseId: string,
+  playerId: PlayerId,
+): string {
+  return stablePlayerVersionId(
+    playerId,
+    franchiseId,
+    universe.pinnedProfile.eraId,
+    universe.seasonKey,
+  );
+}
+
+/**
+ * Resolves the live V1 roster: the pinned source snapshot plus drafted and
+ * signed rookies. The pinned roster itself is never mutated.
+ */
+export function hoopLegacyLiveRosterPlayers(
+  universe: HoopLegacyUniverse,
+  franchiseId: string,
+): SimulationPlayer[] {
+  const franchise = franchiseOf(universe, franchiseId);
+  const players = franchise.players.map((player) =>
+    toHoopLegacySimulationPlayer(
+      player,
+      hoopLegacyPinnedPlayerVersionId(universe, franchise.franchiseId, player.playerId),
+    ),
+  );
+  for (const addition of universe.league?.additions ?? []) {
+    if (addition.franchiseId === franchiseId) players.push(addition.player);
+  }
+  return players;
+}
+
+function selectionScore(player: SimulationPlayer): number {
+  if (player.overall !== undefined) return player.overall;
+  const ratings = Object.values(player.ratings);
+  return ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length;
+}
+
+/**
+ * V1 role ownership. The controlled rookie is dressed for their team's
+ * fixtures and receives the assigned minutes through explicit minute targets.
+ * A later career milestone can replace this with the full progression model.
+ */
+function careerRotationFor(
+  universe: HoopLegacyUniverse,
+  franchiseId: string,
+  roster: readonly SimulationPlayer[],
+): Pick<HoopLegacyFixtureInput['home'], 'activePlayerIds' | 'rotation'> {
+  const career = universe.career ?? null;
+  if (career === null || career.status !== 'active' || career.placement === null) return {};
+  if (career.placement.franchiseId !== franchiseId || career.role === null) return {};
+  const controlled = roster.find((player) => player.playerId === career.controlledPlayerId);
+  if (controlled === undefined) {
+    throw new Error(
+      `hoop legacy: active career player ${career.controlledPlayerId} is missing from ${franchiseId}`,
+    );
+  }
+
+  const ranked = roster
+    .map((player, index) => ({ player, index, score: selectionScore(player) }))
+    .sort((left, right) => {
+      if (left.score !== right.score) return right.score - left.score;
+      return left.player.playerId < right.player.playerId ? -1 : 1;
+    });
+  const dressed = ranked.slice(0, 12);
+  if (!dressed.some((entry) => entry.player.playerId === controlled.playerId)) {
+    const last = dressed[dressed.length - 1];
+    if (last !== undefined)
+      dressed[dressed.length - 1] = { player: controlled, index: -1, score: 0 };
+  }
+  const active = dressed
+    .map((entry) => entry.player.playerId)
+    .sort((left, right) => {
+      const leftIndex = roster.findIndex((player) => player.playerId === left);
+      const rightIndex = roster.findIndex((player) => player.playerId === right);
+      return leftIndex - rightIndex;
+    });
+  const otherCount = active.length - 1;
+  const otherMinutes = otherCount > 0 ? (240 - career.role.minutesPerGame) / otherCount : 0;
+  const minuteTargets: Record<string, number> = {};
+  for (const playerId of active) {
+    minuteTargets[playerId] =
+      playerId === career.controlledPlayerId ? career.role.minutesPerGame : otherMinutes;
+  }
+  const rotation: FullCourtRotationPlanInput = { minuteTargets };
+  return { activePlayerIds: active, rotation };
+}
+
 function teamInputOf(
   universe: HoopLegacyUniverse,
   franchiseId: string,
 ): HoopLegacyFixtureInput['home'] {
   const franchise = franchiseOf(universe, franchiseId);
+  const roster = hoopLegacyLiveRosterPlayers(universe, franchiseId);
   return {
     teamId: franchise.franchiseId,
     displayName: franchise.displayName,
-    roster: franchise.players.map(toHoopLegacySimulationPlayer),
+    roster,
+    ...careerRotationFor(universe, franchiseId, roster),
   };
 }
 

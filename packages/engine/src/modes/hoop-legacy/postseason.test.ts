@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import {
   CAP_RUSH_FRANCHISE_ALIGNMENT,
   franchiseIdSchema,
+  hoopLegacyGameFactsSchema,
   seasonKeySchema,
   seedSchema,
   type HoopLegacyGameFacts,
@@ -12,7 +13,7 @@ import {
   type HoopLegacyPlayoffGameFact,
   type HoopLegacyPlayoffSeries,
 } from './postseason.ts';
-import { hoopLegacyStandings } from './standings.ts';
+import { buildHoopLegacyLeagueSchedule } from './league.ts';
 import { nextPlayoffGamePlan } from '../../league/playoffs.ts';
 
 const FIELD = CAP_RUSH_FRANCHISE_ALIGNMENT.map((team) => ({
@@ -68,9 +69,6 @@ function playerStats(prefix: string, points: number): HoopLegacyGameFacts['playe
     })),
   ];
 }
-const STANDINGS = hoopLegacyStandings(FIELD, []);
-const REGULAR_GAMES: HoopLegacyGameFacts[] = [];
-
 function playoffGame(
   series: HoopLegacyPlayoffSeries,
   ordinal: number,
@@ -122,9 +120,52 @@ function playoffGame(
   };
 }
 
+function regularGame(
+  fixture: { readonly gameId: string; readonly homeTeamId: string; readonly awayTeamId: string },
+  scheduleOrder: number,
+): HoopLegacyGameFacts {
+  const homePoints = 100;
+  const awayPoints = 90;
+  return hoopLegacyGameFactsSchema.parse({
+    factsVersion: 1,
+    fixtureId: fixture.gameId,
+    scheduleOrder,
+    seasonKey: SEASON_KEY,
+    homeFranchiseId: fixture.homeTeamId,
+    awayFranchiseId: fixture.awayTeamId,
+    winnerFranchiseId: fixture.homeTeamId,
+    homePoints,
+    awayPoints,
+    overtimePeriods: 0,
+    teamStats: {
+      home: {
+        franchiseId: franchiseIdSchema.parse(fixture.homeTeamId),
+        points: homePoints,
+        possessions: 100,
+        periods: [homePoints, 0, 0, 0],
+      },
+      away: {
+        franchiseId: franchiseIdSchema.parse(fixture.awayTeamId),
+        points: awayPoints,
+        possessions: 100,
+        periods: [awayPoints, 0, 0, 0],
+      },
+    },
+    playerStats: {
+      home: playerStats(`${fixture.gameId}-${fixture.homeTeamId}`, homePoints),
+      away: playerStats(`${fixture.gameId}-${fixture.awayTeamId}`, awayPoints),
+    },
+  });
+}
+
+const LEAGUE_SCHEDULE = buildHoopLegacyLeagueSchedule({ runSeed: SEED, field: FIELD });
+const REGULAR_GAMES = LEAGUE_SCHEDULE.games.map((fixture, scheduleOrder) =>
+  regularGame(fixture, scheduleOrder),
+);
+
 function derive(playoffGames: readonly HoopLegacyPlayoffGameFact[], userTeamId = 'celtics') {
   return deriveHoopLegacyPostseason({
-    standings: STANDINGS,
+    field: FIELD,
     regularSeasonGames: REGULAR_GAMES,
     playoffGames,
     runSeed: SEED,
@@ -194,7 +235,9 @@ describe('Hoop Legacy postseason derivation', () => {
     }
     expect(result.nextFixture).toBeNull();
     expect(result.championTeamId).not.toBeNull();
-    expect(result.userOutcome?.status).toMatch(/champion|eliminated|pending/);
+    expect(result.championTeamId).toBe('blazers');
+    expect(result.series.find((entry) => entry.round === 4)?.highTeamId).toBe('blazers');
+    expect(result.userOutcome).toEqual({ status: 'eliminated', round: 2 });
   });
 
   it('rejects games after a series has been clinched and mismatched winners', () => {
@@ -202,10 +245,12 @@ describe('Hoop Legacy postseason derivation', () => {
     const series = opening.series[0];
     if (series === undefined) throw new Error('Missing opening series');
     const sweep = [1, 2, 3, 4].map((ordinal) => playoffGame(series, ordinal, series.highTeamId));
+    const firstGame = sweep[0];
+    if (firstGame === undefined) throw new Error('Missing series game');
     expect(() => derive([...sweep, playoffGame(series, 5, series.lowTeamId)])).toThrow(
       'after its clincher',
     );
-    expect(() => derive([{ ...sweep[0]!, winnerTeamId: series.lowTeamId }])).toThrow(
+    expect(() => derive([{ ...firstGame, winnerTeamId: series.lowTeamId }])).toThrow(
       'invalid playoff game',
     );
   });
