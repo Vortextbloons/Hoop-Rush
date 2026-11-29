@@ -630,7 +630,7 @@
   const WORKSPACES = [
     { id: 'plan', label: 'Game Plan' },
     { id: 'rotation', label: 'Rotation' },
-    { id: 'situations', label: 'Game Situations' },
+    { id: 'situations', label: 'Situations' },
   ] as const;
   let lastMinutesEdit: string | null = null;
   const starterStrengths = $derived(

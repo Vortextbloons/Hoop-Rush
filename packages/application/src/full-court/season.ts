@@ -62,6 +62,7 @@ export async function advanceFullCourtSeasonSlot(
   input: {
     readonly lock: FullCourtSeasonLock;
     readonly expectedThroughSlot: number;
+    readonly previouslyCommitted?: FullCourtSeasonCheckpoint;
     readonly options?: FullCourtSeasonSlotOptions;
   },
   dependencies: FullCourtSeasonDependencies,
@@ -69,14 +70,22 @@ export async function advanceFullCourtSeasonSlot(
   const { lock } = input;
   const { repository, simulateSlot } = dependencies;
   const runId = lock.season.runId;
-  const checkpoint = await repository.load(runId);
+  const checkpoint = input.previouslyCommitted ?? (await repository.load(runId));
   if (checkpoint === null) throw new Error('Start the Full Court season before simulating a slot');
   requireMatchingLock(checkpoint, lock);
   if (checkpoint.completedThroughSlot !== input.expectedThroughSlot) {
     return { kind: 'stale', completedThroughSlot: checkpoint.completedThroughSlot };
   }
   const outcome = await simulateSlot(lock, checkpoint, input.options ?? {});
-  if (outcome.kind !== 'simulated') return outcome;
+  if (outcome.kind !== 'simulated') {
+    if (input.previouslyCommitted !== undefined) {
+      const saved = await repository.load(runId);
+      if (saved !== null && saved.completedThroughSlot !== checkpoint.completedThroughSlot) {
+        return { kind: 'stale', completedThroughSlot: saved.completedThroughSlot };
+      }
+    }
+    return outcome;
+  }
   requireMatchingLock(outcome.checkpoint, lock);
   const slot = checkpoint.completedThroughSlot + 1;
   if (outcome.checkpoint.completedThroughSlot !== slot) {
@@ -102,6 +111,16 @@ export async function advanceFullCourtSeasonSlot(
   ) {
     throw new Error('Full Court simulation returned scores outside the locked slot');
   }
-  await repository.commitSlot(outcome.checkpoint, outcome.scores);
+  try {
+    await repository.commitSlot(outcome.checkpoint, outcome.scores);
+  } catch (error) {
+    if (input.previouslyCommitted !== undefined) {
+      const saved = await repository.load(runId);
+      if (saved !== null && saved.completedThroughSlot !== checkpoint.completedThroughSlot) {
+        return { kind: 'stale', completedThroughSlot: saved.completedThroughSlot };
+      }
+    }
+    throw error;
+  }
   return outcome;
 }

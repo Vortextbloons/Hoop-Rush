@@ -34,6 +34,7 @@ import type { FullCourtSeasonAdvanceResult } from './season.ts';
 export interface FullCourtAdvanceSeasonCommandInput {
   readonly lock: FullCourtSeasonLock;
   readonly expectedThroughSlot: number;
+  readonly previouslyCommitted?: FullCourtSeasonCheckpoint;
   readonly options?: FullCourtSeasonSlotOptions;
 }
 
@@ -142,74 +143,93 @@ export class FullCourtAdvanceSession {
     );
     if (total > 0) observer.progress(0, total);
 
-    while (observer.isActive()) {
-      if (observer.stopRequested()) {
-        return { kind: 'finished', stop: { kind: 'stopped', userGames: played, bracketGames: 0 } };
-      }
-      const completedBefore = checkpoint.completedThroughSlot;
-      if (completedBefore >= NBA_REGULAR_SEASON_GAMES_PER_TEAM || played >= request.count) break;
-      const slot = completedBefore + 1;
-      const userFixture = lock.season.games.find(
-        (game) =>
-          game.slot === slot && (game.homeTeamId === userTeamId || game.awayTeamId === userTeamId),
-      );
-      const userGameId = userFixture?.gameId ?? null;
-      const outcome = await this.#dependencies.advanceSeasonSlot({
-        lock,
-        expectedThroughSlot: completedBefore,
-        options: fullCourtSlotOptions({
-          coaching,
+    let pendingScores: FullCourtSeasonScore[] = [];
+    let latestGame: FullCourtPlayedGame | null = null;
+    const publish = () => {
+      if (pendingScores.length === 0 || !observer.isActive()) return;
+      const scores = pendingScores;
+      pendingScores = [];
+      observer.publishedGame(latestGame);
+      observer.seasonCommitted({ checkpoint, scores });
+    };
+    try {
+      while (observer.isActive()) {
+        if (observer.stopRequested()) {
+          return {
+            kind: 'finished',
+            stop: { kind: 'stopped', userGames: played, bracketGames: 0 },
+          };
+        }
+        const completedBefore = checkpoint.completedThroughSlot;
+        if (completedBefore >= NBA_REGULAR_SEASON_GAMES_PER_TEAM || played >= request.count) break;
+        const slot = completedBefore + 1;
+        const userFixture = lock.season.games.find(
+          (game) =>
+            game.slot === slot &&
+            (game.homeTeamId === userTeamId || game.awayTeamId === userTeamId),
+        );
+        const userGameId = userFixture?.gameId ?? null;
+        const outcome = await this.#dependencies.advanceSeasonSlot({
+          lock,
+          expectedThroughSlot: completedBefore,
+          ...(played > 0 ? { previouslyCommitted: checkpoint } : {}),
+          options: fullCourtSlotOptions({
+            coaching,
+            pinned: request.pinned,
+            userGameId,
+            acceptForfeit: acceptNextForfeit,
+            record: request.record && request.count === 1,
+            ...(request.perkEffects === undefined ? {} : { perkEffects: request.perkEffects }),
+          }),
+        });
+        if (!observer.isActive()) return { kind: 'finished', stop: null };
+        if (outcome.kind === 'decision') {
+          return { kind: 'decision', reason: outcome.reason };
+        }
+        if (outcome.kind === 'stale') return { kind: 'stale' };
+        if (outcome.kind === 'season-complete') return { kind: 'finished', stop: null };
+
+        acceptNextForfeit = false;
+        played += 1;
+        observer.progress(played, Math.max(total, played));
+        checkpoint = outcome.checkpoint;
+        latestGame = outcome.userGame.kind === 'played' ? outcome.userGame : null;
+        pendingScores.push(...outcome.scores);
+        if (played % 4 === 0 || total === 1) publish();
+        await observer.clearGamePlan({
+          runId: lock.season.runId,
+          gameId: userGameId,
           pinned: request.pinned,
-          userGameId,
-          acceptForfeit: acceptNextForfeit,
-          record: request.record && request.count === 1,
-          ...(request.perkEffects === undefined ? {} : { perkEffects: request.perkEffects }),
-        }),
-      });
-      if (!observer.isActive()) return { kind: 'finished', stop: null };
-      if (outcome.kind === 'decision') {
-        return { kind: 'decision', reason: outcome.reason };
-      }
-      if (outcome.kind === 'stale') return { kind: 'stale' };
-      if (outcome.kind === 'season-complete') return { kind: 'finished', stop: null };
+        });
 
-      acceptNextForfeit = false;
-      played += 1;
-      observer.progress(played, Math.max(total, played));
-      observer.publishedGame(outcome.userGame.kind === 'played' ? outcome.userGame : null);
-      observer.seasonCommitted({ checkpoint: outcome.checkpoint, scores: outcome.scores });
-      checkpoint = outcome.checkpoint;
-      await observer.clearGamePlan({
-        runId: lock.season.runId,
-        gameId: userGameId,
-        pinned: request.pinned,
-      });
-
-      const completed = outcome.checkpoint.completedThroughSlot;
-      if (completed >= NBA_REGULAR_SEASON_GAMES_PER_TEAM) {
-        if (request.options.stopAtReview === true) {
+        const completed = outcome.checkpoint.completedThroughSlot;
+        if (completed >= NBA_REGULAR_SEASON_GAMES_PER_TEAM) {
+          if (request.options.stopAtReview === true) {
+            return { kind: 'finished', stop: { kind: 'review', slot: completed } };
+          }
+          break;
+        }
+        if (request.options.stopAtInjury === true) {
+          const injury = fullCourtRegularSeasonInjuryStop(outcome, lock);
+          if (injury !== null) return { kind: 'finished', stop: injury };
+        }
+        if (
+          request.options.stopAtReview === true &&
+          fullCourtNextReviewSlot(completedBefore) === completed
+        ) {
           return { kind: 'finished', stop: { kind: 'review', slot: completed } };
         }
-        break;
       }
-      if (request.options.stopAtInjury === true) {
-        const injury = fullCourtRegularSeasonInjuryStop(outcome, lock);
-        if (injury !== null) return { kind: 'finished', stop: injury };
-      }
-      if (
-        request.options.stopAtReview === true &&
-        fullCourtNextReviewSlot(completedBefore) === completed
-      ) {
-        return { kind: 'finished', stop: { kind: 'review', slot: completed } };
-      }
+      return {
+        kind: 'finished',
+        stop:
+          request.count > 1 && played > 0
+            ? { kind: 'game-limit', userGames: played, bracketGames: 0 }
+            : null,
+      };
+    } finally {
+      publish();
     }
-    return {
-      kind: 'finished',
-      stop:
-        request.count > 1 && played > 0
-          ? { kind: 'game-limit', userGames: played, bracketGames: 0 }
-          : null,
-    };
   }
 
   async #advancePlayoffs(request: FullCourtAdvanceRequest): Promise<FullCourtAdvanceOutcome> {

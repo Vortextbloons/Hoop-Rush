@@ -100,3 +100,26 @@ test('treats a replayed slot commit as a successful simulation after a lost resp
   expect(result).toEqual(outcome);
   expect(repository.commitSlot).toHaveBeenCalledTimes(1);
 });
+
+test('reuses a committed checkpoint while checking for a competing save on failure', async () => {
+  const lock = seasonLock();
+  const outcome = simulatedSlot(lock);
+  const repository = {
+    load: mock(() => Promise.resolve(checkpoint(2))),
+    listScores: mock(() => Promise.resolve([])),
+    create: mock(() => Promise.resolve()),
+    commitSlot: mock(() => Promise.resolve({ status: 'committed' as const })),
+  } satisfies FullCourtSeasonRepository;
+  const input = { lock, expectedThroughSlot: 0, previouslyCommitted: checkpoint(0) };
+  const dependencies = { repository, simulateSlot: () => outcome };
+
+  expect(await advanceFullCourtSeasonSlot(input, dependencies)).toEqual(outcome);
+  expect(repository.load).toHaveBeenCalledTimes(0);
+
+  repository.commitSlot.mockImplementationOnce(() => Promise.reject(new Error('stale save')));
+  expect(await advanceFullCourtSeasonSlot(input, dependencies)).toEqual({
+    kind: 'stale',
+    completedThroughSlot: 2,
+  });
+  expect(repository.load).toHaveBeenCalledTimes(1);
+});

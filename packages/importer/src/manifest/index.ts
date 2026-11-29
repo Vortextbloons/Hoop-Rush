@@ -33,6 +33,7 @@ import {
   FULL_COURT_HEALTH_PROFILES_ASSET,
   validateFullCourtHealthProfiles,
 } from '../full-court-health/artifact.ts';
+import { rebuildModernRoster } from '../modern-roster/artifact.ts';
 import {
   MANIFEST_PATH,
   importerManifestSchema,
@@ -465,6 +466,12 @@ export function run(dataDir = PUBLIC_DATA): void {
     if (draftAssets.playoffProfiles !== null) {
       manifest.playoffProfiles = draftAssets.playoffProfiles;
     }
+  }
+  const modernRosterEntry = rebuildModernRoster(dataDir);
+  if (modernRosterEntry !== null) {
+    manifest.modernRoster = modernRosterEntry;
+  } else if (previous?.modernRoster !== undefined) {
+    manifest.modernRoster = previous.modernRoster;
   }
   const healthProfilesPath = join(dataDir, FULL_COURT_HEALTH_PROFILES_ASSET);
   if (fileExists(healthProfilesPath)) {

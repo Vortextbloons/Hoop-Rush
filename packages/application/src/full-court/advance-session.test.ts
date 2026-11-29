@@ -284,6 +284,33 @@ function playoffRequest(input: {
 }
 
 describe('FullCourtAdvanceSession regular season', () => {
+  test('reports each saved slot and publishes accumulated scores before returning a decision', async () => {
+    const batches: number[][] = [];
+    const seen = observer({
+      seasonCommitted: ({ scores }) => batches.push(scores.map((score) => score.slot)),
+    });
+    const session = new FullCourtAdvanceSession({
+      advanceSeasonSlot: (input) => {
+        const slot = input.expectedThroughSlot + 1;
+        if (slot === 6) {
+          const fixture = input.lock.season.games[0];
+          if (fixture === undefined) throw new Error('missing fixture');
+          return Promise.resolve({ kind: 'decision', reason: 'confirm-forfeit', fixture });
+        }
+        return Promise.resolve(seasonStep(slot));
+      },
+      advancePlayoffGame: () => Promise.reject(new Error('unexpected playoff advance')),
+      observer: seen.value,
+    });
+
+    expect(await session.advance(regularRequest({ count: 82 }))).toEqual({
+      kind: 'decision',
+      reason: 'confirm-forfeit',
+    });
+    expect(seen.progress.map(({ completed }) => completed)).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(batches).toEqual([[1, 2, 3, 4], [5]]);
+  });
+
   test('stops at the next scheduled review slot', async () => {
     const calls: FullCourtAdvanceSeasonCommandInput[] = [];
     const seen = observer();

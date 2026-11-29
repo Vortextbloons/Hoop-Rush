@@ -173,6 +173,15 @@ class BrowserFullCourtWorkerRunner implements FullCourtWorkerRunner {
       const includeLaneLock =
         lane !== undefined &&
         (lane.hydratedSeason?.runId !== runId || lane.hydratedSeason.digest !== lock.digest);
+      const gameIds = aiGameIds.slice(start, end);
+      const healthByTeam: FullCourtSeasonCheckpoint['healthByTeam'] = {};
+      for (const fixture of entries) {
+        if (!gameIds.includes(fixture.gameId)) continue;
+        for (const teamId of [fixture.homeTeamId, fixture.awayTeamId]) {
+          const health = checkpoint.healthByTeam[teamId];
+          if (health !== undefined) healthByTeam[teamId] = health;
+        }
+      }
       const aiRequest: FullCourtWorkerAiGamesRequestInput = {
         schemaVersion: FULL_COURT_WORKER_WIRE_SCHEMA_VERSION,
         type: 'full-court-simulate-ai-games',
@@ -180,8 +189,8 @@ class BrowserFullCourtWorkerRunner implements FullCourtWorkerRunner {
         runId,
         lockDigest: lock.digest,
         ...(includeLaneLock ? { lock } : {}),
-        checkpoint,
-        gameIds: aiGameIds.slice(start, end),
+        checkpoint: { ...checkpoint, healthByTeam },
+        gameIds,
       };
       const completeOf = (message: FullCourtWorkerMessage) =>
         message.type === 'full-court-ai-games-result' ? message.chunk : null;

@@ -283,14 +283,14 @@ function assembledSlot(
     .map((fixture) => fixture.gameId);
   const chunks = [];
   for (let index = 0; index < aiGameIds.length; index += chunkSize) {
-    chunks.push(
-      simulateFullCourtAiGames(
-        lock,
-        checkpoint,
-        aiGameIds.slice(index, index + chunkSize),
-        context,
-      ),
+    const gameIds = aiGameIds.slice(index, index + chunkSize);
+    const teamIds = entries
+      .filter((fixture) => gameIds.includes(fixture.gameId))
+      .flatMap((fixture) => [fixture.homeTeamId, fixture.awayTeamId]);
+    const healthByTeam = Object.fromEntries(
+      Object.entries(checkpoint.healthByTeam).filter(([teamId]) => teamIds.includes(teamId)),
     );
+    chunks.push(simulateFullCourtAiGames(lock, { ...checkpoint, healthByTeam }, gameIds, context));
   }
   return assembleFullCourtSlot(lock, checkpoint, user, chunks);
 }
@@ -303,6 +303,10 @@ test('assembles split user and AI results into the same slot as a single pass', 
   const direct = simulateFullCourtSeasonSlot(lock, initial, context);
   expect(assembledSlot(lock, initial, context)).toEqual(direct);
   expect(assembledSlot(lock, initial, context, {}, 1)).toEqual(direct);
+  if (direct.kind !== 'simulated') throw new Error('expected a completed opening slot');
+  expect(assembledSlot(lock, direct.checkpoint, context, {}, 3)).toEqual(
+    simulateFullCourtSeasonSlot(lock, direct.checkpoint, context),
+  );
 });
 
 test('assembles rest-conflict decisions without touching AI fixtures', () => {

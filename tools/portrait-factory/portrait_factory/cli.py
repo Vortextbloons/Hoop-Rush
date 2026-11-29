@@ -21,6 +21,7 @@ from .production.repository import ProductionRepository
 from .production.runner import ProductionRunner
 from .reports.contact_sheet import render_contact_sheet
 from .reports.coverage_tree import build_coverage_tree, coverage_counts
+from .reports.gallery import build_gallery
 from .reports.manifest import export_manifest
 from .reports.status import status_report, validate_library
 from .diagnostics import run_doctor
@@ -136,6 +137,18 @@ def _cmd_validate(args) -> int:
     report = validate_library(database, repository, settings)
     _print(report)
     return 0 if report["ok"] else 1
+
+
+def _cmd_gallery(args) -> int:
+    settings, database, repository, _taxonomy = _context(args)
+    output = Path(args.output) if args.output else settings.reports_dir / "gallery.html"
+    try:
+        path = build_gallery(database, repository, settings, output, limit=args.limit)
+    except Exception as error:  # noqa: BLE001 - surface a readable message
+        print(f"gallery failed: {error}", file=sys.stderr)
+        return 1
+    print(path)
+    return 0
 
 
 def _cmd_sheet(args) -> int:
@@ -285,6 +298,13 @@ def build_parser() -> argparse.ArgumentParser:
     sheet.add_argument("--columns", type=int, default=6)
     sheet.add_argument("--masks", action="store_true", help="include jersey masks")
     sheet.set_defaults(func=_cmd_sheet)
+
+    gallery = subparsers.add_parser(
+        "gallery", help="write a browsable HTML gallery with jersey recolour"
+    )
+    gallery.add_argument("--output")
+    gallery.add_argument("--limit", type=int, default=120)
+    gallery.set_defaults(func=_cmd_gallery)
 
     export = subparsers.add_parser("export", help="write the runtime portrait manifest")
     export.add_argument("--output")

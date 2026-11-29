@@ -113,6 +113,42 @@ earlier conclusions that were later proven wrong.
   fails on the Lightning LoRA — pass `--lora-apply-mode at_runtime`.
 - `--diffusion-fa` is deprecated; use `--flash-attn off,diffusion=on` or omit it.
 
+## Where the images are
+
+Everything published lives under `tools/portrait-factory/.build/`, which is
+git-ignored and disposable except for the database and published assets:
+
+```
+.build/
+  factory.db                                   production records, ids, rejections
+  library/
+    portraits/0000/portrait_000001.webp        published 192x192 RGBA portrait
+    masks/0000/portrait_000001_jersey.webp     jersey coverage mask
+    coverage/<category>/<variation>/           one folder per variation
+    portraits-manifest.json                    runtime manifest
+  references/                                  ~50 retained full-res portraits
+  reports/
+    gallery.html                               browsable gallery + jersey recolour
+    contact-sheet.png                          grid with masks
+```
+
+### Viewing them
+
+```powershell
+python -m portrait_factory gallery         # -> .build/reports/gallery.html
+python -m portrait_factory sheet --masks   # -> .build/reports/contact-sheet.png
+python -m portrait_factory coverage-tree   # per-variation folders
+```
+
+`gallery.html` is self-contained (images embedded as data URIs), so just
+double-click it — no server needed. It has two views: **faces + masks**, showing
+each portrait beside its jersey mask so mask quality is directly judgeable, and
+**jersey recolour**, applying eight franchise palettes through the mask live.
+
+Coverage folders answer "what is under-represented" straight from a file browser:
+the number of files in `coverage/hairstyle/buzz-cut/` *is* that variation's
+coverage.
+
 ## Production behavior
 
 - Raising `target_portraits` appends work; it never re-keys or resets the library.

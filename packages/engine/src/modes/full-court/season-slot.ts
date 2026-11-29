@@ -6,6 +6,7 @@ import {
   HAVOC_SEED_DERIVATION_VERSION,
   HAVOC_SEED_ROOT,
   canonicalJson,
+  fullCourtSeasonAiCheckpointSchema,
   fullCourtSeasonCheckpointSchema,
   fullCourtSeasonScoreSchema,
   fullCourtTeamHealthSchema,
@@ -187,6 +188,7 @@ export type FullCourtUserSlotOutcome =
 function validatedSlotContext(
   lock: FullCourtSeasonLock,
   previous: FullCourtSeasonCheckpoint,
+  aiGameIds?: readonly string[],
 ):
   | { readonly kind: 'season-complete' }
   | {
@@ -197,26 +199,38 @@ function validatedSlotContext(
       readonly userFixture: FullCourtLeagueGame;
       readonly userSide: 'home' | 'away';
     } {
-  const checkpoint = fullCourtSeasonCheckpointSchema.parse(previous);
+  const checkpoint = (
+    aiGameIds === undefined ? fullCourtSeasonCheckpointSchema : fullCourtSeasonAiCheckpointSchema
+  ).parse(previous);
   const { season } = lock;
   const seasonIndex = fullCourtSeasonIndexOf(season);
   if (checkpoint.runId !== season.runId || checkpoint.lockDigest !== lock.digest) {
     throw new Error('Full Court checkpoint does not match the locked season');
   }
   const previousSlot = checkpoint.completedThroughSlot;
+  const slot = previousSlot + 1;
+  const entries = seasonIndex.gamesBySlot.get(slot) ?? [];
+  const requiredTeams =
+    aiGameIds === undefined
+      ? undefined
+      : new Set(
+          entries
+            .filter((game) => aiGameIds.includes(game.gameId))
+            .flatMap((game) => [game.homeTeamId, game.awayTeamId]),
+        );
   if (previousSlot > 0) {
     for (const game of seasonIndex.gamesBySlot.get(previousSlot) ?? []) {
       if (
-        checkpoint.healthByTeam[game.homeTeamId]?.throughDay !== game.dayOffset ||
-        checkpoint.healthByTeam[game.awayTeamId]?.throughDay !== game.dayOffset
+        ((requiredTeams === undefined || requiredTeams.has(game.homeTeamId)) &&
+          checkpoint.healthByTeam[game.homeTeamId]?.throughDay !== game.dayOffset) ||
+        ((requiredTeams === undefined || requiredTeams.has(game.awayTeamId)) &&
+          checkpoint.healthByTeam[game.awayTeamId]?.throughDay !== game.dayOffset)
       ) {
         throw new Error('Full Court checkpoint health does not match the locked calendar');
       }
     }
   }
   if (previousSlot === NBA_REGULAR_SEASON_GAMES_PER_TEAM) return { kind: 'season-complete' };
-  const slot = previousSlot + 1;
-  const entries = seasonIndex.gamesBySlot.get(slot) ?? [];
   const participants = new Set(entries.flatMap((game) => [game.homeTeamId, game.awayTeamId]));
   const userFixture = entries.find(
     (game) => game.homeTeamId === season.userTeamId || game.awayTeamId === season.userTeamId,
@@ -440,7 +454,7 @@ export function simulateFullCourtAiGames(
   gameIds: readonly string[],
   context: EngineContext,
 ): FullCourtAiGameChunk {
-  const validated = validatedSlotContext(lock, previous);
+  const validated = validatedSlotContext(lock, previous, gameIds);
   if (validated.kind === 'season-complete') {
     return { scores: [], healthByTeam: {} };
   }

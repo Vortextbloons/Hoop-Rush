@@ -16,7 +16,7 @@ export const fullCourtPerkRuntimeSchema = z.object({
   filmUsedSeriesIds: z.array(z.string().min(1).max(64)).max(64).optional(),
 });
 
-export const fullCourtSeasonCheckpointSchema = z
+export const fullCourtSeasonAiCheckpointSchema = z
   .object({
     schemaVersion: z.literal(FULL_COURT_SEASON_SAVE_SCHEMA_VERSION),
     runId: idSchema,
@@ -28,10 +28,17 @@ export const fullCourtSeasonCheckpointSchema = z
   .refine((checkpoint) => {
     const teams = Object.entries(checkpoint.healthByTeam);
     return (
-      teams.length === (checkpoint.completedThroughSlot === 0 ? 0 : NBA_TEAM_COUNT) &&
+      teams.length <= (checkpoint.completedThroughSlot === 0 ? 0 : NBA_TEAM_COUNT) &&
       teams.every(([teamId, health]) => health.teamId === teamId)
     );
-  }, 'Full Court checkpoint health must cover the completed slot');
+  }, 'Full Court checkpoint health must match its team keys');
+
+export const fullCourtSeasonCheckpointSchema = fullCourtSeasonAiCheckpointSchema.refine(
+  (checkpoint) =>
+    Object.keys(checkpoint.healthByTeam).length ===
+    (checkpoint.completedThroughSlot === 0 ? 0 : NBA_TEAM_COUNT),
+  'Full Court checkpoint health must cover the completed slot',
+);
 export type FullCourtSeasonCheckpoint = z.infer<typeof fullCourtSeasonCheckpointSchema>;
 
 const sideSchema = z.enum(['home', 'away']);

@@ -87,7 +87,7 @@ describe('FullCourtCoachingView', () => {
     expect(body).toContain('Coaching Board');
     expect(body).toContain('aria-label="Coaching workspace"');
     expect(body).toContain('No health flags');
-    expect(body).toContain('Game Situations');
+    expect(body).toContain('Situations');
     expect(body).toContain('type="submit"');
     expect(body).toContain('Starter 1');
     expect(body).toContain('240 / 240 min');

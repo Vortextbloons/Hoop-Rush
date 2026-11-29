@@ -22,6 +22,10 @@
     {#if onStop}
       <PauseSimulationButton {stopping} {onStop} />
     {/if}
+    <span
+      class="simulation-ball inline-grid size-5 shrink-0 place-items-center text-sm leading-none"
+      aria-hidden="true">&#x1F3C0;</span
+    >
     <p class="text-[11px] text-muted-foreground" role="status">
       {#if stopping}
         Saving the current game
@@ -34,3 +38,25 @@
   </div>
   <SimulationProgress class="mt-3" {label} {progress} />
 </div>
+
+<style>
+  .simulation-ball {
+    animation: dribble 650ms ease-in-out infinite alternate;
+  }
+
+  @keyframes dribble {
+    from {
+      transform: translateY(-3px) rotate(-12deg);
+    }
+
+    to {
+      transform: translateY(3px) rotate(12deg) scaleY(0.9);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .simulation-ball {
+      animation: none;
+    }
+  }
+</style>

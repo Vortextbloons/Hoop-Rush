@@ -87,6 +87,7 @@ export const hoopRushManifestSchema = z.object({
     .extend({ playoffProfilesSplit: z.literal(true).optional() })
     .optional(),
   draftCatalog: seasonDraftCatalogAssetSchema.optional(),
+  modernRoster: seasonArtifactIndexEntrySchema.optional(),
   playoffProfiles: seasonArtifactIndexEntrySchema.optional(),
   fullCourtHealthProfiles: seasonArtifactIndexEntrySchema.optional(),
   projection: z

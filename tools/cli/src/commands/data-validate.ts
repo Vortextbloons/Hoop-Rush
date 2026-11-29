@@ -21,6 +21,7 @@ import {
   COLLECTION_SPECIALS_VERSION,
   canonicalJson,
   capRushRosterMetadataSchema,
+  modernRosterSchema,
   collectionCatalogSchema,
   collectionIndexSchema,
   unavailabilityReasonSchema,
@@ -1029,6 +1030,78 @@ async function auditFullCourtHealthProfiles(
   }
   return { ok: failures.length === 0, details, failures };
 }
+async function auditModernRoster(
+  manifest: HoopRushManifest,
+  manifestDir: string,
+  verbose: boolean,
+): Promise<AuditResult> {
+  const failures: string[] = [];
+  const details: string[] = [];
+  const entry = manifest.modernRoster;
+  if (entry === undefined) {
+    failures.push('modern roster: manifest has no starting-roster entry');
+    return { ok: false, details, failures };
+  }
+  const assetPath = isAbsolute(entry.url) ? entry.url : resolve(manifestDir, entry.url);
+  let content: Buffer;
+  try {
+    content = await readFile(assetPath);
+  } catch {
+    failures.push(`modern roster: asset missing (${assetPath})`);
+    return { ok: false, details, failures };
+  }
+  if (sha256Hex(content) !== entry.contentHash) {
+    failures.push(`modern roster: content hash mismatch (${assetPath})`);
+    return { ok: false, details, failures };
+  }
+  if (verbose) details.push(`modern roster: hash verified (${assetPath})`);
+  try {
+    const roster = modernRosterSchema.parse(JSON.parse(content.toString('utf8')) as unknown);
+    if (roster.dataVersion !== manifest.dataVersion) {
+      failures.push(
+        `modern roster: dataVersion ${roster.dataVersion} does not match manifest ${manifest.dataVersion}`,
+      );
+    }
+    const expected = new Map(
+      manifest.modernFranchiseSlots.map((slot) => [
+        slot.franchiseId,
+        `${slot.displayName}/${slot.teamExternalId}`,
+      ]),
+    );
+    for (const franchise of roster.franchises) {
+      if (
+        expected.get(franchise.franchiseId) !==
+        `${franchise.displayName}/${franchise.teamExternalId}`
+      ) {
+        failures.push(
+          `modern roster: franchise mapping does not match manifest for ${franchise.franchiseId}`,
+        );
+      }
+      expected.delete(franchise.franchiseId);
+    }
+    if (expected.size > 0) {
+      failures.push(
+        `modern roster: missing ${String(expected.size)} manifest franchise mapping(s)`,
+      );
+    }
+    const playerCount = roster.franchises.reduce(
+      (sum, franchise) => sum + franchise.players.length,
+      0,
+    );
+    const missingBirthDates = roster.franchises
+      .flatMap((franchise) => franchise.players)
+      .filter((player) => player.birthDate === null).length;
+    const estimatedContracts = roster.franchises
+      .flatMap((franchise) => franchise.players)
+      .filter((player) => player.contract.status === 'estimated').length;
+    details.push(
+      `modern roster: ${roster.rosterVersion} · ${String(playerCount)} players across 30 legal franchises · ${String(missingBirthDates)} unavailable birth dates · ${String(estimatedContracts)} estimated contracts · source ${roster.source.seasonKey}`,
+    );
+  } catch (error) {
+    failures.push(`modern roster: asset fails validation: ${String(error)}`);
+  }
+  return { ok: failures.length === 0, details, failures };
+}
 export async function dataValidate(inputPath: string, verbose: boolean): Promise<CliReport> {
   let raw: string;
   try {
@@ -1074,6 +1147,7 @@ export async function dataValidate(inputPath: string, verbose: boolean): Promise
     await auditBracket(manifest, manifestDir, verbose),
     await auditGlobalAssets(manifest, manifestDir, verbose),
     await auditFullCourtHealthProfiles(manifest, manifestDir, verbose),
+    await auditModernRoster(manifest, manifestDir, verbose),
     await auditCollectionCatalog(manifest, manifestDir, verbose),
     auditAssets(manifest),
   ];

@@ -431,7 +431,7 @@
     content: '';
   }
 
-  :global(.hl-fixture)[data-phase='saved'] {
+  :global(.hl-fixture[data-phase='saved']) {
     border-top: 3px solid var(--hl-gold);
   }
 

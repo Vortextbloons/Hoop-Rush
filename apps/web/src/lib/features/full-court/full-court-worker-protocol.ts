@@ -7,6 +7,7 @@ import {
   fullCourtPerkRuntimeSchema,
   fullCourtPlayoffCheckpointSchema,
   fullCourtPracticeReportSchema,
+  fullCourtSeasonAiCheckpointSchema,
   fullCourtSeasonCheckpointSchema,
   fullCourtSeasonLockSchema,
   fullCourtSeasonScoreSchema,
@@ -318,7 +319,7 @@ export const fullCourtWorkerAiGamesRequestSchema = fullCourtWorkerBase
     runId: idSchema,
     lockDigest: seedSchema,
     lock: fullCourtSeasonLockSchema.optional(),
-    checkpoint: fullCourtSeasonCheckpointSchema,
+    checkpoint: fullCourtSeasonAiCheckpointSchema,
     gameIds: z.array(capRushLeagueGameIdSchema).min(1).max(SLOT_GAMES),
   })
   .superRefine((request, context) => {
