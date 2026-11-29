@@ -116,3 +116,5 @@ export * from './cap-rush-multiplayer-worker.ts';
 export { ROOM_PROTOCOL_VERSION, describeLegacyRoomRejection } from './multiplayer-protocol.ts';
 
 export * from './command-commit.ts';
+export * from './hoop-legacy-versions.ts';
+export * from './hoop-legacy.ts';

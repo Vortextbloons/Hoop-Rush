@@ -51,6 +51,11 @@
     const losingScore = outcome === 'home' ? score.away : score.home;
     return `${winningTeam.label} win, ${String(winningScore)}–${String(losingScore)}.`;
   });
+  const saveNote = $derived(
+    state.phase === 'saved'
+      ? 'This result and the league state are saved on this device.'
+      : 'The result saves on this device when the game finishes.',
+  );
 
   const copy = $derived.by(() => {
     switch (state.phase) {
@@ -185,11 +190,6 @@
         .label}
     </p>
   {/if}
-  <p class="hl-save-note">
-    {state.phase === 'saved'
-      ? 'This result and the league state are saved on this device.'
-      : 'Results save locally after each simulated game.'}
-  </p>
 {/snippet}
 
 {#snippet fixturePanel(view: HoopLegacyFixtureView)}
@@ -223,10 +223,13 @@
         <SimulationProgress label="Game simulation progress" {progress} />
       </div>
     {:else}
-      <p class="hl-fixture-note">The final score saves locally as soon as the game finishes.</p>
+      <p class="hl-fixture-note">The next tip-off is set; the result appears here when it ends.</p>
     {/if}
 
     {@render fixtureActions()}
+    {#if state.phase === 'ready' || state.phase === 'saved'}
+      <p class="hl-save-note">{saveNote}</p>
+    {/if}
   </Panel>
 {/snippet}
 

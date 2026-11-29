@@ -393,9 +393,10 @@ class ProductionRepository:
     def all_published(self, connection: sqlite3.Connection) -> list[sqlite3.Row]:
         return connection.execute(
             """
-            SELECT portrait_id, portrait_path, mask_path, width, height, portrait_bytes,
-                   mask_bytes, appearance_json, seed, batch_position, model_id,
-                   prompt_version, workflow_version, processing_version, phash,
+            SELECT portrait_id, candidate_id, config_id, seed, batch_position,
+                   portrait_path, mask_path, width, height, portrait_bytes,
+                   mask_bytes, appearance_json, model_id, prompt_version,
+                   workflow_version, processing_version, phash, face_descriptor,
                    validation_status, created_at
             FROM portraits
             ORDER BY portrait_id

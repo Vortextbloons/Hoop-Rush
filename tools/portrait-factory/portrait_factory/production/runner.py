@@ -25,7 +25,7 @@ from ..backends import Backend, GenerationError, GenerationRequest
 from ..settings import FactorySettings
 from . import assets
 from .pipeline import DuplicatePortrait, ProcessedPortrait, process_candidate
-from .repository import ProductionRepository
+from .repository import PlannedCandidate, ProductionRepository
 
 
 def _now() -> str:
@@ -201,28 +201,65 @@ class ProductionRunner:
         return max(1, self.settings.runner.generation_batch)
 
     def _claim_batch(self, count: int) -> list[tuple[object, dict[str, str]]]:
-        """Claim pending candidates sharing one appearance configuration.
+        """Claim pending candidates from several configurations.
 
-        Seeds within a configuration share a prompt, which is what makes GPU
-        batching pay off: the checkpoint and LoRA load once for the whole group
-        instead of once per image. Claiming across configurations would give
-        every candidate a distinct prompt and forfeit that entirely.
+        A prompt spans one configuration's seeds, so claiming a whole
+        configuration looks like the natural batch. But with 8 seeds per
+        configuration that means a short run produces eight faces of the same
+        person, which is exactly what a preview must not do. Candidates are taken
+        one per configuration in id order, so a batch of N covers N different
+        appearances. The checkpoint is resident either way, so the grouping
+        bought nothing once the server backend became the default.
         """
         limit = max(1, count)
         with self.database.open() as connection:
-            row = connection.execute(
-                "SELECT config_id FROM candidates WHERE status = 'pending' "
-                "ORDER BY id LIMIT 1"
-            ).fetchone()
-            if row is None:
+            rows = connection.execute(
+                """
+                SELECT c.config_id, MIN(c.id) AS first_id
+                FROM candidates c
+                WHERE c.status = 'pending'
+                GROUP BY c.config_id
+                ORDER BY first_id
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+            if not rows:
                 return []
-            config_id = int(row["config_id"])
-            claimed = self.repository.claim_pending_for_config(connection, config_id, limit)
-            if not claimed:
+
+            claimed_ids: list[int] = []
+            for row in rows:
+                for candidate in self.repository.claim_pending_for_config(
+                    connection, int(row["config_id"]), 1
+                ):
+                    claimed_ids.append(candidate.candidate_id)
+
+            if not claimed_ids:
                 return []
-            config_row = connection.execute(
-                "SELECT values_json FROM appearance_configs WHERE id = ?", (config_id,)
-            ).fetchone()
+            placeholders = ",".join("?" for _ in claimed_ids)
+            detail = connection.execute(
+                f"""
+                SELECT c.id, c.config_id, c.seed, c.batch_position, a.values_json
+                FROM candidates c
+                JOIN appearance_configs a ON a.id = c.config_id
+                WHERE c.id IN ({placeholders})
+                ORDER BY c.id
+                """,
+                claimed_ids,
+            ).fetchall()
+
+        return [
+            (
+                PlannedCandidate(
+                    candidate_id=int(row["id"]),
+                    config_id=int(row["config_id"]),
+                    seed=int(row["seed"]),
+                    batch_position=int(row["batch_position"]),
+                ),
+                json.loads(str(row["values_json"])),
+            )
+            for row in detail
+        ]
         if config_row is None:  # pragma: no cover - foreign key guarantees the row
             return []
         appearance = json.loads(str(config_row["values_json"]))

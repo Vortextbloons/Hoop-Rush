@@ -22,8 +22,8 @@
     fullCourtSalaryDollarsOf,
     type FullCourtCatalogIndex,
   } from '@hoop-rush/engine';
-  import { onMount } from 'svelte';
-  import { Check, Lock, RefreshCw, Users, X } from '@lucide/svelte';
+  import { onMount, untrack } from 'svelte';
+  import { ArrowLeft, Check, Lock, RefreshCw, Users, X } from '@lucide/svelte';
   import DraftPoolFilters from '#lib/components/draft/DraftPoolFilters.svelte';
   import PlayerProfileDialog from '#lib/components/PlayerProfileDialog.svelte';
   import type { ProfileTab } from '#lib/components/PlayerProfileSheet.svelte';
@@ -112,6 +112,21 @@
   let inspectorPanel = $state<HTMLDivElement>();
   let profileVersionId = $state<string | null>(null);
   let profileTab = $state<ProfileTab>('details');
+  let previousPickCount = draft.picks.length;
+
+  function isNarrowViewport(): boolean {
+    return !window.matchMedia('(min-width: 64rem)').matches;
+  }
+
+  function scrollToPool(): void {
+    document.getElementById('draft-pool')?.scrollIntoView({ block: 'start' });
+  }
+
+  $effect(() => {
+    const count = draft.picks.length;
+    if (count > previousPickCount && isNarrowViewport()) scrollToPool();
+    previousPickCount = count;
+  });
 
   $effect(() => {
     if (profileVersionId === null) profileTab = 'details';
@@ -329,7 +344,7 @@
 
   function selectPlayer(versionId: string): void {
     selectedVersionId = versionId;
-    if (!window.matchMedia('(min-width: 64rem)').matches) inspectorPanel?.focus();
+    if (isNarrowViewport()) inspectorPanel?.focus();
   }
 
   function teamFor(player: CapRushSourcePlayer) {
@@ -549,7 +564,7 @@
           {/snippet}
         </SectionHeading>
 
-        <div class="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+        <div class="mt-3 grid grid-cols-1 gap-2 min-[360px]:grid-cols-2 xl:grid-cols-4">
           {#each perkOffers as kind (kind)}
             {@const meta = FULL_COURT_PERK_PRESENTATION[kind]}
             {@const owned = ownedKinds.has(kind)}
@@ -645,6 +660,8 @@
       <Panel
         as="section"
         padding="none"
+        id="draft-pool"
+        class="scroll-mt-4"
         aria-label={roundOffer !== null
           ? 'Current round offer'
           : draft.pool === undefined
@@ -727,7 +744,7 @@
           />
         {:else}
           <ul
-            class="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-2 p-2.5 sm:gap-2.5 sm:p-3"
+            class="grid grid-cols-1 gap-2 p-2.5 min-[360px]:grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] sm:gap-2.5 sm:p-3"
           >
             {#each candidateRows as { row, bucket } (row.player.playerVersionId)}
               <li class="min-w-0">
@@ -778,6 +795,12 @@
           class="scroll-mt-4 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Panel as="section" padding="md" aria-label="Selected player">
+            {#if inspectedRow !== null}
+              <Button class="-ml-1 mb-2 lg:hidden" tone="ghost" size="sm" onclick={scrollToPool}>
+                <ArrowLeft size={14} aria-hidden="true" />
+                Back to players
+              </Button>
+            {/if}
             {#if inspectedRow === null}
               <EmptyState
                 surface="none"

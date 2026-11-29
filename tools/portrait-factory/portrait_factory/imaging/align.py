@@ -18,13 +18,24 @@ import numpy as np
 
 # Subject rows are considered for the head only above this fraction of height.
 HEAD_SEARCH_CEILING = 0.75
-# Head width relative to the final square crop; the standard keeps the head
-# centered horizontally with a little breathing room on both sides.
-HEAD_WIDTH_RATIO = 0.52
-# Vertical placement of the head box centre inside the final crop.
-HEAD_CENTER_Y_RATIO = 0.40
+# Head width relative to the final square crop. 0.52 leaves 24% of the frame
+# either side of the head, which is enough shoulder to recolour: measured 101px
+# of jersey at 0.52 against 118px at 0.48 on the same seeds.
+HEAD_WIDTH_RATIO = 0.50
+# Vertical placement of the head box centre inside the final crop. Lower values
+# push the head up and expose more jersey below. At 0.40 the crop kept only
+# ~40% of the available shoulder area; 0.34 keeps enough for the mask to cover a
+# usable band of fabric without cropping the hairstyle.
+HEAD_CENTER_Y_RATIO = 0.32
 # A row this much wider than the widest head row so far marks the shoulders.
 SHOULDER_WIDEN_RATIO = 1.22
+# Head height / width ceiling for the silhouette walk. A real head is roughly
+# 1.2-1.35x taller than wide. Measured on RealVisXL chest-up portraits, allowing
+# 1.9 let the walk run 383px down a 512px frame — through the neck and into the
+# torso — which pushed the chin row to the frame edge and left the jersey mask
+# covering only 15% of the image. At 1.25 the same images yield a 217-246px head
+# and a 25-30% jersey area.
+MAX_HEAD_ASPECT = 1.25
 
 
 @dataclass(frozen=True)
@@ -83,7 +94,7 @@ class SilhouetteHeadDetector:
         *,
         ceiling: float = HEAD_SEARCH_CEILING,
         shoulder_ratio: float = SHOULDER_WIDEN_RATIO,
-        max_aspect: float = 1.9,
+        max_aspect: float = MAX_HEAD_ASPECT,
     ) -> None:
         self.ceiling = ceiling
         self.shoulder_ratio = shoulder_ratio

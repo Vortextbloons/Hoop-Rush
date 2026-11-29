@@ -17,6 +17,7 @@ from .backends import GenerationError, create_backend
 from .production.benchmark import run_benchmark
 from .production.cleanup import cleanup
 from .production.planner import Planner
+from .production.preview import ensure_server
 from .production.repository import ProductionRepository
 from .production.runner import ProductionRunner
 from .reports.contact_sheet import render_contact_sheet
@@ -137,6 +138,57 @@ def _cmd_validate(args) -> int:
     report = validate_library(database, repository, settings)
     _print(report)
     return 0 if report["ok"] else 1
+
+
+def _cmd_preview(args) -> int:
+    """Produce a few portraits and open a gallery, in one command."""
+    settings, database, repository, taxonomy = _context(args)
+    status = ensure_server(settings, start=not args.no_start_server)
+    print(f"server: {'ok' if status.reachable else 'unavailable'} ({status.detail})")
+    if not status.reachable:
+        return 2
+
+    planner = Planner(database, repository, taxonomy, settings)
+    plan = planner.plan()
+    print(f"plan: {plan.total_candidates} candidates planned, target {plan.target}")
+
+    backend = create_backend(settings)
+    matte = build_subject_matte(settings.backend.matte_model or None)
+    runner = ProductionRunner(
+        database=database,
+        repository=repository,
+        taxonomy=taxonomy,
+        settings=settings,
+        backend=backend,
+        matte=matte,
+    )
+    try:
+        stats = runner.run(limit=args.count)
+    except GenerationError as error:
+        print(f"generation stopped: {error}", file=sys.stderr)
+        return 2
+    except KeyboardInterrupt:
+        print("interrupted", file=sys.stderr)
+        return 130
+    snapshot = stats.snapshot()
+    print(
+        f"generated {snapshot['generated']}, accepted {snapshot['accepted']} "
+        f"({round(snapshot['accepted'] / max(1, snapshot['generated']) * 100)}%)"
+    )
+
+    gallery_path = build_gallery(
+        database, repository, settings, settings.reports_dir / "gallery.html", limit=args.limit
+    )
+    print(f"gallery: {gallery_path}")
+    try:
+        sheet_path = render_contact_sheet(
+            database, repository, settings, output=settings.reports_dir / "contact-sheet.png",
+            limit=args.limit, columns=6, with_masks=True,
+        )
+        print(f"contact sheet: {sheet_path}")
+    except ValueError as error:
+        print(f"contact sheet skipped: {error}")
+    return 0
 
 
 def _cmd_gallery(args) -> int:
@@ -305,6 +357,20 @@ def build_parser() -> argparse.ArgumentParser:
     gallery.add_argument("--output")
     gallery.add_argument("--limit", type=int, default=120)
     gallery.set_defaults(func=_cmd_gallery)
+
+    preview = subparsers.add_parser(
+        "preview", help="start the server, produce a few portraits, open a gallery"
+    )
+    preview.add_argument("--count", type=int, default=12, help="portraits to generate")
+    preview.add_argument("--limit", type=int, default=60, help="portraits to show in the gallery")
+    preview.add_argument(
+        "--no-start-server",
+        action="store_true",
+        help="fail instead of launching sd-server when it is not running",
+    )
+    preview.add_argument("--backend")
+    preview.add_argument("--preset")
+    preview.set_defaults(func=_cmd_preview)
 
     export = subparsers.add_parser("export", help="write the runtime portrait manifest")
     export.add_argument("--output")

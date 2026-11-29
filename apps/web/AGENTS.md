@@ -37,6 +37,10 @@ imports engine, never the reverse.
   (`fullCourtDraftRepository.loadActiveRunId` / `saveActiveRunId` /
   `clearActiveRunId`), not localStorage. Opening a run is read-only;
   `startSeason()`, `startPlayoffs()`, and `finishRun()` are explicit.
+- `hoop-legacy/`: the single-universe V1 foundation route, its presentation
+  contract, and the browser controller that composes the Dexie universe
+  repository with the fixture worker. Opening reads only the saved universe;
+  packaged roster and profile data load on create or advance.
 - `cap-rush-multiplayer/`: Cap Rush room views, auction draft controller,
   presenter, transport, runner, and derived state.
 - `havoc/`: havoc views, presenters, runner (transport), and service

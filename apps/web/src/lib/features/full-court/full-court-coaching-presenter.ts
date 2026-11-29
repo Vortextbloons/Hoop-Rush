@@ -788,11 +788,13 @@ export function fullCourtTeamMinutes(
   const starters = rows
     .filter((row) => row.starterSlot !== null)
     .sort((left, right) => (left.starterSlot ?? 0) - (right.starterSlot ?? 0));
+  const benchOrderMinutes = (row: FullCourtTeamMinutesRow): number =>
+    draft.rotationMode === 'custom' ? (row.savedMinutes ?? 0) : row.minutes;
   const bench = rows
     .filter((row) => row.starterSlot === null)
     .sort(
       (left, right) =>
-        (right.savedMinutes ?? 0) - (left.savedMinutes ?? 0) ||
+        benchOrderMinutes(right) - benchOrderMinutes(left) ||
         (left.player.displayName < right.player.displayName
           ? -1
           : left.player.displayName > right.player.displayName

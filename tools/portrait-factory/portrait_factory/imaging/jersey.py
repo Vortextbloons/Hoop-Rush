@@ -21,8 +21,18 @@ from .align import HeadBox
 
 # How far below the chin the jersey region starts, as a fraction of head height.
 CHIN_CLEARANCE = 0.06
-# Neck/shoulder skin suppression: luminance-relative threshold on redness.
-SKIN_RED_EXCESS = 22.0
+# Neck/shoulder skin suppression, measured on published RealVisXL portraits.
+#
+# Raw red-excess (R - (G+B)/2) separates bright fabric from bright skin well:
+# fabric ~0, skin ~53. It fails on skin in shadow, where the differences compress
+# until shadowed neck pixels (RGB 99,78,62 -> excess 32) fell below the threshold
+# and were left 81% masked, tinting the collar team colour.
+#
+# Hue ratio holds under shadow, so suppression keys on red-excess *relative to
+# luminance* instead: measured fabric 0.02-0.07, shadowed skin 0.33-0.38.
+SKIN_ONSET = 0.12
+SKIN_FULL = 0.22
+SKIN_RED_EXCESS = 26.0
 # Maximum share of the visible subject the mask may cover before it is suspect.
 MAX_MASK_FRACTION = 0.80
 MIN_MASK_FRACTION = 0.04
@@ -46,16 +56,20 @@ class JerseyMask:
 
 
 def _skin_likelihood(rgb: np.ndarray) -> np.ndarray:
-    """Rough skin affinity in [0, 1] from red excess and mid luminance."""
+    """Skin affinity in [0, 1] from hue ratio.
+
+    Keyed on red-excess relative to luminance, not absolute red-excess, because
+    shadowed skin compresses absolute channel differences until it looks like
+    fabric. Measured: bright fabric 0.02-0.07, shadowed skin 0.33-0.38, bright
+    skin 0.35+, so the ramp sits comfortably between them.
+    """
     red = rgb[..., 0]
     green = rgb[..., 1]
     blue = rgb[..., 2]
-    excess = red - 0.5 * (green + blue)
     luminance = 0.299 * red + 0.587 * green + 0.114 * blue
-    red_affinity = np.clip((excess - SKIN_RED_EXCESS * 0.4) / SKIN_RED_EXCESS, 0.0, 1.0)
-    # Skin is neither near-black nor near-white.
-    tone = np.clip(1.0 - np.abs(luminance - 150.0) / 130.0, 0.0, 1.0)
-    return red_affinity * tone
+    excess = red - 0.5 * (green + blue)
+    ratio = excess / np.maximum(luminance, 18.0)
+    return np.clip((ratio - SKIN_ONSET) / (SKIN_FULL - SKIN_ONSET), 0.0, 1.0)
 
 
 def extract_jersey_mask(

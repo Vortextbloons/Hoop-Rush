@@ -97,6 +97,11 @@ import type { StoredFullCourtCoaching } from '../schemas/full-court-coaching-rec
 import type { StoredFullCourtBlueprint } from '../schemas/full-court-blueprint-record.ts';
 import type { StoredFullCourtHistory } from '../schemas/full-court-history-record.ts';
 import type { StoredFullCourtNextGamePlan } from '../schemas/full-court-next-game-plan-record.ts';
+import type {
+  StoredHoopLegacyCommandRow,
+  StoredHoopLegacyGameFact,
+  StoredHoopLegacyUniverse,
+} from '../schemas/hoop-legacy-record.ts';
 import { getParsedRecord, listCompletedHistory } from './support.ts';
 import { DexieProfileRepository } from './profile.ts';
 const ACTIVE_RECORD_ID = 'active';
@@ -184,9 +189,17 @@ export const HOOP_RUSH_DATABASE_STORES_V24: Record<string, string> = {
  * durable Full Court active-run pointer. Upgrade handlers clear the save tables
  * below while leaving the profile stores intact.
  */
-export const HOOP_RUSH_DATABASE_STORES: Record<string, string> = {
+export const HOOP_RUSH_DATABASE_STORES_V25: Record<string, string> = {
   ...HOOP_RUSH_DATABASE_STORES_V24,
   fullCourtActive: 'recordId',
+};
+
+/** Version 26 adds only the current-schema Hoop Legacy save tables. */
+export const HOOP_RUSH_DATABASE_STORES: Record<string, string> = {
+  ...HOOP_RUSH_DATABASE_STORES_V25,
+  hoopLegacyUniverses: 'universeId',
+  hoopLegacyGameFacts: '[universeId+fixtureId], universeId, [universeId+scheduleOrder]',
+  hoopLegacyCommands: 'commandId, universeId',
 };
 
 const GAME_MODE_SAVE_TABLES = [
@@ -320,19 +333,23 @@ export class HoopRushDatabase extends Dexie {
   fullCourtHistory!: EntityTable<StoredFullCourtHistory, 'runId'>;
   fullCourtNextGamePlans!: EntityTable<StoredFullCourtNextGamePlan, 'runId'>;
   fullCourtActive!: EntityTable<StoredFullCourtActive, 'recordId'>;
+  hoopLegacyUniverses!: EntityTable<StoredHoopLegacyUniverse, 'universeId'>;
+  hoopLegacyGameFacts!: Table<StoredHoopLegacyGameFact, [string, string]>;
+  hoopLegacyCommands!: EntityTable<StoredHoopLegacyCommandRow, 'commandId'>;
   constructor(name = HOOP_RUSH_DATABASE_NAME) {
     super(name);
     // Versions below 15 are unsupported and reset. Version 15 keeps that reset
     // behavior; version 25 drops every older game-mode save while preserving
-    // the profile stores.
+    // the profile stores. Version 26 adds Legacy stores without clearing data.
     this.version(15)
       .stores(HOOP_RUSH_DATABASE_STORES_V15)
       .upgrade((transaction) =>
         clearStores(transaction, Object.keys(HOOP_RUSH_DATABASE_STORES_V15)),
       );
     this.version(25)
-      .stores(HOOP_RUSH_DATABASE_STORES)
+      .stores(HOOP_RUSH_DATABASE_STORES_V25)
       .upgrade((transaction) => clearStores(transaction, GAME_MODE_SAVE_TABLES));
+    this.version(26).stores(HOOP_RUSH_DATABASE_STORES);
   }
 }
 function individualPlayerLines(

@@ -1,0 +1,4 @@
+export const HOOP_LEGACY_UNIVERSE_SCHEMA_VERSION = 1;
+export const HOOP_LEGACY_GAME_FACTS_SCHEMA_VERSION = 1;
+export const HOOP_LEGACY_SAVE_SCHEMA_VERSION = 1;
+export const HOOP_LEGACY_RULES_VERSION = 'hoop-legacy-rules-v1';

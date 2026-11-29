@@ -27,6 +27,7 @@ gathers intent, the engine owns basketball rules, adapters own I/O.
 @hoop-rush/application/fixed-five fixed-five room session + command policy/retry helpers
 @hoop-rush/application/havoc    havoc session + run/history view contract
 @hoop-rush/application/havoc-multiplayer havoc room session and ports
+@hoop-rush/application/hoop-legacy hoop legacy foundation commands and worker port
 @hoop-rush/application/multiplayer lobby, room lifecycle, commands, and series coordination
 ```
 
@@ -89,6 +90,10 @@ gathers intent, the engine owns basketball rules, adapters own I/O.
   draft repository, asset, and id ports (`src/cap-rush/`).
 - `CapRushMultiplayerSession` + ports: the shared auction draft, league season,
   and playoff coordination (`src/cap-rush-multiplayer/`).
+- Hoop Legacy foundation commands (`src/hoop-legacy/`): typed create, open, and
+  advance; the pinned modern universe and 1,230-game schedule; modern roster to
+  engine-input conversion; and the compact fixture worker port. The Dexie
+  repository and the browser worker are injected from web.
 
 ## History
 

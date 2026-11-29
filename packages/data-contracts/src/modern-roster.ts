@@ -19,24 +19,55 @@ import {
   MODERN_ROSTER_VERSION,
 } from './modern-roster-versions.ts';
 
-export const modernRosterContractValueSchema = z.object({
-  salaryByYear: z.array(z.number().int().nonnegative()).min(1).max(10),
-  yearsRemaining: z.number().int().min(1).max(10),
-  option: z.enum(['player', 'none']),
-  optionYear: z.number().int().min(0).max(9).nullable(),
-  noTradeClause: z.boolean(),
-  signingBonusByYear: z.array(z.number().int().nonnegative()).min(1).max(10),
-  likelyBonusesByYear: z.array(z.number().int().nonnegative()).min(1).max(10),
-  unlikelyBonusesByYear: z.array(z.number().int().nonnegative()).min(1).max(10),
-  guaranteed: z.boolean(),
-  guaranteedByYear: z.array(z.boolean()).min(1).max(10),
-  tradeKickers: z.array(z.unknown()),
-  poisonPill: z.boolean(),
-  birdRights: z.boolean(),
-  earlyBird: z.boolean(),
-  baseYearCompensation: z.boolean(),
-  deferredMoney: z.array(z.unknown()),
-});
+export { MODERN_ROSTER_CONTRACT_METHOD_VERSION, MODERN_ROSTER_VERSION };
+
+export const modernRosterContractValueSchema = z
+  .object({
+    salaryByYear: z.array(z.number().int().nonnegative()).min(1).max(10),
+    yearsRemaining: z.number().int().min(1).max(10),
+    option: z.enum(['player', 'none']),
+    optionYear: z.number().int().min(0).max(9).nullable(),
+    noTradeClause: z.boolean(),
+    signingBonusByYear: z.array(z.number().int().nonnegative()).min(1).max(10),
+    likelyBonusesByYear: z.array(z.number().int().nonnegative()).min(1).max(10),
+    unlikelyBonusesByYear: z.array(z.number().int().nonnegative()).min(1).max(10),
+    guaranteed: z.boolean(),
+    guaranteedByYear: z.array(z.boolean()).min(1).max(10),
+    tradeKickers: z.array(z.unknown()),
+    poisonPill: z.boolean(),
+    birdRights: z.boolean(),
+    earlyBird: z.boolean(),
+    baseYearCompensation: z.boolean(),
+    deferredMoney: z.array(z.unknown()),
+  })
+  .superRefine((contract, ctx) => {
+    for (const field of [
+      'salaryByYear',
+      'signingBonusByYear',
+      'likelyBonusesByYear',
+      'unlikelyBonusesByYear',
+      'guaranteedByYear',
+    ] as const) {
+      if (contract[field].length !== contract.yearsRemaining) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [field],
+          message: 'must contain one value per remaining contract year',
+        });
+      }
+    }
+    if (
+      (contract.option === 'none' && contract.optionYear !== null) ||
+      (contract.option === 'player' &&
+        (contract.optionYear === null || contract.optionYear >= contract.yearsRemaining))
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['optionYear'],
+        message: 'must match the declared contract option',
+      });
+    }
+  });
 
 export const modernRosterContractSchema = z.object({
   status: z.enum(['estimated', 'unavailable']),
@@ -115,6 +146,46 @@ const modernRosterPlayerSchema = z
         message: 'present birth dates must be marked available',
       });
     }
+    for (const [field, value] of [
+      ['heightInches', player.heightInches],
+      ['weightLbs', player.weightLbs],
+    ] as const) {
+      if (player.provenance[field].status !== (value === null ? 'unavailable' : 'available')) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['provenance', field, 'status'],
+          message: 'physical value and provenance status must agree',
+        });
+      }
+    }
+    if (
+      player.provenance.age.status !== 'available' ||
+      player.provenance.positions.status !== 'available'
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['provenance'],
+        message: 'age and positions must have available source provenance',
+      });
+    }
+    for (const key of Object.keys(simulationRatingsSchema.shape)) {
+      if (player.provenance.ratings[key] === undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['provenance', 'ratings', key],
+          message: 'rating provenance is required for every rating',
+        });
+      }
+    }
+    for (const key of Object.keys(simulationTendenciesSchema.shape)) {
+      if (player.provenance.tendencies[key] === undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['provenance', 'tendencies', key],
+          message: 'tendency provenance is required for every tendency',
+        });
+      }
+    }
     if (
       (player.contract.value === null) !== (player.contract.status === 'unavailable') ||
       player.provenance.contract.status !== player.contract.status
@@ -185,6 +256,13 @@ export const modernRosterSchema = z
 
       for (const [playerIndex, player] of franchise.players.entries()) {
         const playerPath = ['franchises', franchiseIndex, 'players', playerIndex];
+        if (player.positions.normalizationVersion !== roster.positionNormalizationVersion) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [...playerPath, 'positions', 'normalizationVersion'],
+            message: 'does not match the roster normalization version',
+          });
+        }
         if (player.franchiseId !== franchise.franchiseId) {
           ctx.addIssue({
             code: 'custom',

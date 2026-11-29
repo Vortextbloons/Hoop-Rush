@@ -45,3 +45,9 @@ export {
   createFullCourtNextGamePlanRepository,
 } from './repositories/full-court-next-game-plan.ts';
 export * from './schemas/full-court-next-game-plan-record.ts';
+export * from './schemas/hoop-legacy-record.ts';
+export {
+  DexieHoopLegacyUniverseRepository,
+  createHoopLegacyUniverseRepository,
+  type HoopLegacyFixtureCommitResult,
+} from './repositories/hoop-legacy-universe.ts';

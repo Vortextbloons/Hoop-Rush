@@ -50,7 +50,7 @@
     <div class="flex min-w-0 items-start gap-2">
       <FullCourtPortrait {player} {art} size="sm" />
       <div class="min-w-0 flex-1">
-        <p class="font-display truncate text-sm leading-tight font-extrabold">
+        <p class="font-display truncate text-xs leading-tight font-extrabold sm:text-sm">
           {player.displayName}
         </p>
         <p

@@ -621,6 +621,16 @@ describe('Full Court team minutes', () => {
     );
   });
 
+  test('orders the read-only staff bench by its live workload', () => {
+    const draft = customDraft();
+    draft.rotationMode = 'automatic';
+    draft.minuteTargets.p8 = 40;
+
+    const view = fullCourtTeamMinutes(draft, ROSTER, CUSTOM_PLAN);
+
+    expect(view.bench.map((row) => String(row.player.playerId))).toEqual(['p8', 'p6', 'p7']);
+  });
+
   test('marks closers and reads saved minutes beside the draft', () => {
     const draft = customDraft();
     draft.closingFive = ['p1', 'p2', 'p3', 'p4', 'p6'];

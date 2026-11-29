@@ -119,6 +119,14 @@ export const modeCatalog: readonly ModeDefinition[] = [
     solo: { href: '/full-court' },
   },
   {
+    id: 'hoop-legacy',
+    label: 'Hoop Legacy',
+    description:
+      'Create a local 30-team universe from the modern roster and take its first season one game at a time.',
+    discovery: { homeOrder: 6, navigationOrder: 6, cta: 'Start Hoop Legacy' },
+    solo: { href: '/hoop-legacy' },
+  },
+  {
     id: 'draft-duel',
     label: 'Draft Duel',
     description:

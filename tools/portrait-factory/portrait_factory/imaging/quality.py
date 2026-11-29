@@ -120,9 +120,9 @@ def check_jersey(mask: JerseyMask, error: Exception | None) -> QualityVerdict:
     return QualityVerdict.accept()
 
 
-# Head-box aspect (height / width). A front-facing head reads close to 1.0-1.5;
-# a profile view or a head-plus-torso misdetection climbs past 1.9. Measured on
-# real generations: front-facing 0.82-1.6, profile 2.1+.
+# Head-box aspect (height / width). A front-facing head reads close to 1.2-1.5;
+# a profile view or a head-plus-torso misdetection climbs past 1.9. Kept slightly
+# looser than the detector's MAX_HEAD_ASPECT so this rejects only clear outliers.
 MAX_HEAD_ASPECT = 1.85
 
 
@@ -201,22 +201,25 @@ def check_monochrome(rgb: np.ndarray, alpha: np.ndarray | None = None) -> Qualit
     return QualityVerdict.accept()
 
 
-# Jersey colour calibration, measured on 48 real SDXL-Lightning generations.
+# Jersey colour calibration, measured on real SDXL-Lightning generations.
 # Plain white jerseys: mean saturation < 0.15 and < 12% strongly coloured pixels.
 # Visible team colour or trim: mean saturation > 0.37 and > 45% strongly coloured.
 MAX_JERSEY_SATURATION = 0.22
 MAX_JERSEY_STRONG_FRACTION = 0.20
 STRONG_SATURATION = 0.45
+# A plain white jersey is bright and low-saturation. Measured on published
+# RealVisXL output, rejections that slipped through had mean luminance 51 and 87
+# where true white jerseys sat at 148-196. Saturation alone misses dark fabric
+# because a near-black pixel has little chroma to detect.
+MIN_JERSEY_LUMINANCE = 120.0
 
 
 def check_plain_jersey(rgb: np.ndarray, mask: JerseyMask) -> QualityVerdict:
-    """Reject jerseys with visible team colour or trim.
+    """Reject jerseys that are not plain white.
 
-    The standard requires a plain white jersey so team colour can be applied
-    through the mask; generated dye or trim cannot be removed downstream. Two
-    signals are combined because either alone misfires: mean saturation is
-    diluted by white fabric, and the strong-pixel fraction is noisy on small
-    jersey regions.
+    Two independent failures are checked: colour (team dye or trim) and darkness
+    (a black or navy jersey reads as low saturation, so saturation alone let it
+    through). Both are needed; measured examples of each exist in the library.
     """
     region = mask.coverage > 0.55
     if int(region.sum()) < 400:
@@ -226,6 +229,14 @@ def check_plain_jersey(rgb: np.ndarray, mask: JerseyMask) -> QualityVerdict:
     pixels = rgb[region]
     if pixels.size == 0:
         return QualityVerdict.accept()
+
+    luminance = 0.299 * pixels[:, 0] + 0.587 * pixels[:, 1] + 0.114 * pixels[:, 2]
+    mean_luminance = float(luminance.mean())
+    if mean_luminance < MIN_JERSEY_LUMINANCE:
+        return QualityVerdict.reject(
+            "dark_jersey",
+            f"jersey luminance {mean_luminance:.0f} < {MIN_JERSEY_LUMINANCE:.0f}",
+        )
 
     maximum = pixels.max(axis=1)
     minimum = pixels.min(axis=1)

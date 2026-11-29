@@ -35,10 +35,10 @@ from ..appearance.taxonomy import Taxonomy
 # "plain white sleeveless basketball jersey" was also dropped for simply
 # "plain white sleeveless jersey" — "basketball" pulls team colours in.
 SUBJECT_TEMPLATE = (
-    "photorealistic studio portrait photograph, tight head and shoulders crop "
-    "of one man in a plain white sleeveless jersey, face fills the frame, "
-    "front facing, whole hairstyle visible, neutral grey backdrop, "
-    "soft studio lighting, sharp focus, high detail skin"
+    "photorealistic studio portrait photograph of one man in a plain white "
+    "sleeveless basketball jersey, framed from the chest up with shoulders and "
+    "upper chest fully visible, front facing, whole hairstyle visible, "
+    "neutral grey backdrop, soft studio lighting, sharp focus, high detail skin"
 )
 
 # Negatives are also CLIP-encoded and, at Lightning's CFG 1.0, are ignored

@@ -96,13 +96,24 @@ class Planner:
 
             planned_configs = 0
             planned_candidates = 0
+            prepared: list[tuple[int, object]] = []
             for config in configs:
                 remaining = shortfall - planned_candidates
                 if remaining <= 0:
                     break
                 config_id = self.repository.insert_configuration(connection, config)
+                prepared.append((config_id, config))
                 planned_configs += 1
-                for position in range(min(production.seeds_per_config, remaining)):
+
+            # Seeds are interleaved across configurations rather than grouped:
+            # all 8 seeds of config 1, then config 2, and so on. Grouping meant a
+            # small run (a preview, or the last batch of a session) drew entirely
+            # from one configuration and produced eight near-identical faces.
+            # Interleaving guarantees the first N candidates span N configs.
+            for position in range(production.seeds_per_config):
+                for config_id, config in prepared:
+                    if planned_candidates >= shortfall:
+                        break
                     seed = self._seed_for(connection, config.key, position)
                     self.repository.insert_candidate(
                         connection,
@@ -114,6 +125,8 @@ class Planner:
                         workflow_version=self.settings.versions.workflow,
                     )
                     planned_candidates += 1
+                if planned_candidates >= shortfall:
+                    break
 
             self.database.set_meta(connection, "target", str(target))
             return PlanResult(
