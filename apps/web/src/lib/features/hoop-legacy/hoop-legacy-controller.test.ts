@@ -17,7 +17,11 @@ import {
   type HoopLegacyGameFacts,
   type ModernRoster,
 } from '@hoop-rush/data-contracts';
-import { createEngineContext, simulateHoopLegacyFixture } from '@hoop-rush/engine';
+import {
+  createEngineContext,
+  hoopLegacyRatingCost,
+  simulateHoopLegacyFixture,
+} from '@hoop-rush/engine';
 import { HoopRushDatabase, createHoopLegacyUniverseRepository } from '@hoop-rush/persistence';
 import Dexie from 'dexie';
 import {
@@ -27,6 +31,7 @@ import {
 } from '../../../../../../packages/persistence/src/testing/repo-test-support.ts';
 import { HoopLegacyController } from './hoop-legacy-controller.svelte.ts';
 import type { HoopLegacyBuilderDraft } from './hoop-legacy-builder-presenter.js';
+import type { HoopLegacyRatingKey } from './hoop-legacy-builder-view.js';
 import type { HoopLegacyViewState } from './hoop-legacy-view.js';
 
 const UNIVERSE_ID = 'legacy-controller-test';
@@ -84,6 +89,7 @@ const WEAK_BUILD: HoopLegacyBuilderDraft = {
     strength: 25,
     vertical: 25,
   },
+  portraitId: null,
 };
 
 afterEach(restoreIndexedDb);
@@ -432,6 +438,97 @@ test('retrying after a committed fixture write publishes the stored result witho
     expect(await db.hoopLegacyGameFacts.count()).toBe(1);
     expect(saved.score.home).not.toBe(saved.score.away);
     expect(await real.open(UNIVERSE_ID)).toMatchObject({ revision: 2, nextFixtureIndex: 1 });
+    controller.dispose();
+  } finally {
+    db.close();
+  }
+});
+
+test('applies slider, numeric, and step rating edits with exact tier costs, refunds, and clamped feedback', async () => {
+  installTestEnvironment();
+  const db = new HoopRushDatabase(testDatabaseName('hoop-legacy-rating-edits'));
+  await db.open();
+  try {
+    const controller = new HoopLegacyController({
+      repository: createHoopLegacyUniverseRepository(db),
+      universeId: UNIVERSE_ID,
+      loadManifest: () => Promise.resolve(MANIFEST),
+      loadRoster: () => Promise.resolve(ROSTER),
+      loadProfile: () => Promise.resolve(PROFILE),
+      loadPortraitLibrary: () => Promise.resolve(null),
+      createSeed: () => SEED,
+      nowIso: () => CREATED_AT,
+      initialBuild: WEAK_BUILD,
+    });
+
+    await controller.load();
+    controller.selectEra('2020s');
+    await controller.continueFromSetup();
+
+    const builder = () => {
+      const view = controller.builderView;
+      if (view === null) throw new Error('Expected the builder view');
+      return view;
+    };
+    const ratingOf = (key: HoopLegacyRatingKey) => {
+      const rating = builder()
+        .ratingGroups.flatMap((group) => group.ratings)
+        .find((entry) => entry.key === key);
+      if (rating === undefined) throw new Error(`Missing rating ${key}`);
+      return rating;
+    };
+
+    expect(ratingOf('threePoint').value).toBe(25);
+    expect(ratingOf('threePoint').maxAffordable).toBe(90);
+
+    builder().onRatingChange({ key: 'threePoint', value: 68 });
+    expect(ratingOf('threePoint').value).toBe(68);
+    expect(ratingOf('threePoint').maxAffordable).toBe(90);
+    expect(builder().budget.spent).toBe(hoopLegacyRatingCost(68));
+    expect(builder().budget.remaining).toBe(800 - hoopLegacyRatingCost(68));
+
+    builder().onRatingChange({ key: 'threePoint', value: 120 });
+    expect(ratingOf('threePoint').value).toBe(90);
+    expect(ratingOf('threePoint').maxAffordable).toBe(90);
+    expect(builder().budget.spent).toBe(hoopLegacyRatingCost(90));
+    expect(ratingOf('threePoint').notice).toContain('rating cap');
+    expect(ratingOf('threePoint').notice).toContain('Kept at 90');
+
+    builder().onRatingChange({ key: 'threePoint', value: 60 });
+    expect(ratingOf('threePoint').value).toBe(60);
+    expect(builder().budget.spent).toBe(hoopLegacyRatingCost(60));
+    expect(builder().budget.remaining).toBe(800 - hoopLegacyRatingCost(60));
+    expect(ratingOf('threePoint').notice).toBeNull();
+
+    builder().onRatingChange({ key: 'threePoint', delta: -1 });
+    expect(ratingOf('threePoint').value).toBe(59);
+    expect(builder().budget.spent).toBe(hoopLegacyRatingCost(59));
+
+    for (const key of [
+      'insideScoring',
+      'closeShot',
+      'midrange',
+      'freeThrow',
+      'ballHandling',
+      'passing',
+    ] as const) {
+      builder().onRatingChange({ key, value: 90 });
+      expect(ratingOf(key).value).toBe(90);
+    }
+
+    expect(ratingOf('threePoint').maxAffordable).toBe(89);
+    builder().onRatingChange({ key: 'threePoint', value: 90 });
+    expect(ratingOf('threePoint').value).toBe(89);
+    expect(ratingOf('threePoint').notice).toContain('Highest affordable is 89');
+    expect(builder().budget.spent).toBe(799);
+    expect(builder().budget.remaining).toBe(1);
+
+    builder().onRatingChange({ key: 'threePoint', value: 25 });
+    expect(ratingOf('threePoint').value).toBe(25);
+    expect(builder().budget.spent).toBe(690);
+    expect(builder().budget.remaining).toBe(110);
+    expect(ratingOf('threePoint').notice).toBeNull();
+
     controller.dispose();
   } finally {
     db.close();

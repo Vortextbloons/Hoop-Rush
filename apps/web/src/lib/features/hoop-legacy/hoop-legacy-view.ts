@@ -19,9 +19,12 @@ export interface HoopLegacyTeamView {
 }
 
 export interface HoopLegacyPortraitView {
+  /** Resolved portrait identity, used by the picker and the tinted renderer. */
+  readonly id?: string | null;
   readonly src?: string | null;
   readonly alt?: string | null;
   readonly initials: string;
+  readonly jerseyNumber?: string | null;
 }
 
 export interface HoopLegacyCareerSummaryView {

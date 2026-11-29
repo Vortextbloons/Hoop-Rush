@@ -7,6 +7,7 @@
   import PageHeader from '#lib/components/ui/PageHeader.svelte';
   import PageShell from '#lib/components/ui/PageShell.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
+  import PortraitPicker from '#lib/components/basketball/PortraitPicker.svelte';
   import HoopLegacyCourtLines from './HoopLegacyCourtLines.svelte';
   import HoopLegacyRatingControl from './HoopLegacyRatingControl.svelte';
   import HoopLegacyScoutingPanel from './HoopLegacyScoutingPanel.svelte';
@@ -27,6 +28,7 @@
     stage,
     identity,
     portrait,
+    portraitLibrary,
     body,
     budget,
     ratingGroups,
@@ -44,13 +46,13 @@
     onPositionChange,
     onMeasurementChange,
     onRatingChange,
+    onPortraitSelect,
     onResetStage,
     onResetBuild,
     onComplete,
     onRetry,
     onRetryScouting,
   }: HoopLegacyBuilderViewProps = $props();
-
   const stageView = $derived(hoopLegacyBuilderStage(stage));
   const stageIndex = $derived(hoopLegacyStageIndex(stage));
   const previousStage = $derived(hoopLegacyPreviousBuilderStage(stage));
@@ -234,6 +236,15 @@
                   <span class="hl-field-error" id="hl-player-age-error">{ageIssue.message}</span>
                 {/if}
               </label>
+            </div>
+
+            <div class="hl-picker-block">
+              <PortraitPicker
+                library={portraitLibrary}
+                selectedId={portrait.id ?? null}
+                {busy}
+                onSelect={onPortraitSelect}
+              />
             </div>
 
             <p class="hl-stage-note">
@@ -1002,6 +1013,12 @@
     color: var(--hl-muted);
     font-size: 0.72rem;
     line-height: 1.5;
+  }
+
+  .hl-picker-block {
+    margin-top: 1.25rem;
+    padding-top: 1.1rem;
+    border-top: 1px solid var(--hl-line);
   }
 
   .hl-stage-note {

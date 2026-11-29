@@ -8,6 +8,7 @@ import {
   type HoopLegacyGameFacts,
 } from '@hoop-rush/data-contracts';
 import {
+  appendHoopLegacyPlayoffGame,
   deriveHoopLegacyPostseason,
   hoopLegacyPlayoffGameSeed,
   type HoopLegacyPlayoffGameFact,
@@ -253,5 +254,36 @@ describe('Hoop Legacy postseason derivation', () => {
     expect(() => derive([{ ...firstGame, winnerTeamId: series.lowTeamId }])).toThrow(
       'invalid playoff game',
     );
+  });
+});
+
+describe('Hoop Legacy incremental postseason', () => {
+  it('advances one settled game at a time to the same champion as a full derivation', () => {
+    let postseason = derive([]);
+    const games: HoopLegacyPlayoffGameFact[] = [];
+    let guard = 0;
+    while (postseason.nextFixture !== null && guard < 200) {
+      guard += 1;
+      const plan = postseason.nextFixture;
+      const series = postseason.series.find(
+        (entry) => entry.round === plan.round && entry.seriesSlot === plan.seriesSlot,
+      );
+      if (series === undefined) throw new Error('Missing series for next playoff game');
+      const game = playoffGame(series, plan.gameOrdinal, plan.homeTeamId);
+      games.push(game);
+      postseason = appendHoopLegacyPlayoffGame({
+        postseason,
+        game,
+        regularSeasonGames: REGULAR_GAMES,
+        runSeed: SEED,
+        userTeamId: 'celtics',
+      });
+    }
+    expect(postseason.nextFixture).toBeNull();
+    expect(postseason.championTeamId).not.toBeNull();
+    const rederived = derive(games);
+    expect(rederived.championTeamId).toBe(postseason.championTeamId);
+    expect(rederived.series).toEqual(postseason.series);
+    expect(rederived.userOutcome).toEqual(postseason.userOutcome);
   });
 });

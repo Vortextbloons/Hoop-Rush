@@ -899,6 +899,8 @@ export const hoopLegacyStartCareerCommandSchema = z
     expectedRevision: z.number().int().nonnegative(),
     commandId: commandIdSchema,
     build: hoopLegacyProspectBuildSchema,
+    /** Face chosen during creation; omitted uses the identity's stable assignment. */
+    portraitId: portraitIdSchema.optional(),
     startedAtIso: z.iso.datetime(),
   })
   .strict();

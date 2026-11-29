@@ -12,7 +12,6 @@ import {
 import {
   buildFullCourtAwards,
   type FullCourtAwardResult,
-  type FullCourtAwardsTeamInput,
   type FullCourtPlayerSeasonRow,
 } from '../full-court/awards.ts';
 import type { HoopLegacyPlayoffGameFact, HoopLegacyPlayoffSeries } from './postseason.ts';
@@ -120,7 +119,7 @@ export function buildHoopLegacySeasonAwards(input: {
   const finals = input.playoffSeries.find((series) => series.round === 4);
   const finalsGames = finals?.games.filter((game) => game.round === 4).map(finalsScoreOf) ?? [];
   const board = buildFullCourtAwards({
-    teams: input.teams as readonly FullCourtAwardsTeamInput[],
+    teams: input.teams,
     regularScores,
     standings: input.standings as unknown as FullCourtStandings,
     completedSlots: 82,

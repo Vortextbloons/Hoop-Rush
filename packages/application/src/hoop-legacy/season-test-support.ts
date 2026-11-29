@@ -143,7 +143,8 @@ export class MemoryHoopLegacySeasonRepository implements HoopLegacySeasonReposit
       .filter((facts): facts is HoopLegacyGameFacts => facts !== undefined);
   }
 
-  async listPlayoffGames(_universeId: string): Promise<HoopLegacyPlayoffGameFacts[]> {
+  async listPlayoffGames(universeId: string): Promise<HoopLegacyPlayoffGameFacts[]> {
+    if (this.universe?.universeId !== universeId) return [];
     return [...this.playoffGames.values()].sort(
       (left, right) =>
         left.round - right.round ||
@@ -221,7 +222,7 @@ export class MemoryHoopLegacySeasonRepository implements HoopLegacySeasonReposit
       controlledPlayerId: career.controlledPlayerId,
       franchiseId: input.command.franchiseId,
       contractKind: input.command.contractKind,
-    } as HoopLegacyUndraftedSigningReceipt;
+    };
     this.universe = input.universe;
     this.drafts.set(this.draftKey(input.command.universeId, input.draft.draftId), input.draft);
     this.careerCommands.set(input.command.commandId, {

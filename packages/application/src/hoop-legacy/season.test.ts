@@ -78,7 +78,7 @@ test('advances a bounded batch, persists a decision, applies the choice, and rep
   const season = await openHoopLegacySeason({ universeId: 'legacy-season-decision' }, dependencies);
   if (season === null) throw new Error('missing season');
 
-  let outcome = await advanceHoopLegacySeason(
+  const outcome = await advanceHoopLegacySeason(
     {
       universeId: season.universe.universeId,
       expectedRevision: season.universe.revision,
@@ -95,6 +95,7 @@ test('advances a bounded batch, persists a decision, applies the choice, and rep
   expect(outcome.pendingDecision).not.toBeNull();
   const decision = outcome.pendingDecision;
   if (decision === null) throw new Error('missing decision');
+  if (decision.scheduleOrder === null) throw new Error('regular decision has no schedule order');
   expect(decision.scheduleOrder).toBe(outcome.universe.nextFixtureIndex);
 
   const stored = await repository.openSeason(season.universe.universeId);
@@ -136,9 +137,9 @@ test('advances a bounded batch, persists a decision, applies the choice, and rep
   expect(choice.pendingDecision).toBeNull();
 
   const saved = repository.facts.get(decision.fixtureId);
-  expect(saved).toBeDefined();
+  if (saved === undefined) throw new Error('missing chosen fixture facts');
   const side =
-    saved?.homeFranchiseId === decision.franchiseId
+    saved.homeFranchiseId === decision.franchiseId
       ? saved.playerStats.home
       : saved.playerStats.away;
   const controlledLine = side.find((line) => line.playerId === decision.playerId);

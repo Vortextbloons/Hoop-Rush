@@ -1,6 +1,8 @@
 import {
   HOOP_LEGACY_CREATION_RULES,
   createHoopLegacyProspect,
+  hoopLegacyRatingCap,
+  hoopLegacyRatingCost,
   hoopLegacyRatingPointCost,
   hoopLegacyStandardPresetBuild,
   previewHoopLegacyBuild,
@@ -12,6 +14,8 @@ import {
   POSITIONS,
   type HoopLegacyArchetype,
   type HoopRushManifest,
+  type PortraitId,
+  type PortraitLibrary,
   type Position,
   type Seed,
   type SimulationRatings,
@@ -23,6 +27,7 @@ import type {
   HoopLegacyComparisonView,
   HoopLegacyPortraitView,
   HoopLegacyRatingKey,
+  HoopLegacyRatingNotice,
   HoopLegacyScoutingView,
   HoopLegacyValidationIssueView,
 } from './hoop-legacy-builder-view.js';
@@ -40,6 +45,8 @@ export interface HoopLegacyBuilderDraft {
   readonly heightInches: number;
   readonly weightLbs: number;
   readonly ratings: SimulationRatings;
+  /** Face chosen in the builder; null keeps the identity's derived assignment. */
+  readonly portraitId: PortraitId | null;
 }
 
 const POSITION_LABELS: Readonly<Record<Position, string>> = {
@@ -257,6 +264,7 @@ export function hoopLegacyInitialBuilderDraft(): HoopLegacyBuilderDraft {
     heightInches: preset.heightInches,
     weightLbs: preset.weightLbs,
     ratings: { ...preset.ratings },
+    portraitId: null,
   };
 }
 
@@ -281,6 +289,25 @@ export function hoopLegacyIsStandardDraft(draft: HoopLegacyBuilderDraft): boolea
   return (Object.keys(preset.ratings) as HoopLegacyRatingKey[]).every(
     (key) => draft.ratings[key] === preset.ratings[key],
   );
+}
+
+/**
+ * Highest rating the remaining budget can buy for one attribute. The engine
+ * prices every point, so a multi-point edit pays each tier it crosses.
+ */
+export function hoopLegacyHighestAffordableRating(
+  key: HoopLegacyRatingKey,
+  currentValue: number,
+  remainingBudget: number,
+): number {
+  const maximum = Math.min(hoopLegacyRatingCap(key), HOOP_LEGACY_CREATION_RULES.ratingMaximum);
+  const currentCost = hoopLegacyRatingCost(currentValue);
+  let highest = currentValue;
+  for (let candidate = currentValue + 1; candidate <= maximum; candidate += 1) {
+    if (hoopLegacyRatingCost(candidate) - currentCost > remainingBudget) break;
+    highest = candidate;
+  }
+  return highest;
 }
 
 export function hoopLegacyHeightLabel(inches: number): string {
@@ -417,8 +444,10 @@ export interface HoopLegacyBuilderPresentationInput {
   readonly manifest: HoopRushManifest | null;
   readonly leagueLabel: string | null;
   readonly portrait: HoopLegacyPortraitView | null;
+  readonly portraitLibrary: PortraitLibrary | null;
   readonly busy: boolean;
   readonly error: HoopLegacyBuilderErrorView | null;
+  readonly ratingNotice?: HoopLegacyRatingNotice | null;
   readonly handlers: Pick<
     HoopLegacyBuilderViewProps,
     | 'onStageChange'
@@ -426,6 +455,7 @@ export interface HoopLegacyBuilderPresentationInput {
     | 'onPositionChange'
     | 'onMeasurementChange'
     | 'onRatingChange'
+    | 'onPortraitSelect'
     | 'onResetStage'
     | 'onResetBuild'
     | 'onComplete'
@@ -464,6 +494,9 @@ export function hoopLegacyBuilderViewOf(
       const delta = preview.ratingDeltas[key];
       spent += cost;
       const nextCost = hoopLegacyRatingPointCost(value);
+      const min = HOOP_LEGACY_CREATION_RULES.ratingMinimum;
+      const max = Math.min(cap, HOOP_LEGACY_CREATION_RULES.ratingMaximum);
+      const maxAffordable = hoopLegacyHighestAffordableRating(key, value, preview.remaining);
       return {
         key,
         label: RATING_LABELS[key],
@@ -471,11 +504,12 @@ export function hoopLegacyBuilderViewOf(
         effectiveValue: preview.effectiveRatings[key],
         delta,
         cost: nextCost,
-        canIncrease:
-          value < HOOP_LEGACY_CREATION_RULES.ratingMaximum &&
-          value < cap &&
-          preview.remaining >= nextCost,
-        canDecrease: value > HOOP_LEGACY_CREATION_RULES.ratingMinimum,
+        min,
+        max,
+        maxAffordable,
+        notice: input.ratingNotice?.key === key ? input.ratingNotice.message : null,
+        canIncrease: value < maxAffordable,
+        canDecrease: value > min,
       };
     });
     return { id: group.id, label: group.label, spent, ratings };
@@ -515,6 +549,7 @@ export function hoopLegacyBuilderViewOf(
       badgeLabel: standard,
     },
     portrait,
+    portraitLibrary: input.portraitLibrary,
     body: {
       selectedPositionId: draft.position,
       positions: POSITIONS.map((position) => {
@@ -571,13 +606,18 @@ export function hoopLegacyBuilderViewOf(
     scouting: hoopLegacyScoutingViewOf(report, reasons.join(', ') || null),
     validation,
     tradeoff:
-      preview.remaining < 20
+      preview.physicalTradeoffs.length > 0
         ? {
-            title: 'Budget is nearly spent',
-            message:
-              'Lower a rating to move points into another part of the build. Every point above 40 spends from the same budget.',
+            title: 'Body trade-off',
+            message: preview.physicalTradeoffs.map((entry) => entry.reason).join(' '),
           }
-        : null,
+        : preview.remaining < 20
+          ? {
+              title: 'Budget is nearly spent',
+              message:
+                'Lower a rating to move points into another part of the build. Every point above 40 spends from the same budget.',
+            }
+          : null,
     busy: input.busy,
     busyLabel: 'Entering the draft…',
     error: input.error,

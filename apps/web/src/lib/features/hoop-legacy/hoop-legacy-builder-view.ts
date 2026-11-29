@@ -9,8 +9,12 @@
 import type {
   HoopRushManifest,
   PeakPlayerSeason,
+  PortraitLibrary,
   SimulationRatings,
 } from '@hoop-rush/data-contracts';
+import type { HoopLegacyPortraitView } from './hoop-legacy-view.js';
+
+export type { HoopLegacyPortraitView };
 
 export type HoopLegacyBuilderStageId = 'player' | 'body' | 'game' | 'future';
 
@@ -62,13 +66,6 @@ export interface HoopLegacyIdentityPatch {
   readonly firstName?: string;
   readonly lastName?: string;
   readonly age?: number;
-}
-
-export interface HoopLegacyPortraitView {
-  readonly src?: string | null;
-  readonly alt?: string | null;
-  readonly initials: string;
-  readonly jerseyNumber?: string | null;
 }
 
 export interface HoopLegacyMeasurementInputView {
@@ -124,7 +121,14 @@ export interface HoopLegacyRatingView {
   readonly effectiveValue?: number | null;
   /** Effective minus purchased; omit when body choices do not change it. */
   readonly delta?: number | null;
+  /** Budget cost of the next point; zero when the next point is free. */
   readonly cost: number;
+  readonly min: number;
+  readonly max: number;
+  /** Highest rating the remaining build budget can reach right now. */
+  readonly maxAffordable: number;
+  /** Feedback for an entry that the cap or budget clamped. */
+  readonly notice?: string | null;
   readonly canIncrease: boolean;
   readonly canDecrease: boolean;
 }
@@ -140,7 +144,15 @@ export interface HoopLegacyRatingGroupView {
 
 export interface HoopLegacyRatingEdit {
   readonly key: HoopLegacyRatingKey;
-  readonly delta: -1 | 1;
+  /** Relative step from minus and plus controls. */
+  readonly delta?: -1 | 1;
+  /** Absolute value from the slider or numeric field. */
+  readonly value?: number;
+}
+
+export interface HoopLegacyRatingNotice {
+  readonly key: HoopLegacyRatingKey;
+  readonly message: string;
 }
 
 export interface HoopLegacyTradeoffView {
@@ -203,6 +215,8 @@ export interface HoopLegacyBuilderViewProps {
   readonly stage: HoopLegacyBuilderStageId;
   readonly identity: HoopLegacyBuilderIdentityView;
   readonly portrait: HoopLegacyPortraitView;
+  /** Published library for the portrait picker; null when it could not load. */
+  readonly portraitLibrary: PortraitLibrary | null;
   readonly body: HoopLegacyBodyView;
   readonly budget: HoopLegacyBudgetView;
   readonly ratingGroups: readonly HoopLegacyRatingGroupView[];
@@ -219,6 +233,7 @@ export interface HoopLegacyBuilderViewProps {
   readonly onStageChange: (stage: HoopLegacyBuilderStageId) => void;
   readonly onIdentityChange: (patch: HoopLegacyIdentityPatch) => void;
   readonly onPositionChange: (positionId: string) => void;
+  readonly onPortraitSelect: (portraitId: string) => void;
   readonly onMeasurementChange: (edit: HoopLegacyMeasurementEdit) => void;
   readonly onRatingChange: (edit: HoopLegacyRatingEdit) => void;
   readonly onResetStage: () => void;

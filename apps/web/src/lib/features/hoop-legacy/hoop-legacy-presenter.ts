@@ -155,13 +155,14 @@ export function hoopLegacyPortraitViewOf(
 ): HoopLegacyPortraitView {
   const initials = characterInitials(displayName);
   if (library === null) {
-    return { src: null, alt: `Portrait of ${displayName}`, initials };
+    return { id: null, src: null, alt: `Portrait of ${displayName}`, initials };
   }
   const entry = portraitEntryFor(library, { playerId, portraitId: portraitId ?? null });
   if (entry === null) {
-    return { src: null, alt: `Portrait of ${displayName}`, initials };
+    return { id: null, src: null, alt: `Portrait of ${displayName}`, initials };
   }
   return {
+    id: entry.id,
     src: portraitAssetUrl(entry.portrait),
     alt: `Portrait of ${displayName}`,
     initials,

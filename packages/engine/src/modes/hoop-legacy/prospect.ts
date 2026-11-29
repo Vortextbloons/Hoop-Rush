@@ -4,6 +4,7 @@ import {
   SIMULATION_TENDENCIES,
   playerIdSchema,
   portraitIdForPlayer,
+  portraitIdSchema,
   simulationPlayerSchema,
   type PlayerId,
   type PortraitId,
@@ -372,6 +373,8 @@ export function hoopLegacyRatingPointCost(currentValue: number): number {
  * result: body choices are expressed as effective-rating trade-offs instead.
  */
 export function hoopLegacyRatingCap(_rating: HoopLegacyRatingKey, _heightInches?: number): number {
+  void _rating;
+  void _heightInches;
   return HOOP_LEGACY_CREATION_RULES.ratingMaximum;
 }
 
@@ -486,7 +489,9 @@ function effectiveRatingsOf(
 ): SimulationRatings {
   const effective = {} as SimulationRatings;
   for (const key of REQUIRED_RATING_KEYS) {
-    effective[key] = Math.round(clamp(purchased[key] + deltas[key], 1, 100));
+    effective[key] = Math.round(
+      clamp(purchased[key] + deltas[key], 1, HOOP_LEGACY_CREATION_RULES.ratingMaximum),
+    );
   }
   return effective;
 }
@@ -733,19 +738,25 @@ export function previewHoopLegacyBuild(input: HoopLegacyBuildInput): HoopLegacyB
   const physical = hoopLegacyPhysicalProfile(modelHeight, modelWeight);
   const purchasedRatings = { ...input.ratings };
   const effectiveRatings = effectiveRatingsOf(purchasedRatings, physical.deltas);
-  const physicalTradeoffs: HoopLegacyPhysicalTradeoff[] = physical.tradeoffs.map((tradeoff) => ({
-    rating: tradeoff.rating,
-    purchased: purchasedRatings[tradeoff.rating],
-    effective: effectiveRatings[tradeoff.rating],
-    delta: physical.deltas[tradeoff.rating],
-    reason: physicalTradeoffReason(
-      tradeoff.rating,
-      physical.deltas[tradeoff.rating],
-      physical.frame,
-    ),
-  }));
+  const ratingDeltas = {} as Record<HoopLegacyRatingKey, number>;
+  for (const key of REQUIRED_RATING_KEYS) {
+    ratingDeltas[key] = effectiveRatings[key] - purchasedRatings[key];
+  }
+  const physicalTradeoffs: HoopLegacyPhysicalTradeoff[] = physical.tradeoffs
+    .map((tradeoff) => ({
+      rating: tradeoff.rating,
+      purchased: purchasedRatings[tradeoff.rating],
+      effective: effectiveRatings[tradeoff.rating],
+      delta: ratingDeltas[tradeoff.rating],
+      reason: physicalTradeoffReason(
+        tradeoff.rating,
+        ratingDeltas[tradeoff.rating],
+        physical.frame,
+      ),
+    }))
+    .filter((tradeoff) => tradeoff.delta !== 0);
 
-  const primaryPosition = normalizedPositions[0] ?? 'SF';
+  const primaryPosition = playablePositions.find((position) => POSITION_SET.has(position)) ?? 'SF';
   const advisoryHeightRange = rules.heightInchesByPosition[primaryPosition];
   const advisoryWeightRange = hoopLegacyWeightRange(modelHeight);
   const advisories: HoopLegacyBuildAdvisory[] = [];
@@ -814,7 +825,7 @@ export function previewHoopLegacyBuild(input: HoopLegacyBuildInput): HoopLegacyB
     weightRange: advisoryWeightRange,
     purchasedRatings,
     effectiveRatings,
-    ratingDeltas: physical.deltas,
+    ratingDeltas,
     physicalFrame: physical.frame,
     physicalTradeoffs,
     advisories,
@@ -873,6 +884,7 @@ function assembleProspect(input: {
   readonly overall: number;
   readonly effectiveRatings: SimulationRatings;
   readonly tendencies: SimulationTendencies;
+  readonly portraitId?: PortraitId;
 }): HoopLegacyProspect {
   const player = simulationPlayerSchema.parse({
     playerId: input.playerId,
@@ -897,7 +909,7 @@ function assembleProspect(input: {
     ),
     archetype: classifyArchetype(player),
     seed: input.seed,
-    portraitId: portraitIdForPlayer(player.playerId),
+    portraitId: input.portraitId ?? portraitIdForPlayer(player.playerId),
   };
 }
 
@@ -905,11 +917,15 @@ function assembleProspect(input: {
  * Validates a builder (standard or custom) and converts it into the same
  * simulation player shape used by the league. Invalid builds throw with the
  * preview issues attached so the route can show them beside the offending field.
+ *
+ * `portraitId` records the face the player chose during creation. Without it the
+ * identity derives its own stable assignment.
  */
 export function createHoopLegacyProspect(input: {
   readonly build: HoopLegacyBuildInput;
   readonly seed: Seed;
   readonly ordinal?: number;
+  readonly portraitId?: PortraitId;
 }): HoopLegacyProspect {
   const preview = assertHoopLegacyBuild(input.build);
   const ordinal = input.ordinal ?? 0;
@@ -921,6 +937,9 @@ export function createHoopLegacyProspect(input: {
     overall: preview.overall,
     effectiveRatings: preview.effectiveRatings,
     tendencies: preview.tendencies,
+    ...(input.portraitId === undefined
+      ? {}
+      : { portraitId: portraitIdSchema.parse(input.portraitId) }),
   });
 }
 

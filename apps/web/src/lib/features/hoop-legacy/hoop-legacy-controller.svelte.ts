@@ -17,13 +17,13 @@ import {
   HOOP_LEGACY_CREATION_RULES,
   generateHoopLegacyDraftClass,
   hoopLegacyProspectPlayerId,
-  hoopLegacyRatingPointCost,
   previewHoopLegacyBuild,
   type HoopLegacyProspect,
 } from '@hoop-rush/engine';
 import {
   HOOP_LEGACY_DRAFT_CLASS_SIZE,
   POSITIONS,
+  portraitIdSchema,
   type CommandId,
   type EraSimulationProfile,
   type HoopLegacyScheduledFixture,
@@ -47,6 +47,7 @@ import {
 import {
   hoopLegacyBuilderInput,
   hoopLegacyBuilderViewOf,
+  hoopLegacyHighestAffordableRating,
   hoopLegacyInitialBuilderDraft,
   type HoopLegacyBuilderDraft,
 } from './hoop-legacy-builder-presenter.js';
@@ -56,6 +57,7 @@ import type {
   HoopLegacyIdentityPatch,
   HoopLegacyMeasurementEdit,
   HoopLegacyRatingEdit,
+  HoopLegacyRatingNotice,
 } from './hoop-legacy-builder-view.js';
 import type { HoopLegacyDraftViewProps } from './hoop-legacy-draft-view.js';
 import {
@@ -132,6 +134,7 @@ export class HoopLegacyController {
   #recoverable = $state(true);
   #setupError = $state.raw<HoopLegacySetupErrorView | null>(null);
   #builderError = $state.raw<HoopLegacyUiError | null>(null);
+  #ratingNotice = $state.raw<HoopLegacyRatingNotice | null>(null);
   #draftError = $state.raw<HoopLegacyUiError | null>(null);
 
   #repository: HoopLegacyLocalRepository | null;
@@ -210,9 +213,16 @@ export class HoopLegacyController {
       generatedClass: this.#generatedClassFor(universe.seed),
       manifest: this.#manifest,
       leagueLabel: this.#leagueLabelOf(),
-      portrait: hoopLegacyPortraitViewOf(this.#portraitLibrary, portraitPlayerId, displayName),
+      portrait: hoopLegacyPortraitViewOf(
+        this.#portraitLibrary,
+        portraitPlayerId,
+        displayName,
+        this.#builderDraft.portraitId,
+      ),
+      portraitLibrary: this.#portraitLibrary,
       busy: this.#busy && this.#retryKind === 'career',
       error: this.#builderError,
+      ratingNotice: this.#ratingNotice,
       handlers: {
         onStageChange: (stage) => {
           this.setStage(stage);
@@ -222,6 +232,9 @@ export class HoopLegacyController {
         },
         onPositionChange: (positionId) => {
           this.setPosition(positionId);
+        },
+        onPortraitSelect: (portraitId) => {
+          this.setPortrait(portraitId);
         },
         onMeasurementChange: (edit) => {
           this.setMeasurement(edit);
@@ -452,6 +465,7 @@ export class HoopLegacyController {
 
   setStage(stage: HoopLegacyBuilderStageId): void {
     if (this.#busy) return;
+    if (stage !== this.#builderStage) this.#ratingNotice = null;
     this.#builderStage = stage;
   }
 
@@ -476,6 +490,14 @@ export class HoopLegacyController {
     this.#builderError = null;
   }
 
+  setPortrait(portraitId: string): void {
+    if (this.#busy) return;
+    const parsed = portraitIdSchema.safeParse(portraitId);
+    if (!parsed.success) return;
+    this.#builderDraft = { ...this.#builderDraft, portraitId: parsed.data };
+    this.#builderError = null;
+  }
+
   setMeasurement(edit: HoopLegacyMeasurementEdit): void {
     if (this.#busy) return;
     if (edit.id === 'heightInches') {
@@ -493,44 +515,55 @@ export class HoopLegacyController {
   adjustRating(edit: HoopLegacyRatingEdit): void {
     if (this.#busy) return;
     const current = this.#builderDraft.ratings[edit.key];
+    const requested = edit.value ?? current + (edit.delta ?? 0);
+    if (!Number.isFinite(requested)) return;
     const preview = previewHoopLegacyBuild(hoopLegacyBuilderInput(this.#builderDraft));
-    const cap = preview.ratingsCap[edit.key];
-    if (edit.delta > 0) {
-      const next = Math.min(current + 1, cap, HOOP_LEGACY_CREATION_RULES.ratingMaximum);
-      if (next <= current) return;
-      if (preview.remaining < hoopLegacyRatingPointCost(current)) return;
-      this.#builderDraft = {
-        ...this.#builderDraft,
-        ratings: { ...this.#builderDraft.ratings, [edit.key]: next },
-      };
-    } else {
-      const next = Math.max(current - 1, HOOP_LEGACY_CREATION_RULES.ratingMinimum);
-      if (next >= current) return;
-      this.#builderDraft = {
-        ...this.#builderDraft,
-        ratings: { ...this.#builderDraft.ratings, [edit.key]: next },
-      };
+    const min = HOOP_LEGACY_CREATION_RULES.ratingMinimum;
+    const max = Math.min(preview.ratingsCap[edit.key], HOOP_LEGACY_CREATION_RULES.ratingMaximum);
+    const rounded = Math.round(requested);
+    let target = Math.min(max, Math.max(min, rounded));
+    if (target > current) {
+      target = Math.min(
+        target,
+        hoopLegacyHighestAffordableRating(edit.key, current, preview.remaining),
+      );
     }
+    const notice =
+      rounded > max
+        ? `${String(rounded)} is above the ${String(max)} rating cap. Kept at ${String(target)}.`
+        : rounded > target
+          ? `${String(rounded)} needs more budget than remains. Highest affordable is ${String(target)}.`
+          : rounded < min
+            ? `${String(rounded)} is below the ${String(min)} rating minimum. Kept at ${String(target)}.`
+            : null;
+    this.#ratingNotice = notice === null ? null : { key: edit.key, message: notice };
+    if (target === current) return;
+    this.#builderDraft = {
+      ...this.#builderDraft,
+      ratings: { ...this.#builderDraft.ratings, [edit.key]: target },
+    };
     this.#builderError = null;
   }
 
   resetStage(): void {
     if (this.#busy) return;
+    this.#ratingNotice = null;
     switch (this.#builderStage) {
       case 'player':
         this.#builderDraft = {
           ...this.#builderDraft,
           firstName: '',
           lastName: '',
-          age: 19,
+          age: this.#initialBuild.age,
+          portraitId: this.#initialBuild.portraitId,
         };
         break;
       case 'body':
         this.#builderDraft = {
           ...this.#builderDraft,
-          position: 'SG',
-          heightInches: 76,
-          weightLbs: 195,
+          position: this.#initialBuild.position,
+          heightInches: this.#initialBuild.heightInches,
+          weightLbs: this.#initialBuild.weightLbs,
         };
         break;
       case 'game':
@@ -546,6 +579,7 @@ export class HoopLegacyController {
 
   resetBuild(): void {
     if (this.#busy) return;
+    this.#ratingNotice = null;
     this.#builderDraft = this.#initialBuild;
     this.#builderStage = 'player';
   }
@@ -568,6 +602,9 @@ export class HoopLegacyController {
             expectedRevision,
             commandId: this.#commandIdOf(expectedRevision),
             build: hoopLegacyBuilderInput(this.#builderDraft),
+            ...(this.#builderDraft.portraitId === null
+              ? {}
+              : { portraitId: this.#builderDraft.portraitId }),
             startedAtIso: this.#nowIso(),
           },
           { repository: this.#requireRepository() },

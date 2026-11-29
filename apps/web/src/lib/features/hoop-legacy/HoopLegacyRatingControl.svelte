@@ -14,27 +14,55 @@
     onchange: (edit: HoopLegacyRatingEdit) => void;
   } = $props();
 
-  const fill = $derived(`${String(Math.min(100, Math.max(0, rating.value)))}%`);
+  let editingText = $state<string | null>(null);
+
+  const displayedText = $derived(editingText ?? String(rating.value));
+  const sliderMax = $derived(Math.max(rating.value, rating.maxAffordable));
+  const sliderDisabled = $derived(disabled || (!rating.canDecrease && sliderMax <= rating.value));
+  const fill = $derived.by(() => {
+    const span = sliderMax - rating.min;
+    const ratio = span <= 0 ? 0 : (rating.value - rating.min) / span;
+    return `--ui-range-progress: ${String(Math.min(100, Math.max(0, ratio * 100)))}%`;
+  });
+  const inputId = $derived(`hl-rating-${rating.key}-value`);
+  const noticeId = $derived(`hl-rating-${rating.key}-notice`);
+
+  function applyValue(value: number): void {
+    if (!Number.isFinite(value)) return;
+    onchange({ key: rating.key, value: Math.round(value) });
+  }
+
+  function commitEntry(): void {
+    const text = editingText;
+    editingText = null;
+    if (text === null || text.trim() === '') return;
+    const parsed = Number(text);
+    if (!Number.isFinite(parsed)) return;
+    const next = Math.round(parsed);
+    if (next === rating.value) return;
+    onchange({ key: rating.key, value: next });
+  }
 </script>
 
 <div class="hl-rating-row">
   <span class="hl-rating-copy">
     <span class="hl-rating-label">{rating.label}</span>
     <span class="hl-rating-cost">
-      Cost: {rating.cost} pt
+      {#if rating.value >= rating.max}
+        At cap
+      {:else if rating.cost === 0}
+        Next point free
+      {:else}
+        Next point {rating.cost} pt
+      {/if}
+      · Highest affordable {rating.maxAffordable}
       {#if rating.effectiveValue != null && rating.delta != null && rating.delta !== 0}
         · Eff {rating.effectiveValue} ({rating.delta > 0 ? '+' : ''}{rating.delta})
       {/if}
     </span>
   </span>
 
-  <span class="hl-rating-track" aria-hidden="true">
-    <span class="hl-rating-fill" style:width={fill}></span>
-  </span>
-
-  <span class="hl-rating-value">{rating.value}</span>
-
-  <span class="hl-rating-steps">
+  <span class="hl-rating-controls">
     <button
       type="button"
       class="hl-rating-step"
@@ -44,6 +72,40 @@
     >
       <Minus size={14} aria-hidden="true" />
     </button>
+
+    <label class="hl-rating-value" for={inputId}>
+      <span class="hl-rating-value-sr">{rating.label} for {athleteName}</span>
+      <input
+        id={inputId}
+        class="hl-rating-input"
+        type="number"
+        inputmode="numeric"
+        min={rating.min}
+        max={rating.max}
+        step="1"
+        value={displayedText}
+        {disabled}
+        aria-describedby={rating.notice ? noticeId : undefined}
+        onfocus={() => {
+          editingText = String(rating.value);
+        }}
+        oninput={(event) => {
+          editingText = event.currentTarget.value;
+        }}
+        onblur={commitEntry}
+        onkeydown={(event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            commitEntry();
+            event.currentTarget.blur();
+          } else if (event.key === 'Escape') {
+            editingText = null;
+            event.currentTarget.blur();
+          }
+        }}
+      />
+    </label>
+
     <button
       type="button"
       class="hl-rating-step"
@@ -54,16 +116,37 @@
       <Plus size={14} aria-hidden="true" />
     </button>
   </span>
+
+  <input
+    class="hl-rating-slider ui-range"
+    type="range"
+    min={rating.min}
+    max={sliderMax}
+    step="1"
+    value={rating.value}
+    disabled={sliderDisabled}
+    style={fill}
+    aria-label={`${rating.label} slider for ${athleteName}`}
+    aria-valuetext={`${String(rating.value)} of ${String(rating.max)}. Highest affordable ${String(rating.maxAffordable)}.`}
+    oninput={(event) => applyValue(event.currentTarget.valueAsNumber)}
+  />
+
+  {#if rating.notice}
+    <p class="hl-rating-notice" id={noticeId} role="status">{rating.notice}</p>
+  {/if}
 </div>
 
 <style>
   .hl-rating-row {
     display: grid;
-    grid-template-areas: 'copy track value steps';
-    grid-template-columns: minmax(0, 1fr) minmax(3.5rem, 0.85fr) 2rem auto;
+    grid-template-areas:
+      'copy controls'
+      'track track'
+      'notice notice';
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    gap: 0.55rem 0.65rem;
-    padding: 0.42rem 0;
+    gap: 0.35rem 0.65rem;
+    padding: 0.5rem 0;
     border-top: 1px solid color-mix(in srgb, var(--hl-line) 72%, transparent);
   }
 
@@ -77,7 +160,6 @@
     min-width: 0;
     flex-wrap: wrap;
     align-items: baseline;
-    justify-content: space-between;
     gap: 0.1rem 0.5rem;
   }
 
@@ -86,6 +168,7 @@
     font-size: 0.78rem;
     font-weight: 600;
     line-height: 1.25;
+    overflow-wrap: anywhere;
   }
 
   .hl-rating-cost {
@@ -93,39 +176,54 @@
     font-family: var(--font-mono);
     font-size: 0.55rem;
     letter-spacing: 0.02em;
-    white-space: nowrap;
+    line-height: 1.35;
   }
 
-  .hl-rating-track {
-    display: block;
-    grid-area: track;
-    height: 0.42rem;
-    overflow: hidden;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--hl-navy) 70%, var(--hl-line));
-  }
-
-  .hl-rating-fill {
-    display: block;
-    height: 100%;
-    border-radius: inherit;
-    background: linear-gradient(90deg, var(--hl-blue), var(--hl-focus));
+  .hl-rating-controls {
+    display: inline-flex;
+    grid-area: controls;
+    align-items: center;
+    gap: 0.28rem;
   }
 
   .hl-rating-value {
-    grid-area: value;
-    color: var(--hl-paper);
-    font-family: var(--font-mono);
-    font-size: 0.78rem;
-    font-variant-numeric: tabular-nums;
-    font-weight: 700;
-    text-align: right;
+    display: block;
   }
 
-  .hl-rating-steps {
-    display: inline-flex;
-    grid-area: steps;
-    gap: 0.28rem;
+  .hl-rating-value-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .hl-rating-input {
+    width: 3.4rem;
+    height: 2.75rem;
+    padding: 0 0.35rem;
+    border: 1px solid var(--hl-line-strong);
+    border-radius: 0.5rem;
+    background: color-mix(in srgb, var(--hl-navy) 55%, var(--hl-panel));
+    color: var(--hl-paper);
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    outline: none;
+    text-align: center;
+  }
+
+  .hl-rating-input:focus-visible {
+    border-color: var(--hl-focus);
+    outline: 3px solid var(--hl-focus);
+    outline-offset: 1px;
+  }
+
+  .hl-rating-slider {
+    grid-area: track;
+    width: 100%;
   }
 
   .hl-rating-step {
@@ -159,23 +257,26 @@
     opacity: 0.38;
   }
 
-  @media (max-width: 560px) {
+  .hl-rating-notice {
+    grid-area: notice;
+    margin: 0;
+    color: var(--hl-gold);
+    font-size: 0.62rem;
+    line-height: 1.4;
+  }
+
+  @media (max-width: 400px) {
     .hl-rating-row {
       grid-template-areas:
-        'copy value steps'
-        'track track track';
-      grid-template-columns: minmax(0, 1fr) 2rem auto;
-      gap: 0.4rem 0.5rem;
-      padding: 0.55rem 0;
+        'copy copy'
+        'controls controls'
+        'track track'
+        'notice notice';
     }
 
-    .hl-rating-label {
-      font-size: 0.82rem;
-    }
-
-    .hl-rating-step {
-      width: 2.75rem;
-      height: 2.75rem;
+    .hl-rating-controls {
+      width: 100%;
+      justify-content: flex-end;
     }
   }
 

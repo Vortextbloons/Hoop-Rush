@@ -66,6 +66,7 @@ export type StartHoopLegacyCareerInput = {
   readonly expectedRevision: number;
   readonly commandId: string;
   readonly build: Parameters<typeof createHoopLegacyProspect>[0]['build'];
+  readonly portraitId?: string;
   readonly startedAtIso: string;
 };
 
@@ -306,6 +307,7 @@ export async function startHoopLegacyCareer(
     build: command.build,
     seed: universe.seed,
     ordinal: 0,
+    ...(command.portraitId === undefined ? {} : { portraitId: command.portraitId }),
   });
   const classProspects: HoopLegacyProspect[] = [
     controlled,

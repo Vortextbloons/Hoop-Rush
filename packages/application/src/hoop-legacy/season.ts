@@ -1,10 +1,8 @@
 import {
   HOOP_LEGACY_SEASON_FIXTURE_COUNT,
-  HOOP_LEGACY_SEASON_SCHEMA_VERSION,
   canonicalJson,
   hoopLegacyPregameChoiceCommitInputSchema,
   hoopLegacyPregameChoiceCommandSchema,
-  hoopLegacyPregameDecisionSchema,
   hoopLegacyPlayoffBatchCommitInputSchema,
   hoopLegacyPlayoffBatchCommandSchema,
   hoopLegacyPlayoffPregameChoiceCommitInputSchema,
@@ -27,7 +25,6 @@ import {
   deriveHoopLegacyPostseason,
   hoopLegacyPlayoffGameSeed,
   type HoopLegacyPlayoffFixture,
-  type HoopLegacyPostseason,
 } from '@hoop-rush/engine';
 import { z } from 'zod';
 import { assertHoopLegacyGameFacts } from './game.ts';
@@ -48,7 +45,6 @@ import type {
 } from './ports.ts';
 
 const MAX_SEASON_BATCH = 64;
-const MAX_PLAYOFF_BATCH = 30;
 
 const openSeasonSchema = z.object({ universeId: idSchema }).strict();
 export type OpenHoopLegacySeasonInput = z.input<typeof openSeasonSchema>;
@@ -146,12 +142,6 @@ function isStaleSaveError(error: unknown): boolean {
 
 function seasonConflict(message: string): Error {
   return Object.assign(new Error(message), { name: 'SaveConflictError' });
-}
-
-function statusOf(error: unknown): string | null {
-  return typeof error === 'object' && error !== null && 'name' in error
-    ? String((error as { readonly name?: unknown }).name)
-    : null;
 }
 
 function normalizedCheckpoint(
@@ -513,11 +503,6 @@ export async function submitHoopLegacyPregameChoice(
       if (fixture === undefined) {
         throw new Error('hoop legacy: the pending decision lost its scheduled fixture');
       }
-      const request = buildHoopLegacySeasonFixtureRequest({
-        universe,
-        fixture,
-        approach: command.approach,
-      });
       const results = await dependencies.simulateSeasonBatch({
         universeId: universe.universeId,
         seasonDigest: hoopLegacySeasonDigest(universe),

@@ -485,20 +485,17 @@ export function appendHoopLegacyPlayoffGame(input: {
     games: [...target.games, game].sort((left, right) => left.gameOrdinal - right.gameOrdinal),
   };
 
-  const updatedTarget = series[targetIndex];
-  if (updatedTarget !== undefined) {
-    const roundSeries = series.filter((entry) => entry.round === game.round);
-    const roundComplete = roundSeries.every((entry) => capRushSeriesWinner(entry) !== null);
-    if (roundComplete && game.round < NBA_PLAYOFF_ROUNDS) {
-      series.push(
-        ...nextRoundOf({
-          round: game.round + 1,
-          previous: roundSeries,
-          rows: rowsOf(input.postseason.standings),
-          regularSeasonGames: input.regularSeasonGames,
-        }),
-      );
-    }
+  const roundSeries = series.filter((entry) => entry.round === game.round);
+  const roundComplete = roundSeries.every((entry) => capRushSeriesWinner(entry) !== null);
+  if (roundComplete && game.round < NBA_PLAYOFF_ROUNDS) {
+    series.push(
+      ...nextRoundOf({
+        round: game.round + 1,
+        previous: roundSeries,
+        rows: rowsOf(input.postseason.standings),
+        regularSeasonGames: input.regularSeasonGames,
+      }),
+    );
   }
 
   const highestRound = Math.max(...series.map((entry) => entry.round));

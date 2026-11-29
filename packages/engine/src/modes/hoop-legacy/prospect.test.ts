@@ -166,6 +166,20 @@ describe('hoop legacy creation rules', () => {
     expect(valid.issues).toEqual([]);
     expect(valid.effectiveRatings.speed).toBeLessThan(HOOP_LEGACY_CREATION_RULES.ratingMaximum);
 
+    const cappedStrength = previewHoopLegacyBuild({
+      ...sevenFootGuardBuild(),
+      ratings: {
+        ...ratingsAt(HOOP_LEGACY_CREATION_RULES.ratingBase),
+        strength: HOOP_LEGACY_CREATION_RULES.ratingMaximum,
+      },
+    });
+    expect(cappedStrength.valid).toBe(true);
+    expect(cappedStrength.effectiveRatings.strength).toBe(HOOP_LEGACY_CREATION_RULES.ratingMaximum);
+    expect(cappedStrength.ratingDeltas.strength).toBe(0);
+    expect(
+      cappedStrength.physicalTradeoffs.some((tradeoff) => tradeoff.rating === 'strength'),
+    ).toBe(false);
+
     const shortHeight = previewHoopLegacyBuild({ ...weakBuild(), heightInches: 69 });
     expect(shortHeight.issues.some((issue) => issue.code === 'height-out-of-range')).toBe(true);
     const tallHeight = previewHoopLegacyBuild({ ...weakBuild(), heightInches: 91 });
@@ -238,12 +252,18 @@ describe('hoop legacy scouting estimates', () => {
     expect(report.overall).toBe(prospect.overall);
     expect(report.heightInches).toBe(84);
     expect(report.weightLbs).toBe(260);
-    expect(report.strengths.find((strength) => strength.code === 'athleticism')?.evidence).toEqual(
-      expect.arrayContaining([
-        { field: 'speed', value: prospect.player.ratings.speed },
-        { field: 'vertical', value: prospect.player.ratings.vertical },
-      ]),
-    );
+    const athleticismEvidence =
+      report.strengths.find((strength) => strength.code === 'athleticism')?.evidence ?? [];
+    expect(
+      athleticismEvidence.some(
+        (entry) => entry.field === 'speed' && entry.value === prospect.player.ratings.speed,
+      ),
+    ).toBe(true);
+    expect(
+      athleticismEvidence.some(
+        (entry) => entry.field === 'vertical' && entry.value === prospect.player.ratings.vertical,
+      ),
+    ).toBe(true);
     expect(prospect.player.ratings.speed).toBe(81);
     expect(prospect.player.ratings.strength).toBe(72);
 
@@ -312,7 +332,9 @@ describe('hoop legacy generated prospects', () => {
       expect(prospect.player.weightLbs).toBeLessThanOrEqual(weightRange[1]);
       for (const key of REQUIRED_RATING_KEYS) {
         expect(prospect.player.ratings[key]).toBeGreaterThanOrEqual(1);
-        expect(prospect.player.ratings[key]).toBeLessThanOrEqual(100);
+        expect(prospect.player.ratings[key]).toBeLessThanOrEqual(
+          HOOP_LEGACY_CREATION_RULES.ratingMaximum,
+        );
       }
       expect(prospect.overall).toBe(
         hoopLegacyOverallOf(prospect.player.ratings, prospect.player.positions),

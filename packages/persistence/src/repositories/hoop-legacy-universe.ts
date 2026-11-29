@@ -11,7 +11,6 @@ import {
   hoopLegacyPregameChoiceReceiptSchema,
   hoopLegacySeasonBatchCommitInputSchema,
   hoopLegacySeasonBatchReceiptSchema,
-  hoopLegacySeasonCheckpointSchema,
   hoopLegacySeasonSummarySchema,
   hoopLegacyStartCareerCommitInputSchema,
   hoopLegacyUndraftedSigningCommitInputSchema,

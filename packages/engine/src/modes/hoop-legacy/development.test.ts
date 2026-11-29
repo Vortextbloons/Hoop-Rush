@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 import {
   REQUIRED_RATING_KEYS,
+  playerIdSchema,
+  seedSchema,
   playerVersionId,
   type HoopLegacyPlayerTotals,
   type SimulationPlayer,
@@ -8,6 +10,10 @@ import {
 } from '@hoop-rush/data-contracts';
 import { buildSimulationPlayer, seedFromString } from '@hoop-rush/test-fixtures';
 import { developHoopLegacyPlayer } from './development.ts';
+
+function developmentSeed(value: string) {
+  return seedSchema.parse(seedFromString(value));
+}
 
 function ratingsAt(value: number): SimulationRatings {
   return Object.fromEntries(REQUIRED_RATING_KEYS.map((key) => [key, value])) as SimulationRatings;
@@ -38,9 +44,10 @@ function seasonStats(overrides: Partial<HoopLegacyPlayerTotals> = {}): HoopLegac
 }
 
 function player(overrides: Partial<SimulationPlayer> = {}): SimulationPlayer {
+  const playerId = playerIdSchema.parse('legacy-growth-player');
   return buildSimulationPlayer({
-    playerId: 'legacy-growth-player',
-    playerVersionId: playerVersionId('legacy-growth-player', 'lakers', '2020s', '2021-22'),
+    playerId,
+    playerVersionId: playerVersionId(playerId, 'lakers', '2020s', '2021-22'),
     displayName: 'Growth Player',
     positions: ['SG'],
     overall: 70,
@@ -58,7 +65,7 @@ describe('hoop legacy development and aging', () => {
       age: 21,
       role: rotationRole,
       seasonStats: seasonStats(),
-      seed: seedFromString('legacy-development-replay'),
+      seed: developmentSeed('legacy-development-replay'),
       potentialOverall: 92,
     };
 
@@ -72,7 +79,7 @@ describe('hoop legacy development and aging', () => {
       age: 20,
       role: rotationRole,
       seasonStats: seasonStats(),
-      seed: seedFromString('legacy-development-caps'),
+      seed: developmentSeed('legacy-development-caps'),
       potentialOverall: 100,
       controlledPlayer: true,
       bankedDevelopmentPoints: 20,
@@ -108,7 +115,7 @@ describe('hoop legacy development and aging', () => {
         assists: 350,
         rebounds: 350,
       }),
-      seed: seedFromString('legacy-manual-upgrade'),
+      seed: developmentSeed('legacy-manual-upgrade'),
       potentialOverall: 92,
       controlledPlayer: true,
       bankedDevelopmentPoints: 0,
@@ -124,6 +131,39 @@ describe('hoop legacy development and aging', () => {
     );
     expect(result.player.ratings.threePoint).toBeGreaterThanOrEqual(70);
     expect(result.player.overall).toBeLessThanOrEqual(result.potentialOverall);
+  });
+
+  it('biases controlled natural growth toward an optional development plan', () => {
+    const source = player({ ratings: ratingsAt(68) });
+    const results = Array.from({ length: 32 }, (_, index) =>
+      developHoopLegacyPlayer({
+        player: source,
+        age: 20,
+        role: { assignment: 'starter', minutesPerGame: 30 },
+        seasonStats: seasonStats({
+          gamesPlayed: 70,
+          gamesStarted: 70,
+          seconds: 70 * 30 * 60,
+          points: 1260,
+          assists: 280,
+          rebounds: 350,
+        }),
+        seed: developmentSeed(`legacy-development-plan-${String(index)}`),
+        potentialOverall: 92,
+        controlledPlayer: true,
+        developmentPlan: { focus: 'shooting' },
+      }),
+    );
+
+    expect(
+      results.some((result) =>
+        ['midrange', 'threePoint', 'freeThrow'].some(
+          (rating) =>
+            result.player.ratings[rating as keyof SimulationRatings] >
+            source.ratings[rating as keyof SimulationRatings],
+        ),
+      ),
+    ).toBe(true);
   });
 
   it('uses bench minutes and defensive production for specialist growth and shares natural rules with AI', () => {
@@ -155,7 +195,7 @@ describe('hoop legacy development and aging', () => {
         steals: 124,
         blocks: 100,
       }),
-      seed: seedFromString('legacy-specialist-development'),
+      seed: developmentSeed('legacy-specialist-development'),
       potentialOverall: 90,
     };
     const ai = developHoopLegacyPlayer(input);
@@ -204,7 +244,7 @@ describe('hoop legacy development and aging', () => {
       blocks: 0,
     });
     const seeds = Array.from({ length: 32 }, (_, index) =>
-      seedFromString(`legacy-sixth-man-${String(index)}`),
+      developmentSeed(`legacy-sixth-man-${String(index)}`),
     );
     const results = seeds.map((seed) =>
       developHoopLegacyPlayer({
@@ -245,10 +285,11 @@ describe('hoop legacy development and aging', () => {
   });
 
   it('ages a LeBron 2021-22 snapshot faster physically than in skill and decision ratings', () => {
+    const lebronId = playerIdSchema.parse('historical-lebron-2021-22');
     const snapshot = player({
-      playerId: 'historical-lebron-2021-22',
+      playerId: lebronId,
       displayName: 'LeBron James',
-      playerVersionId: playerVersionId('historical-lebron-2021-22', 'lakers', '2020s', '2021-22'),
+      playerVersionId: playerVersionId(lebronId, 'lakers', '2020s', '2021-22'),
       positions: ['SF', 'PF', 'PG', 'SG'],
       overall: 91,
       ratings: {
@@ -299,7 +340,7 @@ describe('hoop legacy development and aging', () => {
         age: currentAge,
         role: { assignment: 'starter', minutesPerGame: 37.2 },
         seasonStats: snapshotStats,
-        seed: seedFromString(`legacy-lebron-trajectory-${String(season)}`),
+        seed: developmentSeed(`legacy-lebron-trajectory-${String(season)}`),
         potentialOverall: 100,
       });
       currentPlayer = result.player;

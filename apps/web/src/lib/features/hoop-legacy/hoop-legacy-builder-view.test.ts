@@ -48,6 +48,9 @@ function rating(key: HoopLegacyRatingKey, value: number): HoopLegacyRatingView {
     label: RATING_LABELS[key],
     value,
     cost: 1,
+    min: 25,
+    max: 90,
+    maxAffordable: 90,
     canIncrease: true,
     canDecrease: true,
   };
@@ -79,6 +82,8 @@ const BASE_PROPS: HoopLegacyBuilderViewProps = {
     initials: 'MR',
     jerseyNumber: null,
   },
+  portraitLibrary: null,
+  portraitLibrary: null,
   body: {
     selectedPositionId: 'SG',
     positions: [
@@ -205,6 +210,7 @@ const BASE_PROPS: HoopLegacyBuilderViewProps = {
   onStageChange: () => undefined,
   onIdentityChange: () => undefined,
   onPositionChange: () => undefined,
+  onPortraitSelect: () => undefined,
   onMeasurementChange: () => undefined,
   onRatingChange: () => undefined,
   onResetStage: () => undefined,
@@ -212,6 +218,7 @@ const BASE_PROPS: HoopLegacyBuilderViewProps = {
   onComplete: () => undefined,
   onRetry: () => undefined,
   onRetryScouting: () => undefined,
+  onPortraitSelect: () => undefined,
 };
 
 function renderBuilder(overrides: Partial<HoopLegacyBuilderViewProps> = {}): string {
@@ -288,6 +295,37 @@ describe('HoopLegacyRookieBuilderView', () => {
     for (const label of Object.values(RATING_LABELS)) {
       expect(game).toContain(label);
     }
+  });
+
+  test('syncs a slider, numeric entry, and one-point steps for every rating row', () => {
+    const body = renderBuilder();
+
+    expect((body.match(/type="range"/g) ?? []).length).toBe(18);
+    expect((body.match(/type="number"/g) ?? []).length).toBe(18);
+    expect(body).toContain('Three-point slider for Malachi Rivers');
+    expect(body).toContain('Three-point for Malachi Rivers');
+    expect(body).toContain('Highest affordable 90');
+    expect(body).toContain('aria-valuetext="82 of 90. Highest affordable 90."');
+  });
+
+  test('shows the affordable ceiling and clamped-entry feedback beside the row', () => {
+    const ratingGroups = BASE_PROPS.ratingGroups.map((group) => ({
+      ...group,
+      ratings: group.ratings.map((entry) =>
+        entry.key === 'threePoint'
+          ? {
+              ...entry,
+              maxAffordable: 84,
+              notice: '95 needs more budget than remains. Highest affordable is 84.',
+            }
+          : entry,
+      ),
+    }));
+    const body = renderBuilder({ ratingGroups });
+
+    expect(body).toContain('Highest affordable 84');
+    expect(body).toContain('95 needs more budget than remains. Highest affordable is 84.');
+    expect(body).toContain('role="status"');
   });
 
   test('shows budget, cap, base range, and the supplied explanation', () => {

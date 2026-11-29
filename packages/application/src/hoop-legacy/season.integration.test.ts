@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import {
   HOOP_LEGACY_SEASON_FIXTURE_COUNT,
   canonicalJson,
+  commandIdSchema,
   eraSimulationProfileSchema,
   hoopLegacyGameFactsSchema,
   parseModernRoster,
@@ -26,7 +27,6 @@ import {
   openHoopLegacySeasonSummary,
   startHoopLegacyCareer,
   submitHoopLegacyPregameChoice,
-  type HoopLegacySeasonSnapshot,
 } from './index.ts';
 import { MemoryHoopLegacySeasonRepository, createSeasonSimulators } from './season-test-support.ts';
 
@@ -79,7 +79,7 @@ test(
     );
     if (career.kind !== 'committed') throw new Error('expected a committed career');
     const dependencies = { repository, ...createSeasonSimulators() };
-    const started = performance.now();
+    const started = Bun.nanoseconds();
     let season = await openHoopLegacySeason({ universeId }, dependencies);
     if (season === null) throw new Error('missing season');
     expect(season.universe.revision - season.universe.nextFixtureIndex).toBeLessThanOrEqual(1);
@@ -117,9 +117,6 @@ test(
         season = outcome;
         break;
       }
-      if (outcome.kind !== 'committed' && outcome.kind !== 'replayed') {
-        throw new Error(`unexpected regular outcome ${outcome.kind}`);
-      }
       season = outcome;
       const decision = outcome.pendingDecision;
       if (decision !== null) {
@@ -154,15 +151,14 @@ test(
 
     let playoffBatches = 0;
     let playoffDecisions = 0;
-    let lastPlayoffCommand: {
+    const committedPlayoffCommands: {
       readonly expectedRevision: number;
       readonly expectedPlayoffGames: number;
       readonly commandId: string;
       readonly maxGames: number;
-    } | null = null;
-    let lastCommittedPlayoffCommand: typeof lastPlayoffCommand = null;
+    }[] = [];
     for (; playoffBatches < 30; playoffBatches += 1) {
-      lastPlayoffCommand = {
+      const command = {
         expectedRevision: season.universe.revision,
         expectedPlayoffGames: season.checkpoint.playoffGamesPlayed,
         commandId: `legacy-playoff-batch-${String(playoffBatches)}`,
@@ -171,18 +167,15 @@ test(
       const outcome = await advanceHoopLegacyPlayoffs(
         {
           universeId,
-          ...lastPlayoffCommand,
+          ...command,
           committedAtIso: COMMITTED_AT,
         },
         dependencies,
       );
       if (outcome.kind === 'stale') throw new Error('unexpected stale playoff batch');
-      season = outcome as HoopLegacySeasonSnapshot;
+      season = outcome;
       if (outcome.kind === 'season-complete') break;
-      if (outcome.kind !== 'committed' && outcome.kind !== 'replayed') {
-        throw new Error(`unexpected playoff outcome ${outcome.kind}`);
-      }
-      lastCommittedPlayoffCommand = lastPlayoffCommand;
+      committedPlayoffCommands.push(command);
       const decision = outcome.pendingDecision;
       if (decision !== null) {
         playoffDecisions += 1;
@@ -202,7 +195,7 @@ test(
         season = choice;
       }
     }
-    const elapsed = performance.now() - started;
+    const elapsed = (Bun.nanoseconds() - started) / 1_000_000;
 
     expect(season.stage).toBe('complete');
     expect(season.regularSeasonGamesPlayed).toBe(HOOP_LEGACY_SEASON_FIXTURE_COUNT);
@@ -271,22 +264,22 @@ test(
       );
       expect(replay.kind).toBe('replayed');
       if (replay.kind === 'replayed') {
-        expect(replay.receipt.commandId).toBe(lastSeasonCommand.commandId);
+        expect(replay.receipt.commandId).toBe(commandIdSchema.parse(lastSeasonCommand.commandId));
       }
     }
-    if (lastPlayoffCommand !== null) {
-      const replayInput = lastCommittedPlayoffCommand ?? lastPlayoffCommand;
+    const finalPlayoffCommand = committedPlayoffCommands.at(-1);
+    if (finalPlayoffCommand !== undefined) {
       const replay = await advanceHoopLegacyPlayoffs(
         {
           universeId,
-          ...replayInput,
+          ...finalPlayoffCommand,
           committedAtIso: COMMITTED_AT,
         },
         dependencies,
       );
       expect(replay.kind).toBe('replayed');
       if (replay.kind === 'replayed') {
-        expect(replay.receipt.commandId).toBe(replayInput.commandId);
+        expect(replay.receipt.commandId).toBe(commandIdSchema.parse(finalPlayoffCommand.commandId));
       }
     }
 

@@ -17,6 +17,10 @@ import {
   hoopLegacyCareerSchema,
   hoopLegacyDraftFactsSchema,
   hoopLegacyFixtureCommitInputSchema,
+  hoopLegacyPregameChoiceCommitInputSchema,
+  hoopLegacyPregameDecisionSchema,
+  hoopLegacySeasonBatchCommitInputSchema,
+  hoopLegacySeasonCheckpointSchema,
   idSchema,
   playerIdSchema,
   playerVersionIdSchema,
@@ -792,6 +796,152 @@ test('commits an undrafted signing with the roster assignment and draft history 
     ).rejects.toMatchObject({ name: 'SaveStaleError' });
     expect(await db.hoopLegacyDrafts.count()).toBe(1);
     expect(await db.hoopLegacyCommands.count()).toBe(2);
+  } finally {
+    db.close();
+  }
+});
+
+test('commits a season batch and its pending pregame choice atomically', async () => {
+  const { db, repository } = await openRepository('legacy-season-batch');
+  try {
+    const universe = makeUniverse('legacy-season-commit');
+    await repository.create(universe);
+    const initialSeason = hoopLegacySeasonCheckpointSchema.parse({
+      schemaVersion: 1,
+      universeId: universe.universeId,
+      seasonKey: universe.seasonKey,
+      stage: 'regular-season',
+      pendingDecision: null,
+      playoffGamesPlayed: 0,
+      championFranchiseId: null,
+      runnerUpFranchiseId: null,
+      summaryId: null,
+      completedAtIso: null,
+      updatedAtIso: '2026-11-28T13:00:00.000Z',
+    });
+    const fixture = universe.fixtures[2];
+    if (fixture === undefined) throw new Error('Missing decision fixture');
+    const homeFranchise = universe.pinnedRoster.franchises.find(
+      (candidate) => candidate.franchiseId === fixture.homeFranchiseId,
+    );
+    const controlled = homeFranchise?.players[0];
+    if (controlled === undefined) throw new Error('Missing controlled player');
+    const decision = hoopLegacyPregameDecisionSchema.parse({
+      schemaVersion: 1,
+      decisionId: 'hl-decision-test',
+      kind: 'pregame-approach',
+      phase: 'regular-season',
+      universeId: universe.universeId,
+      seasonKey: universe.seasonKey,
+      fixtureId: fixture.fixtureId,
+      homeFranchiseId: fixture.homeFranchiseId,
+      awayFranchiseId: fixture.awayFranchiseId,
+      scheduleOrder: fixture.scheduleOrder,
+      round: null,
+      seriesSlot: null,
+      gameOrdinal: null,
+      franchiseId: fixture.homeFranchiseId,
+      opponentFranchiseId: fixture.awayFranchiseId,
+      side: 'home',
+      playerId: controlled.playerId,
+      role: { assignment: 'starter', minutesPerGame: 30 },
+      options: ['scoring-load', 'creation-load', 'defensive-assignment'],
+      createdAtIso: '2026-11-28T13:00:00.000Z',
+    });
+    const facts = [makeGameFacts(universe, 0), makeGameFacts(universe, 1)];
+    const batchInput = hoopLegacySeasonBatchCommitInputSchema.parse({
+      command: {
+        universeId: universe.universeId,
+        expectedRevision: 0,
+        expectedFixtureIndex: 0,
+        commandId: 'legacy-season-batch',
+        maxFixtures: 2,
+        committedAtIso: '2026-11-28T13:00:00.000Z',
+      },
+      universe: { ...universe, revision: 2, nextFixtureIndex: 2 },
+      checkpoint: {
+        ...initialSeason,
+        pendingDecision: decision,
+        updatedAtIso: '2026-11-28T13:00:00.000Z',
+      },
+      facts,
+    });
+    const committed = await repository.commitSeasonBatch(batchInput);
+    expect(committed.status).toBe('committed');
+    expect(committed.receipt).toMatchObject({
+      revisionBefore: 0,
+      revisionAfter: 2,
+      fixtureIndexBefore: 0,
+      fixtureIndexAfter: 2,
+      pendingDecisionId: decision.decisionId,
+    });
+    expect(await repository.openSeason(universe.universeId)).toMatchObject({
+      pendingDecision: { decisionId: decision.decisionId },
+    });
+    const firstFact = facts[0];
+    if (firstFact === undefined) throw new Error('Missing first batch fact');
+    expect(await repository.getGameFacts(universe.universeId, firstFact.fixtureId)).toEqual(
+      firstFact,
+    );
+    expect(await repository.commitSeasonBatch(batchInput)).toEqual({
+      status: 'replayed',
+      receipt: committed.receipt,
+    });
+    await expect(
+      repository.commitSeasonBatch({
+        ...batchInput,
+        command: {
+          ...batchInput.command,
+          commandId: commandIdSchema.parse('legacy-season-stale'),
+        },
+      }),
+    ).rejects.toMatchObject({ name: 'SaveStaleError' });
+
+    const choiceFacts = makeGameFacts(universe, 2);
+    const choiceInput = hoopLegacyPregameChoiceCommitInputSchema.parse({
+      command: {
+        universeId: universe.universeId,
+        expectedRevision: 2,
+        commandId: 'legacy-season-choice',
+        decisionId: decision.decisionId,
+        approach: 'scoring-load',
+        committedAtIso: '2026-11-28T13:05:00.000Z',
+      },
+      universe: { ...universe, revision: 3, nextFixtureIndex: 3 },
+      checkpoint: {
+        ...initialSeason,
+        pendingDecision: null,
+        updatedAtIso: '2026-11-28T13:05:00.000Z',
+      },
+      decision,
+      facts: choiceFacts,
+      applied: {
+        playerId: controlled.playerId,
+        approach: 'scoring-load',
+        applied: true,
+        note: 'applied',
+        requestedMinutes: 30,
+        assignedOpponentPlayerId: null,
+      },
+    });
+    const choice = await repository.commitPregameChoice(choiceInput);
+    expect(choice.status).toBe('committed');
+    expect(choice.receipt).toMatchObject({
+      decisionId: decision.decisionId,
+      fixtureId: choiceFacts.fixtureId,
+      approach: 'scoring-load',
+      applied: { applied: true },
+    });
+    expect(await repository.openSeason(universe.universeId)).toMatchObject({
+      pendingDecision: null,
+    });
+    expect(await repository.getGameFacts(universe.universeId, choiceFacts.fixtureId)).toEqual(
+      choiceFacts,
+    );
+    expect(await repository.getSeasonCommand('legacy-season-choice')).toMatchObject({
+      kind: 'pregame-choice',
+      command: { decisionId: decision.decisionId },
+    });
   } finally {
     db.close();
   }
