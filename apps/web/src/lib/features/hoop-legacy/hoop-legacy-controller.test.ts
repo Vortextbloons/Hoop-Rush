@@ -487,6 +487,10 @@ test('applies slider, numeric, and step rating edits with exact tier costs, refu
     expect(builder().budget.spent).toBe(hoopLegacyRatingCost(68));
     expect(builder().budget.remaining).toBe(800 - hoopLegacyRatingCost(68));
 
+    controller.setStage('future');
+    controller.setStage('game');
+    expect(ratingOf('threePoint').value).toBe(68);
+
     builder().onRatingChange({ key: 'threePoint', value: 120 });
     expect(ratingOf('threePoint').value).toBe(90);
     expect(ratingOf('threePoint').maxAffordable).toBe(90);
@@ -522,6 +526,11 @@ test('applies slider, numeric, and step rating edits with exact tier costs, refu
     expect(ratingOf('threePoint').notice).toContain('Highest affordable is 89');
     expect(builder().budget.spent).toBe(799);
     expect(builder().budget.remaining).toBe(1);
+
+    builder().onRatingChange({ key: 'threePoint', value: 120 });
+    expect(ratingOf('threePoint').value).toBe(89);
+    expect(ratingOf('threePoint').notice).toContain('more budget');
+    expect(ratingOf('threePoint').notice).not.toContain('rating cap');
 
     builder().onRatingChange({ key: 'threePoint', value: 25 });
     expect(ratingOf('threePoint').value).toBe(25);

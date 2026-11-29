@@ -7,6 +7,7 @@
   import PageHeader from '#lib/components/ui/PageHeader.svelte';
   import PageShell from '#lib/components/ui/PageShell.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
+  import PortraitFace from '#lib/components/PortraitFace.svelte';
   import PortraitPicker from '#lib/components/basketball/PortraitPicker.svelte';
   import HoopLegacyCourtLines from './HoopLegacyCourtLines.svelte';
   import HoopLegacyRatingControl from './HoopLegacyRatingControl.svelte';
@@ -59,7 +60,6 @@
   const nextStage = $derived(hoopLegacyNextBuilderStage(stage));
   const blockingIssues = $derived(hoopLegacyBlockingIssues(validation));
   const displayName = $derived(identity.displayName.trim() || 'Unnamed prospect');
-  const portraitAlt = $derived(portrait.alt ?? `Portrait of ${displayName}`);
   const primaryLabel = $derived(
     nextStage === null ? finalActionLabel : `Continue to ${nextStage.label}`,
   );
@@ -502,14 +502,12 @@
       <aside class="hl-athlete" aria-label="Player summary">
         <div class="hl-athlete-visual">
           <span class="hl-athlete-court"><HoopLegacyCourtLines /></span>
-          {#if portrait.src}
-            <img
+          {#if portrait.id}
+            <PortraitFace
+              portraitId={portrait.id}
+              size="fill"
               class="hl-athlete-photo"
-              src={portrait.src}
-              alt={portraitAlt}
-              loading="eager"
-              fetchpriority="high"
-              decoding="async"
+              fallbackInitials={portrait.initials || '—'}
             />
           {:else}
             <div class="hl-athlete-fallback" aria-hidden="true">
@@ -774,14 +772,12 @@
     pointer-events: none;
   }
 
-  .hl-athlete-photo {
+  :global(.hl-athlete-photo) {
     position: relative;
     z-index: 1;
     width: 100%;
     height: 100%;
     min-height: 15rem;
-    object-fit: cover;
-    object-position: top center;
   }
 
   .hl-athlete-fallback {
@@ -1528,7 +1524,7 @@
       border-bottom: 0;
     }
 
-    .hl-athlete-photo {
+    :global(.hl-athlete-photo) {
       min-height: 13rem;
     }
 
@@ -1605,7 +1601,7 @@
       border-bottom: 1px solid var(--hl-line);
     }
 
-    .hl-athlete-photo {
+    :global(.hl-athlete-photo) {
       min-height: 12rem;
     }
 

@@ -73,6 +73,9 @@ function universeFor(request: {
   readonly universe?: HoopLegacyUniverse;
 }): HoopLegacyUniverse {
   if (request.universe !== undefined) {
+    if (request.universe.universeId !== request.universeId) {
+      throw new Error('the hoop legacy request names a different universe');
+    }
     hydrated = {
       universeId: request.universeId,
       digest: request.seasonDigest,

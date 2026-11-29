@@ -151,9 +151,5 @@ export default defineConfig({
     fs: {
       allow: ['../..'],
     },
-
-    hmr: {
-      clientPort: 5173,
-    },
   },
 });

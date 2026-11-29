@@ -1,5 +1,6 @@
 <script lang="ts">
   import { ArrowRight, Check, RefreshCw, Trophy } from '@lucide/svelte';
+  import PortraitFace from '#lib/components/PortraitFace.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
@@ -59,19 +60,6 @@
       null,
   );
 
-  let portraitFailed = $state(false);
-  let portraitSrc = $state<string | null>(null);
-  $effect(() => {
-    if (prospect.portrait.src !== portraitSrc) {
-      portraitSrc = prospect.portrait.src ?? null;
-      portraitFailed = false;
-    }
-  });
-
-  function portraitFallback(portrait: HoopLegacyPortraitView): boolean {
-    return portraitFailed || !portrait.src;
-  }
-
   function run(action: (() => void | Promise<void>) | undefined): void {
     if (action !== undefined) void action();
   }
@@ -94,15 +82,12 @@
       <Panel as="section" padding="lg" class="hl-draft-card" aria-label="Draft prospect">
         <div class="hl-draft-athlete">
           <span class="hl-draft-court"><HoopLegacyCourtLines /></span>
-          {#if !portraitFallback(prospect.portrait)}
-            <img
+          {#if prospect.portrait.id}
+            <PortraitFace
+              portraitId={prospect.portrait.id}
+              size="fill"
               class="hl-draft-photo"
-              src={prospect.portrait.src ?? ''}
-              alt={prospect.portrait.alt ?? `Portrait of ${prospect.displayName}`}
-              loading="eager"
-              fetchpriority="high"
-              decoding="async"
-              onerror={() => (portraitFailed = true)}
+              fallbackInitials={prospect.portrait.initials || 'HL'}
             />
           {:else}
             <div class="hl-draft-fallback" aria-hidden="true">
@@ -321,13 +306,11 @@
     pointer-events: none;
   }
 
-  .hl-draft-photo {
+  :global(.hl-draft-photo) {
     position: relative;
     z-index: 1;
     width: 100%;
     height: 17rem;
-    object-fit: cover;
-    object-position: top center;
   }
 
   .hl-draft-fallback {
@@ -645,7 +628,7 @@
       min-height: 13rem;
     }
 
-    .hl-draft-photo {
+    :global(.hl-draft-photo) {
       height: 13rem;
     }
   }

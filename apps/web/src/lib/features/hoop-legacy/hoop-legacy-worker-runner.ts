@@ -1,14 +1,9 @@
-import type {
-  HoopLegacyPlayoffGameFacts,
-  HoopLegacySeasonSummary,
-  HoopLegacyUniverse,
-} from '@hoop-rush/data-contracts';
+import type { HoopLegacyPlayoffGameFacts, HoopLegacyUniverse } from '@hoop-rush/data-contracts';
 import type {
   HoopLegacyFixtureSimulationRequest,
   HoopLegacyFixtureSimulator,
   HoopLegacyPlayoffFixtureSimulationRequest,
   HoopLegacyPlayoffFixtureSimulator,
-  HoopLegacySeasonBatchSimulationRequest,
   HoopLegacySeasonBatchSimulator,
 } from '@hoop-rush/application/hoop-legacy';
 import { newRequestId } from '#lib/ids.js';

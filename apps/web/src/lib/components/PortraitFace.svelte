@@ -17,6 +17,7 @@
     franchiseId = null,
     jerseyVariant = 'home',
     size = 'md',
+    class: className = '',
     fallbackInitials,
   }: {
     portraitId: PortraitId | null | undefined;
@@ -25,7 +26,9 @@
     /** Franchise whose palette tints the jersey; null keeps the neutral white jersey. */
     franchiseId?: string | null;
     jerseyVariant?: JerseyVariant;
-    size?: 'xs' | 'sm' | 'md' | 'court' | 'xl';
+    size?: 'xs' | 'sm' | 'md' | 'court' | 'xl' | 'fill';
+    /** Extra classes for the frame; `fill` expects the caller to size it. */
+    class?: string;
     fallbackInitials: string;
   } = $props();
 
@@ -35,16 +38,18 @@
   let status = $state<PortraitStatus>('idle');
   let generation = 0;
 
-  const faceClass = $derived(
-    size === 'xs'
-      ? 'h-6 w-6 rounded-full text-[9px]'
-      : size === 'sm'
-        ? 'h-9 w-9 rounded-md text-xs'
-        : size === 'court'
-          ? 'h-12 w-12 rounded-full text-xs lg:h-14 lg:w-14 lg:text-sm'
-          : size === 'xl'
-            ? 'h-20 w-20 rounded-2xl text-xl md:h-24 md:w-24'
-            : 'h-12 w-12 rounded-lg text-sm',
+  const frameClass = $derived(
+    size === 'fill'
+      ? ''
+      : size === 'xs'
+        ? 'h-6 w-6 shrink-0 rounded-full text-[9px]'
+        : size === 'sm'
+          ? 'h-9 w-9 shrink-0 rounded-md text-xs'
+          : size === 'court'
+            ? 'h-12 w-12 shrink-0 rounded-full text-xs lg:h-14 lg:w-14 lg:text-sm'
+            : size === 'xl'
+              ? 'h-20 w-20 shrink-0 rounded-2xl text-xl md:h-24 md:w-24'
+              : 'h-12 w-12 shrink-0 rounded-lg text-sm',
   );
 
   function paint(target: HTMLCanvasElement, image: RgbaImage): void {
@@ -131,10 +136,10 @@
   });
 </script>
 
-<div class="relative shrink-0 overflow-hidden bg-surface-3 {faceClass}">
+<div class="relative overflow-hidden bg-surface-3 {frameClass} {className}">
   <canvas
     bind:this={canvasEl}
-    class="h-full w-full"
+    class="h-full w-full object-cover object-top"
     width="192"
     height="192"
     aria-hidden="true"

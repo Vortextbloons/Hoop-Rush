@@ -7,11 +7,17 @@ import {
   type EraSimulationProfile,
   type ModernRoster,
 } from '@hoop-rush/data-contracts';
-import { hoopLegacyStandardPresetBuild } from '@hoop-rush/engine';
+import {
+  createEngineContext,
+  hoopLegacyStandardPresetBuild,
+  simulateHoopLegacyFixture,
+  simulateRecordedHoopLegacyFixture,
+} from '@hoop-rush/engine';
 import {
   advanceHoopLegacySeason,
   buildHoopLegacySeasonFixtureRequest,
   createHoopLegacyUniverse,
+  hoopLegacyGameFactsFromSimulation,
   openHoopLegacySeason,
   startHoopLegacyCareer,
   submitHoopLegacyPregameChoice,
@@ -97,6 +103,29 @@ test('advances a bounded batch, persists a decision, applies the choice, and rep
   if (decision === null) throw new Error('missing decision');
   if (decision.scheduleOrder === null) throw new Error('regular decision has no schedule order');
   expect(decision.scheduleOrder).toBe(outcome.universe.nextFixtureIndex);
+
+  const decisionFixture = outcome.universe.fixtures[decision.scheduleOrder];
+  if (decisionFixture === undefined) throw new Error('missing decision fixture');
+  const context = createEngineContext();
+  const scoringRequest = buildHoopLegacySeasonFixtureRequest({
+    universe: outcome.universe,
+    fixture: decisionFixture,
+    approach: 'scoring-load',
+  });
+  const creationRequest = buildHoopLegacySeasonFixtureRequest({
+    universe: outcome.universe,
+    fixture: decisionFixture,
+    approach: 'creation-load',
+  });
+  const scoringFacts = hoopLegacyGameFactsFromSimulation(
+    scoringRequest,
+    simulateHoopLegacyFixture(scoringRequest.input, context),
+  );
+  const creationFacts = hoopLegacyGameFactsFromSimulation(
+    creationRequest,
+    simulateHoopLegacyFixture(creationRequest.input, context),
+  );
+  expect(scoringFacts).not.toEqual(creationFacts);
 
   const stored = await repository.openSeason(season.universe.universeId);
   expect(stored?.pendingDecision).toEqual(decision);
@@ -184,32 +213,43 @@ test('advances a bounded batch, persists a decision, applies the choice, and rep
   expect(season.universe.nextFixtureIndex).toBeLessThan(HOOP_LEGACY_SEASON_FIXTURE_COUNT);
 });
 
-test('produces the same fixture facts from a batch and a single watched request', async () => {
+test('produces the same fixture facts from a batch, a single request, and a watched recording', async () => {
   const { repository, dependencies } = await draftedCareer('legacy-season-parity');
   const season = await openHoopLegacySeason({ universeId: 'legacy-season-parity' }, dependencies);
   if (season === null) throw new Error('missing season');
   const fixture = season.universe.fixtures[0];
-  if (fixture === undefined) throw new Error('missing fixture');
+  const secondFixture = season.universe.fixtures[1];
+  if (fixture === undefined || secondFixture === undefined) throw new Error('missing fixture');
   const request = buildHoopLegacySeasonFixtureRequest({
     universe: season.universe,
     fixture,
   });
+  const context = createEngineContext();
+  const single = hoopLegacyGameFactsFromSimulation(
+    request,
+    simulateHoopLegacyFixture(request.input, context),
+  );
+  const recorded = hoopLegacyGameFactsFromSimulation(
+    request,
+    simulateRecordedHoopLegacyFixture(request.input, context),
+  );
   const batch = await dependencies.simulateSeasonBatch({
     universeId: season.universe.universeId,
     seasonDigest: 'parity-digest',
     universe: season.universe,
-    fixtures: [{ fixture, approach: null }],
+    fixtures: [
+      { fixture, approach: null },
+      { fixture: secondFixture, approach: null },
+    ],
   });
-  expect(batch).toHaveLength(1);
-  const watchedRepository = await import('./season-test-support.ts');
-  const context = watchedRepository.createSeasonSimulators();
-  const single = await context.simulateSeasonBatch({
+  const loneBatch = await dependencies.simulateSeasonBatch({
     universeId: season.universe.universeId,
     seasonDigest: 'parity-digest',
     universe: season.universe,
     fixtures: [{ fixture, approach: null }],
   });
-  expect(batch[0]?.facts).toEqual(single[0]?.facts);
-  expect(request.input.seed).toBeUndefined();
+  expect(batch[0]?.facts).toEqual(single);
+  expect(batch[0]?.facts).toEqual(loneBatch[0]?.facts);
+  expect(recorded).toEqual(single);
   expect(repository.facts.size).toBe(0);
 });

@@ -283,8 +283,16 @@ test(
       }
     }
 
+    const storedBytes = new TextEncoder().encode(
+      JSON.stringify({
+        regularFacts: [...repository.facts.values()],
+        playoffFacts: [...repository.playoffGames.values()],
+        summaries: [...repository.summaries.values()],
+      }),
+    ).length;
+    const universeBytes = new TextEncoder().encode(JSON.stringify(season.universe)).length;
     console.log(
-      `Legacy seeded season: ${elapsed.toFixed(0)} ms, ${String(regularBatches)} regular batches, ${String(playoffBatches)} playoff batches, ${String(regularDecisions)} regular choices, ${String(playoffDecisions)} playoff choices, ${String(season.playoffGamesPlayed)} playoff games, ${String(repository.facts.size)} regular facts`,
+      `Legacy seeded season: ${elapsed.toFixed(0)} ms, ${String(regularBatches)} regular batches, ${String(playoffBatches)} playoff batches, ${String(regularDecisions)} regular choices, ${String(playoffDecisions)} playoff choices, ${String(season.playoffGamesPlayed)} playoff games, ${String(repository.facts.size)} regular facts, ~${String(Math.round(storedBytes / 1024))} KiB compact facts/recap, ~${String(Math.round(universeBytes / 1024))} KiB pinned universe`,
     );
   },
   { timeout: 300_000 },

@@ -408,6 +408,35 @@ test('advances the first fixture from the career revision and replays it', async
   expect(stale.kind).toBe('stale');
 });
 
+test('records the chosen portrait and keeps it across a repository reload', async () => {
+  const repository = new MemoryHoopLegacyCareerRepository();
+  const universeId = 'legacy-career-portrait';
+  await createUniverse(repository, universeId);
+
+  const outcome = await startHoopLegacyCareer(
+    {
+      universeId,
+      expectedRevision: 0,
+      commandId: 'legacy-career-portrait-command',
+      build: hoopLegacyStandardPresetBuild({ displayName: 'Portrait Rookie' }),
+      portraitId: 'portrait_000042',
+      startedAtIso: STARTED_AT,
+    },
+    { repository },
+  );
+  if (outcome.kind === 'stale') throw new Error('Expected a committed career');
+
+  const prospect = outcome.draft?.prospects.find(
+    (candidate) => candidate.prospectId === outcome.draft?.userProspectId,
+  );
+  expect(prospect?.portraitId).toBe('portrait_000042');
+
+  const persisted = [...repository.drafts.values()]
+    .flatMap((draft) => draft.prospects)
+    .find((candidate) => candidate.prospectId === prospect?.prospectId);
+  expect(persisted?.portraitId).toBe('portrait_000042');
+});
+
 test('replays a career entry idempotently and rejects changed or stale commands', async () => {
   const repository = new MemoryHoopLegacyCareerRepository();
   const input: StartHoopLegacyCareerInput = {
@@ -503,6 +532,16 @@ test('stops an undrafted prospect at a durable signing decision and applies the 
   expect(controlled?.franchiseId).toBe(offer.franchiseId);
   expect(controlled?.source).toBe('undrafted-signing');
   expect(controlled?.draftPick).toBeNull();
+
+  // Signing changes the jersey presentation, never the face.
+  const portraitBefore = outcome.draft?.prospects.find(
+    (prospect) => prospect.prospectId === outcome.draft?.userProspectId,
+  )?.portraitId;
+  const portraitAfter = signed.draft?.prospects.find(
+    (prospect) => prospect.prospectId === signed.draft?.userProspectId,
+  )?.portraitId;
+  expect(portraitBefore).toBeDefined();
+  expect(portraitAfter).toBe(portraitBefore);
 
   const reloaded = await openHoopLegacyCareer(
     { universeId: signed.universe.universeId },

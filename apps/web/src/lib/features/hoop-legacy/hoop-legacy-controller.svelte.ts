@@ -529,7 +529,7 @@ export class HoopLegacyController {
       );
     }
     const notice =
-      rounded > max
+      rounded > max && target === max
         ? `${String(rounded)} is above the ${String(max)} rating cap. Kept at ${String(target)}.`
         : rounded > target
           ? `${String(rounded)} needs more budget than remains. Highest affordable is ${String(target)}.`

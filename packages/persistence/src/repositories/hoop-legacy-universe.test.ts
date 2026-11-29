@@ -19,25 +19,36 @@ import {
   hoopLegacyFixtureCommitInputSchema,
   hoopLegacyPregameChoiceCommitInputSchema,
   hoopLegacyPregameDecisionSchema,
+  hoopLegacyPlayoffBatchCommitInputSchema,
+  hoopLegacyPlayoffGameFactsSchema,
+  hoopLegacyScheduledFixtureSchema,
   hoopLegacySeasonBatchCommitInputSchema,
   hoopLegacySeasonCheckpointSchema,
+  hoopLegacySeasonSummarySchema,
+  hoopLegacyStartCareerCommitInputSchema,
+  hoopLegacyUndraftedSigningCommitInputSchema,
+  hoopLegacyUniverseSchema,
   idSchema,
   playerIdSchema,
   playerVersionIdSchema,
-  hoopLegacyScheduledFixtureSchema,
-  hoopLegacyStartCareerCommitInputSchema,
-  hoopLegacyUndraftedSigningCommitInputSchema,
   modernRosterSchema,
   simulationPlayerSchema,
   hoopLegacyUniverseSchema,
   type HoopLegacyCareer,
   type HoopLegacyDraftFacts,
   type HoopLegacyGameFacts,
+  type HoopLegacyPlayoffGameFacts,
   type HoopLegacyUniverse,
   type ModernRoster,
 } from '@hoop-rush/data-contracts';
 import { buildEraSimulationProfile } from '@hoop-rush/test-fixtures';
+import { deriveHoopLegacyPostseason } from '@hoop-rush/engine';
 import { restoreIndexedDb, testDatabaseName } from '../testing/repo-test-support.ts';
+import {
+  hoopLegacyGameFactRecordSchema,
+  hoopLegacySeasonRecordSchema,
+  hoopLegacyUniverseRecordSchema,
+} from '../schemas/hoop-legacy-record.ts';
 import { HoopRushDatabase } from './dexie.ts';
 import { createHoopLegacyUniverseRepository } from './hoop-legacy-universe.ts';
 
@@ -186,7 +197,7 @@ function makeUniverse(universeId = 'legacy-universe-test'): HoopLegacyUniverse {
 function makeGameFacts(universe: HoopLegacyUniverse, scheduleOrder: number): HoopLegacyGameFacts {
   const fixture = universe.fixtures[scheduleOrder];
   if (fixture === undefined) throw new Error('Missing test fixture');
-  const playersFor = (franchiseId: string) => {
+  const playersFor = (franchiseId: string, points: number, fgm: number) => {
     const franchise = universe.pinnedRoster.franchises.find(
       (candidate) => candidate.franchiseId === franchiseId,
     );
@@ -195,7 +206,7 @@ function makeGameFacts(universe: HoopLegacyUniverse, scheduleOrder: number): Hoo
       playerId: player.playerId,
       started: index < 5,
       seconds: 576,
-      points: index === 0 ? 20 : 10,
+      points,
       rebounds: 5,
       offRebounds: 1,
       defRebounds: 4,
@@ -204,12 +215,12 @@ function makeGameFacts(universe: HoopLegacyUniverse, scheduleOrder: number): Hoo
       blocks: 1,
       turnovers: 2,
       fouls: 2,
-      fgm: 4,
-      fga: 8,
+      fgm,
+      fga: fgm + 3,
       tpm: 1,
       tpa: 3,
       ftm: 1,
-      fta: 2,
+      fta: 1,
     }));
   };
   return {
@@ -234,12 +245,12 @@ function makeGameFacts(universe: HoopLegacyUniverse, scheduleOrder: number): Hoo
         franchiseId: fixture.awayFranchiseId,
         points: 90,
         possessions: 99,
-        periods: [20, 20, 25, 25],
+        periods: [22, 23, 22, 23],
       },
     },
     playerStats: {
-      home: playersFor(fixture.homeFranchiseId),
-      away: playersFor(fixture.awayFranchiseId),
+      home: playersFor(fixture.homeFranchiseId, 20, 9),
+      away: playersFor(fixture.awayFranchiseId, 18, 8),
     },
   };
 }
@@ -941,6 +952,188 @@ test('commits a season batch and its pending pregame choice atomically', async (
     expect(await repository.getSeasonCommand('legacy-season-choice')).toMatchObject({
       kind: 'pregame-choice',
       command: { decisionId: decision.decisionId },
+    });
+  } finally {
+    db.close();
+  }
+});
+
+function makePlayoffFacts(
+  universe: HoopLegacyUniverse,
+  plan: {
+    readonly gameId: string;
+    readonly round: number;
+    readonly seriesSlot: number;
+    readonly gameOrdinal: number;
+    readonly homeTeamId: string;
+    readonly awayTeamId: string;
+  },
+): HoopLegacyPlayoffGameFacts {
+  const playersFor = (franchiseId: string, points: number) => {
+    const franchise = universe.pinnedRoster.franchises.find(
+      (candidate) => candidate.franchiseId === franchiseId,
+    );
+    if (franchise === undefined) throw new Error('Missing playoff franchise roster');
+    return franchise.players.map((player, index) => ({
+      playerId: player.playerId,
+      started: index < 5,
+      seconds: 576,
+      points: index === 0 ? points - 40 : 10,
+      rebounds: 5,
+      offRebounds: 1,
+      defRebounds: 4,
+      assists: 4,
+      steals: 1,
+      blocks: 1,
+      turnovers: 2,
+      fouls: 2,
+      fgm: 4,
+      fga: 8,
+      tpm: 1,
+      tpa: 3,
+      ftm: 1,
+      fta: 2,
+    }));
+  };
+  return hoopLegacyPlayoffGameFactsSchema.parse({
+    factsVersion: 1,
+    gameId: plan.gameId,
+    seasonKey: universe.seasonKey,
+    round: plan.round,
+    seriesSlot: plan.seriesSlot,
+    gameOrdinal: plan.gameOrdinal,
+    homeFranchiseId: plan.homeTeamId,
+    awayFranchiseId: plan.awayTeamId,
+    winnerFranchiseId: plan.homeTeamId,
+    homePoints: 100,
+    awayPoints: 90,
+    overtimePeriods: 0,
+    teamStats: {
+      home: {
+        franchiseId: plan.homeTeamId,
+        points: 100,
+        possessions: 100,
+        periods: [25, 25, 25, 25],
+      },
+      away: {
+        franchiseId: plan.awayTeamId,
+        points: 90,
+        possessions: 99,
+        periods: [20, 20, 25, 25],
+      },
+    },
+    playerStats: {
+      home: playersFor(plan.homeTeamId, 100),
+      away: playersFor(plan.awayTeamId, 90),
+    },
+    approach: null,
+  });
+}
+
+test('commits a playoff game and advances the postseason cursor', async () => {
+  const { db, repository } = await openRepository('legacy-playoff-batch');
+  try {
+    const universe = makeUniverse('legacy-playoff-commit');
+    await repository.create(universe);
+    const regularFacts = universe.fixtures.map((_, index) => makeGameFacts(universe, index));
+    const playoffSeason = hoopLegacySeasonCheckpointSchema.parse({
+      schemaVersion: 1,
+      universeId: universe.universeId,
+      seasonKey: universe.seasonKey,
+      stage: 'postseason',
+      pendingDecision: null,
+      playoffGamesPlayed: 0,
+      championFranchiseId: null,
+      runnerUpFranchiseId: null,
+      summaryId: null,
+      completedAtIso: null,
+      updatedAtIso: '2026-11-28T15:00:00.000Z',
+    });
+    await db.transaction(
+      'rw',
+      [db.hoopLegacyUniverses, db.hoopLegacyGameFacts, db.hoopLegacySeasons],
+      async () => {
+        await db.hoopLegacyGameFacts.bulkPut(
+          regularFacts.map((facts) =>
+            hoopLegacyGameFactRecordSchema.parse({
+              saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION,
+              universeId: universe.universeId,
+              fixtureId: facts.fixtureId,
+              scheduleOrder: facts.scheduleOrder,
+              facts,
+            }),
+          ),
+        );
+        await db.hoopLegacyUniverses.put(
+          hoopLegacyUniverseRecordSchema.parse({
+            saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION,
+            universeId: universe.universeId,
+            universe: {
+              ...universe,
+              revision: HOOP_LEGACY_SEASON_FIXTURE_COUNT,
+              nextFixtureIndex: HOOP_LEGACY_SEASON_FIXTURE_COUNT,
+            },
+          }),
+        );
+        await db.hoopLegacySeasons.put(
+          hoopLegacySeasonRecordSchema.parse({
+            saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION,
+            universeId: universe.universeId,
+            checkpoint: playoffSeason,
+          }),
+        );
+      },
+    );
+    const postseason = deriveHoopLegacyPostseason({
+      field: universe.pinnedRoster.franchises.map((franchise) => ({
+        teamId: franchise.franchiseId,
+        displayName: franchise.displayName,
+      })),
+      regularSeasonGames: regularFacts,
+      playoffGames: [],
+      runSeed: universe.seed,
+    });
+    const plan = postseason.nextFixture;
+    if (plan === null) throw new Error('Missing first playoff game');
+    const facts = makePlayoffFacts(universe, plan);
+    const nextUniverse = {
+      ...universe,
+      revision: HOOP_LEGACY_SEASON_FIXTURE_COUNT + 1,
+      nextFixtureIndex: HOOP_LEGACY_SEASON_FIXTURE_COUNT,
+    };
+    const input = hoopLegacyPlayoffBatchCommitInputSchema.parse({
+      command: {
+        universeId: universe.universeId,
+        expectedRevision: HOOP_LEGACY_SEASON_FIXTURE_COUNT,
+        expectedPlayoffGames: 0,
+        commandId: 'legacy-playoff-commit-1',
+        maxGames: 1,
+        committedAtIso: '2026-11-28T15:05:00.000Z',
+      },
+      universe: nextUniverse,
+      checkpoint: {
+        ...playoffSeason,
+        playoffGamesPlayed: 1,
+        updatedAtIso: '2026-11-28T15:05:00.000Z',
+      },
+      facts: [facts],
+      summary: null,
+    });
+    const committed = await repository.commitPlayoffBatch(input);
+    expect(committed.status).toBe('committed');
+    expect(committed.receipt).toMatchObject({
+      playoffGamesBefore: 0,
+      playoffGamesAfter: 1,
+      gameIds: [facts.gameId],
+      stage: 'postseason',
+    });
+    expect(await repository.listPlayoffGames(universe.universeId)).toEqual([facts]);
+    expect(await repository.openSeason(universe.universeId)).toMatchObject({
+      playoffGamesPlayed: 1,
+    });
+    expect(await repository.commitPlayoffBatch(input)).toEqual({
+      status: 'replayed',
+      receipt: committed.receipt,
     });
   } finally {
     db.close();

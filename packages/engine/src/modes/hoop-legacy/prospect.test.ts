@@ -90,6 +90,30 @@ describe('hoop legacy creation rules', () => {
     expect(first.portraitId).toBe(assignedPortraitId({ playerId: first.player.playerId }));
   });
 
+  it('records the portrait chosen during creation', () => {
+    const build = hoopLegacyStandardPresetBuild();
+    const derived = createHoopLegacyProspect({ build, seed: SEED });
+    const chosen = createHoopLegacyProspect({
+      build,
+      seed: SEED,
+      portraitId: 'portrait_000123',
+    });
+
+    expect(chosen.portraitId).toBe('portrait_000123');
+    expect(chosen.player.playerId).toBe(derived.player.playerId);
+    expect(chosen.overall).toBe(derived.overall);
+  });
+
+  it('rejects a portrait id that is not a published identity', () => {
+    expect(() =>
+      createHoopLegacyProspect({
+        build: hoopLegacyStandardPresetBuild(),
+        seed: SEED,
+        portraitId: 'not-a-portrait' as never,
+      }),
+    ).toThrow();
+  });
+
   it('rejects a build that spends beyond the creation budget', () => {
     const build = { ...weakBuild(), ratings: ratingsAt(90) };
     const preview = previewHoopLegacyBuild(build);

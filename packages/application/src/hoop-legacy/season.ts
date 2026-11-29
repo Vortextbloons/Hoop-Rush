@@ -23,6 +23,7 @@ import {
 import {
   appendHoopLegacyPlayoffGame,
   deriveHoopLegacyPostseason,
+  hoopLegacyIsMeaningfulRegularGame,
   hoopLegacyPlayoffGameSeed,
   type HoopLegacyPlayoffFixture,
 } from '@hoop-rush/engine';
@@ -253,16 +254,29 @@ function receiptOfPlayoffs(lookup: HoopLegacySeasonCommandLookup): HoopLegacyPla
   return lookup.receipt as HoopLegacyPlayoffBatchReceipt;
 }
 
-function nextDecisionIndex(
-  universe: HoopLegacyUniverse,
-  fromIndex: number,
-  createdAtIso: string,
-): number | null {
+function nextDecisionIndex(universe: HoopLegacyUniverse, fromIndex: number): number | null {
+  const controlled = hoopLegacyControlledPlacement(universe);
+  if (controlled === null) return null;
+  let controlledGameNumber = 0;
+  for (let index = 0; index < fromIndex && index < universe.fixtures.length; index += 1) {
+    const fixture = universe.fixtures[index];
+    if (
+      fixture !== undefined &&
+      (fixture.homeFranchiseId === controlled.franchiseId ||
+        fixture.awayFranchiseId === controlled.franchiseId)
+    ) {
+      controlledGameNumber += 1;
+    }
+  }
   for (let index = fromIndex; index < universe.fixtures.length; index += 1) {
     const fixture = universe.fixtures[index];
     if (fixture === undefined) break;
-    if (hoopLegacyPregameDecisionFor(universe, fixture, createdAtIso) !== null) {
-      return index;
+    if (
+      fixture.homeFranchiseId === controlled.franchiseId ||
+      fixture.awayFranchiseId === controlled.franchiseId
+    ) {
+      controlledGameNumber += 1;
+      if (hoopLegacyIsMeaningfulRegularGame(controlledGameNumber)) return index;
     }
   }
   return null;
@@ -333,11 +347,7 @@ export async function advanceHoopLegacySeason(
   if (remaining <= 0) {
     return { kind: 'postseason-required', ...snapshotOf(universe, checkpoint) };
   }
-  const decisionIndex = nextDecisionIndex(
-    universe,
-    universe.nextFixtureIndex,
-    command.committedAtIso,
-  );
+  const decisionIndex = nextDecisionIndex(universe, universe.nextFixtureIndex);
   const availableBeforeDecision =
     decisionIndex === null ? remaining : Math.max(0, decisionIndex - universe.nextFixtureIndex);
   const count = Math.min(command.maxFixtures, MAX_SEASON_BATCH, remaining, availableBeforeDecision);
@@ -362,6 +372,9 @@ export async function advanceHoopLegacySeason(
     stage === 'regular-season' && nextFixture !== null
       ? hoopLegacyPregameDecisionFor(universe, nextFixture, command.committedAtIso)
       : null;
+  if (count === 0 && pendingDecision === null) {
+    throw new Error('hoop legacy: decision scan disagreed with the committed fixture cursor');
+  }
   const nextCheckpoint = hoopLegacySeasonCheckpointSchema.parse({
     ...checkpoint,
     stage,

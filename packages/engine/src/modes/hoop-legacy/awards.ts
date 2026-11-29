@@ -1,4 +1,5 @@
 import {
+  NBA_REGULAR_SEASON_GAMES_PER_TEAM,
   franchiseIdSchema,
   playerIdSchema,
   type FullCourtPlayoffScore,
@@ -26,7 +27,7 @@ export interface HoopLegacyAwardsTeamInput {
 function regularScoreOf(fact: HoopLegacyGameFacts): FullCourtSeasonScore {
   return {
     gameId: fact.fixtureId,
-    slot: (fact.scheduleOrder % 82) + 1,
+    slot: (fact.scheduleOrder % NBA_REGULAR_SEASON_GAMES_PER_TEAM) + 1,
     homeTeamId: fact.homeFranchiseId,
     awayTeamId: fact.awayFranchiseId,
     outcome: {
@@ -122,7 +123,7 @@ export function buildHoopLegacySeasonAwards(input: {
     teams: input.teams,
     regularScores,
     standings: input.standings as unknown as FullCourtStandings,
-    completedSlots: 82,
+    completedSlots: NBA_REGULAR_SEASON_GAMES_PER_TEAM,
     playoffGames: finalsGames,
     championTeamId: input.championTeamId,
   });

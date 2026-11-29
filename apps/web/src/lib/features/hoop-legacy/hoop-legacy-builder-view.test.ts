@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import {
   playerExternalIdSchema,
   playerIdSchema,
+  portraitLibrarySchema,
   type HoopRushManifest,
 } from '@hoop-rush/data-contracts';
 import { buildManifest } from '@hoop-rush/test-fixtures';
@@ -64,6 +65,47 @@ function face(playerId: string, playerExternalId: string, bbref: string) {
   };
 }
 
+const PORTRAIT_LIBRARY = portraitLibrarySchema.parse({
+  schemaVersion: 1,
+  namespace: 'hoop-rush-portraits',
+  libraryVersion: 'v1',
+  assetBase: 'portraits/',
+  count: 3,
+  totalBytes: 15000,
+  portraits: [
+    {
+      id: 'portrait_000001',
+      portrait: 'portraits/0000/portrait_000001.webp',
+      mask: 'masks/0000/portrait_000001_jersey.webp',
+      width: 192,
+      height: 192,
+      bytes: 5000,
+      maskBytes: 600,
+      appearance: { skinTone: 'fair', hairstyle: 'buzz-cut' },
+    },
+    {
+      id: 'portrait_000002',
+      portrait: 'portraits/0000/portrait_000002.webp',
+      mask: 'masks/0000/portrait_000002_jersey.webp',
+      width: 192,
+      height: 192,
+      bytes: 5000,
+      maskBytes: 600,
+      appearance: { skinTone: 'deep-brown', hairstyle: 'curls' },
+    },
+    {
+      id: 'portrait_000003',
+      portrait: 'portraits/0000/portrait_000003.webp',
+      mask: 'masks/0000/portrait_000003_jersey.webp',
+      width: 192,
+      height: 192,
+      bytes: 5000,
+      maskBytes: 600,
+      appearance: { skinTone: 'medium-bronze', hairstyle: 'fade' },
+    },
+  ],
+});
+
 const BASE_PROPS: HoopLegacyBuilderViewProps = {
   stage: 'game',
   identity: {
@@ -82,7 +124,6 @@ const BASE_PROPS: HoopLegacyBuilderViewProps = {
     initials: 'MR',
     jerseyNumber: null,
   },
-  portraitLibrary: null,
   portraitLibrary: null,
   body: {
     selectedPositionId: 'SG',
@@ -218,7 +259,6 @@ const BASE_PROPS: HoopLegacyBuilderViewProps = {
   onComplete: () => undefined,
   onRetry: () => undefined,
   onRetryScouting: () => undefined,
-  onPortraitSelect: () => undefined,
 };
 
 function renderBuilder(overrides: Partial<HoopLegacyBuilderViewProps> = {}): string {
@@ -253,6 +293,27 @@ describe('HoopLegacyRookieBuilderView', () => {
     expect(body).toContain('78');
     expect(body).toContain('Lottery project');
     expect(body).toContain('Lean athletic');
+  });
+
+  test('renders the portrait picker with paging on the player stage', () => {
+    const body = renderBuilder({
+      stage: 'player',
+      portraitLibrary: PORTRAIT_LIBRARY,
+      portrait: { id: 'portrait_000002', src: null, alt: null, initials: 'MR' },
+    });
+
+    expect(body).toContain('Choose your look');
+    expect(body).toContain('Randomize');
+    expect(body).toContain('Page 1 of 1 · 3 portraits');
+    expect(body).toContain('aria-pressed="true"');
+    expect(body).toContain('portraits/v1/portraits/0000/portrait_000001.webp');
+  });
+
+  test('keeps the picker explained when the library could not load', () => {
+    const body = renderBuilder({ stage: 'player', portraitLibrary: null });
+
+    expect(body).toContain('Portraits are unavailable right now');
+    expect(body).not.toContain('Available portraits');
   });
 
   test('accepts identity fields and exposes real field validation', () => {

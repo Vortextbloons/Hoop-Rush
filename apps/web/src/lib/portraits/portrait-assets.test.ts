@@ -85,6 +85,27 @@ describe('portrait asset resolution', () => {
     expect(entry?.id).toBe('portrait_000007');
   });
 
+  it('keeps the same face when the library grows', () => {
+    const base = {
+      ...MANIFEST,
+      count: 2,
+      portraits: [ENTRY, { ...ENTRY, id: 'portrait_000008' }],
+    };
+    const grown = {
+      ...MANIFEST,
+      count: 3,
+      portraits: [ENTRY, { ...ENTRY, id: 'portrait_000008' }, { ...ENTRY, id: 'portrait_000009' }],
+    };
+    const assignment = { playerId: 'p-hl-growth', portraitId: 'portrait_000008' };
+
+    expect(portraitEntryFor(portraitLibrarySchema.parse(base), assignment)?.id).toBe(
+      'portrait_000008',
+    );
+    expect(portraitEntryFor(portraitLibrarySchema.parse(grown), assignment)?.id).toBe(
+      'portrait_000008',
+    );
+  });
+
   it('folds an unassigned slot into a partial library so a face still renders', () => {
     const library = portraitLibrarySchema.parse({
       ...MANIFEST,

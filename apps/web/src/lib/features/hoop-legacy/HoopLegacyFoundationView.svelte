@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Play, RefreshCw, RotateCcw } from '@lucide/svelte';
+  import PortraitFace from '#lib/components/PortraitFace.svelte';
   import SimulationProgress from '#lib/components/screens/SimulationProgress.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
@@ -31,7 +32,6 @@
   }: HoopLegacyFoundationViewProps = $props();
 
   let confirmAbandon = $state(false);
-  let failedPortraitSrc = $state<string | null>(null);
 
   const career = $derived(
     screen.phase === 'ready' || screen.phase === 'simulating' || screen.phase === 'saved'
@@ -111,19 +111,13 @@
   <Panel as="section" padding="lg" class="hl-career" aria-label="Career home">
     <div class="hl-career-visual">
       <span class="hl-career-court" aria-hidden="true"></span>
-      {#if view.portrait.src && view.portrait.src !== failedPortraitSrc}
-        <img
-          class="hl-career-photo"
-          src={view.portrait.src}
-          alt={view.portrait.alt ?? `Portrait of ${view.displayName}`}
-          loading="eager"
-          fetchpriority="high"
-          decoding="async"
-          onerror={() => (failedPortraitSrc = view.portrait.src ?? null)}
-        />
-      {:else}
-        <span class="hl-career-initials" aria-hidden="true">{view.portrait.initials || 'HL'}</span>
-      {/if}
+      <PortraitFace
+        portraitId={view.portrait.id ?? null}
+        franchiseId={view.team.id || null}
+        size="fill"
+        class="hl-career-photo"
+        fallbackInitials={view.portrait.initials || 'HL'}
+      />
       <span class="hl-career-overall">
         <strong>{view.overall}</strong>
         <span>OVR</span>
@@ -499,25 +493,11 @@
     pointer-events: none;
   }
 
-  .hl-career-photo {
+  :global(.hl-career-photo) {
     position: relative;
     z-index: 1;
     width: 100%;
     height: 13rem;
-    object-fit: cover;
-    object-position: top center;
-  }
-
-  .hl-career-initials {
-    position: relative;
-    z-index: 1;
-    padding-bottom: 1.1rem;
-    color: var(--hl-paper);
-    font-family: var(--font-display);
-    font-size: 4.6rem;
-    font-weight: 900;
-    letter-spacing: -0.04em;
-    line-height: 0.85;
   }
 
   .hl-career-overall {
@@ -918,7 +898,7 @@
       min-height: 11rem;
     }
 
-    .hl-career-photo {
+    :global(.hl-career-photo) {
       height: 11rem;
     }
   }
@@ -934,7 +914,7 @@
       border-bottom: 1px solid var(--hl-line);
     }
 
-    .hl-career-photo {
+    :global(.hl-career-photo) {
       height: 12rem;
     }
 
