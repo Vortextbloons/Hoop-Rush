@@ -1,0 +1,321 @@
+import {
+  FULL_COURT_MAX_DEFENSIVE_MATCHUPS,
+  type FullCourtDefensiveMatchups,
+  type FullCourtOffensiveHierarchy,
+  type FullCourtRotationPlanInput,
+  type HoopLegacyCareerRole,
+  type SimulationPlayer,
+} from '@hoop-rush/data-contracts';
+import { allocateSeconds, type FullCourtAvailabilityEntry } from '../full-court/rotation.ts';
+
+/**
+ * Narrow pregame approach choices. Each one changes how the shared Full Court
+ * rotation and preparation already works; none of them edits a player rating.
+ */
+export const HOOP_LEGACY_APPROACHES = [
+  'scoring-load',
+  'creation-load',
+  'defensive-assignment',
+] as const;
+export type HoopLegacyApproach = (typeof HOOP_LEGACY_APPROACHES)[number];
+
+export interface HoopLegacyControlledAthlete {
+  readonly playerId: SimulationPlayer['playerId'];
+  readonly approach: HoopLegacyApproach;
+  /** The saved career role owns the requested workload; the approach owns the shape. */
+  readonly role: HoopLegacyCareerRole;
+}
+
+export interface HoopLegacyApproachOpponent {
+  readonly teamId: string;
+  /** The opponent's dressed game-day roster, not the full source roster. */
+  readonly roster: readonly SimulationPlayer[];
+}
+
+export interface HoopLegacyApproachInput {
+  readonly athlete: HoopLegacyControlledAthlete;
+  /** The controlled athlete's dressed game-day roster. */
+  readonly roster: readonly SimulationPlayer[];
+  readonly availability?: readonly FullCourtAvailabilityEntry[];
+  /** Existing team plan. The approach extends it rather than replacing unrelated rules. */
+  readonly rotation?: FullCourtRotationPlanInput;
+  readonly hierarchy?: FullCourtOffensiveHierarchy;
+  readonly defensiveMatchups?: FullCourtDefensiveMatchups;
+  readonly opponent?: HoopLegacyApproachOpponent;
+}
+
+export type HoopLegacyApproachNote =
+  'applied' | 'not-dressed' | 'unavailable' | 'no-minutes' | 'no-opponent-target';
+
+export interface HoopLegacyApproachPlan {
+  readonly playerId: SimulationPlayer['playerId'];
+  readonly approach: HoopLegacyApproach;
+  readonly role: HoopLegacyCareerRole;
+  /** True when the athlete is dressed and has a positive role workload. */
+  readonly applied: boolean;
+  readonly note: HoopLegacyApproachNote;
+  /** Role minutes requested before the shared rotation normalizes team minutes. */
+  readonly requestedMinutes: number;
+  /** Present only when the athlete's role is actionable. */
+  readonly rotation?: FullCourtRotationPlanInput;
+  readonly hierarchy?: FullCourtOffensiveHierarchy;
+  readonly defensiveMatchups?: FullCourtDefensiveMatchups;
+  /** The opponent player the athlete is asked to guard, when one is available. */
+  readonly assignedOpponentPlayerId?: SimulationPlayer['playerId'];
+}
+
+const TEAM_MINUTES = 240;
+const MAX_PLAYER_MINUTES = 48;
+const NEUTRAL_MINUTES = 24;
+
+function clampMinutes(minutes: number): number {
+  if (!Number.isFinite(minutes)) return 0;
+  return Math.min(MAX_PLAYER_MINUTES, Math.max(0, minutes));
+}
+
+function minuteWeight(
+  player: SimulationPlayer,
+  baseTargets: Readonly<Record<string, number>> | undefined,
+): number {
+  const target = baseTargets?.[player.playerId];
+  if (target !== undefined && target > 0) return target;
+  const anchors = player.anchors?.minutesPerGame;
+  if (anchors !== undefined && anchors > 0) return anchors;
+  return NEUTRAL_MINUTES;
+}
+
+/**
+ * Requests the saved role workload for the athlete and lets the shared rotation
+ * split the rest. Existing team minute targets stay the relative weights for
+ * everyone else, so this does not discard a coach's rotation preferences.
+ */
+export function hoopLegacyRoleMinuteTargets(input: {
+  readonly roster: readonly SimulationPlayer[];
+  readonly playerId: SimulationPlayer['playerId'];
+  readonly minutesPerGame: number;
+  readonly rotation?: FullCourtRotationPlanInput;
+}): Record<string, number> {
+  const minutes = clampMinutes(input.minutesPerGame);
+  const targets: Record<string, number> = {
+    [input.playerId]: minutes,
+  };
+  const others = input.roster.filter((player) => player.playerId !== input.playerId);
+  if (others.length === 0) return targets;
+  const baseTargets = input.rotation?.minuteTargets;
+  const rawWeights = others.map((player) => minuteWeight(player, baseTargets));
+  const weights = rawWeights.some((weight) => weight > 0) ? rawWeights : others.map(() => 1);
+  const remainingSeconds = Math.round((TEAM_MINUTES - minutes) * 60);
+  const allocated = allocateSeconds(weights, remainingSeconds, MAX_PLAYER_MINUTES * 60);
+  others.forEach((player, index) => {
+    targets[player.playerId] = (allocated[index] ?? 0) / 60;
+  });
+  return targets;
+}
+
+function withoutAthleteRoles(
+  hierarchy: FullCourtOffensiveHierarchy | undefined,
+  playerId: string,
+): FullCourtOffensiveHierarchy {
+  const base = hierarchy ?? {};
+  return {
+    ...(base.primaryPlayerId !== undefined && base.primaryPlayerId !== playerId
+      ? { primaryPlayerId: base.primaryPlayerId }
+      : {}),
+    ...(base.secondaryPlayerId !== undefined && base.secondaryPlayerId !== playerId
+      ? { secondaryPlayerId: base.secondaryPlayerId }
+      : {}),
+    ...(base.floorGeneralPlayerId !== undefined && base.floorGeneralPlayerId !== playerId
+      ? { floorGeneralPlayerId: base.floorGeneralPlayerId }
+      : {}),
+    ...(base.passingReads === undefined ? {} : { passingReads: base.passingReads }),
+    ...(base.unitRoles === undefined
+      ? {}
+      : {
+          unitRoles: base.unitRoles.map((unit) => {
+            if (!unit.playerIds.includes(playerId)) return unit;
+            return {
+              playerIds: unit.playerIds,
+              ...(unit.primaryPlayerId !== undefined && unit.primaryPlayerId !== playerId
+                ? { primaryPlayerId: unit.primaryPlayerId }
+                : {}),
+              ...(unit.floorGeneralPlayerId !== undefined && unit.floorGeneralPlayerId !== playerId
+                ? { floorGeneralPlayerId: unit.floorGeneralPlayerId }
+                : {}),
+            };
+          }),
+        }),
+  };
+}
+
+function withScoringLoad(
+  hierarchy: FullCourtOffensiveHierarchy | undefined,
+  playerId: string,
+): FullCourtOffensiveHierarchy {
+  const base = withoutAthleteRoles(hierarchy, playerId);
+  const previousPrimary = base.primaryPlayerId;
+  const secondary =
+    base.secondaryPlayerId ??
+    (previousPrimary !== undefined && previousPrimary !== playerId ? previousPrimary : undefined);
+  return {
+    ...base,
+    primaryPlayerId: playerId,
+    ...(secondary === undefined ? {} : { secondaryPlayerId: secondary }),
+    ...(base.unitRoles === undefined
+      ? {}
+      : {
+          unitRoles: base.unitRoles.map((unit) =>
+            unit.playerIds.includes(playerId) ? { ...unit, primaryPlayerId: playerId } : unit,
+          ),
+        }),
+  };
+}
+
+function withCreationLoad(
+  hierarchy: FullCourtOffensiveHierarchy | undefined,
+  playerId: string,
+): FullCourtOffensiveHierarchy {
+  const base = withoutAthleteRoles(hierarchy, playerId);
+  return {
+    ...base,
+    floorGeneralPlayerId: playerId,
+    ...(base.unitRoles === undefined
+      ? {}
+      : {
+          unitRoles: base.unitRoles.map((unit) =>
+            unit.playerIds.includes(playerId) ? { ...unit, floorGeneralPlayerId: playerId } : unit,
+          ),
+        }),
+  };
+}
+
+function playerValue(player: SimulationPlayer): number {
+  return player.overall ?? player.ratingProfile?.canonicalOverall ?? 0;
+}
+
+function defensiveTarget(
+  roster: readonly SimulationPlayer[],
+  athleteId: string,
+): SimulationPlayer | undefined {
+  let best: SimulationPlayer | undefined;
+  for (const player of roster) {
+    if (player.playerId === athleteId) continue;
+    if (best === undefined) {
+      best = player;
+      continue;
+    }
+    const usage = player.tendencies.usageRate;
+    const bestUsage = best.tendencies.usageRate;
+    if (usage !== bestUsage) {
+      if (usage > bestUsage) best = player;
+      continue;
+    }
+    const value = playerValue(player);
+    const bestValue = playerValue(best);
+    if (value !== bestValue) {
+      if (value > bestValue) best = player;
+      continue;
+    }
+    if (player.playerId < best.playerId) best = player;
+  }
+  return best;
+}
+
+function withDefensiveAssignment(
+  matchups: FullCourtDefensiveMatchups | undefined,
+  opponentTeamId: string,
+  athleteId: string,
+  targetPlayerId: string,
+): FullCourtDefensiveMatchups {
+  const assignments =
+    matchups !== undefined && matchups.opponentTeamId === opponentTeamId
+      ? matchups.assignments.filter(
+          (assignment) =>
+            assignment.defenderPlayerId !== athleteId &&
+            assignment.opponentPlayerId !== targetPlayerId,
+        )
+      : [];
+  return {
+    opponentTeamId,
+    assignments: [
+      ...assignments.slice(0, FULL_COURT_MAX_DEFENSIVE_MATCHUPS - 1),
+      { opponentPlayerId: targetPlayerId, defenderPlayerId: athleteId },
+    ],
+  };
+}
+
+/**
+ * Resolves one controlled athlete's pregame approach into the shared rotation,
+ * offensive hierarchy, and defensive matchup inputs. A missing or unavailable
+ * athlete returns an inert plan, so the caller can keep its baseline game input.
+ */
+export function applyHoopLegacyApproach(input: HoopLegacyApproachInput): HoopLegacyApproachPlan {
+  const { athlete } = input;
+  const player = input.roster.find((candidate) => candidate.playerId === athlete.playerId);
+  const requestedMinutes = clampMinutes(athlete.role.minutesPerGame);
+  const base = {
+    playerId: athlete.playerId,
+    approach: athlete.approach,
+    role: athlete.role,
+    requestedMinutes,
+  };
+  if (player === undefined) {
+    return { ...base, applied: false, note: 'not-dressed' };
+  }
+  const unavailable = input.availability?.find(
+    (entry) => entry.playerId === athlete.playerId && entry.available === false,
+  );
+  if (unavailable !== undefined) {
+    return { ...base, applied: false, note: 'unavailable' };
+  }
+  if (requestedMinutes <= 0) {
+    return { ...base, applied: false, note: 'no-minutes' };
+  }
+
+  const rotation: FullCourtRotationPlanInput = {
+    ...(input.rotation ?? {}),
+    minuteTargets: hoopLegacyRoleMinuteTargets({
+      roster: input.roster,
+      playerId: athlete.playerId,
+      minutesPerGame: requestedMinutes,
+      ...(input.rotation === undefined ? {} : { rotation: input.rotation }),
+    }),
+  };
+  const shared = {
+    ...base,
+    applied: true,
+    rotation,
+  } as const;
+
+  if (athlete.approach === 'scoring-load') {
+    return {
+      ...shared,
+      note: 'applied',
+      hierarchy: withScoringLoad(input.hierarchy, athlete.playerId),
+    };
+  }
+  if (athlete.approach === 'creation-load') {
+    return {
+      ...shared,
+      note: 'applied',
+      hierarchy: withCreationLoad(input.hierarchy, athlete.playerId),
+    };
+  }
+
+  const opponent = input.opponent;
+  const target =
+    opponent === undefined ? undefined : defensiveTarget(opponent.roster, athlete.playerId);
+  if (opponent === undefined || target === undefined) {
+    return { ...shared, note: 'no-opponent-target' };
+  }
+  return {
+    ...shared,
+    note: 'applied',
+    defensiveMatchups: withDefensiveAssignment(
+      input.defensiveMatchups,
+      opponent.teamId,
+      athlete.playerId,
+      target.playerId,
+    ),
+    assignedOpponentPlayerId: target.playerId,
+  };
+}

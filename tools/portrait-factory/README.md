@@ -53,7 +53,7 @@ python -m portrait_factory export
 change to mask extraction does not cost a full GPU regeneration. New art still
 flows through `produce`.
 
-`publish` mirrors the library into `apps/web/static/data/portraits/<version>/`
+`publish` mirrors the library into `apps/web/static/portraits/<version>/`
 with the manifest beside it; `produce` runs it automatically at the end of a run.
 
 Tests run without a GPU: `bun run --filter @hoop-rush/portrait-factory test:run`,
@@ -156,11 +156,14 @@ python -m portrait_factory publish                 # re-sync any time
 `versions.library_version` appended:
 
 ```
-apps/web/static/data/portraits/v1/
+apps/web/static/portraits/v1/
   portraits/0000/portrait_000001.webp
   masks/0000/portrait_000001_jersey.webp
   portraits-manifest.json          entries resolve relative to this file
 ```
+
+`static/portraits/` sits beside `static/data/`, which stays reserved for the
+CLI-imported dataset that `hoop-rush data validate` checks.
 
 Copies compare bytes and skip matches, so publishing after a short run writes
 only the new files. Bumping `library_version` starts a clean directory instead

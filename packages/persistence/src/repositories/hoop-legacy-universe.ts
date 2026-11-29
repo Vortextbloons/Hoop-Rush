@@ -3,6 +3,7 @@ import {
   HOOP_LEGACY_SEASON_FIXTURE_COUNT,
   hoopLegacyFixtureCommitInputSchema,
   hoopLegacyFixtureCommitReceiptSchema,
+  commandIdSchema,
   hoopLegacyStartCareerCommitInputSchema,
   hoopLegacyUndraftedSigningCommitInputSchema,
   hoopLegacyUniverseSchema,
@@ -313,6 +314,7 @@ export class DexieHoopLegacyUniverseRepository {
           saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION,
           commandId: validated.commandId,
           universeId: validated.universeId,
+          kind: 'fixture',
           input: validated,
           receipt,
         });
@@ -345,7 +347,7 @@ export class DexieHoopLegacyUniverseRepository {
   }
 
   async getCareerCommand(commandId: string): Promise<HoopLegacyCareerCommandLookup | null> {
-    const key = idSchema.parse(commandId);
+    const key = commandIdSchema.parse(commandId);
     const row = await getParsedRecord(this.db.hoopLegacyCommands, key, parseCommandRow);
     if (row === null || row.kind === 'fixture') return null;
     return {

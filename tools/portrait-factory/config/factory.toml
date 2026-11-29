@@ -97,5 +97,9 @@ library_version = "v1"
 # to the factory root, with `versions.library_version` appended, so bumping the
 # version starts a clean directory instead of mixing generations.
 #
+# `apps/web/static/data/**` is reserved for CLI-imported data that `hoop-rush
+# data validate` checks; portraits are not part of that dataset, so they live
+# beside it under `static/portraits/`.
+#
 # `produce` publishes automatically at the end of a run; `--no-publish` skips it.
-destination = "../../apps/web/static/data/portraits"
+destination = "../../apps/web/static/portraits"

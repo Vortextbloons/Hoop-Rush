@@ -11,11 +11,18 @@ import {
 import type { EngineContext } from '../../sim/kernel.ts';
 import {
   checkFullCourtGameResult,
-  simulateFullCourtGame,
+  runFullCourtGame,
   type FullCourtGameInput,
+  type FullCourtGameLineupFacts,
   type FullCourtGameResult,
+  type FullCourtTapeEvent,
 } from '../full-court/game.ts';
 import { FullCourtSetupError, type FullCourtAvailabilityEntry } from '../full-court/rotation.ts';
+import {
+  applyHoopLegacyApproach,
+  type HoopLegacyApproachPlan,
+  type HoopLegacyControlledAthlete,
+} from './approach.ts';
 import { resolveHoopLegacyGameDayRoster, type HoopLegacyGameDayRoster } from './roster.ts';
 
 /** Named seed stream for one regular-season Legacy fixture. */
@@ -33,6 +40,8 @@ export interface HoopLegacyTeamInput {
   readonly tactics?: FullCourtTactics;
   readonly hierarchy?: FullCourtOffensiveHierarchy;
   readonly defensiveMatchups?: FullCourtDefensiveMatchups;
+  /** Optional controlled-athlete pregame decision. Absent preserves the baseline game. */
+  readonly controlledAthlete?: HoopLegacyControlledAthlete;
 }
 
 export interface HoopLegacyFixtureInput {
@@ -46,6 +55,11 @@ export interface HoopLegacyFixtureInput {
   readonly away: HoopLegacyTeamInput;
 }
 
+export interface HoopLegacyFixtureApproachPlans {
+  readonly home: HoopLegacyApproachPlan | null;
+  readonly away: HoopLegacyApproachPlan | null;
+}
+
 export interface HoopLegacyFixtureResult {
   readonly fixtureId: string;
   readonly seed: Seed;
@@ -53,6 +67,24 @@ export interface HoopLegacyFixtureResult {
   readonly awayGameDay: HoopLegacyGameDayRoster;
   /** The shared Full Court result, with home/away box scores and stints. */
   readonly result: FullCourtGameResult;
+  /** Present when either side supplied a controlled athlete. */
+  readonly approaches?: HoopLegacyFixtureApproachPlans;
+}
+
+export interface HoopLegacyFixtureOptions {
+  /** Opt-in event writer. It never consumes RNG, so outcomes stay equal. */
+  readonly record?: boolean;
+  /** Accumulate compact lineup facts without retaining a playback tape. */
+  readonly lineupFacts?: boolean;
+}
+
+export interface HoopLegacyFixtureRun extends HoopLegacyFixtureResult {
+  readonly tape: readonly FullCourtTapeEvent[] | null;
+  readonly lineupFacts: FullCourtGameLineupFacts | null;
+}
+
+export interface HoopLegacyRecordedFixtureResult extends HoopLegacyFixtureResult {
+  readonly tape: readonly FullCourtTapeEvent[];
 }
 
 export function hoopLegacyFixtureSeed(runSeed: Seed, fixtureId: string): Seed {

@@ -110,21 +110,25 @@ function isStaleSaveError(error: unknown): boolean {
   );
 }
 
-function stablePersonId(seed: string, playerId: string): string {
+function stablePersonId(seed: string, playerId: string): Id {
   return idSchema.parse(
     `person-${seasonDigestHex(`hoop-legacy-person-v1\u0000${seed}\u0000${playerId}`)}`,
   );
 }
 
-function stablePlayerVersionId(seed: string, dataVersion: string, playerId: string): string {
+function stablePlayerVersionId(
+  seed: string,
+  dataVersion: string,
+  playerId: string,
+): PlayerVersionId {
   return playerVersionIdSchema.parse(
     `pv-${seasonDigestHex(`hoop-legacy-player-version-v1\u0000${seed}\u0000${dataVersion}\u0000${playerId}`)}`,
   );
 }
 
-function stableCareerId(universeId: string, draftId: string): string {
+function stableCareerId(universeId: string, draftId: string): Id {
   return idSchema.parse(
-    `hl-career-${seasonDigestHex(`hoop-legacy-career-v1\u0000${universeId}\u0000${draftId}`).slice(0, 32)}`,
+    `hl-career-${seasonDigestHex(`hoop-legacy-career-v1\u0000${universeId}\u0000${draftId}`)}`,
   );
 }
 
@@ -159,13 +163,13 @@ function leagueAdditionFor(input: {
   const playerVersionId =
     player.playerVersionId ??
     stablePlayerVersionId(input.universe.seed, input.universe.source.dataVersion, player.playerId);
-  return {
+  return hoopLegacyLeagueAdditionSchema.parse({
     franchiseId: input.franchiseId,
     personId: stablePersonId(input.universe.seed, player.playerId),
     player: { ...player, playerVersionId },
     source: input.source,
     draftPick: input.draftPick,
-  };
+  });
 }
 
 async function snapshotOf(
@@ -351,50 +355,7 @@ export async function startHoopLegacyCareer(
     );
   }
 
-  const drafted = draft.userOutcome.kind === 'drafted';
-  const placement = drafted
-    ? {
-        kind: 'drafted' as const,
-        pick: draft.userOutcome.pick,
-        round: draft.userOutcome.round,
-        franchiseId: draft.userOutcome.franchiseId,
-      }
-    : null;
-  if (drafted && placement !== null) {
-    const prospect = classById.get(controlled.prospectId);
-    if (prospect === undefined) {
-      throw new Error('hoop legacy: drafted controlled prospect is missing from the class');
-    }
-    additions.push(
-      leagueAdditionFor({
-        prospect,
-        franchiseId: placement.franchiseId,
-        source: 'draft',
-        draftPick: placement.pick,
-        universe,
-      }),
-    );
-  }
-
-  const careerId = stableCareerId(universe.universeId, draft.draftId);
-  const career: HoopLegacyCareer = {
-    careerId,
-    controlledPlayerId: controlled.prospectId,
-    controlledPersonId: stablePersonId(universe.seed, controlled.prospectId),
-    controlledPlayerVersionId: stablePlayerVersionId(
-      universe.seed,
-      universe.source.dataVersion,
-      controlled.prospectId,
-    ),
-    draftId: draft.draftId,
-    status: drafted ? 'active' : 'awaiting-signing',
-    placement,
-    role: drafted && placement !== null ? hoopLegacyRoleForDraftPick(placement.pick) : null,
-    pendingOffers: drafted ? [] : draft.undraftedOffers.map((offer) => ({ ...offer })),
-    rulesVersion: HOOP_LEGACY_CAREER_RULES_VERSION,
-    startedAtIso: command.startedAtIso,
-  };
-  const draftFacts: HoopLegacyDraftFacts = {
+  const draftFacts: HoopLegacyDraftFacts = hoopLegacyDraftFactsSchema.parse({
     factsVersion: 1,
     rulesVersion: HOOP_LEGACY_DRAFT_RULES_VERSION,
     creationRulesVersion: HOOP_LEGACY_CREATION_RULES_VERSION,
@@ -411,6 +372,51 @@ export async function startHoopLegacyCareer(
     signedFranchiseId: null,
     signedContractKind: null,
     signedAtIso: null,
+  });
+
+  const placement =
+    draftFacts.userOutcome.kind === 'drafted'
+      ? {
+          kind: 'drafted' as const,
+          pick: draftFacts.userOutcome.pick,
+          round: draftFacts.userOutcome.round,
+          franchiseId: draftFacts.userOutcome.franchiseId,
+        }
+      : null;
+  const drafted = placement !== null;
+  if (placement !== null) {
+    const prospect = classById.get(controlled.prospectId);
+    if (prospect === undefined) {
+      throw new Error('hoop legacy: drafted controlled prospect is missing from the class');
+    }
+    additions.push(
+      leagueAdditionFor({
+        prospect,
+        franchiseId: placement.franchiseId,
+        source: 'draft',
+        draftPick: placement.pick,
+        universe,
+      }),
+    );
+  }
+
+  const careerId = stableCareerId(universe.universeId, draftFacts.draftId);
+  const career: HoopLegacyCareer = {
+    careerId,
+    controlledPlayerId: controlled.prospectId,
+    controlledPersonId: stablePersonId(universe.seed, controlled.prospectId),
+    controlledPlayerVersionId: stablePlayerVersionId(
+      universe.seed,
+      universe.source.dataVersion,
+      controlled.prospectId,
+    ),
+    draftId: draftFacts.draftId,
+    status: drafted ? 'active' : 'awaiting-signing',
+    placement,
+    role: drafted && placement !== null ? hoopLegacyRoleForDraftPick(placement.pick) : null,
+    pendingOffers: drafted ? [] : draftFacts.undraftedOffers.map((offer) => ({ ...offer })),
+    rulesVersion: HOOP_LEGACY_CAREER_RULES_VERSION,
+    startedAtIso: command.startedAtIso,
   };
   const nextUniverse: HoopLegacyUniverse = {
     ...universe,
