@@ -28,6 +28,9 @@ export interface HoopLegacyEraTeamView {
   readonly label: string;
   readonly abbreviation: string;
   readonly logoCandidates?: readonly string[];
+  /** The league-format filler has no historical club mark. */
+  readonly neutral?: boolean;
+  readonly neutralLabel?: string | null;
 }
 
 export interface HoopLegacyEraArtworkView {
@@ -45,6 +48,8 @@ export interface HoopLegacyEraOptionView {
   readonly seasonLabels: readonly string[];
   /** One line describing what this league snapshot contains. */
   readonly description: string;
+  /** Explains a supplemental league-format roster when one is present. */
+  readonly supplementalNote?: string | null;
   readonly teams: readonly HoopLegacyEraTeamView[];
   readonly player?: HoopLegacyEraPlayerView | null;
   readonly artwork?: HoopLegacyEraArtworkView | null;
@@ -77,7 +82,7 @@ export function hoopLegacyEraSeasonCount(option: HoopLegacyEraOptionView): numbe
 
 export function hoopLegacyEraSeasonCountLabel(option: HoopLegacyEraOptionView): string {
   const count = hoopLegacyEraSeasonCount(option);
-  return `${String(count)} ${count === 1 ? 'season' : 'seasons'}`;
+  return `${String(count)} ${count === 1 ? 'season' : 'seasons'} in era`;
 }
 
 /** A compact, exact summary of the packaged season labels. */

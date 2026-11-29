@@ -127,7 +127,8 @@ export interface HoopLegacyRatingGroupView {
   readonly id: string;
   readonly label: string;
   readonly spent: number;
-  readonly cap: number;
+  /** Optional group spend ceiling; omit when the rules have no group cap. */
+  readonly cap?: number | null;
   readonly ratings: readonly HoopLegacyRatingView[];
 }
 

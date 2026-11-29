@@ -1,6 +1,8 @@
 import { afterEach, expect, test, vi } from 'bun:test';
 import {
   CAP_RUSH_DIVISION_TEAMS,
+  HOOP_LEGACY_CAREER_RULES_VERSION,
+  HOOP_LEGACY_DRAFT_FACTS_SCHEMA_VERSION,
   HOOP_LEGACY_GAME_FACTS_SCHEMA_VERSION,
   HOOP_LEGACY_RULES_VERSION,
   HOOP_LEGACY_SAVE_SCHEMA_VERSION,
@@ -11,10 +13,21 @@ import {
   SIMULATION_RATINGS,
   SIMULATION_TENDENCIES,
   eraIdSchema,
+  commandIdSchema,
+  hoopLegacyCareerSchema,
+  hoopLegacyDraftFactsSchema,
   hoopLegacyFixtureCommitInputSchema,
+  idSchema,
+  playerIdSchema,
+  playerVersionIdSchema,
   hoopLegacyScheduledFixtureSchema,
+  hoopLegacyStartCareerCommitInputSchema,
+  hoopLegacyUndraftedSigningCommitInputSchema,
   modernRosterSchema,
+  simulationPlayerSchema,
   hoopLegacyUniverseSchema,
+  type HoopLegacyCareer,
+  type HoopLegacyDraftFacts,
   type HoopLegacyGameFacts,
   type HoopLegacyUniverse,
   type ModernRoster,
@@ -275,6 +288,24 @@ test('opens only the current save schema and leaves rejected records and unrelat
     expect(
       await db.table('hoopLegacyGameFacts').get([universe.universeId, facts.fixtureId]),
     ).toEqual(unsupportedFacts);
+
+    const franchiseId = FRANCHISE_IDS[0];
+    if (franchiseId === undefined) throw new Error('Missing test franchise');
+    const draft = makeCareerDraft({ drafted: true, franchiseId });
+    const unsupportedDraft = {
+      saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION - 1,
+      universeId: universe.universeId,
+      draftId: draft.draftId,
+      draft,
+    };
+    await db.table('hoopLegacyDrafts').put(unsupportedDraft);
+    await expect(repository.getDraft(universe.universeId, draft.draftId)).rejects.toMatchObject({
+      name: 'SaveLoadError',
+      kind: 'unsupported',
+    });
+    expect(await db.table('hoopLegacyDrafts').get([universe.universeId, draft.draftId])).toEqual(
+      unsupportedDraft,
+    );
     expect(await db.table('profileSelection').get('selected')).toEqual({
       id: 'selected',
       saveSchemaVersion: 1,
@@ -418,6 +449,349 @@ test('returns the stored receipt on an identical replay and rejects changed or s
     });
     expect(await db.hoopLegacyGameFacts.count()).toBe(1);
     expect(await db.hoopLegacyCommands.count()).toBe(1);
+  } finally {
+    db.close();
+  }
+});
+
+const CAREER_PLAYER_ID = playerIdSchema.parse('p-career-rookie');
+const CAREER_PERSON_ID = idSchema.parse(`person-${'a'.repeat(32)}`);
+const CAREER_VERSION_ID = playerVersionIdSchema.parse(`pv-${'b'.repeat(32)}`);
+
+function makeCareerProspect() {
+  const player = simulationPlayerSchema.parse({
+    playerId: CAREER_PLAYER_ID,
+    playerVersionId: CAREER_VERSION_ID,
+    displayName: 'Career Rookie',
+    positions: ['SG'],
+    heightInches: 76,
+    weightLbs: 195,
+    ratings: { ...SIMULATION_RATINGS },
+    tendencies: { ...SIMULATION_TENDENCIES },
+    overall: 70,
+  });
+  return {
+    prospectId: player.playerId,
+    player,
+    age: 20,
+    overall: 70,
+    truePotentialOverall: 82,
+    archetype: 'glue' as const,
+    seed: '0123456789abcdef',
+  };
+}
+
+function makeCareerDraft(input: {
+  readonly drafted: boolean;
+  readonly franchiseId: string;
+}): HoopLegacyDraftFacts {
+  const prospect = makeCareerProspect();
+  const offer = {
+    franchiseId: input.franchiseId,
+    prospectId: prospect.prospectId,
+    contractKind: 'two-way' as const,
+    teamFit: 72,
+  };
+  return hoopLegacyDraftFactsSchema.parse({
+    factsVersion: HOOP_LEGACY_DRAFT_FACTS_SCHEMA_VERSION,
+    rulesVersion: 'test-draft-v1',
+    creationRulesVersion: 'test-creation-v1',
+    draftId: 'hl-draft-career-test',
+    seed: '0123456789abcdef',
+    classSize: 1,
+    order: [{ pick: 1, round: 1, franchiseId: input.franchiseId }],
+    picks: input.drafted
+      ? [
+          {
+            pick: 1,
+            round: 1,
+            franchiseId: input.franchiseId,
+            prospectId: prospect.prospectId,
+            readiness: 70,
+            upside: 48,
+            teamFit: 72,
+            score: 70,
+          },
+        ]
+      : [],
+    prospects: [prospect],
+    userProspectId: prospect.prospectId,
+    userOutcome: input.drafted
+      ? {
+          kind: 'drafted',
+          pick: 1,
+          round: 1,
+          franchiseId: input.franchiseId,
+        }
+      : { kind: 'undrafted' },
+    undraftedOffers: input.drafted ? [] : [offer],
+    scouting: {
+      prospectId: prospect.prospectId,
+      displayName: prospect.player.displayName,
+      age: prospect.age,
+      positions: ['SG'],
+      heightInches: 76,
+      weightLbs: 195,
+      archetype: 'glue',
+      overall: 70,
+      potential: {
+        low: 70,
+        high: 82,
+        confidence: 'medium',
+        label: '70-82 OVR potential (estimate)',
+      },
+      draftRange: {
+        lowPick: 1,
+        highPick: 1,
+        tier: 'first-round',
+        confidence: 'medium',
+        couldGoUndrafted: false,
+        label: 'First-round range - picks 1-1 (estimate)',
+      },
+      strengths: [],
+      weaknesses: [],
+      estimateNote: 'Test estimate.',
+    },
+    signedFranchiseId: null,
+    signedContractKind: null,
+    signedAtIso: null,
+  });
+}
+
+function makeCareerAddition(
+  franchiseId: string,
+  source: 'draft' | 'undrafted-signing',
+  pick: number | null,
+) {
+  return {
+    franchiseId,
+    personId: CAREER_PERSON_ID,
+    player: makeCareerProspect().player,
+    source,
+    draftPick: pick,
+  };
+}
+
+function makeStartCareerCommitInput(input: {
+  universe: HoopLegacyUniverse;
+  draft: HoopLegacyDraftFacts;
+  career: HoopLegacyCareer;
+  additions: ReturnType<typeof makeCareerAddition>[];
+  commandId: string;
+}) {
+  const franchiseId = input.draft.order[0]?.franchiseId;
+  if (franchiseId === undefined) throw new Error('Missing draft franchise');
+  const universe = hoopLegacyUniverseSchema.parse({
+    ...input.universe,
+    revision: input.universe.revision + 1,
+    league: { version: 1, additions: input.additions },
+    career: input.career,
+  });
+  return hoopLegacyStartCareerCommitInputSchema.parse({
+    command: {
+      universeId: input.universe.universeId,
+      expectedRevision: input.universe.revision,
+      commandId: input.commandId,
+      build: {
+        displayName: 'Career Rookie',
+        age: 20,
+        positions: ['SG'],
+        heightInches: 76,
+        weightLbs: 195,
+        ratings: { ...SIMULATION_RATINGS },
+      },
+      startedAtIso: '2026-11-28T13:00:00.000Z',
+    },
+    universe,
+    draft: input.draft,
+  });
+}
+
+function draftedCareer(franchiseId: string): HoopLegacyCareer {
+  return hoopLegacyCareerSchema.parse({
+    careerId: 'hl-career-test',
+    controlledPlayerId: CAREER_PLAYER_ID,
+    controlledPersonId: CAREER_PERSON_ID,
+    controlledPlayerVersionId: CAREER_VERSION_ID,
+    draftId: 'hl-draft-career-test',
+    status: 'active',
+    placement: { kind: 'drafted', pick: 1, round: 1, franchiseId },
+    role: { assignment: 'rotation', minutesPerGame: 18 },
+    pendingOffers: [],
+    rulesVersion: HOOP_LEGACY_CAREER_RULES_VERSION,
+    startedAtIso: '2026-11-28T13:00:00.000Z',
+  });
+}
+
+test('commits a drafted career entry with its draft record atomically and replays it', async () => {
+  const { db, repository } = await openRepository('legacy-career-drafted');
+  try {
+    const universe = makeUniverse('legacy-career-drafted');
+    await repository.create(universe);
+    const franchiseId = FRANCHISE_IDS[0];
+    if (franchiseId === undefined) throw new Error('Missing franchise');
+    const draft = makeCareerDraft({ drafted: true, franchiseId });
+    const input = makeStartCareerCommitInput({
+      universe,
+      draft,
+      career: draftedCareer(franchiseId),
+      additions: [makeCareerAddition(franchiseId, 'draft', 1)],
+      commandId: 'legacy-career-drafted-command',
+    });
+
+    const failedWrite = vi
+      .spyOn(db.hoopLegacyCommands, 'put')
+      .mockRejectedValueOnce(new Error('injected-career-write-failure'));
+    await expect(repository.commitStartCareer(input)).rejects.toThrow(
+      'injected-career-write-failure',
+    );
+    failedWrite.mockRestore();
+    expect(await repository.open(universe.universeId)).toEqual(universe);
+    expect(await db.hoopLegacyDrafts.count()).toBe(0);
+    expect(await db.hoopLegacyCommands.count()).toBe(0);
+
+    const committed = await repository.commitStartCareer(input);
+    expect(committed.status).toBe('committed');
+    expect(committed.receipt).toMatchObject({
+      revisionBefore: 0,
+      revisionAfter: 1,
+      outcomeKind: 'drafted',
+      placementFranchiseId: franchiseId,
+    });
+    expect(await repository.open(universe.universeId)).toMatchObject({
+      revision: 1,
+      career: { status: 'active' },
+    });
+    expect(await repository.getDraft(universe.universeId, draft.draftId)).toEqual(draft);
+    expect(await repository.getCareerCommand(input.command.commandId)).toMatchObject({
+      kind: 'start-career',
+      command: input.command,
+    });
+
+    const replayed = await repository.commitStartCareer(input);
+    expect(replayed).toEqual({ status: 'replayed', receipt: committed.receipt });
+    expect(await db.hoopLegacyDrafts.count()).toBe(1);
+    expect(await db.hoopLegacyCommands.count()).toBe(1);
+
+    await expect(
+      repository.commitStartCareer({
+        ...input,
+        command: {
+          ...input.command,
+          build: { ...input.command.build, displayName: 'Changed Career Rookie' },
+        },
+      }),
+    ).rejects.toMatchObject({ name: 'SaveConflictError' });
+    await expect(
+      repository.commitStartCareer({
+        ...input,
+        command: {
+          ...input.command,
+          expectedRevision: 0,
+          commandId: commandIdSchema.parse('legacy-career-stale-command'),
+        },
+      }),
+    ).rejects.toMatchObject({ name: 'SaveStaleError' });
+  } finally {
+    db.close();
+  }
+});
+
+test('commits an undrafted signing with the roster assignment and draft history atomically', async () => {
+  const { db, repository } = await openRepository('legacy-career-signed');
+  try {
+    const universe = makeUniverse('legacy-career-signed');
+    await repository.create(universe);
+    const franchiseId = FRANCHISE_IDS[0];
+    if (franchiseId === undefined) throw new Error('Missing franchise');
+    const draft = makeCareerDraft({ drafted: false, franchiseId });
+    const unsignedCareer: HoopLegacyCareer = {
+      ...draftedCareer(franchiseId),
+      status: 'awaiting-signing',
+      placement: null,
+      role: null,
+      pendingOffers: draft.undraftedOffers,
+    };
+    const start = makeStartCareerCommitInput({
+      universe,
+      draft,
+      career: unsignedCareer,
+      additions: [],
+      commandId: 'legacy-career-undrafted-command',
+    });
+    await repository.commitStartCareer(start);
+
+    const signedDraft = hoopLegacyDraftFactsSchema.parse({
+      ...start.draft,
+      signedFranchiseId: franchiseId,
+      signedContractKind: 'two-way',
+      signedAtIso: '2026-11-28T14:00:00.000Z',
+    });
+    const activeCareer = hoopLegacyCareerSchema.parse({
+      ...unsignedCareer,
+      status: 'active',
+      placement: { kind: 'signed', franchiseId, contractKind: 'two-way' },
+      role: { assignment: 'bench', minutesPerGame: 10 },
+      pendingOffers: [],
+    });
+    const signedUniverse = hoopLegacyUniverseSchema.parse({
+      ...start.universe,
+      revision: 2,
+      league: {
+        version: 1,
+        additions: [makeCareerAddition(franchiseId, 'undrafted-signing', null)],
+      },
+      career: activeCareer,
+    });
+    const signing = hoopLegacyUndraftedSigningCommitInputSchema.parse({
+      command: {
+        universeId: universe.universeId,
+        expectedRevision: 1,
+        commandId: 'legacy-career-sign-command',
+        draftId: draft.draftId,
+        franchiseId,
+        contractKind: 'two-way',
+        signedAtIso: '2026-11-28T14:00:00.000Z',
+      },
+      universe: signedUniverse,
+      draft: signedDraft,
+    });
+
+    const committed = await repository.commitUndraftedSigning(signing);
+    expect(committed.status).toBe('committed');
+    expect(committed.receipt).toMatchObject({
+      revisionBefore: 1,
+      revisionAfter: 2,
+      franchiseId,
+      contractKind: 'two-way',
+    });
+    expect(await repository.open(universe.universeId)).toMatchObject({
+      revision: 2,
+      career: { status: 'active' },
+    });
+    expect(await repository.getDraft(universe.universeId, draft.draftId)).toMatchObject({
+      signedFranchiseId: franchiseId,
+      signedContractKind: 'two-way',
+    });
+    expect((await repository.open(universe.universeId))?.league?.additions).toHaveLength(1);
+
+    expect(await repository.commitUndraftedSigning(signing)).toEqual({
+      status: 'replayed',
+      receipt: committed.receipt,
+    });
+    await expect(
+      repository.commitUndraftedSigning({
+        ...signing,
+        universe: { ...signedUniverse, revision: 1 },
+        command: {
+          ...signing.command,
+          expectedRevision: 0,
+          commandId: commandIdSchema.parse('legacy-sign-stale'),
+        },
+      }),
+    ).rejects.toMatchObject({ name: 'SaveStaleError' });
+    expect(await db.hoopLegacyDrafts.count()).toBe(1);
+    expect(await db.hoopLegacyCommands.count()).toBe(2);
   } finally {
     db.close();
   }

@@ -357,7 +357,13 @@
                 <section class="hl-rating-group" aria-labelledby={`hl-rating-group-${group.id}`}>
                   <header class="hl-rating-group-head">
                     <h3 id={`hl-rating-group-${group.id}`}>{group.label}</h3>
-                    <span>{group.spent} / {group.cap} pts</span>
+                    <span>
+                      {group.spent}
+                      {#if group.cap != null}
+                        / {group.cap}
+                      {/if}
+                      pts
+                    </span>
                   </header>
                   <div class="hl-rating-list">
                     {#each group.ratings as rating (rating.key)}

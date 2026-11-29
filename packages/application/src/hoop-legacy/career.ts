@@ -1,4 +1,4 @@
-import {
+﻿import {
   HOOP_LEGACY_CAREER_RULES_VERSION,
   HOOP_LEGACY_DRAFT_CLASS_SIZE,
   HOOP_LEGACY_MAX_ROSTER_PLAYERS_PER_TEAM,
@@ -108,6 +108,10 @@ function isStaleSaveError(error: unknown): boolean {
     'name' in error &&
     (error as { readonly name?: unknown }).name === 'SaveStaleError'
   );
+}
+
+function careerConflict(message: string): Error {
+  return Object.assign(new Error(message), { name: 'SaveConflictError' });
 }
 
 function stablePersonId(seed: string, playerId: string): Id {
@@ -233,7 +237,7 @@ async function replayStartCareer(
   const stored = await dependencies.repository.getCareerCommand(command.commandId);
   if (stored === null) return null;
   if (stored.kind !== 'start-career' || canonicalJson(stored.command) !== canonicalJson(command)) {
-    throw new Error(
+    throw careerConflict(
       `hoop legacy: command ${command.commandId} was reused with a different career request`,
     );
   }
@@ -254,7 +258,7 @@ async function replayUndraftedSigning(
     stored.kind !== 'undrafted-signing' ||
     canonicalJson(stored.command) !== canonicalJson(command)
   ) {
-    throw new Error(
+    throw careerConflict(
       `hoop legacy: command ${command.commandId} was reused with a different signing request`,
     );
   }
@@ -292,10 +296,10 @@ export async function startHoopLegacyCareer(
     };
   }
   if (universe.nextFixtureIndex !== 0) {
-    throw new Error('hoop legacy: a career must enter before the first played fixture');
+    throw careerConflict('hoop legacy: a career must enter before the first played fixture');
   }
   if ((universe.career ?? null) !== null) {
-    throw new Error('hoop legacy: this universe already has a controlled career');
+    throw careerConflict('hoop legacy: this universe already has a controlled career');
   }
 
   const controlled = createHoopLegacyProspect({
@@ -336,6 +340,12 @@ export async function startHoopLegacyCareer(
     classProspects,
   });
 
+  /**
+   * V1 roster turnover: every actual draft pick joins its team's live roster.
+   * A 16â€“18 man pinned team plus two picks stays within the 20-player contract
+   * cap, so no cuts are needed yet; offseason releases belong to the later
+   * career milestone.
+   */
   const classById = new Map(classProspects.map((prospect) => [prospect.prospectId, prospect]));
   const additions: HoopLegacyLeagueAddition[] = [];
   for (const pick of draft.picks) {
@@ -413,7 +423,7 @@ export async function startHoopLegacyCareer(
     draftId: draftFacts.draftId,
     status: drafted ? 'active' : 'awaiting-signing',
     placement,
-    role: drafted && placement !== null ? hoopLegacyRoleForDraftPick(placement.pick) : null,
+    role: placement !== null ? hoopLegacyRoleForDraftPick(placement.pick) : null,
     pendingOffers: drafted ? [] : draftFacts.undraftedOffers.map((offer) => ({ ...offer })),
     rulesVersion: HOOP_LEGACY_CAREER_RULES_VERSION,
     startedAtIso: command.startedAtIso,
@@ -473,10 +483,10 @@ export async function signHoopLegacyUndraftedProspect(
   }
   const career = universe.career ?? null;
   if (career === null || career.status !== 'awaiting-signing') {
-    throw new Error('hoop legacy: this career does not have a required signing decision');
+    throw careerConflict('hoop legacy: this career does not have a required signing decision');
   }
   if (career.draftId !== command.draftId) {
-    throw new Error('hoop legacy: the signing command names a different draft');
+    throw careerConflict('hoop legacy: the signing command names a different draft');
   }
   const draft = await dependencies.repository.getDraft(universe.universeId, command.draftId);
   if (draft === null) {
@@ -488,7 +498,7 @@ export async function signHoopLegacyUndraftedProspect(
       candidate.contractKind === command.contractKind,
   );
   if (offer === undefined) {
-    throw new Error('hoop legacy: the selected signing offer is not on the saved decision');
+    throw careerConflict('hoop legacy: the selected signing offer is not on the saved decision');
   }
   const prospect = draft.prospects.find(
     (candidate) => candidate.prospectId === career.controlledPlayerId,
@@ -498,10 +508,10 @@ export async function signHoopLegacyUndraftedProspect(
   }
   const existingRoster = hoopLegacyLiveRosterPlayers(universe, command.franchiseId);
   if (existingRoster.some((player) => player.playerId === career.controlledPlayerId)) {
-    throw new Error('hoop legacy: the controlled player is already on a live roster');
+    throw careerConflict('hoop legacy: the controlled player is already on a live roster');
   }
   if (existingRoster.length >= HOOP_LEGACY_MAX_ROSTER_PLAYERS_PER_TEAM) {
-    throw new Error(`hoop legacy: ${command.franchiseId} has no room for the signing`);
+    throw careerConflict(`hoop legacy: ${command.franchiseId} has no room for the signing`);
   }
 
   const addition = leagueAdditionFor({

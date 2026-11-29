@@ -14,12 +14,23 @@ import {
   type SimulationPlayer,
 } from '@hoop-rush/data-contracts';
 import type { HoopLegacyFixtureSimulationRequest } from '@hoop-rush/application/hoop-legacy';
+import { hoopLegacyGameFactsFromSimulation } from '@hoop-rush/application/hoop-legacy';
+import {
+  createEngineContext,
+  simulateHoopLegacyFixture,
+  simulateRecordedHoopLegacyFixture,
+  type HoopLegacyRecordedFixtureResult,
+} from '@hoop-rush/engine';
 import { DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
-import { createHoopLegacyWorkerRunner } from './hoop-legacy-worker-runner.ts';
+import {
+  createHoopLegacyWorkerRunner,
+  type HoopLegacyWatchedFixtureResult,
+} from './hoop-legacy-worker-runner.ts';
 import {
   HOOP_LEGACY_WORKER_WIRE_SCHEMA_VERSION,
   hoopLegacyWorkerMessageSchema,
   hoopLegacyWorkerRequestSchema,
+  type HoopLegacyFixturePlayback,
 } from './hoop-legacy-worker-protocol.ts';
 
 const PROFILE = eraSimulationProfileSchema.parse({
@@ -107,6 +118,24 @@ function facts(): HoopLegacyGameFacts {
       away: lines(input.input.away.roster),
     },
   });
+}
+
+const ENGINE_CONTEXT = createEngineContext();
+
+function playbackOf(
+  input: HoopLegacyFixtureSimulationRequest,
+  simulation: HoopLegacyRecordedFixtureResult,
+): HoopLegacyFixturePlayback {
+  return {
+    fixtureId: input.fixture.fixtureId,
+    seasonKey: input.seasonKey,
+    gameNumber: input.fixture.scheduleOrder + 1,
+    homeFranchiseId: input.fixture.homeFranchiseId,
+    awayFranchiseId: input.fixture.awayFranchiseId,
+    seed: simulation.seed,
+    result: simulation.result,
+    tape: simulation.tape,
+  };
 }
 
 class FakeWorker {
@@ -209,4 +238,118 @@ test('turns a worker error message into a rejected simulation', async () => {
 
   await expect(pending).rejects.toThrow('simulation-failed: accounting failed');
   runner.dispose();
+});
+
+test('watches the same game the fast path records and returns its tape', async () => {
+  const input = request();
+  const fast = simulateHoopLegacyFixture(input.input, ENGINE_CONTEXT);
+  const recorded = simulateRecordedHoopLegacyFixture(input.input, ENGINE_CONTEXT);
+  const fastFacts = hoopLegacyGameFactsFromSimulation(input, fast);
+  const watchedFacts = hoopLegacyGameFactsFromSimulation(input, recorded);
+  const playback = playbackOf(input, recorded);
+
+  expect(watchedFacts).toEqual(fastFacts);
+  expect(recorded.tape.length).toBeGreaterThan(0);
+
+  const fake = new FakeWorker();
+  const runner = createHoopLegacyWorkerRunner({
+    createWorker: () => fake.asWorker(),
+    newRequestId: () => 'hoop-legacy-watch-1',
+  });
+  const pending: Promise<HoopLegacyWatchedFixtureResult> = runner.simulateWatchedFixture(input);
+  expect(fake.posted).toHaveLength(1);
+  expect(fake.posted[0]).toMatchObject({
+    type: 'hoop-legacy-simulate-watched-fixture',
+    requestId: 'hoop-legacy-watch-1',
+  });
+  expect(hoopLegacyWorkerRequestSchema.safeParse(fake.posted[0]).success).toBe(true);
+
+  fake.emit({
+    schemaVersion: HOOP_LEGACY_WORKER_WIRE_SCHEMA_VERSION,
+    type: 'hoop-legacy-watched-fixture-result',
+    requestId: 'hoop-legacy-watch-1',
+    facts: watchedFacts,
+    playback,
+  });
+  const result = await pending;
+  expect(result.facts).toEqual(fastFacts);
+  expect(result.playback).toEqual(playback);
+  expect(result.playback).toMatchObject({
+    fixtureId: input.fixture.fixtureId,
+    seasonKey: input.seasonKey,
+    gameNumber: 1,
+    homeFranchiseId: 'home',
+    awayFranchiseId: 'away',
+    seed: recorded.seed,
+  });
+  expect(hoopLegacyWorkerMessageSchema.safeParse({}).success).toBe(false);
+  runner.dispose();
+});
+
+test('carries the controlled athlete and team plan through the wire request', () => {
+  const base = request();
+  const controlled = base.input.home.roster[0];
+  if (controlled === undefined) throw new Error('fixture is missing its controlled athlete');
+  const activePlayerIds = base.input.home.roster.map((player) => player.playerId);
+  const input = {
+    ...base,
+    input: {
+      ...base.input,
+      home: {
+        ...base.input.home,
+        activePlayerIds,
+        rotation: { minuteTargets: Object.fromEntries(activePlayerIds.map((id) => [id, 40])) },
+        controlledAthlete: {
+          playerId: controlled.playerId,
+          approach: 'scoring-load' as const,
+          role: { assignment: 'starter' as const, minutesPerGame: 32 },
+        },
+      },
+    },
+  };
+
+  const message = {
+    schemaVersion: HOOP_LEGACY_WORKER_WIRE_SCHEMA_VERSION,
+    type: 'hoop-legacy-simulate-watched-fixture',
+    requestId: 'hoop-legacy-plan-1',
+    seasonKey: base.seasonKey,
+    fixture: base.fixture,
+    input: input.input,
+  };
+  const parsed = hoopLegacyWorkerRequestSchema.safeParse(message);
+  expect(parsed.success).toBe(true);
+  expect(parsed.success && parsed.data.input.home.controlledAthlete?.role.minutesPerGame).toBe(32);
+
+  const invalid = {
+    ...message,
+    input: {
+      ...message.input,
+      home: {
+        ...message.input.home,
+        controlledAthlete: {
+          ...message.input.home.controlledAthlete,
+          approach: 'volume',
+        },
+      },
+    },
+  };
+  expect(hoopLegacyWorkerRequestSchema.safeParse(invalid).success).toBe(false);
+});
+
+test('rejects watched facts that disagree with the recorded playback', () => {
+  const input = request();
+  const recorded = simulateRecordedHoopLegacyFixture(input.input, ENGINE_CONTEXT);
+  const watchedFacts = hoopLegacyGameFactsFromSimulation(input, recorded);
+  const message = {
+    schemaVersion: HOOP_LEGACY_WORKER_WIRE_SCHEMA_VERSION,
+    type: 'hoop-legacy-watched-fixture-result',
+    requestId: 'hoop-legacy-watch-2',
+    facts: { ...watchedFacts, fixtureId: 'another-fixture' },
+    playback: playbackOf(input, recorded),
+  };
+
+  expect(hoopLegacyWorkerMessageSchema.safeParse(message).success).toBe(false);
+  expect(hoopLegacyWorkerMessageSchema.safeParse({ ...message, facts: watchedFacts }).success).toBe(
+    true,
+  );
 });

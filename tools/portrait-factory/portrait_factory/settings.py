@@ -45,7 +45,7 @@ class QualitySettings:
     min_sharpness: float = 45.0
     min_subject_fraction: float = 0.18
     max_subject_fraction: float = 0.92
-    max_phash_distance: int = 8
+    max_phash_distance: int = 4
     max_face_similarity: float = 0.965
 
 
@@ -251,7 +251,7 @@ def load_settings(path: Path | None = None) -> FactorySettings:
             min_sharpness=float(_require(quality, "min_sharpness", float, 45.0)),
             min_subject_fraction=float(_require(quality, "min_subject_fraction", float, 0.18)),
             max_subject_fraction=float(_require(quality, "max_subject_fraction", float, 0.92)),
-            max_phash_distance=int(_require(quality, "max_phash_distance", int, 8)),
+            max_phash_distance=int(_require(quality, "max_phash_distance", int, 4)),
             max_face_similarity=float(_require(quality, "max_face_similarity", float, 0.965)),
         ),
         runner=RunnerSettings(

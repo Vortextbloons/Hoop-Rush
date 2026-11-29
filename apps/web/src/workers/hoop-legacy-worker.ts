@@ -5,12 +5,14 @@ import {
 import {
   createEngineContext,
   simulateHoopLegacyFixture,
-  type HoopLegacyFixtureResult,
+  simulateRecordedHoopLegacyFixture,
+  type HoopLegacyRecordedFixtureResult,
 } from '@hoop-rush/engine';
 import {
   HOOP_LEGACY_WORKER_WIRE_SCHEMA_VERSION,
   hoopLegacyWorkerMessageSchema,
   hoopLegacyWorkerRequestSchema,
+  type HoopLegacyFixturePlayback,
   type HoopLegacyWorkerErrorMessage,
 } from '../lib/features/hoop-legacy/hoop-legacy-worker-protocol';
 
@@ -37,6 +39,65 @@ function postError(
   });
 }
 
+function playbackOf(
+  request: HoopLegacyFixtureSimulationRequest,
+  simulation: HoopLegacyRecordedFixtureResult,
+): HoopLegacyFixturePlayback {
+  const { fixture, seasonKey } = request;
+  return {
+    fixtureId: fixture.fixtureId,
+    seasonKey,
+    gameNumber: fixture.scheduleOrder + 1,
+    homeFranchiseId: fixture.homeFranchiseId,
+    awayFranchiseId: fixture.awayFranchiseId,
+    seed: simulation.seed,
+    result: simulation.result,
+    tape: simulation.tape,
+  };
+}
+
+function simulateFast(request: HoopLegacyFixtureSimulationRequest, requestId: string): void {
+  let simulation: ReturnType<typeof simulateHoopLegacyFixture>;
+  try {
+    simulation = simulateHoopLegacyFixture(request.input, engineContext);
+  } catch (error) {
+    postError(requestId, 'simulation-failed', error);
+    return;
+  }
+  try {
+    post({
+      schemaVersion: HOOP_LEGACY_WORKER_WIRE_SCHEMA_VERSION,
+      type: 'hoop-legacy-fixture-result',
+      requestId,
+      facts: hoopLegacyGameFactsFromSimulation(request, simulation),
+    });
+  } catch (error) {
+    postError(requestId, 'invalid-result', error);
+  }
+}
+
+function simulateWatched(request: HoopLegacyFixtureSimulationRequest, requestId: string): void {
+  let simulation: HoopLegacyRecordedFixtureResult;
+  try {
+    simulation = simulateRecordedHoopLegacyFixture(request.input, engineContext);
+  } catch (error) {
+    postError(requestId, 'simulation-failed', error);
+    return;
+  }
+  try {
+    const facts = hoopLegacyGameFactsFromSimulation(request, simulation);
+    post({
+      schemaVersion: HOOP_LEGACY_WORKER_WIRE_SCHEMA_VERSION,
+      type: 'hoop-legacy-watched-fixture-result',
+      requestId,
+      facts,
+      playback: playbackOf(request, simulation),
+    });
+  } catch (error) {
+    postError(requestId, 'invalid-result', error);
+  }
+}
+
 self.onmessage = (event: MessageEvent<unknown>): void => {
   const parsed = hoopLegacyWorkerRequestSchema.safeParse(event.data);
   if (!parsed.success) {
@@ -49,22 +110,9 @@ self.onmessage = (event: MessageEvent<unknown>): void => {
     fixture: request.fixture,
     input: request.input,
   };
-  let simulation: HoopLegacyFixtureResult;
-  try {
-    simulation = simulateHoopLegacyFixture(request.input, engineContext);
-  } catch (error) {
-    postError(request.requestId, 'simulation-failed', error);
+  if (request.type === 'hoop-legacy-simulate-watched-fixture') {
+    simulateWatched(simulationRequest, request.requestId);
     return;
   }
-  try {
-    const facts = hoopLegacyGameFactsFromSimulation(simulationRequest, simulation);
-    post({
-      schemaVersion: HOOP_LEGACY_WORKER_WIRE_SCHEMA_VERSION,
-      type: 'hoop-legacy-fixture-result',
-      requestId: request.requestId,
-      facts,
-    });
-  } catch (error) {
-    postError(request.requestId, 'invalid-result', error);
-  }
+  simulateFast(simulationRequest, request.requestId);
 };

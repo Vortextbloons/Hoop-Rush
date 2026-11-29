@@ -4,16 +4,31 @@ import HoopLegacyFoundationView from './HoopLegacyFoundationView.svelte';
 import {
   hoopLegacyFinalLabel,
   hoopLegacyWinner,
+  type HoopLegacyFoundationState,
   type HoopLegacyFixtureView,
-  type HoopLegacyViewState,
 } from './hoop-legacy-view.js';
 
 const UNIVERSE = {
   id: 'universe-modern-2025',
   name: 'Modern League',
+  leagueLabel: 'Modern · 2025-26',
   seasonLabel: '2025–26',
   teamCount: 30,
   savedAtLabel: 'Saved just now',
+} as const;
+
+const CAREER = {
+  displayName: 'Malachi Rivers',
+  age: 19,
+  overall: 78,
+  positionLabel: 'Shooting guard',
+  archetypeLabel: 'Secondary creator',
+  team: { id: 'celtics', label: 'Boston Celtics', abbreviation: 'BOS' },
+  roleLabel: 'Rotation',
+  minutesLabel: '24 min / game',
+  placementLabel: 'Drafted Round 1 · Pick 12',
+  seasonLabel: '2025-26',
+  portrait: { src: null, alt: null, initials: 'MR' },
 } as const;
 
 const FIXTURE: HoopLegacyFixtureView = {
@@ -30,11 +45,11 @@ const NEXT_FIXTURE: HoopLegacyFixtureView = {
   home: { id: 'lal', label: 'Los Angeles Lakers', abbreviation: 'LAL' },
 };
 
-function renderState(state: HoopLegacyViewState): string {
+function renderState(state: HoopLegacyFoundationState): string {
   return render(HoopLegacyFoundationView, {
     props: {
       state,
-      onCreateUniverse: () => undefined,
+      manifest: null,
       onSimulate: () => undefined,
       onReloadUniverse: () => undefined,
       onAbandonRun: () => undefined,
@@ -44,24 +59,12 @@ function renderState(state: HoopLegacyViewState): string {
 }
 
 describe('HoopLegacyFoundationView', () => {
-  test('launch invites the player to create the modern universe', () => {
-    const body = renderState({ phase: 'launch' });
-
-    expect(body).toContain('Start your universe');
-    expect(body).toContain('A 30-team league, ready to run.');
-    expect(body).toContain('30 modern franchises');
-    expect(body).toContain('82 games per team');
-    expect(body).toContain('Create universe');
-    expect(body).not.toContain('Simulate game');
-  });
-
   test('loading announces progress without showing stale actions', () => {
     const body = renderState({ phase: 'loading' });
 
     expect(body).toContain('Opening your universe');
     expect(body).toContain('role="status"');
     expect(body).toContain('aria-busy="true"');
-    expect(body).not.toContain('Create universe');
     expect(body).not.toContain('Simulate game');
   });
 
@@ -72,9 +75,10 @@ describe('HoopLegacyFoundationView', () => {
       fixture: FIXTURE,
     });
 
-    expect(body).toContain('The league is ready');
+    expect(body).toContain('Your career is live');
     expect(body).toContain('data-universe-id="universe-modern-2025"');
     expect(body).toContain('Modern League');
+    expect(body).toContain('Modern · 2025-26');
     expect(body).toContain('2025–26');
     expect(body).toContain('30 teams');
     expect(body).toContain('Game 1 of 82');
@@ -84,6 +88,25 @@ describe('HoopLegacyFoundationView', () => {
     expect(body).toContain('BOS');
     expect(body).toContain('Simulate game');
     expect(body).toContain('Reload saved universe');
+  });
+
+  test('shows the controlled athlete, role, team, and placement on the career home', () => {
+    const body = renderState({
+      phase: 'ready',
+      universe: { ...UNIVERSE, career: CAREER },
+      fixture: FIXTURE,
+    });
+
+    expect(body).toContain('Your career · 2025-26');
+    expect(body).toContain('Malachi Rivers');
+    expect(body).toContain('MR');
+    expect(body).toContain('78');
+    expect(body).toContain('Shooting guard');
+    expect(body).toContain('Secondary creator');
+    expect(body).toContain('Boston Celtics');
+    expect(body).toContain('Drafted Round 1 · Pick 12');
+    expect(body).toContain('Rotation');
+    expect(body).toContain('24 min / game');
   });
 
   test('simulating locks the action and reports progress', () => {

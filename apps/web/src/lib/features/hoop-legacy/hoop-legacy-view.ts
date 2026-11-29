@@ -1,9 +1,10 @@
 /**
- * Presentation contract for the Hoop Legacy V1 foundation view.
+ * Presentation contract for Hoop Legacy career presentation.
  *
  * The route composes this state from application commands and repository
  * reads. The view only renders it and raises intents back to the caller.
  */
+import type { HoopRushManifest } from '@hoop-rush/data-contracts';
 
 export type HoopLegacyViewAction = () => void | Promise<void>;
 
@@ -11,6 +12,30 @@ export interface HoopLegacyTeamView {
   readonly id: string;
   readonly label: string;
   readonly abbreviation: string;
+  readonly teamExternalId?: string;
+  readonly logoCandidates?: readonly string[];
+  /** A neutral league-format stand-in with no historical club identity. */
+  readonly neutral?: boolean;
+}
+
+export interface HoopLegacyPortraitView {
+  readonly src?: string | null;
+  readonly alt?: string | null;
+  readonly initials: string;
+}
+
+export interface HoopLegacyCareerSummaryView {
+  readonly displayName: string;
+  readonly age: number;
+  readonly overall: number;
+  readonly positionLabel: string;
+  readonly archetypeLabel: string;
+  readonly team: HoopLegacyTeamView;
+  readonly roleLabel: string;
+  readonly minutesLabel: string;
+  readonly placementLabel: string;
+  readonly seasonLabel: string;
+  readonly portrait: HoopLegacyPortraitView;
 }
 
 export interface HoopLegacyFixtureView {
@@ -30,15 +55,19 @@ export interface HoopLegacyScoreView {
 export interface HoopLegacyUniverseView {
   readonly id: string;
   readonly name: string;
+  readonly leagueLabel: string;
   readonly seasonLabel: string;
   readonly teamCount: number;
   /** Display-ready local-save note; omit when the universe has not been saved. */
   readonly savedAtLabel?: string | null;
+  readonly career?: HoopLegacyCareerSummaryView | null;
 }
 
 export type HoopLegacyViewState =
-  | { readonly phase: 'launch' }
   | { readonly phase: 'loading'; readonly message?: string }
+  | { readonly phase: 'setup' }
+  | { readonly phase: 'builder' }
+  | { readonly phase: 'draft' }
   | {
       readonly phase: 'ready';
       readonly universe: HoopLegacyUniverseView;
@@ -63,9 +92,14 @@ export type HoopLegacyViewState =
       readonly recoverable: boolean;
     };
 
+export type HoopLegacyFoundationState = Extract<
+  HoopLegacyViewState,
+  { phase: 'loading' | 'ready' | 'simulating' | 'saved' | 'error' }
+>;
+
 export interface HoopLegacyFoundationViewProps {
-  readonly state: HoopLegacyViewState;
-  readonly onCreateUniverse: HoopLegacyViewAction;
+  readonly state: HoopLegacyFoundationState;
+  readonly manifest: HoopRushManifest | null;
   readonly onSimulate: HoopLegacyViewAction;
   readonly onAbandonRun?: HoopLegacyViewAction;
   readonly onReloadUniverse: HoopLegacyViewAction;

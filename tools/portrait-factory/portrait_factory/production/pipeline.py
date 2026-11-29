@@ -85,6 +85,22 @@ def _prepare_reference(raw: Image.Image, settings: FactorySettings, matte) -> Im
     return apply_alpha(raw, alpha)
 
 
+def descriptor_box(head: HeadBox, crop_size: int, edge: int) -> tuple[int, int, int, int]:
+    """Head box in published-portrait pixels, scaled from the working crop.
+
+    Duplicate signals describe the face, so the box is measured on the aligned
+    working crop and then scaled onto the published resolution. Passing the whole
+    frame instead made the descriptor a thumbnail of the jersey and silhouette.
+    """
+    scale = edge / crop_size
+    return (
+        round(head.x * scale),
+        round(head.y * scale),
+        round(head.width * scale),
+        round(head.height * scale),
+    )
+
+
 def process_candidate(
     raw: Image.Image,
     settings: FactorySettings,
@@ -180,7 +196,8 @@ def process_candidate(
         return ProcessingOutcome.reject(verdict)
     mask_small = mask_image(jersey).resize((edge, edge), Image.Resampling.LANCZOS)
 
-    descriptor = face_descriptor(portrait, (0, 0, edge, edge))
+    # Both duplicate signals describe the face, not the frame.
+    descriptor = face_descriptor(portrait, descriptor_box(crop_head, plan.size, edge))
     portrait_hash = phash(portrait)
     if index is not None:
         hit = index.find(portrait_hash, descriptor)

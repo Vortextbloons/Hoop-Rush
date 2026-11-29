@@ -3,8 +3,10 @@ import {
   REQUIRED_RATING_KEYS,
   SIMULATION_TENDENCIES,
   playerIdSchema,
+  portraitIdForPlayer,
   simulationPlayerSchema,
   type PlayerId,
+  type PortraitId,
   type Position,
   type Seed,
   type SimulationPlayer,
@@ -146,6 +148,12 @@ export interface HoopLegacyProspect {
   readonly truePotentialOverall: number;
   readonly archetype: Archetype;
   readonly seed: Seed;
+  /**
+   * Permanent portrait assignment. Creation always sets it; it stays optional
+   * here because prospects read from saves written before portraits shipped
+   * have no recorded value. Use `assignedPortraitId` for a stable fallback.
+   */
+  readonly portraitId?: PortraitId;
 }
 
 export interface HoopLegacyBuildPreset {
@@ -674,6 +682,7 @@ function assembleProspect(input: {
     ),
     archetype: classifyArchetype(player),
     seed: input.seed,
+    portraitId: portraitIdForPlayer(player.playerId),
   };
 }
 
@@ -984,6 +993,7 @@ export function generateHoopLegacyProspect(input: {
     truePotentialOverall: truePotentialOverall(overall, build.age, build.ratings, rng),
     archetype: classifyArchetype(player),
     seed: input.seed,
+    portraitId: portraitIdForPlayer(playerId),
   };
 }
 

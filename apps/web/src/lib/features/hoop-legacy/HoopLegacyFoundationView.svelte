@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { ArrowRight, Play, RefreshCw, RotateCcw } from '@lucide/svelte';
+  import { Play, RefreshCw, RotateCcw } from '@lucide/svelte';
   import SimulationProgress from '#lib/components/screens/SimulationProgress.svelte';
+  import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
@@ -12,6 +13,7 @@
   import {
     hoopLegacyFinalLabel,
     hoopLegacyWinner,
+    type HoopLegacyCareerSummaryView,
     type HoopLegacyFixtureView,
     type HoopLegacyFoundationViewProps,
     type HoopLegacyTeamView,
@@ -21,7 +23,7 @@
 
   let {
     state: screen,
-    onCreateUniverse,
+    manifest,
     onSimulate,
     onReloadUniverse,
     onRetry,
@@ -29,6 +31,13 @@
   }: HoopLegacyFoundationViewProps = $props();
 
   let confirmAbandon = $state(false);
+  let failedPortraitSrc = $state<string | null>(null);
+
+  const career = $derived(
+    screen.phase === 'ready' || screen.phase === 'simulating' || screen.phase === 'saved'
+      ? (screen.universe.career ?? null)
+      : null,
+  );
 
   const universe = $derived(
     screen.phase === 'ready' || screen.phase === 'simulating' || screen.phase === 'saved'
@@ -63,12 +72,6 @@
 
   const copy = $derived.by(() => {
     switch (screen.phase) {
-      case 'launch':
-        return {
-          title: 'Start your universe',
-          description:
-            'Create a local 30-team league from the modern roster snapshot, then take the first fixture.',
-        };
       case 'loading':
         return {
           title: 'Opening your universe',
@@ -76,9 +79,9 @@
         };
       case 'ready':
         return {
-          title: 'The league is ready',
+          title: 'Your career is live',
           description:
-            'Your 30-team universe is scheduled. Simulate the next game to set the first result.',
+            'The league is scheduled. Simulate the next game to set the first result and keep the career moving.',
         };
       case 'simulating':
         return {
@@ -104,41 +107,69 @@
   }
 </script>
 
-{#snippet launchPanel()}
-  <Panel as="section" padding="lg" class="hl-launch" aria-label="Create a Hoop Legacy universe">
-    <div class="hl-launch-copy">
-      <p class="hl-kicker">New universe</p>
-      <h2 class="hl-launch-title">A 30-team league, ready to run.</h2>
-      <p class="hl-launch-text">
-        Create the league from the modern roster snapshot, then take the first fixture. Your
-        universe and its results stay on this device.
+{#snippet careerPanel(view: HoopLegacyCareerSummaryView)}
+  <Panel as="section" padding="lg" class="hl-career" aria-label="Career home">
+    <div class="hl-career-visual">
+      <span class="hl-career-court" aria-hidden="true"></span>
+      {#if view.portrait.src && view.portrait.src !== failedPortraitSrc}
+        <img
+          class="hl-career-photo"
+          src={view.portrait.src}
+          alt={view.portrait.alt ?? `Portrait of ${view.displayName}`}
+          loading="eager"
+          fetchpriority="high"
+          decoding="async"
+          onerror={() => (failedPortraitSrc = view.portrait.src ?? null)}
+        />
+      {:else}
+        <span class="hl-career-initials" aria-hidden="true">{view.portrait.initials || 'HL'}</span>
+      {/if}
+      <span class="hl-career-overall">
+        <strong>{view.overall}</strong>
+        <span>OVR</span>
+      </span>
+    </div>
+
+    <div class="hl-career-copy">
+      <span class="hl-kicker">Your career · {view.seasonLabel}</span>
+      <h2>{view.displayName}</h2>
+      <p class="hl-career-meta">
+        {view.positionLabel} · Age {view.age} · {view.archetypeLabel}
       </p>
-      <dl class="hl-facts">
+
+      <div class="hl-career-team">
+        {#if manifest && !view.team.neutral && view.team.teamExternalId}
+          <TeamLogo
+            {manifest}
+            franchiseId={view.team.id}
+            teamExternalId={view.team.teamExternalId}
+            logoCandidates={[...(view.team.logoCandidates ?? [])]}
+            className="hl-career-logo"
+            eager
+          />
+        {:else if view.team.neutral}
+          <span class="hl-career-neutral" aria-hidden="true">{view.team.abbreviation}</span>
+        {/if}
+        <span class="hl-career-team-copy">
+          <strong>{view.team.label}</strong>
+          <span>{view.placementLabel}</span>
+        </span>
+      </div>
+
+      <dl class="hl-career-facts">
         <div>
-          <dt>League</dt>
-          <dd>30 modern franchises</dd>
+          <dt>Role</dt>
+          <dd>{view.roleLabel}</dd>
         </div>
         <div>
-          <dt>Schedule</dt>
-          <dd>82 games per team</dd>
+          <dt>Minutes</dt>
+          <dd>{view.minutesLabel}</dd>
         </div>
         <div>
-          <dt>Save</dt>
-          <dd>Local to this device</dd>
+          <dt>Season</dt>
+          <dd>{view.seasonLabel}</dd>
         </div>
       </dl>
-      <div class="hl-actions">
-        <Button tone="primary" onclick={() => run(onCreateUniverse)}>
-          <ArrowRight size={16} aria-hidden="true" />
-          Create universe
-        </Button>
-      </div>
-    </div>
-    <div class="hl-launch-mark" aria-hidden="true">
-      <span class="hl-mark-line"></span>
-      <span class="hl-mark-word">Modern</span>
-      <span class="hl-mark-word hl-mark-word--gold">League</span>
-      <span class="hl-mark-line"></span>
     </div>
   </Panel>
 {/snippet}
@@ -249,6 +280,10 @@
     <h2 class="hl-universe-name">{view.name}</h2>
     <dl class="hl-facts">
       <div>
+        <dt>Era</dt>
+        <dd>{view.leagueLabel}</dd>
+      </div>
+      <div>
         <dt>League</dt>
         <dd>{view.teamCount} teams</dd>
       </div>
@@ -287,9 +322,7 @@
     </PageHeader>
 
     <div class="hl-stack">
-      {#if screen.phase === 'launch'}
-        {@render launchPanel()}
-      {:else if screen.phase === 'loading'}
+      {#if screen.phase === 'loading'}
         <Panel as="section" padding="lg" class="hl-loading" aria-label="Opening universe">
           <LoadingState
             variant="skeleton"
@@ -332,6 +365,9 @@
           {/snippet}
         </EmptyState>
       {:else if universe !== null && fixture !== null}
+        {#if career !== null}
+          {@render careerPanel(career)}
+        {/if}
         <div class="hl-board">
           {@render fixturePanel(fixture)}
           {@render universePanel(universe)}
@@ -423,6 +459,192 @@
     grid-template-columns: minmax(0, 1.65fr) minmax(15rem, 0.85fr);
     align-items: start;
     gap: 1rem;
+  }
+
+  :global(.hl-career) {
+    display: grid;
+    grid-template-columns: minmax(11rem, 15rem) minmax(0, 1fr);
+    gap: 0;
+    overflow: hidden;
+    border-color: #2b4560;
+    background:
+      linear-gradient(120deg, color-mix(in srgb, var(--hl-blue) 12%, transparent), transparent 55%),
+      var(--hl-panel);
+  }
+
+  .hl-career-visual {
+    position: relative;
+    display: grid;
+    min-height: 13rem;
+    place-items: end center;
+    overflow: hidden;
+    border-right: 1px solid var(--hl-line);
+    background:
+      radial-gradient(
+        ellipse 80% 60% at 50% 8%,
+        color-mix(in srgb, var(--hl-blue) 30%, transparent),
+        transparent 70%
+      ),
+      linear-gradient(180deg, var(--hl-surface-3), var(--hl-panel));
+  }
+
+  .hl-career-court {
+    position: absolute;
+    right: -3rem;
+    bottom: -3.5rem;
+    width: 14rem;
+    height: 14rem;
+    border: 1px solid color-mix(in srgb, var(--hl-focus) 16%, transparent);
+    border-radius: 999px;
+    pointer-events: none;
+  }
+
+  .hl-career-photo {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    height: 13rem;
+    object-fit: cover;
+    object-position: top center;
+  }
+
+  .hl-career-initials {
+    position: relative;
+    z-index: 1;
+    padding-bottom: 1.1rem;
+    color: var(--hl-paper);
+    font-family: var(--font-display);
+    font-size: 4.6rem;
+    font-weight: 900;
+    letter-spacing: -0.04em;
+    line-height: 0.85;
+  }
+
+  .hl-career-overall {
+    position: absolute;
+    right: 0.6rem;
+    bottom: 0.6rem;
+    z-index: 2;
+    display: grid;
+    justify-items: center;
+    padding: 0.3rem 0.5rem;
+    border: 1px solid color-mix(in srgb, var(--hl-gold) 60%, var(--hl-line));
+    border-radius: 0.5rem;
+    background: color-mix(in srgb, var(--hl-navy) 82%, transparent);
+  }
+
+  .hl-career-overall strong {
+    color: var(--hl-gold);
+    font-family: var(--font-display);
+    font-size: 1.35rem;
+    font-weight: 900;
+    line-height: 0.9;
+  }
+
+  .hl-career-overall span {
+    color: var(--hl-muted);
+    font-family: var(--font-mono);
+    font-size: 0.48rem;
+    letter-spacing: 0.1em;
+  }
+
+  .hl-career-copy {
+    display: grid;
+    align-content: start;
+    gap: 0.3rem;
+    padding: 1rem 1.15rem;
+  }
+
+  .hl-career-copy h2 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(1.8rem, 4vw, 2.5rem);
+    font-weight: 900;
+    letter-spacing: -0.01em;
+    line-height: 0.95;
+    overflow-wrap: anywhere;
+    text-transform: uppercase;
+  }
+
+  .hl-career-meta {
+    margin: 0;
+    color: var(--hl-muted);
+    font-size: 0.8rem;
+    line-height: 1.45;
+  }
+
+  .hl-career-team {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    margin-top: 0.35rem;
+  }
+
+  :global(.hl-career-logo) {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+
+  .hl-career-neutral {
+    display: grid;
+    width: 2.25rem;
+    height: 2.25rem;
+    place-items: center;
+    border: 1px dashed color-mix(in srgb, var(--hl-muted) 65%, transparent);
+    border-radius: 0.3rem;
+    color: var(--hl-muted);
+    font-family: var(--font-mono);
+    font-size: 0.55rem;
+    font-weight: 700;
+  }
+
+  .hl-career-team-copy {
+    display: grid;
+    min-width: 0;
+    gap: 0.05rem;
+  }
+
+  .hl-career-team-copy strong {
+    font-size: 0.9rem;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
+  .hl-career-team-copy span {
+    color: var(--hl-gold);
+    font-family: var(--font-mono);
+    font-size: 0.6rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .hl-career-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.4rem;
+    margin: 0.5rem 0 0;
+    padding-top: 0.65rem;
+    border-top: 1px solid var(--hl-line);
+  }
+
+  .hl-career-facts > div {
+    display: grid;
+    gap: 0.1rem;
+  }
+
+  .hl-career-facts dt {
+    color: var(--hl-muted);
+    font-family: var(--font-mono);
+    font-size: 0.55rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .hl-career-facts dd {
+    margin: 0;
+    color: var(--hl-paper);
+    font-size: 0.78rem;
+    font-weight: 600;
   }
 
   .hl-kicker {
@@ -683,101 +905,39 @@
     text-align: right;
   }
 
-  :global(.hl-launch) {
-    display: grid;
-    grid-template-columns: minmax(0, 1.45fr) minmax(12rem, 0.55fr);
-    gap: 2rem;
-    overflow: hidden;
-    border-color: #2b4560;
-    background:
-      linear-gradient(115deg, color-mix(in srgb, var(--hl-blue) 14%, transparent), transparent 58%),
-      var(--hl-panel);
-  }
-
-  .hl-launch-copy {
-    min-width: 0;
-  }
-
-  .hl-launch-title {
-    margin-top: 0.4rem;
-    color: var(--hl-paper);
-    font-family: var(--font-display);
-    font-size: clamp(2rem, 4vw, 3rem);
-    font-weight: 800;
-    letter-spacing: -0.01em;
-    line-height: 1;
-    text-transform: uppercase;
-  }
-
-  .hl-launch-text {
-    max-width: 34rem;
-    margin-top: 0.75rem;
-    color: var(--hl-muted);
-    font-size: 0.9rem;
-    line-height: 1.6;
-  }
-
-  .hl-launch-mark {
-    display: flex;
-    min-height: 15rem;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 0.35rem;
-    border-left: 1px solid #2b4560;
-  }
-
-  .hl-mark-line {
-    width: 2.5rem;
-    height: 1px;
-    background: var(--hl-gold);
-    opacity: 0.7;
-  }
-
-  .hl-mark-word {
-    color: var(--hl-paper);
-    font-family: var(--font-display);
-    font-size: clamp(2.6rem, 6vw, 4rem);
-    font-weight: 900;
-    letter-spacing: -0.02em;
-    line-height: 0.85;
-    text-transform: uppercase;
-  }
-
-  .hl-mark-word--gold {
-    color: var(--hl-gold);
-  }
-
   @media (max-width: 900px) {
     .hl-board {
       grid-template-columns: 1fr;
     }
 
-    :global(.hl-launch) {
-      grid-template-columns: 1fr;
+    :global(.hl-career) {
+      grid-template-columns: minmax(8rem, 11rem) minmax(0, 1fr);
     }
 
-    .hl-launch-mark {
-      min-height: 5.5rem;
-      flex-direction: row;
-      flex-wrap: wrap;
-      justify-content: flex-start;
-      gap: 0.5rem 0.75rem;
-      padding-top: 1.25rem;
-      border-top: 1px solid #2b4560;
-      border-left: 0;
+    .hl-career-visual {
+      min-height: 11rem;
     }
 
-    .hl-mark-line {
-      display: none;
-    }
-
-    .hl-mark-word {
-      font-size: 2rem;
+    .hl-career-photo {
+      height: 11rem;
     }
   }
 
   @media (max-width: 560px) {
+    :global(.hl-career) {
+      grid-template-columns: 1fr;
+    }
+
+    .hl-career-visual {
+      min-height: 12rem;
+      border-right: 0;
+      border-bottom: 1px solid var(--hl-line);
+    }
+
+    .hl-career-photo {
+      height: 12rem;
+    }
+
     .hl-matchup {
       grid-template-columns: 1fr;
     }

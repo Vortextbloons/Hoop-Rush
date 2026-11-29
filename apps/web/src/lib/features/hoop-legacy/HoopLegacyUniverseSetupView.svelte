@@ -115,7 +115,9 @@
                 >
                   {#each option.teams as team (team.franchiseId)}
                     <span class="hl-era-team" aria-hidden="true" title={team.label}>
-                      {#if manifest}
+                      {#if team.neutral}
+                        <span class="hl-team-neutral">{team.abbreviation}</span>
+                      {:else if manifest}
                         <TeamLogo
                           {manifest}
                           franchiseId={team.franchiseId}
@@ -138,13 +140,17 @@
               <span class="hl-era-seasons">{hoopLegacyEraSeasonCountLabel(option)}</span>
             </span>
 
-            <span class="hl-season-tape" role="list" aria-label="Available seasons">
+            <span class="hl-season-tape" role="list" aria-label="Seasons in this era">
               {#each option.seasonLabels as season, seasonIndex (season)}
                 <span class="hl-season" role="listitem" data-start={seasonIndex === 0}>
                   {season}
                 </span>
               {/each}
             </span>
+
+            {#if option.supplementalNote}
+              <span class="hl-era-supplement">{option.supplementalNote}</span>
+            {/if}
 
             <span class="hl-era-foot">
               {#if option.player}
@@ -411,6 +417,20 @@
     font-weight: 900;
   }
 
+  .hl-team-neutral {
+    display: grid;
+    width: 1.25rem;
+    height: 1.25rem;
+    place-items: center;
+    border: 1px dashed color-mix(in srgb, var(--hl-muted) 65%, transparent);
+    border-radius: 0.25rem;
+    color: var(--hl-muted);
+    font-family: var(--font-mono);
+    font-size: 0.5rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+
   .hl-team-abbr {
     color: var(--hl-muted);
     font-family: var(--font-mono);
@@ -480,6 +500,12 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.6rem;
+  }
+
+  .hl-era-supplement {
+    color: var(--hl-muted);
+    font-size: 0.65rem;
+    line-height: 1.45;
   }
 
   .hl-era-player {

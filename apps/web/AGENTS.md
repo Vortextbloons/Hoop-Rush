@@ -18,6 +18,10 @@ imports engine, never the reverse.
   `src/lib/components/PlayerProfileDialog.svelte` is the shared profile dialog;
   Cap Rush apron/projection math stays in
   `src/lib/features/cap-rush/cap-rush-player-profile.ts`.
+- `src/lib/portraits/` owns fiction-player portraits: manifest and URL
+  resolution against the published library, the Cache Storage asset cache, and
+  the TypeScript mirror of the factory's jersey recolour. `PortraitFace.svelte`
+  is the shared renderer; it never blocks gameplay when an asset is missing.
 - `src/lib/gamecast/` owns neutral playback. The five-man `GameResult` helpers
   live beside the home/away battle selectors, feed folding, box folding, and
   `GamecastBattleBox.svelte`, which Havoc multiplayer and Cap Rush share. Keep

@@ -69,27 +69,43 @@ export async function advanceHoopLegacyFixture(
   if (universe === null) {
     throw new Error(`hoop legacy: universe ${parsed.universeId} was not found`);
   }
-  if (universe.revision < parsed.expectedRevision) {
+  if (parsed.expectedRevision > universe.revision) {
     return {
       kind: 'stale',
       expectedRevision: parsed.expectedRevision,
       actualRevision: universe.revision,
     };
   }
-  if (parsed.expectedRevision >= universe.fixtures.length) {
+  if (
+    parsed.expectedRevision === universe.revision &&
+    universe.nextFixtureIndex >= universe.fixtures.length
+  ) {
     return {
       kind: 'season-complete',
       ...(await reloadSnapshot(parsed.universeId, dependencies)),
     };
   }
-  if (universe.nextFixtureIndex < parsed.expectedRevision) {
-    throw new Error('hoop legacy: save cursor does not match its committed revision');
+  /**
+   * Career entry and signing advance the revision without playing a fixture.
+   * Subtracting those non-fixture revisions maps a command revision back to the
+   * fixture it attempted, which lets an identical replay return its receipt.
+   */
+  const nonFixtureRevisions = universe.revision - universe.nextFixtureIndex;
+  const fixtureIndex = parsed.expectedRevision - nonFixtureRevisions;
+  if (fixtureIndex < 0 || fixtureIndex >= universe.fixtures.length) {
+    return {
+      kind: 'stale',
+      expectedRevision: parsed.expectedRevision,
+      actualRevision: universe.revision,
+    };
   }
-  const atExpectedCheckpoint = universe.revision === parsed.expectedRevision;
-  if (atExpectedCheckpoint && universe.nextFixtureIndex !== parsed.expectedRevision) {
-    throw new Error('hoop legacy: save cursor does not match its committed revision');
+  if (parsed.expectedRevision < universe.revision && fixtureIndex >= universe.nextFixtureIndex) {
+    return {
+      kind: 'stale',
+      expectedRevision: parsed.expectedRevision,
+      actualRevision: universe.revision,
+    };
   }
-  const fixtureIndex = atExpectedCheckpoint ? universe.nextFixtureIndex : parsed.expectedRevision;
   const fixture = universe.fixtures[fixtureIndex];
   if (fixture === undefined) {
     throw new Error(`hoop legacy: schedule has no fixture ${String(fixtureIndex)}`);

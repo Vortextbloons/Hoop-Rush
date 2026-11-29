@@ -39,8 +39,14 @@ min_sharpness = 45.0
 # Reject images whose background matte leaves too little or too much subject.
 min_subject_fraction = 0.18
 max_subject_fraction = 0.92
-# Perceptual-hash distance at or below this is a near duplicate.
-max_phash_distance = 8
+# Perceptual-hash distance at or below this is a near duplicate. Measured on the
+# first 600 candidates: every duplicate rejection at the retired 8 matched a
+# portrait with a different appearance (9.9 of 12 categories differed) and the
+# accepted library never held a pair below 10, so 8 and 6 were rejecting
+# different people because the fixed head-and-shoulders frame dominates the hash.
+# 4 rejects structural near-copies only; the face descriptor below catches the
+# restyled lookalikes that a structural hash misses.
+max_phash_distance = 4
 # Cosine similarity of the coarse face descriptor at or above this is a near duplicate.
 max_face_similarity = 0.965
 

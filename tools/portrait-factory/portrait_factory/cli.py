@@ -19,6 +19,7 @@ from .production.cleanup import cleanup
 from .production.planner import Planner
 from .production.preview import ensure_server
 from .production.publish import publish_library
+from .production.reindex import reindex_library
 from .production.remask import remask_library
 from .production.repository import ProductionRepository
 from .production.runner import ProductionRunner
@@ -228,6 +229,14 @@ def _cmd_remask(args) -> int:
     return 0 if not result.skipped else 1
 
 
+def _cmd_reindex(args) -> int:
+    """Re-derive duplicate-detection descriptors without regenerating portraits."""
+    settings, database, repository, _taxonomy = _context(args)
+    result = reindex_library(database, repository, settings)
+    _print(result.as_dict())
+    return 0 if not result.skipped else 1
+
+
 def _cmd_sheet(args) -> int:
     settings, database, repository, _taxonomy = _context(args)
     output = Path(args.output) if args.output else settings.reports_dir / "contact-sheet.png"
@@ -378,6 +387,12 @@ def build_parser() -> argparse.ArgumentParser:
         "remask", help="rebuild published jersey masks from the published portraits"
     )
     remask.set_defaults(func=_cmd_remask)
+
+    reindex = subparsers.add_parser(
+        "reindex",
+        help="rebuild duplicate-detection descriptors from the published portraits",
+    )
+    reindex.set_defaults(func=_cmd_reindex)
 
     publish = subparsers.add_parser(
         "publish", help="mirror published assets into the directory the game serves"

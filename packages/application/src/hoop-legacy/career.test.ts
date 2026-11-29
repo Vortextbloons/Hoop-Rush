@@ -10,7 +10,6 @@ import {
   parseModernRoster,
   seedSchema,
   type EraSimulationProfile,
-  type HoopLegacyCareerCommandReceipt,
   type HoopLegacyDraftFacts,
   type HoopLegacyFixtureCommitInput,
   type HoopLegacyFixtureCommitReceipt,
@@ -29,6 +28,7 @@ import {
   simulateHoopLegacyFixture,
 } from '@hoop-rush/engine';
 import {
+  advanceHoopLegacyFixture,
   buildHoopLegacyFixtureSimulationRequest,
   createHoopLegacyUniverse,
   hoopLegacyGameFactsFromSimulation,
@@ -48,7 +48,11 @@ class MemoryHoopLegacyCareerRepository implements HoopLegacyCareerRepositoryPort
   universe: HoopLegacyUniverse | null = null;
   readonly drafts = new Map<string, HoopLegacyDraftFacts>();
   readonly commands = new Map<string, HoopLegacyCareerCommandLookup>();
-  fixtureCommands = 0;
+  readonly fixtureCommands = new Map<
+    string,
+    { input: HoopLegacyFixtureCommitInput; receipt: HoopLegacyFixtureCommitReceipt }
+  >();
+  readonly facts = new Map<string, HoopLegacyGameFacts>();
 
   private key(universeId: string, draftId: string): string {
     return `${universeId}:${draftId}`;
@@ -69,16 +73,48 @@ class MemoryHoopLegacyCareerRepository implements HoopLegacyCareerRepositoryPort
     return this.universe?.universeId === universeId ? this.universe : null;
   }
 
-  async commitFixture(_input: HoopLegacyFixtureCommitInput): Promise<{
+  async commitFixture(input: HoopLegacyFixtureCommitInput): Promise<{
     status: 'committed' | 'replayed';
     receipt: HoopLegacyFixtureCommitReceipt;
   }> {
-    this.fixtureCommands += 1;
-    throw new Error('fixture commands are not used in career entry tests');
+    const stored = this.fixtureCommands.get(input.commandId);
+    if (stored !== undefined) {
+      if (canonicalJson(stored.input) !== canonicalJson(input)) {
+        throw new Error('fixture command payload changed');
+      }
+      return { status: 'replayed', receipt: stored.receipt };
+    }
+    const universe = this.universe;
+    if (universe === null) throw new Error('missing universe');
+    if (universe.revision !== input.expectedRevision) {
+      throw Object.assign(new Error('stale expected revision'), { name: 'SaveStaleError' });
+    }
+    const scheduled = universe.fixtures[universe.nextFixtureIndex];
+    if (scheduled === undefined || scheduled.fixtureId !== input.facts.fixtureId) {
+      throw new Error('fixture is not the next scheduled game');
+    }
+    const receipt: HoopLegacyFixtureCommitReceipt = {
+      commandId: input.commandId,
+      universeId: input.universeId,
+      fixtureId: input.facts.fixtureId,
+      scheduleOrder: input.facts.scheduleOrder,
+      revisionBefore: universe.revision,
+      revisionAfter: universe.revision + 1,
+      nextFixtureIndex: universe.nextFixtureIndex + 1,
+    };
+    this.universe = {
+      ...universe,
+      revision: receipt.revisionAfter,
+      nextFixtureIndex: receipt.nextFixtureIndex,
+    };
+    this.facts.set(input.facts.fixtureId, input.facts);
+    this.fixtureCommands.set(input.commandId, { input, receipt });
+    return { status: 'committed', receipt };
   }
 
-  async getGameFacts(_universeId: string, _fixtureId: string): Promise<HoopLegacyGameFacts | null> {
-    return null;
+  async getGameFacts(universeId: string, fixtureId: string): Promise<HoopLegacyGameFacts | null> {
+    if (this.universe?.universeId !== universeId) return null;
+    return this.facts.get(fixtureId) ?? null;
   }
 
   async getDraft(universeId: string, draftId: string): Promise<HoopLegacyDraftFacts | null> {
@@ -91,7 +127,7 @@ class MemoryHoopLegacyCareerRepository implements HoopLegacyCareerRepositoryPort
 
   async commitStartCareer(input: HoopLegacyStartCareerCommitInput): Promise<{
     status: 'committed' | 'replayed';
-    receipt: ReturnType<typeof hoopLegacyStartCareerReceiptSchema.parse>;
+    receipt: HoopLegacyStartCareerReceipt;
   }> {
     const stored = this.commands.get(input.command.commandId);
     if (stored !== undefined) {
@@ -103,10 +139,7 @@ class MemoryHoopLegacyCareerRepository implements HoopLegacyCareerRepositoryPort
       }
       return {
         status: 'replayed',
-        receipt: stored.receipt as HoopLegacyCareerCommandReceipt & {
-          outcomeKind: 'drafted' | 'undrafted';
-          placementFranchiseId: string | null;
-        },
+        receipt: stored.receipt as HoopLegacyStartCareerReceipt,
       };
     }
     const universe = this.universe;
@@ -140,7 +173,7 @@ class MemoryHoopLegacyCareerRepository implements HoopLegacyCareerRepositoryPort
 
   async commitUndraftedSigning(input: HoopLegacyUndraftedSigningCommitInput): Promise<{
     status: 'committed' | 'replayed';
-    receipt: ReturnType<typeof hoopLegacyUndraftedSigningReceiptSchema.parse>;
+    receipt: HoopLegacyUndraftedSigningReceipt;
   }> {
     const stored = this.commands.get(input.command.commandId);
     if (stored !== undefined) {
@@ -152,10 +185,7 @@ class MemoryHoopLegacyCareerRepository implements HoopLegacyCareerRepositoryPort
       }
       return {
         status: 'replayed',
-        receipt: stored.receipt as HoopLegacyCareerCommandReceipt & {
-          franchiseId: string;
-          contractKind: 'two-way' | 'training-camp';
-        },
+        receipt: stored.receipt as HoopLegacyUndraftedSigningReceipt,
       };
     }
     const universe = this.universe;
@@ -325,6 +355,57 @@ test('enters the draft, records the real order, picks, and scouting, and assigns
   expect(reopened?.career).toEqual(outcome.career);
   expect(reopened?.draft).toEqual(outcome.draft);
   expect(reopened?.universe.pinnedRoster).toEqual(outcome.universe.pinnedRoster);
+});
+
+test('advances the first fixture from the career revision and replays it', async () => {
+  const repository = new MemoryHoopLegacyCareerRepository();
+  const outcome = await startDraftedCareer(repository, 'legacy-career-first-game');
+  if (outcome.kind !== 'committed') throw new Error('Expected a committed career');
+  const expectedRevision = outcome.universe.revision;
+  const dependencies = {
+    repository,
+    simulateFixture: (request: Parameters<typeof hoopLegacyGameFactsFromSimulation>[0]) =>
+      Promise.resolve(
+        hoopLegacyGameFactsFromSimulation(
+          request,
+          simulateHoopLegacyFixture(request.input, createEngineContext()),
+        ),
+      ),
+  };
+  const first = await advanceHoopLegacyFixture(
+    {
+      universeId: outcome.universe.universeId,
+      expectedRevision,
+      commandId: 'legacy-career-first-game-command',
+    },
+    dependencies,
+  );
+  expect(first.kind).toBe('committed');
+  if (first.kind !== 'committed') throw new Error('Expected a committed fixture');
+  expect(first.universe.revision).toBe(expectedRevision + 1);
+  expect(first.universe.nextFixtureIndex).toBe(1);
+
+  const replayed = await advanceHoopLegacyFixture(
+    {
+      universeId: outcome.universe.universeId,
+      expectedRevision,
+      commandId: 'legacy-career-first-game-command',
+    },
+    dependencies,
+  );
+  expect(replayed.kind).toBe('replayed');
+  if (replayed.kind !== 'replayed') throw new Error('Expected a fixture replay');
+  expect(replayed.facts).toEqual(first.facts);
+
+  const stale = await advanceHoopLegacyFixture(
+    {
+      universeId: outcome.universe.universeId,
+      expectedRevision: 0,
+      commandId: 'legacy-career-first-game-stale',
+    },
+    dependencies,
+  );
+  expect(stale.kind).toBe('stale');
 });
 
 test('replays a career entry idempotently and rejects changed or stale commands', async () => {

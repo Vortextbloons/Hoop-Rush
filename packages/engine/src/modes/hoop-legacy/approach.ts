@@ -1,12 +1,15 @@
 import {
   FULL_COURT_MAX_DEFENSIVE_MATCHUPS,
+  FULL_COURT_DEFAULT_TACTICS,
   type FullCourtDefensiveMatchups,
   type FullCourtOffensiveHierarchy,
   type FullCourtRotationPlanInput,
+  type FullCourtTactics,
   type HoopLegacyCareerRole,
   type SimulationPlayer,
 } from '@hoop-rush/data-contracts';
 import { allocateSeconds, type FullCourtAvailabilityEntry } from '../full-court/rotation.ts';
+import { playableSlotGroups } from '../../domain/positions.ts';
 
 /**
  * Narrow pregame approach choices. Each one changes how the shared Full Court
@@ -39,6 +42,7 @@ export interface HoopLegacyApproachInput {
   readonly availability?: readonly FullCourtAvailabilityEntry[];
   /** Existing team plan. The approach extends it rather than replacing unrelated rules. */
   readonly rotation?: FullCourtRotationPlanInput;
+  readonly tactics?: FullCourtTactics;
   readonly hierarchy?: FullCourtOffensiveHierarchy;
   readonly defensiveMatchups?: FullCourtDefensiveMatchups;
   readonly opponent?: HoopLegacyApproachOpponent;
@@ -58,6 +62,7 @@ export interface HoopLegacyApproachPlan {
   readonly requestedMinutes: number;
   /** Present only when the athlete's role is actionable. */
   readonly rotation?: FullCourtRotationPlanInput;
+  readonly tactics?: FullCourtTactics;
   readonly hierarchy?: FullCourtOffensiveHierarchy;
   readonly defensiveMatchups?: FullCourtDefensiveMatchups;
   /** The opponent player the athlete is asked to guard, when one is available. */
@@ -71,6 +76,15 @@ const NEUTRAL_MINUTES = 24;
 function clampMinutes(minutes: number): number {
   if (!Number.isFinite(minutes)) return 0;
   return Math.min(MAX_PLAYER_MINUTES, Math.max(0, minutes));
+}
+
+function tacticsWith(
+  base: FullCourtTactics | undefined,
+  patch: Partial<FullCourtTactics>,
+  allowed: boolean,
+): FullCourtTactics | undefined {
+  if (!allowed) return undefined;
+  return { ...(base ?? FULL_COURT_DEFAULT_TACTICS), ...patch };
 }
 
 function minuteWeight(
@@ -172,12 +186,29 @@ function withScoringLoad(
 
 function withCreationLoad(
   hierarchy: FullCourtOffensiveHierarchy | undefined,
+  roster: readonly SimulationPlayer[],
   playerId: string,
 ): FullCourtOffensiveHierarchy {
   const base = withoutAthleteRoles(hierarchy, playerId);
+  const teammates = roster
+    .filter((player) => player.playerId !== playerId)
+    .sort((left, right) => {
+      if (left.ratings.threePoint !== right.ratings.threePoint) {
+        return right.ratings.threePoint - left.ratings.threePoint;
+      }
+      if (left.tendencies.usageRate !== right.tendencies.usageRate) {
+        return right.tendencies.usageRate - left.tendencies.usageRate;
+      }
+      return left.playerId < right.playerId ? -1 : 1;
+    })
+    .slice(0, 2)
+    .map((player) => player.playerId);
   return {
     ...base,
     floorGeneralPlayerId: playerId,
+    ...(teammates.length === 0
+      ? {}
+      : { passingReads: { ...(base.passingReads ?? {}), [playerId]: teammates } }),
     ...(base.unitRoles === undefined
       ? {}
       : {
@@ -194,11 +225,20 @@ function playerValue(player: SimulationPlayer): number {
 
 function defensiveTarget(
   roster: readonly SimulationPlayer[],
-  athleteId: string,
+  athlete: SimulationPlayer,
 ): SimulationPlayer | undefined {
+  const athleteGroups = new Set(playableSlotGroups(athlete.positions));
+  const compatible = roster.filter(
+    (player) =>
+      player.playerId !== athlete.playerId &&
+      playableSlotGroups(player.positions).some((group) => athleteGroups.has(group)),
+  );
+  const candidates =
+    compatible.length > 0
+      ? compatible
+      : roster.filter((player) => player.playerId !== athlete.playerId);
   let best: SimulationPlayer | undefined;
-  for (const player of roster) {
-    if (player.playerId === athleteId) continue;
+  for (const player of candidates) {
     if (best === undefined) {
       best = player;
       continue;
@@ -235,6 +275,11 @@ function withDefensiveAssignment(
         )
       : [];
   return {
+    ...(matchups !== undefined &&
+    matchups.opponentTeamId === opponentTeamId &&
+    matchups.gameId !== undefined
+      ? { gameId: matchups.gameId }
+      : {}),
     opponentTeamId,
     assignments: [
       ...assignments.slice(0, FULL_COURT_MAX_DEFENSIVE_MATCHUPS - 1),
@@ -262,7 +307,7 @@ export function applyHoopLegacyApproach(input: HoopLegacyApproachInput): HoopLeg
     return { ...base, applied: false, note: 'not-dressed' };
   }
   const unavailable = input.availability?.find(
-    (entry) => entry.playerId === athlete.playerId && entry.available === false,
+    (entry) => entry.playerId === athlete.playerId && !entry.available,
   );
   if (unavailable !== undefined) {
     return { ...base, applied: false, note: 'unavailable' };
@@ -294,22 +339,33 @@ export function applyHoopLegacyApproach(input: HoopLegacyApproachInput): HoopLeg
     };
   }
   if (athlete.approach === 'creation-load') {
+    const tactics = tacticsWith(
+      input.tactics,
+      { offense: 'ball-movement' },
+      input.tactics === undefined || input.tactics.offense === 'balanced',
+    );
     return {
       ...shared,
       note: 'applied',
-      hierarchy: withCreationLoad(input.hierarchy, athlete.playerId),
+      ...(tactics === undefined ? {} : { tactics }),
+      hierarchy: withCreationLoad(input.hierarchy, input.roster, athlete.playerId),
     };
   }
 
   const opponent = input.opponent;
-  const target =
-    opponent === undefined ? undefined : defensiveTarget(opponent.roster, athlete.playerId);
+  const target = opponent === undefined ? undefined : defensiveTarget(opponent.roster, player);
   if (opponent === undefined || target === undefined) {
     return { ...shared, note: 'no-opponent-target' };
   }
+  const tactics = tacticsWith(
+    input.tactics,
+    { defense: 'pressure' },
+    input.tactics === undefined || input.tactics.defense === 'balanced',
+  );
   return {
     ...shared,
     note: 'applied',
+    ...(tactics === undefined ? {} : { tactics }),
     defensiveMatchups: withDefensiveAssignment(
       input.defensiveMatchups,
       opponent.teamId,

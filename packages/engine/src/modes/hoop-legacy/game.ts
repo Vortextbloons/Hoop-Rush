@@ -103,15 +103,58 @@ function gameDayOf(team: HoopLegacyTeamInput): HoopLegacyGameDayRoster {
   });
 }
 
+function approachPlanOf(
+  team: HoopLegacyTeamInput,
+  gameDay: HoopLegacyGameDayRoster,
+  opponent: HoopLegacyGameDayRoster,
+): HoopLegacyApproachPlan | null {
+  if (team.controlledAthlete === undefined) return null;
+  return applyHoopLegacyApproach({
+    athlete: team.controlledAthlete,
+    roster: gameDay.players,
+    availability: gameDay.availability,
+    ...(team.rotation === undefined ? {} : { rotation: team.rotation }),
+    ...(team.tactics === undefined ? {} : { tactics: team.tactics }),
+    ...(team.hierarchy === undefined ? {} : { hierarchy: team.hierarchy }),
+    ...(team.defensiveMatchups === undefined ? {} : { defensiveMatchups: team.defensiveMatchups }),
+    opponent: { teamId: opponent.teamId, roster: opponent.players },
+  });
+}
+
+function teamGameInputOf(
+  team: HoopLegacyTeamInput,
+  gameDay: HoopLegacyGameDayRoster,
+  approach: HoopLegacyApproachPlan | null,
+): FullCourtGameInput['home'] {
+  const rotation = approach?.rotation ?? team.rotation;
+  const tactics = approach?.tactics ?? team.tactics;
+  const hierarchy = approach?.hierarchy ?? team.hierarchy;
+  const defensiveMatchups = approach?.defensiveMatchups ?? team.defensiveMatchups;
+  return {
+    teamId: team.teamId,
+    displayName: team.displayName,
+    roster: gameDay.players,
+    availability: gameDay.availability,
+    ...(rotation === undefined ? {} : { rotation }),
+    ...(tactics === undefined ? {} : { tactics }),
+    ...(hierarchy === undefined ? {} : { hierarchy }),
+    ...(defensiveMatchups === undefined ? {} : { defensiveMatchups }),
+  };
+}
+
+interface PreparedHoopLegacyFixture {
+  readonly seed: Seed;
+  readonly homeGameDay: HoopLegacyGameDayRoster;
+  readonly awayGameDay: HoopLegacyGameDayRoster;
+  readonly gameInput: FullCourtGameInput;
+  readonly approaches: HoopLegacyFixtureApproachPlans | undefined;
+}
+
 /**
- * Simulates one fixture from 16–18 man modern rosters. Each side is cut to a
- * legal 5..12 man game-day group, then the shared Full Court game owns
- * possessions, rotation, and accounting. Accounting failures throw.
+ * Builds the one fixture input both the fast and recorded paths consume. The
+ * seed, game-day rosters, and any approach plan are resolved exactly once here.
  */
-export function simulateHoopLegacyFixture(
-  input: HoopLegacyFixtureInput,
-  context: EngineContext,
-): HoopLegacyFixtureResult {
+function prepareHoopLegacyFixture(input: HoopLegacyFixtureInput): PreparedHoopLegacyFixture {
   if (!Number.isSafeInteger(input.gameNumber) || input.gameNumber < 1) {
     throw new Error(
       `hoop legacy: game number must be a positive integer (got ${String(input.gameNumber)})`,
@@ -126,43 +169,88 @@ export function simulateHoopLegacyFixture(
   const seed = hoopLegacyFixtureSeed(input.runSeed, input.fixtureId);
   const homeGameDay = gameDayOf(input.home);
   const awayGameDay = gameDayOf(input.away);
+  const homeApproach = approachPlanOf(input.home, homeGameDay, awayGameDay);
+  const awayApproach = approachPlanOf(input.away, awayGameDay, homeGameDay);
   const gameInput: FullCourtGameInput = {
     schemaVersion: 1,
     seed,
     gameNumber: input.gameNumber,
     dataVersion: input.dataVersion,
     profile: input.profile,
-    home: {
-      teamId: input.home.teamId,
-      displayName: input.home.displayName,
-      roster: homeGameDay.players,
-      availability: homeGameDay.availability,
-      ...(input.home.rotation === undefined ? {} : { rotation: input.home.rotation }),
-      ...(input.home.tactics === undefined ? {} : { tactics: input.home.tactics }),
-      ...(input.home.hierarchy === undefined ? {} : { hierarchy: input.home.hierarchy }),
-      ...(input.home.defensiveMatchups === undefined
-        ? {}
-        : { defensiveMatchups: input.home.defensiveMatchups }),
-    },
-    away: {
-      teamId: input.away.teamId,
-      displayName: input.away.displayName,
-      roster: awayGameDay.players,
-      availability: awayGameDay.availability,
-      ...(input.away.rotation === undefined ? {} : { rotation: input.away.rotation }),
-      ...(input.away.tactics === undefined ? {} : { tactics: input.away.tactics }),
-      ...(input.away.hierarchy === undefined ? {} : { hierarchy: input.away.hierarchy }),
-      ...(input.away.defensiveMatchups === undefined
-        ? {}
-        : { defensiveMatchups: input.away.defensiveMatchups }),
-    },
+    home: teamGameInputOf(input.home, homeGameDay, homeApproach),
+    away: teamGameInputOf(input.away, awayGameDay, awayApproach),
   };
-  const result = simulateFullCourtGame(gameInput, context);
-  const failures = checkFullCourtGameResult(result);
+  return {
+    seed,
+    homeGameDay,
+    awayGameDay,
+    gameInput,
+    approaches:
+      homeApproach === null && awayApproach === null
+        ? undefined
+        : { home: homeApproach, away: awayApproach },
+  };
+}
+
+function fixtureResultOf(run: HoopLegacyFixtureRun): HoopLegacyFixtureResult {
+  return {
+    fixtureId: run.fixtureId,
+    seed: run.seed,
+    homeGameDay: run.homeGameDay,
+    awayGameDay: run.awayGameDay,
+    result: run.result,
+    ...(run.approaches === undefined ? {} : { approaches: run.approaches }),
+  };
+}
+
+/**
+ * Runs one fixture from 16–18 man modern rosters. Each side is cut to a legal
+ * 5..12 man game-day group, then the shared Full Court game owns possessions,
+ * rotation, and accounting. Accounting failures throw.
+ */
+export function runHoopLegacyFixture(
+  input: HoopLegacyFixtureInput,
+  context: EngineContext,
+  options: HoopLegacyFixtureOptions = {},
+): HoopLegacyFixtureRun {
+  const prepared = prepareHoopLegacyFixture(input);
+  const run = runFullCourtGame(prepared.gameInput, context, {
+    ...(options.record === undefined ? {} : { record: options.record }),
+    ...(options.lineupFacts === undefined ? {} : { lineupFacts: options.lineupFacts }),
+  });
+  const failures = checkFullCourtGameResult(run.result);
   if (failures.length > 0) {
     throw new Error(
       `hoop legacy fixture ${input.fixtureId} failed accounting: ${failures.join(', ')}`,
     );
   }
-  return { fixtureId: input.fixtureId, seed, homeGameDay, awayGameDay, result };
+  return {
+    fixtureId: input.fixtureId,
+    seed: prepared.seed,
+    homeGameDay: prepared.homeGameDay,
+    awayGameDay: prepared.awayGameDay,
+    result: run.result,
+    tape: run.tape,
+    lineupFacts: run.lineupFacts ?? null,
+    ...(prepared.approaches === undefined ? {} : { approaches: prepared.approaches }),
+  };
+}
+
+export function simulateHoopLegacyFixture(
+  input: HoopLegacyFixtureInput,
+  context: EngineContext,
+): HoopLegacyFixtureResult {
+  return fixtureResultOf(runHoopLegacyFixture(input, context));
+}
+
+/**
+ * Simulates the same fixture with an event writer. The fast path and this path
+ * share one prepared seed, roster, approach, and Full Court game input.
+ */
+export function simulateRecordedHoopLegacyFixture(
+  input: HoopLegacyFixtureInput,
+  context: EngineContext,
+): HoopLegacyRecordedFixtureResult {
+  const run = runHoopLegacyFixture(input, context, { record: true });
+  return { ...fixtureResultOf(run), tape: run.tape ?? [] };
 }

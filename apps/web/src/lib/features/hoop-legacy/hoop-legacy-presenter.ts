@@ -1,17 +1,265 @@
+import type { HoopLegacyCareerSnapshot } from '@hoop-rush/application/hoop-legacy';
 import {
   HOOP_LEGACY_SEASON_FIXTURE_COUNT,
   franchiseAbbreviation,
+  playerIdSchema,
+  resolveHistoricalIdentitySpans,
+  startingRosterEntryFor,
+  type EraSimulationProfile,
+  type HoopRushManifest,
+  type HoopLegacyCareer,
+  type HoopLegacyDraftFacts,
   type HoopLegacyGameFacts,
   type HoopLegacyScheduledFixture,
   type HoopLegacyUniverse,
   type ModernRosterFranchise,
+  type PlayerId,
+  type PortraitLibrary,
+  type Position,
 } from '@hoop-rush/data-contracts';
+import {
+  HOOP_LEGACY_ERA_IDS,
+  hoopLegacyPortraitUrl,
+  type HoopLegacyEraId,
+} from './hoop-legacy-assets.js';
+import {
+  hoopLegacyArchetypeLabel,
+  hoopLegacyPositionLabel,
+  hoopLegacyScoutingViewOf,
+} from './hoop-legacy-builder-presenter.js';
 import type {
+  HoopLegacyDraftOfferView,
+  HoopLegacyDraftOutcomeView,
+  HoopLegacyDraftProspectView,
+  HoopLegacyDraftViewProps,
+} from './hoop-legacy-draft-view.js';
+import {
+  hoopLegacyContractKindLabel,
+  hoopLegacyDraftRoundLabel,
+  hoopLegacyPickLabel,
+} from './hoop-legacy-draft-view.js';
+import type {
+  HoopLegacyEraOptionView,
+  HoopLegacyEraPlayerView,
+  HoopLegacyEraTeamView,
+} from './hoop-legacy-setup-view.js';
+import type {
+  HoopLegacyCareerSummaryView,
   HoopLegacyFixtureView,
+  HoopLegacyPortraitView,
   HoopLegacyScoreView,
   HoopLegacyTeamView,
   HoopLegacyUniverseView,
 } from './hoop-legacy-view.js';
+
+const ERA_LABELS: Readonly<Record<HoopLegacyEraId, string>> = {
+  '1990s': '1990s',
+  '2000s': '2000s',
+  '2010s': '2010s',
+  '2020s': 'Modern',
+};
+
+const ERA_DESCRIPTIONS: Readonly<Record<HoopLegacyEraId, string>> = {
+  '1990s': 'Physical half-court basketball. Opens on the 1999-00 snapshot.',
+  '2000s': 'Iso scoring, big-man anchors, and a slower half court. Opens on 2009-10.',
+  '2010s': 'Spacing, switching, and the rise of the three-point wing. Opens on 2018-19.',
+  '2020s': 'The latest validated roster and simulation profile. Opens on 2025-26.',
+};
+
+const ERA_SUPPLEMENT: Partial<Readonly<Record<HoopLegacyEraId, string>>> = {
+  '1990s':
+    '1999-00 needs a 30th club: a neutral supplemental roster of real players outside the 29 tracked opening-night teams fills the league-format slot.',
+};
+
+const FEATURED_TEAMS: Readonly<Record<HoopLegacyEraId, readonly string[]>> = {
+  '1990s': ['lakers', 'spurs', 'blazers', 'knicks'],
+  '2000s': ['lakers', 'celtics', 'cavaliers', 'magic'],
+  '2010s': ['warriors', 'raptors', 'bucks', 'sixers'],
+  '2020s': ['lakers', 'celtics', 'nuggets', 'thunder'],
+};
+
+const ERA_PLAYERS: Readonly<
+  Partial<
+    Record<
+      HoopLegacyEraId,
+      {
+        readonly playerId: PlayerId;
+        readonly playerExternalId: string;
+        readonly displayName: string;
+        readonly note: string;
+      }
+    >
+  >
+> = {
+  '1990s': {
+    playerId: playerIdSchema.parse('p-406'),
+    playerExternalId: '406',
+    displayName: "Shaquille O'Neal",
+    note: 'Dominant interior anchor',
+  },
+  '2000s': {
+    playerId: playerIdSchema.parse('p-2544'),
+    playerExternalId: '2544',
+    displayName: 'LeBron James',
+    note: 'MVP-level wing creator',
+  },
+  '2010s': {
+    playerId: playerIdSchema.parse('p-202695'),
+    playerExternalId: '202695',
+    displayName: 'Kawhi Leonard',
+    note: 'Two-way Finals MVP',
+  },
+  '2020s': {
+    playerId: playerIdSchema.parse('p-203999'),
+    playerExternalId: '203999',
+    displayName: 'Nikola Jokić',
+    note: 'Passing big and reigning MVP',
+  },
+};
+
+const ROLE_LABELS: Readonly<Record<string, string>> = {
+  starter: 'Starter',
+  rotation: 'Rotation',
+  bench: 'Bench',
+  reserve: 'Reserve',
+};
+
+const POSITION_LABEL: Readonly<Record<Position, string>> = {
+  PG: hoopLegacyPositionLabel('PG'),
+  SG: hoopLegacyPositionLabel('SG'),
+  SF: hoopLegacyPositionLabel('SF'),
+  PF: hoopLegacyPositionLabel('PF'),
+  C: hoopLegacyPositionLabel('C'),
+};
+
+export function hoopLegacyEraLabel(eraId: string): string {
+  const label = (ERA_LABELS as Readonly<Record<string, string | undefined>>)[eraId];
+  return label ?? eraId;
+}
+
+function characterInitials(displayName: string): string {
+  return (
+    displayName
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0] ?? '')
+      .join('')
+      .toUpperCase() || 'HL'
+  );
+}
+
+function stableHash(text: string): number {
+  let hash = 2166136261;
+  for (let index = 0; index < text.length; index += 1) {
+    hash ^= text.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+export function hoopLegacyPortraitViewOf(
+  library: PortraitLibrary | null,
+  playerId: string,
+  displayName: string,
+): HoopLegacyPortraitView {
+  const initials = characterInitials(displayName);
+  if (library === null || library.portraits.length === 0) {
+    return { src: null, alt: `Portrait of ${displayName}`, initials };
+  }
+  const entry =
+    library.portraits[
+      stableHash(`hoop-legacy-portrait-v1\0${playerId}`) % library.portraits.length
+    ];
+  if (entry === undefined) {
+    return { src: null, alt: `Portrait of ${displayName}`, initials };
+  }
+  return {
+    src: hoopLegacyPortraitUrl(entry.portrait),
+    alt: `Portrait of ${displayName}`,
+    initials,
+  };
+}
+
+function seasonSpanOf(
+  manifest: HoopRushManifest | null,
+  eraId: string,
+  franchiseId: string,
+  seasonKey: string,
+) {
+  if (manifest === null) return null;
+  return (
+    resolveHistoricalIdentitySpans(manifest, franchiseId, eraId).find(
+      (span) => span.fromSeasonKey <= seasonKey && seasonKey <= span.throughSeasonKey,
+    ) ?? null
+  );
+}
+
+function eraTeamViewOf(
+  manifest: HoopRushManifest,
+  franchiseId: string,
+  seasonKey: string,
+): HoopLegacyEraTeamView | null {
+  const slot = manifest.modernFranchiseSlots.find((entry) => entry.franchiseId === franchiseId);
+  if (slot === undefined) return null;
+  const era = manifest.eras.find(
+    (candidate) => candidate.fromSeasonKey <= seasonKey && seasonKey <= candidate.toSeasonKey,
+  );
+  const span = era === undefined ? null : seasonSpanOf(manifest, era.eraId, franchiseId, seasonKey);
+  return {
+    franchiseId,
+    teamExternalId: slot.teamExternalId,
+    label: span?.displayName ?? slot.displayName,
+    abbreviation: span?.abbreviation ?? franchiseAbbreviation(franchiseId),
+    logoCandidates: span?.logoCandidates ?? [],
+  };
+}
+
+function eraPlayerViewOf(
+  eraId: HoopLegacyEraId,
+  startingSeasonLabel: string,
+): HoopLegacyEraPlayerView | null {
+  const star = ERA_PLAYERS[eraId];
+  if (star === undefined) return null;
+  return {
+    playerId: star.playerId,
+    playerExternalId: star.playerExternalId,
+    altIds: { nbaHeadshotAvailable: true },
+    displayName: star.displayName,
+    seasonLabel: startingSeasonLabel,
+    note: star.note,
+  };
+}
+
+/** Builds the setup screen's choices from the packaged manifest and profiles. */
+export function hoopLegacyEraOptionsOf(
+  manifest: HoopRushManifest,
+  profiles: readonly EraSimulationProfile[],
+): HoopLegacyEraOptionView[] {
+  return HOOP_LEGACY_ERA_IDS.map((eraId) => {
+    const entry = startingRosterEntryFor(manifest, eraId);
+    const profile = profiles.find((candidate) => candidate.eraId === eraId) ?? null;
+    const seasonLabels = [...(profile?.seasons ?? [])].sort();
+    const startingSeasonLabel = entry?.seasonKey ?? seasonLabels[seasonLabels.length - 1] ?? '';
+    const teams = FEATURED_TEAMS[eraId]
+      .map((franchiseId) => eraTeamViewOf(manifest, franchiseId, startingSeasonLabel))
+      .filter((team): team is HoopLegacyEraTeamView => team !== null);
+    const available =
+      entry !== null && profile !== null && profile.seasons.includes(entry.seasonKey);
+    return {
+      id: eraId,
+      label: ERA_LABELS[eraId],
+      startingSeasonLabel,
+      seasonLabels,
+      description: ERA_DESCRIPTIONS[eraId],
+      supplementalNote: ERA_SUPPLEMENT[eraId] ?? null,
+      teams,
+      player: eraPlayerViewOf(eraId, startingSeasonLabel),
+      available,
+      unavailableReason: available ? null : 'This era is not packaged in the current data build.',
+    };
+  });
+}
 
 function franchiseOf(
   universe: HoopLegacyUniverse,
@@ -22,32 +270,124 @@ function franchiseOf(
   );
 }
 
-function teamViewOf(universe: HoopLegacyUniverse, franchiseId: string): HoopLegacyTeamView {
+function teamViewOf(
+  universe: HoopLegacyUniverse,
+  franchiseId: string,
+  manifest: HoopRushManifest | null,
+): HoopLegacyTeamView {
+  const franchise = franchiseOf(universe, franchiseId);
+  if (franchise === undefined) {
+    return {
+      id: franchiseId,
+      label: franchiseId,
+      abbreviation: franchiseAbbreviation(franchiseId),
+    };
+  }
+  if (franchise.provenance?.kind === 'supplemental') {
+    return {
+      id: franchiseId,
+      label: franchise.displayName,
+      abbreviation: 'SUP',
+      teamExternalId: franchise.teamExternalId,
+      neutral: true,
+    };
+  }
+  const span = seasonSpanOf(
+    manifest,
+    universe.pinnedProfile.eraId,
+    franchiseId,
+    universe.seasonKey,
+  );
   return {
     id: franchiseId,
-    label: franchiseOf(universe, franchiseId)?.displayName ?? franchiseId,
-    abbreviation: franchiseAbbreviation(franchiseId),
+    label: span?.displayName ?? franchise.displayName,
+    abbreviation: span?.abbreviation ?? franchiseAbbreviation(franchiseId),
+    teamExternalId: franchise.teamExternalId,
+    logoCandidates: span?.logoCandidates ?? [],
   };
 }
 
-export function hoopLegacyUniverseViewOf(universe: HoopLegacyUniverse): HoopLegacyUniverseView {
+function careerTeamOf(
+  universe: HoopLegacyUniverse,
+  career: HoopLegacyCareer | null,
+  manifest: HoopRushManifest | null,
+): HoopLegacyTeamView {
+  const placement = career?.placement ?? null;
+  if (placement === null) {
+    return { id: '', label: 'Unsigned', abbreviation: '—' };
+  }
+  return teamViewOf(universe, placement.franchiseId, manifest);
+}
+
+function careerSummaryOf(input: {
+  readonly universe: HoopLegacyUniverse;
+  readonly careerSnapshot: HoopLegacyCareerSnapshot | null;
+  readonly manifest: HoopRushManifest | null;
+  readonly portraitLibrary: PortraitLibrary | null;
+}): HoopLegacyCareerSummaryView | null {
+  const career = input.careerSnapshot?.career ?? null;
+  const draft = input.careerSnapshot?.draft ?? null;
+  if (career === null || career.status !== 'active' || career.role === null) return null;
+  const prospect = draft?.prospects.find(
+    (candidate) => candidate.prospectId === career.controlledPlayerId,
+  );
+  const displayName = prospect?.player.displayName ?? draft?.scouting.displayName ?? 'Your player';
+  const positions = prospect?.player.positions ?? draft?.scouting.positions ?? [];
+  const team = careerTeamOf(input.universe, career, input.manifest);
+  const placement =
+    career.placement?.kind === 'drafted'
+      ? `Drafted ${hoopLegacyPickLabel(career.placement.pick, career.placement.round)}`
+      : career.placement?.kind === 'signed'
+        ? `Signed ${hoopLegacyContractKindLabel(career.placement.contractKind).toLowerCase()}`
+        : 'Signed';
+  return {
+    displayName,
+    age: prospect?.age ?? draft?.scouting.age ?? 0,
+    overall: prospect?.overall ?? draft?.scouting.overall ?? 0,
+    positionLabel: positions.map((position) => POSITION_LABEL[position]).join(' / '),
+    archetypeLabel: hoopLegacyArchetypeLabel(
+      prospect?.archetype ?? draft?.scouting.archetype ?? 'glue',
+    ),
+    team,
+    roleLabel: ROLE_LABELS[career.role.assignment] ?? career.role.assignment,
+    minutesLabel: `${String(career.role.minutesPerGame)} min / game`,
+    placementLabel: placement,
+    seasonLabel: input.universe.seasonKey,
+    portrait: hoopLegacyPortraitViewOf(
+      input.portraitLibrary,
+      career.controlledPlayerId,
+      displayName,
+    ),
+  };
+}
+
+export function hoopLegacyUniverseViewOf(
+  universe: HoopLegacyUniverse,
+  manifest: HoopRushManifest | null = null,
+  careerSnapshot: HoopLegacyCareerSnapshot | null = null,
+  portraitLibrary: PortraitLibrary | null = null,
+): HoopLegacyUniverseView {
+  const eraLabel = hoopLegacyEraLabel(universe.pinnedProfile.eraId);
   return {
     id: universe.universeId,
-    name: 'Modern League',
+    name: `${eraLabel} League`,
+    leagueLabel: `${eraLabel} · ${universe.seasonKey}`,
     seasonLabel: universe.seasonKey,
     teamCount: universe.pinnedRoster.franchises.length,
+    career: careerSummaryOf({ universe, careerSnapshot, manifest, portraitLibrary }),
   };
 }
 
 export function hoopLegacyFixtureViewOf(
   universe: HoopLegacyUniverse,
   fixture: HoopLegacyScheduledFixture,
+  manifest: HoopRushManifest | null = null,
 ): HoopLegacyFixtureView {
   return {
     id: fixture.fixtureId,
     label: `Game ${String(fixture.scheduleOrder + 1)} of ${String(HOOP_LEGACY_SEASON_FIXTURE_COUNT)}`,
-    home: teamViewOf(universe, fixture.homeFranchiseId),
-    away: teamViewOf(universe, fixture.awayFranchiseId),
+    home: teamViewOf(universe, fixture.homeFranchiseId, manifest),
+    away: teamViewOf(universe, fixture.awayFranchiseId, manifest),
   };
 }
 
@@ -56,5 +396,91 @@ export function hoopLegacyScoreViewOf(facts: HoopLegacyGameFacts): HoopLegacySco
     home: facts.homePoints,
     away: facts.awayPoints,
     overtimePeriods: facts.overtimePeriods,
+  };
+}
+
+export function hoopLegacyDraftViewOf(input: {
+  readonly universe: HoopLegacyUniverse;
+  readonly careerSnapshot: HoopLegacyCareerSnapshot;
+  readonly manifest: HoopRushManifest | null;
+  readonly portraitLibrary: PortraitLibrary | null;
+  readonly busy: boolean;
+  readonly error: { readonly message: string; readonly recoverable: boolean } | null;
+  readonly onSign: HoopLegacyDraftViewProps['onSign'];
+  readonly onContinue: HoopLegacyDraftViewProps['onContinue'];
+  readonly onRetry: HoopLegacyDraftViewProps['onRetry'];
+}): HoopLegacyDraftViewProps | null {
+  const { universe, careerSnapshot, manifest, portraitLibrary } = input;
+  const career = careerSnapshot.career;
+  const draft = careerSnapshot.draft;
+  if (career === null || draft === null) return null;
+  const prospect = draft.prospects.find(
+    (candidate) => candidate.prospectId === career.controlledPlayerId,
+  );
+  if (prospect === undefined) return null;
+  const displayName = prospect.player.displayName;
+  const prospectView: HoopLegacyDraftProspectView = {
+    displayName,
+    overall: prospect.overall,
+    age: prospect.age,
+    positionLabel: prospect.player.positions
+      .map((position) => POSITION_LABEL[position])
+      .join(' / '),
+    archetypeLabel: hoopLegacyArchetypeLabel(prospect.archetype),
+    portrait: hoopLegacyPortraitViewOf(portraitLibrary, career.controlledPlayerId, displayName),
+  };
+  const outcome = draftOutcomeOf({ universe, draft, manifest });
+  const offers: HoopLegacyDraftOfferView[] = (careerSnapshot.pendingSigning?.offers ?? []).map(
+    (offer) => ({
+      franchiseId: offer.franchiseId,
+      team: teamViewOf(universe, offer.franchiseId, manifest),
+      contractKind: offer.contractKind,
+      contractLabel: hoopLegacyContractKindLabel(offer.contractKind),
+      teamFit: offer.teamFit,
+      roleLabel: offer.contractKind === 'two-way' ? 'Bench role' : 'Reserve role',
+      minutesLabel: offer.contractKind === 'two-way' ? '10 min / game' : '6 min / game',
+    }),
+  );
+  return {
+    manifest,
+    leagueLabel: `${hoopLegacyEraLabel(universe.pinnedProfile.eraId)} · ${universe.seasonKey}`,
+    prospect: prospectView,
+    outcome,
+    scouting: hoopLegacyScoutingViewOf(draft.scouting),
+    offers,
+    classSize: draft.classSize,
+    pickCount: draft.order.length,
+    busy: input.busy,
+    busyLabel: 'Signing the contract…',
+    error: input.error,
+    onSign: input.onSign,
+    onContinue: input.onContinue,
+    ...(input.onRetry === undefined ? {} : { onRetry: input.onRetry }),
+  };
+}
+
+function draftOutcomeOf(input: {
+  readonly universe: HoopLegacyUniverse;
+  readonly draft: HoopLegacyDraftFacts;
+  readonly manifest: HoopRushManifest | null;
+}): HoopLegacyDraftOutcomeView {
+  const outcome = input.draft.userOutcome;
+  if (outcome.kind === 'drafted') {
+    const team = teamViewOf(input.universe, outcome.franchiseId, input.manifest);
+    return {
+      kind: 'drafted',
+      headline: `Drafted by the ${team.label}`,
+      detail: `${hoopLegacyDraftRoundLabel(outcome.round)}, pick ${String(outcome.pick)}. Your first NBA roster spot is on the board.`,
+      pickLabel: hoopLegacyPickLabel(outcome.pick, outcome.round),
+      team,
+    };
+  }
+  return {
+    kind: 'undrafted',
+    headline: 'Your name is still on the board',
+    detail:
+      'No team called your name in the 60 picks. The league saved the contract offers below; choose the situation that gives you the clearest path to minutes.',
+    pickLabel: null,
+    team: null,
   };
 }

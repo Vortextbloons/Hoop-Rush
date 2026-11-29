@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import {
   REQUIRED_RATING_KEYS,
+  assignedPortraitId,
   seedSchema,
   simulationPlayerSchema,
   type SimulationRatings,
@@ -67,6 +68,7 @@ describe('hoop legacy creation rules', () => {
     expect(first.truePotentialOverall).toBeGreaterThanOrEqual(first.overall);
     expect(first.player).not.toHaveProperty('potential');
     expect(first.archetype).toBeTruthy();
+    expect(first.portraitId).toBe(assignedPortraitId({ playerId: first.player.playerId }));
   });
 
   it('rejects a build that spends beyond the creation budget', () => {

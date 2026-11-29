@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { fnv1a32 } from './season-hash.ts';
 
 /**
  * Compact runtime contract for the pre-generated fictional player portraits.
@@ -88,4 +89,29 @@ export function findPortrait(
   id: PortraitId,
 ): PortraitLibraryEntry | null {
   return portraitLibraryIndex(library).get(id) ?? null;
+}
+
+/**
+ * Fixed portrait id space, one id per library slot forever. 20,000 matches the
+ * factory target; a library release only appends, so an id above the current
+ * release renders a fallback until that release ships.
+ */
+export const PORTRAIT_LIBRARY_CAPACITY = 20_000;
+
+/**
+ * Stable portrait id for a player identity. The derivation is the permanent
+ * fallback for records created before ids were recorded, so it must not change:
+ * bump the version marker instead of editing the material.
+ */
+export function portraitIdForPlayer(playerId: string): PortraitId {
+  const slot = fnv1a32(`hoop-rush-portrait-v1\u0000${playerId}`) % PORTRAIT_LIBRARY_CAPACITY;
+  return portraitIdSchema.parse(`portrait_${String(slot + 1).padStart(6, '0')}`);
+}
+
+/** The recorded assignment when present, otherwise the stable derivation. */
+export function assignedPortraitId(record: {
+  readonly playerId: string;
+  readonly portraitId?: PortraitId | undefined;
+}): PortraitId {
+  return record.portraitId ?? portraitIdForPlayer(record.playerId);
 }

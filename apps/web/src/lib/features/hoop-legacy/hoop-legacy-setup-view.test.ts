@@ -40,7 +40,7 @@ const ERAS: readonly HoopLegacyEraOptionView[] = [
   {
     id: '1990s',
     label: '1990s',
-    startingSeasonLabel: '1990-91',
+    startingSeasonLabel: '1999-00',
     seasonLabels: [
       '1990-91',
       '1991-92',
@@ -53,19 +53,33 @@ const ERAS: readonly HoopLegacyEraOptionView[] = [
       '1998-99',
       '1999-00',
     ],
-    description: 'Hand-checking, post play, and a loaded draft class.',
-    teams: [team('bulls'), team('lakers'), team('knicks'), team('jazz')],
+    description: 'Physical half-court basketball. Opens on the 1999-00 snapshot.',
+    supplementalNote:
+      '1999-00 needs a 30th club: a neutral supplemental roster fills the league-format slot.',
+    teams: [
+      team('lakers'),
+      team('spurs'),
+      team('blazers'),
+      team('knicks'),
+      {
+        franchiseId: 'pelicans',
+        teamExternalId: '1610612740',
+        label: '1999-00 Supplemental',
+        abbreviation: 'SUP',
+        neutral: true,
+      },
+    ],
     player: {
-      ...face('p-893', '893', 'jordami01'),
-      displayName: 'Michael Jordan',
-      seasonLabel: '1990-91',
-      note: 'Scoring wing',
+      ...face('p-406', '406', 'onealsh01'),
+      displayName: "Shaquille O'Neal",
+      seasonLabel: '1999-00',
+      note: 'Interior anchor',
     },
   },
   {
     id: '2000s',
     label: '2000s',
-    startingSeasonLabel: '2000-01',
+    startingSeasonLabel: '2009-10',
     seasonLabels: [
       '2000-01',
       '2001-02',
@@ -78,19 +92,19 @@ const ERAS: readonly HoopLegacyEraOptionView[] = [
       '2008-09',
       '2009-10',
     ],
-    description: 'Iso scoring, big-man anchors, and a slower half court.',
-    teams: [team('lakers'), team('spurs'), team('pistons'), team('heat')],
+    description: 'Iso scoring, big-man anchors, and a slower half court. Opens on 2009-10.',
+    teams: [team('lakers'), team('celtics'), team('cavaliers'), team('magic')],
     player: {
-      ...face('p-406', '406', 'onealsh01'),
-      displayName: "Shaquille O'Neal",
-      seasonLabel: '2000-01',
-      note: 'Interior anchor',
+      ...face('p-2544', '2544', 'jamesle01'),
+      displayName: 'LeBron James',
+      seasonLabel: '2009-10',
+      note: 'MVP-level wing',
     },
   },
   {
     id: '2010s',
     label: '2010s',
-    startingSeasonLabel: '2010-11',
+    startingSeasonLabel: '2018-19',
     seasonLabels: [
       '2010-11',
       '2011-12',
@@ -103,20 +117,20 @@ const ERAS: readonly HoopLegacyEraOptionView[] = [
       '2018-19',
       '2019-20',
     ],
-    description: 'Spacing, switching, and the rise of the three-point wing.',
-    teams: [team('heat'), team('warriors'), team('cavaliers'), team('spurs')],
+    description: 'Spacing, switching, and the rise of the three-point wing. Opens on 2018-19.',
+    teams: [team('warriors'), team('raptors'), team('bucks'), team('sixers')],
     player: {
-      ...face('p-977', '977', 'bryanko01'),
-      displayName: 'Kobe Bryant',
-      seasonLabel: '2010-11',
-      note: 'Shot creator',
+      ...face('p-202695', '202695', 'leonaka01'),
+      displayName: 'Kawhi Leonard',
+      seasonLabel: '2018-19',
+      note: 'Two-way Finals MVP',
     },
   },
   {
     id: '2020s',
     label: 'Modern',
     startingSeasonLabel: '2025-26',
-    seasonLabels: ['2025-26'],
+    seasonLabels: ['2020-21', '2021-22', '2022-23', '2023-24', '2024-25', '2025-26'],
     description: 'The latest supported roster and league profile.',
     teams: [team('celtics'), team('thunder'), team('nuggets'), team('spurs')],
     player: {
@@ -167,21 +181,29 @@ describe('HoopLegacyUniverseSetupView', () => {
     expect(body).toContain('2010-11');
     expect(body).toContain('2019-20');
     expect(body).toContain('2025-26');
-    expect(body).toContain('10 seasons');
-    expect(body).toContain('1 season');
+    expect(body).toContain('10 seasons in era');
+    expect(body).toContain('6 seasons in era');
   });
 
   test('shows real team marks and representative player headshots when supplied', () => {
     const body = renderSetup();
 
     expect(body).toContain(
-      'Featured teams: Chicago Bulls, Los Angeles Lakers, New York Knicks, Utah Jazz',
+      'Featured teams: Los Angeles Lakers, San Antonio Spurs, Portland Trail Blazers, New York Knicks, 1999-00 Supplemental',
     );
-    expect(body).toContain('CHI');
-    expect(body).toContain('Michael Jordan');
-    expect(body).toContain('1990-91 · Scoring wing');
+    expect(body).toContain('LAL');
+    expect(body).toContain("Shaquille O'Neal");
+    expect(body).toContain('1999-00 · Interior anchor');
     expect(body).toContain('Victor Wembanyama');
     expect(body).toContain('2025-26 · Two-way unicorn');
+  });
+
+  test('uses a neutral mark and explains the supplemental 1999-00 roster', () => {
+    const body = renderSetup();
+
+    expect(body).toContain('SUP');
+    expect(body).toContain('neutral supplemental roster');
+    expect(body).toContain('1999-00 needs a 30th club');
   });
 
   test('marks the selected era and enables the next action', () => {
@@ -194,7 +216,7 @@ describe('HoopLegacyUniverseSetupView', () => {
     expect(body).toContain('checked');
     expect(body).toContain('Selected');
     expect(body).toContain('1990s universe');
-    expect(body).toContain('Starts 1990-91');
+    expect(body).toContain('Starts 1999-00');
     expect(continueButton).not.toContain('disabled');
   });
 
@@ -251,6 +273,6 @@ describe('HoopLegacyUniverseSetupView', () => {
   test('summarizes season data without inventing labels', () => {
     expect(hoopLegacyEraSeasonCount(ERAS[0] as HoopLegacyEraOptionView)).toBe(10);
     expect(hoopLegacyEraSeasonRange(ERAS[0] as HoopLegacyEraOptionView)).toBe('1990-91 – 1999-00');
-    expect(hoopLegacyEraSeasonRange(ERAS[3] as HoopLegacyEraOptionView)).toBe('2025-26');
+    expect(hoopLegacyEraSeasonRange(ERAS[3] as HoopLegacyEraOptionView)).toBe('2020-21 – 2025-26');
   });
 });

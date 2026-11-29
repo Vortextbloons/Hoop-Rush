@@ -6,10 +6,14 @@ import json
 from dataclasses import replace
 
 from portrait_factory.backends.fake import FakeBackend
+from portrait_factory.imaging.align import HeadBox
+from portrait_factory.imaging.dedupe import DuplicateIndex
+from portrait_factory.imaging.hashing import face_descriptor
 from portrait_factory.production.cleanup import cleanup
-from portrait_factory.production.pipeline import process_candidate
+from portrait_factory.production.pipeline import descriptor_box, process_candidate
 from portrait_factory.production.planner import Planner
 from portrait_factory.production.publish import publish_library
+from portrait_factory.production.reindex import reindex_library
 from portrait_factory.production.runner import ProductionRunner
 from portrait_factory.reports.manifest import build_manifest
 from portrait_factory.reports.status import validate_library
@@ -115,6 +119,90 @@ class PipelineTests(FactoryTestCase):
         self.assertIsNotNone(second.rejection)
         self.assertEqual(second.rejection.reason, "duplicate")
         self.assertIsNotNone(second.duplicate)
+
+
+class DuplicateSignalTests(FactoryTestCase):
+    def test_descriptor_box_scales_the_head_onto_the_published_portrait(self) -> None:
+        head = HeadBox(x=200, y=80, width=160, height=200)
+        self.assertEqual(descriptor_box(head, 512, 192), (75, 30, 60, 75))
+
+    def test_descriptor_describes_the_head_not_the_whole_frame(self) -> None:
+        outcome = process_candidate(portrait_fixture(), self.settings)
+        assert outcome.result is not None
+        result = outcome.result
+        whole_frame = face_descriptor(result.portrait_image, (0, 0, result.width, result.height))
+        self.assertNotEqual(result.face_descriptor, whole_frame)
+
+    def test_structural_similarity_alone_does_not_make_a_duplicate(self) -> None:
+        # Six differing bits was a duplicate under the retired 8-bit gate; these
+        # descriptors belong to different faces, so the candidate is not a repeat.
+        index = DuplicateIndex(
+            max_phash_distance=self.settings.quality.max_phash_distance,
+            max_face_similarity=self.settings.quality.max_face_similarity,
+        )
+        index.add("portrait_000001", "00" * 8, bytes([1] * 256).hex())
+        self.assertIsNone(index.find("00" * 7 + "3f", bytes([255] * 256).hex()))
+
+    def test_an_exact_copy_is_still_rejected(self) -> None:
+        index = DuplicateIndex(
+            max_phash_distance=self.settings.quality.max_phash_distance,
+            max_face_similarity=self.settings.quality.max_face_similarity,
+        )
+        index.add("portrait_000001", "00" * 8, bytes([1] * 256).hex())
+        hit = index.find("00" * 8, bytes([255] * 256).hex())
+        self.assertIsNotNone(hit)
+        self.assertEqual(hit.kind, "phash")
+        self.assertEqual(hit.distance, 0)
+
+
+class ReindexTests(FactoryTestCase):
+    def _produce(self, limit: int = 4) -> None:
+        Planner(self.database, self.repository, self.taxonomy, self.settings).plan()
+        ProductionRunner(
+            database=self.database,
+            repository=self.repository,
+            taxonomy=self.taxonomy,
+            settings=self.settings,
+            backend=FakeBackend(),
+        ).run(limit=limit)
+
+    def test_reindex_rebuilds_descriptors_and_keeps_hashes(self) -> None:
+        self._produce()
+        with self.database.open() as connection:
+            rows = self.repository.all_published(connection)
+            self.assertTrue(rows)
+            before = {str(row["portrait_id"]): str(row["phash"]) for row in rows}
+            connection.execute("UPDATE portraits SET face_descriptor = 'stale'")
+
+        result = reindex_library(self.database, self.repository, self.settings)
+
+        self.assertEqual(result.rebuilt, len(before))
+        self.assertEqual(result.changed, len(before))
+        self.assertEqual(result.skipped, [])
+        with self.database.open() as connection:
+            after = {
+                str(row["portrait_id"]): (str(row["face_descriptor"]), str(row["phash"]))
+                for row in self.repository.all_published(connection)
+            }
+        for portrait_id, phash in before.items():
+            descriptor, after_hash = after[portrait_id]
+            self.assertNotEqual(descriptor, "stale")
+            self.assertEqual(len(descriptor), 512)
+            self.assertEqual(after_hash, phash)
+
+    def test_reindex_reports_missing_assets(self) -> None:
+        self._produce()
+        with self.database.open() as connection:
+            rows = self.repository.all_published(connection)
+            self.assertGreater(len(rows), 0)
+            missing_id = str(rows[0]["portrait_id"])
+            total = len(rows)
+        (self.settings.library_dir / str(rows[0]["portrait_path"])).unlink()
+
+        result = reindex_library(self.database, self.repository, self.settings)
+
+        self.assertEqual(result.rebuilt, total - 1)
+        self.assertEqual(result.skipped, [(missing_id, "portrait file missing")])
 
 
 class RunnerTests(FactoryTestCase):
