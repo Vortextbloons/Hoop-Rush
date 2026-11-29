@@ -20,7 +20,12 @@
 <div class="hl-rating-row">
   <span class="hl-rating-copy">
     <span class="hl-rating-label">{rating.label}</span>
-    <span class="hl-rating-cost">Cost: {rating.cost} pt</span>
+    <span class="hl-rating-cost">
+      Cost: {rating.cost} pt
+      {#if rating.effectiveValue != null && rating.delta != null && rating.delta !== 0}
+        · Eff {rating.effectiveValue} ({rating.delta > 0 ? '+' : ''}{rating.delta})
+      {/if}
+    </span>
   </span>
 
   <span class="hl-rating-track" aria-hidden="true">

@@ -1,5 +1,4 @@
 import {
-  loadPortraitLibrary,
   loadStartingRoster,
   parseStartingRoster,
   startingRosterEntryFor,
@@ -8,7 +7,7 @@ import {
   type ModernRoster,
   type PortraitLibrary,
 } from '@hoop-rush/data-contracts';
-import { staticAsset } from '#lib/asset-url.js';
+import { getPortraitLibrary } from '#lib/portraits/portrait-assets.js';
 import { getEraSimulationProfile, getManifest } from '#lib/data.js';
 import { loadManifestAsset } from '#lib/manifest-assets.js';
 
@@ -46,24 +45,15 @@ export async function loadHoopLegacySimulationProfile(
 }
 
 /**
- * The portrait library is published independently of the data manifest. Keep
- * the path here so Hoop Legacy can show the original portrait immediately
- * without waiting for a recolour or upscale step.
+ * The portrait library is published independently of the data manifest. The
+ * resolver in `#lib/portraits` owns the versioned path and the fallback rules;
+ * this loader only makes a missing library non-fatal for Hoop Legacy.
  */
-const PORTRAIT_LIBRARY_VERSION = 'v1';
-const PORTRAIT_MANIFEST_URL = staticAsset(
-  `portraits/${PORTRAIT_LIBRARY_VERSION}/portraits-manifest.json`,
-);
-
 let portraitLibraryPromise: Promise<PortraitLibrary | null> | null = null;
 
 export function loadHoopLegacyPortraitLibrary(): Promise<PortraitLibrary | null> {
   if (portraitLibraryPromise === null) {
-    portraitLibraryPromise = loadPortraitLibrary(PORTRAIT_MANIFEST_URL).catch(() => null);
+    portraitLibraryPromise = getPortraitLibrary().catch(() => null);
   }
   return portraitLibraryPromise;
-}
-
-export function hoopLegacyPortraitUrl(relativePath: string): string {
-  return staticAsset(`portraits/${PORTRAIT_LIBRARY_VERSION}/${relativePath.replace(/^\/+/, '')}`);
 }

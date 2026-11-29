@@ -309,6 +309,10 @@
               {/each}
             </div>
 
+            {#if body.tradeoffNote}
+              <p class="hl-body-note">{body.tradeoffNote}</p>
+            {/if}
+
             {#if body.bodyTypeLabel}
               <p class="hl-stage-note">Body type: {body.bodyTypeLabel}.</p>
             {/if}
@@ -987,6 +991,17 @@
     color: var(--hl-negative);
     font-size: 0.66rem;
     line-height: 1.4;
+  }
+
+  .hl-body-note {
+    margin: 1rem 0 0;
+    padding: 0.6rem 0.7rem;
+    border: 1px solid color-mix(in srgb, var(--hl-gold) 35%, var(--hl-line));
+    border-radius: 0.55rem;
+    background: color-mix(in srgb, var(--hl-gold) 6%, transparent);
+    color: var(--hl-muted);
+    font-size: 0.72rem;
+    line-height: 1.5;
   }
 
   .hl-stage-note {

@@ -4,3 +4,7 @@ export const HOOP_LEGACY_DRAFT_FACTS_SCHEMA_VERSION = 1;
 export const HOOP_LEGACY_SAVE_SCHEMA_VERSION = 3;
 export const HOOP_LEGACY_RULES_VERSION = 'hoop-legacy-rules-v1';
 export const HOOP_LEGACY_CAREER_RULES_VERSION = 'hoop-legacy-career-v1';
+export const HOOP_LEGACY_SEASON_SCHEMA_VERSION = 1;
+export const HOOP_LEGACY_PLAYOFF_GAME_FACTS_SCHEMA_VERSION = 1;
+export const HOOP_LEGACY_SEASON_SUMMARY_SCHEMA_VERSION = 1;
+export const HOOP_LEGACY_SEASON_RULES_VERSION = 'hoop-legacy-season-v1';

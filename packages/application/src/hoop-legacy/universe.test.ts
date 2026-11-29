@@ -4,6 +4,8 @@ import {
   HOOP_LEGACY_RULES_VERSION,
   canonicalJson,
   eraSimulationProfileSchema,
+  hoopRushManifestSchema,
+  modernRosterSchema,
   parseModernRoster,
   seedSchema,
   type EraSimulationProfile,
@@ -22,6 +24,7 @@ import {
   advanceHoopLegacyFixture,
   createHoopLegacyUniverse,
   hoopLegacyGameFactsFromSimulation,
+  hoopLegacyLeagueFieldOf,
   openHoopLegacyUniverse,
   type HoopLegacyFixtureSimulationRequest,
   type HoopLegacyFixtureSimulator,
@@ -30,6 +33,7 @@ import {
 
 const SEED = seedSchema.parse('0123456789abcdef'.repeat(2));
 const CREATED_AT = '2026-11-28T12:00:00.000Z';
+const STATIC_DATA_URL = new URL('../../../../apps/web/static/data/', import.meta.url);
 
 class MemoryHoopLegacyRepository implements HoopLegacyUniverseRepositoryPort {
   universe: HoopLegacyUniverse | null = null;
@@ -112,6 +116,59 @@ async function loadPackagedProfile(): Promise<EraSimulationProfile> {
   return eraSimulationProfileSchema.parse(await file.json());
 }
 
+async function readManifestPinnedJson(url: string, expectedHash: string): Promise<unknown> {
+  const bytes = await Bun.file(new URL(url, STATIC_DATA_URL)).arrayBuffer();
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
+  const actualHash = [...new Uint8Array(digest)]
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('');
+  expect(actualHash).toBe(expectedHash);
+  return JSON.parse(new TextDecoder().decode(bytes)) as unknown;
+}
+
+async function loadPackagedStartingEras() {
+  const manifest = hoopRushManifestSchema.parse(
+    await Bun.file(new URL('manifest.json', STATIC_DATA_URL)).json(),
+  );
+  const entries = manifest.startingRosters ?? [];
+  expect(entries.map((entry) => [String(entry.eraId), String(entry.seasonKey)])).toEqual([
+    ['1990s', '1999-00'],
+    ['2000s', '2009-10'],
+    ['2010s', '2018-19'],
+    ['2020s', '2025-26'],
+  ]);
+
+  return Promise.all(
+    entries.map(async (entry) => {
+      const profileEntry = manifest.eraSimulationProfiles.find(
+        (candidate) => candidate.eraId === entry.eraId,
+      );
+      if (profileEntry === undefined) {
+        throw new Error(`Missing packaged ${entry.eraId} simulation profile`);
+      }
+      const [rosterJson, profileJson] = await Promise.all([
+        readManifestPinnedJson(entry.url, entry.contentHash),
+        readManifestPinnedJson(profileEntry.url, profileEntry.contentHash),
+      ]);
+      const roster = modernRosterSchema.parse(rosterJson);
+      const profile = eraSimulationProfileSchema.parse(profileJson);
+      expect(roster.source.seasonKey).toBe(entry.seasonKey);
+      expect(profile.eraId).toBe(entry.eraId);
+      return { entry, roster, profile };
+    }),
+  );
+}
+
+function rosterPlayerIdentities(roster: ModernRoster) {
+  return roster.franchises.flatMap((franchise) =>
+    franchise.players.map((player) => ({
+      franchiseId: franchise.franchiseId,
+      playerId: player.playerId,
+      playerExternalId: player.playerExternalId,
+    })),
+  );
+}
+
 function engineSimulator(context: EngineContext): HoopLegacyFixtureSimulator {
   return (request: HoopLegacyFixtureSimulationRequest): Promise<HoopLegacyGameFacts> =>
     Promise.resolve(
@@ -179,6 +236,103 @@ test('creates the actual packaged modern league with stable identities and the s
   expect(reopened?.universe).toEqual(created.universe);
   expect(reopened?.nextFixture).toEqual(created.nextFixture);
   expect(reopened?.latestFacts).toBeNull();
+});
+
+test('creates, reopens, and simulates one fixture from each manifest-pinned starting era', async () => {
+  const startingEras = await loadPackagedStartingEras();
+
+  for (const { entry, roster, profile } of startingEras) {
+    const universeId = `legacy-${entry.eraId}-starting-era`;
+    const repository = new MemoryHoopLegacyRepository();
+    const seen: EraSimulationProfile[] = [];
+    const dependencies = {
+      repository,
+      simulateFixture: recordingSimulator(createEngineContext(), seen),
+    };
+    const created = await createHoopLegacyUniverse(
+      {
+        universeId,
+        universeKind: 'standard',
+        seed: SEED,
+        roster,
+        profile,
+        createdAtIso: CREATED_AT,
+      },
+      dependencies,
+    );
+
+    expect(created.universe.seasonKey).toBe(entry.seasonKey);
+    expect(created.universe.pinnedProfile).toEqual(profile);
+    expect(created.universe.pinnedRoster).toEqual(roster);
+    expect(created.universe.fixtures).toHaveLength(1230);
+    expect(
+      rosterPlayerIdentities(created.universe.pinnedRoster).every(
+        (player) => player.playerId === `p-${player.playerExternalId}`,
+      ),
+    ).toBe(true);
+
+    if (entry.eraId === '1990s') {
+      const supplemental = roster.franchises.find(
+        (franchise) => franchise.provenance?.kind === 'supplemental',
+      );
+      if (supplemental === undefined) {
+        throw new Error('Missing 1999-00 supplemental franchise');
+      }
+      expect(supplemental.displayName).toBe('1999-00 Supplemental');
+      expect(supplemental.provenance?.note).toContain('1999-00');
+      expect(
+        hoopLegacyLeagueFieldOf(roster).find((team) => team.teamId === supplemental.franchiseId),
+      ).toEqual({ teamId: supplemental.franchiseId, displayName: '1999-00 Supplemental' });
+    }
+
+    const reopened = await openHoopLegacyUniverse({ universeId }, dependencies);
+    expect(reopened?.universe).toEqual(created.universe);
+    expect(reopened?.universe.pinnedProfile).toEqual(profile);
+    expect(rosterPlayerIdentities(reopened?.universe.pinnedRoster ?? roster)).toEqual(
+      rosterPlayerIdentities(roster),
+    );
+
+    const fixture = created.nextFixture;
+    if (fixture === null) throw new Error(`Missing first ${entry.eraId} fixture`);
+    const outcome = await advanceHoopLegacyFixture(
+      {
+        universeId,
+        expectedRevision: 0,
+        commandId: `legacy-${entry.eraId}-fixture-0`,
+      },
+      dependencies,
+    );
+    expect(outcome.kind).toBe('committed');
+    if (outcome.kind !== 'committed') throw new Error('Expected a committed game');
+    expect(seen).toEqual([profile]);
+    expect(outcome.facts.seasonKey).toBe(entry.seasonKey);
+
+    const rosterFor = (franchiseId: string) =>
+      roster.franchises.find((franchise) => franchise.franchiseId === franchiseId);
+    const homeIds = new Set<string>(
+      rosterFor(fixture.homeFranchiseId)?.players.map((player) => player.playerId) ?? [],
+    );
+    const awayIds = new Set<string>(
+      rosterFor(fixture.awayFranchiseId)?.players.map((player) => player.playerId) ?? [],
+    );
+    expect(outcome.facts.playerStats.home.length).toBeGreaterThan(0);
+    expect(outcome.facts.playerStats.away.length).toBeGreaterThan(0);
+    expect(outcome.facts.playerStats.home.every((player) => homeIds.has(player.playerId))).toBe(
+      true,
+    );
+    expect(outcome.facts.playerStats.away.every((player) => awayIds.has(player.playerId))).toBe(
+      true,
+    );
+    expect(
+      [...outcome.facts.playerStats.home, ...outcome.facts.playerStats.away].every((player) =>
+        player.playerId.startsWith('p-'),
+      ),
+    ).toBe(true);
+
+    const reopenedAfterGame = await openHoopLegacyUniverse({ universeId }, dependencies);
+    expect(reopenedAfterGame?.latestFacts).toEqual(outcome.facts);
+    expect(reopenedAfterGame?.universe.pinnedRoster).toEqual(roster);
+  }
 });
 
 test('commits one accounted game, replays it idempotently, and reloads the same result', async () => {
@@ -311,29 +465,65 @@ test('replays the same seeded fixture identically in a separate universe', async
   expect(second).toEqual(first);
 });
 
-test('rejects a creation profile that is not the modern profile for the pinned season', async () => {
-  const [roster, profile] = await Promise.all([loadPackagedRoster(), loadPackagedProfile()]);
-  const repository = new MemoryHoopLegacyRepository();
-  const create = (creationProfile: EraSimulationProfile) =>
+test('rejects profiles and pinned roster seasons from a different or unsupported era', async () => {
+  const startingEras = await loadPackagedStartingEras();
+  const modern = startingEras.find((start) => start.entry.eraId === '2020s');
+  const nineties = startingEras.find((start) => start.entry.eraId === '1990s');
+  if (modern === undefined || nineties === undefined) {
+    throw new Error('Missing packaged starting era for profile validation');
+  }
+  const create = (roster: ModernRoster, profile: EraSimulationProfile) =>
     createHoopLegacyUniverse(
       {
         universeId: 'legacy-profile-mismatch',
         universeKind: 'standard',
         seed: SEED,
         roster,
-        profile: creationProfile,
+        profile,
         createdAtIso: CREATED_AT,
       },
-      { repository },
+      { repository: new MemoryHoopLegacyRepository() },
     );
 
+  await expect(create(modern.roster, nineties.profile)).rejects.toThrow(/requires the 2020s/);
   await expect(
-    create(eraSimulationProfileSchema.parse({ ...profile, eraId: '1990s' })),
-  ).rejects.toThrow(/2020s/);
-  await expect(
-    create(eraSimulationProfileSchema.parse({ ...profile, seasons: ['1999-00'] })),
+    create(
+      modern.roster,
+      eraSimulationProfileSchema.parse({ ...modern.profile, seasons: ['2024-25'] }),
+    ),
   ).rejects.toThrow(/does not cover/);
-  expect(repository.universe).toBeNull();
+
+  const mismatchedRosterEra = modernRosterSchema.parse({
+    ...modern.roster,
+    source: { ...modern.roster.source, startingEraId: '1990s' },
+  });
+  await expect(create(mismatchedRosterEra, modern.profile)).rejects.toThrow(
+    /starting roster era 1990s does not match season 2025-26/,
+  );
+
+  const unsupportedProfile = eraSimulationProfileSchema.parse({
+    ...modern.profile,
+    eraId: '1980s',
+    seasons: ['2025-26'],
+  });
+  await expect(create(modern.roster, unsupportedProfile)).rejects.toThrow(/not supported/);
+
+  const unsupportedSeasonRoster = modernRosterSchema.parse({
+    ...modern.roster,
+    source: {
+      ...modern.roster.source,
+      seasonKey: '1989-90',
+      startingEraId: '1980s',
+    },
+  });
+  const unsupportedSeasonProfile = eraSimulationProfileSchema.parse({
+    ...modern.profile,
+    eraId: '1980s',
+    seasons: ['1989-90'],
+  });
+  await expect(create(unsupportedSeasonRoster, unsupportedSeasonProfile)).rejects.toThrow(
+    /outside the supported/,
+  );
 });
 
 test('advances a reopened universe from the profile pinned at creation', async () => {

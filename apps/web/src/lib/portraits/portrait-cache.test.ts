@@ -1,17 +1,34 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
-import { clearPortraitAssets, loadPortraitAsset } from './portrait-cache.js';
+import {
+  clearPortraitAssets,
+  loadPortraitAsset,
+  setPortraitCacheBudget,
+  trimPortraitCache,
+} from './portrait-cache.js';
 
 class FakeCache {
   readonly entries = new Map<string, Response>();
 
-  match(url: string): Promise<Response | undefined> {
-    return Promise.resolve(this.entries.get(url));
+  match(target: string | Request): Promise<Response | undefined> {
+    return Promise.resolve(this.entries.get(keyOf(target)));
   }
 
   put(url: string, response: Response): Promise<void> {
     this.entries.set(url, response);
     return Promise.resolve();
   }
+
+  delete(url: string): Promise<boolean> {
+    return Promise.resolve(this.entries.delete(url));
+  }
+
+  keys(): Promise<Request[]> {
+    return Promise.resolve([...this.entries.keys()].map((url) => ({ url }) as unknown as Request));
+  }
+}
+
+function keyOf(target: string | Request): string {
+  return typeof target === 'string' ? target : target.url;
 }
 
 class FakeCacheStorage {
@@ -109,5 +126,42 @@ describe('portrait asset cache', () => {
     }
     expect(await clearPortraitAssets()).toBe(true);
     expect(storage.stores.size).toBe(0);
+  });
+
+  it('evicts the oldest assets first when the cache is over budget', async () => {
+    const store = await storage.open('hoop-rush-portrait-assets-v1');
+    const seed = (url: string, bytes: number, cachedAt: number): void => {
+      void store.put(
+        url,
+        new Response(new Blob(['x'.repeat(bytes)]), {
+          headers: { 'x-portrait-bytes': String(bytes), 'x-portrait-cached-at': String(cachedAt) },
+        }),
+      );
+    };
+    seed('a.webp', 10, 1);
+    seed('b.webp', 20, 2);
+    seed('c.webp', 30, 3);
+
+    setPortraitCacheBudget(35);
+    const evicted = await trimPortraitCache();
+
+    expect(evicted).toBe(2);
+    expect(store.entries.has('a.webp')).toBe(false);
+    expect(store.entries.has('b.webp')).toBe(false);
+    expect(store.entries.has('c.webp')).toBe(true);
+  });
+
+  it('keeps the cache intact when it is inside the budget', async () => {
+    const store = await storage.open('hoop-rush-portrait-assets-v1');
+    await store.put(
+      'a.webp',
+      new Response(new Blob(['x'.repeat(10)]), {
+        headers: { 'x-portrait-bytes': '10', 'x-portrait-cached-at': '1' },
+      }),
+    );
+
+    setPortraitCacheBudget(1024);
+    expect(await trimPortraitCache()).toBe(0);
+    expect(store.entries.has('a.webp')).toBe(true);
   });
 });

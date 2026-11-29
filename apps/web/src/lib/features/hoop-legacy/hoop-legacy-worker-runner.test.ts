@@ -310,7 +310,7 @@ test('carries the controlled athlete and team plan through the wire request', ()
 
   const message = {
     schemaVersion: HOOP_LEGACY_WORKER_WIRE_SCHEMA_VERSION,
-    type: 'hoop-legacy-simulate-watched-fixture',
+    type: 'hoop-legacy-simulate-watched-fixture' as const,
     requestId: 'hoop-legacy-plan-1',
     seasonKey: base.seasonKey,
     fixture: base.fixture,
@@ -318,7 +318,10 @@ test('carries the controlled athlete and team plan through the wire request', ()
   };
   const parsed = hoopLegacyWorkerRequestSchema.safeParse(message);
   expect(parsed.success).toBe(true);
-  expect(parsed.success && parsed.data.input.home.controlledAthlete?.role.minutesPerGame).toBe(32);
+  if (!parsed.success || parsed.data.type !== 'hoop-legacy-simulate-watched-fixture') {
+    throw new Error('expected a watched fixture request');
+  }
+  expect(parsed.data.input.home.controlledAthlete?.role.minutesPerGame).toBe(32);
 
   const invalid = {
     ...message,

@@ -1,5 +1,6 @@
 import {
   hoopLegacyGameFactsSchema,
+  eraIdSchema,
   playerVersionId as stablePlayerVersionId,
   type EraSimulationProfile,
   type FullCourtRotationPlanInput,
@@ -18,8 +19,14 @@ import type {
 } from '@hoop-rush/engine';
 import type { HoopLegacyFixtureSimulationRequest } from './ports.ts';
 
-/** The packaged modern era profile every foundation fixture must use. */
+/** The 2020s era ID, retained for existing foundation callers. */
 export const HOOP_LEGACY_MODERN_ERA_ID = '2020s';
+const HOOP_LEGACY_SUPPORTED_ERA_IDS = [
+  eraIdSchema.parse('1990s'),
+  eraIdSchema.parse('2000s'),
+  eraIdSchema.parse('2010s'),
+  eraIdSchema.parse(HOOP_LEGACY_MODERN_ERA_ID),
+] as const satisfies readonly EraSimulationProfile['eraId'][];
 
 export function hoopLegacyLeagueFieldOf(roster: {
   readonly franchises: readonly ModernRosterFranchise[];
@@ -30,13 +37,39 @@ export function hoopLegacyLeagueFieldOf(roster: {
   }));
 }
 
-export function requireHoopLegacyModernProfile(
-  universe: Pick<HoopLegacyUniverse, 'seasonKey'>,
+export function requireHoopLegacyEraProfile(
+  universe: Pick<HoopLegacyUniverse, 'seasonKey'> & {
+    readonly rosterSeasonKey?: string;
+    readonly startingEraId?: string;
+  },
   profile: EraSimulationProfile,
 ): EraSimulationProfile {
-  if (profile.eraId !== HOOP_LEGACY_MODERN_ERA_ID) {
+  if (universe.rosterSeasonKey !== undefined && universe.rosterSeasonKey !== universe.seasonKey) {
     throw new Error(
-      `hoop legacy: fixtures require the ${HOOP_LEGACY_MODERN_ERA_ID} era profile (got ${profile.eraId})`,
+      `hoop legacy: universe season ${universe.seasonKey} does not match pinned roster season ${universe.rosterSeasonKey}`,
+    );
+  }
+
+  const seasonStartYear = Number(universe.seasonKey.slice(0, 4));
+  const seasonEraId = `${String(Math.floor(seasonStartYear / 10) * 10)}s`;
+  if (!HOOP_LEGACY_SUPPORTED_ERA_IDS.some((eraId) => eraId === seasonEraId)) {
+    throw new Error(
+      `hoop legacy: starting season ${universe.seasonKey} is outside the supported 1990s, 2000s, 2010s, and 2020s eras`,
+    );
+  }
+  if (universe.startingEraId !== undefined && universe.startingEraId !== seasonEraId) {
+    throw new Error(
+      `hoop legacy: starting roster era ${universe.startingEraId} does not match season ${universe.seasonKey}`,
+    );
+  }
+  if (!HOOP_LEGACY_SUPPORTED_ERA_IDS.some((eraId) => eraId === profile.eraId)) {
+    throw new Error(
+      `hoop legacy: profile era ${profile.eraId} is not supported for starting rosters`,
+    );
+  }
+  if (profile.eraId !== seasonEraId) {
+    throw new Error(
+      `hoop legacy: season ${universe.seasonKey} requires the ${seasonEraId} era profile (got ${profile.eraId})`,
     );
   }
   if (!profile.seasons.includes(universe.seasonKey)) {
@@ -46,6 +79,9 @@ export function requireHoopLegacyModernProfile(
   }
   return profile;
 }
+
+/** Retains the original public helper name for existing application callers. */
+export const requireHoopLegacyModernProfile = requireHoopLegacyEraProfile;
 
 /**
  * Converts one source roster row into the shared simulation player shape. The
@@ -192,7 +228,14 @@ export function buildHoopLegacyFixtureSimulationRequest(input: {
   readonly fixture: HoopLegacyScheduledFixture;
 }): HoopLegacyFixtureSimulationRequest {
   const { universe, fixture } = input;
-  const profile = requireHoopLegacyModernProfile(universe, universe.pinnedProfile);
+  const profile = requireHoopLegacyEraProfile(
+    {
+      seasonKey: universe.seasonKey,
+      rosterSeasonKey: universe.pinnedRoster.source.seasonKey,
+      startingEraId: universe.pinnedRoster.source.startingEraId,
+    },
+    universe.pinnedProfile,
+  );
   const fixtureInput: HoopLegacyFixtureInput = {
     schemaVersion: 1,
     runSeed: universe.seed,

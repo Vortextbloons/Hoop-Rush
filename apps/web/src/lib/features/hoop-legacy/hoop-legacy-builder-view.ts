@@ -98,6 +98,8 @@ export interface HoopLegacyBodyView {
   readonly positions: readonly HoopLegacyPositionOptionView[];
   readonly measurements: readonly HoopLegacyMeasurementView[];
   readonly bodyTypeLabel?: string | null;
+  /** Plain-language size consequence shown beside the body controls. */
+  readonly tradeoffNote?: string | null;
 }
 
 export interface HoopLegacyMeasurementEdit {
@@ -118,6 +120,10 @@ export interface HoopLegacyRatingView {
   readonly key: HoopLegacyRatingKey;
   readonly label: string;
   readonly value: number;
+  /** Rating the simulation and scouting use after body trade-offs. */
+  readonly effectiveValue?: number | null;
+  /** Effective minus purchased; omit when body choices do not change it. */
+  readonly delta?: number | null;
   readonly cost: number;
   readonly canIncrease: boolean;
   readonly canDecrease: boolean;

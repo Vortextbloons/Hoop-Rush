@@ -61,3 +61,33 @@ export async function resolvePortraitAssets(id: PortraitId): Promise<PortraitAss
   const entry = findPortrait(library, id);
   return entry === null ? null : portraitAssetUrls(entry);
 }
+
+export interface PortraitAssignment {
+  readonly playerId: string;
+  readonly portraitId?: PortraitId | null;
+}
+
+/**
+ * The library entry for a player's permanent assignment.
+ *
+ * The assigned id is a fixed library slot, so it never moves as the library
+ * grows. A development release may not carry that slot yet; in that case the
+ * slot is folded into the published range so early builds still show a face.
+ * Once the library carries the assigned slot, every player sits on it.
+ */
+export function portraitEntryFor(
+  library: PortraitLibrary,
+  assignment: PortraitAssignment,
+): PortraitLibraryEntry | null {
+  const count = library.portraits.length;
+  if (count === 0) return null;
+  const assigned = assignedPortraitId({
+    playerId: assignment.playerId,
+    portraitId: assignment.portraitId ?? undefined,
+  });
+  const exact = findPortrait(library, assigned);
+  if (exact !== null) return exact;
+  const sequence = Number(assigned.slice('portrait_'.length));
+  const index = Number.isFinite(sequence) ? (sequence - 1) % count : 0;
+  return library.portraits[index] ?? null;
+}

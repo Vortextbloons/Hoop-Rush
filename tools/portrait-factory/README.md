@@ -45,6 +45,7 @@ python -m portrait_factory coverage-tree
 python -m portrait_factory sheet --masks
 python -m portrait_factory validate
 python -m portrait_factory remask
+python -m portrait_factory reindex
 python -m portrait_factory publish
 python -m portrait_factory export
 ```
@@ -52,6 +53,12 @@ python -m portrait_factory export
 `remask` rebuilds published jersey masks from the published portraits, so a
 change to mask extraction does not cost a full GPU regeneration. New art still
 flows through `produce`.
+
+`reindex` rebuilds the stored face descriptors from the published portraits.
+Duplicate detection trusts two signals, and the descriptor used to be taken over
+the whole frame; rewriting the stored values lets a fixed derivation apply to
+portraits accepted before the fix. The perceptual hash is left alone because it
+is computed before WebP encoding.
 
 `publish` mirrors the library into `apps/web/static/portraits/<version>/`
 with the manifest beside it; `produce` runs it automatically at the end of a run.
@@ -196,6 +203,12 @@ coverage.
 - Paused or interrupted runs return in-flight candidates to `pending`.
 - Published assets are validated by `validate` before `export`.
 - `doctor` proves the GPU, backend, and matte path before a long run starts.
+- Duplicate detection combines a perceptual hash with a face descriptor taken
+  over the head crop. The hash rejects structural near-copies; the descriptor
+  catches restyled lookalikes. A threshold that also rejected different faces
+  cost about half of every batch: on 80 candidates with `max_phash_distance = 4`
+  and the head descriptor, 75% were accepted and 10% were duplicates, against
+  44% and 46% before.
 
 ## Background matting
 

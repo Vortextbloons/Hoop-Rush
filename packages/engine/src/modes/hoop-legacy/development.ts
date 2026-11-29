@@ -1,0 +1,428 @@
+import {
+  REQUIRED_RATING_KEYS,
+  type HoopLegacyCareerRole,
+  type HoopLegacyPlayerTotals,
+  type Seed,
+  type SimulationPlayer,
+  type SimulationRatings,
+} from '@hoop-rush/data-contracts';
+import { classifyArchetype, type Archetype } from '../../domain/archetypes.ts';
+import { clamp } from '../../domain/math.ts';
+import { createRng } from '../../sim/rng.ts';
+import { hoopLegacyOverallOf, type HoopLegacyRatingKey } from './prospect.ts';
+
+export type HoopLegacyDevelopmentFocus =
+  | HoopLegacyRatingKey
+  | 'scoring'
+  | 'shooting'
+  | 'playmaking'
+  | 'defense'
+  | 'rebounding'
+  | 'athleticism';
+
+export interface HoopLegacyDevelopmentPlan {
+  readonly focus: HoopLegacyDevelopmentFocus;
+}
+
+export interface HoopLegacyDevelopmentInput {
+  readonly player: SimulationPlayer;
+  readonly age: number;
+  readonly role: HoopLegacyCareerRole | null;
+  readonly seasonStats: HoopLegacyPlayerTotals;
+  readonly seed: Seed;
+  /** Hidden generated-player ceiling or a career-specific ceiling, when known. */
+  readonly potentialOverall?: number;
+  readonly controlledPlayer?: boolean;
+  readonly bankedDevelopmentPoints?: number;
+  readonly developmentPlan?: HoopLegacyDevelopmentPlan | null;
+  readonly manualUpgrade?: {
+    readonly focus: HoopLegacyDevelopmentFocus;
+    /** Development-point budget to spend this offseason. */
+    readonly points: number;
+  };
+}
+
+export interface HoopLegacyRatingChange {
+  readonly rating: HoopLegacyRatingKey;
+  readonly before: number;
+  readonly after: number;
+}
+
+export interface HoopLegacyDevelopmentResult {
+  readonly player: SimulationPlayer;
+  readonly age: number;
+  readonly archetype: Archetype;
+  readonly potentialOverall: number;
+  readonly ratingChanges: readonly HoopLegacyRatingChange[];
+  readonly developmentPointsEarned: number;
+  readonly developmentPointsSpent: number;
+  readonly developmentPointsRemaining: number;
+}
+
+const FOCUS_RATINGS: Readonly<
+  Record<Exclude<HoopLegacyDevelopmentFocus, HoopLegacyRatingKey>, readonly HoopLegacyRatingKey[]>
+> = {
+  scoring: ['insideScoring', 'closeShot'],
+  shooting: ['midrange', 'threePoint', 'freeThrow'],
+  playmaking: ['ballHandling', 'passing', 'offensiveIq'],
+  defense: ['perimeterDefense', 'interiorDefense', 'steal', 'block', 'defensiveIq'],
+  rebounding: ['offensiveRebound', 'defensiveRebound'],
+  athleticism: ['speed', 'vertical', 'strength'],
+};
+
+const ARCHETYPE_RATINGS: Readonly<Record<Archetype, readonly HoopLegacyRatingKey[]>> = {
+  primaryCreator: ['ballHandling', 'passing', 'offensiveIq', 'midrange', 'freeThrow'],
+  secondaryCreator: ['ballHandling', 'passing', 'offensiveIq', 'threePoint', 'closeShot'],
+  floorSpacer: ['threePoint', 'freeThrow', 'offensiveIq', 'perimeterDefense', 'closeShot'],
+  rimRunner: ['insideScoring', 'closeShot', 'offensiveRebound', 'speed', 'vertical', 'strength'],
+  postAnchor: [
+    'insideScoring',
+    'interiorDefense',
+    'defensiveRebound',
+    'block',
+    'defensiveIq',
+    'strength',
+  ],
+  glue: ['passing', 'offensiveIq', 'defensiveIq', 'perimeterDefense', 'defensiveRebound', 'steal'],
+};
+
+const DEFENSE_RATINGS: readonly HoopLegacyRatingKey[] = [
+  'perimeterDefense',
+  'interiorDefense',
+  'steal',
+  'block',
+  'defensiveIq',
+];
+const PLAYMAKING_RATINGS: readonly HoopLegacyRatingKey[] = [
+  'ballHandling',
+  'passing',
+  'offensiveIq',
+];
+const SHOOTING_RATINGS: readonly HoopLegacyRatingKey[] = [
+  'insideScoring',
+  'closeShot',
+  'midrange',
+  'threePoint',
+  'freeThrow',
+];
+const ATHLETIC_RATINGS: readonly HoopLegacyRatingKey[] = ['speed', 'vertical', 'strength'];
+
+function nonNegative(value: number): number {
+  return Number.isFinite(value) ? Math.max(0, value) : 0;
+}
+
+function focusRatings(focus: HoopLegacyDevelopmentFocus): readonly HoopLegacyRatingKey[] {
+  if (focus in FOCUS_RATINGS) {
+    return FOCUS_RATINGS[focus as Exclude<HoopLegacyDevelopmentFocus, HoopLegacyRatingKey>];
+  }
+  return [focus as HoopLegacyRatingKey];
+}
+
+function per36(value: number, minutes: number): number {
+  return minutes <= 0 ? 0 : (nonNegative(value) * 36) / minutes;
+}
+
+interface DevelopmentProfile {
+  readonly minutesPerGame: number;
+  readonly opportunity: number;
+  readonly scoring: number;
+  readonly playmaking: number;
+  readonly defense: number;
+  readonly rebounding: number;
+  readonly performance: number;
+}
+
+function developmentProfile(
+  role: HoopLegacyCareerRole | null,
+  stats: HoopLegacyPlayerTotals,
+): DevelopmentProfile {
+  const games = nonNegative(stats.gamesPlayed);
+  const totalMinutes = nonNegative(stats.seconds) / 60;
+  const minutesPerGame = role?.minutesPerGame ?? (games > 0 ? totalMinutes / games : 0);
+  const opportunity =
+    Math.min(1, games / 55) *
+    (0.25 + 0.75 * Math.min(1, minutesPerGame / 24)) *
+    (role === null
+      ? 0.85
+      : role.assignment === 'starter'
+        ? 1
+        : role.assignment === 'rotation'
+          ? 0.95
+          : role.assignment === 'bench'
+            ? 0.85
+            : 0.7);
+  const scoring = Math.min(1, per36(stats.points, totalMinutes) / 25);
+  const playmaking = Math.min(1, per36(stats.assists, totalMinutes) / 8);
+  const defense = Math.min(1, per36(stats.steals + stats.blocks, totalMinutes) / 2.6);
+  const rebounding = Math.min(1, per36(stats.rebounds, totalMinutes) / 12);
+  return {
+    minutesPerGame,
+    opportunity,
+    scoring,
+    playmaking,
+    defense,
+    rebounding,
+    performance: scoring * 0.25 + playmaking * 0.25 + defense * 0.3 + rebounding * 0.2,
+  };
+}
+
+function potentialCeiling(
+  player: SimulationPlayer,
+  age: number,
+  requestedPotential: number | undefined,
+): number {
+  const current = hoopLegacyOverallOf(player.ratings, player.positions);
+  if (requestedPotential !== undefined && Number.isFinite(requestedPotential)) {
+    return Math.round(clamp(requestedPotential, current, 100));
+  }
+  const inferredHeadroom = age <= 21 ? 12 : age <= 24 ? 8 : age <= 27 ? 4 : age <= 30 ? 2 : 0;
+  return Math.min(100, current + inferredHeadroom);
+}
+
+function growthEventCount(
+  age: number,
+  profile: DevelopmentProfile,
+  rng: ReturnType<typeof createRng>,
+): number {
+  const ageFactor = age <= 21 ? 1.25 : age <= 24 ? 0.55 : age <= 28 ? 0.15 : 0;
+  const expectedEvents =
+    ageFactor * profile.opportunity + profile.performance * profile.opportunity * 0.8;
+  const wholeEvents = Math.floor(expectedEvents);
+  const fractionalEvent = rng.chance(expectedEvents - wholeEvents) ? 1 : 0;
+  return Math.min(2, wholeEvents + fractionalEvent);
+}
+
+function focusWeight(
+  rating: HoopLegacyRatingKey,
+  archetype: Archetype,
+  profile: DevelopmentProfile,
+  focused: readonly HoopLegacyRatingKey[],
+): number {
+  let weight = ARCHETYPE_RATINGS[archetype].includes(rating) ? 3 : 1;
+  if (focused.includes(rating)) weight *= 3.5;
+  if (DEFENSE_RATINGS.includes(rating)) weight += profile.defense * 2;
+  if (PLAYMAKING_RATINGS.includes(rating)) weight += profile.playmaking * 1.5;
+  if (SHOOTING_RATINGS.includes(rating)) weight += profile.scoring;
+  if (rating === 'offensiveRebound' || rating === 'defensiveRebound') {
+    weight += profile.rebounding;
+  }
+  if (ATHLETIC_RATINGS.includes(rating)) weight += profile.opportunity * 0.35;
+  return weight;
+}
+
+function canImprove(
+  ratings: SimulationRatings,
+  rating: HoopLegacyRatingKey,
+  positions: SimulationPlayer['positions'],
+  potential: number,
+): boolean {
+  if (ratings[rating] >= 100) return false;
+  const nextRatings = { ...ratings, [rating]: ratings[rating] + 1 };
+  return hoopLegacyOverallOf(nextRatings, positions) <= potential;
+}
+
+function incrementRating(
+  ratings: SimulationRatings,
+  rating: HoopLegacyRatingKey,
+): SimulationRatings {
+  return { ...ratings, [rating]: Math.min(100, ratings[rating] + 1) };
+}
+
+function chooseRating(
+  ratings: SimulationRatings,
+  positions: SimulationPlayer['positions'],
+  potential: number,
+  archetype: Archetype,
+  profile: DevelopmentProfile,
+  focused: readonly HoopLegacyRatingKey[],
+  rng: ReturnType<typeof createRng>,
+): HoopLegacyRatingKey | null {
+  const candidates = REQUIRED_RATING_KEYS.filter((rating) =>
+    canImprove(ratings, rating, positions, potential),
+  );
+  if (candidates.length === 0) return null;
+  return rng.weightedPick(
+    candidates,
+    candidates.map((rating) => focusWeight(rating, archetype, profile, focused)),
+  );
+}
+
+function applyNaturalGrowth(
+  ratings: SimulationRatings,
+  player: SimulationPlayer,
+  age: number,
+  potential: number,
+  archetype: Archetype,
+  profile: DevelopmentProfile,
+  plan: HoopLegacyDevelopmentPlan | null | undefined,
+  rng: ReturnType<typeof createRng>,
+): SimulationRatings {
+  let next = ratings;
+  const planned = plan === null || plan === undefined ? [] : focusRatings(plan.focus);
+  const events = growthEventCount(age, profile, rng);
+  for (let i = 0; i < events; i += 1) {
+    const rating = chooseRating(
+      next,
+      player.positions,
+      potential,
+      archetype,
+      profile,
+      planned,
+      rng,
+    );
+    if (rating === null) break;
+    next = incrementRating(next, rating);
+  }
+  return next;
+}
+
+function physicalDeclineProbability(age: number): number {
+  return clamp((age - 28) * 0.16, 0, 1);
+}
+
+function skillDeclineProbability(age: number): number {
+  return clamp((age - 34) * 0.13, 0, 0.78);
+}
+
+function applyAging(
+  ratings: SimulationRatings,
+  age: number,
+  rng: ReturnType<typeof createRng>,
+): SimulationRatings {
+  let next = ratings;
+  const physicalProbability = physicalDeclineProbability(age);
+  if (physicalProbability > 0) {
+    for (const rating of ['speed', 'vertical'] as const) {
+      if (rng.chance(physicalProbability)) {
+        next = { ...next, [rating]: Math.max(0, next[rating] - 1) };
+      }
+    }
+    const strengthProbability = clamp((age - 35) * 0.09, 0, 0.55);
+    if (rng.chance(strengthProbability)) {
+      next = { ...next, strength: Math.max(0, next.strength - 1) };
+    }
+  }
+  if (rng.chance(skillDeclineProbability(age))) {
+    const agingSkill = rng.pick([
+      'ballHandling',
+      'passing',
+      'offensiveIq',
+      'defensiveIq',
+      'perimeterDefense',
+      'midrange',
+      'threePoint',
+    ] as const);
+    next = { ...next, [agingSkill]: Math.max(0, next[agingSkill] - 1) };
+  }
+  return next;
+}
+
+function manualPointCost(rating: number): number {
+  return rating < 60 ? 1 : rating < 75 ? 2 : rating < 90 ? 3 : 4;
+}
+
+function earnedPoints(profile: DevelopmentProfile, gamesPlayed: number): number {
+  if (gamesPlayed <= 0) return 0;
+  return (
+    1 +
+    (gamesPlayed >= 20 && profile.opportunity >= 0.45 ? 1 : 0) +
+    (gamesPlayed >= 30 && profile.performance >= 0.6 ? 1 : 0)
+  );
+}
+
+function applyManualUpgrade(
+  ratings: SimulationRatings,
+  player: SimulationPlayer,
+  potential: number,
+  archetype: Archetype,
+  profile: DevelopmentProfile,
+  focus: HoopLegacyDevelopmentFocus,
+  points: number,
+  rng: ReturnType<typeof createRng>,
+): { readonly ratings: SimulationRatings; readonly spent: number } {
+  let next = ratings;
+  let remaining = points;
+  let spent = 0;
+  const focused = focusRatings(focus);
+  const maxIterations = 12;
+  for (let i = 0; i < maxIterations && remaining > 0; i += 1) {
+    const candidates = focused.filter((rating) =>
+      canImprove(next, rating, player.positions, potential),
+    );
+    if (candidates.length === 0) break;
+    const rating = rng.weightedPick(
+      candidates,
+      candidates.map((candidate) => focusWeight(candidate, archetype, profile, focused)),
+    );
+    const cost = manualPointCost(next[rating]);
+    if (cost > remaining) break;
+    next = incrementRating(next, rating);
+    remaining -= cost;
+    spent += cost;
+  }
+  return { ratings: next, spent };
+}
+
+function nonNegativeInteger(value: number | undefined): number {
+  return Number.isFinite(value) ? Math.max(0, Math.floor(value ?? 0)) : 0;
+}
+
+export function developHoopLegacyPlayer(
+  input: HoopLegacyDevelopmentInput,
+): HoopLegacyDevelopmentResult {
+  const age = Math.round(clamp(input.age, 0, 99));
+  const archetype = classifyArchetype(input.player);
+  const profile = developmentProfile(input.role, input.seasonStats);
+  const potential = potentialCeiling(input.player, age, input.potentialOverall);
+  const rng = createRng(input.seed);
+  let ratings = applyNaturalGrowth(
+    input.player.ratings,
+    input.player,
+    age,
+    potential,
+    archetype,
+    profile,
+    input.controlledPlayer === true ? input.developmentPlan : null,
+    rng,
+  );
+  ratings = applyAging(ratings, age, rng);
+
+  const controlled = input.controlledPlayer === true;
+  const pointsEarned = controlled ? earnedPoints(profile, input.seasonStats.gamesPlayed) : 0;
+  const banked = controlled ? nonNegativeInteger(input.bankedDevelopmentPoints) + pointsEarned : 0;
+  const requestedSpend = controlled ? nonNegativeInteger(input.manualUpgrade?.points) : 0;
+  const budget = Math.min(banked, requestedSpend, 12);
+  let pointsSpent = 0;
+  if (input.manualUpgrade !== undefined && budget > 0 && controlled) {
+    const upgrade = applyManualUpgrade(
+      ratings,
+      input.player,
+      potential,
+      archetype,
+      profile,
+      input.manualUpgrade.focus,
+      budget,
+      rng,
+    );
+    ratings = upgrade.ratings;
+    pointsSpent = upgrade.spent;
+  }
+
+  const ratingChanges = REQUIRED_RATING_KEYS.flatMap((rating) => {
+    const before = input.player.ratings[rating];
+    const after = ratings[rating];
+    return before === after ? [] : [{ rating, before, after }];
+  });
+  const nextOverall = hoopLegacyOverallOf(ratings, input.player.positions);
+  const player = { ...input.player, ratings, overall: nextOverall };
+  return {
+    player,
+    age: Math.min(99, age + 1),
+    archetype: classifyArchetype(player),
+    potentialOverall: potential,
+    ratingChanges,
+    developmentPointsEarned: pointsEarned,
+    developmentPointsSpent: pointsSpent,
+    developmentPointsRemaining: banked - pointsSpent,
+  };
+}

@@ -2,6 +2,7 @@ import {
   HOOP_LEGACY_CREATION_RULES,
   createHoopLegacyProspect,
   hoopLegacyRatingPointCost,
+  hoopLegacyStandardPresetBuild,
   previewHoopLegacyBuild,
   scoutHoopLegacyProspect,
   type HoopLegacyBuildInput,
@@ -243,43 +244,19 @@ export function hoopLegacyArchetypeLabel(archetype: HoopLegacyArchetype): string
 }
 
 /**
- * The standard preset is the starting point; every edit is validated by the
- * same engine rules as a fully custom build.
+ * The engine's standard preset is the starting point; every edit is validated
+ * by the same engine rules as a fully custom build.
  */
-function standardRatings(): SimulationRatings {
-  return {
-    insideScoring: 70,
-    closeShot: 72,
-    midrange: 74,
-    threePoint: 80,
-    freeThrow: 80,
-    ballHandling: 78,
-    passing: 72,
-    offensiveIq: 74,
-    offensiveRebound: 55,
-    defensiveRebound: 58,
-    perimeterDefense: 70,
-    interiorDefense: 52,
-    steal: 64,
-    block: 45,
-    defensiveIq: 68,
-    speed: 80,
-    strength: 64,
-    vertical: 72,
-  };
-}
-
-const HOOP_LEGACY_STANDARD_RATINGS: SimulationRatings = standardRatings();
-
 export function hoopLegacyInitialBuilderDraft(): HoopLegacyBuilderDraft {
+  const preset = hoopLegacyStandardPresetBuild();
   return {
     firstName: '',
     lastName: '',
-    age: 19,
-    position: 'SG',
-    heightInches: 76,
-    weightLbs: 195,
-    ratings: { ...HOOP_LEGACY_STANDARD_RATINGS },
+    age: preset.age,
+    position: preset.positions[0] ?? 'SG',
+    heightInches: preset.heightInches,
+    weightLbs: preset.weightLbs,
+    ratings: { ...preset.ratings },
   };
 }
 
@@ -295,10 +272,14 @@ export function hoopLegacyBuilderInput(draft: HoopLegacyBuilderDraft): HoopLegac
 }
 
 export function hoopLegacyIsStandardDraft(draft: HoopLegacyBuilderDraft): boolean {
-  if (draft.age !== 19 || draft.position !== 'SG') return false;
-  if (draft.heightInches !== 76 || draft.weightLbs !== 195) return false;
-  return (Object.keys(HOOP_LEGACY_STANDARD_RATINGS) as HoopLegacyRatingKey[]).every(
-    (key) => draft.ratings[key] === HOOP_LEGACY_STANDARD_RATINGS[key],
+  const preset = hoopLegacyStandardPresetBuild();
+  if (draft.age !== preset.age) return false;
+  if (draft.position !== (preset.positions[0] ?? draft.position)) return false;
+  if (draft.heightInches !== preset.heightInches || draft.weightLbs !== preset.weightLbs) {
+    return false;
+  }
+  return (Object.keys(preset.ratings) as HoopLegacyRatingKey[]).every(
+    (key) => draft.ratings[key] === preset.ratings[key],
   );
 }
 
@@ -417,7 +398,15 @@ function validationOf(
       blocking: true,
     });
   }
-  return { valid: issues.length === 0, issues };
+  for (const advisory of preview.advisories) {
+    issues.push({
+      id: `advisory:${advisory.code}`,
+      field: advisory.field,
+      message: advisory.message,
+      blocking: false,
+    });
+  }
+  return { valid: issues.every((issue) => !issue.blocking), issues };
 }
 
 export interface HoopLegacyBuilderPresentationInput {
@@ -472,12 +461,15 @@ export function hoopLegacyBuilderViewOf(
       const value = draft.ratings[key];
       const cost = preview.ratingsCost[key];
       const cap = preview.ratingsCap[key];
+      const delta = preview.ratingDeltas[key];
       spent += cost;
       const nextCost = hoopLegacyRatingPointCost(value);
       return {
         key,
         label: RATING_LABELS[key],
         value,
+        effectiveValue: preview.effectiveRatings[key],
+        delta,
         cost: nextCost,
         canIncrease:
           value < HOOP_LEGACY_CREATION_RULES.ratingMaximum &&
@@ -489,16 +481,20 @@ export function hoopLegacyBuilderViewOf(
     return { id: group.id, label: group.label, spent, ratings };
   });
 
-  const heightRange = HOOP_LEGACY_CREATION_RULES.heightInchesByPosition[draft.position];
+  const heightRange = preview.advisoryHeightRange;
   const positionFits = draft.heightInches >= heightRange[0] && draft.heightInches <= heightRange[1];
   const reasons: string[] = [];
   if (!positionFits) {
     reasons.push(
-      `${POSITION_LABELS[draft.position]} uses ${String(heightRange[0])}–${String(heightRange[1])} in`,
+      `${String(heightRange[0])}–${String(heightRange[1])} in is typical for ${POSITION_LABELS[draft.position]}`,
     );
   }
   if (draft.ratings.speed >= 78 || draft.ratings.threePoint >= 78)
     reasons.push('athletic shot profile');
+  const bodyTradeoffNote =
+    preview.physicalTradeoffs.map((entry) => entry.reason).join(' ') ||
+    preview.advisories.map((entry) => entry.message).join(' ') ||
+    null;
 
   const portrait = input.portrait ?? {
     src: null,
@@ -528,7 +524,7 @@ export function hoopLegacyBuilderViewOf(
           id: position,
           label: POSITION_LABELS[position],
           available: true,
-          note: fits ? null : `Needs ${String(range[0])}–${String(range[1])} in`,
+          note: fits ? null : `Typical ${String(range[0])}–${String(range[1])} in`,
         };
       }),
       measurements: [
@@ -538,8 +534,8 @@ export function hoopLegacyBuilderViewOf(
           valueLabel: hoopLegacyHeightLabel(draft.heightInches),
           input: {
             value: draft.heightInches,
-            min: 70,
-            max: 90,
+            min: preview.absoluteBounds.heightInches[0],
+            max: preview.absoluteBounds.heightInches[1],
             step: 1,
             unit: 'in',
           },
@@ -550,14 +546,15 @@ export function hoopLegacyBuilderViewOf(
           valueLabel: `${String(draft.weightLbs)} lbs`,
           input: {
             value: draft.weightLbs,
-            min: HOOP_LEGACY_CREATION_RULES.weightLbsAbsolute[0],
-            max: HOOP_LEGACY_CREATION_RULES.weightLbsAbsolute[1],
+            min: preview.absoluteBounds.weightLbs[0],
+            max: preview.absoluteBounds.weightLbs[1],
             step: 1,
             unit: 'lb',
           },
         },
       ],
       bodyTypeLabel: frameLabel(draft.heightInches, draft.weightLbs),
+      tradeoffNote: bodyTradeoffNote,
     },
     budget: {
       remaining: preview.remaining,

@@ -50,7 +50,12 @@ export {
   DexieHoopLegacyUniverseRepository,
   createHoopLegacyUniverseRepository,
   type HoopLegacyCareerCommandLookup,
+  type HoopLegacyFixtureCommandLookup,
   type HoopLegacyFixtureCommitResult,
+  type HoopLegacyPlayoffBatchCommitResult,
+  type HoopLegacyPregameChoiceCommitResult,
+  type HoopLegacySeasonBatchCommitResult,
+  type HoopLegacySeasonCommandLookup,
   type HoopLegacyStartCareerCommitResult,
   type HoopLegacyUndraftedSigningCommitResult,
 } from './repositories/hoop-legacy-universe.ts';

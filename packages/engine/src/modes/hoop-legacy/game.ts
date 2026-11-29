@@ -53,6 +53,11 @@ export interface HoopLegacyFixtureInput {
   readonly profile: EraSimulationProfile;
   readonly home: HoopLegacyTeamInput;
   readonly away: HoopLegacyTeamInput;
+  /**
+   * Optional named game seed. Regular-season fixtures derive theirs from the
+   * run seed and fixture id; postseason fixtures supply the shared playoff seed.
+   */
+  readonly seed?: Seed;
 }
 
 export interface HoopLegacyFixtureApproachPlans {
@@ -166,7 +171,7 @@ function prepareHoopLegacyFixture(input: HoopLegacyFixtureInput): PreparedHoopLe
       'hoop legacy requires distinct home and away team ids',
     );
   }
-  const seed = hoopLegacyFixtureSeed(input.runSeed, input.fixtureId);
+  const seed = input.seed ?? hoopLegacyFixtureSeed(input.runSeed, input.fixtureId);
   const homeGameDay = gameDayOf(input.home);
   const awayGameDay = gameDayOf(input.away);
   const homeApproach = approachPlanOf(input.home, homeGameDay, awayGameDay);

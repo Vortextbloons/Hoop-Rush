@@ -169,7 +169,7 @@ test('creates one universe, enters the draft, plays one committed game, and trea
     expect(ready.universe.career?.displayName).toBe('Drafted Rookie');
     expect(ready.universe.career?.roleLabel).toBeTruthy();
     expect(ready.universe.career?.minutesLabel).toMatch(/min \/ game/);
-    expect(ready.fixture.label).toMatch(/^Game 1 of \d+$/);
+    expect(ready.fixture.label).toMatch(/^League game 1 of [\d,]+$/);
     expect(ready.fixture.home.label).toBe(home?.displayName ?? ready.fixture.home.id);
 
     await Promise.all([controller.simulate(), controller.simulate()]);
@@ -177,7 +177,7 @@ test('creates one universe, enters the draft, plays one committed game, and trea
     expect(simulations).toBe(1);
     expect(saved.score.home + saved.score.away).toBeGreaterThan(0);
     expect(saved.score.home).not.toBe(saved.score.away);
-    expect(saved.nextFixture?.label).toMatch(/^Game 2 of \d+$/);
+    expect(saved.nextFixture?.label).toMatch(/^League game 2 of [\d,]+$/);
     expect(saved.universe.career?.displayName).toBe('Drafted Rookie');
     expect(await db.hoopLegacyGameFacts.count()).toBe(1);
     expect(await db.hoopLegacyCommands.count()).toBe(2);

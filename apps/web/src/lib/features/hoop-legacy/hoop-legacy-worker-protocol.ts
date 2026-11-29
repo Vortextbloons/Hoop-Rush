@@ -10,9 +10,13 @@ import {
   fullCourtRotationPlanInputSchema,
   fullCourtTacticsSchema,
   fullCourtTapeEventSchema,
+  hoopLegacyAppliedApproachSchema,
+  hoopLegacyApproachSchema,
   hoopLegacyCareerRoleSchema,
   hoopLegacyGameFactsSchema,
+  hoopLegacyPlayoffGameFactsSchema,
   hoopLegacyScheduledFixtureSchema,
+  hoopLegacyUniverseSchema,
   idSchema,
   playerIdSchema,
   seasonKeySchema,
@@ -21,7 +25,7 @@ import {
   type SeasonKey,
   type Seed,
 } from '@hoop-rush/data-contracts';
-import { HOOP_LEGACY_MODERN_ERA_ID } from '@hoop-rush/application/hoop-legacy';
+import { requireHoopLegacyEraProfile } from '@hoop-rush/application/hoop-legacy';
 import type {
   FullCourtGameResult,
   FullCourtTapeEvent,
@@ -92,11 +96,13 @@ function refineFixtureRequest(
   context: z.RefinementCtx,
 ): void {
   const { fixture, input } = request;
-  if (input.profile.eraId !== HOOP_LEGACY_MODERN_ERA_ID) {
+  try {
+    requireHoopLegacyEraProfile({ seasonKey: request.seasonKey }, input.profile);
+  } catch (error) {
     context.addIssue({
       code: 'custom',
-      path: ['input', 'profile', 'eraId'],
-      message: `fixture worker requires the ${HOOP_LEGACY_MODERN_ERA_ID} profile`,
+      path: ['input', 'profile'],
+      message: error instanceof Error ? error.message : 'profile is not valid for this season',
     });
   }
   if (!input.profile.seasons.includes(request.seasonKey)) {
@@ -133,12 +139,108 @@ function refineFixtureRequest(
 
 const fixtureRequestSchema = fixtureRequestShape.strict();
 
+const seasonBatchEntrySchema = z
+  .object({
+    fixture: hoopLegacyScheduledFixtureSchema,
+    approach: hoopLegacyApproachSchema.nullable().optional(),
+  })
+  .strict();
+
+const seasonBatchRequestSchema = requestBase.extend({
+  type: z.literal('hoop-legacy-simulate-season-batch'),
+  universeId: idSchema,
+  seasonDigest: z.string().min(1).max(64),
+  universe: hoopLegacyUniverseSchema.optional(),
+  fixtures: z.array(seasonBatchEntrySchema).min(1).max(64),
+});
+
+const playoffPlanSchema = z
+  .object({
+    seriesId: z.string().min(1).max(64),
+    round: z.number().int().min(1).max(4),
+    seriesSlot: z.number().int().min(0).max(7),
+    gameOrdinal: z.number().int().min(1).max(7),
+    gameId: idSchema,
+    homeTeamId: franchiseIdSchema,
+    awayTeamId: franchiseIdSchema,
+    homeSeed: z.number().int().min(1).max(15),
+    awaySeed: z.number().int().min(1).max(15),
+    userSide: z.enum(['home', 'away']).nullable(),
+    isFinals: z.boolean(),
+    seed: seedSchema,
+  })
+  .strict()
+  .superRefine((plan, context) => {
+    if (plan.homeTeamId === plan.awayTeamId) {
+      context.addIssue({
+        code: 'custom',
+        path: ['awayTeamId'],
+        message: 'a playoff fixture needs two distinct franchises',
+      });
+    }
+    if (plan.isFinals !== (plan.round === 4)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['isFinals'],
+        message: 'only the fourth round is the Finals',
+      });
+    }
+  });
+
+const playoffFixtureRequestShape = requestBase.extend({
+  universeId: idSchema,
+  seasonDigest: z.string().min(1).max(64),
+  universe: hoopLegacyUniverseSchema.optional(),
+  plan: playoffPlanSchema,
+  approach: hoopLegacyApproachSchema.nullable().optional(),
+});
+
+const seasonBatchResultSchema = z
+  .array(
+    z
+      .object({
+        facts: hoopLegacyGameFactsSchema,
+        approach: hoopLegacyAppliedApproachSchema.nullable(),
+      })
+      .strict(),
+  )
+  .min(1)
+  .max(64);
+
 export const hoopLegacyWorkerRequestSchema = z
   .discriminatedUnion('type', [
     fixtureRequestSchema.extend({ type: z.literal('hoop-legacy-simulate-fixture') }),
     fixtureRequestSchema.extend({ type: z.literal('hoop-legacy-simulate-watched-fixture') }),
+    seasonBatchRequestSchema,
+    playoffFixtureRequestShape.extend({
+      type: z.literal('hoop-legacy-simulate-playoff-fixture'),
+    }),
+    playoffFixtureRequestShape.extend({
+      type: z.literal('hoop-legacy-simulate-watched-playoff-fixture'),
+    }),
   ])
-  .superRefine(refineFixtureRequest);
+  .superRefine((request, context) => {
+    if (
+      request.type === 'hoop-legacy-simulate-fixture' ||
+      request.type === 'hoop-legacy-simulate-watched-fixture'
+    ) {
+      refineFixtureRequest(request, context);
+      return;
+    }
+    const fixtures =
+      request.type === 'hoop-legacy-simulate-season-batch'
+        ? request.fixtures.map((entry) => entry.fixture)
+        : [];
+    for (const [index, fixture] of fixtures.entries()) {
+      if (fixture.scheduleOrder + 1 > HOOP_LEGACY_SEASON_FIXTURE_COUNT) {
+        context.addIssue({
+          code: 'custom',
+          path: ['fixtures', index],
+          message: 'a season batch fixture is outside the regular season',
+        });
+      }
+    }
+  });
 export type HoopLegacyWorkerRequest = z.infer<typeof hoopLegacyWorkerRequestSchema>;
 
 /**
@@ -200,6 +302,25 @@ export const hoopLegacyWorkerMessageSchema = z
       .strict(),
     requestBase
       .extend({
+        type: z.literal('hoop-legacy-season-batch-result'),
+        results: seasonBatchResultSchema,
+      })
+      .strict(),
+    requestBase
+      .extend({
+        type: z.literal('hoop-legacy-playoff-fixture-result'),
+        facts: hoopLegacyPlayoffGameFactsSchema,
+      })
+      .strict(),
+    requestBase
+      .extend({
+        type: z.literal('hoop-legacy-watched-playoff-fixture-result'),
+        facts: hoopLegacyPlayoffGameFactsSchema,
+        playback: hoopLegacyFixturePlaybackSchema,
+      })
+      .strict(),
+    requestBase
+      .extend({
         type: z.literal('hoop-legacy-error'),
         code: z.enum(['invalid-request', 'simulation-failed', 'invalid-result']),
         message: z.string().min(1).max(512),
@@ -234,7 +355,20 @@ export type HoopLegacyWorkerWatchedFixtureResultMessage = Extract<
   HoopLegacyWorkerMessage,
   { type: 'hoop-legacy-watched-fixture-result' }
 >;
+export type HoopLegacyWorkerSeasonBatchResultMessage = Extract<
+  HoopLegacyWorkerMessage,
+  { type: 'hoop-legacy-season-batch-result' }
+>;
+export type HoopLegacyWorkerPlayoffFixtureResultMessage = Extract<
+  HoopLegacyWorkerMessage,
+  { type: 'hoop-legacy-playoff-fixture-result' }
+>;
+export type HoopLegacyWorkerWatchedPlayoffFixtureResultMessage = Extract<
+  HoopLegacyWorkerMessage,
+  { type: 'hoop-legacy-watched-playoff-fixture-result' }
+>;
 export type HoopLegacyWorkerErrorMessage = Extract<
   HoopLegacyWorkerMessage,
   { type: 'hoop-legacy-error' }
 >;
+export type HoopLegacyPlayoffPlan = z.infer<typeof playoffPlanSchema>;

@@ -2,6 +2,7 @@
   import type { PortraitId } from '@hoop-rush/data-contracts';
   import { resolvePortraitAssets } from '#lib/portraits/portrait-assets.js';
   import { loadPortraitAsset } from '#lib/portraits/portrait-cache.js';
+  import { jerseyForFranchise, type JerseyVariant } from '#lib/portraits/jersey-palettes.js';
   import {
     recolourJersey,
     type JerseyColor,
@@ -13,14 +14,22 @@
   let {
     portraitId,
     jersey = null,
+    franchiseId = null,
+    jerseyVariant = 'home',
     size = 'md',
     fallbackInitials,
   }: {
     portraitId: PortraitId | null | undefined;
+    /** Explicit fabric colour; overrides `franchiseId`. */
     jersey?: JerseyColor | null;
+    /** Franchise whose palette tints the jersey; null keeps the neutral white jersey. */
+    franchiseId?: string | null;
+    jerseyVariant?: JerseyVariant;
     size?: 'xs' | 'sm' | 'md' | 'court' | 'xl';
     fallbackInitials: string;
   } = $props();
+
+  const jerseyColour = $derived(jersey ?? jerseyForFranchise(franchiseId, jerseyVariant));
 
   let canvasEl = $state<HTMLCanvasElement | null>(null);
   let status = $state<PortraitStatus>('idle');
@@ -58,7 +67,7 @@
 
   $effect(() => {
     const id = portraitId;
-    const colour = jersey;
+    const colour = jerseyColour;
     const target = canvasEl;
     const current = ++generation;
 

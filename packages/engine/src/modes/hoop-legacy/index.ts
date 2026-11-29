@@ -1,4 +1,7 @@
 export * from './approach.ts';
+export * from './awards.ts';
+export * from './decisions.ts';
+export * from './development.ts';
 export * from './draft.ts';
 export * from './game.ts';
 export * from './league.ts';

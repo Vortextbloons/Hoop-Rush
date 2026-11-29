@@ -4,18 +4,22 @@ import {
   assignedPortraitId,
   seedSchema,
   simulationPlayerSchema,
+  type Position,
   type SimulationRatings,
 } from '@hoop-rush/data-contracts';
 import { seedFromString } from '@hoop-rush/test-fixtures';
+import { evaluateHoopLegacyDraftProspect } from './draft.ts';
 import {
   HOOP_LEGACY_CREATION_RULES,
   HoopLegacyBuildError,
   createHoopLegacyProspect,
+  deriveHoopLegacyTendencies,
   generateHoopLegacyDraftClass,
   hoopLegacyOverallOf,
   hoopLegacyRatingCap,
   hoopLegacyRatingPointCost,
   hoopLegacyStandardPresetBuild,
+  hoopLegacyWeightRange,
   previewHoopLegacyBuild,
   type HoopLegacyBuildInput,
 } from './prospect.ts';
@@ -42,6 +46,18 @@ function weakBuild(): HoopLegacyBuildInput {
   };
 }
 
+function sevenFootGuardBuild(): HoopLegacyBuildInput {
+  const preset = hoopLegacyStandardPresetBuild();
+  return {
+    ...preset,
+    displayName: 'Seven Foot Guard',
+    positions: ['PG'],
+    heightInches: 84,
+    weightLbs: 260,
+    ratings: { ...preset.ratings, speed: 88 },
+  };
+}
+
 describe('hoop legacy creation rules', () => {
   it('accepts the affordable standard preset through the same validation path as a custom build', () => {
     const preview = previewHoopLegacyBuild(hoopLegacyStandardPresetBuild());
@@ -53,7 +69,10 @@ describe('hoop legacy creation rules', () => {
     expect(preview.spent + preview.remaining).toBe(preview.budget);
     expect(preview.overall).toBeGreaterThan(50);
     expect(preview.overall).toBeLessThan(90);
-    expect(preview.ratingsCap.speed).toBeLessThanOrEqual(HOOP_LEGACY_CREATION_RULES.ratingMaximum);
+    expect(preview.ratingsCap.speed).toBe(HOOP_LEGACY_CREATION_RULES.ratingMaximum);
+    expect(preview.effectiveRatings).toEqual(preview.purchasedRatings);
+    expect(preview.physicalTradeoffs).toEqual([]);
+    expect(preview.advisories).toEqual([]);
   });
 
   it('creates a deterministic simulation player and keeps the hidden ceiling out of the rating sheet', () => {
@@ -90,40 +109,86 @@ describe('hoop legacy creation rules', () => {
     expect(preview.issues.some((issue) => issue.code === 'rating-out-of-range')).toBe(true);
   });
 
-  it('enforces height, weight, and position physical eligibility', () => {
-    const wrongHeight = previewHoopLegacyBuild({
-      ...weakBuild(),
-      positions: ['PG'],
-      heightInches: 88,
-      weightLbs: 220,
-    });
-    expect(wrongHeight.issues.some((issue) => issue.code === 'height-ineligible')).toBe(true);
+  it('creates a legal 7-foot point guard with heavier body trade-offs', () => {
+    const build = sevenFootGuardBuild();
+    const preview = previewHoopLegacyBuild(build);
 
-    const wrongWeight = previewHoopLegacyBuild({
+    expect(preview.valid).toBe(true);
+    expect(preview.issues).toEqual([]);
+    expect(preview.absoluteBounds.heightInches).toEqual([70, 90]);
+    expect(preview.physicalFrame.referenceWeightLbs).toBe(218);
+    expect(preview.physicalFrame.weightOffsetLbs).toBe(42);
+    expect(preview.ratingDeltas.strength).toBe(8);
+    expect(preview.ratingDeltas.speed).toBe(-7);
+    expect(preview.ratingDeltas.vertical).toBe(-4);
+    expect(preview.effectiveRatings.strength).toBe(72);
+    expect(preview.effectiveRatings.speed).toBe(81);
+    expect(preview.effectiveRatings.vertical).toBe(68);
+    expect(preview.overall).toBe(hoopLegacyOverallOf(preview.effectiveRatings, preview.positions));
+    expect(preview.physicalTradeoffs.map((tradeoff) => tradeoff.rating)).toEqual([
+      'strength',
+      'speed',
+      'vertical',
+    ]);
+
+    const prospect = createHoopLegacyProspect({ build, seed: SEED });
+    expect(() => simulationPlayerSchema.parse(prospect.player)).not.toThrow();
+    expect(prospect.player.heightInches).toBe(84);
+    expect(prospect.player.weightLbs).toBe(260);
+    expect(prospect.player.ratings).toEqual(preview.effectiveRatings);
+    expect(prospect.player.tendencies).toEqual(preview.tendencies);
+    expect(prospect.overall).toBe(preview.overall);
+  });
+
+  it('reports typical size as advisory guidance instead of a blocker', () => {
+    const preview = previewHoopLegacyBuild({ ...sevenFootGuardBuild(), weightLbs: 300 });
+
+    expect(preview.valid).toBe(true);
+    expect(preview.issues).toEqual([]);
+    expect(preview.advisories.map((advisory) => advisory.code)).toEqual([
+      'atypical-height',
+      'atypical-weight',
+    ]);
+    expect(preview.advisories.every((advisory) => advisory.message.length > 0)).toBe(true);
+  });
+
+  it('keeps only the global rating cap and absolute body bounds as hard limits', () => {
+    expect(hoopLegacyRatingCap('speed', 88)).toBe(HOOP_LEGACY_CREATION_RULES.ratingMaximum);
+    const tallCenter: HoopLegacyBuildInput = {
       ...weakBuild(),
-      heightInches: 76,
-      weightLbs: 300,
-    });
-    expect(wrongWeight.issues.some((issue) => issue.code === 'weight-height-ineligible')).toBe(
-      true,
-    );
+      positions: ['C'],
+      heightInches: 88,
+      weightLbs: 235,
+      ratings: { ...ratingsAt(40), speed: HOOP_LEGACY_CREATION_RULES.ratingMaximum },
+    };
+    const valid = previewHoopLegacyBuild(tallCenter);
+    expect(valid.valid).toBe(true);
+    expect(valid.issues).toEqual([]);
+    expect(valid.effectiveRatings.speed).toBeLessThan(HOOP_LEGACY_CREATION_RULES.ratingMaximum);
+
+    const shortHeight = previewHoopLegacyBuild({ ...weakBuild(), heightInches: 69 });
+    expect(shortHeight.issues.some((issue) => issue.code === 'height-out-of-range')).toBe(true);
+    const tallHeight = previewHoopLegacyBuild({ ...weakBuild(), heightInches: 91 });
+    expect(tallHeight.issues.some((issue) => issue.code === 'height-out-of-range')).toBe(true);
+    const lightWeight = previewHoopLegacyBuild({ ...weakBuild(), weightLbs: 119 });
+    expect(lightWeight.issues.some((issue) => issue.code === 'weight-out-of-range')).toBe(true);
+    const heavyWeight = previewHoopLegacyBuild({ ...weakBuild(), weightLbs: 401 });
+    expect(heavyWeight.issues.some((issue) => issue.code === 'weight-out-of-range')).toBe(true);
 
     const wrongAge = previewHoopLegacyBuild({ ...weakBuild(), age: 17 });
     expect(wrongAge.issues.some((issue) => issue.code === 'age-out-of-range')).toBe(true);
   });
 
-  it('applies the physical speed cap to tall builds', () => {
-    const cap = hoopLegacyRatingCap('speed', 88);
-    const build: HoopLegacyBuildInput = {
-      ...weakBuild(),
-      positions: ['C'],
-      heightInches: 88,
-      weightLbs: 235,
-      ratings: { ...ratingsAt(40), speed: cap + 1 },
-    };
-    const preview = previewHoopLegacyBuild(build);
+  it('does not let an extreme frame dominate the same purchased ratings', () => {
+    const build = sevenFootGuardBuild();
+    const neutral = previewHoopLegacyBuild({ ...build, weightLbs: 218 });
+    const heavy = previewHoopLegacyBuild({ ...build, weightLbs: 300 });
 
-    expect(preview.issues.some((issue) => issue.code === 'rating-physical-cap')).toBe(true);
+    expect(neutral.valid).toBe(true);
+    expect(heavy.valid).toBe(true);
+    expect(heavy.effectiveRatings.speed).toBeLessThan(neutral.effectiveRatings.speed);
+    expect(heavy.effectiveRatings.strength).toBeGreaterThan(neutral.effectiveRatings.strength);
+    expect(heavy.overall).toBeLessThanOrEqual(neutral.overall);
   });
 
   it('computes a position-aware overall', () => {
@@ -166,6 +231,29 @@ describe('hoop legacy scouting estimates', () => {
     );
   });
 
+  it('uses the effective ratings for simulation, scouting, and draft readiness', () => {
+    const prospect = createHoopLegacyProspect({ build: sevenFootGuardBuild(), seed: SEED });
+    const report = scoutHoopLegacyProspect(prospect);
+
+    expect(report.overall).toBe(prospect.overall);
+    expect(report.heightInches).toBe(84);
+    expect(report.weightLbs).toBe(260);
+    expect(report.strengths.find((strength) => strength.code === 'athleticism')?.evidence).toEqual(
+      expect.arrayContaining([
+        { field: 'speed', value: prospect.player.ratings.speed },
+        { field: 'vertical', value: prospect.player.ratings.vertical },
+      ]),
+    );
+    expect(prospect.player.ratings.speed).toBe(81);
+    expect(prospect.player.ratings.strength).toBe(72);
+
+    const evaluation = evaluateHoopLegacyDraftProspect({
+      team: { franchiseId: 'franchise-test', roster: [] },
+      prospect,
+    });
+    expect(evaluation.readiness).toBe(prospect.overall);
+  });
+
   it('ranks a supplied draft class for a consensus draft range', () => {
     const prospect = createHoopLegacyProspect({
       build: hoopLegacyStandardPresetBuild(),
@@ -204,18 +292,46 @@ describe('hoop legacy scouting estimates', () => {
 });
 
 describe('hoop legacy generated prospects', () => {
-  it('generates a deterministic, legal seeded class', () => {
-    const first = generateHoopLegacyDraftClass({ seed: SEED, size: 8 });
-    const second = generateHoopLegacyDraftClass({ seed: SEED, size: 8 });
+  it('generates a deterministic, legal seeded class with controlled sizes', () => {
+    const first = generateHoopLegacyDraftClass({ seed: SEED, size: 30 });
+    const second = generateHoopLegacyDraftClass({ seed: SEED, size: 30 });
 
     expect(first).toEqual(second);
-    expect(first).toHaveLength(8);
-    expect(new Set(first.map((prospect) => prospect.prospectId)).size).toBe(8);
+    expect(first).toHaveLength(30);
+    expect(new Set(first.map((prospect) => prospect.prospectId)).size).toBe(30);
     for (const prospect of first) {
       expect(() => simulationPlayerSchema.parse(prospect.player)).not.toThrow();
       expect(prospect.player.positions.length).toBeGreaterThanOrEqual(1);
       expect(prospect.truePotentialOverall).toBeGreaterThanOrEqual(prospect.overall);
+      const position = prospect.player.positions[0] as Position;
+      const heightRange = HOOP_LEGACY_CREATION_RULES.heightInchesByPosition[position];
+      expect(prospect.player.heightInches).toBeGreaterThanOrEqual(heightRange[0]);
+      expect(prospect.player.heightInches).toBeLessThanOrEqual(heightRange[1]);
+      const weightRange = hoopLegacyWeightRange(prospect.player.heightInches ?? 76);
+      expect(prospect.player.weightLbs).toBeGreaterThanOrEqual(weightRange[0]);
+      expect(prospect.player.weightLbs).toBeLessThanOrEqual(weightRange[1]);
+      for (const key of REQUIRED_RATING_KEYS) {
+        expect(prospect.player.ratings[key]).toBeGreaterThanOrEqual(1);
+        expect(prospect.player.ratings[key]).toBeLessThanOrEqual(100);
+      }
+      expect(prospect.overall).toBe(
+        hoopLegacyOverallOf(prospect.player.ratings, prospect.player.positions),
+      );
+      expect(prospect.player.tendencies).toEqual(
+        deriveHoopLegacyTendencies(prospect.player.ratings, prospect.player.positions),
+      );
     }
+
+    const averageHeight = (positions: readonly Position[]): number => {
+      const prospects = first.filter((prospect) =>
+        positions.includes(prospect.player.positions[0] as Position),
+      );
+      return (
+        prospects.reduce((total, prospect) => total + (prospect.player.heightInches ?? 0), 0) /
+        Math.max(1, prospects.length)
+      );
+    };
+    expect(averageHeight(['C'])).toBeGreaterThan(averageHeight(['PG', 'SG']));
   });
 
   it('produces different seeded prospects for different universes', () => {

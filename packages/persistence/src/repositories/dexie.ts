@@ -101,6 +101,9 @@ import type {
   StoredHoopLegacyCommandRow,
   StoredHoopLegacyDraft,
   StoredHoopLegacyGameFact,
+  StoredHoopLegacyPlayoffGame,
+  StoredHoopLegacySeason,
+  StoredHoopLegacySeasonSummary,
   StoredHoopLegacyUniverse,
 } from '../schemas/hoop-legacy-record.ts';
 import { getParsedRecord, listCompletedHistory } from './support.ts';
@@ -204,9 +207,17 @@ export const HOOP_RUSH_DATABASE_STORES_V26: Record<string, string> = {
 };
 
 /** Version 27 adds bounded Hoop Legacy draft history records. */
-export const HOOP_RUSH_DATABASE_STORES: Record<string, string> = {
+export const HOOP_RUSH_DATABASE_STORES_V27: Record<string, string> = {
   ...HOOP_RUSH_DATABASE_STORES_V26,
   hoopLegacyDrafts: '[universeId+draftId], universeId',
+};
+
+/** Version 28 adds the Hoop Legacy season cursor, postseason, and recaps. */
+export const HOOP_RUSH_DATABASE_STORES: Record<string, string> = {
+  ...HOOP_RUSH_DATABASE_STORES_V27,
+  hoopLegacySeasons: 'universeId',
+  hoopLegacyPlayoffGames: '[universeId+gameId], universeId',
+  hoopLegacySeasonSummaries: '[universeId+seasonKey], universeId',
 };
 
 const GAME_MODE_SAVE_TABLES = [
@@ -344,6 +355,9 @@ export class HoopRushDatabase extends Dexie {
   hoopLegacyGameFacts!: Table<StoredHoopLegacyGameFact, [string, string]>;
   hoopLegacyCommands!: EntityTable<StoredHoopLegacyCommandRow, 'commandId'>;
   hoopLegacyDrafts!: Table<StoredHoopLegacyDraft, [string, string]>;
+  hoopLegacySeasons!: EntityTable<StoredHoopLegacySeason, 'universeId'>;
+  hoopLegacyPlayoffGames!: Table<StoredHoopLegacyPlayoffGame, [string, string]>;
+  hoopLegacySeasonSummaries!: Table<StoredHoopLegacySeasonSummary, [string, string]>;
   constructor(name = HOOP_RUSH_DATABASE_NAME) {
     super(name);
     // Versions below 15 are unsupported and reset. Version 15 keeps that reset
@@ -358,7 +372,8 @@ export class HoopRushDatabase extends Dexie {
       .stores(HOOP_RUSH_DATABASE_STORES_V25)
       .upgrade((transaction) => clearStores(transaction, GAME_MODE_SAVE_TABLES));
     this.version(26).stores(HOOP_RUSH_DATABASE_STORES_V26);
-    this.version(27).stores(HOOP_RUSH_DATABASE_STORES);
+    this.version(27).stores(HOOP_RUSH_DATABASE_STORES_V27);
+    this.version(28).stores(HOOP_RUSH_DATABASE_STORES);
   }
 }
 function individualPlayerLines(

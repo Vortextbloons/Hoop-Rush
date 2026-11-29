@@ -15,13 +15,11 @@ import {
   type ModernRosterFranchise,
   type PlayerId,
   type PortraitLibrary,
+  type PortraitId,
   type Position,
 } from '@hoop-rush/data-contracts';
-import {
-  HOOP_LEGACY_ERA_IDS,
-  hoopLegacyPortraitUrl,
-  type HoopLegacyEraId,
-} from './hoop-legacy-assets.js';
+import { HOOP_LEGACY_ERA_IDS, type HoopLegacyEraId } from './hoop-legacy-assets.js';
+import { portraitAssetUrl, portraitEntryFor } from '#lib/portraits/portrait-assets.js';
 import {
   hoopLegacyArchetypeLabel,
   hoopLegacyPositionLabel,
@@ -149,33 +147,22 @@ function characterInitials(displayName: string): string {
   );
 }
 
-function stableHash(text: string): number {
-  let hash = 2166136261;
-  for (let index = 0; index < text.length; index += 1) {
-    hash ^= text.charCodeAt(index);
-    hash = Math.imul(hash, 16777619);
-  }
-  return hash >>> 0;
-}
-
 export function hoopLegacyPortraitViewOf(
   library: PortraitLibrary | null,
   playerId: string,
   displayName: string,
+  portraitId?: PortraitId | null,
 ): HoopLegacyPortraitView {
   const initials = characterInitials(displayName);
-  if (library === null || library.portraits.length === 0) {
+  if (library === null) {
     return { src: null, alt: `Portrait of ${displayName}`, initials };
   }
-  const entry =
-    library.portraits[
-      stableHash(`hoop-legacy-portrait-v1\0${playerId}`) % library.portraits.length
-    ];
-  if (entry === undefined) {
+  const entry = portraitEntryFor(library, { playerId, portraitId: portraitId ?? null });
+  if (entry === null) {
     return { src: null, alt: `Portrait of ${displayName}`, initials };
   }
   return {
-    src: hoopLegacyPortraitUrl(entry.portrait),
+    src: portraitAssetUrl(entry.portrait),
     alt: `Portrait of ${displayName}`,
     initials,
   };
@@ -357,6 +344,7 @@ function careerSummaryOf(input: {
       input.portraitLibrary,
       career.controlledPlayerId,
       displayName,
+      prospect?.portraitId ?? null,
     ),
   };
 }
@@ -378,6 +366,10 @@ export function hoopLegacyUniverseViewOf(
   };
 }
 
+function formattedCount(value: number): string {
+  return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
 export function hoopLegacyFixtureViewOf(
   universe: HoopLegacyUniverse,
   fixture: HoopLegacyScheduledFixture,
@@ -385,7 +377,7 @@ export function hoopLegacyFixtureViewOf(
 ): HoopLegacyFixtureView {
   return {
     id: fixture.fixtureId,
-    label: `Game ${String(fixture.scheduleOrder + 1)} of ${String(HOOP_LEGACY_SEASON_FIXTURE_COUNT)}`,
+    label: `League game ${String(fixture.scheduleOrder + 1)} of ${formattedCount(HOOP_LEGACY_SEASON_FIXTURE_COUNT)}`,
     home: teamViewOf(universe, fixture.homeFranchiseId, manifest),
     away: teamViewOf(universe, fixture.awayFranchiseId, manifest),
   };
@@ -427,7 +419,12 @@ export function hoopLegacyDraftViewOf(input: {
       .map((position) => POSITION_LABEL[position])
       .join(' / '),
     archetypeLabel: hoopLegacyArchetypeLabel(prospect.archetype),
-    portrait: hoopLegacyPortraitViewOf(portraitLibrary, career.controlledPlayerId, displayName),
+    portrait: hoopLegacyPortraitViewOf(
+      portraitLibrary,
+      career.controlledPlayerId,
+      displayName,
+      prospect.portraitId ?? null,
+    ),
   };
   const outcome = draftOutcomeOf({ universe, draft, manifest });
   const offers: HoopLegacyDraftOfferView[] = (careerSnapshot.pendingSigning?.offers ?? []).map(

@@ -81,7 +81,7 @@
         return {
           title: 'Your career is live',
           description:
-            'The league is scheduled. Simulate the next game to set the first result and keep the career moving.',
+            'The league calendar is scheduled. Simulate the next league game to set the first result and keep the career moving.',
         };
       case 'simulating':
         return {
@@ -236,7 +236,7 @@
     aria-label={score === null ? 'Scheduled fixture' : 'Saved result'}
   >
     <div class="hl-fixture-head">
-      <p class="hl-kicker">{score === null ? 'Next fixture' : 'Latest result'}</p>
+      <p class="hl-kicker">{score === null ? 'Next league fixture' : 'Latest league result'}</p>
       <p class="hl-fixture-label">{view.label}</p>
     </div>
 

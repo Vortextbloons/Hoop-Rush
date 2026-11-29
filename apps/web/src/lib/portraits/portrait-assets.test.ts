@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
+import { portraitIdForPlayer, portraitLibrarySchema } from '@hoop-rush/data-contracts';
 import {
   PORTRAIT_LIBRARY_VERSION,
   clearPortraitLibraryCache,
   getPortraitLibrary,
   portraitAssetUrl,
+  portraitEntryFor,
   portraitManifestUrl,
   resolvePortraitAssets,
 } from './portrait-assets.js';
@@ -73,4 +75,45 @@ describe('portrait asset resolution', () => {
       globalThis.fetch = originalFetch;
     }
   });
+
+  it('uses the recorded portrait assignment when the library carries it', async () => {
+    const library = await loadManifest();
+    const entry = portraitEntryFor(library, {
+      playerId: 'p-hl-anything',
+      portraitId: 'portrait_000007',
+    });
+    expect(entry?.id).toBe('portrait_000007');
+  });
+
+  it('folds an unassigned slot into a partial library so a face still renders', () => {
+    const library = portraitLibrarySchema.parse({
+      ...MANIFEST,
+      count: 3,
+      portraits: [
+        ENTRY,
+        { ...ENTRY, id: 'portrait_000008', portrait: 'portraits/0000/p8.webp' },
+        { ...ENTRY, id: 'portrait_000009', portrait: 'portraits/0000/p9.webp' },
+      ],
+    });
+    const playerId = 'p-hl-0123456789abcdef';
+    expect(portraitIdForPlayer(playerId)).not.toBe('portrait_000007');
+    const entry = portraitEntryFor(library, { playerId });
+    expect(entry).not.toBeNull();
+    expect(library.portraits.some((candidate) => candidate.id === entry?.id)).toBe(true);
+    // The same player always resolves to the same face.
+    expect(portraitEntryFor(library, { playerId })?.id).toBe(entry?.id);
+  });
 });
+
+async function loadManifest(): Promise<Awaited<ReturnType<typeof getPortraitLibrary>>> {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (() =>
+    Promise.resolve(
+      new Response(JSON.stringify(MANIFEST), { status: 200 }),
+    )) as unknown as typeof fetch;
+  try {
+    return await getPortraitLibrary();
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+}

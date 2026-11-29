@@ -136,7 +136,7 @@ describe('HoopLegacyFoundationView', () => {
     });
 
     expect(body).toContain('Result saved');
-    expect(body).toContain('Latest result');
+    expect(body).toContain('Latest league result');
     expect(body).toContain('Final');
     expect(body).toContain('112');
     expect(body).toContain('108');

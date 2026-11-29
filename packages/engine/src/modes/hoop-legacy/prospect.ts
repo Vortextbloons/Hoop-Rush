@@ -18,7 +18,13 @@ import { clamp, compareStrings } from '../../domain/math.ts';
 import { createRng, fnv1a32, hex32, type Rng } from '../../sim/rng.ts';
 
 /** Canonical engine-seeded prospect generation and builder ownership. */
-export const HOOP_LEGACY_CREATION_RULES_VERSION = 'hoop-legacy-creation-v1';
+export const HOOP_LEGACY_CREATION_RULES_VERSION = 'hoop-legacy-creation-v2';
+
+/** Frame reference used only to translate body choices into physical trade-offs. */
+const PHYSICAL_REFERENCE_HEIGHT_INCHES = 76;
+const PHYSICAL_REFERENCE_LBS_PER_INCH = 2.6;
+/** Maximum effective-rating change from body choices, per physical rating. */
+const PHYSICAL_TRADEOFF_LIMIT = 8;
 
 export type HoopLegacyRatingKey = keyof SimulationRatings;
 export type HoopLegacyTendencyKey = keyof SimulationTendencies;
@@ -39,10 +45,13 @@ export interface HoopLegacyCreationRules {
   readonly ratingMinimum: number;
   readonly ratingMaximum: number;
   readonly ageRange: readonly [number, number];
-  /** Height window each primary or secondary position can legally use. */
+  /** Broad legal height window for any position. */
+  readonly heightInchesAbsolute: readonly [number, number];
+  /** Typical height window by position; scouting guidance, never a blocker. */
   readonly heightInchesByPosition: Readonly<Record<Position, readonly [number, number]>>;
-  /** Weight window derived from height, in pounds per inch. */
+  /** Typical weight window by height, in pounds per inch; advisory only. */
   readonly weightLbsPerInch: readonly [number, number];
+  /** Broad legal weight window for any height. */
   readonly weightLbsAbsolute: readonly [number, number];
   readonly costSteps: readonly HoopLegacyCreationCostStep[];
 }
@@ -54,6 +63,7 @@ export const HOOP_LEGACY_CREATION_RULES: HoopLegacyCreationRules = Object.freeze
   ratingMinimum: 25,
   ratingMaximum: 90,
   ageRange: [18, 23] as const,
+  heightInchesAbsolute: [70, 90] as const,
   heightInchesByPosition: {
     PG: [70, 78] as const,
     SG: [72, 81] as const,
@@ -92,12 +102,10 @@ export type HoopLegacyBuildIssueCode =
   | 'position-count'
   | 'position-unknown'
   | 'position-duplicate'
-  | 'height-ineligible'
+  | 'height-out-of-range'
   | 'weight-out-of-range'
-  | 'weight-height-ineligible'
   | 'rating-not-integer'
   | 'rating-out-of-range'
-  | 'rating-physical-cap'
   | 'tendency-out-of-range'
   | 'budget-exceeded';
 
@@ -108,6 +116,39 @@ export interface HoopLegacyBuildIssue {
   readonly message: string;
 }
 
+export interface HoopLegacyBuildAbsoluteBounds {
+  readonly heightInches: readonly [number, number];
+  readonly weightLbs: readonly [number, number];
+}
+
+export interface HoopLegacyPhysicalFrame {
+  readonly referenceHeightInches: number;
+  readonly referenceWeightLbs: number;
+  readonly heightOffsetInches: number;
+  readonly weightOffsetLbs: number;
+}
+
+export type HoopLegacyPhysicalRatingKey = 'speed' | 'strength' | 'vertical';
+
+export interface HoopLegacyPhysicalTradeoff {
+  readonly rating: HoopLegacyPhysicalRatingKey;
+  /** The rating the player bought with creation points. */
+  readonly purchased: number;
+  /** The rating the simulation, scouting, and draft actually use. */
+  readonly effective: number;
+  /** `effective - purchased`; never larger than the bounded trade-off limit. */
+  readonly delta: number;
+  readonly reason: string;
+}
+
+export type HoopLegacyBuildAdvisoryCode = 'atypical-height' | 'atypical-weight';
+
+export interface HoopLegacyBuildAdvisory {
+  readonly code: HoopLegacyBuildAdvisoryCode;
+  readonly field: 'heightInches' | 'weightLbs';
+  readonly message: string;
+}
+
 export interface HoopLegacyBuildPreview {
   readonly valid: boolean;
   readonly issues: readonly HoopLegacyBuildIssue[];
@@ -115,12 +156,32 @@ export interface HoopLegacyBuildPreview {
   readonly spent: number;
   /** Budget left; negative values are possible only on an invalid preview. */
   readonly remaining: number;
+  /** Effective overall after body trade-offs, matching the created player. */
   readonly overall: number;
   readonly archetype: Archetype;
   readonly positions: readonly Position[];
   readonly ratingsCost: Readonly<Record<HoopLegacyRatingKey, number>>;
+  /** Global cap per rating; body choices no longer cap a rating. */
   readonly ratingsCap: Readonly<Record<HoopLegacyRatingKey, number>>;
+  /** The broad legal body bounds the builder should expose. */
+  readonly absoluteBounds: HoopLegacyBuildAbsoluteBounds;
+  /** Typical height window for the primary position; advisory only. */
+  readonly advisoryHeightRange: readonly [number, number];
+  /** Typical weight window for this height; advisory only. */
+  readonly advisoryWeightRange: readonly [number, number];
+  /** Kept as a compatibility alias for the advisory weight window. */
   readonly weightRange: readonly [number, number];
+  /** Ratings exactly as purchased, before body trade-offs. */
+  readonly purchasedRatings: SimulationRatings;
+  /** Ratings the created prospect, scouting, and draft use. */
+  readonly effectiveRatings: SimulationRatings;
+  /** Exact effective-minus-purchased delta for every rating; zero when unaffected. */
+  readonly ratingDeltas: Readonly<Record<HoopLegacyRatingKey, number>>;
+  readonly physicalFrame: HoopLegacyPhysicalFrame;
+  /** Nonzero body trade-offs with a plain-basketball explanation. */
+  readonly physicalTradeoffs: readonly HoopLegacyPhysicalTradeoff[];
+  /** Non-blocking size guidance; confirmation depends on `issues` only. */
+  readonly advisories: readonly HoopLegacyBuildAdvisory[];
   readonly tendencies: SimulationTendencies;
 }
 
@@ -305,23 +366,129 @@ export function hoopLegacyRatingPointCost(currentValue: number): number {
   return costPerPoint(next);
 }
 
-/** Physical height cap on speed and vertical; all other ratings use the global cap. */
-export function hoopLegacyRatingCap(rating: HoopLegacyRatingKey, heightInches: number): number {
-  const rules = HOOP_LEGACY_CREATION_RULES;
-  if (rating === 'speed') {
-    return roundClamp(92 - Math.max(0, heightInches - 78) * 2, 60, rules.ratingMaximum);
-  }
-  if (rating === 'vertical') {
-    return roundClamp(94 - Math.max(0, heightInches - 80) * 2, 60, rules.ratingMaximum);
-  }
-  return rules.ratingMaximum;
+/**
+ * Every rating shares the global cap. The height parameter is retained for
+ * callers written against the old physical cap, but it no longer changes the
+ * result: body choices are expressed as effective-rating trade-offs instead.
+ */
+export function hoopLegacyRatingCap(_rating: HoopLegacyRatingKey, _heightInches?: number): number {
+  return HOOP_LEGACY_CREATION_RULES.ratingMaximum;
 }
 
+/**
+ * Typical weight range for a height. This is scouting guidance and generated
+ * prospect distribution control, not a creation rule that can block a build.
+ */
 export function hoopLegacyWeightRange(heightInches: number): readonly [number, number] {
   const rules = HOOP_LEGACY_CREATION_RULES;
   const lower = Math.round(heightInches * rules.weightLbsPerInch[0]);
   const upper = Math.round(heightInches * rules.weightLbsPerInch[1]);
   return [Math.max(rules.weightLbsAbsolute[0], lower), Math.min(rules.weightLbsAbsolute[1], upper)];
+}
+
+interface PhysicalRatingDelta {
+  readonly rating: HoopLegacyPhysicalRatingKey;
+  readonly delta: number;
+}
+
+interface HoopLegacyPhysicalProfile {
+  readonly frame: HoopLegacyPhysicalFrame;
+  readonly deltas: Readonly<Record<HoopLegacyRatingKey, number>>;
+  readonly tradeoffs: readonly {
+    readonly rating: HoopLegacyPhysicalRatingKey;
+    readonly delta: number;
+  }[];
+}
+
+function physicalTradeoffReason(
+  rating: HoopLegacyPhysicalRatingKey,
+  delta: number,
+  frame: HoopLegacyPhysicalFrame,
+): string {
+  const factors: string[] = [];
+  if (rating === 'strength' || rating === 'speed') {
+    if (frame.heightOffsetInches > 0) {
+      factors.push(`${String(frame.heightOffsetInches)} in of length`);
+    } else if (frame.heightOffsetInches < 0) {
+      factors.push(`${String(-frame.heightOffsetInches)} in of shorter frame`);
+    }
+  }
+  if (frame.weightOffsetLbs > 0) {
+    factors.push(`${String(frame.weightOffsetLbs)} lb over the frame reference`);
+  } else if (frame.weightOffsetLbs < 0) {
+    factors.push(`${String(-frame.weightOffsetLbs)} lb under the frame reference`);
+  }
+  const verb = delta > 0 ? 'adds' : 'costs';
+  return `${factors.join(' and ')} ${verb} ${String(Math.abs(delta))} ${rating}.`;
+}
+
+/**
+ * Concrete body trade-offs. A tall or heavy frame keeps its legal ratings but
+ * gains contact strength and interior leverage while giving up quickness or
+ * lift. Lighter and shorter frames return less than the strength they give up,
+ * so an extreme body cannot dominate the rating sheet for free.
+ */
+function hoopLegacyPhysicalProfile(
+  heightInches: number,
+  weightLbs: number,
+): HoopLegacyPhysicalProfile {
+  const referenceWeightLbs = Math.round(heightInches * PHYSICAL_REFERENCE_LBS_PER_INCH);
+  const frame: HoopLegacyPhysicalFrame = {
+    referenceHeightInches: PHYSICAL_REFERENCE_HEIGHT_INCHES,
+    referenceWeightLbs,
+    heightOffsetInches: heightInches - PHYSICAL_REFERENCE_HEIGHT_INCHES,
+    weightOffsetLbs: weightLbs - referenceWeightLbs,
+  };
+  const contributions: PhysicalRatingDelta[] = [];
+  const length = roundClamp(frame.heightOffsetInches * 0.45, -6, 6);
+  if (length !== 0) {
+    contributions.push({ rating: 'strength', delta: length });
+    contributions.push({ rating: 'speed', delta: -length });
+  }
+  if (frame.weightOffsetLbs >= 0) {
+    const mass = roundClamp(frame.weightOffsetLbs / 12, 0, 6);
+    const pace = roundClamp(frame.weightOffsetLbs / 15, 0, 6);
+    if (mass !== 0) {
+      contributions.push({ rating: 'strength', delta: mass });
+      contributions.push({ rating: 'vertical', delta: -mass });
+    }
+    if (pace !== 0) contributions.push({ rating: 'speed', delta: -pace });
+  } else {
+    const loss = roundClamp(-frame.weightOffsetLbs / 14, 0, 6);
+    if (loss !== 0) {
+      contributions.push({ rating: 'strength', delta: -loss });
+      const gain = Math.floor(loss / 3);
+      if (gain !== 0) {
+        contributions.push({ rating: 'speed', delta: gain });
+        contributions.push({ rating: 'vertical', delta: gain });
+      }
+    }
+  }
+
+  const totals = { speed: 0, strength: 0, vertical: 0 };
+  for (const contribution of contributions) {
+    totals[contribution.rating] += contribution.delta;
+  }
+  const deltas = {} as Record<HoopLegacyRatingKey, number>;
+  for (const key of REQUIRED_RATING_KEYS) deltas[key] = 0;
+  const tradeoffs: Array<{ rating: HoopLegacyPhysicalRatingKey; delta: number }> = [];
+  for (const rating of ['strength', 'speed', 'vertical'] as const) {
+    const delta = clamp(totals[rating], -PHYSICAL_TRADEOFF_LIMIT, PHYSICAL_TRADEOFF_LIMIT);
+    deltas[rating] = delta;
+    if (delta !== 0) tradeoffs.push({ rating, delta });
+  }
+  return { frame, deltas, tradeoffs };
+}
+
+function effectiveRatingsOf(
+  purchased: SimulationRatings,
+  deltas: Readonly<Record<HoopLegacyRatingKey, number>>,
+): SimulationRatings {
+  const effective = {} as SimulationRatings;
+  for (const key of REQUIRED_RATING_KEYS) {
+    effective[key] = Math.round(clamp(purchased[key] + deltas[key], 1, 100));
+  }
+  return effective;
 }
 
 /** Plays one or two positions, deduplicated and sorted for the canonical shape. */
@@ -491,43 +658,31 @@ export function previewHoopLegacyBuild(input: HoopLegacyBuildInput): HoopLegacyB
     });
   }
 
-  let heightEligible = Number.isInteger(height);
-  if (heightEligible) {
-    for (const position of normalizedPositions) {
-      const range = rules.heightInchesByPosition[position];
-      if (height < range[0] || height > range[1]) {
-        heightEligible = false;
-        issues.push({
-          code: 'height-ineligible',
-          field: 'heightInches',
-          message: `${position} height must be between ${String(range[0])} and ${String(range[1])} inches.`,
-        });
-      }
-    }
-  } else {
+  if (!Number.isInteger(height)) {
     issues.push({
-      code: 'height-ineligible',
+      code: 'height-out-of-range',
       field: 'heightInches',
       message: 'Height must be a whole number of inches.',
     });
+  } else if (height < rules.heightInchesAbsolute[0] || height > rules.heightInchesAbsolute[1]) {
+    issues.push({
+      code: 'height-out-of-range',
+      field: 'heightInches',
+      message: `Height must be between ${String(rules.heightInchesAbsolute[0])} and ${String(rules.heightInchesAbsolute[1])} inches.`,
+    });
   }
 
-  const weightRange = hoopLegacyWeightRange(Number.isFinite(height) ? height : 76);
-  if (
-    !Number.isInteger(weight) ||
-    weight < rules.weightLbsAbsolute[0] ||
-    weight > rules.weightLbsAbsolute[1]
-  ) {
+  if (!Number.isInteger(weight)) {
     issues.push({
       code: 'weight-out-of-range',
       field: 'weightLbs',
-      message: `Weight must be a whole number from ${String(rules.weightLbsAbsolute[0])} to ${String(rules.weightLbsAbsolute[1])} pounds.`,
+      message: 'Weight must be a whole number of pounds.',
     });
-  } else if (weight < weightRange[0] || weight > weightRange[1]) {
+  } else if (weight < rules.weightLbsAbsolute[0] || weight > rules.weightLbsAbsolute[1]) {
     issues.push({
-      code: 'weight-height-ineligible',
+      code: 'weight-out-of-range',
       field: 'weightLbs',
-      message: `At ${String(height)} inches, weight must be between ${String(weightRange[0])} and ${String(weightRange[1])} pounds.`,
+      message: `Weight must be between ${String(rules.weightLbsAbsolute[0])} and ${String(rules.weightLbsAbsolute[1])} pounds.`,
     });
   }
 
@@ -536,9 +691,8 @@ export function previewHoopLegacyBuild(input: HoopLegacyBuildInput): HoopLegacyB
   let spent = 0;
   for (const key of REQUIRED_RATING_KEYS) {
     const value = input.ratings[key];
-    const cap = hoopLegacyRatingCap(key, Number.isFinite(height) ? height : 76);
     ratingsCost[key] = hoopLegacyRatingCost(value);
-    ratingsCap[key] = cap;
+    ratingsCap[key] = hoopLegacyRatingCap(key);
     spent += ratingsCost[key];
     if (!Number.isInteger(value)) {
       issues.push({
@@ -552,12 +706,6 @@ export function previewHoopLegacyBuild(input: HoopLegacyBuildInput): HoopLegacyB
         field: `ratings.${key}`,
         message: `Ratings must be between ${String(rules.ratingMinimum)} and ${String(rules.ratingMaximum)}.`,
       });
-    } else if (value > cap) {
-      issues.push({
-        code: 'rating-physical-cap',
-        field: `ratings.${key}`,
-        message: `${key} is capped at ${String(cap)} for this height.`,
-      });
     }
   }
   if (spent > rules.budget) {
@@ -568,8 +716,62 @@ export function previewHoopLegacyBuild(input: HoopLegacyBuildInput): HoopLegacyB
     });
   }
 
+  const modelHeight = Math.round(
+    clamp(
+      Number.isFinite(height) ? height : PHYSICAL_REFERENCE_HEIGHT_INCHES,
+      rules.heightInchesAbsolute[0],
+      rules.heightInchesAbsolute[1],
+    ),
+  );
+  const modelWeight = Math.round(
+    clamp(
+      Number.isFinite(weight) ? weight : 200,
+      rules.weightLbsAbsolute[0],
+      rules.weightLbsAbsolute[1],
+    ),
+  );
+  const physical = hoopLegacyPhysicalProfile(modelHeight, modelWeight);
+  const purchasedRatings = { ...input.ratings };
+  const effectiveRatings = effectiveRatingsOf(purchasedRatings, physical.deltas);
+  const physicalTradeoffs: HoopLegacyPhysicalTradeoff[] = physical.tradeoffs.map((tradeoff) => ({
+    rating: tradeoff.rating,
+    purchased: purchasedRatings[tradeoff.rating],
+    effective: effectiveRatings[tradeoff.rating],
+    delta: physical.deltas[tradeoff.rating],
+    reason: physicalTradeoffReason(
+      tradeoff.rating,
+      physical.deltas[tradeoff.rating],
+      physical.frame,
+    ),
+  }));
+
+  const primaryPosition = normalizedPositions[0] ?? 'SF';
+  const advisoryHeightRange = rules.heightInchesByPosition[primaryPosition];
+  const advisoryWeightRange = hoopLegacyWeightRange(modelHeight);
+  const advisories: HoopLegacyBuildAdvisory[] = [];
+  if (
+    Number.isInteger(height) &&
+    (height < advisoryHeightRange[0] || height > advisoryHeightRange[1])
+  ) {
+    advisories.push({
+      code: 'atypical-height',
+      field: 'heightInches',
+      message: `${primaryPosition} typically plays ${String(advisoryHeightRange[0])}–${String(advisoryHeightRange[1])} in. ${String(height)} in is allowed; the body trade-off is already reflected in the effective ratings.`,
+    });
+  }
+  if (
+    Number.isInteger(weight) &&
+    (weight < advisoryWeightRange[0] || weight > advisoryWeightRange[1])
+  ) {
+    advisories.push({
+      code: 'atypical-weight',
+      field: 'weightLbs',
+      message: `${String(modelHeight)} in typically carries ${String(advisoryWeightRange[0])}–${String(advisoryWeightRange[1])} lb. ${String(weight)} lb is allowed; the body trade-off is already reflected in the effective ratings.`,
+    });
+  }
+
   const tendencies = deriveHoopLegacyTendencies(
-    input.ratings,
+    effectiveRatings,
     playablePositions,
     input.tendencies ?? {},
   );
@@ -586,11 +788,11 @@ export function previewHoopLegacyBuild(input: HoopLegacyBuildInput): HoopLegacyB
   }
 
   const player = previewPlayer(
-    input.ratings,
+    effectiveRatings,
     tendencies,
     normalizedPositions,
-    Number.isFinite(height) ? height : 76,
-    Number.isFinite(weight) ? weight : 200,
+    modelHeight,
+    modelWeight,
   );
   return {
     valid: issues.length === 0,
@@ -598,12 +800,24 @@ export function previewHoopLegacyBuild(input: HoopLegacyBuildInput): HoopLegacyB
     budget: rules.budget,
     spent,
     remaining: rules.budget - spent,
-    overall: hoopLegacyOverallOf(input.ratings, normalizedPositions),
+    overall: hoopLegacyOverallOf(effectiveRatings, normalizedPositions),
     archetype: classifyArchetype(player),
     positions: normalizedPositions,
     ratingsCost,
     ratingsCap,
-    weightRange,
+    absoluteBounds: {
+      heightInches: rules.heightInchesAbsolute,
+      weightLbs: rules.weightLbsAbsolute,
+    },
+    advisoryHeightRange,
+    advisoryWeightRange,
+    weightRange: advisoryWeightRange,
+    purchasedRatings,
+    effectiveRatings,
+    ratingDeltas: physical.deltas,
+    physicalFrame: physical.frame,
+    physicalTradeoffs,
+    advisories,
     tendencies,
   };
 }
@@ -657,6 +871,7 @@ function assembleProspect(input: {
   readonly seed: Seed;
   readonly playerId: PlayerId;
   readonly overall: number;
+  readonly effectiveRatings: SimulationRatings;
   readonly tendencies: SimulationTendencies;
 }): HoopLegacyProspect {
   const player = simulationPlayerSchema.parse({
@@ -665,7 +880,7 @@ function assembleProspect(input: {
     positions: normalizeHoopLegacyPositions(input.build.positions),
     heightInches: input.build.heightInches,
     weightLbs: input.build.weightLbs,
-    ratings: input.build.ratings,
+    ratings: input.effectiveRatings,
     tendencies: input.tendencies,
   });
   const scoutRng = createRng(prospectSeed(input.seed, fnv1a32(String(input.playerId))));
@@ -677,7 +892,7 @@ function assembleProspect(input: {
     truePotentialOverall: truePotentialOverall(
       input.overall,
       input.build.age,
-      input.build.ratings,
+      input.effectiveRatings,
       scoutRng,
     ),
     archetype: classifyArchetype(player),
@@ -704,6 +919,7 @@ export function createHoopLegacyProspect(input: {
     seed: input.seed,
     playerId,
     overall: preview.overall,
+    effectiveRatings: preview.effectiveRatings,
     tendencies: preview.tendencies,
   });
 }
@@ -974,23 +1190,25 @@ export function generateHoopLegacyProspect(input: {
     `${HOOP_LEGACY_CREATION_RULES_VERSION}:${input.seed}:generated:${String(input.ordinal)}`,
   );
   const { build } = generatedProspectBuild(rng);
-  const tendencies = deriveHoopLegacyTendencies(build.ratings, build.positions);
+  const physical = hoopLegacyPhysicalProfile(build.heightInches, build.weightLbs);
+  const effectiveRatings = effectiveRatingsOf(build.ratings, physical.deltas);
+  const tendencies = deriveHoopLegacyTendencies(effectiveRatings, build.positions);
   const player = simulationPlayerSchema.parse({
     playerId,
     displayName: build.displayName,
     positions: normalizeHoopLegacyPositions(build.positions),
     heightInches: build.heightInches,
     weightLbs: build.weightLbs,
-    ratings: build.ratings,
+    ratings: effectiveRatings,
     tendencies,
   });
-  const overall = hoopLegacyOverallOf(build.ratings, build.positions);
+  const overall = hoopLegacyOverallOf(effectiveRatings, build.positions);
   return {
     prospectId: playerId,
     player,
     age: build.age,
     overall,
-    truePotentialOverall: truePotentialOverall(overall, build.age, build.ratings, rng),
+    truePotentialOverall: truePotentialOverall(overall, build.age, effectiveRatings, rng),
     archetype: classifyArchetype(player),
     seed: input.seed,
     portraitId: portraitIdForPlayer(playerId),

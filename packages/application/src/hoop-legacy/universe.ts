@@ -18,7 +18,7 @@ import {
   validateHoopLegacyLeagueSchedule,
 } from '@hoop-rush/engine';
 import { z } from 'zod';
-import { hoopLegacyLeagueFieldOf, requireHoopLegacyModernProfile } from './game.ts';
+import { hoopLegacyLeagueFieldOf, requireHoopLegacyEraProfile } from './game.ts';
 import type { HoopLegacyRepositoryDependencies } from './ports.ts';
 
 const createHoopLegacyUniverseSchema = z
@@ -82,6 +82,14 @@ async function snapshotOf(
   universe: HoopLegacyUniverse,
   dependencies: HoopLegacyRepositoryDependencies,
 ): Promise<HoopLegacyUniverseSnapshot> {
+  requireHoopLegacyEraProfile(
+    {
+      seasonKey: universe.seasonKey,
+      rosterSeasonKey: universe.pinnedRoster.source.seasonKey,
+      startingEraId: universe.pinnedRoster.source.startingEraId,
+    },
+    universe.pinnedProfile,
+  );
   const nextFixture = hoopLegacyNextFixture(universe);
   let latestFacts: HoopLegacyGameFacts | null = null;
   if (universe.nextFixtureIndex > 0) {
@@ -113,8 +121,12 @@ export async function createHoopLegacyUniverse(
 ): Promise<HoopLegacyUniverseSnapshot> {
   const parsed = createHoopLegacyUniverseSchema.parse(input);
   const roster = parsed.roster;
-  const profile = requireHoopLegacyModernProfile(
-    { seasonKey: roster.source.seasonKey },
+  const profile = requireHoopLegacyEraProfile(
+    {
+      seasonKey: roster.source.seasonKey,
+      rosterSeasonKey: roster.source.seasonKey,
+      startingEraId: roster.source.startingEraId,
+    },
     parsed.profile,
   );
   const universe = hoopLegacyUniverseSchema.parse({
