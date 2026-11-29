@@ -358,7 +358,9 @@
       <span>{result.fixture.home.abbreviation}</span>
     </div>
     <p class="hl-last-result-outcome">{result.outcomeLabel}</p>
-    <p class="hl-last-result-applied">{result.appliedLabel}</p>
+    {#if result.appliedLabel}
+      <p class="hl-last-result-applied">{result.appliedLabel}</p>
+    {/if}
     {#if result.injuryLabel}
       <p class="hl-last-result-injury">{result.injuryLabel}</p>
     {/if}

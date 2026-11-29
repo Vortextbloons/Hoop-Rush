@@ -185,6 +185,11 @@ test('drafts a rookie, reaches a decision, resolves it, and reloads the durable 
     expect(career.universe.career?.displayName).toBe('Drafted Rookie');
     expect(career.season.stage).toBe('regular-season');
 
+    const freshReopen = createController(repository).controller;
+    await freshReopen.load();
+    expect(requireCareer(freshReopen.view).season.lastResult).toBeNull();
+    freshReopen.dispose();
+
     await controller.simulateCareer();
     const withDecision = requireCareer(controller.view);
     expect(withDecision.season.decision).not.toBeNull();
@@ -211,6 +216,23 @@ test('drafts a rookie, reaches a decision, resolves it, and reloads the durable 
     const saved = await repository.open(UNIVERSE_ID);
     expect(saved?.nextFixtureIndex).toBeGreaterThan(0);
     expect(await db.hoopLegacyGameFacts.count()).toBe(saved?.nextFixtureIndex ?? -1);
+
+    // A hard reload rebuilds the last result from the saved facts, not transients.
+    const committed = resolved.season.lastResult;
+    if (committed === null) throw new Error('Expected the committed last result');
+    const committedReopen = createController(repository).controller;
+    await committedReopen.load();
+    const committedView = requireCareer(committedReopen.view);
+    expect(committedView.season.decision).toBeNull();
+    const restored = committedView.season.lastResult;
+    if (restored === null) throw new Error('Expected the reloaded last result');
+    expect(restored.fixture.id).toBe(committed.fixture.id);
+    expect(restored.score).toEqual(committed.score);
+    expect(restored.appliedLabel).toBeNull();
+    expect(committedView.season.progress.controlledGamesPlayed).toBe(
+      resolved.season.progress.controlledGamesPlayed,
+    );
+    committedReopen.dispose();
     reloaded.dispose();
     controller.dispose();
   } finally {

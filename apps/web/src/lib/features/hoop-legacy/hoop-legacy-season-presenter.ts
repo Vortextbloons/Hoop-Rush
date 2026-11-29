@@ -105,7 +105,7 @@ export interface HoopLegacyChoiceOutcomeState {
   readonly homePoints: number;
   readonly awayPoints: number;
   readonly overtimePeriods: number;
-  readonly applied: HoopLegacyAppliedApproach;
+  readonly applied: HoopLegacyAppliedApproach | null;
   readonly outcome: 'played' | 'forfeit';
   readonly forfeitFranchiseIds: readonly string[];
   readonly injuries: readonly {
@@ -396,7 +396,7 @@ function lastChoiceViewOf(
           : last.overtimePeriods === 1
             ? 'Final / OT'
             : `Final / ${String(last.overtimePeriods)}OT`,
-    appliedLabel: appliedLabelOf(last.applied, input.universe),
+    appliedLabel: last.applied === null ? null : appliedLabelOf(last.applied, input.universe),
     outcomeLabel:
       forfeit !== null
         ? `${forfeit} forfeited 2–0 with fewer than five available players.`
@@ -678,16 +678,17 @@ function newsOf(
     });
   }
   if (lastResult !== null) {
+    const applied = lastResult.appliedLabel === null ? '' : ` ${lastResult.appliedLabel}`;
     items.push({
       id: 'last-result',
       tone: 'info',
       title: `${lastResult.fixture.away.label} at ${lastResult.fixture.home.label}`,
       body:
         lastResult.outcome === 'forfeit'
-          ? `${lastResult.outcomeLabel} ${lastResult.appliedLabel}`
+          ? `${lastResult.outcomeLabel}${applied}`
           : `${lastResult.finalLabel}: ${String(lastResult.score.away)}–${String(
               lastResult.score.home,
-            )}. ${lastResult.appliedLabel}`,
+            )}.${applied}`,
     });
   }
   if (summary !== null) {

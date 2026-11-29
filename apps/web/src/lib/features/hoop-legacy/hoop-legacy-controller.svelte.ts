@@ -48,6 +48,7 @@ import {
   type CommandId,
   type EraSimulationProfile,
   type FullCourtHealthProfileSet,
+  type HoopLegacyAppliedApproach,
   type HoopLegacyApproachChoice,
   type HoopLegacyCareerContractChoice,
   type HoopLegacyCareerSetupSelection,
@@ -162,6 +163,51 @@ interface HoopLegacyUiError {
 }
 
 type ChoiceMode = 'simulate' | 'watch';
+
+/**
+ * One committed result in the shape the season view renders. Regular-season
+ * facts do not store the resolved approach, so a result rebuilt from a save
+ * keeps its score and outcome and omits the approach line.
+ */
+function hoopLegacyChoiceOutcomeOfFacts(
+  facts: HoopLegacyGameFacts | HoopLegacyPlayoffGameFacts,
+  applied: HoopLegacyAppliedApproach | null,
+): HoopLegacyChoiceOutcomeState {
+  const result = {
+    homeFranchiseId: facts.homeFranchiseId,
+    awayFranchiseId: facts.awayFranchiseId,
+    homePoints: facts.homePoints,
+    awayPoints: facts.awayPoints,
+    overtimePeriods: facts.overtimePeriods,
+    applied,
+    outcome: facts.outcome,
+    forfeitFranchiseIds: facts.forfeitFranchiseIds,
+    injuries: facts.injuries.map((injury) => ({
+      playerId: injury.playerId,
+      gamesMissed: injury.gamesMissed,
+    })),
+  };
+  if ('gameId' in facts) {
+    return {
+      ...result,
+      phase: 'postseason',
+      fixtureId: facts.gameId,
+      scheduleOrder: null,
+      round: facts.round,
+      seriesSlot: facts.seriesSlot,
+      gameOrdinal: facts.gameOrdinal,
+    };
+  }
+  return {
+    ...result,
+    phase: 'regular-season',
+    fixtureId: facts.fixtureId,
+    scheduleOrder: facts.scheduleOrder,
+    round: null,
+    seriesSlot: null,
+    gameOrdinal: null,
+  };
+}
 
 export interface HoopLegacyUniverseCreationRequest {
   readonly universeKind: 'standard' | 'custom';
@@ -601,6 +647,8 @@ export class HoopLegacyController {
       const journey = await this.#readJourney(universe);
       if (this.#isDisposed()) return;
       this.#applyJourney(journey);
+      await this.#restoreLastChoice();
+      if (this.#isDisposed()) return;
       this.#loaded = true;
       this.#loadPortraits();
       void this.#ensureHealthProfiles();
@@ -1454,7 +1502,7 @@ export class HoopLegacyController {
         }
         this.#applySeasonOutcome(outcome);
         this.#selectedApproach = null;
-        this.#lastChoice = await this.#lastChoiceOf(decision, outcome.receipt);
+        this.#lastChoice = await this.#lastChoiceOf(outcome.receipt);
         if (watched !== null) this.#playback = watched.playback;
         await this.#refreshJourney();
         if (this.#isDisposed()) return;
@@ -1591,7 +1639,6 @@ export class HoopLegacyController {
   }
 
   async #lastChoiceOf(
-    decision: HoopLegacyPregameDecision,
     receipt: HoopLegacyPregameChoiceReceipt,
   ): Promise<HoopLegacyChoiceOutcomeState> {
     const repository = this.#requireRepository();
@@ -1604,26 +1651,52 @@ export class HoopLegacyController {
     if (facts === null) {
       throw new Error('hoop legacy: the committed choice is missing its game facts');
     }
-    return {
-      phase: receipt.phase,
-      fixtureId: receipt.fixtureId,
-      scheduleOrder: decision.scheduleOrder,
-      round: decision.round,
-      seriesSlot: decision.seriesSlot,
-      gameOrdinal: decision.gameOrdinal,
-      homeFranchiseId: facts.homeFranchiseId,
-      awayFranchiseId: facts.awayFranchiseId,
-      homePoints: facts.homePoints,
-      awayPoints: facts.awayPoints,
-      overtimePeriods: facts.overtimePeriods,
-      applied: receipt.applied,
-      outcome: facts.outcome,
-      forfeitFranchiseIds: facts.forfeitFranchiseIds,
-      injuries: facts.injuries.map((injury) => ({
-        playerId: injury.playerId,
-        gamesMissed: injury.gamesMissed,
-      })),
-    };
+    return hoopLegacyChoiceOutcomeOfFacts(facts, receipt.applied);
+  }
+
+  /**
+   * Rebuilds the newest committed result for the controlled athlete after a
+   * cold open. The last choice is transient, so it is recovered from the saved
+   * cursor and game facts with one fact read and one season-scoped playoff list.
+   */
+  async #restoreLastChoice(): Promise<void> {
+    const season = this.#seasonSnapshot;
+    const universe = season?.universe ?? null;
+    const franchiseId = universe?.career?.placement?.franchiseId ?? null;
+    if (season === null || universe === null || franchiseId === null) return;
+    const repository = this.#requireRepository();
+    if (season.playoffGamesPlayed > 0) {
+      const playoff = (await repository.listPlayoffGames(universe.universeId, universe.seasonKey))
+        .filter(
+          (game) => game.homeFranchiseId === franchiseId || game.awayFranchiseId === franchiseId,
+        )
+        .reduce<HoopLegacyPlayoffGameFacts | null>(
+          (latest, game) => (latest === null || game.dayOffset >= latest.dayOffset ? game : latest),
+          null,
+        );
+      if (this.#isDisposed()) return;
+      if (playoff !== null) {
+        this.#lastChoice = hoopLegacyChoiceOutcomeOfFacts(playoff, null);
+        return;
+      }
+    }
+    for (
+      let order = Math.min(universe.nextFixtureIndex, universe.fixtures.length) - 1;
+      order >= 0;
+      order -= 1
+    ) {
+      const fixture = universe.fixtures[order];
+      if (fixture === undefined) continue;
+      if (fixture.homeFranchiseId !== franchiseId && fixture.awayFranchiseId !== franchiseId) {
+        continue;
+      }
+      const facts = await repository.getGameFacts(universe.universeId, fixture.fixtureId);
+      if (this.#isDisposed()) return;
+      if (facts !== null && facts.seasonKey === universe.seasonKey) {
+        this.#lastChoice = hoopLegacyChoiceOutcomeOfFacts(facts, null);
+      }
+      return;
+    }
   }
 
   #applySeasonOutcome(outcome: HoopLegacySeasonSnapshot): void {
@@ -1872,6 +1945,7 @@ export class HoopLegacyController {
     const journey = await this.#readJourney(snapshot);
     if (this.#isDisposed()) return;
     this.#applyJourney(journey);
+    await this.#restoreLastChoice();
   }
 
   async #refreshJourney(): Promise<void> {

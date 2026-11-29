@@ -130,7 +130,7 @@ export interface HoopLegacyChoiceResultView {
   readonly fixture: HoopLegacyFixtureView;
   readonly score: HoopLegacyScoreView;
   readonly finalLabel: string;
-  readonly appliedLabel: string;
+  readonly appliedLabel: string | null;
   readonly outcomeLabel: string;
   readonly won: boolean | null;
   readonly userSide: 'home' | 'away' | null;

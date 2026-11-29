@@ -167,6 +167,34 @@ test('plays a complete saved regular season, postseason, and summary, then reope
     const reloaded = requireCareer(reopened.view);
     expect(reloaded.season.stage).toBe('complete');
     expect(reloaded.season.summary?.headline).toBe(summary.headline);
+    const controlledFranchiseId = reloaded.universe.career?.team.id ?? null;
+    const controlledPlayoffGames = (await repository.listPlayoffGames(UNIVERSE_ID)).filter(
+      (game) =>
+        controlledFranchiseId !== null &&
+        (game.homeFranchiseId === controlledFranchiseId ||
+          game.awayFranchiseId === controlledFranchiseId),
+    );
+    const restoredLast = reloaded.season.lastResult;
+    if (restoredLast === null) throw new Error('Expected the reopened last result');
+    if (controlledPlayoffGames.length > 0) {
+      const latest = controlledPlayoffGames.reduce((left, right) =>
+        right.dayOffset >= left.dayOffset ? right : left,
+      );
+      expect(restoredLast.fixture.id).toBe(latest.gameId);
+    } else {
+      const controlledRegularFacts = facts
+        .map((row) => row.facts)
+        .filter(
+          (rowFacts) =>
+            controlledFranchiseId !== null &&
+            (rowFacts.homeFranchiseId === controlledFranchiseId ||
+              rowFacts.awayFranchiseId === controlledFranchiseId),
+        )
+        .sort((left, right) => left.scheduleOrder - right.scheduleOrder);
+      const latestRegular = controlledRegularFacts[controlledRegularFacts.length - 1];
+      if (latestRegular === undefined) throw new Error('Expected a controlled regular game');
+      expect(restoredLast.fixture.id).toBe(latestRegular.fixtureId);
+    }
     reopened.dispose();
 
     console.log(
