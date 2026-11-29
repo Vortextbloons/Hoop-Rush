@@ -1,0 +1,448 @@
+<script lang="ts">
+  import { RefreshCw } from '@lucide/svelte';
+  import PlayerFace from '#lib/components/PlayerFace.svelte';
+  import Badge from '#lib/components/ui/Badge.svelte';
+  import Button from '#lib/components/ui/Button.svelte';
+  import {
+    hoopLegacyDraftRangeLabel,
+    hoopLegacyScoutRangeLabel,
+    type HoopLegacyBuilderViewProps,
+    type HoopLegacyScoutingView,
+  } from './hoop-legacy-builder-view.js';
+
+  let {
+    scouting,
+    manifest,
+    onRetry,
+  }: {
+    scouting: HoopLegacyScoutingView;
+    manifest: HoopLegacyBuilderViewProps['manifest'];
+    onRetry?: () => void;
+  } = $props();
+
+  const statusLabel = $derived(
+    scouting.statusLabel ??
+      (scouting.status === 'live'
+        ? 'Live'
+        : scouting.status === 'pending'
+          ? 'Updating'
+          : 'Unavailable'),
+  );
+  const badgeTone = $derived(
+    scouting.status === 'live' ? 'positive' : scouting.status === 'pending' ? 'accent' : 'negative',
+  );
+
+  function initialsOf(displayName: string): string {
+    return displayName
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0] ?? '')
+      .join('')
+      .toUpperCase();
+  }
+</script>
+
+<section
+  class="hl-scout"
+  aria-label="Live scouting report"
+  aria-busy={scouting.status === 'pending' ? 'true' : undefined}
+  data-status={scouting.status}
+>
+  <header class="hl-scout-head">
+    <div class="hl-scout-title">
+      <span class="hl-kicker">Live scouting report</span>
+      <h2>What the league sees</h2>
+    </div>
+    <Badge tone={badgeTone}>{statusLabel}</Badge>
+  </header>
+
+  {#if scouting.status === 'unavailable'}
+    <div class="hl-scout-message" role="alert">
+      <p>{scouting.message ?? 'Scouting is unavailable for this build.'}</p>
+      {#if onRetry}
+        <Button tone="secondary" size="sm" onclick={onRetry}>
+          <RefreshCw size={14} aria-hidden="true" />
+          Refresh scouting
+        </Button>
+      {/if}
+    </div>
+  {:else}
+    {#if scouting.status === 'pending'}
+      <p class="hl-scout-message" role="status">
+        {scouting.message ?? 'Rechecking the build against the draft board…'}
+      </p>
+    {/if}
+
+    <div class="hl-scout-ranges">
+      <div class="hl-scout-range">
+        <span class="hl-scout-range-label">Draft projection</span>
+        {#if scouting.draftRange}
+          <strong>{hoopLegacyDraftRangeLabel(scouting.draftRange)}</strong>
+        {:else}
+          <strong class="hl-scout-range-empty">No range yet</strong>
+        {/if}
+        <span class="hl-scout-estimate">Estimate</span>
+      </div>
+      <div class="hl-scout-range">
+        <span class="hl-scout-range-label">Potential range</span>
+        {#if scouting.potentialRange}
+          <strong>{hoopLegacyScoutRangeLabel(scouting.potentialRange)}</strong>
+        {:else}
+          <strong class="hl-scout-range-empty">No range yet</strong>
+        {/if}
+        <span class="hl-scout-estimate">Estimate</span>
+      </div>
+    </div>
+
+    <div class="hl-scout-lists">
+      <section class="hl-scout-list" aria-label="Strengths">
+        <h3 class="hl-scout-list-title hl-scout-list-title--up">Strengths</h3>
+        {#if scouting.strengths.length > 0}
+          <ul>
+            {#each scouting.strengths as strength (strength)}
+              <li>{strength}</li>
+            {/each}
+          </ul>
+        {:else}
+          <p class="hl-scout-empty">No strengths reported yet.</p>
+        {/if}
+      </section>
+
+      <section class="hl-scout-list" aria-label="Weaknesses">
+        <h3 class="hl-scout-list-title hl-scout-list-title--down">Weaknesses</h3>
+        {#if scouting.weaknesses.length > 0}
+          <ul>
+            {#each scouting.weaknesses as weakness (weakness)}
+              <li>{weakness}</li>
+            {/each}
+          </ul>
+        {:else}
+          <p class="hl-scout-empty">No weaknesses reported.</p>
+        {/if}
+      </section>
+    </div>
+
+    <section class="hl-comparisons" aria-label="Player comparisons">
+      <h3 class="hl-comparisons-title">Shades of</h3>
+      {#if scouting.comparisons.length > 0}
+        <ul>
+          {#each scouting.comparisons as comparison (comparison.face.playerId + comparison.seasonLabel)}
+            <li class="hl-comparison">
+              {#if manifest}
+                <PlayerFace
+                  player={comparison.face}
+                  {manifest}
+                  size="md"
+                  fallbackInitials={initialsOf(comparison.displayName)}
+                />
+              {:else}
+                <span class="hl-comparison-fallback" aria-hidden="true"
+                  >{initialsOf(comparison.displayName)}</span
+                >
+              {/if}
+              <span class="hl-comparison-copy">
+                <span class="hl-comparison-name">{comparison.displayName}</span>
+                <span class="hl-comparison-meta">
+                  {comparison.seasonLabel}
+                  {#if comparison.archetypeLabel}
+                    · {comparison.archetypeLabel}
+                  {/if}
+                </span>
+                <span class="hl-comparison-note">{comparison.note}</span>
+              </span>
+            </li>
+          {/each}
+        </ul>
+      {:else}
+        <p class="hl-scout-empty">Comparisons appear once the build has a shape.</p>
+      {/if}
+    </section>
+
+    {#if scouting.outlook}
+      <section class="hl-outlook" aria-label="Projection and outlook">
+        <h3>Projection and outlook</h3>
+        <p>{scouting.outlook}</p>
+      </section>
+    {/if}
+
+    {#if scouting.updatedLabel}
+      <p class="hl-scout-updated">{scouting.updatedLabel}</p>
+    {/if}
+  {/if}
+</section>
+
+<style>
+  .hl-scout {
+    display: grid;
+    gap: 1rem;
+    align-content: start;
+    padding: 1rem;
+    border: 1px solid var(--hl-line);
+    border-radius: 0.9rem;
+    background:
+      linear-gradient(160deg, color-mix(in srgb, var(--hl-blue) 8%, transparent), transparent 38%),
+      var(--hl-panel);
+  }
+
+  .hl-scout[data-status='unavailable'] {
+    border-color: color-mix(in srgb, var(--hl-negative) 35%, var(--hl-line));
+  }
+
+  .hl-scout-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding-bottom: 0.85rem;
+    border-bottom: 1px solid var(--hl-line);
+  }
+
+  .hl-scout-title {
+    display: grid;
+    gap: 0.2rem;
+    min-width: 0;
+  }
+
+  .hl-kicker {
+    color: var(--hl-focus);
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .hl-scout-title h2 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+    line-height: 1.05;
+    text-transform: uppercase;
+  }
+
+  .hl-scout-message {
+    display: grid;
+    gap: 0.6rem;
+    padding: 0.75rem;
+    border: 1px solid color-mix(in srgb, var(--hl-focus) 30%, var(--hl-line));
+    border-radius: 0.65rem;
+    background: color-mix(in srgb, var(--hl-blue) 10%, transparent);
+    color: var(--hl-paper);
+    font-size: 0.75rem;
+    line-height: 1.45;
+  }
+
+  .hl-scout-message p {
+    margin: 0;
+  }
+
+  .hl-scout-ranges {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+
+  .hl-scout-range {
+    display: grid;
+    gap: 0.12rem;
+    padding: 0.65rem;
+    border: 1px solid var(--hl-line-strong);
+    border-radius: 0.65rem;
+    background: color-mix(in srgb, var(--hl-navy) 35%, transparent);
+  }
+
+  .hl-scout-range-label {
+    color: var(--hl-muted);
+    font-size: 0.62rem;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+
+  .hl-scout-range strong {
+    color: var(--hl-gold);
+    font-family: var(--font-display);
+    font-size: 1.2rem;
+    font-weight: 900;
+    letter-spacing: 0.01em;
+    line-height: 1.05;
+    text-transform: uppercase;
+  }
+
+  .hl-scout-range strong.hl-scout-range-empty {
+    color: var(--hl-muted);
+    font-family: var(--font-sans);
+    font-size: 0.74rem;
+    font-weight: 600;
+    text-transform: none;
+  }
+
+  .hl-scout-estimate {
+    color: var(--hl-muted);
+    font-family: var(--font-mono);
+    font-size: 0.53rem;
+    letter-spacing: 0.08em;
+    line-height: 1.3;
+    text-transform: uppercase;
+  }
+
+  .hl-scout-lists {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+
+  .hl-scout-list {
+    min-width: 0;
+    padding: 0.65rem;
+    border: 1px solid var(--hl-line);
+    border-radius: 0.65rem;
+  }
+
+  .hl-scout-list ul {
+    display: grid;
+    gap: 0.28rem;
+    margin: 0.35rem 0 0;
+    padding-left: 1rem;
+    color: var(--hl-paper);
+    font-size: 0.7rem;
+    line-height: 1.4;
+  }
+
+  .hl-scout-list-title {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .hl-scout-list-title--up {
+    color: var(--hl-positive);
+  }
+
+  .hl-scout-list-title--down {
+    color: var(--hl-negative);
+  }
+
+  .hl-scout-empty {
+    margin: 0.35rem 0 0;
+    color: var(--hl-muted);
+    font-size: 0.68rem;
+    line-height: 1.4;
+  }
+
+  .hl-comparisons {
+    display: grid;
+    gap: 0.5rem;
+    padding-top: 0.85rem;
+    border-top: 1px solid var(--hl-line);
+  }
+
+  .hl-comparisons-title {
+    margin: 0;
+    color: var(--hl-focus);
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .hl-comparisons ul {
+    display: grid;
+    gap: 0.55rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .hl-comparison {
+    display: flex;
+    min-width: 0;
+    align-items: flex-start;
+    gap: 0.55rem;
+  }
+
+  .hl-comparison-fallback {
+    display: grid;
+    width: 3rem;
+    height: 3rem;
+    flex: none;
+    place-items: center;
+    border: 1px solid var(--hl-line-strong);
+    border-radius: 0.55rem;
+    background: var(--hl-surface-3);
+    color: var(--hl-focus);
+    font-family: var(--font-display);
+    font-size: 0.9rem;
+    font-weight: 900;
+  }
+
+  .hl-comparison-copy {
+    display: grid;
+    min-width: 0;
+    gap: 0.05rem;
+  }
+
+  .hl-comparison-name {
+    font-size: 0.76rem;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+
+  .hl-comparison-meta {
+    color: var(--hl-focus);
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
+    letter-spacing: 0.02em;
+    line-height: 1.3;
+  }
+
+  .hl-comparison-note {
+    color: var(--hl-muted);
+    font-size: 0.65rem;
+    line-height: 1.35;
+  }
+
+  .hl-outlook {
+    padding-top: 0.85rem;
+    border-top: 1px solid var(--hl-line);
+  }
+
+  .hl-outlook h3 {
+    margin: 0;
+    color: var(--hl-muted);
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .hl-outlook p {
+    margin: 0.35rem 0 0;
+    color: var(--hl-paper);
+    font-size: 0.72rem;
+    line-height: 1.5;
+  }
+
+  .hl-scout-updated {
+    margin: 0;
+    color: var(--hl-muted);
+    font-size: 0.6rem;
+    line-height: 1.4;
+  }
+
+  @media (max-width: 900px) {
+    .hl-scout {
+      padding: 0.9rem;
+    }
+  }
+
+  @media (max-width: 380px) {
+    .hl-scout-ranges,
+    .hl-scout-lists {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

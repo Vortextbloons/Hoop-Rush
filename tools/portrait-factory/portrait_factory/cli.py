@@ -18,6 +18,7 @@ from .production.benchmark import run_benchmark
 from .production.cleanup import cleanup
 from .production.planner import Planner
 from .production.preview import ensure_server
+from .production.publish import publish_library
 from .production.remask import remask_library
 from .production.repository import ProductionRepository
 from .production.runner import ProductionRunner
@@ -90,6 +91,12 @@ def _cmd_produce(args) -> int:
     if runner.error is not None:
         print(f"generation stopped: {runner.error}", file=sys.stderr)
     _print(stats.snapshot())
+    if not args.no_publish:
+        result = publish_library(database, repository, settings)
+        print(
+            f"published {result.entries} portraits to {result.destination} "
+            f"({result.copied} files written, {result.unchanged} unchanged)"
+        )
     return 0
 
 
@@ -201,6 +208,15 @@ def _cmd_gallery(args) -> int:
         print(f"gallery failed: {error}", file=sys.stderr)
         return 1
     print(path)
+    return 0
+
+
+def _cmd_publish(args) -> int:
+    """Mirror published assets into the served directory."""
+    settings, database, repository, _taxonomy = _context(args)
+    destination = Path(args.dest) if args.dest else None
+    result = publish_library(database, repository, settings, destination)
+    _print(result.as_dict())
     return 0
 
 
@@ -326,6 +342,11 @@ def build_parser() -> argparse.ArgumentParser:
     produce.add_argument("--model")
     produce.add_argument("--preset", help="model preset id; see `models`")
     produce.add_argument("--resolution", type=int)
+    produce.add_argument(
+        "--no-publish",
+        action="store_true",
+        help="skip mirroring the library into the served directory after the run",
+    )
     produce.set_defaults(func=_cmd_produce)
 
     benchmark = subparsers.add_parser("benchmark", help="A2 throughput and quality benchmark")
@@ -357,6 +378,12 @@ def build_parser() -> argparse.ArgumentParser:
         "remask", help="rebuild published jersey masks from the published portraits"
     )
     remask.set_defaults(func=_cmd_remask)
+
+    publish = subparsers.add_parser(
+        "publish", help="mirror published assets into the directory the game serves"
+    )
+    publish.add_argument("--dest", help="override the configured destination")
+    publish.set_defaults(func=_cmd_publish)
 
     sheet = subparsers.add_parser("sheet", help="render a contact sheet for review")
     sheet.add_argument("--output")

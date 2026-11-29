@@ -48,6 +48,14 @@ export const importerManifestSchema = z.looseObject({
   rosterDetails: manifestAssetRefSchema.optional(),
   draftCatalog: manifestAssetRefSchema.optional(),
   modernRoster: manifestAssetRefSchema.optional(),
+  startingRosters: z
+    .array(
+      manifestAssetRefSchema.extend({
+        eraId: z.string(),
+        seasonKey: z.string(),
+      }),
+    )
+    .optional(),
   collection: z
     .looseObject({
       catalog: manifestAssetRefSchema,

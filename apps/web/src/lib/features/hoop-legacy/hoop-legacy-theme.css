@@ -1,0 +1,72 @@
+.hl-world {
+  --hl-navy: #09121c;
+  --hl-panel: #12202e;
+  --hl-panel-raised: #182a3b;
+  --hl-surface-3: #213447;
+  --hl-paper: #f5f7fa;
+  --hl-muted: #b4c1cf;
+  --hl-blue: #1b5fce;
+  --hl-focus: #8bc5ff;
+  --hl-gold: #e4bc68;
+  --hl-line: #26384a;
+  --hl-line-strong: #35506a;
+  --hl-positive: #7ed3a3;
+  --hl-negative: #ff9a8a;
+
+  --color-background: var(--hl-navy);
+  --color-foreground: var(--hl-paper);
+  --color-card: var(--hl-panel);
+  --color-surface-1: var(--hl-panel);
+  --color-surface-2: var(--hl-panel-raised);
+  --color-surface-3: var(--hl-surface-3);
+  --color-border: var(--hl-line);
+  --color-line-soft: #223446;
+  --color-line-strong: var(--hl-line-strong);
+  --color-muted-foreground: var(--hl-muted);
+  --color-primary: var(--hl-blue);
+  --color-primary-foreground: #ffffff;
+  --color-accent: var(--hl-gold);
+  --color-ring: var(--hl-focus);
+  --color-positive: var(--hl-positive);
+  --color-negative: var(--hl-negative);
+
+  --ui-focus: var(--hl-focus);
+  --ui-panel-bg: var(--hl-panel);
+  --ui-panel-line: var(--hl-line);
+  --ui-panel-radius: 0.9rem;
+  --ui-control-bg: var(--hl-panel-raised);
+  --ui-control-fg: var(--hl-paper);
+  --ui-control-border: var(--hl-line-strong);
+  --ui-control-font: var(--font-sans);
+  --ui-control-size: 0.875rem;
+  --ui-control-weight: 700;
+  --ui-control-tracking: 0;
+  --ui-control-transform: none;
+  --ui-control-radius: 0.7rem;
+  --ui-control-hover-filter: none;
+  --ui-control-hover-transform: translateY(-1px);
+  --ui-primary-bg: var(--hl-blue);
+  --ui-primary-fg: #ffffff;
+  --ui-primary-border: var(--hl-blue);
+  --ui-secondary-bg: var(--hl-panel-raised);
+  --ui-secondary-fg: var(--hl-paper);
+  --ui-secondary-border: var(--hl-line-strong);
+  --ui-ghost-fg: var(--hl-muted);
+  --ui-badge-bg: var(--hl-panel-raised);
+  --ui-badge-border: var(--hl-line-strong);
+  --ui-badge-fg: var(--hl-muted);
+
+  min-height: calc(100svh - 4rem);
+  color: var(--hl-paper);
+  background:
+    radial-gradient(
+      ellipse 80% 55% at 50% -10%,
+      color-mix(in srgb, var(--hl-blue) 18%, transparent),
+      transparent 70%
+    ),
+    var(--hl-navy);
+}
+
+.hl-world .ui-page-eyebrow {
+  color: var(--hl-focus);
+}

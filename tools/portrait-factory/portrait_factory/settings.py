@@ -75,6 +75,14 @@ class BackendSettings:
 
 
 @dataclass(frozen=True)
+class PublishSettings:
+    # Where `publish` mirrors the library for the game to serve, relative to the
+    # factory root. `library_version` is appended, so a version bump starts a
+    # clean directory instead of mixing generations.
+    destination: str = ""
+
+
+@dataclass(frozen=True)
 class VersionSettings:
     prompt_template: str = "portrait-prompt-v1"
     workflow: str = "portrait-workflow-v1"
@@ -95,6 +103,7 @@ class FactorySettings:
     runner: RunnerSettings
     backend: BackendSettings
     versions: VersionSettings
+    publish: PublishSettings = PublishSettings()
     data_dir: Path = FACTORY_ROOT / "data"
 
     @property
@@ -132,6 +141,13 @@ class FactorySettings:
     @property
     def appearance_path(self) -> Path:
         return self.data_dir / "appearance.json"
+
+    @property
+    def publish_dir(self) -> Path:
+        """Versioned directory the game serves, or the library itself if unset."""
+        if not self.publish.destination:
+            return self.library_dir
+        return (self.root / self.publish.destination / self.versions.library_version).resolve()
 
     def ensure_directories(self) -> None:
         for directory in (
@@ -208,6 +224,7 @@ def load_settings(path: Path | None = None) -> FactorySettings:
     runner = raw.get("runner", {})
     backend = raw.get("backend", {})
     versions = raw.get("versions", {})
+    publish = raw.get("publish", {})
 
     return FactorySettings(
         root=root,
@@ -265,5 +282,8 @@ def load_settings(path: Path | None = None) -> FactorySettings:
                 _require(versions, "library_namespace", str, "hoop-rush-portraits")
             ),
             library_version=str(_require(versions, "library_version", str, "v1")),
+        ),
+        publish=PublishSettings(
+            destination=str(_require(publish, "destination", str, "")),
         ),
     )

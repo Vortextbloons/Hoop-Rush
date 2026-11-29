@@ -45,12 +45,16 @@ python -m portrait_factory coverage-tree
 python -m portrait_factory sheet --masks
 python -m portrait_factory validate
 python -m portrait_factory remask
+python -m portrait_factory publish
 python -m portrait_factory export
 ```
 
 `remask` rebuilds published jersey masks from the published portraits, so a
 change to mask extraction does not cost a full GPU regeneration. New art still
 flows through `produce`.
+
+`publish` mirrors the library into `apps/web/static/data/portraits/<version>/`
+with the manifest beside it; `produce` runs it automatically at the end of a run.
 
 Tests run without a GPU: `bun run --filter @hoop-rush/portrait-factory test:run`,
 or `python run_tests.py` from this directory. `test:quick` honors the root
@@ -136,6 +140,32 @@ git-ignored and disposable except for the database and published assets:
     gallery.html                               browsable gallery + jersey recolour
     contact-sheet.png                          grid with masks
 ```
+
+### Where the game reads them
+
+`produce` mirrors the finished library into the served directory when a run
+ends, and `publish` does it on demand:
+
+```powershell
+python -m portrait_factory produce --limit 610     # ~500 accepted, publishes at the end
+python -m portrait_factory produce --limit 610 --no-publish
+python -m portrait_factory publish                 # re-sync any time
+```
+
+`publish.destination` in `config/factory.toml` sets the target, with
+`versions.library_version` appended:
+
+```
+apps/web/static/data/portraits/v1/
+  portraits/0000/portrait_000001.webp
+  masks/0000/portrait_000001_jersey.webp
+  portraits-manifest.json          entries resolve relative to this file
+```
+
+Copies compare bytes and skip matches, so publishing after a short run writes
+only the new files. Bumping `library_version` starts a clean directory instead
+of mixing generations. Publishing does not commit anything — that stays a
+deliberate step, because the assets end up in the Pages build.
 
 ### Viewing them
 

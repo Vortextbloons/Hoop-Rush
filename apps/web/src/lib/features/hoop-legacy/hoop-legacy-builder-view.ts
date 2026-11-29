@@ -1,0 +1,273 @@
+/**
+ * Presentation contract for The Rise rookie builder.
+ *
+ * All budget accounting, rating legality, physical eligibility, scouting
+ * estimates, and draft outcomes stay outside this view. The caller supplies
+ * display-ready values plus enabled edit intents; the view renders them and
+ * emits typed selections.
+ */
+import type {
+  HoopRushManifest,
+  PeakPlayerSeason,
+  SimulationRatings,
+} from '@hoop-rush/data-contracts';
+
+export type HoopLegacyBuilderStageId = 'player' | 'body' | 'game' | 'future';
+
+export interface HoopLegacyBuilderStageView {
+  readonly id: HoopLegacyBuilderStageId;
+  readonly label: string;
+  readonly summary: string;
+}
+
+export const HOOP_LEGACY_BUILDER_STAGES = [
+  {
+    id: 'player',
+    label: 'Your Player',
+    summary: 'Name and portrait',
+  },
+  {
+    id: 'body',
+    label: 'Body & Position',
+    summary: 'Frame and measurements',
+  },
+  {
+    id: 'game',
+    label: 'Build Your Game',
+    summary: 'Ratings, budget, and live scouting',
+  },
+  {
+    id: 'future',
+    label: 'Your NBA Future',
+    summary: 'Projection and draft night',
+  },
+] as const satisfies readonly HoopLegacyBuilderStageView[];
+
+export type HoopLegacyRatingKey = keyof SimulationRatings;
+export type HoopLegacyMeasurementId = 'heightInches' | 'weightLbs' | 'wingspanInches';
+export type HoopLegacyScoutingStatus = 'live' | 'pending' | 'unavailable';
+
+export interface HoopLegacyBuilderIdentityView {
+  readonly firstName: string;
+  readonly lastName: string;
+  readonly displayName: string;
+  readonly age: number;
+  readonly positionLabel: string | null;
+  readonly overall: number | null;
+  readonly archetypeLabel: string | null;
+  readonly badgeLabel?: string | null;
+}
+
+export interface HoopLegacyIdentityPatch {
+  readonly firstName?: string;
+  readonly lastName?: string;
+  readonly age?: number;
+}
+
+export interface HoopLegacyPortraitView {
+  readonly src?: string | null;
+  readonly alt?: string | null;
+  readonly initials: string;
+  readonly jerseyNumber?: string | null;
+}
+
+export interface HoopLegacyMeasurementInputView {
+  readonly value: number;
+  readonly min: number;
+  readonly max: number;
+  readonly step: number;
+  readonly unit: string;
+}
+
+export interface HoopLegacyMeasurementView {
+  readonly id: HoopLegacyMeasurementId;
+  readonly label: string;
+  readonly valueLabel: string;
+  readonly input?: HoopLegacyMeasurementInputView | null;
+}
+
+export interface HoopLegacyPositionOptionView {
+  readonly id: string;
+  readonly label: string;
+  readonly available: boolean;
+  readonly note?: string | null;
+}
+
+export interface HoopLegacyBodyView {
+  readonly selectedPositionId: string | null;
+  readonly positions: readonly HoopLegacyPositionOptionView[];
+  readonly measurements: readonly HoopLegacyMeasurementView[];
+  readonly bodyTypeLabel?: string | null;
+}
+
+export interface HoopLegacyMeasurementEdit {
+  readonly id: HoopLegacyMeasurementId;
+  readonly value: number;
+}
+
+export interface HoopLegacyBudgetView {
+  readonly remaining: number;
+  readonly total: number;
+  readonly spent: number;
+  readonly ratingCap: number;
+  readonly ratingRange: { readonly min: number; readonly max: number };
+  readonly note: string;
+}
+
+export interface HoopLegacyRatingView {
+  readonly key: HoopLegacyRatingKey;
+  readonly label: string;
+  readonly value: number;
+  readonly cost: number;
+  readonly canIncrease: boolean;
+  readonly canDecrease: boolean;
+}
+
+export interface HoopLegacyRatingGroupView {
+  readonly id: string;
+  readonly label: string;
+  readonly spent: number;
+  readonly cap: number;
+  readonly ratings: readonly HoopLegacyRatingView[];
+}
+
+export interface HoopLegacyRatingEdit {
+  readonly key: HoopLegacyRatingKey;
+  readonly delta: -1 | 1;
+}
+
+export interface HoopLegacyTradeoffView {
+  readonly title: string;
+  readonly message: string;
+}
+
+export interface HoopLegacyScoutRangeView {
+  readonly low: number;
+  readonly high: number;
+}
+
+export type HoopLegacyComparisonFace = Pick<
+  PeakPlayerSeason,
+  'playerId' | 'playerExternalId' | 'altIds'
+>;
+
+export interface HoopLegacyComparisonView {
+  readonly face: HoopLegacyComparisonFace;
+  readonly displayName: string;
+  /** Exact season the comparison headshot belongs to. */
+  readonly seasonLabel: string;
+  readonly archetypeLabel?: string | null;
+  /** Short playstyle reason for the comparison. */
+  readonly note: string;
+}
+
+export interface HoopLegacyScoutingView {
+  readonly status: HoopLegacyScoutingStatus;
+  readonly statusLabel?: string | null;
+  readonly draftRange: HoopLegacyScoutRangeView | null;
+  readonly potentialRange: HoopLegacyScoutRangeView | null;
+  readonly strengths: readonly string[];
+  readonly weaknesses: readonly string[];
+  readonly comparisons: readonly HoopLegacyComparisonView[];
+  readonly outlook: string | null;
+  readonly message?: string | null;
+  readonly updatedLabel?: string | null;
+}
+
+export interface HoopLegacyValidationIssueView {
+  readonly id: string;
+  readonly field?: string | null;
+  readonly message: string;
+  readonly blocking: boolean;
+}
+
+export interface HoopLegacyBuilderValidationView {
+  /** The authoritative stage result from the caller. */
+  readonly valid: boolean;
+  readonly issues: readonly HoopLegacyValidationIssueView[];
+}
+
+export interface HoopLegacyBuilderErrorView {
+  readonly message: string;
+  readonly recoverable: boolean;
+}
+
+export interface HoopLegacyBuilderViewProps {
+  readonly stage: HoopLegacyBuilderStageId;
+  readonly identity: HoopLegacyBuilderIdentityView;
+  readonly portrait: HoopLegacyPortraitView;
+  readonly body: HoopLegacyBodyView;
+  readonly budget: HoopLegacyBudgetView;
+  readonly ratingGroups: readonly HoopLegacyRatingGroupView[];
+  readonly scouting: HoopLegacyScoutingView;
+  readonly validation: HoopLegacyBuilderValidationView;
+  readonly tradeoff?: HoopLegacyTradeoffView | null;
+  readonly busy?: boolean;
+  readonly busyLabel?: string;
+  readonly error?: HoopLegacyBuilderErrorView | null;
+  /** The chosen universe context, for example "1990s · 1990-91". */
+  readonly leagueLabel?: string | null;
+  readonly finalActionLabel?: string;
+  readonly manifest: HoopRushManifest | null;
+  readonly onStageChange: (stage: HoopLegacyBuilderStageId) => void;
+  readonly onIdentityChange: (patch: HoopLegacyIdentityPatch) => void;
+  readonly onPositionChange: (positionId: string) => void;
+  readonly onMeasurementChange: (edit: HoopLegacyMeasurementEdit) => void;
+  readonly onRatingChange: (edit: HoopLegacyRatingEdit) => void;
+  readonly onResetStage: () => void;
+  readonly onResetBuild: () => void;
+  readonly onComplete: () => void;
+  readonly onRetry?: () => void;
+  readonly onRetryScouting?: () => void;
+}
+
+export function hoopLegacyBuilderStage(id: HoopLegacyBuilderStageId): HoopLegacyBuilderStageView {
+  const stage = HOOP_LEGACY_BUILDER_STAGES.find((entry) => entry.id === id);
+  if (stage === undefined) {
+    throw new Error(`hoop legacy: unknown builder stage ${id}`);
+  }
+  return stage;
+}
+
+export function hoopLegacyStageIndex(id: HoopLegacyBuilderStageId): number {
+  return HOOP_LEGACY_BUILDER_STAGES.findIndex((entry) => entry.id === id);
+}
+
+export function hoopLegacyNextBuilderStage(
+  id: HoopLegacyBuilderStageId,
+): HoopLegacyBuilderStageView | null {
+  const index = hoopLegacyStageIndex(id);
+  return HOOP_LEGACY_BUILDER_STAGES[index + 1] ?? null;
+}
+
+export function hoopLegacyPreviousBuilderStage(
+  id: HoopLegacyBuilderStageId,
+): HoopLegacyBuilderStageView | null {
+  const index = hoopLegacyStageIndex(id);
+  return index <= 0 ? null : (HOOP_LEGACY_BUILDER_STAGES[index - 1] ?? null);
+}
+
+export function hoopLegacyBlockingIssues(
+  validation: HoopLegacyBuilderValidationView,
+): HoopLegacyValidationIssueView[] {
+  return validation.issues.filter((issue) => issue.blocking);
+}
+
+export function hoopLegacyIssueForField(
+  validation: HoopLegacyBuilderValidationView,
+  field: string,
+): HoopLegacyValidationIssueView | null {
+  return validation.issues.find((issue) => issue.field === field) ?? null;
+}
+
+export function hoopLegacyScoutRangeLabel(range: HoopLegacyScoutRangeView): string {
+  return range.low === range.high
+    ? String(range.low)
+    : `${String(range.low)}–${String(range.high)}`;
+}
+
+export function hoopLegacyDraftRangeLabel(range: HoopLegacyScoutRangeView): string {
+  return range.low === range.high
+    ? `Pick ${String(range.low)}`
+    : `Pick ${String(range.low)}–${String(range.high)}`;
+}

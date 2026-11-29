@@ -28,6 +28,7 @@ export * from './loaders/bracket.ts';
 export * from './loaders/draft-catalog.ts';
 export * from './loaders/season-playoff-profiles.ts';
 export * from './loaders/modern-roster.ts';
+export * from './loaders/starting-roster.ts';
 export * from './loaders/projection-model.ts';
 export { sha256Hex, verifySha256 } from './loaders/verify-hash.ts';
 export { loadJsonAsset, type LoadJsonAssetOptions } from './loaders/load-json.ts';

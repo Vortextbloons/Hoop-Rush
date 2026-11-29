@@ -25,8 +25,8 @@ it('builds a pinned 30-franchise roster with stable identities and explicit esti
   expect(
     players.every(
       (player) =>
-        player.provenance.birthDate.status === 'unavailable' ||
-        player.provenance.birthDate.status === 'available',
+        player.provenance.birthDate.status ===
+        (player.birthDate === null ? 'unavailable' : 'available'),
     ),
   ).toBe(true);
   expect(players.every((player) => player.contract.status === 'estimated')).toBe(true);

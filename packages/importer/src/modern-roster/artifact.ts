@@ -74,7 +74,7 @@ function parseBirthDate(value: string): string | null {
   } else if (monthMatch !== null) {
     const month = months[(monthMatch[1] ?? '').toUpperCase()];
     if (month === undefined) throw new Error(`unsupported birth date: ${value}`);
-    normalized = `${monthMatch[3]}-${month}-${(monthMatch[2] ?? '').padStart(2, '0')}`;
+    normalized = `${monthMatch[3] ?? ''}-${month}-${(monthMatch[2] ?? '').padStart(2, '0')}`;
   } else {
     throw new Error(`unsupported birth date: ${value}`);
   }
@@ -273,7 +273,7 @@ function newestRatedRosterSeason(): string | null {
     if (!fileExists(path)) continue;
     const raw = JSON.parse(readFileSync(path, 'utf8')) as unknown;
     if (!Array.isArray(raw)) continue;
-    const first = raw[0];
+    const first: unknown = (raw as unknown[])[0];
     if (first === null || typeof first !== 'object') continue;
     const row = first as Record<string, unknown>;
     const meta = row.importMeta;
@@ -295,7 +295,7 @@ function newestRatedRosterSeason(): string | null {
 export function rebuildModernRoster(
   dataDir = PUBLIC_DATA,
   season = newestRatedRosterSeason(),
-): { url: string; contentHash: string } | null {
+): { url: string; contentHash: string; seasonKey: string } | null {
   if (season === null) return null;
   const path = sourcePath(season);
   if (!fileExists(path)) throw new Error(`modern roster source not found: ${path}`);
@@ -306,5 +306,5 @@ export function rebuildModernRoster(
   const temporaryPath = `${outputPath}.tmp-${String(process.pid)}`;
   writeFileSync(temporaryPath, `${JSON.stringify(roster)}\n`, 'utf8');
   renameSync(temporaryPath, outputPath);
-  return { url: MODERN_ROSTER_ASSET, contentHash: sha256File(outputPath) };
+  return { url: MODERN_ROSTER_ASSET, contentHash: sha256File(outputPath), seasonKey: season };
 }

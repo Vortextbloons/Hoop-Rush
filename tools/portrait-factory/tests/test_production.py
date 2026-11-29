@@ -9,6 +9,7 @@ from portrait_factory.backends.fake import FakeBackend
 from portrait_factory.production.cleanup import cleanup
 from portrait_factory.production.pipeline import process_candidate
 from portrait_factory.production.planner import Planner
+from portrait_factory.production.publish import publish_library
 from portrait_factory.production.runner import ProductionRunner
 from portrait_factory.reports.manifest import build_manifest
 from portrait_factory.reports.status import validate_library
@@ -248,6 +249,48 @@ class ValidationAndManifestTests(FactoryTestCase):
         raw = output.read_text(encoding="utf-8")
         self.assertNotIn("\n", raw)
         self.assertEqual(json.loads(raw)["namespace"], self.settings.versions.library_namespace)
+
+
+class PublishTests(FactoryTestCase):
+    def _produce(self, limit: int = 4) -> None:
+        Planner(self.database, self.repository, self.taxonomy, self.settings).plan()
+        ProductionRunner(
+            database=self.database,
+            repository=self.repository,
+            taxonomy=self.taxonomy,
+            settings=self.settings,
+            backend=FakeBackend(),
+        ).run(limit=limit)
+
+    def test_publish_mirrors_assets_and_manifest_where_the_game_reads_them(self) -> None:
+        self._produce()
+        destination = self.temp_dir / "served" / self.settings.versions.library_version
+
+        result = publish_library(
+            self.database, self.repository, self.settings, destination
+        )
+
+        with self.database.open() as connection:
+            rows = self.repository.all_published(connection)
+        self.assertEqual(result.entries, len(rows))
+        for row in rows:
+            for key in ("portrait_path", "mask_path"):
+                self.assertTrue((destination / str(row[key])).is_file(), str(row[key]))
+
+        manifest = json.loads((destination / "portraits-manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["count"], len(rows))
+        # Entries resolve relative to the manifest, which sits beside the folders.
+        for entry in manifest["portraits"]:
+            self.assertTrue((destination / entry["portrait"]).is_file())
+
+    def test_republishing_writes_only_new_files(self) -> None:
+        self._produce()
+        destination = self.temp_dir / "served"
+        first = publish_library(self.database, self.repository, self.settings, destination)
+        second = publish_library(self.database, self.repository, self.settings, destination)
+        self.assertGreater(first.copied, 0)
+        self.assertEqual(second.copied, 0)
+        self.assertEqual(second.unchanged, first.copied)
 
 
 class CleanupTests(FactoryTestCase):

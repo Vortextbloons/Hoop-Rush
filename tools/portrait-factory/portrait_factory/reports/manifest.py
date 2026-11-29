@@ -10,7 +10,6 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from ..production import assets
 from ..production.repository import ProductionRepository
 from ..settings import FactorySettings
 from ..store import Database
@@ -71,18 +70,3 @@ def export_manifest(
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(manifest, separators=(",", ":")), encoding="utf-8")
     return output
-
-
-def asset_paths(
-    database: Database,
-    repository: ProductionRepository,
-    settings: FactorySettings,
-) -> list[str]:
-    """Every published file, for packaging into a deployable asset bundle."""
-    with database.open() as connection:
-        rows = repository.all_published(connection)
-    paths: list[str] = []
-    for row in rows:
-        paths.append(assets.resolve_published(settings, str(row["portrait_path"])).as_posix())
-        paths.append(assets.resolve_published(settings, str(row["mask_path"])).as_posix())
-    return paths

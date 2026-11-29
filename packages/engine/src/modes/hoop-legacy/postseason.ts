@@ -1,0 +1,401 @@
+import {
+  CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS,
+  CAP_RUSH_CONFERENCE_SIZE,
+  NBA_PLAYOFF_ROUNDS,
+  NBA_PLAYOFF_SERIES_WINS,
+  capRushSeriesWinner,
+  havocInstanceSeed,
+  type HoopLegacyGameFacts,
+  type Seed,
+} from '@hoop-rush/data-contracts';
+import {
+  finalsHomeCourtOf,
+  nextPlayoffGamePlan,
+  openingSeries,
+  playoffSeriesFields,
+  type PlayoffGamePlan,
+  type PlayoffSeriesLike,
+} from '../../league/playoffs.ts';
+import {
+  assertHoopLegacyGameFactsAccounted,
+  assertHoopLegacyPlayoffGameFactAccounted,
+} from './results.ts';
+import type { HoopLegacyStandings, HoopLegacyStandingsRow } from './standings.ts';
+
+export const HOOP_LEGACY_PLAYOFF_GAME_SEED_PURPOSE = 'hoop-legacy-playoff-game-v1';
+
+export interface HoopLegacyPlayoffGameFact {
+  readonly gameId: string;
+  readonly seasonKey: HoopLegacyGameFacts['seasonKey'];
+  readonly round: number;
+  readonly seriesSlot: number;
+  readonly gameOrdinal: number;
+  readonly homeTeamId: string;
+  readonly awayTeamId: string;
+  readonly homePoints: number;
+  readonly awayPoints: number;
+  readonly winnerTeamId: string;
+  readonly overtimePeriods: number;
+  readonly teamStats: HoopLegacyGameFacts['teamStats'];
+  readonly playerStats: HoopLegacyGameFacts['playerStats'];
+}
+
+export interface HoopLegacyPlayoffSeries extends PlayoffSeriesLike {
+  readonly games: readonly HoopLegacyPlayoffGameFact[];
+}
+
+export interface HoopLegacyPlayoffFixture extends PlayoffGamePlan {
+  readonly gameId: string;
+}
+
+export type HoopLegacyPostseasonUserOutcome =
+  | { readonly status: 'not-qualified'; readonly round: null }
+  | { readonly status: 'pending'; readonly round: null }
+  | { readonly status: 'eliminated'; readonly round: number }
+  | { readonly status: 'champion'; readonly round: typeof NBA_PLAYOFF_ROUNDS };
+
+export interface HoopLegacyPostseason {
+  readonly series: readonly HoopLegacyPlayoffSeries[];
+  readonly nextFixture: HoopLegacyPlayoffFixture | null;
+  readonly championTeamId: string | null;
+  readonly userOutcome: HoopLegacyPostseasonUserOutcome | null;
+}
+
+export function hoopLegacyPlayoffGameSeed(
+  runSeed: Seed,
+  round: number,
+  seriesSlot: number,
+  gameOrdinal: number,
+): Seed {
+  const slotCount = slotCountForRound(round);
+  if (
+    !Number.isSafeInteger(seriesSlot) ||
+    seriesSlot < 0 ||
+    seriesSlot >= slotCount ||
+    !Number.isSafeInteger(gameOrdinal) ||
+    gameOrdinal < 1 ||
+    gameOrdinal > NBA_PLAYOFF_SERIES_WINS * 2 - 1
+  ) {
+    throw new Error('Hoop Legacy playoffs: invalid round, series slot, or game ordinal');
+  }
+  return havocInstanceSeed(
+    runSeed,
+    HOOP_LEGACY_PLAYOFF_GAME_SEED_PURPOSE,
+    `${String(round)}:${String(seriesSlot)}:${String(gameOrdinal)}`,
+  );
+}
+
+function seriesIdOf(round: number, seriesSlot: number): string {
+  return `hlp-${String(round)}-${String(seriesSlot)}`;
+}
+
+function seriesOf(
+  round: number,
+  seriesSlot: number,
+  high: HoopLegacyStandingsRow,
+  low: HoopLegacyStandingsRow,
+): HoopLegacyPlayoffSeries {
+  return {
+    seriesId: seriesIdOf(round, seriesSlot),
+    ...playoffSeriesFields(round, seriesSlot, high, low),
+    games: [],
+  };
+}
+
+function slotCountForRound(round: number): number {
+  if (!Number.isSafeInteger(round) || round < 1 || round > NBA_PLAYOFF_ROUNDS) {
+    throw new Error(`Hoop Legacy playoffs: invalid round ${String(round)}`);
+  }
+  if (round === 1) return CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS;
+  return CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS / 2 ** (round - 1);
+}
+
+export function hoopLegacyPlayoffGameId(
+  round: number,
+  seriesSlot: number,
+  gameOrdinal: number,
+): string {
+  const slotCount = slotCountForRound(round);
+  if (
+    !Number.isSafeInteger(seriesSlot) ||
+    seriesSlot < 0 ||
+    seriesSlot >= slotCount ||
+    !Number.isSafeInteger(gameOrdinal) ||
+    gameOrdinal < 1 ||
+    gameOrdinal > NBA_PLAYOFF_SERIES_WINS * 2 - 1
+  ) {
+    throw new Error('Hoop Legacy playoffs: invalid game identity');
+  }
+  return `hlpg-${String(round)}-${String(seriesSlot)}-${String(gameOrdinal)}`;
+}
+
+function checkedGame(raw: HoopLegacyPlayoffGameFact): HoopLegacyPlayoffGameFact {
+  const game = assertHoopLegacyPlayoffGameFactAccounted(raw);
+  const slotCount = slotCountForRound(game.round);
+  if (
+    !Number.isSafeInteger(game.seriesSlot) ||
+    game.seriesSlot < 0 ||
+    game.seriesSlot >= slotCount ||
+    game.gameId !== hoopLegacyPlayoffGameId(game.round, game.seriesSlot, game.gameOrdinal)
+  ) {
+    throw new Error(`Hoop Legacy playoffs: invalid game identity for ${game.gameId}`);
+  }
+  return game;
+}
+
+function headToHeadWins(
+  games: readonly HoopLegacyGameFacts[],
+  leftTeamId: string,
+  rightTeamId: string,
+): readonly [number, number] {
+  let leftWins = 0;
+  let rightWins = 0;
+  for (const raw of games) {
+    const game = raw;
+    const pair =
+      (game.homeFranchiseId === leftTeamId && game.awayFranchiseId === rightTeamId) ||
+      (game.homeFranchiseId === rightTeamId && game.awayFranchiseId === leftTeamId);
+    if (!pair) continue;
+    if (game.winnerFranchiseId === leftTeamId) leftWins += 1;
+    else rightWins += 1;
+  }
+  return [leftWins, rightWins];
+}
+
+function rowsOf(standings: HoopLegacyStandings): Map<string, HoopLegacyStandingsRow> {
+  return new Map([...standings.west, ...standings.east].map((row) => [row.teamId, row]));
+}
+
+function nextRoundOf(input: {
+  readonly round: number;
+  readonly previous: readonly HoopLegacyPlayoffSeries[];
+  readonly rows: ReadonlyMap<string, HoopLegacyStandingsRow>;
+  readonly regularSeasonGames: readonly HoopLegacyGameFacts[];
+}): HoopLegacyPlayoffSeries[] {
+  const winners = input.previous.map((series) => {
+    const winnerId = capRushSeriesWinner(series);
+    if (winnerId === null)
+      throw new Error('Hoop Legacy playoffs: cannot advance an incomplete series');
+    const row = input.rows.get(winnerId);
+    if (row === undefined)
+      throw new Error(`Hoop Legacy playoffs: unknown series winner ${winnerId}`);
+    return row;
+  });
+  const next: HoopLegacyPlayoffSeries[] = [];
+  for (let index = 0; index < winners.length; index += 2) {
+    const left = winners[index];
+    const right = winners[index + 1];
+    if (left === undefined || right === undefined) {
+      throw new Error('Hoop Legacy playoffs: incomplete previous round');
+    }
+    let high = left.seed <= right.seed ? left : right;
+    if (input.round === NBA_PLAYOFF_ROUNDS) {
+      const [leftWins, rightWins] = headToHeadWins(
+        input.regularSeasonGames,
+        left.teamId,
+        right.teamId,
+      );
+      high = finalsHomeCourtOf(left, right, leftWins, rightWins) === left.teamId ? left : right;
+    }
+    next.push(seriesOf(input.round, index / 2, high, high === left ? right : left));
+  }
+  return next;
+}
+
+function attachGames(
+  series: HoopLegacyPlayoffSeries,
+  rawGames: readonly HoopLegacyPlayoffGameFact[],
+  runSeed: Seed,
+  userTeamId: string | undefined,
+): HoopLegacyPlayoffSeries {
+  const games = [...rawGames].sort((left, right) => left.gameOrdinal - right.gameOrdinal);
+  const accumulated: HoopLegacyPlayoffGameFact[] = [];
+  for (const [index, raw] of games.entries()) {
+    const game = checkedGame(raw);
+    if (game.gameOrdinal !== index + 1) {
+      throw new Error(`Hoop Legacy playoffs: ${game.gameId} is out of series order`);
+    }
+    if (capRushSeriesWinner({ ...series, games: accumulated }) !== null) {
+      throw new Error(`Hoop Legacy playoffs: ${series.seriesId} has a game after its clincher`);
+    }
+    const plan = nextPlayoffGamePlan({
+      series: { ...series, games: accumulated },
+      seed: hoopLegacyPlayoffGameSeed(runSeed, series.round, series.seriesSlot, game.gameOrdinal),
+      userTeamId: userTeamId ?? '',
+      finalsRound: NBA_PLAYOFF_ROUNDS,
+    });
+    if (game.homeTeamId !== plan.homeTeamId || game.awayTeamId !== plan.awayTeamId) {
+      throw new Error(`Hoop Legacy playoffs: ${game.gameId} has the wrong home-court order`);
+    }
+    accumulated.push(game);
+  }
+  return { ...series, games: accumulated };
+}
+
+/**
+ * Rebuilds the NBA 16-team direct-qualification bracket and its current fixture
+ * from regular-season standings plus settled playoff game facts.
+ */
+export function deriveHoopLegacyPostseason(input: {
+  readonly standings: HoopLegacyStandings;
+  readonly regularSeasonGames: readonly HoopLegacyGameFacts[];
+  readonly playoffGames: readonly HoopLegacyPlayoffGameFact[];
+  readonly runSeed: Seed;
+  readonly userTeamId?: string;
+}): HoopLegacyPostseason {
+  for (const rows of [input.standings.west, input.standings.east]) {
+    if (
+      rows.length !== CAP_RUSH_CONFERENCE_SIZE ||
+      rows.some((row, index) => row.seed !== index + 1)
+    ) {
+      throw new Error(
+        'Hoop Legacy playoffs: standings must contain fifteen ordered teams per conference',
+      );
+    }
+    if (rows.some((row, index) => row.qualified !== index < CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS)) {
+      throw new Error(
+        'Hoop Legacy playoffs: standings qualification flags do not match direct entry',
+      );
+    }
+  }
+  const expectedQualifiedIds = [...input.standings.west, ...input.standings.east]
+    .filter((row) => row.qualified)
+    .map((row) => row.teamId);
+  if (
+    input.standings.qualifiedTeamIds.length !== expectedQualifiedIds.length ||
+    input.standings.qualifiedTeamIds.some((teamId, index) => teamId !== expectedQualifiedIds[index])
+  ) {
+    throw new Error('Hoop Legacy playoffs: qualified team ids do not match standings');
+  }
+  const rows = rowsOf(input.standings);
+  const qualified = new Set(input.standings.qualifiedTeamIds);
+  if (qualified.size !== CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS * 2) {
+    throw new Error('Hoop Legacy playoffs: standings must directly qualify 16 teams');
+  }
+  if (rows.size !== CAP_RUSH_CONFERENCE_SIZE * 2) {
+    throw new Error('Hoop Legacy playoffs: standings contain duplicate teams');
+  }
+  const regularSeasonGames = input.regularSeasonGames.map(assertHoopLegacyGameFactsAccounted);
+  const regularIds = new Set<string>();
+  for (const game of regularSeasonGames) {
+    if (regularIds.has(game.fixtureId)) {
+      throw new Error(`Hoop Legacy playoffs: duplicate regular-season game ${game.fixtureId}`);
+    }
+    regularIds.add(game.fixtureId);
+  }
+  const rawByRoundAndSlot = new Map<string, HoopLegacyPlayoffGameFact[]>();
+  const seenGameIds = new Set<string>();
+  const seenOrdinals = new Set<string>();
+  for (const raw of input.playoffGames) {
+    const game = checkedGame(raw);
+    if (seenGameIds.has(game.gameId)) {
+      throw new Error(`Hoop Legacy playoffs: duplicate game ${game.gameId}`);
+    }
+    seenGameIds.add(game.gameId);
+    const ordinalKey = `${String(game.round)}:${String(game.seriesSlot)}:${String(game.gameOrdinal)}`;
+    if (seenOrdinals.has(ordinalKey)) {
+      throw new Error(`Hoop Legacy playoffs: duplicate series game ${ordinalKey}`);
+    }
+    seenOrdinals.add(ordinalKey);
+    const key = `${String(game.round)}:${String(game.seriesSlot)}`;
+    const games = rawByRoundAndSlot.get(key) ?? [];
+    games.push(game);
+    rawByRoundAndSlot.set(key, games);
+  }
+
+  let current = openingSeries(
+    [input.standings.west, input.standings.east],
+    (slot, high, low) => seriesOf(1, slot, high, low),
+    'Hoop Legacy playoffs: missing direct-qualification seed',
+  );
+  const allSeries: HoopLegacyPlayoffSeries[] = [];
+  let activeRound = 1;
+  while (activeRound <= NBA_PLAYOFF_ROUNDS) {
+    if (
+      current.some(
+        (series) => !qualified.has(series.highTeamId) || !qualified.has(series.lowTeamId),
+      )
+    ) {
+      throw new Error('Hoop Legacy playoffs: opening series includes a non-qualifier');
+    }
+    const roundSeries = current.map((series) =>
+      attachGames(
+        series,
+        rawByRoundAndSlot.get(`${String(series.round)}:${String(series.seriesSlot)}`) ?? [],
+        input.runSeed,
+        input.userTeamId,
+      ),
+    );
+    allSeries.push(...roundSeries);
+    const roundComplete = roundSeries.every((series) => capRushSeriesWinner(series) !== null);
+    if (!roundComplete || activeRound === NBA_PLAYOFF_ROUNDS) break;
+    activeRound += 1;
+    current = nextRoundOf({
+      round: activeRound,
+      previous: roundSeries,
+      rows,
+      regularSeasonGames,
+    });
+  }
+
+  const highestMaterializedRound = Math.max(...allSeries.map((series) => series.round));
+  for (const game of input.playoffGames) {
+    if (game.round > highestMaterializedRound) {
+      throw new Error(`Hoop Legacy playoffs: round ${String(game.round)} is not ready to play`);
+    }
+  }
+
+  const finals = allSeries.find((series) => series.round === NBA_PLAYOFF_ROUNDS);
+  const championTeamId = finals === undefined ? null : capRushSeriesWinner(finals);
+  const unfinished = allSeries
+    .filter(
+      (series) => series.round === highestMaterializedRound && capRushSeriesWinner(series) === null,
+    )
+    .sort(
+      (left, right) => left.games.length - right.games.length || left.seriesSlot - right.seriesSlot,
+    );
+  const nextSeries = unfinished[0];
+  const nextFixture =
+    nextSeries === undefined
+      ? null
+      : (() => {
+          const ordinal = nextSeries.games.length + 1;
+          const plan = nextPlayoffGamePlan({
+            series: nextSeries,
+            seed: hoopLegacyPlayoffGameSeed(
+              input.runSeed,
+              nextSeries.round,
+              nextSeries.seriesSlot,
+              ordinal,
+            ),
+            userTeamId: input.userTeamId ?? '',
+            finalsRound: NBA_PLAYOFF_ROUNDS,
+          });
+          return {
+            ...plan,
+            gameId: hoopLegacyPlayoffGameId(plan.round, plan.seriesSlot, plan.gameOrdinal),
+          };
+        })();
+
+  let userOutcome: HoopLegacyPostseasonUserOutcome | null = null;
+  if (input.userTeamId !== undefined) {
+    if (!qualified.has(input.userTeamId)) {
+      userOutcome = { status: 'not-qualified', round: null };
+    } else if (championTeamId === input.userTeamId) {
+      userOutcome = { status: 'champion', round: NBA_PLAYOFF_ROUNDS };
+    } else {
+      const userSeries = allSeries
+        .filter(
+          (series) =>
+            series.highTeamId === input.userTeamId || series.lowTeamId === input.userTeamId,
+        )
+        .at(-1);
+      const winner = userSeries === undefined ? null : capRushSeriesWinner(userSeries);
+      userOutcome =
+        userSeries !== undefined && winner !== null && winner !== input.userTeamId
+          ? { status: 'eliminated', round: userSeries.round }
+          : { status: 'pending', round: null };
+    }
+  }
+  return { series: allSeries, nextFixture, championTeamId, userOutcome };
+}

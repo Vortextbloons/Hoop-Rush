@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   contentHashSchema,
+  eraIdSchema,
   franchiseIdSchema,
   playerExternalIdSchema,
   playerIdSchema,
@@ -106,8 +107,9 @@ const modernRosterPlayerSchema = z
     contract: modernRosterContractSchema,
     provenance: z.object({
       rosterAssignment: z.object({
-        kind: z.literal('observed'),
+        kind: z.enum(['observed', 'supplemental']),
         sourceFields: z.array(z.string().min(1).max(64)).min(1),
+        sourceTeamExternalId: teamExternalIdSchema.optional(),
       }),
       positions: fieldProvenanceSchema,
       ratings: provenanceMapSchema,
@@ -207,10 +209,20 @@ const modernRosterPlayerSchema = z
 
 export type ModernRosterPlayer = z.infer<typeof modernRosterPlayerSchema>;
 
+export const modernRosterFranchiseProvenanceSchema = z
+  .object({
+    kind: z.enum(['observed', 'supplemental']),
+    note: z.string().min(1).max(512).optional(),
+    sourceFields: z.array(z.string().min(1).max(64)).min(1),
+  })
+  .strict();
+export type ModernRosterFranchiseProvenance = z.infer<typeof modernRosterFranchiseProvenanceSchema>;
+
 export const modernRosterFranchiseSchema = z.object({
   franchiseId: franchiseIdSchema,
   displayName: z.string().min(1).max(64),
   teamExternalId: teamExternalIdSchema,
+  provenance: modernRosterFranchiseProvenanceSchema.optional(),
   players: z.array(modernRosterPlayerSchema).min(5),
 });
 
@@ -226,6 +238,7 @@ export const modernRosterSchema = z
       seasonKey: seasonKeySchema,
       snapshotAt: z.iso.datetime(),
       rawRosterHash: contentHashSchema,
+      startingEraId: eraIdSchema.optional(),
     }),
     franchises: z.array(modernRosterFranchiseSchema).length(30),
   })
@@ -253,6 +266,16 @@ export const modernRosterSchema = z
         });
       }
       teamExternalIds.add(franchise.teamExternalId);
+      if (
+        franchise.provenance?.kind === 'supplemental' &&
+        franchise.provenance.note === undefined
+      ) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['franchises', franchiseIndex, 'provenance', 'note'],
+          message: 'a supplemental franchise must explain its provenance',
+        });
+      }
 
       for (const [playerIndex, player] of franchise.players.entries()) {
         const playerPath = ['franchises', franchiseIndex, 'players', playerIndex];
@@ -268,6 +291,15 @@ export const modernRosterSchema = z
             code: 'custom',
             path: [...playerPath, 'franchiseId'],
             message: 'player franchise assignment does not match its roster',
+          });
+        }
+        const assignmentKind = player.provenance.rosterAssignment.kind;
+        const franchiseKind = franchise.provenance?.kind ?? 'observed';
+        if (assignmentKind !== franchiseKind) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [...playerPath, 'provenance', 'rosterAssignment', 'kind'],
+            message: 'player assignment provenance must match its franchise provenance',
           });
         }
         if (playerIds.has(player.playerId) || externalIds.has(player.playerExternalId)) {

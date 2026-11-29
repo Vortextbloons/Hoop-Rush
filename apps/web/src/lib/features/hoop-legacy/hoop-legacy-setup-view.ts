@@ -1,0 +1,98 @@
+/**
+ * Presentation contract for Hoop Legacy universe setup.
+ *
+ * The route supplies the published era choices, roster-validated team marks,
+ * and representative player art. This view only renders those values and
+ * raises the chosen era back to the caller.
+ */
+import type { HoopRushManifest, PeakPlayerSeason } from '@hoop-rush/data-contracts';
+
+export type HoopLegacySetupAction = () => void | Promise<void>;
+
+export type HoopLegacyEraPlayerFace = Pick<
+  PeakPlayerSeason,
+  'playerId' | 'playerExternalId' | 'altIds'
+>;
+
+export interface HoopLegacyEraPlayerView extends HoopLegacyEraPlayerFace {
+  readonly displayName: string;
+  /** The exact roster season the headshot belongs to. */
+  readonly seasonLabel: string;
+  /** Short basketball reason this player represents the era. */
+  readonly note: string;
+}
+
+export interface HoopLegacyEraTeamView {
+  readonly franchiseId: string;
+  readonly teamExternalId: string;
+  readonly label: string;
+  readonly abbreviation: string;
+  readonly logoCandidates?: readonly string[];
+}
+
+export interface HoopLegacyEraArtworkView {
+  readonly src: string;
+  readonly alt: string;
+}
+
+export interface HoopLegacyEraOptionView {
+  readonly id: string;
+  /** Product label: 1990s, 2000s, 2010s, or Modern. */
+  readonly label: string;
+  /** The exact first playable season, as packaged. */
+  readonly startingSeasonLabel: string;
+  /** Every season the caller validated for this starting era. */
+  readonly seasonLabels: readonly string[];
+  /** One line describing what this league snapshot contains. */
+  readonly description: string;
+  readonly teams: readonly HoopLegacyEraTeamView[];
+  readonly player?: HoopLegacyEraPlayerView | null;
+  readonly artwork?: HoopLegacyEraArtworkView | null;
+  readonly available?: boolean;
+  readonly unavailableReason?: string | null;
+}
+
+export interface HoopLegacySetupErrorView {
+  readonly message: string;
+  readonly recoverable: boolean;
+}
+
+export interface HoopLegacyUniverseSetupViewProps {
+  readonly eras: readonly HoopLegacyEraOptionView[];
+  readonly selectedEraId: string | null;
+  /** Used for team marks and the representative player's headshot. */
+  readonly manifest: HoopRushManifest | null;
+  readonly busy?: boolean;
+  readonly busyLabel?: string;
+  readonly error?: HoopLegacySetupErrorView | null;
+  readonly onSelectEra: (eraId: string) => void;
+  readonly onContinue: HoopLegacySetupAction;
+  readonly onRetry?: HoopLegacySetupAction;
+  readonly onBack?: HoopLegacySetupAction;
+}
+
+export function hoopLegacyEraSeasonCount(option: HoopLegacyEraOptionView): number {
+  return option.seasonLabels.length;
+}
+
+export function hoopLegacyEraSeasonCountLabel(option: HoopLegacyEraOptionView): string {
+  const count = hoopLegacyEraSeasonCount(option);
+  return `${String(count)} ${count === 1 ? 'season' : 'seasons'}`;
+}
+
+/** A compact, exact summary of the packaged season labels. */
+export function hoopLegacyEraSeasonRange(option: HoopLegacyEraOptionView): string {
+  const first = option.seasonLabels[0];
+  const last = option.seasonLabels[option.seasonLabels.length - 1];
+  if (first === undefined) return option.startingSeasonLabel;
+  if (last === undefined || last === first) return first;
+  return `${first} – ${last}`;
+}
+
+export function hoopLegacySelectedEra(
+  eras: readonly HoopLegacyEraOptionView[],
+  selectedEraId: string | null,
+): HoopLegacyEraOptionView | null {
+  if (selectedEraId === null) return null;
+  return eras.find((era) => era.id === selectedEraId) ?? null;
+}
