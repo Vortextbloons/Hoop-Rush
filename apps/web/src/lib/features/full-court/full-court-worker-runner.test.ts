@@ -582,7 +582,7 @@ describe('FullCourtWorkerRunner', () => {
     current = replacement;
     const next = runner.simulateSlot(LOCK, CHECKPOINT);
     expect(postedRequest(replacement, 0)).toHaveProperty('lock', LOCK);
-    replacement.emit(slotResult('full-court-test-3'));
+    replacement.emit(slotResult(postedRequest(replacement, 0).requestId as string));
     await next;
   });
 
