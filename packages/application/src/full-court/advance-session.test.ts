@@ -212,14 +212,15 @@ function emptyPinnedPlan(): FullCourtAdvanceRequest['pinned'] {
 }
 
 function observer(overrides: Partial<FullCourtAdvanceObserver> = {}) {
-  const progress: { completed: number; total: number }[] = [];
+  const progress: { completed: number; total: number; score?: FullCourtSeasonScore }[] = [];
   const cleared: { gameId: string | null }[] = [];
   const archived: FullCourtPlayoffCheckpoint[] = [];
   const published: (string | null)[] = [];
   const value: FullCourtAdvanceObserver = {
     isActive: () => true,
     stopRequested: () => false,
-    progress: (completed, total) => progress.push({ completed, total }),
+    progress: (completed, total, score) =>
+      progress.push({ completed, total, ...(score === undefined ? {} : { score }) }),
     seasonCommitted: () => {},
     playoffsCommitted: () => {},
     publishedGame: (game) => published.push(game === null ? null : 'played'),
@@ -309,6 +310,7 @@ describe('FullCourtAdvanceSession regular season', () => {
       reason: 'confirm-forfeit',
     });
     expect(seen.progress.map(({ completed }) => completed)).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(seen.progress.map(({ score }) => score?.slot)).toEqual([undefined, 1, 2, 3, 4, 5]);
     expect(batches).toEqual([[1, 2, 3, 4], [5]]);
   });
 
@@ -332,7 +334,7 @@ describe('FullCourtAdvanceSession regular season', () => {
     expect(calls).toHaveLength(1);
     expect(seen.progress).toEqual([
       { completed: 0, total: 25 },
-      { completed: 1, total: 25 },
+      { completed: 1, total: 25, score: seasonScore(20) },
     ]);
   });
 
@@ -374,7 +376,7 @@ describe('FullCourtAdvanceSession regular season', () => {
       kind: 'finished',
       stop: { kind: 'game-limit', userGames: 3, bracketGames: 0 },
     });
-    expect(seen.progress.at(-1)).toEqual({ completed: 3, total: 3 });
+    expect(seen.progress.at(-1)).toEqual({ completed: 3, total: 3, score: seasonScore(3) });
   });
 
   test('returns a decision without committing a slot', async () => {

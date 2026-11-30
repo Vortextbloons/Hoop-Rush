@@ -39,6 +39,7 @@
   import StatTile from '#lib/components/ui/StatTile.svelte';
   import type { ScheduleCell } from '#lib/components/ui/types.js';
   import { getManifest } from '#lib/data.js';
+  import type { FullCourtSimProgress } from './full-court-controller.svelte.js';
   import type { FullCourtArt } from './full-court-art.ts';
   import FullCourtAwardsPanel from './FullCourtAwardsPanel.svelte';
   import FullCourtGameDayPanel from './FullCourtGameDayPanel.svelte';
@@ -48,6 +49,7 @@
   import FullCourtSimulationControls from './FullCourtSimulationControls.svelte';
   import FullCourtTeamDetail from './FullCourtTeamDetail.svelte';
   import {
+    FULL_COURT_REVIEW_SLOTS,
     fullCourtGameDayReadiness,
     fullCourtHomeControls,
     fullCourtNextUserFixture,
@@ -104,7 +106,7 @@
     onDismissNotice?: () => void;
     art?: FullCourtArt | null;
     simulating?: boolean;
-    simProgress?: { readonly completed: number; readonly total: number } | null;
+    simProgress?: FullCourtSimProgress | null;
     stopRequested?: boolean;
     onStopAfterGame?: () => void;
     onEditGamePlan?: () => void;
@@ -243,6 +245,86 @@
   );
   const latestCell = $derived(schedule.findLast((cell) => cell.result !== null) ?? null);
   const latestResult = $derived(latestCell?.result ?? null);
+  const liveScore = $derived(simProgress?.latestScore);
+  const liveResult = $derived(
+    liveScore === undefined ? null : fullCourtResultOf(liveScore, userTeamId),
+  );
+  const liveOpponent = $derived(
+    liveScore === undefined
+      ? null
+      : teamsById.get(
+          liveScore.homeTeamId === userTeamId ? liveScore.awayTeamId : liveScore.homeTeamId,
+        ),
+  );
+  const review = $derived.by(() => {
+    if (notice?.stop.kind !== 'review') return null;
+    const end = notice.stop.slot;
+    const start = FULL_COURT_REVIEW_SLOTS.findLast((slot) => slot < end) ?? 0;
+    const recent = scores.filter((score) => score.slot > start && score.slot <= end);
+    const summary = buildFullCourtSeasonStats({ userTeamId, regularScores: recent });
+    const topUnit = summary.lineups.rows.find((row) => row.rank === 1);
+    let turnoverGames = 0;
+    let turnoverMargin = 0;
+    for (const score of recent) {
+      if (score.homeTeamId !== userTeamId && score.awayTeamId !== userTeamId) continue;
+      if (score.outcome.kind !== 'played' || score.outcome.playerStats === undefined) continue;
+      const { home, away } = score.outcome.playerStats;
+      const homeTurnovers = home.reduce((total, player) => total + player.turnovers, 0);
+      const awayTurnovers = away.reduce((total, player) => total + player.turnovers, 0);
+      turnoverMargin +=
+        score.homeTeamId === userTeamId
+          ? homeTurnovers - awayTurnovers
+          : awayTurnovers - homeTurnovers;
+      turnoverGames += 1;
+    }
+    const results = schedule.filter(
+      (cell) => cell.slot > start && cell.slot <= end && cell.result !== null,
+    );
+    const wins = results.filter((cell) => cell.result?.won === true).length;
+    const previousStart = FULL_COURT_REVIEW_SLOTS.findLast((slot) => slot < start) ?? 0;
+    const previous =
+      start === 0
+        ? null
+        : buildFullCourtSeasonStats({
+            userTeamId,
+            regularScores: scores.filter(
+              (score) => score.slot > previousStart && score.slot <= start,
+            ),
+          });
+    const { playedGames, pointsFor, pointsAgainst } = summary.regular;
+    const marginPerGame = playedGames > 0 ? (pointsFor - pointsAgainst) / playedGames : null;
+    const prior = previous?.regular;
+    const marginChange =
+      marginPerGame === null || prior === undefined || prior.playedGames === 0
+        ? null
+        : marginPerGame - (prior.pointsFor - prior.pointsAgainst) / prior.playedGames;
+    const priorUnit = previous?.lineups.rows.find(
+      (row) => row.key === topUnit?.key && row.sampleMet,
+    );
+    const unitChange =
+      topUnit?.netRatingPer100 == null || priorUnit?.netRatingPer100 == null
+        ? null
+        : topUnit.netRatingPer100 - priorUnit.netRatingPer100;
+    const heavy = (userTeam?.roster ?? []).reduce<{ name: string; load: number } | null>(
+      (highest, player) => {
+        const load = health?.players[player.playerId]?.cumulativeLoadBasisPoints ?? 0;
+        return load > (highest?.load ?? 0) ? { name: player.displayName, load } : highest;
+      },
+      null,
+    );
+    return {
+      start,
+      end,
+      wins,
+      losses: results.length - wins,
+      topUnit,
+      heavy,
+      margin: pointsFor - pointsAgainst,
+      marginChange,
+      unitChange,
+      turnoversPerGame: turnoverGames === 0 ? null : turnoverMargin / turnoverGames,
+    };
+  });
 
   /** The postseason screen owns every bracket action and every postseason view. */
   const playoffMode = $derived(playoff !== null || regularComplete);
@@ -395,6 +477,86 @@
   </div>
 {/snippet}
 
+{#snippet batchPanel()}
+  <Panel as="section" padding="md" aria-label="Full Court live simulation">
+    <SectionHeading
+      level={2}
+      size="md"
+      title={playoff === null ? 'Simulating the season' : 'Simulating the playoffs'}
+    />
+    {#if simProgress?.record}
+      <p class="mt-2 text-sm font-semibold tabular-nums">
+        {userTeamName} ? {recordLabel(simProgress.record.wins, simProgress.record.losses)}
+      </p>
+    {/if}
+    {#if liveResult !== null}
+      <p class="mt-1 text-sm text-muted-foreground">
+        {liveResult.scoreLabel}{#if liveOpponent}
+          ? {liveOpponent.displayName}{/if}
+      </p>
+    {/if}
+    <SimulationStatus
+      class="mt-4"
+      label={playoff === null ? 'Season simulation progress' : 'Postseason simulation progress'}
+      progress={simProgress}
+      stopping={stopRequested}
+      onStop={onStopAfterGame}
+    />
+  </Panel>
+{/snippet}
+
+{#snippet reviewPanel()}
+  {#if review !== null}
+    <Panel as="section" padding="md" aria-label="Season review">
+      <SectionHeading level={2} size="md" title={`Games ${review.start + 1}?${review.end}`} />
+      <dl class="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+        <div>
+          <dt class="ui-label">Record</dt>
+          <dd>{recordLabel(review.wins, review.losses)} ? {signed(review.margin)} points</dd>
+          {#if review.marginChange !== null}
+            <dd class="text-xs text-muted-foreground">
+              {signed(Number(review.marginChange.toFixed(1)))} margin per game vs. last review
+            </dd>
+          {/if}
+        </div>
+        {#if review.heavy !== null}
+          <div>
+            <dt class="ui-label">Highest cumulative workload</dt>
+            <dd>{review.heavy.name}</dd>
+          </div>
+        {/if}
+        {#if review.turnoversPerGame !== null}
+          <div>
+            <dt class="ui-label">Turnover difference</dt>
+            <dd>{signed(Number(review.turnoversPerGame.toFixed(1)))} per game vs. opponents</dd>
+          </div>
+        {/if}
+        {#if review.topUnit !== undefined}
+          <div class="sm:col-span-2">
+            <dt class="ui-label">Top-rated lineup</dt>
+            <dd>{review.topUnit.players.map((player) => player.displayName).join(' ? ')}</dd>
+            {#if review.unitChange !== null}
+              <dd class="text-xs text-muted-foreground">
+                {signed(Number(review.unitChange.toFixed(1)))} net rating vs. last review
+              </dd>
+            {/if}
+          </div>
+        {/if}
+      </dl>
+      <div class="mt-3 flex flex-wrap gap-2">
+        {#if onEditRotation}
+          <Button class="min-h-11" tone="secondary" onclick={onEditRotation}>Adjust rotation</Button
+          >
+        {/if}
+        {#if onEditGamePlan}
+          <Button class="min-h-11" tone="secondary" onclick={onEditGamePlan}>Review tactics</Button>
+        {/if}
+        <Button class="min-h-11" tone="ghost" onclick={onDismissNotice}>Dismiss</Button>
+      </div>
+    </Panel>
+  {/if}
+{/snippet}
+
 {#snippet homePanel()}
   <Panel as="section" padding="md" aria-label="Full Court season progress">
     <StatGrid columns={3} mobile={3} gap="md">
@@ -457,6 +619,9 @@
           <p class="ui-label" data-tone="muted">{nextUserFixture.label}</p>
           <Badge tone="neutral">Next game</Badge>
         </div>
+        {#if gameDayReadiness.warnings[0]}
+          <p class="mt-2 text-sm text-muted-foreground">{gameDayReadiness.warnings[0]}</p>
+        {/if}
         <div
           class="mt-3 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-1.5 sm:gap-2"
         >
@@ -1028,9 +1193,15 @@
         size="md"
       />
     </Panel>
+  {:else if simulating}
+    {@render batchPanel()}
   {:else}
+    {@render reviewPanel()}
     {@render homePanel()}
     {@render latestResultPanel()}
+    {#if playoff === null && !pendingForfeit}
+      <div class="h-[calc(7rem+env(safe-area-inset-bottom))] sm:hidden" aria-hidden="true"></div>
+    {/if}
   {/if}
 </div>
 

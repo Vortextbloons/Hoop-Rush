@@ -216,7 +216,10 @@ describe('FullCourtCoachingView', () => {
     const withUnits: FullCourtCoachingPlan = {
       ...CUSTOM_PLAN,
       interfaceLevel: 'mastermind',
-      units: [{ name: 'Small Ball', plannedMinutes: 4, playerIds: ['p1', 'p2', 'p3', 'p4', 'p6'] }],
+      units: [
+        { name: 'Small Ball', plannedMinutes: 4, playerIds: ['p1', 'p2', 'p3', 'p4', 'p6'] },
+        { name: 'Big Five', plannedMinutes: 6, playerIds: ['p1', 'p2', 'p3', 'p4', 'p5'] },
+      ],
       rules: [
         {
           ruleId: 'closing-1',
@@ -241,6 +244,9 @@ describe('FullCourtCoachingView', () => {
     expect(body).toContain('Start from named unit');
     expect(body).toContain('value="Small Ball"');
     expect(body).toContain('maxlength="32"');
+    expect(body).toContain('Compare two units');
+    expect(body).toContain('Player minutes after swapping');
+    expect(body).toContain('Swap planned minutes');
   });
 
   test('renders ordered rules with priority and editable fields in Mastermind', () => {

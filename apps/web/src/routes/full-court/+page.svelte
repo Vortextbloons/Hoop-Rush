@@ -116,7 +116,7 @@
     userTeam === undefined || art === null ? null : art.teamFor(userTeam.teamId),
   );
   const userStandingsRow = $derived.by(() => {
-    if (!season || !userTeam) return null;
+    if (!season || !userTeam || (current?.simulating && playoff === null)) return null;
     const table = fullCourtStandings(season.lock.season.teams, season.scores);
     return [...table.west, ...table.east].find((row) => row.teamId === userTeam.teamId) ?? null;
   });
@@ -516,7 +516,10 @@
           }}
           onRestingChange={(playerIds) => current.setRestingPlayers(playerIds)}
           onStartPlayoffs={() => void current.startPlayoffs()}
-          onEditGamePlan={() => selectSection('team')}
+          onEditGamePlan={() => {
+            coachingWorkspace = 'plan';
+            selectSection('team');
+          }}
           onOpenPlayoffs={() => selectSection('playoffs')}
           onEditRotation={() => {
             coachingWorkspace = 'rotation';

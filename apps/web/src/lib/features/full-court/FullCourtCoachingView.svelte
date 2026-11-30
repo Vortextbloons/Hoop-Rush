@@ -509,6 +509,18 @@
     markEdited();
   }
 
+  function swapUnitMinutes(first: number, second: number): void {
+    if (locked || first === second) return;
+    const left = draft.units[first];
+    const right = draft.units[second];
+    if (left === undefined || right === undefined) return;
+    const leftMinutes = left.plannedMinutes ?? 0;
+    const rightMinutes = right.plannedMinutes ?? 0;
+    setUnitMinutes(first, rightMinutes);
+    setUnitMinutes(second, leftMinutes);
+    announcement = 'Planned minutes swapped. Save changes to use them.';
+  }
+
   function nextUnitName(): string {
     const taken = new Set(draft.units.map((unit) => unit.name.trim().toLowerCase()));
     for (let index = 1; ; index += 1) {
@@ -1194,6 +1206,7 @@
                 onRemove={removeUnit}
                 onRename={renameUnit}
                 onMinutes={setUnitMinutes}
+                onSwapMinutes={swapUnitMinutes}
                 onLineup={setUnitLineup}
                 onUseAsClosingFive={useUnitAsClosingFive}
               />

@@ -40,6 +40,7 @@ import {
   type FullCourtReportKind,
   type FullCourtReportTarget,
   type FullCourtSeasonCheckpoint,
+  type FullCourtSeasonScore,
   type FullCourtTactics,
   type Seed,
 } from '@hoop-rush/data-contracts';
@@ -69,6 +70,7 @@ import { loadFullCourtHealthProfiles } from './full-court-health-profiles.js';
 import { resolveFullCourtSeasonLock } from './full-court-season-lock.js';
 import {
   fullCourtGameDayReadiness,
+  fullCourtResultOf,
   fullCourtSimulationNotice,
   type FullCourtSimulationNotice,
 } from './full-court-season-presenter.js';
@@ -97,6 +99,13 @@ export interface FullCourtPlayback {
   readonly note: string | null;
 }
 
+export interface FullCourtSimProgress {
+  readonly completed: number;
+  readonly total: number;
+  readonly latestScore?: FullCourtSeasonScore;
+  readonly record?: { readonly wins: number; readonly losses: number };
+}
+
 export class FullCourtController {
   index = $state.raw<FullCourtCatalogIndex | null>(null);
   draft = $state.raw<FullCourtDraftState | null>(null);
@@ -118,7 +127,7 @@ export class FullCourtController {
   pendingForfeit = $state(false);
   busy = $state(false);
   simulating = $state(false);
-  simProgress = $state.raw<{ completed: number; total: number } | null>(null);
+  simProgress = $state.raw<FullCourtSimProgress | null>(null);
   stopRequested = $state(false);
   restingPlayerIds = $state.raw<readonly string[]>([]);
   restingForGameId = $state.raw<string | null>(null);
@@ -147,8 +156,33 @@ export class FullCourtController {
       observer: {
         isActive: () => !this.#isDisposed(),
         stopRequested: () => this.stopRequested,
-        progress: (completed, total) => {
-          this.simProgress = { completed, total };
+        progress: (completed, total, latestScore) => {
+          const season = this.season;
+          if (season === null || this.playoffs !== null) {
+            this.simProgress = { completed, total };
+            return;
+          }
+          const { userTeamId } = season.lock.season;
+          let wins = this.simProgress?.record?.wins ?? 0;
+          let losses = this.simProgress?.record?.losses ?? 0;
+          if (completed === 0) {
+            wins = 0;
+            losses = 0;
+            for (const score of season.scores) {
+              if (score.homeTeamId !== userTeamId && score.awayTeamId !== userTeamId) continue;
+              if (fullCourtResultOf(score, userTeamId).won) wins += 1;
+              else losses += 1;
+            }
+          } else if (latestScore !== undefined) {
+            if (fullCourtResultOf(latestScore, userTeamId).won) wins += 1;
+            else losses += 1;
+          }
+          this.simProgress = {
+            completed,
+            total,
+            record: { wins, losses },
+            ...(latestScore === undefined ? {} : { latestScore }),
+          };
         },
         seasonCommitted: (commit) => {
           const season = this.season;

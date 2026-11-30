@@ -66,7 +66,7 @@ export interface FullCourtGamePlanClear {
 export interface FullCourtAdvanceObserver {
   readonly isActive: () => boolean;
   readonly stopRequested: () => boolean;
-  readonly progress: (completed: number, total: number) => void;
+  readonly progress: (completed: number, total: number, score?: FullCourtSeasonScore) => void;
   readonly seasonCommitted: (commit: FullCourtSeasonCommit) => void;
   readonly playoffsCommitted: (state: FullCourtAdvancePlayoffState) => void;
   readonly publishedGame: (game: FullCourtPlayedGame | null) => void;
@@ -193,7 +193,11 @@ export class FullCourtAdvanceSession {
 
         acceptNextForfeit = false;
         played += 1;
-        observer.progress(played, Math.max(total, played));
+        observer.progress(
+          played,
+          Math.max(total, played),
+          outcome.scores.find((score) => score.gameId === userGameId),
+        );
         checkpoint = outcome.checkpoint;
         latestGame = outcome.userGame.kind === 'played' ? outcome.userGame : null;
         pendingScores.push(...outcome.scores);

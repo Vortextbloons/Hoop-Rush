@@ -27,6 +27,7 @@
     onMinutes,
     onLineup,
     onUseAsClosingFive,
+    onSwapMinutes,
   }: {
     units: readonly FullCourtNamedUnitDraft[];
     roster: readonly SimulationPlayer[];
@@ -39,6 +40,7 @@
     onMinutes: (index: number, minutes: number) => void;
     onLineup: (index: number, playerIds: string[]) => void;
     onUseAsClosingFive: (index: number) => void;
+    onSwapMinutes: (left: number, right: number) => void;
   } = $props();
 
   const playerById = $derived(
@@ -52,6 +54,20 @@
   );
   const remaining = $derived(Math.max(0, FULL_COURT_UNIT_MINUTE_BUDGET - planned));
   const overBudget = $derived(planned > FULL_COURT_UNIT_MINUTE_BUDGET);
+
+  let firstIndex = $state(0);
+  let secondIndex = $state(1);
+  const first = $derived(units[firstIndex] ?? units[0]);
+  const second = $derived(units[secondIndex] ?? units[1]);
+  const compare = $derived.by(() => {
+    if (first === undefined || second === undefined || first === second) return [];
+    const delta = (second.plannedMinutes ?? 0) - (first.plannedMinutes ?? 0);
+    return roster.flatMap((player) => {
+      const firstHas = first.playerIds.includes(player.playerId);
+      const secondHas = second.playerIds.includes(player.playerId);
+      return firstHas === secondHas ? [] : [{ player, minutes: firstHas ? delta : -delta }];
+    });
+  });
 
   function unitPlayers(unit: FullCourtNamedUnitDraft): SimulationPlayer[] {
     return unit.playerIds
@@ -104,6 +120,59 @@
       <span>12:00</span>
     </div>
   </div>
+
+  {#if units.length >= 2 && first && second}
+    <details class="rounded-lg border border-line-soft bg-surface-1 p-3">
+      <summary class="flex min-h-11 cursor-pointer items-center text-sm font-semibold"
+        >Compare two units</summary
+      >
+      <div class="mt-2 grid grid-cols-2 gap-2">
+        {#each [{ unit: first, side: 'First' }, { unit: second, side: 'Second' }] as item (item.side)}
+          <div class="min-w-0 rounded-lg bg-surface-2 p-2">
+            <label class="grid grid-cols-[minmax(0,1fr)] gap-1 text-xs">
+              <span class="ui-label">{item.side} unit</span>
+              <select
+                class="min-h-11 min-w-0 rounded-md border border-line-soft bg-surface-1 px-1.5 text-sm"
+                value={units.indexOf(item.unit)}
+                onchange={(event) => {
+                  const index = Number(event.currentTarget.value);
+                  if (item.side === 'First') firstIndex = index;
+                  else secondIndex = index;
+                }}
+              >
+                {#each units as unit, index (index)}
+                  <option value={index}>{unit.name || `Unit ${index + 1}`}</option>
+                {/each}
+              </select>
+            </label>
+            <p class="mt-2 text-sm font-semibold">{item.unit.plannedMinutes ?? 0} planned min</p>
+            <ul class="mt-1 space-y-1 text-xs break-words">
+              {#each unitPlayers(item.unit) as player (player.playerId)}
+                <li>{player.displayName}</li>
+              {/each}
+            </ul>
+          </div>
+        {/each}
+      </div>
+      {#if first !== second && (first.plannedMinutes ?? 0) !== (second.plannedMinutes ?? 0)}
+        {#if compare.length > 0}
+          <p class="ui-label mt-3">Player minutes after swapping</p>
+          <ul class="mt-1 grid gap-1 text-sm sm:grid-cols-2">
+            {#each compare as { player, minutes } (player.playerId)}
+              <li>{player.displayName} ? {minutes > 0 ? '+' : ''}{minutes} min</li>
+            {/each}
+          </ul>
+        {/if}
+        <Button
+          class="mt-3 min-h-11"
+          tone="secondary"
+          disabled={locked}
+          onclick={() => onSwapMinutes(units.indexOf(first), units.indexOf(second))}
+          >Swap planned minutes</Button
+        >
+      {/if}
+    </details>
+  {/if}
 
   {#if units.length === 0}
     <p class="unit-empty">
