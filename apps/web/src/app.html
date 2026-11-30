@@ -36,7 +36,8 @@
           if (lite) document.documentElement.setAttribute('data-lite', '');
         } catch (e) {}
         var path = location.pathname.replace(/\/+$/, '');
-        if (/\/multiplayer$/.test(path)) return;
+        var root = new URL('%sveltekit.assets%/', location.origin).pathname.replace(/\/+$/, '');
+        if (path === root || /\/multiplayer$/.test(path)) return;
         if (document.documentElement.hasAttribute('data-lite')) return;
         var link = document.createElement('link');
         link.rel = 'preload';

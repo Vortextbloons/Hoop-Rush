@@ -291,6 +291,7 @@ describe('FullCourtAdvanceSession regular season', () => {
     });
     const session = new FullCourtAdvanceSession({
       advanceSeasonSlot: (input) => {
+        expect(input.overlapAiGames).toBe(true);
         const slot = input.expectedThroughSlot + 1;
         if (slot === 6) {
           const fixture = input.lock.season.games[0];

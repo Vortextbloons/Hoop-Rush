@@ -30,7 +30,12 @@ export function resolveHeadshotUrls(
   const urls: string[] = [];
   const primary = resolveHeadshotUrl(manifest, player.playerExternalId);
   const nbaAvailable = player.altIds?.nbaHeadshotAvailable ?? true;
-  if (primary && nbaAvailable) urls.push(primary);
+  if (primary && nbaAvailable) {
+    if (primary.startsWith('https://cdn.nba.com/headshots/nba/latest/1040x760/')) {
+      urls.push(primary.replace('/1040x760/', '/260x190/'));
+    }
+    urls.push(primary);
+  }
   const secondary = resolveSecondaryHeadshotUrl(manifest, player);
   if (secondary) urls.push(secondary);
   const photoUrl = player.altIds?.photoUrl ?? null;

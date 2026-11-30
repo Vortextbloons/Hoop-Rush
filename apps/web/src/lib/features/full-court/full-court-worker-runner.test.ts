@@ -116,7 +116,7 @@ function profilesOf(season: FullCourtRegularSeason): FullCourtHealthProfileSet {
   });
 }
 
-function installWorkerLanes(auxCount: number): {
+function installWorkerLanes(hardwareConcurrency: number): {
   readonly workers: FakeWorker[];
   restore(): void;
 } {
@@ -131,7 +131,7 @@ function installWorkerLanes(auxCount: number): {
   }
   Object.defineProperty(globalThis, 'navigator', {
     configurable: true,
-    value: { hardwareConcurrency: auxCount + 1 },
+    value: { hardwareConcurrency },
   });
   (globalThis as { Worker?: typeof Worker }).Worker = PoolWorker as unknown as typeof Worker;
   return {
@@ -146,6 +146,23 @@ function installWorkerLanes(auxCount: number): {
 }
 
 describe('FullCourtWorkerRunner', () => {
+  it('keeps season simulation on one worker with two reported cores', async () => {
+    const harness = installWorkerLanes(2);
+    const runner = createFullCourtWorkerRunner({ newRequestId: requestIds() });
+    try {
+      const result = runner.simulateSlot(LOCK, CHECKPOINT);
+      expect(harness.workers).toHaveLength(1);
+      const worker = harness.workers[0];
+      if (worker === undefined) throw new Error('Missing season worker');
+      expect(postedRequest(worker, 0).type).toBe('full-court-simulate-slot');
+      runner.dispose();
+      await expect(result).rejects.toThrow('disposed');
+    } finally {
+      runner.dispose();
+      harness.restore();
+    }
+  });
+
   it('sends the locked season once and references it by run and digest later', async () => {
     const fake = new FakeWorker();
     const runner = createFullCourtWorkerRunner({
@@ -197,7 +214,7 @@ describe('FullCourtWorkerRunner', () => {
   });
 
   it('returns a rest or forfeit decision before dispatching any AI lane job', async () => {
-    const harness = installWorkerLanes(2);
+    const harness = installWorkerLanes(4);
     try {
       const runner = createFullCourtWorkerRunner({ newRequestId: requestIds() });
       const fixture = LOCK.season.games.find(
@@ -239,8 +256,8 @@ describe('FullCourtWorkerRunner', () => {
     }
   });
 
-  it('assembles a multi-lane injury and perk slot exactly like the engine', async () => {
-    const harness = installWorkerLanes(2);
+  it('starts batch AI fixtures alongside the user game and assembles the same result', async () => {
+    const harness = installWorkerLanes(4);
     try {
       const runner = createFullCourtWorkerRunner({ newRequestId: requestIds() });
       const profiles = profilesOf(LOCK.season);
@@ -258,7 +275,7 @@ describe('FullCourtWorkerRunner', () => {
         },
       };
 
-      const pending = runner.simulateSlot(lock, checkpoint, options);
+      const pending = runner.simulateSlot(lock, checkpoint, options, true);
       const main = harness.workers[0];
       if (main === undefined) throw new Error('missing main worker');
       const userRequest = postedRequest(main, 0);
@@ -267,7 +284,14 @@ describe('FullCourtWorkerRunner', () => {
         lock: { digest: lock.digest, injuryProfiles: { catalogHash: CATALOG_HASH } },
         options,
       });
-      expect(harness.workers).toHaveLength(1);
+      expect(harness.workers).toHaveLength(3);
+      expect(harness.workers.slice(1).map((lane) => postedRequest(lane, 0).type)).toEqual([
+        'full-court-simulate-ai-games',
+        'full-court-simulate-ai-games',
+      ]);
+      await expect(runner.simulateSlot(lock, checkpoint, options, true)).rejects.toThrow(
+        'already running',
+      );
       const userOutcome = simulateFullCourtUserSlot(
         lock,
         checkpoint,
@@ -319,6 +343,48 @@ describe('FullCourtWorkerRunner', () => {
       await expect(pending).resolves.toEqual(expected);
       runner.dispose();
     } finally {
+      harness.restore();
+    }
+  });
+
+  it('discards batches started before a user decision and can retry the slot', async () => {
+    const harness = installWorkerLanes(3);
+    const runner = createFullCourtWorkerRunner({ newRequestId: requestIds() });
+    try {
+      const pending = runner.simulateSlot(LOCK, CHECKPOINT, {}, true);
+      const [main, auxiliary] = harness.workers;
+      const fixture = LOCK.season.games.find(
+        (game) =>
+          game.slot === 1 &&
+          (game.homeTeamId === LOCK.season.userTeamId ||
+            game.awayTeamId === LOCK.season.userTeamId),
+      );
+      if (main === undefined || auxiliary === undefined || fixture === undefined)
+        throw new Error('missing workers or fixture');
+      const outcome = { kind: 'decision', reason: 'confirm-forfeit', fixture } as const;
+      main.emit({
+        schemaVersion: 1,
+        type: 'full-court-user-slot-result',
+        requestId: postedRequest(main, 0).requestId,
+        outcome,
+      });
+      await expect(pending).resolves.toEqual(outcome);
+      expect(auxiliary.terminated).toBe(true);
+      expect(main.posted).toHaveLength(1);
+
+      const retry = runner.simulateSlot(LOCK, CHECKPOINT, {}, true);
+      const nextAuxiliary = harness.workers[2];
+      if (nextAuxiliary === undefined) throw new Error('missing replacement worker');
+      expect(postedRequest(nextAuxiliary, 0)).toHaveProperty('lock.digest', LOCK.digest);
+      main.emit({
+        schemaVersion: 1,
+        type: 'full-court-user-slot-result',
+        requestId: postedRequest(main, 1).requestId,
+        outcome,
+      });
+      await expect(retry).resolves.toEqual(outcome);
+    } finally {
+      runner.dispose();
       harness.restore();
     }
   });

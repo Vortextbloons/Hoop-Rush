@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import ServiceErrorPanel from '#lib/components/ServiceErrorPanel.svelte';
+  import Button from '#lib/components/ui/Button.svelte';
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
   import PageShell from '#lib/components/ui/PageShell.svelte';
   import HoopLegacyCareerView from '#lib/features/hoop-legacy/HoopLegacyCareerView.svelte';
@@ -72,6 +73,16 @@
         message={journeyView.message}
         homeLink
       />
+      <div class="mt-4">
+        <Button
+          tone="danger"
+          onclick={() => {
+            if (window.confirm('Permanently delete this Hoop Legacy run and all its progress?')) {
+              void journey.abandonRun();
+            }
+          }}>Abandon run</Button
+        >
+      </div>
     </PageShell>
   {:else}
     <PageShell as="section" width="lg" padding="xl">

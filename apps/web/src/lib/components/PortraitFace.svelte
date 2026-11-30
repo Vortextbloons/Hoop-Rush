@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import type { PortraitId } from '@hoop-rush/data-contracts';
   import { resolvePortraitAssets } from '#lib/portraits/portrait-assets.js';
   import { loadPortraitAsset } from '#lib/portraits/portrait-cache.js';
@@ -114,7 +115,7 @@
 
     // Keep the previous render visible while a recolour of the same portrait
     // is recomputed; only a first load shows the initials placeholder.
-    if (status !== 'ready') status = 'loading';
+    if (untrack(() => status) !== 'ready') status = 'loading';
     const cancelled = (): boolean => current !== generation;
 
     const run = async (): Promise<void> => {
@@ -125,12 +126,17 @@
         return;
       }
       const portraitUrl = urls.portrait;
-      const portrait = await createImageBitmap(await loadPortraitAsset(portraitUrl));
+      const [portraitBytes, maskBytes] = await Promise.all([
+        loadPortraitAsset(portraitUrl),
+        colour === null ? null : loadPortraitAsset(urls.mask),
+      ]);
+      if (cancelled()) return;
+      const portrait = await createImageBitmap(portraitBytes);
       let mask: ImageBitmap | null = null;
       try {
         if (cancelled()) return;
-        if (colour !== null) {
-          mask = await createImageBitmap(await loadPortraitAsset(urls.mask));
+        if (maskBytes !== null) {
+          mask = await createImageBitmap(maskBytes);
         }
         if (cancelled()) return;
 

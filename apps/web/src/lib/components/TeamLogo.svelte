@@ -36,7 +36,7 @@
       height="20"
       class="h-full w-full object-contain"
       loading={eager ? 'eager' : 'lazy'}
-      fetchpriority={eager ? 'high' : 'low'}
+      fetchpriority={eager ? 'high' : 'auto'}
       decoding="async"
       referrerpolicy="no-referrer"
       onerror={fallback.onError}

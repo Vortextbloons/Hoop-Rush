@@ -54,7 +54,7 @@
     initArenaSoundForLiteMode();
   });
   $effect(() => {
-    if (!browser || isMultiplayerLobby) return;
+    if (!browser || isMultiplayerLobby || routeId === '/') return;
     if (isLiteMode()) return;
     deferIdle(() => {
       void import('#lib/data.js').then(({ warmManifest }) => warmManifest());

@@ -43,6 +43,7 @@ export interface FullCourtWorkerRunner {
     lock: FullCourtSeasonLock,
     checkpoint: FullCourtSeasonCheckpoint,
     options?: FullCourtSeasonSlotOptions,
+    overlapAiGames?: boolean,
   ): Promise<FullCourtSeasonSlotOutcome>;
   simulateGame(
     lock: FullCourtPlayoffLock,
@@ -102,9 +103,9 @@ class BrowserFullCourtWorkerRunner implements FullCourtWorkerRunner {
     if (
       options.createWorker === undefined &&
       typeof navigator !== 'undefined' &&
-      navigator.hardwareConcurrency > 1
+      navigator.hardwareConcurrency > 2
     ) {
-      const auxCount = Math.min(5, Math.max(0, navigator.hardwareConcurrency - 1));
+      const auxCount = Math.min(5, navigator.hardwareConcurrency - 2);
       for (let index = 0; index < auxCount; index += 1) {
         this.lanes.push({
           transport: createTransport(),
@@ -118,12 +119,16 @@ class BrowserFullCourtWorkerRunner implements FullCourtWorkerRunner {
     lock: FullCourtSeasonLock,
     checkpoint: FullCourtSeasonCheckpoint,
     options: FullCourtSeasonSlotOptions = {},
+    overlapAiGames = false,
   ): Promise<FullCourtSeasonSlotOutcome> {
+    if (this.transport.busy || this.lanes.some(({ transport }) => transport.busy)) {
+      return Promise.reject(new Error('a full court job is already running'));
+    }
     if (
       this.lanes.length > 0 &&
       checkpoint.completedThroughSlot < NBA_REGULAR_SEASON_GAMES_PER_TEAM
     ) {
-      return this.simulateSlotParallel(lock, checkpoint, options);
+      return this.simulateSlotParallel(lock, checkpoint, options, overlapAiGames);
     }
     return this.runSingleSlot(lock, checkpoint, options);
   }
@@ -132,6 +137,7 @@ class BrowserFullCourtWorkerRunner implements FullCourtWorkerRunner {
     lock: FullCourtSeasonLock,
     checkpoint: FullCourtSeasonCheckpoint,
     options: FullCourtSeasonSlotOptions,
+    overlapAiGames: boolean,
   ): Promise<FullCourtSeasonSlotOutcome> {
     const slot = checkpoint.completedThroughSlot + 1;
     const entries = lock.season.games.filter((game) => game.slot === slot);
@@ -157,15 +163,16 @@ class BrowserFullCourtWorkerRunner implements FullCourtWorkerRunner {
       options,
     };
 
-    // A decision must not burn the AI lane jobs: only a resolved user game can
-    // be joined with the rest of the slot.
-    const userOutcome = await this.runSeasonJob<FullCourtUserSlotOutcome>(userRequest, (message) =>
+    const userJob = this.runSeasonJob<FullCourtUserSlotOutcome>(userRequest, (message) =>
       message.type === 'full-court-user-slot-result' ? message.outcome : null,
     );
-    if (userOutcome.kind !== 'user-ready') return userOutcome;
+    if (!overlapAiGames) {
+      const userOutcome = await userJob;
+      if (userOutcome.kind !== 'user-ready') return userOutcome;
+    }
 
     const activeLanes = Math.min(this.lanes.length + 1, aiGameIds.length);
-    const aiPromises: Promise<FullCourtAiGameChunk>[] = [];
+    const aiPromises: Promise<FullCourtAiGameChunk | null>[] = [];
     for (let laneIndex = 0; laneIndex < activeLanes; laneIndex += 1) {
       const start = Math.ceil((laneIndex * aiGameIds.length) / activeLanes);
       const end = Math.ceil(((laneIndex + 1) * aiGameIds.length) / activeLanes);
@@ -195,7 +202,13 @@ class BrowserFullCourtWorkerRunner implements FullCourtWorkerRunner {
       const completeOf = (message: FullCourtWorkerMessage) =>
         message.type === 'full-court-ai-games-result' ? message.chunk : null;
       if (lane === undefined) {
-        aiPromises.push(this.runSeasonJob(aiRequest, completeOf));
+        aiPromises.push(
+          userJob.then((outcome) =>
+            outcome.kind === 'user-ready' && this.generation === generation
+              ? this.runSeasonJob(aiRequest, completeOf)
+              : null,
+          ),
+        );
         continue;
       }
       aiPromises.push(
@@ -213,8 +226,33 @@ class BrowserFullCourtWorkerRunner implements FullCourtWorkerRunner {
       );
     }
 
-    const aiChunks = (await Promise.allSettled(aiPromises)).map((result) => {
+    const settledAi = Promise.allSettled(aiPromises);
+    const discardAi = async () => {
+      if (this.generation === generation) {
+        for (const lane of this.lanes) {
+          lane.transport.dispose('the full court user game did not complete');
+        }
+      }
+      await settledAi;
+      if (this.generation === generation) {
+        for (const lane of this.lanes) lane.hydratedSeason = null;
+      }
+    };
+    const userOutcome = await userJob.catch(async (error: unknown) => {
+      await discardAi();
+      throw error;
+    });
+    if (userOutcome.kind !== 'user-ready') {
+      await discardAi();
+      return userOutcome;
+    }
+    const settled = await settledAi;
+    if (this.generation !== generation)
+      throw new Error('the full court worker runner was disposed');
+
+    const aiChunks = settled.map((result) => {
       if (result.status === 'rejected') throw result.reason;
+      if (result.value === null) throw new Error('a full court AI job returned no result');
       return result.value;
     });
     return assembleFullCourtSlot(lock, checkpoint, userOutcome, aiChunks);

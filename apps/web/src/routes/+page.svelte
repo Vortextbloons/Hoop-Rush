@@ -120,12 +120,6 @@
   }
   onMount(() => {
     let cancelled = false;
-    getManifest().then(
-      (m) => {
-        if (!cancelled) manifest = m;
-      },
-      () => {},
-    );
     deferIdle(() => {
       if (cancelled) return;
       void import('#lib/persistence.js')
@@ -150,7 +144,15 @@
             ]);
           if (cancelled) return;
           if (checkpoint.status === 'fulfilled') active = checkpoint.value;
-          if (completed.status === 'fulfilled') recent = completed.value.slice(0, 3);
+          if (completed.status === 'fulfilled' && completed.value.length > 0) {
+            recent = completed.value.slice(0, 3);
+            void getManifest().then(
+              (m) => {
+                if (!cancelled) manifest = m;
+              },
+              () => {},
+            );
+          }
           if (draft.status === 'fulfilled') classicDraft = draft.value?.draft ?? null;
           if (capRush.status === 'fulfilled') capRushStage = capRush.value?.stage ?? null;
           if (havoc.status === 'fulfilled') havocStage = havoc.value?.completionState ?? null;

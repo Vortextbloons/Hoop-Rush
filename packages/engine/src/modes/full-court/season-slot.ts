@@ -185,20 +185,20 @@ export type FullCourtUserSlotOutcome =
       readonly userGame: ResolvedGame;
     };
 
+interface ReadySlot {
+  readonly kind: 'ready';
+  readonly checkpoint: FullCourtSeasonCheckpoint;
+  readonly slot: number;
+  readonly entries: readonly FullCourtLeagueGame[];
+  readonly userFixture: FullCourtLeagueGame;
+  readonly userSide: 'home' | 'away';
+}
+
 function validatedSlotContext(
   lock: FullCourtSeasonLock,
   previous: FullCourtSeasonCheckpoint,
   aiGameIds?: readonly string[],
-):
-  | { readonly kind: 'season-complete' }
-  | {
-      readonly kind: 'ready';
-      readonly checkpoint: FullCourtSeasonCheckpoint;
-      readonly slot: number;
-      readonly entries: readonly FullCourtLeagueGame[];
-      readonly userFixture: FullCourtLeagueGame;
-      readonly userSide: 'home' | 'away';
-    } {
+): ReadySlot | { readonly kind: 'season-complete' } {
   const checkpoint = (
     aiGameIds === undefined ? fullCourtSeasonCheckpointSchema : fullCourtSeasonAiCheckpointSchema
   ).parse(previous);
@@ -403,7 +403,15 @@ export function simulateFullCourtUserSlot(
 ): FullCourtUserSlotOutcome {
   const validated = validatedSlotContext(lock, previous);
   if (validated.kind === 'season-complete') return validated;
-  const { checkpoint, slot, userFixture, userSide } = validated;
+  return playUserSlot(lock, validated, context, options);
+}
+
+function playUserSlot(
+  lock: FullCourtSeasonLock,
+  { checkpoint, slot, userFixture, userSide }: ReadySlot,
+  context: EngineContext,
+  options: FullCourtSeasonSlotOptions,
+): FullCourtUserSlotOutcome {
   const userGame = playSlotFixture(lock, checkpoint, userFixture, true, userSide, context, options);
   if (userGame.kind === 'rest-conflict') {
     return { kind: 'decision', reason: 'rest-conflict', fixture: userFixture };
@@ -458,15 +466,27 @@ export function simulateFullCourtAiGames(
   if (validated.kind === 'season-complete') {
     return { scores: [], healthByTeam: {} };
   }
-  const { checkpoint, entries, userFixture, userSide } = validated;
+  const { entries, userFixture } = validated;
   const byId = new Map(entries.map((fixture) => [fixture.gameId, fixture]));
-  const healthByTeam: FullCourtSeasonCheckpoint['healthByTeam'] = {};
-  const scores: FullCourtSeasonScore[] = [];
-  for (const gameId of gameIds) {
+  const fixtures = gameIds.map((gameId) => {
     const fixture = byId.get(gameId);
     if (fixture === undefined || fixture === userFixture) {
       throw new Error(`Invalid Full Court AI game id ${gameId}`);
     }
+    return fixture;
+  });
+  return playAiFixtures(lock, validated, fixtures, context);
+}
+
+function playAiFixtures(
+  lock: FullCourtSeasonLock,
+  { checkpoint, userSide }: ReadySlot,
+  fixtures: readonly FullCourtLeagueGame[],
+  context: EngineContext,
+): FullCourtAiGameChunk {
+  const healthByTeam: FullCourtSeasonCheckpoint['healthByTeam'] = {};
+  const scores: FullCourtSeasonScore[] = [];
+  for (const fixture of fixtures) {
     const game = playSlotFixture(lock, checkpoint, fixture, false, userSide, context, {});
     if (game.kind === 'rest-conflict') throw new Error(`Invalid AI rotation for ${fixture.gameId}`);
     healthByTeam[fixture.homeTeamId] = game.health.home;
@@ -489,10 +509,17 @@ export function assembleFullCourtSlot(
 ): FullCourtSeasonSlotOutcome {
   const validated = validatedSlotContext(lock, previous);
   if (validated.kind === 'season-complete') return validated;
+  return assembleReadySlot(validated, userOutcome, aiChunks);
+}
+
+function assembleReadySlot(
+  { checkpoint, slot, entries, userFixture }: ReadySlot,
+  userOutcome: FullCourtUserSlotOutcome,
+  aiChunks: readonly FullCourtAiGameChunk[],
+): FullCourtSeasonSlotOutcome {
   if (userOutcome.kind === 'season-complete') {
     throw new Error('The completed Full Court slot cannot accept a user result');
   }
-  const { checkpoint, slot, entries, userFixture } = validated;
   if (userOutcome.kind === 'decision') {
     if (userOutcome.fixture.gameId !== userFixture.gameId) {
       throw new Error(
@@ -619,13 +646,11 @@ export function simulateFullCourtSeasonSlot(
 ): FullCourtSeasonSlotOutcome {
   const validated = validatedSlotContext(lock, previous);
   if (validated.kind === 'season-complete') return validated;
-  const userOutcome = simulateFullCourtUserSlot(lock, previous, context, options);
+  const userOutcome = playUserSlot(lock, validated, context, options);
   if (userOutcome.kind !== 'user-ready') {
-    return assembleFullCourtSlot(lock, previous, userOutcome, []);
+    return assembleReadySlot(validated, userOutcome, []);
   }
-  const aiGameIds = validated.entries
-    .filter((fixture) => fixture.gameId !== validated.userFixture.gameId)
-    .map((fixture) => fixture.gameId);
-  const aiChunk = simulateFullCourtAiGames(lock, previous, aiGameIds, context);
-  return assembleFullCourtSlot(lock, previous, userOutcome, [aiChunk]);
+  const aiFixtures = validated.entries.filter((fixture) => fixture !== validated.userFixture);
+  const aiChunk = playAiFixtures(lock, validated, aiFixtures, context);
+  return assembleReadySlot(validated, userOutcome, [aiChunk]);
 }

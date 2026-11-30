@@ -35,6 +35,7 @@ export interface FullCourtAdvanceSeasonCommandInput {
   readonly lock: FullCourtSeasonLock;
   readonly expectedThroughSlot: number;
   readonly previouslyCommitted?: FullCourtSeasonCheckpoint;
+  readonly overlapAiGames?: boolean;
   readonly options?: FullCourtSeasonSlotOptions;
 }
 
@@ -172,6 +173,7 @@ export class FullCourtAdvanceSession {
         const outcome = await this.#dependencies.advanceSeasonSlot({
           lock,
           expectedThroughSlot: completedBefore,
+          ...(request.count > 1 ? { overlapAiGames: true } : {}),
           ...(played > 0 ? { previouslyCommitted: checkpoint } : {}),
           options: fullCourtSlotOptions({
             coaching,

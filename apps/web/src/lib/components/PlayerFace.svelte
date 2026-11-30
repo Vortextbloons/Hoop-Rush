@@ -23,16 +23,17 @@
   const urls = $derived(resolveHeadshotUrls(manifest, player));
   let attempt = $state(0);
   let imgEl = $state<HTMLImageElement | null>(null);
+  let loadedSrc = $state('');
   const candidateKey = $derived(`${player.playerId}\0${urls.join('\0')}`);
   let lastCandidateKey = '';
   $effect(() => {
     if (candidateKey !== lastCandidateKey) {
       lastCandidateKey = candidateKey;
       attempt = 0;
+      loadedSrc = '';
     }
   });
   const src = $derived(urls[attempt] ?? '');
-  const showInitials = $derived(!src || attempt >= urls.length);
   const applyStallTimeout = $derived(shouldStallTimeoutHeadshot(src, urls, attempt, player));
   $effect(() => {
     const current = src;
@@ -65,7 +66,7 @@
 </script>
 
 <div class="relative shrink-0 overflow-hidden bg-surface-3 {faceClass}">
-  {#if src && !showInitials}
+  {#if src}
     {#key src}
       <img
         {src}
@@ -75,13 +76,15 @@
         height={size === 'xs' ? 24 : size === 'sm' ? 36 : size === 'xl' ? 96 : 48}
         class="h-full w-full origin-top scale-[1.2] object-cover object-top"
         loading={eager ? 'eager' : 'lazy'}
+        fetchpriority={eager ? 'high' : 'auto'}
         decoding="async"
         referrerpolicy="no-referrer"
+        onload={() => (loadedSrc = src)}
         onerror={onError}
       />
     {/key}
   {/if}
-  {#if showInitials}
+  {#if !src || loadedSrc !== src}
     <span
       class="absolute inset-0 grid place-items-center font-display font-extrabold text-muted-foreground"
     >

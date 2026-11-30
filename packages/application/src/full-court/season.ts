@@ -22,6 +22,7 @@ interface FullCourtSeasonDependencies {
     lock: FullCourtSeasonLock,
     checkpoint: FullCourtSeasonCheckpoint,
     options: FullCourtSeasonSlotOptions,
+    overlapAiGames?: boolean,
   ) => FullCourtSeasonSlotOutcome | Promise<FullCourtSeasonSlotOutcome>;
 }
 
@@ -63,6 +64,7 @@ export async function advanceFullCourtSeasonSlot(
     readonly lock: FullCourtSeasonLock;
     readonly expectedThroughSlot: number;
     readonly previouslyCommitted?: FullCourtSeasonCheckpoint;
+    readonly overlapAiGames?: boolean;
     readonly options?: FullCourtSeasonSlotOptions;
   },
   dependencies: FullCourtSeasonDependencies,
@@ -76,7 +78,7 @@ export async function advanceFullCourtSeasonSlot(
   if (checkpoint.completedThroughSlot !== input.expectedThroughSlot) {
     return { kind: 'stale', completedThroughSlot: checkpoint.completedThroughSlot };
   }
-  const outcome = await simulateSlot(lock, checkpoint, input.options ?? {});
+  const outcome = await simulateSlot(lock, checkpoint, input.options ?? {}, input.overlapAiGames);
   if (outcome.kind !== 'simulated') {
     if (input.previouslyCommitted !== undefined) {
       const saved = await repository.load(runId);

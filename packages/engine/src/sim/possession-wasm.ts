@@ -1,4 +1,4 @@
-﻿import type {
+import type {
   EraSimulationProfile,
   ShotZone,
   SimulationPlayer,
@@ -57,11 +57,11 @@ interface CachedTeamTables {
   readonly profile: EraSimulationProfile;
   readonly players: readonly SimulationPlayer[];
   readonly passingAnchorFactor: number;
-  readonly pickData: readonly number[];
+  readonly pickData: Float64Array;
   readonly pickTables: readonly RelativePickTable[];
-  readonly restData: readonly number[];
+  readonly restData: Float64Array;
   readonly restTables: readonly RelativePickTable[];
-  readonly assistData: readonly number[];
+  readonly assistData: Float64Array;
 }
 
 const teamTablesCache = new WeakMap<TeamPrep, CachedTeamTables>();
@@ -229,6 +229,48 @@ export function blockComponents(
   ];
 }
 
+function assistActionFactor(action: ActionType): number {
+  return action === 'transition'
+    ? 1.25
+    : action === 'cut'
+      ? 1.2
+      : action === 'pickAndRollRoll'
+        ? 1.25
+        : action === 'spotUp'
+          ? 1.15
+          : action === 'pickAndRoll'
+            ? 1.1
+            : action === 'postUp'
+              ? 0.85
+              : 0.5;
+}
+
+function assistZoneFactor(zone: ShotZone): number {
+  return zone === 'rim'
+    ? 1.15
+    : zone === 'shortMid'
+      ? 1.05
+      : zone === 'longMid'
+        ? 0.95
+        : zone === 'cornerThree'
+          ? 1.1
+          : 1;
+}
+
+function assistPasserBase(
+  profile: EraSimulationProfile,
+  passer: SimulationPlayer,
+  evidence: HavocEvidence | undefined,
+): number {
+  const anchorAuthoritative = evidence?.isAuthoritative('assist-anchor') ?? false;
+  const roleFactor =
+    anchorAuthoritative || !passer.anchors
+      ? 1
+      : 0.75 + Math.min(1, passer.anchors.assistsPerGame / 8) * 0.25;
+  const creation = 0.6 + 0.7 * creationScore(passer);
+  return profile.parameters.assistRate * C.assistCreditScale * roleFactor * creation;
+}
+
 export function assistBase(
   profile: EraSimulationProfile,
   passingAnchorFactor: number,
@@ -239,44 +281,11 @@ export function assistBase(
   evidence: HavocEvidence | undefined,
 ): number {
   const factor = 0.5 + (passer.ratings.passing - 50) / 100;
-  const anchorAuthoritative = evidence?.isAuthoritative('assist-anchor') ?? false;
-  const roleFactor =
-    anchorAuthoritative || !passer.anchors
-      ? 1
-      : 0.75 + Math.min(1, passer.anchors.assistsPerGame / 8) * 0.25;
-  const creation = 0.6 + 0.7 * creationScore(passer);
-  const actionFactor =
-    action === 'transition'
-      ? 1.25
-      : action === 'cut'
-        ? 1.2
-        : action === 'pickAndRollRoll'
-          ? 1.25
-          : action === 'spotUp'
-            ? 1.15
-            : action === 'pickAndRoll'
-              ? 1.1
-              : action === 'postUp'
-                ? 0.85
-                : 0.5;
-  const zoneFactor =
-    zone === 'rim'
-      ? 1.15
-      : zone === 'shortMid'
-        ? 1.05
-        : zone === 'longMid'
-          ? 0.95
-          : zone === 'cornerThree'
-            ? 1.1
-            : 1;
   const finishing = 0.9 + 0.2 * (zoneSkillRating(shooter, zone) / 100);
   return (
-    profile.parameters.assistRate *
-    C.assistCreditScale *
-    roleFactor *
-    creation *
-    actionFactor *
-    zoneFactor *
+    assistPasserBase(profile, passer, evidence) *
+    assistActionFactor(action) *
+    assistZoneFactor(zone) *
     finishing *
     (factor / Math.max(1e-9, passingAnchorFactor))
   );
@@ -380,14 +389,23 @@ function buildCachedTeamTables(
   }
   restData.push(...blockValue, ...blockValue, ...blockMax, ...blockMax);
 
-  const assistData: number[] = [];
-  for (const initiator of team.players) {
-    for (const shooter of team.players) {
-      for (const action of ACTION_TYPES) {
-        for (const zone of SHOT_ZONES) {
-          assistData.push(
-            assistBase(profile, passingAnchorFactor, initiator, action, zone, shooter, undefined),
-          );
+  const assistData = new Float64Array(count * count * ACTION_TYPES.length * SHOT_ZONES.length);
+  const finishers = team.players.map((shooter) =>
+    SHOT_ZONES.map((zone) => 0.9 + 0.2 * (zoneSkillRating(shooter, zone) / 100)),
+  );
+  const zoneFactors = SHOT_ZONES.map(assistZoneFactor);
+  const anchorDivisor = Math.max(1e-9, passingAnchorFactor);
+  let assistIndex = 0;
+  for (const passer of team.players) {
+    const base = assistPasserBase(profile, passer, undefined);
+    const passing = (0.5 + (passer.ratings.passing - 50) / 100) / anchorDivisor;
+    const actions = ACTION_TYPES.map((action) => base * assistActionFactor(action));
+    for (const finishing of finishers) {
+      for (const action of actions) {
+        for (let zone = 0; zone < SHOT_ZONES.length; zone += 1) {
+          assistData[assistIndex] =
+            action * (zoneFactors[zone] ?? 1) * (finishing[zone] ?? 1) * passing;
+          assistIndex += 1;
         }
       }
     }
@@ -397,9 +415,9 @@ function buildCachedTeamTables(
     profile,
     players: team.players,
     passingAnchorFactor,
-    pickData,
+    pickData: new Float64Array(pickData),
     pickTables,
-    restData,
+    restData: new Float64Array(restData),
     restTables,
     assistData,
   };
@@ -455,7 +473,7 @@ function buildStatic(ctx: TripContext): StaticLayout {
   const eraPoss = eraPossEstimatePerTrip(profile) ?? 1;
   let buffer = new Float64Array(4096);
   let length = 0;
-  const append = (values: readonly number[]): number => {
+  const append = (values: readonly number[] | Float64Array): number => {
     const end = length + values.length;
     if (end > buffer.length) {
       const grown = new Float64Array(Math.max(end, buffer.length * 2));
@@ -466,7 +484,16 @@ function buildStatic(ctx: TripContext): StaticLayout {
     length = end;
     return length;
   };
-  const data = { push: (...values: number[]) => append(values) };
+  const data = {
+    push: (...values: number[]) => {
+      if (values.length === 1 && length < buffer.length) {
+        buffer[length] = values[0] ?? 0;
+        length += 1;
+        return length;
+      }
+      return append(values);
+    },
+  };
   append([
     1,
     0,
@@ -511,7 +538,7 @@ function buildStatic(ctx: TripContext): StaticLayout {
   ]);
   const pickTables = new Map<number, PickTableEntry>();
   const table = (value: WeightedPickTable, items: readonly unknown[]): void => {
-    pickTables.set(length, { items, table: value });
+    if (!internalRng) pickTables.set(length, { items, table: value });
     data.push(value.total, ...value.weights);
   };
   const evidenceOf = (player: SimulationPlayer): HavocEvidence | undefined =>
@@ -533,9 +560,10 @@ function buildStatic(ctx: TripContext): StaticLayout {
 
     if (ctx.havoc === undefined) {
       const cached = buildCachedTeamTables(team, prep, profile, ctx.passingAnchorFactor);
-      const pickBase = length;
-      for (const rel of cached.pickTables) {
-        pickTables.set(pickBase + rel.offset, rel.entry);
+      if (!internalRng) {
+        for (const rel of cached.pickTables) {
+          pickTables.set(length + rel.offset, rel.entry);
+        }
       }
       append(cached.pickData);
       const turnoverValues: number[] = [];
@@ -559,9 +587,10 @@ function buildStatic(ctx: TripContext): StaticLayout {
         );
       }
       data.push(...turnoverValues, ...turnoverValues);
-      const restBase = length;
-      for (const rel of cached.restTables) {
-        pickTables.set(restBase + rel.offset, rel.entry);
+      if (!internalRng) {
+        for (const rel of cached.restTables) {
+          pickTables.set(length + rel.offset, rel.entry);
+        }
       }
       append(cached.restData);
       for (const shooter of team.players) {
