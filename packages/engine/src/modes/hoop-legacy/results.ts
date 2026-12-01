@@ -60,7 +60,8 @@ const TOTAL_FIELDS = [
   'fta',
 ] as const satisfies readonly (keyof HoopLegacyPlayerTotals)[];
 
-function emptyTotals(): HoopLegacyPlayerTotals {
+/** Zeroed counting totals, the starting point for any season or career split. */
+export function emptyHoopLegacyPlayerTotals(): HoopLegacyPlayerTotals {
   return {
     gamesPlayed: 0,
     gamesStarted: 0,
@@ -83,7 +84,8 @@ function emptyTotals(): HoopLegacyPlayerTotals {
   };
 }
 
-function addTotals(
+/** Adds two counting splits field by field. */
+export function addHoopLegacyPlayerTotals(
   left: HoopLegacyPlayerTotals,
   right: HoopLegacyPlayerTotals,
 ): HoopLegacyPlayerTotals {
@@ -92,8 +94,8 @@ function addTotals(
   ) as unknown as HoopLegacyPlayerTotals;
 }
 
-function totalsWithLine(totals: HoopLegacyPlayerTotals, line: PlayerLine): HoopLegacyPlayerTotals {
-  return addTotals(totals, {
+function playerLineTotals(line: PlayerLine): HoopLegacyPlayerTotals {
+  return {
     gamesPlayed: line.seconds > 0 ? 1 : 0,
     gamesStarted: line.started && line.seconds > 0 ? 1 : 0,
     seconds: line.seconds,
@@ -112,7 +114,20 @@ function totalsWithLine(totals: HoopLegacyPlayerTotals, line: PlayerLine): HoopL
     tpa: line.tpa,
     ftm: line.ftm,
     fta: line.fta,
-  });
+  };
+}
+
+/**
+ * Folds one committed box into a player's counting totals. The player ID is the
+ * only key, so a franchise change inside a season keeps one stat line. A player
+ * with no recorded line contributes zeroes.
+ */
+export function hoopLegacyGamePlayerTotals(
+  game: { readonly playerStats: HoopLegacyGameFacts['playerStats'] },
+  playerId: string,
+): HoopLegacyPlayerTotals {
+  const line = sidePlayerLine(game.playerStats, playerId);
+  return line === undefined ? emptyHoopLegacyPlayerTotals() : playerLineTotals(line);
 }
 
 function sidePlayerLine(
@@ -295,7 +310,10 @@ export function buildHoopLegacyPlayerCareerSummary(input: {
   const getSeason = (seasonKey: HoopLegacyGameFacts['seasonKey']) => {
     let totals = seasonTotals.get(seasonKey);
     if (totals === undefined) {
-      totals = { regularSeason: emptyTotals(), playoffs: emptyTotals() };
+      totals = {
+        regularSeason: emptyHoopLegacyPlayerTotals(),
+        playoffs: emptyHoopLegacyPlayerTotals(),
+      };
       seasonTotals.set(seasonKey, totals);
     }
     return totals;
@@ -308,10 +326,12 @@ export function buildHoopLegacyPlayerCareerSummary(input: {
       throw new Error(`Hoop Legacy results: duplicate regular-season game ${game.fixtureId}`);
     }
     regularIds.add(game.fixtureId);
-    const line = sidePlayerLine(game.playerStats, input.playerId);
-    if (line !== undefined) {
+    if (sidePlayerLine(game.playerStats, input.playerId) !== undefined) {
       const totals = getSeason(game.seasonKey);
-      totals.regularSeason = totalsWithLine(totals.regularSeason, line);
+      totals.regularSeason = addHoopLegacyPlayerTotals(
+        totals.regularSeason,
+        hoopLegacyGamePlayerTotals(game, input.playerId),
+      );
     }
   }
   const playoffIds = new Set<string>();
@@ -321,10 +341,12 @@ export function buildHoopLegacyPlayerCareerSummary(input: {
       throw new Error(`Hoop Legacy results: duplicate playoff game ${game.gameId}`);
     }
     playoffIds.add(game.gameId);
-    const line = sidePlayerLine(game.playerStats, input.playerId);
-    if (line !== undefined) {
+    if (sidePlayerLine(game.playerStats, input.playerId) !== undefined) {
       const totals = getSeason(game.seasonKey);
-      totals.playoffs = totalsWithLine(totals.playoffs, line);
+      totals.playoffs = addHoopLegacyPlayerTotals(
+        totals.playoffs,
+        hoopLegacyGamePlayerTotals(game, input.playerId),
+      );
     }
   }
 
@@ -334,21 +356,21 @@ export function buildHoopLegacyPlayerCareerSummary(input: {
       seasonKey,
       regularSeason: split.regularSeason,
       playoffs: split.playoffs,
-      totals: addTotals(split.regularSeason, split.playoffs),
+      totals: addHoopLegacyPlayerTotals(split.regularSeason, split.playoffs),
     }));
   const regularSeason = seasons.reduce(
-    (totals, season) => addTotals(totals, season.regularSeason),
-    emptyTotals(),
+    (totals, season) => addHoopLegacyPlayerTotals(totals, season.regularSeason),
+    emptyHoopLegacyPlayerTotals(),
   );
   const playoffs = seasons.reduce(
-    (totals, season) => addTotals(totals, season.playoffs),
-    emptyTotals(),
+    (totals, season) => addHoopLegacyPlayerTotals(totals, season.playoffs),
+    emptyHoopLegacyPlayerTotals(),
   );
   return {
     playerId: input.playerId,
     seasons,
     regularSeason,
     playoffs,
-    totals: addTotals(regularSeason, playoffs),
+    totals: addHoopLegacyPlayerTotals(regularSeason, playoffs),
   };
 }

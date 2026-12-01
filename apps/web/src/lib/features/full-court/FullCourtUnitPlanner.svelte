@@ -159,7 +159,7 @@
           <p class="ui-label mt-3">Player minutes after swapping</p>
           <ul class="mt-1 grid gap-1 text-sm sm:grid-cols-2">
             {#each compare as { player, minutes } (player.playerId)}
-              <li>{player.displayName} ? {minutes > 0 ? '+' : ''}{minutes} min</li>
+              <li>{player.displayName} · {minutes > 0 ? '+' : ''}{minutes} min</li>
             {/each}
           </ul>
         {/if}

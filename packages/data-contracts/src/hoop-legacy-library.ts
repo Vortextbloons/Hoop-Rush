@@ -91,6 +91,30 @@ export const hoopLegacyUniverseLibraryEntrySchema = z
   .strict();
 export type HoopLegacyUniverseLibraryEntry = z.infer<typeof hoopLegacyUniverseLibraryEntrySchema>;
 
+/**
+ * A stored universe whose save envelope names a different version. The
+ * original records stay untouched until the player deletes that save, so the
+ * library only carries its stable key and nothing read from the old payload.
+ */
+export const hoopLegacyUnavailableUniverseLibraryEntrySchema = z
+  .object({
+    universeId: idSchema,
+    unavailable: z.literal(true),
+  })
+  .strict();
+export type HoopLegacyUnavailableUniverseLibraryEntry = z.infer<
+  typeof hoopLegacyUnavailableUniverseLibraryEntrySchema
+>;
+
+export type HoopLegacyUniverseLibraryItem =
+  HoopLegacyUniverseLibraryEntry | HoopLegacyUnavailableUniverseLibraryEntry;
+
+export function isHoopLegacyUnavailableUniverseLibraryEntry(
+  item: HoopLegacyUniverseLibraryItem,
+): item is HoopLegacyUnavailableUniverseLibraryEntry {
+  return 'unavailable' in item;
+}
+
 const hoopLegacyBundleCommandIdentity = {
   commandId: commandIdSchema,
   universeId: idSchema,

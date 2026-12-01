@@ -5,6 +5,7 @@ import {
   HOOP_LEGACY_RULES_VERSION,
   canonicalJson,
   eraSimulationProfileSchema,
+  hoopLegacyStartCareerCommandSchema,
   hoopLegacyStartCareerReceiptSchema,
   hoopLegacyUndraftedSigningReceiptSchema,
   parseModernRoster,
@@ -711,4 +712,100 @@ test('keeps the foundation fixture path working when no career exists', async ()
   });
   const facts = hoopLegacyGameFactsFromSimulation(request, simulation);
   expect(facts.homePoints).not.toBe(facts.awayPoints);
+});
+
+test('carries a legal 4-foot-11 rookie from the start command into a simulated fixture', async () => {
+  const repository = new MemoryHoopLegacyCareerRepository();
+  await createUniverse(repository, 'legacy-shortest-rookie');
+  const started = await startHoopLegacyCareer(
+    {
+      universeId: 'legacy-shortest-rookie',
+      expectedRevision: 0,
+      commandId: 'legacy-shortest-rookie-start',
+      build: {
+        displayName: 'Shortest Legal Rookie',
+        age: 20,
+        positions: ['PG'],
+        heightInches: 59,
+        weightLbs: 145,
+        ratings: weakRatings(),
+      },
+      startedAtIso: STARTED_AT,
+    },
+    { repository },
+  );
+  if (started.kind !== 'committed') throw new Error('Expected a committed career');
+  const career = started.career;
+  if (career === null) throw new Error('Missing career');
+  const stored = repository.commands.get('legacy-shortest-rookie-start');
+  if (stored === undefined || stored.kind !== 'start-career') {
+    throw new Error('Expected a stored start-career command');
+  }
+  expect(hoopLegacyStartCareerCommandSchema.parse(stored.command).build.heightInches).toBe(59);
+
+  const draftProspect = started.draft?.prospects.find(
+    (prospect) => prospect.prospectId === career.controlledPlayerId,
+  );
+  expect(draftProspect?.player.heightInches).toBe(59);
+  expect(started.draft?.scouting.heightInches).toBe(59);
+
+  if (career.placement === null) {
+    // Undrafted rookies sign through the pending offer before they can play.
+    const offer = career.pendingOffers[0];
+    if (offer === undefined) throw new Error('Missing signing offer');
+    const signed = await signHoopLegacyUndraftedProspect(
+      {
+        universeId: 'legacy-shortest-rookie',
+        expectedRevision: started.universe.revision,
+        commandId: 'legacy-shortest-rookie-sign',
+        draftId: career.draftId,
+        franchiseId: offer.franchiseId,
+        contractKind: offer.contractKind,
+        signedAtIso: '2026-11-28T14:00:00.000Z',
+      },
+      { repository },
+    );
+    if (signed.kind !== 'committed') throw new Error('Expected a committed signing');
+    expect(signed.universe.career?.status).toBe('active');
+  }
+
+  const saved = await openHoopLegacyCareer(
+    { universeId: 'legacy-shortest-rookie' },
+    { repository },
+  );
+  if (saved === null) throw new Error('Expected the saved career to reopen');
+  const savedCareer = saved.career;
+  if (savedCareer === null) throw new Error('Missing saved career');
+  const savedProspect = saved.draft?.prospects.find(
+    (prospect) => prospect.prospectId === savedCareer.controlledPlayerId,
+  );
+  expect(savedProspect?.player.heightInches).toBe(59);
+  const placement = savedCareer.placement;
+  if (placement === null) throw new Error('Missing saved placement');
+  const franchiseId = placement.franchiseId;
+  const fixture = saved.universe.fixtures.find(
+    (candidate) =>
+      candidate.homeFranchiseId === franchiseId || candidate.awayFranchiseId === franchiseId,
+  );
+  if (fixture === undefined) throw new Error('Missing controlled team fixture');
+
+  const request = buildHoopLegacyFixtureSimulationRequest({ universe: saved.universe, fixture });
+  const controlledSide =
+    request.input.home.teamId === franchiseId ? request.input.home : request.input.away;
+  const controlled = controlledSide.roster.find(
+    (player) => player.playerId === savedCareer.controlledPlayerId,
+  );
+  expect(controlled?.heightInches).toBe(59);
+  expect(controlledSide.activePlayerIds).toContain(savedCareer.controlledPlayerId);
+
+  const simulation = simulateHoopLegacyHealthFixture(request.input, createEngineContext(), {
+    dayOffset: request.dayOffset,
+  });
+  const facts = hoopLegacyGameFactsFromSimulation(request, simulation);
+  const side =
+    facts.homeFranchiseId === franchiseId ? facts.playerStats.home : facts.playerStats.away;
+  const stats = side.find((player) => player.playerId === savedCareer.controlledPlayerId);
+  expect(stats).toBeDefined();
+  expect(stats?.seconds ?? 0).toBeGreaterThan(0);
+  expect(side.reduce((total, player) => total + player.seconds, 0)).toBeGreaterThan(0);
 });

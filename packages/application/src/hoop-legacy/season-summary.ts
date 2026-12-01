@@ -123,6 +123,61 @@ function controlledPlayerSummaryOf(input: {
   };
 }
 
+function controlledPlayerSummaryOf(input: {
+  readonly universe: HoopLegacyUniverse;
+  readonly regularSeasonGames: readonly HoopLegacyGameFacts[];
+  readonly playoffGames: readonly HoopLegacyPlayoffGameFacts[];
+}): HoopLegacyPlayerSeasonSummary | null {
+  const controlled = hoopLegacyControlledPlacement(input.universe);
+  if (controlled === null) return null;
+  const roster = hoopLegacyLiveRosterPlayers(input.universe, controlled.franchiseId);
+  const player = roster.find((candidate) => candidate.playerId === controlled.playerId);
+  if (player === undefined) {
+    throw new Error('hoop legacy: the controlled player is missing from the live roster');
+  }
+  const career = buildHoopLegacyPlayerCareerSummary({
+    playerId: controlled.playerId,
+    regularSeasonGames: input.regularSeasonGames,
+    playoffGames: input.playoffGames.map(toEnginePlayoffFact),
+  });
+  const season = career.seasons.find((entry) => entry.seasonKey === input.universe.seasonKey);
+  return {
+    playerId: controlled.playerId,
+    displayName: player.displayName,
+    franchiseId: franchiseIdSchema.parse(controlled.franchiseId),
+    role: controlled.role,
+    seasonKey: input.universe.seasonKey,
+    regularSeason: totalsOf(season?.regularSeason),
+    playoffs: totalsOf(season?.playoffs),
+    totals: totalsOf(season?.totals),
+    career: {
+      regularSeason: totalsOf(career.regularSeason),
+      playoffs: totalsOf(career.playoffs),
+      totals: totalsOf(career.totals),
+    },
+  };
+}
+
+/**
+ * Derives the controlled athlete's current-season stat line from committed
+ * boxes. The season summary and the career home share this one calculation, so
+ * both read the same totals. The caller scopes the facts: the durable recap
+ * reads the whole league, while the career home reads only the controlled
+ * franchise's committed games in the saved season.
+ *
+ * The player ID is the only accumulator key, so a franchise change inside the
+ * season keeps one line, and the regular-season and playoff splits stay
+ * separate. A new season starts at zero because the caller only supplies the
+ * saved season's facts.
+ */
+export function buildHoopLegacySeasonStatLine(input: {
+  readonly universe: HoopLegacyUniverse;
+  readonly regularSeasonGames: readonly HoopLegacyGameFacts[];
+  readonly playoffGames: readonly HoopLegacyPlayoffGameFacts[];
+}): HoopLegacyPlayerSeasonSummary | null {
+  return controlledPlayerSummaryOf(input);
+}
+
 /**
  * Builds the durable season recap from committed facts only: standings,
  * awards, the controlled athlete's season and career totals, and the

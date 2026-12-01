@@ -424,3 +424,61 @@ test('rejects watched facts that disagree with the recorded playback', () => {
     true,
   );
 });
+
+test('accepts, parses, and simulates a 4-foot-11 wire player through the worker boundary', async () => {
+  const base = request();
+  const shortest = base.input.home.roster[0];
+  if (shortest === undefined) throw new Error('fixture is missing its first home player');
+  const input = {
+    ...base,
+    input: {
+      ...base.input,
+      home: {
+        ...base.input.home,
+        roster: [
+          { ...shortest, heightInches: 59, weightLbs: 145 },
+          ...base.input.home.roster.slice(1),
+        ],
+      },
+    },
+  };
+
+  const fake = new FakeWorker();
+  const runner = createHoopLegacyWorkerRunner({
+    createWorker: () => fake.asWorker(),
+    newRequestId: () => 'hoop-legacy-shortest-1',
+  });
+  const pending = runner(input);
+  expect(fake.posted).toHaveLength(1);
+
+  const parsed = hoopLegacyWorkerRequestSchema.safeParse(fake.posted[0]);
+  expect(parsed.success).toBe(true);
+  if (!parsed.success || parsed.data.type !== 'hoop-legacy-simulate-fixture') {
+    throw new Error('expected a fixture request');
+  }
+  expect(parsed.data.input.home.roster[0]?.heightInches).toBe(59);
+
+  // The wire-validated input also runs on the real engine path and keeps the frame.
+  const simulation = simulateHoopLegacyHealthFixture(parsed.data.input, ENGINE_CONTEXT, {
+    dayOffset: parsed.data.dayOffset,
+  });
+  const facts = hoopLegacyGameFactsFromSimulation(
+    {
+      seasonKey: parsed.data.seasonKey,
+      fixture: parsed.data.fixture,
+      input: parsed.data.input,
+      dayOffset: parsed.data.dayOffset,
+    },
+    simulation,
+  );
+  expect(facts.playerStats.home.some((line) => line.playerId === shortest.playerId)).toBe(true);
+
+  fake.emit({
+    schemaVersion: HOOP_LEGACY_WORKER_WIRE_SCHEMA_VERSION,
+    type: 'hoop-legacy-fixture-result',
+    requestId: 'hoop-legacy-shortest-1',
+    facts,
+  });
+  expect(await pending).toEqual(facts);
+  runner.dispose();
+});

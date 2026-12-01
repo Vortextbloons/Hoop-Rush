@@ -6,9 +6,11 @@ import {
   hoopLegacyUniverseBundleSchema,
   hoopLegacyUniverseNameSchema,
   idSchema,
+  isHoopLegacyUnavailableUniverseLibraryEntry,
   type HoopLegacyBundleImportResult,
   type HoopLegacyUniverseBundle,
   type HoopLegacyUniverseLibraryEntry,
+  type HoopLegacyUniverseLibraryItem,
   type HoopLegacyUniverseLibraryMetadata,
 } from '@hoop-rush/data-contracts';
 import { createHoopLegacyUniverse } from './universe.ts';

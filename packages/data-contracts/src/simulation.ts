@@ -131,7 +131,7 @@ export const simulationPlayerSchema = z.object({
   playerVersionId: playerVersionIdSchema.optional(),
   displayName: z.string().min(1).max(96),
   positions: positionUnionSchema,
-  heightInches: z.number().int().min(60).max(96).nullable(),
+  heightInches: z.number().int().min(59).max(96).nullable(),
   weightLbs: z.number().int().min(120).max(400).nullable(),
   ratings: simulationRatingsSchema,
   tendencies: simulationTendenciesSchema,

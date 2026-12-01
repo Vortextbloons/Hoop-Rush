@@ -54,7 +54,7 @@ describe('Hoop Legacy setup rules', () => {
     expect(preview.budget).toBe(HOOP_LEGACY_CREATION_RULES.budget);
     expect(preview.budgetPolicy).toBe('standard');
     expect(preview.valid).toBe(true);
-    expect(preview.absoluteBounds.heightInches).toEqual([70, 90]);
+    expect(preview.absoluteBounds.heightInches).toEqual([59, 90]);
     expect(preview.physicalTradeoffs.map((tradeoff) => tradeoff.rating)).toEqual([
       'strength',
       'speed',

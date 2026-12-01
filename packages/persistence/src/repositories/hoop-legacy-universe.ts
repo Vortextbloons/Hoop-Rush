@@ -7,6 +7,7 @@ import {
   hoopLegacyFreeAgentSigningCommitInputSchema,
   hoopLegacyFreeAgentSigningReceiptSchema,
   commandIdSchema,
+  franchiseIdSchema,
   hoopLegacyOffseasonCommitInputSchema,
   hoopLegacyOffseasonReceiptSchema,
   hoopLegacyPlayoffBatchCommitInputSchema,
@@ -1913,6 +1914,43 @@ export class DexieHoopLegacyUniverseRepository {
       }
       return row.facts;
     });
+  }
+
+  /**
+   * Reads one franchise's committed boxes for a season without scanning the
+   * league. The saved schedule already names the fixtures that involve the
+   * franchise, so this is a bounded set of point reads on the primary key.
+   */
+  async listGameFactsForFranchise(
+    universeId: string,
+    franchiseId: string,
+    seasonKey?: string,
+  ): Promise<HoopLegacyGameFacts[]> {
+    const key = idSchema.parse(universeId);
+    const franchise = franchiseIdSchema.parse(franchiseId);
+    const universe = await this.open(key);
+    if (universe === null) return [];
+    const season = seasonKey === undefined ? universe.seasonKey : seasonKeySchema.parse(seasonKey);
+    if (season !== universe.seasonKey) {
+      throw new RangeError('Hoop Legacy franchise game facts are limited to the saved season');
+    }
+    const fixtureIds = universe.fixtures
+      .filter(
+        (fixture) => fixture.homeFranchiseId === franchise || fixture.awayFranchiseId === franchise,
+      )
+      .map((fixture) => fixture.fixtureId);
+    if (fixtureIds.length === 0) return [];
+    const rows = await this.db.hoopLegacyGameFacts.bulkGet(
+      fixtureIds.map((fixtureId) => [key, fixtureId]),
+    );
+    const facts: HoopLegacyGameFacts[] = [];
+    for (const raw of rows) {
+      if (raw === undefined) continue;
+      const row = parseGameFactRecord(raw);
+      verifyFactsMatchSchedule(universe, row.facts);
+      facts.push(row.facts);
+    }
+    return facts.sort((left, right) => left.scheduleOrder - right.scheduleOrder);
   }
 
   async getSeasonEdition(

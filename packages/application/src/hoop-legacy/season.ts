@@ -19,6 +19,7 @@ import {
   type FullCourtTeamHealth,
   type HoopLegacySeasonCheckpoint,
   type HoopLegacySeasonSummary,
+  type HoopLegacyPlayerSeasonSummary,
   type HoopLegacyTeamHealthMap,
   type HoopLegacyUniverse,
 } from '@hoop-rush/data-contracts';
@@ -42,7 +43,7 @@ import {
   hoopLegacyPregameDecisionFor,
   hoopLegacySeasonDigest,
 } from './season-game.ts';
-import { buildHoopLegacySeasonSummary } from './season-summary.ts';
+import { buildHoopLegacySeasonStatLine, buildHoopLegacySeasonSummary } from './season-summary.ts';
 import type {
   HoopLegacySeasonBatchFixtureResult,
   HoopLegacySeasonCommandLookup,
@@ -58,6 +59,8 @@ const openSeasonSummarySchema = z
   .object({ universeId: idSchema, seasonKey: z.string().min(1).max(16) })
   .strict();
 export type OpenHoopLegacySeasonSummaryInput = z.input<typeof openSeasonSummarySchema>;
+const openSeasonStatLineSchema = z.object({ universeId: idSchema }).strict();
+export type OpenHoopLegacySeasonStatLineInput = z.input<typeof openSeasonStatLineSchema>;
 
 export interface HoopLegacySeasonSnapshot {
   readonly universe: HoopLegacyUniverse;
@@ -256,6 +259,37 @@ export async function openHoopLegacySeasonSummary(
 ): Promise<HoopLegacySeasonSummary | null> {
   const parsed = openSeasonSummarySchema.parse(input);
   return dependencies.repository.getSeasonSummary(parsed.universeId, parsed.seasonKey);
+}
+
+/**
+ * Reads the controlled athlete's current-season stat line from committed
+ * artifacts only. The read is bounded to the controlled franchise's fixtures in
+ * the saved season, so a watched game, a simulation batch, or a reload costs the
+ * same small set of point reads instead of a league or career scan. It returns
+ * null when there is no active controlled athlete.
+ */
+export async function openHoopLegacySeasonStatLine(
+  input: OpenHoopLegacySeasonStatLineInput,
+  dependencies: HoopLegacySeasonDependencies,
+): Promise<HoopLegacyPlayerSeasonSummary | null> {
+  const parsed = openSeasonStatLineSchema.parse(input);
+  const universe = await dependencies.repository.open(parsed.universeId);
+  if (universe === null) return null;
+  const controlled = hoopLegacyControlledPlacement(universe);
+  if (controlled === null) return null;
+  const [regularSeasonGames, playoffGames] = await Promise.all([
+    dependencies.repository.listGameFactsForFranchise(
+      universe.universeId,
+      controlled.franchiseId,
+      universe.seasonKey,
+    ),
+    dependencies.repository.listPlayoffGames(universe.universeId, universe.seasonKey),
+  ]);
+  return buildHoopLegacySeasonStatLine({
+    universe,
+    regularSeasonGames,
+    playoffGames,
+  });
 }
 
 async function snapshotAfter(

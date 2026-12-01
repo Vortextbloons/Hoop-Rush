@@ -50,7 +50,11 @@ export interface HoopLegacyCreationRules {
   readonly ratingMinimum: number;
   readonly ratingMaximum: number;
   readonly ageRange: readonly [number, number];
-  /** Broad legal height window for any position. */
+  /**
+   * Broad legal height window for any position. Creation legality only: the
+   * AI-generated draft class draws from `heightInchesByPosition`, so widening
+   * this window never changes a seeded generated prospect.
+   */
   readonly heightInchesAbsolute: readonly [number, number];
   /** Typical height window by position; scouting guidance, never a blocker. */
   readonly heightInchesByPosition: Readonly<Record<Position, readonly [number, number]>>;
@@ -68,7 +72,7 @@ export const HOOP_LEGACY_CREATION_RULES: HoopLegacyCreationRules = Object.freeze
   ratingMinimum: 25,
   ratingMaximum: 90,
   ageRange: [18, 23] as const,
-  heightInchesAbsolute: [70, 90] as const,
+  heightInchesAbsolute: [59, 90] as const,
   heightInchesByPosition: {
     PG: [70, 78] as const,
     SG: [72, 81] as const,

@@ -169,6 +169,15 @@ export interface HoopLegacySeasonRepositoryPort extends HoopLegacyCareerReposito
     limit?: number,
     seasonKey?: string,
   ): Promise<HoopLegacyGameFacts[]>;
+  /**
+   * The committed boxes for one franchise in one season. The career home uses
+   * this bounded read so an update never scans the league or the career.
+   */
+  listGameFactsForFranchise(
+    universeId: string,
+    franchiseId: string,
+    seasonKey?: string,
+  ): Promise<HoopLegacyGameFacts[]>;
   listPlayoffGames(universeId: string, seasonKey?: string): Promise<HoopLegacyPlayoffGameFacts[]>;
   getSeasonSummary(universeId: string, seasonKey: string): Promise<HoopLegacySeasonSummary | null>;
   getOffseasonCommand(commandId: string): Promise<HoopLegacyOffseasonCommandLookup | null>;

@@ -486,13 +486,13 @@
     />
     {#if simProgress?.record}
       <p class="mt-2 text-sm font-semibold tabular-nums">
-        {userTeamName} ? {recordLabel(simProgress.record.wins, simProgress.record.losses)}
+        {userTeamName} · {recordLabel(simProgress.record.wins, simProgress.record.losses)}
       </p>
     {/if}
     {#if liveResult !== null}
       <p class="mt-1 text-sm text-muted-foreground">
         {liveResult.scoreLabel}{#if liveOpponent}
-          ? {liveOpponent.displayName}{/if}
+          · {liveOpponent.displayName}{/if}
       </p>
     {/if}
     <SimulationStatus
@@ -508,11 +508,11 @@
 {#snippet reviewPanel()}
   {#if review !== null}
     <Panel as="section" padding="md" aria-label="Season review">
-      <SectionHeading level={2} size="md" title={`Games ${review.start + 1}?${review.end}`} />
+      <SectionHeading level={2} size="md" title={`Games ${review.start + 1}–${review.end}`} />
       <dl class="mt-3 grid gap-2 text-sm sm:grid-cols-2">
         <div>
           <dt class="ui-label">Record</dt>
-          <dd>{recordLabel(review.wins, review.losses)} ? {signed(review.margin)} points</dd>
+          <dd>{recordLabel(review.wins, review.losses)} · {signed(review.margin)} points</dd>
           {#if review.marginChange !== null}
             <dd class="text-xs text-muted-foreground">
               {signed(Number(review.marginChange.toFixed(1)))} margin per game vs. last review
@@ -534,7 +534,7 @@
         {#if review.topUnit !== undefined}
           <div class="sm:col-span-2">
             <dt class="ui-label">Top-rated lineup</dt>
-            <dd>{review.topUnit.players.map((player) => player.displayName).join(' ? ')}</dd>
+            <dd>{review.topUnit.players.map((player) => player.displayName).join(' · ')}</dd>
             {#if review.unitChange !== null}
               <dd class="text-xs text-muted-foreground">
                 {signed(Number(review.unitChange.toFixed(1)))} net rating vs. last review

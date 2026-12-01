@@ -2,6 +2,8 @@ import { describe, expect, it } from 'bun:test';
 import {
   REQUIRED_RATING_KEYS,
   assignedPortraitId,
+  canonicalJson,
+  seasonDigestHex,
   seedSchema,
   simulationPlayerSchema,
   type Position,
@@ -139,7 +141,7 @@ describe('hoop legacy creation rules', () => {
 
     expect(preview.valid).toBe(true);
     expect(preview.issues).toEqual([]);
-    expect(preview.absoluteBounds.heightInches).toEqual([70, 90]);
+    expect(preview.absoluteBounds.heightInches).toEqual([59, 90]);
     expect(preview.physicalFrame.referenceWeightLbs).toBe(218);
     expect(preview.physicalFrame.weightOffsetLbs).toBe(42);
     expect(preview.ratingDeltas.strength).toBe(8);
@@ -162,6 +164,41 @@ describe('hoop legacy creation rules', () => {
     expect(prospect.player.ratings).toEqual(preview.effectiveRatings);
     expect(prospect.player.tendencies).toEqual(preview.tendencies);
     expect(prospect.overall).toBe(preview.overall);
+  });
+
+  it('accepts a legal 4-foot-11 created rookie through the player schema', () => {
+    const build: HoopLegacyBuildInput = {
+      ...weakBuild(),
+      displayName: 'Shortest Legal Guard',
+      positions: ['PG'],
+      heightInches: 59,
+      weightLbs: 145,
+    };
+    const preview = previewHoopLegacyBuild(build);
+
+    expect(preview.valid).toBe(true);
+    expect(preview.issues).toEqual([]);
+    expect(preview.absoluteBounds.heightInches).toEqual([59, 90]);
+    expect(preview.advisories.map((advisory) => advisory.code)).toEqual(['atypical-height']);
+    expect(preview.advisories[0]?.field).toBe('heightInches');
+    expect(preview.physicalFrame.heightOffsetInches).toBe(59 - 76);
+    expect(preview.effectiveRatings.strength).toBeLessThan(preview.purchasedRatings.strength);
+    expect(preview.effectiveRatings.speed).toBeGreaterThan(preview.purchasedRatings.speed);
+
+    const prospect = createHoopLegacyProspect({ build, seed: SEED });
+    expect(() => simulationPlayerSchema.parse(prospect.player)).not.toThrow();
+    expect(prospect.player.heightInches).toBe(59);
+    expect(prospect.player.ratings).toEqual(preview.effectiveRatings);
+    expect(scoutHoopLegacyProspect(prospect).heightInches).toBe(59);
+    expect(createHoopLegacyProspect({ build, seed: SEED })).toEqual(prospect);
+  });
+
+  it('does not widen the generated draft class height range with the creation minimum', () => {
+    const created = previewHoopLegacyBuild({ ...weakBuild(), heightInches: 59 });
+    expect(created.valid).toBe(true);
+    for (const position of ['PG', 'SG', 'SF', 'PF', 'C'] as const) {
+      expect(HOOP_LEGACY_CREATION_RULES.heightInchesByPosition[position][0]).toBeGreaterThan(59);
+    }
   });
 
   it('reports typical size as advisory guidance instead of a blocker', () => {
@@ -204,7 +241,7 @@ describe('hoop legacy creation rules', () => {
       cappedStrength.physicalTradeoffs.some((tradeoff) => tradeoff.rating === 'strength'),
     ).toBe(false);
 
-    const shortHeight = previewHoopLegacyBuild({ ...weakBuild(), heightInches: 69 });
+    const shortHeight = previewHoopLegacyBuild({ ...weakBuild(), heightInches: 58 });
     expect(shortHeight.issues.some((issue) => issue.code === 'height-out-of-range')).toBe(true);
     const tallHeight = previewHoopLegacyBuild({ ...weakBuild(), heightInches: 91 });
     expect(tallHeight.issues.some((issue) => issue.code === 'height-out-of-range')).toBe(true);
@@ -336,6 +373,17 @@ describe('hoop legacy scouting estimates', () => {
 });
 
 describe('hoop legacy generated prospects', () => {
+  it('keeps the seeded generated frames unchanged by the wider creation height minimum', () => {
+    const frames = generateHoopLegacyDraftClass({ seed: SEED, size: 30 }).map((prospect) => [
+      prospect.player.heightInches,
+      prospect.player.weightLbs,
+    ]);
+
+    // Pinned before the 4'11" creation minimum. Generator bounds stay per position.
+    expect(seasonDigestHex(canonicalJson(frames))).toBe('b23da07b68d794b7d17eba09098a150b');
+    expect(frames.every(([height]) => (height ?? 60) > 59)).toBe(true);
+  });
+
   it('generates a deterministic, legal seeded class with controlled sizes', () => {
     const first = generateHoopLegacyDraftClass({ seed: SEED, size: 30 });
     const second = generateHoopLegacyDraftClass({ seed: SEED, size: 30 });

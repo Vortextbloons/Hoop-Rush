@@ -20,6 +20,7 @@ import {
   type HoopLegacyUniverse,
   type HoopLegacyUniverseBundle,
   type HoopLegacyUniverseLibraryEntry,
+  type HoopLegacyUniverseLibraryItem,
   type HoopLegacyUniverseLibraryMetadata,
 } from '@hoop-rush/data-contracts';
 import type { HoopRushDatabase } from './dexie.ts';
@@ -28,6 +29,7 @@ import {
   assertSaveSchemaVersion,
   getParsedRecord,
   parseRecord,
+  saveSchemaVersionOf,
   type ParseableSchema,
 } from './support.ts';
 import {
@@ -69,6 +71,24 @@ function parseLibraryMetadata(row: unknown): StoredHoopLegacyUniverseLibrary {
 
 function parseSeason(row: unknown): StoredHoopLegacySeason {
   return parseStored(hoopLegacySeasonRecordSchema, row, 'season checkpoint');
+}
+
+function storedUniverseId(
+  row: unknown,
+  label: string,
+): { readonly universeId: string; readonly saveSchemaVersion: number } {
+  if (typeof row !== 'object' || row === null) {
+    throw corruptSave(`${label} record is not an object`);
+  }
+  const universeId = idSchema.safeParse((row as { readonly universeId?: unknown }).universeId);
+  if (!universeId.success) {
+    throw corruptSave(`${label} record is missing its universe ID`);
+  }
+  const saveSchemaVersion = saveSchemaVersionOf(row);
+  if (saveSchemaVersion === null) {
+    throw corruptSave(`${label} record is missing its save schema version`);
+  }
+  return { universeId: universeId.data, saveSchemaVersion };
 }
 
 function latestIso(values: readonly (string | null | undefined)[]): string {
@@ -194,48 +214,72 @@ export class DexieHoopLegacyLibraryRepository {
     this.db = db;
   }
 
-  /** Every stored universe, archived or not, plus a derived label when unnamed. */
-  async list(): Promise<HoopLegacyUniverseLibraryEntry[]> {
+  /**
+   * Every stored universe, archived or not, plus a derived label when unnamed.
+   * A universe whose records carry a different save envelope is listed as
+   * unavailable without reading its payload; genuine corruption still throws.
+   */
+  async list(): Promise<HoopLegacyUniverseLibraryItem[]> {
     const [universeRows, seasonRows, metadataRows] = await Promise.all([
       this.db.hoopLegacyUniverses.toArray(),
       this.db.hoopLegacySeasons.toArray(),
       this.db.hoopLegacyUniverseLibrary.toArray(),
     ]);
+    const universes = new Map<string, unknown>();
+    for (const raw of universeRows) {
+      const { universeId } = storedUniverseId(raw, 'universe');
+      universes.set(universeId, raw);
+    }
     const seasons = new Map(
       seasonRows.map((raw) => {
-        const row = parseSeason(raw);
-        return [row.universeId, row.checkpoint] as const;
+        const { universeId } = storedUniverseId(raw, 'season checkpoint');
+        return [universeId, raw] as const;
       }),
     );
     const metadata = new Map(
       metadataRows.map((raw) => {
-        const row = parseLibraryMetadata(raw);
-        return [
-          row.universeId,
-          {
-            universeId: row.universeId,
-            name: row.name,
-            archived: row.archived,
-            updatedAtIso: row.updatedAtIso,
-          },
-        ] as const;
+        const { universeId } = storedUniverseId(raw, 'universe library');
+        return [universeId, raw] as const;
       }),
     );
-    const entries = universeRows.map((raw) => {
-      const row = parseUniverse(raw);
-      return entryOf({
-        universe: row.universe,
-        season: seasons.get(row.universeId) ?? null,
-        metadata: metadata.get(row.universeId) ?? null,
-      });
-    });
-    return entries.sort(
+
+    const available: HoopLegacyUniverseLibraryEntry[] = [];
+    const unavailable: HoopLegacyUniverseLibraryItem[] = [];
+    for (const [universeId, universeRow] of universes) {
+      const seasonRow = seasons.get(universeId);
+      const metadataRow = metadata.get(universeId);
+      const rows = [
+        ['universe', universeRow],
+        ...(seasonRow === undefined ? [] : [['season checkpoint', seasonRow] as const]),
+        ...(metadataRow === undefined ? [] : [['universe library', metadataRow] as const]),
+      ] as const;
+      const incompatible = rows.some(
+        ([label, row]) =>
+          storedUniverseId(row, label).saveSchemaVersion !== HOOP_LEGACY_SAVE_SCHEMA_VERSION,
+      );
+      if (incompatible) {
+        unavailable.push({ universeId, unavailable: true });
+        continue;
+      }
+      const row = parseUniverse(universeRow);
+      available.push(
+        entryOf({
+          universe: row.universe,
+          season: seasonRow === undefined ? null : parseSeason(seasonRow).checkpoint,
+          metadata: metadataRow === undefined ? null : parseLibraryMetadata(metadataRow),
+        }),
+      );
+    }
+
+    available.sort(
       (left, right) =>
         Number(left.archived) - Number(right.archived) ||
         right.updatedAtIso.localeCompare(left.updatedAtIso) ||
         left.name.localeCompare(right.name) ||
         left.universeId.localeCompare(right.universeId),
     );
+    unavailable.sort((left, right) => left.universeId.localeCompare(right.universeId));
+    return [...available, ...unavailable];
   }
 
   async saveMetadata(
