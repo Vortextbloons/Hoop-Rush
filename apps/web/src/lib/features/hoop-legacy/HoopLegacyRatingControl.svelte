@@ -47,8 +47,20 @@
 <div class="hl-rating-row">
   <span class="hl-rating-copy">
     <span class="hl-rating-label">{rating.label}</span>
+    {#if rating.cap != null}
+      <span class="hl-rating-cap">
+        <span class="hl-rating-now">{rating.value}</span>
+        <span class="hl-rating-cap-sep">now /</span>
+        <span class="hl-rating-cap-value">{rating.cap} cap</span>
+        {#if (rating.breakerPoints ?? 0) > 0}
+          <span class="hl-rating-breaker">
+            +{rating.breakerPoints} breaker{rating.breakerPoints === 1 ? '' : 's'}
+          </span>
+        {/if}
+      </span>
+    {/if}
     <span class="hl-rating-cost">
-      {#if rating.value >= rating.max}
+      {#if rating.value >= rating.max && rating.maxAffordable <= rating.value}
         At cap
       {:else if rating.cost === 0}
         Next point free
@@ -183,6 +195,45 @@
     font-size: 0.55rem;
     letter-spacing: 0.02em;
     line-height: 1.35;
+  }
+
+  .hl-rating-cap {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.15rem 0.3rem;
+    color: var(--hl-muted);
+    font-family: var(--font-mono);
+    font-size: 0.55rem;
+    letter-spacing: 0.02em;
+    line-height: 1.35;
+  }
+
+  .hl-rating-now {
+    color: var(--hl-paper);
+    font-size: 0.68rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+  }
+
+  .hl-rating-cap-sep {
+    color: color-mix(in srgb, var(--hl-muted) 70%, transparent);
+  }
+
+  .hl-rating-cap-value {
+    color: var(--hl-focus);
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+  }
+
+  .hl-rating-breaker {
+    padding: 0.03rem 0.28rem;
+    border: 1px solid color-mix(in srgb, var(--hl-gold) 50%, transparent);
+    border-radius: 999px;
+    color: var(--hl-gold);
+    font-size: 0.5rem;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
   }
 
   .hl-rating-controls {

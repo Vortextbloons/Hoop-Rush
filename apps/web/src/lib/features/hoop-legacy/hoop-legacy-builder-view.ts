@@ -112,10 +112,51 @@ export interface HoopLegacyBudgetView {
   /** Null in an unrestricted build such as The Lab. */
   readonly total: number | null;
   readonly spent: number;
-  readonly ratingCap: number;
+  /** Null when the build has no single cap shared by every attribute. */
+  readonly ratingCap: number | null;
+  /** Lowest and highest attribute cap in this build, inclusive. */
+  readonly capRange: { readonly min: number; readonly max: number };
   readonly ratingRange: { readonly min: number; readonly max: number };
   readonly unlimited?: boolean;
   readonly note: string;
+}
+
+/** One cap-breaker allocation; a null slot is unspent. */
+export interface HoopLegacyCapBreakerSlotView {
+  readonly index: number;
+  readonly rating: HoopLegacyRatingKey | null;
+  readonly label: string | null;
+  /** The attribute's cap including this slot, for example `94`. */
+  readonly capLabel: string | null;
+}
+
+/**
+ * The V1.5 Rise starting path: who the prospect was before the draft. Every
+ * value is engine-supplied; the view never recomputes caps or readiness.
+ */
+export interface HoopLegacyPathView {
+  readonly backgroundId: string;
+  /** Path name a player recognises, for example "College". */
+  readonly label: string;
+  /** Scouting confidence this path carries into the draft. */
+  readonly evidenceLabel: string;
+  readonly readinessNote: string;
+  /** Ages this path supports, inclusive. */
+  readonly ageRange: { readonly min: number; readonly max: number };
+  readonly ageNote: string;
+  /** Plain sentence describing how fast this prospect can close the gap. */
+  readonly runwayNote: string;
+  readonly standoutTool: HoopLegacyRatingKey;
+  readonly standoutToolLabel: string;
+  readonly growthFocusLabel: string;
+  readonly breakers: {
+    readonly total: number;
+    readonly used: number;
+    readonly remaining: number;
+    /** Attributes the standout tool may be chosen from on this path. */
+    readonly standoutOptions: readonly HoopLegacyRatingKey[];
+    readonly slots: readonly HoopLegacyCapBreakerSlotView[];
+  };
 }
 
 export interface HoopLegacyRatingView {
@@ -130,6 +171,12 @@ export interface HoopLegacyRatingView {
   readonly cost: number;
   readonly min: number;
   readonly max: number;
+  /** Development cap this attribute grows toward, after any cap breakers. */
+  readonly cap?: number | null;
+  /** Cap before breakers, when the build distinguishes the two. */
+  readonly baseCap?: number | null;
+  /** Cap points this attribute's breakers supplied. */
+  readonly breakerPoints?: number;
   /** Highest rating the remaining build budget can reach right now. */
   readonly maxAffordable: number;
   /** True when the build has no budget limit, so cost stops constraining. */
@@ -146,6 +193,8 @@ export interface HoopLegacyRatingGroupView {
   readonly spent: number;
   /** Optional group spend ceiling; omit when the rules have no group cap. */
   readonly cap?: number | null;
+  /** How far the group's current ratings sit toward their caps, 0–100. */
+  readonly readiness?: number | null;
   readonly ratings: readonly HoopLegacyRatingView[];
 }
 
@@ -165,6 +214,27 @@ export interface HoopLegacyRatingNotice {
 export interface HoopLegacyTradeoffView {
   readonly title: string;
   readonly message: string;
+}
+
+export interface HoopLegacyBackgroundOptionView {
+  readonly id: string;
+  readonly label: string;
+  /** What this path is known for, in one basketball sentence. */
+  readonly note: string;
+  readonly available: boolean;
+  /** Reason the path cannot be used for the current body or age. */
+  readonly noteLimit?: string | null;
+}
+
+/** The starting-background chooser shown on the first builder stage. */
+export interface HoopLegacyPathChooserView {
+  readonly selectedId: string;
+  /** Label of the selected path, for age messaging. */
+  readonly label: string;
+  readonly options: readonly HoopLegacyBackgroundOptionView[];
+  /** Ages the selected path supports. */
+  readonly ageRange: { readonly min: number; readonly max: number };
+  readonly ageNote: string;
 }
 
 export interface HoopLegacyScoutRangeView {
@@ -197,6 +267,8 @@ export interface HoopLegacyScoutingView {
   readonly comparisons: readonly HoopLegacyComparisonView[];
   readonly outlook: string | null;
   readonly message?: string | null;
+  /** Starting path the prospect brings to the draft; null for a legacy build. */
+  readonly path?: HoopLegacyPathView | null;
   readonly updatedLabel?: string | null;
 }
 
@@ -317,10 +389,14 @@ export interface HoopLegacyBuilderViewProps {
   readonly ratingGroups: readonly HoopLegacyRatingGroupView[];
   readonly scouting: HoopLegacyScoutingView;
   readonly validation: HoopLegacyBuilderValidationView;
+  /** Starting career path chooser; null for The Lab and Origin Stories. */
+  readonly path?: HoopLegacyPathChooserView | null;
   /** Optional pre-draft combine/workout/interview view for the final stage. */
   readonly assessment?: HoopLegacyAssessmentView | null;
   /** Career path context shown above the editor. */
   readonly entry?: HoopLegacyCareerEntryView | null;
+  /** Feedback for a path or body change that moved ratings or returned a breaker. */
+  readonly notice?: string | null;
   readonly tradeoff?: HoopLegacyTradeoffView | null;
   readonly busy?: boolean;
   readonly busyLabel?: string;
@@ -335,6 +411,9 @@ export interface HoopLegacyBuilderViewProps {
   readonly onPortraitSelect: (portraitId: string) => void;
   readonly onMeasurementChange: (edit: HoopLegacyMeasurementEdit) => void;
   readonly onRatingChange: (edit: HoopLegacyRatingEdit) => void;
+  readonly onBackgroundChange?: (backgroundId: string) => void;
+  readonly onStandoutToolChange?: (rating: HoopLegacyRatingKey | null) => void;
+  readonly onCapBreakerChange?: (slotIndex: number, rating: HoopLegacyRatingKey | null) => void;
   readonly onWorkoutFocusChange?: (focus: HoopLegacyWorkoutFocus) => void;
   readonly onInterviewRoleChange?: (role: HoopLegacyInterviewRole) => void;
   readonly onResetStage: () => void;

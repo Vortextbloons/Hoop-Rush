@@ -16,7 +16,6 @@ import {
   openHoopLegacySeasonStatLine,
   openHoopLegacySeasonSummary,
   openHoopLegacyUniverse,
-  previewHoopLegacyCareerBuild,
   signHoopLegacyFreeAgent,
   signHoopLegacyUndraftedProspect,
   startHoopLegacyCareer,
@@ -32,10 +31,13 @@ import {
   type SignHoopLegacyUndraftedProspectInput,
 } from '@hoop-rush/application/hoop-legacy';
 import {
-  HOOP_LEGACY_CREATION_RULES,
+  HOOP_LEGACY_RISE_BACKGROUND_RULES,
+  HOOP_LEGACY_RISE_BACKGROUNDS,
+  HOOP_LEGACY_RISE_PROFILE_RULES,
   generateHoopLegacyDraftClass,
   getHoopLegacyOriginStory,
   hoopLegacyProspectPlayerId,
+  previewHoopLegacyBuild,
   resolveHoopLegacySetup,
   type HoopLegacyInterviewRole,
   type HoopLegacyProspect,
@@ -93,8 +95,9 @@ import {
   hoopLegacyBuilderInput,
   hoopLegacyBuilderViewOf,
   hoopLegacyCareerEntryBuilderDraft,
-  hoopLegacyHighestAffordableRating,
   hoopLegacyInitialBuilderDraft,
+  hoopLegacyRatingPricingOf,
+  hoopLegacyRiseRebase,
   type HoopLegacyBuilderDraft,
 } from './hoop-legacy-builder-presenter.js';
 import type {
@@ -103,6 +106,7 @@ import type {
   HoopLegacyIdentityPatch,
   HoopLegacyMeasurementEdit,
   HoopLegacyRatingEdit,
+  HoopLegacyRatingKey,
   HoopLegacyRatingNotice,
 } from './hoop-legacy-builder-view.js';
 import type { HoopLegacyDraftViewProps } from './hoop-legacy-draft-view.js';
@@ -291,6 +295,7 @@ export class HoopLegacyController {
   #setupError = $state.raw<HoopLegacySetupErrorView | null>(null);
   #builderError = $state.raw<HoopLegacyUiError | null>(null);
   #ratingNotice = $state.raw<HoopLegacyRatingNotice | null>(null);
+  #builderNotice = $state<string | null>(null);
   #draftError = $state.raw<HoopLegacyUiError | null>(null);
   #injuryProfiles = $state.raw<FullCourtHealthProfileSet | null>(null);
   #careerRecap = $state.raw<HoopLegacyCareerRecap | null>(null);
@@ -431,6 +436,7 @@ export class HoopLegacyController {
       universe,
       setup: this.#careerSetup,
       preDraftChoices: this.#preDraftChoices,
+      startingSeasonKey: universe.pinnedRoster.source.seasonKey,
       teamLabelOf: (franchiseId) => {
         const team = hoopLegacyTeamViewOf(universe, franchiseId, this.#manifest);
         return { label: team.label, abbreviation: team.abbreviation };
@@ -438,6 +444,7 @@ export class HoopLegacyController {
       busy: this.#busy && this.#retryKind === 'career',
       error: this.#builderError,
       ratingNotice: this.#ratingNotice,
+      notice: this.#builderNotice,
       handlers: {
         onStageChange: (stage) => {
           this.setStage(stage);
@@ -456,6 +463,15 @@ export class HoopLegacyController {
         },
         onRatingChange: (edit) => {
           this.adjustRating(edit);
+        },
+        onBackgroundChange: (backgroundId) => {
+          this.setBackground(backgroundId);
+        },
+        onStandoutToolChange: (rating) => {
+          this.setStandoutTool(rating);
+        },
+        onCapBreakerChange: (slotIndex, rating) => {
+          this.setCapBreaker(slotIndex, rating);
         },
         onWorkoutFocusChange: (focus) => {
           this.setWorkoutFocus(focus);
@@ -831,29 +847,34 @@ export class HoopLegacyController {
 
   setStage(stage: HoopLegacyBuilderStageId): void {
     if (this.#busy) return;
-    if (stage !== this.#builderStage) this.#ratingNotice = null;
+    if (stage !== this.#builderStage) {
+      this.#ratingNotice = null;
+      this.#builderNotice = null;
+    }
     this.#builderStage = stage;
   }
 
   setIdentity(patch: HoopLegacyIdentityPatch): void {
     if (this.#busy) return;
-    this.#builderDraft = {
+    this.#builderError = null;
+    const withName: HoopLegacyBuilderDraft = {
       ...this.#builderDraft,
       ...(patch.firstName === undefined ? {} : { firstName: patch.firstName }),
       ...(patch.lastName === undefined ? {} : { lastName: patch.lastName }),
-      ...(patch.age === undefined ? {} : { age: patch.age }),
     };
-    this.#builderError = null;
+    if (patch.age === undefined || patch.age === this.#builderDraft.age) {
+      this.#builderDraft = withName;
+      return;
+    }
+    this.#rebaseBuilder(withName, { age: Math.round(patch.age) });
   }
 
   setPosition(positionId: string): void {
     if (this.#busy) return;
     if (!POSITIONS.includes(positionId as (typeof POSITIONS)[number])) return;
-    this.#builderDraft = {
-      ...this.#builderDraft,
+    this.#rebaseBuilder(this.#builderDraft, {
       position: positionId as (typeof POSITIONS)[number],
-    };
-    this.#builderError = null;
+    });
   }
 
   setPortrait(portraitId: string): void {
@@ -869,13 +890,65 @@ export class HoopLegacyController {
     if (edit.id === 'heightInches') {
       const value = Math.round(edit.value);
       if (!Number.isFinite(value)) return;
-      this.#builderDraft = { ...this.#builderDraft, heightInches: value };
+      this.#rebaseBuilder(this.#builderDraft, { heightInches: value });
     } else if (edit.id === 'weightLbs') {
       const value = Math.round(edit.value);
       if (!Number.isFinite(value)) return;
-      this.#builderDraft = { ...this.#builderDraft, weightLbs: value };
+      this.#rebaseBuilder(this.#builderDraft, { weightLbs: value });
     }
     this.#builderError = null;
+  }
+
+  setBackground(backgroundId: string): void {
+    if (this.#busy) return;
+    const draft = this.#builderDraft;
+    if (draft.rise === null) return;
+    const next = HOOP_LEGACY_RISE_BACKGROUNDS.find((id) => id === backgroundId);
+    if (next === undefined) return;
+    const rules = HOOP_LEGACY_RISE_BACKGROUND_RULES[next];
+    const age = Math.min(rules.ageRange[1], Math.max(rules.ageRange[0], draft.age));
+    this.#rebaseBuilder({ ...draft, rise: { ...draft.rise, background: next } }, { age });
+  }
+
+  setStandoutTool(rating: HoopLegacyRatingKey | null): void {
+    if (this.#busy) return;
+    const draft = this.#builderDraft;
+    if (draft.rise === null) return;
+    this.#builderDraft = {
+      ...draft,
+      rise: { ...draft.rise, standoutTool: rating },
+    };
+    this.#builderError = null;
+    this.#ratingNotice = null;
+  }
+
+  setCapBreaker(slotIndex: number, rating: HoopLegacyRatingKey | null): void {
+    if (this.#busy) return;
+    const draft = this.#builderDraft;
+    if (draft.rise === null) return;
+    if (!Number.isInteger(slotIndex) || slotIndex < 0) return;
+    if (slotIndex >= HOOP_LEGACY_RISE_PROFILE_RULES.capBreakers) return;
+    const capBreakers = [...draft.rise.capBreakers];
+    while (capBreakers.length < HOOP_LEGACY_RISE_PROFILE_RULES.capBreakers) capBreakers.push(null);
+    capBreakers[slotIndex] = rating;
+    this.#builderDraft = { ...draft, rise: { ...draft.rise, capBreakers } };
+    this.#builderError = null;
+    this.#ratingNotice = null;
+  }
+
+  /**
+   * Applies one change that moves the starting profile through the single
+   * rebase rule, so deliberate edits survive and breakers cannot be wasted.
+   */
+  #rebaseBuilder(
+    draft: HoopLegacyBuilderDraft,
+    patch: Partial<Pick<HoopLegacyBuilderDraft, 'age' | 'position' | 'heightInches' | 'weightLbs'>>,
+  ): void {
+    const rules = resolveHoopLegacySetup(this.#careerSetup).buildRules;
+    const result = hoopLegacyRiseRebase(draft, patch, rules);
+    this.#builderDraft = result.draft;
+    this.#builderError = null;
+    if (result.notice !== null) this.#builderNotice = result.notice;
   }
 
   adjustRating(edit: HoopLegacyRatingEdit): void {
@@ -883,27 +956,29 @@ export class HoopLegacyController {
     const current = this.#builderDraft.ratings[edit.key];
     const requested = edit.value ?? current + (edit.delta ?? 0);
     if (!Number.isFinite(requested)) return;
-    const preview = previewHoopLegacyCareerBuild({
-      build: hoopLegacyBuilderInput(this.#builderDraft),
-      setup: this.#careerSetup,
-    }).preview;
-    const min = HOOP_LEGACY_CREATION_RULES.ratingMinimum;
-    const max = Math.min(preview.ratingsCap[edit.key], HOOP_LEGACY_CREATION_RULES.ratingMaximum);
+    const setupRules = resolveHoopLegacySetup(this.#careerSetup).buildRules;
+    const preview = previewHoopLegacyBuild(hoopLegacyBuilderInput(this.#builderDraft), setupRules);
+    const limit = preview.ratingLimits[edit.key];
     const rounded = Math.round(requested);
-    let target = Math.min(max, Math.max(min, rounded));
+    let target = Math.min(limit.maximum, Math.max(limit.minimum, rounded));
     if (target > current) {
       target = Math.min(
         target,
-        hoopLegacyHighestAffordableRating(edit.key, current, preview.remaining),
+        hoopLegacyRatingPricingOf({
+          draft: this.#builderDraft,
+          preview,
+          rules: setupRules,
+          key: edit.key,
+        }).maxAffordable,
       );
     }
     const notice =
-      rounded > max && target === max
-        ? `${String(rounded)} is above the ${String(max)} rating cap. Kept at ${String(target)}.`
+      rounded > limit.maximum && target === limit.maximum
+        ? `${String(rounded)} is above the ${String(limit.maximum)} cap for this build. Kept at ${String(target)}.`
         : preview.remaining !== null && rounded > target
           ? `${String(rounded)} needs more budget than remains. Highest affordable is ${String(target)}.`
-          : rounded < min
-            ? `${String(rounded)} is below the ${String(min)} rating minimum. Kept at ${String(target)}.`
+          : rounded < limit.minimum
+            ? `${String(rounded)} is below the ${String(limit.minimum)} rating minimum. Kept at ${String(target)}.`
             : null;
     this.#ratingNotice = notice === null ? null : { key: edit.key, message: notice };
     if (target === current) return;
@@ -917,6 +992,7 @@ export class HoopLegacyController {
   resetStage(): void {
     if (this.#busy) return;
     this.#ratingNotice = null;
+    this.#builderNotice = null;
     const initial = this.#builderDraftForSetup();
     switch (this.#builderStage) {
       case 'player':
@@ -926,6 +1002,7 @@ export class HoopLegacyController {
           lastName: '',
           age: initial.age,
           portraitId: initial.portraitId,
+          rise: initial.rise,
         };
         break;
       case 'body':
@@ -940,6 +1017,13 @@ export class HoopLegacyController {
         this.#builderDraft = {
           ...this.#builderDraft,
           ratings: { ...initial.ratings },
+          rise:
+            this.#builderDraft.rise === null || initial.rise === null
+              ? this.#builderDraft.rise
+              : {
+                  ...this.#builderDraft.rise,
+                  capBreakers: initial.rise.capBreakers.map(() => null),
+                },
         };
         break;
       case 'future':
@@ -950,6 +1034,7 @@ export class HoopLegacyController {
   resetBuild(): void {
     if (this.#busy) return;
     this.#ratingNotice = null;
+    this.#builderNotice = null;
     this.#builderDraft = this.#builderDraftForSetup();
     this.#builderStage = 'player';
   }
@@ -1759,7 +1844,17 @@ export class HoopLegacyController {
           ),
       openHoopLegacySeasonStatLine({ universeId: this.#universeId }, this.#seasonDependencies()),
     ]);
-    return { snapshot, careerSnapshot, season, summary, statLine };
+    // The line carries the season of its own atomic facts transaction. Publish
+    // it only when that season is the one this refresh displays, so a rollover
+    // in another tab between the reads cannot show another season's totals
+    // under this season's label. A mismatch defers the line to the next refresh.
+    const visibleStatLine =
+      statLine !== null &&
+      statLine.seasonKey === snapshot.universe.seasonKey &&
+      statLine.seasonKey === season?.universe.seasonKey
+        ? statLine
+        : null;
+    return { snapshot, careerSnapshot, season, summary, statLine: visibleStatLine };
   }
 
   #applyJourney(journey: {
@@ -1814,9 +1909,10 @@ export class HoopLegacyController {
   }
 
   #builderDraftForSetup(): HoopLegacyBuilderDraft {
-    return this.#careerSetup.mode === 'origin-stories'
-      ? hoopLegacyCareerEntryBuilderDraft(this.#careerSetup)
-      : this.#initialBuild;
+    // The default Rise draft is already seeded from its path profile; a build
+    // injected by the caller or tests is used exactly as supplied.
+    if (this.#careerSetup.mode === 'rise') return this.#initialBuild;
+    return hoopLegacyCareerEntryBuilderDraft(this.#careerSetup);
   }
 
   #leagueLabelOf(): string | null {

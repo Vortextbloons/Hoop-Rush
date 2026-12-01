@@ -23,6 +23,7 @@ import { portraitAssetUrl, portraitEntryFor } from '#lib/portraits/portrait-asse
 import {
   hoopLegacyArchetypeLabel,
   hoopLegacyPositionLabel,
+  hoopLegacySavedPathViewOf,
   hoopLegacyScoutingViewOf,
 } from './hoop-legacy-builder-presenter.js';
 import { hoopLegacyControlledPlayerStateOf } from './hoop-legacy-career-model.js';
@@ -561,7 +562,13 @@ export function hoopLegacyDraftViewOf(input: {
     leagueLabel: `${hoopLegacyEraLabel(universe.pinnedProfile.eraId)} · ${universe.seasonKey}`,
     prospect: prospectView,
     outcome,
-    scouting: hoopLegacyScoutingViewOf(draft.scouting),
+    scouting: hoopLegacyScoutingViewOf(
+      draft.scouting,
+      null,
+      prospect.riseProfile === undefined
+        ? null
+        : hoopLegacySavedPathViewOf(prospect.riseProfile, universe.pinnedRoster.source.seasonKey),
+    ),
     offers,
     classSize: draft.classSize,
     pickCount: draft.order.length,

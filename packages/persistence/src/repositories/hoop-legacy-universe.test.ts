@@ -19,6 +19,7 @@ import {
   hoopLegacyCareerSchema,
   hoopLegacyDraftFactsSchema,
   hoopLegacyFixtureCommitInputSchema,
+  hoopLegacyGameFactsSchema,
   hoopLegacyPregameChoiceCommitInputSchema,
   hoopLegacyPregameDecisionSchema,
   hoopLegacyPlayoffBatchCommitInputSchema,
@@ -454,28 +455,77 @@ test('commits a fixture atomically with the cursor, revision, and receipt', asyn
       nextFixtureIndex: 2,
     });
     expect(await repository.listGameFacts(universe.universeId, 0, 10)).toHaveLength(2);
-    expect(
-      await repository.listGameFactsForFranchise(universe.universeId, input.facts.homeFranchiseId),
-    ).toHaveLength(2);
-    expect(
-      await repository.listGameFactsForFranchise(universe.universeId, input.facts.homeFranchiseId),
-    ).toEqual(await repository.listGameFacts(universe.universeId, 0, 10));
-    const uninvolved = secondUniverse.pinnedRoster.franchises.find(
-      (franchise) =>
-        franchise.franchiseId !== input.facts.homeFranchiseId &&
-        franchise.franchiseId !== input.facts.awayFranchiseId,
+    const controlledId = input.facts.playerStats.home[0]?.playerId;
+    if (controlledId === undefined) throw new Error('Missing a boxed player');
+    expect(await repository.listGameFactsForPlayer(universe.universeId, controlledId)).toEqual(
+      await repository.listGameFacts(universe.universeId, 0, 10),
     );
-    if (uninvolved === undefined) throw new Error('Missing an uninvolved franchise');
-    expect(
-      await repository.listGameFactsForFranchise(universe.universeId, uninvolved.franchiseId),
-    ).toEqual([]);
+    expect(await repository.listGameFactsForPlayer(universe.universeId, 'p-uninvolved')).toEqual(
+      [],
+    );
     await expect(
-      repository.listGameFactsForFranchise(
-        universe.universeId,
-        input.facts.homeFranchiseId,
-        '1999-00',
-      ),
+      repository.listGameFactsForPlayer(universe.universeId, controlledId, '1999-00'),
     ).rejects.toBeInstanceOf(RangeError);
+  } finally {
+    db.close();
+  }
+});
+
+test('reads one player’s saved season boxes across an in-season team change', async () => {
+  const { db, repository } = await openRepository('legacy-player-stints');
+  try {
+    const universe = makeUniverse('legacy-player-stints');
+    await repository.create(universe);
+
+    // Two scheduled games where the same athlete is credited, first for one
+    // franchise and then for another, as a trade inside the season would leave
+    // the saved boxes.
+    const [firstFixture, secondFixture] = universe.fixtures;
+    if (firstFixture === undefined || secondFixture === undefined) {
+      throw new Error('Missing test fixtures');
+    }
+    const playerId = playerIdSchema.parse('p-traded-athlete');
+    const boxedFor = (fixture: typeof firstFixture): HoopLegacyGameFacts => {
+      const facts = makeGameFacts(universe, fixture.scheduleOrder);
+      const home = facts.playerStats.home.map((line, index) =>
+        index === 0 ? { ...line, playerId } : line,
+      );
+      return hoopLegacyGameFactsSchema.parse({
+        ...facts,
+        playerStats: { home, away: facts.playerStats.away },
+      });
+    };
+    const firstBox = boxedFor(firstFixture);
+    const secondBox = boxedFor(secondFixture);
+    // The athlete moves from the first game's home side to the second game's
+    // home side, so their earlier game belongs to a different franchise.
+    expect(firstBox.homeFranchiseId).not.toBe(secondBox.homeFranchiseId);
+
+    await db.transaction('rw', db.hoopLegacyGameFacts, async () => {
+      for (const facts of [firstBox, secondBox]) {
+        await db.hoopLegacyGameFacts.put({
+          saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION,
+          universeId: universe.universeId,
+          seasonKey: facts.seasonKey,
+          fixtureId: facts.fixtureId,
+          scheduleOrder: facts.scheduleOrder,
+          facts,
+        });
+      }
+    });
+    await db.hoopLegacyUniverses.put({
+      saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION,
+      universeId: universe.universeId,
+      universe: { ...universe, revision: 2, nextFixtureIndex: 2 },
+    });
+
+    const facts = await repository.listGameFactsForPlayer(universe.universeId, playerId);
+    expect(facts.map((entry) => entry.fixtureId)).toEqual([
+      firstBox.fixtureId,
+      secondBox.fixtureId,
+    ]);
+    // A player who is not boxed in either game contributes nothing.
+    expect(await repository.listGameFactsForPlayer(universe.universeId, 'p-unboxed')).toEqual([]);
   } finally {
     db.close();
   }

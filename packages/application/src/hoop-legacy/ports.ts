@@ -147,6 +147,13 @@ export interface HoopLegacyPlayoffPregameChoiceCommitResult {
   readonly receipt: HoopLegacyPregameChoiceReceipt;
 }
 
+/** One universe snapshot with the committed player facts that snapshot scopes. */
+export interface HoopLegacyPlayerSeasonFactsRead {
+  readonly universe: HoopLegacyUniverse;
+  readonly regularSeasonGames: HoopLegacyGameFacts[];
+  readonly playoffGames: HoopLegacyPlayoffGameFacts[];
+}
+
 /** Season persistence owned by the Dexie repository and faked in tests. */
 export interface HoopLegacySeasonRepositoryPort extends HoopLegacyCareerRepositoryPort {
   openSeason(universeId: string): Promise<HoopLegacySeasonCheckpoint | null>;
@@ -170,15 +177,27 @@ export interface HoopLegacySeasonRepositoryPort extends HoopLegacyCareerReposito
     seasonKey?: string,
   ): Promise<HoopLegacyGameFacts[]>;
   /**
-   * The committed boxes for one franchise in one season. The career home uses
-   * this bounded read so an update never scans the league or the career.
+   * The committed boxes of the saved season that credit one player. The career
+   * home uses this bounded read so an update never scans the league or the
+   * career, and a line that spans two franchises inside the season still reads
+   * every game.
    */
-  listGameFactsForFranchise(
+  listGameFactsForPlayer(
     universeId: string,
-    franchiseId: string,
+    playerId: string,
     seasonKey?: string,
   ): Promise<HoopLegacyGameFacts[]>;
   listPlayoffGames(universeId: string, seasonKey?: string): Promise<HoopLegacyPlayoffGameFacts[]>;
+  /**
+   * The saved season's player facts and playoff games read against one universe
+   * snapshot. The snapshot fixes the season and its committed cursor for both
+   * reads, so a rollover committed by another tab between them cannot fault a
+   * valid former season, mix two seasons, or report old totals as current.
+   */
+  readPlayerSeasonFacts(
+    universeId: string,
+    playerId: string,
+  ): Promise<HoopLegacyPlayerSeasonFactsRead | null>;
   getSeasonSummary(universeId: string, seasonKey: string): Promise<HoopLegacySeasonSummary | null>;
   getOffseasonCommand(commandId: string): Promise<HoopLegacyOffseasonCommandLookup | null>;
   commitOffseason(input: HoopLegacyOffseasonCommitInput): Promise<HoopLegacyOffseasonCommitResult>;

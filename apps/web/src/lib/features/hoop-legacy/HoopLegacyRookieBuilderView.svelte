@@ -25,6 +25,7 @@
     type HoopLegacyAssessmentReadView,
     type HoopLegacyBuilderViewProps,
     type HoopLegacyMeasurementInputView,
+    type HoopLegacyRatingKey,
   } from './hoop-legacy-builder-view.js';
   import './hoop-legacy-theme.css';
 
@@ -38,8 +39,10 @@
     ratingGroups,
     scouting,
     validation,
+    path = null,
     assessment = null,
     entry = null,
+    notice = null,
     tradeoff = null,
     busy = false,
     busyLabel = 'Saving your prospect…',
@@ -53,6 +56,9 @@
     onMeasurementChange,
     onRatingChange,
     onPortraitSelect,
+    onBackgroundChange,
+    onStandoutToolChange,
+    onCapBreakerChange,
     onWorkoutFocusChange,
     onInterviewRoleChange,
     onResetStage,
@@ -141,6 +147,24 @@
           (entry): entry is { key: string; read: HoopLegacyAssessmentReadView } => entry !== null,
         ),
   );
+  /** Every attribute row, for the standout-tool and breaker pickers. */
+  const ratingRows = $derived(ratingGroups.flatMap((group) => group.ratings));
+  const pathAgeError = $derived(
+    path === null
+      ? null
+      : identity.age < path.ageRange.min || identity.age > path.ageRange.max
+        ? `Age ${String(identity.age)} is outside ${path.label}'s ${String(path.ageRange.min)} to ${String(path.ageRange.max)} window.`
+        : null,
+  );
+  const capRangeLabel = $derived(
+    budget.capRange.min === budget.capRange.max
+      ? String(budget.capRange.min)
+      : `${String(budget.capRange.min)}–${String(budget.capRange.max)}`,
+  );
+
+  function ratingLabelOf(key: HoopLegacyRatingKey | null): string {
+    return key === null ? 'Unassigned' : (ratingRows.find((row) => row.key === key)?.label ?? key);
+  }
 
   function run(action: (() => void | Promise<void>) | undefined): void {
     if (action !== undefined) void action();
@@ -322,6 +346,8 @@
                   type="number"
                   inputmode="numeric"
                   step="1"
+                  min={path?.ageRange.min}
+                  max={path?.ageRange.max}
                   value={identity.age}
                   disabled={busy}
                   aria-invalid={ageIssue !== null ? 'true' : undefined}
@@ -336,6 +362,48 @@
                 {/if}
               </label>
             </div>
+
+            {#if path}
+              <fieldset class="hl-fieldset hl-path-chooser">
+                <legend class="hl-fieldset-title">Where you are coming from</legend>
+                <p class="hl-path-intro">
+                  Your background sets the ratings you start with and the cap each skill can grow
+                  toward. Every point you spend above that starting profile comes out of the same
+                  budget.
+                </p>
+                <div class="hl-path-grid">
+                  {#each path.options as option (option.id)}
+                    <button
+                      type="button"
+                      class="hl-path-option"
+                      data-width={option.note.length > 96 ? 'wide' : 'normal'}
+                      aria-pressed={option.id === path.selectedId}
+                      disabled={busy || !option.available}
+                      onclick={() => onBackgroundChange?.(option.id)}
+                    >
+                      <span class="hl-path-option-head">
+                        <span class="hl-path-option-label">{option.label}</span>
+                        {#if option.id === scouting.path?.backgroundId}
+                          <span class="hl-path-option-tag">
+                            {scouting.path.evidenceLabel}
+                          </span>
+                        {/if}
+                      </span>
+                      <span class="hl-path-option-note">{option.note}</span>
+                      {#if option.noteLimit}
+                        <span class="hl-path-option-limit">{option.noteLimit}</span>
+                      {/if}
+                    </button>
+                  {/each}
+                </div>
+                <p class="hl-path-age-note" data-state={pathAgeError === null ? 'ok' : 'warn'}>
+                  {path.ageNote}
+                  {#if pathAgeError}
+                    <span class="hl-path-age-warning">{pathAgeError}</span>
+                  {/if}
+                </p>
+              </fieldset>
+            {/if}
 
             <div class="hl-picker-block">
               <PortraitPicker
@@ -457,8 +525,8 @@
                 <strong>{budget.spent} <small>pts</small></strong>
               </div>
               <div class="hl-budget-metric">
-                <span>Attribute cap</span>
-                <strong>{budget.ratingCap} <small>per rating</small></strong>
+                <span>{budget.ratingCap === null ? 'Caps' : 'Attribute cap'}</span>
+                <strong>{budget.ratingCap ?? capRangeLabel}<small>per rating</small></strong>
               </div>
               <div class="hl-budget-metric">
                 <span>Base range</span>
@@ -471,6 +539,109 @@
               {/if}
             </div>
             <p class="hl-budget-note">{budget.note}</p>
+
+            {#if notice}
+              <p class="hl-build-notice" role="status">{notice}</p>
+            {/if}
+
+            {#if path && scouting.path}
+              {@const pathSummary = scouting.path}
+              <section class="hl-path" aria-labelledby="hl-path-title">
+                <header class="hl-path-head">
+                  <span class="hl-kicker">Your path</span>
+                  <h3 id="hl-path-title">{pathSummary.label}</h3>
+                  <Badge tone="accent">{pathSummary.evidenceLabel}</Badge>
+                </header>
+                <p class="hl-path-note">{pathSummary.readinessNote}</p>
+                <dl class="hl-path-facts">
+                  <div>
+                    <dt>Standout tool</dt>
+                    <dd>{pathSummary.standoutToolLabel}</dd>
+                  </div>
+                  <div>
+                    <dt>Most room to grow</dt>
+                    <dd>{pathSummary.growthFocusLabel}</dd>
+                  </div>
+                  <div>
+                    <dt>Age</dt>
+                    <dd>{identity.age}</dd>
+                  </div>
+                </dl>
+                <p class="hl-path-runway">{pathSummary.runwayNote}</p>
+
+                {#if pathSummary.breakers.standoutOptions.length > 1}
+                  <div class="hl-standout">
+                    <label class="hl-standout-label" for="hl-standout-tool">
+                      Skill to emphasize
+                    </label>
+                    <select
+                      id="hl-standout-tool"
+                      class="hl-select"
+                      disabled={busy || onStandoutToolChange === undefined}
+                      value={pathSummary.standoutTool}
+                      onchange={(event) => {
+                        onStandoutToolChange?.(
+                          (event.currentTarget.value as HoopLegacyRatingKey) || null,
+                        );
+                      }}
+                    >
+                      {#each pathSummary.breakers.standoutOptions as key (key)}
+                        <option value={key}>
+                          {ratingRows.find((row) => row.key === key)?.label ?? key}
+                        </option>
+                      {/each}
+                    </select>
+                    <p class="hl-standout-note">
+                      Scouts lean on this tool when they project your role. It does not spend
+                      budget.
+                    </p>
+                  </div>
+                {/if}
+
+                <fieldset class="hl-breakers">
+                  <legend class="hl-fieldset-title">
+                    {`Cap breakers · ${String(pathSummary.breakers.remaining)} of ${String(pathSummary.breakers.total)} unspent`}
+                  </legend>
+                  <p class="hl-breakers-intro">
+                    Each breaker adds one point to one skill's cap. Your current ratings stay where
+                    they are, so the point shows up as room to grow — not as a rating you already
+                    have. Two or three breakers can stack on the same skill.
+                  </p>
+                  <div class="hl-breaker-slots">
+                    {#each pathSummary.breakers.slots as slot (slot.index)}
+                      <label class="hl-breaker-slot">
+                        <span class="hl-breaker-slot-label">Breaker {slot.index + 1}</span>
+                        <select
+                          class="hl-select"
+                          disabled={busy || onCapBreakerChange === undefined}
+                          aria-label={`Cap breaker ${String(slot.index + 1)} attribute`}
+                          value={slot.rating ?? ''}
+                          onchange={(event) => {
+                            const value = event.currentTarget.value;
+                            onCapBreakerChange?.(
+                              slot.index,
+                              value === '' ? null : (value as HoopLegacyRatingKey),
+                            );
+                          }}
+                        >
+                          <option value="">Unassigned</option>
+                          {#each ratingRows as row (row.key)}
+                            <option value={row.key}>{row.label}</option>
+                          {/each}
+                        </select>
+                        <span class="hl-breaker-slot-cap">
+                          {#if slot.rating === null}
+                            No cap change
+                          {:else}
+                            {ratingLabelOf(slot.rating)} cap {slot.capLabel}
+                          {/if}
+                        </span>
+                      </label>
+                    {/each}
+                  </div>
+                </fieldset>
+              </section>
+            {/if}
 
             <div class="hl-rating-groups">
               {#each ratingGroups as group (group.id)}
@@ -485,6 +656,15 @@
                       pts
                     </span>
                   </header>
+                  {#if group.readiness != null}
+                    <div class="hl-readiness">
+                      <span class="hl-readiness-label">Readiness</span>
+                      <span class="hl-readiness-track" aria-hidden="true">
+                        <span style:width={`${String(group.readiness)}%`}></span>
+                      </span>
+                      <span class="hl-readiness-value">{group.readiness}%</span>
+                    </div>
+                  {/if}
                   <div class="hl-rating-list">
                     {#each group.ratings as rating (rating.key)}
                       <HoopLegacyRatingControl
@@ -1412,6 +1592,342 @@
     border-top: 1px solid var(--hl-line);
   }
 
+  .hl-path-chooser {
+    margin-top: 1.35rem;
+    padding-top: 1.1rem;
+    border-top: 1px solid var(--hl-line);
+  }
+
+  .hl-path-intro {
+    max-width: 62ch;
+    margin: 0.35rem 0 0;
+    color: var(--hl-muted);
+    font-size: 0.72rem;
+    line-height: 1.5;
+  }
+
+  .hl-path-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.45rem;
+    margin-top: 0.65rem;
+  }
+
+  .hl-path-option {
+    display: grid;
+    min-height: 4.6rem;
+    align-content: start;
+    gap: 0.2rem;
+    padding: 0.6rem 0.7rem;
+    border: 1px solid var(--hl-line-strong);
+    border-radius: 0.6rem;
+    background: color-mix(in srgb, var(--hl-navy) 40%, transparent);
+    color: var(--hl-paper);
+    cursor: pointer;
+    outline: none;
+    text-align: left;
+    transition:
+      border-color 150ms ease,
+      background-color 150ms ease;
+  }
+
+  .hl-path-option:hover:not(:disabled) {
+    border-color: var(--hl-focus);
+  }
+
+  .hl-path-option:focus-visible {
+    outline: 3px solid var(--hl-focus);
+    outline-offset: 2px;
+  }
+
+  .hl-path-option[aria-pressed='true'] {
+    border-color: var(--hl-gold);
+    background: color-mix(in srgb, var(--hl-gold) 12%, transparent);
+  }
+
+  .hl-path-option:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+
+  .hl-path-option-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.4rem;
+  }
+
+  .hl-path-option-label {
+    font-family: var(--font-display);
+    font-size: 1rem;
+    font-weight: 800;
+    line-height: 1.1;
+    text-transform: uppercase;
+  }
+
+  .hl-path-option-tag {
+    color: var(--hl-focus);
+    font-family: var(--font-mono);
+    font-size: 0.5rem;
+    letter-spacing: 0.06em;
+    line-height: 1.3;
+    text-align: right;
+    text-transform: uppercase;
+  }
+
+  .hl-path-option-note {
+    color: var(--hl-muted);
+    font-size: 0.64rem;
+    line-height: 1.35;
+  }
+
+  .hl-path-option-limit {
+    color: var(--hl-gold);
+    font-family: var(--font-mono);
+    font-size: 0.54rem;
+    letter-spacing: 0.03em;
+    line-height: 1.3;
+  }
+
+  .hl-path-age-note {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.5rem;
+    margin: 0.55rem 0 0;
+    color: var(--hl-muted);
+    font-size: 0.66rem;
+    line-height: 1.4;
+  }
+
+  .hl-path-age-note[data-state='warn'] {
+    color: var(--hl-gold);
+  }
+
+  .hl-path-age-warning {
+    color: var(--hl-gold);
+  }
+
+  .hl-build-notice {
+    margin: 0.65rem 0 0;
+    padding: 0.55rem 0.65rem;
+    border: 1px solid color-mix(in srgb, var(--hl-gold) 40%, var(--hl-line));
+    border-radius: 0.55rem;
+    background: color-mix(in srgb, var(--hl-gold) 7%, transparent);
+    color: var(--hl-paper);
+    font-size: 0.7rem;
+    line-height: 1.45;
+  }
+
+  .hl-path {
+    display: grid;
+    gap: 0.7rem;
+    margin-top: 0.9rem;
+    padding: 0.8rem;
+    border: 1px solid var(--hl-line-strong);
+    border-radius: 0.7rem;
+    background:
+      linear-gradient(150deg, color-mix(in srgb, var(--hl-gold) 6%, transparent), transparent 50%),
+      color-mix(in srgb, var(--hl-panel) 88%, var(--hl-navy));
+  }
+
+  .hl-path-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem 0.6rem;
+  }
+
+  .hl-path-head h3 {
+    margin: 0;
+    color: var(--hl-paper);
+    font-family: var(--font-display);
+    font-size: 1.3rem;
+    font-weight: 900;
+    letter-spacing: 0.01em;
+    line-height: 1.05;
+    text-transform: uppercase;
+  }
+
+  .hl-path-note,
+  .hl-path-runway {
+    max-width: 66ch;
+    margin: 0;
+    color: var(--hl-muted);
+    font-size: 0.7rem;
+    line-height: 1.5;
+  }
+
+  .hl-path-runway {
+    color: var(--hl-paper);
+  }
+
+  .hl-path-facts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+    margin: 0;
+  }
+
+  .hl-path-facts > div {
+    display: grid;
+    gap: 0.1rem;
+    min-width: 0;
+    padding: 0.5rem 0.55rem;
+    border: 1px solid var(--hl-line);
+    border-radius: 0.5rem;
+    background: color-mix(in srgb, var(--hl-navy) 30%, transparent);
+  }
+
+  .hl-path-facts dt {
+    color: var(--hl-muted);
+    font-family: var(--font-mono);
+    font-size: 0.52rem;
+    letter-spacing: 0.06em;
+    line-height: 1.3;
+    text-transform: uppercase;
+  }
+
+  .hl-path-facts dd {
+    margin: 0;
+    color: var(--hl-paper);
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+
+  .hl-standout {
+    display: grid;
+    gap: 0.25rem;
+    padding-top: 0.6rem;
+    border-top: 1px solid var(--hl-line);
+  }
+
+  .hl-standout-label {
+    color: var(--hl-muted);
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .hl-standout-note {
+    margin: 0;
+    color: var(--hl-muted);
+    font-size: 0.64rem;
+    line-height: 1.4;
+  }
+
+  .hl-select {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.4rem 0.55rem;
+    border: 1px solid var(--hl-line-strong);
+    border-radius: 0.5rem;
+    background: color-mix(in srgb, var(--hl-navy) 55%, var(--hl-panel));
+    color: var(--hl-paper);
+    font-family: var(--font-sans);
+    font-size: 0.82rem;
+    outline: none;
+  }
+
+  .hl-select:focus-visible {
+    border-color: var(--hl-focus);
+    outline: 3px solid var(--hl-focus);
+    outline-offset: 1px;
+  }
+
+  .hl-select:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  .hl-breakers {
+    min-width: 0;
+    margin: 0;
+    padding: 0.7rem 0 0;
+    border: 0;
+    border-top: 1px solid var(--hl-line);
+  }
+
+  .hl-breakers-intro {
+    max-width: 66ch;
+    margin: 0.35rem 0 0;
+    color: var(--hl-muted);
+    font-size: 0.66rem;
+    line-height: 1.45;
+  }
+
+  .hl-breaker-slots {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.45rem;
+    margin-top: 0.55rem;
+  }
+
+  .hl-breaker-slot {
+    display: grid;
+    min-width: 0;
+    align-content: start;
+    gap: 0.25rem;
+  }
+
+  .hl-breaker-slot-label {
+    color: var(--hl-muted);
+    font-family: var(--font-mono);
+    font-size: 0.54rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .hl-breaker-slot-cap {
+    color: var(--hl-gold);
+    font-family: var(--font-mono);
+    font-size: 0.55rem;
+    letter-spacing: 0.02em;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+
+  .hl-readiness {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-top: -0.1rem;
+    padding-bottom: 0.35rem;
+  }
+
+  .hl-readiness-label {
+    color: var(--hl-muted);
+    font-family: var(--font-mono);
+    font-size: 0.5rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .hl-readiness-track {
+    display: block;
+    height: 0.3rem;
+    flex: 1 1 auto;
+    overflow: hidden;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--hl-navy) 72%, var(--hl-line));
+  }
+
+  .hl-readiness-track span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, var(--hl-blue), var(--hl-focus));
+  }
+
+  .hl-readiness-value {
+    color: var(--hl-paper);
+    font-family: var(--font-mono);
+    font-size: 0.55rem;
+    font-variant-numeric: tabular-nums;
+  }
+
   .hl-stage-note {
     margin: 1rem 0 0;
     padding-top: 0.85rem;
@@ -2239,6 +2755,12 @@
     }
   }
 
+  @media (max-width: 760px) {
+    .hl-breaker-slots {
+      grid-template-columns: 1fr;
+    }
+  }
+
   @media (max-width: 1100px) {
     .hl-builder-grid {
       grid-template-areas:
@@ -2348,6 +2870,15 @@
 
     .hl-position-grid {
       grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .hl-path-grid,
+    .hl-breaker-slots {
+      grid-template-columns: 1fr;
+    }
+
+    .hl-path-facts {
+      grid-template-columns: 1fr;
     }
 
     .hl-measure-grid {

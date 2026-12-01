@@ -1,14 +1,21 @@
 import { describe, expect, it } from 'bun:test';
-import { REQUIRED_RATING_KEYS, seedSchema, type Position } from '@hoop-rush/data-contracts';
+import {
+  REQUIRED_RATING_KEYS,
+  seasonKeySchema,
+  seedSchema,
+  type Position,
+} from '@hoop-rush/data-contracts';
 import { seedFromString } from '@hoop-rush/test-fixtures';
 import {
+  HOOP_LEGACY_RISE_BACKGROUND_RULES,
   HOOP_LEGACY_RISE_BACKGROUNDS,
   HOOP_LEGACY_RISE_PROFILE_RULES,
   hoopLegacyRiseAttributeCaps,
   hoopLegacyRiseBackgroundProfile,
-  hoopLegacyRisePathSupport,
+  hoopLegacyRisePathCatalog,
   resolveHoopLegacyRiseInput,
   type HoopLegacyRiseBackground,
+  type HoopLegacyRisePathCatalog,
 } from './prospect-profile.ts';
 import {
   HOOP_LEGACY_CREATION_RULES,
@@ -58,18 +65,97 @@ function riseBuild(
   };
 }
 
-describe('hoop legacy rise path catalog', () => {
-  it('offers all four backgrounds for the modern era and flags older eras for review', () => {
-    const modern = hoopLegacyRisePathSupport('2020s');
-    expect(modern.supported).toBe(true);
-    expect(modern.reviewRequired).toBe(false);
-    expect([...modern.available].sort()).toEqual([...HOOP_LEGACY_RISE_BACKGROUNDS].sort());
+const RISE_PATH_CLASSIFICATIONS: Readonly<
+  Record<HoopLegacyRiseBackground, 'amateur' | 'professional-development' | 'professional-overseas'>
+> = {
+  'high-school': 'amateur',
+  college: 'amateur',
+  'g-league': 'professional-development',
+  euroleague: 'professional-overseas',
+};
 
-    const older = hoopLegacyRisePathSupport('1990s');
-    expect(older.supported).toBe(false);
-    expect(older.reviewRequired).toBe(true);
-    expect(older.available).toEqual([]);
-    expect(older.note).toContain('1990s');
+/** Durable profile names saved with a prospect; season labels never replace these. */
+const CANONICAL_PROFILE_LABELS: Readonly<Record<HoopLegacyRiseBackground, string>> = {
+  'high-school': 'High School',
+  college: 'College',
+  'g-league': 'G League',
+  euroleague: 'EuroLeague',
+};
+
+/** Shipped starting seasons and the professional-path names each one shows. */
+const SHIPPED_START_SEASONS = [
+  ['1999-00', 'U.S. Minor-League Pro', 'FIBA EuroLeague'],
+  ['2009-10', 'NBA D-League', 'EuroLeague'],
+  ['2018-19', 'NBA G League', 'EuroLeague'],
+  ['2025-26', 'NBA G League', 'EuroLeague'],
+] as const;
+
+function seasonKeyOf(value: string) {
+  return seasonKeySchema.parse(value);
+}
+
+function risePathLabel(
+  catalog: HoopLegacyRisePathCatalog,
+  background: HoopLegacyRiseBackground,
+): string {
+  const path = catalog.paths.find((candidate) => candidate.id === background);
+  if (path === undefined) throw new Error(`expected a ${background} path`);
+  return path.label;
+}
+
+describe('hoop legacy rise path catalog', () => {
+  it('offers all four canonical paths for every shipped starting season', () => {
+    for (const [seasonKey] of SHIPPED_START_SEASONS) {
+      const catalog = hoopLegacyRisePathCatalog(seasonKeyOf(seasonKey));
+      expect(catalog.version).toBe(1);
+      expect(catalog.seasonKey).toBe(seasonKeyOf(seasonKey));
+      expect(catalog.paths.map((path) => path.id)).toEqual([...HOOP_LEGACY_RISE_BACKGROUNDS]);
+    }
+  });
+
+  it('labels the professional paths for every shipped starting season', () => {
+    for (const [seasonKey, gLeagueLabel, euroLeagueLabel] of SHIPPED_START_SEASONS) {
+      const catalog = hoopLegacyRisePathCatalog(seasonKeyOf(seasonKey));
+      expect(risePathLabel(catalog, 'high-school')).toBe('High School');
+      expect(risePathLabel(catalog, 'college')).toBe('College');
+      expect(risePathLabel(catalog, 'g-league')).toBe(gLeagueLabel);
+      expect(risePathLabel(catalog, 'euroleague')).toBe(euroLeagueLabel);
+    }
+  });
+
+  it('renames a professional path at each supported season boundary', () => {
+    const gLeague = (seasonKey: string) =>
+      risePathLabel(hoopLegacyRisePathCatalog(seasonKeyOf(seasonKey)), 'g-league');
+    expect(gLeague('2000-01')).toBe('U.S. Minor-League Pro');
+    expect(gLeague('2001-02')).toBe('NBA D-League');
+    expect(gLeague('2016-17')).toBe('NBA D-League');
+    expect(gLeague('2017-18')).toBe('NBA G League');
+
+    const euroLeague = (seasonKey: string) =>
+      risePathLabel(hoopLegacyRisePathCatalog(seasonKeyOf(seasonKey)), 'euroleague');
+    expect(euroLeague('1999-00')).toBe('FIBA EuroLeague');
+    expect(euroLeague('2000-01')).toBe('EuroLeague');
+  });
+
+  it('keeps canonical IDs, evidence, classifications, and saved profile facts unchanged', () => {
+    const catalog = hoopLegacyRisePathCatalog(seasonKeyOf('1999-00'));
+    for (const path of catalog.paths) {
+      const rules = HOOP_LEGACY_RISE_BACKGROUND_RULES[path.id];
+      expect(path.classification).toBe(RISE_PATH_CLASSIFICATIONS[path.id]);
+      expect(path.evidence).toBe(rules.evidence);
+      expect(path.readinessNote).toBe(rules.readinessNote);
+
+      const profile = hoopLegacyRiseBackgroundProfile({
+        background: path.id,
+        age: HOOP_LEGACY_RISE_BACKGROUND_RULES_AGE[path.id],
+        positions: ['SF'],
+      });
+      expect(profile.background).toBe(path.id);
+      // The season rename is display-only; the saved profile keeps its canonical label.
+      expect(profile.backgroundLabel).toBe(CANONICAL_PROFILE_LABELS[path.id]);
+      expect(profile.evidence).toBe(path.evidence);
+      expect(profile.readinessNote).toBe(path.readinessNote);
+    }
   });
 });
 

@@ -162,6 +162,7 @@ const BASE_PROPS: HoopLegacyBuilderViewProps = {
     total: 120,
     spent: 96,
     ratingCap: 99,
+    capRange: { min: 99, max: 99 },
     ratingRange: { min: 25, max: 99 },
     note: 'Each rating point costs one build point. No single rating can pass the cap, and the full build is capped at 120 points.',
   },
@@ -341,6 +342,91 @@ function renderBuilder(overrides: Partial<HoopLegacyBuilderViewProps> = {}): str
   return render(HoopLegacyRookieBuilderView, {
     props: { ...BASE_PROPS, ...overrides },
   }).body;
+}
+
+const RISE_PATH = {
+  backgroundId: 'college',
+  label: 'College',
+  evidenceLabel: 'Strong evidence',
+  readinessNote: 'Polished fundamentals inside a defined college role.',
+  ageRange: { min: 19, max: 22 },
+  ageNote: 'College starts at 19 to 22.',
+  runwayNote: 'A steady runway: expect gradual growth toward the caps.',
+  standoutTool: 'threePoint' as const,
+  standoutToolLabel: 'Three-point',
+  growthFocusLabel: 'Three-point',
+  breakers: {
+    total: 3,
+    used: 0,
+    remaining: 3,
+    standoutOptions: ['midrange', 'threePoint', 'freeThrow'] as const,
+    slots: [
+      { index: 0, rating: null, label: null, capLabel: null },
+      { index: 1, rating: null, label: null, capLabel: null },
+      { index: 2, rating: null, label: null, capLabel: null },
+    ],
+  },
+} as unknown as HoopLegacyBuilderViewProps['scouting']['path'];
+
+function riseProps(): Partial<HoopLegacyBuilderViewProps> {
+  return {
+    stage: 'game',
+    path: {
+      selectedId: 'college',
+      label: 'College',
+      options: [
+        {
+          id: 'high-school',
+          label: 'High School',
+          note: 'Young prospect with a standout tool and the longest runway.',
+          available: false,
+          noteLimit: 'Starts at 18 to 19',
+        },
+        {
+          id: 'college',
+          label: 'College',
+          note: 'Polished fundamentals from a defined college role.',
+          available: true,
+          noteLimit: null,
+        },
+        {
+          id: 'g-league',
+          label: 'NBA G League',
+          note: 'Recent evidence against professional size and speed.',
+          available: true,
+          noteLimit: null,
+        },
+        {
+          id: 'euroleague',
+          label: 'EuroLeague',
+          note: 'Professional-system habits and a defined skill mix.',
+          available: true,
+          noteLimit: null,
+        },
+      ],
+      ageRange: { min: 19, max: 22 },
+      ageNote: 'College starts at 19 to 22.',
+    },
+    scouting: { ...BASE_PROPS.scouting, path: RISE_PATH },
+    budget: {
+      remaining: 640,
+      total: 800,
+      spent: 160,
+      ratingCap: null,
+      capRange: { min: 61, max: 94 },
+      ratingRange: { min: 25, max: 94 },
+      note: 'Your College profile is free at the values below.',
+    },
+    ratingGroups: BASE_PROPS.ratingGroups.map((group) => ({
+      ...group,
+      readiness: 58,
+      ratings: group.ratings.map((entry) =>
+        entry.key === 'threePoint'
+          ? { ...entry, value: 67, cap: 94, baseCap: 94, breakerPoints: 0, max: 94 }
+          : { ...entry, cap: 88 },
+      ),
+    })),
+  };
 }
 
 function buttonOpeningTag(body: string, label: string): string {
@@ -552,6 +638,7 @@ describe('HoopLegacyRookieBuilderView', () => {
         total: null,
         spent: 812,
         ratingCap: 90,
+        capRange: { min: 90, max: 90 },
         ratingRange: { min: 25, max: 90 },
         unlimited: true,
         note: 'The Lab has no budget limit. Every rating still caps at 90 and every body and position rule still applies.',
@@ -775,5 +862,58 @@ describe('HoopLegacyRookieBuilderView', () => {
       'Height is outside the supported range.',
     );
     expect(hoopLegacyIssueForField(validation, 'weightLbs')).toBeNull();
+  });
+
+  test('offers the starting path on Your Player and shows cap breakers on Build Your Game', () => {
+    const player = renderBuilder({ ...riseProps(), stage: 'player' });
+    expect(player).toContain('Where you are coming from');
+    expect(player).toContain('High School');
+    expect(player).toContain('NBA G League');
+    expect(player).toContain('College');
+    expect(player).toContain('EuroLeague');
+    expect(player).toContain('aria-pressed="true"');
+    expect(buttonOpeningTag(player, 'High School')).toContain('disabled');
+    expect(player).toContain('Starts at 18 to 19');
+
+    const game = renderBuilder(riseProps());
+    // The cap metric reads as a range, because a Rise build has no single cap.
+    expect(game).toContain('61–94');
+    expect(game).toContain('Your path');
+    expect(game).toContain('Strong evidence');
+    expect(game).toContain('Skill to emphasize');
+    expect(game).toContain('3 of 3 unspent');
+    expect(game).toContain('Breaker 1');
+    expect(game).toContain('Unassigned');
+    // The row shows current, cap, and readiness instead of only the legacy cap.
+    expect(game).toContain('67');
+    expect(game).toContain('94 cap');
+    expect(game).toContain('Readiness');
+  });
+
+  test('shows breaker cap changes and a path-change notice beside the build', () => {
+    if (RISE_PATH == null) throw new Error('Expected the Rise path fixture');
+    const path = {
+      ...RISE_PATH,
+      breakers: {
+        ...RISE_PATH.breakers,
+        used: 1,
+        remaining: 2,
+        slots: [
+          { index: 0, rating: 'threePoint' as const, label: 'Three-point', capLabel: '94' },
+          { index: 1, rating: null, label: null, capLabel: null },
+          { index: 2, rating: null, label: null, capLabel: null },
+        ],
+      },
+    };
+    const body = renderBuilder({
+      ...riseProps(),
+      scouting: { ...BASE_PROPS.scouting, path },
+      notice:
+        'The new caps could not hold every bought point: strength moved down to stay inside the cap.',
+    });
+    expect(body).toContain('2 of 3 unspent');
+    expect(body).toContain('Three-point cap 94');
+    expect(body).toContain('moved down to stay inside the cap');
+    expect(body).toContain('role="status"');
   });
 });

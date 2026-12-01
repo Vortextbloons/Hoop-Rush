@@ -160,23 +160,38 @@ export class MemoryHoopLegacySeasonRepository implements HoopLegacySeasonReposit
       );
   }
 
-  async listGameFactsForFranchise(
+  async listGameFactsForPlayer(
     universeId: string,
-    franchiseId: string,
+    playerId: string,
     seasonKey?: string,
   ): Promise<HoopLegacyGameFacts[]> {
     if (this.universe?.universeId !== universeId) return [];
     const season = seasonKey ?? this.universe.seasonKey;
-    return this.universe.fixtures
-      .filter(
-        (fixture) =>
-          fixture.homeFranchiseId === franchiseId || fixture.awayFranchiseId === franchiseId,
-      )
-      .map((fixture) => this.facts.get(fixture.fixtureId))
-      .filter(
-        (facts): facts is HoopLegacyGameFacts => facts !== undefined && facts.seasonKey === season,
+    return [...this.facts.values()]
+      .filter((facts) => facts.seasonKey === season)
+      .filter((facts) =>
+        [...facts.playerStats.home, ...facts.playerStats.away].some(
+          (line) => line.playerId === playerId,
+        ),
       )
       .sort((left, right) => left.scheduleOrder - right.scheduleOrder);
+  }
+
+  async readPlayerSeasonFacts(
+    universeId: string,
+    playerId: string,
+  ): Promise<{
+    readonly universe: HoopLegacyUniverse;
+    readonly regularSeasonGames: HoopLegacyGameFacts[];
+    readonly playoffGames: HoopLegacyPlayoffGameFacts[];
+  } | null> {
+    if (this.universe?.universeId !== universeId) return null;
+    const universe = this.universe;
+    return {
+      universe,
+      regularSeasonGames: await this.listGameFactsForPlayer(universeId, playerId),
+      playoffGames: await this.listPlayoffGames(universeId, universe.seasonKey),
+    };
   }
 
   async listPlayoffGames(

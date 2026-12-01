@@ -1,25 +1,33 @@
 import {
   HOOP_LEGACY_CREATION_RULES,
+  HOOP_LEGACY_RISE_BACKGROUND_RULES,
+  HOOP_LEGACY_RISE_PROFILE_RULES,
   createHoopLegacyProspect,
   getHoopLegacyOriginStory,
-  hoopLegacyRatingCap,
-  hoopLegacyRatingCost,
-  hoopLegacyRatingPointCost,
+  hoopLegacyRiseBackgroundProfile,
+  hoopLegacyRisePathCatalog,
   hoopLegacyStandardPresetBuild,
+  previewHoopLegacyBuild,
   scoutHoopLegacyProspect,
   type HoopLegacyBuildInput,
   type HoopLegacyBuildPreview,
+  type HoopLegacyBuildRules,
   type HoopLegacyInterviewRole,
   type HoopLegacyOriginStoryId,
   type HoopLegacyProspect,
+  type HoopLegacyRiseBackground,
+  type HoopLegacyRisePreview,
   type HoopLegacyUnrestrictedBuildPreview,
   type HoopLegacyWorkoutFocus,
 } from '@hoop-rush/engine';
 import {
   POSITIONS,
+  REQUIRED_RATING_KEYS,
+  seasonKeySchema,
   type HoopLegacyArchetype,
   type HoopLegacyCareerSetupSelection,
   type HoopLegacyPreDraftChoices,
+  type HoopLegacyRiseProfileFactFacts,
   type HoopLegacyUniverse,
   type HoopRushManifest,
   type PortraitId,
@@ -42,6 +50,8 @@ import type {
   HoopLegacyBuilderViewProps,
   HoopLegacyCareerEntryView,
   HoopLegacyComparisonView,
+  HoopLegacyPathChooserView,
+  HoopLegacyPathView,
   HoopLegacyPortraitView,
   HoopLegacyRatingKey,
   HoopLegacyRatingNotice,
@@ -54,6 +64,14 @@ import type {
  * converted into an application build when the player enters the draft, so
  * navigating between stages never loses an edit.
  */
+export interface HoopLegacyBuilderRiseDraft {
+  readonly background: HoopLegacyRiseBackground;
+  /** null derives the path's best ready attribute. */
+  readonly standoutTool: HoopLegacyRatingKey | null;
+  /** Slot order; repeats are allowed, so slots on one attribute stack. */
+  readonly capBreakers: readonly (HoopLegacyRatingKey | null)[];
+}
+
 export interface HoopLegacyBuilderDraft {
   readonly firstName: string;
   readonly lastName: string;
@@ -64,6 +82,8 @@ export interface HoopLegacyBuilderDraft {
   readonly ratings: SimulationRatings;
   /** Face chosen in the builder; null keeps the identity's derived assignment. */
   readonly portraitId: PortraitId | null;
+  /** V1.5 Rise path facts; null for The Lab and Origin Stories. */
+  readonly rise: HoopLegacyBuilderRiseDraft | null;
 }
 
 const POSITION_LABELS: Readonly<Record<Position, string>> = {
@@ -300,7 +320,10 @@ function splitDisplayName(displayName: string): { firstName: string; lastName: s
   return { firstName: parts.slice(0, -1).join(' '), lastName: parts[parts.length - 1] ?? '' };
 }
 
-function draftFromBuild(build: HoopLegacyBuildInput): HoopLegacyBuilderDraft {
+function draftFromBuild(
+  build: HoopLegacyBuildInput,
+  rise: HoopLegacyBuilderRiseDraft | null,
+): HoopLegacyBuilderDraft {
   const name = splitDisplayName(build.displayName);
   return {
     firstName: name.firstName,
@@ -311,22 +334,26 @@ function draftFromBuild(build: HoopLegacyBuildInput): HoopLegacyBuilderDraft {
     weightLbs: build.weightLbs,
     ratings: { ...build.ratings },
     portraitId: null,
+    rise,
   };
 }
 
 /**
  * The engine's standard preset is the starting point; every edit is validated
- * by the same engine rules as a fully custom build.
+ * by the same engine rules as a fully custom build. The Rise path seeds the
+ * preset's ratings from its own projected starting profile, which is free.
  */
 export function hoopLegacyInitialBuilderDraft(): HoopLegacyBuilderDraft {
-  return draftFromBuild(hoopLegacyStandardPresetBuild({ displayName: '' }));
+  return hoopLegacyRiseBuilderDraftFrom(
+    draftFromBuild(hoopLegacyStandardPresetBuild({ displayName: '' }), null),
+  );
 }
 
 /** An editable builder draft seeded from a fictional origin story. */
 export function hoopLegacyOriginStoryBuilderDraft(
   storyId: HoopLegacyOriginStoryId,
 ): HoopLegacyBuilderDraft {
-  return draftFromBuild(getHoopLegacyOriginStory(storyId).build);
+  return draftFromBuild(getHoopLegacyOriginStory(storyId).build, null);
 }
 
 /** The builder draft for the chosen career entry path. */
@@ -334,7 +361,28 @@ export function hoopLegacyCareerEntryBuilderDraft(
   setup: HoopLegacyCareerSetupSelection,
 ): HoopLegacyBuilderDraft {
   if (setup.mode === 'origin-stories') return hoopLegacyOriginStoryBuilderDraft(setup.storyId);
+  if (setup.mode === 'lab') {
+    return draftFromBuild(hoopLegacyStandardPresetBuild({ displayName: '' }), null);
+  }
   return hoopLegacyInitialBuilderDraft();
+}
+
+/**
+ * A Rise draft whose ratings start exactly on the path's projected profile, so
+ * the prospect enters the builder with nothing spent and every legal gain
+ * charged from that profile.
+ */
+export function hoopLegacyRiseBuilderDraftFrom(
+  template: HoopLegacyBuilderDraft,
+  rise: HoopLegacyBuilderRiseDraft = {
+    background: 'college',
+    standoutTool: null,
+    capBreakers: [null, null, null],
+  },
+): HoopLegacyBuilderDraft {
+  const base: HoopLegacyBuilderDraft = { ...template, rise };
+  const preview = previewHoopLegacyBuild(hoopLegacyBuilderInput(base), { mode: 'rise' });
+  return { ...base, ratings: { ...(preview.rise?.baselineRatings ?? base.ratings) } };
 }
 
 export function hoopLegacyBuilderInput(draft: HoopLegacyBuilderDraft): HoopLegacyBuildInput {
@@ -345,10 +393,32 @@ export function hoopLegacyBuilderInput(draft: HoopLegacyBuilderDraft): HoopLegac
     heightInches: draft.heightInches,
     weightLbs: draft.weightLbs,
     ratings: draft.ratings,
+    ...(draft.rise === null
+      ? {}
+      : {
+          rise: {
+            background: draft.rise.background,
+            ...(draft.rise.standoutTool === null ? {} : { standoutTool: draft.rise.standoutTool }),
+            capBreakers: draft.rise.capBreakers.filter(
+              (key): key is HoopLegacyRatingKey => key !== null,
+            ),
+          },
+        }),
   };
 }
 
 export function hoopLegacyIsStandardDraft(draft: HoopLegacyBuilderDraft): boolean {
+  if (draft.rise !== null) {
+    if (draft.rise.standoutTool !== null) return false;
+    if (draft.rise.capBreakers.some((key) => key !== null)) return false;
+    const preview = previewHoopLegacyBuild(hoopLegacyBuilderInput(draft), { mode: 'rise' });
+    return (
+      preview.rise !== null &&
+      (Object.keys(draft.ratings) as HoopLegacyRatingKey[]).every(
+        (key) => draft.ratings[key] === preview.rise?.baselineRatings[key],
+      )
+    );
+  }
   const preset = hoopLegacyStandardPresetBuild();
   if (draft.age !== preset.age) return false;
   if (draft.position !== (preset.positions[0] ?? draft.position)) return false;
@@ -361,29 +431,143 @@ export function hoopLegacyIsStandardDraft(draft: HoopLegacyBuilderDraft): boolea
 }
 
 /**
- * Highest rating the remaining budget can buy for one attribute. The engine
- * prices every point, so a multi-point edit pays each tier it crosses.
+ * Pricing for one rating row, taken from the engine preview. The engine owns
+ * every cost rule, so `nextCost` is the real budget cost of the next point and
+ * `maxAffordable` is the highest value the remaining budget can buy. Both come
+ * from one ascending sweep, so the slider, the numeric entry, and the step
+ * buttons all read the same numbers.
  */
-export function hoopLegacyHighestAffordableRating(
-  key: HoopLegacyRatingKey,
-  currentValue: number,
-  remainingBudget: number | null,
-): number {
-  const maximum = Math.min(hoopLegacyRatingCap(key), HOOP_LEGACY_CREATION_RULES.ratingMaximum);
-  if (remainingBudget === null) return maximum;
-  const currentCost = hoopLegacyRatingCost(currentValue);
-  let highest = currentValue;
-  for (let candidate = currentValue + 1; candidate <= maximum; candidate += 1) {
-    if (hoopLegacyRatingCost(candidate) - currentCost > remainingBudget) break;
-    highest = candidate;
+export function hoopLegacyRatingPricingOf(input: {
+  readonly draft: HoopLegacyBuilderDraft;
+  readonly preview: HoopLegacyBuildPreview | HoopLegacyUnrestrictedBuildPreview;
+  readonly rules: HoopLegacyBuildRules;
+  readonly key: HoopLegacyRatingKey;
+}): { readonly nextCost: number; readonly maxAffordable: number } {
+  const { draft, preview, rules, key } = input;
+  const current = draft.ratings[key];
+  const limit = preview.ratingLimits[key];
+  const currentCost = preview.ratingsCost[key];
+  const costAt = (candidate: number): number =>
+    previewHoopLegacyBuild(
+      { ...hoopLegacyBuilderInput(draft), ratings: { ...draft.ratings, [key]: candidate } },
+      rules,
+    ).ratingsCost[key] - currentCost;
+  const nextCost = current >= limit.maximum ? 0 : Math.max(0, costAt(current + 1));
+  if (preview.remaining === null) return { nextCost, maxAffordable: limit.maximum };
+  // Cost is monotonic in the rating, so bisect instead of sweeping every point.
+  const remaining = preview.remaining;
+  let low = current;
+  let high = limit.maximum;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (costAt(mid) <= remaining) low = mid;
+    else high = mid - 1;
   }
-  return highest;
+  return { nextCost, maxAffordable: low };
 }
 
 export function hoopLegacyHeightLabel(inches: number): string {
   const feet = Math.floor(inches / 12);
   const remainder = inches % 12;
   return `${String(feet)}'${String(remainder)}" (${String(inches)} in)`;
+}
+
+const RISE_SLOT_COUNT = HOOP_LEGACY_RISE_PROFILE_RULES.capBreakers;
+
+/**
+ * The one rule for a change that moves the path's starting profile: the age,
+ * background, frame, or position. A deliberate edit is stored as its offset
+ * above the profile the player was looking at, so the new profile carries that
+ * intent forward, an untouched row lands exactly on the new free baseline, and
+ * a row the new cap cannot hold clamps with a named notice. Breakers are
+ * replayed against the new caps, and one that no longer buys a full point
+ * returns to its slot rather than being applied silently.
+ */
+export function hoopLegacyRiseRebase(
+  draft: HoopLegacyBuilderDraft,
+  patch: Partial<Pick<HoopLegacyBuilderDraft, 'age' | 'position' | 'heightInches' | 'weightLbs'>>,
+  rules: HoopLegacyBuildRules = { mode: 'rise' },
+): { readonly draft: HoopLegacyBuilderDraft; readonly notice: string | null } {
+  const next: HoopLegacyBuilderDraft = { ...draft, ...patch };
+  const rise = next.rise;
+  if (rise === null) return { draft: next, notice: null };
+  const before = previewHoopLegacyBuild(hoopLegacyBuilderInput(draft), rules);
+  const base = before.rise;
+  if (base === null) return { draft: next, notice: null };
+
+  const rebased: HoopLegacyBuilderDraft = { ...next, ratings: { ...draft.ratings } };
+  const first = previewHoopLegacyBuild(hoopLegacyBuilderInput(rebased), rules);
+  const newBase = first.rise;
+  if (newBase === null) return { draft: next, notice: null };
+
+  const ratings: SimulationRatings = { ...draft.ratings };
+  const clamped: HoopLegacyRatingKey[] = [];
+  for (const key of REQUIRED_RATING_KEYS) {
+    const offset = draft.ratings[key] - base.baselineRatings[key];
+    const limit = first.ratingLimits[key];
+    const value =
+      offset <= 0 ? newBase.baselineRatings[key] : newBase.baselineRatings[key] + offset;
+    const bounded = Math.min(limit.maximum, Math.max(limit.minimum, value));
+    if (offset > 0 && bounded < newBase.baselineRatings[key] + offset) clamped.push(key);
+    ratings[key] = bounded;
+  }
+
+  const slots = replayRiseBreakerSlots(rise.capBreakers, rise, { ...rebased, ratings }, rules);
+  const notices: string[] = [];
+  if (clamped.length > 0) {
+    const names = clamped.map((key) => RATING_LABELS[key].toLowerCase()).join(', ');
+    notices.push(
+      `The new caps could not hold every bought point: ${names} moved down to stay inside the cap. That spend returned to the budget.`,
+    );
+  }
+  if (slots.returned.length > 0) {
+    const names = slots.returned.map((key) => RATING_LABELS[key].toLowerCase()).join(', ');
+    notices.push(
+      `${names} already reached the ${String(HOOP_LEGACY_RISE_PROFILE_RULES.absoluteRatingMaximum)} ceiling, so that cap breaker came back to its slot.`,
+    );
+  }
+  return {
+    draft: { ...rebased, ratings, rise: { ...rise, capBreakers: slots.capBreakers } },
+    notice: notices.length === 0 ? null : notices.join(' '),
+  };
+}
+
+/**
+ * Replays breaker slots against the build's caps, in slot order. A slot the
+ * engine says cannot raise its cap returns to the unspent state and is
+ * reported, instead of being written into a wasted allocation.
+ */
+function replayRiseBreakerSlots(
+  previous: readonly (HoopLegacyRatingKey | null)[],
+  rise: HoopLegacyBuilderRiseDraft,
+  draft: HoopLegacyBuilderDraft,
+  rules: HoopLegacyBuildRules,
+): {
+  readonly capBreakers: readonly (HoopLegacyRatingKey | null)[];
+  readonly returned: readonly HoopLegacyRatingKey[];
+} {
+  const capBreakers: (HoopLegacyRatingKey | null)[] = [];
+  const returned: HoopLegacyRatingKey[] = [];
+  const accepted: HoopLegacyRatingKey[] = [];
+  for (let index = 0; index < RISE_SLOT_COUNT; index += 1) {
+    const slot = previous[index] ?? null;
+    if (slot === null) {
+      capBreakers.push(null);
+      continue;
+    }
+    const preview = previewHoopLegacyBuild(
+      hoopLegacyBuilderInput({ ...draft, rise: { ...rise, capBreakers: [...accepted, slot] } }),
+      rules,
+    );
+    if (preview.issues.some((issue) => issue.code === 'rise-breaker-at-ceiling')) {
+      returned.push(slot);
+      capBreakers.push(null);
+      continue;
+    }
+    accepted.push(slot);
+    capBreakers.push(slot);
+  }
+  return { capBreakers, returned };
 }
 
 function frameLabel(heightInches: number, weightLbs: number): string {
@@ -410,6 +594,7 @@ interface ScoutViewReport {
 export function hoopLegacyScoutingViewOf(
   report: ScoutViewReport | null,
   reason: string | null = null,
+  path: HoopLegacyPathView | null = null,
 ): HoopLegacyScoutingView {
   if (report === null) {
     return {
@@ -421,6 +606,7 @@ export function hoopLegacyScoutingViewOf(
       weaknesses: [],
       comparisons: [],
       outlook: null,
+      path,
       message: 'Finish the blocking build issues and the live report appears here.',
     };
   }
@@ -458,7 +644,196 @@ export function hoopLegacyScoutingViewOf(
     weaknesses: report.weaknesses.map((entry) => WEAKNESS_LABELS[entry.code]),
     comparisons,
     outlook,
+    path,
     updatedLabel: 'Updated with this rating change',
+  };
+}
+
+const EVIDENCE_LABELS: Readonly<Record<'low' | 'medium' | 'high', string>> = {
+  low: 'Thin evidence',
+  medium: 'Moderate evidence',
+  high: 'Strong evidence',
+};
+
+function groupReadinessOf(
+  rise: HoopLegacyRisePreview,
+  keys: readonly HoopLegacyRatingKey[],
+): number {
+  let total = 0;
+  let count = 0;
+  for (const key of keys) {
+    const entry = rise.attributes.find((candidate) => candidate.rating === key);
+    if (entry === undefined) continue;
+    const span = entry.cap - entry.minimum;
+    total += span <= 0 ? 0 : Math.min(1, Math.max(0, (entry.effective - entry.minimum) / span));
+    count += 1;
+  }
+  return count === 0 ? 0 : Math.round((total / count) * 100);
+}
+
+function capRangeOf(preview: HoopLegacyBuildPreview | HoopLegacyUnrestrictedBuildPreview): {
+  readonly min: number;
+  readonly max: number;
+} {
+  if (preview.rise === null) {
+    return {
+      min: HOOP_LEGACY_CREATION_RULES.ratingMaximum,
+      max: HOOP_LEGACY_CREATION_RULES.ratingMaximum,
+    };
+  }
+  return preview.rise.attributes.reduce(
+    (range, entry) => ({
+      min: Math.min(range.min, entry.cap),
+      max: Math.max(range.max, entry.cap),
+    }),
+    { min: HOOP_LEGACY_RISE_PROFILE_RULES.absoluteRatingMaximum, max: 0 },
+  );
+}
+
+/**
+ * The path facts a Rise builder shows in scouting and on the dossier. Every
+ * number here comes from the engine preview; this only labels it.
+ */
+export function hoopLegacyPathViewOf(
+  preview: HoopLegacyBuildPreview | HoopLegacyUnrestrictedBuildPreview,
+  draft: HoopLegacyBuilderDraft,
+  seasonKey: string,
+): HoopLegacyPathView | null {
+  const rise = preview.rise;
+  if (rise === null || draft.rise === null) return null;
+  const rules = HOOP_LEGACY_RISE_BACKGROUND_RULES[rise.background];
+  const period = hoopLegacyRisePathCatalog(seasonKeySchema.parse(seasonKey)).paths.find(
+    (entry) => entry.id === rise.background,
+  );
+  const label = period?.label ?? rise.backgroundLabel;
+  const slots = Array.from({ length: RISE_SLOT_COUNT }, (_, index) => {
+    const rating = draft.rise?.capBreakers[index] ?? null;
+    if (rating === null) return { index, rating: null, label: null, capLabel: null };
+    const entry = rise.attributes.find((candidate) => candidate.rating === rating);
+    return {
+      index,
+      rating,
+      label: RATING_LABELS[rating],
+      capLabel: entry === undefined ? null : String(entry.cap),
+    };
+  });
+  return {
+    backgroundId: rise.background,
+    label,
+    evidenceLabel: EVIDENCE_LABELS[rise.evidence],
+    readinessNote: rise.readinessNote,
+    ageRange: { min: rules.ageRange[0], max: rules.ageRange[1] },
+    ageNote: `${label} starts at ${String(rules.ageRange[0])} to ${String(rules.ageRange[1])}.`,
+    runwayNote:
+      rise.ageRunway >= 0.7
+        ? 'A long runway: this prospect can close much of the gap to the caps.'
+        : rise.ageRunway >= 0.5
+          ? 'A steady runway: expect gradual growth toward the caps.'
+          : 'A short runway: the role is close to set and gains come slowly.',
+    standoutTool: rise.standoutTool,
+    standoutToolLabel: RATING_LABELS[rise.standoutTool],
+    growthFocusLabel: RATING_LABELS[rise.growthFocus],
+    breakers: {
+      total: HOOP_LEGACY_RISE_PROFILE_RULES.capBreakers,
+      used: rise.capBreakers.length,
+      remaining: rise.capBreakersRemaining,
+      standoutOptions: standoutToolOptionsOf(rise.background),
+      slots,
+    },
+  };
+}
+
+/**
+ * Attributes the chosen path actually honors as a standout tool. The engine
+ * accepts a tool only from the path's ready groups, so the chooser offers
+ * exactly those rather than the full attribute list.
+ */
+function standoutToolOptionsOf(
+  background: HoopLegacyRiseBackground,
+): readonly HoopLegacyRatingKey[] {
+  const rules = HOOP_LEGACY_RISE_BACKGROUND_RULES[background];
+  return REQUIRED_RATING_KEYS.filter(
+    (key) =>
+      hoopLegacyRiseBackgroundProfile({
+        background,
+        age: rules.ageRange[0],
+        positions: ['SF'],
+        standoutTool: key,
+      }).standoutTool === key,
+  );
+}
+
+export function hoopLegacyPathChooserViewOf(
+  rise: HoopLegacyBuilderRiseDraft,
+  draft: HoopLegacyBuilderDraft,
+  seasonKey: string,
+): HoopLegacyPathChooserView {
+  const catalog = hoopLegacyRisePathCatalog(seasonKeySchema.parse(seasonKey));
+  const selected = catalog.paths.find((entry) => entry.id === rise.background);
+  const rules = HOOP_LEGACY_RISE_BACKGROUND_RULES[rise.background];
+  return {
+    selectedId: rise.background,
+    label: selected?.label ?? rules.label,
+    options: catalog.paths.map((entry) => {
+      const option = HOOP_LEGACY_RISE_BACKGROUND_RULES[entry.id];
+      const fits = draft.age >= option.ageRange[0] && draft.age <= option.ageRange[1];
+      return {
+        id: entry.id,
+        label: entry.label,
+        note: entry.readinessNote,
+        available: fits,
+        noteLimit: fits
+          ? null
+          : `Starts at ${String(option.ageRange[0])} to ${String(option.ageRange[1])}`,
+      };
+    }),
+    ageRange: { min: rules.ageRange[0], max: rules.ageRange[1] },
+    ageNote: `${selected?.label ?? rules.label} starts at ${String(rules.ageRange[0])} to ${String(rules.ageRange[1])}.`,
+  };
+}
+
+/**
+ * The same path block rebuilt from the facts saved with a prospect, so the
+ * draft dossier and a reloaded save read the path exactly as creation showed.
+ * The period label comes from the engine's season-keyed catalog, so it cannot
+ * drift between creation and reload.
+ */
+export function hoopLegacySavedPathViewOf(
+  fact: HoopLegacyRiseProfileFactFacts,
+  seasonKey: string,
+): HoopLegacyPathView {
+  const catalog = hoopLegacyRisePathCatalog(seasonKeySchema.parse(seasonKey));
+  const entry = catalog.paths.find((path) => path.id === fact.background);
+  const rules = HOOP_LEGACY_RISE_BACKGROUND_RULES[fact.background];
+  const label = entry?.label ?? rules.label;
+  const slots = Array.from({ length: RISE_SLOT_COUNT }, (_, index) => {
+    const rating = fact.capBreakers[index] ?? null;
+    if (rating === null) return { index, rating: null, label: null, capLabel: null };
+    return {
+      index,
+      rating,
+      label: RATING_LABELS[rating],
+      capLabel: String(fact.developmentCaps[rating]),
+    };
+  });
+  return {
+    backgroundId: fact.background,
+    label,
+    evidenceLabel: EVIDENCE_LABELS[entry?.evidence ?? rules.evidence],
+    readinessNote: entry?.readinessNote ?? rules.readinessNote,
+    ageRange: { min: rules.ageRange[0], max: rules.ageRange[1] },
+    ageNote: `${label} starts at ${String(rules.ageRange[0])} to ${String(rules.ageRange[1])}.`,
+    runwayNote: `Started at ${String(fact.age)} with these caps carried into the career.`,
+    standoutTool: fact.standoutTool,
+    standoutToolLabel: RATING_LABELS[fact.standoutTool],
+    growthFocusLabel: RATING_LABELS[fact.standoutTool],
+    breakers: {
+      total: HOOP_LEGACY_RISE_PROFILE_RULES.capBreakers,
+      used: fact.capBreakers.length,
+      remaining: HOOP_LEGACY_RISE_PROFILE_RULES.capBreakers - fact.capBreakers.length,
+      standoutOptions: [],
+      slots,
+    },
   };
 }
 
@@ -519,11 +894,15 @@ export interface HoopLegacyBuilderPresentationInput {
   readonly universe: HoopLegacyUniverse | null;
   readonly setup: HoopLegacyCareerSetupSelection;
   readonly preDraftChoices: HoopLegacyPreDraftChoices;
+  /** The save's pinned starting season; period labels resolve against it. */
+  readonly startingSeasonKey: string;
   /** Team labels for the assessment's fit list. */
   readonly teamLabelOf?: (franchiseId: string) => { label: string; abbreviation: string };
   readonly busy: boolean;
   readonly error: HoopLegacyBuilderErrorView | null;
   readonly ratingNotice?: HoopLegacyRatingNotice | null;
+  /** Feedback for a path/body change that moved ratings or returned a breaker. */
+  readonly notice?: string | null;
   readonly handlers: Pick<
     HoopLegacyBuilderViewProps,
     | 'onStageChange'
@@ -532,6 +911,9 @@ export interface HoopLegacyBuilderPresentationInput {
     | 'onMeasurementChange'
     | 'onRatingChange'
     | 'onPortraitSelect'
+    | 'onBackgroundChange'
+    | 'onStandoutToolChange'
+    | 'onCapBreakerChange'
     | 'onWorkoutFocusChange'
     | 'onInterviewRoleChange'
     | 'onResetStage'
@@ -780,27 +1162,42 @@ export function hoopLegacyBuilderViewOf(
       const cap = preview.ratingsCap[key];
       const delta = preview.ratingDeltas[key];
       spent += cost;
-      const nextCost = hoopLegacyRatingPointCost(value);
-      const min = HOOP_LEGACY_CREATION_RULES.ratingMinimum;
-      const max = Math.min(cap, HOOP_LEGACY_CREATION_RULES.ratingMaximum);
-      const maxAffordable = hoopLegacyHighestAffordableRating(key, value, preview.remaining);
+      const limit = preview.ratingLimits[key];
+      const pricing = hoopLegacyRatingPricingOf({
+        draft,
+        preview,
+        rules: setupRules.buildRules,
+        key,
+      });
+      const breakerPoints =
+        preview.rise === null
+          ? 0
+          : cap - (preview.rise.attributes.find((entry) => entry.rating === key)?.base ?? cap);
       return {
         key,
         label: RATING_LABELS[key],
         value,
         effectiveValue: preview.effectiveRatings[key],
         delta,
-        cost: nextCost,
-        min,
-        max,
-        maxAffordable,
+        cost: pricing.nextCost,
+        min: limit.minimum,
+        max: limit.maximum,
+        cap,
+        ...(preview.rise === null ? {} : { baseCap: cap - breakerPoints, breakerPoints }),
+        maxAffordable: pricing.maxAffordable,
         unlimited: budgetUnlimited,
         notice: input.ratingNotice?.key === key ? input.ratingNotice.message : null,
-        canIncrease: value < maxAffordable,
-        canDecrease: value > min,
+        canIncrease: value < pricing.maxAffordable,
+        canDecrease: value > limit.minimum,
       };
     });
-    return { id: group.id, label: group.label, spent, ratings };
+    return {
+      id: group.id,
+      label: group.label,
+      spent,
+      ...(preview.rise === null ? {} : { readiness: groupReadinessOf(preview.rise, group.keys) }),
+      ratings,
+    };
   });
 
   const heightRange = preview.advisoryHeightRange;
@@ -883,21 +1280,39 @@ export function hoopLegacyBuilderViewOf(
       remaining: preview.remaining,
       total: preview.budget,
       spent: preview.spent,
-      ratingCap: HOOP_LEGACY_CREATION_RULES.ratingMaximum,
+      ratingCap:
+        budgetUnlimited || preview.rise !== null ? null : HOOP_LEGACY_CREATION_RULES.ratingMaximum,
+      capRange: capRangeOf(preview),
       ratingRange: {
         min: HOOP_LEGACY_CREATION_RULES.ratingMinimum,
-        max: HOOP_LEGACY_CREATION_RULES.ratingMaximum,
+        max: budgetUnlimited
+          ? HOOP_LEGACY_CREATION_RULES.ratingMaximum
+          : (preview.rise?.attributes.reduce(
+              (high, entry) => Math.max(high, entry.cap),
+              HOOP_LEGACY_CREATION_RULES.ratingMinimum,
+            ) ?? HOOP_LEGACY_CREATION_RULES.ratingMaximum),
       },
       unlimited: budgetUnlimited,
       note: budgetUnlimited
         ? `The Lab has no budget limit. Every rating still caps at ${String(HOOP_LEGACY_CREATION_RULES.ratingMaximum)} and every body and position rule still applies.`
-        : `Ratings are free up to ${String(HOOP_LEGACY_CREATION_RULES.ratingBase)}. Each point above costs 1–6 build points from the ${String(preview.budget)}-point budget.`,
+        : preview.rise === null
+          ? `Ratings are free up to ${String(HOOP_LEGACY_CREATION_RULES.ratingBase)}. Each point above costs 1–6 build points from the ${String(preview.budget)}-point budget.`
+          : `Your ${preview.rise.backgroundLabel} profile is free at the values below. Each point above it costs budget, and every rating stops at its own cap for this background, position, and frame.`,
     },
     ratingGroups,
-    scouting: hoopLegacyScoutingViewOf(report, reasons.join(', ') || null),
+    scouting: hoopLegacyScoutingViewOf(
+      report,
+      reasons.join(', ') || null,
+      draft.rise === null ? null : hoopLegacyPathViewOf(preview, draft, input.startingSeasonKey),
+    ),
     validation,
     assessment,
     entry,
+    path:
+      draft.rise === null
+        ? null
+        : hoopLegacyPathChooserViewOf(draft.rise, draft, input.startingSeasonKey),
+    ...(input.notice == null ? {} : { notice: input.notice }),
     tradeoff:
       preview.physicalTradeoffs.length > 0
         ? {

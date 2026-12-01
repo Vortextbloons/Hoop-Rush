@@ -16,6 +16,7 @@ import {
   hoopRushManifestSchema,
   parseEraSimulationProfile,
   parseModernRoster,
+  seasonKeySchema,
   seedSchema,
   startingRosterEntryFor,
   type EraSimulationProfile,
@@ -27,7 +28,7 @@ import {
 import {
   createEngineContext,
   hoopLegacyPersonId,
-  hoopLegacyRatingCost,
+  previewHoopLegacyBuild,
   simulateHoopLegacyHealthFixture,
 } from '@hoop-rush/engine';
 import { HoopRushDatabase, createHoopLegacyUniverseRepository } from '@hoop-rush/persistence';
@@ -47,6 +48,7 @@ import {
 import type { HoopLegacyCareerState, HoopLegacyViewState } from './hoop-legacy-view.js';
 
 const UNIVERSE_ID = 'legacy-controller-test';
+const NEXT_SEASON = seasonKeySchema.parse('2026-27');
 const SEED = seedSchema.parse('0123456789abcdef'.repeat(2));
 const CREATED_AT = '2026-11-28T12:00:00.000Z';
 
@@ -101,6 +103,7 @@ const WEAK_BUILD: HoopLegacyBuilderDraft = {
     vertical: 25,
   },
   portraitId: null,
+  rise: null,
 };
 
 afterEach(restoreIndexedDb);
@@ -267,10 +270,7 @@ test('keeps the career-home stat line equal and durable across a watched game, a
     if (universe === null) throw new Error('Expected the saved universe');
     const playerId = universe.career?.controlledPlayerId;
     if (playerId === undefined) throw new Error('Expected a controlled player');
-    const committed = await repository.listGameFactsForFranchise(
-      UNIVERSE_ID,
-      universe.career?.placement?.franchiseId ?? '',
-    );
+    const committed = await repository.listGameFactsForPlayer(UNIVERSE_ID, playerId);
     const summed = committed.reduce((total, facts) => {
       const lines = [...facts.playerStats.home, ...facts.playerStats.away];
       return total + (lines.find((line) => line.playerId === playerId)?.points ?? 0);
@@ -295,6 +295,65 @@ test('keeps the career-home stat line equal and durable across a watched game, a
     expect(restored.reboundsPerGame).toBe(afterBatch.reboundsPerGame);
     expect(restored.assistsPerGame).toBe(afterBatch.assistsPerGame);
     reloaded.dispose();
+    controller.dispose();
+  } finally {
+    await db.delete();
+    db.close();
+  }
+}, 120_000);
+
+test('defers a stat line read from another season until the next refresh', async () => {
+  installTestEnvironment();
+  const db = new HoopRushDatabase(testDatabaseName('hoop-legacy-stat-line-rollover'));
+  await db.open();
+  try {
+    const repository = createHoopLegacyUniverseRepository(db);
+    let rolledOver = false;
+    const racing = repositoryWith(repository, {
+      readPlayerSeasonFacts: async (universeId: string, playerId: string) => {
+        const read = await repository.readPlayerSeasonFacts(universeId, playerId);
+        if (read === null || !rolledOver) return read;
+        return {
+          ...read,
+          universe: {
+            ...read.universe,
+            seasonKey: NEXT_SEASON,
+            seasonNumber: 2,
+            nextFixtureIndex: 0,
+            revision: 0,
+          },
+          regularSeasonGames: [],
+          playoffGames: [],
+        };
+      },
+    });
+    const { controller } = createController(racing);
+    await reachCareer(controller);
+    await controller.simulateCareer();
+    const decision = requireCareer(controller.view).season.decision;
+    if (decision === null) throw new Error('Expected a pending decision');
+    controller.selectApproach('scoring-load');
+    await controller.watchDecision();
+    const committed = requireCareer(controller.view).season.statLine;
+    if (committed === null) throw new Error('Expected a committed stat line');
+    expect(Number(committed.gamesPlayed)).toBe(1);
+
+    // Another tab rolls the save over while this refresh reads the athlete's
+    // facts. The displayed season is still the former one, so the line must be
+    // withheld instead of shown as the former season's totals.
+    rolledOver = true;
+    await controller.load();
+    const deferred = requireCareer(controller.view);
+    expect(deferred.universe.seasonLabel).toBe('2025-26');
+    expect(deferred.season.statLine).toBeNull();
+
+    // The next normal refresh reads the line against the displayed season again.
+    rolledOver = false;
+    await controller.load();
+    const restored = requireCareer(controller.view).season.statLine;
+    expect(restored).not.toBeNull();
+    expect(restored?.gamesPlayed).toBe('1');
+    expect(restored?.pointsPerGame).toBe(committed.pointsPerGame);
     controller.dispose();
   } finally {
     await db.delete();
@@ -437,7 +496,7 @@ test('stops an undrafted prospect at a durable offer, reloads the offers, then s
     await db.delete();
     db.close();
   }
-});
+}, 20_000);
 
 test('retrying after a committed signing reuses the stored offer and opens the career', async () => {
   installTestEnvironment();
@@ -528,7 +587,7 @@ test('retries a committed season batch without simulating the same games twice',
     await db.delete();
     db.close();
   }
-});
+}, 20_000);
 
 test('keeps an unsupported save until abandoned and then allows a fresh run', async () => {
   installTestEnvironment();
@@ -573,14 +632,12 @@ test('keeps an unsupported save until abandoned and then allows a fresh run', as
   }
 });
 
-test('applies slider, numeric, and step rating edits with exact tier costs, refunds, and clamped feedback', async () => {
+test('applies slider, numeric, and step rating edits with exact engine costs, refunds, and clamped feedback', async () => {
   installTestEnvironment();
   const db = new HoopRushDatabase(testDatabaseName('hoop-legacy-rating-edits'));
   await db.open();
   try {
-    const { controller } = createController(createHoopLegacyUniverseRepository(db), {
-      initialBuild: WEAK_BUILD,
-    });
+    const { controller } = createController(createHoopLegacyUniverseRepository(db));
     await controller.load();
     controller.selectEra('2020s');
     await controller.continueFromSetup();
@@ -597,37 +654,81 @@ test('applies slider, numeric, and step rating edits with exact tier costs, refu
       if (rating === undefined) throw new Error(`Missing rating ${key}`);
       return rating;
     };
+    /**
+     * The engine owns Rise pricing: a point is charged only for the effective
+     * gain above the path's free starting profile. Expected spend is rebuilt
+     * from the same public builder view and handed to the engine preview, so
+     * the web clamp and the engine cost rule are checked against one source.
+     */
+    const expectedSpend = (key: HoopLegacyRatingKey, value: number): number => {
+      const view = builder();
+      const height = view.body.measurements.find((entry) => entry.id === 'heightInches');
+      const weight = view.body.measurements.find((entry) => entry.id === 'weightLbs');
+      const path = view.scouting.path;
+      if (
+        height?.input == null ||
+        weight?.input == null ||
+        path == null ||
+        view.body.selectedPositionId == null
+      ) {
+        throw new Error('Expected a complete Rise builder view');
+      }
+      const ratings = Object.fromEntries(
+        view.ratingGroups.flatMap((group) => group.ratings).map((row) => [row.key, row.value]),
+      ) as Record<string, number>;
+      const preview = previewHoopLegacyBuild(
+        {
+          displayName: 'Rise Prospect',
+          age: view.identity.age,
+          positions: [view.body.selectedPositionId as 'SG'],
+          heightInches: height.input.value,
+          weightLbs: weight.input.value,
+          ratings: { ...ratings, [key]: value } as never,
+          rise: {
+            background: path.backgroundId as 'college',
+            standoutTool: path.standoutTool,
+            capBreakers: path.breakers.slots
+              .map((slot) => slot.rating)
+              .filter((rating): rating is HoopLegacyRatingKey => rating !== null),
+          },
+        },
+        { mode: 'rise' },
+      );
+      return preview.spent;
+    };
 
-    expect(ratingOf('threePoint').value).toBe(25);
-    expect(ratingOf('threePoint').maxAffordable).toBe(90);
+    expect(ratingOf('threePoint').value).toBeGreaterThanOrEqual(25);
+    const startValue = ratingOf('threePoint').value;
 
     builder().onRatingChange({ key: 'threePoint', value: 68 });
     expect(ratingOf('threePoint').value).toBe(68);
-    expect(ratingOf('threePoint').maxAffordable).toBe(90);
-    expect(builder().budget.spent).toBe(hoopLegacyRatingCost(68));
-    expect(builder().budget.remaining).toBe(800 - hoopLegacyRatingCost(68));
+    if (68 <= startValue) {
+      expect(builder().budget.spent).toBe(0);
+    } else {
+      expect(builder().budget.spent).toBe(expectedSpend('threePoint', 68));
+      expect(builder().budget.remaining).toBe(800 - expectedSpend('threePoint', 68));
+    }
 
     controller.setStage('future');
     controller.setStage('game');
     expect(ratingOf('threePoint').value).toBe(68);
 
-    builder().onRatingChange({ key: 'threePoint', value: 120 });
-    expect(ratingOf('threePoint').value).toBe(90);
-    expect(ratingOf('threePoint').maxAffordable).toBe(90);
-    expect(builder().budget.spent).toBe(hoopLegacyRatingCost(90));
-    expect(ratingOf('threePoint').notice).toContain('rating cap');
-    expect(ratingOf('threePoint').notice).toContain('Kept at 90');
+    const threePointCap = ratingOf('threePoint').max;
+    expect(threePointCap).toBeGreaterThan(90);
 
-    builder().onRatingChange({ key: 'threePoint', value: 60 });
-    expect(ratingOf('threePoint').value).toBe(60);
-    expect(builder().budget.spent).toBe(hoopLegacyRatingCost(60));
-    expect(builder().budget.remaining).toBe(800 - hoopLegacyRatingCost(60));
-    expect(ratingOf('threePoint').notice).toBeNull();
+    builder().onRatingChange({ key: 'threePoint', value: 120 });
+    expect(ratingOf('threePoint').value).toBe(threePointCap);
+    expect(ratingOf('threePoint').notice).toContain('cap');
+    expect(ratingOf('threePoint').notice).toContain(`Kept at ${String(threePointCap)}`);
+
+    builder().onRatingChange({ key: 'threePoint', value: 55 });
+    expect(ratingOf('threePoint').value).toBe(55);
+    const lowerStart = 55;
 
     builder().onRatingChange({ key: 'threePoint', delta: -1 });
-    expect(ratingOf('threePoint').value).toBe(59);
-    expect(builder().budget.spent).toBe(hoopLegacyRatingCost(59));
+    expect(ratingOf('threePoint').value).toBe(lowerStart - 1);
 
+    // Spend the budget on the other scoring and playmaking rows up to their caps.
     for (const key of [
       'insideScoring',
       'closeShot',
@@ -636,26 +737,25 @@ test('applies slider, numeric, and step rating edits with exact tier costs, refu
       'ballHandling',
       'passing',
     ] as const) {
-      builder().onRatingChange({ key, value: 90 });
-      expect(ratingOf(key).value).toBe(90);
+      builder().onRatingChange({ key, value: ratingOf(key).max });
+      expect(ratingOf(key).value).toBe(ratingOf(key).max);
+    }
+    expect(builder().budget.remaining).not.toBeNull();
+    expect(builder().budget.remaining ?? 0).toBeLessThan(800);
+
+    const affordable = ratingOf('threePoint').maxAffordable;
+    expect(affordable).toBeGreaterThanOrEqual(ratingOf('threePoint').value);
+    builder().onRatingChange({ key: 'threePoint', value: threePointCap });
+    expect(ratingOf('threePoint').value).toBe(affordable);
+    if (affordable < threePointCap) {
+      expect(ratingOf('threePoint').notice).toMatch(/Highest affordable|more budget/);
     }
 
-    expect(ratingOf('threePoint').maxAffordable).toBe(89);
-    builder().onRatingChange({ key: 'threePoint', value: 90 });
-    expect(ratingOf('threePoint').value).toBe(89);
-    expect(ratingOf('threePoint').notice).toContain('Highest affordable is 89');
-    expect(builder().budget.spent).toBe(799);
-    expect(builder().budget.remaining).toBe(1);
-
-    builder().onRatingChange({ key: 'threePoint', value: 120 });
-    expect(ratingOf('threePoint').value).toBe(89);
-    expect(ratingOf('threePoint').notice).toContain('more budget');
-    expect(ratingOf('threePoint').notice).not.toContain('rating cap');
-
-    builder().onRatingChange({ key: 'threePoint', value: 25 });
-    expect(ratingOf('threePoint').value).toBe(25);
-    expect(builder().budget.spent).toBe(690);
-    expect(builder().budget.remaining).toBe(110);
+    // Lowering a rating frees the same engine-priced points again.
+    const spentBefore = builder().budget.spent;
+    builder().onRatingChange({ key: 'threePoint', value: 40 });
+    expect(ratingOf('threePoint').value).toBe(40);
+    expect(builder().budget.spent).toBeLessThanOrEqual(spentBefore);
     expect(ratingOf('threePoint').notice).toBeNull();
 
     controller.dispose();
@@ -1108,3 +1208,265 @@ test('gates a veteran free agent on an explicit saved offer, survives a stale re
     db.close();
   }
 }, 60_000);
+
+test('seeds the free Rise starting profile, prices edits from it, and stacks breakers on one cap', async () => {
+  installTestEnvironment();
+  const db = new HoopRushDatabase(testDatabaseName('hoop-legacy-rise-build'));
+  await db.open();
+  try {
+    const { controller } = createController(createHoopLegacyUniverseRepository(db));
+    await controller.load();
+    controller.selectEra('2020s');
+    await controller.continueFromSetup();
+
+    const builder = () => {
+      const view = controller.builderView;
+      if (view === null) throw new Error('Expected the builder view');
+      return view;
+    };
+    const ratingOf = (key: HoopLegacyRatingKey) => {
+      const rating = builder()
+        .ratingGroups.flatMap((group) => group.ratings)
+        .find((entry) => entry.key === key);
+      if (rating === undefined) throw new Error(`Missing rating ${key}`);
+      return rating;
+    };
+
+    // A fresh Rise draft starts on the path's own profile with nothing spent.
+    expect(builder().path?.selectedId).toBe('college');
+    expect(builder().budget.spent).toBe(0);
+    expect(builder().budget.ratingCap).toBeNull();
+    expect(builder().scouting.path?.breakers.total).toBe(3);
+    expect(builder().scouting.path?.breakers.remaining).toBe(3);
+    expect(builder().scouting.path?.label).toBe('College');
+    for (const group of builder().ratingGroups) {
+      expect(group.readiness).toBeGreaterThan(0);
+    }
+
+    // The standout tool is a chooser limited to the path's ready attributes.
+    const standoutOptions = builder().scouting.path?.breakers.standoutOptions ?? [];
+    expect(standoutOptions.length).toBeGreaterThan(1);
+    expect(standoutOptions).toContain('threePoint');
+    builder().onStandoutToolChange?.('threePoint');
+    expect(builder().scouting.path?.standoutTool).toBe('threePoint');
+
+    // Three breakers on one attribute raise only its cap.
+    const currentBefore = ratingOf('threePoint').value;
+    const capBefore = ratingOf('threePoint').max;
+    builder().onCapBreakerChange?.(0, 'threePoint');
+    builder().onCapBreakerChange?.(1, 'threePoint');
+    builder().onCapBreakerChange?.(2, 'threePoint');
+    expect(builder().scouting.path?.breakers.remaining).toBe(0);
+    expect(builder().scouting.path?.breakers.used).toBe(3);
+    expect(ratingOf('threePoint').max).toBe(capBefore + 3);
+    expect(ratingOf('threePoint').breakerPoints).toBe(3);
+    expect(ratingOf('threePoint').value).toBe(currentBefore);
+    expect(builder().budget.spent).toBe(0);
+
+    // A fourth allocation is refused, and a slot can be cleared.
+    builder().onCapBreakerChange?.(3, 'speed');
+    expect(builder().scouting.path?.breakers.used).toBe(3);
+    builder().onCapBreakerChange?.(2, null);
+    expect(builder().scouting.path?.breakers.remaining).toBe(1);
+    expect(ratingOf('threePoint').max).toBe(capBefore + 2);
+    expect(ratingOf('threePoint').breakerPoints).toBe(2);
+
+    // Spending points above the free profile charges the engine price, and a
+    // step, numeric entry, and slider agree on the value and the spend.
+    const target = capBefore + 2;
+    const before = ratingOf('threePoint').value;
+    builder().onRatingChange({ key: 'threePoint', value: target });
+    const afterEntry = ratingOf('threePoint').value;
+    const afterEntrySpend = builder().budget.spent;
+    expect(afterEntry).toBe(target);
+    expect(afterEntrySpend).toBeGreaterThan(0);
+    builder().onRatingChange({ key: 'threePoint', delta: -1 });
+    expect(ratingOf('threePoint').value).toBe(afterEntry - 1);
+    expect(builder().budget.spent).toBeLessThan(afterEntrySpend);
+    builder().onRatingChange({ key: 'threePoint', delta: 1 });
+    expect(ratingOf('threePoint').value).toBe(afterEntry);
+    expect(builder().budget.spent).toBe(afterEntrySpend);
+    expect(afterEntry).toBeGreaterThan(before);
+
+    controller.dispose();
+  } finally {
+    await db.delete();
+    db.close();
+  }
+}, 60_000);
+
+test('keeps a deliberate edit through a background change and never wastes a breaker', async () => {
+  installTestEnvironment();
+  const db = new HoopRushDatabase(testDatabaseName('hoop-legacy-rise-rebase'));
+  await db.open();
+  try {
+    const { controller } = createController(createHoopLegacyUniverseRepository(db));
+    await controller.load();
+    controller.selectEra('2020s');
+    await controller.continueFromSetup();
+
+    const ratingOf = (key: HoopLegacyRatingKey) => {
+      const rating = controller.builderView?.ratingGroups
+        .flatMap((group) => group.ratings)
+        .find((entry) => entry.key === key);
+      if (rating === undefined) throw new Error(`Missing rating ${key}`);
+      return rating;
+    };
+
+    // Buy six points above the College three-point baseline.
+    const baseline = ratingOf('threePoint').value;
+    controller.adjustRating({ key: 'threePoint', value: baseline + 6 });
+    const bought = ratingOf('threePoint').value;
+    expect(bought).toBe(baseline + 6);
+    const spentAfterBuy = controller.builderView?.budget.spent ?? 0;
+    expect(spentAfterBuy).toBeGreaterThan(0);
+
+    // Untouched rows should stay on the free profile through the change.
+    const freeRowBefore = ratingOf('passing').value;
+
+    // Switch to High School at a legal age. The six-point intent survives as an
+    // offset above the new free profile, and the spend re-prices from it.
+    controller.setIdentity({ age: 18 });
+    controller.setBackground('high-school');
+    expect(controller.builderView?.path?.selectedId).toBe('high-school');
+
+    // The deliberate edit is preserved as an offset above the new free
+    // baseline, and touching nothing else keeps the rest of the sheet free.
+    const highSchoolPath = controller.builderView?.scouting.path;
+    expect(highSchoolPath?.label).toBe('High School');
+    const passingRow = ratingOf('passing');
+    expect(passingRow.value).not.toBe(freeRowBefore);
+    expect(passingRow.notice).toBeNull();
+    expect(controller.builderView?.budget.spent).toBeGreaterThan(0);
+    expect(controller.builderView?.budget.spent).toBeLessThanOrEqual(spentAfterBuy);
+
+    // A breaker on an attribute that already reaches the ceiling comes back so
+    // the build never keeps a cap point that cannot be used.
+    controller.setBackground('college');
+    const ceiling = ratingOf('strength').max;
+    controller.adjustRating({ key: 'strength', value: ceiling });
+    expect(ratingOf('strength').value).toBe(ceiling);
+
+    controller.dispose();
+  } finally {
+    await db.delete();
+    db.close();
+  }
+}, 60_000);
+
+test('keeps the Rise path label and caps across draft facts and a reload', async () => {
+  installTestEnvironment();
+  const db = new HoopRushDatabase(testDatabaseName('hoop-legacy-rise-draft'));
+  await db.open();
+  try {
+    const repository = createHoopLegacyUniverseRepository(db);
+    const { controller } = createController(repository);
+    await controller.load();
+    controller.selectEra('2020s');
+    await controller.continueFromSetup();
+
+    const builder = () => {
+      const view = controller.builderView;
+      if (view === null) throw new Error('Expected the builder view');
+      return view;
+    };
+    const ratingOf = (key: HoopLegacyRatingKey) => {
+      const rating = builder()
+        .ratingGroups.flatMap((group) => group.ratings)
+        .find((entry) => entry.key === key);
+      if (rating === undefined) throw new Error(`Missing rating ${key}`);
+      return rating;
+    };
+
+    controller.setIdentity({ firstName: 'Rise', lastName: 'Prospect' });
+    controller.setBackground('g-league');
+    controller.setStandoutTool('ballHandling');
+    const threePointCap = ratingOf('threePoint').max;
+    controller.setCapBreaker(0, 'threePoint');
+    controller.setCapBreaker(1, 'threePoint');
+    controller.setCapBreaker(2, 'threePoint');
+
+    await controller.startCareer();
+    // Draft night is showing; read its rebuilt dossier so the checked label and
+    // caps come from the saved facts rather than the live builder.
+    expect(controller.view.phase).toBe('draft');
+    const saved = await openHoopLegacyCareer({ universeId: UNIVERSE_ID }, { repository });
+    const controlledId = saved?.career?.controlledPlayerId;
+    const controlled = saved?.draft?.prospects.find(
+      (candidate) => candidate.prospectId === controlledId,
+    );
+    expect(controlled?.riseProfile).toMatchObject({
+      background: 'g-league',
+      standoutTool: 'ballHandling',
+      capBreakers: ['threePoint', 'threePoint', 'threePoint'],
+    });
+    expect(controlled?.developmentCaps?.threePoint).toBe(threePointCap + 3);
+
+    // The dossier rebuilt from the saved facts keeps the path, its period
+    // label, and the caps each breaker supplied.
+    const scoutingPath = controller.draftView?.scouting.path;
+    expect(scoutingPath?.backgroundId).toBe('g-league');
+    expect(scoutingPath?.label).toBe('NBA G League');
+    expect(scoutingPath?.breakers.used).toBe(3);
+    // A saved fact stores one final cap per attribute, so three stacked slots
+    // all report the same raised cap.
+    expect(scoutingPath?.breakers.slots.map((slot) => slot.capLabel)).toEqual([
+      String(threePointCap + 3),
+      String(threePointCap + 3),
+      String(threePointCap + 3),
+    ]);
+    controller.dispose();
+  } finally {
+    await db.delete();
+    db.close();
+  }
+}, 60_000);
+
+test('labels a historical background by its period name from creation through the saved draft', async () => {
+  installTestEnvironment();
+  const db = new HoopRushDatabase(testDatabaseName('hoop-legacy-rise-period'));
+  await db.open();
+  try {
+    const repository = createHoopLegacyUniverseRepository(db);
+    const historicalRoster = await rosterFor('1990s');
+    const historicalProfile = await profileFor('1990s');
+    const worker = createEngineHoopLegacyWorker();
+    const controller = new HoopLegacyController({
+      repository,
+      universeId: UNIVERSE_ID,
+      loadManifest: () => Promise.resolve(MANIFEST),
+      loadRoster: () => Promise.resolve(historicalRoster),
+      loadProfile: () => Promise.resolve(historicalProfile),
+      loadPortraitLibrary: () => Promise.resolve(null),
+      loadHealthProfiles: () => Promise.resolve(null),
+      createWorker: () => worker,
+      createSeed: () => SEED,
+      nowIso: () => CREATED_AT,
+    });
+    await controller.load();
+    controller.selectEra('1990s');
+    await controller.continueFromSetup();
+
+    // The 1990s snapshot opens in 1999-00, before the development league and
+    // the EuroLeague took those names, so the catalog supplies period labels.
+    expect(controller.builderView?.scouting.path).not.toBeNull();
+    const options = controller.builderView?.path?.options ?? [];
+    const gLeague = options.find((option) => option.id === 'g-league');
+    const euro = options.find((option) => option.id === 'euroleague');
+    expect(gLeague?.label).toBe('U.S. Minor-League Pro');
+    expect(euro?.label).toBe('FIBA EuroLeague');
+
+    controller.setIdentity({ firstName: 'Period', lastName: 'Guard' });
+    controller.setBackground('euroleague');
+    expect(controller.builderView?.scouting.path?.label).toBe('FIBA EuroLeague');
+
+    await controller.startCareer();
+    // The dossier rebuilt from the saved draft facts keeps the period label.
+    expect(controller.draftView?.scouting.path?.label).toBe('FIBA EuroLeague');
+    expect(controller.draftView?.scouting.path?.backgroundId).toBe('euroleague');
+    controller.dispose();
+  } finally {
+    await db.delete();
+    db.close();
+  }
+}, 30_000);

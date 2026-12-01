@@ -7,7 +7,6 @@ import {
   hoopLegacyFreeAgentSigningCommitInputSchema,
   hoopLegacyFreeAgentSigningReceiptSchema,
   commandIdSchema,
-  franchiseIdSchema,
   hoopLegacyOffseasonCommitInputSchema,
   hoopLegacyOffseasonReceiptSchema,
   hoopLegacyPlayoffBatchCommitInputSchema,
@@ -23,6 +22,7 @@ import {
   hoopLegacyUniverseSchema,
   idSchema,
   isHoopLegacyEarlierSaveSchemaVersion,
+  playerIdSchema,
   seasonKeySchema,
   type HoopLegacyCareerCommandReceipt,
   type HoopLegacyDraftFacts,
@@ -236,6 +236,65 @@ function assertDraftTransition(
   if (!canonicalEquals(expected, next)) {
     throw new SaveConflictError('Hoop Legacy command attempted to change recorded draft facts');
   }
+}
+
+/**
+ * Cheap raw-row check for the player read: the row is still unparsed storage, so
+ * this inspects only the box identity fields and never trusts the shape beyond
+ * locating a player id. A malformed row that survives this check still fails the
+ * record parse below.
+ */
+function rawFactsCreditPlayer(raw: unknown, playerId: string): boolean {
+  if (typeof raw !== 'object' || raw === null) return false;
+  const facts = (raw as { readonly facts?: unknown }).facts;
+  if (typeof facts !== 'object' || facts === null) return false;
+  const playerStats = (facts as { readonly playerStats?: unknown }).playerStats;
+  if (typeof playerStats !== 'object' || playerStats === null) return false;
+  const sides = playerStats as { readonly home?: unknown; readonly away?: unknown };
+  for (const side of [sides.home, sides.away]) {
+    if (!Array.isArray(side)) continue;
+    for (const line of side) {
+      if (
+        typeof line === 'object' &&
+        line !== null &&
+        (line as { readonly playerId?: unknown }).playerId === playerId
+      ) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * The committed boxes of the snapshot's saved season that credit one player.
+ * The snapshot fixes both the season and its cursor, so every caller reads the
+ * same bounded range the season identity came from.
+ */
+async function listPlayerSeasonGameFacts(
+  db: HoopRushDatabase,
+  universe: HoopLegacyUniverse,
+  player: string,
+): Promise<HoopLegacyGameFacts[]> {
+  const lastOrder = universe.nextFixtureIndex - 1;
+  if (lastOrder < 0) return [];
+  const rows = await db.hoopLegacyGameFacts
+    .where('[universeId+seasonKey+scheduleOrder]')
+    .between(
+      [universe.universeId, universe.seasonKey, 0],
+      [universe.universeId, universe.seasonKey, lastOrder],
+      true,
+      true,
+    )
+    .toArray();
+  const facts: HoopLegacyGameFacts[] = [];
+  for (const raw of rows) {
+    if (!rawFactsCreditPlayer(raw, player)) continue;
+    const row = parseGameFactRecord(raw);
+    verifyFactsMatchSchedule(universe, row.facts);
+    facts.push(row.facts);
+  }
+  return facts.sort((left, right) => left.scheduleOrder - right.scheduleOrder);
 }
 
 function verifyFactsMatchSchedule(universe: HoopLegacyUniverse, facts: HoopLegacyGameFacts): void {
@@ -1934,40 +1993,64 @@ export class DexieHoopLegacyUniverseRepository {
   }
 
   /**
-   * Reads one franchise's committed boxes for a season without scanning the
-   * league. The saved schedule already names the fixtures that involve the
-   * franchise, so this is a bounded set of point reads on the primary key.
+   * Reads the committed boxes of the saved season that credit one player.
+   *
+   * A season records the controlled athlete's roster moves with the completed
+   * edition, so an in-progress season keeps no stint row to narrow the schedule
+   * by. This read instead takes one indexed range over the fixtures already
+   * committed this season and keeps the boxes that name the player, so a line
+   * that spans two franchises inside one season still reads every game while the
+   * work stays inside the saved season rather than scanning career history.
+   *
+   * The player check runs on the raw row before the full record parse, so a
+   * season where most boxes belong to other players pays for the range read and
+   * a cheap filter rather than 1,230 schema validations.
    */
-  async listGameFactsForFranchise(
+  async listGameFactsForPlayer(
     universeId: string,
-    franchiseId: string,
+    playerId: string,
     seasonKey?: string,
   ): Promise<HoopLegacyGameFacts[]> {
     const key = idSchema.parse(universeId);
-    const franchise = franchiseIdSchema.parse(franchiseId);
+    const player = playerIdSchema.parse(playerId);
     const universe = await this.open(key);
     if (universe === null) return [];
     const season = seasonKey === undefined ? universe.seasonKey : seasonKeySchema.parse(seasonKey);
     if (season !== universe.seasonKey) {
-      throw new RangeError('Hoop Legacy franchise game facts are limited to the saved season');
+      throw new RangeError('Hoop Legacy player game facts are limited to the saved season');
     }
-    const fixtureIds = universe.fixtures
-      .filter(
-        (fixture) => fixture.homeFranchiseId === franchise || fixture.awayFranchiseId === franchise,
-      )
-      .map((fixture) => fixture.fixtureId);
-    if (fixtureIds.length === 0) return [];
-    const rows = await this.db.hoopLegacyGameFacts.bulkGet(
-      fixtureIds.map((fixtureId) => [key, fixtureId]),
+    return listPlayerSeasonGameFacts(this.db, universe, player);
+  }
+
+  async readPlayerSeasonFacts(
+    universeId: string,
+    playerId: string,
+  ): Promise<{
+    readonly universe: HoopLegacyUniverse;
+    readonly regularSeasonGames: HoopLegacyGameFacts[];
+    readonly playoffGames: HoopLegacyPlayoffGameFacts[];
+  } | null> {
+    const key = idSchema.parse(universeId);
+    const player = playerIdSchema.parse(playerId);
+    // One read transaction pins the season identity and its committed cursor to
+    // the facts it returns, so a rollover from another tab cannot split them.
+    return this.db.transaction(
+      'r',
+      [this.db.hoopLegacyUniverses, this.db.hoopLegacyGameFacts, this.db.hoopLegacyPlayoffGames],
+      async (): Promise<{
+        readonly universe: HoopLegacyUniverse;
+        readonly regularSeasonGames: HoopLegacyGameFacts[];
+        readonly playoffGames: HoopLegacyPlayoffGameFacts[];
+      } | null> => {
+        const universe = await this.open(key);
+        if (universe === null) return null;
+        const [regularSeasonGames, playoffGames] = await Promise.all([
+          listPlayerSeasonGameFacts(this.db, universe, player),
+          this.listPlayoffGames(key, universe.seasonKey),
+        ]);
+        return { universe, regularSeasonGames, playoffGames };
+      },
     );
-    const facts: HoopLegacyGameFacts[] = [];
-    for (const raw of rows) {
-      if (raw === undefined) continue;
-      const row = parseGameFactRecord(raw);
-      verifyFactsMatchSchedule(universe, row.facts);
-      facts.push(row.facts);
-    }
-    return facts.sort((left, right) => left.scheduleOrder - right.scheduleOrder);
   }
 
   async getSeasonEdition(

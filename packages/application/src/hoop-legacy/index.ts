@@ -119,6 +119,7 @@ export type {
   HoopLegacyPlayoffBatchCommitResult,
   HoopLegacyPlayoffFixtureSimulationRequest,
   HoopLegacyPlayoffFixtureSimulator,
+  HoopLegacyPlayerSeasonFactsRead,
   HoopLegacyPregameChoiceCommitResult,
   HoopLegacyRepositoryDependencies,
   HoopLegacySeasonBatchCommitResult,

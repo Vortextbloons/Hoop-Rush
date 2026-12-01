@@ -263,10 +263,12 @@ export async function openHoopLegacySeasonSummary(
 
 /**
  * Reads the controlled athlete's current-season stat line from committed
- * artifacts only. The read is bounded to the controlled franchise's fixtures in
- * the saved season, so a watched game, a simulation batch, or a reload costs the
- * same small set of point reads instead of a league or career scan. It returns
- * null when there is no active controlled athlete.
+ * artifacts only. The read is bounded to the saved season's committed fixtures,
+ * so a watched game, a simulation batch, or a reload costs the same indexed
+ * range read instead of a league or career scan. Boxes are matched by the
+ * athlete's stable player id rather than the current franchise, so a line that
+ * spans two teams inside one season keeps every game. It returns null when
+ * there is no active controlled athlete.
  */
 export async function openHoopLegacySeasonStatLine(
   input: OpenHoopLegacySeasonStatLineInput,
@@ -277,18 +279,19 @@ export async function openHoopLegacySeasonStatLine(
   if (universe === null) return null;
   const controlled = hoopLegacyControlledPlacement(universe);
   if (controlled === null) return null;
-  const [regularSeasonGames, playoffGames] = await Promise.all([
-    dependencies.repository.listGameFactsForFranchise(
-      universe.universeId,
-      controlled.franchiseId,
-      universe.seasonKey,
-    ),
-    dependencies.repository.listPlayoffGames(universe.universeId, universe.seasonKey),
-  ]);
+  // The facts read returns the season snapshot it read them against, so a
+  // rollover or a concurrent tab between this open and that read cannot fault a
+  // former season, mix seasons, or leave the line reporting another season's
+  // totals as current.
+  const read = await dependencies.repository.readPlayerSeasonFacts(
+    parsed.universeId,
+    controlled.playerId,
+  );
+  if (read === null) return null;
   return buildHoopLegacySeasonStatLine({
-    universe,
-    regularSeasonGames,
-    playoffGames,
+    universe: read.universe,
+    regularSeasonGames: read.regularSeasonGames,
+    playoffGames: read.playoffGames,
   });
 }
 

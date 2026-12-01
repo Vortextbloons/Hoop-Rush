@@ -1,6 +1,7 @@
 import {
   REQUIRED_RATING_KEYS,
   type Position,
+  type SeasonKey,
   type SimulationRatings,
 } from '@hoop-rush/data-contracts';
 import { clamp } from '../../domain/math.ts';
@@ -21,8 +22,6 @@ export const HOOP_LEGACY_RISE_BACKGROUNDS: readonly HoopLegacyRiseBackground[] =
   'g-league',
   'euroleague',
 ];
-
-export type HoopLegacyRisePathEra = 'modern';
 
 /**
  * Skill groups a background sets together. They follow the existing
@@ -85,8 +84,6 @@ function skillGroupRatings(group: HoopLegacyRiseSkillGroup): readonly HoopLegacy
 export interface HoopLegacyRiseBackgroundRules {
   readonly id: HoopLegacyRiseBackground;
   readonly label: string;
-  /** Modern-path classification; the only era with a supported policy today. */
-  readonly era: HoopLegacyRisePathEra;
   /** Groups the path is furthest along in. */
   readonly readyGroups: readonly HoopLegacyRiseSkillGroup[];
   /** Groups the path leaves raw for the prospect to build in the league. */
@@ -112,7 +109,6 @@ export const HOOP_LEGACY_RISE_BACKGROUND_RULES: Readonly<
   'high-school': {
     id: 'high-school',
     label: 'High School',
-    era: 'modern',
     readyGroups: ['athleticism'],
     rawGroups: ['playmaking', 'defense'],
     readyShare: 0.55,
@@ -126,7 +122,6 @@ export const HOOP_LEGACY_RISE_BACKGROUND_RULES: Readonly<
   college: {
     id: 'college',
     label: 'College',
-    era: 'modern',
     readyGroups: ['shooting', 'defense'],
     rawGroups: ['athleticism'],
     readyShare: 0.7,
@@ -140,7 +135,6 @@ export const HOOP_LEGACY_RISE_BACKGROUND_RULES: Readonly<
   'g-league': {
     id: 'g-league',
     label: 'G League',
-    era: 'modern',
     readyGroups: ['scoring', 'playmaking'],
     rawGroups: ['defense'],
     readyShare: 0.68,
@@ -154,7 +148,6 @@ export const HOOP_LEGACY_RISE_BACKGROUND_RULES: Readonly<
   euroleague: {
     id: 'euroleague',
     label: 'EuroLeague',
-    era: 'modern',
     readyGroups: ['shooting', 'playmaking'],
     rawGroups: ['rebounding'],
     readyShare: 0.72,
@@ -187,89 +180,82 @@ const RUNWAY_CAP_POINTS = 14;
  */
 const READINESS_OFFSET = 12;
 
-/**
- * Versioned path facts. A path is represented as a basketball background, not a
- * league: it contributes readiness, scouting evidence, and a starting point.
- * `firstSeasonKey` records when the pathway existed so a historical starting
- * year can be classified instead of silently offering a competition that did
- * not exist yet.
- */
-export interface HoopLegacyRisePathFact {
-  readonly background: HoopLegacyRiseBackground;
-  readonly version: 1;
-  readonly era: HoopLegacyRisePathEra;
-  readonly classification: 'amateur' | 'professional-development' | 'professional-overseas';
-  readonly firstSeasonKey: string;
+/** Versioned path display facts; persisted profiles keep the profile rules version. */
+export const HOOP_LEGACY_RISE_PATH_CATALOG_VERSION = 1;
+
+export type HoopLegacyRisePathClassification =
+  'amateur' | 'professional-development' | 'professional-overseas';
+
+/** Path facts that do not change with the pinned starting season. */
+const RISE_PATH_CLASSIFICATION: Readonly<
+  Record<HoopLegacyRiseBackground, HoopLegacyRisePathClassification>
+> = Object.freeze({
+  'high-school': 'amateur',
+  college: 'amateur',
+  'g-league': 'professional-development',
+  euroleague: 'professional-overseas',
+});
+
+/** First season the NBA development league operated as the D-League. */
+const NBA_DEVELOPMENT_LEAGUE_FIRST_SEASON = '2001-02';
+/** First season it operated as the G League. */
+const NBA_G_LEAGUE_FIRST_SEASON = '2017-18';
+/** First season the EuroLeague carried its own competition name. */
+const EUROLEAGUE_FIRST_SEASON = '2000-01';
+
+function gLeagueDisplayLabel(seasonKey: SeasonKey): string {
+  if (seasonKey < NBA_DEVELOPMENT_LEAGUE_FIRST_SEASON) return 'U.S. Minor-League Pro';
+  if (seasonKey < NBA_G_LEAGUE_FIRST_SEASON) return 'NBA D-League';
+  return 'NBA G League';
+}
+
+function euroLeagueDisplayLabel(seasonKey: SeasonKey): string {
+  return seasonKey < EUROLEAGUE_FIRST_SEASON ? 'FIBA EuroLeague' : 'EuroLeague';
+}
+
+function risePathDisplayLabel(background: HoopLegacyRiseBackground, seasonKey: SeasonKey): string {
+  if (background === 'g-league') return gLeagueDisplayLabel(seasonKey);
+  if (background === 'euroleague') return euroLeagueDisplayLabel(seasonKey);
+  return HOOP_LEGACY_RISE_BACKGROUND_RULES[background].label;
+}
+
+export interface HoopLegacyRisePath {
+  readonly id: HoopLegacyRiseBackground;
+  /** Season-aware display name; the profile keeps the durable bare path name. */
   readonly label: string;
+  readonly classification: HoopLegacyRisePathClassification;
+  readonly evidence: HoopLegacyRiseBackgroundRules['evidence'];
+  readonly readinessNote: string;
 }
 
-export const HOOP_LEGACY_RISE_PATH_FACTS: readonly HoopLegacyRisePathFact[] = Object.freeze([
-  {
-    background: 'high-school',
-    version: 1,
-    era: 'modern',
-    classification: 'amateur',
-    firstSeasonKey: '1946-47',
-    label: 'High School',
-  },
-  {
-    background: 'college',
-    version: 1,
-    era: 'modern',
-    classification: 'amateur',
-    firstSeasonKey: '1946-47',
-    label: 'College',
-  },
-  {
-    background: 'g-league',
-    version: 1,
-    era: 'modern',
-    classification: 'professional-development',
-    // The NBA's development league began play in 2001-02.
-    firstSeasonKey: '2001-02',
-    label: 'G League',
-  },
-  {
-    background: 'euroleague',
-    version: 1,
-    era: 'modern',
-    classification: 'professional-overseas',
-    firstSeasonKey: '2000-01',
-    label: 'EuroLeague',
-  },
-]);
-
-export interface HoopLegacyRisePathSupport {
-  readonly eraId: string;
-  /** False when no era-specific path policy is authored yet. */
-  readonly supported: boolean;
-  /** True when the product needs a decision before offering backgrounds. */
-  readonly reviewRequired: boolean;
-  readonly available: readonly HoopLegacyRiseBackground[];
-  readonly note: string;
+export interface HoopLegacyRisePathCatalog {
+  readonly version: typeof HOOP_LEGACY_RISE_PATH_CATALOG_VERSION;
+  /** Pinned starting season the display labels are resolved against. */
+  readonly seasonKey: SeasonKey;
+  readonly paths: readonly HoopLegacyRisePath[];
 }
 
 /**
- * Only the Modern path policy is authored. Older eras keep the legacy Rise
- * builder until a decision defines how a pre-2001 prospect represents a
- * development league or an overseas career, so this flags rather than guesses.
+ * All four draft backgrounds for a save's pinned starting season. A path is
+ * represented by the competition name in use that season: the development path
+ * is the U.S. minor-league pro background before 2001-02, the NBA D-League
+ * through 2016-17, and the NBA G League afterward; the 1999-00 start uses the
+ * FIBA EuroLeague name. Every shipped starting season offers all four paths.
  */
-export function hoopLegacyRisePathSupport(eraId: string): HoopLegacyRisePathSupport {
-  if (eraId === '2020s') {
-    return {
-      eraId,
-      supported: true,
-      reviewRequired: false,
-      available: [...HOOP_LEGACY_RISE_BACKGROUNDS],
-      note: 'All four pathways are represented as draft backgrounds.',
-    };
-  }
+export function hoopLegacyRisePathCatalog(seasonKey: SeasonKey): HoopLegacyRisePathCatalog {
   return {
-    eraId,
-    supported: false,
-    reviewRequired: true,
-    available: [],
-    note: `Backgrounds are not yet defined for ${eraId}; a starting year before the modern pathway catalog needs a product decision.`,
+    version: HOOP_LEGACY_RISE_PATH_CATALOG_VERSION,
+    seasonKey,
+    paths: HOOP_LEGACY_RISE_BACKGROUNDS.map((background) => {
+      const rules = HOOP_LEGACY_RISE_BACKGROUND_RULES[background];
+      return {
+        id: background,
+        label: risePathDisplayLabel(background, seasonKey),
+        classification: RISE_PATH_CLASSIFICATION[background],
+        evidence: rules.evidence,
+        readinessNote: rules.readinessNote,
+      };
+    }),
   };
 }
 

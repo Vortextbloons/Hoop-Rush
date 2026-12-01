@@ -74,6 +74,31 @@
       </p>
     {/if}
 
+    {#if scouting.path}
+      <section class="hl-scout-path" aria-label="Starting path">
+        <span class="hl-kicker">Starting path</span>
+        <div class="hl-scout-path-head">
+          <strong>{scouting.path.label}</strong>
+          <span class="hl-scout-path-evidence">{scouting.path.evidenceLabel}</span>
+        </div>
+        <p class="hl-scout-path-note">{scouting.path.readinessNote}</p>
+        <dl class="hl-scout-path-facts">
+          <div>
+            <dt>Age</dt>
+            <dd>{scouting.path.ageRange.min}–{scouting.path.ageRange.max} window</dd>
+          </div>
+          <div>
+            <dt>Standout tool</dt>
+            <dd>{scouting.path.standoutToolLabel}</dd>
+          </div>
+          <div>
+            <dt>Cap breakers</dt>
+            <dd>{scouting.path.breakers.used} of {scouting.path.breakers.total} spent</dd>
+          </div>
+        </dl>
+      </section>
+    {/if}
+
     <div class="hl-scout-ranges">
       <div class="hl-scout-range">
         <span class="hl-scout-range-label">Draft projection</span>
@@ -236,6 +261,80 @@
 
   .hl-scout-message p {
     margin: 0;
+  }
+
+  .hl-scout-path {
+    display: grid;
+    gap: 0.35rem;
+    padding: 0.7rem;
+    border: 1px solid color-mix(in srgb, var(--hl-gold) 30%, var(--hl-line));
+    border-radius: 0.65rem;
+    background: color-mix(in srgb, var(--hl-gold) 5%, transparent);
+  }
+
+  .hl-scout-path-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 0.5rem;
+  }
+
+  .hl-scout-path-head strong {
+    color: var(--hl-paper);
+    font-family: var(--font-display);
+    font-size: 1.05rem;
+    font-weight: 900;
+    line-height: 1.05;
+    text-transform: uppercase;
+  }
+
+  .hl-scout-path-evidence {
+    color: var(--hl-gold);
+    font-family: var(--font-mono);
+    font-size: 0.52rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .hl-scout-path-note {
+    margin: 0;
+    color: var(--hl-muted);
+    font-size: 0.68rem;
+    line-height: 1.45;
+  }
+
+  .hl-scout-path-facts {
+    display: grid;
+    gap: 0.22rem;
+    margin: 0.15rem 0 0;
+    padding-top: 0.4rem;
+    border-top: 1px solid var(--hl-line);
+  }
+
+  .hl-scout-path-facts > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.4rem;
+  }
+
+  .hl-scout-path-facts dt {
+    color: var(--hl-muted);
+    font-family: var(--font-mono);
+    font-size: 0.52rem;
+    letter-spacing: 0.04em;
+    line-height: 1.35;
+    text-transform: uppercase;
+  }
+
+  .hl-scout-path-facts dd {
+    margin: 0;
+    color: var(--hl-paper);
+    font-size: 0.66rem;
+    font-weight: 600;
+    line-height: 1.3;
+    text-align: right;
   }
 
   .hl-scout-ranges {
