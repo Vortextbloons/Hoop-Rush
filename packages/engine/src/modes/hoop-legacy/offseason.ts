@@ -665,6 +665,9 @@ export function runHoopLegacyOffseason(input: HoopLegacyOffseasonInput): HoopLeg
         ...(player.potentialOverall === undefined
           ? {}
           : { potentialOverall: player.potentialOverall }),
+        ...(player.developmentCaps === undefined
+          ? {}
+          : { developmentCaps: player.developmentCaps }),
         ...(careerInput === null
           ? {}
           : {

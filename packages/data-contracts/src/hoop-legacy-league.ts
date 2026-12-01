@@ -6,6 +6,10 @@ import {
 } from './hoop-legacy-constants.ts';
 import { hoopLegacyPlayerTotalsSchema } from './hoop-legacy-totals.ts';
 import {
+  hoopLegacyDevelopmentCapsSchema,
+  hoopLegacyRiseProfileFactSchema,
+} from './hoop-legacy-career-entry.ts';
+import {
   HOOP_LEGACY_LEAGUE_SCHEMA_VERSION,
   HOOP_LEGACY_OFFSEASON_COMMAND_SCHEMA_VERSION,
   HOOP_LEGACY_SEASON_EDITION_SCHEMA_VERSION,
@@ -71,6 +75,12 @@ export const hoopLegacyPlayerStateSchema = z
     age: z.number().int().min(18).max(60),
     contract: hoopLegacyContractSchema,
     potentialOverall: z.number().int().min(0).max(100).nullable(),
+    /**
+     * V1.5 per-attribute development caps. Optional so leagues saved before the
+     * Rise builder still parse; an absent value means the overall ceiling is the
+     * only growth limit, exactly as before.
+     */
+    developmentCaps: hoopLegacyDevelopmentCapsSchema.optional(),
     availability: fullCourtAvailabilitySchema.nullable(),
     development: hoopLegacyDevelopmentStateSchema,
   })
@@ -180,6 +190,13 @@ export const hoopLegacyLeagueAdditionSchema = z
     player: simulationPlayerSchema,
     source: hoopLegacyLeagueAdditionSourceSchema,
     draftPick: z.number().int().min(1).nullable(),
+    /**
+     * V1.5 Rise caps recorded with the prospect. Optional so universes saved
+     * before the Rise builder still parse.
+     */
+    developmentCaps: hoopLegacyDevelopmentCapsSchema.optional(),
+    /** Rise path facts kept with the drafted rookie for the dossier and growth. */
+    riseProfile: hoopLegacyRiseProfileFactSchema.optional(),
   })
   .strict()
   .superRefine((addition, context) => {

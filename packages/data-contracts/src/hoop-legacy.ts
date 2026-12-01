@@ -43,6 +43,10 @@ import {
 import {
   hoopLegacyCareerSetupSchema,
   hoopLegacyCareerSetupSelectionSchema,
+  hoopLegacyDevelopmentCapsSchema,
+  hoopLegacyRiseBackgroundSchema,
+  hoopLegacyRiseProfileFactSchema,
+  hoopLegacyRiseRatingKeySchema,
   hoopLegacyPreDraftChoicesSchema,
   hoopLegacyPreDraftReportSchema,
 } from './hoop-legacy-career-entry.ts';
@@ -74,6 +78,29 @@ export const hoopLegacyProspectBuildSchema = z
     ratings: simulationRatingsSchema,
     tendencies: simulationTendenciesSchema.partial().optional(),
     playerId: playerIdSchema.optional(),
+    /**
+     * Optional V1.5 Rise builder input. Omitted by the current web caller and
+     * by fixture records, which keep the legacy builder behavior.
+     */
+    rise: z
+      .object({
+        background: hoopLegacyRiseBackgroundSchema,
+        /**
+         * Optional echo of the build's starting age. `age` on the build is
+         * authoritative; when present this must match it, and the engine
+         * reports a disagreement instead of silently preferring one.
+         */
+        age: z.number().int().min(1).max(99).optional(),
+        standoutTool: hoopLegacyRiseRatingKeySchema.optional(),
+        /**
+         * One entry per allocation. Breakers may repeat the same attribute, so
+         * only the count is capped; the engine rejects an allocation that cannot
+         * add a full point.
+         */
+        capBreakers: z.array(hoopLegacyRiseRatingKeySchema).max(3).optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export type HoopLegacyProspectBuild = z.infer<typeof hoopLegacyProspectBuildSchema>;
@@ -208,6 +235,10 @@ export const hoopLegacyProspectSchema = z
     truePotentialOverall: z.number().int().min(0).max(100),
     archetype: hoopLegacyArchetypeSchema,
     seed: seedSchema,
+    /** V1.5 per-attribute development caps; absent for legacy and generated prospects. */
+    developmentCaps: hoopLegacyDevelopmentCapsSchema.optional(),
+    /** Rise path, age, standout tool, and breakers, when the build recorded them. */
+    riseProfile: hoopLegacyRiseProfileFactSchema.optional(),
     /**
      * Permanent portrait assignment. Optional so universes saved before
      * portraits shipped still parse; readers fall back to

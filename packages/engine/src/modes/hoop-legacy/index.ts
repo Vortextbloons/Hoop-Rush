@@ -11,6 +11,7 @@ export * from './offseason.ts';
 export * from './pre-draft.ts';
 export * from './postseason.ts';
 export * from './prospect.ts';
+export * from './prospect-profile.ts';
 export * from './results.ts';
 export * from './roster-moves.ts';
 export * from './roster.ts';

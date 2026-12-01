@@ -177,6 +177,12 @@ function leagueAdditionFor(input: {
     player: { ...player, playerVersionId },
     source: input.source,
     draftPick: input.draftPick,
+    ...(input.prospect.developmentCaps === undefined
+      ? {}
+      : { developmentCaps: input.prospect.developmentCaps }),
+    ...(input.prospect.riseProfile === undefined
+      ? {}
+      : { riseProfile: input.prospect.riseProfile }),
   });
 }
 

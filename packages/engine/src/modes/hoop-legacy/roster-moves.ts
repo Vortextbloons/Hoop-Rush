@@ -19,7 +19,7 @@ import {
   type SimulationRatings,
 } from '@hoop-rush/data-contracts';
 import { compareStrings } from '../../domain/math.ts';
-import { hoopLegacyOverallOf } from './prospect.ts';
+import { hoopLegacyOverallOf, type HoopLegacyRatingKey } from './prospect.ts';
 
 /** A V1 roster can dress a game-day group from at least five players. */
 export const HOOP_LEGACY_MIN_ROSTER_PLAYERS = 5;
@@ -61,6 +61,11 @@ export interface HoopLegacyRosterPlayer {
   readonly playoffStats?: HoopLegacyPlayerTotals;
   readonly role: HoopLegacyCareerRole | null;
   readonly potentialOverall?: number;
+  /**
+   * V1.5 per-attribute development caps from a recorded Rise build. Absent for
+   * legacy players, who keep the overall ceiling as their only growth limit.
+   */
+  readonly developmentCaps?: Readonly<Record<HoopLegacyRatingKey, number>>;
   /** Controlled-athlete development points banked for the next offseason. */
   readonly bankedDevelopmentPoints?: number;
   readonly editions?: readonly HoopLegacyPlayerEdition[];

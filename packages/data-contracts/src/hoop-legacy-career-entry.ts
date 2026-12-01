@@ -7,11 +7,50 @@ import {
   seedSchema,
 } from './ids.ts';
 import { portraitIdSchema } from './portraits.ts';
-import { REQUIRED_RATING_KEYS } from './simulation.ts';
+import { REQUIRED_RATING_KEYS, simulationRatingsSchema } from './simulation.ts';
 
 export const HOOP_LEGACY_SETUP_RULES_VERSION = 'hoop-legacy-setup-v1';
 export const HOOP_LEGACY_ORIGIN_STORIES_VERSION = 'hoop-legacy-origin-stories-v1';
 export const HOOP_LEGACY_PRE_DRAFT_RULES_VERSION = 'hoop-legacy-pre-draft-v1';
+
+/**
+ * V1.5 Rise builder facts. They describe how a prospect was built (path,
+ * starting age, standout tool, breakers) and persist so a reload reproduces the
+ * same caps. They are not simulation ratings.
+ */
+export const HOOP_LEGACY_RISE_BACKGROUNDS = [
+  'high-school',
+  'college',
+  'g-league',
+  'euroleague',
+] as const;
+export const hoopLegacyRiseBackgroundSchema = z.enum(HOOP_LEGACY_RISE_BACKGROUNDS);
+export type HoopLegacyRiseBackgroundFacts = z.infer<typeof hoopLegacyRiseBackgroundSchema>;
+
+export const hoopLegacyRiseRatingKeySchema = z.enum(REQUIRED_RATING_KEYS);
+export type HoopLegacyRiseRatingKeyFacts = z.infer<typeof hoopLegacyRiseRatingKeySchema>;
+
+/** Per-attribute development caps persisted with a roster or prospect record. */
+export const hoopLegacyDevelopmentCapsSchema = simulationRatingsSchema;
+export type HoopLegacyDevelopmentCaps = z.infer<typeof hoopLegacyDevelopmentCapsSchema>;
+
+/**
+ * Persisted Rise facts. Breakers may stack on the same attribute, so the array
+ * length is the only allocation limit; entries are kept in input order so a
+ * reload reproduces the exact caps.
+ */
+export const hoopLegacyRiseProfileFactSchema = z
+  .object({
+    rulesVersion: z.string().min(1).max(64),
+    background: hoopLegacyRiseBackgroundSchema,
+    age: z.number().int().min(1).max(99),
+    standoutTool: hoopLegacyRiseRatingKeySchema,
+    /** One entry per allocation; repeats are legal and raise the same cap. */
+    capBreakers: z.array(hoopLegacyRiseRatingKeySchema).max(3),
+    developmentCaps: hoopLegacyDevelopmentCapsSchema,
+  })
+  .strict();
+export type HoopLegacyRiseProfileFactFacts = z.infer<typeof hoopLegacyRiseProfileFactSchema>;
 
 export const hoopLegacyOriginStoryIdSchema = z.enum([
   'small-guard-big-stage',

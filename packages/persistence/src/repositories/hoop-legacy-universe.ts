@@ -22,6 +22,7 @@ import {
   hoopLegacyUndraftedSigningCommitInputSchema,
   hoopLegacyUniverseSchema,
   idSchema,
+  isHoopLegacyEarlierSaveSchemaVersion,
   seasonKeySchema,
   type HoopLegacyCareerCommandReceipt,
   type HoopLegacyDraftFacts,
@@ -49,6 +50,7 @@ import {
   type HoopLegacyUndraftedSigningCommitInput,
   type HoopLegacyUndraftedSigningReceipt,
   type HoopLegacyUniverse,
+  type Id,
 } from '@hoop-rush/data-contracts';
 import type { HoopRushDatabase } from './dexie.ts';
 import {
@@ -62,6 +64,7 @@ import {
   canonicalEquals,
   getParsedRecord,
   parseRecord,
+  saveSchemaVersionOf,
   type ParseableSchema,
 } from './support.ts';
 import {
@@ -430,6 +433,32 @@ function assertChoiceCheckpointTransition(input: {
   }
 }
 
+function hoopLegacyUniverseDeletionTables(db: HoopRushDatabase) {
+  return [
+    db.hoopLegacyUniverses,
+    db.hoopLegacyGameFacts,
+    db.hoopLegacyCommands,
+    db.hoopLegacyDrafts,
+    db.hoopLegacySeasons,
+    db.hoopLegacyPlayoffGames,
+    db.hoopLegacySeasonSummaries,
+    db.hoopLegacySeasonEditions,
+    db.hoopLegacyUniverseLibrary,
+  ];
+}
+
+async function deleteHoopLegacyUniverseRows(db: HoopRushDatabase, key: Id): Promise<void> {
+  await db.hoopLegacyGameFacts.where('universeId').equals(key).delete();
+  await db.hoopLegacyCommands.where('universeId').equals(key).delete();
+  await db.hoopLegacyDrafts.where('universeId').equals(key).delete();
+  await db.hoopLegacySeasons.where('universeId').equals(key).delete();
+  await db.hoopLegacyPlayoffGames.where('universeId').equals(key).delete();
+  await db.hoopLegacySeasonSummaries.where('universeId').equals(key).delete();
+  await db.hoopLegacySeasonEditions.where('universeId').equals(key).delete();
+  await db.hoopLegacyUniverseLibrary.delete(key);
+  await db.hoopLegacyUniverses.delete(key);
+}
+
 export class DexieHoopLegacyUniverseRepository {
   private readonly db: HoopRushDatabase;
 
@@ -509,40 +538,28 @@ export class DexieHoopLegacyUniverseRepository {
 
   async delete(universeId: string): Promise<void> {
     const key = idSchema.parse(universeId);
-    const {
-      hoopLegacyUniverses,
-      hoopLegacyGameFacts,
-      hoopLegacyCommands,
-      hoopLegacyDrafts,
-      hoopLegacySeasons,
-      hoopLegacyPlayoffGames,
-      hoopLegacySeasonSummaries,
-      hoopLegacySeasonEditions,
-      hoopLegacyUniverseLibrary,
-    } = this.db;
-    await this.db.transaction(
+    await this.db.transaction('rw', hoopLegacyUniverseDeletionTables(this.db), async () => {
+      await deleteHoopLegacyUniverseRows(this.db, key);
+    });
+  }
+
+  /**
+   * Deletes only a recognized earlier-version V1 save. The envelope check and
+   * every scoped delete share one transaction, so a stale library row or a
+   * second tab that replaced this key with a playable save is never deleted.
+   */
+  async deleteUnavailable(universeId: string): Promise<boolean> {
+    const key = idSchema.parse(universeId);
+    return this.db.transaction(
       'rw',
-      [
-        hoopLegacyUniverses,
-        hoopLegacyGameFacts,
-        hoopLegacyCommands,
-        hoopLegacyDrafts,
-        hoopLegacySeasons,
-        hoopLegacyPlayoffGames,
-        hoopLegacySeasonSummaries,
-        hoopLegacySeasonEditions,
-        hoopLegacyUniverseLibrary,
-      ],
-      async () => {
-        await hoopLegacyGameFacts.where('universeId').equals(key).delete();
-        await hoopLegacyCommands.where('universeId').equals(key).delete();
-        await hoopLegacyDrafts.where('universeId').equals(key).delete();
-        await hoopLegacySeasons.where('universeId').equals(key).delete();
-        await hoopLegacyPlayoffGames.where('universeId').equals(key).delete();
-        await hoopLegacySeasonSummaries.where('universeId').equals(key).delete();
-        await hoopLegacySeasonEditions.where('universeId').equals(key).delete();
-        await hoopLegacyUniverseLibrary.delete(key);
-        await hoopLegacyUniverses.delete(key);
+      hoopLegacyUniverseDeletionTables(this.db),
+      async (): Promise<boolean> => {
+        const row = await this.db.hoopLegacyUniverses.get(key);
+        if (row === undefined) return false;
+        const version = saveSchemaVersionOf(row);
+        if (version === null || !isHoopLegacyEarlierSaveSchemaVersion(version)) return false;
+        await deleteHoopLegacyUniverseRows(this.db, key);
+        return true;
       },
     );
   }

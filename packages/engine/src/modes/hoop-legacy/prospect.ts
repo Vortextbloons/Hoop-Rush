@@ -17,6 +17,15 @@ import {
 import { classifyArchetype, type Archetype } from '../../domain/archetypes.ts';
 import { clamp, compareStrings } from '../../domain/math.ts';
 import { createRng, fnv1a32, hex32, type Rng } from '../../sim/rng.ts';
+import {
+  HOOP_LEGACY_RISE_PROFILE_RULES,
+  hoopLegacyRiseAttributeCaps,
+  hoopLegacyRiseBackgroundProfile,
+  resolveHoopLegacyRiseInput,
+  type HoopLegacyRiseAttributeCap,
+  type HoopLegacyRiseBackgroundProfile,
+  type HoopLegacyRiseInput,
+} from './prospect-profile.ts';
 
 /** Canonical engine-seeded prospect generation and builder ownership. */
 export const HOOP_LEGACY_CREATION_RULES_VERSION = 'hoop-legacy-creation-v2';
@@ -103,6 +112,11 @@ export interface HoopLegacyBuildInput {
   readonly tendencies?: Partial<SimulationTendencies>;
   /** Omit to derive a stable id from the creation seed. */
   readonly playerId?: PlayerId;
+  /**
+   * V1.5 Rise background, age emphasis, standout tool, and cap breakers. Omit
+   * for the legacy builder so existing callers and fixture records still work.
+   */
+  readonly rise?: HoopLegacyRiseInput;
 }
 
 export type HoopLegacyBuildIssueCode =
@@ -116,7 +130,17 @@ export type HoopLegacyBuildIssueCode =
   | 'rating-not-integer'
   | 'rating-out-of-range'
   | 'tendency-out-of-range'
-  | 'budget-exceeded';
+  | 'budget-exceeded'
+  /** A purchased point cannot raise the effective rating, so it is wasted. */
+  | 'rating-cap-exceeded'
+  | 'rating-wasted'
+  | 'rise-background-unknown'
+  | 'rise-age-outside-range'
+  | 'rise-age-mismatch'
+  | 'rise-standout-tool'
+  | 'rise-breaker-count'
+  | 'rise-breaker-attribute'
+  | 'rise-breaker-at-ceiling';
 
 export interface HoopLegacyBuildIssue {
   readonly code: HoopLegacyBuildIssueCode;
@@ -150,11 +174,15 @@ export interface HoopLegacyPhysicalTradeoff {
   readonly reason: string;
 }
 
-export type HoopLegacyBuildAdvisoryCode = 'atypical-height' | 'atypical-weight';
+export type HoopLegacyBuildAdvisoryCode =
+  | 'atypical-height'
+  | 'atypical-weight'
+  /** A purchased point above the effective ceiling would have no effect. */
+  | 'wasted-allocation';
 
 export interface HoopLegacyBuildAdvisory {
   readonly code: HoopLegacyBuildAdvisoryCode;
-  readonly field: 'heightInches' | 'weightLbs';
+  readonly field: string;
   readonly message: string;
 }
 
@@ -167,8 +195,15 @@ interface HoopLegacyBuildPreviewFields {
   readonly archetype: Archetype;
   readonly positions: readonly Position[];
   readonly ratingsCost: Readonly<Record<HoopLegacyRatingKey, number>>;
-  /** Global cap per rating; body choices no longer cap a rating. */
+  /** Per-attribute development cap; the global cap when no Rise input is given. */
   readonly ratingsCap: Readonly<Record<HoopLegacyRatingKey, number>>;
+  /**
+   * Legal value range per attribute, in the same units the builder enters and
+   * `ratingsCap` is enforced on. `maximum` already accounts for the frame.
+   */
+  readonly ratingLimits: Readonly<
+    Record<HoopLegacyRatingKey, { readonly minimum: number; readonly maximum: number }>
+  >;
   /** The broad legal body bounds the builder should expose. */
   readonly absoluteBounds: HoopLegacyBuildAbsoluteBounds;
   /** Typical height window for the primary position; advisory only. */
@@ -189,6 +224,34 @@ interface HoopLegacyBuildPreviewFields {
   /** Non-blocking size guidance; confirmation depends on `issues` only. */
   readonly advisories: readonly HoopLegacyBuildAdvisory[];
   readonly tendencies: SimulationTendencies;
+  /** Present only when the build opts into the V1.5 Rise profile. */
+  readonly rise: HoopLegacyRisePreview | null;
+}
+
+export interface HoopLegacyRisePreview {
+  readonly rulesVersion: HoopLegacyRiseBackgroundProfile['rulesVersion'];
+  readonly background: HoopLegacyRiseBackgroundProfile['background'];
+  readonly backgroundLabel: string;
+  readonly age: number;
+  /** Share of remaining headroom a season of growth can reach. */
+  readonly ageRunway: number;
+  readonly evidence: HoopLegacyRiseBackgroundProfile['evidence'];
+  readonly readinessNote: string;
+  /**
+   * Starting rating per attribute before the frame trade-off. The effective
+   * starting profile is `effectiveBaseline`, which is what the preview, scouting,
+   * and simulation use and what creation charges from.
+   */
+  readonly baselineRatings: SimulationRatings;
+  /** Effective starting rating per attribute after the frame is applied once. */
+  readonly effectiveBaseline: SimulationRatings;
+  /** Current rating and cap for each attribute, for a single comparison table. */
+  readonly attributes: readonly HoopLegacyRiseAttributeCap[];
+  readonly standoutTool: HoopLegacyRatingKey;
+  readonly growthFocus: HoopLegacyRatingKey;
+  /** Breakers actually spent, in input order. */
+  readonly capBreakers: readonly HoopLegacyRatingKey[];
+  readonly capBreakersRemaining: number;
 }
 
 export interface HoopLegacyBuildPreview extends HoopLegacyBuildPreviewFields {
@@ -229,6 +292,12 @@ export interface HoopLegacyProspect {
   readonly archetype: Archetype;
   readonly seed: Seed;
   /**
+   * Per-attribute development caps from a V1.5 Rise build. Absent for legacy
+   * builds and generated prospects, where the overall ceiling still governs.
+   */
+  readonly developmentCaps?: Readonly<Record<HoopLegacyRatingKey, number>>;
+  /** Rise background, age, standout tool, and breakers, when the build carries them. */
+  readonly riseProfile?: HoopLegacyRiseProfileFact; /**
    * Permanent portrait assignment. Creation always sets it; it stays optional
    * here because prospects read from saves written before portraits shipped
    * have no recorded value. Use `assignedPortraitId` for a stable fallback.
@@ -368,7 +437,9 @@ function costPerPoint(rating: number): number {
 /** Progressive budget cost of raising one rating from the free base. */
 export function hoopLegacyRatingCost(value: number): number {
   const rules = HOOP_LEGACY_CREATION_RULES;
-  const target = Math.round(clamp(value, rules.ratingMinimum, rules.ratingMaximum));
+  const target = Math.round(
+    clamp(value, rules.ratingMinimum, HOOP_LEGACY_RISE_PROFILE_RULES.absoluteRatingMaximum),
+  );
   let cost = 0;
   for (let rating = rules.ratingBase + 1; rating <= target; rating += 1) {
     cost += costPerPoint(rating);
@@ -504,12 +575,11 @@ function hoopLegacyPhysicalProfile(
 function effectiveRatingsOf(
   purchased: SimulationRatings,
   deltas: Readonly<Record<HoopLegacyRatingKey, number>>,
+  ceiling: number = HOOP_LEGACY_CREATION_RULES.ratingMaximum,
 ): SimulationRatings {
   const effective = {} as SimulationRatings;
   for (const key of REQUIRED_RATING_KEYS) {
-    effective[key] = Math.round(
-      clamp(purchased[key] + deltas[key], 1, HOOP_LEGACY_CREATION_RULES.ratingMaximum),
-    );
+    effective[key] = Math.round(clamp(purchased[key] + deltas[key], 1, ceiling));
   }
   return effective;
 }
@@ -615,6 +685,99 @@ export function deriveHoopLegacyTendencies(
     derived[key] = value;
   }
   return derived;
+}
+
+interface HoopLegacyRiseBuildPreview extends HoopLegacyRisePreview {
+  readonly caps: Readonly<Record<HoopLegacyRatingKey, number>>;
+  /** Effective starting rating per attribute after the frame is applied once. */
+  readonly effectiveBaseline: SimulationRatings;
+  readonly inputIssues: readonly {
+    code: HoopLegacyBuildIssueCode;
+    field: string;
+    message: string;
+  }[];
+}
+
+/** Maps a Rise input issue onto the builder's issue vocabulary. */
+function riseIssueCodeOf(code: string): HoopLegacyBuildIssueCode {
+  switch (code) {
+    case 'age-outside-background-range':
+      return 'rise-age-outside-range';
+    case 'age-mismatch':
+      return 'rise-age-mismatch';
+    case 'standout-tool-unknown':
+      return 'rise-standout-tool';
+    case 'breaker-count':
+      return 'rise-breaker-count';
+    case 'breaker-attribute-unknown':
+      return 'rise-breaker-attribute';
+    case 'breaker-at-ceiling':
+      return 'rise-breaker-at-ceiling';
+    default:
+      return 'rise-background-unknown';
+  }
+}
+
+function buildRisePreview(input: {
+  readonly input: HoopLegacyRiseInput;
+  /** Authoritative starting age from the build; the Rise echo never overrides it. */
+  readonly age: number;
+  readonly positions: readonly Position[];
+  readonly heightInches: number;
+  readonly weightLbs: number;
+}): HoopLegacyRiseBuildPreview {
+  const resolved = resolveHoopLegacyRiseInput(input.input, input.positions, {
+    age: input.age,
+    heightInches: input.heightInches,
+    weightLbs: input.weightLbs,
+  });
+  const profile = hoopLegacyRiseBackgroundProfile({
+    background: resolved.profile.background,
+    age: resolved.age,
+    positions: input.positions,
+    heightInches: input.heightInches,
+    weightLbs: input.weightLbs,
+    ...(input.input.standoutTool === undefined ? {} : { standoutTool: resolved.standoutTool }),
+  });
+  const caps = hoopLegacyRiseAttributeCaps(profile, resolved.capBreakers);
+  const physical = hoopLegacyPhysicalProfile(input.heightInches, input.weightLbs);
+  const effectiveBaseline = effectiveRatingsOf(
+    profile.baselineRatings,
+    physical.deltas,
+    HOOP_LEGACY_RISE_PROFILE_RULES.absoluteRatingMaximum,
+  );
+  const minimum = HOOP_LEGACY_CREATION_RULES.ratingMinimum;
+  const ceiling = HOOP_LEGACY_RISE_PROFILE_RULES.absoluteRatingMaximum;
+  return {
+    rulesVersion: profile.rulesVersion,
+    background: profile.background,
+    backgroundLabel: profile.backgroundLabel,
+    age: resolved.age,
+    ageRunway: profile.ageRunway,
+    evidence: profile.evidence,
+    readinessNote: profile.readinessNote,
+    baselineRatings: profile.baselineRatings,
+    attributes: REQUIRED_RATING_KEYS.map((rating) => ({
+      rating,
+      base: profile.attributeCaps[rating],
+      cap: caps[rating],
+      effective: effectiveBaseline[rating],
+      minimum,
+      maximum: roundClamp(caps[rating] - physical.deltas[rating], minimum, ceiling),
+      aboveBase: profile.attributeCaps[rating] - HOOP_LEGACY_CREATION_RULES.ratingMaximum,
+    })),
+    standoutTool: resolved.standoutTool,
+    growthFocus: profile.growthFocus,
+    capBreakers: resolved.capBreakers,
+    capBreakersRemaining: HOOP_LEGACY_RISE_PROFILE_RULES.capBreakers - resolved.capBreakers.length,
+    caps,
+    effectiveBaseline,
+    inputIssues: resolved.issues.map((issue) => ({
+      code: riseIssueCodeOf(issue.code),
+      field: issue.field,
+      message: issue.message,
+    })),
+  };
 }
 
 function previewPlayer(
@@ -728,36 +891,6 @@ export function previewHoopLegacyBuild(
     });
   }
 
-  const ratingsCost = {} as Record<HoopLegacyRatingKey, number>;
-  const ratingsCap = {} as Record<HoopLegacyRatingKey, number>;
-  let spent = 0;
-  for (const key of REQUIRED_RATING_KEYS) {
-    const value = input.ratings[key];
-    ratingsCost[key] = hoopLegacyRatingCost(value);
-    ratingsCap[key] = hoopLegacyRatingCap(key);
-    spent += ratingsCost[key];
-    if (!Number.isInteger(value)) {
-      issues.push({
-        code: 'rating-not-integer',
-        field: `ratings.${key}`,
-        message: 'Ratings must be whole numbers.',
-      });
-    } else if (value < rules.ratingMinimum || value > rules.ratingMaximum) {
-      issues.push({
-        code: 'rating-out-of-range',
-        field: `ratings.${key}`,
-        message: `Ratings must be between ${String(rules.ratingMinimum)} and ${String(rules.ratingMaximum)}.`,
-      });
-    }
-  }
-  if (buildRules.mode !== 'lab' && spent > rules.budget) {
-    issues.push({
-      code: 'budget-exceeded',
-      field: 'budget',
-      message: `This build spends ${String(spent)} of ${String(rules.budget)} creation points.`,
-    });
-  }
-
   const modelHeight = Math.round(
     clamp(
       Number.isFinite(height) ? height : PHYSICAL_REFERENCE_HEIGHT_INCHES,
@@ -773,12 +906,139 @@ export function previewHoopLegacyBuild(
     ),
   );
   const physical = hoopLegacyPhysicalProfile(modelHeight, modelWeight);
+
+  /**
+   * V1.5 profile, when the build opts in. Its baseline is the path and age
+   * starting profile with the frame applied exactly once, and it is the only
+   * free reference: the initial effective profile always costs zero.
+   */
+  const rise =
+    input.rise === undefined
+      ? null
+      : buildRisePreview({
+          input: input.rise,
+          age: input.age,
+          positions: playablePositions,
+          heightInches: modelHeight,
+          weightLbs: modelWeight,
+        });
+  const effectiveCeiling =
+    rise === null
+      ? HOOP_LEGACY_CREATION_RULES.ratingMaximum
+      : HOOP_LEGACY_RISE_PROFILE_RULES.absoluteRatingMaximum;
+
   const purchasedRatings = { ...input.ratings };
-  const effectiveRatings = effectiveRatingsOf(purchasedRatings, physical.deltas);
+  const effectiveRatings = effectiveRatingsOf(purchasedRatings, physical.deltas, effectiveCeiling);
   const ratingDeltas = {} as Record<HoopLegacyRatingKey, number>;
+  /**
+   * Effective value before the rating ceiling clamps it. Comparing this to the
+   * clamped result is how a wasted top-up becomes visible to the builder.
+   */
+  const requestedEffective = {} as Record<HoopLegacyRatingKey, number>;
   for (const key of REQUIRED_RATING_KEYS) {
     ratingDeltas[key] = effectiveRatings[key] - purchasedRatings[key];
+    requestedEffective[key] = purchasedRatings[key] + physical.deltas[key];
   }
+
+  const ratingsCost = {} as Record<HoopLegacyRatingKey, number>;
+  const ratingsCap = {} as Record<HoopLegacyRatingKey, number>;
+  /**
+   * Legal range for the value the builder enters, in entered (pre-frame) terms.
+   * The cap itself is canonical and effective: the entered maximum is the cap
+   * less the frame trade-off, so `effective` always stays inside `cap`.
+   */
+  const ratingLimits = {} as Record<HoopLegacyRatingKey, { minimum: number; maximum: number }>;
+  const wastedAllocations: HoopLegacyBuildAdvisory[] = [];
+  let spent = 0;
+  for (const key of REQUIRED_RATING_KEYS) {
+    const value = input.ratings[key];
+    const effectiveValue = effectiveRatings[key];
+    const baseline = rise === null ? null : rise.effectiveBaseline[key];
+    /**
+     * A V1.5 Rise build is charged only for effective points above its own
+     * starting profile, so the projected starting build is free and a frame
+     * the path already supplies is never billed twice. Legacy builds keep their
+     * shipped pricing exactly, so existing saves and presets do not move.
+     */
+    ratingsCost[key] =
+      rise === null || baseline === null
+        ? hoopLegacyRatingCost(value)
+        : Math.max(0, hoopLegacyRatingCost(effectiveValue) - hoopLegacyRatingCost(baseline));
+    ratingsCap[key] = rise === null ? hoopLegacyRatingCap(key) : rise.caps[key];
+    const frameDelta = physical.deltas[key];
+    /**
+     * Legacy legality is enforced on the entered rating, so its maximum is the
+     * cap itself. A Rise cap is enforced on the effective rating, so the entered
+     * maximum subtracts the frame trade-off before comparing.
+     */
+    ratingLimits[key] = {
+      minimum: rules.ratingMinimum,
+      maximum:
+        rise === null
+          ? ratingsCap[key]
+          : roundClamp(ratingsCap[key] - frameDelta, rules.ratingMinimum, effectiveCeiling),
+    };
+    spent += ratingsCost[key];
+    if (!Number.isInteger(value)) {
+      issues.push({
+        code: 'rating-not-integer',
+        field: `ratings.${key}`,
+        message: 'Ratings must be whole numbers.',
+      });
+    } else {
+      const hardCeiling =
+        rise === null ? rules.ratingMaximum : HOOP_LEGACY_RISE_PROFILE_RULES.absoluteRatingMaximum;
+      if (value < rules.ratingMinimum || value > hardCeiling) {
+        issues.push({
+          code: 'rating-out-of-range',
+          field: `ratings.${key}`,
+          message: `Ratings must be between ${String(rules.ratingMinimum)} and ${String(hardCeiling)}.`,
+        });
+      } else if (rise === null && value > ratingsCap[key]) {
+        issues.push({
+          code: 'rating-cap-exceeded',
+          field: `ratings.${key}`,
+          message: `This build's current rating is above its ${String(ratingsCap[key])} cap.`,
+        });
+      } else if (rise !== null && effectiveValue > ratingsCap[key]) {
+        // The cap is a development and simulation rule, so it is enforced on the
+        // rating the simulation actually uses, not on the pre-frame input.
+        issues.push({
+          code: 'rating-cap-exceeded',
+          field: `ratings.${key}`,
+          message: `${key} would play at ${String(effectiveValue)} here, above its ${String(ratingsCap[key])} cap for this background, position, and frame. Enter at most ${String(ratingLimits[key].maximum)}, or spend a cap breaker to raise the cap.`,
+        });
+      } else if (requestedEffective[key] > effectiveCeiling) {
+        // Extra purchased points are clamped away by the rating ceiling, so the
+        // build would charge for a value the player never gets. A V1.5 Rise
+        // build rejects it; a legacy build keeps its shipped behavior and only
+        // reports the waste, because rejecting it would break existing saves
+        // and Origin Story presets that already include such a top-up.
+        const waste = {
+          field: `ratings.${key}`,
+          message: `${key} cannot go above ${String(effectiveCeiling)} effective here; the last ${String(requestedEffective[key] - effectiveCeiling)} point(s) change nothing.`,
+        };
+        if (rise === null) {
+          wastedAllocations.push({ code: 'wasted-allocation', ...waste });
+        } else {
+          issues.push({ code: 'rating-wasted', ...waste });
+        }
+      }
+    }
+  }
+  if (buildRules.mode !== 'lab' && spent > rules.budget) {
+    issues.push({
+      code: 'budget-exceeded',
+      field: 'budget',
+      message: `This build spends ${String(spent)} of ${String(rules.budget)} creation points.`,
+    });
+  }
+  if (rise !== null) {
+    for (const issue of rise.inputIssues) {
+      issues.push({ code: issue.code, field: issue.field, message: issue.message });
+    }
+  }
+
   const physicalTradeoffs: HoopLegacyPhysicalTradeoff[] = physical.tradeoffs
     .map((tradeoff) => ({
       rating: tradeoff.rating,
@@ -796,7 +1056,7 @@ export function previewHoopLegacyBuild(
   const primaryPosition = playablePositions.find((position) => POSITION_SET.has(position)) ?? 'SF';
   const advisoryHeightRange = rules.heightInchesByPosition[primaryPosition];
   const advisoryWeightRange = hoopLegacyWeightRange(modelHeight);
-  const advisories: HoopLegacyBuildAdvisory[] = [];
+  const advisories: HoopLegacyBuildAdvisory[] = [...wastedAllocations];
   if (
     Number.isInteger(height) &&
     (height < advisoryHeightRange[0] || height > advisoryHeightRange[1])
@@ -851,6 +1111,7 @@ export function previewHoopLegacyBuild(
     positions: normalizedPositions,
     ratingsCost,
     ratingsCap,
+    ratingLimits,
     absoluteBounds: {
       heightInches: rules.heightInchesAbsolute,
       weightLbs: rules.weightLbsAbsolute,
@@ -865,6 +1126,7 @@ export function previewHoopLegacyBuild(
     physicalTradeoffs,
     advisories,
     tendencies,
+    rise,
   };
   return buildRules.mode === 'lab'
     ? { ...preview, budgetPolicy: 'unrestricted', budget: null, remaining: null }
@@ -941,6 +1203,7 @@ function truePotentialOverall(
 
 function assembleProspect(input: {
   readonly build: HoopLegacyBuildInput;
+  readonly preview: HoopLegacyBuildPreviewFields;
   readonly seed: Seed;
   readonly playerId: PlayerId;
   readonly overall: number;
@@ -958,20 +1221,62 @@ function assembleProspect(input: {
     tendencies: input.tendencies,
   });
   const scoutRng = createRng(prospectSeed(input.seed, fnv1a32(String(input.playerId))));
+  /**
+   * One authoritative starting age. A valid Rise build rejects any disagreement
+   * between the build age and the Rise echo, so the resolved age and the build
+   * age are the same number here; reading it once keeps preview, the draft fact,
+   * and development on that single value.
+   */
+  const age = input.preview.rise?.age ?? input.build.age;
   return {
     prospectId: player.playerId,
     player,
-    age: input.build.age,
+    age,
     overall: input.overall,
     truePotentialOverall: truePotentialOverall(
       input.overall,
-      input.build.age,
+      age,
       input.effectiveRatings,
       scoutRng,
     ),
     archetype: classifyArchetype(player),
     seed: input.seed,
     portraitId: input.portraitId ?? portraitIdForPlayer(player.playerId),
+    ...(input.preview.rise === null
+      ? {}
+      : {
+          developmentCaps: input.preview.ratingsCap,
+          riseProfile: riseProfileFactOf(input.preview.rise, input.preview.ratingsCap, age),
+        }),
+  };
+}
+
+/**
+ * Persisted Rise facts. These are prospect and roster facts, never simulation
+ * attributes: the effective ratings still drive preview, scouting, draft, and
+ * play. Caps and breakers survive a reload so growth can honor them.
+ */
+export interface HoopLegacyRiseProfileFact {
+  readonly rulesVersion: string;
+  readonly background: HoopLegacyRiseBackgroundProfile['background'];
+  readonly age: number;
+  readonly standoutTool: HoopLegacyRatingKey;
+  readonly capBreakers: readonly HoopLegacyRatingKey[];
+  readonly developmentCaps: Readonly<Record<HoopLegacyRatingKey, number>>;
+}
+
+function riseProfileFactOf(
+  rise: HoopLegacyRisePreview,
+  caps: Readonly<Record<HoopLegacyRatingKey, number>>,
+  age: number,
+): HoopLegacyRiseProfileFact {
+  return {
+    rulesVersion: rise.rulesVersion,
+    background: rise.background,
+    age,
+    standoutTool: rise.standoutTool,
+    capBreakers: [...rise.capBreakers],
+    developmentCaps: { ...caps },
   };
 }
 
@@ -995,6 +1300,7 @@ export function createHoopLegacyProspect(input: {
   const playerId = input.build.playerId ?? hoopLegacyProspectPlayerId(input.seed, ordinal);
   return assembleProspect({
     build: input.build,
+    preview,
     seed: input.seed,
     playerId,
     overall: preview.overall,

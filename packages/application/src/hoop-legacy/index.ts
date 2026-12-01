@@ -27,6 +27,7 @@ export {
   hoopLegacyRegularHealthAtCursor,
   openHoopLegacySeason,
   openHoopLegacySeasonSummary,
+  openHoopLegacySeasonStatLine,
   submitHoopLegacyPregameChoice,
   type AdvanceHoopLegacyPlayoffsInput,
   type AdvanceHoopLegacySeasonInput,
@@ -36,6 +37,7 @@ export {
   type HoopLegacySeasonSnapshot,
   type OpenHoopLegacySeasonInput,
   type OpenHoopLegacySeasonSummaryInput,
+  type OpenHoopLegacySeasonStatLineInput,
   type SubmitHoopLegacyPregameChoiceInput,
 } from './season.ts';
 export {
@@ -52,7 +54,7 @@ export {
   hoopLegacySeasonDigest,
   hoopLegacySeasonStageOf,
 } from './season-game.ts';
-export { buildHoopLegacySeasonSummary } from './season-summary.ts';
+export { buildHoopLegacySeasonStatLine, buildHoopLegacySeasonSummary } from './season-summary.ts';
 export {
   hoopLegacyFreeAgentOffersOf,
   hoopLegacyPendingFreeAgencyOf,

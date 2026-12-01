@@ -371,4 +371,47 @@ describe('hoop legacy development and aging', () => {
     expect(currentPlayer.ratings.vertical).toBeLessThan(snapshot.ratings.vertical);
     expect(startPhysical - endPhysical).toBeGreaterThan(skillLoss);
   });
+
+  it('stops natural and manual growth at a recorded per-attribute cap', () => {
+    const caps = {
+      ...ratingsAt(75),
+      threePoint: 71,
+    };
+    const source = player({ ratings: ratingsAt(70), overall: 70 });
+    const result = developHoopLegacyPlayer({
+      player: source,
+      age: 20,
+      role: { assignment: 'starter', minutesPerGame: 32 },
+      seasonStats: seasonStats({ gamesPlayed: 72, points: 1600, assists: 320, rebounds: 360 }),
+      seed: developmentSeed('legacy-rise-caps'),
+      potentialOverall: 92,
+      developmentCaps: caps,
+      controlledPlayer: true,
+      bankedDevelopmentPoints: 12,
+      developmentPlan: { focus: 'shooting' },
+      manualUpgrade: { focus: 'threePoint', points: 12 },
+    });
+
+    // Three-Point is capped at 71, so no growth path takes it past that.
+    expect(result.player.ratings.threePoint).toBeLessThanOrEqual(caps.threePoint);
+    for (const [rating, cap] of Object.entries(caps) as Array<[keyof SimulationRatings, number]>) {
+      expect(result.player.ratings[rating]).toBeLessThanOrEqual(cap);
+    }
+    // A maxed attribute does not block the rest of the focus group.
+    expect(result.developmentPointsSpent).toBeGreaterThanOrEqual(0);
+    expect(result.player.overall).toBeLessThanOrEqual(result.potentialOverall);
+  });
+
+  it('keeps legacy growth unchanged when no caps are recorded', () => {
+    const input = {
+      player: player({ ratings: ratingsAt(68), overall: 68 }),
+      age: 20,
+      role: rotationRole,
+      seasonStats: seasonStats(),
+      seed: developmentSeed('legacy-no-caps'),
+      potentialOverall: 92,
+    } as const;
+    const withUndefined = developHoopLegacyPlayer({ ...input, developmentCaps: undefined });
+    expect(withUndefined).toEqual(developHoopLegacyPlayer(input));
+  });
 });

@@ -240,6 +240,9 @@ function playerStateOf(input: {
     age: input.player.age,
     contract: input.player.contract,
     potentialOverall: input.player.potentialOverall ?? null,
+    ...(input.player.developmentCaps === undefined
+      ? {}
+      : { developmentCaps: input.player.developmentCaps }),
     availability: input.player.availability ?? {
       playerId: input.player.player.playerId,
       available: true,
@@ -294,6 +297,9 @@ function initialLeagueTeams(input: {
           annualSalary: HOOP_LEGACY_OFFSEASON_MINIMUM_SALARY,
         },
         potentialOverall: prospect?.truePotentialOverall ?? null,
+        ...(addition.developmentCaps === undefined
+          ? {}
+          : { developmentCaps: addition.developmentCaps }),
         availability: { playerId: addition.player.playerId, available: true },
         development: { bankedPoints: 0, plan: null },
       });
@@ -340,6 +346,7 @@ function engineTeamsOf(input: {
         ...(playoffs === undefined ? {} : { playoffStats: playoffs }),
         role: roleOfControlled(input.universe, state.player.playerId),
         ...(state.potentialOverall === null ? {} : { potentialOverall: state.potentialOverall }),
+        ...(state.developmentCaps === undefined ? {} : { developmentCaps: state.developmentCaps }),
         bankedDevelopmentPoints: state.development.bankedPoints,
         availability: state.availability ?? {
           playerId: state.player.playerId,
@@ -505,6 +512,9 @@ function editionOf(input: {
       overall: prospect.overall,
       potentialOverall: prospect.truePotentialOverall,
       age: prospect.age,
+      ...(prospect.developmentCaps === undefined
+        ? {}
+        : { developmentCaps: prospect.developmentCaps }),
     })),
     retirements: input.result.retirements.map((retirement) => ({
       playerId: retirement.playerId,

@@ -23,6 +23,11 @@ export interface HoopLegacyDevelopmentInput {
   readonly seed: Seed;
   /** Hidden generated-player ceiling or a career-specific ceiling, when known. */
   readonly potentialOverall?: number;
+  /**
+   * V1.5 per-attribute development caps. When present, natural and manual
+   * growth stop at each attribute's cap; absent records keep the legacy rule.
+   */
+  readonly developmentCaps?: Readonly<Record<HoopLegacyRatingKey, number>>;
   readonly controlledPlayer?: boolean;
   readonly bankedDevelopmentPoints?: number;
   readonly developmentPlan?: HoopLegacyDevelopmentPlan | null;
@@ -161,13 +166,30 @@ function potentialCeiling(
   player: SimulationPlayer,
   age: number,
   requestedPotential: number | undefined,
+  caps: Readonly<Partial<Record<HoopLegacyRatingKey, number>>> | undefined,
 ): number {
   const current = hoopLegacyOverallOf(player.ratings, player.positions);
+  /**
+   * When a Rise build records per-attribute caps, the overall the caps support
+   * is the real ceiling. A recorded potential cannot block growth the caps
+   * allow, and a lower cap set still limits growth through `canImprove`.
+   */
+  const capCeiling =
+    caps === undefined
+      ? null
+      : hoopLegacyOverallOf(
+          Object.fromEntries(
+            REQUIRED_RATING_KEYS.map((key) => [key, caps[key] ?? player.ratings[key]]),
+          ) as SimulationRatings,
+          player.positions,
+        );
   if (requestedPotential !== undefined && Number.isFinite(requestedPotential)) {
-    return Math.round(clamp(requestedPotential, current, 100));
+    const requested = Math.round(clamp(requestedPotential, current, 100));
+    return capCeiling === null ? requested : Math.max(requested, Math.min(capCeiling, 100));
   }
   const inferredHeadroom = age <= 21 ? 12 : age <= 24 ? 8 : age <= 27 ? 4 : age <= 30 ? 2 : 0;
-  return Math.min(100, current + inferredHeadroom);
+  const inferred = Math.min(100, current + inferredHeadroom);
+  return capCeiling === null ? inferred : Math.max(inferred, Math.min(capCeiling, 100));
 }
 
 function growthEventCount(
@@ -206,8 +228,11 @@ function canImprove(
   rating: HoopLegacyRatingKey,
   positions: SimulationPlayer['positions'],
   potential: number,
+  caps: Readonly<Partial<Record<HoopLegacyRatingKey, number>>> | undefined,
 ): boolean {
   if (ratings[rating] >= 100) return false;
+  const cap = caps?.[rating];
+  if (cap !== undefined && ratings[rating] >= cap) return false;
   const nextRatings = { ...ratings, [rating]: ratings[rating] + 1 };
   return hoopLegacyOverallOf(nextRatings, positions) <= potential;
 }
@@ -215,8 +240,10 @@ function canImprove(
 function incrementRating(
   ratings: SimulationRatings,
   rating: HoopLegacyRatingKey,
+  caps: Readonly<Partial<Record<HoopLegacyRatingKey, number>>> | undefined,
 ): SimulationRatings {
-  return { ...ratings, [rating]: Math.min(100, ratings[rating] + 1) };
+  const ceiling = caps?.[rating] ?? 100;
+  return { ...ratings, [rating]: Math.min(ceiling, ratings[rating] + 1) };
 }
 
 function chooseRating(
@@ -227,9 +254,10 @@ function chooseRating(
   profile: DevelopmentProfile,
   focused: readonly HoopLegacyRatingKey[],
   rng: ReturnType<typeof createRng>,
+  caps: Readonly<Partial<Record<HoopLegacyRatingKey, number>>> | undefined,
 ): HoopLegacyRatingKey | null {
   const candidates = REQUIRED_RATING_KEYS.filter((rating) =>
-    canImprove(ratings, rating, positions, potential),
+    canImprove(ratings, rating, positions, potential, caps),
   );
   if (candidates.length === 0) return null;
   return rng.weightedPick(
@@ -247,6 +275,7 @@ function applyNaturalGrowth(
   profile: DevelopmentProfile,
   plan: HoopLegacyDevelopmentPlan | null | undefined,
   rng: ReturnType<typeof createRng>,
+  caps: Readonly<Partial<Record<HoopLegacyRatingKey, number>>> | undefined,
 ): SimulationRatings {
   let next = ratings;
   const planned = plan === null || plan === undefined ? [] : focusRatings(plan.focus);
@@ -260,9 +289,10 @@ function applyNaturalGrowth(
       profile,
       planned,
       rng,
+      caps,
     );
     if (rating === null) break;
-    next = incrementRating(next, rating);
+    next = incrementRating(next, rating, caps);
   }
   return next;
 }
@@ -330,6 +360,7 @@ function applyManualUpgrade(
   focus: HoopLegacyDevelopmentFocus,
   points: number,
   rng: ReturnType<typeof createRng>,
+  caps: Readonly<Partial<Record<HoopLegacyRatingKey, number>>> | undefined,
 ): { readonly ratings: SimulationRatings; readonly spent: number } {
   let next = ratings;
   let remaining = points;
@@ -338,7 +369,7 @@ function applyManualUpgrade(
   const maxIterations = 12;
   for (let i = 0; i < maxIterations && remaining > 0; i += 1) {
     const candidates = focused.filter((rating) =>
-      canImprove(next, rating, player.positions, potential),
+      canImprove(next, rating, player.positions, potential, caps),
     );
     if (candidates.length === 0) break;
     const rating = rng.weightedPick(
@@ -347,7 +378,7 @@ function applyManualUpgrade(
     );
     const cost = manualPointCost(next[rating]);
     if (cost > remaining) break;
-    next = incrementRating(next, rating);
+    next = incrementRating(next, rating, caps);
     remaining -= cost;
     spent += cost;
   }
@@ -364,7 +395,12 @@ export function developHoopLegacyPlayer(
   const age = Math.round(clamp(input.age, 0, 99));
   const archetype = classifyArchetype(input.player);
   const profile = developmentProfile(input.role, input.seasonStats);
-  const potential = potentialCeiling(input.player, age, input.potentialOverall);
+  const potential = potentialCeiling(
+    input.player,
+    age,
+    input.potentialOverall,
+    input.developmentCaps,
+  );
   const rng = createRng(input.seed);
   let ratings = applyNaturalGrowth(
     input.player.ratings,
@@ -375,6 +411,7 @@ export function developHoopLegacyPlayer(
     profile,
     input.controlledPlayer === true ? input.developmentPlan : null,
     rng,
+    input.developmentCaps,
   );
   ratings = applyAging(ratings, age, rng);
 
@@ -394,6 +431,7 @@ export function developHoopLegacyPlayer(
       input.manualUpgrade.focus,
       budget,
       rng,
+      input.developmentCaps,
     );
     ratings = upgrade.ratings;
     pointsSpent = upgrade.spent;

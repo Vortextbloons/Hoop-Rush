@@ -8,6 +8,7 @@ import {
   hoopLegacyUniverseLibraryMetadataSchema,
   type HoopLegacyUniverseBundle,
   type HoopLegacyUniverseLibraryEntry,
+  type HoopLegacyUniverseLibraryItem,
   type HoopLegacyUniverseLibraryMetadata,
 } from '@hoop-rush/data-contracts';
 import {
@@ -51,7 +52,7 @@ class MemoryLibraryRepository implements HoopLegacyLibraryRepositoryPort {
   importCalls = 0;
   exported: HoopLegacyUniverseBundle | null = null;
 
-  async list(): Promise<HoopLegacyUniverseLibraryEntry[]> {
+  async list(): Promise<HoopLegacyUniverseLibraryItem[]> {
     return this.entries;
   }
 
@@ -98,12 +99,20 @@ const NOW = () => UPDATED_AT;
 test('lists every universe by default and can hide archived saves', async () => {
   const repository = new MemoryLibraryRepository();
   const all = await listHoopLegacyUniverses({}, { repository, nowIso: NOW });
-  expect(all.map((item) => item.name)).toEqual(['Dynasty A', 'Dynasty B']);
+  expect(
+    all
+      .filter((item): item is HoopLegacyUniverseLibraryEntry => !('unavailable' in item))
+      .map((item) => item.name),
+  ).toEqual(['Dynasty A', 'Dynasty B']);
   const active = await listHoopLegacyUniverses(
     { includeArchived: false },
     { repository, nowIso: NOW },
   );
-  expect(active.map((item) => item.name)).toEqual(['Dynasty A']);
+  expect(
+    active
+      .filter((item): item is HoopLegacyUniverseLibraryEntry => !('unavailable' in item))
+      .map((item) => item.name),
+  ).toEqual(['Dynasty A']);
 });
 
 test('archives and resumes through the label store', async () => {

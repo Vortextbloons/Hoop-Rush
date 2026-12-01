@@ -2,7 +2,9 @@ import { expect, test } from 'bun:test';
 import {
   HOOP_LEGACY_UNIVERSE_NAME_MAX_LENGTH,
   hoopLegacyUniverseLibraryEntrySchema,
+  idSchema,
   type HoopLegacyUniverseLibraryEntry,
+  type HoopLegacyUniverseLibraryItem,
 } from '@hoop-rush/data-contracts';
 import {
   hoopLegacyInitialUniverseId,
@@ -27,6 +29,10 @@ function entry(overrides: Record<string, unknown> = {}): HoopLegacyUniverseLibra
     nextFixtureIndex: 0,
     ...overrides,
   });
+}
+
+function unavailableEntry(universeId: string, label: string): HoopLegacyUniverseLibraryItem {
+  return { universeId: idSchema.parse(universeId), unavailable: true, label };
 }
 
 test('a stored universe id wins while that save still exists', () => {
@@ -83,7 +89,50 @@ test('save rows lead with active universes and name the current one', () => {
     leagueLabel: 'Standard league',
     statusLabel: 'Ready for the draft',
   });
-  expect(saves[2]?.archived).toBe(true);
+  expect(saves[2]?.kind === 'available' && saves[2].archived).toBe(true);
+});
+
+test('incompatible saves keep their own labels and cannot be selected', () => {
+  const saves = hoopLegacyLibrarySavesOf(
+    [
+      entry(),
+      unavailableEntry('legacy-library-old', 'Old Career'),
+      unavailableEntry('legacy-library-fallback', 'legacy-library-fallback'),
+    ],
+    'legacy-library-old',
+  );
+  expect(saves).toHaveLength(3);
+  expect(saves[0]).toMatchObject({
+    kind: 'available',
+    id: 'legacy-library-a',
+    current: false,
+  });
+  expect(saves[1]).toEqual({
+    kind: 'unavailable',
+    id: 'legacy-library-fallback',
+    label: 'legacy-library-fallback',
+  });
+  expect(saves[2]).toEqual({
+    kind: 'unavailable',
+    id: 'legacy-library-old',
+    label: 'Old Career',
+  });
+  expect(
+    hoopLegacyInitialUniverseId(
+      [unavailableEntry('legacy-library-old', 'Old Career')],
+      'legacy-library-old',
+    ),
+  ).toBeNull();
+  expect(
+    hoopLegacyInitialUniverseId(
+      [
+        entry(),
+        entry({ universeId: 'legacy-library-b' }),
+        unavailableEntry('legacy-library-old', 'Old Career'),
+      ],
+      'legacy-library-old',
+    ),
+  ).toBeNull();
 });
 
 test('career progress and custom leagues read in basketball terms', () => {

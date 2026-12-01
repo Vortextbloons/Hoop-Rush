@@ -1,5 +1,6 @@
 import { hoopLegacyGameFactsSchema, type HoopLegacyGameFacts } from '@hoop-rush/data-contracts';
 import type { HoopLegacyPlayoffGameFact } from './postseason.ts';
+import { emptyHoopLegacyPlayerTotals } from './roster-moves.ts';
 
 type PlayerLine = HoopLegacyGameFacts['playerStats']['home'][number];
 
@@ -59,30 +60,6 @@ const TOTAL_FIELDS = [
   'ftm',
   'fta',
 ] as const satisfies readonly (keyof HoopLegacyPlayerTotals)[];
-
-/** Zeroed counting totals, the starting point for any season or career split. */
-export function emptyHoopLegacyPlayerTotals(): HoopLegacyPlayerTotals {
-  return {
-    gamesPlayed: 0,
-    gamesStarted: 0,
-    seconds: 0,
-    points: 0,
-    rebounds: 0,
-    offRebounds: 0,
-    defRebounds: 0,
-    assists: 0,
-    steals: 0,
-    blocks: 0,
-    turnovers: 0,
-    fouls: 0,
-    fgm: 0,
-    fga: 0,
-    tpm: 0,
-    tpa: 0,
-    ftm: 0,
-    fta: 0,
-  };
-}
 
 /** Adds two counting splits field by field. */
 export function addHoopLegacyPlayerTotals(

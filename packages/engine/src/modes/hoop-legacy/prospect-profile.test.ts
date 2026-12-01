@@ -1,0 +1,544 @@
+import { describe, expect, it } from 'bun:test';
+import { REQUIRED_RATING_KEYS, seedSchema, type Position } from '@hoop-rush/data-contracts';
+import { seedFromString } from '@hoop-rush/test-fixtures';
+import {
+  HOOP_LEGACY_RISE_BACKGROUNDS,
+  HOOP_LEGACY_RISE_PROFILE_RULES,
+  hoopLegacyRiseAttributeCaps,
+  hoopLegacyRiseBackgroundProfile,
+  hoopLegacyRisePathSupport,
+  resolveHoopLegacyRiseInput,
+  type HoopLegacyRiseBackground,
+} from './prospect-profile.ts';
+import {
+  HOOP_LEGACY_CREATION_RULES,
+  createHoopLegacyProspect,
+  hoopLegacyStandardPresetBuild,
+  previewHoopLegacyBuild,
+  type HoopLegacyBuildInput,
+} from './prospect.ts';
+
+const SEED = seedSchema.parse(seedFromString('hoop-legacy-rise-profile'));
+
+const HOOP_LEGACY_RISE_BACKGROUND_RULES_AGE: Readonly<Record<HoopLegacyRiseBackground, number>> = {
+  'high-school': 18,
+  college: 20,
+  'g-league': 21,
+  euroleague: 22,
+};
+
+/**
+ * A build that starts exactly on the path's projected baseline for its own body,
+ * so it is the build the builder offers for free before any purchased points.
+ */
+function riseBuild(
+  background: HoopLegacyRiseBackground,
+  overrides: Partial<HoopLegacyBuildInput> = {},
+): HoopLegacyBuildInput {
+  const age = overrides.age ?? HOOP_LEGACY_RISE_BACKGROUND_RULES_AGE[background];
+  const positions: readonly Position[] = overrides.positions ?? ['SG'];
+  const heightInches = overrides.heightInches ?? 78;
+  const weightLbs = overrides.weightLbs ?? 205;
+  const profile = hoopLegacyRiseBackgroundProfile({
+    background,
+    age,
+    positions,
+    heightInches,
+    weightLbs,
+  });
+  return {
+    displayName: 'Rise Rookie',
+    age,
+    positions,
+    heightInches,
+    weightLbs,
+    ratings: { ...profile.baselineRatings },
+    ...overrides,
+    rise: overrides.rise ?? { background, age },
+  };
+}
+
+describe('hoop legacy rise path catalog', () => {
+  it('offers all four backgrounds for the modern era and flags older eras for review', () => {
+    const modern = hoopLegacyRisePathSupport('2020s');
+    expect(modern.supported).toBe(true);
+    expect(modern.reviewRequired).toBe(false);
+    expect([...modern.available].sort()).toEqual([...HOOP_LEGACY_RISE_BACKGROUNDS].sort());
+
+    const older = hoopLegacyRisePathSupport('1990s');
+    expect(older.supported).toBe(false);
+    expect(older.reviewRequired).toBe(true);
+    expect(older.available).toEqual([]);
+    expect(older.note).toContain('1990s');
+  });
+});
+
+describe('hoop legacy rise background profile', () => {
+  it('gives each background a distinct starting skill mix at the same age', () => {
+    const age = 21;
+    const profiles = HOOP_LEGACY_RISE_BACKGROUNDS.map((background) =>
+      hoopLegacyRiseBackgroundProfile({ background, age, positions: ['SF'] }),
+    );
+    const signatures = profiles.map((profile) =>
+      REQUIRED_RATING_KEYS.map((key) => profile.baselineRatings[key]).join(','),
+    );
+    expect(new Set(signatures).size).toBe(profiles.length);
+  });
+
+  it('keeps the standout tool inside a ready skill group for the path', () => {
+    const college = hoopLegacyRiseBackgroundProfile({
+      background: 'college',
+      age: 20,
+      positions: ['SF'],
+    });
+    expect([
+      'midrange',
+      'threePoint',
+      'freeThrow',
+      'perimeterDefense',
+      'interiorDefense',
+      'steal',
+      'block',
+      'defensiveIq',
+    ]).toContain(college.standoutTool);
+
+    const gleague = hoopLegacyRiseBackgroundProfile({
+      background: 'g-league',
+      age: 21,
+      positions: ['PG'],
+    });
+    expect([
+      'insideScoring',
+      'closeShot',
+      'midrange',
+      'ballHandling',
+      'passing',
+      'offensiveIq',
+    ]).toContain(gleague.standoutTool);
+  });
+
+  it('honors a requested standout tool that belongs to the path', () => {
+    const requested = hoopLegacyRiseBackgroundProfile({
+      background: 'college',
+      age: 20,
+      positions: ['SF'],
+      standoutTool: 'threePoint',
+    });
+    expect(requested.standoutTool).toBe('threePoint');
+  });
+
+  it('starts younger prospects lower with a longer runway to the same ceiling', () => {
+    const young = hoopLegacyRiseBackgroundProfile({
+      background: 'high-school',
+      age: 18,
+      positions: ['SG'],
+    });
+    const older = hoopLegacyRiseBackgroundProfile({
+      background: 'high-school',
+      age: 19,
+      positions: ['SG'],
+    });
+    expect(young.ageRunway).toBeGreaterThan(older.ageRunway);
+    expect(young.baselineRatings.threePoint).toBeLessThan(older.baselineRatings.threePoint);
+  });
+
+  it('moves physical ceilings with the frame and skill ceilings with the position', () => {
+    const pointGuard = hoopLegacyRiseBackgroundProfile({
+      background: 'college',
+      age: 20,
+      positions: ['PG'],
+      heightInches: 74,
+      weightLbs: 180,
+    });
+    const center = hoopLegacyRiseBackgroundProfile({
+      background: 'college',
+      age: 20,
+      positions: ['C'],
+      heightInches: 86,
+      weightLbs: 250,
+    });
+    expect(center.attributeCaps.interiorDefense).toBeGreaterThan(
+      pointGuard.attributeCaps.interiorDefense,
+    );
+    expect(pointGuard.attributeCaps.ballHandling).toBeGreaterThan(
+      center.attributeCaps.ballHandling,
+    );
+    expect(center.attributeCaps.strength).toBeGreaterThan(pointGuard.attributeCaps.strength);
+  });
+
+  it('lets a high cap exceed the legacy 90 builder ceiling where the path allows it', () => {
+    const profile = hoopLegacyRiseBackgroundProfile({
+      background: 'college',
+      age: 18,
+      positions: ['SG'],
+      heightInches: 78,
+      weightLbs: 205,
+    });
+    const top = Math.max(...REQUIRED_RATING_KEYS.map((key) => profile.attributeCaps[key]));
+    expect(top).toBeGreaterThan(HOOP_LEGACY_CREATION_RULES.ratingMaximum);
+    expect(top).toBeLessThanOrEqual(HOOP_LEGACY_RISE_PROFILE_RULES.absoluteRatingMaximum);
+  });
+});
+
+describe('hoop legacy cap breakers', () => {
+  it('adds exactly one point to one chosen cap and changes nothing else', () => {
+    const profile = hoopLegacyRiseBackgroundProfile({
+      background: 'high-school',
+      age: 18,
+      positions: ['SG'],
+    });
+    const base = hoopLegacyRiseAttributeCaps(profile);
+    const broken = hoopLegacyRiseAttributeCaps(profile, ['threePoint']);
+    expect(broken.threePoint).toBe(base.threePoint + 1);
+    for (const key of REQUIRED_RATING_KEYS) {
+      if (key === 'threePoint') continue;
+      expect(broken[key]).toBe(base[key]);
+    }
+  });
+
+  it('stacks three breakers on one attribute without touching current ratings', () => {
+    const profile = hoopLegacyRiseBackgroundProfile({
+      background: 'high-school',
+      age: 18,
+      positions: ['SG'],
+    });
+    const base = hoopLegacyRiseAttributeCaps(profile);
+    const stacked = hoopLegacyRiseAttributeCaps(profile, [
+      'threePoint',
+      'threePoint',
+      'threePoint',
+    ]);
+    expect(stacked.threePoint).toBe(base.threePoint + 3);
+    expect(profile.baselineRatings).toEqual(
+      hoopLegacyRiseBackgroundProfile({ background: 'high-school', age: 18, positions: ['SG'] })
+        .baselineRatings,
+    );
+  });
+
+  it('never exceeds the absolute rating maximum', () => {
+    const profile = hoopLegacyRiseBackgroundProfile({
+      background: 'college',
+      age: 18,
+      positions: ['SG'],
+    });
+    const atMax = {
+      ...profile,
+      attributeCaps: {
+        ...profile.attributeCaps,
+        threePoint: HOOP_LEGACY_RISE_PROFILE_RULES.absoluteRatingMaximum,
+      },
+    };
+    const capped = hoopLegacyRiseAttributeCaps(atMax, ['threePoint']);
+    expect(capped.threePoint).toBe(HOOP_LEGACY_RISE_PROFILE_RULES.absoluteRatingMaximum);
+  });
+});
+
+describe('hoop legacy rise input validation', () => {
+  it('rejects an unsupported background and an age outside the path window', () => {
+    const unknown = resolveHoopLegacyRiseInput({ background: 'aau' as never, age: 20 }, ['SG']);
+    expect(unknown.valid).toBe(false);
+    expect(unknown.issues.some((issue) => issue.code === 'background-unknown')).toBe(true);
+
+    const tooYoung = resolveHoopLegacyRiseInput({ background: 'euroleague', age: 18 }, ['SG']);
+    expect(tooYoung.issues.some((issue) => issue.code === 'age-outside-background-range')).toBe(
+      true,
+    );
+
+    const tooOld = resolveHoopLegacyRiseInput({ background: 'high-school', age: 23 }, ['SG']);
+    expect(tooOld.issues.some((issue) => issue.code === 'age-outside-background-range')).toBe(true);
+  });
+
+  it('accepts stacked breakers and rejects only a fourth allocation', () => {
+    const stacked = resolveHoopLegacyRiseInput(
+      { background: 'college', age: 20, capBreakers: ['threePoint', 'threePoint', 'threePoint'] },
+      ['SG'],
+    );
+    expect(stacked.issues).toEqual([]);
+    expect(stacked.valid).toBe(true);
+    expect(stacked.capBreakers).toEqual(['threePoint', 'threePoint', 'threePoint']);
+
+    const tooMany = resolveHoopLegacyRiseInput(
+      {
+        background: 'college',
+        age: 20,
+        capBreakers: ['threePoint', 'threePoint', 'threePoint', 'threePoint'],
+      },
+      ['SG'],
+    );
+    expect(tooMany.issues.some((issue) => issue.code === 'breaker-count')).toBe(true);
+  });
+
+  it('rejects a stacked breaker that cannot add a full point at the ceiling', () => {
+    // A high-school center's frame already reaches strength 98, one below the
+    // absolute maximum, so only one of three stacked breakers can buy a point.
+    const context = { age: 18, heightInches: 84, weightLbs: 260 };
+    const profile = hoopLegacyRiseBackgroundProfile({
+      background: 'high-school',
+      age: 18,
+      positions: ['C'],
+      heightInches: 84,
+      weightLbs: 260,
+    });
+    expect(profile.attributeCaps.strength).toBe(
+      HOOP_LEGACY_RISE_PROFILE_RULES.absoluteRatingMaximum - 1,
+    );
+
+    const single = resolveHoopLegacyRiseInput(
+      { background: 'high-school', age: 18, capBreakers: ['strength'] },
+      ['C'],
+      context,
+    );
+    expect(single.issues).toEqual([]);
+    expect(single.capBreakers).toEqual(['strength']);
+
+    const stacked = resolveHoopLegacyRiseInput(
+      { background: 'high-school', age: 18, capBreakers: ['strength', 'strength', 'strength'] },
+      ['C'],
+      context,
+    );
+    expect(stacked.issues.filter((issue) => issue.code === 'breaker-at-ceiling')).toHaveLength(1);
+    expect(stacked.valid).toBe(false);
+  });
+
+  it('validates a Rise age that disagrees with the build age instead of preferring one', () => {
+    const mismatched = resolveHoopLegacyRiseInput({ background: 'college', age: 23 }, ['SG'], {
+      age: 20,
+    });
+    expect(mismatched.issues.some((issue) => issue.code === 'age-mismatch')).toBe(true);
+    expect(mismatched.age).toBe(20);
+
+    const agreed = resolveHoopLegacyRiseInput({ background: 'college', age: 20 }, ['SG'], {
+      age: 20,
+    });
+    expect(agreed.issues).toEqual([]);
+    expect(agreed.age).toBe(20);
+  });
+});
+
+describe('hoop legacy rise build preview', () => {
+  it('reports per-attribute current ratings and caps with a standout tool', () => {
+    const build = riseBuild('college');
+    const preview = previewHoopLegacyBuild(build);
+    expect(preview.valid).toBe(true);
+    expect(preview.rise).not.toBeNull();
+    if (preview.rise === null) throw new Error('expected a rise preview');
+    expect(preview.rise.background).toBe('college');
+    expect(preview.rise.attributes).toHaveLength(REQUIRED_RATING_KEYS.length);
+    expect(preview.rise.capBreakersRemaining).toBe(3);
+    expect(preview.rise.standoutTool.length).toBeGreaterThan(0);
+    for (const entry of preview.rise.attributes) {
+      expect(entry.cap).toBeGreaterThanOrEqual(entry.base);
+      expect(entry.cap).toBeGreaterThan(entry.effective);
+      expect(entry.minimum).toBe(HOOP_LEGACY_CREATION_RULES.ratingMinimum);
+      // The entered maximum maps back onto the effective cap.
+      expect(entry.maximum + preview.ratingDeltas[entry.rating]).toBeGreaterThanOrEqual(
+        Math.min(entry.cap, HOOP_LEGACY_RISE_PROFILE_RULES.absoluteRatingMaximum),
+      );
+    }
+  });
+
+  it('starts every modern path build legal and free at its own projected baseline', () => {
+    const bodies: Array<readonly [number, number]> = [
+      [76, 198],
+      [84, 260],
+      [72, 170],
+      [90, 400],
+    ];
+    for (const background of HOOP_LEGACY_RISE_BACKGROUNDS) {
+      for (const [heightInches, weightLbs] of bodies) {
+        const build = riseBuild(background, { heightInches, weightLbs });
+        const preview = previewHoopLegacyBuild(build);
+        expect(preview.issues).toEqual([]);
+        expect(preview.valid).toBe(true);
+        expect(preview.spent).toBe(0);
+        if (preview.rise === null) throw new Error('expected a rise preview');
+        expect(preview.effectiveRatings).toEqual(preview.rise.effectiveBaseline);
+        for (const key of REQUIRED_RATING_KEYS) {
+          // The cap is a rule on the rating the simulation uses.
+          expect(preview.ratingsCap[key]).toBeGreaterThanOrEqual(preview.effectiveRatings[key]);
+        }
+      }
+    }
+  });
+
+  it('charges exactly one effective point above the baseline and nothing inside it', () => {
+    const build = riseBuild('college');
+    const base = previewHoopLegacyBuild(build);
+    const raised = previewHoopLegacyBuild({
+      ...build,
+      ratings: { ...build.ratings, threePoint: build.ratings.threePoint + 1 },
+    });
+    expect(raised.valid).toBe(true);
+    expect(raised.effectiveRatings.threePoint).toBe(base.effectiveRatings.threePoint + 1);
+    expect(raised.ratingsCost.threePoint).toBeGreaterThan(0);
+
+    // Lowering below the projected starting profile is free, never a refund.
+    const lowered = previewHoopLegacyBuild({
+      ...build,
+      ratings: { ...build.ratings, threePoint: build.ratings.threePoint - 3 },
+    });
+    expect(lowered.valid).toBe(true);
+    expect(lowered.spent).toBe(0);
+  });
+
+  it('rejects a heavy-frame no-op instead of charging for it', () => {
+    // At 84 in / 260 lb the frame already supplies strength; spending a point
+    // the frame cannot express must not be accepted or billed.
+    const build = riseBuild('high-school', { positions: ['C'], heightInches: 84, weightLbs: 260 });
+    const preview = previewHoopLegacyBuild(build);
+    if (preview.rise === null) throw new Error('expected a rise preview');
+    const limits = preview.ratingLimits.strength;
+    const noop = previewHoopLegacyBuild({
+      ...build,
+      ratings: { ...build.ratings, strength: limits.maximum + 1 },
+    });
+    expect(noop.valid).toBe(false);
+    expect(
+      noop.issues.some(
+        (issue) => issue.code === 'rating-cap-exceeded' || issue.code === 'rating-wasted',
+      ),
+    ).toBe(true);
+
+    const atLimit = previewHoopLegacyBuild({
+      ...build,
+      ratings: { ...build.ratings, strength: limits.maximum },
+    });
+    expect(atLimit.issues).toEqual([]);
+    expect(atLimit.effectiveRatings.strength).toBeLessThanOrEqual(atLimit.ratingsCap.strength);
+  });
+
+  it('enforces the cap on the effective rating for both frame signs', () => {
+    // Negative frame: a frame that lowers speed must not block a legal cap-level
+    // gain, and a frame that raises strength must not let the stored cap slip.
+    const pointGuard = riseBuild('college', {
+      positions: ['PG'],
+      heightInches: 78,
+      weightLbs: 215,
+    });
+    const guardPreview = previewHoopLegacyBuild(pointGuard);
+    if (guardPreview.rise === null) throw new Error('expected a rise preview');
+    const speedLimit = guardPreview.ratingLimits.speed;
+    expect(guardPreview.physicalFrame.weightOffsetLbs).toBeGreaterThan(0);
+    const speedAtLimit = previewHoopLegacyBuild({
+      ...pointGuard,
+      ratings: { ...pointGuard.ratings, speed: speedLimit.maximum },
+    });
+    expect(speedAtLimit.issues).toEqual([]);
+    expect(speedAtLimit.effectiveRatings.speed).toBe(speedAtLimit.ratingsCap.speed);
+
+    // Positive frame: strength is raised by the frame, so the entered maximum is
+    // below the cap and the effective value still lands exactly on it.
+    const center = riseBuild('college', { positions: ['C'], heightInches: 84, weightLbs: 260 });
+    const centerPreview = previewHoopLegacyBuild(center);
+    if (centerPreview.rise === null) throw new Error('expected a rise preview');
+    const strengthLimit = centerPreview.ratingLimits.strength;
+    expect(centerPreview.ratingDeltas.strength).toBeGreaterThan(0);
+    expect(strengthLimit.maximum).toBeLessThan(centerPreview.ratingsCap.strength);
+    const strengthAtLimit = previewHoopLegacyBuild({
+      ...center,
+      ratings: { ...center.ratings, strength: strengthLimit.maximum },
+    });
+    expect(strengthAtLimit.issues).toEqual([]);
+    expect(strengthAtLimit.effectiveRatings.strength).toBe(strengthAtLimit.ratingsCap.strength);
+    const overLimit = previewHoopLegacyBuild({
+      ...center,
+      ratings: { ...center.ratings, strength: strengthLimit.maximum + 1 },
+    });
+    expect(overLimit.issues.some((issue) => issue.code === 'rating-cap-exceeded')).toBe(true);
+  });
+
+  it('stacks three breakers on one attribute through the preview without moving current ratings', () => {
+    const build = riseBuild('college');
+    const plain = previewHoopLegacyBuild(build);
+    const stacked = previewHoopLegacyBuild({
+      ...build,
+      rise: {
+        background: 'college',
+        age: 20,
+        capBreakers: ['threePoint', 'threePoint', 'threePoint'],
+      },
+    });
+    expect(stacked.issues).toEqual([]);
+    expect(stacked.valid).toBe(true);
+    if (plain.rise === null || stacked.rise === null) throw new Error('expected rise previews');
+    expect(stacked.ratingsCap.threePoint).toBe(plain.ratingsCap.threePoint + 3);
+    expect(stacked.rise.capBreakers).toEqual(['threePoint', 'threePoint', 'threePoint']);
+    expect(stacked.rise.capBreakersRemaining).toBe(0);
+    // A cap-only change leaves current ratings, overall, tendencies, and budget alone.
+    expect(stacked.effectiveRatings).toEqual(plain.effectiveRatings);
+    expect(stacked.overall).toBe(plain.overall);
+    expect(stacked.tendencies).toEqual(plain.tendencies);
+    expect(stacked.spent).toBe(plain.spent);
+    expect(stacked.ratingsCost).toEqual(plain.ratingsCost);
+  });
+
+  it('rejects a fourth breaker and a breaker with no room at the ceiling', () => {
+    const build = riseBuild('college');
+    const baseRise = { background: 'college' as const, age: 20 };
+    const fourth = previewHoopLegacyBuild({
+      ...build,
+      rise: {
+        ...baseRise,
+        capBreakers: ['threePoint', 'threePoint', 'threePoint', 'threePoint'],
+      },
+    });
+    expect(fourth.issues.some((issue) => issue.code === 'rise-breaker-count')).toBe(true);
+
+    const center = riseBuild('high-school', {
+      positions: ['C'],
+      heightInches: 84,
+      weightLbs: 260,
+    });
+    const exhausted = previewHoopLegacyBuild({
+      ...center,
+      rise: {
+        background: 'high-school',
+        age: 18,
+        capBreakers: ['strength', 'strength', 'strength'],
+      },
+    });
+    expect(exhausted.issues.some((issue) => issue.code === 'rise-breaker-at-ceiling')).toBe(true);
+  });
+
+  it('rejects a Rise age that disagrees with the build age', () => {
+    const build = riseBuild('college');
+    const mismatch = previewHoopLegacyBuild({
+      ...build,
+      rise: { background: 'college', age: 22 },
+    });
+    expect(mismatch.issues.some((issue) => issue.code === 'rise-age-mismatch')).toBe(true);
+
+    const outside = previewHoopLegacyBuild({
+      ...build,
+      age: 23,
+      rise: { background: 'high-school', age: 23 },
+    });
+    expect(outside.issues.some((issue) => issue.code === 'rise-age-outside-range')).toBe(true);
+  });
+
+  it('leaves legacy builds unchanged when the Rise input is omitted', () => {
+    const legacy = previewHoopLegacyBuild(hoopLegacyStandardPresetBuild());
+    expect(legacy.rise).toBeNull();
+    expect(legacy.ratingsCap.speed).toBe(HOOP_LEGACY_CREATION_RULES.ratingMaximum);
+    expect(legacy.ratingLimits.speed.maximum).toBe(HOOP_LEGACY_CREATION_RULES.ratingMaximum);
+    expect(legacy.spent).toBe(
+      REQUIRED_RATING_KEYS.reduce((total, key) => total + legacy.ratingsCost[key], 0),
+    );
+  });
+
+  it('persists caps, the stacked breakers, and one starting age on the prospect', () => {
+    const build = riseBuild('g-league', {
+      rise: { background: 'g-league', age: 21, capBreakers: ['speed', 'speed'] },
+    });
+    const preview = previewHoopLegacyBuild(build);
+    const prospect = createHoopLegacyProspect({ build, seed: SEED });
+    expect(prospect.developmentCaps).toEqual(preview.ratingsCap);
+    expect(prospect.riseProfile?.background).toBe('g-league');
+    expect(prospect.riseProfile?.developmentCaps).toEqual(preview.ratingsCap);
+    expect(prospect.riseProfile?.capBreakers).toEqual(['speed', 'speed']);
+    // Build age, Rise fact age, and development input all agree.
+    expect(prospect.age).toBe(21);
+    expect(prospect.riseProfile?.age).toBe(prospect.age);
+    expect(createHoopLegacyProspect({ build, seed: SEED })).toEqual(prospect);
+  });
+});

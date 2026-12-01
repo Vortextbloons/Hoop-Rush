@@ -192,6 +192,22 @@ export interface HoopLegacySplitStatsView {
   readonly freeThrowPct: string;
 }
 
+export interface HoopLegacySeasonStatLineView {
+  /** Games played in the regular season. */
+  readonly gamesPlayed: string;
+  readonly minutesPerGame: string;
+  readonly pointsPerGame: string;
+  readonly reboundsPerGame: string;
+  readonly assistsPerGame: string;
+  /** Postseason per-game averages; hidden until the athlete plays a playoff game. */
+  readonly playoffGamesPlayed: string;
+  readonly playoffMinutesPerGame: string;
+  readonly playoffPointsPerGame: string;
+  readonly playoffReboundsPerGame: string;
+  readonly playoffAssistsPerGame: string;
+  readonly hasPlayoffs: boolean;
+}
+
 export interface HoopLegacyPlayerRecapView {
   readonly displayName: string;
   readonly team: HoopLegacyTeamView;
@@ -362,6 +378,8 @@ export interface HoopLegacySeasonView {
   readonly headline: string;
   readonly description: string;
   readonly progress: HoopLegacySeasonProgressView;
+  /** The controlled athlete's committed current-season stat line. */
+  readonly statLine: HoopLegacySeasonStatLineView | null;
   readonly nextFixture: HoopLegacyFixtureView | null;
   readonly decision: HoopLegacyDecisionView | null;
   readonly lastResult: HoopLegacyChoiceResultView | null;

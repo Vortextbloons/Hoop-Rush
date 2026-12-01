@@ -454,6 +454,28 @@ test('commits a fixture atomically with the cursor, revision, and receipt', asyn
       nextFixtureIndex: 2,
     });
     expect(await repository.listGameFacts(universe.universeId, 0, 10)).toHaveLength(2);
+    expect(
+      await repository.listGameFactsForFranchise(universe.universeId, input.facts.homeFranchiseId),
+    ).toHaveLength(2);
+    expect(
+      await repository.listGameFactsForFranchise(universe.universeId, input.facts.homeFranchiseId),
+    ).toEqual(await repository.listGameFacts(universe.universeId, 0, 10));
+    const uninvolved = secondUniverse.pinnedRoster.franchises.find(
+      (franchise) =>
+        franchise.franchiseId !== input.facts.homeFranchiseId &&
+        franchise.franchiseId !== input.facts.awayFranchiseId,
+    );
+    if (uninvolved === undefined) throw new Error('Missing an uninvolved franchise');
+    expect(
+      await repository.listGameFactsForFranchise(universe.universeId, uninvolved.franchiseId),
+    ).toEqual([]);
+    await expect(
+      repository.listGameFactsForFranchise(
+        universe.universeId,
+        input.facts.homeFranchiseId,
+        '1999-00',
+      ),
+    ).rejects.toBeInstanceOf(RangeError);
   } finally {
     db.close();
   }

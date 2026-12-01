@@ -22,7 +22,7 @@ import type { HoopLegacyUniverseRepositoryPort } from './ports.ts';
  * repository satisfies it structurally; this package never imports persistence.
  */
 export interface HoopLegacyLibraryRepositoryPort {
-  list(): Promise<HoopLegacyUniverseLibraryEntry[]>;
+  list(): Promise<HoopLegacyUniverseLibraryItem[]>;
   saveMetadata(
     metadata: HoopLegacyUniverseLibraryMetadata,
   ): Promise<HoopLegacyUniverseLibraryEntry>;
@@ -161,9 +161,13 @@ export async function createHoopLegacyUniverseInLibrary(
 export async function listHoopLegacyUniverses(
   input: ListHoopLegacyUniversesInput,
   dependencies: HoopLegacyLibraryDependencies,
-): Promise<HoopLegacyUniverseLibraryEntry[]> {
+): Promise<HoopLegacyUniverseLibraryItem[]> {
   const entries = await dependencies.repository.list();
-  return input.includeArchived === false ? entries.filter((entry) => !entry.archived) : entries;
+  return input.includeArchived === false
+    ? entries.filter(
+        (entry) => isHoopLegacyUnavailableUniverseLibraryEntry(entry) || !entry.archived,
+      )
+    : entries;
 }
 
 export async function archiveHoopLegacyUniverse(

@@ -95,6 +95,7 @@ function seasonOf(overrides: Partial<HoopLegacySeasonView> = {}): HoopLegacySeas
       playoffGamesPlayed: 0,
       markers: MARKERS,
     },
+    statLine: null,
     nextFixture: FIXTURE,
     decision: null,
     lastResult: null,
@@ -277,6 +278,60 @@ describe('HoopLegacyCareerView', () => {
     expect(body).toContain('Pausing…');
     expect(body).toContain('Simulating your season…');
     expect(body).not.toContain('Simulate career</button>');
+  });
+
+  test('shows the committed current-season stat line with playoff split', () => {
+    const body = renderCareer({
+      statLine: {
+        gamesPlayed: '42',
+        minutesPerGame: '28.4',
+        pointsPerGame: '17.6',
+        reboundsPerGame: '5.2',
+        assistsPerGame: '4.8',
+        playoffGamesPlayed: '9',
+        playoffMinutesPerGame: '30.1',
+        playoffPointsPerGame: '19.4',
+        playoffReboundsPerGame: '5.9',
+        playoffAssistsPerGame: '5.1',
+        hasPlayoffs: true,
+      },
+    });
+    expect(body).toContain('Current-season stat line');
+    expect(body).toContain('This season');
+    expect(body).toContain('Regular season and playoffs');
+    expect(body).toContain('Regular');
+    expect(body).toContain('Playoffs');
+    expect(body).toContain('42');
+    expect(body).toContain('28.4');
+    expect(body).toContain('17.6');
+    expect(body).toContain('5.2');
+    expect(body).toContain('4.8');
+    expect(body).toContain('30.1');
+    expect(body).toContain('19.4');
+  });
+
+  test('hides the stat line before the first committed game and without playoffs', () => {
+    const empty = renderCareer();
+    expect(empty).not.toContain('Current-season stat line');
+
+    const regularOnly = renderCareer({
+      statLine: {
+        gamesPlayed: '0',
+        minutesPerGame: '—',
+        pointsPerGame: '—',
+        reboundsPerGame: '—',
+        assistsPerGame: '—',
+        playoffGamesPlayed: '0',
+        playoffMinutesPerGame: '—',
+        playoffPointsPerGame: '—',
+        playoffReboundsPerGame: '—',
+        playoffAssistsPerGame: '—',
+        hasPlayoffs: false,
+      },
+    });
+    expect(regularOnly).toContain('Current-season stat line');
+    expect(regularOnly).not.toContain('Regular season and playoffs');
+    expect(regularOnly).not.toContain('>Playoffs</th>');
   });
 
   test('complete state renders the saved summary, standings, awards, and player recap', () => {

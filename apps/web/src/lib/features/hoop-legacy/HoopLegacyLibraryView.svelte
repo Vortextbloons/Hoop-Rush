@@ -11,7 +11,8 @@
   import { HOOP_LEGACY_UNIVERSE_BUNDLE_MAX_BYTES } from '@hoop-rush/data-contracts';
   import type {
     HoopLegacyLibraryAction,
-    HoopLegacyLibrarySaveView,
+    HoopLegacyLibraryAvailableSaveView,
+    HoopLegacyLibraryUnavailableSaveView,
     HoopLegacyLibraryViewProps,
   } from './hoop-legacy-library-view.js';
   import './hoop-legacy-theme.css';
@@ -28,15 +29,26 @@
     onResume,
     onExport,
     onImport,
+    onDeleteUnavailable,
     onRetry,
     onDismissFeedback,
   }: HoopLegacyLibraryViewProps = $props();
 
+  let confirmDeleteId = $state<string | null>(null);
+
   const backupLimitLabel = $derived(
     `${String(Math.round(HOOP_LEGACY_UNIVERSE_BUNDLE_MAX_BYTES / (1024 * 1024)))} MB`,
   );
-  const activeSaves = $derived(saves.filter((save) => !save.archived));
-  const archivedSaves = $derived(saves.filter((save) => save.archived));
+  const availableSaves = $derived(
+    saves.filter((save): save is HoopLegacyLibraryAvailableSaveView => save.kind === 'available'),
+  );
+  const unavailableSaves = $derived(
+    saves.filter(
+      (save): save is HoopLegacyLibraryUnavailableSaveView => save.kind === 'unavailable',
+    ),
+  );
+  const activeSaves = $derived(availableSaves.filter((save) => !save.archived));
+  const archivedSaves = $derived(availableSaves.filter((save) => save.archived));
 
   function run(action: HoopLegacyLibraryAction | undefined): void {
     if (action !== undefined) void action();
@@ -131,7 +143,11 @@
         </div>
 
         {#if activeSaves.length === 0}
-          <p class="hl-shelf-empty">Every save is archived. Resume one below to keep playing.</p>
+          <p class="hl-shelf-empty">
+            {availableSaves.length === 0
+              ? 'No playable saves yet. Start a new universe to begin.'
+              : 'Every save is archived. Resume one below to keep playing.'}
+          </p>
         {:else}
           <ul class="hl-save-list">
             {#each activeSaves as save (save.id)}
@@ -150,6 +166,25 @@
           <ul class="hl-save-list">
             {#each archivedSaves as save (save.id)}
               {@render saveRow(save)}
+            {/each}
+          </ul>
+        </section>
+      {/if}
+
+      {#if unavailableSaves.length > 0}
+        <section class="hl-shelf hl-shelf-unavailable" aria-labelledby="hl-unavailable-title">
+          <div class="hl-shelf-head">
+            <h2 id="hl-unavailable-title">Earlier saves</h2>
+            <span class="hl-shelf-count">New career required</span>
+          </div>
+          <p class="hl-shelf-note">
+            V1.5 needs a new career. These saves were made in an earlier format, so they cannot be
+            opened or restored here. They stay on this device, unchanged, until you delete them.
+            Start a new universe to keep playing.
+          </p>
+          <ul class="hl-save-list">
+            {#each unavailableSaves as save (save.id)}
+              {@render unavailableRow(save)}
             {/each}
           </ul>
         </section>
@@ -186,7 +221,7 @@
   </PageShell>
 </div>
 
-{#snippet saveRow(save: HoopLegacyLibrarySaveView)}
+{#snippet saveRow(save: HoopLegacyLibraryAvailableSaveView)}
   <li class="hl-save" data-current={save.current} data-archived={save.archived}>
     <div class="hl-save-stamp" aria-hidden="true">
       <span class="hl-save-season">{save.seasonLabel}</span>
@@ -233,6 +268,60 @@
   </li>
 {/snippet}
 
+{#snippet unavailableRow(save: HoopLegacyLibraryUnavailableSaveView)}
+  <li class="hl-save hl-save-unavailable" data-unavailable="true">
+    <div class="hl-save-stamp" aria-hidden="true">
+      <span class="hl-save-season">Earlier format</span>
+      <span class="hl-save-era">Not playable</span>
+    </div>
+
+    <div class="hl-save-body">
+      <div class="hl-save-title-row">
+        <h3 class="hl-save-name">{save.label}</h3>
+        <Badge>New career required</Badge>
+      </div>
+      <p class="hl-save-meta">
+        This save cannot be opened, archived, or exported in this version. Create a new universe to
+        play; this save remains untouched until you delete it.
+      </p>
+      {#if confirmDeleteId === save.id}
+        <Alert class="hl-save-confirm" tone="warning" title={`Delete “${save.label}”?`}>
+          This permanently removes “{save.label}” from this device. Your other saves are not
+          affected.
+          {#snippet actions()}
+            <Button tone="secondary" size="sm" onclick={() => (confirmDeleteId = null)}>
+              Keep save
+            </Button>
+            <Button
+              tone="danger"
+              size="sm"
+              disabled={busy}
+              onclick={() => {
+                confirmDeleteId = null;
+                onDeleteUnavailable(save.id);
+              }}>Delete save</Button
+            >
+          {/snippet}
+        </Alert>
+      {/if}
+    </div>
+
+    <div class="hl-save-actions">
+      <Button
+        tone="danger"
+        size="sm"
+        disabled={busy}
+        aria-label={`Delete ${save.label}`}
+        onclick={() => {
+          confirmDeleteId = save.id;
+        }}
+      >
+        Delete
+      </Button>
+    </div>
+  </li>
+{/snippet}
+
 <style>
   .hl-library-world {
     padding-bottom: 2.5rem;
@@ -268,8 +357,23 @@
     margin-top: 1.75rem;
   }
 
-  .hl-shelf-archived {
+  .hl-shelf-archived,
+  .hl-shelf-unavailable {
     margin-top: 2rem;
+  }
+
+  .hl-shelf-unavailable {
+    padding-top: 0.25rem;
+    border-top: 1px solid color-mix(in srgb, var(--hl-negative) 35%, transparent);
+  }
+
+  .hl-shelf-note {
+    max-width: 72ch;
+    margin: 0;
+    padding: 0.95rem 0 0.25rem;
+    color: var(--hl-muted);
+    font-size: 0.78rem;
+    line-height: 1.55;
   }
 
   .hl-shelf-head {
@@ -335,6 +439,18 @@
 
   .hl-save[data-archived='true'] .hl-save-name {
     color: var(--hl-muted);
+  }
+
+  .hl-save[data-unavailable='true'] {
+    align-items: start;
+  }
+
+  .hl-save-unavailable .hl-save-season {
+    color: var(--hl-muted);
+  }
+
+  :global(.hl-save-confirm) {
+    margin-top: 0.6rem;
   }
 
   .hl-save-stamp {

@@ -7,7 +7,8 @@
  */
 export type HoopLegacyLibraryAction = () => void | Promise<void>;
 
-export interface HoopLegacyLibrarySaveView {
+export interface HoopLegacyLibraryAvailableSaveView {
+  readonly kind: 'available';
   readonly id: string;
   readonly name: string;
   readonly eraLabel: string;
@@ -18,6 +19,16 @@ export interface HoopLegacyLibrarySaveView {
   readonly archived: boolean;
   readonly current: boolean;
 }
+
+/** An incompatible save keeps its key and a label, but has no playable actions. */
+export interface HoopLegacyLibraryUnavailableSaveView {
+  readonly kind: 'unavailable';
+  readonly id: string;
+  readonly label: string;
+}
+
+export type HoopLegacyLibrarySaveView =
+  HoopLegacyLibraryAvailableSaveView | HoopLegacyLibraryUnavailableSaveView;
 
 export interface HoopLegacyLibraryFeedbackView {
   readonly tone: 'positive' | 'danger' | 'info';
@@ -46,6 +57,7 @@ export interface HoopLegacyLibraryViewProps {
   readonly onResume: (universeId: string) => void;
   readonly onExport: (universeId: string) => void;
   readonly onImport: (file: HoopLegacyBackupFile) => void;
+  readonly onDeleteUnavailable: (universeId: string) => void;
   readonly onRetry: HoopLegacyLibraryAction;
   readonly onDismissFeedback: () => void;
 }

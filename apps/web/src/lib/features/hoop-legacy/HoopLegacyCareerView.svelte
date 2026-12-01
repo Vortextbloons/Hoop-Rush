@@ -31,6 +31,7 @@
     HoopLegacyDecisionView,
     HoopLegacyFixtureView,
     HoopLegacySeasonGameMarkerView,
+    HoopLegacySeasonStatLineView,
     HoopLegacySeasonView,
     HoopLegacyTeamView,
     HoopLegacyViewAction,
@@ -192,6 +193,68 @@
         {/if}
       </dl>
     </div>
+  </Panel>
+{/snippet}
+
+{#snippet statLineRow(
+  label: string,
+  stats: {
+    readonly gamesPlayed: string;
+    readonly minutesPerGame: string;
+    readonly pointsPerGame: string;
+    readonly reboundsPerGame: string;
+    readonly assistsPerGame: string;
+  },
+)}
+  <tr>
+    <th scope="row">{label}</th>
+    <td>{stats.gamesPlayed}</td>
+    <td>{stats.minutesPerGame}</td>
+    <td>{stats.pointsPerGame}</td>
+    <td>{stats.reboundsPerGame}</td>
+    <td>{stats.assistsPerGame}</td>
+  </tr>
+{/snippet}
+
+{#snippet statLinePanel(statLine: HoopLegacySeasonStatLineView)}
+  <Panel as="section" padding="md" class="hl-stat-line" aria-label="Current-season stat line">
+    <div class="hl-rail-head">
+      <p class="hl-kicker">This season</p>
+      <Badge tone={statLine.hasPlayoffs ? 'accent' : 'neutral'}>
+        {statLine.hasPlayoffs ? 'Regular season and playoffs' : 'Regular season'}
+      </Badge>
+    </div>
+    <div class="hl-stat-line-scroll">
+      <table class="hl-stat-line-table">
+        <caption class="sr-only">Your committed current-season averages</caption>
+        <thead>
+          <tr>
+            <th scope="col"><span class="sr-only">Split</span></th>
+            <th scope="col">GP</th>
+            <th scope="col">MIN</th>
+            <th scope="col">PTS</th>
+            <th scope="col">REB</th>
+            <th scope="col">AST</th>
+          </tr>
+        </thead>
+        <tbody>
+          {@render statLineRow('Regular', statLine)}
+          {#if statLine.hasPlayoffs}
+            {@render statLineRow('Playoffs', {
+              gamesPlayed: statLine.playoffGamesPlayed,
+              minutesPerGame: statLine.playoffMinutesPerGame,
+              pointsPerGame: statLine.playoffPointsPerGame,
+              reboundsPerGame: statLine.playoffReboundsPerGame,
+              assistsPerGame: statLine.playoffAssistsPerGame,
+            })}
+          {/if}
+        </tbody>
+      </table>
+    </div>
+    <p class="hl-stat-line-note">
+      Per-game averages from your committed game results. Watching a game, simulating a batch, or
+      reloading the save shows the same totals.
+    </p>
   </Panel>
 {/snippet}
 
@@ -415,6 +478,10 @@
         </div>
       </dl>
     </Panel>
+
+    {#if view.statLine !== null}
+      {@render statLinePanel(view.statLine)}
+    {/if}
 
     <Panel as="section" padding="md" class="hl-universe" aria-label="Universe identity">
       <p class="hl-kicker">Universe</p>
@@ -1234,6 +1301,75 @@
 
   :global(.hl-universe) {
     background: color-mix(in srgb, var(--hl-panel) 88%, var(--hl-navy));
+  }
+
+  :global(.hl-stat-line) {
+    border-color: #2b4560;
+    background: color-mix(in srgb, var(--hl-panel) 92%, var(--hl-navy));
+  }
+
+  .hl-stat-line-scroll {
+    margin-top: 0.6rem;
+    overflow-x: auto;
+  }
+
+  .hl-stat-line-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+
+  .hl-stat-line-table th,
+  .hl-stat-line-table td {
+    padding: 0.3rem 0.25rem;
+    text-align: right;
+  }
+
+  .hl-stat-line-table thead th {
+    border-bottom: 1px solid var(--hl-line);
+    color: var(--hl-muted);
+    font-size: 0.58rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+  }
+
+  .hl-stat-line-table tbody th {
+    color: var(--hl-muted);
+    font-family: var(--font-sans);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-align: left;
+    text-transform: uppercase;
+  }
+
+  .hl-stat-line-table tbody tr + tr {
+    border-top: 1px solid color-mix(in srgb, var(--hl-line) 70%, transparent);
+  }
+
+  .hl-stat-line-table thead th:not(:first-child),
+  .hl-stat-line-table td {
+    min-width: 2.35rem;
+  }
+
+  .hl-stat-line-table tbody td {
+    color: var(--hl-paper);
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+
+  .hl-stat-line-table tbody td:first-of-type {
+    color: var(--hl-gold);
+  }
+
+  .hl-stat-line-note {
+    margin: 0.5rem 0 0;
+    color: var(--hl-muted);
+    font-size: 0.66rem;
+    line-height: 1.45;
   }
 
   .hl-universe-name {

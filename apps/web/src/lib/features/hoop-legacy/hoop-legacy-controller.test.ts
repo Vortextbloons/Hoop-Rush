@@ -241,6 +241,67 @@ test('drafts a rookie, reaches a decision, resolves it, and reloads the durable 
   }
 }, 60_000);
 
+test('keeps the career-home stat line equal and durable across a watched game, a batch, and reload', async () => {
+  installTestEnvironment();
+  const db = new HoopRushDatabase(testDatabaseName('hoop-legacy-stat-line'));
+  await db.open();
+  try {
+    const repository = createHoopLegacyUniverseRepository(db);
+    const { controller } = createController(repository);
+    const initial = await reachCareer(controller);
+    // Before any committed game the line is present and empty.
+    expect(initial.season.statLine).not.toBeNull();
+    expect(initial.season.statLine?.gamesPlayed).toBe('0');
+
+    await controller.simulateCareer();
+    const decision = requireCareer(controller.view).season.decision;
+    if (decision === null) throw new Error('Expected a pending decision');
+    controller.selectApproach('scoring-load');
+    await controller.watchDecision();
+    const afterWatch = requireCareer(controller.view).season.statLine;
+    if (afterWatch === null) throw new Error('Expected a stat line after the watched game');
+    expect(Number(afterWatch.gamesPlayed)).toBe(1);
+
+    // The line equals the committed box for the controlled athlete.
+    const universe = await repository.open(UNIVERSE_ID);
+    if (universe === null) throw new Error('Expected the saved universe');
+    const playerId = universe.career?.controlledPlayerId;
+    if (playerId === undefined) throw new Error('Expected a controlled player');
+    const committed = await repository.listGameFactsForFranchise(
+      UNIVERSE_ID,
+      universe.career?.placement?.franchiseId ?? '',
+    );
+    const summed = committed.reduce((total, facts) => {
+      const lines = [...facts.playerStats.home, ...facts.playerStats.away];
+      return total + (lines.find((line) => line.playerId === playerId)?.points ?? 0);
+    }, 0);
+    expect(Number(afterWatch.pointsPerGame)).toBeCloseTo(summed, 1);
+
+    // A fast batch must extend the same line, not duplicate it.
+    await controller.simulateCareer();
+    const afterBatch = requireCareer(controller.view).season.statLine;
+    if (afterBatch === null) throw new Error('Expected a stat line after the batch');
+    expect(Number(afterBatch.gamesPlayed)).toBeGreaterThanOrEqual(Number(afterWatch.gamesPlayed));
+    expect(Number(afterBatch.pointsPerGame)).toBeGreaterThan(0);
+
+    // A cold reload shows the same totals.
+    const reloaded = createController(repository).controller;
+    await reloaded.load();
+    const restored = requireCareer(reloaded.view).season.statLine;
+    if (restored === null) throw new Error('Expected a reloaded stat line');
+    expect(restored.gamesPlayed).toBe(afterBatch.gamesPlayed);
+    expect(restored.pointsPerGame).toBe(afterBatch.pointsPerGame);
+    expect(restored.minutesPerGame).toBe(afterBatch.minutesPerGame);
+    expect(restored.reboundsPerGame).toBe(afterBatch.reboundsPerGame);
+    expect(restored.assistsPerGame).toBe(afterBatch.assistsPerGame);
+    reloaded.dispose();
+    controller.dispose();
+  } finally {
+    await db.delete();
+    db.close();
+  }
+}, 120_000);
+
 test('watches the pending decision and commits the same facts as fast simulation', async () => {
   installTestEnvironment();
   const db = new HoopRushDatabase(testDatabaseName('hoop-legacy-watch'));

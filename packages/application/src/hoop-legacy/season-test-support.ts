@@ -160,6 +160,25 @@ export class MemoryHoopLegacySeasonRepository implements HoopLegacySeasonReposit
       );
   }
 
+  async listGameFactsForFranchise(
+    universeId: string,
+    franchiseId: string,
+    seasonKey?: string,
+  ): Promise<HoopLegacyGameFacts[]> {
+    if (this.universe?.universeId !== universeId) return [];
+    const season = seasonKey ?? this.universe.seasonKey;
+    return this.universe.fixtures
+      .filter(
+        (fixture) =>
+          fixture.homeFranchiseId === franchiseId || fixture.awayFranchiseId === franchiseId,
+      )
+      .map((fixture) => this.facts.get(fixture.fixtureId))
+      .filter(
+        (facts): facts is HoopLegacyGameFacts => facts !== undefined && facts.seasonKey === season,
+      )
+      .sort((left, right) => left.scheduleOrder - right.scheduleOrder);
+  }
+
   async listPlayoffGames(
     universeId: string,
     seasonKey?: string,

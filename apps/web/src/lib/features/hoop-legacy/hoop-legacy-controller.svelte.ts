@@ -13,6 +13,7 @@ import {
   openHoopLegacyLeagueHistory,
   openHoopLegacySeason,
   openHoopLegacySeasonHistory,
+  openHoopLegacySeasonStatLine,
   openHoopLegacySeasonSummary,
   openHoopLegacyUniverse,
   previewHoopLegacyCareerBuild,
@@ -56,6 +57,7 @@ import {
   type HoopLegacyFreeAgentOffer,
   type HoopLegacyGameFacts,
   type HoopLegacyOriginStoryId,
+  type HoopLegacyPlayerSeasonSummary,
   type HoopLegacyPlayoffGameFacts,
   type HoopLegacyPreDraftChoices,
   type HoopLegacyPregameChoiceReceipt,
@@ -263,6 +265,7 @@ export class HoopLegacyController {
   #careerSnapshot = $state.raw<HoopLegacyCareerSnapshot | null>(null);
   #seasonSnapshot = $state.raw<HoopLegacySeasonSnapshot | null>(null);
   #seasonSummary = $state.raw<HoopLegacySeasonSummary | null>(null);
+  #seasonStatLine = $state.raw<HoopLegacyPlayerSeasonSummary | null>(null);
   #playback = $state.raw<HoopLegacyFixturePlayback | null>(null);
   #gamecastPlayers = $state.raw<Readonly<Record<string, GamecastPlayer>>>({});
   #manifest = $state.raw<HoopRushManifest | null>(null);
@@ -508,6 +511,7 @@ export class HoopLegacyController {
       careerSnapshot,
       season,
       summary: this.#seasonSummary,
+      statLine: this.#seasonStatLine,
       manifest: this.#manifest,
       portraitLibrary: this.#portraitLibrary,
       selectedApproach: this.#selectedApproach,
@@ -1733,27 +1737,29 @@ export class HoopLegacyController {
 
   async #readJourney(snapshot: Awaited<ReturnType<typeof openHoopLegacyUniverse>>) {
     if (snapshot === null) {
-      return { snapshot: null, careerSnapshot: null, season: null, summary: null };
+      return { snapshot: null, careerSnapshot: null, season: null, summary: null, statLine: null };
     }
     const careerSnapshot = await this.#openCareer();
     if (careerSnapshot?.career == null || careerSnapshot.career.status === 'awaiting-signing') {
-      return { snapshot, careerSnapshot, season: null, summary: null };
+      return { snapshot, careerSnapshot, season: null, summary: null, statLine: null };
     }
     const season = await openHoopLegacySeason(
       { universeId: this.#universeId },
       this.#seasonDependencies(),
     );
     if (this.#isDisposed()) {
-      return { snapshot, careerSnapshot, season: null, summary: null };
+      return { snapshot, careerSnapshot, season: null, summary: null, statLine: null };
     }
-    const summary =
+    const [summary, statLine] = await Promise.all([
       season === null || season.summaryId === null
-        ? null
-        : await openHoopLegacySeasonSummary(
+        ? Promise.resolve(null)
+        : openHoopLegacySeasonSummary(
             { universeId: this.#universeId, seasonKey: season.universe.seasonKey },
             this.#seasonDependencies(),
-          );
-    return { snapshot, careerSnapshot, season, summary };
+          ),
+      openHoopLegacySeasonStatLine({ universeId: this.#universeId }, this.#seasonDependencies()),
+    ]);
+    return { snapshot, careerSnapshot, season, summary, statLine };
   }
 
   #applyJourney(journey: {
@@ -1761,6 +1767,7 @@ export class HoopLegacyController {
     readonly careerSnapshot: HoopLegacyCareerSnapshot | null;
     readonly season: HoopLegacySeasonSnapshot | null;
     readonly summary: HoopLegacySeasonSummary | null;
+    readonly statLine: HoopLegacyPlayerSeasonSummary | null;
   }): void {
     const universe = journey.snapshot?.universe ?? null;
     if (universe !== null && journey.careerSnapshot?.career == null) {
@@ -1770,6 +1777,7 @@ export class HoopLegacyController {
     this.#careerSnapshot = journey.careerSnapshot;
     this.#seasonSnapshot = journey.season;
     this.#seasonSummary = journey.summary;
+    this.#seasonStatLine = journey.statLine;
     this.#playback = null;
     this.#selectedApproach = null;
     this.#lastChoice = null;
@@ -1793,11 +1801,13 @@ export class HoopLegacyController {
       careerSnapshot: null,
       season: null,
       summary: null,
+      statLine: null,
     });
     this.#snapshot = null;
     this.#careerSnapshot = null;
     this.#seasonSnapshot = null;
     this.#seasonSummary = null;
+    this.#seasonStatLine = null;
     this.#gamecastPlayers = {};
     this.#clearCareerHistory();
     this.#resetOffseasonChoices();

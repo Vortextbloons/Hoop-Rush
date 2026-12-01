@@ -1,7 +1,9 @@
 import {
   HOOP_LEGACY_SEASON_FIXTURE_COUNT,
   HOOP_LEGACY_UNIVERSE_NAME_MAX_LENGTH,
+  isHoopLegacyUnavailableUniverseLibraryEntry,
   type HoopLegacyUniverseLibraryEntry,
+  type HoopLegacyUniverseLibraryItem,
 } from '@hoop-rush/data-contracts';
 import { errorMessageOf } from '#lib/errors.js';
 import { hoopLegacyEraLabel } from './hoop-legacy-presenter.js';
@@ -43,6 +45,7 @@ export function hoopLegacyLibrarySaveOf(
   const eraLabel =
     entry.startingEraId === null ? 'Custom league' : hoopLegacyEraLabel(entry.startingEraId);
   return {
+    kind: 'available',
     id: entry.universeId,
     name: entry.name,
     eraLabel,
@@ -60,18 +63,32 @@ export function hoopLegacyLibrarySaveOf(
 
 /** Archived saves sit after the active shelf; newest activity leads each group. */
 export function hoopLegacyLibrarySavesOf(
-  entries: readonly HoopLegacyUniverseLibraryEntry[],
+  items: readonly HoopLegacyUniverseLibraryItem[],
   currentUniverseId: string | null,
 ): HoopLegacyLibrarySaveView[] {
-  return [...entries]
-    .sort(
-      (left, right) =>
-        Number(left.archived) - Number(right.archived) ||
-        right.updatedAtIso.localeCompare(left.updatedAtIso) ||
-        left.name.localeCompare(right.name) ||
-        left.universeId.localeCompare(right.universeId),
-    )
-    .map((entry) => hoopLegacyLibrarySaveOf(entry, currentUniverseId));
+  const available = items.filter(
+    (item): item is HoopLegacyUniverseLibraryEntry =>
+      !isHoopLegacyUnavailableUniverseLibraryEntry(item),
+  );
+  const unavailable = items.filter(isHoopLegacyUnavailableUniverseLibraryEntry);
+  return [
+    ...[...available]
+      .sort(
+        (left, right) =>
+          Number(left.archived) - Number(right.archived) ||
+          right.updatedAtIso.localeCompare(left.updatedAtIso) ||
+          left.name.localeCompare(right.name) ||
+          left.universeId.localeCompare(right.universeId),
+      )
+      .map((entry) => hoopLegacyLibrarySaveOf(entry, currentUniverseId)),
+    ...unavailable
+      .sort((left, right) => left.universeId.localeCompare(right.universeId))
+      .map((item) => ({
+        kind: 'unavailable' as const,
+        id: item.universeId,
+        label: item.label,
+      })),
+  ];
 }
 
 /**
@@ -80,14 +97,21 @@ export function hoopLegacyLibrarySavesOf(
  * singleton journey; everything else lands on the shelf.
  */
 export function hoopLegacyInitialUniverseId(
-  entries: readonly HoopLegacyUniverseLibraryEntry[],
+  items: readonly HoopLegacyUniverseLibraryItem[],
   storedUniverseId: string | null,
 ): string | null {
-  if (storedUniverseId !== null && entries.some((entry) => entry.universeId === storedUniverseId)) {
+  const available = items.filter(
+    (item): item is HoopLegacyUniverseLibraryEntry =>
+      !isHoopLegacyUnavailableUniverseLibraryEntry(item),
+  );
+  if (
+    storedUniverseId !== null &&
+    available.some((entry) => entry.universeId === storedUniverseId)
+  ) {
     return storedUniverseId;
   }
-  if (entries.length !== 1) return null;
-  const only = entries[0];
+  if (available.length !== 1) return null;
+  const only = available[0];
   if (only === undefined || only.archived) return null;
   return only.universeId;
 }

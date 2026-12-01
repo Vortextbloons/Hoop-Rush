@@ -13,7 +13,10 @@ import {
 import {
   HOOP_LEGACY_UNIVERSE_BUNDLE_MAX_BYTES,
   idSchema,
+  isHoopLegacyUnavailableUniverseLibraryEntry,
+  type HoopLegacyUnavailableUniverseLibraryEntry,
   type HoopLegacyUniverseLibraryEntry,
+  type HoopLegacyUniverseLibraryItem,
 } from '@hoop-rush/data-contracts';
 import { randomHex } from '#lib/ids.js';
 import { getPersistence } from '#lib/persistence.js';
@@ -42,6 +45,7 @@ export const HOOP_LEGACY_SELECTION_STORAGE_KEY = 'hoop-rush:hoop-legacy:selected
 
 export type HoopLegacyLibraryUniverseRepository = HoopLegacySeasonRepositoryPort & {
   delete(universeId: string): Promise<void>;
+  deleteUnavailable(universeId: string): Promise<boolean>;
 };
 
 export interface HoopLegacySelectionStore {
@@ -120,7 +124,7 @@ function byteSizeLabel(bytes: number): string {
  * returns to the same durable save rather than the first row in the list.
  */
 export class HoopLegacyLibraryController {
-  #entries = $state.raw<readonly HoopLegacyUniverseLibraryEntry[]>([]);
+  #entries = $state.raw<readonly HoopLegacyUniverseLibraryItem[]>([]);
   #loading = $state(false);
   #loaded = $state(false);
   #busy = $state(false);
@@ -183,6 +187,9 @@ export class HoopLegacyLibraryController {
       onImport: (file) => {
         void this.importBackup(file);
       },
+      onDeleteUnavailable: (universeId) => {
+        void this.deleteUnavailable(universeId);
+      },
       onRetry: () => this.load(),
       onDismissFeedback: () => {
         this.#feedback = null;
@@ -224,7 +231,13 @@ export class HoopLegacyLibraryController {
       const stored = this.#selection.read();
       const initial = hoopLegacyInitialUniverseId(entries, stored);
       if (initial === null) {
-        if (stored !== null && !entries.some((entry) => entry.universeId === stored)) {
+        if (
+          stored !== null &&
+          !entries.some(
+            (entry) =>
+              !isHoopLegacyUnavailableUniverseLibraryEntry(entry) && entry.universeId === stored,
+          )
+        ) {
           this.#selection.clear();
         }
         this.#loaded = true;
@@ -253,11 +266,22 @@ export class HoopLegacyLibraryController {
     if (this.#busy || this.#isDisposed()) return;
     const entry = this.#entryOf(universeId);
     if (entry === null) {
-      this.#feedback = {
-        tone: 'danger',
-        title: 'That save is no longer on this device',
-        message: 'Choose another save or start a new universe.',
-      };
+      const unavailable = this.#entries.some(
+        (item) =>
+          isHoopLegacyUnavailableUniverseLibraryEntry(item) && item.universeId === universeId,
+      );
+      this.#feedback = unavailable
+        ? {
+            tone: 'danger',
+            title: 'That save needs a new career',
+            message:
+              'It was created with an earlier save format. V1.5 needs a new career; this save stays on this device until you delete it.',
+          }
+        : {
+            tone: 'danger',
+            title: 'That save is no longer on this device',
+            message: 'Choose another save or start a new universe.',
+          };
       return;
     }
     await this.#withBusy(`Opening ${entry.name}`, async () => {
@@ -299,6 +323,39 @@ export class HoopLegacyLibraryController {
         message: archived
           ? `“${updated.name}” moved off the active shelf. It stays on this device.`
           : `“${updated.name}” is back on the active shelf.`,
+      };
+    });
+  }
+
+  /** Deletes only the incompatible save the player confirmed, never anything else. */
+  async deleteUnavailable(universeId: string): Promise<void> {
+    if (this.#busy || this.#isDisposed()) return;
+    const entry = this.#entries.find(
+      (item): item is HoopLegacyUnavailableUniverseLibraryEntry =>
+        isHoopLegacyUnavailableUniverseLibraryEntry(item) && item.universeId === universeId,
+    );
+    if (entry === undefined) return;
+    await this.#withBusy('Deleting unavailable save', async () => {
+      const deleted = await this.#universeRepositoryOf().deleteUnavailable(universeId);
+      if (!deleted) {
+        this.#entries = await this.#list();
+        this.#feedback = {
+          tone: 'danger',
+          title: 'Save not deleted',
+          message:
+            'This save changed or was removed elsewhere, so nothing was deleted. The library has been refreshed.',
+        };
+        return;
+      }
+      this.#entries = this.#entries.filter((item) => item.universeId !== universeId);
+      if (this.#selectedUniverseId === universeId) {
+        this.#selectedUniverseId = null;
+        this.#selection.clear();
+      }
+      this.#feedback = {
+        tone: 'positive',
+        title: 'Save deleted',
+        message: `“${entry.label}” was removed from this device. Your other saves are unchanged.`,
       };
     });
   }
@@ -422,7 +479,12 @@ export class HoopLegacyLibraryController {
     const baseName = `${hoopLegacyCareerModeLabel(setup.mode)} ${hoopLegacyEraLabel(creationInput.profile.eraId)}`;
     const name = hoopLegacyUniqueUniverseName(
       baseName,
-      this.#entries.map((entry) => entry.name),
+      this.#entries
+        .filter(
+          (item): item is HoopLegacyUniverseLibraryEntry =>
+            !isHoopLegacyUnavailableUniverseLibraryEntry(item),
+        )
+        .map((entry) => entry.name),
     );
     try {
       const creation = await createHoopLegacyUniverseInLibrary(
@@ -442,7 +504,11 @@ export class HoopLegacyLibraryController {
        * failed, the save is still readable and listed under its derived name.
        */
       const listed = await this.#list().catch(() => null);
-      const found = listed?.find((entry) => entry.universeId === universeId) ?? null;
+      const found =
+        listed?.find(
+          (entry): entry is HoopLegacyUniverseLibraryEntry =>
+            !isHoopLegacyUnavailableUniverseLibraryEntry(entry) && entry.universeId === universeId,
+        ) ?? null;
       const snapshot =
         found === null
           ? null
@@ -495,10 +561,11 @@ export class HoopLegacyLibraryController {
 
   #entryOf(universeId: string | null): HoopLegacyUniverseLibraryEntry | null {
     if (universeId === null) return null;
-    return this.#entries.find((entry) => entry.universeId === universeId) ?? null;
+    const entry = this.#entries.find((item) => item.universeId === universeId);
+    return entry === undefined || isHoopLegacyUnavailableUniverseLibraryEntry(entry) ? null : entry;
   }
 
-  #list(): Promise<HoopLegacyUniverseLibraryEntry[]> {
+  #list(): Promise<HoopLegacyUniverseLibraryItem[]> {
     return listHoopLegacyUniverses({}, this.#libraryDependencies());
   }
 

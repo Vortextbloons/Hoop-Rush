@@ -92,14 +92,27 @@ export const hoopLegacyUniverseLibraryEntrySchema = z
 export type HoopLegacyUniverseLibraryEntry = z.infer<typeof hoopLegacyUniverseLibraryEntrySchema>;
 
 /**
- * A stored universe whose save envelope names a different version. The
- * original records stay untouched until the player deletes that save, so the
- * library only carries its stable key and nothing read from the old payload.
+ * Saves written by the shipped V1 career use save envelopes 1–3. Only the
+ * universe record's own envelope decides whether a save is an earlier V1 save;
+ * a current envelope with an older child row is mixed damage, and an unknown
+ * newer envelope is not an earlier save either.
+ */
+export function isHoopLegacyEarlierSaveSchemaVersion(version: number): boolean {
+  return Number.isInteger(version) && version >= 1 && version < HOOP_LEGACY_SAVE_SCHEMA_VERSION;
+}
+
+/**
+ * A stored universe whose save envelope is an earlier V1 version. The original
+ * records stay untouched until the player deletes that save, so the library
+ * carries its stable key, a display label, and nothing read from the old
+ * gameplay payload. The label comes from the separate library metadata name
+ * when that narrow field validates, otherwise it falls back to the saved id.
  */
 export const hoopLegacyUnavailableUniverseLibraryEntrySchema = z
   .object({
     universeId: idSchema,
     unavailable: z.literal(true),
+    label: z.string().min(1).max(HOOP_LEGACY_UNIVERSE_NAME_MAX_LENGTH),
   })
   .strict();
 export type HoopLegacyUnavailableUniverseLibraryEntry = z.infer<

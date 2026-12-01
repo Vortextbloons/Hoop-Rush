@@ -10,6 +10,7 @@ import {
   hoopLegacySeasonCheckpointSchema,
   hoopLegacyUniverseBundleSchema,
   hoopLegacyUniverseLibraryMetadataSchema,
+  idSchema,
   type HoopLegacyUniverseBundle,
 } from '@hoop-rush/data-contracts';
 import { restoreIndexedDb, testDatabaseName } from '../testing/repo-test-support.ts';
@@ -403,22 +404,175 @@ test('rejects unsupported and malformed bundle documents before writing', async 
   }
 });
 
-test('listing rejects an old save record without deleting or rewriting it', async () => {
-  const { db, library } = await openRepositories('legacy-library-unsupported');
+test('lists each earlier V1 save with its own name or saved-id fallback', async () => {
+  const { db, library, universe } = await openRepositories('legacy-library-unavailable-labels');
   try {
-    const unsupported = {
+    await universe.create(makeLibraryUniverse({ universeId: 'legacy-current-universe' }));
+    const oldRows = {
+      'legacy-old-a': {
+        saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION - 2,
+        universeId: 'legacy-old-a',
+        universe: {},
+      },
+      'legacy-old-b': {
+        saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION - 1,
+        universeId: 'legacy-old-b',
+        universe: {},
+      },
+      'legacy-old-c': {
+        saveSchemaVersion: 1,
+        universeId: 'legacy-old-c',
+        universe: {},
+      },
+    } as const;
+    for (const row of Object.values(oldRows)) {
+      await db.table('hoopLegacyUniverses').put(row);
+    }
+    await db.table('hoopLegacyUniverseLibrary').put({
+      saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION - 3,
+      universeId: 'legacy-old-a',
+      name: 'Old Career A',
+      archived: false,
+      updatedAtIso: '2026-11-28T10:00:00.000Z',
+    });
+    await db.table('hoopLegacyUniverseLibrary').put({
       saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION - 1,
-      universeId: 'legacy-old-universe',
-      universe: {},
+      universeId: 'legacy-old-b',
+      name: 42,
+      archived: false,
+      updatedAtIso: '2026-11-28T11:00:00.000Z',
+    });
+
+    const listed = await library.list();
+    expect(listed.filter((item) => !('unavailable' in item))).toHaveLength(1);
+    expect(listed.filter((item) => 'unavailable' in item)).toEqual([
+      { universeId: idSchema.parse('legacy-old-a'), unavailable: true, label: 'Old Career A' },
+      { universeId: idSchema.parse('legacy-old-b'), unavailable: true, label: 'legacy-old-b' },
+      { universeId: idSchema.parse('legacy-old-c'), unavailable: true, label: 'legacy-old-c' },
+    ]);
+    for (const [universeId, row] of Object.entries(oldRows)) {
+      expect(await db.table('hoopLegacyUniverses').get(universeId)).toEqual(row);
+    }
+    expect(await db.table('hoopLegacyUniverseLibrary').get('legacy-old-a')).toMatchObject({
+      name: 'Old Career A',
+    });
+  } finally {
+    db.close();
+  }
+});
+
+test('a current universe with an older child row is damage, not an earlier V1 save', async () => {
+  const { db, library, universe } = await openRepositories('legacy-library-mixed-version');
+  try {
+    const current = makeLibraryUniverse({ universeId: 'legacy-mixed-universe' });
+    const universeRow = {
+      saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION,
+      universeId: current.universeId,
+      universe: current,
     };
-    await db.table('hoopLegacyUniverses').put(unsupported);
+    const seasonRow = {
+      saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION - 1,
+      universeId: current.universeId,
+      checkpoint: {},
+    };
+    await db.table('hoopLegacyUniverses').put(universeRow);
+    await db.table('hoopLegacySeasons').put(seasonRow);
+
     await expect(library.list()).rejects.toMatchObject({
       name: 'SaveLoadError',
       kind: 'unsupported',
     });
-    expect(await db.table('hoopLegacyUniverses').get('legacy-old-universe')).toEqual(unsupported);
+    expect(await universe.deleteUnavailable(current.universeId)).toBe(false);
+    expect(await db.table('hoopLegacyUniverses').get(current.universeId)).toEqual(universeRow);
+    expect(await db.table('hoopLegacySeasons').get(current.universeId)).toEqual(seasonRow);
   } finally {
     db.close();
+  }
+});
+
+test('a newer save envelope is not eligible for earlier-save deletion', async () => {
+  const { db, universe } = await openRepositories('legacy-library-future-version');
+  try {
+    const future = {
+      saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION + 1,
+      universeId: 'legacy-future-universe',
+      universe: {},
+    };
+    await db.table('hoopLegacyUniverses').put(future);
+    expect(await universe.deleteUnavailable('legacy-future-universe')).toBe(false);
+    expect(await db.table('hoopLegacyUniverses').get('legacy-future-universe')).toEqual(future);
+  } finally {
+    db.close();
+  }
+});
+
+test('a stale earlier-save delete keeps a save another tab made playable', async () => {
+  const name = testDatabaseName('legacy-library-stale-delete');
+  const firstTab = new HoopRushDatabase(name);
+  const secondTab = new HoopRushDatabase(name);
+  await firstTab.open();
+  await secondTab.open();
+  try {
+    await firstTab.table('hoopLegacyUniverses').put({
+      saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION - 2,
+      universeId: 'legacy-replaced',
+      universe: {},
+    });
+    await firstTab.table('hoopLegacyUniverseLibrary').put({
+      saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION - 2,
+      universeId: 'legacy-replaced',
+      name: 'Old Career',
+      archived: false,
+      updatedAtIso: '2026-11-28T10:00:00.000Z',
+    });
+    const firstLibrary = createHoopLegacyLibraryRepository(firstTab);
+    const firstUniverse = createHoopLegacyUniverseRepository(firstTab);
+    expect(await firstLibrary.list()).toEqual([
+      { universeId: idSchema.parse('legacy-replaced'), unavailable: true, label: 'Old Career' },
+    ]);
+
+    const secondUniverse = createHoopLegacyUniverseRepository(secondTab);
+    const secondLibrary = createHoopLegacyLibraryRepository(secondTab);
+    await secondUniverse.delete('legacy-replaced');
+    const fixture = makeLibraryBundle('legacy-replaced');
+    expect(
+      await secondLibrary.importBundle(fixture.bundle, '2026-11-28T16:30:00.000Z'),
+    ).toMatchObject({ status: 'imported' });
+
+    expect(await firstUniverse.deleteUnavailable('legacy-replaced')).toBe(false);
+    expect(await secondTab.table('hoopLegacyUniverses').get('legacy-replaced')).toBeDefined();
+    expect(await secondTab.table('hoopLegacySeasons').get('legacy-replaced')).toBeDefined();
+    expect(await secondTab.table('hoopLegacyUniverseLibrary').get('legacy-replaced')).toMatchObject(
+      { name: 'Test Dynasty' },
+    );
+    expect(
+      await secondTab
+        .table('hoopLegacyDrafts')
+        .where('universeId')
+        .equals('legacy-replaced')
+        .count(),
+    ).toBe(fixture.bundle.drafts.length);
+    expect(
+      await secondTab
+        .table('hoopLegacyGameFacts')
+        .where('universeId')
+        .equals('legacy-replaced')
+        .count(),
+    ).toBe(fixture.bundle.gameFacts.length);
+    expect(
+      await secondTab
+        .table('hoopLegacyCommands')
+        .where('universeId')
+        .equals('legacy-replaced')
+        .count(),
+    ).toBe(fixture.bundle.commands.length);
+    expect((await secondLibrary.list())[0]).toMatchObject({
+      universeId: 'legacy-replaced',
+      name: 'Test Dynasty',
+    });
+  } finally {
+    firstTab.close();
+    secondTab.close();
   }
 });
 

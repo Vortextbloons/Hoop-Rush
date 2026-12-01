@@ -88,76 +88,6 @@ function toEnginePlayoffFact(facts: HoopLegacyPlayoffGameFacts): HoopLegacyPlayo
   };
 }
 
-function controlledPlayerSummaryOf(input: {
-  readonly universe: HoopLegacyUniverse;
-  readonly regularSeasonGames: readonly HoopLegacyGameFacts[];
-  readonly playoffGames: readonly HoopLegacyPlayoffGameFacts[];
-}): HoopLegacyPlayerSeasonSummary | null {
-  const controlled = hoopLegacyControlledPlacement(input.universe);
-  if (controlled === null) return null;
-  const roster = hoopLegacyLiveRosterPlayers(input.universe, controlled.franchiseId);
-  const player = roster.find((candidate) => candidate.playerId === controlled.playerId);
-  if (player === undefined) {
-    throw new Error('hoop legacy: the controlled player is missing from the live roster');
-  }
-  const career = buildHoopLegacyPlayerCareerSummary({
-    playerId: controlled.playerId,
-    regularSeasonGames: input.regularSeasonGames,
-    playoffGames: input.playoffGames.map(toEnginePlayoffFact),
-  });
-  const season = career.seasons.find((entry) => entry.seasonKey === input.universe.seasonKey);
-  return {
-    playerId: controlled.playerId,
-    displayName: player.displayName,
-    franchiseId: franchiseIdSchema.parse(controlled.franchiseId),
-    role: controlled.role,
-    seasonKey: input.universe.seasonKey,
-    regularSeason: totalsOf(season?.regularSeason),
-    playoffs: totalsOf(season?.playoffs),
-    totals: totalsOf(season?.totals),
-    career: {
-      regularSeason: totalsOf(career.regularSeason),
-      playoffs: totalsOf(career.playoffs),
-      totals: totalsOf(career.totals),
-    },
-  };
-}
-
-function controlledPlayerSummaryOf(input: {
-  readonly universe: HoopLegacyUniverse;
-  readonly regularSeasonGames: readonly HoopLegacyGameFacts[];
-  readonly playoffGames: readonly HoopLegacyPlayoffGameFacts[];
-}): HoopLegacyPlayerSeasonSummary | null {
-  const controlled = hoopLegacyControlledPlacement(input.universe);
-  if (controlled === null) return null;
-  const roster = hoopLegacyLiveRosterPlayers(input.universe, controlled.franchiseId);
-  const player = roster.find((candidate) => candidate.playerId === controlled.playerId);
-  if (player === undefined) {
-    throw new Error('hoop legacy: the controlled player is missing from the live roster');
-  }
-  const career = buildHoopLegacyPlayerCareerSummary({
-    playerId: controlled.playerId,
-    regularSeasonGames: input.regularSeasonGames,
-    playoffGames: input.playoffGames.map(toEnginePlayoffFact),
-  });
-  const season = career.seasons.find((entry) => entry.seasonKey === input.universe.seasonKey);
-  return {
-    playerId: controlled.playerId,
-    displayName: player.displayName,
-    franchiseId: franchiseIdSchema.parse(controlled.franchiseId),
-    role: controlled.role,
-    seasonKey: input.universe.seasonKey,
-    regularSeason: totalsOf(season?.regularSeason),
-    playoffs: totalsOf(season?.playoffs),
-    totals: totalsOf(season?.totals),
-    career: {
-      regularSeason: totalsOf(career.regularSeason),
-      playoffs: totalsOf(career.playoffs),
-      totals: totalsOf(career.totals),
-    },
-  };
-}
-
 /**
  * Derives the controlled athlete's current-season stat line from committed
  * boxes. The season summary and the career home share this one calculation, so
@@ -175,7 +105,34 @@ export function buildHoopLegacySeasonStatLine(input: {
   readonly regularSeasonGames: readonly HoopLegacyGameFacts[];
   readonly playoffGames: readonly HoopLegacyPlayoffGameFacts[];
 }): HoopLegacyPlayerSeasonSummary | null {
-  return controlledPlayerSummaryOf(input);
+  const controlled = hoopLegacyControlledPlacement(input.universe);
+  if (controlled === null) return null;
+  const roster = hoopLegacyLiveRosterPlayers(input.universe, controlled.franchiseId);
+  const player = roster.find((candidate) => candidate.playerId === controlled.playerId);
+  if (player === undefined) {
+    throw new Error('hoop legacy: the controlled player is missing from the live roster');
+  }
+  const career = buildHoopLegacyPlayerCareerSummary({
+    playerId: controlled.playerId,
+    regularSeasonGames: input.regularSeasonGames,
+    playoffGames: input.playoffGames.map(toEnginePlayoffFact),
+  });
+  const season = career.seasons.find((entry) => entry.seasonKey === input.universe.seasonKey);
+  return {
+    playerId: controlled.playerId,
+    displayName: player.displayName,
+    franchiseId: franchiseIdSchema.parse(controlled.franchiseId),
+    role: controlled.role,
+    seasonKey: input.universe.seasonKey,
+    regularSeason: totalsOf(season?.regularSeason),
+    playoffs: totalsOf(season?.playoffs),
+    totals: totalsOf(season?.totals),
+    career: {
+      regularSeason: totalsOf(career.regularSeason),
+      playoffs: totalsOf(career.playoffs),
+      totals: totalsOf(career.totals),
+    },
+  };
 }
 
 /**
@@ -241,7 +198,7 @@ export function buildHoopLegacySeasonSummary(input: {
       standings: input.postseason.standings,
       championTeamId: championFranchiseId,
     }),
-    controlledPlayer: controlledPlayerSummaryOf({
+    controlledPlayer: buildHoopLegacySeasonStatLine({
       universe: input.universe,
       regularSeasonGames: input.regularSeasonGames,
       playoffGames: input.playoffGames,

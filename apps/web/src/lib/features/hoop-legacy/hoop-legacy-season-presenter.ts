@@ -3,6 +3,7 @@ import {
   type HoopLegacyAppliedApproach,
   type HoopLegacyApproachChoice,
   type HoopLegacyCareerRole,
+  type HoopLegacyPlayerSeasonSummary,
   type HoopLegacyPlayerTotals,
   type HoopLegacyPregameDecision,
   type HoopLegacySeasonSummary,
@@ -36,6 +37,7 @@ import type {
   HoopLegacyPlayerRecapView,
   HoopLegacySeasonGameMarkerView,
   HoopLegacySeasonProgressView,
+  HoopLegacySeasonStatLineView,
   HoopLegacySeasonSummaryView,
   HoopLegacySeasonView,
   HoopLegacySplitStatsView,
@@ -119,6 +121,8 @@ export interface HoopLegacySeasonViewInput {
   readonly careerSnapshot: HoopLegacyCareerSnapshot;
   readonly season: HoopLegacySeasonSnapshot;
   readonly summary: HoopLegacySeasonSummary | null;
+  /** Committed current-season totals for the controlled athlete, when active. */
+  readonly statLine: HoopLegacyPlayerSeasonSummary | null;
   readonly manifest: HoopRushManifest | null;
   readonly portraitLibrary: PortraitLibrary | null;
   readonly selectedApproach: HoopLegacyApproachChoice | null;
@@ -430,6 +434,32 @@ export function hoopLegacySplitStatsViewOf(
     fieldGoalPct: formatShootingPercentage(totals.fgm, totals.fga),
     threePointPct: formatShootingPercentage(totals.tpm, totals.tpa),
     freeThrowPct: formatShootingPercentage(totals.ftm, totals.fta),
+  };
+}
+
+/**
+ * Formats the compact career-home stat line: games played, minutes, points,
+ * rebounds, and assists for the regular season, with the postseason split
+ * beside it when the athlete has played there.
+ */
+function statLineViewOf(
+  player: HoopLegacyPlayerSeasonSummary | null,
+): HoopLegacySeasonStatLineView | null {
+  if (player === null) return null;
+  const regular = hoopLegacySplitStatsViewOf(player.regularSeason);
+  const playoffs = hoopLegacySplitStatsViewOf(player.playoffs);
+  return {
+    gamesPlayed: regular.gamesPlayed,
+    minutesPerGame: regular.minutesPerGame,
+    pointsPerGame: regular.pointsPerGame,
+    reboundsPerGame: regular.reboundsPerGame,
+    assistsPerGame: regular.assistsPerGame,
+    playoffGamesPlayed: playoffs.gamesPlayed,
+    playoffMinutesPerGame: playoffs.minutesPerGame,
+    playoffPointsPerGame: playoffs.pointsPerGame,
+    playoffReboundsPerGame: playoffs.reboundsPerGame,
+    playoffAssistsPerGame: playoffs.assistsPerGame,
+    hasPlayoffs: player.playoffs.gamesPlayed > 0,
   };
 }
 
@@ -770,6 +800,7 @@ export function hoopLegacySeasonViewOf(input: HoopLegacySeasonViewInput): HoopLe
     headline,
     description,
     progress,
+    statLine: statLineViewOf(input.statLine),
     nextFixture,
     decision,
     lastResult,

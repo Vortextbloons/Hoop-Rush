@@ -8,6 +8,7 @@ import {
   type HoopLegacyLibraryRepositoryPort,
 } from '@hoop-rush/application/hoop-legacy';
 import {
+  HOOP_LEGACY_SAVE_SCHEMA_VERSION,
   HOOP_LEGACY_UNIVERSE_BUNDLE_MAX_BYTES,
   defaultHoopLegacyUniverseName,
   hoopRushManifestSchema,
@@ -16,6 +17,7 @@ import {
   seedSchema,
   startingRosterEntryFor,
   type EraSimulationProfile,
+  type HoopLegacyUniverseLibraryEntry,
   type ModernRoster,
 } from '@hoop-rush/data-contracts';
 import {
@@ -170,10 +172,12 @@ test('creates unique saves, switches between them, and returns to the selected s
         nowIso: () => CREATED_AT,
       },
     );
-    expect(entries.map((entry) => entry.name).sort()).toEqual([
-      'The Rise Modern',
-      'The Rise Modern (2)',
-    ]);
+    expect(
+      entries
+        .filter((entry): entry is HoopLegacyUniverseLibraryEntry => !('unavailable' in entry))
+        .map((entry) => entry.name)
+        .sort(),
+    ).toEqual(['The Rise Modern', 'The Rise Modern (2)']);
     expect(entries.map((entry) => String(entry.universeId)).sort()).toEqual([
       'legacy-library-a',
       'legacy-library-b',
@@ -193,12 +197,16 @@ test('creates unique saves, switches between them, and returns to the selected s
     reloaded.openLibrary();
     await reloaded.setArchived('legacy-library-a', true);
     expect(
-      reloaded.libraryView.saves.find((save) => save.id === 'legacy-library-a')?.archived,
-    ).toBe(true);
+      reloaded.libraryView.saves.find(
+        (save) => save.kind === 'available' && save.id === 'legacy-library-a',
+      ),
+    ).toMatchObject({ archived: true });
     await reloaded.setArchived('legacy-library-a', false);
     expect(
-      reloaded.libraryView.saves.find((save) => save.id === 'legacy-library-a')?.archived,
-    ).toBe(false);
+      reloaded.libraryView.saves.find(
+        (save) => save.kind === 'available' && save.id === 'legacy-library-a',
+      ),
+    ).toMatchObject({ archived: false });
   } finally {
     db.close();
   }
@@ -246,6 +254,121 @@ test('opens an existing singleton save that predates the library store', async (
   }
 });
 
+test('keeps an incompatible save beside a current one and deletes only that save', async () => {
+  installTestEnvironment();
+  const db = new HoopRushDatabase(testDatabaseName('hoop-legacy-library-incompatible'));
+  await db.open();
+  try {
+    await createSave(db, 'legacy-library-current', 'Current Career');
+    const oldUniverse = {
+      saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION - 1,
+      universeId: 'legacy-library-old',
+      universe: {},
+    };
+    const oldMetadata = {
+      saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION - 1,
+      universeId: 'legacy-library-old',
+      name: 'Old Career',
+      archived: false,
+      updatedAtIso: '2026-11-28T10:00:00.000Z',
+    };
+    await db.table('hoopLegacyUniverses').put(oldUniverse);
+    await db.table('hoopLegacyUniverseLibrary').put(oldMetadata);
+
+    const selection = memorySelection('legacy-library-old');
+    const controller = new HoopLegacyLibraryController(dependenciesFor(db, { selection }));
+    await controller.load();
+    expect(controller.phase).toBe('journey');
+    expect(selection.value).toBe('legacy-library-current');
+
+    controller.openLibrary();
+    expect(controller.libraryView.saves).toHaveLength(2);
+    expect(controller.libraryView.saves.find((save) => save.id === 'legacy-library-old')).toEqual({
+      kind: 'unavailable',
+      id: 'legacy-library-old',
+      label: 'Old Career',
+    });
+    expect(
+      controller.libraryView.saves.find((save) => save.id === 'legacy-library-current'),
+    ).toMatchObject({ kind: 'available', name: 'Current Career' });
+
+    await controller.newUniverse();
+    expect(controller.phase).toBe('journey');
+    expect(controller.journey?.view.phase).toBe('setup');
+    controller.openLibrary();
+
+    await controller.deleteUnavailable('legacy-library-current');
+    expect(await db.table('hoopLegacyUniverses').get('legacy-library-current')).toBeDefined();
+
+    await controller.deleteUnavailable('legacy-library-old');
+    expect(controller.libraryView.saves.map((save) => save.id)).toEqual(['legacy-library-current']);
+    expect(controller.libraryView.feedback).toMatchObject({
+      tone: 'positive',
+      title: 'Save deleted',
+      message: '“Old Career” was removed from this device. Your other saves are unchanged.',
+    });
+    expect(await db.table('hoopLegacyUniverses').get('legacy-library-old')).toBeUndefined();
+    expect(await db.table('hoopLegacyUniverseLibrary').get('legacy-library-old')).toBeUndefined();
+    expect(await db.table('hoopLegacyUniverses').get('legacy-library-current')).toBeDefined();
+  } finally {
+    db.close();
+  }
+});
+
+test('refreshes a stale unavailable row instead of deleting a replacement save', async () => {
+  installTestEnvironment();
+  const name = testDatabaseName('hoop-legacy-library-stale-delete');
+  const db = new HoopRushDatabase(name);
+  const otherDb = new HoopRushDatabase(name);
+  await db.open();
+  await otherDb.open();
+  try {
+    await db.table('hoopLegacyUniverses').put({
+      saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION - 1,
+      universeId: 'legacy-library-replaced',
+      universe: {},
+    });
+    await db.table('hoopLegacyUniverseLibrary').put({
+      saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION - 1,
+      universeId: 'legacy-library-replaced',
+      name: 'Old Career',
+      archived: false,
+      updatedAtIso: '2026-11-28T10:00:00.000Z',
+    });
+    const controller = new HoopLegacyLibraryController(dependenciesFor(db));
+    await controller.load();
+    controller.openLibrary();
+    expect(controller.libraryView.saves[0]).toMatchObject({
+      kind: 'unavailable',
+      id: 'legacy-library-replaced',
+      label: 'Old Career',
+    });
+
+    await createHoopLegacyUniverseRepository(otherDb).delete('legacy-library-replaced');
+    await createSave(otherDb, 'legacy-library-replaced', 'Replacement Career');
+
+    await controller.deleteUnavailable('legacy-library-replaced');
+    expect(controller.libraryView.feedback).toMatchObject({
+      tone: 'danger',
+      title: 'Save not deleted',
+    });
+    expect(controller.libraryView.saves).toEqual([
+      expect.objectContaining({
+        kind: 'available',
+        id: 'legacy-library-replaced',
+        name: 'Replacement Career',
+      }),
+    ]);
+    expect(await db.table('hoopLegacyUniverses').get('legacy-library-replaced')).toBeDefined();
+    expect(
+      await db.table('hoopLegacyUniverseLibrary').get('legacy-library-replaced'),
+    ).toMatchObject({ name: 'Replacement Career' });
+  } finally {
+    db.close();
+    otherDb.close();
+  }
+});
+
 test('restores one backup, refuses a conflict without overwriting, and downloads on request', async () => {
   installTestEnvironment();
   const sourceDb = new HoopRushDatabase(testDatabaseName('hoop-legacy-library-backup-source'));
@@ -273,7 +396,11 @@ test('restores one backup, refuses a conflict without overwriting, and downloads
 
     await controller.importBackup(new File([exported.json], exported.fileName));
     expect(controller.libraryView.feedback?.tone).toBe('positive');
-    expect(controller.libraryView.saves.map((save) => save.name)).toEqual(['Traded Stars']);
+    expect(
+      controller.libraryView.saves.map((save) =>
+        save.kind === 'available' ? save.name : save.label,
+      ),
+    ).toEqual(['Traded Stars']);
     expect(
       await listHoopLegacyUniverses(
         {},

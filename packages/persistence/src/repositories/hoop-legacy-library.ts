@@ -9,7 +9,9 @@ import {
   hoopLegacyUniverseBundleSchema,
   hoopLegacyUniverseLibraryEntrySchema,
   hoopLegacyUniverseLibraryMetadataSchema,
+  hoopLegacyUniverseNameSchema,
   idSchema,
+  isHoopLegacyEarlierSaveSchemaVersion,
   type HoopLegacyBundleCommand,
   type HoopLegacyBundleImportResult,
   type HoopLegacyGameFacts,
@@ -22,6 +24,7 @@ import {
   type HoopLegacyUniverseLibraryEntry,
   type HoopLegacyUniverseLibraryItem,
   type HoopLegacyUniverseLibraryMetadata,
+  type Id,
 } from '@hoop-rush/data-contracts';
 import type { HoopRushDatabase } from './dexie.ts';
 import { SaveLoadError } from './save-envelope.ts';
@@ -76,7 +79,7 @@ function parseSeason(row: unknown): StoredHoopLegacySeason {
 function storedUniverseId(
   row: unknown,
   label: string,
-): { readonly universeId: string; readonly saveSchemaVersion: number } {
+): { readonly universeId: Id; readonly saveSchemaVersion: number } {
   if (typeof row !== 'object' || row === null) {
     throw corruptSave(`${label} record is not an object`);
   }
@@ -85,10 +88,16 @@ function storedUniverseId(
     throw corruptSave(`${label} record is missing its universe ID`);
   }
   const saveSchemaVersion = saveSchemaVersionOf(row);
-  if (saveSchemaVersion === null) {
-    throw corruptSave(`${label} record is missing its save schema version`);
+  if (saveSchemaVersion === null || !Number.isInteger(saveSchemaVersion) || saveSchemaVersion < 0) {
+    throw corruptSave(`${label} record has an invalid save schema version`);
   }
   return { universeId: universeId.data, saveSchemaVersion };
+}
+
+function storedLibraryLabel(row: unknown): string | null {
+  if (typeof row !== 'object' || row === null) return null;
+  const name = hoopLegacyUniverseNameSchema.safeParse((row as { readonly name?: unknown }).name);
+  return name.success ? name.data : null;
 }
 
 function latestIso(values: readonly (string | null | undefined)[]): string {
@@ -216,70 +225,72 @@ export class DexieHoopLegacyLibraryRepository {
 
   /**
    * Every stored universe, archived or not, plus a derived label when unnamed.
-   * A universe whose records carry a different save envelope is listed as
+   * A universe whose own envelope is an earlier V1 version is listed as
    * unavailable without reading its payload; genuine corruption still throws.
+   * The three tables are read in one transaction so a mixed-version row cannot
+   * be classified from an incoherent snapshot.
    */
   async list(): Promise<HoopLegacyUniverseLibraryItem[]> {
-    const [universeRows, seasonRows, metadataRows] = await Promise.all([
-      this.db.hoopLegacyUniverses.toArray(),
-      this.db.hoopLegacySeasons.toArray(),
-      this.db.hoopLegacyUniverseLibrary.toArray(),
-    ]);
-    const universes = new Map<string, unknown>();
-    for (const raw of universeRows) {
-      const { universeId } = storedUniverseId(raw, 'universe');
-      universes.set(universeId, raw);
-    }
-    const seasons = new Map(
-      seasonRows.map((raw) => {
-        const { universeId } = storedUniverseId(raw, 'season checkpoint');
-        return [universeId, raw] as const;
-      }),
-    );
-    const metadata = new Map(
-      metadataRows.map((raw) => {
-        const { universeId } = storedUniverseId(raw, 'universe library');
-        return [universeId, raw] as const;
-      }),
-    );
+    const db = this.db;
+    return db.transaction(
+      'r',
+      [db.hoopLegacyUniverses, db.hoopLegacySeasons, db.hoopLegacyUniverseLibrary],
+      async (): Promise<HoopLegacyUniverseLibraryItem[]> => {
+        const [universeRows, seasonRows, metadataRows] = await Promise.all([
+          db.hoopLegacyUniverses.toArray(),
+          db.hoopLegacySeasons.toArray(),
+          db.hoopLegacyUniverseLibrary.toArray(),
+        ]);
+        const universes = new Map<Id, unknown>();
+        for (const raw of universeRows) {
+          const { universeId } = storedUniverseId(raw, 'universe');
+          universes.set(universeId, raw);
+        }
+        const seasons = new Map<Id, unknown>(
+          seasonRows.map((raw) => {
+            const { universeId } = storedUniverseId(raw, 'season checkpoint');
+            return [universeId, raw] as const;
+          }),
+        );
+        const metadata = new Map<Id, unknown>(
+          metadataRows.map((raw) => {
+            const { universeId } = storedUniverseId(raw, 'universe library');
+            return [universeId, raw] as const;
+          }),
+        );
 
-    const available: HoopLegacyUniverseLibraryEntry[] = [];
-    const unavailable: HoopLegacyUniverseLibraryItem[] = [];
-    for (const [universeId, universeRow] of universes) {
-      const seasonRow = seasons.get(universeId);
-      const metadataRow = metadata.get(universeId);
-      const rows = [
-        ['universe', universeRow],
-        ...(seasonRow === undefined ? [] : [['season checkpoint', seasonRow] as const]),
-        ...(metadataRow === undefined ? [] : [['universe library', metadataRow] as const]),
-      ] as const;
-      const incompatible = rows.some(
-        ([label, row]) =>
-          storedUniverseId(row, label).saveSchemaVersion !== HOOP_LEGACY_SAVE_SCHEMA_VERSION,
-      );
-      if (incompatible) {
-        unavailable.push({ universeId, unavailable: true });
-        continue;
-      }
-      const row = parseUniverse(universeRow);
-      available.push(
-        entryOf({
-          universe: row.universe,
-          season: seasonRow === undefined ? null : parseSeason(seasonRow).checkpoint,
-          metadata: metadataRow === undefined ? null : parseLibraryMetadata(metadataRow),
-        }),
-      );
-    }
+        const available: HoopLegacyUniverseLibraryEntry[] = [];
+        const unavailable: HoopLegacyUniverseLibraryItem[] = [];
+        for (const [universeId, universeRow] of universes) {
+          const { saveSchemaVersion } = storedUniverseId(universeRow, 'universe');
+          if (isHoopLegacyEarlierSaveSchemaVersion(saveSchemaVersion)) {
+            const label = storedLibraryLabel(metadata.get(universeId)) ?? universeId;
+            unavailable.push({ universeId, unavailable: true, label });
+            continue;
+          }
+          const seasonRow = seasons.get(universeId);
+          const metadataRow = metadata.get(universeId);
+          const row = parseUniverse(universeRow);
+          available.push(
+            entryOf({
+              universe: row.universe,
+              season: seasonRow === undefined ? null : parseSeason(seasonRow).checkpoint,
+              metadata: metadataRow === undefined ? null : parseLibraryMetadata(metadataRow),
+            }),
+          );
+        }
 
-    available.sort(
-      (left, right) =>
-        Number(left.archived) - Number(right.archived) ||
-        right.updatedAtIso.localeCompare(left.updatedAtIso) ||
-        left.name.localeCompare(right.name) ||
-        left.universeId.localeCompare(right.universeId),
+        available.sort(
+          (left, right) =>
+            Number(left.archived) - Number(right.archived) ||
+            right.updatedAtIso.localeCompare(left.updatedAtIso) ||
+            left.name.localeCompare(right.name) ||
+            left.universeId.localeCompare(right.universeId),
+        );
+        unavailable.sort((left, right) => left.universeId.localeCompare(right.universeId));
+        return [...available, ...unavailable];
+      },
     );
-    unavailable.sort((left, right) => left.universeId.localeCompare(right.universeId));
-    return [...available, ...unavailable];
   }
 
   async saveMetadata(
