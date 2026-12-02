@@ -50,9 +50,26 @@ test('accepts a signed simulated slot outcome from the worker envelope', () => {
               benchPlayers: { home: 5, away: 1 },
               starterPoints: { home: 53, away: 86 },
               lineups: {
-                version: 1,
+                version: 2,
                 side: 'home',
                 sampleThreshold: 20,
+                pairs: [
+                  {
+                    homePlayerIds: ['a', 'b', 'c', 'd', 'e'],
+                    awayPlayerIds: ['f', 'g', 'h', 'i', 'j'],
+                    homePossessions: 60,
+                    awayPossessions: 58,
+                    homePoints: 98,
+                    awayPoints: 85,
+                  },
+                ],
+                omittedPairs: {
+                  pairs: 0,
+                  homePossessions: 0,
+                  awayPossessions: 0,
+                  homePoints: 0,
+                  awayPoints: 0,
+                },
                 lineups: [
                   {
                     playerIds: ['a', 'b', 'c', 'd', 'e'],
@@ -104,6 +121,6 @@ test('accepts a signed simulated slot outcome from the worker envelope', () => {
   expect(parsed.outcome).toMatchObject({ kind: 'simulated' });
   if (parsed.outcome.kind !== 'simulated') throw new Error('expected a simulated slot');
   expect(parsed.outcome.scores[0]?.outcome).toMatchObject({
-    lineups: { side: 'home', version: 1 },
+    lineups: { side: 'home', version: 2 },
   });
 });

@@ -47,9 +47,10 @@
   const seasonSections = [
     { value: 'home', label: 'Season' },
     { value: 'team', label: 'Team' },
+    { value: 'awards', label: 'Awards' },
+    { value: 'strategy', label: 'Strategy' },
     { value: 'war-room', label: 'War Room' },
     { value: 'league', label: 'League' },
-    { value: 'stats', label: 'Stats' },
     { value: 'playoffs', label: 'Playoffs' },
   ] as const;
   let confirmNewDraft = $state(false);
@@ -347,14 +348,14 @@
 
       <nav
         aria-label="Full Court season"
-        class="mt-4 mb-5 grid grid-cols-3 gap-1 border-b border-line-soft pb-2 sm:flex sm:flex-wrap"
+        class="mt-4 mb-5 flex gap-1 overflow-x-auto border-b border-line-soft pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {#each seasonSections as item (item.value)}
           <button
             type="button"
             aria-current={section === item.value ? 'page' : undefined}
             onclick={() => selectSection(item.value)}
-            class="font-display relative flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-2 text-sm font-extrabold tracking-wide uppercase transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring sm:justify-start sm:px-3.5 {section ===
+            class="font-display relative flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-sm font-extrabold tracking-wide uppercase transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring sm:justify-start sm:px-3.5 {section ===
             item.value
               ? 'bg-primary text-primary-foreground'
               : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'}"
@@ -371,7 +372,7 @@
           </button>
         {/each}
       </nav>
-      {#if current.simulating && (section === 'team' || section === 'war-room')}
+      {#if current.simulating && (section === 'strategy' || section === 'war-room')}
         <SimulationStatus
           class="mb-4"
           label="Simulation progress"
@@ -381,7 +382,7 @@
         />
       {/if}
       {#if userTeam && defaultRotation}
-        <div hidden={section !== 'team'}>
+        <div hidden={section !== 'strategy'}>
           <FullCourtCoachingView
             roster={userTeam.roster}
             onOpenPlayer={draft?.stage !== 'complete' || current.index === null
@@ -409,7 +410,7 @@
               current.saveBlueprint(name, tactics, options)}
             onRemoveBlueprint={(name) => current.removeBlueprint(name)}
           />
-          {#if section === 'team' && draft?.stage === 'complete' && current.index !== null}
+          {#if section === 'strategy' && draft?.stage === 'complete' && current.index !== null}
             <FullCourtPlayerScoutSheet
               {draft}
               {art}
@@ -491,7 +492,7 @@
             {/await}
           {/if}
         </section>
-      {:else if section !== 'team'}
+      {:else if section !== 'strategy'}
         <FullCourtSeasonView
           {section}
           lock={season.lock}
@@ -519,12 +520,12 @@
           onStartPlayoffs={() => void current.startPlayoffs()}
           onEditGamePlan={() => {
             coachingWorkspace = 'plan';
-            selectSection('team');
+            selectSection('strategy');
           }}
           onOpenPlayoffs={() => selectSection('playoffs')}
           onEditRotation={() => {
             coachingWorkspace = 'rotation';
-            selectSection('team');
+            selectSection('strategy');
           }}
           onEditMatchups={matchupContext === null
             ? undefined

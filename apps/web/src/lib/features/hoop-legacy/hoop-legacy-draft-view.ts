@@ -7,6 +7,7 @@
 import type { HoopRushManifest, HoopLegacyUndraftedContractKind } from '@hoop-rush/data-contracts';
 import type { HoopLegacyScoutingView } from './hoop-legacy-builder-view.js';
 import type {
+  HoopLegacyOpportunityOutlookView,
   HoopLegacyPortraitView,
   HoopLegacyTeamView,
   HoopLegacyViewAction,
@@ -27,6 +28,15 @@ export interface HoopLegacyDraftOutcomeView {
   readonly detail: string;
   readonly pickLabel?: string | null;
   readonly team?: HoopLegacyTeamView | null;
+  /** An undrafted signing has a saved contract but no pick. */
+  readonly signed?: boolean;
+}
+
+/** The saved expectation shown on draft night, before any game is played. */
+export interface HoopLegacyDraftReadoutView {
+  readonly whyLabel: string;
+  readonly whyDetail: string;
+  readonly outlook: HoopLegacyOpportunityOutlookView;
 }
 
 export interface HoopLegacyDraftOfferView {
@@ -49,6 +59,7 @@ export interface HoopLegacyDraftViewProps {
   readonly leagueLabel: string;
   readonly prospect: HoopLegacyDraftProspectView;
   readonly outcome: HoopLegacyDraftOutcomeView;
+  readonly readout: HoopLegacyDraftReadoutView | null;
   readonly scouting: HoopLegacyScoutingView;
   readonly offers: readonly HoopLegacyDraftOfferView[];
   readonly classSize: number;

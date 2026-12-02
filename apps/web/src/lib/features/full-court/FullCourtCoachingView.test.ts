@@ -99,6 +99,8 @@ describe('FullCourtCoachingView', () => {
     expect(body).toContain('Discard');
     expect(body).toContain('Reset');
     expect(body).toContain('Coaching Board');
+    expect(body).not.toContain('Staff starting five');
+    expect(body).not.toContain('Custom starting five');
     expect(body).toContain('aria-label="Coaching workspace"');
     expect(body).toContain('No health flags');
     expect(body).toContain('Situations');

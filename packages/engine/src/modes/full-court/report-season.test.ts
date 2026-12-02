@@ -441,9 +441,26 @@ it('uses complete games and compares a player only with their own bench minutes'
         homePoints: 100,
         awayPoints: 90,
         lineups: {
-          version: 1,
+          version: 2,
           side: 'home',
           sampleThreshold: 100,
+          pairs: [
+            {
+              homePlayerIds: ['a', 'b', 'c', 'd', 'e'],
+              awayPlayerIds: ['u', 'v', 'w', 'x', 'y'],
+              homePossessions: 50,
+              awayPossessions: 50,
+              homePoints: 100,
+              awayPoints: 90,
+            },
+          ],
+          omittedPairs: {
+            pairs: 0,
+            homePossessions: 0,
+            awayPossessions: 0,
+            homePoints: 0,
+            awayPoints: 0,
+          },
           lineups,
           omitted: {
             lineups: omittedCount,

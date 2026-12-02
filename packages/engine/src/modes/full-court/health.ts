@@ -8,6 +8,7 @@ import {
   type Seed,
   type SimulationPlayer,
 } from '@hoop-rush/data-contracts';
+import { clamp } from '../../domain/math.ts';
 import type { EngineContext } from '../../sim/kernel.ts';
 import {
   runFullCourtGame,
@@ -49,6 +50,21 @@ const ACUTE_CHRONIC_GAIN = 0.35;
 const MAX_ACUTE_CHRONIC_GAIN = 0.5;
 const MAX_INJURY_RISK_MULTIPLIER = 2.2;
 const REFERENCE_USAGE = 20;
+
+/**
+ * Full Court-only overload policy. Legacy reuses the shared health helpers but
+ * never enters this entry point, so these knobs leave Legacy games unchanged.
+ * The knee sits just above a normal seven-man star's minutes and rises
+ * quadratically: split minutes stay nearly free while a 45-minute load is harsh.
+ */
+const FULL_COURT_INJURY_RATE_SCALE = 1.1;
+const FULL_COURT_OVERLOAD_KNEE_MINUTES = 36;
+const FULL_COURT_OVERLOAD_DOUBLING_MINUTES = 6;
+const FULL_COURT_CUMULATIVE_RISK_GAIN = 0.9;
+const FULL_COURT_MAX_ABSENCE_INCREASE = 0.75;
+const FULL_COURT_OVERLOAD_ABSENCE_GAIN = 0.25;
+const FULL_COURT_MAX_ABSENCE_GAMES = 28;
+const FULL_COURT_MAX_SEASON_ENERGY_LOSS = 0.12;
 
 function cumulativeStress(load: number): number {
   return Math.max(0, load - CUMULATIVE_GRACE) / (FULL_LOAD - CUMULATIVE_GRACE);
@@ -109,6 +125,80 @@ export function fullCourtWorkloadRiskMultiplier(
   return Math.min(MAX_INJURY_RISK_MULTIPLIER, cumulativeMultiplier * recentMultiplier);
 }
 
+function overloadFactor(minutes: number): number {
+  const excess =
+    Math.max(0, minutes - FULL_COURT_OVERLOAD_KNEE_MINUTES) / FULL_COURT_OVERLOAD_DOUBLING_MINUTES;
+  return 1 + excess * excess;
+}
+
+/**
+ * Single-game minutes and season-long cumulative load both scale the postgame
+ * draw. The shared multiplier stays intact; this adds the overload knee and a
+ * stronger cumulative contribution on top of it.
+ */
+function fullCourtOverloadRisk(
+  seconds: number,
+  cumulativeLoadBasisPoints: number | undefined,
+): number {
+  const cumulative =
+    1 + FULL_COURT_CUMULATIVE_RISK_GAIN * cumulativeStress(cumulativeLoadBasisPoints ?? 0);
+  return overloadFactor(seconds / 60) * cumulative;
+}
+
+function fullCourtAbsenceScale(
+  seconds: number,
+  cumulativeLoadBasisPoints: number | undefined,
+): number {
+  const stress = cumulativeStress(cumulativeLoadBasisPoints ?? 0);
+  return Math.min(
+    1 + FULL_COURT_MAX_ABSENCE_INCREASE + FULL_COURT_OVERLOAD_ABSENCE_GAIN * 2,
+    1 +
+      FULL_COURT_MAX_ABSENCE_INCREASE * stress +
+      FULL_COURT_OVERLOAD_ABSENCE_GAIN * (overloadFactor(seconds / 60) - 1),
+  );
+}
+
+function withOverloadAbsence(
+  event: FullCourtInjuryEvent,
+  seconds: number,
+  cumulativeLoadBasisPoints: number | undefined,
+  dayOffset: number,
+  futureDays: readonly number[] | undefined,
+): FullCourtInjuryEvent {
+  const gamesMissed = clamp(
+    Math.round(event.gamesMissed * fullCourtAbsenceScale(seconds, cumulativeLoadBasisPoints)),
+    1,
+    FULL_COURT_MAX_ABSENCE_GAMES,
+  );
+  const projection = projectFullCourtInjuryReturn(dayOffset, futureDays ?? [], gamesMissed);
+  return {
+    ...event,
+    gamesMissed,
+    availableFromDay: projection.availableFromDay,
+    projected: projection.projected,
+  };
+}
+
+/** Season wear starts the game with less energy, on top of the in-game curve. */
+function seasonWornTeam(prepared: ReturnType<typeof fullCourtPrepareTeamHealth>) {
+  return {
+    ...prepared,
+    team: {
+      ...prepared.team,
+      availability: prepared.team.availability.map((entry) => {
+        const stress = cumulativeStress(
+          prepared.health.players[entry.playerId]?.cumulativeLoadBasisPoints ?? 0,
+        );
+        if (stress <= 0) return entry;
+        return {
+          ...entry,
+          energy: clamp(entry.energy * (1 - FULL_COURT_MAX_SEASON_ENERGY_LOSS * stress), 0, 1),
+        };
+      }),
+    },
+  };
+}
+
 /**
  * Share of time-loss episodes that happen in-game. The postgame draw keeps the
  * rest so aggregate injury frequency stays close to the packaged profile.
@@ -118,7 +208,7 @@ const IN_GAME_INJURY_SHARE = 0.2;
 type Side = 'home' | 'away';
 
 function inGameHazardOf(rate: number, historicalMpg: number | null): number {
-  const share = (rate / 10_000) * IN_GAME_INJURY_SHARE;
+  const share = (rate / 10_000) * IN_GAME_INJURY_SHARE * FULL_COURT_INJURY_RATE_SCALE;
   if (share <= 0) return 0;
   const exposureSeconds = Math.max(600, (historicalMpg ?? 32) * 60);
   return -Math.log1p(-Math.min(0.99, share)) / exposureSeconds;
@@ -309,8 +399,8 @@ export function fullCourtAvailabilityForGame(
   dayOffset: number,
   health: FullCourtTeamHealth | undefined,
 ): readonly FullCourtAvailabilityEntry[] {
-  return fullCourtPrepareTeamHealth(team, dayOffset, health, undefined, undefined).team
-    .availability;
+  return seasonWornTeam(fullCourtPrepareTeamHealth(team, dayOffset, health, undefined, undefined))
+    .team.availability;
 }
 
 function playerStrainFactor(
@@ -432,7 +522,7 @@ export function runFullCourtGameWithHealth(
     options.restingPlayerIds?.away,
     options.perkHealth?.away,
   );
-  const prepared = { home, away };
+  const prepared = { home: seasonWornTeam(home), away: seasonWornTeam(away) };
   const sides = ['home', 'away'] as const;
   const short = sides.filter((side) => prepared[side].playing < FULL_COURT_MIN_ROSTER);
   const restConflicts = short.filter((side) => prepared[side].eligible >= FULL_COURT_MIN_ROSTER);
@@ -488,37 +578,60 @@ export function runFullCourtGameWithHealth(
       );
       if (injury === null) continue;
       inGamePlayerIds[side].add(event.playerId);
-      fullCourtApplyInjury(health[side], injury);
-      injuries.push(injury);
+      const line = run.result[side].players.find((player) => player.playerId === event.playerId);
+      const scaled = withOverloadAbsence(
+        injury,
+        line?.seconds ?? 0,
+        health[side].players[event.playerId]?.cumulativeLoadBasisPoints,
+        dayOffset,
+        options.futureGameDays?.[side],
+      );
+      fullCourtApplyInjury(health[side], scaled);
+      injuries.push(scaled);
     }
     for (const side of sides) {
+      const drawnParticipants = fullCourtInjuryParticipants(
+        prepared[side].team.roster,
+        run.result[side].players,
+      )
+        .filter((participant) => !inGamePlayerIds[side].has(participant.playerId))
+        .map((participant) => ({
+          ...participant,
+          workloadRiskMultiplier:
+            fullCourtWorkloadRiskMultiplier(health[side].players[participant.playerId], dayOffset) *
+            fullCourtOverloadRisk(
+              participant.seconds,
+              health[side].players[participant.playerId]?.cumulativeLoadBasisPoints,
+            ),
+        }));
       const drawn = drawFullCourtInjuries({
         seed: game.seed,
         dayOffset,
         teamId: prepared[side].team.teamId,
-        participants: fullCourtInjuryParticipants(
-          prepared[side].team.roster,
-          run.result[side].players,
-        )
-          .filter((participant) => !inGamePlayerIds[side].has(participant.playerId))
-          .map((participant) => ({
-            ...participant,
-            workloadRiskMultiplier: fullCourtWorkloadRiskMultiplier(
-              health[side].players[participant.playerId],
-              dayOffset,
-            ),
-          })),
+        participants: drawnParticipants,
         profiles,
         futureDays: options.futureGameDays?.[side],
         context,
-        rateScale: inGameEnabled ? 1 - IN_GAME_INJURY_SHARE : 1,
+        rateScale: (inGameEnabled ? 1 - IN_GAME_INJURY_SHARE : 1) * FULL_COURT_INJURY_RATE_SCALE,
       });
       if (options.perkHealth?.[side]?.injuryShield === true && drawn.length > 0) {
         shieldedSides.push(side);
         continue;
       }
-      for (const injury of drawn) fullCourtApplyInjury(health[side], injury);
-      injuries.push(...drawn);
+      const secondsById = new Map(
+        drawnParticipants.map((participant) => [participant.playerId, participant.seconds]),
+      );
+      for (const injury of drawn) {
+        const scaled = withOverloadAbsence(
+          injury,
+          secondsById.get(injury.playerId) ?? 0,
+          health[side].players[injury.playerId]?.cumulativeLoadBasisPoints,
+          dayOffset,
+          options.futureGameDays?.[side],
+        );
+        fullCourtApplyInjury(health[side], scaled);
+        injuries.push(scaled);
+      }
     }
   }
   for (const side of sides)

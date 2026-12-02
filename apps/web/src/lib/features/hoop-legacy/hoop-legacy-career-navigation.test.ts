@@ -11,6 +11,8 @@ import {
   type EraSimulationProfile,
   type ModernRoster,
 } from '@hoop-rush/data-contracts';
+import { hoopLegacyLeagueFieldOf } from '@hoop-rush/application/hoop-legacy';
+import { hoopLegacyStandings } from '@hoop-rush/engine';
 import { HoopRushDatabase, createHoopLegacyUniverseRepository } from '@hoop-rush/persistence';
 import Dexie from 'dexie';
 import {
@@ -27,6 +29,7 @@ import type {
   HoopLegacyDecisionView,
   HoopLegacyPlayoffDestinationView,
   HoopLegacyPlayerDestinationView,
+  HoopLegacySeasonBoxView,
   HoopLegacySeasonDestinationView,
   HoopLegacySeasonView,
   HoopLegacySplitStatsView,
@@ -107,25 +110,49 @@ test('navigates Home, Player, and Season inside one saved career without reopeni
   await db.open();
   try {
     const repository = createHoopLegacyUniverseRepository(db);
+    let factPages = 0;
+    let factReads = 0;
+    const pageLimits: number[] = [];
+    const listGameFacts = repository.listGameFacts.bind(repository);
+    const getGameFacts = repository.getGameFacts.bind(repository);
+    repository.listGameFacts = (universeId, offset, limit, seasonKey) => {
+      factPages += 1;
+      pageLimits.push(limit ?? 50);
+      return listGameFacts(universeId, offset, limit, seasonKey);
+    };
+    repository.getGameFacts = (...args) => {
+      factReads += 1;
+      return getGameFacts(...args);
+    };
     const controller = createController(repository);
     const initial = await reachCareer(controller);
     expect(initial.destination).toBe('home');
     expect(initial.playerDestination?.ratingGroups).toHaveLength(4);
     expect(initial.playerDestination?.historyNote).toContain('Season history is not loaded');
-    expect(initial.seasonDestination?.standingsNote).toContain('when the season closes');
+    expect(initial.seasonDestination?.standingsNote).toContain('Standings appear once');
     expect(initial.seasonDestination?.results).toHaveLength(0);
+    expect(factPages).toBe(0);
 
     await controller.selectCareerDestination('player');
     const player = requireCareer(controller.view);
     expect(player.destination).toBe('player');
     expect(player.playerDestination?.displayName).toBe('Navigation Prospect');
     expect(player.universe.name).toBe(initial.universe.name);
+    expect(factPages).toBe(0);
 
     await controller.selectCareerDestination('season');
     const season = requireCareer(controller.view);
     expect(season.destination).toBe('season');
-    expect(season.seasonDestination?.calendar.length).toBeGreaterThan(0);
-    expect(season.seasonDestination?.calendarNote).toContain('Games 1');
+    // The whole controlled calendar is shown before a single game is played.
+    expect(season.seasonDestination?.calendar.length).toBe(82);
+    expect(season.seasonDestination?.calendarNote).toContain('Games 1–82 of 82');
+    expect(season.seasonDestination?.calendar.every((entry) => entry.status === 'upcoming')).toBe(
+      true,
+    );
+    expect(season.seasonDestination?.standingsLabel).toBe('Live');
+    expect(season.seasonDestination?.standings.east).toHaveLength(0);
+    expect(season.seasonDestination?.box).toBeNull();
+    expect(factPages).toBe(0);
 
     await controller.simulateCareer();
     const pending = requireCareer(controller.view);
@@ -144,12 +171,61 @@ test('navigates Home, Player, and Season inside one saved career without reopeni
     expect(seasonWithResults.results[0]?.score).toEqual(homeResult.score);
     expect(seasonWithResults.results[0]?.finalLabel).toBe(homeResult.finalLabel);
     expect(seasonWithResults.statLine).toEqual(committed.season.statLine);
+    expect(seasonWithResults.standingsLabel).toBe('Live');
+    expect(seasonWithResults.standings.east).toHaveLength(15);
+    expect(seasonWithResults.standings.west).toHaveLength(15);
+    // Live rows match the engine's own end-of-season accounting on this cursor.
+    const committedFacts = (await db.hoopLegacyGameFacts.toArray()).map((row) => row.facts);
+    const canonical = hoopLegacyStandings(hoopLegacyLeagueFieldOf(ROSTER), committedFacts);
+    const displayed = new Map(
+      [...seasonWithResults.standings.east, ...seasonWithResults.standings.west].map((row) => [
+        row.team.id,
+        row,
+      ]),
+    );
+    for (const row of [...canonical.east, ...canonical.west]) {
+      const view = displayed.get(row.teamId);
+      expect(view?.wins).toBe(row.wins);
+      expect(view?.losses).toBe(row.losses);
+      expect(view?.seedLabel).toBe(`No. ${String(row.seed)}`);
+      expect(view?.qualified).toBe(row.qualified);
+      expect(view?.pointDifferentialLabel).toBe(
+        row.pointDifferential > 0
+          ? `+${String(row.pointDifferential)}`
+          : String(row.pointDifferential),
+      );
+    }
+    expect(seasonWithResults.calendar.length).toBe(82);
+    expect(factPages).toBeGreaterThan(0);
+    expect(pageLimits.every((limit) => limit > 0 && limit <= 100)).toBe(true);
+
+    // An earlier completed game opens its own saved box with one bounded read.
+    const readsBeforeBox = factReads;
+    await controller.openSeasonBox(homeResult.fixture.id);
+    const withBox = requireCareer(controller.view);
+    const box = withBox.seasonDestination?.box;
+    if (box === undefined || box === null) throw new Error('Expected the saved box');
+    expect(box.score).toEqual(homeResult.score);
+    expect(box.homePlayers.length + box.awayPlayers.length).toBeGreaterThanOrEqual(10);
+    expect([...box.homePlayers, ...box.awayPlayers].some((player) => player.isControlled)).toBe(
+      true,
+    );
+    expect(withBox.season.lastResult?.score).toEqual(homeResult.score);
+    expect(factReads - readsBeforeBox).toBe(1);
+    controller.closeSeasonBox();
+    expect(requireCareer(controller.view).seasonDestination?.box).toBeNull();
 
     await controller.selectCareerDestination('home');
     const backHome = requireCareer(controller.view);
     expect(backHome.destination).toBe('home');
+    expect(backHome.seasonDestination?.results.map((row) => row.label)).toEqual(['Last game']);
     expect(backHome.season.lastResult?.score).toEqual(homeResult.score);
     expect(backHome.season.canSimulateCareer).toBe(true);
+
+    await controller.selectCareerDestination('season');
+    const returned = requireCareer(controller.view).seasonDestination;
+    expect(returned?.results[0]?.score).toEqual(homeResult.score);
+    expect(returned?.box).toBeNull();
 
     // A cold reload still opens Home with the committed result and actions.
     const reopened = createController(repository);
@@ -157,7 +233,60 @@ test('navigates Home, Player, and Season inside one saved career without reopeni
     const reopenedView = requireCareer(reopened.view);
     expect(reopenedView.destination).toBe('home');
     expect(reopenedView.season.lastResult?.score).toEqual(homeResult.score);
+    await reopened.selectCareerDestination('season');
+    const reloadedSeason = requireCareer(reopened.view).seasonDestination;
+    expect(reloadedSeason?.results[0]?.score).toEqual(homeResult.score);
+    expect(reloadedSeason?.standings.east).toHaveLength(15);
+    await reopened.openSeasonBox(homeResult.fixture.id);
+    expect(requireCareer(reopened.view).seasonDestination?.box?.score).toEqual(homeResult.score);
     reopened.dispose();
+    controller.dispose();
+  } finally {
+    await db.delete();
+    db.close();
+  }
+}, 60_000);
+
+test('discards a stale Season read when the saved revision moves during the read', async () => {
+  installTestEnvironment();
+  const db = new HoopRushDatabase(testDatabaseName('hoop-legacy-season-stale-read'));
+  await db.open();
+  try {
+    const repository = createHoopLegacyUniverseRepository(db);
+    const controller = createController(repository);
+    await reachCareer(controller);
+    await controller.simulateCareer();
+    const decision = requireCareer(controller.view).season.decision;
+    if (decision === null) throw new Error('Expected a pending decision');
+    controller.selectApproach('scoring-load');
+    await controller.simulateDecision();
+
+    const open = repository.open.bind(repository);
+    let openCalls = 0;
+    let changeRevision = false;
+    repository.open = async (universeId) => {
+      const universe = await open(universeId);
+      if (changeRevision && universe !== null) {
+        openCalls += 1;
+        // The page read uses the first open; the identity check uses the second.
+        if (openCalls === 2) return { ...universe, revision: universe.revision + 1 };
+      }
+      return universe;
+    };
+    changeRevision = true;
+    await controller.selectCareerDestination('season');
+    changeRevision = false;
+    expect(openCalls).toBeGreaterThanOrEqual(2);
+    const discarded = requireCareer(controller.view).seasonDestination;
+    expect(discarded?.standings.east).toHaveLength(0);
+    // Only the Home result survives; no saved-box rows are published.
+    expect(discarded?.results.map((row) => row.label)).toEqual(['Last game']);
+    expect(discarded?.loading).toBe(false);
+
+    await controller.selectCareerDestination('season');
+    const refreshed = requireCareer(controller.view).seasonDestination;
+    expect(refreshed?.standings.east).toHaveLength(15);
+    expect(refreshed?.results.length).toBeGreaterThan(0);
     controller.dispose();
   } finally {
     await db.delete();
@@ -210,7 +339,8 @@ const SEASON_VIEW: HoopLegacySeasonDestinationView = {
   ],
   calendarNote: 'Games 1–1 of 1',
   standings: { east: [], west: [], userTeamId: 'bos' },
-  standingsNote: 'League standings are recorded when the season closes.',
+  standingsNote: 'Standings appear once the first regular-season game is committed.',
+  standingsLabel: 'Live',
   results: [
     {
       id: 'home-fixture-1',
@@ -241,6 +371,10 @@ const SEASON_VIEW: HoopLegacySeasonDestinationView = {
     playoffAssistsPerGame: '—',
     hasPlayoffs: false,
   },
+  box: null,
+  final: false,
+  loading: false,
+  error: null,
 };
 
 const BASE_SEASON: HoopLegacySeasonView = {
@@ -326,7 +460,7 @@ test('SSR renders a Season destination with the Home result and committed stat l
   });
   expect(body).toContain('data-hl-destination="season"');
   expect(body).toContain('Game 1');
-  expect(body).toContain('League standings are recorded when the season closes.');
+  expect(body).toContain('Standings appear once the first regular-season game is committed.');
   expect(body).toContain('112');
   expect(body).toContain('104');
   expect(body).toContain('The same committed line shown on Home.');
@@ -341,6 +475,53 @@ test('default render keeps the Home actions and can switch destinations', () => 
 
 const BOS: HoopLegacyTeamView = { id: 'bos', label: 'Boston Celtics', abbreviation: 'BOS' };
 const DEN: HoopLegacyTeamView = { id: 'den', label: 'Denver Nuggets', abbreviation: 'DEN' };
+
+const SAVED_BOX: HoopLegacySeasonBoxView = {
+  fixture: {
+    id: 'fixture-1',
+    label: 'League game 1 of 1,230',
+    home: BOS,
+    away: DEN,
+  },
+  label: 'Game 1',
+  finalLabel: 'Final',
+  score: { home: 112, away: 104, overtimePeriods: 0 },
+  homeTeam: BOS,
+  awayTeam: DEN,
+  homePlayers: [
+    {
+      playerId: 'p-bos-1',
+      displayName: 'Box Player',
+      starter: true,
+      minutesLabel: '34.2',
+      points: 28,
+      rebounds: 6,
+      assists: 7,
+      steals: 1,
+      blocks: 0,
+      fieldGoalsLabel: '11/18',
+      threesLabel: '3/6',
+      freeThrowsLabel: '3/4',
+      isControlled: true,
+    },
+  ],
+  awayPlayers: [],
+  note: 'Saved box · every line comes from the committed game.',
+};
+
+test('SSR renders a saved box and its close action in the Season destination', () => {
+  const body = renderDestination({
+    destination: 'season',
+    seasonDestination: { ...SEASON_VIEW, box: SAVED_BOX, standingsLabel: 'Final', final: true },
+    onSelectDestination: () => undefined,
+  });
+  expect(body).toContain('Saved box · Game 1');
+  expect(body).toContain('Close box');
+  expect(body).toContain('Box Player');
+  expect(body).toContain('11/18');
+  expect(body).toContain('No player box was saved for this game.');
+  expect(body).toContain('Open the saved box for Game 1');
+});
 const LAL: HoopLegacyTeamView = {
   id: 'lal',
   label: 'Los Angeles Lakers',

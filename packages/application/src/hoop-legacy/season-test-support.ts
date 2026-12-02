@@ -2,6 +2,7 @@
 import {
   canonicalJson,
   hoopLegacyPlayoffBatchReceiptSchema,
+  hoopLegacyPositionAssignmentCommitInputSchema,
   hoopLegacyPregameChoiceReceiptSchema,
   hoopLegacyRotationAuditionCommitInputSchema,
   hoopLegacySeasonBatchReceiptSchema,
@@ -16,6 +17,8 @@ import {
   type HoopLegacyPlayoffBatchReceipt,
   type HoopLegacyPlayoffGameFacts,
   type HoopLegacyPlayoffPregameChoiceCommitInput,
+  type HoopLegacyPositionAssignmentCommitInput,
+  type HoopLegacyPositionAssignmentReceipt,
   type HoopLegacyPregameChoiceCommitInput,
   type HoopLegacyPregameChoiceReceipt,
   type HoopLegacyRotationAuditionCommitInput,
@@ -52,6 +55,7 @@ import type {
   HoopLegacyOffseasonCommitResult,
   HoopLegacyPlayoffBatchCommitResult,
   HoopLegacyPregameChoiceCommitResult,
+  HoopLegacyPositionAssignmentCommitResult,
   HoopLegacySeasonBatchCommitResult,
   HoopLegacySeasonBatchFixtureResult,
   HoopLegacySeasonBatchSimulationRequest,
@@ -402,6 +406,7 @@ export class MemoryHoopLegacySeasonRepository implements HoopLegacySeasonReposit
       playerId: input.applied.playerId,
       franchiseId: input.decision.franchiseId,
       applied: input.applied,
+      development: input.development?.outcome ?? null,
       committedAtIso: input.command.committedAtIso,
     });
     this.universe = input.universe;
@@ -517,6 +522,34 @@ export class MemoryHoopLegacySeasonRepository implements HoopLegacySeasonReposit
     this.universe = validated.universe;
     this.careerCommands.set(validated.command.commandId, {
       kind: 'rotation-audition',
+      command: validated.command,
+      receipt: validated.receipt,
+    });
+    return { status: 'committed', receipt: validated.receipt };
+  }
+
+  async commitPositionAssignment(
+    input: HoopLegacyPositionAssignmentCommitInput,
+  ): Promise<HoopLegacyPositionAssignmentCommitResult> {
+    const validated = hoopLegacyPositionAssignmentCommitInputSchema.parse(input);
+    const stored = this.careerCommands.get(validated.command.commandId);
+    if (stored !== undefined) {
+      if (
+        stored.kind !== 'position-assignment' ||
+        canonicalJson(stored.command) !== canonicalJson(validated.command)
+      ) {
+        throw conflict('position assignment command payload changed');
+      }
+      return { status: 'replayed', receipt: stored.receipt as HoopLegacyPositionAssignmentReceipt };
+    }
+    const universe = this.universe;
+    if (universe === null) throw new Error('missing universe');
+    if (universe.revision !== validated.command.expectedRevision) {
+      throw stale('stale position assignment');
+    }
+    this.universe = validated.universe;
+    this.careerCommands.set(validated.command.commandId, {
+      kind: 'position-assignment',
       command: validated.command,
       receipt: validated.receipt,
     });

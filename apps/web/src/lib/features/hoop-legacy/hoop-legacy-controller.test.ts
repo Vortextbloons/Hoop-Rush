@@ -1915,3 +1915,66 @@ test('skips the Rise showcase to its position default and reloads the same draft
     db.close();
   }
 }, 60_000);
+
+test('starts a rotation audition, reloads mid-trial, reviews, and keeps game actions usable', async () => {
+  installTestEnvironment();
+  const db = new HoopRushDatabase(testDatabaseName('hoop-legacy-audition-flow'));
+  await db.open();
+  try {
+    const repository = createHoopLegacyUniverseRepository(db);
+    const first = createController(repository).controller;
+    const initial = await reachCareer(first);
+    expect(initial.audition?.status).toBe('none');
+    expect(initial.audition?.canStart).toBe(true);
+    expect(initial.audition?.competitors.length).toBeGreaterThan(0);
+
+    await first.startAudition();
+    expect(requireCareer(first.view).audition?.status).toBe('active');
+    first.dispose();
+
+    const reloaded = createController(repository).controller;
+    await reloaded.load();
+    expect(requireCareer(reloaded.view).audition?.status).toBe('active');
+
+    for (let step = 0; step < 12; step += 1) {
+      const state = requireCareer(reloaded.view);
+      if (state.audition?.status === 'ready') break;
+      if (state.season.decision !== null) {
+        reloaded.selectApproach('scoring-load');
+        await reloaded.simulateDecision();
+      } else {
+        await reloaded.nextGame();
+      }
+    }
+    const ready = requireCareer(reloaded.view);
+    if (ready.audition === null || ready.audition === undefined)
+      throw new Error('Expected a ready audition');
+    expect(ready.audition.status).toBe('ready');
+    expect(ready.audition.allowedDecisions.length).toBeGreaterThan(0);
+    const decision = ready.audition.allowedDecisions[0]?.decision;
+    if (decision === undefined) throw new Error('Expected an allowed review decision');
+
+    await reloaded.reviewAudition(decision);
+    const reviewed = requireCareer(reloaded.view);
+    expect(reviewed.audition?.status).toBe('completed');
+    expect(reviewed.audition?.outcomeLabel).toContain('min / game');
+
+    const gamesBefore = reviewed.season.progress.controlledGamesPlayed;
+    if (reviewed.season.decision !== null) {
+      reloaded.selectApproach('scoring-load');
+      await reloaded.simulateDecision();
+    } else {
+      await reloaded.nextGame();
+    }
+    expect(
+      requireCareer(reloaded.view).season.progress.controlledGamesPlayed,
+    ).toBeGreaterThanOrEqual(gamesBefore);
+
+    await reloaded.reviewAudition(decision);
+    expect(requireCareer(reloaded.view).audition?.status).toBe('completed');
+    reloaded.dispose();
+  } finally {
+    await db.delete();
+    db.close();
+  }
+}, 180_000);

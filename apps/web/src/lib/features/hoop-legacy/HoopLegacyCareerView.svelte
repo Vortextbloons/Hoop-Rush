@@ -29,6 +29,8 @@
   import HoopLegacyTrainingCampPanel from './HoopLegacyTrainingCampPanel.svelte';
   import HoopLegacyCareerHistory from './HoopLegacyCareerHistory.svelte';
   import HoopLegacySeasonSummary from './HoopLegacySeasonSummary.svelte';
+  import HoopLegacyAuditionPanel from './HoopLegacyAuditionPanel.svelte';
+  import HoopLegacyDevelopmentPanel from './HoopLegacyDevelopmentPanel.svelte';
   import { hoopLegacyCareerNavItemsOf } from './hoop-legacy-view.js';
   import type {
     HoopLegacyCareerViewProps,
@@ -58,6 +60,7 @@
     onNextGame,
     onPause,
     onSelectApproach,
+    onSelectDevelopment,
     onSimulateDecision,
     onWatchDecision,
     onDismissPlayback,
@@ -76,6 +79,11 @@
     onSelectFreeAgentOffer,
     onSignFreeAgent,
     onSelectHistorySeason,
+    audition = null,
+    onStartAudition,
+    onReviewAudition,
+    onOpenSeasonBox,
+    onCloseSeasonBox,
     destination = 'home',
     playerDestination = null,
     seasonDestination = null,
@@ -322,6 +330,57 @@
       {/each}
     </fieldset>
 
+    {#if decision.development}
+      {@const training = decision.development}
+      <section class="hl-training" aria-label="Midseason training">
+        <div class="hl-training-head">
+          <div>
+            <p class="hl-training-window">{training.windowLabel}</p>
+            <h3>{training.headline}</h3>
+            <p class="hl-training-detail">{training.detail}</p>
+          </div>
+          <Badge tone="neutral">Optional</Badge>
+        </div>
+        <p class="hl-training-role">{training.roleContext}</p>
+        <fieldset class="hl-training-options" disabled={training.busy}>
+          <legend>Train a skill or skip</legend>
+          {#each training.options as option (option.rating)}
+            <label
+              class="hl-training-option"
+              data-selected={training.selectedRating === option.rating}
+            >
+              <input
+                class="hl-training-input"
+                type="radio"
+                name="hl-midseason-training"
+                value={option.rating}
+                checked={training.selectedRating === option.rating}
+                onchange={() => onSelectDevelopment?.(option.rating)}
+              />
+              <span class="hl-training-copy">
+                <strong>{option.label}</strong>
+                <span>{option.effectLabel}</span>
+              </span>
+            </label>
+          {/each}
+          <label class="hl-training-option hl-training-skip" data-selected={training.skipped}>
+            <input
+              class="hl-training-input"
+              type="radio"
+              name="hl-midseason-training"
+              value="skip"
+              checked={training.skipped}
+              onchange={() => onSelectDevelopment?.(null)}
+            />
+            <span class="hl-training-copy">
+              <strong>Skip training</strong>
+              <span>Keep every rating and OVR as they are.</span>
+            </span>
+          </label>
+        </fieldset>
+      </section>
+    {/if}
+
     <div class="hl-action-buttons">
       <Button tone="primary" disabled={!decision.canSubmit} onclick={() => run(onSimulateDecision)}>
         <Play size={16} aria-hidden="true" />
@@ -333,8 +392,8 @@
       </Button>
     </div>
     <p class="hl-action-note">
-      Pick an approach above. The result commits before it is shown, and watching uses the same
-      saved game as fast simulation.
+      Pick an approach above. Training is optional and commits with this same game; watching uses
+      the same saved result as fast simulation.
     </p>
   </Panel>
 {/snippet}
@@ -567,7 +626,12 @@
     {:else if destination === 'player' && playerDestination !== null}
       <HoopLegacyPlayerView view={playerDestination} />
     {:else if destination === 'season' && seasonDestination !== null}
-      <HoopLegacySeasonPanel view={seasonDestination} {manifest} />
+      <HoopLegacySeasonPanel
+        view={seasonDestination}
+        {manifest}
+        onOpenBox={(fixtureId) => onOpenSeasonBox?.(fixtureId)}
+        onCloseBox={() => onCloseSeasonBox?.()}
+      />
     {:else if destination === 'playoffs' && playoffDestination !== null}
       <HoopLegacyPlayoffView
         view={playoffDestination}
@@ -585,6 +649,15 @@
         <div class="hl-career-main">
           {#if career !== null}
             {@render careerHero(career)}
+          {/if}
+
+          {#if audition !== null}
+            <HoopLegacyAuditionPanel
+              view={audition}
+              onStart={onStartAudition}
+              onReview={onReviewAudition}
+              {onRetry}
+            />
           {/if}
 
           {#if camp !== null}
@@ -640,6 +713,10 @@
 
           {#if season.lastResult !== null}
             {@render lastResultPanel(season.lastResult)}
+          {/if}
+
+          {#if season.developmentRecap}
+            <HoopLegacyDevelopmentPanel recap={season.developmentRecap} />
           {/if}
 
           {#if season.summary !== null}
@@ -1152,6 +1229,122 @@
     color: var(--hl-muted);
     font-size: 0.72rem;
     line-height: 1.45;
+  }
+
+  .hl-training {
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--hl-line);
+  }
+
+  .hl-training-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.6rem;
+  }
+
+  .hl-training-window {
+    margin: 0;
+    color: var(--hl-gold);
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .hl-training-head h3 {
+    margin: 0.2rem 0 0;
+    color: var(--hl-paper);
+    font-family: var(--font-display);
+    font-size: 1.15rem;
+    font-weight: 800;
+    line-height: 1;
+    text-transform: uppercase;
+  }
+
+  .hl-training-detail {
+    max-width: 58rem;
+    margin: 0.4rem 0 0;
+    color: var(--hl-muted);
+    font-size: 0.76rem;
+    line-height: 1.5;
+  }
+
+  .hl-training-role {
+    margin: 0.55rem 0 0;
+    color: var(--hl-focus);
+    font-size: 0.74rem;
+    line-height: 1.45;
+  }
+
+  .hl-training-options {
+    display: grid;
+    gap: 0.4rem;
+    margin: 0.7rem 0 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .hl-training-options legend {
+    margin-bottom: 0.4rem;
+    color: var(--hl-muted);
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .hl-training-option {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.55rem;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid var(--hl-line);
+    border-radius: 0.55rem;
+    background: color-mix(in srgb, var(--hl-navy) 38%, transparent);
+    cursor: pointer;
+  }
+
+  .hl-training-option:hover {
+    border-color: color-mix(in srgb, var(--hl-gold) 45%, var(--hl-line));
+  }
+
+  .hl-training-option:has(.hl-training-input:focus-visible) {
+    outline: 2px solid var(--hl-focus);
+    outline-offset: 2px;
+  }
+
+  .hl-training-option[data-selected='true'] {
+    border-color: var(--hl-gold);
+    background: color-mix(in srgb, var(--hl-gold) 10%, transparent);
+  }
+
+  .hl-training-input {
+    margin: 0.2rem 0 0;
+    accent-color: var(--hl-gold);
+  }
+
+  .hl-training-copy {
+    display: grid;
+    gap: 0.12rem;
+    min-width: 0;
+  }
+
+  .hl-training-copy strong {
+    color: var(--hl-paper);
+    font-size: 0.8rem;
+  }
+
+  .hl-training-copy span {
+    color: var(--hl-muted);
+    font-size: 0.7rem;
+    line-height: 1.4;
+  }
+
+  .hl-training-skip {
+    border-style: dashed;
   }
 
   .hl-action-buttons {

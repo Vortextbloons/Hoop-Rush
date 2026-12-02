@@ -34,9 +34,26 @@ function lineup(
 
 function lineups(side: 'home' | 'away', facts: ReturnType<typeof lineup>[]) {
   return {
-    version: 1 as const,
+    version: 2 as const,
     side,
     sampleThreshold: 20,
+    pairs: [
+      {
+        homePlayerIds: ['a', 'b', 'c', 'd', 'e'],
+        awayPlayerIds: ['f', 'g', 'h', 'i', 'j'],
+        homePossessions: 20,
+        awayPossessions: 20,
+        homePoints: 0,
+        awayPoints: 0,
+      },
+    ],
+    omittedPairs: {
+      pairs: 0,
+      homePossessions: 0,
+      awayPossessions: 0,
+      homePoints: 0,
+      awayPoints: 0,
+    },
     lineups: facts,
     omitted: {
       lineups: 0,

@@ -515,6 +515,15 @@ export {
   type FullCourtSeasonStatsSummary,
 } from './modes/full-court/report-season.ts';
 export {
+  buildFullCourtImpact,
+  FULL_COURT_IMPACT_MIN_POSSESSIONS,
+  FULL_COURT_IMPACT_RIDGE_LAMBDA,
+  type FullCourtImpactFactor,
+  type FullCourtImpactInput,
+  type FullCourtImpactRow,
+  type FullCourtImpactSummary,
+} from './modes/full-court/impact.ts';
+export {
   fullCourtPlayoffSeeds,
   fullCourtStandings,
   type FullCourtPlayoffSeeds,

@@ -59,6 +59,10 @@ import {
   hoopLegacyRookieOutlookSchema,
   hoopLegacyRotationAuditionSchema,
 } from './hoop-legacy-opportunity.ts';
+import {
+  hoopLegacyPositionAssignmentSchema,
+  hoopLegacyPositionResponseSchema,
+} from './hoop-legacy-position.ts';
 
 export {
   HOOP_LEGACY_DRAFT_CLASS_SIZE,
@@ -617,6 +621,11 @@ export const hoopLegacyCareerSchema = z
     outlook: hoopLegacyRookieOutlookSchema.optional(),
     /** The durable short rotation trial; absent when no trial was ever started. */
     rotationAudition: hoopLegacyRotationAuditionSchema.nullable().optional(),
+    /**
+     * V1.5 temporary position assignment. Optional so V1.5 saves written before
+     * assignments still parse; the resolved response owns its short window.
+     */
+    positionAssignment: hoopLegacyPositionAssignmentSchema.nullable().optional(),
     pendingOffers: z.array(hoopLegacyUndraftedOfferSchema).max(5),
     /** Deterministic veteran offers while the controlled athlete is unsigned. */
     freeAgentOffers: z.array(hoopLegacyFreeAgentOfferSchema).max(5).optional(),
@@ -1409,7 +1418,8 @@ export type HoopLegacyCareerCommandReceipt =
   | HoopLegacyStartCareerReceipt
   | HoopLegacyUndraftedSigningReceipt
   | HoopLegacyFreeAgentSigningReceipt
-  | HoopLegacyRotationAuditionReceipt;
+  | HoopLegacyRotationAuditionReceipt
+  | HoopLegacyPositionAssignmentReceipt;
 
 export const hoopLegacyStartCareerCommitInputSchema = z
   .object({
@@ -1840,4 +1850,129 @@ export const hoopLegacyRotationAuditionCommitInputSchema = z
   });
 export type HoopLegacyRotationAuditionCommitInput = z.infer<
   typeof hoopLegacyRotationAuditionCommitInputSchema
+>;
+
+/**
+ * Responds to one saved temporary position assignment. The offer itself is
+ * derived from the queued pregame decision, so the command names only its stable
+ * identity and the player's answer; the coach's reply is recomputed from roster
+ * fit and stored with the short window.
+ */
+export const hoopLegacyPositionAssignmentCommandSchema = z
+  .object({
+    universeId: idSchema,
+    expectedRevision: z.number().int().nonnegative(),
+    commandId: commandIdSchema,
+    seasonKey: seasonKeySchema,
+    offerId: idSchema,
+    response: hoopLegacyPositionResponseSchema,
+    committedAtIso: z.iso.datetime(),
+  })
+  .strict();
+export type HoopLegacyPositionAssignmentCommand = z.infer<
+  typeof hoopLegacyPositionAssignmentCommandSchema
+>;
+
+export const hoopLegacyPositionAssignmentReceiptSchema = hoopLegacyCareerCommandReceiptBaseSchema
+  .extend({
+    seasonKey: seasonKeySchema,
+    offerId: idSchema,
+    response: hoopLegacyPositionResponseSchema,
+    positionBefore: positionSchema,
+    positionAfter: positionSchema.nullable(),
+    roleBefore: hoopLegacyCareerRoleSchema,
+    roleAfter: hoopLegacyCareerRoleSchema,
+    throughScheduleOrder: z
+      .number()
+      .int()
+      .min(0)
+      .max(82 * 15),
+    coachResponse: z.string().min(1).max(280),
+  })
+  .strict()
+  .refine((receipt) => receipt.revisionAfter === receipt.revisionBefore + 1, {
+    message: 'a position assignment command must advance one revision',
+  });
+export type HoopLegacyPositionAssignmentReceipt = z.infer<
+  typeof hoopLegacyPositionAssignmentReceiptSchema
+>;
+
+export const hoopLegacyPositionAssignmentCommitInputSchema = z
+  .object({
+    command: hoopLegacyPositionAssignmentCommandSchema,
+    universe: hoopLegacyUniverseSchema,
+    receipt: hoopLegacyPositionAssignmentReceiptSchema,
+  })
+  .strict()
+  .superRefine((input, context) => {
+    const { command, universe, receipt } = input;
+    if (command.universeId !== universe.universeId) {
+      context.addIssue({
+        code: 'custom',
+        path: ['universe', 'universeId'],
+        message: 'the command and universe must name the same universe',
+      });
+    }
+    if (universe.revision !== command.expectedRevision + 1) {
+      context.addIssue({
+        code: 'custom',
+        path: ['universe', 'revision'],
+        message: 'a position assignment command must advance exactly one revision',
+      });
+    }
+    if (
+      receipt.commandId !== command.commandId ||
+      receipt.universeId !== command.universeId ||
+      receipt.offerId !== command.offerId ||
+      receipt.response !== command.response ||
+      receipt.seasonKey !== command.seasonKey ||
+      receipt.revisionBefore !== command.expectedRevision ||
+      receipt.revisionAfter !== universe.revision
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['receipt'],
+        message: 'the position assignment receipt must describe its command',
+      });
+    }
+    const career = universe.career ?? null;
+    const assignment = career?.positionAssignment ?? null;
+    if (career === null || career.status !== 'active' || career.role === null) {
+      context.addIssue({
+        code: 'custom',
+        path: ['universe', 'career'],
+        message: 'a position assignment needs an active career role',
+      });
+    } else if (assignment === null) {
+      context.addIssue({
+        code: 'custom',
+        path: ['universe', 'career', 'positionAssignment'],
+        message: 'a position assignment command must store its response',
+      });
+    } else if (
+      assignment.assignmentId !== receipt.offerId ||
+      assignment.response !== receipt.response ||
+      assignment.assignedPosition !== receipt.positionAfter ||
+      assignment.roleAfter.minutesPerGame !== receipt.roleAfter.minutesPerGame ||
+      assignment.roleAfter.assignment !== receipt.roleAfter.assignment ||
+      assignment.throughScheduleOrder !== receipt.throughScheduleOrder ||
+      career.role.minutesPerGame !== receipt.roleAfter.minutesPerGame ||
+      career.role.assignment !== receipt.roleAfter.assignment
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['universe', 'career'],
+        message: 'the stored assignment and role must match the position assignment receipt',
+      });
+    }
+    if (career !== null && career.controlledPlayerId !== receipt.controlledPlayerId) {
+      context.addIssue({
+        code: 'custom',
+        path: ['receipt', 'controlledPlayerId'],
+        message: 'the receipt must describe the controlled athlete',
+      });
+    }
+  });
+export type HoopLegacyPositionAssignmentCommitInput = z.infer<
+  typeof hoopLegacyPositionAssignmentCommitInputSchema
 >;

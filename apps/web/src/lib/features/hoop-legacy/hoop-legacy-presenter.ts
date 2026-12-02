@@ -1,4 +1,7 @@
-import type { HoopLegacyCareerSnapshot } from '@hoop-rush/application/hoop-legacy';
+import type {
+  HoopLegacyCareerSnapshot,
+  HoopLegacyRookieOpportunitySnapshot,
+} from '@hoop-rush/application/hoop-legacy';
 import {
   HOOP_LEGACY_SEASON_FIXTURE_COUNT,
   franchiseAbbreviation,
@@ -7,9 +10,13 @@ import {
   startingRosterEntryFor,
   type EraSimulationProfile,
   type HoopRushManifest,
+  type HoopLegacyAuditionVerdict,
   type HoopLegacyCareer,
   type HoopLegacyDraftFacts,
+  type HoopLegacyDraftTier,
   type HoopLegacyGameFacts,
+  type HoopLegacyOpeningKind,
+  type HoopLegacyRookieOutlook,
   type HoopLegacyScheduledFixture,
   type HoopLegacyUniverse,
   type ModernRosterFranchise,
@@ -31,6 +38,7 @@ import type {
   HoopLegacyDraftOfferView,
   HoopLegacyDraftOutcomeView,
   HoopLegacyDraftProspectView,
+  HoopLegacyDraftReadoutView,
   HoopLegacyDraftViewProps,
 } from './hoop-legacy-draft-view.js';
 import {
@@ -38,7 +46,8 @@ import {
   hoopLegacyDraftRoundLabel,
   hoopLegacyPickLabel,
 } from './hoop-legacy-draft-view.js';
-import { listHoopLegacyOriginStories } from '@hoop-rush/engine';
+import { HOOP_LEGACY_AUDITION_REVIEW_GAMES, listHoopLegacyOriginStories } from '@hoop-rush/engine';
+import type { HoopLegacySetupErrorView } from './hoop-legacy-setup-view.js';
 import type {
   HoopLegacyCareerModeView,
   HoopLegacyEraOptionView,
@@ -47,8 +56,11 @@ import type {
   HoopLegacyOriginStoryOptionView,
 } from './hoop-legacy-setup-view.js';
 import type {
+  HoopLegacyAuditionView,
   HoopLegacyCareerSummaryView,
   HoopLegacyFixtureView,
+  HoopLegacyOpportunityCompetitorView,
+  HoopLegacyOpportunityOutlookView,
   HoopLegacyPortraitView,
   HoopLegacyScoreView,
   HoopLegacyTeamView,
@@ -126,6 +138,211 @@ const ROLE_LABELS: Readonly<Record<string, string>> = {
   bench: 'Bench',
   reserve: 'Reserve',
 };
+
+const DRAFT_TIER_LABELS: Readonly<Record<HoopLegacyDraftTier, string>> = {
+  lottery: 'Lottery pick',
+  'first-round': 'First-round pick',
+  'second-round': 'Second-round pick',
+  undrafted: 'Undrafted',
+};
+
+const CONTRACT_SECURITY_LABELS: Readonly<
+  Record<HoopLegacyRookieOutlook['investment']['contractSecurity'], string>
+> = {
+  guaranteed: 'Guaranteed',
+  partial: 'Partial guarantee',
+  'non-guaranteed': 'Non-guaranteed',
+  'two-way': 'Two-way',
+  camp: 'Camp invite',
+};
+
+const OPENING_LABELS: Readonly<Record<HoopLegacyOpeningKind, string>> = {
+  'open-job': 'Open job',
+  injury: 'Injury cover',
+  'thin-depth': 'Thin depth',
+  'versatile-cover': 'Two-position cover',
+  crowded: 'Crowded rotation',
+  'no-role': 'No clear role',
+};
+
+const CRITERION_LABELS: Readonly<Record<HoopLegacyRookieOutlook['evaluation'][number], string>> = {
+  'ball-security': 'Ball security',
+  'shot-creation': 'Shot creation',
+  spacing: 'Spacing',
+  'perimeter-defense': 'Perimeter defense',
+  rebounding: 'Rebounding',
+  'rim-protection': 'Rim protection',
+};
+
+const VERDICT_LABELS: Readonly<Record<HoopLegacyAuditionVerdict, string>> = {
+  expand: 'Expanded',
+  extend: 'Extended',
+  end: 'Ended',
+};
+
+const VERDICT_ACTIONS: Readonly<
+  Record<HoopLegacyAuditionVerdict, { readonly label: string; readonly note: string }>
+> = {
+  expand: { label: 'Expand the role', note: 'More minutes in the next rotation.' },
+  extend: { label: 'Extend the trial', note: 'Keep the workload for a longer look.' },
+  end: { label: 'End the trial', note: 'Return to the role you held before it.' },
+};
+
+function minutesText(value: number): string {
+  return String(Math.round(value * 10) / 10);
+}
+
+function minutesLabel(value: number): string {
+  return `${minutesText(value)} min / game`;
+}
+
+function competitorViewOf(entry: {
+  readonly playerId: string;
+  readonly displayName: string;
+  readonly overall: number;
+  readonly minutesPerGame: number;
+  readonly available: boolean;
+}): HoopLegacyOpportunityCompetitorView {
+  return {
+    playerId: entry.playerId,
+    displayName: entry.displayName,
+    overall: entry.overall,
+    minutesLabel: minutesLabel(entry.minutesPerGame),
+    available: entry.available,
+  };
+}
+
+export function hoopLegacyOpportunityOutlookViewOf(
+  outlook: HoopLegacyRookieOutlook,
+): HoopLegacyOpportunityOutlookView {
+  return {
+    minutesEstimateLabel: `${minutesText(outlook.projectedMinutesLow)}–${minutesText(outlook.projectedMinutesHigh)} min / game (estimate)`,
+    contractLabel: `${DRAFT_TIER_LABELS[outlook.investment.tier]} · ${CONTRACT_SECURITY_LABELS[outlook.investment.contractSecurity]}`,
+    openingLabel: OPENING_LABELS[outlook.opening],
+    openingDetail: outlook.openingReason,
+    evaluation: outlook.evaluation.map((criterion) => ({
+      label: CRITERION_LABELS[criterion],
+    })),
+    earnMore: outlook.earnMore,
+    ahead: outlook.ahead.map(competitorViewOf),
+  };
+}
+
+export function hoopLegacyDraftReadoutOf(input: {
+  readonly universe: HoopLegacyUniverse;
+  readonly career: HoopLegacyCareer;
+  readonly draft: HoopLegacyDraftFacts;
+  readonly manifest: HoopRushManifest | null;
+}): HoopLegacyDraftReadoutView | null {
+  const { career, draft } = input;
+  if (career.outlook == null) return null;
+  const pick = draft.picks.find((candidate) => candidate.prospectId === career.controlledPlayerId);
+  const signedTeamId = draft.signedFranchiseId;
+  const offer =
+    signedTeamId !== null && draft.signedContractKind !== null
+      ? draft.undraftedOffers.find(
+          (candidate) =>
+            candidate.franchiseId === signedTeamId &&
+            candidate.contractKind === draft.signedContractKind,
+        )
+      : undefined;
+  const teamId = pick?.franchiseId ?? signedTeamId;
+  const team =
+    teamId === null ? null : hoopLegacyTeamViewOf(input.universe, teamId, input.manifest);
+  const contractLabel = hoopLegacyContractKindLabel(draft.signedContractKind ?? 'training-camp');
+  return {
+    whyLabel: pick === undefined ? 'Why this fit' : `Why ${team?.label ?? 'the team'} picked you`,
+    whyDetail:
+      pick === undefined
+        ? offer === undefined
+          ? contractLabel
+          : `Team fit ${String(offer.teamFit)} · ${contractLabel}`
+        : `Readiness ${String(pick.readiness)} · Team fit ${String(pick.teamFit)} · ${hoopLegacyPickLabel(pick.pick, pick.round)}`,
+    outlook: hoopLegacyOpportunityOutlookViewOf(career.outlook),
+  };
+}
+
+/** The Home-slice audition, derived only from the saved opportunity snapshot. */
+export function hoopLegacyAuditionViewOf(input: {
+  readonly snapshot: HoopLegacyRookieOpportunitySnapshot | null;
+  readonly busy: boolean;
+  readonly error: HoopLegacySetupErrorView | null;
+}): HoopLegacyAuditionView | null {
+  const snapshot = input.snapshot;
+  if (snapshot === null) return null;
+  const read = snapshot.audition;
+  const outlook = hoopLegacyOpportunityOutlookViewOf(snapshot.outlook);
+  const competitors =
+    read.status === 'none' ? outlook.ahead : read.competitors.map(competitorViewOf);
+  const evidence = read.evidence;
+  const outcome = read.audition?.outcome ?? null;
+  const reviewAfter = read.reviewAfterGames ?? HOOP_LEGACY_AUDITION_REVIEW_GAMES;
+  const evidenceLabel = outcome?.reason ?? evidence?.reason ?? null;
+  const ratio = outcome?.performanceRatio ?? evidence?.performanceRatio ?? null;
+  const actual = outcome?.minutesPerGame ?? evidence?.minutesPerGame;
+  const allowedDecisions = read.allowedDecisions.map((decision) => ({
+    decision,
+    label: VERDICT_ACTIONS[decision].label,
+    note: VERDICT_ACTIONS[decision].note,
+  }));
+  const headline =
+    read.status === 'none'
+      ? 'Compete for a bigger role'
+      : read.status === 'active'
+        ? 'Rotation trial in progress'
+        : read.status === 'ready'
+          ? 'Your trial is ready for review'
+          : read.status === 'completed'
+            ? `Trial ${VERDICT_LABELS[outcome?.verdict ?? 'end'].toLowerCase()}`
+            : 'That trial belongs to an earlier season';
+  const detail =
+    read.status === 'none'
+      ? `The staff will judge ${outlook.evaluation.map((criterion) => criterion.label.toLowerCase()).join(' and ')} over a short trial.`
+      : read.status === 'active'
+        ? `The coach reviews after ${String(reviewAfter)} committed games.`
+        : read.status === 'ready'
+          ? (evidenceLabel ?? 'The trial is ready for a coach review.')
+          : read.status === 'completed'
+            ? (outcome?.reason ?? 'The role change is saved with the league.')
+            : 'It cannot be reviewed in this season.';
+  const reviewWindowLabel =
+    read.status === 'none'
+      ? `Review after ${String(reviewAfter)} games`
+      : read.status === 'completed'
+        ? `Reviewed after ${String(outcome?.gamesObserved ?? read.gamesObserved)} games`
+        : read.status === 'expired'
+          ? 'Earlier season'
+          : `${String(read.gamesObserved)} of ${String(reviewAfter)} games committed · ${String(read.gamesUntilReview)} to go`;
+  return {
+    status: read.status,
+    headline,
+    detail,
+    outlook,
+    actualMinutesLabel: actual === undefined ? null : `${minutesLabel(actual)} (committed)`,
+    competitors,
+    gamesObserved: read.gamesObserved,
+    reviewWindowLabel,
+    evidenceLabel,
+    performanceLabel: ratio === null ? null : `${String(ratio)}× the best competing rate`,
+    allowedDecisions,
+    outcomeLabel:
+      read.status === 'completed' && outcome !== null
+        ? `${VERDICT_LABELS[outcome.verdict]} · ${ROLE_LABELS[outcome.roleAfter.assignment] ?? outcome.roleAfter.assignment} · ${minutesLabel(outcome.roleAfter.minutesPerGame)}`
+        : null,
+    savedNote:
+      read.status === 'active' || read.status === 'ready'
+        ? 'Saved with the league. Reloading this save returns to the same trial.'
+        : read.status === 'completed'
+          ? 'The new role is saved and feeds the next game.'
+          : read.status === 'expired'
+            ? 'No action is available for this trial.'
+            : 'Starting commits the trial and sets your workload for the next game.',
+    canStart: read.canStart && competitors.length > 0,
+    canReview: read.canReview && allowedDecisions.length > 0,
+    busy: input.busy,
+    error: input.error,
+  };
+}
 
 const POSITION_LABEL: Readonly<Record<Position, string>> = {
   PG: hoopLegacyPositionLabel('PG'),
@@ -562,6 +779,7 @@ export function hoopLegacyDraftViewOf(input: {
     leagueLabel: `${hoopLegacyEraLabel(universe.pinnedProfile.eraId)} · ${universe.seasonKey}`,
     prospect: prospectView,
     outcome,
+    readout: hoopLegacyDraftReadoutOf({ universe, career, draft, manifest }),
     scouting: hoopLegacyScoutingViewOf(
       draft.scouting,
       null,
@@ -595,6 +813,22 @@ function draftOutcomeOf(input: {
       detail: `${hoopLegacyDraftRoundLabel(outcome.round)}, pick ${String(outcome.pick)}. Your first NBA roster spot is on the board.`,
       pickLabel: hoopLegacyPickLabel(outcome.pick, outcome.round),
       team,
+    };
+  }
+  if (input.draft.signedFranchiseId !== null && input.draft.signedContractKind !== null) {
+    const team = hoopLegacyTeamViewOf(
+      input.universe,
+      input.draft.signedFranchiseId,
+      input.manifest,
+    );
+    const contractLabel = hoopLegacyContractKindLabel(input.draft.signedContractKind);
+    return {
+      kind: 'undrafted',
+      headline: `Signed with the ${team.label}`,
+      detail: `${contractLabel}. Your rookie role and first chance at minutes are saved with the league.`,
+      pickLabel: contractLabel,
+      team,
+      signed: true,
     };
   }
   return {

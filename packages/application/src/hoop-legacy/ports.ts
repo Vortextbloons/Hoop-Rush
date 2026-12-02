@@ -16,6 +16,8 @@ import type {
   HoopLegacyPlayoffBatchReceipt,
   HoopLegacyPlayoffGameFacts,
   HoopLegacyPlayoffPregameChoiceCommitInput,
+  HoopLegacyPositionAssignmentCommitInput,
+  HoopLegacyPositionAssignmentReceipt,
   HoopLegacyPregameChoiceCommitInput,
   HoopLegacyPregameChoiceReceipt,
   HoopLegacyRotationAuditionCommitInput,
@@ -67,12 +69,18 @@ export interface HoopLegacyFixtureCommitResult {
 
 /** A committed career command, used to replay the original request safely. */
 export interface HoopLegacyCareerCommandLookup {
-  readonly kind: 'start-career' | 'undrafted-signing' | 'free-agent-signing' | 'rotation-audition';
+  readonly kind:
+    | 'start-career'
+    | 'undrafted-signing'
+    | 'free-agent-signing'
+    | 'rotation-audition'
+    | 'position-assignment';
   readonly command:
     | HoopLegacyStartCareerCommand
     | HoopLegacyUndraftedSigningCommand
     | HoopLegacyFreeAgentSigningCommand
-    | HoopLegacyRotationAuditionCommitInput['command'];
+    | HoopLegacyRotationAuditionCommitInput['command']
+    | HoopLegacyPositionAssignmentCommitInput['command'];
   readonly receipt: HoopLegacyCareerCommandReceipt;
 }
 
@@ -155,6 +163,11 @@ export interface HoopLegacyRotationAuditionCommitResult {
   readonly receipt: HoopLegacyRotationAuditionReceipt;
 }
 
+export interface HoopLegacyPositionAssignmentCommitResult {
+  readonly status: 'committed' | 'replayed';
+  readonly receipt: HoopLegacyPositionAssignmentReceipt;
+}
+
 /** One universe snapshot with the committed player facts that snapshot scopes. */
 export interface HoopLegacyPlayerSeasonFactsRead {
   readonly universe: HoopLegacyUniverse;
@@ -182,6 +195,10 @@ export interface HoopLegacySeasonRepositoryPort extends HoopLegacyCareerReposito
   commitRotationAudition(
     input: HoopLegacyRotationAuditionCommitInput,
   ): Promise<HoopLegacyRotationAuditionCommitResult>;
+  /** Stores a temporary position response and its career change atomically. */
+  commitPositionAssignment(
+    input: HoopLegacyPositionAssignmentCommitInput,
+  ): Promise<HoopLegacyPositionAssignmentCommitResult>;
   listGameFacts(
     universeId: string,
     offset?: number,

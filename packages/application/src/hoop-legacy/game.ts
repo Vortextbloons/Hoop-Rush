@@ -20,6 +20,7 @@ import {
 } from '@hoop-rush/data-contracts';
 import {
   hoopLegacyFutureGameDays,
+  hoopLegacyPositionStartingFive,
   hoopLegacyRebaseCarriedSeasonHealth,
   hoopLegacyRebaseRegularSeasonHealth,
   hoopLegacyRegularSeasonDayOffset,
@@ -223,6 +224,7 @@ function careerRotationFor(
   universe: HoopLegacyUniverse,
   franchiseId: string,
   roster: readonly SimulationPlayer[],
+  scheduleOrder: number,
 ): Pick<HoopLegacyFixtureInput['home'], 'activePlayerIds' | 'rotation'> {
   const career = universe.career ?? null;
   if (career === null || career.status !== 'active' || career.placement === null) return {};
@@ -261,12 +263,29 @@ function careerRotationFor(
       playerId === career.controlledPlayerId ? career.role.minutesPerGame : otherMinutes;
   }
   const rotation: FullCourtRotationPlanInput = { minuteTargets };
+  const assignment = career.positionAssignment ?? null;
+  const assignedPosition =
+    assignment !== null &&
+    assignment.assignedPosition !== null &&
+    scheduleOrder >= assignment.startedAtScheduleOrder &&
+    scheduleOrder <= assignment.throughScheduleOrder
+      ? assignment.assignedPosition
+      : null;
+  if (assignedPosition !== null) {
+    const startingFive = hoopLegacyPositionStartingFive({
+      roster: dressed.map((entry) => entry.player),
+      playerId: career.controlledPlayerId,
+      position: assignedPosition,
+    });
+    if (startingFive !== null) rotation.startingFive = [...startingFive];
+  }
   return { activePlayerIds: active, rotation };
 }
 
 function teamInputOf(
   universe: HoopLegacyUniverse,
   franchiseId: string,
+  scheduleOrder: number,
 ): HoopLegacyFixtureInput['home'] {
   const franchise = franchiseOf(universe, franchiseId);
   const roster = hoopLegacyLiveRosterPlayers(universe, franchiseId);
@@ -274,7 +293,7 @@ function teamInputOf(
     teamId: franchise.franchiseId,
     displayName: franchise.displayName,
     roster,
-    ...careerRotationFor(universe, franchiseId, roster),
+    ...careerRotationFor(universe, franchiseId, roster, scheduleOrder),
   };
 }
 
@@ -398,8 +417,8 @@ export function buildHoopLegacyFixtureSimulationRequest(input: {
     gameNumber: fixture.scheduleOrder + 1,
     dataVersion: universe.source.dataVersion,
     profile,
-    home: teamInputOf(universe, fixture.homeFranchiseId),
-    away: teamInputOf(universe, fixture.awayFranchiseId),
+    home: teamInputOf(universe, fixture.homeFranchiseId, fixture.scheduleOrder),
+    away: teamInputOf(universe, fixture.awayFranchiseId, fixture.scheduleOrder),
   };
   return {
     seasonKey: universe.seasonKey,

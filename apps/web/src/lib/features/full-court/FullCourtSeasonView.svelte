@@ -13,13 +13,14 @@
   import { ArrowUpRight } from '@lucide/svelte';
   import {
     buildFullCourtAwards,
+    buildFullCourtImpact,
     buildFullCourtNotableMoments,
     buildFullCourtSeasonStats,
+    FULL_COURT_IMPACT_MIN_POSSESSIONS,
     fullCourtStandings,
     type FullCourtCatalogIndex,
     type FullCourtSeasonLock,
   } from '@hoop-rush/engine';
-  import { Dialog } from 'bits-ui';
   import { onMount } from 'svelte';
   import { franchiseIdentityOf } from '#lib/branding.js';
   import { recordLabel } from '#lib/format.js';
@@ -43,10 +44,12 @@
   import type { FullCourtArt } from './full-court-art.ts';
   import FullCourtAwardsPanel from './FullCourtAwardsPanel.svelte';
   import FullCourtGameDayPanel from './FullCourtGameDayPanel.svelte';
+  import FullCourtImpactDialog from './FullCourtImpactDialog.svelte';
+  import { fullCourtImpactView } from './full-court-impact-view.ts';
   import FullCourtMomentsPanel from './FullCourtMomentsPanel.svelte';
   import FullCourtPortrait from './FullCourtPortrait.svelte';
+  import FullCourtRosterStatsPanel from './FullCourtRosterStatsPanel.svelte';
   import FullCourtPostseasonView from './FullCourtPostseasonView.svelte';
-  import FullCourtSimTicker from './FullCourtSimTicker.svelte';
   import FullCourtSimulationControls from './FullCourtSimulationControls.svelte';
   import FullCourtTeamDetail from './FullCourtTeamDetail.svelte';
   import {
@@ -195,6 +198,10 @@
     selectedTeamId === null ? null : (rowByTeam.get(selectedTeamId) ?? null),
   );
   const userRow = $derived(rowByTeam.get(userTeamId) ?? null);
+  const recordText = $derived(recordLabel(userRow?.wins ?? 0, userRow?.losses ?? 0));
+  const lastSimResult = $derived(
+    simTicker.length === 0 ? null : simTicker[0]?.won === true ? 'win' : 'loss',
+  );
   const userIdentity = $derived(
     manifest === null ? null : franchiseIdentityOf(manifest, userTeamId),
   );
@@ -355,6 +362,13 @@
   const userRosterStats = $derived(
     awards?.playerRows.filter((row) => row.teamId === userTeamId && row.games > 0) ?? [],
   );
+  const impact = $derived(
+    buildFullCourtImpact({
+      userTeamId,
+      regularScores: scores,
+      playerRows: awards?.playerRows ?? userRosterStats,
+    }),
+  );
 
   function teamName(teamId: string): string {
     return teamsById.get(teamId)?.displayName ?? teamId;
@@ -396,10 +410,6 @@
   }
 </script>
 
-{#snippet simTickerPanel()}
-  <FullCourtSimTicker ticks={simTicker} {userTeamId} teams={teamsById} {manifest} />
-{/snippet}
-
 {#snippet simControlsBar()}
   <FullCourtSimulationControls
     phase="regular"
@@ -414,7 +424,6 @@
     {onStartPlayoffs}
     {onStopAfterGame}
     {onDismissNotice}
-    ticker={simTickerPanel}
   >
     {#snippet extraAction()}
       {#if onEditGamePlan !== undefined && section === 'home'}
@@ -565,11 +574,14 @@
             />
           {/if}
           <div class="min-w-0">
-            <h2
-              class="font-display text-5xl leading-none font-extrabold tracking-tight tabular-nums sm:text-6xl"
-            >
-              {recordLabel(userRow?.wins ?? 0, userRow?.losses ?? 0)}
-            </h2>
+            {#key recordText}
+              <h2
+                class="record-bump font-display inline-block text-5xl leading-none font-extrabold tracking-tight tabular-nums origin-left sm:text-6xl"
+                data-result={lastSimResult ?? undefined}
+              >
+                {recordText}
+              </h2>
+            {/key}
             <p class="mt-2 truncate text-sm font-semibold" title={userTeamName}>{userTeamName}</p>
             <p class="ui-micro mt-1 text-muted-foreground">
               {played} of {NBA_REGULAR_SEASON_GAMES_PER_TEAM} games played
@@ -696,8 +708,8 @@
 {/snippet}
 
 {#snippet statsPanel()}
-  <Panel as="section" padding="md" aria-label="Full Court season stats">
-    <SectionHeading eyebrow="Stats" title="Your season so far" level={2} size="md">
+  <Panel as="section" padding="md" aria-label="Full Court team stats">
+    <SectionHeading eyebrow="Team" title="Your season so far" level={2} size="md">
       {#snippet actions()}
         <Badge tone={seasonStats.lineups.coverageComplete ? 'positive' : 'neutral'}>
           {seasonStats.lineups.gamesRecorded} of {seasonStats.lineups.gamesExpected} games with lineup
@@ -753,14 +765,8 @@
   </Panel>
 
   {#if awards !== null}
-    <FullCourtAwardsPanel {awards} rosterStats={userRosterStats} {userTeamId} {art} />
+    <FullCourtRosterStatsPanel {awards} rosterStats={userRosterStats} {userTeamId} {art} />
   {/if}
-
-  <FullCourtMomentsPanel
-    userMoments={moments.userMoments}
-    leagueMoments={moments.leagueMoments}
-    {art}
-  />
 
   <Panel as="section" padding="md" aria-label="Full Court lineup lab">
     <SectionHeading
@@ -790,35 +796,26 @@
       {/snippet}
     </SectionHeading>
     {#if impactView === 'players'}
-      {@const selected = seasonStats.lineups.impact.find(
-        (row) => row.player.playerId === impactPlayerId,
-      )}
-      {#if seasonStats.lineups.impact.length > 0}
+      {@const selected = impact.rows.find((row) => row.player.playerId === impactPlayerId)}
+      {#if impact.rows.length > 0}
         <p class="mt-2 text-xs text-muted-foreground">
-          {seasonStats.lineups.impactGames} of {seasonStats.lineups.gamesExpected} played games with complete
-          lineup data. Net ratings are per 100 possessions. Off-court minutes come from games the player
-          appeared in. * Below {seasonStats.lineups.sampleThreshold} possessions.
+          {impact.gamesRecorded} of {seasonStats.lineups.gamesExpected} played games with paired lineup
+          facts. The 0–100 index blends lineup-adjusted offense and defense with box-score rates and a
+          shrunk on/off swing; 50 is an average player. * Below {FULL_COURT_IMPACT_MIN_POSSESSIONS}
+          possessions.
         </p>
         <div class="ui-stats-scroll mt-3">
           <PlayerStatsTable
             columns={[
-              {
-                key: 'minutes',
-                label: 'MPG',
-                value: (row) => (row.on.minutes / row.games).toFixed(1),
-              },
-              {
-                key: 'margin',
-                label: '+/- PER GAME',
-                value: (row) => (row.on.plusMinus / row.games).toFixed(1),
-              },
-              { key: 'on', label: 'ON NET', value: (row) => rateLabel(row.on.net) },
-              { key: 'off', label: 'OFF NET', value: (row) => rateLabel(row.off.net) },
-              { key: 'swing', label: 'ON/OFF', value: (row) => rateLabel(row.onOff) },
-            ] satisfies PlayerStatColumn<(typeof seasonStats.lineups.impact)[number]>[]}
-            rows={seasonStats.lineups.impact}
+              { key: 'index', label: 'IMPACT', value: (row) => String(row.index) },
+              { key: 'offense', label: 'OFF', value: (row) => String(row.offense) },
+              { key: 'defense', label: 'DEF', value: (row) => String(row.defense) },
+              { key: 'twoWay', label: '2WAY', value: (row) => String(row.twoWay) },
+              { key: 'context', label: 'ON/OFF', value: (row) => String(row.context) },
+            ] satisfies PlayerStatColumn<(typeof impact.rows)[number]>[]}
+            rows={impact.rows}
             rowKey={(row) => row.player.playerId}
-            caption="Full Court player impact"
+            caption="Full Court player impact index"
             stickyIdentity
             playerCellClass="ui-stats-player-cell"
             playerHeadCellClass="ui-stats-player-cell"
@@ -837,128 +834,29 @@
               </button>
             {/snippet}
             {#snippet cell(row, column)}
-              {@const small =
-                (column.key === 'on' && row.on.net !== null && !row.on.sampleMet) ||
-                (column.key === 'off' && row.off.net !== null && !row.off.sampleMet) ||
-                (column.key === 'swing' &&
-                  row.onOff !== null &&
-                  (!row.on.sampleMet || !row.off.sampleMet))}
               <span
-                class:font-bold={column.key === 'swing'}
-                class:text-positive={column.key === 'swing' && (row.onOff ?? 0) > 0}
-                class:text-negative={column.key === 'swing' && (row.onOff ?? 0) < 0}
+                class:font-bold={column.key === 'index'}
+                class:text-positive={column.key === 'index' && row.index >= 60}
+                class:text-negative={column.key === 'index' && row.index <= 40}
               >
-                {(column.key === 'swing' && (row.onOff ?? 0) > 0) ||
-                (column.key === 'margin' && row.on.plusMinus > 0)
-                  ? '+'
-                  : ''}{column.value(row)}{small ? ' *' : ''}
+                {column.value(row)}{row.sampleMet ? '' : ' *'}
               </span>
             {/snippet}
           </PlayerStatsTable>
         </div>
         {#if selected !== undefined}
-          {@const alternatives = seasonStats.lineups.rows.filter(
-            (row) => !row.playerIds.includes(selected.player.playerId),
-          )}
-          {@const comparisons = seasonStats.lineups.rows
-            .filter((row) => row.playerIds.includes(selected.player.playerId))
-            .flatMap((withPlayer) => {
-              const teammates = withPlayer.playerIds.filter(
-                (id) => id !== selected.player.playerId,
-              );
-              return alternatives
-                .filter((row) => teammates.every((id) => row.playerIds.includes(id)))
-                .map((withoutPlayer) => ({ withPlayer, withoutPlayer, teammates }));
-            })
-            .sort(
-              (left, right) =>
-                Math.min(right.withPlayer.pacePossessions, right.withoutPlayer.pacePossessions) -
-                Math.min(left.withPlayer.pacePossessions, left.withoutPlayer.pacePossessions),
-            )
-            .slice(0, 3)}
-          <DialogShell
+          <FullCourtImpactDialog
             open={true}
             onOpenChange={(open) => {
               if (!open) impactPlayerId = null;
             }}
-            layout="center"
-            size="lg"
-            closeLabel="Close player impact"
-            headerClass="mb-4"
-          >
-            {#snippet header()}
-              <div class="flex items-center gap-3">
-                <FullCourtPortrait player={selected.player} {art} size="md" />
-                <div>
-                  <Dialog.Title class="text-xl font-semibold"
-                    >{selected.player.displayName}</Dialog.Title
-                  >
-                  <Dialog.Description class="text-sm text-muted-foreground">
-                    Player impact &middot; {selected.games}
-                    {selected.games === 1 ? 'game' : 'games'}
-                  </Dialog.Description>
-                </div>
-              </div>
-            {/snippet}
-            <div class="grid gap-3">
-              <div class="grid gap-2 sm:grid-cols-2">
-                {#each [{ label: 'On court', sample: selected.on }, { label: 'Off court', sample: selected.off }] as { label, sample } (label)}
-                  <div class="rounded-md bg-surface-2 p-3 text-sm">
-                    <p class="font-semibold">{label}</p>
-                    <p class="mt-1 text-muted-foreground">
-                      {(sample.minutes / selected.games).toFixed(1)} min per game &middot;
-                      {possessionLabel(sample.possessions)} possessions total
-                      {sample.sampleMet ? '' : ' *'}
-                    </p>
-                    <p class="mt-1 text-muted-foreground">
-                      Offense {sample.offense?.toFixed(1) ?? '—'} &middot; Defense {sample.defense?.toFixed(
-                        1,
-                      ) ?? '—'} per 100 poss
-                    </p>
-                  </div>
-                {/each}
-              </div>
-              <h4 class="text-sm font-semibold">Same four teammates</h4>
-              {#each comparisons as { withPlayer, withoutPlayer, teammates } (`${withPlayer.key}:${withoutPlayer.key}`)}
-                {@const replacement = withoutPlayer.players.find(
-                  (player) => !teammates.includes(player.playerId),
-                )}
-                <div class="border-t border-line-soft pt-2 text-sm">
-                  <p class="text-xs text-muted-foreground">
-                    {withPlayer.players
-                      .filter((player) => teammates.includes(player.playerId))
-                      .map((player) => player.displayName)
-                      .join(' · ')}
-                  </p>
-                  <dl class="mt-1 grid gap-1 sm:grid-cols-2">
-                    {#each [{ player: selected.player, lineup: withPlayer }, { player: replacement, lineup: withoutPlayer }] as { player, lineup } (lineup.key)}
-                      <div>
-                        <dt class="font-semibold">{player?.displayName}</dt>
-                        <dd>
-                          {rateLabel(lineup.netRatingPer100)} net &middot; {possessionLabel(
-                            lineup.pacePossessions,
-                          )} poss{lineup.sampleMet ? '' : ' *'}
-                        </dd>
-                      </div>
-                    {/each}
-                  </dl>
-                </div>
-              {:else}
-                <p class="text-xs text-muted-foreground">
-                  No recorded substitution shared the same four teammates.
-                </p>
-              {/each}
-              {#if comparisons.length > 0}
-                <p class="text-xs text-muted-foreground">
-                  These groups may have faced different opponents and game situations.
-                </p>
-              {/if}
-            </div>
-          </DialogShell>
+            view={fullCourtImpactView(selected)}
+            {art}
+          />
         {/if}
       {:else}
         <p class="mt-3 text-sm text-muted-foreground">
-          Player impact needs a played game with complete lineup data.
+          Player impact needs played games with paired lineup facts.
         </p>
       {/if}
     {:else}
@@ -1052,6 +950,22 @@
       {/if}
     {/if}
   </Panel>
+
+  <FullCourtMomentsPanel
+    userMoments={moments.userMoments}
+    leagueMoments={moments.leagueMoments}
+    {art}
+  />
+{/snippet}
+
+{#snippet awardsPanel()}
+  {#if awards !== null}
+    <FullCourtAwardsPanel {awards} {userTeamId} {art} />
+  {:else}
+    <Panel as="section" padding="md" aria-label="Full Court awards">
+      <p class="text-xs text-muted-foreground">Play a game to populate award races.</p>
+    </Panel>
+  {/if}
 {/snippet}
 
 {#snippet leaguePanel()}
@@ -1133,8 +1047,10 @@
   {/if}
   {#if section === 'league'}
     {@render leaguePanel()}
-  {:else if section === 'stats'}
+  {:else if section === 'team'}
     {@render statsPanel()}
+  {:else if section === 'awards'}
+    {@render awardsPanel()}
   {:else if section === 'playoffs' && playoffMode}
     <FullCourtPostseasonView
       {lock}
@@ -1201,3 +1117,39 @@
     />
   {/if}
 </DialogShell>
+
+<style>
+  .record-bump[data-result='win'] {
+    animation: record-bump-win 280ms ease-out;
+  }
+
+  .record-bump[data-result='loss'] {
+    animation: record-bump-loss 280ms ease-out;
+  }
+
+  @keyframes record-bump-win {
+    0% {
+      transform: scale(1.3);
+      color: var(--color-accent);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+
+  @keyframes record-bump-loss {
+    0% {
+      transform: scale(1.3);
+      color: var(--color-negative);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .record-bump {
+      animation: none;
+    }
+  }
+</style>

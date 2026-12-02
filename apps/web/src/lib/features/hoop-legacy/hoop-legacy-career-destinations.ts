@@ -33,17 +33,21 @@ import type {
   HoopLegacyPlayerDestinationView,
   HoopLegacyPlayerRatingGroupView,
   HoopLegacyPlayerRatingView,
+  HoopLegacySeasonBoxFacts,
+  HoopLegacySeasonBoxPlayerView,
+  HoopLegacySeasonBoxView,
   HoopLegacySeasonDestinationView,
   HoopLegacySeasonResultFacts,
   HoopLegacySeasonResultView,
+  HoopLegacySeasonStandingFacts,
+  HoopLegacySeasonStandingsFacts,
   HoopLegacySeasonView,
+  HoopLegacyStandingRowView,
+  HoopLegacyStandingsView,
   HoopLegacyTeamView,
 } from './hoop-legacy-view.js';
 import { hoopLegacyFinalLabel } from './hoop-legacy-view.js';
-
-/** Only the most recent committed games are read when Season opens. */
-export const HOOP_LEGACY_SEASON_RESULTS_LIMIT = 5;
-const CALENDAR_WINDOW = 12;
+import { hoopLegacyLeaguePlayerEntries } from './hoop-legacy-watch.js';
 
 const RATING_LABELS: Readonly<Record<HoopLegacyRiseRatingKeyFacts, string>> = {
   insideScoring: 'Inside scoring',
@@ -286,10 +290,118 @@ function resultViewOf(
   };
 }
 
+function seasonPlayerDirectoryOf(universe: HoopLegacyUniverse): ReadonlyMap<string, string> {
+  const names = new Map<string, string>();
+  for (const franchise of universe.pinnedRoster.franchises) {
+    for (const player of franchise.players) names.set(player.playerId, player.displayName);
+  }
+  for (const entry of hoopLegacyLeaguePlayerEntries(universe)) {
+    names.set(entry.player.playerId, entry.player.displayName);
+  }
+  return names;
+}
+
+function standingsRowsOf(
+  rows: readonly HoopLegacySeasonStandingFacts[],
+  universe: HoopLegacyUniverse,
+  manifest: HoopRushManifest | null,
+  userFranchiseId: string | null,
+): HoopLegacyStandingRowView[] {
+  return [...rows]
+    .sort((left, right) => left.seed - right.seed)
+    .map((row) => ({
+      team: hoopLegacyTeamViewOf(universe, row.teamId, manifest),
+      wins: row.wins,
+      losses: row.losses,
+      seedLabel: `No. ${String(row.seed)}`,
+      qualified: row.qualified,
+      pointDifferentialLabel:
+        row.pointDifferential > 0
+          ? `+${String(row.pointDifferential)}`
+          : String(row.pointDifferential),
+      isUserTeam: row.teamId === userFranchiseId,
+    }));
+}
+
+function standingsViewOf(input: HoopLegacySeasonDestinationInput): HoopLegacyStandingsView {
+  const userFranchiseId = input.universe.career?.placement?.franchiseId ?? null;
+  const final = input.seasonView.summary?.standings ?? null;
+  if (final !== null) return final;
+  if (input.standings === null) return { east: [], west: [], userTeamId: userFranchiseId };
+  return {
+    east: standingsRowsOf(input.standings.east, input.universe, input.manifest, userFranchiseId),
+    west: standingsRowsOf(input.standings.west, input.universe, input.manifest, userFranchiseId),
+    userTeamId: userFranchiseId,
+  };
+}
+
+function boxPlayersOf(
+  lines: HoopLegacySeasonBoxFacts['playerStats']['home'],
+  directory: ReadonlyMap<string, string>,
+  controlledPlayerId: string | null,
+): readonly HoopLegacySeasonBoxPlayerView[] {
+  return lines.map((line) => ({
+    playerId: line.playerId,
+    displayName: directory.get(line.playerId) ?? line.playerId,
+    starter: line.started,
+    minutesLabel: (line.seconds / 60).toFixed(1),
+    points: line.points,
+    rebounds: line.rebounds,
+    assists: line.assists,
+    steals: line.steals,
+    blocks: line.blocks,
+    fieldGoalsLabel: `${String(line.fgm)}/${String(line.fga)}`,
+    threesLabel: `${String(line.tpm)}/${String(line.tpa)}`,
+    freeThrowsLabel: `${String(line.ftm)}/${String(line.fta)}`,
+    isControlled: line.playerId === controlledPlayerId,
+  }));
+}
+
+function boxViewOf(input: HoopLegacySeasonDestinationInput): HoopLegacySeasonBoxView | null {
+  const box = input.box;
+  if (box === null) return null;
+  const fixture = input.universe.fixtures[box.scheduleOrder];
+  const resolved =
+    fixture !== undefined && fixture.fixtureId === box.fixtureId
+      ? fixture
+      : (() => {
+          const match = input.universe.fixtures.find(
+            (candidate) => candidate.fixtureId === box.fixtureId,
+          );
+          return match ?? null;
+        })();
+  if (resolved === null) return null;
+  const score = {
+    home: box.homePoints,
+    away: box.awayPoints,
+    overtimePeriods: box.overtimePeriods,
+  };
+  const directory = seasonPlayerDirectoryOf(input.universe);
+  const controlled = input.universe.career?.controlledPlayerId ?? null;
+  return {
+    fixture: hoopLegacyFixtureViewOf(input.universe, resolved, input.manifest),
+    label: fixtureLabelOf(box.scheduleOrder),
+    finalLabel: box.outcome === 'forfeit' ? 'Forfeit' : hoopLegacyFinalLabel(score),
+    score,
+    homeTeam: hoopLegacyTeamViewOf(input.universe, resolved.homeFranchiseId, input.manifest),
+    awayTeam: hoopLegacyTeamViewOf(input.universe, resolved.awayFranchiseId, input.manifest),
+    homePlayers: boxPlayersOf(box.playerStats.home, directory, controlled),
+    awayPlayers: boxPlayersOf(box.playerStats.away, directory, controlled),
+    note:
+      box.outcome === 'forfeit'
+        ? 'Saved forfeit · no player box was recorded.'
+        : 'Saved box · every line comes from the committed game.',
+  };
+}
+
 export interface HoopLegacySeasonDestinationInput {
   readonly universe: HoopLegacyUniverse;
   readonly seasonView: HoopLegacySeasonView;
   readonly results: readonly HoopLegacySeasonResultFacts[];
+  readonly standings: HoopLegacySeasonStandingsFacts | null;
+  readonly box: HoopLegacySeasonBoxFacts | null;
+  readonly manifest: HoopRushManifest | null;
+  readonly loading: boolean;
   readonly error: HoopLegacySetupErrorView | null;
 }
 
@@ -303,19 +415,15 @@ export function hoopLegacySeasonDestinationViewOf(
       fixture.homeFranchiseId === userFranchiseId || fixture.awayFranchiseId === userFranchiseId,
   );
   const markers = seasonView.progress.markers;
-  const currentIndex = markers.findIndex((marker) => marker.current);
-  const start = currentIndex < 0 ? 0 : Math.max(0, currentIndex - Math.floor(CALENDAR_WINDOW / 3));
   const days = new Map(input.results.map((facts) => [facts.fixtureId, facts.dayOffset]));
-  const calendar = userFixtures.slice(start, start + CALENDAR_WINDOW).map((fixture) => {
-    const marker = markers[userFixtures.indexOf(fixture)];
+  const calendar = userFixtures.map((fixture, index) => {
+    const marker = markers[index];
     const played = marker?.played ?? fixture.scheduleOrder < universe.nextFixtureIndex;
     const dayOffset = days.get(fixture.fixtureId);
     return {
       id: fixture.fixtureId,
-      label: fixtureLabelOf(
-        userFixtures.findIndex((candidate) => candidate.fixtureId === fixture.fixtureId),
-      ),
-      fixture: hoopLegacyFixtureViewOf(universe, fixture),
+      label: fixtureLabelOf(index),
+      fixture: hoopLegacyFixtureViewOf(universe, fixture, input.manifest),
       status: played
         ? ('played' as const)
         : marker?.current === true
@@ -351,14 +459,17 @@ export function hoopLegacySeasonDestinationViewOf(
     ) {
       return [];
     }
-    return [resultViewOf(facts, hoopLegacyFixtureViewOf(universe, fixture), userFranchiseId)];
+    return [
+      resultViewOf(
+        facts,
+        hoopLegacyFixtureViewOf(universe, fixture, input.manifest),
+        userFranchiseId,
+      ),
+    ];
   });
-  const standings = seasonView.summary?.standings ?? {
-    east: [],
-    west: [],
-    userTeamId: userFranchiseId,
-  };
-  const hasStandings = standings.east.length > 0 || standings.west.length > 0;
+  const final = seasonView.stage === 'complete' && seasonView.summary !== null;
+  const standings = standingsViewOf(input);
+  const zeroGames = seasonView.progress.leagueGamesPlayed === 0;
   return {
     seasonLabel: universe.seasonKey,
     calendar,
@@ -367,19 +478,28 @@ export function hoopLegacySeasonDestinationViewOf(
         ? 'No controlled athlete is active, so there is no personal calendar.'
         : userFixtures.length === 0
           ? 'Your first fixture has not been scheduled.'
-          : `Games ${String(start + 1)}–${String(Math.min(start + CALENDAR_WINDOW, userFixtures.length))} of ${String(userFixtures.length)} · ${String(HOOP_LEGACY_SEASON_FIXTURE_COUNT)} league games in the season.`,
+          : `Games 1–${String(userFixtures.length)} of ${String(userFixtures.length)} · ${String(
+              seasonView.progress.controlledGamesPlayed,
+            )} played · ${String(HOOP_LEGACY_SEASON_FIXTURE_COUNT)} league games in the season.`,
     standings,
-    standingsNote: hasStandings
-      ? 'Final standings from the saved season.'
-      : 'League standings are recorded when the season closes.',
+    standingsNote: zeroGames
+      ? 'Standings appear once the first regular-season game is committed.'
+      : final
+        ? 'Final standings from the saved season.'
+        : 'Live standings from committed regular-season games.',
+    standingsLabel: final ? 'Final' : 'Live',
     results: [...homeRow, ...savedRows],
     resultsNote:
       input.error !== null
         ? `${input.error.message} The career hub result is still shown.`
         : homeRow.length + savedRows.length === 0
           ? 'No completed games are saved for your team yet.'
-          : 'Scores come from the same committed boxes the career hub uses.',
+          : 'Scores come from the same committed boxes the career hub uses. Open a game for its saved box.',
     statLine: seasonView.statLine,
+    box: boxViewOf(input),
+    final,
+    loading: input.loading,
+    error: input.error,
   };
 }
 

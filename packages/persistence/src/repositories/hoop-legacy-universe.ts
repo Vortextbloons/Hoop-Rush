@@ -12,6 +12,7 @@ import {
   hoopLegacyPlayoffBatchCommitInputSchema,
   hoopLegacyPlayoffBatchReceiptSchema,
   hoopLegacyPlayoffPregameChoiceCommitInputSchema,
+  hoopLegacyPositionAssignmentCommitInputSchema,
   hoopLegacyPregameChoiceCommitInputSchema,
   hoopLegacyPregameChoiceReceiptSchema,
   hoopLegacyRotationAuditionCommitInputSchema,
@@ -26,6 +27,7 @@ import {
   playerIdSchema,
   seasonKeySchema,
   type HoopLegacyCareerCommandReceipt,
+  type HoopLegacyDevelopmentRecap,
   type HoopLegacyDraftFacts,
   type HoopLegacyFixtureCommitInput,
   type HoopLegacyFixtureCommitReceipt,
@@ -39,6 +41,8 @@ import {
   type HoopLegacyPlayoffBatchReceipt,
   type HoopLegacyPlayoffGameFacts,
   type HoopLegacyPlayoffPregameChoiceCommitInput,
+  type HoopLegacyPositionAssignmentCommitInput,
+  type HoopLegacyPositionAssignmentReceipt,
   type HoopLegacyPregameChoiceCommitInput,
   type HoopLegacyPregameChoiceReceipt,
   type HoopLegacyRotationAuditionCommitInput,
@@ -77,6 +81,7 @@ import {
   hoopLegacyOffseasonCommandRowSchema,
   hoopLegacyPlayoffGameRecordSchema,
   hoopLegacyRotationAuditionCommandRowSchema,
+  hoopLegacyPositionAssignmentCommandRowSchema,
   hoopLegacySeasonEditionRecordSchema,
   hoopLegacySeasonRecordSchema,
   hoopLegacySeasonSummaryRecordSchema,
@@ -133,18 +138,28 @@ export interface HoopLegacyOffseasonCommandLookup {
 }
 
 export interface HoopLegacyCareerCommandLookup {
-  readonly kind: 'start-career' | 'undrafted-signing' | 'free-agent-signing' | 'rotation-audition';
+  readonly kind:
+    | 'start-career'
+    | 'undrafted-signing'
+    | 'free-agent-signing'
+    | 'rotation-audition'
+    | 'position-assignment';
   readonly command:
     | HoopLegacyStartCareerCommitInput['command']
     | HoopLegacyUndraftedSigningCommitInput['command']
     | HoopLegacyFreeAgentSigningCommitInput['command']
-    | HoopLegacyRotationAuditionCommitInput['command'];
+    | HoopLegacyRotationAuditionCommitInput['command']
+    | HoopLegacyPositionAssignmentCommitInput['command'];
   readonly receipt: HoopLegacyCareerCommandReceipt;
 }
 
 export type HoopLegacyRotationAuditionCommitResult =
   | { readonly status: 'committed'; readonly receipt: HoopLegacyRotationAuditionReceipt }
   | { readonly status: 'replayed'; readonly receipt: HoopLegacyRotationAuditionReceipt };
+
+export type HoopLegacyPositionAssignmentCommitResult =
+  | { readonly status: 'committed'; readonly receipt: HoopLegacyPositionAssignmentReceipt }
+  | { readonly status: 'replayed'; readonly receipt: HoopLegacyPositionAssignmentReceipt };
 
 export interface HoopLegacyFixtureCommandLookup {
   readonly command: HoopLegacyFixtureCommitInput;
@@ -320,14 +335,80 @@ function verifyFactsMatchSchedule(universe: HoopLegacyUniverse, facts: HoopLegac
   }
 }
 
+function leagueWithDevelopment(
+  league: HoopLegacyUniverse['league'],
+  development: HoopLegacyDevelopmentRecap,
+): HoopLegacyUniverse['league'] {
+  if (league === undefined) return league;
+  if (league.version === 2) {
+    const target = league.teams
+      .flatMap((team) => team.roster)
+      .find((state) => state.player.playerId === development.playerId);
+    if (target === undefined) {
+      throw new SaveConflictError('Hoop Legacy development lost its controlled athlete');
+    }
+    if (
+      target.player.ratings[development.rating] !== development.before ||
+      (target.player.overall !== undefined && target.player.overall !== development.overallBefore)
+    ) {
+      throw new SaveConflictError('Hoop Legacy development started from different ratings');
+    }
+    const teams = league.teams.map((team) => ({
+      ...team,
+      roster: team.roster.map((state) =>
+        state === target
+          ? {
+              ...state,
+              player: {
+                ...state.player,
+                ratings: { ...state.player.ratings, [development.rating]: development.after },
+                overall: development.overallAfter,
+              },
+            }
+          : state,
+      ),
+    }));
+    return { ...league, teams };
+  }
+  const target = league.additions.find(
+    (addition) => addition.player.playerId === development.playerId,
+  );
+  if (target === undefined) {
+    throw new SaveConflictError('Hoop Legacy development lost its controlled athlete');
+  }
+  if (
+    target.player.ratings[development.rating] !== development.before ||
+    (target.player.overall !== undefined && target.player.overall !== development.overallBefore)
+  ) {
+    throw new SaveConflictError('Hoop Legacy development started from different ratings');
+  }
+  const additions = league.additions.map((addition) =>
+    addition === target
+      ? {
+          ...addition,
+          player: {
+            ...addition.player,
+            ratings: { ...addition.player.ratings, [development.rating]: development.after },
+            overall: development.overallAfter,
+          },
+        }
+      : addition,
+  );
+  return { ...league, additions };
+}
+
 function assertSeasonUniverseTransition(
   current: HoopLegacyUniverse,
   next: HoopLegacyUniverse,
+  development?: HoopLegacyDevelopmentRecap | null,
 ): void {
   const expected = {
     ...current,
     revision: next.revision,
     nextFixtureIndex: next.nextFixtureIndex,
+    ...(development == null || !development.applied
+      ? {}
+      : { league: leagueWithDevelopment(current.league, development) }),
   };
   if (!canonicalEquals(expected, next)) {
     throw new SaveConflictError('Hoop Legacy season command changed pinned universe facts');
@@ -438,6 +519,8 @@ function assertSeasonCheckpointTransition(input: {
     ...before,
     stage: next.stage,
     pendingDecision: next.pendingDecision,
+    pendingDevelopment: next.pendingDevelopment,
+    lastDevelopment: next.lastDevelopment,
     health: next.health,
     updatedAtIso: next.updatedAtIso,
     ...(input.allowPlayoffProgress
@@ -482,6 +565,8 @@ function assertChoiceCheckpointTransition(input: {
     ...before,
     stage: next.stage,
     pendingDecision: next.pendingDecision,
+    pendingDevelopment: next.pendingDevelopment,
+    lastDevelopment: next.lastDevelopment,
     playoffGamesPlayed: next.playoffGamesPlayed,
     health: next.health,
     updatedAtIso: next.updatedAtIso,
@@ -791,7 +876,8 @@ export class DexieHoopLegacyUniverseRepository {
       (row.kind !== 'start-career' &&
         row.kind !== 'undrafted-signing' &&
         row.kind !== 'free-agent-signing' &&
-        row.kind !== 'rotation-audition')
+        row.kind !== 'rotation-audition' &&
+        row.kind !== 'position-assignment')
     ) {
       return null;
     }
@@ -1191,6 +1277,79 @@ export class DexieHoopLegacyUniverseRepository {
     );
   }
 
+  async commitPositionAssignment(
+    input: HoopLegacyPositionAssignmentCommitInput,
+  ): Promise<HoopLegacyPositionAssignmentCommitResult> {
+    const validated = hoopLegacyPositionAssignmentCommitInputSchema.parse(input);
+    const { command, universe, receipt } = validated;
+    const { hoopLegacyUniverses, hoopLegacyCommands } = this.db;
+    return this.db.transaction(
+      'rw',
+      [hoopLegacyUniverses, hoopLegacyCommands],
+      async (): Promise<HoopLegacyPositionAssignmentCommitResult> => {
+        const storedCommand = await getParsedRecord(
+          hoopLegacyCommands,
+          command.commandId,
+          parseCommandRow,
+        );
+        if (storedCommand !== null) {
+          if (
+            storedCommand.kind !== 'position-assignment' ||
+            !canonicalEquals(storedCommand.input, command)
+          ) {
+            throw new SaveConflictError(
+              `Hoop Legacy command ${command.commandId} was reused with a different position response`,
+            );
+          }
+          return { status: 'replayed', receipt: storedCommand.receipt };
+        }
+        const checkpoint = await getParsedRecord(
+          hoopLegacyUniverses,
+          command.universeId,
+          parseUniverseRecord,
+        );
+        if (checkpoint === null) {
+          throw corruptSave(`universe ${command.universeId} does not exist`);
+        }
+        const current = checkpoint.universe;
+        if (current.revision !== command.expectedRevision) {
+          throw new SaveStaleError(
+            `Hoop Legacy position assignment expected revision ${String(command.expectedRevision)} but the universe is at ${String(current.revision)}`,
+            { expected: command.expectedRevision, actual: current.revision },
+          );
+        }
+        if (universe.revision !== current.revision + 1) {
+          throw new SaveConflictError('Hoop Legacy position assignment must advance one revision');
+        }
+        assertOnlyMutableFieldsChanged(current, universe);
+        const career = universe.career ?? null;
+        if (career === null || career.positionAssignment == null) {
+          throw corruptSave('position assignment is missing its career response');
+        }
+        if (career.positionAssignment.assignmentId !== receipt.offerId) {
+          throw new SaveConflictError('Hoop Legacy position receipt names a different assignment');
+        }
+        const checkpointRow = hoopLegacyUniverseRecordSchema.parse({
+          saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION,
+          universeId: command.universeId,
+          universe,
+        });
+        const commandRow = hoopLegacyPositionAssignmentCommandRowSchema.parse({
+          saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION,
+          commandId: command.commandId,
+          universeId: command.universeId,
+          kind: 'position-assignment',
+          input: command,
+          receipt,
+        });
+
+        await hoopLegacyUniverses.put(checkpointRow);
+        await hoopLegacyCommands.put(commandRow);
+        return { status: 'committed', receipt };
+      },
+    );
+  }
+
   async openSeason(universeId: string): Promise<HoopLegacySeasonCheckpoint | null> {
     const key = idSchema.parse(universeId);
     const row = await getParsedRecord(this.db.hoopLegacySeasons, key, parseSeasonRecord);
@@ -1418,7 +1577,11 @@ export class DexieHoopLegacyUniverseRepository {
             `Hoop Legacy fixture ${validated.facts.fixtureId} already has stored game facts`,
           );
         }
-        assertSeasonUniverseTransition(current, validated.universe);
+        assertSeasonUniverseTransition(
+          current,
+          validated.universe,
+          validated.development?.outcome ?? null,
+        );
         const currentSeason = await getParsedRecord(
           hoopLegacySeasons,
           validated.command.universeId,
@@ -1430,6 +1593,22 @@ export class DexieHoopLegacyUniverseRepository {
           !canonicalEquals(currentSeason.checkpoint.pendingDecision, validated.decision)
         ) {
           throw new SaveConflictError('Hoop Legacy choice does not match the pending decision');
+        }
+        const queuedDevelopment = currentSeason.checkpoint.pendingDevelopment ?? null;
+        if (validated.development != null) {
+          if (
+            queuedDevelopment === null ||
+            !canonicalEquals(queuedDevelopment, validated.development.offer)
+          ) {
+            throw new SaveConflictError('Hoop Legacy skill choice does not match the queued offer');
+          }
+        }
+        if (
+          validated.development == null &&
+          validated.checkpoint.pendingDevelopment != null &&
+          canonicalEquals(validated.checkpoint.pendingDevelopment, queuedDevelopment)
+        ) {
+          throw new SaveConflictError('Hoop Legacy choice kept a resolved skill offer');
         }
         assertChoiceCheckpointTransition({
           current: currentSeason,
@@ -1454,6 +1633,7 @@ export class DexieHoopLegacyUniverseRepository {
           playerId: validated.applied.playerId,
           franchiseId: validated.decision.franchiseId,
           applied: validated.applied,
+          development: validated.development?.outcome ?? null,
           committedAtIso: validated.command.committedAtIso,
         });
         const commandRow = hoopLegacyCommandRowSchema.parse({

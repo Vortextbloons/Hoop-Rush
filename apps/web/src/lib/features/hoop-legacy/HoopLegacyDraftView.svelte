@@ -10,7 +10,10 @@
   import Panel from '#lib/components/ui/Panel.svelte';
   import HoopLegacyCourtLines from './HoopLegacyCourtLines.svelte';
   import HoopLegacyScoutingPanel from './HoopLegacyScoutingPanel.svelte';
-  import type { HoopLegacyDraftViewProps } from './hoop-legacy-draft-view.js';
+  import type {
+    HoopLegacyDraftReadoutView,
+    HoopLegacyDraftViewProps,
+  } from './hoop-legacy-draft-view.js';
   import type { HoopLegacyPortraitView } from './hoop-legacy-view.js';
   import './hoop-legacy-theme.css';
 
@@ -19,6 +22,7 @@
     leagueLabel,
     prospect,
     outcome,
+    readout = null,
     scouting,
     offers,
     classSize,
@@ -64,6 +68,58 @@
     if (action !== undefined) void action();
   }
 </script>
+
+{#snippet readoutPanel(readout: HoopLegacyDraftReadoutView)}
+  <div class="hl-readout" aria-label="Rookie outlook">
+    <div class="hl-readout-head">
+      <span class="hl-kicker">Rookie outlook</span>
+      <Badge tone="neutral">{readout.outlook.contractLabel}</Badge>
+    </div>
+    <p class="hl-readout-why">
+      <strong>{readout.whyLabel}</strong>
+      <span>{readout.whyDetail}</span>
+    </p>
+    <dl class="hl-readout-facts">
+      <div>
+        <dt>Realistic minutes</dt>
+        <dd>{readout.outlook.minutesEstimateLabel}</dd>
+      </div>
+      <div>
+        <dt>Opening</dt>
+        <dd>{readout.outlook.openingLabel} · {readout.outlook.openingDetail}</dd>
+      </div>
+      <div>
+        <dt>Coach watches</dt>
+        <dd>{readout.outlook.evaluation.map((criterion) => criterion.label).join(' · ')}</dd>
+      </div>
+      <div>
+        <dt>Earn more</dt>
+        <dd>{readout.outlook.earnMore}</dd>
+      </div>
+    </dl>
+    {#if readout.outlook.ahead.length > 0}
+      <div class="hl-readout-ahead">
+        <span class="hl-kicker">Who is ahead</span>
+        <ul>
+          {#each readout.outlook.ahead as player (player.playerId)}
+            <li>
+              <span>{player.displayName}</span>
+              <span
+                >{player.overall} OVR · {player.minutesLabel}{player.available
+                  ? ''
+                  : ' · out'}</span
+              >
+            </li>
+          {/each}
+        </ul>
+      </div>
+    {/if}
+    <p class="hl-readout-note">
+      Minutes and roles are estimates from this depth chart. Actual minutes come from committed
+      games.
+    </p>
+  </div>
+{/snippet}
 
 <div class="hl-world hl-draft-world">
   <PageShell as="section" width="xl" padding="lg" aria-label="Hoop Legacy draft night">
@@ -121,7 +177,7 @@
         <h2 class="hl-draft-headline">{outcome.headline}</h2>
         <p class="hl-draft-detail">{outcome.detail}</p>
 
-        {#if outcome.kind === 'drafted'}
+        {#if outcome.kind === 'drafted' || outcome.signed === true}
           <div class="hl-draft-team">
             {#if outcome.team && manifest}
               <span class="hl-team-mark" aria-hidden="true">
@@ -143,6 +199,10 @@
               <span class="hl-draft-team-meta">{outcome.pickLabel ?? ''}</span>
             </span>
           </div>
+
+          {#if readout !== null}
+            {@render readoutPanel(readout)}
+          {/if}
 
           <div class="hl-draft-actions">
             <Button tone="primary" disabled={busy} onclick={() => run(onContinue)}>
@@ -591,6 +651,101 @@
     border-radius: 0.25rem;
     color: var(--hl-muted);
     font-size: 0.5rem;
+  }
+
+  .hl-readout {
+    display: grid;
+    gap: 0.55rem;
+    margin-top: 1rem;
+    padding: 0.75rem 0.85rem;
+    border: 1px solid var(--hl-line);
+    border-radius: 0.7rem;
+    background: color-mix(in srgb, var(--hl-navy) 35%, transparent);
+  }
+
+  .hl-readout-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+  }
+
+  .hl-readout-why {
+    display: grid;
+    gap: 0.1rem;
+    margin: 0;
+  }
+
+  .hl-readout-why strong {
+    font-family: var(--font-display);
+    font-size: 1.05rem;
+    line-height: 1.1;
+  }
+
+  .hl-readout-why span {
+    color: var(--hl-muted);
+    font-size: 0.75rem;
+    line-height: 1.45;
+  }
+
+  .hl-readout-facts {
+    display: grid;
+    gap: 0.45rem;
+    margin: 0;
+  }
+
+  .hl-readout-facts div {
+    display: grid;
+    gap: 0.1rem;
+  }
+
+  .hl-readout-facts dt {
+    color: var(--hl-muted);
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .hl-readout-facts dd {
+    margin: 0;
+    font-size: 0.8rem;
+    line-height: 1.45;
+  }
+
+  .hl-readout-ahead {
+    display: grid;
+    gap: 0.25rem;
+    padding-top: 0.35rem;
+    border-top: 1px solid var(--hl-line);
+  }
+
+  .hl-readout-ahead ul {
+    display: grid;
+    gap: 0.2rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .hl-readout-ahead li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.3rem;
+    font-size: 0.75rem;
+  }
+
+  .hl-readout-ahead li span:last-child {
+    color: var(--hl-muted);
+  }
+
+  .hl-readout-note {
+    margin: 0;
+    color: var(--hl-muted);
+    font-size: 0.68rem;
+    line-height: 1.45;
   }
 
   .hl-draft-actions {

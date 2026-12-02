@@ -24,6 +24,7 @@ const BASE_PROPS: HoopLegacyDraftViewProps = {
     pickLabel: null,
     team: null,
   },
+  readout: null,
   scouting: {
     status: 'live',
     statusLabel: 'Live',
@@ -121,5 +122,48 @@ describe('HoopLegacyDraftView', () => {
     expect(body).toContain('The local save did not finish.');
     expect(body).toContain('Try again');
     expect(body).toContain('role="alert"');
+  });
+
+  test('shows the saved outlook with estimate labels and the players ahead', () => {
+    const body = renderDraft({
+      outcome: {
+        kind: 'drafted',
+        headline: 'Drafted by the Boston Celtics',
+        detail: 'Round 1, pick 25. Your first NBA roster spot is on the board.',
+        pickLabel: 'Round 1 · Pick 25',
+        team: { id: 'celtics', label: 'Boston Celtics', abbreviation: 'BOS' },
+      },
+      offers: [],
+      readout: {
+        whyLabel: 'Why Boston Celtics picked you',
+        whyDetail: 'Readiness 78 · Team fit 74 · Round 1 · Pick 25',
+        outlook: {
+          minutesEstimateLabel: '22–26 min / game (estimate)',
+          contractLabel: 'First-round pick · Partial guarantee',
+          openingLabel: 'Open job',
+          openingDetail: 'The starter is out; the backup job is open.',
+          evaluation: [{ label: 'Ball security' }, { label: 'Shot creation' }],
+          earnMore: 'Win the trial with ball security and shot creation.',
+          ahead: [
+            {
+              playerId: 'p-1',
+              displayName: 'Veteran Guard',
+              overall: 79,
+              minutesLabel: '28 min / game',
+              available: true,
+            },
+          ],
+        },
+      },
+    });
+
+    expect(body).toContain('Why Boston Celtics picked you');
+    expect(body).toContain('22–26 min / game (estimate)');
+    expect(body).toContain('First-round pick · Partial guarantee');
+    expect(body).toContain('Who is ahead');
+    expect(body).toContain('Veteran Guard');
+    expect(body).toContain('28 min / game');
+    expect(body).toContain('Ball security · Shot creation');
+    expect(body).toContain('Minutes and roles are estimates');
   });
 });

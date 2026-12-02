@@ -18,6 +18,8 @@ import {
   hoopLegacyPregameChoiceCommitInputSchema,
   hoopLegacyPregameChoiceReceiptSchema,
   hoopLegacyPlayoffPregameChoiceCommitInputSchema,
+  hoopLegacyPositionAssignmentCommandSchema,
+  hoopLegacyPositionAssignmentReceiptSchema,
   hoopLegacyRotationAuditionCommandSchema,
   hoopLegacyRotationAuditionReceiptSchema,
   hoopLegacyCommitDigest,
@@ -190,6 +192,14 @@ export const hoopLegacyRotationAuditionCommandRowSchema = hoopLegacyCommandIdent
   })
   .strict();
 
+export const hoopLegacyPositionAssignmentCommandRowSchema = hoopLegacyCommandIdentitySchema
+  .extend({
+    kind: z.literal('position-assignment'),
+    input: hoopLegacyPositionAssignmentCommandSchema,
+    receipt: hoopLegacyPositionAssignmentReceiptSchema,
+  })
+  .strict();
+
 /**
  * Season command rows keep the original typed command and a digest of the
  * commit input. The commit's universe, facts, and checkpoint already live in
@@ -266,6 +276,7 @@ const hoopLegacyCommandRowCompactSchema = z.discriminatedUnion('kind', [
   hoopLegacyUndraftedSigningCommandRowSchema,
   hoopLegacyFreeAgentSigningCommandRowSchema,
   hoopLegacyRotationAuditionCommandRowSchema,
+  hoopLegacyPositionAssignmentCommandRowSchema,
   hoopLegacySeasonBatchCommandRowSchema,
   hoopLegacyPregameChoiceCommandRowSchema,
   hoopLegacyPlayoffBatchCommandRowSchema,

@@ -46,6 +46,8 @@ interface BenchmarkSample {
   readonly totalMs: number;
   readonly slotMs: readonly number[];
   readonly forfeits: number;
+  readonly injuries: number;
+  readonly gamesMissed: number;
 }
 
 interface SizeReport {

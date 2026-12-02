@@ -10,6 +10,9 @@ import {
   hoopLegacySeasonBatchCommitInputSchema,
   hoopLegacySeasonCheckpointSchema,
   idSchema,
+  type HoopLegacyDevelopmentOffer,
+  type HoopLegacyDevelopmentRecap,
+  type HoopLegacyDevelopmentSelection,
   type HoopLegacyGameFacts,
   type HoopLegacyPlayoffGameFacts,
   type HoopLegacyPregameDecision,
@@ -34,6 +37,10 @@ import {
 } from '@hoop-rush/engine';
 import { z } from 'zod';
 import { assertHoopLegacyGameFacts, hoopLegacyRebaseOpeningHealth } from './game.ts';
+import {
+  hoopLegacyDevelopmentOfferFor,
+  resolveHoopLegacyDevelopmentSelection,
+} from './in-season-development.ts';
 import {
   buildHoopLegacyPlayoffFixtureRequest,
   buildHoopLegacySeasonFixtureRequest,
@@ -78,6 +85,10 @@ export interface HoopLegacySeasonSnapshot {
   readonly checkpoint: HoopLegacySeasonCheckpoint;
   readonly stage: HoopLegacySeasonCheckpoint['stage'];
   readonly pendingDecision: HoopLegacyPregameDecision | null;
+  /** Queued V1.5 skill offer that rides the pending pregame decision. */
+  readonly pendingDevelopment: HoopLegacyDevelopmentOffer | null;
+  /** Latest committed in-season skill recap, including an unchanged OVR. */
+  readonly lastDevelopment: HoopLegacyDevelopmentRecap | null;
   readonly nextFixture: HoopLegacyUniverse['fixtures'][number] | null;
   readonly regularSeasonGamesPlayed: number;
   readonly playoffGamesPlayed: number;
@@ -101,6 +112,8 @@ export type SubmitHoopLegacyPregameChoiceInput = {
   readonly commandId: string;
   readonly decisionId: string;
   readonly approach: HoopLegacyPregameDecision['options'][number];
+  /** V1.5 queued skill selection; omit or null to skip the offer. */
+  readonly development?: HoopLegacyDevelopmentSelection | null;
   readonly committedAtIso: string;
 };
 
@@ -185,6 +198,7 @@ function normalizedCheckpoint(
       ...checkpoint,
       stage: 'postseason',
       pendingDecision: null,
+      pendingDevelopment: null,
     });
   }
   return checkpoint;
@@ -242,6 +256,8 @@ function snapshotOf(
     checkpoint,
     stage: checkpoint.stage,
     pendingDecision: checkpoint.pendingDecision,
+    pendingDevelopment: checkpoint.pendingDevelopment ?? null,
+    lastDevelopment: checkpoint.lastDevelopment ?? null,
     nextFixture: universe.fixtures[universe.nextFixtureIndex] ?? null,
     regularSeasonGamesPlayed: universe.nextFixtureIndex,
     playoffGamesPlayed: checkpoint.playoffGamesPlayed,
@@ -403,6 +419,25 @@ function receiptOfPlayoffs(lookup: HoopLegacySeasonCommandLookup): HoopLegacyPla
   return lookup.receipt as HoopLegacyPlayoffBatchReceipt;
 }
 
+async function pendingDevelopmentFor(input: {
+  readonly universe: HoopLegacyUniverse;
+  readonly checkpoint: HoopLegacySeasonCheckpoint;
+  readonly decision: HoopLegacyPregameDecision | null;
+  readonly createdAtIso: string;
+  readonly pendingFacts?: readonly HoopLegacyGameFacts[];
+  readonly dependencies: HoopLegacySeasonDependencies;
+}): Promise<HoopLegacyDevelopmentOffer | null> {
+  if (input.decision === null || input.decision.phase !== 'regular-season') return null;
+  return hoopLegacyDevelopmentOfferFor({
+    universe: input.universe,
+    checkpoint: input.checkpoint,
+    decision: input.decision,
+    createdAtIso: input.createdAtIso,
+    ...(input.pendingFacts === undefined ? {} : { pendingFacts: input.pendingFacts }),
+    repository: input.dependencies.repository,
+  });
+}
+
 function nextDecisionIndex(universe: HoopLegacyUniverse, fromIndex: number): number | null {
   const controlled = hoopLegacyControlledPlacement(universe);
   if (controlled === null) return null;
@@ -536,15 +571,29 @@ export async function advanceHoopLegacySeason(
   if (count === 0 && pendingDecision === null) {
     throw new Error('hoop legacy: decision scan disagreed with the committed fixture cursor');
   }
-  const nextCheckpoint = hoopLegacySeasonCheckpointSchema.parse({
+  const healthAfter = foldHoopLegacyHealth(
+    health,
+    results.map((result) => result.facts),
+  );
+  const queuedCheckpoint = hoopLegacySeasonCheckpointSchema.parse({
     ...checkpoint,
     stage,
     pendingDecision,
-    health: foldHoopLegacyHealth(
-      health,
-      results.map((result) => result.facts),
-    ),
+    pendingDevelopment: null,
+    health: healthAfter,
     updatedAtIso: command.committedAtIso,
+  });
+  const pendingDevelopment = await pendingDevelopmentFor({
+    universe,
+    checkpoint: queuedCheckpoint,
+    decision: pendingDecision,
+    createdAtIso: command.committedAtIso,
+    pendingFacts: results.map((result) => result.facts),
+    dependencies,
+  });
+  const nextCheckpoint = hoopLegacySeasonCheckpointSchema.parse({
+    ...queuedCheckpoint,
+    pendingDevelopment,
   });
   const nextUniverse: HoopLegacyUniverse = {
     ...universe,
@@ -669,6 +718,11 @@ export async function submitHoopLegacyPregameChoice(
   if (!decision.options.includes(command.approach)) {
     throw seasonConflict('hoop legacy: the choice is not one of the saved pregame options');
   }
+  if (decision.phase !== 'regular-season' && command.development != null) {
+    throw seasonConflict(
+      'hoop legacy: in-season skill development is not available in the playoffs',
+    );
+  }
 
   try {
     if (decision.phase === 'regular-season') {
@@ -709,23 +763,53 @@ export async function submitHoopLegacyPregameChoice(
       if (applied === null) {
         throw new Error('hoop legacy: the chosen fixture did not resolve an approach plan');
       }
+      const queued = checkpoint.pendingDevelopment ?? null;
+      const selection = command.development ?? null;
+      if (selection !== null && queued === null) {
+        throw seasonConflict('hoop legacy: the career does not have a queued skill offer');
+      }
+      const development =
+        selection === null || queued === null
+          ? null
+          : resolveHoopLegacyDevelopmentSelection({
+              universe,
+              offer: queued,
+              selection,
+              committedAtIso: command.committedAtIso,
+            });
+      const baseUniverse = development?.universe ?? universe;
       const nextFixtureIndex = decision.scheduleOrder + 1;
-      const nextFixture = universe.fixtures[nextFixtureIndex] ?? null;
+      const nextFixture = baseUniverse.fixtures[nextFixtureIndex] ?? null;
       const stage = nextFixture === null ? 'postseason' : 'regular-season';
-      const pendingDecision =
+      const nextDecision =
         stage === 'regular-season' && nextFixture !== null
-          ? hoopLegacyPregameDecisionFor(universe, nextFixture, command.committedAtIso)
+          ? hoopLegacyPregameDecisionFor(baseUniverse, nextFixture, command.committedAtIso)
           : null;
-      const nextCheckpoint = hoopLegacySeasonCheckpointSchema.parse({
+      const healthAfter = foldHoopLegacyHealth(health, [result.facts]);
+      const queuedCheckpoint = hoopLegacySeasonCheckpointSchema.parse({
         ...checkpoint,
         stage,
-        pendingDecision,
-        health: foldHoopLegacyHealth(health, [result.facts]),
+        pendingDecision: nextDecision,
+        pendingDevelopment: null,
+        health: healthAfter,
         updatedAtIso: command.committedAtIso,
       });
+      const nextPendingDevelopment = await pendingDevelopmentFor({
+        universe: baseUniverse,
+        checkpoint: queuedCheckpoint,
+        decision: nextDecision,
+        createdAtIso: command.committedAtIso,
+        pendingFacts: [result.facts],
+        dependencies,
+      });
+      const nextCheckpoint = hoopLegacySeasonCheckpointSchema.parse({
+        ...queuedCheckpoint,
+        pendingDevelopment: nextPendingDevelopment,
+        lastDevelopment: development?.recap ?? checkpoint.lastDevelopment ?? null,
+      });
       const nextUniverse: HoopLegacyUniverse = {
-        ...universe,
-        revision: universe.revision + 1,
+        ...baseUniverse,
+        revision: baseUniverse.revision + 1,
         nextFixtureIndex,
       };
       const commit = hoopLegacyPregameChoiceCommitInputSchema.parse({
@@ -735,6 +819,10 @@ export async function submitHoopLegacyPregameChoice(
         decision,
         facts: result.facts,
         applied,
+        development:
+          development === null
+            ? null
+            : { offer: queued as HoopLegacyDevelopmentOffer, outcome: development.recap },
       });
       const commitResult = await dependencies.repository.commitPregameChoice(commit);
       return {

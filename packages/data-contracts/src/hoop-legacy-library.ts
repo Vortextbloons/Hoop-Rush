@@ -8,6 +8,8 @@ import {
   hoopLegacyFixtureCommitReceiptSchema,
   hoopLegacyFreeAgentSigningReceiptSchema,
   hoopLegacyGameFactsSchema,
+  hoopLegacyPositionAssignmentCommandSchema,
+  hoopLegacyPositionAssignmentReceiptSchema,
   hoopLegacyRotationAuditionCommandSchema,
   hoopLegacyRotationAuditionReceiptSchema,
   hoopLegacyStartCareerCommandSchema,
@@ -180,6 +182,15 @@ export const hoopLegacyRotationAuditionBundleCommandSchema = z
   })
   .strict();
 
+export const hoopLegacyPositionAssignmentBundleCommandSchema = z
+  .object({
+    ...hoopLegacyBundleCommandIdentity,
+    kind: z.literal('position-assignment'),
+    input: hoopLegacyPositionAssignmentCommandSchema,
+    receipt: hoopLegacyPositionAssignmentReceiptSchema,
+  })
+  .strict();
+
 export const hoopLegacySeasonBatchBundleCommandSchema = z
   .object({
     ...hoopLegacyBundleCommandIdentity,
@@ -257,6 +268,7 @@ const hoopLegacyBundleCommandCompactSchema = z.discriminatedUnion('kind', [
   hoopLegacyUndraftedSigningBundleCommandSchema,
   hoopLegacyFreeAgentSigningBundleCommandSchema,
   hoopLegacyRotationAuditionBundleCommandSchema,
+  hoopLegacyPositionAssignmentBundleCommandSchema,
   hoopLegacySeasonBatchBundleCommandSchema,
   hoopLegacyPregameChoiceBundleCommandSchema,
   hoopLegacyPlayoffBatchBundleCommandSchema,

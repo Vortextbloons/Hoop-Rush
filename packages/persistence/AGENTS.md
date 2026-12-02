@@ -21,9 +21,14 @@ Record-level schemas live here; domain schemas live in
   `hoop-rush-saves` database is never read or migrated; do not add upgrade
   hooks for it. Databases older than version 15 reset all local saves,
   history, and profiles during upgrade. The version-25 upgrade clears every
-  game-mode save table while leaving the profile stores intact. Do not restore
-  historical migrations or reintroduce retired stores.
-- **Full Court save layout.** Save schema 1 keeps the season checkpoint in
+  game-mode save table while leaving the profile stores intact. The version-31
+  upgrade drops Full Court saves for the paired-lineup score contract and keeps
+  profile stores. Do not restore historical migrations or reintroduce retired
+  stores.
+- **Full Court save layout.** Save schema 2 stores both sides of each lineup
+  pair in `outcome.lineups` for lineup-adjusted impact; the version-31 Dexie
+  upgrade drops older Full Court saves because they cannot supply those facts.
+  The season checkpoint lives in
   `fullCourtSeasonCheckpoints` (key `runId`) and compact results in
   `fullCourtSeasonScores` (key `[runId+gameId]`). A slot commit writes the
   checkpoint and its 15 score rows in one transaction. It requires the

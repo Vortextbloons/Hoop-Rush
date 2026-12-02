@@ -232,9 +232,17 @@ export const HOOP_RUSH_DATABASE_STORES_V29: Record<string, string> = {
 };
 
 /** Version 30 adds local universe names, archive state, and backup import metadata. */
-export const HOOP_RUSH_DATABASE_STORES: Record<string, string> = {
+export const HOOP_RUSH_DATABASE_STORES_V30: Record<string, string> = {
   ...HOOP_RUSH_DATABASE_STORES_V29,
   hoopLegacyUniverseLibrary: 'universeId, updatedAtIso',
+};
+
+/**
+ * Version 31 changes the Full Court compact score contract to include both
+ * sides of every lineup. Old Full Court saves are dropped on upgrade.
+ */
+export const HOOP_RUSH_DATABASE_STORES: Record<string, string> = {
+  ...HOOP_RUSH_DATABASE_STORES_V30,
 };
 
 const GAME_MODE_SAVE_TABLES = [
@@ -293,6 +301,8 @@ const GAME_MODE_SAVE_TABLES = [
   'fullCourtNextGamePlans',
   'fullCourtActive',
 ] as const;
+
+const FULL_COURT_SAVE_TABLES = GAME_MODE_SAVE_TABLES.filter((name) => name.startsWith('fullCourt'));
 
 function clearStores(
   transaction: {
@@ -414,7 +424,10 @@ export class HoopRushDatabase extends Dexie {
         };
         return backfill();
       });
-    this.version(30).stores(HOOP_RUSH_DATABASE_STORES);
+    this.version(30).stores(HOOP_RUSH_DATABASE_STORES_V30);
+    this.version(31)
+      .stores(HOOP_RUSH_DATABASE_STORES)
+      .upgrade((transaction) => clearStores(transaction, FULL_COURT_SAVE_TABLES));
   }
 }
 function individualPlayerLines(

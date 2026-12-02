@@ -3,9 +3,12 @@ import {
   type HoopLegacyAppliedApproach,
   type HoopLegacyApproachChoice,
   type HoopLegacyCareerRole,
+  type HoopLegacyDevelopmentOffer,
+  type HoopLegacyDevelopmentRecap,
   type HoopLegacyPlayerSeasonSummary,
   type HoopLegacyPlayerTotals,
   type HoopLegacyPregameDecision,
+  type HoopLegacyRiseRatingKeyFacts,
   type HoopLegacySeasonSummary,
   type HoopLegacyUniverse,
   type PortraitLibrary,
@@ -30,6 +33,9 @@ import type {
   HoopLegacyAwardView,
   HoopLegacyChoiceResultView,
   HoopLegacyDecisionView,
+  HoopLegacyDevelopmentOptionView,
+  HoopLegacyDevelopmentRecapView,
+  HoopLegacyDevelopmentView,
   HoopLegacyFixtureView,
   HoopLegacyHealthView,
   HoopLegacyLeaderGroupView,
@@ -72,6 +78,27 @@ const ROLE_LABELS: Readonly<Record<HoopLegacyCareerRole['assignment'], string>> 
   rotation: 'Rotation',
   bench: 'Bench',
   reserve: 'Reserve',
+};
+
+const DEVELOPMENT_RATING_LABELS: Readonly<Record<HoopLegacyRiseRatingKeyFacts, string>> = {
+  insideScoring: 'Inside scoring',
+  closeShot: 'Close shot',
+  midrange: 'Midrange',
+  threePoint: 'Three-point',
+  freeThrow: 'Free throw',
+  ballHandling: 'Ball handling',
+  passing: 'Passing',
+  offensiveIq: 'Offensive IQ',
+  offensiveRebound: 'Offensive rebound',
+  defensiveRebound: 'Defensive rebound',
+  perimeterDefense: 'Perimeter defense',
+  interiorDefense: 'Interior defense',
+  steal: 'Steal',
+  block: 'Block',
+  defensiveIq: 'Defensive IQ',
+  speed: 'Speed',
+  strength: 'Strength',
+  vertical: 'Vertical',
 };
 
 const AWARD_LABELS: Readonly<Record<string, string>> = {
@@ -126,6 +153,8 @@ export interface HoopLegacySeasonViewInput {
   readonly manifest: HoopRushManifest | null;
   readonly portraitLibrary: PortraitLibrary | null;
   readonly selectedApproach: HoopLegacyApproachChoice | null;
+  readonly selectedDevelopment: HoopLegacyRiseRatingKeyFacts | null;
+  readonly developmentSkipped: boolean;
   readonly lastChoice: HoopLegacyChoiceOutcomeState | null;
   readonly busy: boolean;
   readonly pauseRequested: boolean;
@@ -305,10 +334,78 @@ function decisionViewOf(input: HoopLegacySeasonViewInput): HoopLegacyDecisionVie
     minutesLabel: `${String(decision.role.minutesPerGame)} min / game`,
     options,
     selectedApproach: selected,
+    development: developmentViewOf(input),
     canSubmit: selected !== null && !input.busy,
     canWatch: selected !== null && !input.busy,
     busy: input.busy,
     health: controlledHealthOf(input),
+  };
+}
+
+/**
+ * Presents the queued skill offer beside the approach choice. It reads only
+ * the saved offer and the same role facts the decision already shows, so the
+ * player can compare skills without a second stop or a re-derived projection.
+ */
+function developmentViewOf(input: HoopLegacySeasonViewInput): HoopLegacyDevelopmentView | null {
+  const offer: HoopLegacyDevelopmentOffer | null = input.season.pendingDevelopment;
+  const decision = input.season.pendingDecision;
+  if (offer === null || decision === null) return null;
+  const selected = offer.options.some((option) => option.rating === input.selectedDevelopment)
+    ? input.selectedDevelopment
+    : null;
+  const options: HoopLegacyDevelopmentOptionView[] = offer.options.map((option) => ({
+    rating: option.rating,
+    label: DEVELOPMENT_RATING_LABELS[option.rating] ?? option.rating,
+    current: option.current,
+    cap: option.cap,
+    headroom: option.headroom,
+    points: option.points,
+    effectLabel: `${String(option.current)} → ${String(option.current + option.points)} · ${String(
+      option.headroom - option.points,
+    )} room left to a ${String(option.cap)} cap`,
+  }));
+  const roleLabel = ROLE_LABELS[decision.role.assignment];
+  const minutes = String(decision.role.minutesPerGame);
+  return {
+    offerId: offer.offerId,
+    windowLabel: `Your game ${String(offer.gameNumber)} · midseason session`,
+    headline: 'Train one skill before tip-off',
+    detail:
+      'Pick one skill to train with this game, or skip and keep every rating as it is. The block commits with the game result and the next game reads the saved rating and overall.',
+    roleContext: `Your ${roleLabel.toLowerCase()} role gets ${minutes} minutes a game${
+      offer.available ? '' : ', and you are out for this game so physical work is not on the table'
+    }.`,
+    options,
+    selectedRating: selected,
+    skipped: input.developmentSkipped,
+    busy: input.busy,
+  };
+}
+
+/** Formats the saved recap for both the career hub and the Player screen. */
+export function hoopLegacyDevelopmentRecapViewOf(
+  recap: HoopLegacyDevelopmentRecap,
+): HoopLegacyDevelopmentRecapView {
+  const skillLabel = DEVELOPMENT_RATING_LABELS[recap.rating] ?? recap.rating;
+  const unchangedOverall = recap.overallBefore === recap.overallAfter;
+  return {
+    skillLabel,
+    before: recap.before,
+    after: recap.after,
+    cap: recap.cap,
+    pointsLabel: recap.applied ? `+${String(recap.points)}` : 'No gain · already at cap',
+    overallBefore: recap.overallBefore,
+    overallAfter: recap.overallAfter,
+    overallLabel: `${String(recap.overallBefore)} → ${String(recap.overallAfter)}`,
+    unchangedOverall,
+    applied: recap.applied,
+    reasonLabel: recap.applied ? 'Skill gained' : 'Capped',
+    note: recap.applied
+      ? unchangedOverall
+        ? `${skillLabel} improved, but your rounded OVR held steady.`
+        : 'Your overall moved with the skill gain.'
+      : `${skillLabel} was already at its cap, so ratings and OVR stayed put.`,
   };
 }
 
@@ -803,6 +900,10 @@ export function hoopLegacySeasonViewOf(input: HoopLegacySeasonViewInput): HoopLe
     statLine: statLineViewOf(input.statLine),
     nextFixture,
     decision,
+    developmentRecap:
+      input.season.lastDevelopment === null
+        ? null
+        : hoopLegacyDevelopmentRecapViewOf(input.season.lastDevelopment),
     lastResult,
     summary,
     news: newsOf(input, decision, lastResult, summary, health),

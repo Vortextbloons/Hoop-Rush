@@ -221,9 +221,26 @@ describe('signed Full Court scoring contract', () => {
 
   it('accepts canonical compact lineups and preserves them through the score contract', () => {
     const lineups = {
-      version: 1,
+      version: 2,
       side: 'home',
       sampleThreshold: 20,
+      pairs: [
+        {
+          homePlayerIds: ['a', 'b', 'c', 'd', 'e'],
+          awayPlayerIds: ['f', 'g', 'h', 'i', 'j'],
+          homePossessions: 60,
+          awayPossessions: 58,
+          homePoints: 100,
+          awayPoints: 90,
+        },
+      ],
+      omittedPairs: {
+        pairs: 0,
+        homePossessions: 0,
+        awayPossessions: 0,
+        homePoints: 0,
+        awayPoints: 0,
+      },
       lineups: [
         {
           playerIds: ['a', 'b', 'c', 'd', 'e'],

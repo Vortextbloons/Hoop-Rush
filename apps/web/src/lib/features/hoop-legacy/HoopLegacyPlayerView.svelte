@@ -2,6 +2,7 @@
   import PortraitFace from '#lib/components/PortraitFace.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
+  import HoopLegacyDevelopmentPanel from './HoopLegacyDevelopmentPanel.svelte';
   import type { HoopLegacyPlayerDestinationView } from './hoop-legacy-view.js';
 
   let { view }: { readonly view: HoopLegacyPlayerDestinationView } = $props();
@@ -94,6 +95,10 @@
           </div>
         {/if}
       </Panel>
+
+      {#if view.developmentRecap}
+        <HoopLegacyDevelopmentPanel recap={view.developmentRecap} />
+      {/if}
     </div>
 
     <aside class="hl-player-rail">

@@ -750,18 +750,6 @@
         </Badge>
       </div>
     </header>
-    {#if minutes.starters.length > 0}
-      <div
-        class="mb-3 flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-lg border border-line-soft bg-surface-1 px-3 py-2"
-      >
-        <span class="ui-label"
-          >{editingRotation ? 'Custom starting five' : 'Staff starting five'}</span
-        >
-        <span class="text-xs"
-          >{lineupNames(minutes.starters.map((row) => row.player.playerId))}</span
-        >
-      </div>
-    {/if}
     <nav class="workspace-nav" aria-label="Coaching workspace">
       {#each WORKSPACES as item (item.id)}
         <button

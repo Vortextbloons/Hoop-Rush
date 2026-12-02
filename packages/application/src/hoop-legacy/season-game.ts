@@ -116,7 +116,7 @@ export function hoopLegacySeasonStageOf(
   return universe.nextFixtureIndex >= universe.fixtures.length ? 'postseason' : 'regular-season';
 }
 
-function controlledGameNumber(
+export function hoopLegacyControlledGameNumber(
   universe: Pick<HoopLegacyUniverse, 'fixtures'>,
   franchiseId: string,
   scheduleOrder: number,
@@ -161,7 +161,11 @@ export function hoopLegacyPregameDecisionFor(
 ): HoopLegacyPregameDecision | null {
   const controlled = hoopLegacyControlledPlacement(universe);
   if (controlled === null) return null;
-  const gameNumber = controlledGameNumber(universe, controlled.franchiseId, fixture.scheduleOrder);
+  const gameNumber = hoopLegacyControlledGameNumber(
+    universe,
+    controlled.franchiseId,
+    fixture.scheduleOrder,
+  );
   if (gameNumber === null || !hoopLegacyIsMeaningfulRegularGame(gameNumber)) return null;
   const side =
     fixture.homeFranchiseId === controlled.franchiseId

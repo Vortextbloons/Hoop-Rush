@@ -142,7 +142,7 @@ export function hoopLegacyEarnMoreFor(group: HoopLegacySlotGroup): string {
   return 'Earn minutes with spacing and perimeter defense.';
 }
 
-function roleForMinutes(minutesPerGame: number): HoopLegacyCareerRole {
+export function hoopLegacyRoleForMinutes(minutesPerGame: number): HoopLegacyCareerRole {
   const minutes = round(clamp(minutesPerGame, 0, 48), 1);
   if (minutes >= 28) return { assignment: 'starter', minutesPerGame: minutes };
   if (minutes >= 18) return { assignment: 'rotation', minutesPerGame: minutes };
@@ -283,7 +283,7 @@ export function hoopLegacyRookieOpportunity(
   const positionGroup = positionGroupOf(groups);
   return {
     investment,
-    role: roleForMinutes(projectedMinutes),
+    role: hoopLegacyRoleForMinutes(projectedMinutes),
     outlook: {
       investment,
       projectedMinutesLow: clamp(projectedMinutes - 2, 0, 48),
@@ -309,7 +309,9 @@ export function hoopLegacyAuditionTrialRole(
 ): HoopLegacyCareerRole {
   const baselineMinutes = clamp(baselineRole.minutesPerGame, 0, 48);
   const raised = baselineMinutes >= 36 ? baselineMinutes : baselineMinutes + 4;
-  return roleForMinutes(clamp(Math.max(raised, opportunityRole?.minutesPerGame ?? 0), 0, 40));
+  return hoopLegacyRoleForMinutes(
+    clamp(Math.max(raised, opportunityRole?.minutesPerGame ?? 0), 0, 40),
+  );
 }
 
 /** The reviewed role: an expansion raises the workload, an end restores the baseline. */
@@ -320,7 +322,7 @@ export function hoopLegacyAuditionRoleAfter(input: {
 }): HoopLegacyCareerRole {
   if (input.decision === 'end') return input.baselineRole;
   if (input.decision === 'extend') return input.trialRole;
-  return roleForMinutes(clamp(input.trialRole.minutesPerGame + 4, 0, 40));
+  return hoopLegacyRoleForMinutes(clamp(input.trialRole.minutesPerGame + 4, 0, 40));
 }
 
 /** A short bench trial reviews after three controlled games. */

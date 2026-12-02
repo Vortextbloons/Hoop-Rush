@@ -323,9 +323,20 @@ export interface FullCourtLineupFactRow {
   readonly pointsAgainst: number;
 }
 
+/** Both sides of the floor for the same possessions, the RAPM input row. */
+export interface FullCourtLineupPairFactRow {
+  readonly homePlayerIds: readonly string[];
+  readonly awayPlayerIds: readonly string[];
+  readonly homePossessions: number;
+  readonly awayPossessions: number;
+  readonly homePoints: number;
+  readonly awayPoints: number;
+}
+
 export interface FullCourtGameLineupFacts {
   readonly home: readonly FullCourtLineupFactRow[];
   readonly away: readonly FullCourtLineupFactRow[];
+  readonly pairs: readonly FullCourtLineupPairFactRow[];
 }
 
 interface LineupState {
@@ -360,6 +371,16 @@ interface OpponentLineupFactRow {
   defensivePossessions: number;
 }
 
+interface MutableLineupPairFactRow {
+  readonly key: string;
+  readonly homePlayerIds: readonly string[];
+  readonly awayPlayerIds: readonly string[];
+  homePossessions: number;
+  awayPossessions: number;
+  homePoints: number;
+  awayPoints: number;
+}
+
 function lineupFactKey(playerIds: readonly string[]): string {
   return [...playerIds].sort().join('|');
 }
@@ -372,6 +393,7 @@ class LineupFactTracker {
   private readonly rows: [Map<string, OpponentLineupFactRow>, Map<string, OpponentLineupFactRow>] =
     [new Map<string, OpponentLineupFactRow>(), new Map<string, OpponentLineupFactRow>()];
   private readonly scores: [number, number] = [0, 0];
+  private readonly pairRows = new Map<string, MutableLineupPairFactRow>();
 
   recordTrip(
     homeUnit: readonly string[],
@@ -385,12 +407,17 @@ class LineupFactTracker {
     const awayDelta = awayScore - this.scores[1];
     this.scores[0] = homeScore;
     this.scores[1] = awayScore;
+    const pair = this.pairRow(homeUnit, awayUnit);
+    pair.homePoints += homeDelta;
+    pair.awayPoints += awayDelta;
     if (homeDelta !== 0) this.row(1, awayUnit).pointsAgainst += homeDelta;
     if (awayDelta !== 0) this.row(0, homeUnit).pointsAgainst += awayDelta;
     if (!ended) return;
     if (offense === 0) {
+      pair.homePossessions += 1;
       this.row(1, awayUnit).defensivePossessions += 1;
     } else {
+      pair.awayPossessions += 1;
       this.row(0, homeUnit).defensivePossessions += 1;
     }
   }
@@ -402,9 +429,12 @@ class LineupFactTracker {
     made: boolean,
   ): void {
     if (!made) return;
+    const pair = this.pairRow(homeUnit, awayUnit);
     if (side === 0) {
+      pair.homePoints += 1;
       this.row(1, awayUnit).pointsAgainst += 1;
     } else {
+      pair.awayPoints += 1;
       this.row(0, homeUnit).pointsAgainst += 1;
     }
     this.scores[side] += 1;
@@ -414,7 +444,37 @@ class LineupFactTracker {
     return {
       home: this.sideFacts(result.home, 0),
       away: this.sideFacts(result.away, 1),
+      pairs: [...this.pairRows.values()].map((row) => ({
+        homePlayerIds: row.homePlayerIds,
+        awayPlayerIds: row.awayPlayerIds,
+        homePossessions: row.homePossessions,
+        awayPossessions: row.awayPossessions,
+        homePoints: row.homePoints,
+        awayPoints: row.awayPoints,
+      })),
     };
+  }
+
+  private pairRow(
+    homeUnit: readonly string[],
+    awayUnit: readonly string[],
+  ): MutableLineupPairFactRow {
+    const homeKey = lineupFactKey(homeUnit);
+    const awayKey = lineupFactKey(awayUnit);
+    const key = `${homeKey}~${awayKey}`;
+    const existing = this.pairRows.get(key);
+    if (existing !== undefined) return existing;
+    const created: MutableLineupPairFactRow = {
+      key,
+      homePlayerIds: [...homeUnit].sort(),
+      awayPlayerIds: [...awayUnit].sort(),
+      homePossessions: 0,
+      awayPossessions: 0,
+      homePoints: 0,
+      awayPoints: 0,
+    };
+    this.pairRows.set(key, created);
+    return created;
   }
 
   private row(side: SideIndex, playerIds: readonly string[]): OpponentLineupFactRow {

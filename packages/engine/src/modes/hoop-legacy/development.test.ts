@@ -9,7 +9,13 @@ import {
   type SimulationRatings,
 } from '@hoop-rush/data-contracts';
 import { buildSimulationPlayer, seedFromString } from '@hoop-rush/test-fixtures';
-import { developHoopLegacyPlayer } from './development.ts';
+import {
+  applyHoopLegacyDevelopmentBlock,
+  developHoopLegacyPlayer,
+  hoopLegacyInSeasonDevelopmentOffer,
+  hoopLegacyIsInSeasonDevelopmentGame,
+} from './development.ts';
+import { hoopLegacyOverallOf } from './prospect.ts';
 
 function developmentSeed(value: string) {
   return seedSchema.parse(seedFromString(value));
@@ -413,5 +419,129 @@ describe('hoop legacy development and aging', () => {
     } as const;
     const withUndefined = developHoopLegacyPlayer({ ...input, developmentCaps: undefined });
     expect(withUndefined).toEqual(developHoopLegacyPlayer(input));
+  });
+});
+
+describe('hoop legacy in-season skill development', () => {
+  const nearBoundary = (): SimulationPlayer => {
+    const ratings = ratingsAt(70);
+    ratings.midrange = 77;
+    return player({ ratings, overall: 70 });
+  };
+
+  it('offers only capped-safe skills from the athlete context and health', () => {
+    const ratings = nearBoundary().ratings;
+    const caps = Object.fromEntries(
+      REQUIRED_RATING_KEYS.map((key) => [key, 99]),
+    ) as SimulationRatings;
+    caps.threePoint = ratings.threePoint;
+    caps.speed = ratings.speed;
+    const input = {
+      player: nearBoundary(),
+      role: rotationRole,
+      seasonStats: seasonStats(),
+      available: false,
+      seed: developmentSeed('in-season-offer-health'),
+      developmentCaps: caps,
+    } as const;
+    const offer = hoopLegacyInSeasonDevelopmentOffer(input);
+    expect(offer).not.toBeNull();
+    if (offer === null) throw new Error('expected an offer');
+    expect(offer.options).toHaveLength(3);
+    expect(offer.options.every((option) => option.headroom > 0)).toBe(true);
+    expect(offer.options.every((option) => option.points <= option.headroom)).toBe(true);
+    expect(offer.options.some((option) => option.rating === 'threePoint')).toBe(false);
+    expect(
+      offer.options.some((option) => option.rating === 'speed' || option.rating === 'vertical'),
+    ).toBe(false);
+    expect(hoopLegacyIsInSeasonDevelopmentGame(21)).toBe(true);
+    expect(hoopLegacyIsInSeasonDevelopmentGame(31)).toBe(false);
+  });
+
+  it('reproduces the same offer from the same saved context', () => {
+    const input = {
+      player: nearBoundary(),
+      role: rotationRole,
+      seasonStats: seasonStats(),
+      available: true,
+      seed: developmentSeed('in-season-offer-replay'),
+    } as const;
+    expect(hoopLegacyInSeasonDevelopmentOffer(input)).toEqual(
+      hoopLegacyInSeasonDevelopmentOffer(input),
+    );
+  });
+
+  it('moves the effective rating and overall together so a later game reads both', () => {
+    const result = applyHoopLegacyDevelopmentBlock({
+      player: nearBoundary(),
+      rating: 'threePoint',
+      points: 6,
+    });
+    expect(result.applied).toBe(true);
+    expect(result.after).toBe(result.before + 6);
+    expect(result.overallBefore).toBe(70);
+    expect(result.overallAfter).toBe(71);
+    expect(result.player.overall).toBe(result.overallAfter);
+    expect(hoopLegacyOverallOf(result.player.ratings, result.player.positions)).toBe(
+      result.overallAfter,
+    );
+  });
+
+  it('records an unchanged rounded overall when a gain does not cross the boundary', () => {
+    const result = applyHoopLegacyDevelopmentBlock({
+      player: nearBoundary(),
+      rating: 'block',
+      points: 1,
+    });
+    expect(result.applied).toBe(true);
+    expect(result.overallBefore).toBe(result.overallAfter);
+    expect(result.player.overall).toBe(result.overallBefore);
+  });
+
+  it('recomputes an AI veteran overall with the same rule after a committed decline', () => {
+    let current = player({ ratings: ratingsAt(78), overall: 78 });
+    let age = 36;
+    let declined = false;
+    for (let index = 0; index < 10 && !declined; index += 1) {
+      const result = developHoopLegacyPlayer({
+        player: current,
+        age,
+        role: rotationRole,
+        seasonStats: seasonStats(),
+        seed: developmentSeed(`ai-veteran-decline-${String(index)}`),
+      });
+      expect(result.player.overall).toBe(
+        hoopLegacyOverallOf(result.player.ratings, result.player.positions),
+      );
+      current = result.player;
+      age = result.age;
+      if ((result.player.overall ?? 0) < 78) declined = true;
+    }
+    expect(declined).toBe(true);
+  });
+
+  it('does not fabricate a gain when the skill is already at its cap', () => {
+    const source = nearBoundary();
+    const result = applyHoopLegacyDevelopmentBlock({
+      player: source,
+      rating: 'threePoint',
+      points: 6,
+      developmentCaps: { ...source.ratings },
+    });
+    expect(result.applied).toBe(false);
+    expect(result.reason).toBe('capped');
+    expect(result.points).toBe(0);
+    expect(result.after).toBe(result.before);
+    expect(result.player).toBe(source);
+    expect(
+      hoopLegacyInSeasonDevelopmentOffer({
+        player: source,
+        role: rotationRole,
+        seasonStats: seasonStats(),
+        available: true,
+        seed: developmentSeed('in-season-all-capped'),
+        developmentCaps: { ...source.ratings },
+      }),
+    ).toBeNull();
   });
 });

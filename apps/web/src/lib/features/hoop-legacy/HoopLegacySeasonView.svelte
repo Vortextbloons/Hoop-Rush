@@ -4,6 +4,7 @@
   import Panel from '#lib/components/ui/Panel.svelte';
   import type {
     HoopLegacyFixtureView,
+    HoopLegacySeasonBoxPlayerView,
     HoopLegacySeasonDestinationView,
     HoopLegacySeasonResultView,
     HoopLegacyStandingRowView,
@@ -13,9 +14,13 @@
   let {
     view,
     manifest,
+    onOpenBox,
+    onCloseBox,
   }: {
     readonly view: HoopLegacySeasonDestinationView;
     readonly manifest: import('@hoop-rush/data-contracts').HoopRushManifest | null;
+    readonly onOpenBox: (fixtureId: string) => void;
+    readonly onCloseBox: () => void;
   } = $props();
 
   function statusLabel(status: 'played' | 'next' | 'upcoming'): string {
@@ -57,7 +62,7 @@
   <section class="hl-table-group" aria-label={title}>
     <h4>{title}</h4>
     {#if rows.length === 0}
-      <p class="hl-empty-line">No standings saved for this conference.</p>
+      <p class="hl-empty-line">No standings are available yet.</p>
     {:else}
       <div class="hl-scroll">
         <table>
@@ -72,7 +77,7 @@
           </thead>
           <tbody>
             {#each rows as row (row.team.id + row.seedLabel)}
-              <tr data-user={row.isUserTeam ? 'true' : undefined}>
+              <tr data-user={row.isUserTeam ? 'true' : undefined} data-qualified={row.qualified}>
                 <th scope="row">
                   <span>{row.seedLabel} · {row.team.label}</span>
                   {#if row.isUserTeam}<small>Your team</small>{/if}
@@ -89,41 +94,129 @@
   </section>
 {/snippet}
 
+{#snippet boxTable(
+  label: string,
+  team: HoopLegacyTeamView,
+  players: readonly HoopLegacySeasonBoxPlayerView[],
+  points: number,
+)}
+  <section class="hl-box-team" aria-label={`${label} box`}>
+    <div class="hl-box-head">
+      {@render teamMark(team, 'hl-fixture-logo')}
+      <strong>{team.label}</strong>
+      <span class="hl-box-points">{points}</span>
+    </div>
+    <div class="hl-scroll">
+      <table>
+        <caption class="sr-only">{team.label} saved box</caption>
+        <thead>
+          <tr>
+            <th scope="col">Player</th>
+            <th scope="col">MIN</th>
+            <th scope="col">PTS</th>
+            <th scope="col">REB</th>
+            <th scope="col">AST</th>
+            <th scope="col">FG</th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each players as player (player.playerId)}
+            <tr data-user={player.isControlled ? 'true' : undefined}>
+              <th scope="row">
+                <span>{player.displayName}</span>
+                {#if player.starter}<small>Started</small>{/if}
+              </th>
+              <td>{player.minutesLabel}</td>
+              <td>{player.points}</td>
+              <td>{player.rebounds}</td>
+              <td>{player.assists}</td>
+              <td>{player.fieldGoalsLabel}</td>
+            </tr>
+          {:else}
+            <tr>
+              <td colspan="6" class="hl-empty-line">No player box was saved for this game.</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </div>
+  </section>
+{/snippet}
+
 <div class="hl-season" data-hl-destination="season">
   <div class="hl-season-grid">
     <div class="hl-season-main">
+      {#if view.box !== null}
+        <Panel as="section" padding="md" aria-label="Saved box">
+          <div class="hl-panel-head">
+            <div>
+              <p class="hl-kicker">Saved box · {view.box.label}</p>
+              <h3>{view.box.finalLabel}</h3>
+            </div>
+            <button type="button" class="hl-box-close" onclick={() => onCloseBox()}>
+              Close box
+            </button>
+          </div>
+          <p class="hl-panel-note">{view.box.note}</p>
+          <div class="hl-box-grid">
+            {@render boxTable('Away', view.box.awayTeam, view.box.awayPlayers, view.box.score.away)}
+            {@render boxTable('Home', view.box.homeTeam, view.box.homePlayers, view.box.score.home)}
+          </div>
+        </Panel>
+      {/if}
+
       <Panel as="section" padding="md" aria-label="Season calendar">
         <div class="hl-panel-head">
           <div>
             <p class="hl-kicker">Calendar · {view.seasonLabel}</p>
             <h3>Your games</h3>
           </div>
-          <Badge tone="neutral">{view.calendar.length} shown</Badge>
+          <Badge tone={view.final ? 'neutral' : 'primary'}>
+            {view.final ? 'Final' : `${view.calendar.length} games`}
+          </Badge>
         </div>
         <p class="hl-panel-note">{view.calendarNote}</p>
+        {#if view.loading}<p class="hl-panel-note">Reading committed boxes…</p>{/if}
+        {#if view.error !== null}
+          <p class="hl-inline-error" role="status">{view.error.message}</p>
+        {/if}
         {#if view.calendar.length === 0}
           <p class="hl-empty-line">There is no personal calendar to show yet.</p>
         {:else}
-          <ol class="hl-calendar">
-            {#each view.calendar as entry (entry.id)}
-              <li data-status={entry.status}>
-                <span class="hl-calendar-game">
-                  {entry.label}
-                  {#if entry.dayLabel !== null}<small>{entry.dayLabel}</small>{/if}
-                </span>
-                {@render matchup(entry.fixture)}
-                <Badge
-                  tone={entry.status === 'next'
-                    ? 'accent'
-                    : entry.status === 'played'
-                      ? 'primary'
-                      : 'neutral'}
-                >
-                  {statusLabel(entry.status)}
-                </Badge>
-              </li>
-            {/each}
-          </ol>
+          <div class="hl-calendar-scroll">
+            <ol class="hl-calendar">
+              {#each view.calendar as entry (entry.id)}
+                <li data-status={entry.status}>
+                  <span class="hl-calendar-game">
+                    {entry.label}
+                    {#if entry.dayLabel !== null}<small>{entry.dayLabel}</small>{/if}
+                  </span>
+                  {@render matchup(entry.fixture)}
+                  <div class="hl-row-actions">
+                    <Badge
+                      tone={entry.status === 'next'
+                        ? 'accent'
+                        : entry.status === 'played'
+                          ? 'primary'
+                          : 'neutral'}
+                    >
+                      {statusLabel(entry.status)}
+                    </Badge>
+                    {#if entry.status === 'played'}
+                      <button
+                        type="button"
+                        class="hl-box-link"
+                        aria-label={`Open the saved box for ${entry.label}`}
+                        onclick={() => onOpenBox(entry.id)}
+                      >
+                        Box
+                      </button>
+                    {/if}
+                  </div>
+                </li>
+              {/each}
+            </ol>
+          </div>
         {/if}
       </Panel>
 
@@ -155,7 +248,17 @@
                   <strong>{result.score.home}</strong>
                   {result.fixture.home.abbreviation}
                 </p>
-                <p class="hl-result-note">{result.outcomeLabel}</p>
+                <p class="hl-result-note">
+                  {result.outcomeLabel}
+                  <button
+                    type="button"
+                    class="hl-box-link"
+                    aria-label={`Open the saved box for ${result.label}`}
+                    onclick={() => onOpenBox(result.fixture.id)}
+                  >
+                    Box
+                  </button>
+                </p>
               </li>
             {/each}
           </ul>
@@ -170,6 +273,7 @@
             <p class="hl-kicker">League table</p>
             <h3>Standings</h3>
           </div>
+          <Badge tone={view.final ? 'neutral' : 'accent'}>{view.standingsLabel}</Badge>
         </div>
         <p class="hl-panel-note">{view.standingsNote}</p>
         {#if view.standings.east.length > 0 || view.standings.west.length > 0}
@@ -284,6 +388,16 @@
     line-height: 1.45;
   }
 
+  .hl-inline-error {
+    margin: 0.6rem 0 0;
+    padding: 0.5rem 0.6rem;
+    border: 1px solid color-mix(in srgb, var(--hl-negative) 55%, transparent);
+    border-radius: 0.5rem;
+    color: var(--hl-negative);
+    font-size: 0.72rem;
+    line-height: 1.45;
+  }
+
   .hl-empty-line {
     margin: 0.75rem 0 0;
     padding: 0.6rem 0.7rem;
@@ -344,6 +458,12 @@
     font-size: 0.58rem;
   }
 
+  tbody tr[data-qualified='true'] th span::after {
+    content: ' · playoffs';
+    color: var(--hl-gold);
+    font-size: 0.54rem;
+  }
+
   tr[data-user='true'] td,
   tr[data-user='true'] th {
     color: var(--hl-gold);
@@ -363,11 +483,18 @@
     text-transform: uppercase;
   }
 
+  .hl-calendar-scroll {
+    max-height: 34rem;
+    margin-top: 0.8rem;
+    overflow-y: auto;
+    scrollbar-color: var(--hl-line-strong) transparent;
+  }
+
   .hl-calendar,
   .hl-results {
     display: grid;
     gap: 0.45rem;
-    margin: 0.8rem 0 0;
+    margin: 0;
     padding: 0;
     list-style: none;
   }
@@ -451,6 +578,87 @@
     font-weight: 700;
   }
 
+  .hl-row-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .hl-box-link {
+    padding: 0.2rem 0.45rem;
+    border: 1px solid color-mix(in srgb, var(--hl-focus) 55%, transparent);
+    border-radius: 0.35rem;
+    color: var(--hl-focus);
+    background: transparent;
+    font-family: var(--font-sans);
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+  }
+
+  .hl-box-link:hover,
+  .hl-box-link:focus-visible {
+    border-color: var(--hl-gold);
+    color: var(--hl-gold);
+    outline: 2px solid var(--hl-focus);
+    outline-offset: 1px;
+  }
+
+  .hl-box-close {
+    padding: 0.35rem 0.6rem;
+    border: 1px solid var(--hl-line-strong);
+    border-radius: 0.45rem;
+    color: var(--hl-paper);
+    background: var(--hl-surface-3);
+    font-family: var(--font-sans);
+    font-size: 0.7rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .hl-box-close:focus-visible {
+    outline: 2px solid var(--hl-focus);
+    outline-offset: 2px;
+  }
+
+  .hl-box-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+  }
+
+  .hl-box-team {
+    min-width: 0;
+    padding: 0.5rem 0.6rem;
+    border: 1px solid var(--hl-line);
+    border-radius: 0.55rem;
+    background: color-mix(in srgb, var(--hl-navy) 35%, transparent);
+  }
+
+  .hl-box-head {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .hl-box-head strong {
+    min-width: 0;
+    color: var(--hl-paper);
+    font-size: 0.76rem;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
+  .hl-box-points {
+    margin-left: auto;
+    color: var(--hl-gold);
+    font-family: var(--font-display);
+    font-size: 1.2rem;
+    font-weight: 900;
+  }
+
   .hl-results li {
     grid-template-columns: 1fr;
     gap: 0.25rem;
@@ -483,6 +691,10 @@
   }
 
   .hl-result-note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
     margin: 0.15rem 0 0;
     color: var(--hl-gold);
     font-size: 0.68rem;
@@ -495,6 +707,12 @@
     }
   }
 
+  @media (max-width: 720px) {
+    .hl-box-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
   @media (max-width: 560px) {
     .hl-calendar li {
       grid-template-columns: minmax(0, 1fr) auto;
@@ -502,6 +720,13 @@
 
     .hl-calendar-game {
       grid-column: 1 / -1;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hl-box-link,
+    .hl-box-close {
+      transition: none;
     }
   }
 </style>

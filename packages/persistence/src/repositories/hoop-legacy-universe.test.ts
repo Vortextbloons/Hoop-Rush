@@ -17,11 +17,15 @@ import {
   canonicalJson,
   commandIdSchema,
   hoopLegacyCareerSchema,
+  hoopLegacyDevelopmentOfferSchema,
+  hoopLegacyDevelopmentRecapSchema,
   hoopLegacyDraftFactsSchema,
   hoopLegacyFixtureCommitInputSchema,
   hoopLegacyGameFactsSchema,
   hoopLegacyPregameChoiceCommitInputSchema,
   hoopLegacyPregameDecisionSchema,
+  hoopLegacyPositionAssignmentCommitInputSchema,
+  hoopLegacyPositionAssignmentReceiptSchema,
   hoopLegacyRotationAuditionCommitInputSchema,
   hoopLegacyRotationAuditionReceiptSchema,
   hoopLegacyPlayoffBatchCommitInputSchema,
@@ -49,7 +53,7 @@ import {
   type ModernRoster,
 } from '@hoop-rush/data-contracts';
 import { buildEraSimulationProfile } from '@hoop-rush/test-fixtures';
-import { deriveHoopLegacyPostseason } from '@hoop-rush/engine';
+import { deriveHoopLegacyPostseason, hoopLegacyOverallOf } from '@hoop-rush/engine';
 import { restoreIndexedDb, testDatabaseName } from '../testing/repo-test-support.ts';
 import {
   hoopLegacyGameFactRecordSchema,
@@ -1098,6 +1102,179 @@ test.each([0, 2])('commits and reopens a %i-game season batch', async (fixtureCo
   }
 });
 
+test('commits an in-season skill block with its live ratings and overall atomically', async () => {
+  const { db, repository } = await openRepository('legacy-in-season-development');
+  try {
+    const base = makeUniverse('legacy-in-season-development');
+    const fixture = base.fixtures[0];
+    if (fixture === undefined) throw new Error('Missing development fixture');
+    const franchiseId = fixture.homeFranchiseId;
+    const addition = makeCareerAddition(franchiseId, 'draft', 1);
+    const universe = hoopLegacyUniverseSchema.parse({
+      ...base,
+      career: draftedCareer(franchiseId),
+      league: { version: 1, additions: [addition] },
+    });
+    await repository.create(universe);
+    const rating = 'threePoint' as const;
+    const before = addition.player.ratings[rating];
+    const points = 2;
+    const after = before + points;
+    const overallBefore =
+      addition.player.overall ??
+      hoopLegacyOverallOf(addition.player.ratings, addition.player.positions);
+    const overallAfter = hoopLegacyOverallOf(
+      { ...addition.player.ratings, [rating]: after },
+      addition.player.positions,
+    );
+    const offer = hoopLegacyDevelopmentOfferSchema.parse({
+      offerId: 'hl-development-test',
+      playerId: CAREER_PLAYER_ID,
+      franchiseId,
+      seasonKey: universe.seasonKey,
+      fixtureId: fixture.fixtureId,
+      scheduleOrder: fixture.scheduleOrder,
+      gameNumber: 21,
+      available: true,
+      options: [{ rating, current: before, cap: after, headroom: points, points }],
+      createdAtIso: '2026-11-28T13:00:00.000Z',
+    });
+    const recap = hoopLegacyDevelopmentRecapSchema.parse({
+      offerId: offer.offerId,
+      playerId: offer.playerId,
+      rating,
+      before,
+      after,
+      cap: after,
+      points,
+      overallBefore,
+      overallAfter,
+      applied: true,
+      reason: 'applied',
+      scheduleOrder: fixture.scheduleOrder,
+      committedAtIso: '2026-11-28T13:05:00.000Z',
+    });
+    const decision = hoopLegacyPregameDecisionSchema.parse({
+      schemaVersion: 1,
+      decisionId: 'hl-decision-development',
+      kind: 'pregame-approach',
+      phase: 'regular-season',
+      universeId: universe.universeId,
+      seasonKey: universe.seasonKey,
+      fixtureId: fixture.fixtureId,
+      homeFranchiseId: fixture.homeFranchiseId,
+      awayFranchiseId: fixture.awayFranchiseId,
+      scheduleOrder: fixture.scheduleOrder,
+      round: null,
+      seriesSlot: null,
+      gameOrdinal: null,
+      franchiseId,
+      opponentFranchiseId: fixture.awayFranchiseId,
+      side: 'home',
+      playerId: CAREER_PLAYER_ID,
+      role: { assignment: 'rotation', minutesPerGame: 18 },
+      options: ['scoring-load', 'creation-load', 'defensive-assignment'],
+      createdAtIso: '2026-11-28T13:00:00.000Z',
+    });
+    const initialSeason = hoopLegacySeasonCheckpointSchema.parse({
+      schemaVersion: 1,
+      universeId: universe.universeId,
+      seasonKey: universe.seasonKey,
+      stage: 'regular-season',
+      pendingDecision: null,
+      playoffGamesPlayed: 0,
+      championFranchiseId: null,
+      runnerUpFranchiseId: null,
+      summaryId: null,
+      completedAtIso: null,
+      updatedAtIso: '2026-11-28T13:00:00.000Z',
+    });
+    const queued = await repository.commitSeasonBatch(
+      hoopLegacySeasonBatchCommitInputSchema.parse({
+        command: {
+          universeId: universe.universeId,
+          expectedRevision: 0,
+          expectedFixtureIndex: 0,
+          commandId: 'legacy-development-queue',
+          maxFixtures: 1,
+          committedAtIso: '2026-11-28T13:00:00.000Z',
+        },
+        universe: { ...universe, revision: 1, nextFixtureIndex: 0 },
+        checkpoint: {
+          ...initialSeason,
+          pendingDecision: decision,
+          pendingDevelopment: offer,
+        },
+        facts: [],
+      }),
+    );
+    expect(queued.status).toBe('committed');
+    expect(await repository.openSeason(universe.universeId)).toMatchObject({
+      pendingDevelopment: { offerId: offer.offerId },
+    });
+
+    const facts = makeGameFacts(universe, 0);
+    const nextPlayer = {
+      ...addition.player,
+      ratings: { ...addition.player.ratings, [rating]: after },
+      overall: overallAfter,
+    };
+    const choice = await repository.commitPregameChoice(
+      hoopLegacyPregameChoiceCommitInputSchema.parse({
+        command: {
+          universeId: universe.universeId,
+          expectedRevision: 1,
+          commandId: 'legacy-development-choice',
+          decisionId: decision.decisionId,
+          approach: 'scoring-load',
+          development: { offerId: offer.offerId, rating },
+          committedAtIso: '2026-11-28T13:05:00.000Z',
+        },
+        universe: {
+          ...universe,
+          revision: 2,
+          nextFixtureIndex: 1,
+          league: {
+            version: 1,
+            additions: [{ ...addition, player: nextPlayer }],
+          },
+        },
+        checkpoint: {
+          ...initialSeason,
+          pendingDecision: null,
+          pendingDevelopment: null,
+          lastDevelopment: recap,
+          health: healthAfterFacts([facts]),
+          updatedAtIso: '2026-11-28T13:05:00.000Z',
+        },
+        decision,
+        facts,
+        applied: {
+          playerId: CAREER_PLAYER_ID,
+          approach: 'scoring-load',
+          applied: true,
+          note: 'applied',
+          requestedMinutes: 18,
+          assignedOpponentPlayerId: null,
+        },
+        development: { offer, outcome: recap },
+      }),
+    );
+    expect(choice.status).toBe('committed');
+    expect(choice.receipt.development).toEqual(recap);
+    expect(await repository.openSeason(universe.universeId)).toMatchObject({
+      pendingDevelopment: null,
+      lastDevelopment: { overallAfter },
+    });
+    expect((await repository.open(universe.universeId))?.league).toMatchObject({
+      version: 1,
+      additions: [{ player: { ratings: { [rating]: after }, overall: overallAfter } }],
+    });
+  } finally {
+    db.close();
+  }
+});
+
 test('stores compact season batch commands and rejects a reused command with altered facts', async () => {
   const { db, repository } = await openRepository('legacy-compact-season-command');
   try {
@@ -1820,6 +1997,160 @@ test('stores a rotation audition command and reopens it after a fresh repository
         ...input,
         command: { ...input.command, commandId: commandIdSchema.parse('legacy-audition-stale') },
         receipt: { ...input.receipt, commandId: commandIdSchema.parse('legacy-audition-stale') },
+      }),
+    ).rejects.toMatchObject({ name: 'SaveStaleError' });
+    expect(await db.hoopLegacyCommands.count()).toBe(2);
+  } finally {
+    db.close();
+  }
+});
+
+test('stores a position assignment response and reopens it after a fresh repository instance', async () => {
+  const { db, repository } = await openRepository('legacy-career-position');
+  try {
+    const universe = makeUniverse('legacy-career-position');
+    await repository.create(universe);
+    const franchiseId = FRANCHISE_IDS[0];
+    if (franchiseId === undefined) throw new Error('Missing franchise');
+    const draft = makeCareerDraft({ drafted: true, franchiseId });
+    const start = makeStartCareerCommitInput({
+      universe,
+      draft,
+      career: draftedCareer(franchiseId),
+      additions: [makeCareerAddition(franchiseId, 'draft', 1)],
+      commandId: 'legacy-career-position-start',
+    });
+    await repository.commitStartCareer(start);
+    const fixture = start.universe.fixtures[0];
+    if (fixture === undefined) throw new Error('Missing fixture');
+    const roleBefore = { assignment: 'bench' as const, minutesPerGame: 10 };
+    const roleAfter = { assignment: 'rotation' as const, minutesPerGame: 14 };
+    const offerId = idSchema.parse('hl-position-persistence');
+    const offer = {
+      offerId,
+      universeId: universe.universeId,
+      seasonKey: start.universe.seasonKey,
+      fixtureId: fixture.fixtureId,
+      scheduleOrder: fixture.scheduleOrder,
+      playerId: playerIdSchema.parse(CAREER_PLAYER_ID),
+      franchiseId,
+      opponentFranchiseId: fixture.awayFranchiseId,
+      preferredPosition: 'PG' as const,
+      assignedPosition: 'SG' as const,
+      need: 'thin-rotation' as const,
+      reason: 'Only one healthy guard is behind the rotation.',
+      tradeOff: 'Covering SG leaves the preferred PG role.',
+      roleBefore,
+      ahead: [],
+      options: [
+        {
+          response: 'accept-minutes' as const,
+          label: 'Accept the minutes',
+          summary: 'Cover SG and take the minutes.',
+          tradeOff: 'You leave the preferred PG role.',
+          role: roleAfter,
+          assignedPosition: 'SG' as const,
+        },
+        {
+          response: 'request-other-role' as const,
+          label: 'Ask for a different role',
+          summary: 'Ask to stay at PG.',
+          tradeOff: 'The SG minutes go elsewhere.',
+          role: roleBefore,
+          assignedPosition: null,
+        },
+        {
+          response: 'prefer-position' as const,
+          label: 'Stay at PG',
+          summary: 'Stay at the preferred spot.',
+          tradeOff: 'Your role may shrink.',
+          role: { assignment: 'bench' as const, minutesPerGame: 8 },
+          assignedPosition: null,
+        },
+      ],
+      createdAtIso: '2026-11-28T14:00:00.000Z',
+    };
+    const assignment = {
+      assignmentId: offerId,
+      offer,
+      response: 'accept-minutes' as const,
+      coachResponse: 'You start at SG next game.',
+      assignedPosition: 'SG' as const,
+      roleBefore,
+      roleAfter,
+      startedAtScheduleOrder: fixture.scheduleOrder,
+      throughScheduleOrder: fixture.scheduleOrder + 2,
+      committedAtIso: '2026-11-28T14:00:00.000Z',
+    };
+    const career = hoopLegacyCareerSchema.parse({
+      ...draftedCareer(franchiseId),
+      role: roleAfter,
+      positionAssignment: assignment,
+    });
+    const nextUniverse = hoopLegacyUniverseSchema.parse({
+      ...start.universe,
+      revision: start.universe.revision + 1,
+      career,
+    });
+    const receipt = hoopLegacyPositionAssignmentReceiptSchema.parse({
+      commandId: 'legacy-career-position-command',
+      universeId: universe.universeId,
+      revisionBefore: start.universe.revision,
+      revisionAfter: nextUniverse.revision,
+      draftId: career.draftId,
+      careerId: career.careerId,
+      controlledPlayerId: career.controlledPlayerId,
+      seasonKey: start.universe.seasonKey,
+      offerId,
+      response: 'accept-minutes',
+      positionBefore: 'PG',
+      positionAfter: 'SG',
+      roleBefore,
+      roleAfter,
+      throughScheduleOrder: fixture.scheduleOrder + 2,
+      coachResponse: assignment.coachResponse,
+    });
+    const input = hoopLegacyPositionAssignmentCommitInputSchema.parse({
+      command: {
+        universeId: universe.universeId,
+        expectedRevision: start.universe.revision,
+        commandId: 'legacy-career-position-command',
+        seasonKey: start.universe.seasonKey,
+        offerId,
+        response: 'accept-minutes',
+        committedAtIso: '2026-11-28T14:00:00.000Z',
+      },
+      universe: nextUniverse,
+      receipt,
+    });
+
+    const committed = await repository.commitPositionAssignment(input);
+    expect(committed).toEqual({ status: 'committed', receipt });
+    expect(await repository.commitPositionAssignment(input)).toEqual({
+      status: 'replayed',
+      receipt,
+    });
+    const reopenedRepository = createHoopLegacyUniverseRepository(db);
+    const reopened = await reopenedRepository.open(universe.universeId);
+    expect(reopened?.career?.positionAssignment).toMatchObject({
+      assignmentId: offerId,
+      response: 'accept-minutes',
+      assignedPosition: 'SG',
+    });
+    expect(reopened?.career?.role).toEqual(roleAfter);
+    expect(await reopenedRepository.getCareerCommand(input.command.commandId)).toMatchObject({
+      kind: 'position-assignment',
+      command: input.command,
+      receipt,
+    });
+    await expect(
+      repository.commitPositionAssignment({
+        ...input,
+        command: {
+          ...input.command,
+          commandId: commandIdSchema.parse('legacy-position-stale'),
+        },
+        receipt: { ...input.receipt, commandId: commandIdSchema.parse('legacy-position-stale') },
       }),
     ).rejects.toMatchObject({ name: 'SaveStaleError' });
     expect(await db.hoopLegacyCommands.count()).toBe(2);

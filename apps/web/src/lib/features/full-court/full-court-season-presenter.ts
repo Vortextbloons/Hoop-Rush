@@ -33,11 +33,12 @@ export {
 } from '@hoop-rush/application/full-court';
 
 /**
- * Parent-owned tab selection. `home` is the matchup-led overview, `league` holds
- * the schedule and standings, `stats` holds the honest season sample, and
+ * Parent-owned tab selection. `home` is the matchup-led overview, `team` holds
+ * the roster stats, moments, and lineup analysis, `awards` holds the award
+ * races and All-League teams, `league` holds the schedule and standings, and
  * `playoffs` holds the series and bracket.
  */
-export type FullCourtSeasonSection = 'home' | 'league' | 'stats' | 'playoffs';
+export type FullCourtSeasonSection = 'home' | 'team' | 'awards' | 'league' | 'playoffs';
 
 export interface FullCourtResultView {
   readonly won: boolean;

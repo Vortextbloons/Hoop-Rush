@@ -433,6 +433,185 @@ function nonNegativeInteger(value: number | undefined): number {
   return Number.isFinite(value) ? Math.max(0, Math.floor(value ?? 0)) : 0;
 }
 
+/**
+ * V1.5 in-season development windows. They ride the existing meaningful-game
+ * decision cadence instead of adding new simulation stops, so a season keeps
+ * the same number of prompts or fewer.
+ */
+export const HOOP_LEGACY_IN_SEASON_DEVELOPMENT_GAME_NUMBERS = [21, 51] as const;
+
+export function hoopLegacyIsInSeasonDevelopmentGame(controlledGameNumber: number): boolean {
+  return HOOP_LEGACY_IN_SEASON_DEVELOPMENT_GAME_NUMBERS.includes(
+    controlledGameNumber as (typeof HOOP_LEGACY_IN_SEASON_DEVELOPMENT_GAME_NUMBERS)[number],
+  );
+}
+
+export interface HoopLegacyInSeasonDevelopmentOption {
+  readonly rating: HoopLegacyRatingKey;
+  readonly current: number;
+  readonly cap: number;
+  readonly headroom: number;
+  readonly points: number;
+}
+
+export interface HoopLegacyInSeasonDevelopmentOffer {
+  readonly available: boolean;
+  readonly options: readonly HoopLegacyInSeasonDevelopmentOption[];
+}
+
+export interface HoopLegacyInSeasonDevelopmentOfferInput {
+  readonly player: SimulationPlayer;
+  readonly role: HoopLegacyCareerRole | null;
+  readonly seasonStats: HoopLegacyPlayerTotals;
+  /** False when the athlete is unavailable for the queued fixture. */
+  readonly available: boolean;
+  readonly seed: Seed;
+  readonly developmentCaps?: Readonly<Record<HoopLegacyRatingKey, number>>;
+}
+
+function developmentEvidence(rating: HoopLegacyRatingKey, profile: DevelopmentProfile): number {
+  if (DEFENSE_RATINGS.includes(rating)) return profile.defense;
+  if (PLAYMAKING_RATINGS.includes(rating)) return profile.playmaking;
+  if (SHOOTING_RATINGS.includes(rating)) return profile.scoring;
+  if (rating === 'offensiveRebound' || rating === 'defensiveRebound') return profile.rebounding;
+  return profile.opportunity;
+}
+
+function inSeasonOptionWeight(
+  rating: HoopLegacyRatingKey,
+  archetype: Archetype,
+  profile: DevelopmentProfile,
+  role: HoopLegacyCareerRole | null,
+  available: boolean,
+): number {
+  if (!available && ATHLETIC_RATINGS.includes(rating)) return 0;
+  let weight = ARCHETYPE_RATINGS[archetype].includes(rating) ? 3 : 1;
+  weight += developmentEvidence(rating, profile) * 1.5;
+  if (role !== null) weight += role.assignment === 'starter' ? 0.8 : 0.4;
+  return weight;
+}
+
+function inSeasonOptionPoints(
+  profile: DevelopmentProfile,
+  role: HoopLegacyCareerRole | null,
+  rating: HoopLegacyRatingKey,
+  available: boolean,
+  headroom: number,
+): number {
+  const evidence = developmentEvidence(rating, profile);
+  const roleBonus = role?.assignment === 'starter' ? 1 : 0;
+  const requested = 2 + Math.round(evidence * 2) + roleBonus - (available ? 0 : 1);
+  return Math.min(headroom, Math.max(1, Math.min(6, requested)));
+}
+
+/**
+ * Builds one contextual in-season skill offer from the athlete's role,
+ * committed evidence, health, and per-attribute caps. Already-capped skills are
+ * never offered, and the promised points never exceed remaining headroom.
+ */
+export function hoopLegacyInSeasonDevelopmentOffer(
+  input: HoopLegacyInSeasonDevelopmentOfferInput,
+): HoopLegacyInSeasonDevelopmentOffer | null {
+  const archetype = classifyArchetype(input.player);
+  const profile = developmentProfile(input.role, input.seasonStats);
+  const rng = createRng(input.seed);
+  const remaining = new Set<HoopLegacyRatingKey>();
+  for (const rating of REQUIRED_RATING_KEYS) {
+    const current = input.player.ratings[rating];
+    const cap = Math.min(100, input.developmentCaps?.[rating] ?? 100);
+    if (current < cap) remaining.add(rating);
+  }
+  if (remaining.size === 0) return null;
+
+  const options: HoopLegacyInSeasonDevelopmentOption[] = [];
+  const optionCount = Math.min(3, remaining.size);
+  for (let index = 0; index < optionCount; index += 1) {
+    const candidates = [...remaining];
+    const weights = candidates.map((rating) =>
+      inSeasonOptionWeight(rating, archetype, profile, input.role, input.available),
+    );
+    const total = weights.reduce((sum, weight) => sum + weight, 0);
+    if (total <= 0) break;
+    const chosen = rng.weightedPick(candidates, weights);
+    remaining.delete(chosen);
+    const current = input.player.ratings[chosen];
+    const cap = Math.min(100, input.developmentCaps?.[chosen] ?? 100);
+    const headroom = Math.max(0, cap - current);
+    options.push({
+      rating: chosen,
+      current,
+      cap,
+      headroom,
+      points: inSeasonOptionPoints(profile, input.role, chosen, input.available, headroom),
+    });
+  }
+  return options.length === 0 ? null : { available: input.available, options };
+}
+
+export interface HoopLegacyDevelopmentBlockInput {
+  readonly player: SimulationPlayer;
+  readonly rating: HoopLegacyRatingKey;
+  /** Requested points; clamped to the saved cap and the 100 rating ceiling. */
+  readonly points: number;
+  readonly developmentCaps?: Readonly<Record<HoopLegacyRatingKey, number>>;
+}
+
+export interface HoopLegacyDevelopmentBlockResult {
+  readonly player: SimulationPlayer;
+  readonly rating: HoopLegacyRatingKey;
+  readonly before: number;
+  readonly after: number;
+  readonly cap: number;
+  readonly points: number;
+  readonly overallBefore: number;
+  readonly overallAfter: number;
+  readonly applied: boolean;
+  readonly reason: 'applied' | 'capped';
+}
+
+/**
+ * Commits one skill block through the single overall rule. Both the controlled
+ * athlete and AI players use this when a committed rating change needs its
+ * live overall, so the rating and overall can never disagree.
+ */
+export function applyHoopLegacyDevelopmentBlock(
+  input: HoopLegacyDevelopmentBlockInput,
+): HoopLegacyDevelopmentBlockResult {
+  const before = input.player.ratings[input.rating];
+  const cap = Math.min(100, input.developmentCaps?.[input.rating] ?? 100);
+  const overallBefore = hoopLegacyOverallOf(input.player.ratings, input.player.positions);
+  const requested = Math.max(0, Math.floor(Number.isFinite(input.points) ? input.points : 0));
+  const after = Math.min(cap, before + requested);
+  if (after <= before) {
+    return {
+      player: input.player,
+      rating: input.rating,
+      before,
+      after: before,
+      cap,
+      points: 0,
+      overallBefore,
+      overallAfter: overallBefore,
+      applied: false,
+      reason: 'capped',
+    };
+  }
+  const ratings: SimulationRatings = { ...input.player.ratings, [input.rating]: after };
+  const overallAfter = hoopLegacyOverallOf(ratings, input.player.positions);
+  return {
+    player: { ...input.player, ratings, overall: overallAfter },
+    rating: input.rating,
+    before,
+    after,
+    cap,
+    points: after - before,
+    overallBefore,
+    overallAfter,
+    applied: true,
+    reason: 'applied',
+  };
+}
+
 export function developHoopLegacyPlayer(
   input: HoopLegacyDevelopmentInput,
 ): HoopLegacyDevelopmentResult {

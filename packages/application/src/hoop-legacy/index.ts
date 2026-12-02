@@ -50,6 +50,7 @@ export {
   buildHoopLegacyPlayoffFixtureRequest,
   buildHoopLegacySeasonFixtureRequest,
   hoopLegacyAppliedApproachOf,
+  hoopLegacyControlledGameNumber,
   hoopLegacyControlledPlacement,
   hoopLegacyDecisionIdOf,
   hoopLegacyForfeitApproach,
@@ -61,6 +62,12 @@ export {
   hoopLegacySeasonStageOf,
 } from './season-game.ts';
 export { buildHoopLegacySeasonStatLine, buildHoopLegacySeasonSummary } from './season-summary.ts';
+export {
+  hoopLegacyControlledDevelopmentState,
+  hoopLegacyControlledSeasonTotals,
+  hoopLegacyDevelopmentOfferFor,
+  resolveHoopLegacyDevelopmentSelection,
+} from './in-season-development.ts';
 export {
   hoopLegacyFreeAgentOffersOf,
   hoopLegacyPendingFreeAgencyOf,
@@ -94,6 +101,14 @@ export {
   type ReviewHoopLegacyRotationAuditionInput,
   type StartHoopLegacyRotationAuditionInput,
 } from './audition.ts';
+export {
+  openHoopLegacyPositionAssignment,
+  respondHoopLegacyPositionAssignment,
+  type HoopLegacyPositionAssignmentOutcome,
+  type HoopLegacyPositionAssignmentRead,
+  type HoopLegacyPositionAssignmentSnapshot,
+  type RespondHoopLegacyPositionAssignmentInput,
+} from './position-assignment.ts';
 export {
   HOOP_LEGACY_DEFAULT_PRE_DRAFT_CHOICES,
   previewHoopLegacyCareerBuild,
@@ -134,6 +149,7 @@ export type {
   HoopLegacyPlayoffFixtureSimulationRequest,
   HoopLegacyPlayoffFixtureSimulator,
   HoopLegacyPlayerSeasonFactsRead,
+  HoopLegacyPositionAssignmentCommitResult,
   HoopLegacyPregameChoiceCommitResult,
   HoopLegacyRepositoryDependencies,
   HoopLegacyRotationAuditionCommitResult,

@@ -43,9 +43,11 @@ export type FullCourtSeasonCheckpoint = z.infer<typeof fullCourtSeasonCheckpoint
 
 const sideSchema = z.enum(['home', 'away']);
 
-export const FULL_COURT_LINEUP_SUMMARY_VERSION = 1;
+export const FULL_COURT_LINEUP_SUMMARY_VERSION = 2;
 /** Above this many distinct user lineups per game, the smallest groups are omitted and counted. */
 export const FULL_COURT_MAX_GAME_LINEUP_FACTS = 64;
+/** Distinct home/away five combinations retained for possession-level impact. */
+export const FULL_COURT_MAX_GAME_LINEUP_PAIRS = 256;
 
 /**
  * One actual five recorded for the user's game. `playerIds` is the canonical
@@ -109,6 +111,51 @@ export const fullCourtLineupOmittedSchema = z.object({
 });
 
 /**
+ * Ten players who shared the floor, with both sides' possessions and points.
+ * This is the possession-level input for lineup-adjusted impact. The ids are
+ * canonical so a pair that reassembles later is still one fact.
+ */
+export const fullCourtLineupPairFactSchema = z
+  .object({
+    homePlayerIds: z.array(z.string().min(1).max(64)).min(5).max(10),
+    awayPlayerIds: z.array(z.string().min(1).max(64)).min(5).max(10),
+    homePossessions: z.number().int().nonnegative(),
+    awayPossessions: z.number().int().nonnegative(),
+    homePoints: z.number().int(),
+    awayPoints: z.number().int(),
+  })
+  .superRefine((fact, context) => {
+    for (const [path, ids] of [
+      ['homePlayerIds', fact.homePlayerIds],
+      ['awayPlayerIds', fact.awayPlayerIds],
+    ] as const) {
+      const sorted = [...ids].sort();
+      if (ids.some((id, index) => id !== sorted[index])) {
+        context.addIssue({
+          code: 'custom',
+          path: [path],
+          message: 'Lineup pair ids must use canonical sorted order',
+        });
+      }
+      if (new Set(ids).size !== ids.length) {
+        context.addIssue({
+          code: 'custom',
+          path: [path],
+          message: 'Lineup pair ids must be unique',
+        });
+      }
+    }
+  });
+
+export const fullCourtLineupPairOmittedSchema = z.object({
+  pairs: z.number().int().nonnegative(),
+  homePossessions: z.number().int().nonnegative(),
+  awayPossessions: z.number().int().nonnegative(),
+  homePoints: z.number().int(),
+  awayPoints: z.number().int(),
+});
+
+/**
  * Compact per-game lineup facts for the user fixture only. AI boxes and full
  * tapes are never retained in season scores. `omitted` keeps dropped rows
  * transparent so totals still reconcile.
@@ -120,8 +167,29 @@ export const fullCourtGameLineupsSchema = z
     sampleThreshold: z.number().int().nonnegative(),
     lineups: z.array(fullCourtLineupFactSchema).max(FULL_COURT_MAX_GAME_LINEUP_FACTS),
     omitted: fullCourtLineupOmittedSchema,
+    pairs: z.array(fullCourtLineupPairFactSchema).max(FULL_COURT_MAX_GAME_LINEUP_PAIRS),
+    omittedPairs: fullCourtLineupPairOmittedSchema,
   })
   .superRefine((summary, context) => {
+    const pairKeys = new Set<string>();
+    for (const pair of summary.pairs) {
+      const key = `${pair.homePlayerIds.join('|')}~${pair.awayPlayerIds.join('|')}`;
+      if (pairKeys.has(key)) {
+        context.addIssue({
+          code: 'custom',
+          path: ['pairs'],
+          message: `Lineup pair ${key} appears twice`,
+        });
+      }
+      pairKeys.add(key);
+    }
+    if (summary.pairs.length === 0 && summary.omittedPairs.pairs === 0) {
+      context.addIssue({
+        code: 'custom',
+        path: ['pairs'],
+        message: 'A recorded lineup summary requires at least one lineup pair',
+      });
+    }
     const keys = new Set<string>();
     for (const lineup of summary.lineups) {
       const key = lineup.playerIds.join('|');

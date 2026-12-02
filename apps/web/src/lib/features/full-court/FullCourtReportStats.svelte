@@ -56,7 +56,7 @@
   const statColumns = $derived(fullCourtSeasonStatColumns(teamRows, { includeDetailed: false }));
 </script>
 
-<FullCourtAwardsPanel {awards} rosterStats={teamRows} {userTeamId} {art} />
+<FullCourtAwardsPanel {awards} {userTeamId} {art} />
 
 {#if moments !== null}
   <FullCourtMomentsPanel

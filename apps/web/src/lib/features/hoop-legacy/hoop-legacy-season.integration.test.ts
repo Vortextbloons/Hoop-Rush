@@ -12,6 +12,8 @@ import {
   seedSchema,
   startingRosterEntryFor,
 } from '@hoop-rush/data-contracts';
+import { hoopLegacyLeagueFieldOf } from '@hoop-rush/application/hoop-legacy';
+import { hoopLegacyStandings } from '@hoop-rush/engine';
 import { HoopRushDatabase, createHoopLegacyUniverseRepository } from '@hoop-rush/persistence';
 import Dexie from 'dexie';
 import {
@@ -176,25 +178,100 @@ test('plays a complete saved regular season, postseason, and summary, then reope
     );
     const restoredLast = reloaded.season.lastResult;
     if (restoredLast === null) throw new Error('Expected the reopened last result');
+    const controlledRegularFacts = facts
+      .map((row) => row.facts)
+      .filter(
+        (rowFacts) =>
+          controlledFranchiseId !== null &&
+          (rowFacts.homeFranchiseId === controlledFranchiseId ||
+            rowFacts.awayFranchiseId === controlledFranchiseId),
+      )
+      .sort((left, right) => left.scheduleOrder - right.scheduleOrder);
     if (controlledPlayoffGames.length > 0) {
       const latest = controlledPlayoffGames.reduce((left, right) =>
         right.dayOffset >= left.dayOffset ? right : left,
       );
       expect(restoredLast.fixture.id).toBe(latest.gameId);
     } else {
-      const controlledRegularFacts = facts
-        .map((row) => row.facts)
-        .filter(
-          (rowFacts) =>
-            controlledFranchiseId !== null &&
-            (rowFacts.homeFranchiseId === controlledFranchiseId ||
-              rowFacts.awayFranchiseId === controlledFranchiseId),
-        )
-        .sort((left, right) => left.scheduleOrder - right.scheduleOrder);
       const latestRegular = controlledRegularFacts[controlledRegularFacts.length - 1];
       if (latestRegular === undefined) throw new Error('Expected a controlled regular game');
       expect(restoredLast.fixture.id).toBe(latestRegular.fixtureId);
     }
+
+    // Season reads only after selection, in bounded pages, with one lazy box.
+    let pages = 0;
+    let boxReads = 0;
+    const pageLimits: number[] = [];
+    const listGameFacts = repository.listGameFacts.bind(repository);
+    const getGameFacts = repository.getGameFacts.bind(repository);
+    repository.listGameFacts = (universeId, offset, limit, seasonKey) => {
+      pages += 1;
+      pageLimits.push(limit ?? 50);
+      return listGameFacts(universeId, offset, limit, seasonKey);
+    };
+    repository.getGameFacts = (universeId, fixtureId) => {
+      boxReads += 1;
+      return getGameFacts(universeId, fixtureId);
+    };
+    expect(pages).toBe(0);
+
+    const seasonReadStarted = Bun.nanoseconds();
+    await reopened.selectCareerDestination('season');
+    const seasonReadMs = (Bun.nanoseconds() - seasonReadStarted) / 1_000_000;
+    const seasonDestination = requireCareer(reopened.view).seasonDestination;
+    if (seasonDestination === undefined || seasonDestination === null) {
+      throw new Error('Expected the Season destination after reload');
+    }
+    expect(seasonDestination.final).toBe(true);
+    expect(seasonDestination.standingsLabel).toBe('Final');
+    expect(seasonDestination.standingsNote).toBe('Final standings from the saved season.');
+    expect(seasonDestination.calendar.length).toBe(82);
+    expect(seasonDestination.statLine).toEqual(reloaded.season.statLine);
+    expect(pages).toBeGreaterThan(0);
+    expect(pages).toBeLessThanOrEqual(13);
+    expect(pageLimits.every((limit) => limit > 0 && limit <= 100)).toBe(true);
+    expect(boxReads).toBe(0);
+
+    // The displayed final table agrees with the canonical engine accounting.
+    const canonical = hoopLegacyStandings(
+      hoopLegacyLeagueFieldOf(roster),
+      facts.map((row) => row.facts),
+    );
+    const byTeam = new Map(
+      [...seasonDestination.standings.east, ...seasonDestination.standings.west].map((row) => [
+        row.team.id,
+        row,
+      ]),
+    );
+    for (const row of [...canonical.east, ...canonical.west]) {
+      const view = byTeam.get(row.teamId);
+      expect(view?.wins).toBe(row.wins);
+      expect(view?.losses).toBe(row.losses);
+      expect(view?.seedLabel).toBe(`No. ${String(row.seed)}`);
+      expect(view?.qualified).toBe(row.qualified);
+      expect(view?.pointDifferentialLabel).toBe(
+        row.pointDifferential > 0
+          ? `+${String(row.pointDifferential)}`
+          : String(row.pointDifferential),
+      );
+    }
+    expect(seasonDestination.standings).toEqual(summary.standings);
+
+    // An earlier saved box opens without replaying a tape or reading the season again.
+    const earlier = controlledRegularFacts[0];
+    if (earlier === undefined) throw new Error('Expected an earlier controlled game');
+    await reopened.openSeasonBox(earlier.fixtureId);
+    const openedBox = requireCareer(reopened.view).seasonDestination?.box;
+    if (openedBox === undefined || openedBox === null) throw new Error('Expected the saved box');
+    expect(openedBox.score).toEqual({
+      home: earlier.homePoints,
+      away: earlier.awayPoints,
+      overtimePeriods: earlier.overtimePeriods,
+    });
+    expect(openedBox.homePlayers.length).toBe(earlier.playerStats.home.length);
+    expect(openedBox.awayPlayers.length).toBe(earlier.playerStats.away.length);
+    expect(openedBox.homePlayers[0]?.points).toBe(earlier.playerStats.home[0]?.points);
+    expect(boxReads).toBe(1);
     reopened.dispose();
 
     console.log(
@@ -209,6 +286,8 @@ test('plays a complete saved regular season, postseason, and summary, then reope
         playoffFacts: playoffFacts.length,
         regularFactsBytes: factsBytes,
         playoffFactsBytes: playoffBytes,
+        seasonDestinationReadMs: Math.round(seasonReadMs),
+        seasonFactPages: pages,
       }),
     );
   } finally {

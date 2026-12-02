@@ -66,8 +66,9 @@ function requireCareer(view: HoopLegacyViewState): HoopLegacyCareerState {
 }
 
 function requirePlayoffs(view: HoopLegacyCareerState): HoopLegacyPlayoffDestinationView {
-  if (view.playoffDestination === null) throw new Error('Expected the Playoffs destination');
-  return view.playoffDestination;
+  const playoffDestination = view.playoffDestination;
+  if (playoffDestination == null) throw new Error('Expected the Playoffs destination');
+  return playoffDestination;
 }
 
 function createController(
@@ -138,9 +139,9 @@ function assertPendingMatches(
   postseason: HoopLegacyPostseason | null,
 ): void {
   expect(view.decision?.decisionId).toBe(decision.decisionId);
-  expect(view.matchup?.round).toBe(decision.round);
-  expect(view.matchup?.seriesSlot).toBe(decision.seriesSlot);
-  expect(view.matchup?.nextGameOrdinal).toBe(decision.gameOrdinal);
+  expect(view.matchup?.round).toBe(decision.round ?? undefined);
+  expect(view.matchup?.seriesSlot).toBe(decision.seriesSlot ?? undefined);
+  expect(view.matchup?.nextGameOrdinal).toBe(decision.gameOrdinal ?? undefined);
   expect(view.matchup?.games.some((game) => game.status === 'next')).toBe(true);
   if (postseason === null) throw new Error('Expected a derived postseason read');
   const series = postseason.series.find(
@@ -207,24 +208,21 @@ test('restores the exact pending decision and committed playoff games after a mi
       if (current.season.stage === 'complete') break;
       await controller.simulateCareer();
       const after = requireCareer(controller.view);
-      console.log(
-        'step',
-        String(guard).padStart(2),
-        after.season.stage,
-        after.season.progress.playoffGamesPlayed,
-        after.season.decision?.phase ?? 'none',
-        after.universe.career?.placementLabel,
+      const checkpoint = await openHoopLegacySeason(
+        { universeId: UNIVERSE_ID },
+        { repository, ...unusedSimulators },
       );
-      if (after.season.stage === 'complete') break;
-      const decision = after.season.decision;
-      if (decision === null) continue;
-      if (decision.phase === 'postseason') {
+      const decision = checkpoint?.checkpoint.pendingDecision ?? null;
+      if (decision !== null && decision.phase === 'postseason') {
         pending = decision;
         break;
       }
-      controller.selectApproach(APPROACHES[approachIndex % APPROACHES.length] ?? 'scoring-load');
-      approachIndex += 1;
-      await controller.simulateDecision();
+      if (after.season.stage === 'complete') break;
+      if (decision !== null) {
+        controller.selectApproach(APPROACHES[approachIndex % APPROACHES.length] ?? 'scoring-load');
+        approachIndex += 1;
+        await controller.simulateDecision();
+      }
     }
     if (pending === null) throw new Error('Expected a pending playoff decision');
     const franchiseId = requireCareer(controller.view).universe.career?.team.id ?? null;
@@ -237,7 +235,10 @@ test('restores the exact pending decision and committed playoff games after a mi
     controller.dispose();
     const reopened = createController(repository, roster, profile);
     await reopened.load();
-    const season = await openHoopLegacySeason({ universeId: UNIVERSE_ID }, { repository });
+    const season = await openHoopLegacySeason(
+      { universeId: UNIVERSE_ID },
+      { repository, ...unusedSimulators },
+    );
     const restoredDecision = season?.checkpoint.pendingDecision ?? null;
     if (restoredDecision === null) throw new Error('The reload lost the pending decision');
     expect(restoredDecision.decisionId).toBe(pending.decisionId);

@@ -44,7 +44,7 @@ describe('FullCourtSeasonView', () => {
     expect(body).toContain('safe-area-inset-bottom');
   });
 
-  test('keeps the hub visible and shows the ticker where the sim controls were', () => {
+  test('keeps the hub visible without the ticker during a sim', () => {
     const { body } = render(FullCourtSeasonView, {
       props: {
         ...base,
@@ -67,11 +67,12 @@ describe('FullCourtSeasonView', () => {
       },
     });
     expect(body).toContain('Season simulation progress');
-    expect(body).toContain('sim-tick');
-    expect(body).toContain(`G${String(fixture.slot)}`);
-    expect(body).toContain('101–93');
-    expect(body).toContain('7–3');
     expect(body).toContain('Game day readiness');
+    expect(body).toContain('record-bump');
+    expect(body).toContain('data-result="win"');
+    expect(body).not.toContain('sim-tick');
+    expect(body).not.toContain('Recent simulated results');
+    expect(body).not.toContain(`G${String(fixture.slot)}`);
     expect(body).not.toContain('Games to simulate');
   });
 
@@ -90,5 +91,24 @@ describe('FullCourtSeasonView', () => {
     expect(body).toContain('+8 points');
     expect(body).toContain('Adjust rotation');
     expect(body).toContain('Review tactics');
+  });
+
+  test('renders roster stats, moments, and lineup analysis on the Team tab', () => {
+    const { body } = render(FullCourtSeasonView, { props: { ...base, section: 'team' } });
+    expect(body).toContain('Full Court team stats');
+    expect(body).toContain('Notable Moments');
+    expect(body).toContain('Player Impact');
+    expect(body.indexOf('Full Court lineup lab')).toBeLessThan(body.indexOf('Notable Moments'));
+  });
+
+  test('keeps award races on their own tab', () => {
+    const props = { ...base, scores: [score] };
+    const awardsBody = render(FullCourtSeasonView, {
+      props: { ...props, section: 'awards' },
+    }).body;
+    const teamBody = render(FullCourtSeasonView, { props: { ...props, section: 'team' } }).body;
+
+    expect(awardsBody).toContain('Awards Race');
+    expect(teamBody).not.toContain('Awards Race');
   });
 });

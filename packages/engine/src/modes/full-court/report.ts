@@ -1,12 +1,14 @@
 import {
   FULL_COURT_LINEUP_SUMMARY_VERSION,
   FULL_COURT_MAX_GAME_LINEUP_FACTS,
+  FULL_COURT_MAX_GAME_LINEUP_PAIRS,
   type FullCourtGameLineups,
 } from '@hoop-rush/data-contracts';
 import type {
   FullCourtGameLineupFacts,
   FullCourtGameResult,
   FullCourtLineupFactRow,
+  FullCourtLineupPairFactRow,
   FullCourtPlayerLine,
   FullCourtTapeEvent,
 } from './game.ts';
@@ -185,6 +187,37 @@ interface RowAccumulator {
   pointsAgainst: number;
 }
 
+interface PairAccumulator {
+  readonly key: string;
+  readonly homePlayerIds: readonly string[];
+  readonly awayPlayerIds: readonly string[];
+  homePossessions: number;
+  awayPossessions: number;
+  homePoints: number;
+  awayPoints: number;
+}
+
+function pairAccumulatorFor(
+  pairs: Map<string, PairAccumulator>,
+  homeUnit: readonly string[],
+  awayUnit: readonly string[],
+): PairAccumulator {
+  const key = `${fullCourtLineupKey(homeUnit)}~${fullCourtLineupKey(awayUnit)}`;
+  const existing = pairs.get(key);
+  if (existing !== undefined) return existing;
+  const created: PairAccumulator = {
+    key,
+    homePlayerIds: [...homeUnit].sort(),
+    awayPlayerIds: [...awayUnit].sort(),
+    homePossessions: 0,
+    awayPossessions: 0,
+    homePoints: 0,
+    awayPoints: 0,
+  };
+  pairs.set(key, created);
+  return created;
+}
+
 function roundToTenth(value: number): number {
   if (!Number.isFinite(value)) throw new Error('Full Court report produced a non-finite value');
   const rounded = Math.round(value * 10) / 10;
@@ -256,6 +289,7 @@ function scanTape(
   result: FullCourtGameResult,
   tape: readonly FullCourtTapeEvent[],
   rowsBySide: Readonly<Record<FullCourtReportSide, Map<string, RowAccumulator>>>,
+  pairRows?: Map<string, PairAccumulator>,
 ): void {
   let homeScore = 0;
   let awayScore = 0;
@@ -277,11 +311,23 @@ function scanTape(
       const awayRow = rowForSide('away', rowsBySide, event.awayUnit);
       addPoints(homeRow, awayRow, homeDelta);
       addPoints(awayRow, homeRow, awayDelta);
+      const pair =
+        pairRows === undefined
+          ? null
+          : pairAccumulatorFor(pairRows, event.homeUnit, event.awayUnit);
+      if (pair !== null) {
+        pair.homePoints += homeDelta;
+        pair.awayPoints += awayDelta;
+      }
       if (event.ended) {
         const offenseRow = event.offense === 0 ? homeRow : awayRow;
         const defenseRow = event.offense === 0 ? awayRow : homeRow;
         offenseRow.offensivePossessions += 1;
         defenseRow.defensivePossessions += 1;
+        if (pair !== null) {
+          if (event.offense === 0) pair.homePossessions += 1;
+          else pair.awayPossessions += 1;
+        }
       }
       continue;
     }
@@ -300,11 +346,15 @@ function scanTape(
       const homeRow = rowForSide('home', rowsBySide, homeUnit);
       const awayRow = rowForSide('away', rowsBySide, awayUnit);
       if (event.made) {
+        const pair =
+          pairRows === undefined ? null : pairAccumulatorFor(pairRows, homeUnit, awayUnit);
         if (event.side === 0) {
           addPoints(homeRow, awayRow, 1);
+          if (pair !== null) pair.homePoints += 1;
           homeScore += 1;
         } else {
           addPoints(awayRow, homeRow, 1);
+          if (pair !== null) pair.awayPoints += 1;
           awayScore += 1;
         }
       }
@@ -451,6 +501,7 @@ function verifiedTapeRows(
   result: FullCourtGameResult,
   tape: readonly FullCourtTapeEvent[],
   gameId: string,
+  pairRows?: Map<string, PairAccumulator>,
 ): Record<FullCourtReportSide, Map<string, RowAccumulator>> {
   if (tape.length === 0) {
     throw new Error(`Full Court report: game ${gameId} has no possession tape`);
@@ -459,7 +510,7 @@ function verifiedTapeRows(
     home: buildRows(result, 'home'),
     away: buildRows(result, 'away'),
   };
-  scanTape(result, tape, rowsBySide);
+  scanTape(result, tape, rowsBySide, pairRows);
   verifyRows(result, rowsBySide);
   return rowsBySide;
 }
@@ -538,13 +589,59 @@ function lineupRowsOf(
     .sort((left, right) => right.seconds - left.seconds || left.key.localeCompare(right.key));
 }
 
+function pairSummaryOf(
+  facts: readonly FullCourtLineupPairFactRow[],
+  maxPairs: number,
+): Pick<FullCourtGameLineups, 'pairs' | 'omittedPairs'> {
+  const sorted = [...facts].sort((left, right) => {
+    const leftKey = `${left.homePlayerIds.join('|')}~${left.awayPlayerIds.join('|')}`;
+    const rightKey = `${right.homePlayerIds.join('|')}~${right.awayPlayerIds.join('|')}`;
+    return (
+      right.homePossessions + right.awayPossessions - left.homePossessions - left.awayPossessions ||
+      leftKey.localeCompare(rightKey)
+    );
+  });
+  const retained = sorted.slice(0, maxPairs);
+  const dropped = sorted.slice(maxPairs);
+  return {
+    pairs: retained.map((fact) => ({
+      homePlayerIds: [...fact.homePlayerIds],
+      awayPlayerIds: [...fact.awayPlayerIds],
+      homePossessions: fact.homePossessions,
+      awayPossessions: fact.awayPossessions,
+      homePoints: fact.homePoints,
+      awayPoints: fact.awayPoints,
+    })),
+    omittedPairs: {
+      pairs: dropped.length,
+      homePossessions: dropped.reduce((total, fact) => total + fact.homePossessions, 0),
+      awayPossessions: dropped.reduce((total, fact) => total + fact.awayPossessions, 0),
+      homePoints: dropped.reduce((total, fact) => total + fact.homePoints, 0),
+      awayPoints: dropped.reduce((total, fact) => total + fact.awayPoints, 0),
+    },
+  };
+}
+
 function lineupSummary(
   result: FullCourtGameResult,
   side: FullCourtReportSide,
   rows: Readonly<Record<FullCourtReportSide, Map<string, RowAccumulator>>>,
   threshold: number,
   maxLineups: number,
+  pairs: readonly FullCourtLineupPairFactRow[],
 ): FullCourtGameLineups {
+  const pairSummary = pairSummaryOf(pairs, FULL_COURT_MAX_GAME_LINEUP_PAIRS);
+  const pairHomePoints =
+    pairSummary.pairs.reduce((total, pair) => total + pair.homePoints, 0) +
+    pairSummary.omittedPairs.homePoints;
+  const pairAwayPoints =
+    pairSummary.pairs.reduce((total, pair) => total + pair.awayPoints, 0) +
+    pairSummary.omittedPairs.awayPoints;
+  if (pairHomePoints !== result.home.box.points || pairAwayPoints !== result.away.box.points) {
+    throw new Error(
+      `Full Court report: lineup pair points do not reconcile with game ${String(result.gameNumber)}`,
+    );
+  }
   const lineupRows = lineupRowsOf(result, side, rows, threshold);
   const retained = lineupRows.slice(0, maxLineups);
   const dropped = lineupRows.slice(maxLineups);
@@ -572,6 +669,7 @@ function lineupSummary(
       pointsFor: dropped.reduce((total, row) => total + row.pointsFor, 0),
       pointsAgainst: dropped.reduce((total, row) => total + row.pointsAgainst, 0),
     },
+    ...pairSummary,
   };
 }
 
@@ -650,8 +748,17 @@ export function buildFullCourtGameLineups(
   const maxLineups = lineupCapOf(options);
   const threshold = sampleThresholdOf(options);
   checkedPlayedResult(input.result, input.gameId);
-  const rowsBySide = verifiedTapeRows(input.result, input.tape, input.gameId);
-  return lineupSummary(input.result, input.userSide, rowsBySide, threshold, maxLineups);
+  const pairRows = new Map<string, PairAccumulator>();
+  const rowsBySide = verifiedTapeRows(input.result, input.tape, input.gameId, pairRows);
+  const pairs: FullCourtLineupPairFactRow[] = [...pairRows.values()].map((row) => ({
+    homePlayerIds: row.homePlayerIds,
+    awayPlayerIds: row.awayPlayerIds,
+    homePossessions: row.homePossessions,
+    awayPossessions: row.awayPossessions,
+    homePoints: row.homePoints,
+    awayPoints: row.awayPoints,
+  }));
+  return lineupSummary(input.result, input.userSide, rowsBySide, threshold, maxLineups, pairs);
 }
 
 /**
@@ -666,7 +773,14 @@ export function buildFullCourtGameLineupsFromFacts(
   const threshold = sampleThresholdOf(options);
   checkedPlayedResult(input.result, input.gameId);
   const rowsBySide = verifiedFactRows(input.result, input.facts);
-  return lineupSummary(input.result, input.userSide, rowsBySide, threshold, maxLineups);
+  return lineupSummary(
+    input.result,
+    input.userSide,
+    rowsBySide,
+    threshold,
+    maxLineups,
+    input.facts.pairs,
+  );
 }
 
 /** Maps a verified played report to the minimal facts the season summary accepts. */

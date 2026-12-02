@@ -2,6 +2,11 @@ import { z } from 'zod';
 import { fullCourtStandingsSchema } from './full-court-league.ts';
 import { fullCourtPlayerGameStatsSchema } from './full-court-season.ts';
 import {
+  hoopLegacyDevelopmentOfferSchema,
+  hoopLegacyDevelopmentRecapSchema,
+  hoopLegacyDevelopmentSelectionSchema,
+} from './hoop-legacy-development.ts';
+import {
   HOOP_LEGACY_MAX_ROSTER_PLAYERS_PER_TEAM,
   HOOP_LEGACY_SEASON_FIXTURE_COUNT,
   hoopLegacyGameFactsSchema,
@@ -36,7 +41,9 @@ import { canonicalJson, seasonDigestHex } from './season-hash.ts';
  * A pregame decision is the only V1 in-game agency. It is limited to the
  * controlled athlete's meaningful games so routine fixtures keep simulating in
  * bounded batches. The decision stores the exact fixture it belongs to, which
- * lets the repository reject a choice for any other game.
+ * lets the repository reject a choice for any other game. A V1.5 in-season
+ * skill offer rides the same decision: selecting it adds no extra stop and the
+ * committed rating block is saved with the fixture's choice.
  */
 export const HOOP_LEGACY_APPROACHES = [
   'scoring-load',
@@ -171,6 +178,14 @@ export const hoopLegacySeasonCheckpointSchema = z
     seasonKey: seasonKeySchema,
     stage: hoopLegacySeasonStageSchema,
     pendingDecision: hoopLegacyPregameDecisionSchema.nullable(),
+    /**
+     * V1.5 durable in-season skill offer. Optional so saves written before
+     * development was queued still parse. It always belongs to the same queued
+     * pregame decision, so growth adds no extra simulation stop.
+     */
+    pendingDevelopment: hoopLegacyDevelopmentOfferSchema.nullable().optional(),
+    /** The last committed in-season skill block, kept for the progression recap. */
+    lastDevelopment: hoopLegacyDevelopmentRecapSchema.nullable().optional(),
     playoffGamesPlayed: z.number().int().nonnegative(),
     championFranchiseId: franchiseIdSchema.nullable(),
     runnerUpFranchiseId: franchiseIdSchema.nullable(),
@@ -218,6 +233,37 @@ export const hoopLegacySeasonCheckpointSchema = z
           path: ['pendingDecision', 'phase'],
           message: 'a postseason decision requires the postseason stage',
         });
+      }
+    }
+    const development = checkpoint.pendingDevelopment ?? null;
+    if (development !== null) {
+      if (checkpoint.stage !== 'regular-season') {
+        context.addIssue({
+          code: 'custom',
+          path: ['pendingDevelopment'],
+          message: 'an in-season skill offer requires the regular-season stage',
+        });
+      }
+      if (checkpoint.pendingDecision === null) {
+        context.addIssue({
+          code: 'custom',
+          path: ['pendingDevelopment'],
+          message: 'an in-season skill offer must ride with a queued pregame decision',
+        });
+      } else {
+        const decision = checkpoint.pendingDecision;
+        if (
+          development.fixtureId !== decision.fixtureId ||
+          development.scheduleOrder !== decision.scheduleOrder ||
+          development.playerId !== decision.playerId ||
+          development.seasonKey !== decision.seasonKey
+        ) {
+          context.addIssue({
+            code: 'custom',
+            path: ['pendingDevelopment'],
+            message: 'an in-season skill offer must match its queued pregame decision',
+          });
+        }
       }
     }
     const completeFields = [
@@ -695,6 +741,8 @@ export const hoopLegacyPregameChoiceCommandSchema = z
     commandId: commandIdSchema,
     decisionId: idSchema,
     approach: hoopLegacyApproachSchema,
+    /** V1.5 queued skill selection; omitted or null when the offer is skipped. */
+    development: hoopLegacyDevelopmentSelectionSchema.nullable().optional(),
     committedAtIso: z.iso.datetime(),
   })
   .strict();
@@ -713,6 +761,8 @@ export const hoopLegacyPregameChoiceReceiptSchema = z
     playerId: playerIdSchema,
     franchiseId: franchiseIdSchema,
     applied: hoopLegacyAppliedApproachSchema,
+    /** Present when the choice also resolved a queued in-season skill block. */
+    development: hoopLegacyDevelopmentRecapSchema.nullable().optional(),
     committedAtIso: z.iso.datetime(),
   })
   .strict()
@@ -732,6 +782,13 @@ export const hoopLegacyPregameChoiceReceiptSchema = z
         code: 'custom',
         path: ['applied'],
         message: 'a choice receipt must describe the applied approach',
+      });
+    }
+    if (receipt.development != null && receipt.development.playerId !== receipt.playerId) {
+      context.addIssue({
+        code: 'custom',
+        path: ['development'],
+        message: 'a development recap must belong to the chosen athlete',
       });
     }
   });
@@ -801,6 +858,25 @@ export const hoopLegacySeasonBatchCommitInputSchema = z
         message: 'a pending decision must point at the next scheduled fixture',
       });
     }
+    const pendingDevelopment = checkpoint.pendingDevelopment ?? null;
+    if (pendingDevelopment !== null) {
+      if (checkpoint.pendingDecision === null) {
+        context.addIssue({
+          code: 'custom',
+          path: ['checkpoint', 'pendingDevelopment'],
+          message: 'a queued skill offer must ride with a pending pregame decision',
+        });
+      } else if (
+        pendingDevelopment.scheduleOrder !== universe.nextFixtureIndex ||
+        pendingDevelopment.fixtureId !== checkpoint.pendingDecision.fixtureId
+      ) {
+        context.addIssue({
+          code: 'custom',
+          path: ['checkpoint', 'pendingDevelopment'],
+          message: 'a queued skill offer must point at the next scheduled fixture',
+        });
+      }
+    }
     facts.forEach((fact, index) => {
       if (fact.scheduleOrder !== command.expectedFixtureIndex + index) {
         context.addIssue({
@@ -823,10 +899,22 @@ export const hoopLegacyPregameChoiceCommitInputSchema = z
     decision: hoopLegacyPregameDecisionSchema,
     facts: hoopLegacyGameFactsSchema,
     applied: hoopLegacyAppliedApproachSchema,
+    /**
+     * The queued offer and its committed recap, present only when the player
+     * selected a skill. Omitting it clears the offer without a rating change.
+     */
+    development: z
+      .object({
+        offer: hoopLegacyDevelopmentOfferSchema,
+        outcome: hoopLegacyDevelopmentRecapSchema,
+      })
+      .strict()
+      .nullable()
+      .optional(),
   })
   .strict()
   .superRefine((input, context) => {
-    const { universe, checkpoint, decision, facts, applied } = input;
+    const { universe, checkpoint, decision, facts, applied, development } = input;
     if (decision.phase !== 'regular-season') {
       context.addIssue({
         code: 'custom',
@@ -875,6 +963,62 @@ export const hoopLegacyPregameChoiceCommitInputSchema = z
         path: ['checkpoint', 'pendingDecision'],
         message: 'resolving a choice must clear the pending decision',
       });
+    }
+    if (checkpoint.pendingDevelopment != null) {
+      context.addIssue({
+        code: 'custom',
+        path: ['checkpoint', 'pendingDevelopment'],
+        message: 'resolving a choice must clear the queued skill offer',
+      });
+    }
+    const selected = input.command.development ?? null;
+    if (selected === null) {
+      if (development != null) {
+        context.addIssue({
+          code: 'custom',
+          path: ['development'],
+          message: 'a development recap needs a selected skill in the command',
+        });
+      }
+    } else if (development == null) {
+      context.addIssue({
+        code: 'custom',
+        path: ['development'],
+        message: 'a selected skill must commit its development recap',
+      });
+    } else {
+      const { offer, outcome } = development;
+      const option = offer.options.find((candidate) => candidate.rating === selected.rating);
+      if (selected.offerId !== offer.offerId || option === undefined) {
+        context.addIssue({
+          code: 'custom',
+          path: ['development', 'offer'],
+          message: 'the committed development recap must use the queued offer',
+        });
+      } else if (
+        outcome.offerId !== offer.offerId ||
+        outcome.playerId !== offer.playerId ||
+        outcome.rating !== selected.rating ||
+        outcome.before !== option.current ||
+        outcome.cap !== option.cap
+      ) {
+        context.addIssue({
+          code: 'custom',
+          path: ['development', 'outcome'],
+          message: 'the development recap must describe the selected queued skill',
+        });
+      }
+      if (
+        offer.fixtureId !== decision.fixtureId ||
+        offer.scheduleOrder !== decision.scheduleOrder ||
+        offer.playerId !== decision.playerId
+      ) {
+        context.addIssue({
+          code: 'custom',
+          path: ['development', 'offer'],
+          message: 'the queued skill offer must belong to the chosen fixture',
+        });
+      }
     }
   });
 export type HoopLegacyPregameChoiceCommitInput = z.infer<
