@@ -40,6 +40,7 @@
     scouting,
     validation,
     path = null,
+    story = null,
     assessment = null,
     entry = null,
     notice = null,
@@ -59,8 +60,12 @@
     onBackgroundChange,
     onStandoutToolChange,
     onCapBreakerChange,
+    onStoryCapBreakerChange,
     onWorkoutFocusChange,
     onInterviewRoleChange,
+    onAgentPriorityChange,
+    onShowcaseChange,
+    onShowcaseSkip,
     onResetStage,
     onResetBuild,
     onComplete,
@@ -94,7 +99,7 @@
           return 'Enter the draft when ready; assessment results are unavailable.';
         }
         if (assessment.status === 'idle') {
-          return 'Choose a workout focus and an interview role, then enter the draft.';
+          return 'Choose an agent priority, showcase, workout focus, and interview role, then enter the draft.';
         }
         return 'Assessment estimates are in. Enter the draft when ready.';
       }
@@ -143,6 +148,9 @@
       : [
           assessment.workout == null ? null : { key: 'workout', read: assessment.workout },
           assessment.interview == null ? null : { key: 'interview', read: assessment.interview },
+          assessment.showcase?.result == null
+            ? null
+            : { key: 'showcase', read: assessment.showcase.result },
         ].filter(
           (entry): entry is { key: string; read: HoopLegacyAssessmentReadView } => entry !== null,
         ),
@@ -643,6 +651,74 @@
               </section>
             {/if}
 
+            {#if story}
+              <section class="hl-path hl-story-caps" aria-labelledby="hl-story-caps-title">
+                <header class="hl-path-head">
+                  <span class="hl-kicker">Your origin story</span>
+                  <h3 id="hl-story-caps-title">Starting cap breakers</h3>
+                  <Badge tone="accent">Standard story</Badge>
+                </header>
+                <dl class="hl-path-facts">
+                  {#if story.standoutToolLabel}
+                    <div>
+                      <dt>Story standout</dt>
+                      <dd>{story.standoutToolLabel}</dd>
+                    </div>
+                  {/if}
+                  <div>
+                    <dt>Development caps</dt>
+                    <dd>{story.capRange.min}–{story.capRange.max}</dd>
+                  </div>
+                  <div>
+                    <dt>Current OVR</dt>
+                    <dd>{identity.overall ?? '—'}</dd>
+                  </div>
+                </dl>
+                <p class="hl-path-note">{story.note}</p>
+
+                <fieldset class="hl-breakers">
+                  <legend class="hl-fieldset-title">
+                    {`Cap breakers · ${String(story.breakers.remaining)} of ${String(story.breakers.total)} unspent`}
+                  </legend>
+                  <div class="hl-breaker-slots">
+                    {#each story.breakers.slots as slot (slot.index)}
+                      <label class="hl-breaker-slot">
+                        <span class="hl-breaker-slot-label">Breaker {slot.index + 1}</span>
+                        <select
+                          class="hl-select"
+                          disabled={busy || onStoryCapBreakerChange === undefined}
+                          aria-label={`Story cap breaker ${String(slot.index + 1)} attribute`}
+                          value={slot.rating ?? ''}
+                          onchange={(event) => {
+                            const value = event.currentTarget.value;
+                            onStoryCapBreakerChange?.(
+                              slot.index,
+                              value === '' ? null : (value as HoopLegacyRatingKey),
+                            );
+                          }}
+                        >
+                          <option value="">Unassigned</option>
+                          {#each ratingRows as row (row.key)}
+                            <option value={row.key}>{row.label}</option>
+                          {/each}
+                        </select>
+                        <span class="hl-breaker-slot-cap">
+                          {#if slot.rating === null}
+                            No cap change
+                          {:else}
+                            {ratingLabelOf(slot.rating)} cap {slot.capLabel}
+                            {#if slot.currentLabel}
+                              · now {slot.currentLabel}
+                            {/if}
+                          {/if}
+                        </span>
+                      </label>
+                    {/each}
+                  </div>
+                </fieldset>
+              </section>
+            {/if}
+
             <div class="hl-rating-groups">
               {#each ratingGroups as group (group.id)}
                 <section class="hl-rating-group" aria-labelledby={`hl-rating-group-${group.id}`}>
@@ -700,8 +776,9 @@
               <h2 id="hl-stage-future-title">{stageView.label}</h2>
               <p>
                 {#if assessment}
-                  Pick the workout teams will grade and the role you want to make your case for.
-                  Then take your updated range and team fit into the draft.
+                  Set your agent priority, pick or skip the path showcase, then grade a workout and
+                  make your case for a role. Your choices change which teams take a close look; your
+                  ratings stay the same.
                 {:else}
                   Your build is on the board. Draft range and potential are estimates; team needs
                   and the order decide the rest.
@@ -741,6 +818,66 @@
                 {/if}
 
                 <div class="hl-assessment-choices">
+                  {#if assessment.agentPriority}
+                    <fieldset class="hl-fieldset hl-assessment-fieldset">
+                      <legend class="hl-fieldset-title">Agent priority</legend>
+                      <div class="hl-assessment-options">
+                        {#each assessment.agentPriority.options as option (option.id)}
+                          <button
+                            type="button"
+                            class="hl-assessment-option"
+                            aria-pressed={option.id === assessment.agentPriority.selected}
+                            disabled={assessmentLocked || onAgentPriorityChange === undefined}
+                            onclick={() => onAgentPriorityChange?.(option.id)}
+                          >
+                            <span class="hl-assessment-option-label">{option.label}</span>
+                            {#if option.note}
+                              <span class="hl-assessment-option-note">{option.note}</span>
+                            {/if}
+                          </button>
+                        {/each}
+                      </div>
+                      {#if assessment.agentPriority.note}
+                        <p class="hl-assessment-option-note">{assessment.agentPriority.note}</p>
+                      {/if}
+                    </fieldset>
+                  {/if}
+
+                  {#if assessment.showcase}
+                    <fieldset class="hl-fieldset hl-assessment-fieldset">
+                      <legend class="hl-fieldset-title">{assessment.showcase.scenarioLabel}</legend>
+                      <p class="hl-assessment-option-note">{assessment.showcase.scenarioNote}</p>
+                      <div class="hl-assessment-options">
+                        {#each assessment.showcase.options as option (option.id)}
+                          <button
+                            type="button"
+                            class="hl-assessment-option"
+                            aria-pressed={option.id === assessment.showcase.selectedId}
+                            disabled={assessmentLocked || onShowcaseChange === undefined}
+                            onclick={() => onShowcaseChange?.(option.id)}
+                          >
+                            <span class="hl-assessment-option-label">{option.label}</span>
+                            {#if option.note}
+                              <span class="hl-assessment-option-note">{option.note}</span>
+                            {/if}
+                          </button>
+                        {/each}
+                      </div>
+                      <button
+                        type="button"
+                        class="hl-assessment-skip"
+                        aria-pressed={assessment.showcase.skipped}
+                        disabled={assessmentLocked || onShowcaseSkip === undefined}
+                        onclick={() => onShowcaseSkip?.()}
+                      >
+                        Skip the showcase
+                        <span
+                          >Use the sensible {assessment.showcase.defaultLabel} default for this position.</span
+                        >
+                      </button>
+                    </fieldset>
+                  {/if}
+
                   <fieldset class="hl-fieldset hl-assessment-fieldset">
                     <legend class="hl-fieldset-title">Workout focus</legend>
                     <div class="hl-assessment-options">
@@ -848,16 +985,22 @@
                     </header>
                     <ul>
                       {#each assessment.teamFits as fit (fit.franchiseId)}
-                        <li>
+                        <li class:hl-close-look={fit.closeLook}>
                           <span class="hl-team-fit-name">
                             {fit.teamLabel}
                             {#if fit.abbreviation}
                               <span class="hl-team-fit-abbreviation">{fit.abbreviation}</span>
                             {/if}
+                            {#if fit.closeLook}
+                              <span class="hl-team-fit-close-look">Close look</span>
+                            {/if}
                           </span>
                           <span class="hl-team-fit-stats">
                             <span>Need <strong>{fit.roleNeed}</strong></span>
                             <span>Fit <strong>{fit.roleFit}</strong></span>
+                            {#if fit.priorityFit !== null && fit.priorityFit !== undefined}
+                              <span>Priority <strong>{fit.priorityFit}</strong></span>
+                            {/if}
                             <span
                               >Board
                               <strong
@@ -865,6 +1008,9 @@
                               ></span
                             >
                           </span>
+                          {#if fit.reason}
+                            <span class="hl-team-fit-reason">{fit.reason}</span>
+                          {/if}
                         </li>
                       {/each}
                     </ul>
@@ -2297,6 +2443,51 @@
     line-height: 1.3;
   }
 
+  .hl-assessment-skip {
+    display: grid;
+    gap: 0.1rem;
+    margin-top: 0.45rem;
+    padding: 0.45rem 0.55rem;
+    border: 1px dashed var(--hl-line-strong);
+    border-radius: 0.55rem;
+    background: transparent;
+    color: var(--hl-paper);
+    cursor: pointer;
+    font-family: var(--font-display);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    line-height: 1.2;
+    text-align: left;
+    text-transform: uppercase;
+  }
+
+  .hl-assessment-skip span {
+    color: var(--hl-muted);
+    font-family: var(--font-sans);
+    font-size: 0.56rem;
+    font-weight: 400;
+    letter-spacing: 0;
+    line-height: 1.3;
+    text-transform: none;
+  }
+
+  .hl-assessment-skip:hover:not(:disabled),
+  .hl-assessment-skip[aria-pressed='true'] {
+    border-color: var(--hl-gold);
+    background: color-mix(in srgb, var(--hl-gold) 8%, transparent);
+  }
+
+  .hl-assessment-skip:focus-visible {
+    outline: 3px solid var(--hl-focus);
+    outline-offset: 2px;
+  }
+
+  .hl-assessment-skip:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
   .hl-assessment-estimate {
     color: var(--hl-muted);
     font-family: var(--font-mono);
@@ -2514,6 +2705,31 @@
     font-size: 0.56rem;
     font-weight: 400;
     letter-spacing: 0.04em;
+  }
+
+  .hl-team-fit-close-look {
+    margin-left: 0.35rem;
+    padding: 0.05rem 0.3rem;
+    border: 1px solid color-mix(in srgb, var(--hl-gold) 55%, var(--hl-line));
+    border-radius: 999px;
+    color: var(--hl-gold);
+    font-family: var(--font-mono);
+    font-size: 0.5rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .hl-team-fit-reason {
+    flex-basis: 100%;
+    color: var(--hl-muted);
+    font-size: 0.6rem;
+    line-height: 1.35;
+  }
+
+  .hl-assessment-fits li.hl-close-look {
+    border-color: color-mix(in srgb, var(--hl-gold) 35%, var(--hl-line));
   }
 
   .hl-team-fit-stats {

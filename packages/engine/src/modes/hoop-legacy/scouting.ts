@@ -2,7 +2,12 @@ import type { Position, SimulationRatings, SimulationTendencies } from '@hoop-ru
 import type { Archetype } from '../../domain/archetypes.ts';
 import { clamp, compareStrings } from '../../domain/math.ts';
 import { createRng } from '../../sim/rng.ts';
-import { assertHoopLegacyPreDraftProspect, type HoopLegacyPreDraftReport } from './pre-draft.ts';
+import {
+  assertHoopLegacyPreDraftProspect,
+  type HoopLegacyAgentPriorityFact,
+  type HoopLegacyPreDraftReport,
+  type HoopLegacyShowcaseResult,
+} from './pre-draft.ts';
 import type { HoopLegacyProspect } from './prospect.ts';
 
 export type HoopLegacyScoutField = keyof SimulationRatings | keyof SimulationTendencies;
@@ -80,6 +85,11 @@ export interface HoopLegacyScoutReport {
   readonly draftRange: HoopLegacyDraftRangeEstimate;
   readonly strengths: readonly HoopLegacyScoutStrength[];
   readonly weaknesses: readonly HoopLegacyScoutWeakness[];
+  /** Persisted V1.5 pre-draft facts, when the prospect chose a priority. */
+  readonly preDraft?: {
+    readonly agentPriority: HoopLegacyAgentPriorityFact;
+    readonly showcase: HoopLegacyShowcaseResult;
+  };
   /** Reminder for the scouting screen: both projections are estimates. */
   readonly estimateNote: string;
 }
@@ -412,6 +422,14 @@ export function scoutHoopLegacyProspect(
 ): HoopLegacyScoutReport {
   const ratings = prospect.player.ratings;
   const tendencies = prospect.player.tendencies;
+  const preDraft =
+    options.preDraftReport?.agentPriority === undefined ||
+    options.preDraftReport.showcase === undefined
+      ? undefined
+      : {
+          agentPriority: options.preDraftReport.agentPriority,
+          showcase: options.preDraftReport.showcase,
+        };
   return {
     prospectId: prospect.prospectId,
     displayName: prospect.player.displayName,
@@ -425,6 +443,7 @@ export function scoutHoopLegacyProspect(
     draftRange: estimateHoopLegacyDraftRange(prospect, options),
     strengths: scoutStrengths(ratings, tendencies),
     weaknesses: scoutWeaknesses(ratings, tendencies),
+    ...(preDraft === undefined ? {} : { preDraft }),
     estimateNote:
       'Potential and draft range are estimates based on the build and age, not promises. Team fit can move the actual pick.',
   };

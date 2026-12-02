@@ -99,6 +99,41 @@
       </section>
     {/if}
 
+    {#if scouting.agentPriority || scouting.showcase}
+      <section class="hl-scout-pre-draft" aria-label="Pre-draft agent and showcase">
+        {#if scouting.agentPriority}
+          <div class="hl-scout-priority">
+            <span class="hl-kicker">Agent priority</span>
+            <strong>{scouting.agentPriority.label}</strong>
+            <p>{scouting.agentPriority.note}</p>
+          </div>
+        {/if}
+        {#if scouting.showcase}
+          <div class="hl-scout-showcase">
+            <div class="hl-scout-showcase-head">
+              <span class="hl-kicker">{scouting.showcase.scenarioLabel}</span>
+              <strong>
+                {scouting.showcase.skipped ? 'Default' : scouting.showcase.choiceLabel}
+              </strong>
+            </div>
+            <p>{scouting.showcase.note}</p>
+            <dl class="hl-scout-showcase-facts">
+              <div>
+                <dt>Showcase read</dt>
+                <dd>{scouting.showcase.score} / 100</dd>
+              </div>
+              {#each scouting.showcase.evidence as metric (metric.id)}
+                <div>
+                  <dt>{metric.label}</dt>
+                  <dd>{metric.valueLabel}</dd>
+                </div>
+              {/each}
+            </dl>
+          </div>
+        {/if}
+      </section>
+    {/if}
+
     <div class="hl-scout-ranges">
       <div class="hl-scout-range">
         <span class="hl-scout-range-label">Draft projection</span>
@@ -329,6 +364,83 @@
   }
 
   .hl-scout-path-facts dd {
+    margin: 0;
+    color: var(--hl-paper);
+    font-size: 0.66rem;
+    font-weight: 600;
+    line-height: 1.3;
+    text-align: right;
+  }
+
+  .hl-scout-pre-draft {
+    display: grid;
+    gap: 0.55rem;
+    padding: 0.7rem;
+    border: 1px solid color-mix(in srgb, var(--hl-focus) 28%, var(--hl-line));
+    border-radius: 0.65rem;
+    background: color-mix(in srgb, var(--hl-blue) 6%, transparent);
+  }
+
+  .hl-scout-priority,
+  .hl-scout-showcase {
+    display: grid;
+    gap: 0.2rem;
+  }
+
+  .hl-scout-priority strong,
+  .hl-scout-showcase-head strong {
+    color: var(--hl-paper);
+    font-family: var(--font-display);
+    font-size: 0.95rem;
+    font-weight: 900;
+    line-height: 1.05;
+    text-transform: uppercase;
+  }
+
+  .hl-scout-priority p,
+  .hl-scout-showcase p {
+    margin: 0;
+    color: var(--hl-muted);
+    font-size: 0.68rem;
+    line-height: 1.45;
+  }
+
+  .hl-scout-showcase {
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--hl-line);
+  }
+
+  .hl-scout-showcase-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 0.5rem;
+  }
+
+  .hl-scout-showcase-facts {
+    display: grid;
+    gap: 0.2rem;
+    margin: 0.1rem 0 0;
+  }
+
+  .hl-scout-showcase-facts > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.4rem;
+  }
+
+  .hl-scout-showcase-facts dt {
+    color: var(--hl-muted);
+    font-family: var(--font-mono);
+    font-size: 0.52rem;
+    letter-spacing: 0.04em;
+    line-height: 1.35;
+    text-transform: uppercase;
+  }
+
+  .hl-scout-showcase-facts dd {
     margin: 0;
     color: var(--hl-paper);
     font-size: 0.66rem;

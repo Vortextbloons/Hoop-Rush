@@ -12,11 +12,21 @@ import type {
   PortraitLibrary,
   SimulationRatings,
 } from '@hoop-rush/data-contracts';
-import type { HoopLegacyInterviewRole, HoopLegacyWorkoutFocus } from '@hoop-rush/engine';
+import type {
+  HoopLegacyAgentPriority,
+  HoopLegacyInterviewRole,
+  HoopLegacyShowcaseChoice,
+  HoopLegacyWorkoutFocus,
+} from '@hoop-rush/engine';
 import type { HoopLegacyPortraitView } from './hoop-legacy-view.js';
 
 export type { HoopLegacyPortraitView };
-export type { HoopLegacyInterviewRole, HoopLegacyWorkoutFocus };
+export type {
+  HoopLegacyAgentPriority,
+  HoopLegacyInterviewRole,
+  HoopLegacyShowcaseChoice,
+  HoopLegacyWorkoutFocus,
+};
 
 export type HoopLegacyBuilderStageId = 'player' | 'body' | 'game' | 'future';
 
@@ -128,6 +138,18 @@ export interface HoopLegacyCapBreakerSlotView {
   readonly label: string | null;
   /** The attribute's cap including this slot, for example `94`. */
   readonly capLabel: string | null;
+  /** The attribute's current rating, when the slot names a cap it can raise. */
+  readonly currentLabel?: string | null;
+}
+
+/** The breaker picker shared by Rise paths and Origin Stories. */
+export interface HoopLegacyCapBreakersView {
+  readonly total: number;
+  readonly used: number;
+  readonly remaining: number;
+  /** Attributes the standout tool may be chosen from on this path. */
+  readonly standoutOptions: readonly HoopLegacyRatingKey[];
+  readonly slots: readonly HoopLegacyCapBreakerSlotView[];
 }
 
 /**
@@ -149,14 +171,22 @@ export interface HoopLegacyPathView {
   readonly standoutTool: HoopLegacyRatingKey;
   readonly standoutToolLabel: string;
   readonly growthFocusLabel: string;
-  readonly breakers: {
-    readonly total: number;
-    readonly used: number;
-    readonly remaining: number;
-    /** Attributes the standout tool may be chosen from on this path. */
-    readonly standoutOptions: readonly HoopLegacyRatingKey[];
-    readonly slots: readonly HoopLegacyCapBreakerSlotView[];
-  };
+  readonly breakers: HoopLegacyCapBreakersView;
+}
+
+/**
+ * A standard Origin Story's starting breakers. The story supplies the standout
+ * skill and the development ceilings; the player only chooses where the three
+ * cap points go. Current ratings and the draft entry ceiling never move here.
+ */
+export interface HoopLegacyStoryBreakersView {
+  readonly standoutTool: HoopLegacyRatingKey | null;
+  readonly standoutToolLabel: string | null;
+  /** Lowest and highest development cap the story's attributes start from. */
+  readonly capRange: { readonly min: number; readonly max: number };
+  /** One plain sentence explaining what a breaker does and does not change. */
+  readonly note: string;
+  readonly breakers: HoopLegacyCapBreakersView;
 }
 
 export interface HoopLegacyRatingView {
@@ -257,6 +287,15 @@ export interface HoopLegacyComparisonView {
   readonly note: string;
 }
 
+export interface HoopLegacyScoutingShowcaseView {
+  readonly scenarioLabel: string;
+  readonly choiceLabel: string;
+  readonly skipped: boolean;
+  readonly score: number;
+  readonly note: string;
+  readonly evidence: readonly HoopLegacyAssessmentMetricView[];
+}
+
 export interface HoopLegacyScoutingView {
   readonly status: HoopLegacyScoutingStatus;
   readonly statusLabel?: string | null;
@@ -269,6 +308,14 @@ export interface HoopLegacyScoutingView {
   readonly message?: string | null;
   /** Starting path the prospect brings to the draft; null for a legacy build. */
   readonly path?: HoopLegacyPathView | null;
+  /** Agent priority the prospect chose; absent for a legacy build and other modes. */
+  readonly agentPriority?: {
+    readonly id: string;
+    readonly label: string;
+    readonly note: string;
+  } | null;
+  /** Resolved showcase evidence carried from the persisted pre-draft report. */
+  readonly showcase?: HoopLegacyScoutingShowcaseView | null;
   readonly updatedLabel?: string | null;
 }
 
@@ -315,6 +362,32 @@ export interface HoopLegacyAssessmentTeamFitView {
   readonly roleFit: number;
   /** This team's board adjustment from the assessment, -2..2. */
   readonly draftAdjustment: number;
+  /** How well the club matches the agent priority, 0–100. */
+  readonly priorityFit?: number | null;
+  /** True for the clubs the agent steered a close look toward. */
+  readonly closeLook?: boolean;
+  /** Basketball reason this club fits or does not fit the priority. */
+  readonly reason?: string | null;
+}
+
+/** The agent priority the prospect gave before the draft. */
+export interface HoopLegacyAssessmentPriorityView {
+  readonly selected: HoopLegacyAgentPriority | null;
+  readonly options: readonly HoopLegacyAssessmentChoiceView<HoopLegacyAgentPriority>[];
+  readonly note?: string | null;
+}
+
+/** One skippable background showcase with its resolved read. */
+export interface HoopLegacyAssessmentShowcaseView {
+  readonly scenarioLabel: string;
+  readonly scenarioNote: string;
+  readonly selectedId: HoopLegacyShowcaseChoice | null;
+  readonly options: readonly HoopLegacyAssessmentChoiceView<HoopLegacyShowcaseChoice>[];
+  readonly skipped: boolean;
+  readonly defaultId: HoopLegacyShowcaseChoice;
+  readonly defaultLabel: string;
+  /** What the scouts saw from the choice or the default. */
+  readonly result: HoopLegacyAssessmentReadView | null;
 }
 
 /**
@@ -327,6 +400,10 @@ export interface HoopLegacyAssessmentView {
   readonly status: HoopLegacyAssessmentStatus;
   readonly statusLabel?: string | null;
   readonly message?: string | null;
+  /** Agent priority and the clubs it steers; null outside The Rise. */
+  readonly agentPriority?: HoopLegacyAssessmentPriorityView | null;
+  /** Path showcase and its resolved read; null outside The Rise. */
+  readonly showcase?: HoopLegacyAssessmentShowcaseView | null;
   readonly workoutFocus: {
     readonly selected: HoopLegacyWorkoutFocus;
     readonly options: readonly HoopLegacyAssessmentChoiceView<HoopLegacyWorkoutFocus>[];
@@ -391,6 +468,8 @@ export interface HoopLegacyBuilderViewProps {
   readonly validation: HoopLegacyBuilderValidationView;
   /** Starting career path chooser; null for The Lab and Origin Stories. */
   readonly path?: HoopLegacyPathChooserView | null;
+  /** Standard Origin Story starting breakers; null for Rise, The Lab, and custom stories. */
+  readonly story?: HoopLegacyStoryBreakersView | null;
   /** Optional pre-draft combine/workout/interview view for the final stage. */
   readonly assessment?: HoopLegacyAssessmentView | null;
   /** Career path context shown above the editor. */
@@ -414,8 +493,15 @@ export interface HoopLegacyBuilderViewProps {
   readonly onBackgroundChange?: (backgroundId: string) => void;
   readonly onStandoutToolChange?: (rating: HoopLegacyRatingKey | null) => void;
   readonly onCapBreakerChange?: (slotIndex: number, rating: HoopLegacyRatingKey | null) => void;
+  readonly onStoryCapBreakerChange?: (
+    slotIndex: number,
+    rating: HoopLegacyRatingKey | null,
+  ) => void;
   readonly onWorkoutFocusChange?: (focus: HoopLegacyWorkoutFocus) => void;
   readonly onInterviewRoleChange?: (role: HoopLegacyInterviewRole) => void;
+  readonly onAgentPriorityChange?: (priority: HoopLegacyAgentPriority) => void;
+  readonly onShowcaseChange?: (choice: HoopLegacyShowcaseChoice) => void;
+  readonly onShowcaseSkip?: () => void;
   readonly onResetStage: () => void;
   readonly onResetBuild: () => void;
   readonly onComplete: () => void;

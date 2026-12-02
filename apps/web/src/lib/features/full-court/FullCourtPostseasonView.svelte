@@ -19,8 +19,10 @@
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
   import StatTile from '#lib/components/ui/StatTile.svelte';
   import { getManifest } from '#lib/data.js';
+  import FullCourtSimTicker from './FullCourtSimTicker.svelte';
   import FullCourtSimulationControls from './FullCourtSimulationControls.svelte';
   import type { FullCourtArt } from './full-court-art.js';
+  import type { FullCourtSimTick } from './full-court-controller.svelte.js';
   import {
     fullCourtHomeControls,
     fullCourtPlayoffAdaptationRead,
@@ -46,6 +48,7 @@
     busy,
     simulating = false,
     simProgress = null,
+    simTicker = [],
     stopRequested = false,
     notice = null,
     onDismissNotice,
@@ -62,6 +65,7 @@
     busy: boolean;
     simulating?: boolean;
     simProgress?: { readonly completed: number; readonly total: number } | null;
+    simTicker?: readonly FullCourtSimTick[];
     stopRequested?: boolean;
     notice?: FullCourtSimulationNotice | null;
     onDismissNotice?: () => void;
@@ -278,6 +282,10 @@
     </Panel>
   {/if}
 
+  {#snippet simTickerPanel()}
+    <FullCourtSimTicker ticks={simTicker} {userTeamId} teams={teamsById} {manifest} />
+  {/snippet}
+
   <Panel padding="none" class="p-4" aria-label="Postseason action">
     <FullCourtSimulationControls
       phase="playoff"
@@ -292,6 +300,7 @@
       {onStartPlayoffs}
       {onStopAfterGame}
       {onDismissNotice}
+      ticker={simTickerPanel}
     />
   </Panel>
 

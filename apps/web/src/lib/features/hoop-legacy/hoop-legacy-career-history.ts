@@ -25,6 +25,7 @@ import type {
   HoopLegacyHistoryGameView,
   HoopLegacyHistorySeasonDetailView,
   HoopLegacyLeagueChampionView,
+  HoopLegacyOffseasonPlansView,
   HoopLegacyOffseasonView,
 } from './hoop-legacy-view.js';
 
@@ -36,6 +37,7 @@ export interface HoopLegacyOffseasonViewInput {
   readonly selectedFocus: HoopLegacyDevelopmentFocus | null;
   readonly upgradeFocus: HoopLegacyDevelopmentFocus | null;
   readonly upgradePoints: number;
+  readonly plans: HoopLegacyOffseasonPlansView | null;
   readonly contractChoice: HoopLegacyCareerContractChoice | null;
   readonly voluntaryRetirement: boolean;
   readonly busy: boolean;
@@ -91,7 +93,9 @@ export function hoopLegacyOffseasonViewOf(
         : 'The playing days are over';
   const description =
     status === 'active'
-      ? 'Training focus shapes natural growth. Banked development points can buy a targeted upgrade now. A contract decision appears when the current deal expires.'
+      ? input.plans === null
+        ? 'Training focus shapes natural growth. Banked development points can buy a targeted upgrade now. A contract decision appears when the current deal expires.'
+        : 'Compare the plans built for your situation, then confirm one summer. Banked points can still buy a targeted upgrade.'
       : status === 'free-agent'
         ? 'The league continues to remember the career. Pick a team from the saved veteran offers to get back on the floor.'
         : 'Every completed season is kept in the ledger. Continue the league to see how the teams and record book move on.';
@@ -107,7 +111,9 @@ export function hoopLegacyOffseasonViewOf(
       : 'Continue league';
   const actionNote =
     status === 'active'
-      ? 'The league turnover, training, contract outcome, and season edition commit together before the new schedule appears.'
+      ? input.plans === null
+        ? 'The league turnover, training, contract outcome, and season edition commit together before the new schedule appears.'
+        : input.plans.confirmNote
       : 'The next season commits through the shared offseason command. History and the record book are preserved.';
   return {
     seasonLabel: input.universe.seasonKey,
@@ -130,6 +136,7 @@ export function hoopLegacyOffseasonViewOf(
               : `${formatCount(player.bankedDevelopmentPoints)} banked points are available. Spend up to ${String(maxUpgradePoints)} now; this season's earned points are added when you advance.`,
         }
       : null,
+    plans: active ? input.plans : null,
     contract:
       contractApplicable && team !== null
         ? {
@@ -143,7 +150,9 @@ export function hoopLegacyOffseasonViewOf(
     retirementNote,
     actionLabel,
     actionNote,
-    canAdvance: !input.busy,
+    canAdvance:
+      !input.busy &&
+      !(input.plans?.selectedPlanId === 'custom' && input.plans.customFocus.length === 0),
     busy: input.busy,
     busyLabel: 'Running the offseason…',
     error: input.error,

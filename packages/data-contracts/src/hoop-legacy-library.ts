@@ -8,6 +8,8 @@ import {
   hoopLegacyFixtureCommitReceiptSchema,
   hoopLegacyFreeAgentSigningReceiptSchema,
   hoopLegacyGameFactsSchema,
+  hoopLegacyRotationAuditionCommandSchema,
+  hoopLegacyRotationAuditionReceiptSchema,
   hoopLegacyStartCareerCommandSchema,
   hoopLegacyStartCareerReceiptSchema,
   hoopLegacyUndraftedSigningCommandSchema,
@@ -92,7 +94,7 @@ export const hoopLegacyUniverseLibraryEntrySchema = z
 export type HoopLegacyUniverseLibraryEntry = z.infer<typeof hoopLegacyUniverseLibraryEntrySchema>;
 
 /**
- * Saves written by the shipped V1 career use save envelopes 1–3. Only the
+ * Saves written by the shipped V1 career use save envelopes 1–4. Only the
  * universe record's own envelope decides whether a save is an earlier V1 save;
  * a current envelope with an older child row is mixed damage, and an unknown
  * newer envelope is not an earlier save either.
@@ -166,6 +168,15 @@ export const hoopLegacyFreeAgentSigningBundleCommandSchema = z
     kind: z.literal('free-agent-signing'),
     input: hoopLegacyFreeAgentSigningCommandSchema,
     receipt: hoopLegacyFreeAgentSigningReceiptSchema,
+  })
+  .strict();
+
+export const hoopLegacyRotationAuditionBundleCommandSchema = z
+  .object({
+    ...hoopLegacyBundleCommandIdentity,
+    kind: z.literal('rotation-audition'),
+    input: hoopLegacyRotationAuditionCommandSchema,
+    receipt: hoopLegacyRotationAuditionReceiptSchema,
   })
   .strict();
 
@@ -245,6 +256,7 @@ const hoopLegacyBundleCommandCompactSchema = z.discriminatedUnion('kind', [
   hoopLegacyStartCareerBundleCommandSchema,
   hoopLegacyUndraftedSigningBundleCommandSchema,
   hoopLegacyFreeAgentSigningBundleCommandSchema,
+  hoopLegacyRotationAuditionBundleCommandSchema,
   hoopLegacySeasonBatchBundleCommandSchema,
   hoopLegacyPregameChoiceBundleCommandSchema,
   hoopLegacyPlayoffBatchBundleCommandSchema,

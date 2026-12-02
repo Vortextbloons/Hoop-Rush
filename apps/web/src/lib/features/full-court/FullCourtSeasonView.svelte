@@ -39,13 +39,14 @@
   import StatTile from '#lib/components/ui/StatTile.svelte';
   import type { ScheduleCell } from '#lib/components/ui/types.js';
   import { getManifest } from '#lib/data.js';
-  import type { FullCourtSimProgress } from './full-court-controller.svelte.js';
+  import type { FullCourtSimProgress, FullCourtSimTick } from './full-court-controller.svelte.js';
   import type { FullCourtArt } from './full-court-art.ts';
   import FullCourtAwardsPanel from './FullCourtAwardsPanel.svelte';
   import FullCourtGameDayPanel from './FullCourtGameDayPanel.svelte';
   import FullCourtMomentsPanel from './FullCourtMomentsPanel.svelte';
   import FullCourtPortrait from './FullCourtPortrait.svelte';
   import FullCourtPostseasonView from './FullCourtPostseasonView.svelte';
+  import FullCourtSimTicker from './FullCourtSimTicker.svelte';
   import FullCourtSimulationControls from './FullCourtSimulationControls.svelte';
   import FullCourtTeamDetail from './FullCourtTeamDetail.svelte';
   import {
@@ -79,6 +80,7 @@
     art = null,
     simulating = false,
     simProgress = null,
+    simTicker = [],
     stopRequested = false,
     onStopAfterGame,
     onEditGamePlan,
@@ -107,6 +109,7 @@
     art?: FullCourtArt | null;
     simulating?: boolean;
     simProgress?: FullCourtSimProgress | null;
+    simTicker?: readonly FullCourtSimTick[];
     stopRequested?: boolean;
     onStopAfterGame?: () => void;
     onEditGamePlan?: () => void;
@@ -245,17 +248,6 @@
   );
   const latestCell = $derived(schedule.findLast((cell) => cell.result !== null) ?? null);
   const latestResult = $derived(latestCell?.result ?? null);
-  const liveScore = $derived(simProgress?.latestScore);
-  const liveResult = $derived(
-    liveScore === undefined ? null : fullCourtResultOf(liveScore, userTeamId),
-  );
-  const liveOpponent = $derived(
-    liveScore === undefined
-      ? null
-      : teamsById.get(
-          liveScore.homeTeamId === userTeamId ? liveScore.awayTeamId : liveScore.homeTeamId,
-        ),
-  );
   const review = $derived.by(() => {
     if (notice?.stop.kind !== 'review') return null;
     const end = notice.stop.slot;
@@ -404,6 +396,10 @@
   }
 </script>
 
+{#snippet simTickerPanel()}
+  <FullCourtSimTicker ticks={simTicker} {userTeamId} teams={teamsById} {manifest} />
+{/snippet}
+
 {#snippet simControlsBar()}
   <FullCourtSimulationControls
     phase="regular"
@@ -418,6 +414,7 @@
     {onStartPlayoffs}
     {onStopAfterGame}
     {onDismissNotice}
+    ticker={simTickerPanel}
   >
     {#snippet extraAction()}
       {#if onEditGamePlan !== undefined && section === 'home'}
@@ -475,34 +472,6 @@
       {role} · {sideMeta(teamId)}
     </p>
   </div>
-{/snippet}
-
-{#snippet batchPanel()}
-  <Panel as="section" padding="md" aria-label="Full Court live simulation">
-    <SectionHeading
-      level={2}
-      size="md"
-      title={playoff === null ? 'Simulating the season' : 'Simulating the playoffs'}
-    />
-    {#if simProgress?.record}
-      <p class="mt-2 text-sm font-semibold tabular-nums">
-        {userTeamName} · {recordLabel(simProgress.record.wins, simProgress.record.losses)}
-      </p>
-    {/if}
-    {#if liveResult !== null}
-      <p class="mt-1 text-sm text-muted-foreground">
-        {liveResult.scoreLabel}{#if liveOpponent}
-          · {liveOpponent.displayName}{/if}
-      </p>
-    {/if}
-    <SimulationStatus
-      class="mt-4"
-      label={playoff === null ? 'Season simulation progress' : 'Postseason simulation progress'}
-      progress={simProgress}
-      stopping={stopRequested}
-      onStop={onStopAfterGame}
-    />
-  </Panel>
 {/snippet}
 
 {#snippet reviewPanel()}
@@ -1176,6 +1145,7 @@
       {busy}
       {simulating}
       {simProgress}
+      {simTicker}
       {stopRequested}
       {notice}
       {onDismissNotice}
@@ -1193,8 +1163,6 @@
         size="md"
       />
     </Panel>
-  {:else if simulating}
-    {@render batchPanel()}
   {:else}
     {@render reviewPanel()}
     {@render homePanel()}

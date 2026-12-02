@@ -20,6 +20,7 @@ import {
   type HoopLegacyBuilderViewProps,
   type HoopLegacyRatingKey,
   type HoopLegacyRatingView,
+  type HoopLegacyStoryBreakersView,
 } from './hoop-legacy-builder-view.js';
 
 const MANIFEST: HoopRushManifest = buildManifest();
@@ -269,6 +270,41 @@ const BASE_PROPS: HoopLegacyBuilderViewProps = {
 const ASSESSMENT: HoopLegacyAssessmentView = {
   status: 'complete',
   statusLabel: 'Complete',
+  agentPriority: {
+    selected: 'early-minutes',
+    options: [
+      { id: 'early-minutes', label: 'Early minutes', note: 'Find the clearest path to minutes.' },
+      {
+        id: 'development-support',
+        label: 'Development support',
+        note: 'Prioritize a staff that invests reps.',
+      },
+      { id: 'contention', label: 'Contention', note: 'Prioritize a ready team.' },
+    ],
+    note: 'Find the clearest path to minutes.',
+  },
+  showcase: {
+    scenarioLabel: 'College showcase',
+    scenarioNote: 'One conference-tournament game with the scouts packed in.',
+    selectedId: 'space-the-floor',
+    options: [
+      { id: 'lead-the-second-unit', label: 'Lead the second unit', note: 'Run the offense.' },
+      { id: 'space-the-floor', label: 'Space the floor', note: 'Show catch-and-shoot range.' },
+      { id: 'run-the-break', label: 'Run the break', note: 'Push pace in transition.' },
+    ],
+    skipped: false,
+    defaultId: 'space-the-floor',
+    defaultLabel: 'Space the floor',
+    result: {
+      label: 'Showcase read',
+      valueLabel: '81 / 100',
+      note: 'Space the floor',
+      metrics: [
+        { id: 'threePoint', label: 'Three-point', valueLabel: '82' },
+        { id: 'midrange', label: 'Midrange', valueLabel: '76' },
+      ],
+    },
+  },
   workoutFocus: {
     selected: 'playmaking',
     options: [
@@ -325,6 +361,9 @@ const ASSESSMENT: HoopLegacyAssessmentView = {
       roleNeed: 32,
       roleFit: 71,
       draftAdjustment: 2,
+      priorityFit: 78,
+      closeLook: true,
+      reason: 'Only 1 PG body on the roster, so early minutes are open.',
     },
     {
       franchiseId: 'cha',
@@ -333,6 +372,9 @@ const ASSESSMENT: HoopLegacyAssessmentView = {
       roleNeed: 24,
       roleFit: 68,
       draftAdjustment: 0,
+      priorityFit: 52,
+      closeLook: false,
+      reason: '3 PG bodies and a 74-rated roster; minutes must be earned in camp.',
     },
   ],
   updatedLabel: 'Assessment recorded for this build.',
@@ -367,6 +409,24 @@ const RISE_PATH = {
     ],
   },
 } as unknown as HoopLegacyBuilderViewProps['scouting']['path'];
+
+const STORY_CAPS: HoopLegacyStoryBreakersView = {
+  standoutTool: 'threePoint',
+  standoutToolLabel: 'Three-point',
+  capRange: { min: 41, max: 96 },
+  note: 'Each breaker adds one point to a skill cap. Current ratings, overall, and budget stay put.',
+  breakers: {
+    total: 3,
+    used: 0,
+    remaining: 3,
+    standoutOptions: [],
+    slots: [
+      { index: 0, rating: null, label: null, capLabel: null },
+      { index: 1, rating: null, label: null, capLabel: null },
+      { index: 2, rating: null, label: null, capLabel: null },
+    ],
+  },
+};
 
 function riseProps(): Partial<HoopLegacyBuilderViewProps> {
   return {
@@ -731,7 +791,9 @@ describe('HoopLegacyRookieBuilderView', () => {
     expect(buttonOpeningTag(body, 'Shooting')).toContain('aria-pressed="false"');
     expect(buttonOpeningTag(body, 'Three-and-D')).toContain('aria-pressed="true"');
     expect(buttonOpeningTag(body, 'Primary creator')).toContain('aria-pressed="false"');
-    expect(body).toContain('Choose a workout focus and an interview role, then enter the draft.');
+    expect(body).toContain(
+      'Choose an agent priority, showcase, workout focus, and interview role, then enter the draft.',
+    );
     expect(body).not.toContain('Scouts finalize the range');
   });
 
@@ -767,6 +829,26 @@ describe('HoopLegacyRookieBuilderView', () => {
     expect(body).toContain('Assessment recorded for this build.');
     expect(body).toContain('Assessment estimates are in. Enter the draft when ready.');
     expect(buttonOpeningTag(body, 'Shooting')).not.toContain('disabled');
+  });
+
+  test('renders the agent priority, skippable showcase, and close-look reasons', () => {
+    const body = renderBuilder({ stage: 'future', assessment: ASSESSMENT });
+
+    expect(body).toContain('Agent priority');
+    expect(body).toContain('Early minutes');
+    expect(body).toContain('Development support');
+    expect(buttonOpeningTag(body, 'Early minutes')).toContain('aria-pressed="true"');
+    expect(body).toContain('College showcase');
+    expect(body).toContain('Space the floor');
+    expect(buttonOpeningTag(body, 'Space the floor')).toContain('aria-pressed="true"');
+    expect(body).toContain('Skip the showcase');
+    expect(body).toContain('Space the floor default');
+    expect(body).toContain('Showcase read');
+    expect(body).toContain('81 / 100');
+    expect(body).toContain('Close look');
+    expect(body).toContain('Only 1 PG body on the roster, so early minutes are open.');
+    expect(body).toContain('Priority');
+    expect(body).toContain('78');
   });
 
   test('announces a running assessment and locks the choices', () => {
@@ -915,5 +997,113 @@ describe('HoopLegacyRookieBuilderView', () => {
     expect(body).toContain('Three-point cap 94');
     expect(body).toContain('moved down to stay inside the cap');
     expect(body).toContain('role="status"');
+  });
+
+  test('offers Origin Story cap breakers without Rise path or background controls', () => {
+    const body = renderBuilder({
+      stage: 'game',
+      story: STORY_CAPS,
+      entry: {
+        modeLabel: 'Origin Stories',
+        classificationLabel: 'Standard league',
+        summary: 'A 5-foot-10 scoring point guard with elite shooting.',
+        budgetLabel: 'Standard budget',
+        story: {
+          title: 'Small Guard, Big Stage',
+          circumstances: 'A 5-foot-10 scoring point guard with elite shooting.',
+          objectives: [],
+        },
+      },
+      budget: {
+        remaining: 620,
+        total: 800,
+        spent: 180,
+        ratingCap: null,
+        capRange: { min: 41, max: 96 },
+        ratingRange: { min: 25, max: 96 },
+        note: 'Each skill has its own development cap.',
+      },
+    });
+
+    expect(body).toContain('Your origin story');
+    expect(body).toContain('Starting cap breakers');
+    expect(body).toContain('Standard story');
+    expect(body).toContain('Story standout');
+    expect(body).toContain('Three-point');
+    expect(body).toContain('41–96');
+    expect(body).toContain('3 of 3 unspent');
+    expect(body).toContain('Breaker 1');
+    expect(body).toContain('No cap change');
+    expect(body).not.toContain('Where you are coming from');
+    expect(body).not.toContain('Skill to emphasize');
+  });
+
+  test('shows each stacked story breaker cap beside the current rating', () => {
+    const body = renderBuilder({
+      stage: 'game',
+      story: {
+        ...STORY_CAPS,
+        breakers: {
+          ...STORY_CAPS.breakers,
+          used: 3,
+          remaining: 0,
+          slots: [
+            {
+              index: 0,
+              rating: 'threePoint',
+              label: 'Three-point',
+              capLabel: '94',
+              currentLabel: '67',
+            },
+            {
+              index: 1,
+              rating: 'threePoint',
+              label: 'Three-point',
+              capLabel: '94',
+              currentLabel: '67',
+            },
+            {
+              index: 2,
+              rating: 'threePoint',
+              label: 'Three-point',
+              capLabel: '94',
+              currentLabel: '67',
+            },
+          ],
+        },
+      },
+    });
+
+    expect(body).toContain('0 of 3 unspent');
+    expect(body).toContain('Three-point cap 94');
+    expect(body).toContain('now 67');
+  });
+
+  test('shows no story breaker control for The Lab', () => {
+    const body = renderBuilder({
+      stage: 'game',
+      story: null,
+      entry: {
+        modeLabel: 'The Lab',
+        classificationLabel: 'Custom league',
+        summary: 'A custom league with no build budget, used to test unusual prospects.',
+        budgetLabel: 'No budget limit',
+        story: null,
+      },
+      budget: {
+        remaining: null,
+        total: null,
+        spent: 812,
+        ratingCap: 90,
+        capRange: { min: 90, max: 90 },
+        ratingRange: { min: 25, max: 90 },
+        unlimited: true,
+        note: 'The Lab has no budget limit.',
+      },
+    });
+
+    expect(body).not.toContain('Starting cap breakers');
+    expect(body).not.toContain('Story standout');
+    expect(body).not.toContain('Breaker 1');
   });
 });

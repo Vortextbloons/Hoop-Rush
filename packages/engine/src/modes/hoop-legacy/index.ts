@@ -8,6 +8,8 @@ export * from './game.ts';
 export * from './health.ts';
 export * from './league.ts';
 export * from './offseason.ts';
+export * from './offseason-plan.ts';
+export * from './opportunity.ts';
 export * from './pre-draft.ts';
 export * from './postseason.ts';
 export * from './prospect.ts';

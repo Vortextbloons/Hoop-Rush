@@ -256,4 +256,77 @@ describe('Hoop Legacy career entry setup and reports', () => {
     expect(replayed.draft?.setup?.mode).toBe('rise');
     expect(replayed.draft?.preDraftReport?.choices).toEqual(HOOP_LEGACY_DEFAULT_PRE_DRAFT_CHOICES);
   });
+
+  it('stores the Rise agent priority and showcase evidence across a draft reload', async () => {
+    const repository = new MemoryHoopLegacySeasonRepository();
+    const universe = await createUniverse(repository, 'entry-rise-pre-draft', 'standard');
+    const build = hoopLegacyStandardPresetBuild({
+      displayName: 'Pre-Draft Rise Rookie',
+      rise: { background: 'college', age: 19 },
+    });
+    const earlyChoices = {
+      workoutFocus: 'shooting' as const,
+      interviewRole: 'three-and-d' as const,
+      priority: 'early-minutes' as const,
+      showcase: { choiceId: 'space-the-floor' as const },
+    };
+    const contentionChoices = {
+      ...earlyChoices,
+      priority: 'contention' as const,
+    };
+    const report = reportHoopLegacyDraftClass({
+      universe,
+      build,
+      setup: { mode: 'rise' },
+      preDraftChoices: earlyChoices,
+    });
+    const contention = reportHoopLegacyDraftClass({
+      universe,
+      build,
+      setup: { mode: 'rise' },
+      preDraftChoices: contentionChoices,
+    });
+
+    expect(report.preDraftReport.agentPriority?.id).toBe('early-minutes');
+    expect(report.preDraftReport.showcase?.choiceId).toBe('space-the-floor');
+    expect(report.preDraftReport.showcase?.skipped).toBe(false);
+    expect(report.scouting.preDraft?.agentPriority.id).toBe('early-minutes');
+    expect(report.scouting.preDraft?.showcase.evidence).toEqual([
+      ...(report.preDraftReport.showcase?.evidence ?? []),
+    ]);
+    expect(contention.preDraftReport.agentPriority?.id).toBe('contention');
+    const earlyCloseLooks = report.preDraftReport.teamReads
+      .filter((read) => read.closeLook === true)
+      .map((read) => read.franchiseId);
+    const contentionCloseLooks = contention.preDraftReport.teamReads
+      .filter((read) => read.closeLook === true)
+      .map((read) => read.franchiseId);
+    expect(earlyCloseLooks).not.toEqual(contentionCloseLooks);
+
+    const command = {
+      universeId: 'entry-rise-pre-draft',
+      expectedRevision: 0,
+      commandId: 'entry-rise-pre-draft-start',
+      build,
+      setup: { mode: 'rise' as const },
+      preDraftChoices: earlyChoices,
+      startedAtIso: STARTED_AT,
+    };
+    const started = await startHoopLegacyCareer(command, { repository });
+    expect(started.kind).toBe('committed');
+    if (started.kind === 'stale') throw new Error('Expected a committed Rise career');
+    const savedDraft = started.draft;
+    if (savedDraft === null) throw new Error('Expected saved draft facts');
+    expect(savedDraft.preDraftReport?.agentPriority?.id).toBe('early-minutes');
+    expect(savedDraft.preDraftReport?.showcase?.choiceId).toBe('space-the-floor');
+    expect(savedDraft.preDraftReport?.choices).toEqual(earlyChoices);
+    expect(savedDraft.scouting.preDraft?.showcase.choiceId).toBe('space-the-floor');
+    expect(canonicalJson(savedDraft.preDraftReport)).toBe(canonicalJson(report.preDraftReport));
+
+    const reopened = await openHoopLegacyCareer({ universeId: command.universeId }, { repository });
+    expect(canonicalJson(reopened?.draft)).toBe(canonicalJson(savedDraft));
+    expect(reopened?.draft?.scouting.preDraft?.showcase.evidence).toEqual([
+      ...(report.preDraftReport.showcase?.evidence ?? []),
+    ]);
+  });
 });

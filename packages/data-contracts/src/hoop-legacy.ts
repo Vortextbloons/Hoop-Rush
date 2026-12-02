@@ -34,7 +34,7 @@ import {
   HOOP_LEGACY_MAX_ROSTER_PLAYERS_PER_TEAM,
   HOOP_LEGACY_SEASON_FIXTURE_COUNT,
 } from './hoop-legacy-constants.ts';
-import { hoopLegacyLeagueSchema } from './hoop-legacy-league.ts';
+import { hoopLegacyCareerRoleSchema, hoopLegacyLeagueSchema } from './hoop-legacy-league.ts';
 import {
   hoopLegacyFixtureHealthSchema,
   hoopLegacyGameOutcomeSchema,
@@ -44,12 +44,21 @@ import {
   hoopLegacyCareerSetupSchema,
   hoopLegacyCareerSetupSelectionSchema,
   hoopLegacyDevelopmentCapsSchema,
+  hoopLegacyOriginStoryProfileFactSchema,
   hoopLegacyRiseBackgroundSchema,
   hoopLegacyRiseProfileFactSchema,
   hoopLegacyRiseRatingKeySchema,
   hoopLegacyPreDraftChoicesSchema,
   hoopLegacyPreDraftReportSchema,
+  hoopLegacyAgentPriorityFactSchema,
+  hoopLegacyShowcaseResultSchema,
 } from './hoop-legacy-career-entry.ts';
+import {
+  hoopLegacyAuditionVerdictSchema,
+  hoopLegacyRookieInvestmentSchema,
+  hoopLegacyRookieOutlookSchema,
+  hoopLegacyRotationAuditionSchema,
+} from './hoop-legacy-opportunity.ts';
 
 export {
   HOOP_LEGACY_DRAFT_CLASS_SIZE,
@@ -97,6 +106,19 @@ export const hoopLegacyProspectBuildSchema = z
          * only the count is capped; the engine rejects an allocation that cannot
          * add a full point.
          */
+        capBreakers: z.array(hoopLegacyRiseRatingKeySchema).max(3).optional(),
+      })
+      .strict()
+      .optional(),
+    /**
+     * Optional V1.5 Origin Stories starting-breaker allocation. Omitted by the
+     * current web caller, which keeps the legacy story builder. Present means
+     * the caller opted in: an empty allocation is eligible with three breakers
+     * available on a standard story, and a custom story receives none.
+     */
+    originStory: z
+      .object({
+        /** One entry per allocation; repeats are legal and raise the same cap. */
         capBreakers: z.array(hoopLegacyRiseRatingKeySchema).max(3).optional(),
       })
       .strict()
@@ -222,6 +244,14 @@ export const hoopLegacyScoutReportSchema = z
         .strict(),
     ),
     estimateNote: z.string().min(1).max(512),
+    /** Persisted V1.5 pre-draft facts, when the prospect chose a priority. */
+    preDraft: z
+      .object({
+        agentPriority: hoopLegacyAgentPriorityFactSchema,
+        showcase: hoopLegacyShowcaseResultSchema,
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export type HoopLegacyScoutReport = z.infer<typeof hoopLegacyScoutReportSchema>;
@@ -239,6 +269,8 @@ export const hoopLegacyProspectSchema = z
     developmentCaps: hoopLegacyDevelopmentCapsSchema.optional(),
     /** Rise path, age, standout tool, and breakers, when the build recorded them. */
     riseProfile: hoopLegacyRiseProfileFactSchema.optional(),
+    /** Origin Stories starting breakers, when the build opted into them. */
+    originStoryProfile: hoopLegacyOriginStoryProfileFactSchema.optional(),
     /**
      * Permanent portrait assignment. Optional so universes saved before
      * portraits shipped still parse; readers fall back to
@@ -509,20 +541,6 @@ export const hoopLegacyDraftFactsSchema = z
   });
 export type HoopLegacyDraftFacts = z.infer<typeof hoopLegacyDraftFactsSchema>;
 
-export const hoopLegacyCareerRoleAssignmentSchema = z.enum([
-  'starter',
-  'rotation',
-  'bench',
-  'reserve',
-]);
-export const hoopLegacyCareerRoleSchema = z
-  .object({
-    assignment: hoopLegacyCareerRoleAssignmentSchema,
-    minutesPerGame: z.number().min(0).max(48),
-  })
-  .strict();
-export type HoopLegacyCareerRole = z.infer<typeof hoopLegacyCareerRoleSchema>;
-
 /** One deterministic veteran free-agent offer the controlled athlete may accept. */
 export const hoopLegacyFreeAgentOfferSchema = z
   .object({
@@ -590,6 +608,15 @@ export const hoopLegacyCareerSchema = z
     status: hoopLegacyCareerStatusSchema,
     placement: hoopLegacyCareerPlacementSchema.nullable(),
     role: hoopLegacyCareerRoleSchema.nullable(),
+    /**
+     * V1.5 draft investment. Optional so careers saved before draft position
+     * shaped the initial role still parse; readers derive it from the placement.
+     */
+    investment: hoopLegacyRookieInvestmentSchema.optional(),
+    /** Draft-night role outlook, refreshed from the live depth chart on read. */
+    outlook: hoopLegacyRookieOutlookSchema.optional(),
+    /** The durable short rotation trial; absent when no trial was ever started. */
+    rotationAudition: hoopLegacyRotationAuditionSchema.nullable().optional(),
     pendingOffers: z.array(hoopLegacyUndraftedOfferSchema).max(5),
     /** Deterministic veteran offers while the controlled athlete is unsigned. */
     freeAgentOffers: z.array(hoopLegacyFreeAgentOfferSchema).max(5).optional(),
@@ -1381,7 +1408,8 @@ export type HoopLegacyFreeAgentSigningReceipt = z.infer<
 export type HoopLegacyCareerCommandReceipt =
   | HoopLegacyStartCareerReceipt
   | HoopLegacyUndraftedSigningReceipt
-  | HoopLegacyFreeAgentSigningReceipt;
+  | HoopLegacyFreeAgentSigningReceipt
+  | HoopLegacyRotationAuditionReceipt;
 
 export const hoopLegacyStartCareerCommitInputSchema = z
   .object({
@@ -1682,4 +1710,134 @@ export const hoopLegacyUndraftedSigningCommitInputSchema = z
   });
 export type HoopLegacyUndraftedSigningCommitInput = z.infer<
   typeof hoopLegacyUndraftedSigningCommitInputSchema
+>;
+
+/**
+ * Starts or resolves the saved rotation audition. The command carries no
+ * evidence: the review recomputes it from the committed boxes at the saved
+ * cursor, so a reload or retry reaches the same decision.
+ */
+export const hoopLegacyRotationAuditionCommandSchema = z
+  .object({
+    universeId: idSchema,
+    expectedRevision: z.number().int().nonnegative(),
+    commandId: commandIdSchema,
+    seasonKey: seasonKeySchema,
+    action: z.enum(['start', 'review']),
+    decision: hoopLegacyAuditionVerdictSchema.nullable(),
+    committedAtIso: z.iso.datetime(),
+  })
+  .strict()
+  .superRefine((command, context) => {
+    if (command.action === 'start' && command.decision !== null) {
+      context.addIssue({
+        code: 'custom',
+        path: ['decision'],
+        message: 'starting an audition has no review decision',
+      });
+    }
+    if (command.action === 'review' && command.decision === null) {
+      context.addIssue({
+        code: 'custom',
+        path: ['decision'],
+        message: 'reviewing an audition needs a decision',
+      });
+    }
+  });
+export type HoopLegacyRotationAuditionCommand = z.infer<
+  typeof hoopLegacyRotationAuditionCommandSchema
+>;
+
+export const hoopLegacyRotationAuditionReceiptSchema = hoopLegacyCareerCommandReceiptBaseSchema
+  .extend({
+    seasonKey: seasonKeySchema,
+    action: z.enum(['start', 'review']),
+    auditionId: z.string().min(1).max(96),
+    decision: hoopLegacyAuditionVerdictSchema.nullable(),
+    roleBefore: hoopLegacyCareerRoleSchema,
+    roleAfter: hoopLegacyCareerRoleSchema,
+    gamesObserved: z.number().int().nonnegative().max(82),
+    reason: z.string().min(1).max(240),
+  })
+  .strict()
+  .refine((receipt) => receipt.revisionAfter === receipt.revisionBefore + 1, {
+    message: 'a rotation audition command must advance one revision',
+  });
+export type HoopLegacyRotationAuditionReceipt = z.infer<
+  typeof hoopLegacyRotationAuditionReceiptSchema
+>;
+
+export const hoopLegacyRotationAuditionCommitInputSchema = z
+  .object({
+    command: hoopLegacyRotationAuditionCommandSchema,
+    universe: hoopLegacyUniverseSchema,
+    receipt: hoopLegacyRotationAuditionReceiptSchema,
+  })
+  .strict()
+  .superRefine((input, context) => {
+    const { command, universe, receipt } = input;
+    if (command.universeId !== universe.universeId) {
+      context.addIssue({
+        code: 'custom',
+        path: ['universe', 'universeId'],
+        message: 'the command and universe must name the same universe',
+      });
+    }
+    if (universe.revision !== command.expectedRevision + 1) {
+      context.addIssue({
+        code: 'custom',
+        path: ['universe', 'revision'],
+        message: 'a rotation audition command must advance exactly one revision',
+      });
+    }
+    if (
+      receipt.commandId !== command.commandId ||
+      receipt.universeId !== command.universeId ||
+      receipt.action !== command.action ||
+      receipt.decision !== command.decision ||
+      receipt.seasonKey !== command.seasonKey ||
+      receipt.revisionBefore !== command.expectedRevision ||
+      receipt.revisionAfter !== universe.revision
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['receipt'],
+        message: 'the rotation audition receipt must describe its command',
+      });
+    }
+    const career = universe.career ?? null;
+    if (career === null || career.status !== 'active' || career.role === null) {
+      context.addIssue({
+        code: 'custom',
+        path: ['universe', 'career'],
+        message: 'a rotation audition needs an active career role',
+      });
+    } else if (career.rotationAudition === null || career.rotationAudition === undefined) {
+      context.addIssue({
+        code: 'custom',
+        path: ['universe', 'career', 'rotationAudition'],
+        message: 'a rotation audition command must store its trial',
+      });
+    } else if (
+      career.rotationAudition.auditionId !== receipt.auditionId ||
+      career.rotationAudition.seasonKey !== receipt.seasonKey ||
+      career.role.minutesPerGame !== receipt.roleAfter.minutesPerGame ||
+      career.role.assignment !== receipt.roleAfter.assignment
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['universe', 'career'],
+        message: 'the stored trial and role must match the audition receipt',
+      });
+    }
+    if (career !== null && career.controlledPlayerId !== receipt.controlledPlayerId) {
+      context.addIssue({
+        code: 'custom',
+        path: ['receipt', 'controlledPlayerId'],
+        message: 'the receipt must describe the controlled athlete',
+      });
+    }
+  });
+export type HoopLegacyRotationAuditionCommitInput = z.infer<
+  typeof hoopLegacyRotationAuditionCommitInputSchema
 >;

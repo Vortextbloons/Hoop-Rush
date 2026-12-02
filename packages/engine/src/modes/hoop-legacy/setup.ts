@@ -1,4 +1,8 @@
-import type { HoopLegacyBuildInput, HoopLegacyBuildRules } from './prospect.ts';
+import type {
+  HoopLegacyBuildInput,
+  HoopLegacyBuildRules,
+  HoopLegacyRatingKey,
+} from './prospect.ts';
 
 export const HOOP_LEGACY_SETUP_RULES_VERSION = 'hoop-legacy-setup-v1';
 export const HOOP_LEGACY_ORIGIN_STORIES_VERSION = 'hoop-legacy-origin-stories-v1';
@@ -17,6 +21,11 @@ export interface HoopLegacyOriginStoryPreset<Id extends string = string> {
   readonly circumstances: string;
   readonly universeClassification: 'standard' | 'custom';
   readonly outcomes: 'unscripted';
+  /**
+   * The authored skill the story is built around. Story development ceilings
+   * take their standout headroom from this, never from the draft payload.
+   */
+  readonly standoutTool: HoopLegacyRatingKey;
   readonly build: HoopLegacyBuildInput;
   readonly optionalObjectives: readonly HoopLegacyOriginStoryObjective[];
 }
@@ -31,6 +40,7 @@ const originStoryCatalog = [
       'A 5-foot-10 scoring point guard has elite shooting and ball control, but size leaves clear defensive and strength limitations.',
     universeClassification: 'standard',
     outcomes: 'unscripted',
+    standoutTool: 'threePoint',
     build: {
       displayName: 'Mika Reyes',
       age: 19,
@@ -75,6 +85,7 @@ const originStoryCatalog = [
       'A 6-foot-7, 21-year-old wing defends several positions and brings size and activity, but still needs to build a dependable scoring game.',
     universeClassification: 'standard',
     outcomes: 'unscripted',
+    standoutTool: 'perimeterDefense',
     build: {
       displayName: 'Darius Cole',
       age: 21,
@@ -119,6 +130,7 @@ const originStoryCatalog = [
       'A 23-year-old, 7-foot-1 center arrives with proven rebounding and rim protection, while his age and limited perimeter skills narrow the path to growth.',
     universeClassification: 'standard',
     outcomes: 'unscripted',
+    standoutTool: 'interiorDefense',
     build: {
       displayName: 'Tomas Vukovic',
       age: 23,
@@ -212,6 +224,19 @@ export function getHoopLegacyOriginStory(
   return copyOriginStory(story);
 }
 
+/**
+ * Safe catalog lookup for a story id that may come from a save or a draft.
+ * Story ceilings read the authored position, frame, ratings, and standout from
+ * this resolved preset, so those cap inputs never trust the draft payload.
+ */
+export function findHoopLegacyOriginStory(
+  storyId: string,
+): HoopLegacyOriginStoryPreset<HoopLegacyOriginStoryId> | undefined {
+  const story = originStoryCatalog.find((candidate) => candidate.id === storyId);
+  if (story === undefined) return undefined;
+  return copyOriginStory(story as HoopLegacyOriginStoryPreset<HoopLegacyOriginStoryId>);
+}
+
 /** Returns an editable copy of the versioned fictional starting build. */
 export function hoopLegacyOriginStoryBuild(
   storyId: HoopLegacyOriginStoryId,
@@ -259,7 +284,14 @@ export function resolveHoopLegacySetup(selection: HoopLegacySetupSelection): Hoo
     originStoriesVersion: HOOP_LEGACY_ORIGIN_STORIES_VERSION,
     mode: 'origin-stories',
     universeClassification: story.universeClassification,
-    buildRules: { mode: 'origin-stories' },
+    buildRules: {
+      mode: 'origin-stories',
+      story: {
+        id: story.id,
+        version: story.version,
+        universeClassification: story.universeClassification,
+      },
+    },
     story: { id: story.id, version: story.version },
   };
 }

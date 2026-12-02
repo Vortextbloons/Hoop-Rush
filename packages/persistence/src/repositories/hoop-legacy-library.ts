@@ -165,6 +165,14 @@ function bundleCommandOf(row: StoredHoopLegacyCommandRow): HoopLegacyBundleComma
         input: row.input,
         receipt: row.receipt,
       });
+    case 'rotation-audition':
+      return hoopLegacyBundleCommandSchema.parse({
+        commandId: row.commandId,
+        universeId: row.universeId,
+        kind: row.kind,
+        input: row.input,
+        receipt: row.receipt,
+      });
     case 'season-batch':
       return hoopLegacyBundleCommandSchema.parse({
         commandId: row.commandId,

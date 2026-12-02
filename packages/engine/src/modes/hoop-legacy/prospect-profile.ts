@@ -456,6 +456,53 @@ function frameRatingAdjustment(
   return 0;
 }
 
+export interface HoopLegacyAttributeCapInput {
+  /** Current rating each cap is built from: baseline for Rise, authored for a story. */
+  readonly anchorRatings: Readonly<Record<HoopLegacyRatingKey, number>>;
+  /** Growth points every attribute starts with before position and frame. */
+  readonly growthPoints: number;
+  readonly positions: readonly Position[];
+  readonly heightInches: number;
+  readonly weightLbs: number;
+  /** Attribute the build leans on; only read when `standoutBonus` is nonzero. */
+  readonly standoutTool?: HoopLegacyRatingKey;
+  /** Extra cap points for the standout attribute. */
+  readonly standoutBonus?: number;
+  /** Minimum headroom over the anchor, so a legal cap can still grow. */
+  readonly minimumHeadroom?: number;
+}
+
+/**
+ * The one owner of per-attribute development ceilings. Position and frame move
+ * the ceiling, and an optional standout bonus raises the leaned-on skill. The
+ * anchor is the pre-frame starting rating for both systems, so the frame is
+ * applied exactly once; Rise anchors on its path baseline and Origin Stories on
+ * the authored starting ratings.
+ */
+export function hoopLegacyAttributeCapsFor(
+  input: HoopLegacyAttributeCapInput,
+): Readonly<Record<HoopLegacyRatingKey, number>> {
+  const primary = primaryPositionOf(input.positions);
+  const capAdjustment = POSITION_CAP_ADJUSTMENT[primary];
+  const minimumHeadroom = input.minimumHeadroom ?? 1;
+  const caps = {} as Record<HoopLegacyRatingKey, number>;
+  for (const rating of REQUIRED_RATING_KEYS) {
+    const anchor = input.anchorRatings[rating];
+    const standout =
+      input.standoutBonus !== undefined && rating === input.standoutTool ? input.standoutBonus : 0;
+    caps[rating] = roundClamp(
+      anchor +
+        input.growthPoints +
+        (capAdjustment[rating] ?? 0) +
+        frameRatingAdjustment(rating, input.heightInches, input.weightLbs) +
+        standout,
+      Math.min(anchor + minimumHeadroom, HOOP_LEGACY_RISE_PROFILE_RULES.absoluteRatingMaximum),
+      HOOP_LEGACY_RISE_PROFILE_RULES.absoluteRatingMaximum,
+    );
+  }
+  return caps;
+}
+
 /** Where the shared builder base sits; readiness is measured above it. */
 const READINESS_BASE = 40;
 
@@ -501,12 +548,10 @@ export function hoopLegacyRiseBackgroundProfile(
   const background = HOOP_LEGACY_RISE_BACKGROUND_RULES[input.background];
   const age = ageRuleOf(input.age);
   const primary = primaryPositionOf(input.positions);
-  const capAdjustment = POSITION_CAP_ADJUSTMENT[primary];
   const readinessAdjustment = POSITION_READINESS_ADJUSTMENT[primary];
   const heightInches = input.heightInches ?? PROFILE_REFERENCE_HEIGHT_INCHES;
   const weightLbs = input.weightLbs ?? Math.round(heightInches * PROFILE_REFERENCE_LBS_PER_INCH);
 
-  const attributeCaps = {} as Record<HoopLegacyRatingKey, number>;
   const baselineRatings = {} as SimulationRatings;
   const headroom = HOOP_LEGACY_RISE_PROFILE_RULES.absoluteRatingMaximum - READINESS_BASE;
   for (const rating of REQUIRED_RATING_KEYS) {
@@ -516,23 +561,19 @@ export function hoopLegacyRiseBackgroundProfile(
       0.1,
       0.92,
     );
-    const frameDelta = frameRatingAdjustment(rating, heightInches, weightLbs);
-    const baseline = roundClamp(
+    baselineRatings[rating] = roundClamp(
       READINESS_BASE + Math.round(headroom * share * 0.62),
       READINESS_FLOOR,
       HOOP_LEGACY_RISE_PROFILE_RULES.absoluteRatingMaximum,
     );
-    baselineRatings[rating] = baseline;
-    attributeCaps[rating] = roundClamp(
-      baseline +
-        Math.round(RUNWAY_CAP_POINTS * age.runway) +
-        READINESS_OFFSET +
-        (capAdjustment[rating] ?? 0) +
-        frameDelta,
-      baseline + 1,
-      HOOP_LEGACY_RISE_PROFILE_RULES.absoluteRatingMaximum,
-    );
   }
+  const attributeCaps = hoopLegacyAttributeCapsFor({
+    anchorRatings: baselineRatings,
+    growthPoints: Math.round(RUNWAY_CAP_POINTS * age.runway) + READINESS_OFFSET,
+    positions: input.positions,
+    heightInches,
+    weightLbs,
+  });
 
   const standoutTool = standoutToolOf(input.standoutTool, background, baselineRatings);
   const growthFocus = REQUIRED_RATING_KEYS.reduce((best, rating) =>
@@ -682,52 +723,160 @@ export function resolveHoopLegacyRiseInput(
     }
   }
 
-  const capBreakers = [...(input.capBreakers ?? [])];
-  if (capBreakers.length > HOOP_LEGACY_RISE_PROFILE_RULES.capBreakers) {
-    issues.push({
-      code: 'breaker-count',
-      field: 'rise.capBreakers',
-      message: `A standard build has ${String(HOOP_LEGACY_RISE_PROFILE_RULES.capBreakers)} cap breakers.`,
-    });
-  }
-  const ceiling = HOOP_LEGACY_RISE_PROFILE_RULES.absoluteRatingMaximum;
-  const workingCaps: Record<string, number> = { ...fallback.attributeCaps };
-  const exhausted = new Set<HoopLegacyRatingKey>();
-  for (const rating of capBreakers) {
-    if (!RISING_KEYS.has(rating)) {
-      issues.push({
-        code: 'breaker-attribute-unknown',
-        field: 'rise.capBreakers',
-        message: `${rating} is not a basketball attribute.`,
-      });
-      continue;
-    }
-    const current = workingCaps[rating] ?? ceiling;
-    // A point that cannot raise the cap is rejected rather than silently
-    // dropped, so a stacked breaker always buys a full point.
-    if (current >= ceiling) {
-      if (!exhausted.has(rating)) {
-        exhausted.add(rating);
-        issues.push({
-          code: 'breaker-at-ceiling',
-          field: 'rise.capBreakers',
-          message: `${rating} is already at the ${String(ceiling)} maximum here, so this breaker would not add a point.`,
-        });
-      }
-      continue;
-    }
-    workingCaps[rating] = current + HOOP_LEGACY_RISE_PROFILE_RULES.capBreakerPoints;
-  }
+  const allocation = resolveHoopLegacyCapBreakers(
+    input.capBreakers ?? [],
+    fallback.attributeCaps,
+    RISE_CAP_BREAKER_RULES,
+  );
 
   return {
     profile: fallback,
     age,
     standoutTool,
-    capBreakers,
+    capBreakers: allocation.capBreakers,
+    issues: [...issues, ...allocation.issues],
+    valid: issues.length === 0 && allocation.valid,
+  };
+}
+
+/**
+ * One rule for every starting cap-breaker allocation, shared by the Rise
+ * builder and standard Origin Stories. Breakers may repeat an attribute;
+ * duplicates are legal and each one raises that attribute's development cap by
+ * a full point. An allocation that cannot add a point is rejected rather than
+ * silently dropped, and no allocation ever moves a current rating.
+ */
+export interface HoopLegacyCapBreakerRules {
+  /** Breakers a standard build receives. */
+  readonly slots: number;
+  /** Points one breaker adds to the chosen attribute cap. */
+  readonly pointsPerBreaker: number;
+  /** Hard ceiling no cap or breaker can exceed. */
+  readonly absoluteMaximum: number;
+  /** Field path the builder should point at, for example `rise.capBreakers`. */
+  readonly field: string;
+  /** Human label used in the count message, for example `standard build`. */
+  readonly label: string;
+}
+
+export interface HoopLegacyResolvedCapBreakers {
+  /** Allocations actually spent, in input order; never more than `slots`. */
+  readonly capBreakers: readonly HoopLegacyRatingKey[];
+  /** Cap after breakers; the stored development cap that growth honors. */
+  readonly caps: Readonly<Record<HoopLegacyRatingKey, number>>;
+  readonly issues: readonly HoopLegacyRiseInputIssue[];
+  readonly valid: boolean;
+}
+
+export function resolveHoopLegacyCapBreakers(
+  requested: readonly HoopLegacyRatingKey[],
+  baseCaps: Readonly<Record<HoopLegacyRatingKey, number>>,
+  rules: HoopLegacyCapBreakerRules,
+): HoopLegacyResolvedCapBreakers {
+  const issues: HoopLegacyRiseInputIssue[] = [];
+  if (requested.length > rules.slots) {
+    issues.push({
+      code: 'breaker-count',
+      field: rules.field,
+      message: `A ${rules.label} has ${String(rules.slots)} cap breakers.`,
+    });
+  }
+  const worked = {} as Record<HoopLegacyRatingKey, number>;
+  for (const key of REQUIRED_RATING_KEYS) worked[key] = baseCaps[key];
+  const spent: HoopLegacyRatingKey[] = [];
+  const exhausted = new Set<HoopLegacyRatingKey>();
+  for (const rating of requested) {
+    // Breakers beyond the slot count never take effect, so a fourth allocation
+    // cannot quietly buy a point the build is not entitled to.
+    if (spent.length >= rules.slots) break;
+    if (!RISING_KEYS.has(rating)) {
+      issues.push({
+        code: 'breaker-attribute-unknown',
+        field: rules.field,
+        message: `${rating} is not a basketball attribute.`,
+      });
+      continue;
+    }
+    const current = worked[rating];
+    // A point that cannot raise the cap is rejected rather than silently
+    // dropped, so a stacked breaker always buys a full point.
+    if (current >= rules.absoluteMaximum) {
+      if (!exhausted.has(rating)) {
+        exhausted.add(rating);
+        issues.push({
+          code: 'breaker-at-ceiling',
+          field: rules.field,
+          message: `${rating} is already at the ${String(rules.absoluteMaximum)} maximum here, so this breaker would not add a point.`,
+        });
+      }
+      continue;
+    }
+    worked[rating] = current + rules.pointsPerBreaker;
+    spent.push(rating);
+  }
+  return {
+    capBreakers: spent,
+    caps: worked,
     issues,
     valid: issues.length === 0,
   };
 }
+
+const RISE_CAP_BREAKER_RULES: HoopLegacyCapBreakerRules = Object.freeze({
+  slots: HOOP_LEGACY_RISE_PROFILE_RULES.capBreakers,
+  pointsPerBreaker: HOOP_LEGACY_RISE_PROFILE_RULES.capBreakerPoints,
+  absoluteMaximum: HOOP_LEGACY_RISE_PROFILE_RULES.absoluteRatingMaximum,
+  field: 'rise.capBreakers',
+  label: 'standard build',
+});
+
+/**
+ * Versioned V1.5 Origin Stories breaker policy. A standard fictional story
+ * receives three starting breakers; a custom story and the Lab receive none.
+ */
+export const HOOP_LEGACY_ORIGIN_STORY_BREAKER_RULES_VERSION =
+  'hoop-legacy-origin-story-breakers-v1';
+
+export interface HoopLegacyOriginStoryBreakerRules {
+  readonly rulesVersion: typeof HOOP_LEGACY_ORIGIN_STORY_BREAKER_RULES_VERSION;
+  /** Starting breakers a standard Origin Story receives. */
+  readonly capBreakers: number;
+  /** A breaker adds exactly this many points to the chosen attribute cap. */
+  readonly capBreakerPoints: number;
+  /** Hard ceiling no story cap or breaker can exceed. */
+  readonly absoluteRatingMaximum: number;
+}
+
+export const HOOP_LEGACY_ORIGIN_STORY_BREAKER_RULES: HoopLegacyOriginStoryBreakerRules =
+  Object.freeze({
+    rulesVersion: HOOP_LEGACY_ORIGIN_STORY_BREAKER_RULES_VERSION,
+    capBreakers: 3,
+    capBreakerPoints: 1,
+    absoluteRatingMaximum: HOOP_LEGACY_RISE_PROFILE_RULES.absoluteRatingMaximum,
+  });
+
+/** The shared descriptor the Origin Stories builder feeds the allocation rule. */
+export const HOOP_LEGACY_ORIGIN_STORY_CAP_BREAKER_RULES: HoopLegacyCapBreakerRules = Object.freeze({
+  slots: HOOP_LEGACY_ORIGIN_STORY_BREAKER_RULES.capBreakers,
+  pointsPerBreaker: HOOP_LEGACY_ORIGIN_STORY_BREAKER_RULES.capBreakerPoints,
+  absoluteMaximum: HOOP_LEGACY_ORIGIN_STORY_BREAKER_RULES.absoluteRatingMaximum,
+  field: 'originStory.capBreakers',
+  label: 'standard Origin Story',
+});
+
+/**
+ * Story ceilings start from the authored ratings rather than Rise age or
+ * background readiness. A flat growth runway plus the shared position/frame
+ * math sets the base, and the story's standout skill gets extra headroom so the
+ * authored identity (shooting, perimeter defense, rim protection) can keep
+ * developing. Each cap stays above the authored effective rating and at or
+ * below the shared absolute maximum.
+ */
+export const HOOP_LEGACY_ORIGIN_STORY_CAP_RULES = Object.freeze({
+  growthRunwayPoints: 5,
+  standoutBonusPoints: 2,
+  minimumHeadroomPoints: 1,
+});
 
 /**
  * Caps after breakers. A breaker only raises the stated attribute's cap; it
@@ -737,13 +886,6 @@ export function hoopLegacyRiseAttributeCaps(
   profile: HoopLegacyRiseBackgroundProfile,
   capBreakers: readonly HoopLegacyRatingKey[] = [],
 ): Readonly<Record<HoopLegacyRatingKey, number>> {
-  const caps = { ...profile.attributeCaps };
-  for (const rating of capBreakers) {
-    if (!RISING_KEYS.has(rating)) continue;
-    caps[rating] = Math.min(
-      HOOP_LEGACY_RISE_PROFILE_RULES.absoluteRatingMaximum,
-      caps[rating] + HOOP_LEGACY_RISE_PROFILE_RULES.capBreakerPoints,
-    );
-  }
-  return caps;
+  return resolveHoopLegacyCapBreakers(capBreakers, profile.attributeCaps, RISE_CAP_BREAKER_RULES)
+    .caps;
 }

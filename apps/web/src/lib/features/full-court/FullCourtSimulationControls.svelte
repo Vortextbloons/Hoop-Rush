@@ -27,6 +27,7 @@
     onStopAfterGame,
     onDismissNotice,
     extraAction,
+    ticker,
   }: {
     phase: 'regular' | 'playoff';
     controls: FullCourtHomeControls;
@@ -41,6 +42,8 @@
     onStopAfterGame?: () => void;
     onDismissNotice?: () => void;
     extraAction?: Snippet;
+    /** Rendered where the sim buttons were, so results stay on the clicked screen. */
+    ticker?: Snippet;
   } = $props();
 
   const regular = $derived(phase === 'regular');
@@ -124,6 +127,9 @@
   aria-busy={regular ? busy : undefined}
 >
   {#if simulating}
+    {#if ticker}
+      {@render ticker()}
+    {/if}
     <SimulationStatus
       class={regular ? '' : 'w-full'}
       label={regular ? 'Season simulation progress' : 'Postseason simulation progress'}

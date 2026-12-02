@@ -7,6 +7,7 @@ export {
   advanceHoopLegacyOffseason,
   openHoopLegacyCareerRecap,
   openHoopLegacyLeagueHistory,
+  openHoopLegacyOffseasonPlans,
   openHoopLegacySeasonEdition,
   openHoopLegacySeasonHistory,
   hoopLegacySeasonPlayerTotals,
@@ -15,6 +16,8 @@ export {
   type HoopLegacyCareerRecapSeason,
   type HoopLegacyLeagueHistory,
   type HoopLegacyOffseasonOutcome,
+  type HoopLegacyOffseasonPlanOption,
+  type HoopLegacyOffseasonPlansSnapshot,
   type HoopLegacyOffseasonSnapshot,
   type HoopLegacySeasonHistory,
   type OpenHoopLegacyOffseasonInput,
@@ -25,6 +28,7 @@ export {
   advanceHoopLegacySeason,
   foldHoopLegacyHealth,
   hoopLegacyRegularHealthAtCursor,
+  openHoopLegacyPostseason,
   openHoopLegacySeason,
   openHoopLegacySeasonSummary,
   openHoopLegacySeasonStatLine,
@@ -32,7 +36,9 @@ export {
   type AdvanceHoopLegacyPlayoffsInput,
   type AdvanceHoopLegacySeasonInput,
   type HoopLegacyPlayoffOutcome,
+  type HoopLegacyPostseasonSnapshot,
   type HoopLegacyPregameChoiceOutcome,
+  type OpenHoopLegacyPostseasonInput,
   type HoopLegacySeasonOutcome,
   type HoopLegacySeasonSnapshot,
   type OpenHoopLegacySeasonInput,
@@ -67,8 +73,6 @@ export {
   type SignHoopLegacyFreeAgentOutcome,
 } from './free-agency.ts';
 export {
-  hoopLegacyRoleForDraftPick,
-  hoopLegacyRoleForUndraftedSigning,
   openHoopLegacyCareer,
   signHoopLegacyUndraftedProspect,
   startHoopLegacyCareer,
@@ -80,6 +84,16 @@ export {
   type StartHoopLegacyCareerInput,
   type StartHoopLegacyCareerOutcome,
 } from './career.ts';
+export {
+  openHoopLegacyRookieOpportunity,
+  reviewHoopLegacyRotationAudition,
+  startHoopLegacyRotationAudition,
+  type HoopLegacyRookieOpportunitySnapshot,
+  type HoopLegacyRotationAuditionOutcome,
+  type HoopLegacyRotationAuditionRead,
+  type ReviewHoopLegacyRotationAuditionInput,
+  type StartHoopLegacyRotationAuditionInput,
+} from './audition.ts';
 export {
   HOOP_LEGACY_DEFAULT_PRE_DRAFT_CHOICES,
   previewHoopLegacyCareerBuild,
@@ -122,6 +136,7 @@ export type {
   HoopLegacyPlayerSeasonFactsRead,
   HoopLegacyPregameChoiceCommitResult,
   HoopLegacyRepositoryDependencies,
+  HoopLegacyRotationAuditionCommitResult,
   HoopLegacySeasonBatchCommitResult,
   HoopLegacySeasonBatchFixtureRequest,
   HoopLegacySeasonBatchFixtureResult,

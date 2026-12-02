@@ -93,12 +93,11 @@ export interface PlayoffGamePlan {
   readonly seed: Seed;
 }
 
-export function nextPlayoffGamePlan(input: {
+export function nextPlayoffMatchup(input: {
   readonly series: PlayoffSeriesLike;
-  readonly seed: Seed;
   readonly userTeamId: string;
   readonly finalsRound: number;
-}): PlayoffGamePlan {
+}): Omit<PlayoffGamePlan, 'seed'> {
   const { series, userTeamId } = input;
   const ordinal = series.games.length + 1;
   const highHome = [1, 2, 5, 7].includes(ordinal);
@@ -118,6 +117,14 @@ export function nextPlayoffGamePlan(input: {
     awaySeed,
     userSide,
     isFinals: series.round === input.finalsRound,
-    seed: input.seed,
   };
+}
+
+export function nextPlayoffGamePlan(input: {
+  readonly series: PlayoffSeriesLike;
+  readonly seed: Seed;
+  readonly userTeamId: string;
+  readonly finalsRound: number;
+}): PlayoffGamePlan {
+  return { ...nextPlayoffMatchup(input), seed: input.seed };
 }

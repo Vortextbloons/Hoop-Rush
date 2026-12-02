@@ -22,6 +22,8 @@ import {
   hoopLegacyGameFactsSchema,
   hoopLegacyPregameChoiceCommitInputSchema,
   hoopLegacyPregameDecisionSchema,
+  hoopLegacyRotationAuditionCommitInputSchema,
+  hoopLegacyRotationAuditionReceiptSchema,
   hoopLegacyPlayoffBatchCommitInputSchema,
   hoopLegacyPlayoffGameFactsSchema,
   hoopLegacyOffseasonCommitInputSchema,
@@ -1695,6 +1697,132 @@ test('commits one offseason atomically and keeps earlier season facts readable',
       firstFacts,
     );
     expect(String((await repository.openSeason(universe.universeId))?.seasonKey)).toBe('2026-27');
+  } finally {
+    db.close();
+  }
+});
+
+test('stores a rotation audition command and reopens it after a fresh repository instance', async () => {
+  const { db, repository } = await openRepository('legacy-career-audition');
+  try {
+    const universe = makeUniverse('legacy-career-audition');
+    await repository.create(universe);
+    const franchiseId = FRANCHISE_IDS[0];
+    if (franchiseId === undefined) throw new Error('Missing franchise');
+    const draft = makeCareerDraft({ drafted: true, franchiseId });
+    const start = makeStartCareerCommitInput({
+      universe,
+      draft,
+      career: draftedCareer(franchiseId),
+      additions: [makeCareerAddition(franchiseId, 'draft', 1)],
+      commandId: 'legacy-career-audition-start',
+    });
+    await repository.commitStartCareer(start);
+    const baselineRole = { assignment: 'bench' as const, minutesPerGame: 10 };
+    const trialRole = { assignment: 'rotation' as const, minutesPerGame: 14 };
+    const investment = {
+      tier: 'first-round' as const,
+      contractSecurity: 'partial' as const,
+      evaluationRunwayGames: 16,
+      developmentPriority: 72,
+    };
+    const audition = {
+      auditionId: 'hl-audition-persistence',
+      seasonKey: start.universe.seasonKey,
+      status: 'active' as const,
+      opening: 'thin-depth' as const,
+      openingReason: 'No healthy guard is ahead of you.',
+      evaluation: ['ball-security', 'shot-creation'] as const,
+      competitorPlayerIds: [playerIdSchema.parse('p-2')],
+      baselineRole,
+      trialRole,
+      startedAtFixtureIndex: 0,
+      startedAtIso: '2026-11-28T14:00:00.000Z',
+      reviewAfterGames: 3,
+      extensionsUsed: 0,
+      maxExtensions: 1,
+      evaluationRunwayGames: investment.evaluationRunwayGames,
+      reviewedThroughFixtureIndex: null,
+      history: [
+        {
+          action: 'start' as const,
+          atFixtureIndex: 0,
+          atIso: '2026-11-28T14:00:00.000Z',
+          gamesObserved: 0,
+          roleAfter: trialRole,
+          reason: 'No healthy guard is ahead of you.',
+        },
+      ],
+      outcome: null,
+    };
+    const career = hoopLegacyCareerSchema.parse({
+      ...draftedCareer(franchiseId),
+      role: trialRole,
+      investment,
+      rotationAudition: audition,
+    });
+    const nextUniverse = hoopLegacyUniverseSchema.parse({
+      ...start.universe,
+      revision: start.universe.revision + 1,
+      career,
+    });
+    const receipt = hoopLegacyRotationAuditionReceiptSchema.parse({
+      commandId: 'legacy-career-audition-command',
+      universeId: universe.universeId,
+      revisionBefore: start.universe.revision,
+      revisionAfter: nextUniverse.revision,
+      draftId: career.draftId,
+      careerId: career.careerId,
+      controlledPlayerId: career.controlledPlayerId,
+      seasonKey: start.universe.seasonKey,
+      action: 'start',
+      auditionId: audition.auditionId,
+      decision: null,
+      roleBefore: baselineRole,
+      roleAfter: trialRole,
+      gamesObserved: 0,
+      reason: audition.openingReason,
+    });
+    const input = hoopLegacyRotationAuditionCommitInputSchema.parse({
+      command: {
+        universeId: universe.universeId,
+        expectedRevision: start.universe.revision,
+        commandId: 'legacy-career-audition-command',
+        seasonKey: start.universe.seasonKey,
+        action: 'start',
+        decision: null,
+        committedAtIso: '2026-11-28T14:00:00.000Z',
+      },
+      universe: nextUniverse,
+      receipt,
+    });
+
+    const committed = await repository.commitRotationAudition(input);
+    expect(committed).toEqual({ status: 'committed', receipt });
+    expect(await repository.commitRotationAudition(input)).toEqual({
+      status: 'replayed',
+      receipt,
+    });
+    const reopenedRepository = createHoopLegacyUniverseRepository(db);
+    const reopened = await reopenedRepository.open(universe.universeId);
+    expect(reopened?.career?.rotationAudition).toMatchObject({
+      auditionId: audition.auditionId,
+      status: 'active',
+    });
+    expect(reopened?.career?.role).toEqual(trialRole);
+    expect(await reopenedRepository.getCareerCommand(input.command.commandId)).toMatchObject({
+      kind: 'rotation-audition',
+      command: input.command,
+      receipt,
+    });
+    await expect(
+      repository.commitRotationAudition({
+        ...input,
+        command: { ...input.command, commandId: commandIdSchema.parse('legacy-audition-stale') },
+        receipt: { ...input.receipt, commandId: commandIdSchema.parse('legacy-audition-stale') },
+      }),
+    ).rejects.toMatchObject({ name: 'SaveStaleError' });
+    expect(await db.hoopLegacyCommands.count()).toBe(2);
   } finally {
     db.close();
   }

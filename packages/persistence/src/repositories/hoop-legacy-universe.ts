@@ -14,6 +14,7 @@ import {
   hoopLegacyPlayoffPregameChoiceCommitInputSchema,
   hoopLegacyPregameChoiceCommitInputSchema,
   hoopLegacyPregameChoiceReceiptSchema,
+  hoopLegacyRotationAuditionCommitInputSchema,
   hoopLegacySeasonBatchCommitInputSchema,
   hoopLegacySeasonBatchReceiptSchema,
   hoopLegacySeasonSummarySchema,
@@ -40,6 +41,8 @@ import {
   type HoopLegacyPlayoffPregameChoiceCommitInput,
   type HoopLegacyPregameChoiceCommitInput,
   type HoopLegacyPregameChoiceReceipt,
+  type HoopLegacyRotationAuditionCommitInput,
+  type HoopLegacyRotationAuditionReceipt,
   type HoopLegacySeasonBatchCommitInput,
   type HoopLegacySeasonBatchReceipt,
   type HoopLegacySeasonCheckpoint,
@@ -73,6 +76,7 @@ import {
   hoopLegacyGameFactRecordSchema,
   hoopLegacyOffseasonCommandRowSchema,
   hoopLegacyPlayoffGameRecordSchema,
+  hoopLegacyRotationAuditionCommandRowSchema,
   hoopLegacySeasonEditionRecordSchema,
   hoopLegacySeasonRecordSchema,
   hoopLegacySeasonSummaryRecordSchema,
@@ -129,13 +133,18 @@ export interface HoopLegacyOffseasonCommandLookup {
 }
 
 export interface HoopLegacyCareerCommandLookup {
-  readonly kind: 'start-career' | 'undrafted-signing' | 'free-agent-signing';
+  readonly kind: 'start-career' | 'undrafted-signing' | 'free-agent-signing' | 'rotation-audition';
   readonly command:
     | HoopLegacyStartCareerCommitInput['command']
     | HoopLegacyUndraftedSigningCommitInput['command']
-    | HoopLegacyFreeAgentSigningCommitInput['command'];
+    | HoopLegacyFreeAgentSigningCommitInput['command']
+    | HoopLegacyRotationAuditionCommitInput['command'];
   readonly receipt: HoopLegacyCareerCommandReceipt;
 }
+
+export type HoopLegacyRotationAuditionCommitResult =
+  | { readonly status: 'committed'; readonly receipt: HoopLegacyRotationAuditionReceipt }
+  | { readonly status: 'replayed'; readonly receipt: HoopLegacyRotationAuditionReceipt };
 
 export interface HoopLegacyFixtureCommandLookup {
   readonly command: HoopLegacyFixtureCommitInput;
@@ -781,7 +790,8 @@ export class DexieHoopLegacyUniverseRepository {
       row === null ||
       (row.kind !== 'start-career' &&
         row.kind !== 'undrafted-signing' &&
-        row.kind !== 'free-agent-signing')
+        row.kind !== 'free-agent-signing' &&
+        row.kind !== 'rotation-audition')
     ) {
       return null;
     }
@@ -1094,6 +1104,82 @@ export class DexieHoopLegacyUniverseRepository {
           commandId: command.commandId,
           universeId: command.universeId,
           kind: 'free-agent-signing',
+          input: command,
+          receipt,
+        });
+
+        await hoopLegacyUniverses.put(checkpointRow);
+        await hoopLegacyCommands.put(commandRow);
+        return { status: 'committed', receipt };
+      },
+    );
+  }
+
+  async commitRotationAudition(
+    input: HoopLegacyRotationAuditionCommitInput,
+  ): Promise<HoopLegacyRotationAuditionCommitResult> {
+    const validated = hoopLegacyRotationAuditionCommitInputSchema.parse(input);
+    const { command, universe, receipt } = validated;
+    const { hoopLegacyUniverses, hoopLegacyCommands } = this.db;
+    return this.db.transaction(
+      'rw',
+      [hoopLegacyUniverses, hoopLegacyCommands],
+      async (): Promise<HoopLegacyRotationAuditionCommitResult> => {
+        const storedCommand = await getParsedRecord(
+          hoopLegacyCommands,
+          command.commandId,
+          parseCommandRow,
+        );
+        if (storedCommand !== null) {
+          if (
+            storedCommand.kind !== 'rotation-audition' ||
+            !canonicalEquals(storedCommand.input, command)
+          ) {
+            throw new SaveConflictError(
+              `Hoop Legacy command ${command.commandId} was reused with a different audition request`,
+            );
+          }
+          return { status: 'replayed', receipt: storedCommand.receipt };
+        }
+        const checkpoint = await getParsedRecord(
+          hoopLegacyUniverses,
+          command.universeId,
+          parseUniverseRecord,
+        );
+        if (checkpoint === null) {
+          throw corruptSave(`universe ${command.universeId} does not exist`);
+        }
+        const current = checkpoint.universe;
+        if (current.revision !== command.expectedRevision) {
+          throw new SaveStaleError(
+            `Hoop Legacy audition expected revision ${String(command.expectedRevision)} but the universe is at ${String(current.revision)}`,
+            { expected: command.expectedRevision, actual: current.revision },
+          );
+        }
+        if (universe.revision !== current.revision + 1) {
+          throw new SaveConflictError('Hoop Legacy audition must advance one revision');
+        }
+        assertOnlyMutableFieldsChanged(current, universe);
+        const career = universe.career ?? null;
+        if (career === null || career.rotationAudition == null) {
+          throw corruptSave('rotation audition is missing its career trial state');
+        }
+        if (
+          career.rotationAudition.auditionId !== receipt.auditionId ||
+          career.rotationAudition.seasonKey !== receipt.seasonKey
+        ) {
+          throw new SaveConflictError('Hoop Legacy audition receipt names a different trial');
+        }
+        const checkpointRow = hoopLegacyUniverseRecordSchema.parse({
+          saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION,
+          universeId: command.universeId,
+          universe,
+        });
+        const commandRow = hoopLegacyRotationAuditionCommandRowSchema.parse({
+          saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION,
+          commandId: command.commandId,
+          universeId: command.universeId,
+          kind: 'rotation-audition',
           input: command,
           receipt,
         });

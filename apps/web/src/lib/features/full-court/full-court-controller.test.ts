@@ -1524,6 +1524,9 @@ describe('FullCourtController decision-aware simulation stops', () => {
       expect(controller.season?.checkpoint.completedThroughSlot).toBe(20);
       expect(controller.notice?.stop).toEqual({ kind: 'review', slot: 20 });
       expect(controller.notice?.title).toContain('Scheduled review');
+      expect(controller.simTicker.length).toBe(1);
+      expect(controller.simTicker[0]?.slot).toBe(20);
+      expect(controller.simTicker[0]?.scoreLabel).toContain('–');
       controller.dispose();
     } finally {
       first.close();

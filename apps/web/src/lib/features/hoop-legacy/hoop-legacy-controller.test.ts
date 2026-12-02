@@ -104,6 +104,7 @@ const WEAK_BUILD: HoopLegacyBuilderDraft = {
   },
   portraitId: null,
   rise: null,
+  story: null,
 };
 
 afterEach(restoreIndexedDb);
@@ -786,6 +787,7 @@ test('creates a custom Lab universe with no budget limit and a legal 7-foot poin
 
     expect(builder().entry?.modeLabel).toBe('The Lab');
     expect(builder().entry?.classificationLabel).toBe('Custom league');
+    expect(builder().story).toBeNull();
     expect(builder().budget.unlimited).toBe(true);
     expect(builder().budget.remaining).toBeNull();
     expect(builder().budget.total).toBeNull();
@@ -905,6 +907,209 @@ test('seeds an origin story and submits the same assessment choices', async () =
   }
 });
 
+test('stacks Origin Story breakers through the builder, reset, story switch, and reload', async () => {
+  installTestEnvironment();
+  const db = new HoopRushDatabase(testDatabaseName('hoop-legacy-origin-breakers'));
+  await db.open();
+  try {
+    const repository = createHoopLegacyUniverseRepository(db);
+    const controller = createController(repository).controller;
+    await controller.load();
+    controller.selectEra('2020s');
+    controller.selectCareerMode('origin-stories');
+    controller.selectOriginStory('small-guard-big-stage');
+    await controller.continueFromSetup();
+
+    const builder = () => {
+      const view = controller.builderView;
+      if (view === null) throw new Error('Expected the builder view');
+      return view;
+    };
+    const rows = () => builder().ratingGroups.flatMap((group) => group.ratings);
+    const ratingOf = (key: HoopLegacyRatingKey) => {
+      const rating = rows().find((entry) => entry.key === key);
+      if (rating === undefined) throw new Error(`Missing rating ${key}`);
+      return rating;
+    };
+    const snapshotOf = () => ({
+      values: Object.fromEntries(rows().map((row) => [row.key, row.value])) as Record<
+        HoopLegacyRatingKey,
+        number
+      >,
+      effective: Object.fromEntries(rows().map((row) => [row.key, row.effectiveValue])) as Record<
+        HoopLegacyRatingKey,
+        number
+      >,
+      overall: builder().identity.overall,
+      spent: builder().budget.spent,
+    });
+
+    const baseline = builder();
+    expect(baseline.entry?.modeLabel).toBe('Origin Stories');
+    expect(baseline.path).toBeNull();
+    expect(baseline.scouting.path).toBeNull();
+    expect(baseline.story?.standoutTool).toBe('threePoint');
+    expect(baseline.story?.standoutToolLabel).toBe('Three-point');
+    expect(baseline.story?.breakers.remaining).toBe(3);
+    expect(baseline.validation.valid).toBe(true);
+    const baseCap = ratingOf('threePoint').cap;
+    if (baseCap == null) throw new Error('Expected a story development cap');
+    const unallocated = snapshotOf();
+
+    controller.setStage('game');
+    controller.setStoryCapBreaker(0, 'threePoint');
+    // A partial allocation is a legal starting build.
+    expect(builder().story?.breakers.remaining).toBe(2);
+    expect(builder().validation.valid).toBe(true);
+    controller.setStoryCapBreaker(1, 'threePoint');
+    controller.setStoryCapBreaker(2, 'threePoint');
+    const stacked = builder();
+    expect(stacked.story?.breakers.remaining).toBe(0);
+    expect(stacked.story?.breakers.used).toBe(3);
+    expect(stacked.validation.valid).toBe(true);
+    expect(ratingOf('threePoint').cap).toBe(baseCap + 3);
+    expect(ratingOf('threePoint').breakerPoints).toBe(3);
+    // Breakers only move development caps: ratings, effective values, overall,
+    // and budget are identical to the unallocated story.
+    expect(snapshotOf()).toEqual(unallocated);
+
+    // Reset drops the pending allocation but keeps the story.
+    controller.resetBuild();
+    expect(builder().story?.breakers.remaining).toBe(3);
+    expect(ratingOf('threePoint').cap).toBe(baseCap);
+
+    // A breaker that cannot add a cap point is refused rather than stored.
+    controller.setStage('game');
+    controller.setStoryCapBreaker(0, 'ballHandling');
+    controller.setStoryCapBreaker(1, 'ballHandling');
+    controller.setStoryCapBreaker(2, 'ballHandling');
+    expect(builder().story?.breakers.used).toBe(2);
+    expect(builder().notice).toMatch(/would not add a point/);
+    controller.resetBuild();
+
+    // A story switch cannot reuse another story's pending slots.
+    controller.setStage('game');
+    controller.setStoryCapBreaker(0, 'threePoint');
+    controller.selectOriginStory('second-look-lockdown-wing');
+    expect(builder().identity.firstName).toBe('Darius');
+    expect(builder().story?.breakers.remaining).toBe(3);
+    expect(builder().story?.breakers.used).toBe(0);
+    controller.selectOriginStory('small-guard-big-stage');
+    expect(builder().identity.firstName).toBe('Mika');
+    expect(builder().story?.breakers.remaining).toBe(3);
+
+    controller.setStage('game');
+    controller.setStoryCapBreaker(0, 'threePoint');
+    controller.setStoryCapBreaker(1, 'threePoint');
+    controller.setStoryCapBreaker(2, 'threePoint');
+    expect(builder().validation.valid).toBe(true);
+    await controller.startCareer();
+    expect(controller.view.phase).toBe('draft');
+
+    const saved = await openHoopLegacyCareer({ universeId: UNIVERSE_ID }, { repository });
+    const draft = saved?.draft;
+    const prospect = draft?.prospects.find((entry) => entry.prospectId === draft.userProspectId);
+    expect(prospect?.originStoryProfile?.storyId).toBe('small-guard-big-stage');
+    expect(prospect?.originStoryProfile?.capBreakers).toEqual([
+      'threePoint',
+      'threePoint',
+      'threePoint',
+    ]);
+    expect(prospect?.developmentCaps?.threePoint).toBe(baseCap + 3);
+    expect(prospect?.riseProfile).toBeUndefined();
+    // The authored ratings, effective ratings, and overall are untouched.
+    expect(prospect?.player.ratings).toEqual(unallocated.effective);
+    expect(prospect?.overall ?? -1).toBe(unallocated.overall ?? -1);
+
+    const reopened = await openHoopLegacyCareer({ universeId: UNIVERSE_ID }, { repository });
+    const reloadedDraft = reopened?.draft;
+    const reloaded = reloadedDraft?.prospects.find(
+      (entry) => entry.prospectId === reloadedDraft.userProspectId,
+    );
+    expect(reloaded?.originStoryProfile).toEqual(prospect?.originStoryProfile);
+    expect(reloaded?.developmentCaps).toEqual(prospect?.developmentCaps);
+    expect(reloaded?.player.ratings).toEqual(prospect?.player.ratings);
+    controller.dispose();
+  } finally {
+    await db.delete();
+    db.close();
+  }
+}, 30_000);
+
+test('caps Origin Story edits and refunds a rating when its breaker is removed', async () => {
+  installTestEnvironment();
+  const db = new HoopRushDatabase(testDatabaseName('hoop-legacy-origin-cap'));
+  await db.open();
+  try {
+    const { controller } = createController(createHoopLegacyUniverseRepository(db));
+    await controller.load();
+    controller.selectEra('2020s');
+    controller.selectCareerMode('origin-stories');
+    controller.selectOriginStory('small-guard-big-stage');
+    await controller.continueFromSetup();
+
+    const builder = () => {
+      const view = controller.builderView;
+      if (view === null) throw new Error('Expected the builder view');
+      return view;
+    };
+    const ratingOf = (key: HoopLegacyRatingKey) => {
+      const rating = builder()
+        .ratingGroups.flatMap((group) => group.ratings)
+        .find((entry) => entry.key === key);
+      if (rating === undefined) throw new Error(`Missing rating ${key}`);
+      return rating;
+    };
+
+    controller.setStage('game');
+
+    // Block is authored at 25 with a 26 development cap, so an above-cap entry
+    // is held at the cap and says why.
+    controller.adjustRating({ key: 'block', value: 45 });
+    expect(ratingOf('block').value).toBe(26);
+    expect(ratingOf('block').max).toBe(26);
+    expect(ratingOf('block').notice).toContain('26 cap');
+    expect(ratingOf('block').notice).toContain('Kept at 26');
+
+    // A budgeted skill follows the same limit.
+    const baseMidrangeCap = ratingOf('midrange').cap;
+    if (baseMidrangeCap == null) throw new Error('Expected a story development cap');
+    controller.adjustRating({ key: 'midrange', value: baseMidrangeCap + 1 });
+    expect(ratingOf('midrange').value).toBe(baseMidrangeCap);
+    expect(ratingOf('midrange').notice).toContain(`${String(baseMidrangeCap)} cap`);
+
+    // A breaker raises the cap, so the next point is a legal budgeted gain.
+    const spentAtCap = builder().budget.spent;
+    controller.setStoryCapBreaker(0, 'midrange');
+    expect(ratingOf('midrange').cap).toBe(baseMidrangeCap + 1);
+    controller.adjustRating({ key: 'midrange', value: baseMidrangeCap + 1 });
+    expect(ratingOf('midrange').value).toBe(baseMidrangeCap + 1);
+    expect(builder().budget.spent).toBeGreaterThan(spentAtCap);
+    expect(builder().validation.valid).toBe(true);
+
+    // Removing the breaker lowers the cap under the bought point. The rating
+    // clamps, the spend returns, and the builder stays valid.
+    controller.setStoryCapBreaker(0, null);
+    expect(ratingOf('midrange').cap).toBe(baseMidrangeCap);
+    expect(ratingOf('midrange').value).toBe(baseMidrangeCap);
+    expect(builder().notice).toMatch(/returned to the budget/);
+    expect(builder().budget.spent).toBe(spentAtCap);
+    expect(builder().validation.valid).toBe(true);
+
+    // A body change moves the effective rating under the fixed story cap, so
+    // the same rebase clamps a bought strength point instead of leaving it over.
+    const strengthBefore = ratingOf('strength').value;
+    controller.setMeasurement({ id: 'weightLbs', value: 260 });
+    expect(ratingOf('strength').value).toBeLessThan(strengthBefore);
+    expect(builder().notice).toMatch(/returned to the budget/);
+    expect(builder().validation.valid).toBe(true);
+    controller.dispose();
+  } finally {
+    await db.delete();
+    db.close();
+  }
+}, 30_000);
+
 test('wraps a completed season into the next one, retires, and reloads the history', async () => {
   installTestEnvironment();
   const db = new HoopRushDatabase(testDatabaseName('hoop-legacy-season-wrap'));
@@ -961,6 +1166,86 @@ test('wraps a completed season into the next one, retires, and reloads the histo
     expect(continued.season.statusLabel).toContain('League');
     expect(continued.universe.career?.status).toBe('retired');
     reopened.dispose();
+  } finally {
+    await db.delete();
+    db.close();
+  }
+}, 600_000);
+
+test('commits a custom summer plan, reveals the saved camp after reload, and keeps legacy upgrades', async () => {
+  installTestEnvironment();
+  const db = new HoopRushDatabase(testDatabaseName('hoop-legacy-custom-summer'));
+  await db.open();
+  try {
+    const repository = createHoopLegacyUniverseRepository(db);
+    const first = createController(repository).controller;
+    await reachCareer(first, { firstName: 'Summer', lastName: 'Plan' });
+    for (let guard = 0; guard < 80; guard += 1) {
+      const season = requireCareer(first.view).season;
+      if (season.stage === 'complete') break;
+      if (season.decision !== null) {
+        first.selectApproach('scoring-load');
+        await first.simulateDecision();
+      } else {
+        await first.simulateCareer();
+      }
+    }
+    const complete = requireCareer(first.view);
+    expect(complete.season.stage).toBe('complete');
+    expect(complete.offseason?.status).toBe('active');
+    const plans = complete.offseason?.plans;
+    expect(plans).not.toBeNull();
+    expect(plans?.options.map((option) => option.planId)).toEqual([
+      'run-the-second-unit',
+      'earn-a-closing-spot',
+      'get-your-legs-back',
+      'custom',
+    ]);
+    expect(plans?.options.some((option) => option.recommended)).toBe(true);
+    expect(plans?.contextLabel).toContain('OVR');
+
+    // The manual banked upgrade remains available beside the named plans.
+    first.setDevelopmentFocus('shooting');
+    first.setUpgradeFocus('shooting');
+    first.setUpgradePoints(2);
+
+    first.setOffseasonPlan('custom');
+    expect(requireCareer(first.view).offseason?.plans?.selectedPlanId).toBe('custom');
+    expect(requireCareer(first.view).offseason?.canAdvance).toBe(false);
+    first.toggleCustomFocus('threePoint');
+    first.toggleCustomFocus('perimeterDefense');
+    expect(requireCareer(first.view).offseason?.plans?.customFocus).toEqual([
+      'threePoint',
+      'perimeterDefense',
+    ]);
+    expect(requireCareer(first.view).offseason?.canAdvance).toBe(true);
+
+    await first.advanceOffseason();
+    const nextSeason = requireCareer(first.view);
+    expect(nextSeason.season.stage).toBe('regular-season');
+    expect(nextSeason.offseason).toBeNull();
+    const camp = nextSeason.camp;
+    expect(camp).not.toBeNull();
+    expect(camp?.planLabel).toBe('Custom Plan');
+    expect(camp?.skills.map((skill) => skill.label)).toContain('Three-point');
+    expect(camp?.healthBefore.label).toBeTruthy();
+    expect(camp?.roleAfterLabel).toBeTruthy();
+    expect(camp?.pointsEarned).toBeGreaterThanOrEqual(0);
+    expect(camp?.pointsSpent).toBeGreaterThanOrEqual(0);
+
+    first.dismissCamp();
+    expect(requireCareer(first.view).camp).toBeNull();
+
+    const reopened = createController(repository).controller;
+    await reopened.load();
+    const reloaded = requireCareer(reopened.view);
+    expect(reloaded.camp?.planLabel).toBe('Custom Plan');
+    expect(reloaded.camp?.overallBefore).toBe(camp?.overallBefore);
+    expect(reloaded.camp?.overallAfter).toBe(camp?.overallAfter);
+    expect(reloaded.camp?.ratingChanges).toEqual(camp?.ratingChanges);
+    expect(reloaded.camp?.skills).toEqual(camp?.skills);
+    reopened.dispose();
+    first.dispose();
   } finally {
     await db.delete();
     db.close();
@@ -1234,6 +1519,7 @@ test('seeds the free Rise starting profile, prices edits from it, and stacks bre
 
     // A fresh Rise draft starts on the path's own profile with nothing spent.
     expect(builder().path?.selectedId).toBe('college');
+    expect(builder().story).toBeNull();
     expect(builder().budget.spent).toBe(0);
     expect(builder().budget.ratingCap).toBeNull();
     expect(builder().scouting.path?.breakers.total).toBe(3);
@@ -1321,24 +1607,19 @@ test('keeps a deliberate edit through a background change and never wastes a bre
     const spentAfterBuy = controller.builderView?.budget.spent ?? 0;
     expect(spentAfterBuy).toBeGreaterThan(0);
 
-    // Untouched rows should stay on the free profile through the change.
-    const freeRowBefore = ratingOf('passing').value;
-
-    // Switch to High School at a legal age. The six-point intent survives as an
-    // offset above the new free profile, and the spend re-prices from it.
+    // Switch to High School at a legal age. Only the deliberate three-point
+    // gain carries to the new profile; every untouched row lands on its new
+    // free starting rating with no charge.
     controller.setIdentity({ age: 18 });
     controller.setBackground('high-school');
     expect(controller.builderView?.path?.selectedId).toBe('high-school');
-
-    // The deliberate edit is preserved as an offset above the new free
-    // baseline, and touching nothing else keeps the rest of the sheet free.
     const highSchoolPath = controller.builderView?.scouting.path;
     expect(highSchoolPath?.label).toBe('High School');
-    const passingRow = ratingOf('passing');
-    expect(passingRow.value).not.toBe(freeRowBefore);
-    expect(passingRow.notice).toBeNull();
+    expect(ratingOf('passing').notice).toBeNull();
+    // The re-priced build costs far less than the pre-change total, because the
+    // untouched rows moved from bought points back to free ones.
+    expect(controller.builderView?.budget.spent).toBeLessThan(spentAfterBuy);
     expect(controller.builderView?.budget.spent).toBeGreaterThan(0);
-    expect(controller.builderView?.budget.spent).toBeLessThanOrEqual(spentAfterBuy);
 
     // A breaker on an attribute that already reaches the ceiling comes back so
     // the build never keeps a cap point that cannot be used.
@@ -1470,3 +1751,167 @@ test('labels a historical background by its period name from creation through th
     db.close();
   }
 }, 30_000);
+
+test('keeps an untouched Rise profile free across a body change', async () => {
+  installTestEnvironment();
+  const db = new HoopRushDatabase(testDatabaseName('hoop-legacy-rise-body'));
+  await db.open();
+  try {
+    const { controller } = createController(createHoopLegacyUniverseRepository(db));
+    await controller.load();
+    controller.selectEra('2020s');
+    await controller.continueFromSetup();
+
+    expect(controller.builderView?.budget.spent).toBe(0);
+    const height = controller.builderView?.body.measurements.find(
+      (entry) => entry.id === 'heightInches',
+    );
+    if (height?.input == null) throw new Error('Expected a height control');
+    controller.setIdentity({ firstName: 'Frame', lastName: 'Change' });
+
+    // The frame moves the effective ratings, but the starting profile moves
+    // with it, so an untouched build stays at zero spend.
+    controller.setMeasurement({ id: 'heightInches', value: height.input.value - 6 });
+    expect(controller.builderView?.budget.spent).toBe(0);
+    expect(controller.builderView?.validation.valid).toBe(true);
+    controller.dispose();
+  } finally {
+    await db.delete();
+    db.close();
+  }
+}, 30_000);
+
+test('orders Rise opportunities by agent priority and carries a chosen showcase into the draft', async () => {
+  installTestEnvironment();
+  const db = new HoopRushDatabase(testDatabaseName('hoop-legacy-rise-priority'));
+  await db.open();
+  try {
+    const repository = createHoopLegacyUniverseRepository(db);
+    const { controller } = createController(repository);
+    await controller.load();
+    controller.selectEra('2020s');
+    await controller.continueFromSetup();
+
+    const builder = () => {
+      const view = controller.builderView;
+      if (view === null) throw new Error('Expected the builder view');
+      return view;
+    };
+    controller.setIdentity({ firstName: 'Rise', lastName: 'Priority' });
+    controller.setBackground('college');
+    controller.setStage('future');
+
+    const early = builder().assessment;
+    if (early === null || early === undefined) throw new Error('Expected a pre-draft assessment');
+    expect(early.agentPriority?.selected).toBe('early-minutes');
+    expect(early.showcase?.skipped).toBe(true);
+    expect(early.showcase?.result?.valueLabel).toMatch(/\/ 100$/);
+
+    controller.setAgentPriority('contention');
+    const contention = builder().assessment;
+    if (contention === null || contention === undefined)
+      throw new Error('Expected a pre-draft assessment');
+    expect(contention.agentPriority?.selected).toBe('contention');
+    const earlyCloseLooks = (early.teamFits ?? [])
+      .filter((fit) => fit.closeLook)
+      .map((fit) => fit.franchiseId);
+    const contentionCloseLooks = (contention.teamFits ?? [])
+      .filter((fit) => fit.closeLook)
+      .map((fit) => fit.franchiseId);
+    expect(earlyCloseLooks).not.toEqual(contentionCloseLooks);
+    expect(contention.teamFits?.[0]?.priorityFit).toBeGreaterThanOrEqual(
+      contention.teamFits?.[1]?.priorityFit ?? 0,
+    );
+    expect((contention.teamFits ?? []).every((fit) => typeof fit.reason === 'string')).toBe(true);
+
+    const showcaseOptions = contention.showcase?.options ?? [];
+    const chosen = showcaseOptions.find((option) => option.id !== contention.showcase?.defaultId);
+    if (chosen === undefined) throw new Error('Expected a non-default showcase decision');
+    controller.setShowcaseChoice(chosen.id);
+    const chosenView = builder().assessment;
+    if (chosenView === null || chosenView === undefined)
+      throw new Error('Expected a pre-draft assessment');
+    expect(chosenView.showcase?.selectedId).toBe(chosen.id);
+    expect(chosenView.showcase?.skipped).toBe(false);
+    expect(chosenView.showcase?.result?.note).toBe(chosen.label);
+
+    await controller.startCareer();
+    expect(controller.view.phase).toBe('draft');
+    expect(controller.draftView?.scouting.agentPriority?.id).toBe('contention');
+    expect(controller.draftView?.scouting.showcase?.choiceLabel).toBe(chosen.label);
+    expect(controller.draftView?.scouting.showcase?.skipped).toBe(false);
+
+    const saved = await openHoopLegacyCareer({ universeId: UNIVERSE_ID }, { repository });
+    expect(saved?.draft?.preDraftReport?.agentPriority?.id).toBe('contention');
+    expect(saved?.draft?.preDraftReport?.showcase?.choiceId).toBe(chosen.id);
+    expect(saved?.draft?.scouting.preDraft?.showcase.choiceId).toBe(chosen.id);
+    controller.dispose();
+  } finally {
+    await db.delete();
+    db.close();
+  }
+}, 60_000);
+
+test('skips the Rise showcase to its position default and reloads the same draft evidence', async () => {
+  installTestEnvironment();
+  const db = new HoopRushDatabase(testDatabaseName('hoop-legacy-rise-showcase-skip'));
+  await db.open();
+  try {
+    const repository = createHoopLegacyUniverseRepository(db);
+    const first = createController(repository).controller;
+    await first.load();
+    first.selectEra('2020s');
+    await first.continueFromSetup();
+
+    const builder = () => {
+      const view = first.builderView;
+      if (view === null) throw new Error('Expected the builder view');
+      return view;
+    };
+    first.setIdentity({ firstName: 'Rise', lastName: 'Skip' });
+    first.setBackground('g-league');
+    first.setStage('future');
+    const assessment = builder().assessment;
+    const defaultId = assessment?.showcase?.defaultId;
+    if (defaultId === undefined) throw new Error('Expected a showcase default');
+    const alternative = assessment?.showcase?.options.find((option) => option.id !== defaultId);
+    if (alternative !== undefined) first.setShowcaseChoice(alternative.id);
+    first.skipShowcase();
+
+    const skipped = builder().assessment;
+    if (skipped === null || skipped === undefined)
+      throw new Error('Expected a pre-draft assessment');
+    expect(skipped.showcase?.skipped).toBe(true);
+    expect(skipped.showcase?.selectedId).toBeNull();
+    expect(skipped.showcase?.result?.note).toContain('Skipped');
+
+    await first.startCareer();
+    expect(first.view.phase).toBe('draft');
+    expect(first.draftView?.scouting.showcase?.skipped).toBe(true);
+    const saved = await openHoopLegacyCareer({ universeId: UNIVERSE_ID }, { repository });
+    expect(saved?.draft?.preDraftReport?.showcase).toMatchObject({
+      skipped: true,
+      choiceId: defaultId,
+    });
+    expect(saved?.draft?.preDraftReport?.choices.showcase).toEqual({ skipped: true });
+    first.dispose();
+
+    const reopened = createController(repository).controller;
+    await reopened.load();
+    // A drafted prospect reopens straight into the career; undrafted saves stay
+    // on draft night. Either way the saved pre-draft evidence must be unchanged.
+    expect(['draft', 'career']).toContain(reopened.view.phase);
+    const reopenedSaved = await openHoopLegacyCareer({ universeId: UNIVERSE_ID }, { repository });
+    expect(reopenedSaved?.draft?.scouting.preDraft?.showcase).toMatchObject({
+      skipped: true,
+      choiceId: defaultId,
+    });
+    expect(reopenedSaved?.draft?.scouting.preDraft?.showcase.evidence).toEqual(
+      saved?.draft?.scouting.preDraft?.showcase.evidence ?? [],
+    );
+    reopened.dispose();
+  } finally {
+    await db.delete();
+    db.close();
+  }
+}, 60_000);

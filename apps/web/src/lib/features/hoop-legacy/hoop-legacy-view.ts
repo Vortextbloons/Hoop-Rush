@@ -8,6 +8,8 @@ import type {
   HoopLegacyApproachChoice,
   HoopLegacyCareerContractChoice,
   HoopLegacyDevelopmentFocus,
+  HoopLegacyOffseasonPlanId,
+  HoopLegacyRiseRatingKeyFacts,
   HoopRushManifest,
   Id,
   PlayerId,
@@ -270,6 +272,90 @@ export interface HoopLegacyOffseasonContractView {
   readonly selected: HoopLegacyCareerContractChoice;
 }
 
+export interface HoopLegacyOffseasonPlanSkillView {
+  readonly rating: HoopLegacyRiseRatingKeyFacts;
+  readonly label: string;
+  readonly current: number;
+  readonly cap: number;
+  readonly headroom: number;
+}
+
+export interface HoopLegacyOffseasonPlanOptionView {
+  readonly planId: HoopLegacyOffseasonPlanId;
+  readonly label: string;
+  readonly summary: string;
+  readonly targetedSkills: readonly HoopLegacyOffseasonPlanSkillView[];
+  readonly roleRationale: string;
+  readonly tradeoff: string;
+  readonly recoveryDays: number;
+  readonly projectedGrowth: number;
+  readonly recommended: boolean;
+  readonly selected: boolean;
+}
+
+export interface HoopLegacyOffseasonCustomSkillView {
+  readonly rating: HoopLegacyRiseRatingKeyFacts;
+  readonly label: string;
+  readonly current: number | null;
+  readonly cap: number | null;
+  readonly headroom: number | null;
+  readonly selected: boolean;
+}
+
+export interface HoopLegacyOffseasonPlansView {
+  readonly seasonLabel: string;
+  readonly reviewLabel: string;
+  readonly reviewNote: string;
+  readonly contextLabel: string;
+  readonly health: HoopLegacyHealthView;
+  readonly bankedPoints: number;
+  readonly options: readonly HoopLegacyOffseasonPlanOptionView[];
+  readonly customSkills: readonly HoopLegacyOffseasonCustomSkillView[];
+  readonly selectedPlanId: HoopLegacyOffseasonPlanId | null;
+  readonly customFocus: readonly HoopLegacyRiseRatingKeyFacts[];
+  readonly customNote: string;
+  readonly confirmNote: string;
+}
+
+export interface HoopLegacyTrainingCampSkillView {
+  readonly label: string;
+  readonly before: number;
+  readonly after: number;
+  readonly cap: number;
+  readonly headroomBefore: number;
+  readonly improved: boolean;
+}
+
+export interface HoopLegacyTrainingCampChangeView {
+  readonly label: string;
+  readonly before: number;
+  readonly after: number;
+}
+
+export interface HoopLegacyTrainingCampView {
+  readonly seasonLabel: string;
+  readonly planLabel: string;
+  readonly headline: string;
+  readonly description: string;
+  readonly skills: readonly HoopLegacyTrainingCampSkillView[];
+  readonly ratingChanges: readonly HoopLegacyTrainingCampChangeView[];
+  readonly overallBefore: number;
+  readonly overallAfter: number;
+  readonly ageBefore: number;
+  readonly ageAfter: number;
+  readonly pointsEarned: number;
+  readonly pointsSpent: number;
+  readonly pointsRemaining: number;
+  readonly healthBefore: HoopLegacyHealthView;
+  readonly healthAfter: HoopLegacyHealthView;
+  readonly recoveryLabel: string;
+  readonly roleBeforeLabel: string;
+  readonly roleAfterLabel: string;
+  readonly depthLabel: string;
+  readonly rationale: string;
+  readonly tradeoff: string;
+}
+
 export interface HoopLegacyOffseasonView {
   readonly seasonLabel: string;
   readonly status: 'active' | 'free-agent' | 'retired';
@@ -278,6 +364,7 @@ export interface HoopLegacyOffseasonView {
   readonly headline: string;
   readonly description: string;
   readonly training: HoopLegacyOffseasonTrainingView | null;
+  readonly plans: HoopLegacyOffseasonPlansView | null;
   readonly contract: HoopLegacyOffseasonContractView | null;
   readonly canRetire: boolean;
   readonly retirementRequested: boolean;
@@ -398,11 +485,205 @@ export interface HoopLegacySeasonView {
   readonly leagueOnly?: boolean;
 }
 
+/** Destinations inside one saved career. Playoffs is shown once the league enters the postseason. */
+export type HoopLegacyCareerDestination = 'home' | 'player' | 'season' | 'playoffs';
+
+export interface HoopLegacyCareerNavItemView {
+  readonly id: HoopLegacyCareerDestination;
+  readonly label: string;
+  readonly note: string;
+}
+
+export const HOOP_LEGACY_CAREER_NAV_ITEMS: readonly HoopLegacyCareerNavItemView[] = [
+  { id: 'home', label: 'Home', note: 'Next game and actions' },
+  { id: 'player', label: 'Player', note: 'Ratings, caps, and growth' },
+  { id: 'season', label: 'Season', note: 'Calendar, standings, and results' },
+];
+
+export const HOOP_LEGACY_PLAYOFFS_NAV_ITEM: HoopLegacyCareerNavItemView = {
+  id: 'playoffs',
+  label: 'Playoffs',
+  note: 'Series, bracket, and next game',
+};
+
+export function hoopLegacyCareerNavItemsOf(
+  stage: HoopLegacySeasonView['stage'],
+): readonly HoopLegacyCareerNavItemView[] {
+  return stage === 'regular-season'
+    ? HOOP_LEGACY_CAREER_NAV_ITEMS
+    : [...HOOP_LEGACY_CAREER_NAV_ITEMS, HOOP_LEGACY_PLAYOFFS_NAV_ITEM];
+}
+
+export interface HoopLegacyPlayerRatingView {
+  readonly label: string;
+  readonly value: number;
+  /** Null when the save has no individual caps for this athlete. */
+  readonly cap: number | null;
+  readonly note: string | null;
+}
+
+export interface HoopLegacyPlayerRatingGroupView {
+  readonly id: string;
+  readonly label: string;
+  readonly ratings: readonly HoopLegacyPlayerRatingView[];
+}
+
+export interface HoopLegacyPlayerHistorySeasonView {
+  readonly seasonLabel: string;
+  readonly teamLabel: string;
+  readonly overall: number;
+  readonly gamesPlayed: string;
+  readonly pointsPerGame: string;
+}
+
+export interface HoopLegacyPlayerDestinationView {
+  readonly displayName: string;
+  readonly overall: number;
+  readonly potentialLabel: string | null;
+  readonly positionLabel: string;
+  readonly age: number;
+  readonly portrait: HoopLegacyPortraitView;
+  readonly team: HoopLegacyTeamView;
+  readonly bankedPoints: number | null;
+  readonly planLabel: string | null;
+  readonly planNote: string;
+  readonly buildNote: string | null;
+  readonly ratingGroups: readonly HoopLegacyPlayerRatingGroupView[];
+  readonly capsNote: string;
+  readonly history: readonly HoopLegacyPlayerHistorySeasonView[];
+  readonly historyNote: string;
+}
+
+export interface HoopLegacySeasonCalendarEntryView {
+  readonly id: string;
+  readonly label: string;
+  readonly fixture: HoopLegacyFixtureView;
+  readonly status: 'played' | 'next' | 'upcoming';
+  readonly dayLabel: string | null;
+}
+
+export interface HoopLegacySeasonResultView {
+  readonly id: string;
+  readonly label: string;
+  readonly fixture: HoopLegacyFixtureView;
+  readonly score: HoopLegacyScoreView;
+  readonly finalLabel: string;
+  readonly won: boolean | null;
+  readonly outcomeLabel: string;
+}
+
+export interface HoopLegacySeasonDestinationView {
+  readonly seasonLabel: string;
+  readonly calendar: readonly HoopLegacySeasonCalendarEntryView[];
+  readonly calendarNote: string;
+  readonly standings: HoopLegacyStandingsView;
+  readonly standingsNote: string;
+  readonly results: readonly HoopLegacySeasonResultView[];
+  readonly resultsNote: string;
+  readonly statLine: HoopLegacySeasonStatLineView | null;
+}
+
+/** One Game 1–7 slot in a saved series. Empty slots are labelled, never scored. */
+export interface HoopLegacyPlayoffSeriesGameView {
+  readonly id: string;
+  readonly label: string;
+  readonly home: HoopLegacyTeamView;
+  readonly away: HoopLegacyTeamView;
+  readonly homePoints: number;
+  readonly awayPoints: number;
+  readonly overtimePeriods: number;
+  readonly finalLabel: string;
+  /** Win/loss for the controlled team; null when neither side is theirs. */
+  readonly won: boolean | null;
+  readonly status: 'played' | 'next' | 'if-needed' | 'upcoming';
+}
+
+export interface HoopLegacyPlayoffMatchupView {
+  readonly round: number;
+  readonly roundLabel: string;
+  readonly seriesSlot: number;
+  readonly home: HoopLegacyTeamView;
+  readonly away: HoopLegacyTeamView;
+  readonly homeWins: number;
+  readonly awayWins: number;
+  readonly seriesScoreLabel: string;
+  readonly nextGameLabel: string;
+  readonly nextGameOrdinal: number | null;
+  readonly games: readonly HoopLegacyPlayoffSeriesGameView[];
+  readonly note: string;
+}
+
+export interface HoopLegacyPlayoffBracketSeriesView {
+  readonly id: string;
+  readonly label: string;
+  readonly high: HoopLegacyTeamView;
+  readonly low: HoopLegacyTeamView;
+  readonly highWins: number;
+  readonly lowWins: number;
+  readonly scoreLabel: string;
+  readonly status: 'active' | 'complete';
+  readonly isUserSeries: boolean;
+}
+
+export interface HoopLegacyPlayoffBracketRoundView {
+  readonly label: string;
+  readonly series: readonly HoopLegacyPlayoffBracketSeriesView[];
+}
+
+export type HoopLegacyPlayoffOutcomeTone =
+  'live' | 'advanced' | 'eliminated' | 'missed' | 'champion' | 'unavailable';
+
+export interface HoopLegacyPlayoffDestinationView {
+  readonly seasonLabel: string;
+  readonly headline: string;
+  readonly description: string;
+  readonly outcomeTone: HoopLegacyPlayoffOutcomeTone;
+  readonly outcomeLabel: string;
+  readonly outcomeDetail: string;
+  readonly matchup: HoopLegacyPlayoffMatchupView | null;
+  readonly playerName: string | null;
+  readonly playerRoleLabel: string | null;
+  readonly playerLine: HoopLegacySplitStatsView | null;
+  readonly playerLineNote: string;
+  readonly bracket: readonly HoopLegacyPlayoffBracketRoundView[];
+  readonly bracketNote: string;
+  readonly decision: HoopLegacyDecisionView | null;
+  readonly canSimulate: boolean;
+  readonly canNextGame: boolean;
+  readonly canOpenRecap: boolean;
+  readonly busy: boolean;
+  readonly busyLabel: string;
+  readonly error: HoopLegacySetupErrorView | null;
+}
+
+/** The bounded saved-box projection read when the Season destination opens. */
+export interface HoopLegacySeasonResultFacts {
+  readonly fixtureId: string;
+  readonly scheduleOrder: number;
+  readonly seasonKey: string;
+  readonly dayOffset: number;
+  readonly homeFranchiseId: string;
+  readonly awayFranchiseId: string;
+  readonly winnerFranchiseId: string;
+  readonly homePoints: number;
+  readonly awayPoints: number;
+  readonly overtimePeriods: number;
+  readonly outcome: 'played' | 'forfeit';
+}
+
 export interface HoopLegacyCareerState {
   readonly phase: 'career';
   readonly universe: HoopLegacyUniverseView;
   readonly season: HoopLegacySeasonView;
+  /** Defaults to Home so existing callers keep the shipped route behaviour. */
+  readonly destination?: HoopLegacyCareerDestination;
+  readonly playerDestination?: HoopLegacyPlayerDestinationView | null;
+  readonly seasonDestination?: HoopLegacySeasonDestinationView | null;
+  readonly playoffDestination?: HoopLegacyPlayoffDestinationView | null;
+  readonly onSelectDestination?: (destination: HoopLegacyCareerDestination) => void;
   readonly offseason?: HoopLegacyOffseasonView | null;
+  /** The most recent committed summer camp, shown after the new season opens. */
+  readonly camp?: HoopLegacyTrainingCampView | null;
   /** Present while the controlled athlete must accept a veteran offer. */
   readonly freeAgency?: HoopLegacyFreeAgencyView | null;
   readonly history?: HoopLegacyCareerHistoryView | null;
@@ -437,11 +718,14 @@ export interface HoopLegacyCareerViewProps extends HoopLegacyCareerScreenState {
   readonly onReloadUniverse: HoopLegacyViewAction;
   readonly onRetry: HoopLegacyViewAction;
   readonly onAdvanceOffseason?: HoopLegacyViewAction;
+  readonly onSelectPlan?: (planId: HoopLegacyOffseasonPlanId | null) => void;
+  readonly onToggleCustomFocus?: (rating: HoopLegacyRiseRatingKeyFacts) => void;
   readonly onSelectDevelopmentFocus?: (focus: HoopLegacyDevelopmentFocus | null) => void;
   readonly onSelectUpgradeFocus?: (focus: HoopLegacyDevelopmentFocus | null) => void;
   readonly onChangeUpgradePoints?: (points: number) => void;
   readonly onSelectContractChoice?: (choice: HoopLegacyCareerContractChoice) => void;
   readonly onToggleRetirement?: (retire: boolean) => void;
+  readonly onDismissCamp?: HoopLegacyViewAction;
   readonly onSelectFreeAgentOffer?: (offerId: string) => void;
   readonly onSignFreeAgent?: HoopLegacyViewAction;
   readonly onSelectHistorySeason?: (seasonKey: string | null) => void;

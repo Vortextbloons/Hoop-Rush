@@ -31,6 +31,16 @@ export interface HoopLegacyDevelopmentInput {
   readonly controlledPlayer?: boolean;
   readonly bankedDevelopmentPoints?: number;
   readonly developmentPlan?: HoopLegacyDevelopmentPlan | null;
+  /**
+   * V1.5 offseason plan effect. When present it owns the focused skills and
+   * adds deliberate summer skill blocks on top of natural growth. Omitted keeps
+   * the legacy development plan behavior.
+   */
+  readonly offseasonPlan?: {
+    readonly focusSkills: readonly HoopLegacyRatingKey[];
+    readonly trainingSessions: number;
+    readonly growthMultiplier: number;
+  } | null;
   readonly manualUpgrade?: {
     readonly focus: HoopLegacyDevelopmentFocus;
     /** Development-point budget to spend this offseason. */
@@ -196,10 +206,14 @@ function growthEventCount(
   age: number,
   profile: DevelopmentProfile,
   rng: ReturnType<typeof createRng>,
+  multiplier: number,
 ): number {
   const ageFactor = age <= 21 ? 1.25 : age <= 24 ? 0.55 : age <= 28 ? 0.15 : 0;
-  const expectedEvents =
-    ageFactor * profile.opportunity + profile.performance * profile.opportunity * 0.8;
+  const expectedEvents = Math.max(
+    0,
+    (ageFactor * profile.opportunity + profile.performance * profile.opportunity * 0.8) *
+      multiplier,
+  );
   const wholeEvents = Math.floor(expectedEvents);
   const fractionalEvent = rng.chance(expectedEvents - wholeEvents) ? 1 : 0;
   return Math.min(2, wholeEvents + fractionalEvent);
@@ -273,13 +287,13 @@ function applyNaturalGrowth(
   potential: number,
   archetype: Archetype,
   profile: DevelopmentProfile,
-  plan: HoopLegacyDevelopmentPlan | null | undefined,
+  planned: readonly HoopLegacyRatingKey[],
   rng: ReturnType<typeof createRng>,
   caps: Readonly<Partial<Record<HoopLegacyRatingKey, number>>> | undefined,
+  growthMultiplier: number,
 ): SimulationRatings {
   let next = ratings;
-  const planned = plan === null || plan === undefined ? [] : focusRatings(plan.focus);
-  const events = growthEventCount(age, profile, rng);
+  const events = growthEventCount(age, profile, rng, growthMultiplier);
   for (let i = 0; i < events; i += 1) {
     const rating = chooseRating(
       next,
@@ -334,6 +348,36 @@ function applyAging(
       'threePoint',
     ] as const);
     next = { ...next, [agingSkill]: Math.max(0, next[agingSkill] - 1) };
+  }
+  return next;
+}
+
+/**
+ * Deliberate summer skill blocks. Unlike ordinary growth, these are limited to
+ * the plan's targets so two plans on the same saved context diverge.
+ */
+function applyPlanTraining(
+  ratings: SimulationRatings,
+  player: SimulationPlayer,
+  potential: number,
+  archetype: Archetype,
+  profile: DevelopmentProfile,
+  plan: { readonly focusSkills: readonly HoopLegacyRatingKey[]; readonly trainingSessions: number },
+  rng: ReturnType<typeof createRng>,
+  caps: Readonly<Partial<Record<HoopLegacyRatingKey, number>>> | undefined,
+): SimulationRatings {
+  let next = ratings;
+  const sessions = Math.max(0, Math.min(4, Math.floor(plan.trainingSessions)));
+  for (let i = 0; i < sessions; i += 1) {
+    const candidates = plan.focusSkills.filter((rating) =>
+      canImprove(next, rating, player.positions, potential, caps),
+    );
+    if (candidates.length === 0) break;
+    const rating = rng.weightedPick(
+      candidates,
+      candidates.map((candidate) => focusWeight(candidate, archetype, profile, plan.focusSkills)),
+    );
+    next = incrementRating(next, rating, caps);
   }
   return next;
 }
@@ -402,6 +446,15 @@ export function developHoopLegacyPlayer(
     input.developmentCaps,
   );
   const rng = createRng(input.seed);
+  const controlled = input.controlledPlayer === true;
+  const planFocus = controlled ? input.offseasonPlan?.focusSkills : undefined;
+  const naturalFocus =
+    planFocus !== undefined
+      ? planFocus
+      : controlled && input.developmentPlan != null
+        ? focusRatings(input.developmentPlan.focus)
+        : [];
+  const growthMultiplier = controlled ? (input.offseasonPlan?.growthMultiplier ?? 1) : 1;
   let ratings = applyNaturalGrowth(
     input.player.ratings,
     input.player,
@@ -409,13 +462,25 @@ export function developHoopLegacyPlayer(
     potential,
     archetype,
     profile,
-    input.controlledPlayer === true ? input.developmentPlan : null,
+    naturalFocus,
     rng,
     input.developmentCaps,
+    growthMultiplier,
   );
   ratings = applyAging(ratings, age, rng);
+  if (controlled && input.offseasonPlan != null) {
+    ratings = applyPlanTraining(
+      ratings,
+      input.player,
+      potential,
+      archetype,
+      profile,
+      input.offseasonPlan,
+      rng,
+      input.developmentCaps,
+    );
+  }
 
-  const controlled = input.controlledPlayer === true;
   const pointsEarned = controlled ? earnedPoints(profile, input.seasonStats.gamesPlayed) : 0;
   const banked = controlled ? nonNegativeInteger(input.bankedDevelopmentPoints) + pointsEarned : 0;
   const requestedSpend = controlled ? nonNegativeInteger(input.manualUpgrade?.points) : 0;

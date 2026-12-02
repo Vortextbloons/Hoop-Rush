@@ -18,6 +18,8 @@ import type {
   HoopLegacyPlayoffPregameChoiceCommitInput,
   HoopLegacyPregameChoiceCommitInput,
   HoopLegacyPregameChoiceReceipt,
+  HoopLegacyRotationAuditionCommitInput,
+  HoopLegacyRotationAuditionReceipt,
   HoopLegacySeasonBatchCommitInput,
   HoopLegacySeasonBatchReceipt,
   HoopLegacySeasonCheckpoint,
@@ -65,11 +67,12 @@ export interface HoopLegacyFixtureCommitResult {
 
 /** A committed career command, used to replay the original request safely. */
 export interface HoopLegacyCareerCommandLookup {
-  readonly kind: 'start-career' | 'undrafted-signing' | 'free-agent-signing';
+  readonly kind: 'start-career' | 'undrafted-signing' | 'free-agent-signing' | 'rotation-audition';
   readonly command:
     | HoopLegacyStartCareerCommand
     | HoopLegacyUndraftedSigningCommand
-    | HoopLegacyFreeAgentSigningCommand;
+    | HoopLegacyFreeAgentSigningCommand
+    | HoopLegacyRotationAuditionCommitInput['command'];
   readonly receipt: HoopLegacyCareerCommandReceipt;
 }
 
@@ -147,6 +150,11 @@ export interface HoopLegacyPlayoffPregameChoiceCommitResult {
   readonly receipt: HoopLegacyPregameChoiceReceipt;
 }
 
+export interface HoopLegacyRotationAuditionCommitResult {
+  readonly status: 'committed' | 'replayed';
+  readonly receipt: HoopLegacyRotationAuditionReceipt;
+}
+
 /** One universe snapshot with the committed player facts that snapshot scopes. */
 export interface HoopLegacyPlayerSeasonFactsRead {
   readonly universe: HoopLegacyUniverse;
@@ -170,6 +178,10 @@ export interface HoopLegacySeasonRepositoryPort extends HoopLegacyCareerReposito
   commitPlayoffBatch(
     input: HoopLegacyPlayoffBatchCommitInput,
   ): Promise<HoopLegacyPlayoffBatchCommitResult>;
+  /** Stores a rotation audition command and its career change atomically. */
+  commitRotationAudition(
+    input: HoopLegacyRotationAuditionCommitInput,
+  ): Promise<HoopLegacyRotationAuditionCommitResult>;
   listGameFacts(
     universeId: string,
     offset?: number,

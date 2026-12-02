@@ -21,7 +21,8 @@ export interface HoopLegacyControlledPlayerState {
   readonly isRostered: boolean;
 }
 
-function playerStateOf(
+/** The live roster row for one player, when the save uses the canonical league. */
+export function hoopLegacyPlayerStateOf(
   universe: HoopLegacyUniverse,
   playerId: string,
 ): HoopLegacyPlayerState | null {
@@ -53,7 +54,7 @@ export function hoopLegacyControlledPlayerStateOf(
   const prospect = draft?.prospects.find(
     (candidate) => candidate.prospectId === career.controlledPlayerId,
   );
-  const state = playerStateOf(universe, career.controlledPlayerId);
+  const state = hoopLegacyPlayerStateOf(universe, career.controlledPlayerId);
   const seasonNumber = universe.seasonNumber ?? 1;
   const displayName =
     state?.player.displayName ??

@@ -3,6 +3,8 @@ import {
   HOOP_LEGACY_OFFSEASON_COMMAND_SCHEMA_VERSION,
   HOOP_LEGACY_OFFSEASON_RULES_VERSION,
   HOOP_LEGACY_SEASON_FIXTURE_COUNT,
+  HOOP_LEGACY_OFFSEASON_PLAN_CATALOG_VERSION,
+  canPlay,
   canonicalJson,
   hoopLegacyOffseasonCommandSchema,
   hoopLegacyOffseasonCommitInputSchema,
@@ -11,11 +13,14 @@ import {
   idSchema,
   seasonDigestHex,
   seasonKeySchema,
+  type FullCourtAvailabilityEntry,
+  type FullCourtTeamHealth,
   type HoopLegacyCareer,
   type HoopLegacyCareerRole,
   type HoopLegacyGameFacts,
   type HoopLegacyLeagueAddition,
   type HoopLegacyOffseasonCommand,
+  type HoopLegacyOffseasonPlanId,
   type HoopLegacyOffseasonReceipt,
   type HoopLegacyPlayerEdition,
   type HoopLegacyPlayerState,
@@ -25,25 +30,37 @@ import {
   type HoopLegacySeasonCheckpoint,
   type HoopLegacySeasonEdition,
   type HoopLegacySeasonSummary,
+  type HoopLegacyTeamHealthMap,
   type HoopLegacyTeamState,
+  type HoopLegacyTrainingCampOutcome,
+  type HoopLegacyTrainingCampSkill,
   type HoopLegacyUniverse,
+  type SimulationPlayer,
 } from '@hoop-rush/data-contracts';
 import {
   assertHoopLegacyGameFactsAccounted,
   carryHoopLegacyTeamHealth,
   emptyHoopLegacyPlayerTotals,
+  hoopLegacyOverallOf,
   hoopLegacyPersonId,
   hoopLegacySeasonDayBase,
   nextHoopLegacySeasonKey,
+  projectHoopLegacyOffseasonPlans,
+  recoverHoopLegacyTeamHealth,
+  resolveHoopLegacyOffseasonPlan,
   runHoopLegacyOffseason,
   type HoopLegacyOffseasonCareer,
+  type HoopLegacyOffseasonPlanContext,
+  type HoopLegacyOffseasonPlanProjection,
   type HoopLegacyOffseasonResult,
+  type HoopLegacyOffseasonTrainingCampFacts,
   type HoopLegacyRosterPlayer,
   type HoopLegacyRosterTeam,
 } from '@hoop-rush/engine';
 import { z } from 'zod';
 import { hoopLegacyPinnedPlayerVersionId, toHoopLegacySimulationPlayer } from './game.ts';
 import { hoopLegacyInitialSeasonCheckpoint } from './season-game.ts';
+import { buildHoopLegacySeasonStatLine } from './season-summary.ts';
 import { hoopLegacyUniverseFixtures } from './universe.ts';
 import type { HoopLegacySeasonDependencies } from './ports.ts';
 
@@ -66,6 +83,31 @@ export interface HoopLegacyOffseasonSnapshot {
   readonly edition: HoopLegacySeasonEdition | null;
   readonly career: HoopLegacyCareer | null;
   readonly summary: HoopLegacySeasonSummary | null;
+  /** The completed season's saved plan reveal, when one was recorded. */
+  readonly trainingCamp: HoopLegacyTrainingCampOutcome | null;
+}
+
+export interface HoopLegacyOffseasonPlanOption {
+  readonly planId: HoopLegacyOffseasonPlanId;
+  readonly label: string;
+  readonly summary: string;
+  readonly targetedSkills: HoopLegacyOffseasonPlanProjection['targetedSkills'];
+  readonly roleRationale: string;
+  readonly tradeoff: string;
+  readonly recoveryDays: number;
+  readonly projectedGrowth: number;
+  readonly recommended: boolean;
+}
+
+export interface HoopLegacyOffseasonPlansSnapshot {
+  readonly universeId: string;
+  readonly seasonKey: string;
+  readonly playerId: string;
+  readonly age: number;
+  readonly role: HoopLegacyCareerRole | null;
+  readonly health: FullCourtAvailabilityEntry;
+  readonly bankedDevelopmentPoints: number;
+  readonly options: readonly HoopLegacyOffseasonPlanOption[];
 }
 
 export type HoopLegacyOffseasonOutcome =
@@ -371,6 +413,7 @@ function careerInputOf(
     personId: career.controlledPersonId,
     voluntaryRetirement: command.career.voluntaryRetirement,
     developmentPlan: command.career.developmentPlan,
+    offseasonPlan: command.career.plan ?? null,
     manualUpgrade: command.career.manualUpgrade,
     contractChoice: command.career.contractChoice,
   };
@@ -492,6 +535,7 @@ function editionOf(input: {
   readonly summary: HoopLegacySeasonSummary;
   readonly result: HoopLegacyOffseasonResult;
   readonly committedAtIso: string;
+  readonly trainingCamp: HoopLegacyTrainingCampOutcome | null;
 }): HoopLegacySeasonEdition {
   const parsed = {
     schemaVersion: 1,
@@ -528,6 +572,7 @@ function editionOf(input: {
       contract: retirement.contract,
     })),
     freeAgentIds: input.result.freeAgents.map((player) => player.player.playerId),
+    ...(input.trainingCamp === null ? {} : { trainingCamp: input.trainingCamp }),
   };
   return hoopLegacySeasonEditionSchema.parse(parsed);
 }
@@ -556,11 +601,121 @@ async function allSeasonFacts(
   return facts;
 }
 
+type HealthRows = Readonly<Record<string, FullCourtTeamHealth>>;
+
+function healthMapOf(health: HoopLegacyTeamHealthMap | undefined): HealthRows | undefined {
+  return health;
+}
+
+function availableFromDayOf(
+  health: HealthRows | undefined,
+  franchiseId: string | null,
+  playerId: string,
+): number | null {
+  if (franchiseId === null) return null;
+  const row = health?.[franchiseId];
+  if (row === undefined) return null;
+  const entry = Object.entries(row.players).find(([id]) => id === playerId);
+  return entry?.[1].availableFromDay ?? null;
+}
+
+function availabilityFromHealth(input: {
+  readonly health: HealthRows | undefined;
+  readonly franchiseId: string | null;
+  readonly playerId: string;
+  readonly day: number;
+}): FullCourtAvailabilityEntry {
+  if (input.franchiseId === null) {
+    return { playerId: input.playerId, available: true };
+  }
+  const availableFromDay = availableFromDayOf(input.health, input.franchiseId, input.playerId);
+  if (availableFromDay !== null && availableFromDay > input.day) {
+    return { playerId: input.playerId, available: false, reason: 'injury' };
+  }
+  return { playerId: input.playerId, available: true };
+}
+
+function depthContextOf(input: {
+  readonly teams: readonly HoopLegacyRosterTeam[];
+  readonly franchiseId: string | null;
+  readonly player: SimulationPlayer;
+}): {
+  readonly depthRank: number | null;
+  readonly playersAheadAtPosition: number;
+} {
+  if (input.franchiseId === null) return { depthRank: null, playersAheadAtPosition: 0 };
+  const team = input.teams.find((candidate) => candidate.franchiseId === input.franchiseId);
+  if (team === undefined) return { depthRank: null, playersAheadAtPosition: 0 };
+  const primary = input.player.positions[0] ?? 'SF';
+  const overall = hoopLegacyOverallOf(input.player.ratings, input.player.positions);
+  const playersAheadAtPosition = team.roster.filter(
+    (candidate) =>
+      candidate.player.playerId !== input.player.playerId &&
+      canPlay(candidate.player.positions, primary) &&
+      hoopLegacyOverallOf(candidate.player.ratings, candidate.player.positions) > overall,
+  ).length;
+  return { depthRank: playersAheadAtPosition + 1, playersAheadAtPosition };
+}
+
+function trainingCampOutcomeOf(input: {
+  readonly facts: HoopLegacyOffseasonTrainingCampFacts;
+  readonly definition: ReturnType<typeof resolveHoopLegacyOffseasonPlan>['definition'];
+  readonly playerBefore: HoopLegacyRosterPlayer;
+  readonly healthBefore: FullCourtAvailabilityEntry;
+  readonly healthAfter: FullCourtAvailabilityEntry;
+  readonly recoveryDays: number;
+  readonly roleBefore: HoopLegacyCareerRole | null;
+  readonly roleAfter: HoopLegacyCareerRole | null;
+  readonly team: ReturnType<typeof depthContextOf> & { readonly franchiseId: string | null };
+}): HoopLegacyTrainingCampOutcome {
+  const changes = new Map(input.facts.ratingChanges.map((change) => [change.rating, change]));
+  const targetedSkills: HoopLegacyTrainingCampSkill[] = input.facts.targetedSkills.map((rating) => {
+    const before = input.playerBefore.player.ratings[rating];
+    const cap = input.playerBefore.developmentCaps?.[rating] ?? 100;
+    return {
+      rating,
+      before,
+      after: changes.get(rating)?.after ?? before,
+      cap,
+      headroomBefore: Math.max(0, cap - before),
+    };
+  });
+  return {
+    catalogVersion: HOOP_LEGACY_OFFSEASON_PLAN_CATALOG_VERSION,
+    plan: input.facts.plan,
+    targetedSkills,
+    ratingChanges: input.facts.ratingChanges.map((change) => ({ ...change })),
+    overallBefore: input.facts.overallBefore,
+    overallAfter: input.facts.overallAfter,
+    ageBefore: input.facts.ageBefore,
+    ageAfter: input.facts.ageAfter,
+    development: {
+      pointsEarned: input.facts.developmentPointsEarned,
+      pointsSpent: input.facts.developmentPointsSpent,
+      pointsRemaining: input.facts.developmentPointsRemaining,
+    },
+    healthBefore: input.healthBefore,
+    healthAfter: input.healthAfter,
+    recoveryDays: input.recoveryDays,
+    roleBefore: input.roleBefore,
+    roleAfter: input.roleAfter,
+    team: {
+      franchiseId:
+        input.team.franchiseId === null ? null : franchiseIdSchema.parse(input.team.franchiseId),
+      depthRank: input.team.depthRank,
+      playersAheadAtPosition: input.team.playersAheadAtPosition,
+    },
+    rationale: input.definition.roleRationale,
+    tradeoff: input.definition.tradeoff,
+  };
+}
+
 function snapshotOf(input: {
   readonly universe: HoopLegacyUniverse;
   readonly checkpoint: HoopLegacySeasonCheckpoint;
   readonly edition: HoopLegacySeasonEdition | null;
   readonly summary: HoopLegacySeasonSummary | null;
+  readonly trainingCamp: HoopLegacyTrainingCampOutcome | null;
 }): HoopLegacyOffseasonSnapshot {
   return {
     universe: input.universe,
@@ -570,12 +725,14 @@ function snapshotOf(input: {
     edition: input.edition,
     career: input.universe.career ?? null,
     summary: input.summary,
+    trainingCamp: input.trainingCamp,
   };
 }
 
 async function reloadSnapshot(
   universeId: string,
   dependencies: HoopLegacySeasonDependencies,
+  completedSeasonKey?: string,
 ): Promise<HoopLegacyOffseasonSnapshot> {
   const universe = await dependencies.repository.open(universeId);
   if (universe === null) {
@@ -586,7 +743,17 @@ async function reloadSnapshot(
     throw new Error(`hoop legacy: universe ${universeId} lost its season checkpoint`);
   }
   const edition = await dependencies.repository.getSeasonEdition(universeId, universe.seasonKey);
-  return snapshotOf({ universe, checkpoint, edition, summary: null });
+  const completedEdition =
+    completedSeasonKey === undefined
+      ? null
+      : await dependencies.repository.getSeasonEdition(universeId, completedSeasonKey);
+  return snapshotOf({
+    universe,
+    checkpoint,
+    edition,
+    summary: null,
+    trainingCamp: completedEdition?.trainingCamp ?? null,
+  });
 }
 
 /**
@@ -613,7 +780,7 @@ export async function advanceHoopLegacyOffseason(
     return {
       kind: 'replayed',
       receipt: stored.receipt,
-      ...(await reloadSnapshot(command.universeId, dependencies)),
+      ...(await reloadSnapshot(command.universeId, dependencies, command.expectedSeasonKey)),
     };
   }
 
@@ -637,6 +804,7 @@ export async function advanceHoopLegacyOffseason(
   if (checkpoint === null || checkpoint.stage !== 'complete') {
     throw seasonConflict('hoop legacy: the season must be complete before the offseason');
   }
+  const checkpointHealth = healthMapOf(checkpoint.health);
   const summary = await dependencies.repository.getSeasonSummary(
     command.universeId,
     universe.seasonKey,
@@ -688,6 +856,42 @@ export async function advanceHoopLegacyOffseason(
 
   const engineTeams = engineTeamsOf({ universe, teams, totals });
   const nextSeasonKey = nextHoopLegacySeasonKey(universe.seasonKey);
+  const planEffect =
+    command.career?.plan == null ? null : resolveHoopLegacyOffseasonPlan(command.career.plan);
+  const controlledInputTeam =
+    career === null
+      ? undefined
+      : engineTeams.find((team) =>
+          team.roster.some((player) => player.player.playerId === career.controlledPlayerId),
+        );
+  const controlledInputPlayer =
+    career === null
+      ? undefined
+      : controlledInputTeam?.roster.find(
+          (player) => player.player.playerId === career.controlledPlayerId,
+        );
+  const controlledFranchiseId = controlledInputTeam?.franchiseId ?? null;
+  const healthBeforeDay =
+    controlledFranchiseId === null
+      ? 0
+      : (checkpointHealth?.[controlledFranchiseId]?.throughDay ?? 0);
+  const healthBefore =
+    career === null
+      ? null
+      : availabilityFromHealth({
+          health: checkpointHealth,
+          franchiseId: controlledFranchiseId,
+          playerId: career.controlledPlayerId,
+          day: healthBeforeDay,
+        });
+  const recoveredHealth =
+    career !== null && planEffect !== null && planEffect.recoveryDays > 0
+      ? recoverHoopLegacyTeamHealth({
+          previous: checkpointHealth ?? {},
+          playerId: career.controlledPlayerId,
+          recoveryDays: planEffect.recoveryDays,
+        })
+      : (checkpointHealth ?? {});
   const result = runHoopLegacyOffseason({
     seed: universe.seed,
     seasonKey: universe.seasonKey,
@@ -730,27 +934,47 @@ export async function advanceHoopLegacyOffseason(
     throw new Error('hoop legacy: the free-agent athlete is missing from the market');
   }
 
+  const seasonNumber = universe.seasonNumber ?? 1;
+  const nextSeasonNumber = seasonNumber + 1;
+  const nextDayBase = hoopLegacySeasonDayBase(nextSeasonNumber);
+  const carriedHealth = carryHoopLegacyTeamHealth({
+    previous: recoveredHealth,
+    teams: result.teams.map((team) => ({
+      franchiseId: team.franchiseId,
+      playerIds: team.roster.map((player) => player.player.playerId),
+    })),
+    nextDayOffset: nextDayBase,
+  });
+  const healthAfter =
+    career === null
+      ? null
+      : availabilityFromHealth({
+          health: carriedHealth,
+          franchiseId: controlledFranchiseId,
+          playerId: career.controlledPlayerId,
+          day: nextDayBase,
+        });
   const nextTeams: HoopLegacyTeamState[] = result.teams.map((team) => ({
     franchiseId: franchiseIdSchema.parse(team.franchiseId),
-    roster: team.roster.map((player) =>
-      playerStateOf({ player, plan: command.career?.developmentPlan ?? null }),
-    ),
+    roster: team.roster.map((player) => {
+      const state = playerStateOf({ player, plan: command.career?.developmentPlan ?? null });
+      if (career !== null && player.player.playerId === career.controlledPlayerId) {
+        return { ...state, availability: healthAfter ?? state.availability };
+      }
+      return state;
+    }),
   }));
   const nextLeague = {
     version: 2 as const,
     teams: nextTeams,
-    freeAgents: result.freeAgents.map((player) => playerStateOf({ player, plan: null })),
+    freeAgents: result.freeAgents.map((player) => {
+      const state = playerStateOf({ player, plan: null });
+      if (career !== null && player.player.playerId === career.controlledPlayerId) {
+        return { ...state, availability: healthAfter ?? state.availability };
+      }
+      return state;
+    }),
   };
-  const seasonNumber = universe.seasonNumber ?? 1;
-  const nextSeasonNumber = seasonNumber + 1;
-  const carriedHealth = carryHoopLegacyTeamHealth({
-    previous: checkpoint.health ?? {},
-    teams: nextTeams.map((team) => ({
-      franchiseId: team.franchiseId,
-      playerIds: team.roster.map((player) => player.player.playerId),
-    })),
-    nextDayOffset: hoopLegacySeasonDayBase(nextSeasonNumber),
-  });
   const nextUniverse: HoopLegacyUniverse = {
     ...universe,
     revision: universe.revision + 1,
@@ -770,12 +994,62 @@ export async function advanceHoopLegacyOffseason(
     command.committedAtIso,
     carriedHealth,
   );
+  const campFacts = result.career?.trainingCamp ?? null;
+  const controlledResultPlayer =
+    career === null
+      ? undefined
+      : (result.teams
+          .flatMap((team) => team.roster)
+          .find((player) => player.player.playerId === career.controlledPlayerId) ??
+        result.freeAgents.find((player) => player.player.playerId === career.controlledPlayerId));
+  const outcomeFranchiseId =
+    nextCareer?.placement?.franchiseId ?? result.career?.franchiseId ?? null;
+  const depthContext =
+    nextCareer?.status === 'active' && controlledResultPlayer !== undefined
+      ? depthContextOf({
+          teams: result.teams,
+          franchiseId: outcomeFranchiseId,
+          player: controlledResultPlayer.player,
+        })
+      : { depthRank: null, playersAheadAtPosition: 0 };
+  const beforeReturn =
+    career === null
+      ? null
+      : availableFromDayOf(checkpointHealth, controlledFranchiseId, career.controlledPlayerId);
+  const afterReturn =
+    career === null
+      ? null
+      : availableFromDayOf(carriedHealth, controlledFranchiseId, career.controlledPlayerId);
+  const recoveryDays =
+    beforeReturn !== null && beforeReturn > nextDayBase
+      ? Math.max(0, beforeReturn - (afterReturn ?? nextDayBase))
+      : 0;
+  const trainingCamp =
+    campFacts === null ||
+    planEffect === null ||
+    career === null ||
+    controlledInputPlayer === undefined ||
+    healthBefore === null ||
+    healthAfter === null
+      ? null
+      : trainingCampOutcomeOf({
+          facts: campFacts,
+          definition: planEffect.definition,
+          playerBefore: controlledInputPlayer,
+          healthBefore,
+          healthAfter,
+          recoveryDays,
+          roleBefore: career.role,
+          roleAfter: nextCareer?.role ?? null,
+          team: { franchiseId: outcomeFranchiseId, ...depthContext },
+        });
   const edition = editionOf({
     universe,
     seasonNumber,
     summary,
     result,
     committedAtIso: command.committedAtIso,
+    trainingCamp,
   });
   const commit = hoopLegacyOffseasonCommitInputSchema.parse({
     command,
@@ -788,7 +1062,7 @@ export async function advanceHoopLegacyOffseason(
     return {
       kind: commitResult.status,
       receipt: commitResult.receipt,
-      ...(await reloadSnapshot(command.universeId, dependencies)),
+      ...(await reloadSnapshot(command.universeId, dependencies, command.expectedSeasonKey)),
     };
   } catch (error) {
     if (!isStaleSaveError(error)) throw error;
@@ -864,6 +1138,109 @@ export async function openHoopLegacySeasonEdition(
   dependencies: HoopLegacySeasonDependencies,
 ): Promise<HoopLegacySeasonEdition | null> {
   return dependencies.repository.getSeasonEdition(input.universeId, input.seasonKey);
+}
+
+/**
+ * Reads the saved offseason review and projects the context-driven plan
+ * options. It uses the completed season's real role, box totals, health, caps,
+ * banked points, and current roster depth; it never mutates or simulates.
+ */
+export async function openHoopLegacyOffseasonPlans(
+  input: OpenHoopLegacyOffseasonInput,
+  dependencies: HoopLegacySeasonDependencies,
+): Promise<HoopLegacyOffseasonPlansSnapshot | null> {
+  const parsed = openOffseasonSchema.parse(input);
+  const universe = await dependencies.repository.open(parsed.universeId);
+  if (universe === null) return null;
+  const career = universe.career ?? null;
+  if (career === null || career.status === 'retired' || career.status === 'awaiting-signing') {
+    return null;
+  }
+  const checkpoint = await dependencies.repository.openSeason(parsed.universeId);
+  if (
+    checkpoint === null ||
+    checkpoint.stage !== 'complete' ||
+    checkpoint.seasonKey !== universe.seasonKey
+  ) {
+    return null;
+  }
+  const checkpointHealth = healthMapOf(checkpoint.health);
+  const seasonRead = await dependencies.repository.readPlayerSeasonFacts(
+    parsed.universeId,
+    career.controlledPlayerId,
+  );
+  const statLine =
+    seasonRead === null || seasonRead.universe.seasonKey !== universe.seasonKey
+      ? null
+      : buildHoopLegacySeasonStatLine({
+          universe: seasonRead.universe,
+          regularSeasonGames: seasonRead.regularSeasonGames,
+          playoffGames: seasonRead.playoffGames,
+        });
+
+  let teams = canonicalTeamsOf(universe);
+  if (teams.length === 0) {
+    const draft = await dependencies.repository.getDraft(universe.universeId, career.draftId);
+    const prospects = new Map(
+      (draft?.prospects ?? []).map((prospect) => [
+        prospect.prospectId,
+        { age: prospect.age, truePotentialOverall: prospect.truePotentialOverall },
+      ]),
+    );
+    teams = initialLeagueTeams({ universe, draftProspects: prospects });
+  }
+  const teamState = teams.find((team) =>
+    team.roster.some((player) => player.player.playerId === career.controlledPlayerId),
+  );
+  const state =
+    teamState?.roster.find((player) => player.player.playerId === career.controlledPlayerId) ??
+    (universe.league?.version === 2
+      ? universe.league.freeAgents.find(
+          (player) => player.player.playerId === career.controlledPlayerId,
+        )
+      : undefined);
+  if (state === undefined) return null;
+
+  const franchiseId = teamState?.franchiseId ?? null;
+  const healthDay = franchiseId === null ? 0 : (checkpointHealth?.[franchiseId]?.throughDay ?? 0);
+  const health = availabilityFromHealth({
+    health: checkpointHealth,
+    franchiseId,
+    playerId: career.controlledPlayerId,
+    day: healthDay,
+  });
+  const openerDay = hoopLegacySeasonDayBase((universe.seasonNumber ?? 1) + 1);
+  const availableFromDay = availableFromDayOf(
+    checkpointHealth,
+    franchiseId,
+    career.controlledPlayerId,
+  );
+  const injuryDaysRemaining =
+    availableFromDay === null ? 0 : Math.max(0, availableFromDay - openerDay);
+  const context: HoopLegacyOffseasonPlanContext = {
+    player: state.player,
+    age: state.age,
+    role: career.role,
+    availability: health,
+    injuryDaysRemaining,
+    ...(state.developmentCaps === undefined ? {} : { developmentCaps: state.developmentCaps }),
+    bankedDevelopmentPoints: state.development.bankedPoints,
+    ...(statLine === null ? {} : { seasonStats: statLine.regularSeason }),
+    teamRoster:
+      teamState?.roster
+        .map((player) => player.player)
+        .filter((player) => player.playerId !== career.controlledPlayerId) ?? [],
+  };
+  return {
+    universeId: parsed.universeId,
+    seasonKey: universe.seasonKey,
+    playerId: career.controlledPlayerId,
+    age: state.age,
+    role: career.role,
+    health,
+    bankedDevelopmentPoints: state.development.bankedPoints,
+    options: projectHoopLegacyOffseasonPlans(context).map((option) => ({ ...option })),
+  };
 }
 
 export const HOOP_LEGACY_OFFSEASON_COMMAND_VERSION = HOOP_LEGACY_OFFSEASON_COMMAND_SCHEMA_VERSION;

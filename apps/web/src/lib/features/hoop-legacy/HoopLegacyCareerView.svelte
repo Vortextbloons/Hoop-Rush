@@ -19,11 +19,17 @@
   import PageHeader from '#lib/components/ui/PageHeader.svelte';
   import PageShell from '#lib/components/ui/PageShell.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
+  import HoopLegacyCareerNav from './HoopLegacyCareerNav.svelte';
   import HoopLegacyGamecast from './HoopLegacyGamecast.svelte';
   import HoopLegacyFreeAgencyView from './HoopLegacyFreeAgencyView.svelte';
+  import HoopLegacyPlayerView from './HoopLegacyPlayerView.svelte';
+  import HoopLegacySeasonPanel from './HoopLegacySeasonView.svelte';
+  import HoopLegacyPlayoffView from './HoopLegacyPlayoffView.svelte';
   import HoopLegacyOffseasonPanel from './HoopLegacyOffseasonPanel.svelte';
+  import HoopLegacyTrainingCampPanel from './HoopLegacyTrainingCampPanel.svelte';
   import HoopLegacyCareerHistory from './HoopLegacyCareerHistory.svelte';
   import HoopLegacySeasonSummary from './HoopLegacySeasonSummary.svelte';
+  import { hoopLegacyCareerNavItemsOf } from './hoop-legacy-view.js';
   import type {
     HoopLegacyCareerViewProps,
     HoopLegacyCareerSummaryView,
@@ -42,6 +48,7 @@
     universe,
     season,
     offseason = null,
+    camp = null,
     freeAgency = null,
     history = null,
     manifest,
@@ -58,19 +65,28 @@
     onReloadUniverse,
     onRetry,
     onAdvanceOffseason,
+    onSelectPlan,
+    onToggleCustomFocus,
     onSelectDevelopmentFocus,
     onSelectUpgradeFocus,
     onChangeUpgradePoints,
     onSelectContractChoice,
     onToggleRetirement,
+    onDismissCamp,
     onSelectFreeAgentOffer,
     onSignFreeAgent,
     onSelectHistorySeason,
+    destination = 'home',
+    playerDestination = null,
+    seasonDestination = null,
+    playoffDestination = null,
+    onSelectDestination = () => undefined,
   }: HoopLegacyCareerViewProps = $props();
 
   let confirmAbandon = $state(false);
 
   const career = $derived(universe.career ?? null);
+  const careerNavItems = $derived(hoopLegacyCareerNavItemsOf(season.stage));
 
   function run(action: HoopLegacyViewAction | undefined): void {
     if (action !== undefined) void action();
@@ -536,6 +552,8 @@
       {/snippet}
     </PageHeader>
 
+    <HoopLegacyCareerNav {destination} items={careerNavItems} onselect={onSelectDestination} />
+
     {#if playback !== null && career !== null}
       <div class="hl-gamecast-wrap">
         <HoopLegacyGamecast
@@ -546,11 +564,31 @@
           onclose={() => run(onDismissPlayback)}
         />
       </div>
+    {:else if destination === 'player' && playerDestination !== null}
+      <HoopLegacyPlayerView view={playerDestination} />
+    {:else if destination === 'season' && seasonDestination !== null}
+      <HoopLegacySeasonPanel view={seasonDestination} {manifest} />
+    {:else if destination === 'playoffs' && playoffDestination !== null}
+      <HoopLegacyPlayoffView
+        view={playoffDestination}
+        {manifest}
+        onSimulate={onSimulateCareer}
+        {onNextGame}
+        onOpenRecap={() => onSelectDestination('home')}
+      >
+        {#snippet decisionCard(decision: HoopLegacyDecisionView)}
+          {@render decisionPanel(decision)}
+        {/snippet}
+      </HoopLegacyPlayoffView>
     {:else}
-      <div class="hl-career-layout">
+      <div class="hl-career-layout" data-hl-destination="home">
         <div class="hl-career-main">
           {#if career !== null}
             {@render careerHero(career)}
+          {/if}
+
+          {#if camp !== null}
+            <HoopLegacyTrainingCampPanel {camp} onDismiss={onDismissCamp ?? (() => undefined)} />
           {/if}
 
           {#if season.error !== null}
@@ -588,6 +626,8 @@
                 {offseason}
                 onAdvance={onAdvanceOffseason}
                 {onRetry}
+                {onSelectPlan}
+                {onToggleCustomFocus}
                 {onSelectDevelopmentFocus}
                 {onSelectUpgradeFocus}
                 {onChangeUpgradePoints}

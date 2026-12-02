@@ -190,12 +190,26 @@ export function prepareHoopLegacyCareerEntry(
   const choices = hoopLegacyPreDraftChoicesSchema.parse(
     input.preDraftChoices ?? HOOP_LEGACY_DEFAULT_PRE_DRAFT_CHOICES,
   );
+  /**
+   * The agent priority and background showcase belong to The Rise. Origin
+   * Stories and The Lab keep their shipped combine/interview assessment and do
+   * not receive pre-draft team steering.
+   */
+  const riseChoices =
+    setupRules.mode === 'rise'
+      ? {
+          ...(choices.priority === undefined ? {} : { priority: choices.priority }),
+          ...(choices.showcase === undefined ? {} : { showcase: choices.showcase }),
+        }
+      : {};
   const preDraftReport = hoopLegacyPreDraftReportSchema.parse(
     assessHoopLegacyPreDraft({
       seed: input.universe.seed,
       prospect: versionedControlled,
       teams,
-      ...choices,
+      workoutFocus: choices.workoutFocus,
+      interviewRole: choices.interviewRole,
+      ...riseChoices,
     }),
   );
   const draft = runHoopLegacyDraft({

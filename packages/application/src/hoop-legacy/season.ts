@@ -30,6 +30,7 @@ import {
   hoopLegacyPlayoffGameSeed,
   hoopLegacyRegularSeasonDayOffset,
   type HoopLegacyPlayoffFixture,
+  type HoopLegacyPostseason,
 } from '@hoop-rush/engine';
 import { z } from 'zod';
 import { assertHoopLegacyGameFacts, hoopLegacyRebaseOpeningHealth } from './game.ts';
@@ -61,6 +62,16 @@ const openSeasonSummarySchema = z
 export type OpenHoopLegacySeasonSummaryInput = z.input<typeof openSeasonSummarySchema>;
 const openSeasonStatLineSchema = z.object({ universeId: idSchema }).strict();
 export type OpenHoopLegacySeasonStatLineInput = z.input<typeof openSeasonStatLineSchema>;
+const openPostseasonSchema = z.object({ universeId: idSchema }).strict();
+export type OpenHoopLegacyPostseasonInput = z.input<typeof openPostseasonSchema>;
+
+/** A bracket derived only from the facts pinned to the displayed season. */
+export interface HoopLegacyPostseasonSnapshot {
+  readonly universe: HoopLegacyUniverse;
+  readonly checkpoint: HoopLegacySeasonCheckpoint;
+  readonly postseason: HoopLegacyPostseason;
+  readonly playoffGamesPlayed: number;
+}
 
 export interface HoopLegacySeasonSnapshot {
   readonly universe: HoopLegacyUniverse;
@@ -293,6 +304,56 @@ export async function openHoopLegacySeasonStatLine(
     regularSeasonGames: read.regularSeasonGames,
     playoffGames: read.playoffGames,
   });
+}
+
+/**
+ * Rebuilds the playoff bracket for display from committed facts. The read is
+ * bounded to one pinned season and its saved cursor; callers derive on entry
+ * and after a committed game rather than caching facts or rereading on render.
+ */
+export async function openHoopLegacyPostseason(
+  input: OpenHoopLegacyPostseasonInput,
+  dependencies: HoopLegacySeasonDependencies,
+): Promise<HoopLegacyPostseasonSnapshot | null> {
+  const parsed = openPostseasonSchema.parse(input);
+  const universe = await dependencies.repository.open(parsed.universeId);
+  if (universe === null || universe.nextFixtureIndex < HOOP_LEGACY_SEASON_FIXTURE_COUNT) {
+    return null;
+  }
+  const stored = await dependencies.repository.openSeason(parsed.universeId);
+  const checkpoint = normalizedCheckpoint(
+    universe,
+    stored,
+    dependencies.nowIso?.() ?? universe.createdAtIso,
+  );
+  if (checkpoint.seasonKey !== universe.seasonKey) return null;
+  const regularSeasonGames = await allRegularSeasonFacts(
+    parsed.universeId,
+    universe.seasonKey,
+    HOOP_LEGACY_SEASON_FIXTURE_COUNT,
+    dependencies,
+  );
+  const playoffGames = await dependencies.repository.listPlayoffGames(
+    parsed.universeId,
+    universe.seasonKey,
+  );
+  if (playoffGames.length !== checkpoint.playoffGamesPlayed) {
+    throw new Error('hoop legacy: the saved playoff facts disagree with the season cursor');
+  }
+  const postseason = deriveHoopLegacyPostseason({
+    field: hoopLegacyFieldOf(universe),
+    regularSeasonGames,
+    playoffGames: playoffGames.map(playoffGameOfFacts),
+    runSeed: universe.seed,
+    userTeamId: hoopLegacyControlledPlacement(universe)?.franchiseId,
+    seasonKey: universe.seasonKey,
+  });
+  return {
+    universe,
+    checkpoint,
+    postseason,
+    playoffGamesPlayed: checkpoint.playoffGamesPlayed,
+  };
 }
 
 async function snapshotAfter(

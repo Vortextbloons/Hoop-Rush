@@ -106,6 +106,19 @@ export interface FullCourtSimProgress {
   readonly record?: { readonly wins: number; readonly losses: number };
 }
 
+/** One completed user game revealed during a batch simulation. */
+export interface FullCourtSimTick {
+  readonly gameId: string;
+  readonly slot: number;
+  readonly opponentTeamId: string;
+  readonly userHome: boolean;
+  readonly scoreLabel: string;
+  readonly won: boolean;
+  readonly record: { readonly wins: number; readonly losses: number };
+}
+
+const SIM_TICK_LIMIT = 4;
+
 export class FullCourtController {
   index = $state.raw<FullCourtCatalogIndex | null>(null);
   draft = $state.raw<FullCourtDraftState | null>(null);
@@ -128,6 +141,8 @@ export class FullCourtController {
   busy = $state(false);
   simulating = $state(false);
   simProgress = $state.raw<FullCourtSimProgress | null>(null);
+  /** Recent accepted results, newest first, for the in-place season ticker. */
+  simTicker = $state.raw<readonly FullCourtSimTick[]>([]);
   stopRequested = $state(false);
   restingPlayerIds = $state.raw<readonly string[]>([]);
   restingForGameId = $state.raw<string | null>(null);
@@ -177,10 +192,29 @@ export class FullCourtController {
             if (fullCourtResultOf(latestScore, userTeamId).won) wins += 1;
             else losses += 1;
           }
+          const record = { wins, losses };
+          if (completed > 0 && latestScore !== undefined) {
+            const result = fullCourtResultOf(latestScore, userTeamId);
+            const tick: FullCourtSimTick = {
+              gameId: latestScore.gameId,
+              slot: latestScore.slot,
+              opponentTeamId:
+                latestScore.homeTeamId === userTeamId
+                  ? latestScore.awayTeamId
+                  : latestScore.homeTeamId,
+              userHome: latestScore.homeTeamId === userTeamId,
+              scoreLabel: result.scoreLabel,
+              won: result.won,
+              record,
+            };
+            if (!this.simTicker.some((entry) => entry.gameId === tick.gameId)) {
+              this.simTicker = [tick, ...this.simTicker].slice(0, SIM_TICK_LIMIT);
+            }
+          }
           this.simProgress = {
             completed,
             total,
-            record: { wins, losses },
+            record,
             ...(latestScore === undefined ? {} : { latestScore }),
           };
         },
@@ -791,6 +825,7 @@ export class FullCourtController {
       // Cap Rush Simcast gate: nothing new may start underneath playback.
       if (this.playback !== null) return;
       this.simulating = true;
+      this.simTicker = [];
       await this.#nextGamePlanWrite;
       if (this.#isDisposed()) return;
       this.notice = null;

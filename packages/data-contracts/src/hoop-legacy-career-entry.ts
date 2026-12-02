@@ -52,6 +52,24 @@ export const hoopLegacyRiseProfileFactSchema = z
   .strict();
 export type HoopLegacyRiseProfileFactFacts = z.infer<typeof hoopLegacyRiseProfileFactSchema>;
 
+/**
+ * Persisted Origin Stories starting-breaker facts. A standard story receives
+ * three breakers; the exact allocation is kept in input order. The effective
+ * caps themselves live in the sibling `developmentCaps` field on the same
+ * prospect or roster addition, so they are not stored twice.
+ */
+export const hoopLegacyOriginStoryProfileFactSchema = z
+  .object({
+    rulesVersion: z.string().min(1).max(64),
+    storyId: z.string().min(1).max(96).nullable(),
+    /** One entry per allocation; repeats are legal and raised the same cap. */
+    capBreakers: z.array(hoopLegacyRiseRatingKeySchema).max(3),
+  })
+  .strict();
+export type HoopLegacyOriginStoryProfileFactFacts = z.infer<
+  typeof hoopLegacyOriginStoryProfileFactSchema
+>;
+
 export const hoopLegacyOriginStoryIdSchema = z.enum([
   'small-guard-big-stage',
   'second-look-lockdown-wing',
@@ -79,13 +97,60 @@ export const hoopLegacyInterviewRoleSchema = z.enum([
 ]);
 export type HoopLegacyInterviewRole = z.infer<typeof hoopLegacyInterviewRoleSchema>;
 
+/**
+ * V1.5 pre-draft agent priority. The agent uses it to order team fits and to
+ * decide which clubs get a close look; teams still make their own draft
+ * decisions.
+ */
+export const HOOP_LEGACY_AGENT_PRIORITIES = [
+  'early-minutes',
+  'development-support',
+  'contention',
+] as const;
+export const hoopLegacyAgentPrioritySchema = z.enum(HOOP_LEGACY_AGENT_PRIORITIES);
+export type HoopLegacyAgentPriorityFacts = z.infer<typeof hoopLegacyAgentPrioritySchema>;
+
+/** One skippable background showcase the prospect can use before the draft. */
+export const HOOP_LEGACY_SHOWCASE_CHOICES = [
+  'lead-the-second-unit',
+  'guard-the-best-perimeter-threat',
+  'space-the-floor',
+  'protect-the-rim',
+  'finish-through-contact',
+  'run-the-break',
+] as const;
+export const hoopLegacyShowcaseChoiceSchema = z.enum(HOOP_LEGACY_SHOWCASE_CHOICES);
+export type HoopLegacyShowcaseChoiceFacts = z.infer<typeof hoopLegacyShowcaseChoiceSchema>;
+
+/** What the prospect asked for; an omitted choice or skip uses the path default. */
+export const hoopLegacyShowcaseSelectionSchema = z
+  .object({
+    choiceId: hoopLegacyShowcaseChoiceSchema.optional(),
+    skipped: z.boolean().optional(),
+  })
+  .strict();
+export type HoopLegacyShowcaseSelection = z.infer<typeof hoopLegacyShowcaseSelectionSchema>;
+
 export const hoopLegacyPreDraftChoicesSchema = z
   .object({
     workoutFocus: hoopLegacyWorkoutFocusSchema,
     interviewRole: hoopLegacyInterviewRoleSchema,
+    /** Omitted by the legacy Rise, Origin Story, and Lab callers. */
+    priority: hoopLegacyAgentPrioritySchema.optional(),
+    /** Only a Rise prospect selects a background showcase. */
+    showcase: hoopLegacyShowcaseSelectionSchema.optional(),
   })
   .strict();
 export type HoopLegacyPreDraftChoices = z.infer<typeof hoopLegacyPreDraftChoicesSchema>;
+
+export const hoopLegacyAgentPriorityFactSchema = z
+  .object({
+    id: hoopLegacyAgentPrioritySchema,
+    label: z.string().min(1).max(64),
+    note: z.string().min(1).max(240),
+  })
+  .strict();
+export type HoopLegacyAgentPriorityFact = z.infer<typeof hoopLegacyAgentPriorityFactSchema>;
 
 export const hoopLegacyCareerSetupSelectionSchema = z.discriminatedUnion('mode', [
   z.object({ mode: z.literal('rise') }).strict(),
@@ -160,8 +225,30 @@ export const hoopLegacyPreDraftTeamReadSchema = z
     roleNeed: z.number().int().min(0).max(40),
     roleFit: z.number().int().min(0).max(100),
     draftAdjustment: z.number().int().min(-2).max(2),
+    /** How well the club matches the agent priority, 0–100. */
+    priorityFit: z.number().int().min(0).max(100).optional(),
+    /** True for the clubs the agent steered a close look toward. */
+    closeLook: z.boolean().optional(),
+    /** Basketball reason this club fits (or does not fit) the priority. */
+    reason: z.string().min(1).max(160).optional(),
   })
   .strict();
+
+/** The resolved showcase: the choice actually run, or the deterministic default. */
+export const hoopLegacyShowcaseResultSchema = z
+  .object({
+    scenarioId: hoopLegacyRiseBackgroundSchema,
+    scenarioLabel: z.string().min(1).max(96),
+    scenarioNote: z.string().min(1).max(240),
+    choiceId: hoopLegacyShowcaseChoiceSchema,
+    choiceLabel: z.string().min(1).max(96),
+    skipped: z.boolean(),
+    score: z.number().int().min(0).max(100),
+    evidence: z.array(hoopLegacyPreDraftRatingEvidenceSchema).min(1).max(4),
+    note: z.string().min(1).max(240),
+  })
+  .strict();
+export type HoopLegacyShowcaseResult = z.infer<typeof hoopLegacyShowcaseResultSchema>;
 
 export const hoopLegacyPreDraftReportSchema = z
   .object({
@@ -185,6 +272,10 @@ export const hoopLegacyPreDraftReportSchema = z
       .strict(),
     scoutingAdjustment: z.number().int().min(-2).max(2),
     teamReads: z.array(hoopLegacyPreDraftTeamReadSchema).max(64),
+    /** Present only when the caller chose a V1.5 agent priority. */
+    agentPriority: hoopLegacyAgentPriorityFactSchema.optional(),
+    /** Present with the priority: the showcase actually run, or its default. */
+    showcase: hoopLegacyShowcaseResultSchema.optional(),
   })
   .strict()
   .superRefine((report, context) => {
@@ -193,6 +284,24 @@ export const hoopLegacyPreDraftReportSchema = z
         code: 'custom',
         path: ['interview', 'role'],
         message: 'the interview role must match the selected role',
+      });
+    }
+    if ((report.agentPriority === undefined) !== (report.showcase === undefined)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['showcase'],
+        message: 'agent priority and its showcase are recorded together',
+      });
+    }
+    if (
+      report.agentPriority !== undefined &&
+      report.choices.priority !== undefined &&
+      report.choices.priority !== report.agentPriority.id
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['choices', 'priority'],
+        message: 'the priority choice must match the recorded agent priority',
       });
     }
     const franchiseIds = new Set<string>();

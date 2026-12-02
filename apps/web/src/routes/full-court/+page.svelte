@@ -505,6 +505,7 @@
           busy={current.busy}
           simulating={current.simulating}
           simProgress={current.simProgress}
+          simTicker={current.simTicker}
           stopRequested={current.stopRequested}
           onStopAfterGame={() => current.stopAfterGame()}
           pendingForfeit={current.pendingForfeit}

@@ -18,14 +18,20 @@ import { classifyArchetype, type Archetype } from '../../domain/archetypes.ts';
 import { clamp, compareStrings } from '../../domain/math.ts';
 import { createRng, fnv1a32, hex32, type Rng } from '../../sim/rng.ts';
 import {
+  HOOP_LEGACY_ORIGIN_STORY_BREAKER_RULES,
+  HOOP_LEGACY_ORIGIN_STORY_CAP_BREAKER_RULES,
+  HOOP_LEGACY_ORIGIN_STORY_CAP_RULES,
   HOOP_LEGACY_RISE_PROFILE_RULES,
+  hoopLegacyAttributeCapsFor,
   hoopLegacyRiseAttributeCaps,
   hoopLegacyRiseBackgroundProfile,
+  resolveHoopLegacyCapBreakers,
   resolveHoopLegacyRiseInput,
   type HoopLegacyRiseAttributeCap,
   type HoopLegacyRiseBackgroundProfile,
   type HoopLegacyRiseInput,
 } from './prospect-profile.ts';
+import { findHoopLegacyOriginStory, type HoopLegacyOriginStoryPreset } from './setup.ts';
 
 /** Canonical engine-seeded prospect generation and builder ownership. */
 export const HOOP_LEGACY_CREATION_RULES_VERSION = 'hoop-legacy-creation-v2';
@@ -40,8 +46,26 @@ export type HoopLegacyRatingKey = keyof SimulationRatings;
 export type HoopLegacyTendencyKey = keyof SimulationTendencies;
 
 export type HoopLegacyBuildMode = 'rise' | 'lab' | 'origin-stories';
+
+/** The Origin Story a build belongs to, as much as the builder needs to know. */
+export interface HoopLegacyOriginStoryRef {
+  readonly id: string;
+  readonly version: number;
+  readonly universeClassification: 'standard' | 'custom';
+}
+
 export type HoopLegacyBuildRules =
-  { readonly mode: 'rise' } | { readonly mode: 'lab' } | { readonly mode: 'origin-stories' };
+  | { readonly mode: 'rise' }
+  | { readonly mode: 'lab' }
+  | {
+      readonly mode: 'origin-stories';
+      /**
+       * The selected story. When present, a standard story is eligible for
+       * starting cap breakers and a custom story is not. When absent the
+       * builder keeps its legacy behavior and grants no breakers.
+       */
+      readonly story?: HoopLegacyOriginStoryRef;
+    };
 
 export interface HoopLegacyCreationCostStep {
   /** Highest rating point charged at this step, inclusive. */
@@ -117,6 +141,21 @@ export interface HoopLegacyBuildInput {
    * for the legacy builder so existing callers and fixture records still work.
    */
   readonly rise?: HoopLegacyRiseInput;
+  /**
+   * V1.5 Origin Stories cap-breaker allocation. Present means the caller opted
+   * into starting breakers, so an empty allocation is eligible with all slots
+   * available. Omit to keep the legacy caller exactly as shipped; the frontend
+   * connection is what turns this on.
+   */
+  readonly originStory?: HoopLegacyOriginStoryInput;
+}
+
+export interface HoopLegacyOriginStoryInput {
+  /**
+   * Cap breakers spent at creation, in input order. Repeats are legal and each
+   * entry adds one point to that attribute's development cap only.
+   */
+  readonly capBreakers?: readonly HoopLegacyRatingKey[];
 }
 
 export type HoopLegacyBuildIssueCode =
@@ -140,7 +179,12 @@ export type HoopLegacyBuildIssueCode =
   | 'rise-standout-tool'
   | 'rise-breaker-count'
   | 'rise-breaker-attribute'
-  | 'rise-breaker-at-ceiling';
+  | 'rise-breaker-at-ceiling'
+  /** Only a standard Origin Story receives starting breakers. */
+  | 'origin-story-breaker-ineligible'
+  | 'origin-story-breaker-count'
+  | 'origin-story-breaker-attribute'
+  | 'origin-story-breaker-at-ceiling';
 
 export interface HoopLegacyBuildIssue {
   readonly code: HoopLegacyBuildIssueCode;
@@ -226,6 +270,8 @@ interface HoopLegacyBuildPreviewFields {
   readonly tendencies: SimulationTendencies;
   /** Present only when the build opts into the V1.5 Rise profile. */
   readonly rise: HoopLegacyRisePreview | null;
+  /** Present only when the build opts into the V1.5 Origin Stories breakers. */
+  readonly originStory: HoopLegacyOriginStoryPreview | null;
 }
 
 export interface HoopLegacyRisePreview {
@@ -252,6 +298,31 @@ export interface HoopLegacyRisePreview {
   /** Breakers actually spent, in input order. */
   readonly capBreakers: readonly HoopLegacyRatingKey[];
   readonly capBreakersRemaining: number;
+}
+
+/**
+ * Origin Stories starting breakers. Each standard story gets per-attribute
+ * ceilings from its authored position, frame, starting ratings, and standout
+ * skill; breakers raise individual caps by one point. Current ratings,
+ * effective ratings, overall, tendencies, and budget never move.
+ */
+export interface HoopLegacyOriginStoryPreview {
+  readonly rulesVersion: typeof HOOP_LEGACY_ORIGIN_STORY_BREAKER_RULES.rulesVersion;
+  readonly storyId: string | null;
+  /** The authored skill the story's ceilings lean on; null when ineligible. */
+  readonly standoutTool: HoopLegacyRatingKey | null;
+  /** True only for a standard story; a custom story never receives breakers. */
+  readonly eligible: boolean;
+  /** The cap each attribute starts from before breakers. */
+  readonly baseCaps: Readonly<Record<HoopLegacyRatingKey, number>>;
+  /** Cap after breakers; the stored development cap that growth honors. */
+  readonly caps: Readonly<Record<HoopLegacyRatingKey, number>>;
+  /** Breakers actually spent, in input order. */
+  readonly capBreakers: readonly HoopLegacyRatingKey[];
+  readonly capBreakersAvailable: number;
+  readonly capBreakersRemaining: number;
+  readonly pointCost: number;
+  readonly inputIssues: readonly HoopLegacyBuildIssue[];
 }
 
 export interface HoopLegacyBuildPreview extends HoopLegacyBuildPreviewFields {
@@ -297,7 +368,13 @@ export interface HoopLegacyProspect {
    */
   readonly developmentCaps?: Readonly<Record<HoopLegacyRatingKey, number>>;
   /** Rise background, age, standout tool, and breakers, when the build carries them. */
-  readonly riseProfile?: HoopLegacyRiseProfileFact; /**
+  readonly riseProfile?: HoopLegacyRiseProfileFact;
+  /**
+   * Origin Stories starting breakers, when the build opted into them. Absent for
+   * a legacy story build, a generated prospect, and every earlier save.
+   */
+  readonly originStoryProfile?: HoopLegacyOriginStoryProfileFact;
+  /**
    * Permanent portrait assignment. Creation always sets it; it stays optional
    * here because prospects read from saves written before portraits shipped
    * have no recorded value. Use `assignedPortraitId` for a stable fallback.
@@ -780,6 +857,152 @@ function buildRisePreview(input: {
   };
 }
 
+/** Maps a shared allocation issue onto the Origin Stories issue vocabulary. */
+function originStoryIssueCodeOf(code: string): HoopLegacyBuildIssueCode {
+  switch (code) {
+    case 'breaker-count':
+      return 'origin-story-breaker-count';
+    case 'breaker-attribute-unknown':
+      return 'origin-story-breaker-attribute';
+    case 'breaker-at-ceiling':
+      return 'origin-story-breaker-at-ceiling';
+    default:
+      return 'origin-story-breaker-count';
+  }
+}
+
+/**
+ * Per-attribute Origin Stories ceilings from the resolved authored story. The
+ * authored starting ratings, position, frame, and standout skill are the only
+ * inputs; a draft cannot supply its own standout or cap data. Each cap admits
+ * the authored effective rating and leaves at least the configured headroom.
+ */
+function originStoryCaps(
+  authored: HoopLegacyOriginStoryPreset,
+): Record<HoopLegacyRatingKey, number> {
+  const build = authored.build;
+  const physical = hoopLegacyPhysicalProfile(build.heightInches, build.weightLbs);
+  const authoredEffective = effectiveRatingsOf(
+    build.ratings,
+    physical.deltas,
+    HOOP_LEGACY_CREATION_RULES.ratingMaximum,
+  );
+  const computed = hoopLegacyAttributeCapsFor({
+    anchorRatings: build.ratings,
+    growthPoints: HOOP_LEGACY_ORIGIN_STORY_CAP_RULES.growthRunwayPoints,
+    positions: build.positions,
+    heightInches: build.heightInches,
+    weightLbs: build.weightLbs,
+    standoutTool: authored.standoutTool,
+    standoutBonus: HOOP_LEGACY_ORIGIN_STORY_CAP_RULES.standoutBonusPoints,
+    minimumHeadroom: HOOP_LEGACY_ORIGIN_STORY_CAP_RULES.minimumHeadroomPoints,
+  });
+  const caps = {} as Record<HoopLegacyRatingKey, number>;
+  for (const rating of REQUIRED_RATING_KEYS) {
+    caps[rating] = Math.max(
+      computed[rating],
+      Math.min(
+        authoredEffective[rating] + HOOP_LEGACY_ORIGIN_STORY_CAP_RULES.minimumHeadroomPoints,
+        HOOP_LEGACY_ORIGIN_STORY_BREAKER_RULES.absoluteRatingMaximum,
+      ),
+    );
+  }
+  return caps;
+}
+
+/** Legacy per-attribute creation cap used when a build grants no story breakers. */
+function originStoryBaseCaps(): Record<HoopLegacyRatingKey, number> {
+  const caps = {} as Record<HoopLegacyRatingKey, number>;
+  for (const key of REQUIRED_RATING_KEYS) caps[key] = hoopLegacyRatingCap(key);
+  return caps;
+}
+
+function buildOriginStoryPreview(input: {
+  readonly input: HoopLegacyOriginStoryInput;
+  readonly mode: HoopLegacyBuildMode;
+  readonly story: HoopLegacyOriginStoryRef | undefined;
+  /** A Rise build keeps the Rise caps; the two systems never both apply. */
+  readonly riseActive: boolean;
+}): HoopLegacyOriginStoryPreview {
+  const story = input.story;
+  const requested = [...(input.input.capBreakers ?? [])];
+  const legacyCaps = originStoryBaseCaps();
+
+  let ineligibleMessage: string | null = null;
+  let authored: HoopLegacyOriginStoryPreset | undefined;
+  if (input.riseActive) {
+    ineligibleMessage =
+      'A Rise build already receives its own starting breakers; an Origin Story allocation cannot also apply.';
+  } else if (input.mode === 'lab') {
+    ineligibleMessage = 'The Lab does not receive starting cap breakers.';
+  } else if (input.mode !== 'origin-stories' || story === undefined) {
+    ineligibleMessage =
+      'Origin Story cap breakers need the selected standard story; this build grants none.';
+  } else if (story.universeClassification !== 'standard') {
+    ineligibleMessage = `${story.id} is a custom story, so it does not receive starting cap breakers.`;
+  } else {
+    authored = findHoopLegacyOriginStory(story.id);
+    if (authored === undefined) {
+      ineligibleMessage = `${story.id} is not a shipped standard story, so it receives no starting cap breakers.`;
+    } else if (authored.universeClassification !== 'standard') {
+      ineligibleMessage = `${authored.id} is a custom story, so it does not receive starting cap breakers.`;
+    }
+  }
+
+  if (ineligibleMessage !== null || authored === undefined) {
+    // Opting in with nothing allocated is inert rather than an error; a real
+    // allocation on an ineligible entry is rejected so no breaker is wasted.
+    const issues: HoopLegacyBuildIssue[] =
+      requested.length === 0
+        ? []
+        : [
+            {
+              code: 'origin-story-breaker-ineligible',
+              field: HOOP_LEGACY_ORIGIN_STORY_CAP_BREAKER_RULES.field,
+              message: ineligibleMessage ?? 'This build does not receive starting cap breakers.',
+            },
+          ];
+    return {
+      rulesVersion: HOOP_LEGACY_ORIGIN_STORY_BREAKER_RULES.rulesVersion,
+      storyId: story?.id ?? null,
+      standoutTool: null,
+      eligible: false,
+      baseCaps: legacyCaps,
+      caps: legacyCaps,
+      capBreakers: [],
+      capBreakersAvailable: 0,
+      capBreakersRemaining: 0,
+      pointCost: HOOP_LEGACY_ORIGIN_STORY_BREAKER_RULES.capBreakerPoints,
+      inputIssues: issues,
+    };
+  }
+
+  const baseCaps = originStoryCaps(authored);
+  const allocation = resolveHoopLegacyCapBreakers(
+    requested,
+    baseCaps,
+    HOOP_LEGACY_ORIGIN_STORY_CAP_BREAKER_RULES,
+  );
+  const available = HOOP_LEGACY_ORIGIN_STORY_BREAKER_RULES.capBreakers;
+  return {
+    rulesVersion: HOOP_LEGACY_ORIGIN_STORY_BREAKER_RULES.rulesVersion,
+    storyId: authored.id,
+    standoutTool: authored.standoutTool,
+    eligible: true,
+    baseCaps,
+    caps: allocation.caps,
+    capBreakers: allocation.capBreakers,
+    capBreakersAvailable: available,
+    capBreakersRemaining: Math.max(0, available - allocation.capBreakers.length),
+    pointCost: HOOP_LEGACY_ORIGIN_STORY_BREAKER_RULES.capBreakerPoints,
+    inputIssues: allocation.issues.map((issue) => ({
+      code: originStoryIssueCodeOf(issue.code),
+      field: issue.field,
+      message: issue.message,
+    })),
+  };
+}
+
 function previewPlayer(
   ratings: SimulationRatings,
   tendencies: SimulationTendencies,
@@ -922,10 +1145,31 @@ export function previewHoopLegacyBuild(
           heightInches: modelHeight,
           weightLbs: modelWeight,
         });
+  /**
+   * V1.5 Origin Stories breakers, when the build opts in. A build that also
+   * carries a Rise profile keeps the Rise caps, and every non-story entry is
+   * ineligible, so the two starting-breaker systems never both write the same
+   * attributes.
+   */
+  const originStory =
+    input.originStory === undefined
+      ? null
+      : buildOriginStoryPreview({
+          input: input.originStory,
+          mode: buildRules.mode,
+          story: buildRules.mode === 'origin-stories' ? buildRules.story : undefined,
+          riseActive: input.rise !== undefined,
+        });
   const effectiveCeiling =
     rise === null
       ? HOOP_LEGACY_CREATION_RULES.ratingMaximum
       : HOOP_LEGACY_RISE_PROFILE_RULES.absoluteRatingMaximum;
+  /**
+   * A standard Origin Story carries per-attribute development ceilings even
+   * though it keeps the shipped entered-rating ceiling. A custom or legacy
+   * story entry has no story caps, so its behavior stays exactly as shipped.
+   */
+  const storyCapped = rise === null && originStory !== null && originStory.eligible;
 
   const purchasedRatings = { ...input.ratings };
   const effectiveRatings = effectiveRatingsOf(purchasedRatings, physical.deltas, effectiveCeiling);
@@ -941,7 +1185,13 @@ export function previewHoopLegacyBuild(
   }
 
   const ratingsCost = {} as Record<HoopLegacyRatingKey, number>;
+  /** Per-attribute development cap: what growth may later reach. */
   const ratingsCap = {} as Record<HoopLegacyRatingKey, number>;
+  /**
+   * Highest rating the builder may enter at creation. Origin Stories breakers
+   * are development caps only, so they never raise this entry ceiling.
+   */
+  const entryCap = {} as Record<HoopLegacyRatingKey, number>;
   /**
    * Legal range for the value the builder enters, in entered (pre-frame) terms.
    * The cap itself is canonical and effective: the entered maximum is the cap
@@ -964,19 +1214,32 @@ export function previewHoopLegacyBuild(
       rise === null || baseline === null
         ? hoopLegacyRatingCost(value)
         : Math.max(0, hoopLegacyRatingCost(effectiveValue) - hoopLegacyRatingCost(baseline));
-    ratingsCap[key] = rise === null ? hoopLegacyRatingCap(key) : rise.caps[key];
+    ratingsCap[key] =
+      rise !== null
+        ? rise.caps[key]
+        : originStory !== null
+          ? originStory.caps[key]
+          : hoopLegacyRatingCap(key);
+    entryCap[key] = rise !== null ? ratingsCap[key] : hoopLegacyRatingCap(key);
     const frameDelta = physical.deltas[key];
     /**
      * Legacy legality is enforced on the entered rating, so its maximum is the
-     * cap itself. A Rise cap is enforced on the effective rating, so the entered
-     * maximum subtracts the frame trade-off before comparing.
+     * cap itself. A Rise or standard Origin Story cap is enforced on the
+     * effective rating, so the entered maximum subtracts the frame trade-off
+     * before comparing. A story keeps the shipped entry ceiling on top of its
+     * own development cap, so a cap above that ceiling never raises what the
+     * builder may enter today.
      */
     ratingLimits[key] = {
       minimum: rules.ratingMinimum,
       maximum:
-        rise === null
-          ? ratingsCap[key]
-          : roundClamp(ratingsCap[key] - frameDelta, rules.ratingMinimum, effectiveCeiling),
+        rise !== null
+          ? roundClamp(ratingsCap[key] - frameDelta, rules.ratingMinimum, effectiveCeiling)
+          : storyCapped
+            ? ratingsCap[key] >= effectiveCeiling
+              ? entryCap[key]
+              : Math.min(entryCap[key], Math.max(rules.ratingMinimum, ratingsCap[key] - frameDelta))
+            : entryCap[key],
     };
     spent += ratingsCost[key];
     if (!Number.isInteger(value)) {
@@ -994,19 +1257,25 @@ export function previewHoopLegacyBuild(
           field: `ratings.${key}`,
           message: `Ratings must be between ${String(rules.ratingMinimum)} and ${String(hardCeiling)}.`,
         });
-      } else if (rise === null && value > ratingsCap[key]) {
+      } else if (rise === null && value > entryCap[key]) {
         issues.push({
           code: 'rating-cap-exceeded',
           field: `ratings.${key}`,
-          message: `This build's current rating is above its ${String(ratingsCap[key])} cap.`,
+          message: `This build's current rating is above its ${String(entryCap[key])} cap.`,
         });
-      } else if (rise !== null && effectiveValue > ratingsCap[key]) {
+      } else if ((rise !== null || storyCapped) && effectiveValue > ratingsCap[key]) {
         // The cap is a development and simulation rule, so it is enforced on the
         // rating the simulation actually uses, not on the pre-frame input.
+        const context =
+          rise === null ? 'story, position, and frame' : 'background, position, and frame';
+        const breakerHint =
+          rise === null && originStory !== null && originStory.capBreakersRemaining > 0
+            ? ', or spend a cap breaker to raise the cap.'
+            : '.';
         issues.push({
           code: 'rating-cap-exceeded',
           field: `ratings.${key}`,
-          message: `${key} would play at ${String(effectiveValue)} here, above its ${String(ratingsCap[key])} cap for this background, position, and frame. Enter at most ${String(ratingLimits[key].maximum)}, or spend a cap breaker to raise the cap.`,
+          message: `${key} would play at ${String(effectiveValue)} here, above its ${String(ratingsCap[key])} cap for this ${context}. Enter at most ${String(ratingLimits[key].maximum)}${breakerHint}`,
         });
       } else if (requestedEffective[key] > effectiveCeiling) {
         // Extra purchased points are clamped away by the rating ceiling, so the
@@ -1035,6 +1304,11 @@ export function previewHoopLegacyBuild(
   }
   if (rise !== null) {
     for (const issue of rise.inputIssues) {
+      issues.push({ code: issue.code, field: issue.field, message: issue.message });
+    }
+  }
+  if (originStory !== null) {
+    for (const issue of originStory.inputIssues) {
       issues.push({ code: issue.code, field: issue.field, message: issue.message });
     }
   }
@@ -1127,6 +1401,7 @@ export function previewHoopLegacyBuild(
     advisories,
     tendencies,
     rise,
+    originStory,
   };
   return buildRules.mode === 'lab'
     ? { ...preview, budgetPolicy: 'unrestricted', budget: null, remaining: null }
@@ -1248,6 +1523,14 @@ function assembleProspect(input: {
           developmentCaps: input.preview.ratingsCap,
           riseProfile: riseProfileFactOf(input.preview.rise, input.preview.ratingsCap, age),
         }),
+    ...(input.preview.rise !== null ||
+    input.preview.originStory === null ||
+    !input.preview.originStory.eligible
+      ? {}
+      : {
+          developmentCaps: input.preview.ratingsCap,
+          originStoryProfile: originStoryProfileFactOf(input.preview.originStory),
+        }),
   };
 }
 
@@ -1277,6 +1560,29 @@ function riseProfileFactOf(
     standoutTool: rise.standoutTool,
     capBreakers: [...rise.capBreakers],
     developmentCaps: { ...caps },
+  };
+}
+
+/**
+ * Persisted Origin Stories breaker facts. Like the Rise facts, these describe
+ * how a prospect was built; they never replace a simulation rating. The exact
+ * allocation is kept so a reload can reproduce the same caps, and the caps
+ * themselves are stored once in the sibling `developmentCaps` field.
+ */
+export interface HoopLegacyOriginStoryProfileFact {
+  readonly rulesVersion: string;
+  readonly storyId: string | null;
+  /** One entry per allocation; repeats are legal and raised the same cap. */
+  readonly capBreakers: readonly HoopLegacyRatingKey[];
+}
+
+function originStoryProfileFactOf(
+  originStory: HoopLegacyOriginStoryPreview,
+): HoopLegacyOriginStoryProfileFact {
+  return {
+    rulesVersion: originStory.rulesVersion,
+    storyId: originStory.storyId,
+    capBreakers: [...originStory.capBreakers],
   };
 }
 

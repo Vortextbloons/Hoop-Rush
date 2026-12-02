@@ -3,6 +3,8 @@ import {
   canonicalJson,
   hoopLegacyPlayoffBatchReceiptSchema,
   hoopLegacyPregameChoiceReceiptSchema,
+  hoopLegacyRotationAuditionCommitInputSchema,
+  hoopLegacyRotationAuditionReceiptSchema,
   hoopLegacySeasonBatchReceiptSchema,
   type HoopLegacyCareerCommandReceipt,
   type HoopLegacyDraftFacts,
@@ -17,6 +19,8 @@ import {
   type HoopLegacyPlayoffPregameChoiceCommitInput,
   type HoopLegacyPregameChoiceCommitInput,
   type HoopLegacyPregameChoiceReceipt,
+  type HoopLegacyRotationAuditionCommitInput,
+  type HoopLegacyRotationAuditionReceipt,
   type HoopLegacySeasonBatchCommitInput,
   type HoopLegacySeasonBatchReceipt,
   type HoopLegacySeasonCheckpoint,
@@ -45,6 +49,7 @@ import {
 import type {
   HoopLegacyCareerCommandLookup,
   HoopLegacyOffseasonCommandLookup,
+  HoopLegacyRotationAuditionCommitResult,
   HoopLegacyOffseasonCommitResult,
   HoopLegacyPlayoffBatchCommitResult,
   HoopLegacyPregameChoiceCommitResult,
@@ -489,6 +494,34 @@ export class MemoryHoopLegacySeasonRepository implements HoopLegacySeasonReposit
       receipt,
     });
     return { status: 'committed', receipt };
+  }
+
+  async commitRotationAudition(
+    input: HoopLegacyRotationAuditionCommitInput,
+  ): Promise<HoopLegacyRotationAuditionCommitResult> {
+    const validated = hoopLegacyRotationAuditionCommitInputSchema.parse(input);
+    const stored = this.careerCommands.get(validated.command.commandId);
+    if (stored !== undefined) {
+      if (
+        stored.kind !== 'rotation-audition' ||
+        canonicalJson(stored.command) !== canonicalJson(validated.command)
+      ) {
+        throw conflict('rotation audition command payload changed');
+      }
+      return { status: 'replayed', receipt: stored.receipt as HoopLegacyRotationAuditionReceipt };
+    }
+    const universe = this.universe;
+    if (universe === null) throw new Error('missing universe');
+    if (universe.revision !== validated.command.expectedRevision) {
+      throw stale('stale rotation audition');
+    }
+    this.universe = validated.universe;
+    this.careerCommands.set(validated.command.commandId, {
+      kind: 'rotation-audition',
+      command: validated.command,
+      receipt: validated.receipt,
+    });
+    return { status: 'committed', receipt: validated.receipt };
   }
 
   async getOffseasonCommand(commandId: string): Promise<HoopLegacyOffseasonCommandLookup | null> {

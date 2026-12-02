@@ -14,6 +14,8 @@ import {
 import {
   HOOP_LEGACY_PRE_DRAFT_RULES_VERSION,
   assessHoopLegacyPreDraft,
+  hoopLegacyShowcaseDefaultFor,
+  hoopLegacyShowcaseOptionsFor,
   type HoopLegacyPreDraftInput,
 } from './pre-draft.ts';
 import {
@@ -21,6 +23,11 @@ import {
   hoopLegacyStandardPresetBuild,
   type HoopLegacyProspect,
 } from './prospect.ts';
+import {
+  HOOP_LEGACY_RISE_BACKGROUNDS,
+  HOOP_LEGACY_RISE_BACKGROUND_RULES,
+  hoopLegacyRiseBackgroundProfile,
+} from './prospect-profile.ts';
 import { estimateHoopLegacyDraftRange } from './scouting.ts';
 
 const SEED = seedSchema.parse(seedFromString('hoop-legacy-pre-draft'));
@@ -231,5 +238,105 @@ describe('Hoop Legacy pre-draft assessment', () => {
     expect(() =>
       estimateHoopLegacyDraftRange(prospect('p-different'), { preDraftReport: report }),
     ).toThrow('different prospect');
+  });
+
+  it('orders team fits, close looks, and evidence by the agent priority', () => {
+    const player = prospect();
+    const teams = [
+      ...Array.from({ length: 6 }, (_, index) =>
+        team(`stacked-${String(index)}`, creatorRoster(`stacked-${String(index)}`)),
+      ),
+      ...Array.from({ length: 6 }, (_, index) => team(`open-court-${String(index)}`, [])),
+    ];
+    const early = assessHoopLegacyPreDraft(
+      assessmentInput(player, { teams, priority: 'early-minutes' }),
+    );
+    const contention = assessHoopLegacyPreDraft(
+      assessmentInput(player, { teams, priority: 'contention' }),
+    );
+
+    expect(early.agentPriority?.id).toBe('early-minutes');
+    expect(contention.agentPriority?.id).toBe('contention');
+    expect(early.showcase?.scenarioId).toBe('college');
+    expect(early.teamReads.every((read) => read.reason !== undefined)).toBe(true);
+
+    const openRead = early.teamReads.find((read) => read.franchiseId === 'open-court-0');
+    const stackedRead = early.teamReads.find((read) => read.franchiseId === 'stacked-0');
+    expect(openRead?.priorityFit).toBeGreaterThan(stackedRead?.priorityFit ?? 100);
+
+    const earlyCloseLooks = early.teamReads
+      .filter((read) => read.closeLook === true)
+      .map((read) => read.franchiseId);
+    const contentionCloseLooks = contention.teamReads
+      .filter((read) => read.closeLook === true)
+      .map((read) => read.franchiseId);
+    expect(earlyCloseLooks).not.toEqual(contentionCloseLooks);
+    expect(earlyCloseLooks.every((id) => id.startsWith('open-court'))).toBe(true);
+    expect(contentionCloseLooks.every((id) => id.startsWith('stacked'))).toBe(true);
+    expect(
+      contention.teamReads.find((read) => read.franchiseId === 'stacked-0')?.priorityFit ?? 0,
+    ).toBeGreaterThan(
+      contention.teamReads.find((read) => read.franchiseId === 'open-court-0')?.priorityFit ?? 100,
+    );
+    expect(contention.choices.priority).toBe('contention');
+    expect(contention.choices.showcase).toEqual({ skipped: true });
+    expect(contention.showcase?.choiceId).not.toBe(early.showcase?.choiceId);
+    expect(contention.showcase?.evidence).not.toEqual(early.showcase?.evidence);
+    expect(
+      assessHoopLegacyPreDraft(assessmentInput(player, { teams, priority: 'contention' })),
+    ).toEqual(contention);
+  });
+
+  it('resolves a position-relevant showcase default for every background and position', () => {
+    for (const background of HOOP_LEGACY_RISE_BACKGROUNDS) {
+      for (const position of ['PG', 'SG', 'SF', 'PF', 'C'] as const) {
+        const age = HOOP_LEGACY_RISE_BACKGROUND_RULES[background].ageRange[1];
+        const profile = hoopLegacyRiseBackgroundProfile({
+          background,
+          age,
+          positions: [position],
+        });
+        const player = createHoopLegacyProspect({
+          seed: SEED,
+          build: hoopLegacyStandardPresetBuild({
+            age,
+            positions: [position],
+            ratings: profile.baselineRatings,
+            rise: { background, age },
+          }),
+        });
+        const input = assessmentInput(player, {
+          teams: [team('open')],
+          priority: 'development-support',
+        });
+        const skipped = assessHoopLegacyPreDraft(input);
+        const optionIds = hoopLegacyShowcaseOptionsFor([position]).map((option) => option.id);
+        const defaultId = hoopLegacyShowcaseDefaultFor(
+          [position],
+          player.player.ratings,
+          'development-support',
+        );
+
+        expect(skipped.showcase?.scenarioId).toBe(background);
+        const skippedChoice = skipped.showcase?.choiceId;
+        if (skippedChoice === undefined) throw new Error('Expected a showcase default');
+        expect(optionIds).toContain(skippedChoice);
+        expect(skippedChoice).toBe(defaultId);
+        expect(skipped.showcase?.skipped).toBe(true);
+        expect(skipped.showcase?.evidence.length).toBeGreaterThan(0);
+        expect(assessHoopLegacyPreDraft(input)).toEqual(skipped);
+
+        const chosenId = optionIds.find((id) => id !== defaultId);
+        if (chosenId === undefined) continue;
+        const chosen = assessHoopLegacyPreDraft({
+          ...input,
+          showcase: { choiceId: chosenId },
+        });
+        expect(chosen.showcase?.skipped).toBe(false);
+        expect(chosen.showcase?.choiceId).toBe(chosenId);
+        expect(chosen.choices.showcase).toEqual({ choiceId: chosenId });
+        expect(chosen.showcase?.evidence).not.toEqual(skipped.showcase?.evidence);
+      }
+    }
   });
 });

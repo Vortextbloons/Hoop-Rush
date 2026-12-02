@@ -1,13 +1,19 @@
 import { z } from 'zod';
 import { fullCourtAvailabilitySchema } from './full-court-league.ts';
 import {
+  HOOP_LEGACY_OFFSEASON_PLAN_CATALOG_VERSION,
+  hoopLegacyOffseasonPlanSelectionSchema,
+} from './hoop-legacy-offseason-plan.ts';
+import {
   HOOP_LEGACY_CONTRACT_MAX_YEARS,
   HOOP_LEGACY_MAX_ROSTER_PLAYERS_PER_TEAM,
 } from './hoop-legacy-constants.ts';
 import { hoopLegacyPlayerTotalsSchema } from './hoop-legacy-totals.ts';
 import {
   hoopLegacyDevelopmentCapsSchema,
+  hoopLegacyOriginStoryProfileFactSchema,
   hoopLegacyRiseProfileFactSchema,
+  hoopLegacyRiseRatingKeySchema,
 } from './hoop-legacy-career-entry.ts';
 import {
   HOOP_LEGACY_LEAGUE_SCHEMA_VERSION,
@@ -37,6 +43,20 @@ export const hoopLegacyContractSchema = z
   })
   .strict();
 export type HoopLegacyContract = z.infer<typeof hoopLegacyContractSchema>;
+
+export const hoopLegacyCareerRoleAssignmentSchema = z.enum([
+  'starter',
+  'rotation',
+  'bench',
+  'reserve',
+]);
+export const hoopLegacyCareerRoleSchema = z
+  .object({
+    assignment: hoopLegacyCareerRoleAssignmentSchema,
+    minutesPerGame: z.number().min(0).max(48),
+  })
+  .strict();
+export type HoopLegacyCareerRole = z.infer<typeof hoopLegacyCareerRoleSchema>;
 
 export const HOOP_LEGACY_DEVELOPMENT_FOCUSES = [
   ...REQUIRED_RATING_KEYS,
@@ -197,6 +217,8 @@ export const hoopLegacyLeagueAdditionSchema = z
     developmentCaps: hoopLegacyDevelopmentCapsSchema.optional(),
     /** Rise path facts kept with the drafted rookie for the dossier and growth. */
     riseProfile: hoopLegacyRiseProfileFactSchema.optional(),
+    /** Origin Stories starting breakers kept with the drafted rookie. */
+    originStoryProfile: hoopLegacyOriginStoryProfileFactSchema.optional(),
   })
   .strict()
   .superRefine((addition, context) => {
@@ -300,6 +322,99 @@ export const hoopLegacyRetirementRecordSchema = z
   .strict();
 export type HoopLegacyRetirementRecord = z.infer<typeof hoopLegacyRetirementRecordSchema>;
 
+export const hoopLegacyTrainingCampSkillSchema = z
+  .object({
+    rating: hoopLegacyRiseRatingKeySchema,
+    before: z.number().int().min(0).max(100),
+    after: z.number().int().min(0).max(100),
+    cap: z.number().int().min(0).max(100),
+    headroomBefore: z.number().int().min(0).max(100),
+  })
+  .strict();
+export type HoopLegacyTrainingCampSkill = z.infer<typeof hoopLegacyTrainingCampSkillSchema>;
+
+export const hoopLegacyTrainingCampRatingChangeSchema = z
+  .object({
+    rating: hoopLegacyRiseRatingKeySchema,
+    before: z.number().int().min(0).max(100),
+    after: z.number().int().min(0).max(100),
+  })
+  .strict();
+export type HoopLegacyTrainingCampRatingChange = z.infer<
+  typeof hoopLegacyTrainingCampRatingChangeSchema
+>;
+
+/**
+ * The saved result of the controlled athlete's offseason plan. The completed
+ * season's edition carries it so the camp reveal and every later read replay
+ * the same actual changes, health state, and role context.
+ */
+export const hoopLegacyTrainingCampOutcomeSchema = z
+  .object({
+    catalogVersion: z.literal(HOOP_LEGACY_OFFSEASON_PLAN_CATALOG_VERSION),
+    plan: hoopLegacyOffseasonPlanSelectionSchema,
+    targetedSkills: z.array(hoopLegacyTrainingCampSkillSchema),
+    ratingChanges: z.array(hoopLegacyTrainingCampRatingChangeSchema),
+    overallBefore: z.number().int().min(0).max(100),
+    overallAfter: z.number().int().min(0).max(100),
+    ageBefore: z.number().int().min(0).max(99),
+    ageAfter: z.number().int().min(0).max(99),
+    development: z
+      .object({
+        pointsEarned: z.number().int().nonnegative(),
+        pointsSpent: z.number().int().nonnegative(),
+        pointsRemaining: z.number().int().nonnegative(),
+      })
+      .strict(),
+    healthBefore: fullCourtAvailabilitySchema,
+    healthAfter: fullCourtAvailabilitySchema,
+    recoveryDays: z.number().int().nonnegative(),
+    roleBefore: hoopLegacyCareerRoleSchema.nullable(),
+    roleAfter: hoopLegacyCareerRoleSchema.nullable(),
+    team: z
+      .object({
+        franchiseId: franchiseIdSchema.nullable(),
+        depthRank: z.number().int().min(1).nullable(),
+        playersAheadAtPosition: z.number().int().nonnegative(),
+      })
+      .strict(),
+    rationale: z.string().min(1).max(512),
+    tradeoff: z.string().min(1).max(512),
+  })
+  .strict()
+  .superRefine((outcome, context) => {
+    const targeted = new Set<string>();
+    for (const [index, skill] of outcome.targetedSkills.entries()) {
+      if (targeted.has(skill.rating)) {
+        context.addIssue({
+          code: 'custom',
+          path: ['targetedSkills', index, 'rating'],
+          message: `the training camp repeats ${skill.rating}`,
+        });
+      }
+      targeted.add(skill.rating);
+    }
+    const changed = new Set<string>();
+    for (const [index, change] of outcome.ratingChanges.entries()) {
+      if (changed.has(change.rating)) {
+        context.addIssue({
+          code: 'custom',
+          path: ['ratingChanges', index, 'rating'],
+          message: `the training camp repeats the change for ${change.rating}`,
+        });
+      }
+      changed.add(change.rating);
+    }
+    if (outcome.team.franchiseId === null && outcome.team.depthRank !== null) {
+      context.addIssue({
+        code: 'custom',
+        path: ['team', 'depthRank'],
+        message: 'a player without a team has no depth rank',
+      });
+    }
+  });
+export type HoopLegacyTrainingCampOutcome = z.infer<typeof hoopLegacyTrainingCampOutcomeSchema>;
+
 /**
  * Immutable completed-season archive. It keeps the per-player editions, the
  * auditable movement log, and the rookies/retirements for that season while the
@@ -322,6 +437,11 @@ export const hoopLegacySeasonEditionSchema = z
     rookies: z.array(hoopLegacyRookieRecordSchema),
     retirements: z.array(hoopLegacyRetirementRecordSchema),
     freeAgentIds: z.array(playerIdSchema),
+    /**
+     * The controlled athlete's applied offseason plan and actual training-camp
+     * result. Optional so editions saved before the plan catalog still parse.
+     */
+    trainingCamp: hoopLegacyTrainingCampOutcomeSchema.nullable().optional(),
   })
   .strict()
   .superRefine((edition, context) => {
@@ -369,6 +489,8 @@ export const hoopLegacyOffseasonCareerChoiceSchema = z
   .object({
     voluntaryRetirement: z.boolean(),
     developmentPlan: hoopLegacyDevelopmentPlanSchema.nullable(),
+    /** V1.5 named summer plan; omitted keeps the legacy development behavior. */
+    plan: hoopLegacyOffseasonPlanSelectionSchema.nullable().optional(),
     manualUpgrade: z
       .object({
         focus: hoopLegacyDevelopmentFocusSchema,

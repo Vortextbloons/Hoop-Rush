@@ -4,10 +4,10 @@ import { fullCourtPlayerGameStatsSchema } from './full-court-season.ts';
 import {
   HOOP_LEGACY_MAX_ROSTER_PLAYERS_PER_TEAM,
   HOOP_LEGACY_SEASON_FIXTURE_COUNT,
-  hoopLegacyCareerRoleSchema,
   hoopLegacyGameFactsSchema,
   hoopLegacyUniverseSchema,
 } from './hoop-legacy.ts';
+import { hoopLegacyCareerRoleSchema } from './hoop-legacy-league.ts';
 import {
   hoopLegacyFixtureHealthSchema,
   hoopLegacyGameOutcomeSchema,

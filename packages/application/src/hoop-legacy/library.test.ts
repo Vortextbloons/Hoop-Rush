@@ -165,17 +165,21 @@ test('classifies malformed, unsupported, and invalid backup input', async () => 
   );
   expect(unsupportedFormat).toMatchObject({ status: 'rejected', reason: 'unsupported' });
 
-  const unsupportedSave = await importHoopLegacyUniverse(
-    {
-      json: JSON.stringify({
-        format: HOOP_LEGACY_UNIVERSE_BUNDLE_FORMAT,
-        formatVersion: 1,
-        saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION - 1,
-      }),
-    },
-    dependencies,
-  );
-  expect(unsupportedSave).toMatchObject({ status: 'rejected', reason: 'unsupported' });
+  // The shipped V1 backup uses save schema 4 with rules v1; V1.5 must reject it
+  // on the header alone, before the repository is asked to write anything.
+  const V1_SAVE_SCHEMA_VERSION = 4;
+  const v1Backup = JSON.stringify({
+    format: HOOP_LEGACY_UNIVERSE_BUNDLE_FORMAT,
+    formatVersion: 1,
+    saveSchemaVersion: V1_SAVE_SCHEMA_VERSION,
+  });
+  const unsupportedSave = await importHoopLegacyUniverse({ json: v1Backup }, dependencies);
+  expect(unsupportedSave).toMatchObject({
+    status: 'rejected',
+    reason: 'unsupported',
+    message: `Hoop Legacy save schema ${String(V1_SAVE_SCHEMA_VERSION)} is not supported`,
+  });
+  expect(v1Backup).toContain('"saveSchemaVersion":4');
 
   const invalid = await importHoopLegacyUniverse(
     {

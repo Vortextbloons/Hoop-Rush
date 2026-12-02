@@ -461,6 +461,67 @@ test('lists each earlier V1 save with its own name or saved-id fallback', async 
   }
 });
 
+test('a real V1 save stays visible but unavailable beside a new V1.5 save, and only explicit delete removes it', async () => {
+  const { db, library, universe } = await openRepositories('legacy-library-v1-cutover');
+  try {
+    // The shipped V1 envelope is schema 4 with rules v1. The nested payload is
+    // a valid pre-cutover universe built from the same contracts.
+    const V1_SAVE_SCHEMA_VERSION = 4;
+    const v1Id = idSchema.parse('legacy-v1-career');
+    const v1Universe = makeLibraryUniverse({ universeId: v1Id });
+    const v1UniverseRow = {
+      saveSchemaVersion: V1_SAVE_SCHEMA_VERSION,
+      universeId: v1Id,
+      universe: v1Universe,
+    };
+    const v1MetadataRow = {
+      saveSchemaVersion: V1_SAVE_SCHEMA_VERSION,
+      universeId: v1Id,
+      name: 'V1 Dynasty',
+      archived: false,
+      updatedAtIso: '2026-11-28T10:00:00.000Z',
+    };
+    const v1FactRow = {
+      saveSchemaVersion: V1_SAVE_SCHEMA_VERSION,
+      universeId: v1Id,
+      seasonKey: LIBRARY_FIXTURE_SEASON,
+      fixtureId: 'v1-fixture',
+      scheduleOrder: 0,
+      facts: makeLibraryGameFacts(v1Universe, 0),
+    };
+    await db.table('hoopLegacyUniverses').put(v1UniverseRow);
+    await db.table('hoopLegacyUniverseLibrary').put(v1MetadataRow);
+    await db.table('hoopLegacyGameFacts').put(v1FactRow);
+
+    const current = makeLibraryUniverse({ universeId: 'legacy-v15-career' });
+    await universe.create(current);
+
+    const listed = await library.list();
+    expect(
+      listed.filter((item) => !('unavailable' in item)).map((item) => item.universeId),
+    ).toEqual([current.universeId]);
+    expect(listed.filter((item) => 'unavailable' in item)).toEqual([
+      { universeId: v1Id, unavailable: true, label: 'V1 Dynasty' },
+    ]);
+
+    // Listing and classifying never rewrite or remove the original V1 records.
+    expect(await db.table('hoopLegacyUniverses').get(v1Id)).toEqual(v1UniverseRow);
+    expect(await db.table('hoopLegacyUniverseLibrary').get(v1Id)).toEqual(v1MetadataRow);
+    expect(await db.table('hoopLegacyGameFacts').get([v1Id, 'v1-fixture'])).toEqual(v1FactRow);
+
+    // The guarded explicit-delete path refuses a playable V1.5 save...
+    expect(await universe.deleteUnavailable(current.universeId)).toBe(false);
+    expect(await db.table('hoopLegacyUniverses').get(current.universeId)).toBeDefined();
+    // ...and removes only the V1 save the player confirmed.
+    expect(await universe.deleteUnavailable(v1Id)).toBe(true);
+    expect(await db.table('hoopLegacyUniverses').get(v1Id)).toBeUndefined();
+    expect(await db.table('hoopLegacyGameFacts').get([v1Id, 'v1-fixture'])).toBeUndefined();
+    expect(await db.table('hoopLegacyUniverses').get(current.universeId)).toBeDefined();
+  } finally {
+    db.close();
+  }
+});
+
 test('a current universe with an older child row is damage, not an earlier V1 save', async () => {
   const { db, library, universe } = await openRepositories('legacy-library-mixed-version');
   try {

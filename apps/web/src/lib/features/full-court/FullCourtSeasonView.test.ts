@@ -44,20 +44,34 @@ describe('FullCourtSeasonView', () => {
     expect(body).toContain('safe-area-inset-bottom');
   });
 
-  test('shows the committed score and record in the compact live view', () => {
+  test('keeps the hub visible and shows the ticker where the sim controls were', () => {
     const { body } = render(FullCourtSeasonView, {
       props: {
         ...base,
         busy: true,
         simulating: true,
         simProgress: { completed: 1, total: 5, latestScore: score, record: { wins: 7, losses: 3 } },
+        simTicker: [
+          {
+            gameId: fixture.gameId,
+            slot: fixture.slot,
+            opponentTeamId:
+              fixture.homeTeamId === userTeamId ? fixture.awayTeamId : fixture.homeTeamId,
+            userHome: fixture.homeTeamId === userTeamId,
+            scoreLabel: '101–93',
+            won: true,
+            record: { wins: 7, losses: 3 },
+          },
+        ],
         onStopAfterGame: () => {},
       },
     });
     expect(body).toContain('Season simulation progress');
+    expect(body).toContain('sim-tick');
+    expect(body).toContain(`G${String(fixture.slot)}`);
     expect(body).toContain('101–93');
     expect(body).toContain('7–3');
-    expect(body).not.toContain('Game day readiness');
+    expect(body).toContain('Game day readiness');
     expect(body).not.toContain('Games to simulate');
   });
 

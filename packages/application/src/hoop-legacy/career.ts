@@ -11,7 +11,6 @@
   idSchema,
   seasonDigestHex,
   type HoopLegacyCareer,
-  type HoopLegacyCareerRole,
   type HoopLegacyCareerSetupSelection,
   type HoopLegacyDraftFacts,
   type HoopLegacyLeagueAddition,
@@ -25,6 +24,7 @@
 import {
   HOOP_LEGACY_CREATION_RULES_VERSION,
   HOOP_LEGACY_DRAFT_RULES_VERSION,
+  hoopLegacyRookieOpportunity,
   type HoopLegacyBuildInput,
   type HoopLegacyProspect,
 } from '@hoop-rush/engine';
@@ -136,26 +136,6 @@ function stableCareerId(universeId: string, draftId: string): Id {
   );
 }
 
-/**
- * Simple, documented V1 role policy. It gives the controlled rookie a real
- * rotation slot and minutes immediately; the later career milestone owns
- * development, trust, and role changes.
- */
-export function hoopLegacyRoleForDraftPick(pick: number): HoopLegacyCareerRole {
-  if (pick <= 5) return { assignment: 'starter', minutesPerGame: 30 };
-  if (pick <= 14) return { assignment: 'rotation', minutesPerGame: 24 };
-  if (pick <= 30) return { assignment: 'rotation', minutesPerGame: 18 };
-  return { assignment: 'bench', minutesPerGame: 12 };
-}
-
-export function hoopLegacyRoleForUndraftedSigning(
-  contractKind: 'two-way' | 'training-camp',
-): HoopLegacyCareerRole {
-  return contractKind === 'two-way'
-    ? { assignment: 'bench', minutesPerGame: 10 }
-    : { assignment: 'reserve', minutesPerGame: 6 };
-}
-
 function leagueAdditionFor(input: {
   readonly prospect: HoopLegacyProspect;
   readonly franchiseId: string;
@@ -183,6 +163,34 @@ function leagueAdditionFor(input: {
     ...(input.prospect.riseProfile === undefined
       ? {}
       : { riseProfile: input.prospect.riseProfile }),
+    ...(input.prospect.originStoryProfile === undefined
+      ? {}
+      : { originStoryProfile: input.prospect.originStoryProfile }),
+  });
+}
+
+function rookieOpportunityFor(input: {
+  readonly universe: HoopLegacyUniverse;
+  readonly additions: readonly HoopLegacyLeagueAddition[];
+  readonly franchiseId: string;
+  readonly prospect: HoopLegacyProspect;
+  readonly pick: number | null;
+  readonly round: number | null;
+  readonly contractKind: 'two-way' | 'training-camp' | null;
+  readonly readiness: number;
+}) {
+  const rosterUniverse: HoopLegacyUniverse = {
+    ...input.universe,
+    league: { version: 1, additions: [...input.additions] },
+    career: null,
+  };
+  return hoopLegacyRookieOpportunity({
+    controlledPlayerId: input.prospect.player.playerId,
+    pick: input.pick,
+    round: input.round,
+    contractKind: input.contractKind,
+    readiness: input.readiness,
+    roster: hoopLegacyLiveRosterPlayers(rosterUniverse, input.franchiseId),
   });
 }
 
@@ -437,6 +445,23 @@ export async function startHoopLegacyCareer(
   }
 
   const careerId = stableCareerId(universe.universeId, draftFacts.draftId);
+  const draftedPick =
+    placement === null
+      ? undefined
+      : draftFacts.picks.find((pick) => pick.prospectId === controlled.prospectId);
+  const opportunity =
+    placement === null
+      ? null
+      : rookieOpportunityFor({
+          universe,
+          additions,
+          franchiseId: placement.franchiseId,
+          prospect: controlled,
+          pick: placement.pick,
+          round: placement.round,
+          contractKind: null,
+          readiness: draftedPick?.readiness ?? controlled.overall,
+        });
   const career: HoopLegacyCareer = {
     careerId,
     controlledPlayerId: controlled.prospectId,
@@ -449,7 +474,10 @@ export async function startHoopLegacyCareer(
     draftId: draftFacts.draftId,
     status: drafted ? 'active' : 'awaiting-signing',
     placement,
-    role: placement !== null ? hoopLegacyRoleForDraftPick(placement.pick) : null,
+    role: opportunity?.role ?? null,
+    ...(opportunity === null
+      ? {}
+      : { investment: opportunity.investment, outlook: opportunity.outlook }),
     pendingOffers: drafted ? [] : draftFacts.undraftedOffers.map((offer) => ({ ...offer })),
     rulesVersion: HOOP_LEGACY_CAREER_RULES_VERSION,
     startedAtIso: command.startedAtIso,
@@ -547,6 +575,20 @@ export async function signHoopLegacyUndraftedProspect(
     draftPick: null,
     universe,
   });
+  const additions = [
+    ...(universe.league?.version === 1 ? universe.league.additions : []),
+    addition,
+  ];
+  const opportunity = rookieOpportunityFor({
+    universe,
+    additions,
+    franchiseId: command.franchiseId,
+    prospect,
+    pick: null,
+    round: null,
+    contractKind: command.contractKind,
+    readiness: prospect.overall,
+  });
   const nextCareer: HoopLegacyCareer = {
     ...career,
     status: 'active',
@@ -555,7 +597,9 @@ export async function signHoopLegacyUndraftedProspect(
       franchiseId: command.franchiseId,
       contractKind: command.contractKind,
     },
-    role: hoopLegacyRoleForUndraftedSigning(command.contractKind),
+    role: opportunity.role,
+    investment: opportunity.investment,
+    outlook: opportunity.outlook,
     pendingOffers: [],
   };
   const nextDraft: HoopLegacyDraftFacts = {
@@ -569,7 +613,7 @@ export async function signHoopLegacyUndraftedProspect(
     revision: command.expectedRevision + 1,
     league: {
       version: 1,
-      additions: [...(universe.league?.version === 1 ? universe.league.additions : []), addition],
+      additions,
     },
     career: nextCareer,
   };

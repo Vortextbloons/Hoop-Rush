@@ -27,7 +27,13 @@ import {
 } from '@hoop-rush/data-contracts';
 import { clamp, compareStrings } from '../../domain/math.ts';
 import { createRng, shuffle, type Rng } from '../../sim/rng.ts';
-import { developHoopLegacyPlayer } from './development.ts';
+import { developHoopLegacyPlayer, type HoopLegacyRatingChange } from './development.ts';
+import {
+  resolveHoopLegacyOffseasonPlan,
+  type HoopLegacyOffseasonPlanEffect,
+  type HoopLegacyOffseasonPlanSelection,
+} from './offseason-plan.ts';
+import { hoopLegacyOverallOf } from './prospect.ts';
 import { createHoopLegacyFreeAgentOffers } from './free-agency.ts';
 import {
   buildHoopLegacyDraftOrder,
@@ -74,6 +80,8 @@ export interface HoopLegacyOffseasonCareer {
   readonly voluntaryRetirement?: boolean;
   /** Controlled development plan applied to natural growth. */
   readonly developmentPlan?: HoopLegacyDevelopmentPlan | null;
+  /** V1.5 named summer plan; omitted keeps the legacy development behavior. */
+  readonly offseasonPlan?: HoopLegacyOffseasonPlanSelection | null;
   /** Banked development points to spend this offseason. */
   readonly manualUpgrade?: {
     readonly focus: HoopLegacyDevelopmentFocus;
@@ -111,6 +119,20 @@ export interface HoopLegacyRetirement {
   readonly editions: readonly HoopLegacyPlayerEdition[];
 }
 
+/** The engine-owned facts behind one applied offseason plan. */
+export interface HoopLegacyOffseasonTrainingCampFacts {
+  readonly plan: HoopLegacyOffseasonPlanSelection;
+  readonly targetedSkills: readonly HoopLegacyRatingChange['rating'][];
+  readonly ratingChanges: readonly HoopLegacyRatingChange[];
+  readonly overallBefore: number;
+  readonly overallAfter: number;
+  readonly ageBefore: number;
+  readonly ageAfter: number;
+  readonly developmentPointsEarned: number;
+  readonly developmentPointsSpent: number;
+  readonly developmentPointsRemaining: number;
+}
+
 export interface HoopLegacyOffseasonCareerResult {
   readonly playerId: PlayerId;
   readonly personId: Id;
@@ -121,6 +143,8 @@ export interface HoopLegacyOffseasonCareerResult {
   readonly contract: HoopLegacyContract | null;
   readonly role: HoopLegacyCareerRole | null;
   readonly retirement: HoopLegacyRetirement | null;
+  /** Present only when the controlled athlete selected a V1.5 summer plan. */
+  readonly trainingCamp?: HoopLegacyOffseasonTrainingCampFacts | null;
   /** Deterministic veteran market while the controlled athlete is unsigned. */
   readonly freeAgentOffers?: readonly HoopLegacyFreeAgentOffer[];
 }
@@ -604,6 +628,9 @@ export function runHoopLegacyOffseason(input: HoopLegacyOffseasonInput): HoopLeg
   const nextSeasonKey = nextHoopLegacySeasonKey(input.seasonKey);
   const cycleSeed = subSeed(input.seed, `cycle:${input.seasonKey}`);
   const career = input.career ?? null;
+  const careerPlan: HoopLegacyOffseasonPlanEffect | null =
+    career?.offseasonPlan == null ? null : resolveHoopLegacyOffseasonPlan(career.offseasonPlan);
+  let controlledTrainingCamp: HoopLegacyOffseasonTrainingCampFacts | null = null;
   /**
    * The controlled athlete never receives an AI offer. If their contract
    * expires or they are waived they stay unsigned and the application presents
@@ -674,11 +701,29 @@ export function runHoopLegacyOffseason(input: HoopLegacyOffseasonInput): HoopLeg
               controlledPlayer: true,
               bankedDevelopmentPoints: player.bankedDevelopmentPoints ?? 0,
               developmentPlan: careerInput.developmentPlan ?? null,
+              ...(careerPlan === null ? {} : { offseasonPlan: careerPlan }),
               ...(careerInput.manualUpgrade == null
                 ? {}
                 : { manualUpgrade: careerInput.manualUpgrade }),
             }),
       });
+      if (careerInput !== null && careerPlan !== null) {
+        controlledTrainingCamp = {
+          plan: careerPlan.selection,
+          targetedSkills: [...careerPlan.focusSkills],
+          ratingChanges: development.ratingChanges,
+          overallBefore: hoopLegacyOverallOf(player.player.ratings, player.player.positions),
+          overallAfter: hoopLegacyOverallOf(
+            development.player.ratings,
+            development.player.positions,
+          ),
+          ageBefore: player.age,
+          ageAfter: development.age,
+          developmentPointsEarned: development.developmentPointsEarned,
+          developmentPointsSpent: development.developmentPointsSpent,
+          developmentPointsRemaining: development.developmentPointsRemaining,
+        };
+      }
       const versionId =
         development.player.playerVersionId ??
         newPlayerVersionId({
@@ -1007,6 +1052,7 @@ export function runHoopLegacyOffseason(input: HoopLegacyOffseasonInput): HoopLeg
         contract: null,
         role: null,
         retirement,
+        trainingCamp: controlledTrainingCamp,
       };
     } else {
       let holder: HoopLegacyRosterTeam | undefined;
@@ -1046,6 +1092,7 @@ export function runHoopLegacyOffseason(input: HoopLegacyOffseasonInput): HoopLeg
         contract: holderPlayer?.contract ?? null,
         role: holderPlayer?.role ?? null,
         retirement: null,
+        trainingCamp: controlledTrainingCamp,
         ...(unsigned === undefined ? {} : { freeAgentOffers }),
       };
     }

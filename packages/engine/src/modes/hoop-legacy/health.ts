@@ -373,14 +373,13 @@ export function carryHoopLegacyTeamHealth(input: {
     for (const [playerId, player] of Object.entries(parsed.players)) {
       const returnDay = player.availableFromDay;
       if (returnDay === null) continue;
-      const carriedReturnDay =
-        legacyCalendar && legacyNextSeasonBase !== null
-          ? returnDay > legacyNextSeasonBase
-            ? input.nextDayOffset + returnDay - legacyNextSeasonBase
-            : null
-          : returnDay > input.nextDayOffset
-            ? returnDay
-            : null;
+      const carriedReturnDay = legacyCalendar
+        ? returnDay > legacyNextSeasonBase
+          ? input.nextDayOffset + returnDay - legacyNextSeasonBase
+          : null
+        : returnDay > input.nextDayOffset
+          ? returnDay
+          : null;
       if (carriedReturnDay !== null) {
         injuries.set(playerId, Math.max(carriedReturnDay, injuries.get(playerId) ?? 0));
       }
@@ -407,6 +406,43 @@ export function carryHoopLegacyTeamHealth(input: {
     }
   }
   return carried;
+}
+
+/**
+ * Shortens one player's recorded injury absence by a bounded summer recovery
+ * program. It never invents a new injury, never changes another player, and
+ * leaves the calendar from the committed season intact.
+ */
+export function recoverHoopLegacyTeamHealth(input: {
+  readonly previous: Readonly<Record<string, FullCourtTeamHealth>>;
+  readonly playerId: string;
+  readonly recoveryDays: number;
+}): Record<string, FullCourtTeamHealth> {
+  if (!Number.isSafeInteger(input.recoveryDays) || input.recoveryDays < 0) {
+    throw new Error('hoop legacy: recovery days must be a nonnegative integer');
+  }
+  if (input.recoveryDays === 0) return { ...input.previous };
+  const next: Record<string, FullCourtTeamHealth> = {};
+  for (const [franchiseId, team] of Object.entries(input.previous)) {
+    const parsed = fullCourtTeamHealthSchema.parse(team);
+    const playerKey = input.playerId as keyof typeof parsed.players;
+    const player = parsed.players[playerKey];
+    if (player === undefined || player.availableFromDay === null) {
+      next[franchiseId] = parsed;
+      continue;
+    }
+    next[franchiseId] = fullCourtTeamHealthSchema.parse({
+      ...parsed,
+      players: {
+        ...parsed.players,
+        [playerKey]: {
+          ...player,
+          availableFromDay: Math.max(0, player.availableFromDay - input.recoveryDays),
+        },
+      },
+    });
+  }
+  return next;
 }
 
 /** The packaged population prior, when the profile set has one. */

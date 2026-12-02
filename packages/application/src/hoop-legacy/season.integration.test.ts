@@ -13,6 +13,7 @@ import {
 } from '@hoop-rush/data-contracts';
 import {
   createEngineContext,
+  hoopLegacyOverallOf,
   hoopLegacyStandardPresetBuild,
   simulateHoopLegacyHealthFixture,
   simulateRecordedHoopLegacyHealthFixture,
@@ -170,6 +171,7 @@ test(
         career: {
           voluntaryRetirement: false,
           developmentPlan: { focus: 'shooting' },
+          plan: { planId: 'run-the-second-unit' },
           manualUpgrade: { focus: 'threePoint', points: 2 },
           contractChoice: 're-sign',
         },
@@ -194,6 +196,20 @@ test(
     expect(controlledEdition).toBeDefined();
     expect(controlledEdition?.regularSeason.gamesPlayed).toBeGreaterThan(0);
     expect(controlledEdition?.playoffs).toBeDefined();
+    const savedCamp = historyAfterFirst?.editions[0]?.trainingCamp ?? null;
+    expect(savedCamp).not.toBeNull();
+    expect(savedCamp?.plan.planId).toBe('run-the-second-unit');
+    expect(savedCamp?.targetedSkills.map((skill) => skill.rating)).toEqual([
+      'ballHandling',
+      'passing',
+      'offensiveIq',
+    ]);
+    expect(savedCamp?.overallAfter).toBeGreaterThanOrEqual(0);
+    expect(savedCamp?.overallAfter).toBeLessThanOrEqual(100);
+    expect(savedCamp?.healthBefore.playerId).toBe(controlledId);
+    expect(savedCamp?.healthAfter.playerId).toBe(controlledId);
+    expect(savedCamp?.team.franchiseId).toBe(firstOffseason.career?.placement?.franchiseId);
+    expect(firstOffseason.trainingCamp).toEqual(savedCamp);
     const seasonTwoUniverse = firstOffseason.universe;
     const controlledState =
       seasonTwoUniverse.league?.version === 2
@@ -205,6 +221,12 @@ test(
     expect(controlledState?.age).toBeGreaterThan(19);
     expect(controlledState?.contract.yearsRemaining).toBeGreaterThan(0);
     expect(controlledState?.development.plan?.focus).toBe('shooting');
+    if (controlledState !== undefined) {
+      expect(savedCamp?.overallAfter).toBe(controlledState.player.overall);
+      expect(controlledState.player.overall).toBe(
+        hoopLegacyOverallOf(controlledState.player.ratings, controlledState.player.positions),
+      );
+    }
 
     const replayed = await advanceHoopLegacyOffseason(
       {
@@ -216,6 +238,7 @@ test(
         career: {
           voluntaryRetirement: false,
           developmentPlan: { focus: 'shooting' },
+          plan: { planId: 'run-the-second-unit' },
           manualUpgrade: { focus: 'threePoint', points: 2 },
           contractChoice: 're-sign',
         },
@@ -225,6 +248,7 @@ test(
       dependencies,
     );
     expect(replayed.kind).toBe('replayed');
+    expect(replayed.kind === 'replayed' ? replayed.trainingCamp : null).toEqual(savedCamp);
     const stale = await advanceHoopLegacyOffseason(
       {
         universeId,
@@ -285,6 +309,10 @@ test(
     expect(recap?.seasons.every((entry) => entry.player.playerId === controlledId)).toBe(true);
     const history = await openHoopLegacyLeagueHistory({ universeId }, dependencies);
     expect(history?.editions).toHaveLength(2);
+    expect(
+      history?.editions.find((entry) => entry.seasonKey === second.universe.seasonKey)
+        ?.trainingCamp ?? null,
+    ).toBeNull();
     expect(history?.universe.seasonNumber).toBe(3);
     expect(history?.universe.career?.status).toBe('retired');
 

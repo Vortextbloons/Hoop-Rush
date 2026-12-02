@@ -1,14 +1,18 @@
 import {
   HOOP_LEGACY_CREATION_RULES,
+  HOOP_LEGACY_ORIGIN_STORY_BREAKER_RULES,
   HOOP_LEGACY_RISE_BACKGROUND_RULES,
   HOOP_LEGACY_RISE_PROFILE_RULES,
   createHoopLegacyProspect,
   getHoopLegacyOriginStory,
   hoopLegacyRiseBackgroundProfile,
   hoopLegacyRisePathCatalog,
+  hoopLegacyShowcaseDefaultFor,
+  hoopLegacyShowcaseOptionsFor,
   hoopLegacyStandardPresetBuild,
   previewHoopLegacyBuild,
   scoutHoopLegacyProspect,
+  type HoopLegacyAgentPriority,
   type HoopLegacyBuildInput,
   type HoopLegacyBuildPreview,
   type HoopLegacyBuildRules,
@@ -17,6 +21,7 @@ import {
   type HoopLegacyProspect,
   type HoopLegacyRiseBackground,
   type HoopLegacyRisePreview,
+  type HoopLegacyShowcaseChoice,
   type HoopLegacyUnrestrictedBuildPreview,
   type HoopLegacyWorkoutFocus,
 } from '@hoop-rush/engine';
@@ -56,6 +61,7 @@ import type {
   HoopLegacyRatingKey,
   HoopLegacyRatingNotice,
   HoopLegacyScoutingView,
+  HoopLegacyStoryBreakersView,
   HoopLegacyValidationIssueView,
 } from './hoop-legacy-builder-view.js';
 
@@ -72,6 +78,12 @@ export interface HoopLegacyBuilderRiseDraft {
   readonly capBreakers: readonly (HoopLegacyRatingKey | null)[];
 }
 
+/** Pending Origin Stories breakers; the story itself comes from the setup. */
+export interface HoopLegacyBuilderStoryDraft {
+  /** Slot order; repeats are allowed, so slots on one attribute stack. */
+  readonly capBreakers: readonly (HoopLegacyRatingKey | null)[];
+}
+
 export interface HoopLegacyBuilderDraft {
   readonly firstName: string;
   readonly lastName: string;
@@ -84,6 +96,8 @@ export interface HoopLegacyBuilderDraft {
   readonly portraitId: PortraitId | null;
   /** V1.5 Rise path facts; null for The Lab and Origin Stories. */
   readonly rise: HoopLegacyBuilderRiseDraft | null;
+  /** V1.5 Origin Stories breakers; null for The Rise and The Lab. */
+  readonly story: HoopLegacyBuilderStoryDraft | null;
 }
 
 const POSITION_LABELS: Readonly<Record<Position, string>> = {
@@ -323,6 +337,7 @@ function splitDisplayName(displayName: string): { firstName: string; lastName: s
 function draftFromBuild(
   build: HoopLegacyBuildInput,
   rise: HoopLegacyBuilderRiseDraft | null,
+  story: HoopLegacyBuilderStoryDraft | null = null,
 ): HoopLegacyBuilderDraft {
   const name = splitDisplayName(build.displayName);
   return {
@@ -335,6 +350,7 @@ function draftFromBuild(
     ratings: { ...build.ratings },
     portraitId: null,
     rise,
+    story,
   };
 }
 
@@ -353,7 +369,12 @@ export function hoopLegacyInitialBuilderDraft(): HoopLegacyBuilderDraft {
 export function hoopLegacyOriginStoryBuilderDraft(
   storyId: HoopLegacyOriginStoryId,
 ): HoopLegacyBuilderDraft {
-  return draftFromBuild(getHoopLegacyOriginStory(storyId).build, null);
+  return draftFromBuild(getHoopLegacyOriginStory(storyId).build, null, {
+    capBreakers: Array.from(
+      { length: HOOP_LEGACY_ORIGIN_STORY_BREAKER_RULES.capBreakers },
+      () => null,
+    ),
+  });
 }
 
 /** The builder draft for the chosen career entry path. */
@@ -400,6 +421,17 @@ export function hoopLegacyBuilderInput(draft: HoopLegacyBuilderDraft): HoopLegac
             background: draft.rise.background,
             ...(draft.rise.standoutTool === null ? {} : { standoutTool: draft.rise.standoutTool }),
             capBreakers: draft.rise.capBreakers.filter(
+              (key): key is HoopLegacyRatingKey => key !== null,
+            ),
+          },
+        }),
+    // Only an Origin Stories draft opts in. Rise and The Lab keep the legacy
+    // build input so their callers and saved shapes stay exactly as shipped.
+    ...(draft.story === null
+      ? {}
+      : {
+          originStory: {
+            capBreakers: draft.story.capBreakers.filter(
               (key): key is HoopLegacyRatingKey => key !== null,
             ),
           },
@@ -475,22 +507,73 @@ export function hoopLegacyHeightLabel(inches: number): string {
 const RISE_SLOT_COUNT = HOOP_LEGACY_RISE_PROFILE_RULES.capBreakers;
 
 /**
+ * Keeps a story build legal when its caps move under an already-bought rating.
+ * A removed or reassigned breaker lowers a cap, and a body change moves the
+ * effective rating, so either can push a purchased point past the ceiling.
+ * Clamping the entered value returns the spend automatically because pricing
+ * reads the same draft, and the notice names the affected skills.
+ */
+function clampHoopLegacyStoryRatings(
+  draft: HoopLegacyBuilderDraft,
+  rules: HoopLegacyBuildRules,
+): { readonly draft: HoopLegacyBuilderDraft; readonly notice: string | null } {
+  const preview = previewHoopLegacyBuild(hoopLegacyBuilderInput(draft), rules);
+  const ratings: SimulationRatings = { ...draft.ratings };
+  const clamped: HoopLegacyRatingKey[] = [];
+  for (const key of REQUIRED_RATING_KEYS) {
+    const limit = preview.ratingLimits[key];
+    if (ratings[key] > limit.maximum) {
+      ratings[key] = limit.maximum;
+      clamped.push(key);
+    } else if (ratings[key] < limit.minimum) {
+      ratings[key] = limit.minimum;
+    }
+  }
+  if (clamped.length === 0) return { draft, notice: null };
+  const names = clamped.map((key) => RATING_LABELS[key].toLowerCase()).join(', ');
+  return {
+    draft: { ...draft, ratings },
+    notice: `The story cap could not hold every bought point: ${names} moved down to stay inside the cap. That spend returned to the budget.`,
+  };
+}
+
+/**
  * The one rule for a change that moves the path's starting profile: the age,
- * background, frame, or position. A deliberate edit is stored as its offset
- * above the profile the player was looking at, so the new profile carries that
- * intent forward, an untouched row lands exactly on the new free baseline, and
- * a row the new cap cannot hold clamps with a named notice. Breakers are
- * replayed against the new caps, and one that no longer buys a full point
- * returns to its slot rather than being applied silently.
+ * background, standout tool, frame, or position. A deliberate edit is read as
+ * its offset above the profile the player was looking at, so the new profile
+ * carries that intent forward, an untouched row lands exactly on the new free
+ * baseline, and a row the new cap cannot hold clamps with a named notice.
+ * Breakers are replayed against the new caps, and one that no longer buys a
+ * full point returns to its slot rather than being applied silently.
+ *
+ * The free reference the engine charges from is the *effective* starting
+ * profile (the rated value after the frame trade-off), so the offset must be
+ * measured against that. Using the pre-frame baseline would treat a path whose
+ * frame moves speed or strength as if the player had bought those points.
+ *
+ * An Origin Story reuses the same rule: its caps are authored facts, so a
+ * breaker or body change clamps any bought point the new limit cannot hold.
  */
 export function hoopLegacyRiseRebase(
   draft: HoopLegacyBuilderDraft,
-  patch: Partial<Pick<HoopLegacyBuilderDraft, 'age' | 'position' | 'heightInches' | 'weightLbs'>>,
+  patch: Partial<
+    Pick<
+      HoopLegacyBuilderDraft,
+      'age' | 'position' | 'heightInches' | 'weightLbs' | 'rise' | 'story'
+    >
+  >,
   rules: HoopLegacyBuildRules = { mode: 'rise' },
 ): { readonly draft: HoopLegacyBuilderDraft; readonly notice: string | null } {
   const next: HoopLegacyBuilderDraft = { ...draft, ...patch };
+  if (next.rise === null) {
+    // A story's ceilings come from its authored data, so a body or breaker
+    // change only moves the effective ratings. Clamp a bought point the story
+    // cap can no longer hold so the builder stays legal without moving the cap.
+    return next.story === null
+      ? { draft: next, notice: null }
+      : clampHoopLegacyStoryRatings(next, rules);
+  }
   const rise = next.rise;
-  if (rise === null) return { draft: next, notice: null };
   const before = previewHoopLegacyBuild(hoopLegacyBuilderInput(draft), rules);
   const base = before.rise;
   if (base === null) return { draft: next, notice: null };
@@ -503,12 +586,13 @@ export function hoopLegacyRiseRebase(
   const ratings: SimulationRatings = { ...draft.ratings };
   const clamped: HoopLegacyRatingKey[] = [];
   for (const key of REQUIRED_RATING_KEYS) {
-    const offset = draft.ratings[key] - base.baselineRatings[key];
+    // A deliberate gain is what the player bought above the free profile's
+    // effective rating; anything at or below it was free and stays free.
+    const bought = Math.max(0, before.effectiveRatings[key] - base.effectiveBaseline[key]);
     const limit = first.ratingLimits[key];
-    const value =
-      offset <= 0 ? newBase.baselineRatings[key] : newBase.baselineRatings[key] + offset;
+    const value = newBase.baselineRatings[key] + bought;
     const bounded = Math.min(limit.maximum, Math.max(limit.minimum, value));
-    if (offset > 0 && bounded < newBase.baselineRatings[key] + offset) clamped.push(key);
+    if (bought > 0 && bounded < value) clamped.push(key);
     ratings[key] = bounded;
   }
 
@@ -589,12 +673,24 @@ interface ScoutViewReport {
   readonly potential: { readonly low: number; readonly high: number };
   readonly strengths: readonly { readonly code: keyof typeof STRENGTH_LABELS }[];
   readonly weaknesses: readonly { readonly code: keyof typeof WEAKNESS_LABELS }[];
+  readonly preDraft?: {
+    readonly agentPriority: { readonly id: string; readonly label: string; readonly note: string };
+    readonly showcase: {
+      readonly scenarioLabel: string;
+      readonly choiceLabel: string;
+      readonly skipped: boolean;
+      readonly score: number;
+      readonly note: string;
+      readonly evidence: readonly { readonly field: HoopLegacyRatingKey; readonly value: number }[];
+    };
+  } | null;
 }
 
 export function hoopLegacyScoutingViewOf(
   report: ScoutViewReport | null,
   reason: string | null = null,
   path: HoopLegacyPathView | null = null,
+  preDraft: ScoutViewReport['preDraft'] = null,
 ): HoopLegacyScoutingView {
   if (report === null) {
     return {
@@ -607,9 +703,12 @@ export function hoopLegacyScoutingViewOf(
       comparisons: [],
       outlook: null,
       path,
+      agentPriority: null,
+      showcase: null,
       message: 'Finish the blocking build issues and the live report appears here.',
     };
   }
+  const resolvedPreDraft = preDraft ?? report.preDraft ?? null;
   const comparisons: HoopLegacyComparisonView[] = COMPARISONS[report.archetype].map((template) => ({
     face: {
       playerId: template.playerId,
@@ -645,6 +744,22 @@ export function hoopLegacyScoutingViewOf(
     comparisons,
     outlook,
     path,
+    agentPriority: resolvedPreDraft?.agentPriority ?? null,
+    showcase:
+      resolvedPreDraft === null
+        ? null
+        : {
+            scenarioLabel: resolvedPreDraft.showcase.scenarioLabel,
+            choiceLabel: resolvedPreDraft.showcase.choiceLabel,
+            skipped: resolvedPreDraft.showcase.skipped,
+            score: resolvedPreDraft.showcase.score,
+            note: resolvedPreDraft.showcase.note,
+            evidence: resolvedPreDraft.showcase.evidence.map((entry) => ({
+              id: entry.field,
+              label: ratingLabel(entry.field),
+              valueLabel: String(entry.value),
+            })),
+          },
     updatedLabel: 'Updated with this rating change',
   };
 }
@@ -675,11 +790,15 @@ function capRangeOf(preview: HoopLegacyBuildPreview | HoopLegacyUnrestrictedBuil
   readonly min: number;
   readonly max: number;
 } {
-  if (preview.rise === null) {
+  if (preview.rise === null && preview.originStory?.eligible !== true) {
     return {
       min: HOOP_LEGACY_CREATION_RULES.ratingMaximum,
       max: HOOP_LEGACY_CREATION_RULES.ratingMaximum,
     };
+  }
+  if (preview.rise === null) {
+    const caps = REQUIRED_RATING_KEYS.map((key) => preview.originStory?.caps[key] ?? 0);
+    return { min: Math.min(...caps), max: Math.max(...caps) };
   }
   return preview.rise.attributes.reduce(
     (range, entry) => ({
@@ -789,6 +908,46 @@ export function hoopLegacyPathChooserViewOf(
     }),
     ageRange: { min: rules.ageRange[0], max: rules.ageRange[1] },
     ageNote: `${selected?.label ?? rules.label} starts at ${String(rules.ageRange[0])} to ${String(rules.ageRange[1])}.`,
+  };
+}
+
+/**
+ * The standard Origin Story breaker picker. Every number comes from the
+ * engine's preview against the authored catalog story, so the view only labels
+ * the caps it is given and never recomputes eligibility.
+ */
+export function hoopLegacyStoryBreakersViewOf(
+  preview: HoopLegacyBuildPreview | HoopLegacyUnrestrictedBuildPreview,
+  draft: HoopLegacyBuilderDraft,
+): HoopLegacyStoryBreakersView | null {
+  const originStory = preview.originStory;
+  const story = draft.story;
+  if (originStory === null || !originStory.eligible || story === null) return null;
+  const slots = Array.from({ length: originStory.capBreakersAvailable }, (_, index) => {
+    const rating = story.capBreakers[index] ?? null;
+    if (rating === null) return { index, rating: null, label: null, capLabel: null };
+    return {
+      index,
+      rating,
+      label: RATING_LABELS[rating],
+      capLabel: String(originStory.caps[rating]),
+      currentLabel: String(draft.ratings[rating]),
+    };
+  });
+  const caps = REQUIRED_RATING_KEYS.map((key) => originStory.caps[key]);
+  return {
+    standoutTool: originStory.standoutTool,
+    standoutToolLabel:
+      originStory.standoutTool === null ? null : RATING_LABELS[originStory.standoutTool],
+    capRange: { min: Math.min(...caps), max: Math.max(...caps) },
+    note: `Each breaker adds one point to a skill's development cap. Current ratings, overall, and budget stay put, and three breakers can stack on one skill. Ratings entered also stay inside each skill's cap, so a breaker can allow a legal gain now instead of waiting for growth.`,
+    breakers: {
+      total: originStory.capBreakersAvailable,
+      used: originStory.capBreakers.length,
+      remaining: originStory.capBreakersRemaining,
+      standoutOptions: [],
+      slots,
+    },
   };
 }
 
@@ -914,8 +1073,12 @@ export interface HoopLegacyBuilderPresentationInput {
     | 'onBackgroundChange'
     | 'onStandoutToolChange'
     | 'onCapBreakerChange'
+    | 'onStoryCapBreakerChange'
     | 'onWorkoutFocusChange'
     | 'onInterviewRoleChange'
+    | 'onAgentPriorityChange'
+    | 'onShowcaseChange'
+    | 'onShowcaseSkip'
     | 'onResetStage'
     | 'onResetBuild'
     | 'onComplete'
@@ -975,13 +1138,83 @@ function choiceLabel<TId extends string>(
   return options.find((option) => option.id === id)?.label ?? id;
 }
 
+const PRIORITY_OPTIONS: readonly HoopLegacyAssessmentChoiceView<HoopLegacyAgentPriority>[] = [
+  {
+    id: 'early-minutes',
+    label: 'Early minutes',
+    note: 'Find the clearest path to playing time now.',
+  },
+  {
+    id: 'development-support',
+    label: 'Development support',
+    note: 'Prioritize a staff that invests reps in young players.',
+  },
+  { id: 'contention', label: 'Contention', note: 'Prioritize a team ready to win now.' },
+];
+
+function showcaseOptionsOf(
+  positions: readonly Position[],
+): readonly HoopLegacyAssessmentChoiceView<HoopLegacyShowcaseChoice>[] {
+  return hoopLegacyShowcaseOptionsFor(positions).map((option) => ({
+    id: option.id,
+    label: option.label,
+    note: option.note,
+  }));
+}
+
 function assessmentViewOf(input: {
   readonly report: HoopLegacyDraftClassReport;
   readonly choices: HoopLegacyPreDraftChoices;
+  readonly prospect: HoopLegacyDraftClassReport['controlledProspect'];
   readonly teamLabelOf?: (franchiseId: string) => { label: string; abbreviation: string };
 }): HoopLegacyAssessmentView {
-  const { report, choices, teamLabelOf } = input;
+  const { report, choices, prospect, teamLabelOf } = input;
   const preDraft = report.preDraftReport;
+  const showcaseOptions = showcaseOptionsOf(prospect.player.positions);
+  const priorityFact = preDraft.agentPriority ?? null;
+  const showcaseResult = preDraft.showcase ?? null;
+  const selectedShowcase =
+    choices.showcase?.skipped === true ? null : (choices.showcase?.choiceId ?? null);
+  const priorityId = choices.priority ?? priorityFact?.id ?? 'early-minutes';
+  const defaultShowcase = hoopLegacyShowcaseDefaultFor(
+    prospect.player.positions,
+    prospect.player.ratings,
+    priorityId,
+  );
+  const defaultShowcaseLabel =
+    showcaseOptions.find((option) => option.id === defaultShowcase)?.label ?? defaultShowcase;
+  const showcaseView =
+    priorityFact === null || showcaseResult === null
+      ? null
+      : {
+          scenarioLabel: showcaseResult.scenarioLabel,
+          scenarioNote: showcaseResult.scenarioNote,
+          selectedId: selectedShowcase,
+          options: showcaseOptions,
+          skipped: showcaseResult.skipped,
+          defaultId: defaultShowcase,
+          defaultLabel: defaultShowcaseLabel,
+          result: {
+            label: 'Showcase read',
+            valueLabel: `${String(showcaseResult.score)} / 100`,
+            note: showcaseResult.skipped
+              ? `Skipped · ${showcaseResult.choiceLabel} default`
+              : showcaseResult.choiceLabel,
+            metrics: showcaseResult.evidence.map((entry) => ({
+              id: entry.field,
+              label: ratingLabel(entry.field),
+              valueLabel: String(entry.value),
+            })),
+          } satisfies HoopLegacyAssessmentReadView,
+        };
+  const priorityView =
+    priorityFact === null
+      ? null
+      : {
+          selected: choices.priority ?? priorityFact.id,
+          options: PRIORITY_OPTIONS,
+          note: priorityFact.note,
+        };
   const workout: HoopLegacyAssessmentReadView = {
     label: 'Workout grade',
     valueLabel: `${String(preDraft.workout.score)} / 100`,
@@ -1004,11 +1237,14 @@ function assessmentViewOf(input: {
   };
   const adjustment = preDraft.scoutingAdjustment;
   const fits = [...preDraft.teamReads]
-    .sort(
-      (left, right) =>
-        right.draftAdjustment - left.draftAdjustment || right.roleNeed - left.roleNeed,
-    )
-    .slice(0, 3)
+    .sort((left, right) => {
+      if (priorityFact !== null) {
+        const priority = (right.priorityFit ?? 0) - (left.priorityFit ?? 0);
+        if (priority !== 0) return priority;
+      }
+      return right.draftAdjustment - left.draftAdjustment || right.roleNeed - left.roleNeed;
+    })
+    .slice(0, 5)
     .map((read) => {
       const team = teamLabelOf?.(read.franchiseId) ?? {
         label: read.franchiseId,
@@ -1021,12 +1257,22 @@ function assessmentViewOf(input: {
         roleNeed: read.roleNeed,
         roleFit: read.roleFit,
         draftAdjustment: read.draftAdjustment,
+        priorityFit: read.priorityFit ?? null,
+        closeLook: read.closeLook === true,
+        reason: read.reason ?? null,
       };
     });
+  const closeLookCount = fits.filter((fit) => fit.closeLook).length;
+  const priorityNote =
+    priorityFact === null
+      ? null
+      : `${priorityFact.label} priority ordered the fits${closeLookCount > 0 ? `; ${String(closeLookCount)} close-look club${closeLookCount === 1 ? '' : 's'} invited a workout` : ''}.`;
   return {
     status: 'complete',
     statusLabel: 'Live estimate',
     message: null,
+    agentPriority: priorityView,
+    showcase: showcaseView,
     workoutFocus: {
       selected: choices.workoutFocus,
       options: WORKOUT_FOCUS_OPTIONS,
@@ -1050,7 +1296,7 @@ function assessmentViewOf(input: {
           : `The assessment moved the league-wide read ${adjustment > 0 ? 'up' : 'down'} ${String(Math.abs(adjustment))} board ${Math.abs(adjustment) === 1 ? 'point' : 'points'}.`,
     },
     teamFits: fits,
-    updatedLabel: 'Updates with the workout and interview choices.',
+    updatedLabel: priorityNote ?? 'Updates with the workout and interview choices.',
   };
 }
 
@@ -1062,6 +1308,8 @@ function unavailableAssessmentView(
     status: 'unavailable',
     statusLabel: 'Unavailable',
     message,
+    agentPriority: null,
+    showcase: null,
     workoutFocus: {
       selected: choices.workoutFocus,
       options: WORKOUT_FOCUS_OPTIONS,
@@ -1116,6 +1364,7 @@ export function hoopLegacyBuilderViewOf(
         : standard;
 
   let assessment: HoopLegacyAssessmentView | null = null;
+  let preDraftFacts: ScoutViewReport['preDraft'] = null;
   if (input.stage === 'future') {
     if (!validation.valid) {
       assessment = unavailableAssessmentView(
@@ -1141,8 +1390,16 @@ export function hoopLegacyBuilderViewOf(
         assessment = assessmentViewOf({
           report: draftReport,
           choices: input.preDraftChoices,
+          prospect: draftReport.controlledProspect,
           ...(input.teamLabelOf === undefined ? {} : { teamLabelOf: input.teamLabelOf }),
         });
+        const facts = draftReport.preDraftReport;
+        if (facts.agentPriority !== undefined && facts.showcase !== undefined) {
+          preDraftFacts = {
+            agentPriority: facts.agentPriority,
+            showcase: facts.showcase,
+          };
+        }
       } catch (error) {
         assessment = unavailableAssessmentView(
           error instanceof Error
@@ -1154,6 +1411,9 @@ export function hoopLegacyBuilderViewOf(
     }
   }
 
+  const story = hoopLegacyStoryBreakersViewOf(preview, draft);
+  const storyCaps = preview.originStory?.eligible === true;
+  const capRange = capRangeOf(preview);
   const ratingGroups = RATING_GROUPS.map((group) => {
     let spent = 0;
     const ratings = group.keys.map((key) => {
@@ -1169,10 +1429,9 @@ export function hoopLegacyBuilderViewOf(
         rules: setupRules.buildRules,
         key,
       });
-      const breakerPoints =
-        preview.rise === null
-          ? 0
-          : cap - (preview.rise.attributes.find((entry) => entry.rating === key)?.base ?? cap);
+      const breakerBase =
+        preview.rise?.attributes.find((entry) => entry.rating === key)?.base ??
+        (preview.originStory?.eligible === true ? preview.originStory.baseCaps[key] : null);
       return {
         key,
         label: RATING_LABELS[key],
@@ -1183,7 +1442,7 @@ export function hoopLegacyBuilderViewOf(
         min: limit.minimum,
         max: limit.maximum,
         cap,
-        ...(preview.rise === null ? {} : { baseCap: cap - breakerPoints, breakerPoints }),
+        ...(breakerBase === null ? {} : { baseCap: breakerBase, breakerPoints: cap - breakerBase }),
         maxAffordable: pricing.maxAffordable,
         unlimited: budgetUnlimited,
         notice: input.ratingNotice?.key === key ? input.ratingNotice.message : null,
@@ -1281,8 +1540,10 @@ export function hoopLegacyBuilderViewOf(
       total: preview.budget,
       spent: preview.spent,
       ratingCap:
-        budgetUnlimited || preview.rise !== null ? null : HOOP_LEGACY_CREATION_RULES.ratingMaximum,
-      capRange: capRangeOf(preview),
+        budgetUnlimited || preview.rise !== null || storyCaps
+          ? null
+          : HOOP_LEGACY_CREATION_RULES.ratingMaximum,
+      capRange,
       ratingRange: {
         min: HOOP_LEGACY_CREATION_RULES.ratingMinimum,
         max: budgetUnlimited
@@ -1290,13 +1551,21 @@ export function hoopLegacyBuilderViewOf(
           : (preview.rise?.attributes.reduce(
               (high, entry) => Math.max(high, entry.cap),
               HOOP_LEGACY_CREATION_RULES.ratingMinimum,
-            ) ?? HOOP_LEGACY_CREATION_RULES.ratingMaximum),
+            ) ??
+            (storyCaps
+              ? REQUIRED_RATING_KEYS.reduce(
+                  (high, key) => Math.max(high, preview.ratingLimits[key].maximum),
+                  HOOP_LEGACY_CREATION_RULES.ratingMinimum,
+                )
+              : HOOP_LEGACY_CREATION_RULES.ratingMaximum)),
       },
       unlimited: budgetUnlimited,
       note: budgetUnlimited
         ? `The Lab has no budget limit. Every rating still caps at ${String(HOOP_LEGACY_CREATION_RULES.ratingMaximum)} and every body and position rule still applies.`
         : preview.rise === null
-          ? `Ratings are free up to ${String(HOOP_LEGACY_CREATION_RULES.ratingBase)}. Each point above costs 1–6 build points from the ${String(preview.budget)}-point budget.`
+          ? storyCaps
+            ? `Your story is free at the authored values below. Each skill has its own development cap, so growth later follows the story's position, frame, and standout skill rather than one shared number.`
+            : `Ratings are free up to ${String(HOOP_LEGACY_CREATION_RULES.ratingBase)}. Each point above costs 1–6 build points from the ${String(preview.budget)}-point budget.`
           : `Your ${preview.rise.backgroundLabel} profile is free at the values below. Each point above it costs budget, and every rating stops at its own cap for this background, position, and frame.`,
     },
     ratingGroups,
@@ -1304,6 +1573,7 @@ export function hoopLegacyBuilderViewOf(
       report,
       reasons.join(', ') || null,
       draft.rise === null ? null : hoopLegacyPathViewOf(preview, draft, input.startingSeasonKey),
+      preDraftFacts,
     ),
     validation,
     assessment,
@@ -1312,6 +1582,7 @@ export function hoopLegacyBuilderViewOf(
       draft.rise === null
         ? null
         : hoopLegacyPathChooserViewOf(draft.rise, draft, input.startingSeasonKey),
+    story,
     ...(input.notice == null ? {} : { notice: input.notice }),
     tradeoff:
       preview.physicalTradeoffs.length > 0
