@@ -512,14 +512,94 @@ function withFullCourtPlayoffEffects<T extends { readonly roster: readonly Simul
   };
 }
 
+function independentPlayoffGames(
+  lock: FullCourtPlayoffLock,
+  { series, upcoming, playoffSeed, startDay }: ReturnType<typeof playoffState>,
+) {
+  if (upcoming === null) return [];
+  const first = upcoming.fixture;
+  return series
+    .filter(
+      (entry) =>
+        entry.round === first.round &&
+        entry.seriesSlot >= first.seriesSlot &&
+        entry.games.length + 1 === first.gameOrdinal &&
+        capRushSeriesWinner(entry) === null,
+    )
+    .map((entry) => ({
+      series: entry,
+      fixture: playoffFixture(entry, lock.seasonLock.season.userTeamId, playoffSeed, startDay),
+    }));
+}
+
+export function fullCourtIndependentPlayoffFixtures(
+  lock: FullCourtPlayoffLock,
+  checkpoint: FullCourtPlayoffCheckpoint,
+) {
+  return independentPlayoffGames(lock, playoffState(lock, checkpoint)).map(
+    ({ fixture }) => fixture,
+  );
+}
+
 export function simulateFullCourtPlayoffGame(
   lock: FullCourtPlayoffLock,
   previous: FullCourtPlayoffCheckpoint,
   context: EngineContext,
   options: FullCourtSeasonSlotOptions = {},
 ): FullCourtPlayoffGameOutcome {
-  const { checkpoint, upcoming } = playoffState(lock, previous);
-  if (upcoming === null) return { kind: 'playoffs-complete' };
+  const state = playoffState(lock, previous);
+  const { checkpoint } = state;
+  if (state.upcoming === null) return { kind: 'playoffs-complete' };
+  const result = runPlayoffFixture(lock, checkpoint, state.upcoming, context, options, 0);
+  if (result.kind === 'decision') return result;
+  const { score, game, perkRuntime } = result;
+  return {
+    kind: 'simulated',
+    game,
+    checkpoint: {
+      ...checkpoint,
+      games: [...checkpoint.games, score],
+      healthByTeam: {
+        ...checkpoint.healthByTeam,
+        [score.homeTeamId]: game.health.home,
+        [score.awayTeamId]: game.health.away,
+      },
+      ...(perkRuntime === undefined ? {} : { perkRuntime }),
+    },
+  };
+}
+
+export function prepareFullCourtPlayoffAiGame(
+  lock: FullCourtPlayoffLock,
+  previous: FullCourtPlayoffCheckpoint,
+  context: EngineContext,
+  offset: number,
+): { readonly score: FullCourtPlayoffScore; readonly game: ResolvedGame } {
+  const state = playoffState(lock, previous);
+  const upcoming = independentPlayoffGames(lock, state)[offset];
+  if (upcoming === undefined || upcoming.fixture.userSide !== null) {
+    throw new Error('Full Court playoff game is not an independent AI fixture');
+  }
+  const result = runPlayoffFixture(lock, state.checkpoint, upcoming, context, {}, offset);
+  if (result.kind === 'decision') throw new Error('An AI playoff game cannot require a decision');
+  return { score: result.score, game: result.game };
+}
+
+function runPlayoffFixture(
+  lock: FullCourtPlayoffLock,
+  checkpoint: FullCourtPlayoffCheckpoint,
+  upcoming: NonNullable<ReturnType<typeof playoffState>['upcoming']>,
+  context: EngineContext,
+  options: FullCourtSeasonSlotOptions,
+  offset: number,
+):
+  | Extract<FullCourtPlayoffGameOutcome, { kind: 'decision' }>
+  | {
+      readonly kind: 'simulated';
+      readonly score: FullCourtPlayoffScore;
+      readonly game: ResolvedGame;
+      readonly perkRuntime: FullCourtPlayoffCheckpoint['perkRuntime'];
+    } {
   const { fixture, series } = upcoming;
   const { season, injuryProfiles } = lock.seasonLock;
   const home = season.teams.find((team) => team.teamId === fixture.homeTeamId);
@@ -540,7 +620,7 @@ export function simulateFullCourtPlayoffGame(
     (_, index) => fixture.dayOffset + (index + 1) * SERIES_GAME_GAP_DAYS,
   );
   const side = fixture.userSide;
-  const playoffGameIndex = checkpoint.games.length;
+  const playoffGameIndex = checkpoint.games.length + offset;
   const insuranceAvailable =
     side !== null &&
     options.perkEffects?.insurance === true &&
@@ -593,7 +673,7 @@ export function simulateFullCourtPlayoffGame(
     {
       schemaVersion: 1,
       seed: fixture.seed,
-      gameNumber: NBA_REGULAR_SEASON_GAMES_PER_TEAM + checkpoint.games.length + 1,
+      gameNumber: NBA_REGULAR_SEASON_GAMES_PER_TEAM + playoffGameIndex + 1,
       dataVersion: season.catalog.dataVersion,
       profile: season.profile,
       home: homeTeam,
@@ -685,15 +765,7 @@ export function simulateFullCourtPlayoffGame(
       side !== null && game.kind === 'played' && options.record !== true
         ? { ...game, tape: null }
         : game,
-    checkpoint: {
-      ...checkpoint,
-      games: [...checkpoint.games, { ...score, winnerTeamId }],
-      healthByTeam: {
-        ...checkpoint.healthByTeam,
-        [home.teamId]: game.health.home,
-        [away.teamId]: game.health.away,
-      },
-      ...(perkRuntime === undefined ? {} : { perkRuntime }),
-    },
+    score: { ...score, winnerTeamId },
+    perkRuntime,
   };
 }

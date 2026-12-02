@@ -4,7 +4,6 @@ import {
   hoopLegacyPlayoffBatchReceiptSchema,
   hoopLegacyPregameChoiceReceiptSchema,
   hoopLegacyRotationAuditionCommitInputSchema,
-  hoopLegacyRotationAuditionReceiptSchema,
   hoopLegacySeasonBatchReceiptSchema,
   type HoopLegacyCareerCommandReceipt,
   type HoopLegacyDraftFacts,

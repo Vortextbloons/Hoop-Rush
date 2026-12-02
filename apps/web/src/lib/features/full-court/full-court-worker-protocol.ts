@@ -6,6 +6,7 @@ import {
   fullCourtLeagueGameSchema,
   fullCourtPerkRuntimeSchema,
   fullCourtPlayoffCheckpointSchema,
+  fullCourtPlayoffScoreSchema,
   fullCourtPracticeReportSchema,
   fullCourtSeasonAiCheckpointSchema,
   fullCourtSeasonCheckpointSchema,
@@ -30,6 +31,7 @@ import type {
   FullCourtSeasonSlotOutcome,
   FullCourtTrainingCampOptions,
   FullCourtUserSlotOutcome,
+  prepareFullCourtPlayoffAiGame,
 } from '@hoop-rush/engine';
 import { z } from 'zod';
 
@@ -251,6 +253,7 @@ export const fullCourtWorkerGameRequestSchema = fullCourtWorkerBase
     lockDigest: seedSchema,
     playoffLock: fullCourtWorkerPlayoffPayloadSchema.optional(),
     checkpoint: fullCourtPlayoffCheckpointSchema,
+    aiOffset: z.number().int().min(1).max(7).optional(),
     options: fullCourtSeasonSlotOptionsSchema.optional(),
   })
   .superRefine((request, context) => {
@@ -363,6 +366,15 @@ export const fullCourtWorkerGameResultSchema = fullCourtWorkerBase.extend({
   outcome: playoffGameOutcomeSchema,
 });
 
+type PreparedPlayoffGame = ReturnType<typeof prepareFullCourtPlayoffAiGame>;
+const fullCourtWorkerPreparedGameResultSchema = fullCourtWorkerBase.extend({
+  type: z.literal('full-court-prepared-game-result'),
+  result: z.object({
+    score: fullCourtPlayoffScoreSchema,
+    game: z.custom<PreparedPlayoffGame['game']>(isResolvedGameOutcome),
+  }),
+});
+
 export const fullCourtWorkerPracticeResultSchema = fullCourtWorkerBase.extend({
   type: z.literal('full-court-practice-result'),
   report: fullCourtPracticeReportSchema,
@@ -390,6 +402,7 @@ export const fullCourtWorkerMessageSchema = z.discriminatedUnion('type', [
   fullCourtWorkerUserSlotResultSchema,
   fullCourtWorkerAiGamesResultSchema,
   fullCourtWorkerGameResultSchema,
+  fullCourtWorkerPreparedGameResultSchema,
   fullCourtWorkerPracticeResultSchema,
   fullCourtWorkerErrorSchema,
 ]);
@@ -419,6 +432,7 @@ export interface FullCourtWorkerGameRequestInput {
   readonly lockDigest: Seed;
   readonly playoffLock?: FullCourtWorkerPlayoffPayloadInput;
   readonly checkpoint: FullCourtPlayoffCheckpoint;
+  readonly aiOffset?: number;
   readonly options?: FullCourtSeasonSlotOptions;
 }
 

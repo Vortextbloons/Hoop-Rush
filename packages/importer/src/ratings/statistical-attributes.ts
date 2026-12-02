@@ -15,7 +15,8 @@ import {
   usageFor,
   fieldPossessionExposure,
 } from './season-evidence.ts';
-import type { DerivationInput } from './v2.ts';
+import type { StatsRow } from './stats.ts';
+import type { DerivationInput, SeasonContext } from './v2.ts';
 
 export interface AttributeEstimate {
   value: number;
@@ -23,6 +24,44 @@ export interface AttributeEstimate {
   fields: string[];
   confidence: Confidence;
   notesCode: string;
+}
+
+export interface ThreePointPriorEvidence {
+  makes: number;
+  attempts: number;
+  priorRate?: number;
+  priorAttempts?: number;
+}
+
+/**
+ * Canonical three-point rating mapping. Every caller that wants a three-point
+ * rating must use this function so accuracy, era correction, and the volume
+ * boost stay in one place.
+ */
+export function threePointEvidence(
+  stats: StatsRow,
+  era: Pick<SeasonContext, 'pace' | 'league3PARate'>,
+  prior?: ThreePointPriorEvidence,
+): { value: number; accuracy: number; volume: number } | null {
+  const made = observed(stats, 'tpm');
+  const attempted = observed(stats, 'tpa');
+  if (made === null || attempted === null || attempted <= 0) return null;
+  const priorRate = prior?.priorRate ?? 0.35;
+  const priorAttempts = prior?.priorAttempts ?? 100;
+  const accuracy =
+    (Math.min(made, attempted) + (prior?.makes ?? 0) + priorRate * priorAttempts) /
+    (attempted + (prior?.attempts ?? 0) + priorAttempts);
+  const volume = stabilizedRate(stats, 'tpa', 0, era.pace, 150);
+  const threeEraCorrection = clamp(
+    (0.355 - Math.min(0.355, 0.31 + era.league3PARate * 0.15)) * 0.25,
+    0,
+    0.01,
+  );
+  return {
+    value: 62 + (accuracy + threeEraCorrection - 0.355) * 300 + Math.min(4, volume * 0.4),
+    accuracy,
+    volume,
+  };
 }
 
 export function estimateAttributes(
@@ -110,18 +149,11 @@ export function estimateAttributes(
   const insideFallback = 65 + clamp((fg2 - 0.51) * 110, -15, 20) + twoScoring;
   const midrangeFallback =
     60 + clamp(((ft ?? 0.72) - 0.72) * 45, -10, 10) + Math.max(0, twoScoring) * creationWeight;
-  const three = shootingRate(
-    stats,
-    'tpm',
-    'tpa',
-    input.ratePriors?.threePointPctPrior ?? 0.35,
-    100,
-  );
-  const threeEraCorrection = clamp(
-    (0.355 - Math.min(0.355, 0.31 + input.era.league3PARate * 0.15)) * 0.25,
-    0,
-    0.01,
-  );
+  const three = threePointEvidence(stats, input.era, {
+    makes: 0,
+    attempts: 0,
+    priorRate: input.ratePriors?.threePointPctPrior ?? 0.35,
+  });
   const threeEstimate =
     three === null
       ? estimate(
@@ -132,7 +164,7 @@ export function estimateAttributes(
           reconstructed === undefined ? 'estimated' : 'reconstructed',
         )
       : estimate(
-          62 + (three + threeEraCorrection - 0.355) * 300 + Math.min(4, rate('tpa', 0) * 0.4),
+          three.value,
           ['tpm', 'tpa', 'minutes'],
           'derived',
           (observed(stats, 'tpa') ?? 0) * 4,

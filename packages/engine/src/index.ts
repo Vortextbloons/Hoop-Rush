@@ -527,6 +527,8 @@ export {
   fullCourtPlayoffView,
   fullCourtUserNextPlayoffMatchup,
   simulateFullCourtPlayoffGame,
+  fullCourtIndependentPlayoffFixtures,
+  prepareFullCourtPlayoffAiGame,
   type FullCourtPlayoffFixture,
   type FullCourtPlayoffGameOutcome,
   type FullCourtPlayoffLock,

@@ -13,14 +13,19 @@ import {
   createFullCourtSeasonCheckpoint,
   fullCourtTrainingCampSeed,
   lockFullCourtRegularSeason,
+  prepareFullCourtPlayoffAiGame,
   simulateFullCourtAiGames,
+  simulateFullCourtPlayoffGame,
   simulateFullCourtSeasonSlot,
   simulateFullCourtTrainingCamp,
   simulateFullCourtUserSlot,
   type FullCourtRegularSeason,
   type FullCourtSeasonSlotOptions,
 } from '@hoop-rush/engine';
-import type { FullCourtWorkerMessage } from './full-court-worker-protocol';
+import {
+  fullCourtWorkerGameRequestSchema,
+  type FullCourtWorkerMessage,
+} from './full-court-worker-protocol';
 import { createFullCourtWorkerRunner } from './full-court-worker-runner';
 import { fullCourtTestPlayoffLock, fullCourtTestSeasonLock } from './full-court-test-support';
 
@@ -146,6 +151,63 @@ function installWorkerLanes(hardwareConcurrency: number): {
 }
 
 describe('FullCourtWorkerRunner', () => {
+  it('prefetches independent playoff games and appends them in serial bracket order', async () => {
+    const harness = installWorkerLanes(7);
+    const runner = createFullCourtWorkerRunner({ newRequestId: requestIds() });
+    try {
+      let checkpoint = PLAYOFFS.checkpoint;
+      const engine = createEngineContext();
+      let preparedGames = 0;
+      let primaryGames = 0;
+      for (let index = 0; index < 32; index += 1) {
+        const pending = runner.simulateGame(PLAYOFFS.lock, checkpoint);
+        for (const fake of harness.workers) {
+          for (const posted of fake.posted.splice(0)) {
+            const request = fullCourtWorkerGameRequestSchema.parse(posted);
+            const envelope = {
+              schemaVersion: 1,
+              requestId: request.requestId,
+            } as const;
+            if (request.aiOffset === undefined) {
+              primaryGames += 1;
+              fake.emit({
+                ...envelope,
+                type: 'full-court-game-result',
+                outcome: simulateFullCourtPlayoffGame(
+                  PLAYOFFS.lock,
+                  request.checkpoint,
+                  engine,
+                  request.options,
+                ),
+              } satisfies FullCourtWorkerMessage);
+            } else {
+              preparedGames += 1;
+              fake.emit({
+                ...envelope,
+                type: 'full-court-prepared-game-result',
+                result: prepareFullCourtPlayoffAiGame(
+                  PLAYOFFS.lock,
+                  request.checkpoint,
+                  engine,
+                  request.aiOffset,
+                ),
+              } satisfies FullCourtWorkerMessage);
+            }
+          }
+        }
+        const outcome = await pending;
+        expect(outcome).toEqual(simulateFullCourtPlayoffGame(PLAYOFFS.lock, checkpoint, engine));
+        if (outcome.kind !== 'simulated') throw new Error('Expected a playoff game');
+        checkpoint = outcome.checkpoint;
+      }
+      expect(preparedGames).toBeGreaterThan(16);
+      expect(primaryGames).toBeLessThan(16);
+    } finally {
+      runner.dispose();
+      harness.restore();
+    }
+  });
+
   it('keeps season simulation on one worker with two reported cores', async () => {
     const harness = installWorkerLanes(2);
     const runner = createFullCourtWorkerRunner({ newRequestId: requestIds() });

@@ -380,7 +380,7 @@ test('reviews the audition with an end decision and restores the baseline role',
     expect(extended.career.rotationAudition?.extensionsUsed).toBe(1);
     expect(extended.career.rotationAudition?.reviewAfterGames).toBe(5);
     expect(extended.career.rotationAudition?.reviewedThroughFixtureIndex).toBeNull();
-    expect(extended.career.role).toEqual(started.career.rotationAudition?.trialRole);
+    expect(extended.career.role).toEqual(extended.receipt.roleAfter);
     const resumed = await advanceToReview({
       universeId,
       repository,

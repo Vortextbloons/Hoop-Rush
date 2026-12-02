@@ -178,6 +178,7 @@ function rookieOpportunityFor(input: {
   readonly round: number | null;
   readonly contractKind: 'two-way' | 'training-camp' | null;
   readonly readiness: number;
+  readonly teamFit?: number;
 }) {
   const rosterUniverse: HoopLegacyUniverse = {
     ...input.universe,
@@ -190,6 +191,7 @@ function rookieOpportunityFor(input: {
     round: input.round,
     contractKind: input.contractKind,
     readiness: input.readiness,
+    ...(input.teamFit === undefined ? {} : { teamFit: input.teamFit }),
     roster: hoopLegacyLiveRosterPlayers(rosterUniverse, input.franchiseId),
   });
 }
@@ -461,6 +463,7 @@ export async function startHoopLegacyCareer(
           round: placement.round,
           contractKind: null,
           readiness: draftedPick?.readiness ?? controlled.overall,
+          ...(draftedPick === undefined ? {} : { teamFit: draftedPick.teamFit }),
         });
   const career: HoopLegacyCareer = {
     careerId,
@@ -588,6 +591,7 @@ export async function signHoopLegacyUndraftedProspect(
     round: null,
     contractKind: command.contractKind,
     readiness: prospect.overall,
+    teamFit: offer.teamFit,
   });
   const nextCareer: HoopLegacyCareer = {
     ...career,

@@ -25,6 +25,7 @@ import { buildPlayerPositions } from '../pools/positions.ts';
 import { positionOverrideFor } from '../positions/overrides.ts';
 import { deriveContract } from '../ratings/contracts.ts';
 import { getEra } from '../ratings/era.ts';
+import { applyHoopLegacyThreePointCalibration } from '../ratings/hoop-legacy-calibration.ts';
 import { loadRatingsModelArtifact } from '../ratings/artifact.ts';
 import {
   loadOverallEvidence,
@@ -464,8 +465,12 @@ export function rebuildStartingRosters(dataDir = PUBLIC_DATA): {
       sha256File(path),
       era.eraId,
     );
+    const calibrated = applyHoopLegacyThreePointCalibration(roster, { season: era.seasonKey });
     const outputPath = join(outputDir, `${era.eraId}.json`);
-    writeJsonCompact(outputPath, roster);
+    writeJsonCompact(outputPath, calibrated.roster);
+    console.log(
+      `  [OK] hoop legacy three-point prior ${era.seasonKey}: ${String(calibrated.report.playersChanged)} changed / ${String(calibrated.report.playersEvaluated)} evaluated`,
+    );
     entries.push({
       eraId: era.eraId,
       seasonKey: era.seasonKey,

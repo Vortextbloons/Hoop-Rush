@@ -33,6 +33,8 @@ export interface HoopLegacyRookieOpportunityInput extends HoopLegacyRookieInvest
   readonly controlledPlayerId: string;
   /** Draft readiness, 0..100. Undrafted and legacy callers pass the overall. */
   readonly readiness: number;
+  /** Team fit from the draft or signing offer, 0..100. */
+  readonly teamFit?: number;
   readonly roster: readonly SimulationPlayer[];
   readonly availability?: readonly FullCourtAvailabilityEntry[];
 }
@@ -257,6 +259,8 @@ export function hoopLegacyRookieOpportunity(
   const readiness = clamp(input.readiness, 0, 100);
   const base = baseMinutesFor(investment.tier, input.pick);
   const readinessDelta = Math.round((readiness - 60) * 0.2);
+  const fitDelta =
+    input.teamFit === undefined ? 0 : Math.round((clamp(input.teamFit, 0, 100) - 50) * 0.06);
   const depthPenalty = Math.min(15, healthyAhead * 5);
   const openingBonus =
     injuredAhead > 0
@@ -268,7 +272,7 @@ export function hoopLegacyRookieOpportunity(
           : 0;
   // A signed rookie still gets a short look; the trial is how that look grows.
   const projectedMinutes = clamp(
-    Math.max(4, Math.round(base + readinessDelta + openingBonus - depthPenalty)),
+    Math.max(4, Math.round(base + readinessDelta + fitDelta + openingBonus - depthPenalty)),
     4,
     MAX_PROJECTED_MINUTES,
   );
@@ -295,11 +299,17 @@ export function hoopLegacyRookieOpportunity(
   };
 }
 
-/** The trial asks for a slightly larger workload than the current role. */
+/**
+ * The trial asks for a slightly larger workload than the current role, and at
+ * least the chance the live depth chart and health currently allow.
+ */
 export function hoopLegacyAuditionTrialRole(
   baselineRole: HoopLegacyCareerRole,
+  opportunityRole?: HoopLegacyCareerRole,
 ): HoopLegacyCareerRole {
-  return roleForMinutes(clamp(baselineRole.minutesPerGame + 4, 0, 36));
+  const baselineMinutes = clamp(baselineRole.minutesPerGame, 0, 48);
+  const raised = baselineMinutes >= 36 ? baselineMinutes : baselineMinutes + 4;
+  return roleForMinutes(clamp(Math.max(raised, opportunityRole?.minutesPerGame ?? 0), 0, 40));
 }
 
 /** The reviewed role: an expansion raises the workload, an end restores the baseline. */

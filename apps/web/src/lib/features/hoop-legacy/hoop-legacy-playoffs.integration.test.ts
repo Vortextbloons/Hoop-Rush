@@ -15,7 +15,7 @@ import {
   startingRosterEntryFor,
 } from '@hoop-rush/data-contracts';
 import { openHoopLegacyPostseason, openHoopLegacySeason } from '@hoop-rush/application/hoop-legacy';
-import type { HoopLegacyPostseason } from '@hoop-rush/engine';
+import { hoopLegacyStandardPresetBuild, type HoopLegacyPostseason } from '@hoop-rush/engine';
 import { HoopRushDatabase, createHoopLegacyUniverseRepository } from '@hoop-rush/persistence';
 import Dexie from 'dexie';
 import {
@@ -23,6 +23,7 @@ import {
   restoreIndexedDb,
   testDatabaseName,
 } from '../../../../../../packages/persistence/src/testing/repo-test-support.ts';
+import { hoopLegacyInitialBuilderDraft } from './hoop-legacy-builder-presenter.js';
 import { HoopLegacyController } from './hoop-legacy-controller.svelte.ts';
 import { createEngineHoopLegacyWorker } from './hoop-legacy-test-worker.js';
 import type {
@@ -32,9 +33,14 @@ import type {
 } from './hoop-legacy-view.js';
 
 const UNIVERSE_ID = 'legacy-playoffs-integration';
-// This seed places the controlled prospect on a contender, so a real sim reaches
-// a controlled playoff decision instead of an AI-only bracket.
-const SEED = seedSchema.parse('01'.repeat(16));
+// With the strong preset this seed places the prospect on a contender, so a
+// real sim reaches a controlled playoff decision instead of an AI-only bracket.
+const SEED = seedSchema.parse('05'.repeat(16));
+const INITIAL_BUILD = {
+  ...hoopLegacyInitialBuilderDraft(),
+  ratings: { ...hoopLegacyStandardPresetBuild().ratings },
+  rise: null,
+};
 const CREATED_AT = '2026-11-28T12:00:00.000Z';
 const APPROACHES: readonly HoopLegacyApproachChoice[] = [
   'scoring-load',
@@ -79,6 +85,7 @@ function createController(
     createWorker: () => createEngineHoopLegacyWorker(),
     createSeed: () => SEED,
     nowIso: () => CREATED_AT,
+    initialBuild: INITIAL_BUILD,
   });
 }
 
@@ -200,6 +207,14 @@ test('restores the exact pending decision and committed playoff games after a mi
       if (current.season.stage === 'complete') break;
       await controller.simulateCareer();
       const after = requireCareer(controller.view);
+      console.log(
+        'step',
+        String(guard).padStart(2),
+        after.season.stage,
+        after.season.progress.playoffGamesPlayed,
+        after.season.decision?.phase ?? 'none',
+        after.universe.career?.placementLabel,
+      );
       if (after.season.stage === 'complete') break;
       const decision = after.season.decision;
       if (decision === null) continue;

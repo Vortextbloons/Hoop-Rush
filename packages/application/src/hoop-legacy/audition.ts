@@ -15,6 +15,7 @@ import {
   type HoopLegacyRookieInvestment,
   type HoopLegacyRookieOutlook,
   type HoopLegacyUniverse,
+  type SimulationPlayer,
 } from '@hoop-rush/data-contracts';
 import {
   HOOP_LEGACY_AUDITION_EXTENSION_GAMES,
@@ -133,6 +134,14 @@ function stableAuditionId(input: {
   );
 }
 
+function overallOf(player: SimulationPlayer): number {
+  if (player.overall !== undefined) return player.overall;
+  const canonical = player.ratingProfile?.canonicalOverall;
+  if (canonical !== undefined) return canonical;
+  const values = Object.values(player.ratings);
+  return Math.round(values.reduce((sum, rating) => sum + rating, 0) / Math.max(1, values.length));
+}
+
 function displayNameOf(universe: HoopLegacyUniverse, franchiseId: string): string {
   const franchise = universe.pinnedRoster.franchises.find(
     (candidate) => candidate.franchiseId === franchiseId,
@@ -162,11 +171,8 @@ async function availabilityAtCursor(
       index >= universe.nextFixtureIndex &&
       (fixture.homeFranchiseId === franchiseId || fixture.awayFranchiseId === franchiseId),
   );
-  const dayOrder =
-    nextFixture?.scheduleOrder ??
-    universe.fixtures[Math.min(universe.nextFixtureIndex, universe.fixtures.length - 1)]
-      ?.scheduleOrder ??
-    0;
+  const lastOrder = universe.fixtures.at(-1)?.scheduleOrder ?? -1;
+  const dayOrder = nextFixture?.scheduleOrder ?? lastOrder + 1;
   return hoopLegacyAvailabilityForDay(
     {
       teamId: franchiseId,
@@ -355,7 +361,7 @@ function snapshotFrom(input: {
       {
         playerId: competitor.playerId,
         displayName: competitor.displayName,
-        overall: competitor.overall ?? 0,
+        overall: overallOf(competitor),
         minutesPerGame: competitor.anchors?.minutesPerGame ?? 0,
         available:
           input.availability.find((entry) => entry.playerId === competitorId)?.available ?? true,
@@ -626,7 +632,7 @@ export async function startHoopLegacyRotationAudition(
     throw auditionConflict('hoop legacy: the roster has no player to audition against');
   }
   const baselineRole = career.role ?? opportunity.role;
-  const trialRole = hoopLegacyAuditionTrialRole(baselineRole);
+  const trialRole = hoopLegacyAuditionTrialRole(baselineRole, opportunity.role);
   const audition: HoopLegacyRotationAudition = {
     auditionId: stableAuditionId({
       universeId: universe.universeId,

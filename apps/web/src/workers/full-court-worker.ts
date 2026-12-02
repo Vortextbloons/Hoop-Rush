@@ -1,5 +1,6 @@
 import {
   createEngineContext,
+  prepareFullCourtPlayoffAiGame,
   simulateFullCourtAiGames,
   simulateFullCourtPlayoffGame,
   simulateFullCourtSeasonSlot,
@@ -182,6 +183,21 @@ self.onmessage = (event: MessageEvent<unknown>): void => {
       return;
     }
     const lock = playoffLockFor(request);
+    if (request.aiOffset !== undefined) {
+      const result = prepareFullCourtPlayoffAiGame(
+        lock,
+        request.checkpoint,
+        engineContext,
+        request.aiOffset,
+      );
+      post({
+        schemaVersion: FULL_COURT_WORKER_WIRE_SCHEMA_VERSION,
+        type: 'full-court-prepared-game-result',
+        requestId: request.requestId,
+        result,
+      });
+      return;
+    }
     const outcome = simulateFullCourtPlayoffGame(
       lock,
       request.checkpoint,

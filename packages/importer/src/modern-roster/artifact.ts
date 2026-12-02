@@ -21,6 +21,7 @@ import { fileExists, sha256File } from '../json.ts';
 import { MODERN_SLOTS } from '../lineage.ts';
 import { positionOverrideFor } from '../positions/overrides.ts';
 import { buildPlayerPositions } from '../pools/positions.ts';
+import { applyHoopLegacyThreePointCalibration } from '../ratings/hoop-legacy-calibration.ts';
 
 const rawPlayerSchema = z.looseObject({
   externalId: z.string().regex(/^\d{1,12}$/),
@@ -301,10 +302,14 @@ export function rebuildModernRoster(
   if (!fileExists(path)) throw new Error(`modern roster source not found: ${path}`);
   const rawText = readFileSync(path, 'utf8');
   const roster = buildModernRoster(JSON.parse(rawText) as unknown, season, sha256File(path));
+  const calibrated = applyHoopLegacyThreePointCalibration(roster, { season });
   mkdirSync(dataDir, { recursive: true });
   const outputPath = join(dataDir, MODERN_ROSTER_ASSET);
   const temporaryPath = `${outputPath}.tmp-${String(process.pid)}`;
-  writeFileSync(temporaryPath, `${JSON.stringify(roster)}\n`, 'utf8');
+  writeFileSync(temporaryPath, `${JSON.stringify(calibrated.roster)}\n`, 'utf8');
   renameSync(temporaryPath, outputPath);
+  console.log(
+    `  [OK] hoop legacy three-point prior ${season}: ${String(calibrated.report.playersChanged)} changed / ${String(calibrated.report.playersEvaluated)} evaluated`,
+  );
   return { url: MODERN_ROSTER_ASSET, contentHash: sha256File(outputPath), seasonKey: season };
 }
