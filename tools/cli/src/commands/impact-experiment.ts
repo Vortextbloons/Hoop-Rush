@@ -35,6 +35,7 @@ interface Archetype {
   readonly usage: number;
   readonly ratings: Partial<Ratings>;
   readonly tendencies?: Partial<Tendencies>;
+  readonly anchors?: Readonly<Record<string, number>>;
 }
 
 const ARCHETYPES: readonly Archetype[] = [
@@ -54,6 +55,7 @@ const ARCHETYPES: readonly Archetype[] = [
       interiorDefense: 54,
       defensiveIq: 58,
     },
+    anchors: { pointsPerGame: 26, assistsPerGame: 3, turnoversPerGame: 3.4 },
   },
   {
     id: 'playmaker',
@@ -182,6 +184,7 @@ function buildPlayer(prefix: string, index: number, archetype?: Archetype): Simu
       freeThrowPct: 0.75,
       threePointAttemptRate: 0.28,
       freeThrowAttemptRate: 0.26,
+      ...(archetype?.anchors ?? {}),
     },
   });
 }
@@ -271,7 +274,7 @@ interface DeltaPair {
  * a degenerate one-component answer.
  */
 function tunedWeights(pairs: readonly DeltaPair[]) {
-  const prior = { offense: 0.42, defense: 0.42, context: 0.16 };
+  const prior = { offense: 0.65, defense: 0.35, context: 0 };
   let best: { offense: number; defense: number; context: number; error: number } | null = null;
   for (let offense = 0; offense <= 1.0001; offense += 0.05) {
     for (let defense = 0; defense <= 1.0001 - offense; defense += 0.05) {

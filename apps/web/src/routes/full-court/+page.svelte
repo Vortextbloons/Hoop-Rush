@@ -375,8 +375,6 @@
       {#if current.simulating && (section === 'strategy' || section === 'war-room')}
         <SimulationStatus
           class="mb-4"
-          label="Simulation progress"
-          progress={current.simProgress}
           stopping={current.stopRequested}
           onStop={() => current.stopAfterGame()}
         />

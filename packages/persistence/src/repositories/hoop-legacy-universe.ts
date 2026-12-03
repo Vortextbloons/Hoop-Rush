@@ -1266,7 +1266,12 @@ export class DexieHoopLegacyUniverseRepository {
           (grant) =>
             grant.source.kind === 'contract' && grant.source.offerId === command.offer.offerId,
         );
-        if (command.offer.perk === 'cap-breaker') {
+        const currentFreeAgent = league.freeAgents.find(
+          (candidate) => candidate.player.playerId === currentCareer.controlledPlayerId,
+        );
+        const cappedStandard =
+          current.universeKind === 'standard' && currentFreeAgent?.developmentCaps !== undefined;
+        if (command.offer.perk === 'cap-breaker' && cappedStandard) {
           if (
             contractGrant === undefined ||
             contractGrant.spent !== null ||

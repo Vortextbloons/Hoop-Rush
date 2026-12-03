@@ -132,8 +132,6 @@
     {/if}
     <SimulationStatus
       class={regular ? '' : 'w-full'}
-      label={regular ? 'Season simulation progress' : 'Postseason simulation progress'}
-      progress={simProgress}
       stopping={stopRequested}
       onStop={onStopAfterGame}
     />

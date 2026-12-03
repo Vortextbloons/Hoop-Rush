@@ -12,6 +12,16 @@ import {
 } from './report-season.ts';
 
 const USER = 'user';
+const zeroPairStats = {
+  homeFga: 0,
+  awayFga: 0,
+  homeFta: 0,
+  awayFta: 0,
+  homeTurnovers: 0,
+  awayTurnovers: 0,
+  homeAssists: 0,
+  awayAssists: 0,
+};
 
 function regularScore(input: {
   readonly slot: number;
@@ -452,6 +462,7 @@ it('uses complete games and compares a player only with their own bench minutes'
               awayPossessions: 50,
               homePoints: 100,
               awayPoints: 90,
+              ...zeroPairStats,
             },
           ],
           omittedPairs: {
@@ -460,6 +471,7 @@ it('uses complete games and compares a player only with their own bench minutes'
             awayPossessions: 0,
             homePoints: 0,
             awayPoints: 0,
+            ...zeroPairStats,
           },
           lineups,
           omitted: {

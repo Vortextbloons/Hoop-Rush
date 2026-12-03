@@ -238,7 +238,9 @@ export async function signHoopLegacyFreeAgent(
       : candidate,
   );
   const contractGrant =
-    offer.perk === 'cap-breaker'
+    offer.perk === 'cap-breaker' &&
+    universe.universeKind === 'standard' &&
+    freeAgent.developmentCaps !== undefined
       ? createHoopLegacyContractCapBreakerGrant({
           offerId: offer.offerId,
           franchiseId: offer.franchiseId,

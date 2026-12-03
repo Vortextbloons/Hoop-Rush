@@ -58,6 +58,9 @@ export const hoopLegacyCapBreakerGrantSpendSchema = z
   .strict()
   .refine((spend) => spend.capAfter === spend.capBefore + 1, {
     message: 'spending a cap breaker must raise exactly one cap point',
+  })
+  .refine((spend) => spend.capAfter <= 99, {
+    message: 'a cap breaker cannot raise a cap above the 99 ceiling',
   });
 export type HoopLegacyCapBreakerGrantSpend = z.infer<typeof hoopLegacyCapBreakerGrantSpendSchema>;
 

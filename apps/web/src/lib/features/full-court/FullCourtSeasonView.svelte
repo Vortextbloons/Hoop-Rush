@@ -647,13 +647,7 @@
   {#if playoff === null}
     {@render simControlsBar()}
   {:else if simulating}
-    <SimulationStatus
-      class="mt-3"
-      label="Postseason simulation progress"
-      progress={simProgress}
-      stopping={stopRequested}
-      onStop={onStopAfterGame}
-    />
+    <SimulationStatus class="mt-3" stopping={stopRequested} onStop={onStopAfterGame} />
   {:else if onOpenPlayoffs}
     <Button class="mt-3" tone="primary" onclick={onOpenPlayoffs}>Open playoffs</Button>
   {/if}
@@ -792,8 +786,8 @@
       {#if impact.rows.length > 0}
         <p class="mt-2 text-xs text-muted-foreground">
           {impact.gamesRecorded} of {seasonStats.lineups.gamesExpected} played games with paired lineup
-          facts. The 0–100 index blends lineup-adjusted offense and defense with box-score rates and a
-          shrunk on/off swing; 50 is an average player. * Below {FULL_COURT_IMPACT_MIN_POSSESSIONS}
+          facts. The 0–100 index weights lineup-adjusted offense at 65% and defense at 35%; 50 is an average
+          player. Open a player for the factor breakdown. * Below {FULL_COURT_IMPACT_MIN_POSSESSIONS}
           possessions.
         </p>
         <div class="ui-stats-scroll mt-3">
@@ -802,7 +796,6 @@
               { key: 'index', label: 'IMPACT', value: (row) => String(row.index) },
               { key: 'offense', label: 'OFF', value: (row) => String(row.offense) },
               { key: 'defense', label: 'DEF', value: (row) => String(row.defense) },
-              { key: 'context', label: 'ON/OFF', value: (row) => String(row.context) },
             ] satisfies PlayerStatColumn<(typeof impact.rows)[number]>[]}
             rows={impact.rows}
             rowKey={(row) => row.player.playerId}

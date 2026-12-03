@@ -2,7 +2,6 @@ import type {
   EraSimulationProfile,
   FullCourtDefensiveMatchups,
   FullCourtOffensiveHierarchy,
-  FullCourtTapePlayerDelta,
   FullCourtTactics,
   PlayerDiagnostics,
   Seed,
@@ -1019,7 +1018,9 @@ export function runFullCourtGame(
   const tape: FullCourtTapeEvent[] | null = options.record === true ? [] : null;
   const lineupFacts = options.lineupFacts === true ? new LineupFactTracker() : null;
   const tripDeltas =
-    tape === null ? null : new TripDeltaTracker([home.plan.roster, away.plan.roster]);
+    tape === null && lineupFacts === null
+      ? null
+      : new TripDeltaTracker([home.plan.roster, away.plan.roster]);
   home.beginStint(0, recorder);
   away.beginStint(0, recorder);
 
@@ -1153,6 +1154,7 @@ export function runFullCourtGame(
           trip.ended,
           recorder.sides[0].points,
           recorder.sides[1].points,
+          deltas,
         );
       }
 

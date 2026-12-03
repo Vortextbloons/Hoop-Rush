@@ -68,6 +68,14 @@ function score(
     awayPossessions: number;
     homePoints: number;
     awayPoints: number;
+    homeFga: number;
+    awayFga: number;
+    homeFta: number;
+    awayFta: number;
+    homeTurnovers: number;
+    awayTurnovers: number;
+    homeAssists: number;
+    awayAssists: number;
   }[],
 ): FullCourtSeasonScore {
   return fullCourtSeasonScoreSchema.parse({
@@ -123,6 +131,16 @@ function score(
 }
 
 const opponentIds = ['o1', 'o2', 'o3', 'o4', 'o5'];
+const zeroPairStats = {
+  homeFga: 0,
+  awayFga: 0,
+  homeFta: 0,
+  awayFta: 0,
+  homeTurnovers: 0,
+  awayTurnovers: 0,
+  homeAssists: 0,
+  awayAssists: 0,
+};
 
 const allUsers = ['luka', 'two-way', 'mourning', 'reaves', 'redick', 'bench'];
 /** Each five omits one player; the missing player's impact shows up in the delta. */
@@ -145,6 +163,7 @@ function season(pairCount: number): FullCourtSeasonScore[] {
       awayPossessions: 40,
       homePoints,
       awayPoints,
+      ...zeroPairStats,
     }));
     scores.push(
       score(
@@ -215,7 +234,7 @@ describe('Full Court impact index', () => {
       expect(row.index).toBeGreaterThanOrEqual(0);
       expect(row.index).toBeLessThanOrEqual(100);
       expect(row.form).toHaveLength(20);
-      expect(row.factors).toHaveLength(6);
+      expect(row.factors).toHaveLength(7);
     }
   });
 
@@ -276,6 +295,152 @@ describe('Full Court impact index', () => {
       expect(row.index).toBeLessThanOrEqual(100);
       expect(row.form).toHaveLength(6);
     }
+  });
+
+  it('rewards low-usage creation over high-usage volume when the team scores better', () => {
+    const rolePlayers = ['r1', 'r2', 'r3', 'r4'];
+    const games: FullCourtSeasonScore[] = [];
+    for (let slot = 1; slot <= 12; slot += 1) {
+      games.push(
+        score(slot, 355, 300, true, [
+          {
+            homePlayerIds: ['nash', ...rolePlayers],
+            awayPlayerIds: opponentIds,
+            homePossessions: 50,
+            awayPossessions: 50,
+            homePoints: 130,
+            awayPoints: 100,
+            ...zeroPairStats,
+          },
+          {
+            homePlayerIds: ['beal', ...rolePlayers],
+            awayPlayerIds: opponentIds,
+            homePossessions: 50,
+            awayPossessions: 50,
+            homePoints: 105,
+            awayPoints: 100,
+            ...zeroPairStats,
+          },
+          {
+            homePlayerIds: ['beal', 'nash', 'r1', 'r2', 'r3'],
+            awayPlayerIds: opponentIds,
+            homePossessions: 50,
+            awayPossessions: 50,
+            homePoints: 120,
+            awayPoints: 100,
+            ...zeroPairStats,
+          },
+        ]),
+      );
+    }
+    const archetypeRows = [
+      playerRow('beal', USER, { points: 2600, assists: 300, fga: 2100, tsPct: 0.54 }),
+      playerRow('nash', USER, { points: 900, assists: 700, fga: 650, tsPct: 0.6 }),
+      ...rolePlayers.map((id) => playerRow(id, USER)),
+      ...opponentIds.map((id) => playerRow(id, OPPONENT)),
+    ];
+    const result = buildFullCourtImpact({
+      userTeamId: USER,
+      regularScores: games,
+      playerRows: archetypeRows,
+    });
+    const beal = result.rows.find((row) => row.player.playerId === 'beal');
+    const nash = result.rows.find((row) => row.player.playerId === 'nash');
+    expect(beal).toBeDefined();
+    expect(nash).toBeDefined();
+    if (beal === undefined || nash === undefined) return;
+    expect(nash.offense).toBeGreaterThan(beal.offense);
+    expect(nash.index).toBeGreaterThan(beal.index);
+  });
+
+  it('ranks a high-volume scorer above a low-minute high-TS reserve', () => {
+    const volumeRows = rows.map((row) => {
+      if (row.playerId === 'luka') {
+        return {
+          ...row,
+          displayName: 'volume scorer',
+          games: 75,
+          points: 2200,
+          fga: 1900,
+          fta: 600,
+          assists: 250,
+          turnovers: 300,
+          tsPct: 0.51,
+        };
+      }
+      if (row.playerId === 'bench') {
+        return {
+          ...row,
+          displayName: 'reserve',
+          games: 82,
+          points: 300,
+          fga: 280,
+          fta: 60,
+          assists: 40,
+          turnovers: 40,
+          tsPct: 0.63,
+        };
+      }
+      return row;
+    });
+    const result = buildFullCourtImpact({
+      userTeamId: USER,
+      regularScores: season(8),
+      playerRows: volumeRows,
+    });
+    const scorer = result.rows.find((row) => row.player.playerId === 'luka');
+    const reserve = result.rows.find((row) => row.player.playerId === 'bench');
+    expect(scorer).toBeDefined();
+    expect(reserve).toBeDefined();
+    if (scorer === undefined || reserve === undefined) return;
+    expect(scorer.offense).toBeGreaterThan(reserve.offense);
+    expect(scorer.index).toBeGreaterThan(reserve.index);
+  });
+
+  it('does not score missed games against an injured player', () => {
+    const played = season(4);
+    const missedGames: FullCourtSeasonScore[] = [];
+    for (let slot = 5; slot <= 8; slot += 1) {
+      const pairs = omissions.map(([omitted, homePoints, awayPoints]) => ({
+        homePlayerIds: allUsers.filter((id) => id !== omitted && id !== 'bench').concat('filler'),
+        awayPlayerIds: opponentIds,
+        homePossessions: 40,
+        awayPossessions: 40,
+        homePoints,
+        awayPoints,
+        ...zeroPairStats,
+      }));
+      missedGames.push(
+        score(
+          slot,
+          pairs.reduce((total, pair) => total + pair.homePoints, 0),
+          pairs.reduce((total, pair) => total + pair.awayPoints, 0),
+          true,
+          pairs,
+        ),
+      );
+    }
+    const injuredRows = [
+      ...rows.map((row) => (row.playerId === 'bench' ? { ...row, games: 4 } : row)),
+      playerRow('filler', USER),
+    ];
+    const withMissedGames = buildFullCourtImpact({
+      userTeamId: USER,
+      regularScores: [...played, ...missedGames],
+      playerRows: injuredRows,
+    });
+    const withoutMissedGames = buildFullCourtImpact({
+      userTeamId: USER,
+      regularScores: played,
+      playerRows: injuredRows,
+    });
+    const benchWith = withMissedGames.rows.find((row) => row.player.playerId === 'bench');
+    const benchWithout = withoutMissedGames.rows.find((row) => row.player.playerId === 'bench');
+    expect(benchWith).toBeDefined();
+    expect(benchWithout).toBeDefined();
+    if (benchWith === undefined || benchWithout === undefined) return;
+    expect(benchWith.offPossessions).toBe(benchWithout.offPossessions);
+    expect(benchWith.possessions).toBeGreaterThan(0);
   });
 
   it('is deterministic and reload-stable', () => {

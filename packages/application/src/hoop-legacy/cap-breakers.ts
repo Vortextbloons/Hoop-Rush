@@ -173,7 +173,10 @@ function snapshotOf(input: {
   const grants = career?.capBreakerGrants ?? [];
   const earned = earnedGrantOf(career);
   const qualification =
-    input.summary === null || career === null || player === null
+    input.summary === null ||
+    career === null ||
+    player === null ||
+    input.summary.playerId !== career.controlledPlayerId
       ? null
       : hoopLegacyEarnedCapBreakerQualification({
           summary: input.summary,
@@ -318,7 +321,11 @@ export async function claimHoopLegacyEarnedCapBreaker(
       ...current,
     };
   }
-  if (checkpointStage !== 'complete' || summary === null) {
+  if (
+    checkpointStage !== 'complete' ||
+    summary === null ||
+    summary.playerId !== career.controlledPlayerId
+  ) {
     return {
       kind: 'ineligible',
       reason: 'The season must be complete before it can earn a breaker.',
@@ -435,6 +442,13 @@ export async function spendHoopLegacyCapBreaker(
   const career = current.career;
   if (career === null || career.status === 'retired' || career.status === 'awaiting-signing') {
     return { kind: 'ineligible', reason: 'This career cannot spend a breaker.', ...current };
+  }
+  if (universe.universeKind !== 'standard') {
+    return {
+      kind: 'ineligible',
+      reason: 'Only standard capped careers can spend a breaker.',
+      ...current,
+    };
   }
   const player = controlledPlayerOf(universe, career.controlledPlayerId);
   if (player === null || player.developmentCaps === undefined) {

@@ -53,6 +53,17 @@ function playoffHealthByTeam(throughDay: number): Record<string, FullCourtTeamHe
   );
 }
 
+const zeroPairStats = {
+  homeFga: 0,
+  awayFga: 0,
+  homeFta: 0,
+  awayFta: 0,
+  homeTurnovers: 0,
+  awayTurnovers: 0,
+  homeAssists: 0,
+  awayAssists: 0,
+};
+
 function signedOutcome(): FullCourtSeasonScore['outcome'] {
   return {
     kind: 'played',
@@ -73,6 +84,7 @@ function signedOutcome(): FullCourtSeasonScore['outcome'] {
           awayPossessions: 58,
           homePoints: 98,
           awayPoints: 85,
+          ...zeroPairStats,
         },
       ],
       omittedPairs: {
@@ -81,6 +93,7 @@ function signedOutcome(): FullCourtSeasonScore['outcome'] {
         awayPossessions: 0,
         homePoints: 0,
         awayPoints: 0,
+        ...zeroPairStats,
       },
       lineups: [
         {

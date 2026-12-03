@@ -2063,7 +2063,7 @@ function cappedPlayerFactsOf(
 ): {
   readonly caps: Readonly<Record<string, number>>;
   readonly ratings: Readonly<Record<string, number>>;
-  readonly overall: number;
+  readonly overall?: number;
 } | null {
   const league = universe.league ?? null;
   if (league === null) return null;
@@ -2073,7 +2073,7 @@ function cappedPlayerFactsOf(
     return {
       caps: addition.developmentCaps ?? {},
       ratings: addition.player.ratings,
-      overall: addition.player.overall ?? 0,
+      ...(addition.player.overall === undefined ? {} : { overall: addition.player.overall }),
     };
   }
   const player =
@@ -2085,7 +2085,7 @@ function cappedPlayerFactsOf(
   return {
     caps: player.developmentCaps ?? {},
     ratings: player.player.ratings,
-    overall: player.player.overall ?? 0,
+    ...(player.player.overall === undefined ? {} : { overall: player.player.overall }),
   };
 }
 
@@ -2285,7 +2285,7 @@ export const hoopLegacyCapBreakerSpendCommitInputSchema = z
         message: 'spending a cap breaker cannot move a current rating',
       });
     }
-    if (player.overall !== receipt.overall) {
+    if (player.overall !== undefined && player.overall !== receipt.overall) {
       context.addIssue({
         code: 'custom',
         path: ['universe', 'league'],

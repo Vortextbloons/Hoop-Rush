@@ -2,8 +2,10 @@ import { z } from 'zod';
 import { HOOP_LEGACY_SAVE_SCHEMA_VERSION } from './hoop-legacy-versions.ts';
 import { HOOP_LEGACY_SEASON_FIXTURE_COUNT } from './hoop-legacy-constants.ts';
 import {
+  hoopLegacyCapBreakerSpendReceiptSchema,
   hoopLegacyCareerStatusSchema,
   hoopLegacyDraftFactsSchema,
+  hoopLegacyEarnedCapBreakerReceiptSchema,
   hoopLegacyFixtureCommitInputSchema,
   hoopLegacyFixtureCommitReceiptSchema,
   hoopLegacyFreeAgentSigningReceiptSchema,
@@ -18,6 +20,10 @@ import {
   hoopLegacyUndraftedSigningReceiptSchema,
   hoopLegacyUniverseSchema,
 } from './hoop-legacy.ts';
+import {
+  hoopLegacyCapBreakerSpendCommandSchema,
+  hoopLegacyEarnedCapBreakerCommandSchema,
+} from './hoop-legacy-cap-breaker.ts';
 import { hoopLegacyFreeAgentSigningCommandSchema } from './hoop-legacy-free-agency.ts';
 import {
   hoopLegacyCommitDigest,
@@ -191,6 +197,24 @@ export const hoopLegacyPositionAssignmentBundleCommandSchema = z
   })
   .strict();
 
+export const hoopLegacyEarnedCapBreakerBundleCommandSchema = z
+  .object({
+    ...hoopLegacyBundleCommandIdentity,
+    kind: z.literal('earned-cap-breaker'),
+    input: hoopLegacyEarnedCapBreakerCommandSchema,
+    receipt: hoopLegacyEarnedCapBreakerReceiptSchema,
+  })
+  .strict();
+
+export const hoopLegacyCapBreakerSpendBundleCommandSchema = z
+  .object({
+    ...hoopLegacyBundleCommandIdentity,
+    kind: z.literal('cap-breaker-spend'),
+    input: hoopLegacyCapBreakerSpendCommandSchema,
+    receipt: hoopLegacyCapBreakerSpendReceiptSchema,
+  })
+  .strict();
+
 export const hoopLegacySeasonBatchBundleCommandSchema = z
   .object({
     ...hoopLegacyBundleCommandIdentity,
@@ -269,6 +293,8 @@ const hoopLegacyBundleCommandCompactSchema = z.discriminatedUnion('kind', [
   hoopLegacyFreeAgentSigningBundleCommandSchema,
   hoopLegacyRotationAuditionBundleCommandSchema,
   hoopLegacyPositionAssignmentBundleCommandSchema,
+  hoopLegacyEarnedCapBreakerBundleCommandSchema,
+  hoopLegacyCapBreakerSpendBundleCommandSchema,
   hoopLegacySeasonBatchBundleCommandSchema,
   hoopLegacyPregameChoiceBundleCommandSchema,
   hoopLegacyPlayoffBatchBundleCommandSchema,

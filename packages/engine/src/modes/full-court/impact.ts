@@ -11,10 +11,15 @@ import { fitRidge } from './impact-regression.ts';
 
 export const FULL_COURT_IMPACT_RIDGE_LAMBDA = 300;
 export const FULL_COURT_IMPACT_MIN_POSSESSIONS = 100;
+/**
+ * Raw on/off is confounded by substitution context — low-minute players look
+ * better when they sit beside starters — so it is reported but carries no
+ * weight in the index.
+ */
 export const FULL_COURT_IMPACT_WEIGHTS = {
-  offense: 0.42,
-  defense: 0.42,
-  context: 0.16,
+  offense: 0.65,
+  defense: 0.35,
+  context: 0,
 } as const;
 const RAPM_TO_INDEX = 8;
 const ON_OFF_TO_INDEX = 5;
@@ -33,6 +38,8 @@ export interface FullCourtImpactRow {
   readonly player: FullCourtReportedPlayer;
   readonly games: number;
   readonly possessions: number;
+  /** Possessions without the player, counted only in games he appeared in. */
+  readonly offPossessions: number;
   readonly sampleMet: boolean;
   readonly index: number;
   readonly offense: number;
@@ -68,6 +75,14 @@ interface PairFact {
   readonly awayPossessions: number;
   readonly homePoints: number;
   readonly awayPoints: number;
+  readonly homeFga: number;
+  readonly awayFga: number;
+  readonly homeFta: number;
+  readonly awayFta: number;
+  readonly homeTurnovers: number;
+  readonly awayTurnovers: number;
+  readonly homeAssists: number;
+  readonly awayAssists: number;
   readonly userSide: 'home' | 'away';
   readonly gameId: string;
 }
@@ -82,6 +97,12 @@ interface PlayerTotals {
   offFor: number;
   offAgainst: number;
   offPossessions: number;
+  onFga: number;
+  onFta: number;
+  onTurnovers: number;
+  offFga: number;
+  offFta: number;
+  offTurnovers: number;
   allowed: number;
   allowedPossessions: number;
   form: number[];
@@ -118,6 +139,18 @@ function possessionEstimate(row: FullCourtPlayerSeasonRow): number {
 
 function rate(value: number, possessions: number): number {
   return (value / Math.max(1, possessions)) * 100;
+}
+
+/** Team true shooting from the possessions a unit actually took. */
+function teamTs(points: number, fga: number, fta: number): number | null {
+  const attempts = 2 * (fga + 0.44 * fta);
+  return attempts > 0 ? (points * 100) / attempts : null;
+}
+
+/** Turnovers per 100 estimated possessions for a unit. */
+function teamTovRate(fga: number, fta: number, turnovers: number): number | null {
+  const possessions = fga + 0.44 * fta + turnovers;
+  return possessions > 0 ? (turnovers * 100) / possessions : null;
 }
 
 function weightedMean(
@@ -191,6 +224,12 @@ export function buildFullCourtImpact(input: FullCourtImpactInput): FullCourtImpa
       offFor: 0,
       offAgainst: 0,
       offPossessions: 0,
+      onFga: 0,
+      onFta: 0,
+      onTurnovers: 0,
+      offFga: 0,
+      offFta: 0,
+      offTurnovers: 0,
       allowed: 0,
       allowedPossessions: 0,
       form: [],
@@ -233,6 +272,16 @@ export function buildFullCourtImpact(input: FullCourtImpactInput): FullCourtImpa
   const offenseRows: { columns: Map<number, number>; value: number; weight: number }[] = [];
   const defenseRows: { columns: Map<number, number>; value: number; weight: number }[] = [];
   const formByGame = new Map<string, number[]>();
+  // Off-court samples only come from games the player actually appeared in;
+  // missed games (injury, rest, DNP) must not be scored against him.
+  const appearedIn = new Map<string, Set<string>>();
+  for (const pair of pairs) {
+    for (const id of [...pair.homePlayerIds, ...pair.awayPlayerIds]) {
+      const games = appearedIn.get(id) ?? new Set<string>();
+      games.add(pair.gameId);
+      appearedIn.set(id, games);
+    }
+  }
 
   for (const pair of pairs) {
     // The two design rows per side are built separately below so offensive
@@ -299,10 +348,16 @@ export function buildFullCourtImpact(input: FullCourtImpactInput): FullCourtImpa
         player.onFor += pair.homePoints;
         player.onAgainst += pair.awayPoints;
         player.onPossessions += pair.homePossessions;
-      } else {
+        player.onFga += pair.homeFga;
+        player.onFta += pair.homeFta;
+        player.onTurnovers += pair.homeTurnovers;
+      } else if (appearedIn.get(id)?.has(pair.gameId) === true) {
         player.offFor += pair.homePoints;
         player.offAgainst += pair.awayPoints;
         player.offPossessions += pair.homePossessions;
+        player.offFga += pair.homeFga;
+        player.offFta += pair.homeFta;
+        player.offTurnovers += pair.homeTurnovers;
       }
     }
     for (const id of pair.awayPlayerIds) {
@@ -315,10 +370,16 @@ export function buildFullCourtImpact(input: FullCourtImpactInput): FullCourtImpa
         player.onFor += pair.awayPoints;
         player.onAgainst += pair.homePoints;
         player.onPossessions += pair.awayPossessions;
-      } else {
+        player.onFga += pair.awayFga;
+        player.onFta += pair.awayFta;
+        player.onTurnovers += pair.awayTurnovers;
+      } else if (appearedIn.get(id)?.has(pair.gameId) === true) {
         player.offFor += pair.awayPoints;
         player.offAgainst += pair.homePoints;
         player.offPossessions += pair.awayPossessions;
+        player.offFga += pair.awayFga;
+        player.offFta += pair.awayFta;
+        player.offTurnovers += pair.awayTurnovers;
       }
     }
   }
@@ -343,11 +404,21 @@ export function buildFullCourtImpact(input: FullCourtImpactInput): FullCourtImpa
     .filter((row) => row.tsPct !== null)
     .map((row) => row.tsPct as number)
     .sort((left, right) => left - right);
+  const leagueOreb = qualifiedRows
+    .map((row) => rate(row.offRebounds, possessionEstimate(row)))
+    .sort((a, b) => a - b);
+  const leagueUsage = qualifiedRows.map(possessionEstimate).sort((a, b) => a - b);
+  const leaguePpg = qualifiedRows
+    .map((row) => row.points / Math.max(1, row.games))
+    .sort((a, b) => a - b);
+  const leagueAssists = qualifiedRows
+    .map((row) => rate(row.assists, possessionEstimate(row)))
+    .sort((a, b) => a - b);
   const leagueTov = qualifiedRows
     .map((row) => row.turnovers / possessionEstimate(row))
     .sort((a, b) => a - b);
-  const leagueOreb = qualifiedRows
-    .map((row) => rate(row.offRebounds, possessionEstimate(row)))
+  const leagueFouls = qualifiedRows
+    .map((row) => rate(row.fouls, possessionEstimate(row)))
     .sort((a, b) => a - b);
   const leagueDisruption = qualifiedRows
     .map((row) => rate(row.steals + row.blocks, possessionEstimate(row)))
@@ -359,6 +430,18 @@ export function buildFullCourtImpact(input: FullCourtImpactInput): FullCourtImpa
     .filter((entry) => entry.allowedPossessions >= FULL_COURT_IMPACT_MIN_POSSESSIONS)
     .map((entry) => (entry.allowed * 100) / Math.max(1, entry.allowedPossessions))
     .sort((a, b) => a - b);
+  const liftOf = (entry: PlayerTotals): number => {
+    const on = teamTs(entry.onFor, entry.onFga, entry.onFta);
+    const off = teamTs(entry.offFor, entry.offFga, entry.offFta);
+    return on === null || off === null ? 0 : (on - off) * 100;
+  };
+  const securityOf = (entry: PlayerTotals): number => {
+    const on = teamTovRate(entry.onFga, entry.onFta, entry.onTurnovers);
+    const off = teamTovRate(entry.offFga, entry.offFta, entry.offTurnovers);
+    return on === null || off === null ? 0 : off - on;
+  };
+  const leagueLift = [...totals.values()].map(liftOf).sort((a, b) => a - b);
+  const leagueSecurity = [...totals.values()].map(securityOf).sort((a, b) => a - b);
 
   const rows: FullCourtImpactRow[] = [];
   for (const playerId of [...userIds].sort()) {
@@ -370,8 +453,37 @@ export function buildFullCourtImpact(input: FullCourtImpactInput): FullCourtImpa
     const offensiveRapm = offensiveCoefficients[column.offense] ?? 0;
     const defensiveRapm = -(defensiveCoefficients[column.defense] ?? 0);
 
-    const offense = clampIndex(50 + offensiveRapm * RAPM_TO_INDEX);
-    const defense = clampIndex(50 + defensiveRapm * RAPM_TO_INDEX);
+    const poss = row === undefined ? 1 : possessionEstimate(row);
+    const ts = row?.tsPct ?? null;
+    const assistRate = row === undefined ? 0 : rate(row.assists, poss);
+    const tovRate = row === undefined ? 0 : row.turnovers / poss;
+    const foulRate = row === undefined ? 0 : rate(row.fouls, poss);
+    const usagePercentile = percentileOf(leagueUsage, poss);
+    // Efficiency without volume is not playmaking: discount a low-usage player's
+    // shooting percentile so a reserve with a high TS% cannot outrank a creator.
+    const weightedTs =
+      ts === null ? 50 : percentileOf(leagueTs, ts) * (0.5 + 0.5 * (usagePercentile / 100));
+    const boxOffense =
+      0.3 * weightedTs +
+      0.25 * percentileOf(leagueAssists, assistRate) +
+      0.25 * percentileOf(leaguePpg, (row?.points ?? 0) / Math.max(1, row?.games ?? 1)) +
+      0.2 * (100 - percentileOf(leagueTov, tovRate));
+    const boxDefense =
+      0.4 *
+        percentileOf(
+          leagueDisruption,
+          rate(row?.steals ?? 0, poss) + rate(row?.blocks ?? 0, poss),
+        ) +
+      0.3 * percentileOf(leagueDreb, rate(row?.defRebounds ?? 0, poss)) +
+      0.3 * (100 - percentileOf(leagueFouls, foulRate));
+    const reliability = player.possessions / (player.possessions + 1200);
+    const adjustmentWeight = Math.min(0.35, reliability * 0.4);
+    const offense = clampIndex(
+      adjustmentWeight * (50 + offensiveRapm * RAPM_TO_INDEX) + (1 - adjustmentWeight) * boxOffense,
+    );
+    const defense = clampIndex(
+      adjustmentWeight * (50 + defensiveRapm * RAPM_TO_INDEX) + (1 - adjustmentWeight) * boxDefense,
+    );
     const onNet =
       player.onPossessions > 0
         ? ((player.onFor - player.onAgainst) * 100) / player.onPossessions
@@ -389,9 +501,6 @@ export function buildFullCourtImpact(input: FullCourtImpactInput): FullCourtImpa
       weights.offense * offense + weights.defense * defense + weights.context * context,
     );
 
-    const poss = row === undefined ? 1 : possessionEstimate(row);
-    const ts = row?.tsPct ?? null;
-    const tov = row === undefined ? 0 : row.turnovers / poss;
     const oreb = row === undefined ? 0 : rate(row.offRebounds, poss);
     const disruption = row === undefined ? 0 : rate(row.steals + row.blocks, poss);
     const dreb = row === undefined ? 0 : rate(row.defRebounds, poss);
@@ -408,10 +517,16 @@ export function buildFullCourtImpact(input: FullCourtImpactInput): FullCourtImpa
         delta: ts === null ? 0 : Math.round((ts - mean(leagueTs)) * 1000) / 10,
       },
       {
-        key: 'oball',
-        label: 'Ball security',
-        percentile: 100 - percentileOf(leagueTov, tov),
-        delta: Math.round((mean(leagueTov) - tov) * 1000) / 10,
+        key: 'olift',
+        label: 'Shooting lift',
+        percentile: percentileOf(leagueLift, liftOf(player)),
+        delta: Math.round((liftOf(player) - mean(leagueLift)) * 10) / 10,
+      },
+      {
+        key: 'osecurity',
+        label: 'Possession security',
+        percentile: percentileOf(leagueSecurity, securityOf(player)),
+        delta: Math.round((securityOf(player) - mean(leagueSecurity)) * 10) / 10,
       },
       {
         key: 'orebound',
@@ -451,6 +566,7 @@ export function buildFullCourtImpact(input: FullCourtImpactInput): FullCourtImpa
       player: player.player,
       games: row?.games ?? player.games.size,
       possessions: Math.round(player.possessions),
+      offPossessions: Math.round(player.offPossessions),
       sampleMet: player.possessions >= FULL_COURT_IMPACT_MIN_POSSESSIONS,
       index,
       offense,

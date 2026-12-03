@@ -66,7 +66,9 @@ describe('FullCourtSeasonView', () => {
         onStopAfterGame: () => {},
       },
     });
-    expect(body).toContain('Season simulation progress');
+    expect(body).toContain('Pause');
+    expect(body).not.toContain('role="progressbar"');
+    expect(body).not.toContain('simulation-ball');
     expect(body).toContain('Game day readiness');
     expect(body).toContain('record-bump');
     expect(body).toContain('data-result="win"');

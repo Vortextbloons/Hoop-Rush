@@ -60,9 +60,10 @@
 
       <div class="border-t border-line-soft pt-3 text-xs text-muted-foreground">
         <p>
-          The index blends lineup-adjusted offense, defense, and context. Ratings shrink toward
-          league average when the sample is small; 50 is an average player. Six-factor bars show
-          production against the league baseline, not raw counting stats.
+          The index is the average of lineup-adjusted offense and defense. On/off is reported for
+          context but carries no weight. Ratings shrink toward league average when the sample is
+          small; 50 is an average player. Six-factor bars show production against the league
+          baseline, not raw counting stats.
         </p>
       </div>
     </div>

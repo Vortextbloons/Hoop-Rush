@@ -219,6 +219,17 @@ describe('signed Full Court scoring contract', () => {
     ).toThrow(/appears twice/);
   });
 
+  const zeroPairStats = {
+    homeFga: 0,
+    awayFga: 0,
+    homeFta: 0,
+    awayFta: 0,
+    homeTurnovers: 0,
+    awayTurnovers: 0,
+    homeAssists: 0,
+    awayAssists: 0,
+  };
+
   it('accepts canonical compact lineups and preserves them through the score contract', () => {
     const lineups = {
       version: 2,
@@ -232,6 +243,7 @@ describe('signed Full Court scoring contract', () => {
           awayPossessions: 58,
           homePoints: 100,
           awayPoints: 90,
+          ...zeroPairStats,
         },
       ],
       omittedPairs: {
@@ -240,6 +252,7 @@ describe('signed Full Court scoring contract', () => {
         awayPossessions: 0,
         homePoints: 0,
         awayPoints: 0,
+        ...zeroPairStats,
       },
       lineups: [
         {

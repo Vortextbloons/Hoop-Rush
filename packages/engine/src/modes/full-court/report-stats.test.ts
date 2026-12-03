@@ -32,6 +32,17 @@ function lineup(
   };
 }
 
+const zeroPairStats = {
+  homeFga: 0,
+  awayFga: 0,
+  homeFta: 0,
+  awayFta: 0,
+  homeTurnovers: 0,
+  awayTurnovers: 0,
+  homeAssists: 0,
+  awayAssists: 0,
+};
+
 function lineups(side: 'home' | 'away', facts: ReturnType<typeof lineup>[]) {
   return {
     version: 2 as const,
@@ -45,6 +56,7 @@ function lineups(side: 'home' | 'away', facts: ReturnType<typeof lineup>[]) {
         awayPossessions: 20,
         homePoints: 0,
         awayPoints: 0,
+        ...zeroPairStats,
       },
     ],
     omittedPairs: {
@@ -53,6 +65,7 @@ function lineups(side: 'home' | 'away', facts: ReturnType<typeof lineup>[]) {
       awayPossessions: 0,
       homePoints: 0,
       awayPoints: 0,
+      ...zeroPairStats,
     },
     lineups: facts,
     omitted: {

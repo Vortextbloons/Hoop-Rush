@@ -2,6 +2,7 @@ import {
   FULL_COURT_LINEUP_SUMMARY_VERSION,
   FULL_COURT_MAX_GAME_LINEUP_FACTS,
   FULL_COURT_MAX_GAME_LINEUP_PAIRS,
+  FULL_COURT_TAPE_STAT_FIELDS,
   type FullCourtGameLineups,
 } from '@hoop-rush/data-contracts';
 import type {
@@ -195,7 +196,20 @@ interface PairAccumulator {
   awayPossessions: number;
   homePoints: number;
   awayPoints: number;
+  homeFga: number;
+  awayFga: number;
+  homeFta: number;
+  awayFta: number;
+  homeTurnovers: number;
+  awayTurnovers: number;
+  homeAssists: number;
+  awayAssists: number;
 }
+
+const TAPE_FGA = FULL_COURT_TAPE_STAT_FIELDS.indexOf('fieldGoalAttempts');
+const TAPE_FTA = FULL_COURT_TAPE_STAT_FIELDS.indexOf('freeThrowAttempts');
+const TAPE_ASSISTS = FULL_COURT_TAPE_STAT_FIELDS.indexOf('assists');
+const TAPE_TURNOVERS = FULL_COURT_TAPE_STAT_FIELDS.indexOf('turnovers');
 
 function pairAccumulatorFor(
   pairs: Map<string, PairAccumulator>,
@@ -213,6 +227,14 @@ function pairAccumulatorFor(
     awayPossessions: 0,
     homePoints: 0,
     awayPoints: 0,
+    homeFga: 0,
+    awayFga: 0,
+    homeFta: 0,
+    awayFta: 0,
+    homeTurnovers: 0,
+    awayTurnovers: 0,
+    homeAssists: 0,
+    awayAssists: 0,
   };
   pairs.set(key, created);
   return created;
@@ -318,6 +340,25 @@ function scanTape(
       if (pair !== null) {
         pair.homePoints += homeDelta;
         pair.awayPoints += awayDelta;
+        if (event.deltas !== undefined) {
+          const homeIds = new Set(event.homeUnit);
+          for (const delta of event.deltas) {
+            const home = homeIds.has(delta.playerId);
+            const add = (
+              value: number | undefined,
+              field: 'Fga' | 'Fta' | 'Turnovers' | 'Assists',
+            ): void => {
+              const amount = value ?? 0;
+              if (amount === 0) return;
+              if (home) pair[`home${field}`] += amount;
+              else pair[`away${field}`] += amount;
+            };
+            add(delta.line[TAPE_FGA], 'Fga');
+            add(delta.line[TAPE_FTA], 'Fta');
+            add(delta.line[TAPE_TURNOVERS], 'Turnovers');
+            add(delta.line[TAPE_ASSISTS], 'Assists');
+          }
+        }
       }
       if (event.ended) {
         const offenseRow = event.offense === 0 ? homeRow : awayRow;
@@ -611,6 +652,14 @@ function pairSummaryOf(
       awayPossessions: fact.awayPossessions,
       homePoints: fact.homePoints,
       awayPoints: fact.awayPoints,
+      homeFga: fact.homeFga,
+      awayFga: fact.awayFga,
+      homeFta: fact.homeFta,
+      awayFta: fact.awayFta,
+      homeTurnovers: fact.homeTurnovers,
+      awayTurnovers: fact.awayTurnovers,
+      homeAssists: fact.homeAssists,
+      awayAssists: fact.awayAssists,
     })),
     omittedPairs: {
       pairs: dropped.length,
@@ -618,6 +667,14 @@ function pairSummaryOf(
       awayPossessions: dropped.reduce((total, fact) => total + fact.awayPossessions, 0),
       homePoints: dropped.reduce((total, fact) => total + fact.homePoints, 0),
       awayPoints: dropped.reduce((total, fact) => total + fact.awayPoints, 0),
+      homeFga: dropped.reduce((total, fact) => total + fact.homeFga, 0),
+      awayFga: dropped.reduce((total, fact) => total + fact.awayFga, 0),
+      homeFta: dropped.reduce((total, fact) => total + fact.homeFta, 0),
+      awayFta: dropped.reduce((total, fact) => total + fact.awayFta, 0),
+      homeTurnovers: dropped.reduce((total, fact) => total + fact.homeTurnovers, 0),
+      awayTurnovers: dropped.reduce((total, fact) => total + fact.awayTurnovers, 0),
+      homeAssists: dropped.reduce((total, fact) => total + fact.homeAssists, 0),
+      awayAssists: dropped.reduce((total, fact) => total + fact.awayAssists, 0),
     },
   };
 }
@@ -757,6 +814,14 @@ export function buildFullCourtGameLineups(
     awayPossessions: row.awayPossessions,
     homePoints: row.homePoints,
     awayPoints: row.awayPoints,
+    homeFga: row.homeFga,
+    awayFga: row.awayFga,
+    homeFta: row.homeFta,
+    awayFta: row.awayFta,
+    homeTurnovers: row.homeTurnovers,
+    awayTurnovers: row.awayTurnovers,
+    homeAssists: row.homeAssists,
+    awayAssists: row.awayAssists,
   }));
   return lineupSummary(input.result, input.userSide, rowsBySide, threshold, maxLineups, pairs);
 }

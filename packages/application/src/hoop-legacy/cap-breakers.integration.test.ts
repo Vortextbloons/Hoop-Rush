@@ -11,9 +11,10 @@ import {
   seasonKeySchema,
   seedSchema,
   type EraSimulationProfile,
+  type HoopLegacyCareerRole,
   type HoopLegacyPlayerTotals,
+  type HoopLegacyUniverse,
   type ModernRoster,
-  type SimulationRatings,
 } from '@hoop-rush/data-contracts';
 import { hoopLegacyPlayerOverall, hoopLegacyStandardPresetBuild } from '@hoop-rush/engine';
 import {
@@ -87,9 +88,9 @@ function completeCheckpoint(input: {
 }
 
 function seasonSummary(input: {
-  universe: Awaited<ReturnType<typeof createHoopLegacyUniverse>>;
+  universe: HoopLegacyUniverse;
   controlledPlayerId: string;
-  role: { assignment: 'starter' | 'rotation' | 'bench' | 'reserve'; minutesPerGame: number };
+  role: HoopLegacyCareerRole;
   regularSeason: HoopLegacyPlayerTotals;
 }) {
   const franchises = input.universe.pinnedRoster.franchises;
@@ -207,7 +208,7 @@ async function cappedCareer(input?: { universeId?: string }) {
       commandId: `${universeId}-career`,
       build: hoopLegacyStandardPresetBuild({
         displayName: 'Cap Breaker',
-        rise: { background: 'college', age: 20 },
+        rise: { background: 'college' },
       }),
       startedAtIso: STARTED_AT,
     },
@@ -339,7 +340,7 @@ test(
     if (afterPlayer === undefined) throw new Error('missing spent player');
     expect(afterPlayer.ratings[ratingKey]).toBe(currentBefore);
     expect(hoopLegacyPlayerOverall(afterPlayer)).toBe(beforeOverall);
-    expect(spent.caps?.[ratingKey]).toBe((beforeCaps[ratingKey] ?? 0) + 1);
+    expect(spent.caps?.[ratingKey]).toBe(beforeCaps[ratingKey] + 1);
     const earnedAfter = spent.grants.find((candidate) => candidate.grantId === grant.grantId);
     expect(earnedAfter?.spent?.rating).toBe(ratingKey);
 
@@ -347,7 +348,7 @@ test(
       { universeId: setup.universeId },
       setup.dependencies,
     );
-    expect(reopen?.caps?.[ratingKey]).toBe((beforeCaps[ratingKey] ?? 0) + 1);
+    expect(reopen?.caps?.[ratingKey]).toBe(beforeCaps[ratingKey] + 1);
     expect(
       reopen?.grants.find((candidate) => candidate.grantId === grant.grantId)?.spent,
     ).not.toBeNull();
@@ -432,8 +433,9 @@ test(
       setup.dependencies,
     );
     expect(outcome.kind).toBe('ineligible');
-    expect(setup.repository.universe?.revision).toBe(universe.revision);
-    const earned = setup.repository.universe?.career?.capBreakerGrants?.find(
+    const stored = setup.repository.universe;
+    expect(stored.revision).toBe(universe.revision);
+    const earned = stored.career?.capBreakerGrants?.find(
       (candidate) => candidate.grantId === grant.grantId,
     );
     expect(earned?.spent).toBeNull();

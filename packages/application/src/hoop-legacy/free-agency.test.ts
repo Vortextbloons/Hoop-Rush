@@ -2,26 +2,35 @@ import { expect, test } from 'bun:test';
 import {
   HOOP_LEGACY_CAREER_RULES_VERSION,
   HOOP_LEGACY_MAX_ROSTER_PLAYERS_PER_TEAM,
+  REQUIRED_RATING_KEYS,
   eraSimulationProfileSchema,
   hoopLegacyUniverseSchema,
   idSchema,
   parseModernRoster,
   playerVersionIdSchema,
+  seasonKeySchema,
   seedSchema,
   type EraSimulationProfile,
   type HoopLegacyCareer,
+  type HoopLegacyDevelopmentCaps,
   type HoopLegacyPlayerState,
   type HoopLegacyUniverse,
   type ModernRoster,
 } from '@hoop-rush/data-contracts';
-import { hoopLegacyPersonId } from '@hoop-rush/engine';
+import {
+  hoopLegacyFreeAgentMarketCarriesCapBreakerPerk,
+  hoopLegacyPersonId,
+  hoopLegacyPlayerOverall,
+} from '@hoop-rush/engine';
 import {
   advanceHoopLegacySeason,
   createHoopLegacyUniverse,
   hoopLegacyPinnedPlayerVersionId,
+  openHoopLegacyCapBreakers,
   openHoopLegacyFreeAgency,
   openHoopLegacySeason,
   signHoopLegacyFreeAgent,
+  spendHoopLegacyCapBreaker,
   submitHoopLegacyPregameChoice,
   toHoopLegacySimulationPlayer,
 } from './index.ts';
@@ -54,6 +63,8 @@ async function unsignedCareerUniverse(input: {
   readonly universeId: string;
   readonly repository: MemoryHoopLegacySeasonRepository;
   readonly fullTeamIndex?: number;
+  readonly seed?: ReturnType<typeof seedSchema.parse>;
+  readonly developmentCaps?: HoopLegacyDevelopmentCaps;
 }): Promise<{
   readonly universe: HoopLegacyUniverse;
   readonly player: HoopLegacyPlayerState;
@@ -63,7 +74,7 @@ async function unsignedCareerUniverse(input: {
     {
       universeId: input.universeId,
       universeKind: 'standard',
-      seed: SEED,
+      seed: input.seed ?? SEED,
       roster,
       profile,
       createdAtIso: CREATED_AT,
@@ -103,6 +114,7 @@ async function unsignedCareerUniverse(input: {
   const player: HoopLegacyPlayerState = {
     ...controlled,
     contract: { yearsRemaining: 0, annualSalary: controlled.contract.annualSalary },
+    ...(input.developmentCaps === undefined ? {} : { developmentCaps: input.developmentCaps }),
   };
   if (player.player.playerVersionId === undefined) {
     throw new Error('missing controlled player version');
@@ -331,5 +343,172 @@ test('rejects a saved offer when the franchise has filled its roster', async () 
   expect(outcome).toBeInstanceOf(Error);
   expect((outcome as Error).name).toBe('SaveConflictError');
   expect((outcome as Error).message).toContain('no room');
-  expect(repository.universe?.career?.status).toBe('free-agent');
+  const storedUniverse = repository.universe;
+  expect(storedUniverse.career?.status).toBe('free-agent');
+});
+
+function capsAt(base: number, threePoint: number): HoopLegacyDevelopmentCaps {
+  return Object.fromEntries(
+    REQUIRED_RATING_KEYS.map((key) => [key, key === 'threePoint' ? threePoint : base]),
+  ) as HoopLegacyDevelopmentCaps;
+}
+
+async function seedWithPerkForRoster(wanted = true): Promise<ReturnType<typeof seedSchema.parse>> {
+  const roster = await loadPackagedRoster();
+  const playerId = roster.franchises[0]?.players[0]?.playerId;
+  if (playerId === undefined) throw new Error('missing roster player');
+  for (let index = 0; index < 200; index += 1) {
+    const seed = seedSchema.parse(index.toString(16).padStart(16, '0'));
+    if (
+      hoopLegacyFreeAgentMarketCarriesCapBreakerPerk({
+        seed,
+        seasonKey: seasonKeySchema.parse('2025-26'),
+        playerId,
+      }) === wanted
+    ) {
+      return seed;
+    }
+  }
+  throw new Error('missing perk seed');
+}
+
+test('grants a rare contract perk once, survives a reload, and spends it once', async () => {
+  const universeId = 'legacy-free-agent-perk';
+  const repository = new MemoryHoopLegacySeasonRepository();
+  const seed = await seedWithPerkForRoster();
+  const developmentCaps = capsAt(90, 92);
+  const { player } = await unsignedCareerUniverse({
+    universeId,
+    repository,
+    seed,
+    developmentCaps,
+  });
+  const opened = await openHoopLegacyFreeAgency({ universeId }, { repository });
+  if (opened === null || opened.pendingFreeAgency === null) {
+    throw new Error('expected a pending free-agent decision');
+  }
+  expect(opened.career?.capBreakerGrants ?? []).toHaveLength(0);
+  const offer = opened.pendingFreeAgency.offers.find(
+    (candidate) => candidate.perk === 'cap-breaker',
+  );
+  if (offer === undefined) throw new Error('expected a cap-breaker offer');
+
+  const signed = await signHoopLegacyFreeAgent(
+    {
+      universeId,
+      expectedRevision: opened.universe.revision,
+      commandId: 'free-agent-perk-signing',
+      offer,
+      signedAtIso: SIGNED_AT,
+    },
+    { repository },
+  );
+  expect(signed.kind).toBe('committed');
+  if (signed.kind !== 'committed') throw new Error('expected a committed signing');
+  const grant = signed.career?.capBreakerGrants?.[0];
+  expect(grant?.source.kind).toBe('contract');
+  expect(grant?.spent).toBeNull();
+  expect(signed.receipt.capBreakerGrantId).toBe(grant?.grantId);
+
+  const replay = await signHoopLegacyFreeAgent(
+    {
+      universeId,
+      expectedRevision: opened.universe.revision,
+      commandId: 'free-agent-perk-signing',
+      offer,
+      signedAtIso: SIGNED_AT,
+    },
+    { repository },
+  );
+  expect(replay.kind).toBe('replayed');
+  expect(repository.universe?.career?.capBreakerGrants).toHaveLength(1);
+
+  const retried = await signHoopLegacyFreeAgent(
+    {
+      universeId,
+      expectedRevision: opened.universe.revision,
+      commandId: 'free-agent-perk-retry',
+      offer,
+      signedAtIso: SIGNED_AT,
+    },
+    { repository },
+  );
+  expect(retried.kind).toBe('stale');
+  expect(repository.universe?.career?.capBreakerGrants).toHaveLength(1);
+
+  const before = await openHoopLegacyCapBreakers({ universeId }, { repository });
+  const currentBefore = player.player.ratings.threePoint;
+  const overallBefore = hoopLegacyPlayerOverall(player.player);
+  if (grant === undefined) throw new Error('missing grant');
+  const spent = await spendHoopLegacyCapBreaker(
+    {
+      universeId,
+      expectedRevision: signed.universe.revision,
+      commandId: 'free-agent-perk-spend',
+      grantId: grant.grantId,
+      rating: 'threePoint',
+      committedAtIso: SIGNED_AT,
+    },
+    { repository },
+  );
+  expect(spent.kind).toBe('committed');
+  if (spent.kind !== 'committed') throw new Error('expected a committed spend');
+  expect(spent.caps?.threePoint).toBe((before?.caps?.threePoint ?? 0) + 1);
+  expect(spent.receipt.current).toBe(currentBefore);
+  expect(spent.receipt.overall).toBe(overallBefore);
+  const league = spent.universe.league;
+  if (league?.version !== 2) throw new Error('missing canonical league');
+  const signedPlayer = league.teams
+    .flatMap((team) => team.roster)
+    .find((state) => state.player.playerId === player.player.playerId);
+  expect(signedPlayer?.player.ratings.threePoint).toBe(currentBefore);
+  expect(signedPlayer === undefined ? null : hoopLegacyPlayerOverall(signedPlayer.player)).toBe(
+    overallBefore,
+  );
+  expect(signedPlayer?.developmentCaps?.threePoint).toBe((before?.caps?.threePoint ?? 0) + 1);
+
+  const reopened = await openHoopLegacyCapBreakers({ universeId }, { repository });
+  expect(reopened?.grants[0]?.spent?.rating).toBe('threePoint');
+  expect(reopened?.caps?.threePoint).toBe((before?.caps?.threePoint ?? 0) + 1);
+
+  const duplicateSpend = await spendHoopLegacyCapBreaker(
+    {
+      universeId,
+      expectedRevision: spent.universe.revision,
+      commandId: 'free-agent-perk-spend-retry',
+      grantId: grant.grantId,
+      rating: 'speed',
+      committedAtIso: SIGNED_AT,
+    },
+    { repository },
+  );
+  expect(duplicateSpend.kind).toBe('already-spent');
+  expect(repository.universe?.revision).toBe(spent.universe.revision);
+});
+
+test('an ordinary veteran offer grants no cap breaker', async () => {
+  const universeId = 'legacy-free-agent-ordinary';
+  const repository = new MemoryHoopLegacySeasonRepository();
+  const seed = await seedWithPerkForRoster(false);
+  await unsignedCareerUniverse({ universeId, repository, seed });
+  const opened = await openHoopLegacyFreeAgency({ universeId }, { repository });
+  if (opened === null || opened.pendingFreeAgency === null) {
+    throw new Error('expected a pending free-agent decision');
+  }
+  const offer = opened.pendingFreeAgency.offers.find((candidate) => candidate.perk === undefined);
+  if (offer === undefined) throw new Error('expected an ordinary offer');
+  const signed = await signHoopLegacyFreeAgent(
+    {
+      universeId,
+      expectedRevision: opened.universe.revision,
+      commandId: 'free-agent-ordinary-signing',
+      offer,
+      signedAtIso: SIGNED_AT,
+    },
+    { repository },
+  );
+  expect(signed.kind).toBe('committed');
+  if (signed.kind !== 'committed') throw new Error('expected a committed signing');
+  expect(signed.career?.capBreakerGrants ?? []).toHaveLength(0);
+  expect(signed.receipt.capBreakerGrantId).toBeUndefined();
 });

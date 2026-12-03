@@ -12,6 +12,17 @@ import {
 } from '@hoop-rush/data-contracts';
 import { fullCourtWorkerSlotResultSchema } from './full-court-worker-protocol.ts';
 
+const zeroPairStats = {
+  homeFga: 0,
+  awayFga: 0,
+  homeFta: 0,
+  awayFta: 0,
+  homeTurnovers: 0,
+  awayTurnovers: 0,
+  homeAssists: 0,
+  awayAssists: 0,
+};
+
 test('accepts a signed simulated slot outcome from the worker envelope', () => {
   const runId = idSchema.parse('worker-signed');
   const digest = seedSchema.parse('0123456789abcdef');
@@ -61,6 +72,7 @@ test('accepts a signed simulated slot outcome from the worker envelope', () => {
                     awayPossessions: 58,
                     homePoints: 98,
                     awayPoints: 85,
+                    ...zeroPairStats,
                   },
                 ],
                 omittedPairs: {
@@ -69,6 +81,7 @@ test('accepts a signed simulated slot outcome from the worker envelope', () => {
                   awayPossessions: 0,
                   homePoints: 0,
                   awayPoints: 0,
+                  ...zeroPairStats,
                 },
                 lineups: [
                   {

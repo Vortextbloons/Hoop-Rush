@@ -278,7 +278,7 @@ describe('hoop legacy rare contract cap-breaker perk', () => {
 
   it('attaches at most one deterministic perk to a real offer', () => {
     const candidateSeed = Array.from({ length: 200 }, (_, index) =>
-      seedSchema.parse(`${index.toString(16).padStart(16, '0')}`),
+      seedSchema.parse(index.toString(16).padStart(16, '0')),
     ).find((seed) =>
       hoopLegacyFreeAgentMarketCarriesCapBreakerPerk({
         seed,
