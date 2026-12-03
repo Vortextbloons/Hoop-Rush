@@ -143,15 +143,13 @@
         topMoments={moments.userMoments.slice(0, 3)}
       />
     {:else if activeTab === 'roster'}
-      <FullCourtReportRoster {entry} {data} {art} />
+      <FullCourtReportRoster {data} {moments} {art} />
     {:else if activeTab === 'stats'}
       <FullCourtReportStats
         awards={data.awards}
-        {rosterStats}
         userTeamId={data.userTeamId}
         standings={data.standings}
         {art}
-        {moments}
       />
     {:else if activeTab === 'achievements'}
       <FullCourtReportAchievements {entry} runId={data.record.runId} />

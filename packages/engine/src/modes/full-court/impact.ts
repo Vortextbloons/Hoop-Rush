@@ -91,6 +91,10 @@ function tenth(value: number): number {
   return Math.round(value * 10) / 10 || 0;
 }
 
+function offensiveInvolvement(row: FullCourtPlayerSeasonRow): number {
+  return row.fga + 0.44 * row.fta + row.assists + row.turnovers;
+}
+
 const boxFactors = [
   {
     key: 'shooting',
@@ -109,7 +113,8 @@ const boxFactors = [
   {
     key: 'security',
     label: 'Ball security',
-    rate: (r: FullCourtPlayerSeasonRow) => -r.turnovers,
+    rate: (r: FullCourtPlayerSeasonRow, _ppp: number, turnoverRate: number) =>
+      turnoverRate * offensiveInvolvement(r) - r.turnovers,
     offense: 0.85,
     defense: 0,
   },
@@ -154,18 +159,26 @@ function buildBoxProfile(rows: readonly FullCourtPlayerSeasonRow[], pointsPerPos
   const eligible = rows.filter((row) => row.minutes > 0);
   const rotation = eligible.filter((row) => row.mpg >= 12);
   const baseline = rotation.length > 0 ? rotation : eligible;
+  const turnoverRate =
+    baseline.reduce((sum, row) => sum + row.turnovers, 0) /
+    Math.max(
+      1,
+      baseline.reduce((sum, row) => sum + offensiveInvolvement(row), 0),
+    );
   const floorPossessions = (row: FullCourtPlayerSeasonRow) =>
     row.minutes * ESTIMATED_POSSESSIONS_PER_MINUTE;
   const totalPossessions = baseline.reduce((sum, row) => sum + floorPossessions(row), 0);
-  const distributions = boxFactors.map((factor) => ({
-    ...factor,
-    average:
-      (baseline.reduce((sum, row) => sum + factor.rate(row, pointsPerPossession), 0) * 100) /
-      Math.max(1, totalPossessions),
-    rates: baseline.map(
-      (row) => (factor.rate(row, pointsPerPossession) * 100) / floorPossessions(row),
-    ),
-  }));
+  const distributions = boxFactors.map((factor) => {
+    const rate = (row: FullCourtPlayerSeasonRow) =>
+      factor.rate(row, pointsPerPossession, turnoverRate);
+    return {
+      ...factor,
+      rate,
+      average:
+        (baseline.reduce((sum, row) => sum + rate(row), 0) * 100) / Math.max(1, totalPossessions),
+      rates: baseline.map((row) => (rate(row) * 100) / floorPossessions(row)),
+    };
+  });
 
   return new Map(
     eligible.map((row) => {
@@ -174,7 +187,7 @@ function buildBoxProfile(rows: readonly FullCourtPlayerSeasonRow[], pointsPerPos
       let offense = 0;
       let defense = 0;
       const factors = distributions.map((factor) => {
-        const rate = (factor.rate(row, pointsPerPossession) * 100) / exposure;
+        const rate = (factor.rate(row) * 100) / exposure;
         const delta = (rate - factor.average) * reliability;
         offense += factor.offense * delta;
         defense += factor.defense * delta;

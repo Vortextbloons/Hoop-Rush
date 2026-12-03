@@ -93,6 +93,9 @@ export function fullCourtHistoryFromSeason(
   )
     return null;
   const { runId, userTeamId, teams } = lock.seasonLock.season;
+  const userPlayoffGames = checkpoint.games.filter(
+    (score) => score.homeTeamId === userTeamId || score.awayTeamId === userTeamId,
+  );
   const summary = buildFullCourtSeasonSummary({
     runId,
     userTeamId,
@@ -102,7 +105,7 @@ export function fullCourtHistoryFromSeason(
     championTeamId: view.championTeamId,
     completedGames: [
       ...lock.regularScores.flatMap((score) => completedGameFacts(score, score.slot, userTeamId)),
-      ...checkpoint.games.flatMap((score, index) =>
+      ...userPlayoffGames.flatMap((score, index) =>
         completedGameFacts(score, NBA_REGULAR_SEASON_GAMES_PER_TEAM + index + 1, userTeamId),
       ),
     ],

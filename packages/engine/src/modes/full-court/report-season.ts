@@ -738,14 +738,16 @@ function userPlayoffGames(
   let gameNumber = NBA_REGULAR_SEASON_GAMES_PER_TEAM;
   for (const entry of derived) {
     for (const score of entry.games) {
-      gameNumber += 1;
       if (seen.has(score.gameId)) {
         throw new Error(`Full Court stats: duplicate playoff game ${score.gameId}`);
       }
       seen.add(score.gameId);
       const side =
         score.homeTeamId === userTeamId ? 'home' : score.awayTeamId === userTeamId ? 'away' : null;
-      if (side !== null) games.push({ score, side, gameNumber });
+      if (side !== null) {
+        gameNumber += 1;
+        games.push({ score, side, gameNumber });
+      }
     }
   }
   return games;

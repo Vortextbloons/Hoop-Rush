@@ -118,10 +118,10 @@ const PURCHASE_TEST_OFFER: FullCourtReportTarget['kind'][] = [
 
 describe('full court report purchases', () => {
   it('publishes one price and one access scope per report kind', () => {
-    expect(fullCourtReportPriceDollars('player-scouting')).toBe(5_000_000);
-    expect(fullCourtReportPriceDollars('lineup-fit')).toBe(10_000_000);
-    expect(fullCourtReportPriceDollars('opponent-film')).toBe(10_000_000);
-    expect(fullCourtReportPriceDollars('training-camp')).toBe(8_000_000);
+    expect(fullCourtReportPriceDollars('player-scouting')).toBe(4_000_000);
+    expect(fullCourtReportPriceDollars('lineup-fit')).toBe(2_500_000);
+    expect(fullCourtReportPriceDollars('opponent-film')).toBe(5_000_000);
+    expect(fullCourtReportPriceDollars('training-camp')).toBe(5_000_000);
     expect(fullCourtReportScope('player-scouting')).toBe('run');
     expect(fullCourtReportScope('lineup-fit')).toBe('run');
     expect(fullCourtReportScope('opponent-film')).toBe('run');
@@ -135,7 +135,7 @@ describe('full court report purchases', () => {
     expect(outcome.result.status).toBe('accepted');
     expect(outcome.state.picks).toEqual([]);
     expect(outcome.state.spending).toHaveLength(1);
-    expect(outcome.state.spending[0]?.dollars).toBe(5_000_000);
+    expect(outcome.state.spending[0]?.dollars).toBe(4_000_000);
     expect(outcome.state.reports ?? []).toHaveLength(1);
     expect(outcome.state.reports?.[0]?.target).toEqual({ kind: 'player-scouting' });
     expect(fullCourtPayrollDollars(outcome.state.picks)).toBe(payrollBefore);

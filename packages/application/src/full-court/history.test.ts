@@ -165,7 +165,9 @@ function buildPlayoffRun(options: { readonly userQualifies: boolean }) {
 function finishPlayoffs(
   lock: ReturnType<typeof buildPlayoffRun>['lock'],
   initial: FullCourtPlayoffCheckpoint,
+  options?: { readonly userBenchPoints?: number | ((checkpointGameIndex: number) => number) },
 ): FullCourtPlayoffCheckpoint {
+  const userTeamId = lock.seasonLock.season.userTeamId;
   let checkpoint = initial;
   for (;;) {
     const view = fullCourtPlayoffView(lock, checkpoint);
@@ -177,6 +179,12 @@ function finishPlayoffs(
     if (homeHealth === undefined || awayHealth === undefined) {
       throw new Error('Missing playoff team health');
     }
+    const isUser = fixture.homeTeamId === userTeamId || fixture.awayTeamId === userTeamId;
+    const userHome = fixture.homeTeamId === userTeamId;
+    const userBenchPoints =
+      typeof options?.userBenchPoints === 'function'
+        ? options.userBenchPoints(checkpoint.games.length)
+        : options?.userBenchPoints;
     checkpoint = {
       ...checkpoint,
       games: [
@@ -187,7 +195,20 @@ function finishPlayoffs(
           homeTeamId: fixture.homeTeamId,
           awayTeamId: fixture.awayTeamId,
           winnerTeamId,
-          outcome: { kind: 'played', homePoints: 105, awayPoints: 95 },
+          outcome: {
+            kind: 'played',
+            homePoints: 105,
+            awayPoints: 95,
+            ...(isUser && userBenchPoints !== undefined
+              ? {
+                  benchPoints: {
+                    home: userHome ? userBenchPoints : 20,
+                    away: userHome ? 20 : userBenchPoints,
+                  },
+                  benchPlayers: { home: 4, away: 4 },
+                }
+              : {}),
+          },
         },
       ],
       healthByTeam: {
@@ -294,4 +315,27 @@ test('records non-qualified runs once the bracket finishes', () => {
   expect(record?.playoffs.championTeamId).not.toBe(record?.teamId);
   expect(record?.achievements).toContain('bench-mob');
   expect(CAP_RUSH_SERIES_WINS).toBe(4);
+});
+
+test('numbers user playoff bench games by user games played rather than total bracket games', () => {
+  const { draft, lock, initialCheckpoint } = buildPlayoffRun({ userQualifies: true });
+  const finished = finishPlayoffs(lock, initialCheckpoint, {
+    userBenchPoints: (checkpointGameIndex) => (checkpointGameIndex >= 40 ? 60 : 40),
+  });
+  expect(finished.games.length).toBeGreaterThan(40);
+  const record = fullCourtHistoryFromSeason({
+    draft,
+    coaching: {
+      schemaVersion: FULL_COURT_COACHING_SCHEMA_VERSION,
+      tactics: FULL_COURT_DEFAULT_TACTICS,
+    },
+    lock,
+    checkpoint: finished,
+    completedAtIso: '2026-10-04T00:00:00.000Z',
+  });
+  expect(record?.bench.bestGame?.benchPoints).toBe(60);
+  expect(record?.bench.bestGame?.gameNumber).toBeGreaterThan(CAP_RUSH_CONFERENCE_GAMES_PER_TEAM);
+  expect(record?.bench.bestGame?.gameNumber).toBeLessThanOrEqual(
+    CAP_RUSH_CONFERENCE_GAMES_PER_TEAM + CAP_RUSH_PLAYOFF_ROUNDS * (CAP_RUSH_SERIES_WINS * 2 - 1),
+  );
 });

@@ -451,6 +451,28 @@ describe('Full Court impact index', () => {
     expect(nash.index).toBeGreaterThan(beal.index);
   });
 
+  it('accounts for creation workload when evaluating ball security', () => {
+    const regularScores = season(8);
+    const security = (turnovers: number) => {
+      const playerRows = rows.map((row) => {
+        if (row.playerId === 'luka')
+          return { ...playerRow('luka', USER), assists: 1200, turnovers };
+        if (row.playerId === 'bench') return playerRow('bench', USER);
+        return row;
+      });
+      const result = buildFullCourtImpact({ userTeamId: USER, regularScores, playerRows });
+      const percentile = (id: string) => {
+        const player = result.rows.find((row) => row.player.playerId === id);
+        const factor = player?.factors.find((factor) => factor.key === 'security');
+        if (factor === undefined) throw new Error(`Missing ball security factor for ${id}`);
+        return factor.percentile;
+      };
+      return percentile('luka') - percentile('bench');
+    };
+    expect(security(195)).toBeGreaterThan(0);
+    expect(security(400)).toBeLessThan(0);
+  });
+
   it('does not reward high scoring volume when it comes at a large efficiency cost', () => {
     const volumeRows = rows.map((row) => {
       if (row.playerId === 'luka') {

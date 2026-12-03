@@ -154,15 +154,15 @@ export type FullCourtReportKind = z.infer<typeof fullCourtReportKindSchema>;
  * purchase is payroll room the roster cannot spend.
  */
 export const FULL_COURT_REPORT_PRICES_DOLLARS = {
-  'player-scouting': 5_000_000,
-  'extra-board': 9_000_000,
-  'second-opinion': 7_000_000,
-  'lineup-fit': 10_000_000,
-  'training-camp': 8_000_000,
+  'player-scouting': 4_000_000,
+  'extra-board': 4_000_000,
+  'second-opinion': 4_000_000,
+  'lineup-fit': 2_500_000,
+  'training-camp': 5_000_000,
   'insurance-policy': 10_000_000,
-  'sports-science': 8_000_000,
-  'opponent-film': 10_000_000,
-  'home-fortress': 7_000_000,
+  'sports-science': 6_000_000,
+  'opponent-film': 5_000_000,
+  'home-fortress': 3_000_000,
 } as const satisfies Record<FullCourtReportKind, number>;
 
 export function fullCourtReportPriceDollars(kind: FullCourtReportKind): number {
