@@ -4,6 +4,7 @@ import { createEngineContext } from '../../sim/kernel.ts';
 import type { FullCourtPlayerSeasonRow } from './awards.ts';
 import { runFullCourtGame } from './game.ts';
 import { fullCourtTestInput, fullCourtTestRoster } from './game-test-support.ts';
+import { fitRidge } from './impact-regression.ts';
 import { buildFullCourtImpact } from './impact.ts';
 import { buildFullCourtGameLineupsFromFacts } from './report.ts';
 
@@ -202,6 +203,23 @@ const rows = [
 ];
 
 describe('Full Court impact index', () => {
+  it('counts a weighted observation once on each diagonal of the ridge fit', () => {
+    const { coefficients } = fitRidge(
+      [
+        {
+          columns: new Map([
+            [0, 1],
+            [1, -1],
+          ]),
+          value: 12,
+          weight: 2,
+        },
+      ],
+      [2, 2],
+    );
+    expect(Array.from(coefficients)).toEqual([4, -4]);
+  });
+
   it('produces no rows without paired lineup facts', () => {
     expect(buildFullCourtImpact({ userTeamId: USER, regularScores: [], playerRows: rows })).toEqual(
       {
@@ -228,14 +246,18 @@ describe('Full Court impact index', () => {
     if (luka === undefined || twoWay === undefined || mourning === undefined) return;
     expect(luka.offense).toBeGreaterThan(luka.defense);
     expect(mourning.defense).toBeGreaterThan(mourning.offense);
-    expect(twoWay.offense).toBeGreaterThan(55);
-    expect(twoWay.defense).toBeGreaterThan(55);
+    expect(twoWay.offense).toBeGreaterThan(0);
+    expect(twoWay.defense).toBeGreaterThan(0);
+    expect(result.rows.some((row) => row.index < 0)).toBe(true);
     for (const row of result.rows) {
-      expect(row.index).toBeGreaterThanOrEqual(0);
-      expect(row.index).toBeLessThanOrEqual(100);
+      expect(row.index).toBeCloseTo(row.offense + row.defense, 8);
+      expect(row.seasonValue).toBeCloseTo((row.index * row.possessions) / 100, -1);
       expect(row.form).toHaveLength(20);
-      expect(row.factors).toHaveLength(7);
+      expect(row.factors).toHaveLength(8);
+      expect(row.offPossessions).toBe(800);
     }
+    expect(luka.form).not.toEqual(mourning.form);
+    expect(luka.onOff).toBe(54.5);
   });
 
   it('derives an index from real simulated lineup facts', () => {
@@ -247,8 +269,8 @@ describe('Full Court impact index', () => {
       const outcome = runFullCourtGame(
         fullCourtTestInput({
           seed,
-          homeRoster: fullCourtTestRoster(`${seed}-home`, 8),
-          awayRoster: fullCourtTestRoster(`${seed}-away`, 8),
+          homeRoster: fullCourtTestRoster('impact-real-home', 8),
+          awayRoster: fullCourtTestRoster('impact-real-away', 8),
         }),
         ctx,
         { lineupFacts: true },
@@ -291,9 +313,9 @@ describe('Full Court impact index', () => {
     expect(result.pairsRecorded).toBeGreaterThan(0);
     expect(result.rows.length).toBeGreaterThan(0);
     for (const row of result.rows) {
-      expect(row.index).toBeGreaterThanOrEqual(0);
-      expect(row.index).toBeLessThanOrEqual(100);
-      expect(row.form).toHaveLength(6);
+      expect(Number.isFinite(row.index)).toBe(true);
+      expect(row.form).toHaveLength(row.games);
+      expect(row.games).toBeLessThanOrEqual(6);
     }
   });
 
@@ -353,7 +375,7 @@ describe('Full Court impact index', () => {
     expect(nash.index).toBeGreaterThan(beal.index);
   });
 
-  it('ranks a high-volume scorer above a low-minute high-TS reserve', () => {
+  it('does not reward high scoring volume when it comes at a large efficiency cost', () => {
     const volumeRows = rows.map((row) => {
       if (row.playerId === 'luka') {
         return {
@@ -393,8 +415,8 @@ describe('Full Court impact index', () => {
     expect(scorer).toBeDefined();
     expect(reserve).toBeDefined();
     if (scorer === undefined || reserve === undefined) return;
-    expect(scorer.offense).toBeGreaterThan(reserve.offense);
-    expect(scorer.index).toBeGreaterThan(reserve.index);
+    expect(scorer.offense).toBeLessThan(reserve.offense);
+    expect(scorer.index).toBeLessThan(reserve.index);
   });
 
   it('ranks a 24-point scorer above a 10-point high-efficiency reserve', () => {
@@ -462,7 +484,9 @@ describe('Full Court impact index', () => {
     expect(benchWith).toBeDefined();
     expect(benchWithout).toBeDefined();
     if (benchWith === undefined || benchWithout === undefined) return;
+    expect(benchWith.offPossessions).toBe(160);
     expect(benchWith.offPossessions).toBe(benchWithout.offPossessions);
+    expect(benchWith.form).toEqual(benchWithout.form);
     expect(benchWith.possessions).toBeGreaterThan(0);
   });
 

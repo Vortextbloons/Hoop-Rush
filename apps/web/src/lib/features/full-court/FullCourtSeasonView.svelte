@@ -34,6 +34,7 @@
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
+  import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
@@ -45,7 +46,7 @@
   import FullCourtAwardsPanel from './FullCourtAwardsPanel.svelte';
   import FullCourtGameDayPanel from './FullCourtGameDayPanel.svelte';
   import FullCourtImpactDialog from './FullCourtImpactDialog.svelte';
-  import { fullCourtImpactView } from './full-court-impact-view.ts';
+  import { formatImpact } from './full-court-impact-view.ts';
   import FullCourtMomentsPanel from './FullCourtMomentsPanel.svelte';
   import FullCourtPortrait from './FullCourtPortrait.svelte';
   import FullCourtRosterStatsPanel from './FullCourtRosterStatsPanel.svelte';
@@ -127,6 +128,7 @@
   let manifest = $state.raw<HoopRushManifest | null>(null);
   let showAllLineups = $state(false);
   let impactView = $state<'players' | 'fives'>('players');
+  let impactOrder = $state<'rate' | 'seasonValue'>('rate');
   let impactPlayerId = $state<string | null>(null);
 
   let selectedTeamId = $state<string | null>(null);
@@ -791,20 +793,37 @@
     {#if impactView === 'players'}
       {@const selected = impact.rows.find((row) => row.player.playerId === impactPlayerId)}
       {#if impact.rows.length > 0}
-        <p class="mt-2 text-xs text-muted-foreground">
-          {impact.gamesRecorded} of {seasonStats.lineups.gamesExpected} played games with paired lineup
-          facts. The 0–100 index weights lineup-adjusted offense at 65% and defense at 35%; 50 is an average
-          player. Open a player for the factor breakdown. * Below {FULL_COURT_IMPACT_MIN_POSSESSIONS}
-          possessions.
-        </p>
+        <div class="mt-2 flex flex-wrap items-end justify-between gap-2">
+          <p class="max-w-prose text-xs text-muted-foreground">
+            {impact.gamesRecorded} of {seasonStats.lineups.gamesExpected} played games recorded. Impact
+            is estimated points per 100 possessions versus an average rotation player. * Provisional below
+            {FULL_COURT_IMPACT_MIN_POSSESSIONS} possessions.
+          </p>
+          <SegmentedControl
+            label="Rank players by"
+            value={impactOrder}
+            onchange={(order) => (impactOrder = order)}
+            options={[
+              { value: 'rate', label: 'Impact rate' },
+              { value: 'seasonValue', label: 'Season value' },
+            ]}
+          />
+        </div>
         <div class="ui-stats-scroll mt-3">
           <PlayerStatsTable
             columns={[
-              { key: 'index', label: 'IMPACT', value: (row) => String(row.index) },
-              { key: 'offense', label: 'OFF', value: (row) => String(row.offense) },
-              { key: 'defense', label: 'DEF', value: (row) => String(row.defense) },
+              { key: 'index', label: 'IMPACT', value: (row) => formatImpact(row.index) },
+              { key: 'offense', label: 'OFF', value: (row) => formatImpact(row.offense) },
+              { key: 'defense', label: 'DEF', value: (row) => formatImpact(row.defense) },
+              {
+                key: 'seasonValue',
+                label: 'VALUE (PTS)',
+                value: (row) => formatImpact(row.seasonValue, 0),
+              },
             ] satisfies PlayerStatColumn<(typeof impact.rows)[number]>[]}
-            rows={impact.rows}
+            rows={impactOrder === 'rate'
+              ? impact.rows
+              : impact.rows.toSorted((a, b) => b.seasonValue - a.seasonValue)}
             rowKey={(row) => row.player.playerId}
             caption="Full Court player impact index"
             stickyIdentity
@@ -825,12 +844,20 @@
               </button>
             {/snippet}
             {#snippet cell(row, column)}
+              {@const value =
+                column.key === 'index'
+                  ? row.index
+                  : column.key === 'seasonValue'
+                    ? row.seasonValue
+                    : 0}
               <span
-                class:font-bold={column.key === 'index'}
-                class:text-positive={column.key === 'index' && row.index >= 60}
-                class:text-negative={column.key === 'index' && row.index <= 40}
+                class={{
+                  'font-bold': column.key === (impactOrder === 'rate' ? 'index' : 'seasonValue'),
+                  'text-positive': value > 0,
+                  'text-negative': value < 0,
+                }}
               >
-                {column.value(row)}{row.sampleMet ? '' : ' *'}
+                {column.value(row)}{column.key === 'index' && !row.sampleMet ? ' *' : ''}
               </span>
             {/snippet}
           </PlayerStatsTable>
@@ -841,7 +868,7 @@
             onOpenChange={(open) => {
               if (!open) impactPlayerId = null;
             }}
-            view={fullCourtImpactView(selected)}
+            view={selected}
             {art}
           />
         {/if}

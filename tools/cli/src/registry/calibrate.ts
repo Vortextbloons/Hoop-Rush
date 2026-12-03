@@ -11,11 +11,17 @@ import type { CommandSpec } from './core.ts';
 export const calibrateCommands: CommandSpec[] = [
   {
     name: 'calibrate impact',
-    options: { games: 'string', tune: 'flag' },
+    options: { games: 'string', seed: 'string', support: 'string' },
     help: `  calibrate impact       Run archetype teams against a flat league and show how the impact
                           index changes when the lead player is replaced.
-                           --games N (default 24)  --tune  Fit blend weights to net-rating deltas`,
-    run: (args) => impactExperiment({ games: s(args, 'games'), tune: hasOption(args, 'tune') }),
+                           --games N (default 24, max 82)  --seed NAME  Use a different schedule seed
+                           --support ID  Give two teammates a shared archetype (default balanced)`,
+    run: (args) =>
+      impactExperiment({
+        games: s(args, 'games'),
+        seed: s(args, 'seed'),
+        support: s(args, 'support'),
+      }),
   },
   {
     name: 'calibrate overall',

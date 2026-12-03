@@ -8,11 +8,13 @@ import {
   buildFullCourtImpact,
   buildFullCourtPlayerSeasonStats,
   createEngineContext,
+  fullCourtTeamPlayerStats,
   simulateRecordedFullCourtGame,
   type FullCourtImpactRow,
 } from '@hoop-rush/engine';
 import {
   fullCourtSeasonScoreSchema,
+  NBA_REGULAR_SEASON_GAMES_PER_TEAM,
   playerIdSchema,
   seedSchema,
   type FullCourtSeasonScore,
@@ -165,6 +167,25 @@ const ARCHETYPES: readonly Archetype[] = [
     tendencies: { passRate: 72, shotRate: 26, turnoverRate: 9 },
     anchors: { pointsPerGame: 10, assistsPerGame: 13, turnoversPerGame: 2 },
   },
+  {
+    id: 'inefficient-volume',
+    label: 'Inefficient volume scorer',
+    usage: 0.37,
+    ratings: { insideScoring: 45, midrange: 43, threePoint: 40, freeThrow: 50, ballHandling: 52 },
+    anchors: { pointsPerGame: 19, fieldGoalPct: 0.37, threePointPct: 0.27, turnoversPerGame: 3.5 },
+  },
+  {
+    id: 'weak-defense',
+    label: 'Weak defender',
+    usage: 0.19,
+    ratings: {
+      perimeterDefense: 32,
+      interiorDefense: 32,
+      steal: 32,
+      block: 32,
+      defensiveRebound: 38,
+    },
+  },
 ];
 
 const FLAT_RATING = 72;
@@ -209,31 +230,42 @@ function buildPlayer(prefix: string, index: number, archetype?: Archetype): Simu
   });
 }
 
-function roster(prefix: string, archetype?: Archetype): SimulationPlayer[] {
+function roster(prefix: string, lead?: Archetype, support?: Archetype): SimulationPlayer[] {
   return Array.from({ length: 8 }, (_, index) =>
-    buildPlayer(prefix, index, index === 0 ? archetype : undefined),
+    buildPlayer(
+      prefix,
+      index,
+      index === 0 ? lead : index === 2 || index === 4 ? support : undefined,
+    ),
   );
 }
 
 interface RunResult {
-  readonly scores: FullCourtSeasonScore[];
+  readonly possessions: number;
   readonly rows: readonly FullCourtImpactRow[];
   readonly netRating: number;
 }
 
-function runTeam(teamId: string, archetype: Archetype | undefined, games: number): RunResult {
-  const home = roster(teamId, archetype);
+function runTeam(
+  teamId: string,
+  archetype: Archetype | undefined,
+  games: number,
+  seed: string,
+  support?: Archetype,
+): RunResult {
+  const home = roster(teamId, archetype, support);
   const away = roster('flat-league');
   const scores: FullCourtSeasonScore[] = [];
   let pointsFor = 0;
   let pointsAgainst = 0;
-  let possessions = 0;
+  let homePossessions = 0;
+  let awayPossessions = 0;
   for (let game = 1; game <= games; game += 1) {
     const gameId = `impact-${teamId}-${String(game)}`;
     const { result, tape } = simulateRecordedFullCourtGame(
       {
         schemaVersion: 1,
-        seed: seedSchema.parse(seedFromString(gameId)),
+        seed: seedSchema.parse(seedFromString(seed === '' ? gameId : `${gameId}-${seed}`)),
         gameNumber: game,
         dataVersion: 'impact-v1',
         profile: DEFAULT_ERA_SIM_PROFILE,
@@ -259,12 +291,17 @@ function runTeam(teamId: string, archetype: Archetype | undefined, games: number
         homePoints: result.home.box.points,
         awayPoints: result.away.box.points,
         lineups,
+        playerStats: {
+          home: fullCourtTeamPlayerStats(result.home),
+          away: fullCourtTeamPlayerStats(result.away),
+        },
       },
     });
     scores.push(score);
     pointsFor += result.home.box.points;
     pointsAgainst += result.away.box.points;
-    for (const pair of lineups.pairs) possessions += pair.homePossessions;
+    homePossessions += result.home.box.possessions;
+    awayPossessions += result.away.box.possessions;
   }
   const playerRows = buildFullCourtPlayerSeasonStats({
     teams: [
@@ -275,117 +312,86 @@ function runTeam(teamId: string, archetype: Archetype | undefined, games: number
   });
   const impact = buildFullCourtImpact({ userTeamId: teamId, regularScores: scores, playerRows });
   return {
-    scores,
+    possessions: (homePossessions + awayPossessions) / 2,
     rows: impact.rows,
-    netRating: possessions > 0 ? ((pointsFor - pointsAgainst) * 100) / possessions : 0,
+    netRating:
+      100 *
+      (pointsFor / Math.max(1, homePossessions) - pointsAgainst / Math.max(1, awayPossessions)),
   };
-}
-
-interface DeltaPair {
-  readonly base: FullCourtImpactRow;
-  readonly swapped: FullCourtImpactRow;
-  readonly netDelta: number;
-}
-
-/**
- * Fit the blend to counterfactual deltas, not to raw scores: replacing a
- * player should move the index with the team's observed net rating. A prior
- * toward the conceptual weights keeps a three-archetype sample from producing
- * a degenerate one-component answer.
- */
-function tunedWeights(pairs: readonly DeltaPair[]) {
-  const prior = { offense: 0.65, defense: 0.35, context: 0 };
-  let best: { offense: number; defense: number; context: number; error: number } | null = null;
-  for (let offense = 0; offense <= 1.0001; offense += 0.05) {
-    for (let defense = 0; defense <= 1.0001 - offense; defense += 0.05) {
-      const context = 1 - offense - defense;
-      const predictions = pairs.map(
-        (pair) =>
-          offense * (pair.swapped.offense - pair.base.offense) +
-          defense * (pair.swapped.defense - pair.base.defense) +
-          context * (pair.swapped.context - pair.base.context),
-      );
-      const targets = pairs.map((pair) => pair.netDelta);
-      const denominator = predictions.reduce((total, value) => total + value * value, 0);
-      const scale =
-        denominator > 0
-          ? predictions.reduce((total, value, index) => total + value * (targets[index] ?? 0), 0) /
-            denominator
-          : 0;
-      let error = 0;
-      for (let index = 0; index < predictions.length; index += 1) {
-        error += (scale * (predictions[index] ?? 0) - (targets[index] ?? 0)) ** 2;
-      }
-      const rmse = Math.sqrt(error / Math.max(1, pairs.length));
-      const drift = Math.hypot(
-        offense - prior.offense,
-        defense - prior.defense,
-        context - prior.context,
-      );
-      const score = rmse + 2 * drift;
-      if (best === null || score < best.error) {
-        best = { offense, defense, context, error: score };
-      }
-    }
-  }
-  return best;
-}
-
-function fixed(value: number, digits = 1): string {
-  return value.toFixed(digits);
 }
 
 export function impactExperiment(input: {
   readonly games?: string | null;
-  readonly tune?: boolean;
+  readonly seed?: string | null;
+  readonly support?: string | null;
 }): CliReport {
-  const games = Math.max(4, Math.min(40, Number(input.games ?? 24) || 24));
-  const details: string[] = [];
+  const games = Math.max(
+    4,
+    Math.min(NBA_REGULAR_SEASON_GAMES_PER_TEAM, Math.trunc(Number(input.games)) || 24),
+  );
+  const seed = input.seed ?? '';
+  const supportId = input.support ?? 'balanced';
+  const options = { games, seed, support: supportId };
+  const support = ARCHETYPES.find((archetype) => archetype.id === supportId);
+  if (supportId !== 'balanced' && support === undefined) {
+    return makeReport('calibrate impact', options, {
+      failures: [
+        `Unknown support lineup ${supportId}. Choose balanced or ${ARCHETYPES.map((archetype) => archetype.id).join(', ')}.`,
+      ],
+    });
+  }
   try {
-    const runs = ARCHETYPES.map((archetype) => ({
-      archetype,
-      base: runTeam(archetype.id, archetype, games),
-      swapped: runTeam(`${archetype.id}-swap`, undefined, games),
-    }));
-
-    details.push(
-      'Team                         NET/100  IMPACT   OFF   DEF  SWAP Δ IMPACT  SWAP Δ NET',
+    const results = ARCHETYPES.flatMap((archetype) => {
+      const base = runTeam(archetype.id, archetype, games, seed, support);
+      const swapped = runTeam(archetype.id, undefined, games, seed, support);
+      const leadId = `${archetype.id}-0`;
+      const lead = base.rows.find((row) => row.player.playerId === leadId);
+      const replacement = swapped.rows.find((row) => row.player.playerId === leadId);
+      if (lead === undefined || replacement === undefined) return [];
+      return [
+        {
+          archetype: archetype.label,
+          impact: lead.index,
+          offense: lead.offense,
+          defense: lead.defense,
+          seasonValue: lead.seasonValue,
+          replacementImpact: replacement.index,
+          predictedDelta:
+            (replacement.seasonValue * 100) / swapped.possessions -
+            (lead.seasonValue * 100) / base.possessions,
+          actualDelta: swapped.netRating - base.netRating,
+        },
+      ];
+    });
+    const correct = results.filter(
+      (row) => Math.sign(row.predictedDelta) === Math.sign(row.actualDelta),
+    ).length;
+    const mae =
+      results.reduce((sum, row) => sum + Math.abs(row.predictedDelta - row.actualDelta), 0) /
+      Math.max(1, results.length);
+    const signed = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(1)}`;
+    return makeReport(
+      'calibrate impact',
+      { games, seed },
+      {
+        details: [
+          'Lead player                   IMPACT    OFF    DEF  VALUE  REPLACEMENT   EST. SWAP   ACTUAL SWAP',
+          ...results.map(
+            (row) =>
+              `${row.archetype.padEnd(28)} ${signed(row.impact).padStart(7)} ${signed(row.offense).padStart(6)} ${signed(row.defense).padStart(6)} ${String(row.seasonValue).padStart(6)} ${signed(row.replacementImpact).padStart(12)} ${signed(row.predictedDelta).padStart(11)} ${signed(row.actualDelta).padStart(13)}`,
+          ),
+          `Swap direction agreed in ${String(correct)}/${String(results.length)} cases. Mean absolute error ${mae.toFixed(2)} points per 100 team possessions.`,
+        ],
+        payload: { results, correct, mae },
+      },
     );
-    const pairs: DeltaPair[] = [];
-    for (const run of runs) {
-      const star = run.base.rows.find((row) =>
-        row.player.playerId.startsWith(`${run.archetype.id}-0`),
-      );
-      const replacement = run.swapped.rows.find((row) =>
-        row.player.playerId.startsWith(`${run.archetype.id}-swap-0`),
-      );
-      if (star === undefined || replacement === undefined) continue;
-      const indexDelta = replacement.index - star.index;
-      const netDelta = run.swapped.netRating - run.base.netRating;
-      pairs.push({ base: star, swapped: replacement, netDelta });
-      details.push(
-        `${run.archetype.label.padEnd(28)} ${fixed(run.base.netRating).padStart(7)} ${String(star.index).padStart(7)} ${String(star.offense).padStart(5)} ${String(star.defense).padStart(5)} ${String(indexDelta).padStart(12)} ${fixed(netDelta).padStart(12)}`,
-      );
-    }
-
-    if (input.tune === true && pairs.length > 0) {
-      const best = tunedWeights(pairs);
-      if (best !== null) {
-        details.push(
-          `Counterfactual weight fit: offense ${fixed(best.offense, 2)} / defense ${fixed(best.defense, 2)} / context ${fixed(best.context, 2)} (RMSE ${fixed(best.error, 2)})`,
-        );
-      }
-    }
-
-    details.push(
-      'Index deltas should follow net-rating deltas; a wrong-signed pair means the index is misleading.',
-    );
-    return makeReport('calibrate impact', { games, tune: input.tune === true }, { details });
   } catch (error) {
     return makeReport(
       'calibrate impact',
-      { games, tune: input.tune === true },
-      { failures: [(error as Error).message], exitCode: 2 },
+      { games, seed },
+      {
+        failures: [error instanceof Error ? error.message : String(error)],
+      },
     );
   }
 }

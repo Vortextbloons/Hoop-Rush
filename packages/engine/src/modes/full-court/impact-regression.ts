@@ -1,13 +1,3 @@
-/**
- * Small ridge solver for the Full Court impact index.
- *
- * Rows carry signed indicator columns (a player or team is +1 on one side of
- * the floor and -1 on the other), a per-100 response, and a possession weight.
- * The design is reduced to individual columns for the user's roster and team
- * columns for opponents, so a dense normal-equation solve stays cheap and
- * deterministic without sampling or iterative convergence.
- */
-
 export interface RidgeRow {
   readonly columns: ReadonlyMap<number, number>;
   readonly value: number;
@@ -64,8 +54,8 @@ function solve(matrix: Float64Array, rightHand: Float64Array, size: number): Flo
   return solution;
 }
 
-/** Fit (XᵀX + λI) β = Xᵀy. Rows with no weight are ignored. */
-export function fitRidge(rows: readonly RidgeRow[], columnCount: number, lambda: number): RidgeFit {
+export function fitRidge(rows: readonly RidgeRow[], penalties: readonly number[]): RidgeFit {
+  const columnCount = penalties.length;
   const matrix = new Float64Array(columnCount * columnCount);
   const rightHand = new Float64Array(columnCount);
   let usableRows = 0;
@@ -84,7 +74,7 @@ export function fitRidge(rows: readonly RidgeRow[], columnCount: number, lambda:
         const upper = column * columnCount + other;
         const lower = other * columnCount + column;
         matrix[upper] = (matrix[upper] ?? 0) + contribution;
-        matrix[lower] = (matrix[lower] ?? 0) + contribution;
+        if (lower !== upper) matrix[lower] = (matrix[lower] ?? 0) + contribution;
       }
     }
   }
@@ -93,9 +83,9 @@ export function fitRidge(rows: readonly RidgeRow[], columnCount: number, lambda:
     return { coefficients: new Float64Array(columnCount) };
   }
 
-  const penalty = Number.isFinite(lambda) ? Math.max(0, lambda) : 0;
   for (let column = 0; column < columnCount; column += 1) {
-    matrix[column * columnCount + column] = (matrix[column * columnCount + column] ?? 0) + penalty;
+    matrix[column * columnCount + column] =
+      (matrix[column * columnCount + column] ?? 0) + (penalties[column] ?? 0);
   }
 
   return { coefficients: solve(matrix, rightHand, columnCount) };

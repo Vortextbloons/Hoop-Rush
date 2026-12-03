@@ -9,6 +9,8 @@ import {
   FULL_COURT_DRAFT_SCHEMA_VERSION,
   FULL_COURT_HEALTH_VERSION,
   FULL_COURT_PLAYOFFS_VERSION,
+  FULL_COURT_SANDBOX_MAX_ROSTER_SIZE,
+  FULL_COURT_SANDBOX_PERK_ALLOWANCE_DOLLARS,
   FULL_COURT_SEASON_SAVE_SCHEMA_VERSION,
   commandIdSchema,
   franchiseIdSchema,
@@ -1883,6 +1885,98 @@ describe('FullCourtController run perks', () => {
       expect(controller.draft?.boardRerollsUsed).toBe(1);
       expect(controller.draft?.offer).not.toEqual(boardBefore);
       controller.dispose();
+    } finally {
+      first.close();
+      second.close();
+    }
+  });
+});
+
+describe('FullCourtController sandbox runs', () => {
+  function sandboxController(
+    db: HoopRushDatabase,
+    assets: Awaited<ReturnType<typeof seedCompletedDraft>>['assets'],
+  ): FullCourtController {
+    return new FullCourtController({
+      loadAssets: () => Promise.resolve(assets),
+      loadHealthProfiles: () => Promise.resolve(null),
+      repositories: repositoriesFor(db),
+    });
+  }
+
+  test('starts a six-player Sandbox run, finishes it, and resumes the season', async () => {
+    installTestEnvironment();
+    const { first, second } = openTestDatabasePair('fc-controller-sandbox-six');
+    try {
+      const { assets } = await seedCompletedDraft(first);
+      const controller = sandboxController(first, assets);
+      await controller.load();
+      await controller.abandonRun();
+      await controller.startDraft('sandbox', seedSchema.parse('5555555555555555'));
+      expect(controller.error).toBeNull();
+      expect(controller.draft?.variant).toBe('sandbox');
+      expect(controller.draft?.pool).toBeUndefined();
+      expect(controller.draft?.offer).toBeUndefined();
+      expect(controller.draft?.perkOffers).toHaveLength(4);
+
+      for (const player of assets.catalog.candidates.slice(0, 6)) {
+        await controller.editDraft('pick-full-court-player', player.playerVersionId);
+      }
+      expect(controller.error).toBeNull();
+      expect(controller.draft?.picks).toHaveLength(6);
+      await controller.editDraft('finish-full-court-draft');
+      expect(controller.error).toBeNull();
+      expect(controller.season?.checkpoint.completedThroughSlot).toBe(0);
+
+      controller.dispose();
+      first.close();
+      const reloaded = sandboxController(second, assets);
+      await reloaded.load();
+      expect(reloaded.error).toBeNull();
+      expect(reloaded.draft?.variant).toBe('sandbox');
+      expect(reloaded.draft?.picks).toHaveLength(6);
+      expect(reloaded.season?.checkpoint.completedThroughSlot).toBe(0);
+      reloaded.dispose();
+    } finally {
+      first.close();
+      second.close();
+    }
+  });
+
+  test('resumes a ten-player Sandbox draft before the season starts', async () => {
+    installTestEnvironment();
+    const { first, second } = openTestDatabasePair('fc-controller-sandbox-ten');
+    try {
+      const seeded = await seedCompletedDraft(first);
+      const catalog = buildCapRushTestCatalog();
+      const assets = {
+        ...seeded.assets,
+        catalog,
+        catalogSource: capRushTestCatalogSource(catalog),
+      };
+      const controller = sandboxController(first, assets);
+      await controller.load();
+      await controller.abandonRun();
+      await controller.startDraft('sandbox', seedSchema.parse('6666666666666666'));
+      for (const player of catalog.candidates.slice(0, FULL_COURT_SANDBOX_MAX_ROSTER_SIZE)) {
+        await controller.editDraft('pick-full-court-player', player.playerVersionId);
+      }
+      expect(controller.error).toBeNull();
+      expect(controller.draft?.picks).toHaveLength(FULL_COURT_SANDBOX_MAX_ROSTER_SIZE);
+      expect(controller.draft?.money.startingWarChestDollars).toBe(
+        FULL_COURT_SANDBOX_PERK_ALLOWANCE_DOLLARS,
+      );
+
+      controller.dispose();
+      first.close();
+      const reloaded = sandboxController(second, assets);
+      await reloaded.load();
+      expect(reloaded.error).toBeNull();
+      expect(reloaded.draft?.variant).toBe('sandbox');
+      expect(reloaded.draft?.picks).toHaveLength(FULL_COURT_SANDBOX_MAX_ROSTER_SIZE);
+      expect(reloaded.draft?.stage).toBe('drafting');
+      expect(reloaded.season).toBeNull();
+      reloaded.dispose();
     } finally {
       first.close();
       second.close();

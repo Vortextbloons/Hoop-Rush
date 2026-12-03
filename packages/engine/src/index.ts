@@ -375,6 +375,7 @@ export {
   fullCourtDepthForecast,
   fullCourtPayrollDollars,
   fullCourtPayrollStatus,
+  fullCourtPerkSpendDollars,
   fullCourtWarChestDollars,
 } from './modes/full-court/draft-economy.ts';
 export { fullCourtStateDigest } from './modes/full-court/state-digest.ts';
@@ -514,11 +515,10 @@ export {
   type FullCourtSeasonStatsInput,
   type FullCourtSeasonStatsSummary,
 } from './modes/full-court/report-season.ts';
+export { fullCourtTeamPlayerStats } from './modes/full-court/score.ts';
 export {
   buildFullCourtImpact,
   FULL_COURT_IMPACT_MIN_POSSESSIONS,
-  FULL_COURT_IMPACT_RIDGE_LAMBDA,
-  FULL_COURT_IMPACT_WEIGHTS,
   type FullCourtImpactFactor,
   type FullCourtImpactInput,
   type FullCourtImpactRow,

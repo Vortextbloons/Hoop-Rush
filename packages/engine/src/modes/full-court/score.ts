@@ -31,7 +31,7 @@ function toPlayerGameStats(player: FullCourtPlayerLine): FullCourtPlayerGameStat
   };
 }
 
-function teamPlayerStats(team: FullCourtTeamResult): FullCourtPlayerGameStats[] {
+export function fullCourtTeamPlayerStats(team: FullCourtTeamResult): FullCourtPlayerGameStats[] {
   return team.players
     .filter((player) => player.seconds > 0 || player.points !== 0)
     .map(toPlayerGameStats);
@@ -97,8 +97,8 @@ export function fullCourtScoreOutcome(
   const awayStarters = fullCourtStarterPoints(away);
   const playerStats: FullCourtGamePlayerStats | undefined = retainPlayerStats
     ? {
-        home: teamPlayerStats(home),
-        away: teamPlayerStats(away),
+        home: fullCourtTeamPlayerStats(home),
+        away: fullCourtTeamPlayerStats(away),
       }
     : undefined;
   const achievementFacts = achievementFactsOf(game, options);

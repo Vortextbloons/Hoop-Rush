@@ -1,55 +1,21 @@
 <script lang="ts">
-  import type { ImpactFactorView } from './full-court-impact-view.ts';
+  import type { FullCourtImpactRow } from '@hoop-rush/engine';
+  import { formatImpact } from './full-court-impact-view.ts';
 
   let {
     index,
     offense,
     defense,
-    twoWay,
     factors,
     form,
-  }: {
-    index: number;
-    offense: number;
-    defense: number;
-    twoWay: number;
-    factors: readonly ImpactFactorView[];
-    form: readonly number[];
-  } = $props();
+  }: Pick<FullCourtImpactRow, 'index' | 'offense' | 'defense' | 'factors' | 'form'> = $props();
 
-  const gaugeRadius = 52;
-  const gaugeLength = 2 * Math.PI * gaugeRadius;
-  const gaugeDash = $derived(`${(index / 100) * gaugeLength} ${gaugeLength}`);
-
-  const radarCenter = { x: 120, y: 108 };
-  const radarRadius = 72;
-  const rings = [25, 50, 75, 100];
-
-  function radarPoint(slot: number, value: number): string {
-    const angle = (Math.PI * 2 * slot) / Math.max(1, factors.length) - Math.PI / 2;
-    const distance = (value / 100) * radarRadius;
-    return `${(radarCenter.x + Math.cos(angle) * distance).toFixed(1)},${(radarCenter.y + Math.sin(angle) * distance).toFixed(1)}`;
-  }
-
-  const radarShape = $derived(
-    factors.map((factor, slot) => radarPoint(slot, factor.percentile)).join(' '),
-  );
-
-  function labelAnchor(slot: number): 'start' | 'middle' | 'end' {
-    const angle = (Math.PI * 2 * slot) / Math.max(1, factors.length) - Math.PI / 2;
-    const horizontal = Math.cos(angle);
-    if (horizontal > 0.25) return 'start';
-    if (horizontal < -0.25) return 'end';
-    return 'middle';
-  }
-
-  function labelPosition(slot: number): { x: number; y: number } {
-    const angle = (Math.PI * 2 * slot) / Math.max(1, factors.length) - Math.PI / 2;
-    return {
-      x: radarCenter.x + Math.cos(angle) * (radarRadius + 16),
-      y: radarCenter.y + Math.sin(angle) * (radarRadius + 16) + 3,
-    };
-  }
+  const bands = $derived([
+    { label: 'Impact', value: index },
+    { label: 'Offense', value: offense },
+    { label: 'Defense', value: defense },
+  ]);
+  const limit = $derived(Math.max(8, ...bands.map((band) => Math.abs(band.value))));
 
   const sparkWidth = 232;
   const sparkHeight = 52;
@@ -70,121 +36,54 @@
       })
       .join(' '),
   );
-  const sparkArea = $derived(
-    form.length === 0
-      ? ''
-      : `M0,${baseline.toFixed(1)} L${sparkLine.replaceAll(' ', ' L')} L${sparkWidth},${baseline.toFixed(1)} Z`,
-  );
 </script>
 
-<div class="impact-charts">
-  <div class="impact-charts-hero">
-    <svg
-      class="impact-gauge"
-      viewBox="0 0 128 128"
-      role="img"
-      aria-label={`Impact index ${String(index)} out of 100`}
-    >
-      <circle class="impact-gauge-track" cx="64" cy="64" r={gaugeRadius} />
-      <circle
-        class="impact-gauge-fill"
-        cx="64"
-        cy="64"
-        r={gaugeRadius}
-        stroke-dasharray={gaugeDash}
-        transform="rotate(-90 64 64)"
-      />
-      <text class="impact-gauge-value" x="64" y="68" text-anchor="middle">{index}</text>
-    </svg>
-    <div class="impact-charts-bands">
-      {#each [{ label: 'Offense', value: offense }, { label: 'Defense', value: defense }, { label: 'Two-way', value: twoWay }] as band (band.label)}
-        <div class="impact-band">
-          <span class="impact-band-label">{band.label}</span>
-          <span class="impact-band-track">
-            <span class="impact-band-fill" style:width={`${band.value}%`}></span>
+<div class="grid gap-4">
+  <dl class="grid gap-2 rounded-lg border border-line-soft px-3 py-3">
+    {#each bands as band (band.label)}
+      {@const width = (Math.abs(band.value) / limit) * 50}
+      <div class="impact-band">
+        <dt class={{ 'font-bold': band.label === 'Impact' }}>{band.label}</dt>
+        <dd class="contents">
+          <span class="impact-track" aria-hidden="true">
+            <span
+              class={['impact-fill', band.value < 0 ? 'bg-negative' : 'bg-positive']}
+              style:left={`${band.value < 0 ? 50 - width : 50}%`}
+              style:width={`${width}%`}
+            ></span>
           </span>
-          <span class="impact-band-value">{band.value}</span>
-        </div>
-      {/each}
-    </div>
-  </div>
+          <span
+            class={[
+              'text-right tabular-nums',
+              { 'text-negative': band.value < 0, 'text-positive': band.value > 0 },
+            ]}
+          >
+            {formatImpact(band.value)}
+          </span>
+        </dd>
+      </div>
+    {/each}
+  </dl>
 
   {#if factors.length > 0}
-    <div class="impact-charts-grid">
-      <div class="impact-chart-block">
-        <h4 class="impact-chart-title">Impact profile</h4>
-        <svg
-          class="impact-radar"
-          viewBox="0 0 240 216"
-          role="img"
-          aria-label={factors
-            .map((factor) => `${factor.label} ${String(factor.percentile)} percentile`)
-            .join(', ')}
-        >
-          {#each rings as ring (ring)}
-            <polygon
-              class="impact-radar-ring"
-              points={factors.map((_, slot) => radarPoint(slot, ring)).join(' ')}
-            />
-          {/each}
-          {#each factors as factor, slot (factor.key)}
-            <line
-              class="impact-radar-axis"
-              x1={radarCenter.x}
-              y1={radarCenter.y}
-              x2={radarPoint(slot, 100).split(',')[0]}
-              y2={radarPoint(slot, 100).split(',')[1]}
-            />
-          {/each}
-          <polygon class="impact-radar-shape" points={radarShape} />
-          {#each factors as factor, slot (factor.key)}
-            {@const position = labelPosition(slot)}
-            <text
-              class="impact-radar-label"
-              x={position.x}
-              y={position.y}
-              text-anchor={labelAnchor(slot)}
-            >
-              {factor.label}
-            </text>
-          {/each}
-        </svg>
-      </div>
-
-      <div class="impact-chart-block">
-        <h4 class="impact-chart-title">Six factors vs league</h4>
-        <ul class="impact-factor-list">
-          {#each factors as factor (factor.key)}
-            <li class="impact-factor">
-              <span class="impact-factor-label">{factor.label}</span>
-              <span class="impact-factor-track">
-                <span class="impact-factor-mid"></span>
-                <span
-                  class:is-positive={factor.delta >= 0}
-                  class:is-negative={factor.delta < 0}
-                  class="impact-factor-bar"
-                  style:left={`${factor.delta >= 0 ? 50 : 50 + Math.max(-50, factor.delta)}%`}
-                  style:width={`${Math.min(50, Math.abs(factor.delta))}%`}
-                ></span>
-              </span>
-              <span
-                class="impact-factor-value"
-                class:is-positive={factor.delta >= 0}
-                class:is-negative={factor.delta < 0}
-              >
-                {factor.delta >= 0 ? '+' : ''}{factor.delta.toFixed(1)}
-              </span>
-            </li>
-          {/each}
-        </ul>
-      </div>
-    </div>
+    <section>
+      <h4 class="text-sm font-semibold">Box-score production</h4>
+      <p class="text-xs text-muted-foreground">Percentile among league rotation players</p>
+      <dl class="mt-2 grid gap-x-5 gap-y-1 sm:grid-cols-2">
+        {#each factors as factor (factor.key)}
+          <div class="flex justify-between gap-2 text-sm">
+            <dt>{factor.label}</dt>
+            <dd class="tabular-nums text-muted-foreground">{Math.round(factor.percentile)}%</dd>
+          </div>
+        {/each}
+      </dl>
+    </section>
   {/if}
 
   {#if form.length > 1}
-    <div class="impact-chart-block impact-form">
+    <div class="grid gap-1">
       <div class="flex items-baseline justify-between gap-2">
-        <h4 class="impact-chart-title">Game-by-game net rating</h4>
+        <h4 class="impact-chart-title">On-court net rating by game</h4>
         <span class="ui-micro text-muted-foreground">{form.length} games</span>
       </div>
       <svg
@@ -195,7 +94,6 @@
         aria-label={`Net rating by game, from ${form[0]?.toFixed(1) ?? '0'} to ${form[form.length - 1]?.toFixed(1) ?? '0'} points per 100 possessions`}
       >
         <line class="impact-spark-zero" x1="0" y1={baseline} x2={sparkWidth} y2={baseline} />
-        <path class="impact-spark-area" d={sparkArea} />
         <polyline class="impact-spark-line" points={sparkLine} />
       </svg>
     </div>
@@ -203,245 +101,57 @@
 </div>
 
 <style>
-  .impact-charts {
-    display: grid;
-    gap: 1rem;
-  }
-
-  .impact-charts-hero {
-    display: flex;
-    align-items: center;
-    gap: 1.25rem;
-    padding: 0.5rem 0.25rem;
-  }
-
-  .impact-gauge {
-    width: 128px;
-    height: 128px;
-    flex: 0 0 auto;
-  }
-
-  .impact-gauge-track,
-  .impact-gauge-fill {
-    fill: none;
-    stroke-width: 10;
-  }
-
-  .impact-gauge-track {
-    stroke: var(--color-surface-3);
-  }
-
-  .impact-gauge-fill {
-    stroke: var(--color-primary);
-    stroke-linecap: round;
-    transition: stroke-dasharray 240ms ease-out;
-  }
-
-  .impact-gauge-value {
-    fill: var(--color-foreground);
-    font-size: 2.5rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: -0.04em;
-  }
-
-  .impact-charts-bands {
-    display: grid;
-    flex: 1 1 auto;
-    gap: 0.75rem;
-    min-width: 0;
-  }
-
   .impact-band {
     display: grid;
-    grid-template-columns: 4.5rem 1fr 2rem;
+    grid-template-columns: 4rem minmax(0, 1fr) 3.5rem;
     align-items: center;
     gap: 0.5rem;
-    font-size: 0.8125rem;
+    font-size: 0.875rem;
   }
 
-  .impact-band-label {
-    color: var(--color-muted-foreground);
-  }
-
-  .impact-band-track {
-    height: 6px;
-    border-radius: 999px;
-    background: var(--color-surface-3);
-    overflow: hidden;
-  }
-
-  .impact-band-fill {
-    display: block;
-    height: 100%;
-    border-radius: inherit;
-    background: var(--color-chart-3, var(--color-primary));
-  }
-
-  .impact-band-value {
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-    font-weight: 650;
-  }
-
-  .impact-charts-grid {
-    display: grid;
-    gap: 1rem;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  }
-
-  .impact-chart-block {
-    min-width: 0;
-    padding: 0.75rem;
-    border: 1px solid var(--color-line-soft);
-    border-radius: 8px;
-    background: var(--color-surface-1);
-  }
-
-  .impact-chart-title {
-    margin: 0 0 0.5rem;
-    font-size: 0.8125rem;
-    font-weight: 650;
-  }
-
-  .impact-radar {
-    display: block;
-    width: 100%;
-    height: auto;
-  }
-
-  .impact-radar-ring {
-    fill: none;
-    stroke: var(--color-line-soft);
-    stroke-width: 1;
-  }
-
-  .impact-radar-axis {
-    stroke: var(--color-line-soft);
-    stroke-width: 1;
-  }
-
-  .impact-radar-shape {
-    fill: color-mix(in srgb, var(--color-primary) 18%, transparent);
-    stroke: var(--color-primary);
-    stroke-width: 2;
-    stroke-linejoin: round;
-  }
-
-  .impact-radar-label {
-    fill: var(--color-muted-foreground);
-    font-size: 9px;
-  }
-
-  .impact-factor-list {
-    display: grid;
-    gap: 0.5rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .impact-factor {
-    display: grid;
-    grid-template-columns: 6.5rem 1fr 3rem;
-    align-items: center;
-    gap: 0.5rem;
-    font-size: 0.75rem;
-  }
-
-  .impact-factor-label {
-    color: var(--color-muted-foreground);
-  }
-
-  .impact-factor-track {
+  .impact-track {
     position: relative;
-    height: 8px;
-    border-radius: 2px;
+    height: 0.75rem;
+    border-radius: 0.2rem;
     background: var(--color-surface-2);
   }
 
-  .impact-factor-mid {
+  .impact-track::after {
     position: absolute;
+    inset-block: 0;
     left: 50%;
-    top: -2px;
-    bottom: -2px;
-    width: 1px;
-    background: var(--color-line);
+    border-left: 1px solid currentColor;
+    opacity: 0.55;
+    content: '';
   }
 
-  .impact-factor-bar {
+  .impact-fill {
     position: absolute;
-    top: 0;
-    bottom: 0;
-    border-radius: 2px;
-    background: var(--color-positive);
+    inset-block: 2px;
+    border-radius: 0.15rem;
   }
 
-  .impact-factor-bar.is-negative {
-    background: var(--color-negative);
-  }
-
-  .impact-factor-value {
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-    color: var(--color-positive);
-  }
-
-  .impact-factor-value.is-negative {
-    color: var(--color-negative);
-  }
-
-  .impact-form {
-    padding-bottom: 0.5rem;
+  .impact-chart-title {
+    font-size: 0.875rem;
+    font-weight: 600;
   }
 
   .impact-spark {
     display: block;
     width: 100%;
-    height: 52px;
+    height: 3.5rem;
+    margin-top: 0.5rem;
   }
 
   .impact-spark-zero {
-    stroke: var(--color-line);
-    stroke-width: 1;
-    stroke-dasharray: 4 4;
-  }
-
-  .impact-spark-area {
-    fill: color-mix(in srgb, var(--color-primary) 12%, transparent);
+    stroke: var(--color-muted-foreground);
+    stroke-dasharray: 3 3;
   }
 
   .impact-spark-line {
     fill: none;
-    stroke: var(--color-primary);
-    stroke-width: 1.5;
-    stroke-linejoin: round;
+    stroke: var(--color-accent);
+    stroke-width: 2;
     vector-effect: non-scaling-stroke;
-  }
-
-  @media (max-width: 560px) {
-    .impact-charts-hero {
-      gap: 0.75rem;
-    }
-
-    .impact-gauge {
-      width: 104px;
-      height: 104px;
-    }
-
-    .impact-band {
-      grid-template-columns: 4rem 1fr 2rem;
-      font-size: 0.75rem;
-    }
-
-    .impact-factor {
-      grid-template-columns: 5.5rem 1fr 2.75rem;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .impact-gauge-fill {
-      transition: none;
-    }
   }
 </style>

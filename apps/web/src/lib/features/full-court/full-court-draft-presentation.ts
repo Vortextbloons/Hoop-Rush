@@ -5,7 +5,7 @@ import type {
   FullCourtMoneyConfig,
   Position,
 } from '@hoop-rush/data-contracts';
-import { FULL_COURT_MAX_ROSTER_SIZE, FULL_COURT_MIN_ROSTER_SIZE } from '@hoop-rush/data-contracts';
+import { FULL_COURT_MIN_ROSTER_SIZE, fullCourtRosterLimit } from '@hoop-rush/data-contracts';
 import {
   fullCourtAbsenceTolerance,
   fullCourtAssessPick,
@@ -13,6 +13,7 @@ import {
   fullCourtEligibleCandidates,
   fullCourtPayrollDollars,
   fullCourtPayrollStatus,
+  fullCourtPerkSpendDollars,
   fullCourtSalaryDollarsOf,
   fullCourtWarChestDollars,
   type FullCourtCatalogIndex,
@@ -53,21 +54,20 @@ export function fullCourtDraftSummary(
   const rosterCount = draft.picks.length;
   const payrollDollars = fullCourtPayrollDollars(draft.picks);
   const warChestDollars = fullCourtWarChestDollars(draft);
-  const perkSpendDollars = draft.spending
-    .filter((entry) => entry.kind === 'scouting')
-    .reduce((total, entry) => total + entry.dollars, 0);
+  const perkSpendDollars = fullCourtPerkSpendDollars(draft.spending);
   const depthForecast = fullCourtDepthForecast({ index, state: draft });
+  const maximumRosterSize = fullCourtRosterLimit(draft.variant);
   return {
     rosterCount,
     minimumRosterSize: FULL_COURT_MIN_ROSTER_SIZE,
-    maximumRosterSize: FULL_COURT_MAX_ROSTER_SIZE,
+    maximumRosterSize,
     payrollDollars,
     payrollRoomDollars: draft.money.hardLimitDollars - payrollDollars,
     status: fullCourtPayrollStatus(payrollDollars, draft.money),
     spentDollars: draft.money.startingWarChestDollars - warChestDollars,
     perkSpendDollars,
     warChestDollars,
-    canPick: draft.stage === 'drafting' && rosterCount < FULL_COURT_MAX_ROSTER_SIZE,
+    canPick: draft.stage === 'drafting' && rosterCount < maximumRosterSize,
     canFinish: draft.stage === 'drafting' && rosterCount >= FULL_COURT_MIN_ROSTER_SIZE,
     absenceTolerance: fullCourtAbsenceTolerance(rosterCount),
     depthForecastDollars: depthForecast.costDollars,
@@ -75,8 +75,7 @@ export function fullCourtDraftSummary(
 }
 
 export function fullCourtVariantLabel(draft: FullCourtDraftState): string {
-  void draft;
-  return 'Full Court Standard';
+  return draft.variant === 'sandbox' ? 'Full Court Sandbox' : 'Full Court Standard';
 }
 
 export interface FullCourtCatalogRow {
@@ -292,11 +291,15 @@ export function fullCourtLockCopy(
   draft: FullCourtDraftState,
   summary: FullCourtDraftSummary,
 ): FullCourtLockCopy {
+  const sandbox = draft.variant === 'sandbox';
+  const moneyDetail = sandbox
+    ? `${formatMillions(summary.warChestDollars)} perk allowance left`
+    : `${formatMillions(summary.payrollDollars)} payroll · ${formatMillions(summary.warChestDollars)} budget left`;
   if (draft.stage === 'complete') {
     return {
       stamp: 'Locked',
       headline: 'Draft complete',
-      detail: `${String(summary.rosterCount)} players · ${formatMillions(summary.payrollDollars)} payroll · ${formatMillions(summary.warChestDollars)} budget left.`,
+      detail: `${String(summary.rosterCount)} players · ${moneyDetail}.`,
     };
   }
   if (!summary.canFinish) {
@@ -311,7 +314,7 @@ export function fullCourtLockCopy(
   return {
     stamp: null,
     headline: filled ? 'Roster is full' : 'Lock the roster',
-    detail: `${String(summary.rosterCount)} players · ${formatMillions(summary.payrollDollars)} payroll · ${formatMillions(summary.warChestDollars)} budget left.`,
+    detail: `${String(summary.rosterCount)} players · ${moneyDetail}.`,
   };
 }
 

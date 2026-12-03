@@ -1,56 +1,35 @@
-import type { FullCourtSeasonScore } from '@hoop-rush/data-contracts';
+﻿import type { FullCourtSeasonScore } from '@hoop-rush/data-contracts';
 import type { FullCourtPlayerSeasonRow } from './awards.ts';
 import type { FullCourtReportedPlayer } from './report.ts';
-import { fitRidge } from './impact-regression.ts';
+import { fitRidge, type RidgeRow } from './impact-regression.ts';
 
-/**
- * Full Court impact index: a read-only composite of lineup-adjusted offense
- * and defense, box-score rates, and a shrunk on/off swing. All inputs come
- * from persisted season scores, so a reloaded save produces the same index.
- */
-
-export const FULL_COURT_IMPACT_RIDGE_LAMBDA = 300;
-export const FULL_COURT_IMPACT_MIN_POSSESSIONS = 100;
-/**
- * Raw on/off is confounded by substitution context — low-minute players look
- * better when they sit beside starters — so it is reported but carries no
- * weight in the index.
- */
-export const FULL_COURT_IMPACT_WEIGHTS = {
-  offense: 0.65,
-  defense: 0.35,
-  context: 0,
-} as const;
-const RAPM_TO_INDEX = 8;
-const ON_OFF_TO_INDEX = 5;
-const SHRINK_POSSESSIONS = 300;
+export const FULL_COURT_IMPACT_MIN_POSSESSIONS = 300;
+const PLAYER_PENALTY = 2600;
+const OPPONENT_PENALTY = 12000;
+const BOX_PRIOR_SCALE = 0.65;
+const ESTIMATED_POSSESSIONS_PER_MINUTE = 2;
 
 export interface FullCourtImpactFactor {
   readonly key: string;
   readonly label: string;
-  /** 0..100 league percentile (50 is an average player). */
   readonly percentile: number;
-  /** Signed rate difference from the league average, in friendly units. */
-  readonly delta: number;
 }
 
 export interface FullCourtImpactRow {
   readonly player: FullCourtReportedPlayer;
   readonly games: number;
   readonly possessions: number;
-  /** Possessions without the player, counted only in games he appeared in. */
   readonly offPossessions: number;
   readonly sampleMet: boolean;
+  /** Estimated points of net impact per 100 possessions. */
   readonly index: number;
   readonly offense: number;
   readonly defense: number;
-  readonly twoWay: number;
-  readonly context: number;
-  readonly offensiveRapm: number;
-  readonly defensiveRapm: number;
+  /** Estimated points of net impact over recorded possessions. */
+  readonly seasonValue: number;
+  readonly onOff: number | null;
   readonly factors: readonly FullCourtImpactFactor[];
   readonly form: readonly number[];
-  readonly summary: string;
 }
 
 export interface FullCourtImpactSummary {
@@ -62,537 +41,320 @@ export interface FullCourtImpactSummary {
 export interface FullCourtImpactInput {
   readonly userTeamId: string;
   readonly regularScores: readonly FullCourtSeasonScore[];
-  /** Every league player row supplies box rates and the player-to-team map. */
   readonly playerRows: readonly FullCourtPlayerSeasonRow[];
-  /** Blend weights for the index; defaults to the shipped calibration. */
-  readonly weights?: Readonly<{ offense: number; defense: number; context: number }>;
-}
-
-interface PairFact {
-  readonly homePlayerIds: readonly string[];
-  readonly awayPlayerIds: readonly string[];
-  readonly homePossessions: number;
-  readonly awayPossessions: number;
-  readonly homePoints: number;
-  readonly awayPoints: number;
-  readonly homeFga: number;
-  readonly awayFga: number;
-  readonly homeFta: number;
-  readonly awayFta: number;
-  readonly homeTurnovers: number;
-  readonly awayTurnovers: number;
-  readonly homeAssists: number;
-  readonly awayAssists: number;
-  readonly userSide: 'home' | 'away';
-  readonly gameId: string;
 }
 
 interface PlayerTotals {
-  readonly player: FullCourtReportedPlayer;
-  readonly row: FullCourtPlayerSeasonRow | undefined;
-  possessions: number;
-  onFor: number;
-  onAgainst: number;
-  onPossessions: number;
-  offFor: number;
-  offAgainst: number;
-  offPossessions: number;
-  onFga: number;
-  onFta: number;
-  onTurnovers: number;
-  offFga: number;
-  offFta: number;
-  offTurnovers: number;
-  allowed: number;
-  allowedPossessions: number;
-  form: number[];
-  games: Set<string>;
+  readonly column: number;
+  readonly on: Margin;
+  readonly off: Margin;
+  games: number;
+  readonly form: number[];
 }
 
-function clampIndex(value: number): number {
-  if (!Number.isFinite(value)) return 50;
-  return Math.max(0, Math.min(100, Math.round(value)));
+interface Margin {
+  pointsFor: number;
+  pointsAgainst: number;
+  offensivePossessions: number;
+  defensivePossessions: number;
 }
 
-function percentileOf(sorted: readonly number[], value: number): number {
-  if (sorted.length === 0) return 50;
-  let low = 0;
-  let high = sorted.length;
-  while (low < high) {
-    const middle = (low + high) >>> 1;
-    if ((sorted[middle] ?? 0) < value) low = middle + 1;
-    else high = middle;
-  }
-  let equal = 0;
-  while (sorted[low + equal] === value) equal += 1;
-  return Math.round(((low + equal / 2) / sorted.length) * 1000) / 10;
+const emptyMargin = (): Margin => ({
+  pointsFor: 0,
+  pointsAgainst: 0,
+  offensivePossessions: 0,
+  defensivePossessions: 0,
+});
+
+function addMargin(total: Margin, game: Margin): void {
+  total.pointsFor += game.pointsFor;
+  total.pointsAgainst += game.pointsAgainst;
+  total.offensivePossessions += game.offensivePossessions;
+  total.defensivePossessions += game.defensivePossessions;
 }
 
-function mean(values: readonly number[]): number {
-  if (values.length === 0) return 0;
-  return values.reduce((total, value) => total + value, 0) / values.length;
+function possessions(margin: Margin): number {
+  return (margin.offensivePossessions + margin.defensivePossessions) / 2;
 }
 
-function possessionEstimate(row: FullCourtPlayerSeasonRow): number {
-  return Math.max(1, row.fga - row.offRebounds + row.turnovers + 0.44 * row.fta);
+function netRating(margin: Margin): number | null {
+  if (margin.offensivePossessions === 0 || margin.defensivePossessions === 0) return null;
+  return (
+    100 *
+    (margin.pointsFor / margin.offensivePossessions -
+      margin.pointsAgainst / margin.defensivePossessions)
+  );
 }
 
-function rate(value: number, possessions: number): number {
-  return (value / Math.max(1, possessions)) * 100;
+function tenth(value: number): number {
+  return Math.round(value * 10) / 10 || 0;
 }
 
-/** Team true shooting from the possessions a unit actually took. */
-function teamTs(points: number, fga: number, fta: number): number | null {
-  const attempts = 2 * (fga + 0.44 * fta);
-  return attempts > 0 ? (points * 100) / attempts : null;
-}
+const boxFactors = [
+  {
+    key: 'shooting',
+    label: 'Scoring efficiency',
+    rate: (r: FullCourtPlayerSeasonRow, ppp: number) => r.points - ppp * (r.fga + 0.44 * r.fta),
+    offense: 1,
+    defense: 0,
+  },
+  {
+    key: 'creation',
+    label: 'Assists',
+    rate: (r: FullCourtPlayerSeasonRow) => r.assists,
+    offense: 0.65,
+    defense: 0,
+  },
+  {
+    key: 'security',
+    label: 'Ball security',
+    rate: (r: FullCourtPlayerSeasonRow) => -r.turnovers,
+    offense: 0.85,
+    defense: 0,
+  },
+  {
+    key: 'second-chances',
+    label: 'Offensive glass',
+    rate: (r: FullCourtPlayerSeasonRow) => r.offRebounds,
+    offense: 0.75,
+    defense: 0,
+  },
+  {
+    key: 'steals',
+    label: 'Steals',
+    rate: (r: FullCourtPlayerSeasonRow) => r.steals,
+    offense: 0,
+    defense: 1.2,
+  },
+  {
+    key: 'blocks',
+    label: 'Blocks',
+    rate: (r: FullCourtPlayerSeasonRow) => r.blocks,
+    offense: 0,
+    defense: 0.7,
+  },
+  {
+    key: 'defensive-glass',
+    label: 'Defensive glass',
+    rate: (r: FullCourtPlayerSeasonRow) => r.defRebounds,
+    offense: 0,
+    defense: 0.15,
+  },
+  {
+    key: 'fouls',
+    label: 'Foul avoidance',
+    rate: (r: FullCourtPlayerSeasonRow) => -r.fouls,
+    offense: 0,
+    defense: 0.3,
+  },
+] as const;
 
-/** Turnovers per 100 estimated possessions for a unit. */
-function teamTovRate(fga: number, fta: number, turnovers: number): number | null {
-  const possessions = fga + 0.44 * fta + turnovers;
-  return possessions > 0 ? (turnovers * 100) / possessions : null;
-}
+function buildBoxProfile(rows: readonly FullCourtPlayerSeasonRow[], pointsPerPossession: number) {
+  const eligible = rows.filter((row) => row.minutes > 0);
+  const rotation = eligible.filter((row) => row.mpg >= 12);
+  const baseline = rotation.length > 0 ? rotation : eligible;
+  const floorPossessions = (row: FullCourtPlayerSeasonRow) =>
+    row.minutes * ESTIMATED_POSSESSIONS_PER_MINUTE;
+  const totalPossessions = baseline.reduce((sum, row) => sum + floorPossessions(row), 0);
+  const distributions = boxFactors.map((factor) => ({
+    ...factor,
+    average:
+      (baseline.reduce((sum, row) => sum + factor.rate(row, pointsPerPossession), 0) * 100) /
+      Math.max(1, totalPossessions),
+    rates: baseline.map(
+      (row) => (factor.rate(row, pointsPerPossession) * 100) / floorPossessions(row),
+    ),
+  }));
 
-function weightedMean(
-  rows: readonly { readonly value: number; readonly weight: number }[],
-): number {
-  let total = 0;
-  let weight = 0;
-  for (const row of rows) {
-    total += row.value * row.weight;
-    weight += row.weight;
-  }
-  return weight > 0 ? total / weight : 0;
-}
-
-function grade(value: number): string {
-  if (value >= 82) return 'elite';
-  if (value >= 66) return 'strong';
-  if (value >= 50) return 'solid';
-  if (value >= 34) return 'below average';
-  return 'limited';
-}
-
-function collectedPairs(
-  scores: readonly FullCourtSeasonScore[],
-  userTeamId: string,
-): { pairs: PairFact[]; games: number } {
-  const pairs: PairFact[] = [];
-  let games = 0;
-  for (const score of scores) {
-    const outcome = score.outcome;
-    if (outcome.kind !== 'played' || outcome.lineups === undefined) continue;
-    games += 1;
-    const side = outcome.lineups.side;
-    for (const pair of outcome.lineups.pairs) {
-      pairs.push({
-        ...pair,
-        userSide: side,
-        gameId: score.gameId,
+  return new Map(
+    eligible.map((row) => {
+      const exposure = floorPossessions(row);
+      const reliability = exposure / (exposure + 500);
+      let offense = 0;
+      let defense = 0;
+      const factors = distributions.map((factor) => {
+        const rate = (factor.rate(row, pointsPerPossession) * 100) / exposure;
+        const delta = (rate - factor.average) * reliability;
+        offense += factor.offense * delta;
+        defense += factor.defense * delta;
+        const rank = factor.rates.reduce(
+          (sum, value) => sum + (value < rate ? 1 : value === rate ? 0.5 : 0),
+          0,
+        );
+        return {
+          key: factor.key,
+          label: factor.label,
+          percentile: tenth((rank * 100) / factor.rates.length),
+        };
       });
-    }
-  }
-  void userTeamId;
-  return { pairs, games };
+      return [
+        row.playerId,
+        { offense: offense * BOX_PRIOR_SCALE, defense: defense * BOX_PRIOR_SCALE, factors },
+      ];
+    }),
+  );
 }
 
 export function buildFullCourtImpact(input: FullCourtImpactInput): FullCourtImpactSummary {
-  const { pairs, games } = collectedPairs(input.regularScores, input.userTeamId);
-  if (pairs.length === 0) return { gamesRecorded: games, pairsRecorded: 0, rows: [] };
-
-  const playerRows = input.playerRows;
-  const teamByPlayer = new Map<string, string>();
-  for (const row of playerRows) teamByPlayer.set(row.playerId, row.teamId);
-
-  const userIds = new Set(
-    playerRows.filter((row) => row.teamId === input.userTeamId).map((row) => row.playerId),
-  );
-  if (userIds.size === 0) return { gamesRecorded: games, pairsRecorded: pairs.length, rows: [] };
-
-  const totals = new Map<string, PlayerTotals>();
-  const ensure = (playerId: string): PlayerTotals => {
-    const existing = totals.get(playerId);
-    if (existing !== undefined) return existing;
-    const row = playerRows.find((candidate) => candidate.playerId === playerId);
-    const created: PlayerTotals = {
-      player: { playerId, displayName: row?.displayName ?? playerId },
-      row,
-      possessions: 0,
-      onFor: 0,
-      onAgainst: 0,
-      onPossessions: 0,
-      offFor: 0,
-      offAgainst: 0,
-      offPossessions: 0,
-      onFga: 0,
-      onFta: 0,
-      onTurnovers: 0,
-      offFga: 0,
-      offFta: 0,
-      offTurnovers: 0,
-      allowed: 0,
-      allowedPossessions: 0,
-      form: [],
-      games: new Set(),
-    };
-    totals.set(playerId, created);
-    return created;
-  };
-
-  const teamIds = new Set<string>();
-  for (const pair of pairs) {
-    for (const id of [...pair.homePlayerIds, ...pair.awayPlayerIds]) {
-      ensure(id);
-      const team = teamByPlayer.get(id);
-      if (team !== undefined) teamIds.add(team);
-    }
-  }
-
-  const userColumns = new Map<string, { offense: number; defense: number }>();
-  let columnCount = 0;
-  for (const playerId of [...userIds].sort()) {
-    userColumns.set(playerId, { offense: columnCount, defense: columnCount + 1 });
-    columnCount += 2;
-  }
-  const teamColumns = new Map<string, { offense: number; defense: number }>();
-  for (const teamId of [...teamIds].sort()) {
-    if (teamId === input.userTeamId) continue;
-    teamColumns.set(teamId, { offense: columnCount, defense: columnCount + 1 });
-    columnCount += 2;
-  }
-
-  const columnOf = (playerId: string, side: 'offense' | 'defense'): number | null => {
-    const user = userColumns.get(playerId);
-    if (user !== undefined) return user[side];
-    const team = teamByPlayer.get(playerId);
-    if (team === undefined) return null;
-    return teamColumns.get(team)?.[side] ?? null;
-  };
-
-  const offenseRows: { columns: Map<number, number>; value: number; weight: number }[] = [];
-  const defenseRows: { columns: Map<number, number>; value: number; weight: number }[] = [];
-  const formByGame = new Map<string, number[]>();
-  // Off-court samples only come from games the player actually appeared in;
-  // missed games (injury, rest, DNP) must not be scored against him.
-  const appearedIn = new Map<string, Set<string>>();
-  for (const pair of pairs) {
-    for (const id of [...pair.homePlayerIds, ...pair.awayPlayerIds]) {
-      const games = appearedIn.get(id) ?? new Set<string>();
-      games.add(pair.gameId);
-      appearedIn.set(id, games);
-    }
-  }
-
-  for (const pair of pairs) {
-    // The two design rows per side are built separately below so offensive
-    // and defensive coefficients stay independent.
-    for (const side of ['offense', 'defense'] as const) {
-      const home = new Map<number, number>();
-      const away = new Map<number, number>();
-      for (const id of pair.homePlayerIds) {
-        const column = columnOf(id, side);
-        if (column !== null) home.set(column, 1);
-      }
-      for (const id of pair.awayPlayerIds) {
-        const column = columnOf(id, side);
-        if (column !== null) away.set(column, 1);
-      }
-      if (side === 'offense') {
-        if (pair.homePossessions > 0) {
-          offenseRows.push({
-            columns: home,
-            value: (pair.homePoints * 100) / pair.homePossessions,
-            weight: pair.homePossessions,
-          });
-        }
-        if (pair.awayPossessions > 0) {
-          offenseRows.push({
-            columns: away,
-            value: (pair.awayPoints * 100) / pair.awayPossessions,
-            weight: pair.awayPossessions,
-          });
-        }
-      } else {
-        if (pair.homePossessions > 0) {
-          defenseRows.push({
-            columns: home,
-            value: (pair.awayPoints * 100) / pair.homePossessions,
-            weight: pair.homePossessions,
-          });
-        }
-        if (pair.awayPossessions > 0) {
-          defenseRows.push({
-            columns: away,
-            value: (pair.homePoints * 100) / pair.awayPossessions,
-            weight: pair.awayPossessions,
-          });
-        }
-      }
-    }
-
-    const homeTotal = pair.homePossessions + pair.awayPossessions;
-    if (homeTotal > 0) {
-      const net = ((pair.homePoints - pair.awayPoints) * 100) / homeTotal;
-      const list = formByGame.get(pair.gameId) ?? [];
-      list.push(net);
-      formByGame.set(pair.gameId, list);
-    }
-
-    for (const id of pair.homePlayerIds) {
-      const player = ensure(id);
-      const isUser = pair.userSide === 'home';
-      player.possessions += pair.homePossessions;
-      player.allowed += pair.awayPoints;
-      player.allowedPossessions += pair.homePossessions;
-      if (isUser) {
-        player.onFor += pair.homePoints;
-        player.onAgainst += pair.awayPoints;
-        player.onPossessions += pair.homePossessions;
-        player.onFga += pair.homeFga;
-        player.onFta += pair.homeFta;
-        player.onTurnovers += pair.homeTurnovers;
-      } else if (appearedIn.get(id)?.has(pair.gameId) === true) {
-        player.offFor += pair.homePoints;
-        player.offAgainst += pair.awayPoints;
-        player.offPossessions += pair.homePossessions;
-        player.offFga += pair.homeFga;
-        player.offFta += pair.homeFta;
-        player.offTurnovers += pair.homeTurnovers;
-      }
-    }
-    for (const id of pair.awayPlayerIds) {
-      const player = ensure(id);
-      const isUser = pair.userSide === 'away';
-      player.possessions += pair.awayPossessions;
-      player.allowed += pair.homePoints;
-      player.allowedPossessions += pair.awayPossessions;
-      if (isUser) {
-        player.onFor += pair.awayPoints;
-        player.onAgainst += pair.homePoints;
-        player.onPossessions += pair.awayPossessions;
-        player.onFga += pair.awayFga;
-        player.onFta += pair.awayFta;
-        player.onTurnovers += pair.awayTurnovers;
-      } else if (appearedIn.get(id)?.has(pair.gameId) === true) {
-        player.offFor += pair.awayPoints;
-        player.offAgainst += pair.homePoints;
-        player.offPossessions += pair.awayPossessions;
-        player.offFga += pair.awayFga;
-        player.offFta += pair.awayFta;
-        player.offTurnovers += pair.awayTurnovers;
-      }
-    }
-  }
-
-  // Center the response so coefficients measure impact relative to the average
-  // possession instead of absorbing the league scoring baseline.
-  const offenseBaseline = weightedMean(offenseRows);
-  const defenseBaseline = weightedMean(defenseRows);
-  const offensiveCoefficients = fitRidge(
-    offenseRows.map((row) => ({ ...row, value: row.value - offenseBaseline })),
-    columnCount,
-    FULL_COURT_IMPACT_RIDGE_LAMBDA,
-  ).coefficients;
-  const defensiveCoefficients = fitRidge(
-    defenseRows.map((row) => ({ ...row, value: row.value - defenseBaseline })),
-    columnCount,
-    FULL_COURT_IMPACT_RIDGE_LAMBDA,
-  ).coefficients;
-
-  const qualifiedRows = playerRows.filter((row) => row.games >= 1 && possessionEstimate(row) > 0);
-  const leagueTs = qualifiedRows
-    .filter((row) => row.tsPct !== null)
-    .map((row) => row.tsPct as number)
-    .sort((left, right) => left - right);
-  const leagueOreb = qualifiedRows
-    .map((row) => rate(row.offRebounds, possessionEstimate(row)))
-    .sort((a, b) => a - b);
-  const leagueUsage = qualifiedRows.map(possessionEstimate).sort((a, b) => a - b);
-  const leaguePpg = qualifiedRows
-    .map((row) => row.points / Math.max(1, row.games))
-    .sort((a, b) => a - b);
-  const leagueAssists = qualifiedRows
-    .map((row) => rate(row.assists, possessionEstimate(row)))
-    .sort((a, b) => a - b);
-  const leagueTov = qualifiedRows
-    .map((row) => row.turnovers / possessionEstimate(row))
-    .sort((a, b) => a - b);
-  const leagueFouls = qualifiedRows
-    .map((row) => rate(row.fouls, possessionEstimate(row)))
-    .sort((a, b) => a - b);
-  const leagueDisruption = qualifiedRows
-    .map((row) => rate(row.steals + row.blocks, possessionEstimate(row)))
-    .sort((a, b) => a - b);
-  const leagueDreb = qualifiedRows
-    .map((row) => rate(row.defRebounds, possessionEstimate(row)))
-    .sort((a, b) => a - b);
-  const leagueAllowed = [...totals.values()]
-    .filter((entry) => entry.allowedPossessions >= FULL_COURT_IMPACT_MIN_POSSESSIONS)
-    .map((entry) => (entry.allowed * 100) / Math.max(1, entry.allowedPossessions))
-    .sort((a, b) => a - b);
-  const liftOf = (entry: PlayerTotals): number => {
-    const on = teamTs(entry.onFor, entry.onFga, entry.onFta);
-    const off = teamTs(entry.offFor, entry.offFga, entry.offFta);
-    return on === null || off === null ? 0 : (on - off) * 100;
-  };
-  const securityOf = (entry: PlayerTotals): number => {
-    const on = teamTovRate(entry.onFga, entry.onFta, entry.onTurnovers);
-    const off = teamTovRate(entry.offFga, entry.offFta, entry.offTurnovers);
-    return on === null || off === null ? 0 : off - on;
-  };
-  const leagueLift = [...totals.values()].map(liftOf).sort((a, b) => a - b);
-  const leagueSecurity = [...totals.values()].map(securityOf).sort((a, b) => a - b);
-
-  const rows: FullCourtImpactRow[] = [];
-  for (const playerId of [...userIds].sort()) {
-    const player = totals.get(playerId);
-    if (player === undefined) continue;
-    const row = player.row;
-    const column = userColumns.get(playerId);
-    if (column === undefined) continue;
-    const offensiveRapm = offensiveCoefficients[column.offense] ?? 0;
-    const defensiveRapm = -(defensiveCoefficients[column.defense] ?? 0);
-
-    const poss = row === undefined ? 1 : possessionEstimate(row);
-    const ts = row?.tsPct ?? null;
-    const assistRate = row === undefined ? 0 : rate(row.assists, poss);
-    const tovRate = row === undefined ? 0 : row.turnovers / poss;
-    const foulRate = row === undefined ? 0 : rate(row.fouls, poss);
-    const usagePercentile = percentileOf(leagueUsage, poss);
-    // Efficiency without volume is not playmaking: discount a low-usage player's
-    // shooting percentile so a reserve with a high TS% cannot outrank a creator.
-    const weightedTs =
-      ts === null ? 50 : percentileOf(leagueTs, ts) * (0.5 + 0.5 * (usagePercentile / 100));
-    // A creator's value also shows up in how much better his unit shoots and
-    // how few possessions it gives away, not just in his own box line.
-    const reliability = player.possessions / (player.possessions + 1200);
-    const shrinkBox = (value: number): number => 50 + (value - 50) * reliability;
-    const liftPercentile = percentileOf(leagueLift, liftOf(player));
-    const securityPercentile = percentileOf(leagueSecurity, securityOf(player));
-    const boxOffense =
-      0.17 * weightedTs +
-      0.18 * percentileOf(leagueAssists, assistRate) +
-      0.3 * percentileOf(leaguePpg, (row?.points ?? 0) / Math.max(1, row?.games ?? 1)) +
-      0.12 * (100 - percentileOf(leagueTov, tovRate)) +
-      0.13 * liftPercentile +
-      0.1 * securityPercentile;
-    const boxDefense =
-      0.4 *
-        percentileOf(
-          leagueDisruption,
-          rate(row?.steals ?? 0, poss) + rate(row?.blocks ?? 0, poss),
-        ) +
-      0.3 * percentileOf(leagueDreb, rate(row?.defRebounds ?? 0, poss)) +
-      0.3 * (100 - percentileOf(leagueFouls, foulRate));
-    const adjustmentWeight = Math.min(0.2, reliability * 0.25);
-    const offense = clampIndex(
-      adjustmentWeight * (50 + offensiveRapm * RAPM_TO_INDEX) +
-        (1 - adjustmentWeight) * shrinkBox(boxOffense),
-    );
-    const defense = clampIndex(
-      adjustmentWeight * (50 + defensiveRapm * RAPM_TO_INDEX) +
-        (1 - adjustmentWeight) * shrinkBox(boxDefense),
-    );
-    const onNet =
-      player.onPossessions > 0
-        ? ((player.onFor - player.onAgainst) * 100) / player.onPossessions
-        : 0;
-    const offNet =
-      player.offPossessions > 0
-        ? ((player.offFor - player.offAgainst) * 100) / player.offPossessions
-        : onNet;
-    const swing = onNet - offNet;
-    const shrunkSwing = swing * (player.possessions / (player.possessions + SHRINK_POSSESSIONS));
-    const context = clampIndex(50 + shrunkSwing * ON_OFF_TO_INDEX);
-    const twoWay = clampIndex(Math.sqrt(offense * defense));
-    const weights = input.weights ?? FULL_COURT_IMPACT_WEIGHTS;
-    const index = clampIndex(
-      weights.offense * offense + weights.defense * defense + weights.context * context,
-    );
-
-    const oreb = row === undefined ? 0 : rate(row.offRebounds, poss);
-    const disruption = row === undefined ? 0 : rate(row.steals + row.blocks, poss);
-    const dreb = row === undefined ? 0 : rate(row.defRebounds, poss);
-    const allowed =
-      player.allowedPossessions > 0
-        ? (player.allowed * 100) / player.allowedPossessions
-        : mean(leagueAllowed);
-
-    const factors: FullCourtImpactFactor[] = [
+  const games = input.regularScores.flatMap((score) => {
+    const { outcome } = score;
+    const side = score.homeTeamId === input.userTeamId ? 'home' : 'away';
+    if (
+      (score.homeTeamId !== input.userTeamId && score.awayTeamId !== input.userTeamId) ||
+      outcome.kind !== 'played' ||
+      outcome.lineups?.side !== side ||
+      outcome.lineups.pairs.length === 0
+    )
+      return [];
+    const opponent = side === 'home' ? score.awayTeamId : score.homeTeamId;
+    return [
       {
-        key: 'oshooting',
-        label: 'Shooting',
-        percentile: ts === null ? 50 : percentileOf(leagueTs, ts),
-        delta: ts === null ? 0 : Math.round((ts - mean(leagueTs)) * 1000) / 10,
-      },
-      {
-        key: 'olift',
-        label: 'Shooting lift',
-        percentile: percentileOf(leagueLift, liftOf(player)),
-        delta: Math.round((liftOf(player) - mean(leagueLift)) * 10) / 10,
-      },
-      {
-        key: 'osecurity',
-        label: 'Possession security',
-        percentile: percentileOf(leagueSecurity, securityOf(player)),
-        delta: Math.round((securityOf(player) - mean(leagueSecurity)) * 10) / 10,
-      },
-      {
-        key: 'orebound',
-        label: 'Second chances',
-        percentile: percentileOf(leagueOreb, oreb),
-        delta: Math.round((oreb - mean(leagueOreb)) * 10) / 10,
-      },
-      {
-        key: 'dshooting',
-        label: 'Points allowed',
-        percentile: 100 - percentileOf(leagueAllowed, allowed),
-        delta: Math.round((mean(leagueAllowed) - allowed) * 10) / 10,
-      },
-      {
-        key: 'dturnover',
-        label: 'Disruption',
-        percentile: percentileOf(leagueDisruption, disruption),
-        delta: Math.round((disruption - mean(leagueDisruption)) * 10) / 10,
-      },
-      {
-        key: 'drebound',
-        label: 'Defensive glass',
-        percentile: percentileOf(leagueDreb, dreb),
-        delta: Math.round((dreb - mean(leagueDreb)) * 10) / 10,
+        opponent,
+        pairs: outcome.lineups.pairs.map((pair) =>
+          side === 'home'
+            ? {
+                players: pair.homePlayerIds,
+                defenders: pair.awayPlayerIds,
+                pointsFor: pair.homePoints,
+                pointsAgainst: pair.awayPoints,
+                offensivePossessions: pair.homePossessions,
+                defensivePossessions: pair.awayPossessions,
+              }
+            : {
+                players: pair.awayPlayerIds,
+                defenders: pair.homePlayerIds,
+                pointsFor: pair.awayPoints,
+                pointsAgainst: pair.homePoints,
+                offensivePossessions: pair.awayPossessions,
+                defensivePossessions: pair.homePossessions,
+              },
+        ),
       },
     ];
+  });
+  if (games.length === 0) return { gamesRecorded: 0, pairsRecorded: 0, rows: [] };
 
-    const summary =
-      `Lineup-adjusted offense grades ${grade(offense)} and defense ${grade(defense)}. ` +
-      (twoWay >= 72
-        ? 'Both ends travel together, so this is a real two-way profile.'
-        : offense > defense
-          ? 'The value leans toward creation and scoring.'
-          : 'The value leans toward stopping opponents.');
-
-    rows.push({
-      player: player.player,
-      games: row?.games ?? player.games.size,
-      possessions: Math.round(player.possessions),
-      offPossessions: Math.round(player.offPossessions),
-      sampleMet: player.possessions >= FULL_COURT_IMPACT_MIN_POSSESSIONS,
-      index,
-      offense,
-      defense,
-      twoWay,
-      context,
-      offensiveRapm: Math.round(offensiveRapm * 10) / 10,
-      defensiveRapm: Math.round(defensiveRapm * 10) / 10,
-      factors,
-      form: [...formByGame.values()].map((values) => Math.round(mean(values) * 10) / 10),
-      summary,
+  const pairs = games.flatMap((game) => game.pairs);
+  const league = emptyMargin();
+  for (const pair of pairs) addMargin(league, pair);
+  const recordedPace = emptyMargin();
+  for (const { outcome } of input.regularScores) {
+    if (outcome.kind !== 'played' || outcome.achievementFacts === undefined) continue;
+    addMargin(recordedPace, {
+      pointsFor: outcome.homePoints,
+      pointsAgainst: outcome.awayPoints,
+      offensivePossessions: outcome.achievementFacts.possessions.home,
+      defensivePossessions: outcome.achievementFacts.possessions.away,
     });
   }
+  const baseline = possessions(recordedPace) > 0 ? recordedPace : league;
+  const pointsPerPossession =
+    (baseline.pointsFor + baseline.pointsAgainst) / Math.max(1, 2 * possessions(baseline));
+  const box = buildBoxProfile(input.playerRows, pointsPerPossession);
+  const playerRows = new Map(input.playerRows.map((row) => [row.playerId, row]));
+  const playerIds = [...new Set(pairs.flatMap((pair) => pair.players))].sort();
+  const opponents = [...new Set(games.map((game) => game.opponent))].sort();
+  const offenseRows: RidgeRow[] = [];
+  const defenseRows: RidgeRow[] = [];
+  const totals = new Map<string, PlayerTotals>(
+    playerIds.map((id, column) => [
+      id,
+      { column, on: emptyMargin(), off: emptyMargin(), games: 0, form: [] },
+    ]),
+  );
 
+  for (const game of games) {
+    const gameTotal = emptyMargin();
+    const onByPlayer = new Map<PlayerTotals, Margin>();
+    const opponentColumn = playerIds.length + opponents.indexOf(game.opponent);
+    for (const pair of game.pairs) {
+      addMargin(gameTotal, pair);
+      // Fit deviations from the box-score priors for both fives on each scoring side.
+      const design = new Map<number, number>([[opponentColumn, -1]]);
+      let offensePrior = 0;
+      let defensePrior = 0;
+      for (const id of pair.players) {
+        const total = totals.get(id);
+        if (total === undefined) continue;
+        design.set(total.column, 1);
+        offensePrior += box.get(id)?.offense ?? 0;
+        defensePrior += box.get(id)?.defense ?? 0;
+        const on = onByPlayer.get(total) ?? emptyMargin();
+        addMargin(on, pair);
+        onByPlayer.set(total, on);
+      }
+      for (const id of pair.defenders) {
+        offensePrior -= box.get(id)?.defense ?? 0;
+        defensePrior -= box.get(id)?.offense ?? 0;
+      }
+      if (pair.offensivePossessions > 0) {
+        offenseRows.push({
+          columns: design,
+          weight: pair.offensivePossessions,
+          value:
+            100 * (pair.pointsFor / pair.offensivePossessions - pointsPerPossession) - offensePrior,
+        });
+      }
+      if (pair.defensivePossessions > 0) {
+        defenseRows.push({
+          columns: design,
+          weight: pair.defensivePossessions,
+          value:
+            100 * (pointsPerPossession - pair.pointsAgainst / pair.defensivePossessions) -
+            defensePrior,
+        });
+      }
+    }
+    for (const [total, on] of onByPlayer) {
+      total.games += 1;
+      addMargin(total.on, on);
+      addMargin(total.off, {
+        pointsFor: gameTotal.pointsFor - on.pointsFor,
+        pointsAgainst: gameTotal.pointsAgainst - on.pointsAgainst,
+        offensivePossessions: gameTotal.offensivePossessions - on.offensivePossessions,
+        defensivePossessions: gameTotal.defensivePossessions - on.defensivePossessions,
+      });
+      const net = netRating(on);
+      if (net !== null) total.form.push(tenth(net));
+    }
+  }
+
+  const penalties = [
+    ...playerIds.map(() => PLAYER_PENALTY),
+    ...opponents.map(() => OPPONENT_PENALTY),
+  ];
+  const offenseFit = fitRidge(offenseRows, penalties).coefficients;
+  const defenseFit = fitRidge(defenseRows, penalties).coefficients;
+  const rows = Array.from(totals, ([id, total]): FullCourtImpactRow => {
+    const profile = box.get(id);
+    const { column } = total;
+    const rawOffense = (profile?.offense ?? 0) + (offenseFit[column] ?? 0);
+    const rawDefense = (profile?.defense ?? 0) + (defenseFit[column] ?? 0);
+    const offense = tenth(rawOffense);
+    const defense = tenth(rawDefense);
+    const onNet = netRating(total.on);
+    const offNet = netRating(total.off);
+    const exposure = possessions(total.on);
+    return {
+      player: { playerId: id, displayName: playerRows.get(id)?.displayName ?? id },
+      games: total.games,
+      possessions: Math.round(exposure),
+      offPossessions: Math.round(possessions(total.off)),
+      sampleMet: exposure >= FULL_COURT_IMPACT_MIN_POSSESSIONS,
+      index: tenth(offense + defense),
+      offense,
+      defense,
+      seasonValue: Math.round(((rawOffense + rawDefense) * exposure) / 100) || 0,
+      onOff: onNet === null || offNet === null ? null : tenth(onNet - offNet),
+      factors: profile?.factors ?? [],
+      form: total.form,
+    };
+  });
   rows.sort(
     (left, right) =>
-      right.index - left.index || left.player.playerId.localeCompare(right.player.playerId),
+      right.index - left.index ||
+      right.seasonValue - left.seasonValue ||
+      left.player.playerId.localeCompare(right.player.playerId),
   );
-  return { gamesRecorded: games, pairsRecorded: pairs.length, rows };
+  return { gamesRecorded: games.length, pairsRecorded: pairs.length, rows };
 }

@@ -22,15 +22,16 @@ import {
   FULL_COURT_MAX_PERK_REROLLS,
   FULL_COURT_MAX_BOARD_REROLLS,
   FULL_COURT_MAX_REPORTS,
-  FULL_COURT_MAX_ROSTER_SIZE,
   FULL_COURT_MIN_ROSTER_SIZE,
   FULL_COURT_OPPONENT_VERSION,
   FULL_COURT_PERK_REROLL_PRICE_DOLLARS,
+  FULL_COURT_SANDBOX_MONEY,
   canonicalJson,
   fullCourtCreateDraftCommandSchema,
   fullCourtDraftStateSchema,
   fullCourtReportPriceDollars,
   fullCourtReportTargetKey,
+  fullCourtRosterLimit,
   seasonDigestHex,
 } from '@hoop-rush/data-contracts';
 import { assertCapRushCatalogSourceMatches } from '../cap-rush/catalog.ts';
@@ -106,22 +107,25 @@ export function createFullCourtDraftState(
 ): FullCourtDraftState {
   const parsed = fullCourtCreateDraftCommandSchema.parse(command);
   assertCapRushCatalogSourceMatches(index.catalog.source, parsed.catalog);
-  const money = parsed.money ?? FULL_COURT_DEFAULT_MONEY;
+  const sandbox = parsed.variant === 'sandbox';
+  const money = parsed.money ?? (sandbox ? FULL_COURT_SANDBOX_MONEY : FULL_COURT_DEFAULT_MONEY);
   const pool =
-    options.pool === 'open'
+    sandbox || options.pool === 'open'
       ? undefined
       : createFullCourtDraftPool({ runSeed: parsed.runSeed, index, money });
-  const minimumPayroll = fullCourtMinimumCompletionDollars(
-    index,
-    new Set(),
-    FULL_COURT_MIN_ROSTER_SIZE,
-    pool,
-  );
-  if (
-    minimumPayroll === null ||
-    minimumPayroll > Math.min(money.hardLimitDollars, money.startingWarChestDollars)
-  ) {
-    throw new Error('The Full Court catalog and budget cannot fill a legal six-player roster');
+  if (!sandbox) {
+    const minimumPayroll = fullCourtMinimumCompletionDollars(
+      index,
+      new Set(),
+      FULL_COURT_MIN_ROSTER_SIZE,
+      pool,
+    );
+    if (
+      minimumPayroll === null ||
+      minimumPayroll > Math.min(money.hardLimitDollars, money.startingWarChestDollars)
+    ) {
+      throw new Error('The Full Court catalog and budget cannot fill a legal six-player roster');
+    }
   }
   const initialBase = {
     schemaVersion: FULL_COURT_DRAFT_SCHEMA_VERSION,
@@ -138,7 +142,7 @@ export function createFullCourtDraftState(
     spending: [],
   };
   const offer =
-    options.pool === 'open'
+    sandbox || options.pool === 'open'
       ? undefined
       : drawFullCourtRoundOffer({ index, state: initialBase, round: 0, reroll: 0 });
   return fullCourtDraftStateSchema.parse({
@@ -169,7 +173,7 @@ function rejectPick(
         state,
         command,
         'roster-full',
-        `a full court roster holds at most ${String(FULL_COURT_MAX_ROSTER_SIZE)} players`,
+        `a ${state.variant} roster holds at most ${String(fullCourtRosterLimit(state.variant))} players`,
       );
     case 'duplicate-player':
       return rejectFullCourtCommand(
@@ -253,7 +257,7 @@ function applyPickPlayer(
   ];
   const spending = salariesOf(state, picks, command.commandId);
   const nextOffer =
-    state.offer === undefined || picks.length >= FULL_COURT_MAX_ROSTER_SIZE
+    state.offer === undefined || picks.length >= fullCourtRosterLimit(state.variant)
       ? undefined
       : drawFullCourtRoundOffer({
           index: environment.index,
@@ -463,7 +467,7 @@ function applyPurchaseReport(
     command.target.kind === 'extra-board' &&
     state.stage === 'drafting' &&
     state.offer !== undefined &&
-    state.picks.length < FULL_COURT_MAX_ROSTER_SIZE;
+    state.picks.length < fullCourtRosterLimit(state.variant);
   const nextOffer = redrawOffer
     ? drawFullCourtRoundOffer({
         index: environment.index,

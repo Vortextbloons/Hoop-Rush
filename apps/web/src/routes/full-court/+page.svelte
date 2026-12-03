@@ -2,6 +2,7 @@
   import SimulationStatus from '#lib/components/screens/SimulationStatus.svelte';
   import { resolve } from '$app/paths';
   import { onMount } from 'svelte';
+  import type { FullCourtVariant } from '@hoop-rush/data-contracts';
   import {
     fullCourtInsuranceAvailable,
     fullCourtInsuranceAvailablePlayoffs,
@@ -16,6 +17,7 @@
   import Panel from '#lib/components/ui/Panel.svelte';
   import PageHeader from '#lib/components/ui/PageHeader.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
+  import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
   import ServiceErrorPanel from '#lib/components/ServiceErrorPanel.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import FullCourtAbandonRun from '#lib/features/full-court/FullCourtAbandonRun.svelte';
@@ -58,8 +60,13 @@
   let coachingWorkspace = $state<'plan' | 'rotation' | 'situations'>('plan');
   let rosterProfileId = $state<string | null>(null);
   let warRoomTab = $state<'all' | 'fit' | 'camp' | 'film' | 'matchups'>('all');
+  let nextVariant = $state<FullCourtVariant>('standard');
+  const variantOptions: readonly { value: FullCourtVariant; label: string }[] = [
+    { value: 'standard', label: 'Regular' },
+    { value: 'sandbox', label: 'Sandbox' },
+  ];
   function startRun(instance: FullCourtController): void {
-    void instance.startDraft('standard');
+    void instance.startDraft(nextVariant);
   }
 
   function selectSection(value: typeof section) {
@@ -605,16 +612,31 @@
           level={3}
           size="sm"
           align="start"
-          title="Build your roster"
-          description="The draft room opens with four seeded perk offers. Buy up to two, then pick your six to twelve players."
+          title="Choose your format"
+          description="Both formats open with four seeded perk offers. Buy up to two, then build your roster."
         />
+        <SegmentedControl
+          class="mt-4"
+          label="Full Court format"
+          value={nextVariant}
+          options={variantOptions}
+          onchange={(value) => (nextVariant = value)}
+        />
+        <p class="mt-2 text-[11px] leading-snug text-muted-foreground">
+          {#if nextVariant === 'sandbox'}
+            Sandbox: sign six to ten players from the full catalog with no salary cap. Perks spend
+            from a separate allowance.
+          {:else}
+            Regular: sign six to twelve players within the salary cap and War Chest.
+          {/if}
+        </p>
         <Button
           class="mt-4"
           tone="primary"
           loading={current.busy}
           onclick={() => startRun(current)}
         >
-          Start draft
+          Start {nextVariant === 'sandbox' ? 'Sandbox' : 'Regular'} draft
         </Button>
       </Panel>
     {/if}

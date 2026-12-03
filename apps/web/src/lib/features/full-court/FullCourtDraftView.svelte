@@ -10,12 +10,12 @@
     FULL_COURT_MAX_BOARD_REROLLS,
     FULL_COURT_MAX_PERKS,
     FULL_COURT_MAX_PERK_REROLLS,
-    FULL_COURT_MAX_ROSTER_SIZE,
     FULL_COURT_MIN_ROSTER_SIZE,
     FULL_COURT_PERK_REROLL_PRICE_DOLLARS,
     FULL_COURT_REPORT_PRICES_DOLLARS,
     POSITIONS,
     franchiseAbbreviation,
+    fullCourtRosterLimit,
   } from '@hoop-rush/data-contracts';
   import {
     fullCourtAbsenceTolerance,
@@ -94,7 +94,9 @@
     onRerollDraftOffer?: () => void;
   } = $props();
 
-  const ROSTER_TICKS = Array.from({ length: FULL_COURT_MAX_ROSTER_SIZE }, (_, slot) => slot);
+  const isSandbox = $derived(draft.variant === 'sandbox');
+  const maxRosterSize = $derived(fullCourtRosterLimit(draft.variant));
+  const ROSTER_TICKS = $derived(Array.from({ length: maxRosterSize }, (_, slot) => slot));
   const SORT_OPTIONS: readonly { value: FullCourtCatalogSort; label: string }[] = [
     { value: 'default', label: 'Pool' },
     { value: 'overall-desc', label: 'OVR' },
@@ -204,9 +206,10 @@
     return `${String(catalogPage.total)} ${filtered ? 'matching' : 'available'} ${noun}`;
   });
   const depthLabel = $derived.by(() => {
-    if (summary.rosterCount >= FULL_COURT_MAX_ROSTER_SIZE) {
-      return 'Twelve players. Lock the roster.';
+    if (summary.rosterCount >= maxRosterSize) {
+      return isSandbox ? 'Ten players. Lock the roster.' : 'Twelve players. Lock the roster.';
     }
+    if (isSandbox) return 'Open catalog. No salary cap or completion reserve.';
     const cost = summary.depthForecastDollars;
     if (cost === null) return 'No legal completion remains in the catalog.';
     if (summary.rosterCount < FULL_COURT_MIN_ROSTER_SIZE) {
@@ -220,8 +223,9 @@
       const open = FULL_COURT_MIN_ROSTER_SIZE - count;
       return `${String(open)} more ${open === 1 ? 'player' : 'players'} to reach the six-player minimum.`;
     }
-    if (count >= FULL_COURT_MAX_ROSTER_SIZE) {
-      return 'A full twelve-player roster absorbs seven simultaneous absences.';
+    if (count >= maxRosterSize) {
+      const tolerance = fullCourtAbsenceTolerance(maxRosterSize);
+      return `A full ${String(maxRosterSize)}-player roster absorbs ${String(tolerance)} simultaneous absences.`;
     }
     const tolerance = summary.absenceTolerance;
     return `Absorbs ${String(tolerance)} simultaneous ${tolerance === 1 ? 'absence' : 'absences'} before dropping below five.`;
@@ -404,7 +408,9 @@
         {/if}
       </h1>
       <p class="mt-1.5 max-w-2xl text-sm text-muted-foreground">
-        {#if roundOffer !== null}
+        {#if isSandbox}
+          Sign 6–10 players from the full catalog. No salary cap; perks use a separate allowance.
+        {:else if roundOffer !== null}
           Sign 6–12 players under the {formatMillions(draft.money.hardLimitDollars)} hard limit.
         {:else}
           Sign 6–12 up to the second apron.
@@ -416,13 +422,13 @@
       <div class="flex items-baseline justify-between gap-3">
         <span class="ui-label text-muted-foreground">Roster</span>
         <span class="font-mono text-sm font-bold tabular-nums"
-          >{summary.rosterCount} / {FULL_COURT_MAX_ROSTER_SIZE}</span
+          >{summary.rosterCount} / {maxRosterSize}</span
         >
       </div>
       <div
         class="mt-1.5 flex h-2.5 items-stretch gap-0.5"
         role="img"
-        aria-label={`${String(summary.rosterCount)} of ${String(FULL_COURT_MAX_ROSTER_SIZE)} roster places filled; six are needed to lock`}
+        aria-label={`${String(summary.rosterCount)} of ${String(maxRosterSize)} roster places filled; six are needed to lock`}
       >
         {#each ROSTER_TICKS as tick (tick)}
           <span
@@ -452,7 +458,9 @@
       >
         <div class="flex items-center justify-between gap-3 lg:block">
           <div>
-            <p class="ui-label text-muted-foreground">Player payroll</p>
+            <p class="ui-label text-muted-foreground">
+              {isSandbox ? 'Payroll · no cap' : 'Player payroll'}
+            </p>
             <p
               class="font-display mt-0.5 text-3xl font-extrabold tracking-tight tabular-nums {summary.status ===
               'illegal'
@@ -462,63 +470,76 @@
               {formatMillions(summary.payrollDollars)}
             </p>
           </div>
-          <span
-            class="inline-flex items-center rounded-full border px-2.5 py-1 font-mono text-[9px] font-bold tracking-[0.1em] uppercase lg:mt-1 {capStatusClass(
-              summary.status,
-            )}">{capStatusLabel(summary.status)}</span
-          >
+          {#if isSandbox}
+            <Badge tone="neutral">No salary cap</Badge>
+          {:else}
+            <span
+              class="inline-flex items-center rounded-full border px-2.5 py-1 font-mono text-[9px] font-bold tracking-[0.1em] uppercase lg:mt-1 {capStatusClass(
+                summary.status,
+              )}">{capStatusLabel(summary.status)}</span
+            >
+          {/if}
         </div>
 
         <div class="min-w-0">
-          <div class="relative h-2.5 w-full overflow-hidden rounded-full bg-surface-3">
-            <span class="absolute inset-y-0 left-0 bg-positive/70" style:width={`${capPct}%`}
-            ></span>
-            <span
-              class="absolute inset-y-0 bg-accent/70"
-              style:left={`${capPct}%`}
-              style:width={`${firstApronPct - capPct}%`}
-            ></span>
-            <span
-              class="absolute inset-y-0 bg-primary/70"
-              style:left={`${firstApronPct}%`}
-              style:width={`${100 - firstApronPct}%`}
-            ></span>
-            {#if payrollPct > 0}
-              <span
-                class="absolute inset-y-0 w-0.5 bg-foreground shadow-[0_0_8px_rgba(255,255,255,0.65)]"
-                style:left={`calc(${payrollPct}% - 1px)`}
+          {#if isSandbox}
+            <p class="text-[11px] leading-snug text-muted-foreground">
+              Pick freely from the full catalog. Salary is informational only; run perks draw from a
+              separate allowance.
+            </p>
+          {:else}
+            <div class="relative h-2.5 w-full overflow-hidden rounded-full bg-surface-3">
+              <span class="absolute inset-y-0 left-0 bg-positive/70" style:width={`${capPct}%`}
               ></span>
-            {/if}
-          </div>
-          <div
-            class="mt-1.5 flex font-mono text-[8px] tracking-[0.04em] text-muted-foreground uppercase sm:text-[9px]"
-          >
-            <span class="flex justify-between" style:width={`${capPct}%`}>
-              <span>$0</span><span>{formatMillions(draft.money.capLineDollars)}</span>
-            </span>
-            <span
-              class="invisible text-center sm:visible"
-              style:width={`${firstApronPct - capPct}%`}
+              <span
+                class="absolute inset-y-0 bg-accent/70"
+                style:left={`${capPct}%`}
+                style:width={`${firstApronPct - capPct}%`}
+              ></span>
+              <span
+                class="absolute inset-y-0 bg-primary/70"
+                style:left={`${firstApronPct}%`}
+                style:width={`${100 - firstApronPct}%`}
+              ></span>
+              {#if payrollPct > 0}
+                <span
+                  class="absolute inset-y-0 w-0.5 bg-foreground shadow-[0_0_8px_rgba(255,255,255,0.65)]"
+                  style:left={`calc(${payrollPct}% - 1px)`}
+                ></span>
+              {/if}
+            </div>
+            <div
+              class="mt-1.5 flex font-mono text-[8px] tracking-[0.04em] text-muted-foreground uppercase sm:text-[9px]"
             >
-              {formatMillions(draft.money.firstApronDollars)}
-            </span>
-            <span class="text-right" style:width={`${100 - firstApronPct}%`}>
-              {formatMillions(draft.money.hardLimitDollars)}
-            </span>
-          </div>
+              <span class="flex justify-between" style:width={`${capPct}%`}>
+                <span>$0</span><span>{formatMillions(draft.money.capLineDollars)}</span>
+              </span>
+              <span
+                class="invisible text-center sm:visible"
+                style:width={`${firstApronPct - capPct}%`}
+              >
+                {formatMillions(draft.money.firstApronDollars)}
+              </span>
+              <span class="text-right" style:width={`${100 - firstApronPct}%`}>
+                {formatMillions(draft.money.hardLimitDollars)}
+              </span>
+            </div>
+          {/if}
         </div>
 
         <StatGrid columns={3} mobile={3}>
           <StatTile
-            label="Room"
+            label={isSandbox ? 'Perk spend' : 'Room'}
             size="sm"
             surface="tile"
             valueClass="font-sans text-[11px] font-extrabold sm:text-xs"
             tone={summary.payrollRoomDollars < 0 ? 'negative' : 'default'}
-            value={formatMillions(summary.payrollRoomDollars)}
+            value={formatMillions(
+              isSandbox ? summary.perkSpendDollars : summary.payrollRoomDollars,
+            )}
           />
           <StatTile
-            label="Budget"
+            label={isSandbox ? 'Perk allowance' : 'Budget'}
             size="sm"
             surface="tile"
             valueClass="font-sans text-[11px] font-extrabold sm:text-xs"
@@ -540,7 +561,7 @@
       >
         <p class="text-[11px] font-bold">{depthLabel}</p>
         <p class="ui-micro">
-          {FULL_COURT_MIN_ROSTER_SIZE}–{FULL_COURT_MAX_ROSTER_SIZE} players
+          {FULL_COURT_MIN_ROSTER_SIZE}–{maxRosterSize} players
         </p>
       </div>
       <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -1001,11 +1022,12 @@
             <div class="border-b border-line-soft p-3">
               <SectionHeading level={2} size="sm" title="Roster">
                 {#snippet actions()}
-                  <span class="ui-micro">{summary.rosterCount} / {FULL_COURT_MAX_ROSTER_SIZE}</span>
+                  <span class="ui-micro">{summary.rosterCount} / {maxRosterSize}</span>
                 {/snippet}
               </SectionHeading>
               <p class="mt-1 text-[11px] leading-snug text-muted-foreground">
-                Six to twelve players. Lock the roster once you have six.
+                {isSandbox ? 'Six to ten players' : 'Six to twelve players'}. Lock the roster once
+                you have six.
               </p>
             </div>
 
@@ -1017,7 +1039,9 @@
                 <EmptyState
                   surface="none"
                   title="No players signed yet"
-                  message="Sign 6 to 12 players to start your rotation."
+                  message={isSandbox
+                    ? 'Sign 6 to 10 players to start your rotation.'
+                    : 'Sign 6 to 12 players to start your rotation.'}
                 />
               {:else}
                 <ul

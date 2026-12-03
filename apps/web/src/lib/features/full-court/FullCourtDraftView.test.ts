@@ -52,6 +52,24 @@ function renderView(state: FullCourtDraftState, index: FullCourtCatalogIndex): s
   }).body;
 }
 
+function sandboxSetup(): { index: FullCourtCatalogIndex; state: FullCourtDraftState } {
+  const catalog = buildCapRushTestCatalog();
+  const source = capRushTestCatalogSource(catalog);
+  const index = fullCourtDraftIndexOf(catalog, source);
+  const state = createFullCourtDraftState(
+    fullCourtCreateDraftCommandSchema.parse({
+      command: 'create-full-court-draft',
+      commandId: commandIdSchema.parse('cmd-sandbox-view'),
+      runId: idSchema.parse('run-sandbox-view'),
+      runSeed: seedSchema.parse('abc123def4567890'),
+      variant: 'sandbox',
+      catalog: source,
+    }),
+    index,
+  );
+  return { index, state };
+}
+
 function scoutingReportState(
   index: FullCourtCatalogIndex,
   state: FullCourtDraftState,
@@ -228,6 +246,43 @@ describe('FullCourtDraftView', () => {
     expect(body).toContain('Show playstyle');
     expect(body).toContain(`aria-label="Sign ${firstPlayer.displayName}"`);
     expect(body).not.toContain('Scouting was not purchased at run setup');
+  });
+
+  test('renders a Sandbox draft with an open catalog, ten places, and a perk allowance', () => {
+    const { index, state } = sandboxSetup();
+    const body = renderView(state, index);
+    expect(body).toContain('Full Court Sandbox');
+    expect(body).toContain('Sign 6–10 players from the full catalog');
+    expect(body).toContain('No salary cap');
+    expect(body).toContain('Perk allowance');
+    expect(body).toContain('Six to ten players');
+    expect(body).not.toContain('Payroll at legal finish');
+    expect(body).toContain('0 / 10');
+  });
+
+  test('locks a full ten-player Sandbox roster', () => {
+    const { index, state } = sandboxSetup();
+    const picks = index.catalog.candidates.slice(0, 10).map((player, pickOrdinal) => ({
+      pickOrdinal,
+      player,
+      salaryDollars: fullCourtSalaryDollarsOf(player),
+    }));
+    const body = renderView(
+      fullCourtDraftStateSchema.parse({
+        ...state,
+        picks,
+        spending: picks.map((pick, ordinal) => ({
+          entryId: `fcs-${String(ordinal + 101).padStart(32, '0')}`,
+          kind: 'salary',
+          dollars: pick.salaryDollars,
+          commandId: commandIdSchema.parse(`cmd-sandbox-pick-${String(ordinal)}`),
+          playerVersionId: pick.player.playerVersionId,
+        })),
+      }),
+      index,
+    );
+    expect(body).toContain('10 / 10');
+    expect(body).toContain('Ten players. Lock the roster.');
   });
 });
 

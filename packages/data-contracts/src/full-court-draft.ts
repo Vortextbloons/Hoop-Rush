@@ -16,10 +16,16 @@ export const FULL_COURT_POOL_TARGET_SIZE = 75;
 export const FULL_COURT_POOL_MAX_SIZE = 90;
 export const FULL_COURT_MIN_ROSTER_SIZE = 6;
 export const FULL_COURT_MAX_ROSTER_SIZE = 12;
+export const FULL_COURT_SANDBOX_MAX_ROSTER_SIZE = 10;
 export const FULL_COURT_MATCH_MINIMUM_PLAYERS = 5;
 
-export const fullCourtVariantSchema = z.literal('standard');
+export const fullCourtVariantSchema = z.enum(['standard', 'sandbox']);
 export type FullCourtVariant = z.infer<typeof fullCourtVariantSchema>;
+
+/** Sandbox rosters stop at ten; Standard keeps its legacy six-to-twelve limit. */
+export function fullCourtRosterLimit(variant: FullCourtVariant): number {
+  return variant === 'sandbox' ? FULL_COURT_SANDBOX_MAX_ROSTER_SIZE : FULL_COURT_MAX_ROSTER_SIZE;
+}
 
 export const fullCourtDigestSchema = z.string().regex(/^[0-9a-f]{32}$/);
 export const fullCourtSpendingIdSchema = z.string().regex(/^fcs-[0-9a-f]{32}$/);
@@ -66,6 +72,21 @@ export const FULL_COURT_DEFAULT_MONEY: FullCourtMoneyConfig = fullCourtMoneyConf
   hardLimitDollars: FULL_COURT_HARD_LIMIT_DOLLARS,
   // The War Chest must reach the second apron so a draft can build into it.
   startingWarChestDollars: FULL_COURT_HARD_LIMIT_DOLLARS,
+});
+
+/**
+ * Sandbox has no salary cap: its payroll thresholds sit far above any ten-player
+ * roster, so apron reductions never activate. The War Chest is only a perk
+ * allowance; salary entries still record the player's price but never charge it.
+ */
+export const FULL_COURT_SANDBOX_PERK_ALLOWANCE_DOLLARS = 30_000_000;
+const FULL_COURT_SANDBOX_SALARY_LIMIT_DOLLARS = 10_000_000_000;
+export const FULL_COURT_SANDBOX_MONEY: FullCourtMoneyConfig = fullCourtMoneyConfigSchema.parse({
+  moneyVersion: FULL_COURT_MONEY_VERSION,
+  capLineDollars: FULL_COURT_SANDBOX_SALARY_LIMIT_DOLLARS / 4,
+  firstApronDollars: FULL_COURT_SANDBOX_SALARY_LIMIT_DOLLARS / 2,
+  hardLimitDollars: FULL_COURT_SANDBOX_SALARY_LIMIT_DOLLARS,
+  startingWarChestDollars: FULL_COURT_SANDBOX_PERK_ALLOWANCE_DOLLARS,
 });
 
 /**
@@ -478,6 +499,14 @@ export const fullCourtDraftStateSchema = z
       });
     }
 
+    const rosterLimit = fullCourtRosterLimit(state.variant);
+    if (state.picks.length > rosterLimit) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `a ${state.variant} roster holds at most ${String(rosterLimit)} players`,
+      });
+    }
+
     const payroll = state.picks.reduce((total, pick) => total + pick.salaryDollars, 0);
     if (payroll > state.money.hardLimitDollars) {
       ctx.addIssue({
@@ -487,10 +516,17 @@ export const fullCourtDraftStateSchema = z
     }
 
     const spent = state.spending.reduce((total, entry) => total + entry.dollars, 0);
-    if (spent > state.money.startingWarChestDollars) {
+    // Sandbox salaries are informational only; its chest is a perk allowance.
+    const charged =
+      state.variant === 'sandbox'
+        ? state.spending
+            .filter((entry) => entry.kind === 'scouting')
+            .reduce((total, entry) => total + entry.dollars, 0)
+        : spent;
+    if (charged > state.money.startingWarChestDollars) {
       ctx.addIssue({
         code: 'custom',
-        message: `spending $${String(spent)} exceeds the War Chest`,
+        message: `spending $${String(charged)} exceeds the War Chest`,
       });
     }
 

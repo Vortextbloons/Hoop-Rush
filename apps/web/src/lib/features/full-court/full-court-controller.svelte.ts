@@ -42,6 +42,7 @@ import {
   type FullCourtSeasonCheckpoint,
   type FullCourtSeasonScore,
   type FullCourtTactics,
+  type FullCourtVariant,
   type Seed,
 } from '@hoop-rush/data-contracts';
 import {
@@ -262,7 +263,10 @@ export class FullCourtController {
 
   #practiceRunCount = 0;
 
-  startDraft(variant: 'standard' = 'standard', runSeed: Seed = seasonRootSeed()): Promise<void> {
+  startDraft(
+    variant: FullCourtVariant = 'standard',
+    runSeed: Seed = seasonRootSeed(),
+  ): Promise<void> {
     return this.#act(async () => {
       if (this.#assets === null) return;
       const runId = idSchema.parse(newRequestId('full-court'));

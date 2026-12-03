@@ -4,13 +4,14 @@ import type {
   FullCourtDraftState,
   FullCourtMoneyConfig,
   FullCourtSpendingEntry,
+  FullCourtVariant,
   PlayerId,
   SimulationRatings,
 } from '@hoop-rush/data-contracts';
 import {
   FULL_COURT_MATCH_MINIMUM_PLAYERS,
-  FULL_COURT_MAX_ROSTER_SIZE,
   FULL_COURT_MIN_ROSTER_SIZE,
+  fullCourtRosterLimit,
 } from '@hoop-rush/data-contracts';
 import { capRushEffectiveRatings } from '../cap-rush/salary.ts';
 import type { FullCourtCatalogIndex } from './draft-catalog.ts';
@@ -24,10 +25,21 @@ export function fullCourtSpentDollars(spending: readonly FullCourtSpendingEntry[
   return spending.reduce((total, entry) => total + entry.dollars, 0);
 }
 
+/** Money charged to the perk allowance: run reports plus paid perk rerolls. */
+export function fullCourtPerkSpendDollars(spending: readonly FullCourtSpendingEntry[]): number {
+  return spending
+    .filter((entry) => entry.kind === 'scouting')
+    .reduce((total, entry) => total + entry.dollars, 0);
+}
+
 export function fullCourtWarChestDollars(state: {
   readonly money: FullCourtMoneyConfig;
   readonly spending: readonly FullCourtSpendingEntry[];
+  readonly variant?: FullCourtVariant;
 }): number {
+  if (state.variant === 'sandbox') {
+    return state.money.startingWarChestDollars - fullCourtPerkSpendDollars(state.spending);
+  }
   return state.money.startingWarChestDollars - fullCourtSpentDollars(state.spending);
 }
 
@@ -92,7 +104,9 @@ export function fullCourtAssessPick(input: {
   readonly salaryDollars: number;
 }): FullCourtPickAssessment {
   const payrollAfterPick = fullCourtPayrollDollars(input.state.picks) + input.salaryDollars;
-  const warChestAfterPick = fullCourtWarChestDollars(input.state) - input.salaryDollars;
+  const warChestAfterPick =
+    fullCourtWarChestDollars(input.state) -
+    (input.state.variant === 'sandbox' ? 0 : input.salaryDollars);
   const rejected = (
     reason: FullCourtPickRejectionReason,
     minimumCompletionDollars: number | null,
@@ -107,11 +121,23 @@ export function fullCourtAssessPick(input: {
   });
 
   if (input.state.stage !== 'drafting') return rejected('phase-mismatch', null, null);
-  if (input.state.picks.length >= FULL_COURT_MAX_ROSTER_SIZE) {
+  if (input.state.picks.length >= fullCourtRosterLimit(input.state.variant)) {
     return rejected('roster-full', null, null);
   }
   const excluded = new Set(input.state.picks.map((pick) => pick.player.playerId));
   if (excluded.has(input.playerId)) return rejected('duplicate-player', null, null);
+  if (input.state.variant === 'sandbox') {
+    // Unrestricted roster picks: salary is recorded for display only, and no
+    // reserve is held for a cheapest legal completion.
+    return {
+      legal: true,
+      reason: null,
+      payrollAfterPick,
+      warChestAfterPick,
+      minimumCompletionDollars: null,
+      projectedPayroll: null,
+    };
+  }
   if (payrollAfterPick > input.state.money.hardLimitDollars) {
     return rejected('hard-limit', null, null);
   }
@@ -193,6 +219,14 @@ export function fullCourtAssessPurchase(input: {
     payrollDollars,
     payrollStatus: fullCourtPayrollStatus(payrollDollars, input.state.money),
   };
+  if (input.state.variant === 'sandbox') {
+    return {
+      ...base,
+      minimumCompletionDollars: null,
+      legal: warChestAfterPurchase >= 0,
+      reason: warChestAfterPurchase < 0 ? 'cash' : null,
+    };
+  }
   if (warChestAfterPurchase < 0) {
     return { ...base, minimumCompletionDollars: null, legal: false, reason: 'cash' };
   }
@@ -232,8 +266,14 @@ export function fullCourtDepthForecast(input: {
   readonly state: FullCourtDraftState;
 }): FullCourtDepthForecast {
   const rosterSize = input.state.picks.length;
-  if (input.state.stage === 'complete' || rosterSize >= FULL_COURT_MAX_ROSTER_SIZE) {
+  if (input.state.stage === 'complete' || rosterSize >= fullCourtRosterLimit(input.state.variant)) {
     return { costDollars: null, missingPlayers: 0 };
+  }
+  if (input.state.variant === 'sandbox') {
+    return {
+      costDollars: null,
+      missingPlayers: Math.max(0, FULL_COURT_MIN_ROSTER_SIZE - rosterSize),
+    };
   }
   const excluded = new Set(input.state.picks.map((pick) => pick.player.playerId));
   const places = Math.max(1, FULL_COURT_MIN_ROSTER_SIZE - rosterSize);

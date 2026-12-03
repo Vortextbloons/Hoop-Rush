@@ -2,15 +2,24 @@ import { describe, expect, it } from 'bun:test';
 import type { FullCourtDraftState } from '@hoop-rush/data-contracts';
 import {
   FULL_COURT_DEFAULT_MONEY,
+  FULL_COURT_SANDBOX_MAX_ROSTER_SIZE,
+  FULL_COURT_SANDBOX_MONEY,
+  FULL_COURT_SANDBOX_PERK_ALLOWANCE_DOLLARS,
   POSITIONS,
   commandIdSchema,
+  fullCourtDraftStateSchema,
   fullCourtMoneyConfigSchema,
+  playerVersionId,
+  seasonDraftCatalogSchema,
 } from '@hoop-rush/data-contracts';
+import { buildCapRushTestCatalog, capRushTestCatalogSource } from '@hoop-rush/test-fixtures';
 import { applyFullCourtCommand, createFullCourtDraftState } from './draft-commands.ts';
 import {
+  fullCourtAssessPurchase,
   fullCourtAssessPick,
   fullCourtDepthForecast,
   fullCourtPayrollDollars,
+  fullCourtWarChestDollars,
 } from './draft-economy.ts';
 import {
   fullCourtDraftIndexOf,
@@ -596,5 +605,194 @@ describe('full court seeded finite draft pool', () => {
     expect(poolForecast.costDollars).not.toBeNull();
     expect(openForecast.costDollars).not.toBeNull();
     expect(poolForecast.costDollars ?? 0).toBeGreaterThan(openForecast.costDollars ?? 0);
+  });
+});
+
+describe('full court sandbox draft', () => {
+  function sandboxSetup(): FullCourtTestSetup {
+    const setup = fullCourtTestSetup();
+    return {
+      ...setup,
+      createCommand: { ...setup.createCommand, variant: 'sandbox' as const },
+      state: createFullCourtDraftState({ ...setup.createCommand, variant: 'sandbox' }, setup.index),
+    };
+  }
+
+  function pickVersion(
+    index: FullCourtTestSetup['index'],
+    state: FullCourtDraftState,
+    versionId: string,
+  ) {
+    return applyFullCourtCommand(
+      state,
+      {
+        command: 'pick-full-court-player',
+        commandId: commandId(`cmd-sandbox-pick-${String(state.revision)}`, state.revision),
+        runId: state.runId,
+        expectedRevision: state.revision,
+        playerVersionId: versionId,
+      },
+      { index },
+    );
+  }
+
+  function finishDraft(index: FullCourtTestSetup['index'], state: FullCourtDraftState) {
+    return applyFullCourtCommand(
+      state,
+      {
+        command: 'finish-full-court-draft',
+        commandId: commandId(`cmd-sandbox-finish-${String(state.revision)}`, state.revision),
+        runId: state.runId,
+        expectedRevision: state.revision,
+      },
+      { index },
+    );
+  }
+
+  it('opens the full catalog with no salary cap and the same seeded perk offer', () => {
+    const standard = fullCourtTestSetup();
+    const sandbox = sandboxSetup();
+    expect(sandbox.state.variant).toBe('sandbox');
+    expect(sandbox.state.money).toEqual(FULL_COURT_SANDBOX_MONEY);
+    expect(sandbox.state.pool).toBeUndefined();
+    expect(sandbox.state.offer).toBeUndefined();
+    expect(sandbox.state.perkOffers).toEqual(standard.state.perkOffers);
+    expect(fullCourtEligibleCandidates(sandbox.index, sandbox.state)).toHaveLength(
+      sandbox.index.catalog.candidates.length,
+    );
+    expect(fullCourtWarChestDollars(sandbox.state)).toBe(FULL_COURT_SANDBOX_PERK_ALLOWANCE_DOLLARS);
+  });
+
+  it('finishes at six and accepts ten unrestricted picks but not an eleventh', () => {
+    const setup = sandboxSetup();
+    const candidates = setup.index.catalog.candidates;
+    if (candidates.length <= FULL_COURT_SANDBOX_MAX_ROSTER_SIZE) {
+      throw new Error('Sandbox roster test needs eleven catalog players');
+    }
+    let state = setup.state;
+    for (const player of candidates.slice(0, 6)) {
+      state = pickVersion(setup.index, state, player.playerVersionId).state;
+    }
+    const six = finishDraft(setup.index, state);
+    expect(six.result.status).toBe('accepted');
+    expect(six.state.stage).toBe('complete');
+    expect(fullCourtDraftStateSchema.safeParse(six.state).success).toBe(true);
+
+    let ten = setup.state;
+    for (const player of candidates.slice(0, FULL_COURT_SANDBOX_MAX_ROSTER_SIZE)) {
+      ten = pickVersion(setup.index, ten, player.playerVersionId).state;
+    }
+    expect(ten.picks).toHaveLength(FULL_COURT_SANDBOX_MAX_ROSTER_SIZE);
+    expect(fullCourtDraftStateSchema.safeParse(ten).success).toBe(true);
+    expect(fullCourtPayrollDollars(ten.picks)).toBeGreaterThan(
+      FULL_COURT_DEFAULT_MONEY.hardLimitDollars,
+    );
+    const extra = pickVersion(
+      setup.index,
+      ten,
+      candidates[FULL_COURT_SANDBOX_MAX_ROSTER_SIZE]?.playerVersionId ?? '',
+    );
+    expect(extra.result.status).toBe('rejected');
+    expect(extra.result.rejection?.code).toBe('roster-full');
+
+    const eleventhId = candidates[FULL_COURT_SANDBOX_MAX_ROSTER_SIZE]?.playerVersionId ?? '';
+    const eleventhPlayer = fullCourtPlayerOf(setup.index, eleventhId);
+    if (eleventhPlayer === null) throw new Error('Expected an eleventh catalog player');
+    const salaryDollars = fullCourtSalaryDollarsOf(eleventhPlayer);
+    const invalid = fullCourtDraftStateSchema.safeParse({
+      ...ten,
+      picks: [
+        ...ten.picks,
+        { pickOrdinal: FULL_COURT_SANDBOX_MAX_ROSTER_SIZE, player: eleventhPlayer, salaryDollars },
+      ],
+      spending: [
+        ...ten.spending,
+        {
+          entryId: `fcs-${'b'.repeat(32)}`,
+          kind: 'salary',
+          dollars: salaryDollars,
+          commandId: commandId('cmd-eleventh', 11),
+          playerVersionId: eleventhId,
+        },
+      ],
+    });
+    expect(invalid.success).toBe(false);
+  });
+
+  it('allows only one version of a person even in the open catalog', () => {
+    const base = buildCapRushTestCatalog();
+    const source = capRushTestCatalogSource(base);
+    const first = base.candidates[0];
+    if (first === undefined) throw new Error('Expected a catalog candidate');
+    const alternateVersionId = playerVersionId(first.playerId, 'celtics', '1990s', '1995-96');
+    const catalog = seasonDraftCatalogSchema.parse({
+      ...base,
+      candidates: [
+        ...base.candidates,
+        {
+          ...first,
+          playerVersionId: alternateVersionId,
+          displayName: `${first.displayName} alternate`,
+        },
+      ],
+    });
+    const index = fullCourtDraftIndexOf(catalog, source);
+    const alternate = fullCourtPlayerOf(index, alternateVersionId);
+    if (alternate === null) throw new Error('Expected the alternate player version');
+    const setup = fullCourtTestSetup();
+    let state = createFullCourtDraftState({ ...setup.createCommand, variant: 'sandbox' }, index);
+    state = pickVersion(index, state, first.playerVersionId).state;
+    const second = pickVersion(index, state, alternateVersionId);
+    expect(second.result.status).toBe('rejected');
+    expect(second.result.rejection?.code).toBe('duplicate-player');
+    const preview = fullCourtAssessPick({
+      index,
+      state,
+      playerId: alternate.playerId,
+      salaryDollars: fullCourtSalaryDollarsOf(alternate),
+    });
+    expect(preview.legal).toBe(false);
+    expect(preview.reason).toBe('duplicate-player');
+  });
+
+  it('charges perks to a separate allowance instead of payroll', () => {
+    const setup = sandboxSetup();
+    let state = setup.state;
+    for (const player of setup.index.catalog.candidates.slice(0, 10)) {
+      state = pickVersion(setup.index, state, player.playerVersionId).state;
+    }
+    expect(fullCourtPayrollDollars(state.picks)).toBeGreaterThan(0);
+    expect(fullCourtWarChestDollars(state)).toBe(FULL_COURT_SANDBOX_PERK_ALLOWANCE_DOLLARS);
+
+    const offered = state.perkOffers ?? [];
+    for (const kind of offered.slice(0, 2)) {
+      const outcome = applyFullCourtCommand(
+        state,
+        {
+          command: 'purchase-full-court-report',
+          commandId: commandId(`cmd-perk-${String(state.revision)}`, state.revision),
+          runId: state.runId,
+          expectedRevision: state.revision,
+          target: { kind },
+        },
+        { index: setup.index },
+      );
+      expect(outcome.result.status).toBe('accepted');
+      state = outcome.state;
+    }
+    const perkSpend = state.spending
+      .filter((entry) => entry.kind === 'scouting')
+      .reduce((total, entry) => total + entry.dollars, 0);
+    expect(perkSpend).toBeGreaterThan(0);
+    expect(fullCourtWarChestDollars(state)).toBe(
+      FULL_COURT_SANDBOX_PERK_ALLOWANCE_DOLLARS - perkSpend,
+    );
+    const overAllowance = fullCourtAssessPurchase({
+      index: setup.index,
+      state,
+      priceDollars: fullCourtWarChestDollars(state) + 1,
+    });
+    expect(overAllowance.legal).toBe(false);
+    expect(overAllowance.reason).toBe('cash');
   });
 });

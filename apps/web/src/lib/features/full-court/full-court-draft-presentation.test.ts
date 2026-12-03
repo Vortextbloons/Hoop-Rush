@@ -4,6 +4,8 @@ import {
   FULL_COURT_DEFAULT_MONEY,
   FULL_COURT_MAX_ROSTER_SIZE,
   FULL_COURT_MIN_ROSTER_SIZE,
+  FULL_COURT_SANDBOX_MAX_ROSTER_SIZE,
+  FULL_COURT_SANDBOX_PERK_ALLOWANCE_DOLLARS,
   commandIdSchema,
   fullCourtCreateDraftCommandSchema,
   fullCourtDraftStateSchema,
@@ -11,6 +13,7 @@ import {
   seedSchema,
 } from '@hoop-rush/data-contracts';
 import {
+  applyFullCourtCommand,
   createFullCourtDraftState,
   fullCourtDraftIndexOf,
   fullCourtEligibleCandidates,
@@ -27,6 +30,7 @@ import {
   fullCourtPickReasonLabel,
   fullCourtProfileReferences,
   fullCourtSigningImpact,
+  fullCourtVariantLabel,
 } from './full-court-draft-presentation.ts';
 
 interface Setup {
@@ -45,6 +49,24 @@ function setup(): Setup {
       runId: idSchema.parse('run-full-court'),
       runSeed: seedSchema.parse('abc123def4567890'),
       variant: 'standard',
+      catalog: source,
+    }),
+    index,
+  );
+  return { index, state };
+}
+
+function sandboxSetup(): Setup {
+  const catalog = buildCapRushTestCatalog();
+  const source = capRushTestCatalogSource(catalog);
+  const index = fullCourtDraftIndexOf(catalog, source);
+  const state = createFullCourtDraftState(
+    fullCourtCreateDraftCommandSchema.parse({
+      command: 'create-full-court-draft',
+      commandId: commandIdSchema.parse('cmd-sandbox-setup'),
+      runId: idSchema.parse('run-full-court-sandbox'),
+      runSeed: seedSchema.parse('abc123def4567890'),
+      variant: 'sandbox',
       catalog: source,
     }),
     index,
@@ -282,5 +304,73 @@ describe('full court draft presentation', () => {
     });
     expect(signable.rows.length).toBeGreaterThan(0);
     expect(signable.rows.every((row) => row.assessment.legal && !row.onRoster)).toBe(true);
+  });
+});
+
+describe('full court sandbox presentation', () => {
+  it('labels Sandbox and caps the roster at ten while finishing at six', () => {
+    const setupValue = sandboxSetup();
+    expect(fullCourtVariantLabel(setupValue.state)).toBe('Full Court Sandbox');
+    const empty = fullCourtDraftSummary(setupValue.state, setupValue.index);
+    expect(empty.maximumRosterSize).toBe(FULL_COURT_SANDBOX_MAX_ROSTER_SIZE);
+    expect(empty.canPick).toBe(true);
+    expect(empty.canFinish).toBe(false);
+    expect(empty.warChestDollars).toBe(FULL_COURT_SANDBOX_PERK_ALLOWANCE_DOLLARS);
+
+    const six = stateWithPicks(setupValue, FULL_COURT_MIN_ROSTER_SIZE);
+    expect(fullCourtDraftSummary(six, setupValue.index).canFinish).toBe(true);
+
+    const ten = stateWithPicks(setupValue, FULL_COURT_SANDBOX_MAX_ROSTER_SIZE);
+    const summary = fullCourtDraftSummary(ten, setupValue.index);
+    expect(summary.rosterCount).toBe(10);
+    expect(summary.canPick).toBe(false);
+    expect(summary.depthForecastDollars).toBeNull();
+    expect(summary.absenceTolerance).toBe(5);
+  });
+
+  it('keeps the open catalog searchable and filterable', () => {
+    const { index, state } = sandboxSetup();
+    const all = fullCourtCatalogPage(index, state, { limit: index.catalog.candidates.length });
+    expect(all.total).toBe(index.catalog.candidates.length);
+    const target = index.catalog.candidates.find((player) => player.positions.includes('PG'));
+    if (target === undefined) throw new Error('Expected a point guard in the test catalog');
+    const filtered = fullCourtCatalogPage(index, state, {
+      search: target.displayName,
+      position: 'PG',
+      limit: index.catalog.candidates.length,
+    });
+    expect(filtered.rows.some((row) => row.player.playerVersionId === target.playerVersionId)).toBe(
+      true,
+    );
+    expect(filtered.rows.every((row) => row.player.positions.includes('PG'))).toBe(true);
+  });
+
+  it('charges perks to the allowance, not payroll, and states it at lock', () => {
+    const setupValue = sandboxSetup();
+    const picked = stateWithPicks(setupValue, FULL_COURT_SANDBOX_MAX_ROSTER_SIZE);
+    const summaryBefore = fullCourtDraftSummary(picked, setupValue.index);
+    expect(summaryBefore.warChestDollars).toBe(FULL_COURT_SANDBOX_PERK_ALLOWANCE_DOLLARS);
+    expect(fullCourtLockCopy(picked, summaryBefore).detail).toContain('perk allowance left');
+
+    const kind = picked.perkOffers?.[0];
+    if (kind === undefined) throw new Error('Expected a seeded perk offer');
+    const after = applyFullCourtCommand(
+      picked,
+      {
+        command: 'purchase-full-court-report',
+        commandId: commandIdSchema.parse('cmd-sandbox-perk'),
+        runId: picked.runId,
+        expectedRevision: picked.revision,
+        target: { kind },
+      },
+      { index: setupValue.index },
+    ).state;
+    const summaryAfter = fullCourtDraftSummary(after, setupValue.index);
+    expect(summaryAfter.payrollDollars).toBe(summaryBefore.payrollDollars);
+    expect(summaryAfter.perkSpendDollars).toBeGreaterThan(0);
+    expect(summaryAfter.warChestDollars).toBe(
+      FULL_COURT_SANDBOX_PERK_ALLOWANCE_DOLLARS - summaryAfter.perkSpendDollars,
+    );
+    expect(summaryAfter.spentDollars).toBe(summaryAfter.perkSpendDollars);
   });
 });
