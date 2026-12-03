@@ -518,6 +518,7 @@ export {
   buildFullCourtImpact,
   FULL_COURT_IMPACT_MIN_POSSESSIONS,
   FULL_COURT_IMPACT_RIDGE_LAMBDA,
+  FULL_COURT_IMPACT_WEIGHTS,
   type FullCourtImpactFactor,
   type FullCourtImpactInput,
   type FullCourtImpactRow,

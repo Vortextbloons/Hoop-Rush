@@ -58,6 +58,8 @@ interface SizeReport {
   readonly p95SlotMs: number;
   readonly maxSlotMs: number;
   readonly medianTotalMs: number;
+  readonly averageInjuries: number;
+  readonly averageGamesMissed: number;
   readonly seasonDigest: string;
 }
 
@@ -169,6 +171,8 @@ function runSeason(lock: FullCourtSeasonLock): {
   const slotMs: number[] = [];
   const scores: string[] = [];
   let forfeits = 0;
+  let injuries = 0;
+  let gamesMissed = 0;
   const started = performance.now();
   for (let slot = 1; slot <= 82; slot += 1) {
     const slotStart = performance.now();
@@ -180,6 +184,12 @@ function runSeason(lock: FullCourtSeasonLock): {
     }
     slotMs.push(performance.now() - slotStart);
     if (outcome.userGame.kind === 'forfeit') forfeits += 1;
+    if (outcome.userGame.kind === 'played') {
+      for (const injury of outcome.userGame.injuries) {
+        injuries += 1;
+        gamesMissed += injury.gamesMissed;
+      }
+    }
     for (const score of outcome.scores) {
       scores.push(
         `${score.gameId}:${score.outcome.kind}:${
@@ -191,7 +201,10 @@ function runSeason(lock: FullCourtSeasonLock): {
     }
     checkpoint = outcome.checkpoint;
   }
-  return { sample: { totalMs: performance.now() - started, slotMs, forfeits }, scores };
+  return {
+    sample: { totalMs: performance.now() - started, slotMs, forfeits, injuries, gamesMissed },
+    scores,
+  };
 }
 
 function percentile(values: readonly number[], fraction: number): number {
@@ -232,6 +245,10 @@ function benchmark(assets: Assets, players: number, samples: number): SizeReport
     p95SlotMs: round(percentile(slotMs, 0.95)),
     maxSlotMs: round(Math.max(...slotMs)),
     medianTotalMs: round(median(measured.map((sample) => sample.totalMs))),
+    averageInjuries:
+      measured.reduce((total, sample) => total + sample.injuries, 0) / measured.length,
+    averageGamesMissed:
+      measured.reduce((total, sample) => total + sample.gamesMissed, 0) / measured.length,
     seasonDigest,
   };
 }

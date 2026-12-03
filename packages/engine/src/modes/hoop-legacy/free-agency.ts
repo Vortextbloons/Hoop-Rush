@@ -13,6 +13,7 @@ import {
 } from '@hoop-rush/data-contracts';
 import { clamp, compareStrings } from '../../domain/math.ts';
 import { createRng, shuffle } from '../../sim/rng.ts';
+import { hoopLegacyFreeAgentMarketCarriesCapBreakerPerk } from './cap-breaker.ts';
 import { hoopLegacyPlayerOverall } from './roster-moves.ts';
 
 export const HOOP_LEGACY_FREE_AGENCY_OFFER_LIMIT = 5;
@@ -140,6 +141,11 @@ export function createHoopLegacyFreeAgentOffers(
       rng,
     ).map((franchiseId, index) => [franchiseId, index]),
   );
+  const carriesCapBreakerPerk = hoopLegacyFreeAgentMarketCarriesCapBreakerPerk({
+    seed: input.seed,
+    seasonKey: input.seasonKey,
+    playerId: input.player.player.playerId,
+  });
   return eligible
     .map((team) => ({ team, fit: teamFit(team, input.player) }))
     .sort((left, right) => {
@@ -150,7 +156,7 @@ export function createHoopLegacyFreeAgentOffers(
       return compareStrings(left.team.franchiseId, right.team.franchiseId);
     })
     .slice(0, limit)
-    .map(({ team, fit }) => ({
+    .map(({ team, fit }, index) => ({
       offerId: offerIdOf({
         seed: input.seed,
         seasonKey: input.seasonKey,
@@ -161,5 +167,6 @@ export function createHoopLegacyFreeAgentOffers(
       yearsRemaining: yearsFor(input.player),
       annualSalary: salaryFor(hoopLegacyPlayerOverall(input.player.player), fit),
       role: roleFor({ roster: team.roster, player: input.player }),
+      ...(carriesCapBreakerPerk && index === 0 ? { perk: 'cap-breaker' as const } : {}),
     }));
 }

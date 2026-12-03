@@ -1,7 +1,9 @@
 import {
   HOOP_LEGACY_SAVE_SCHEMA_VERSION,
   HOOP_LEGACY_SEASON_FIXTURE_COUNT,
+  hoopLegacyCapBreakerSpendCommitInputSchema,
   hoopLegacyCommitDigest,
+  hoopLegacyEarnedCapBreakerCommitInputSchema,
   hoopLegacyFixtureCommitInputSchema,
   hoopLegacyFixtureCommitReceiptSchema,
   hoopLegacyFreeAgentSigningCommitInputSchema,
@@ -26,9 +28,14 @@ import {
   isHoopLegacyEarlierSaveSchemaVersion,
   playerIdSchema,
   seasonKeySchema,
+  type HoopLegacyCapBreakerSpendCommitInput,
+  type HoopLegacyCapBreakerSpendReceipt,
   type HoopLegacyCareerCommandReceipt,
+  type HoopLegacyDevelopmentCaps,
   type HoopLegacyDevelopmentRecap,
   type HoopLegacyDraftFacts,
+  type HoopLegacyEarnedCapBreakerCommitInput,
+  type HoopLegacyEarnedCapBreakerReceipt,
   type HoopLegacyFixtureCommitInput,
   type HoopLegacyFixtureCommitReceipt,
   type HoopLegacyFreeAgentSigningCommitInput,
@@ -58,7 +65,9 @@ import {
   type HoopLegacyUndraftedSigningReceipt,
   type HoopLegacyUniverse,
   type Id,
+  type SimulationPlayer,
 } from '@hoop-rush/data-contracts';
+import { spendHoopLegacyCapBreaker } from '@hoop-rush/engine';
 import type { HoopRushDatabase } from './dexie.ts';
 import {
   classifyAdvance,
@@ -76,7 +85,9 @@ import {
 } from './support.ts';
 import {
   hoopLegacyCommandRowSchema,
+  hoopLegacyCapBreakerSpendCommandRowSchema,
   hoopLegacyDraftRecordSchema,
+  hoopLegacyEarnedCapBreakerCommandRowSchema,
   hoopLegacyGameFactRecordSchema,
   hoopLegacyOffseasonCommandRowSchema,
   hoopLegacyPlayoffGameRecordSchema,
@@ -143,13 +154,17 @@ export interface HoopLegacyCareerCommandLookup {
     | 'undrafted-signing'
     | 'free-agent-signing'
     | 'rotation-audition'
-    | 'position-assignment';
+    | 'position-assignment'
+    | 'earned-cap-breaker'
+    | 'cap-breaker-spend';
   readonly command:
     | HoopLegacyStartCareerCommitInput['command']
     | HoopLegacyUndraftedSigningCommitInput['command']
     | HoopLegacyFreeAgentSigningCommitInput['command']
     | HoopLegacyRotationAuditionCommitInput['command']
-    | HoopLegacyPositionAssignmentCommitInput['command'];
+    | HoopLegacyPositionAssignmentCommitInput['command']
+    | HoopLegacyEarnedCapBreakerCommitInput['command']
+    | HoopLegacyCapBreakerSpendCommitInput['command'];
   readonly receipt: HoopLegacyCareerCommandReceipt;
 }
 
@@ -160,6 +175,14 @@ export type HoopLegacyRotationAuditionCommitResult =
 export type HoopLegacyPositionAssignmentCommitResult =
   | { readonly status: 'committed'; readonly receipt: HoopLegacyPositionAssignmentReceipt }
   | { readonly status: 'replayed'; readonly receipt: HoopLegacyPositionAssignmentReceipt };
+
+export type HoopLegacyEarnedCapBreakerCommitResult =
+  | { readonly status: 'committed'; readonly receipt: HoopLegacyEarnedCapBreakerReceipt }
+  | { readonly status: 'replayed'; readonly receipt: HoopLegacyEarnedCapBreakerReceipt };
+
+export type HoopLegacyCapBreakerSpendCommitResult =
+  | { readonly status: 'committed'; readonly receipt: HoopLegacyCapBreakerSpendReceipt }
+  | { readonly status: 'replayed'; readonly receipt: HoopLegacyCapBreakerSpendReceipt };
 
 export interface HoopLegacyFixtureCommandLookup {
   readonly command: HoopLegacyFixtureCommitInput;
@@ -240,6 +263,74 @@ function assertOnlyMutableFieldsChanged(
   if (!canonicalEquals(expected, next)) {
     throw new SaveConflictError('Hoop Legacy command attempted to change pinned universe facts');
   }
+}
+
+function cappedPlayerOf(
+  universe: HoopLegacyUniverse,
+  playerId: string,
+): {
+  readonly player: SimulationPlayer | null;
+  readonly developmentCaps?: HoopLegacyDevelopmentCaps;
+} {
+  const league = universe.league ?? null;
+  if (league === null) return { player: null };
+  if (league.version === 1) {
+    const addition = league.additions.find((candidate) => candidate.player.playerId === playerId);
+    if (addition === undefined) return { player: null };
+    return {
+      player: addition.player,
+      ...(addition.developmentCaps === undefined
+        ? {}
+        : { developmentCaps: addition.developmentCaps }),
+    };
+  }
+  const state =
+    league.teams
+      .flatMap((team) => team.roster)
+      .find((candidate) => candidate.player.playerId === playerId) ??
+    league.freeAgents.find((candidate) => candidate.player.playerId === playerId);
+  if (state === undefined) return { player: null };
+  return {
+    player: state.player,
+    ...(state.developmentCaps === undefined ? {} : { developmentCaps: state.developmentCaps }),
+  };
+}
+
+function withControlledDevelopmentCaps(
+  universe: HoopLegacyUniverse,
+  playerId: string,
+  developmentCaps: HoopLegacyDevelopmentCaps,
+): HoopLegacyUniverse {
+  const league = universe.league ?? null;
+  if (league === null) {
+    throw new SaveConflictError('Hoop Legacy cap breaker needs a live league');
+  }
+  if (league.version === 1) {
+    return {
+      ...universe,
+      league: {
+        ...league,
+        additions: league.additions.map((addition) =>
+          addition.player.playerId === playerId ? { ...addition, developmentCaps } : addition,
+        ),
+      },
+    };
+  }
+  return {
+    ...universe,
+    league: {
+      ...league,
+      teams: league.teams.map((team) => ({
+        ...team,
+        roster: team.roster.map((state) =>
+          state.player.playerId === playerId ? { ...state, developmentCaps } : state,
+        ),
+      })),
+      freeAgents: league.freeAgents.map((state) =>
+        state.player.playerId === playerId ? { ...state, developmentCaps } : state,
+      ),
+    },
+  };
 }
 
 function assertDraftTransition(
@@ -877,7 +968,9 @@ export class DexieHoopLegacyUniverseRepository {
         row.kind !== 'undrafted-signing' &&
         row.kind !== 'free-agent-signing' &&
         row.kind !== 'rotation-audition' &&
-        row.kind !== 'position-assignment')
+        row.kind !== 'position-assignment' &&
+        row.kind !== 'earned-cap-breaker' &&
+        row.kind !== 'cap-breaker-spend')
     ) {
       return null;
     }
@@ -1167,6 +1260,28 @@ export class DexieHoopLegacyUniverseRepository {
         if (career === null) {
           throw corruptSave('free-agent signing is missing its career state');
         }
+        const currentGrants = currentCareer.capBreakerGrants ?? [];
+        const nextGrants = career.capBreakerGrants ?? [];
+        const contractGrant = nextGrants.find(
+          (grant) =>
+            grant.source.kind === 'contract' && grant.source.offerId === command.offer.offerId,
+        );
+        if (command.offer.perk === 'cap-breaker') {
+          if (
+            contractGrant === undefined ||
+            contractGrant.spent !== null ||
+            currentGrants.some((grant) => grant.grantId === contractGrant.grantId) ||
+            !canonicalEquals([...currentGrants, contractGrant], nextGrants)
+          ) {
+            throw new SaveConflictError(
+              'Hoop Legacy free-agent signing must grant exactly one unspent cap breaker',
+            );
+          }
+        } else if (!canonicalEquals(currentGrants, nextGrants)) {
+          throw new SaveConflictError(
+            'Hoop Legacy ordinary free-agent signing cannot grant a cap breaker',
+          );
+        }
         const receipt = hoopLegacyFreeAgentSigningReceiptSchema.parse({
           commandId: command.commandId,
           universeId: command.universeId,
@@ -1179,6 +1294,7 @@ export class DexieHoopLegacyUniverseRepository {
           franchiseId: command.offer.franchiseId,
           yearsRemaining: command.offer.yearsRemaining,
           annualSalary: command.offer.annualSalary,
+          ...(contractGrant === undefined ? {} : { capBreakerGrantId: contractGrant.grantId }),
         });
         const checkpointRow = hoopLegacyUniverseRecordSchema.parse({
           saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION,
@@ -1343,6 +1459,225 @@ export class DexieHoopLegacyUniverseRepository {
           receipt,
         });
 
+        await hoopLegacyUniverses.put(checkpointRow);
+        await hoopLegacyCommands.put(commandRow);
+        return { status: 'committed', receipt };
+      },
+    );
+  }
+
+  async commitEarnedCapBreaker(
+    input: HoopLegacyEarnedCapBreakerCommitInput,
+  ): Promise<HoopLegacyEarnedCapBreakerCommitResult> {
+    const validated = hoopLegacyEarnedCapBreakerCommitInputSchema.parse(input);
+    const { command, universe, receipt } = validated;
+    const { hoopLegacyUniverses, hoopLegacyCommands } = this.db;
+    return this.db.transaction(
+      'rw',
+      [hoopLegacyUniverses, hoopLegacyCommands],
+      async (): Promise<HoopLegacyEarnedCapBreakerCommitResult> => {
+        const storedCommand = await getParsedRecord(
+          hoopLegacyCommands,
+          command.commandId,
+          parseCommandRow,
+        );
+        if (storedCommand !== null) {
+          if (
+            storedCommand.kind !== 'earned-cap-breaker' ||
+            !canonicalEquals(storedCommand.input, command)
+          ) {
+            throw new SaveConflictError(
+              `Hoop Legacy command ${command.commandId} was reused with a different earned cap-breaker request`,
+            );
+          }
+          return { status: 'replayed', receipt: storedCommand.receipt };
+        }
+        const checkpoint = await getParsedRecord(
+          hoopLegacyUniverses,
+          command.universeId,
+          parseUniverseRecord,
+        );
+        if (checkpoint === null) {
+          throw corruptSave(`universe ${command.universeId} does not exist`);
+        }
+        const current = checkpoint.universe;
+        if (current.revision !== command.expectedRevision) {
+          throw new SaveStaleError(
+            `Hoop Legacy earned cap breaker expected revision ${String(command.expectedRevision)} but the universe is at ${String(current.revision)}`,
+            { expected: command.expectedRevision, actual: current.revision },
+          );
+        }
+        if (current.seasonKey !== command.seasonKey) {
+          throw new SaveConflictError(
+            'Hoop Legacy earned cap breaker must belong to the current season',
+          );
+        }
+        if (universe.revision !== current.revision + 1) {
+          throw new SaveConflictError('Hoop Legacy earned cap breaker must advance one revision');
+        }
+        assertOnlyMutableFieldsChanged(current, universe);
+        if (!canonicalEquals(current.league, universe.league)) {
+          throw new SaveConflictError('Hoop Legacy earned cap breaker cannot change the league');
+        }
+        const currentCareer = current.career ?? null;
+        const nextCareer = universe.career ?? null;
+        if (currentCareer === null || nextCareer === null) {
+          throw corruptSave('earned cap breaker is missing its career state');
+        }
+        const currentGrants = currentCareer.capBreakerGrants ?? [];
+        const nextGrants = nextCareer.capBreakerGrants ?? [];
+        const newGrant = nextGrants.find((grant) => grant.grantId === receipt.grantId);
+        if (
+          newGrant === undefined ||
+          newGrant.source.kind !== 'earned' ||
+          newGrant.spent !== null ||
+          currentGrants.some((grant) => grant.grantId === receipt.grantId) ||
+          currentGrants.some((grant) => grant.source.kind === 'earned') ||
+          nextGrants.length !== currentGrants.length + 1
+        ) {
+          throw new SaveConflictError(
+            'Hoop Legacy earned cap breaker must store exactly one new earned grant',
+          );
+        }
+        const expectedCareer = { ...nextCareer, capBreakerGrants: currentGrants };
+        if (
+          !canonicalEquals({ ...currentCareer, capBreakerGrants: currentGrants }, expectedCareer)
+        ) {
+          throw new SaveConflictError(
+            'Hoop Legacy earned cap breaker cannot change other career facts',
+          );
+        }
+        const checkpointRow = hoopLegacyUniverseRecordSchema.parse({
+          saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION,
+          universeId: command.universeId,
+          universe,
+        });
+        const commandRow = hoopLegacyEarnedCapBreakerCommandRowSchema.parse({
+          saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION,
+          commandId: command.commandId,
+          universeId: command.universeId,
+          kind: 'earned-cap-breaker',
+          input: command,
+          receipt,
+        });
+        await hoopLegacyUniverses.put(checkpointRow);
+        await hoopLegacyCommands.put(commandRow);
+        return { status: 'committed', receipt };
+      },
+    );
+  }
+
+  async commitCapBreakerSpend(
+    input: HoopLegacyCapBreakerSpendCommitInput,
+  ): Promise<HoopLegacyCapBreakerSpendCommitResult> {
+    const validated = hoopLegacyCapBreakerSpendCommitInputSchema.parse(input);
+    const { command, universe, receipt } = validated;
+    const { hoopLegacyUniverses, hoopLegacyCommands } = this.db;
+    return this.db.transaction(
+      'rw',
+      [hoopLegacyUniverses, hoopLegacyCommands],
+      async (): Promise<HoopLegacyCapBreakerSpendCommitResult> => {
+        const storedCommand = await getParsedRecord(
+          hoopLegacyCommands,
+          command.commandId,
+          parseCommandRow,
+        );
+        if (storedCommand !== null) {
+          if (
+            storedCommand.kind !== 'cap-breaker-spend' ||
+            !canonicalEquals(storedCommand.input, command)
+          ) {
+            throw new SaveConflictError(
+              `Hoop Legacy command ${command.commandId} was reused with a different cap-breaker spend request`,
+            );
+          }
+          return { status: 'replayed', receipt: storedCommand.receipt };
+        }
+        const checkpoint = await getParsedRecord(
+          hoopLegacyUniverses,
+          command.universeId,
+          parseUniverseRecord,
+        );
+        if (checkpoint === null) {
+          throw corruptSave(`universe ${command.universeId} does not exist`);
+        }
+        const current = checkpoint.universe;
+        if (current.revision !== command.expectedRevision) {
+          throw new SaveStaleError(
+            `Hoop Legacy cap-breaker spend expected revision ${String(command.expectedRevision)} but the universe is at ${String(current.revision)}`,
+            { expected: command.expectedRevision, actual: current.revision },
+          );
+        }
+        if (universe.revision !== current.revision + 1) {
+          throw new SaveConflictError('Hoop Legacy cap-breaker spend must advance one revision');
+        }
+        assertOnlyMutableFieldsChanged(current, universe);
+        const currentCareer = current.career ?? null;
+        const nextCareer = universe.career ?? null;
+        if (currentCareer === null || nextCareer === null) {
+          throw corruptSave('cap-breaker spend is missing its career state');
+        }
+        const player = cappedPlayerOf(current, currentCareer.controlledPlayerId);
+        if (player.player === null || player.developmentCaps === undefined) {
+          throw new SaveConflictError('Hoop Legacy career has no capped player');
+        }
+        const spend = spendHoopLegacyCapBreaker({
+          player: { player: player.player, developmentCaps: player.developmentCaps },
+          grants: currentCareer.capBreakerGrants ?? [],
+          grantId: command.grantId,
+          rating: command.rating,
+          atIso: command.committedAtIso,
+          commandId: command.commandId,
+          revisionAfter: current.revision + 1,
+        });
+        if (!spend.ok) {
+          throw new SaveConflictError(`Hoop Legacy cap breaker cannot be spent: ${spend.reason}`);
+        }
+        if (
+          spend.capBefore !== receipt.capBefore ||
+          spend.capAfter !== receipt.capAfter ||
+          spend.current !== receipt.current ||
+          spend.overall !== receipt.overall
+        ) {
+          throw new SaveConflictError(
+            'Hoop Legacy cap-breaker receipt does not match the saved change',
+          );
+        }
+        const expectedLeague = withControlledDevelopmentCaps(
+          current,
+          currentCareer.controlledPlayerId,
+          spend.developmentCaps,
+        ).league;
+        const expectedCareer = {
+          ...currentCareer,
+          capBreakerGrants: (currentCareer.capBreakerGrants ?? []).map((grant) =>
+            grant.grantId === command.grantId ? spend.grant : grant,
+          ),
+        };
+        const expected = {
+          ...current,
+          revision: current.revision + 1,
+          league: expectedLeague,
+          career: expectedCareer,
+        };
+        if (!canonicalEquals(expected, universe)) {
+          throw new SaveConflictError(
+            'Hoop Legacy cap-breaker spend attempted to change unrelated facts',
+          );
+        }
+        const checkpointRow = hoopLegacyUniverseRecordSchema.parse({
+          saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION,
+          universeId: command.universeId,
+          universe,
+        });
+        const commandRow = hoopLegacyCapBreakerSpendCommandRowSchema.parse({
+          saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION,
+          commandId: command.commandId,
+          universeId: command.universeId,
+          kind: 'cap-breaker-spend',
+          input: command,
+          receipt,
+        });
         await hoopLegacyUniverses.put(checkpointRow);
         await hoopLegacyCommands.put(commandRow);
         return { status: 'committed', receipt };

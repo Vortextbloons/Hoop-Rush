@@ -30,7 +30,8 @@ for (const commands of [
   }
 }
 
-export const COMMAND_ORDER: readonly string[] = `calibrate overall
+export const COMMAND_ORDER: readonly string[] = `calibrate impact
+calibrate overall
 data validate
 data overalls-compare
 data overalls

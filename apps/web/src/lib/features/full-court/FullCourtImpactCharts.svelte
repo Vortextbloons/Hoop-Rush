@@ -94,8 +94,7 @@
         stroke-dasharray={gaugeDash}
         transform="rotate(-90 64 64)"
       />
-      <text class="impact-gauge-value" x="64" y="62" text-anchor="middle">{index}</text>
-      <text class="impact-gauge-caption" x="64" y="82" text-anchor="middle">IMPACT</text>
+      <text class="impact-gauge-value" x="64" y="68" text-anchor="middle">{index}</text>
     </svg>
     <div class="impact-charts-bands">
       {#each [{ label: 'Offense', value: offense }, { label: 'Defense', value: defense }, { label: 'Two-way', value: twoWay }] as band (band.label)}
@@ -244,12 +243,6 @@
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.04em;
-  }
-
-  .impact-gauge-caption {
-    fill: var(--color-muted-foreground);
-    font-size: 0.625rem;
-    letter-spacing: 0.14em;
   }
 
   .impact-charts-bands {

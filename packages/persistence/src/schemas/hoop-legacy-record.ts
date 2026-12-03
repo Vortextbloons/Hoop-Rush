@@ -2,7 +2,11 @@ import { z } from 'zod';
 import {
   commandIdSchema,
   HOOP_LEGACY_SAVE_SCHEMA_VERSION,
+  hoopLegacyCapBreakerSpendCommandSchema,
+  hoopLegacyCapBreakerSpendReceiptSchema,
   hoopLegacyDraftFactsSchema,
+  hoopLegacyEarnedCapBreakerCommandSchema,
+  hoopLegacyEarnedCapBreakerReceiptSchema,
   hoopLegacyFixtureCommitInputSchema,
   hoopLegacyFixtureCommitReceiptSchema,
   hoopLegacyFreeAgentSigningCommandSchema,
@@ -200,6 +204,22 @@ export const hoopLegacyPositionAssignmentCommandRowSchema = hoopLegacyCommandIde
   })
   .strict();
 
+export const hoopLegacyEarnedCapBreakerCommandRowSchema = hoopLegacyCommandIdentitySchema
+  .extend({
+    kind: z.literal('earned-cap-breaker'),
+    input: hoopLegacyEarnedCapBreakerCommandSchema,
+    receipt: hoopLegacyEarnedCapBreakerReceiptSchema,
+  })
+  .strict();
+
+export const hoopLegacyCapBreakerSpendCommandRowSchema = hoopLegacyCommandIdentitySchema
+  .extend({
+    kind: z.literal('cap-breaker-spend'),
+    input: hoopLegacyCapBreakerSpendCommandSchema,
+    receipt: hoopLegacyCapBreakerSpendReceiptSchema,
+  })
+  .strict();
+
 /**
  * Season command rows keep the original typed command and a digest of the
  * commit input. The commit's universe, facts, and checkpoint already live in
@@ -277,6 +297,8 @@ const hoopLegacyCommandRowCompactSchema = z.discriminatedUnion('kind', [
   hoopLegacyFreeAgentSigningCommandRowSchema,
   hoopLegacyRotationAuditionCommandRowSchema,
   hoopLegacyPositionAssignmentCommandRowSchema,
+  hoopLegacyEarnedCapBreakerCommandRowSchema,
+  hoopLegacyCapBreakerSpendCommandRowSchema,
   hoopLegacySeasonBatchCommandRowSchema,
   hoopLegacyPregameChoiceCommandRowSchema,
   hoopLegacyPlayoffBatchCommandRowSchema,

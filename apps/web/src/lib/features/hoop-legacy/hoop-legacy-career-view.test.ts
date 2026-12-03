@@ -5,6 +5,8 @@ import HoopLegacyCareerView from './HoopLegacyCareerView.svelte';
 import type {
   HoopLegacyCareerViewProps,
   HoopLegacyCareerSummaryView,
+  HoopLegacyDevelopmentRecapView,
+  HoopLegacyDevelopmentView,
   HoopLegacyFreeAgencyView,
   HoopLegacySeasonSummaryView,
   HoopLegacySeasonView,
@@ -78,6 +80,43 @@ const DECISION = {
   canSubmit: true,
   canWatch: true,
   busy: false,
+};
+
+const TRAINING: HoopLegacyDevelopmentView = {
+  offerId: idSchema.parse('hl-development-view-test'),
+  windowLabel: 'Your game 21 · midseason session',
+  headline: 'Train one skill before tip-off',
+  detail: 'Pick one skill to train with this game, or skip and keep every rating as it is.',
+  roleContext: 'Your rotation role gets 24 minutes a game.',
+  options: [
+    {
+      rating: 'threePoint',
+      label: 'Three-point',
+      current: 70,
+      cap: 92,
+      headroom: 22,
+      points: 3,
+      effectLabel: '70 → 73 · 19 room left to a 92 cap',
+    },
+  ],
+  selectedRating: null,
+  skipped: false,
+  busy: false,
+};
+
+const TRAINING_RECAP: HoopLegacyDevelopmentRecapView = {
+  skillLabel: 'Three-point',
+  before: 70,
+  after: 73,
+  cap: 92,
+  pointsLabel: '+3',
+  overallBefore: 78,
+  overallAfter: 78,
+  overallLabel: '78 → 78',
+  unchangedOverall: true,
+  applied: true,
+  reasonLabel: 'Skill gained',
+  note: 'Three-point improved, but your rounded OVR held steady.',
 };
 
 function seasonOf(overrides: Partial<HoopLegacySeasonView> = {}): HoopLegacySeasonView {
@@ -271,6 +310,30 @@ describe('HoopLegacyCareerView', () => {
     expect(body).toContain('Simulate game');
     expect(body).toContain('Watch game');
     expect(body).toContain('checked');
+  });
+
+  test('midseason training rides the decision with a pick or a skip', () => {
+    const body = renderCareer({ decision: { ...DECISION, development: TRAINING } });
+    expect(body).toContain('Train one skill before tip-off');
+    expect(body).toContain('Your game 21 · midseason session');
+    expect(body).toContain('Your rotation role gets 24 minutes a game.');
+    expect(body).toContain('Three-point');
+    expect(body).toContain('70 → 73 · 19 room left to a 92 cap');
+    expect(body).toContain('Skip training');
+    expect(body).toContain('Keep every rating and OVR as they are.');
+    // The approach decision and both game paths stay intact.
+    expect(body).toContain('Choose your approach');
+    expect(body).toContain('Simulate game');
+    expect(body).toContain('Watch game');
+    expect(body).toContain('Training is optional');
+  });
+
+  test('career Home shows the saved recap even when rounded OVR holds steady', () => {
+    const body = renderCareer({ developmentRecap: TRAINING_RECAP });
+    expect(body).toContain('In-season training · result');
+    expect(body).toContain('Three-point +3');
+    expect(body).toContain('78 → 78');
+    expect(body).toContain('Rounded OVR held steady');
   });
 
   test('simulating exposes a pause control and durable progress copy', () => {

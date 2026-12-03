@@ -140,7 +140,8 @@ historical catalog with injury profiles enabled, warms one full season per size,
 then measures `HOOP_BENCH_SAMPLES` (default 3) warm 82-slot, 1,230-fixture
 season runs. Each sample starts from an empty checkpoint and auto-accepts batch
 forfeits. The report includes median and p95 slot latency, median season wall
-time, forfeit counts, and a season digest for reproducibility. It covers
+time, forfeit counts, the user team's injuries and games missed per season, and
+a season digest for reproducibility. It covers
 locked-season fixture lookups, health preparation, simulation, accounting,
 compact score parsing, and checkpoint construction; it excludes browser worker
 structured cloning, IndexedDB writes, UI publication, and browser or phone

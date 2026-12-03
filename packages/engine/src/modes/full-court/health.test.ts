@@ -292,12 +292,77 @@ test('experimental injuries are opt-in and leave the completed game unchanged', 
   expect(enabled.injuries.every((event) => event.teamId === game.home.teamId)).toBe(true);
   for (const event of enabled.injuries) {
     expect(event.onsetDay).toBe(0);
-    expect(event.gamesMissed).toBe(1);
-    expect(event.availableFromDay).toBe(3);
+    expect(event.gamesMissed).toBeGreaterThanOrEqual(1);
+    expect(event.availableFromDay).toBeGreaterThan(event.onsetDay);
     expect(event.projected).toBe(false);
-    expect(enabled.health.home.players[event.playerId]?.availableFromDay).toBe(3);
+    expect(enabled.health.home.players[event.playerId]?.availableFromDay).toBe(
+      event.availableFromDay,
+    );
   }
   expect(fullCourtTeamHealthSchema.parse(enabled.health.home)).toEqual(enabled.health.home);
+});
+
+test('overload minutes lengthen absences while an even split stays short', () => {
+  const roster = fullCourtTestRoster('overload', 6, () => ({
+    foulRate: 0,
+    staminaRating: 95,
+    minutesPerGame: 30,
+  }));
+  const star = roster[2];
+  if (star === undefined) throw new Error('Missing fixture player');
+  const profiles = injuryProfilesOf(roster, 100_000, [0, 0, 1, 0]);
+  const futureGameDays = Array.from({ length: 30 }, (_, index) => 2 + index * 2);
+  const play = (minutes: readonly number[]) =>
+    runFullCourtGameWithHealth(
+      fullCourtTestInput({
+        seed: 'overload-absence',
+        homeRoster: roster,
+        homeRotation: {
+          minuteTargets: Object.fromEntries(
+            roster.map((player, index) => [player.playerId, minutes[index] ?? 0]),
+          ),
+        },
+      }),
+      0,
+      context,
+      {
+        injuryProfiles: profiles,
+        inGameInjuries: false,
+        futureGameDays: { home: futureGameDays },
+      },
+    );
+  const balanced = play([40, 40, 40, 40, 40, 40]);
+  const overloaded = play([48, 48, 48, 24, 24, 24]);
+  if (balanced.kind !== 'played' || overloaded.kind !== 'played') {
+    throw new Error('Expected two playable games');
+  }
+  const missed = (outcome: typeof balanced) =>
+    outcome.injuries.find((event) => event.playerId === star.playerId)?.gamesMissed ?? 0;
+  expect(missed(overloaded)).toBeGreaterThan(missed(balanced));
+});
+
+test('season wear lowers the next game energy', () => {
+  const roster = fullCourtTestRoster('wear', 8);
+  const player = roster[0];
+  if (player === undefined) throw new Error('Missing fixture player');
+  const team = { teamId: 'home', displayName: 'Home', roster };
+  const fresh = fullCourtAvailabilityForGame(team, 3, undefined);
+  const wornHealth = fullCourtTeamHealthSchema.parse({
+    version: FULL_COURT_HEALTH_VERSION,
+    teamId: 'home',
+    throughDay: 2,
+    players: {
+      [player.playerId]: {
+        loadBasisPoints: 0,
+        cumulativeLoadBasisPoints: 9_000,
+        availableFromDay: null,
+      },
+    },
+  });
+  const worn = fullCourtAvailabilityForGame(team, 3, wornHealth);
+  expect(worn.find((entry) => entry.playerId === player.playerId)?.energy ?? 1).toBeLessThan(
+    fresh.find((entry) => entry.playerId === player.playerId)?.energy ?? 1,
+  );
 });
 
 test('an in-game injury removes the player and records the exit', () => {

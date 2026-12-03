@@ -2,12 +2,14 @@ import type {
   EraSimulationProfile,
   FullCourtDefensiveMatchups,
   FullCourtOffensiveHierarchy,
+  FullCourtTapePlayerDelta,
   FullCourtTactics,
   PlayerDiagnostics,
   Seed,
   SimulationPlayer,
   SimulationTeam,
 } from '@hoop-rush/data-contracts';
+import { FULL_COURT_TAPE_STAT_FIELDS } from '@hoop-rush/data-contracts';
 import { hexSeed } from '../../challenge/seeds.ts';
 import { MAX_PERIODS_HARD_CAP } from '../../sim/clock.ts';
 import { ENGINE_CONSTANTS } from '../../sim/constants.ts';
@@ -331,6 +333,14 @@ export interface FullCourtLineupPairFactRow {
   readonly awayPossessions: number;
   readonly homePoints: number;
   readonly awayPoints: number;
+  readonly homeFga: number;
+  readonly awayFga: number;
+  readonly homeFta: number;
+  readonly awayFta: number;
+  readonly homeTurnovers: number;
+  readonly awayTurnovers: number;
+  readonly homeAssists: number;
+  readonly awayAssists: number;
 }
 
 export interface FullCourtGameLineupFacts {
@@ -379,7 +389,20 @@ interface MutableLineupPairFactRow {
   awayPossessions: number;
   homePoints: number;
   awayPoints: number;
+  homeFga: number;
+  awayFga: number;
+  homeFta: number;
+  awayFta: number;
+  homeTurnovers: number;
+  awayTurnovers: number;
+  homeAssists: number;
+  awayAssists: number;
 }
+
+const TAPE_FGA = FULL_COURT_TAPE_STAT_FIELDS.indexOf('fieldGoalAttempts');
+const TAPE_FTA = FULL_COURT_TAPE_STAT_FIELDS.indexOf('freeThrowAttempts');
+const TAPE_ASSISTS = FULL_COURT_TAPE_STAT_FIELDS.indexOf('assists');
+const TAPE_TURNOVERS = FULL_COURT_TAPE_STAT_FIELDS.indexOf('turnovers');
 
 function lineupFactKey(playerIds: readonly string[]): string {
   return [...playerIds].sort().join('|');
@@ -402,6 +425,7 @@ class LineupFactTracker {
     ended: boolean,
     homeScore: number,
     awayScore: number,
+    deltas?: readonly FullCourtTapePlayerDelta[],
   ): void {
     const homeDelta = homeScore - this.scores[0];
     const awayDelta = awayScore - this.scores[1];
@@ -410,6 +434,25 @@ class LineupFactTracker {
     const pair = this.pairRow(homeUnit, awayUnit);
     pair.homePoints += homeDelta;
     pair.awayPoints += awayDelta;
+    if (deltas !== undefined) {
+      const homeIds = new Set(homeUnit);
+      for (const delta of deltas) {
+        const home = homeIds.has(delta.playerId);
+        const add = (
+          value: number | undefined,
+          field: 'Fga' | 'Fta' | 'Turnovers' | 'Assists',
+        ): void => {
+          const amount = value ?? 0;
+          if (amount === 0) return;
+          if (home) pair[`home${field}`] += amount;
+          else pair[`away${field}`] += amount;
+        };
+        add(delta.line[TAPE_FGA], 'Fga');
+        add(delta.line[TAPE_FTA], 'Fta');
+        add(delta.line[TAPE_TURNOVERS], 'Turnovers');
+        add(delta.line[TAPE_ASSISTS], 'Assists');
+      }
+    }
     if (homeDelta !== 0) this.row(1, awayUnit).pointsAgainst += homeDelta;
     if (awayDelta !== 0) this.row(0, homeUnit).pointsAgainst += awayDelta;
     if (!ended) return;
@@ -451,6 +494,14 @@ class LineupFactTracker {
         awayPossessions: row.awayPossessions,
         homePoints: row.homePoints,
         awayPoints: row.awayPoints,
+        homeFga: row.homeFga,
+        awayFga: row.awayFga,
+        homeFta: row.homeFta,
+        awayFta: row.awayFta,
+        homeTurnovers: row.homeTurnovers,
+        awayTurnovers: row.awayTurnovers,
+        homeAssists: row.homeAssists,
+        awayAssists: row.awayAssists,
       })),
     };
   }
@@ -472,6 +523,14 @@ class LineupFactTracker {
       awayPossessions: 0,
       homePoints: 0,
       awayPoints: 0,
+      homeFga: 0,
+      awayFga: 0,
+      homeFta: 0,
+      awayFta: 0,
+      homeTurnovers: 0,
+      awayTurnovers: 0,
+      homeAssists: 0,
+      awayAssists: 0,
     };
     this.pairRows.set(key, created);
     return created;
@@ -1068,8 +1127,9 @@ export function runFullCourtGame(
       const foulCharges = refreshFouls(runtimes, ctx);
       trackDeficit();
 
+      const deltas =
+        tape !== null || lineupFacts !== null ? tripDeltas?.capture(recorder) : undefined;
       if (tape !== null && homeUnit !== null && awayUnit !== null) {
-        const deltas = tripDeltas?.capture(recorder);
         tape.push({
           kind: 'trip',
           period,

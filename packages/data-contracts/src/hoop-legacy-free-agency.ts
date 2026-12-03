@@ -68,6 +68,24 @@ export const hoopLegacyFreeAgentSigningCommitInputSchema = z
         message: 'a signed career must clear its free-agent offers',
       });
     }
+    const contractPerk = (career.capBreakerGrants ?? []).filter(
+      (grant) => grant.source.kind === 'contract' && grant.source.offerId === offer.offerId,
+    );
+    if (offer.perk === 'cap-breaker') {
+      if (contractPerk.length !== 1 || contractPerk[0]?.spent !== null) {
+        context.addIssue({
+          code: 'custom',
+          path: ['universe', 'career', 'capBreakerGrants'],
+          message: 'an accepted cap-breaker perk must grant exactly one unspent breaker',
+        });
+      }
+    } else if (contractPerk.length > 0) {
+      context.addIssue({
+        code: 'custom',
+        path: ['universe', 'career', 'capBreakerGrants'],
+        message: 'an ordinary contract cannot grant a cap breaker',
+      });
+    }
     const league = universe.league;
     if (league === undefined || league.version !== 2) {
       context.addIssue({

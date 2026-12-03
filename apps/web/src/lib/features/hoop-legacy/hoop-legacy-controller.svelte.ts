@@ -149,7 +149,6 @@ import {
   hoopLegacyUniverseViewOf,
 } from './hoop-legacy-presenter.js';
 import {
-  hoopLegacyDevelopmentRecapViewOf,
   hoopLegacySeasonViewOf,
   type HoopLegacyChoiceOutcomeState,
   type HoopLegacySeasonViewInput,

@@ -356,7 +356,7 @@ function developmentViewOf(input: HoopLegacySeasonViewInput): HoopLegacyDevelopm
     : null;
   const options: HoopLegacyDevelopmentOptionView[] = offer.options.map((option) => ({
     rating: option.rating,
-    label: DEVELOPMENT_RATING_LABELS[option.rating] ?? option.rating,
+    label: DEVELOPMENT_RATING_LABELS[option.rating],
     current: option.current,
     cap: option.cap,
     headroom: option.headroom,
@@ -387,7 +387,7 @@ function developmentViewOf(input: HoopLegacySeasonViewInput): HoopLegacyDevelopm
 export function hoopLegacyDevelopmentRecapViewOf(
   recap: HoopLegacyDevelopmentRecap,
 ): HoopLegacyDevelopmentRecapView {
-  const skillLabel = DEVELOPMENT_RATING_LABELS[recap.rating] ?? recap.rating;
+  const skillLabel = DEVELOPMENT_RATING_LABELS[recap.rating];
   const unchangedOverall = recap.overallBefore === recap.overallAfter;
   return {
     skillLabel,

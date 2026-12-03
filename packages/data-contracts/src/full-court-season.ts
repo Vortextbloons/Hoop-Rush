@@ -123,6 +123,15 @@ export const fullCourtLineupPairFactSchema = z
     awayPossessions: z.number().int().nonnegative(),
     homePoints: z.number().int(),
     awayPoints: z.number().int(),
+    /** Possession events inside this unit pairing, used for mechanism breakdowns. */
+    homeFga: z.number().int().nonnegative().default(0),
+    awayFga: z.number().int().nonnegative().default(0),
+    homeFta: z.number().int().nonnegative().default(0),
+    awayFta: z.number().int().nonnegative().default(0),
+    homeTurnovers: z.number().int().nonnegative().default(0),
+    awayTurnovers: z.number().int().nonnegative().default(0),
+    homeAssists: z.number().int().nonnegative().default(0),
+    awayAssists: z.number().int().nonnegative().default(0),
   })
   .superRefine((fact, context) => {
     for (const [path, ids] of [
@@ -153,6 +162,14 @@ export const fullCourtLineupPairOmittedSchema = z.object({
   awayPossessions: z.number().int().nonnegative(),
   homePoints: z.number().int(),
   awayPoints: z.number().int(),
+  homeFga: z.number().int().nonnegative().default(0),
+  awayFga: z.number().int().nonnegative().default(0),
+  homeFta: z.number().int().nonnegative().default(0),
+  awayFta: z.number().int().nonnegative().default(0),
+  homeTurnovers: z.number().int().nonnegative().default(0),
+  awayTurnovers: z.number().int().nonnegative().default(0),
+  homeAssists: z.number().int().nonnegative().default(0),
+  awayAssists: z.number().int().nonnegative().default(0),
 });
 
 /**

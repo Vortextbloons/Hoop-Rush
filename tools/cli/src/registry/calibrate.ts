@@ -4,10 +4,19 @@ import { calibrateOverall } from '../commands/calibrate-overall.ts';
 import { calibrateRatings } from '../commands/calibrate-ratings.ts';
 import { calibrateThreePoint } from '../commands/calibrate-three-point.ts';
 import { calibrateRun, calibrateSensitivity } from '../commands/calibrate.ts';
+import { impactExperiment } from '../commands/impact-experiment.ts';
 
 import type { CommandSpec } from './core.ts';
 
 export const calibrateCommands: CommandSpec[] = [
+  {
+    name: 'calibrate impact',
+    options: { games: 'string', tune: 'flag' },
+    help: `  calibrate impact       Run archetype teams against a flat league and show how the impact
+                          index changes when the lead player is replaced.
+                           --games N (default 24)  --tune  Fit blend weights to net-rating deltas`,
+    run: (args) => impactExperiment({ games: s(args, 'games'), tune: hasOption(args, 'tune') }),
+  },
   {
     name: 'calibrate overall',
     options: { output: 'string' },

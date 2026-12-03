@@ -1,5 +1,6 @@
 export * from './approach.ts';
 export * from './awards.ts';
+export * from './cap-breaker.ts';
 export * from './decisions.ts';
 export * from './development.ts';
 export * from './draft.ts';

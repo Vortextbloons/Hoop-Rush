@@ -11,6 +11,11 @@ import { fitRidge } from './impact-regression.ts';
 
 export const FULL_COURT_IMPACT_RIDGE_LAMBDA = 300;
 export const FULL_COURT_IMPACT_MIN_POSSESSIONS = 100;
+export const FULL_COURT_IMPACT_WEIGHTS = {
+  offense: 0.42,
+  defense: 0.42,
+  context: 0.16,
+} as const;
 const RAPM_TO_INDEX = 8;
 const ON_OFF_TO_INDEX = 5;
 const SHRINK_POSSESSIONS = 300;
@@ -52,6 +57,8 @@ export interface FullCourtImpactInput {
   readonly regularScores: readonly FullCourtSeasonScore[];
   /** Every league player row supplies box rates and the player-to-team map. */
   readonly playerRows: readonly FullCourtPlayerSeasonRow[];
+  /** Blend weights for the index; defaults to the shipped calibration. */
+  readonly weights?: Readonly<{ offense: number; defense: number; context: number }>;
 }
 
 interface PairFact {
@@ -377,7 +384,10 @@ export function buildFullCourtImpact(input: FullCourtImpactInput): FullCourtImpa
     const shrunkSwing = swing * (player.possessions / (player.possessions + SHRINK_POSSESSIONS));
     const context = clampIndex(50 + shrunkSwing * ON_OFF_TO_INDEX);
     const twoWay = clampIndex(Math.sqrt(offense * defense));
-    const index = clampIndex(0.42 * offense + 0.42 * defense + 0.16 * context);
+    const weights = input.weights ?? FULL_COURT_IMPACT_WEIGHTS;
+    const index = clampIndex(
+      weights.offense * offense + weights.defense * defense + weights.context * context,
+    );
 
     const poss = row === undefined ? 1 : possessionEstimate(row);
     const ts = row?.tsPct ?? null;

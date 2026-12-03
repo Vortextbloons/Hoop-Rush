@@ -600,9 +600,6 @@
           <p class="ui-label" data-tone="muted">{nextUserFixture.label}</p>
           <Badge tone="neutral">Next game</Badge>
         </div>
-        {#if gameDayReadiness.warnings[0]}
-          <p class="mt-2 text-sm text-muted-foreground">{gameDayReadiness.warnings[0]}</p>
-        {/if}
         <div
           class="mt-3 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-1.5 sm:gap-2"
         >
@@ -624,11 +621,6 @@
             {/if}
           </div>
         {/if}
-        <p class="mt-2 font-mono text-[9px] text-muted-foreground uppercase">
-          Your five {nextUserFixture.userSide === 'home'
-            ? 'host this game'
-            : 'travel for this game'}
-        </p>
       </div>
     {:else}
       {@render homeActions()}
@@ -810,7 +802,6 @@
               { key: 'index', label: 'IMPACT', value: (row) => String(row.index) },
               { key: 'offense', label: 'OFF', value: (row) => String(row.offense) },
               { key: 'defense', label: 'DEF', value: (row) => String(row.defense) },
-              { key: 'twoWay', label: '2WAY', value: (row) => String(row.twoWay) },
               { key: 'context', label: 'ON/OFF', value: (row) => String(row.context) },
             ] satisfies PlayerStatColumn<(typeof impact.rows)[number]>[]}
             rows={impact.rows}

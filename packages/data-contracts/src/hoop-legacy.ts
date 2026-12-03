@@ -63,6 +63,12 @@ import {
   hoopLegacyPositionAssignmentSchema,
   hoopLegacyPositionResponseSchema,
 } from './hoop-legacy-position.ts';
+import {
+  hoopLegacyCapBreakerGrantSchema,
+  hoopLegacyCapBreakerSpendCommandSchema,
+  hoopLegacyEarnedCapBreakerActivitySchema,
+  hoopLegacyEarnedCapBreakerCommandSchema,
+} from './hoop-legacy-cap-breaker.ts';
 
 export {
   HOOP_LEGACY_DRAFT_CLASS_SIZE,
@@ -553,6 +559,8 @@ export const hoopLegacyFreeAgentOfferSchema = z
     yearsRemaining: z.number().int().min(1).max(10),
     annualSalary: z.number().int().nonnegative(),
     role: hoopLegacyCareerRoleSchema,
+    /** Occasional explicit contract perk; accepting the offer grants one breaker. */
+    perk: z.literal('cap-breaker').optional(),
   })
   .strict();
 export type HoopLegacyFreeAgentOffer = z.infer<typeof hoopLegacyFreeAgentOfferSchema>;
@@ -629,6 +637,13 @@ export const hoopLegacyCareerSchema = z
     pendingOffers: z.array(hoopLegacyUndraftedOfferSchema).max(5),
     /** Deterministic veteran offers while the controlled athlete is unsigned. */
     freeAgentOffers: z.array(hoopLegacyFreeAgentOfferSchema).max(5).optional(),
+    /**
+     * Durable career cap-breaker entitlements. A standard builder starts with
+     * creation allocations; earned and contract breakers are persisted here and
+     * spent exactly once. Optional so saves written before V1.5 career breakers
+     * still parse.
+     */
+    capBreakerGrants: z.array(hoopLegacyCapBreakerGrantSchema).max(16).optional(),
     /** Present only after natural or voluntary retirement. */
     retirement: hoopLegacyCareerRetirementSchema.nullable().optional(),
     rulesVersion: z.literal(HOOP_LEGACY_CAREER_RULES_VERSION),
@@ -713,6 +728,26 @@ export const hoopLegacyCareerSchema = z
         });
       }
       offerFranchises.add(offer.franchiseId);
+    }
+    const grantIds = new Set<string>();
+    let earnedGrants = 0;
+    for (const grant of career.capBreakerGrants ?? []) {
+      if (grantIds.has(grant.grantId)) {
+        context.addIssue({
+          code: 'custom',
+          path: ['capBreakerGrants'],
+          message: `cap-breaker grants repeat ${grant.grantId}`,
+        });
+      }
+      grantIds.add(grant.grantId);
+      if (grant.source.kind === 'earned') earnedGrants += 1;
+    }
+    if (earnedGrants > 1) {
+      context.addIssue({
+        code: 'custom',
+        path: ['capBreakerGrants'],
+        message: 'a standard career can earn at most one cap breaker',
+      });
     }
     if ((career.status === 'retired') !== (career.retirement != null)) {
       context.addIssue({
@@ -1365,7 +1400,7 @@ export type HoopLegacyUndraftedSigningCommand = z.infer<
   typeof hoopLegacyUndraftedSigningCommandSchema
 >;
 
-const hoopLegacyCareerCommandReceiptBaseSchema = z.object({
+export const hoopLegacyCareerCommandReceiptBaseSchema = z.object({
   commandId: commandIdSchema,
   universeId: idSchema,
   revisionBefore: z.number().int().nonnegative(),
@@ -1405,6 +1440,8 @@ export const hoopLegacyFreeAgentSigningReceiptSchema = hoopLegacyCareerCommandRe
     franchiseId: franchiseIdSchema,
     yearsRemaining: z.number().int().min(1).max(10),
     annualSalary: z.number().int().nonnegative(),
+    /** Present when the accepted offer carried the rare cap-breaker perk. */
+    capBreakerGrantId: idSchema.optional(),
   })
   .strict()
   .refine((receipt) => receipt.revisionAfter === receipt.revisionBefore + 1, {
@@ -1414,12 +1451,55 @@ export type HoopLegacyFreeAgentSigningReceipt = z.infer<
   typeof hoopLegacyFreeAgentSigningReceiptSchema
 >;
 
+export const hoopLegacyEarnedCapBreakerReceiptSchema = hoopLegacyCareerCommandReceiptBaseSchema
+  .extend({
+    seasonKey: seasonKeySchema,
+    grantId: idSchema,
+    activity: hoopLegacyEarnedCapBreakerActivitySchema,
+    label: z.string().min(1).max(160),
+  })
+  .strict()
+  .refine((receipt) => receipt.revisionAfter === receipt.revisionBefore + 1, {
+    message: 'an earned cap breaker must advance one revision',
+  });
+export type HoopLegacyEarnedCapBreakerReceipt = z.infer<
+  typeof hoopLegacyEarnedCapBreakerReceiptSchema
+>;
+
+export const hoopLegacyCapBreakerSpendReceiptSchema = hoopLegacyCareerCommandReceiptBaseSchema
+  .extend({
+    seasonKey: seasonKeySchema,
+    grantId: idSchema,
+    rating: hoopLegacyRiseRatingKeySchema,
+    capBefore: z.number().int().min(0).max(100),
+    capAfter: z.number().int().min(0).max(100),
+    /** Current rating after the spend; a cap breaker never moves it. */
+    current: z.number().int().min(0).max(100),
+    /** Effective overall after the spend; a cap breaker never moves it. */
+    overall: z.number().int().min(0).max(100),
+  })
+  .strict()
+  .refine((receipt) => receipt.revisionAfter === receipt.revisionBefore + 1, {
+    message: 'spending a cap breaker must advance one revision',
+  })
+  .refine((receipt) => receipt.capAfter === receipt.capBefore + 1, {
+    message: 'spending a cap breaker must raise exactly one cap point',
+  })
+  .refine((receipt) => receipt.capAfter <= 99, {
+    message: 'a cap breaker cannot raise a cap above the 99 ceiling',
+  });
+export type HoopLegacyCapBreakerSpendReceipt = z.infer<
+  typeof hoopLegacyCapBreakerSpendReceiptSchema
+>;
+
 export type HoopLegacyCareerCommandReceipt =
   | HoopLegacyStartCareerReceipt
   | HoopLegacyUndraftedSigningReceipt
   | HoopLegacyFreeAgentSigningReceipt
   | HoopLegacyRotationAuditionReceipt
-  | HoopLegacyPositionAssignmentReceipt;
+  | HoopLegacyPositionAssignmentReceipt
+  | HoopLegacyEarnedCapBreakerReceipt
+  | HoopLegacyCapBreakerSpendReceipt;
 
 export const hoopLegacyStartCareerCommitInputSchema = z
   .object({
@@ -1975,4 +2055,244 @@ export const hoopLegacyPositionAssignmentCommitInputSchema = z
   });
 export type HoopLegacyPositionAssignmentCommitInput = z.infer<
   typeof hoopLegacyPositionAssignmentCommitInputSchema
+>;
+
+function cappedPlayerFactsOf(
+  universe: HoopLegacyUniverse,
+  playerId: string,
+): {
+  readonly caps: Readonly<Record<string, number>>;
+  readonly ratings: Readonly<Record<string, number>>;
+  readonly overall: number;
+} | null {
+  const league = universe.league ?? null;
+  if (league === null) return null;
+  if (league.version === 1) {
+    const addition = league.additions.find((candidate) => candidate.player.playerId === playerId);
+    if (addition === undefined) return null;
+    return {
+      caps: addition.developmentCaps ?? {},
+      ratings: addition.player.ratings,
+      overall: addition.player.overall ?? 0,
+    };
+  }
+  const player =
+    league.teams
+      .flatMap((team) => team.roster)
+      .find((candidate) => candidate.player.playerId === playerId) ??
+    league.freeAgents.find((candidate) => candidate.player.playerId === playerId);
+  if (player === undefined) return null;
+  return {
+    caps: player.developmentCaps ?? {},
+    ratings: player.player.ratings,
+    overall: player.player.overall ?? 0,
+  };
+}
+
+/**
+ * Claims one earned breaker from the completed current season. The grant must
+ * be the single earned grant on the career and must match the receipt.
+ */
+export const hoopLegacyEarnedCapBreakerCommitInputSchema = z
+  .object({
+    command: hoopLegacyEarnedCapBreakerCommandSchema,
+    universe: hoopLegacyUniverseSchema,
+    receipt: hoopLegacyEarnedCapBreakerReceiptSchema,
+  })
+  .strict()
+  .superRefine((input, context) => {
+    const { command, universe, receipt } = input;
+    if (command.universeId !== universe.universeId) {
+      context.addIssue({
+        code: 'custom',
+        path: ['universe', 'universeId'],
+        message: 'the command and universe must name the same universe',
+      });
+    }
+    if (universe.revision !== command.expectedRevision + 1) {
+      context.addIssue({
+        code: 'custom',
+        path: ['universe', 'revision'],
+        message: 'an earned cap breaker must advance exactly one revision',
+      });
+    }
+    if (
+      receipt.commandId !== command.commandId ||
+      receipt.universeId !== command.universeId ||
+      receipt.seasonKey !== command.seasonKey ||
+      receipt.revisionBefore !== command.expectedRevision ||
+      receipt.revisionAfter !== universe.revision
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['receipt'],
+        message: 'the earned cap-breaker receipt must describe its command',
+      });
+    }
+    if (universe.seasonKey !== command.seasonKey) {
+      context.addIssue({
+        code: 'custom',
+        path: ['universe', 'seasonKey'],
+        message: 'the earned breaker must belong to the current completed season',
+      });
+    }
+    const career = universe.career ?? null;
+    if (career === null || career.status === 'retired') {
+      context.addIssue({
+        code: 'custom',
+        path: ['universe', 'career'],
+        message: 'an earned cap breaker needs a live career',
+      });
+      return;
+    }
+    if (career.controlledPlayerId !== receipt.controlledPlayerId) {
+      context.addIssue({
+        code: 'custom',
+        path: ['receipt', 'controlledPlayerId'],
+        message: 'the receipt must describe the controlled athlete',
+      });
+    }
+    const earned = (career.capBreakerGrants ?? []).filter(
+      (grant) => grant.source.kind === 'earned',
+    );
+    const grant = earned.find((candidate) => candidate.grantId === receipt.grantId);
+    if (earned.length !== 1 || grant === undefined) {
+      context.addIssue({
+        code: 'custom',
+        path: ['universe', 'career', 'capBreakerGrants'],
+        message: 'an earned breaker must store exactly one earned grant',
+      });
+      return;
+    }
+    if (
+      grant.source.kind !== 'earned' ||
+      grant.source.seasonKey !== receipt.seasonKey ||
+      grant.source.activity !== receipt.activity ||
+      grant.label !== receipt.label ||
+      grant.spent !== null
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['universe', 'career', 'capBreakerGrants'],
+        message: 'the stored earned grant must match its receipt',
+      });
+    }
+  });
+export type HoopLegacyEarnedCapBreakerCommitInput = z.infer<
+  typeof hoopLegacyEarnedCapBreakerCommitInputSchema
+>;
+
+/** Spends one saved grant on one attribute cap without touching ratings or OVR. */
+export const hoopLegacyCapBreakerSpendCommitInputSchema = z
+  .object({
+    command: hoopLegacyCapBreakerSpendCommandSchema,
+    universe: hoopLegacyUniverseSchema,
+    receipt: hoopLegacyCapBreakerSpendReceiptSchema,
+  })
+  .strict()
+  .superRefine((input, context) => {
+    const { command, universe, receipt } = input;
+    if (command.universeId !== universe.universeId) {
+      context.addIssue({
+        code: 'custom',
+        path: ['universe', 'universeId'],
+        message: 'the command and universe must name the same universe',
+      });
+    }
+    if (universe.revision !== command.expectedRevision + 1) {
+      context.addIssue({
+        code: 'custom',
+        path: ['universe', 'revision'],
+        message: 'spending a cap breaker must advance exactly one revision',
+      });
+    }
+    if (
+      receipt.commandId !== command.commandId ||
+      receipt.universeId !== command.universeId ||
+      receipt.grantId !== command.grantId ||
+      receipt.rating !== command.rating ||
+      receipt.seasonKey !== universe.seasonKey ||
+      receipt.revisionBefore !== command.expectedRevision ||
+      receipt.revisionAfter !== universe.revision
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['receipt'],
+        message: 'the cap-breaker spend receipt must describe its command',
+      });
+    }
+    const career = universe.career ?? null;
+    if (career === null || career.status === 'retired' || career.status === 'awaiting-signing') {
+      context.addIssue({
+        code: 'custom',
+        path: ['universe', 'career'],
+        message: 'spending a cap breaker needs a signed career',
+      });
+      return;
+    }
+    if (career.controlledPlayerId !== receipt.controlledPlayerId) {
+      context.addIssue({
+        code: 'custom',
+        path: ['receipt', 'controlledPlayerId'],
+        message: 'the receipt must describe the controlled athlete',
+      });
+    }
+    const grant = (career.capBreakerGrants ?? []).find(
+      (candidate) => candidate.grantId === receipt.grantId,
+    );
+    if (grant === undefined) {
+      context.addIssue({
+        code: 'custom',
+        path: ['universe', 'career', 'capBreakerGrants'],
+        message: 'the spent grant is missing from the career',
+      });
+      return;
+    }
+    if (
+      grant.spent === null ||
+      grant.spent.rating !== receipt.rating ||
+      grant.spent.commandId !== command.commandId ||
+      grant.spent.revisionAfter !== universe.revision ||
+      grant.spent.capBefore !== receipt.capBefore ||
+      grant.spent.capAfter !== receipt.capAfter
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['universe', 'career', 'capBreakerGrants'],
+        message: 'the spent grant must match its receipt',
+      });
+    }
+    const player = cappedPlayerFactsOf(universe, career.controlledPlayerId);
+    if (player === null) {
+      context.addIssue({
+        code: 'custom',
+        path: ['universe', 'league'],
+        message: 'the controlled athlete is missing from the live league',
+      });
+      return;
+    }
+    if (player.caps[receipt.rating] !== receipt.capAfter) {
+      context.addIssue({
+        code: 'custom',
+        path: ['universe', 'league'],
+        message: 'the spent grant must raise the selected development cap by one',
+      });
+    }
+    if (player.ratings[receipt.rating] !== receipt.current) {
+      context.addIssue({
+        code: 'custom',
+        path: ['universe', 'league'],
+        message: 'spending a cap breaker cannot move a current rating',
+      });
+    }
+    if (player.overall !== receipt.overall) {
+      context.addIssue({
+        code: 'custom',
+        path: ['universe', 'league'],
+        message: 'spending a cap breaker cannot move the effective overall',
+      });
+    }
+  });
+export type HoopLegacyCapBreakerSpendCommitInput = z.infer<
+  typeof hoopLegacyCapBreakerSpendCommitInputSchema
 >;

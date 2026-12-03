@@ -53,6 +53,7 @@ export interface HoopLegacyPositionAssignmentPlan {
   readonly tradeOff: string;
   readonly ahead: readonly HoopLegacyDepthCompetitor[];
   readonly alternatePosition: Position | null;
+  readonly alternateReason: string | null;
   readonly preferredOpen: boolean;
   readonly options: readonly HoopLegacyPositionAssignmentOption[];
 }
@@ -188,12 +189,13 @@ function needFor(input: {
     .filter((entry) => entry.available)
     .map((entry) => entry.displayName)
     .slice(0, 2);
+  const [firstAhead, secondAhead] = aheadNames;
   const aheadText =
-    aheadNames.length === 0
+    firstAhead === undefined
       ? 'No healthy player is ahead there'
-      : aheadNames.length === 1
-        ? `${aheadNames[0]} is ahead there`
-        : `${aheadNames[0]} and ${aheadNames[1]} are ahead there`;
+      : secondAhead === undefined
+        ? `${firstAhead} is ahead there`
+        : `${firstAhead} and ${secondAhead} are ahead there`;
 
   if (injuredEstablished !== undefined) {
     return {
@@ -209,7 +211,7 @@ function needFor(input: {
     return {
       position: input.position,
       need: 'thin-rotation',
-      score: injuredEstablished !== undefined ? 3 : 2,
+      score: 2,
       reason: `No healthy ${group} is available at ${label}; the staff has to fill the spot from another position.`,
       tradeOff: `The ${label} minutes come with learning a new spot on the fly and leaving your preferred role.`,
       ahead,
@@ -343,8 +345,13 @@ export function hoopLegacyPositionAssignmentPlan(
   const evaluation = hoopLegacyAuditionEvaluationFor(
     playableSlotGroups([chosen.position])[0] ?? 'F',
   );
+  const [firstCriterion, secondCriterion] = evaluation;
   const evaluationText =
-    evaluation.length === 2 ? `${evaluation[0]} and ${evaluation[1]}` : (evaluation[0] ?? 'role');
+    firstCriterion === undefined
+      ? 'your role'
+      : secondCriterion === undefined
+        ? firstCriterion
+        : `${firstCriterion} and ${secondCriterion}`;
 
   return {
     preferredPosition,
@@ -354,12 +361,13 @@ export function hoopLegacyPositionAssignmentPlan(
     tradeOff: chosen.tradeOff,
     ahead: chosen.ahead,
     alternatePosition: requested,
+    alternateReason: alternate?.reason ?? null,
     preferredOpen,
     options: [
       optionOf({
         response: 'accept-minutes',
         label: 'Accept the minutes',
-        summary: `Cover ${chosen.position} and take the ${accepted.minutesPerGame} minutes the staff is offering.`,
+        summary: `Cover ${chosen.position} and take the ${String(accepted.minutesPerGame)} minutes the staff is offering.`,
         tradeOff: `You leave your preferred ${preferredPosition} role; the staff will judge you on ${evaluationText}.`,
         role: accepted,
         assignedPosition: chosen.position,
@@ -421,7 +429,9 @@ export function hoopLegacyPositionAssignmentResolution(input: {
         response: input.response,
         assignedPosition: input.plan.alternatePosition,
         roleAfter: option.role,
-        coachResponse: `The staff can use you at ${input.plan.alternatePosition} instead. ${input.plan.reason}`,
+        coachResponse: `The staff can use you at ${input.plan.alternatePosition} instead. ${
+          input.plan.alternateReason ?? input.plan.reason
+        }`,
       };
     }
     if (input.plan.preferredOpen) {

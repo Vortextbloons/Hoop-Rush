@@ -1,8 +1,13 @@
 import type {
   FullCourtHealthProfileSet,
   HoopLegacyAppliedApproach,
+  HoopLegacyCapBreakerSpendCommitInput,
+  HoopLegacyCapBreakerSpendReceipt,
   HoopLegacyCareerCommandReceipt,
   HoopLegacyDraftFacts,
+  HoopLegacyEarnedCapBreakerCommand,
+  HoopLegacyEarnedCapBreakerCommitInput,
+  HoopLegacyEarnedCapBreakerReceipt,
   HoopLegacyFixtureCommitInput,
   HoopLegacyFixtureCommitReceipt,
   HoopLegacyFreeAgentSigningCommand,
@@ -74,13 +79,17 @@ export interface HoopLegacyCareerCommandLookup {
     | 'undrafted-signing'
     | 'free-agent-signing'
     | 'rotation-audition'
-    | 'position-assignment';
+    | 'position-assignment'
+    | 'earned-cap-breaker'
+    | 'cap-breaker-spend';
   readonly command:
     | HoopLegacyStartCareerCommand
     | HoopLegacyUndraftedSigningCommand
     | HoopLegacyFreeAgentSigningCommand
     | HoopLegacyRotationAuditionCommitInput['command']
-    | HoopLegacyPositionAssignmentCommitInput['command'];
+    | HoopLegacyPositionAssignmentCommitInput['command']
+    | HoopLegacyEarnedCapBreakerCommand
+    | HoopLegacyCapBreakerSpendCommitInput['command'];
   readonly receipt: HoopLegacyCareerCommandReceipt;
 }
 
@@ -168,6 +177,16 @@ export interface HoopLegacyPositionAssignmentCommitResult {
   readonly receipt: HoopLegacyPositionAssignmentReceipt;
 }
 
+export interface HoopLegacyEarnedCapBreakerCommitResult {
+  readonly status: 'committed' | 'replayed';
+  readonly receipt: HoopLegacyEarnedCapBreakerReceipt;
+}
+
+export interface HoopLegacyCapBreakerSpendCommitResult {
+  readonly status: 'committed' | 'replayed';
+  readonly receipt: HoopLegacyCapBreakerSpendReceipt;
+}
+
 /** One universe snapshot with the committed player facts that snapshot scopes. */
 export interface HoopLegacyPlayerSeasonFactsRead {
   readonly universe: HoopLegacyUniverse;
@@ -199,6 +218,14 @@ export interface HoopLegacySeasonRepositoryPort extends HoopLegacyCareerReposito
   commitPositionAssignment(
     input: HoopLegacyPositionAssignmentCommitInput,
   ): Promise<HoopLegacyPositionAssignmentCommitResult>;
+  /** Stores an earned cap-breaker grant and its command receipt atomically. */
+  commitEarnedCapBreaker(
+    input: HoopLegacyEarnedCapBreakerCommitInput,
+  ): Promise<HoopLegacyEarnedCapBreakerCommitResult>;
+  /** Stores one cap-breaker spend, its cap change, and its command receipt atomically. */
+  commitCapBreakerSpend(
+    input: HoopLegacyCapBreakerSpendCommitInput,
+  ): Promise<HoopLegacyCapBreakerSpendCommitResult>;
   listGameFacts(
     universeId: string,
     offset?: number,

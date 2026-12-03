@@ -10,7 +10,11 @@ import {
   type HoopLegacyPlayerState,
   type HoopLegacyUniverse,
 } from '@hoop-rush/data-contracts';
-import { createHoopLegacyFreeAgentOffers, hoopLegacyPlayerOverall } from '@hoop-rush/engine';
+import {
+  createHoopLegacyContractCapBreakerGrant,
+  createHoopLegacyFreeAgentOffers,
+  hoopLegacyPlayerOverall,
+} from '@hoop-rush/engine';
 import { z } from 'zod';
 import type { HoopLegacyCareerDependencies } from './ports.ts';
 
@@ -233,6 +237,19 @@ export async function signHoopLegacyFreeAgent(
       ? { ...candidate, roster: [...candidate.roster, signedState] }
       : candidate,
   );
+  const contractGrant =
+    offer.perk === 'cap-breaker'
+      ? createHoopLegacyContractCapBreakerGrant({
+          offerId: offer.offerId,
+          franchiseId: offer.franchiseId,
+          seasonKey: universe.seasonKey,
+          grantedAtIso: command.signedAtIso,
+        })
+      : null;
+  const grants = [...(career.capBreakerGrants ?? [])];
+  if (contractGrant !== null && !grants.some((grant) => grant.grantId === contractGrant.grantId)) {
+    grants.push(contractGrant);
+  }
   const nextCareer: HoopLegacyCareer = {
     ...career,
     controlledPlayerVersionId: playerVersionId,
@@ -242,6 +259,7 @@ export async function signHoopLegacyFreeAgent(
     pendingOffers: [],
     freeAgentOffers: [],
     retirement: null,
+    ...(grants.length === 0 ? {} : { capBreakerGrants: grants }),
   };
   const nextUniverse: HoopLegacyUniverse = {
     ...universe,

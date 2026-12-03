@@ -4,6 +4,18 @@ export {
   type HoopLegacyAdvanceOutcome,
 } from './commands.ts';
 export {
+  claimHoopLegacyEarnedCapBreaker,
+  openHoopLegacyCapBreakers,
+  spendHoopLegacyCapBreaker,
+  type ClaimHoopLegacyEarnedCapBreakerInput,
+  type HoopLegacyCapBreakerSnapshot,
+  type HoopLegacyCapBreakerSpendOutcome,
+  type HoopLegacyEarnedCapBreakerOutcome,
+  type HoopLegacyEarnedCapBreakerRead,
+  type OpenHoopLegacyCapBreakersInput,
+  type SpendHoopLegacyCapBreakerInput,
+} from './cap-breakers.ts';
+export {
   advanceHoopLegacyOffseason,
   openHoopLegacyCareerRecap,
   openHoopLegacyLeagueHistory,
@@ -135,9 +147,11 @@ export {
 } from './game.ts';
 export type {
   HoopLegacyAdvanceDependencies,
+  HoopLegacyCapBreakerSpendCommitResult,
   HoopLegacyCareerCommandLookup,
   HoopLegacyCareerDependencies,
   HoopLegacyCareerRepositoryPort,
+  HoopLegacyEarnedCapBreakerCommitResult,
   HoopLegacyFixtureCommandLookup,
   HoopLegacyFixtureCommitResult,
   HoopLegacyFixtureSimulationRequest,

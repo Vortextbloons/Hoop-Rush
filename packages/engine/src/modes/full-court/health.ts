@@ -54,17 +54,20 @@ const REFERENCE_USAGE = 20;
 /**
  * Full Court-only overload policy. Legacy reuses the shared health helpers but
  * never enters this entry point, so these knobs leave Legacy games unchanged.
- * The knee sits just above a normal seven-man star's minutes and rises
- * quadratically: split minutes stay nearly free while a 45-minute load is harsh.
+ * The knee sits above a normal split's minutes and rises quadratically: split
+ * minutes stay near baseline while a 45-minute load gets a real penalty.
  */
-const FULL_COURT_INJURY_RATE_SCALE = 1.1;
-const FULL_COURT_OVERLOAD_KNEE_MINUTES = 36;
-const FULL_COURT_OVERLOAD_DOUBLING_MINUTES = 6;
-const FULL_COURT_CUMULATIVE_RISK_GAIN = 0.9;
-const FULL_COURT_MAX_ABSENCE_INCREASE = 0.75;
-const FULL_COURT_OVERLOAD_ABSENCE_GAIN = 0.25;
-const FULL_COURT_MAX_ABSENCE_GAMES = 28;
-const FULL_COURT_MAX_SEASON_ENERGY_LOSS = 0.12;
+const FULL_COURT_INJURY_RATE_SCALE = 1;
+const FULL_COURT_OVERLOAD_KNEE_MINUTES = 42;
+const FULL_COURT_OVERLOAD_DOUBLING_MINUTES = 5;
+const FULL_COURT_OVERLOAD_RISK_GAIN = 0.35;
+/** One reserve (a six-man roster) carries slightly more risk than deeper benches. */
+const FULL_COURT_THIN_ROSTER_RISK = 0.2;
+const FULL_COURT_CUMULATIVE_RISK_GAIN = 0.12;
+const FULL_COURT_MAX_ABSENCE_INCREASE = 0.08;
+const FULL_COURT_OVERLOAD_ABSENCE_GAIN = 0.06;
+const FULL_COURT_MAX_ABSENCE_GAMES = 27;
+const FULL_COURT_MAX_SEASON_ENERGY_LOSS = 0.04;
 
 function cumulativeStress(load: number): number {
   return Math.max(0, load - CUMULATIVE_GRACE) / (FULL_LOAD - CUMULATIVE_GRACE);
@@ -128,21 +131,32 @@ export function fullCourtWorkloadRiskMultiplier(
 function overloadFactor(minutes: number): number {
   const excess =
     Math.max(0, minutes - FULL_COURT_OVERLOAD_KNEE_MINUTES) / FULL_COURT_OVERLOAD_DOUBLING_MINUTES;
-  return 1 + excess * excess;
+  return 1 + FULL_COURT_OVERLOAD_RISK_GAIN * excess * excess;
+}
+
+/** Depth beyond the starting five absorbs an absence; a six-man roster has one. */
+function thinRosterRisk(rosterSize: number): number {
+  return 1 + FULL_COURT_THIN_ROSTER_RISK / Math.max(1, rosterSize - FULL_COURT_MIN_ROSTER);
 }
 
 /**
  * Single-game minutes and season-long cumulative load both scale the postgame
- * draw. The shared multiplier stays intact; this adds the overload knee and a
- * stronger cumulative contribution on top of it.
+ * draw. The shared multiplier stays intact; this adds the overload knee, a
+ * thin-bench factor, and a modest cumulative contribution on top of it.
  */
 function fullCourtOverloadRisk(
   seconds: number,
   cumulativeLoadBasisPoints: number | undefined,
+  rosterSize: number,
 ): number {
   const cumulative =
     1 + FULL_COURT_CUMULATIVE_RISK_GAIN * cumulativeStress(cumulativeLoadBasisPoints ?? 0);
-  return overloadFactor(seconds / 60) * cumulative;
+  return overloadFactor(seconds / 60) * thinRosterRisk(rosterSize) * cumulative;
+}
+
+function absenceOverloadFactor(minutes: number): number {
+  const excess = Math.max(0, minutes - FULL_COURT_OVERLOAD_KNEE_MINUTES) / 3;
+  return 1 + FULL_COURT_OVERLOAD_ABSENCE_GAIN * excess * excess;
 }
 
 function fullCourtAbsenceScale(
@@ -151,10 +165,8 @@ function fullCourtAbsenceScale(
 ): number {
   const stress = cumulativeStress(cumulativeLoadBasisPoints ?? 0);
   return Math.min(
-    1 + FULL_COURT_MAX_ABSENCE_INCREASE + FULL_COURT_OVERLOAD_ABSENCE_GAIN * 2,
-    1 +
-      FULL_COURT_MAX_ABSENCE_INCREASE * stress +
-      FULL_COURT_OVERLOAD_ABSENCE_GAIN * (overloadFactor(seconds / 60) - 1),
+    1 + FULL_COURT_MAX_ABSENCE_INCREASE + FULL_COURT_OVERLOAD_ABSENCE_GAIN * 4,
+    1 + FULL_COURT_MAX_ABSENCE_INCREASE * stress + (absenceOverloadFactor(seconds / 60) - 1),
   );
 }
 
@@ -207,8 +219,12 @@ const IN_GAME_INJURY_SHARE = 0.2;
 
 type Side = 'home' | 'away';
 
-function inGameHazardOf(rate: number, historicalMpg: number | null): number {
-  const share = (rate / 10_000) * IN_GAME_INJURY_SHARE * FULL_COURT_INJURY_RATE_SCALE;
+function inGameHazardOf(rate: number, historicalMpg: number | null, rosterSize: number): number {
+  const share =
+    (rate / 10_000) *
+    IN_GAME_INJURY_SHARE *
+    FULL_COURT_INJURY_RATE_SCALE *
+    thinRosterRisk(rosterSize);
   if (share <= 0) return 0;
   const exposureSeconds = Math.max(600, (historicalMpg ?? 32) * 60);
   return -Math.log1p(-Math.min(0.99, share)) / exposureSeconds;
@@ -227,6 +243,7 @@ function inGameHazardsOf(
     const hazard = inGameHazardOf(
       profile.episodesPer10kAppearances,
       player.anchors?.minutesPerGame ?? null,
+      team.roster.length,
     );
     if (hazard > 0) hazards[player.playerId] = hazard;
   }
@@ -602,6 +619,7 @@ export function runFullCourtGameWithHealth(
             fullCourtOverloadRisk(
               participant.seconds,
               health[side].players[participant.playerId]?.cumulativeLoadBasisPoints,
+              prepared[side].team.roster.length,
             ),
         }));
       const drawn = drawFullCourtInjuries({

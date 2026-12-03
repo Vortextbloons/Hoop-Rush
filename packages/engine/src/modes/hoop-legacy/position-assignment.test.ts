@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type { FullCourtAvailabilityEntry, SimulationPlayer } from '@hoop-rush/data-contracts';
-import { fullCourtTestPlayer, fullCourtTestRoster } from '../full-court/game-test-support.ts';
+import { fullCourtTestRoster } from '../full-court/game-test-support.ts';
 import {
   hoopLegacyPositionAssignmentPlan,
   hoopLegacyPositionAssignmentResolution,

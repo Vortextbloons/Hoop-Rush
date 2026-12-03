@@ -150,7 +150,7 @@ function displayNameOf(universe: HoopLegacyUniverse, franchiseId: string): strin
 }
 
 /** The availability the next fixture will use, resolved from the saved health rows. */
-export async function hoopLegacyAvailabilityAtCursor(
+async function availabilityAtCursor(
   universe: HoopLegacyUniverse,
   career: HoopLegacyCareer,
   dependencies: HoopLegacySeasonDependencies,
@@ -452,7 +452,7 @@ async function readSnapshot(
   dependencies: HoopLegacySeasonDependencies,
 ): Promise<HoopLegacyRookieOpportunitySnapshot> {
   const career = activeCareer(universe);
-  const availability = await hoopLegacyAvailabilityAtCursor(universe, career, dependencies);
+  const availability = await availabilityAtCursor(universe, career, dependencies);
   const audition = career.rotationAudition ?? null;
   const window =
     audition === null ? null : await committedWindow(universe, career, audition, dependencies);
@@ -610,7 +610,7 @@ export async function startHoopLegacyRotationAudition(
     throw auditionConflict('hoop legacy: this career already has an active rotation audition');
   }
   const roster = hoopLegacyLiveRosterPlayers(universe, career.placement?.franchiseId ?? '');
-  const availability = await hoopLegacyAvailabilityAtCursor(universe, career, dependencies);
+  const availability = await availabilityAtCursor(universe, career, dependencies);
   const readiness =
     roster.find((player) => player.playerId === career.controlledPlayerId)?.overall ?? 0;
   const investment = investmentFor(career);
@@ -729,7 +729,7 @@ export async function reviewHoopLegacyRotationAudition(
   if (window === null) {
     throw auditionConflict('hoop legacy: the rotation audition does not belong to this season');
   }
-  const availability = await hoopLegacyAvailabilityAtCursor(universe, career, dependencies);
+  const availability = await availabilityAtCursor(universe, career, dependencies);
   const evidence = evidenceFor({
     window,
     athletePlayerId: career.controlledPlayerId,

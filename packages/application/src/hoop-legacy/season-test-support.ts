@@ -1,13 +1,19 @@
 /* eslint-disable @typescript-eslint/require-await -- the in-memory repository mirrors the async port */
 import {
   canonicalJson,
+  hoopLegacyCapBreakerSpendCommitInputSchema,
+  hoopLegacyEarnedCapBreakerCommitInputSchema,
   hoopLegacyPlayoffBatchReceiptSchema,
   hoopLegacyPositionAssignmentCommitInputSchema,
   hoopLegacyPregameChoiceReceiptSchema,
   hoopLegacyRotationAuditionCommitInputSchema,
   hoopLegacySeasonBatchReceiptSchema,
+  type HoopLegacyCapBreakerSpendCommitInput,
+  type HoopLegacyCapBreakerSpendReceipt,
   type HoopLegacyCareerCommandReceipt,
   type HoopLegacyDraftFacts,
+  type HoopLegacyEarnedCapBreakerCommitInput,
+  type HoopLegacyEarnedCapBreakerReceipt,
   type HoopLegacyFixtureCommitInput,
   type HoopLegacyFixtureCommitReceipt,
   type HoopLegacyFreeAgentSigningCommitInput,
@@ -49,7 +55,9 @@ import {
   hoopLegacyPlayoffGameFactsFromSimulation,
 } from './season-game.ts';
 import type {
+  HoopLegacyCapBreakerSpendCommitResult,
   HoopLegacyCareerCommandLookup,
+  HoopLegacyEarnedCapBreakerCommitResult,
   HoopLegacyOffseasonCommandLookup,
   HoopLegacyRotationAuditionCommitResult,
   HoopLegacyOffseasonCommitResult,
@@ -318,6 +326,9 @@ export class MemoryHoopLegacySeasonRepository implements HoopLegacySeasonReposit
     const career = input.universe.career ?? null;
     if (career === null) throw new Error('missing career');
     const offer = input.command.offer;
+    const contractGrant = (career.capBreakerGrants ?? []).find(
+      (grant) => grant.source.kind === 'contract' && grant.source.offerId === offer.offerId,
+    );
     const receipt: HoopLegacyFreeAgentSigningReceipt = {
       commandId: input.command.commandId,
       universeId: input.command.universeId,
@@ -330,6 +341,7 @@ export class MemoryHoopLegacySeasonRepository implements HoopLegacySeasonReposit
       franchiseId: offer.franchiseId,
       yearsRemaining: offer.yearsRemaining,
       annualSalary: offer.annualSalary,
+      ...(contractGrant === undefined ? {} : { capBreakerGrantId: contractGrant.grantId }),
     };
     this.universe = input.universe;
     this.careerCommands.set(input.command.commandId, {
@@ -550,6 +562,62 @@ export class MemoryHoopLegacySeasonRepository implements HoopLegacySeasonReposit
     this.universe = validated.universe;
     this.careerCommands.set(validated.command.commandId, {
       kind: 'position-assignment',
+      command: validated.command,
+      receipt: validated.receipt,
+    });
+    return { status: 'committed', receipt: validated.receipt };
+  }
+
+  async commitEarnedCapBreaker(
+    input: HoopLegacyEarnedCapBreakerCommitInput,
+  ): Promise<HoopLegacyEarnedCapBreakerCommitResult> {
+    const validated = hoopLegacyEarnedCapBreakerCommitInputSchema.parse(input);
+    const stored = this.careerCommands.get(validated.command.commandId);
+    if (stored !== undefined) {
+      if (
+        stored.kind !== 'earned-cap-breaker' ||
+        canonicalJson(stored.command) !== canonicalJson(validated.command)
+      ) {
+        throw conflict('earned cap-breaker command payload changed');
+      }
+      return { status: 'replayed', receipt: stored.receipt as HoopLegacyEarnedCapBreakerReceipt };
+    }
+    const universe = this.universe;
+    if (universe === null) throw new Error('missing universe');
+    if (universe.revision !== validated.command.expectedRevision) {
+      throw stale('stale earned cap breaker');
+    }
+    this.universe = validated.universe;
+    this.careerCommands.set(validated.command.commandId, {
+      kind: 'earned-cap-breaker',
+      command: validated.command,
+      receipt: validated.receipt,
+    });
+    return { status: 'committed', receipt: validated.receipt };
+  }
+
+  async commitCapBreakerSpend(
+    input: HoopLegacyCapBreakerSpendCommitInput,
+  ): Promise<HoopLegacyCapBreakerSpendCommitResult> {
+    const validated = hoopLegacyCapBreakerSpendCommitInputSchema.parse(input);
+    const stored = this.careerCommands.get(validated.command.commandId);
+    if (stored !== undefined) {
+      if (
+        stored.kind !== 'cap-breaker-spend' ||
+        canonicalJson(stored.command) !== canonicalJson(validated.command)
+      ) {
+        throw conflict('cap-breaker spend command payload changed');
+      }
+      return { status: 'replayed', receipt: stored.receipt as HoopLegacyCapBreakerSpendReceipt };
+    }
+    const universe = this.universe;
+    if (universe === null) throw new Error('missing universe');
+    if (universe.revision !== validated.command.expectedRevision) {
+      throw stale('stale cap-breaker spend');
+    }
+    this.universe = validated.universe;
+    this.careerCommands.set(validated.command.commandId, {
+      kind: 'cap-breaker-spend',
       command: validated.command,
       receipt: validated.receipt,
     });

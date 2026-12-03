@@ -42,7 +42,7 @@ describe('FullCourtImpactCharts', () => {
       },
     });
     expect(body).toContain('Impact index 82 out of 100');
-    expect(body).toContain('IMPACT');
+    expect(body).not.toContain('>IMPACT<');
     expect(body).toContain('Offense');
     expect(body).toContain('Defense');
     expect(body).toContain('Two-way');
@@ -59,6 +59,6 @@ describe('FullCourtImpactCharts', () => {
     });
     expect(body).not.toContain('Impact profile');
     expect(body).not.toContain('Game-by-game net rating');
-    expect(body).toContain('IMPACT');
+    expect(body).not.toContain('>IMPACT<');
   });
 });

@@ -1,10 +1,7 @@
 import '../../../../../../packages/persistence/src/test-setup.ts';
 import { afterEach, expect, test } from 'bun:test';
 import { render } from 'svelte/server';
-import {
-  hoopLegacyControlledDevelopmentState,
-  type HoopLegacyCareerState,
-} from '@hoop-rush/application/hoop-legacy';
+import { hoopLegacyControlledDevelopmentState } from '@hoop-rush/application/hoop-legacy';
 import {
   hoopLegacyDevelopmentRecapSchema,
   hoopLegacyRiseRatingKeySchema,
@@ -31,7 +28,7 @@ import {
   type EngineHoopLegacyWorker,
 } from './hoop-legacy-test-worker.js';
 import { hoopLegacyDevelopmentRecapViewOf } from './hoop-legacy-season-presenter.js';
-import type { HoopLegacyDevelopmentOptionView } from './hoop-legacy-view.js';
+import type { HoopLegacyCareerState, HoopLegacyDevelopmentOptionView } from './hoop-legacy-view.js';
 
 const UNIVERSE_ID = 'legacy-controller-test';
 const SEED = seedSchema.parse('0123456789abcdef'.repeat(2));
@@ -162,7 +159,7 @@ test(
 
       const career = requireCareer(controller);
       const recap = career.season.developmentRecap;
-      if (recap === null) throw new Error('missing committed development recap');
+      if (recap == null) throw new Error('missing committed development recap');
       expect(recap.applied).toBe(true);
       expect(recap.skillLabel).toBe(moving.label);
       expect(recap.before).toBe(moving.current);
@@ -268,7 +265,7 @@ test(
 
       const career = requireCareer(controller);
       const recap = career.season.developmentRecap;
-      if (recap === null) throw new Error('missing watched development recap');
+      if (recap == null) throw new Error('missing watched development recap');
       expect(recap.skillLabel).toBe(picked.label);
       expect(recap.after).toBe(picked.current + picked.points);
       expect(worker.watchedFixtures).toBeGreaterThan(0);

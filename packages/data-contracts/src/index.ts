@@ -122,6 +122,7 @@ export * from './hoop-legacy-constants.ts';
 export * from './hoop-legacy-totals.ts';
 export * from './hoop-legacy-league.ts';
 export * from './hoop-legacy-development.ts';
+export * from './hoop-legacy-cap-breaker.ts';
 export * from './hoop-legacy-opportunity.ts';
 export * from './hoop-legacy-position.ts';
 export * from './hoop-legacy-career-entry.ts';
