@@ -1,4 +1,4 @@
-﻿import type { FullCourtSeasonScore } from '@hoop-rush/data-contracts';
+import type { FullCourtSeasonScore } from '@hoop-rush/data-contracts';
 import type { FullCourtPlayerSeasonRow } from './awards.ts';
 import type { FullCourtReportedPlayer } from './report.ts';
 import { fitRidge, type RidgeRow } from './impact-regression.ts';
@@ -46,6 +46,7 @@ export interface FullCourtImpactInput {
 
 interface PlayerTotals {
   readonly column: number;
+  readonly sharedPossessions: Map<string, number>;
   readonly on: Margin;
   readonly off: Margin;
   games: number;
@@ -259,7 +260,14 @@ export function buildFullCourtImpact(input: FullCourtImpactInput): FullCourtImpa
   const totals = new Map<string, PlayerTotals>(
     playerIds.map((id, column) => [
       id,
-      { column, on: emptyMargin(), off: emptyMargin(), games: 0, form: [] },
+      {
+        column,
+        sharedPossessions: new Map(),
+        on: emptyMargin(),
+        off: emptyMargin(),
+        games: 0,
+        form: [],
+      },
     ]),
   );
 
@@ -270,13 +278,23 @@ export function buildFullCourtImpact(input: FullCourtImpactInput): FullCourtImpa
     for (const pair of game.pairs) {
       addMargin(gameTotal, pair);
       // Fit deviations from the box-score priors for both fives on each scoring side.
-      const design = new Map<number, number>([[opponentColumn, -1]]);
+      const design = new Map<number, number>([
+        [opponentColumn, -1],
+        [playerIds.length + opponents.length, 1],
+      ]);
       let offensePrior = 0;
       let defensePrior = 0;
       for (const id of pair.players) {
         const total = totals.get(id);
         if (total === undefined) continue;
         design.set(total.column, 1);
+        for (const teammateId of pair.players) {
+          if (teammateId === id) continue;
+          total.sharedPossessions.set(
+            teammateId,
+            (total.sharedPossessions.get(teammateId) ?? 0) + possessions(pair),
+          );
+        }
         offensePrior += box.get(id)?.offense ?? 0;
         defensePrior += box.get(id)?.defense ?? 0;
         const on = onByPlayer.get(total) ?? emptyMargin();
@@ -322,9 +340,27 @@ export function buildFullCourtImpact(input: FullCourtImpactInput): FullCourtImpa
   const penalties = [
     ...playerIds.map(() => PLAYER_PENALTY),
     ...opponents.map(() => OPPONENT_PENALTY),
+    0,
   ];
   const offenseFit = fitRidge(offenseRows, penalties).coefficients;
-  const defenseFit = fitRidge(defenseRows, penalties).coefficients;
+  const independentPossessions = Array.from(totals.values(), (total) => {
+    const exposure = possessions(total.on);
+    let support = Math.min(exposure, possessions(total.off));
+    for (const [teammateId, shared] of total.sharedPossessions) {
+      const teammate = totals.get(teammateId);
+      if (teammate !== undefined) {
+        support = Math.min(support, exposure + possessions(teammate.on) - 2 * shared);
+      }
+    }
+    return support;
+  });
+  const defensePenalties = penalties.map((penalty, column) => {
+    const support = independentPossessions[column];
+    return support === undefined
+      ? penalty
+      : penalty * Math.max(1, penalty / Math.max(FULL_COURT_IMPACT_MIN_POSSESSIONS, support));
+  });
+  const defenseFit = fitRidge(defenseRows, defensePenalties).coefficients;
   const rows = Array.from(totals, ([id, total]): FullCourtImpactRow => {
     const profile = box.get(id);
     const { column } = total;
@@ -335,16 +371,19 @@ export function buildFullCourtImpact(input: FullCourtImpactInput): FullCourtImpa
     const onNet = netRating(total.on);
     const offNet = netRating(total.off);
     const exposure = possessions(total.on);
+    const offExposure = possessions(total.off);
+    const sampleMet = (independentPossessions[column] ?? 0) >= FULL_COURT_IMPACT_MIN_POSSESSIONS;
+    const rawIndex = rawOffense + rawDefense;
     return {
       player: { playerId: id, displayName: playerRows.get(id)?.displayName ?? id },
       games: total.games,
       possessions: Math.round(exposure),
-      offPossessions: Math.round(possessions(total.off)),
-      sampleMet: exposure >= FULL_COURT_IMPACT_MIN_POSSESSIONS,
-      index: tenth(offense + defense),
+      offPossessions: Math.round(offExposure),
+      sampleMet,
+      index: tenth(rawIndex),
       offense,
       defense,
-      seasonValue: Math.round(((rawOffense + rawDefense) * exposure) / 100) || 0,
+      seasonValue: Math.round((rawIndex * exposure) / 100) || 0,
       onOff: onNet === null || offNet === null ? null : tenth(onNet - offNet),
       factors: profile?.factors ?? [],
       form: total.form,

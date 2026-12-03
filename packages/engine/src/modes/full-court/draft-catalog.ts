@@ -8,9 +8,11 @@ import type {
 } from '@hoop-rush/data-contracts';
 import {
   assertCapRushCatalogSourceMatches,
-  capRushCatalogIndexOf,
+  adaptCapRushCatalog,
+  buildCapRushCatalogIndex,
   type CapRushCatalogIndex,
 } from '../cap-rush/catalog.ts';
+import { CAP_RUSH_MAX_OVERALL, CAP_RUSH_MIN_OVERALL } from '@hoop-rush/data-contracts';
 import { capRushSalaryDollars } from '../cap-rush/salary.ts';
 import { compareStrings } from '../../domain/math.ts';
 
@@ -27,13 +29,21 @@ export interface FullCourtSalaryPerson {
   readonly salaryDollars: number;
 }
 
+const fullCourtIndexes = new WeakMap<SeasonDraftCatalog, FullCourtCatalogIndex>();
 const cheapestPeopleCache = new WeakMap<FullCourtCatalogIndex, readonly FullCourtSalaryPerson[]>();
 
 export function fullCourtDraftIndexOf(
   catalog: SeasonDraftCatalog,
   source: CapRushCatalogIndex['catalog']['source'],
 ): FullCourtCatalogIndex {
-  const index = capRushCatalogIndexOf(catalog, source);
+  let index = fullCourtIndexes.get(catalog);
+  if (index === undefined) {
+    index = buildCapRushCatalogIndex(
+      adaptCapRushCatalog(catalog, source, true),
+      fullCourtSalaryDollarsOf,
+    );
+    fullCourtIndexes.set(catalog, index);
+  }
   assertCapRushCatalogSourceMatches(index.catalog.source, source);
   return index;
 }
@@ -76,7 +86,10 @@ export function fullCourtEligibleCandidates(
 
 /** Cap Rush's salary curve and era adjustment, reused unchanged. */
 export function fullCourtSalaryDollarsOf(player: CapRushSourcePlayer): number {
-  return capRushSalaryDollars(player.originalOverall, player.seasonKey);
+  return capRushSalaryDollars(
+    Math.max(CAP_RUSH_MIN_OVERALL, Math.min(CAP_RUSH_MAX_OVERALL, player.originalOverall)),
+    player.seasonKey,
+  );
 }
 
 function computeCheapestPeople(

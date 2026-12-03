@@ -663,6 +663,28 @@ describe('full court sandbox draft', () => {
     expect(fullCourtWarChestDollars(sandbox.state)).toBe(FULL_COURT_SANDBOX_PERK_ALLOWANCE_DOLLARS);
   });
 
+  it('signs a 100 OVR catalog version at its database rating', () => {
+    const setup = fullCourtTestSetup({ overalls: [100, 99, 70, 60] });
+    const version = setup.catalog.candidates.find(
+      (candidate) => candidate.summaryRatings.overallRating === 100,
+    );
+    if (version === undefined) throw new Error('Expected a 100 OVR catalog version');
+    const state = createFullCourtDraftState(
+      { ...setup.createCommand, variant: 'sandbox' },
+      setup.index,
+    );
+    const outcome = pickVersion(setup.index, state, version.playerVersionId);
+    expect(outcome.result.status).toBe('accepted');
+    expect(fullCourtDraftStateSchema.parse(outcome.state).picks[0]?.player.originalOverall).toBe(
+      100,
+    );
+    expect(
+      fullCourtEligibleCandidates(setup.index, setup.state).some(
+        (player) => player.originalOverall === 100,
+      ),
+    ).toBe(false);
+  });
+
   it('finishes at six and accepts ten unrestricted picks but not an eleventh', () => {
     const setup = sandboxSetup();
     const candidates = setup.index.catalog.candidates;

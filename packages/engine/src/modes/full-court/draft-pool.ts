@@ -6,6 +6,7 @@ import type {
   Position,
 } from '@hoop-rush/data-contracts';
 import {
+  CAP_RUSH_MIN_OVERALL,
   FULL_COURT_MIN_ROSTER_SIZE,
   FULL_COURT_POOL_TARGET_SIZE,
   FULL_COURT_POOL_VERSION,
@@ -38,6 +39,10 @@ const OPENING_TIER_CYCLE: readonly OvrTier[] = [
   'rotation',
 ];
 
+function inRegularDraftRange(player: CapRushSourcePlayer): boolean {
+  return player.originalOverall >= CAP_RUSH_MIN_OVERALL && player.originalOverall <= 99;
+}
+
 function ovrTierOf(overall: number): OvrTier {
   if (overall >= 85) return 'star';
   if (overall >= 76) return 'starter';
@@ -58,6 +63,7 @@ function groupDistinctPlayers(
 ): ReadonlyArray<readonly CapRushSourcePlayer[]> {
   const byPlayerId = new Map<PlayerId, CapRushSourcePlayer[]>();
   for (const candidate of index.catalog.candidates) {
+    if (!inRegularDraftRange(candidate)) continue;
     const list = byPlayerId.get(candidate.playerId);
     if (list === undefined) {
       byPlayerId.set(candidate.playerId, [candidate]);
@@ -189,7 +195,7 @@ export function createFullCourtDraftPool(input: {
   const rng = createRng(`${FULL_COURT_POOL_VERSION}\u0000${input.runSeed}`);
   const budgetCap = Math.min(input.money.hardLimitDollars, input.money.startingWarChestDollars);
   const franchiseStarCandidates = [...input.index.catalog.candidates]
-    .filter((candidate) => candidate.originalOverall >= 95)
+    .filter((candidate) => inRegularDraftRange(candidate) && candidate.originalOverall >= 95)
     .sort((a, b) => compareStrings(a.playerVersionId, b.playerVersionId))
     .filter((candidate) => {
       const restMin = fullCourtCheapestPeople(input.index)

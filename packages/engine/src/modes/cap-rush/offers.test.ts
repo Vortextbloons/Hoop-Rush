@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import type { CapRushCard, Position } from '@hoop-rush/data-contracts';
 import { CAP_RUSH_OFFER_RECIPE, POSITIONS } from '@hoop-rush/data-contracts';
+import { CAP_RUSH_TEST_OVERALLS } from '@hoop-rush/test-fixtures';
 import { capRushTestSetup } from './cap-rush-test-support.ts';
 import { capRushOfferLegalCardIds } from './feasibility.ts';
 import { generateCapRushOffer, generateCapRushReplacementOffer } from './offers.ts';
@@ -26,6 +27,21 @@ function bucketCounts(cards: readonly CapRushCard[]): Record<string, number> {
 }
 
 describe('cap rush offers', () => {
+  it('offers a 100 OVR player at the exact catalog rating', () => {
+    const perfect = capRushTestSetup({
+      overalls: CAP_RUSH_TEST_OVERALLS.map((overall) => (overall >= 95 ? 100 : overall)),
+    });
+    const offer = generateCapRushOffer({
+      index: perfect.index,
+      runSeed: perfect.state.runSeed,
+      round: 1,
+      slot: 'PG',
+      offerRevision: 0,
+      picks: [],
+    });
+    expect(offer.cards.find((card) => card.bucket === 'elite')?.source.originalOverall).toBe(100);
+  });
+
   it('builds the exact ten-card recipe for every position', () => {
     const expected = Object.fromEntries(
       CAP_RUSH_OFFER_RECIPE.map((rule) => [rule.bucket, rule.count]),

@@ -58,8 +58,12 @@ describe('cap rush salary curve', () => {
 
   it('rejects overalls outside the draft range', () => {
     expect(() => capRushSalaryThousands(39)).toThrow();
-    expect(() => capRushSalaryThousands(100)).toThrow();
+    expect(() => capRushSalaryThousands(101)).toThrow();
     expect(() => capRushSalaryThousands(80.5)).toThrow();
+  });
+
+  it('prices 100 OVR at the top salary tier', () => {
+    expect(capRushSalaryThousands(100)).toBe(capRushSalaryThousands(99));
   });
 });
 

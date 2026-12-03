@@ -110,8 +110,26 @@ function preparedSeason() {
     catalogSource,
     profile: DEFAULT_ERA_SIM_PROFILE,
   });
-  return { season, chosen, draft };
+  return { season, chosen, draft, field, catalog, catalogSource };
 }
+
+test('sandbox skips apron rating penalties even when payroll exceeds both aprons', () => {
+  const { draft, field, catalog, catalogSource, chosen, season: regular } = preparedSeason();
+  const sandbox = buildFullCourtRegularSeason({
+    draft: { ...draft, variant: 'sandbox' },
+    field,
+    catalog,
+    catalogSource,
+    profile: DEFAULT_ERA_SIM_PROFILE,
+  });
+  const userRatings = (season: typeof sandbox) =>
+    season.teams
+      .find((team) => team.teamId === season.userTeamId)
+      ?.roster.map((player) => player.ratings);
+  const catalogRatings = chosen.map((player) => player.detailedRatings);
+  expect(userRatings(regular)).not.toEqual(catalogRatings);
+  expect(userRatings(sandbox)).toEqual(catalogRatings);
+});
 
 test('indexes every fixture and future day set for the locked season', () => {
   const { season } = preparedSeason();

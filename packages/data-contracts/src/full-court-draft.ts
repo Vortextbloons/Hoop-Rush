@@ -7,6 +7,11 @@ import {
   capRushCatalogSourceSchema,
 } from './cap-rush-versions.ts';
 import { capRushSourcePlayerSchema } from './cap-rush-draft.ts';
+import { summaryRatingsSchema } from './player-season.ts';
+
+const fullCourtSourcePlayerSchema = capRushSourcePlayerSchema.extend({
+  originalOverall: summaryRatingsSchema.shape.overallRating,
+});
 export const FULL_COURT_DRAFT_SCHEMA_VERSION = 2;
 export const FULL_COURT_MONEY_VERSION = 'full-court-money-v1';
 export const FULL_COURT_POOL_VERSION = 'full-court-pool-v1';
@@ -316,7 +321,7 @@ export const fullCourtDraftPickSchema = z.object({
     .int()
     .min(0)
     .max(FULL_COURT_MAX_ROSTER_SIZE - 1),
-  player: capRushSourcePlayerSchema,
+  player: fullCourtSourcePlayerSchema,
   salaryDollars: z.number().int().nonnegative(),
 });
 export type FullCourtDraftPick = z.infer<typeof fullCourtDraftPickSchema>;
@@ -354,7 +359,7 @@ export const fullCourtOfferCardSchema = z.object({
     .min(0)
     .max(CAP_RUSH_OFFER_SIZE - 1),
   bucket: capRushBucketSchema,
-  player: capRushSourcePlayerSchema,
+  player: fullCourtSourcePlayerSchema,
   salaryDollars: z.number().int().nonnegative(),
 });
 export type FullCourtOfferCard = z.infer<typeof fullCourtOfferCardSchema>;

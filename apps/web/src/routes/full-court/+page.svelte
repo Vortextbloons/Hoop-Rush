@@ -217,23 +217,34 @@
 
   /**
    * Once the regular season is over the postseason screen is the only place that
-   * advances the bracket, so the page lands there and stays there until the
-   * champion is crowned. The nav still allows reading other tabs.
+   * advances the bracket, so the page lands there. When the bracket finishes it
+   * lands once on Final Review, where the final report is one click away. The
+   * nav still owns every later selection; a derived section would fight clicks.
    */
   const postseasonMode = $derived(
     playoff !== null || (season?.checkpoint.completedThroughSlot ?? 0) >= 82,
   );
   const runComplete = $derived(playoff?.championTeamId != null);
   let section = $state<(typeof seasonSections)[number]['value']>('home');
-  // Land on the postseason once the bracket exists, then let the nav own the
-  // selection: a derived section would fight every tab click.
   let landedOnPostseason = $state(false);
+  let landedOnFinal = $state(false);
   $effect(() => {
-    if (postseasonMode && !runComplete && !landedOnPostseason) {
+    if (!postseasonMode) {
+      landedOnPostseason = false;
+      landedOnFinal = false;
+      return;
+    }
+    if (runComplete) {
+      if (!landedOnFinal && current?.busy === false) {
+        landedOnFinal = true;
+        section = 'home';
+      }
+      return;
+    }
+    if (!landedOnPostseason) {
       landedOnPostseason = true;
       section = 'playoffs';
     }
-    if (!postseasonMode) landedOnPostseason = false;
   });
   const review = $derived(
     runComplete && season && current?.busy === false

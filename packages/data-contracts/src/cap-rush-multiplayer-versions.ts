@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { contentHashSchema } from './ids.ts';
 import {
   CAP_RUSH_HARD_LIMIT_DOLLARS,
+  CAP_RUSH_MAX_OVERALL,
   capRushBucketSchema,
   capRushVariantSchema,
 } from './cap-rush-versions.ts';
@@ -59,12 +60,12 @@ export interface CapRushMultiplayerBucketRule {
 }
 
 export const CAP_RUSH_MULTIPLAYER_BUCKET_RECIPE: readonly CapRushMultiplayerBucketRule[] = [
-  { bucket: 'elite', count: 2, minOverall: 95, maxOverall: 99 },
-  { bucket: 'star', count: 2, minOverall: 90, maxOverall: 99 },
+  { bucket: 'elite', count: 2, minOverall: 95, maxOverall: CAP_RUSH_MAX_OVERALL },
+  { bucket: 'star', count: 2, minOverall: 90, maxOverall: CAP_RUSH_MAX_OVERALL },
   { bucket: 'strong', count: 2, minOverall: 80, maxOverall: 89 },
   { bucket: 'rotation', count: 2, minOverall: 75, maxOverall: 79 },
   { bucket: 'budget', count: 2, minOverall: 60, maxOverall: 74 },
-  { bucket: 'wildcard', count: 2, minOverall: 40, maxOverall: 99 },
+  { bucket: 'wildcard', count: 2, minOverall: 40, maxOverall: CAP_RUSH_MAX_OVERALL },
 ];
 
 export const capRushMultiplayerVersionLocksSchema = z.object({

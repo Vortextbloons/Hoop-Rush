@@ -26,12 +26,12 @@ export interface CapRushCatalogIndex {
 
 function adaptSourcePlayer(
   candidate: SeasonDraftCatalog['candidates'][number],
+  useCatalogOverall: boolean,
 ): CapRushSourcePlayer | null {
   const overall = candidate.summaryRatings.overallRating;
   if (
-    !Number.isInteger(overall) ||
-    overall < CAP_RUSH_MIN_OVERALL ||
-    overall > CAP_RUSH_MAX_OVERALL
+    !useCatalogOverall &&
+    (!Number.isInteger(overall) || overall < CAP_RUSH_MIN_OVERALL || overall > CAP_RUSH_MAX_OVERALL)
   ) {
     return null;
   }
@@ -93,6 +93,7 @@ export function assertCapRushCatalogSourceMatches(
 export function adaptCapRushCatalog(
   catalog: SeasonDraftCatalog,
   source: CapRushCatalogSource,
+  useCatalogOverall = false,
 ): CapRushCatalog {
   const parsedSource = capRushCatalogSourceSchema.parse(source);
   if (parsedSource.catalogVersion !== catalog.catalogVersion) {
@@ -129,11 +130,11 @@ export function adaptCapRushCatalog(
       );
     }
     seenVersions.add(candidate.playerVersionId);
-    const adapted = adaptSourcePlayer(candidate);
+    const adapted = adaptSourcePlayer(candidate, useCatalogOverall);
     if (adapted !== null) candidates.push(adapted);
   }
   if (candidates.length === 0) {
-    throw new Error('cap rush catalog has no candidates with an overall in 40..99');
+    throw new Error('cap rush catalog has no eligible candidates');
   }
   // The source catalog is already parsed by `seasonDraftCatalogSchema`, and every
   // adapted field is copied from it, so re-validating all ~8k candidates here only
@@ -142,7 +143,11 @@ export function adaptCapRushCatalog(
   return adapted;
 }
 
-export function buildCapRushCatalogIndex(catalog: CapRushCatalog): CapRushCatalogIndex {
+export function buildCapRushCatalogIndex(
+  catalog: CapRushCatalog,
+  salaryOf = (player: CapRushSourcePlayer) =>
+    capRushSalaryDollars(player.originalOverall, player.seasonKey),
+): CapRushCatalogIndex {
   const byPlayerId = new Map<string, CapRushSourcePlayer[]>();
   const byVersionId = new Map<string, CapRushSourcePlayer>();
   const bySlot = new Map<Position, CapRushSourcePlayer[]>(POSITIONS.map((slot) => [slot, []]));
@@ -174,7 +179,7 @@ export function buildCapRushCatalogIndex(catalog: CapRushCatalog): CapRushCatalo
   for (const [slot, players] of bySlot) {
     const salaries = new Map<string, number>();
     for (const player of players) {
-      const salary = capRushSalaryDollars(player.originalOverall, player.seasonKey);
+      const salary = salaryOf(player);
       salaries.set(player.playerId, Math.min(salaries.get(player.playerId) ?? Infinity, salary));
     }
     salaryOptionsBySlot.set(

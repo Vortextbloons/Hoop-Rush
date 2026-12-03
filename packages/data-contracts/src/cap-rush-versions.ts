@@ -21,7 +21,7 @@ export const CAP_RUSH_DRAFT_ROUNDS = 5;
 export const CAP_RUSH_OFFER_SIZE = 10;
 export const CAP_RUSH_REROLL_LIMIT = 2;
 export const CAP_RUSH_MIN_OVERALL = 40;
-export const CAP_RUSH_MAX_OVERALL = 99;
+export const CAP_RUSH_MAX_OVERALL = 100;
 export const CAP_RUSH_CAP_LINE_DOLLARS = 125_000_000;
 export const CAP_RUSH_FIRST_APRON_DOLLARS = CAP_RUSH_CAP_LINE_DOLLARS * 1.2;
 export const CAP_RUSH_HARD_LIMIT_DOLLARS = CAP_RUSH_CAP_LINE_DOLLARS * 1.4;
@@ -75,12 +75,12 @@ export interface CapRushOfferBucketRule {
 }
 
 export const CAP_RUSH_OFFER_RECIPE: readonly CapRushOfferBucketRule[] = [
-  { bucket: 'elite', count: 1, minOverall: 95, maxOverall: 99 },
-  { bucket: 'star', count: 1, minOverall: 90, maxOverall: 99 },
+  { bucket: 'elite', count: 1, minOverall: 95, maxOverall: CAP_RUSH_MAX_OVERALL },
+  { bucket: 'star', count: 1, minOverall: 90, maxOverall: CAP_RUSH_MAX_OVERALL },
   { bucket: 'strong', count: 2, minOverall: 80, maxOverall: 89 },
   { bucket: 'rotation', count: 2, minOverall: 75, maxOverall: 79 },
   { bucket: 'budget', count: 2, minOverall: 60, maxOverall: 74 },
-  { bucket: 'wildcard', count: 2, minOverall: 40, maxOverall: 99 },
+  { bucket: 'wildcard', count: 2, minOverall: 40, maxOverall: CAP_RUSH_MAX_OVERALL },
 ];
 
 export interface CapRushSpinPurchase {

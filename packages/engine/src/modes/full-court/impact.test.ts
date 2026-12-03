@@ -250,7 +250,8 @@ describe('Full Court impact index', () => {
     expect(twoWay.defense).toBeGreaterThan(0);
     expect(result.rows.some((row) => row.index < 0)).toBe(true);
     for (const row of result.rows) {
-      expect(row.index).toBeCloseTo(row.offense + row.defense, 8);
+      expect(Math.abs(row.index - row.offense - row.defense)).toBeLessThan(0.11);
+      expect(row.sampleMet).toBe(true);
       expect(row.seasonValue).toBeCloseTo((row.index * row.possessions) / 100, -1);
       expect(row.form).toHaveLength(20);
       expect(row.factors).toHaveLength(8);
@@ -258,6 +259,81 @@ describe('Full Court impact index', () => {
     }
     expect(luka.form).not.toEqual(mourning.form);
     expect(luka.onOff).toBe(54.5);
+  });
+
+  it('absorbs a uniform scoring lift into the team baseline and flags inseparable teammates', () => {
+    const build = (scoringLift: number) =>
+      buildFullCourtImpact({
+        userTeamId: USER,
+        playerRows: [],
+        regularScores: [
+          score(1, 201 + 2 * scoringLift, 200, true, [
+            {
+              ...zeroPairStats,
+              homePlayerIds: ['luka', 'two-way', 'mourning', 'reaves', 'redick'],
+              awayPlayerIds: opponentIds,
+              homePossessions: 400,
+              awayPossessions: 400,
+              homePoints: 111 + scoringLift,
+              awayPoints: 100,
+            },
+            {
+              ...zeroPairStats,
+              homePlayerIds: ['bench', 'filler', 'mourning', 'reaves', 'redick'],
+              awayPlayerIds: opponentIds,
+              homePossessions: 400,
+              awayPossessions: 400,
+              homePoints: 90 + scoringLift,
+              awayPoints: 100,
+            },
+          ]),
+        ],
+      });
+    const result = build(0);
+    expect(build(40).rows.map((row) => [row.player.playerId, row.index, row.seasonValue])).toEqual(
+      result.rows.map((row) => [row.player.playerId, row.index, row.seasonValue]),
+    );
+    expect(result.rows.find((row) => row.player.playerId === 'luka')).toMatchObject({
+      possessions: 400,
+      offPossessions: 400,
+      sampleMet: false,
+    });
+  });
+
+  it('keeps defensive estimates anchored when a guard and rim protector rarely play apart', () => {
+    const pair = (homePlayerIds: string[], possessions: number, awayPoints: number) => ({
+      ...zeroPairStats,
+      homePlayerIds,
+      awayPlayerIds: opponentIds,
+      homePossessions: possessions,
+      awayPossessions: possessions,
+      homePoints: possessions,
+      awayPoints,
+    });
+    const shared = ['reaves', 'redick', 'two-way'];
+    const games = Array.from({ length: 70 }, (_, index) =>
+      score(index + 1, 100, 101, true, [
+        pair([...shared, 'luka', 'mourning'], 50, 50),
+        pair([...shared, 'bench', 'filler'], 50, 51),
+      ]),
+    );
+    games.push(
+      score(71, 100, 101, true, [
+        pair([...shared, 'luka', 'bench'], 50, 25),
+        pair([...shared, 'mourning', 'bench'], 50, 76),
+      ]),
+    );
+    const result = buildFullCourtImpact({
+      userTeamId: USER,
+      regularScores: games,
+      playerRows: rows.map((row) =>
+        row.playerId === 'mourning' ? { ...row, blocks: 120, defRebounds: 300 } : row,
+      ),
+    });
+    const guard = result.rows.find((row) => row.player.playerId === 'luka');
+    const center = result.rows.find((row) => row.player.playerId === 'mourning');
+    expect(guard).toMatchObject({ sampleMet: false });
+    expect(center?.defense ?? -Infinity).toBeGreaterThan(guard?.defense ?? Infinity);
   });
 
   it('derives an index from real simulated lineup facts', () => {

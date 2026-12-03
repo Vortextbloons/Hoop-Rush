@@ -19,7 +19,7 @@ export const capRushMultiplayerMarketPlayerSchema = z.object({
   bucket: capRushBucketSchema,
   franchiseId: franchiseIdSchema,
   seasonKey: z.string().min(4).max(11),
-  originalOverall: z.number().int().min(40).max(99),
+  originalOverall: capRushSourcePlayerSchema.shape.originalOverall,
   soloSalaryDollars: z.number().int().nonnegative(),
   minimumBidDollars: z.number().int().nonnegative(),
   source: capRushSourcePlayerSchema,

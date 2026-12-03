@@ -796,8 +796,9 @@
         <div class="mt-2 flex flex-wrap items-end justify-between gap-2">
           <p class="max-w-prose text-xs text-muted-foreground">
             {impact.gamesRecorded} of {seasonStats.lineups.gamesExpected} played games recorded. Impact
-            is estimated points per 100 possessions versus an average rotation player. * Provisional below
-            {FULL_COURT_IMPACT_MIN_POSSESSIONS} possessions.
+            estimates points per 100 possessions using box scores and lineup results, adjusted for team
+            performance. * Provisional with fewer than {FULL_COURT_IMPACT_MIN_POSSESSIONS}
+            possessions on or off the court, or too few possessions apart from a teammate.
           </p>
           <SegmentedControl
             label="Rank players by"

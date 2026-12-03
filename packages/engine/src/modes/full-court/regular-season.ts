@@ -110,8 +110,9 @@ export function buildFullCourtRegularSeason(input: {
     runSeed,
     variedStrength: draft.opponentVersion !== undefined,
   });
-  const payrollDollars = fullCourtPayrollDollars(draft.picks);
-  const userRoster = simulationRoster(chosen, payrollDollars, draft.money);
+  const apronPayrollDollars =
+    draft.variant === 'sandbox' ? 0 : fullCourtPayrollDollars(draft.picks);
+  const userRoster = simulationRoster(chosen, apronPayrollDollars, draft.money);
   const teams: FullCourtRegularSeasonTeam[] = [
     {
       teamId: assignment.franchiseId,

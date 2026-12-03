@@ -1,6 +1,6 @@
 <script lang="ts">
   import { buildFullCourtNotableMoments, type FullCourtPlayerSeasonRow } from '@hoop-rush/engine';
-  import { Award, Coins, LayoutGrid, Medal, Trophy, Users } from '@lucide/svelte';
+  import { Coins } from '@lucide/svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import type { FullCourtArt } from './full-court-art.ts';
@@ -25,15 +25,14 @@
   } = $props();
 
   const tabs = [
-    { value: 'summary', label: 'Summary', icon: LayoutGrid },
-    { value: 'roster', label: 'Roster', icon: Users },
-    { value: 'stats', label: 'Stats & Awards', icon: Award },
-    { value: 'achievements', label: 'Achievements', icon: Medal },
-    { value: 'playoffs', label: 'Playoffs', icon: Trophy },
+    { value: 'summary', label: 'Summary' },
+    { value: 'roster', label: 'Roster' },
+    { value: 'stats', label: 'Stats & Awards' },
+    { value: 'achievements', label: 'Achievements' },
+    { value: 'playoffs', label: 'Playoffs' },
   ] as const satisfies readonly {
     value: FullCourtReportTab;
     label: string;
-    icon: typeof LayoutGrid;
   }[];
 
   let activeTab = $state<FullCourtReportTab>('summary');
@@ -44,7 +43,6 @@
   const identity = $derived(
     userTeam === null || art === null ? null : art.teamFor(userTeam.teamId),
   );
-  const champion = $derived(entry.playoffStatus === 'champion');
   const userRow = $derived(
     [...data.standings.west, ...data.standings.east].find(
       (row) => row.teamId === data.userTeamId,
@@ -64,67 +62,54 @@
 </script>
 
 <section class="report" aria-label="Final report">
-  <header class="report-hero" data-champion={champion}>
-    <div class="report-hero-glow" aria-hidden="true"></div>
-    <div class="report-hero-inner">
-      <div class="report-hero-id">
-        {#if identity !== null && art !== null}
-          <span class="report-crest">
-            <TeamLogo
-              manifest={art.manifest}
-              franchiseId={identity.franchiseId}
-              teamExternalId={identity.teamExternalId}
-              alt=""
-              className="h-11 w-11"
-              eager
-            />
-          </span>
-        {/if}
-        <div class="min-w-0">
-          <p class="ui-label">{entry.variantLabel} · Final report</p>
-          <h1 class="report-team">{entry.teamName}</h1>
-          <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
-            <Badge tone={entry.playoffTone}>{entry.playoffLabel}</Badge>
-            <Badge class={entry.capStatusClass}>{entry.capStatusLabel}</Badge>
-            {#if userRow !== null}
-              <Badge tone="neutral">
-                #{userRow.seed}
-                {userRow.conference === 'east' ? 'East' : 'West'}
-              </Badge>
-            {/if}
-          </div>
-        </div>
-      </div>
-
-      <div class="report-hero-score">
-        <p class="report-record" aria-label={`${entry.regularRecordLabel} regular-season record`}>
-          {entry.regularRecordLabel}
-        </p>
-        <p class="ui-micro">Regular season</p>
-        <p class="report-hero-meta">
+  <header class="report-header">
+    <div class="flex min-w-0 items-center gap-3">
+      {#if identity !== null && art !== null}
+        <TeamLogo
+          manifest={art.manifest}
+          franchiseId={identity.franchiseId}
+          teamExternalId={identity.teamExternalId}
+          alt=""
+          className="h-12 w-12"
+          eager
+        />
+      {/if}
+      <div class="min-w-0">
+        <p class="ui-label">Full Court · Final report</p>
+        <h1
+          class="font-display mt-0.5 truncate text-3xl font-extrabold tracking-tight uppercase sm:text-4xl"
+        >
+          {entry.teamName}
+        </h1>
+        <p class="ui-micro mt-1">
           Point diff {entry.pointDiffLabel} · {entry.championName === entry.teamName
             ? 'you won the title'
             : `champion: ${entry.championName}`}
         </p>
       </div>
     </div>
-
-    {#if entry.achievements.length > 0}
-      <div class="report-achievements">
-        {#each entry.achievements.slice(0, 4) as achievement (achievement.id)}
-          <span class="report-achievement">
-            <Award size={12} aria-hidden="true" />
-            {achievement.name}
-          </span>
-        {/each}
-        {#if entry.achievements.length > 4}
-          <span class="report-achievement report-achievement-more">
-            +{entry.achievements.length - 4} more
-          </span>
-        {/if}
-      </div>
-    {/if}
+    <div class="flex flex-wrap items-center gap-2">
+      <span class="report-pill">
+        {entry.regularRecordLabel} · #{userRow?.seed ?? '—'}
+        {userRow === null ? '' : userRow.conference === 'east' ? 'East' : 'West'}
+      </span>
+      <Badge tone={entry.playoffTone}>{entry.playoffLabel}</Badge>
+      <Badge class={entry.capStatusClass}>{entry.capStatusLabel}</Badge>
+    </div>
   </header>
+
+  {#if entry.achievements.length > 0}
+    <div class="report-achievements">
+      {#each entry.achievements.slice(0, 4) as achievement (achievement.id)}
+        <span class="report-achievement">{achievement.name}</span>
+      {/each}
+      {#if entry.achievements.length > 4}
+        <span class="report-achievement report-achievement-more">
+          +{entry.achievements.length - 4} more
+        </span>
+      {/if}
+    </div>
+  {/if}
 
   <div class="report-tabs" role="tablist" aria-label="Final report sections">
     {#each tabs as tab (tab.value)}
@@ -137,7 +122,6 @@
         class="report-tab"
         onclick={() => (activeTab = tab.value)}
       >
-        <tab.icon size={14} aria-hidden="true" />
         {tab.label}
       </button>
     {/each}
@@ -191,113 +175,39 @@
 
 <style>
   .report {
-    --report-accent: var(--color-primary);
     display: flex;
     flex-direction: column;
     gap: 0.85rem;
   }
 
-  /* Hero */
-  .report-hero {
-    position: relative;
-    overflow: clip;
-    border: 1px solid color-mix(in srgb, var(--report-accent) 26%, var(--color-line-soft));
-    border-radius: 1rem;
-    background:
-      radial-gradient(
-        120% 150% at 8% -20%,
-        color-mix(in srgb, var(--report-accent) 16%, transparent),
-        transparent 62%
-      ),
-      linear-gradient(180deg, var(--color-surface-2), var(--color-surface-1) 76%);
-    padding: 1.15rem 1.25rem 0.95rem;
-  }
-  .report-hero[data-champion='true'] {
-    --report-accent: var(--color-accent);
-  }
-  .report-hero-glow {
-    position: absolute;
-    inset-inline: 0;
-    top: 0;
-    height: 3px;
-    background: linear-gradient(
-      90deg,
-      transparent,
-      var(--report-accent) 18%,
-      var(--report-accent) 82%,
-      transparent
-    );
-  }
-  .report-hero-inner {
-    position: relative;
+  /* Same header hierarchy as the in-game Full Court season header. */
+  .report-header {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: flex-end;
     justify-content: space-between;
-    gap: 1rem;
-  }
-  .report-hero-id {
-    display: flex;
-    min-width: 0;
-    align-items: center;
     gap: 0.75rem;
   }
-  .report-crest {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 3.25rem;
-    height: 3.25rem;
-    border: 1px solid color-mix(in srgb, var(--report-accent) 35%, transparent);
-    border-radius: 0.85rem;
-    background: color-mix(in srgb, var(--report-accent) 10%, transparent);
-  }
-  .report-team {
-    margin: 0;
-    font-family: var(--font-display);
-    font-size: clamp(1.5rem, 3.4vw, 2.05rem);
-    font-weight: 800;
-    letter-spacing: -0.01em;
-    line-height: 1.05;
-    text-transform: uppercase;
-    overflow-wrap: anywhere;
-  }
-  .report-hero-score {
-    display: grid;
-    justify-items: end;
-    min-width: 0;
-    text-align: right;
-  }
-  .report-record {
-    margin: 0;
-    color: var(--report-accent);
-    font-family: var(--font-display);
-    font-size: clamp(2.15rem, 6vw, 3.1rem);
-    font-weight: 900;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: -0.02em;
-    line-height: 0.95;
-  }
-  .report-hero-meta {
-    margin: 0.3rem 0 0;
-    color: var(--color-muted-foreground);
+
+  .report-pill {
+    padding: 0.3rem 0.7rem;
+    border: 1px solid color-mix(in srgb, var(--color-accent) 42%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+    color: var(--color-accent);
     font-family: var(--font-mono);
-    font-size: 0.65rem;
-    line-height: 1.5;
+    font-size: 0.625rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
   }
+
   .report-achievements {
-    position: relative;
     display: flex;
     flex-wrap: wrap;
     gap: 0.3rem;
-    margin-top: 0.85rem;
-    padding-top: 0.85rem;
-    border-top: 1px solid var(--color-line-soft);
   }
   .report-achievement {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
     padding: 0.15rem 0.5rem;
     border: 1px solid color-mix(in srgb, var(--color-accent) 45%, transparent);
     border-radius: 999px;
@@ -309,22 +219,19 @@
     letter-spacing: 0.08em;
     text-transform: uppercase;
   }
-
   .report-achievement-more {
     border-color: var(--color-line-soft);
     background: transparent;
     color: var(--color-muted-foreground);
   }
 
-  /* Tabs */
+  /* Match the season hub's tab strip. */
   .report-tabs {
     display: flex;
     gap: 0.25rem;
     overflow-x: auto;
-    padding: 0.25rem;
-    border: 1px solid var(--color-line-soft);
-    border-radius: 0.75rem;
-    background: var(--color-surface-1);
+    border-bottom: 1px solid var(--color-line-soft);
+    padding-bottom: 0.5rem;
     scrollbar-width: none;
   }
   .report-tabs::-webkit-scrollbar {
@@ -335,31 +242,29 @@
     min-height: 2.25rem;
     flex: none;
     align-items: center;
-    gap: 0.4rem;
-    padding: 0.35rem 0.8rem;
-    border: 1px solid transparent;
-    border-radius: 0.55rem;
+    justify-content: center;
+    padding: 0 0.8rem;
+    border-radius: 0.5rem;
     color: var(--color-muted-foreground);
-    font-family: var(--font-mono);
-    font-size: 0.66rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
+    font-family: var(--font-display);
+    font-size: 0.875rem;
+    font-weight: 800;
+    letter-spacing: 0.025em;
     text-transform: uppercase;
+    white-space: nowrap;
     cursor: pointer;
     outline: none;
     transition:
       color 150ms ease,
-      background-color 150ms ease,
-      border-color 150ms ease;
+      background-color 150ms ease;
   }
   .report-tab:hover {
-    color: var(--color-foreground);
     background: var(--color-surface-2);
+    color: var(--color-foreground);
   }
   .report-tab[aria-selected='true'] {
-    border-color: color-mix(in srgb, var(--report-accent) 55%, transparent);
-    background: color-mix(in srgb, var(--report-accent) 14%, transparent);
-    color: var(--report-accent);
+    background: var(--color-primary);
+    color: var(--color-primary-foreground);
   }
   .report-tab:focus-visible {
     outline: 2px solid var(--color-ring);
@@ -380,13 +285,6 @@
     justify-content: space-between;
     gap: 0.5rem;
     padding-top: 0.35rem;
-  }
-
-  @media (max-width: 560px) {
-    .report-hero-score {
-      justify-items: start;
-      text-align: left;
-    }
   }
 
   @media (prefers-reduced-motion: reduce) {
