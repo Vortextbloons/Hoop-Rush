@@ -90,16 +90,14 @@
   <div class="finish">
     <div class="finish-id">
       {#if championIdentity !== null && art !== null}
-        <span class="finish-crest">
-          <TeamLogo
-            manifest={art.manifest}
-            franchiseId={championIdentity.franchiseId}
-            teamExternalId={championIdentity.teamExternalId}
-            alt=""
-            className="h-9 w-9"
-            eager
-          />
-        </span>
+        <TeamLogo
+          manifest={art.manifest}
+          franchiseId={championIdentity.franchiseId}
+          teamExternalId={championIdentity.teamExternalId}
+          alt=""
+          className="h-9 w-9"
+          eager
+        />
       {/if}
       <div class="min-w-0">
         <p class="ui-label">{entry.playoffStatus === 'champion' ? 'Champions' : 'Champion'}</p>
@@ -140,7 +138,7 @@
 
 {#if userSeries.length > 0}
   <Panel as="section" padding="md" aria-label="Your series">
-    <SectionHeading eyebrow="Your path" title="Series by series" level={2} size="sm" />
+    <SectionHeading eyebrow="Your path" title="Series by series" level={2} size="md" />
     <ul class="mt-3 flex flex-col gap-1.5">
       {#each userSeries as series (series.seriesId)}
         {@const opponentId =
@@ -173,20 +171,10 @@
     align-items: center;
     gap: 0.7rem;
   }
-  .finish-crest {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 2.9rem;
-    height: 2.9rem;
-    border: 1px solid color-mix(in srgb, var(--color-accent) 40%, transparent);
-    border-radius: 0.7rem;
-    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-  }
   .finish-champion {
     margin: 0.1rem 0 0;
     font-family: var(--font-display);
-    font-size: 1.4rem;
+    font-size: clamp(1.4rem, 3vw, 2rem);
     font-weight: 800;
     line-height: 1.05;
     text-transform: uppercase;

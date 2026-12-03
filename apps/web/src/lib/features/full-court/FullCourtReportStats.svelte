@@ -71,14 +71,14 @@
     eyebrow="The box score"
     title="Season averages"
     level={2}
-    size="sm"
+    size="md"
     description="Regular-season per-game averages for your roster, taken from the saved game results."
   />
   {#if teamRows.length === 0}
     <p class="mt-3 text-xs text-muted-foreground">No player statistics were saved for this run.</p>
   {:else}
     <PlayerStatsSection
-      class="mt-3"
+      class="mt-4"
       surface="none"
       rows={teamRows}
       columns={statColumns}
@@ -107,7 +107,7 @@
     eyebrow="League"
     title="Final standings"
     level={2}
-    size="sm"
+    size="md"
     description={`Top ${String(CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS)} in each conference reached the bracket.`}
   >
     {#snippet actions()}

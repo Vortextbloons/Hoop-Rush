@@ -5,7 +5,7 @@
     FullCourtPlayerSeasonRow,
     FullCourtStandingsRow,
   } from '@hoop-rush/engine';
-  import { Dices, Gauge, Shield, TrendingUp, Users } from '@lucide/svelte';
+  import Badge from '#lib/components/ui/Badge.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
@@ -53,7 +53,7 @@
     description={entry.playoffLabel}
   />
 
-  <StatGrid class="mt-3" columns={4} mobile={2} gap="sm">
+  <StatGrid class="mt-4" columns={4} mobile={2} gap="md">
     <StatTile label="Record" size="md" surface="tile" value={entry.regularRecordLabel} />
     <StatTile label="Win rate" size="md" surface="tile" value={`${String(winPct)}%`} />
     <StatTile label="Point diff" size="md" surface="tile" value={entry.pointDiffLabel} />
@@ -61,20 +61,15 @@
   </StatGrid>
 
   {#if userRow !== null}
-    <div class="summary-strip mt-3">
-      <span class="summary-chip">
-        <TrendingUp size={12} aria-hidden="true" />
+    <div class="mt-4 flex flex-wrap items-center gap-1.5">
+      <Badge tone="primary">
         #{userRow.seed} seed · {userRow.conference === 'east' ? 'East' : 'West'}
-      </span>
-      <span class="summary-chip">
-        <Shield size={12} aria-hidden="true" />
+      </Badge>
+      <Badge tone="neutral">
         {userRow.pointsFor} scored · {userRow.pointsAgainst} allowed
-      </span>
+      </Badge>
       {#if leader !== null}
-        <span class="summary-chip">
-          <Users size={12} aria-hidden="true" />
-          {leader.displayName} · {leader.ppg.toFixed(1)} PPG
-        </span>
+        <Badge tone="neutral">{leader.displayName} · {leader.ppg.toFixed(1)} PPG</Badge>
       {/if}
     </div>
   {/if}
@@ -82,27 +77,23 @@
 
 <div class="grid gap-3 sm:grid-cols-2">
   <Panel as="section" padding="md" aria-label="Strategy">
-    <div class="flex items-center gap-2">
-      <Gauge size={14} class="text-primary" aria-hidden="true" />
-      <p class="ui-label">Strategy</p>
-    </div>
-    <p class="mt-2 text-sm font-semibold">{entry.strategySummary}</p>
-    <p class="mt-1 text-xs text-muted-foreground">
-      {entry.customRotation ? 'Custom rotation & minute targets' : 'Auto rotation'}
-    </p>
+    <SectionHeading
+      eyebrow="Strategy"
+      title={entry.strategySummary}
+      level={3}
+      size="sm"
+      description={entry.customRotation ? 'Custom rotation & minute targets' : 'Auto rotation'}
+    />
   </Panel>
 
   <Panel as="section" padding="md" aria-label="Economy">
-    <div class="flex items-center gap-2">
-      <Dices size={14} class="text-primary" aria-hidden="true" />
-      <p class="ui-label">Economy</p>
-    </div>
-    <p class="mt-2 text-sm font-semibold">
-      {entry.warChestSpentLabel} spent · {entry.warChestRemainingLabel} left
-    </p>
-    <p class="mt-1 text-xs text-muted-foreground">
-      Scouting {entry.scoutingSpentLabel}
-    </p>
+    <SectionHeading
+      eyebrow="Economy"
+      title={`${entry.warChestSpentLabel} spent · ${entry.warChestRemainingLabel} left`}
+      level={3}
+      size="sm"
+      description={`Scouting ${entry.scoutingSpentLabel}`}
+    />
   </Panel>
 </div>
 
@@ -126,26 +117,3 @@
     <FullCourtGameMomentsStrip moments={topMoments} {art} label="Signature performances" />
   </Panel>
 {/if}
-
-<style>
-  .summary-strip {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-  }
-  .summary-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 0.25rem 0.6rem;
-    border: 1px solid var(--color-line-soft);
-    border-radius: 999px;
-    background: var(--color-surface-2);
-    color: var(--color-muted-foreground);
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-  }
-</style>

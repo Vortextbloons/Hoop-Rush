@@ -48,7 +48,7 @@
     description={`${entry.payrollLabel} payroll · ${entry.capStatusLabel}`}
   />
 
-  <ul class="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+  <ul class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
     {#each entry.roster as player (player.playerId)}
       {@const row = statsByPlayer.get(player.playerId)}
       {@const minutes = minutesFor(player.playerId)}
@@ -130,9 +130,6 @@
     border: 1px solid var(--color-line-soft);
     border-radius: 0.75rem;
     background: var(--color-surface-1);
-    transition:
-      border-color 160ms ease,
-      background-color 160ms ease;
   }
   .player-card[data-starter='true'] {
     border-color: color-mix(in srgb, var(--color-primary) 32%, var(--color-line-soft));
@@ -226,11 +223,5 @@
     border-top: 1px solid var(--color-line-soft);
     color: var(--color-muted-foreground);
     font-size: 0.65rem;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .player-card {
-      transition: none;
-    }
   }
 </style>
