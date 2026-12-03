@@ -463,11 +463,19 @@ export function buildFullCourtImpact(input: FullCourtImpactInput): FullCourtImpa
     // shooting percentile so a reserve with a high TS% cannot outrank a creator.
     const weightedTs =
       ts === null ? 50 : percentileOf(leagueTs, ts) * (0.5 + 0.5 * (usagePercentile / 100));
+    // A creator's value also shows up in how much better his unit shoots and
+    // how few possessions it gives away, not just in his own box line.
+    const reliability = player.possessions / (player.possessions + 1200);
+    const shrinkBox = (value: number): number => 50 + (value - 50) * reliability;
+    const liftPercentile = percentileOf(leagueLift, liftOf(player));
+    const securityPercentile = percentileOf(leagueSecurity, securityOf(player));
     const boxOffense =
-      0.3 * weightedTs +
-      0.25 * percentileOf(leagueAssists, assistRate) +
-      0.25 * percentileOf(leaguePpg, (row?.points ?? 0) / Math.max(1, row?.games ?? 1)) +
-      0.2 * (100 - percentileOf(leagueTov, tovRate));
+      0.17 * weightedTs +
+      0.18 * percentileOf(leagueAssists, assistRate) +
+      0.3 * percentileOf(leaguePpg, (row?.points ?? 0) / Math.max(1, row?.games ?? 1)) +
+      0.12 * (100 - percentileOf(leagueTov, tovRate)) +
+      0.13 * liftPercentile +
+      0.1 * securityPercentile;
     const boxDefense =
       0.4 *
         percentileOf(
@@ -476,13 +484,14 @@ export function buildFullCourtImpact(input: FullCourtImpactInput): FullCourtImpa
         ) +
       0.3 * percentileOf(leagueDreb, rate(row?.defRebounds ?? 0, poss)) +
       0.3 * (100 - percentileOf(leagueFouls, foulRate));
-    const reliability = player.possessions / (player.possessions + 1200);
-    const adjustmentWeight = Math.min(0.35, reliability * 0.4);
+    const adjustmentWeight = Math.min(0.2, reliability * 0.25);
     const offense = clampIndex(
-      adjustmentWeight * (50 + offensiveRapm * RAPM_TO_INDEX) + (1 - adjustmentWeight) * boxOffense,
+      adjustmentWeight * (50 + offensiveRapm * RAPM_TO_INDEX) +
+        (1 - adjustmentWeight) * shrinkBox(boxOffense),
     );
     const defense = clampIndex(
-      adjustmentWeight * (50 + defensiveRapm * RAPM_TO_INDEX) + (1 - adjustmentWeight) * boxDefense,
+      adjustmentWeight * (50 + defensiveRapm * RAPM_TO_INDEX) +
+        (1 - adjustmentWeight) * shrinkBox(boxDefense),
     );
     const onNet =
       player.onPossessions > 0

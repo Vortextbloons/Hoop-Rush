@@ -1,10 +1,17 @@
 <script lang="ts">
-  import { franchiseAbbreviation } from '@hoop-rush/data-contracts';
-  import type { FullCourtAwardsBoard, FullCourtPlayerSeasonRow } from '@hoop-rush/engine';
+  import { franchiseAbbreviation, type FullCourtDraftState } from '@hoop-rush/data-contracts';
+  import type {
+    FullCourtAwardsBoard,
+    FullCourtCatalogIndex,
+    FullCourtPlayerSeasonRow,
+  } from '@hoop-rush/engine';
+  import { ArrowUpRight } from '@lucide/svelte';
   import PlayerStatsSection from '#lib/components/basketball/PlayerStatsSection.svelte';
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
+  import FullCourtPlayerScoutSheet from './FullCourtPlayerScoutSheet.svelte';
   import FullCourtPortrait from './FullCourtPortrait.svelte';
   import type { FullCourtArt } from './full-court-art.ts';
+  import { fullCourtSeasonProfileStats } from './full-court-scout-profile.ts';
   import {
     fullCourtSeasonStatColumns,
     fullCourtSeasonTotalsRow,
@@ -15,11 +22,15 @@
     rosterStats,
     userTeamId,
     art = null,
+    draft = null,
+    index = null,
   }: {
     awards: FullCourtAwardsBoard;
     rosterStats: readonly FullCourtPlayerSeasonRow[];
     userTeamId: string;
     art?: FullCourtArt | null;
+    draft?: FullCourtDraftState | null;
+    index?: FullCourtCatalogIndex | null;
   } = $props();
 
   let statScope = $state<'team' | 'leaders'>('team');
@@ -27,6 +38,23 @@
   let leaderCategory = $state<
     'scoring' | 'rebounding' | 'assists' | 'steals' | 'blocks' | 'threes'
   >('scoring');
+  let scoutPlayerId = $state<string | null>(null);
+  let scoutPlayerVersionId = $state<string | null>(null);
+  let scoutTeamId = $state<string | null>(null);
+
+  const canOpenProfile = $derived(index !== null);
+  const statsByPlayerId = $derived(
+    new Map(awards.playerRows.map((row) => [row.playerId, fullCourtSeasonProfileStats(row)])),
+  );
+  const scoutStats = $derived(
+    scoutPlayerId === null ? null : (statsByPlayerId.get(scoutPlayerId) ?? null),
+  );
+
+  function openScout(row: FullCourtPlayerSeasonRow): void {
+    scoutPlayerId = row.playerId;
+    scoutPlayerVersionId = row.playerVersionId ?? null;
+    scoutTeamId = row.teamId;
+  }
 
   const activeLeaders = $derived(awards.leaders[leaderCategory]);
   const tableRows = $derived(statScope === 'team' ? rosterStats : activeLeaders);
@@ -82,6 +110,7 @@
       statScope === 'team' ? 'your roster' : 'league leaders'
     }`}
     note={`${statValues === 'totals' ? 'Season totals' : 'Per-game averages'} · ${tableRows.length} players · PCT columns ignore volume`}
+    onrowselected={canOpenProfile ? (row) => openScout(row) : null}
     stickyIdentity
   >
     {#snippet actions()}
@@ -96,17 +125,41 @@
       {/if}
     {/snippet}
     {#snippet identity(row)}
-      <span class="ui-stats-player">
-        <FullCourtPortrait player={row} {art} size="sm" />
-        <span class="ui-stats-player-text">
-          <span class="ui-stats-player-name">
-            {row.displayName}
+      {#if canOpenProfile}
+        <button
+          type="button"
+          class="ui-stats-player min-h-10 border-0 bg-transparent p-0 text-left outline-none hover:text-accent focus-visible:ring-2 focus-visible:ring-ring"
+          aria-haspopup="dialog"
+          aria-label={`View ${row.displayName} player profile`}
+          onclick={(event) => {
+            event.stopPropagation();
+            openScout(row);
+          }}
+        >
+          <FullCourtPortrait player={row} {art} size="sm" />
+          <span class="ui-stats-player-text">
+            <span class="ui-stats-player-name">
+              {row.displayName}
+            </span>
+            <span class="ui-stats-player-meta">
+              {franchiseAbbreviation(row.teamId)} · {row.positions.slice(0, 2).join('/')}
+            </span>
           </span>
-          <span class="ui-stats-player-meta">
-            {franchiseAbbreviation(row.teamId)} · {row.positions.slice(0, 2).join('/')}
+          <ArrowUpRight size={12} aria-hidden="true" class="text-muted-foreground" />
+        </button>
+      {:else}
+        <span class="ui-stats-player">
+          <FullCourtPortrait player={row} {art} size="sm" />
+          <span class="ui-stats-player-text">
+            <span class="ui-stats-player-name">
+              {row.displayName}
+            </span>
+            <span class="ui-stats-player-meta">
+              {franchiseAbbreviation(row.teamId)} · {row.positions.slice(0, 2).join('/')}
+            </span>
           </span>
         </span>
-      </span>
+      {/if}
     {/snippet}
     {#snippet empty()}
       <p class="ui-stats-empty">Simulate a regular-season game to record player averages.</p>
@@ -115,15 +168,43 @@
       {#each tableRows as row (row.teamId + row.playerId)}
         <article class="stat-card">
           <div class="flex min-w-0 items-start gap-2.5">
-            <FullCourtPortrait player={row} {art} size="sm" />
-            <div class="min-w-0 flex-1">
-              <p class="stat-card-name" class:is-user={row.teamId === userTeamId}>
-                {row.displayName}
-              </p>
-              <p class="stat-card-meta">
-                {franchiseAbbreviation(row.teamId)} · {row.games} GP
-              </p>
-            </div>
+            {#if canOpenProfile}
+              <button
+                type="button"
+                class="flex min-w-0 flex-1 items-start gap-2.5 border-0 bg-transparent p-0 text-left outline-none hover:text-accent focus-visible:ring-2 focus-visible:ring-ring"
+                aria-haspopup="dialog"
+                aria-label={`View ${row.displayName} player profile`}
+                onclick={() => openScout(row)}
+              >
+                <FullCourtPortrait player={row} {art} size="sm" />
+                <div class="min-w-0 flex-1">
+                  <p
+                    class="stat-card-name flex items-center gap-1"
+                    class:is-user={row.teamId === userTeamId}
+                  >
+                    <span class="truncate">{row.displayName}</span>
+                    <ArrowUpRight
+                      size={12}
+                      aria-hidden="true"
+                      class="shrink-0 text-muted-foreground"
+                    />
+                  </p>
+                  <p class="stat-card-meta">
+                    {franchiseAbbreviation(row.teamId)} · {row.games} GP
+                  </p>
+                </div>
+              </button>
+            {:else}
+              <FullCourtPortrait player={row} {art} size="sm" />
+              <div class="min-w-0 flex-1">
+                <p class="stat-card-name" class:is-user={row.teamId === userTeamId}>
+                  {row.displayName}
+                </p>
+                <p class="stat-card-meta">
+                  {franchiseAbbreviation(row.teamId)} · {row.games} GP
+                </p>
+              </div>
+            {/if}
             <p class="stat-card-lead">
               {statValues === 'totals' ? Math.round(row.points) : row.ppg.toFixed(1)}<span>PPG</span
               >
@@ -141,6 +222,25 @@
       {/each}
     {/snippet}
   </PlayerStatsSection>
+{/if}
+
+{#if canOpenProfile && index !== null}
+  <FullCourtPlayerScoutSheet
+    ownRosterPlayer={scoutTeamId === userTeamId}
+    {draft}
+    {index}
+    {art}
+    playerId={scoutPlayerId}
+    playerVersionId={scoutPlayerVersionId}
+    stats={scoutStats}
+    onOpenChange={(open) => {
+      if (!open) {
+        scoutPlayerId = null;
+        scoutPlayerVersionId = null;
+        scoutTeamId = null;
+      }
+    }}
+  />
 {/if}
 
 <style>

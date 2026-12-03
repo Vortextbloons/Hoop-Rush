@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { FullCourtSeasonScore } from '@hoop-rush/data-contracts';
-import { createFullCourtSeasonCheckpoint } from '@hoop-rush/engine';
+import { createFullCourtSeasonCheckpoint, type FullCourtCatalogIndex } from '@hoop-rush/engine';
 import { render } from 'svelte/server';
 import FullCourtSeasonView from './FullCourtSeasonView.svelte';
 import { fullCourtSimulationNotice } from './full-court-season-presenter.ts';
@@ -112,5 +112,59 @@ describe('FullCourtSeasonView', () => {
 
     expect(awardsBody).toContain('Awards Race');
     expect(teamBody).not.toContain('Awards Race');
+  });
+
+  test('renders clickable player profile triggers in the Team roster stats table and cards when index is available', () => {
+    const userTeam = lock.season.teams.find((team) => team.teamId === userTeamId);
+    const oppTeamId = fixture.homeTeamId === userTeamId ? fixture.awayTeamId : fixture.homeTeamId;
+    const oppTeam = lock.season.teams.find((team) => team.teamId === oppTeamId);
+    const firstPlayer = userTeam?.roster[0];
+    const oppPlayer = oppTeam?.roster[0];
+    if (!firstPlayer || !oppPlayer) throw new Error('Missing roster player');
+    const userHome = fixture.homeTeamId === userTeamId;
+    const makeStatLine = (playerId: string, points: number, fgm: number) => ({
+      playerId,
+      started: true,
+      seconds: 1800,
+      points,
+      rebounds: 5,
+      offRebounds: 1,
+      defRebounds: 4,
+      assists: 4,
+      steals: 1,
+      blocks: 0,
+      turnovers: 2,
+      fouls: 2,
+      fgm,
+      fga: fgm + 5,
+      tpm: 11,
+      tpa: 20,
+      ftm: 10,
+      fta: 12,
+    });
+    const userLine = makeStatLine(firstPlayer.playerId, userHome ? 101 : 93, userHome ? 40 : 36);
+    const oppLine = makeStatLine(oppPlayer.playerId, userHome ? 93 : 101, userHome ? 36 : 40);
+    const scoreWithStats: FullCourtSeasonScore = {
+      ...score,
+      outcome: {
+        kind: 'played',
+        homePoints: 101,
+        awayPoints: 93,
+        playerStats: {
+          home: [userHome ? userLine : oppLine],
+          away: [userHome ? oppLine : userLine],
+        },
+      },
+    };
+    const { body } = render(FullCourtSeasonView, {
+      props: {
+        ...base,
+        section: 'team',
+        checkpoint: { ...checkpoint, completedThroughSlot: 20 },
+        scores: [scoreWithStats],
+        index: {} as FullCourtCatalogIndex,
+      },
+    });
+    expect(body).toContain(`aria-label="View ${firstPlayer.displayName} player profile"`);
   });
 });

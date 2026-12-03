@@ -73,6 +73,7 @@ const ARCHETYPES: readonly Archetype[] = [
       defensiveIq: 84,
     },
     tendencies: { passRate: 68, shotRate: 30, turnoverRate: 10 },
+    anchors: { pointsPerGame: 12, assistsPerGame: 11, turnoversPerGame: 2 },
   },
   {
     id: 'two-way',
@@ -91,6 +92,12 @@ const ARCHETYPES: readonly Archetype[] = [
       steal: 80,
       block: 72,
     },
+    anchors: {
+      pointsPerGame: 18,
+      assistsPerGame: 5,
+      stealsPerGame: 1.8,
+      blocksPerGame: 1.2,
+    },
   },
   {
     id: 'pure-scorer',
@@ -107,6 +114,12 @@ const ARCHETYPES: readonly Archetype[] = [
       perimeterDefense: 48,
       interiorDefense: 48,
       defensiveIq: 52,
+    },
+    anchors: {
+      pointsPerGame: 28,
+      assistsPerGame: 2,
+      turnoversPerGame: 3.5,
+      fieldGoalAttemptsPerGame: 23,
     },
   },
   {
@@ -126,6 +139,12 @@ const ARCHETYPES: readonly Archetype[] = [
       block: 94,
       defensiveRebound: 92,
     },
+    anchors: {
+      pointsPerGame: 8,
+      assistsPerGame: 1,
+      blocksPerGame: 3,
+      reboundsPerGame: 10,
+    },
   },
   {
     id: 'distributor',
@@ -144,6 +163,7 @@ const ARCHETYPES: readonly Archetype[] = [
       defensiveIq: 72,
     },
     tendencies: { passRate: 72, shotRate: 26, turnoverRate: 9 },
+    anchors: { pointsPerGame: 10, assistsPerGame: 13, turnoversPerGame: 2 },
   },
 ];
 

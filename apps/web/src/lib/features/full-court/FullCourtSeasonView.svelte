@@ -751,7 +751,14 @@
   </Panel>
 
   {#if awards !== null}
-    <FullCourtRosterStatsPanel {awards} rosterStats={userRosterStats} {userTeamId} {art} />
+    <FullCourtRosterStatsPanel
+      {awards}
+      rosterStats={userRosterStats}
+      {userTeamId}
+      {art}
+      {draft}
+      {index}
+    />
   {/if}
 
   <Panel as="section" padding="md" aria-label="Full Court lineup lab">

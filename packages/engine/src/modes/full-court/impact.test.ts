@@ -397,6 +397,29 @@ describe('Full Court impact index', () => {
     expect(scorer.index).toBeGreaterThan(reserve.index);
   });
 
+  it('ranks a 24-point scorer above a 10-point high-efficiency reserve', () => {
+    const closeRows = rows.map((row) => {
+      if (row.playerId === 'luka') {
+        return { ...row, points: 1900, games: 78, fga: 1500, fta: 500, assists: 320, tsPct: 0.56 };
+      }
+      if (row.playerId === 'bench') {
+        return { ...row, points: 780, games: 78, fga: 580, fta: 100, assists: 220, tsPct: 0.63 };
+      }
+      return row;
+    });
+    const result = buildFullCourtImpact({
+      userTeamId: USER,
+      regularScores: season(8),
+      playerRows: closeRows,
+    });
+    const scorer = result.rows.find((row) => row.player.playerId === 'luka');
+    const reserve = result.rows.find((row) => row.player.playerId === 'bench');
+    expect(scorer).toBeDefined();
+    expect(reserve).toBeDefined();
+    if (scorer === undefined || reserve === undefined) return;
+    expect(scorer.index).toBeGreaterThan(reserve.index);
+  });
+
   it('does not score missed games against an injured player', () => {
     const played = season(4);
     const missedGames: FullCourtSeasonScore[] = [];
