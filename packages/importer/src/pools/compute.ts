@@ -6,7 +6,7 @@ import { loadPostseasonEvidence } from '../ratings/overall-evidence.ts';
 import { readdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { z } from 'zod';
-import { hoopRushManifestSchema, parsePool } from '@hoop-rush/data-contracts';
+import { hoopRushManifestSchema, minimumTeamGames, parsePool } from '@hoop-rush/data-contracts';
 import {
   COHORT_NORMALIZATION_VERSION,
   DERIVATION_METHOD_VERSION,
@@ -1022,7 +1022,7 @@ export function computePool(
     }
     for (const stint of stints) {
       const games = Math.trunc(numFrom(stint.gamesPlayed));
-      if (games < MIN_TEAM_GAMES) {
+      if (games < minimumTeamGames(season)) {
         continue;
       }
       const pid = str(stint.playerExternalId);
@@ -1221,7 +1221,7 @@ export function computePool(
       heightInches: asNumberOrNull(player.heightInches),
       weightLbs: asNumberOrNull(player.weightLbs),
       eligibility: {
-        minimumTeamGames: MIN_TEAM_GAMES,
+        minimumTeamGames: minimumTeamGames(best.season),
         teamGames,
         teamMinutes,
       },

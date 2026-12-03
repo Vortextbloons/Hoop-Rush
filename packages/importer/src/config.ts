@@ -10,6 +10,7 @@ export const NBA_ROOT = process.env.HOOP_RUSH_NBA_ROOT ?? join(REPO_ROOT, 'raw-d
 export const RAW_CACHE = join(REPO_ROOT, '.raw_nba_cache');
 mkdirSync(RAW_CACHE, { recursive: true });
 export const DEFAULT_SEASONS = [
+  '2026-27',
   '2025-26',
   '2024-25',
   '2023-24',

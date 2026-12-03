@@ -95,9 +95,16 @@ describe('draft duel production catalog integration', () => {
         .filter((card) => card.family === 'Base')
         .map((card) => [card.sourcePlayerVersionId, card]),
     );
+    const exceptionPlayers: string[] = [];
     for (const entry of manifest.pools) {
       const pool = parsePool(JSON.parse(readFileSync(new URL(entry.url, manifestUrl), 'utf8')));
       for (const player of pool.players) {
+        if (player.eligibility.teamGames < 40) {
+          expect(player.seasonKey).toBe('2026-27');
+          expect(player.eligibility.minimumTeamGames).toBe(20);
+          expect(player.eligibility.teamGames).toBeGreaterThanOrEqual(20);
+          exceptionPlayers.push(player.displayName);
+        }
         const id = playerVersionId(
           player.playerId,
           player.franchiseId,
@@ -110,12 +117,13 @@ describe('draft duel production catalog integration', () => {
         expect(cards.get(id)?.summarySource).toEqual(player.summaryRatings);
       }
     }
+    expect(exceptionPlayers).toContain('Darryn Peterson');
   });
 
   it('loads exactly the validated base catalog', () => {
-    expect(catalog.entries.length).toBe(7943);
-    expect(catalog.playerIds.length).toBe(2998);
-    expect(new Set(catalog.entries.map((entry) => entry.card.cardId)).size).toBe(7943);
+    expect(catalog.entries.length).toBe(7993);
+    expect(catalog.playerIds.length).toBe(3010);
+    expect(new Set(catalog.entries.map((entry) => entry.card.cardId)).size).toBe(7993);
   });
   it('completes every draft path across seeds, fairness, and pick strategies', () => {
     for (const seed of ['prod-a', 'prod-b', 'prod-c']) {

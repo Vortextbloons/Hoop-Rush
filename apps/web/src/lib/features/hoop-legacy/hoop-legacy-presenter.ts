@@ -78,7 +78,7 @@ const ERA_DESCRIPTIONS: Readonly<Record<HoopLegacyEraId, string>> = {
   '1990s': 'Physical half-court basketball. Opens on the 1999-00 snapshot.',
   '2000s': 'Iso scoring, big-man anchors, and a slower half court. Opens on 2009-10.',
   '2010s': 'Spacing, switching, and the rise of the three-point wing. Opens on 2018-19.',
-  '2020s': 'The latest validated roster and simulation profile. Opens on 2025-26.',
+  '2020s': 'The latest validated roster and simulation profile.',
 };
 
 const ERA_SUPPLEMENT: Partial<Readonly<Record<HoopLegacyEraId, string>>> = {

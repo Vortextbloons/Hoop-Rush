@@ -72,45 +72,56 @@ export const playersIndexAltIdsSchema = z
   })
   .nullable();
 export type PlayersIndexAltIds = z.infer<typeof playersIndexAltIdsSchema>;
-export const peakPlayerSeasonSchema = z.object({
-  schemaVersion: z.union([z.literal(3), z.literal(4), z.literal(5)]),
-  playerId: playerIdSchema,
-  franchiseId: franchiseIdSchema,
-  eraId: eraIdSchema,
-  seasonKey: seasonKeySchema,
-  firstName: z.string().min(1).max(64),
-  lastName: z.string().min(1).max(64),
-  displayName: z.string().min(1).max(96),
-  playerExternalId: playerExternalIdSchema,
-  altIds: playersIndexAltIdsSchema.optional(),
-  positions: z.object({
-    primary: positionSchema,
-    secondary: z.array(positionSchema).max(4),
-    playable: positionUnionSchema,
-    sourceLabels: z.array(sourcePositionSchema).min(1),
-    normalizationVersion: positionNormalizationVersionSchema,
-  }),
-  heightInches: z.number().int().min(60).max(96).nullable(),
-  weightLbs: z.number().int().min(120).max(400).nullable(),
-  eligibility: z.object({
-    minimumTeamGames: z.literal(40),
-    teamGames: z.number().int().min(40),
-    teamMinutes: z.number().int().nonnegative(),
-  }),
-  selectionScore: z.number().min(0).max(999),
-  selectionScoreVersion: z.string().min(1).max(64),
-  stats: playerSeasonStatsSchema,
-  historicalTeamIdentity: historicalTeamIdentitySchema,
-  summaryRatings: summaryRatingsSchema,
-  ratingProfile: ratingProfileSchema.optional(),
-  playoffPerformance: playoffPerformanceSchema.optional(),
-  detailedRatings: simulationRatingsSchema,
-  tendencies: simulationTendenciesSchema,
-  anchors: simulationAnchorsSchema,
-  reconstructedThreePoint: reconstructedThreePointProfileSchema.optional(),
-  provenance: provenanceMapSchema,
-  source: sourceMetadataSchema,
-});
+export function minimumTeamGames(season: string): 20 | 40 {
+  return season === '2026-27' ? 20 : 40;
+}
+
+export const peakPlayerSeasonSchema = z
+  .object({
+    schemaVersion: z.union([z.literal(3), z.literal(4), z.literal(5)]),
+    playerId: playerIdSchema,
+    franchiseId: franchiseIdSchema,
+    eraId: eraIdSchema,
+    seasonKey: seasonKeySchema,
+    firstName: z.string().min(1).max(64),
+    lastName: z.string().min(1).max(64),
+    displayName: z.string().min(1).max(96),
+    playerExternalId: playerExternalIdSchema,
+    altIds: playersIndexAltIdsSchema.optional(),
+    positions: z.object({
+      primary: positionSchema,
+      secondary: z.array(positionSchema).max(4),
+      playable: positionUnionSchema,
+      sourceLabels: z.array(sourcePositionSchema).min(1),
+      normalizationVersion: positionNormalizationVersionSchema,
+    }),
+    heightInches: z.number().int().min(60).max(96).nullable(),
+    weightLbs: z.number().int().min(120).max(400).nullable(),
+    eligibility: z.object({
+      minimumTeamGames: z.union([z.literal(20), z.literal(40)]),
+      teamGames: z.number().int().min(20),
+      teamMinutes: z.number().int().nonnegative(),
+    }),
+    selectionScore: z.number().min(0).max(999),
+    selectionScoreVersion: z.string().min(1).max(64),
+    stats: playerSeasonStatsSchema,
+    historicalTeamIdentity: historicalTeamIdentitySchema,
+    summaryRatings: summaryRatingsSchema,
+    ratingProfile: ratingProfileSchema.optional(),
+    playoffPerformance: playoffPerformanceSchema.optional(),
+    detailedRatings: simulationRatingsSchema,
+    tendencies: simulationTendenciesSchema,
+    anchors: simulationAnchorsSchema,
+    reconstructedThreePoint: reconstructedThreePointProfileSchema.optional(),
+    provenance: provenanceMapSchema,
+    source: sourceMetadataSchema,
+  })
+  .refine(
+    ({ seasonKey, eligibility }) =>
+      eligibility.minimumTeamGames === minimumTeamGames(seasonKey) &&
+      eligibility.teamGames >= eligibility.minimumTeamGames,
+    { path: ['eligibility'], message: 'Team games must meet the season minimum' },
+  );
 export type PeakPlayerSeason = z.infer<typeof peakPlayerSeasonSchema>;
 export const franchiseEraPoolSchema = z.object({
   schemaVersion: z.union([z.literal(3), z.literal(4), z.literal(5)]),
