@@ -5,9 +5,9 @@ import {
   hoopLegacySeasonCheckpointSchema,
   parseModernRoster,
   seedSchema,
-  type HoopLegacyLeagueAddition,
   type HoopLegacySeasonCheckpoint,
   type HoopLegacyUniverse,
+  type SimulationPlayer,
 } from '@hoop-rush/data-contracts';
 import { hoopLegacySeasonDayBase, hoopLegacyStandardPresetBuild } from '@hoop-rush/engine';
 import {
@@ -35,22 +35,36 @@ async function loadPackagedProfile() {
   return eraSimulationProfileSchema.parse(await file.json());
 }
 
-function controlledAddition(universe: HoopLegacyUniverse): HoopLegacyLeagueAddition {
+function controlledAddition(universe: HoopLegacyUniverse): {
+  readonly franchiseId: string;
+  readonly player: SimulationPlayer;
+} {
   const career = universe.career ?? null;
   if (career === null) throw new Error('missing career');
-  const addition =
-    universe.league?.version === 1
-      ? universe.league.additions.find(
-          (candidate) => candidate.player.playerId === career.controlledPlayerId,
-        )
-      : undefined;
-  if (addition === undefined) throw new Error('missing controlled addition');
-  return addition;
+  const league = universe.league;
+  if (league?.version === 1) {
+    const addition = league.additions.find(
+      (candidate) => candidate.player.playerId === career.controlledPlayerId,
+    );
+    if (addition !== undefined) {
+      return { franchiseId: addition.franchiseId, player: addition.player };
+    }
+  } else if (league?.version === 2) {
+    for (const team of league.teams) {
+      const state = team.roster.find(
+        (candidate) => candidate.player.playerId === career.controlledPlayerId,
+      );
+      if (state !== undefined) {
+        return { franchiseId: team.franchiseId, player: state.player };
+      }
+    }
+  }
+  throw new Error('missing controlled addition');
 }
 
 function completeSeason(input: {
   readonly universe: HoopLegacyUniverse;
-  readonly addition: HoopLegacyLeagueAddition;
+  readonly addition: ReturnType<typeof controlledAddition>;
   readonly injuredForDays: number;
 }): HoopLegacySeasonCheckpoint {
   const [firstFranchise, secondFranchise] = input.universe.pinnedRoster.franchises;

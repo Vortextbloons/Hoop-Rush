@@ -68,6 +68,10 @@ export interface HoopLegacyDraftViewProps {
   readonly busyLabel?: string;
   readonly error?: HoopLegacyDraftErrorView | null;
   readonly onSign: (franchiseId: string, contractKind: HoopLegacyUndraftedContractKind) => void;
+  /** Declines every offer and keeps the career unsigned in free agency. */
+  readonly onDecline?: HoopLegacyViewAction;
+  readonly declineBusy?: boolean;
+  readonly declineLabel?: string;
   readonly onContinue: HoopLegacyViewAction;
   readonly onRetry?: HoopLegacyViewAction;
 }

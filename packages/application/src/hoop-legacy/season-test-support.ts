@@ -38,9 +38,13 @@ import {
   type HoopLegacyOffseasonReceipt,
   type HoopLegacyStartCareerCommitInput,
   type HoopLegacyStartCareerReceipt,
+  type HoopLegacyUndraftedDeclineCommitInput,
+  type HoopLegacyUndraftedDeclineReceipt,
   type HoopLegacyUndraftedSigningCommitInput,
   type HoopLegacyUndraftedSigningReceipt,
   type HoopLegacyUniverse,
+  type HoopLegacyUnsignedRecoveryCommitInput,
+  type HoopLegacyUnsignedRecoveryReceipt,
 } from '@hoop-rush/data-contracts';
 import {
   createEngineContext,
@@ -69,6 +73,8 @@ import type {
   HoopLegacySeasonBatchSimulationRequest,
   HoopLegacySeasonCommandLookup,
   HoopLegacySeasonRepositoryPort,
+  HoopLegacyUndraftedDeclineCommitResult,
+  HoopLegacyUnsignedRecoveryCommitResult,
 } from './ports.ts';
 
 function conflict(message: string): Error {
@@ -305,6 +311,32 @@ export class MemoryHoopLegacySeasonRepository implements HoopLegacySeasonReposit
     return { status: 'committed', receipt };
   }
 
+  async commitUndraftedDecline(
+    input: HoopLegacyUndraftedDeclineCommitInput,
+  ): Promise<HoopLegacyUndraftedDeclineCommitResult> {
+    const stored = this.careerCommands.get(input.command.commandId);
+    if (stored !== undefined) {
+      if (
+        stored.kind !== 'undrafted-decline' ||
+        canonicalJson(stored.command) !== canonicalJson(input.command)
+      ) {
+        throw conflict('undrafted-decline command payload changed');
+      }
+      return { status: 'replayed', receipt: stored.receipt as HoopLegacyUndraftedDeclineReceipt };
+    }
+    const universe = this.universe;
+    if (universe === null) throw new Error('missing universe');
+    if (universe.revision !== input.command.expectedRevision)
+      throw stale('stale undrafted-decline');
+    this.universe = input.universe;
+    this.careerCommands.set(input.command.commandId, {
+      kind: 'undrafted-decline',
+      command: input.command,
+      receipt: input.receipt,
+    });
+    return { status: 'committed', receipt: input.receipt };
+  }
+
   async commitFreeAgentSigning(input: HoopLegacyFreeAgentSigningCommitInput): Promise<{
     status: 'committed' | 'replayed';
     receipt: HoopLegacyFreeAgentSigningReceipt;
@@ -350,6 +382,32 @@ export class MemoryHoopLegacySeasonRepository implements HoopLegacySeasonReposit
       receipt,
     });
     return { status: 'committed', receipt };
+  }
+
+  async commitUnsignedRecovery(
+    input: HoopLegacyUnsignedRecoveryCommitInput,
+  ): Promise<HoopLegacyUnsignedRecoveryCommitResult> {
+    const stored = this.careerCommands.get(input.command.commandId);
+    if (stored !== undefined) {
+      if (
+        stored.kind !== 'unsigned-recovery' ||
+        canonicalJson(stored.command) !== canonicalJson(input.command)
+      ) {
+        throw conflict('unsigned-recovery command payload changed');
+      }
+      return { status: 'replayed', receipt: stored.receipt as HoopLegacyUnsignedRecoveryReceipt };
+    }
+    const universe = this.universe;
+    if (universe === null) throw new Error('missing universe');
+    if (universe.revision !== input.command.expectedRevision)
+      throw stale('stale unsigned-recovery');
+    this.universe = input.universe;
+    this.careerCommands.set(input.command.commandId, {
+      kind: 'unsigned-recovery',
+      command: input.command,
+      receipt: input.receipt,
+    });
+    return { status: 'committed', receipt: input.receipt };
   }
 
   async commitSeasonBatch(

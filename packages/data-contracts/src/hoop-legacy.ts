@@ -598,6 +598,66 @@ export const hoopLegacyCareerStatusSchema = z.enum([
 ]);
 export type HoopLegacyCareerStatus = z.infer<typeof hoopLegacyCareerStatusSchema>;
 
+/**
+ * One saved unsigned-recovery tryout. The attempt is the evidence record: the
+ * specialist skill worked on, the target team's honest fit, the score against
+ * that team's bar, and whether the club declined or made a real offer.
+ */
+export const hoopLegacyUnsignedRecoveryAttemptSchema = z
+  .object({
+    attemptId: idSchema,
+    commandId: commandIdSchema,
+    seasonKey: seasonKeySchema,
+    franchiseId: franchiseIdSchema,
+    focusRating: hoopLegacyRiseRatingKeySchema,
+    outcome: z.enum(['offer', 'declined']),
+    fit: z.number().int().min(0).max(100),
+    evidenceScore: z.number().int().min(0).max(100),
+    bar: z.number().int().min(0).max(100),
+    ratingBefore: z.number().int().min(0).max(100),
+    ratingAfter: z.number().int().min(0).max(100),
+    cap: z.number().int().min(0).max(100),
+    overallBefore: z.number().int().min(0).max(100),
+    overallAfter: z.number().int().min(0).max(100),
+    offerId: idSchema.nullable(),
+    reason: z.string().min(1).max(240),
+    committedAtIso: z.iso.datetime(),
+  })
+  .strict()
+  .superRefine((attempt, context) => {
+    if (attempt.ratingAfter < attempt.ratingBefore || attempt.ratingAfter > attempt.cap) {
+      context.addIssue({
+        code: 'custom',
+        path: ['ratingAfter'],
+        message: 'tryout work can only raise the focus skill toward its cap',
+      });
+    }
+    if (attempt.outcome === 'offer' && attempt.offerId === null) {
+      context.addIssue({
+        code: 'custom',
+        path: ['offerId'],
+        message: 'an accepted tryout must keep the offer it earned',
+      });
+    }
+    if (attempt.outcome === 'declined' && attempt.offerId !== null) {
+      context.addIssue({
+        code: 'custom',
+        path: ['offerId'],
+        message: 'a declined tryout cannot keep an offer',
+      });
+    }
+    if (attempt.evidenceScore >= attempt.bar !== (attempt.outcome === 'offer')) {
+      context.addIssue({
+        code: 'custom',
+        path: ['evidenceScore'],
+        message: 'the outcome must follow the evidence score against the team bar',
+      });
+    }
+  });
+export type HoopLegacyUnsignedRecoveryAttempt = z.infer<
+  typeof hoopLegacyUnsignedRecoveryAttemptSchema
+>;
+
 export const hoopLegacyCareerRetirementSchema = z
   .object({
     seasonKey: seasonKeySchema,
@@ -637,6 +697,11 @@ export const hoopLegacyCareerSchema = z
     pendingOffers: z.array(hoopLegacyUndraftedOfferSchema).max(5),
     /** Deterministic veteran offers while the controlled athlete is unsigned. */
     freeAgentOffers: z.array(hoopLegacyFreeAgentOfferSchema).max(5).optional(),
+    /**
+     * Saved unsigned-recovery tryouts. Optional so careers saved before the
+     * recovery path still parse; each attempt is committed once with its command.
+     */
+    unsignedRecoveryAttempts: z.array(hoopLegacyUnsignedRecoveryAttemptSchema).max(24).optional(),
     /**
      * Durable career cap-breaker entitlements. A standard builder starts with
      * creation allocations; earned and contract breakers are persisted here and
@@ -728,6 +793,18 @@ export const hoopLegacyCareerSchema = z
         });
       }
       offerFranchises.add(offer.franchiseId);
+    }
+    const attemptKeys = new Set<string>();
+    for (const attempt of career.unsignedRecoveryAttempts ?? []) {
+      if (attemptKeys.has(attempt.attemptId) || attemptKeys.has(attempt.commandId)) {
+        context.addIssue({
+          code: 'custom',
+          path: ['unsignedRecoveryAttempts'],
+          message: 'a recovery tryout cannot be stored twice',
+        });
+      }
+      attemptKeys.add(attempt.attemptId);
+      attemptKeys.add(attempt.commandId);
     }
     const grantIds = new Set<string>();
     let earnedGrants = 0;
@@ -1400,6 +1477,24 @@ export type HoopLegacyUndraftedSigningCommand = z.infer<
   typeof hoopLegacyUndraftedSigningCommandSchema
 >;
 
+/**
+ * Declines every recorded undrafted offer without signing. The athlete enters
+ * the canonical free-agent market with the exact draft identity, which is the
+ * same unsigned state the recovery tryout path already serves.
+ */
+export const hoopLegacyUndraftedDeclineCommandSchema = z
+  .object({
+    universeId: idSchema,
+    expectedRevision: z.number().int().nonnegative(),
+    commandId: commandIdSchema,
+    draftId: idSchema,
+    declinedAtIso: z.iso.datetime(),
+  })
+  .strict();
+export type HoopLegacyUndraftedDeclineCommand = z.infer<
+  typeof hoopLegacyUndraftedDeclineCommandSchema
+>;
+
 export const hoopLegacyCareerCommandReceiptBaseSchema = z.object({
   commandId: commandIdSchema,
   universeId: idSchema,
@@ -1432,6 +1527,18 @@ export const hoopLegacyUndraftedSigningReceiptSchema = hoopLegacyCareerCommandRe
   });
 export type HoopLegacyUndraftedSigningReceipt = z.infer<
   typeof hoopLegacyUndraftedSigningReceiptSchema
+>;
+
+export const hoopLegacyUndraftedDeclineReceiptSchema = hoopLegacyCareerCommandReceiptBaseSchema
+  .extend({
+    declinedAtIso: z.iso.datetime(),
+  })
+  .strict()
+  .refine((receipt) => receipt.revisionAfter === receipt.revisionBefore + 1, {
+    message: 'an undrafted decline must advance one revision',
+  });
+export type HoopLegacyUndraftedDeclineReceipt = z.infer<
+  typeof hoopLegacyUndraftedDeclineReceiptSchema
 >;
 
 export const hoopLegacyFreeAgentSigningReceiptSchema = hoopLegacyCareerCommandReceiptBaseSchema
@@ -1492,14 +1599,39 @@ export type HoopLegacyCapBreakerSpendReceipt = z.infer<
   typeof hoopLegacyCapBreakerSpendReceiptSchema
 >;
 
+export const hoopLegacyUnsignedRecoveryReceiptSchema = hoopLegacyCareerCommandReceiptBaseSchema
+  .extend({
+    seasonKey: seasonKeySchema,
+    attemptId: idSchema,
+    franchiseId: franchiseIdSchema,
+    focusRating: hoopLegacyRiseRatingKeySchema,
+    outcome: z.enum(['offer', 'declined']),
+    offerId: idSchema.nullable(),
+    ratingBefore: z.number().int().min(0).max(100),
+    ratingAfter: z.number().int().min(0).max(100),
+    cap: z.number().int().min(0).max(100),
+    overallBefore: z.number().int().min(0).max(100),
+    overallAfter: z.number().int().min(0).max(100),
+    committedAtIso: z.iso.datetime(),
+  })
+  .strict()
+  .refine((receipt) => receipt.revisionAfter === receipt.revisionBefore + 1, {
+    message: 'an unsigned-recovery tryout must advance one revision',
+  });
+export type HoopLegacyUnsignedRecoveryReceipt = z.infer<
+  typeof hoopLegacyUnsignedRecoveryReceiptSchema
+>;
+
 export type HoopLegacyCareerCommandReceipt =
   | HoopLegacyStartCareerReceipt
   | HoopLegacyUndraftedSigningReceipt
+  | HoopLegacyUndraftedDeclineReceipt
   | HoopLegacyFreeAgentSigningReceipt
   | HoopLegacyRotationAuditionReceipt
   | HoopLegacyPositionAssignmentReceipt
   | HoopLegacyEarnedCapBreakerReceipt
-  | HoopLegacyCapBreakerSpendReceipt;
+  | HoopLegacyCapBreakerSpendReceipt
+  | HoopLegacyUnsignedRecoveryReceipt;
 
 export const hoopLegacyStartCareerCommitInputSchema = z
   .object({
@@ -1651,29 +1783,54 @@ export const hoopLegacyStartCareerCommitInputSchema = z
       }
     }
     const league = universe.league;
-    const additions = league !== undefined && league.version === 1 ? league.additions : [];
-    const picksByProspect = new Map(draft.picks.map((pick) => [pick.prospectId, pick]));
-    for (const addition of additions) {
-      const pick = picksByProspect.get(addition.player.playerId);
-      if (
-        addition.source !== 'draft' ||
-        pick === undefined ||
-        pick.franchiseId !== addition.franchiseId ||
-        pick.pick !== addition.draftPick
-      ) {
+    if (league?.version === 2) {
+      /**
+       * A canonical entry exists only when draft-night room-making was needed.
+       * Every pick must still be applied exactly once: rostered by its picking
+       * team, or released into free agency to make room for a teammate's pick.
+       */
+      const teamByPlayer = new Map<string, string>();
+      for (const team of league.teams) {
+        for (const state of team.roster) {
+          teamByPlayer.set(state.player.playerId, team.franchiseId);
+        }
+      }
+      const freeAgentIds = new Set(league.freeAgents.map((state) => state.player.playerId));
+      for (const pick of draft.picks) {
+        const teamId = teamByPlayer.get(pick.prospectId);
+        if (teamId === pick.franchiseId) continue;
+        if (teamId === undefined && freeAgentIds.has(pick.prospectId)) continue;
+        context.addIssue({
+          code: 'custom',
+          path: ['universe', 'league'],
+          message: 'career entry must apply every recorded draft pick to the live league',
+        });
+      }
+    } else {
+      const additions = league?.version === 1 ? league.additions : [];
+      const picksByProspect = new Map(draft.picks.map((pick) => [pick.prospectId, pick]));
+      for (const addition of additions) {
+        const pick = picksByProspect.get(addition.player.playerId);
+        if (
+          addition.source !== 'draft' ||
+          pick === undefined ||
+          pick.franchiseId !== addition.franchiseId ||
+          pick.pick !== addition.draftPick
+        ) {
+          context.addIssue({
+            code: 'custom',
+            path: ['universe', 'league', 'additions'],
+            message: 'every career-entry addition must match a recorded draft pick',
+          });
+        }
+      }
+      if (additions.length !== draft.picks.length) {
         context.addIssue({
           code: 'custom',
           path: ['universe', 'league', 'additions'],
-          message: 'every career-entry addition must match a recorded draft pick',
+          message: 'career entry must apply every recorded draft pick to the live league',
         });
       }
-    }
-    if (additions.length !== draft.picks.length) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'league', 'additions'],
-        message: 'career entry must apply every recorded draft pick to the live league',
-      });
     }
   });
 export type HoopLegacyStartCareerCommitInput = z.infer<
@@ -1759,47 +1916,185 @@ export const hoopLegacyUndraftedSigningCommitInputSchema = z
       });
     }
     const league = universe.league;
-    const additions = league !== undefined && league.version === 1 ? league.additions : [];
-    const picksByProspect = new Map(draft.picks.map((pick) => [pick.prospectId, pick]));
-    const draftAdditions = additions.filter((addition) => addition.source === 'draft');
-    for (const addition of draftAdditions) {
-      const pick = picksByProspect.get(addition.player.playerId);
+    if (league?.version === 2) {
+      const teamByPlayer = new Map<string, string>();
+      for (const team of league.teams) {
+        for (const state of team.roster) {
+          teamByPlayer.set(state.player.playerId, team.franchiseId);
+        }
+      }
+      const freeAgentIds = new Set(league.freeAgents.map((state) => state.player.playerId));
+      for (const pick of draft.picks) {
+        const teamId = teamByPlayer.get(pick.prospectId);
+        if (teamId === pick.franchiseId) continue;
+        if (teamId === undefined && freeAgentIds.has(pick.prospectId)) continue;
+        context.addIssue({
+          code: 'custom',
+          path: ['universe', 'league'],
+          message: 'stored draft additions must cover every recorded draft pick',
+        });
+      }
       if (
-        pick === undefined ||
-        pick.franchiseId !== addition.franchiseId ||
-        pick.pick !== addition.draftPick
+        career === null ||
+        careerPlacement === null ||
+        teamByPlayer.get(career.controlledPlayerId) !== careerPlacement.franchiseId
+      ) {
+        context.addIssue({
+          code: 'custom',
+          path: ['universe', 'league'],
+          message: 'a signing must add exactly the controlled player to the accepted team',
+        });
+      }
+    } else {
+      const additions = league?.version === 1 ? league.additions : [];
+      const picksByProspect = new Map(draft.picks.map((pick) => [pick.prospectId, pick]));
+      const draftAdditions = additions.filter((addition) => addition.source === 'draft');
+      for (const addition of draftAdditions) {
+        const pick = picksByProspect.get(addition.player.playerId);
+        if (
+          pick === undefined ||
+          pick.franchiseId !== addition.franchiseId ||
+          pick.pick !== addition.draftPick
+        ) {
+          context.addIssue({
+            code: 'custom',
+            path: ['universe', 'league', 'additions'],
+            message: 'stored draft additions must match the recorded draft picks',
+          });
+        }
+      }
+      if (draftAdditions.length !== draft.picks.length) {
+        context.addIssue({
+          code: 'custom',
+          path: ['universe', 'league', 'additions'],
+          message: 'stored draft additions must cover every recorded draft pick',
+        });
+      }
+      const signedAdditions = additions.filter(
+        (addition) => addition.source === 'undrafted-signing',
+      );
+      const signedAddition = signedAdditions[0];
+      if (
+        signedAdditions.length !== 1 ||
+        signedAddition === undefined ||
+        signedAddition.player.playerId !== career?.controlledPlayerId ||
+        signedAddition.franchiseId !== careerPlacement?.franchiseId
       ) {
         context.addIssue({
           code: 'custom',
           path: ['universe', 'league', 'additions'],
-          message: 'stored draft additions must match the recorded draft picks',
+          message: 'a signing must add exactly the controlled player to the accepted team',
         });
       }
-    }
-    if (draftAdditions.length !== draft.picks.length) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'league', 'additions'],
-        message: 'stored draft additions must cover every recorded draft pick',
-      });
-    }
-    const signedAdditions = additions.filter((addition) => addition.source === 'undrafted-signing');
-    const signedAddition = signedAdditions[0];
-    if (
-      signedAdditions.length !== 1 ||
-      signedAddition === undefined ||
-      signedAddition.player.playerId !== career?.controlledPlayerId ||
-      signedAddition.franchiseId !== careerPlacement?.franchiseId
-    ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'league', 'additions'],
-        message: 'a signing must add exactly the controlled player to the accepted team',
-      });
     }
   });
 export type HoopLegacyUndraftedSigningCommitInput = z.infer<
   typeof hoopLegacyUndraftedSigningCommitInputSchema
+>;
+
+/**
+ * One declined-offer transition. The draft facts do not change: the recorded
+ * offers stay as evidence, the career clears them, and the athlete enters the
+ * canonical free-agent pool under the same person and version identity.
+ */
+export const hoopLegacyUndraftedDeclineCommitInputSchema = z
+  .object({
+    command: hoopLegacyUndraftedDeclineCommandSchema,
+    universe: hoopLegacyUniverseSchema,
+    receipt: hoopLegacyUndraftedDeclineReceiptSchema,
+  })
+  .strict()
+  .superRefine((input, context) => {
+    const { command, universe, receipt } = input;
+    if (command.universeId !== universe.universeId || receipt.universeId !== universe.universeId) {
+      context.addIssue({
+        code: 'custom',
+        path: ['universe', 'universeId'],
+        message: 'the command, receipt, and universe must name the same universe',
+      });
+    }
+    if (universe.revision !== command.expectedRevision + 1) {
+      context.addIssue({
+        code: 'custom',
+        path: ['universe', 'revision'],
+        message: 'an undrafted decline must advance exactly one revision',
+      });
+    }
+    const career = universe.career ?? null;
+    if (
+      receipt.commandId !== command.commandId ||
+      receipt.revisionBefore !== command.expectedRevision ||
+      receipt.revisionAfter !== command.expectedRevision + 1 ||
+      career === null ||
+      receipt.controlledPlayerId !== career.controlledPlayerId ||
+      receipt.draftId !== career.draftId ||
+      receipt.declinedAtIso !== command.declinedAtIso
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['receipt'],
+        message: 'the receipt must record this command and its one-revision advance',
+      });
+    }
+    if (career === null || career.status !== 'free-agent') {
+      context.addIssue({
+        code: 'custom',
+        path: ['universe', 'career'],
+        message: 'a decline must leave an unsigned free-agent career',
+      });
+      return;
+    }
+    if (career.draftId !== command.draftId) {
+      context.addIssue({
+        code: 'custom',
+        path: ['universe', 'career', 'draftId'],
+        message: 'the decline command must name the stored draft',
+      });
+    }
+    if (career.placement !== null || career.role !== null || career.pendingOffers.length > 0) {
+      context.addIssue({
+        code: 'custom',
+        path: ['universe', 'career'],
+        message: 'a declined career cannot keep placement, role, or signing choices',
+      });
+    }
+    const league = universe.league;
+    if (league?.version !== 2) {
+      context.addIssue({
+        code: 'custom',
+        path: ['universe', 'league'],
+        message: 'a decline must enter the canonical free-agent market',
+      });
+      return;
+    }
+    const freeAgent = league.freeAgents.find(
+      (candidate) => candidate.player.playerId === career.controlledPlayerId,
+    );
+    if (
+      freeAgent === undefined ||
+      freeAgent.personId !== career.controlledPersonId ||
+      freeAgent.player.playerVersionId !== career.controlledPlayerVersionId
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['universe', 'league', 'freeAgents'],
+        message: 'the declined athlete must be in free agency under his saved identity',
+      });
+    }
+    if (
+      league.teams.some((team) =>
+        team.roster.some((state) => state.player.playerId === career.controlledPlayerId),
+      )
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['universe', 'league', 'teams'],
+        message: 'a declined athlete cannot also hold a live roster assignment',
+      });
+    }
+  });
+export type HoopLegacyUndraftedDeclineCommitInput = z.infer<
+  typeof hoopLegacyUndraftedDeclineCommitInputSchema
 >;
 
 /**

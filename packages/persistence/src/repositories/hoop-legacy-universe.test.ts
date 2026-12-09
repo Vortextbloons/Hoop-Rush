@@ -37,6 +37,7 @@ import {
   hoopLegacySeasonBatchCommitInputSchema,
   hoopLegacySeasonCheckpointSchema,
   hoopLegacyStartCareerCommitInputSchema,
+  hoopLegacyUndraftedDeclineCommitInputSchema,
   hoopLegacyUndraftedSigningCommitInputSchema,
   hoopLegacyUniverseSchema,
   idSchema,
@@ -923,6 +924,157 @@ test('commits an undrafted signing with the roster assignment and draft history 
           ...signing.command,
           expectedRevision: 0,
           commandId: commandIdSchema.parse('legacy-sign-stale'),
+        },
+      }),
+    ).rejects.toMatchObject({ name: 'SaveStaleError' });
+    expect(await db.hoopLegacyDrafts.count()).toBe(1);
+    expect(await db.hoopLegacyCommands.count()).toBe(2);
+  } finally {
+    db.close();
+  }
+});
+
+test('commits an undrafted decline into free agency and replays it once', async () => {
+  const { db, repository } = await openRepository('legacy-career-declined');
+  try {
+    const universe = makeUniverse('legacy-career-declined');
+    await repository.create(universe);
+    const franchiseId = FRANCHISE_IDS[0];
+    if (franchiseId === undefined) throw new Error('Missing franchise');
+    const draft = makeCareerDraft({ drafted: false, franchiseId });
+    const unsignedCareer: HoopLegacyCareer = {
+      ...draftedCareer(franchiseId),
+      status: 'awaiting-signing',
+      placement: null,
+      role: null,
+      pendingOffers: draft.undraftedOffers,
+    };
+    const start = makeStartCareerCommitInput({
+      universe,
+      draft,
+      career: unsignedCareer,
+      additions: [],
+      commandId: 'legacy-career-decline-start',
+    });
+    await repository.commitStartCareer(start);
+
+    let playerIndex = 0;
+    const teams = start.universe.pinnedRoster.franchises.map((franchise) => ({
+      franchiseId: franchise.franchiseId,
+      roster: franchise.players.map((player) => {
+        const index = playerIndex;
+        playerIndex += 1;
+        return {
+          player: {
+            playerId: player.playerId,
+            playerVersionId: playerVersionIdSchema.parse(
+              `pv-${index.toString(16).padStart(32, '0')}`,
+            ),
+            displayName: player.displayName,
+            positions: player.positions.playable,
+            heightInches: player.heightInches,
+            weightLbs: player.weightLbs,
+            ratings: { ...player.ratings },
+            tendencies: { ...player.tendencies },
+          },
+          personId: idSchema.parse(`person-${index.toString(16).padStart(32, '0')}`),
+          age: player.age,
+          contract: { yearsRemaining: 1, annualSalary: 1_000_000 },
+          potentialOverall: null,
+          availability: { playerId: player.playerId, available: true },
+          development: { bankedPoints: 0, plan: null },
+        };
+      }),
+    }));
+    const prospect = makeCareerProspect();
+    const freeAgentCareer = hoopLegacyCareerSchema.parse({
+      ...unsignedCareer,
+      status: 'free-agent',
+      pendingOffers: [],
+      freeAgentOffers: [],
+    });
+    const declinedUniverse = hoopLegacyUniverseSchema.parse({
+      ...start.universe,
+      revision: 2,
+      league: {
+        version: 2,
+        teams,
+        freeAgents: [
+          {
+            player: prospect.player,
+            personId: CAREER_PERSON_ID,
+            age: prospect.age,
+            contract: { yearsRemaining: 0, annualSalary: 1_000_000 },
+            potentialOverall: prospect.truePotentialOverall,
+            availability: { playerId: CAREER_PLAYER_ID, available: true },
+            development: { bankedPoints: 0, plan: null },
+          },
+        ],
+      },
+      career: freeAgentCareer,
+    });
+    const decline = hoopLegacyUndraftedDeclineCommitInputSchema.parse({
+      command: {
+        universeId: universe.universeId,
+        expectedRevision: 1,
+        commandId: 'legacy-career-decline-command',
+        draftId: draft.draftId,
+        declinedAtIso: '2026-11-28T15:00:00.000Z',
+      },
+      universe: declinedUniverse,
+      receipt: {
+        commandId: 'legacy-career-decline-command',
+        universeId: universe.universeId,
+        revisionBefore: 1,
+        revisionAfter: 2,
+        draftId: draft.draftId,
+        careerId: unsignedCareer.careerId,
+        controlledPlayerId: CAREER_PLAYER_ID,
+        declinedAtIso: '2026-11-28T15:00:00.000Z',
+      },
+    });
+
+    const committed = await repository.commitUndraftedDecline(decline);
+    expect(committed.status).toBe('committed');
+    expect(committed.receipt).toMatchObject({
+      revisionBefore: 1,
+      revisionAfter: 2,
+      controlledPlayerId: CAREER_PLAYER_ID,
+    });
+    expect(await repository.open(universe.universeId)).toMatchObject({
+      revision: 2,
+      career: { status: 'free-agent' },
+    });
+    expect(await repository.getDraft(universe.universeId, draft.draftId)).toEqual(draft);
+    expect(await repository.getCareerCommand(decline.command.commandId)).toMatchObject({
+      kind: 'undrafted-decline',
+      command: decline.command,
+    });
+    const reopened = await repository.open(universe.universeId);
+    expect(reopened?.league?.version).toBe(2);
+    if (reopened?.league?.version === 2) {
+      expect(reopened.league.freeAgents).toHaveLength(1);
+      expect(reopened.league.freeAgents[0]?.personId).toBe(CAREER_PERSON_ID);
+    }
+
+    expect(await repository.commitUndraftedDecline(decline)).toEqual({
+      status: 'replayed',
+      receipt: committed.receipt,
+    });
+    await expect(
+      repository.commitUndraftedDecline({
+        ...decline,
+        universe: { ...declinedUniverse, revision: 1 },
+        command: {
+          ...decline.command,
+          expectedRevision: 0,
+          commandId: commandIdSchema.parse('legacy-decline-stale'),
+        },
+        receipt: {
+          ...decline.receipt,
+          commandId: commandIdSchema.parse('legacy-decline-stale'),
+          revisionBefore: 0,
+          revisionAfter: 1,
         },
       }),
     ).rejects.toMatchObject({ name: 'SaveStaleError' });

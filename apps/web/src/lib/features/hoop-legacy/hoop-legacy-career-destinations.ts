@@ -12,6 +12,7 @@ import {
   type SimulationRatings,
 } from '@hoop-rush/data-contracts';
 import type {
+  HoopLegacyCapBreakerSnapshot,
   HoopLegacyCareerSnapshot,
   HoopLegacyPostseasonSnapshot,
 } from '@hoop-rush/application/hoop-legacy';
@@ -21,6 +22,9 @@ import type { HoopLegacySetupErrorView } from './hoop-legacy-setup-view.js';
 import { hoopLegacyFixtureViewOf, hoopLegacyTeamViewOf } from './hoop-legacy-presenter.js';
 import { hoopLegacySplitStatsViewOf } from './hoop-legacy-season-presenter.js';
 import type {
+  HoopLegacyCapBreakerAttributeView,
+  HoopLegacyCapBreakersView,
+  HoopLegacyCapBreakerGrantView,
   HoopLegacyCareerHistoryView,
   HoopLegacyCareerSummaryView,
   HoopLegacyFixtureView,
@@ -92,6 +96,10 @@ const RATING_GROUPS: readonly {
     keys: ['speed', 'strength', 'vertical', 'offensiveRebound', 'defensiveRebound'],
   },
 ];
+
+export function hoopLegacyRatingLabelOf(rating: HoopLegacyRiseRatingKeyFacts): string {
+  return RATING_LABELS[rating];
+}
 
 const BACKGROUND_LABELS: Readonly<Record<string, string>> = {
   'high-school': 'High school',
@@ -197,11 +205,103 @@ function focusLabelOf(focus: HoopLegacyDevelopmentFocus): string {
     : hoopLegacyTrainingFocusLabel(focus);
 }
 
+/**
+ * Renders only real breaker facts: a qualification recomputed from the saved
+ * season, grants already on the career, and caps below the 99 ceiling. A save
+ * with no offer and no grant renders nothing.
+ */
+export interface HoopLegacyCapBreakersViewInput {
+  readonly universe: HoopLegacyUniverse;
+  readonly capBreakers: HoopLegacyCapBreakerSnapshot | null;
+  readonly ratings: SimulationRatings | null;
+  readonly selectedCapGrantId?: string | null;
+  readonly selectedCapRating?: HoopLegacyRiseRatingKeyFacts | null;
+  readonly capBreakersBusy?: boolean;
+  readonly capBreakersError?: HoopLegacySetupErrorView | null;
+  readonly capBreakersResult?: string | null;
+}
+
+export function hoopLegacyCapBreakersViewOf(
+  input: HoopLegacyCapBreakersViewInput,
+): HoopLegacyCapBreakersView | null {
+  const snapshot = input.capBreakers;
+  if (snapshot === null) return null;
+  const caps = snapshot.caps;
+  const grants = snapshot.grants;
+  const claimable =
+    caps !== null &&
+    snapshot.career?.status !== 'retired' &&
+    snapshot.earned !== null &&
+    !snapshot.earned.alreadyGranted &&
+    snapshot.earned.qualification.activity !== null;
+  if (!claimable && grants.length === 0) return null;
+
+  const grantViews: HoopLegacyCapBreakerGrantView[] = grants.map((grant) => ({
+    grantId: grant.grantId,
+    label: grant.label,
+    sourceLabel: `${grant.source.kind === 'earned' ? 'Earned' : 'Contract perk'} · ${grant.source.seasonKey}`,
+    spentLabel:
+      grant.spent === null
+        ? null
+        : `Spent on ${RATING_LABELS[grant.spent.rating]} · cap ${String(grant.spent.capBefore)} → ${String(grant.spent.capAfter)}`,
+  }));
+  const attributes: HoopLegacyCapBreakerAttributeView[] =
+    caps === null
+      ? []
+      : Object.entries(caps)
+          .filter(([, cap]) => cap < 99)
+          .map(([key, cap]) => ({
+            rating: key as HoopLegacyRiseRatingKeyFacts,
+            label: RATING_LABELS[key as HoopLegacyRiseRatingKeyFacts],
+            current: input.ratings?.[key as HoopLegacyRiseRatingKeyFacts] ?? 0,
+            cap,
+          }))
+          .sort((left, right) => left.label.localeCompare(right.label));
+  const unspent = grantViews.filter(
+    (grant) => grants.find((candidate) => candidate.grantId === grant.grantId)?.spent === null,
+  );
+  const selectedGrantId =
+    unspent.find((grant) => grant.grantId === input.selectedCapGrantId)?.grantId ??
+    unspent[0]?.grantId ??
+    null;
+  const selectedRating =
+    attributes.find((rating) => rating.rating === input.selectedCapRating)?.rating ??
+    attributes[0]?.rating ??
+    null;
+  const busy = input.capBreakersBusy ?? false;
+  const description = claimable
+    ? `${snapshot.earned.qualification.label ?? ''} A qualifying season earned one breaker. Choose a skill below the 99 ceiling: its cap rises one point while the current rating and OVR stay put.`
+    : unspent.length > 0
+      ? 'Spend a saved breaker on one development cap. Current ratings and OVR stay as they are.'
+      : 'Saved cap-breaker grants and where each one was spent.';
+  return {
+    seasonLabel: input.universe.seasonKey,
+    headline: 'Cap breakers',
+    description,
+    earnedLabel: claimable ? (snapshot.earned.qualification.label ?? null) : null,
+    grants: grantViews,
+    selectedGrantId,
+    attributes,
+    selectedRating,
+    result: input.capBreakersResult ?? null,
+    canClaim: claimable && !busy,
+    canSpend: selectedGrantId !== null && selectedRating !== null && !busy,
+    busy,
+    error: input.capBreakersError ?? null,
+  };
+}
+
 export interface HoopLegacyPlayerDestinationInput {
   readonly universe: HoopLegacyUniverse;
   readonly careerSnapshot: HoopLegacyCareerSnapshot;
   readonly summary: HoopLegacyCareerSummaryView;
   readonly history: HoopLegacyCareerHistoryView | null;
+  readonly capBreakers: HoopLegacyCapBreakerSnapshot | null;
+  readonly selectedCapGrantId?: string | null;
+  readonly selectedCapRating?: HoopLegacyRiseRatingKeyFacts | null;
+  readonly capBreakersBusy?: boolean;
+  readonly capBreakersError?: HoopLegacySetupErrorView | null;
+  readonly capBreakersResult?: string | null;
 }
 
 export function hoopLegacyPlayerDestinationViewOf(
@@ -241,6 +341,16 @@ export function hoopLegacyPlayerDestinationViewOf(
     capsNote: capsAvailable
       ? 'Caps are the per-attribute ceilings saved with this athlete.'
       : 'This save has no individual caps. Overall potential is the only ceiling.',
+    capBreakers: hoopLegacyCapBreakersViewOf({
+      universe: input.universe,
+      capBreakers: input.capBreakers,
+      ratings: facts.ratings,
+      selectedCapGrantId: input.selectedCapGrantId,
+      selectedCapRating: input.selectedCapRating,
+      capBreakersBusy: input.capBreakersBusy,
+      capBreakersError: input.capBreakersError,
+      capBreakersResult: input.capBreakersResult,
+    }),
     history: history.map((season) => ({
       seasonLabel: season.seasonLabel,
       teamLabel: season.team.label,

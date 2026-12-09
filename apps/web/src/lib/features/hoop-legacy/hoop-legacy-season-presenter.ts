@@ -7,6 +7,8 @@ import {
   type HoopLegacyDevelopmentRecap,
   type HoopLegacyPlayerSeasonSummary,
   type HoopLegacyPlayerTotals,
+  type HoopLegacyPositionNeed,
+  type HoopLegacyPositionResponse,
   type HoopLegacyPregameDecision,
   type HoopLegacyRiseRatingKeyFacts,
   type HoopLegacySeasonSummary,
@@ -16,10 +18,15 @@ import {
 } from '@hoop-rush/data-contracts';
 import type {
   HoopLegacyCareerSnapshot,
+  HoopLegacyPositionAssignmentSnapshot,
   HoopLegacySeasonSnapshot,
 } from '@hoop-rush/application/hoop-legacy';
-import { HOOP_LEGACY_PREGAME_DECISION_GAME_NUMBERS } from '@hoop-rush/engine';
+import {
+  HOOP_LEGACY_POSITION_ASSIGNMENT_GAMES,
+  HOOP_LEGACY_PREGAME_DECISION_GAME_NUMBERS,
+} from '@hoop-rush/engine';
 import { formatAverage, formatShootingPercentage, recordLabel } from '#lib/format.js';
+import { hoopLegacyPositionLabel } from './hoop-legacy-builder-presenter.js';
 import { hoopLegacyLeaguePlayerEntries } from './hoop-legacy-watch.js';
 import { hoopLegacyControlledHealthViewOf } from './hoop-legacy-health-view.js';
 import {
@@ -40,7 +47,9 @@ import type {
   HoopLegacyHealthView,
   HoopLegacyLeaderGroupView,
   HoopLegacyNewsItemView,
+  HoopLegacyOpportunityCompetitorView,
   HoopLegacyPlayerRecapView,
+  HoopLegacyPositionAssignmentView,
   HoopLegacySeasonGameMarkerView,
   HoopLegacySeasonProgressView,
   HoopLegacySeasonStatLineView,
@@ -79,6 +88,28 @@ const ROLE_LABELS: Readonly<Record<HoopLegacyCareerRole['assignment'], string>> 
   bench: 'Bench',
   reserve: 'Reserve',
 };
+
+const POSITION_NEED_LABELS: Readonly<Record<HoopLegacyPositionNeed, string>> = {
+  'injury-cover': 'Injury cover',
+  'thin-rotation': 'Thin rotation',
+  'opponent-matchup': 'Matchup need',
+};
+
+function positionCompetitorViewOf(entry: {
+  readonly playerId: string;
+  readonly displayName: string;
+  readonly overall: number;
+  readonly minutesPerGame: number;
+  readonly available: boolean;
+}): HoopLegacyOpportunityCompetitorView {
+  return {
+    playerId: entry.playerId,
+    displayName: entry.displayName,
+    overall: entry.overall,
+    minutesLabel: `${String(entry.minutesPerGame)} min / game`,
+    available: entry.available,
+  };
+}
 
 const DEVELOPMENT_RATING_LABELS: Readonly<Record<HoopLegacyRiseRatingKeyFacts, string>> = {
   insideScoring: 'Inside scoring',
@@ -155,6 +186,11 @@ export interface HoopLegacySeasonViewInput {
   readonly selectedApproach: HoopLegacyApproachChoice | null;
   readonly selectedDevelopment: HoopLegacyRiseRatingKeyFacts | null;
   readonly developmentSkipped: boolean;
+  /** The committed reply read from the save, shared with the pregame card. */
+  readonly positionAssignment: HoopLegacyPositionAssignmentSnapshot | null;
+  /** The reply being retried, if any; never a second decision stop. */
+  readonly positionResponse: HoopLegacyPositionResponse | null;
+  readonly positionError: HoopLegacySetupErrorView | null;
   readonly lastChoice: HoopLegacyChoiceOutcomeState | null;
   readonly busy: boolean;
   readonly pauseRequested: boolean;
@@ -335,6 +371,7 @@ function decisionViewOf(input: HoopLegacySeasonViewInput): HoopLegacyDecisionVie
     options,
     selectedApproach: selected,
     development: developmentViewOf(input),
+    positionAssignment: positionAssignmentViewOf(input),
     canSubmit: selected !== null && !input.busy,
     canWatch: selected !== null && !input.busy,
     busy: input.busy,
@@ -380,6 +417,73 @@ function developmentViewOf(input: HoopLegacySeasonViewInput): HoopLegacyDevelopm
     selectedRating: selected,
     skipped: input.developmentSkipped,
     busy: input.busy,
+  };
+}
+
+/**
+ * Presents the temporary assignment on the same stop as the approach choice.
+ * Every fact comes from the application read: the pending offer, the saved
+ * reply, or the expired window. It never adds a stop or re-derives a role.
+ */
+export function positionAssignmentViewOf(
+  input: HoopLegacySeasonViewInput,
+): HoopLegacyPositionAssignmentView | null {
+  const read = input.positionAssignment;
+  if (read === null || read.status === 'none') return null;
+  const offer = read.offer;
+  const assignment = read.assignment;
+  const source = offer ?? assignment?.offer;
+  if (source === undefined) return null;
+  const preferred = hoopLegacyPositionLabel(source.preferredPosition);
+  const assigned = hoopLegacyPositionLabel(source.assignedPosition);
+  const pending = read.status === 'pending' && offer !== null;
+  const options = pending
+    ? offer.options.map((option) => ({
+        response: option.response,
+        label: option.label,
+        summary: option.summary,
+        tradeOff: option.tradeOff,
+        roleLabel: ROLE_LABELS[option.role.assignment],
+        minutesLabel: `${String(option.role.minutesPerGame)} min / game`,
+        positionLabel:
+          option.assignedPosition === null
+            ? `Keep ${preferred}`
+            : `Cover ${hoopLegacyPositionLabel(option.assignedPosition)}`,
+      }))
+    : [];
+  return {
+    status: read.status,
+    headline: pending
+      ? `Your coach needs ${assigned} cover`
+      : read.status === 'resolved'
+        ? `Saved reply · ${assigned} cover`
+        : `The ${assigned} window is over`,
+    needLabel: POSITION_NEED_LABELS[source.need],
+    reasonLabel: source.reason,
+    preferredPositionLabel: preferred,
+    assignedPositionLabel: assigned,
+    tradeOffLabel: source.tradeOff,
+    ahead: source.ahead.map(positionCompetitorViewOf),
+    options,
+    selectedResponse:
+      pending && input.positionResponse !== null
+        ? input.positionResponse
+        : (assignment?.response ?? null),
+    coachResponseLabel: assignment?.coachResponse ?? null,
+    windowLabel: pending
+      ? `Starts with this game · ${String(HOOP_LEGACY_POSITION_ASSIGNMENT_GAMES)} controlled games`
+      : read.status === 'resolved'
+        ? `${String(read.gamesRemaining)} of ${String(HOOP_LEGACY_POSITION_ASSIGNMENT_GAMES)} controlled games left`
+        : 'Window closed',
+    savedNote: pending
+      ? 'Saving a reply keeps this stop open. Watch and Simulate still work.'
+      : read.status === 'resolved'
+        ? 'Saved with the league. Reloading returns to the same reply.'
+        : 'No reply is needed for an earlier window.',
+    canRespond:
+      pending && read.canRespond && read.allowedResponses.length > 0 && offer.options.length === 3,
+    busy: input.busy,
+    error: input.positionError,
   };
 }
 

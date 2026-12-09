@@ -16,7 +16,10 @@ import {
   hoopLegacyRotationAuditionReceiptSchema,
   hoopLegacyStartCareerCommandSchema,
   hoopLegacyStartCareerReceiptSchema,
+  hoopLegacyUndraftedDeclineCommandSchema,
+  hoopLegacyUndraftedDeclineReceiptSchema,
   hoopLegacyUndraftedSigningCommandSchema,
+  hoopLegacyUnsignedRecoveryReceiptSchema,
   hoopLegacyUndraftedSigningReceiptSchema,
   hoopLegacyUniverseSchema,
 } from './hoop-legacy.ts';
@@ -25,6 +28,7 @@ import {
   hoopLegacyEarnedCapBreakerCommandSchema,
 } from './hoop-legacy-cap-breaker.ts';
 import { hoopLegacyFreeAgentSigningCommandSchema } from './hoop-legacy-free-agency.ts';
+import { hoopLegacyUnsignedRecoveryCommandSchema } from './hoop-legacy-recovery.ts';
 import {
   hoopLegacyCommitDigest,
   hoopLegacyCommitDigestSchema,
@@ -170,6 +174,15 @@ export const hoopLegacyUndraftedSigningBundleCommandSchema = z
   })
   .strict();
 
+export const hoopLegacyUndraftedDeclineBundleCommandSchema = z
+  .object({
+    ...hoopLegacyBundleCommandIdentity,
+    kind: z.literal('undrafted-decline'),
+    input: hoopLegacyUndraftedDeclineCommandSchema,
+    receipt: hoopLegacyUndraftedDeclineReceiptSchema,
+  })
+  .strict();
+
 export const hoopLegacyFreeAgentSigningBundleCommandSchema = z
   .object({
     ...hoopLegacyBundleCommandIdentity,
@@ -212,6 +225,15 @@ export const hoopLegacyCapBreakerSpendBundleCommandSchema = z
     kind: z.literal('cap-breaker-spend'),
     input: hoopLegacyCapBreakerSpendCommandSchema,
     receipt: hoopLegacyCapBreakerSpendReceiptSchema,
+  })
+  .strict();
+
+export const hoopLegacyUnsignedRecoveryBundleCommandSchema = z
+  .object({
+    ...hoopLegacyBundleCommandIdentity,
+    kind: z.literal('unsigned-recovery'),
+    input: hoopLegacyUnsignedRecoveryCommandSchema,
+    receipt: hoopLegacyUnsignedRecoveryReceiptSchema,
   })
   .strict();
 
@@ -290,11 +312,13 @@ const hoopLegacyBundleCommandCompactSchema = z.discriminatedUnion('kind', [
   hoopLegacyFixtureBundleCommandSchema,
   hoopLegacyStartCareerBundleCommandSchema,
   hoopLegacyUndraftedSigningBundleCommandSchema,
+  hoopLegacyUndraftedDeclineBundleCommandSchema,
   hoopLegacyFreeAgentSigningBundleCommandSchema,
   hoopLegacyRotationAuditionBundleCommandSchema,
   hoopLegacyPositionAssignmentBundleCommandSchema,
   hoopLegacyEarnedCapBreakerBundleCommandSchema,
   hoopLegacyCapBreakerSpendBundleCommandSchema,
+  hoopLegacyUnsignedRecoveryBundleCommandSchema,
   hoopLegacySeasonBatchBundleCommandSchema,
   hoopLegacyPregameChoiceBundleCommandSchema,
   hoopLegacyPlayoffBatchBundleCommandSchema,

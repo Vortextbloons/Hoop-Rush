@@ -55,6 +55,7 @@ export function hoopLegacyFreeAgencyViewOf(
     yearsLabel: yearsLabel(offer.yearsRemaining),
     roleLabel: ROLE_LABELS[offer.role.assignment],
     minutesLabel: `${String(offer.role.minutesPerGame)} min / game`,
+    perkLabel: offer.perk === 'cap-breaker' ? 'One-time cap breaker' : null,
     selected: offer.offerId === selectedOfferId,
   }));
   const positionLabel = player.positions

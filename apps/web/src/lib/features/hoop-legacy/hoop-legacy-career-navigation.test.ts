@@ -317,6 +317,7 @@ const PLAYER_VIEW: HoopLegacyPlayerDestinationView = {
     },
   ],
   capsNote: 'Caps are the per-attribute ceilings saved with this athlete.',
+  capBreakers: null,
   history: [],
   historyNote: 'No completed seasons yet. Ratings by season appear after the first offseason.',
 };

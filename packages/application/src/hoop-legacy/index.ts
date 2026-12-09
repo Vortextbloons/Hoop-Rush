@@ -92,9 +92,12 @@ export {
   type SignHoopLegacyFreeAgentOutcome,
 } from './free-agency.ts';
 export {
+  declineHoopLegacyUndraftedProspect,
   openHoopLegacyCareer,
   signHoopLegacyUndraftedProspect,
   startHoopLegacyCareer,
+  type DeclineHoopLegacyUndraftedProspectInput,
+  type DeclineHoopLegacyUndraftedProspectOutcome,
   type HoopLegacyCareerSnapshot,
   type HoopLegacyPendingSigningDecision,
   type OpenHoopLegacyCareerInput,
@@ -103,6 +106,15 @@ export {
   type StartHoopLegacyCareerInput,
   type StartHoopLegacyCareerOutcome,
 } from './career.ts';
+export {
+  attemptHoopLegacyUnsignedRecovery,
+  openHoopLegacyUnsignedRecovery,
+  type AttemptHoopLegacyUnsignedRecoveryInput,
+  type HoopLegacyUnsignedRecoveryOpening,
+  type HoopLegacyUnsignedRecoveryOutcome,
+  type HoopLegacyUnsignedRecoverySnapshot,
+  type OpenHoopLegacyUnsignedRecoveryInput,
+} from './unsigned-recovery.ts';
 export {
   openHoopLegacyRookieOpportunity,
   reviewHoopLegacyRotationAudition,
@@ -176,7 +188,9 @@ export type {
   HoopLegacySeasonDependencies,
   HoopLegacySeasonRepositoryPort,
   HoopLegacyStartCareerCommitResult,
+  HoopLegacyUndraftedDeclineCommitResult,
   HoopLegacyUndraftedSigningCommitResult,
+  HoopLegacyUnsignedRecoveryCommitResult,
   HoopLegacyUniverseRepositoryPort,
 } from './ports.ts';
 export {

@@ -132,6 +132,7 @@ export * from './hoop-legacy-health.ts';
 export * from './hoop-legacy-season.ts';
 export * from './hoop-legacy-offseason.ts';
 export * from './hoop-legacy-free-agency.ts';
+export * from './hoop-legacy-recovery.ts';
 export * from './hoop-legacy-library.ts';
 export * from './portraits.ts';
 export * from './loaders/portraits.ts';

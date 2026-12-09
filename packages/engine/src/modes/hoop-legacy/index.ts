@@ -18,6 +18,7 @@ export * from './prospect.ts';
 export * from './prospect-profile.ts';
 export * from './results.ts';
 export * from './roster-moves.ts';
+export * from './recovery.ts';
 export * from './roster.ts';
 export * from './scouting.ts';
 export * from './setup.ts';

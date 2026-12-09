@@ -36,10 +36,14 @@ import {
   hoopLegacySeasonSummarySchema,
   hoopLegacyStartCareerCommandSchema,
   hoopLegacyStartCareerReceiptSchema,
+  hoopLegacyUndraftedDeclineCommandSchema,
+  hoopLegacyUndraftedDeclineReceiptSchema,
   hoopLegacyUndraftedSigningCommandSchema,
   hoopLegacyUndraftedSigningReceiptSchema,
   hoopLegacyUniverseLibraryMetadataSchema,
   hoopLegacyUniverseSchema,
+  hoopLegacyUnsignedRecoveryCommandSchema,
+  hoopLegacyUnsignedRecoveryReceiptSchema,
   idSchema,
   seasonKeySchema,
 } from '@hoop-rush/data-contracts';
@@ -180,6 +184,14 @@ export const hoopLegacyUndraftedSigningCommandRowSchema = hoopLegacyCommandIdent
   })
   .strict();
 
+export const hoopLegacyUndraftedDeclineCommandRowSchema = hoopLegacyCommandIdentitySchema
+  .extend({
+    kind: z.literal('undrafted-decline'),
+    input: hoopLegacyUndraftedDeclineCommandSchema,
+    receipt: hoopLegacyUndraftedDeclineReceiptSchema,
+  })
+  .strict();
+
 export const hoopLegacyFreeAgentSigningCommandRowSchema = hoopLegacyCommandIdentitySchema
   .extend({
     kind: z.literal('free-agent-signing'),
@@ -209,6 +221,14 @@ export const hoopLegacyEarnedCapBreakerCommandRowSchema = hoopLegacyCommandIdent
     kind: z.literal('earned-cap-breaker'),
     input: hoopLegacyEarnedCapBreakerCommandSchema,
     receipt: hoopLegacyEarnedCapBreakerReceiptSchema,
+  })
+  .strict();
+
+export const hoopLegacyUnsignedRecoveryCommandRowSchema = hoopLegacyCommandIdentitySchema
+  .extend({
+    kind: z.literal('unsigned-recovery'),
+    input: hoopLegacyUnsignedRecoveryCommandSchema,
+    receipt: hoopLegacyUnsignedRecoveryReceiptSchema,
   })
   .strict();
 
@@ -294,11 +314,13 @@ const hoopLegacyCommandRowCompactSchema = z.discriminatedUnion('kind', [
   hoopLegacyFixtureCommandRowSchema,
   hoopLegacyStartCareerCommandRowSchema,
   hoopLegacyUndraftedSigningCommandRowSchema,
+  hoopLegacyUndraftedDeclineCommandRowSchema,
   hoopLegacyFreeAgentSigningCommandRowSchema,
   hoopLegacyRotationAuditionCommandRowSchema,
   hoopLegacyPositionAssignmentCommandRowSchema,
   hoopLegacyEarnedCapBreakerCommandRowSchema,
   hoopLegacyCapBreakerSpendCommandRowSchema,
+  hoopLegacyUnsignedRecoveryCommandRowSchema,
   hoopLegacySeasonBatchCommandRowSchema,
   hoopLegacyPregameChoiceCommandRowSchema,
   hoopLegacyPlayoffBatchCommandRowSchema,
@@ -377,6 +399,12 @@ export type StoredHoopLegacyUndraftedSigningCommandRow = z.infer<
 >;
 export type StoredHoopLegacyFreeAgentSigningCommandRow = z.infer<
   typeof hoopLegacyFreeAgentSigningCommandRowSchema
+>;
+export type StoredHoopLegacyUndraftedDeclineCommandRow = z.infer<
+  typeof hoopLegacyUndraftedDeclineCommandRowSchema
+>;
+export type StoredHoopLegacyUnsignedRecoveryCommandRow = z.infer<
+  typeof hoopLegacyUnsignedRecoveryCommandRowSchema
 >;
 export type StoredHoopLegacySeasonBatchCommandRow = z.infer<
   typeof hoopLegacySeasonBatchCommandRowSchema

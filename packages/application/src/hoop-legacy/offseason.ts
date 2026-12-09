@@ -26,6 +26,7 @@ import {
   type HoopLegacyPlayerState,
   type HoopLegacyPlayerTotals,
   type HoopLegacyPlayoffGameFacts,
+  type HoopLegacyRosterLeague,
   type HoopLegacyRosterMoveRecord,
   type HoopLegacySeasonCheckpoint,
   type HoopLegacySeasonEdition,
@@ -35,11 +36,13 @@ import {
   type HoopLegacyTrainingCampOutcome,
   type HoopLegacyTrainingCampSkill,
   type HoopLegacyUniverse,
+  type ModernRosterPlayer,
   type SimulationPlayer,
 } from '@hoop-rush/data-contracts';
 import {
   assertHoopLegacyGameFactsAccounted,
   carryHoopLegacyTeamHealth,
+  createHoopLegacyFreeAgentOffers,
   emptyHoopLegacyPlayerTotals,
   hoopLegacyOverallOf,
   hoopLegacyPersonId,
@@ -53,6 +56,8 @@ import {
   type HoopLegacyOffseasonPlanContext,
   type HoopLegacyOffseasonPlanProjection,
   type HoopLegacyOffseasonResult,
+  hoopLegacyPlayerOverall,
+  hoopLegacyRosterIsLegal,
   type HoopLegacyOffseasonTrainingCampFacts,
   type HoopLegacyRosterPlayer,
   type HoopLegacyRosterTeam,
@@ -64,7 +69,7 @@ import { buildHoopLegacySeasonStatLine } from './season-summary.ts';
 import { hoopLegacyUniverseFixtures } from './universe.ts';
 import type { HoopLegacySeasonDependencies } from './ports.ts';
 
-const HOOP_LEGACY_OFFSEASON_MINIMUM_SALARY = 1_000_000;
+export const HOOP_LEGACY_OFFSEASON_MINIMUM_SALARY = 1_000_000;
 const HOOP_LEGACY_OFFSEASON_ROOKIE_CONTRACT_YEARS = 3;
 
 const openOffseasonSchema = z.object({ universeId: idSchema }).strict();
@@ -296,63 +301,188 @@ function playerStateOf(input: {
   };
 }
 
-function initialLeagueTeams(input: {
+function pinnedPlayerStateOf(input: {
   readonly universe: HoopLegacyUniverse;
-  readonly draftProspects: ReadonlyMap<
-    string,
-    { readonly age: number; readonly truePotentialOverall: number }
-  >;
+  readonly franchiseId: string;
+  readonly player: ModernRosterPlayer;
+}): HoopLegacyPlayerState {
+  const simulation = toHoopLegacySimulationPlayer(
+    input.player,
+    hoopLegacyPinnedPlayerVersionId(input.universe, input.franchiseId, input.player.playerId),
+  );
+  return {
+    player: simulation,
+    personId: hoopLegacyPersonId(input.universe.seed, input.player.playerId),
+    age: input.player.age,
+    contract: contractForSourcePlayer(input.player),
+    potentialOverall: null,
+    availability: { playerId: input.player.playerId, available: true },
+    development: { bankedPoints: 0, plan: null },
+  };
+}
+
+/** The canonical live row for one overlay addition, as at the first turnover. */
+export function hoopLegacyAdditionPlayerStateOf(input: {
+  readonly addition: HoopLegacyLeagueAddition;
+  readonly age: number;
+  readonly potentialOverall: number | null;
+}): HoopLegacyPlayerState {
+  return {
+    player: input.addition.player,
+    personId: input.addition.personId,
+    age: input.age,
+    contract: {
+      yearsRemaining:
+        input.addition.source === 'draft' ? HOOP_LEGACY_OFFSEASON_ROOKIE_CONTRACT_YEARS : 1,
+      annualSalary: HOOP_LEGACY_OFFSEASON_MINIMUM_SALARY,
+    },
+    potentialOverall: input.potentialOverall,
+    ...(input.addition.developmentCaps === undefined
+      ? {}
+      : { developmentCaps: input.addition.developmentCaps }),
+    availability: { playerId: input.addition.player.playerId, available: true },
+    development: { bankedPoints: 0, plan: null },
+  };
+}
+
+type DraftProspectFacts = ReadonlyMap<
+  string,
+  { readonly age: number; readonly truePotentialOverall: number }
+>;
+
+function overlayTeamStatesOf(input: {
+  readonly universe: HoopLegacyUniverse;
+  readonly additions: readonly HoopLegacyLeagueAddition[];
+  readonly draftProspects: DraftProspectFacts;
 }): HoopLegacyTeamState[] {
   const additionsByTeam = new Map<string, HoopLegacyLeagueAddition[]>();
-  for (const addition of input.universe.league?.version === 1
-    ? input.universe.league.additions
-    : []) {
+  for (const addition of input.additions) {
     const list = additionsByTeam.get(addition.franchiseId) ?? [];
     list.push(addition);
     additionsByTeam.set(addition.franchiseId, list);
   }
   return input.universe.pinnedRoster.franchises.map((franchise) => {
-    const roster: HoopLegacyPlayerState[] = franchise.players.map((player) => {
-      const simulation = toHoopLegacySimulationPlayer(
-        player,
-        hoopLegacyPinnedPlayerVersionId(input.universe, franchise.franchiseId, player.playerId),
-      );
-      return {
-        player: simulation,
-        personId: hoopLegacyPersonId(input.universe.seed, player.playerId),
-        age: player.age,
-        contract: contractForSourcePlayer(player),
-        potentialOverall: null,
-        availability: { playerId: player.playerId, available: true },
-        development: { bankedPoints: 0, plan: null },
-      };
-    });
+    const roster: HoopLegacyPlayerState[] = franchise.players.map((player) =>
+      pinnedPlayerStateOf({ universe: input.universe, franchiseId: franchise.franchiseId, player }),
+    );
     for (const addition of additionsByTeam.get(franchise.franchiseId) ?? []) {
       const prospect = input.draftProspects.get(addition.player.playerId);
-      roster.push({
-        player: addition.player,
-        personId: addition.personId,
-        age: prospect?.age ?? 19,
-        contract: {
-          yearsRemaining:
-            addition.source === 'draft' ? HOOP_LEGACY_OFFSEASON_ROOKIE_CONTRACT_YEARS : 1,
-          annualSalary: HOOP_LEGACY_OFFSEASON_MINIMUM_SALARY,
-        },
-        potentialOverall: prospect?.truePotentialOverall ?? null,
-        ...(addition.developmentCaps === undefined
-          ? {}
-          : { developmentCaps: addition.developmentCaps }),
-        availability: { playerId: addition.player.playerId, available: true },
-        development: { bankedPoints: 0, plan: null },
-      });
-    }
-    if (roster.length > HOOP_LEGACY_MAX_ROSTER_PLAYERS_PER_TEAM) {
-      throw seasonConflict(
-        `hoop legacy: ${franchise.franchiseId} has ${String(roster.length)} players before the offseason`,
+      roster.push(
+        hoopLegacyAdditionPlayerStateOf({
+          addition,
+          age: prospect?.age ?? 19,
+          potentialOverall: prospect?.truePotentialOverall ?? null,
+        }),
       );
     }
     return { franchiseId: franchise.franchiseId, roster };
   });
+}
+
+function initialLeagueTeams(input: {
+  readonly universe: HoopLegacyUniverse;
+  readonly draftProspects: DraftProspectFacts;
+}): HoopLegacyTeamState[] {
+  const teams = overlayTeamStatesOf({
+    universe: input.universe,
+    additions: input.universe.league?.version === 1 ? input.universe.league.additions : [],
+    draftProspects: input.draftProspects,
+  });
+  for (const team of teams) {
+    if (team.roster.length > HOOP_LEGACY_MAX_ROSTER_PLAYERS_PER_TEAM) {
+      throw seasonConflict(
+        `hoop legacy: ${team.franchiseId} has ${String(team.roster.length)} players before the offseason`,
+      );
+    }
+  }
+  return teams;
+}
+
+/**
+ * The value the engine offseason uses to choose who gives up a roster spot:
+ * overall discounted for age past thirty. A draft-night release must leave a
+ * legal five-position lineup, exactly like an offseason cut.
+ */
+function draftNightReleaseValue(state: HoopLegacyPlayerState): number {
+  return hoopLegacyPlayerOverall(state.player) - Math.max(0, state.age - 30) * 1.5;
+}
+
+function cutTeamToRosterLimit(input: {
+  readonly team: HoopLegacyTeamState;
+  readonly additionPlayerIds: ReadonlySet<string>;
+  readonly protectedPlayerId: string | null;
+  readonly released: HoopLegacyPlayerState[];
+}): HoopLegacyTeamState {
+  const roster = [...input.team.roster];
+  while (roster.length > HOOP_LEGACY_MAX_ROSTER_PLAYERS_PER_TEAM) {
+    const candidates = roster
+      .map((state, index) => ({ state, index }))
+      .filter((candidate) => candidate.state.player.playerId !== input.protectedPlayerId)
+      .sort((left, right) => {
+        const leftTier = input.additionPlayerIds.has(left.state.player.playerId) ? 1 : 0;
+        const rightTier = input.additionPlayerIds.has(right.state.player.playerId) ? 1 : 0;
+        if (leftTier !== rightTier) return leftTier - rightTier;
+        const valueDelta = draftNightReleaseValue(left.state) - draftNightReleaseValue(right.state);
+        if (valueDelta !== 0) return valueDelta;
+        return left.state.player.playerId < right.state.player.playerId ? -1 : 1;
+      });
+    let removed = false;
+    for (const candidate of candidates) {
+      const remaining = roster.filter((_, index) => index !== candidate.index);
+      if (
+        remaining.length >= 5 &&
+        hoopLegacyRosterIsLegal(remaining.map((state) => state.player))
+      ) {
+        roster.splice(candidate.index, 1);
+        input.released.push({
+          ...candidate.state,
+          contract: {
+            yearsRemaining: 0,
+            annualSalary: candidate.state.contract.annualSalary,
+          },
+        });
+        removed = true;
+        break;
+      }
+    }
+    if (!removed) {
+      throw seasonConflict(
+        `hoop legacy: ${input.team.franchiseId} cannot make room for its draft picks without breaking lineup legality`,
+      );
+    }
+  }
+  return { franchiseId: input.team.franchiseId, roster };
+}
+
+/**
+ * Materializes the canonical league from the pinned roster plus overlay
+ * additions, releasing the lowest-value fringe player (never the protected
+ * athlete) to draft-night additions whenever a team would pass the roster
+ * cap. Released players stay in the free-agent pool; no pinned fact changes.
+ */
+export function hoopLegacyCanonicalLeagueOf(input: {
+  readonly universe: HoopLegacyUniverse;
+  readonly additions: readonly HoopLegacyLeagueAddition[];
+  readonly draftProspects: DraftProspectFacts;
+  readonly protectedPlayerId?: string | null;
+  readonly extraFreeAgents?: readonly HoopLegacyPlayerState[];
+}): HoopLegacyRosterLeague {
+  const teams = overlayTeamStatesOf(input);
+  const additionPlayerIds = new Set(input.additions.map((addition) => addition.player.playerId));
+  const released: HoopLegacyPlayerState[] = [];
+  const nextTeams = teams.map((team) =>
+    cutTeamToRosterLimit({
+      team,
+      additionPlayerIds,
+      protectedPlayerId: input.protectedPlayerId ?? null,
+      released,
+    }),
+  );
+  return {
+    version: 2,
+    teams: nextTeams,
+    freeAgents: [...released, ...(input.extraFreeAgents ?? [])],
+  };
 }
 
 function canonicalTeamsOf(universe: HoopLegacyUniverse): HoopLegacyTeamState[] {
@@ -911,7 +1041,7 @@ export async function advanceHoopLegacyOffseason(
       owners.set(player.player.playerId, team.franchiseId);
     }
   }
-  const nextCareer =
+  let nextCareer =
     career === null
       ? null
       : careerAfterOffseason({
@@ -926,10 +1056,23 @@ export async function advanceHoopLegacyOffseason(
       throw new Error('hoop legacy: the controlled athlete is missing from the next roster');
     }
   }
+  const previousFreeAgent =
+    career?.status === 'free-agent' && universe.league?.version === 2
+      ? (universe.league.freeAgents.find(
+          (candidate) => candidate.player.playerId === career.controlledPlayerId,
+        ) ?? null)
+      : null;
+  const controlledInEngineResult =
+    career !== null &&
+    (result.teams.some((team) =>
+      team.roster.some((player) => player.player.playerId === career.controlledPlayerId),
+    ) ||
+      result.freeAgents.some((player) => player.player.playerId === career.controlledPlayerId));
   if (
     nextCareer !== null &&
     nextCareer.status === 'free-agent' &&
-    !result.freeAgents.some((player) => player.player.playerId === nextCareer.controlledPlayerId)
+    !controlledInEngineResult &&
+    previousFreeAgent === null
   ) {
     throw new Error('hoop legacy: the free-agent athlete is missing from the market');
   }
@@ -964,16 +1107,50 @@ export async function advanceHoopLegacyOffseason(
       return state;
     }),
   }));
+  /**
+   * An unsigned athlete spends the season outside the league: the engine pool
+   * never saw them, so preserve their saved identity one year older with a
+   * fresh deterministic market instead of dropping them from free agency.
+   */
+  const preservedFreeAgent =
+    nextCareer?.status === 'free-agent' && !controlledInEngineResult && previousFreeAgent !== null
+      ? {
+          ...previousFreeAgent,
+          age: previousFreeAgent.age + 1,
+          contract: {
+            yearsRemaining: 0,
+            annualSalary: previousFreeAgent.contract.annualSalary,
+          },
+          availability: healthAfter ?? previousFreeAgent.availability,
+        }
+      : null;
+  if (nextCareer !== null && preservedFreeAgent !== null) {
+    nextCareer = {
+      ...nextCareer,
+      freeAgentOffers: createHoopLegacyFreeAgentOffers({
+        seed: universe.seed,
+        seasonKey: nextSeasonKey,
+        player: { player: preservedFreeAgent.player, age: preservedFreeAgent.age },
+        teams: result.teams.map((team) => ({
+          franchiseId: team.franchiseId,
+          roster: team.roster.map((player) => ({ player: player.player, age: player.age })),
+        })),
+      }).map((offer) => ({ ...offer, role: { ...offer.role } })),
+    };
+  }
   const nextLeague = {
     version: 2 as const,
     teams: nextTeams,
-    freeAgents: result.freeAgents.map((player) => {
-      const state = playerStateOf({ player, plan: null });
-      if (career !== null && player.player.playerId === career.controlledPlayerId) {
-        return { ...state, availability: healthAfter ?? state.availability };
-      }
-      return state;
-    }),
+    freeAgents: [
+      ...result.freeAgents.map((player) => {
+        const state = playerStateOf({ player, plan: null });
+        if (career !== null && player.player.playerId === career.controlledPlayerId) {
+          return { ...state, availability: healthAfter ?? state.availability };
+        }
+        return state;
+      }),
+      ...(preservedFreeAgent === null ? [] : [preservedFreeAgent]),
+    ],
   };
   const nextUniverse: HoopLegacyUniverse = {
     ...universe,

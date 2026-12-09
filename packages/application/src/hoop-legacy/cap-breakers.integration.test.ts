@@ -12,6 +12,8 @@ import {
   seedSchema,
   type EraSimulationProfile,
   type HoopLegacyCareerRole,
+  type HoopLegacyDevelopmentCaps,
+  type HoopLegacyLeague,
   type HoopLegacyPlayerTotals,
   type HoopLegacyUniverse,
   type ModernRoster,
@@ -186,6 +188,70 @@ function defensiveLine(): HoopLegacyPlayerTotals {
   };
 }
 
+function controlledPlayerOf(universe: HoopLegacyUniverse, playerId: string) {
+  const league = universe.league;
+  if (league?.version === 1) {
+    return league.additions.find((candidate) => candidate.player.playerId === playerId)?.player;
+  }
+  if (league?.version === 2) {
+    return (
+      league.teams
+        .flatMap((team) => team.roster)
+        .find((state) => state.player.playerId === playerId)?.player ??
+      league.freeAgents.find((state) => state.player.playerId === playerId)?.player
+    );
+  }
+  return undefined;
+}
+
+function controlledCapsOf(
+  universe: HoopLegacyUniverse,
+  playerId: string,
+): HoopLegacyDevelopmentCaps | undefined {
+  const league = universe.league;
+  if (league?.version === 1) {
+    return league.additions.find((candidate) => candidate.player.playerId === playerId)
+      ?.developmentCaps;
+  }
+  if (league?.version === 2) {
+    return (
+      league.teams
+        .flatMap((team) => team.roster)
+        .find((state) => state.player.playerId === playerId)?.developmentCaps ??
+      league.freeAgents.find((state) => state.player.playerId === playerId)?.developmentCaps
+    );
+  }
+  return undefined;
+}
+
+function withControlledCaps(
+  universe: HoopLegacyUniverse,
+  playerId: string,
+  caps: HoopLegacyDevelopmentCaps,
+): HoopLegacyUniverse {
+  const league = universe.league;
+  let nextLeague: HoopLegacyLeague | undefined;
+  if (league?.version === 1) {
+    nextLeague = {
+      ...league,
+      additions: league.additions.map((candidate) =>
+        candidate.player.playerId === playerId
+          ? { ...candidate, developmentCaps: caps }
+          : candidate,
+      ),
+    };
+  } else if (league?.version === 2) {
+    const withCaps = (state: (typeof league.teams)[number]['roster'][number]) =>
+      state.player.playerId === playerId ? { ...state, developmentCaps: caps } : state;
+    nextLeague = {
+      ...league,
+      teams: league.teams.map((team) => ({ ...team, roster: team.roster.map(withCaps) })),
+      freeAgents: league.freeAgents.map(withCaps),
+    };
+  }
+  return nextLeague === undefined ? universe : { ...universe, league: nextLeague };
+}
+
 async function cappedCareer(input?: { universeId?: string }) {
   const [roster, profile] = await Promise.all([loadPackagedRoster(), loadPackagedProfile()]);
   const universeId = input?.universeId ?? 'cap-breaker-earned';
@@ -218,13 +284,11 @@ async function cappedCareer(input?: { universeId?: string }) {
   const universe = career.universe;
   const controlled = universe.career;
   if (controlled === null || controlled === undefined) throw new Error('missing career');
-  const addition =
-    universe.league?.version === 1
-      ? universe.league.additions.find(
-          (candidate) => candidate.player.playerId === controlled.controlledPlayerId,
-        )
-      : undefined;
-  if (addition === undefined || addition.developmentCaps === undefined) {
+  const addition = {
+    player: controlledPlayerOf(universe, controlled.controlledPlayerId),
+    developmentCaps: controlledCapsOf(universe, controlled.controlledPlayerId),
+  };
+  if (addition.player === undefined || addition.developmentCaps === undefined) {
     throw new Error('expected a capped standard career');
   }
   const [champion, runnerUp] = universe.pinnedRoster.franchises;
@@ -302,12 +366,7 @@ test(
     expect(duplicate.kind).toBe('already-granted');
     expect(setup.repository.universe?.career?.capBreakerGrants).toHaveLength(1);
 
-    const beforePlayer =
-      claimed.universe.league?.version === 1
-        ? claimed.universe.league.additions.find(
-            (candidate) => candidate.player.playerId === setup.career.controlledPlayerId,
-          )?.player
-        : undefined;
+    const beforePlayer = controlledPlayerOf(claimed.universe, setup.career.controlledPlayerId);
     const beforeCaps = claimed.caps;
     if (beforePlayer === undefined || beforeCaps === null) throw new Error('missing capped player');
     const beforeOverall = hoopLegacyPlayerOverall(beforePlayer);
@@ -331,12 +390,7 @@ test(
     expect(spent.receipt.capAfter).toBe(spent.receipt.capBefore + 1);
     expect(spent.receipt.current).toBe(currentBefore);
     expect(spent.receipt.overall).toBe(beforeOverall);
-    const afterPlayer =
-      spent.universe.league?.version === 1
-        ? spent.universe.league.additions.find(
-            (candidate) => candidate.player.playerId === setup.career.controlledPlayerId,
-          )?.player
-        : undefined;
+    const afterPlayer = controlledPlayerOf(spent.universe, setup.career.controlledPlayerId);
     if (afterPlayer === undefined) throw new Error('missing spent player');
     expect(afterPlayer.ratings[ratingKey]).toBe(currentBefore);
     expect(hoopLegacyPlayerOverall(afterPlayer)).toBe(beforeOverall);
@@ -402,25 +456,12 @@ test(
     const universe = claimed.universe;
     const controlled = universe.career;
     if (controlled === null || controlled === undefined) throw new Error('missing career');
-    if (universe.league?.version !== 1) throw new Error('expected the first-season overlay');
-    const addition = universe.league.additions.find(
-      (candidate) => candidate.player.playerId === controlled.controlledPlayerId,
-    );
-    if (addition === undefined || addition.developmentCaps === undefined) {
+    const caps = controlledCapsOf(universe, controlled.controlledPlayerId);
+    if (caps === undefined) {
       throw new Error('missing caps');
     }
-    const maxed = { ...addition.developmentCaps, speed: 99 };
-    setup.repository.universe = {
-      ...universe,
-      league: {
-        ...universe.league,
-        additions: universe.league.additions.map((candidate) =>
-          candidate.player.playerId === controlled.controlledPlayerId
-            ? { ...candidate, developmentCaps: maxed }
-            : candidate,
-        ),
-      },
-    };
+    const maxed = { ...caps, speed: 99 };
+    setup.repository.universe = withControlledCaps(universe, controlled.controlledPlayerId, maxed);
     const outcome = await spendHoopLegacyCapBreaker(
       {
         universeId: setup.universeId,

@@ -1,4 +1,5 @@
 import {
+  HOOP_LEGACY_MAX_ROSTER_PLAYERS_PER_TEAM,
   HOOP_LEGACY_SAVE_SCHEMA_VERSION,
   HOOP_LEGACY_SEASON_FIXTURE_COUNT,
   hoopLegacyCapBreakerSpendCommitInputSchema,
@@ -22,7 +23,11 @@ import {
   hoopLegacySeasonBatchReceiptSchema,
   hoopLegacySeasonSummarySchema,
   hoopLegacyStartCareerCommitInputSchema,
+  hoopLegacyUndraftedDeclineCommitInputSchema,
+  hoopLegacyUndraftedDeclineReceiptSchema,
   hoopLegacyUndraftedSigningCommitInputSchema,
+  hoopLegacyUnsignedRecoveryCommitInputSchema,
+  hoopLegacyUnsignedRecoveryReceiptSchema,
   hoopLegacyUniverseSchema,
   idSchema,
   isHoopLegacyEarlierSaveSchemaVersion,
@@ -61,13 +66,23 @@ import {
   type HoopLegacySeasonSummary,
   type HoopLegacyStartCareerCommitInput,
   type HoopLegacyStartCareerReceipt,
+  type HoopLegacyUndraftedDeclineCommitInput,
+  type HoopLegacyUndraftedDeclineReceipt,
   type HoopLegacyUndraftedSigningCommitInput,
   type HoopLegacyUndraftedSigningReceipt,
   type HoopLegacyUniverse,
+  type HoopLegacyUnsignedRecoveryCommitInput,
+  type HoopLegacyUnsignedRecoveryReceipt,
   type Id,
   type SimulationPlayer,
 } from '@hoop-rush/data-contracts';
-import { spendHoopLegacyCapBreaker } from '@hoop-rush/engine';
+import {
+  HOOP_LEGACY_UNSIGNED_RECOVERY_MAX_ATTEMPTS_PER_SEASON,
+  createHoopLegacyFreeAgentOffers,
+  evaluateHoopLegacyUnsignedTryout,
+  hoopLegacyUnsignedRecoveryOffers,
+  spendHoopLegacyCapBreaker,
+} from '@hoop-rush/engine';
 import type { HoopRushDatabase } from './dexie.ts';
 import {
   classifyAdvance,
@@ -86,6 +101,8 @@ import {
 import {
   hoopLegacyCommandRowSchema,
   hoopLegacyCapBreakerSpendCommandRowSchema,
+  hoopLegacyUndraftedDeclineCommandRowSchema,
+  hoopLegacyUnsignedRecoveryCommandRowSchema,
   hoopLegacyDraftRecordSchema,
   hoopLegacyEarnedCapBreakerCommandRowSchema,
   hoopLegacyGameFactRecordSchema,
@@ -118,9 +135,17 @@ export type HoopLegacyUndraftedSigningCommitResult =
   | { readonly status: 'committed'; readonly receipt: HoopLegacyUndraftedSigningReceipt }
   | { readonly status: 'replayed'; readonly receipt: HoopLegacyUndraftedSigningReceipt };
 
+export type HoopLegacyUndraftedDeclineCommitResult =
+  | { readonly status: 'committed'; readonly receipt: HoopLegacyUndraftedDeclineReceipt }
+  | { readonly status: 'replayed'; readonly receipt: HoopLegacyUndraftedDeclineReceipt };
+
 export type HoopLegacyFreeAgentSigningCommitResult =
   | { readonly status: 'committed'; readonly receipt: HoopLegacyFreeAgentSigningReceipt }
   | { readonly status: 'replayed'; readonly receipt: HoopLegacyFreeAgentSigningReceipt };
+
+export type HoopLegacyUnsignedRecoveryCommitResult =
+  | { readonly status: 'committed'; readonly receipt: HoopLegacyUnsignedRecoveryReceipt }
+  | { readonly status: 'replayed'; readonly receipt: HoopLegacyUnsignedRecoveryReceipt };
 
 export type HoopLegacySeasonBatchCommitResult = {
   readonly status: 'committed' | 'replayed';
@@ -152,19 +177,23 @@ export interface HoopLegacyCareerCommandLookup {
   readonly kind:
     | 'start-career'
     | 'undrafted-signing'
+    | 'undrafted-decline'
     | 'free-agent-signing'
     | 'rotation-audition'
     | 'position-assignment'
     | 'earned-cap-breaker'
-    | 'cap-breaker-spend';
+    | 'cap-breaker-spend'
+    | 'unsigned-recovery';
   readonly command:
     | HoopLegacyStartCareerCommitInput['command']
     | HoopLegacyUndraftedSigningCommitInput['command']
+    | HoopLegacyUndraftedDeclineCommitInput['command']
     | HoopLegacyFreeAgentSigningCommitInput['command']
     | HoopLegacyRotationAuditionCommitInput['command']
     | HoopLegacyPositionAssignmentCommitInput['command']
     | HoopLegacyEarnedCapBreakerCommitInput['command']
-    | HoopLegacyCapBreakerSpendCommitInput['command'];
+    | HoopLegacyCapBreakerSpendCommitInput['command']
+    | HoopLegacyUnsignedRecoveryCommitInput['command'];
   readonly receipt: HoopLegacyCareerCommandReceipt;
 }
 
@@ -966,11 +995,13 @@ export class DexieHoopLegacyUniverseRepository {
       row === null ||
       (row.kind !== 'start-career' &&
         row.kind !== 'undrafted-signing' &&
+        row.kind !== 'undrafted-decline' &&
         row.kind !== 'free-agent-signing' &&
         row.kind !== 'rotation-audition' &&
         row.kind !== 'position-assignment' &&
         row.kind !== 'earned-cap-breaker' &&
-        row.kind !== 'cap-breaker-spend')
+        row.kind !== 'cap-breaker-spend' &&
+        row.kind !== 'unsigned-recovery')
     ) {
       return null;
     }
@@ -1189,6 +1220,137 @@ export class DexieHoopLegacyUniverseRepository {
     );
   }
 
+  async commitUndraftedDecline(
+    input: HoopLegacyUndraftedDeclineCommitInput,
+  ): Promise<HoopLegacyUndraftedDeclineCommitResult> {
+    const validated = hoopLegacyUndraftedDeclineCommitInputSchema.parse(input);
+    const { command, universe, receipt } = validated;
+    const { hoopLegacyUniverses, hoopLegacyCommands } = this.db;
+    return this.db.transaction(
+      'rw',
+      [hoopLegacyUniverses, hoopLegacyCommands],
+      async (): Promise<HoopLegacyUndraftedDeclineCommitResult> => {
+        const storedCommand = await getParsedRecord(
+          hoopLegacyCommands,
+          command.commandId,
+          parseCommandRow,
+        );
+        if (storedCommand !== null) {
+          if (
+            storedCommand.kind !== 'undrafted-decline' ||
+            !canonicalEquals(storedCommand.input, command)
+          ) {
+            throw new SaveConflictError(
+              `Hoop Legacy command ${command.commandId} was reused with a different decline request`,
+            );
+          }
+          return { status: 'replayed', receipt: storedCommand.receipt };
+        }
+        const checkpoint = await getParsedRecord(
+          hoopLegacyUniverses,
+          command.universeId,
+          parseUniverseRecord,
+        );
+        if (checkpoint === null) {
+          throw corruptSave(`universe ${command.universeId} does not exist`);
+        }
+        const current = checkpoint.universe;
+        if (current.revision !== command.expectedRevision) {
+          throw new SaveStaleError(
+            `Hoop Legacy decline expected revision ${String(command.expectedRevision)} but the universe is at ${String(current.revision)}`,
+            { expected: command.expectedRevision, actual: current.revision },
+          );
+        }
+        const currentCareer = current.career ?? null;
+        if (currentCareer === null || currentCareer.status !== 'awaiting-signing') {
+          throw new SaveConflictError('Hoop Legacy career is not awaiting a signing decision');
+        }
+        if (currentCareer.draftId !== command.draftId) {
+          throw new SaveConflictError('Hoop Legacy decline names a different draft');
+        }
+        if (universe.revision !== current.revision + 1) {
+          throw new SaveConflictError('Hoop Legacy decline must advance one revision');
+        }
+        assertOnlyMutableFieldsChanged(current, universe);
+        const career = universe.career ?? null;
+        if (career === null) {
+          throw corruptSave('decline is missing its career state');
+        }
+        if (
+          career.controlledPlayerId !== currentCareer.controlledPlayerId ||
+          career.controlledPersonId !== currentCareer.controlledPersonId ||
+          career.controlledPlayerVersionId !== currentCareer.controlledPlayerVersionId ||
+          career.draftId !== currentCareer.draftId ||
+          career.careerId !== currentCareer.careerId
+        ) {
+          throw new SaveConflictError('Hoop Legacy decline cannot change the saved identity');
+        }
+        if (
+          career.status !== 'free-agent' ||
+          career.placement !== null ||
+          career.role !== null ||
+          career.pendingOffers.length > 0
+        ) {
+          throw new SaveConflictError('Hoop Legacy decline must leave an unsigned free agent');
+        }
+        const league = universe.league;
+        if (league?.version !== 2) {
+          throw new SaveConflictError('Hoop Legacy decline needs a canonical league');
+        }
+        const freeAgent = league.freeAgents.find(
+          (candidate) => candidate.player.playerId === career.controlledPlayerId,
+        );
+        if (
+          freeAgent === undefined ||
+          freeAgent.personId !== career.controlledPersonId ||
+          freeAgent.player.playerVersionId !== career.controlledPlayerVersionId
+        ) {
+          throw new SaveConflictError(
+            'Hoop Legacy decline must keep the athlete in free agency under his saved identity',
+          );
+        }
+        if (
+          league.teams.some((team) =>
+            team.roster.some((state) => state.player.playerId === career.controlledPlayerId),
+          )
+        ) {
+          throw new SaveConflictError(
+            'Hoop Legacy declined athlete cannot also hold a roster assignment',
+          );
+        }
+        const expectedReceipt = hoopLegacyUndraftedDeclineReceiptSchema.parse({
+          commandId: command.commandId,
+          universeId: command.universeId,
+          revisionBefore: current.revision,
+          revisionAfter: current.revision + 1,
+          draftId: career.draftId,
+          careerId: career.careerId,
+          controlledPlayerId: career.controlledPlayerId,
+          declinedAtIso: command.declinedAtIso,
+        });
+        if (!canonicalEquals(expectedReceipt, receipt)) {
+          throw new SaveConflictError('Hoop Legacy decline receipt does not match the command');
+        }
+        const checkpointRow = hoopLegacyUniverseRecordSchema.parse({
+          saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION,
+          universeId: command.universeId,
+          universe,
+        });
+        const commandRow = hoopLegacyUndraftedDeclineCommandRowSchema.parse({
+          saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION,
+          commandId: command.commandId,
+          universeId: command.universeId,
+          kind: 'undrafted-decline',
+          input: command,
+          receipt,
+        });
+        await hoopLegacyUniverses.put(checkpointRow);
+        await hoopLegacyCommands.put(commandRow);
+        return { status: 'committed', receipt };
+      },
+    );
+  }
+
   async commitFreeAgentSigning(
     input: HoopLegacyFreeAgentSigningCommitInput,
   ): Promise<HoopLegacyFreeAgentSigningCommitResult> {
@@ -1315,6 +1477,224 @@ export class DexieHoopLegacyUniverseRepository {
           receipt,
         });
 
+        await hoopLegacyUniverses.put(checkpointRow);
+        await hoopLegacyCommands.put(commandRow);
+        return { status: 'committed', receipt };
+      },
+    );
+  }
+
+  async commitUnsignedRecovery(
+    input: HoopLegacyUnsignedRecoveryCommitInput,
+  ): Promise<HoopLegacyUnsignedRecoveryCommitResult> {
+    const validated = hoopLegacyUnsignedRecoveryCommitInputSchema.parse(input);
+    const { command, universe, receipt } = validated;
+    const { hoopLegacyUniverses, hoopLegacyCommands } = this.db;
+    return this.db.transaction(
+      'rw',
+      [hoopLegacyUniverses, hoopLegacyCommands],
+      async (): Promise<HoopLegacyUnsignedRecoveryCommitResult> => {
+        const storedCommand = await getParsedRecord(
+          hoopLegacyCommands,
+          command.commandId,
+          parseCommandRow,
+        );
+        if (storedCommand !== null) {
+          if (
+            storedCommand.kind !== 'unsigned-recovery' ||
+            !canonicalEquals(storedCommand.input, command)
+          ) {
+            throw new SaveConflictError(
+              `Hoop Legacy command ${command.commandId} was reused with a different unsigned-recovery request`,
+            );
+          }
+          return { status: 'replayed', receipt: storedCommand.receipt };
+        }
+        const checkpoint = await getParsedRecord(
+          hoopLegacyUniverses,
+          command.universeId,
+          parseUniverseRecord,
+        );
+        if (checkpoint === null) {
+          throw corruptSave(`universe ${command.universeId} does not exist`);
+        }
+        const current = checkpoint.universe;
+        if (current.revision !== command.expectedRevision) {
+          throw new SaveStaleError(
+            `Hoop Legacy unsigned-recovery expected revision ${String(command.expectedRevision)} but the universe is at ${String(current.revision)}`,
+            { expected: command.expectedRevision, actual: current.revision },
+          );
+        }
+        if (universe.revision !== current.revision + 1) {
+          throw new SaveConflictError('Hoop Legacy unsigned-recovery must advance one revision');
+        }
+        assertOnlyMutableFieldsChanged(current, universe);
+        const currentCareer = current.career ?? null;
+        const nextCareer = universe.career ?? null;
+        if (currentCareer === null || nextCareer === null) {
+          throw corruptSave('unsigned-recovery is missing its career state');
+        }
+        if (currentCareer.status !== 'free-agent' || nextCareer.status !== 'free-agent') {
+          throw new SaveConflictError('Hoop Legacy recovery requires an unsigned free agent');
+        }
+        const league = current.league;
+        if (league?.version !== 2) {
+          throw new SaveConflictError('Hoop Legacy recovery needs a canonical league');
+        }
+        const state = league.freeAgents.find(
+          (candidate) => candidate.player.playerId === currentCareer.controlledPlayerId,
+        );
+        if (state === undefined) {
+          throw new SaveConflictError('Hoop Legacy controlled player is not in free agency');
+        }
+        const team = league.teams.find(
+          (candidate) => candidate.franchiseId === command.franchiseId,
+        );
+        if (team === undefined) {
+          throw new SaveConflictError(
+            `Hoop Legacy franchise ${command.franchiseId} is not a live franchise`,
+          );
+        }
+        if (team.roster.length >= HOOP_LEGACY_MAX_ROSTER_PLAYERS_PER_TEAM) {
+          throw new SaveConflictError(
+            `Hoop Legacy franchise ${command.franchiseId} has no opening for a tryout`,
+          );
+        }
+        const previousAttempts = currentCareer.unsignedRecoveryAttempts ?? [];
+        const attemptsThisSeason = previousAttempts.filter(
+          (attempt) => attempt.seasonKey === current.seasonKey,
+        ).length;
+        if (attemptsThisSeason >= HOOP_LEGACY_UNSIGNED_RECOVERY_MAX_ATTEMPTS_PER_SEASON) {
+          throw new SaveConflictError('Hoop Legacy athlete has used every tryout this season');
+        }
+        const result = evaluateHoopLegacyUnsignedTryout({
+          seed: current.seed,
+          seasonKey: current.seasonKey,
+          player: {
+            player: state.player,
+            age: state.age,
+            ...(state.developmentCaps === undefined
+              ? {}
+              : { developmentCaps: state.developmentCaps }),
+          },
+          team: {
+            franchiseId: command.franchiseId,
+            roster: team.roster.map((candidate) => ({
+              player: candidate.player,
+              age: candidate.age,
+            })),
+          },
+          focusRating: command.focusRating,
+        });
+        const expectedOfferId = result.offer?.offerId ?? null;
+        if (
+          receipt.seasonKey !== current.seasonKey ||
+          receipt.franchiseId !== command.franchiseId ||
+          receipt.focusRating !== command.focusRating ||
+          receipt.outcome !== result.outcome ||
+          receipt.offerId !== expectedOfferId ||
+          receipt.ratingBefore !== result.ratingBefore ||
+          receipt.ratingAfter !== result.ratingAfter ||
+          receipt.cap !== result.cap ||
+          receipt.overallBefore !== result.overallBefore ||
+          receipt.overallAfter !== result.overallAfter ||
+          receipt.committedAtIso !== command.committedAtIso
+        ) {
+          throw new SaveConflictError(
+            'Hoop Legacy recovery receipt does not match the saved tryout evidence',
+          );
+        }
+        const attempt = (nextCareer.unsignedRecoveryAttempts ?? []).find(
+          (candidate) => candidate.attemptId === receipt.attemptId,
+        );
+        if (
+          attempt === undefined ||
+          attempt.commandId !== command.commandId ||
+          attempt.seasonKey !== receipt.seasonKey ||
+          attempt.franchiseId !== command.franchiseId ||
+          attempt.focusRating !== command.focusRating ||
+          attempt.outcome !== result.outcome ||
+          attempt.fit !== result.fit ||
+          attempt.evidenceScore !== result.evidenceScore ||
+          attempt.bar !== result.bar ||
+          attempt.ratingBefore !== result.ratingBefore ||
+          attempt.ratingAfter !== result.ratingAfter ||
+          attempt.cap !== result.cap ||
+          attempt.overallBefore !== result.overallBefore ||
+          attempt.overallAfter !== result.overallAfter ||
+          attempt.offerId !== expectedOfferId ||
+          attempt.reason !== result.reason ||
+          attempt.committedAtIso !== command.committedAtIso
+        ) {
+          throw new SaveConflictError(
+            'Hoop Legacy recovery attempt does not match the saved tryout evidence',
+          );
+        }
+        const storedOffers = currentCareer.freeAgentOffers ?? [];
+        const materializedOffers =
+          storedOffers.length > 0
+            ? storedOffers
+            : createHoopLegacyFreeAgentOffers({
+                seed: current.seed,
+                seasonKey: current.seasonKey,
+                player: { player: state.player, age: state.age },
+                teams: league.teams.map((candidate) => ({
+                  franchiseId: candidate.franchiseId,
+                  roster: candidate.roster.map((player) => ({
+                    player: player.player,
+                    age: player.age,
+                  })),
+                })),
+              });
+        const offers = hoopLegacyUnsignedRecoveryOffers({
+          currentOffers: materializedOffers,
+          franchiseId: command.franchiseId,
+          offer: result.offer,
+        });
+        const expectedState = {
+          ...state,
+          player: {
+            ...state.player,
+            ratings: { ...state.player.ratings, [command.focusRating]: result.ratingAfter },
+            overall: result.overallAfter,
+          },
+        };
+        const expected = {
+          ...current,
+          revision: current.revision + 1,
+          league: {
+            ...league,
+            freeAgents: league.freeAgents.map((candidate) =>
+              candidate.player.playerId === currentCareer.controlledPlayerId
+                ? expectedState
+                : candidate,
+            ),
+          },
+          career: {
+            ...currentCareer,
+            freeAgentOffers: offers.map((offer) => ({ ...offer, role: { ...offer.role } })),
+            unsignedRecoveryAttempts: [...previousAttempts, attempt].slice(-24),
+          },
+        };
+        if (!canonicalEquals(expected, universe)) {
+          throw new SaveConflictError(
+            'Hoop Legacy unsigned-recovery attempted to change unrelated facts',
+          );
+        }
+        const receiptRow = hoopLegacyUnsignedRecoveryReceiptSchema.parse(receipt);
+        const checkpointRow = hoopLegacyUniverseRecordSchema.parse({
+          saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION,
+          universeId: command.universeId,
+          universe,
+        });
+        const commandRow = hoopLegacyUnsignedRecoveryCommandRowSchema.parse({
+          saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION,
+          commandId: command.commandId,
+          universeId: command.universeId,
+          kind: 'unsigned-recovery',
+          input: command,
+          receipt: receiptRow,
+        });
         await hoopLegacyUniverses.put(checkpointRow);
         await hoopLegacyCommands.put(commandRow);
         return { status: 'committed', receipt };

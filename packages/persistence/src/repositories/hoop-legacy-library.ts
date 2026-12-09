@@ -157,6 +157,14 @@ function bundleCommandOf(row: StoredHoopLegacyCommandRow): HoopLegacyBundleComma
         input: row.input,
         receipt: row.receipt,
       });
+    case 'undrafted-decline':
+      return hoopLegacyBundleCommandSchema.parse({
+        commandId: row.commandId,
+        universeId: row.universeId,
+        kind: row.kind,
+        input: row.input,
+        receipt: row.receipt,
+      });
     case 'free-agent-signing':
       return hoopLegacyBundleCommandSchema.parse({
         commandId: row.commandId,
@@ -182,6 +190,14 @@ function bundleCommandOf(row: StoredHoopLegacyCommandRow): HoopLegacyBundleComma
         receipt: row.receipt,
       });
     case 'earned-cap-breaker':
+      return hoopLegacyBundleCommandSchema.parse({
+        commandId: row.commandId,
+        universeId: row.universeId,
+        kind: row.kind,
+        input: row.input,
+        receipt: row.receipt,
+      });
+    case 'unsigned-recovery':
       return hoopLegacyBundleCommandSchema.parse({
         commandId: row.commandId,
         universeId: row.universeId,

@@ -22,6 +22,7 @@
   import HoopLegacyCareerNav from './HoopLegacyCareerNav.svelte';
   import HoopLegacyGamecast from './HoopLegacyGamecast.svelte';
   import HoopLegacyFreeAgencyView from './HoopLegacyFreeAgencyView.svelte';
+  import HoopLegacyUnsignedRecoveryPanel from './HoopLegacyUnsignedRecoveryPanel.svelte';
   import HoopLegacyPlayerView from './HoopLegacyPlayerView.svelte';
   import HoopLegacySeasonPanel from './HoopLegacySeasonView.svelte';
   import HoopLegacyPlayoffView from './HoopLegacyPlayoffView.svelte';
@@ -31,6 +32,7 @@
   import HoopLegacySeasonSummary from './HoopLegacySeasonSummary.svelte';
   import HoopLegacyAuditionPanel from './HoopLegacyAuditionPanel.svelte';
   import HoopLegacyDevelopmentPanel from './HoopLegacyDevelopmentPanel.svelte';
+  import HoopLegacyPositionAssignmentCard from './HoopLegacyPositionAssignmentCard.svelte';
   import { hoopLegacyCareerNavItemsOf } from './hoop-legacy-view.js';
   import type {
     HoopLegacyCareerViewProps,
@@ -61,6 +63,7 @@
     onPause,
     onSelectApproach,
     onSelectDevelopment,
+    onRespondPositionAssignment,
     onSimulateDecision,
     onWatchDecision,
     onDismissPlayback,
@@ -78,6 +81,16 @@
     onDismissCamp,
     onSelectFreeAgentOffer,
     onSignFreeAgent,
+    unsignedRecovery = null,
+    onSelectUnsignedRecoveryTeam,
+    onSelectUnsignedRecoveryFocus,
+    onAttemptUnsignedRecovery,
+    onAdvanceLeagueWhileUnsigned,
+    onClaimCapBreaker = () => undefined,
+    onSelectCapBreakerGrant = () => undefined,
+    onSelectCapBreakerRating = () => undefined,
+    onSpendCapBreaker = () => undefined,
+    onRetryCapBreaker = () => undefined,
     onSelectHistorySeason,
     audition = null,
     onStartAudition,
@@ -306,6 +319,14 @@
         <strong>{decision.health.label}</strong>
         <span>{decision.health.detail}</span>
       </p>
+    {/if}
+
+    {#if decision.positionAssignment}
+      <HoopLegacyPositionAssignmentCard
+        view={decision.positionAssignment}
+        onRespond={onRespondPositionAssignment}
+        {onRetry}
+      />
     {/if}
 
     <fieldset class="hl-approaches" disabled={decision.busy}>
@@ -624,7 +645,14 @@
         />
       </div>
     {:else if destination === 'player' && playerDestination !== null}
-      <HoopLegacyPlayerView view={playerDestination} />
+      <HoopLegacyPlayerView
+        view={playerDestination}
+        {onClaimCapBreaker}
+        {onSelectCapBreakerGrant}
+        {onSelectCapBreakerRating}
+        {onSpendCapBreaker}
+        {onRetryCapBreaker}
+      />
     {:else if destination === 'season' && seasonDestination !== null}
       <HoopLegacySeasonPanel
         view={seasonDestination}
@@ -684,6 +712,16 @@
           {/if}
 
           {#if freeAgency !== null && onSelectFreeAgentOffer && onSignFreeAgent}
+            {#if unsignedRecovery !== null && onSelectUnsignedRecoveryTeam && onSelectUnsignedRecoveryFocus && onAttemptUnsignedRecovery && onAdvanceLeagueWhileUnsigned}
+              <HoopLegacyUnsignedRecoveryPanel
+                view={unsignedRecovery}
+                onSelectTeam={onSelectUnsignedRecoveryTeam}
+                onSelectFocus={onSelectUnsignedRecoveryFocus}
+                onAttempt={onAttemptUnsignedRecovery}
+                onAdvanceLeague={onAdvanceLeagueWhileUnsigned}
+                {onRetry}
+              />
+            {/if}
             <HoopLegacyFreeAgencyView
               {freeAgency}
               {manifest}

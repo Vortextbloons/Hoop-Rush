@@ -450,6 +450,7 @@ describe('HoopLegacyCareerView', () => {
             yearsLabel: '3 years',
             roleLabel: 'Starter',
             minutesLabel: '30 min / game',
+            perkLabel: null,
             selected: false,
           },
         ],

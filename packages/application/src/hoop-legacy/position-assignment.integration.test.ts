@@ -6,6 +6,7 @@ import {
   parseModernRoster,
   seedSchema,
   type EraSimulationProfile,
+  type HoopLegacyUniverse,
   type ModernRoster,
   type ModernRosterFranchise,
 } from '@hoop-rush/data-contracts';
@@ -65,12 +66,18 @@ async function createUniverse(
   );
 }
 
-/** Leaves exactly one low-workload guard at the target spot for a real thin rotation. */
+/**
+ * Leaves exactly one low-workload guard at the target spot for a real thin
+ * rotation. The guards moved off the target spot become established options
+ * at PG, so preferring PG is a real minutes risk regardless of the packaged
+ * roster's fringe ratings.
+ */
 function thinGuardDepth(
   franchise: ModernRosterFranchise,
   target: 'PG' | 'SG' | 'SF' | 'PF' | 'C',
 ): ModernRosterFranchise {
   let kept = false;
+  let establishedOptions = 0;
   return {
     ...franchise,
     players: franchise.players.map((player) => {
@@ -79,8 +86,15 @@ function thinGuardDepth(
         kept = true;
         return player;
       }
+      const established = establishedOptions < 2;
+      if (established) establishedOptions += 1;
       return {
         ...player,
+        ratings: established
+          ? (Object.fromEntries(
+              Object.keys(player.ratings).map((key) => [key, 85]),
+            ) as typeof player.ratings)
+          : player.ratings,
         positions: {
           ...player.positions,
           primary: 'PG',
@@ -90,6 +104,66 @@ function thinGuardDepth(
         },
       };
     }),
+  };
+}
+
+/**
+ * Leaves one guard at the target spot in whichever league shape the save
+ * uses: the pinned snapshot for overlay saves, the canonical roster row for
+ * canonical saves. The controlled athlete keeps his recorded positions.
+ */
+function withThinGuardDepth(universe: HoopLegacyUniverse, franchiseId: string): HoopLegacyUniverse {
+  const league = universe.league;
+  if (league?.version === 2) {
+    const controlledPlayerId = universe.career?.controlledPlayerId;
+    let kept = false;
+    let establishedOptions = 0;
+    return {
+      ...universe,
+      league: {
+        ...league,
+        teams: league.teams.map((team) => {
+          if (team.franchiseId !== franchiseId) return team;
+          return {
+            ...team,
+            roster: team.roster.map((state) => {
+              if (state.player.playerId === controlledPlayerId) return state;
+              if (!state.player.positions.includes('SG')) return state;
+              if (!kept) {
+                kept = true;
+                return state;
+              }
+              const established = establishedOptions < 2;
+              if (established) establishedOptions += 1;
+              return {
+                ...state,
+                player: {
+                  ...state.player,
+                  ...(established
+                    ? {
+                        overall: 85,
+                        ratings: Object.fromEntries(
+                          Object.keys(state.player.ratings).map((key) => [key, 85]),
+                        ) as typeof state.player.ratings,
+                      }
+                    : {}),
+                  positions: ['PG' as const],
+                },
+              };
+            }),
+          };
+        }),
+      },
+    };
+  }
+  return {
+    ...universe,
+    pinnedRoster: {
+      ...universe.pinnedRoster,
+      franchises: universe.pinnedRoster.franchises.map((franchise) =>
+        franchise.franchiseId === franchiseId ? thinGuardDepth(franchise, 'SG') : franchise,
+      ),
+    },
   };
 }
 
@@ -131,15 +205,7 @@ test('offers, commits, reloads, and applies a temporary position assignment to t
 
   const universe = repository.universe;
   if (universe === null) throw new Error('missing universe');
-  repository.universe = hoopLegacyUniverseSchema.parse({
-    ...universe,
-    pinnedRoster: {
-      ...universe.pinnedRoster,
-      franchises: universe.pinnedRoster.franchises.map((franchise) =>
-        franchise.franchiseId === franchiseId ? thinGuardDepth(franchise, 'SG') : franchise,
-      ),
-    },
-  });
+  repository.universe = hoopLegacyUniverseSchema.parse(withThinGuardDepth(universe, franchiseId));
 
   const pending = await openHoopLegacyPositionAssignment({ universeId }, dependencies);
   if (pending === null) throw new Error('missing position assignment read');
@@ -361,15 +427,7 @@ test('keeps the preferred position and cuts minutes when the staff has another o
   }
   const universe = repository.universe;
   if (universe === null) throw new Error('missing universe');
-  repository.universe = hoopLegacyUniverseSchema.parse({
-    ...universe,
-    pinnedRoster: {
-      ...universe.pinnedRoster,
-      franchises: universe.pinnedRoster.franchises.map((franchise) =>
-        franchise.franchiseId === franchiseId ? thinGuardDepth(franchise, 'SG') : franchise,
-      ),
-    },
-  });
+  repository.universe = hoopLegacyUniverseSchema.parse(withThinGuardDepth(universe, franchiseId));
 
   const pending = await openHoopLegacyPositionAssignment({ universeId }, dependencies);
   if (pending === null) throw new Error('missing position read');

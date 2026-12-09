@@ -135,7 +135,7 @@ async function loadPackagedStartingEras() {
     ['1990s', '1999-00'],
     ['2000s', '2009-10'],
     ['2010s', '2018-19'],
-    ['2020s', '2025-26'],
+    ['2020s', '2026-27'],
   ]);
 
   return Promise.all(
@@ -501,7 +501,7 @@ test('rejects profiles and pinned roster seasons from a different or unsupported
     source: { ...modern.roster.source, startingEraId: '1990s' },
   });
   await expect(create(mismatchedRosterEra, modern.profile)).rejects.toThrow(
-    /starting roster era 1990s does not match season 2025-26/,
+    /starting roster era 1990s does not match season 2026-27/,
   );
 
   const unsupportedProfile = eraSimulationProfileSchema.parse({

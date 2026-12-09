@@ -11,6 +11,7 @@ import type {
   HoopLegacyCareerContractChoice,
   HoopLegacyDevelopmentFocus,
   HoopLegacyOffseasonPlanId,
+  HoopLegacyPositionResponse,
   HoopLegacyRiseRatingKeyFacts,
   HoopRushManifest,
   Id,
@@ -19,6 +20,7 @@ import type {
 import type { GamecastPlayer } from '#lib/gamecast/gamecast-types.js';
 import type { HoopLegacyFixturePlayback } from './hoop-legacy-worker-protocol.js';
 import type { HoopLegacySetupErrorView } from './hoop-legacy-setup-view.js';
+import type { HoopLegacyUnsignedRecoveryView } from './hoop-legacy-unsigned-recovery-view.js';
 
 export type HoopLegacyViewAction = () => void | Promise<void>;
 
@@ -153,6 +155,39 @@ export interface HoopLegacyDevelopmentRecapView {
   readonly note: string;
 }
 
+/** One of the three staff replies the player can give at this pregame stop. */
+export interface HoopLegacyPositionAssignmentOptionView {
+  readonly response: HoopLegacyPositionResponse;
+  readonly label: string;
+  readonly summary: string;
+  readonly tradeOff: string;
+  readonly roleLabel: string;
+  readonly minutesLabel: string;
+  /** The effective spot for the window, or the preferred spot when kept. */
+  readonly positionLabel: string;
+}
+
+/** The temporary assignment that rides the existing pregame decision. */
+export interface HoopLegacyPositionAssignmentView {
+  readonly status: 'none' | 'pending' | 'resolved' | 'expired';
+  readonly headline: string;
+  readonly needLabel: string;
+  readonly reasonLabel: string;
+  readonly preferredPositionLabel: string;
+  readonly assignedPositionLabel: string;
+  readonly tradeOffLabel: string;
+  readonly ahead: readonly HoopLegacyOpportunityCompetitorView[];
+  readonly options: readonly HoopLegacyPositionAssignmentOptionView[];
+  readonly selectedResponse: HoopLegacyPositionResponse | null;
+  /** The coach's saved answer; present once a reply has been committed. */
+  readonly coachResponseLabel: string | null;
+  readonly windowLabel: string;
+  readonly savedNote: string;
+  readonly canRespond: boolean;
+  readonly busy: boolean;
+  readonly error: HoopLegacySetupErrorView | null;
+}
+
 export interface HoopLegacyDecisionView {
   readonly decisionId: Id;
   readonly phaseLabel: string;
@@ -167,6 +202,8 @@ export interface HoopLegacyDecisionView {
   readonly selectedApproach: HoopLegacyApproachChoice | null;
   /** Null outside an in-season development window; never an extra decision stop. */
   readonly development?: HoopLegacyDevelopmentView | null;
+  /** Null when the staff has no temporary assignment to discuss at this stop. */
+  readonly positionAssignment?: HoopLegacyPositionAssignmentView | null;
   readonly canSubmit: boolean;
   readonly canWatch: boolean;
   readonly busy: boolean;
@@ -422,6 +459,38 @@ export interface HoopLegacyOffseasonView {
   readonly error: HoopLegacySetupErrorView | null;
 }
 
+/** One attribute a saved breaker could raise; only caps below 99 are offered. */
+export interface HoopLegacyCapBreakerAttributeView {
+  readonly rating: HoopLegacyRiseRatingKeyFacts;
+  readonly label: string;
+  readonly current: number;
+  readonly cap: number;
+}
+
+export interface HoopLegacyCapBreakerGrantView {
+  readonly grantId: string;
+  readonly label: string;
+  readonly sourceLabel: string;
+  readonly spentLabel: string | null;
+}
+
+export interface HoopLegacyCapBreakersView {
+  readonly seasonLabel: string;
+  readonly headline: string;
+  readonly description: string;
+  /** The real qualification label when a completed season earned a breaker. */
+  readonly earnedLabel: string | null;
+  readonly grants: readonly HoopLegacyCapBreakerGrantView[];
+  readonly selectedGrantId: string | null;
+  readonly attributes: readonly HoopLegacyCapBreakerAttributeView[];
+  readonly selectedRating: HoopLegacyRiseRatingKeyFacts | null;
+  readonly result: string | null;
+  readonly canClaim: boolean;
+  readonly canSpend: boolean;
+  readonly busy: boolean;
+  readonly error: HoopLegacySetupErrorView | null;
+}
+
 export interface HoopLegacyFreeAgentOfferView {
   readonly offerId: string;
   readonly team: HoopLegacyTeamView;
@@ -429,6 +498,8 @@ export interface HoopLegacyFreeAgentOfferView {
   readonly yearsLabel: string;
   readonly roleLabel: string;
   readonly minutesLabel: string;
+  /** Present only on an offer that actually carries the rare contract perk. */
+  readonly perkLabel: string | null;
   readonly selected: boolean;
 }
 
@@ -599,6 +670,8 @@ export interface HoopLegacyPlayerDestinationView {
   /** The same saved recap the career hub shows, beside the live ratings. */
   readonly developmentRecap?: HoopLegacyDevelopmentRecapView | null;
   readonly capsNote: string;
+  /** Null when the save offers no breaker and holds no grant. */
+  readonly capBreakers: HoopLegacyCapBreakersView | null;
   readonly history: readonly HoopLegacyPlayerHistorySeasonView[];
   readonly historyNote: string;
 }
@@ -850,6 +923,8 @@ export interface HoopLegacyCareerState {
   readonly camp?: HoopLegacyTrainingCampView | null;
   /** Present while the controlled athlete must accept a veteran offer. */
   readonly freeAgency?: HoopLegacyFreeAgencyView | null;
+  /** Present while an unsigned athlete can still earn an offer with tryouts. */
+  readonly unsignedRecovery?: HoopLegacyUnsignedRecoveryView | null;
   readonly history?: HoopLegacyCareerHistoryView | null;
 }
 
@@ -876,6 +951,7 @@ export interface HoopLegacyCareerViewProps extends HoopLegacyCareerScreenState {
   readonly onPause: HoopLegacyViewAction;
   readonly onSelectApproach: (approach: HoopLegacyApproachChoice) => void;
   readonly onSelectDevelopment?: (rating: HoopLegacyRiseRatingKeyFacts | null) => void;
+  readonly onRespondPositionAssignment?: (response: HoopLegacyPositionResponse) => void;
   readonly onSimulateDecision: HoopLegacyViewAction;
   readonly onWatchDecision: HoopLegacyViewAction;
   readonly onDismissPlayback: HoopLegacyViewAction;
@@ -893,6 +969,15 @@ export interface HoopLegacyCareerViewProps extends HoopLegacyCareerScreenState {
   readonly onDismissCamp?: HoopLegacyViewAction;
   readonly onSelectFreeAgentOffer?: (offerId: string) => void;
   readonly onSignFreeAgent?: HoopLegacyViewAction;
+  readonly onSelectUnsignedRecoveryTeam?: (franchiseId: string) => void;
+  readonly onSelectUnsignedRecoveryFocus?: (rating: HoopLegacyRiseRatingKeyFacts) => void;
+  readonly onAttemptUnsignedRecovery?: HoopLegacyViewAction;
+  readonly onAdvanceLeagueWhileUnsigned?: HoopLegacyViewAction;
+  readonly onClaimCapBreaker?: HoopLegacyViewAction;
+  readonly onSelectCapBreakerGrant?: (grantId: string) => void;
+  readonly onSelectCapBreakerRating?: (rating: HoopLegacyRiseRatingKeyFacts) => void;
+  readonly onSpendCapBreaker?: HoopLegacyViewAction;
+  readonly onRetryCapBreaker?: HoopLegacyViewAction;
   readonly onSelectHistorySeason?: (seasonKey: string | null) => void;
   readonly onStartAudition?: HoopLegacyViewAction;
   readonly onReviewAudition?: (decision: HoopLegacyAuditionVerdict) => void;

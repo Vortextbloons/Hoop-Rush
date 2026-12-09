@@ -156,18 +156,27 @@ describe('Hoop Legacy V1.5 Origin Stories starting cap breakers', () => {
     expect(prospect?.player.ratings).toEqual(preview.effectiveRatings);
     expect(prospect?.overall).toBe(preview.overall);
 
-    const addition =
-      started.universe.league?.version === 1
-        ? started.universe.league.additions.find(
-            (entry) => entry.player.playerId === draft.userProspectId,
-          )
-        : undefined;
-    expect(addition?.developmentCaps).toEqual(prospect?.developmentCaps);
-    expect(addition?.originStoryProfile?.capBreakers).toEqual([
-      'threePoint',
-      'threePoint',
-      'threePoint',
-    ]);
+    if (started.universe.league?.version === 2) {
+      // Canonical entry stores caps on the live row; story facts stay on the draft.
+      const state = started.universe.league.teams
+        .flatMap((team) => team.roster)
+        .concat(started.universe.league.freeAgents)
+        .find((entry) => entry.player.playerId === draft.userProspectId);
+      expect(state?.developmentCaps).toEqual(prospect?.developmentCaps);
+    } else {
+      const addition =
+        started.universe.league?.version === 1
+          ? started.universe.league.additions.find(
+              (entry) => entry.player.playerId === draft.userProspectId,
+            )
+          : undefined;
+      expect(addition?.developmentCaps).toEqual(prospect?.developmentCaps);
+      expect(addition?.originStoryProfile?.capBreakers).toEqual([
+        'threePoint',
+        'threePoint',
+        'threePoint',
+      ]);
+    }
 
     const reopened = await openHoopLegacyCareer({ universeId: 'origin-stack' }, { repository });
     const reloaded = reopened?.draft?.prospects.find(

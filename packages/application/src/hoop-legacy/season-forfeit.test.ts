@@ -10,7 +10,12 @@ import {
   type EraSimulationProfile,
   type ModernRoster,
 } from '@hoop-rush/data-contracts';
-import { assertHoopLegacyPlayoffGameFactAccounted, hoopLegacyStandings } from '@hoop-rush/engine';
+import {
+  assertHoopLegacyPlayoffGameFactAccounted,
+  hoopLegacyFutureGameDays,
+  hoopLegacyRegularSeasonDayOffset,
+  hoopLegacyStandings,
+} from '@hoop-rush/engine';
 import {
   advanceHoopLegacySeason,
   createHoopLegacyUniverse,
@@ -73,20 +78,37 @@ test('records a short-handed fixture as an explicit forfeit without player boxes
     { repository },
   );
   const created = snapshot.universe;
-  const fixture = created.fixtures[5];
+  // The health snapshot must precede the fixture day while the two unavailable
+  // players (back on day 10) still leave the home team short-handed.
+  let fixture: (typeof created.fixtures)[number] | undefined;
+  let fixtureIndex = -1;
+  let fixtureDayOffset = -1;
+  for (let index = 5; index < created.fixtures.length; index += 1) {
+    const candidate = created.fixtures[index];
+    if (candidate === undefined) continue;
+    const day = hoopLegacyFutureGameDays(created.fixtures, candidate.homeFranchiseId, index - 1)[0];
+    if (day === undefined) continue;
+    const dayOffset = hoopLegacyRegularSeasonDayOffset(created.seasonNumber ?? 1, day);
+    if (dayOffset > 4 && dayOffset < 10) {
+      fixture = candidate;
+      fixtureIndex = index;
+      fixtureDayOffset = dayOffset;
+      break;
+    }
+  }
   if (fixture === undefined) throw new Error('missing forfeit fixture');
   const shortRoster = hoopLegacyLiveRosterPlayers(created, fixture.homeFranchiseId);
   const unavailable = shortRoster.slice(0, 2);
   const health = {
     version: FULL_COURT_HEALTH_VERSION,
     teamId: fixture.homeFranchiseId,
-    throughDay: 4,
+    throughDay: fixtureDayOffset - 1,
     players: Object.fromEntries(
       unavailable.map((player) => [player.playerId, { loadBasisPoints: 0, availableFromDay: 10 }]),
     ),
   };
   const initial = hoopLegacyInitialSeasonCheckpoint(created, CREATED_AT);
-  repository.universe = { ...created, revision: 5, nextFixtureIndex: 5 };
+  repository.universe = { ...created, revision: fixtureIndex, nextFixtureIndex: fixtureIndex };
   repository.season = hoopLegacySeasonCheckpointSchema.parse({
     ...initial,
     health: { [fixture.homeFranchiseId]: health },

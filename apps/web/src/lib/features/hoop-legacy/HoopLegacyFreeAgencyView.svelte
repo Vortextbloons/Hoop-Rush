@@ -91,6 +91,11 @@
               {offer.yearsLabel} · {offer.salaryLabel} per year
             </span>
             <span class="hl-fa-offer-role">{offer.roleLabel} · {offer.minutesLabel}</span>
+            {#if offer.perkLabel !== null}
+              <span class="hl-fa-offer-perk">
+                <Badge tone="accent">Rare perk · {offer.perkLabel}</Badge>
+              </span>
+            {/if}
           </span>
           <span class="hl-fa-offer-state">
             {#if offer.selected}
@@ -350,6 +355,10 @@
     color: var(--hl-muted);
     font-size: 0.7rem;
     line-height: 1.4;
+  }
+
+  .hl-fa-offer-perk {
+    margin-top: 0.15rem;
   }
 
   .hl-fa-offer-state {

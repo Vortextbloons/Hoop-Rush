@@ -31,6 +31,15 @@ const OFFERS: readonly HoopLegacyFreeAgentOffer[] = [
   }),
 ];
 
+const PERK_OFFER = hoopLegacyFreeAgentOfferSchema.parse({
+  offerId: 'hl-fa-offer-perk',
+  franchiseId: 'nuggets',
+  yearsRemaining: 2,
+  annualSalary: 2_500_000,
+  role: { assignment: 'rotation', minutesPerGame: 24 },
+  perk: 'cap-breaker',
+});
+
 const UNIVERSE = {
   universeId: 'universe-1',
   seasonKey: '2026-27',
@@ -117,6 +126,18 @@ function viewOf(selectedOfferId: string | null = null) {
   });
 }
 
+function viewWithOffers(offers: readonly HoopLegacyFreeAgentOffer[]) {
+  return hoopLegacyFreeAgencyViewOf({
+    universe: UNIVERSE,
+    careerSnapshot: snapshotOf(offers),
+    manifest: null,
+    portraitLibrary: null,
+    selectedOfferId: null,
+    busy: false,
+    error: null,
+  });
+}
+
 function renderView(selectedOfferId: string | null = null): string {
   const freeAgency = viewOf(selectedOfferId);
   if (freeAgency === null) throw new Error('Expected a free-agency view');
@@ -172,6 +193,16 @@ describe('hoopLegacyFreeAgencyViewOf', () => {
     expect(view.canSign).toBe(false);
   });
 
+  test('labels only the saved offer that actually carries the rare perk', () => {
+    const view = viewWithOffers([...OFFERS, PERK_OFFER]);
+    if (view === null) throw new Error('Expected a free-agency view');
+    expect(view.offers.map((offer) => offer.perkLabel)).toEqual([
+      null,
+      null,
+      'One-time cap breaker',
+    ]);
+  });
+
   test('returns null when the career has no pending free-agent decision', () => {
     const view = hoopLegacyFreeAgencyViewOf({
       universe: UNIVERSE,
@@ -206,6 +237,23 @@ describe('HoopLegacyFreeAgencyView', () => {
     const body = renderView('hl-fa-offer-celtics');
     expect(body).toContain('checked');
     expect(body).toContain('Sign with the Boston Celtics');
+  });
+
+  test('shows the rare perk on the real offer without inventing one on ordinary offers', () => {
+    const view = viewWithOffers([...OFFERS, PERK_OFFER]);
+    if (view === null) throw new Error('Expected a free-agency view');
+    const body = render(HoopLegacyFreeAgencyView, {
+      props: {
+        freeAgency: view,
+        manifest: null,
+        onSelectOffer: () => undefined,
+        onSign: () => undefined,
+        onRetry: () => undefined,
+      },
+    }).body;
+    expect(body).toContain('Rare perk · One-time cap breaker');
+    expect(body.match(/Rare perk · One-time cap breaker/g)).toHaveLength(1);
+    expect(body.match(/Rare perk ·/g)).toHaveLength(1);
   });
 
   test('shows the recoverable signing error with a retry action', () => {

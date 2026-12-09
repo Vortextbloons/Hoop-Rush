@@ -150,14 +150,23 @@ describe('Hoop Legacy V1.5 Rise career entry', () => {
     expect(prospect?.riseProfile?.capBreakers).toEqual(['threePoint']);
     expect(prospect?.developmentCaps).toEqual(prospect?.riseProfile?.developmentCaps);
 
-    const addition =
-      started.universe.league?.version === 1
-        ? started.universe.league.additions.find(
-            (entry) => entry.player.playerId === draft.userProspectId,
-          )
-        : undefined;
-    expect(addition?.developmentCaps).toEqual(prospect?.developmentCaps);
-    expect(addition?.riseProfile?.standoutTool).toBe(prospect?.riseProfile?.standoutTool);
+    if (started.universe.league?.version === 2) {
+      // Canonical entry stores caps on the live row; profile facts stay on the draft.
+      const state = started.universe.league.teams
+        .flatMap((team) => team.roster)
+        .concat(started.universe.league.freeAgents)
+        .find((entry) => entry.player.playerId === draft.userProspectId);
+      expect(state?.developmentCaps).toEqual(prospect?.developmentCaps);
+    } else {
+      const addition =
+        started.universe.league?.version === 1
+          ? started.universe.league.additions.find(
+              (entry) => entry.player.playerId === draft.userProspectId,
+            )
+          : undefined;
+      expect(addition?.developmentCaps).toEqual(prospect?.developmentCaps);
+      expect(addition?.riseProfile?.standoutTool).toBe(prospect?.riseProfile?.standoutTool);
+    }
   });
 
   it('keeps legacy commands that omit the Rise input working unchanged', async () => {

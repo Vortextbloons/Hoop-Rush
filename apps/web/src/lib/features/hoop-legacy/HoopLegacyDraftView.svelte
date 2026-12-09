@@ -31,9 +31,14 @@
     busyLabel = 'Signing the contract…',
     error = null,
     onSign,
+    onDecline,
+    declineBusy = false,
+    declineLabel = 'Declining the offers…',
     onContinue,
     onRetry,
   }: HoopLegacyDraftViewProps = $props();
+
+  let confirmDecline = $state(false);
 
   function offerKey(franchiseId: string, contractKind: string): string {
     return `${franchiseId}:${contractKind}`;
@@ -278,6 +283,44 @@
                 <Trophy size={16} aria-hidden="true" />
                 {busy ? busyLabel : `Sign with the ${selectedOffer.team.label}`}
               </Button>
+            </div>
+          {/if}
+          {#if onDecline}
+            <div class="hl-draft-decline">
+              <p>
+                Or decline every offer and keep the career unsigned. The athlete enters free agency
+                with the saved veteran market, no guaranteed minutes, and up to three tryouts each
+                season to earn a real offer. This cannot be undone for this draft.
+              </p>
+              {#if confirmDecline}
+                <div class="hl-draft-actions">
+                  <Button
+                    tone="danger"
+                    loading={declineBusy}
+                    disabled={declineBusy || busy}
+                    onclick={() => run(onDecline)}
+                  >
+                    {declineBusy ? declineLabel : 'Yes, decline and stay unsigned'}
+                  </Button>
+                  <Button
+                    tone="secondary"
+                    disabled={declineBusy}
+                    onclick={() => (confirmDecline = false)}
+                  >
+                    Keep the offers
+                  </Button>
+                </div>
+              {:else}
+                <div class="hl-draft-actions">
+                  <Button
+                    tone="secondary"
+                    disabled={busy || declineBusy}
+                    onclick={() => (confirmDecline = true)}
+                  >
+                    Decline offers and stay unsigned
+                  </Button>
+                </div>
+              {/if}
             </div>
           {/if}
           <p class="hl-draft-note" role="status">
@@ -753,6 +796,19 @@
     flex-wrap: wrap;
     gap: 0.6rem;
     margin-top: 1.15rem;
+  }
+
+  .hl-draft-decline {
+    margin-top: 1rem;
+    padding-top: 0.85rem;
+    border-top: 1px solid var(--hl-line);
+  }
+
+  .hl-draft-decline p {
+    margin: 0;
+    color: var(--hl-muted);
+    font-size: 0.76rem;
+    line-height: 1.55;
   }
 
   .hl-draft-note {

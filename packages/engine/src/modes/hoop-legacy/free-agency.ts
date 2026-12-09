@@ -58,6 +58,14 @@ function teamFit(team: HoopLegacyFreeAgentTeam, player: HoopLegacyFreeAgentCandi
   return Math.round(total / player.player.positions.length);
 }
 
+/** Honest depth-fit of an unsigned candidate on one team (0–100). */
+export function hoopLegacyFreeAgencyTeamFit(
+  team: HoopLegacyFreeAgentTeam,
+  player: HoopLegacyFreeAgentCandidate,
+): number {
+  return teamFit(team, player);
+}
+
 /** The role the offered team can credibly promise right now. */
 function roleFor(input: {
   readonly roster: readonly HoopLegacyFreeAgentCandidate[];

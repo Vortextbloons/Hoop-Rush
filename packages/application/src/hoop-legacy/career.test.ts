@@ -5,6 +5,7 @@ import {
   HOOP_LEGACY_RULES_VERSION,
   canonicalJson,
   eraSimulationProfileSchema,
+  franchiseIdSchema,
   hoopLegacyStartCareerCommandSchema,
   hoopLegacyStartCareerReceiptSchema,
   hoopLegacyUndraftedSigningReceiptSchema,
@@ -19,9 +20,13 @@ import {
   type HoopLegacyGameFacts,
   type HoopLegacyStartCareerCommitInput,
   type HoopLegacyStartCareerReceipt,
+  type HoopLegacyUndraftedDeclineCommitInput,
+  type HoopLegacyUndraftedDeclineReceipt,
   type HoopLegacyUndraftedSigningCommitInput,
   type HoopLegacyUndraftedSigningReceipt,
   type HoopLegacyUniverse,
+  type HoopLegacyUnsignedRecoveryCommitInput,
+  type HoopLegacyUnsignedRecoveryReceipt,
   type ModernRoster,
   type SimulationRatings,
 } from '@hoop-rush/data-contracts';
@@ -32,10 +37,13 @@ import {
 } from '@hoop-rush/engine';
 import {
   advanceHoopLegacyFixture,
+  attemptHoopLegacyUnsignedRecovery,
   buildHoopLegacyFixtureSimulationRequest,
   createHoopLegacyUniverse,
+  declineHoopLegacyUndraftedProspect,
   hoopLegacyGameFactsFromSimulation,
   openHoopLegacyCareer,
+  openHoopLegacyUnsignedRecovery,
   signHoopLegacyUndraftedProspect,
   startHoopLegacyCareer,
   type HoopLegacyCareerCommandLookup,
@@ -49,6 +57,87 @@ const STARTED_AT = '2026-11-28T13:00:00.000Z';
 
 function additionsOf(universe: HoopLegacyUniverse) {
   return universe.league?.version === 1 ? universe.league.additions : [];
+}
+
+/** The controlled athlete's canonical row, whichever league shape the save uses. */
+function controlledRowOf(universe: HoopLegacyUniverse, playerId: string) {
+  const league = universe.league;
+  if (league?.version === 2) {
+    for (const team of league.teams) {
+      const state = team.roster.find((candidate) => candidate.player.playerId === playerId);
+      if (state !== undefined) {
+        return {
+          franchiseId: team.franchiseId,
+          personId: state.personId,
+          playerVersionId: state.player.playerVersionId,
+          developmentCaps: state.developmentCaps,
+          player: state.player,
+        };
+      }
+    }
+    return undefined;
+  }
+  const addition = additionsOf(universe).find(
+    (candidate) => candidate.player.playerId === playerId,
+  );
+  return addition === undefined
+    ? undefined
+    : {
+        franchiseId: addition.franchiseId,
+        personId: addition.personId,
+        playerVersionId: addition.player.playerVersionId,
+        developmentCaps: addition.developmentCaps,
+        player: addition.player,
+      };
+}
+
+/** Every recorded pick is rostered by its picking team or released to free agency. */
+function everyPickApplied(universe: HoopLegacyUniverse, draft: HoopLegacyDraftFacts): boolean {
+  const league = universe.league;
+  if (league?.version === 2) {
+    const teamByPlayer = new Map<string, string>();
+    for (const team of league.teams) {
+      for (const state of team.roster) teamByPlayer.set(state.player.playerId, team.franchiseId);
+    }
+    const freeAgentIds = new Set(league.freeAgents.map((state) => state.player.playerId));
+    return draft.picks.every(
+      (pick) =>
+        teamByPlayer.get(pick.prospectId) === pick.franchiseId ||
+        (teamByPlayer.get(pick.prospectId) === undefined && freeAgentIds.has(pick.prospectId)),
+    );
+  }
+  const additions = additionsOf(universe);
+  return (
+    additions.length === draft.picks.length &&
+    draft.picks.every((pick) =>
+      additions.some(
+        (addition) =>
+          addition.player.playerId === pick.prospectId &&
+          addition.franchiseId === pick.franchiseId &&
+          addition.draftPick === pick.pick,
+      ),
+    )
+  );
+}
+
+function expectNoTeamOverRosterCap(universe: HoopLegacyUniverse): void {
+  const league = universe.league;
+  if (league?.version === 2) {
+    for (const team of league.teams) {
+      expect(team.roster.length).toBeLessThanOrEqual(20);
+    }
+    return;
+  }
+  const counts = new Map<string, number>();
+  for (const franchise of universe.pinnedRoster.franchises) {
+    counts.set(franchise.franchiseId, franchise.players.length);
+  }
+  for (const addition of additionsOf(universe)) {
+    counts.set(addition.franchiseId, (counts.get(addition.franchiseId) ?? 0) + 1);
+  }
+  for (const count of counts.values()) {
+    expect(count).toBeLessThanOrEqual(20);
+  }
 }
 
 class MemoryHoopLegacyCareerRepository implements HoopLegacyCareerRepositoryPort {
@@ -269,6 +358,68 @@ class MemoryHoopLegacyCareerRepository implements HoopLegacyCareerRepositoryPort
     });
     return { status: 'committed', receipt };
   }
+
+  async commitUnsignedRecovery(input: HoopLegacyUnsignedRecoveryCommitInput): Promise<{
+    status: 'committed' | 'replayed';
+    receipt: HoopLegacyUnsignedRecoveryReceipt;
+  }> {
+    const stored = this.commands.get(input.command.commandId);
+    if (stored !== undefined) {
+      if (
+        stored.kind !== 'unsigned-recovery' ||
+        canonicalJson(stored.command) !== canonicalJson(input.command)
+      ) {
+        throw new Error('command payload changed');
+      }
+      return {
+        status: 'replayed',
+        receipt: stored.receipt as HoopLegacyUnsignedRecoveryReceipt,
+      };
+    }
+    const universe = this.universe;
+    if (universe === null) throw new Error('missing universe');
+    if (universe.revision !== input.command.expectedRevision) {
+      throw Object.assign(new Error('stale expected revision'), { name: 'SaveStaleError' });
+    }
+    this.universe = input.universe;
+    this.commands.set(input.command.commandId, {
+      kind: 'unsigned-recovery',
+      command: input.command,
+      receipt: input.receipt,
+    });
+    return { status: 'committed', receipt: input.receipt };
+  }
+
+  async commitUndraftedDecline(input: HoopLegacyUndraftedDeclineCommitInput): Promise<{
+    status: 'committed' | 'replayed';
+    receipt: HoopLegacyUndraftedDeclineReceipt;
+  }> {
+    const stored = this.commands.get(input.command.commandId);
+    if (stored !== undefined) {
+      if (
+        stored.kind !== 'undrafted-decline' ||
+        canonicalJson(stored.command) !== canonicalJson(input.command)
+      ) {
+        throw new Error('command payload changed');
+      }
+      return {
+        status: 'replayed',
+        receipt: stored.receipt as HoopLegacyUndraftedDeclineReceipt,
+      };
+    }
+    const universe = this.universe;
+    if (universe === null) throw new Error('missing universe');
+    if (universe.revision !== input.command.expectedRevision) {
+      throw Object.assign(new Error('stale expected revision'), { name: 'SaveStaleError' });
+    }
+    this.universe = input.universe;
+    this.commands.set(input.command.commandId, {
+      kind: 'undrafted-decline',
+      command: input.command,
+      receipt: input.receipt,
+    });
+    return { status: 'committed', receipt: input.receipt };
+  }
 }
 
 async function loadPackagedRoster(): Promise<ModernRoster> {
@@ -311,14 +462,21 @@ function weakRatings(): SimulationRatings {
 async function createUniverse(
   repository: MemoryHoopLegacyCareerRepository,
   universeId: string,
+  options: {
+    readonly seed?: ReturnType<typeof seedSchema.parse>;
+    readonly rosterOverride?: ModernRoster;
+  } = {},
 ): Promise<HoopLegacyUniverse> {
-  const [roster, profile] = await Promise.all([loadPackagedRoster(), loadPackagedProfile()]);
+  const [packagedRoster, profile] = await Promise.all([
+    loadPackagedRoster(),
+    loadPackagedProfile(),
+  ]);
   const created = await createHoopLegacyUniverse(
     {
       universeId,
       universeKind: 'standard',
-      seed: SEED,
-      roster,
+      seed: options.seed ?? SEED,
+      roster: options.rosterOverride ?? packagedRoster,
       profile,
       createdAtIso: CREATED_AT,
     },
@@ -392,15 +550,21 @@ test('enters the draft, records the real order, picks, and scouting, and assigns
   );
   if (franchise === undefined) throw new Error('Missing drafted franchise');
   expect(franchise.players.length).toBeGreaterThan(0);
-  const additions = additionsOf(outcome.universe);
-  expect(additions).toHaveLength(60);
-  const controlled = additions.find(
-    (addition) => addition.player.playerId === outcome.career?.controlledPlayerId,
-  );
+  expectNoTeamOverRosterCap(outcome.universe);
+  if (outcome.draft !== null) {
+    expect(everyPickApplied(outcome.universe, outcome.draft)).toBe(true);
+  }
+  const controlled = controlledRowOf(outcome.universe, outcome.career?.controlledPlayerId ?? '');
   expect(controlled?.franchiseId).toBe(placement.franchiseId);
   expect(controlled?.personId).toBe(outcome.career?.controlledPersonId);
-  expect(controlled?.player.playerVersionId).toBe(outcome.career?.controlledPlayerVersionId);
-  expect(controlled?.source).toBe('draft');
+  expect(controlled?.playerVersionId).toBe(outcome.career?.controlledPlayerVersionId);
+  if (outcome.universe.league?.version === 1) {
+    const addition = additionsOf(outcome.universe).find(
+      (candidate) => candidate.player.playerId === outcome.career?.controlledPlayerId,
+    );
+    expect(addition?.source).toBe('draft');
+    expect(additionsOf(outcome.universe)).toHaveLength(60);
+  }
 
   const reopened = await openHoopLegacyCareer(
     { universeId: outcome.universe.universeId },
@@ -580,14 +744,23 @@ test('stops an undrafted prospect at a durable signing decision and applies the 
   expect(signed.draft?.signedFranchiseId).toBe(offer.franchiseId);
   expect(signed.draft?.signedContractKind).toBe(offer.contractKind);
   expect(signed.draft?.signedAtIso).toBe(signingInput.signedAtIso);
-  const additions = additionsOf(signed.universe);
-  expect(additions).toHaveLength(61);
-  const controlled = additions.find(
-    (addition) => addition.player.playerId === signed.career?.controlledPlayerId,
-  );
+  expectNoTeamOverRosterCap(signed.universe);
+  if (signed.draft !== null) {
+    expect(everyPickApplied(signed.universe, signed.draft)).toBe(true);
+  }
+  const controlled = controlledRowOf(signed.universe, signed.career?.controlledPlayerId ?? '');
   expect(controlled?.franchiseId).toBe(offer.franchiseId);
-  expect(controlled?.source).toBe('undrafted-signing');
-  expect(controlled?.draftPick).toBeNull();
+  expect(controlled?.personId).toBe(signed.career?.controlledPersonId);
+  expect(signed.draft?.userOutcome.kind).toBe('undrafted');
+  if (signed.universe.league?.version === 1) {
+    const additions = additionsOf(signed.universe);
+    expect(additions).toHaveLength(61);
+    const addition = additions.find(
+      (candidate) => candidate.player.playerId === signed.career?.controlledPlayerId,
+    );
+    expect(addition?.source).toBe('undrafted-signing');
+    expect(addition?.draftPick).toBeNull();
+  }
 
   // Signing changes the jersey presentation, never the face.
   const portraitBefore = outcome.draft?.prospects.find(
@@ -610,7 +783,17 @@ test('stops an undrafted prospect at a durable signing decision and applies the 
   expect(replayed.kind).toBe('replayed');
   if (replayed.kind !== 'replayed') throw new Error('Expected a signing replay');
   expect(replayed.receipt).toEqual(signed.receipt);
-  expect(additionsOf(replayed.universe).length).toBe(61);
+  expect(replayed.universe.revision).toBe(signed.universe.revision);
+  expect(additionsOf(replayed.universe).length).toBe(additionsOf(signed.universe).length);
+  const signedLeague = signed.universe.league;
+  const replayedLeague = replayed.universe.league;
+  if (signedLeague?.version === 2 && replayedLeague?.version === 2) {
+    expect(
+      replayedLeague.teams.find((team) => team.franchiseId === offer.franchiseId)?.roster.length,
+    ).toBe(
+      signedLeague.teams.find((team) => team.franchiseId === offer.franchiseId)?.roster.length,
+    );
+  }
 
   await expect(
     signHoopLegacyUndraftedProspect(
@@ -808,4 +991,197 @@ test('carries a legal 4-foot-11 rookie from the start command into a simulated f
   expect(stats).toBeDefined();
   expect(stats?.seconds ?? 0).toBeGreaterThan(0);
   expect(side.reduce((total, player) => total + player.seconds, 0)).toBeGreaterThan(0);
+});
+
+test('keeps a drafted controlled prospect rostered when his team starts full', async () => {
+  const repository = new MemoryHoopLegacyCareerRepository();
+  const universeId = 'legacy-full-roster-controlled';
+  // Deterministic seed whose standard-preset rookie is drafted by the
+  // 19-man pinned Grizzlies, so both of their picks cannot fit as additions.
+  const seed = seedSchema.parse('00000054000000540000005400000054');
+  await createUniverse(repository, universeId, { seed });
+  const input = {
+    universeId,
+    expectedRevision: 0,
+    commandId: 'legacy-full-roster-controlled-command',
+    build: hoopLegacyStandardPresetBuild({ displayName: 'Full Roster Rookie' }),
+    startedAtIso: STARTED_AT,
+  };
+  const outcome = await startHoopLegacyCareer(input, { repository });
+  if (outcome.kind !== 'committed') throw new Error('Expected a committed career');
+  expect(outcome.career?.status).toBe('active');
+  expect(outcome.career?.placement?.kind).toBe('drafted');
+  expect(outcome.career?.placement?.franchiseId).toBe(franchiseIdSchema.parse('grizzlies'));
+  expect(outcome.draft?.picks).toHaveLength(60);
+  if (outcome.draft !== null) {
+    expect(everyPickApplied(outcome.universe, outcome.draft)).toBe(true);
+  }
+  expectNoTeamOverRosterCap(outcome.universe);
+  const controlled = controlledRowOf(outcome.universe, outcome.career?.controlledPlayerId ?? '');
+  expect(controlled?.franchiseId).toBe(franchiseIdSchema.parse('grizzlies'));
+  expect(controlled?.personId).toBe(outcome.career?.controlledPersonId);
+  expect(controlled?.playerVersionId).toBe(outcome.career?.controlledPlayerVersionId);
+  const grizzlies = outcome.universe.pinnedRoster.franchises.find(
+    (candidate) => candidate.franchiseId === 'grizzlies',
+  );
+  expect(grizzlies?.players.length).toBe(19);
+
+  const reopened = await openHoopLegacyCareer({ universeId }, { repository });
+  expect(reopened?.career).toEqual(outcome.career);
+  expect(reopened?.draft).toEqual(outcome.draft);
+  expect(reopened?.universe.pinnedRoster).toEqual(outcome.universe.pinnedRoster);
+
+  const replayed = await startHoopLegacyCareer(input, { repository });
+  expect(replayed.kind).toBe('replayed');
+  if (replayed.kind !== 'replayed') throw new Error('Expected a replayed career entry');
+  expect(replayed.receipt).toEqual(outcome.receipt);
+  expect(replayed.universe.revision).toBe(outcome.universe.revision);
+});
+
+test('keeps the overlay entry when every pinned roster already fits its picks', async () => {
+  const repository = new MemoryHoopLegacyCareerRepository();
+  const packaged = await loadPackagedRoster();
+  const rosterOverride = parseModernRoster({
+    ...packaged,
+    franchises: packaged.franchises.map((franchise) =>
+      franchise.franchiseId === 'grizzlies'
+        ? { ...franchise, players: franchise.players.slice(0, 18) }
+        : franchise,
+    ),
+  });
+  await createUniverse(repository, 'legacy-fitting-rosters', { rosterOverride });
+  const outcome = await startHoopLegacyCareer(
+    {
+      universeId: 'legacy-fitting-rosters',
+      expectedRevision: 0,
+      commandId: 'legacy-fitting-rosters-command',
+      build: hoopLegacyStandardPresetBuild({ displayName: 'Fitting Rookie' }),
+      startedAtIso: STARTED_AT,
+    },
+    { repository },
+  );
+  if (outcome.kind !== 'committed') throw new Error('Expected a committed career');
+  expect(outcome.universe.league?.version).toBe(1);
+  expect(additionsOf(outcome.universe)).toHaveLength(60);
+  expectNoTeamOverRosterCap(outcome.universe);
+  if (outcome.draft !== null) {
+    expect(everyPickApplied(outcome.universe, outcome.draft)).toBe(true);
+  }
+});
+
+test('declining undrafted offers enters recovery under the exact draft identity', async () => {
+  const repository = new MemoryHoopLegacyCareerRepository();
+  const outcome = await startUndraftedCareer(repository, 'legacy-undrafted-decline');
+  if (outcome.kind !== 'committed') throw new Error('Expected a committed career');
+  expect(outcome.career?.status).toBe('awaiting-signing');
+  const careerBefore = outcome.career;
+  if (careerBefore === null) throw new Error('Missing career');
+  const draftBefore = outcome.draft;
+  if (draftBefore === null) throw new Error('Missing draft');
+  const prospectBefore = draftBefore.prospects.find(
+    (candidate) => candidate.prospectId === careerBefore.controlledPlayerId,
+  );
+  if (prospectBefore === undefined) throw new Error('Missing controlled prospect');
+
+  const declineInput = {
+    universeId: outcome.universe.universeId,
+    expectedRevision: outcome.universe.revision,
+    commandId: 'legacy-undrafted-decline-command',
+    draftId: careerBefore.draftId,
+    declinedAtIso: '2026-11-28T15:00:00.000Z',
+  };
+  const declined = await declineHoopLegacyUndraftedProspect(declineInput, { repository });
+  if (declined.kind !== 'committed') throw new Error('Expected a committed decline');
+  expect(declined.receipt.declinedAtIso).toBe(declineInput.declinedAtIso);
+  expect(declined.career?.status).toBe('free-agent');
+  expect(declined.career?.placement).toBeNull();
+  expect(declined.career?.role).toBeNull();
+  expect(declined.career?.pendingOffers).toEqual([]);
+  expect(declined.career?.controlledPlayerId).toBe(careerBefore.controlledPlayerId);
+  expect(declined.career?.controlledPersonId).toBe(careerBefore.controlledPersonId);
+  expect(declined.career?.controlledPlayerVersionId).toBe(careerBefore.controlledPlayerVersionId);
+  expect(declined.pendingSigning).toBeNull();
+  expect(declined.pendingFreeAgency?.playerId).toBe(careerBefore.controlledPlayerId);
+  expect(declined.draft).toEqual(draftBefore);
+  expectNoTeamOverRosterCap(declined.universe);
+  expect(everyPickApplied(declined.universe, draftBefore)).toBe(true);
+
+  const league = declined.universe.league;
+  if (league?.version !== 2) throw new Error('Expected the canonical league after declining');
+  const freeAgent = league.freeAgents.find(
+    (candidate) => candidate.player.playerId === careerBefore.controlledPlayerId,
+  );
+  expect(freeAgent?.personId).toBe(careerBefore.controlledPersonId);
+  expect(freeAgent?.player.playerVersionId).toBe(careerBefore.controlledPlayerVersionId);
+  expect(freeAgent?.player.ratings).toEqual(prospectBefore.player.ratings);
+  expect(freeAgent?.age).toBe(prospectBefore.age);
+  expect(freeAgent?.developmentCaps).toEqual(prospectBefore.developmentCaps);
+  expect(
+    league.teams.some((team) =>
+      team.roster.some((state) => state.player.playerId === careerBefore.controlledPlayerId),
+    ),
+  ).toBe(false);
+
+  // The existing recovery path now serves this athlete without any new state.
+  const recovery = await openHoopLegacyUnsignedRecovery(
+    { universeId: outcome.universe.universeId },
+    { repository },
+  );
+  if (recovery === null || recovery.player === null) throw new Error('Expected recovery state');
+  expect(recovery.player.playerId).toBe(careerBefore.controlledPlayerId);
+  expect(recovery.canAttempt).toBe(true);
+  expect(recovery.openings.length).toBeGreaterThan(0);
+  const opening = recovery.openings[0];
+  if (opening === undefined) throw new Error('Missing recovery opening');
+  const attempted = await attemptHoopLegacyUnsignedRecovery(
+    {
+      universeId: outcome.universe.universeId,
+      expectedRevision: recovery.universe.revision,
+      commandId: 'legacy-undrafted-decline-tryout',
+      franchiseId: opening.franchiseId,
+      focusRating: 'speed',
+      committedAtIso: '2026-11-28T16:00:00.000Z',
+    },
+    { repository },
+  );
+  if (attempted.kind !== 'committed') throw new Error('Expected a committed tryout');
+  expect(attempted.career?.status).toBe('free-agent');
+  expect(attempted.attempts).toHaveLength(1);
+
+  // League play continues on the canonical rosters after the decline.
+  const fixtureOutcome = await advanceHoopLegacyFixture(
+    {
+      universeId: outcome.universe.universeId,
+      expectedRevision: attempted.universe.revision,
+      commandId: 'legacy-undrafted-decline-fixture',
+    },
+    {
+      repository,
+      simulateFixture: (request: Parameters<typeof hoopLegacyGameFactsFromSimulation>[0]) =>
+        Promise.resolve(
+          hoopLegacyGameFactsFromSimulation(
+            request,
+            simulateHoopLegacyHealthFixture(request.input, createEngineContext(), {
+              dayOffset: request.dayOffset,
+            }),
+          ),
+        ),
+    },
+  );
+  expect(fixtureOutcome.kind).toBe('committed');
+  if (fixtureOutcome.kind !== 'committed') throw new Error('Expected a committed fixture');
+  const fixtureRevision = fixtureOutcome.universe.revision;
+
+  // The decline replays exactly once; a stale retry is reported, not applied.
+  const replayed = await declineHoopLegacyUndraftedProspect(declineInput, { repository });
+  expect(replayed.kind).toBe('replayed');
+  if (replayed.kind !== 'replayed') throw new Error('Expected a replayed decline');
+  expect(replayed.receipt).toEqual(declined.receipt);
+  expect(repository.universe?.revision).toBe(fixtureRevision);
+
+  const stale = await declineHoopLegacyUndraftedProspect(
+    { ...declineInput, commandId: 'legacy-undrafted-decline-stale' },
+    { repository },
+  );
+  expect(stale.kind).toBe('stale');
 });

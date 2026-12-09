@@ -1,11 +1,30 @@
 <script lang="ts">
+  import type { HoopLegacyRiseRatingKeyFacts } from '@hoop-rush/data-contracts';
   import PortraitFace from '#lib/components/PortraitFace.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
+  import HoopLegacyCapBreakerPanel from './HoopLegacyCapBreakerPanel.svelte';
   import HoopLegacyDevelopmentPanel from './HoopLegacyDevelopmentPanel.svelte';
-  import type { HoopLegacyPlayerDestinationView } from './hoop-legacy-view.js';
+  import type {
+    HoopLegacyPlayerDestinationView,
+    HoopLegacyViewAction,
+  } from './hoop-legacy-view.js';
 
-  let { view }: { readonly view: HoopLegacyPlayerDestinationView } = $props();
+  let {
+    view,
+    onClaimCapBreaker = () => undefined,
+    onSelectCapBreakerGrant = () => undefined,
+    onSelectCapBreakerRating = () => undefined,
+    onSpendCapBreaker = () => undefined,
+    onRetryCapBreaker = () => undefined,
+  }: {
+    readonly view: HoopLegacyPlayerDestinationView;
+    readonly onClaimCapBreaker?: HoopLegacyViewAction;
+    readonly onSelectCapBreakerGrant?: (grantId: string) => void;
+    readonly onSelectCapBreakerRating?: (rating: HoopLegacyRiseRatingKeyFacts) => void;
+    readonly onSpendCapBreaker?: HoopLegacyViewAction;
+    readonly onRetryCapBreaker?: HoopLegacyViewAction;
+  } = $props();
 </script>
 
 <div class="hl-player" data-hl-destination="player">
@@ -47,6 +66,17 @@
       {/if}
     </div>
   </Panel>
+
+  {#if view.capBreakers !== null}
+    <HoopLegacyCapBreakerPanel
+      view={view.capBreakers}
+      onClaim={onClaimCapBreaker}
+      onSelectGrant={onSelectCapBreakerGrant}
+      onSelectRating={onSelectCapBreakerRating}
+      onSpend={onSpendCapBreaker}
+      onRetry={onRetryCapBreaker}
+    />
+  {/if}
 
   <div class="hl-player-grid">
     <div class="hl-player-main">

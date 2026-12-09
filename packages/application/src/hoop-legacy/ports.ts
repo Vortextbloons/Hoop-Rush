@@ -37,10 +37,16 @@ import type {
   HoopLegacyStartCareerCommand,
   HoopLegacyStartCareerCommitInput,
   HoopLegacyStartCareerReceipt,
+  HoopLegacyUndraftedDeclineCommand,
+  HoopLegacyUndraftedDeclineCommitInput,
+  HoopLegacyUndraftedDeclineReceipt,
   HoopLegacyUndraftedSigningCommand,
   HoopLegacyUndraftedSigningCommitInput,
   HoopLegacyUndraftedSigningReceipt,
   HoopLegacyUniverse,
+  HoopLegacyUnsignedRecoveryCommand,
+  HoopLegacyUnsignedRecoveryCommitInput,
+  HoopLegacyUnsignedRecoveryReceipt,
   SeasonKey,
 } from '@hoop-rush/data-contracts';
 import type { HoopLegacyFixtureInput, HoopLegacyPlayoffFixture } from '@hoop-rush/engine';
@@ -77,19 +83,23 @@ export interface HoopLegacyCareerCommandLookup {
   readonly kind:
     | 'start-career'
     | 'undrafted-signing'
+    | 'undrafted-decline'
     | 'free-agent-signing'
     | 'rotation-audition'
     | 'position-assignment'
     | 'earned-cap-breaker'
-    | 'cap-breaker-spend';
+    | 'cap-breaker-spend'
+    | 'unsigned-recovery';
   readonly command:
     | HoopLegacyStartCareerCommand
     | HoopLegacyUndraftedSigningCommand
+    | HoopLegacyUndraftedDeclineCommand
     | HoopLegacyFreeAgentSigningCommand
     | HoopLegacyRotationAuditionCommitInput['command']
     | HoopLegacyPositionAssignmentCommitInput['command']
     | HoopLegacyEarnedCapBreakerCommand
-    | HoopLegacyCapBreakerSpendCommitInput['command'];
+    | HoopLegacyCapBreakerSpendCommitInput['command']
+    | HoopLegacyUnsignedRecoveryCommand;
   readonly receipt: HoopLegacyCareerCommandReceipt;
 }
 
@@ -108,6 +118,16 @@ export interface HoopLegacyFreeAgentSigningCommitResult {
   readonly receipt: HoopLegacyFreeAgentSigningReceipt;
 }
 
+export interface HoopLegacyUndraftedDeclineCommitResult {
+  readonly status: 'committed' | 'replayed';
+  readonly receipt: HoopLegacyUndraftedDeclineReceipt;
+}
+
+export interface HoopLegacyUnsignedRecoveryCommitResult {
+  readonly status: 'committed' | 'replayed';
+  readonly receipt: HoopLegacyUnsignedRecoveryReceipt;
+}
+
 /**
  * Career entry and signing extend the foundation repository without widening
  * the existing fixture-only port used by the web controller.
@@ -121,9 +141,17 @@ export interface HoopLegacyCareerRepositoryPort extends HoopLegacyUniverseReposi
   commitUndraftedSigning(
     input: HoopLegacyUndraftedSigningCommitInput,
   ): Promise<HoopLegacyUndraftedSigningCommitResult>;
+  /** Declines the recorded offers and enters the canonical free-agent market atomically. */
+  commitUndraftedDecline(
+    input: HoopLegacyUndraftedDeclineCommitInput,
+  ): Promise<HoopLegacyUndraftedDeclineCommitResult>;
   commitFreeAgentSigning(
     input: HoopLegacyFreeAgentSigningCommitInput,
   ): Promise<HoopLegacyFreeAgentSigningCommitResult>;
+  /** Stores one unsigned-recovery tryout, its skill work, and its receipt atomically. */
+  commitUnsignedRecovery(
+    input: HoopLegacyUnsignedRecoveryCommitInput,
+  ): Promise<HoopLegacyUnsignedRecoveryCommitResult>;
 }
 
 export interface HoopLegacySeasonCommandLookup {
