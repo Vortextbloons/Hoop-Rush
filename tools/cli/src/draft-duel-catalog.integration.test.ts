@@ -3,6 +3,7 @@ import { describe, expect, it } from 'bun:test';
 import {
   buildDraftDuelCatalogSource,
   collectionCatalogSchema,
+  seasonKeySchema,
   seedSchema,
   playerVersionId,
   parsePool,
@@ -32,6 +33,7 @@ const collection = collectionCatalogSchema.parse(
   JSON.parse(readFileSync(catalogPath, 'utf8')) as unknown,
 );
 const catalog = buildDraftDuelCatalog(buildDraftDuelCatalogSource(collection));
+const EXCEPTION_SEASON_KEY = seasonKeySchema.parse('2026-27');
 
 function rooted(seedText: string): Seed {
   return seedSchema.parse(seedFromString(seedText));
@@ -100,7 +102,7 @@ describe('draft duel production catalog integration', () => {
       const pool = parsePool(JSON.parse(readFileSync(new URL(entry.url, manifestUrl), 'utf8')));
       for (const player of pool.players) {
         if (player.eligibility.teamGames < 40) {
-          expect(player.seasonKey).toBe('2026-27');
+          expect(player.seasonKey).toBe(EXCEPTION_SEASON_KEY);
           expect(player.eligibility.minimumTeamGames).toBe(20);
           expect(player.eligibility.teamGames).toBeGreaterThanOrEqual(20);
           exceptionPlayers.push(player.displayName);

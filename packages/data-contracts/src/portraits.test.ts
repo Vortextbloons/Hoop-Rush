@@ -80,8 +80,10 @@ describe('portrait library contract', () => {
 
   it('loads the manifest over HTTP', async () => {
     const originalFetch = globalThis.fetch;
-    globalThis.fetch = (async () =>
-      new Response(JSON.stringify(library()), { status: 200 })) as unknown as typeof fetch;
+    globalThis.fetch = (() =>
+      Promise.resolve(
+        new Response(JSON.stringify(library()), { status: 200 }),
+      )) as unknown as typeof fetch;
     try {
       const loaded = await loadPortraitLibrary('http://localhost/portraits/v1/manifest.json');
       expect(loaded.count).toBe(1);

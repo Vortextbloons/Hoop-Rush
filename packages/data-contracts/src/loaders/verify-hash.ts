@@ -1,5 +1,5 @@
 export async function sha256Hex(bytes: Uint8Array<ArrayBuffer> | ArrayBuffer): Promise<string> {
-  const subtle = globalThis.crypto?.subtle;
+  const subtle = globalThis.crypto.subtle as SubtleCrypto | undefined;
   if (typeof subtle?.digest !== 'function') {
     const { sha256 } = await import('@noble/hashes/sha2.js');
     return toHex(sha256(bytes instanceof ArrayBuffer ? new Uint8Array(bytes) : bytes));

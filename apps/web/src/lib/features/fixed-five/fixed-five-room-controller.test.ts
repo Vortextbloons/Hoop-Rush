@@ -286,11 +286,7 @@ describe('FixedFiveRoomController', () => {
     }
     await waitFor(() => {
       const replay = controller.replay;
-      return (
-        replay?.mode === 'sandbox-shared-82' &&
-        replay.draftStyle === 'snake' &&
-        replay.state.picks.length === 4
-      );
+      return replay?.mode === 'sandbox-shared-82' && replay.state.picks.length === 4;
     });
     if (p1Candidate === null) throw new Error('p1 never placed in the snake fixture');
     const before = controller.roomSnapshot?.deadline;
@@ -313,7 +309,7 @@ describe('FixedFiveRoomController', () => {
     expect(after?.participantId).toBe(before.participantId);
     expect(after?.pickOrdinal).toBe(before.pickOrdinal);
     const replay = controller.replay;
-    if (replay?.mode !== 'sandbox-shared-82' || replay.draftStyle !== 'snake') {
+    if (replay?.mode !== 'sandbox-shared-82') {
       throw new Error('unexpected replay shape');
     }
     expect(

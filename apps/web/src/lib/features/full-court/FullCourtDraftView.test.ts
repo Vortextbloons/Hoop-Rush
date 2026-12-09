@@ -210,10 +210,10 @@ describe('FullCourtDraftView', () => {
 
     const body = renderView(scoutingReportState(index, state), index);
     expect(body).toContain('Run perks');
-    expect(body).toContain('$5M spent');
+    expect(body).toContain('$4M spent');
     expect(body).toContain('Scouting');
-    expect(body).not.toContain('Buy · $5M');
-    expect(body).not.toContain('aria-label="Buy the $5M scouting report"');
+    expect(body).not.toContain('Buy · $4M');
+    expect(body).not.toContain('aria-label="Buy the $4M scouting report"');
   });
 
   test('offers four seeded perks and a free perk reroll', () => {
@@ -241,7 +241,7 @@ describe('FullCourtDraftView', () => {
     if (firstPlayer === undefined) throw new Error('Expected a player on the opening round offer');
 
     expect(body).toContain('Scouting report active');
-    expect(body).not.toContain('aria-label="Buy the $5M scouting report"');
+    expect(body).not.toContain('aria-label="Buy the $4M scouting report"');
     expect(body).not.toContain('Scout $2M');
     expect(body).toContain('Show playstyle');
     expect(body).toContain(`aria-label="Sign ${firstPlayer.displayName}"`);
