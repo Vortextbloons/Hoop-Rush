@@ -28,6 +28,8 @@
     return game.won ? 'Win' : 'Loss';
   }
 
+  const titleCount = $derived(history.seasons.filter((season) => season.isChampion).length);
+
   function selectSeasonOf(event: Event): string | null {
     const value = (event.currentTarget as HTMLSelectElement).value;
     return value === '' ? null : value;
@@ -56,7 +58,12 @@
       <h2 class="hl-ledger-title">{history.headline}</h2>
       <p class="hl-ledger-copy">{history.description}</p>
     </div>
-    <Badge tone="accent">{history.careerTotalsLabel}</Badge>
+    <div class="hl-ledger-badges">
+      <Badge tone="accent">{history.careerTotalsLabel}</Badge>
+      {#if titleCount > 0}
+        <Badge tone="accent"><Crown size={13} aria-hidden="true" /> {titleCount}× champion</Badge>
+      {/if}
+    </div>
   </div>
 
   {#if history.error !== null}
@@ -88,13 +95,25 @@
               <th scope="col">PPG</th>
               <th scope="col">RPG</th>
               <th scope="col">APG</th>
+              <th scope="col">SPG</th>
+              <th scope="col">BPG</th>
               <th scope="col">Champion</th>
             </tr>
           </thead>
           <tbody>
             {#each history.seasons as season (season.seasonKey)}
               <tr data-champion={season.isChampion}>
-                <th scope="row">{season.seasonLabel}</th>
+                <th scope="row">
+                  <span class="hl-ledger-season">
+                    {season.seasonLabel}
+                    {#if season.isChampion}
+                      <span class="hl-ledger-crown">
+                        <Crown size={13} aria-hidden="true" />
+                        <span class="sr-only">Champion</span>
+                      </span>
+                    {/if}
+                  </span>
+                </th>
                 <td>
                   <span class="hl-ledger-team">
                     {@render teamMark(season.team, 'hl-ledger-mark')}
@@ -108,6 +127,8 @@
                 <td>{season.regularSeason.pointsPerGame}</td>
                 <td>{season.regularSeason.reboundsPerGame}</td>
                 <td>{season.regularSeason.assistsPerGame}</td>
+                <td>{season.regularSeason.stealsPerGame}</td>
+                <td>{season.regularSeason.blocksPerGame}</td>
                 <td>
                   <span class="hl-ledger-champion">
                     {@render teamMark(season.champion, 'hl-ledger-mark-small')}
@@ -415,9 +436,27 @@
     font-weight: 700;
   }
 
+  .hl-ledger-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+
+  .hl-ledger-season {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    white-space: nowrap;
+  }
+
+  .hl-ledger-crown {
+    display: inline-grid;
+    color: var(--hl-gold);
+  }
+
   .hl-ledger-select {
     width: 100%;
-    min-height: 2.5rem;
+    min-height: 2.75rem;
     padding: 0.45rem 0.6rem;
     border: 1px solid var(--hl-line-strong);
     border-radius: 0.55rem;

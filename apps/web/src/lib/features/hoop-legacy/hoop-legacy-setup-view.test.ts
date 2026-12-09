@@ -239,7 +239,7 @@ describe('HoopLegacyUniverseSetupView', () => {
   test('offers the four real starting eras with exact packaged season labels', () => {
     const body = renderSetup();
 
-    expect(body).toContain('Set up your universe');
+    expect(body).toContain('Start a career');
     expect(body).toContain('1990s');
     expect(body).toContain('2000s');
     expect(body).toContain('2010s');

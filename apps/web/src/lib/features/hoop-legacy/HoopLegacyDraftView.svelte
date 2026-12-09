@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { ArrowRight, Check, RefreshCw, Trophy } from '@lucide/svelte';
   import PortraitFace from '#lib/components/PortraitFace.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
@@ -8,6 +9,7 @@
   import PageHeader from '#lib/components/ui/PageHeader.svelte';
   import PageShell from '#lib/components/ui/PageShell.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
+  import HoopLegacyCompetitorFace from './HoopLegacyCompetitorFace.svelte';
   import HoopLegacyCourtLines from './HoopLegacyCourtLines.svelte';
   import HoopLegacyScoutingPanel from './HoopLegacyScoutingPanel.svelte';
   import type {
@@ -39,6 +41,20 @@
   }: HoopLegacyDraftViewProps = $props();
 
   let confirmDecline = $state(false);
+
+  // Short, skippable reveal only: content and actions stay usable throughout,
+  // and reduced-motion users never see the animation play.
+  let revealing = $state(true);
+  onMount(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      revealing = false;
+      return;
+    }
+    const timer = setTimeout(() => {
+      revealing = false;
+    }, 1500);
+    return () => clearTimeout(timer);
+  });
 
   function offerKey(franchiseId: string, contractKind: string): string {
     return `${franchiseId}:${contractKind}`;
@@ -108,12 +124,19 @@
         <ul>
           {#each readout.outlook.ahead as player (player.playerId)}
             <li>
-              <span>{player.displayName}</span>
-              <span
-                >{player.overall} OVR · {player.minutesLabel}{player.available
-                  ? ''
-                  : ' · out'}</span
-              >
+              <HoopLegacyCompetitorFace
+                playerId={player.playerId}
+                displayName={player.displayName}
+                {manifest}
+              />
+              <span class="hl-ahead-name">{player.displayName}</span>
+              <span class="hl-ahead-stats">
+                <span class="hl-ahead-ovr">{player.overall} OVR</span>
+                <span>{player.minutesLabel}</span>
+                {#if !player.available}
+                  <span class="hl-ahead-out">Out</span>
+                {/if}
+              </span>
             </li>
           {/each}
         </ul>
@@ -174,11 +197,31 @@
         padding="lg"
         class="hl-draft-outcome"
         data-outcome={outcome.kind}
+        data-revealing={revealing}
         aria-label="Draft outcome"
       >
-        <span class="hl-kicker"
-          >{outcome.kind === 'drafted' ? 'Draft result' : 'Required decision'}</span
-        >
+        <div class="hl-draft-outcome-head">
+          <span class="hl-kicker"
+            >{outcome.kind === 'drafted' ? 'Draft result' : 'Required decision'}</span
+          >
+          <Badge
+            tone={outcome.kind === 'drafted' ? 'positive' : outcome.signed ? 'accent' : 'neutral'}
+          >
+            {#if outcome.kind === 'drafted'}
+              <Trophy size={12} aria-hidden="true" />
+              Selected
+            {:else if outcome.signed}
+              Signed
+            {:else}
+              Undrafted
+            {/if}
+          </Badge>
+          {#if revealing}
+            <button type="button" class="hl-draft-skip" onclick={() => (revealing = false)}>
+              Skip reveal
+            </button>
+          {/if}
+        </div>
         <h2 class="hl-draft-headline">{outcome.headline}</h2>
         <p class="hl-draft-detail">{outcome.detail}</p>
 
@@ -506,6 +549,77 @@
     border-top: 3px solid var(--hl-gold);
   }
 
+  :global(.hl-draft-outcome[data-outcome='undrafted']) {
+    border-top: 3px solid var(--hl-focus);
+  }
+
+  .hl-draft-outcome-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.6rem;
+  }
+
+  .hl-draft-skip {
+    min-height: 2.75rem;
+    margin-left: auto;
+    padding: 0.45rem 0.7rem;
+    border: 1px dashed var(--hl-line-strong);
+    border-radius: 0.55rem;
+    background: transparent;
+    color: var(--hl-muted);
+    cursor: pointer;
+    font-family: var(--font-mono);
+    font-size: 0.6rem;
+    letter-spacing: 0.05em;
+    outline: none;
+  }
+
+  .hl-draft-skip:hover {
+    border-color: var(--hl-focus);
+    color: var(--hl-paper);
+  }
+
+  .hl-draft-skip:focus-visible {
+    outline: 3px solid var(--hl-focus);
+    outline-offset: 2px;
+  }
+
+  :global(.hl-draft-outcome[data-revealing='true']) .hl-draft-headline {
+    animation: hl-draft-rise 650ms ease-out both;
+  }
+
+  :global(.hl-draft-outcome[data-revealing='true']) .hl-draft-team,
+  :global(.hl-draft-outcome[data-revealing='true']) .hl-offers {
+    animation: hl-draft-rise 550ms ease-out 160ms both;
+  }
+
+  @keyframes hl-draft-rise {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  .hl-draft-overall {
+    animation: hl-draft-chip 500ms ease-out 220ms both;
+  }
+
+  @keyframes hl-draft-chip {
+    from {
+      opacity: 0;
+      transform: scale(0.85);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
   .hl-draft-headline {
     margin-top: 0.35rem;
     font-family: var(--font-display);
@@ -513,6 +627,7 @@
     font-weight: 900;
     letter-spacing: -0.01em;
     line-height: 0.98;
+    overflow-wrap: anywhere;
     text-transform: uppercase;
   }
 
@@ -775,13 +890,47 @@
   .hl-readout-ahead li {
     display: flex;
     flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 0.3rem;
+    align-items: center;
+    gap: 0.35rem 0.55rem;
     font-size: 0.75rem;
   }
 
-  .hl-readout-ahead li span:last-child {
+  .hl-ahead-name {
+    min-width: 0;
+    flex: 1 1 8rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .hl-ahead-stats {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem;
     color: var(--hl-muted);
+  }
+
+  .hl-ahead-ovr {
+    padding: 0.08rem 0.35rem;
+    border: 1px solid color-mix(in srgb, var(--hl-gold) 55%, var(--hl-line));
+    border-radius: 0.35rem;
+    color: var(--hl-gold);
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .hl-ahead-out {
+    padding: 0.08rem 0.35rem;
+    border: 1px solid color-mix(in srgb, var(--hl-negative) 55%, var(--hl-line));
+    border-radius: 0.35rem;
+    color: var(--hl-negative);
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
   }
 
   .hl-readout-note {
@@ -864,6 +1013,17 @@
   @media (prefers-reduced-motion: reduce) {
     .hl-world :global(.ui-btn) {
       transition: none;
+    }
+
+    .hl-draft-overall,
+    :global(.hl-draft-outcome[data-revealing='true']) .hl-draft-headline,
+    :global(.hl-draft-outcome[data-revealing='true']) .hl-draft-team,
+    :global(.hl-draft-outcome[data-revealing='true']) .hl-offers {
+      animation: none;
+    }
+
+    .hl-draft-skip {
+      display: none;
     }
   }
 </style>

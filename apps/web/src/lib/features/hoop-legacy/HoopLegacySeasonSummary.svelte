@@ -82,7 +82,7 @@
         </thead>
         <tbody>
           {#each rows as row (row.team.id)}
-            <tr data-user={row.isUserTeam}>
+            <tr data-user={row.isUserTeam} data-qualified={row.qualified}>
               <td>{row.seedLabel}</td>
               <th scope="row">
                 <span class="hl-standing-team">
@@ -264,7 +264,10 @@
               <span>
                 <span class="hl-award-label">{award.label}</span>
                 <strong>{award.playerName}</strong>
-                <span class="hl-award-team">{award.team.label}</span>
+                <span class="hl-award-team">
+                  {@render teamMark(award.team, 'hl-award-mark')}
+                  {award.team.label}
+                </span>
               </span>
             </span>
             <span class="hl-award-summary">{award.summary}</span>
@@ -282,10 +285,16 @@
           <div class="hl-leader-group">
             <h4>{group.label}</h4>
             <ol>
-              {#each group.rows as row (row.playerName)}
+              {#each group.rows as row, rank (row.playerName)}
                 <li data-user={row.isUser}>
-                  <span>{row.playerName}</span>
-                  <span class="hl-leader-team">{row.team.abbreviation}</span>
+                  <span class="hl-leader-rank" aria-hidden="true">{rank + 1}</span>
+                  <span class="hl-leader-face" aria-hidden="true">{initialsOf(row.playerName)}</span
+                  >
+                  <span class="hl-leader-name">{row.playerName}</span>
+                  <span class="hl-leader-team">
+                    {@render teamMark(row.team, 'hl-leader-mark')}
+                    {row.team.abbreviation}
+                  </span>
                   <strong>{row.valueLabel}</strong>
                 </li>
               {/each}
@@ -703,9 +712,56 @@
 
   .hl-leader-group li {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     gap: 0.4rem;
     font-size: 0.74rem;
+  }
+
+  .hl-leader-rank {
+    width: 1rem;
+    flex: 0 0 auto;
+    color: var(--hl-gold);
+    font-family: var(--font-display);
+    font-size: 1rem;
+    font-weight: 900;
+    text-align: center;
+  }
+
+  .hl-leader-face {
+    display: grid;
+    width: 1.6rem;
+    height: 1.6rem;
+    flex: 0 0 auto;
+    place-items: center;
+    border: 1px solid var(--hl-line-strong);
+    border-radius: 999px;
+    background: var(--hl-panel-raised);
+    color: var(--hl-focus);
+    font-family: var(--font-display);
+    font-size: 0.6rem;
+    font-weight: 800;
+  }
+
+  .hl-leader-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  :global(.hl-leader-mark),
+  :global(.hl-award-mark) {
+    width: 1rem;
+    height: 1rem;
+    flex: 0 0 auto;
+  }
+
+  .hl-award-team {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+
+  .hl-standings tbody tr[data-qualified='true'] td:first-child {
+    border-left: 3px solid var(--hl-gold);
   }
 
   .hl-leader-group li[data-user='true'] {
@@ -713,9 +769,13 @@
   }
 
   .hl-leader-team {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
     color: var(--hl-muted);
     font-family: var(--font-mono);
     font-size: 0.56rem;
+    white-space: nowrap;
   }
 
   .hl-leader-group strong {

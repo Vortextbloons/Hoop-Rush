@@ -4,6 +4,7 @@
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
+  import HoopLegacyCompetitorFace from './HoopLegacyCompetitorFace.svelte';
   import type { HoopLegacyAuditionView } from './hoop-legacy-view.js';
 
   let {
@@ -86,12 +87,18 @@
       <ul>
         {#each view.competitors as competitor (competitor.playerId)}
           <li>
-            <span>{competitor.displayName}</span>
-            <span
-              >{competitor.overall} OVR · {competitor.minutesLabel}{competitor.available
-                ? ''
-                : ' · out'}</span
-            >
+            <HoopLegacyCompetitorFace
+              playerId={competitor.playerId}
+              displayName={competitor.displayName}
+            />
+            <span class="hl-audition-ahead-name">{competitor.displayName}</span>
+            <span class="hl-audition-ahead-stats">
+              <span class="hl-audition-ovr">{competitor.overall} OVR</span>
+              <span>{competitor.minutesLabel}</span>
+              {#if !competitor.available}
+                <span class="hl-audition-out">Out</span>
+              {/if}
+            </span>
           </li>
         {/each}
       </ul>
@@ -222,13 +229,47 @@
   .hl-audition-ahead li {
     display: flex;
     flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 0.3rem;
+    align-items: center;
+    gap: 0.35rem 0.55rem;
     font-size: 0.75rem;
   }
 
-  .hl-audition-ahead li span:last-child {
+  .hl-audition-ahead-name {
+    min-width: 0;
+    flex: 1 1 8rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .hl-audition-ahead-stats {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem;
     color: var(--hl-muted);
+  }
+
+  .hl-audition-ovr {
+    padding: 0.08rem 0.35rem;
+    border: 1px solid color-mix(in srgb, var(--hl-gold) 55%, var(--hl-line));
+    border-radius: 0.35rem;
+    color: var(--hl-gold);
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .hl-audition-out {
+    padding: 0.08rem 0.35rem;
+    border: 1px solid color-mix(in srgb, var(--hl-negative) 55%, var(--hl-line));
+    border-radius: 0.35rem;
+    color: var(--hl-negative);
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
   }
 
   .hl-audition-evidence,
@@ -244,8 +285,30 @@
     display: flex;
     align-items: center;
     gap: 0.3rem;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid color-mix(in srgb, var(--hl-gold) 45%, var(--hl-line));
+    border-radius: 0.6rem;
+    background: color-mix(in srgb, var(--hl-gold) 8%, transparent);
     color: var(--hl-gold);
     font-weight: 700;
+    animation: hl-audition-outcome-in 450ms ease-out both;
+  }
+
+  @keyframes hl-audition-outcome-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px) scale(0.985);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hl-audition-outcome {
+      animation: none;
+    }
   }
 
   .hl-audition-actions {

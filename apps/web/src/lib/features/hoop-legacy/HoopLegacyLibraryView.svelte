@@ -9,6 +9,7 @@
   import PageHeader from '#lib/components/ui/PageHeader.svelte';
   import PageShell from '#lib/components/ui/PageShell.svelte';
   import { HOOP_LEGACY_UNIVERSE_BUNDLE_MAX_BYTES } from '@hoop-rush/data-contracts';
+  import HoopLegacyCourtLines from './HoopLegacyCourtLines.svelte';
   import type {
     HoopLegacyLibraryAction,
     HoopLegacyLibraryAvailableSaveView,
@@ -65,18 +66,17 @@
 
 <div class="hl-world hl-library-world">
   <PageShell as="section" width="xl" padding="lg" aria-label="Hoop Legacy saves" aria-busy={busy}>
-    <PageHeader
-      eyebrow="Hoop Legacy · Saves"
-      title="Your universes."
-      description="Open a career, put one aside, or restore a backup file. Every save on this device is listed here."
-    >
-      {#snippet actions()}
-        <Button tone="primary" disabled={busy} onclick={() => run(onCreate)}>
-          <Plus size={16} aria-hidden="true" />
-          New universe
-        </Button>
-      {/snippet}
-    </PageHeader>
+    <div class="hl-library-header">
+      <HoopLegacyCourtLines class="hl-library-court" />
+      <PageHeader eyebrow="Career mode" title="Hoop Legacy" description="Your saved universes">
+        {#snippet actions()}
+          <Button tone="primary" disabled={busy} onclick={() => run(onCreate)}>
+            <Plus size={16} aria-hidden="true" />
+            New universe
+          </Button>
+        {/snippet}
+      </PageHeader>
+    </div>
 
     {#if feedback}
       <Alert
@@ -223,7 +223,7 @@
 
 {#snippet saveRow(save: HoopLegacyLibraryAvailableSaveView)}
   <li class="hl-save" data-current={save.current} data-archived={save.archived}>
-    <div class="hl-save-stamp" aria-hidden="true">
+    <div class="hl-save-stamp">
       <span class="hl-save-season">{save.seasonLabel}</span>
       <span class="hl-save-era">{save.eraLabel}</span>
     </div>
@@ -245,6 +245,14 @@
         <span aria-hidden="true">·</span>
         <span>{save.updatedLabel}</span>
       </p>
+      {#if save.seasonProgress !== null}
+        <progress
+          class="hl-save-progress"
+          aria-label={`${save.name} regular-season league progress`}
+          value={save.seasonProgress.played}
+          max={save.seasonProgress.total}
+        ></progress>
+      {/if}
     </div>
 
     <div class="hl-save-actions">
@@ -325,6 +333,27 @@
 <style>
   .hl-library-world {
     padding-bottom: 2.5rem;
+  }
+
+  .hl-library-header {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    padding: clamp(1.15rem, 4vw, 2.6rem);
+    border-block: 1px solid var(--hl-line-strong);
+    border-inline-start: 3px solid var(--hl-gold);
+    background: linear-gradient(110deg, var(--hl-panel), var(--hl-panel-raised));
+  }
+
+  .hl-library-header :global(.hl-library-court) {
+    position: absolute;
+    z-index: -1;
+    inset-block-start: 50%;
+    inset-inline-end: -2rem;
+    width: clamp(15rem, 45%, 32rem);
+    transform: translateY(-50%) rotate(-9deg);
+    color: color-mix(in srgb, var(--hl-focus) 24%, transparent);
+    pointer-events: none;
   }
 
   :global(.hl-library-feedback) {
@@ -480,6 +509,13 @@
     display: grid;
     min-width: 0;
     gap: 0.2rem;
+  }
+
+  .hl-save-progress {
+    width: min(100%, 20rem);
+    height: 0.35rem;
+    margin-block-start: 0.3rem;
+    accent-color: var(--hl-gold);
   }
 
   .hl-save-title-row {

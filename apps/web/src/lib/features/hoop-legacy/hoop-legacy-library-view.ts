@@ -15,6 +15,7 @@ export interface HoopLegacyLibraryAvailableSaveView {
   readonly leagueLabel: string;
   readonly seasonLabel: string;
   readonly statusLabel: string;
+  readonly seasonProgress: { readonly played: number; readonly total: number } | null;
   readonly updatedLabel: string;
   readonly archived: boolean;
   readonly current: boolean;

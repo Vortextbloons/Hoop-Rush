@@ -11,10 +11,9 @@
 </script>
 
 <div class="hl-world hl-savebar-world">
-  <PageShell width="xl" padding="none">
+  <PageShell width="xl" padding="lg" class="hl-savebar-shell">
     <div class="hl-savebar" role="group" aria-label="Current save">
       <div class="hl-savebar-id">
-        <span class="hl-savebar-label">Save</span>
         <span class="hl-savebar-name" data-missing={name === null}>{name ?? 'New universe'}</span>
         <span class="hl-savebar-meta">{metaLabel}</span>
         {#if archived}
@@ -41,7 +40,10 @@
   .hl-savebar-world {
     min-height: 0;
     background: none;
-    padding-top: 0.65rem;
+  }
+
+  .hl-savebar-world :global(.hl-savebar-shell) {
+    padding-block: 0;
   }
 
   .hl-savebar {
@@ -62,14 +64,6 @@
     gap: 0.35rem 0.6rem;
   }
 
-  .hl-savebar-label {
-    color: var(--hl-focus);
-    font-family: var(--font-mono);
-    font-size: 0.56rem;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-  }
-
   .hl-savebar-name {
     overflow-wrap: anywhere;
     color: var(--hl-paper);
@@ -88,8 +82,9 @@
   .hl-savebar-meta {
     color: var(--hl-muted);
     font-family: var(--font-mono);
-    font-size: 0.6rem;
+    font-size: 0.69rem;
     letter-spacing: 0.03em;
+    overflow-wrap: anywhere;
   }
 
   .hl-savebar-actions {
@@ -101,12 +96,23 @@
 
   @media (max-width: 560px) {
     .hl-savebar {
-      align-items: flex-start;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0.45rem;
+    }
+
+    .hl-savebar-id {
+      display: grid;
+      justify-items: start;
     }
 
     .hl-savebar-actions {
-      width: 100%;
+      max-width: 8rem;
       justify-content: flex-end;
+    }
+
+    .hl-savebar-actions :global(button) {
+      min-height: 2.75rem;
     }
   }
 </style>

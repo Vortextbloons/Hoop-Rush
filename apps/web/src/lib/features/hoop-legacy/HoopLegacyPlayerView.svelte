@@ -38,6 +38,35 @@
     readonly onSavePlaystyle?: HoopLegacyViewAction;
     readonly onRetryPlaystyle?: HoopLegacyViewAction;
   } = $props();
+
+  const allRatings = $derived(view.ratingGroups.flatMap((group) => group.ratings));
+  const topRating = $derived(
+    allRatings.length === 0
+      ? null
+      : allRatings.reduce((best, rating) => (rating.value > best.value ? rating : best)),
+  );
+  const roomiestRating = $derived.by(() => {
+    let best: (typeof allRatings)[number] | null = null;
+    let bestRoom = 0;
+    for (const rating of allRatings) {
+      if (rating.cap === null) continue;
+      const room = rating.cap - rating.value;
+      if (room > bestRoom) {
+        best = rating;
+        bestRoom = room;
+      }
+    }
+    return best === null ? null : { rating: best, room: bestRoom };
+  });
+  const atCapCount = $derived(
+    allRatings.filter((rating) => rating.cap !== null && rating.value >= rating.cap).length,
+  );
+
+  function meterWidth(rating: (typeof allRatings)[number]): string {
+    const scale = rating.cap ?? 100;
+    const ratio = scale <= 0 ? 0 : rating.value / scale;
+    return `${String(Math.min(100, Math.max(0, ratio * 100)))}%`;
+  }
 </script>
 
 <div class="hl-player" data-hl-destination="player">
@@ -80,27 +109,6 @@
     </div>
   </Panel>
 
-  {#if view.playstyle}
-    <HoopLegacyPlaystylePanel
-      view={view.playstyle}
-      onchange={onPlaystyleTendencyChange}
-      onclear={onClearPlaystyleTendency}
-      onsave={onSavePlaystyle}
-      onretry={onRetryPlaystyle}
-    />
-  {/if}
-
-  {#if view.capBreakers !== null}
-    <HoopLegacyCapBreakerPanel
-      view={view.capBreakers}
-      onClaim={onClaimCapBreaker}
-      onSelectGrant={onSelectCapBreakerGrant}
-      onSelectRating={onSelectCapBreakerRating}
-      onSpend={onSpendCapBreaker}
-      onRetry={onRetryCapBreaker}
-    />
-  {/if}
-
   <div class="hl-player-grid">
     <div class="hl-player-main">
       <Panel as="section" padding="md" class="hl-ratings" aria-label="Effective ratings">
@@ -112,6 +120,31 @@
           <Badge tone="accent">{view.ratingGroups.length} areas</Badge>
         </div>
         <p class="hl-panel-note">{view.capsNote}</p>
+        {#if topRating !== null}
+          <dl class="hl-rating-headlines" aria-label="Rating headlines">
+            <div>
+              <dt>Top rating</dt>
+              <dd>
+                {topRating.label} <strong>{topRating.value}</strong>
+              </dd>
+            </div>
+            {#if roomiestRating !== null}
+              <div>
+                <dt>Most room to grow</dt>
+                <dd>
+                  {roomiestRating.rating.label}
+                  <strong>+{roomiestRating.room} to cap</strong>
+                </dd>
+              </div>
+            {/if}
+            {#if allRatings.some((rating) => rating.cap !== null)}
+              <div>
+                <dt>At cap</dt>
+                <dd><strong>{atCapCount}</strong> of {allRatings.length} skills</dd>
+              </div>
+            {/if}
+          </dl>
+        {/if}
         {#if view.ratingGroups.length === 0}
           <p class="hl-ratings-empty">No committed ratings are saved for this athlete yet.</p>
         {:else}
@@ -126,6 +159,7 @@
                       <th scope="col">Attribute</th>
                       <th scope="col">Rating</th>
                       <th scope="col">Cap</th>
+                      <th scope="col">Room to grow</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -137,6 +171,22 @@
                           {rating.cap === null ? '—' : rating.cap}
                           {#if rating.note !== null}
                             <span class="hl-cap-note">{rating.note}</span>
+                          {/if}
+                        </td>
+                        <td class="hl-growth-cell">
+                          <span class="hl-growth-meter" aria-hidden="true">
+                            <span
+                              class="hl-growth-fill"
+                              data-at-cap={rating.cap !== null && rating.value >= rating.cap}
+                              style:width={meterWidth(rating)}
+                            ></span>
+                          </span>
+                          {#if rating.cap === null}
+                            <span class="hl-growth-text">No cap saved</span>
+                          {:else if rating.cap - rating.value > 0}
+                            <span class="hl-growth-text">+{rating.cap - rating.value} to cap</span>
+                          {:else}
+                            <span class="hl-growth-text">At cap</span>
                           {/if}
                         </td>
                       </tr>
@@ -191,6 +241,31 @@
       </Panel>
     </aside>
   </div>
+
+  {#if view.playstyle || view.capBreakers !== null}
+    <section class="hl-player-tools" aria-label="Play style and cap breaker tools">
+      {#if view.playstyle}
+        <HoopLegacyPlaystylePanel
+          view={view.playstyle}
+          onchange={onPlaystyleTendencyChange}
+          onclear={onClearPlaystyleTendency}
+          onsave={onSavePlaystyle}
+          onretry={onRetryPlaystyle}
+        />
+      {/if}
+
+      {#if view.capBreakers !== null}
+        <HoopLegacyCapBreakerPanel
+          view={view.capBreakers}
+          onClaim={onClaimCapBreaker}
+          onSelectGrant={onSelectCapBreakerGrant}
+          onSelectRating={onSelectCapBreakerRating}
+          onSpend={onSpendCapBreaker}
+          onRetry={onRetryCapBreaker}
+        />
+      {/if}
+    </section>
+  {/if}
 </div>
 
 <style>
@@ -429,6 +504,85 @@
     font-size: 0.6rem;
   }
 
+  .hl-rating-headlines {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem 1.4rem;
+    margin: 0.8rem 0 0;
+    padding: 0.65rem 0.75rem;
+    border: 1px solid var(--hl-line);
+    border-radius: 0.65rem;
+    background: color-mix(in srgb, var(--hl-navy) 42%, transparent);
+  }
+
+  .hl-rating-headlines > div {
+    display: grid;
+    gap: 0.1rem;
+    min-width: 0;
+  }
+
+  .hl-rating-headlines dt {
+    color: var(--hl-muted);
+    font-family: var(--font-mono);
+    font-size: 0.55rem;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+  }
+
+  .hl-rating-headlines dd {
+    margin: 0;
+    color: var(--hl-paper);
+    font-family: var(--font-sans);
+    font-size: 0.76rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+  .hl-rating-headlines dd strong {
+    color: var(--hl-gold);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hl-growth-cell {
+    min-width: 8.5rem;
+    text-align: left;
+  }
+
+  .hl-growth-meter {
+    display: block;
+    height: 0.32rem;
+    margin-bottom: 0.22rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--hl-navy) 72%, var(--hl-line));
+  }
+
+  .hl-growth-fill {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, var(--hl-blue), var(--hl-focus));
+    transition: width 200ms ease;
+  }
+
+  .hl-growth-fill[data-at-cap='true'] {
+    background: linear-gradient(90deg, var(--hl-blue), var(--hl-gold));
+  }
+
+  .hl-growth-text {
+    color: var(--hl-muted);
+    font-family: var(--font-sans);
+    font-size: 0.62rem;
+    font-weight: 600;
+    white-space: normal;
+  }
+
+  .hl-player-tools {
+    display: grid;
+    gap: 1rem;
+    min-width: 0;
+  }
+
   .hl-ratings-empty {
     margin: 0.85rem 0 0;
     padding: 0.75rem;
@@ -470,6 +624,16 @@
   @media (prefers-reduced-motion: reduce) {
     .hl-player * {
       transition: none;
+    }
+  }
+
+  @media (max-width: 400px) {
+    .hl-growth-cell {
+      min-width: 7rem;
+    }
+
+    .hl-rating-headlines {
+      gap: 0.45rem 0.9rem;
     }
   }
 </style>

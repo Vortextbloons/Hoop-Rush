@@ -106,6 +106,7 @@ export function hoopLegacyGamecastPlayersOf(
   }
   for (const entry of hoopLegacyLeaguePlayerEntries(universe)) {
     players[entry.player.playerId] = {
+      ...players[entry.player.playerId],
       playerId: entry.player.playerId,
       displayName: entry.player.displayName,
       seasonKey: universe.seasonKey,

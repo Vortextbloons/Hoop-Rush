@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import {
+  HOOP_LEGACY_SEASON_FIXTURE_COUNT,
   HOOP_LEGACY_UNIVERSE_NAME_MAX_LENGTH,
   hoopLegacyUniverseLibraryEntrySchema,
   idSchema,
@@ -88,6 +89,7 @@ test('save rows lead with active universes and name the current one', () => {
     eraLabel: 'Modern',
     leagueLabel: 'Standard league',
     statusLabel: 'Ready for the draft',
+    seasonProgress: null,
   });
   expect(saves[2]?.kind === 'available' && saves[2].archived).toBe(true);
 });
@@ -153,6 +155,7 @@ test('career progress and custom leagues read in basketball terms', () => {
     leagueLabel: 'The Lab',
     seasonLabel: 'Season 2 · 2025-26',
     statusLabel: '12 league games played',
+    seasonProgress: { played: 12, total: HOOP_LEGACY_SEASON_FIXTURE_COUNT },
   });
 });
 

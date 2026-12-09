@@ -55,6 +55,13 @@ export function hoopLegacyLibrarySaveOf(
         ? `Season ${String(entry.seasonNumber)} · ${entry.seasonKey}`
         : entry.seasonKey,
     statusLabel: progressLabelOf(entry),
+    seasonProgress:
+      entry.careerStatus === 'active'
+        ? {
+            played: Math.min(entry.nextFixtureIndex, HOOP_LEGACY_SEASON_FIXTURE_COUNT),
+            total: HOOP_LEGACY_SEASON_FIXTURE_COUNT,
+          }
+        : null,
     updatedLabel: updatedLabelOf(entry.updatedAtIso),
     archived: entry.archived,
     current: entry.universeId === currentUniverseId,

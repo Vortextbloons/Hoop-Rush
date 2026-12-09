@@ -68,12 +68,26 @@ export interface HoopLegacyCareerSummaryView {
   readonly retirementLabel?: string | null;
 }
 
+/**
+ * The opponent's featured player for a Game Day matchup, sourced from the
+ * live league read. Present only when that read carries a real overall for
+ * an opponent player; the face is resolved by the view from the existing
+ * gamecast player map, never invented here.
+ */
+export interface HoopLegacyFeaturedOpponentView {
+  readonly playerId: string;
+  readonly displayName: string;
+  readonly overall: number;
+}
+
 export interface HoopLegacyFixtureView {
   readonly id: string;
   /** Display-ready schedule context, for example "Game 1 of 82". */
   readonly label: string;
   readonly home: HoopLegacyTeamView;
   readonly away: HoopLegacyTeamView;
+  /** Highest-overall opponent player when the live read supplies one. */
+  readonly featuredOpponent?: HoopLegacyFeaturedOpponentView | null;
 }
 
 export interface HoopLegacyScoreView {
@@ -221,6 +235,17 @@ export interface HoopLegacyChoiceResultView {
   readonly userSide: 'home' | 'away' | null;
   readonly outcome?: 'played' | 'forfeit';
   readonly injuryLabel?: string | null;
+  /**
+   * Fixture id of the saved regular-season box for this result, when one can
+   * be opened from the Season destination. Null for forfeits and playoffs,
+   * which have no Season box to link to.
+   */
+  readonly savedBoxFixtureId?: string | null;
+  /**
+   * The opponent the applied approach actually matched the athlete up with,
+   * when the engine recorded one. Null when no assignment was applied.
+   */
+  readonly assignedOpponentPlayerId?: string | null;
 }
 
 export interface HoopLegacyStandingRowView {
@@ -980,6 +1005,12 @@ export type HoopLegacyCareerScreenState = Extract<HoopLegacyViewState, { phase: 
 export interface HoopLegacyCareerViewProps extends HoopLegacyCareerScreenState {
   readonly manifest: HoopRushManifest | null;
   readonly playback: HoopLegacyFixturePlayback | null;
+  /**
+   * Era-correct team views for the watched fixture, resolved by the
+   * controller from the pinned universe so Gamecast logos match the season
+   * identity. Null outside playback or before the first wiring.
+   */
+  readonly playbackFixture?: HoopLegacyFixtureView | null;
   readonly gamecastPlayers: Readonly<Record<string, GamecastPlayer>>;
   readonly onSimulateCareer: HoopLegacyViewAction;
   readonly onNextGame: HoopLegacyViewAction;

@@ -1,5 +1,6 @@
 <script lang="ts">
   import {
+    Check,
     ChevronRight,
     Newspaper,
     Pause,
@@ -12,7 +13,9 @@
     Waypoints,
   } from '@lucide/svelte';
   import PortraitFace from '#lib/components/PortraitFace.svelte';
+  import PlayerFace from '#lib/components/PlayerFace.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
+  import { initialsOf } from '#lib/branding.js';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
@@ -39,7 +42,9 @@
     HoopLegacyCareerSummaryView,
     HoopLegacyChoiceResultView,
     HoopLegacyDecisionView,
+    HoopLegacyFeaturedOpponentView,
     HoopLegacyFixtureView,
+    HoopLegacyHealthView,
     HoopLegacySeasonGameMarkerView,
     HoopLegacySeasonStatLineView,
     HoopLegacySeasonView,
@@ -57,6 +62,7 @@
     history = null,
     manifest,
     playback,
+    playbackFixture = null,
     gamecastPlayers,
     onSimulateCareer,
     onNextGame,
@@ -112,6 +118,20 @@
 
   const career = $derived(universe.career ?? null);
   const careerNavItems = $derived(hoopLegacyCareerNavItemsOf(season.stage));
+  /** The committed result that belongs to the watched tape, when it is the latest one. */
+  const watchedResult = $derived.by(() => {
+    if (playback === null) return null;
+    const last = season.lastResult;
+    return last !== null && last.fixture.id === playback.fixtureId ? last : null;
+  });
+  const watchedFixture = $derived(playbackFixture ?? watchedResult?.fixture ?? null);
+
+  function openPlaybackBox(): void {
+    const fixtureId = watchedResult?.savedBoxFixtureId ?? null;
+    if (fixtureId === null) return;
+    run(onDismissPlayback);
+    onOpenSeasonBox?.(fixtureId);
+  }
 
   function run(action: HoopLegacyViewAction | undefined): void {
     if (action !== undefined) void action();
@@ -144,22 +164,103 @@
       eager
     />
   {:else}
-    <span class="hl-team-fallback" aria-hidden="true">{team.abbreviation}</span>
+    <span class="hl-team-fallback {className}" aria-hidden="true">{team.abbreviation}</span>
   {/if}
 {/snippet}
 
-{#snippet fixtureMatchup(fixture: HoopLegacyFixtureView)}
-  <div class="hl-matchup">
-    <div class="hl-matchup-side">
-      <span class="hl-role">Away</span>
-      {@render teamMark(fixture.away, 'hl-matchup-logo')}
-      <span class="hl-matchup-name">{fixture.away.label}</span>
+{#snippet playerChip(playerId: string, displayName: string, caption: string, detail: string | null)}
+  {@const player = gamecastPlayers[playerId] ?? null}
+  <span class="hl-player-chip">
+    {#if manifest && player?.playerExternalId}
+      <PlayerFace
+        player={{ playerId: player.playerId, playerExternalId: player.playerExternalId }}
+        {manifest}
+        size="sm"
+        fallbackInitials={initialsOf(displayName)}
+      />
+    {:else}
+      <span class="hl-player-chip-face" aria-hidden="true">{initialsOf(displayName)}</span>
+    {/if}
+    <span class="hl-player-chip-copy">
+      <span class="hl-player-chip-caption">{caption}</span>
+      <strong>{displayName}</strong>
+      {#if detail !== null}
+        <span>{detail}</span>
+      {/if}
+    </span>
+  </span>
+{/snippet}
+
+{#snippet athleteStrip(health: HoopLegacyHealthView | null)}
+  {#if career !== null}
+    <div class="hl-gameday-athlete" aria-label="Your player for this game">
+      <PortraitFace
+        portraitId={career.portrait.id ?? null}
+        franchiseId={career.team.id || null}
+        size="md"
+        class="hl-gameday-athlete-photo"
+        fallbackInitials={career.portrait.initials || 'HL'}
+      />
+      <div class="hl-gameday-athlete-copy">
+        <strong>{career.displayName}</strong>
+        <span>{career.positionLabel} · {career.archetypeLabel} · {career.overall} OVR</span>
+      </div>
+      {@render teamMark(career.team, 'hl-gameday-athlete-logo')}
+      <span class="hl-gameday-chip">{career.roleLabel}</span>
+      <span class="hl-gameday-chip">{career.minutesLabel}</span>
+      {#if health !== null}
+        <span class="hl-gameday-chip" data-tone={health.tone}>{health.label}</span>
+      {/if}
     </div>
-    <div class="hl-versus" aria-hidden="true"><span>at</span></div>
-    <div class="hl-matchup-side">
-      <span class="hl-role">Home</span>
+  {/if}
+{/snippet}
+
+{#snippet featuredOpponentChip(featured: HoopLegacyFeaturedOpponentView)}
+  {@render playerChip(
+    featured.playerId,
+    featured.displayName,
+    'Featured player',
+    `${String(featured.overall)} OVR`,
+  )}
+{/snippet}
+
+{#snippet fixtureMatchup(fixture: HoopLegacyFixtureView)}
+  {@const userTeamId = career?.team.id ?? ''}
+  {@const featured = fixture.featuredOpponent ?? null}
+  <div class="hl-matchup">
+    <div
+      class="hl-matchup-side"
+      data-user={fixture.away.id !== '' && fixture.away.id === userTeamId}
+    >
+      <span class="hl-role"
+        >Away{#if fixture.away.id !== '' && fixture.away.id === userTeamId}
+          {' · You'}{/if}</span
+      >
+      {@render teamMark(fixture.away, 'hl-matchup-logo')}
+      <span class="hl-matchup-abbr">{fixture.away.abbreviation}</span>
+      <span class="hl-matchup-name">{fixture.away.label}</span>
+      {#if featured !== null && userTeamId !== '' && fixture.away.id !== userTeamId && fixture.home.id === userTeamId}
+        {@render featuredOpponentChip(featured)}
+      {/if}
+    </div>
+    <div class="hl-versus">
+      <span class="hl-versus-at" aria-hidden="true">at</span>
+      <span class="hl-versus-label">{fixture.label}</span>
+    </div>
+    <div
+      class="hl-matchup-side"
+      data-user={fixture.home.id !== '' && fixture.home.id === userTeamId}
+    >
+      <span class="hl-role"
+        >Home{#if fixture.home.id !== '' && fixture.home.id === userTeamId}
+          {' · You'}{/if}</span
+      >
       {@render teamMark(fixture.home, 'hl-matchup-logo')}
+      <span class="hl-matchup-abbr">{fixture.home.abbreviation}</span>
       <span class="hl-matchup-name">{fixture.home.label}</span>
+      {#if featured !== null && userTeamId !== '' && fixture.home.id !== userTeamId && fixture.away.id === userTeamId}
+        {@render featuredOpponentChip(featured)}
+      {/if}
     </div>
   </div>
 {/snippet}
@@ -310,6 +411,8 @@
       <Badge tone="accent">{decision.fixture.label}</Badge>
     </div>
 
+    {@render athleteStrip(decision.health ?? null)}
+
     {@render fixtureMatchup(decision.fixture)}
 
     <div class="hl-decision-role">
@@ -350,6 +453,12 @@
           <span class="hl-approach-copy">
             <strong>{option.label}</strong>
             <span>{option.description}</span>
+            {#if decision.selectedApproach === option.id}
+              <span class="hl-approach-selected">
+                <Check size={12} aria-hidden="true" />
+                Selected
+              </span>
+            {/if}
           </span>
         </label>
       {/each}
@@ -444,6 +553,8 @@
       {/if}
     </div>
 
+    {@render athleteStrip(view.health ?? null)}
+
     {#if view.nextFixture !== null}
       {@render fixtureMatchup(view.nextFixture)}
     {/if}
@@ -513,19 +624,60 @@
         </Badge>
       </div>
     </div>
-    <div class="hl-last-result-score" aria-label="Final score">
-      <span>{result.fixture.away.abbreviation}</span>
-      <strong>{result.score.away}</strong>
-      <span class="hl-last-result-dash" aria-hidden="true">–</span>
-      <strong>{result.score.home}</strong>
-      <span>{result.fixture.home.abbreviation}</span>
+    <div
+      class="hl-final-board"
+      role="group"
+      aria-label={`Final score: ${result.fixture.away.label} ${String(result.score.away)}, ${result.fixture.home.label} ${String(result.score.home)}, ${result.finalLabel}`}
+    >
+      <div class="hl-final-side" data-winner={result.score.away > result.score.home}>
+        {@render teamMark(result.fixture.away, 'hl-final-logo')}
+        <span class="hl-final-abbr">{result.fixture.away.abbreviation}</span>
+        <strong class="hl-final-score">{result.score.away}</strong>
+      </div>
+      <div class="hl-final-center">
+        <span class="hl-final-label">{result.finalLabel}</span>
+        {#if result.score.away !== result.score.home}
+          <span class="hl-final-note">
+            {result.score.away > result.score.home
+              ? result.fixture.away.abbreviation
+              : result.fixture.home.abbreviation} by {Math.abs(
+              result.score.away - result.score.home,
+            )}
+          </span>
+        {/if}
+      </div>
+      <div class="hl-final-side" data-winner={result.score.home > result.score.away}>
+        {@render teamMark(result.fixture.home, 'hl-final-logo')}
+        <span class="hl-final-abbr">{result.fixture.home.abbreviation}</span>
+        <strong class="hl-final-score">{result.score.home}</strong>
+      </div>
     </div>
     <p class="hl-last-result-outcome">{result.outcomeLabel}</p>
     {#if result.appliedLabel}
       <p class="hl-last-result-applied">{result.appliedLabel}</p>
     {/if}
+    {#if result.assignedOpponentPlayerId !== null && result.assignedOpponentPlayerId !== undefined}
+      {@const assigned = gamecastPlayers[result.assignedOpponentPlayerId] ?? null}
+      {#if assigned !== null}
+        {@render playerChip(
+          result.assignedOpponentPlayerId,
+          assigned.displayName,
+          'Your matchup',
+          null,
+        )}
+      {/if}
+    {/if}
     {#if result.injuryLabel}
       <p class="hl-last-result-injury">{result.injuryLabel}</p>
+    {/if}
+    {#if result.savedBoxFixtureId}
+      {@const savedBoxFixtureId = result.savedBoxFixtureId}
+      <div class="hl-last-result-actions">
+        <Button tone="secondary" onclick={() => onOpenSeasonBox?.(savedBoxFixtureId)}>
+          View saved box
+          <ChevronRight size={15} aria-hidden="true" />
+        </Button>
+      </div>
     {/if}
   </Panel>
 {/snippet}
@@ -642,6 +794,9 @@
       <div class="hl-gamecast-wrap">
         <HoopLegacyGamecast
           {playback}
+          fixture={watchedFixture}
+          assignedOpponentPlayerId={watchedResult?.assignedOpponentPlayerId ?? null}
+          onOpenSavedBox={watchedResult?.savedBoxFixtureId ? openPlaybackBox : null}
           players={gamecastPlayers}
           {manifest}
           userFranchiseId={career.team.id}
@@ -683,10 +838,6 @@
     {:else}
       <div class="hl-career-layout" data-hl-destination="home">
         <div class="hl-career-main">
-          {#if career !== null}
-            {@render careerHero(career)}
-          {/if}
-
           {#if audition !== null}
             <HoopLegacyAuditionPanel
               view={audition}
@@ -755,6 +906,10 @@
               />
             {/if}
             {@render actionPanel(season)}
+          {/if}
+
+          {#if career !== null}
+            {@render careerHero(career)}
           {/if}
 
           {#if season.lastResult !== null}
@@ -1041,6 +1196,23 @@
     border-top: 3px solid var(--hl-gold);
   }
 
+  :global(.hl-action),
+  :global(.hl-last-result) {
+    animation: hl-gameday-reveal 220ms ease-out both;
+  }
+
+  @keyframes hl-gameday-reveal {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
   .hl-action-head {
     display: flex;
     flex-wrap: wrap;
@@ -1091,9 +1263,29 @@
     text-align: center;
   }
 
+  .hl-matchup-side[data-user='true'] {
+    border-color: color-mix(in srgb, var(--hl-gold) 55%, var(--hl-line));
+    border-top: 3px solid var(--hl-gold);
+    background: color-mix(in srgb, var(--hl-gold) 7%, transparent);
+  }
+
   :global(.hl-matchup-logo) {
-    width: 2.6rem;
-    height: 2.6rem;
+    width: 3rem;
+    height: 3rem;
+  }
+
+  .hl-team-fallback.hl-matchup-logo {
+    width: 3rem;
+    height: 3rem;
+  }
+
+  .hl-matchup-abbr {
+    color: var(--hl-paper);
+    font-family: var(--font-display);
+    font-size: 1.3rem;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    line-height: 1;
   }
 
   .hl-matchup-name {
@@ -1116,14 +1308,164 @@
 
   .hl-versus {
     display: grid;
-    min-width: 2.2rem;
-    place-items: center;
+    min-width: 3.25rem;
+    align-content: center;
+    justify-items: center;
+    gap: 0.25rem;
     color: var(--hl-muted);
+    text-align: center;
+  }
+
+  .hl-versus-at {
+    color: var(--hl-gold);
     font-family: var(--font-display);
-    font-size: 1rem;
+    font-size: 1.15rem;
+    font-weight: 900;
+    letter-spacing: 0.06em;
+    line-height: 1;
+    text-transform: uppercase;
+  }
+
+  .hl-versus-label {
+    max-width: 7.5rem;
+    color: var(--hl-muted);
+    font-family: var(--font-mono);
+    font-size: 0.55rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  .hl-gameday-athlete {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem 0.65rem;
+    margin-top: 1rem;
+    padding: 0.55rem 0.65rem;
+    border: 1px solid var(--hl-line);
+    border-radius: 0.7rem;
+    background: color-mix(in srgb, var(--hl-navy) 55%, transparent);
+  }
+
+  :global(.hl-gameday-athlete-photo) {
+    flex: 0 0 auto;
+  }
+
+  .hl-gameday-athlete-copy {
+    display: grid;
+    min-width: 0;
+    flex: 1 1 11rem;
+    gap: 0.08rem;
+  }
+
+  .hl-gameday-athlete-copy strong {
+    color: var(--hl-paper);
+    font-size: 0.86rem;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
+  .hl-gameday-athlete-copy span {
+    color: var(--hl-muted);
+    font-size: 0.68rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  :global(.hl-gameday-athlete-logo) {
+    width: 2rem;
+    height: 2rem;
+    flex: 0 0 auto;
+  }
+
+  .hl-team-fallback.hl-gameday-athlete-logo {
+    width: 2rem;
+    height: 2rem;
+  }
+
+  .hl-gameday-chip {
+    padding: 0.22rem 0.5rem;
+    border: 1px solid var(--hl-line-strong);
+    border-radius: 999px;
+    color: var(--hl-muted);
+    font-family: var(--font-mono);
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+
+  .hl-gameday-chip[data-tone='unavailable'] {
+    border-color: color-mix(in srgb, var(--hl-negative) 60%, var(--hl-line));
+    color: var(--hl-negative);
+  }
+
+  .hl-gameday-chip[data-tone='fatigued'] {
+    border-color: color-mix(in srgb, var(--hl-gold) 60%, var(--hl-line));
+    color: var(--hl-gold);
+  }
+
+  .hl-gameday-chip[data-tone='available'] {
+    border-color: color-mix(in srgb, var(--hl-positive) 55%, var(--hl-line));
+    color: var(--hl-positive);
+  }
+
+  .hl-player-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    max-width: 100%;
+    margin-top: 0.45rem;
+    padding: 0.35rem 0.55rem 0.35rem 0.35rem;
+    border: 1px solid var(--hl-line);
+    border-radius: 0.6rem;
+    background: color-mix(in srgb, var(--hl-navy) 60%, transparent);
+    text-align: left;
+  }
+
+  .hl-player-chip-face {
+    display: grid;
+    width: 2.25rem;
+    height: 2.25rem;
+    flex: 0 0 auto;
+    place-items: center;
+    border: 1px solid var(--hl-line-strong);
+    border-radius: 0.45rem;
+    background: var(--hl-panel-raised);
+    color: var(--hl-focus);
+    font-family: var(--font-display);
+    font-size: 0.72rem;
     font-weight: 800;
+  }
+
+  .hl-player-chip-copy {
+    display: grid;
+    min-width: 0;
+    gap: 0.02rem;
+  }
+
+  .hl-player-chip-caption {
+    color: var(--hl-gold);
+    font-family: var(--font-mono);
+    font-size: 0.55rem;
+    font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
+  }
+
+  .hl-player-chip-copy strong {
+    color: var(--hl-paper);
+    font-size: 0.74rem;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+
+  .hl-player-chip-copy > span:last-child {
+    color: var(--hl-muted);
+    font-family: var(--font-mono);
+    font-size: 0.6rem;
+    line-height: 1.3;
   }
 
   .hl-team-fallback {
@@ -1230,6 +1572,20 @@
   .hl-approach[data-selected='true'] {
     border-color: var(--hl-gold);
     background: color-mix(in srgb, var(--hl-gold) 9%, transparent);
+    box-shadow: inset 3px 0 0 var(--hl-gold);
+  }
+
+  .hl-approach-selected {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin-top: 0.15rem;
+    color: var(--hl-gold);
+    font-family: var(--font-mono);
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
   }
 
   .hl-approach-input {
@@ -1440,28 +1796,97 @@
     text-transform: uppercase;
   }
 
-  .hl-last-result-score {
-    display: flex;
-    align-items: baseline;
-    gap: 0.55rem;
-    margin-top: 0.7rem;
-    color: var(--hl-muted);
-    font-family: var(--font-mono);
-    font-size: 0.7rem;
-    letter-spacing: 0.06em;
+  .hl-final-board {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: stretch;
+    gap: 0.65rem;
+    margin-top: 0.85rem;
   }
 
-  .hl-last-result-score strong {
+  .hl-final-side {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.15rem;
+    padding: 0.7rem 0.5rem;
+    border: 1px solid var(--hl-line);
+    border-radius: 0.7rem;
+    background: color-mix(in srgb, var(--hl-blue) 6%, transparent);
+    text-align: center;
+  }
+
+  .hl-final-side[data-winner='true'] {
+    border-color: color-mix(in srgb, var(--hl-gold) 55%, var(--hl-line));
+    border-top: 3px solid var(--hl-gold);
+  }
+
+  :global(.hl-final-logo) {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .hl-team-fallback.hl-final-logo {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .hl-final-abbr {
+    color: var(--hl-muted);
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+  }
+
+  .hl-final-score {
     color: var(--hl-paper);
     font-family: var(--font-display);
-    font-size: 2.1rem;
+    font-size: 2.4rem;
     font-weight: 900;
     letter-spacing: -0.01em;
     line-height: 0.9;
+    font-variant-numeric: tabular-nums;
   }
 
-  .hl-last-result-dash {
+  .hl-final-side[data-winner='true'] .hl-final-score {
+    color: var(--hl-gold);
+  }
+
+  .hl-final-center {
+    display: grid;
+    min-width: 4.5rem;
+    align-content: center;
+    justify-items: center;
+    gap: 0.3rem;
+    text-align: center;
+  }
+
+  .hl-final-label {
+    padding: 0.25rem 0.6rem;
+    border: 1px solid color-mix(in srgb, var(--hl-gold) 55%, var(--hl-line));
+    border-radius: 999px;
+    color: var(--hl-gold);
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .hl-final-note {
     color: var(--hl-muted);
+    font-family: var(--font-mono);
+    font-size: 0.6rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  .hl-last-result-actions {
+    margin-top: 0.75rem;
   }
 
   .hl-last-result-outcome {
@@ -1760,15 +2185,49 @@
     }
 
     .hl-matchup {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      gap: 0.45rem;
+    }
+
+    .hl-matchup-side {
+      padding: 0.65rem 0.4rem;
+    }
+
+    :global(.hl-matchup-logo),
+    .hl-team-fallback.hl-matchup-logo {
+      width: 2.4rem;
+      height: 2.4rem;
+    }
+
+    .hl-matchup-abbr {
+      font-size: 1.05rem;
+    }
+
+    .hl-matchup-name {
+      font-size: 0.72rem;
     }
 
     .hl-versus {
-      min-height: 1.2rem;
+      min-width: 2.2rem;
     }
 
-    .hl-action-buttons > :global(.ui-btn) {
+    .hl-versus-label {
+      display: none;
+    }
+
+    .hl-player-chip {
+      max-width: 100%;
+    }
+
+    .hl-approach,
+    .hl-training-option {
+      min-height: 2.75rem;
+    }
+
+    .hl-action-buttons > :global(.ui-btn),
+    .hl-last-result-actions > :global(.ui-btn) {
       flex: 1 1 100%;
+      min-height: 2.75rem;
     }
 
     .hl-season-strip {
@@ -1776,7 +2235,86 @@
     }
   }
 
+  /*
+   * 320px reflow: the matchup stacks away/at/home so no team name is squeezed
+   * into a sliver, the athlete strip wraps its chips full-width, and the
+   * final board keeps logos and scores readable without page-wide overflow.
+   */
+  @media (max-width: 380px) {
+    :global(.hl-career) {
+      grid-template-columns: 1fr;
+    }
+
+    .hl-career-visual {
+      min-height: 8rem;
+      border-right: 0;
+      border-bottom: 1px solid var(--hl-line);
+    }
+
+    :global(.hl-career-photo) {
+      height: 8rem;
+    }
+
+    .hl-matchup {
+      grid-template-columns: 1fr;
+    }
+
+    .hl-versus {
+      min-width: 0;
+      min-height: 1.1rem;
+    }
+
+    .hl-gameday-athlete {
+      gap: 0.4rem 0.5rem;
+    }
+
+    .hl-gameday-athlete-copy {
+      flex-basis: 100%;
+      order: 2;
+    }
+
+    .hl-gameday-chip {
+      white-space: normal;
+    }
+
+    .hl-final-board {
+      gap: 0.45rem;
+    }
+
+    :global(.hl-final-logo),
+    .hl-team-fallback.hl-final-logo {
+      width: 2.2rem;
+      height: 2.2rem;
+    }
+
+    .hl-final-score {
+      font-size: 1.9rem;
+    }
+
+    .hl-final-center {
+      min-width: 3.4rem;
+    }
+
+    .hl-final-label {
+      padding: 0.2rem 0.45rem;
+      font-size: 0.56rem;
+    }
+
+    .hl-approach {
+      min-height: 2.75rem;
+    }
+
+    .hl-training-option {
+      min-height: 2.75rem;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
+    :global(.hl-action),
+    :global(.hl-last-result) {
+      animation: none;
+    }
+
     .hl-career-world :global(.ui-btn),
     .hl-approach {
       transition: none;

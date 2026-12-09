@@ -131,6 +131,11 @@ test('navigates Home, Player, and Season inside one saved career without reopeni
     expect(initial.playerDestination?.historyNote).toContain('Season history is not loaded');
     expect(initial.seasonDestination?.standingsNote).toContain('Standings appear once');
     expect(initial.seasonDestination?.results).toHaveLength(0);
+    const rosteredPlayer = ROSTER.franchises[0]?.players[0];
+    if (rosteredPlayer === undefined) throw new Error('Expected a rostered player');
+    expect(controller.gamecastPlayers[rosteredPlayer.playerId]?.playerExternalId).toBe(
+      rosteredPlayer.playerExternalId,
+    );
     expect(factPages).toBe(0);
 
     await controller.selectCareerDestination('player');
@@ -221,6 +226,14 @@ test('navigates Home, Player, and Season inside one saved career without reopeni
     expect(backHome.seasonDestination?.results.map((row) => row.label)).toEqual(['Last game']);
     expect(backHome.season.lastResult?.score).toEqual(homeResult.score);
     expect(backHome.season.canSimulateCareer).toBe(true);
+
+    const readsBeforeHomeBox = factReads;
+    await controller.openSeasonBox(homeResult.fixture.id);
+    const openedFromHome = requireCareer(controller.view);
+    expect(openedFromHome.destination).toBe('season');
+    expect(openedFromHome.seasonDestination?.box?.score).toEqual(homeResult.score);
+    expect(factReads - readsBeforeHomeBox).toBe(1);
+    controller.closeSeasonBox();
 
     await controller.selectCareerDestination('season');
     const returned = requireCareer(controller.view).seasonDestination;

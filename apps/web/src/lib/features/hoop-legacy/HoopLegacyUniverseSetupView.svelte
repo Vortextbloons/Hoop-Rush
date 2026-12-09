@@ -92,24 +92,15 @@
 <div class="hl-world hl-setup-world">
   <PageShell as="section" width="xl" padding="lg" aria-label="Hoop Legacy universe setup">
     <PageHeader
-      eyebrow="Hoop Legacy · Universe setup"
-      title="Set up your universe"
-      description="Pick the career path and the season that begin your run. Every universe opens on a draft boundary."
-    >
-      {#snippet actions()}
-        <Badge tone="primary">30-team league</Badge>
-      {/snippet}
-    </PageHeader>
+      eyebrow="Hoop Legacy"
+      title="Start a career"
+      description="Choose how you enter the league and which season you start in."
+    />
 
     {#if careerModes.length > 0}
       <section class="hl-path" aria-labelledby="hl-path-title">
         <div class="hl-path-head">
-          <span class="hl-kicker">Career path</span>
-          <h2 id="hl-path-title">Choose how you enter the league</h2>
-          <p>
-            The Rise is the standard path. The Lab saves a custom league with no budget limit.
-            Origin Stories begin from a fictional prospect with a written backstory.
-          </p>
+          <h2 id="hl-path-title">Career path</h2>
         </div>
 
         <div class="hl-path-grid" role="radiogroup" aria-label="Career path">
@@ -207,8 +198,7 @@
     {/if}
 
     <div class="hl-era-heading">
-      <span class="hl-kicker">Starting era</span>
-      <h2>Pick the season your league begins</h2>
+      <h2>Starting era</h2>
     </div>
 
     <div class="hl-era-grid" role="radiogroup" aria-label="Starting era">
@@ -398,25 +388,12 @@
     <p class="hl-setup-status" id="hl-setup-status" role="status" aria-live="polite">
       {statusMessage}
     </p>
-    <p class="hl-setup-note">
-      The career path, league classification, era, starting season, and roster provenance are pinned
-      with the universe when it is created.
-    </p>
   </PageShell>
 </div>
 
 <style>
   .hl-setup-world {
     padding-bottom: 2rem;
-  }
-
-  .hl-kicker {
-    color: var(--hl-focus);
-    font-family: var(--font-mono);
-    font-size: 0.6rem;
-    letter-spacing: 0.11em;
-    line-height: 1.4;
-    text-transform: uppercase;
   }
 
   .hl-path {
@@ -445,14 +422,6 @@
     letter-spacing: 0.01em;
     line-height: 1;
     text-transform: uppercase;
-  }
-
-  .hl-path-head p {
-    max-width: 72ch;
-    margin: 0;
-    color: var(--hl-muted);
-    font-size: 0.76rem;
-    line-height: 1.5;
   }
 
   .hl-path-grid {
@@ -786,8 +755,14 @@
     height: 100%;
     object-fit: cover;
     opacity: 0.2;
+    mask-image: linear-gradient(115deg, transparent, #000 60%);
     filter: saturate(0.8);
     pointer-events: none;
+    transition: opacity 180ms ease;
+  }
+
+  .hl-era[data-selected='true'] .hl-era-art {
+    opacity: 0.36;
   }
 
   .hl-era-court {
@@ -1067,7 +1042,9 @@
 
   .hl-setup-choice {
     display: grid;
+    min-width: 0;
     gap: 0.16rem;
+    overflow-wrap: anywhere;
   }
 
   .hl-choice-label {
@@ -1116,12 +1093,6 @@
     color: var(--hl-muted);
     font-size: 0.72rem;
     line-height: 1.4;
-  }
-
-  .hl-setup-note {
-    color: var(--hl-muted);
-    font-size: 0.68rem;
-    line-height: 1.5;
   }
 
   @media (max-width: 900px) {
@@ -1190,6 +1161,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     .hl-era,
+    .hl-era-art,
     .hl-path-card,
     .hl-story {
       transition: none;

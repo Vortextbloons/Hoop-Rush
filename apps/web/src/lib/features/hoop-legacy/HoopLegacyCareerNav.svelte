@@ -32,7 +32,7 @@
 <style>
   .hl-dest-nav {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
     gap: 0.4rem;
     margin-top: 1.25rem;
     padding-bottom: 0.4rem;
@@ -41,18 +41,22 @@
 
   .hl-dest-nav-tab {
     display: grid;
-    gap: 0.1rem;
-    min-height: 2.75rem;
-    padding: 0.55rem 0.75rem;
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+    gap: 0.1rem 0.6rem;
+    min-height: 2.5rem;
+    padding: 0.5rem 0.75rem;
     border: 1px solid var(--hl-line);
     border-radius: 0.6rem;
     color: var(--hl-muted);
     background: color-mix(in srgb, var(--hl-panel) 80%, var(--hl-navy));
     cursor: pointer;
     text-align: left;
+    box-shadow: inset 0 -2px 0 transparent;
     transition:
       border-color 140ms ease,
-      color 140ms ease;
+      color 140ms ease,
+      box-shadow 140ms ease;
   }
 
   .hl-dest-nav-tab:hover {
@@ -69,6 +73,7 @@
     border-color: var(--hl-gold);
     color: var(--hl-paper);
     background: color-mix(in srgb, var(--hl-gold) 10%, var(--hl-panel));
+    box-shadow: inset 0 -3px 0 var(--hl-gold);
   }
 
   .hl-dest-nav-label {
@@ -78,26 +83,45 @@
     letter-spacing: 0.02em;
     line-height: 1;
     text-transform: uppercase;
+    white-space: nowrap;
   }
 
   .hl-dest-nav-note {
+    min-width: 0;
+    overflow: hidden;
     color: var(--hl-muted);
     font-size: 0.62rem;
     line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
+  /*
+   * Narrow screens keep one compact horizontal strip the player can swipe
+   * through, so Home/Player/Season/Playoffs stay reachable without pushing
+   * the next decision down a stack of full-width tabs. The destination under
+   * the thumb still reads at 320px: label first, note truncates.
+   */
   @media (max-width: 560px) {
     .hl-dest-nav {
-      grid-template-columns: 1fr;
+      display: flex;
+      gap: 0.4rem;
+      overflow-x: auto;
+      padding-bottom: 0.55rem;
+      scroll-snap-type: x proximity;
+      scrollbar-width: thin;
     }
 
     .hl-dest-nav-tab {
-      min-height: 2.5rem;
-      padding: 0.4rem 0.6rem;
+      flex: 1 0 auto;
+      min-width: 8.25rem;
+      min-height: 2.75rem;
+      padding: 0.5rem 0.65rem;
+      scroll-snap-align: start;
     }
 
-    .hl-dest-nav-note {
-      display: none;
+    .hl-dest-nav-label {
+      font-size: 0.88rem;
     }
   }
 

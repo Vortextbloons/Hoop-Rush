@@ -32,6 +32,24 @@
     scouting.status === 'live' ? 'positive' : scouting.status === 'pending' ? 'accent' : 'negative',
   );
 
+  const draftBar = $derived.by(() => {
+    const range = scouting.draftRange;
+    if (range === null) return null;
+    const scale = Math.max(60, range.high);
+    return {
+      left: `${String(Math.min(100, Math.max(0, ((range.low - 1) / scale) * 100)))}%`,
+      width: `${String(Math.min(100, Math.max(1.5, ((range.high - range.low + 1) / scale) * 100)))}%`,
+    };
+  });
+  const potentialBar = $derived.by(() => {
+    const range = scouting.potentialRange;
+    if (range === null) return null;
+    return {
+      left: `${String(Math.min(100, Math.max(0, range.low)))}%`,
+      width: `${String(Math.min(100, Math.max(1.5, range.high - range.low)))}%`,
+    };
+  });
+
   function initialsOf(displayName: string): string {
     return displayName
       .split(/\s+/)
@@ -143,6 +161,15 @@
           <strong class="hl-scout-range-empty">No range yet</strong>
         {/if}
         <span class="hl-scout-estimate">Estimate</span>
+        {#if draftBar !== null}
+          <span class="hl-scout-bar" aria-hidden="true">
+            <span class="hl-scout-bar-fill" style:left={draftBar.left} style:width={draftBar.width}
+            ></span>
+          </span>
+          <span class="hl-scout-bar-scale" aria-hidden="true"
+            ><span>Pick 1</span><span>60</span></span
+          >
+        {/if}
       </div>
       <div class="hl-scout-range">
         <span class="hl-scout-range-label">Potential range</span>
@@ -152,6 +179,16 @@
           <strong class="hl-scout-range-empty">No range yet</strong>
         {/if}
         <span class="hl-scout-estimate">Estimate</span>
+        {#if potentialBar !== null}
+          <span class="hl-scout-bar" aria-hidden="true">
+            <span
+              class="hl-scout-bar-fill hl-scout-bar-fill--potential"
+              style:left={potentialBar.left}
+              style:width={potentialBar.width}
+            ></span>
+          </span>
+          <span class="hl-scout-bar-scale" aria-hidden="true"><span>0</span><span>100</span></span>
+        {/if}
       </div>
     </div>
 
@@ -487,6 +524,38 @@
     font-size: 0.74rem;
     font-weight: 600;
     text-transform: none;
+  }
+
+  .hl-scout-bar {
+    position: relative;
+    display: block;
+    height: 0.4rem;
+    margin-top: 0.3rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--hl-navy) 72%, var(--hl-line));
+  }
+
+  .hl-scout-bar-fill {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-radius: inherit;
+    background: linear-gradient(90deg, var(--hl-blue), var(--hl-focus));
+  }
+
+  .hl-scout-bar-fill--potential {
+    background: linear-gradient(90deg, var(--hl-focus), var(--hl-gold));
+  }
+
+  .hl-scout-bar-scale {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 0.15rem;
+    color: var(--hl-muted);
+    font-family: var(--font-mono);
+    font-size: 0.5rem;
+    font-variant-numeric: tabular-nums;
   }
 
   .hl-scout-estimate {

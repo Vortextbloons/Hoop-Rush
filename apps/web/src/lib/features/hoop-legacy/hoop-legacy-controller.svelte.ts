@@ -180,7 +180,9 @@ import type {
 import type {
   HoopLegacyCareerDestination,
   HoopLegacyCareerViewProps,
+  HoopLegacyFixtureView,
   HoopLegacySeasonBoxFacts,
+  HoopLegacySeasonView,
   HoopLegacySeasonResultFacts,
   HoopLegacySeasonStandingsFacts,
   HoopLegacyViewState,
@@ -388,6 +390,8 @@ export class HoopLegacyController {
   #seasonReadError = $state.raw<HoopLegacySetupErrorView | null>(null);
   #seasonLoading = $state(false);
   #seasonReadId = 0;
+  #seasonLoadPromise: Promise<void> | null = null;
+  #seasonLoadKey = '';
   #postseason = $state.raw<HoopLegacyPostseasonSnapshot | null>(null);
   #postseasonError = $state.raw<HoopLegacySetupErrorView | null>(null);
   #historyBusy = $state(false);
@@ -785,6 +789,7 @@ export class HoopLegacyController {
           : hoopLegacyTrainingCampViewOf({ seasonKey: camp.seasonKey, outcome: camp.outcome }),
       manifest: this.#manifest,
       playback: this.#playback,
+      playbackFixture: this.#playbackFixtureOf(seasonView),
       gamecastPlayers: this.#gamecastPlayers,
       destination: this.#careerDestination,
       onSelectDestination: (destination) => {
@@ -921,6 +926,25 @@ export class HoopLegacyController {
     };
   }
 
+  /**
+   * Era-correct teams for the watched fixture. The just-committed result
+   * already carries the same fixture view; the fallback resolves both marks
+   * from the pinned universe so a replay never loses its identities.
+   */
+  #playbackFixtureOf(seasonView: HoopLegacySeasonView): HoopLegacyFixtureView | null {
+    const playback = this.#playback;
+    const universe = this.#snapshot?.universe ?? null;
+    if (playback === null || universe === null) return null;
+    const last = seasonView.lastResult;
+    if (last !== null && last.fixture.id === playback.fixtureId) return last.fixture;
+    return {
+      id: playback.fixtureId,
+      label: `Game ${String(playback.gameNumber)}`,
+      home: hoopLegacyTeamViewOf(universe, playback.homeFranchiseId, this.#manifest),
+      away: hoopLegacyTeamViewOf(universe, playback.awayFranchiseId, this.#manifest),
+    };
+  }
+
   /** Switches the visible career destination without reopening the saved journey. */
   selectCareerDestination(destination: HoopLegacyCareerDestination): Promise<void> {
     this.#careerDestination = destination;
@@ -937,6 +961,23 @@ export class HoopLegacyController {
     this.#seasonBox = null;
     this.#seasonReadError = null;
     this.#seasonLoading = false;
+    // A cleared read must never satisfy a later dedupe: its in-flight load
+    // was invalidated by the read-id bump above.
+    this.#seasonLoadPromise = null;
+    this.#seasonLoadKey = '';
+  }
+
+  /** Whether the loaded Season read still pins the current saved season. */
+  #seasonReadIsCurrent(): boolean {
+    const read = this.#seasonRead;
+    const universe = this.#seasonSnapshot?.universe ?? null;
+    if (read === null || universe === null) return false;
+    return (
+      read.universeId === universe.universeId &&
+      read.seasonKey === universe.seasonKey &&
+      read.cursor === Math.min(universe.nextFixtureIndex, universe.fixtures.length) &&
+      read.revision === universe.revision
+    );
   }
 
   closeSeasonBox(): void {
@@ -949,7 +990,32 @@ export class HoopLegacyController {
    * team's compact results stay in memory. The full season is never persisted
    * as a second source of truth and no career history is read.
    */
-  async #loadSeasonDestination(): Promise<void> {
+  #loadSeasonDestination(): Promise<void> {
+    const universe = this.#seasonSnapshot?.universe ?? null;
+    const key =
+      universe === null
+        ? ''
+        : [
+            universe.universeId,
+            universe.seasonKey,
+            String(Math.min(universe.nextFixtureIndex, universe.fixtures.length)),
+            String(universe.revision),
+          ].join('|');
+    if (this.#seasonLoadPromise !== null && this.#seasonLoadKey === key) {
+      return this.#seasonLoadPromise;
+    }
+    const promise = this.#loadSeasonDestinationNow().finally(() => {
+      if (this.#seasonLoadPromise === promise) {
+        this.#seasonLoadPromise = null;
+        this.#seasonLoadKey = '';
+      }
+    });
+    this.#seasonLoadPromise = promise;
+    this.#seasonLoadKey = key;
+    return promise;
+  }
+
+  async #loadSeasonDestinationNow(): Promise<void> {
     const season = this.#seasonSnapshot;
     const universe = season?.universe ?? null;
     const franchiseId = universe?.career?.placement?.franchiseId ?? null;
@@ -1034,8 +1100,19 @@ export class HoopLegacyController {
     }
   }
 
-  /** Opens one saved box on demand; neither a tape nor full history is read. */
+  /**
+   * Opens one saved box on demand; neither a tape nor full history is read.
+   * A Game Day link from Home or the watched-game final first moves to the
+   * Season destination, reusing the Season read when it already pins this
+   * saved season instead of paging the same facts a second time.
+   */
   async openSeasonBox(fixtureId: string): Promise<void> {
+    if (this.#busy || this.#isDisposed()) return;
+    if (!this.#seasonVisible()) {
+      this.#careerDestination = 'season';
+      if (!this.#seasonReadIsCurrent()) await this.#loadSeasonDestination();
+      if (this.#isDisposed() || !this.#seasonVisible()) return;
+    }
     const read = this.#seasonRead;
     if (read === null || this.#busy || this.#isDisposed() || !this.#seasonVisible()) {
       return;

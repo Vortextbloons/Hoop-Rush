@@ -26,6 +26,17 @@
   });
   const inputId = $derived(`hl-rating-${rating.key}-value`);
   const noticeId = $derived(`hl-rating-${rating.key}-notice`);
+  const capValue = $derived(rating.cap ?? null);
+  const headroom = $derived(capValue === null ? null : capValue - rating.value);
+  const meterSpan = $derived(Math.max(1, (capValue ?? rating.max) - rating.min));
+  const meterFill = $derived(
+    `${String(Math.min(100, Math.max(0, ((rating.value - rating.min) / meterSpan) * 100)))}%`,
+  );
+  const meterCap = $derived(
+    capValue === null
+      ? null
+      : `${String(Math.min(100, Math.max(0, ((capValue - rating.min) / meterSpan) * 100)))}%`,
+  );
 
   function applyValue(value: number): void {
     if (!Number.isFinite(value)) return;
@@ -49,7 +60,9 @@
     <span class="hl-rating-label">{rating.label}</span>
     {#if rating.cap != null}
       <span class="hl-rating-cap">
-        <span class="hl-rating-now">{rating.value}</span>
+        {#key rating.value}
+          <span class="hl-rating-now">{rating.value}</span>
+        {/key}
         <span class="hl-rating-cap-sep">now /</span>
         <span class="hl-rating-cap-value">{rating.cap} cap</span>
         {#if (rating.breakerPoints ?? 0) > 0}
@@ -149,6 +162,24 @@
     oninput={(event) => applyValue(event.currentTarget.valueAsNumber)}
   />
 
+  {#if capValue !== null}
+    <span class="hl-rating-meter-row">
+      <span
+        class="hl-rating-meter"
+        data-at-cap={headroom !== null && headroom <= 0}
+        aria-hidden="true"
+      >
+        <span class="hl-rating-meter-fill" style:width={meterFill}></span>
+        {#if meterCap !== null}
+          <span class="hl-rating-meter-cap" style:left={meterCap}></span>
+        {/if}
+      </span>
+      <span class="hl-rating-headroom">
+        {headroom !== null && headroom > 0 ? `${String(headroom)} to cap` : 'At cap'}
+      </span>
+    </span>
+  {/if}
+
   {#if rating.notice}
     <p class="hl-rating-notice" id={noticeId} role="status">{rating.notice}</p>
   {/if}
@@ -160,6 +191,7 @@
     grid-template-areas:
       'copy controls'
       'track track'
+      'meter meter'
       'notice notice';
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
@@ -214,6 +246,67 @@
     font-size: 0.68rem;
     font-variant-numeric: tabular-nums;
     font-weight: 700;
+    animation: hl-rating-pop 220ms ease-out;
+  }
+
+  @keyframes hl-rating-pop {
+    from {
+      color: var(--hl-focus);
+      transform: translateY(1px) scale(1.18);
+    }
+    to {
+      transform: none;
+    }
+  }
+
+  .hl-rating-meter-row {
+    display: flex;
+    grid-area: meter;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  .hl-rating-meter {
+    position: relative;
+    display: block;
+    height: 0.3rem;
+    flex: 1 1 auto;
+    overflow: visible;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--hl-navy) 72%, var(--hl-line));
+  }
+
+  .hl-rating-meter-fill {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, var(--hl-blue), var(--hl-focus));
+    transition: width 160ms ease;
+  }
+
+  .hl-rating-meter[data-at-cap='true'] .hl-rating-meter-fill {
+    background: linear-gradient(90deg, var(--hl-blue), var(--hl-gold));
+  }
+
+  .hl-rating-meter-cap {
+    position: absolute;
+    top: -0.14rem;
+    bottom: -0.14rem;
+    width: 2px;
+    margin-left: -1px;
+    border-radius: 1px;
+    background: var(--hl-gold);
+  }
+
+  .hl-rating-headroom {
+    flex: none;
+    color: var(--hl-gold);
+    font-family: var(--font-mono);
+    font-size: 0.55rem;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
   }
 
   .hl-rating-cap-sep {
@@ -328,6 +421,7 @@
         'copy copy'
         'controls controls'
         'track track'
+        'meter meter'
         'notice notice';
     }
 
@@ -338,8 +432,13 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .hl-rating-step {
+    .hl-rating-step,
+    .hl-rating-meter-fill {
       transition: none;
+    }
+
+    .hl-rating-now {
+      animation: none;
     }
   }
 </style>

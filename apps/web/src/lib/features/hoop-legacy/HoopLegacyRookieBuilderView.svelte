@@ -173,6 +173,12 @@
       ? String(budget.capRange.min)
       : `${String(budget.capRange.min)}–${String(budget.capRange.max)}`,
   );
+  const hasRatingCaps = $derived(ratingRows.some((row) => row.cap != null));
+  const budgetLiveLabel = $derived(
+    budget.unlimited
+      ? `Build points spent ${String(budget.spent)}. No budget limit in The Lab.`
+      : `${String(budget.remaining)} of ${String(budget.total)} build points remaining, ${String(budget.spent)} spent.`,
+  );
 
   function ratingLabelOf(key: HoopLegacyRatingKey | null): string {
     return key === null ? 'Unassigned' : (ratingRows.find((row) => row.key === key)?.label ?? key);
@@ -577,6 +583,20 @@
             </div>
             <p class="hl-budget-note">{budget.note}</p>
 
+            {#if hasRatingCaps}
+              <p class="hl-meter-legend" aria-label="Rating meter legend">
+                <span class="hl-meter-legend-item">
+                  <span class="hl-meter-swatch hl-meter-swatch--now" aria-hidden="true"></span>
+                  Blue bar is today's rating
+                </span>
+                <span class="hl-meter-legend-item">
+                  <span class="hl-meter-swatch hl-meter-swatch--cap" aria-hidden="true"></span>
+                  Gold tick is the development cap
+                </span>
+                <span>"To cap" counts the points still available to grow.</span>
+              </p>
+            {/if}
+
             {#if notice}
               <p class="hl-build-notice" role="status">{notice}</p>
             {/if}
@@ -761,6 +781,13 @@
                       pts
                     </span>
                   </header>
+                  {#if group.cap != null && group.cap > 0}
+                    <div class="hl-group-spent" aria-hidden="true">
+                      <span
+                        style:width={`${String(Math.min(100, Math.max(0, (group.spent / group.cap) * 100)))}%`}
+                      ></span>
+                    </div>
+                  {/if}
                   {#if group.readiness != null}
                     <div class="hl-readiness">
                       <span class="hl-readiness-label">Readiness</span>
@@ -893,7 +920,9 @@
                   {#if assessment.showcase}
                     <fieldset class="hl-fieldset hl-assessment-fieldset">
                       <legend class="hl-fieldset-title">{assessment.showcase.scenarioLabel}</legend>
-                      <p class="hl-assessment-option-note">{assessment.showcase.scenarioNote}</p>
+                      <p class="hl-assessment-option-note">
+                        {assessment.showcase.scenarioNote}
+                      </p>
                       <div class="hl-assessment-options">
                         {#each assessment.showcase.options as option (option.id)}
                           <button
@@ -1229,6 +1258,31 @@
           {actionNote}
         </span>
       </div>
+
+      {#if stage === 'game'}
+        <div class="hl-action-budget" role="group" aria-label={budgetLiveLabel}>
+          <span class="hl-action-budget-main">
+            {#if budget.unlimited}
+              <strong>No limit</strong>
+              <span>Lab · {budget.spent} spent</span>
+            {:else}
+              <strong>{budget.remaining}<small> pts left</small></strong>
+              <span>{budget.spent} of {budget.total} spent</span>
+            {/if}
+          </span>
+          {#if !budget.unlimited}
+            <span class="hl-action-budget-bar" aria-hidden="true">
+              <span style:width={budgetProgress}></span>
+            </span>
+          {/if}
+          {#if identity.overall != null}
+            <span class="hl-action-ovr" aria-label={`Overall ${String(identity.overall)}`}>
+              <strong>{identity.overall}</strong>
+              <span>OVR</span>
+            </span>
+          {/if}
+        </div>
+      {/if}
 
       <div class="hl-action-buttons">
         {#if previousStage}
@@ -3048,6 +3102,165 @@
     min-width: 14rem;
   }
 
+  :global(.hl-stage-card) {
+    animation: hl-stage-in 200ms ease-out;
+  }
+
+  @keyframes hl-stage-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  .hl-meter-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem 0.85rem;
+    margin: 0.55rem 0 0;
+    color: var(--hl-muted);
+    font-size: 0.66rem;
+    line-height: 1.45;
+  }
+
+  .hl-meter-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .hl-meter-swatch {
+    display: inline-block;
+    width: 1.1rem;
+    height: 0.3rem;
+    flex: none;
+    border-radius: 999px;
+  }
+
+  .hl-meter-swatch--now {
+    background: linear-gradient(90deg, var(--hl-blue), var(--hl-focus));
+  }
+
+  .hl-meter-swatch--cap {
+    position: relative;
+    background: color-mix(in srgb, var(--hl-navy) 72%, var(--hl-line));
+  }
+
+  .hl-meter-swatch--cap::after {
+    position: absolute;
+    top: -0.14rem;
+    bottom: -0.14rem;
+    left: 62%;
+    width: 2px;
+    margin-left: -1px;
+    border-radius: 1px;
+    background: var(--hl-gold);
+    content: '';
+  }
+
+  .hl-group-spent {
+    height: 0.25rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--hl-navy) 72%, var(--hl-line));
+  }
+
+  .hl-group-spent span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--hl-gold);
+    transition: width 180ms ease;
+  }
+
+  .hl-budget-bar span,
+  .hl-action-budget-bar span {
+    transition: width 180ms ease;
+  }
+
+  .hl-action-budget {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 0;
+  }
+
+  .hl-action-budget-main {
+    display: grid;
+    gap: 0.05rem;
+    min-width: 0;
+  }
+
+  .hl-action-budget-main strong {
+    color: var(--hl-focus);
+    font-family: var(--font-display);
+    font-size: 1.3rem;
+    font-weight: 900;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .hl-action-budget-main strong small {
+    color: var(--hl-muted);
+    font-family: var(--font-sans);
+    font-size: 0.6rem;
+    font-weight: 500;
+  }
+
+  .hl-action-budget-main > span {
+    color: var(--hl-muted);
+    font-size: 0.62rem;
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+
+  .hl-action-budget-bar {
+    display: block;
+    width: 6.5rem;
+    height: 0.4rem;
+    flex: none;
+    overflow: hidden;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--hl-navy) 72%, var(--hl-line));
+  }
+
+  .hl-action-budget-bar > span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, var(--hl-blue), var(--hl-focus));
+  }
+
+  .hl-action-ovr {
+    display: grid;
+    flex: none;
+    justify-items: center;
+    padding: 0.25rem 0.45rem;
+    border: 1px solid color-mix(in srgb, var(--hl-gold) 60%, var(--hl-line));
+    border-radius: 0.5rem;
+    background: color-mix(in srgb, var(--hl-navy) 82%, transparent);
+  }
+
+  .hl-action-ovr strong {
+    color: var(--hl-gold);
+    font-family: var(--font-display);
+    font-size: 1.05rem;
+    font-weight: 900;
+    line-height: 0.9;
+  }
+
+  .hl-action-ovr span {
+    color: var(--hl-muted);
+    font-family: var(--font-mono);
+    font-size: 0.45rem;
+    letter-spacing: 0.1em;
+  }
+
   @media (max-width: 1200px) {
     .hl-rating-groups {
       grid-template-columns: 1fr;
@@ -3128,7 +3341,7 @@
 
   @media (max-width: 560px) {
     .hl-builder-world {
-      padding-bottom: calc(9rem + env(safe-area-inset-bottom));
+      padding-bottom: calc(11.5rem + env(safe-area-inset-bottom));
     }
 
     .hl-entry {
@@ -3248,6 +3461,17 @@
       gap: 0.15rem 0.5rem;
     }
 
+    .hl-action-budget {
+      flex: 1 1 100%;
+      min-width: 0;
+    }
+
+    .hl-action-budget-bar {
+      flex: 1 1 auto;
+      width: auto;
+      min-width: 3rem;
+    }
+
     .hl-action-name {
       display: none;
     }
@@ -3278,8 +3502,15 @@
   @media (prefers-reduced-motion: reduce) {
     .hl-step,
     .hl-position,
-    .hl-assessment-option {
+    .hl-assessment-option,
+    .hl-budget-bar span,
+    .hl-action-budget-bar > span,
+    .hl-group-spent span {
       transition: none;
+    }
+
+    :global(.hl-stage-card) {
+      animation: none;
     }
   }
 </style>

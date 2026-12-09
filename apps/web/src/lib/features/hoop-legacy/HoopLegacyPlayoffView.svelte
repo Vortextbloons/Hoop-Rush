@@ -1,12 +1,15 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { ChevronRight, Play, Radio, Trophy } from '@lucide/svelte';
+  import { initialsOf } from '#lib/branding.js';
+  import PortraitFace from '#lib/components/PortraitFace.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import HoopLegacyCourtLines from './HoopLegacyCourtLines.svelte';
   import type {
+    HoopLegacyCareerSummaryView,
     HoopLegacyDecisionView,
     HoopLegacyPlayoffBracketRoundView,
     HoopLegacyPlayoffDestinationView,
@@ -19,6 +22,7 @@
   let {
     view,
     manifest,
+    athlete = null,
     onSimulate,
     onNextGame,
     onOpenRecap,
@@ -26,6 +30,7 @@
   }: {
     readonly view: HoopLegacyPlayoffDestinationView;
     readonly manifest: HoopRushManifest | null;
+    readonly athlete?: HoopLegacyCareerSummaryView | null;
     readonly onSimulate: HoopLegacyViewAction;
     readonly onNextGame: HoopLegacyViewAction;
     readonly onOpenRecap: HoopLegacyViewAction;
@@ -74,10 +79,27 @@
         <h4>{round.label}</h4>
         <ol>
           {#each round.series as series (series.id)}
+            {@const winner =
+              series.status === 'complete'
+                ? series.highWins > series.lowWins
+                  ? series.high
+                  : series.low
+                : null}
             <li data-user={series.isUserSeries ? 'true' : undefined}>
               <span class="hl-bracket-teams">
-                <span>{series.label}</span>
-                <small>{series.high.abbreviation} · {series.low.abbreviation}</small>
+                <span>
+                  {series.label}{#if series.isUserSeries}<span class="hl-bracket-tag"
+                      >Your series</span
+                    >{/if}
+                </span>
+                <small class="hl-bracket-matchup">
+                  {@render teamMark(series.high, 'hl-bracket-mark')}
+                  {series.high.abbreviation} · {@render teamMark(series.low, 'hl-bracket-mark')}
+                  {series.low.abbreviation}
+                  {#if winner !== null}<span class="hl-bracket-winner">
+                      — {winner.abbreviation} wins</span
+                    >{/if}
+                </small>
               </span>
               <strong>{series.scoreLabel}</strong>
             </li>
@@ -126,9 +148,26 @@
             <span>{view.matchup.home.label}</span>
           </div>
           <div class="hl-playoff-score" aria-label={view.matchup.seriesScoreLabel}>
-            <span>{view.matchup.homeWins}</span>
-            <span aria-hidden="true">–</span>
-            <span>{view.matchup.awayWins}</span>
+            {#key view.matchup.seriesScoreLabel}
+              <span class="hl-playoff-score-anim">
+                <span>{view.matchup.homeWins}</span>
+                <span aria-hidden="true">–</span>
+                <span>{view.matchup.awayWins}</span>
+              </span>
+            {/key}
+            <span class="hl-pips" aria-hidden="true">
+              <span class="hl-pip-group">
+                {#each Array.from({ length: 4 }) as _, index (index)}
+                  <span class="hl-pip" data-filled={index < view.matchup.homeWins}></span>
+                {/each}
+              </span>
+              <span class="hl-pip-sep">·</span>
+              <span class="hl-pip-group">
+                {#each Array.from({ length: 4 }) as _, index (index)}
+                  <span class="hl-pip" data-filled={index < view.matchup.awayWins}></span>
+                {/each}
+              </span>
+            </span>
             <small>{view.matchup.nextGameLabel}</small>
           </div>
           <div class="hl-playoff-side">
@@ -205,6 +244,12 @@
                   >
                   <strong class="hl-game-score">{game.awayPoints}–{game.homePoints}</strong>
                   <span class="hl-game-status">{statusLabel(game)}</span>
+                  {#if game.won !== null}
+                    <span class="hl-game-result" data-result={game.won ? 'win' : 'loss'}>
+                      <span aria-hidden="true">{game.won ? 'W' : 'L'}</span>
+                      <span class="sr-only">{game.won ? 'Win' : 'Loss'}</span>
+                    </span>
+                  {/if}
                 {:else}
                   <span class="hl-game-matchup"
                     >{game.home.abbreviation} vs {game.away.abbreviation}</span
@@ -232,6 +277,24 @@
         {#if view.playerLine === null}
           <p class="hl-playoff-empty">{view.playerLineNote}</p>
         {:else}
+          <div class="hl-series-identity">
+            {#if athlete?.portrait.id}
+              <PortraitFace
+                portraitId={athlete.portrait.id}
+                franchiseId={athlete.team.id}
+                size="sm"
+                fallbackInitials={athlete.portrait.initials}
+              />
+            {:else}
+              <span class="hl-series-face" aria-hidden="true"
+                >{initialsOf(view.playerName ?? 'Your athlete')}</span
+              >
+            {/if}
+            <span>
+              <strong>{view.playerName ?? 'Your athlete'}</strong>
+              <small>This series only</small>
+            </span>
+          </div>
           <div class="hl-playoff-scroll">
             <table>
               <caption class="sr-only">
@@ -244,6 +307,11 @@
                   <th scope="col">PTS</th>
                   <th scope="col">REB</th>
                   <th scope="col">AST</th>
+                  <th scope="col">STL</th>
+                  <th scope="col">BLK</th>
+                  <th scope="col">FG%</th>
+                  <th scope="col">3P%</th>
+                  <th scope="col">FT%</th>
                 </tr>
               </thead>
               <tbody>
@@ -253,6 +321,11 @@
                   <td>{view.playerLine.pointsPerGame}</td>
                   <td>{view.playerLine.reboundsPerGame}</td>
                   <td>{view.playerLine.assistsPerGame}</td>
+                  <td>{view.playerLine.stealsPerGame}</td>
+                  <td>{view.playerLine.blocksPerGame}</td>
+                  <td>{view.playerLine.fieldGoalPct}</td>
+                  <td>{view.playerLine.threePointPct}</td>
+                  <td>{view.playerLine.freeThrowPct}</td>
                 </tr>
               </tbody>
             </table>
@@ -449,6 +522,56 @@
     text-transform: uppercase;
   }
 
+  .hl-playoff-score-anim {
+    display: contents;
+  }
+
+  .hl-playoff-score-anim > span {
+    animation: hl-series-in 200ms ease-out;
+  }
+
+  @keyframes hl-series-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .hl-pips {
+    display: inline-flex;
+    grid-column: 1 / -1;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .hl-pip-group {
+    display: inline-flex;
+    gap: 0.25rem;
+  }
+
+  .hl-pip {
+    width: 0.5rem;
+    height: 0.5rem;
+    border: 1px solid var(--hl-line-strong);
+    border-radius: 999px;
+    background: transparent;
+  }
+
+  .hl-pip[data-filled='true'] {
+    border-color: var(--hl-gold);
+    background: var(--hl-gold);
+  }
+
+  .hl-pip-sep {
+    color: var(--hl-muted);
+    font-size: 0.8rem;
+  }
+
   :global(.hl-playoff-alert) p {
     margin: 0 0 0.5rem;
     color: var(--hl-negative);
@@ -523,6 +646,17 @@
 
   .hl-game-strip li[data-status='next'] {
     border-color: var(--hl-gold);
+    animation: hl-next-glow 1.8s ease-in-out infinite alternate;
+  }
+
+  @keyframes hl-next-glow {
+    from {
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hl-gold) 20%, transparent);
+    }
+
+    to {
+      box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--hl-gold) 60%, transparent);
+    }
   }
 
   .hl-game-strip li[data-result='win'] {
@@ -555,6 +689,64 @@
     font-size: 0.56rem;
     font-weight: 700;
     letter-spacing: 0.04em;
+  }
+
+  .hl-game-result {
+    display: inline-grid;
+    width: 1.15rem;
+    height: 1.15rem;
+    place-items: center;
+    border-radius: 999px;
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    font-weight: 800;
+  }
+
+  .hl-game-result[data-result='win'] {
+    background: color-mix(in srgb, var(--hl-positive) 28%, transparent);
+    color: var(--hl-positive);
+  }
+
+  .hl-game-result[data-result='loss'] {
+    background: color-mix(in srgb, var(--hl-negative) 24%, transparent);
+    color: var(--hl-negative);
+  }
+
+  .hl-series-identity {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    margin-top: 0.7rem;
+  }
+
+  .hl-series-face {
+    display: grid;
+    width: 2.2rem;
+    height: 2.2rem;
+    flex: 0 0 auto;
+    place-items: center;
+    border: 1px solid var(--hl-line-strong);
+    border-radius: 0.45rem;
+    background: var(--hl-panel-raised);
+    color: var(--hl-focus);
+    font-family: var(--font-display);
+    font-size: 0.85rem;
+    font-weight: 800;
+  }
+
+  .hl-series-identity strong {
+    display: block;
+    color: var(--hl-paper);
+    font-size: 0.85rem;
+    overflow-wrap: anywhere;
+  }
+
+  .hl-series-identity small {
+    color: var(--hl-muted);
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
   }
 
   .hl-playoff-scroll {
@@ -655,11 +847,50 @@
   }
 
   .hl-bracket-mobile summary {
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
     padding: 0.5rem 0;
     color: var(--hl-focus);
-    font-size: 0.75rem;
+    font-size: 0.85rem;
     font-weight: 700;
     cursor: pointer;
+  }
+
+  :global(.hl-bracket-mark) {
+    width: 1rem;
+    height: 1rem;
+    flex: 0 0 auto;
+  }
+
+  .hl-bracket-matchup {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .hl-bracket-tag {
+    margin-left: 0.4rem;
+    padding: 0.05rem 0.4rem;
+    border: 1px solid color-mix(in srgb, var(--hl-gold) 55%, var(--hl-line));
+    border-radius: 999px;
+    color: var(--hl-gold);
+    font-family: var(--font-mono);
+    font-size: 0.52rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .hl-bracket-winner {
+    color: var(--hl-gold);
+    font-weight: 800;
+  }
+
+  .hl-playoff-actions :global(button) {
+    min-height: 2.75rem;
   }
 
   .hl-bracket-mobile summary:focus-visible {
@@ -703,7 +934,19 @@
 
     .hl-game-strip {
       grid-template-columns: repeat(7, 4.75rem);
+      max-width: 100%;
       overflow-x: auto;
+    }
+
+    .hl-playoff-actions :global(button) {
+      flex: 1 1 10rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hl-playoff-score-anim,
+    .hl-game-strip li[data-status='next'] {
+      animation: none;
     }
   }
 </style>

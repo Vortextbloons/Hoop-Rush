@@ -43,6 +43,7 @@ import type {
   HoopLegacyDevelopmentOptionView,
   HoopLegacyDevelopmentRecapView,
   HoopLegacyDevelopmentView,
+  HoopLegacyFeaturedOpponentView,
   HoopLegacyFixtureView,
   HoopLegacyHealthView,
   HoopLegacyLeaderGroupView,
@@ -316,14 +317,71 @@ function defenseSideLabel(decision: HoopLegacyPregameDecision): string {
   return decision.side === 'home' ? 'Home' : 'Away';
 }
 
+/**
+ * The opponent player the Game Day matchup features: the highest overall on
+ * that franchise in the live league read, when that read carries overalls.
+ * Older saves without one simply feature nobody instead of guessing.
+ */
+function featuredOpponentOf(
+  universe: HoopLegacyUniverse,
+  opponentFranchiseId: string,
+): HoopLegacyFeaturedOpponentView | null {
+  let best: HoopLegacyFeaturedOpponentView | null = null;
+  for (const entry of hoopLegacyLeaguePlayerEntries(universe)) {
+    if (entry.franchiseId !== opponentFranchiseId) continue;
+    const overall = entry.player.overall;
+    if (overall === undefined) continue;
+    if (
+      best === null ||
+      overall > best.overall ||
+      (overall === best.overall && entry.player.displayName < best.displayName)
+    ) {
+      best = {
+        playerId: entry.player.playerId,
+        displayName: entry.player.displayName,
+        overall,
+      };
+    }
+  }
+  return best;
+}
+
+function fixtureWithFeaturedOpponent(
+  universe: HoopLegacyUniverse,
+  fixture: HoopLegacyFixtureView,
+  controlledFranchiseId: string | null,
+): HoopLegacyFixtureView {
+  const opponentFranchiseId =
+    controlledFranchiseId === null
+      ? null
+      : fixture.home.id === controlledFranchiseId
+        ? fixture.away.id
+        : fixture.away.id === controlledFranchiseId
+          ? fixture.home.id
+          : null;
+  if (opponentFranchiseId === null) return fixture;
+  return {
+    ...fixture,
+    featuredOpponent: featuredOpponentOf(universe, opponentFranchiseId),
+  };
+}
+
 function decisionFixtureViewOf(
   universe: HoopLegacyUniverse,
   decision: HoopLegacyPregameDecision,
   manifest: HoopRushManifest | null,
 ): HoopLegacyFixtureView {
+  const opponentFranchiseId =
+    decision.side === 'home' ? decision.awayFranchiseId : decision.homeFranchiseId;
+  const featuredOpponent = featuredOpponentOf(universe, opponentFranchiseId);
   if (decision.phase === 'regular-season' && decision.scheduleOrder !== null) {
     const fixture = universe.fixtures[decision.scheduleOrder];
-    if (fixture !== undefined) return hoopLegacyFixtureViewOf(universe, fixture, manifest);
+    if (fixture !== undefined) {
+      return {
+        ...hoopLegacyFixtureViewOf(universe, fixture, manifest),
+        featuredOpponent,
+      };
+    }
   }
   return {
     id: decision.fixtureId,
@@ -333,6 +391,7 @@ function decisionFixtureViewOf(
         : `${ROUND_LABELS[decision.round] ?? 'Playoffs'} · Game ${String(decision.gameOrdinal)}`,
     home: hoopLegacyTeamViewOf(universe, decision.homeFranchiseId, manifest),
     away: hoopLegacyTeamViewOf(universe, decision.awayFranchiseId, manifest),
+    featuredOpponent,
   };
 }
 
@@ -617,6 +676,10 @@ function lastChoiceViewOf(
       injury === null
         ? null
         : `You are out for ${String(injury.gamesMissed)} ${injury.gamesMissed === 1 ? 'game' : 'games'}.`,
+    savedBoxFixtureId:
+      last.phase === 'regular-season' && last.outcome === 'played' ? last.fixtureId : null,
+    assignedOpponentPlayerId:
+      last.applied?.note === 'applied' ? last.applied.assignedOpponentPlayerId : null,
   };
 }
 
@@ -993,7 +1056,11 @@ export function hoopLegacySeasonViewOf(input: HoopLegacySeasonViewInput): HoopLe
   const nextFixture =
     input.season.nextFixture === null
       ? null
-      : hoopLegacyFixtureViewOf(input.universe, input.season.nextFixture, input.manifest);
+      : fixtureWithFeaturedOpponent(
+          input.universe,
+          hoopLegacyFixtureViewOf(input.universe, input.season.nextFixture, input.manifest),
+          franchiseId,
+        );
   return {
     stage,
     stageLabel,
