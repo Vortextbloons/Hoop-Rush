@@ -3,8 +3,10 @@
   import PortraitFace from '#lib/components/PortraitFace.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
+  import type { HoopLegacyPlaystyleTendencyKey } from '@hoop-rush/data-contracts';
   import HoopLegacyCapBreakerPanel from './HoopLegacyCapBreakerPanel.svelte';
   import HoopLegacyDevelopmentPanel from './HoopLegacyDevelopmentPanel.svelte';
+  import HoopLegacyPlaystylePanel from './HoopLegacyPlaystylePanel.svelte';
   import type {
     HoopLegacyPlayerDestinationView,
     HoopLegacyViewAction,
@@ -17,6 +19,10 @@
     onSelectCapBreakerRating = () => undefined,
     onSpendCapBreaker = () => undefined,
     onRetryCapBreaker = () => undefined,
+    onPlaystyleTendencyChange = () => undefined,
+    onClearPlaystyleTendency = () => undefined,
+    onSavePlaystyle = () => undefined,
+    onRetryPlaystyle = () => undefined,
   }: {
     readonly view: HoopLegacyPlayerDestinationView;
     readonly onClaimCapBreaker?: HoopLegacyViewAction;
@@ -24,6 +30,13 @@
     readonly onSelectCapBreakerRating?: (rating: HoopLegacyRiseRatingKeyFacts) => void;
     readonly onSpendCapBreaker?: HoopLegacyViewAction;
     readonly onRetryCapBreaker?: HoopLegacyViewAction;
+    readonly onPlaystyleTendencyChange?: (
+      key: HoopLegacyPlaystyleTendencyKey,
+      value: number,
+    ) => void;
+    readonly onClearPlaystyleTendency?: (key: HoopLegacyPlaystyleTendencyKey) => void;
+    readonly onSavePlaystyle?: HoopLegacyViewAction;
+    readonly onRetryPlaystyle?: HoopLegacyViewAction;
   } = $props();
 </script>
 
@@ -66,6 +79,16 @@
       {/if}
     </div>
   </Panel>
+
+  {#if view.playstyle}
+    <HoopLegacyPlaystylePanel
+      view={view.playstyle}
+      onchange={onPlaystyleTendencyChange}
+      onclear={onClearPlaystyleTendency}
+      onsave={onSavePlaystyle}
+      onretry={onRetryPlaystyle}
+    />
+  {/if}
 
   {#if view.capBreakers !== null}
     <HoopLegacyCapBreakerPanel

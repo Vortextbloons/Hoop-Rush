@@ -69,13 +69,14 @@ async function createUniverse(
 /**
  * Leaves exactly one low-workload guard at the target spot for a real thin
  * rotation. The guards moved off the target spot become established options
- * at PG, so preferring PG is a real minutes risk regardless of the packaged
- * roster's fringe ratings.
+ * at the other guard spot, so preferring the primary is a real minutes risk
+ * regardless of the packaged roster's fringe ratings.
  */
 function thinGuardDepth(
   franchise: ModernRosterFranchise,
   target: 'PG' | 'SG' | 'SF' | 'PF' | 'C',
 ): ModernRosterFranchise {
+  const replacement = target === 'PG' ? 'SG' : 'PG';
   let kept = false;
   let establishedOptions = 0;
   return {
@@ -97,10 +98,10 @@ function thinGuardDepth(
           : player.ratings,
         positions: {
           ...player.positions,
-          primary: 'PG',
+          primary: replacement,
           secondary: [],
-          playable: ['PG'],
-          sourceLabels: ['PG'],
+          playable: [replacement],
+          sourceLabels: [replacement],
         },
       };
     }),
@@ -112,7 +113,12 @@ function thinGuardDepth(
  * uses: the pinned snapshot for overlay saves, the canonical roster row for
  * canonical saves. The controlled athlete keeps his recorded positions.
  */
-function withThinGuardDepth(universe: HoopLegacyUniverse, franchiseId: string): HoopLegacyUniverse {
+function withThinGuardDepth(
+  universe: HoopLegacyUniverse,
+  franchiseId: string,
+  target: 'PG' | 'SG' = 'SG',
+): HoopLegacyUniverse {
+  const replacement = target === 'PG' ? 'SG' : 'PG';
   const league = universe.league;
   if (league?.version === 2) {
     const controlledPlayerId = universe.career?.controlledPlayerId;
@@ -128,7 +134,7 @@ function withThinGuardDepth(universe: HoopLegacyUniverse, franchiseId: string): 
             ...team,
             roster: team.roster.map((state) => {
               if (state.player.playerId === controlledPlayerId) return state;
-              if (!state.player.positions.includes('SG')) return state;
+              if (!state.player.positions.includes(target)) return state;
               if (!kept) {
                 kept = true;
                 return state;
@@ -147,7 +153,7 @@ function withThinGuardDepth(universe: HoopLegacyUniverse, franchiseId: string): 
                         ) as typeof state.player.ratings,
                       }
                     : {}),
-                  positions: ['PG' as const],
+                  positions: [replacement] as const,
                 },
               };
             }),
@@ -161,7 +167,7 @@ function withThinGuardDepth(universe: HoopLegacyUniverse, franchiseId: string): 
     pinnedRoster: {
       ...universe.pinnedRoster,
       franchises: universe.pinnedRoster.franchises.map((franchise) =>
-        franchise.franchiseId === franchiseId ? thinGuardDepth(franchise, 'SG') : franchise,
+        franchise.franchiseId === franchiseId ? thinGuardDepth(franchise, target) : franchise,
       ),
     },
   };
@@ -461,4 +467,74 @@ test('keeps the preferred position and cuts minutes when the staff has another o
   expect(side.rotation?.minuteTargets?.[response.career.controlledPlayerId]).toBe(
     response.receipt.roleAfter.minutesPerGame,
   );
+});
+
+test('keeps an SG primary with a PG secondary through draft, save, and the coach offer', async () => {
+  const universeId = 'legacy-position-sg-primary';
+  const repository = new MemoryHoopLegacySeasonRepository();
+  await createUniverse(repository, universeId);
+  const dependencies = { repository, ...createSeasonSimulators() };
+  const career = await startHoopLegacyCareer(
+    {
+      universeId,
+      expectedRevision: 0,
+      commandId: 'position-sg-career',
+      build: hoopLegacyStandardPresetBuild({
+        displayName: 'Shooting Guard First',
+        positions: ['SG', 'PG'],
+      }),
+      startedAtIso: STARTED_AT,
+    },
+    dependencies,
+  );
+  if (career.kind !== 'committed' || career.career?.placement == null) {
+    throw new Error('expected a drafted career');
+  }
+  expect(career.career.placement.kind).toBe('drafted');
+  // The explicit primary is durable on the career and the saved draft prospect,
+  // while both playable positions stay in canonical order everywhere else.
+  expect(career.career.primaryPosition).toBe('SG');
+  const draft = career.draft;
+  if (draft === null) throw new Error('missing saved draft');
+  const prospect = draft.prospects.find(
+    (candidate) => candidate.prospectId === career.career?.controlledPlayerId,
+  );
+  expect(prospect?.primaryPosition).toBe('SG');
+  expect(prospect?.player.positions).toEqual(['PG', 'SG']);
+  expect(draft.scouting.positions).toEqual(['PG', 'SG']);
+
+  const franchiseId = career.career.placement.franchiseId;
+  const opening = await advanceHoopLegacySeason(
+    {
+      universeId,
+      expectedRevision: career.universe.revision,
+      expectedFixtureIndex: career.universe.nextFixtureIndex,
+      commandId: 'position-sg-advance',
+      maxFixtures: 64,
+      committedAtIso: COMMITTED_AT,
+    },
+    dependencies,
+  );
+  if (opening.kind !== 'committed' && opening.kind !== 'replayed') {
+    throw new Error('expected the opener decision');
+  }
+  const universe = repository.universe;
+  if (universe === null) throw new Error('missing universe');
+  repository.universe = hoopLegacyUniverseSchema.parse(
+    withThinGuardDepth(universe, franchiseId, 'PG'),
+  );
+
+  const pending = await openHoopLegacyPositionAssignment({ universeId }, dependencies);
+  if (pending === null) throw new Error('missing position read');
+  expect(pending.career.primaryPosition).toBe('SG');
+  expect(pending.offer?.preferredPosition).toBe('SG');
+  expect(pending.offer?.assignedPosition).toBe('PG');
+  expect(pending.offer?.need).toBe('thin-rotation');
+  expect(
+    pending.offer?.options.find((option) => option.response === 'prefer-position')?.label,
+  ).toBe('Stay at SG');
+
+  // A fresh read of the saved universe reaches the same offer.
+  const reloaded = await openHoopLegacyPositionAssignment({ universeId }, dependencies);
+  expect(reloaded?.offer).toEqual(pending.offer);
 });

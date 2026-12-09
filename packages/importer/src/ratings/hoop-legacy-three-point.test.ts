@@ -77,10 +77,66 @@ describe('Hoop Legacy three-point candidate', () => {
       stats: starterStats({ tpa: 29, tpm: 12 }),
       era: ERA,
       shippedRating,
+      prior: prior(40, 199),
+    });
+    expect(thinCurrent.reason).toBe('thin-career-sample');
+    expect(thinCurrent.rating).toBe(shippedRating);
+    expect(thinCurrent.thinCurrentSample).toBe(true);
+
+    const zeroCurrent = calibrateThreePointRatingForPlayer({
+      stats: starterStats({ tpa: 0, tpm: 0 }),
+      era: ERA,
+      shippedRating,
       prior: prior(300, 900),
     });
-    expect(thinCurrent.reason).toBe('thin-current-sample');
-    expect(thinCurrent.rating).toBe(shippedRating);
+    expect(zeroCurrent.reason).toBe('thin-current-sample');
+    expect(zeroCurrent.rating).toBe(shippedRating);
+    expect(zeroCurrent.eligible).toBe(false);
+  });
+
+  it('weights reliable career history over a thin current streak in both directions', () => {
+    const coldCareerHotStart = calibrateThreePointRatingForPlayer({
+      stats: starterStats({ tpa: 21, tpm: 9 }),
+      era: ERA,
+      shippedRating: 65,
+      prior: prior(58, 265, 3),
+    });
+    expect(coldCareerHotStart.eligible).toBe(true);
+    expect(coldCareerHotStart.thinCurrentSample).toBe(true);
+    expect(coldCareerHotStart.rawDelta).toBeLessThan(
+      -HOOP_LEGACY_THREE_POINT_CANDIDATE_RULES.thinMaximumRatingDelta,
+    );
+    expect(coldCareerHotStart.boundedDelta).toBe(
+      -HOOP_LEGACY_THREE_POINT_CANDIDATE_RULES.thinMaximumRatingDelta,
+    );
+    expect(coldCareerHotStart.rating).toBe(60);
+    expect(coldCareerHotStart.effectivePriorAttempts).toBe(265 + 200);
+
+    const hotCareerColdStart = calibrateThreePointRatingForPlayer({
+      stats: starterStats({ tpa: 14, tpm: 4 }),
+      era: ERA,
+      shippedRating: 60,
+      prior: prior(1359, 3472, 14),
+    });
+    expect(hotCareerColdStart.eligible).toBe(true);
+    expect(hotCareerColdStart.thinCurrentSample).toBe(true);
+    expect(hotCareerColdStart.rawDelta).toBeGreaterThan(
+      HOOP_LEGACY_THREE_POINT_CANDIDATE_RULES.thinMaximumRatingDelta,
+    );
+    expect(hotCareerColdStart.boundedDelta).toBe(
+      HOOP_LEGACY_THREE_POINT_CANDIDATE_RULES.thinMaximumRatingDelta,
+    );
+    expect(hotCareerColdStart.rating).toBe(65);
+    expect(hotCareerColdStart.effectivePriorAttempts).toBe(400 + 200);
+
+    const boundaryPrior = calibrateThreePointRatingForPlayer({
+      stats: starterStats({ tpa: 29, tpm: 12 }),
+      era: ERA,
+      shippedRating: 60,
+      prior: prior(70, 200),
+    });
+    expect(boundaryPrior.eligible).toBe(true);
+    expect(boundaryPrior.thinCurrentSample).toBe(true);
   });
 
   it('never reads the target season or later seasons for the career prior', () => {
@@ -116,6 +172,8 @@ describe('Hoop Legacy three-point candidate', () => {
       HOOP_LEGACY_THREE_POINT_CANDIDATE_RULES.maximumRatingDelta,
     );
     expect(hotPrior.boundedDelta).toBe(HOOP_LEGACY_THREE_POINT_CANDIDATE_RULES.maximumRatingDelta);
+    expect(hotPrior.thinCurrentSample).toBe(false);
+    expect(hotPrior.effectivePriorAttempts).toBe(200 + 200);
     expect(hotPrior.rating).toBe(63);
     expect(Number.isInteger(hotPrior.rating)).toBe(true);
 

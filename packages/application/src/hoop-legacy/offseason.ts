@@ -50,6 +50,7 @@ import {
   nextHoopLegacySeasonKey,
   projectHoopLegacyOffseasonPlans,
   recoverHoopLegacyTeamHealth,
+  resolveHoopLegacyPrimaryPosition,
   resolveHoopLegacyOffseasonPlan,
   runHoopLegacyOffseason,
   type HoopLegacyOffseasonCareer,
@@ -769,6 +770,8 @@ function depthContextOf(input: {
   readonly teams: readonly HoopLegacyRosterTeam[];
   readonly franchiseId: string | null;
   readonly player: SimulationPlayer;
+  /** The athlete's explicit saved primary; validated against the playable set. */
+  readonly primaryPosition?: SimulationPlayer['positions'][number];
 }): {
   readonly depthRank: number | null;
   readonly playersAheadAtPosition: number;
@@ -776,7 +779,8 @@ function depthContextOf(input: {
   if (input.franchiseId === null) return { depthRank: null, playersAheadAtPosition: 0 };
   const team = input.teams.find((candidate) => candidate.franchiseId === input.franchiseId);
   if (team === undefined) return { depthRank: null, playersAheadAtPosition: 0 };
-  const primary = input.player.positions[0] ?? 'SF';
+  const primary =
+    resolveHoopLegacyPrimaryPosition(input.player.positions, input.primaryPosition) ?? 'SF';
   const overall = hoopLegacyOverallOf(input.player.ratings, input.player.positions);
   const playersAheadAtPosition = team.roster.filter(
     (candidate) =>
@@ -1187,6 +1191,9 @@ export async function advanceHoopLegacyOffseason(
           teams: result.teams,
           franchiseId: outcomeFranchiseId,
           player: controlledResultPlayer.player,
+          ...(career?.primaryPosition === undefined
+            ? {}
+            : { primaryPosition: career.primaryPosition }),
         })
       : { depthRank: null, playersAheadAtPosition: 0 };
   const beforeReturn =
@@ -1396,6 +1403,7 @@ export async function openHoopLegacyOffseasonPlans(
     availableFromDay === null ? 0 : Math.max(0, availableFromDay - openerDay);
   const context: HoopLegacyOffseasonPlanContext = {
     player: state.player,
+    ...(career.primaryPosition === undefined ? {} : { primaryPosition: career.primaryPosition }),
     age: state.age,
     role: career.role,
     availability: health,

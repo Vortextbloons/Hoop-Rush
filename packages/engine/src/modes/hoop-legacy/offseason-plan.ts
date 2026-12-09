@@ -6,9 +6,14 @@ import {
   type HoopLegacyOffseasonPlanId,
   type HoopLegacyOffseasonPlanSelection,
   type HoopLegacyPlayerTotals,
+  type Position,
   type SimulationPlayer,
 } from '@hoop-rush/data-contracts';
-import { hoopLegacyOverallOf, type HoopLegacyRatingKey } from './prospect.ts';
+import {
+  hoopLegacyOverallOf,
+  resolveHoopLegacyPrimaryPosition,
+  type HoopLegacyRatingKey,
+} from './prospect.ts';
 
 export { HOOP_LEGACY_OFFSEASON_PLAN_CATALOG_VERSION };
 export type { HoopLegacyOffseasonPlanId, HoopLegacyOffseasonPlanSelection };
@@ -123,6 +128,12 @@ export function resolveHoopLegacyOffseasonPlan(
 
 export interface HoopLegacyOffseasonPlanContext {
   readonly player: SimulationPlayer;
+  /**
+   * The athlete's explicit saved primary position. Validated against the
+   * player's playable set; absent or not playable keeps the legacy fallback
+   * (the first canonical playable position).
+   */
+  readonly primaryPosition?: Position;
   readonly age: number;
   readonly role: HoopLegacyCareerRole | null;
   /** Availability carried into the offseason review. */
@@ -232,7 +243,8 @@ export function projectHoopLegacyOffseasonPlans(
   context: HoopLegacyOffseasonPlanContext,
 ): readonly HoopLegacyOffseasonPlanProjection[] {
   const player = context.player;
-  const primary = player.positions[0] ?? 'SF';
+  const primary =
+    resolveHoopLegacyPrimaryPosition(player.positions, context.primaryPosition) ?? 'SF';
   const guard = primary === 'PG' || primary === 'SG';
   const injured =
     context.availability?.available === false || (context.injuryDaysRemaining ?? 0) > 0;

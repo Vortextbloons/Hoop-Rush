@@ -17,6 +17,7 @@ import {
   openHoopLegacyCapBreakers,
   openHoopLegacyLeagueHistory,
   openHoopLegacyOffseasonPlans,
+  openHoopLegacyPlaystyle,
   openHoopLegacyPositionAssignment,
   openHoopLegacyPostseason,
   openHoopLegacyRookieOpportunity,
@@ -34,6 +35,7 @@ import {
   startHoopLegacyCareer,
   startHoopLegacyRotationAudition,
   submitHoopLegacyPregameChoice,
+  updateHoopLegacyPlaystyle,
   type HoopLegacyCapBreakerSnapshot,
   type HoopLegacyCareerRecap,
   type HoopLegacyCareerSnapshot,
@@ -41,6 +43,7 @@ import {
   type HoopLegacyPositionAssignmentSnapshot,
   type HoopLegacyRookieOpportunitySnapshot,
   type HoopLegacyOffseasonPlansSnapshot,
+  type HoopLegacyPlaystyleSnapshot,
   type HoopLegacyPostseasonSnapshot,
   type HoopLegacySeasonDependencies,
   type HoopLegacySeasonHistory,
@@ -69,6 +72,7 @@ import {
 } from '@hoop-rush/engine';
 import {
   HOOP_LEGACY_DRAFT_CLASS_SIZE,
+  HOOP_LEGACY_PLAYSTYLE_TENDENCY_KEYS,
   HOOP_LEGACY_SEASON_FIXTURE_COUNT,
   POSITIONS,
   portraitIdSchema,
@@ -86,6 +90,7 @@ import {
   type HoopLegacyOriginStoryId,
   type HoopLegacyPlayerSeasonSummary,
   type HoopLegacyPlayoffGameFacts,
+  type HoopLegacyPlaystyleTendencyKey,
   type HoopLegacyPositionResponse,
   type HoopLegacyPreDraftChoices,
   type HoopLegacyPregameChoiceReceipt,
@@ -217,7 +222,8 @@ type RetryKind =
   | 'auditionReview'
   | 'position'
   | 'offseason'
-  | 'capBreakers';
+  | 'capBreakers'
+  | 'playstyle';
 
 interface HoopLegacyUiError {
   readonly message: string;
@@ -415,6 +421,11 @@ export class HoopLegacyController {
   #capBreakersResult = $state<string | null>(null);
   #selectedCapGrantId = $state<string | null>(null);
   #selectedCapRating = $state.raw<HoopLegacyRiseRatingKeyFacts | null>(null);
+  #playstyle = $state.raw<HoopLegacyPlaystyleSnapshot | null>(null);
+  #playstyleDraft = $state.raw<Partial<Record<HoopLegacyPlaystyleTendencyKey, number>>>({});
+  #playstyleBusy = $state(false);
+  #playstyleError = $state.raw<HoopLegacySetupErrorView | null>(null);
+  #playstyleResult = $state<string | null>(null);
 
   #repository: HoopLegacyLocalRepository | null;
   #repositoryPort: HoopLegacyLocalRepository | null = null;
@@ -462,6 +473,10 @@ export class HoopLegacyController {
   } | null = null;
   #capBreakerCommands = new Map<string, CommandId>();
   #pendingCapBreakerAction: 'claim' | 'spend' | null = null;
+  #playstyleCommands = new Map<
+    number,
+    { readonly commandId: CommandId; readonly committedAtIso: string }
+  >();
 
   constructor(dependencies: HoopLegacyControllerDependencies = {}) {
     this.#repository = dependencies.repository ?? null;
@@ -581,6 +596,9 @@ export class HoopLegacyController {
         onPositionChange: (positionId) => {
           this.setPosition(positionId);
         },
+        onSecondaryPositionChange: (positionId) => {
+          this.setSecondaryPosition(positionId);
+        },
         onPortraitSelect: (portraitId) => {
           this.setPortrait(portraitId);
         },
@@ -589,6 +607,9 @@ export class HoopLegacyController {
         },
         onRatingChange: (edit) => {
           this.adjustRating(edit);
+        },
+        onPlaystyleChange: (edit) => {
+          this.setPlaystyleTendency(edit.key, edit.value);
         },
         onBackgroundChange: (backgroundId) => {
           this.setBackground(backgroundId);
@@ -784,6 +805,11 @@ export class HoopLegacyController {
                 capBreakersBusy: this.#capBreakersBusy,
                 capBreakersError: this.#capBreakersError,
                 capBreakersResult: this.#capBreakersResult,
+                playstyle: this.#playstyle,
+                playstyleDraft: this.#playstyleDraft,
+                playstyleBusy: this.#playstyleBusy,
+                playstyleError: this.#playstyleError,
+                playstyleResult: this.#playstyleResult,
               }),
               developmentRecap: seasonView.developmentRecap ?? null,
             },
@@ -875,6 +901,14 @@ export class HoopLegacyController {
       },
       onSpendCapBreaker: () => this.spendCapBreaker(),
       onRetryCapBreaker: () => this.retry(),
+      onPlaystyleTendencyChange: (key, value) => {
+        this.setCareerPlaystyleTendency(key, value);
+      },
+      onClearPlaystyleTendency: (key) => {
+        this.clearCareerPlaystyleTendency(key);
+      },
+      onSavePlaystyle: () => this.savePlaystyle(),
+      onRetryPlaystyle: () => this.retry(),
       onSelectHistorySeason: (seasonKey) => this.selectHistorySeason(seasonKey),
       onStartAudition: () => this.startAudition(),
       onReviewAudition: (decision) => this.reviewAudition(decision),
@@ -1388,9 +1422,40 @@ export class HoopLegacyController {
     if (!POSITIONS.includes(positionId as (typeof POSITIONS)[number])) return;
     // Showcase choices are position-relevant; a new primary position resets one.
     this.#showcaseChoice = null;
+    const position = positionId as (typeof POSITIONS)[number];
+    // Moving the primary onto the chosen secondary clears it in the rebase,
+    // so the draft never carries the same position twice.
     this.#rebaseBuilder(this.#builderDraft, {
-      position: positionId as (typeof POSITIONS)[number],
+      position,
+      secondaryPosition:
+        this.#builderDraft.secondaryPosition === position
+          ? null
+          : this.#builderDraft.secondaryPosition,
     });
+  }
+
+  /**
+   * Chooses the one optional secondary spot on a Rise build. It never moves
+   * the primary, the frame, the age, or a rating, so no rebase runs: the
+   * primary alone prices the caps and budget, and the engine only offers a
+   * coach assignment at this spot when a real opening appears there.
+   */
+  setSecondaryPosition(positionId: string): void {
+    if (this.#busy) return;
+    const draft = this.#builderDraft;
+    if (draft.rise === null) return;
+    // Showcase choices are position-relevant, as with a primary change.
+    this.#showcaseChoice = null;
+    this.#builderError = null;
+    this.#ratingNotice = null;
+    if (positionId === '' || positionId === 'none') {
+      this.#builderDraft = { ...draft, secondaryPosition: null };
+      return;
+    }
+    if (!POSITIONS.includes(positionId as (typeof POSITIONS)[number])) return;
+    const secondary = positionId as (typeof POSITIONS)[number];
+    if (secondary === draft.position) return;
+    this.#builderDraft = { ...draft, secondaryPosition: secondary };
   }
 
   setPortrait(portraitId: string): void {
@@ -1503,7 +1568,7 @@ export class HoopLegacyController {
     patch: Partial<
       Pick<
         HoopLegacyBuilderDraft,
-        'age' | 'position' | 'heightInches' | 'weightLbs' | 'rise' | 'story'
+        'age' | 'position' | 'secondaryPosition' | 'heightInches' | 'weightLbs' | 'rise' | 'story'
       >
     >,
   ): void {
@@ -1552,6 +1617,30 @@ export class HoopLegacyController {
     this.#builderError = null;
   }
 
+  /**
+   * Sets or clears one Rise style dial. Style is independent of the build:
+   * no budget is charged, no rating or cap moves, and clearing a dial returns
+   * it to the value the ratings derive. Lab and Origin Stories drafts carry
+   * no overrides, so this is a no-op there.
+   */
+  setPlaystyleTendency(key: HoopLegacyPlaystyleTendencyKey, value: number | null): void {
+    if (this.#busy) return;
+    const draft = this.#builderDraft;
+    if (draft.rise === null) return;
+    const tendencies: Partial<Record<HoopLegacyPlaystyleTendencyKey, number>> = {};
+    for (const entryKey of HOOP_LEGACY_PLAYSTYLE_TENDENCY_KEYS) {
+      const entryValue = draft.tendencies?.[entryKey];
+      if (entryKey !== key && entryValue !== undefined) tendencies[entryKey] = entryValue;
+    }
+    if (value !== null) {
+      if (!Number.isFinite(value)) return;
+      tendencies[key] = Math.min(100, Math.max(0, Math.round(value)));
+    }
+    this.#builderDraft = { ...draft, tendencies };
+    this.#builderError = null;
+    this.#ratingNotice = null;
+  }
+
   resetStage(): void {
     if (this.#busy) return;
     this.#ratingNotice = null;
@@ -1572,6 +1661,7 @@ export class HoopLegacyController {
         this.#builderDraft = {
           ...this.#builderDraft,
           position: initial.position,
+          secondaryPosition: initial.secondaryPosition ?? null,
           heightInches: initial.heightInches,
           weightLbs: initial.weightLbs,
         };
@@ -1580,6 +1670,7 @@ export class HoopLegacyController {
         this.#builderDraft = {
           ...this.#builderDraft,
           ratings: { ...initial.ratings },
+          tendencies: { ...(initial.tendencies ?? {}) },
           rise:
             this.#builderDraft.rise === null || initial.rise === null
               ? this.#builderDraft.rise
@@ -2160,19 +2251,16 @@ export class HoopLegacyController {
     const focusRating = view.selectedFocusRating;
     const expectedRevision = snapshot.universe.revision;
     const pending = this.#pendingRecoveryAttempt;
-    if (
-      pending === null ||
-      pending.franchiseId !== franchiseId ||
-      pending.focusRating !== focusRating
-    ) {
-      this.#pendingRecoveryAttempt = {
-        commandId: this.#commandIdFor(expectedRevision),
-        franchiseId,
-        focusRating,
-        committedAtIso: this.#nowIso(),
-      };
-    }
-    const attempt = this.#pendingRecoveryAttempt;
+    const attempt =
+      pending !== null && pending.franchiseId === franchiseId && pending.focusRating === focusRating
+        ? pending
+        : {
+            commandId: this.#commandIdFor(expectedRevision),
+            franchiseId,
+            focusRating,
+            committedAtIso: this.#nowIso(),
+          };
+    this.#pendingRecoveryAttempt = attempt;
     this.#selectedRecoveryFranchiseId = franchiseId;
     this.#selectedRecoveryFocus = focusRating;
     this.#unsignedRecoveryBusy = true;
@@ -2406,6 +2494,182 @@ export class HoopLegacyController {
     })();
   }
 
+  setCareerPlaystyleTendency(key: HoopLegacyPlaystyleTendencyKey, value: number): void {
+    if (this.#busy || this.#playstyleBusy) return;
+    if (!Number.isFinite(value)) return;
+    const control = this.#playstyle?.controls.find((entry) => entry.key === key);
+    if (control === undefined || control.value === null) return;
+    this.#playstyleDraft = {
+      ...this.#playstyleDraft,
+      [key]: Math.min(100, Math.max(0, Math.round(value))),
+    };
+    this.#playstyleError = null;
+  }
+
+  clearCareerPlaystyleTendency(key: HoopLegacyPlaystyleTendencyKey): void {
+    if (this.#busy || this.#playstyleBusy) return;
+    const saved = this.#playstyle?.controls.find((entry) => entry.key === key)?.value ?? null;
+    if (saved === null) return;
+    this.#playstyleDraft = { ...this.#playstyleDraft, [key]: saved };
+    this.#playstyleError = null;
+  }
+
+  #playstyleDraftOf(
+    snapshot: HoopLegacyPlaystyleSnapshot,
+  ): Partial<Record<HoopLegacyPlaystyleTendencyKey, number>> {
+    const draft: Partial<Record<HoopLegacyPlaystyleTendencyKey, number>> = {};
+    for (const control of snapshot.controls) {
+      if (control.value !== null) draft[control.key] = control.value;
+    }
+    return draft;
+  }
+
+  #playstyleAttemptOf(revision: number): { commandId: CommandId; committedAtIso: string } {
+    let attempt = this.#playstyleCommands.get(revision);
+    if (attempt === undefined) {
+      attempt = {
+        commandId: this.#commandIdFor(revision),
+        committedAtIso: this.#nowIso(),
+      };
+      this.#playstyleCommands.set(revision, attempt);
+    }
+    return attempt;
+  }
+
+  /**
+   * Restores the active pregame stop after a journey refresh: the refresh
+   * clears transient selections, but a style save never consumes the pending
+   * decision, so a still-offered approach, skill pick, or free-agent offer
+   * keeps its selection. Anything the new save no longer offers stays cleared.
+   */
+  #restoreActiveStops(preserved: {
+    readonly approach: HoopLegacyApproachChoice | null;
+    readonly development: HoopLegacyRiseRatingKeyFacts | null;
+    readonly developmentSkipped: boolean;
+    readonly freeAgentOfferId: string | null;
+  }): void {
+    const decision = this.#seasonSnapshot?.pendingDecision ?? null;
+    if (
+      preserved.approach !== null &&
+      decision !== null &&
+      decision.options.includes(preserved.approach)
+    ) {
+      this.#selectedApproach = preserved.approach;
+    }
+    const offer = this.#seasonSnapshot?.pendingDevelopment ?? null;
+    if (offer !== null && preserved.developmentSkipped) {
+      this.#selectedDevelopment = null;
+      this.#developmentSkipped = true;
+    } else if (
+      offer !== null &&
+      preserved.development !== null &&
+      offer.options.some((option) => option.rating === preserved.development)
+    ) {
+      this.#selectedDevelopment = preserved.development;
+      this.#developmentSkipped = false;
+    }
+    const offers = this.#careerSnapshot?.pendingFreeAgency?.offers ?? [];
+    if (
+      preserved.freeAgentOfferId !== null &&
+      offers.some((offer) => offer.offerId === preserved.freeAgentOfferId)
+    ) {
+      this.#freeAgentOfferId = preserved.freeAgentOfferId;
+    }
+  }
+
+  /**
+   * Saves the Player panel's style dials as absolute tendencies on the live
+   * controlled athlete. Ratings, caps, role, and overall never move, and the
+   * draft facts are history. The application reports back `committed`,
+   * `replayed`, `unchanged`, `ineligible`, or `stale`; each outcome is shown
+   * in the panel instead of a generic failure.
+   */
+  savePlaystyle(): Promise<void> {
+    if (this.#busy || this.#playstyleBusy || this.#isDisposed()) return Promise.resolve();
+    const snapshot = this.#playstyle;
+    const universe = this.#snapshot?.universe ?? null;
+    if (snapshot === null || universe === null || snapshot.tendencies === null) {
+      return Promise.resolve();
+    }
+    const tendencies: Partial<Record<HoopLegacyPlaystyleTendencyKey, number>> = {};
+    for (const control of snapshot.controls) {
+      const value = this.#playstyleDraft[control.key] ?? control.value;
+      if (value !== null) tendencies[control.key] = value;
+    }
+    if (Object.keys(tendencies).length === 0) return Promise.resolve();
+    const expectedRevision = universe.revision;
+    const attempt = this.#playstyleAttemptOf(expectedRevision);
+    const preserved = {
+      approach: this.#selectedApproach,
+      development: this.#selectedDevelopment,
+      developmentSkipped: this.#developmentSkipped,
+      freeAgentOfferId: this.#freeAgentOfferId,
+    };
+    this.#playstyleBusy = true;
+    this.#playstyleError = null;
+    this.#playstyleResult = null;
+    this.#retryKind = 'playstyle';
+    return (async () => {
+      try {
+        const outcome = await updateHoopLegacyPlaystyle(
+          {
+            universeId: universe.universeId,
+            expectedRevision,
+            commandId: attempt.commandId,
+            tendencies,
+            committedAtIso: attempt.committedAtIso,
+          },
+          { repository: this.#requireRepository() },
+        );
+        if (this.#isDisposed()) return;
+        if (outcome.kind === 'stale') {
+          await this.#reloadSaved();
+          if (this.#isDisposed()) return;
+          this.#restoreActiveStops(preserved);
+          this.#retryKind = 'load';
+          this.#playstyleError = {
+            message:
+              'This save changed while the play style was open. The latest style is loaded; set it again and save.',
+            recoverable: true,
+          };
+          return;
+        }
+        await this.#refreshJourney();
+        if (this.#isDisposed()) return;
+        this.#restoreActiveStops(preserved);
+        if (outcome.kind === 'ineligible') {
+          this.#playstyleError = { message: outcome.reason, recoverable: false };
+          this.#retryKind = 'load';
+          return;
+        }
+        if (outcome.kind === 'unchanged') {
+          this.#playstyleResult =
+            'No change saved — your play style already matches these values. Ratings, caps, and OVR are unchanged.';
+          this.#retryKind = 'load';
+          return;
+        }
+        const changes = Object.entries(outcome.receipt.tendenciesAfter)
+          .map(([key, after]) => {
+            const before = outcome.receipt.tendenciesBefore[key as HoopLegacyPlaystyleTendencyKey];
+            const label = outcome.controls.find((control) => control.key === key)?.label ?? key;
+            return `${label} ${String(before)} → ${String(after)}`;
+          })
+          .join('; ');
+        this.#playstyleResult = `Play style saved${changes.length > 0 ? ` · ${changes}` : ''}. Ratings, caps, and ${String(outcome.receipt.overall)} OVR unchanged; the new style applies from your next game.`;
+        this.#retryKind = 'load';
+      } catch (error) {
+        if (!this.#isDisposed()) {
+          this.#playstyleError = {
+            message: errorMessageOf(error),
+            recoverable: !(error instanceof SaveLoadError),
+          };
+        }
+      } finally {
+        if (!this.#isDisposed()) this.#playstyleBusy = false;
+      }
+    })();
+  }
+
   selectHistorySeason(seasonKey: string | null): Promise<void> {
     if (this.#historyBusy) return Promise.resolve();
     if (seasonKey === this.#selectedHistorySeasonKey && this.#seasonHistory !== null) {
@@ -2572,7 +2836,13 @@ export class HoopLegacyController {
   }
 
   retry(): Promise<void> {
-    if (this.#busy || this.#freeAgencyBusy || this.#capBreakersBusy || this.#unsignedRecoveryBusy) {
+    if (
+      this.#busy ||
+      this.#freeAgencyBusy ||
+      this.#capBreakersBusy ||
+      this.#unsignedRecoveryBusy ||
+      this.#playstyleBusy
+    ) {
       return Promise.resolve();
     }
     if (this.#retryKind === 'create') return this.continueFromSetup();
@@ -2602,6 +2872,7 @@ export class HoopLegacyController {
       if (this.#pendingCapBreakerAction === 'claim') return this.claimCapBreaker();
       if (this.#pendingCapBreakerAction === 'spend') return this.spendCapBreaker();
     }
+    if (this.#retryKind === 'playstyle') return this.savePlaystyle();
     return this.load();
   }
 
@@ -3022,6 +3293,7 @@ export class HoopLegacyController {
         plans: null,
         positionAssignment: null,
         unsignedRecovery: null,
+        playstyle: null,
       };
     }
     const careerSnapshot = await this.#openCareer();
@@ -3035,6 +3307,7 @@ export class HoopLegacyController {
         plans: null,
         positionAssignment: null,
         unsignedRecovery: null,
+        playstyle: null,
       };
     }
     const season = await openHoopLegacySeason(
@@ -3051,6 +3324,7 @@ export class HoopLegacyController {
         plans: null,
         positionAssignment: null,
         unsignedRecovery: null,
+        playstyle: null,
       };
     }
     const [
@@ -3061,6 +3335,7 @@ export class HoopLegacyController {
       capBreakers,
       positionAssignment,
       unsignedRecovery,
+      playstyle,
     ] = await Promise.all([
       season === null || season.summaryId === null
         ? Promise.resolve(null)
@@ -3083,6 +3358,18 @@ export class HoopLegacyController {
         { universeId: this.#universeId },
         this.#seasonDependencies(),
       ).catch(() => null),
+      careerSnapshot.career.status === 'free-agent'
+        ? openHoopLegacyUnsignedRecovery(
+            { universeId: this.#universeId },
+            { repository: this.#requireRepository() },
+          ).catch(() => null)
+        : Promise.resolve(null),
+      // The live style reads the roster the journey already opened; a failed
+      // read leaves ratings and decisions exactly as shipped, panel hidden.
+      openHoopLegacyPlaystyle(
+        { universeId: this.#universeId },
+        { repository: this.#requireRepository() },
+      ).catch(() => null),
     ]);
     // The line carries the season of its own atomic facts transaction. Publish
     // it only when that season is the one this refresh displays, so a rollover
@@ -3104,6 +3391,8 @@ export class HoopLegacyController {
       opportunity,
       capBreakers,
       positionAssignment,
+      unsignedRecovery,
+      playstyle,
     };
   }
 
@@ -3117,6 +3406,8 @@ export class HoopLegacyController {
     readonly opportunity?: HoopLegacyRookieOpportunitySnapshot | null;
     readonly capBreakers?: HoopLegacyCapBreakerSnapshot | null;
     readonly positionAssignment?: HoopLegacyPositionAssignmentSnapshot | null;
+    readonly unsignedRecovery?: HoopLegacyUnsignedRecoverySnapshot | null;
+    readonly playstyle?: HoopLegacyPlaystyleSnapshot | null;
   }): void {
     const universe = journey.snapshot?.universe ?? null;
     if (universe !== null && journey.careerSnapshot?.career == null) {
@@ -3133,11 +3424,18 @@ export class HoopLegacyController {
     this.#positionError = null;
     this.#pendingPositionResponse = null;
     this.#capBreakers = journey.capBreakers ?? null;
+    this.#unsignedRecovery = journey.unsignedRecovery ?? null;
+    this.#resetUnsignedRecoveryChoices();
     this.#selectedCapGrantId = null;
     this.#selectedCapRating = null;
     this.#capBreakersResult = null;
     this.#capBreakersError = null;
     this.#pendingCapBreakerAction = null;
+    this.#playstyle = journey.playstyle ?? null;
+    this.#playstyleDraft =
+      journey.playstyle == null ? {} : this.#playstyleDraftOf(journey.playstyle);
+    this.#playstyleResult = null;
+    this.#playstyleError = null;
     this.#camp = null;
     this.#campDismissed = false;
     if (
@@ -3299,6 +3597,11 @@ export class HoopLegacyController {
     this.#pendingFreeAgentOffer = null;
     this.#pendingFreeAgentSignedAtIso = null;
     this.#freeAgentCommand = null;
+  }
+
+  #resetUnsignedRecoveryChoices(): void {
+    this.#unsignedRecoveryError = null;
+    this.#pendingRecoveryAttempt = null;
   }
 
   #clearCareerHistory(): void {

@@ -10,7 +10,6 @@ import {
   idSchema,
   parseModernRoster,
   seedSchema,
-  seasonKeySchema,
   type HoopLegacyCareer,
   type HoopLegacyGameFacts,
   type HoopLegacyUniverse,
@@ -20,7 +19,7 @@ import {
   openHoopLegacySeasonStatLine,
   startHoopLegacyCareer,
 } from '@hoop-rush/application/hoop-legacy';
-import { hoopLegacyStandardPresetBuild } from '@hoop-rush/engine';
+import { hoopLegacyStandardPresetBuild, nextHoopLegacySeasonKey } from '@hoop-rush/engine';
 import { HoopRushDatabase, createHoopLegacyUniverseRepository } from '@hoop-rush/persistence';
 import Dexie from 'dexie';
 import {
@@ -30,7 +29,6 @@ import {
 } from '../../../../../../packages/persistence/src/testing/repo-test-support.ts';
 
 const UNIVERSE_ID = idSchema.parse('legacy-stat-line-stints');
-const NEXT_SEASON = seasonKeySchema.parse('2026-27');
 const SEED = seedSchema.parse('0123456789abcdef'.repeat(2));
 const CREATED_AT = '2026-11-28T12:00:00.000Z';
 
@@ -194,6 +192,7 @@ test('folds an earlier game for one team into the line after the athlete moves t
       points: 22,
     });
     expect(earlierBox.homeFranchiseId).toBe(earlierHome.homeFranchiseId);
+    expect(earlierBox.homeFranchiseId).not.toBe(signed);
     expect(laterBox.homeFranchiseId).toBe(signed);
 
     // Save the two boxes with the career still placed on the current team, which
@@ -341,12 +340,13 @@ test('folds an earlier game for one team into the line after the athlete moves t
 
     // The next season starts at zero even though both earlier seasons' boxes
     // stay in the save.
+    const nextSeasonKey = nextHoopLegacySeasonKey(movedUniverse.seasonKey);
     await reopenedDb.hoopLegacyUniverses.put({
       saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION,
       universeId: UNIVERSE_ID,
       universe: {
         ...movedUniverse,
-        seasonKey: NEXT_SEASON,
+        seasonKey: nextSeasonKey,
         seasonNumber: 2,
         revision: 0,
         nextFixtureIndex: 0,
@@ -361,7 +361,7 @@ test('folds an earlier game for one team into the line after the athlete moves t
         simulatePlayoffFixture: () => Promise.reject(new Error('not used')),
       },
     );
-    expect(nextSeason?.seasonKey).toBe(NEXT_SEASON);
+    expect(nextSeason?.seasonKey).toBe(nextSeasonKey);
     expect(nextSeason?.regularSeason.gamesPlayed).toBe(0);
     expect(nextSeason?.playoffs.gamesPlayed).toBe(0);
     reopenedDb.close();
@@ -429,6 +429,7 @@ test('reads the new season when a rollover lands between the opener and its fact
     // Another tab completes the offseason after the opener's first read, the
     // same window the reported failure leaves: the opener holds the former
     // season while the fact read sees the new one.
+    const nextSeasonKey = nextHoopLegacySeasonKey(universe.seasonKey);
     let rolledOver = false;
     const racing = Object.create(repository) as typeof repository;
     racing.open = async (universeId: string) => {
@@ -440,7 +441,7 @@ test('reads the new season when a rollover lands between the opener and its fact
           universeId: UNIVERSE_ID,
           universe: {
             ...snapshot,
-            seasonKey: NEXT_SEASON,
+            seasonKey: nextSeasonKey,
             seasonNumber: 2,
             revision: 0,
             nextFixtureIndex: 0,
@@ -463,7 +464,7 @@ test('reads the new season when a rollover lands between the opener and its fact
     // The former season's box is still saved, but the line reports the season
     // the facts were read against rather than faulting or showing old totals.
     expect(await db.hoopLegacyGameFacts.count()).toBe(1);
-    expect(statLine?.seasonKey).toBe(NEXT_SEASON);
+    expect(statLine?.seasonKey).toBe(nextSeasonKey);
     expect(statLine?.regularSeason.gamesPlayed).toBe(0);
     expect(statLine?.regularSeason.points).toBe(0);
     expect(statLine?.playoffs.gamesPlayed).toBe(0);

@@ -4,13 +4,17 @@ import {
   HOOP_LEGACY_RISE_BACKGROUND_RULES,
   HOOP_LEGACY_RISE_PROFILE_RULES,
   createHoopLegacyProspect,
+  deriveHoopLegacyTendencies,
   getHoopLegacyOriginStory,
+  hoopLegacyInterviewOptionFor,
+  hoopLegacyInterviewOptionsFor,
   hoopLegacyRiseBackgroundProfile,
   hoopLegacyRisePathCatalog,
   hoopLegacyShowcaseDefaultFor,
   hoopLegacyShowcaseOptionsFor,
   hoopLegacyStandardPresetBuild,
   previewHoopLegacyBuild,
+  resolveHoopLegacyPrimaryPosition,
   scoutHoopLegacyProspect,
   type HoopLegacyAgentPriority,
   type HoopLegacyBuildInput,
@@ -26,10 +30,12 @@ import {
   type HoopLegacyWorkoutFocus,
 } from '@hoop-rush/engine';
 import {
+  HOOP_LEGACY_PLAYSTYLE_TENDENCY_KEYS,
   POSITIONS,
   REQUIRED_RATING_KEYS,
   seasonKeySchema,
   type HoopLegacyArchetype,
+  type HoopLegacyPlaystyleTendencyKey,
   type HoopLegacyCareerSetupSelection,
   type HoopLegacyPreDraftChoices,
   type HoopLegacyRiseProfileFactFacts,
@@ -42,6 +48,7 @@ import {
   type SimulationRatings,
 } from '@hoop-rush/data-contracts';
 import {
+  HOOP_LEGACY_PLAYSTYLE_CONTROLS,
   previewHoopLegacyCareerBuild,
   reportHoopLegacyDraftClass,
   type HoopLegacyDraftClassReport,
@@ -89,9 +96,21 @@ export interface HoopLegacyBuilderDraft {
   readonly lastName: string;
   readonly age: number;
   readonly position: Position;
+  /**
+   * One optional playable position after the primary, for a Rise build only.
+   * Null or undefined keeps the shipped single-position build; a value equal
+   * to `position` is dropped when the build input is formed.
+   */
+  readonly secondaryPosition?: Position | null;
   readonly heightInches: number;
   readonly weightLbs: number;
   readonly ratings: SimulationRatings;
+  /**
+   * Explicit play-style overrides for a Rise build only. Absent or empty keeps
+   * the tendencies derived from the ratings and positions; Lab and Origin
+   * Stories drafts never carry overrides, so their shipped inputs are unchanged.
+   */
+  readonly tendencies?: Partial<Record<HoopLegacyPlaystyleTendencyKey, number>>;
   /** Face chosen in the builder; null keeps the identity's derived assignment. */
   readonly portraitId: PortraitId | null;
   /** V1.5 Rise path facts; null for The Lab and Origin Stories. */
@@ -167,15 +186,6 @@ const WORKOUT_FOCUS_OPTIONS: readonly HoopLegacyAssessmentChoiceView<HoopLegacyW
     note: 'Rim protection, boards, and strength',
   },
   { id: 'athleticism', label: 'Athleticism', note: 'Speed, strength, and vertical' },
-];
-
-const INTERVIEW_ROLE_OPTIONS: readonly HoopLegacyAssessmentChoiceView<HoopLegacyInterviewRole>[] = [
-  { id: 'primary-creator', label: 'Primary creator', note: 'Run the offense and create shots' },
-  { id: 'scoring-wing', label: 'Scoring wing', note: 'Create and finish on the wing' },
-  { id: 'three-and-d', label: 'Three-and-D', note: 'Spot-up shooting and wing defense' },
-  { id: 'defensive-anchor', label: 'Defensive anchor', note: 'Protect the rim and the glass' },
-  { id: 'stretch-big', label: 'Stretch big', note: 'Shoot and rebound from the frontcourt' },
-  { id: 'connector', label: 'Connector', note: 'Glue and second-side reads' },
 ];
 
 const ARCHETYPE_LABELS: Readonly<Record<HoopLegacyArchetype, string>> = {
@@ -345,6 +355,9 @@ function draftFromBuild(
     lastName: name.lastName,
     age: build.age,
     position: build.positions[0] ?? 'SG',
+    // Every entry path starts from the shipped single-position builder, even
+    // when the engine preset behind it lists two playable positions.
+    secondaryPosition: null,
     heightInches: build.heightInches,
     weightLbs: build.weightLbs,
     ratings: { ...build.ratings },
@@ -410,10 +423,32 @@ export function hoopLegacyBuilderInput(draft: HoopLegacyBuilderDraft): HoopLegac
   return {
     displayName: `${draft.firstName} ${draft.lastName}`.trim(),
     age: draft.age,
-    positions: [draft.position],
+    // A Rise prospect may also cover one secondary spot. It rides after the
+    // primary the caps, frame, and age were priced from; Lab and Origin
+    // Stories builds keep their existing single-position input.
+    positions:
+      draft.rise !== null &&
+      draft.secondaryPosition != null &&
+      draft.secondaryPosition !== draft.position
+        ? [draft.position, draft.secondaryPosition]
+        : [draft.position],
     heightInches: draft.heightInches,
     weightLbs: draft.weightLbs,
     ratings: draft.ratings,
+    // Style rides only on a Rise build, and only the dials the player moved.
+    // Untouched dials keep the engine-derived values in the preview, scouting,
+    // and drafted prospect; Lab and Origin Stories keep their shipped input.
+    ...(draft.rise === null ||
+    draft.tendencies === undefined ||
+    HOOP_LEGACY_PLAYSTYLE_TENDENCY_KEYS.every((key) => draft.tendencies?.[key] === undefined)
+      ? {}
+      : {
+          tendencies: Object.fromEntries(
+            HOOP_LEGACY_PLAYSTYLE_TENDENCY_KEYS.filter(
+              (key) => draft.tendencies?.[key] !== undefined,
+            ).map((key) => [key, draft.tendencies?.[key] as number]),
+          ),
+        }),
     ...(draft.rise === null
       ? {}
       : {
@@ -441,8 +476,17 @@ export function hoopLegacyBuilderInput(draft: HoopLegacyBuilderDraft): HoopLegac
 
 export function hoopLegacyIsStandardDraft(draft: HoopLegacyBuilderDraft): boolean {
   if (draft.rise !== null) {
+    if (draft.secondaryPosition != null && draft.secondaryPosition !== draft.position) {
+      return false;
+    }
     if (draft.rise.standoutTool !== null) return false;
     if (draft.rise.capBreakers.some((key) => key !== null)) return false;
+    if (
+      draft.tendencies !== undefined &&
+      HOOP_LEGACY_PLAYSTYLE_TENDENCY_KEYS.some((key) => draft.tendencies?.[key] !== undefined)
+    ) {
+      return false;
+    }
     const preview = previewHoopLegacyBuild(hoopLegacyBuilderInput(draft), { mode: 'rise' });
     return (
       preview.rise !== null &&
@@ -559,12 +603,24 @@ export function hoopLegacyRiseRebase(
   patch: Partial<
     Pick<
       HoopLegacyBuilderDraft,
-      'age' | 'position' | 'heightInches' | 'weightLbs' | 'rise' | 'story'
+      'age' | 'position' | 'secondaryPosition' | 'heightInches' | 'weightLbs' | 'rise' | 'story'
     >
   >,
   rules: HoopLegacyBuildRules = { mode: 'rise' },
 ): { readonly draft: HoopLegacyBuilderDraft; readonly notice: string | null } {
-  const next: HoopLegacyBuilderDraft = { ...draft, ...patch };
+  // A primary move onto the chosen secondary clears it rather than leaving a
+  // duplicate build; every other edit on the draft rides through untouched.
+  const resolvedPosition = patch.position ?? draft.position;
+  const resolvedSecondary =
+    patch.secondaryPosition !== undefined ? patch.secondaryPosition : draft.secondaryPosition;
+  const next: HoopLegacyBuilderDraft = {
+    ...draft,
+    ...patch,
+    secondaryPosition:
+      resolvedSecondary != null && resolvedSecondary === resolvedPosition
+        ? null
+        : resolvedSecondary,
+  };
   if (next.rise === null) {
     // A story's ceilings come from its authored data, so a body or breaker
     // change only moves the effective ratings. Clamp a bought point the story
@@ -1067,8 +1123,10 @@ export interface HoopLegacyBuilderPresentationInput {
     | 'onStageChange'
     | 'onIdentityChange'
     | 'onPositionChange'
+    | 'onSecondaryPositionChange'
     | 'onMeasurementChange'
     | 'onRatingChange'
+    | 'onPlaystyleChange'
     | 'onPortraitSelect'
     | 'onBackgroundChange'
     | 'onStandoutToolChange'
@@ -1162,6 +1220,44 @@ function showcaseOptionsOf(
   }));
 }
 
+/**
+ * Position-aware interview shortlist from the engine catalog, ordered by the
+ * prospect's real ratings at their chosen primary. A role the prospect already
+ * picked (including the legacy default) stays visible even when it falls
+ * outside the shortlist, so replaying a saved assessment never drops it.
+ */
+function interviewOptionsOf(
+  positions: readonly Position[],
+  ratings: SimulationRatings,
+  selected: HoopLegacyInterviewRole,
+): {
+  readonly options: readonly HoopLegacyAssessmentChoiceView<HoopLegacyInterviewRole>[];
+  readonly prompt: string;
+} {
+  const primary = positions[0] ?? 'SF';
+  const catalog = hoopLegacyInterviewOptionsFor(positions, ratings);
+  const selectedOption = hoopLegacyInterviewOptionFor(selected, positions, ratings);
+  const listed = catalog.some((option) => option.id === selected)
+    ? catalog
+    : [
+        ...catalog,
+        {
+          ...selectedOption,
+          note: `Kept from your earlier choice. ${selectedOption.note}`,
+        },
+      ];
+  return {
+    options: listed.map((option) => ({
+      id: option.id,
+      label: option.label,
+      note: `${option.note} Rated on ${option.ratings
+        .map((field) => `${ratingLabel(field)} ${String(ratings[field])}`)
+        .join(' · ')}.`,
+    })),
+    prompt: `As a ${POSITION_LABELS[primary]} (${positions.join('/')}), clubs ask: ${selectedOption.prompt} Your answer re-reads each team's need and fit for this role — estimate only, no guaranteed pick or minutes.`,
+  };
+}
+
 function assessmentViewOf(input: {
   readonly report: HoopLegacyDraftClassReport;
   readonly choices: HoopLegacyPreDraftChoices;
@@ -1170,14 +1266,24 @@ function assessmentViewOf(input: {
 }): HoopLegacyAssessmentView {
   const { report, choices, prospect, teamLabelOf } = input;
   const preDraft = report.preDraftReport;
-  const showcaseOptions = showcaseOptionsOf(prospect.player.positions);
+  // The showcase catalog is primary-first, matching the engine's stored
+  // choice; the saved playable set itself stays in canonical order.
+  const showcasePrimary = resolveHoopLegacyPrimaryPosition(
+    prospect.player.positions,
+    prospect.primaryPosition,
+  );
+  const showcasePositions =
+    showcasePrimary === undefined
+      ? prospect.player.positions
+      : [showcasePrimary, ...prospect.player.positions.filter((p) => p !== showcasePrimary)];
+  const showcaseOptions = showcaseOptionsOf(showcasePositions);
   const priorityFact = preDraft.agentPriority ?? null;
   const showcaseResult = preDraft.showcase ?? null;
   const selectedShowcase =
     choices.showcase?.skipped === true ? null : (choices.showcase?.choiceId ?? null);
   const priorityId = choices.priority ?? priorityFact?.id ?? 'early-minutes';
   const defaultShowcase = hoopLegacyShowcaseDefaultFor(
-    prospect.player.positions,
+    showcasePositions,
     prospect.player.ratings,
     priorityId,
   );
@@ -1225,16 +1331,11 @@ function assessmentViewOf(input: {
       valueLabel: String(entry.value),
     })),
   };
-  const interview: HoopLegacyAssessmentReadView = {
-    label: 'Role fit',
-    valueLabel: `${String(preDraft.interview.roleFit)} / 100`,
-    note: `${choiceLabel(INTERVIEW_ROLE_OPTIONS, choices.interviewRole)} interview`,
-    metrics: preDraft.interview.evidence.map((entry) => ({
-      id: entry.field,
-      label: ratingLabel(entry.field),
-      valueLabel: String(entry.value),
-    })),
-  };
+  const interviewCatalog = interviewOptionsOf(
+    showcasePositions,
+    prospect.player.ratings,
+    choices.interviewRole,
+  );
   const adjustment = preDraft.scoutingAdjustment;
   const fits = [...preDraft.teamReads]
     .sort((left, right) => {
@@ -1262,6 +1363,21 @@ function assessmentViewOf(input: {
         reason: read.reason ?? null,
       };
     });
+  const topFit = fits[0];
+  const interview: HoopLegacyAssessmentReadView = {
+    label: 'Role fit',
+    valueLabel: `${String(preDraft.interview.roleFit)} / 100`,
+    note: `${choiceLabel(interviewCatalog.options, choices.interviewRole)} interview${
+      topFit === undefined
+        ? ''
+        : ` · strongest read ${topFit.teamLabel}: need ${String(topFit.roleNeed)}, fit ${String(topFit.roleFit)}`
+    }. Estimate only.`,
+    metrics: preDraft.interview.evidence.map((entry) => ({
+      id: entry.field,
+      label: ratingLabel(entry.field),
+      valueLabel: String(entry.value),
+    })),
+  };
   const closeLookCount = fits.filter((fit) => fit.closeLook).length;
   const priorityNote =
     priorityFact === null
@@ -1279,7 +1395,8 @@ function assessmentViewOf(input: {
     },
     interviewRole: {
       selected: choices.interviewRole,
-      options: INTERVIEW_ROLE_OPTIONS,
+      options: interviewCatalog.options,
+      prompt: interviewCatalog.prompt,
     },
     workout,
     interview,
@@ -1303,7 +1420,19 @@ function assessmentViewOf(input: {
 function unavailableAssessmentView(
   message: string,
   choices: HoopLegacyPreDraftChoices,
+  interviewContext?: {
+    readonly positions: readonly Position[];
+    readonly ratings: SimulationRatings;
+  },
 ): HoopLegacyAssessmentView {
+  const interviewCatalog =
+    interviewContext === undefined
+      ? null
+      : interviewOptionsOf(
+          interviewContext.positions,
+          interviewContext.ratings,
+          choices.interviewRole,
+        );
   return {
     status: 'unavailable',
     statusLabel: 'Unavailable',
@@ -1316,13 +1445,50 @@ function unavailableAssessmentView(
     },
     interviewRole: {
       selected: choices.interviewRole,
-      options: INTERVIEW_ROLE_OPTIONS,
+      options: interviewCatalog?.options ?? [],
+      prompt: interviewCatalog?.prompt ?? null,
     },
     workout: null,
     interview: null,
     scouting: null,
     teamFits: [],
     updatedLabel: null,
+  };
+}
+
+/**
+ * The Rise style dials for the current draft. Derived values come from the
+ * engine's own derivation over the preview's effective ratings, so an untouched
+ * dial reads exactly what the prospect would carry with no override, and a
+ * moved dial names the derived value it can return to.
+ */
+export function hoopLegacyBuilderPlaystyleViewOf(input: {
+  readonly draft: HoopLegacyBuilderDraft;
+  readonly preview: HoopLegacyBuildPreview | HoopLegacyUnrestrictedBuildPreview;
+}): HoopLegacyBuilderViewProps['playstyle'] {
+  const { draft, preview } = input;
+  if (draft.rise === null) return null;
+  const derived = deriveHoopLegacyTendencies(preview.effectiveRatings, preview.positions);
+  const overrides = draft.tendencies ?? {};
+  return {
+    note: 'How often you choose each action, separate from how well your ratings let you do it. Style is free: it spends no budget and never changes a rating, a cap, or your overall. Scouts and the simulator read these choices, and you can change them any time in your career.',
+    controls: HOOP_LEGACY_PLAYSTYLE_CONTROLS.map((control) => {
+      const override = overrides[control.key];
+      const derivedValue = derived[control.key];
+      const value = preview.tendencies[control.key];
+      return {
+        key: control.key,
+        label: control.label,
+        summary: control.summary,
+        value,
+        statusLabel:
+          override === undefined
+            ? `Derived from your build · ${String(derivedValue)}`
+            : `Custom · derived is ${String(derivedValue)}`,
+        canClear: override !== undefined,
+        clearLabel: `Use derived ${String(derivedValue)}`,
+      };
+    }),
   };
 }
 
@@ -1366,10 +1532,18 @@ export function hoopLegacyBuilderViewOf(
   let assessment: HoopLegacyAssessmentView | null = null;
   let preDraftFacts: ScoutViewReport['preDraft'] = null;
   if (input.stage === 'future') {
+    const interviewContext = {
+      positions:
+        draft.secondaryPosition != null && draft.secondaryPosition !== draft.position
+          ? [draft.position, draft.secondaryPosition]
+          : [draft.position],
+      ratings: preview.effectiveRatings,
+    };
     if (!validation.valid) {
       assessment = unavailableAssessmentView(
         'Finish the blocking build issues and the combine report appears here.',
         input.preDraftChoices,
+        interviewContext,
       );
     } else if (
       input.universe === null ||
@@ -1378,6 +1552,7 @@ export function hoopLegacyBuilderViewOf(
       assessment = unavailableAssessmentView(
         `This ${setupRules.mode} entry needs a ${setupRules.universeClassification} universe.`,
         input.preDraftChoices,
+        interviewContext,
       );
     } else {
       try {
@@ -1406,6 +1581,7 @@ export function hoopLegacyBuilderViewOf(
             ? error.message
             : 'The workout and interview results could not be read.',
           input.preDraftChoices,
+          interviewContext,
         );
       }
     }
@@ -1487,7 +1663,12 @@ export function hoopLegacyBuilderViewOf(
       lastName: draft.lastName,
       displayName,
       age: draft.age,
-      positionLabel: POSITION_LABELS[draft.position],
+      positionLabel:
+        draft.rise !== null &&
+        draft.secondaryPosition != null &&
+        draft.secondaryPosition !== draft.position
+          ? `${POSITION_LABELS[draft.position]} / ${POSITION_LABELS[draft.secondaryPosition]}`
+          : POSITION_LABELS[draft.position],
       overall: controlled?.overall ?? preview.overall,
       archetypeLabel: ARCHETYPE_LABELS[archetype],
       badgeLabel,
@@ -1506,6 +1687,28 @@ export function hoopLegacyBuilderViewOf(
           note: fits ? null : `Typical ${String(range[0])}–${String(range[1])} in`,
         };
       }),
+      // The Rise-only secondary, priced from the primary above. The primary
+      // is excluded so one position can never be entered twice.
+      ...(draft.rise === null
+        ? {}
+        : {
+            selectedSecondaryPositionId:
+              draft.secondaryPosition != null && draft.secondaryPosition !== draft.position
+                ? draft.secondaryPosition
+                : null,
+            secondaryPositions: POSITIONS.filter((position) => position !== draft.position).map(
+              (position) => {
+                const range = HOOP_LEGACY_CREATION_RULES.heightInchesByPosition[position];
+                const fits = draft.heightInches >= range[0] && draft.heightInches <= range[1];
+                return {
+                  id: position,
+                  label: POSITION_LABELS[position],
+                  available: true,
+                  note: fits ? null : `Typical ${String(range[0])}–${String(range[1])} in`,
+                };
+              },
+            ),
+          }),
       measurements: [
         {
           id: 'heightInches',
@@ -1569,6 +1772,7 @@ export function hoopLegacyBuilderViewOf(
           : `Your ${preview.rise.backgroundLabel} profile is free at the values below. Each point above it costs budget, and every rating stops at its own cap for this background, position, and frame.`,
     },
     ratingGroups,
+    playstyle: hoopLegacyBuilderPlaystyleViewOf({ draft, preview }),
     scouting: hoopLegacyScoutingViewOf(
       report,
       reasons.join(', ') || null,

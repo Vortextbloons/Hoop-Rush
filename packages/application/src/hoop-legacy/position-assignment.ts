@@ -200,6 +200,11 @@ async function buildOffer(input: {
   );
   const plan = hoopLegacyPositionAssignmentPlan({
     controlledPlayerId: input.career.controlledPlayerId,
+    // The saved explicit primary; the engine validates it against the playable
+    // set and keeps its legacy fallback for careers saved before it existed.
+    ...(input.career.primaryPosition === undefined
+      ? {}
+      : { preferredPosition: input.career.primaryPosition }),
     role: input.career.role,
     roster,
     availability,

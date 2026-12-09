@@ -363,6 +363,15 @@ export interface HoopLegacyProspect {
   readonly archetype: Archetype;
   readonly seed: Seed;
   /**
+   * Explicit builder-chosen primary position: the first position of the build
+   * input, validated as a member of the canonical playable set above. The
+   * playable set keeps canonical order, so without this fact a primary SG
+   * with a PG secondary is indistinguishable from a PG primary after a save.
+   * Absent only on prospects read from saves written before the fact existed;
+   * readers then use the legacy fallback in `resolveHoopLegacyPrimaryPosition`.
+   */
+  readonly primaryPosition?: Position;
+  /**
    * Per-attribute development caps from a V1.5 Rise build. Absent for legacy
    * builds and generated prospects, where the overall ceiling still governs.
    */
@@ -664,6 +673,24 @@ function effectiveRatingsOf(
 /** Plays one or two positions, deduplicated and sorted for the canonical shape. */
 export function normalizeHoopLegacyPositions(positions: readonly Position[]): Position[] {
   return [...new Set(positions)].sort();
+}
+
+/**
+ * The athlete's primary position for preference and advice reads. An explicit
+ * saved primary wins when it is a member of the playable set. Saves written
+ * before the primary was recorded have no reliably saved primary (the
+ * canonical sort already discarded the builder's order), so they keep the
+ * legacy fallback: the first canonical playable position, exactly the shipped
+ * behavior. A one-position athlete resolves to that position either way.
+ */
+export function resolveHoopLegacyPrimaryPosition(
+  positions: readonly Position[],
+  primaryPosition?: Position,
+): Position | undefined {
+  if (primaryPosition !== undefined && positions.includes(primaryPosition)) {
+    return primaryPosition;
+  }
+  return positions[0];
 }
 
 /** Position-weighted overall estimate; basketball rules still live in ratings. */
@@ -1516,6 +1543,12 @@ function assembleProspect(input: {
     ),
     archetype: classifyArchetype(player),
     seed: input.seed,
+    // The build's first position is its explicit primary; the asserted preview
+    // above guarantees it is a known, deduplicated playable position.
+    ...(input.build.positions[0] === undefined ||
+    !player.positions.includes(input.build.positions[0])
+      ? {}
+      : { primaryPosition: input.build.positions[0] }),
     portraitId: input.portraitId ?? portraitIdForPlayer(player.playerId),
     ...(input.preview.rise === null
       ? {}
@@ -1905,6 +1938,8 @@ export function generateHoopLegacyProspect(input: {
     truePotentialOverall: truePotentialOverall(overall, build.age, effectiveRatings, rng),
     archetype: classifyArchetype(player),
     seed: input.seed,
+    // A generated prospect has one playable position, which is its primary.
+    ...(player.positions[0] === undefined ? {} : { primaryPosition: player.positions[0] }),
     portraitId: portraitIdForPlayer(playerId),
   };
 }

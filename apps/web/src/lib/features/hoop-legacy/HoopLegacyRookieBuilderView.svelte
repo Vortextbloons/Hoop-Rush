@@ -10,6 +10,7 @@
   import PortraitFace from '#lib/components/PortraitFace.svelte';
   import PortraitPicker from '#lib/components/basketball/PortraitPicker.svelte';
   import HoopLegacyCourtLines from './HoopLegacyCourtLines.svelte';
+  import HoopLegacyPlaystyleControls from './HoopLegacyPlaystyleControls.svelte';
   import HoopLegacyRatingControl from './HoopLegacyRatingControl.svelte';
   import HoopLegacyScoutingPanel from './HoopLegacyScoutingPanel.svelte';
   import {
@@ -42,6 +43,7 @@
     path = null,
     story = null,
     assessment = null,
+    playstyle = null,
     entry = null,
     notice = null,
     tradeoff = null,
@@ -54,8 +56,10 @@
     onStageChange,
     onIdentityChange,
     onPositionChange,
+    onSecondaryPositionChange,
     onMeasurementChange,
     onRatingChange,
+    onPlaystyleChange,
     onPortraitSelect,
     onBackgroundChange,
     onStandoutToolChange,
@@ -462,6 +466,31 @@
               </div>
             </fieldset>
 
+            {#if body.secondaryPositions && body.secondaryPositions.length > 0}
+              <fieldset class="hl-fieldset">
+                <legend class="hl-fieldset-title">Secondary position (optional)</legend>
+                <p class="hl-stage-note">
+                  One more spot you can cover. It does not change your primary position, frame, or
+                  caps, and a coach will only ask for it when the rotation has a real need there.
+                </p>
+                <label class="hl-standout-label" for="hl-secondary-position">
+                  Secondary position
+                </label>
+                <select
+                  id="hl-secondary-position"
+                  class="hl-select"
+                  disabled={busy || onSecondaryPositionChange === undefined}
+                  value={body.selectedSecondaryPositionId ?? ''}
+                  onchange={(event) => onSecondaryPositionChange?.(event.currentTarget.value)}
+                >
+                  <option value="">Primary only</option>
+                  {#each body.secondaryPositions as position (position.id)}
+                    <option value={position.id}>{position.id} · {position.label}</option>
+                  {/each}
+                </select>
+              </fieldset>
+            {/if}
+
             <div class="hl-measure-grid">
               {#each body.measurements as measurement (measurement.id)}
                 <div class="hl-measure">
@@ -755,6 +784,24 @@
               {/each}
             </div>
 
+            {#if playstyle !== null}
+              <section class="hl-playstyle" aria-labelledby="hl-playstyle-title">
+                <div class="hl-playstyle-head">
+                  <span class="hl-kicker">Play style</span>
+                  <h3 id="hl-playstyle-title">How you play the game</h3>
+                  <Badge tone="accent">Free · no budget</Badge>
+                </div>
+                <p class="hl-playstyle-note">{playstyle.note}</p>
+                <HoopLegacyPlaystyleControls
+                  controls={playstyle.controls}
+                  idPrefix="hl-builder-playstyle"
+                  disabled={busy || onPlaystyleChange === undefined}
+                  onchange={(key, value) => onPlaystyleChange?.({ key, value })}
+                  onclear={(key) => onPlaystyleChange?.({ key, value: null })}
+                />
+              </section>
+            {/if}
+
             {#if tradeoff}
               <Alert tone="warning" title={tradeoff.title} class="hl-tradeoff">
                 {#snippet icon()}
@@ -900,6 +947,9 @@
 
                   <fieldset class="hl-fieldset hl-assessment-fieldset">
                     <legend class="hl-fieldset-title">Interview role</legend>
+                    {#if assessment.interviewRole.prompt}
+                      <p class="hl-assessment-option-note">{assessment.interviewRole.prompt}</p>
+                    {/if}
                     <div class="hl-assessment-options">
                       {#each assessment.interviewRole.options as option (option.id)}
                         <button
@@ -2320,6 +2370,39 @@
 
   .hl-rating-list {
     display: grid;
+  }
+
+  .hl-playstyle {
+    margin-top: 0.9rem;
+    padding: 0.9rem;
+    border: 1px solid var(--hl-line-strong);
+    border-radius: 0.75rem;
+    background: color-mix(in srgb, var(--hl-navy) 30%, transparent);
+  }
+
+  .hl-playstyle-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem 0.7rem;
+  }
+
+  .hl-playstyle-head h3 {
+    margin: 0;
+    color: var(--hl-paper);
+    font-family: var(--font-display);
+    font-size: 1.05rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+
+  .hl-playstyle-note {
+    margin: 0.45rem 0 0;
+    color: var(--hl-muted);
+    font-size: 0.72rem;
+    line-height: 1.5;
   }
 
   :global(.hl-tradeoff) {

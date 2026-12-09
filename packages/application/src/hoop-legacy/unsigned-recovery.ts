@@ -17,6 +17,7 @@ import {
   evaluateHoopLegacyUnsignedTryout,
   hoopLegacyFreeAgencyTeamFit,
   hoopLegacyPlayerOverall,
+  resolveHoopLegacyPrimaryPosition,
   hoopLegacyUnsignedRecoveryOffers,
 } from '@hoop-rush/engine';
 import { z } from 'zod';
@@ -131,7 +132,7 @@ function snapshotOf(universe: HoopLegacyUniverse): HoopLegacyUnsignedRecoverySna
   const league = universe.league;
   if (league?.version !== 2) return base;
   const overall = hoopLegacyPlayerOverall(state.player);
-  const primary = state.player.positions[0];
+  const primary = resolveHoopLegacyPrimaryPosition(state.player.positions, career.primaryPosition);
   const openings: HoopLegacyUnsignedRecoveryOpening[] = league.teams
     .filter((team) => team.roster.length < HOOP_LEGACY_MAX_ROSTER_PLAYERS_PER_TEAM)
     .map((team) => {

@@ -55,6 +55,7 @@ target/
 *.wasm
 
 # Portrait factory build output (local, disposable)
+.venv-portraits/
 tools/portrait-factory/.build/
 tools/portrait-factory/.venv*/
 __pycache__/

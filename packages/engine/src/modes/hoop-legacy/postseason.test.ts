@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import {
   CAP_RUSH_FRANCHISE_ALIGNMENT,
+  HOOP_LEGACY_GAME_FACTS_SCHEMA_VERSION,
   franchiseIdSchema,
   hoopLegacyGameFactsSchema,
   seasonKeySchema,
@@ -128,16 +129,34 @@ function regularGame(
   const homePoints = 100;
   const awayPoints = 90;
   return hoopLegacyGameFactsSchema.parse({
-    factsVersion: 1,
+    factsVersion: HOOP_LEGACY_GAME_FACTS_SCHEMA_VERSION,
     fixtureId: fixture.gameId,
     scheduleOrder,
     seasonKey: SEASON_KEY,
+    dayOffset: scheduleOrder,
     homeFranchiseId: fixture.homeTeamId,
     awayFranchiseId: fixture.awayTeamId,
     winnerFranchiseId: fixture.homeTeamId,
     homePoints,
     awayPoints,
     overtimePeriods: 0,
+    outcome: 'played',
+    forfeitFranchiseIds: [],
+    health: {
+      home: {
+        version: 'full-court-health-v1',
+        teamId: fixture.homeTeamId,
+        throughDay: scheduleOrder,
+        players: {},
+      },
+      away: {
+        version: 'full-court-health-v1',
+        teamId: fixture.awayTeamId,
+        throughDay: scheduleOrder,
+        players: {},
+      },
+    },
+    injuries: [],
     teamStats: {
       home: {
         franchiseId: franchiseIdSchema.parse(fixture.homeTeamId),

@@ -10,6 +10,7 @@ import {
   hoopLegacyFixtureCommitReceiptSchema,
   hoopLegacyFreeAgentSigningReceiptSchema,
   hoopLegacyGameFactsSchema,
+  hoopLegacyPlaystyleReceiptSchema,
   hoopLegacyPositionAssignmentCommandSchema,
   hoopLegacyPositionAssignmentReceiptSchema,
   hoopLegacyRotationAuditionCommandSchema,
@@ -28,6 +29,7 @@ import {
   hoopLegacyEarnedCapBreakerCommandSchema,
 } from './hoop-legacy-cap-breaker.ts';
 import { hoopLegacyFreeAgentSigningCommandSchema } from './hoop-legacy-free-agency.ts';
+import { hoopLegacyPlaystyleCommandSchema } from './hoop-legacy-playstyle.ts';
 import { hoopLegacyUnsignedRecoveryCommandSchema } from './hoop-legacy-recovery.ts';
 import {
   hoopLegacyCommitDigest,
@@ -228,6 +230,15 @@ export const hoopLegacyCapBreakerSpendBundleCommandSchema = z
   })
   .strict();
 
+export const hoopLegacyPlaystyleBundleCommandSchema = z
+  .object({
+    ...hoopLegacyBundleCommandIdentity,
+    kind: z.literal('playstyle'),
+    input: hoopLegacyPlaystyleCommandSchema,
+    receipt: hoopLegacyPlaystyleReceiptSchema,
+  })
+  .strict();
+
 export const hoopLegacyUnsignedRecoveryBundleCommandSchema = z
   .object({
     ...hoopLegacyBundleCommandIdentity,
@@ -318,6 +329,7 @@ const hoopLegacyBundleCommandCompactSchema = z.discriminatedUnion('kind', [
   hoopLegacyPositionAssignmentBundleCommandSchema,
   hoopLegacyEarnedCapBreakerBundleCommandSchema,
   hoopLegacyCapBreakerSpendBundleCommandSchema,
+  hoopLegacyPlaystyleBundleCommandSchema,
   hoopLegacyUnsignedRecoveryBundleCommandSchema,
   hoopLegacySeasonBatchBundleCommandSchema,
   hoopLegacyPregameChoiceBundleCommandSchema,

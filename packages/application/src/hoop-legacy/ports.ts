@@ -21,6 +21,8 @@ import type {
   HoopLegacyPlayoffBatchReceipt,
   HoopLegacyPlayoffGameFacts,
   HoopLegacyPlayoffPregameChoiceCommitInput,
+  HoopLegacyPlaystyleCommitInput,
+  HoopLegacyPlaystyleReceipt,
   HoopLegacyPositionAssignmentCommitInput,
   HoopLegacyPositionAssignmentReceipt,
   HoopLegacyPregameChoiceCommitInput,
@@ -89,6 +91,7 @@ export interface HoopLegacyCareerCommandLookup {
     | 'position-assignment'
     | 'earned-cap-breaker'
     | 'cap-breaker-spend'
+    | 'playstyle'
     | 'unsigned-recovery';
   readonly command:
     | HoopLegacyStartCareerCommand
@@ -99,6 +102,7 @@ export interface HoopLegacyCareerCommandLookup {
     | HoopLegacyPositionAssignmentCommitInput['command']
     | HoopLegacyEarnedCapBreakerCommand
     | HoopLegacyCapBreakerSpendCommitInput['command']
+    | HoopLegacyPlaystyleCommitInput['command']
     | HoopLegacyUnsignedRecoveryCommand;
   readonly receipt: HoopLegacyCareerCommandReceipt;
 }
@@ -215,6 +219,11 @@ export interface HoopLegacyCapBreakerSpendCommitResult {
   readonly receipt: HoopLegacyCapBreakerSpendReceipt;
 }
 
+export interface HoopLegacyPlaystyleCommitResult {
+  readonly status: 'committed' | 'replayed';
+  readonly receipt: HoopLegacyPlaystyleReceipt;
+}
+
 /** One universe snapshot with the committed player facts that snapshot scopes. */
 export interface HoopLegacyPlayerSeasonFactsRead {
   readonly universe: HoopLegacyUniverse;
@@ -254,6 +263,8 @@ export interface HoopLegacySeasonRepositoryPort extends HoopLegacyCareerReposito
   commitCapBreakerSpend(
     input: HoopLegacyCapBreakerSpendCommitInput,
   ): Promise<HoopLegacyCapBreakerSpendCommitResult>;
+  /** Stores one playstyle update, its live-roster tendency change, and its receipt atomically. */
+  commitPlaystyle(input: HoopLegacyPlaystyleCommitInput): Promise<HoopLegacyPlaystyleCommitResult>;
   listGameFacts(
     universeId: string,
     offset?: number,

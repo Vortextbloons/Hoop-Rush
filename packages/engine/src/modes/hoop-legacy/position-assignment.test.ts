@@ -106,6 +106,61 @@ describe('hoop legacy temporary position assignment', () => {
     expect(plan?.reason).toContain('Rival Wings');
   });
 
+  it('keeps an explicit SG primary when the canonical set sorts PG first', () => {
+    const roster = rosterWithControlled('explicit-primary');
+    const controlled = roster[0];
+    const incumbent = roster[1];
+    if (controlled === undefined || incumbent === undefined) throw new Error('missing roster');
+    // The PG incumbent is out; the staff needs cover at PG, the secondary spot.
+    roster[1] = withPositions(incumbent, ['PG']);
+    const plan = hoopLegacyPositionAssignmentPlan({
+      controlledPlayerId: controlled.playerId,
+      preferredPosition: 'SG',
+      role: { assignment: 'rotation', minutesPerGame: 20 },
+      roster,
+      availability: availabilityOf(roster, new Set([incumbent.playerId])),
+    });
+    expect(plan).not.toBeNull();
+    expect(plan?.preferredPosition).toBe('SG');
+    expect(plan?.assignedPosition).toBe('PG');
+    expect(plan?.need).toBe('injury-cover');
+    expect(plan?.tradeOff).toContain('preferred SG');
+    expect(plan?.options.find((option) => option.response === 'prefer-position')?.label).toBe(
+      'Stay at SG',
+    );
+  });
+
+  it('falls back to the first canonical position when the saved primary is not playable', () => {
+    const roster = rosterWithControlled('legacy-fallback');
+    const incumbent = roster[1];
+    if (incumbent === undefined) throw new Error('missing incumbent');
+    const plan = hoopLegacyPositionAssignmentPlan({
+      controlledPlayerId: roster[0]?.playerId ?? '',
+      preferredPosition: 'C',
+      role: { assignment: 'rotation', minutesPerGame: 20 },
+      roster,
+      availability: availabilityOf(roster, new Set([incumbent.playerId])),
+    });
+    // A save written before the primary was recorded has no reliable primary;
+    // the shipped fallback is the first canonical playable position.
+    expect(plan?.preferredPosition).toBe('PG');
+    expect(plan?.assignedPosition).toBe('SG');
+  });
+
+  it('stays quiet for a one-position athlete even with an explicit primary', () => {
+    const roster = rosterWithControlled('single-position');
+    const controlled = roster[0];
+    if (controlled === undefined) throw new Error('missing controlled player');
+    roster[0] = withPositions(controlled, ['SG']);
+    const plan = hoopLegacyPositionAssignmentPlan({
+      controlledPlayerId: controlled.playerId,
+      preferredPosition: 'SG',
+      role: { assignment: 'rotation', minutesPerGame: 20 },
+      roster,
+    });
+    expect(plan).toBeNull();
+  });
+
   it('answers each response with the roster-fit coach reply and a legal starting slot', () => {
     const roster = rosterWithControlled('reply');
     const incumbent = roster[1];

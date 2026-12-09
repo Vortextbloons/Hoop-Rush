@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import {
   CAP_RUSH_FRANCHISE_ALIGNMENT,
+  HOOP_LEGACY_GAME_FACTS_SCHEMA_VERSION,
   hoopLegacyGameFactsSchema,
   type HoopLegacyGameFacts,
 } from '@hoop-rush/data-contracts';
@@ -68,16 +69,34 @@ function game(
 ): HoopLegacyGameFacts {
   const periods = (points: number) => [points, 0, 0, 0];
   return hoopLegacyGameFactsSchema.parse({
-    factsVersion: 1,
+    factsVersion: HOOP_LEGACY_GAME_FACTS_SCHEMA_VERSION,
     fixtureId,
     scheduleOrder,
     seasonKey: '2026-27',
+    dayOffset: scheduleOrder,
     homeFranchiseId,
     awayFranchiseId,
     winnerFranchiseId: homePoints > awayPoints ? homeFranchiseId : awayFranchiseId,
     homePoints,
     awayPoints,
     overtimePeriods: 0,
+    outcome: 'played',
+    forfeitFranchiseIds: [],
+    health: {
+      home: {
+        version: 'full-court-health-v1',
+        teamId: homeFranchiseId,
+        throughDay: scheduleOrder,
+        players: {},
+      },
+      away: {
+        version: 'full-court-health-v1',
+        teamId: awayFranchiseId,
+        throughDay: scheduleOrder,
+        players: {},
+      },
+    },
+    injuries: [],
     teamStats: {
       home: {
         franchiseId: homeFranchiseId,

@@ -11,6 +11,7 @@ import type {
   HoopLegacyCareerContractChoice,
   HoopLegacyDevelopmentFocus,
   HoopLegacyOffseasonPlanId,
+  HoopLegacyPlaystyleTendencyKey,
   HoopLegacyPositionResponse,
   HoopLegacyRiseRatingKeyFacts,
   HoopRushManifest,
@@ -640,6 +641,38 @@ export interface HoopLegacyPlayerRatingView {
   readonly note: string | null;
 }
 
+/**
+ * One independent playstyle dial (0–100): how often the athlete chooses an
+ * action, never how well. `statusLabel` names the comparison the player needs
+ * (derived at creation, saved value mid-career); `canClear` offers returning
+ * to that comparison instead of keeping a custom value.
+ */
+export interface HoopLegacyPlaystyleControlView {
+  readonly key: HoopLegacyPlaystyleTendencyKey;
+  readonly label: string;
+  /** The real simulator effect of this dial, in plain basketball language. */
+  readonly summary: string;
+  readonly value: number;
+  readonly statusLabel: string | null;
+  readonly canClear: boolean;
+  readonly clearLabel: string | null;
+}
+
+/** The live play-style panel on the Player destination. */
+export interface HoopLegacyPlaystyleView {
+  readonly headline: string;
+  readonly description: string;
+  readonly archetypeLabel: string | null;
+  readonly overall: number | null;
+  readonly controls: readonly HoopLegacyPlaystyleControlView[];
+  readonly eligible: boolean;
+  readonly ineligibleReason: string | null;
+  readonly canSave: boolean;
+  readonly busy: boolean;
+  readonly result: string | null;
+  readonly error: HoopLegacySetupErrorView | null;
+}
+
 export interface HoopLegacyPlayerRatingGroupView {
   readonly id: string;
   readonly label: string;
@@ -672,6 +705,8 @@ export interface HoopLegacyPlayerDestinationView {
   readonly capsNote: string;
   /** Null when the save offers no breaker and holds no grant. */
   readonly capBreakers: HoopLegacyCapBreakersView | null;
+  /** The athlete's live play style; null before a style snapshot loads. */
+  readonly playstyle?: HoopLegacyPlaystyleView | null;
   readonly history: readonly HoopLegacyPlayerHistorySeasonView[];
   readonly historyNote: string;
 }
@@ -978,6 +1013,10 @@ export interface HoopLegacyCareerViewProps extends HoopLegacyCareerScreenState {
   readonly onSelectCapBreakerRating?: (rating: HoopLegacyRiseRatingKeyFacts) => void;
   readonly onSpendCapBreaker?: HoopLegacyViewAction;
   readonly onRetryCapBreaker?: HoopLegacyViewAction;
+  readonly onPlaystyleTendencyChange?: (key: HoopLegacyPlaystyleTendencyKey, value: number) => void;
+  readonly onClearPlaystyleTendency?: (key: HoopLegacyPlaystyleTendencyKey) => void;
+  readonly onSavePlaystyle?: HoopLegacyViewAction;
+  readonly onRetryPlaystyle?: HoopLegacyViewAction;
   readonly onSelectHistorySeason?: (seasonKey: string | null) => void;
   readonly onStartAudition?: HoopLegacyViewAction;
   readonly onReviewAudition?: (decision: HoopLegacyAuditionVerdict) => void;

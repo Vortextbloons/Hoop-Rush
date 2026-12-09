@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { PortraitId, PortraitLibrary } from '@hoop-rush/data-contracts';
+  import { findPortrait, type PortraitId, type PortraitLibrary } from '@hoop-rush/data-contracts';
   import Button from '../ui/Button.svelte';
   import { portraitAssetUrl } from '#lib/portraits/portrait-assets.js';
   import {
@@ -9,6 +9,8 @@
     portraitGalleryPage,
     portraitPageOf,
     randomPortraitEntry,
+    withPortraitFilter,
+    withoutPortraitFilter,
     type PortraitFilter,
   } from '#lib/portraits/portrait-picker.js';
 
@@ -24,41 +26,58 @@
     onSelect: (id: PortraitId) => void;
   } = $props();
 
-  let filter = $state<PortraitFilter | null>(null);
+  let filters = $state<readonly PortraitFilter[]>([]);
   let page = $state(1);
 
   const categories = $derived(library === null ? [] : portraitCategories(library));
   const gallery = $derived(
     library === null
       ? null
-      : portraitGalleryPage(library, { filter, page, pageSize: PORTRAIT_PAGE_SIZE }),
+      : portraitGalleryPage(library, { filters, page, pageSize: PORTRAIT_PAGE_SIZE }),
   );
-  const activeCategory = $derived(
-    categories.find((category) => category.id === filter?.category) ?? null,
+  const availableCategories = $derived(
+    categories.filter((category) => !filters.some((filter) => filter.category === category.id)),
+  );
+  const selectedEntry = $derived(
+    library === null || selectedId === null ? null : findPortrait(library, selectedId),
+  );
+  const selectedInFilter = $derived(
+    selectedEntry !== null &&
+      filters.every((filter) => selectedEntry.appearance[filter.category] === filter.variation),
   );
 
   function categoryLabel(categoryId: string): string {
     return categoryId.replace(/([A-Z])/g, ' $1').toLowerCase();
   }
 
-  function chooseCategory(categoryId: string): void {
-    const category = categories.find((option) => option.id === categoryId);
-    filter =
-      category === undefined || category.variations.length === 0
-        ? null
-        : { category: category.id, variation: category.variations[0]! };
+  function categoryOf(id: string) {
+    return categories.find((category) => category.id === id) ?? null;
+  }
+
+  function addFilter(categoryId: string): void {
+    const category = categoryOf(categoryId);
+    if (category === null || category.variations.length === 0) return;
+    filters = withPortraitFilter(filters, {
+      category: category.id,
+      variation: category.variations[0]!,
+    });
     page = 1;
   }
 
-  function chooseVariation(variation: string): void {
-    if (activeCategory === null) return;
-    filter = { category: activeCategory.id, variation };
+  function chooseVariation(categoryId: string, variation: string): void {
+    filters = withPortraitFilter(filters, { category: categoryId, variation });
     page = 1;
   }
 
-  function clearFilter(): void {
-    filter = null;
+  function clearFilter(categoryId: string): void {
+    filters = withoutPortraitFilter(filters, categoryId);
     page = 1;
+  }
+
+  function showSelected(): void {
+    if (library === null || selectedEntry === null) return;
+    filters = [];
+    page = portraitPageOf(library, [], selectedEntry.id, PORTRAIT_PAGE_SIZE);
   }
 
   function pageBy(delta: number): void {
@@ -70,8 +89,8 @@
     if (library === null) return;
     const entry = randomPortraitEntry(library, Math.random);
     if (entry === null) return;
-    filter = null;
-    page = portraitPageOf(library, null, entry.id, PORTRAIT_PAGE_SIZE);
+    filters = [];
+    page = portraitPageOf(library, [], entry.id, PORTRAIT_PAGE_SIZE);
     onSelect(entry.id);
   }
 </script>
@@ -100,34 +119,72 @@
         <span class="ui-label text-muted-foreground">Appearance</span>
         <select
           class="rounded-md border border-border bg-surface-1 px-2 py-1.5 text-sm"
-          value={filter?.category ?? ''}
-          disabled={busy}
-          onchange={(event) => chooseCategory(event.currentTarget.value)}
+          value=""
+          disabled={busy || availableCategories.length === 0}
+          onchange={(event) => addFilter(event.currentTarget.value)}
         >
-          <option value="">All portraits</option>
-          {#each categories as category (category.id)}
+          <option value="">{filters.length === 0 ? 'All portraits' : 'Add another filter'}</option>
+          {#each availableCategories as category (category.id)}
             <option value={category.id}>{categoryLabel(category.id)}</option>
           {/each}
         </select>
       </label>
 
-      {#if activeCategory !== null && filter !== null}
-        <label class="flex min-w-40 flex-col gap-1">
-          <span class="ui-label text-muted-foreground">Variation</span>
-          <select
-            class="rounded-md border border-border bg-surface-1 px-2 py-1.5 text-sm"
-            value={filter.variation}
+      {#each filters as activeFilter (activeFilter.category)}
+        {@const activeCategory = categoryOf(activeFilter.category)}
+        {#if activeCategory !== null}
+          <label class="flex min-w-40 flex-col gap-1">
+            <span class="ui-label text-muted-foreground">{categoryLabel(activeCategory.id)}</span>
+            <select
+              class="rounded-md border border-border bg-surface-1 px-2 py-1.5 text-sm"
+              value={activeFilter.variation}
+              disabled={busy}
+              onchange={(event) =>
+                chooseVariation(activeFilter.category, event.currentTarget.value)}
+            >
+              {#each activeCategory.variations as variation (variation)}
+                <option value={variation}>{variation.replaceAll('-', ' ')}</option>
+              {/each}
+            </select>
+          </label>
+          <Button
+            tone="ghost"
+            size="sm"
             disabled={busy}
-            onchange={(event) => chooseVariation(event.currentTarget.value)}
+            aria-label={`Clear ${categoryLabel(activeCategory.id)} filter`}
+            onclick={() => clearFilter(activeFilter.category)}
           >
-            {#each activeCategory.variations as variation (variation)}
-              <option value={variation}>{variation.replaceAll('-', ' ')}</option>
-            {/each}
-          </select>
-        </label>
-        <Button tone="ghost" size="sm" disabled={busy} onclick={clearFilter}>Clear</Button>
-      {/if}
+            Clear {categoryLabel(activeCategory.id)}
+          </Button>
+        {/if}
+      {/each}
     </div>
+
+    {#if selectedEntry !== null}
+      <div class="flex flex-wrap items-center gap-3" role="status">
+        <img
+          src={portraitAssetUrl(selectedEntry.portrait)}
+          alt=""
+          width="48"
+          height="48"
+          class="h-12 w-12 rounded-md border border-primary object-cover"
+        />
+        <div>
+          <p class="ui-label text-muted-foreground">Selected portrait</p>
+          <p class="text-xs text-muted-foreground">
+            {portraitAppearanceLabel(selectedEntry)}
+            {#if !selectedInFilter}
+              · Not in the current filters — it stays selected while you browse.
+            {/if}
+          </p>
+        </div>
+        {#if !selectedInFilter}
+          <Button tone="ghost" size="sm" disabled={busy} onclick={showSelected}>
+            Show selected
+          </Button>
+        {/if}
+      </div>
+    {/if}
 
     {#if gallery !== null && gallery.entries.length > 0}
       <ul
@@ -186,7 +243,7 @@
       </div>
     {:else}
       <p class="text-sm text-muted-foreground" role="status">
-        No portraits match that appearance yet.
+        No portraits match those filters yet. Clear a filter to widen the search.
       </p>
     {/if}
   {/if}

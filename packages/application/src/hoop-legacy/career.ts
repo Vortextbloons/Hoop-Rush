@@ -500,9 +500,18 @@ export async function startHoopLegacyCareer(
           readiness: draftedPick?.readiness ?? controlled.overall,
           ...(draftedPick === undefined ? {} : { teamFit: draftedPick.teamFit }),
         });
+  // The explicit builder-chosen primary survives the canonical playable-set
+  // sort on the prospect and roster rows; the build is the fallback source for
+  // a prospect that somehow carries no recorded primary.
+  const primaryCandidate = controlled.primaryPosition ?? command.build.positions[0];
+  const primaryPosition =
+    primaryCandidate !== undefined && controlled.player.positions.includes(primaryCandidate)
+      ? primaryCandidate
+      : undefined;
   const career: HoopLegacyCareer = {
     careerId,
     controlledPlayerId: controlled.prospectId,
+    ...(primaryPosition === undefined ? {} : { primaryPosition }),
     controlledPersonId: stablePersonId(universe.seed, controlled.prospectId),
     controlledPlayerVersionId: stableHoopLegacyPlayerVersionId(
       universe.seed,

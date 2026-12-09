@@ -11,25 +11,38 @@ import type { SeasonContext } from './v2.ts';
  * This module only feeds the same mapper a strictly-prior-career accuracy
  * prior, applies a bounded delta to the shipped rating, and leaves every other
  * rating, tendency, overall, contract, and saved snapshot untouched.
+ *
+ * Ordinary samples (>= minimumCurrentAttempts current attempts with a
+ * reliable prior) keep the proven 0.5 career weight and ±3 bound. Thin
+ * current samples (1..minimumCurrentAttempts-1 attempts) instead enter the
+ * capped career prior at full weight under a separate ±5 bound: with so few
+ * current attempts, the strictly-prior career sample is the reliable
+ * evidence even when the early current streak points the other way. Players
+ * with no current attempts or too little prior evidence keep the shipped
+ * rating exactly.
  */
-export const HOOP_LEGACY_THREE_POINT_CANDIDATE_VERSION = 'hoop-legacy-three-point-prior-v1';
+export const HOOP_LEGACY_THREE_POINT_CANDIDATE_VERSION = 'hoop-legacy-three-point-prior-v2';
 
 export interface HoopLegacyThreePointCandidateRules {
   careerAttemptWeight: number;
+  thinCareerAttemptWeight: number;
   careerAttemptCap: number;
   leaguePriorAttempts: number;
   minimumCareerAttempts: number;
   minimumCurrentAttempts: number;
   maximumRatingDelta: number;
+  thinMaximumRatingDelta: number;
 }
 
 export const HOOP_LEGACY_THREE_POINT_CANDIDATE_RULES: HoopLegacyThreePointCandidateRules = {
   careerAttemptWeight: 0.5,
+  thinCareerAttemptWeight: 1.0,
   careerAttemptCap: 400,
   leaguePriorAttempts: 200,
   minimumCareerAttempts: 200,
   minimumCurrentAttempts: 30,
   maximumRatingDelta: 3,
+  thinMaximumRatingDelta: 5,
 };
 
 export interface ThreePointPriorSample {
@@ -52,6 +65,7 @@ export interface ThreePointCandidateForPlayerInput {
 export interface ThreePointCandidateForPlayer {
   eligible: boolean;
   reason: ThreePointCandidateSkipReason | null;
+  thinCurrentSample: boolean;
   shippedRating: number;
   canonicalBaselineRating: number | null;
   candidateRatingRaw: number | null;
@@ -80,9 +94,11 @@ export function calibrateThreePointRatingForPlayer(
   const careerAttempts = prior?.attempts ?? 0;
   const careerMakes = prior?.makes ?? 0;
   const careerSeasons = prior?.seasons ?? 0;
+  const thinCurrentSample = currentAttempts < rules.minimumCurrentAttempts;
   const fallback = (reason: ThreePointCandidateSkipReason): ThreePointCandidateForPlayer => ({
     eligible: false,
     reason,
+    thinCurrentSample,
     shippedRating: input.shippedRating,
     canonicalBaselineRating: null,
     candidateRatingRaw: null,
@@ -98,7 +114,7 @@ export function calibrateThreePointRatingForPlayer(
   });
 
   if (stats === undefined) return fallback('no-current-stats');
-  if (currentAttempts < rules.minimumCurrentAttempts) return fallback('thin-current-sample');
+  if (currentAttempts <= 0) return fallback('thin-current-sample');
   if (prior === undefined || careerAttempts < rules.minimumCareerAttempts) {
     return fallback('thin-career-sample');
   }
@@ -106,24 +122,31 @@ export function calibrateThreePointRatingForPlayer(
   const baseline = threePointEvidence(stats, input.era);
   if (baseline === null) return fallback('no-current-stats');
 
+  const careerAttemptWeight = thinCurrentSample
+    ? rules.thinCareerAttemptWeight
+    : rules.careerAttemptWeight;
+  const maximumRatingDelta = thinCurrentSample
+    ? rules.thinMaximumRatingDelta
+    : rules.maximumRatingDelta;
   const cappedAttempts = Math.min(careerAttempts, rules.careerAttemptCap);
   const careerRate = careerMakes / Math.max(1, careerAttempts);
   const cappedMakes = careerRate * cappedAttempts;
-  const priorAttempts = rules.careerAttemptWeight * cappedAttempts;
+  const priorAttempts = careerAttemptWeight * cappedAttempts;
   const candidate = threePointEvidence(stats, input.era, {
-    makes: rules.careerAttemptWeight * cappedMakes,
+    makes: careerAttemptWeight * cappedMakes,
     attempts: priorAttempts,
     priorAttempts: rules.leaguePriorAttempts,
   });
   if (candidate === null) return fallback('no-current-stats');
 
   const rawDelta = candidate.value - baseline.value;
-  const boundedDelta = clamp(rawDelta, -rules.maximumRatingDelta, rules.maximumRatingDelta);
+  const boundedDelta = clamp(rawDelta, -maximumRatingDelta, maximumRatingDelta);
   const rating = clamp(Math.round(input.shippedRating + boundedDelta), 0, 100);
 
   return {
     eligible: true,
     reason: null,
+    thinCurrentSample,
     shippedRating: input.shippedRating,
     canonicalBaselineRating: baseline.value,
     candidateRatingRaw: candidate.value,
@@ -151,6 +174,7 @@ export interface HoopLegacyThreePointCandidateReport {
   candidateVersion: string;
   season: string;
   maximumRatingDelta: number;
+  thinMaximumRatingDelta: number;
   playersEvaluated: number;
   playersEligible: number;
   playersChanged: number;
@@ -236,6 +260,7 @@ export function applyHoopLegacyThreePointCandidate(
       candidateVersion: HOOP_LEGACY_THREE_POINT_CANDIDATE_VERSION,
       season: options.season,
       maximumRatingDelta: rules.maximumRatingDelta,
+      thinMaximumRatingDelta: rules.thinMaximumRatingDelta,
       playersEvaluated: players.length,
       playersEligible: players.filter((player) => player.eligible).length,
       playersChanged: changed,
@@ -245,7 +270,7 @@ export function applyHoopLegacyThreePointCandidate(
       notes: [
         'Only ratings.threePoint changes; tendencies, contract, and all other ratings are preserved. The roster artifact does not store overall.',
         'The career prior is expected to be built from strictly earlier seasons by createCareerThreePointPriorReader.',
-        'Players without enough current or prior attempts keep the shipped rating. The shipped overall scale is not recomputed because this artifact does not carry it.',
+        'Ordinary current samples use the 0.5 career weight bounded at ±3. Thin current samples (1-29 attempts) with at least 200 strictly-prior career attempts use the full capped career weight bounded at ±5, so reliable career history outweighs an early streak. Players with no current attempts or too little prior evidence keep the shipped rating. The shipped overall scale is not recomputed because this artifact does not carry it.',
       ],
     },
   };

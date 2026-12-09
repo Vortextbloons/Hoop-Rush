@@ -735,6 +735,8 @@ export function hoopLegacyDraftViewOf(input: {
   readonly busy: boolean;
   readonly error: { readonly message: string; readonly recoverable: boolean } | null;
   readonly onSign: HoopLegacyDraftViewProps['onSign'];
+  readonly onDecline?: HoopLegacyDraftViewProps['onDecline'];
+  readonly declineBusy?: boolean;
   readonly onContinue: HoopLegacyDraftViewProps['onContinue'];
   readonly onRetry: HoopLegacyDraftViewProps['onRetry'];
 }): HoopLegacyDraftViewProps | null {
@@ -794,6 +796,8 @@ export function hoopLegacyDraftViewOf(input: {
     busyLabel: 'Signing the contract…',
     error: input.error,
     onSign: input.onSign,
+    ...(input.onDecline === undefined ? {} : { onDecline: input.onDecline }),
+    declineBusy: input.declineBusy ?? false,
     onContinue: input.onContinue,
     ...(input.onRetry === undefined ? {} : { onRetry: input.onRetry }),
   };

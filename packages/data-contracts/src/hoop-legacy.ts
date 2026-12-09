@@ -69,6 +69,12 @@ import {
   hoopLegacyEarnedCapBreakerActivitySchema,
   hoopLegacyEarnedCapBreakerCommandSchema,
 } from './hoop-legacy-cap-breaker.ts';
+import {
+  HOOP_LEGACY_PLAYSTYLE_TENDENCY_KEYS,
+  hoopLegacyPlaystyleCommandSchema,
+  hoopLegacyPlaystyleTendenciesSchema,
+  type HoopLegacyPlaystyleTendencies,
+} from './hoop-legacy-playstyle.ts';
 
 export {
   HOOP_LEGACY_DRAFT_CLASS_SIZE,
@@ -275,6 +281,14 @@ export const hoopLegacyProspectSchema = z
     truePotentialOverall: z.number().int().min(0).max(100),
     archetype: hoopLegacyArchetypeSchema,
     seed: seedSchema,
+    /**
+     * The builder's explicit primary position (the first build position). The
+     * playable set stays in canonical order, so this field is the only durable
+     * record of which playable position the athlete chose as primary. Optional
+     * so prospects saved before it was recorded still parse; those saves use
+     * the legacy fallback (the first canonical playable position) at read time.
+     */
+    primaryPosition: positionSchema.optional(),
     /** V1.5 per-attribute development caps; absent for legacy and generated prospects. */
     developmentCaps: hoopLegacyDevelopmentCapsSchema.optional(),
     /** Rise path, age, standout tool, and breakers, when the build recorded them. */
@@ -302,6 +316,16 @@ export const hoopLegacyProspectSchema = z
         code: 'custom',
         path: ['truePotentialOverall'],
         message: 'a prospect ceiling cannot be below the current overall',
+      });
+    }
+    if (
+      prospect.primaryPosition !== undefined &&
+      !prospect.player.positions.includes(prospect.primaryPosition)
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['primaryPosition'],
+        message: 'a prospect primary position must be one of its playable positions',
       });
     }
   });
@@ -689,6 +713,15 @@ export const hoopLegacyCareerSchema = z
     outlook: hoopLegacyRookieOutlookSchema.optional(),
     /** The durable short rotation trial; absent when no trial was ever started. */
     rotationAudition: hoopLegacyRotationAuditionSchema.nullable().optional(),
+    /**
+     * The builder's explicit primary position for the controlled athlete,
+     * copied from the created prospect at career entry. Optional so careers
+     * saved before it was recorded still parse; readers validate it against
+     * the playable set and otherwise use the legacy fallback (the first
+     * canonical playable position), which is also the only sensible read for
+     * a one-position athlete.
+     */
+    primaryPosition: positionSchema.optional(),
     /**
      * V1.5 temporary position assignment. Optional so V1.5 saves written before
      * assignments still parse; the resolved response owns its short window.
@@ -1599,6 +1632,45 @@ export type HoopLegacyCapBreakerSpendReceipt = z.infer<
   typeof hoopLegacyCapBreakerSpendReceiptSchema
 >;
 
+export const hoopLegacyPlaystyleReceiptSchema = hoopLegacyCareerCommandReceiptBaseSchema
+  .extend({
+    /** Values before the update, for exactly the controls that changed. */
+    tendenciesBefore: hoopLegacyPlaystyleTendenciesSchema,
+    /** Values after the update, for exactly the controls that changed. */
+    tendenciesAfter: hoopLegacyPlaystyleTendenciesSchema,
+    /** Controlled athlete's overall; a style change never moves it. */
+    overall: z.number().int().min(0).max(100),
+    committedAtIso: z.iso.datetime(),
+  })
+  .strict()
+  .refine((receipt) => receipt.revisionAfter === receipt.revisionBefore + 1, {
+    message: 'a playstyle update must advance one revision',
+  })
+  .superRefine((receipt, context) => {
+    const beforeKeys = HOOP_LEGACY_PLAYSTYLE_TENDENCY_KEYS.filter(
+      (key) => receipt.tendenciesBefore[key] !== undefined,
+    );
+    const afterKeys = HOOP_LEGACY_PLAYSTYLE_TENDENCY_KEYS.filter(
+      (key) => receipt.tendenciesAfter[key] !== undefined,
+    );
+    if (beforeKeys.join(',') !== afterKeys.join(',')) {
+      context.addIssue({
+        code: 'custom',
+        path: ['tendenciesAfter'],
+        message: 'a playstyle receipt must record the same controls before and after',
+      });
+      return;
+    }
+    if (beforeKeys.every((key) => receipt.tendenciesBefore[key] === receipt.tendenciesAfter[key])) {
+      context.addIssue({
+        code: 'custom',
+        path: ['tendenciesAfter'],
+        message: 'a playstyle receipt must change at least one tendency',
+      });
+    }
+  });
+export type HoopLegacyPlaystyleReceipt = z.infer<typeof hoopLegacyPlaystyleReceiptSchema>;
+
 export const hoopLegacyUnsignedRecoveryReceiptSchema = hoopLegacyCareerCommandReceiptBaseSchema
   .extend({
     seasonKey: seasonKeySchema,
@@ -1631,6 +1703,7 @@ export type HoopLegacyCareerCommandReceipt =
   | HoopLegacyPositionAssignmentReceipt
   | HoopLegacyEarnedCapBreakerReceipt
   | HoopLegacyCapBreakerSpendReceipt
+  | HoopLegacyPlaystyleReceipt
   | HoopLegacyUnsignedRecoveryReceipt;
 
 export const hoopLegacyStartCareerCommitInputSchema = z
@@ -2384,6 +2457,35 @@ function cappedPlayerFactsOf(
   };
 }
 
+function playstylePlayerFactsOf(
+  universe: HoopLegacyUniverse,
+  playerId: string,
+): {
+  readonly tendencies: SimulationTendencies;
+  readonly overall?: number;
+} | null {
+  const league = universe.league ?? null;
+  if (league === null) return null;
+  if (league.version === 1) {
+    const addition = league.additions.find((candidate) => candidate.player.playerId === playerId);
+    if (addition === undefined) return null;
+    return {
+      tendencies: addition.player.tendencies,
+      ...(addition.player.overall === undefined ? {} : { overall: addition.player.overall }),
+    };
+  }
+  const player =
+    league.teams
+      .flatMap((team) => team.roster)
+      .find((candidate) => candidate.player.playerId === playerId) ??
+    league.freeAgents.find((candidate) => candidate.player.playerId === playerId);
+  if (player === undefined) return null;
+  return {
+    tendencies: player.player.tendencies,
+    ...(player.player.overall === undefined ? {} : { overall: player.player.overall }),
+  };
+}
+
 /**
  * Claims one earned breaker from the completed current season. The grant must
  * be the single earned grant on the career and must match the receipt.
@@ -2591,3 +2693,119 @@ export const hoopLegacyCapBreakerSpendCommitInputSchema = z
 export type HoopLegacyCapBreakerSpendCommitInput = z.infer<
   typeof hoopLegacyCapBreakerSpendCommitInputSchema
 >;
+
+/**
+ * Stores one playstyle update: the controlled athlete's live roster tendencies
+ * change to the receipt values and nothing else in the universe moves. Draft
+ * facts live in their own record and keep the creation-time evidence.
+ */
+export const hoopLegacyPlaystyleCommitInputSchema = z
+  .object({
+    command: hoopLegacyPlaystyleCommandSchema,
+    universe: hoopLegacyUniverseSchema,
+    receipt: hoopLegacyPlaystyleReceiptSchema,
+  })
+  .strict()
+  .superRefine((input, context) => {
+    const { command, universe, receipt } = input;
+    if (command.universeId !== universe.universeId) {
+      context.addIssue({
+        code: 'custom',
+        path: ['universe', 'universeId'],
+        message: 'the command and universe must name the same universe',
+      });
+    }
+    if (universe.revision !== command.expectedRevision + 1) {
+      context.addIssue({
+        code: 'custom',
+        path: ['universe', 'revision'],
+        message: 'a playstyle update must advance exactly one revision',
+      });
+    }
+    if (
+      receipt.commandId !== command.commandId ||
+      receipt.universeId !== command.universeId ||
+      receipt.committedAtIso !== command.committedAtIso ||
+      receipt.revisionBefore !== command.expectedRevision ||
+      receipt.revisionAfter !== universe.revision
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['receipt'],
+        message: 'the playstyle receipt must describe its command',
+      });
+    }
+    const career = universe.career ?? null;
+    if (career === null || (career.status !== 'active' && career.status !== 'free-agent')) {
+      context.addIssue({
+        code: 'custom',
+        path: ['universe', 'career'],
+        message: 'a playstyle update needs a signed career on a live roster',
+      });
+      return;
+    }
+    if (career.controlledPlayerId !== receipt.controlledPlayerId) {
+      context.addIssue({
+        code: 'custom',
+        path: ['receipt', 'controlledPlayerId'],
+        message: 'the receipt must describe the controlled athlete',
+      });
+    }
+    for (const key of HOOP_LEGACY_PLAYSTYLE_TENDENCY_KEYS) {
+      const after = receipt.tendenciesAfter[key];
+      if (after !== undefined && command.tendencies[key] !== after) {
+        context.addIssue({
+          code: 'custom',
+          path: ['receipt', 'tendenciesAfter', key],
+          message: 'a playstyle receipt must store the commanded values',
+        });
+      }
+    }
+    const player = playstylePlayerFactsOf(universe, career.controlledPlayerId);
+    if (player === null) {
+      context.addIssue({
+        code: 'custom',
+        path: ['universe', 'league'],
+        message: 'the controlled athlete is missing from the live league',
+      });
+      return;
+    }
+    for (const key of HOOP_LEGACY_PLAYSTYLE_TENDENCY_KEYS) {
+      const after = receipt.tendenciesAfter[key];
+      if (after !== undefined && player.tendencies[key] !== after) {
+        context.addIssue({
+          code: 'custom',
+          path: ['universe', 'league'],
+          message: 'the stored tendencies must match the playstyle receipt',
+        });
+      }
+    }
+    if (player.overall !== undefined && player.overall !== receipt.overall) {
+      context.addIssue({
+        code: 'custom',
+        path: ['universe', 'league'],
+        message: 'a playstyle update cannot move the effective overall',
+      });
+    }
+  });
+export type HoopLegacyPlaystyleCommitInput = z.infer<typeof hoopLegacyPlaystyleCommitInputSchema>;
+
+/** The receipt only records controls whose value actually changed. */
+export function hoopLegacyPlaystyleChangeOf(input: {
+  readonly current: Readonly<HoopLegacyPlaystyleTendencies>;
+  readonly tendencies: Readonly<HoopLegacyPlaystyleTendencies>;
+}): {
+  readonly before: HoopLegacyPlaystyleTendencies;
+  readonly after: HoopLegacyPlaystyleTendencies;
+} {
+  const before: HoopLegacyPlaystyleTendencies = {};
+  const after: HoopLegacyPlaystyleTendencies = {};
+  for (const key of HOOP_LEGACY_PLAYSTYLE_TENDENCY_KEYS) {
+    const wanted = input.tendencies[key];
+    if (wanted !== undefined && wanted !== input.current[key]) {
+      before[key] = input.current[key];
+      after[key] = wanted;
+    }
+  }
+  return { before, after };
+}

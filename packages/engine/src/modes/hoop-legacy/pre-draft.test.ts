@@ -14,6 +14,8 @@ import {
 import {
   HOOP_LEGACY_PRE_DRAFT_RULES_VERSION,
   assessHoopLegacyPreDraft,
+  hoopLegacyInterviewOptionFor,
+  hoopLegacyInterviewOptionsFor,
   hoopLegacyShowcaseDefaultFor,
   hoopLegacyShowcaseOptionsFor,
   type HoopLegacyPreDraftInput,
@@ -144,6 +146,65 @@ describe('Hoop Legacy pre-draft assessment', () => {
     expect(shooterRead.choices).not.toEqual(creatorRead.choices);
     expect(shooterRead.workout.evidence).not.toEqual(creatorRead.workout.evidence);
     expect(shooterRead.interview.evidence).not.toEqual(creatorRead.interview.evidence);
+    // The interview choice alone re-reads every club's need/fit for that role.
+    expect(shooterRead.teamReads).not.toEqual(creatorRead.teamReads);
+    const creatorOpen = creatorRead.teamReads.find((read) => read.franchiseId === 'open');
+    const shooterOpen = shooterRead.teamReads.find((read) => read.franchiseId === 'open');
+    expect(creatorOpen).toBeDefined();
+    expect(shooterOpen).toBeDefined();
+    expect(shooterOpen?.roleFit).not.toBe(creatorOpen?.roleFit);
+  });
+
+  it('shortlists interviews by primary position and real creation skill', () => {
+    const ratings = (overrides: Partial<SimulationRatings>): SimulationRatings => ({
+      ...(Object.fromEntries(
+        REQUIRED_RATING_KEYS.map((field) => [field, 55]),
+      ) as SimulationRatings),
+      ...overrides,
+    });
+    const idsOf = (
+      positions: readonly ('PG' | 'SG' | 'SF' | 'PF' | 'C')[],
+      values: SimulationRatings,
+    ) => hoopLegacyInterviewOptionsFor(positions, values).map((option) => option.id);
+
+    // A credible lead creator is pitched the starting-possessions load first.
+    const leadGuard = ratings({ ballHandling: 85, passing: 82, offensiveIq: 80 });
+    expect(idsOf(['PG'], leadGuard)[0]).toBe('primary-creator');
+    expect(hoopLegacyInterviewOptionFor('primary-creator', ['PG'], leadGuard).prompt).toContain(
+      'run an offense',
+    );
+
+    // An off-ball specialist guard is steered away from the lead-creator load.
+    const offBallGuard = ratings({
+      ballHandling: 52,
+      passing: 54,
+      offensiveIq: 58,
+      threePoint: 86,
+      perimeterDefense: 82,
+      steal: 75,
+    });
+    expect(idsOf(['SG'], offBallGuard)).not.toContain('primary-creator');
+    expect(idsOf(['SG'], offBallGuard)[0]).toBe('three-and-d');
+    expect(hoopLegacyInterviewOptionFor('primary-creator', ['SG'], offBallGuard).note).toContain(
+      'second-unit',
+    );
+
+    // Wings and bigs get their own basketball shortlists.
+    for (const role of ['scoring-wing', 'three-and-d', 'connector'] as const) {
+      expect(idsOf(['SF'], ratings({}))).toContain(role);
+    }
+    expect(idsOf(['SF'], ratings({}))).not.toContain('defensive-anchor');
+    for (const role of ['defensive-anchor', 'stretch-big', 'connector'] as const) {
+      expect(idsOf(['PF'], ratings({}))).toContain(role);
+    }
+    expect(idsOf(['C'], ratings({}))).toEqual(['defensive-anchor', 'stretch-big']);
+    expect(idsOf(['C'], ratings({}))).not.toContain('primary-creator');
+
+    // The chosen primary wins on a multirole pick: the same off-ball guard
+    // pitches wing roles as a SG but guard roles as a PG.
+    expect(idsOf(['SG', 'PG'], offBallGuard)).toContain('scoring-wing');
+    expect(idsOf(['PG', 'SG'], offBallGuard)).not.toContain('scoring-wing');
+    expect(idsOf(['PG', 'SG'], offBallGuard)).toContain('three-and-d');
   });
 
   it('moves the draft estimate modestly and keeps the original estimate when omitted', () => {

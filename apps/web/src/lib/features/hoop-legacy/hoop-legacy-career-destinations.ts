@@ -14,6 +14,7 @@ import {
 import type {
   HoopLegacyCapBreakerSnapshot,
   HoopLegacyCareerSnapshot,
+  HoopLegacyPlaystyleSnapshot,
   HoopLegacyPostseasonSnapshot,
 } from '@hoop-rush/application/hoop-legacy';
 import type { HoopLegacyPlayoffSeries } from '@hoop-rush/engine';
@@ -37,6 +38,8 @@ import type {
   HoopLegacyPlayerDestinationView,
   HoopLegacyPlayerRatingGroupView,
   HoopLegacyPlayerRatingView,
+  HoopLegacyPlaystyleControlView,
+  HoopLegacyPlaystyleView,
   HoopLegacySeasonBoxFacts,
   HoopLegacySeasonBoxPlayerView,
   HoopLegacySeasonBoxView,
@@ -291,6 +294,75 @@ export function hoopLegacyCapBreakersViewOf(
   };
 }
 
+const ARCHETYPE_LABELS: Readonly<Record<string, string>> = {
+  primaryCreator: 'Primary creator',
+  secondaryCreator: 'Secondary creator',
+  floorSpacer: 'Floor spacer',
+  rimRunner: 'Rim runner',
+  postAnchor: 'Post anchor',
+  glue: 'Glue',
+};
+
+export interface HoopLegacyPlaystyleViewInput {
+  readonly snapshot: HoopLegacyPlaystyleSnapshot | null;
+  /** The player's unsaved dial values; a missing key reads the saved value. */
+  readonly draft?: Readonly<Partial<Record<string, number>>>;
+  readonly busy?: boolean;
+  readonly error?: HoopLegacySetupErrorView | null;
+  readonly result?: string | null;
+}
+
+/**
+ * The live style panel from the saved snapshot: control labels and summaries
+ * come from the shared playstyle contract, values read the player's draft over
+ * the saved tendencies, and a retired or unsigned athlete reads ineligible
+ * with the reason the save itself reports.
+ */
+export function hoopLegacyPlaystyleViewOf(
+  input: HoopLegacyPlaystyleViewInput,
+): HoopLegacyPlaystyleView | null {
+  const snapshot = input.snapshot;
+  if (snapshot === null) return null;
+  const busy = input.busy ?? false;
+  const draft = input.draft ?? {};
+  const controls: HoopLegacyPlaystyleControlView[] = snapshot.controls.map((control) => {
+    const saved = control.value;
+    const value = draft[control.key] ?? saved ?? 0;
+    const dirty = saved !== null && value !== saved;
+    return {
+      key: control.key,
+      label: control.label,
+      summary: control.summary,
+      value,
+      statusLabel:
+        saved === null
+          ? null
+          : dirty
+            ? `Saved is ${String(saved)} · unsaved change`
+            : `Saved · ${String(saved)}`,
+      canClear: dirty,
+      clearLabel: saved === null ? null : `Back to saved ${String(saved)}`,
+    };
+  });
+  return {
+    headline: 'Play style',
+    description:
+      'How often you choose each action on the court. These dials are independent of your ratings: changing style never moves a rating, a cap, or your overall, and the new choices apply from your next game on both the watched and fast paths. Role and minutes still govern how much you play.',
+    archetypeLabel:
+      snapshot.archetype === null ? null : (ARCHETYPE_LABELS[snapshot.archetype] ?? null),
+    overall: snapshot.overall,
+    controls,
+    eligible: snapshot.eligible,
+    ineligibleReason: snapshot.ineligibleReason,
+    // Saving with no edits is allowed on purpose: the command reports
+    // `unchanged` and the panel says so, instead of silently doing nothing.
+    canSave: snapshot.eligible && !busy,
+    busy,
+    result: input.result ?? null,
+    error: input.error ?? null,
+  };
+}
+
 export interface HoopLegacyPlayerDestinationInput {
   readonly universe: HoopLegacyUniverse;
   readonly careerSnapshot: HoopLegacyCareerSnapshot;
@@ -302,6 +374,11 @@ export interface HoopLegacyPlayerDestinationInput {
   readonly capBreakersBusy?: boolean;
   readonly capBreakersError?: HoopLegacySetupErrorView | null;
   readonly capBreakersResult?: string | null;
+  readonly playstyle?: HoopLegacyPlaystyleSnapshot | null;
+  readonly playstyleDraft?: Readonly<Partial<Record<string, number>>>;
+  readonly playstyleBusy?: boolean;
+  readonly playstyleError?: HoopLegacySetupErrorView | null;
+  readonly playstyleResult?: string | null;
 }
 
 export function hoopLegacyPlayerDestinationViewOf(
@@ -350,6 +427,13 @@ export function hoopLegacyPlayerDestinationViewOf(
       capBreakersBusy: input.capBreakersBusy,
       capBreakersError: input.capBreakersError,
       capBreakersResult: input.capBreakersResult,
+    }),
+    playstyle: hoopLegacyPlaystyleViewOf({
+      snapshot: input.playstyle ?? null,
+      draft: input.playstyleDraft,
+      busy: input.playstyleBusy,
+      error: input.playstyleError,
+      result: input.playstyleResult,
     }),
     history: history.map((season) => ({
       seasonLabel: season.seasonLabel,

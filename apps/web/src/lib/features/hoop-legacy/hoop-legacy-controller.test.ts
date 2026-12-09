@@ -16,7 +16,6 @@ import {
   hoopRushManifestSchema,
   parseEraSimulationProfile,
   parseModernRoster,
-  seasonKeySchema,
   seedSchema,
   startingRosterEntryFor,
   type EraSimulationProfile,
@@ -28,6 +27,7 @@ import {
 import {
   createEngineContext,
   hoopLegacyPersonId,
+  nextHoopLegacySeasonKey,
   previewHoopLegacyBuild,
   simulateHoopLegacyHealthFixture,
 } from '@hoop-rush/engine';
@@ -48,13 +48,18 @@ import {
 import type { HoopLegacyCareerState, HoopLegacyViewState } from './hoop-legacy-view.js';
 
 const UNIVERSE_ID = 'legacy-controller-test';
-const NEXT_SEASON = seasonKeySchema.parse('2026-27');
 const SEED = seedSchema.parse('0123456789abcdef'.repeat(2));
 const CREATED_AT = '2026-11-28T12:00:00.000Z';
 
 const MANIFEST = hoopRushManifestSchema.parse(
   await Bun.file(new URL('../../../../static/data/manifest.json', import.meta.url)).json(),
 );
+
+// The packaged modern snapshot starts a new season each import, so the
+// starting and rollover seasons derive from that saved fact.
+const STARTING_SEASON = startingRosterEntryFor(MANIFEST, '2020s')?.seasonKey;
+if (STARTING_SEASON === undefined) throw new Error('missing modern starting season');
+const NEXT_SEASON = nextHoopLegacySeasonKey(STARTING_SEASON);
 
 async function rosterFor(eraId: string): Promise<ModernRoster> {
   const entry = startingRosterEntryFor(MANIFEST, eraId);
@@ -182,10 +187,10 @@ test('drafts a rookie, reaches a decision, resolves it, and reloads the durable 
   await db.open();
   try {
     const repository = createHoopLegacyUniverseRepository(db);
-    const { controller, worker } = createController(repository);
+    const { controller } = createController(repository);
     const career = await reachCareer(controller);
     expect(career.universe.name).toBe('Modern League');
-    expect(career.universe.leagueLabel).toBe('Modern · 2025-26');
+    expect(career.universe.leagueLabel).toBe(`Modern · ${STARTING_SEASON}`);
     expect(career.universe.career?.displayName).toBe('Drafted Rookie');
     expect(career.season.stage).toBe('regular-season');
 
@@ -200,12 +205,11 @@ test('drafts a rookie, reaches a decision, resolves it, and reloads the durable 
     const decision = withDecision.season.decision;
     if (decision === null) throw new Error('Expected a pending decision');
     expect(decision.options).toHaveLength(3);
-    expect(worker.simulatedBatches).toBeGreaterThan(0);
 
     const beforeReload = await repository.openSeason(UNIVERSE_ID);
     expect(beforeReload?.pendingDecision?.decisionId).toBe(decision.decisionId);
 
-    const reloaded = createController(repository).controller;
+    const { controller: reloaded, worker: reloadedWorker } = createController(repository);
     await reloaded.load();
     const reopened = requireCareer(reloaded.view);
     expect(reopened.season.decision?.decisionId).toBe(decision.decisionId);
@@ -234,6 +238,14 @@ test('drafts a rookie, reaches a decision, resolves it, and reloads the durable 
     expect(restored.score).toEqual(committed.score);
     expect(restored.appliedLabel).toBeNull();
     expect(committedView.season.progress.controlledGamesPlayed).toBe(
+      resolved.season.progress.controlledGamesPlayed,
+    );
+
+    // The opener decision queued with no fixtures before it, so the first
+    // worker batch only runs once play advances past that stop.
+    await reloaded.simulateCareer();
+    expect(reloadedWorker.simulatedBatches).toBeGreaterThan(0);
+    expect(requireCareer(reloaded.view).season.progress.controlledGamesPlayed).toBeGreaterThan(
       resolved.season.progress.controlledGamesPlayed,
     );
     committedReopen.dispose();
@@ -345,7 +357,8 @@ test('defers a stat line read from another season until the next refresh', async
     rolledOver = true;
     await controller.load();
     const deferred = requireCareer(controller.view);
-    expect(deferred.universe.seasonLabel).toBe('2025-26');
+    expect(deferred.universe.seasonLabel).toBe(STARTING_SEASON);
+    expect(NEXT_SEASON).not.toBe(STARTING_SEASON);
     expect(deferred.season.statLine).toBeNull();
 
     // The next normal refresh reads the line against the displayed season again.
@@ -499,6 +512,71 @@ test('stops an undrafted prospect at a durable offer, reloads the offers, then s
   }
 }, 20_000);
 
+test('declines undrafted offers, banks a rejected tryout, advances the league unsigned, and reloads', async () => {
+  installTestEnvironment();
+  const db = new HoopRushDatabase(testDatabaseName('hoop-legacy-unsigned-recovery'));
+  await db.open();
+  try {
+    const repository = createHoopLegacyUniverseRepository(db);
+    const first = createController(repository, { initialBuild: WEAK_BUILD }).controller;
+    await first.load();
+    first.selectEra('2020s');
+    await first.continueFromSetup();
+    await first.startCareer();
+    expect(first.view.phase).toBe('draft');
+    expect(first.draftView?.onDecline).toBeTypeOf('function');
+
+    await first.declineUndrafted();
+    const unsigned = requireCareer(first.view);
+    expect(unsigned.universe.career?.status).toBe('free-agent');
+    expect(unsigned.unsignedRecovery).not.toBeNull();
+    expect(unsigned.unsignedRecovery?.remainingAttempts).toBe(3);
+    expect(unsigned.unsignedRecovery?.openings.length).toBeGreaterThan(0);
+    expect(unsigned.unsignedRecovery?.canAttempt).toBe(true);
+    expect(unsigned.unsignedRecovery?.canAdvanceLeague).toBe(true);
+    const savedAfterDecline = await repository.open(UNIVERSE_ID);
+    expect(savedAfterDecline?.league?.version).toBe(2);
+    expect(savedAfterDecline?.career?.status).toBe('free-agent');
+    expect(savedAfterDecline?.career?.pendingOffers).toEqual([]);
+    first.dispose();
+
+    const reopened = createController(repository).controller;
+    await reopened.load();
+    const reopenedUnsigned = requireCareer(reopened.view);
+    expect(reopenedUnsigned.unsignedRecovery?.remainingAttempts).toBe(3);
+
+    await reopened.attemptUnsignedRecovery();
+    const attempted = requireCareer(reopened.view);
+    expect(attempted.unsignedRecovery?.attemptsThisSeason).toBe(1);
+    expect(attempted.unsignedRecovery?.remainingAttempts).toBe(2);
+    expect(attempted.unsignedRecovery?.lastAttempt).not.toBeNull();
+    // The weak build is honestly passed over, but the specialist work is banked.
+    expect(attempted.unsignedRecovery?.lastAttempt?.outcomeLabel).toBe('Club passed');
+    expect(attempted.unsignedRecovery?.lastAttempt?.changeLabel).toContain('→');
+    expect(attempted.universe.career?.status).toBe('free-agent');
+
+    await reopened.nextGame();
+    const advanced = requireCareer(reopened.view);
+    expect(advanced.universe.career?.status).toBe('free-agent');
+    expect(advanced.unsignedRecovery?.attemptsThisSeason).toBe(1);
+    expect(advanced.season.progress.leagueGamesPlayed).toBeGreaterThan(0);
+    reopened.dispose();
+
+    const reloaded = createController(repository).controller;
+    await reloaded.load();
+    const reloadedUnsigned = requireCareer(reloaded.view);
+    expect(reloadedUnsigned.unsignedRecovery?.attempts).toHaveLength(1);
+    expect(reloadedUnsigned.unsignedRecovery?.lastAttempt?.outcomeLabel).toBe('Club passed');
+    expect(reloadedUnsigned.universe.career?.status).toBe('free-agent');
+    const saved = await repository.open(UNIVERSE_ID);
+    expect(saved?.career?.unsignedRecoveryAttempts).toHaveLength(1);
+    reloaded.dispose();
+  } finally {
+    await db.delete();
+    db.close();
+  }
+}, 120_000);
+
 test('retrying after a committed signing reuses the stored offer and opens the career', async () => {
   installTestEnvironment();
   const db = new HoopRushDatabase(testDatabaseName('hoop-legacy-signing-retry'));
@@ -541,7 +619,8 @@ test('retrying after a committed signing reuses the stored offer and opens the c
     });
     expect(await db.hoopLegacyCommands.count()).toBe(2);
     const universe = await real.open(UNIVERSE_ID);
-    expect(universe?.league?.version).toBe(1);
+    // Normal draft entry now lands on the canonical v2 league, not v1 additions.
+    expect(universe?.league?.version).toBe(2);
     controller.dispose();
   } finally {
     await db.delete();
@@ -1299,9 +1378,6 @@ test('sends packaged injury profiles and committed health through batched and wa
     await controller.simulateCareer();
     const decision = requireCareer(controller.view).season.decision;
     if (decision === null) throw new Error('Expected a pending decision');
-    expect(batchRequests.length).toBeGreaterThan(0);
-    expect(batchRequests[0]?.injuryProfiles).toEqual(healthProfiles);
-    expect(batchRequests[0]?.health).toBeDefined();
 
     controller.selectApproach('scoring-load');
     await controller.watchDecision();
@@ -1309,6 +1385,13 @@ test('sends packaged injury profiles and committed health through batched and wa
     expect(watchedRequests[0]?.injuryProfiles).toEqual(healthProfiles);
     expect(watchedRequests[0]?.health).toBeDefined();
     expect(watchedRequests[0]?.futureGameDays?.home).toBeDefined();
+
+    // The opener decision queued with no fixtures before it, so the first
+    // batch request only exists once play advances past that stop.
+    await controller.simulateCareer();
+    expect(batchRequests.length).toBeGreaterThan(0);
+    expect(batchRequests[0]?.injuryProfiles).toEqual(healthProfiles);
+    expect(batchRequests[0]?.health).toBeDefined();
     controller.dispose();
   } finally {
     await db.delete();
@@ -1835,6 +1918,32 @@ test('orders Rise opportunities by agent priority and carries a chosen showcase 
     expect(chosenView.showcase?.skipped).toBe(false);
     expect(chosenView.showcase?.result?.note).toBe(chosen.label);
 
+    // The interview is pitched from the prospect's primary: a point guard gets
+    // guard roles (no big-man asks), and taking the off-ball role re-reads the
+    // team fits instead of restating the lead-creator read.
+    const beforeInterview = chosenView;
+    const interviewIds = beforeInterview.interviewRole.options.map((option) => option.id);
+    expect(interviewIds).toContain('primary-creator');
+    expect(interviewIds).toContain('three-and-d');
+    expect(interviewIds).not.toContain('defensive-anchor');
+    expect(interviewIds).not.toContain('stretch-big');
+    expect(beforeInterview.interviewRole.prompt).toContain('clubs ask');
+    expect(beforeInterview.interviewRole.prompt).toContain('estimate only');
+    const offBallRole = beforeInterview.interviewRole.options.find(
+      (option) => option.id === 'three-and-d',
+    );
+    if (offBallRole === undefined) throw new Error('Expected an off-ball guard interview role');
+    controller.setInterviewRole('three-and-d');
+    const afterInterview = builder().assessment;
+    if (afterInterview === null || afterInterview === undefined)
+      throw new Error('Expected a pre-draft assessment');
+    expect(afterInterview.interviewRole.selected).toBe('three-and-d');
+    expect(afterInterview.interview?.note).toContain(offBallRole.label);
+    expect(afterInterview.interview?.note).toContain('strongest read');
+    expect(afterInterview.teamFits).not.toEqual(beforeInterview.teamFits);
+    const topFitAfter = afterInterview.teamFits?.[0];
+    if (topFitAfter === undefined) throw new Error('Expected a team fit after the interview');
+
     await controller.startCareer();
     expect(controller.view.phase).toBe('draft');
     expect(controller.draftView?.scouting.agentPriority?.id).toBe('contention');
@@ -1845,6 +1954,18 @@ test('orders Rise opportunities by agent priority and carries a chosen showcase 
     expect(saved?.draft?.preDraftReport?.agentPriority?.id).toBe('contention');
     expect(saved?.draft?.preDraftReport?.showcase?.choiceId).toBe(chosen.id);
     expect(saved?.draft?.scouting.preDraft?.showcase.choiceId).toBe(chosen.id);
+    // The saved report carries the off-ball interview and the re-read team
+    // fit it produced, replayed verbatim from the persisted facts.
+    expect(saved?.draft?.preDraftReport?.choices.interviewRole).toBe('three-and-d');
+    const savedTopRead = (saved?.draft?.preDraftReport?.teamReads ?? []).find(
+      (read) => read.franchiseId === topFitAfter.franchiseId,
+    );
+    expect(savedTopRead).toMatchObject({
+      franchiseId: topFitAfter.franchiseId,
+      roleNeed: topFitAfter.roleNeed,
+      roleFit: topFitAfter.roleFit,
+      draftAdjustment: topFitAfter.draftAdjustment,
+    });
     controller.dispose();
   } finally {
     await db.delete();

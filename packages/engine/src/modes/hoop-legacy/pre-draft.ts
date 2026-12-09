@@ -7,7 +7,11 @@ import type {
 import { clamp, compareStrings } from '../../domain/math.ts';
 import { createRng } from '../../sim/rng.ts';
 import type { HoopLegacyDraftTeam } from './draft.ts';
-import { hoopLegacyOverallOf, type HoopLegacyProspect } from './prospect.ts';
+import {
+  hoopLegacyOverallOf,
+  resolveHoopLegacyPrimaryPosition,
+  type HoopLegacyProspect,
+} from './prospect.ts';
 import type { HoopLegacyRiseBackground } from './prospect-profile.ts';
 
 export const HOOP_LEGACY_PRE_DRAFT_RULES_VERSION = 'hoop-legacy-pre-draft-v1';
@@ -382,6 +386,147 @@ function roleFitOf(
   return Math.round(skillFit * 0.82 + positionFit * 0.18);
 }
 
+export interface HoopLegacyInterviewOption {
+  readonly id: HoopLegacyInterviewRole;
+  readonly label: string;
+  /** Position-specific reason this role is (or is not) a credible ask. */
+  readonly note: string;
+  /** The question a club asks when the prospect pitches this role. */
+  readonly prompt: string;
+  /** Positions the role definition naturally fits. */
+  readonly positions: readonly Position[];
+  /** Effective ratings the interview is judged on. */
+  readonly ratings: readonly (keyof SimulationRatings)[];
+  /** Fit for the prospect's primary position, when ratings were supplied. */
+  readonly roleFit?: number;
+}
+
+const INTERVIEW_ROLE_LABELS: Readonly<Record<HoopLegacyInterviewRole, string>> = {
+  'primary-creator': 'Primary creator',
+  'scoring-wing': 'Scoring wing',
+  'three-and-d': 'Three-and-D',
+  'defensive-anchor': 'Defensive anchor',
+  'stretch-big': 'Stretch big',
+  connector: 'Connector',
+};
+
+/** Roles a prospect at each primary position can credibly pitch. */
+const INTERVIEW_SHORTLIST: Readonly<Record<Position, readonly HoopLegacyInterviewRole[]>> = {
+  PG: ['primary-creator', 'connector', 'three-and-d'],
+  SG: ['primary-creator', 'scoring-wing', 'three-and-d', 'connector'],
+  SF: ['scoring-wing', 'three-and-d', 'connector'],
+  PF: ['defensive-anchor', 'stretch-big', 'connector'],
+  C: ['defensive-anchor', 'stretch-big'],
+};
+
+/** Lowest primary-creator fit that still sells a lead-creator load. */
+const LEAD_CREATOR_MIN_FIT = 70;
+
+function interviewOptionOf(
+  role: HoopLegacyInterviewRole,
+  primary: Position,
+  ratings?: SimulationRatings,
+): HoopLegacyInterviewOption {
+  const definition = ROLE_DEFINITIONS[role];
+  const roleFit = ratings === undefined ? undefined : roleFitOf(ratings, [primary], role);
+  const credibleLead =
+    role !== 'primary-creator' || roleFit === undefined || roleFit >= LEAD_CREATOR_MIN_FIT;
+  let note: string;
+  let prompt: string;
+  switch (role) {
+    case 'primary-creator':
+      if (credibleLead) {
+        note =
+          primary === 'PG'
+            ? 'Sell starting possessions: handle, pass, and make the right read.'
+            : 'Sell combo-guard creation for a starting or second unit.';
+        prompt = 'Can you run an offense against pressure, night after night?';
+      } else {
+        note = 'Sell second-unit ball security and spot creation, not a lead-creator load.';
+        prompt = 'Can you handle second-unit pressure, keep the ball moving, and pick your spots?';
+      }
+      break;
+    case 'scoring-wing':
+      note = 'Self-created and off-ball scoring from the wing slots.';
+      prompt =
+        'Which scoring actions survive NBA length — pull-up, catch-and-shoot, or rim attacks?';
+      break;
+    case 'three-and-d':
+      note =
+        primary === 'PG'
+          ? 'Off-ball spacing with a point-of-attack defensive job beside a lead guard.'
+          : 'Spot-up spacing plus a defined perimeter defensive job.';
+      prompt = 'Can you space the floor without the ball and guard the opposing wing?';
+      break;
+    case 'defensive-anchor':
+      note = 'Rim protection, the back line, and finishing defensive possessions.';
+      prompt =
+        'How do you guard the pick-and-roll — drop, switch, or both — and who chases the long rebound?';
+      break;
+    case 'stretch-big':
+      note = 'Frontcourt spacing that still rebounds and finishes possessions.';
+      prompt = 'Can your shooting pull a center out, then punish the closeout or hold the glass?';
+      break;
+    case 'connector':
+      note =
+        primary === 'PG'
+          ? 'Secondary creation and second-side reads beside a lead guard.'
+          : 'Glue between stars: secondary reads, defense, and the extra pass.';
+      prompt =
+        'What winning play do you make between stars — second side, cut, screen, or off-ball closeout?';
+      break;
+  }
+  if (!definition.positions.includes(primary)) {
+    note = `Off-position ask for a ${primary}: ${note}`;
+  }
+  return {
+    id: role,
+    label: INTERVIEW_ROLE_LABELS[role],
+    note,
+    prompt,
+    positions: definition.positions,
+    ratings: definition.ratings,
+    ...(roleFit === undefined ? {} : { roleFit }),
+  };
+}
+
+/** The interview variant for any role at the prospect's chosen primary. */
+export function hoopLegacyInterviewOptionFor(
+  role: HoopLegacyInterviewRole,
+  positions: readonly Position[],
+  ratings?: SimulationRatings,
+): HoopLegacyInterviewOption {
+  return interviewOptionOf(role, positions[0] ?? 'SF', ratings);
+}
+
+/**
+ * Position- and skill-aware interview shortlist for the chosen primary (the
+ * first position). A guard whose creation ratings cannot carry a lead load is
+ * steered to off-ball and bench-specialist roles instead; when ratings are
+ * supplied the shortlist is ordered by primary-position role fit.
+ */
+export function hoopLegacyInterviewOptionsFor(
+  positions: readonly Position[],
+  ratings?: SimulationRatings,
+): readonly HoopLegacyInterviewOption[] {
+  const primary = positions[0] ?? 'SF';
+  const options = INTERVIEW_SHORTLIST[primary]
+    .map((role) => interviewOptionOf(role, primary, ratings))
+    .filter(
+      (option) =>
+        option.id !== 'primary-creator' ||
+        option.roleFit === undefined ||
+        option.roleFit >= LEAD_CREATOR_MIN_FIT,
+    );
+  if (ratings === undefined) return options;
+  const catalogIndex = new Map(HOOP_LEGACY_INTERVIEW_ROLES.map((role, index) => [role, index]));
+  return [...options].sort(
+    (left, right) =>
+      (right.roleFit ?? 0) - (left.roleFit ?? 0) ||
+      (catalogIndex.get(left.id) ?? 0) - (catalogIndex.get(right.id) ?? 0),
+  );
+}
+
 function roleNeedOf(roster: readonly SimulationPlayer[], role: HoopLegacyInterviewRole): number {
   if (roster.length === 0) return 40;
   const bestExistingFit = roster.reduce(
@@ -488,10 +633,18 @@ function resolveShowcase(
   priority: HoopLegacyAgentPriority,
 ): ResolvedShowcase {
   const positions = input.prospect.player.positions;
+  // The showcase is written for the athlete's explicit primary, not whichever
+  // playable position sorts first; prospects saved before the primary was
+  // recorded keep the legacy fallback inside the resolver.
+  const primary = resolveHoopLegacyPrimaryPosition(positions, input.prospect.primaryPosition);
+  const orderedPositions: readonly Position[] =
+    primary === undefined
+      ? positions
+      : [primary, ...positions.filter((position) => position !== primary)];
   const ratings = input.prospect.player.ratings;
   const background = input.prospect.riseProfile?.background ?? 'college';
   const scenario = hoopLegacyShowcaseScenario(background);
-  const options = hoopLegacyShowcaseOptionsFor(positions);
+  const options = hoopLegacyShowcaseOptionsFor(orderedPositions);
   const skipped = input.showcase?.skipped === true || input.showcase?.choiceId === undefined;
   const requested = skipped
     ? undefined
@@ -499,7 +652,8 @@ function resolveShowcase(
   const option =
     requested ??
     options.find(
-      (candidate) => candidate.id === hoopLegacyShowcaseDefaultFor(positions, ratings, priority),
+      (candidate) =>
+        candidate.id === hoopLegacyShowcaseDefaultFor(orderedPositions, ratings, priority),
     ) ??
     options[0];
   if (option === undefined) {
@@ -516,7 +670,7 @@ function resolveShowcase(
       100,
     ),
   );
-  const positionNote = ` Showing what a ${positions[0] ?? 'wing'} can do.`;
+  const positionNote = ` Showing what a ${primary ?? 'wing'} can do.`;
   return {
     result: {
       scenarioId: background,

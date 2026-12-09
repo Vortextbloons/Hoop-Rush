@@ -318,6 +318,8 @@ const ASSESSMENT: HoopLegacyAssessmentView = {
   },
   interviewRole: {
     selected: 'three-and-d',
+    prompt:
+      'As a Small forward (SF), clubs ask: Can you space the floor without the ball and guard the opposing wing?',
     options: [
       { id: 'primary-creator', label: 'Primary creator', note: 'On-ball engine' },
       { id: 'scoring-wing', label: 'Scoring wing', note: 'Bucket-getting wing' },
@@ -529,6 +531,13 @@ describe('HoopLegacyRookieBuilderView', () => {
     expect(body).toContain('Page 1 of 1 · 3 portraits');
     expect(body).toContain('aria-pressed="true"');
     expect(body).toContain('portraits/v1/portraits/0000/portrait_000001.webp');
+    // The selected portrait is previewed in the picker itself, and every
+    // published appearance dimension is offered as a combinable filter.
+    expect(body).toContain('Selected portrait');
+    expect(body).toContain('portraits/v1/portraits/0000/portrait_000002.webp');
+    expect(body).toContain('All portraits');
+    expect(body).toContain('skin tone');
+    expect(body).toContain('hairstyle');
   });
 
   test('keeps the picker explained when the library could not load', () => {
@@ -785,6 +794,7 @@ describe('HoopLegacyRookieBuilderView', () => {
     expect(body).toContain('Not run');
     expect(body).toContain('Workout focus');
     expect(body).toContain('Interview role');
+    expect(body).toContain('As a Small forward (SF), clubs ask');
     expect(body).toContain('Threes, midrange, free throws');
     expect(body).toContain('Glue and second-side reads');
     expect(buttonOpeningTag(body, 'Playmaking')).toContain('aria-pressed="true"');

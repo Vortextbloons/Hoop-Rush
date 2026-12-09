@@ -7,6 +7,9 @@ import {
   portraitGalleryPage,
   portraitPageOf,
   randomPortraitEntry,
+  withPortraitFilter,
+  withoutPortraitFilter,
+  type PortraitFilter,
 } from './portrait-picker.js';
 
 function entry(id: string, appearance: Record<string, string>) {
@@ -55,6 +58,49 @@ describe('portrait picker', () => {
       'portrait_000001',
       'portrait_000003',
       'portrait_000004',
+    ]);
+  });
+
+  it('combines two filters, clears each independently, and pages the result', () => {
+    const combined: readonly PortraitFilter[] = withPortraitFilter([], {
+      category: 'skinTone',
+      variation: 'fair',
+    });
+    const both = withPortraitFilter(combined, { category: 'hairstyle', variation: 'buzz-cut' });
+    expect(both).toEqual([
+      { category: 'skinTone', variation: 'fair' },
+      { category: 'hairstyle', variation: 'buzz-cut' },
+    ]);
+
+    const page = portraitGalleryPage(LIBRARY, { filters: both, page: 1, pageSize: 1 });
+    expect(page.total).toBe(2);
+    expect(page.pageCount).toBe(2);
+    expect(page.entries.map((entry) => entry.id)).toEqual(['portrait_000001']);
+    expect(
+      portraitGalleryPage(LIBRARY, { filters: both, page: 2, pageSize: 1 }).entries.map(
+        (entry) => entry.id,
+      ),
+    ).toEqual(['portrait_000004']);
+    expect(portraitPageOf(LIBRARY, both, 'portrait_000004', 1)).toBe(2);
+    // A portrait hidden by the combined filter is not on any filtered page.
+    expect(
+      portraitGalleryPage(LIBRARY, { filters: both, page: 1, pageSize: 10 }).entries.map(
+        (entry) => entry.id,
+      ),
+    ).not.toContain('portrait_000002');
+
+    // Clearing one dimension leaves the other filter in place.
+    const hairOnly = withoutPortraitFilter(both, 'skinTone');
+    expect(portraitGalleryPage(LIBRARY, { filters: hairOnly, page: 1 }).total).toBe(3);
+    const toneOnly = withoutPortraitFilter(both, 'hairstyle');
+    expect(toneOnly).toEqual([{ category: 'skinTone', variation: 'fair' }]);
+    expect(portraitGalleryPage(LIBRARY, { filters: toneOnly, page: 1 }).total).toBe(3);
+    expect(withoutPortraitFilter(toneOnly, 'skinTone')).toEqual([]);
+
+    // Replacing a variation keeps one entry per category.
+    expect(withPortraitFilter(both, { category: 'hairstyle', variation: 'curls' })).toEqual([
+      { category: 'skinTone', variation: 'fair' },
+      { category: 'hairstyle', variation: 'curls' },
     ]);
   });
 

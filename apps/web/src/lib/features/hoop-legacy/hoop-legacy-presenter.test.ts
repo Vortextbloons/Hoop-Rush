@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import {
   hoopRushManifestSchema,
   parseEraSimulationProfile,
+  startingRosterEntryFor,
   type EraSimulationProfile,
   type HoopRushManifest,
 } from '@hoop-rush/data-contracts';
@@ -32,14 +33,17 @@ test('builds all four era choices from the packaged starting rosters and profile
   const eras = hoopLegacyEraOptionsOf(MANIFEST, PROFILES);
 
   expect(eras.map((era) => era.id)).toEqual(['1990s', '2000s', '2010s', '2020s']);
-  expect(eras.map((era) => era.startingSeasonLabel)).toEqual([
-    '1999-00',
-    '2009-10',
-    '2018-19',
-    '2025-26',
-  ]);
+  // Starting seasons come from the packaged manifest entries, not a pinned
+  // modern season: the modern snapshot now starts in 2026-27.
+  expect(eras.map((era) => era.startingSeasonLabel)).toEqual(
+    HOOP_LEGACY_ERA_IDS.map((eraId) => {
+      const entry = startingRosterEntryFor(MANIFEST, eraId);
+      if (entry === null) throw new Error(`missing starting roster ${eraId}`);
+      return entry.seasonKey;
+    }),
+  );
   expect(eras[0]?.seasonLabels).toHaveLength(10);
-  expect(eras[3]?.seasonLabels).toHaveLength(6);
+  expect(eras[3]?.seasonLabels).toEqual([...(PROFILES[3]?.seasons ?? [])].sort());
   expect(eras.every((era) => era.available !== false)).toBe(true);
   expect(eras.every((era) => era.teams.length >= 4)).toBe(true);
   expect(eras[0]?.teams).toHaveLength(5);
@@ -73,7 +77,7 @@ test('pairs each era with a representative real player from its starting season'
   expect(eras[2]?.player?.displayName).toBe('Kawhi Leonard');
   expect(eras[2]?.player?.seasonLabel).toBe('2018-19');
   expect(eras[3]?.player?.displayName).toBe('Nikola Jokić');
-  expect(eras[3]?.player?.seasonLabel).toBe('2025-26');
+  expect(eras[3]?.player?.seasonLabel).toBe(eras[3]?.startingSeasonLabel);
 });
 
 test('labels the modern era without inventing alternate product names', () => {

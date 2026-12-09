@@ -33,9 +33,10 @@ import type {
 } from './hoop-legacy-view.js';
 
 const UNIVERSE_ID = 'legacy-playoffs-integration';
-// With the strong preset this seed places the prospect on a contender, so a
-// real sim reaches a controlled playoff decision instead of an AI-only bracket.
-const SEED = seedSchema.parse('05'.repeat(16));
+// With the strong preset this seed places the prospect on San Antonio, the
+// top-rated team in the 2026-27 snapshot, so a real sim reaches a controlled
+// playoff decision instead of an AI-only bracket.
+const SEED = seedSchema.parse('04'.repeat(16));
 const INITIAL_BUILD = {
   ...hoopLegacyInitialBuilderDraft(),
   ratings: { ...hoopLegacyStandardPresetBuild().ratings },

@@ -627,4 +627,18 @@ describe('hoop legacy rise build preview', () => {
     expect(prospect.riseProfile?.age).toBe(prospect.age);
     expect(createHoopLegacyProspect({ build, seed: SEED })).toEqual(prospect);
   });
+
+  it('records the explicit primary while the playable set stays canonical', () => {
+    const build = riseBuild('college', { positions: ['SG', 'PG'] });
+    const prospect = createHoopLegacyProspect({ build, seed: SEED });
+    expect(prospect.player.positions).toEqual(['PG', 'SG']);
+    expect(prospect.primaryPosition).toBe('SG');
+
+    const single = createHoopLegacyProspect({
+      build: riseBuild('college', { positions: ['SG'] }),
+      seed: SEED,
+    });
+    expect(single.player.positions).toEqual(['SG']);
+    expect(single.primaryPosition).toBe('SG');
+  });
 });

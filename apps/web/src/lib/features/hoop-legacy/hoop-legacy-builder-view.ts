@@ -7,6 +7,7 @@
  * emits typed selections.
  */
 import type {
+  HoopLegacyPlaystyleTendencyKey,
   HoopRushManifest,
   PeakPlayerSeason,
   PortraitLibrary,
@@ -18,7 +19,7 @@ import type {
   HoopLegacyShowcaseChoice,
   HoopLegacyWorkoutFocus,
 } from '@hoop-rush/engine';
-import type { HoopLegacyPortraitView } from './hoop-legacy-view.js';
+import type { HoopLegacyPlaystyleControlView, HoopLegacyPortraitView } from './hoop-legacy-view.js';
 
 export type { HoopLegacyPortraitView };
 export type {
@@ -105,6 +106,14 @@ export interface HoopLegacyPositionOptionView {
 export interface HoopLegacyBodyView {
   readonly selectedPositionId: string | null;
   readonly positions: readonly HoopLegacyPositionOptionView[];
+  /**
+   * Optional secondary position for a standard Rise build. Absent outside
+   * The Rise, so The Lab and authored Origin Stories keep their shipped
+   * single-position inputs. Null means the prospect plays only the primary.
+   */
+  readonly selectedSecondaryPositionId?: string | null;
+  /** Secondary choices, never including the primary position. */
+  readonly secondaryPositions?: readonly HoopLegacyPositionOptionView[];
   readonly measurements: readonly HoopLegacyMeasurementView[];
   readonly bodyTypeLabel?: string | null;
   /** Plain-language size consequence shown beside the body controls. */
@@ -411,6 +420,8 @@ export interface HoopLegacyAssessmentView {
   readonly interviewRole: {
     readonly selected: HoopLegacyInterviewRole;
     readonly options: readonly HoopLegacyAssessmentChoiceView<HoopLegacyInterviewRole>[];
+    /** Position-aware club question for the selected role; null when unavailable. */
+    readonly prompt?: string | null;
   };
   /** Workout/combine read; null until the assessment has run. */
   readonly workout?: HoopLegacyAssessmentReadView | null;
@@ -420,6 +431,23 @@ export interface HoopLegacyAssessmentView {
   /** Short, caller-ordered fit list; the view renders it as given. */
   readonly teamFits?: readonly HoopLegacyAssessmentTeamFitView[];
   readonly updatedLabel?: string | null;
+}
+
+/**
+ * The Rise builder's independent play-style dials. A control with no override
+ * shows the derived value its ratings already imply; setting one makes it a
+ * custom choice carried into the draft. Style never spends budget and never
+ * moves a rating, a cap, or overall.
+ */
+export interface HoopLegacyBuilderPlaystyleView {
+  readonly note: string;
+  readonly controls: readonly HoopLegacyPlaystyleControlView[];
+}
+
+export interface HoopLegacyPlaystyleEdit {
+  readonly key: HoopLegacyPlaystyleTendencyKey;
+  /** Absolute 0–100 value, or null to clear the override back to derived. */
+  readonly value: number | null;
 }
 
 export interface HoopLegacyValidationIssueView {
@@ -472,6 +500,8 @@ export interface HoopLegacyBuilderViewProps {
   readonly story?: HoopLegacyStoryBreakersView | null;
   /** Optional pre-draft combine/workout/interview view for the final stage. */
   readonly assessment?: HoopLegacyAssessmentView | null;
+  /** Rise-only independent style dials; null for The Lab and Origin Stories. */
+  readonly playstyle?: HoopLegacyBuilderPlaystyleView | null;
   /** Career path context shown above the editor. */
   readonly entry?: HoopLegacyCareerEntryView | null;
   /** Feedback for a path or body change that moved ratings or returned a breaker. */
@@ -487,9 +517,13 @@ export interface HoopLegacyBuilderViewProps {
   readonly onStageChange: (stage: HoopLegacyBuilderStageId) => void;
   readonly onIdentityChange: (patch: HoopLegacyIdentityPatch) => void;
   readonly onPositionChange: (positionId: string) => void;
+  /** Empty value clears the secondary position; absent outside The Rise. */
+  readonly onSecondaryPositionChange?: (positionId: string) => void;
   readonly onPortraitSelect: (portraitId: string) => void;
   readonly onMeasurementChange: (edit: HoopLegacyMeasurementEdit) => void;
   readonly onRatingChange: (edit: HoopLegacyRatingEdit) => void;
+  /** Sets one style dial, or clears its override with a null value. */
+  readonly onPlaystyleChange?: (edit: HoopLegacyPlaystyleEdit) => void;
   readonly onBackgroundChange?: (backgroundId: string) => void;
   readonly onStandoutToolChange?: (rating: HoopLegacyRatingKey | null) => void;
   readonly onCapBreakerChange?: (slotIndex: number, rating: HoopLegacyRatingKey | null) => void;

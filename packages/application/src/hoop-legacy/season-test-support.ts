@@ -4,6 +4,7 @@ import {
   hoopLegacyCapBreakerSpendCommitInputSchema,
   hoopLegacyEarnedCapBreakerCommitInputSchema,
   hoopLegacyPlayoffBatchReceiptSchema,
+  hoopLegacyPlaystyleCommitInputSchema,
   hoopLegacyPositionAssignmentCommitInputSchema,
   hoopLegacyPregameChoiceReceiptSchema,
   hoopLegacyRotationAuditionCommitInputSchema,
@@ -21,6 +22,8 @@ import {
   type HoopLegacyGameFacts,
   type HoopLegacyPlayoffBatchCommitInput,
   type HoopLegacyPlayoffBatchReceipt,
+  type HoopLegacyPlaystyleCommitInput,
+  type HoopLegacyPlaystyleReceipt,
   type HoopLegacyPlayoffGameFacts,
   type HoopLegacyPlayoffPregameChoiceCommitInput,
   type HoopLegacyPositionAssignmentCommitInput,
@@ -66,6 +69,7 @@ import type {
   HoopLegacyRotationAuditionCommitResult,
   HoopLegacyOffseasonCommitResult,
   HoopLegacyPlayoffBatchCommitResult,
+  HoopLegacyPlaystyleCommitResult,
   HoopLegacyPregameChoiceCommitResult,
   HoopLegacyPositionAssignmentCommitResult,
   HoopLegacySeasonBatchCommitResult,
@@ -676,6 +680,34 @@ export class MemoryHoopLegacySeasonRepository implements HoopLegacySeasonReposit
     this.universe = validated.universe;
     this.careerCommands.set(validated.command.commandId, {
       kind: 'cap-breaker-spend',
+      command: validated.command,
+      receipt: validated.receipt,
+    });
+    return { status: 'committed', receipt: validated.receipt };
+  }
+
+  async commitPlaystyle(
+    input: HoopLegacyPlaystyleCommitInput,
+  ): Promise<HoopLegacyPlaystyleCommitResult> {
+    const validated = hoopLegacyPlaystyleCommitInputSchema.parse(input);
+    const stored = this.careerCommands.get(validated.command.commandId);
+    if (stored !== undefined) {
+      if (
+        stored.kind !== 'playstyle' ||
+        canonicalJson(stored.command) !== canonicalJson(validated.command)
+      ) {
+        throw conflict('playstyle command payload changed');
+      }
+      return { status: 'replayed', receipt: stored.receipt as HoopLegacyPlaystyleReceipt };
+    }
+    const universe = this.universe;
+    if (universe === null) throw new Error('missing universe');
+    if (universe.revision !== validated.command.expectedRevision) {
+      throw stale('stale playstyle update');
+    }
+    this.universe = validated.universe;
+    this.careerCommands.set(validated.command.commandId, {
+      kind: 'playstyle',
       command: validated.command,
       receipt: validated.receipt,
     });

@@ -26,7 +26,10 @@ export interface PortraitGalleryPage {
 }
 
 export interface PortraitGalleryQuery {
-  readonly filter: PortraitFilter | null;
+  /** Legacy single-dimension filter; combined with `filters` when both are set. */
+  readonly filter?: PortraitFilter | null;
+  /** Combined filters: a portrait must match every dimension. */
+  readonly filters?: readonly PortraitFilter[];
   readonly page: number;
   readonly pageSize?: number;
 }
@@ -80,9 +83,47 @@ export function portraitCategories(library: PortraitLibrary): readonly PortraitC
   return indexOf(library).categories;
 }
 
-function entriesFor(library: PortraitLibrary, filter: PortraitFilter | null) {
-  if (filter === null) return library.portraits;
-  return indexOf(library).filtered.get(filterKey(filter.category, filter.variation)) ?? [];
+/** Dedupe by category (last wins) so one dimension never appears twice. */
+function normalizeFilters(filters: readonly PortraitFilter[]): readonly PortraitFilter[] {
+  const byCategory = new Map<string, PortraitFilter>();
+  for (const filter of filters) byCategory.set(filter.category, filter);
+  return [...byCategory.values()];
+}
+
+function queryFilters(query: PortraitGalleryQuery): readonly PortraitFilter[] {
+  return normalizeFilters([
+    ...(query.filters ?? []),
+    ...(query.filter === null || query.filter === undefined ? [] : [query.filter]),
+  ]);
+}
+
+/** Replace the variation for a category, or append it when not yet filtered. */
+export function withPortraitFilter(
+  filters: readonly PortraitFilter[],
+  filter: PortraitFilter,
+): readonly PortraitFilter[] {
+  if (!filters.some((existing) => existing.category === filter.category)) {
+    return [...filters, filter];
+  }
+  return filters.map((existing) => (existing.category === filter.category ? filter : existing));
+}
+
+/** Drop one dimension, leaving every other active filter untouched. */
+export function withoutPortraitFilter(
+  filters: readonly PortraitFilter[],
+  category: string,
+): readonly PortraitFilter[] {
+  return filters.filter((filter) => filter.category !== category);
+}
+
+function entriesFor(library: PortraitLibrary, filters: readonly PortraitFilter[]) {
+  if (filters.length === 0) return library.portraits;
+  const [first, ...rest] = filters as [PortraitFilter, ...PortraitFilter[]];
+  const bucket = indexOf(library).filtered.get(filterKey(first.category, first.variation)) ?? [];
+  if (rest.length === 0) return bucket;
+  return bucket.filter((entry) =>
+    rest.every((filter) => entry.appearance[filter.category] === filter.variation),
+  );
 }
 
 /** One page of thumbnails for the current filter; the page is clamped to the range. */
@@ -91,7 +132,7 @@ export function portraitGalleryPage(
   query: PortraitGalleryQuery,
 ): PortraitGalleryPage {
   const pageSize = Math.max(1, query.pageSize ?? PORTRAIT_PAGE_SIZE);
-  const entries = entriesFor(library, query.filter);
+  const entries = entriesFor(library, queryFilters(query));
   const pageCount = Math.max(1, Math.ceil(entries.length / pageSize));
   const page = Math.min(Math.max(1, Math.trunc(query.page)), pageCount);
   const start = (page - 1) * pageSize;
@@ -103,14 +144,17 @@ export function portraitGalleryPage(
   };
 }
 
-/** The page a specific portrait appears on under the given filter. */
+/** The page a specific portrait appears on under the given filter(s). */
 export function portraitPageOf(
   library: PortraitLibrary,
-  filter: PortraitFilter | null,
+  filter: PortraitFilter | readonly PortraitFilter[] | null,
   portraitId: string,
   pageSize: number = PORTRAIT_PAGE_SIZE,
 ): number {
-  const entries = entriesFor(library, filter);
+  const filters = normalizeFilters(
+    filter === null ? [] : Array.isArray(filter) ? filter : [filter],
+  );
+  const entries = entriesFor(library, filters);
   const index = entries.findIndex((entry) => entry.id === portraitId);
   if (index < 0) return 1;
   return Math.floor(index / Math.max(1, pageSize)) + 1;

@@ -116,6 +116,16 @@ export {
   type OpenHoopLegacyUnsignedRecoveryInput,
 } from './unsigned-recovery.ts';
 export {
+  HOOP_LEGACY_PLAYSTYLE_CONTROLS,
+  openHoopLegacyPlaystyle,
+  updateHoopLegacyPlaystyle,
+  type HoopLegacyPlaystyleControl,
+  type HoopLegacyPlaystyleOutcome,
+  type HoopLegacyPlaystyleSnapshot,
+  type OpenHoopLegacyPlaystyleInput,
+  type UpdateHoopLegacyPlaystyleInput,
+} from './playstyle.ts';
+export {
   openHoopLegacyRookieOpportunity,
   reviewHoopLegacyRotationAudition,
   startHoopLegacyRotationAudition,
@@ -175,6 +185,7 @@ export type {
   HoopLegacyPlayoffFixtureSimulationRequest,
   HoopLegacyPlayoffFixtureSimulator,
   HoopLegacyPlayerSeasonFactsRead,
+  HoopLegacyPlaystyleCommitResult,
   HoopLegacyPositionAssignmentCommitResult,
   HoopLegacyPregameChoiceCommitResult,
   HoopLegacyRepositoryDependencies,

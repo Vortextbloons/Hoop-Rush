@@ -12,6 +12,7 @@ import {
 import { clamp } from '../../domain/math.ts';
 import { canPlay, playableSlotGroups } from '../../domain/positions.ts';
 import { hoopLegacyAuditionEvaluationFor, hoopLegacyRoleForMinutes } from './opportunity.ts';
+import { resolveHoopLegacyPrimaryPosition } from './prospect.ts';
 
 /**
  * V1.5 temporary position assignments. The staff proposes one off-primary spot
@@ -34,6 +35,13 @@ const MAX_AHEAD = 3;
 
 export interface HoopLegacyPositionAssignmentInput {
   readonly controlledPlayerId: string;
+  /**
+   * The athlete's explicit builder-chosen primary position. It is validated
+   * against the controlled player's canonical playable set; when absent or
+   * not playable, the plan keeps the legacy fallback (the first canonical
+   * playable position) used by saves written before the primary was recorded.
+   */
+  readonly preferredPosition?: Position;
   readonly role: HoopLegacyCareerRole;
   readonly roster: readonly SimulationPlayer[];
   readonly availability?: readonly FullCourtAvailabilityEntry[];
@@ -157,6 +165,7 @@ function opponentTargetOf(
 function needFor(input: {
   readonly position: Position;
   readonly controlled: SimulationPlayer;
+  readonly preferredPosition: Position;
   readonly controlledValue: number;
   readonly roster: readonly SimulationPlayer[];
   readonly availability?: readonly FullCourtAvailabilityEntry[];
@@ -203,7 +212,7 @@ function needFor(input: {
       need: 'injury-cover',
       score: 3,
       reason: `${injuredEstablished.displayName} is out at ${label}; the staff needs a ${group} to cover the rotation.`,
-      tradeOff: `Covering ${label} means leaving your preferred ${input.controlled.positions[0] ?? 'spot'} role while ${injuredEstablished.displayName} is out.`,
+      tradeOff: `Covering ${label} means leaving your preferred ${input.preferredPosition} role while ${injuredEstablished.displayName} is out.`,
       ahead,
     };
   }
@@ -278,8 +287,11 @@ function optionOf(input: {
 
 /**
  * Chooses one off-primary position only when health, depth, or the opponent
- * makes it a real staff need. Preferences are the athlete's playable positions
- * in order, so the assignment never asks for a position they cannot play.
+ * makes it a real staff need. The preferred position is the athlete's explicit
+ * saved primary when one is recorded and playable; otherwise it is the legacy
+ * fallback (the first canonical playable position). Every other playable
+ * position stays an eligible assignment, so the assignment never asks for a
+ * position they cannot play.
  */
 export function hoopLegacyPositionAssignmentPlan(
   input: HoopLegacyPositionAssignmentInput,
@@ -290,10 +302,13 @@ export function hoopLegacyPositionAssignmentPlan(
       `hoop legacy: position assignment input lost controlled player ${input.controlledPlayerId}`,
     );
   }
-  const preferredPosition = controlled.positions[0];
+  const preferredPosition = resolveHoopLegacyPrimaryPosition(
+    controlled.positions,
+    input.preferredPosition,
+  );
   if (preferredPosition === undefined) return null;
   const controlledValue = playerValue(controlled);
-  const alternatives = [...new Set(controlled.positions.slice(1))].filter(
+  const alternatives = [...new Set(controlled.positions)].filter(
     (position) => position !== preferredPosition,
   );
   if (alternatives.length === 0) return null;
@@ -303,6 +318,7 @@ export function hoopLegacyPositionAssignmentPlan(
     const candidate = needFor({
       position,
       controlled,
+      preferredPosition,
       controlledValue,
       roster: input.roster,
       ...(input.availability === undefined ? {} : { availability: input.availability }),

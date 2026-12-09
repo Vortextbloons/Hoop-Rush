@@ -91,6 +91,10 @@
     onSelectCapBreakerRating = () => undefined,
     onSpendCapBreaker = () => undefined,
     onRetryCapBreaker = () => undefined,
+    onPlaystyleTendencyChange = () => undefined,
+    onClearPlaystyleTendency = () => undefined,
+    onSavePlaystyle = () => undefined,
+    onRetryPlaystyle = () => undefined,
     onSelectHistorySeason,
     audition = null,
     onStartAudition,
@@ -652,6 +656,10 @@
         {onSelectCapBreakerRating}
         {onSpendCapBreaker}
         {onRetryCapBreaker}
+        {onPlaystyleTendencyChange}
+        {onClearPlaystyleTendency}
+        {onSavePlaystyle}
+        {onRetryPlaystyle}
       />
     {:else if destination === 'season' && seasonDestination !== null}
       <HoopLegacySeasonPanel

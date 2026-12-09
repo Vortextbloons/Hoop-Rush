@@ -56,6 +56,7 @@ export {
   type HoopLegacyOffseasonCommandLookup,
   type HoopLegacyOffseasonCommitResult,
   type HoopLegacyPlayoffBatchCommitResult,
+  type HoopLegacyPlaystyleCommitResult,
   type HoopLegacyPregameChoiceCommitResult,
   type HoopLegacySeasonBatchCommitResult,
   type HoopLegacySeasonCommandLookup,
