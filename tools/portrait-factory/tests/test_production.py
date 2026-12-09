@@ -97,9 +97,18 @@ class PipelineTests(FactoryTestCase):
         result = outcome.result
         assert result is not None
         self.assertEqual(result.portrait_image.mode, "RGBA")
+        self.assertEqual(result.reference_image.mode, "RGBA")
         self.assertEqual(result.mask_image.mode, "L")
         self.assertEqual(result.width, self.settings.image.published_resolution)
         self.assertLessEqual(len(result.portrait_bytes), self.settings.image.average_portrait_bytes)
+
+    def test_stage_timings_are_recorded_for_accepted_candidates(self) -> None:
+        timings: dict[str, float] = {}
+        outcome = process_candidate(portrait_fixture(), self.settings, timings=timings)
+        self.assertIsNone(outcome.rejection)
+        for stage in ("matte", "detect", "dedupe", "encode"):
+            self.assertIn(stage, timings)
+            self.assertGreaterEqual(timings[stage], 0.0)
 
     def test_flat_image_is_rejected_before_processing(self) -> None:
         from PIL import Image
@@ -219,6 +228,9 @@ class RunnerTests(FactoryTestCase):
         Planner(self.database, self.repository, self.taxonomy, self.settings).plan()
         stats = self._runner().run(limit=6)
         self.assertGreater(stats.accepted, 0)
+        snapshot = stats.snapshot()
+        for stage in ("matte", "detect", "dedupe", "encode", "publish"):
+            self.assertIn(stage, snapshot["stage_seconds"])
         with self.database.open() as connection:
             rows = self.repository.all_published(connection)
         self.assertEqual(len(rows), stats.accepted)
@@ -265,6 +277,23 @@ class RunnerTests(FactoryTestCase):
 
         self.assertTrue(backend.batch_sizes)
         self.assertLessEqual(max(backend.batch_sizes), 3)
+
+    def test_parallel_backends_generate_the_same_run(self) -> None:
+        Planner(self.database, self.repository, self.taxonomy, self.settings).plan()
+        stats = ProductionRunner(
+            database=self.database,
+            repository=self.repository,
+            taxonomy=self.taxonomy,
+            settings=self.settings,
+            backends=[FakeBackend(), FakeBackend()],
+        ).run(limit=6)
+
+        self.assertEqual(stats.generated, 6)
+        self.assertEqual(stats.accepted + stats.rejected, 6)
+        with self.database.open() as connection:
+            rows = self.repository.all_published(connection)
+        self.assertEqual(len(rows), stats.accepted)
+        self.assertEqual(len({str(row["portrait_id"]) for row in rows}), len(rows))
 
     def test_rejections_record_a_reason(self) -> None:
         Planner(self.database, self.repository, self.taxonomy, self.settings).plan()

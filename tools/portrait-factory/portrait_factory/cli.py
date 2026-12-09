@@ -13,7 +13,7 @@ from pathlib import Path
 
 from .appearance.sampling import CoverageView
 from .appearance.taxonomy import load_taxonomy
-from .backends import GenerationError, create_backend
+from .backends import GenerationError, create_backend, create_backends
 from .production.benchmark import run_benchmark
 from .production.cleanup import cleanup
 from .production.planner import Planner
@@ -70,14 +70,15 @@ def _cmd_produce(args) -> int:
         f"target {plan.target} (accepted {plan.accepted_before})"
     )
 
-    backend = create_backend(settings)
+    backends = create_backends(settings)
+    print(f"generation workers: {len(backends)}")
     matte = build_subject_matte(settings.backend.matte_model or None)
     runner = ProductionRunner(
         database=database,
         repository=repository,
         taxonomy=taxonomy,
         settings=settings,
-        backend=backend,
+        backends=backends,
         matte=matte,
     )
     try:
@@ -161,14 +162,14 @@ def _cmd_preview(args) -> int:
     plan = planner.plan()
     print(f"plan: {plan.total_candidates} candidates planned, target {plan.target}")
 
-    backend = create_backend(settings)
+    backends = create_backends(settings)
     matte = build_subject_matte(settings.backend.matte_model or None)
     runner = ProductionRunner(
         database=database,
         repository=repository,
         taxonomy=taxonomy,
         settings=settings,
-        backend=backend,
+        backends=backends,
         matte=matte,
     )
     try:

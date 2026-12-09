@@ -89,6 +89,13 @@ sd-server.exe -m sdxl_lightning_4step.safetensors --listen-port 1234 --model-dir
 python -m portrait_factory produce --limit 100
 ```
 
+`runner.generation_workers` (default 2) runs that many sd-server instances in
+parallel on consecutive ports (1234, 1235, ...), each with the checkpoint
+resident (~4.9 GB VRAM apiece). `preview` starts every instance for you; for
+`produce`, start each instance yourself on its port before running. One
+instance still renders its share sequentially with explicit seeds — the
+parallelism is across instances, never concurrent calls into one instance.
+
 Measured working recipe (RX 9060 XT, Vulkan):
 
 | Setting | Value | Why |
@@ -198,7 +205,8 @@ coverage.
 
 - Raising `target_portraits` appends work; it never re-keys or resets the library.
 - Portrait ids are permanent and monotonically assigned (`portrait_000001`).
-- Raw generation files are deleted as each candidate finishes.
+- Raw generation images stay in memory through the bounded hand-off queue; nothing is written to disk per candidate.
+- Run stats report per-stage processing seconds (`matte`, `detect`, `dedupe`, `encode`, `publish`, summed across processing workers) next to generation seconds, so a CPU-bound run is visible instead of guessing.
 - Rejections are recorded with a reason before their files are removed.
 - Paused or interrupted runs return in-flight candidates to `pending`.
 - Published assets are validated by `validate` before `export`.

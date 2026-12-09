@@ -41,7 +41,7 @@ class Backend(Protocol):
     def close(self) -> None: ...
 
 
-def create_backend(settings) -> Backend:
+def create_backend(settings, endpoint: str | None = None) -> Backend:
     """Construct the configured backend, importing heavy deps only when used."""
     name = settings.backend.backend
     if name == "fake":
@@ -82,10 +82,29 @@ def create_backend(settings) -> Backend:
             if model_id == "synthetic-v1":
                 model_id = chosen.id
         return SdcppServerBackend(
-            endpoint=settings.backend.server_endpoint,
+            endpoint=endpoint or settings.backend.server_endpoint,
             model_id=model_id,
             steps=steps,
             cfg_scale=cfg_scale,
             timeout=settings.backend.server_timeout,
         )
     raise GenerationError(f"unknown backend: {name!r}")
+
+
+def create_backends(settings) -> list[Backend]:
+    """Backends for a production run, honouring `runner.generation_workers`.
+
+    Only the server backend parallelises: each worker is its own sd-server
+    instance on a consecutive port, because one instance renders requests
+    sequentially. Every other backend is stateless per call but has a single
+    process/endpoint behind it, so it stays a single worker.
+    """
+    if settings.backend.backend == "sdcpp-server":
+        from .sdcpp_server import server_endpoints
+
+        count = max(1, settings.runner.generation_workers)
+        return [
+            create_backend(settings, endpoint=endpoint)
+            for endpoint in server_endpoints(settings.backend.server_endpoint, count)
+        ]
+    return [create_backend(settings)]

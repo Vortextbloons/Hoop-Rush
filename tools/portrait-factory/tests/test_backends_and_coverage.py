@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 
 from PIL import Image
 
@@ -12,6 +13,8 @@ from portrait_factory.backends.presets import (
     preset,
     production_presets,
 )
+from portrait_factory.backends import create_backends
+from portrait_factory.backends.sdcpp_server import server_endpoints
 from portrait_factory.imaging.matte import BorderColorMatte, subject_fraction
 from portrait_factory.imaging.subject_matte import (
     DEFAULT_MODEL_PATH,
@@ -124,6 +127,26 @@ class CoverageTreeTests(FactoryTestCase):
             self.assertNotIn("coverage/", entry["mask"])
 
 
+class ParallelGenerationTests(FactoryTestCase):
+    def test_server_endpoints_use_consecutive_ports(self) -> None:
+        self.assertEqual(
+            server_endpoints("http://127.0.0.1:1234", 3),
+            ["http://127.0.0.1:1234", "http://127.0.0.1:1235", "http://127.0.0.1:1236"],
+        )
+        self.assertEqual(
+            server_endpoints("http://127.0.0.1:1234", 1), ["http://127.0.0.1:1234"]
+        )
+
+    def test_non_server_backend_stays_single_worker(self) -> None:
+        # The loaded test settings ask for parallel generation, but only the
+        # sd-server backend has parallel instances behind it.
+        self.assertGreaterEqual(self.settings.runner.generation_workers, 1)
+        settings = replace(
+            self.settings, backend=replace(self.settings.backend, backend="fake")
+        )
+        self.assertEqual(len(create_backends(settings)), 1)
+
+
 class SubjectMatteTests(FactoryTestCase):
     def test_build_falls_back_when_model_missing(self) -> None:
         matte = build_subject_matte(self.temp_dir / "absent.onnx")
@@ -145,7 +168,9 @@ class SubjectMatteTests(FactoryTestCase):
 
         outcome = process_candidate(portrait_fixture(), self.settings, matte=CountingMatte())
         self.assertIsNone(outcome.rejection)
-        self.assertTrue(calls)
+        # One matte pass per candidate: the reference image reuses the alpha
+        # instead of running the matte a second time.
+        self.assertEqual(len(calls), 1)
 
     def test_onnx_matte_matches_colour_contract_when_available(self) -> None:
         if not DEFAULT_MODEL_PATH.is_file():

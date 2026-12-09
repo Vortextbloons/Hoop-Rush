@@ -1,9 +1,9 @@
 """Bounded, concurrent production runner.
 
-GPU generation and CPU processing overlap through a fixed-size queue. Nothing
-outside the queue accumulates: raw images exist only on disk for the candidate
-currently in flight, and are deleted as soon as the candidate is accepted,
-rejected, or interrupted.
+GPU generation and CPU processing overlap through a fixed-size in-memory
+queue. Raw images stay in RAM between generation and processing and are
+dropped as soon as the candidate is accepted or rejected; the queue bound is
+what keeps that memory bounded.
 
 Pause/resume is durable: pausing stops claiming new work and returns in-flight
 candidates to `pending`, so an interrupted run restarts from the same plan.
@@ -16,9 +16,12 @@ import json
 import queue
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
+
+from PIL import Image
 
 from ..appearance.prompt import build_prompt
 from ..backends import Backend, GenerationError, GenerationRequest
@@ -40,6 +43,7 @@ class RunnerStats:
     rejected: int = 0
     generation_seconds: float = 0.0
     processing_seconds: float = 0.0
+    stage_seconds: dict[str, float] = field(default_factory=dict)
     rejections: dict[str, int] = field(default_factory=dict)
 
     def record_rejection(self, reason: str) -> None:
@@ -54,6 +58,11 @@ class RunnerStats:
             "rejected": self.rejected,
             "generation_seconds": round(self.generation_seconds, 2),
             "processing_seconds": round(self.processing_seconds, 2),
+            # Summed across processing workers (worker-seconds, not wall time):
+            # divide by the processing worker count to compare against generation.
+            "stage_seconds": {
+                name: round(seconds, 2) for name, seconds in sorted(self.stage_seconds.items())
+            },
             "seconds_per_image": round(self.generation_seconds / generated, 3),
             "rejections": dict(self.rejections),
         }
@@ -67,14 +76,19 @@ class ProductionRunner:
         repository: ProductionRepository,
         taxonomy,
         settings: FactorySettings,
-        backend: Backend,
+        backend: Backend | None = None,
+        backends: list[Backend] | None = None,
         matte=None,
     ) -> None:
         self.database = database
         self.repository = repository
         self.taxonomy = taxonomy
         self.settings = settings
-        self.backend = backend
+        resolved = list(backends) if backends else ([backend] if backend is not None else [])
+        if not resolved:
+            raise ValueError("ProductionRunner needs at least one backend")
+        self.backends = resolved
+        self.backend = resolved[0]
         self.matte = matte
         self.stats = RunnerStats()
 
@@ -132,13 +146,14 @@ class ProductionRunner:
 
         # A server backend needs its weights loaded before real requests; a cold
         # first call fails and would waste a candidate.
-        warmup = getattr(self.backend, "warmup", None)
-        if callable(warmup):
-            try:
-                warmup()
-            except GenerationError:
-                # Not fatal: the first real request will surface the error.
-                pass
+        for backend in self.backends:
+            warmup = getattr(backend, "warmup", None)
+            if callable(warmup):
+                try:
+                    warmup()
+                except GenerationError:
+                    # Not fatal: the first real request will surface the error.
+                    pass
 
         finished = 0
         try:
@@ -176,7 +191,7 @@ class ProductionRunner:
 
                 started = time.perf_counter()
                 try:
-                    images = self.backend.generate_batch(requests)
+                    images = self._generate(requests)
                 except GenerationError as error:
                     with self._lock:
                         self._error = error
@@ -188,10 +203,7 @@ class ProductionRunner:
                     self.stats.generated += len(images)
 
                 for (candidate, appearance), image in zip(jobs, images):
-                    raw_path = assets.raw_candidate_path(self.settings, candidate.candidate_id)
-                    raw_path.parent.mkdir(parents=True, exist_ok=True)
-                    image.save(raw_path, format="PNG")
-                    self._queue.put((candidate.candidate_id, appearance, raw_path))
+                    self._queue.put((candidate.candidate_id, appearance, image))
                     finished += 1
         finally:
             self._queue.join()
@@ -199,12 +211,54 @@ class ProductionRunner:
                 self._queue.put(None)
             for thread in processing_threads:
                 thread.join(timeout=60)
-            self.backend.close()
+            for backend in self.backends:
+                backend.close()
 
         return self.stats
 
     def _batch_size(self) -> int:
         return max(1, self.settings.runner.generation_batch)
+
+    def _generate(self, requests: list[GenerationRequest]) -> list[Image.Image]:
+        """Render one claimed batch, spreading it across parallel backends.
+
+        With a single backend this is exactly the old sequential path. With
+        several (one per sd-server instance), requests are dealt round-robin
+        so concurrent requests land on different instances; each instance
+        still renders its sub-batch sequentially with explicit seeds.
+        """
+        if len(self.backends) == 1 or len(requests) <= 1:
+            return self.backends[0].generate_batch(requests)
+
+        indexed: list[list[tuple[int, GenerationRequest]]] = [
+            [] for _ in self.backends
+        ]
+        for position, request in enumerate(requests):
+            indexed[position % len(self.backends)].append((position, request))
+
+        results: list[Image.Image] = [None] * len(requests)  # type: ignore[list-item]
+        with ThreadPoolExecutor(max_workers=len(self.backends)) as executor:
+            futures = {
+                executor.submit(
+                    backend.generate_batch, [request for _, request in group]
+                ): group
+                for backend, group in zip(self.backends, indexed)
+                if group
+            }
+            for future in as_completed(futures):
+                group = futures[future]
+                images = future.result()
+                if len(images) != len(group):
+                    raise GenerationError(
+                        f"backend returned {len(images)} images for {len(group)} requests"
+                    )
+                for (position, _request), image in zip(group, images):
+                    results[position] = image
+        return results
+
+    def _record_stage(self, name: str, seconds: float) -> None:
+        with self._lock:
+            self.stats.stage_seconds[name] = self.stats.stage_seconds.get(name, 0.0) + seconds
 
     def _claim_batch(self, count: int) -> list[tuple[object, dict[str, str]]]:
         """Claim pending candidates from several configurations.
@@ -280,43 +334,42 @@ class ProductionRunner:
             self.repository.mark_pending(connection, candidate_id)
 
     def _worker(self) -> None:
-        from PIL import Image
-
         while True:
             item = self._queue.get()
             try:
                 if item is None:
                     return
-                candidate_id, appearance, raw_path = item
-                self._process(candidate_id, appearance, raw_path)
+                candidate_id, appearance, image = item
+                self._process(candidate_id, appearance, image)
             finally:
                 self._queue.task_done()
 
-    def _process(self, candidate_id: int, appearance: dict[str, str], raw_path: Path) -> None:
-        from PIL import Image
-
+    def _process(self, candidate_id: int, appearance: dict[str, str], image: Image.Image) -> None:
         outcome = None
+        timings: dict[str, float] = {}
+        started = time.perf_counter()
         try:
-            with Image.open(raw_path) as loaded:
-                raw = loaded.convert("RGB").copy()
-            started = time.perf_counter()
             outcome = process_candidate(
-                raw, self.settings, index=self._index, matte=self.matte
+                image, self.settings, index=self._index, matte=self.matte, timings=timings
             )
-            with self._lock:
-                self.stats.processing_seconds += time.perf_counter() - started
         except Exception as error:  # noqa: BLE001 - one bad image must not kill the run
             self._reject(candidate_id, "processing_error", str(error))
-            self._cleanup_raw(raw_path)
             return
+        finally:
+            with self._lock:
+                self.stats.processing_seconds += time.perf_counter() - started
+                for name, seconds in timings.items():
+                    self.stats.stage_seconds[name] = (
+                        self.stats.stage_seconds.get(name, 0.0) + seconds
+                    )
 
         if outcome.rejection is not None or outcome.result is None:
             reason = outcome.rejection.reason if outcome.rejection is not None else "unknown"
             detail = outcome.rejection.detail if outcome.rejection is not None else None
             self._reject(candidate_id, reason or "unknown", detail)
-            self._cleanup_raw(raw_path)
             return
 
+        publish_started = time.perf_counter()
         try:
             self._publish(candidate_id, appearance, outcome.result)
         except DuplicatePortrait as error:
@@ -324,7 +377,7 @@ class ProductionRunner:
         except Exception as error:  # noqa: BLE001 - keep the run alive, record honestly
             self._reject(candidate_id, "publish_error", str(error))
         finally:
-            self._cleanup_raw(raw_path)
+            self._record_stage("publish", time.perf_counter() - publish_started)
 
     def _reject(self, candidate_id: int, reason: str, detail: str | None) -> None:
         with self.database.open() as connection:
@@ -409,8 +462,3 @@ class ProductionRunner:
         with self._lock:
             self.stats.accepted += 1
 
-    def _cleanup_raw(self, raw_path: Path) -> None:
-        try:
-            raw_path.unlink(missing_ok=True)
-        except OSError:
-            pass

@@ -30,6 +30,7 @@ import urllib.request
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
+from urllib.parse import urlparse, urlunparse
 
 from PIL import Image
 
@@ -153,15 +154,26 @@ class SdcppServerBackend:
     def generate_batch(self, requests: list[GenerationRequest]) -> list[Image.Image]:
         """Sequential requests, one explicit seed each.
 
-        The server keeps weights resident between calls, so this is already the
-        fast path. Concurrency is deliberately avoided: a single GPU serialises
-        the work anyway, and interleaving requests would make timing and seed
-        reproducibility harder to reason about.
+        One instance renders one request at a time, so parallelism comes from
+        running several instances (see `server_endpoints`) and letting the
+        runner spread sub-batches across them, never from concurrent calls
+        into a single instance.
         """
         return [self.generate(request) for request in requests]
 
     def close(self) -> None:
         return None
+
+
+def server_endpoints(endpoint: str, count: int) -> list[str]:
+    """Endpoints for `count` parallel instances on consecutive ports."""
+    parsed = urlparse(endpoint)
+    host = parsed.hostname or "127.0.0.1"
+    base_port = parsed.port or 1234
+    return [
+        urlunparse(parsed._replace(netloc=f"{host}:{base_port + offset}"))
+        for offset in range(max(1, count))
+    ]
 
 
 def probe_server(endpoint: str = DEFAULT_ENDPOINT) -> ServerHealth:

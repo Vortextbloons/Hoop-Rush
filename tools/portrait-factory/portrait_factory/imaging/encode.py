@@ -43,7 +43,7 @@ def encode_portrait(
     *,
     quality: int,
     budget_bytes: int,
-    method: int = 6,
+    method: int = 4,
 ) -> EncodedAsset:
     """Encode an RGBA portrait to WebP, stepping quality down to meet budget."""
     if image.mode != "RGBA":
@@ -67,12 +67,12 @@ def encode_portrait(
     return EncodedAsset(data=last, width=image.width, height=image.height)
 
 
-def encode_mask(mask: Image.Image, *, quality: int) -> EncodedAsset:
+def encode_mask(mask: Image.Image, *, quality: int, method: int = 4) -> EncodedAsset:
     """Encode a grayscale jersey mask as WebP (lossy is fine for soft coverage)."""
     if mask.mode != "L":
         mask = mask.convert("L")
     buffer = io.BytesIO()
-    mask.save(buffer, format="WEBP", quality=quality, method=6)
+    mask.save(buffer, format="WEBP", quality=quality, method=method)
     return EncodedAsset(data=buffer.getvalue(), width=mask.width, height=mask.height)
 
 

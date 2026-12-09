@@ -112,7 +112,7 @@ export function hoopLegacyOffseasonPlansViewOf(
     summary: option.summary,
     targetedSkills: option.targetedSkills.map((skill) => ({
       ...skill,
-      label: RATING_LABELS[skill.rating] ?? skill.rating,
+      label: RATING_LABELS[skill.rating],
     })),
     roleRationale: option.roleRationale,
     tradeoff: option.tradeoff,
@@ -175,7 +175,7 @@ export function hoopLegacyTrainingCampViewOf(
     description:
       'What actually changed over the summer, saved with this season. These are results, not estimates.',
     skills: outcome.targetedSkills.map((skill) => ({
-      label: RATING_LABELS[skill.rating] ?? skill.rating,
+      label: RATING_LABELS[skill.rating],
       before: skill.before,
       after: skill.after,
       cap: skill.cap,
@@ -183,7 +183,7 @@ export function hoopLegacyTrainingCampViewOf(
       improved: skill.after > skill.before,
     })),
     ratingChanges: outcome.ratingChanges.map((change) => ({
-      label: RATING_LABELS[change.rating] ?? change.rating,
+      label: RATING_LABELS[change.rating],
       before: change.before,
       after: change.after,
     })),

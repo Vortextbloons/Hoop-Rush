@@ -33,7 +33,7 @@ class ImageSettings:
     working_resolution: int = 1024
     published_resolution: int = 192
     webp_quality: int = 58
-    webp_method: int = 6
+    webp_method: int = 4
     mask_format: str = "webp"
     mask_quality: int = 62
     average_portrait_bytes: int = 4_600
@@ -51,9 +51,9 @@ class QualitySettings:
 
 @dataclass(frozen=True)
 class RunnerSettings:
-    queue_limit: int = 8
-    generation_workers: int = 1
-    processing_workers: int = 4
+    queue_limit: int = 32
+    generation_workers: int = 2
+    processing_workers: int = 8
     # Images rendered per GPU process launch. Reloading the checkpoint costs far
     # more than one image, so batching is the difference between ~25 s and
     # ~1.6 s per image on the measured hardware.
@@ -241,7 +241,7 @@ def load_settings(path: Path | None = None) -> FactorySettings:
             working_resolution=int(_require(image, "working_resolution", int, 1024)),
             published_resolution=int(_require(image, "published_resolution", int, 192)),
             webp_quality=int(_require(image, "webp_quality", int, 58)),
-            webp_method=int(_require(image, "webp_method", int, 6)),
+            webp_method=int(_require(image, "webp_method", int, 4)),
             mask_format=str(_require(image, "mask_format", str, "webp")),
             mask_quality=int(_require(image, "mask_quality", int, 62)),
             average_portrait_bytes=int(_require(image, "average_portrait_bytes", int, 4_600)),
@@ -255,9 +255,9 @@ def load_settings(path: Path | None = None) -> FactorySettings:
             max_face_similarity=float(_require(quality, "max_face_similarity", float, 0.965)),
         ),
         runner=RunnerSettings(
-            queue_limit=int(_require(runner, "queue_limit", int, 8)),
-            generation_workers=int(_require(runner, "generation_workers", int, 1)),
-            processing_workers=int(_require(runner, "processing_workers", int, 4)),
+            queue_limit=int(_require(runner, "queue_limit", int, 32)),
+            generation_workers=int(_require(runner, "generation_workers", int, 2)),
+            processing_workers=int(_require(runner, "processing_workers", int, 8)),
             generation_batch=int(_require(runner, "generation_batch", int, 8)),
         ),
         backend=BackendSettings(

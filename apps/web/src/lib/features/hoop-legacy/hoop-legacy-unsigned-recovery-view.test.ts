@@ -142,7 +142,7 @@ function snapshotOf(
     canAttempt: true,
     lastAttempt: null,
     ...overrides,
-  } as HoopLegacyUnsignedRecoverySnapshot;
+  };
 }
 
 function viewOf(

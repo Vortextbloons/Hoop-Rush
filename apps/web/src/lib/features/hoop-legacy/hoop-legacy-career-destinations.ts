@@ -1125,7 +1125,7 @@ export function hoopLegacyPlayoffDestinationViewOf(
     playerLine: playerLineView,
     playerLineNote:
       playerLineView !== null
-        ? `This series only · ${String(playerLineView.gamesPlayed)} committed games.`
+        ? `This series only · ${playerLineView.gamesPlayed} committed games.`
         : missed
           ? 'Your athlete has no playoff games in this season.'
           : 'Your series line appears after your first committed playoff game.',

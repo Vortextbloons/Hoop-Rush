@@ -721,7 +721,7 @@ export class HoopLegacyController {
             snapshot: this.#plans,
             playerState: hoopLegacyPlayerStateOf(
               snapshot.universe,
-              careerSnapshot.career?.controlledPlayerId ?? '',
+              careerSnapshot.career.controlledPlayerId,
             ),
             overall: hoopLegacyControlledPlayerStateOf(
               snapshot.universe,
@@ -2225,7 +2225,7 @@ export class HoopLegacyController {
     );
     if (state === undefined) return false;
     const cap = state.developmentCaps?.[rating] ?? 99;
-    return (state.player.ratings[rating] ?? 0) < cap;
+    return state.player.ratings[rating] < cap;
   }
 
   /** Takes one saved tryout; a retry reuses the same command and timestamp. */
@@ -3454,7 +3454,7 @@ export class HoopLegacyController {
       (journey.season === null ||
         this.#seasonRead.seasonKey !== journey.snapshot?.universe.seasonKey ||
         this.#seasonRead.revision !== journey.season.universe.revision ||
-        this.#seasonRead.cursor !== journey.snapshot?.universe.nextFixtureIndex)
+        this.#seasonRead.cursor !== journey.snapshot.universe.nextFixtureIndex)
     ) {
       this.#clearSeasonRead();
     }

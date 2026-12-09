@@ -202,7 +202,7 @@ describe('hoop legacy creation rules', () => {
       createHoopLegacyProspect({
         build: hoopLegacyStandardPresetBuild(),
         seed: SEED,
-        portraitId: 'not-a-portrait' as never,
+        portraitId: 'not-a-portrait',
       }),
     ).toThrow();
   });

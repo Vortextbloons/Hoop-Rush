@@ -263,6 +263,7 @@ export function reportHoopLegacyDraftClass(
   const prepared = prepareHoopLegacyCareerEntry(input);
   const { truePotentialOverall: _hiddenPotential, ...controlledProspect } =
     prepared.controlledProspect;
+  void _hiddenPotential;
   const { draftId, order, userOutcome, undraftedOffers } = prepared.draft;
   return {
     setup: prepared.setup,

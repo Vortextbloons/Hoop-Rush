@@ -27,7 +27,9 @@ working_resolution = 512
 # the size budget tightens.
 published_resolution = 192
 webp_quality = 58
-webp_method = 6
+# Method 4: method 6 costs far more CPU for a few percent of bytes, and the
+# portrait encoder already steps quality down to meet the byte budget.
+webp_method = 4
 mask_format = "webp"
 # Published targets are averages, not hard per-image limits.
 average_portrait_bytes = 5000
@@ -51,10 +53,16 @@ max_phash_distance = 4
 max_face_similarity = 0.965
 
 [runner]
-# Bounded hand-off between GPU generation and CPU processing.
-queue_limit = 16
-generation_workers = 1
-processing_workers = 4
+# Bounded hand-off between GPU generation and CPU processing. Raw images pass
+# through this queue in memory; a deeper queue keeps generation from blocking
+# while the CPU pool catches up.
+queue_limit = 32
+# Parallel sd-server instances on consecutive ports starting at
+# `backend.server_endpoint` (1234, 1235, ...). Only applies to the
+# `sdcpp-server` backend; other backends always run a single generation
+# worker. `preview` starts every instance; `produce` needs each one running.
+generation_workers = 2
+processing_workers = 8
 # Images per GPU process launch. Measured: 1 image costs ~6.9 s (checkpoint load
 # dominates) but ~1.6 s/image over a batch of 48.
 generation_batch = 8
@@ -84,7 +92,9 @@ preset = "realvisxl-lightning-4step"
 # ONNX salient-object model for background matting. Empty means the default
 # (~/.u2net/u2net.onnx); if absent, the colour matte is used instead.
 matte_model = ""
-# Used by backend = "sdcpp-server": a running sd-server process. Preferred for
+# Used by backend = "sdcpp-server": a running sd-server process. This is the
+# base endpoint; `runner.generation_workers` instances run on consecutive
+# ports from here. Preferred for
 # production because it keeps weights resident (~1.2 s/image against ~5.3 s for
 # a fresh CLI process per image) while still honouring one explicit seed each.
 server_endpoint = "http://127.0.0.1:1234"

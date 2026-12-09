@@ -135,8 +135,8 @@ export function hoopLegacyUnsignedRecoveryViewOf(
     null;
 
   const focusRatings: HoopLegacyUnsignedRecoveryFocusView[] = REQUIRED_RATING_KEYS.map((rating) => {
-    const key = rating as HoopLegacyRiseRatingKeyFacts;
-    const current = state.player.ratings[key] ?? 0;
+    const key = rating;
+    const current = state.player.ratings[key];
     const cap = state.developmentCaps?.[key] ?? 99;
     return {
       rating: key,

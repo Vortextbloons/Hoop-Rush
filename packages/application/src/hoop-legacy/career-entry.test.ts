@@ -193,7 +193,7 @@ describe('Hoop Legacy career entry setup and reports', () => {
     const userPick = savedDraft.picks.find((pick) => pick.prospectId === savedDraft.userProspectId);
     expect(userPick).toBeDefined();
     if (userPick === undefined) throw new Error('Expected the controlled prospect pick');
-    expect(userPick?.preDraftAdjustment).toBe(
+    expect(userPick.preDraftAdjustment).toBe(
       savedDraft.preDraftReport?.teamReads.find((read) => read.franchiseId === userPick.franchiseId)
         ?.draftAdjustment,
     );
@@ -248,6 +248,8 @@ describe('Hoop Legacy career entry setup and reports', () => {
     }
     const storedCommand = hoopLegacyStartCareerCommandSchema.parse(stored.command);
     const { setup: _setup, preDraftChoices: _choices, ...legacyCommand } = storedCommand;
+    void _setup;
+    void _choices;
     repository.careerCommands.set(command.commandId, { ...stored, command: legacyCommand });
 
     const replayed = await startHoopLegacyCareer(command, { repository });

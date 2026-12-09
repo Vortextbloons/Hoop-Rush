@@ -68,7 +68,9 @@ def _rebuild(
     except (HeadGeometryError, JerseyMaskError) as error:
         return str(error)
 
-    encoded = encode_mask(mask_image(jersey), quality=settings.image.mask_quality)
+    encoded = encode_mask(
+        mask_image(jersey), quality=settings.image.mask_quality, method=settings.image.webp_method
+    )
     mask_file.parent.mkdir(parents=True, exist_ok=True)
     mask_file.write_bytes(encoded.data)
     connection.execute(

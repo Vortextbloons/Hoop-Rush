@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlparse
 
-from ..backends.sdcpp_server import probe_server
+from ..backends.sdcpp_server import probe_server, server_endpoints
 from ..settings import FactorySettings
 
 
@@ -47,19 +47,14 @@ def _port_open(host: str, port: int, timeout: float = 0.4) -> bool:
         return False
 
 
-def ensure_server(
+def _ensure_endpoint(
     settings: FactorySettings,
+    endpoint: str,
     *,
     start: bool,
-    wait_seconds: float = 120.0,
+    wait_seconds: float,
+    log_name: str,
 ) -> ServerStatus:
-    """Make sure a server backend is answering, optionally launching it.
-
-    A missing server is the most common reason a first preview fails, and the
-    error is otherwise a bare connection refusal, so this starts it and waits for
-    the model to load rather than making the caller work it out.
-    """
-    endpoint = settings.backend.server_endpoint
     parsed = urlparse(endpoint)
     host = parsed.hostname or "127.0.0.1"
     port = _endpoint_port(endpoint)
@@ -125,7 +120,9 @@ def ensure_server(
     ]
     log_dir = settings.reports_dir
     log_dir.mkdir(parents=True, exist_ok=True)
-    with (log_dir / "server.log").open("wb") as out, (log_dir / "server.err").open("wb") as err:
+    with (log_dir / log_name).open("wb") as out, (
+        log_dir / log_name.replace(".log", ".err")
+    ).open("wb") as err:
         subprocess.Popen(  # noqa: S603 - local binary from config
             command,
             stdout=out,
@@ -145,4 +142,48 @@ def ensure_server(
         started=True,
         detail=f"started {server_binary.name} but it did not answer within {wait_seconds:.0f}s; "
         "see reports/server.err",
+    )
+
+
+def ensure_server(
+    settings: FactorySettings,
+    *,
+    start: bool,
+    wait_seconds: float = 120.0,
+) -> ServerStatus:
+    """Make sure every configured sd-server instance is answering.
+
+    A missing server is the most common reason a first preview fails, and the
+    error is otherwise a bare connection refusal, so this starts any missing
+    instance and waits for the model to load rather than making the caller
+    work it out. Instance count follows `runner.generation_workers` for the
+    `sdcpp-server` backend (consecutive ports from the base endpoint) and is
+    one otherwise.
+    """
+    count = (
+        max(1, settings.runner.generation_workers)
+        if settings.backend.backend == "sdcpp-server"
+        else 1
+    )
+    endpoints = server_endpoints(settings.backend.server_endpoint, count)
+    statuses = [
+        _ensure_endpoint(
+            settings,
+            endpoint,
+            start=start,
+            wait_seconds=wait_seconds,
+            log_name=(
+                "server.log"
+                if len(endpoints) == 1
+                else f"server-{_endpoint_port(endpoint)}.log"
+            ),
+        )
+        for endpoint in endpoints
+    ]
+    return ServerStatus(
+        reachable=all(status.reachable for status in statuses),
+        started=any(status.started for status in statuses),
+        detail="; ".join(
+            f"{endpoint}: {status.detail}" for endpoint, status in zip(endpoints, statuses)
+        ),
     )

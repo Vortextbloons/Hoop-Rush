@@ -42,9 +42,8 @@
 
   <p class="hl-recovery-player" role="status">{view.playerLabel}</p>
   <p class="hl-recovery-count">
-    Used this season: {view.attemptsThisSeason} of {view.maxAttemptsPerSeason} ·{' '}
-    {view.remainingAttempts}
-    remaining
+    Used this season: {view.attemptsThisSeason} of {view.maxAttemptsPerSeason} ·
+    {view.remainingAttempts} remaining
   </p>
 
   {#if view.openings.length > 0}

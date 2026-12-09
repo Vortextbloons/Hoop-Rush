@@ -73,9 +73,6 @@ def resolve_published(settings: FactorySettings, relative: str) -> Path:
     return settings.library_dir / relative
 
 
-def raw_candidate_path(settings: FactorySettings, candidate_id: int) -> Path:
-    return settings.raw_dir / f"candidate_{candidate_id:08d}.png"
-
 
 def reference_path(settings: FactorySettings, portrait_id: str) -> Path:
     return settings.references_dir / f"{portrait_id}_reference.webp"

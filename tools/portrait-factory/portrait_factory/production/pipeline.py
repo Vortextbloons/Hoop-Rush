@@ -8,6 +8,7 @@ half-published portrait behind.
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
 
 import numpy as np
@@ -79,10 +80,9 @@ class ProcessingOutcome:
         return ProcessingOutcome(rejection=None, result=result)
 
 
-def _prepare_reference(raw: Image.Image, settings: FactorySettings, matte) -> Image.Image:
-    """Full-resolution RGBA reference kept for a small sample of portraits."""
-    alpha = matte.alpha(raw)
-    return apply_alpha(raw, alpha)
+def _record_stage(timings: dict[str, float] | None, name: str, started: float) -> None:
+    if timings is not None:
+        timings[name] = timings.get(name, 0.0) + (time.perf_counter() - started)
 
 
 def descriptor_box(head: HeadBox, crop_size: int, edge: int) -> tuple[int, int, int, int]:
@@ -107,8 +107,13 @@ def process_candidate(
     *,
     index: DuplicateIndex | None = None,
     matte=None,
+    timings: dict[str, float] | None = None,
 ) -> ProcessingOutcome:
-    """Run alignment, matting, masking, encoding, and duplicate checks."""
+    """Run alignment, matting, masking, encoding, and duplicate checks.
+
+    When `timings` is given, per-stage seconds (matte, detect, dedupe, encode)
+    are accumulated into it so the runner can report where processing time goes.
+    """
     quality = settings.quality
     active_matte = matte if matte is not None else MATTE
 
@@ -117,7 +122,9 @@ def process_candidate(
         return ProcessingOutcome.reject(verdict)
 
     raw_rgb = np.asarray(raw.convert("RGB"), dtype=np.float32)
+    stage_started = time.perf_counter()
     alpha = active_matte.alpha(raw)
+    _record_stage(timings, "matte", stage_started)
     verdict = check_monochrome(raw_rgb, alpha)
     if not verdict.ok:
         return ProcessingOutcome.reject(verdict)
@@ -133,10 +140,13 @@ def process_candidate(
     if not verdict.ok:
         return ProcessingOutcome.reject(verdict)
 
+    stage_started = time.perf_counter()
     try:
         head = DETECTOR.detect(alpha)
     except HeadGeometryError as error:
+        _record_stage(timings, "detect", stage_started)
         return ProcessingOutcome.reject(QualityVerdict.reject("no_head_detected", str(error)))
+    _record_stage(timings, "detect", stage_started)
 
     verdict = check_framing(head, alpha, raw.width)
     if not verdict.ok:
@@ -197,17 +207,19 @@ def process_candidate(
     mask_small = mask_image(jersey).resize((edge, edge), Image.Resampling.LANCZOS)
 
     # Both duplicate signals describe the face, not the frame.
+    stage_started = time.perf_counter()
     descriptor = face_descriptor(portrait, descriptor_box(crop_head, plan.size, edge))
     portrait_hash = phash(portrait)
-    if index is not None:
-        hit = index.find(portrait_hash, descriptor)
-        if hit is not None:
-            return ProcessingOutcome(
-                rejection=QualityVerdict.reject("duplicate", hit.describe()),
-                result=None,
-                duplicate=hit,
-            )
+    hit = index.find(portrait_hash, descriptor) if index is not None else None
+    _record_stage(timings, "dedupe", stage_started)
+    if hit is not None:
+        return ProcessingOutcome(
+            rejection=QualityVerdict.reject("duplicate", hit.describe()),
+            result=None,
+            duplicate=hit,
+        )
 
+    stage_started = time.perf_counter()
     try:
         encoded_portrait = encode_portrait(
             portrait,
@@ -215,17 +227,21 @@ def process_candidate(
             budget_bytes=settings.image.average_portrait_bytes,
             method=settings.image.webp_method,
         )
-        encoded_mask = encode_mask(mask_small, quality=settings.image.mask_quality)
+        encoded_mask = encode_mask(
+            mask_small, quality=settings.image.mask_quality, method=settings.image.webp_method
+        )
     except EncodeError as error:
+        _record_stage(timings, "encode", stage_started)
         return ProcessingOutcome.reject(QualityVerdict.reject(error.reason, str(error)))
-
-    reference = _prepare_reference(raw, settings, active_matte)
+    _record_stage(timings, "encode", stage_started)
 
     return ProcessingOutcome.accept(
         ProcessedPortrait(
             portrait_image=portrait,
             mask_image=mask_small,
-            reference_image=reference,
+            # The full-resolution RGBA source already carries this candidate's
+            # alpha, so the reference reuses it instead of re-running the matte.
+            reference_image=source,
             portrait_bytes=encoded_portrait.data,
             mask_bytes=encoded_mask.data,
             width=encoded_portrait.width,
