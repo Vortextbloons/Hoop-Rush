@@ -223,6 +223,8 @@ const SUMMARY: HoopLegacySeasonSummaryView = {
       label: 'Scoring',
       rows: [
         {
+          playerId: playerIdSchema.parse('p-1'),
+          playerExternalId: undefined,
           playerName: 'Malachi Rivers',
           team: { id: 'bos', label: 'Boston Celtics', abbreviation: 'BOS' },
           valueLabel: '14.2',
@@ -356,6 +358,10 @@ describe('HoopLegacyCareerView', () => {
         playoffPointsPerGame: '19.4',
         playoffReboundsPerGame: '5.9',
         playoffAssistsPerGame: '5.1',
+        stealsPerGame: '1.0',
+        blocksPerGame: '0.5',
+        playoffStealsPerGame: '0.8',
+        playoffBlocksPerGame: '0.4',
         hasPlayoffs: true,
       },
     });
@@ -389,6 +395,10 @@ describe('HoopLegacyCareerView', () => {
         playoffPointsPerGame: '—',
         playoffReboundsPerGame: '—',
         playoffAssistsPerGame: '—',
+        stealsPerGame: '1.0',
+        blocksPerGame: '0.5',
+        playoffStealsPerGame: '—',
+        playoffBlocksPerGame: '—',
         hasPlayoffs: false,
       },
     });

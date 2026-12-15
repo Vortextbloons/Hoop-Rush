@@ -44,7 +44,8 @@
     grid-template-columns: 1fr auto;
     align-items: baseline;
     gap: 0.1rem 0.6rem;
-    min-height: 2.5rem;
+    min-width: 0;
+    min-height: 2.75rem;
     padding: 0.5rem 0.75rem;
     border: 1px solid var(--hl-line);
     border-radius: 0.6rem;
@@ -52,6 +53,7 @@
     background: color-mix(in srgb, var(--hl-panel) 80%, var(--hl-navy));
     cursor: pointer;
     text-align: left;
+    touch-action: manipulation;
     box-shadow: inset 0 -2px 0 transparent;
     transition:
       border-color 140ms ease,
@@ -97,27 +99,30 @@
   }
 
   /*
-   * Narrow screens keep one compact horizontal strip the player can swipe
-   * through, so Home/Player/Season/Playoffs stay reachable without pushing
-   * the next decision down a stack of full-width tabs. The destination under
-   * the thumb still reads at 320px: label first, note truncates.
+   * Narrow screens wrap the destinations into a two-column grid so every tab
+   * stays visible at 320–390px without horizontal swiping. A third tab spans
+   * the row, while a full postseason set lands as a compact 2x2.
    */
   @media (max-width: 560px) {
     .hl-dest-nav {
-      display: flex;
-      gap: 0.4rem;
-      overflow-x: auto;
-      padding-bottom: 0.55rem;
-      scroll-snap-type: x proximity;
-      scrollbar-width: thin;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.5rem;
+      padding-bottom: 0;
     }
 
     .hl-dest-nav-tab {
-      flex: 1 0 auto;
-      min-width: 8.25rem;
+      grid-template-columns: minmax(0, 1fr);
+      align-content: center;
+      align-items: center;
+      gap: 0.15rem;
+      min-width: 0;
       min-height: 2.75rem;
       padding: 0.5rem 0.65rem;
-      scroll-snap-align: start;
+    }
+
+    .hl-dest-nav-tab:last-child:nth-child(odd) {
+      grid-column: 1 / -1;
     }
 
     .hl-dest-nav-label {

@@ -288,7 +288,17 @@ test('keeps the career-home stat line equal and durable across a watched game, a
       const lines = [...facts.playerStats.home, ...facts.playerStats.away];
       return total + (lines.find((line) => line.playerId === playerId)?.points ?? 0);
     }, 0);
+    const summedSteals = committed.reduce((total, facts) => {
+      const lines = [...facts.playerStats.home, ...facts.playerStats.away];
+      return total + (lines.find((line) => line.playerId === playerId)?.steals ?? 0);
+    }, 0);
+    const summedBlocks = committed.reduce((total, facts) => {
+      const lines = [...facts.playerStats.home, ...facts.playerStats.away];
+      return total + (lines.find((line) => line.playerId === playerId)?.blocks ?? 0);
+    }, 0);
     expect(Number(afterWatch.pointsPerGame)).toBeCloseTo(summed, 1);
+    expect(Number(afterWatch.stealsPerGame)).toBeCloseTo(summedSteals, 1);
+    expect(Number(afterWatch.blocksPerGame)).toBeCloseTo(summedBlocks, 1);
 
     // A fast batch must extend the same line, not duplicate it.
     await controller.simulateCareer();
@@ -307,6 +317,8 @@ test('keeps the career-home stat line equal and durable across a watched game, a
     expect(restored.minutesPerGame).toBe(afterBatch.minutesPerGame);
     expect(restored.reboundsPerGame).toBe(afterBatch.reboundsPerGame);
     expect(restored.assistsPerGame).toBe(afterBatch.assistsPerGame);
+    expect(restored.stealsPerGame).toBe(afterBatch.stealsPerGame);
+    expect(restored.blocksPerGame).toBe(afterBatch.blocksPerGame);
     reloaded.dispose();
     controller.dispose();
   } finally {
@@ -2099,3 +2111,67 @@ test('starts a rotation audition, reloads mid-trial, reviews, and keeps game act
     db.close();
   }
 }, 180_000);
+
+test('opens the Home saved box while the Season read is loading without a second scan', async () => {
+  installTestEnvironment();
+  const db = new HoopRushDatabase(testDatabaseName('hoop-legacy-box-while-loading'));
+  await db.open();
+  try {
+    const real = createHoopLegacyUniverseRepository(db);
+    const listGameFacts = real.listGameFacts.bind(real);
+    const getGameFacts = real.getGameFacts.bind(real);
+    let factPages = 0;
+    let factReads = 0;
+    const repository = repositoryWith(real, {
+      listGameFacts: (...args: Parameters<typeof real.listGameFacts>) => {
+        factPages += 1;
+        return listGameFacts(...args);
+      },
+      getGameFacts: (...args: Parameters<typeof real.getGameFacts>) => {
+        factReads += 1;
+        return getGameFacts(...args);
+      },
+    });
+    const { controller } = createController(repository);
+    await reachCareer(controller);
+    await controller.simulateCareer();
+    const decision = requireCareer(controller.view).season.decision;
+    if (decision === null) throw new Error('Expected a pending decision');
+    controller.selectApproach('scoring-load');
+    await controller.simulateDecision();
+    const committed = requireCareer(controller.view);
+    const homeResult = committed.season.lastResult;
+    if (homeResult === null) throw new Error('Expected the Home result');
+    const universe = await real.open(UNIVERSE_ID);
+    if (universe === null) throw new Error('Expected the saved universe');
+    const cursor = Math.min(universe.nextFixtureIndex, universe.fixtures.length);
+    const expectedPages = Math.ceil(cursor / 100);
+
+    const pagesBefore = factPages;
+    const readsBefore = factReads;
+    const seasonLoading = controller.selectCareerDestination('season');
+    const boxOpening = controller.openSeasonBox(homeResult.fixture.id);
+    await Promise.all([seasonLoading, boxOpening]);
+    const opened = requireCareer(controller.view);
+    expect(opened.destination).toBe('season');
+    expect(opened.seasonDestination?.box?.score).toEqual(homeResult.score);
+    expect(
+      opened.seasonDestination?.results.find((row) => row.fixture.id === homeResult.fixture.id)
+        ?.canOpenBox,
+    ).toBe(true);
+    expect(factPages - pagesBefore).toBe(expectedPages);
+    expect(factReads - readsBefore).toBe(1);
+
+    controller.closeSeasonBox();
+    const pagesBeforeReopen = factPages;
+    const readsBeforeReopen = factReads;
+    await controller.openSeasonBox(homeResult.fixture.id);
+    expect(requireCareer(controller.view).seasonDestination?.box?.score).toEqual(homeResult.score);
+    expect(factPages - pagesBeforeReopen).toBe(0);
+    expect(factReads - readsBeforeReopen).toBe(1);
+    controller.dispose();
+  } finally {
+    await db.delete();
+    db.close();
+  }
+}, 120_000);

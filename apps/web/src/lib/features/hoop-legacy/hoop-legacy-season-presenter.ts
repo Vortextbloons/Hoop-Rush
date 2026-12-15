@@ -219,6 +219,7 @@ function playerDirectoryOf(universe: HoopLegacyUniverse): ReadonlyMap<string, Pl
   }
   for (const entry of hoopLegacyLeaguePlayerEntries(universe)) {
     directory.set(entry.player.playerId, {
+      ...directory.get(entry.player.playerId),
       playerId: entry.player.playerId,
       displayName: entry.player.displayName,
       franchiseId: entry.franchiseId,
@@ -703,8 +704,8 @@ export function hoopLegacySplitStatsViewOf(
 
 /**
  * Formats the compact career-home stat line: games played, minutes, points,
- * rebounds, and assists for the regular season, with the postseason split
- * beside it when the athlete has played there.
+ * rebounds, assists, steals, and blocks for the regular season, with the
+ * postseason split beside it when the athlete has played there.
  */
 function statLineViewOf(
   player: HoopLegacyPlayerSeasonSummary | null,
@@ -718,11 +719,15 @@ function statLineViewOf(
     pointsPerGame: regular.pointsPerGame,
     reboundsPerGame: regular.reboundsPerGame,
     assistsPerGame: regular.assistsPerGame,
+    stealsPerGame: regular.stealsPerGame,
+    blocksPerGame: regular.blocksPerGame,
     playoffGamesPlayed: playoffs.gamesPlayed,
     playoffMinutesPerGame: playoffs.minutesPerGame,
     playoffPointsPerGame: playoffs.pointsPerGame,
     playoffReboundsPerGame: playoffs.reboundsPerGame,
     playoffAssistsPerGame: playoffs.assistsPerGame,
+    playoffStealsPerGame: playoffs.stealsPerGame,
+    playoffBlocksPerGame: playoffs.blocksPerGame,
     hasPlayoffs: player.playoffs.gamesPlayed > 0,
   };
 }
@@ -813,6 +818,8 @@ function leaderViewsOf(
       id,
       label: LEADER_LABELS[id] ?? id,
       rows: summary.awards.leaders[id].slice(0, 3).map((leader) => ({
+        playerId: leader.playerId,
+        playerExternalId: directory.get(leader.playerId)?.playerExternalId,
         playerName: directory.get(leader.playerId)?.displayName ?? leader.displayName,
         team: hoopLegacyTeamViewOf(input.universe, leader.franchiseId, input.manifest),
         valueLabel: leader.value.toFixed(1),

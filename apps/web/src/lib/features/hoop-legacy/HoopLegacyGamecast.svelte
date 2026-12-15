@@ -18,6 +18,7 @@
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
+  import { arenaBuzzer } from '#lib/arena-sound.js';
   import { formatClock } from '#lib/format.js';
   import { initialsOf } from '#lib/branding.js';
   import type { HoopRushManifest } from '@hoop-rush/data-contracts';
@@ -231,6 +232,19 @@
   }
 
   onMount(() => clock.start());
+
+  let sawActiveTape = false;
+  let finalBuzzerPlayed = false;
+  $effect(() => {
+    if (!finished) {
+      sawActiveTape = true;
+      finalBuzzerPlayed = false;
+      return;
+    }
+    if (!sawActiveTape || finalBuzzerPlayed) return;
+    finalBuzzerPlayed = true;
+    arenaBuzzer();
+  });
 </script>
 
 {#snippet teamMark(team: HoopLegacyTeamView, className: string)}
@@ -549,6 +563,11 @@
     border: 1px solid var(--hl-line);
     border-radius: 0.8rem;
     background: color-mix(in srgb, var(--hl-navy) 55%, transparent);
+  }
+
+  .hl-gamecast-controls :global(.ui-btn) {
+    min-height: 2.75rem;
+    touch-action: manipulation;
   }
 
   .hl-gamecast-speed {

@@ -285,11 +285,28 @@
           <div class="hl-leader-group">
             <h4>{group.label}</h4>
             <ol>
-              {#each group.rows as row, rank (row.playerName)}
+              {#each group.rows as row, rank (row.playerId)}
                 <li data-user={row.isUser}>
                   <span class="hl-leader-rank" aria-hidden="true">{rank + 1}</span>
-                  <span class="hl-leader-face" aria-hidden="true">{initialsOf(row.playerName)}</span
-                  >
+                  {#if row.isUser && summary.playerRecap?.portrait.id}
+                    <PortraitFace
+                      portraitId={summary.playerRecap.portrait.id}
+                      franchiseId={row.team.id}
+                      fallbackInitials={initialsOf(row.playerName)}
+                      size="xs"
+                    />
+                  {:else if manifest && row.playerExternalId}
+                    <PlayerFace
+                      player={{ playerId: row.playerId, playerExternalId: row.playerExternalId }}
+                      {manifest}
+                      fallbackInitials={initialsOf(row.playerName)}
+                      size="xs"
+                    />
+                  {:else}
+                    <span class="hl-leader-face" aria-hidden="true"
+                      >{initialsOf(row.playerName)}</span
+                    >
+                  {/if}
                   <span class="hl-leader-name">{row.playerName}</span>
                   <span class="hl-leader-team">
                     {@render teamMark(row.team, 'hl-leader-mark')}
@@ -729,8 +746,8 @@
 
   .hl-leader-face {
     display: grid;
-    width: 1.6rem;
-    height: 1.6rem;
+    width: 1.5rem;
+    height: 1.5rem;
     flex: 0 0 auto;
     place-items: center;
     border: 1px solid var(--hl-line-strong);

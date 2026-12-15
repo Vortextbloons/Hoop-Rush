@@ -277,6 +277,8 @@ export interface HoopLegacyAwardView {
 }
 
 export interface HoopLegacyLeaderRowView {
+  readonly playerId: PlayerId;
+  readonly playerExternalId: string | undefined;
   readonly playerName: string;
   readonly team: HoopLegacyTeamView;
   readonly valueLabel: string;
@@ -309,12 +311,16 @@ export interface HoopLegacySeasonStatLineView {
   readonly pointsPerGame: string;
   readonly reboundsPerGame: string;
   readonly assistsPerGame: string;
+  readonly stealsPerGame: string;
+  readonly blocksPerGame: string;
   /** Postseason per-game averages; hidden until the athlete plays a playoff game. */
   readonly playoffGamesPlayed: string;
   readonly playoffMinutesPerGame: string;
   readonly playoffPointsPerGame: string;
   readonly playoffReboundsPerGame: string;
   readonly playoffAssistsPerGame: string;
+  readonly playoffStealsPerGame: string;
+  readonly playoffBlocksPerGame: string;
   readonly hasPlayoffs: boolean;
 }
 
@@ -752,6 +758,7 @@ export interface HoopLegacySeasonResultView {
   readonly finalLabel: string;
   readonly won: boolean | null;
   readonly outcomeLabel: string;
+  readonly canOpenBox: boolean;
 }
 
 export interface HoopLegacySeasonBoxPlayerView {

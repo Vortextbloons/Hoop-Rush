@@ -382,7 +382,7 @@
                             {result.won === null ? 'Saved' : result.won ? 'Win' : 'Loss'}
                           </Badge>
                         {/if}
-                        {#if result !== undefined && result.finalLabel !== 'Forfeit'}
+                        {#if result?.canOpenBox}
                           <button
                             type="button"
                             class="hl-box-link"
@@ -454,6 +454,8 @@
                   <th scope="col">PTS</th>
                   <th scope="col">REB</th>
                   <th scope="col">AST</th>
+                  <th scope="col">STL</th>
+                  <th scope="col">BLK</th>
                 </tr>
               </thead>
               <tbody>
@@ -464,6 +466,8 @@
                   <td>{view.statLine.pointsPerGame}</td>
                   <td>{view.statLine.reboundsPerGame}</td>
                   <td>{view.statLine.assistsPerGame}</td>
+                  <td>{view.statLine.stealsPerGame}</td>
+                  <td>{view.statLine.blocksPerGame}</td>
                 </tr>
                 {#if view.statLine.hasPlayoffs}
                   <tr>
@@ -473,6 +477,8 @@
                     <td>{view.statLine.playoffPointsPerGame}</td>
                     <td>{view.statLine.playoffReboundsPerGame}</td>
                     <td>{view.statLine.playoffAssistsPerGame}</td>
+                    <td>{view.statLine.playoffStealsPerGame}</td>
+                    <td>{view.statLine.playoffBlocksPerGame}</td>
                   </tr>
                 {/if}
               </tbody>

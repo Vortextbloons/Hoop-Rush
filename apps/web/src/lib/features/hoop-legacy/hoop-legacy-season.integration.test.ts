@@ -169,6 +169,10 @@ test('plays a complete saved regular season, postseason, and summary, then reope
     const reloaded = requireCareer(reopened.view);
     expect(reloaded.season.stage).toBe('complete');
     expect(reloaded.season.summary?.headline).toBe(summary.headline);
+    const scoringLeaders = reloaded.season.summary?.leaders.find((group) => group.id === 'scoring');
+    expect(scoringLeaders?.rows.length ?? 0).toBeGreaterThan(0);
+    expect(scoringLeaders?.rows.every((row) => typeof row.playerId === 'string')).toBe(true);
+    expect(scoringLeaders?.rows.some((row) => row.playerExternalId !== undefined)).toBe(true);
     const controlledFranchiseId = reloaded.universe.career?.team.id ?? null;
     const controlledPlayoffGames = (await repository.listPlayoffGames(UNIVERSE_ID)).filter(
       (game) =>

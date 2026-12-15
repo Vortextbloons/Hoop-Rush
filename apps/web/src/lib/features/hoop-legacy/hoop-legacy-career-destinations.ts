@@ -472,6 +472,7 @@ function resultViewOf(
     fixture,
     score,
     finalLabel: facts.outcome === 'forfeit' ? 'Forfeit' : hoopLegacyFinalLabel(score),
+    canOpenBox: facts.outcome === 'played',
     won,
     outcomeLabel:
       facts.outcome === 'forfeit'
@@ -639,6 +640,7 @@ export function hoopLegacySeasonDestinationViewOf(
             finalLabel: lastResult.finalLabel,
             won: lastResult.won,
             outcomeLabel: lastResult.outcomeLabel,
+            canOpenBox: lastResult.savedBoxFixtureId === lastResult.fixture.id,
           },
         ];
   const savedRows: HoopLegacySeasonResultView[] = input.results.flatMap((facts) => {

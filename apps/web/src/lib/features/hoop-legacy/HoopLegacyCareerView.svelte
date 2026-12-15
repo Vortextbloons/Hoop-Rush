@@ -234,7 +234,7 @@
     >
       <span class="hl-role"
         >Away{#if fixture.away.id !== '' && fixture.away.id === userTeamId}
-          {' · You'}{/if}</span
+          · You{/if}</span
       >
       {@render teamMark(fixture.away, 'hl-matchup-logo')}
       <span class="hl-matchup-abbr">{fixture.away.abbreviation}</span>
@@ -253,7 +253,7 @@
     >
       <span class="hl-role"
         >Home{#if fixture.home.id !== '' && fixture.home.id === userTeamId}
-          {' · You'}{/if}</span
+          · You{/if}</span
       >
       {@render teamMark(fixture.home, 'hl-matchup-logo')}
       <span class="hl-matchup-abbr">{fixture.home.abbreviation}</span>
@@ -820,6 +820,8 @@
       <HoopLegacySeasonPanel
         view={seasonDestination}
         {manifest}
+        players={gamecastPlayers}
+        careerPortrait={career?.portrait ?? null}
         onOpenBox={(fixtureId) => onOpenSeasonBox?.(fixtureId)}
         onCloseBox={() => onCloseSeasonBox?.()}
       />
@@ -827,6 +829,7 @@
       <HoopLegacyPlayoffView
         view={playoffDestination}
         {manifest}
+        athlete={career}
         onSimulate={onSimulateCareer}
         {onNextGame}
         onOpenRecap={() => onSelectDestination('home')}
@@ -837,6 +840,11 @@
       </HoopLegacyPlayoffView>
     {:else}
       <div class="hl-career-layout" data-hl-destination="home">
+        {#if history !== null && onSelectHistorySeason}
+          <nav class="hl-home-jump" aria-label="Home sections">
+            <a href="#hl-career-history">Career history</a>
+          </nav>
+        {/if}
         <div class="hl-career-main">
           {#if audition !== null}
             <HoopLegacyAuditionPanel
@@ -925,7 +933,13 @@
           {/if}
 
           {#if history !== null && onSelectHistorySeason}
-            <HoopLegacyCareerHistory {history} {manifest} onSelectSeason={onSelectHistorySeason} />
+            <div id="hl-career-history" class="hl-anchor" tabindex="-1">
+              <HoopLegacyCareerHistory
+                {history}
+                {manifest}
+                onSelectSeason={onSelectHistorySeason}
+              />
+            </div>
           {/if}
         </div>
 
@@ -967,6 +981,46 @@
     align-items: start;
     gap: 1rem;
     margin-top: 1.75rem;
+  }
+
+  .hl-home-jump {
+    display: flex;
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .hl-home-jump a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0.35rem 0.8rem;
+    border: 1px solid var(--hl-line-strong);
+    border-radius: 999px;
+    color: var(--hl-focus);
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-decoration: none;
+    touch-action: manipulation;
+  }
+
+  .hl-home-jump a:hover,
+  .hl-home-jump a:focus-visible {
+    border-color: var(--hl-gold);
+    color: var(--hl-gold);
+    outline: 2px solid var(--hl-focus);
+    outline-offset: 1px;
+  }
+
+  .hl-anchor {
+    scroll-margin-block-start: 5rem;
+  }
+
+  .hl-anchor:focus-visible {
+    outline: 2px solid var(--hl-focus);
+    outline-offset: 4px;
+    border-radius: 0.9rem;
   }
 
   .hl-career-main {
@@ -1548,11 +1602,13 @@
     display: flex;
     align-items: flex-start;
     gap: 0.55rem;
+    min-height: 2.75rem;
     padding: 0.75rem;
     border: 1px solid var(--hl-line-strong);
     border-radius: 0.75rem;
     background: color-mix(in srgb, var(--hl-navy) 45%, transparent);
     cursor: pointer;
+    touch-action: manipulation;
     transition:
       border-color 140ms ease,
       background 140ms ease,
@@ -1702,11 +1758,13 @@
     display: flex;
     align-items: flex-start;
     gap: 0.55rem;
+    min-height: 2.75rem;
     padding: 0.55rem 0.7rem;
     border: 1px solid var(--hl-line);
     border-radius: 0.55rem;
     background: color-mix(in srgb, var(--hl-navy) 38%, transparent);
     cursor: pointer;
+    touch-action: manipulation;
   }
 
   .hl-training-option:hover {

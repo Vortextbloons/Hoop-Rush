@@ -107,6 +107,7 @@ import {
 } from '@hoop-rush/data-contracts';
 import { SaveLoadError } from '@hoop-rush/persistence';
 import type { GamecastPlayer } from '#lib/gamecast/gamecast-types.js';
+import { arenaDraftPick } from '#lib/arena-sound.js';
 import { errorMessageOf } from '#lib/errors.js';
 import { newSeasonId, seasonRootSeed } from '#lib/ids.js';
 import { getPersistence } from '#lib/persistence.js';
@@ -1108,15 +1109,11 @@ export class HoopLegacyController {
    */
   async openSeasonBox(fixtureId: string): Promise<void> {
     if (this.#busy || this.#isDisposed()) return;
-    if (!this.#seasonVisible()) {
-      this.#careerDestination = 'season';
-      if (!this.#seasonReadIsCurrent()) await this.#loadSeasonDestination();
-      if (this.#isDisposed() || !this.#seasonVisible()) return;
-    }
+    if (!this.#seasonVisible()) this.#careerDestination = 'season';
+    if (!this.#seasonReadIsCurrent()) await this.#loadSeasonDestination();
+    if (this.#isDisposed() || !this.#seasonVisible()) return;
     const read = this.#seasonRead;
-    if (read === null || this.#busy || this.#isDisposed() || !this.#seasonVisible()) {
-      return;
-    }
+    if (read === null) return;
     const result = read.results.find((entry) => entry.fixtureId === fixtureId);
     if (result === undefined || result.outcome !== 'played') return;
     const readId = this.#seasonReadId;
@@ -1812,6 +1809,9 @@ export class HoopLegacyController {
         await this.#refreshJourney();
         if (this.#isDisposed()) return;
         this.#revealDraft = true;
+        if (outcome.kind === 'committed' && outcome.career?.placement?.kind === 'drafted') {
+          arenaDraftPick();
+        }
         this.#retryKind = 'load';
       } catch (error) {
         if (this.#isDisposed()) return;
