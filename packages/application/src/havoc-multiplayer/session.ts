@@ -559,7 +559,8 @@ export class HavocMultiplayerSession extends SeriesRoomSession<
     input: HavocBattleInput,
     output: HavocMultiplayerWorkerGameOutput,
   ): void {
-    if (havocBattleGameInputDigest(input) !== output.inputDigest) {
+    const inputDigest = havocBattleGameInputDigest(input);
+    if (inputDigest !== output.inputDigest) {
       throw new Error('the simulated game input digest is inconsistent.');
     }
     if (havocBattleGameResultDigest(output.result) !== output.resultDigest) {
@@ -568,7 +569,7 @@ export class HavocMultiplayerSession extends SeriesRoomSession<
     if (havocBattleGameTapeDigest(output.tape) !== output.tapeDigest) {
       throw new Error('the simulated game tape digest is inconsistent.');
     }
-    const audit = auditHavocBattleGame(input, output.result, output.tape);
+    const audit = auditHavocBattleGame(input, output.result, output.tape, { inputDigest });
     if (!audit.ok) {
       const finding = audit.findings[0]?.message ?? 'unknown audit finding';
       throw new Error(`the simulated game failed the local audit: ${finding}`);

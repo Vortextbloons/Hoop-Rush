@@ -42,6 +42,8 @@ const OUTPUT_DOUBLES = 2048;
 const INPUT_DOUBLES = 131_072;
 const DYNAMIC_DOUBLES = 16 + 2 * 10 + 2 * 10;
 const HOOK_DOUBLES = 64;
+const POSSESSION_START_INDEX = new Map(POSSESSION_STARTS.map((start, index) => [start, index]));
+const NO_STRUCK: readonly [null, null] = [null, null];
 
 interface PickTableEntry {
   readonly items: readonly unknown[];
@@ -798,6 +800,44 @@ function teamIndex(ctx: TripContext, side: SideIndex, player: SimulationPlayer):
 let sharedWasm: PossessionWasm | null = null;
 let loadedLayout: StaticLayout | null = null;
 let activeRuntime: Runtime | null = null;
+let sharedInputView: Float64Array | null = null;
+let sharedOutputView: Float64Array | null = null;
+let sharedDynamicView: Float64Array | null = null;
+
+function cachedMemoryView(
+  cached: Float64Array | null,
+  pointer: number,
+  length: number,
+): Float64Array {
+  const buffer = wasmRuntime().memory.buffer;
+  if (
+    cached !== null &&
+    cached.buffer === buffer &&
+    cached.byteOffset === pointer &&
+    cached.length === length
+  ) {
+    return cached;
+  }
+  return new Float64Array(buffer, pointer, length);
+}
+
+function inputView(pointer: number, length: number): Float64Array {
+  const view = cachedMemoryView(sharedInputView, pointer, length);
+  sharedInputView = view;
+  return view;
+}
+
+function outputView(pointer: number, length: number): Float64Array {
+  const view = cachedMemoryView(sharedOutputView, pointer, length);
+  sharedOutputView = view;
+  return view;
+}
+
+function dynamicView(pointer: number, length: number): Float64Array {
+  const view = cachedMemoryView(sharedDynamicView, pointer, length);
+  sharedDynamicView = view;
+  return view;
+}
 
 function wasmRuntime(): PossessionWasm {
   if (sharedWasm !== null) return sharedWasm;
@@ -1092,11 +1132,7 @@ function createRuntime(ctx: TripContext, recorder: GameRecorder): Runtime {
   };
 }
 function loadStatic(runtime: Runtime, layout: StaticLayout): void {
-  const target = new Float64Array(
-    wasmRuntime().memory.buffer,
-    wasmRuntime().input_ptr(),
-    layout.data.length,
-  );
+  const target = inputView(wasmRuntime().input_ptr(), layout.data.length);
   target.set(layout.data);
   runtime.current = layout;
   loadedLayout = layout;
@@ -1104,7 +1140,8 @@ function loadStatic(runtime: Runtime, layout: StaticLayout): void {
 
 function cacheEntry(runtime: Runtime): StaticLayout {
   const ctx = runtime.ctx;
-  const struck: [string | null, string | null] = [struckKeyOf(ctx, 0), struckKeyOf(ctx, 1)];
+  const struck: readonly [string | null, string | null] =
+    ctx.apron === undefined ? NO_STRUCK : [struckKeyOf(ctx, 0), struckKeyOf(ctx, 1)];
   for (const entry of runtime.entries) {
     if (
       entry.prep[0] === ctx.preps[0] &&
@@ -1127,11 +1164,7 @@ function writeDynamic(runtime: Runtime, offense: SideIndex): void {
   const ctx = runtime.ctx;
   const layout = runtime.current;
   if (layout === null) throw new Error('possession: static preparation missing');
-  const values = new Float64Array(
-    wasmRuntime().memory.buffer,
-    wasmRuntime().input_ptr() + layout.dynamicOffset * 8,
-    DYNAMIC_DOUBLES,
-  );
+  const values = dynamicView(wasmRuntime().input_ptr() + layout.dynamicOffset * 8, DYNAMIC_DOUBLES);
   let clock = -1;
   if (ctx.havoc !== undefined) clock = ctx.havoc.fullShotClock(offense);
   else if (ctx.gameRule === 'twenty-second-clock') clock = 20;
@@ -1143,7 +1176,7 @@ function writeDynamic(runtime: Runtime, offense: SideIndex): void {
   values[2] = ctx.state.periodIndex;
   values[3] = ctx.state.periodFouls[0];
   values[4] = ctx.state.periodFouls[1];
-  values[5] = POSSESSION_STARTS.indexOf(ctx.possessionStart);
+  values[5] = POSSESSION_START_INDEX.get(ctx.possessionStart) ?? -1;
   values[6] = clock;
   values[7] = decided;
   values[8] = race?.home ?? 0;
@@ -1158,8 +1191,9 @@ function writeDynamic(runtime: Runtime, offense: SideIndex): void {
   let cursor = 16;
   for (const side of [0, 1] as const) {
     const prep = ctx.preps[side];
+    const personalFouls = ctx.personalFouls[side];
     for (const player of ctx.teams[side].players) {
-      values[cursor] = ctx.personalFouls[side].get(prep.keyOf(player)) ?? 0;
+      values[cursor] = personalFouls.get(prep.keyOf(player)) ?? 0;
       cursor += 1;
     }
   }
@@ -1172,67 +1206,69 @@ function writeDynamic(runtime: Runtime, offense: SideIndex): void {
 }
 
 function applyTeam(team: RecorderSide, data: Float64Array, offset: number): void {
-  const value = (index: number): number => data[offset + index] ?? 0;
-  team.points += value(0);
-  team.fieldGoalMakes += value(1);
-  team.fieldGoalAttempts += value(2);
-  team.threeMakes += value(3);
-  team.threeAttempts += value(4);
-  team.freeThrowMakes += value(5);
-  team.freeThrowAttempts += value(6);
-  team.offensiveRebounds += value(7);
-  team.defensiveRebounds += value(8);
-  team.assists += value(9);
-  team.steals += value(10);
-  team.blocks += value(11);
-  team.turnovers += value(12);
-  team.fouls += value(13);
-  team.teamRebounds += value(14);
-  team.possessions += value(15);
-  team.freeThrowTrips += value(16);
-  team.reboundOpportunities += value(17);
-  team.assistedFieldGoals += value(18);
-  team.unassistedFieldGoals += value(19);
-  team.shotClockViolations += value(24);
-  const points = value(0);
+  const points = data[offset] ?? 0;
+  team.points += points;
+  team.fieldGoalMakes += data[offset + 1] ?? 0;
+  team.fieldGoalAttempts += data[offset + 2] ?? 0;
+  team.threeMakes += data[offset + 3] ?? 0;
+  team.threeAttempts += data[offset + 4] ?? 0;
+  team.freeThrowMakes += data[offset + 5] ?? 0;
+  team.freeThrowAttempts += data[offset + 6] ?? 0;
+  team.offensiveRebounds += data[offset + 7] ?? 0;
+  team.defensiveRebounds += data[offset + 8] ?? 0;
+  team.assists += data[offset + 9] ?? 0;
+  team.steals += data[offset + 10] ?? 0;
+  team.blocks += data[offset + 11] ?? 0;
+  team.turnovers += data[offset + 12] ?? 0;
+  team.fouls += data[offset + 13] ?? 0;
+  team.teamRebounds += data[offset + 14] ?? 0;
+  team.possessions += data[offset + 15] ?? 0;
+  team.freeThrowTrips += data[offset + 16] ?? 0;
+  team.reboundOpportunities += data[offset + 17] ?? 0;
+  team.assistedFieldGoals += data[offset + 18] ?? 0;
+  team.unassistedFieldGoals += data[offset + 19] ?? 0;
+  team.shotClockViolations += data[offset + 24] ?? 0;
   if (points !== 0) {
     const last = team.periodPoints.length - 1;
     team.periodPoints[last] = (team.periodPoints[last] ?? 0) + points;
   }
-  SHOT_ZONES.forEach((zone, index) => {
-    team.zoneAttempts[zone] += value(25 + index);
-    team.zoneMakes[zone] += value(30 + index);
-  });
-  team.deepAttempts += value(35);
-  team.deepMakes += value(36);
+  for (let index = 0; index < SHOT_ZONES.length; index += 1) {
+    const zone = SHOT_ZONES[index];
+    if (zone === undefined) continue;
+    team.zoneAttempts[zone] += data[offset + 25 + index] ?? 0;
+    team.zoneMakes[zone] += data[offset + 30 + index] ?? 0;
+  }
+  team.deepAttempts += data[offset + 35] ?? 0;
+  team.deepMakes += data[offset + 36] ?? 0;
 }
 
 function applyPlayer(player: RecorderPlayer, data: Float64Array, offset: number): void {
-  const value = (index: number): number => data[offset + index] ?? 0;
-  player.points += value(0);
-  player.fieldGoalMakes += value(1);
-  player.fieldGoalAttempts += value(2);
-  player.threeMakes += value(3);
-  player.threeAttempts += value(4);
-  player.freeThrowMakes += value(5);
-  player.freeThrowAttempts += value(6);
-  player.offensiveRebounds += value(7);
-  player.defensiveRebounds += value(8);
-  player.assists += value(9);
-  player.steals += value(10);
-  player.blocks += value(11);
-  player.turnovers += value(12);
-  player.fouls += value(13);
-  player.assistOpportunities += value(20);
-  player.offensiveReboundChances += value(21);
-  player.defensiveReboundChances += value(22);
-  player.contestedShots += value(23);
-  SHOT_ZONES.forEach((zone, index) => {
-    player.zoneAttempts[zone] += value(25 + index);
-    player.zoneMakes[zone] += value(30 + index);
-  });
-  player.deepAttempts += value(35);
-  player.deepMakes += value(36);
+  player.points += data[offset] ?? 0;
+  player.fieldGoalMakes += data[offset + 1] ?? 0;
+  player.fieldGoalAttempts += data[offset + 2] ?? 0;
+  player.threeMakes += data[offset + 3] ?? 0;
+  player.threeAttempts += data[offset + 4] ?? 0;
+  player.freeThrowMakes += data[offset + 5] ?? 0;
+  player.freeThrowAttempts += data[offset + 6] ?? 0;
+  player.offensiveRebounds += data[offset + 7] ?? 0;
+  player.defensiveRebounds += data[offset + 8] ?? 0;
+  player.assists += data[offset + 9] ?? 0;
+  player.steals += data[offset + 10] ?? 0;
+  player.blocks += data[offset + 11] ?? 0;
+  player.turnovers += data[offset + 12] ?? 0;
+  player.fouls += data[offset + 13] ?? 0;
+  player.assistOpportunities += data[offset + 20] ?? 0;
+  player.offensiveReboundChances += data[offset + 21] ?? 0;
+  player.defensiveReboundChances += data[offset + 22] ?? 0;
+  player.contestedShots += data[offset + 23] ?? 0;
+  for (let index = 0; index < SHOT_ZONES.length; index += 1) {
+    const zone = SHOT_ZONES[index];
+    if (zone === undefined) continue;
+    player.zoneAttempts[zone] += data[offset + 25 + index] ?? 0;
+    player.zoneMakes[zone] += data[offset + 30 + index] ?? 0;
+  }
+  player.deepAttempts += data[offset + 35] ?? 0;
+  player.deepMakes += data[offset + 36] ?? 0;
 }
 
 function applyOutput(runtime: Runtime, output: Float64Array): void {
@@ -1240,7 +1276,9 @@ function applyOutput(runtime: Runtime, output: Float64Array): void {
   const layout = runtime.current;
   if (layout === null) throw new Error('possession: static preparation missing');
   ctx.state.secondsRemaining = output[2] ?? 0;
-  ctx.state.periodFouls = [output[3] ?? 0, output[4] ?? 0];
+  const periodFouls = ctx.state.periodFouls;
+  periodFouls[0] = output[3] ?? 0;
+  periodFouls[1] = output[4] ?? 0;
   const start = POSSESSION_STARTS[output[5] ?? 0];
   if (start !== undefined) ctx.possessionStart = start;
   const clock = output[6] ?? -1;
@@ -1342,11 +1380,7 @@ function runTrip(runtime: Runtime, offenseSide: SideIndex): boolean {
   writeDynamic(runtime, offenseSide);
   const status = wasmRuntime().run_trip();
   if (status !== 0) throw new Error(`possession kernel failed: ${String(status)}`);
-  const output = new Float64Array(
-    wasmRuntime().memory.buffer,
-    wasmRuntime().output_ptr(),
-    OUTPUT_DOUBLES,
-  );
+  const output = outputView(wasmRuntime().output_ptr(), OUTPUT_DOUBLES);
   applyOutput(runtime, output);
   if (layout.internalRng) ctx.rng.setState?.(output[18] ?? 0);
   return (output[0] ?? 0) !== 0;

@@ -1,9 +1,13 @@
 import type { CapRushDraftState, SeasonDigestState } from '@hoop-rush/data-contracts';
-import { canonicalJson, seasonDigestState } from '@hoop-rush/data-contracts';
+import {
+  canonicalJson,
+  hasCachedCanonicalJson,
+  seasonDigestState,
+} from '@hoop-rush/data-contracts';
 
 export const CAP_RUSH_STATE_DIGEST_PREFIX = 'cap-rush-draft-state-v1';
 const HASH_OFFSETS = [0x811c9dc5, 0x9e3779b9, 0x85ebca6b, 0xc2b2ae35] as const;
-const lockedPrefixes = new WeakMap<object, { material: string; hash: SeasonDigestState }>();
+const lockedPrefixes = new WeakMap<object, { prefix: string; hash: SeasonDigestState }>();
 
 function hexOf(state: SeasonDigestState): string {
   return state.map((value) => (value >>> 0).toString(16).padStart(8, '0')).join('');
@@ -29,29 +33,38 @@ export function capRushStateDigest(state: CapRushDraftState): string {
     .sort();
   const head = `${CAP_RUSH_STATE_DIGEST_PREFIX}\u0000{`;
   let hash = seasonDigestState(head, HASH_OFFSETS);
-  let material = head;
+  let prefix = head;
+  const cacheableLock =
+    state.locked !== null && hasCachedCanonicalJson(state.locked) ? state.locked : null;
+  let trackPrefix = cacheableLock !== null;
   let first = true;
   for (const key of keys) {
     const piece = `${first ? '' : ','}${JSON.stringify(key)}:`;
     first = false;
-    const encoded = canonicalJson(record[key]);
-    const locked = key === 'locked' && state.locked !== null ? state.locked : null;
-    material += piece + encoded;
-    if (locked === null) {
-      hash = seasonDigestState(piece, hash);
-      hash = seasonDigestState(encoded, hash);
+    if (key === 'locked' && state.locked !== null) {
+      if (cacheableLock !== null) {
+        const cached = lockedPrefixes.get(cacheableLock);
+        if (cached !== undefined && cached.prefix === prefix) {
+          hash = cached.hash;
+        } else {
+          const encoded = canonicalJson(record[key]);
+          hash = seasonDigestState(piece, hash);
+          hash = seasonDigestState(encoded, hash);
+          lockedPrefixes.set(cacheableLock, { prefix, hash });
+        }
+      } else {
+        const encoded = canonicalJson(record[key]);
+        hash = seasonDigestState(piece, hash);
+        hash = seasonDigestState(encoded, hash);
+      }
+      trackPrefix = false;
+      prefix = '';
       continue;
     }
-    const cached = lockedPrefixes.get(locked);
-    if (cached !== undefined && cached.material === material) {
-      hash = cached.hash;
-    } else {
-      hash = seasonDigestState(piece, hash);
-      hash = seasonDigestState(encoded, hash);
-      lockedPrefixes.set(locked, { material, hash });
-    }
-    // Later keys cannot reuse the cached prefix, so stop tracking it.
-    material = '';
+    const encoded = canonicalJson(record[key]);
+    hash = seasonDigestState(piece, hash);
+    hash = seasonDigestState(encoded, hash);
+    if (trackPrefix) prefix += piece + encoded;
   }
   hash = seasonDigestState('}', hash);
   return hexOf(hash);

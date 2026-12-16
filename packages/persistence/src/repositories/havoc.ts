@@ -1151,26 +1151,24 @@ export class DexieHavocRepository {
 
   private async hydrateState(state: StoredHavocState): Promise<HavocRunState> {
     if (state.locked === null) {
-      const hydrated = havocRunStateSchema.parse(state);
-      if (hydrated.locked !== null) freezeHavocLockedInputs(hydrated.locked);
-      return hydrated;
+      return { ...state, locked: null };
     }
     const raw = await getParsedRecord(this.db.havocLockedInputs, asRunId(state.runId), (stored) =>
       parseStored(storedHavocLockedInputsSchema, stored, 'locked inputs'),
     );
     if (raw === null) throw new HavocPersistenceLoadError('corrupt', ['locked inputs are missing']);
+    const canonical = canonicalJson(raw.locked);
     if (
       raw.runId !== state.locked.runId ||
       raw.digest !== state.locked.digest ||
-      raw.digest !== seasonDigestHex(canonicalJson(raw.locked))
+      raw.digest !== seasonDigestHex(canonical)
     ) {
       throw new HavocPersistenceLoadError('corrupt', [
         'locked inputs digest does not match the saved run',
       ]);
     }
-    const hydrated = havocRunStateSchema.parse({ ...state, locked: raw.locked });
-    if (hydrated.locked !== null) freezeHavocLockedInputs(hydrated.locked);
-    return hydrated;
+    freezeHavocLockedInputs(raw.locked, canonical);
+    return { ...state, locked: raw.locked };
   }
 
   private async putHistory(
@@ -1193,6 +1191,12 @@ export class DexieHavocRepository {
         completionState: state.completionState,
       },
       `history ${state.runId}`,
+    );
+    await getParsedRecord(this.db.havocHistory, state.runId, (stored) =>
+      parseStored(storedHavocHistoryRowSchema, stored, `history ${state.runId}`),
+    );
+    await getParsedRecord(this.db.havocHistory, state.runId, (stored) =>
+      parseStored(storedHavocHistoryRowSchema, stored, `history ${state.runId}`),
     );
     await getParsedRecord(this.db.havocHistory, state.runId, (stored) =>
       parseStored(storedHavocHistoryRowSchema, stored, `history ${state.runId}`),

@@ -51,19 +51,49 @@ function projectedLineups(
   }));
 }
 
-export function projectFullCourtMatchup(
+function projectExpectedMatchup(
   home: FullCourtTeamGameInput,
+  homeTactics: FullCourtTactics,
+  homeLineups: readonly SimulationTeam[],
   away: FullCourtTeamGameInput,
+  awayTactics: FullCourtTactics,
+  awayLineups: readonly SimulationTeam[],
   baseProfile: EraSimulationProfile,
 ): { readonly home: number; readonly away: number } {
-  const homeTactics = resolveFullCourtTactics(home.tactics);
-  const awayTactics = resolveFullCourtTactics(away.tactics);
   const profile = fullCourtProfiledPace(
     baseProfile,
     fullCourtPaceMultiplier([homeTactics, awayTactics]),
   );
-  const homeLineups = projectedLineups(home, homeTactics);
-  const awayLineups = projectedLineups(away, awayTactics);
+  const homePreps = homeLineups.map((team) =>
+    applyFullCourtTacticsToPrep(
+      prepareTeam(team, profile),
+      team.players,
+      profile,
+      homeTactics,
+      awayTactics.defense,
+      home.hierarchy,
+    ),
+  );
+  const awayPreps = awayLineups.map((team) =>
+    applyFullCourtTacticsToPrep(
+      prepareTeam(team, profile),
+      team.players,
+      profile,
+      awayTactics,
+      homeTactics.defense,
+      away.hierarchy,
+    ),
+  );
+  const adjustments = [
+    {
+      make: fullCourtMakeAdjustment(awayTactics.defense, homeTactics) / 1e6,
+      turnover: fullCourtTurnoverAdjustment(homeTactics) / 1e6,
+    },
+    {
+      make: fullCourtMakeAdjustment(homeTactics.defense, awayTactics) / 1e6,
+      turnover: fullCourtTurnoverAdjustment(awayTactics) / 1e6,
+    },
+  ] as const;
   let homePoints = 0;
   let awayPoints = 0;
   const tripSeconds = meanTripSeconds(profile);
@@ -72,34 +102,29 @@ export function projectFullCourtMatchup(
     if (opponent === undefined) throw new Error('Projected matchup has missing lineup samples');
     const [projectedHome, projectedAway] = projectExpectedScoring({
       team,
-      prep: applyFullCourtTacticsToPrep(
-        prepareTeam(team, profile),
-        team.players,
-        profile,
-        homeTactics,
-        awayTactics.defense,
-        home.hierarchy,
-      ),
+      prep:
+        homePreps[index] ??
+        applyFullCourtTacticsToPrep(
+          prepareTeam(team, profile),
+          team.players,
+          profile,
+          homeTactics,
+          awayTactics.defense,
+          home.hierarchy,
+        ),
       opponent,
-      opponentPrep: applyFullCourtTacticsToPrep(
-        prepareTeam(opponent, profile),
-        opponent.players,
-        profile,
-        awayTactics,
-        homeTactics.defense,
-        away.hierarchy,
-      ),
+      opponentPrep:
+        awayPreps[index] ??
+        applyFullCourtTacticsToPrep(
+          prepareTeam(opponent, profile),
+          opponent.players,
+          profile,
+          awayTactics,
+          homeTactics.defense,
+          away.hierarchy,
+        ),
       profile,
-      adjustments: [
-        {
-          make: fullCourtMakeAdjustment(awayTactics.defense, homeTactics) / 1e6,
-          turnover: fullCourtTurnoverAdjustment(homeTactics) / 1e6,
-        },
-        {
-          make: fullCourtMakeAdjustment(homeTactics.defense, awayTactics) / 1e6,
-          turnover: fullCourtTurnoverAdjustment(awayTactics) / 1e6,
-        },
-      ],
+      adjustments,
     });
     const continuationSeconds =
       (projectedHome.offensiveRebounds + projectedAway.offensiveRebounds) *
@@ -118,6 +143,24 @@ export function projectFullCourtMatchup(
   return { home: homePoints, away: awayPoints };
 }
 
+export function projectFullCourtMatchup(
+  home: FullCourtTeamGameInput,
+  away: FullCourtTeamGameInput,
+  baseProfile: EraSimulationProfile,
+): { readonly home: number; readonly away: number } {
+  const homeTactics = resolveFullCourtTactics(home.tactics);
+  const awayTactics = resolveFullCourtTactics(away.tactics);
+  return projectExpectedMatchup(
+    home,
+    homeTactics,
+    projectedLineups(home, homeTactics),
+    away,
+    awayTactics,
+    projectedLineups(away, awayTactics),
+    baseProfile,
+  );
+}
+
 export function planFullCourtOpponent<T extends FullCourtTeamGameInput>(
   team: T,
   references: readonly FullCourtTeamGameInput[],
@@ -125,17 +168,40 @@ export function planFullCourtOpponent<T extends FullCourtTeamGameInput>(
 ): T {
   const eligible = references.filter((reference) => reference.teamId !== team.teamId);
   if (eligible.length === 0) return team;
-  const opponents = eligible.filter(
-    (_, index) =>
-      index === Math.floor(eligible.length / 4) || index === Math.floor((eligible.length * 3) / 4),
-  );
+  const opponentIndexes = [
+    ...new Set(
+      [Math.floor(eligible.length / 4), Math.floor((eligible.length * 3) / 4)].filter(
+        (index) => index >= 0 && index < eligible.length,
+      ),
+    ),
+  ];
+  const opponents = opponentIndexes
+    .map((index) => eligible[index])
+    .filter((opponent): opponent is FullCourtTeamGameInput => opponent !== undefined)
+    .map((opponent) => {
+      const tactics = resolveFullCourtTactics(opponent.tactics);
+      return { opponent, tactics, lineups: projectedLineups(opponent, tactics) };
+    });
   const baseline = resolveFullCourtTactics(team.tactics);
   const automatic = resolveRotationPlan(team.roster, {}, team.availability);
-  const marginOf = (candidate: T): number =>
-    opponents.reduce((total, opponent) => {
-      const result = projectFullCourtMatchup(candidate, opponent, profile);
-      return total + result.home - result.away;
-    }, 0) / opponents.length;
+  const marginOf = (candidate: T): number => {
+    const candidateTactics = resolveFullCourtTactics(candidate.tactics);
+    const candidateLineups = projectedLineups(candidate, candidateTactics);
+    let total = 0;
+    for (const entry of opponents) {
+      const result = projectExpectedMatchup(
+        candidate,
+        candidateTactics,
+        candidateLineups,
+        entry.opponent,
+        entry.tactics,
+        entry.lineups,
+        profile,
+      );
+      total += result.home - result.away;
+    }
+    return total / opponents.length;
+  };
   let best = team;
   let bestMargin = marginOf(team);
   const startingFive = automatic.startingSlots.map((index) => {

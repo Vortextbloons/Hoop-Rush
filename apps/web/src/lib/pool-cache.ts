@@ -7,12 +7,18 @@ interface CachedPoolRecord {
   contentHash: string;
   pool: FranchiseEraPool;
   savedAt: number;
+  cacheVersion?: number;
 }
 interface CachedAssetRecord {
   key: string;
   value: unknown;
   savedAt: number;
+  cacheVersion?: number;
 }
+// Bump these when a cached domain schema or parser changes; older records are
+// re-parsed once before being trusted again.
+const PARSED_POOL_CACHE_VERSION = 1;
+const PARSED_ASSET_CACHE_VERSION = 1;
 const POOL_CACHE_MAX_POOLS_DEFAULT = 60;
 const POOL_CACHE_MAX_POOLS_LITE = 10;
 const POOL_CACHE_MAX_ASSETS_DEFAULT = 24;
@@ -86,6 +92,12 @@ export async function readCachedPool(
   key: string,
   expectedHash: string,
 ): Promise<FranchiseEraPool | null> {
+  const remembered = parsedPoolCache.get(key);
+  if (remembered && remembered.hash === expectedHash) {
+    parsedPoolCache.delete(key);
+    parsedPoolCache.set(key, remembered);
+    return remembered.pool;
+  }
   try {
     const db = await getDb();
     const record = await db.pools.get(key);
@@ -96,14 +108,13 @@ export async function readCachedPool(
       );
       return null;
     }
-    const remembered = parsedPoolCache.get(key);
-    if (remembered && remembered.hash === expectedHash) {
-      parsedPoolCache.delete(key);
-      parsedPoolCache.set(key, remembered);
-      return remembered.pool;
+    if (record.cacheVersion === PARSED_POOL_CACHE_VERSION) {
+      rememberParsedPool(key, expectedHash, record.pool);
+      return record.pool;
     }
     const pool = franchiseEraPoolSchema.parse(record.pool);
     rememberParsedPool(key, expectedHash, pool);
+    void db.pools.put({ ...record, pool, cacheVersion: PARSED_POOL_CACHE_VERSION }).catch(() => {});
     return pool;
   } catch (error) {
     console.warn('[pool-cache] readCachedPool failed', error);
@@ -117,7 +128,13 @@ export async function writeCachedPool(
 ): Promise<void> {
   try {
     const db = await getDb();
-    await db.pools.put({ key, contentHash, pool, savedAt: Date.now() });
+    await db.pools.put({
+      key,
+      contentHash,
+      pool,
+      savedAt: Date.now(),
+      cacheVersion: PARSED_POOL_CACHE_VERSION,
+    });
     rememberParsedPool(key, contentHash, pool);
     poolWritesSincePrune += 1;
     const max = poolCacheMaxPools();
@@ -138,7 +155,18 @@ export async function readCachedAsset<T>(
     const db = await getDb();
     const record = await db.assets.get(contentHash);
     if (!record) return null;
-    return parse(record.value);
+    if (record.cacheVersion === PARSED_ASSET_CACHE_VERSION) {
+      return record.value as T;
+    }
+    const parsed = parse(record.value);
+    void db.assets
+      .put({
+        ...record,
+        value: parsed,
+        cacheVersion: PARSED_ASSET_CACHE_VERSION,
+      })
+      .catch(() => {});
+    return parsed;
   } catch (error) {
     console.warn('[pool-cache] readCachedAsset failed', error);
     return null;
@@ -147,7 +175,12 @@ export async function readCachedAsset<T>(
 export async function writeCachedAsset(contentHash: string, value: unknown): Promise<void> {
   try {
     const db = await getDb();
-    await db.assets.put({ key: contentHash, value, savedAt: Date.now() });
+    await db.assets.put({
+      key: contentHash,
+      value,
+      savedAt: Date.now(),
+      cacheVersion: PARSED_ASSET_CACHE_VERSION,
+    });
     assetWritesSincePrune += 1;
     const max = poolCacheMaxAssets();
     const count = await db.assets.count();

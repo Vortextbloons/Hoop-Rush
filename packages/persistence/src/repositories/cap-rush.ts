@@ -669,12 +669,12 @@ export class DexieCapRushRepository {
         if (decision.kind === 'replayed') return decision.result;
         if (decision.kind === 'conflict') throw new CapRushCommandConflictError(result.commandId);
 
-        const pendingPlayback = await this.db.capRushPlaybackEvidence
-          .where('runId')
-          .equals(result.runId)
-          .count();
-        if (command.command !== 'accept-cap-rush-league-games' && pendingPlayback > 0) {
-          return null;
+        if (command.command !== 'accept-cap-rush-league-games') {
+          const pendingPlayback = await this.db.capRushPlaybackEvidence
+            .where('runId')
+            .equals(result.runId)
+            .count();
+          if (pendingPlayback > 0) return null;
         }
 
         if (decision.kind === 'stale') {

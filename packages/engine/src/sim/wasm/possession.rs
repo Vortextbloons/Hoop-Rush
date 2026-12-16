@@ -2175,9 +2175,6 @@ pub extern "C" fn run_trip() -> u32 {
             cursor += 1;
         }
     }
-    unsafe {
-        (&mut *core::ptr::addr_of_mut!(OUTPUT)).fill(0.0);
-    }
     let mut trip = Trip {
         c: &c,
         teams: &teams,

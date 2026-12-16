@@ -31,6 +31,11 @@ export interface FullCourtSalaryPerson {
 
 const fullCourtIndexes = new WeakMap<SeasonDraftCatalog, FullCourtCatalogIndex>();
 const cheapestPeopleCache = new WeakMap<FullCourtCatalogIndex, readonly FullCourtSalaryPerson[]>();
+const poolCheapestPeopleCache = new WeakMap<
+  FullCourtDraftPool,
+  { index: FullCourtCatalogIndex; people: readonly FullCourtSalaryPerson[] }
+>();
+const poolVersionSets = new WeakMap<FullCourtDraftPool, ReadonlySet<PlayerVersionId>>();
 
 export function fullCourtDraftIndexOf(
   catalog: SeasonDraftCatalog,
@@ -64,7 +69,12 @@ export function fullCourtPoolPlayerOf(
   const player = fullCourtPlayerOf(index, playerVersionId);
   if (player === null) return null;
   if (state.pool === undefined) return player;
-  return state.pool.playerVersionIds.includes(playerVersionId) ? player : null;
+  let versions = poolVersionSets.get(state.pool);
+  if (versions === undefined) {
+    versions = new Set(state.pool.playerVersionIds);
+    poolVersionSets.set(state.pool, versions);
+  }
+  return versions.has(playerVersionId) ? player : null;
 }
 
 /** Returns eligible candidates in pool opening order, or all catalog candidates for legacy saves. */
@@ -128,8 +138,13 @@ export function fullCourtCheapestPeople(
   index: FullCourtCatalogIndex,
   pool?: FullCourtDraftPool,
 ): readonly FullCourtSalaryPerson[] {
-  if (pool !== undefined)
-    return computeCheapestPeople(fullCourtEligibleCandidates(index, { pool }));
+  if (pool !== undefined) {
+    const cached = poolCheapestPeopleCache.get(pool);
+    if (cached !== undefined && cached.index === index) return cached.people;
+    const people = computeCheapestPeople(fullCourtEligibleCandidates(index, { pool }));
+    poolCheapestPeopleCache.set(pool, { index, people });
+    return people;
+  }
   const cached = cheapestPeopleCache.get(index);
   if (cached !== undefined) return cached;
   const people = computeCheapestPeople(index.catalog.candidates);

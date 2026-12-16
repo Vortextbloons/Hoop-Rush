@@ -160,7 +160,7 @@ export async function appendRoomCommandRows<TRow extends { ordinal: number }>(
       incoming,
       ordinalOf: (row) => row.ordinal,
     });
-    for (const row of append) await table.put(row);
+    if (append.length > 0) await table.bulkPut(append);
   });
 }
 

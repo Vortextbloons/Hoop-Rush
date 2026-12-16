@@ -544,15 +544,83 @@ function storeTeamBlockTemplate(key: string, template: TeamBlockTemplate): void 
   teamBlockTemplates.set(key, template);
 }
 
-interface PreparedSideResult {
+interface PreparedSideCore {
   readonly spec: Float64Array;
   readonly prepared: PreparedSide;
   readonly players: SimulationPlayer[];
-  readonly bindings: ParticipantBinding[];
   readonly evidence: Map<SimulationPlayer, HavocEvidence>;
   readonly scale: Map<SimulationPlayer, number>;
   readonly reach: Map<SimulationPlayer, number>;
   readonly slots: Map<SimulationPlayer, number>;
+}
+
+interface PreparedSideResult extends PreparedSideCore {
+  readonly bindings: ParticipantBinding[];
+}
+
+const preparedSideCaches = new WeakMap<
+  readonly HavocParticipant[],
+  WeakMap<
+    readonly HavocParticipant[],
+    WeakMap<
+      readonly HavocParticipant[],
+      WeakMap<EraSimulationProfile, Map<string, PreparedSideCore>>
+    >
+  >
+>();
+
+function preparedSideCache(
+  team: HavocBattleTeamInput,
+  profile: EraSimulationProfile,
+): Map<string, PreparedSideCore> {
+  let byReplacements = preparedSideCaches.get(team.starters);
+  if (byReplacements === undefined) {
+    byReplacements = new WeakMap();
+    preparedSideCaches.set(team.starters, byReplacements);
+  }
+  let byClones = byReplacements.get(team.replacements);
+  if (byClones === undefined) {
+    byClones = new WeakMap();
+    byReplacements.set(team.replacements, byClones);
+  }
+  let byProfile = byClones.get(team.clones);
+  if (byProfile === undefined) {
+    byProfile = new WeakMap();
+    byClones.set(team.clones, byProfile);
+  }
+  let cache = byProfile.get(profile);
+  if (cache === undefined) {
+    cache = new Map();
+    byProfile.set(profile, cache);
+  }
+  return cache;
+}
+
+function preparedSideChangesEvidence(input: HavocBattleInput): boolean {
+  return input.home.starters
+    .concat(input.away.starters)
+    .some((participant) =>
+      participant.mutationPackage.some((entry) => entry.mutationId === 'basketball-darwinism'),
+    );
+}
+
+function bindingsFromSpec(
+  allBindings: readonly ParticipantBinding[],
+  spec: Float64Array,
+  count: number,
+): ParticipantBinding[] {
+  const bindings: ParticipantBinding[] = [];
+  let cursor = 1;
+  for (let slot = 0; slot < count; slot += 1) {
+    const index = spec[cursor] ?? -1;
+    const binding = allBindings[index];
+    if (binding === undefined) {
+      throw new Error('havoc battle: missing participant binding');
+    }
+    bindings.push(binding);
+    cursor += PARTICIPANT_SPEC_FIELDS;
+  }
+  return bindings;
 }
 
 function preparedSide(
@@ -560,7 +628,8 @@ function preparedSide(
   handle: number,
   side: 0 | 1,
   allBindings: readonly ParticipantBinding[],
-  previous?: PreparedSideResult,
+  previous: PreparedSideResult | undefined,
+  changesEvidence: boolean,
 ): PreparedSideResult {
   const count = battleKernel().battle_active_count(handle, side);
   const length = battleKernel().battle_fill_team_spec(handle, side);
@@ -570,6 +639,32 @@ function preparedSide(
     spec.every((value, index) => value === previous.spec[index])
   ) {
     return previous;
+  }
+  const teamInput = side === 0 ? input.home : input.away;
+  const cache = preparedSideCache(teamInput, input.profile);
+  const cacheKey = `${String(side)}|${changesEvidence ? 'e' : 'p'}|${teamInput.teamId}|${teamInput.displayName}`;
+  const cached = cache.get(cacheKey);
+  if (
+    cached !== undefined &&
+    cached.spec.length === length &&
+    spec.every((value, index) => value === cached.spec[index])
+  ) {
+    const bindings = bindingsFromSpec(allBindings, spec, count);
+    const prepared: PreparedSide = {
+      ...cached.prepared,
+      defenseTeam: cached.prepared.team,
+      defensePrep: undefined as unknown as TeamPrep,
+    };
+    return {
+      spec: cached.spec,
+      prepared,
+      players: cached.players,
+      bindings,
+      evidence: cached.evidence,
+      scale: cached.scale,
+      reach: cached.reach,
+      slots: cached.slots,
+    };
   }
   let cursor = 1;
   const players: SimulationPlayer[] = [];
@@ -624,7 +719,6 @@ function preparedSide(
     slots.set(player, slotIndex);
     cursor = base + PARTICIPANT_SPEC_FIELDS - 1;
   }
-  const teamInput = side === 0 ? input.home : input.away;
   const team: SimulationTeam = {
     teamId: teamInput.teamId,
     displayName: teamInput.displayName,
@@ -649,13 +743,28 @@ function preparedSide(
     defensePrep: undefined as unknown as TeamPrep,
     profile: input.profile,
     evidenceByPlayer: evidence,
-    changesEvidence: input.home.starters
-      .concat(input.away.starters)
-      .some((participant) =>
-        participant.mutationPackage.some((entry) => entry.mutationId === 'basketball-darwinism'),
-      ),
+    changesEvidence,
   };
-  return { spec: spec.slice(), prepared, players, bindings, evidence, scale, reach, slots };
+  const savedSpec = spec.slice();
+  cache.set(cacheKey, {
+    spec: savedSpec,
+    prepared,
+    players,
+    evidence,
+    scale,
+    reach,
+    slots,
+  });
+  return {
+    spec: savedSpec,
+    prepared,
+    players,
+    bindings,
+    evidence,
+    scale,
+    reach,
+    slots,
+  };
 }
 
 function buildBattleTeamBlock(
@@ -1647,9 +1756,24 @@ export class HavocBattleWasmSimulation {
   }
 
   private installLayouts(): void {
+    const changesEvidence = preparedSideChangesEvidence(this.input);
     const books: [PreparedSideResult, PreparedSideResult] = [
-      preparedSide(this.input, this.init.handle, 0, this.init.bindings, this.books?.[0]),
-      preparedSide(this.input, this.init.handle, 1, this.init.bindings, this.books?.[1]),
+      preparedSide(
+        this.input,
+        this.init.handle,
+        0,
+        this.init.bindings,
+        this.books?.[0],
+        changesEvidence,
+      ),
+      preparedSide(
+        this.input,
+        this.init.handle,
+        1,
+        this.init.bindings,
+        this.books?.[1],
+        changesEvidence,
+      ),
     ];
     const struck: [number, number] = [
       battleKernel().battle_struck_index(this.init.handle, 0),

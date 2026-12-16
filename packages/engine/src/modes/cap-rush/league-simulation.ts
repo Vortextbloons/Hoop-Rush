@@ -37,43 +37,70 @@ export function capRushLeagueFieldOfLocked(
   ];
 }
 
-export function capRushTeamById(locked: CapRushLockedInputs, teamId: string): HavocTeamInput {
-  if (locked.human.teamId === teamId) return locked.human;
-  const opponent = locked.opponents.find((entry) => entry.team.teamId === teamId);
-  if (opponent === undefined) {
-    throw new Error(`cap rush league: unknown team ${teamId}`);
-  }
-  return opponent.team;
+interface CapRushLeagueIndex {
+  readonly teams: Map<string, HavocTeamInput>;
+  readonly slotGames: Map<number, CapRushLeagueScheduleEntry[]>;
+  readonly userGameBySlot: Map<number, CapRushLeagueScheduleEntry>;
+  readonly slotCounts: number[];
 }
 
-function leagueScheduleOf(locked: CapRushLockedInputs): readonly CapRushLeagueScheduleEntry[] {
+const leagueIndexCache = new WeakMap<CapRushLockedInputs, CapRushLeagueIndex>();
+
+function leagueIndexOf(locked: CapRushLockedInputs): CapRushLeagueIndex {
+  const cached = leagueIndexCache.get(locked);
+  if (cached !== undefined) return cached;
   if (locked.leagueSchedule === undefined) {
     throw new Error('cap rush league: this run has no league schedule');
   }
-  return locked.leagueSchedule;
+  const teams = new Map<string, HavocTeamInput>();
+  teams.set(locked.human.teamId, locked.human);
+  for (const opponent of locked.opponents) teams.set(opponent.team.teamId, opponent.team);
+  const slotGames = new Map<number, CapRushLeagueScheduleEntry[]>();
+  const userGameBySlot = new Map<number, CapRushLeagueScheduleEntry>();
+  const slotCounts = new Array<number>(CAP_RUSH_GAME_COUNT).fill(0);
+  for (const game of locked.leagueSchedule) {
+    if (game.homeTeamId === locked.human.teamId || game.awayTeamId === locked.human.teamId) {
+      if (!userGameBySlot.has(game.slot)) userGameBySlot.set(game.slot, game);
+      continue;
+    }
+    let entries = slotGames.get(game.slot);
+    if (entries === undefined) {
+      entries = [];
+      slotGames.set(game.slot, entries);
+    }
+    entries.push(game);
+    slotCounts[game.slot - 1] = (slotCounts[game.slot - 1] ?? 0) + 1;
+  }
+  const index: CapRushLeagueIndex = { teams, slotGames, userGameBySlot, slotCounts };
+  leagueIndexCache.set(locked, index);
+  return index;
+}
+
+export function capRushTeamById(locked: CapRushLockedInputs, teamId: string): HavocTeamInput {
+  if (locked.human.teamId === teamId) return locked.human;
+  const team =
+    locked.leagueSchedule === undefined ? undefined : leagueIndexOf(locked).teams.get(teamId);
+  if (team === undefined) {
+    // Preserve the existing error when a team exists outside a scheduled league.
+    const opponent = locked.opponents.find((entry) => entry.team.teamId === teamId);
+    if (opponent === undefined) throw new Error(`cap rush league: unknown team ${teamId}`);
+    return opponent.team;
+  }
+  return team;
 }
 
 export function capRushLeagueSlotGames(
   locked: CapRushLockedInputs,
   slot: number,
 ): CapRushLeagueScheduleEntry[] {
-  return leagueScheduleOf(locked).filter(
-    (game) =>
-      game.slot === slot &&
-      game.homeTeamId !== locked.human.teamId &&
-      game.awayTeamId !== locked.human.teamId,
-  );
+  return [...(leagueIndexOf(locked).slotGames.get(slot) ?? [])];
 }
 
 export function capRushUserLeagueGameOf(
   locked: CapRushLockedInputs,
   slot: number,
 ): CapRushLeagueScheduleEntry {
-  const game = leagueScheduleOf(locked).find(
-    (entry) =>
-      entry.slot === slot &&
-      (entry.homeTeamId === locked.human.teamId || entry.awayTeamId === locked.human.teamId),
-  );
+  const game = leagueIndexOf(locked).userGameBySlot.get(slot);
   if (game === undefined) {
     throw new Error(`cap rush league: slot ${String(slot)} has no user game`);
   }
@@ -201,12 +228,7 @@ export function capRushNextLeagueSlot(
   accepted: number,
 ): number | null {
   if (locked.leagueSchedule === undefined) return null;
-  const counts = new Array<number>(CAP_RUSH_GAME_COUNT).fill(0);
-  for (const game of locked.leagueSchedule) {
-    if (game.homeTeamId !== locked.human.teamId && game.awayTeamId !== locked.human.teamId) {
-      counts[game.slot - 1] = (counts[game.slot - 1] ?? 0) + 1;
-    }
-  }
+  const counts = leagueIndexOf(locked).slotCounts;
   let remaining = accepted;
   for (let slot = 1; slot <= CAP_RUSH_GAME_COUNT; slot += 1) {
     const count = counts[slot - 1] ?? 0;

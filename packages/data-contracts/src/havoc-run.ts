@@ -84,16 +84,23 @@ function freezeLockedValue(value: object): void {
   Object.freeze(value);
 }
 
-export function freezeHavocLockedInputs(locked: HavocLockedInputs): HavocLockedInputs {
+export function freezeHavocLockedInputs(
+  locked: HavocLockedInputs,
+  knownCanonicalJson?: string,
+): HavocLockedInputs {
   if (!frozenLocks.has(locked)) {
     freezeLockedValue(locked);
-    frozenLocks.set(locked, { json: canonicalJson(locked) });
+    frozenLocks.set(locked, { json: knownCanonicalJson ?? canonicalJson(locked) });
   }
   return locked;
 }
 
 export function canonicalHavocLockedInputs(locked: HavocLockedInputs): string {
   return frozenLocks.get(locked)?.json ?? canonicalJson(locked);
+}
+
+export function hasFrozenHavocLockedInputs(locked: HavocLockedInputs): boolean {
+  return frozenLocks.has(locked);
 }
 
 /**

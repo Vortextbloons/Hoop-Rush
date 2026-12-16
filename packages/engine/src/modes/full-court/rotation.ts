@@ -304,6 +304,8 @@ const FATIGUE_RATING_DROP: Readonly<Record<string, number>> = {
  * already read. Identity is preserved so foul tracking and recorder slots stay
  * stable while the lineup changes.
  */
+const sharedFatiguedPlayers = new WeakMap<SimulationPlayer, Map<number, SimulationPlayer>>();
+
 export function fatiguedPlayer(
   player: SimulationPlayer,
   level: number,
@@ -313,6 +315,11 @@ export function fatiguedPlayer(
   if (clamped === 0) return player;
   const cached = cache?.get(clamped);
   if (cached !== undefined) return cached;
+  const shared = sharedFatiguedPlayers.get(player)?.get(clamped);
+  if (shared !== undefined) {
+    cache?.set(clamped, shared);
+    return shared;
+  }
   const penalty = fatiguePenaltyOf(clamped);
   const ratings = { ...player.ratings };
   for (const key of Object.keys(ratings) as RatingKey[]) {
@@ -322,6 +329,12 @@ export function fatiguedPlayer(
   }
   const result: SimulationPlayer = { ...player, ratings };
   cache?.set(clamped, result);
+  let byLevel = sharedFatiguedPlayers.get(player);
+  if (byLevel === undefined) {
+    byLevel = new Map();
+    sharedFatiguedPlayers.set(player, byLevel);
+  }
+  byLevel.set(clamped, result);
   return result;
 }
 

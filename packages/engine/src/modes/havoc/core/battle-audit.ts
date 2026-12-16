@@ -6,6 +6,7 @@ import type {
   HavocBattleTeamInput,
   HavocGameAudit,
   HavocHomeAway,
+  HavocParticipant,
   HavocParticipantKind,
   HavocScoringSource,
   HavocTeamResult,
@@ -46,6 +47,34 @@ interface AuditParticipant {
 interface FoulState {
   committed: number;
   charged: number;
+}
+
+const auditParticipantCache = new WeakMap<
+  HavocParticipant,
+  [AuditParticipant | null, AuditParticipant | null]
+>();
+
+function auditParticipantOf(participant: HavocParticipant, side: 0 | 1): AuditParticipant {
+  let bySide = auditParticipantCache.get(participant);
+  if (bySide === undefined) {
+    bySide = [null, null];
+    auditParticipantCache.set(participant, bySide);
+  }
+  let cached = bySide[side];
+  if (cached === null) {
+    cached = {
+      instanceId: participant.instanceId,
+      sideIndex: side,
+      kind: participant.kind,
+      slot: participant.slot,
+      ownerInstanceId: participant.ownerInstanceId,
+      sourcePlayerId: participant.source.playerId,
+      sourcePlayerVersionId: participant.source.playerVersionId,
+      mutations: new Set(participant.mutationPackage.map((entry) => entry.mutationId)),
+    };
+    bySide[side] = cached;
+  }
+  return cached;
 }
 
 /**
@@ -111,17 +140,11 @@ function auditBattleIdentity(
     sideIndex: SideIndex,
     source: HavocBattleTeamInput,
   ): void => {
-    for (const participant of [...source.starters, ...source.replacements, ...source.clones]) {
-      participants.set(participant.instanceId, {
-        instanceId: participant.instanceId,
-        sideIndex,
-        kind: participant.kind,
-        slot: participant.slot,
-        ownerInstanceId: participant.ownerInstanceId,
-        sourcePlayerId: participant.source.playerId,
-        sourcePlayerVersionId: participant.source.playerVersionId,
-        mutations: new Set(participant.mutationPackage.map((entry) => entry.mutationId)),
-      });
+    const side = sideIndex === 0 ? 0 : 1;
+    for (const group of [source.starters, source.replacements, source.clones]) {
+      for (const participant of group) {
+        participants.set(participant.instanceId, auditParticipantOf(participant, side));
+      }
     }
     for (const line of team.participants) {
       const participant = participants.get(line.instanceId);

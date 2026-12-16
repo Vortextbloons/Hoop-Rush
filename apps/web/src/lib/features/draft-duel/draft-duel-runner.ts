@@ -59,6 +59,7 @@ export class DraftDuelRunner {
       errorMessages: DRAFT_DUEL_RUNNER_ERRORS,
       timeoutMs: options.timeoutMs,
       createWorker: options.createWorker,
+      reuseWorker: true,
     });
   }
 

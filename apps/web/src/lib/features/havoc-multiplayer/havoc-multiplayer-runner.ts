@@ -61,6 +61,7 @@ export class HavocMultiplayerRunner {
       errorMessages: HAVOC_MULTIPLAYER_RUNNER_ERRORS,
       timeoutMs: options.timeoutMs,
       createWorker: options.createWorker,
+      reuseWorker: true,
     });
   }
 
