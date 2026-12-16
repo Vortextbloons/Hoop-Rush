@@ -17,7 +17,12 @@ import type {
   HoopLegacyPlaystyleSnapshot,
   HoopLegacyPostseasonSnapshot,
 } from '@hoop-rush/application/hoop-legacy';
-import type { HoopLegacyPlayoffSeries } from '@hoop-rush/engine';
+import {
+  addHoopLegacyPlayerTotals,
+  emptyHoopLegacyPlayerTotals,
+  hoopLegacyGamePlayerTotals,
+  type HoopLegacyPlayoffSeries,
+} from '@hoop-rush/engine';
 import { hoopLegacyTrainingFocusLabel } from './hoop-legacy-career-model.js';
 import type { HoopLegacySetupErrorView } from './hoop-legacy-setup-view.js';
 import { hoopLegacyFixtureViewOf, hoopLegacyTeamViewOf } from './hoop-legacy-presenter.js';
@@ -890,61 +895,22 @@ function playoffBracketOf(input: {
     .map(([round, series]) => ({ label: playoffRoundLabel(round), series }));
 }
 
-function emptyPlayerTotals(): HoopLegacyPlayerTotals {
-  return {
-    gamesPlayed: 0,
-    gamesStarted: 0,
-    seconds: 0,
-    points: 0,
-    rebounds: 0,
-    offRebounds: 0,
-    defRebounds: 0,
-    assists: 0,
-    steals: 0,
-    blocks: 0,
-    turnovers: 0,
-    fouls: 0,
-    fgm: 0,
-    fga: 0,
-    tpm: 0,
-    tpa: 0,
-    ftm: 0,
-    fta: 0,
-  };
-}
-
 function seriesLineOf(
   series: HoopLegacyPlayoffSeries | null,
   playerId: string | null,
 ): HoopLegacyPlayerTotals | null {
   if (series === null || playerId === null) return null;
-  const total = emptyPlayerTotals();
+  let total = emptyHoopLegacyPlayerTotals();
   let found = false;
   for (const game of series.games) {
-    for (const side of ['home', 'away'] as const) {
-      for (const line of game.playerStats[side]) {
-        if (line.playerId !== playerId) continue;
-        found = true;
-        total.gamesPlayed += 1;
-        total.gamesStarted += line.started ? 1 : 0;
-        total.seconds += line.seconds;
-        total.points += line.points;
-        total.rebounds += line.rebounds;
-        total.offRebounds += line.offRebounds;
-        total.defRebounds += line.defRebounds;
-        total.assists += line.assists;
-        total.steals += line.steals;
-        total.blocks += line.blocks;
-        total.turnovers += line.turnovers;
-        total.fouls += line.fouls;
-        total.fgm += line.fgm;
-        total.fga += line.fga;
-        total.tpm += line.tpm;
-        total.tpa += line.tpa;
-        total.ftm += line.ftm;
-        total.fta += line.fta;
-      }
+    if (
+      [...game.playerStats.home, ...game.playerStats.away].some(
+        (line) => line.playerId === playerId,
+      )
+    ) {
+      found = true;
     }
+    total = addHoopLegacyPlayerTotals(total, hoopLegacyGamePlayerTotals(game, playerId));
   }
   return found ? total : null;
 }

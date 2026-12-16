@@ -23,6 +23,7 @@ import {
   type HoopLegacyEarnedCapBreakerQualification,
 } from '@hoop-rush/engine';
 import { z } from 'zod';
+import { isStaleSaveError } from './stale-save.ts';
 import type { HoopLegacySeasonRepositoryPort } from './ports.ts';
 
 const openCapBreakersSchema = z.object({ universeId: idSchema }).strict();
@@ -80,15 +81,6 @@ export type HoopLegacyCapBreakerSpendOutcome =
 
 function careerConflict(message: string): Error {
   return Object.assign(new Error(message), { name: 'SaveConflictError' });
-}
-
-function isStaleSaveError(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'name' in error &&
-    (error as { readonly name?: unknown }).name === 'SaveStaleError'
-  );
 }
 
 interface ControlledPlayer {

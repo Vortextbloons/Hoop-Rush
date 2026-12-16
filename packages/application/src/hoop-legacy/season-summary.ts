@@ -14,6 +14,7 @@ import {
 import {
   buildHoopLegacyPlayerCareerSummary,
   buildHoopLegacySeasonAwards,
+  emptyHoopLegacyPlayerTotals,
   type HoopLegacyPlayerTotals as EnginePlayerTotals,
   type HoopLegacyPlayoffGameFact,
   type HoopLegacyPostseason,
@@ -21,31 +22,8 @@ import {
 import { hoopLegacyLeagueFieldOf, hoopLegacyLiveRosterPlayers } from './game.ts';
 import { hoopLegacyControlledPlacement } from './season-game.ts';
 
-function zeroTotals(): HoopLegacyPlayerTotals {
-  return {
-    gamesPlayed: 0,
-    gamesStarted: 0,
-    seconds: 0,
-    points: 0,
-    rebounds: 0,
-    offRebounds: 0,
-    defRebounds: 0,
-    assists: 0,
-    steals: 0,
-    blocks: 0,
-    turnovers: 0,
-    fouls: 0,
-    fgm: 0,
-    fga: 0,
-    tpm: 0,
-    tpa: 0,
-    ftm: 0,
-    fta: 0,
-  };
-}
-
 function totalsOf(totals: EnginePlayerTotals | undefined): HoopLegacyPlayerTotals {
-  return totals === undefined ? zeroTotals() : { ...totals };
+  return totals === undefined ? emptyHoopLegacyPlayerTotals() : { ...totals };
 }
 
 function runnerUpOf(postseason: HoopLegacyPostseason): string {

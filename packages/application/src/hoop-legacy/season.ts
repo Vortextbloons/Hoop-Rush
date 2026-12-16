@@ -36,6 +36,7 @@ import {
   type HoopLegacyPostseason,
 } from '@hoop-rush/engine';
 import { z } from 'zod';
+import { isStaleSaveError } from './stale-save.ts';
 import { assertHoopLegacyGameFacts, hoopLegacyRebaseOpeningHealth } from './game.ts';
 import {
   hoopLegacyDevelopmentOfferFor,
@@ -165,15 +166,6 @@ export type HoopLegacyPlayoffOutcome =
       readonly expectedPlayoffGames: number;
       readonly actualPlayoffGames: number;
     };
-
-function isStaleSaveError(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'name' in error &&
-    (error as { readonly name?: unknown }).name === 'SaveStaleError'
-  );
-}
 
 function seasonConflict(message: string): Error {
   return Object.assign(new Error(message), { name: 'SaveConflictError' });

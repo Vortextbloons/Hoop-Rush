@@ -22,6 +22,7 @@ import {
   hoopLegacyRegularSeasonDayOffset,
   type HoopLegacyPositionAssignmentPlan,
 } from '@hoop-rush/engine';
+import { isStaleSaveError } from './stale-save.ts';
 import { hoopLegacyLiveRosterPlayers } from './game.ts';
 import { hoopLegacyRegularHealthAtCursor } from './season.ts';
 import type { HoopLegacySeasonDependencies } from './ports.ts';
@@ -67,15 +68,6 @@ export type HoopLegacyPositionAssignmentOutcome =
 
 function positionConflict(message: string): Error {
   return Object.assign(new Error(message), { name: 'SaveConflictError' });
-}
-
-function isStaleSaveError(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'name' in error &&
-    (error as { readonly name?: unknown }).name === 'SaveStaleError'
-  );
 }
 
 function activeCareer(universe: HoopLegacyUniverse): HoopLegacyCareer {

@@ -1,3 +1,4 @@
+import type { Table } from 'dexie';
 import {
   HOOP_LEGACY_MAX_ROSTER_PLAYERS_PER_TEAM,
   HOOP_LEGACY_SAVE_SCHEMA_VERSION,
@@ -264,6 +265,42 @@ function parseGameFactRecord(row: unknown): StoredHoopLegacyGameFact {
 
 function parseCommandRow(row: unknown): StoredHoopLegacyCommandRow {
   return parseStored(hoopLegacyCommandRowSchema, row, 'command receipt');
+}
+
+async function loadUniverseForCommit<TKey>(
+  table: Pick<Table<StoredHoopLegacyUniverse, TKey>, 'get'>,
+  universeId: TKey,
+): Promise<HoopLegacyUniverse> {
+  const checkpoint = await getParsedRecord(table, universeId, parseUniverseRecord);
+  if (checkpoint === null) {
+    throw corruptSave(`universe ${String(universeId)} does not exist`);
+  }
+  return checkpoint.universe;
+}
+
+function replayedCommit<Receipt>(
+  stored: StoredHoopLegacyCommandRow | null,
+  kind: Extract<StoredHoopLegacyCommandRow, { readonly receipt: Receipt }>['kind'],
+  input: unknown,
+  conflictMessage: string,
+  matches?: (stored: StoredHoopLegacyCommandRow) => boolean,
+): { readonly status: 'replayed'; readonly receipt: Receipt } | null {
+  if (stored === null) return null;
+  if (
+    stored.kind !== kind ||
+    !canonicalEquals(stored.input, input) ||
+    (matches !== undefined && !matches(stored))
+  ) {
+    throw new SaveConflictError(conflictMessage);
+  }
+  return { status: 'replayed', receipt: stored.receipt as unknown as Receipt };
+}
+
+function staleRevisionError(label: string, expected: number, actual: number): SaveStaleError {
+  return new SaveStaleError(
+    `Hoop Legacy ${label} expected revision ${String(expected)} but the universe is at ${String(actual)}`,
+    { expected, actual },
+  );
 }
 
 function parseDraftRecord(row: unknown): StoredHoopLegacyDraft {
@@ -913,15 +950,7 @@ export class DexieHoopLegacyUniverseRepository {
             `Hoop Legacy command ${validated.commandId} already belongs to another operation`,
           );
         }
-        const checkpoint = await getParsedRecord(
-          hoopLegacyUniverses,
-          validated.universeId,
-          parseUniverseRecord,
-        );
-        if (checkpoint === null) {
-          throw corruptSave(`universe ${validated.universeId} does not exist`);
-        }
-        const universe = checkpoint.universe;
+        const universe = await loadUniverseForCommit(hoopLegacyUniverses, validated.universeId);
         const season = await getParsedRecord(
           hoopLegacySeasons,
           validated.universeId,
@@ -954,9 +983,10 @@ export class DexieHoopLegacyUniverseRepository {
           );
         }
         if (decision.kind === 'stale') {
-          throw new SaveStaleError(
-            `Hoop Legacy command ${validated.commandId} expected revision ${String(validated.expectedRevision)} but the universe is at ${String(universe.revision)}`,
-            { expected: validated.expectedRevision, actual: universe.revision },
+          throw staleRevisionError(
+            `command ${validated.commandId}`,
+            validated.expectedRevision,
+            universe.revision,
           );
         }
 
@@ -1080,31 +1110,16 @@ export class DexieHoopLegacyUniverseRepository {
           command.commandId,
           parseCommandRow,
         );
-        if (storedCommand !== null) {
-          if (
-            storedCommand.kind !== 'start-career' ||
-            !canonicalEquals(storedCommand.input, command)
-          ) {
-            throw new SaveConflictError(
-              `Hoop Legacy command ${command.commandId} was reused with a different career request`,
-            );
-          }
-          return { status: 'replayed', receipt: storedCommand.receipt };
-        }
-        const checkpoint = await getParsedRecord(
-          hoopLegacyUniverses,
-          command.universeId,
-          parseUniverseRecord,
+        const replayed = replayedCommit<HoopLegacyStartCareerReceipt>(
+          storedCommand,
+          'start-career',
+          command,
+          `Hoop Legacy command ${command.commandId} was reused with a different career request`,
         );
-        if (checkpoint === null) {
-          throw corruptSave(`universe ${command.universeId} does not exist`);
-        }
-        const current = checkpoint.universe;
+        if (replayed !== null) return replayed;
+        const current = await loadUniverseForCommit(hoopLegacyUniverses, command.universeId);
         if (current.revision !== command.expectedRevision) {
-          throw new SaveStaleError(
-            `Hoop Legacy career expected revision ${String(command.expectedRevision)} but the universe is at ${String(current.revision)}`,
-            { expected: command.expectedRevision, actual: current.revision },
-          );
+          throw staleRevisionError('career', command.expectedRevision, current.revision);
         }
         if (current.nextFixtureIndex !== 0 || (current.career ?? null) !== null) {
           throw new SaveConflictError('Hoop Legacy career can only start before the first fixture');
@@ -1177,31 +1192,16 @@ export class DexieHoopLegacyUniverseRepository {
           command.commandId,
           parseCommandRow,
         );
-        if (storedCommand !== null) {
-          if (
-            storedCommand.kind !== 'undrafted-signing' ||
-            !canonicalEquals(storedCommand.input, command)
-          ) {
-            throw new SaveConflictError(
-              `Hoop Legacy command ${command.commandId} was reused with a different signing request`,
-            );
-          }
-          return { status: 'replayed', receipt: storedCommand.receipt };
-        }
-        const checkpoint = await getParsedRecord(
-          hoopLegacyUniverses,
-          command.universeId,
-          parseUniverseRecord,
+        const replayed = replayedCommit<HoopLegacyUndraftedSigningReceipt>(
+          storedCommand,
+          'undrafted-signing',
+          command,
+          `Hoop Legacy command ${command.commandId} was reused with a different signing request`,
         );
-        if (checkpoint === null) {
-          throw corruptSave(`universe ${command.universeId} does not exist`);
-        }
-        const current = checkpoint.universe;
+        if (replayed !== null) return replayed;
+        const current = await loadUniverseForCommit(hoopLegacyUniverses, command.universeId);
         if (current.revision !== command.expectedRevision) {
-          throw new SaveStaleError(
-            `Hoop Legacy signing expected revision ${String(command.expectedRevision)} but the universe is at ${String(current.revision)}`,
-            { expected: command.expectedRevision, actual: current.revision },
-          );
+          throw staleRevisionError('signing', command.expectedRevision, current.revision);
         }
         const currentCareer = current.career ?? null;
         if (currentCareer === null || currentCareer.status !== 'awaiting-signing') {
@@ -1288,31 +1288,16 @@ export class DexieHoopLegacyUniverseRepository {
           command.commandId,
           parseCommandRow,
         );
-        if (storedCommand !== null) {
-          if (
-            storedCommand.kind !== 'undrafted-decline' ||
-            !canonicalEquals(storedCommand.input, command)
-          ) {
-            throw new SaveConflictError(
-              `Hoop Legacy command ${command.commandId} was reused with a different decline request`,
-            );
-          }
-          return { status: 'replayed', receipt: storedCommand.receipt };
-        }
-        const checkpoint = await getParsedRecord(
-          hoopLegacyUniverses,
-          command.universeId,
-          parseUniverseRecord,
+        const replayed = replayedCommit<HoopLegacyUndraftedDeclineReceipt>(
+          storedCommand,
+          'undrafted-decline',
+          command,
+          `Hoop Legacy command ${command.commandId} was reused with a different decline request`,
         );
-        if (checkpoint === null) {
-          throw corruptSave(`universe ${command.universeId} does not exist`);
-        }
-        const current = checkpoint.universe;
+        if (replayed !== null) return replayed;
+        const current = await loadUniverseForCommit(hoopLegacyUniverses, command.universeId);
         if (current.revision !== command.expectedRevision) {
-          throw new SaveStaleError(
-            `Hoop Legacy decline expected revision ${String(command.expectedRevision)} but the universe is at ${String(current.revision)}`,
-            { expected: command.expectedRevision, actual: current.revision },
-          );
+          throw staleRevisionError('decline', command.expectedRevision, current.revision);
         }
         const currentCareer = current.career ?? null;
         if (currentCareer === null || currentCareer.status !== 'awaiting-signing') {
@@ -1419,30 +1404,19 @@ export class DexieHoopLegacyUniverseRepository {
           command.commandId,
           parseCommandRow,
         );
-        if (storedCommand !== null) {
-          if (
-            storedCommand.kind !== 'free-agent-signing' ||
-            !canonicalEquals(storedCommand.input, command)
-          ) {
-            throw new SaveConflictError(
-              `Hoop Legacy command ${command.commandId} was reused with a different free-agent signing request`,
-            );
-          }
-          return { status: 'replayed', receipt: storedCommand.receipt };
-        }
-        const checkpoint = await getParsedRecord(
-          hoopLegacyUniverses,
-          command.universeId,
-          parseUniverseRecord,
+        const replayed = replayedCommit<HoopLegacyFreeAgentSigningReceipt>(
+          storedCommand,
+          'free-agent-signing',
+          command,
+          `Hoop Legacy command ${command.commandId} was reused with a different free-agent signing request`,
         );
-        if (checkpoint === null) {
-          throw corruptSave(`universe ${command.universeId} does not exist`);
-        }
-        const current = checkpoint.universe;
+        if (replayed !== null) return replayed;
+        const current = await loadUniverseForCommit(hoopLegacyUniverses, command.universeId);
         if (current.revision !== command.expectedRevision) {
-          throw new SaveStaleError(
-            `Hoop Legacy free-agent signing expected revision ${String(command.expectedRevision)} but the universe is at ${String(current.revision)}`,
-            { expected: command.expectedRevision, actual: current.revision },
+          throw staleRevisionError(
+            'free-agent signing',
+            command.expectedRevision,
+            current.revision,
           );
         }
         const currentCareer = current.career ?? null;
@@ -1552,31 +1526,16 @@ export class DexieHoopLegacyUniverseRepository {
           command.commandId,
           parseCommandRow,
         );
-        if (storedCommand !== null) {
-          if (
-            storedCommand.kind !== 'unsigned-recovery' ||
-            !canonicalEquals(storedCommand.input, command)
-          ) {
-            throw new SaveConflictError(
-              `Hoop Legacy command ${command.commandId} was reused with a different unsigned-recovery request`,
-            );
-          }
-          return { status: 'replayed', receipt: storedCommand.receipt };
-        }
-        const checkpoint = await getParsedRecord(
-          hoopLegacyUniverses,
-          command.universeId,
-          parseUniverseRecord,
+        const replayed = replayedCommit<HoopLegacyUnsignedRecoveryReceipt>(
+          storedCommand,
+          'unsigned-recovery',
+          command,
+          `Hoop Legacy command ${command.commandId} was reused with a different unsigned-recovery request`,
         );
-        if (checkpoint === null) {
-          throw corruptSave(`universe ${command.universeId} does not exist`);
-        }
-        const current = checkpoint.universe;
+        if (replayed !== null) return replayed;
+        const current = await loadUniverseForCommit(hoopLegacyUniverses, command.universeId);
         if (current.revision !== command.expectedRevision) {
-          throw new SaveStaleError(
-            `Hoop Legacy unsigned-recovery expected revision ${String(command.expectedRevision)} but the universe is at ${String(current.revision)}`,
-            { expected: command.expectedRevision, actual: current.revision },
-          );
+          throw staleRevisionError('unsigned-recovery', command.expectedRevision, current.revision);
         }
         if (universe.revision !== current.revision + 1) {
           throw new SaveConflictError('Hoop Legacy unsigned-recovery must advance one revision');
@@ -1770,31 +1729,16 @@ export class DexieHoopLegacyUniverseRepository {
           command.commandId,
           parseCommandRow,
         );
-        if (storedCommand !== null) {
-          if (
-            storedCommand.kind !== 'rotation-audition' ||
-            !canonicalEquals(storedCommand.input, command)
-          ) {
-            throw new SaveConflictError(
-              `Hoop Legacy command ${command.commandId} was reused with a different audition request`,
-            );
-          }
-          return { status: 'replayed', receipt: storedCommand.receipt };
-        }
-        const checkpoint = await getParsedRecord(
-          hoopLegacyUniverses,
-          command.universeId,
-          parseUniverseRecord,
+        const replayed = replayedCommit<HoopLegacyRotationAuditionReceipt>(
+          storedCommand,
+          'rotation-audition',
+          command,
+          `Hoop Legacy command ${command.commandId} was reused with a different audition request`,
         );
-        if (checkpoint === null) {
-          throw corruptSave(`universe ${command.universeId} does not exist`);
-        }
-        const current = checkpoint.universe;
+        if (replayed !== null) return replayed;
+        const current = await loadUniverseForCommit(hoopLegacyUniverses, command.universeId);
         if (current.revision !== command.expectedRevision) {
-          throw new SaveStaleError(
-            `Hoop Legacy audition expected revision ${String(command.expectedRevision)} but the universe is at ${String(current.revision)}`,
-            { expected: command.expectedRevision, actual: current.revision },
-          );
+          throw staleRevisionError('audition', command.expectedRevision, current.revision);
         }
         if (universe.revision !== current.revision + 1) {
           throw new SaveConflictError('Hoop Legacy audition must advance one revision');
@@ -1846,30 +1790,19 @@ export class DexieHoopLegacyUniverseRepository {
           command.commandId,
           parseCommandRow,
         );
-        if (storedCommand !== null) {
-          if (
-            storedCommand.kind !== 'position-assignment' ||
-            !canonicalEquals(storedCommand.input, command)
-          ) {
-            throw new SaveConflictError(
-              `Hoop Legacy command ${command.commandId} was reused with a different position response`,
-            );
-          }
-          return { status: 'replayed', receipt: storedCommand.receipt };
-        }
-        const checkpoint = await getParsedRecord(
-          hoopLegacyUniverses,
-          command.universeId,
-          parseUniverseRecord,
+        const replayed = replayedCommit<HoopLegacyPositionAssignmentReceipt>(
+          storedCommand,
+          'position-assignment',
+          command,
+          `Hoop Legacy command ${command.commandId} was reused with a different position response`,
         );
-        if (checkpoint === null) {
-          throw corruptSave(`universe ${command.universeId} does not exist`);
-        }
-        const current = checkpoint.universe;
+        if (replayed !== null) return replayed;
+        const current = await loadUniverseForCommit(hoopLegacyUniverses, command.universeId);
         if (current.revision !== command.expectedRevision) {
-          throw new SaveStaleError(
-            `Hoop Legacy position assignment expected revision ${String(command.expectedRevision)} but the universe is at ${String(current.revision)}`,
-            { expected: command.expectedRevision, actual: current.revision },
+          throw staleRevisionError(
+            'position assignment',
+            command.expectedRevision,
+            current.revision,
           );
         }
         if (universe.revision !== current.revision + 1) {
@@ -1919,30 +1852,19 @@ export class DexieHoopLegacyUniverseRepository {
           command.commandId,
           parseCommandRow,
         );
-        if (storedCommand !== null) {
-          if (
-            storedCommand.kind !== 'earned-cap-breaker' ||
-            !canonicalEquals(storedCommand.input, command)
-          ) {
-            throw new SaveConflictError(
-              `Hoop Legacy command ${command.commandId} was reused with a different earned cap-breaker request`,
-            );
-          }
-          return { status: 'replayed', receipt: storedCommand.receipt };
-        }
-        const checkpoint = await getParsedRecord(
-          hoopLegacyUniverses,
-          command.universeId,
-          parseUniverseRecord,
+        const replayed = replayedCommit<HoopLegacyEarnedCapBreakerReceipt>(
+          storedCommand,
+          'earned-cap-breaker',
+          command,
+          `Hoop Legacy command ${command.commandId} was reused with a different earned cap-breaker request`,
         );
-        if (checkpoint === null) {
-          throw corruptSave(`universe ${command.universeId} does not exist`);
-        }
-        const current = checkpoint.universe;
+        if (replayed !== null) return replayed;
+        const current = await loadUniverseForCommit(hoopLegacyUniverses, command.universeId);
         if (current.revision !== command.expectedRevision) {
-          throw new SaveStaleError(
-            `Hoop Legacy earned cap breaker expected revision ${String(command.expectedRevision)} but the universe is at ${String(current.revision)}`,
-            { expected: command.expectedRevision, actual: current.revision },
+          throw staleRevisionError(
+            'earned cap breaker',
+            command.expectedRevision,
+            current.revision,
           );
         }
         if (current.seasonKey !== command.seasonKey) {
@@ -2020,31 +1942,16 @@ export class DexieHoopLegacyUniverseRepository {
           command.commandId,
           parseCommandRow,
         );
-        if (storedCommand !== null) {
-          if (
-            storedCommand.kind !== 'cap-breaker-spend' ||
-            !canonicalEquals(storedCommand.input, command)
-          ) {
-            throw new SaveConflictError(
-              `Hoop Legacy command ${command.commandId} was reused with a different cap-breaker spend request`,
-            );
-          }
-          return { status: 'replayed', receipt: storedCommand.receipt };
-        }
-        const checkpoint = await getParsedRecord(
-          hoopLegacyUniverses,
-          command.universeId,
-          parseUniverseRecord,
+        const replayed = replayedCommit<HoopLegacyCapBreakerSpendReceipt>(
+          storedCommand,
+          'cap-breaker-spend',
+          command,
+          `Hoop Legacy command ${command.commandId} was reused with a different cap-breaker spend request`,
         );
-        if (checkpoint === null) {
-          throw corruptSave(`universe ${command.universeId} does not exist`);
-        }
-        const current = checkpoint.universe;
+        if (replayed !== null) return replayed;
+        const current = await loadUniverseForCommit(hoopLegacyUniverses, command.universeId);
         if (current.revision !== command.expectedRevision) {
-          throw new SaveStaleError(
-            `Hoop Legacy cap-breaker spend expected revision ${String(command.expectedRevision)} but the universe is at ${String(current.revision)}`,
-            { expected: command.expectedRevision, actual: current.revision },
-          );
+          throw staleRevisionError('cap-breaker spend', command.expectedRevision, current.revision);
         }
         if (universe.revision !== current.revision + 1) {
           throw new SaveConflictError('Hoop Legacy cap-breaker spend must advance one revision');
@@ -2138,31 +2045,16 @@ export class DexieHoopLegacyUniverseRepository {
           command.commandId,
           parseCommandRow,
         );
-        if (storedCommand !== null) {
-          if (
-            storedCommand.kind !== 'playstyle' ||
-            !canonicalEquals(storedCommand.input, command)
-          ) {
-            throw new SaveConflictError(
-              `Hoop Legacy command ${command.commandId} was reused with a different playstyle request`,
-            );
-          }
-          return { status: 'replayed', receipt: storedCommand.receipt };
-        }
-        const checkpoint = await getParsedRecord(
-          hoopLegacyUniverses,
-          command.universeId,
-          parseUniverseRecord,
+        const replayed = replayedCommit<HoopLegacyPlaystyleReceipt>(
+          storedCommand,
+          'playstyle',
+          command,
+          `Hoop Legacy command ${command.commandId} was reused with a different playstyle request`,
         );
-        if (checkpoint === null) {
-          throw corruptSave(`universe ${command.universeId} does not exist`);
-        }
-        const current = checkpoint.universe;
+        if (replayed !== null) return replayed;
+        const current = await loadUniverseForCommit(hoopLegacyUniverses, command.universeId);
         if (current.revision !== command.expectedRevision) {
-          throw new SaveStaleError(
-            `Hoop Legacy playstyle update expected revision ${String(command.expectedRevision)} but the universe is at ${String(current.revision)}`,
-            { expected: command.expectedRevision, actual: current.revision },
-          );
+          throw staleRevisionError('playstyle update', command.expectedRevision, current.revision);
         }
         if (universe.revision !== current.revision + 1) {
           throw new SaveConflictError('Hoop Legacy playstyle update must advance one revision');
@@ -2266,27 +2158,19 @@ export class DexieHoopLegacyUniverseRepository {
           validated.command.commandId,
           parseCommandRow,
         );
-        if (storedCommand !== null) {
-          if (
-            storedCommand.kind !== 'season-batch' ||
-            !canonicalEquals(storedCommand.input, validated.command) ||
-            storedCommand.payloadDigest !== hoopLegacyCommitDigest(validated)
-          ) {
-            throw new SaveConflictError(
-              `Hoop Legacy command ${validated.command.commandId} was reused with a different season batch`,
-            );
-          }
-          return { status: 'replayed', receipt: storedCommand.receipt };
-        }
-        const checkpoint = await getParsedRecord(
+        const replayed = replayedCommit<HoopLegacySeasonBatchReceipt>(
+          storedCommand,
+          'season-batch',
+          validated.command,
+          `Hoop Legacy command ${validated.command.commandId} was reused with a different season batch`,
+          (stored) =>
+            'payloadDigest' in stored && stored.payloadDigest === hoopLegacyCommitDigest(validated),
+        );
+        if (replayed !== null) return replayed;
+        const current = await loadUniverseForCommit(
           hoopLegacyUniverses,
           validated.command.universeId,
-          parseUniverseRecord,
         );
-        if (checkpoint === null) {
-          throw corruptSave(`universe ${validated.command.universeId} does not exist`);
-        }
-        const current = checkpoint.universe;
         if (
           current.revision !== validated.command.expectedRevision ||
           current.nextFixtureIndex !== validated.command.expectedFixtureIndex
@@ -2395,27 +2279,19 @@ export class DexieHoopLegacyUniverseRepository {
           validated.command.commandId,
           parseCommandRow,
         );
-        if (storedCommand !== null) {
-          if (
-            storedCommand.kind !== 'pregame-choice' ||
-            !canonicalEquals(storedCommand.input, validated.command) ||
-            storedCommand.payloadDigest !== hoopLegacyCommitDigest(validated)
-          ) {
-            throw new SaveConflictError(
-              `Hoop Legacy command ${validated.command.commandId} was reused with a different pregame choice`,
-            );
-          }
-          return { status: 'replayed', receipt: storedCommand.receipt };
-        }
-        const checkpoint = await getParsedRecord(
+        const replayed = replayedCommit<HoopLegacyPregameChoiceReceipt>(
+          storedCommand,
+          'pregame-choice',
+          validated.command,
+          `Hoop Legacy command ${validated.command.commandId} was reused with a different pregame choice`,
+          (stored) =>
+            'payloadDigest' in stored && stored.payloadDigest === hoopLegacyCommitDigest(validated),
+        );
+        if (replayed !== null) return replayed;
+        const current = await loadUniverseForCommit(
           hoopLegacyUniverses,
           validated.command.universeId,
-          parseUniverseRecord,
         );
-        if (checkpoint === null) {
-          throw corruptSave(`universe ${validated.command.universeId} does not exist`);
-        }
-        const current = checkpoint.universe;
         if (current.revision !== validated.command.expectedRevision) {
           throw new SaveStaleError(
             `Hoop Legacy choice expected revision ${String(validated.command.expectedRevision)} but found ${String(current.revision)}`,
@@ -2566,27 +2442,19 @@ export class DexieHoopLegacyUniverseRepository {
           validated.command.commandId,
           parseCommandRow,
         );
-        if (storedCommand !== null) {
-          if (
-            storedCommand.kind !== 'pregame-choice' ||
-            !canonicalEquals(storedCommand.input, validated.command) ||
-            storedCommand.payloadDigest !== hoopLegacyCommitDigest(validated)
-          ) {
-            throw new SaveConflictError(
-              `Hoop Legacy command ${validated.command.commandId} was reused with a different pregame choice`,
-            );
-          }
-          return { status: 'replayed', receipt: storedCommand.receipt };
-        }
-        const checkpoint = await getParsedRecord(
+        const replayed = replayedCommit<HoopLegacyPregameChoiceReceipt>(
+          storedCommand,
+          'pregame-choice',
+          validated.command,
+          `Hoop Legacy command ${validated.command.commandId} was reused with a different pregame choice`,
+          (stored) =>
+            'payloadDigest' in stored && stored.payloadDigest === hoopLegacyCommitDigest(validated),
+        );
+        if (replayed !== null) return replayed;
+        const current = await loadUniverseForCommit(
           hoopLegacyUniverses,
           validated.command.universeId,
-          parseUniverseRecord,
         );
-        if (checkpoint === null) {
-          throw corruptSave(`universe ${validated.command.universeId} does not exist`);
-        }
-        const current = checkpoint.universe;
         if (current.revision !== validated.command.expectedRevision) {
           throw new SaveStaleError(
             `Hoop Legacy playoff choice expected revision ${String(validated.command.expectedRevision)} but found ${String(current.revision)}`,
@@ -2720,27 +2588,19 @@ export class DexieHoopLegacyUniverseRepository {
           validated.command.commandId,
           parseCommandRow,
         );
-        if (storedCommand !== null) {
-          if (
-            storedCommand.kind !== 'playoff-batch' ||
-            !canonicalEquals(storedCommand.input, validated.command) ||
-            storedCommand.payloadDigest !== hoopLegacyCommitDigest(validated)
-          ) {
-            throw new SaveConflictError(
-              `Hoop Legacy command ${validated.command.commandId} was reused with a different playoff batch`,
-            );
-          }
-          return { status: 'replayed', receipt: storedCommand.receipt };
-        }
-        const checkpoint = await getParsedRecord(
+        const replayed = replayedCommit<HoopLegacyPlayoffBatchReceipt>(
+          storedCommand,
+          'playoff-batch',
+          validated.command,
+          `Hoop Legacy command ${validated.command.commandId} was reused with a different playoff batch`,
+          (stored) =>
+            'payloadDigest' in stored && stored.payloadDigest === hoopLegacyCommitDigest(validated),
+        );
+        if (replayed !== null) return replayed;
+        const current = await loadUniverseForCommit(
           hoopLegacyUniverses,
           validated.command.universeId,
-          parseUniverseRecord,
         );
-        if (checkpoint === null) {
-          throw corruptSave(`universe ${validated.command.universeId} does not exist`);
-        }
-        const current = checkpoint.universe;
         if (current.revision !== validated.command.expectedRevision) {
           throw new SaveStaleError(
             `Hoop Legacy playoff batch expected revision ${String(validated.command.expectedRevision)} but found ${String(current.revision)}`,
@@ -2906,26 +2766,14 @@ export class DexieHoopLegacyUniverseRepository {
           command.commandId,
           parseCommandRow,
         );
-        if (storedCommand !== null) {
-          if (
-            storedCommand.kind !== 'offseason' ||
-            !canonicalEquals(storedCommand.input, command)
-          ) {
-            throw new SaveConflictError(
-              `Hoop Legacy command ${command.commandId} was reused with a different offseason request`,
-            );
-          }
-          return { status: 'replayed', receipt: storedCommand.receipt };
-        }
-        const checkpointRow = await getParsedRecord(
-          hoopLegacyUniverses,
-          command.universeId,
-          parseUniverseRecord,
+        const replayed = replayedCommit<HoopLegacyOffseasonReceipt>(
+          storedCommand,
+          'offseason',
+          command,
+          `Hoop Legacy command ${command.commandId} was reused with a different offseason request`,
         );
-        if (checkpointRow === null) {
-          throw corruptSave(`universe ${command.universeId} does not exist`);
-        }
-        const current = checkpointRow.universe;
+        if (replayed !== null) return replayed;
+        const current = await loadUniverseForCommit(hoopLegacyUniverses, command.universeId);
         if (current.revision !== command.expectedRevision) {
           throw new SaveStaleError(
             `Hoop Legacy offseason expected revision ${String(command.expectedRevision)} but found ${String(current.revision)}`,

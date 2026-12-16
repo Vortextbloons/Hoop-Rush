@@ -145,7 +145,7 @@ export class HoopLegacyRosterMoveError extends Error {
   }
 }
 
-const TOTAL_FIELDS = [
+export const HOOP_LEGACY_PLAYER_TOTAL_FIELDS = [
   'gamesPlayed',
   'gamesStarted',
   'seconds',
@@ -422,7 +422,7 @@ export function applyHoopLegacyWaiver(input: {
 }
 
 export function assertHoopLegacyPlayerTotals(totals: HoopLegacyPlayerTotals, label: string): void {
-  for (const field of TOTAL_FIELDS) {
+  for (const field of HOOP_LEGACY_PLAYER_TOTAL_FIELDS) {
     const value = totals[field];
     if (!Number.isSafeInteger(value) || value < 0) {
       throw new Error(`hoop legacy: ${label} has an invalid ${field} total`);

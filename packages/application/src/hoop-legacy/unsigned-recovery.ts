@@ -21,6 +21,7 @@ import {
   hoopLegacyUnsignedRecoveryOffers,
 } from '@hoop-rush/engine';
 import { z } from 'zod';
+import { isStaleSaveError } from './stale-save.ts';
 import { hoopLegacyFreeAgentOffersOf } from './free-agency.ts';
 import type { HoopLegacyCareerDependencies } from './ports.ts';
 
@@ -76,15 +77,6 @@ export type HoopLegacyUnsignedRecoveryOutcome =
 
 function recoveryConflict(message: string): Error {
   return Object.assign(new Error(message), { name: 'SaveConflictError' });
-}
-
-function isStaleSaveError(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'name' in error &&
-    (error as { readonly name?: unknown }).name === 'SaveStaleError'
-  );
 }
 
 function unsignedStateOf(

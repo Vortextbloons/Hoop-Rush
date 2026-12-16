@@ -506,42 +506,6 @@ export function hoopLegacyIsStandardDraft(draft: HoopLegacyBuilderDraft): boolea
   );
 }
 
-/**
- * Pricing for one rating row, taken from the engine preview. The engine owns
- * every cost rule, so `nextCost` is the real budget cost of the next point and
- * `maxAffordable` is the highest value the remaining budget can buy. Both come
- * from one ascending sweep, so the slider, the numeric entry, and the step
- * buttons all read the same numbers.
- */
-export function hoopLegacyRatingPricingOf(input: {
-  readonly draft: HoopLegacyBuilderDraft;
-  readonly preview: HoopLegacyBuildPreview | HoopLegacyUnrestrictedBuildPreview;
-  readonly rules: HoopLegacyBuildRules;
-  readonly key: HoopLegacyRatingKey;
-}): { readonly nextCost: number; readonly maxAffordable: number } {
-  const { draft, preview, rules, key } = input;
-  const current = draft.ratings[key];
-  const limit = preview.ratingLimits[key];
-  const currentCost = preview.ratingsCost[key];
-  const costAt = (candidate: number): number =>
-    previewHoopLegacyBuild(
-      { ...hoopLegacyBuilderInput(draft), ratings: { ...draft.ratings, [key]: candidate } },
-      rules,
-    ).ratingsCost[key] - currentCost;
-  const nextCost = current >= limit.maximum ? 0 : Math.max(0, costAt(current + 1));
-  if (preview.remaining === null) return { nextCost, maxAffordable: limit.maximum };
-  // Cost is monotonic in the rating, so bisect instead of sweeping every point.
-  const remaining = preview.remaining;
-  let low = current;
-  let high = limit.maximum;
-  while (low < high) {
-    const mid = Math.ceil((low + high) / 2);
-    if (costAt(mid) <= remaining) low = mid;
-    else high = mid - 1;
-  }
-  return { nextCost, maxAffordable: low };
-}
-
 export function hoopLegacyHeightLabel(inches: number): string {
   const feet = Math.floor(inches / 12);
   const remainder = inches % 12;
@@ -1599,12 +1563,7 @@ export function hoopLegacyBuilderViewOf(
       const delta = preview.ratingDeltas[key];
       spent += cost;
       const limit = preview.ratingLimits[key];
-      const pricing = hoopLegacyRatingPricingOf({
-        draft,
-        preview,
-        rules: setupRules.buildRules,
-        key,
-      });
+      const pricing = preview.ratingPricing[key];
       const breakerBase =
         preview.rise?.attributes.find((entry) => entry.rating === key)?.base ??
         (preview.originStory?.eligible === true ? preview.originStory.baseCaps[key] : null);

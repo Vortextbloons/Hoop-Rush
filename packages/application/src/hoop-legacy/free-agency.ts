@@ -16,6 +16,7 @@ import {
   hoopLegacyPlayerOverall,
 } from '@hoop-rush/engine';
 import { z } from 'zod';
+import { isStaleSaveError } from './stale-save.ts';
 import type { HoopLegacyCareerDependencies } from './ports.ts';
 
 const openFreeAgencySchema = z.object({ universeId: idSchema }).strict();
@@ -52,15 +53,6 @@ export type SignHoopLegacyFreeAgentOutcome =
 
 function careerConflict(message: string): Error {
   return Object.assign(new Error(message), { name: 'SaveConflictError' });
-}
-
-function isStaleSaveError(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'name' in error &&
-    (error as { readonly name?: unknown }).name === 'SaveStaleError'
-  );
 }
 
 function freeAgentStateOf(

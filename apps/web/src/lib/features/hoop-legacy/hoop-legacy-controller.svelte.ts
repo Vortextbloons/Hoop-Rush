@@ -144,7 +144,6 @@ import {
   hoopLegacyBuilderViewOf,
   hoopLegacyCareerEntryBuilderDraft,
   hoopLegacyInitialBuilderDraft,
-  hoopLegacyRatingPricingOf,
   hoopLegacyRiseRebase,
   type HoopLegacyBuilderDraft,
 } from './hoop-legacy-builder-presenter.js';
@@ -1664,15 +1663,7 @@ export class HoopLegacyController {
     const rounded = Math.round(requested);
     let target = Math.min(limit.maximum, Math.max(limit.minimum, rounded));
     if (target > current) {
-      target = Math.min(
-        target,
-        hoopLegacyRatingPricingOf({
-          draft: this.#builderDraft,
-          preview,
-          rules: setupRules,
-          key: edit.key,
-        }).maxAffordable,
-      );
+      target = Math.min(target, preview.ratingPricing[edit.key].maxAffordable);
     }
     const notice =
       rounded > limit.maximum && target === limit.maximum

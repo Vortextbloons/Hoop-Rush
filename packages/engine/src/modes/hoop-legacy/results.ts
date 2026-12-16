@@ -1,6 +1,6 @@
 import { hoopLegacyGameFactsSchema, type HoopLegacyGameFacts } from '@hoop-rush/data-contracts';
 import type { HoopLegacyPlayoffGameFact } from './postseason.ts';
-import { emptyHoopLegacyPlayerTotals } from './roster-moves.ts';
+import { HOOP_LEGACY_PLAYER_TOTAL_FIELDS, emptyHoopLegacyPlayerTotals } from './roster-moves.ts';
 
 type PlayerLine = HoopLegacyGameFacts['playerStats']['home'][number];
 
@@ -40,38 +40,18 @@ export interface HoopLegacyPlayerCareerSummary {
   readonly totals: HoopLegacyPlayerTotals;
 }
 
-const TOTAL_FIELDS = [
-  'gamesPlayed',
-  'gamesStarted',
-  'seconds',
-  'points',
-  'rebounds',
-  'offRebounds',
-  'defRebounds',
-  'assists',
-  'steals',
-  'blocks',
-  'turnovers',
-  'fouls',
-  'fgm',
-  'fga',
-  'tpm',
-  'tpa',
-  'ftm',
-  'fta',
-] as const satisfies readonly (keyof HoopLegacyPlayerTotals)[];
-
 /** Adds two counting splits field by field. */
 export function addHoopLegacyPlayerTotals(
   left: HoopLegacyPlayerTotals,
   right: HoopLegacyPlayerTotals,
 ): HoopLegacyPlayerTotals {
   return Object.fromEntries(
-    TOTAL_FIELDS.map((field) => [field, left[field] + right[field]]),
+    HOOP_LEGACY_PLAYER_TOTAL_FIELDS.map((field) => [field, left[field] + right[field]]),
   ) as unknown as HoopLegacyPlayerTotals;
 }
 
-function playerLineTotals(line: PlayerLine): HoopLegacyPlayerTotals {
+/** Counting totals for one committed player line; a start needs seconds played. */
+export function hoopLegacyPlayerLineTotals(line: PlayerLine): HoopLegacyPlayerTotals {
   return {
     gamesPlayed: line.seconds > 0 ? 1 : 0,
     gamesStarted: line.started && line.seconds > 0 ? 1 : 0,
@@ -104,7 +84,7 @@ export function hoopLegacyGamePlayerTotals(
   playerId: string,
 ): HoopLegacyPlayerTotals {
   const line = sidePlayerLine(game.playerStats, playerId);
-  return line === undefined ? emptyHoopLegacyPlayerTotals() : playerLineTotals(line);
+  return line === undefined ? emptyHoopLegacyPlayerTotals() : hoopLegacyPlayerLineTotals(line);
 }
 
 function sidePlayerLine(

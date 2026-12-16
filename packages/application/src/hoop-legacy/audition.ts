@@ -33,6 +33,7 @@ import {
   type HoopLegacyAuditionEvidenceInput,
   type HoopLegacyAuditionLine,
 } from '@hoop-rush/engine';
+import { isStaleSaveError } from './stale-save.ts';
 import { hoopLegacyLiveRosterPlayers } from './game.ts';
 import { hoopLegacyRegularHealthAtCursor } from './season.ts';
 import type {
@@ -96,15 +97,6 @@ export type HoopLegacyRotationAuditionOutcome =
       readonly expectedRevision: number;
       readonly actualRevision: number;
     };
-
-function isStaleSaveError(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'name' in error &&
-    (error as { readonly name?: unknown }).name === 'SaveStaleError'
-  );
-}
 
 function auditionConflict(message: string): Error {
   return Object.assign(new Error(message), { name: 'SaveConflictError' });

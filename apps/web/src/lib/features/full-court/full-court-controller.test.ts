@@ -1,80 +1,49 @@
-import '../../../../../../packages/persistence/src/test-setup.ts';
-import { afterEach, describe, expect, mock, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
 import Dexie from 'dexie';
 import {
   CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
-  CAP_RUSH_FRANCHISE_ALIGNMENT,
   FULL_COURT_DEFAULT_COACHING_PLAN,
-  FULL_COURT_DEFAULT_MONEY,
   FULL_COURT_DRAFT_SCHEMA_VERSION,
   FULL_COURT_HEALTH_VERSION,
   FULL_COURT_PLAYOFFS_VERSION,
   FULL_COURT_SANDBOX_MAX_ROSTER_SIZE,
   FULL_COURT_SANDBOX_PERK_ALLOWANCE_DOLLARS,
   FULL_COURT_SEASON_SAVE_SCHEMA_VERSION,
-  commandIdSchema,
-  franchiseIdSchema,
-  fullCourtCreateDraftCommandSchema,
   fullCourtReportPriceDollars,
   havocInstanceSeed,
-  idSchema,
-  playerVersionId,
   seedSchema,
   type FullCourtSeasonCheckpoint,
   type FullCourtSeasonScore,
-  type SeasonDraftCatalog,
 } from '@hoop-rush/data-contracts';
+import { fullCourtNextUserFixture } from '@hoop-rush/application/full-court';
 import {
-  fullCourtNextUserFixture,
-  submitFullCourtDraftCommand,
-} from '@hoop-rush/application/full-court';
-import {
-  buildFullCourtRegularSeason,
   createEngineContext,
   createFullCourtSeasonCheckpoint,
-  fullCourtDraftIndexOf,
   fullCourtTrainingCampSeed,
-  lockFullCourtRegularSeason,
-  simulateFullCourtPlayoffGame,
   simulateFullCourtSeasonSlot,
-  simulateFullCourtTrainingCamp,
-  type CapRushLeagueField,
   type FullCourtInjuryEvent,
 } from '@hoop-rush/engine';
-import {
-  DexieCapRushMultiplayerRepository,
-  DexieCapRushRepository,
-  DexieChallengeRepository,
-  DexieDraftDuelRepository,
-  DexieFixedFiveRepository,
-  DexieFullCourtDraftRepository,
-  DexieHavocMultiplayerRepository,
-  DexieHavocRepository,
-  DexieProfileRepository,
-  HoopRushDatabase,
-  createFullCourtBlueprintRepository,
-  createFullCourtCoachingRepository,
-  createFullCourtHistoryRepository,
-  createFullCourtNextGamePlanRepository,
-  createFullCourtPlayoffRepository,
-  createFullCourtSeasonRepository,
-  createHoopLegacyLibraryRepository,
-  createHoopLegacyUniverseRepository,
-} from '@hoop-rush/persistence';
-import {
-  DEFAULT_ERA_SIM_PROFILE,
-  buildCapRushTestCatalog,
-  capRushTestCatalogSource,
-} from '@hoop-rush/test-fixtures';
+import { createFullCourtSeasonRepository } from '@hoop-rush/persistence';
+import { buildCapRushTestCatalog, capRushTestCatalogSource } from '@hoop-rush/test-fixtures';
 import type { Persistence } from '#lib/persistence.js';
-import { FullCourtController } from './full-court-controller.svelte.ts';
-import type { FullCourtWorkerRunner } from './full-court-worker-runner.ts';
+import {
+  createFullCourtTestController,
+  createFullCourtTestWorker,
+  repositoriesFor,
+  seedCompletedDraft,
+  seedPlayoffReadyDraft,
+} from './full-court-controller-test-support.ts';
 import { fullCourtWorkerRequestSchema } from './full-court-worker-protocol.ts';
 import {
   openTestDatabasePair,
   resetIndexedDb,
   restoreIndexedDb,
+  type TestDatabasePair,
 } from '../../../../../../packages/persistence/src/testing/repo-test-support.ts';
+
+afterEach(() => {
+  restoreIndexedDb();
+});
 
 function installTestEnvironment(): void {
   resetIndexedDb();
@@ -82,181 +51,15 @@ function installTestEnvironment(): void {
   Dexie.dependencies.IDBKeyRange = globalThis.IDBKeyRange;
 }
 
-afterEach(() => {
-  restoreIndexedDb();
-});
-
-function repositoriesFor(db: HoopRushDatabase): Persistence {
-  return {
-    db,
-    challengeRepository: new DexieChallengeRepository(db),
-    fixedFiveRepository: new DexieFixedFiveRepository(db),
-    havocRepository: new DexieHavocRepository(db),
-    draftDuelRepository: new DexieDraftDuelRepository(db),
-    havocMultiplayerRepository: new DexieHavocMultiplayerRepository(db),
-    capRushRepository: new DexieCapRushRepository(db),
-    capRushMultiplayerRepository: new DexieCapRushMultiplayerRepository(db),
-    fullCourtDraftRepository: new DexieFullCourtDraftRepository(db),
-    fullCourtSeasonRepository: createFullCourtSeasonRepository(db),
-    fullCourtPlayoffRepository: createFullCourtPlayoffRepository(db),
-    fullCourtBlueprintRepository: createFullCourtBlueprintRepository(db),
-    fullCourtCoachingRepository: createFullCourtCoachingRepository(db),
-    fullCourtHistoryRepository: createFullCourtHistoryRepository(db),
-    fullCourtNextGamePlanRepository: createFullCourtNextGamePlanRepository(db),
-    hoopLegacyUniverseRepository: createHoopLegacyUniverseRepository(db),
-    hoopLegacyLibraryRepository: createHoopLegacyLibraryRepository(db),
-    profileRepository: new DexieProfileRepository(db),
-  };
-}
-
-async function seedCompletedDraft(db: HoopRushDatabase) {
-  const field: CapRushLeagueField[] = CAP_RUSH_FRANCHISE_ALIGNMENT.map(({ franchiseId }) => ({
-    teamId: franchiseId,
-    displayName: franchiseId,
-  }));
-  const base = buildCapRushTestCatalog({ overalls: [70, 71, 72, 73, 74, 75] });
-  const catalog: SeasonDraftCatalog = {
-    ...base,
-    candidates: field.flatMap(({ teamId }) =>
-      base.candidates.map((player) => ({
-        ...player,
-        franchiseId: franchiseIdSchema.parse(teamId),
-        playerVersionId: playerVersionId(player.playerId, teamId, player.eraId, player.seasonKey),
-      })),
-    ),
-  };
-  const catalogSource = capRushTestCatalogSource(catalog);
-  const index = fullCourtDraftIndexOf(catalog, catalogSource);
-  const repository = new DexieFullCourtDraftRepository(db);
-  const runId = idSchema.parse('full-court-controller-replay-run');
-  await submitFullCourtDraftCommand(
-    fullCourtCreateDraftCommandSchema.parse({
-      command: 'create-full-court-draft',
-      commandId: commandIdSchema.parse('fc-create'),
-      runId,
-      runSeed: seedSchema.parse('a'.repeat(32)),
-      variant: 'standard',
-      catalog: catalogSource,
-      money: { ...FULL_COURT_DEFAULT_MONEY, capLineDollars: 0, firstApronDollars: 0 },
-    }),
-    { repository, index },
-  );
-  let draft = await repository.load(runId);
-  if (draft === null) throw new Error('Missing created draft');
-  const poolIds =
-    draft.pool?.playerVersionIds ??
-    base.candidates
-      .filter((player) => player.positions.primary === 'PG')
-      .map((player) => player.playerVersionId);
-  if (poolIds.length < 6) throw new Error('Full Court controller test needs a six-player pool');
-  for (const [pickIndex, playerVersionId] of poolIds.slice(0, 6).entries()) {
-    await submitFullCourtDraftCommand(
-      {
-        command: 'pick-full-court-player',
-        commandId: commandIdSchema.parse(`fc-pick-${String(pickIndex)}-${String(draft.revision)}`),
-        runId: draft.runId,
-        expectedRevision: draft.revision,
-        playerVersionId,
-      },
-      { repository, index },
-    );
-    draft = await repository.load(runId);
-    if (draft === null) throw new Error('Missing draft after pick');
-  }
-  await submitFullCourtDraftCommand(
-    {
-      command: 'finish-full-court-draft',
-      commandId: commandIdSchema.parse('fc-finish'),
-      runId: draft.runId,
-      expectedRevision: draft.revision,
-    },
-    { repository, index },
-  );
-  draft = await repository.load(runId);
-  if (draft === null) throw new Error('Missing finished draft');
-
-  await repository.saveActiveRunId(runId);
-  const assets = {
-    catalog,
-    catalogSource,
-    catalogAssetHash: '0'.repeat(64),
-    field,
-    profile: DEFAULT_ERA_SIM_PROFILE,
-  };
-  const lock = lockFullCourtRegularSeason(buildFullCourtRegularSeason({ ...assets, draft }));
-  await createFullCourtSeasonRepository(db).create(createFullCourtSeasonCheckpoint(lock));
-  return { runId, draft, assets, lock };
-}
-
-async function seedPlayoffReadyDraft(
-  db: HoopRushDatabase,
-  mode: 'mid-seed' | 'miss-playoffs' = 'mid-seed',
-): Promise<Awaited<ReturnType<typeof seedCompletedDraft>>> {
-  const seeded = await seedCompletedDraft(db);
-  const { lock } = seeded;
-  const userTeamId = lock.season.userTeamId;
-  const seasonRepo = createFullCourtSeasonRepository(db);
-  const initial = createFullCourtSeasonCheckpoint(lock);
-  await seasonRepo.create(initial);
-  const slot82Health = { ...initial.healthByTeam };
-  const allScores: FullCourtSeasonScore[] = [];
-  for (const fixture of lock.season.games) {
-    if (fixture.slot === CAP_RUSH_CONFERENCE_GAMES_PER_TEAM) {
-      for (const teamId of [fixture.homeTeamId, fixture.awayTeamId]) {
-        slot82Health[teamId] = {
-          teamId,
-          version: FULL_COURT_HEALTH_VERSION,
-          throughDay: fixture.dayOffset,
-          players: {},
-        };
-      }
-    }
-    const userInGame = fixture.homeTeamId === userTeamId || fixture.awayTeamId === userTeamId;
-    const homeWins =
-      mode === 'miss-playoffs'
-        ? userInGame
-          ? fixture.homeTeamId !== userTeamId
-          : fixture.homeTeamId < fixture.awayTeamId
-        : userInGame
-          ? fixture.slot % 4 !== 0
-            ? fixture.homeTeamId === userTeamId
-            : fixture.awayTeamId === userTeamId
-          : fixture.homeTeamId < fixture.awayTeamId;
-    allScores.push({
-      ...fixture,
-      outcome: {
-        kind: 'played',
-        homePoints: homeWins ? 100 : 90,
-        awayPoints: homeWins ? 90 : 100,
-      },
-    });
-  }
-  await db.fullCourtSeasonCheckpoints.put({
-    saveSchemaVersion: FULL_COURT_SEASON_SAVE_SCHEMA_VERSION,
-    runId: lock.season.runId,
-    checkpoint: {
-      schemaVersion: FULL_COURT_SEASON_SAVE_SCHEMA_VERSION,
-      runId: lock.season.runId,
-      lockDigest: lock.digest,
-      completedThroughSlot: CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
-      healthByTeam: slot82Health,
-    },
-  });
-  await db.fullCourtSeasonScores.bulkPut(
-    allScores.map((score) => ({
-      saveSchemaVersion: FULL_COURT_SEASON_SAVE_SCHEMA_VERSION,
-      runId: lock.season.runId,
-      gameId: score.gameId,
-      score,
-    })),
-  );
-  return seeded;
+/** Installs the fake IndexedDB harness and opens a two-connection database pair. */
+function openFullCourtTestPair(name: string): TestDatabasePair {
+  installTestEnvironment();
+  return openTestDatabasePair(name);
 }
 
 describe('FullCourtController single-game broadcast', () => {
   test('opens a completed draft read-only and starts the season only on request', async () => {
-    installTestEnvironment();
-    const { first } = openTestDatabasePair('fc-controller-read-only-open');
+    const { first } = openFullCourtTestPair('fc-controller-read-only-open');
     try {
       const { runId, assets } = await seedCompletedDraft(first);
       const draftRow = await first.fullCourtDrafts.get(runId);
@@ -264,10 +67,9 @@ describe('FullCourtController single-game broadcast', () => {
       await first.fullCourtSeasonCheckpoints.delete(runId);
       await first.fullCourtSeasonScores.where('runId').equals(runId).delete();
 
-      const controller = new FullCourtController({
-        loadAssets: () => Promise.resolve(assets),
-        loadHealthProfiles: () => Promise.resolve(null),
-        repositories: repositoriesFor(first),
+      const controller = createFullCourtTestController({
+        db: first,
+        assets,
       });
       await controller.load();
       expect(controller.error).toBeNull();
@@ -288,35 +90,16 @@ describe('FullCourtController single-game broadcast', () => {
   });
 
   test('opens playback for a watched regular-season game and reopens the hub after closing it', async () => {
-    installTestEnvironment();
-    const { first, second } = openTestDatabasePair('fc-controller-reload');
-    const simulateSlotMock = mock<FullCourtWorkerRunner['simulateSlot']>(
-      (lock, checkpoint, options) =>
-        Promise.resolve(
-          simulateFullCourtSeasonSlot(lock, checkpoint, createEngineContext(), options),
-        ),
-    );
-    const simulateGameMock = mock<FullCourtWorkerRunner['simulateGame']>(
-      (lock, checkpoint, options) =>
-        Promise.resolve(
-          simulateFullCourtPlayoffGame(lock, checkpoint, createEngineContext(), options),
-        ),
-    );
-    const createWorker = (): FullCourtWorkerRunner => ({
-      simulateSlot: (lock, checkpoint, options) => simulateSlotMock(lock, checkpoint, options),
-      simulateGame: (lock, checkpoint, options) => simulateGameMock(lock, checkpoint, options),
-      simulatePractice: (lock, input) =>
-        Promise.resolve(simulateFullCourtTrainingCamp(lock.season, input, createEngineContext())),
-      dispose: () => {},
-    });
+    const { first, second } = openFullCourtTestPair('fc-controller-reload');
+    const worker = createFullCourtTestWorker();
+    const { simulateSlotMock, simulateGameMock } = worker;
 
     try {
       const { runId, assets } = await seedCompletedDraft(first);
-      const controller = new FullCourtController({
-        loadAssets: () => Promise.resolve(assets),
-        loadHealthProfiles: () => Promise.resolve(null),
-        repositories: repositoriesFor(first),
-        createWorker,
+      const controller = createFullCourtTestController({
+        db: first,
+        assets,
+        worker,
       });
       await controller.load();
       expect(controller.error).toBeNull();
@@ -386,11 +169,10 @@ describe('FullCourtController single-game broadcast', () => {
       controller.dispose();
       first.close();
 
-      const reloaded = new FullCourtController({
-        loadAssets: () => Promise.resolve(assets),
-        loadHealthProfiles: () => Promise.resolve(null),
-        repositories: repositoriesFor(second),
-        createWorker,
+      const reloaded = createFullCourtTestController({
+        db: second,
+        assets,
+        worker,
       });
       await reloaded.load();
       expect(reloaded.season?.checkpoint.completedThroughSlot).toBe(3);
@@ -410,27 +192,9 @@ describe('FullCourtController single-game broadcast', () => {
   });
 
   test('opens the broadcast for a watched playoff game and does not re-simulate on refresh', async () => {
-    installTestEnvironment();
-    const { first, second } = openTestDatabasePair('fc-controller-playoffs-reload');
-    const simulateSlotMock = mock<FullCourtWorkerRunner['simulateSlot']>(
-      (lock, checkpoint, options) =>
-        Promise.resolve(
-          simulateFullCourtSeasonSlot(lock, checkpoint, createEngineContext(), options),
-        ),
-    );
-    const simulateGameMock = mock<FullCourtWorkerRunner['simulateGame']>(
-      (lock, checkpoint, options) =>
-        Promise.resolve(
-          simulateFullCourtPlayoffGame(lock, checkpoint, createEngineContext(), options),
-        ),
-    );
-    const createWorker = (): FullCourtWorkerRunner => ({
-      simulateSlot: (lock, checkpoint, options) => simulateSlotMock(lock, checkpoint, options),
-      simulateGame: (lock, checkpoint, options) => simulateGameMock(lock, checkpoint, options),
-      simulatePractice: (lock, input) =>
-        Promise.resolve(simulateFullCourtTrainingCamp(lock.season, input, createEngineContext())),
-      dispose: () => {},
-    });
+    const { first, second } = openFullCourtTestPair('fc-controller-playoffs-reload');
+    const worker = createFullCourtTestWorker();
+    const { simulateGameMock } = worker;
 
     try {
       const { assets, lock } = await seedCompletedDraft(first);
@@ -481,11 +245,10 @@ describe('FullCourtController single-game broadcast', () => {
         })),
       );
 
-      const controller = new FullCourtController({
-        loadAssets: () => Promise.resolve(assets),
-        loadHealthProfiles: () => Promise.resolve(null),
-        repositories: repositoriesFor(first),
-        createWorker,
+      const controller = createFullCourtTestController({
+        db: first,
+        assets,
+        worker,
       });
       await controller.load();
       await controller.startPlayoffs();
@@ -512,11 +275,10 @@ describe('FullCourtController single-game broadcast', () => {
       controller.dispose();
       first.close();
 
-      const reloaded = new FullCourtController({
-        loadAssets: () => Promise.resolve(assets),
-        loadHealthProfiles: () => Promise.resolve(null),
-        repositories: repositoriesFor(second),
-        createWorker,
+      const reloaded = createFullCourtTestController({
+        db: second,
+        assets,
+        worker,
       });
       await reloaded.load();
       expect(reloaded.playoffs?.checkpoint.games.length).toBe(
@@ -532,21 +294,8 @@ describe('FullCourtController single-game broadcast', () => {
   });
 
   test('targets and persists postseason opponent film for the user series even when AI games sit ahead in the bracket', async () => {
-    installTestEnvironment();
-    const { first, second } = openTestDatabasePair('fc-controller-playoff-film');
-    const createWorker = (): FullCourtWorkerRunner => ({
-      simulateSlot: (lock, checkpoint, options) =>
-        Promise.resolve(
-          simulateFullCourtSeasonSlot(lock, checkpoint, createEngineContext(), options),
-        ),
-      simulateGame: (lock, checkpoint, options) =>
-        Promise.resolve(
-          simulateFullCourtPlayoffGame(lock, checkpoint, createEngineContext(), options),
-        ),
-      simulatePractice: (lock, input) =>
-        Promise.resolve(simulateFullCourtTrainingCamp(lock.season, input, createEngineContext())),
-      dispose: () => {},
-    });
+    const { first, second } = openFullCourtTestPair('fc-controller-playoff-film');
+    const worker = createFullCourtTestWorker();
 
     try {
       const { assets, lock } = await seedCompletedDraft(first);
@@ -604,11 +353,10 @@ describe('FullCourtController single-game broadcast', () => {
         })),
       );
 
-      const controller = new FullCourtController({
-        loadAssets: () => Promise.resolve(assets),
-        loadHealthProfiles: () => Promise.resolve(null),
-        repositories: repositoriesFor(first),
-        createWorker,
+      const controller = createFullCourtTestController({
+        db: first,
+        assets,
+        worker,
       });
       await controller.load();
       await controller.startPlayoffs();
@@ -636,11 +384,10 @@ describe('FullCourtController single-game broadcast', () => {
       controller.dispose();
       first.close();
 
-      const reloaded = new FullCourtController({
-        loadAssets: () => Promise.resolve(assets),
-        loadHealthProfiles: () => Promise.resolve(null),
-        repositories: repositoriesFor(second),
-        createWorker,
+      const reloaded = createFullCourtTestController({
+        db: second,
+        assets,
+        worker,
       });
       await reloaded.load();
       expect(reloaded.nextFilmTarget()).toEqual(target);
@@ -660,32 +407,15 @@ describe('FullCourtController single-game broadcast', () => {
   });
 
   test('pins voluntary rest to the next user game and clears it after that committed slot', async () => {
-    installTestEnvironment();
-    const { first } = openTestDatabasePair('fc-controller-rest');
-    const calls: (readonly string[] | undefined)[] = [];
-    const createWorker = (): FullCourtWorkerRunner => ({
-      simulateSlot: (lock, checkpoint, options) => {
-        calls.push(options?.restingPlayerIds);
-        return Promise.resolve(
-          simulateFullCourtSeasonSlot(lock, checkpoint, createEngineContext(), options),
-        );
-      },
-      simulateGame: (lock, checkpoint, options) =>
-        Promise.resolve(
-          simulateFullCourtPlayoffGame(lock, checkpoint, createEngineContext(), options),
-        ),
-      simulatePractice: (lock, input) =>
-        Promise.resolve(simulateFullCourtTrainingCamp(lock.season, input, createEngineContext())),
-      dispose: () => {},
-    });
+    const { first } = openFullCourtTestPair('fc-controller-rest');
+    const worker = createFullCourtTestWorker();
 
     try {
       const { assets } = await seedCompletedDraft(first);
-      const controller = new FullCourtController({
-        loadAssets: () => Promise.resolve(assets),
-        loadHealthProfiles: () => Promise.resolve(null),
-        repositories: repositoriesFor(first),
-        createWorker,
+      const controller = createFullCourtTestController({
+        db: first,
+        assets,
+        worker,
       });
       await controller.load();
       const season = controller.season;
@@ -706,7 +436,10 @@ describe('FullCourtController single-game broadcast', () => {
       await controller.advance(2);
 
       expect(controller.season?.checkpoint.completedThroughSlot).toBe(2);
-      expect(calls).toEqual([[bench.playerId], undefined]);
+      expect(worker.simulateSlotMock.mock.calls.map((call) => call[2]?.restingPlayerIds)).toEqual([
+        [bench.playerId],
+        undefined,
+      ]);
       expect(controller.restingPlayerIds).toEqual([]);
       expect(controller.restingForGameId).toBeNull();
       controller.dispose();
@@ -716,24 +449,8 @@ describe('FullCourtController single-game broadcast', () => {
   });
 
   test('keeps rest pending through AI-only playoff games and consumes it on the user game', async () => {
-    installTestEnvironment();
-    const { first } = openTestDatabasePair('fc-controller-rest-playoffs');
-    const calls: (readonly string[] | undefined)[] = [];
-    const createWorker = (): FullCourtWorkerRunner => ({
-      simulateSlot: (lock, checkpoint, options) =>
-        Promise.resolve(
-          simulateFullCourtSeasonSlot(lock, checkpoint, createEngineContext(), options),
-        ),
-      simulateGame: (lock, checkpoint, options) => {
-        calls.push(options?.restingPlayerIds);
-        return Promise.resolve(
-          simulateFullCourtPlayoffGame(lock, checkpoint, createEngineContext(), options),
-        );
-      },
-      simulatePractice: (lock, input) =>
-        Promise.resolve(simulateFullCourtTrainingCamp(lock.season, input, createEngineContext())),
-      dispose: () => {},
-    });
+    const { first } = openFullCourtTestPair('fc-controller-rest-playoffs');
+    const worker = createFullCourtTestWorker();
 
     try {
       const { assets, lock } = await seedCompletedDraft(first);
@@ -790,11 +507,10 @@ describe('FullCourtController single-game broadcast', () => {
         })),
       );
 
-      const controller = new FullCourtController({
-        loadAssets: () => Promise.resolve(assets),
-        loadHealthProfiles: () => Promise.resolve(null),
-        repositories: repositoriesFor(first),
-        createWorker,
+      const controller = createFullCourtTestController({
+        db: first,
+        assets,
+        worker,
       });
       await controller.load();
       await controller.startPlayoffs();
@@ -807,9 +523,11 @@ describe('FullCourtController single-game broadcast', () => {
 
       controller.setRestingPlayers([bench.playerId]);
       expect(controller.restingForGameId).toBe(preview.gameId);
-      const callsBefore = calls.length;
+      const callsBefore = worker.simulateGameMock.mock.calls.length;
       await controller.advance(1);
-      const playoffCalls = calls.slice(callsBefore);
+      const playoffCalls = worker.simulateGameMock.mock.calls
+        .slice(callsBefore)
+        .map((call) => call[2]?.restingPlayerIds);
       expect(playoffCalls.slice(0, -1).every((resting) => resting === undefined)).toBe(true);
       expect(playoffCalls.at(-1)).toEqual([bench.playerId]);
       expect(controller.restingPlayerIds).toEqual([]);
@@ -821,14 +539,12 @@ describe('FullCourtController single-game broadcast', () => {
   });
 
   test('persists portable scoring roles through controller.saveBlueprint without player IDs', async () => {
-    installTestEnvironment();
-    const { first, second } = openTestDatabasePair('fc-controller-blueprint');
+    const { first, second } = openFullCourtTestPair('fc-controller-blueprint');
     try {
       const { assets } = await seedCompletedDraft(first);
-      const controller = new FullCourtController({
-        loadAssets: () => Promise.resolve(assets),
-        loadHealthProfiles: () => Promise.resolve(null),
-        repositories: repositoriesFor(first),
+      const controller = createFullCourtTestController({
+        db: first,
+        assets,
       });
       await controller.load();
       const team = controller.season?.lock.season.teams.find(
@@ -858,10 +574,9 @@ describe('FullCourtController single-game broadcast', () => {
       controller.dispose();
       first.close();
 
-      const reloaded = new FullCourtController({
-        loadAssets: () => Promise.resolve(assets),
-        loadHealthProfiles: () => Promise.resolve(null),
-        repositories: repositoriesFor(second),
+      const reloaded = createFullCourtTestController({
+        db: second,
+        assets,
       });
       expect(await reloaded.listBlueprints()).toEqual([saved]);
       reloaded.dispose();
@@ -872,38 +587,15 @@ describe('FullCourtController single-game broadcast', () => {
   });
 
   test('passes saved named units through simulation and reloads them', async () => {
-    installTestEnvironment();
-    const { first, second } = openTestDatabasePair('fc-controller-units');
-    const captured: Array<Parameters<FullCourtWorkerRunner['simulateSlot']>[2]> = [];
-    const simulateSlotMock = mock<FullCourtWorkerRunner['simulateSlot']>(
-      (lock, checkpoint, options) => {
-        captured.push(options);
-        return Promise.resolve(
-          simulateFullCourtSeasonSlot(lock, checkpoint, createEngineContext(), options),
-        );
-      },
-    );
-    const simulateGameMock = mock<FullCourtWorkerRunner['simulateGame']>(
-      (lock, checkpoint, options) =>
-        Promise.resolve(
-          simulateFullCourtPlayoffGame(lock, checkpoint, createEngineContext(), options),
-        ),
-    );
-    const createWorker = (): FullCourtWorkerRunner => ({
-      simulateSlot: (lock, checkpoint, options) => simulateSlotMock(lock, checkpoint, options),
-      simulateGame: (lock, checkpoint, options) => simulateGameMock(lock, checkpoint, options),
-      simulatePractice: (lock, input) =>
-        Promise.resolve(simulateFullCourtTrainingCamp(lock.season, input, createEngineContext())),
-      dispose: () => {},
-    });
+    const { first, second } = openFullCourtTestPair('fc-controller-units');
+    const worker = createFullCourtTestWorker();
 
     try {
       const { assets } = await seedCompletedDraft(first);
-      const controller = new FullCourtController({
-        loadAssets: () => Promise.resolve(assets),
-        loadHealthProfiles: () => Promise.resolve(null),
-        repositories: repositoriesFor(first),
-        createWorker,
+      const controller = createFullCourtTestController({
+        db: first,
+        assets,
+        worker,
       });
       await controller.load();
       const team = controller.season?.lock.season.teams.find(
@@ -923,16 +615,15 @@ describe('FullCourtController single-game broadcast', () => {
       ).toBe(true);
 
       await controller.advance(1);
-      expect(captured[0]?.rotation?.units).toEqual([unit]);
+      expect(worker.simulateSlotMock.mock.calls[0]?.[2]?.rotation?.units).toEqual([unit]);
 
       controller.dispose();
       first.close();
 
-      const reloaded = new FullCourtController({
-        loadAssets: () => Promise.resolve(assets),
-        loadHealthProfiles: () => Promise.resolve(null),
-        repositories: repositoriesFor(second),
-        createWorker,
+      const reloaded = createFullCourtTestController({
+        db: second,
+        assets,
+        worker,
       });
       await reloaded.load();
       expect(reloaded.season?.coaching.units).toEqual([unit]);
@@ -944,29 +635,15 @@ describe('FullCourtController single-game broadcast', () => {
   });
 
   test('persists training camp and gives repeat scrimmages distinct, reproducible seeds', async () => {
-    installTestEnvironment();
-    const { first, second } = openTestDatabasePair('fc-controller-training-camp');
-    const createWorker = (): FullCourtWorkerRunner => ({
-      simulateSlot: (lock, checkpoint, options) =>
-        Promise.resolve(
-          simulateFullCourtSeasonSlot(lock, checkpoint, createEngineContext(), options),
-        ),
-      simulateGame: (lock, checkpoint, options) =>
-        Promise.resolve(
-          simulateFullCourtPlayoffGame(lock, checkpoint, createEngineContext(), options),
-        ),
-      simulatePractice: (lock, input) =>
-        Promise.resolve(simulateFullCourtTrainingCamp(lock.season, input, createEngineContext())),
-      dispose: () => {},
-    });
+    const { first, second } = openFullCourtTestPair('fc-controller-training-camp');
+    const worker = createFullCourtTestWorker();
 
     try {
       const { assets, lock } = await seedCompletedDraft(first);
-      const controller = new FullCourtController({
-        loadAssets: () => Promise.resolve(assets),
-        loadHealthProfiles: () => Promise.resolve(null),
-        repositories: repositoriesFor(first),
-        createWorker,
+      const controller = createFullCourtTestController({
+        db: first,
+        assets,
+        worker,
       });
       await controller.load();
       const checkpointBefore = JSON.stringify(controller.season?.checkpoint ?? null);
@@ -1012,11 +689,10 @@ describe('FullCourtController single-game broadcast', () => {
       controller.dispose();
       first.close();
 
-      const reloaded = new FullCourtController({
-        loadAssets: () => Promise.resolve(assets),
-        loadHealthProfiles: () => Promise.resolve(null),
-        repositories: repositoriesFor(second),
-        createWorker,
+      const reloaded = createFullCourtTestController({
+        db: second,
+        assets,
+        worker,
       });
       await reloaded.load();
       expect(
@@ -1036,35 +712,15 @@ describe('FullCourtController single-game broadcast', () => {
   });
 
   test('restores the next-game plan, clears it after the user game, and skips AI-only playoff games ahead', async () => {
-    installTestEnvironment();
-    const { first } = openTestDatabasePair('fc-controller-matchups');
-    const slotCalls: Array<Parameters<FullCourtWorkerRunner['simulateSlot']>[2]> = [];
-    const playoffCalls: Array<Parameters<FullCourtWorkerRunner['simulateGame']>[2]> = [];
-    const createWorker = (): FullCourtWorkerRunner => ({
-      simulateSlot: (lock, checkpoint, options) => {
-        slotCalls.push(options);
-        return Promise.resolve(
-          simulateFullCourtSeasonSlot(lock, checkpoint, createEngineContext(), options),
-        );
-      },
-      simulateGame: (lock, checkpoint, options) => {
-        playoffCalls.push(options);
-        return Promise.resolve(
-          simulateFullCourtPlayoffGame(lock, checkpoint, createEngineContext(), options),
-        );
-      },
-      simulatePractice: (lock, input) =>
-        Promise.resolve(simulateFullCourtTrainingCamp(lock.season, input, createEngineContext())),
-      dispose: () => {},
-    });
+    const { first } = openFullCourtTestPair('fc-controller-matchups');
+    const worker = createFullCourtTestWorker();
 
     try {
       const { assets, lock } = await seedCompletedDraft(first);
-      const controller = new FullCourtController({
-        loadAssets: () => Promise.resolve(assets),
-        loadHealthProfiles: () => Promise.resolve(null),
-        repositories: repositoriesFor(first),
-        createWorker,
+      const controller = createFullCourtTestController({
+        db: first,
+        assets,
+        worker,
       });
       await controller.load();
 
@@ -1149,6 +805,7 @@ describe('FullCourtController single-game broadcast', () => {
       expect(protocolCheck.success).toBe(true);
 
       await controller.advance(2);
+      const slotCalls = worker.simulateSlotMock.mock.calls.map((call) => call[2]);
       expect(slotCalls[0]?.defensiveMatchups).toEqual({
         gameId: slot1Fixture.gameId,
         opponentTeamId: slot1OpponentId,
@@ -1230,9 +887,11 @@ describe('FullCourtController single-game broadcast', () => {
       expect(controller.setDefensiveMatchups([playoffAssignment])).toBe(true);
       expect(controller.defensiveMatchupsForGameId).toBe(preview.gameId);
 
-      const playoffCallsBefore = playoffCalls.length;
+      const playoffCallsBefore = worker.simulateGameMock.mock.calls.length;
       await controller.advance(1);
-      const userAdvanceCalls = playoffCalls.slice(playoffCallsBefore);
+      const userAdvanceCalls = worker.simulateGameMock.mock.calls
+        .slice(playoffCallsBefore)
+        .map((call) => call[2]);
       expect(
         userAdvanceCalls.slice(0, -1).every((options) => options?.defensiveMatchups === undefined),
       ).toBe(true);
@@ -1251,8 +910,7 @@ describe('FullCourtController single-game broadcast', () => {
 });
 
 test('publishes the committed slot when clearing the pinned game plan fails', async () => {
-  installTestEnvironment();
-  const { first } = openTestDatabasePair('fc-controller-plan-clear-failure');
+  const { first } = openFullCourtTestPair('fc-controller-plan-clear-failure');
   const base = repositoriesFor(first);
   const planRepository = base.fullCourtNextGamePlanRepository;
   const clearFailure = new Error('next-game plan clear failed');
@@ -1271,27 +929,15 @@ test('publishes the committed slot when clearing the pinned game plan fails', as
     ...base,
     fullCourtNextGamePlanRepository: failingPlanRepository,
   };
-  const createWorker = (): FullCourtWorkerRunner => ({
-    simulateSlot: (lock, checkpoint, options) =>
-      Promise.resolve(
-        simulateFullCourtSeasonSlot(lock, checkpoint, createEngineContext(), options),
-      ),
-    simulateGame: (lock, checkpoint, options) =>
-      Promise.resolve(
-        simulateFullCourtPlayoffGame(lock, checkpoint, createEngineContext(), options),
-      ),
-    simulatePractice: (lock, input) =>
-      Promise.resolve(simulateFullCourtTrainingCamp(lock.season, input, createEngineContext())),
-    dispose: () => {},
-  });
+  const worker = createFullCourtTestWorker();
 
   try {
     const { assets, lock } = await seedCompletedDraft(first);
-    const controller = new FullCourtController({
-      loadAssets: () => Promise.resolve(assets),
-      loadHealthProfiles: () => Promise.resolve(null),
+    const controller = createFullCourtTestController({
+      db: first,
+      assets,
       repositories,
-      createWorker,
+      worker,
     });
     await controller.load();
     const userTeam = lock.season.teams.find((team) => team.teamId === lock.season.userTeamId);
@@ -1321,34 +967,19 @@ test('publishes the committed slot when clearing the pinned game plan fails', as
 });
 
 test('keeps a stale tab from paying for training camp after another tab commits the opener', async () => {
-  installTestEnvironment();
-  const { first, second } = openTestDatabasePair('fc-purchase-stale-tab');
-  const createWorker = (): FullCourtWorkerRunner => ({
-    simulateSlot: (lock, checkpoint, options) =>
-      Promise.resolve(
-        simulateFullCourtSeasonSlot(lock, checkpoint, createEngineContext(), options),
-      ),
-    simulateGame: (lock, checkpoint, options) =>
-      Promise.resolve(
-        simulateFullCourtPlayoffGame(lock, checkpoint, createEngineContext(), options),
-      ),
-    simulatePractice: (lock, input) =>
-      Promise.resolve(simulateFullCourtTrainingCamp(lock.season, input, createEngineContext())),
-    dispose: () => {},
-  });
+  const { first, second } = openFullCourtTestPair('fc-purchase-stale-tab');
+  const worker = createFullCourtTestWorker();
   try {
     const { assets, lock } = await seedCompletedDraft(first);
-    const stale = new FullCourtController({
-      loadAssets: () => Promise.resolve(assets),
-      loadHealthProfiles: () => Promise.resolve(null),
-      repositories: repositoriesFor(first),
-      createWorker,
+    const stale = createFullCourtTestController({
+      db: first,
+      assets,
+      worker,
     });
-    const live = new FullCourtController({
-      loadAssets: () => Promise.resolve(assets),
-      loadHealthProfiles: () => Promise.resolve(null),
-      repositories: repositoriesFor(second),
-      createWorker,
+    const live = createFullCourtTestController({
+      db: second,
+      assets,
+      worker,
     });
     await stale.load();
     await live.load();
@@ -1409,34 +1040,19 @@ test('keeps a stale tab from paying for training camp after another tab commits 
 });
 
 test('opens a practice report bought by another tab and refuses a new one after the opener', async () => {
-  installTestEnvironment();
-  const { first, second } = openTestDatabasePair('fc-practice-durable');
-  const createWorker = (): FullCourtWorkerRunner => ({
-    simulateSlot: (lock, checkpoint, options) =>
-      Promise.resolve(
-        simulateFullCourtSeasonSlot(lock, checkpoint, createEngineContext(), options),
-      ),
-    simulateGame: (lock, checkpoint, options) =>
-      Promise.resolve(
-        simulateFullCourtPlayoffGame(lock, checkpoint, createEngineContext(), options),
-      ),
-    simulatePractice: (lock, input) =>
-      Promise.resolve(simulateFullCourtTrainingCamp(lock.season, input, createEngineContext())),
-    dispose: () => {},
-  });
+  const { first, second } = openFullCourtTestPair('fc-practice-durable');
+  const worker = createFullCourtTestWorker();
   try {
     const { assets, lock } = await seedCompletedDraft(first);
-    const firstTab = new FullCourtController({
-      loadAssets: () => Promise.resolve(assets),
-      loadHealthProfiles: () => Promise.resolve(null),
-      repositories: repositoriesFor(first),
-      createWorker,
+    const firstTab = createFullCourtTestController({
+      db: first,
+      assets,
+      worker,
     });
-    const secondTab = new FullCourtController({
-      loadAssets: () => Promise.resolve(assets),
-      loadHealthProfiles: () => Promise.resolve(null),
-      repositories: repositoriesFor(second),
-      createWorker,
+    const secondTab = createFullCourtTestController({
+      db: second,
+      assets,
+      worker,
     });
     await firstTab.load();
     await secondTab.load();
@@ -1473,21 +1089,8 @@ test('opens a practice report bought by another tab and refuses a new one after 
 
 describe('FullCourtController decision-aware simulation stops', () => {
   test('pauses a regular-season batch at the next scheduled review', async () => {
-    installTestEnvironment();
-    const { first } = openTestDatabasePair('fc-controller-review-stop');
-    const createWorker = (): FullCourtWorkerRunner => ({
-      simulateSlot: (lock, checkpoint, options) =>
-        Promise.resolve(
-          simulateFullCourtSeasonSlot(lock, checkpoint, createEngineContext(), options),
-        ),
-      simulateGame: (lock, checkpoint, options) =>
-        Promise.resolve(
-          simulateFullCourtPlayoffGame(lock, checkpoint, createEngineContext(), options),
-        ),
-      simulatePractice: (lock, input) =>
-        Promise.resolve(simulateFullCourtTrainingCamp(lock.season, input, createEngineContext())),
-      dispose: () => {},
-    });
+    const { first } = openFullCourtTestPair('fc-controller-review-stop');
+    const worker = createFullCourtTestWorker();
     try {
       const { assets, lock } = await seedCompletedDraft(first);
       const healthByTeam: FullCourtSeasonCheckpoint['healthByTeam'] = {};
@@ -1513,11 +1116,10 @@ describe('FullCourtController decision-aware simulation stops', () => {
         },
       });
 
-      const controller = new FullCourtController({
-        loadAssets: () => Promise.resolve(assets),
-        loadHealthProfiles: () => Promise.resolve(null),
-        repositories: repositoriesFor(first),
-        createWorker,
+      const controller = createFullCourtTestController({
+        db: first,
+        assets,
+        worker,
       });
       await controller.load();
       expect(controller.season?.checkpoint.completedThroughSlot).toBe(19);
@@ -1536,19 +1138,12 @@ describe('FullCourtController decision-aware simulation stops', () => {
   });
 
   test('pauses a regular-season batch after the first actionable user injury', async () => {
-    installTestEnvironment();
-    const { first } = openTestDatabasePair('fc-controller-injury-stop');
+    const { first } = openFullCourtTestPair('fc-controller-injury-stop');
     let injected = false;
-    const createWorker = (): FullCourtWorkerRunner => ({
-      simulateSlot: (lock, checkpoint, options) => {
-        const outcome = simulateFullCourtSeasonSlot(
-          lock,
-          checkpoint,
-          createEngineContext(),
-          options,
-        );
+    const worker = createFullCourtTestWorker({
+      mapSlotOutcome: (outcome, lock) => {
         if (injected || outcome.kind !== 'simulated' || outcome.userGame.kind !== 'played') {
-          return Promise.resolve(outcome);
+          return outcome;
         }
         const userTeamId = lock.season.userTeamId;
         const userTeam = lock.season.teams.find((team) => team.teamId === userTeamId);
@@ -1574,7 +1169,7 @@ describe('FullCourtController decision-aware simulation stops', () => {
           projected: false,
         };
         injected = true;
-        return Promise.resolve({
+        return {
           ...outcome,
           userGame: { ...outcome.userGame, injuries: [injury] },
           checkpoint: {
@@ -1590,23 +1185,15 @@ describe('FullCourtController decision-aware simulation stops', () => {
               },
             },
           },
-        });
+        };
       },
-      simulateGame: (lock, checkpoint, options) =>
-        Promise.resolve(
-          simulateFullCourtPlayoffGame(lock, checkpoint, createEngineContext(), options),
-        ),
-      simulatePractice: (lock, input) =>
-        Promise.resolve(simulateFullCourtTrainingCamp(lock.season, input, createEngineContext())),
-      dispose: () => {},
     });
     try {
       const { assets, lock } = await seedCompletedDraft(first);
-      const controller = new FullCourtController({
-        loadAssets: () => Promise.resolve(assets),
-        loadHealthProfiles: () => Promise.resolve(null),
-        repositories: repositoriesFor(first),
-        createWorker,
+      const controller = createFullCourtTestController({
+        db: first,
+        assets,
+        worker,
       });
       await controller.load();
       const userTeam = lock.season.teams.find((team) => team.teamId === lock.season.userTeamId);
@@ -1631,28 +1218,14 @@ describe('FullCourtController decision-aware simulation stops', () => {
   });
 
   test('playoff sims count user games and advance intervening AI games', async () => {
-    installTestEnvironment();
-    const { first } = openTestDatabasePair('fc-controller-playoff-user-games');
-    const createWorker = (): FullCourtWorkerRunner => ({
-      simulateSlot: (lock, checkpoint, options) =>
-        Promise.resolve(
-          simulateFullCourtSeasonSlot(lock, checkpoint, createEngineContext(), options),
-        ),
-      simulateGame: (lock, checkpoint, options) =>
-        Promise.resolve(
-          simulateFullCourtPlayoffGame(lock, checkpoint, createEngineContext(), options),
-        ),
-      simulatePractice: (lock, input) =>
-        Promise.resolve(simulateFullCourtTrainingCamp(lock.season, input, createEngineContext())),
-      dispose: () => {},
-    });
+    const { first } = openFullCourtTestPair('fc-controller-playoff-user-games');
+    const worker = createFullCourtTestWorker();
     try {
       const { assets, lock } = await seedPlayoffReadyDraft(first);
-      const controller = new FullCourtController({
-        loadAssets: () => Promise.resolve(assets),
-        loadHealthProfiles: () => Promise.resolve(null),
-        repositories: repositoriesFor(first),
-        createWorker,
+      const controller = createFullCourtTestController({
+        db: first,
+        assets,
+        worker,
       });
       await controller.load();
       await controller.startPlayoffs();
@@ -1676,28 +1249,14 @@ describe('FullCourtController decision-aware simulation stops', () => {
   });
 
   test('returns control at series end and resolves the next opponent before its first game', async () => {
-    installTestEnvironment();
-    const { first } = openTestDatabasePair('fc-controller-playoff-series-stop');
-    const createWorker = (): FullCourtWorkerRunner => ({
-      simulateSlot: (lock, checkpoint, options) =>
-        Promise.resolve(
-          simulateFullCourtSeasonSlot(lock, checkpoint, createEngineContext(), options),
-        ),
-      simulateGame: (lock, checkpoint, options) =>
-        Promise.resolve(
-          simulateFullCourtPlayoffGame(lock, checkpoint, createEngineContext(), options),
-        ),
-      simulatePractice: (lock, input) =>
-        Promise.resolve(simulateFullCourtTrainingCamp(lock.season, input, createEngineContext())),
-      dispose: () => {},
-    });
+    const { first } = openFullCourtTestPair('fc-controller-playoff-series-stop');
+    const worker = createFullCourtTestWorker();
     try {
       const { assets, lock } = await seedPlayoffReadyDraft(first);
-      const controller = new FullCourtController({
-        loadAssets: () => Promise.resolve(assets),
-        loadHealthProfiles: () => Promise.resolve(null),
-        repositories: repositoriesFor(first),
-        createWorker,
+      const controller = createFullCourtTestController({
+        db: first,
+        assets,
+        worker,
       });
       await controller.load();
       await controller.startPlayoffs();
@@ -1735,28 +1294,14 @@ describe('FullCourtController decision-aware simulation stops', () => {
   });
 
   test('batch-finishes AI-only bracket games after the user misses the playoffs', async () => {
-    installTestEnvironment();
-    const { first } = openTestDatabasePair('fc-controller-playoff-eliminated');
-    const createWorker = (): FullCourtWorkerRunner => ({
-      simulateSlot: (lock, checkpoint, options) =>
-        Promise.resolve(
-          simulateFullCourtSeasonSlot(lock, checkpoint, createEngineContext(), options),
-        ),
-      simulateGame: (lock, checkpoint, options) =>
-        Promise.resolve(
-          simulateFullCourtPlayoffGame(lock, checkpoint, createEngineContext(), options),
-        ),
-      simulatePractice: (lock, input) =>
-        Promise.resolve(simulateFullCourtTrainingCamp(lock.season, input, createEngineContext())),
-      dispose: () => {},
-    });
+    const { first } = openFullCourtTestPair('fc-controller-playoff-eliminated');
+    const worker = createFullCourtTestWorker();
     try {
       const { assets, lock } = await seedPlayoffReadyDraft(first, 'miss-playoffs');
-      const controller = new FullCourtController({
-        loadAssets: () => Promise.resolve(assets),
-        loadHealthProfiles: () => Promise.resolve(null),
-        repositories: repositoriesFor(first),
-        createWorker,
+      const controller = createFullCourtTestController({
+        db: first,
+        assets,
+        worker,
       });
       await controller.load();
       await controller.startPlayoffs();
@@ -1784,28 +1329,14 @@ describe('FullCourtController decision-aware simulation stops', () => {
 
 describe('FullCourtController abandoned runs', () => {
   test('abandonRun clears the active save and returns to draft setup', async () => {
-    installTestEnvironment();
-    const { first, second } = openTestDatabasePair('fc-controller-abandon-run');
-    const createWorker = (): FullCourtWorkerRunner => ({
-      simulateSlot: (lock, checkpoint, options) =>
-        Promise.resolve(
-          simulateFullCourtSeasonSlot(lock, checkpoint, createEngineContext(), options),
-        ),
-      simulateGame: (lock, checkpoint, options) =>
-        Promise.resolve(
-          simulateFullCourtPlayoffGame(lock, checkpoint, createEngineContext(), options),
-        ),
-      simulatePractice: (lock, input) =>
-        Promise.resolve(simulateFullCourtTrainingCamp(lock.season, input, createEngineContext())),
-      dispose: () => {},
-    });
+    const { first, second } = openFullCourtTestPair('fc-controller-abandon-run');
+    const worker = createFullCourtTestWorker();
     try {
       const { runId, assets } = await seedCompletedDraft(first);
-      const controller = new FullCourtController({
-        loadAssets: () => Promise.resolve(assets),
-        loadHealthProfiles: () => Promise.resolve(null),
-        repositories: repositoriesFor(first),
-        createWorker,
+      const controller = createFullCourtTestController({
+        db: first,
+        assets,
+        worker,
       });
       await controller.load();
       await controller.advance(1);
@@ -1822,11 +1353,10 @@ describe('FullCourtController abandoned runs', () => {
       expect(await repositoriesFor(first).fullCourtDraftRepository.loadActiveRunId()).toBeNull();
       controller.dispose();
 
-      const reloaded = new FullCourtController({
-        loadAssets: () => Promise.resolve(assets),
-        loadHealthProfiles: () => Promise.resolve(null),
-        repositories: repositoriesFor(second),
-        createWorker,
+      const reloaded = createFullCourtTestController({
+        db: second,
+        assets,
+        worker,
       });
       await reloaded.load();
       expect(reloaded.draft).toBeNull();
@@ -1841,29 +1371,16 @@ describe('FullCourtController abandoned runs', () => {
 
 describe('FullCourtController run perks', () => {
   test('creates a seeded offer, buys a perk, and rerolls it', async () => {
-    installTestEnvironment();
-    const { first, second } = openTestDatabasePair('fc-controller-perks');
-    const createWorker = (): FullCourtWorkerRunner => ({
-      simulateSlot: (lock, checkpoint, options) =>
-        Promise.resolve(
-          simulateFullCourtSeasonSlot(lock, checkpoint, createEngineContext(), options),
-        ),
-      simulateGame: (lock, checkpoint, options) =>
-        Promise.resolve(
-          simulateFullCourtPlayoffGame(lock, checkpoint, createEngineContext(), options),
-        ),
-      simulatePractice: (lock, input) =>
-        Promise.resolve(simulateFullCourtTrainingCamp(lock.season, input, createEngineContext())),
-      dispose: () => {},
-    });
+    const { first, second } = openFullCourtTestPair('fc-controller-perks');
+    const worker = createFullCourtTestWorker();
     try {
       const { assets } = await seedCompletedDraft(first);
       const repositories = repositoriesFor(first);
-      const controller = new FullCourtController({
-        loadAssets: () => Promise.resolve(assets),
-        loadHealthProfiles: () => Promise.resolve(null),
+      const controller = createFullCourtTestController({
+        db: first,
+        assets,
         repositories,
-        createWorker,
+        worker,
       });
       await controller.load();
       await controller.abandonRun();
@@ -1893,23 +1410,11 @@ describe('FullCourtController run perks', () => {
 });
 
 describe('FullCourtController sandbox runs', () => {
-  function sandboxController(
-    db: HoopRushDatabase,
-    assets: Awaited<ReturnType<typeof seedCompletedDraft>>['assets'],
-  ): FullCourtController {
-    return new FullCourtController({
-      loadAssets: () => Promise.resolve(assets),
-      loadHealthProfiles: () => Promise.resolve(null),
-      repositories: repositoriesFor(db),
-    });
-  }
-
   test('starts a six-player Sandbox run, finishes it, and resumes the season', async () => {
-    installTestEnvironment();
-    const { first, second } = openTestDatabasePair('fc-controller-sandbox-six');
+    const { first, second } = openFullCourtTestPair('fc-controller-sandbox-six');
     try {
       const { assets } = await seedCompletedDraft(first);
-      const controller = sandboxController(first, assets);
+      const controller = createFullCourtTestController({ db: first, assets });
       await controller.load();
       await controller.abandonRun();
       await controller.startDraft('sandbox', seedSchema.parse('5555555555555555'));
@@ -1930,7 +1435,7 @@ describe('FullCourtController sandbox runs', () => {
 
       controller.dispose();
       first.close();
-      const reloaded = sandboxController(second, assets);
+      const reloaded = createFullCourtTestController({ db: second, assets });
       await reloaded.load();
       expect(reloaded.error).toBeNull();
       expect(reloaded.draft?.variant).toBe('sandbox');
@@ -1944,8 +1449,7 @@ describe('FullCourtController sandbox runs', () => {
   });
 
   test('resumes a ten-player Sandbox draft before the season starts', async () => {
-    installTestEnvironment();
-    const { first, second } = openTestDatabasePair('fc-controller-sandbox-ten');
+    const { first, second } = openFullCourtTestPair('fc-controller-sandbox-ten');
     try {
       const seeded = await seedCompletedDraft(first);
       const catalog = buildCapRushTestCatalog();
@@ -1954,7 +1458,7 @@ describe('FullCourtController sandbox runs', () => {
         catalog,
         catalogSource: capRushTestCatalogSource(catalog),
       };
-      const controller = sandboxController(first, assets);
+      const controller = createFullCourtTestController({ db: first, assets });
       await controller.load();
       await controller.abandonRun();
       await controller.startDraft('sandbox', seedSchema.parse('6666666666666666'));
@@ -1969,7 +1473,7 @@ describe('FullCourtController sandbox runs', () => {
 
       controller.dispose();
       first.close();
-      const reloaded = sandboxController(second, assets);
+      const reloaded = createFullCourtTestController({ db: second, assets });
       await reloaded.load();
       expect(reloaded.error).toBeNull();
       expect(reloaded.draft?.variant).toBe('sandbox');

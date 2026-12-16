@@ -40,11 +40,13 @@ import {
   type SimulationPlayer,
 } from '@hoop-rush/data-contracts';
 import {
+  addHoopLegacyPlayerTotals,
   assertHoopLegacyGameFactsAccounted,
   carryHoopLegacyTeamHealth,
   createHoopLegacyFreeAgentOffers,
   emptyHoopLegacyPlayerTotals,
   hoopLegacyOverallOf,
+  hoopLegacyPlayerLineTotals,
   hoopLegacyPersonId,
   hoopLegacySeasonDayBase,
   nextHoopLegacySeasonKey,
@@ -64,6 +66,7 @@ import {
   type HoopLegacyRosterTeam,
 } from '@hoop-rush/engine';
 import { z } from 'zod';
+import { isStaleSaveError } from './stale-save.ts';
 import { hoopLegacyPinnedPlayerVersionId, toHoopLegacySimulationPlayer } from './game.ts';
 import { hoopLegacyInitialSeasonCheckpoint } from './season-game.ts';
 import { buildHoopLegacySeasonStatLine } from './season-summary.ts';
@@ -165,45 +168,6 @@ function seasonConflict(message: string): Error {
   return Object.assign(new Error(message), { name: 'SaveConflictError' });
 }
 
-function isStaleSaveError(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'name' in error &&
-    (error as { readonly name?: unknown }).name === 'SaveStaleError'
-  );
-}
-
-function zeroTotals(): HoopLegacyPlayerTotals {
-  return emptyHoopLegacyPlayerTotals();
-}
-
-function addStats(
-  totals: HoopLegacyPlayerTotals,
-  line: HoopLegacyGameFacts['playerStats']['home'][number],
-): HoopLegacyPlayerTotals {
-  return {
-    gamesPlayed: totals.gamesPlayed + (line.seconds > 0 ? 1 : 0),
-    gamesStarted: totals.gamesStarted + (line.started ? 1 : 0),
-    seconds: totals.seconds + line.seconds,
-    points: totals.points + line.points,
-    rebounds: totals.rebounds + line.rebounds,
-    offRebounds: totals.offRebounds + line.offRebounds,
-    defRebounds: totals.defRebounds + line.defRebounds,
-    assists: totals.assists + line.assists,
-    steals: totals.steals + line.steals,
-    blocks: totals.blocks + line.blocks,
-    turnovers: totals.turnovers + line.turnovers,
-    fouls: totals.fouls + line.fouls,
-    fgm: totals.fgm + line.fgm,
-    fga: totals.fga + line.fga,
-    tpm: totals.tpm + line.tpm,
-    tpa: totals.tpa + line.tpa,
-    ftm: totals.ftm + line.ftm,
-    fta: totals.fta + line.fta,
-  };
-}
-
 interface SeasonTotals {
   readonly regular: ReadonlyMap<string, HoopLegacyPlayerTotals>;
   readonly playoffs: ReadonlyMap<string, HoopLegacyPlayerTotals>;
@@ -238,7 +202,13 @@ export function hoopLegacySeasonPlayerTotals(input: {
     fixtureIds.add(facts.fixtureId);
     for (const side of ['home', 'away'] as const) {
       for (const line of facts.playerStats[side]) {
-        regular.set(line.playerId, addStats(regular.get(line.playerId) ?? zeroTotals(), line));
+        regular.set(
+          line.playerId,
+          addHoopLegacyPlayerTotals(
+            regular.get(line.playerId) ?? emptyHoopLegacyPlayerTotals(),
+            hoopLegacyPlayerLineTotals(line),
+          ),
+        );
       }
     }
   }
@@ -253,7 +223,13 @@ export function hoopLegacySeasonPlayerTotals(input: {
     playoffIds.add(facts.gameId);
     for (const side of ['home', 'away'] as const) {
       for (const line of facts.playerStats[side]) {
-        playoffs.set(line.playerId, addStats(playoffs.get(line.playerId) ?? zeroTotals(), line));
+        playoffs.set(
+          line.playerId,
+          addHoopLegacyPlayerTotals(
+            playoffs.get(line.playerId) ?? emptyHoopLegacyPlayerTotals(),
+            hoopLegacyPlayerLineTotals(line),
+          ),
+        );
       }
     }
   }
@@ -508,7 +484,8 @@ function engineTeamsOf(input: {
   return input.teams.map((team) => ({
     franchiseId: team.franchiseId,
     roster: team.roster.map((state) => {
-      const regularSeason = input.totals.regular.get(state.player.playerId) ?? zeroTotals();
+      const regularSeason =
+        input.totals.regular.get(state.player.playerId) ?? emptyHoopLegacyPlayerTotals();
       const playoffs = input.totals.playoffs.get(state.player.playerId);
       return {
         player: state.player,

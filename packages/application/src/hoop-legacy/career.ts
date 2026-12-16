@@ -36,6 +36,7 @@ import {
   type HoopLegacyProspect,
 } from '@hoop-rush/engine';
 import { z } from 'zod';
+import { isStaleSaveError } from './stale-save.ts';
 import {
   HOOP_LEGACY_DEFAULT_PRE_DRAFT_CHOICES,
   prepareHoopLegacyCareerEntry,
@@ -137,15 +138,6 @@ export type DeclineHoopLegacyUndraftedProspectOutcome =
       readonly expectedRevision: number;
       readonly actualRevision: number;
     };
-
-function isStaleSaveError(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'name' in error &&
-    (error as { readonly name?: unknown }).name === 'SaveStaleError'
-  );
-}
 
 function careerConflict(message: string): Error {
   return Object.assign(new Error(message), { name: 'SaveConflictError' });

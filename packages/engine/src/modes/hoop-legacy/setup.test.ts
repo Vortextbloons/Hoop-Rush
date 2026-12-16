@@ -12,8 +12,13 @@ import {
   createHoopLegacyProspect,
   hoopLegacyProspectPlayerId,
   previewHoopLegacyBuild,
+  type HoopLegacyBuildInput,
+  type HoopLegacyBuildRules,
 } from './prospect.ts';
-import { HOOP_LEGACY_ORIGIN_STORY_BREAKER_RULES } from './prospect-profile.ts';
+import {
+  HOOP_LEGACY_ORIGIN_STORY_BREAKER_RULES,
+  hoopLegacyRiseBackgroundProfile,
+} from './prospect-profile.ts';
 import { developHoopLegacyPlayer } from './development.ts';
 import {
   HOOP_LEGACY_ORIGIN_STORIES_VERSION,
@@ -29,6 +34,45 @@ const SEED = seedSchema.parse(seedFromString('hoop-legacy-setup-rules'));
 
 function ratingsAt(value: number): SimulationRatings {
   return Object.fromEntries(REQUIRED_RATING_KEYS.map((key) => [key, value])) as SimulationRatings;
+}
+
+/**
+ * Recomputes pricing the slow way — by re-previewing the build with one rating
+ * changed, as the builder presenter used to — and pins the preview's own
+ * `ratingPricing` to it for every rating.
+ */
+function expectRatingPricingMatchesPreviewScan(
+  input: HoopLegacyBuildInput,
+  rules: HoopLegacyBuildRules,
+): void {
+  const preview = previewHoopLegacyBuild(input, rules);
+  for (const key of REQUIRED_RATING_KEYS) {
+    const current = input.ratings[key];
+    const limit = preview.ratingLimits[key];
+    const currentCost = preview.ratingsCost[key];
+    const costAt = (candidate: number): number =>
+      previewHoopLegacyBuild({ ...input, ratings: { ...input.ratings, [key]: candidate } }, rules)
+        .ratingsCost[key] - currentCost;
+    const expectedNextCost = current >= limit.maximum ? 0 : Math.max(0, costAt(current + 1));
+    let expectedMaxAffordable = current;
+    if (preview.remaining === null) {
+      expectedMaxAffordable = limit.maximum;
+    } else {
+      const remaining = preview.remaining;
+      let low = current;
+      let high = limit.maximum;
+      while (low < high) {
+        const mid = Math.ceil((low + high) / 2);
+        if (costAt(mid) <= remaining) low = mid;
+        else high = mid - 1;
+      }
+      expectedMaxAffordable = low;
+    }
+    expect(preview.ratingPricing[key]).toEqual({
+      nextCost: expectedNextCost,
+      maxAffordable: expectedMaxAffordable,
+    });
+  }
 }
 
 describe('Hoop Legacy setup rules', () => {
@@ -62,6 +106,62 @@ describe('Hoop Legacy setup rules', () => {
       'speed',
       'vertical',
     ]);
+  });
+
+  it('prices every rating in the preview without re-previewing candidate builds', () => {
+    const standard: HoopLegacyBuildInput = {
+      displayName: 'Priced Prospect',
+      age: 19,
+      positions: ['PG'],
+      heightInches: 84,
+      weightLbs: 260,
+      ratings: { ...ratingsAt(40), speed: 88, strength: 64, vertical: 72 },
+    };
+    expectRatingPricingMatchesPreviewScan(standard, { mode: 'rise' });
+
+    // An over-budget build has negative remaining; nothing further is affordable.
+    expectRatingPricingMatchesPreviewScan(
+      { ...standard, ratings: ratingsAt(85) },
+      { mode: 'rise' },
+    );
+
+    const profile = hoopLegacyRiseBackgroundProfile({
+      background: 'college',
+      age: 20,
+      positions: ['SG'],
+      heightInches: 78,
+      weightLbs: 205,
+    });
+    expectRatingPricingMatchesPreviewScan(
+      {
+        displayName: 'Rise Priced Prospect',
+        age: 20,
+        positions: ['SG'],
+        heightInches: 78,
+        weightLbs: 205,
+        ratings: {
+          ...profile.baselineRatings,
+          threePoint: profile.baselineRatings.threePoint + 6,
+          speed: profile.baselineRatings.speed + 4,
+        },
+        rise: { background: 'college', age: 20 },
+      },
+      { mode: 'rise' },
+    );
+
+    expectRatingPricingMatchesPreviewScan(standard, { mode: 'lab' });
+
+    const story = resolveHoopLegacySetup({
+      mode: 'origin-stories',
+      storyId: 'small-guard-big-stage',
+    });
+    expectRatingPricingMatchesPreviewScan(
+      {
+        ...hoopLegacyOriginStoryBuild('small-guard-big-stage'),
+        originStory: { capBreakers: ['passing'] },
+      },
+      story.buildRules,
+    );
   });
 
   it('bypasses only the Lab budget while retaining canonical rating and physical bounds', () => {

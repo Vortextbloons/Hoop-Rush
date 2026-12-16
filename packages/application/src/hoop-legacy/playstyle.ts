@@ -14,6 +14,7 @@ import {
 } from '@hoop-rush/data-contracts';
 import { classifyArchetype, hoopLegacyPlayerOverall } from '@hoop-rush/engine';
 import { z } from 'zod';
+import { isStaleSaveError } from './stale-save.ts';
 import type { HoopLegacySeasonRepositoryPort } from './ports.ts';
 
 const openPlaystyleSchema = z.object({ universeId: idSchema }).strict();
@@ -100,15 +101,6 @@ export type HoopLegacyPlaystyleOutcome =
 
 function careerConflict(message: string): Error {
   return Object.assign(new Error(message), { name: 'SaveConflictError' });
-}
-
-function isStaleSaveError(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'name' in error &&
-    (error as { readonly name?: unknown }).name === 'SaveStaleError'
-  );
 }
 
 function livePlayerOf(universe: HoopLegacyUniverse, playerId: string): SimulationPlayer | null {

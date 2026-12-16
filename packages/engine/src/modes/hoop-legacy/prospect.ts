@@ -239,6 +239,14 @@ interface HoopLegacyBuildPreviewFields {
   readonly archetype: Archetype;
   readonly positions: readonly Position[];
   readonly ratingsCost: Readonly<Record<HoopLegacyRatingKey, number>>;
+  /**
+   * Budget pricing per rating, computed from the same cost rules as
+   * `ratingsCost`: the cost of the next point and the highest entered value
+   * the remaining budget can buy (the legal maximum when unrestricted).
+   */
+  readonly ratingPricing: Readonly<
+    Record<HoopLegacyRatingKey, { readonly nextCost: number; readonly maxAffordable: number }>
+  >;
   /** Per-attribute development cap; the global cap when no Rise input is given. */
   readonly ratingsCap: Readonly<Record<HoopLegacyRatingKey, number>>;
   /**
@@ -1322,6 +1330,38 @@ export function previewHoopLegacyBuild(
       }
     }
   }
+  const ratingPricing = {} as Record<
+    HoopLegacyRatingKey,
+    { nextCost: number; maxAffordable: number }
+  >;
+  for (const key of REQUIRED_RATING_KEYS) {
+    const current = input.ratings[key];
+    const limit = ratingLimits[key];
+    const currentCost = ratingsCost[key];
+    const baseline = rise === null ? null : rise.effectiveBaseline[key];
+    const costAt = (candidate: number): number => {
+      if (rise === null || baseline === null) return hoopLegacyRatingCost(candidate);
+      const effective = Math.round(clamp(candidate + physical.deltas[key], 1, effectiveCeiling));
+      return Math.max(0, hoopLegacyRatingCost(effective) - hoopLegacyRatingCost(baseline));
+    };
+    const nextCost = current >= limit.maximum ? 0 : Math.max(0, costAt(current + 1) - currentCost);
+    let maxAffordable = current;
+    if (buildRules.mode === 'lab') {
+      maxAffordable = limit.maximum;
+    } else {
+      // Cost is monotonic in the rating, so bisect instead of sweeping every point.
+      const remaining = rules.budget - spent;
+      let low = current;
+      let high = limit.maximum;
+      while (low < high) {
+        const mid = Math.ceil((low + high) / 2);
+        if (costAt(mid) - currentCost <= remaining) low = mid;
+        else high = mid - 1;
+      }
+      maxAffordable = low;
+    }
+    ratingPricing[key] = { nextCost, maxAffordable };
+  }
   if (buildRules.mode !== 'lab' && spent > rules.budget) {
     issues.push({
       code: 'budget-exceeded',
@@ -1411,6 +1451,7 @@ export function previewHoopLegacyBuild(
     archetype: classifyArchetype(player),
     positions: normalizedPositions,
     ratingsCost,
+    ratingPricing,
     ratingsCap,
     ratingLimits,
     absoluteBounds: {

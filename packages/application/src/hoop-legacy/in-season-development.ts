@@ -16,7 +16,10 @@ import {
   type SimulationPlayer,
 } from '@hoop-rush/data-contracts';
 import {
+  addHoopLegacyPlayerTotals,
   applyHoopLegacyDevelopmentBlock,
+  emptyHoopLegacyPlayerTotals,
+  hoopLegacyGamePlayerTotals,
   hoopLegacyInSeasonDevelopmentOffer,
   hoopLegacyIsInSeasonDevelopmentGame,
   hoopLegacyRegularSeasonDayOffset,
@@ -67,60 +70,14 @@ export function hoopLegacyControlledDevelopmentState(
   };
 }
 
-function zeroTotals(): HoopLegacyPlayerTotals {
-  return {
-    gamesPlayed: 0,
-    gamesStarted: 0,
-    seconds: 0,
-    points: 0,
-    rebounds: 0,
-    offRebounds: 0,
-    defRebounds: 0,
-    assists: 0,
-    steals: 0,
-    blocks: 0,
-    turnovers: 0,
-    fouls: 0,
-    fgm: 0,
-    fga: 0,
-    tpm: 0,
-    tpa: 0,
-    ftm: 0,
-    fta: 0,
-  };
-}
-
 /** Adds only the committed boxes that credit one athlete. */
 export function hoopLegacyControlledSeasonTotals(
   facts: readonly HoopLegacyGameFacts[],
   playerId: string,
 ): HoopLegacyPlayerTotals {
-  let totals = zeroTotals();
+  let totals = emptyHoopLegacyPlayerTotals();
   for (const game of facts) {
-    for (const side of ['home', 'away'] as const) {
-      const line = game.playerStats[side].find((candidate) => candidate.playerId === playerId);
-      if (line === undefined) continue;
-      totals = {
-        gamesPlayed: totals.gamesPlayed + (line.seconds > 0 ? 1 : 0),
-        gamesStarted: totals.gamesStarted + (line.started ? 1 : 0),
-        seconds: totals.seconds + line.seconds,
-        points: totals.points + line.points,
-        rebounds: totals.rebounds + line.rebounds,
-        offRebounds: totals.offRebounds + line.offRebounds,
-        defRebounds: totals.defRebounds + line.defRebounds,
-        assists: totals.assists + line.assists,
-        steals: totals.steals + line.steals,
-        blocks: totals.blocks + line.blocks,
-        turnovers: totals.turnovers + line.turnovers,
-        fouls: totals.fouls + line.fouls,
-        fgm: totals.fgm + line.fgm,
-        fga: totals.fga + line.fga,
-        tpm: totals.tpm + line.tpm,
-        tpa: totals.tpa + line.tpa,
-        ftm: totals.ftm + line.ftm,
-        fta: totals.fta + line.fta,
-      };
-    }
+    totals = addHoopLegacyPlayerTotals(totals, hoopLegacyGamePlayerTotals(game, playerId));
   }
   return totals;
 }

@@ -7,6 +7,7 @@ import {
   type HoopLegacyGameFacts,
 } from '@hoop-rush/data-contracts';
 import { z } from 'zod';
+import { isStaleSaveError } from './stale-save.ts';
 import { assertHoopLegacyGameFacts, buildHoopLegacyFixtureSimulationRequest } from './game.ts';
 import type { HoopLegacyAdvanceDependencies } from './ports.ts';
 import { openHoopLegacyUniverse, type HoopLegacyUniverseSnapshot } from './universe.ts';
@@ -33,15 +34,6 @@ export type HoopLegacyAdvanceOutcome =
       readonly actualRevision: number;
     }
   | ({ readonly kind: 'season-complete' } & HoopLegacyUniverseSnapshot);
-
-function isStaleSaveError(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'name' in error &&
-    (error as { readonly name?: unknown }).name === 'SaveStaleError'
-  );
-}
 
 async function reloadSnapshot(
   universeId: string,
