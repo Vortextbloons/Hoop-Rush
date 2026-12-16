@@ -36,7 +36,13 @@ import {
   type HoopLegacyProspect,
 } from '@hoop-rush/engine';
 import { z } from 'zod';
-import { isStaleSaveError } from './stale-save.ts';
+import {
+  hoopLegacyReloadUniverseOrThrow,
+  hoopLegacySaveConflict as careerConflict,
+  hoopLegacyStaleOutcome,
+  hoopLegacyStaleOutcomeForSaveError,
+  hoopLegacyStoredCareerCommandReceipt,
+} from './command-execution.ts';
 import {
   HOOP_LEGACY_DEFAULT_PRE_DRAFT_CHOICES,
   prepareHoopLegacyCareerEntry,
@@ -138,10 +144,6 @@ export type DeclineHoopLegacyUndraftedProspectOutcome =
       readonly expectedRevision: number;
       readonly actualRevision: number;
     };
-
-function careerConflict(message: string): Error {
-  return Object.assign(new Error(message), { name: 'SaveConflictError' });
-}
 
 function stablePersonId(seed: string, playerId: string): Id {
   return idSchema.parse(
@@ -257,11 +259,10 @@ async function reloadSnapshot(
   universeId: string,
   dependencies: HoopLegacyCareerDependencies,
 ): Promise<HoopLegacyCareerSnapshot> {
-  const universe = await dependencies.repository.open(universeId);
-  if (universe === null) {
-    throw new Error(`hoop legacy: universe ${universeId} disappeared after its commit`);
-  }
-  return snapshotOf(universe, dependencies);
+  return snapshotOf(
+    await hoopLegacyReloadUniverseOrThrow(dependencies.repository, universeId),
+    dependencies,
+  );
 }
 
 /** Reopens the career state and any durable signing decision from the save. */
@@ -274,30 +275,6 @@ export async function openHoopLegacyCareer(
   return universe === null ? null : snapshotOf(universe, dependencies);
 }
 
-async function replayStartCareer(
-  command: ReturnType<typeof hoopLegacyStartCareerCommandSchema.parse>,
-  dependencies: HoopLegacyCareerDependencies,
-): Promise<StartHoopLegacyCareerOutcome | null> {
-  const stored = await dependencies.repository.getCareerCommand(command.commandId);
-  if (stored === null) return null;
-  if (stored.kind !== 'start-career') {
-    throw careerConflict(
-      `hoop legacy: command ${command.commandId} was reused with a different career request`,
-    );
-  }
-  const storedCommand = hoopLegacyStartCareerCommandSchema.parse(stored.command);
-  if (canonicalJson(normalizedStartCareerCommand(storedCommand)) !== canonicalJson(command)) {
-    throw careerConflict(
-      `hoop legacy: command ${command.commandId} was reused with a different career request`,
-    );
-  }
-  return {
-    kind: 'replayed',
-    receipt: stored.receipt as HoopLegacyStartCareerReceipt,
-    ...(await reloadSnapshot(command.universeId, dependencies)),
-  };
-}
-
 function normalizedStartCareerCommand(
   command: ReturnType<typeof hoopLegacyStartCareerCommandSchema.parse>,
 ): ReturnType<typeof hoopLegacyStartCareerCommandSchema.parse> {
@@ -306,27 +283,6 @@ function normalizedStartCareerCommand(
     setup: command.setup ?? { mode: 'rise' },
     preDraftChoices: command.preDraftChoices ?? HOOP_LEGACY_DEFAULT_PRE_DRAFT_CHOICES,
   });
-}
-
-async function replayUndraftedSigning(
-  command: ReturnType<typeof hoopLegacyUndraftedSigningCommandSchema.parse>,
-  dependencies: HoopLegacyCareerDependencies,
-): Promise<SignHoopLegacyUndraftedProspectOutcome | null> {
-  const stored = await dependencies.repository.getCareerCommand(command.commandId);
-  if (stored === null) return null;
-  if (
-    stored.kind !== 'undrafted-signing' ||
-    canonicalJson(stored.command) !== canonicalJson(command)
-  ) {
-    throw careerConflict(
-      `hoop legacy: command ${command.commandId} was reused with a different signing request`,
-    );
-  }
-  return {
-    kind: 'replayed',
-    receipt: stored.receipt as HoopLegacyUndraftedSigningReceipt,
-    ...(await reloadSnapshot(command.universeId, dependencies)),
-  };
 }
 
 /**
@@ -341,19 +297,30 @@ export async function startHoopLegacyCareer(
   dependencies: HoopLegacyCareerDependencies,
 ): Promise<StartHoopLegacyCareerOutcome> {
   const command = normalizedStartCareerCommand(hoopLegacyStartCareerCommandSchema.parse(input));
-  const replayed = await replayStartCareer(command, dependencies);
-  if (replayed !== null) return replayed;
+  const replayedReceipt = await hoopLegacyStoredCareerCommandReceipt<HoopLegacyStartCareerReceipt>({
+    repository: dependencies.repository,
+    command,
+    expectedKind: 'start-career',
+    conflictMessage: `hoop legacy: command ${command.commandId} was reused with a different career request`,
+    storedCommandMatches: (storedCommand) =>
+      canonicalJson(
+        normalizedStartCareerCommand(hoopLegacyStartCareerCommandSchema.parse(storedCommand)),
+      ) === canonicalJson(command),
+  });
+  if (replayedReceipt !== null) {
+    return {
+      kind: 'replayed',
+      receipt: replayedReceipt,
+      ...(await reloadSnapshot(command.universeId, dependencies)),
+    };
+  }
 
   const universe = await dependencies.repository.open(command.universeId);
   if (universe === null) {
     throw new Error(`hoop legacy: universe ${command.universeId} was not found`);
   }
   if (universe.revision !== command.expectedRevision) {
-    return {
-      kind: 'stale',
-      expectedRevision: command.expectedRevision,
-      actualRevision: universe.revision,
-    };
+    return hoopLegacyStaleOutcome(command.expectedRevision, universe.revision);
   }
   if (universe.nextFixtureIndex !== 0) {
     throw careerConflict('hoop legacy: a career must enter before the first played fixture');
@@ -540,13 +507,12 @@ export async function startHoopLegacyCareer(
       ...(await reloadSnapshot(command.universeId, dependencies)),
     };
   } catch (error) {
-    if (!isStaleSaveError(error)) throw error;
-    const latest = await dependencies.repository.open(command.universeId);
-    return {
-      kind: 'stale',
+    return hoopLegacyStaleOutcomeForSaveError({
+      error,
       expectedRevision: command.expectedRevision,
-      actualRevision: latest?.revision ?? universe.revision,
-    };
+      fallbackActualRevision: universe.revision,
+      loadLatestUniverse: () => dependencies.repository.open(command.universeId),
+    });
   }
 }
 
@@ -560,19 +526,27 @@ export async function signHoopLegacyUndraftedProspect(
   dependencies: HoopLegacyCareerDependencies,
 ): Promise<SignHoopLegacyUndraftedProspectOutcome> {
   const command = hoopLegacyUndraftedSigningCommandSchema.parse(input);
-  const replayed = await replayUndraftedSigning(command, dependencies);
-  if (replayed !== null) return replayed;
+  const replayedReceipt =
+    await hoopLegacyStoredCareerCommandReceipt<HoopLegacyUndraftedSigningReceipt>({
+      repository: dependencies.repository,
+      command,
+      expectedKind: 'undrafted-signing',
+      conflictMessage: `hoop legacy: command ${command.commandId} was reused with a different signing request`,
+    });
+  if (replayedReceipt !== null) {
+    return {
+      kind: 'replayed',
+      receipt: replayedReceipt,
+      ...(await reloadSnapshot(command.universeId, dependencies)),
+    };
+  }
 
   const universe = await dependencies.repository.open(command.universeId);
   if (universe === null) {
     throw new Error(`hoop legacy: universe ${command.universeId} was not found`);
   }
   if (universe.revision !== command.expectedRevision) {
-    return {
-      kind: 'stale',
-      expectedRevision: command.expectedRevision,
-      actualRevision: universe.revision,
-    };
+    return hoopLegacyStaleOutcome(command.expectedRevision, universe.revision);
   }
   const career = universe.career ?? null;
   if (career === null || career.status !== 'awaiting-signing') {
@@ -693,13 +667,12 @@ export async function signHoopLegacyUndraftedProspect(
       ...(await reloadSnapshot(command.universeId, dependencies)),
     };
   } catch (error) {
-    if (!isStaleSaveError(error)) throw error;
-    const latest = await dependencies.repository.open(command.universeId);
-    return {
-      kind: 'stale',
+    return hoopLegacyStaleOutcomeForSaveError({
+      error,
       expectedRevision: command.expectedRevision,
-      actualRevision: latest?.revision ?? universe.revision,
-    };
+      fallbackActualRevision: universe.revision,
+      loadLatestUniverse: () => dependencies.repository.open(command.universeId),
+    });
   }
 }
 
@@ -715,19 +688,17 @@ export async function declineHoopLegacyUndraftedProspect(
   dependencies: HoopLegacyCareerDependencies,
 ): Promise<DeclineHoopLegacyUndraftedProspectOutcome> {
   const command = hoopLegacyUndraftedDeclineCommandSchema.parse(input);
-  const stored = await dependencies.repository.getCareerCommand(command.commandId);
-  if (stored !== null) {
-    if (
-      stored.kind !== 'undrafted-decline' ||
-      canonicalJson(stored.command) !== canonicalJson(command)
-    ) {
-      throw careerConflict(
-        `hoop legacy: command ${command.commandId} was reused with a different decline request`,
-      );
-    }
+  const replayedReceipt =
+    await hoopLegacyStoredCareerCommandReceipt<HoopLegacyUndraftedDeclineReceipt>({
+      repository: dependencies.repository,
+      command,
+      expectedKind: 'undrafted-decline',
+      conflictMessage: `hoop legacy: command ${command.commandId} was reused with a different decline request`,
+    });
+  if (replayedReceipt !== null) {
     return {
       kind: 'replayed',
-      receipt: stored.receipt as HoopLegacyUndraftedDeclineReceipt,
+      receipt: replayedReceipt,
       ...(await reloadSnapshot(command.universeId, dependencies)),
     };
   }
@@ -737,11 +708,7 @@ export async function declineHoopLegacyUndraftedProspect(
     throw new Error(`hoop legacy: universe ${command.universeId} was not found`);
   }
   if (universe.revision !== command.expectedRevision) {
-    return {
-      kind: 'stale',
-      expectedRevision: command.expectedRevision,
-      actualRevision: universe.revision,
-    };
+    return hoopLegacyStaleOutcome(command.expectedRevision, universe.revision);
   }
   const career = universe.career ?? null;
   if (career === null || career.status !== 'awaiting-signing') {
@@ -867,12 +834,11 @@ export async function declineHoopLegacyUndraftedProspect(
       ...(await reloadSnapshot(command.universeId, dependencies)),
     };
   } catch (error) {
-    if (!isStaleSaveError(error)) throw error;
-    const latest = await dependencies.repository.open(command.universeId);
-    return {
-      kind: 'stale',
+    return hoopLegacyStaleOutcomeForSaveError({
+      error,
       expectedRevision: command.expectedRevision,
-      actualRevision: latest?.revision ?? universe.revision,
-    };
+      fallbackActualRevision: universe.revision,
+      loadLatestUniverse: () => dependencies.repository.open(command.universeId),
+    });
   }
 }

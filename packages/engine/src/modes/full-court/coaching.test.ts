@@ -4,7 +4,16 @@ import {
   type FullCourtCoachingPlan,
   type FullCourtCoachingRule,
 } from '@hoop-rush/data-contracts';
-import { assertFullCourtCoachingRoster, withFullCourtCoaching } from './coaching.ts';
+import {
+  assertFullCourtCoachingRoster,
+  fullCourtCoachingRuleIdsUnique,
+  fullCourtFoulTroubleReplacementValid,
+  fullCourtIsRosterFive,
+  fullCourtNamedUnitPlannedMinutes,
+  fullCourtPlayerIdsOnRoster,
+  fullCourtScoringOptionsConflict,
+  withFullCourtCoaching,
+} from './coaching.ts';
 import { fullCourtTestRoster } from './game-test-support.ts';
 
 const ROSTER = fullCourtTestRoster('coaching', 8);
@@ -76,6 +85,48 @@ describe('Full Court coaching rules', () => {
         ROSTER,
       ),
     ).toThrow('The saved scoring hierarchy includes a player outside your roster.');
+  });
+
+  it('exposes the shared coaching constraint predicates', () => {
+    const rosterIds = new Set<string>(IDS);
+    const [first, second] = [IDS[0] ?? '', IDS[1] ?? ''];
+    expect(fullCourtPlayerIdsOnRoster(IDS.slice(0, 5), rosterIds)).toBe(true);
+    expect(fullCourtPlayerIdsOnRoster(['outside-player'], rosterIds)).toBe(false);
+    expect(fullCourtIsRosterFive(IDS.slice(0, 5), rosterIds)).toBe(true);
+    expect(fullCourtIsRosterFive(IDS.slice(0, 4), rosterIds)).toBe(false);
+    expect(fullCourtIsRosterFive([...IDS.slice(0, 4), first], rosterIds)).toBe(false);
+    expect(fullCourtIsRosterFive([...IDS.slice(0, 4), 'outside-player'], rosterIds)).toBe(false);
+    expect(
+      fullCourtNamedUnitPlannedMinutes([{ plannedMinutes: 8 }, {}, { plannedMinutes: 4 }]),
+    ).toBe(12);
+    expect(
+      fullCourtScoringOptionsConflict({ primaryPlayerId: first, secondaryPlayerId: first }),
+    ).toBe(true);
+    expect(
+      fullCourtScoringOptionsConflict({ primaryPlayerId: first, secondaryPlayerId: null }),
+    ).toBe(false);
+    expect(fullCourtScoringOptionsConflict({})).toBe(false);
+    expect(fullCourtCoachingRuleIdsUnique([{ ruleId: 'a' }, { ruleId: 'b' }])).toBe(true);
+    expect(fullCourtCoachingRuleIdsUnique([{ ruleId: 'a' }, { ruleId: 'a' }])).toBe(false);
+    expect(fullCourtFoulTroubleReplacementValid({ playerId: first }, rosterIds)).toBe(true);
+    expect(
+      fullCourtFoulTroubleReplacementValid(
+        { playerId: first, replacementPlayerId: second },
+        rosterIds,
+      ),
+    ).toBe(true);
+    expect(
+      fullCourtFoulTroubleReplacementValid(
+        { playerId: first, replacementPlayerId: first },
+        rosterIds,
+      ),
+    ).toBe(false);
+    expect(
+      fullCourtFoulTroubleReplacementValid(
+        { playerId: first, replacementPlayerId: 'outside-player' },
+        rosterIds,
+      ),
+    ).toBe(false);
   });
 
   it('carries a hierarchy without inventing a rotation', () => {

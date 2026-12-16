@@ -58,12 +58,10 @@ import type {
   HoopLegacyAssessmentReadView,
   HoopLegacyAssessmentView,
   HoopLegacyBuilderErrorView,
+  HoopLegacyBuilderHandlers,
   HoopLegacyBuilderStageId,
-  HoopLegacyBuilderViewProps,
-  HoopLegacyCareerEntryView,
   HoopLegacyComparisonView,
-  HoopLegacyPathChooserView,
-  HoopLegacyPathView,
+  HoopLegacyMeasurementId,
   HoopLegacyPortraitView,
   HoopLegacyRatingKey,
   HoopLegacyRatingNotice,
@@ -89,34 +87,6 @@ export interface HoopLegacyBuilderRiseDraft {
 export interface HoopLegacyBuilderStoryDraft {
   /** Slot order; repeats are allowed, so slots on one attribute stack. */
   readonly capBreakers: readonly (HoopLegacyRatingKey | null)[];
-}
-
-export interface HoopLegacyBuilderDraft {
-  readonly firstName: string;
-  readonly lastName: string;
-  readonly age: number;
-  readonly position: Position;
-  /**
-   * One optional playable position after the primary, for a Rise build only.
-   * Null or undefined keeps the shipped single-position build; a value equal
-   * to `position` is dropped when the build input is formed.
-   */
-  readonly secondaryPosition?: Position | null;
-  readonly heightInches: number;
-  readonly weightLbs: number;
-  readonly ratings: SimulationRatings;
-  /**
-   * Explicit play-style overrides for a Rise build only. Absent or empty keeps
-   * the tendencies derived from the ratings and positions; Lab and Origin
-   * Stories drafts never carry overrides, so their shipped inputs are unchanged.
-   */
-  readonly tendencies?: Partial<Record<HoopLegacyPlaystyleTendencyKey, number>>;
-  /** Face chosen in the builder; null keeps the identity's derived assignment. */
-  readonly portraitId: PortraitId | null;
-  /** V1.5 Rise path facts; null for The Lab and Origin Stories. */
-  readonly rise: HoopLegacyBuilderRiseDraft | null;
-  /** V1.5 Origin Stories breakers; null for The Rise and The Lab. */
-  readonly story: HoopLegacyBuilderStoryDraft | null;
 }
 
 const POSITION_LABELS: Readonly<Record<Position, string>> = {
@@ -348,7 +318,7 @@ function draftFromBuild(
   build: HoopLegacyBuildInput,
   rise: HoopLegacyBuilderRiseDraft | null,
   story: HoopLegacyBuilderStoryDraft | null = null,
-): HoopLegacyBuilderDraft {
+) {
   const name = splitDisplayName(build.displayName);
   return {
     firstName: name.firstName,
@@ -366,6 +336,32 @@ function draftFromBuild(
     story,
   };
 }
+
+/**
+ * The in-memory builder draft, derived from draftFromBuild above so the
+ * state contract cannot drift from the constructor every entry path starts
+ * from. The overlay restores the fields that constructor does not set (or
+ * sets to null) but edits later add.
+ */
+export type HoopLegacyBuilderDraft = Omit<
+  ReturnType<typeof draftFromBuild>,
+  'secondaryPosition' | 'portraitId'
+> & {
+  /**
+   * One optional playable position after the primary, for a Rise build only.
+   * Null or undefined keeps the shipped single-position build; a value equal
+   * to `position` is dropped when the build input is formed.
+   */
+  readonly secondaryPosition?: Position | null;
+  /** Face chosen in the builder; null keeps the identity's derived assignment. */
+  readonly portraitId: PortraitId | null;
+  /**
+   * Explicit play-style overrides for a Rise build only. Absent or empty keeps
+   * the tendencies derived from the ratings and positions; Lab and Origin
+   * Stories drafts never carry overrides, so their shipped inputs are unchanged.
+   */
+  readonly tendencies?: Partial<Record<HoopLegacyPlaystyleTendencyKey, number>>;
+};
 
 /**
  * The engine's standard preset is the starting point; every edit is validated
@@ -837,7 +833,7 @@ export function hoopLegacyPathViewOf(
   preview: HoopLegacyBuildPreview | HoopLegacyUnrestrictedBuildPreview,
   draft: HoopLegacyBuilderDraft,
   seasonKey: string,
-): HoopLegacyPathView | null {
+) {
   const rise = preview.rise;
   if (rise === null || draft.rise === null) return null;
   const rules = HOOP_LEGACY_RISE_BACKGROUND_RULES[rise.background];
@@ -882,6 +878,9 @@ export function hoopLegacyPathViewOf(
   };
 }
 
+/** The Rise starting-path block exactly as hoopLegacyPathViewOf builds it. */
+export type HoopLegacyPathView = NonNullable<ReturnType<typeof hoopLegacyPathViewOf>>;
+
 /**
  * Attributes the chosen path actually honors as a standout tool. The engine
  * accepts a tool only from the path's ready groups, so the chooser offers
@@ -906,7 +905,7 @@ export function hoopLegacyPathChooserViewOf(
   rise: HoopLegacyBuilderRiseDraft,
   draft: HoopLegacyBuilderDraft,
   seasonKey: string,
-): HoopLegacyPathChooserView {
+) {
   const catalog = hoopLegacyRisePathCatalog(seasonKeySchema.parse(seasonKey));
   const selected = catalog.paths.find((entry) => entry.id === rise.background);
   const rules = HOOP_LEGACY_RISE_BACKGROUND_RULES[rise.background];
@@ -930,6 +929,18 @@ export function hoopLegacyPathChooserViewOf(
     ageNote: `${selected?.label ?? rules.label} starts at ${String(rules.ageRange[0])} to ${String(rules.ageRange[1])}.`,
   };
 }
+
+/** The starting-background chooser exactly as hoopLegacyPathChooserViewOf builds it. */
+export type HoopLegacyPathChooserView = ReturnType<typeof hoopLegacyPathChooserViewOf>;
+
+/** One chooser option; the builder always sets the limit note the contract keeps optional. */
+export type HoopLegacyBackgroundOptionView = Omit<
+  HoopLegacyPathChooserView['options'][number],
+  'noteLimit'
+> & {
+  /** Reason the path cannot be used for the current body or age. */
+  readonly noteLimit?: string | null;
+};
 
 /**
  * The standard Origin Story breaker picker. Every number comes from the
@@ -1019,10 +1030,7 @@ export function hoopLegacySavedPathViewOf(
 function validationOf(
   preview: HoopLegacyBuildPreview | HoopLegacyUnrestrictedBuildPreview,
   draft: HoopLegacyBuilderDraft,
-): {
-  valid: boolean;
-  issues: HoopLegacyValidationIssueView[];
-} {
+) {
   const issues: HoopLegacyValidationIssueView[] = [];
   if (draft.firstName.trim().length === 0) {
     issues.push({
@@ -1060,6 +1068,9 @@ function validationOf(
   return { valid: issues.every((issue) => !issue.blocking), issues };
 }
 
+/** The authoritative stage validation exactly as validationOf builds it. */
+export type HoopLegacyBuilderValidationView = ReturnType<typeof validationOf>;
+
 export interface HoopLegacyBuilderPresentationInput {
   readonly stage: HoopLegacyBuilderStageId;
   readonly draft: HoopLegacyBuilderDraft;
@@ -1082,33 +1093,10 @@ export interface HoopLegacyBuilderPresentationInput {
   readonly ratingNotice?: HoopLegacyRatingNotice | null;
   /** Feedback for a path/body change that moved ratings or returned a breaker. */
   readonly notice?: string | null;
-  readonly handlers: Pick<
-    HoopLegacyBuilderViewProps,
-    | 'onStageChange'
-    | 'onIdentityChange'
-    | 'onPositionChange'
-    | 'onSecondaryPositionChange'
-    | 'onMeasurementChange'
-    | 'onRatingChange'
-    | 'onPlaystyleChange'
-    | 'onPortraitSelect'
-    | 'onBackgroundChange'
-    | 'onStandoutToolChange'
-    | 'onCapBreakerChange'
-    | 'onStoryCapBreakerChange'
-    | 'onWorkoutFocusChange'
-    | 'onInterviewRoleChange'
-    | 'onAgentPriorityChange'
-    | 'onShowcaseChange'
-    | 'onShowcaseSkip'
-    | 'onResetStage'
-    | 'onResetBuild'
-    | 'onComplete'
-    | 'onRetry'
-  >;
+  readonly handlers: HoopLegacyBuilderHandlers;
 }
 
-function careerEntryViewOf(setup: HoopLegacyCareerSetupSelection): HoopLegacyCareerEntryView {
+function careerEntryViewOf(setup: HoopLegacyCareerSetupSelection) {
   if (setup.mode === 'origin-stories') {
     const story = getHoopLegacyOriginStory(setup.storyId);
     const selected = new Set(setup.objectiveIds ?? []);
@@ -1148,6 +1136,10 @@ function careerEntryViewOf(setup: HoopLegacyCareerSetupSelection): HoopLegacyCar
     story: null,
   };
 }
+
+/** The chosen career-entry context exactly as careerEntryViewOf builds it. */
+export type HoopLegacyCareerEntryView = ReturnType<typeof careerEntryViewOf>;
+export type HoopLegacyCareerEntryStoryView = NonNullable<HoopLegacyCareerEntryView['story']>;
 
 function ratingLabel(key: HoopLegacyRatingKey): string {
   return RATING_LABELS[key];
@@ -1429,7 +1421,7 @@ function unavailableAssessmentView(
 export function hoopLegacyBuilderPlaystyleViewOf(input: {
   readonly draft: HoopLegacyBuilderDraft;
   readonly preview: HoopLegacyBuildPreview | HoopLegacyUnrestrictedBuildPreview;
-}): HoopLegacyBuilderViewProps['playstyle'] {
+}) {
   const { draft, preview } = input;
   if (draft.rise === null) return null;
   const derived = deriveHoopLegacyTendencies(preview.effectiveRatings, preview.positions);
@@ -1456,9 +1448,12 @@ export function hoopLegacyBuilderPlaystyleViewOf(input: {
   };
 }
 
-export function hoopLegacyBuilderViewOf(
-  input: HoopLegacyBuilderPresentationInput,
-): HoopLegacyBuilderViewProps {
+/** The Rise style dials exactly as hoopLegacyBuilderPlaystyleViewOf builds them. */
+export type HoopLegacyBuilderPlaystyleView = NonNullable<
+  ReturnType<typeof hoopLegacyBuilderPlaystyleViewOf>
+>;
+
+export function hoopLegacyBuilderViewOf(input: HoopLegacyBuilderPresentationInput) {
   const { draft, seed, generatedClass } = input;
   const build = hoopLegacyBuilderInput(draft);
   const careerPreview = previewHoopLegacyCareerBuild({ build, setup: input.setup });
@@ -1670,7 +1665,7 @@ export function hoopLegacyBuilderViewOf(
           }),
       measurements: [
         {
-          id: 'heightInches',
+          id: 'heightInches' as const,
           label: 'Height',
           valueLabel: hoopLegacyHeightLabel(draft.heightInches),
           input: {
@@ -1682,7 +1677,7 @@ export function hoopLegacyBuilderViewOf(
           },
         },
         {
-          id: 'weightLbs',
+          id: 'weightLbs' as const,
           label: 'Weight',
           valueLabel: `${String(draft.weightLbs)} lbs`,
           input: {
@@ -1769,3 +1764,148 @@ export function hoopLegacyBuilderViewOf(
     ...input.handlers,
   };
 }
+
+/**
+ * The builder presentation contract: exactly what hoopLegacyBuilderViewOf
+ * returns, so the view props cannot drift from the presenter that builds them.
+ * The overlay restores the fields inference cannot see: the body/budget/
+ * rating-group contracts carry optionals the builder always sets (and the
+ * group cap it never sets), and entry/notice stay optional view inputs.
+ */
+type HoopLegacyBuilderViewPropsBase = ReturnType<typeof hoopLegacyBuilderViewOf>;
+
+/**
+ * The shapes hoopLegacyBuilderViewOf builds inline, derived from its return
+ * type above so they cannot drift from the builder. Each overlay only
+ * restores the optionality or widening the explicit contract had and that
+ * inference from the always-populated builder output would lose.
+ */
+export type HoopLegacyBuilderIdentityView = Omit<
+  HoopLegacyBuilderViewPropsBase['identity'],
+  'positionLabel' | 'overall' | 'archetypeLabel' | 'badgeLabel'
+> & {
+  readonly positionLabel: string | null;
+  readonly overall: number | null;
+  readonly archetypeLabel: string | null;
+  readonly badgeLabel?: string | null;
+};
+
+export type HoopLegacyPositionOptionView = Omit<
+  HoopLegacyBuilderViewPropsBase['body']['positions'][number],
+  'id' | 'note'
+> & {
+  readonly id: string;
+  readonly note?: string | null;
+};
+
+export type HoopLegacyMeasurementInputView = NonNullable<
+  HoopLegacyBuilderViewPropsBase['body']['measurements'][number]['input']
+>;
+
+export type HoopLegacyMeasurementView = Omit<
+  HoopLegacyBuilderViewPropsBase['body']['measurements'][number],
+  'id' | 'input'
+> & {
+  readonly id: HoopLegacyMeasurementId;
+  readonly input?: HoopLegacyMeasurementInputView | null;
+};
+
+export type HoopLegacyBodyView = Omit<
+  HoopLegacyBuilderViewPropsBase['body'],
+  | 'selectedPositionId'
+  | 'positions'
+  | 'secondaryPositions'
+  | 'measurements'
+  | 'bodyTypeLabel'
+  | 'tradeoffNote'
+> & {
+  readonly selectedPositionId: string | null;
+  readonly positions: readonly HoopLegacyPositionOptionView[];
+  /**
+   * Optional secondary position for a standard Rise build. Absent outside
+   * The Rise, so The Lab and authored Origin Stories keep their shipped
+   * single-position inputs. Null means the prospect plays only the primary.
+   */
+  readonly selectedSecondaryPositionId?: string | null;
+  /** Secondary choices, never including the primary position. */
+  readonly secondaryPositions?: readonly HoopLegacyPositionOptionView[];
+  readonly measurements: readonly HoopLegacyMeasurementView[];
+  readonly bodyTypeLabel?: string | null;
+  /** Plain-language size consequence shown beside the body controls. */
+  readonly tradeoffNote?: string | null;
+};
+
+export type HoopLegacyBudgetView = Omit<
+  HoopLegacyBuilderViewPropsBase['budget'],
+  'unlimited' | 'capRange'
+> & {
+  readonly capRange: { readonly min: number; readonly max: number };
+  /** True when the build has no budget limit, so cost stops constraining. */
+  readonly unlimited?: boolean;
+};
+
+export type HoopLegacyRatingView = Omit<
+  HoopLegacyBuilderViewPropsBase['ratingGroups'][number]['ratings'][number],
+  'effectiveValue' | 'delta' | 'cap' | 'unlimited' | 'notice'
+> & {
+  /** Rating the simulation and scouting use after body trade-offs. */
+  readonly effectiveValue?: number | null;
+  /** Effective minus purchased; omit when body choices do not change it. */
+  readonly delta?: number | null;
+  /** Development cap this attribute grows toward, after any cap breakers. */
+  readonly cap?: number | null;
+  /** True when the build has no budget limit, so cost stops constraining. */
+  readonly unlimited?: boolean;
+  /** Feedback for an entry that the cap or budget clamped. */
+  readonly notice?: string | null;
+};
+
+export type HoopLegacyRatingGroupView = Omit<
+  HoopLegacyBuilderViewPropsBase['ratingGroups'][number],
+  'ratings' | 'readiness'
+> & {
+  /** Optional group spend ceiling; omit when the rules have no group cap. */
+  readonly cap?: number | null;
+  /** How far the group's current ratings sit toward their caps, 0–100. */
+  readonly readiness?: number | null;
+  readonly ratings: readonly HoopLegacyRatingView[];
+};
+
+export type HoopLegacyTradeoffView = NonNullable<HoopLegacyBuilderViewPropsBase['tradeoff']>;
+
+export type HoopLegacyBuilderViewProps = Omit<
+  HoopLegacyBuilderViewPropsBase,
+  | 'body'
+  | 'budget'
+  | 'identity'
+  | 'ratingGroups'
+  | 'tradeoff'
+  | 'entry'
+  | 'notice'
+  | 'path'
+  | 'story'
+  | 'assessment'
+  | 'playstyle'
+  | 'busyLabel'
+  | 'finalActionLabel'
+> & {
+  readonly identity: HoopLegacyBuilderIdentityView;
+  readonly body: HoopLegacyBodyView;
+  readonly budget: HoopLegacyBudgetView;
+  readonly ratingGroups: readonly HoopLegacyRatingGroupView[];
+  readonly tradeoff?: HoopLegacyTradeoffView | null;
+  /** Career path context shown above the editor. */
+  readonly entry?: HoopLegacyCareerEntryView | null;
+  /** Feedback for a path or body change that moved ratings or returned a breaker. */
+  readonly notice?: string | null;
+  /** Starting career path chooser; null for The Lab and Origin Stories. */
+  readonly path?: HoopLegacyBuilderViewPropsBase['path'];
+  /** Standard Origin Story starting breakers; null for Rise, The Lab, and custom stories. */
+  readonly story?: HoopLegacyBuilderViewPropsBase['story'];
+  /** Optional pre-draft combine/workout/interview view for the final stage. */
+  readonly assessment?: HoopLegacyBuilderViewPropsBase['assessment'];
+  /** Rise-only independent style dials; null for The Lab and Origin Stories. */
+  readonly playstyle?: HoopLegacyBuilderViewPropsBase['playstyle'];
+  readonly busyLabel?: HoopLegacyBuilderViewPropsBase['busyLabel'];
+  readonly finalActionLabel?: HoopLegacyBuilderViewPropsBase['finalActionLabel'];
+};

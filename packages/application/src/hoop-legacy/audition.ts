@@ -1,5 +1,4 @@
 import {
-  canonicalJson,
   hoopLegacyRotationAuditionCommandSchema,
   hoopLegacyRotationAuditionReceiptSchema,
   idSchema,
@@ -33,7 +32,13 @@ import {
   type HoopLegacyAuditionEvidenceInput,
   type HoopLegacyAuditionLine,
 } from '@hoop-rush/engine';
-import { isStaleSaveError } from './stale-save.ts';
+import {
+  hoopLegacyReloadUniverseOrThrow,
+  hoopLegacySaveConflict as auditionConflict,
+  hoopLegacyStaleOutcome,
+  hoopLegacyStaleOutcomeForSaveError,
+  hoopLegacyStoredCareerCommandReceipt,
+} from './command-execution.ts';
 import { hoopLegacyLiveRosterPlayers } from './game.ts';
 import { hoopLegacyRegularHealthAtCursor } from './season.ts';
 import type {
@@ -97,10 +102,6 @@ export type HoopLegacyRotationAuditionOutcome =
       readonly expectedRevision: number;
       readonly actualRevision: number;
     };
-
-function auditionConflict(message: string): Error {
-  return Object.assign(new Error(message), { name: 'SaveConflictError' });
-}
 
 function activeCareer(universe: HoopLegacyUniverse): HoopLegacyCareer {
   const career = universe.career ?? null;
@@ -475,32 +476,10 @@ async function snapshotAfter(
   universeId: string,
   dependencies: HoopLegacySeasonDependencies,
 ): Promise<HoopLegacyRookieOpportunitySnapshot> {
-  const universe = await dependencies.repository.open(universeId);
-  if (universe === null) {
-    throw new Error(`hoop legacy: universe ${universeId} disappeared after its commit`);
-  }
-  return readSnapshot(universe, dependencies);
-}
-
-async function replayRotationAudition(
-  command: HoopLegacyRotationAuditionCommand,
-  dependencies: HoopLegacySeasonDependencies,
-): Promise<HoopLegacyRotationAuditionOutcome | null> {
-  const stored = await dependencies.repository.getCareerCommand(command.commandId);
-  if (stored === null) return null;
-  if (
-    stored.kind !== 'rotation-audition' ||
-    canonicalJson(stored.command) !== canonicalJson(command)
-  ) {
-    throw auditionConflict(
-      `hoop legacy: command ${command.commandId} was reused with a different audition request`,
-    );
-  }
-  return {
-    kind: 'replayed',
-    receipt: stored.receipt as HoopLegacyRotationAuditionReceipt,
-    ...(await snapshotAfter(command.universeId, dependencies)),
-  };
+  return readSnapshot(
+    await hoopLegacyReloadUniverseOrThrow(dependencies.repository, universeId),
+    dependencies,
+  );
 }
 
 async function commitAudition(input: {
@@ -547,13 +526,12 @@ async function commitAudition(input: {
       ...(await snapshotAfter(input.command.universeId, input.dependencies)),
     };
   } catch (error) {
-    if (!isStaleSaveError(error)) throw error;
-    const latest = await input.dependencies.repository.open(input.command.universeId);
-    return {
-      kind: 'stale',
+    return hoopLegacyStaleOutcomeForSaveError({
+      error,
       expectedRevision: input.command.expectedRevision,
-      actualRevision: latest?.revision ?? input.universe.revision,
-    };
+      fallbackActualRevision: input.universe.revision,
+      loadLatestUniverse: () => input.dependencies.repository.open(input.command.universeId),
+    });
   }
 }
 
@@ -579,14 +557,22 @@ export async function startHoopLegacyRotationAudition(
     decision: null,
     committedAtIso: input.committedAtIso,
   });
-  const replayed = await replayRotationAudition(command, dependencies);
-  if (replayed !== null) return replayed;
-  if (universe.revision !== command.expectedRevision) {
+  const replayedReceipt =
+    await hoopLegacyStoredCareerCommandReceipt<HoopLegacyRotationAuditionReceipt>({
+      repository: dependencies.repository,
+      command,
+      expectedKind: 'rotation-audition',
+      conflictMessage: `hoop legacy: command ${command.commandId} was reused with a different audition request`,
+    });
+  if (replayedReceipt !== null) {
     return {
-      kind: 'stale',
-      expectedRevision: command.expectedRevision,
-      actualRevision: universe.revision,
+      kind: 'replayed',
+      receipt: replayedReceipt,
+      ...(await snapshotAfter(command.universeId, dependencies)),
     };
+  }
+  if (universe.revision !== command.expectedRevision) {
+    return hoopLegacyStaleOutcome(command.expectedRevision, universe.revision);
   }
   const career = activeCareer(universe);
   const checkpoint = await dependencies.repository.openSeason(universe.universeId);
@@ -699,14 +685,22 @@ export async function reviewHoopLegacyRotationAudition(
     decision: input.decision,
     committedAtIso: input.committedAtIso,
   });
-  const replayed = await replayRotationAudition(command, dependencies);
-  if (replayed !== null) return replayed;
-  if (universe.revision !== command.expectedRevision) {
+  const replayedReceipt =
+    await hoopLegacyStoredCareerCommandReceipt<HoopLegacyRotationAuditionReceipt>({
+      repository: dependencies.repository,
+      command,
+      expectedKind: 'rotation-audition',
+      conflictMessage: `hoop legacy: command ${command.commandId} was reused with a different audition request`,
+    });
+  if (replayedReceipt !== null) {
     return {
-      kind: 'stale',
-      expectedRevision: command.expectedRevision,
-      actualRevision: universe.revision,
+      kind: 'replayed',
+      receipt: replayedReceipt,
+      ...(await snapshotAfter(command.universeId, dependencies)),
     };
+  }
+  if (universe.revision !== command.expectedRevision) {
+    return hoopLegacyStaleOutcome(command.expectedRevision, universe.revision);
   }
   const career = activeCareer(universe);
   const audition = career.rotationAudition ?? null;

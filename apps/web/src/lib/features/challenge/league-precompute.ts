@@ -2,10 +2,12 @@ import type { EraSimulationProfile, LeagueRecord, Seed } from '@hoop-rush/data-c
 import {
   leagueWorkerMessageSchema,
   leagueWorkerRequestSchema,
+  type LeagueWorkerMessage,
   type OpponentBracketCore,
 } from '@hoop-rush/data-contracts';
 import { newRequestId } from '#lib/ids.js';
 import { loadRunPreamble } from '#lib/run-preamble.js';
+import { StreamingWorkerRunner } from '#lib/workers/streaming-worker.js';
 
 export interface LeaguePrecomputeDeps {
   createWorker: () => Worker;
@@ -17,6 +19,9 @@ export interface LeaguePrecomputeDeps {
 
 const MAX_CACHED_RECORDS = 4;
 
+/** Internal rejection reason for a compute replaced by a newer seed. */
+const SUPERSEDED_MESSAGE = 'the league precompute was superseded';
+
 const defaultDeps: LeaguePrecomputeDeps = {
   createWorker: () =>
     new Worker(new URL('../../../workers/league-worker.ts', import.meta.url), { type: 'module' }),
@@ -24,18 +29,28 @@ const defaultDeps: LeaguePrecomputeDeps = {
 };
 
 interface PendingCompute {
-  seed: string;
+  seed: Seed;
   requestId: string;
   promise: Promise<LeagueRecord | null>;
   settle: (record: LeagueRecord | null) => void;
 }
 
 export class LeaguePrecompute {
-  private worker: Worker | null = null;
+  private readonly transport: StreamingWorkerRunner<LeagueWorkerMessage>;
   private pending: PendingCompute | null = null;
   private readonly cache = new Map<string, LeagueRecord>();
 
-  constructor(private readonly deps: LeaguePrecomputeDeps = defaultDeps) {}
+  constructor(private readonly deps: LeaguePrecomputeDeps = defaultDeps) {
+    this.transport = new StreamingWorkerRunner({
+      createWorker: () => this.deps.createWorker(),
+      responseSchema: leagueWorkerMessageSchema,
+      invalidMessage: 'the league worker returned an invalid message',
+      crashed: 'the league worker crashed',
+      // Each compute historically used a fresh worker that was terminated
+      // when it settled, failed, or was superseded.
+      reuseWorker: false,
+    });
+  }
 
   prime(seed: Seed): void {
     void this.ensure(seed);
@@ -49,32 +64,29 @@ export class LeaguePrecompute {
   }
 
   private start(seed: Seed): Promise<LeagueRecord | null> {
-    this.cancelPending();
+    const superseded = this.pending;
+    this.pending = null;
+    // Terminate any in-flight worker synchronously, as cancelPending did.
+    this.transport.dispose(SUPERSEDED_MESSAGE);
+    superseded?.settle(null);
     const requestId = newRequestId('league');
     let settle: (record: LeagueRecord | null) => void = () => {};
     const promise = new Promise<LeagueRecord | null>((resolve) => {
       settle = resolve;
     });
-    this.pending = { seed, requestId, promise, settle };
-    void this.runCompute(seed, requestId);
+    const pending: PendingCompute = { seed, requestId, promise, settle };
+    this.pending = pending;
+    void this.runCompute(pending);
     return promise;
   }
 
-  private async runCompute(seed: Seed, requestId: string): Promise<void> {
-    let worker: Worker;
+  private async runCompute(pending: PendingCompute): Promise<void> {
+    const { seed, requestId } = pending;
     try {
       const { profile, bracket } = await this.deps.loadPreamble();
-      if (this.pending?.requestId !== requestId) return;
-      worker = this.deps.createWorker();
-      this.worker = worker;
-      worker.onmessage = (event: MessageEvent<unknown>) => {
-        this.handleMessage(event.data, requestId);
-      };
-      worker.onerror = () => {
-        this.fail(requestId);
-      };
-      worker.postMessage(
-        leagueWorkerRequestSchema.parse({
+      if (this.pending !== pending) return;
+      const record = await this.transport.run({
+        request: leagueWorkerRequestSchema.parse({
           schemaVersion: 1,
           type: 'compute',
           requestId,
@@ -82,55 +94,26 @@ export class LeaguePrecompute {
           bracket,
           profile,
         }),
-      );
+        requestId,
+        concurrent: { kind: 'supersede', message: SUPERSEDED_MESSAGE },
+        completeOf: (message) => (message.type === 'result' ? message.record : null),
+        errorOf: (message) => (message.type === 'error' ? new Error(message.message) : null),
+        drainOnError: false,
+        // Progress messages are validated and ignored.
+        handle: () => {},
+      });
+      if (this.pending !== pending) return;
+      this.pending = null;
+      this.cache.set(pending.seed, record);
+      if (this.cache.size > MAX_CACHED_RECORDS) {
+        const oldest = this.cache.keys().next().value;
+        if (oldest !== undefined) this.cache.delete(oldest);
+      }
+      pending.settle(record);
     } catch {
-      this.fail(requestId);
-    }
-  }
-
-  private handleMessage(raw: unknown, requestId: string): void {
-    const parsed = leagueWorkerMessageSchema.safeParse(raw);
-    if (!parsed.success) {
-      this.fail(requestId);
-      return;
-    }
-    const message = parsed.data;
-    if (message.requestId !== requestId || this.pending?.requestId !== requestId) return;
-    if (message.type === 'progress') return;
-    if (message.type === 'error') {
-      this.fail(requestId);
-      return;
-    }
-    const pending = this.pending;
-    this.teardownWorker();
-    this.pending = null;
-    this.cache.set(pending.seed, message.record);
-    if (this.cache.size > MAX_CACHED_RECORDS) {
-      const oldest = this.cache.keys().next().value;
-      if (oldest !== undefined) this.cache.delete(oldest);
-    }
-    pending.settle(message.record);
-  }
-
-  private fail(requestId: string): void {
-    const pending = this.pending;
-    if (!pending || pending.requestId !== requestId) return;
-    this.teardownWorker();
-    this.pending = null;
-    pending.settle(null);
-  }
-
-  private cancelPending(): void {
-    const pending = this.pending;
-    this.teardownWorker();
-    this.pending = null;
-    if (pending) pending.settle(null);
-  }
-
-  private teardownWorker(): void {
-    if (this.worker) {
-      this.worker.terminate();
-      this.worker = null;
+      if (this.pending !== pending) return;
+      this.pending = null;
+      pending.settle(null);
     }
   }
 }

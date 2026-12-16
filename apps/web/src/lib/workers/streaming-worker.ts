@@ -7,6 +7,12 @@ export interface StreamingWorkerSpec<TMessage extends { requestId: string }> {
   };
   invalidMessage: string | null;
   crashed: string;
+  /**
+   * When false, a successfully completed run also terminates its worker, so
+   * the next run creates a fresh one. Defaults to true: the worker is kept
+   * for reuse after completion (and replaced after any failure).
+   */
+  reuseWorker?: boolean;
 }
 
 export interface StreamingWorkerJob<TMessage, TComplete> {
@@ -81,6 +87,7 @@ export class StreamingWorkerRunner<TMessage extends { requestId: string }> {
           return;
         }
         this.detach(active);
+        if (this.spec.reuseWorker === false) this.terminate();
         resolve(output);
       };
       const enqueue = (handler: () => void | Promise<void>): void => {

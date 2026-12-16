@@ -18,6 +18,7 @@ import {
 } from './havoc-presentation';
 import { errorMessageOf } from '#lib/errors.js';
 import { prefersReducedMotion } from '#lib/device-capabilities.js';
+import { GamecastPlaybackLifecycle } from '#lib/gamecast/gamecast-playback-lifecycle.svelte.js';
 
 export type HavocPlaybackSpeed = 1 | 2 | 4 | 8;
 
@@ -64,6 +65,11 @@ export interface HavocGamecastItem {
 
 const BASE_INTERVAL_MS = 260;
 
+/** Tick interval for a speed: one event per tick, floored at 40ms (260/130/65/40). */
+export function havocPlaybackIntervalMs(speed: HavocPlaybackSpeed): number {
+  return Math.max(40, Math.round(BASE_INTERVAL_MS / speed));
+}
+
 function fallbackName(instanceId: string): string {
   return `Instance ${instanceId.slice(-4)}`;
 }
@@ -73,7 +79,6 @@ export class HavocGamecastState {
   readonly result: HavocGameResult | null;
   items = $state.raw<HavocGamecastItem[]>([]);
   cursor = $state(0);
-  playing = $state(false);
   speed = $state<HavocPlaybackSpeed>(1);
   accepted = $state(false);
   accepting = $state(false);
@@ -85,7 +90,7 @@ export class HavocGamecastState {
   private readonly humanSide: 'home' | 'away';
   private readonly homeName: string;
   private readonly awayName: string;
-  private timer: ReturnType<typeof setInterval> | null = null;
+  private readonly playback: GamecastPlaybackLifecycle;
   private destroyed = false;
 
   private isDestroyed(): boolean {
@@ -156,6 +161,40 @@ export class HavocGamecastState {
     );
     this.items = items;
     if (prefersReducedMotion()) this.speed = 4;
+    // The shared lifecycle owns cadence and play/pause state; Havoc keeps its
+    // own cursor, speed scale (1|2|4|8, one event per tick), and fold below.
+    this.playback = new GamecastPlaybackLifecycle(
+      () => ({
+        total: this.items.length,
+        maxCursor: this.items.length,
+        cursor: this.cursor,
+        seek: (next) => {
+          this.cursor = next;
+        },
+      }),
+      () => true,
+      {
+        tickMs: () => havocPlaybackIntervalMs(this.speed),
+        stepSize: 1,
+        initialPaused: true,
+        onAdvance: () => {
+          this.updateAnnouncement();
+          if (this.finished) this.pause();
+        },
+      },
+    );
+  }
+
+  get playing(): boolean {
+    return !this.playback.paused;
+  }
+
+  set playing(value: boolean) {
+    if (value) {
+      this.playback.resume();
+    } else {
+      this.playback.pause();
+    }
   }
 
   get humanName(): string {
@@ -167,7 +206,7 @@ export class HavocGamecastState {
   }
 
   get finished(): boolean {
-    return this.cursor >= this.items.length;
+    return this.playback.finished;
   }
 
   get humanScore(): number {
@@ -299,43 +338,27 @@ export class HavocGamecastState {
 
   play(): void {
     if (this.playing || this.finished) return;
-    this.playing = true;
-    this.schedule();
+    this.playback.resume();
+    this.playback.start();
   }
 
   pause(): void {
-    this.playing = false;
-    this.clearTimer();
+    this.playback.pause();
+    this.playback.stop();
   }
 
   setSpeed(speed: HavocPlaybackSpeed): void {
     this.speed = speed;
     if (this.playing) {
-      this.clearTimer();
-      this.schedule();
+      this.playback.restart();
     }
   }
 
   advance(count = 1): void {
     if (count <= 0) return;
-    this.cursor = Math.min(this.items.length, this.cursor + count);
+    this.playback.seek(this.cursor + count);
     this.updateAnnouncement();
-  }
-
-  private schedule(): void {
-    this.clearTimer();
-    const interval = Math.max(40, Math.round(BASE_INTERVAL_MS / this.speed));
-    this.timer = setInterval(() => {
-      this.advance(1);
-      if (this.finished) this.pause();
-    }, interval);
-  }
-
-  private clearTimer(): void {
-    if (this.timer !== null) {
-      clearInterval(this.timer);
-      this.timer = null;
-    }
+    if (this.playing && this.finished) this.pause();
   }
 
   private updateAnnouncement(): void {

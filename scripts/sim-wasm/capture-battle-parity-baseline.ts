@@ -13,15 +13,30 @@ import {
   outputSummary,
   type SimulatedOutput,
 } from '../../packages/engine/src/modes/havoc/parity/output-snapshot.ts';
-import { createEngineContext } from './legacy-runtime/sim/kernel.ts';
-import {
-  havocBattleGameInputDigest,
-  havocBattleGameResultDigest,
-  havocBattleGameTapeDigest,
-} from './legacy-runtime/modes/havoc/core/battle-digests.ts';
-import { simulateAuditedHavocBattleGame } from './legacy-runtime/modes/havoc/core/battle-game.ts';
-import { simulateAuditedHavocGame } from './legacy-runtime/modes/havoc/solo/simulate.ts';
-import { CapRushApronRuntime } from './legacy-runtime/modes/cap-rush/apron-runtime.ts';
+import { importLegacyRuntime } from './legacy-runtime-materialize.ts';
+
+// The frozen pre-migration runtime is no longer checked in; it is
+// materialized from the pinned commit by legacy-runtime-materialize.ts
+// (see README.md). The pinned tree preserves the original
+// `packages/engine/src` layout, so the live modules below provide the
+// module shapes for the dynamically imported legacy counterparts.
+const { createEngineContext } =
+  await importLegacyRuntime<typeof import('../../packages/engine/src/sim/kernel.ts')>(
+    'sim/kernel.ts',
+  );
+const { havocBattleGameInputDigest, havocBattleGameResultDigest, havocBattleGameTapeDigest } =
+  await importLegacyRuntime<
+    typeof import('../../packages/engine/src/modes/havoc/core/battle-digests.ts')
+  >('modes/havoc/core/battle-digests.ts');
+const { simulateAuditedHavocBattleGame } = await importLegacyRuntime<
+  typeof import('../../packages/engine/src/modes/havoc/core/battle-game.ts')
+>('modes/havoc/core/battle-game.ts');
+const { simulateAuditedHavocGame } = await importLegacyRuntime<
+  typeof import('../../packages/engine/src/modes/havoc/solo/simulate.ts')
+>('modes/havoc/solo/simulate.ts');
+const { CapRushApronRuntime } = await importLegacyRuntime<
+  typeof import('../../packages/engine/src/modes/cap-rush/apron-runtime.ts')
+>('modes/cap-rush/apron-runtime.ts');
 
 const SEARCH_LIMITS: Record<string, number> = {
   overtime: 384,

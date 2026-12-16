@@ -16,7 +16,13 @@ import {
   hoopLegacyPlayerOverall,
 } from '@hoop-rush/engine';
 import { z } from 'zod';
-import { isStaleSaveError } from './stale-save.ts';
+import {
+  hoopLegacyReloadUniverseOrThrow,
+  hoopLegacySaveConflict as careerConflict,
+  hoopLegacyStaleOutcome,
+  hoopLegacyStaleOutcomeForSaveError,
+  hoopLegacyStoredCareerCommandReceipt,
+} from './command-execution.ts';
 import type { HoopLegacyCareerDependencies } from './ports.ts';
 
 const openFreeAgencySchema = z.object({ universeId: idSchema }).strict();
@@ -50,10 +56,6 @@ export type SignHoopLegacyFreeAgentOutcome =
       readonly expectedRevision: number;
       readonly actualRevision: number;
     };
-
-function careerConflict(message: string): Error {
-  return Object.assign(new Error(message), { name: 'SaveConflictError' });
-}
 
 function freeAgentStateOf(
   universe: HoopLegacyUniverse,
@@ -128,11 +130,7 @@ async function reloadSnapshot(
   universeId: string,
   dependencies: HoopLegacyCareerDependencies,
 ): Promise<HoopLegacyFreeAgencySnapshot> {
-  const universe = await dependencies.repository.open(universeId);
-  if (universe === null) {
-    throw new Error(`hoop legacy: universe ${universeId} disappeared after its commit`);
-  }
-  return snapshotOf(universe);
+  return snapshotOf(await hoopLegacyReloadUniverseOrThrow(dependencies.repository, universeId));
 }
 
 /** Reopens the unsigned athlete and the deterministic offers already on the save. */
@@ -156,19 +154,17 @@ export async function signHoopLegacyFreeAgent(
   dependencies: HoopLegacyCareerDependencies,
 ): Promise<SignHoopLegacyFreeAgentOutcome> {
   const command = hoopLegacyFreeAgentSigningCommandSchema.parse(input);
-  const stored = await dependencies.repository.getCareerCommand(command.commandId);
-  if (stored !== null) {
-    if (
-      stored.kind !== 'free-agent-signing' ||
-      canonicalJson(stored.command) !== canonicalJson(command)
-    ) {
-      throw careerConflict(
-        `hoop legacy: command ${command.commandId} was reused with a different signing request`,
-      );
-    }
+  const replayedReceipt =
+    await hoopLegacyStoredCareerCommandReceipt<HoopLegacyFreeAgentSigningReceipt>({
+      repository: dependencies.repository,
+      command,
+      expectedKind: 'free-agent-signing',
+      conflictMessage: `hoop legacy: command ${command.commandId} was reused with a different signing request`,
+    });
+  if (replayedReceipt !== null) {
     return {
       kind: 'replayed',
-      receipt: stored.receipt as HoopLegacyFreeAgentSigningReceipt,
+      receipt: replayedReceipt,
       ...(await reloadSnapshot(command.universeId, dependencies)),
     };
   }
@@ -178,11 +174,7 @@ export async function signHoopLegacyFreeAgent(
     throw new Error(`hoop legacy: universe ${command.universeId} was not found`);
   }
   if (universe.revision !== command.expectedRevision) {
-    return {
-      kind: 'stale',
-      expectedRevision: command.expectedRevision,
-      actualRevision: universe.revision,
-    };
+    return hoopLegacyStaleOutcome(command.expectedRevision, universe.revision);
   }
   const career = universe.career ?? null;
   if (career === null || career.status !== 'free-agent') {
@@ -279,12 +271,11 @@ export async function signHoopLegacyFreeAgent(
       ...(await reloadSnapshot(command.universeId, dependencies)),
     };
   } catch (error) {
-    if (!isStaleSaveError(error)) throw error;
-    const latest = await dependencies.repository.open(command.universeId);
-    return {
-      kind: 'stale',
+    return hoopLegacyStaleOutcomeForSaveError({
+      error,
       expectedRevision: command.expectedRevision,
-      actualRevision: latest?.revision ?? universe.revision,
-    };
+      fallbackActualRevision: universe.revision,
+      loadLatestUniverse: () => dependencies.repository.open(command.universeId),
+    });
   }
 }

@@ -9,13 +9,17 @@ export const FULL_COURT_MAX_NAMED_UNITS = 6;
 export const FULL_COURT_UNIT_MINUTE_BUDGET = 12;
 export const FULL_COURT_MAX_UNIT_NAME_LENGTH = 32;
 
-const FULL_COURT_MINUTE_TOTAL = 240;
-const FULL_COURT_MIN_ROTATION_PLAYERS = 5;
-const FULL_COURT_MAX_ROTATION_PLAYERS = 12;
-const FULL_COURT_MAX_PLAYER_MINUTES = 48;
-const FULL_COURT_REGULATION_SECONDS = 48 * 60;
-const FULL_COURT_MAX_RULE_SCORE_MARGIN = 40;
-const FULL_COURT_MAX_RULE_ID_LENGTH = 32;
+/** Regulation team minutes: five players on the court for a 48-minute game. */
+export const FULL_COURT_MINUTE_TOTAL = 240;
+export const FULL_COURT_MIN_ROTATION_PLAYERS = 5;
+export const FULL_COURT_MAX_ROTATION_PLAYERS = 12;
+export const FULL_COURT_MAX_PLAYER_MINUTES = 48;
+export const FULL_COURT_REGULATION_SECONDS = FULL_COURT_MAX_PLAYER_MINUTES * 60;
+export const FULL_COURT_REGULATION_TEAM_SECONDS = FULL_COURT_MINUTE_TOTAL * 60;
+export const FULL_COURT_MAX_RULE_SCORE_MARGIN = 40;
+export const FULL_COURT_MAX_RULE_ID_LENGTH = 32;
+/** Highest foul-trouble threshold a rule may name; disqualification is six. */
+export const FULL_COURT_MAX_RULE_FOUL_LIMIT = 5;
 
 const playerRefSchema = z.string().min(1).max(64);
 
@@ -225,7 +229,7 @@ export const fullCourtNamedUnitsSchema = z
     if (total > FULL_COURT_UNIT_MINUTE_BUDGET) {
       context.addIssue({
         code: 'custom',
-        message: 'Named units share 12 planned minutes in the second quarter.',
+        message: `Named units share ${String(FULL_COURT_UNIT_MINUTE_BUDGET)} planned minutes in the second quarter.`,
       });
     }
     const names = new Set<string>();
@@ -340,7 +344,7 @@ const fullCourtFoulTroubleRuleSchema = z.object({
   kind: z.literal('foul-trouble'),
   playerId: playerRefSchema,
   /** Personal fouls at which the player is replaced; disqualification is six. */
-  foulLimit: z.number().int().min(1).max(5),
+  foulLimit: z.number().int().min(1).max(FULL_COURT_MAX_RULE_FOUL_LIMIT),
   /** Bench player to use; omit to use the staff's best available reserve. */
   replacementPlayerId: playerRefSchema.optional(),
 });
@@ -407,7 +411,7 @@ export const fullCourtOffensiveHierarchySchema = z
     unitRoles: z
       .array(
         z.object({
-          playerIds: z.array(playerRefSchema).length(5),
+          playerIds: z.array(playerRefSchema).length(FULL_COURT_MIN_ROTATION_PLAYERS),
           primaryPlayerId: playerRefSchema.optional(),
           floorGeneralPlayerId: playerRefSchema.optional(),
         }),
@@ -440,7 +444,7 @@ export const fullCourtOffensiveHierarchySchema = z
       const key = JSON.stringify([...unit.playerIds].sort());
       if (
         units.has(key) ||
-        new Set(unit.playerIds).size !== 5 ||
+        new Set(unit.playerIds).size !== FULL_COURT_MIN_ROTATION_PLAYERS ||
         [unit.primaryPlayerId, unit.floorGeneralPlayerId].some(
           (id) => id !== undefined && !unit.playerIds.includes(id),
         )

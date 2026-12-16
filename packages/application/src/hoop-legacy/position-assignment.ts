@@ -1,5 +1,4 @@
 import {
-  canonicalJson,
   hoopLegacyPositionAssignmentCommandSchema,
   hoopLegacyPositionAssignmentOfferSchema,
   hoopLegacyPositionAssignmentReceiptSchema,
@@ -8,7 +7,6 @@ import {
   seasonDigestHex,
   type HoopLegacyCareer,
   type HoopLegacyPositionAssignment,
-  type HoopLegacyPositionAssignmentCommand,
   type HoopLegacyPositionAssignmentOffer,
   type HoopLegacyPositionAssignmentReceipt,
   type HoopLegacyPositionResponse,
@@ -22,7 +20,13 @@ import {
   hoopLegacyRegularSeasonDayOffset,
   type HoopLegacyPositionAssignmentPlan,
 } from '@hoop-rush/engine';
-import { isStaleSaveError } from './stale-save.ts';
+import {
+  hoopLegacyReloadUniverseOrThrow,
+  hoopLegacySaveConflict as positionConflict,
+  hoopLegacyStaleOutcome,
+  hoopLegacyStaleOutcomeForSaveError,
+  hoopLegacyStoredCareerCommandReceipt,
+} from './command-execution.ts';
 import { hoopLegacyLiveRosterPlayers } from './game.ts';
 import { hoopLegacyRegularHealthAtCursor } from './season.ts';
 import type { HoopLegacySeasonDependencies } from './ports.ts';
@@ -65,10 +69,6 @@ export type HoopLegacyPositionAssignmentOutcome =
       readonly expectedRevision: number;
       readonly actualRevision: number;
     };
-
-function positionConflict(message: string): Error {
-  return Object.assign(new Error(message), { name: 'SaveConflictError' });
-}
 
 function activeCareer(universe: HoopLegacyUniverse): HoopLegacyCareer {
   const career = universe.career ?? null;
@@ -274,11 +274,10 @@ async function snapshotAfter(
   universeId: string,
   dependencies: HoopLegacySeasonDependencies,
 ): Promise<HoopLegacyPositionAssignmentSnapshot> {
-  const universe = await dependencies.repository.open(universeId);
-  if (universe === null) {
-    throw new Error(`hoop legacy: universe ${universeId} disappeared after its commit`);
-  }
-  return readPositionAssignment(universe, dependencies);
+  return readPositionAssignment(
+    await hoopLegacyReloadUniverseOrThrow(dependencies.repository, universeId),
+    dependencies,
+  );
 }
 
 async function readPositionAssignment(
@@ -333,27 +332,6 @@ function throughScheduleOrderFor(input: {
   return last?.order ?? input.startedAt;
 }
 
-async function replayResponse(
-  command: HoopLegacyPositionAssignmentCommand,
-  dependencies: HoopLegacySeasonDependencies,
-): Promise<HoopLegacyPositionAssignmentOutcome | null> {
-  const stored = await dependencies.repository.getCareerCommand(command.commandId);
-  if (stored === null) return null;
-  if (
-    stored.kind !== 'position-assignment' ||
-    canonicalJson(stored.command) !== canonicalJson(command)
-  ) {
-    throw positionConflict(
-      `hoop legacy: command ${command.commandId} was reused with a different position response`,
-    );
-  }
-  return {
-    kind: 'replayed',
-    receipt: stored.receipt as HoopLegacyPositionAssignmentReceipt,
-    ...(await snapshotAfter(command.universeId, dependencies)),
-  };
-}
-
 /**
  * Commits one response to the current offer. Accepting starts the athlete in
  * the assigned slot for three controlled games; asking for another role is
@@ -377,14 +355,22 @@ export async function respondHoopLegacyPositionAssignment(
     response: input.response,
     committedAtIso: input.committedAtIso,
   });
-  const replayed = await replayResponse(command, dependencies);
-  if (replayed !== null) return replayed;
-  if (universe.revision !== command.expectedRevision) {
+  const replayedReceipt =
+    await hoopLegacyStoredCareerCommandReceipt<HoopLegacyPositionAssignmentReceipt>({
+      repository: dependencies.repository,
+      command,
+      expectedKind: 'position-assignment',
+      conflictMessage: `hoop legacy: command ${command.commandId} was reused with a different position response`,
+    });
+  if (replayedReceipt !== null) {
     return {
-      kind: 'stale',
-      expectedRevision: command.expectedRevision,
-      actualRevision: universe.revision,
+      kind: 'replayed',
+      receipt: replayedReceipt,
+      ...(await snapshotAfter(command.universeId, dependencies)),
     };
+  }
+  if (universe.revision !== command.expectedRevision) {
+    return hoopLegacyStaleOutcome(command.expectedRevision, universe.revision);
   }
   const career = activeCareer(universe);
   const checkpoint = await dependencies.repository.openSeason(universe.universeId);
@@ -449,13 +435,12 @@ export async function respondHoopLegacyPositionAssignment(
       ...(await snapshotAfter(command.universeId, dependencies)),
     };
   } catch (error) {
-    if (!isStaleSaveError(error)) throw error;
-    const latest = await dependencies.repository.open(command.universeId);
-    return {
-      kind: 'stale',
+    return hoopLegacyStaleOutcomeForSaveError({
+      error,
       expectedRevision: command.expectedRevision,
-      actualRevision: latest?.revision ?? universe.revision,
-    };
+      fallbackActualRevision: universe.revision,
+      loadLatestUniverse: () => dependencies.repository.open(command.universeId),
+    });
   }
 }
 

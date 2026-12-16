@@ -8,9 +8,7 @@
  */
 import type {
   HoopLegacyPlaystyleTendencyKey,
-  HoopRushManifest,
   PeakPlayerSeason,
-  PortraitLibrary,
   SimulationRatings,
 } from '@hoop-rush/data-contracts';
 import type {
@@ -19,9 +17,37 @@ import type {
   HoopLegacyShowcaseChoice,
   HoopLegacyWorkoutFocus,
 } from '@hoop-rush/engine';
-import type { HoopLegacyPlaystyleControlView, HoopLegacyPortraitView } from './hoop-legacy-view.js';
+import type { HoopLegacyPortraitView } from './hoop-legacy-view.js';
+import type {
+  HoopLegacyBuilderValidationView,
+  HoopLegacyPathView,
+} from './hoop-legacy-builder-presenter.js';
 
 export type { HoopLegacyPortraitView };
+/**
+ * The root builder props and the sub-views with a single presenter builder
+ * are exactly that builder's return type; defined there so they cannot
+ * drift. Re-exported here so view consumers keep importing the presentation
+ * contract from this module.
+ */
+export type {
+  HoopLegacyBackgroundOptionView,
+  HoopLegacyBodyView,
+  HoopLegacyBudgetView,
+  HoopLegacyBuilderIdentityView,
+  HoopLegacyBuilderPlaystyleView,
+  HoopLegacyBuilderViewProps,
+  HoopLegacyCareerEntryStoryView,
+  HoopLegacyCareerEntryView,
+  HoopLegacyMeasurementInputView,
+  HoopLegacyMeasurementView,
+  HoopLegacyPathChooserView,
+  HoopLegacyPositionOptionView,
+  HoopLegacyRatingGroupView,
+  HoopLegacyRatingView,
+  HoopLegacyTradeoffView,
+} from './hoop-legacy-builder-presenter.js';
+export type { HoopLegacyBuilderValidationView, HoopLegacyPathView };
 export type {
   HoopLegacyAgentPriority,
   HoopLegacyInterviewRole,
@@ -30,12 +56,6 @@ export type {
 };
 
 export type HoopLegacyBuilderStageId = 'player' | 'body' | 'game' | 'future';
-
-export interface HoopLegacyBuilderStageView {
-  readonly id: HoopLegacyBuilderStageId;
-  readonly label: string;
-  readonly summary: string;
-}
 
 export const HOOP_LEGACY_BUILDER_STAGES = [
   {
@@ -58,22 +78,14 @@ export const HOOP_LEGACY_BUILDER_STAGES = [
     label: 'Your NBA Future',
     summary: 'Projection and draft night',
   },
-] as const satisfies readonly HoopLegacyBuilderStageView[];
+] as const;
+
+/** One builder stage; exactly one entry of the staged list above. */
+export type HoopLegacyBuilderStageView = (typeof HOOP_LEGACY_BUILDER_STAGES)[number];
 
 export type HoopLegacyRatingKey = keyof SimulationRatings;
 export type HoopLegacyMeasurementId = 'heightInches' | 'weightLbs' | 'wingspanInches';
 export type HoopLegacyScoutingStatus = 'live' | 'pending' | 'unavailable';
-
-export interface HoopLegacyBuilderIdentityView {
-  readonly firstName: string;
-  readonly lastName: string;
-  readonly displayName: string;
-  readonly age: number;
-  readonly positionLabel: string | null;
-  readonly overall: number | null;
-  readonly archetypeLabel: string | null;
-  readonly badgeLabel?: string | null;
-}
 
 export interface HoopLegacyIdentityPatch {
   readonly firstName?: string;
@@ -81,63 +93,9 @@ export interface HoopLegacyIdentityPatch {
   readonly age?: number;
 }
 
-export interface HoopLegacyMeasurementInputView {
-  readonly value: number;
-  readonly min: number;
-  readonly max: number;
-  readonly step: number;
-  readonly unit: string;
-}
-
-export interface HoopLegacyMeasurementView {
-  readonly id: HoopLegacyMeasurementId;
-  readonly label: string;
-  readonly valueLabel: string;
-  readonly input?: HoopLegacyMeasurementInputView | null;
-}
-
-export interface HoopLegacyPositionOptionView {
-  readonly id: string;
-  readonly label: string;
-  readonly available: boolean;
-  readonly note?: string | null;
-}
-
-export interface HoopLegacyBodyView {
-  readonly selectedPositionId: string | null;
-  readonly positions: readonly HoopLegacyPositionOptionView[];
-  /**
-   * Optional secondary position for a standard Rise build. Absent outside
-   * The Rise, so The Lab and authored Origin Stories keep their shipped
-   * single-position inputs. Null means the prospect plays only the primary.
-   */
-  readonly selectedSecondaryPositionId?: string | null;
-  /** Secondary choices, never including the primary position. */
-  readonly secondaryPositions?: readonly HoopLegacyPositionOptionView[];
-  readonly measurements: readonly HoopLegacyMeasurementView[];
-  readonly bodyTypeLabel?: string | null;
-  /** Plain-language size consequence shown beside the body controls. */
-  readonly tradeoffNote?: string | null;
-}
-
 export interface HoopLegacyMeasurementEdit {
   readonly id: HoopLegacyMeasurementId;
   readonly value: number;
-}
-
-export interface HoopLegacyBudgetView {
-  /** Null in an unrestricted build such as The Lab. */
-  readonly remaining: number | null;
-  /** Null in an unrestricted build such as The Lab. */
-  readonly total: number | null;
-  readonly spent: number;
-  /** Null when the build has no single cap shared by every attribute. */
-  readonly ratingCap: number | null;
-  /** Lowest and highest attribute cap in this build, inclusive. */
-  readonly capRange: { readonly min: number; readonly max: number };
-  readonly ratingRange: { readonly min: number; readonly max: number };
-  readonly unlimited?: boolean;
-  readonly note: string;
 }
 
 /** One cap-breaker allocation; a null slot is unspent. */
@@ -162,28 +120,6 @@ export interface HoopLegacyCapBreakersView {
 }
 
 /**
- * The V1.5 Rise starting path: who the prospect was before the draft. Every
- * value is engine-supplied; the view never recomputes caps or readiness.
- */
-export interface HoopLegacyPathView {
-  readonly backgroundId: string;
-  /** Path name a player recognises, for example "College". */
-  readonly label: string;
-  /** Scouting confidence this path carries into the draft. */
-  readonly evidenceLabel: string;
-  readonly readinessNote: string;
-  /** Ages this path supports, inclusive. */
-  readonly ageRange: { readonly min: number; readonly max: number };
-  readonly ageNote: string;
-  /** Plain sentence describing how fast this prospect can close the gap. */
-  readonly runwayNote: string;
-  readonly standoutTool: HoopLegacyRatingKey;
-  readonly standoutToolLabel: string;
-  readonly growthFocusLabel: string;
-  readonly breakers: HoopLegacyCapBreakersView;
-}
-
-/**
  * A standard Origin Story's starting breakers. The story supplies the standout
  * skill and the development ceilings; the player only chooses where the three
  * cap points go. Current ratings and the draft entry ceiling never move here.
@@ -198,45 +134,6 @@ export interface HoopLegacyStoryBreakersView {
   readonly breakers: HoopLegacyCapBreakersView;
 }
 
-export interface HoopLegacyRatingView {
-  readonly key: HoopLegacyRatingKey;
-  readonly label: string;
-  readonly value: number;
-  /** Rating the simulation and scouting use after body trade-offs. */
-  readonly effectiveValue?: number | null;
-  /** Effective minus purchased; omit when body choices do not change it. */
-  readonly delta?: number | null;
-  /** Budget cost of the next point; zero when the next point is free. */
-  readonly cost: number;
-  readonly min: number;
-  readonly max: number;
-  /** Development cap this attribute grows toward, after any cap breakers. */
-  readonly cap?: number | null;
-  /** Cap before breakers, when the build distinguishes the two. */
-  readonly baseCap?: number | null;
-  /** Cap points this attribute's breakers supplied. */
-  readonly breakerPoints?: number;
-  /** Highest rating the remaining build budget can reach right now. */
-  readonly maxAffordable: number;
-  /** True when the build has no budget limit, so cost stops constraining. */
-  readonly unlimited?: boolean;
-  /** Feedback for an entry that the cap or budget clamped. */
-  readonly notice?: string | null;
-  readonly canIncrease: boolean;
-  readonly canDecrease: boolean;
-}
-
-export interface HoopLegacyRatingGroupView {
-  readonly id: string;
-  readonly label: string;
-  readonly spent: number;
-  /** Optional group spend ceiling; omit when the rules have no group cap. */
-  readonly cap?: number | null;
-  /** How far the group's current ratings sit toward their caps, 0–100. */
-  readonly readiness?: number | null;
-  readonly ratings: readonly HoopLegacyRatingView[];
-}
-
 export interface HoopLegacyRatingEdit {
   readonly key: HoopLegacyRatingKey;
   /** Relative step from minus and plus controls. */
@@ -248,32 +145,6 @@ export interface HoopLegacyRatingEdit {
 export interface HoopLegacyRatingNotice {
   readonly key: HoopLegacyRatingKey;
   readonly message: string;
-}
-
-export interface HoopLegacyTradeoffView {
-  readonly title: string;
-  readonly message: string;
-}
-
-export interface HoopLegacyBackgroundOptionView {
-  readonly id: string;
-  readonly label: string;
-  /** What this path is known for, in one basketball sentence. */
-  readonly note: string;
-  readonly available: boolean;
-  /** Reason the path cannot be used for the current body or age. */
-  readonly noteLimit?: string | null;
-}
-
-/** The starting-background chooser shown on the first builder stage. */
-export interface HoopLegacyPathChooserView {
-  readonly selectedId: string;
-  /** Label of the selected path, for age messaging. */
-  readonly label: string;
-  readonly options: readonly HoopLegacyBackgroundOptionView[];
-  /** Ages the selected path supports. */
-  readonly ageRange: { readonly min: number; readonly max: number };
-  readonly ageNote: string;
 }
 
 export interface HoopLegacyScoutRangeView {
@@ -433,17 +304,6 @@ export interface HoopLegacyAssessmentView {
   readonly updatedLabel?: string | null;
 }
 
-/**
- * The Rise builder's independent play-style dials. A control with no override
- * shows the derived value its ratings already imply; setting one makes it a
- * custom choice carried into the draft. Style never spends budget and never
- * moves a rating, a cap, or overall.
- */
-export interface HoopLegacyBuilderPlaystyleView {
-  readonly note: string;
-  readonly controls: readonly HoopLegacyPlaystyleControlView[];
-}
-
 export interface HoopLegacyPlaystyleEdit {
   readonly key: HoopLegacyPlaystyleTendencyKey;
   /** Absolute 0–100 value, or null to clear the override back to derived. */
@@ -457,63 +317,17 @@ export interface HoopLegacyValidationIssueView {
   readonly blocking: boolean;
 }
 
-export interface HoopLegacyBuilderValidationView {
-  /** The authoritative stage result from the caller. */
-  readonly valid: boolean;
-  readonly issues: readonly HoopLegacyValidationIssueView[];
-}
-
 export interface HoopLegacyBuilderErrorView {
   readonly message: string;
   readonly recoverable: boolean;
 }
 
-export interface HoopLegacyCareerEntryStoryView {
-  readonly title: string;
-  readonly circumstances: string;
-  readonly objectives: readonly HoopLegacyAssessmentChoiceView<string>[];
-}
-
-/** The chosen Rise, Lab, or Origin Stories entry path, for builder context. */
-export interface HoopLegacyCareerEntryView {
-  readonly modeLabel: string;
-  readonly classificationLabel: string;
-  readonly summary: string;
-  readonly budgetLabel: string;
-  readonly story: HoopLegacyCareerEntryStoryView | null;
-}
-
-export interface HoopLegacyBuilderViewProps {
-  readonly stage: HoopLegacyBuilderStageId;
-  readonly identity: HoopLegacyBuilderIdentityView;
-  readonly portrait: HoopLegacyPortraitView;
-  /** Published library for the portrait picker; null when it could not load. */
-  readonly portraitLibrary: PortraitLibrary | null;
-  readonly body: HoopLegacyBodyView;
-  readonly budget: HoopLegacyBudgetView;
-  readonly ratingGroups: readonly HoopLegacyRatingGroupView[];
-  readonly scouting: HoopLegacyScoutingView;
-  readonly validation: HoopLegacyBuilderValidationView;
-  /** Starting career path chooser; null for The Lab and Origin Stories. */
-  readonly path?: HoopLegacyPathChooserView | null;
-  /** Standard Origin Story starting breakers; null for Rise, The Lab, and custom stories. */
-  readonly story?: HoopLegacyStoryBreakersView | null;
-  /** Optional pre-draft combine/workout/interview view for the final stage. */
-  readonly assessment?: HoopLegacyAssessmentView | null;
-  /** Rise-only independent style dials; null for The Lab and Origin Stories. */
-  readonly playstyle?: HoopLegacyBuilderPlaystyleView | null;
-  /** Career path context shown above the editor. */
-  readonly entry?: HoopLegacyCareerEntryView | null;
-  /** Feedback for a path or body change that moved ratings or returned a breaker. */
-  readonly notice?: string | null;
-  readonly tradeoff?: HoopLegacyTradeoffView | null;
-  readonly busy?: boolean;
-  readonly busyLabel?: string;
-  readonly error?: HoopLegacyBuilderErrorView | null;
-  /** The chosen universe context, for example "1990s · 1990-91". */
-  readonly leagueLabel?: string | null;
-  readonly finalActionLabel?: string;
-  readonly manifest: HoopRushManifest | null;
+/**
+ * The edit intents the builder view emits. Kept as the single declaration of
+ * the handler signatures: the presenter spreads these into its view props, so
+ * deriving the root props from the presenter builder cannot drift.
+ */
+export interface HoopLegacyBuilderHandlers {
   readonly onStageChange: (stage: HoopLegacyBuilderStageId) => void;
   readonly onIdentityChange: (patch: HoopLegacyIdentityPatch) => void;
   readonly onPositionChange: (positionId: string) => void;

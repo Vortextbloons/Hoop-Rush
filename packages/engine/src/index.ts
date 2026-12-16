@@ -382,6 +382,12 @@ export { fullCourtStateDigest } from './modes/full-court/state-digest.ts';
 export {
   assertFullCourtCoachingRoster,
   defaultFullCourtCoachingRotation,
+  fullCourtCoachingRuleIdsUnique,
+  fullCourtFoulTroubleReplacementValid,
+  fullCourtIsRosterFive,
+  fullCourtNamedUnitPlannedMinutes,
+  fullCourtPlayerIdsOnRoster,
+  fullCourtScoringOptionsConflict,
 } from './modes/full-court/coaching.ts';
 export {
   FULL_COURT_MANUAL_MATCHUP_INTERIOR_WEIGHT,

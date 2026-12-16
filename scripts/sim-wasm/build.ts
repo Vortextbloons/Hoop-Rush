@@ -23,7 +23,14 @@ const flags = [
   '-C',
   'strip=symbols',
 ];
-const kernels = [
+interface KernelSpec {
+  readonly name: string;
+  readonly source: string;
+  readonly target: string;
+  /** Extra sources the kernel `include!`s; folded into the source hash. */
+  readonly extraSources?: readonly string[];
+}
+const kernels: KernelSpec[] = [
   {
     name: 'GAME',
     source: '../../packages/engine/src/sim/wasm/game.rs',
@@ -33,6 +40,7 @@ const kernels = [
     name: 'POSSESSION',
     source: '../../packages/engine/src/sim/wasm/possession.rs',
     target: '../../packages/engine/src/sim/wasm/possession-wasm.gen.ts',
+    extraSources: ['../../packages/engine/src/sim/wasm/possession-layout.gen.rs'],
   },
   {
     name: 'CANONICAL',
@@ -43,9 +51,13 @@ const kernels = [
 for (const kernel of kernels) {
   const source = new URL(kernel.source, import.meta.url);
   const target = new URL(kernel.target, import.meta.url);
-  const sourceHash = createHash('sha256')
-    .update(readFileSync(source, 'utf8').replace(/\r\n/g, '\n'))
-    .digest('hex');
+  const hashInput = [
+    source,
+    ...(kernel.extraSources ?? []).map((extra) => new URL(extra, import.meta.url)),
+  ]
+    .map((url) => readFileSync(url, 'utf8').replace(/\r\n/g, '\n'))
+    .join('\n');
+  const sourceHash = createHash('sha256').update(hashInput).digest('hex');
   if (process.argv.includes('--check')) {
     if (
       !new RegExp(`export const ${kernel.name}_WASM_SOURCE_HASH =\\s*'${sourceHash}';`).test(

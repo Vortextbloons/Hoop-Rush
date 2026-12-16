@@ -26,6 +26,85 @@ import {
   encodeTeamPickTables,
 } from './possession-tables.ts';
 import { POSSESSION_WASM_BYTES } from './wasm/possession-wasm.gen.ts';
+import {
+  POSSESSION_DYNAMIC_DOUBLES,
+  POSSESSION_DYNAMIC_EVIDENCE_BASE_OFFSET,
+  POSSESSION_DYNAMIC_FORCED_ACTOR,
+  POSSESSION_DYNAMIC_OFFENSE,
+  POSSESSION_DYNAMIC_PASS_INTERCEPTION_CHANCE,
+  POSSESSION_DYNAMIC_PERIOD_FOULS,
+  POSSESSION_DYNAMIC_PERIOD_INDEX,
+  POSSESSION_DYNAMIC_PERSONAL_FOULS_OFFSET,
+  POSSESSION_DYNAMIC_POSSESSION_START_INDEX,
+  POSSESSION_DYNAMIC_RACE_AWAY,
+  POSSESSION_DYNAMIC_RACE_DECIDED,
+  POSSESSION_DYNAMIC_RACE_HOME,
+  POSSESSION_DYNAMIC_RACE_TARGET,
+  POSSESSION_DYNAMIC_RNG_STATE,
+  POSSESSION_DYNAMIC_SECONDS_REMAINING,
+  POSSESSION_DYNAMIC_SHOT_CLOCK,
+  POSSESSION_HOOK_DOUBLES,
+  POSSESSION_HOOK_FOUL_BONUS_ATTEMPTS,
+  POSSESSION_HOOK_FOUL_DOUBLE_OR_NOTHING_FREE_THROWS,
+  POSSESSION_HOOK_FOUL_DOUBLES,
+  POSSESSION_HOOK_FOUL_FREE_THROWS_AWARDED,
+  POSSESSION_HOOK_FOUL_TECHNICAL_FOR_DEFENSE,
+  POSSESSION_HOOK_FOUL_TECHNICAL_FREE_THROWS,
+  POSSESSION_HOOK_SHOT_PLAN_BLOCK_POINT_DELTA,
+  POSSESSION_HOOK_SHOT_PLAN_CONTEST_POINT_DELTA,
+  POSSESSION_HOOK_SHOT_PLAN_CONTEST_SCALE,
+  POSSESSION_HOOK_SHOT_PLAN_DEFENDER_SLOT,
+  POSSESSION_HOOK_SHOT_PLAN_DOUBLES,
+  POSSESSION_HOOK_SHOT_PLAN_MAKE_POINT_DELTA,
+  POSSESSION_HOOK_SHOT_PLAN_PUTBACK,
+  POSSESSION_HOOK_SHOT_PLAN_REACH_BLOCK_POINT_DELTA,
+  POSSESSION_HOOK_SHOT_PLAN_REACH_CONTEST_POINT_DELTA,
+  POSSESSION_HOOK_SHOT_PLAN_RESERVED,
+  POSSESSION_HOOK_SHOT_PLAN_SHOT_KIND,
+  POSSESSION_INPUT_DOUBLES,
+  POSSESSION_OUTPUT_DOUBLES,
+  POSSESSION_OUTPUT_ENDED,
+  POSSESSION_OUTPUT_PERSONAL_FOULS_OFFSET,
+  POSSESSION_OUTPUT_PERIOD_FOULS,
+  POSSESSION_OUTPUT_POSSESSION_START_INDEX,
+  POSSESSION_OUTPUT_RACE_AWAY,
+  POSSESSION_OUTPUT_RACE_DECIDED,
+  POSSESSION_OUTPUT_RACE_HOME,
+  POSSESSION_OUTPUT_RNG_STATE,
+  POSSESSION_OUTPUT_SECONDS_REMAINING,
+  POSSESSION_OUTPUT_SHOT_CLOCK,
+  POSSESSION_STAT_ASSISTED_FIELD_GOALS,
+  POSSESSION_STAT_ASSIST_OPPORTUNITIES,
+  POSSESSION_STAT_ASSISTS,
+  POSSESSION_STAT_BLOCKS,
+  POSSESSION_STAT_CONTESTED_SHOTS,
+  POSSESSION_STAT_DEEP_ATTEMPTS,
+  POSSESSION_STAT_DEEP_MAKES,
+  POSSESSION_STAT_DEFENSIVE_REBOUND_CHANCES,
+  POSSESSION_STAT_DEFENSIVE_REBOUNDS,
+  POSSESSION_STAT_FIELDS,
+  POSSESSION_STAT_FIELD_GOAL_ATTEMPTS,
+  POSSESSION_STAT_FIELD_GOAL_MAKES,
+  POSSESSION_STAT_FOULS,
+  POSSESSION_STAT_FREE_THROW_ATTEMPTS,
+  POSSESSION_STAT_FREE_THROW_MAKES,
+  POSSESSION_STAT_FREE_THROW_TRIPS,
+  POSSESSION_STAT_OFFENSIVE_REBOUND_CHANCES,
+  POSSESSION_STAT_OFFENSIVE_REBOUNDS,
+  POSSESSION_STAT_POSSESSIONS,
+  POSSESSION_STAT_POINTS,
+  POSSESSION_STAT_REBOUND_OPPORTUNITIES,
+  POSSESSION_STAT_SHOT_CLOCK_VIOLATIONS,
+  POSSESSION_STAT_STEALS,
+  POSSESSION_STAT_TEAM_REBOUNDS,
+  POSSESSION_STAT_THREE_ATTEMPTS,
+  POSSESSION_STAT_THREE_MAKES,
+  POSSESSION_STAT_TURNOVERS,
+  POSSESSION_STAT_UNASSISTED_FIELD_GOALS,
+  POSSESSION_STAT_ZONE_ATTEMPTS,
+  POSSESSION_STAT_ZONE_MAKES,
+  POSSESSION_STATIC_DYNAMIC_OFFSET,
+} from './wasm/possession-layout.gen.ts';
 
 interface PossessionWasm {
   memory: WebAssembly.Memory;
@@ -37,11 +116,6 @@ interface PossessionWasm {
 
 const AUTHORITATIVE_CHANNELS = havocAuthoritativeChannelSchema.options;
 const ALL_AUTHORITATIVE: HavocEvidence = { isAuthoritative: () => true };
-const STAT_FIELDS = 40;
-const OUTPUT_DOUBLES = 2048;
-const INPUT_DOUBLES = 131_072;
-const DYNAMIC_DOUBLES = 16 + 2 * 10 + 2 * 10;
-const HOOK_DOUBLES = 64;
 const POSSESSION_START_INDEX = new Map(POSSESSION_STARTS.map((start, index) => [start, index]));
 const NO_STRUCK: readonly [null, null] = [null, null];
 
@@ -756,9 +830,9 @@ function buildStatic(ctx: TripContext): StaticLayout {
       encodeStruckTables(data, table, adjusted, pool, team.players, shooters);
     }
   }
-  buffer[1] = length;
+  buffer[POSSESSION_STATIC_DYNAMIC_OFFSET] = length;
   const dynamicOffset = length;
-  if (dynamicOffset + DYNAMIC_DOUBLES > INPUT_DOUBLES)
+  if (dynamicOffset + POSSESSION_DYNAMIC_DOUBLES > POSSESSION_INPUT_DOUBLES)
     throw new Error('possession: preparation overflow');
   return {
     prep: preps,
@@ -955,23 +1029,26 @@ function wasmRuntime(): PossessionWasm {
             ? -1
             : (prep.slotByPlayerId.get(prep.keyOf(plan.defender)) ??
               teamIndex(ctx, defenseSide, plan.defender));
-        const target = memoryView(out, 28);
-        target[0] = slot;
-        target[1] = plan.coverage.contestScale;
-        target[2] = plan.coverage.contestPointDelta;
-        target[3] = plan.coverage.makePointDelta;
-        target[4] = plan.coverage.blockPointDelta;
-        target[5] = plan.shotKind === 'dunk' ? 2 : plan.shotKind === 'layup' ? 1 : 0;
-        target[6] = plan.putback ? 1 : 0;
-        target[7] = 0;
+        const target = memoryView(out, POSSESSION_HOOK_SHOT_PLAN_DOUBLES);
+        target[POSSESSION_HOOK_SHOT_PLAN_DEFENDER_SLOT] = slot;
+        target[POSSESSION_HOOK_SHOT_PLAN_CONTEST_SCALE] = plan.coverage.contestScale;
+        target[POSSESSION_HOOK_SHOT_PLAN_CONTEST_POINT_DELTA] = plan.coverage.contestPointDelta;
+        target[POSSESSION_HOOK_SHOT_PLAN_MAKE_POINT_DELTA] = plan.coverage.makePointDelta;
+        target[POSSESSION_HOOK_SHOT_PLAN_BLOCK_POINT_DELTA] = plan.coverage.blockPointDelta;
+        target[POSSESSION_HOOK_SHOT_PLAN_SHOT_KIND] =
+          plan.shotKind === 'dunk' ? 2 : plan.shotKind === 'layup' ? 1 : 0;
+        target[POSSESSION_HOOK_SHOT_PLAN_PUTBACK] = plan.putback ? 1 : 0;
+        target[POSSESSION_HOOK_SHOT_PLAN_RESERVED] = 0;
         if (plan.defender === null && ctx.havoc.shotReach !== undefined) {
           const defenders = ctx.teams[defenseSide].players;
           for (let index = 0; index < defenders.length; index += 1) {
             const defender = defenders[index];
             if (defender === undefined) continue;
             const reach = ctx.havoc.shotReach(defender, SHOT_ZONES[zone] ?? 'rim');
-            target[8 + index] = reach.contestPointDelta;
-            target[18 + index] = reach.blockPointDelta;
+            target[POSSESSION_HOOK_SHOT_PLAN_REACH_CONTEST_POINT_DELTA + index] =
+              reach.contestPointDelta;
+            target[POSSESSION_HOOK_SHOT_PLAN_REACH_BLOCK_POINT_DELTA + index] =
+              reach.blockPointDelta;
           }
         }
         return 1;
@@ -1001,12 +1078,13 @@ function wasmRuntime(): PossessionWasm {
           inBonus: inBonus !== 0,
           zone: zone >= 0 ? (SHOT_ZONES[zone] ?? null) : null,
         });
-        const target = memoryView(out, 8);
-        target[0] = awards.freeThrowsAwarded;
-        target[1] = awards.bonusAttempts;
-        target[2] = awards.technicalFreeThrows;
-        target[3] = awards.technicalForDefense ? 1 : 0;
-        target[4] = awards.doubleOrNothingFreeThrows;
+        const target = memoryView(out, POSSESSION_HOOK_FOUL_DOUBLES);
+        target[POSSESSION_HOOK_FOUL_FREE_THROWS_AWARDED] = awards.freeThrowsAwarded;
+        target[POSSESSION_HOOK_FOUL_BONUS_ATTEMPTS] = awards.bonusAttempts;
+        target[POSSESSION_HOOK_FOUL_TECHNICAL_FREE_THROWS] = awards.technicalFreeThrows;
+        target[POSSESSION_HOOK_FOUL_TECHNICAL_FOR_DEFENSE] = awards.technicalForDefense ? 1 : 0;
+        target[POSSESSION_HOOK_FOUL_DOUBLE_OR_NOTHING_FREE_THROWS] =
+          awards.doubleOrNothingFreeThrows;
         return 1;
       },
       hook_field_goal: (
@@ -1034,7 +1112,8 @@ function wasmRuntime(): PossessionWasm {
         });
         const layout = runtime.current;
         if (layout !== null && layout.hasHavoc && ctx.havoc !== undefined) {
-          const evidenceOffset = 16 + layout.count[0] + layout.count[1];
+          const evidenceOffset =
+            POSSESSION_DYNAMIC_EVIDENCE_BASE_OFFSET + layout.count[0] + layout.count[1];
           const index = evidenceOffset + (offenseSide === 0 ? 0 : layout.count[0]) + shooter;
           const target = memoryView(
             wasmRuntime().input_ptr() + (layout.dynamicOffset + index) * 8,
@@ -1164,31 +1243,37 @@ function writeDynamic(runtime: Runtime, offense: SideIndex): void {
   const ctx = runtime.ctx;
   const layout = runtime.current;
   if (layout === null) throw new Error('possession: static preparation missing');
-  const values = dynamicView(wasmRuntime().input_ptr() + layout.dynamicOffset * 8, DYNAMIC_DOUBLES);
+  const values = dynamicView(
+    wasmRuntime().input_ptr() + layout.dynamicOffset * 8,
+    POSSESSION_DYNAMIC_DOUBLES,
+  );
   let clock = -1;
   if (ctx.havoc !== undefined) clock = ctx.havoc.fullShotClock(offense);
   else if (ctx.gameRule === 'twenty-second-clock') clock = 20;
   const race = ctx.race;
   const decided =
     race === undefined ? 0 : race.decided === 'home' ? 1 : race.decided === 'away' ? 2 : 0;
-  values[0] = offense;
-  values[1] = ctx.state.secondsRemaining;
-  values[2] = ctx.state.periodIndex;
-  values[3] = ctx.state.periodFouls[0];
-  values[4] = ctx.state.periodFouls[1];
-  values[5] = POSSESSION_START_INDEX.get(ctx.possessionStart) ?? -1;
-  values[6] = clock;
-  values[7] = decided;
-  values[8] = race?.home ?? 0;
-  values[9] = race?.away ?? 0;
-  values[10] = race?.target ?? 0;
-  values[15] = layout.internalRng ? (ctx.rng.getState?.() ?? 0) >>> 0 : 0;
+  values[POSSESSION_DYNAMIC_OFFENSE] = offense;
+  values[POSSESSION_DYNAMIC_SECONDS_REMAINING] = ctx.state.secondsRemaining;
+  values[POSSESSION_DYNAMIC_PERIOD_INDEX] = ctx.state.periodIndex;
+  values[POSSESSION_DYNAMIC_PERIOD_FOULS] = ctx.state.periodFouls[0];
+  values[POSSESSION_DYNAMIC_PERIOD_FOULS + 1] = ctx.state.periodFouls[1];
+  values[POSSESSION_DYNAMIC_POSSESSION_START_INDEX] =
+    POSSESSION_START_INDEX.get(ctx.possessionStart) ?? -1;
+  values[POSSESSION_DYNAMIC_SHOT_CLOCK] = clock;
+  values[POSSESSION_DYNAMIC_RACE_DECIDED] = decided;
+  values[POSSESSION_DYNAMIC_RACE_HOME] = race?.home ?? 0;
+  values[POSSESSION_DYNAMIC_RACE_AWAY] = race?.away ?? 0;
+  values[POSSESSION_DYNAMIC_RACE_TARGET] = race?.target ?? 0;
+  values[POSSESSION_DYNAMIC_RNG_STATE] = layout.internalRng ? (ctx.rng.getState?.() ?? 0) >>> 0 : 0;
   for (const side of [0, 1] as const) {
     const forced = ctx.apron?.forcedActor(ctx.teams[side]) ?? null;
-    values[11 + side] = forced === null ? -1 : teamIndex(ctx, side, forced);
-    values[13 + side] = ctx.apron?.passInterceptionChance?.(side) ?? 0;
+    values[POSSESSION_DYNAMIC_FORCED_ACTOR + side] =
+      forced === null ? -1 : teamIndex(ctx, side, forced);
+    values[POSSESSION_DYNAMIC_PASS_INTERCEPTION_CHANCE + side] =
+      ctx.apron?.passInterceptionChance?.(side) ?? 0;
   }
-  let cursor = 16;
+  let cursor = POSSESSION_DYNAMIC_PERSONAL_FOULS_OFFSET;
   for (const side of [0, 1] as const) {
     const prep = ctx.preps[side];
     const personalFouls = ctx.personalFouls[side];
@@ -1206,28 +1291,28 @@ function writeDynamic(runtime: Runtime, offense: SideIndex): void {
 }
 
 function applyTeam(team: RecorderSide, data: Float64Array, offset: number): void {
-  const points = data[offset] ?? 0;
+  const points = data[offset + POSSESSION_STAT_POINTS] ?? 0;
   team.points += points;
-  team.fieldGoalMakes += data[offset + 1] ?? 0;
-  team.fieldGoalAttempts += data[offset + 2] ?? 0;
-  team.threeMakes += data[offset + 3] ?? 0;
-  team.threeAttempts += data[offset + 4] ?? 0;
-  team.freeThrowMakes += data[offset + 5] ?? 0;
-  team.freeThrowAttempts += data[offset + 6] ?? 0;
-  team.offensiveRebounds += data[offset + 7] ?? 0;
-  team.defensiveRebounds += data[offset + 8] ?? 0;
-  team.assists += data[offset + 9] ?? 0;
-  team.steals += data[offset + 10] ?? 0;
-  team.blocks += data[offset + 11] ?? 0;
-  team.turnovers += data[offset + 12] ?? 0;
-  team.fouls += data[offset + 13] ?? 0;
-  team.teamRebounds += data[offset + 14] ?? 0;
-  team.possessions += data[offset + 15] ?? 0;
-  team.freeThrowTrips += data[offset + 16] ?? 0;
-  team.reboundOpportunities += data[offset + 17] ?? 0;
-  team.assistedFieldGoals += data[offset + 18] ?? 0;
-  team.unassistedFieldGoals += data[offset + 19] ?? 0;
-  team.shotClockViolations += data[offset + 24] ?? 0;
+  team.fieldGoalMakes += data[offset + POSSESSION_STAT_FIELD_GOAL_MAKES] ?? 0;
+  team.fieldGoalAttempts += data[offset + POSSESSION_STAT_FIELD_GOAL_ATTEMPTS] ?? 0;
+  team.threeMakes += data[offset + POSSESSION_STAT_THREE_MAKES] ?? 0;
+  team.threeAttempts += data[offset + POSSESSION_STAT_THREE_ATTEMPTS] ?? 0;
+  team.freeThrowMakes += data[offset + POSSESSION_STAT_FREE_THROW_MAKES] ?? 0;
+  team.freeThrowAttempts += data[offset + POSSESSION_STAT_FREE_THROW_ATTEMPTS] ?? 0;
+  team.offensiveRebounds += data[offset + POSSESSION_STAT_OFFENSIVE_REBOUNDS] ?? 0;
+  team.defensiveRebounds += data[offset + POSSESSION_STAT_DEFENSIVE_REBOUNDS] ?? 0;
+  team.assists += data[offset + POSSESSION_STAT_ASSISTS] ?? 0;
+  team.steals += data[offset + POSSESSION_STAT_STEALS] ?? 0;
+  team.blocks += data[offset + POSSESSION_STAT_BLOCKS] ?? 0;
+  team.turnovers += data[offset + POSSESSION_STAT_TURNOVERS] ?? 0;
+  team.fouls += data[offset + POSSESSION_STAT_FOULS] ?? 0;
+  team.teamRebounds += data[offset + POSSESSION_STAT_TEAM_REBOUNDS] ?? 0;
+  team.possessions += data[offset + POSSESSION_STAT_POSSESSIONS] ?? 0;
+  team.freeThrowTrips += data[offset + POSSESSION_STAT_FREE_THROW_TRIPS] ?? 0;
+  team.reboundOpportunities += data[offset + POSSESSION_STAT_REBOUND_OPPORTUNITIES] ?? 0;
+  team.assistedFieldGoals += data[offset + POSSESSION_STAT_ASSISTED_FIELD_GOALS] ?? 0;
+  team.unassistedFieldGoals += data[offset + POSSESSION_STAT_UNASSISTED_FIELD_GOALS] ?? 0;
+  team.shotClockViolations += data[offset + POSSESSION_STAT_SHOT_CLOCK_VIOLATIONS] ?? 0;
   if (points !== 0) {
     const last = team.periodPoints.length - 1;
     team.periodPoints[last] = (team.periodPoints[last] ?? 0) + points;
@@ -1235,53 +1320,53 @@ function applyTeam(team: RecorderSide, data: Float64Array, offset: number): void
   for (let index = 0; index < SHOT_ZONES.length; index += 1) {
     const zone = SHOT_ZONES[index];
     if (zone === undefined) continue;
-    team.zoneAttempts[zone] += data[offset + 25 + index] ?? 0;
-    team.zoneMakes[zone] += data[offset + 30 + index] ?? 0;
+    team.zoneAttempts[zone] += data[offset + POSSESSION_STAT_ZONE_ATTEMPTS + index] ?? 0;
+    team.zoneMakes[zone] += data[offset + POSSESSION_STAT_ZONE_MAKES + index] ?? 0;
   }
-  team.deepAttempts += data[offset + 35] ?? 0;
-  team.deepMakes += data[offset + 36] ?? 0;
+  team.deepAttempts += data[offset + POSSESSION_STAT_DEEP_ATTEMPTS] ?? 0;
+  team.deepMakes += data[offset + POSSESSION_STAT_DEEP_MAKES] ?? 0;
 }
 
 function applyPlayer(player: RecorderPlayer, data: Float64Array, offset: number): void {
-  player.points += data[offset] ?? 0;
-  player.fieldGoalMakes += data[offset + 1] ?? 0;
-  player.fieldGoalAttempts += data[offset + 2] ?? 0;
-  player.threeMakes += data[offset + 3] ?? 0;
-  player.threeAttempts += data[offset + 4] ?? 0;
-  player.freeThrowMakes += data[offset + 5] ?? 0;
-  player.freeThrowAttempts += data[offset + 6] ?? 0;
-  player.offensiveRebounds += data[offset + 7] ?? 0;
-  player.defensiveRebounds += data[offset + 8] ?? 0;
-  player.assists += data[offset + 9] ?? 0;
-  player.steals += data[offset + 10] ?? 0;
-  player.blocks += data[offset + 11] ?? 0;
-  player.turnovers += data[offset + 12] ?? 0;
-  player.fouls += data[offset + 13] ?? 0;
-  player.assistOpportunities += data[offset + 20] ?? 0;
-  player.offensiveReboundChances += data[offset + 21] ?? 0;
-  player.defensiveReboundChances += data[offset + 22] ?? 0;
-  player.contestedShots += data[offset + 23] ?? 0;
+  player.points += data[offset + POSSESSION_STAT_POINTS] ?? 0;
+  player.fieldGoalMakes += data[offset + POSSESSION_STAT_FIELD_GOAL_MAKES] ?? 0;
+  player.fieldGoalAttempts += data[offset + POSSESSION_STAT_FIELD_GOAL_ATTEMPTS] ?? 0;
+  player.threeMakes += data[offset + POSSESSION_STAT_THREE_MAKES] ?? 0;
+  player.threeAttempts += data[offset + POSSESSION_STAT_THREE_ATTEMPTS] ?? 0;
+  player.freeThrowMakes += data[offset + POSSESSION_STAT_FREE_THROW_MAKES] ?? 0;
+  player.freeThrowAttempts += data[offset + POSSESSION_STAT_FREE_THROW_ATTEMPTS] ?? 0;
+  player.offensiveRebounds += data[offset + POSSESSION_STAT_OFFENSIVE_REBOUNDS] ?? 0;
+  player.defensiveRebounds += data[offset + POSSESSION_STAT_DEFENSIVE_REBOUNDS] ?? 0;
+  player.assists += data[offset + POSSESSION_STAT_ASSISTS] ?? 0;
+  player.steals += data[offset + POSSESSION_STAT_STEALS] ?? 0;
+  player.blocks += data[offset + POSSESSION_STAT_BLOCKS] ?? 0;
+  player.turnovers += data[offset + POSSESSION_STAT_TURNOVERS] ?? 0;
+  player.fouls += data[offset + POSSESSION_STAT_FOULS] ?? 0;
+  player.assistOpportunities += data[offset + POSSESSION_STAT_ASSIST_OPPORTUNITIES] ?? 0;
+  player.offensiveReboundChances += data[offset + POSSESSION_STAT_OFFENSIVE_REBOUND_CHANCES] ?? 0;
+  player.defensiveReboundChances += data[offset + POSSESSION_STAT_DEFENSIVE_REBOUND_CHANCES] ?? 0;
+  player.contestedShots += data[offset + POSSESSION_STAT_CONTESTED_SHOTS] ?? 0;
   for (let index = 0; index < SHOT_ZONES.length; index += 1) {
     const zone = SHOT_ZONES[index];
     if (zone === undefined) continue;
-    player.zoneAttempts[zone] += data[offset + 25 + index] ?? 0;
-    player.zoneMakes[zone] += data[offset + 30 + index] ?? 0;
+    player.zoneAttempts[zone] += data[offset + POSSESSION_STAT_ZONE_ATTEMPTS + index] ?? 0;
+    player.zoneMakes[zone] += data[offset + POSSESSION_STAT_ZONE_MAKES + index] ?? 0;
   }
-  player.deepAttempts += data[offset + 35] ?? 0;
-  player.deepMakes += data[offset + 36] ?? 0;
+  player.deepAttempts += data[offset + POSSESSION_STAT_DEEP_ATTEMPTS] ?? 0;
+  player.deepMakes += data[offset + POSSESSION_STAT_DEEP_MAKES] ?? 0;
 }
 
 function applyOutput(runtime: Runtime, output: Float64Array): void {
   const ctx = runtime.ctx;
   const layout = runtime.current;
   if (layout === null) throw new Error('possession: static preparation missing');
-  ctx.state.secondsRemaining = output[2] ?? 0;
+  ctx.state.secondsRemaining = output[POSSESSION_OUTPUT_SECONDS_REMAINING] ?? 0;
   const periodFouls = ctx.state.periodFouls;
-  periodFouls[0] = output[3] ?? 0;
-  periodFouls[1] = output[4] ?? 0;
-  const start = POSSESSION_STARTS[output[5] ?? 0];
+  periodFouls[0] = output[POSSESSION_OUTPUT_PERIOD_FOULS] ?? 0;
+  periodFouls[1] = output[POSSESSION_OUTPUT_PERIOD_FOULS + 1] ?? 0;
+  const start = POSSESSION_STARTS[output[POSSESSION_OUTPUT_POSSESSION_START_INDEX] ?? 0];
   if (start !== undefined) ctx.possessionStart = start;
-  const clock = output[6] ?? -1;
+  const clock = output[POSSESSION_OUTPUT_SHOT_CLOCK] ?? -1;
   if (clock >= 0) {
     const target = ctx.shotClock ?? { remaining: clock };
     target.remaining = clock;
@@ -1291,12 +1376,12 @@ function applyOutput(runtime: Runtime, output: Float64Array): void {
   }
   const race = ctx.race;
   if (race !== undefined) {
-    race.home = output[15] ?? race.home;
-    race.away = output[16] ?? race.away;
-    const decided = output[17] ?? 0;
+    race.home = output[POSSESSION_OUTPUT_RACE_HOME] ?? race.home;
+    race.away = output[POSSESSION_OUTPUT_RACE_AWAY] ?? race.away;
+    const decided = output[POSSESSION_OUTPUT_RACE_DECIDED] ?? 0;
     race.decided = decided === 1 ? 'home' : decided === 2 ? 'away' : null;
   }
-  let cursor = 19;
+  let cursor = POSSESSION_OUTPUT_PERSONAL_FOULS_OFFSET;
   for (const side of [0, 1] as const) {
     const prep = ctx.preps[side];
     for (const player of ctx.teams[side].players) {
@@ -1308,7 +1393,7 @@ function applyOutput(runtime: Runtime, output: Float64Array): void {
     const count = layout.count[side];
     const recorder = runtime.recorder;
     applyTeam(recorder.sides[side], output, cursor);
-    cursor += STAT_FIELDS;
+    cursor += POSSESSION_STAT_FIELDS;
     const active = recorder.activeRosterIndices(side);
     for (let slot = 0; slot < count; slot += 1) {
       const rosterIndex = active[slot];
@@ -1319,7 +1404,7 @@ function applyOutput(runtime: Runtime, output: Float64Array): void {
         );
       }
       applyPlayer(player, output, cursor);
-      cursor += STAT_FIELDS;
+      cursor += POSSESSION_STAT_FIELDS;
     }
   }
 }
@@ -1358,18 +1443,32 @@ interface KernelSnapshot {
 function snapshotSharedKernel(): KernelSnapshot {
   const wasm = wasmRuntime();
   return {
-    input: new Float64Array(wasm.memory.buffer, wasm.input_ptr(), INPUT_DOUBLES).slice(),
-    output: new Float64Array(wasm.memory.buffer, wasm.output_ptr(), OUTPUT_DOUBLES).slice(),
-    hook: new Float64Array(wasm.memory.buffer, wasm.hook_output_ptr(), HOOK_DOUBLES).slice(),
+    input: new Float64Array(wasm.memory.buffer, wasm.input_ptr(), POSSESSION_INPUT_DOUBLES).slice(),
+    output: new Float64Array(
+      wasm.memory.buffer,
+      wasm.output_ptr(),
+      POSSESSION_OUTPUT_DOUBLES,
+    ).slice(),
+    hook: new Float64Array(
+      wasm.memory.buffer,
+      wasm.hook_output_ptr(),
+      POSSESSION_HOOK_DOUBLES,
+    ).slice(),
     layout: loadedLayout,
   };
 }
 
 function restoreSharedKernel(snapshot: KernelSnapshot): void {
   const wasm = wasmRuntime();
-  new Float64Array(wasm.memory.buffer, wasm.input_ptr(), INPUT_DOUBLES).set(snapshot.input);
-  new Float64Array(wasm.memory.buffer, wasm.output_ptr(), OUTPUT_DOUBLES).set(snapshot.output);
-  new Float64Array(wasm.memory.buffer, wasm.hook_output_ptr(), HOOK_DOUBLES).set(snapshot.hook);
+  new Float64Array(wasm.memory.buffer, wasm.input_ptr(), POSSESSION_INPUT_DOUBLES).set(
+    snapshot.input,
+  );
+  new Float64Array(wasm.memory.buffer, wasm.output_ptr(), POSSESSION_OUTPUT_DOUBLES).set(
+    snapshot.output,
+  );
+  new Float64Array(wasm.memory.buffer, wasm.hook_output_ptr(), POSSESSION_HOOK_DOUBLES).set(
+    snapshot.hook,
+  );
   loadedLayout = snapshot.layout;
 }
 
@@ -1380,8 +1479,8 @@ function runTrip(runtime: Runtime, offenseSide: SideIndex): boolean {
   writeDynamic(runtime, offenseSide);
   const status = wasmRuntime().run_trip();
   if (status !== 0) throw new Error(`possession kernel failed: ${String(status)}`);
-  const output = outputView(wasmRuntime().output_ptr(), OUTPUT_DOUBLES);
+  const output = outputView(wasmRuntime().output_ptr(), POSSESSION_OUTPUT_DOUBLES);
   applyOutput(runtime, output);
-  if (layout.internalRng) ctx.rng.setState?.(output[18] ?? 0);
-  return (output[0] ?? 0) !== 0;
+  if (layout.internalRng) ctx.rng.setState?.(output[POSSESSION_OUTPUT_RNG_STATE] ?? 0);
+  return (output[POSSESSION_OUTPUT_ENDED] ?? 0) !== 0;
 }

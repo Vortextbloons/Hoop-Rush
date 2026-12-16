@@ -18,7 +18,6 @@ import {
   type FixedFiveRoomSettings,
   type FixedFiveRoomSnapshot,
   type FixedFiveVerificationReceipt,
-  canonicalJson,
   commandIdSchema,
   contentHashSchema,
 } from '@hoop-rush/data-contracts';
@@ -36,6 +35,41 @@ import {
   otherParticipantId,
   patchMember,
 } from '../multiplayer/in-memory-transport-support.ts';
+import {
+  decideCommandAdmission,
+  rememberAcceptedCommand,
+  type CommandRejectionCodes,
+  type SafeParsedSchema,
+} from '../multiplayer/command-admission.ts';
+
+/**
+ * Fixed Five's published rejection codes, mapped from the shared admission
+ * reasons. The 'invalid-command-id', 'actor-mismatch', and 'payload-mismatch'
+ * spellings exist in Fixed Five's error-code enum but are unreachable today:
+ * invalid identities fail the full-envelope check as 'illegal-move', and a
+ * duplicate command ID replays the original receipt regardless of actor or
+ * payload (see `applyCommand`). Milestone 3 owns normalizing those
+ * divergences deliberately.
+ */
+const FIXED_FIVE_REJECTION_CODES: CommandRejectionCodes = {
+  'invalid-command-id': 'illegal-move',
+  'payload-too-large': 'payload-too-large',
+  'actor-mismatch': 'membership',
+  'payload-mismatch': 'duplicate-command',
+  'stale-revision': 'stale-revision',
+  'illegal-payload': 'illegal-move',
+};
+
+/**
+ * Fixed Five validates command identity inside its full-envelope schema, after
+ * the size, duplicate, and revision checks; that precedence is its published
+ * order. Identity admission is therefore pass-through here, and the envelope
+ * adapter in `applyCommand` rejects invalid identities at the payload step,
+ * exactly as the hand-rolled checks did.
+ */
+const fixedFiveCommandIdSchema: SafeParsedSchema<FixedFiveCommand['commandId']> = {
+  safeParse: (value) => ({ success: true, data: value as FixedFiveCommand['commandId'] }),
+};
 
 function isSandboxSnakeRoom(settings: FixedFiveRoomSettings): boolean {
   return (
@@ -122,6 +156,7 @@ interface RoomRecord extends InMemoryRoomRecord<
   FallbackCommitment
 > {
   commands: FixedFiveCommand[];
+  payloadHashes: Map<string, string>;
   gameState: DuelGameState;
 }
 function emptyDuelGameState(): DuelGameState {
@@ -554,6 +589,7 @@ export function createInMemoryFixedFiveTransport(options: {
     const record: RoomRecord = {
       ...baseRoomRecord({ snapshot, code, codeExpiresAt, now }),
       commands: [],
+      payloadHashes: new Map(),
       gameState: emptyDuelGameState(),
     };
     store.add(roomId, record);
@@ -577,49 +613,89 @@ export function createInMemoryFixedFiveTransport(options: {
         rejectionCode,
         record.snapshot.revision,
       );
-    const payloadBytes = new TextEncoder().encode(canonicalJson(command.payload)).length;
-    if (payloadBytes > FIXED_FIVE_ENVELOPE_MAX_BYTES) {
-      return reject('payload-too-large');
+    /*
+     * Milestone 2: the ordering of these checks is shared with Draft Duel and
+     * Havoc via `decideCommandAdmission`. Fixed Five's published rejection
+     * codes and check precedence are unchanged — see
+     * `FIXED_FIVE_REJECTION_CODES`. Two legacy Fixed Five behaviors are kept
+     * deliberately: identity is validated by the full-envelope schema below,
+     * not as a standalone first step, and a duplicate command ID replays the
+     * original receipt regardless of actor or payload.
+     */
+    const payloadSchema: SafeParsedSchema<FixedFiveCommandPayload> = {
+      safeParse: (value: unknown) => {
+        const parsed = fixedFiveCommandSchema.safeParse({
+          ...command,
+          payload: value,
+          ordinal: command.ordinal ?? record.commands.length,
+          schemaVersion: 1 as const,
+        });
+        return parsed.success ? { success: true, data: parsed.data.payload } : { success: false };
+      },
+    };
+    const admission = decideCommandAdmission({
+      commandId: command.commandId,
+      actor: command.actorParticipantId,
+      payload: command.payload,
+      expectedRevision: command.expectedRevision,
+      revision: record.snapshot.revision,
+      ordinal: command.ordinal,
+      accepted: record.commands.map((entry) => ({
+        commandId: entry.commandId,
+        actor: entry.actorParticipantId,
+        ordinal: entry.ordinal,
+      })),
+      payloadHashOf: (commandId) => record.payloadHashes.get(commandId),
+      payloadSchema,
+      commandIdSchema: fixedFiveCommandIdSchema,
+      codes: FIXED_FIVE_REJECTION_CODES,
+      maxPayloadBytes: FIXED_FIVE_ENVELOPE_MAX_BYTES,
+    });
+    if (admission.kind === 'rejected') {
+      if (admission.reason === 'actor-mismatch' || admission.reason === 'payload-mismatch') {
+        const existing = record.commands.find((c) => c.commandId === command.commandId);
+        return commandReceipt(
+          command.roomId,
+          command.commandId,
+          existing?.ordinal ?? -1,
+          null,
+          record.snapshot.revision,
+        );
+      }
+      return reject(admission.code);
     }
-    if (record.commandIds.has(command.commandId)) {
-      const existing = record.commands.find((c) => c.commandId === command.commandId);
+    if (admission.kind === 'replayed') {
       return commandReceipt(
         command.roomId,
         command.commandId,
-        existing?.ordinal ?? -1,
+        admission.ordinal ?? -1,
         null,
         record.snapshot.revision,
       );
     }
-    if (
-      command.expectedRevision !== undefined &&
-      command.expectedRevision !== record.snapshot.revision
-    ) {
-      return reject('stale-revision');
-    }
-    const expectedOrdinal = record.commands.length;
-    const ordinal = command.ordinal ?? expectedOrdinal;
-    if (ordinal !== expectedOrdinal) return reject('stale-revision');
-    const full = { ...command, ordinal, schemaVersion: 1 as const };
-    const parsed = fixedFiveCommandSchema.safeParse(full);
-    if (!parsed.success) {
-      return reject('illegal-move');
-    }
+    const ordinal = record.commands.length;
+    const parsedData: FixedFiveCommand = {
+      schemaVersion: 1,
+      roomId: command.roomId,
+      commandId: admission.commandId,
+      ordinal,
+      actorParticipantId: command.actorParticipantId,
+      payload: admission.payload,
+    };
     const sandboxSnake = isSandboxSnakeRoom(record.snapshot.settings);
     const repositionAware = isRepositionAwareRoom(record.snapshot.settings);
     if (
-      parsed.data.payload.kind === 'duel-reposition' &&
+      parsedData.payload.kind === 'duel-reposition' &&
       (record.snapshot.settings.mode !== 'duel' || !repositionAware)
     ) {
       return reject('illegal-move');
     }
-    if (parsed.data.payload.kind === 'sandbox-reposition' && sandboxSnake && !repositionAware) {
+    if (parsedData.payload.kind === 'sandbox-reposition' && sandboxSnake && !repositionAware) {
       return reject('illegal-move');
     }
     const pickedPayload =
-      parsed.data.payload.kind === 'sandbox-place' ||
-      parsed.data.payload.kind === 'timeout-autopick'
-        ? parsed.data.payload
+      parsedData.payload.kind === 'sandbox-place' || parsedData.payload.kind === 'timeout-autopick'
+        ? parsedData.payload
         : null;
     if (sandboxSnake && pickedPayload) {
       const priorPicks = record.commands.filter(
@@ -634,7 +710,7 @@ export function createInMemoryFixedFiveTransport(options: {
           if (entry.payload.playerId === pickedPayload.playerId) return true;
           return (
             !repositionAware &&
-            entry.actorParticipantId === parsed.data.actorParticipantId &&
+            entry.actorParticipantId === parsedData.actorParticipantId &&
             entry.payload.slotIndex === pickedPayload.slotIndex
           );
         })
@@ -646,21 +722,21 @@ export function createInMemoryFixedFiveTransport(options: {
       sandboxSnake &&
       pickedPayload?.kind === 'sandbox-place' &&
       record.snapshot.deadline &&
-      record.snapshot.deadline.participantId !== parsed.data.actorParticipantId
+      record.snapshot.deadline.participantId !== parsedData.actorParticipantId
     ) {
       return reject('turn');
     }
-    const broadcastRejection = duelBroadcastRejection(record, parsed.data);
+    const broadcastRejection = duelBroadcastRejection(record, parsedData);
     if (broadcastRejection !== null) return reject(broadcastRejection);
-    record.commands.push(parsed.data);
-    record.commandIds.add(command.commandId);
+    record.commands.push(parsedData);
+    rememberAcceptedCommand(record, admission.commandId, admission.payloadHash);
     record.snapshot = {
       ...record.snapshot,
       commandCount: record.commands.length,
       revision: record.snapshot.revision + 1,
       digest: null,
     };
-    touchDeadline(record, parsed.data.payload);
+    touchDeadline(record, parsedData.payload);
     record.updatedAt = clock();
     if (
       isDuelBroadcastRoom(record.snapshot.settings) &&
@@ -669,8 +745,8 @@ export function createInMemoryFixedFiveTransport(options: {
     ) {
       initializeDuelSeries(record);
     }
-    applyDuelBroadcastCommand(record, parsed.data);
-    applyShared82BroadcastCommand(record, parsed.data);
+    applyDuelBroadcastCommand(record, parsedData);
+    applyShared82BroadcastCommand(record, parsedData);
     store.emit(record);
     return commandReceipt(
       command.roomId,

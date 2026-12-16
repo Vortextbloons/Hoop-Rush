@@ -1,5 +1,4 @@
 import {
-  canonicalJson,
   hoopLegacyCapBreakerSpendCommitInputSchema,
   hoopLegacyCapBreakerSpendCommandSchema,
   hoopLegacyCapBreakerSpendReceiptSchema,
@@ -23,7 +22,13 @@ import {
   type HoopLegacyEarnedCapBreakerQualification,
 } from '@hoop-rush/engine';
 import { z } from 'zod';
-import { isStaleSaveError } from './stale-save.ts';
+import {
+  hoopLegacyReloadUniverseOrThrow,
+  hoopLegacySaveConflict as careerConflict,
+  hoopLegacyStaleOutcome,
+  hoopLegacyStaleOutcomeForSaveError,
+  hoopLegacyStoredCareerCommandReceipt,
+} from './command-execution.ts';
 import type { HoopLegacySeasonRepositoryPort } from './ports.ts';
 
 const openCapBreakersSchema = z.object({ universeId: idSchema }).strict();
@@ -78,10 +83,6 @@ export type HoopLegacyCapBreakerSpendOutcome =
       readonly kind: 'already-spent' | 'ineligible';
       readonly reason: string;
     } & HoopLegacyCapBreakerSnapshot);
-
-function careerConflict(message: string): Error {
-  return Object.assign(new Error(message), { name: 'SaveConflictError' });
-}
 
 interface ControlledPlayer {
   readonly player: SimulationPlayer;
@@ -213,10 +214,7 @@ async function reloadSnapshot(
   universeId: string,
   dependencies: { readonly repository: HoopLegacySeasonRepositoryPort },
 ): Promise<HoopLegacyCapBreakerSnapshot> {
-  const universe = await dependencies.repository.open(universeId);
-  if (universe === null) {
-    throw new Error(`hoop legacy: universe ${universeId} disappeared after its commit`);
-  }
+  const universe = await hoopLegacyReloadUniverseOrThrow(dependencies.repository, universeId);
   const { summary } = await summaryForCurrentSeason(universe, dependencies);
   return snapshotOf({ universe, summary });
 }
@@ -233,27 +231,6 @@ export async function openHoopLegacyCapBreakers(
   return snapshotOf({ universe, summary });
 }
 
-async function replayEarned(
-  command: ReturnType<typeof hoopLegacyEarnedCapBreakerCommandSchema.parse>,
-  dependencies: { readonly repository: HoopLegacySeasonRepositoryPort },
-): Promise<HoopLegacyEarnedCapBreakerOutcome | null> {
-  const stored = await dependencies.repository.getCareerCommand(command.commandId);
-  if (stored === null) return null;
-  if (
-    stored.kind !== 'earned-cap-breaker' ||
-    canonicalJson(stored.command) !== canonicalJson(command)
-  ) {
-    throw careerConflict(
-      `hoop legacy: command ${command.commandId} was reused with a different earned cap-breaker request`,
-    );
-  }
-  return {
-    kind: 'replayed',
-    receipt: stored.receipt as HoopLegacyEarnedCapBreakerReceipt,
-    ...(await reloadSnapshot(command.universeId, dependencies)),
-  };
-}
-
 /**
  * Claims the one earned breaker a standard capped career can hold. Qualification
  * is recomputed from the saved completed-season summary, so a reload, retry, or
@@ -264,19 +241,27 @@ export async function claimHoopLegacyEarnedCapBreaker(
   dependencies: { readonly repository: HoopLegacySeasonRepositoryPort },
 ): Promise<HoopLegacyEarnedCapBreakerOutcome> {
   const command = hoopLegacyEarnedCapBreakerCommandSchema.parse(input);
-  const replay = await replayEarned(command, dependencies);
-  if (replay !== null) return replay;
+  const replayedReceipt =
+    await hoopLegacyStoredCareerCommandReceipt<HoopLegacyEarnedCapBreakerReceipt>({
+      repository: dependencies.repository,
+      command,
+      expectedKind: 'earned-cap-breaker',
+      conflictMessage: `hoop legacy: command ${command.commandId} was reused with a different earned cap-breaker request`,
+    });
+  if (replayedReceipt !== null) {
+    return {
+      kind: 'replayed',
+      receipt: replayedReceipt,
+      ...(await reloadSnapshot(command.universeId, dependencies)),
+    };
+  }
 
   const universe = await dependencies.repository.open(command.universeId);
   if (universe === null) {
     throw new Error(`hoop legacy: universe ${command.universeId} was not found`);
   }
   if (universe.revision !== command.expectedRevision) {
-    return {
-      kind: 'stale',
-      expectedRevision: command.expectedRevision,
-      actualRevision: universe.revision,
-    };
+    return hoopLegacyStaleOutcome(command.expectedRevision, universe.revision);
   }
   const { checkpointStage, summary } = await summaryForCurrentSeason(universe, dependencies);
   const current = snapshotOf({ universe, summary });
@@ -374,35 +359,13 @@ export async function claimHoopLegacyEarnedCapBreaker(
       ...(await reloadSnapshot(command.universeId, dependencies)),
     };
   } catch (error) {
-    if (!isStaleSaveError(error)) throw error;
-    const latest = await dependencies.repository.open(command.universeId);
-    return {
-      kind: 'stale',
+    return hoopLegacyStaleOutcomeForSaveError({
+      error,
       expectedRevision: command.expectedRevision,
-      actualRevision: latest?.revision ?? universe.revision,
-    };
+      fallbackActualRevision: universe.revision,
+      loadLatestUniverse: () => dependencies.repository.open(command.universeId),
+    });
   }
-}
-
-async function replaySpend(
-  command: ReturnType<typeof hoopLegacyCapBreakerSpendCommandSchema.parse>,
-  dependencies: { readonly repository: HoopLegacySeasonRepositoryPort },
-): Promise<HoopLegacyCapBreakerSpendOutcome | null> {
-  const stored = await dependencies.repository.getCareerCommand(command.commandId);
-  if (stored === null) return null;
-  if (
-    stored.kind !== 'cap-breaker-spend' ||
-    canonicalJson(stored.command) !== canonicalJson(command)
-  ) {
-    throw careerConflict(
-      `hoop legacy: command ${command.commandId} was reused with a different cap-breaker spend request`,
-    );
-  }
-  return {
-    kind: 'replayed',
-    receipt: stored.receipt as HoopLegacyCapBreakerSpendReceipt,
-    ...(await reloadSnapshot(command.universeId, dependencies)),
-  };
 }
 
 /**
@@ -415,19 +378,27 @@ export async function spendHoopLegacyCapBreaker(
   dependencies: { readonly repository: HoopLegacySeasonRepositoryPort },
 ): Promise<HoopLegacyCapBreakerSpendOutcome> {
   const command = hoopLegacyCapBreakerSpendCommandSchema.parse(input);
-  const replay = await replaySpend(command, dependencies);
-  if (replay !== null) return replay;
+  const replayedReceipt =
+    await hoopLegacyStoredCareerCommandReceipt<HoopLegacyCapBreakerSpendReceipt>({
+      repository: dependencies.repository,
+      command,
+      expectedKind: 'cap-breaker-spend',
+      conflictMessage: `hoop legacy: command ${command.commandId} was reused with a different cap-breaker spend request`,
+    });
+  if (replayedReceipt !== null) {
+    return {
+      kind: 'replayed',
+      receipt: replayedReceipt,
+      ...(await reloadSnapshot(command.universeId, dependencies)),
+    };
+  }
 
   const universe = await dependencies.repository.open(command.universeId);
   if (universe === null) {
     throw new Error(`hoop legacy: universe ${command.universeId} was not found`);
   }
   if (universe.revision !== command.expectedRevision) {
-    return {
-      kind: 'stale',
-      expectedRevision: command.expectedRevision,
-      actualRevision: universe.revision,
-    };
+    return hoopLegacyStaleOutcome(command.expectedRevision, universe.revision);
   }
   const { summary } = await summaryForCurrentSeason(universe, dependencies);
   const current = snapshotOf({ universe, summary });
@@ -527,12 +498,11 @@ export async function spendHoopLegacyCapBreaker(
       ...(await reloadSnapshot(command.universeId, dependencies)),
     };
   } catch (error) {
-    if (!isStaleSaveError(error)) throw error;
-    const latest = await dependencies.repository.open(command.universeId);
-    return {
-      kind: 'stale',
+    return hoopLegacyStaleOutcomeForSaveError({
+      error,
       expectedRevision: command.expectedRevision,
-      actualRevision: latest?.revision ?? universe.revision,
-    };
+      fallbackActualRevision: universe.revision,
+      loadLatestUniverse: () => dependencies.repository.open(command.universeId),
+    });
   }
 }

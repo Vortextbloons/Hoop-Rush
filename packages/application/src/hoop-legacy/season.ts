@@ -1,6 +1,5 @@
 import {
   HOOP_LEGACY_SEASON_FIXTURE_COUNT,
-  canonicalJson,
   hoopLegacyPregameChoiceCommitInputSchema,
   hoopLegacyPregameChoiceCommandSchema,
   hoopLegacyPlayoffBatchCommitInputSchema,
@@ -36,7 +35,12 @@ import {
   type HoopLegacyPostseason,
 } from '@hoop-rush/engine';
 import { z } from 'zod';
-import { isStaleSaveError } from './stale-save.ts';
+import {
+  hoopLegacySaveConflict as seasonConflict,
+  hoopLegacyStaleOutcome,
+  hoopLegacyStaleOutcomeForSaveError,
+  hoopLegacyStoredSeasonCommand,
+} from './command-execution.ts';
 import { assertHoopLegacyGameFacts, hoopLegacyRebaseOpeningHealth } from './game.ts';
 import {
   hoopLegacyDevelopmentOfferFor,
@@ -166,10 +170,6 @@ export type HoopLegacyPlayoffOutcome =
       readonly expectedPlayoffGames: number;
       readonly actualPlayoffGames: number;
     };
-
-function seasonConflict(message: string): Error {
-  return Object.assign(new Error(message), { name: 'SaveConflictError' });
-}
 
 function normalizedCheckpoint(
   universe: HoopLegacyUniverse,
@@ -375,21 +375,6 @@ async function snapshotAfter(
   return snapshot;
 }
 
-async function replaySeasonCommand(
-  commandId: string,
-  command: unknown,
-  dependencies: HoopLegacySeasonDependencies,
-): Promise<HoopLegacySeasonCommandLookup | null> {
-  const stored = await dependencies.repository.getSeasonCommand(commandId);
-  if (stored === null) return null;
-  if (canonicalJson(stored.command) !== canonicalJson(command)) {
-    throw seasonConflict(
-      `hoop legacy: command ${commandId} was reused with a different season request`,
-    );
-  }
-  return stored;
-}
-
 function receiptOfBatch(lookup: HoopLegacySeasonCommandLookup): HoopLegacySeasonBatchReceipt {
   if (lookup.kind !== 'season-batch') {
     throw seasonConflict('hoop legacy: the command id belongs to another season operation');
@@ -484,7 +469,11 @@ export async function advanceHoopLegacySeason(
   dependencies: HoopLegacySeasonDependencies,
 ): Promise<HoopLegacySeasonOutcome> {
   const command = hoopLegacySeasonBatchCommandSchema.parse(input);
-  const replay = await replaySeasonCommand(command.commandId, command, dependencies);
+  const replay = await hoopLegacyStoredSeasonCommand({
+    repository: dependencies.repository,
+    commandId: command.commandId,
+    command,
+  });
   if (replay !== null) {
     return {
       kind: 'replayed',
@@ -501,9 +490,7 @@ export async function advanceHoopLegacySeason(
     universe.nextFixtureIndex !== command.expectedFixtureIndex
   ) {
     return {
-      kind: 'stale',
-      expectedRevision: command.expectedRevision,
-      actualRevision: universe.revision,
+      ...hoopLegacyStaleOutcome(command.expectedRevision, universe.revision),
       expectedFixtureIndex: command.expectedFixtureIndex,
       actualFixtureIndex: universe.nextFixtureIndex,
     };
@@ -606,15 +593,16 @@ export async function advanceHoopLegacySeason(
       ...(await snapshotAfter(command.universeId, dependencies)),
     };
   } catch (error) {
-    if (!isStaleSaveError(error)) throw error;
-    const latest = await dependencies.repository.open(command.universeId);
-    return {
-      kind: 'stale',
+    return hoopLegacyStaleOutcomeForSaveError({
+      error,
       expectedRevision: command.expectedRevision,
-      actualRevision: latest?.revision ?? universe.revision,
-      expectedFixtureIndex: command.expectedFixtureIndex,
-      actualFixtureIndex: latest?.nextFixtureIndex ?? universe.nextFixtureIndex,
-    };
+      fallbackActualRevision: universe.revision,
+      loadLatestUniverse: () => dependencies.repository.open(command.universeId),
+      extraFields: (latest) => ({
+        expectedFixtureIndex: command.expectedFixtureIndex,
+        actualFixtureIndex: latest?.nextFixtureIndex ?? universe.nextFixtureIndex,
+      }),
+    });
   }
 }
 
@@ -682,7 +670,11 @@ export async function submitHoopLegacyPregameChoice(
   dependencies: HoopLegacySeasonDependencies,
 ): Promise<HoopLegacyPregameChoiceOutcome> {
   const command = hoopLegacyPregameChoiceCommandSchema.parse(input);
-  const replay = await replaySeasonCommand(command.commandId, command, dependencies);
+  const replay = await hoopLegacyStoredSeasonCommand({
+    repository: dependencies.repository,
+    commandId: command.commandId,
+    command,
+  });
   if (replay !== null) {
     return {
       kind: 'replayed',
@@ -695,11 +687,7 @@ export async function submitHoopLegacyPregameChoice(
     throw new Error(`hoop legacy: universe ${command.universeId} was not found`);
   }
   if (universe.revision !== command.expectedRevision) {
-    return {
-      kind: 'stale',
-      expectedRevision: command.expectedRevision,
-      actualRevision: universe.revision,
-    };
+    return hoopLegacyStaleOutcome(command.expectedRevision, universe.revision);
   }
   const storedCheckpoint = await dependencies.repository.openSeason(command.universeId);
   const checkpoint = normalizedCheckpoint(universe, storedCheckpoint, command.committedAtIso);
@@ -879,13 +867,12 @@ export async function submitHoopLegacyPregameChoice(
       ...(await snapshotAfter(command.universeId, dependencies)),
     };
   } catch (error) {
-    if (!isStaleSaveError(error)) throw error;
-    const latest = await dependencies.repository.open(command.universeId);
-    return {
-      kind: 'stale',
+    return hoopLegacyStaleOutcomeForSaveError({
+      error,
       expectedRevision: command.expectedRevision,
-      actualRevision: latest?.revision ?? universe.revision,
-    };
+      fallbackActualRevision: universe.revision,
+      loadLatestUniverse: () => dependencies.repository.open(command.universeId),
+    });
   }
 }
 
@@ -943,7 +930,11 @@ export async function advanceHoopLegacyPlayoffs(
   dependencies: HoopLegacySeasonDependencies,
 ): Promise<HoopLegacyPlayoffOutcome> {
   const command = hoopLegacyPlayoffBatchCommandSchema.parse(input);
-  const replay = await replaySeasonCommand(command.commandId, command, dependencies);
+  const replay = await hoopLegacyStoredSeasonCommand({
+    repository: dependencies.repository,
+    commandId: command.commandId,
+    command,
+  });
   if (replay !== null) {
     return {
       kind: 'replayed',
@@ -957,9 +948,7 @@ export async function advanceHoopLegacyPlayoffs(
   }
   if (universe.revision !== command.expectedRevision) {
     return {
-      kind: 'stale',
-      expectedRevision: command.expectedRevision,
-      actualRevision: universe.revision,
+      ...hoopLegacyStaleOutcome(command.expectedRevision, universe.revision),
       expectedPlayoffGames: command.expectedPlayoffGames,
       actualPlayoffGames: 0,
     };
@@ -977,9 +966,7 @@ export async function advanceHoopLegacyPlayoffs(
   }
   if (checkpoint.playoffGamesPlayed !== command.expectedPlayoffGames) {
     return {
-      kind: 'stale',
-      expectedRevision: command.expectedRevision,
-      actualRevision: universe.revision,
+      ...hoopLegacyStaleOutcome(command.expectedRevision, universe.revision),
       expectedPlayoffGames: command.expectedPlayoffGames,
       actualPlayoffGames: checkpoint.playoffGamesPlayed,
     };
@@ -1090,16 +1077,19 @@ export async function advanceHoopLegacyPlayoffs(
       ...(await snapshotAfter(command.universeId, dependencies)),
     };
   } catch (error) {
-    if (!isStaleSaveError(error)) throw error;
-    const latest = await dependencies.repository.open(command.universeId);
-    const latestSeason = await dependencies.repository.openSeason(command.universeId);
-    return {
-      kind: 'stale',
+    return hoopLegacyStaleOutcomeForSaveError({
+      error,
       expectedRevision: command.expectedRevision,
-      actualRevision: latest?.revision ?? universe.revision,
-      expectedPlayoffGames: command.expectedPlayoffGames,
-      actualPlayoffGames: latestSeason?.playoffGamesPlayed ?? checkpoint.playoffGamesPlayed,
-    };
+      fallbackActualRevision: universe.revision,
+      loadLatestUniverse: () => dependencies.repository.open(command.universeId),
+      extraFields: async () => {
+        const latestSeason = await dependencies.repository.openSeason(command.universeId);
+        return {
+          expectedPlayoffGames: command.expectedPlayoffGames,
+          actualPlayoffGames: latestSeason?.playoffGamesPlayed ?? checkpoint.playoffGamesPlayed,
+        };
+      },
+    });
   }
 }
 

@@ -2,10 +2,12 @@ import type {
   FullCourtCoachingPlan,
   FullCourtCoachingRule,
   FullCourtDefensiveMatchups,
+  FullCourtFoulTroubleRule,
   FullCourtOffensiveHierarchy,
   FullCourtTactics,
   SimulationPlayer,
 } from '@hoop-rush/data-contracts';
+import { FULL_COURT_MIN_ROTATION_PLAYERS } from '@hoop-rush/data-contracts';
 import type { FullCourtTeamGameInput } from './game.ts';
 import {
   FULL_COURT_REGULATION_TEAM_SECONDS,
@@ -45,19 +47,73 @@ export function defaultFullCourtCoachingRotation(
   };
 }
 
+/** True when every named player is on the roster. */
+export function fullCourtPlayerIdsOnRoster(
+  playerIds: readonly string[],
+  rosterIds: ReadonlySet<string>,
+): boolean {
+  return playerIds.every((playerId) => rosterIds.has(playerId));
+}
+
+/** True for exactly five distinct players, all from the roster. */
+export function fullCourtIsRosterFive(
+  playerIds: readonly string[],
+  rosterIds: ReadonlySet<string>,
+): boolean {
+  return (
+    playerIds.length === FULL_COURT_MIN_ROTATION_PLAYERS &&
+    new Set(playerIds).size === playerIds.length &&
+    fullCourtPlayerIdsOnRoster(playerIds, rosterIds)
+  );
+}
+
+/** Total planned minutes across named units, which share one second-quarter budget. */
+export function fullCourtNamedUnitPlannedMinutes(
+  units: readonly { readonly plannedMinutes?: number }[],
+): number {
+  return units.reduce((total, unit) => total + (unit.plannedMinutes ?? 0), 0);
+}
+
+/** True when the primary scoring option is also named as the secondary. */
+export function fullCourtScoringOptionsConflict(hierarchy: {
+  readonly primaryPlayerId?: string | null;
+  readonly secondaryPlayerId?: string | null;
+}): boolean {
+  return (
+    hierarchy.primaryPlayerId != null && hierarchy.primaryPlayerId === hierarchy.secondaryPlayerId
+  );
+}
+
+/** True when no two coaching rules share an id. */
+export function fullCourtCoachingRuleIdsUnique(
+  rules: readonly { readonly ruleId: string }[],
+): boolean {
+  return new Set(rules.map((rule) => rule.ruleId)).size === rules.length;
+}
+
+/** True when a foul-trouble replacement is absent, or a different roster player. */
+export function fullCourtFoulTroubleReplacementValid(
+  rule: Pick<FullCourtFoulTroubleRule, 'playerId' | 'replacementPlayerId'>,
+  rosterIds: ReadonlySet<string>,
+): boolean {
+  return (
+    rule.replacementPlayerId === undefined ||
+    (rosterIds.has(rule.replacementPlayerId) && rule.replacementPlayerId !== rule.playerId)
+  );
+}
+
 export function assertFullCourtCoachingRoster(
   plan: FullCourtCoachingPlan,
   roster: readonly SimulationPlayer[],
 ): void {
   const ids = new Set<string>(roster.map((player) => player.playerId));
-  const outside = (id: string): boolean => !ids.has(id);
   if (plan.rotation !== undefined) {
-    for (const id of Object.keys(plan.rotation.minuteTargets)) {
-      if (outside(id)) throw new Error('The saved rotation includes a player outside your roster.');
+    if (!fullCourtPlayerIdsOnRoster(Object.keys(plan.rotation.minuteTargets), ids)) {
+      throw new Error('The saved rotation includes a player outside your roster.');
     }
   }
   for (const unit of plan.units ?? []) {
-    if (unit.playerIds.some(outside)) {
+    if (!fullCourtPlayerIdsOnRoster(unit.playerIds, ids)) {
       throw new Error('The saved named unit includes a player outside your roster.');
     }
   }
@@ -66,7 +122,7 @@ export function assertFullCourtCoachingRoster(
     if (rule.kind === 'foul-trouble' && rule.replacementPlayerId !== undefined) {
       ruleIds.push(rule.replacementPlayerId);
     }
-    if (ruleIds.some(outside)) {
+    if (!fullCourtPlayerIdsOnRoster(ruleIds, ids)) {
       throw new Error('The saved coaching rule includes a player outside your roster.');
     }
   }
@@ -91,7 +147,7 @@ function assertHierarchyRoster(
   rosterIds: ReadonlySet<string>,
 ): void {
   if (hierarchy === undefined) return;
-  if (hierarchyPlayerIds(hierarchy).some((playerId) => !rosterIds.has(playerId))) {
+  if (!fullCourtPlayerIdsOnRoster(hierarchyPlayerIds(hierarchy), rosterIds)) {
     throw new Error('The saved scoring hierarchy includes a player outside your roster.');
   }
 }

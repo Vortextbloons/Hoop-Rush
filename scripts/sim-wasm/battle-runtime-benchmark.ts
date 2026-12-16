@@ -15,10 +15,30 @@ import {
   type OutputHashes,
   type SimulatedOutput,
 } from '../../packages/engine/src/modes/havoc/parity/output-snapshot.ts';
-import { createEngineContext as createLegacyContext } from './legacy-runtime/sim/kernel.ts';
-import { CapRushApronRuntime as LegacyApron } from './legacy-runtime/modes/cap-rush/apron-runtime.ts';
-import { simulateAuditedHavocBattleGame as simulateLegacyBattle } from './legacy-runtime/modes/havoc/core/battle-game.ts';
-import { simulateAuditedHavocGame as simulateLegacySolo } from './legacy-runtime/modes/havoc/solo/simulate.ts';
+import {
+  ensureLegacyRuntimeMaterialized,
+  importLegacyRuntime,
+} from './legacy-runtime-materialize.ts';
+
+// The frozen pre-migration runtime is no longer checked in; it is
+// materialized from the pinned commit by legacy-runtime-materialize.ts
+// (see README.md). The pinned tree preserves the original
+// `packages/engine/src` layout, so the live production modules imported
+// below (and re-exported shapes used for the current runtime) provide the
+// module types for the dynamically imported legacy counterparts.
+const { createEngineContext: createLegacyContext } =
+  await importLegacyRuntime<typeof import('../../packages/engine/src/sim/kernel.ts')>(
+    'sim/kernel.ts',
+  );
+const { CapRushApronRuntime: LegacyApron } = await importLegacyRuntime<
+  typeof import('../../packages/engine/src/modes/cap-rush/apron-runtime.ts')
+>('modes/cap-rush/apron-runtime.ts');
+const { simulateAuditedHavocBattleGame: simulateLegacyBattle } = await importLegacyRuntime<
+  typeof import('../../packages/engine/src/modes/havoc/core/battle-game.ts')
+>('modes/havoc/core/battle-game.ts');
+const { simulateAuditedHavocGame: simulateLegacySolo } = await importLegacyRuntime<
+  typeof import('../../packages/engine/src/modes/havoc/solo/simulate.ts')
+>('modes/havoc/solo/simulate.ts');
 import { createEngineContext as createCurrentContext } from '../../packages/engine/src/sim/kernel.ts';
 import { CapRushApronRuntime as CurrentApron } from '../../packages/engine/src/modes/cap-rush/apron-runtime.ts';
 import { simulateAuditedHavocBattleGame as simulateCurrentBattle } from '../../packages/engine/src/modes/havoc/core/battle-game.ts';
@@ -175,7 +195,7 @@ interface BenchmarkRow {
   readonly currentChanged: boolean;
 }
 
-const legacyRoot = fileURLToPath(new URL('./legacy-runtime', import.meta.url));
+const legacyRoot = ensureLegacyRuntimeMaterialized();
 const productionRoot = fileURLToPath(new URL('../../packages/engine/src', import.meta.url));
 
 function tsFilesUnder(root: string): string[] {

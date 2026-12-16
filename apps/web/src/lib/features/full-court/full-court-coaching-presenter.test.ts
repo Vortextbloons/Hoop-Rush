@@ -548,6 +548,35 @@ describe('Full Court coaching validation', () => {
     expect(validateFullCourtCoachingDraft(draft, ROSTER_IDS).valid).toBe(true);
   });
 
+  test('validates the shared named-unit budget and rule ranges', () => {
+    const draft = customDraft();
+    draft.units = [
+      { name: 'Bench', playerIds: ['p1', 'p2', 'p3', 'p4', 'p6'], plannedMinutes: 8 },
+      { name: 'Starters', playerIds: ['p1', 'p2', 'p3', 'p4', 'p5'], plannedMinutes: 5 },
+    ];
+    draft.rules = [
+      {
+        ruleId: 'rule-1',
+        kind: 'closing-lineup',
+        secondsRemainingMax: 48 * 60 + 1,
+        scoreMarginMax: 6,
+        lineup: ['p1', 'p2', 'p3', 'p4', 'p6'],
+      },
+      {
+        ruleId: 'rule-2',
+        kind: 'foul-trouble',
+        playerId: 'p2',
+        foulLimit: 6,
+        replacementPlayerId: 'p6',
+      },
+    ];
+
+    const errors = validateFullCourtCoachingDraft(draft, ROSTER_IDS).errors;
+    expect(errors).toContain('Named units share 12 planned minutes in the second quarter.');
+    expect(errors).toContain('Rule rule-1 has an out-of-range time or score margin.');
+    expect(errors).toContain('Rule rule-2 needs a foul limit between 1 and 5.');
+  });
+
   test('validates a named unit plan with a six-player roster', () => {
     const rosterIds = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'];
     const rotation = {

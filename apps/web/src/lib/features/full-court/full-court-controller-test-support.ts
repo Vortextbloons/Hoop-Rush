@@ -161,7 +161,7 @@ export async function seedCompletedDraft(db: HoopRushDatabase) {
   return { runId, draft, assets, lock };
 }
 
-export type FullCourtTestAssets = Awaited<ReturnType<typeof seedCompletedDraft>>['assets'];
+type FullCourtTestAssets = Awaited<ReturnType<typeof seedCompletedDraft>>['assets'];
 
 export async function seedPlayoffReadyDraft(
   db: HoopRushDatabase,
@@ -228,7 +228,7 @@ export async function seedPlayoffReadyDraft(
   return seeded;
 }
 
-export interface FullCourtTestWorkerHooks {
+interface FullCourtTestWorkerHooks {
   /** Transforms the simulated slot outcome before the controller sees it. */
   readonly mapSlotOutcome?: (
     outcome: FullCourtSeasonSlotOutcome,
@@ -274,7 +274,7 @@ export function createFullCourtTestWorker(hooks: FullCourtTestWorkerHooks = {}) 
   return { createWorker, simulateSlotMock, simulateGameMock };
 }
 
-export type FullCourtTestWorker = ReturnType<typeof createFullCourtTestWorker>;
+type FullCourtTestWorker = ReturnType<typeof createFullCourtTestWorker>;
 
 /** Creates a controller wired to seeded assets, a test database, and an optional test worker. */
 export function createFullCourtTestController(options: {

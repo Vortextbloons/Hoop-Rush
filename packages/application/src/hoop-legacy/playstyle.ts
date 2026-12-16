@@ -1,5 +1,4 @@
 import {
-  canonicalJson,
   hoopLegacyPlaystyleChangeOf,
   hoopLegacyPlaystyleCommandSchema,
   hoopLegacyPlaystyleCommitInputSchema,
@@ -14,7 +13,13 @@ import {
 } from '@hoop-rush/data-contracts';
 import { classifyArchetype, hoopLegacyPlayerOverall } from '@hoop-rush/engine';
 import { z } from 'zod';
-import { isStaleSaveError } from './stale-save.ts';
+import {
+  hoopLegacyReloadUniverseOrThrow,
+  hoopLegacySaveConflict as careerConflict,
+  hoopLegacyStaleOutcome,
+  hoopLegacyStaleOutcomeForSaveError,
+  hoopLegacyStoredCareerCommandReceipt,
+} from './command-execution.ts';
 import type { HoopLegacySeasonRepositoryPort } from './ports.ts';
 
 const openPlaystyleSchema = z.object({ universeId: idSchema }).strict();
@@ -98,10 +103,6 @@ export type HoopLegacyPlaystyleOutcome =
       readonly reason: string;
     } & HoopLegacyPlaystyleSnapshot)
   | ({ readonly kind: 'unchanged' } & HoopLegacyPlaystyleSnapshot);
-
-function careerConflict(message: string): Error {
-  return Object.assign(new Error(message), { name: 'SaveConflictError' });
-}
 
 function livePlayerOf(universe: HoopLegacyUniverse, playerId: string): SimulationPlayer | null {
   const league = universe.league ?? null;
@@ -200,11 +201,7 @@ async function reloadSnapshot(
   universeId: string,
   dependencies: { readonly repository: HoopLegacySeasonRepositoryPort },
 ): Promise<HoopLegacyPlaystyleSnapshot> {
-  const universe = await dependencies.repository.open(universeId);
-  if (universe === null) {
-    throw new Error(`hoop legacy: universe ${universeId} disappeared after its commit`);
-  }
-  return snapshotOf(universe);
+  return snapshotOf(await hoopLegacyReloadUniverseOrThrow(dependencies.repository, universeId));
 }
 
 /** Reads the controlled athlete's current saved style from the live roster. */
@@ -215,24 +212,6 @@ export async function openHoopLegacyPlaystyle(
   const parsed = openPlaystyleSchema.parse(input);
   const universe = await dependencies.repository.open(parsed.universeId);
   return universe === null ? null : snapshotOf(universe);
-}
-
-async function replayPlaystyle(
-  command: ReturnType<typeof hoopLegacyPlaystyleCommandSchema.parse>,
-  dependencies: { readonly repository: HoopLegacySeasonRepositoryPort },
-): Promise<HoopLegacyPlaystyleOutcome | null> {
-  const stored = await dependencies.repository.getCareerCommand(command.commandId);
-  if (stored === null) return null;
-  if (stored.kind !== 'playstyle' || canonicalJson(stored.command) !== canonicalJson(command)) {
-    throw careerConflict(
-      `hoop legacy: command ${command.commandId} was reused with a different playstyle request`,
-    );
-  }
-  return {
-    kind: 'replayed',
-    receipt: stored.receipt as HoopLegacyPlaystyleReceipt,
-    ...(await reloadSnapshot(command.universeId, dependencies)),
-  };
 }
 
 /**
@@ -247,19 +226,26 @@ export async function updateHoopLegacyPlaystyle(
   dependencies: { readonly repository: HoopLegacySeasonRepositoryPort },
 ): Promise<HoopLegacyPlaystyleOutcome> {
   const command = hoopLegacyPlaystyleCommandSchema.parse(input);
-  const replay = await replayPlaystyle(command, dependencies);
-  if (replay !== null) return replay;
+  const replayedReceipt = await hoopLegacyStoredCareerCommandReceipt<HoopLegacyPlaystyleReceipt>({
+    repository: dependencies.repository,
+    command,
+    expectedKind: 'playstyle',
+    conflictMessage: `hoop legacy: command ${command.commandId} was reused with a different playstyle request`,
+  });
+  if (replayedReceipt !== null) {
+    return {
+      kind: 'replayed',
+      receipt: replayedReceipt,
+      ...(await reloadSnapshot(command.universeId, dependencies)),
+    };
+  }
 
   const universe = await dependencies.repository.open(command.universeId);
   if (universe === null) {
     throw new Error(`hoop legacy: universe ${command.universeId} was not found`);
   }
   if (universe.revision !== command.expectedRevision) {
-    return {
-      kind: 'stale',
-      expectedRevision: command.expectedRevision,
-      actualRevision: universe.revision,
-    };
+    return hoopLegacyStaleOutcome(command.expectedRevision, universe.revision);
   }
   const current = snapshotOf(universe);
   const career = current.career;
@@ -305,12 +291,11 @@ export async function updateHoopLegacyPlaystyle(
       ...(await reloadSnapshot(command.universeId, dependencies)),
     };
   } catch (error) {
-    if (!isStaleSaveError(error)) throw error;
-    const latest = await dependencies.repository.open(command.universeId);
-    return {
-      kind: 'stale',
+    return hoopLegacyStaleOutcomeForSaveError({
+      error,
       expectedRevision: command.expectedRevision,
-      actualRevision: latest?.revision ?? universe.revision,
-    };
+      fallbackActualRevision: universe.revision,
+      loadLatestUniverse: () => dependencies.repository.open(command.universeId),
+    });
   }
 }

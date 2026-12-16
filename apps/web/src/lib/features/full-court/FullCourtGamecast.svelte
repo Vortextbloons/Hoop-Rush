@@ -22,6 +22,7 @@
   } from '#lib/gamecast/gamecast-box-score.js';
   import { gamecastPeriodLabel } from '#lib/gamecast/gamecast-broadcast-view.js';
   import { GamecastPlaybackLifecycle } from '#lib/gamecast/gamecast-playback-lifecycle.svelte.js';
+  import { gamecastLiveScore } from '#lib/gamecast/gamecast-live-score.js';
   import { ArrowUpRight } from '@lucide/svelte';
   import { onMount } from 'svelte';
   import GameScoreboard from '#lib/components/GameScoreboard.svelte';
@@ -183,23 +184,10 @@
 
   const userBox = $derived(homeIsUser ? liveBox.home : liveBox.away);
   const opponentBox = $derived(homeIsUser ? liveBox.away : liveBox.home);
-  const userScore = $derived(
-    finished
-      ? game.result[userSide].box.points
-      : userSideIndex === 0
-        ? (frame?.homeScore ?? 0)
-        : (frame?.awayScore ?? 0),
-  );
-  const opponentScore = $derived(
-    finished
-      ? game.result[homeIsUser ? 'away' : 'home'].box.points
-      : userSideIndex === 0
-        ? (frame?.awayScore ?? 0)
-        : (frame?.homeScore ?? 0),
-  );
-  const leader = $derived(
-    userScore === opponentScore ? null : userScore > opponentScore ? 'local' : 'opponent',
-  );
+  const liveScore = $derived(gamecastLiveScore(game.result, userSide, frame, finished));
+  const userScore = $derived(liveScore.userScore);
+  const opponentScore = $derived(liveScore.opponentScore);
+  const leader = $derived(liveScore.leader);
   const possession = $derived(
     frame?.kind !== 'trip' || frame.side === null
       ? null

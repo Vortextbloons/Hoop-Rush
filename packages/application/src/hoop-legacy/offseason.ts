@@ -5,7 +5,6 @@ import {
   HOOP_LEGACY_SEASON_FIXTURE_COUNT,
   HOOP_LEGACY_OFFSEASON_PLAN_CATALOG_VERSION,
   canPlay,
-  canonicalJson,
   hoopLegacyOffseasonCommandSchema,
   hoopLegacyOffseasonCommitInputSchema,
   hoopLegacySeasonEditionSchema,
@@ -66,7 +65,13 @@ import {
   type HoopLegacyRosterTeam,
 } from '@hoop-rush/engine';
 import { z } from 'zod';
-import { isStaleSaveError } from './stale-save.ts';
+import {
+  hoopLegacyReloadUniverseOrThrow,
+  hoopLegacySaveConflict as seasonConflict,
+  hoopLegacyStaleOutcome,
+  hoopLegacyStaleOutcomeForSaveError,
+  hoopLegacyStoredOffseasonCommand,
+} from './command-execution.ts';
 import { hoopLegacyPinnedPlayerVersionId, toHoopLegacySimulationPlayer } from './game.ts';
 import { hoopLegacyInitialSeasonCheckpoint } from './season-game.ts';
 import { buildHoopLegacySeasonStatLine } from './season-summary.ts';
@@ -162,10 +167,6 @@ export interface HoopLegacyCareerRecapSeason {
 export interface HoopLegacyCareerRecap {
   readonly career: HoopLegacyCareer;
   readonly seasons: readonly HoopLegacyCareerRecapSeason[];
-}
-
-function seasonConflict(message: string): Error {
-  return Object.assign(new Error(message), { name: 'SaveConflictError' });
 }
 
 interface SeasonTotals {
@@ -845,10 +846,7 @@ async function reloadSnapshot(
   dependencies: HoopLegacySeasonDependencies,
   completedSeasonKey?: string,
 ): Promise<HoopLegacyOffseasonSnapshot> {
-  const universe = await dependencies.repository.open(universeId);
-  if (universe === null) {
-    throw new Error(`hoop legacy: universe ${universeId} disappeared after its commit`);
-  }
+  const universe = await hoopLegacyReloadUniverseOrThrow(dependencies.repository, universeId);
   const checkpoint = await dependencies.repository.openSeason(universeId);
   if (checkpoint === null) {
     throw new Error(`hoop legacy: universe ${universeId} lost its season checkpoint`);
@@ -881,13 +879,12 @@ export async function advanceHoopLegacyOffseason(
     schemaVersion: HOOP_LEGACY_OFFSEASON_COMMAND_SCHEMA_VERSION,
     ...input,
   });
-  const stored = await dependencies.repository.getOffseasonCommand(command.commandId);
+  const stored = await hoopLegacyStoredOffseasonCommand({
+    repository: dependencies.repository,
+    commandId: command.commandId,
+    command,
+  });
   if (stored !== null) {
-    if (canonicalJson(stored.command) !== canonicalJson(command)) {
-      throw seasonConflict(
-        `hoop legacy: command ${command.commandId} was reused with a different offseason request`,
-      );
-    }
     return {
       kind: 'replayed',
       receipt: stored.receipt,
@@ -901,9 +898,7 @@ export async function advanceHoopLegacyOffseason(
   }
   if (universe.revision !== command.expectedRevision) {
     return {
-      kind: 'stale',
-      expectedRevision: command.expectedRevision,
-      actualRevision: universe.revision,
+      ...hoopLegacyStaleOutcome(command.expectedRevision, universe.revision),
       expectedSeasonKey: command.expectedSeasonKey,
       actualSeasonKey: universe.seasonKey,
     };
@@ -1226,15 +1221,16 @@ export async function advanceHoopLegacyOffseason(
       ...(await reloadSnapshot(command.universeId, dependencies, command.expectedSeasonKey)),
     };
   } catch (error) {
-    if (!isStaleSaveError(error)) throw error;
-    const latest = await dependencies.repository.open(command.universeId);
-    return {
-      kind: 'stale',
+    return hoopLegacyStaleOutcomeForSaveError({
+      error,
       expectedRevision: command.expectedRevision,
-      actualRevision: latest?.revision ?? universe.revision,
-      expectedSeasonKey: command.expectedSeasonKey,
-      actualSeasonKey: latest?.seasonKey ?? universe.seasonKey,
-    };
+      fallbackActualRevision: universe.revision,
+      loadLatestUniverse: () => dependencies.repository.open(command.universeId),
+      extraFields: (latest) => ({
+        expectedSeasonKey: command.expectedSeasonKey,
+        actualSeasonKey: latest?.seasonKey ?? universe.seasonKey,
+      }),
+    });
   }
 }
 

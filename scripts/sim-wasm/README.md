@@ -4,7 +4,12 @@ Standard games use `game.rs`. Havoc and Cap Rush use `possession.rs` for
 possessions, participant state, mutations, scoring attribution, event/scoring
 ledgers, and apron rules. TypeScript validates inputs, prepares probability tables,
 coordinates games and decodes final results. Auditing stays in TypeScript.
-The frozen TypeScript runtime under `legacy-runtime/` is benchmark-only.
+The frozen pre-migration TypeScript runtime is benchmark/parity-only and is no
+longer checked in; `legacy-runtime-materialize.ts` extracts it from git on
+demand (see "Frozen legacy runtime" below). The committed golden fixture at
+`packages/engine/src/modes/havoc/parity/fixtures/battle-parity.golden.json`
+is unaffected and is checked by `battle-parity.test.ts` against the live
+production runtime.
 
 `bun scripts/sim-wasm/battle-runtime-benchmark.ts` compares complete results,
 tapes, audits, facts, and digests before timing alternating legacy/current rounds.
@@ -23,6 +28,17 @@ Rust 1.97.0 was used for the initial production artifact. The build uses edition
 2024, optimization level 3, LTO, one codegen unit, aborting panics, and stripped
 symbols. No Cargo dependencies or wasm-bindgen installation are required.
 Temporary compiled files are removed after generation.
+
+The possession-trip ABI offsets (capacities, static/dynamic/output headers,
+the 40-field stat block, and the shot-plan/foul hook views) are declared once
+in `packages/engine/src/sim/wasm/possession-layout.ts`. Regenerate the
+TypeScript constants and the Rust const block `possession.rs` includes with
+`bun scripts/sim-wasm/generate-possession-layout.ts` (add `--check` to verify
+without writing), and commit the layout with both generated files. The
+possession source hash in `build.ts` folds in `possession-layout.gen.rs`, so
+a stale layout block is caught by `bun scripts/sim-wasm/build.ts --check`
+and `wasm-build.test.ts`. Encoding order, RNG, reconstruction, and hook
+interpretation stay hand-written in the bindings.
 
 Commit `packages/engine/src/sim/wasm/game.rs` and the generated
 `game-wasm.gen.ts` together, and the shared trip `possession.rs` with
@@ -98,13 +114,48 @@ seasons, draft UI, or persistence. Results go to `sim-wasm-modes-results.json`.
 bun scripts/sim-wasm/battle-runtime-benchmark.ts
 ```
 
-Compares the frozen pre-migration TypeScript battle/possession runtime in
-`scripts/sim-wasm/legacy-runtime/` with the live production runtime on the shared
+Compares the frozen pre-migration TypeScript battle/possession runtime
+(materialized from git, see below) with the live production runtime on the shared
 parity scenarios (plain, mutations, clones, fusion, foul-out, overtime, and both
 Cap Rush aprons). It asserts complete `deepStrictEqual` output parity, production
 digests, and apron facts before timing, alternates runtime order, and writes
 local `sim-wasm-battle-runtime-results.json`. Timings include simulation, audit,
 and digests; they are desktop Bun measurements, not browser or phone claims.
+
+## Frozen legacy runtime (materialized, not checked in)
+
+`battle-runtime-benchmark.ts` and `capture-battle-parity-baseline.ts` import the
+frozen runtime through `legacy-runtime-materialize.ts`, which extracts only the
+`scripts/sim-wasm/legacy-runtime` subtree from the pinned commit
+`3cfe4bb21a82f1be6d544dc25b1a610fcb6509c8` with per-file
+`git show <pin>:<path>`, into `.cache/sim-wasm-legacy-runtime/<pin>/` (`.cache/`
+is gitignored; `HOOP_LEGACY_RUNTIME_CACHE_DIR` overrides the base directory).
+Extraction goes to a sibling temp directory and is renamed into place only
+after a marker file (`.legacy-runtime-materialized.json`, holding the full pin
+SHA and file list) is written, so a warm cache is reused as-is — including
+offline — and is re-extracted if the marker or any listed file is missing. The
+only change applied to extracted TypeScript is the data-contracts import
+rewrite the checked-in copy already carried, recomputed to resolve from the
+materialized location to `<repo>/packages/data-contracts/src/index.ts`.
+
+Why this pin: `3cfe4bb21…` is the commit whose legacy-runtime tree matches the
+last checked-in copy. Its Cap Rush apron pass-interception values
+(`0.012` first-apron / `0.05` second-apron in
+`modes/cap-rush/apron-runtime.ts`) match the current Rust `possession.rs`.
+The materialized tree's own `README.md` still names `3e17805c3…` as the source
+snapshot the files were originally copied from; that older engine snapshot
+used `0.015` / `0.07`, so do not "correct" the pin to it, and do not pin
+engine files at any commit — the pin is specifically the legacy-runtime tree
+at `3cfe4bb21…`. Do not update the pinned reference to match production; that
+would make the benchmark compare new code with itself.
+
+Cold-cache limitation: if the pinned commit object is absent (shallow clone),
+materialization attempts one `git fetch --depth 1 origin <full-pin-sha>`. If
+it is still unavailable (offline, or the remote refuses the fetch), the
+scripts fail with an error naming the pin and the remedy
+(`git fetch --depth 1 origin 3cfe4bb21a82f1be6d544dc25b1a610fcb6509c8` or a
+full `git fetch origin`, then re-run) rather than falling back to any other
+reference. These scripts are dev-only and are not part of CI verification.
 
 The general TypeScript canonical serializer stays active for untyped values and
 existing immutable snapshot/state-digest paths. Typed game contracts use native

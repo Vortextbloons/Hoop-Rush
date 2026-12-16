@@ -4,14 +4,11 @@
 // the TypeScript reference stepper) and owns every mode rule through the hook
 // imports. Rust owns the per-trip state machine, seeded draws, clock, fouls,
 // shots, free throws, rebounds, continuations, and stat accounting.
-const CAPACITY: usize = 131_072;
-const OUTPUT_CAPACITY: usize = 2_048;
-const MAX_UNITS: usize = 11;
-const STAT_FIELDS: usize = 40;
+include!("possession-layout.gen.rs");
 
 static mut INPUT: [f64; CAPACITY] = [0.0; CAPACITY];
 static mut OUTPUT: [f64; OUTPUT_CAPACITY] = [0.0; OUTPUT_CAPACITY];
-static mut HOOK_OUT: [f64; 64] = [0.0; 64];
+static mut HOOK_OUT: [f64; HOOK_CAPACITY] = [0.0; HOOK_CAPACITY];
 
 #[derive(Clone)]
 struct ApronFact {
@@ -765,22 +762,24 @@ impl Trip<'_> {
         if !has {
             return Plan::none();
         }
-        let values = unsafe { core::slice::from_raw_parts(out, 28) };
+        let values =
+            unsafe { core::slice::from_raw_parts(out, POSSESSION_HOOK_SHOT_PLAN_DOUBLES) };
         let mut reach_contest = [0.0; 10];
         let mut reach_block = [0.0; 10];
         for index in 0..10 {
-            reach_contest[index] = values[8 + index];
-            reach_block[index] = values[18 + index];
+            reach_contest[index] =
+                values[POSSESSION_HOOK_SHOT_PLAN_REACH_CONTEST_POINT_DELTA + index];
+            reach_block[index] = values[POSSESSION_HOOK_SHOT_PLAN_REACH_BLOCK_POINT_DELTA + index];
         }
         Plan {
             has: true,
-            defender: values[0] as i32,
-            contest_scale: values[1],
-            contest_delta: values[2],
-            make_delta: values[3],
-            block_delta: values[4],
-            shot_kind: values[5] as usize,
-            putback: values[6] != 0.0,
+            defender: values[POSSESSION_HOOK_SHOT_PLAN_DEFENDER_SLOT] as i32,
+            contest_scale: values[POSSESSION_HOOK_SHOT_PLAN_CONTEST_SCALE],
+            contest_delta: values[POSSESSION_HOOK_SHOT_PLAN_CONTEST_POINT_DELTA],
+            make_delta: values[POSSESSION_HOOK_SHOT_PLAN_MAKE_POINT_DELTA],
+            block_delta: values[POSSESSION_HOOK_SHOT_PLAN_BLOCK_POINT_DELTA],
+            shot_kind: values[POSSESSION_HOOK_SHOT_PLAN_SHOT_KIND] as usize,
+            putback: values[POSSESSION_HOOK_SHOT_PLAN_PUTBACK] != 0.0,
             reach_contest,
             reach_block,
         }
@@ -829,13 +828,15 @@ impl Trip<'_> {
         if !has {
             return FoulAwards::none();
         }
-        let values = unsafe { core::slice::from_raw_parts(out, 8) };
+        let values =
+            unsafe { core::slice::from_raw_parts(out, POSSESSION_HOOK_FOUL_DOUBLES) };
         FoulAwards {
-            free_throws: values[0] as usize,
-            bonus_attempts: values[1] as usize,
-            technical: values[2] as usize,
-            technical_for_defense: values[3] != 0.0,
-            double_or_nothing: values[4] as usize,
+            free_throws: values[POSSESSION_HOOK_FOUL_FREE_THROWS_AWARDED] as usize,
+            bonus_attempts: values[POSSESSION_HOOK_FOUL_BONUS_ATTEMPTS] as usize,
+            technical: values[POSSESSION_HOOK_FOUL_TECHNICAL_FREE_THROWS] as usize,
+            technical_for_defense: values[POSSESSION_HOOK_FOUL_TECHNICAL_FOR_DEFENSE] != 0.0,
+            double_or_nothing: values[POSSESSION_HOOK_FOUL_DOUBLE_OR_NOTHING_FREE_THROWS]
+                as usize,
         }
     }
     fn host_field_goal(
@@ -1166,7 +1167,7 @@ impl Trip<'_> {
         self.sync();
         let offense = self.offense;
         let defense = 1 - offense;
-        let forced = self.dynamic[11 + offense] as i32;
+        let forced = self.dynamic[POSSESSION_DYNAMIC_FORCED_ACTOR + offense] as i32;
         let handler = if forced >= 0 {
             forced as usize
         } else {
@@ -1417,7 +1418,7 @@ impl Trip<'_> {
         self.phase_shot();
     }
     fn resolve_shot(&mut self, offense: usize, defense: usize, handler: i32) -> Outcome {
-        let forced = self.dynamic[11 + offense] as i32;
+        let forced = self.dynamic[POSSESSION_DYNAMIC_FORCED_ACTOR + offense] as i32;
         let initiator = if forced >= 0 {
             forced as usize
         } else if handler >= 0 {
@@ -1449,7 +1450,7 @@ impl Trip<'_> {
             }
         }
         let interception = if passed {
-            self.dynamic[13 + offense]
+            self.dynamic[POSSESSION_DYNAMIC_PASS_INTERCEPTION_CHANCE + offense]
         } else {
             0.0
         };
@@ -2064,26 +2065,26 @@ impl Trip<'_> {
     }
     fn write_output(&self) {
         let output = unsafe { core::slice::from_raw_parts_mut(output_ptr(), OUTPUT_CAPACITY) };
-        output[0] = self.ended as u32 as f64;
-        output[1] = self.period_ended as u32 as f64;
-        output[2] = self.remaining;
-        output[3] = self.period_fouls[0];
-        output[4] = self.period_fouls[1];
-        output[5] = self.possession_start as f64;
-        output[6] = self.clock.unwrap_or(-1.0);
-        output[7] = (self.handler >= 0) as u32 as f64;
-        output[8] = self.handler.max(0) as f64;
-        output[9] = (self.shooter >= 0) as u32 as f64;
-        output[10] = self.shooter.max(0) as f64;
-        output[11] = (self.defender >= 0) as u32 as f64;
-        output[12] = self.defender.max(0) as f64;
-        output[13] = self.trip_rebounds[0];
-        output[14] = self.trip_rebounds[1];
-        output[15] = self.race_home;
-        output[16] = self.race_away;
-        output[17] = self.race_decided as f64;
-        output[18] = self.rng.state as f64;
-        let mut cursor = 19;
+        output[POSSESSION_OUTPUT_ENDED] = self.ended as u32 as f64;
+        output[POSSESSION_OUTPUT_PERIOD_ENDED] = self.period_ended as u32 as f64;
+        output[POSSESSION_OUTPUT_SECONDS_REMAINING] = self.remaining;
+        output[POSSESSION_OUTPUT_PERIOD_FOULS] = self.period_fouls[0];
+        output[POSSESSION_OUTPUT_PERIOD_FOULS + 1] = self.period_fouls[1];
+        output[POSSESSION_OUTPUT_POSSESSION_START_INDEX] = self.possession_start as f64;
+        output[POSSESSION_OUTPUT_SHOT_CLOCK] = self.clock.unwrap_or(-1.0);
+        output[POSSESSION_OUTPUT_HANDLER_VALID] = (self.handler >= 0) as u32 as f64;
+        output[POSSESSION_OUTPUT_HANDLER] = self.handler.max(0) as f64;
+        output[POSSESSION_OUTPUT_SHOOTER_VALID] = (self.shooter >= 0) as u32 as f64;
+        output[POSSESSION_OUTPUT_SHOOTER] = self.shooter.max(0) as f64;
+        output[POSSESSION_OUTPUT_DEFENDER_VALID] = (self.defender >= 0) as u32 as f64;
+        output[POSSESSION_OUTPUT_DEFENDER] = self.defender.max(0) as f64;
+        output[POSSESSION_OUTPUT_TRIP_REBOUNDS] = self.trip_rebounds[0];
+        output[POSSESSION_OUTPUT_TRIP_REBOUNDS + 1] = self.trip_rebounds[1];
+        output[POSSESSION_OUTPUT_RACE_HOME] = self.race_home;
+        output[POSSESSION_OUTPUT_RACE_AWAY] = self.race_away;
+        output[POSSESSION_OUTPUT_RACE_DECIDED] = self.race_decided as f64;
+        output[POSSESSION_OUTPUT_RNG_STATE] = self.rng.state as f64;
+        let mut cursor = POSSESSION_OUTPUT_PERSONAL_FOULS_OFFSET;
         for side in 0..2 {
             for player in 0..self.teams[side].count {
                 output[cursor] = self.personal[side][player];
@@ -2151,7 +2152,11 @@ pub extern "C" fn run_trip() -> u32 {
     let _struck1 = reader.f();
     let internal_rng = reader.f() != 0.0;
     c.internal_rng = internal_rng;
-    if count0 < 2 || count0 > 10 || count1 < 2 || count1 > 10 {
+    if count0 < 2
+        || count0 > POSSESSION_MAX_PLAYERS_PER_SIDE
+        || count1 < 2
+        || count1 > POSSESSION_MAX_PLAYERS_PER_SIDE
+    {
         return 2;
     }
     let team0 = Team::read(&mut reader, count0, count1);
@@ -2161,14 +2166,14 @@ pub extern "C" fn run_trip() -> u32 {
         return 4;
     }
     let dynamic = &data[dynamic_offset..];
-    let offense = dynamic[0] as usize;
+    let offense = dynamic[POSSESSION_DYNAMIC_OFFENSE] as usize;
     if offense > 1 {
         return 3;
     }
-    let clock_init = dynamic[6];
+    let clock_init = dynamic[POSSESSION_DYNAMIC_SHOT_CLOCK];
     let mut personal = [[0.0_f64; 10]; 2];
-    let evidence_base = 16 + count0 + count1;
-    let mut cursor = 16;
+    let evidence_base = POSSESSION_DYNAMIC_EVIDENCE_BASE_OFFSET + count0 + count1;
+    let mut cursor = POSSESSION_DYNAMIC_PERSONAL_FOULS_OFFSET;
     for side in 0..2 {
         for player in 0..teams[side].count {
             personal[side][player] = dynamic[cursor];
@@ -2181,16 +2186,19 @@ pub extern "C" fn run_trip() -> u32 {
         dynamic,
         battle: 0,
         rng: Rng {
-            state: dynamic[15] as u32,
+            state: dynamic[POSSESSION_DYNAMIC_RNG_STATE] as u32,
             internal: c.internal_rng,
         },
         offense,
-        remaining: dynamic[1],
-        started_remaining: dynamic[1],
-        period_index: dynamic[2] as usize,
-        period_fouls: [dynamic[3], dynamic[4]],
+        remaining: dynamic[POSSESSION_DYNAMIC_SECONDS_REMAINING],
+        started_remaining: dynamic[POSSESSION_DYNAMIC_SECONDS_REMAINING],
+        period_index: dynamic[POSSESSION_DYNAMIC_PERIOD_INDEX] as usize,
+        period_fouls: [
+            dynamic[POSSESSION_DYNAMIC_PERIOD_FOULS],
+            dynamic[POSSESSION_DYNAMIC_PERIOD_FOULS + 1],
+        ],
         personal,
-        possession_start: dynamic[5] as usize,
+        possession_start: dynamic[POSSESSION_DYNAMIC_POSSESSION_START_INDEX] as usize,
         clock: if clock_init >= 0.0 {
             Some(clock_init)
         } else {
@@ -2205,10 +2213,10 @@ pub extern "C" fn run_trip() -> u32 {
         defender: -1,
         trip_rebounds: [0.0, 0.0],
         stats: [[[0.0; STAT_FIELDS]; MAX_UNITS]; 2],
-        race_decided: dynamic[7] as usize,
-        race_home: dynamic[8],
-        race_away: dynamic[9],
-        race_target: dynamic[10],
+        race_decided: dynamic[POSSESSION_DYNAMIC_RACE_DECIDED] as usize,
+        race_home: dynamic[POSSESSION_DYNAMIC_RACE_HOME],
+        race_away: dynamic[POSSESSION_DYNAMIC_RACE_AWAY],
+        race_target: dynamic[POSSESSION_DYNAMIC_RACE_TARGET],
         evidence_base,
         done: false,
         ended: false,
@@ -5665,15 +5673,15 @@ pub extern "C" fn battle_trip(handle: u32, offense: u32, seconds: f64) -> u32 {
     let team1 = Team::read(&mut reader1, count1, count0);
     let teams = [team0, team1];
     let mut dynamic = [0.0f64; 96];
-    dynamic[0] = offense as f64;
-    dynamic[1] = seconds;
-    dynamic[2] = (battle.period - 1) as f64;
-    dynamic[3] = battle.period_fouls[0];
-    dynamic[4] = battle.period_fouls[1];
-    dynamic[5] = battle.possession_start as f64;
-    dynamic[6] = battle.clock.map_or(-1.0, |clock| clock);
-    dynamic[7] = 0.0;
-    dynamic[15] = battle.rng_state as f64;
+    dynamic[POSSESSION_DYNAMIC_OFFENSE] = offense as f64;
+    dynamic[POSSESSION_DYNAMIC_SECONDS_REMAINING] = seconds;
+    dynamic[POSSESSION_DYNAMIC_PERIOD_INDEX] = (battle.period - 1) as f64;
+    dynamic[POSSESSION_DYNAMIC_PERIOD_FOULS] = battle.period_fouls[0];
+    dynamic[POSSESSION_DYNAMIC_PERIOD_FOULS + 1] = battle.period_fouls[1];
+    dynamic[POSSESSION_DYNAMIC_POSSESSION_START_INDEX] = battle.possession_start as f64;
+    dynamic[POSSESSION_DYNAMIC_SHOT_CLOCK] = battle.clock.map_or(-1.0, |clock| clock);
+    dynamic[POSSESSION_DYNAMIC_RACE_DECIDED] = 0.0;
+    dynamic[POSSESSION_DYNAMIC_RNG_STATE] = battle.rng_state as f64;
     for side in 0..2 {
         let forced = {
             let mut value = -1.0;
@@ -5705,21 +5713,21 @@ pub extern "C" fn battle_trip(handle: u32, offense: u32, seconds: f64) -> u32 {
             }
             value
         };
-        dynamic[11 + side] = forced;
+        dynamic[POSSESSION_DYNAMIC_FORCED_ACTOR + side] = forced;
         let mut chance = 0.0f64;
         for apron_handle in battle.aprons.iter() {
             chance = chance.max(apron_interception_chance(*apron_handle as u32, side as u32));
         }
-        dynamic[13 + side] = chance;
+        dynamic[POSSESSION_DYNAMIC_PASS_INTERCEPTION_CHANCE + side] = chance;
     }
-    let mut cursor = 16;
+    let mut cursor = POSSESSION_DYNAMIC_PERSONAL_FOULS_OFFSET;
     for side in 0..2 {
         for &index in &battle.teams[side].active {
             dynamic[cursor] = battle.participants[index].personal_fouls;
             cursor += 1;
         }
     }
-    let evidence_base = 16 + count0 + count1;
+    let evidence_base = POSSESSION_DYNAMIC_EVIDENCE_BASE_OFFSET + count0 + count1;
     let mut cursor = evidence_base;
     for side in 0..2 {
         for &index in &battle.teams[side].active {

@@ -5,21 +5,31 @@ import type {
   FullCourtRotationUnitInput as FullCourtRotationUnitInputContract,
   SimulationPlayer,
 } from '@hoop-rush/data-contracts';
-import { FULL_COURT_UNIT_MINUTE_BUDGET, LINEUP_STRUCTURE } from '@hoop-rush/data-contracts';
+import {
+  FULL_COURT_MAX_PLAYER_MINUTES,
+  FULL_COURT_MAX_ROTATION_PLAYERS,
+  FULL_COURT_MIN_ROTATION_PLAYERS,
+  FULL_COURT_REGULATION_SECONDS,
+  FULL_COURT_REGULATION_TEAM_SECONDS,
+  FULL_COURT_UNIT_MINUTE_BUDGET,
+  LINEUP_STRUCTURE,
+} from '@hoop-rush/data-contracts';
 import { clamp } from '../../domain/math.ts';
 import { canPlay } from '../../domain/positions.ts';
 import { slotRequirement } from '../../domain/lineup.ts';
 
 export const FULL_COURT_ROTATION_VERSION = 'full-court-rotation-v2';
 
-export const FULL_COURT_MIN_ROSTER = 5;
-export const FULL_COURT_MAX_ROSTER = 12;
+export const FULL_COURT_MIN_ROSTER = FULL_COURT_MIN_ROTATION_PLAYERS;
+export const FULL_COURT_MAX_ROSTER = FULL_COURT_MAX_ROTATION_PLAYERS;
 export const FULL_COURT_FOUL_LIMIT = 6;
 
-/** Live game seconds in regulation; five players make 240 player-minutes. */
-export const FULL_COURT_REGULATION_SECONDS = 48 * 60;
-export const FULL_COURT_REGULATION_TEAM_SECONDS = 240 * 60;
-export const FULL_COURT_MAX_PLAYER_MINUTES = 48;
+/** Canonical regulation bounds live in data-contracts; re-exported for existing callers. */
+export {
+  FULL_COURT_MAX_PLAYER_MINUTES,
+  FULL_COURT_REGULATION_SECONDS,
+  FULL_COURT_REGULATION_TEAM_SECONDS,
+};
 export const FULL_COURT_MAX_PLAYER_SECONDS = FULL_COURT_MAX_PLAYER_MINUTES * 60;
 export const FULL_COURT_OVERTIME_PLAYER_SECONDS = 5 * 60;
 
@@ -788,7 +798,7 @@ export function resolveRotationPlan(
     ) {
       throw new FullCourtSetupError(
         'invalid-lineup',
-        'Named units share 12 planned minutes in the second quarter.',
+        `Named units share ${String(FULL_COURT_UNIT_MINUTE_BUDGET)} planned minutes in the second quarter.`,
       );
     }
     units.push({
