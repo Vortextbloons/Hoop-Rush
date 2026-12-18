@@ -26,17 +26,3 @@ export function identifyWeaknesses(
   }
   return weaknesses;
 }
-export function weaknessPenalty(
-  model: ProjectionModelArtifact,
-  weaknesses: readonly ProjectionWeakness[],
-): number {
-  const severityWeight = { critical: 3, major: 2, minor: 1 };
-  let penalty = 0;
-  for (const weakness of weaknesses) {
-    const policy = model.weaknesses.find((entry) => entry.code === weakness.code);
-    const weight = policy?.weight ?? 1;
-    const level = severityWeight[weakness.severity];
-    penalty += weight * level * level;
-  }
-  return penalty;
-}

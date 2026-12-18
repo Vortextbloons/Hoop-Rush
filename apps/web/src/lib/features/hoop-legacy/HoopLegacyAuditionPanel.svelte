@@ -27,12 +27,12 @@
   }
 </script>
 
-<Panel as="section" padding="lg" class="hl-audition" aria-label="Rotation audition">
-  <div class="hl-audition-head">
+<Panel as="section" padding="lg" aria-label="Rotation audition">
+  <div class="hl-head gap-3">
     <div>
-      <p class="hl-kicker">Rotation opportunity</p>
-      <h2>{view.headline}</h2>
-      <p class="hl-audition-detail">{view.detail}</p>
+      <p class="hl-kick">Rotation opportunity</p>
+      <h2 class="hl-title hl-title--sm">{view.headline}</h2>
+      <p class="hl-copy">{view.detail}</p>
     </div>
     <Badge
       tone={view.status === 'ready'
@@ -53,42 +53,44 @@
     </Badge>
   </div>
 
-  <HoopLegacyFactsList
-    variant="audition"
-    items={[
-      { label: 'Estimate at this pick', value: view.outlook.minutesEstimateLabel },
-      ...(view.actualMinutesLabel !== null
-        ? [{ label: 'Actual · committed games', value: view.actualMinutesLabel }]
-        : []),
-      { label: 'Contract', value: view.outlook.contractLabel },
-      {
-        label: 'Opening',
-        value: `${view.outlook.openingLabel} · ${view.outlook.openingDetail}`,
-      },
-      {
-        label: 'Coach watches',
-        value: view.outlook.evaluation.map((criterion) => criterion.label).join(' · '),
-      },
-      { label: 'Review', value: view.reviewWindowLabel },
-    ]}
-  />
+  <div class="mt-4">
+    <HoopLegacyFactsList
+      variant="audition"
+      items={[
+        { label: 'Estimate at this pick', value: view.outlook.minutesEstimateLabel },
+        ...(view.actualMinutesLabel !== null
+          ? [{ label: 'Actual · committed games', value: view.actualMinutesLabel }]
+          : []),
+        { label: 'Contract', value: view.outlook.contractLabel },
+        {
+          label: 'Opening',
+          value: `${view.outlook.openingLabel} · ${view.outlook.openingDetail}`,
+        },
+        {
+          label: 'Coach watches',
+          value: view.outlook.evaluation.map((criterion) => criterion.label).join(' · '),
+        },
+        { label: 'Review', value: view.reviewWindowLabel },
+      ]}
+    />
+  </div>
 
   {#if view.competitors.length > 0}
-    <div class="hl-audition-ahead">
-      <span class="hl-kicker">Who is ahead</span>
-      <ul>
+    <div class="mt-5">
+      <span class="hl-kick">Who is ahead</span>
+      <ul class="hl-list mt-2">
         {#each view.competitors as competitor (competitor.playerId)}
-          <li>
+          <li class="hl-row">
             <HoopLegacyCompetitorFace
               playerId={competitor.playerId}
               displayName={competitor.displayName}
             />
-            <span class="hl-audition-ahead-name">{competitor.displayName}</span>
-            <span class="hl-audition-ahead-stats">
-              <span class="hl-audition-ovr">{competitor.overall} OVR</span>
+            <span class="min-w-0 flex-1 font-semibold">{competitor.displayName}</span>
+            <span class="hl-muted flex gap-2 text-sm">
+              <span class="font-bold text-[var(--hl-gold)]">{competitor.overall} OVR</span>
               <span>{competitor.minutesLabel}</span>
               {#if !competitor.available}
-                <span class="hl-audition-out">Out</span>
+                <span class="font-bold text-[var(--hl-negative)]">Out</span>
               {/if}
             </span>
           </li>
@@ -98,17 +100,20 @@
   {/if}
 
   {#if view.evidenceLabel !== null}
-    <p class="hl-audition-evidence">
+    <p class="hl-note">
       {view.evidenceLabel}{#if view.performanceLabel !== null}
         {view.performanceLabel}{/if}
     </p>
   {/if}
 
   {#if view.outcomeLabel !== null}
-    <p class="hl-audition-outcome"><Trophy size={15} aria-hidden="true" /> {view.outcomeLabel}</p>
+    <p class="mt-3 font-bold text-[var(--hl-gold)]">
+      <Trophy size={15} aria-hidden="true" class="mr-1 inline" />
+      {view.outcomeLabel}
+    </p>
   {/if}
 
-  <p class="hl-audition-note">{view.outlook.earnMore} {view.savedNote}</p>
+  <p class="hl-note">{view.outlook.earnMore} {view.savedNote}</p>
 
   {@const auditionError = view.error}
   {#if auditionError !== null}
@@ -126,7 +131,7 @@
   {/if}
 
   {#if view.canStart && onStart}
-    <div class="hl-audition-actions">
+    <div class="hl-actions">
       <Button tone="primary" disabled={view.busy} loading={view.busy} onclick={() => run(onStart)}>
         Start rotation trial
       </Button>
@@ -134,7 +139,7 @@
   {/if}
 
   {#if view.allowedDecisions.length > 0 && onReview}
-    <div class="hl-audition-actions">
+    <div class="hl-actions">
       {#each view.allowedDecisions as option (option.decision)}
         <Button
           tone={option.decision === 'end' ? 'secondary' : 'primary'}
@@ -146,142 +151,8 @@
         </Button>
       {/each}
     </div>
-    <p class="hl-audition-note">
+    <p class="hl-note">
       The review uses committed box scores. Each choice changes the next game's workload.
     </p>
   {/if}
 </Panel>
-
-<style>
-  .hl-audition-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: start;
-    justify-content: space-between;
-    gap: 0.5rem;
-  }
-
-  :global(.hl-audition h2) {
-    margin: 0.2rem 0 0;
-    font-family: var(--font-display);
-    font-size: 1.5rem;
-    font-weight: 900;
-    line-height: 1.05;
-    text-transform: uppercase;
-  }
-
-  .hl-audition-detail {
-    margin: 0.4rem 0 0;
-    color: var(--hl-muted);
-    font-size: 0.8rem;
-    line-height: 1.5;
-  }
-
-  .hl-audition-ahead {
-    display: grid;
-    gap: 0.25rem;
-    margin-top: 0.9rem;
-    padding-top: 0.55rem;
-    border-top: 1px solid var(--hl-line);
-  }
-
-  .hl-audition-ahead ul {
-    display: grid;
-    gap: 0.2rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .hl-audition-ahead li {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.35rem 0.55rem;
-    font-size: 0.75rem;
-  }
-
-  .hl-audition-ahead-name {
-    min-width: 0;
-    flex: 1 1 8rem;
-    font-weight: 600;
-    overflow-wrap: anywhere;
-  }
-
-  .hl-audition-ahead-stats {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.3rem;
-    color: var(--hl-muted);
-  }
-
-  .hl-audition-ovr {
-    padding: 0.08rem 0.35rem;
-    border: 1px solid color-mix(in srgb, var(--hl-gold) 55%, var(--hl-line));
-    border-radius: 0.35rem;
-    color: var(--hl-gold);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 700;
-    white-space: nowrap;
-  }
-
-  .hl-audition-out {
-    padding: 0.08rem 0.35rem;
-    border: 1px solid color-mix(in srgb, var(--hl-negative) 55%, var(--hl-line));
-    border-radius: 0.35rem;
-    color: var(--hl-negative);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-  }
-
-  .hl-audition-evidence,
-  .hl-audition-outcome,
-  .hl-audition-note {
-    margin: 0.65rem 0 0;
-    color: var(--hl-muted);
-    font-size: 0.72rem;
-    line-height: 1.5;
-  }
-
-  .hl-audition-outcome {
-    display: flex;
-    align-items: center;
-    gap: 0.3rem;
-    padding: 0.55rem 0.7rem;
-    border: 1px solid color-mix(in srgb, var(--hl-gold) 45%, var(--hl-line));
-    border-radius: 0.6rem;
-    background: color-mix(in srgb, var(--hl-gold) 8%, transparent);
-    color: var(--hl-gold);
-    font-weight: 700;
-    animation: hl-audition-outcome-in 450ms ease-out both;
-  }
-
-  @keyframes hl-audition-outcome-in {
-    from {
-      opacity: 0;
-      transform: translateY(6px) scale(0.985);
-    }
-    to {
-      opacity: 1;
-      transform: none;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .hl-audition-outcome {
-      animation: none;
-    }
-  }
-
-  .hl-audition-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    margin-top: 0.9rem;
-  }
-</style>

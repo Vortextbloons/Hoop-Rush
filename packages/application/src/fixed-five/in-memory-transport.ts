@@ -35,18 +35,18 @@ import {
   patchMember,
 } from '../multiplayer/in-memory-transport-support.ts';
 import {
-  decideCommandAdmission,
-  rememberAcceptedCommand,
   type CommandRejectionCodes,
   type SafeParsedSchema,
 } from '../multiplayer/command-admission.ts';
 import { isDuelBroadcastRoom, isShared82BroadcastRoom } from './room-capabilities.ts';
 import {
   autopickFallback,
+  createRoomCommandRouter,
   emptyGameVotes,
   recordGameConfirmation,
   recordGameProposal,
   verifiedGameResult,
+  type InMemoryCommandRoom,
   type InMemoryFallbackCommitment,
   type InMemoryGameVotes,
 } from '../multiplayer/in-memory-series-room.ts';
@@ -121,14 +121,20 @@ function sandboxPickerForSnapshot(
   if (!snapshot.rootSeed) throw new Error('sandbox snake room is missing a root seed');
   return sandboxPicker(snapshot.rootSeed, pickOrdinal);
 }
-interface RoomRecord extends InMemoryRoomRecord<
-  FixedFiveRoomSnapshot,
-  never,
-  FixedFiveVerificationReceipt,
-  InMemoryFallbackCommitment<FixedFiveCommandPayload>
-> {
-  commands: FixedFiveCommand[];
-  payloadHashes: Map<string, string>;
+type FixedFiveOutboundCommand = Omit<FixedFiveCommand, 'ordinal'> & {
+  ordinal?: number;
+  expectedRevision?: number;
+};
+
+interface RoomRecord
+  extends
+    InMemoryRoomRecord<
+      FixedFiveRoomSnapshot,
+      never,
+      FixedFiveVerificationReceipt,
+      InMemoryFallbackCommitment<FixedFiveCommandPayload>
+    >,
+    InMemoryCommandRoom<FixedFiveRoomSnapshot, FixedFiveCommand> {
   gameState: InMemoryGameVotes;
 }
 export function createInMemoryFixedFiveTransport(options: {
@@ -226,7 +232,16 @@ export function createInMemoryFixedFiveTransport(options: {
     };
     record.gameState = emptyGameVotes();
   }
-  function duelBroadcastRejection(record: RoomRecord, command: FixedFiveCommand): string | null {
+  let pendingBroadcast: ((record: RoomRecord, command: FixedFiveCommand) => void) | null = null;
+
+  function planBroadcastCommand(
+    record: RoomRecord,
+    command: {
+      actorParticipantId: FixedFiveParticipantId;
+      payload: FixedFiveCommandPayload;
+    },
+  ): string | null {
+    pendingBroadcast = null;
     const payload = command.payload;
     const broadcastKind =
       payload.kind === 'ready-next-game' ||
@@ -234,6 +249,7 @@ export function createInMemoryFixedFiveTransport(options: {
       payload.kind === 'propose-game-result' ||
       payload.kind === 'confirm-game-result';
     if (!broadcastKind) return null;
+    const phase = record.snapshot.phase;
     if (isShared82BroadcastRoom(record.snapshot.settings)) {
       if (payload.kind === 'ready-next-game') return 'illegal-move';
       const progress = record.snapshot.seasonBroadcast;
@@ -249,9 +265,7 @@ export function createInMemoryFixedFiveTransport(options: {
             return 'illegal-move';
           }
         }
-        if (eligible.length === 0) {
-          return 'illegal-move';
-        }
+        if (eligible.length === 0) return 'illegal-move';
         if (
           progress &&
           (progress.eligibleGameNumbers.length !== eligible.length ||
@@ -262,39 +276,94 @@ export function createInMemoryFixedFiveTransport(options: {
         const lastCompleted = progress?.lastCompletedGameNumber ?? null;
         const next = eligible.find((number) => lastCompleted === null || number > lastCompleted);
         if (next !== payload.gameNumber) return 'turn';
+        const gameNumber = payload.gameNumber;
+        pendingBroadcast = (current) => {
+          const eligibleGameNumbers =
+            current.snapshot.seasonBroadcast?.eligibleGameNumbers ?? eligible;
+          current.snapshot = {
+            ...current.snapshot,
+            phase: 'broadcasting',
+            broadcast: {
+              gameNumber,
+              startedAtIso: nowIso(clock),
+              durationMs: FIXED_FIVE_DUEL_BROADCAST_MS,
+            },
+            seasonBroadcast: {
+              eligibleGameNumbers,
+              lastCompletedGameNumber:
+                current.snapshot.seasonBroadcast?.lastCompletedGameNumber ?? null,
+            },
+          };
+        };
         return null;
       }
       if (
-        (record.snapshot.phase !== 'broadcasting' && record.snapshot.phase !== 'game-results') ||
+        (phase !== 'broadcasting' && phase !== 'game-results') ||
         record.snapshot.broadcast?.gameNumber !== payload.gameNumber ||
         progress === null
       ) {
         return 'phase';
       }
-      if (payload.kind === 'propose-game-result') return null;
+      const actor = command.actorParticipantId;
+      if (payload.kind === 'propose-game-result') {
+        pendingBroadcast = (current) => {
+          recordGameProposal(current.gameState, actor, payload);
+          current.snapshot = { ...current.snapshot, phase: 'game-results' };
+        };
+        return null;
+      }
       const matching = Object.values(record.gameState.proposals).some(
         (proposal) =>
           proposal.gameNumber === payload.gameNumber &&
           proposal.resultDigest === payload.resultDigest,
       );
-      return matching ? null : 'illegal-move';
+      if (!matching) return 'illegal-move';
+      pendingBroadcast = (current) => {
+        recordGameConfirmation(current.gameState, actor, payload);
+        const confirmed = verifiedGameResult(current.gameState);
+        if (!confirmed) return;
+        const seasonBroadcast = current.snapshot.seasonBroadcast;
+        if (!seasonBroadcast) return;
+        current.snapshot = {
+          ...current.snapshot,
+          phase: 'simulating',
+          broadcast: null,
+          seasonBroadcast: {
+            ...seasonBroadcast,
+            lastCompletedGameNumber: confirmed.gameNumber,
+          },
+        };
+        current.gameState = emptyGameVotes();
+      };
+      return null;
     }
     if (!isDuelBroadcastRoom(record.snapshot.settings)) return 'illegal-move';
     const series = record.snapshot.series;
     if (!series) return 'phase';
+    const actor = command.actorParticipantId;
     if (payload.kind === 'ready-next-game') {
-      if (record.snapshot.phase !== 'preparing-game') return 'phase';
+      if (phase !== 'preparing-game') return 'phase';
       if (payload.gameNumber !== series.currentGameNumber) return 'turn';
+      pendingBroadcast = (current) => {
+        current.snapshot = {
+          ...current.snapshot,
+          members: current.snapshot.members.map((member) =>
+            member.participantId === actor
+              ? { ...member, nextGameReady: payload.ready ? payload.gameNumber : null }
+              : member,
+          ),
+        };
+      };
       return null;
     }
     if (payload.kind === 'broadcast-start') {
       if (
         record.snapshot.broadcast?.gameNumber === payload.gameNumber &&
-        (record.snapshot.phase === 'broadcasting' || record.snapshot.phase === 'game-results')
+        (phase === 'broadcasting' || phase === 'game-results')
       ) {
         return null;
       }
-      if (record.snapshot.phase !== 'preparing-game') return 'phase';
+      if (phase !== 'preparing-game') return 'phase';
       if (payload.gameNumber !== series.currentGameNumber) return 'turn';
       const readyCount = record.snapshot.members.filter(
         (member) => member.nextGameReady === payload.gameNumber,
@@ -302,22 +371,41 @@ export function createInMemoryFixedFiveTransport(options: {
       if (readyCount < 2) {
         if (payload.auto !== true || clock() - record.updatedAt < 60_000) return 'not-ready';
       }
+      const gameNumber = payload.gameNumber;
+      pendingBroadcast = (current) => {
+        if (current.snapshot.broadcast?.gameNumber === gameNumber) return;
+        let members = current.snapshot.members;
+        const ready = members.filter((member) => member.nextGameReady === gameNumber).length;
+        if (ready < 2) {
+          members = members.map((member) => ({ ...member, nextGameReady: gameNumber }));
+        }
+        current.snapshot = {
+          ...current.snapshot,
+          phase: 'broadcasting',
+          broadcast: {
+            gameNumber,
+            startedAtIso: nowIso(clock),
+            durationMs: FIXED_FIVE_DUEL_BROADCAST_MS,
+          },
+          members: members.map((member) => ({ ...member, nextGameReady: null })),
+        };
+      };
       return null;
     }
     if (payload.kind === 'propose-game-result') {
-      if (record.snapshot.phase !== 'broadcasting' && record.snapshot.phase !== 'game-results') {
-        return 'phase';
-      }
+      if (phase !== 'broadcasting' && phase !== 'game-results') return 'phase';
       if (payload.gameNumber !== series.currentGameNumber) return 'turn';
       const home = duelHomeForGame(payload.gameNumber);
       if (payload.winner !== home && payload.winner !== otherParticipantId(home)) {
         return 'illegal-move';
       }
+      pendingBroadcast = (current) => {
+        recordGameProposal(current.gameState, actor, payload);
+        current.snapshot = { ...current.snapshot, phase: 'game-results' };
+      };
       return null;
     }
-    if (record.snapshot.phase !== 'broadcasting' && record.snapshot.phase !== 'game-results') {
-      return 'phase';
-    }
+    if (phase !== 'broadcasting' && phase !== 'game-results') return 'phase';
     if (payload.gameNumber !== series.currentGameNumber) return 'turn';
     const matching = Object.values(record.gameState.proposals).some(
       (proposal) =>
@@ -325,68 +413,27 @@ export function createInMemoryFixedFiveTransport(options: {
         proposal.resultDigest === payload.resultDigest,
     );
     if (!matching) return 'illegal-move';
-    return null;
-  }
-  function applyDuelBroadcastCommand(record: RoomRecord, command: FixedFiveCommand): void {
-    if (!isDuelBroadcastRoom(record.snapshot.settings)) return;
-    const payload = command.payload;
-    if (payload.kind === 'ready-next-game') {
-      record.snapshot = {
-        ...record.snapshot,
-        members: record.snapshot.members.map((member) =>
-          member.participantId === command.actorParticipantId
-            ? { ...member, nextGameReady: payload.ready ? payload.gameNumber : null }
-            : member,
-        ),
-      };
-      return;
-    }
-    if (payload.kind === 'broadcast-start') {
-      if (record.snapshot.broadcast?.gameNumber === payload.gameNumber) return;
-      const gameNumber = payload.gameNumber;
-      let members = record.snapshot.members;
-      const readyCount = members.filter((member) => member.nextGameReady === gameNumber).length;
-      if (readyCount < 2) {
-        members = members.map((member) => ({ ...member, nextGameReady: gameNumber }));
-      }
-      record.snapshot = {
-        ...record.snapshot,
-        phase: 'broadcasting',
-        broadcast: {
-          gameNumber,
-          startedAtIso: nowIso(clock),
-          durationMs: FIXED_FIVE_DUEL_BROADCAST_MS,
-        },
-        members: members.map((member) => ({ ...member, nextGameReady: null })),
-      };
-      return;
-    }
-    if (payload.kind === 'propose-game-result') {
-      recordGameProposal(record.gameState, command.actorParticipantId, payload);
-      record.snapshot = { ...record.snapshot, phase: 'game-results' };
-      return;
-    }
-    if (payload.kind === 'confirm-game-result') {
-      recordGameConfirmation(record.gameState, command.actorParticipantId, payload);
-      const confirmed = verifiedGameResult(record.gameState);
+    pendingBroadcast = (current) => {
+      recordGameConfirmation(current.gameState, actor, payload);
+      const confirmed = verifiedGameResult(current.gameState);
       if (!confirmed) return;
       const { gameNumber, resultDigest } = confirmed;
-      const winner = Object.values(record.gameState.proposals).find(
+      const winner = Object.values(current.gameState.proposals).find(
         (proposal) => proposal.gameNumber === gameNumber && proposal.resultDigest === resultDigest,
       )?.winner;
-      const series = record.snapshot.series;
-      if (!winner || !series) return;
+      const currentSeries = current.snapshot.series;
+      if (!winner || !currentSeries) return;
       const home = duelHomeForGame(gameNumber);
       const away = otherParticipantId(home);
-      const p1Wins = series.p1Wins + (winner === 'p1' ? 1 : 0);
-      const p2Wins = series.p2Wins + (winner === 'p2' ? 1 : 0);
+      const p1Wins = currentSeries.p1Wins + (winner === 'p1' ? 1 : 0);
+      const p2Wins = currentSeries.p2Wins + (winner === 'p2' ? 1 : 0);
       const champion = p1Wins >= 4 ? 'p1' : p2Wins >= 4 ? 'p2' : null;
-      record.snapshot = {
-        ...record.snapshot,
+      current.snapshot = {
+        ...current.snapshot,
         phase: champion ? 'awaiting-confirmation' : 'preparing-game',
         series: {
           games: [
-            ...series.games,
+            ...currentSeries.games,
             { gameNumber, homeParticipantId: home, awayParticipantId: away, winner },
           ],
           p1Wins,
@@ -395,54 +442,14 @@ export function createInMemoryFixedFiveTransport(options: {
           champion,
         },
         broadcast: null,
-        members: record.snapshot.members.map((member) => ({ ...member, nextGameReady: null })),
+        members: current.snapshot.members.map((member) => ({
+          ...member,
+          nextGameReady: null,
+        })),
       };
-      record.gameState = emptyGameVotes();
-    }
-  }
-  function applyShared82BroadcastCommand(record: RoomRecord, command: FixedFiveCommand): void {
-    if (!isShared82BroadcastRoom(record.snapshot.settings)) return;
-    const payload = command.payload;
-    if (payload.kind === 'broadcast-start') {
-      if (record.snapshot.broadcast?.gameNumber === payload.gameNumber) return;
-      const eligibleGameNumbers =
-        record.snapshot.seasonBroadcast?.eligibleGameNumbers ?? payload.eligibleGameNumbers ?? [];
-      record.snapshot = {
-        ...record.snapshot,
-        phase: 'broadcasting',
-        broadcast: {
-          gameNumber: payload.gameNumber,
-          startedAtIso: nowIso(clock),
-          durationMs: FIXED_FIVE_DUEL_BROADCAST_MS,
-        },
-        seasonBroadcast: {
-          eligibleGameNumbers,
-          lastCompletedGameNumber: record.snapshot.seasonBroadcast?.lastCompletedGameNumber ?? null,
-        },
-      };
-      return;
-    }
-    if (payload.kind === 'propose-game-result') {
-      recordGameProposal(record.gameState, command.actorParticipantId, payload);
-      record.snapshot = { ...record.snapshot, phase: 'game-results' };
-      return;
-    }
-    if (payload.kind !== 'confirm-game-result') return;
-    recordGameConfirmation(record.gameState, command.actorParticipantId, payload);
-    const confirmed = verifiedGameResult(record.gameState);
-    if (!confirmed) return;
-    const seasonBroadcast = record.snapshot.seasonBroadcast;
-    if (!seasonBroadcast) return;
-    record.snapshot = {
-      ...record.snapshot,
-      phase: 'simulating',
-      broadcast: null,
-      seasonBroadcast: {
-        ...seasonBroadcast,
-        lastCompletedGameNumber: confirmed.gameNumber,
-      },
+      current.gameState = emptyGameVotes();
     };
-    record.gameState = emptyGameVotes();
+    return null;
   }
   type CreateInput = Omit<FixedFiveRoomSettings, 'schemaVersion' | 'timerPolicyVersion'> &
     Partial<Pick<FixedFiveRoomSettings, 'schemaVersion' | 'timerPolicyVersion'>>;
@@ -517,6 +524,7 @@ export function createInMemoryFixedFiveTransport(options: {
     const record: RoomRecord = {
       ...baseRoomRecord({ snapshot, code, codeExpiresAt, now }),
       commands: [],
+      commandRevisions: [],
       payloadHashes: new Map(),
       gameState: emptyGameVotes(),
     };
@@ -525,32 +533,27 @@ export function createInMemoryFixedFiveTransport(options: {
     return { snapshot, code, membership };
   }
 
-  async function applyCommand(
-    command: Omit<FixedFiveCommand, 'ordinal'> & {
-      ordinal?: number;
-      expectedRevision?: number;
-    },
-  ): Promise<FixedFiveCommandReceipt> {
-    await Promise.resolve();
-    const record = store.require(command.roomId);
-    const reject = (rejectionCode: string) =>
-      commandReceipt(
-        command.roomId,
-        command.commandId,
-        -1,
-        rejectionCode,
-        record.snapshot.revision,
-      );
-    /*
-     * Milestone 2: the ordering of these checks is shared with Draft Duel and
-     * Havoc via `decideCommandAdmission`. Fixed Five's published rejection
-     * codes and check precedence are unchanged — see
-     * `FIXED_FIVE_REJECTION_CODES`. Two legacy Fixed Five behaviors are kept
-     * deliberately: identity is validated by the full-envelope schema below,
-     * not as a standalone first step, and a duplicate command ID replays the
-     * original receipt regardless of actor or payload.
-     */
-    const payloadSchema: SafeParsedSchema<FixedFiveCommandPayload> = {
+  const applyCommandCore = createRoomCommandRouter<
+    FixedFiveRoomSnapshot,
+    FixedFiveParticipantId,
+    FixedFiveCommand['commandId'],
+    FixedFiveCommand,
+    FixedFiveCommandPayload,
+    FixedFiveCommandReceipt,
+    string,
+    RoomRecord
+  >({
+    store,
+    clock,
+    commandIdSchema: fixedFiveCommandIdSchema,
+    accepted: (record) =>
+      record.commands.map((entry) => ({
+        commandId: entry.commandId,
+        actor: entry.actorParticipantId,
+        ordinal: entry.ordinal,
+      })),
+    admissionOrdinal: (command) => command.ordinal,
+    payloadSchema: (record, command): SafeParsedSchema<FixedFiveCommandPayload> => ({
       safeParse: (value: unknown) => {
         const parsed = fixedFiveCommandSchema.safeParse({
           ...command,
@@ -560,131 +563,117 @@ export function createInMemoryFixedFiveTransport(options: {
         });
         return parsed.success ? { success: true, data: parsed.data.payload } : { success: false };
       },
-    };
-    const admission = decideCommandAdmission({
-      commandId: command.commandId,
-      actor: command.actorParticipantId,
-      payload: command.payload,
-      expectedRevision: command.expectedRevision,
-      revision: record.snapshot.revision,
-      ordinal: command.ordinal,
-      accepted: record.commands.map((entry) => ({
-        commandId: entry.commandId,
-        actor: entry.actorParticipantId,
-        ordinal: entry.ordinal,
-      })),
-      payloadHashOf: (commandId) => record.payloadHashes.get(commandId),
-      payloadSchema,
-      commandIdSchema: fixedFiveCommandIdSchema,
-      codes: FIXED_FIVE_REJECTION_CODES,
-      maxPayloadBytes: FIXED_FIVE_ENVELOPE_MAX_BYTES,
-    });
-    if (admission.kind === 'rejected') {
-      if (admission.reason === 'actor-mismatch' || admission.reason === 'payload-mismatch') {
+    }),
+    codes: FIXED_FIVE_REJECTION_CODES,
+    maxPayloadBytes: FIXED_FIVE_ENVELOPE_MAX_BYTES,
+    rejectionReceipt: (record, commandId, rejectionCode) =>
+      commandReceipt(
+        record.snapshot.roomId,
+        commandId,
+        -1,
+        rejectionCode,
+        record.snapshot.revision,
+      ),
+    acceptedReceipt: (record, commandId, ordinal, revision) =>
+      commandReceipt(record.snapshot.roomId, commandId, ordinal ?? -1, null, revision),
+    onAdmissionRejected: ({ record, command, reason }) => {
+      if (reason === 'actor-mismatch' || reason === 'payload-mismatch') {
         const existing = record.commands.find((c) => c.commandId === command.commandId);
         return commandReceipt(
-          command.roomId,
+          record.snapshot.roomId,
           command.commandId,
           existing?.ordinal ?? -1,
           null,
           record.snapshot.revision,
         );
       }
-      return reject(admission.code);
-    }
-    if (admission.kind === 'replayed') {
-      return commandReceipt(
-        command.roomId,
-        command.commandId,
-        admission.ordinal ?? -1,
-        null,
-        record.snapshot.revision,
-      );
-    }
-    const ordinal = record.commands.length;
-    const parsedData: FixedFiveCommand = {
+      return null;
+    },
+    buildCommand: ({ record, commandId, actor, payload, ordinal }) => ({
       schemaVersion: 1,
-      roomId: command.roomId,
-      commandId: admission.commandId,
+      roomId: record.snapshot.roomId,
+      commandId,
       ordinal,
-      actorParticipantId: command.actorParticipantId,
-      payload: admission.payload,
-    };
-    const sandboxSnake = isSandboxSnakeRoom(record.snapshot.settings);
-    const repositionAware = isRepositionAwareRoom(record.snapshot.settings);
-    if (
-      parsedData.payload.kind === 'duel-reposition' &&
-      (record.snapshot.settings.mode !== 'duel' || !repositionAware)
-    ) {
-      return reject('illegal-move');
-    }
-    if (parsedData.payload.kind === 'sandbox-reposition' && sandboxSnake && !repositionAware) {
-      return reject('illegal-move');
-    }
-    const pickedPayload =
-      parsedData.payload.kind === 'sandbox-place' || parsedData.payload.kind === 'timeout-autopick'
-        ? parsedData.payload
-        : null;
-    if (sandboxSnake && pickedPayload) {
-      const priorPicks = record.commands.filter(
-        (entry) =>
-          entry.payload.kind === 'sandbox-place' || entry.payload.kind === 'timeout-autopick',
-      );
-      if (
-        priorPicks.some((entry) => {
-          if (entry.payload.kind !== 'sandbox-place' && entry.payload.kind !== 'timeout-autopick') {
-            return false;
-          }
-          if (entry.payload.playerId === pickedPayload.playerId) return true;
-          return (
-            !repositionAware &&
-            entry.actorParticipantId === parsedData.actorParticipantId &&
-            entry.payload.slotIndex === pickedPayload.slotIndex
-          );
-        })
-      ) {
-        return reject('illegal-move');
-      }
-    }
-    if (
-      sandboxSnake &&
-      pickedPayload?.kind === 'sandbox-place' &&
-      record.snapshot.deadline &&
-      record.snapshot.deadline.participantId !== parsedData.actorParticipantId
-    ) {
-      return reject('turn');
-    }
-    const broadcastRejection = duelBroadcastRejection(record, parsedData);
-    if (broadcastRejection !== null) return reject(broadcastRejection);
-    record.commands.push(parsedData);
-    rememberAcceptedCommand(record, admission.commandId, admission.payloadHash);
-    record.snapshot = {
+      actorParticipantId: actor,
+      payload,
+    }),
+    updateSnapshot: ({ record, revision }) => ({
       ...record.snapshot,
       commandCount: record.commands.length,
-      revision: record.snapshot.revision + 1,
+      revision,
       digest: null,
-    };
-    touchDeadline(record, parsedData.payload);
-    record.updatedAt = clock();
-    if (
-      isDuelBroadcastRoom(record.snapshot.settings) &&
-      record.snapshot.series === null &&
-      duelDraftPickCount(record.commands) >= 10
-    ) {
-      initializeDuelSeries(record);
-    }
-    applyDuelBroadcastCommand(record, parsedData);
-    applyShared82BroadcastCommand(record, parsedData);
-    store.emit(record);
-    return commandReceipt(
-      command.roomId,
-      command.commandId,
-      ordinal,
-      null,
-      record.snapshot.revision,
-    );
-  }
+    }),
+    applyPayload: ({ record, actor, payload }) => {
+      const sandboxSnake = isSandboxSnakeRoom(record.snapshot.settings);
+      const repositionAware = isRepositionAwareRoom(record.snapshot.settings);
+      if (
+        payload.kind === 'duel-reposition' &&
+        (record.snapshot.settings.mode !== 'duel' || !repositionAware)
+      ) {
+        return 'illegal-move';
+      }
+      if (payload.kind === 'sandbox-reposition' && sandboxSnake && !repositionAware) {
+        return 'illegal-move';
+      }
+      const pickedPayload =
+        payload.kind === 'sandbox-place' || payload.kind === 'timeout-autopick' ? payload : null;
+      if (sandboxSnake && pickedPayload) {
+        const priorPicks = record.commands.filter(
+          (entry) =>
+            entry.payload.kind === 'sandbox-place' || entry.payload.kind === 'timeout-autopick',
+        );
+        if (
+          priorPicks.some((entry) => {
+            if (
+              entry.payload.kind !== 'sandbox-place' &&
+              entry.payload.kind !== 'timeout-autopick'
+            ) {
+              return false;
+            }
+            if (entry.payload.playerId === pickedPayload.playerId) return true;
+            return (
+              !repositionAware &&
+              entry.actorParticipantId === actor &&
+              entry.payload.slotIndex === pickedPayload.slotIndex
+            );
+          })
+        ) {
+          return 'illegal-move';
+        }
+      }
+      if (
+        sandboxSnake &&
+        pickedPayload?.kind === 'sandbox-place' &&
+        record.snapshot.deadline &&
+        record.snapshot.deadline.participantId !== actor
+      ) {
+        return 'turn';
+      }
+      return planBroadcastCommand(record, { actorParticipantId: actor, payload });
+    },
+    afterSnapshot: ({ record, command }) => {
+      touchDeadline(record, command.payload);
+    },
+    afterAccepted: ({ record, command }) => {
+      if (
+        isDuelBroadcastRoom(record.snapshot.settings) &&
+        record.snapshot.series === null &&
+        duelDraftPickCount(record.commands) >= 10
+      ) {
+        initializeDuelSeries(record);
+      }
+      if (pendingBroadcast) {
+        const apply = pendingBroadcast;
+        pendingBroadcast = null;
+        apply(record, command);
+      }
+    },
+  });
 
+  async function applyCommand(command: FixedFiveOutboundCommand): Promise<FixedFiveCommandReceipt> {
+    await Promise.resolve();
+    return applyCommandCore(command);
+  }
   const mechanics = createRoomTransportMechanics<
     FixedFiveRoomSnapshot,
     never,

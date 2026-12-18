@@ -1,7 +1,7 @@
 <script lang="ts">
   import { capRushConferenceRoundName } from '@hoop-rush/data-contracts';
-  import { franchiseIdentityOf } from '#lib/branding.js';
-  import PlayoffBracket from '#lib/components/basketball/PlayoffBracket.svelte';
+  import LeagueBracket from '#lib/components/basketball/LeagueBracket.svelte';
+  import LeagueFinishPanel from '#lib/components/basketball/LeagueFinishPanel.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
@@ -27,9 +27,6 @@
   const teamsById = $derived(
     new Map(data.seasonFacts.teams.map((team) => [team.teamId, team.displayName])),
   );
-  const seedsById = $derived(
-    new Map([...data.standings.west, ...data.standings.east].map((row) => [row.teamId, row.seed])),
-  );
   const bracket = $derived(data.bracket);
   const userSeries = $derived(
     bracket.series.filter(
@@ -45,21 +42,6 @@
     return teamsById.get(teamId) ?? teamId;
   }
 
-  function seedOf(teamId: string): number {
-    return seedsById.get(teamId) ?? 0;
-  }
-
-  function identityOf(teamId: string) {
-    if (manifestState.manifest === null) return null;
-    const identity = franchiseIdentityOf(manifestState.manifest, teamId);
-    if (identity === null) return null;
-    return {
-      franchiseId: identity.franchiseId,
-      teamExternalId: identity.teamExternalId,
-      abbreviation: identity.abbreviation,
-    };
-  }
-
   function seriesWins(series: (typeof userSeries)[number], teamId: string): number {
     return series.games.filter((game) => game.winnerTeamId === teamId).length;
   }
@@ -73,42 +55,36 @@
   );
 </script>
 
-<Panel as="section" padding="md" aria-label="Postseason finish">
-  <div class="finish">
-    <div class="finish-id">
-      {#if championIdentity !== null && art !== null}
-        <TeamLogo
-          manifest={art.manifest}
-          franchiseId={championIdentity.franchiseId}
-          teamExternalId={championIdentity.teamExternalId}
-          alt=""
-          className="h-9 w-9"
-          eager
-        />
-      {/if}
-      <div class="min-w-0">
-        <p class="ui-label">{entry.playoffStatus === 'champion' ? 'Champions' : 'Champion'}</p>
-        <p class="finish-champion">{entry.championName}</p>
-      </div>
-    </div>
-    <div class="finish-copy">
-      <p class="finish-result">{finishCopy}</p>
-      <div class="mt-1.5 flex flex-wrap gap-1.5">
-        <Badge tone={entry.playoffTone}>{entry.playoffLabel}</Badge>
-        <Badge tone="primary">{entry.seriesWon} series won</Badge>
-      </div>
-    </div>
-  </div>
-</Panel>
+<LeagueFinishPanel
+  championName={entry.championName}
+  label={entry.playoffStatus === 'champion' ? 'Champions' : 'Champion'}
+  copy={finishCopy}
+  ariaLabel="Postseason finish"
+>
+  {#snippet logo()}
+    {#if championIdentity !== null && art !== null}
+      <TeamLogo
+        manifest={art.manifest}
+        franchiseId={championIdentity.franchiseId}
+        teamExternalId={championIdentity.teamExternalId}
+        alt=""
+        className="h-9 w-9"
+        eager
+      />
+    {/if}
+  {/snippet}
+  {#snippet badges()}
+    <Badge tone={entry.playoffTone}>{entry.playoffLabel}</Badge>
+    <Badge tone="primary">{entry.seriesWon} series won</Badge>
+  {/snippet}
+</LeagueFinishPanel>
 
 {#if bracket.series.length > 0}
-  <PlayoffBracket
+  <LeagueBracket
     series={bracket.series}
+    entries={[...data.standings.west, ...data.standings.east]}
     manifest={manifestState.manifest}
     {userTeamId}
-    {teamNameOf}
-    teamSeedOf={seedOf}
-    teamIdentityOf={identityOf}
     ariaLabel="Final playoff bracket"
     eyebrow="Bracket"
     title="Every series"
@@ -146,37 +122,6 @@
 {/if}
 
 <style>
-  .finish {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 1rem;
-  }
-  .finish-id {
-    display: flex;
-    min-width: 0;
-    align-items: center;
-    gap: 0.7rem;
-  }
-  .finish-champion {
-    margin: 0.1rem 0 0;
-    font-family: var(--font-display);
-    font-size: clamp(1.4rem, 3vw, 2rem);
-    font-weight: 800;
-    line-height: 1.05;
-    text-transform: uppercase;
-    overflow-wrap: anywhere;
-  }
-  .finish-copy {
-    min-width: 0;
-    flex: 1 1 14rem;
-  }
-  .finish-result {
-    margin: 0;
-    color: var(--color-muted-foreground);
-    font-size: 0.8rem;
-    line-height: 1.5;
-  }
   .series-row {
     display: flex;
     align-items: center;

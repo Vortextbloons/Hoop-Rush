@@ -1,5 +1,6 @@
 import type {
   FixedFiveCompetitionRun,
+  FixedFiveDuelGameOutput,
   FixedFiveShared82H2HGameOutput,
   FixedFiveWorkerResultEntry,
   FixedFiveWorkerTeam,
@@ -11,6 +12,7 @@ import {
   findWeakestOpponent,
   h2hGameNumbersFor,
   summarizeWorkerEntries,
+  type DraftReplay,
   type FixedFivePickRef,
 } from '@hoop-rush/engine';
 import { FixedFiveFlowBase } from './flow-base.ts';
@@ -19,6 +21,7 @@ import { refsForParticipant } from './pick-refs.ts';
 import type {
   FixedFiveFlowContext,
   FixedFiveLocalResult,
+  FixedFiveRoomSession,
   FixedFiveRoomSessionDeps,
   FixedFiveRoomSessionSnapshot,
   FixedFiveRunnerPort,
@@ -38,17 +41,6 @@ type CompetitionSnapshot = Pick<
   | 'localResult'
 >;
 
-interface CompetitionHost {
-  context(): FixedFiveFlowContext;
-  isDisposed(): boolean;
-  publish(): void;
-  recomputePhase(): void;
-  runAutoFlows(): void;
-  shared82H2HGame(output: FixedFiveShared82H2HGameOutput): void;
-  resetVerification(): void;
-  sync(): Promise<void>;
-}
-
 interface SimulationContext {
   p1Refs: FixedFivePickRef[];
   p2Refs: FixedFivePickRef[];
@@ -56,9 +48,28 @@ interface SimulationContext {
   p2Team: FixedFiveWorkerTeam;
 }
 
-export class FixedFiveCompetitionFlow extends FixedFiveFlowBase<
+function h2hNumbers(assets: NonNullable<FixedFiveFlowContext['assets']>): number[] {
+  return h2hGameNumbersFor(assets.bracket, findWeakestOpponent(assets.bracket).opponentId);
+}
+
+function localResultOf(
+  teams: SimulationContext,
+  result: FixedFiveLocalResult['result'],
+  digest: FixedFiveLocalResult['digest'],
+  weakestReplacedOpponentId: string | null,
+): FixedFiveLocalResult {
+  return {
+    result,
+    digest,
+    p1: { refs: teams.p1Refs, players: [...teams.p1Team.players] },
+    p2: { refs: teams.p2Refs, players: [...teams.p2Team.players] },
+    weakestReplacedOpponentId,
+  };
+}
+
+export class FixedFiveSimulationFlow extends FixedFiveFlowBase<
   Pick<FixedFiveRoomSessionDeps, 'roomId' | 'repository' | 'createRunner' | 'buildTeam' | 'now'>,
-  CompetitionHost
+  FixedFiveRoomSession
 > {
   private readonly simulationGate = new FixedFiveSimulationGate();
   private simulationReason: FixedFiveSimulationReason = 'initial';
@@ -76,9 +87,27 @@ export class FixedFiveCompetitionFlow extends FixedFiveFlowBase<
   private localResult: FixedFiveLocalResult | null = null;
   private runner: FixedFiveRunnerPort | null = null;
   private statsRunner: FixedFiveRunnerPort | null = null;
+  private singleRunner: FixedFiveRunnerPort | null = null;
+  private singleKind: 'duel' | 'shared82' | null = null;
+  private simulatingGame: number | null = null;
+  private singleError: string | null = null;
+  duelOutputs: Record<number, FixedFiveDuelGameOutput> = {};
+  shared82Outputs: Record<number, FixedFiveShared82H2HGameOutput> = {};
 
   private get replay() {
     return this.host.context().replay;
+  }
+
+  get simulatingGameNumber(): number | null {
+    return this.simulatingGame;
+  }
+
+  get singleGameError(): string | null {
+    return this.singleError;
+  }
+
+  setSingleGameError(message: string | null): void {
+    this.singleError = message;
   }
 
   getSnapshot(): CompetitionSnapshot {
@@ -102,11 +131,26 @@ export class FixedFiveCompetitionFlow extends FixedFiveFlowBase<
     this.stopSimulation();
     this.statsRunner?.dispose();
     this.statsRunner = null;
+    this.stopSingle();
   }
 
   stopSimulation(): void {
     this.runner?.dispose();
     this.runner = null;
+  }
+
+  stopDuel(): void {
+    if (this.singleKind === 'duel') {
+      this.singleRunner?.dispose();
+      this.singleRunner = null;
+    }
+  }
+
+  private stopSingle(): void {
+    this.singleRunner?.dispose();
+    this.singleRunner = null;
+    this.simulatingGame = null;
+    this.singleKind = null;
   }
 
   setDuelEntries(entries: FixedFiveWorkerResultEntry[]): void {
@@ -151,10 +195,7 @@ export class FixedFiveCompetitionFlow extends FixedFiveFlowBase<
     const room = this.room;
     const assets = this.assets;
     if (!room || room.settings.mode === 'duel' || !assets) return null;
-    const gameNumbers = h2hGameNumbersFor(
-      assets.bracket,
-      findWeakestOpponent(assets.bracket).opponentId,
-    );
+    const gameNumbers = h2hNumbers(assets);
     const lastCompleted = room.seasonBroadcast?.lastCompletedGameNumber ?? 0;
     const activeGameNumber = room.broadcast?.gameNumber ?? null;
     const before = this.revealedThroughGameNumber;
@@ -186,10 +227,7 @@ export class FixedFiveCompetitionFlow extends FixedFiveFlowBase<
     const room = this.room;
     const assets = this.assets;
     if (!room || room.settings.mode === 'duel' || !assets) return;
-    const gameNumbers = h2hGameNumbersFor(
-      assets.bracket,
-      findWeakestOpponent(assets.bracket).opponentId,
-    );
+    const gameNumbers = h2hNumbers(assets);
     this.advanceRevealThrough(gameNumber, gameNumbers);
     this.finishShared82IfReady();
     this.host.publish();
@@ -222,6 +260,69 @@ export class FixedFiveCompetitionFlow extends FixedFiveFlowBase<
     return this.statsEntries.length > 0 ? this.statsEntries : this.simEntries;
   }
 
+  private async buildTeams(
+    assets: NonNullable<FixedFiveFlowContext['assets']>,
+    replay: DraftReplay,
+    afterRefs?: () => Promise<void>,
+  ): Promise<SimulationContext | null> {
+    const p1Refs = refsForParticipant(replay, assets, 'p1');
+    const p2Refs = refsForParticipant(replay, assets, 'p2');
+    if (p1Refs.length !== 5 || p2Refs.length !== 5) {
+      throw new Error('both lineups must be complete before simulating');
+    }
+    await afterRefs?.();
+    const p1Team = await this.deps.buildTeam(assets.manifest, 'p1', 'Player 1', p1Refs);
+    if (this.host.isDisposed()) return null;
+    const p2Team = await this.deps.buildTeam(assets.manifest, 'p2', 'Player 2', p2Refs);
+    if (this.host.isDisposed()) return null;
+    return { p1Refs, p2Refs, p1Team, p2Team };
+  }
+
+  private assembleResult(
+    room: NonNullable<FixedFiveFlowContext['room']>,
+    assets: NonNullable<FixedFiveFlowContext['assets']>,
+    teams: SimulationContext,
+    entries: readonly FixedFiveWorkerResultEntry[],
+  ): { run: FixedFiveCompetitionRun; localResult: FixedFiveLocalResult } {
+    const rootSeed: Seed | null = room.rootSeed;
+    if (!rootSeed) throw new Error('the room is not ready to simulate');
+    const summary = summarizeWorkerEntries({
+      mode: room.settings.mode,
+      bracket: assets.bracket,
+      rootSeed,
+      p1TeamId: 'p1',
+      p2TeamId: 'p2',
+      p1PlayerIds: teams.p1Team.players.map((player) => player.playerId),
+      p2PlayerIds: teams.p2Team.players.map((player) => player.playerId),
+      entries: [...entries],
+    });
+    const digest = computeCompetitionDigest({
+      rootSeed,
+      versions: room.settings.versions,
+      p1: { refs: teams.p1Refs, players: [...teams.p1Team.players] },
+      p2: { refs: teams.p2Refs, players: [...teams.p2Team.players] },
+      commands: this.commands,
+      result: summary.result,
+    });
+    const run = assembleCompetitionRun({
+      roomId: this.roomId,
+      sourceMode: room.settings.sourceMode,
+      competition: room.settings.mode === 'duel' ? 'duel' : 'shared-82',
+      rootSeed,
+      versions: room.settings.versions,
+      commands: this.commands,
+      p1: { refs: teams.p1Refs, players: [...teams.p1Team.players] },
+      p2: { refs: teams.p2Refs, players: [...teams.p2Team.players] },
+      result: summary.result,
+      resultDigest: digest,
+      weakestReplacedOpponentId: summary.weakestReplacedOpponentId,
+    });
+    return {
+      run,
+      localResult: localResultOf(teams, summary.result, digest, summary.weakestReplacedOpponentId),
+    };
+  }
+
   private async startSimulation(reason: FixedFiveSimulationReason): Promise<void> {
     if (this.host.isDisposed()) return;
     if (this.simStarted || !this.room || !this.assets || !this.room.rootSeed || !this.replay)
@@ -234,41 +335,25 @@ export class FixedFiveCompetitionFlow extends FixedFiveFlowBase<
       const room = this.room;
       const assets = this.assets;
       const replay = this.replay;
-      if (!room.rootSeed) throw new Error('the room is not ready to simulate');
-      const rootSeed: Seed = room.rootSeed;
-      const p1Refs = refsForParticipant(replay, assets, 'p1');
-      const p2Refs = refsForParticipant(replay, assets, 'p2');
-      if (p1Refs.length !== 5 || p2Refs.length !== 5) {
-        throw new Error('both lineups must be complete before simulating');
-      }
-      const pending = await this.deps.repository.loadPendingResult(this.roomId).catch(() => null);
-      const p1Team: FixedFiveWorkerTeam = await this.deps.buildTeam(
-        assets.manifest,
-        'p1',
-        'Player 1',
-        p1Refs,
-      );
-      if (this.host.isDisposed()) return;
-      const p2Team: FixedFiveWorkerTeam = await this.deps.buildTeam(
-        assets.manifest,
-        'p2',
-        'Player 2',
-        p2Refs,
-      );
-      if (this.host.isDisposed()) return;
-      if (pending) {
+      const rootSeed = room.rootSeed;
+      if (!rootSeed) throw new Error('the room is not ready to simulate');
+      const loaded: { pending: { run: FixedFiveCompetitionRun } | null } = { pending: null };
+      const teams = await this.buildTeams(assets, replay, async () => {
+        loaded.pending = await this.deps.repository
+          .loadPendingResult(this.roomId)
+          .catch(() => null);
+      });
+      if (!teams) return;
+      const pending = loaded.pending;
+      if (pending !== null) {
         this.pendingRun = pending.run;
-        const pendingResult: FixedFiveLocalResult = {
-          result: pending.run.result,
-          digest: pending.run.resultDigest,
-          p1: { refs: p1Refs, players: [...p1Team.players] },
-          p2: { refs: p2Refs, players: [...p2Team.players] },
-          weakestReplacedOpponentId: pending.run.authorityFacts.weakestReplacedOpponentId,
-        };
-        const h2hGameNumbers =
-          room.settings.mode === 'duel'
-            ? []
-            : h2hGameNumbersFor(assets.bracket, findWeakestOpponent(assets.bracket).opponentId);
+        const pendingResult = localResultOf(
+          teams,
+          pending.run.result,
+          pending.run.resultDigest,
+          pending.run.authorityFacts.weakestReplacedOpponentId,
+        );
+        const h2hGameNumbers = room.settings.mode === 'duel' ? [] : h2hNumbers(assets);
         const broadcastsComplete =
           h2hGameNumbers.length > 0 &&
           h2hGameNumbers.every(
@@ -294,7 +379,6 @@ export class FixedFiveCompetitionFlow extends FixedFiveFlowBase<
       );
       this.progress = { completed: 0, total: room.settings.mode === 'duel' ? 7 : 161 };
       this.host.publish();
-      const simulationContext: SimulationContext = { p1Refs, p2Refs, p1Team, p2Team };
       const active = this.deps.createRunner((event) => {
         if (this.host.isDisposed()) return;
         if (event.kind === 'progress') {
@@ -308,9 +392,11 @@ export class FixedFiveCompetitionFlow extends FixedFiveFlowBase<
           };
           this.host.publish();
         } else if (event.kind === 'shared82-h2h-game') {
-          this.host.shared82H2HGame(event.output);
+          this.acceptShared82Output(event.output);
+          this.host.publish();
+          this.host.tickReveal();
         } else if (event.kind === 'complete') {
-          void this.finalizeSimulation(simulationContext);
+          void this.finalizeSimulation(teams);
         } else if (event.kind === 'error') {
           this.simulationGate.fail();
           this.simError = event.message;
@@ -322,8 +408,8 @@ export class FixedFiveCompetitionFlow extends FixedFiveFlowBase<
       if (room.settings.mode === 'duel') {
         active.runDuel({
           rootSeed,
-          p1Team,
-          p2Team,
+          p1Team: teams.p1Team,
+          p2Team: teams.p2Team,
           profile: assets.profile,
           dataVersion: versions.dataVersion,
           engineVersion: versions.engineVersion,
@@ -331,8 +417,8 @@ export class FixedFiveCompetitionFlow extends FixedFiveFlowBase<
       } else {
         active.runShared82({
           rootSeed,
-          p1Team,
-          p2Team,
+          p1Team: teams.p1Team,
+          p2Team: teams.p2Team,
           bracket: assets.bracket,
           profile: assets.profile,
           dataVersion: versions.dataVersion,
@@ -349,57 +435,19 @@ export class FixedFiveCompetitionFlow extends FixedFiveFlowBase<
     }
   }
 
-  private async finalizeSimulation(context: SimulationContext): Promise<void> {
+  private async finalizeSimulation(teams: SimulationContext): Promise<void> {
     if (this.host.isDisposed()) return;
     const room = this.room;
     const assets = this.assets;
     if (!room || !assets || !room.rootSeed) return;
     try {
-      const rootSeed: Seed = room.rootSeed;
-      const summary = summarizeWorkerEntries({
-        mode: room.settings.mode,
-        bracket: assets.bracket,
-        rootSeed,
-        p1TeamId: 'p1',
-        p2TeamId: 'p2',
-        p1PlayerIds: context.p1Team.players.map((player) => player.playerId),
-        p2PlayerIds: context.p2Team.players.map((player) => player.playerId),
-        entries: this.simEntries,
-      });
-      const digest = computeCompetitionDigest({
-        rootSeed,
-        versions: room.settings.versions,
-        p1: { refs: context.p1Refs, players: [...context.p1Team.players] },
-        p2: { refs: context.p2Refs, players: [...context.p2Team.players] },
-        commands: this.commands,
-        result: summary.result,
-      });
-      const run = assembleCompetitionRun({
-        roomId: this.roomId,
-        sourceMode: room.settings.sourceMode,
-        competition: room.settings.mode === 'duel' ? 'duel' : 'shared-82',
-        rootSeed,
-        versions: room.settings.versions,
-        commands: this.commands,
-        p1: { refs: context.p1Refs, players: [...context.p1Team.players] },
-        p2: { refs: context.p2Refs, players: [...context.p2Team.players] },
-        result: summary.result,
-        resultDigest: digest,
-        weakestReplacedOpponentId: summary.weakestReplacedOpponentId,
-      });
-      if (this.pendingRun && this.pendingRun.resultDigest !== digest) {
+      const { run, localResult } = this.assembleResult(room, assets, teams, this.simEntries);
+      if (this.pendingRun && this.pendingRun.resultDigest !== localResult.digest) {
         throw new Error('the saved season result does not match the reconstructed games');
       }
       if (!this.pendingRun)
         await this.deps.repository.savePendingResult(this.roomId, run, this.selfId);
       if (this.host.isDisposed()) return;
-      const localResult: FixedFiveLocalResult = {
-        result: summary.result,
-        digest,
-        p1: { refs: context.p1Refs, players: [...context.p1Team.players] },
-        p2: { refs: context.p2Refs, players: [...context.p2Team.players] },
-        weakestReplacedOpponentId: summary.weakestReplacedOpponentId,
-      };
       this.simulationGate.finish();
       if (room.settings.mode === 'duel') {
         this.localResult = localResult;
@@ -428,12 +476,8 @@ export class FixedFiveCompetitionFlow extends FixedFiveFlowBase<
     const room = this.room;
     const assets = this.assets;
     if (!room || !assets) return;
-    const gameNumbers = h2hGameNumbersFor(
-      assets.bracket,
-      findWeakestOpponent(assets.bracket).opponentId,
-    );
     const lastCompleted = room.seasonBroadcast?.lastCompletedGameNumber ?? 0;
-    if (gameNumbers.some((gameNumber) => gameNumber > lastCompleted)) return;
+    if (h2hNumbers(assets).some((gameNumber) => gameNumber > lastCompleted)) return;
     this.localResult = this.seasonResult;
     this.simDone = true;
     this.host.recomputePhase();
@@ -492,14 +536,15 @@ export class FixedFiveCompetitionFlow extends FixedFiveFlowBase<
     this.statsState = 'running';
     this.host.publish();
     try {
-      const rootSeed: Seed = room.rootSeed;
-      const p1Team: FixedFiveWorkerTeam = await this.deps.buildTeam(
+      const rootSeed = room.rootSeed;
+      if (!rootSeed) return;
+      const p1Team = await this.deps.buildTeam(
         assets.manifest,
         'p1',
         'Player 1',
         localResult.p1.refs,
       );
-      const p2Team: FixedFiveWorkerTeam = await this.deps.buildTeam(
+      const p2Team = await this.deps.buildTeam(
         assets.manifest,
         'p2',
         'Player 2',
@@ -556,5 +601,230 @@ export class FixedFiveCompetitionFlow extends FixedFiveFlowBase<
         this.host.publish();
       }
     }
+  }
+
+  private duelPipelineTarget(): number | null {
+    const room = this.room;
+    const series = room?.series;
+    if (!room || !series) return null;
+    if (
+      room.phase === 'preparing-game' ||
+      room.phase === 'broadcasting' ||
+      room.phase === 'game-results'
+    ) {
+      const current = series.currentGameNumber;
+      if (current !== null && !this.duelOutputs[current]) return current;
+      return null;
+    }
+    if (room.phase === 'awaiting-confirmation') {
+      const missing = series.games.find((game) => !this.duelOutputs[game.gameNumber]);
+      if (missing) return missing.gameNumber;
+    }
+    return null;
+  }
+
+  private refreshDuelEntries(): void {
+    const entries = Object.values(this.duelOutputs)
+      .sort((a, b) => a.gameNumber - b.gameNumber)
+      .map((output) => ({ tag: 'duel' as const, game: output.result }));
+    if (entries.length === 0) return;
+    this.setDuelEntries(entries);
+  }
+
+  startDuel(): void {
+    if (this.host.isDisposed() || !this.host.isDuelBroadcast()) return;
+    if (this.simulatingGame !== null) return;
+    if (!this.room?.rootSeed || !this.assets || !this.replay) return;
+    const target = this.duelPipelineTarget();
+    if (target === null) return;
+    this.simulatingGame = target;
+    this.singleError = null;
+    this.host.publish();
+    void (async () => {
+      try {
+        const output = await this.simulateDuelGame(target);
+        if (this.host.isDisposed()) return;
+        this.duelOutputs = { ...this.duelOutputs, [output.gameNumber]: output };
+        this.refreshDuelEntries();
+      } catch (error) {
+        if (this.host.isDisposed()) return;
+        this.singleError = error instanceof Error ? error.message : String(error);
+      } finally {
+        if (this.host.isDisposed()) return;
+        this.simulatingGame = null;
+        this.host.publish();
+        if (this.singleError === null) this.host.runAutoFlows();
+      }
+    })();
+  }
+
+  retryDuel(): void {
+    if (this.host.isDisposed()) return;
+    this.singleError = null;
+    this.host.publish();
+    this.startDuel();
+  }
+
+  private async simulateDuelGame(gameNumber: number): Promise<FixedFiveDuelGameOutput> {
+    const room = this.room;
+    const assets = this.assets;
+    const replay = this.replay;
+    if (!room || !assets || !replay || !room.rootSeed) {
+      throw new Error('Duel game inputs are incomplete.');
+    }
+    const rootSeed = room.rootSeed;
+    const teams = await this.buildTeams(assets, replay);
+    if (!teams) throw new Error('the room session was disposed');
+    const versions = room.settings.versions;
+    return await new Promise<FixedFiveDuelGameOutput>((resolve, reject) => {
+      const active = this.deps.createRunner((event) => {
+        if (this.host.isDisposed()) return;
+        if (event.kind === 'duel-game') {
+          active.dispose();
+          if (this.singleRunner === active) this.singleRunner = null;
+          resolve(event.output);
+        } else if (event.kind === 'error') {
+          active.dispose();
+          if (this.singleRunner === active) this.singleRunner = null;
+          reject(new Error(event.message));
+        }
+      });
+      this.singleRunner = active;
+      this.singleKind = 'duel';
+      active.runDuelGame({
+        roomId: this.deps.roomId,
+        gameNumber,
+        rootSeed,
+        p1Team: teams.p1Team,
+        p2Team: teams.p2Team,
+        profile: assets.profile,
+        dataVersion: versions.dataVersion,
+        engineVersion: versions.engineVersion,
+      });
+    });
+  }
+
+  finalizeDuelIfReady(): void {
+    if (this.host.isDisposed() || !this.host.isDuelBroadcast()) return;
+    const room = this.room;
+    const series = room?.series;
+    if (!room || !series || !series.champion) return;
+    if (room.phase !== 'awaiting-confirmation') return;
+    if (this.localResult) return;
+    if (this.duelPipelineTarget() !== null) return;
+    const played: FixedFiveDuelGameOutput[] = [];
+    for (const game of series.games) {
+      const output = this.duelOutputs[game.gameNumber];
+      if (output === undefined) return;
+      played.push(output);
+    }
+    void this.finalizeDuelSeries(played);
+  }
+
+  private async finalizeDuelSeries(outputs: FixedFiveDuelGameOutput[]): Promise<void> {
+    const room = this.room;
+    const assets = this.assets;
+    const replay = this.replay;
+    if (!room || !assets || !replay || !room.rootSeed) return;
+    try {
+      const teams = await this.buildTeams(assets, replay);
+      if (!teams) return;
+      const entries = outputs.map((output) => ({ tag: 'duel' as const, game: output.result }));
+      const { run, localResult } = this.assembleResult(room, assets, teams, entries);
+      await this.deps.repository.savePendingResult(this.roomId, run, this.selfId);
+      if (this.host.isDisposed()) return;
+      this.acceptDuelResult(localResult);
+      this.host.recomputePhase();
+      this.host.publish();
+      this.host.runAutoFlows();
+    } catch (error) {
+      if (this.host.isDisposed()) return;
+      this.setError(error instanceof Error ? error.message : String(error));
+      this.host.publish();
+    }
+  }
+
+  acceptShared82Output(output: FixedFiveShared82H2HGameOutput): void {
+    this.shared82Outputs = { ...this.shared82Outputs, [output.gameNumber]: output };
+    if (this.simulatingGame === output.gameNumber) this.stopSingle();
+    this.singleError = null;
+  }
+
+  resetShared82Game(gameNumber: number): void {
+    this.shared82Outputs = Object.fromEntries(
+      Object.entries(this.shared82Outputs).filter(([key]) => Number(key) !== gameNumber),
+    );
+    this.singleError = null;
+    this.stopSingle();
+  }
+
+  stopShared82Game(): void {
+    this.stopSingle();
+  }
+
+  startShared82Game(gameNumber: number): void {
+    if (
+      this.host.isDisposed() ||
+      !this.host.isShared82Broadcast() ||
+      this.shared82Outputs[gameNumber] ||
+      this.simulatingGame !== null
+    ) {
+      return;
+    }
+    const room = this.room;
+    const assets = this.assets;
+    const replay = this.replay;
+    if (!room?.rootSeed || !assets || !replay) return;
+    const rootSeed = room.rootSeed;
+    this.simulatingGame = gameNumber;
+    this.singleError = null;
+    this.host.publish();
+    void (async () => {
+      try {
+        const teams = await this.buildTeams(assets, replay);
+        if (!teams) return;
+        const active = this.deps.createRunner((event) => {
+          if (this.host.isDisposed() || this.simulatingGame !== gameNumber) return;
+          if (event.kind === 'shared82-h2h-game') {
+            this.shared82Outputs = { ...this.shared82Outputs, [gameNumber]: event.output };
+            this.singleError = null;
+            this.singleRunner?.dispose();
+            this.singleRunner = null;
+            this.simulatingGame = null;
+            this.singleKind = null;
+            this.host.publish();
+            this.host.tickReveal();
+          } else if (event.kind === 'error') {
+            this.singleError = event.message;
+            this.singleRunner?.dispose();
+            this.singleRunner = null;
+            this.simulatingGame = null;
+            this.singleKind = null;
+            this.host.publish();
+          }
+        });
+        this.singleRunner = active;
+        this.singleKind = 'shared82';
+        active.runShared82H2HGame({
+          roomId: this.deps.roomId,
+          gameNumber,
+          rootSeed,
+          p1Team: teams.p1Team,
+          p2Team: teams.p2Team,
+          bracket: assets.bracket,
+          profile: assets.profile,
+          dataVersion: room.settings.versions.dataVersion,
+          engineVersion: room.settings.versions.engineVersion,
+        });
+      } catch (error) {
+        if (this.host.isDisposed()) return;
+        this.singleError = error instanceof Error ? error.message : String(error);
+        this.simulatingGame = null;
+        this.singleRunner?.dispose();
+        this.singleRunner = null;
+        this.singleKind = null;
+        this.host.publish();
+      }
+    })();
   }
 }

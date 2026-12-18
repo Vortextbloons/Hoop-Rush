@@ -3,7 +3,7 @@
 </script>
 
 <svg
-  class={['hl-court-lines', className]}
+  class={['block h-auto w-full', className]}
   viewBox="0 0 320 200"
   fill="none"
   aria-hidden="true"
@@ -22,11 +22,3 @@
     <path d="M160 62v58" stroke-dasharray="3 5" />
   </g>
 </svg>
-
-<style>
-  .hl-court-lines {
-    display: block;
-    width: 100%;
-    height: auto;
-  }
-</style>

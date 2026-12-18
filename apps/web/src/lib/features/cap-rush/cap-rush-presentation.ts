@@ -2,9 +2,11 @@ import type {
   CapRushBucket,
   CapRushHistoryPostseason,
   CapRushPayrollStatus,
+  CapRushPlayerSeasonLine,
   CapRushSpinPurchaseId,
   CapRushVariant,
 } from '@hoop-rush/data-contracts';
+import { usagePossessions } from '#lib/format.js';
 import { capRushConferenceRoundName, capRushRoundName } from '@hoop-rush/data-contracts';
 import {
   capRushApronProgress,
@@ -191,4 +193,35 @@ export interface ApronImpactRow {
   readonly original: number;
   readonly effective: number;
   readonly reduction: number;
+}
+
+export type CapRushCountingField =
+  | 'points'
+  | 'rebounds'
+  | 'assists'
+  | 'steals'
+  | 'blocks'
+  | 'turnovers'
+  | 'fieldGoalsMade'
+  | 'fieldGoalsAttempted'
+  | 'freeThrowsMade'
+  | 'freeThrowsAttempted'
+  | 'threesMade'
+  | 'threesAttempted';
+
+/** Sums one counting field across a set of Cap Rush season lines. */
+export function capRushLineTotal(
+  lines: readonly CapRushPlayerSeasonLine[],
+  field: CapRushCountingField,
+): number {
+  return lines.reduce((total, line) => total + line[field], 0);
+}
+
+/** Team usage possessions for a set of lines, the denominator behind USG%. */
+export function capRushTeamUsage(lines: readonly CapRushPlayerSeasonLine[]): number {
+  return usagePossessions(
+    capRushLineTotal(lines, 'fieldGoalsAttempted'),
+    capRushLineTotal(lines, 'freeThrowsAttempted'),
+    capRushLineTotal(lines, 'turnovers'),
+  );
 }

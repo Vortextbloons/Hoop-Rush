@@ -1,13 +1,11 @@
 <script lang="ts">
-  import PlayoffSeriesWins from '#lib/components/screens/PlayoffSeriesWins.svelte';
-  import PlayoffGameRow from '#lib/components/screens/PlayoffGameRow.svelte';
   import PauseSimulationButton from '#lib/components/screens/PauseSimulationButton.svelte';
   import SimulationProgress from '#lib/components/screens/SimulationProgress.svelte';
-  import ChampionshipBanner from '#lib/components/screens/ChampionshipBanner.svelte';
   import {
     CAP_RUSH_SERIES_WINS,
     capRushConferenceStandingsEntries,
     capRushConferenceRoundName,
+    capRushSeriesWins,
     type CapRushBoxScore as CapRushBoxScoreData,
     type CapRushLeagueResult,
     type CapRushPlayoffSeries,
@@ -17,8 +15,12 @@
   import type { CapRushDraftView } from '@hoop-rush/application/cap-rush';
   import { capRushBoxOf } from '@hoop-rush/engine';
   import DialogShell from '#lib/components/DialogShell.svelte';
+  import LeaguePostseason from '#lib/components/basketball/LeaguePostseason.svelte';
+  import type {
+    LeagueSeriesGame,
+    LeagueSeriesView,
+  } from '#lib/components/basketball/league-postseason.js';
   import PlayerFace from '#lib/components/PlayerFace.svelte';
-  import TeamLogo from '#lib/components/TeamLogo.svelte';
   import type { CapRushSeasonController } from './cap-rush-season-state.svelte.js';
   import CapRushBracket from './CapRushBracket.svelte';
   import CapRushBoxScore from './CapRushBoxScore.svelte';
@@ -28,10 +30,9 @@
   import type { CapRushArt } from './cap-rush-art.ts';
   import { initialsOf } from './cap-rush-presentation.ts';
   import { formatAverage, recordLabel } from '#lib/format.js';
+  import MvpCard from '#lib/components/screens/MvpCard.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
-  import StatGrid from '#lib/components/ui/StatGrid.svelte';
-  import StatTile from '#lib/components/ui/StatTile.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
 
   let {
@@ -70,7 +71,6 @@
   const storedByGame = $derived(
     new Map(controller.playoffGames.map((game) => [game.gameId, game])),
   );
-  const seriesGames = $derived(userSeries === null ? [] : [...userSeries.games].slice().reverse());
   const championEntry = $derived(
     postseason?.championTeamId === null || postseason?.championTeamId === undefined
       ? null
@@ -93,8 +93,8 @@
   );
   const userSeriesActive = $derived(
     userSeries !== null &&
-      seriesWins(userSeries, userSeries.highTeamId) < 4 &&
-      seriesWins(userSeries, userSeries.lowTeamId) < 4,
+      capRushSeriesWins(userSeries, userSeries.highTeamId) < CAP_RUSH_SERIES_WINS &&
+      capRushSeriesWins(userSeries, userSeries.lowTeamId) < CAP_RUSH_SERIES_WINS,
   );
 
   let reviewingSeason = $state(false);
@@ -102,10 +102,6 @@
   let selectedBox = $state<{ label: string; box: CapRushBoxScoreData } | null>(null);
   let boxLoading = $state(false);
 
-  /**
-   * League boxes are not part of the compact schedule results, so open one by
-   * reading that single game instead of loading every stored box.
-   */
   async function openLeagueBox(game: CapRushLeagueResult): Promise<void> {
     const runId = view.draft.runId;
     selectedTeamId = null;
@@ -138,10 +134,6 @@
     }
   });
 
-  function seriesWins(entry: CapRushPlayoffSeries, teamId: string): number {
-    return entry.games.filter((game) => game.winnerTeamId === teamId).length;
-  }
-
   function nameOf(teamId: string): string {
     return entries.find((entry) => entry.teamId === teamId)?.displayName ?? teamId;
   }
@@ -160,13 +152,7 @@
     if (finalsReady || postseason?.phase === 'complete') return 'Open the final report';
     if (postseason?.userOutcome.status === 'not-qualified') return 'Sim remaining games';
     if (postseason?.userOutcome.status === 'eliminated') return 'Sim remaining games';
-    if (
-      userSeries !== null &&
-      seriesWins(userSeries, userSeries.highTeamId) < 4 &&
-      seriesWins(userSeries, userSeries.lowTeamId) < 4
-    ) {
-      return 'Sim next game';
-    }
+    if (userSeriesActive) return 'Sim next game';
     return 'Continue the postseason';
   }
 
@@ -212,15 +198,6 @@
     return 'One game at a time. Your locked lineup, apron effects and spin carry over.';
   }
 
-  function openBox(game: CapRushStoredPlayoffGame): void {
-    const box = game.summary.box;
-    if (box === undefined) return;
-    selectedBox = {
-      label: `${roundName(game.summary.round)} · Game ${game.summary.gameOrdinal}`,
-      box,
-    };
-  }
-
   function boxOfStored(game: CapRushStoredPlayoffGame): CapRushBoxScoreData | null {
     if (game.summary.box !== undefined) return game.summary.box;
     if (game.result === null) return null;
@@ -245,38 +222,49 @@
       box,
     };
   }
+
+  const leagueSeries = $derived.by((): LeagueSeriesView | null => {
+    if (userSeries === null || postseason?.phase === 'complete' || reviewingSeason) return null;
+    const games: LeagueSeriesGame[] = userSeries.games.map((game) => {
+      const userHome = game.userSide === 'home';
+      return {
+        gameId: game.gameId,
+        ordinal: game.gameOrdinal,
+        userHome,
+        won: game.winnerTeamId === userTeamId,
+        userPoints: userHome ? game.homePoints : game.awayPoints,
+        opponentPoints: userHome ? game.awayPoints : game.homePoints,
+        flagLabel:
+          game.overtimePeriods > 0
+            ? `OT${game.overtimePeriods > 1 ? ` ${game.overtimePeriods}` : ''}`
+            : null,
+      };
+    });
+    return {
+      roundLabel: roundName(userSeries.round),
+      statusLabel: userSeriesActive
+        ? `Game ${String(Math.min(7, userSeries.games.length + 1))}`
+        : 'Series complete',
+      active: userSeriesActive,
+      highTeamId: userSeries.highTeamId,
+      lowTeamId: userSeries.lowTeamId,
+      highWins: capRushSeriesWins(userSeries, userSeries.highTeamId),
+      lowWins: capRushSeriesWins(userSeries, userSeries.lowTeamId),
+      games,
+    };
+  });
+
+  const seedLabel = $derived(
+    userEntry !== null
+      ? `${userConference !== null ? `${userConference} seed ${userEntry.seed}` : `Seed ${userEntry.seed}`} · ${recordLabel(userEntry.wins, userEntry.losses)}`
+      : awaitingStandings
+        ? '82 games complete'
+        : null,
+  );
 </script>
 
-<section class="cap-rush-broadcast flex flex-col gap-4" aria-label="Cap Rush postseason">
-  <header class="flex flex-wrap items-end justify-between gap-3">
-    <div class="min-w-0">
-      <p class="ui-label">Cap Rush · Postseason</p>
-      <h1 class="font-display mt-1 text-3xl font-extrabold tracking-tight uppercase sm:text-4xl">
-        {statusHeadline()}
-      </h1>
-      <p class="mt-2 max-w-2xl text-sm text-muted-foreground">{statusMessage()}</p>
-    </div>
-    <div class="flex flex-wrap items-center gap-2">
-      {#if userEntry !== null}
-        <span
-          class="seed-reveal rounded-full border border-accent/40 bg-accent/10 px-3 py-1 font-mono text-[10px] font-bold text-accent uppercase"
-          >{userConference !== null
-            ? `${userConference} seed ${userEntry.seed}`
-            : `Seed ${userEntry.seed}`} · {recordLabel(userEntry.wins, userEntry.losses)}</span
-        >
-      {:else if awaitingStandings}
-        <span class="font-mono text-[10px] text-muted-foreground uppercase">82 games complete</span>
-      {/if}
-    </div>
-  </header>
-
-  {#if isChampion}
-    <ChampionshipBanner
-      team={championEntry?.displayName ?? 'Your five'}
-      label="Cap Rush champion"
-      celebrate={liveChampion}
-    />
-  {:else if championEntry !== null}
+{#snippet otherChampion()}
+  {#if championEntry !== null}
     <Panel role="status" padding="md">
       <SectionHeading
         eyebrow="Champion"
@@ -284,18 +272,30 @@
         title={championEntry.displayName}
         level={2}
         size="md"
-        description={isChampion
-          ? 'Your run ends with the trophy.'
-          : 'Your run is over, but the bracket finished.'}
+        description="Your run is over, but the bracket finished."
       />
     </Panel>
   {/if}
+{/snippet}
 
+{#snippet finalsMvpPanel()}
   {#if finalsMvp !== null}
-    <Panel aria-label="Finals MVP" padding="md" class="border-accent/40">
-      <p class="ui-label text-accent">Finals MVP</p>
-      <div class="mt-3 flex flex-wrap items-center gap-4">
-        <div class="shrink-0">
+    <div>
+      <MvpCard
+        class="border-accent/40"
+        label="Finals MVP"
+        tone="accent"
+        name={finalsMvp.displayName}
+        team={nameOf(finalsMvp.teamId)}
+        position={`${finalsMvp.slot} · ${finalsMvp.games} Finals games`}
+        stats={[
+          { label: 'PTS', value: formatAverage(finalsMvp.totalPoints, finalsMvp.games) },
+          { label: 'REB', value: formatAverage(finalsMvp.totalRebounds, finalsMvp.games) },
+          { label: 'AST', value: formatAverage(finalsMvp.totalAssists, finalsMvp.games) },
+          { label: 'Game score', value: formatAverage(finalsMvp.totalGameScore, finalsMvp.games) },
+        ]}
+      >
+        {#snippet portrait()}
           {#if mvpFace && art}
             <PlayerFace
               player={mvpFace}
@@ -309,215 +309,116 @@
               aria-hidden="true">{initialsOf(finalsMvp.displayName)}</span
             >
           {/if}
-        </div>
-        <div class="min-w-0 flex-1">
-          <h3 class="font-display text-2xl font-extrabold tracking-tight uppercase">
-            {finalsMvp.displayName}
-          </h3>
-          <p class="font-mono text-[10px] text-muted-foreground uppercase">
-            {finalsMvp.slot} · {nameOf(finalsMvp.teamId)} · {finalsMvp.games} Finals games
-          </p>
-          <StatGrid class="mt-3" columns={4} mobile={2}>
-            <StatTile
-              label="PTS"
-              size="sm"
-              value={formatAverage(finalsMvp.totalPoints, finalsMvp.games)}
-            />
-            <StatTile
-              label="REB"
-              size="sm"
-              value={formatAverage(finalsMvp.totalRebounds, finalsMvp.games)}
-            />
-            <StatTile
-              label="AST"
-              size="sm"
-              value={formatAverage(finalsMvp.totalAssists, finalsMvp.games)}
-            />
-            <StatTile
-              label="Game score"
-              size="sm"
-              value={formatAverage(finalsMvp.totalGameScore, finalsMvp.games)}
-            />
-          </StatGrid>
-        </div>
-      </div>
-      <p class="mt-3 text-[11px] text-muted-foreground">
+        {/snippet}
+      </MvpCard>
+      <p class="mt-2 text-[11px] text-muted-foreground">
         Cumulative Finals game score
         <strong class="text-foreground">{finalsMvp.totalGameScore.toFixed(1)}</strong>. Ranked by
         cumulative Finals game score, then Finals points, assists, rebounds and stable player ID.
       </p>
-    </Panel>
-  {/if}
-
-  <Panel padding="none" class="p-4 sm:p-5" aria-label="Postseason action">
-    <div class="flex flex-wrap items-center gap-2">
-      {#if controller.busy}
-        <PauseSimulationButton
-          stopping={controller.cancelling}
-          onStop={() => controller.cancel()}
-        />
-      {:else if postseason?.phase === 'complete'}
-        <button
-          type="button"
-          class="inline-flex min-h-11 items-center gap-2 rounded-xl border border-primary/50 bg-primary/10 px-4 text-sm font-bold text-primary outline-none hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring"
-          onclick={onReport}
-        >
-          <Trophy size={15} aria-hidden="true" />
-          Open the final report
-        </button>
-      {:else}
-        <button
-          type="button"
-          class="inline-flex min-h-11 items-center gap-2 rounded-xl border border-primary/50 bg-primary/10 px-4 text-sm font-bold text-primary outline-none hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-          onclick={() =>
-            reviewingSeason && !awaitingStandings
-              ? (reviewingSeason = false)
-              : void (awaitingStandings || !userSeriesActive
-                  ? controller.advancePostseason()
-                  : controller.playNextGame())}
-        >
-          <Play size={15} aria-hidden="true" />
-          {actionLabel()}
-        </button>
-        {#if userSeriesActive && !reviewingSeason}
-          <button
-            type="button"
-            class="inline-flex min-h-11 items-center gap-2 rounded-xl border border-line-strong px-4 text-sm font-bold outline-none hover:border-primary hover:text-primary focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-            onclick={() => void controller.simSeries()}
-          >
-            <SkipForward size={15} aria-hidden="true" />
-            Sim series
-          </button>
-        {/if}
-      {/if}
-      <span class="text-[11px] text-muted-foreground">
-        {#if controller.progress !== null}
-          {controller.progress.completed} of {controller.progress.total} tasks in this batch…
-        {:else if postseason?.phase === 'complete'}
-          The bracket and Finals MVP are saved.
-        {:else}
-          Accepted results save immediately.
-        {/if}
-      </span>
     </div>
+  {/if}
+{/snippet}
 
-    {#if controller.progress !== null}
-      <SimulationProgress
-        class="mt-3"
-        label="Postseason simulation progress"
-        progress={controller.progress}
-      />
-    {/if}
-
-    {#if controller.notice !== null}
-      <p class="mt-3 text-xs font-semibold text-muted-foreground" role="status">
-        {controller.notice}
-      </p>
-    {/if}
-    {#if controller.error !== null}
-      <Alert class="mt-3" tone="danger">
-        {controller.error}
-      </Alert>
-    {/if}
-  </Panel>
-
-  {#if userSeries !== null && postseason?.phase !== 'complete' && !reviewingSeason}
-    <section class="matchup-panel rounded-2xl p-4 sm:p-6" aria-label="Current series">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <p class="ui-label text-accent">
-          {roundName(userSeries.round)} ·
-          {userSeriesActive
-            ? `Game ${String(Math.min(7, userSeries.games.length + 1))}`
-            : 'Series complete'}
-        </p>
-        <p class="font-mono text-[10px] text-muted-foreground uppercase">
-          Best of seven · First to {CAP_RUSH_SERIES_WINS}
-        </p>
-      </div>
-
-      <div class="mt-4 grid gap-2 sm:grid-cols-[1fr_auto_1fr] sm:items-center">
-        {#each [userSeries.highTeamId, userSeries.lowTeamId] as teamId, index (teamId)}
-          {@const identity = identityOf(teamId)}
-          {@const won = seriesWins(userSeries, teamId) >= CAP_RUSH_SERIES_WINS}
-          <div
-            class="flex min-w-0 items-center gap-3 rounded-xl border p-3 {teamId === userTeamId
-              ? 'border-primary/50 bg-primary/10'
-              : 'border-line-soft bg-surface-1'} {index === 1 ? 'sm:order-3 sm:text-right' : ''}"
-          >
-            {#if identity && art}
-              <TeamLogo
-                manifest={art.manifest}
-                franchiseId={identity.franchiseId}
-                teamExternalId={identity.teamExternalId}
-                alt=""
-                className="h-8 w-8 {index === 1 ? 'sm:order-2' : ''}"
-              />
-            {:else}
-              <span class="h-8 w-8 shrink-0 rounded-md bg-surface-3" aria-hidden="true"></span>
-            {/if}
-            <div class="min-w-0 flex-1">
-              <p class="font-mono text-[9px] text-muted-foreground uppercase">
-                Seed {seedOf(teamId)}
-              </p>
-              <button
-                type="button"
-                class="block min-w-0 max-w-full truncate text-left text-sm font-bold outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring sm:text-right"
-                title={nameOf(teamId)}
-                onclick={() => (selectedTeamId = teamId)}
-              >
-                {nameOf(teamId)}
-              </button>
-              {#if won}
-                <p class="font-mono text-[9px] font-bold text-positive uppercase">Series won</p>
-              {/if}
-            </div>
-            <div class="shrink-0 text-center">
-              <PlayoffSeriesWins wins={seriesWins(userSeries, teamId)} {won} />
-            </div>
-          </div>
-          {#if index === 0}
-            <span
-              class="font-mono hidden text-center text-[10px] text-muted-foreground uppercase sm:order-2 sm:block"
-              >vs</span
-            >
-          {/if}
-        {/each}
-      </div>
-
-      {#if seriesGames.length > 0}
-        <ol class="mt-4 flex flex-col gap-1.5" aria-label="Accepted games in this series">
-          {#each seriesGames as game, index (game.gameId)}
-            {@const userHome = game.userSide === 'home'}
-            {@const userPoints = userHome ? game.homePoints : game.awayPoints}
-            {@const otherPoints = userHome ? game.awayPoints : game.homePoints}
-            {@const userWon = game.winnerTeamId === userTeamId}
-            <PlayoffGameRow
-              ordinal={game.gameOrdinal}
-              home={userHome}
-              won={userWon}
-              latest={index === 0}
-            >
-              {#snippet score()}
-                <button
-                  type="button"
-                  class="font-display ml-auto rounded text-lg font-extrabold tabular-nums outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
-                  onclick={() => openSeriesBox(game)}
-                >
-                  {userPoints}–{otherPoints}
-                </button>
-              {/snippet}
-              {#if game.overtimePeriods > 0}
-                <span class="font-mono text-[8px] text-muted-foreground uppercase"
-                  >OT{game.overtimePeriods > 1 ? ` ${game.overtimePeriods}` : ''}</span
-                >
-              {/if}
-            </PlayoffGameRow>
-          {/each}
-        </ol>
+{#snippet postseasonActions()}
+  <div class="flex flex-wrap items-center gap-2">
+    {#if controller.busy}
+      <PauseSimulationButton stopping={controller.cancelling} onStop={() => controller.cancel()} />
+    {:else if postseason?.phase === 'complete'}
+      <button
+        type="button"
+        class="inline-flex min-h-11 items-center gap-2 rounded-xl border border-primary/50 bg-primary/10 px-4 text-sm font-bold text-primary outline-none hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring"
+        onclick={onReport}
+      >
+        <Trophy size={15} aria-hidden="true" />
+        Open the final report
+      </button>
+    {:else}
+      <button
+        type="button"
+        class="inline-flex min-h-11 items-center gap-2 rounded-xl border border-primary/50 bg-primary/10 px-4 text-sm font-bold text-primary outline-none hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+        onclick={() =>
+          reviewingSeason && !awaitingStandings
+            ? (reviewingSeason = false)
+            : void (awaitingStandings || !userSeriesActive
+                ? controller.advancePostseason()
+                : controller.playNextGame())}
+      >
+        <Play size={15} aria-hidden="true" />
+        {actionLabel()}
+      </button>
+      {#if userSeriesActive && !reviewingSeason}
+        <button
+          type="button"
+          class="inline-flex min-h-11 items-center gap-2 rounded-xl border border-line-strong px-4 text-sm font-bold outline-none hover:border-primary hover:text-primary focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+          onclick={() => void controller.simSeries()}
+        >
+          <SkipForward size={15} aria-hidden="true" />
+          Sim series
+        </button>
       {/if}
-    </section>
+    {/if}
+    <span class="text-[11px] text-muted-foreground">
+      {#if controller.progress !== null}
+        {controller.progress.completed} of {controller.progress.total} tasks in this batch…
+      {:else if postseason?.phase === 'complete'}
+        The bracket and Finals MVP are saved.
+      {:else}
+        Accepted results save immediately.
+      {/if}
+    </span>
+  </div>
+
+  {#if controller.progress !== null}
+    <SimulationProgress
+      class="mt-3"
+      label="Postseason simulation progress"
+      progress={controller.progress}
+    />
   {/if}
 
+  {#if controller.notice !== null}
+    <p class="mt-3 text-xs font-semibold text-muted-foreground" role="status">
+      {controller.notice}
+    </p>
+  {/if}
+  {#if controller.error !== null}
+    <Alert class="mt-3" tone="danger">
+      {controller.error}
+    </Alert>
+  {/if}
+{/snippet}
+
+<LeaguePostseason
+  eyebrow="Cap Rush · Postseason"
+  headline={statusHeadline()}
+  message={statusMessage()}
+  ariaLabel="Cap Rush postseason"
+  {seedLabel}
+  seedMuted={userEntry === null}
+  championUser={isChampion
+    ? {
+        teamName: championEntry?.displayName ?? 'Your five',
+        label: 'Cap Rush champion',
+        celebrate: liveChampion,
+      }
+    : null}
+  {otherChampion}
+  series={leagueSeries}
+  manifest={art?.manifest ?? null}
+  {userTeamId}
+  teamNameOf={nameOf}
+  teamSeedOf={seedOf}
+  teamIdentityOf={identityOf}
+  winsNeeded={CAP_RUSH_SERIES_WINS}
+  onTeamSelect={(teamId) => (selectedTeamId = teamId)}
+  onGameSelect={(game) => {
+    const original = userSeries?.games.find((entry) => entry.gameId === game.gameId);
+    if (original !== undefined) openSeriesBox(original);
+  }}
+  beforeActions={finalsMvpPanel}
+  actions={postseasonActions}
+>
   {#if reviewingSeason && view.season !== null}
     <CapRushSeasonProgress
       draft={view.draft}
@@ -552,7 +453,7 @@
       </p>
     </Panel>
   {/if}
-</section>
+</LeaguePostseason>
 
 <DialogShell
   open={selectedTeamId !== null}
@@ -603,39 +504,3 @@
 {#if boxLoading}
   <p class="sr-only" role="status">Loading box score</p>
 {/if}
-
-<style>
-  .cap-rush-broadcast {
-    --cr-navy: #101b30;
-    --cr-panel: #1d3352;
-    --cr-slate: #52647c;
-    --cr-ice: #f4f7fb;
-    --cr-muted: #b7c5d8;
-    --cr-gold: #e7bb55;
-  }
-  .matchup-panel {
-    border: 1px solid color-mix(in srgb, var(--cr-slate) 55%, transparent);
-    background:
-      linear-gradient(180deg, color-mix(in srgb, var(--cr-panel) 82%, transparent), transparent),
-      var(--color-card);
-    color: var(--cr-ice);
-  }
-  .seed-reveal {
-    animation: seed-in 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  }
-  @keyframes seed-in {
-    from {
-      transform: translateY(-4px);
-      opacity: 0;
-    }
-    to {
-      transform: none;
-      opacity: 1;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .seed-reveal {
-      animation: none;
-    }
-  }
-</style>

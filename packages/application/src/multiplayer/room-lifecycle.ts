@@ -21,6 +21,7 @@ export interface RoomSessionRepository<TVerification, TCompleted, TOutput> {
   loadActive(roomId: string): Promise<TVerification | null>;
   loadCompleted(roomId: string): Promise<TCompleted | null>;
   loadResults(roomId: string): Promise<TOutput[]>;
+  complete(recap: TCompleted): Promise<void>;
 }
 
 export function shouldCreateRematch(input: {

@@ -7,12 +7,6 @@ import {
 import { createEngineContext } from '../../sim/kernel.ts';
 import { fnv1a32 } from '../../sim/rng.ts';
 import {
-  FULL_COURT_FOUL_LIMIT,
-  FULL_COURT_MAX_ROSTER,
-  FULL_COURT_MIN_ROSTER,
-  FULL_COURT_REGULATION_SECONDS,
-  FULL_COURT_REGULATION_TEAM_SECONDS,
-  FullCourtSetupError,
   checkFullCourtGameResult,
   fullCourtGameDigest,
   fullCourtPlayerSecondCeiling,
@@ -24,7 +18,17 @@ import {
   type FullCourtGameResult,
   type FullCourtPlayerLine,
 } from './game.ts';
-import { allocateSeconds, resolveRotationPlan, unitNameForPlayerIds } from './rotation.ts';
+import {
+  FULL_COURT_FOUL_LIMIT,
+  FULL_COURT_MAX_ROSTER,
+  FULL_COURT_MIN_ROSTER,
+  FULL_COURT_REGULATION_SECONDS,
+  FULL_COURT_REGULATION_TEAM_SECONDS,
+  FullCourtSetupError,
+  allocateSeconds,
+  resolveRotationPlan,
+  unitNameForPlayerIds,
+} from './rotation.ts';
 import {
   availabilityOf,
   fullCourtTestInput,
@@ -322,6 +326,120 @@ describe('full court game accounting', () => {
     }
     expect(result.largestDeficit).toEqual(largestDeficit);
     expect(checkFullCourtGameResult(result)).toEqual([]);
+  });
+});
+
+function controlledDiagnosticsResult(seed: string, prefix: string): Mutable<FullCourtGameResult> {
+  const result = mutableClone(
+    simulateFullCourtGame(
+      fullCourtTestInput({ seed, homeRoster: fullCourtTestRoster(prefix, 9) }),
+      ctx,
+    ),
+  );
+  for (const side of ['home', 'away'] as const) {
+    const team = result[side];
+    for (const player of team.players) {
+      player.points = 0;
+      player.fieldGoals = { made: 0, attempted: 0 };
+      player.threes = { made: 0, attempted: 0 };
+      player.freeThrows = { made: 0, attempted: 0 };
+      player.rebounds = { total: 0, offensive: 0, defensive: 0 };
+      player.assists = 0;
+      player.steals = 0;
+      player.blocks = 0;
+      player.turnovers = 0;
+      player.fouls = 0;
+      delete player.deepFours;
+    }
+    team.box.points = 0;
+    team.box.fieldGoals = { made: 0, attempted: 0 };
+    team.box.threes = { made: 0, attempted: 0 };
+    team.box.freeThrows = { made: 0, attempted: 0 };
+    team.box.rebounds = { offensive: 0, defensive: 0, team: 0, total: 0 };
+    team.box.assists = 0;
+    team.box.steals = 0;
+    team.box.blocks = 0;
+    team.box.turnovers = 0;
+    team.box.fouls = 0;
+    delete team.box.deepFours;
+    for (const stint of team.stints) stint.points = 0;
+    result.periodScores[side] = Array.from({ length: 4 + result.overtimePeriods }, () => 0);
+  }
+  result.largestDeficit = { home: 0, away: 0 };
+  return result;
+}
+
+describe('full court diagnostics parity', () => {
+  it('suppresses deep-four mismatches but retains the four-point identity', () => {
+    const fixture = controlledDiagnosticsResult('diagnostics-deep-four', 'diag-four');
+    const home = fixture.home;
+    const first = home.players[0];
+    const openingStint = home.stints[0];
+    if (first === undefined || openingStint === undefined) {
+      throw new Error('fixture missing player or stint');
+    }
+    first.deepFours = { made: 1, attempted: 3 };
+    home.box.deepFours = { made: 2, attempted: 1 };
+    first.points = 99;
+    home.box.points = 99;
+    openingStint.points = 99;
+    fixture.periodScores.home[0] = 99;
+
+    const failures = checkFullCourtGameResult(fixture);
+    expect(failures).toEqual(['home: points 99 != 2*2fg + 3*3fg + 4*4fg + ft (4)']);
+  });
+
+  it('preserves legacy malformed-result failure order', () => {
+    const fixture = controlledDiagnosticsResult('diagnostics-malformed', 'diag-bad');
+    const home = fixture.home;
+    const first = home.players[0];
+    if (first === undefined) throw new Error('fixture missing player');
+    const firstId = first.playerId;
+    const liveSeconds = fullCourtTeamSeconds(fixture.overtimePeriods);
+    const ceiling = fullCourtPlayerSecondCeiling(fixture.overtimePeriods);
+    home.liveSeconds = liveSeconds + 1;
+    first.seconds = ceiling + 1;
+    first.points = 1;
+    first.fieldGoals = { made: 0, attempted: 1 };
+    first.threes = { made: 0, attempted: 1 };
+    first.freeThrows = { made: 0, attempted: 1 };
+    first.deepFours = { made: 2, attempted: 4 };
+    home.box.fieldGoals = { made: 1, attempted: 0 };
+    home.box.threes = { made: 1, attempted: 0 };
+    home.box.freeThrows = { made: 1, attempted: 0 };
+    home.box.deepFours = { made: 6, attempted: 0 };
+    home.box.assists = 2;
+    home.box.rebounds = { ...home.box.rebounds, team: 1 };
+    fixture.periodScores.home[0] = 1;
+    fixture.largestDeficit = { home: -1, away: 0 };
+
+    const failures = checkFullCourtGameResult(fixture);
+    expect(failures).toEqual([
+      `home: live seconds (${String(liveSeconds + 1)}) != ${String(liveSeconds)}`,
+      `home: ${firstId} played ${String(ceiling + 1)}s above ${String(ceiling)}s`,
+      'home: player points (1) != team points (0)',
+      'home: points 0 != 2*2fg + 3*3fg + 4*4fg + ft (16)',
+      'home: field-goal makes exceed attempts',
+      'home: three-point makes exceed attempts',
+      'home: free-throw makes exceed attempts',
+      'home: assists exceed made field goals',
+      'home: rebound buckets do not sum to total',
+      'home: player field goals made (0) != team (1)',
+      'home: player field goals attempted (1) != team (0)',
+      'home: player three makes (0) != team (1)',
+      'home: player three attempts (1) != team (0)',
+      'home: player free-throw makes (0) != team (1)',
+      'home: player free-throw attempts (1) != team (0)',
+      'home: player assists (0) != team (2)',
+      'home: misses (-2) != own OReb + opponent DREB/team (0)',
+      `home: stint seconds (${String(liveSeconds)}) != live seconds (${String(liveSeconds + 1)})`,
+      `home: ${firstId} box score seconds differ from lineup stints`,
+      'away: misses (0) != own OReb + opponent DREB/team (1)',
+      'home and away live seconds differ',
+      'home period scores (1) != home points (0)',
+      'largest deficit cannot be negative',
+      'tied final score: exactly one winner required',
+    ]);
   });
 });
 
@@ -829,3 +947,15 @@ describe('full court serialized contracts', () => {
     }
   });
 });
+
+type Mutable<T> = T extends string | number | boolean | null | undefined
+  ? T
+  : T extends readonly (infer Item)[]
+    ? Mutable<Item>[]
+    : T extends object
+      ? { -readonly [Key in keyof T]: Mutable<T[Key]> }
+      : T;
+
+function mutableClone<T>(value: T): Mutable<T> {
+  return structuredClone(value) as Mutable<T>;
+}

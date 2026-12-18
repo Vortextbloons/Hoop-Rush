@@ -167,7 +167,6 @@ export interface InMemoryTransportMechanicsOptions<
     payload: Payload;
     deadline: RoomDeadlineOf<Snapshot>;
   }) => Fallback;
-  afterFallback?: (record: Record, fallback: Fallback) => void;
   deadlineAt: (deadline: RoomDeadlineOf<Snapshot>) => string;
   timeoutCommandId: (deadline: RoomDeadlineOf<Snapshot>, fallback: Fallback) => string;
   submitTimeout: (
@@ -306,11 +305,9 @@ export function createRoomTransportMechanics<
     ): Promise<{ stored: boolean; revision: number }> => {
       await Promise.resolve();
       const record = store.require(roomId);
-      return store.commitFallback(record, cursor, expectedRevision, (deadline) => {
-        const fallback = options.buildFallback({ record, cursor, payload, deadline });
-        options.afterFallback?.(record, fallback);
-        return fallback;
-      });
+      return store.commitFallback(record, cursor, expectedRevision, (deadline) =>
+        options.buildFallback({ record, cursor, payload, deadline }),
+      );
     },
     resolveTimeout: async (roomId: string): Promise<CommandReceipt | null> => {
       const record = store.find(roomId);

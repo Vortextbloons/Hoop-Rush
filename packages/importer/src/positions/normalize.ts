@@ -52,8 +52,35 @@ export function normalizePositionLabels(
   return { detailed: [...detailed].sort(), sourceLabels, unknownLabels };
 }
 
+function groupOfPosition(position: Position): 'G' | 'F' | 'C' {
+  return position === 'PG' || position === 'SG' ? 'G' : position === 'C' ? 'C' : 'F';
+}
+
+/**
+ * Detailed representative for a source label. Hyphenated labels list the
+ * primary group first ("F-G", "C-F"), so the primary position comes from that
+ * group rather than from whichever detailed position the expansion happens to
+ * list first. Broad labels ("G", "F") carry no PG-vs-SG or SF-vs-PF evidence,
+ * so they fall back to the group's first detailed position; for those players
+ * only the group itself is reliable.
+ */
 export function primaryPositionForSource(label: string): Position {
-  return positionsForSourceLabel(label)?.[0] ?? 'SF';
+  const mapped = positionsForSourceLabel(label);
+  if (mapped === undefined || mapped.length === 0) return 'SF';
+  const token = keyFor(label).split('-')[0] ?? '';
+  const tokenGroup: 'G' | 'F' | 'C' | null =
+    token === 'G' || token === 'PG' || token === 'SG'
+      ? 'G'
+      : token === 'C'
+        ? 'C'
+        : token === 'F' || token === 'SF' || token === 'PF'
+          ? 'F'
+          : null;
+  const preferred =
+    tokenGroup === null
+      ? undefined
+      : mapped.find((position) => groupOfPosition(position) === tokenGroup);
+  return preferred ?? mapped[0] ?? 'SF';
 }
 
 export function positionGroupForSource(label: string): 'G' | 'F' | 'C' {

@@ -833,6 +833,66 @@ test('commits a drafted career entry with its draft record atomically and replay
   }
 });
 
+test('returns replay, conflict, and stale outcomes before parsing the incoming universe record', async () => {
+  const { db, repository } = await openRepository('legacy-command-precedence');
+  try {
+    const universe = makeUniverse('legacy-command-precedence');
+    await repository.create(universe);
+    const franchiseId = FRANCHISE_IDS[0];
+    if (franchiseId === undefined) throw new Error('Missing franchise');
+    const draft = makeCareerDraft({ drafted: true, franchiseId });
+    const input = makeStartCareerCommitInput({
+      universe,
+      draft,
+      career: draftedCareer(franchiseId),
+      additions: [makeCareerAddition(franchiseId, 'draft', 1)],
+      commandId: 'legacy-career-precedence-command',
+    });
+    const parseUniverse = vi.spyOn(hoopLegacyUniverseRecordSchema, 'parse');
+    try {
+      const committed = await repository.commitStartCareer(input);
+      expect(parseUniverse).toHaveBeenCalledTimes(1);
+      parseUniverse.mockClear();
+      expect(await repository.commitStartCareer(input)).toEqual({
+        status: 'replayed',
+        receipt: committed.receipt,
+      });
+      expect(parseUniverse).not.toHaveBeenCalled();
+
+      parseUniverse.mockClear();
+      await expect(
+        repository.commitStartCareer({
+          ...input,
+          command: {
+            ...input.command,
+            build: { ...input.command.build, displayName: 'Changed Career Rookie' },
+          },
+        }),
+      ).rejects.toMatchObject({ name: 'SaveConflictError' });
+      expect(parseUniverse).not.toHaveBeenCalled();
+
+      parseUniverse.mockClear();
+      const stale = hoopLegacyStartCareerCommitInputSchema.parse({
+        ...input,
+        command: {
+          ...input.command,
+          commandId: commandIdSchema.parse('legacy-career-precedence-stale'),
+          expectedRevision: 5,
+        },
+        universe: { ...input.universe, revision: 6 },
+      });
+      await expect(repository.commitStartCareer(stale)).rejects.toMatchObject({
+        name: 'SaveStaleError',
+      });
+      expect(parseUniverse).not.toHaveBeenCalled();
+    } finally {
+      parseUniverse.mockRestore();
+    }
+  } finally {
+    db.close();
+  }
+});
+
 test('commits an undrafted signing with the roster assignment and draft history atomically', async () => {
   const { db, repository } = await openRepository('legacy-career-signed');
   try {
@@ -2001,18 +2061,59 @@ test('commits one offseason atomically and keeps earlier season facts readable',
       },
     );
     const input = makeOffseasonCommitForTest(universe, summary);
-    const committed = await repository.commitOffseason(input);
-    expect(committed.status).toBe('committed');
-    expect(committed.receipt).toMatchObject({
-      completedSeasonKey: universe.seasonKey,
-      nextSeasonKey: '2026-27',
-      revisionBefore: universe.revision,
-      revisionAfter: universe.revision + 1,
-    });
-    expect(await repository.commitOffseason(input)).toEqual({
-      status: 'replayed',
-      receipt: committed.receipt,
-    });
+    const failedSeasonWrite = vi
+      .spyOn(db.hoopLegacySeasons, 'put')
+      .mockRejectedValueOnce(new Error('injected-offseason-season-failure'));
+    await expect(repository.commitOffseason(input)).rejects.toThrow(
+      'injected-offseason-season-failure',
+    );
+    failedSeasonWrite.mockRestore();
+    expect(await repository.open(universe.universeId)).toEqual(universe);
+    expect(await repository.openSeason(universe.universeId)).toEqual(seasonCheckpoint);
+    expect(await repository.getSeasonEdition(universe.universeId, universe.seasonKey)).toBeNull();
+    expect(await db.hoopLegacySeasonEditions.count()).toBe(0);
+    expect(await db.hoopLegacyCommands.count()).toBe(0);
+
+    const writes: string[] = [];
+    const editionPut = db.hoopLegacySeasonEditions.put.bind(db.hoopLegacySeasonEditions);
+    const universePut = db.hoopLegacyUniverses.put.bind(db.hoopLegacyUniverses);
+    const seasonPut = db.hoopLegacySeasons.put.bind(db.hoopLegacySeasons);
+    const commandPut = db.hoopLegacyCommands.put.bind(db.hoopLegacyCommands);
+    const writeSpies = [
+      vi.spyOn(db.hoopLegacySeasonEditions, 'put').mockImplementation((row, key) => {
+        writes.push('edition');
+        return key === undefined ? editionPut(row) : editionPut(row, key);
+      }),
+      vi.spyOn(db.hoopLegacyUniverses, 'put').mockImplementation((row, key) => {
+        writes.push('universe');
+        return key === undefined ? universePut(row) : universePut(row, key);
+      }),
+      vi.spyOn(db.hoopLegacySeasons, 'put').mockImplementation((row, key) => {
+        writes.push('season');
+        return key === undefined ? seasonPut(row) : seasonPut(row, key);
+      }),
+      vi.spyOn(db.hoopLegacyCommands, 'put').mockImplementation((row, key) => {
+        writes.push('command');
+        return key === undefined ? commandPut(row) : commandPut(row, key);
+      }),
+    ];
+    try {
+      const committed = await repository.commitOffseason(input);
+      expect(writes).toEqual(['edition', 'universe', 'season', 'command']);
+      expect(committed.status).toBe('committed');
+      expect(committed.receipt).toMatchObject({
+        completedSeasonKey: universe.seasonKey,
+        nextSeasonKey: '2026-27',
+        revisionBefore: universe.revision,
+        revisionAfter: universe.revision + 1,
+      });
+      expect(await repository.commitOffseason(input)).toEqual({
+        status: 'replayed',
+        receipt: committed.receipt,
+      });
+    } finally {
+      for (const spy of writeSpies) spy.mockRestore();
+    }
     expect(await repository.getSeasonEdition(universe.universeId, universe.seasonKey)).toEqual(
       input.edition,
     );

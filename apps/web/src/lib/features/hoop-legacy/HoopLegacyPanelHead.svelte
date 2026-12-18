@@ -6,7 +6,7 @@
 
   let {
     kicker,
-    kickerClass = 'hl-kicker hl-kicker--sans',
+    kickerClass = 'hl-kick hl-kick--sans',
     title,
     level = 3,
     titleVariant = 'md',
@@ -36,10 +36,15 @@
     readonly children?: Snippet;
   } = $props();
 
-  const headingClass = $derived(titleClass ?? `hl-panel-title--${titleVariant}`);
+  const headingClass = $derived(
+    titleClass ??
+      (titleVariant === 'md' || titleVariant === 'camp' || titleVariant === 'recovery'
+        ? 'hl-title'
+        : 'hl-title hl-title--sm'),
+  );
 </script>
 
-<div class={`hl-panel-head${roomy ? ' hl-panel-head--roomy' : ''} ${headClass}`.trim()}>
+<div class={`hl-head ${roomy ? 'gap-3' : ''} ${headClass}`.trim()}>
   <div>
     <p class={kickerClass}>{kicker}</p>
     {#if level === 2}
@@ -63,69 +68,3 @@
     <Badge tone={badgeTone}>{badgeLabel}</Badge>
   {/if}
 </div>
-
-<style>
-  .hl-panel-title--md,
-  .hl-panel-title--sm,
-  .hl-panel-title--sm800,
-  .hl-panel-title--h4,
-  .hl-panel-title--camp,
-  .hl-panel-title--recovery {
-    color: var(--hl-paper);
-    font-family: var(--font-display);
-    text-transform: uppercase;
-  }
-
-  .hl-panel-title--md {
-    margin: 0.2rem 0 0;
-    font-size: 1.5rem;
-    font-weight: 800;
-    line-height: 1;
-  }
-
-  .hl-panel-title--sm {
-    margin: 0.15rem 0 0;
-    font-size: 1.35rem;
-    font-weight: 900;
-    letter-spacing: -0.01em;
-    line-height: 1;
-  }
-
-  .hl-panel-title--sm800 {
-    margin: 0.2rem 0 0;
-    font-size: 1.35rem;
-    font-weight: 800;
-    line-height: 1;
-  }
-
-  .hl-panel-title--h4 {
-    margin: 0.15rem 0 0;
-    font-size: 1.3rem;
-    font-weight: 800;
-    line-height: 1;
-  }
-
-  .hl-panel-title--camp {
-    margin: 0.2rem 0 0;
-    font-size: clamp(1.6rem, 3.2vw, 2.2rem);
-    font-weight: 900;
-    letter-spacing: -0.01em;
-    line-height: 0.98;
-  }
-
-  .hl-panel-title--recovery {
-    margin: 0.2rem 0 0;
-    font-size: clamp(1.5rem, 3vw, 2rem);
-    font-weight: 900;
-    line-height: 1;
-    overflow-wrap: anywhere;
-  }
-
-  .hl-panel-head--recovery :global(p) {
-    max-width: 58ch;
-    margin: 0.4rem 0 0;
-    color: var(--hl-muted);
-    font-size: 0.82rem;
-    line-height: 1.5;
-  }
-</style>

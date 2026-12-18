@@ -170,7 +170,74 @@ describe('player profile references', () => {
     const references = buildPlayerProfileReferences(samples);
     expect(references.forSlot('PG')?.sampleSize).toBe(60);
     expect(references.forSlot('C')?.sampleSize).toBe(60);
-    expect(references.forSlot('PG')?.cohortLabel).toBe('point guards');
+    expect(references.forSlot('PG')?.cohortLabel).toBe('guards');
+    expect(references.forSlot('C')?.cohortLabel).toBe('centers');
+  });
+
+  it('compares PG and SG slots against the same guard cohort', () => {
+    const references = buildPlayerProfileReferences(cohort(60, 'PG'));
+    expect(references.forSlot('SG')?.sampleSize).toBe(60);
+    expect(references.forSlot('SG')?.rating('steal', 60)).toBeCloseTo(
+      references.forSlot('PG')?.rating('steal', 60) ?? -1,
+      5,
+    );
+    expect(references.forSlot('')).toBeNull();
+    expect(references.forSlot('XX')).toBeNull();
+  });
+
+  it('keeps tall swing players who are playable at PG out of the guard cohort', () => {
+    const guards = Array.from({ length: 30 }, (_value, index) => ({
+      positions: ['PG', 'SG'],
+      heightInches: 75,
+      ratings: ratings({ steal: 40 + index }),
+      tendencies: tendencies(),
+    }));
+    const wings = Array.from({ length: 30 }, () => ({
+      positions: ['PG', 'SG', 'SF', 'PF'],
+      heightInches: 83,
+      ratings: ratings({ steal: 99 }),
+      tendencies: tendencies(),
+    }));
+    const references = buildPlayerProfileReferences([...guards, ...wings]);
+    expect(references.forSlot('PG')?.sampleSize).toBe(30);
+    expect(references.forSlot('PG')?.rating('steal', 90)).toBe(1);
+    expect(references.forSlot('SF')?.sampleSize).toBe(30);
+    expect(references.forSlot('SF')?.cohortLabel).toBe('forwards');
+    expect(references.forSlot('SF')?.rating('steal', 99)).toBeCloseTo(0.5, 5);
+    expect(references.forSlot('PF')?.rating('steal', 99)).toBeCloseTo(0.5, 5);
+  });
+
+  it('weights each unique player once, however many seasons they have', () => {
+    const singles = Array.from({ length: 30 }, (_value, index) => ({
+      positions: ['PG', 'SG'],
+      heightInches: 75,
+      playerId: `p-single-${String(index)}`,
+      ratings: ratings({ steal: 40 + index }),
+      tendencies: tendencies(),
+    }));
+    const repeats = Array.from({ length: 70 }, () => ({
+      positions: ['PG', 'SG'],
+      heightInches: 75,
+      playerId: 'p-repeat',
+      ratings: ratings({ steal: 100 }),
+      tendencies: tendencies(),
+    }));
+    const reference = buildPlayerProfileReferences([...singles, ...repeats]).forSlot('PG');
+    expect(reference?.sampleSize).toBe(31);
+    // The repeat player's 70 entries share one unit of weight, tie midpoint kept.
+    expect(reference?.rating('steal', 100)).toBeCloseTo(30.5 / 31, 5);
+    expect(reference?.rating('steal', 69)).toBeCloseTo(29.5 / 31, 5);
+  });
+
+  it('requires a minimum number of unique players, not just entries', () => {
+    const samples = Array.from({ length: 25 }, (_value, index) => ({
+      positions: ['PG', 'SG'],
+      heightInches: 75,
+      playerId: `p-${String(index % 10)}`,
+      ratings: ratings({ steal: 40 + index }),
+      tendencies: tendencies(),
+    }));
+    expect(buildPlayerProfileReferences(samples).forSlot('PG')).toBeNull();
   });
 
   it('groups every rating key into exactly one display group', () => {

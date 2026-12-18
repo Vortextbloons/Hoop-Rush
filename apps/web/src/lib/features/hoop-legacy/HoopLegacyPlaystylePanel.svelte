@@ -22,7 +22,7 @@
   } = $props();
 </script>
 
-<Panel as="section" padding="md" class="hl-playstyle-panel" aria-label="Play style">
+<Panel as="section" padding="md" aria-label="Play style">
   <HoopLegacyPanelHead
     kicker="Play style"
     title={view.headline}
@@ -30,21 +30,23 @@
     badgeTone="accent"
     badgeLabel={view.archetypeLabel ?? undefined}
   />
-  <p class="hl-panel-note">{view.description}</p>
+  <p class="hl-note" style="margin-top:0.45rem">{view.description}</p>
 
   {#if !view.eligible && view.ineligibleReason !== null}
-    <p class="hl-style-ineligible" role="status">{view.ineligibleReason}</p>
+    <p class="hl-note" role="status">{view.ineligibleReason}</p>
   {/if}
 
-  <HoopLegacyPlaystyleControls
-    controls={view.controls}
-    idPrefix="hl-career-playstyle"
-    disabled={view.busy || !view.eligible}
-    {onchange}
-    onclear={view.eligible ? onclear : undefined}
-  />
+  <div class="mt-4">
+    <HoopLegacyPlaystyleControls
+      controls={view.controls}
+      idPrefix="hl-career-playstyle"
+      disabled={view.busy || !view.eligible}
+      {onchange}
+      onclear={view.eligible ? onclear : undefined}
+    />
+  </div>
 
-  <div class="hl-style-actions">
+  <div class="hl-actions items-center">
     <Button
       tone="primary"
       loading={view.busy}
@@ -54,12 +56,12 @@
       Save play style
     </Button>
     {#if view.overall !== null}
-      <span class="hl-style-ovr">{view.overall} OVR · style never changes it</span>
+      <span class="hl-muted text-sm">{view.overall} OVR · style never changes it</span>
     {/if}
   </div>
 
   {#if view.result !== null}
-    <p class="hl-style-result" role="status">{view.result}</p>
+    <p class="hl-note" role="status">{view.result}</p>
   {/if}
 
   {#if view.error !== null}
@@ -74,56 +76,3 @@
     </Alert>
   {/if}
 </Panel>
-
-<style>
-  .hl-panel-note {
-    margin: 0.55rem 0 0;
-    color: var(--hl-muted);
-    font-size: 0.75rem;
-    line-height: 1.5;
-  }
-
-  .hl-style-ineligible {
-    margin: 0.7rem 0 0;
-    padding: 0.65rem 0.75rem;
-    border: 1px dashed var(--hl-line-strong);
-    border-radius: 0.6rem;
-    color: var(--hl-muted);
-    font-size: 0.75rem;
-    line-height: 1.5;
-  }
-
-  .hl-style-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.6rem 0.9rem;
-    margin-top: 0.9rem;
-  }
-
-  .hl-style-ovr {
-    color: var(--hl-muted);
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
-    letter-spacing: 0.04em;
-  }
-
-  .hl-style-result {
-    margin: 0.7rem 0 0;
-    color: var(--hl-gold);
-    font-size: 0.75rem;
-    line-height: 1.5;
-  }
-
-  @media (max-width: 560px) {
-    .hl-style-actions :global(.ui-btn) {
-      width: 100%;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    :global(.hl-playstyle-panel) * {
-      transition: none;
-    }
-  }
-</style>

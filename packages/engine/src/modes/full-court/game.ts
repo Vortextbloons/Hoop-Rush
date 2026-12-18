@@ -21,6 +21,7 @@ import { MAX_PERIODS_HARD_CAP } from '../../sim/clock.ts';
 import { ENGINE_CONSTANTS } from '../../sim/constants.ts';
 import type { EffectsHook } from '../../game/effects.ts';
 import { freeThrowProbability } from '../../sim/fouls.ts';
+import { auditSideAccounting } from '../../sim/accounting-core.ts';
 import type { EngineContext } from '../../sim/kernel.ts';
 import { markTeamPrepContentStable } from '../../sim/possession-wasm.ts';
 import {
@@ -72,50 +73,6 @@ import {
   fullCourtTacticsEffects,
   resolveFullCourtTactics,
 } from './tactics.ts';
-
-export {
-  FULL_COURT_CLOSING_MARGIN,
-  FULL_COURT_CLOSING_MIN_ENERGY,
-  FULL_COURT_CLOSING_WINDOW_SECONDS,
-  FULL_COURT_FATIGUE_STEPS,
-  FULL_COURT_FOUL_LIMIT,
-  FULL_COURT_MAX_PLAYER_MINUTES,
-  FULL_COURT_MAX_PLAYER_SECONDS,
-  FULL_COURT_MAX_ROSTER,
-  FULL_COURT_MIN_ROSTER,
-  FULL_COURT_PACE_DEVIATION_SECONDS,
-  FULL_COURT_REGULATION_SECONDS,
-  FULL_COURT_REGULATION_TEAM_SECONDS,
-  FULL_COURT_ROTATION_VERSION,
-  FULL_COURT_RULE_COOLDOWN_SECONDS,
-  FULL_COURT_SEVERE_FATIGUE_ENERGY,
-  FULL_COURT_TIRED_ENERGY,
-  FullCourtSetupError,
-  fatigueLevelOf,
-  fatiguePenaltyOf,
-  fatiguedPlayer,
-  isClosingWindow,
-  planSubstitution,
-  resolveRotationPlan,
-  staminaProfileOf,
-  unitNameFor,
-  type FullCourtAvailabilityEntry,
-  type FullCourtAvailabilityReason,
-  type FullCourtPlanNote,
-  type FullCourtRotationContext,
-  type FullCourtRotationPlan,
-  type FullCourtRotationPlanInput,
-  type FullCourtRotationSnapshot,
-  type FullCourtRotationUnit,
-  type FullCourtRulePlan,
-  type FullCourtRuleRuntimeState,
-  type FullCourtSetupErrorCode,
-  type FullCourtStaminaProfile,
-  type FullCourtStaminaSource,
-  type FullCourtStaggeringInput,
-  type FullCourtSubstitutionDecision,
-  type FullCourtSubstitutionReason,
-} from './rotation.ts';
 
 export const FULL_COURT_SEED_VERSION = 'full-court-v1';
 
@@ -1573,6 +1530,17 @@ export function fullCourtPlayerSecondCeiling(overtimePeriods: number): number {
   return FULL_COURT_MAX_PLAYER_SECONDS + overtimePeriods * FULL_COURT_OVERTIME_PLAYER_SECONDS;
 }
 
+const ACCOUNTING_LABELS: Readonly<Record<string, string>> = {
+  fieldGoalMakes: 'field goals made',
+  fieldGoalAttempts: 'field goals attempted',
+  threeMakes: 'three makes',
+  threeAttempts: 'three attempts',
+  freeThrowMakes: 'free-throw makes',
+  freeThrowAttempts: 'free-throw attempts',
+  offensiveRebounds: 'offensive rebounds',
+  defensiveRebounds: 'defensive rebounds',
+};
+
 /**
  * Structural and accounting checks. Mirrors the shared invariants where they
  * apply and adds rotation guarantees: exact team seconds, legal playing-time
@@ -1626,92 +1594,34 @@ export function checkFullCourtGameResult(result: FullCourtGameResult): string[] 
         );
       }
     }
-    const playerPoints = team.players.reduce((sum, player) => sum + player.points, 0);
-    if (playerPoints !== box.points) {
+    const accounting = auditSideAccounting(team.players, box, [], (player) => player.playerId);
+    if (accounting.playerPointsTotal !== box.points) {
       failures.push(
-        `${side}: player points (${String(playerPoints)}) != team points (${String(box.points)})`,
+        `${side}: player points (${String(accounting.playerPointsTotal)}) != team points (${String(box.points)})`,
       );
     }
-    const deepMakes = box.deepFours?.made ?? 0;
-    const pointsIdentity =
-      (box.fieldGoals.made - box.threes.made - deepMakes) * 2 +
-      box.threes.made * 3 +
-      deepMakes * 4 +
-      box.freeThrows.made;
-    if (box.points !== pointsIdentity) {
+    if (!accounting.pointsIdentityOk) {
       failures.push(
-        `${side}: points ${String(box.points)} != 2*2fg + 3*3fg + 4*4fg + ft (${String(pointsIdentity)})`,
+        `${side}: points ${String(box.points)} != 2*2fg + 3*3fg + 4*4fg + ft (${String(accounting.pointsIdentity)})`,
       );
     }
-    if (box.fieldGoals.made > box.fieldGoals.attempted) {
-      failures.push(`${side}: field-goal makes exceed attempts`);
+    const makeLabels = {
+      fieldGoal: 'field-goal',
+      three: 'three-point',
+      freeThrow: 'free-throw',
+    } as const;
+    for (const kind of accounting.makesExceed) {
+      // Full Court predates shared deep-four checks; preserve its original diagnostics.
+      if (kind === 'deepFour') continue;
+      failures.push(`${side}: ${makeLabels[kind]} makes exceed attempts`);
     }
-    if (box.threes.made > box.threes.attempted) {
-      failures.push(`${side}: three-point makes exceed attempts`);
-    }
-    if (box.freeThrows.made > box.freeThrows.attempted) {
-      failures.push(`${side}: free-throw makes exceed attempts`);
-    }
-    if (box.assists > box.fieldGoals.made) {
-      failures.push(`${side}: assists exceed made field goals`);
-    }
-    if (
-      box.rebounds.offensive + box.rebounds.defensive + box.rebounds.team !==
-      box.rebounds.total
-    ) {
-      failures.push(`${side}: rebound buckets do not sum to total`);
-    }
-    const reconciliations: Array<[string, number, number]> = [
-      [
-        'field goals made',
-        team.players.reduce((sum, player) => sum + player.fieldGoals.made, 0),
-        box.fieldGoals.made,
-      ],
-      [
-        'field goals attempted',
-        team.players.reduce((sum, player) => sum + player.fieldGoals.attempted, 0),
-        box.fieldGoals.attempted,
-      ],
-      [
-        'three makes',
-        team.players.reduce((sum, player) => sum + player.threes.made, 0),
-        box.threes.made,
-      ],
-      [
-        'three attempts',
-        team.players.reduce((sum, player) => sum + player.threes.attempted, 0),
-        box.threes.attempted,
-      ],
-      [
-        'free-throw makes',
-        team.players.reduce((sum, player) => sum + player.freeThrows.made, 0),
-        box.freeThrows.made,
-      ],
-      [
-        'free-throw attempts',
-        team.players.reduce((sum, player) => sum + player.freeThrows.attempted, 0),
-        box.freeThrows.attempted,
-      ],
-      ['assists', team.players.reduce((sum, player) => sum + player.assists, 0), box.assists],
-      ['steals', team.players.reduce((sum, player) => sum + player.steals, 0), box.steals],
-      ['blocks', team.players.reduce((sum, player) => sum + player.blocks, 0), box.blocks],
-      ['turnovers', team.players.reduce((sum, player) => sum + player.turnovers, 0), box.turnovers],
-      ['fouls', team.players.reduce((sum, player) => sum + player.fouls, 0), box.fouls],
-      [
-        'offensive rebounds',
-        team.players.reduce((sum, player) => sum + player.rebounds.offensive, 0),
-        box.rebounds.offensive,
-      ],
-      [
-        'defensive rebounds',
-        team.players.reduce((sum, player) => sum + player.rebounds.defensive, 0),
-        box.rebounds.defensive,
-      ],
-    ];
-    for (const [label, playerTotal, teamValue] of reconciliations) {
-      if (playerTotal !== teamValue) {
+    if (accounting.assistsExceedMade) failures.push(`${side}: assists exceed made field goals`);
+    if (!accounting.reboundBucketsOk) failures.push(`${side}: rebound buckets do not sum to total`);
+    for (const row of accounting.reconciliations) {
+      if (row.label === 'deepFourMakes' || row.label === 'deepFourAttempts') continue;
+      if (row.playerTotal !== row.teamValue) {
         failures.push(
-          `${side}: player ${label} (${String(playerTotal)}) != team (${String(teamValue)})`,
+          `${side}: player ${ACCOUNTING_LABELS[row.label] ?? row.label} (${String(row.playerTotal)}) != team (${String(row.teamValue)})`,
         );
       }
     }

@@ -1,9 +1,14 @@
 import type {
+  HoopLegacyAgentPriorityFacts,
+  HoopLegacyInterviewRole,
+  HoopLegacyShowcaseChoiceFacts,
+  HoopLegacyWorkoutFocus,
   Position,
   Seed,
   SimulationPlayer,
   SimulationRatings,
 } from '@hoop-rush/data-contracts';
+import { hoopLegacyInterviewRoleSchema } from '@hoop-rush/data-contracts';
 import { clamp, compareStrings } from '../../domain/math.ts';
 import { createRng } from '../../sim/rng.ts';
 import type { HoopLegacyDraftTeam } from './draft.ts';
@@ -16,38 +21,15 @@ import type { HoopLegacyRiseBackground } from './prospect-profile.ts';
 
 export const HOOP_LEGACY_PRE_DRAFT_RULES_VERSION = 'hoop-legacy-pre-draft-v1';
 
-export const HOOP_LEGACY_WORKOUT_FOCI = [
-  'shooting',
-  'finishing',
-  'playmaking',
-  'perimeter-defense',
-  'interior-defense',
-  'athleticism',
-] as const;
-export type HoopLegacyWorkoutFocus = (typeof HOOP_LEGACY_WORKOUT_FOCI)[number];
-
-export const HOOP_LEGACY_INTERVIEW_ROLES = [
-  'primary-creator',
-  'scoring-wing',
-  'three-and-d',
-  'defensive-anchor',
-  'stretch-big',
-  'connector',
-] as const;
-export type HoopLegacyInterviewRole = (typeof HOOP_LEGACY_INTERVIEW_ROLES)[number];
+export type { HoopLegacyInterviewRole, HoopLegacyWorkoutFocus };
+export type HoopLegacyAgentPriority = HoopLegacyAgentPriorityFacts;
+export type HoopLegacyShowcaseChoice = HoopLegacyShowcaseChoiceFacts;
 
 /**
  * What the prospect asks their agent to prioritize before the draft. The agent
  * orders clubs and chooses who gets a close look; every club still decides its
  * own pick from its board.
  */
-export const HOOP_LEGACY_AGENT_PRIORITIES = [
-  'early-minutes',
-  'development-support',
-  'contention',
-] as const;
-export type HoopLegacyAgentPriority = (typeof HOOP_LEGACY_AGENT_PRIORITIES)[number];
-
 export interface HoopLegacyAgentPriorityOption {
   readonly id: HoopLegacyAgentPriority;
   readonly label: string;
@@ -101,16 +83,6 @@ export interface HoopLegacyPreDraftTeamRead {
 
 /** The resolved background showcase: an explicit choice or its sensible default. */
 export const HOOP_LEGACY_SHOWCASE_RULES_VERSION = 'hoop-legacy-pre-draft-showcase-v1';
-
-export const HOOP_LEGACY_SHOWCASE_CHOICES = [
-  'lead-the-second-unit',
-  'guard-the-best-perimeter-threat',
-  'space-the-floor',
-  'protect-the-rim',
-  'finish-through-contact',
-  'run-the-break',
-] as const;
-export type HoopLegacyShowcaseChoice = (typeof HOOP_LEGACY_SHOWCASE_CHOICES)[number];
 
 export interface HoopLegacyShowcaseOption {
   readonly id: HoopLegacyShowcaseChoice;
@@ -519,7 +491,9 @@ export function hoopLegacyInterviewOptionsFor(
         option.roleFit >= LEAD_CREATOR_MIN_FIT,
     );
   if (ratings === undefined) return options;
-  const catalogIndex = new Map(HOOP_LEGACY_INTERVIEW_ROLES.map((role, index) => [role, index]));
+  const catalogIndex = new Map(
+    hoopLegacyInterviewRoleSchema.options.map((role, index) => [role, index]),
+  );
   return [...options].sort(
     (left, right) =>
       (right.roleFit ?? 0) - (left.roleFit ?? 0) ||

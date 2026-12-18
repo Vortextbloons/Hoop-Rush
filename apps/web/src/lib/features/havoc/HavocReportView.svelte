@@ -4,12 +4,16 @@
   import HavocComparisonView from './HavocComparisonView.svelte';
   import HavocMvpCard from './HavocMvpCard.svelte';
   import HavocTierBadge from './HavocTierBadge.svelte';
-  import { trueShootingPct, trueShootingRate, usagePct, usagePossessions } from '#lib/format.js';
+  import { trueShootingPct, usagePct } from '#lib/format.js';
   import type { PlayerStatColumn, PlayerStatsTotals } from '#lib/components/player-stats-table.js';
   import PlayerStatsTable from '#lib/components/PlayerStatsTable.svelte';
   import {
     havocParticipantKindLabel,
     havocRecordLabel,
+    havocTeamUsageOf,
+    havocTrueShootingDelta,
+    havocUsageDelta,
+    havocUsageOf,
     mutationNameOf,
   } from './havoc-presentation';
   import Badge from '#lib/components/ui/Badge.svelte';
@@ -27,60 +31,24 @@
     return value >= 0 ? `+${String(value)}` : String(value);
   }
   const havocTeamUsage = $derived(
-    (comparison?.slots ?? []).reduce(
-      (total, slot) =>
-        total +
-        usagePossessions(
-          slot.havoc.combined.fieldGoals.attempted,
-          slot.havoc.combined.freeThrows.attempted,
-          slot.havoc.combined.turnovers,
-        ),
-      0,
-    ),
+    havocTeamUsageOf((comparison?.slots ?? []).map((slot) => slot.havoc.combined)),
   );
   const normalTeamUsage = $derived(
-    (comparison?.slots ?? []).reduce(
-      (total, slot) =>
-        total +
-        usagePossessions(
-          slot.normal.combined.fieldGoals.attempted,
-          slot.normal.combined.freeThrows.attempted,
-          slot.normal.combined.turnovers,
-        ),
-      0,
-    ),
+    havocTeamUsageOf((comparison?.slots ?? []).map((slot) => slot.normal.combined)),
   );
   function trueShooting(line: HavocStatLine): string {
     return trueShootingPct(line.points, line.fieldGoals.attempted, line.freeThrows.attempted);
   }
   function usageShare(line: HavocStatLine, teamUsage: number): string {
-    return usagePct(
-      usagePossessions(line.fieldGoals.attempted, line.freeThrows.attempted, line.turnovers),
-      teamUsage,
-    );
+    return usagePct(havocUsageOf(line), teamUsage);
   }
   function trueShootingDelta(havoc: HavocStatLine, normal: HavocStatLine): string {
-    const havocRate = trueShootingRate(
-      havoc.points,
-      havoc.fieldGoals.attempted,
-      havoc.freeThrows.attempted,
-    );
-    const normalRate = trueShootingRate(
-      normal.points,
-      normal.fieldGoals.attempted,
-      normal.freeThrows.attempted,
-    );
-    if (havocRate === null || normalRate === null) return '—';
-    const delta = (havocRate - normalRate) * 100;
-    return `${delta >= 0 ? '+' : ''}${delta.toFixed(1)} pp`;
-  }
-  function usageOf(line: HavocStatLine): number {
-    return usagePossessions(line.fieldGoals.attempted, line.freeThrows.attempted, line.turnovers);
+    const delta = havocTrueShootingDelta(havoc, normal);
+    return delta === null ? '—' : `${delta >= 0 ? '+' : ''}${delta.toFixed(1)} pp`;
   }
   function usageDelta(havoc: HavocStatLine, normal: HavocStatLine): string {
-    if (havocTeamUsage <= 0 || normalTeamUsage <= 0) return '—';
-    const delta = (usageOf(havoc) / havocTeamUsage - usageOf(normal) / normalTeamUsage) * 100;
-    return `${delta >= 0 ? '+' : ''}${delta.toFixed(1)} pp`;
+    const delta = havocUsageDelta(havoc, normal, havocTeamUsage, normalTeamUsage);
+    return delta === null ? '—' : `${delta >= 0 ? '+' : ''}${(delta * 100).toFixed(1)} pp`;
   }
   type ParticipantRow = HavocComparison['slots'][number]['havoc']['lines'][number];
   type CombinedRow = {

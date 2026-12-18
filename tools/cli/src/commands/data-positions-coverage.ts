@@ -1,5 +1,6 @@
 import { dirname, isAbsolute, resolve } from 'node:path';
 import {
+  POSITION_NORMALIZATION_VERSION,
   franchiseEraPoolSchema,
   hoopRushManifestSchema,
   type PeakPlayerSeason,
@@ -74,7 +75,7 @@ export function dataPositionsCoverage(options: DataPositionsCoverageOptions): Cl
   const gateFailures: string[] = [];
   if ((primary['PG'] ?? 0) === 0) {
     gateFailures.push(
-      'positions: zero PG primaries packaged (source roster labels only emit SG/SF/C; PG/PF cannot survive position-v4 normalization)',
+      `positions: zero PG primaries packaged (source roster labels only emit SG/SF/C; PG/PF cannot survive ${POSITION_NORMALIZATION_VERSION} normalization)`,
     );
   }
   const pfPlayableShare = total > 0 ? (playable['PF'] ?? 0) / total : 0;

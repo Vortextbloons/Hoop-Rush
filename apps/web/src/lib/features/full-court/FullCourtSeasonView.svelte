@@ -20,9 +20,11 @@
   } from '@hoop-rush/engine';
   import { franchiseIdentityOf } from '#lib/branding.js';
   import { recordLabel } from '#lib/format.js';
-  import ConferenceStandingsTable from '#lib/components/basketball/ConferenceStandingsTable.svelte';
+  import LeagueLatestGame from '#lib/components/basketball/LeagueLatestGame.svelte';
+  import LeagueScoringPanel from '#lib/components/basketball/LeagueScoringPanel.svelte';
+  import LeagueSeasonHeader from '#lib/components/basketball/LeagueSeasonHeader.svelte';
+  import LeagueStandings from '#lib/components/basketball/LeagueStandings.svelte';
   import DialogShell from '#lib/components/DialogShell.svelte';
-  import GameScoreboard from '#lib/components/GameScoreboard.svelte';
   import ScheduleGrid from '#lib/components/screens/ScheduleGrid.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
@@ -365,16 +367,6 @@
     return value > 0 ? `+${String(value)}` : String(value);
   }
 
-  function perGameLabel(total: number): string {
-    return scoringTotals.playedGames === 0 ? '—' : (total / scoringTotals.playedGames).toFixed(1);
-  }
-
-  function signedPerGameLabel(total: number): string {
-    if (scoringTotals.playedGames === 0) return '—';
-    const average = total / scoringTotals.playedGames;
-    return average > 0 ? `+${average.toFixed(1)}` : average.toFixed(1);
-  }
-
   function sideMeta(teamId: string): string {
     const row = rowByTeam.get(teamId);
     const seed = row?.seed ?? null;
@@ -511,63 +503,40 @@
 {/snippet}
 
 {#snippet homePanel()}
-  <Panel as="section" padding="md" aria-label="Full Court season progress">
-    <StatGrid columns={3} mobile={3} gap="md">
-      <StatTile label="Remaining" size="md" surface="tile" value={remaining} />
-      <StatTile
-        label="Playoff seed"
-        size="md"
-        surface="tile"
-        tone={userRow?.qualified === true ? 'accent' : 'muted'}
-        value={userRow === null ? '—' : `#${String(userRow.seed)}`}
-      />
-      <StatTile
-        label="Point diff"
-        size="md"
-        surface="tile"
-        tone={(userRow?.pointDifferential ?? 0) > 0
-          ? 'primary'
-          : (userRow?.pointDifferential ?? 0) < 0
-            ? 'negative'
-            : 'muted'}
-        value={signed(userRow?.pointDifferential ?? 0)}
-      />
-    </StatGrid>
-
-    <div class="mt-4 flex flex-wrap items-start justify-between gap-4">
-      <div class="min-w-0">
-        <p class="ui-label">Regular season record</p>
-        <div class="mt-2 flex items-center gap-3">
-          {#if userIdentity !== null && manifestState.manifest !== null}
-            <TeamLogo
-              manifest={manifestState.manifest}
-              franchiseId={userIdentity.franchiseId}
-              teamExternalId={userIdentity.teamExternalId}
-              alt=""
-              className="h-11 w-11"
-              eager
-            />
-          {/if}
-          <div class="min-w-0">
-            {#key recordText}
-              <h2
-                class="record-bump font-display inline-block text-5xl leading-none font-extrabold tracking-tight tabular-nums origin-left sm:text-6xl"
-                data-result={lastSimResult ?? undefined}
-              >
-                {recordText}
-              </h2>
-            {/key}
-            <p class="mt-2 truncate text-sm font-semibold" title={userTeamName}>{userTeamName}</p>
-            <p class="ui-micro mt-1 text-muted-foreground">
-              {played} of {NBA_REGULAR_SEASON_GAMES_PER_TEAM} games played
-              {#if userConferenceName !== null}
-                · {userConferenceName}
-              {/if}
-            </p>
-          </div>
-        </div>
-      </div>
-    </div>
+  <LeagueSeasonHeader
+    eyebrow="Regular season record"
+    {recordText}
+    playedLabel={`${played} of ${NBA_REGULAR_SEASON_GAMES_PER_TEAM} games played${userConferenceName !== null ? ` · ${userConferenceName}` : ''}`}
+    ariaLabel="Full Court season progress"
+    teamName={userTeamName}
+    manifest={manifestState.manifest}
+    identity={userIdentity}
+    recordClass="record-bump"
+    recordResult={lastSimResult}
+  >
+    {#snippet tiles()}
+      <StatGrid columns={3} mobile={3} gap="md">
+        <StatTile label="Remaining" size="md" surface="tile" value={remaining} />
+        <StatTile
+          label="Playoff seed"
+          size="md"
+          surface="tile"
+          tone={userRow?.qualified === true ? 'accent' : 'muted'}
+          value={userRow === null ? '—' : `#${String(userRow.seed)}`}
+        />
+        <StatTile
+          label="Point diff"
+          size="md"
+          surface="tile"
+          tone={(userRow?.pointDifferential ?? 0) > 0
+            ? 'primary'
+            : (userRow?.pointDifferential ?? 0) < 0
+              ? 'negative'
+              : 'muted'}
+          value={signed(userRow?.pointDifferential ?? 0)}
+        />
+      </StatGrid>
+    {/snippet}
 
     {#if nextUserFixture !== null}
       <div class="mt-4 rounded-xl border border-primary/30 bg-surface-2/50 p-4">
@@ -615,7 +584,7 @@
         {art}
       />
     </section>
-  </Panel>
+  </LeagueSeasonHeader>
 {/snippet}
 
 {#snippet homeActions()}
@@ -629,101 +598,63 @@
 {/snippet}
 
 {#snippet latestResultPanel()}
-  {#if latestCell !== null && latestResult !== null}
-    <Panel as="section" padding="sm" aria-label="Latest Full Court result">
-      <div class="flex flex-wrap items-baseline justify-between gap-2">
-        <p class="ui-label" data-tone="muted">
-          Latest result · Game {latestCell.slot}
-        </p>
+  <LeagueLatestGame
+    heading={latestCell === null
+      ? 'Latest result'
+      : `Latest result · Game ${String(latestCell.slot)}`}
+    ariaLabel="Latest Full Court result"
+    teams={[
+      {
+        key: 'you',
+        label: userTeamName,
+        score: latestResult?.userPoints ?? '—',
+        winner:
+          latestResult === null ? false : latestResult.doubleForfeit ? false : latestResult.won,
+      },
+      {
+        key: 'opponent',
+        label: latestCell?.opponentName ?? 'Opponent',
+        score: latestResult?.opponentPoints ?? '—',
+        winner:
+          latestResult === null ? false : latestResult.doubleForfeit ? false : !latestResult.won,
+      },
+    ]}
+    scoreboardLabel={latestCell === null
+      ? 'Latest result'
+      : `Game ${String(latestCell.slot)} result`}
+    hasResult={latestCell !== null && latestResult !== null}
+    emptyText="No Full Court games have been played yet. Your first result lands here."
+    status={latestStatus}
+  >
+    {#snippet badge()}
+      {#if latestResult !== null}
         <Badge tone={latestResult.won ? 'positive' : 'negative'}>
           {latestResult.doubleForfeit ? 'Double forfeit' : latestResult.won ? 'Win' : 'Loss'}
         </Badge>
-      </div>
-      <GameScoreboard
-        teams={[
-          {
-            key: 'you',
-            label: userTeamName,
-            score: latestResult.userPoints ?? '—',
-            winner: latestResult.doubleForfeit ? false : latestResult.won,
-          },
-          {
-            key: 'opponent',
-            label: latestCell.opponentName,
-            score: latestResult.opponentPoints ?? '—',
-            winner: latestResult.doubleForfeit ? false : !latestResult.won,
-          },
-        ]}
-        status={latestStatus}
-        label={`Game ${String(latestCell.slot)} result`}
-        class="mt-2"
-      />
-    </Panel>
-  {:else}
-    <Panel as="section" padding="sm" aria-label="Latest Full Court result">
-      <p class="text-xs leading-relaxed text-muted-foreground">
-        No Full Court games have been played yet. Your first result lands here.
-      </p>
-    </Panel>
-  {/if}
+      {/if}
+    {/snippet}
+  </LeagueLatestGame>
 {/snippet}
 
 {#snippet statsPanel()}
-  <Panel as="section" padding="md" aria-label="Full Court team stats">
-    <SectionHeading eyebrow="Team" title="Your season so far" level={2} size="md">
-      {#snippet actions()}
-        <Badge tone={seasonStats.lineups.coverageComplete ? 'positive' : 'neutral'}>
-          {seasonStats.lineups.gamesRecorded} of {seasonStats.lineups.gamesExpected} games with lineup
-          facts
-        </Badge>
-      {/snippet}
-    </SectionHeading>
-    {#if seasonStats.regular.playedGames === 0}
-      <p class="mt-2 text-xs text-muted-foreground">No played games yet.</p>
-    {/if}
-    <StatGrid class="mt-4" columns={4} mobile={2}>
-      <StatTile
-        label="Points / game"
-        size="md"
-        surface="tile"
-        value={perGameLabel(scoringTotals.pointsFor)}
-      />
-      <StatTile
-        label="Opponent points / game"
-        size="md"
-        surface="tile"
-        value={perGameLabel(scoringTotals.pointsAgainst)}
-      />
-      <StatTile
-        label="Average diff"
-        size="md"
-        surface="tile"
-        tone={scoringTotals.pointDifferential > 0
-          ? 'primary'
-          : scoringTotals.pointDifferential < 0
-            ? 'negative'
-            : 'muted'}
-        value={signedPerGameLabel(scoringTotals.pointDifferential)}
-      />
-      <StatTile
-        label="Net points"
-        size="md"
-        surface="tile"
-        tone={scoringTotals.pointDifferential > 0
-          ? 'primary'
-          : scoringTotals.pointDifferential < 0
-            ? 'negative'
-            : 'muted'}
-        value={signed(scoringTotals.pointDifferential)}
-      />
-    </StatGrid>
+  <LeagueScoringPanel
+    pointsFor={scoringTotals.pointsFor}
+    pointsAgainst={scoringTotals.pointsAgainst}
+    games={scoringTotals.playedGames}
+    ariaLabel="Full Court team stats"
+  >
+    {#snippet actions()}
+      <Badge tone={seasonStats.lineups.coverageComplete ? 'positive' : 'neutral'}>
+        {seasonStats.lineups.gamesRecorded} of {seasonStats.lineups.gamesExpected} games with lineup facts
+      </Badge>
+    {/snippet}
     {#if seasonStats.bench !== null && seasonStats.bench.bestGame !== null}
       <p class="mt-3 text-xs text-muted-foreground">
         Best bench game: {seasonStats.bench.bestGame.benchPoints} points in game
         {seasonStats.bench.bestGame.gameNumber}.
       </p>
     {/if}
-  </Panel>
+  </LeagueScoringPanel>
 
   {#if awards !== null}
     <FullCourtRosterStatsPanel
@@ -788,40 +719,31 @@
     <ScheduleGrid class="mt-4" cells={scheduleCells} columns={8} label="Full Court game results" />
   </Panel>
 
-  <Panel as="section" padding="md" aria-label="Full Court standings">
-    <SectionHeading
-      eyebrow="Conference standings"
-      title="Eight per conference."
-      level={2}
-      size="sm"
-    >
-      {#snippet actions()}
-        {#if userRow !== null}
-          <Badge tone="primary">
-            {userConferenceName ?? 'Your conference'} · Seed {userRow.seed}
-          </Badge>
-        {/if}
-      {/snippet}
-    </SectionHeading>
-    <div class="mt-4 grid gap-4 lg:grid-cols-2">
-      <ConferenceStandingsTable
-        conferenceLabel={CAP_RUSH_CONFERENCE_NAMES.west}
-        caption="West Full Court standings"
-        rows={standings.west}
-        {userTeamId}
-        manifest={manifestState.manifest}
-        onTeamSelect={(teamId) => (selectedTeamId = teamId)}
-      />
-      <ConferenceStandingsTable
-        conferenceLabel={CAP_RUSH_CONFERENCE_NAMES.east}
-        caption="East Full Court standings"
-        rows={standings.east}
-        {userTeamId}
-        manifest={manifestState.manifest}
-        onTeamSelect={(teamId) => (selectedTeamId = teamId)}
-      />
-    </div>
-  </Panel>
+  <LeagueStandings
+    tables={[
+      {
+        key: 'west',
+        label: CAP_RUSH_CONFERENCE_NAMES.west,
+        caption: 'West Full Court standings',
+        rows: standings.west,
+      },
+      {
+        key: 'east',
+        label: CAP_RUSH_CONFERENCE_NAMES.east,
+        caption: 'East Full Court standings',
+        rows: standings.east,
+      },
+    ]}
+    eyebrow="Conference standings"
+    title="Eight per conference."
+    ariaLabel="Full Court standings"
+    seedLabel={userRow === null
+      ? null
+      : `${userConferenceName ?? 'Your conference'} · Seed ${userRow.seed}`}
+    {userTeamId}
+    manifest={manifestState.manifest}
+    onTeamSelect={(teamId) => (selectedTeamId = teamId)}
+  />
 {/snippet}
 
 <div class="flex flex-col gap-3">
@@ -913,39 +835,3 @@
     />
   {/if}
 </DialogShell>
-
-<style>
-  .record-bump[data-result='win'] {
-    animation: record-bump-win 280ms ease-out;
-  }
-
-  .record-bump[data-result='loss'] {
-    animation: record-bump-loss 280ms ease-out;
-  }
-
-  @keyframes record-bump-win {
-    0% {
-      transform: scale(1.3);
-      color: var(--color-accent);
-    }
-    100% {
-      transform: scale(1);
-    }
-  }
-
-  @keyframes record-bump-loss {
-    0% {
-      transform: scale(1.3);
-      color: var(--color-negative);
-    }
-    100% {
-      transform: scale(1);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .record-bump {
-      animation: none;
-    }
-  }
-</style>

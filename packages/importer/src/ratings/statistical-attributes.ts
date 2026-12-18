@@ -64,6 +64,16 @@ export function threePointEvidence(
   };
 }
 
+/**
+ * Compresses values above `knee` logarithmically. Rate-based ratings (steal,
+ * block, rebounds) used to clamp linearly at 100, so dozens of elite players
+ * shared the maximum and their ordering was lost to truncation. The linear
+ * scale below the knee — and therefore every median — is unchanged.
+ */
+function softCap(value: number, knee = 88): number {
+  return value <= knee ? value : knee + 3 * Math.log1p(value - knee);
+}
+
 export function estimateAttributes(
   input: DerivationInput,
   reconstructed?: ReconstructedThreePointProfile,
@@ -183,18 +193,23 @@ export function estimateAttributes(
     const fallback =
       (ratePer100(stats, 'rebounds', pace) ?? 9) * (key === 'offensiveRebounds' ? 0.25 : 0.75);
     return estimate(
-      (key === 'offensiveRebounds' ? 48 : 60) +
-        ((collected === null ? fallback : rate(key, prior)) - prior) * slope +
-        chanceAdjustment,
+      softCap(
+        (key === 'offensiveRebounds' ? 48 : 60) +
+          ((collected === null ? fallback : rate(key, prior, 1000)) - prior) * slope +
+          chanceAdjustment,
+      ),
       collected === null
         ? ['rebounds', 'minutes']
         : [key, 'minutes', ...(chance !== null ? [chances] : [])],
       collected === null ? 'estimated' : 'derived',
     );
   };
-  const steals = rate('steals', group === 'G' ? 1.6 : 1.1);
-  const blocks = rate('blocks', group === 'C' ? 2 : 0.7);
-  const fouls = rate('fouls', 3.8);
+  // Steal/block/rebound rates get a long prior (1,000 possessions): at the
+  // default 150, a bench player with a few hundred minutes could rate as the
+  // league's best thief or offensive rebounder on noise alone.
+  const steals = rate('steals', group === 'G' ? 1.6 : 1.1, 1000);
+  const blocks = rate('blocks', group === 'C' ? 2 : 0.7, 1000);
+  const fouls = rate('fouls', 3.8, 1000);
   const rimPct = observed(stats, 'defFgPct');
   const rimAttempts = observed(stats, 'defRimFga');
   const rimBaseline = observed(stats, 'leagueRimFgPct') ?? 0.62;
@@ -224,10 +239,14 @@ export function estimateAttributes(
           perimeterPrior)
     : perimeterPrior;
   const boxouts = ratePer100(stats, 'boxOuts', pace);
+  // Defensive IQ is discipline only — steals/blocks already carry their own
+  // ratings. The foul rate takes the same long prior as the other rates, and
+  // the boxout term is capped lower: at the old weights a low-minute player
+  // could top the league on a quiet foul column and a brief boxout sample.
   const defensiveDiscipline =
     72 +
     clamp((3.8 - fouls) * 3, -12, 8) +
-    (boxouts === null ? 0 : clamp((boxouts - 1.5) * 2, -3, 6) * hustleWeight);
+    (boxouts === null ? 0 : clamp((boxouts - 1.5) * 1, -2, 3) * hustleWeight);
   const drives = ratePer100(stats, 'drives', pace);
   const speed = observed(stats, 'avgSpeed');
   const height = input.heightInches ?? 78;
@@ -237,9 +256,16 @@ export function estimateAttributes(
   const ageDecline = input.age == null ? 0 : clamp((input.age - 28) * 0.7, 0, 8);
   const sizeAdjustment =
     clamp((78 - height) * 0.5, -4, 4) + (mass === null ? 0 : clamp((220 - mass) * 0.04, -3, 3));
-  const speedPrior = (group === 'G' ? 72 : group === 'F' ? 66 : 58) + sizeAdjustment - ageDecline;
+  const speedPrior =
+    (group === 'G' ? 72 : group === 'F' ? 66 : 58) + sizeAdjustment * 1.25 - ageDecline;
+  // Vertical gets a wider size spread than speed: with the old half-weight size
+  // term almost every guard landed within two points of the prior, so dozens
+  // of players shared the maximum rating after truncation to integers.
+  const verticalSize =
+    clamp((76 - height) * 0.8, -6, 5) +
+    (mass === null ? 0 : clamp((205 - mass) * 0.045, -3.5, 3.5));
   const verticalPrior =
-    (group === 'G' ? 68 : group === 'F' ? 66 : 62) + sizeAdjustment * 0.5 - ageDecline;
+    (group === 'G' ? 68 : group === 'F' ? 65 : 62) + clamp(verticalSize, -8, 8) - ageDecline * 1.3;
   const driveExposure = fieldPossessionExposure(stats, 'drives', pace);
   const driveWeight = driveExposure / (driveExposure + 400);
   const result: Record<keyof SimulationRatings, AttributeEstimate> = {
@@ -290,9 +316,14 @@ export function estimateAttributes(
       ],
       available('turnovers') ? 'derived' : 'estimated',
     ),
+    // Creation volume carries the rating: efficient low-usage spot-up play
+    // alone used to outscore the league's actual offensive organizers, whose
+    // turnovers are penalized against an expected-turnover line that ignores
+    // how much creation their usage involves.
     offensiveIq: estimate(
-      65 +
-        security +
+      60 +
+        clamp((creation - 6) * 1.1, -6, 14) +
+        security * 0.7 +
         clamp(((ts ?? 0.565) - 0.565) * 55, -8, 8) +
         clamp((creation / Math.max(12, usage) - 0.2) * 25, -5, 5),
       ['assists', 'turnovers', 'fga', 'fta', 'tsPct', 'minutes'],
@@ -301,7 +332,7 @@ export function estimateAttributes(
     offensiveRebound: rebound('offensiveRebounds', 'offRebChances', 2.3, 6),
     defensiveRebound: rebound('defensiveRebounds', 'defRebChances', 6.5, 5),
     interiorDefense: estimate(
-      interior,
+      softCap(interior),
       rimMargin === null
         ? ['blocks', 'minutes', 'position']
         : ['defFgPct', 'defRimFga', 'blocks', 'minutes', 'position'],
@@ -314,12 +345,12 @@ export function estimateAttributes(
       'estimated',
     ),
     steal: estimate(
-      60 + (steals - 1.5) * 17,
+      softCap(60 + (steals - 1.5) * 17),
       ['steals', 'minutes'],
       available('steals') ? 'derived' : 'estimated',
     ),
     block: estimate(
-      60 + (blocks - 1) * 13,
+      softCap(60 + (blocks - 1) * 13),
       ['blocks', 'minutes'],
       available('blocks') ? 'derived' : 'estimated',
     ),

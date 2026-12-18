@@ -49,9 +49,8 @@ the event/scoring ledger. `battle-targets.ts` ranks starters and capability
 targets. `battle-scoring.ts` owns field-goal value and attribution.
 `battle-audit.ts` re-checks recorded facts. `solo/simulate.ts` adapts the solo
 contracts to the neutral home/away battle contracts in `battle-adapters.ts`.
-`runtime-refactor-parity.test.ts` pins pre-refactor results and replay tapes
-across seeded mutation scenarios, and `parity/battle-parity.test.ts` pins the
-migration baseline.
+`parity/battle-parity.test.ts` pins seeded scenario results, tapes, audits,
+and digests against the migration baseline.
 
 All game loops run in Rust. Classic, Sandbox, Draft Duel, and fixed-five games
 use the standard `game.rs` kernel. Havoc and Cap Rush games (solo and

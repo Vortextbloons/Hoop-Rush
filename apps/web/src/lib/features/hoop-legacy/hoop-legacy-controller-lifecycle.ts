@@ -68,10 +68,7 @@ export interface HoopLegacyTask<Result> {
   readonly onFinish: () => void;
 }
 
-/**
- * Runs one controller task with the shared disposal-safe success/error/finally
- * envelope. The caller owns the outcome branch and state transitions.
- */
+/** Runs one controller task with a disposal-safe success/error/finish envelope. */
 export async function runHoopLegacyTask<Result>(task: HoopLegacyTask<Result>): Promise<void> {
   try {
     const result = await task.execute();

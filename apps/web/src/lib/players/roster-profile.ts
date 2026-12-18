@@ -130,6 +130,8 @@ export function rosterProfileInput(
 export interface RosterProfileSampleSource {
   readonly detail: RosterDetailsEntry | null;
   readonly positionsPlayable: readonly string[];
+  /** Lets season entries by one player share cohort weight; optional for rows without one. */
+  readonly playerId?: string;
 }
 
 /**
@@ -147,6 +149,8 @@ export function rosterProfileSamples(
     }
     samples.push({
       positions: row.positionsPlayable,
+      playerId: row.playerId ?? null,
+      heightInches: detail.heightInches,
       ratings: detail.ratings,
       tendencies: detail.tendencies,
     });

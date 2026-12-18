@@ -36,18 +36,18 @@
   }
 </script>
 
-{#snippet teamMark(team: HoopLegacyTeamView, className: string)}
-  <HoopLegacyTeamMark {team} {manifest} {className} variant="history" />
+{#snippet teamMark(team: HoopLegacyTeamView, size = 'h-6 w-6')}
+  <HoopLegacyTeamMark {team} {manifest} className={size} variant="history" />
 {/snippet}
 
-<Panel as="section" padding="lg" class="hl-ledger" aria-label="Career history">
-  <div class="hl-ledger-head">
+<Panel as="section" padding="lg" aria-label="Career history">
+  <div class="hl-head gap-3">
     <div>
-      <p class="hl-kicker hl-kicker--sans">History</p>
-      <h2 class="hl-ledger-title">{history.headline}</h2>
-      <p class="hl-ledger-copy">{history.description}</p>
+      <p class="hl-kick hl-kick--sans">History</p>
+      <h2 class="hl-title hl-title--sm">{history.headline}</h2>
+      <p class="hl-copy">{history.description}</p>
     </div>
-    <div class="hl-ledger-badges">
+    <div class="flex flex-wrap gap-2">
       <Badge tone="accent">{history.careerTotalsLabel}</Badge>
       {#if titleCount > 0}
         <Badge tone="accent"><Crown size={13} aria-hidden="true" /> {titleCount}× champion</Badge>
@@ -62,7 +62,7 @@
   {/if}
 
   {#if history.seasons.length > 0}
-    <section class="hl-ledger-section" aria-label="Career seasons">
+    <section class="mt-6" aria-label="Career seasons">
       <SectionHeading
         eyebrow="Career seasons"
         title="Season by season"
@@ -70,8 +70,8 @@
         size="sm"
         description="The team, age, overall, and production from each saved season edition."
       />
-      <div class="hl-ledger-scroll">
-        <table class="hl-ledger-table">
+      <div class="hl-scroll mt-3">
+        <table class="hl-table">
           <caption class="sr-only">Career season history</caption>
           <thead>
             <tr>
@@ -93,10 +93,10 @@
             {#each history.seasons as season (season.seasonKey)}
               <tr data-champion={season.isChampion}>
                 <th scope="row">
-                  <span class="hl-ledger-season">
+                  <span class="inline-flex items-center gap-1.5">
                     {season.seasonLabel}
                     {#if season.isChampion}
-                      <span class="hl-ledger-crown">
+                      <span class="text-[var(--hl-gold)]">
                         <Crown size={13} aria-hidden="true" />
                         <span class="sr-only">Champion</span>
                       </span>
@@ -104,8 +104,8 @@
                   </span>
                 </th>
                 <td>
-                  <span class="hl-ledger-team">
-                    {@render teamMark(season.team, 'hl-ledger-mark')}
+                  <span class="inline-flex items-center gap-1.5">
+                    {@render teamMark(season.team)}
                     <span>{season.team.label}</span>
                   </span>
                 </td>
@@ -119,8 +119,8 @@
                 <td>{season.regularSeason.stealsPerGame}</td>
                 <td>{season.regularSeason.blocksPerGame}</td>
                 <td>
-                  <span class="hl-ledger-champion">
-                    {@render teamMark(season.champion, 'hl-ledger-mark-small')}
+                  <span class="inline-flex items-center gap-1.5">
+                    {@render teamMark(season.champion, 'h-5 w-5')}
                     <span>{season.champion.abbreviation}</span>
                   </span>
                 </td>
@@ -131,13 +131,13 @@
       </div>
     </section>
   {:else}
-    <p class="hl-ledger-empty">
+    <p class="hl-note">
       No completed seasons yet. Finish a season and advance the offseason to start the ledger.
     </p>
   {/if}
 
   {#if history.champions.length > 0}
-    <section class="hl-ledger-section" aria-label="League champions">
+    <section class="mt-6" aria-label="League champions">
       <SectionHeading
         eyebrow="Record book"
         title="League champions"
@@ -145,18 +145,18 @@
         size="sm"
         description="Every completed season in this universe, including seasons after the playing career."
       />
-      <ol class="hl-champion-list">
+      <ol class="hl-list mt-3">
         {#each history.champions as champion (champion.seasonKey)}
-          <li>
-            <span class="hl-champion-season">{champion.seasonKey}</span>
-            <span class="hl-champion-team">
-              {@render teamMark(champion.champion, 'hl-ledger-mark')}
-              <span>
-                <strong>{champion.champion.label}</strong>
-                <span>def. {champion.runnerUp.label}</span>
+          <li class="hl-row">
+            <span class="w-20 shrink-0 font-mono text-sm font-bold">{champion.seasonKey}</span>
+            <span class="flex min-w-0 flex-1 items-center gap-2">
+              {@render teamMark(champion.champion)}
+              <span class="grid min-w-0">
+                <strong class="truncate">{champion.champion.label}</strong>
+                <span class="hl-muted text-sm">def. {champion.runnerUp.label}</span>
               </span>
             </span>
-            <span class="hl-champion-date">{champion.completedLabel}</span>
+            <span class="hl-muted text-sm">{champion.completedLabel}</span>
           </li>
         {/each}
       </ol>
@@ -164,7 +164,7 @@
   {/if}
 
   {#if history.champions.length > 0}
-    <section class="hl-ledger-section" aria-label="Season results">
+    <section class="mt-6" aria-label="Season results">
       <SectionHeading
         eyebrow="Season results"
         title="Open a saved season"
@@ -172,10 +172,10 @@
         size="sm"
         description="Read the champion and the latest saved games from any completed season."
       />
-      <label class="hl-ledger-field">
-        <span>Season</span>
+      <label class="hl-field mt-3 max-w-xs">
+        <span class="hl-field-label">Season</span>
         <select
-          class="hl-ledger-select"
+          class="hl-select"
           value={history.selectedSeasonKey ?? ''}
           disabled={history.busy}
           onchange={(event) => onSelectSeason(selectSeasonOf(event))}
@@ -188,385 +188,56 @@
       </label>
 
       {#if history.busy}
-        <p class="hl-ledger-loading" role="status">Reading the season games…</p>
+        <p class="hl-note" role="status">Reading the season games…</p>
       {:else if history.selectedSeason !== null}
-        <article
-          class="hl-ledger-detail"
-          aria-label={`${history.selectedSeason.seasonKey} results`}
-        >
-          <div class="hl-ledger-detail-head">
-            <span class="hl-ledger-detail-icon" aria-hidden="true"><Crown size={18} /></span>
-            <div>
-              <h4>{history.selectedSeason.headline}</h4>
-              <p>{history.selectedSeason.description}</p>
-            </div>
+        <article class="hl-card mt-4" aria-label={`${history.selectedSeason.seasonKey} results`}>
+          <div class="hl-head gap-2">
+            <span class="flex items-center gap-2.5">
+              <span class="text-[var(--hl-gold)]" aria-hidden="true"><Crown size={18} /></span>
+              <span>
+                <h4 class="font-display text-lg font-extrabold uppercase">
+                  {history.selectedSeason.headline}
+                </h4>
+                <p class="hl-muted text-sm">{history.selectedSeason.description}</p>
+              </span>
+            </span>
             <Badge tone="neutral">{history.selectedSeason.completedLabel}</Badge>
           </div>
           {#if history.selectedSeason.games.length > 0}
-            <ul class="hl-result-list">
+            <ul class="hl-list mt-3">
               {#each history.selectedSeason.games as game (game.id)}
-                <li data-won={game.won} data-forfeit={game.isForfeit}>
-                  <span class="hl-result-game"
-                    ><CalendarDays size={14} aria-hidden="true" />{game.label}</span
-                  >
-                  <span class="hl-result-teams">
-                    <span class="hl-result-team"
-                      >{@render teamMark(game.away, 'hl-ledger-mark-small')}
-                      {game.away.abbreviation}</span
-                    >
-                    <strong>{game.awayPoints}–{game.homePoints}</strong>
-                    <span class="hl-result-team"
-                      >{@render teamMark(game.home, 'hl-ledger-mark-small')}
-                      {game.home.abbreviation}</span
-                    >
+                <li class="hl-row" data-won={game.won} data-forfeit={game.isForfeit}>
+                  <span class="flex items-center gap-1.5 text-sm font-semibold">
+                    <CalendarDays size={14} aria-hidden="true" />{game.label}
                   </span>
-                  <span class="hl-result-label">{gameResultLabel(game)}</span>
+                  <span class="flex items-center gap-2">
+                    <span class="inline-flex items-center gap-1.5">
+                      {@render teamMark(game.away, 'h-5 w-5')}
+                      {game.away.abbreviation}
+                    </span>
+                    <strong>{game.awayPoints}–{game.homePoints}</strong>
+                    <span class="inline-flex items-center gap-1.5">
+                      {@render teamMark(game.home, 'h-5 w-5')}
+                      {game.home.abbreviation}
+                    </span>
+                  </span>
+                  <span class="hl-muted text-sm font-bold">{gameResultLabel(game)}</span>
                   {#if game.forfeitLabel !== null}
-                    <span class="hl-result-note">{game.forfeitLabel}</span>
+                    <span class="hl-muted text-sm">{game.forfeitLabel}</span>
                   {/if}
                 </li>
               {/each}
             </ul>
           {:else}
-            <p class="hl-ledger-empty">No saved game results are available for this season.</p>
+            <p class="hl-note">No saved game results are available for this season.</p>
           {/if}
         </article>
       {:else if history.selectedSeasonKey === null}
-        <p class="hl-ledger-empty">
-          <History size={16} aria-hidden="true" /> Choose a season to read its champion and latest saved
-          games.
+        <p class="hl-note">
+          <History size={16} aria-hidden="true" class="mr-1 inline" /> Choose a season to read its champion
+          and latest saved games.
         </p>
       {/if}
     </section>
   {/if}
 </Panel>
-
-<style>
-  :global(.hl-ledger) {
-    border-color: #2b4560;
-    background:
-      linear-gradient(160deg, color-mix(in srgb, var(--hl-blue) 7%, transparent), transparent 46%),
-      var(--hl-panel);
-  }
-
-  .hl-ledger-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 0.75rem;
-    padding-bottom: 0.9rem;
-    border-bottom: 1px solid var(--hl-line);
-  }
-
-  .hl-ledger-title {
-    margin: 0.2rem 0 0;
-    color: var(--hl-paper);
-    font-family: var(--font-display);
-    font-size: clamp(1.6rem, 3.2vw, 2.2rem);
-    font-weight: 900;
-    letter-spacing: -0.01em;
-    line-height: 0.98;
-    overflow-wrap: anywhere;
-    text-transform: uppercase;
-  }
-
-  .hl-ledger-copy {
-    max-width: 58rem;
-    margin: 0.45rem 0 0;
-    color: var(--hl-muted);
-    font-size: 0.82rem;
-    line-height: 1.55;
-  }
-
-  .hl-ledger-section {
-    margin-top: 1rem;
-    padding-top: 1rem;
-    border-top: 1px solid var(--hl-line);
-  }
-
-  .hl-ledger-scroll {
-    margin-top: 0.6rem;
-    overflow-x: auto;
-    scrollbar-width: thin;
-  }
-
-  .hl-ledger-table {
-    width: 100%;
-    border-collapse: collapse;
-    color: var(--hl-paper);
-    font-size: 0.74rem;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .hl-ledger-table th,
-  .hl-ledger-table td {
-    padding: 0.45rem 0.5rem;
-    border-bottom: 1px solid var(--hl-line);
-    text-align: right;
-    white-space: nowrap;
-  }
-
-  .hl-ledger-table th:first-child,
-  .hl-ledger-table th:nth-child(2),
-  .hl-ledger-table td:nth-child(2) {
-    text-align: left;
-  }
-
-  .hl-ledger-table thead th {
-    color: var(--hl-muted);
-    font-family: var(--font-mono);
-    font-size: 0.56rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
-  .hl-ledger-table tbody tr[data-champion='true'] {
-    background: color-mix(in srgb, var(--hl-gold) 8%, transparent);
-  }
-
-  .hl-ledger-team,
-  .hl-ledger-champion,
-  .hl-champion-team,
-  .hl-result-team,
-  .hl-ledger-empty {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-  }
-
-  :global(.hl-ledger-mark) {
-    width: 1.5rem;
-    height: 1.5rem;
-  }
-
-  :global(.hl-ledger-mark-small) {
-    width: 1rem;
-    height: 1rem;
-  }
-
-  .hl-champion-list {
-    display: grid;
-    gap: 0.4rem;
-    margin: 0.6rem 0 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .hl-champion-list li {
-    display: grid;
-    grid-template-columns: 5.5rem minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 0.6rem;
-    padding: 0.55rem 0.65rem;
-    border: 1px solid var(--hl-line);
-    border-radius: 0.6rem;
-    background: color-mix(in srgb, var(--hl-navy) 40%, transparent);
-  }
-
-  .hl-champion-season,
-  .hl-champion-date {
-    color: var(--hl-muted);
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
-  }
-
-  .hl-champion-team {
-    min-width: 0;
-  }
-
-  .hl-champion-team > span:last-child {
-    display: grid;
-    gap: 0.05rem;
-    min-width: 0;
-  }
-
-  .hl-champion-team strong {
-    color: var(--hl-paper);
-    font-size: 0.78rem;
-    overflow-wrap: anywhere;
-  }
-
-  .hl-champion-team span span {
-    color: var(--hl-muted);
-    font-size: 0.68rem;
-  }
-
-  .hl-ledger-field {
-    display: grid;
-    gap: 0.3rem;
-    max-width: 22rem;
-    margin-top: 0.6rem;
-    color: var(--hl-paper);
-    font-size: 0.76rem;
-    font-weight: 700;
-  }
-
-  .hl-ledger-badges {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-  }
-
-  .hl-ledger-season {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-    white-space: nowrap;
-  }
-
-  .hl-ledger-crown {
-    display: inline-grid;
-    color: var(--hl-gold);
-  }
-
-  .hl-ledger-select {
-    width: 100%;
-    min-height: 2.75rem;
-    padding: 0.45rem 0.6rem;
-    border: 1px solid var(--hl-line-strong);
-    border-radius: 0.55rem;
-    color: var(--hl-paper);
-    background: var(--hl-panel-raised);
-    font: inherit;
-  }
-
-  .hl-ledger-loading,
-  .hl-ledger-empty {
-    margin: 0.65rem 0 0;
-    color: var(--hl-muted);
-    font-size: 0.74rem;
-    line-height: 1.5;
-  }
-
-  .hl-ledger-detail {
-    margin-top: 0.7rem;
-    padding: 0.8rem;
-    border: 1px solid var(--hl-line);
-    border-radius: 0.75rem;
-    background: color-mix(in srgb, var(--hl-navy) 40%, transparent);
-  }
-
-  .hl-ledger-detail-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 0.55rem;
-  }
-
-  .hl-ledger-detail-icon {
-    display: grid;
-    width: 2rem;
-    height: 2rem;
-    flex: 0 0 auto;
-    place-items: center;
-    border: 1px solid color-mix(in srgb, var(--hl-gold) 50%, var(--hl-line));
-    border-radius: 0.45rem;
-    color: var(--hl-gold);
-  }
-
-  .hl-ledger-detail-head h4 {
-    margin: 0;
-    color: var(--hl-paper);
-    font-family: var(--font-display);
-    font-size: 1.15rem;
-    font-weight: 800;
-    line-height: 1.05;
-    text-transform: uppercase;
-    overflow-wrap: anywhere;
-  }
-
-  .hl-ledger-detail-head p {
-    margin: 0.2rem 0 0;
-    color: var(--hl-muted);
-    font-size: 0.72rem;
-    line-height: 1.45;
-  }
-
-  .hl-result-list {
-    display: grid;
-    gap: 0.3rem;
-    margin: 0.65rem 0 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .hl-result-list li {
-    display: grid;
-    grid-template-columns: 5.5rem minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 0.5rem;
-    padding-top: 0.35rem;
-    border-top: 1px solid var(--hl-line);
-    font-size: 0.72rem;
-  }
-
-  .hl-result-list li:first-child {
-    padding-top: 0;
-    border-top: 0;
-  }
-
-  .hl-result-list li[data-won='true'] .hl-result-label {
-    color: var(--hl-positive);
-  }
-
-  .hl-result-list li[data-won='false'] .hl-result-label {
-    color: var(--hl-negative);
-  }
-
-  .hl-result-list li[data-forfeit='true'] .hl-result-label {
-    color: var(--hl-gold);
-  }
-
-  .hl-result-game {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-    color: var(--hl-muted);
-    font-family: var(--font-mono);
-    font-size: 0.6rem;
-  }
-
-  .hl-result-teams {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    min-width: 0;
-    color: var(--hl-paper);
-  }
-
-  .hl-result-teams strong {
-    font-family: var(--font-display);
-    font-size: 0.95rem;
-    font-weight: 800;
-    white-space: nowrap;
-  }
-
-  .hl-result-label {
-    justify-self: end;
-    font-weight: 700;
-  }
-
-  .hl-result-note {
-    grid-column: 1 / -1;
-    color: var(--hl-muted);
-    font-size: 0.66rem;
-    line-height: 1.4;
-  }
-
-  @media (max-width: 640px) {
-    .hl-champion-list li,
-    .hl-result-list li {
-      grid-template-columns: minmax(0, 1fr) auto;
-    }
-
-    .hl-champion-date,
-    .hl-result-game {
-      grid-column: 1 / -1;
-    }
-
-    .hl-result-list li {
-      grid-template-columns: minmax(0, 1fr) auto;
-    }
-  }
-</style>

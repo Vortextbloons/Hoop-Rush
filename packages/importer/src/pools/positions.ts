@@ -1,6 +1,10 @@
 import { POSITION_NORMALIZATION_VERSION, type Position } from '@hoop-rush/data-contracts';
 import type { PositionOverride } from '../positions/overrides.ts';
-import { normalizePositionLabels, positionsForSourceLabel } from '../positions/normalize.ts';
+import {
+  normalizePositionLabels,
+  positionsForSourceLabel,
+  primaryPositionForSource,
+} from '../positions/normalize.ts';
 export interface PlayerPositionRecord {
   primary: Position;
   secondary: Position[];
@@ -67,7 +71,7 @@ export function buildPlayerPositions(input: {
     }
     primary = 'SF';
   } else {
-    primary = peakMapped[0] ?? 'SF';
+    primary = primaryPositionForSource(peakPrimary);
   }
   const secondary: Position[] = [];
   for (const label of peakSecondary) {

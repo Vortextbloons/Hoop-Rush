@@ -1,4 +1,5 @@
 import {
+  canonicalJson,
   multiplayerLobbySchema,
   multiplayerRoomLookupSchema,
   multiplayerRoomPreviewSchema,
@@ -288,17 +289,7 @@ export class LobbySession {
   private apply(lobby: MultiplayerLobby): boolean {
     const previous = this.lobby;
     if (previous?.id === lobby.id && previous.revision > lobby.revision) return false;
-    if (
-      previous?.id === lobby.id &&
-      previous.code === lobby.code &&
-      previous.revision === lobby.revision &&
-      previous.participantId === lobby.participantId &&
-      previous.guestJoined === lobby.guestJoined &&
-      previous.gameKind === lobby.gameKind &&
-      previous.gameRoomId === lobby.gameRoomId &&
-      previous.canStart === lobby.canStart
-    )
-      return true;
+    if (previous && canonicalJson(previous) === canonicalJson(lobby)) return true;
     this.lobby = lobby;
     if (previous?.id !== lobby.id || previous.gameRoomId !== lobby.gameRoomId) {
       this.deps.rememberLobby(lobby);

@@ -1,7 +1,6 @@
 import {
   DRAFT_DUEL_AUTOPICK_VERSION,
   DRAFT_DUEL_MULTIPLAYER_VERSION,
-  canonicalJson,
   defaultDraftDuelVersionLocks,
   type DraftDuelCard,
   type DraftDuelCommand,
@@ -198,7 +197,6 @@ export class DraftDuelSession extends SeriesRoomSession<
 > {
   private assets: DraftDuelSessionAssets | null = null;
   private draft: DraftDuelDraft | null = null;
-  private completedRecap: DraftDuelCompletionRecap | null = null;
 
   constructor(deps: DraftDuelSessionDeps) {
     super(deps, {
@@ -215,7 +213,7 @@ export class DraftDuelSession extends SeriesRoomSession<
       participantId: this.participantId,
       draft: this.draft,
       outputs: this.outputs,
-      completedRecap: this.completedRecap,
+      completedRecap: this.completed,
     };
   }
 
@@ -223,34 +221,25 @@ export class DraftDuelSession extends SeriesRoomSession<
     fairness: 'fair' | 'unfair',
     presentation: 'ratings' | 'ball-knowledge',
   ): Promise<{ roomId: Id; code: DraftDuelRoomCode } | null> {
-    return this.runBusy(async () => {
-      await this.loadAssets();
-      const created = await this.deps.transport.create({
+    return this.createRoomWith(() =>
+      this.deps.transport.create({
         fairness,
         presentation,
         timerPolicyVersion: DRAFT_DUEL_AUTOPICK_VERSION,
         versions: this.versionLocks(),
-      });
-      this.deps.saveMembership(created.membership);
-      return { roomId: created.snapshot.roomId, code: created.code };
-    });
+      }),
+    );
   }
 
-  async roomVersions(): Promise<DraftDuelVersionLocks> {
-    await this.loadAssets();
-    return this.versionLocks();
+  roomVersions(): Promise<DraftDuelVersionLocks> {
+    return this.versionLocksWith(() => this.versionLocks());
   }
 
-  async joinRoom(code: string): Promise<{ roomId: Id; code: DraftDuelRoomCode } | null> {
-    return this.runBusy(async () => {
-      await this.loadAssets();
-      const joined = await this.deps.transport.join(code);
-      this.deps.saveMembership(joined.membership);
-      return {
-        roomId: joined.snapshot.roomId,
-        code: joined.snapshot.code ?? joined.membership.code,
-      };
-    });
+  joinRoom(code: string): Promise<{ roomId: Id; code: DraftDuelRoomCode } | null> {
+    return this.joinRoomWith(
+      () => this.deps.transport.join(code),
+      (joined) => joined.snapshot.code ?? joined.membership.code,
+    );
   }
 
   async updateSettings(
@@ -348,12 +337,6 @@ export class DraftDuelSession extends SeriesRoomSession<
 
   protected currentGameNumber(): number | null {
     return this.snapshot?.series?.currentGameNumber ?? null;
-  }
-
-  protected currentOutput(): DraftDuelGameOutput | null {
-    const gameNumber = this.currentGameNumber();
-    if (gameNumber === null) return null;
-    return this.outputs[gameNumber] ?? null;
   }
 
   private activeTurn(): boolean {
@@ -492,7 +475,7 @@ export class DraftDuelSession extends SeriesRoomSession<
       draft: this.draft,
       series: this.snapshot?.series ?? null,
       playedGames: draftDuelPlayedGames(this.snapshot?.series ?? null, this.outputs),
-      completedRecap: this.completedRecap,
+      completedRecap: this.completed,
     });
   }
 
@@ -502,7 +485,7 @@ export class DraftDuelSession extends SeriesRoomSession<
       draft: this.draft,
       series: this.snapshot?.series ?? null,
       playedGames: draftDuelPlayedGames(this.snapshot?.series ?? null, this.outputs),
-      completedRecap: this.completedRecap,
+      completedRecap: this.completed,
     });
   }
 
@@ -520,12 +503,8 @@ export class DraftDuelSession extends SeriesRoomSession<
       broadcast: snapshot.broadcast,
       verification: this.verification,
     };
-    const key = canonicalJson(state);
-    if (key !== this.savedActiveKey) {
-      const attachment = this.attachment;
-      await this.deps.repository.saveActive(state);
-      if (!attachment?.current()) return;
-      this.savedActiveKey = key;
+    if (!(await this.saveActiveOnce(state, () => this.deps.repository.saveActive(state)))) {
+      return;
     }
     const series = snapshot.series;
     const champion = series?.champion ?? null;
@@ -538,11 +517,7 @@ export class DraftDuelSession extends SeriesRoomSession<
         standouts: this.seriesStandoutsFact(),
         games: series.games.length,
       };
-      if (recap.games >= 1) {
-        const attachment = this.attachment;
-        await this.deps.repository.complete(recap);
-        if (attachment?.current()) this.completedPersisted = true;
-      }
+      if (recap.games >= 1) await this.persistCompleted(recap);
     }
   }
 
@@ -558,16 +533,10 @@ export class DraftDuelSession extends SeriesRoomSession<
 
   protected resetModeState(): void {
     this.draft = null;
-    this.completedRecap = null;
   }
 
   protected setVerification(restored: DraftDuelActiveState): void {
     this.verification = restored.verification;
-  }
-
-  protected setCompleted(completed: DraftDuelCompletionRecap): void {
-    this.completedRecap = completed;
-    this.completedPersisted = true;
   }
 
   protected mergeOutputs(rows: readonly { output: DraftDuelGameOutput }[]): void {

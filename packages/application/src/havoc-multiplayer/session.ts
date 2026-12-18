@@ -244,7 +244,6 @@ export class HavocMultiplayerSession extends SeriesRoomSession<
   private assets: HavocMultiplayerSessionAssets | null = null;
   private environment: HavocCommandEnvironment | null = null;
   private draft: HavocMultiplayerDraftState | null = null;
-  private completedRecap: HavocMultiplayerCompletionRecap | null = null;
   private mvpFacts: HavocMultiplayerSeriesFacts | null = null;
   private mvpValue: HavocMultiplayerSeriesMvp | null = null;
   private challenge: string | null = null;
@@ -271,37 +270,31 @@ export class HavocMultiplayerSession extends SeriesRoomSession<
       deadline: this.snapshot?.deadline ?? null,
       currentGameNumber: this.currentGameNumber(),
       outputs: this.outputs,
-      completedRecap: this.completedRecap,
+      completedRecap: this.completed,
       mvp: this.seriesMvp(),
     };
   }
 
-  async createRoom(
+  createRoom(
     variant: HavocMultiplayerVariant = 'standard',
   ): Promise<{ roomId: Id; code: HavocMultiplayerRoomCode } | null> {
-    return this.runBusy(async () => {
-      await this.loadAssets();
-      const created = await this.deps.transport.create({
+    return this.createRoomWith(() =>
+      this.deps.transport.create({
         variant,
         versions: this.versionLocks(),
-      });
-      this.deps.saveMembership(created.membership);
-      return { roomId: created.snapshot.roomId, code: created.code };
-    });
+      }),
+    );
   }
 
-  async roomVersions(): Promise<HavocMultiplayerVersionLocks> {
-    await this.loadAssets();
-    return this.versionLocks();
+  roomVersions(): Promise<HavocMultiplayerVersionLocks> {
+    return this.versionLocksWith(() => this.versionLocks());
   }
 
-  async joinRoom(code: string): Promise<{ roomId: Id; code: HavocMultiplayerRoomCode } | null> {
-    return this.runBusy(async () => {
-      await this.loadAssets();
-      const joined = await this.deps.transport.join(code);
-      this.deps.saveMembership(joined.membership);
-      return { roomId: joined.snapshot.roomId, code: joined.snapshot.code };
-    });
+  joinRoom(code: string): Promise<{ roomId: Id; code: HavocMultiplayerRoomCode } | null> {
+    return this.joinRoomWith(
+      () => this.deps.transport.join(code),
+      (joined) => joined.snapshot.code,
+    );
   }
 
   async setReady(): Promise<void> {
@@ -390,12 +383,6 @@ export class HavocMultiplayerSession extends SeriesRoomSession<
     const series = this.snapshot?.series;
     if (!series) return null;
     return series.games.find((game) => game.status !== 'verified')?.gameNumber ?? null;
-  }
-
-  protected currentOutput(): HavocMultiplayerGameOutput | null {
-    const gameNumber = this.currentGameNumber();
-    if (gameNumber === null) return null;
-    return this.outputs[gameNumber] ?? null;
   }
 
   private activeTurn(): boolean {
@@ -631,9 +618,9 @@ export class HavocMultiplayerSession extends SeriesRoomSession<
       !this.mvpFacts ||
       this.mvpFacts.series !== series ||
       this.mvpFacts.outputs !== this.outputs ||
-      this.mvpFacts.completedRecap !== this.completedRecap
+      this.mvpFacts.completedRecap !== this.completed
     ) {
-      this.mvpFacts = { series, outputs: this.outputs, completedRecap: this.completedRecap };
+      this.mvpFacts = { series, outputs: this.outputs, completedRecap: this.completed };
       this.mvpValue = havocMultiplayerSeriesMvpOf(this.mvpFacts);
     }
     return this.mvpValue;
@@ -653,13 +640,11 @@ export class HavocMultiplayerSession extends SeriesRoomSession<
         mvp: havocMultiplayerSeriesMvpOf({
           series,
           outputs: this.outputs,
-          completedRecap: this.completedRecap,
+          completedRecap: this.completed,
         }),
         games: series.games,
       };
-      const attachment = this.attachment;
-      await this.deps.repository.complete(recap);
-      if (attachment?.current()) this.completedPersisted = true;
+      await this.persistCompleted(recap);
       return;
     }
     const attachment = this.attachment;
@@ -671,10 +656,7 @@ export class HavocMultiplayerSession extends SeriesRoomSession<
       snapshot,
       verification: receipts,
     };
-    const key = canonicalJson(state);
-    if (key === this.savedActiveKey) return;
-    await this.deps.repository.saveActive(state);
-    if (attachment.current()) this.savedActiveKey = key;
+    await this.saveActiveOnce(state, () => this.deps.repository.saveActive(state));
   }
 
   protected readonly missingMembershipMessage =
@@ -687,17 +669,11 @@ export class HavocMultiplayerSession extends SeriesRoomSession<
 
   protected resetModeState(): void {
     this.draft = null;
-    this.completedRecap = null;
     this.challenge = null;
   }
 
   protected setVerification(restored: HavocMultiplayerActiveState): void {
     this.verification = verificationFromReceipts(restored.verification);
-  }
-
-  protected setCompleted(completed: HavocMultiplayerCompletionRecap): void {
-    this.completedRecap = completed;
-    this.completedPersisted = true;
   }
 
   protected mergeOutputs(rows: readonly HavocMultiplayerGameOutput[]): void {

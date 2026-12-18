@@ -4,12 +4,12 @@ import {
   type FixedFiveCommandPayload,
   type FixedFiveVerificationReceipt,
 } from '@hoop-rush/data-contracts';
-import { buildFixedFiveVerificationInput, type RoomLogFacts } from '@hoop-rush/engine';
+import { buildFixedFiveVerificationInput } from '@hoop-rush/engine';
 import { z } from 'zod';
 import { FixedFiveFlowBase } from './flow-base.ts';
 import type {
-  FixedFiveFlowContext,
   FixedFiveLocalResult,
+  FixedFiveRoomSession,
   FixedFiveRoomSessionDeps,
   FixedFiveRoomSessionSnapshot,
   FixedFiveRunnerPort,
@@ -17,31 +17,9 @@ import type {
 
 const VERIFY_GUARD_PREFIX = 'hoop-rush:fixed-five:verify:';
 
-interface VerificationHost {
-  context(): FixedFiveFlowContext & {
-    facts: RoomLogFacts;
-    localResult: FixedFiveLocalResult | null;
-  };
-  isDisposed(): boolean;
-  publish(): void;
-  runAutoFlows(): void;
-  sync(): Promise<void>;
-  rerunSimulation(): Promise<void>;
-  setBusyAction(action: string | null): void;
-  setError(message: string): void;
-  setNotice(message: string): void;
-  advanceRevision(revision: number): void;
-  sendCommand(payload: FixedFiveCommandPayload): Promise<boolean>;
-}
-
 type VerificationOutcome =
   | { kind: 'verified'; receipt: FixedFiveVerificationReceipt }
   | { kind: 'failed'; failures: string[] };
-
-type ReceiptState =
-  | { kind: 'empty' }
-  | { kind: 'ready'; receipt: FixedFiveVerificationReceipt }
-  | { kind: 'failed'; message: string; receipt: FixedFiveVerificationReceipt | null };
 
 const verifyGuardSchema = z.object({
   submittedPropose: contentHashSchema.nullable().optional(),
@@ -54,7 +32,7 @@ const verifyGuardSchema = z.object({
 export function isMissingFunctionError(e: unknown): boolean {
   const message = e instanceof Error ? e.message : String(e);
   if (/schema cache|PGRST202|404/.test(message)) return true;
-  const code = typeof e === 'object' && e !== null ? (e as { code?: unknown }).code : null;
+  const code = typeof e === 'object' && e !== null && 'code' in e ? e.code : null;
   return code === 'PGRST202';
 }
 
@@ -63,7 +41,7 @@ export class FixedFiveVerificationFlow extends FixedFiveFlowBase<
     FixedFiveRoomSessionDeps,
     'roomId' | 'transport' | 'createRunner' | 'guardStorage' | 'friendlyError'
   >,
-  VerificationHost
+  FixedFiveRoomSession
 > {
   private verificationRunner: FixedFiveRunnerPort | null = null;
   private submittedPropose: ContentHash | null = null;
@@ -74,7 +52,8 @@ export class FixedFiveVerificationFlow extends FixedFiveFlowBase<
   private completeNotReady = false;
   private completeInFlight = false;
   private failSent = false;
-  private receiptState: ReceiptState = { kind: 'empty' };
+  private verificationReceipt: FixedFiveVerificationReceipt | null = null;
+  private verificationError: string | null = null;
   private verificationInFlight = false;
   private submittedReceipt: string | null = null;
   private receiptSubmitInFlight = false;
@@ -82,27 +61,15 @@ export class FixedFiveVerificationFlow extends FixedFiveFlowBase<
   private receiptsUnsupported = false;
 
   private get facts() {
-    return this.host.context().facts;
+    return this.host.factsOf();
   }
   private get localResult() {
-    return this.host.context().localResult;
+    return this.host.localResultOf();
   }
 
-  private get verificationReceipt(): FixedFiveVerificationReceipt | null {
-    return this.receiptState.kind === 'empty' ? null : this.receiptState.receipt;
-  }
-
-  private get verificationError(): string | null {
-    return this.receiptState.kind === 'failed' ? this.receiptState.message : null;
-  }
-
-  private clearVerificationError(): void {
-    const receipt = this.verificationReceipt;
-    this.receiptState = receipt ? { kind: 'ready', receipt } : { kind: 'empty' };
-  }
-
-  private failVerification(message: string): void {
-    this.receiptState = { kind: 'failed', message, receipt: this.verificationReceipt };
+  private awaitingConfirmation(): FixedFiveLocalResult | null {
+    if (this.host.isDisposed() || this.phase !== 'awaiting-confirmation') return null;
+    return this.host.localResultOf();
   }
 
   getSnapshot(): Pick<
@@ -138,7 +105,8 @@ export class FixedFiveVerificationFlow extends FixedFiveFlowBase<
   }
 
   resetResult(): void {
-    this.receiptState = { kind: 'empty' };
+    this.verificationReceipt = null;
+    this.verificationError = null;
     this.submittedReceipt = null;
     this.receiptRebuilds = 0;
   }
@@ -153,23 +121,21 @@ export class FixedFiveVerificationFlow extends FixedFiveFlowBase<
   }
 
   canRetry(payload: FixedFiveCommandPayload): boolean {
-    if (payload.kind === 'propose-result') {
-      return this.localResult?.digest === payload.resultDigest;
-    }
     const currentResult = this.localResult;
+    if (payload.kind === 'propose-result') {
+      return currentResult?.digest === payload.resultDigest;
+    }
     if (payload.kind !== 'confirm-result' || !currentResult) return false;
-    const freshForeign = this.facts.proposals.filter((proposal) => proposal.actor !== this.selfId);
+    const foreign = this.facts.proposals.filter((proposal) => proposal.actor !== this.selfId);
+    const hasForeign = (digest: ContentHash) => foreign.some((entry) => entry.digest === digest);
     if (payload.verified) {
-      return (
-        currentResult.digest === payload.resultDigest &&
-        freshForeign.some((proposal) => proposal.digest === payload.resultDigest)
-      );
+      return currentResult.digest === payload.resultDigest && hasForeign(payload.resultDigest);
     }
     return (
       this.reranMismatch &&
       currentResult.digest !== payload.resultDigest &&
-      freshForeign.some((proposal) => proposal.digest === payload.resultDigest) &&
-      !freshForeign.some((proposal) => proposal.digest === currentResult.digest)
+      hasForeign(payload.resultDigest) &&
+      !hasForeign(currentResult.digest)
     );
   }
 
@@ -183,7 +149,7 @@ export class FixedFiveVerificationFlow extends FixedFiveFlowBase<
 
   retry(): void {
     if (this.host.isDisposed()) return;
-    this.clearVerificationError();
+    this.verificationError = null;
     this.host.publish();
     this.maybePrepareReceipt();
   }
@@ -208,13 +174,13 @@ export class FixedFiveVerificationFlow extends FixedFiveFlowBase<
   }
 
   private maybeAutoVerify(): void {
-    if (this.host.isDisposed() || !this.localResult || !this.room) return;
-    if (this.phase !== 'awaiting-confirmation') return;
-    const myDigest = this.localResult.digest;
+    const localResult = this.awaitingConfirmation();
+    if (!localResult) return;
+    const myDigest = localResult.digest;
     const proposals = this.facts.proposals;
     const foreign = proposals.filter((p) => p.actor !== this.selfId);
-    const iProposed = proposals.some((p) => p.actor === this.selfId && p.digest === myDigest);
     const matchingProposal = proposals.some((p) => p.digest === myDigest);
+    const iProposed = proposals.some((p) => p.actor === this.selfId && p.digest === myDigest);
     const iConfirmed = this.facts.confirms.some(
       (c) => c.actor === this.selfId && c.digest === myDigest && c.verified,
     );
@@ -228,6 +194,7 @@ export class FixedFiveVerificationFlow extends FixedFiveFlowBase<
     }
     this.host.publish();
     if (iConfirmed) return;
+    const matchingForeign = foreign.some((p) => p.digest === myDigest);
     if (foreign.length === 0) {
       if (!matchingProposal && this.submittedPropose !== myDigest) {
         void this.proposeDigest(myDigest);
@@ -236,8 +203,7 @@ export class FixedFiveVerificationFlow extends FixedFiveFlowBase<
       }
       return;
     }
-    const match = foreign.some((p) => p.digest === myDigest);
-    if (match) {
+    if (matchingForeign) {
       if (this.confirmedFor !== myDigest) void this.confirmDigest(myDigest, true);
       return;
     }
@@ -249,10 +215,9 @@ export class FixedFiveVerificationFlow extends FixedFiveFlowBase<
   }
 
   private maybeReportMismatch(): void {
-    if (this.host.isDisposed() || !this.localResult || !this.room) return;
-    if (!this.reranMismatch || this.mismatchReported) return;
-    if (this.phase !== 'awaiting-confirmation') return;
-    const myDigest = this.localResult.digest;
+    const localResult = this.awaitingConfirmation();
+    if (!localResult || !this.reranMismatch || this.mismatchReported) return;
+    const myDigest = localResult.digest;
     const foreign = this.facts.proposals.filter((p) => p.actor !== this.selfId);
     if (foreign.some((p) => p.digest === myDigest)) return;
     if (foreign.length === 0) return;
@@ -260,31 +225,22 @@ export class FixedFiveVerificationFlow extends FixedFiveFlowBase<
     this.saveVerifyGuards();
     this.host.publish();
     const first = foreign[0];
-    const iDenied = first
-      ? this.facts.confirms.some(
-          (c) => c.actor === this.selfId && c.digest === first.digest && !c.verified,
-        )
-      : true;
+    if (!first) return;
+    const iDenied = this.facts.confirms.some(
+      (c) => c.actor === this.selfId && c.digest === first.digest && !c.verified,
+    );
     void (async () => {
       if (this.submittedPropose !== myDigest) await this.proposeDigest(myDigest);
-      if (first && !iDenied) await this.confirmDigest(first.digest, false);
+      if (!iDenied) await this.confirmDigest(first.digest, false);
     })();
   }
 
   private maybePrepareReceipt(): void {
-    if (
-      this.host.isDisposed() ||
-      !this.room ||
-      !this.assets ||
-      !this.localResult ||
-      !this.room.rootSeed
-    ) {
-      return;
-    }
-    if (this.phase !== 'awaiting-confirmation') return;
+    const localResult = this.awaitingConfirmation();
+    if (!localResult || !this.assets || !this.room?.rootSeed) return;
     if (this.receiptsUnsupported) return;
     if (this.verificationReceipt || this.verificationError || this.verificationInFlight) return;
-    const myDigest = this.localResult.digest;
+    const myDigest = localResult.digest;
     const ownConfirmed = this.facts.confirms.some(
       (c) => c.actor === this.selfId && c.digest === myDigest && c.verified,
     );
@@ -302,30 +258,28 @@ export class FixedFiveVerificationFlow extends FixedFiveFlowBase<
   }
 
   private maybeComplete(): void {
-    if (this.host.isDisposed() || !this.room || !this.localResult) return;
-    if (this.phase !== 'awaiting-confirmation') return;
+    const localResult = this.awaitingConfirmation();
+    if (!localResult) return;
+    let receiptDigest: string | null = this.confirmedFor;
+    let receiptId: string | null = receiptDigest;
+    let prefix = '';
     if (!this.receiptsUnsupported) {
       const receipt = this.verificationReceipt;
-      if (!receipt || receipt.resultDigest !== this.localResult.digest) return;
+      if (!receipt || receipt.resultDigest !== localResult.digest) return;
       if (this.submittedReceipt !== receipt.receiptDigest) return;
       if (this.confirmedFor !== receipt.resultDigest) return;
-      const foreignVerified = this.facts.confirms.filter(
-        (c) => c.actor !== this.selfId && c.digest === receipt.resultDigest && c.verified,
-      );
-      if (foreignVerified.length === 0) return;
-      const pairKey = `receipt:${receipt.resultDigest}:${String(foreignVerified.length)}`;
-      if (this.completedPairKey === pairKey) return;
-      void this.runCompleteOnce(receipt.receiptDigest, pairKey);
-      return;
+      receiptDigest = receipt.resultDigest;
+      receiptId = receipt.receiptDigest;
+      prefix = 'receipt:';
     }
-    if (!this.confirmedFor) return;
+    if (receiptDigest === null || receiptId === null) return;
     const foreignVerified = this.facts.confirms.filter(
-      (c) => c.actor !== this.selfId && c.digest === this.confirmedFor && c.verified,
+      (c) => c.actor !== this.selfId && c.digest === receiptDigest && c.verified,
     );
     if (foreignVerified.length === 0) return;
-    const pairKey = `${this.confirmedFor}:${String(foreignVerified.length)}`;
+    const pairKey = `${prefix}${receiptDigest}:${String(foreignVerified.length)}`;
     if (this.completedPairKey === pairKey) return;
-    void this.runCompleteOnce(this.confirmedFor, pairKey);
+    void this.runCompleteOnce(receiptId, pairKey);
   }
 
   private maybeFail(): void {
@@ -352,17 +306,11 @@ export class FixedFiveVerificationFlow extends FixedFiveFlowBase<
     }
   }
 
-  private async proposeDigest(digest: ContentHash): Promise<void> {
-    this.host.setBusyAction('propose');
+  private async withBusy<T>(action: string, run: () => Promise<T>): Promise<T> {
+    this.host.setBusyAction(action);
     this.host.publish();
     try {
-      const ok = await this.host.sendCommand({ kind: 'propose-result', resultDigest: digest });
-      if (ok && !this.host.isDisposed()) {
-        this.submittedPropose = digest;
-        this.saveVerifyGuards();
-        this.host.publish();
-        this.host.runAutoFlows();
-      }
+      return await run();
     } finally {
       if (!this.host.isDisposed()) {
         this.host.setBusyAction(null);
@@ -371,50 +319,38 @@ export class FixedFiveVerificationFlow extends FixedFiveFlowBase<
     }
   }
 
-  private async confirmDigest(digest: ContentHash, verified: boolean): Promise<void> {
-    this.host.setBusyAction('confirm');
-    this.host.publish();
-    try {
-      const ok = await this.host.sendCommand({
-        kind: 'confirm-result',
-        resultDigest: digest,
-        verified,
-      });
-      if (ok && verified && !this.host.isDisposed()) {
+  private async submitDigest(
+    action: 'propose' | 'confirm',
+    payload: FixedFiveCommandPayload,
+    onAccepted: () => boolean,
+  ): Promise<void> {
+    await this.withBusy(action, async () => {
+      const ok = await this.host.sendCommand(payload);
+      if (ok && !this.host.isDisposed() && onAccepted()) {
+        this.saveVerifyGuards();
+        this.host.publish();
+        this.host.runAutoFlows();
+      }
+    });
+  }
+
+  private proposeDigest(digest: ContentHash): Promise<void> {
+    return this.submitDigest('propose', { kind: 'propose-result', resultDigest: digest }, () => {
+      this.submittedPropose = digest;
+      return true;
+    });
+  }
+
+  private confirmDigest(digest: ContentHash, verified: boolean): Promise<void> {
+    return this.submitDigest(
+      'confirm',
+      { kind: 'confirm-result', resultDigest: digest, verified },
+      () => {
+        if (!verified) return false;
         this.confirmedFor = digest;
-        this.saveVerifyGuards();
-        this.host.publish();
-        this.host.runAutoFlows();
-      }
-    } finally {
-      if (!this.host.isDisposed()) {
-        this.host.setBusyAction(null);
-        this.host.publish();
-      }
-    }
-  }
-
-  private async attemptComplete(receiptId: string): Promise<boolean> {
-    this.host.setBusyAction('complete');
-    this.host.publish();
-    try {
-      const out = await this.deps.transport.complete(this.roomId, receiptId);
-      if (this.host.isDisposed()) return false;
-      if (!out.completed) {
-        this.host.setNotice('Completion not ready yet — waiting for the matching confirmation.');
-        this.host.publish();
-      }
-      await this.host.sync();
-      return out.completed;
-    } catch (e) {
-      if (!this.host.isDisposed()) this.host.setError(this.deps.friendlyError(e));
-      return false;
-    } finally {
-      if (!this.host.isDisposed()) {
-        this.host.setBusyAction(null);
-        this.host.publish();
-      }
-    }
+        return true;
+      },
+    );
   }
 
   private async runCompleteOnce(receiptId: string, pairKey: string | null): Promise<void> {
@@ -424,7 +360,23 @@ export class FixedFiveVerificationFlow extends FixedFiveFlowBase<
     this.completeNotReady = false;
     this.host.publish();
     try {
-      const done = await this.attemptComplete(receiptId);
+      const done = await this.withBusy('complete', async () => {
+        try {
+          const out = await this.deps.transport.complete(this.roomId, receiptId);
+          if (this.host.isDisposed()) return false;
+          if (!out.completed) {
+            this.host.setNotice(
+              'Completion not ready yet — waiting for the matching confirmation.',
+            );
+            this.host.publish();
+          }
+          await this.host.sync();
+          return out.completed;
+        } catch (e) {
+          if (!this.host.isDisposed()) this.host.setError(this.deps.friendlyError(e));
+          return false;
+        }
+      });
       if (this.host.isDisposed()) return;
       this.completeNotReady = !done;
       this.host.publish();
@@ -434,33 +386,28 @@ export class FixedFiveVerificationFlow extends FixedFiveFlowBase<
   }
 
   private async attemptFail(): Promise<boolean> {
-    this.host.setBusyAction('fail');
-    this.host.publish();
-    try {
-      const out = await this.deps.transport.fail(this.roomId);
-      await this.host.sync();
-      return out.failed;
-    } catch (e) {
-      if (!this.host.isDisposed()) this.host.setError(this.deps.friendlyError(e));
-      return false;
-    } finally {
-      if (!this.host.isDisposed()) {
-        this.host.setBusyAction(null);
-        this.host.publish();
+    return await this.withBusy('fail', async () => {
+      try {
+        const out = await this.deps.transport.fail(this.roomId);
+        await this.host.sync();
+        return out.failed;
+      } catch (e) {
+        if (!this.host.isDisposed()) this.host.setError(this.deps.friendlyError(e));
+        return false;
       }
-    }
+    });
   }
 
   private async prepareReceipt(): Promise<void> {
     if (this.verificationInFlight || !this.room || !this.assets || !this.localResult) return;
     if (!this.room.rootSeed) return;
     this.verificationInFlight = true;
-    this.clearVerificationError();
+    this.verificationError = null;
     this.host.publish();
     try {
       const challenge = await this.deps.transport.verificationChallenge(this.roomId);
       if (this.host.isDisposed()) return;
-      const current = this.host.context().localResult;
+      const current = this.host.localResultOf();
       if (!current) return;
       const input = buildFixedFiveVerificationInput({
         roomId: this.roomId,
@@ -479,18 +426,19 @@ export class FixedFiveVerificationFlow extends FixedFiveFlowBase<
       const outcome = await this.runVerification(input);
       if (this.host.isDisposed()) return;
       if (outcome.kind === 'failed') {
-        this.failVerification(outcome.failures.join('; '));
+        this.verificationError = outcome.failures.join('; ');
         this.host.publish();
         return;
       }
-      this.receiptState = { kind: 'ready', receipt: outcome.receipt };
+      this.verificationReceipt = outcome.receipt;
+      this.verificationError = null;
       this.host.publish();
       void this.storeReceipt(outcome.receipt);
     } catch (e) {
       if (isMissingFunctionError(e)) {
         this.markReceiptsUnsupported();
       } else if (!this.host.isDisposed()) {
-        this.failVerification(e instanceof Error ? e.message : String(e));
+        this.verificationError = e instanceof Error ? e.message : String(e);
       }
     } finally {
       this.verificationInFlight = false;
@@ -544,30 +492,28 @@ export class FixedFiveVerificationFlow extends FixedFiveFlowBase<
       this.host.publish();
       this.host.runAutoFlows();
     } catch (e) {
-      const rejection = e as {
-        rejectionCode?: unknown;
-        revision?: unknown;
-      };
-      if (
-        typeof rejection.revision === 'number' &&
-        this.room &&
-        rejection.revision > this.room.revision
-      ) {
-        this.host.advanceRevision(rejection.revision);
+      const revision =
+        typeof e === 'object' && e !== null && 'revision' in e && typeof e.revision === 'number'
+          ? e.revision
+          : null;
+      const rejectionCode =
+        typeof e === 'object' && e !== null && 'rejectionCode' in e ? e.rejectionCode : null;
+      if (revision !== null && this.room && revision > this.room.revision) {
+        this.host.advanceRevision(revision);
       }
-      if (rejection.rejectionCode === 'invalid-receipt' && this.receiptRebuilds < 2) {
+      if (rejectionCode === 'invalid-receipt' && this.receiptRebuilds < 2) {
         this.receiptRebuilds += 1;
-        this.receiptState = { kind: 'empty' };
+        this.verificationReceipt = null;
+        this.verificationError = null;
         if (!this.host.isDisposed()) {
           this.host.setNotice(
             'Verification receipt was rejected — rebuilding it from the accepted log.',
           );
         }
-      } else if (rejection.rejectionCode === 'invalid-receipt') {
+      } else if (rejectionCode === 'invalid-receipt') {
         if (!this.host.isDisposed()) {
-          this.failVerification(
-            'The server rejected the verification receipt for this accepted command log.',
-          );
+          this.verificationError =
+            'The server rejected the verification receipt for this accepted command log.';
         }
       } else if (isMissingFunctionError(e)) {
         this.markReceiptsUnsupported();
@@ -586,7 +532,7 @@ export class FixedFiveVerificationFlow extends FixedFiveFlowBase<
   markReceiptsUnsupported(): void {
     if (this.receiptsUnsupported) return;
     this.receiptsUnsupported = true;
-    this.clearVerificationError();
+    this.verificationError = null;
     this.saveVerifyGuards();
     if (!this.host.isDisposed()) {
       this.host.setNotice('Checking that both players have the same result.');
@@ -595,14 +541,10 @@ export class FixedFiveVerificationFlow extends FixedFiveFlowBase<
     }
   }
 
-  private verifyGuardStorageKey(): string {
-    return `${VERIFY_GUARD_PREFIX}${this.roomId}`;
-  }
-
   private saveVerifyGuards(): void {
     try {
       this.deps.guardStorage.save(
-        this.verifyGuardStorageKey(),
+        `${VERIFY_GUARD_PREFIX}${this.roomId}`,
         JSON.stringify({
           submittedPropose: this.submittedPropose,
           confirmedFor: this.confirmedFor,
@@ -616,7 +558,7 @@ export class FixedFiveVerificationFlow extends FixedFiveFlowBase<
 
   restore(): void {
     try {
-      const raw = this.deps.guardStorage.load(this.verifyGuardStorageKey());
+      const raw = this.deps.guardStorage.load(`${VERIFY_GUARD_PREFIX}${this.roomId}`);
       if (!raw) return;
       const parsed: unknown = JSON.parse(raw);
       const result = verifyGuardSchema.safeParse(parsed);

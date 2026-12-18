@@ -125,49 +125,67 @@
   {#if !awards.hasPlayerStats}
     <p class="mt-3 text-xs text-muted-foreground">Play a game to populate award races.</p>
   {:else}
-    <div class="award-board mt-4">
+    <div class="mt-4 grid gap-3 md:grid-cols-2">
       {#each awardCards as award (award.id)}
         {@const winner = award.winner}
         {@const isUser = winner !== null && winner.player.teamId === userTeamId}
         {@const featured = award.id === 'mvp'}
         {@const team = winner === null || art === null ? null : art.teamFor(winner.player.teamId)}
-        <article
-          class="award-card"
+        <Panel
+          as="article"
+          padding="sm"
+          class="relative overflow-hidden {featured ? 'border-accent/40 md:col-span-2' : ''}"
           data-featured={featured}
           data-user={isUser}
           data-sealed={award.id === 'finals-mvp' && winner === null}
         >
-          <span class="award-watermark" aria-hidden="true">{@render awardIcon(award.id, 104)}</span>
-
-          <header class="award-head">
-            <span class="award-medallion" aria-hidden="true">
+          <header class="flex items-center gap-2.5">
+            <span
+              class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-accent/10 text-accent"
+              aria-hidden="true"
+            >
               {@render awardIcon(award.id, featured ? 20 : 17)}
             </span>
             <div class="min-w-0">
-              <p class="award-eyebrow">
+              <p class="ui-micro flex items-center gap-1.5">
                 {#if winner !== null && !awards.regularComplete && award.id !== 'finals-mvp'}
-                  <span class="award-live-dot" aria-hidden="true"></span>
+                  <span
+                    class="inline-block h-1.5 w-1.5 rounded-full bg-positive animate-pulse motion-reduce:animate-none"
+                    aria-hidden="true"
+                  ></span>
                 {/if}
                 <span class="truncate">{award.subtitle}</span>
               </p>
-              <h3 class="award-title" data-featured={featured}>{award.title}</h3>
+              <h3
+                class="font-display mt-0.5 font-extrabold tracking-tight uppercase {featured
+                  ? 'text-2xl'
+                  : 'text-lg'}"
+              >
+                {award.title}
+              </h3>
             </div>
           </header>
 
           {#if winner === null}
-            <div class="award-sealed">
-              <p class="award-sealed-mark">
+            <div
+              class="mt-4 rounded-lg border border-dashed border-line-soft px-4 py-6 text-center"
+            >
+              <p class="font-display text-sm font-extrabold tracking-wide uppercase">
                 {award.id === 'finals-mvp' ? 'Sealed until June' : 'No winner yet'}
               </p>
-              <p class="award-sealed-copy">
+              <p class="mt-1 text-xs text-muted-foreground">
                 {award.id === 'finals-mvp'
                   ? 'Crowned once the NBA Finals conclude.'
                   : 'No qualified candidates yet.'}
               </p>
             </div>
           {:else}
-            <div class="award-hero">
-              <span class="award-frame" data-featured={featured}>
+            <div class="mt-4 flex items-center gap-3">
+              <span
+                class="grid shrink-0 place-items-end-center overflow-hidden rounded-xl bg-surface-2 {featured
+                  ? 'h-28 w-28'
+                  : 'h-20 w-20'}"
+              >
                 <FullCourtPortrait
                   player={winner.player}
                   {art}
@@ -175,9 +193,15 @@
                   eager={featured}
                 />
               </span>
-              <div class="award-hero-copy">
-                <p class="award-name">{winner.player.displayName}</p>
-                <p class="award-team">
+              <div class="min-w-0">
+                <p
+                  class="font-display truncate text-lg leading-tight font-extrabold tracking-tight uppercase {featured
+                    ? 'sm:text-2xl'
+                    : ''}"
+                >
+                  {winner.player.displayName}
+                </p>
+                <p class="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
                   {#if team !== null && art !== null}
                     <TeamLogo
                       manifest={art.manifest}
@@ -189,41 +213,53 @@
                   <span class="truncate">{winner.player.teamName}</span>
                 </p>
                 {#if isUser}
-                  <span class="award-user-tag">Your team</span>
+                  <Badge tone="primary" class="mt-1.5">Your team</Badge>
                 {/if}
               </div>
             </div>
 
-            <dl class="award-stats">
+            <dl class="mt-4 grid grid-cols-3 gap-2 border-t border-line-soft pt-3">
               {#each statTilesFor(award.id, winner.player) as stat (stat.label)}
                 <div>
-                  <dt>{stat.label}</dt>
-                  <dd>{stat.value}</dd>
+                  <dt class="ui-micro">{stat.label}</dt>
+                  <dd class="font-display mt-0.5 text-lg font-extrabold tabular-nums">
+                    {stat.value}
+                  </dd>
                 </div>
               {/each}
             </dl>
 
             {#if award.finalists.length > 1}
-              <ol class="award-ladder" aria-label={`${award.title} runners-up`}>
+              <ol class="mt-3 flex flex-col gap-1.5" aria-label={`${award.title} runners-up`}>
                 {#each award.finalists.slice(1) as runnerUp, idx (runnerUp.player.playerId + runnerUp.player.teamId)}
-                  <li class="award-ladder-row" data-user={runnerUp.player.teamId === userTeamId}>
-                    <span class="award-rank" aria-hidden="true">{idx + 2}</span>
+                  <li
+                    class="flex items-center gap-2.5 rounded-lg border border-line-soft bg-surface-1 px-2.5 py-2"
+                    data-user={runnerUp.player.teamId === userTeamId}
+                  >
+                    <span
+                      class="font-display w-5 shrink-0 text-center text-sm font-extrabold text-muted-foreground"
+                      aria-hidden="true"
+                    >
+                      {idx + 2}
+                    </span>
                     <FullCourtPortrait player={runnerUp.player} {art} size="xs" />
                     <div class="min-w-0 flex-1">
-                      <p class="award-ladder-name">
-                        <strong>{runnerUp.player.displayName}</strong>
-                        <span class="award-ladder-team">
+                      <p class="truncate text-xs">
+                        <strong class={runnerUp.player.teamId === userTeamId ? 'text-primary' : ''}>
+                          {runnerUp.player.displayName}
+                        </strong>
+                        <span class="ml-1 font-mono text-[9px] text-muted-foreground uppercase">
                           {franchiseAbbreviation(runnerUp.player.teamId)}
                         </span>
                       </p>
-                      <p class="award-ladder-summary">{runnerUp.summary}</p>
+                      <p class="truncate text-[11px] text-muted-foreground">{runnerUp.summary}</p>
                     </div>
                   </li>
                 {/each}
               </ol>
             {/if}
           {/if}
-        </article>
+        </Panel>
       {/each}
     </div>
 
@@ -231,546 +267,42 @@
       <div class="mt-3 grid gap-3 lg:grid-cols-2">
         {#each [{ title: 'All-League First Team', tier: 'first', players: awards.allLeagueFirst }, { title: 'All-League Second Team', tier: 'second', players: awards.allLeagueSecond }] as squad (squad.title)}
           {#if squad.players.length > 0}
-            <div class="squad-card" data-tier={squad.tier}>
-              <div class="squad-head">
+            <Panel as="section" padding="sm" data-tier={squad.tier}>
+              <div class="flex items-baseline justify-between gap-2">
                 <p class="ui-label">{squad.title}</p>
-                <p class="squad-count">{squad.players.length} named</p>
+                <p class="ui-micro">{squad.players.length} named</p>
               </div>
-              <ol class="squad-list">
+              <ol class="mt-3 flex flex-col gap-1.5">
                 {#each squad.players as player, idx (player.playerId + player.teamId)}
-                  <li class="squad-row" data-user={player.teamId === userTeamId}>
-                    <span class="award-rank" aria-hidden="true">{idx + 1}</span>
+                  <li
+                    class="flex items-center gap-2.5 rounded-lg border border-line-soft bg-surface-1 px-2.5 py-2"
+                    data-user={player.teamId === userTeamId}
+                  >
+                    <span
+                      class="font-display w-5 shrink-0 text-center text-sm font-extrabold text-muted-foreground"
+                      aria-hidden="true"
+                    >
+                      {idx + 1}
+                    </span>
                     <FullCourtPortrait {player} {art} size="xs" />
-                    <span class="min-w-0 flex-1 truncate">
+                    <span class="min-w-0 flex-1 truncate text-xs">
                       <strong
                         class={player.teamId === userTeamId ? 'text-primary' : 'text-foreground'}
                       >
                         {player.displayName}
                       </strong>
-                      <span class="squad-team">{player.teamName}</span>
+                      <span class="ml-1 text-muted-foreground">{player.teamName}</span>
                     </span>
-                    <span class="squad-line">
+                    <span class="shrink-0 font-mono text-[10px] text-muted-foreground tabular-nums">
                       {player.ppg.toFixed(1)}p / {player.rpg.toFixed(1)}r / {player.apg.toFixed(1)}a
                     </span>
                   </li>
                 {/each}
               </ol>
-            </div>
+            </Panel>
           {/if}
         {/each}
       </div>
     {/if}
   {/if}
 </Panel>
-
-<style>
-  .award-board {
-    display: grid;
-    gap: 0.75rem;
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  @media (min-width: 640px) {
-    .award-board {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .award-card[data-featured='true'] {
-      grid-column: span 2;
-    }
-  }
-
-  @media (min-width: 1024px) {
-    .award-board {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-  }
-  .award-card {
-    position: relative;
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
-    gap: 0.7rem;
-    overflow: hidden;
-    padding: 0.85rem 0.9rem 0.8rem;
-    border: 1px solid var(--color-line-soft);
-    border-radius: 0.95rem;
-    background:
-      radial-gradient(
-        120% 80% at 0% 0%,
-        color-mix(in srgb, var(--color-accent) 7%, transparent),
-        transparent 58%
-      ),
-      linear-gradient(180deg, var(--color-surface-2), var(--color-surface-1) 72%);
-    box-shadow:
-      inset 0 1px 0 color-mix(in srgb, var(--color-foreground) 6%, transparent),
-      0 1px 2px rgb(0 0 0 / 22%);
-  }
-
-  /* Engraved inlay along the top edge of every plate. */
-  .award-card::before {
-    content: '';
-    position: absolute;
-    inset: 0 0 auto;
-    height: 2px;
-    background: linear-gradient(
-      90deg,
-      transparent,
-      color-mix(in srgb, var(--color-accent) 80%, transparent) 22%,
-      color-mix(in srgb, var(--color-accent) 80%, transparent) 78%,
-      transparent
-    );
-    opacity: 0.5;
-  }
-
-  .award-card[data-featured='true'] {
-    padding: 1rem 1.1rem 0.9rem;
-    border-color: color-mix(in srgb, var(--color-accent) 30%, var(--color-line-soft));
-    background:
-      radial-gradient(
-        90% 120% at 0% 0%,
-        color-mix(in srgb, var(--color-accent) 14%, transparent),
-        transparent 62%
-      ),
-      linear-gradient(180deg, var(--color-surface-2), var(--color-surface-1) 78%);
-  }
-
-  .award-card[data-user='true'] {
-    border-color: color-mix(in srgb, var(--color-primary) 45%, var(--color-line-soft));
-    background:
-      radial-gradient(
-        90% 120% at 0% 0%,
-        color-mix(in srgb, var(--color-primary) 16%, transparent),
-        transparent 62%
-      ),
-      linear-gradient(180deg, var(--color-surface-2), var(--color-surface-1) 78%);
-  }
-
-  .award-card[data-user='true']::before {
-    background: linear-gradient(
-      90deg,
-      transparent,
-      color-mix(in srgb, var(--color-primary) 85%, transparent) 22%,
-      color-mix(in srgb, var(--color-primary) 85%, transparent) 78%,
-      transparent
-    );
-    opacity: 0.75;
-  }
-
-  .award-card[data-sealed='true'] {
-    border-style: dashed;
-    border-color: color-mix(in srgb, var(--color-line-strong) 90%, transparent);
-    background: linear-gradient(180deg, var(--color-surface-1), var(--color-background));
-  }
-
-  .award-card[data-sealed='true']::before {
-    opacity: 0.16;
-  }
-
-  .award-watermark {
-    position: absolute;
-    top: -0.35rem;
-    right: -0.65rem;
-    color: var(--color-foreground);
-    opacity: 0.05;
-    pointer-events: none;
-  }
-
-  .award-card[data-user='true'] .award-watermark {
-    color: var(--color-primary);
-    opacity: 0.08;
-  }
-
-  .award-head {
-    position: relative;
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-  }
-
-  .award-medallion {
-    display: grid;
-    flex: none;
-    width: 2.15rem;
-    height: 2.15rem;
-    place-items: center;
-    border: 1px solid color-mix(in srgb, var(--color-accent) 42%, transparent);
-    border-radius: 999px;
-    background: radial-gradient(
-      circle at 50% 30%,
-      color-mix(in srgb, var(--color-accent) 24%, transparent),
-      transparent 72%
-    );
-    color: var(--color-accent);
-    box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--color-accent) 7%, transparent);
-  }
-
-  .award-card[data-user='true'] .award-medallion {
-    border-color: color-mix(in srgb, var(--color-primary) 52%, transparent);
-    background: radial-gradient(
-      circle at 50% 30%,
-      color-mix(in srgb, var(--color-primary) 26%, transparent),
-      transparent 72%
-    );
-    color: var(--color-primary);
-    box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--color-primary) 8%, transparent);
-  }
-
-  .award-eyebrow {
-    display: flex;
-    min-width: 0;
-    align-items: center;
-    gap: 0.35rem;
-    margin: 0;
-    color: var(--color-muted-foreground);
-    font-family: var(--font-mono);
-    font-size: 0.5625rem;
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-  }
-
-  .award-live-dot {
-    flex: none;
-    width: 0.4rem;
-    height: 0.4rem;
-    border-radius: 999px;
-    background: var(--color-accent);
-    animation: award-pulse 2.4s ease-out infinite;
-  }
-
-  @keyframes award-pulse {
-    0% {
-      box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-accent) 55%, transparent);
-    }
-    70%,
-    100% {
-      box-shadow: 0 0 0 0.35rem transparent;
-    }
-  }
-
-  .award-title {
-    margin: 0.15rem 0 0;
-    font-family: var(--font-display);
-    font-size: 1.05rem;
-    font-weight: 800;
-    letter-spacing: -0.005em;
-    line-height: 1.05;
-    text-transform: uppercase;
-  }
-
-  .award-title[data-featured='true'] {
-    font-size: clamp(1.25rem, 2.2vw, 1.6rem);
-  }
-
-  .award-hero {
-    display: flex;
-    min-width: 0;
-    align-items: center;
-    gap: 0.75rem;
-  }
-
-  .award-frame {
-    position: relative;
-    display: grid;
-    flex: none;
-    padding: 2px;
-    border-radius: 0.8rem;
-    background: linear-gradient(
-      155deg,
-      color-mix(in srgb, var(--color-accent) 75%, transparent),
-      color-mix(in srgb, var(--color-accent) 12%, transparent) 58%,
-      transparent
-    );
-    box-shadow: 0 10px 22px -18px color-mix(in srgb, var(--color-accent) 80%, transparent);
-  }
-
-  .award-frame[data-featured='true'] {
-    border-radius: 1.05rem;
-  }
-
-  .award-card[data-user='true'] .award-frame {
-    background: linear-gradient(
-      155deg,
-      color-mix(in srgb, var(--color-primary) 80%, transparent),
-      color-mix(in srgb, var(--color-primary) 12%, transparent) 58%,
-      transparent
-    );
-  }
-
-  .award-hero-copy {
-    display: flex;
-    min-width: 0;
-    flex: 1;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.22rem;
-  }
-
-  .award-name {
-    margin: 0;
-    font-family: var(--font-display);
-    font-size: 1.2rem;
-    font-weight: 800;
-    letter-spacing: -0.01em;
-    line-height: 1.02;
-    overflow-wrap: anywhere;
-    text-transform: uppercase;
-  }
-
-  .award-card[data-featured='true'] .award-name {
-    font-size: clamp(1.5rem, 2.8vw, 2.05rem);
-  }
-
-  .award-team {
-    display: flex;
-    min-width: 0;
-    align-items: center;
-    gap: 0.3rem;
-    margin: 0;
-    color: var(--color-muted-foreground);
-    font-family: var(--font-mono);
-    font-size: 0.5625rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
-  .award-user-tag {
-    padding: 0.05rem 0.4rem;
-    border: 1px solid color-mix(in srgb, var(--color-primary) 50%, transparent);
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--color-primary) 12%, transparent);
-    color: var(--color-primary);
-    font-family: var(--font-mono);
-    font-size: 0.5rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-  }
-
-  .award-stats {
-    display: grid;
-    flex: 1 1 auto;
-    margin: 0;
-    padding-top: 0.55rem;
-    border-top: 1px solid color-mix(in srgb, var(--color-accent) 18%, var(--color-line-soft));
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    align-items: stretch;
-  }
-
-  .award-stats > div {
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
-    justify-content: center;
-    gap: 0.3rem;
-    padding-left: 0.7rem;
-    border-left: 1px solid var(--color-line-soft);
-  }
-
-  .award-stats > div:first-child {
-    padding-left: 0;
-    border-left: 0;
-  }
-
-  .award-stats dt {
-    color: var(--color-muted-foreground);
-    font-family: var(--font-mono);
-    font-size: 0.625rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-  }
-
-  .award-stats dd {
-    margin: 0;
-    font-family: var(--font-display);
-    font-size: clamp(1.5rem, 2.6vw, 1.85rem);
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-    line-height: 0.95;
-  }
-
-  .award-card[data-featured='true'] .award-stats dd {
-    font-size: clamp(1.9rem, 3.4vw, 2.5rem);
-  }
-
-  .award-ladder {
-    display: grid;
-    gap: 0.4rem;
-    margin: 0;
-    padding: 0.55rem 0 0;
-    border-top: 1px solid var(--color-line-soft);
-    list-style: none;
-  }
-
-  .award-ladder-row {
-    display: flex;
-    min-width: 0;
-    align-items: center;
-    gap: 0.45rem;
-  }
-
-  .award-rank {
-    flex: none;
-    width: 1.1rem;
-    color: color-mix(in srgb, var(--color-muted-foreground) 80%, transparent);
-    font-family: var(--font-display);
-    font-size: 0.95rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-    line-height: 1;
-    text-align: right;
-  }
-
-  .award-ladder-name {
-    margin: 0;
-    color: var(--color-muted-foreground);
-    font-size: 0.75rem;
-    line-height: 1.2;
-  }
-
-  .award-ladder-name strong {
-    color: var(--color-foreground);
-    font-weight: 700;
-  }
-
-  .award-ladder-row[data-user='true'] .award-ladder-name strong {
-    color: var(--color-primary);
-  }
-
-  .award-ladder-team {
-    margin-left: 0.3rem;
-    color: var(--color-muted-foreground);
-    font-family: var(--font-mono);
-    font-size: 0.5rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-  }
-
-  .award-ladder-summary {
-    margin: 0.1rem 0 0;
-    overflow: hidden;
-    color: color-mix(in srgb, var(--color-muted-foreground) 85%, transparent);
-    font-family: var(--font-mono);
-    font-size: 0.5rem;
-    line-height: 1.4;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .award-sealed {
-    display: flex;
-    min-height: 5.5rem;
-    flex: 1;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 0.3rem;
-    padding: 0.5rem 0;
-    text-align: center;
-  }
-
-  .award-sealed-mark {
-    margin: 0;
-    color: color-mix(in srgb, var(--color-accent) 85%, var(--color-muted-foreground));
-    font-family: var(--font-mono);
-    font-size: 0.5625rem;
-    font-weight: 700;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-  }
-
-  .award-sealed-copy {
-    margin: 0;
-    max-width: 24ch;
-    color: var(--color-muted-foreground);
-    font-size: 0.6875rem;
-    line-height: 1.5;
-  }
-
-  .squad-card {
-    position: relative;
-    overflow: hidden;
-    padding: 0.85rem 0.9rem;
-    border: 1px solid var(--color-line-soft);
-    border-radius: 0.95rem;
-    background: var(--color-surface-1);
-  }
-
-  .squad-card::before {
-    content: '';
-    position: absolute;
-    inset: 0 0 auto;
-    height: 2px;
-    background: linear-gradient(
-      90deg,
-      color-mix(in srgb, var(--color-accent) 75%, transparent),
-      transparent 70%
-    );
-  }
-
-  .squad-card[data-tier='second']::before {
-    background: linear-gradient(
-      90deg,
-      color-mix(in srgb, var(--color-line-strong) 95%, transparent),
-      transparent 70%
-    );
-  }
-
-  .squad-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.5rem;
-  }
-
-  .squad-count {
-    margin: 0;
-    color: var(--color-muted-foreground);
-    font-family: var(--font-mono);
-    font-size: 0.5rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-  }
-
-  .squad-list {
-    display: grid;
-    gap: 0.35rem;
-    margin: 0.5rem 0 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .squad-row {
-    display: flex;
-    min-width: 0;
-    align-items: center;
-    gap: 0.4rem;
-    font-size: 0.75rem;
-  }
-
-  .squad-team {
-    margin-left: 0.3rem;
-    color: var(--color-muted-foreground);
-    font-family: var(--font-mono);
-    font-size: 0.5rem;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-
-  .squad-line {
-    flex: none;
-    color: var(--color-muted-foreground);
-    font-family: var(--font-mono);
-    font-size: 0.5625rem;
-    font-variant-numeric: tabular-nums;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .award-live-dot {
-      animation: none;
-    }
-  }
-</style>

@@ -542,6 +542,7 @@ describe('cap rush repository', () => {
     } as never);
     await expect(repository.loadActiveDraft()).rejects.toMatchObject({
       code: 'unsupported',
+      message: `cap rush draft could not be loaded: stored save schema ${String(CAP_RUSH_SAVE_SCHEMA_VERSION + 1)} does not match current ${String(CAP_RUSH_SAVE_SCHEMA_VERSION)}`,
     });
   });
 

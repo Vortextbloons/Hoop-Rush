@@ -112,6 +112,38 @@ describe('cap rush multiplayer application session', () => {
     session.dispose();
   });
 
+  test('ignores snapshot changes limited to settings fields other than variant', async () => {
+    const room = await createSessionTestRoom();
+    const session = room.session('p1');
+    await session.attach();
+    const before = session.room;
+    let changes = 0;
+    session.subscribe(() => {
+      changes += 1;
+    });
+    const { snapshot } = await room.transport.sync(room.roomId);
+    vi.spyOn(room.transport, 'sync').mockResolvedValue({
+      snapshot: {
+        ...snapshot,
+        settings: {
+          ...snapshot.settings,
+          versionLocks: {
+            ...snapshot.settings.versionLocks,
+            engineVersion: 'other-engine-v1',
+          },
+        },
+      },
+      commands: [],
+      commandCount: 0,
+    });
+
+    await session.refresh();
+
+    expect(changes).toBe(0);
+    expect(session.room).toBe(before);
+    session.dispose();
+  });
+
   test('opens two seats, locks a recruited league, and advances one shared slot', async () => {
     let nowMs = Date.parse('2026-11-01T00:00:00.000Z');
     const room = await createSessionTestRoom({ now: () => nowMs, commandPrefix: 'session' });

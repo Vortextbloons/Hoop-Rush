@@ -9,7 +9,7 @@
     type CapRushLockedInputs,
   } from '@hoop-rush/data-contracts';
   import PlayerFace from '#lib/components/PlayerFace.svelte';
-  import TeamLogo from '#lib/components/TeamLogo.svelte';
+  import LeagueTeamHeader from '#lib/components/basketball/LeagueTeamHeader.svelte';
   import DialogShell from '#lib/components/DialogShell.svelte';
   import type { CapRushArt } from './cap-rush-art.ts';
   import { capStatusLabel, apronPenaltyRows, initialsOf } from './cap-rush-presentation.ts';
@@ -119,36 +119,16 @@
 </script>
 
 <div class="flex flex-col gap-4">
-  <div class="flex items-center gap-3">
-    {#if identity && art}
-      <TeamLogo
-        manifest={art.manifest}
-        franchiseId={identity.franchiseId}
-        teamExternalId={identity.teamExternalId}
-        alt=""
-        className="h-11 w-11"
-      />
-    {:else}
-      <span
-        class="grid h-11 w-11 place-items-center rounded-lg bg-surface-3 font-display text-sm font-extrabold"
-        >{teamId.slice(0, 3).toUpperCase()}</span
-      >
-    {/if}
-    <div class="min-w-0">
-      <p class="font-mono text-[9px] tracking-[0.14em] text-muted-foreground uppercase">
-        {CAP_RUSH_CONFERENCE_NAMES[alignment.conference]} · {alignment.division}
-      </p>
-      <h2 class="font-display truncate text-xl font-extrabold tracking-tight uppercase">
-        {team?.displayName ?? teamId}
-      </h2>
-    </div>
-    {#if isUserTeam}
-      <span
-        class="ml-auto rounded-full border border-primary/40 bg-primary/10 px-2 py-0.5 font-mono text-[9px] font-bold text-primary uppercase"
-        >You</span
-      >
-    {/if}
-  </div>
+  <LeagueTeamHeader
+    displayName={team?.displayName ?? teamId}
+    metaLabel={`${CAP_RUSH_CONFERENCE_NAMES[alignment.conference]} · ${alignment.division}`}
+    manifest={art?.manifest ?? null}
+    {identity}
+    {isUserTeam}
+    userBadgeLabel="You"
+    headingLevel={2}
+    fallbackInitials={teamId.slice(0, 3).toUpperCase()}
+  />
 
   <div class="flex flex-wrap items-center gap-2">
     <span

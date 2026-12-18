@@ -1,4 +1,10 @@
-﻿import type { SafeParsedSchema } from './command-admission.ts';
+import type {
+  AcceptedCommandIdentity,
+  CommandAdmissionReason,
+  CommandRejectionCodes,
+  SafeParsedSchema,
+} from './command-admission.ts';
+import { decideCommandAdmission, rememberAcceptedCommand } from './command-admission.ts';
 import { roomError } from './in-memory-room-store.ts';
 import type { SeriesParticipantId } from './series-coordinator.ts';
 
@@ -14,6 +20,8 @@ export interface InMemoryGameConfirmation {
   gameNumber: number;
   resultDigest: string;
   verified: boolean;
+  inputDigest?: string;
+  tapeDigest?: string;
 }
 
 export interface InMemoryGameVotes {
@@ -48,6 +56,8 @@ export function recordGameConfirmation(
     gameNumber: payload.gameNumber,
     resultDigest: payload.resultDigest,
     verified: payload.verified,
+    ...(payload.inputDigest === undefined ? {} : { inputDigest: payload.inputDigest }),
+    ...(payload.tapeDigest === undefined ? {} : { tapeDigest: payload.tapeDigest }),
   };
 }
 
@@ -100,5 +110,154 @@ export function autopickFallback<Payload extends { kind: string }>(input: {
     participantId: input.deadline.participantId,
     pickOrdinal: input.deadline.pickOrdinal,
     payload: parsed.data,
+  };
+}
+
+export interface InMemoryCommandRoom<
+  TSnapshot extends { roomId: string; revision: number },
+  TCommand,
+> {
+  snapshot: TSnapshot;
+  commands: TCommand[];
+  commandRevisions: number[];
+  commandIds: Set<string>;
+  payloadHashes: Map<string, string>;
+  updatedAt: number;
+}
+
+type InMemoryOutboundCommand<TCommandId extends string, TParticipantId extends string> = {
+  schemaVersion?: number;
+  roomId: string;
+  commandId: TCommandId;
+  actorParticipantId: TParticipantId;
+  payload: unknown;
+  ordinal?: number;
+  expectedRevision?: number;
+};
+
+export function createRoomCommandRouter<
+  TSnapshot extends { roomId: string; revision: number },
+  TParticipantId extends string,
+  TCommandId extends string,
+  TCommand extends { commandId: string },
+  TPayload,
+  TOutReceipt,
+  TRejectionCode extends string,
+  TRecord extends InMemoryCommandRoom<TSnapshot, TCommand>,
+>(options: {
+  store: { require(roomId: string): TRecord; emit(record: TRecord): void };
+  clock: () => number;
+  commandIdSchema: SafeParsedSchema<TCommandId>;
+  accepted: (record: TRecord) => readonly AcceptedCommandIdentity[];
+  admissionOrdinal?: (
+    command: InMemoryOutboundCommand<TCommandId, TParticipantId>,
+  ) => number | undefined;
+  payloadSchema: (
+    record: TRecord,
+    command: InMemoryOutboundCommand<TCommandId, TParticipantId>,
+  ) => SafeParsedSchema<TPayload>;
+  codes: CommandRejectionCodes<TRejectionCode>;
+  maxPayloadBytes?: number;
+  rejectionReceipt: (record: TRecord, commandId: TCommandId, code: TRejectionCode) => TOutReceipt;
+  acceptedReceipt: (
+    record: TRecord,
+    commandId: TCommandId,
+    ordinal: number | undefined,
+    revision: number,
+  ) => TOutReceipt;
+  onAdmissionRejected?: (input: {
+    record: TRecord;
+    command: InMemoryOutboundCommand<TCommandId, TParticipantId>;
+    reason: CommandAdmissionReason;
+    code: TRejectionCode;
+  }) => TOutReceipt | null;
+  applyPayload: (input: {
+    record: TRecord;
+    command: InMemoryOutboundCommand<TCommandId, TParticipantId>;
+    commandId: TCommandId;
+    actor: TParticipantId;
+    payload: TPayload;
+    payloadHash: string;
+    ordinal: number;
+  }) => TRejectionCode | null;
+  buildCommand: (input: {
+    record: TRecord;
+    command: InMemoryOutboundCommand<TCommandId, TParticipantId>;
+    commandId: TCommandId;
+    actor: TParticipantId;
+    payload: TPayload;
+    ordinal: number;
+  }) => TCommand;
+  updateSnapshot: (input: { record: TRecord; command: TCommand; revision: number }) => TSnapshot;
+  afterSnapshot?: (input: { record: TRecord; command: TCommand; revision: number }) => void;
+  afterAccepted?: (input: { record: TRecord; command: TCommand; revision: number }) => void;
+}): (command: InMemoryOutboundCommand<TCommandId, TParticipantId>) => TOutReceipt {
+  return (command) => {
+    const record = options.store.require(command.roomId);
+    const admission = decideCommandAdmission({
+      commandId: command.commandId,
+      actor: command.actorParticipantId,
+      payload: command.payload,
+      expectedRevision: command.expectedRevision,
+      revision: record.snapshot.revision,
+      ordinal: options.admissionOrdinal?.(command),
+      accepted: options.accepted(record),
+      payloadHashOf: (id) => record.payloadHashes.get(id),
+      payloadSchema: options.payloadSchema(record, command),
+      commandIdSchema: options.commandIdSchema,
+      codes: options.codes,
+      ...(options.maxPayloadBytes === undefined
+        ? {}
+        : { maxPayloadBytes: options.maxPayloadBytes }),
+    });
+    if (admission.kind === 'rejected') {
+      const special = options.onAdmissionRejected?.({
+        record,
+        command,
+        reason: admission.reason,
+        code: admission.code,
+      });
+      if (special !== null && special !== undefined) return special;
+      return options.rejectionReceipt(record, command.commandId, admission.code);
+    }
+    if (admission.kind === 'replayed') {
+      return options.acceptedReceipt(
+        record,
+        admission.commandId,
+        admission.ordinal ?? -1,
+        record.snapshot.revision,
+      );
+    }
+    const ordinal = record.commands.length;
+    const rejection = options.applyPayload({
+      record,
+      command,
+      commandId: admission.commandId,
+      actor: command.actorParticipantId,
+      payload: admission.payload,
+      payloadHash: admission.payloadHash,
+      ordinal,
+    });
+    if (rejection !== null) {
+      return options.rejectionReceipt(record, admission.commandId, rejection);
+    }
+    const stored = options.buildCommand({
+      record,
+      command,
+      commandId: admission.commandId,
+      actor: command.actorParticipantId,
+      payload: admission.payload,
+      ordinal,
+    });
+    const revision = record.snapshot.revision + 1;
+    record.commands.push(stored);
+    record.commandRevisions.push(revision);
+    rememberAcceptedCommand(record, admission.commandId, admission.payloadHash);
+    record.snapshot = options.updateSnapshot({ record, command: stored, revision });
+    options.afterSnapshot?.({ record, command: stored, revision });
+    record.updatedAt = options.clock();
+    options.afterAccepted?.({ record, command: stored, revision });
+    options.store.emit(record);
+    return options.acceptedReceipt(record, admission.commandId, ordinal, revision);
   };
 }

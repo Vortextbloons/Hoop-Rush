@@ -507,49 +507,18 @@ export class CapRushMultiplayerSession {
   }
 }
 
-type SnapshotMember = CapRushMultiplayerRoomSnapshot['members'][number];
-
-function sameMember(left: SnapshotMember, right: SnapshotMember): boolean {
-  return (
-    left.participantId === right.participantId &&
-    left.displayName === right.displayName &&
-    left.online === right.online &&
-    left.ready === right.ready &&
-    left.lastSeenAt === right.lastSeenAt
-  );
-}
-
-function sameMembers(left: readonly SnapshotMember[], right: readonly SnapshotMember[]): boolean {
-  if (left.length !== right.length) return false;
-  for (const [index, member] of left.entries()) {
-    const other = right[index];
-    if (other === undefined || !sameMember(member, other)) return false;
-  }
-  return true;
+function snapshotKey(snapshot: CapRushMultiplayerRoomSnapshot): string {
+  return canonicalJson({
+    ...snapshot,
+    settings: snapshot.settings.variant,
+    state: snapshot.state === null,
+  });
 }
 
 function sameSnapshot(
   left: CapRushMultiplayerRoomSnapshot,
   right: CapRushMultiplayerRoomSnapshot,
 ): boolean {
-  // Presence can change without a revision bump, so members are compared explicitly.
-  return (
-    left.roomId === right.roomId &&
-    left.code === right.code &&
-    left.codeActive === right.codeActive &&
-    left.settings.variant === right.settings.variant &&
-    left.phase === right.phase &&
-    left.revision === right.revision &&
-    left.commandCount === right.commandCount &&
-    left.rootSeed === right.rootSeed &&
-    (left.state === null) === (right.state === null) &&
-    left.deadline?.cursor === right.deadline?.cursor &&
-    left.deadline?.atIso === right.deadline?.atIso &&
-    left.resultDigest === right.resultDigest &&
-    left.confirmedDigest === right.confirmedDigest &&
-    left.successorRoomId === right.successorRoomId &&
-    left.expiresAt === right.expiresAt &&
-    left.createdAt === right.createdAt &&
-    sameMembers(left.members, right.members)
-  );
+  // Presence can change without a revision bump, so members stay part of the key.
+  return snapshotKey(left) === snapshotKey(right);
 }

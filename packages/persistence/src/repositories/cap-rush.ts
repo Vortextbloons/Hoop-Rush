@@ -1,4 +1,5 @@
 import type {
+  CapRushApplyOutcomeInput,
   CapRushCommand,
   CapRushCommandResult,
   CapRushDraftState,
@@ -17,6 +18,7 @@ import type {
   Id,
 } from '@hoop-rush/data-contracts';
 import {
+  CAP_RUSH_RULES_VERSION,
   CAP_RUSH_SAVE_SCHEMA_VERSION,
   CAP_RUSH_SALARY_CURVE_VERSION,
   canonicalJson,
@@ -75,17 +77,17 @@ import {
   SaveStaleError,
 } from './save-envelope.ts';
 import {
+  assertSaveSchemaVersion,
   canonicalEquals,
   getParsedRecord,
   listCompletedHistory,
   parseOptionalRecord,
   parseRecord,
+  rowsWhereEquals,
   saveSchemaVersionOf,
   scopedNumericRows,
   type ParseableSchema,
 } from './support.ts';
-import type { CapRushApplyOutcomeInput } from '@hoop-rush/data-contracts';
-import { CAP_RUSH_RULES_VERSION } from '@hoop-rush/data-contracts';
 
 export type { CapRushApplyOutcomeInput } from '@hoop-rush/data-contracts';
 
@@ -184,17 +186,8 @@ function isReadableSaveSchemaVersion(row: unknown): boolean {
   return saveSchemaVersionOf(row) === CAP_RUSH_SAVE_SCHEMA_VERSION;
 }
 
-function assertReadableSaveSchemaVersion(row: unknown): void {
-  const version = saveSchemaVersionOf(row);
-  if (!isReadableSaveSchemaVersion(row)) {
-    throw unsupported(
-      `stored save schema ${version === null ? 'unknown' : String(version)} does not match current ${String(CAP_RUSH_SAVE_SCHEMA_VERSION)}`,
-    );
-  }
-}
-
 function parseStored<T>(schema: ParseableSchema<T>, row: unknown, label: string): T {
-  assertReadableSaveSchemaVersion(row);
+  assertSaveSchemaVersion(row, CAP_RUSH_SAVE_SCHEMA_VERSION, unsupported);
   return parseRecord(schema, row, label, malformed);
 }
 
@@ -308,7 +301,7 @@ export class DexieCapRushRepository {
   private async readActiveDraft(): Promise<CapRushDraftState | null> {
     const row: unknown = await this.db.capRushActive.get(CAP_RUSH_ACTIVE_DRAFT_RECORD_ID);
     if (row === undefined) return null;
-    assertReadableSaveSchemaVersion(row);
+    assertSaveSchemaVersion(row, CAP_RUSH_SAVE_SCHEMA_VERSION, unsupported);
     if (typeof row === 'object' && row !== null && 'draft' in row) {
       // Version literals inside the draft would fail parsing as "malformed";
       // report the same stale-version cases as unsupported before that.
@@ -980,15 +973,9 @@ export class DexieCapRushRepository {
       [this.db.capRushPlaybackEvidence, this.db.capRushPlaybackCursors],
       async () => {
         const pending = new Map<string, CapRushPlayback>();
-        const evidenceRows = await this.db.capRushPlaybackEvidence
-          .where('runId')
-          .equals(runId)
-          .toArray();
+        const evidenceRows = await rowsWhereEquals(this.db.capRushPlaybackEvidence, 'runId', runId);
         if (evidenceRows.length === 0) return pending;
-        const cursorRows = await this.db.capRushPlaybackCursors
-          .where('runId')
-          .equals(runId)
-          .toArray();
+        const cursorRows = await rowsWhereEquals(this.db.capRushPlaybackCursors, 'runId', runId);
         const cursors = new Map<string, number>();
         for (const row of cursorRows) {
           const parsed = parseStored(

@@ -1650,6 +1650,33 @@ describe('DexieHavocRepository', () => {
     db.close();
   });
 
+  it('validates corrupt completed runs on every read path without repairing them', async () => {
+    const { db, repo } = createRepository('havoc-corrupt-completed');
+    const states = await applyDraftChain(repo, true);
+    const abandonedState = havocRunStateSchema.parse({
+      ...states.locked,
+      revision: 5,
+      completionState: 'abandoned',
+    });
+    await repo.applyOutcome(
+      prepareCommandCommit({
+        outcome: acceptedOutcome(abandonedState, 4, 'cmd-abandon'),
+        command: buildAbandonCommand('cmd-abandon', 4),
+      }),
+    );
+    const raw = (await db.havocCompletedRuns.toArray())[0];
+    if (raw === undefined) throw new Error('expected a completed row');
+    await db.havocCompletedRuns.put({
+      ...raw,
+      state: { ...raw.state, phase: 'bogus' },
+    } as never);
+    await expectHavocLoadError(repo.readComparison(RUN_ID), 'corrupt');
+    await expectHavocLoadError(repo.readReport(RUN_ID), 'corrupt');
+    await expectHavocLoadError(repo.readCompletedRun(RUN_ID), 'corrupt');
+    expect(await db.havocCompletedRuns.count()).toBe(1);
+    db.close();
+  });
+
   it('rejects unsupported save versions visibly', async () => {
     const { db, repo } = createRepository('havoc-unsupported');
     await applyDraftChain(repo, true);

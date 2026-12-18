@@ -48,6 +48,8 @@ export function sourcePlayerProfileSamples(
 ): readonly ProfileSample[] {
   return players.map((player) => ({
     positions: player.positions,
+    playerId: player.playerId,
+    heightInches: player.physical.heightInches,
     ratings: player.profile.ratings,
     tendencies: player.profile.tendencies,
   }));

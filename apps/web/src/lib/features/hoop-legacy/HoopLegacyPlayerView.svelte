@@ -72,63 +72,66 @@
   }
 </script>
 
-<div class="hl-player" data-hl-destination="player">
-  <Panel as="section" padding="none" class="hl-player-hero" aria-label="Current athlete">
-    <div class="hl-player-portrait">
-      <PortraitFace
-        portraitId={view.portrait.id ?? null}
-        franchiseId={view.team.id || null}
-        size="xl"
-        class="hl-player-face"
-        fallbackInitials={view.portrait.initials || 'HL'}
-      />
-      <HoopLegacyOverallChip
-        overall={view.overall}
-        variant="player"
-        ariaLabel={`${String(view.overall)} overall`}
-      />
-    </div>
-    <div class="hl-player-copy">
-      <p class="hl-kicker hl-kicker--sans">Your player · {view.positionLabel}</p>
-      <h2>{view.displayName}</h2>
-      <p class="hl-player-meta">
-        Age {view.age} · {view.team.label}
-        {#if view.potentialLabel !== null}
-          · {view.potentialLabel}
-        {/if}
-      </p>
-      <div class="hl-player-facts">
-        <div><span>Development plan</span><strong>{view.planLabel ?? 'Not set'}</strong></div>
-        <div>
-          <span>Banked points</span>
-          <strong
-            >{view.bankedPoints === null ? 'Not tracked in this save' : view.bankedPoints}</strong
-          >
-        </div>
+<div data-hl-destination="player">
+  <Panel as="section" padding="none" class="overflow-hidden" aria-label="Current athlete">
+    <div class="grid sm:grid-cols-[13rem_minmax(0,1fr)]">
+      <div class="hl-visual relative min-h-44 rounded-none border-0">
+        <PortraitFace
+          portraitId={view.portrait.id ?? null}
+          franchiseId={view.team.id || null}
+          size="fill"
+          class="absolute inset-0 h-full w-full"
+          fallbackInitials={view.portrait.initials || 'HL'}
+        />
+        <HoopLegacyOverallChip
+          overall={view.overall}
+          variant="player"
+          ariaLabel={`${String(view.overall)} overall`}
+        />
       </div>
-      <p class="hl-player-note">{view.planNote}</p>
-      {#if view.buildNote !== null}
-        <Badge tone="neutral">{view.buildNote}</Badge>
-      {/if}
+      <div class="grid content-center gap-2 p-5">
+        <p class="hl-kick hl-kick--sans">Your player · {view.positionLabel}</p>
+        <h2 class="hl-title hl-title--sm" style="margin-top:0">{view.displayName}</h2>
+        <p class="hl-muted text-sm">
+          Age {view.age} · {view.team.label}
+          {#if view.potentialLabel !== null}
+            · {view.potentialLabel}
+          {/if}
+        </p>
+        <dl class="hl-facts hl-facts--rows mt-2 max-w-md">
+          <div>
+            <dt>Development plan</dt>
+            <dd>{view.planLabel ?? 'Not set'}</dd>
+          </div>
+          <div>
+            <dt>Banked points</dt>
+            <dd>{view.bankedPoints === null ? 'Not tracked in this save' : view.bankedPoints}</dd>
+          </div>
+        </dl>
+        <p class="hl-note" style="margin-top:0.3rem">{view.planNote}</p>
+        {#if view.buildNote !== null}
+          <div><Badge tone="neutral">{view.buildNote}</Badge></div>
+        {/if}
+      </div>
     </div>
   </Panel>
 
-  <div class="hl-player-grid">
-    <div class="hl-player-main">
-      <Panel as="section" padding="md" class="hl-ratings" aria-label="Effective ratings">
+  <div class="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_21rem]">
+    <div class="grid min-w-0 gap-4">
+      <Panel as="section" padding="md" aria-label="Effective ratings">
         <HoopLegacyPanelHead
           kicker="Current build"
           title="Effective ratings"
           badgeTone="accent"
           badgeLabel={`${view.ratingGroups.length} areas`}
         />
-        <p class="hl-panel-note">{view.capsNote}</p>
+        <p class="hl-note" style="margin-top:0.4rem">{view.capsNote}</p>
         {#if topRating !== null}
-          <dl class="hl-rating-headlines" aria-label="Rating headlines">
+          <dl class="hl-facts mt-3 sm:grid-cols-3" aria-label="Rating headlines">
             <div>
               <dt>Top rating</dt>
               <dd>
-                {topRating.label} <strong>{topRating.value}</strong>
+                {topRating.label} <strong class="text-[var(--hl-gold)]">{topRating.value}</strong>
               </dd>
             </div>
             {#if roomiestRating !== null}
@@ -136,7 +139,7 @@
                 <dt>Most room to grow</dt>
                 <dd>
                   {roomiestRating.rating.label}
-                  <strong>+{roomiestRating.room} to cap</strong>
+                  <strong class="text-[var(--hl-gold)]">+{roomiestRating.room} to cap</strong>
                 </dd>
               </div>
             {/if}
@@ -149,46 +152,51 @@
           </dl>
         {/if}
         {#if view.ratingGroups.length === 0}
-          <p class="hl-ratings-empty">No committed ratings are saved for this athlete yet.</p>
+          <p class="hl-note">No committed ratings are saved for this athlete yet.</p>
         {:else}
-          <div class="hl-ratings-scroll">
+          <div class="mt-3 grid gap-5">
             {#each view.ratingGroups as group (group.id)}
-              <section class="hl-rating-group" aria-label={group.label}>
-                <h4>{group.label}</h4>
-                <HoopLegacyDataTable
-                  variant="player"
-                  caption={`${group.label} ratings and development caps`}
-                  headers={['Attribute', 'Rating', 'Cap', 'Room to grow']}
-                >
-                  {#each group.ratings as rating (rating.label)}
-                    <tr>
-                      <th scope="row">{rating.label}</th>
-                      <td>{rating.value}</td>
-                      <td>
-                        {rating.cap === null ? '—' : rating.cap}
-                        {#if rating.note !== null}
-                          <span class="hl-cap-note">{rating.note}</span>
-                        {/if}
-                      </td>
-                      <td class="hl-growth-cell">
-                        <span class="hl-growth-meter" aria-hidden="true">
-                          <span
-                            class="hl-growth-fill"
-                            data-at-cap={rating.cap !== null && rating.value >= rating.cap}
-                            style:width={meterWidth(rating)}
-                          ></span>
-                        </span>
-                        {#if rating.cap === null}
-                          <span class="hl-growth-text">No cap saved</span>
-                        {:else if rating.cap - rating.value > 0}
-                          <span class="hl-growth-text">+{rating.cap - rating.value} to cap</span>
-                        {:else}
-                          <span class="hl-growth-text">At cap</span>
-                        {/if}
-                      </td>
-                    </tr>
-                  {/each}
-                </HoopLegacyDataTable>
+              <section aria-label={group.label}>
+                <h4 class="hl-kick">{group.label}</h4>
+                <div class="hl-scroll mt-2">
+                  <HoopLegacyDataTable
+                    variant="player"
+                    caption={`${group.label} ratings and development caps`}
+                    headers={['Attribute', 'Rating', 'Cap', 'Room to grow']}
+                  >
+                    {#each group.ratings as rating (rating.label)}
+                      <tr>
+                        <th scope="row">{rating.label}</th>
+                        <td>{rating.value}</td>
+                        <td>
+                          {rating.cap === null ? '—' : rating.cap}
+                          {#if rating.note !== null}
+                            <span class="hl-muted"> {rating.note}</span>
+                          {/if}
+                        </td>
+                        <td>
+                          <span class="flex items-center gap-2">
+                            <span class="hl-meter min-w-16 flex-1" aria-hidden="true">
+                              <span
+                                style:width={meterWidth(rating)}
+                                style:background={rating.cap !== null && rating.value >= rating.cap
+                                  ? 'var(--hl-gold)'
+                                  : undefined}
+                              ></span>
+                            </span>
+                            {#if rating.cap === null}
+                              <span class="hl-muted text-xs">No cap saved</span>
+                            {:else if rating.cap - rating.value > 0}
+                              <span class="text-xs">+{rating.cap - rating.value} to cap</span>
+                            {:else}
+                              <span class="text-xs font-bold text-[var(--hl-gold)]">At cap</span>
+                            {/if}
+                          </span>
+                        </td>
+                      </tr>
+                    {/each}
+                  </HoopLegacyDataTable>
+                </div>
               </section>
             {/each}
           </div>
@@ -200,12 +208,12 @@
       {/if}
     </div>
 
-    <aside class="hl-player-rail">
+    <aside>
       <Panel as="section" padding="md" aria-label="Progression history">
         <HoopLegacyPanelHead kicker="Progression" title="By season" />
-        <p class="hl-panel-note">{view.historyNote}</p>
+        <p class="hl-note" style="margin-top:0.4rem">{view.historyNote}</p>
         {#if view.history.length > 0}
-          <div class="hl-history-scroll">
+          <div class="hl-scroll mt-2">
             <HoopLegacyDataTable
               variant="player"
               caption="Ratings by completed season"
@@ -227,7 +235,10 @@
   </div>
 
   {#if view.playstyle || view.capBreakers !== null}
-    <section class="hl-player-tools" aria-label="Play style and cap breaker tools">
+    <section
+      class="mt-4 grid items-start gap-4 lg:grid-cols-2"
+      aria-label="Play style and cap breaker tools"
+    >
       {#if view.playstyle}
         <HoopLegacyPlaystylePanel
           view={view.playstyle}
@@ -251,280 +262,3 @@
     </section>
   {/if}
 </div>
-
-<style>
-  .hl-player {
-    display: grid;
-    gap: 1rem;
-    margin-top: 1rem;
-  }
-
-  :global(.hl-player-hero) {
-    display: grid;
-    grid-template-columns: minmax(10rem, 15rem) minmax(0, 1fr);
-    overflow: hidden;
-    border-color: #2b4560;
-    background:
-      linear-gradient(120deg, color-mix(in srgb, var(--hl-blue) 12%, transparent), transparent 60%),
-      var(--hl-panel);
-  }
-
-  .hl-player-portrait {
-    position: relative;
-    min-height: 15rem;
-    overflow: hidden;
-    border-right: 1px solid var(--hl-line);
-    background: linear-gradient(180deg, var(--hl-surface-3), var(--hl-panel));
-  }
-
-  :global(.hl-player-face) {
-    width: 100%;
-    height: 15rem;
-  }
-
-  .hl-player-copy {
-    display: grid;
-    align-content: start;
-    gap: 0.3rem;
-    min-width: 0;
-    padding: 1.1rem 1.25rem;
-  }
-
-  .hl-player-copy h2 {
-    margin: 0;
-    font-family: var(--font-display);
-    font-size: clamp(1.8rem, 4vw, 2.6rem);
-    font-weight: 900;
-    line-height: 0.95;
-    overflow-wrap: anywhere;
-    text-transform: uppercase;
-  }
-
-  .hl-player-meta {
-    margin: 0;
-    color: var(--hl-muted);
-    font-size: 0.8rem;
-    line-height: 1.45;
-  }
-
-  .hl-player-facts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem 1.4rem;
-    margin-top: 0.5rem;
-    padding-top: 0.65rem;
-    border-top: 1px solid var(--hl-line);
-  }
-
-  .hl-player-facts > div {
-    display: grid;
-    gap: 0.1rem;
-  }
-
-  .hl-player-facts span {
-    color: var(--hl-muted);
-    font-size: 0.6rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
-  .hl-player-facts strong {
-    font-size: 0.8rem;
-  }
-
-  .hl-player-note {
-    max-width: 42rem;
-    margin: 0.35rem 0 0;
-    color: var(--hl-muted);
-    font-size: 0.74rem;
-    line-height: 1.5;
-  }
-
-  .hl-player-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1.55fr) minmax(16rem, 0.8fr);
-    align-items: start;
-    gap: 1rem;
-  }
-
-  .hl-player-main,
-  .hl-player-rail {
-    display: grid;
-    gap: 1rem;
-    min-width: 0;
-  }
-
-  .hl-panel-note {
-    margin: 0.5rem 0 0;
-    color: var(--hl-muted);
-    font-size: 0.7rem;
-    line-height: 1.45;
-  }
-
-  .hl-ratings-scroll,
-  .hl-history-scroll {
-    margin-top: 0.8rem;
-    overflow-x: auto;
-  }
-
-  .hl-rating-group h4 {
-    margin: 0.7rem 0 0.25rem;
-    color: var(--hl-gold);
-    font-family: var(--font-display);
-    font-size: 0.9rem;
-    font-weight: 800;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-  }
-
-  .hl-rating-group:first-child h4 {
-    margin-top: 0;
-  }
-
-  .hl-cap-note {
-    margin-left: 0.3rem;
-    color: var(--hl-gold);
-    font-family: var(--font-sans);
-    font-size: 0.58rem;
-    font-weight: 700;
-  }
-
-  .hl-history-scroll :global(tbody th span) {
-    display: block;
-    color: var(--hl-muted);
-    font-size: 0.6rem;
-  }
-
-  .hl-rating-headlines {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.55rem 1.4rem;
-    margin: 0.8rem 0 0;
-    padding: 0.65rem 0.75rem;
-    border: 1px solid var(--hl-line);
-    border-radius: 0.65rem;
-    background: color-mix(in srgb, var(--hl-navy) 42%, transparent);
-  }
-
-  .hl-rating-headlines > div {
-    display: grid;
-    gap: 0.1rem;
-    min-width: 0;
-  }
-
-  .hl-rating-headlines dt {
-    color: var(--hl-muted);
-    font-family: var(--font-mono);
-    font-size: 0.55rem;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
-  }
-
-  .hl-rating-headlines dd {
-    margin: 0;
-    color: var(--hl-paper);
-    font-family: var(--font-sans);
-    font-size: 0.76rem;
-    line-height: 1.4;
-    overflow-wrap: anywhere;
-  }
-
-  .hl-rating-headlines dd strong {
-    color: var(--hl-gold);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .hl-growth-cell {
-    min-width: 8.5rem;
-    text-align: left;
-  }
-
-  .hl-growth-meter {
-    display: block;
-    height: 0.32rem;
-    margin-bottom: 0.22rem;
-    overflow: hidden;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--hl-navy) 72%, var(--hl-line));
-  }
-
-  .hl-growth-fill {
-    display: block;
-    height: 100%;
-    border-radius: inherit;
-    background: linear-gradient(90deg, var(--hl-blue), var(--hl-focus));
-    transition: width 200ms ease;
-  }
-
-  .hl-growth-fill[data-at-cap='true'] {
-    background: linear-gradient(90deg, var(--hl-blue), var(--hl-gold));
-  }
-
-  .hl-growth-text {
-    color: var(--hl-muted);
-    font-family: var(--font-sans);
-    font-size: 0.62rem;
-    font-weight: 600;
-    white-space: normal;
-  }
-
-  .hl-player-tools {
-    display: grid;
-    gap: 1rem;
-    min-width: 0;
-  }
-
-  .hl-ratings-empty {
-    margin: 0.85rem 0 0;
-    padding: 0.75rem;
-    border: 1px dashed var(--hl-line-strong);
-    border-radius: 0.6rem;
-    color: var(--hl-muted);
-    font-size: 0.74rem;
-    line-height: 1.45;
-  }
-
-  @media (max-width: 1000px) {
-    .hl-player-grid {
-      grid-template-columns: 1fr;
-    }
-  }
-
-  @media (max-width: 560px) {
-    :global(.hl-player-hero) {
-      grid-template-columns: 7rem minmax(0, 1fr);
-    }
-
-    .hl-player-portrait {
-      min-height: 9rem;
-    }
-
-    :global(.hl-player-face) {
-      height: 9rem;
-    }
-
-    .hl-player-copy {
-      padding: 0.8rem 0.9rem;
-    }
-
-    .hl-player-copy h2 {
-      font-size: clamp(1.45rem, 7vw, 1.9rem);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .hl-player * {
-      transition: none;
-    }
-  }
-
-  @media (max-width: 400px) {
-    .hl-growth-cell {
-      min-width: 7rem;
-    }
-
-    .hl-rating-headlines {
-      gap: 0.45rem 0.9rem;
-    }
-  }
-</style>

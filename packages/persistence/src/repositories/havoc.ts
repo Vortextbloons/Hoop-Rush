@@ -25,6 +25,8 @@ import {
   type CommandId,
   type HavocAcceptGameCommand,
   type HavocAcceptNormalGameCommand,
+  type HavocApplyGameBatchInput,
+  type HavocApplyOutcomeInput,
   type HavocCommand,
   type HavocCommandResult,
   type HavocComparison,
@@ -48,6 +50,7 @@ import {
   storedHavocHistoryRowSchema,
   storedHavocRetainedTapeSchema,
   type StoredHavocActiveRun,
+  type StoredHavocCommandRow,
   type StoredHavocCompletedRun,
   type StoredHavocHistoryRow,
 } from '../schemas/havoc-record.ts';
@@ -68,7 +71,6 @@ import {
   parseOptionalRecord,
   parseRecord,
 } from './support.ts';
-import type { HavocApplyGameBatchInput, HavocApplyOutcomeInput } from '@hoop-rush/data-contracts';
 
 export type {
   HavocApplyGameBatchInput,
@@ -318,6 +320,27 @@ function storedGameOf(runId: Id, game: ParsedGameArtifact, updatedAtIso: string)
   );
 }
 
+function storedCommandRowOf(
+  command: HavocCommand | null,
+  result: HavocCommandResult,
+  outcomeDigest: string,
+  updatedAtIso: string,
+): StoredHavocCommandRow {
+  return parseInput(
+    storedHavocCommandRowSchema,
+    {
+      saveSchemaVersion: HAVOC_SAVE_SCHEMA_VERSION,
+      commandId: result.commandId,
+      runId: result.runId,
+      command,
+      result,
+      outcomeDigest,
+      updatedAtIso,
+    },
+    `command ${result.commandId}`,
+  );
+}
+
 function parseTapeArtifact(artifact: {
   tape: HavocGameTape;
   tapeDigest: string;
@@ -513,9 +536,7 @@ export class DexieHavocRepository {
   }
 
   async loadCommandResult(commandId: string): Promise<HavocCommandResult | null> {
-    const stored = await getParsedRecord(this.db.havocCommands, asCommandId(commandId), (row) =>
-      parseStored(storedHavocCommandRowSchema, row, `command ${commandId}`),
-    );
+    const stored = await this.readCommandRow(commandId);
     return stored?.result ?? null;
   }
 
@@ -602,22 +623,8 @@ export class DexieHavocRepository {
 
     return this.db.transaction('rw', HAVOC_SCOPED_TABLES(this.db), async () => {
       const now = new Date().toISOString();
-      const existing = await readStoredCommand({
-        table: this.db.havocCommands,
-        commandId: result.commandId,
-        parse: (row) =>
-          parseStored(storedHavocCommandRowSchema, row, `command ${result.commandId}`),
-      });
-      const active = await getParsedRecord(this.db.havocActiveRuns, HAVOC_ACTIVE_RECORD_ID, (row) =>
-        parseStored<StoredHavocActiveRun>(storedHavocActiveRunSchema, row, 'active run'),
-      );
-      const completed = await getParsedRecord(this.db.havocCompletedRuns, result.runId, (row) =>
-        parseStored<StoredHavocCompletedRun>(
-          storedHavocCompletedRunSchema,
-          row,
-          `completed run ${result.runId}`,
-        ),
-      );
+      const existing = await this.readCommandRow(result.commandId);
+      const { active, completed } = await this.readRunRecords(result.runId);
       const createShaped =
         command !== null ? command.command === 'create-havoc-draft' : result.revisionBefore === 0;
       const targetActive = !createShaped && active !== null && active.runId === result.runId;
@@ -769,19 +776,7 @@ export class DexieHavocRepository {
         }
       }
 
-      const commandRow = parseInput(
-        storedHavocCommandRowSchema,
-        {
-          saveSchemaVersion: HAVOC_SAVE_SCHEMA_VERSION,
-          commandId: result.commandId,
-          runId: result.runId,
-          command,
-          result,
-          outcomeDigest,
-          updatedAtIso: now,
-        },
-        `command ${result.commandId}`,
-      );
+      const commandRow = storedCommandRowOf(command, result, outcomeDigest, now);
       await this.db.havocCommands.put(commandRow);
       return result;
     });
@@ -798,12 +793,7 @@ export class DexieHavocRepository {
       let existingCount = 0;
       let replayResult: HavocCommandResult | null = null;
       for (const commit of commits) {
-        const existing = await readStoredCommand({
-          table: this.db.havocCommands,
-          commandId: commit.result.commandId,
-          parse: (row) =>
-            parseStored(storedHavocCommandRowSchema, row, `command ${commit.result.commandId}`),
-        });
+        const existing = await this.readCommandRow(commit.result.commandId);
         if (existing === null) continue;
         const replay = classifyAdvance({
           stored: existing,
@@ -837,16 +827,7 @@ export class DexieHavocRepository {
         return replayResult;
       }
 
-      const active = await getParsedRecord(this.db.havocActiveRuns, HAVOC_ACTIVE_RECORD_ID, (row) =>
-        parseStored<StoredHavocActiveRun>(storedHavocActiveRunSchema, row, 'active run'),
-      );
-      const completed = await getParsedRecord(this.db.havocCompletedRuns, runId, (row) =>
-        parseStored<StoredHavocCompletedRun>(
-          storedHavocCompletedRunSchema,
-          row,
-          `completed run ${runId}`,
-        ),
-      );
+      const { active, completed } = await this.readRunRecords(runId);
       const targetActive = active !== null && active.runId === runId;
       const targetCompleted = targetActive ? null : completed;
       if (!targetActive && targetCompleted === null) {
@@ -946,19 +927,7 @@ export class DexieHavocRepository {
 
       await this.db.havocCommands.bulkPut(
         commits.map((commit) =>
-          parseInput(
-            storedHavocCommandRowSchema,
-            {
-              saveSchemaVersion: HAVOC_SAVE_SCHEMA_VERSION,
-              commandId: commit.result.commandId,
-              runId,
-              command: commit.command,
-              result: commit.result,
-              outcomeDigest: commit.outcomeDigest,
-              updatedAtIso: now,
-            },
-            `command ${commit.result.commandId}`,
-          ),
+          storedCommandRowOf(commit.command, commit.result, commit.outcomeDigest, now),
         ),
       );
       return last.result;
@@ -1031,16 +1000,12 @@ export class DexieHavocRepository {
   }
 
   async readComparison(runId: string): Promise<HavocComparison | null> {
-    const parsed = await getParsedRecord(this.db.havocCompletedRuns, asRunId(runId), (row) =>
-      parseStored(storedHavocCompletedRunSchema, row, `completed run ${runId}`),
-    );
+    const parsed = await this.readCompletedRecord(runId);
     return parsed?.comparison ?? parsed?.report?.comparison ?? null;
   }
 
   async readReport(runId: string): Promise<HavocReport | null> {
-    const stored = await getParsedRecord(this.db.havocCompletedRuns, asRunId(runId), (row) =>
-      parseStored(storedHavocCompletedRunSchema, row, `completed run ${runId}`),
-    );
+    const stored = await this.readCompletedRecord(runId);
     return stored?.report ?? null;
   }
 
@@ -1059,12 +1024,34 @@ export class DexieHavocRepository {
   async readCompletedRun(
     runId: string,
   ): Promise<{ state: HavocRunState; report: HavocReport | null } | null> {
-    const parsed = await getParsedRecord(this.db.havocCompletedRuns, asRunId(runId), (row) =>
-      parseStored(storedHavocCompletedRunSchema, row, `completed run ${runId}`),
-    );
+    const parsed = await this.readCompletedRecord(runId);
     return parsed === null
       ? null
       : { state: await this.hydrateState(parsed.state), report: parsed.report };
+  }
+
+  private readCommandRow(commandId: string): Promise<StoredHavocCommandRow | null> {
+    return readStoredCommand({
+      table: this.db.havocCommands,
+      commandId: asCommandId(commandId),
+      parse: (row) => parseStored(storedHavocCommandRowSchema, row, `command ${commandId}`),
+    });
+  }
+
+  private readCompletedRecord(runId: string): Promise<StoredHavocCompletedRun | null> {
+    return getParsedRecord(this.db.havocCompletedRuns, asRunId(runId), (row) =>
+      parseStored(storedHavocCompletedRunSchema, row, `completed run ${runId}`),
+    );
+  }
+
+  private async readRunRecords(runId: string): Promise<{
+    active: StoredHavocActiveRun | null;
+    completed: StoredHavocCompletedRun | null;
+  }> {
+    const active = await getParsedRecord(this.db.havocActiveRuns, HAVOC_ACTIVE_RECORD_ID, (row) =>
+      parseStored(storedHavocActiveRunSchema, row, 'active run'),
+    );
+    return { active, completed: await this.readCompletedRecord(runId) };
   }
 
   private async saveAcceptedState(input: {

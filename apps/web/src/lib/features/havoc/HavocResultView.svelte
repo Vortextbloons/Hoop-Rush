@@ -34,32 +34,30 @@
   );
 </script>
 
+{#snippet promptPanel(title: string, description: string | null, href: string, label: string)}
+  <Panel padding="md">
+    <SectionHeading {title} {description} level={1} size="lg" align="start" />
+    <ActionRow class="mt-6">
+      {#snippet primary()}
+        <ActionLink {href}>{label}</ActionLink>
+      {/snippet}
+    </ActionRow>
+  </Panel>
+{/snippet}
+
 <PageShell as="section" width="xl" padding="lg" data-havoc-result>
   {#if resultState.loading}<p class="text-sm text-muted-foreground" aria-live="polite">
       Opening your season report…
     </p>
-  {:else if run === null || run.phase === 'draft'}<Panel padding="md">
-      <SectionHeading title="Your story starts here." level={1} size="lg" align="start" />
-      <ActionRow class="mt-6">
-        {#snippet primary()}
-          <ActionLink href={resolve('havoc/')}>Draft your squad</ActionLink>
-        {/snippet}
-      </ActionRow>
-    </Panel>
-  {:else if !resultState.havocSeasonComplete}<Panel padding="md">
-      <SectionHeading
-        title="Season in progress."
-        description="Your report arrives after both 82-game seasons: with powers, then the same schedule without them."
-        level={1}
-        size="lg"
-        align="start"
-      />
-      <ActionRow class="mt-6">
-        {#snippet primary()}
-          <ActionLink href={resolve('havoc/run/')}>Resume season</ActionLink>
-        {/snippet}
-      </ActionRow>
-    </Panel>
+  {:else if run === null || run.phase === 'draft'}
+    {@render promptPanel('Your story starts here.', null, resolve('havoc/'), 'Draft your squad')}
+  {:else if !resultState.havocSeasonComplete}
+    {@render promptPanel(
+      'Season in progress.',
+      'Your report arrives after both 82-game seasons: with powers, then the same schedule without them.',
+      resolve('havoc/run/'),
+      'Resume season',
+    )}
   {:else if !resultState.comparisonComplete && run.comparisonStatus !== 'unsupported'}
     <Panel padding="md" data-havoc-comparison-pending>
       <SectionHeading

@@ -1151,11 +1151,3 @@ function validateOutput(teams: readonly HoopLegacyRosterTeam[]): void {
     }
   }
 }
-
-/** The contract a generated rookie or minimum free agent receives. */
-export function hoopLegacyMinimumContract(years = 1): HoopLegacyContract {
-  return {
-    yearsRemaining: years,
-    annualSalary: HOOP_LEGACY_OFFSEASON_MINIMUM_SALARY,
-  };
-}

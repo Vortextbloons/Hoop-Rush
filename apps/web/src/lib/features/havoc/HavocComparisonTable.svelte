@@ -14,60 +14,7 @@
 </script>
 
 <div data-havoc-comparison-table>
-  <ul class="flex flex-col gap-2 sm:hidden" data-havoc-comparison-table-mobile>
-    {#each comparison.games as game (game.gameNumber)}
-      <li
-        class="rounded-lg bg-surface-2 p-3 {selectedGame === game.gameNumber
-          ? 'border border-primary/50'
-          : 'border border-transparent'}"
-        data-havoc-matched-game-mobile={game.gameNumber}
-        aria-current={selectedGame === game.gameNumber ? 'true' : undefined}
-      >
-        <p class="flex items-baseline justify-between gap-2">
-          <span class="font-mono text-xs font-bold"
-            >Game {game.gameNumber} · {game.humanHome ? 'Home' : 'Away'}</span
-          >
-          <span class="truncate text-xs text-muted-foreground">{game.opponentId}</span>
-        </p>
-        <p class="mt-1.5 grid grid-cols-2 gap-2 text-xs">
-          <span class="rounded bg-surface-3/60 px-2 py-1.5 text-center font-mono">
-            H {game.havoc.humanScore}–{game.havoc.opponentScore}
-            {game.havoc.outcome === 'win' ? 'W' : 'L'}
-          </span>
-          <span class="rounded bg-surface-3/60 px-2 py-1.5 text-center font-mono">
-            N {game.normal.humanScore}–{game.normal.opponentScore}
-            {game.normal.outcome === 'win' ? 'W' : 'L'}
-          </span>
-        </p>
-        <p
-          class="mt-1.5 flex items-center justify-between gap-2 font-mono text-[11px] text-muted-foreground"
-        >
-          <span>Δ for {game.deltas.pointsFor} · Δ margin {game.deltas.margin}</span>
-          <span>
-            {#if game.flips.havocWinNormalLoss}
-              H flip
-            {:else if game.flips.normalWinHavocLoss}
-              N flip
-            {:else}
-              —
-            {/if}
-          </span>
-        </p>
-        <Button
-          type="button"
-          size="sm"
-          tone="secondary"
-          class="mt-2 min-h-11 w-full"
-          aria-pressed={selectedGame === game.gameNumber}
-          aria-label="View game {game.gameNumber} details"
-          onclick={() => onSelect(game.gameNumber)}
-        >
-          View
-        </Button>
-      </li>
-    {/each}
-  </ul>
-  <div class="havoc-scroll-x hidden overflow-x-auto sm:block">
+  <div class="havoc-scroll-x overflow-x-auto">
     <table class="w-full min-w-[46rem] text-xs">
       <caption class="sr-only"> Matched Havoc and Normal results for all 82 games </caption>
       <thead>

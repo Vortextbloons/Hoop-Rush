@@ -5,6 +5,7 @@ import {
   type FullCourtOffensiveHierarchy,
   type FullCourtRotationPlanInput,
   type FullCourtTactics,
+  type HoopLegacyApproachChoice,
   type HoopLegacyCareerRole,
   type SimulationPlayer,
 } from '@hoop-rush/data-contracts';
@@ -15,12 +16,7 @@ import { playableSlotGroups } from '../../domain/positions.ts';
  * Narrow pregame approach choices. Each one changes how the shared Full Court
  * rotation and preparation already works; none of them edits a player rating.
  */
-export const HOOP_LEGACY_APPROACHES = [
-  'scoring-load',
-  'creation-load',
-  'defensive-assignment',
-] as const;
-export type HoopLegacyApproach = (typeof HOOP_LEGACY_APPROACHES)[number];
+export type HoopLegacyApproach = HoopLegacyApproachChoice;
 
 export interface HoopLegacyControlledAthlete {
   readonly playerId: SimulationPlayer['playerId'];

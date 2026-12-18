@@ -179,6 +179,7 @@ export abstract class SeriesRoomSession<
   }
   protected savedActiveKey: string | null = null;
   protected verification: TMode['verification'][] = [];
+  protected completed: TMode['completed'] | null = null;
   protected get busy(): boolean {
     return this.actions.busy;
   }
@@ -234,10 +235,8 @@ export abstract class SeriesRoomSession<
   protected abstract hasAssets(): boolean;
   protected abstract resetModeState(): void;
   protected abstract setVerification(verification: TMode['storedVerification']): void;
-  protected abstract setCompleted(completed: TMode['completed']): void;
   protected abstract mergeOutputs(rows: readonly TMode['resultRow'][]): void;
   protected abstract currentGameNumber(): number | null;
-  protected abstract currentOutput(): TMode['output'] | null;
   protected abstract dueDeadline(): { cursor: string } | null;
   protected abstract deadlineFallback(cursor: string): TMode['payload'] | null;
 
@@ -271,8 +270,70 @@ export abstract class SeriesRoomSession<
    */
   protected abstract simulateGame(gameNumber: number): Promise<TMode['output']>;
 
+  protected setCompleted(completed: TMode['completed']): void {
+    this.completed = completed;
+    this.completedPersisted = true;
+  }
+
+  protected currentOutput(): TMode['output'] | null {
+    const gameNumber = this.currentGameNumber();
+    if (gameNumber === null) return null;
+    return this.outputs[gameNumber] ?? null;
+  }
+
   /** Persist a freshly simulated output before it may be published. */
   protected abstract persistOutput(output: TMode['output']): Promise<void>;
+
+  protected async createRoomWith<TCode>(
+    create: () => Promise<{
+      snapshot: { roomId: Id };
+      code: TCode;
+      membership: TMode['membership'];
+    }>,
+  ): Promise<{ roomId: Id; code: TCode } | null> {
+    return this.runBusy(async () => {
+      await this.loadAssets();
+      const created = await create();
+      this.deps.saveMembership(created.membership);
+      return { roomId: created.snapshot.roomId, code: created.code };
+    });
+  }
+
+  protected async joinRoomWith<
+    TCode,
+    TJoined extends { membership: TMode['membership']; snapshot: { roomId: Id } },
+  >(
+    join: () => Promise<TJoined>,
+    codeOf: (joined: TJoined) => TCode,
+  ): Promise<{ roomId: Id; code: TCode } | null> {
+    return this.runBusy(async () => {
+      await this.loadAssets();
+      const joined = await join();
+      this.deps.saveMembership(joined.membership);
+      return { roomId: joined.snapshot.roomId, code: codeOf(joined) };
+    });
+  }
+
+  protected async versionLocksWith<T>(build: () => T): Promise<T> {
+    await this.loadAssets();
+    return build();
+  }
+
+  protected async saveActiveOnce(state: unknown, save: () => Promise<void>): Promise<boolean> {
+    const key = canonicalJson(state);
+    if (key === this.savedActiveKey) return true;
+    const attachment = this.attachment;
+    await save();
+    if (!attachment?.current()) return false;
+    this.savedActiveKey = key;
+    return true;
+  }
+
+  protected async persistCompleted(recap: TMode['completed']): Promise<void> {
+    const attachment = this.attachment;
+    await this.deps.repository.complete(recap);
+    if (attachment?.current()) this.completedPersisted = true;
+  }
 
   /**
    * Run, persist, and publish the current game exactly once.
@@ -809,6 +870,7 @@ export abstract class SeriesRoomSession<
     this.snapshot = null;
     this.participantId = null;
     this.verification = [];
+    this.completed = null;
     this.savedActiveKey = null;
     this.completedPersisted = false;
     this.progress = 0;

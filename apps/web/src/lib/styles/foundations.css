@@ -1602,6 +1602,10 @@
     gap: 1rem;
   }
 
+  .ui-result-screen-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .ui-result-hero {
     --ui-result-hero-accent: var(--color-primary);
     --ui-result-hero-score-color: var(--color-foreground);

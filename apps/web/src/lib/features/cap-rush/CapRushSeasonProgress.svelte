@@ -16,7 +16,10 @@
   import PlayerFace from '#lib/components/PlayerFace.svelte';
   import GameScoreboard from '#lib/components/GameScoreboard.svelte';
   import PlayerStatsSection from '#lib/components/basketball/PlayerStatsSection.svelte';
-  import PlayerStatsTable from '#lib/components/PlayerStatsTable.svelte';
+  import LeagueBoxScore from '#lib/components/basketball/LeagueBoxScore.svelte';
+  import LeagueLatestGame from '#lib/components/basketball/LeagueLatestGame.svelte';
+  import LeagueSeasonHeader from '#lib/components/basketball/LeagueSeasonHeader.svelte';
+  import { seasonStatColumns } from '#lib/components/season-stat-columns.js';
   import type { PlayerStatColumn, PlayerStatsTotals } from '#lib/components/player-stats-table.js';
   import ScheduleGrid from '#lib/components/screens/ScheduleGrid.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
@@ -31,7 +34,12 @@
     usagePossessions,
   } from '#lib/format.js';
   import type { CapRushArt } from './cap-rush-art.ts';
-  import { initialsOf, variantLabel } from './cap-rush-presentation.ts';
+  import {
+    capRushLineTotal,
+    capRushTeamUsage,
+    initialsOf,
+    variantLabel,
+  } from './cap-rush-presentation.ts';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
@@ -89,107 +97,47 @@
           .slice()
           .sort((left, right) => POSITIONS.indexOf(left.slot) - POSITIONS.indexOf(right.slot)),
   );
-  const teamUsagePossessions = $derived(
-    usagePossessions(
-      totalOf(slotLines, 'fieldGoalsAttempted'),
-      totalOf(slotLines, 'freeThrowsAttempted'),
-      totalOf(slotLines, 'turnovers'),
-    ),
-  );
-  const seasonColumns: readonly PlayerStatColumn<CapRushPlayerSeasonLine>[] = [
-    { key: 'points', label: 'Pts', value: (line) => formatAverage(line.points, line.gamesPlayed) },
-    {
-      key: 'rebounds',
-      label: 'Reb',
-      value: (line) => formatAverage(line.rebounds, line.gamesPlayed),
-    },
-    {
-      key: 'assists',
-      label: 'Ast',
-      value: (line) => formatAverage(line.assists, line.gamesPlayed),
-    },
-    { key: 'steals', label: 'Stl', value: (line) => formatAverage(line.steals, line.gamesPlayed) },
-    { key: 'blocks', label: 'Blk', value: (line) => formatAverage(line.blocks, line.gamesPlayed) },
-    {
-      key: 'turnovers',
-      label: 'TO',
-      value: (line) => formatAverage(line.turnovers, line.gamesPlayed),
-    },
-    {
-      key: 'fieldGoalPct',
-      label: 'FG%',
-      value: (line) => formatShootingPercentage(line.fieldGoalsMade, line.fieldGoalsAttempted),
-    },
-    {
-      key: 'freeThrowPct',
-      label: 'FT%',
-      value: (line) => formatShootingPercentage(line.freeThrowsMade, line.freeThrowsAttempted),
-    },
-    {
-      key: 'threePct',
-      label: '3P%',
-      value: (line) => formatShootingPercentage(line.threesMade, line.threesAttempted),
-    },
-    {
-      key: 'trueShooting',
-      label: 'TS%',
-      value: (line) =>
-        trueShootingPct(line.points, line.fieldGoalsAttempted, line.freeThrowsAttempted),
-    },
-    {
-      key: 'usage',
-      label: 'USG%',
-      value: (line) =>
-        usagePct(
-          usagePossessions(line.fieldGoalsAttempted, line.freeThrowsAttempted, line.turnovers),
-          teamUsagePossessions,
-        ),
-    },
-  ];
-  const seasonTotals = $derived.by((): PlayerStatsTotals<CapRushPlayerSeasonLine> => ({
-    label: 'Season totals',
-    value: (column) => {
-      switch (column.key) {
-        case 'points':
-          return totalOf(slotLines, 'points');
-        case 'rebounds':
-          return totalOf(slotLines, 'rebounds');
-        case 'assists':
-          return totalOf(slotLines, 'assists');
-        case 'steals':
-          return totalOf(slotLines, 'steals');
-        case 'blocks':
-          return totalOf(slotLines, 'blocks');
-        case 'turnovers':
-          return totalOf(slotLines, 'turnovers');
-        case 'fieldGoalPct':
-          return formatShootingPercentage(
-            totalOf(slotLines, 'fieldGoalsMade'),
-            totalOf(slotLines, 'fieldGoalsAttempted'),
-          );
-        case 'freeThrowPct':
-          return formatShootingPercentage(
-            totalOf(slotLines, 'freeThrowsMade'),
-            totalOf(slotLines, 'freeThrowsAttempted'),
-          );
-        case 'threePct':
-          return formatShootingPercentage(
-            totalOf(slotLines, 'threesMade'),
-            totalOf(slotLines, 'threesAttempted'),
-          );
-        case 'trueShooting':
-          return trueShootingPct(
-            totalOf(slotLines, 'points'),
-            totalOf(slotLines, 'fieldGoalsAttempted'),
-            totalOf(slotLines, 'freeThrowsAttempted'),
-          );
-        case 'usage':
-          return usagePct(teamUsagePossessions, teamUsagePossessions);
-        default:
-          return '—';
-      }
-    },
-  }));
+  const teamUsagePossessions = $derived(capRushTeamUsage(slotLines));
+  const seasonColumns = seasonStatColumns<CapRushPlayerSeasonLine>({
+    points: (line) => formatAverage(line.points, line.gamesPlayed),
+    rebounds: (line) => formatAverage(line.rebounds, line.gamesPlayed),
+    assists: (line) => formatAverage(line.assists, line.gamesPlayed),
+    steals: (line) => formatAverage(line.steals, line.gamesPlayed),
+    blocks: (line) => formatAverage(line.blocks, line.gamesPlayed),
+    turnovers: (line) => formatAverage(line.turnovers, line.gamesPlayed),
+    fgPct: (line) => formatShootingPercentage(line.fieldGoalsMade, line.fieldGoalsAttempted),
+    threePct: (line) => formatShootingPercentage(line.threesMade, line.threesAttempted),
+    ftPct: (line) => formatShootingPercentage(line.freeThrowsMade, line.freeThrowsAttempted),
+    tsPct: (line) =>
+      trueShootingPct(line.points, line.fieldGoalsAttempted, line.freeThrowsAttempted),
+    usagePct: (line) =>
+      usagePct(
+        usagePossessions(line.fieldGoalsAttempted, line.freeThrowsAttempted, line.turnovers),
+        teamUsagePossessions,
+      ),
+  });
+  const seasonTotals = $derived.by((): PlayerStatsTotals<CapRushPlayerSeasonLine> => {
+    const total = (field: Parameters<typeof capRushLineTotal>[1]) =>
+      capRushLineTotal(slotLines, field);
+    const byKey: Record<string, string | number> = {
+      points: total('points'),
+      rebounds: total('rebounds'),
+      assists: total('assists'),
+      steals: total('steals'),
+      blocks: total('blocks'),
+      turnovers: total('turnovers'),
+      fgPct: formatShootingPercentage(total('fieldGoalsMade'), total('fieldGoalsAttempted')),
+      threePct: formatShootingPercentage(total('threesMade'), total('threesAttempted')),
+      ftPct: formatShootingPercentage(total('freeThrowsMade'), total('freeThrowsAttempted')),
+      tsPct: trueShootingPct(
+        total('points'),
+        total('fieldGoalsAttempted'),
+        total('freeThrowsAttempted'),
+      ),
+      usagePct: usagePct(teamUsagePossessions, teamUsagePossessions),
+    };
+    return { label: 'Season totals', value: (column) => byKey[column.key] ?? '—' };
+  });
   const selectedGame = $derived(
     selectedGameNumber === null ? null : (gamesByNumber.get(selectedGameNumber) ?? null),
   );
@@ -291,29 +239,6 @@
     ];
   }
 
-  function teamIdentityOf(team: HavocTeamResult) {
-    return art === null ? null : art.teamFor(team.teamId);
-  }
-
-  function totalOf(
-    lines: readonly CapRushPlayerSeasonLine[],
-    field:
-      | 'points'
-      | 'rebounds'
-      | 'assists'
-      | 'steals'
-      | 'blocks'
-      | 'turnovers'
-      | 'fieldGoalsMade'
-      | 'fieldGoalsAttempted'
-      | 'freeThrowsMade'
-      | 'freeThrowsAttempted'
-      | 'threesMade'
-      | 'threesAttempted',
-  ): number {
-    return lines.reduce((total, line) => total + line[field], 0);
-  }
-
   function selectGame(key: string): void {
     const gameNumber = Number(key);
     if (!gamesByNumber.has(gameNumber)) return;
@@ -322,22 +247,13 @@
 </script>
 
 <div class="flex flex-col gap-3">
-  <Panel as="section" padding="md" aria-label="Season progress">
-    <div class="flex flex-wrap items-end justify-between gap-4">
-      <div class="min-w-0">
-        <p class="ui-label">
-          {variantLabel(draft.variant)} ·
-          {season.completedAt === null ? 'Season in progress' : 'Season complete'}
-        </p>
-        <h2
-          class="font-display mt-2 text-5xl leading-none font-extrabold tracking-tight tabular-nums sm:text-6xl"
-        >
-          {recordLabel(season.aggregate.wins, season.aggregate.losses)}
-        </h2>
-        <p class="ui-micro mt-2 text-muted-foreground">
-          {played} of {CAP_RUSH_GAME_COUNT} games played
-        </p>
-      </div>
+  <LeagueSeasonHeader
+    eyebrow={`${variantLabel(draft.variant)} · ${season.completedAt === null ? 'Season in progress' : 'Season complete'}`}
+    recordText={recordLabel(season.aggregate.wins, season.aggregate.losses)}
+    playedLabel={`${played} of ${CAP_RUSH_GAME_COUNT} games played`}
+    ariaLabel="Season progress"
+  >
+    {#snippet tiles()}
       <StatGrid
         columns={userPlayoffSeed !== null ? 4 : 3}
         mobile={userPlayoffSeed !== null ? 2 : 3}
@@ -359,12 +275,13 @@
           </StatTile>
         {/if}
       </StatGrid>
-    </div>
+    {/snippet}
 
     {#if latest !== null}
-      <Panel padding="sm" class="mt-5 border-line-strong">
-        <p class="ui-micro font-bold">Latest ? Game {latest.gameNumber}</p>
-        <GameScoreboard
+      <div class="mt-5">
+        <LeagueLatestGame
+          heading={`Latest result · Game ${latest.gameNumber}`}
+          ariaLabel={`Latest result · Game ${latest.gameNumber}`}
           teams={[
             { key: 'you', label: 'Your five', score: latest.humanPoints, winner: latest.won },
             {
@@ -374,33 +291,19 @@
               winner: !latest.won,
             },
           ]}
-          label={`Game ${latest.gameNumber} score`}
-          class="mt-2"
-        >
-          {#snippet team(entry)}
-            <div class="ui-scoreboard-team" data-align="center" data-winner={entry.winner === true}>
-              {#if entry.key === 'opponent' && latestIdentity !== null && art !== null}
-                <TeamLogo
-                  manifest={art.manifest}
-                  franchiseId={latestIdentity.franchiseId}
-                  teamExternalId={latestIdentity.teamExternalId}
-                  className="mx-auto mb-1 h-9 w-9"
-                  eager
-                />
-              {/if}
-              <span class="ui-scoreboard-label">{entry.label}</span>
-              {#key entry.score}<strong class="ui-scoreboard-score">{entry.score}</strong>{/key}
-            </div>
-          {/snippet}
-        </GameScoreboard>
-      </Panel>
+          scoreboardLabel={`Game ${latest.gameNumber} score`}
+          hasResult={true}
+          manifest={art?.manifest ?? null}
+          identityForKey={(key) => (key === 'opponent' ? latestIdentity : null)}
+        />
+      </div>
     {/if}
     {#if season.completedAt !== null}
       <p class="mt-2 text-xs font-semibold text-positive">
         Season complete · {new Date(season.completedAt).toLocaleDateString()}
       </p>
     {/if}
-  </Panel>
+  </LeagueSeasonHeader>
 
   <Panel as="section" padding="md" aria-label="Schedule results">
     <SectionHeading title="Schedule · 82 games" level={3} size="sm">
@@ -463,55 +366,41 @@
           The full box score for this game is not available on this device.
         </p>
       {:else}
-        <div class="mt-3 grid gap-3 lg:grid-cols-2">
-          {#each [humanTeam, opponentTeam] as team (team.teamId)}
-            {@const identity = teamIdentityOf(team)}
-            {@const teamUsage = team.participants.reduce(
-              (total, line) =>
-                total +
-                usagePossessions(
-                  line.fieldGoals.attempted,
-                  line.freeThrows.attempted,
-                  line.turnovers,
+        <div class="mt-3">
+          <LeagueBoxScore
+            label={`Game ${selectedSummary.gameNumber} box score`}
+            teams={[humanTeam, opponentTeam].map((team) => ({
+              teamId: team.teamId,
+              displayName: team.displayName,
+              points: team.points,
+              participants: team.participants,
+            }))}
+            showHeader={false}
+            columns={(team) =>
+              boxColumns(
+                (team.participants ?? []).reduce(
+                  (total, line) =>
+                    total +
+                    usagePossessions(
+                      line.fieldGoals.attempted,
+                      line.freeThrows.attempted,
+                      line.turnovers,
+                    ),
+                  0,
                 ),
-              0,
-            )}
-            <div class="min-w-0 rounded-xl bg-surface-1 p-3">
-              <div class="flex items-center gap-2">
-                {#if identity !== null && art !== null}
-                  <TeamLogo
-                    manifest={art.manifest}
-                    franchiseId={identity.franchiseId}
-                    teamExternalId={identity.teamExternalId}
-                    className="h-5 w-5"
-                  />
-                {/if}
-                <p class="min-w-0 truncate text-sm font-bold">{team.displayName}</p>
-                <span class="ml-auto font-mono text-sm font-extrabold tabular-nums"
-                  >{team.points}</span
-                >
-              </div>
-              <div class="mt-2 overflow-x-auto">
-                <PlayerStatsTable
-                  columns={boxColumns(teamUsage)}
-                  rows={team.participants}
-                  rowKey={(line) => line.instanceId}
-                  caption={`Box score for ${team.displayName}`}
-                  tableClass="text-[11px]"
-                  statCellClass="font-mono"
-                >
-                  {#snippet identity(line)}
-                    <span class="min-w-0">
-                      <span class="block max-w-40 truncate font-semibold">{line.displayName}</span>
-                      <span class="font-mono text-[9px] font-normal text-muted-foreground">
-                        {line.slot} · {participantKindLabel(line.kind)}
-                      </span>
-                    </span>
-                  {/snippet}
-                </PlayerStatsTable>
-              </div>
-            </div>
-          {/each}
+              )}
+            rowKey={(line) => line.instanceId}
+            tableClass="text-[11px]"
+          >
+            {#snippet identity(line: HavocParticipantLine)}
+              <span class="min-w-0">
+                <span class="block max-w-40 truncate font-semibold">{line.displayName}</span>
+                <span class="font-mono text-[9px] font-normal text-muted-foreground">
+                  {line.slot} · {participantKindLabel(line.kind)}
+                </span>
+              </span>
+            {/snippet}
+          </LeagueBoxScore>
         </div>
       {/if}
     </Panel>

@@ -1,7 +1,7 @@
 <script lang="ts">
-  import PlayoffSeriesWins from '#lib/components/screens/PlayoffSeriesWins.svelte';
-  import PlayoffGameRow from '#lib/components/screens/PlayoffGameRow.svelte';
-  import ChampionshipBanner from '#lib/components/screens/ChampionshipBanner.svelte';
+  import LeagueBracket from '#lib/components/basketball/LeagueBracket.svelte';
+  import LeaguePostseason from '#lib/components/basketball/LeaguePostseason.svelte';
+  import type { LeagueSeriesView } from '#lib/components/basketball/league-postseason.js';
   import {
     NBA_REGULAR_SEASON_GAMES_PER_TEAM,
     NBA_PLAYOFF_SERIES_WINS,
@@ -10,9 +10,7 @@
     type FullCourtSeasonCheckpoint,
   } from '@hoop-rush/data-contracts';
   import { franchiseIdentityOf } from '#lib/branding.js';
-  import PlayoffBracket from '#lib/components/basketball/PlayoffBracket.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
-  import Badge from '#lib/components/ui/Badge.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
   import StatTile from '#lib/components/ui/StatTile.svelte';
@@ -23,18 +21,13 @@
   import type { FullCourtSimTick } from './full-court-controller.svelte.js';
   import {
     fullCourtHomeControls,
-    fullCourtPlayoffAdaptationRead,
     fullCourtSeriesGames,
     fullCourtUserSeries,
     type FullCourtAdvanceOptions,
     type FullCourtPlayoffView,
     type FullCourtSimulationNotice,
   } from './full-court-season-presenter.js';
-  import {
-    fullCourtUserNextPlayoffMatchup,
-    type FullCourtSeasonLock,
-    type FullCourtStandings,
-  } from '@hoop-rush/engine';
+  import type { FullCourtSeasonLock, FullCourtStandings } from '@hoop-rush/engine';
   import { recordLabel } from '#lib/format.js';
 
   let {
@@ -97,19 +90,6 @@
   const userSeriesWins = $derived(
     userSeries === null ? 0 : capRushSeriesWins(userSeries, userTeamId),
   );
-  const opponentWins = $derived(
-    userSeries === null
-      ? 0
-      : capRushSeriesWins(
-          userSeries,
-          userSeries.highTeamId === userTeamId ? userSeries.lowTeamId : userSeries.highTeamId,
-        ),
-  );
-  const userSeriesActive = $derived(
-    userSeries !== null &&
-      userSeriesWins < NBA_PLAYOFF_SERIES_WINS &&
-      opponentWins < NBA_PLAYOFF_SERIES_WINS,
-  );
   const opponentId = $derived(
     userSeries === null
       ? null
@@ -117,9 +97,16 @@
         ? userSeries.lowTeamId
         : userSeries.highTeamId,
   );
+  const opponentWins = $derived(
+    opponentId === null ? 0 : capRushSeriesWins(userSeries!, opponentId),
+  );
+  const userSeriesActive = $derived(
+    userSeries !== null &&
+      userSeriesWins < NBA_PLAYOFF_SERIES_WINS &&
+      opponentWins < NBA_PLAYOFF_SERIES_WINS,
+  );
   const championId = $derived(playoff?.championTeamId ?? null);
   const isChampion = $derived(championId !== null && championId === userTeamId);
-  const latestSeriesGame = $derived(userSeriesGames.at(-1) ?? null);
   const nextSeriesGame = $derived(
     userSeries === null || !userSeriesActive ? null : userSeries.games.length + 1,
   );
@@ -147,20 +134,6 @@
           ...playoff.series.filter((entry) => entry.games.length > 0).map((entry) => entry.round),
         ),
   );
-  const userPlayoffPreview = $derived(
-    playoff === null || !userSeriesActive
-      ? null
-      : fullCourtUserNextPlayoffMatchup({
-          userTeamId,
-          runSeed: lock.season.runSeed,
-          series: playoff.series,
-        }),
-  );
-  const userPlayoffAdjustment = $derived(
-    userPlayoffPreview?.adaptation == null
-      ? null
-      : fullCourtPlayoffAdaptationRead(userPlayoffPreview.adaptation),
-  );
 
   function teamName(teamId: string): string {
     return teamsById.get(teamId)?.displayName ?? teamId;
@@ -171,17 +144,11 @@
   }
 
   function identityOf(teamId: string) {
-    const identity =
-      manifestState.manifest === null ? null : franchiseIdentityOf(manifestState.manifest, teamId);
-    if (identity === null) return null;
-    return {
-      franchiseId: identity.franchiseId,
-      teamExternalId: identity.teamExternalId,
-      abbreviation: identity.abbreviation,
-    };
+    return manifestState.manifest === null
+      ? null
+      : franchiseIdentityOf(manifestState.manifest, teamId);
   }
 
-  /** Headline copy per postseason state, in the broadcast register Cap Rush uses. */
   const headline = $derived.by(() => {
     if (playoff === null) {
       return regularComplete
@@ -200,49 +167,66 @@
     if (round === 1) return 'The first round is live';
     return `${capRushConferenceRoundName(round)} is live`;
   });
+
+  const leagueSeries = $derived.by((): LeagueSeriesView | null => {
+    if (userSeries === null || championId !== null) return null;
+    return {
+      roundLabel: capRushConferenceRoundName(userSeries.round),
+      statusLabel: userSeriesActive ? `Game ${String(nextSeriesGame ?? 1)}` : 'Series complete',
+      active: userSeriesActive,
+      highTeamId: userSeries.highTeamId,
+      lowTeamId: userSeries.lowTeamId,
+      highWins: capRushSeriesWins(userSeries, userSeries.highTeamId),
+      lowWins: capRushSeriesWins(userSeries, userSeries.lowTeamId),
+      games: userSeriesGames.map((game) => ({
+        gameId: game.gameId,
+        ordinal: game.gameOrdinal,
+        userHome: game.userHome,
+        won: game.won,
+        userPoints: game.userPoints,
+        opponentPoints: game.opponentPoints,
+        flagLabel: game.forfeit ? 'Forfeit' : null,
+      })),
+    };
+  });
+
+  const seedLabel = $derived.by(() => {
+    const roundSuffix =
+      playoff !== null && championId === null ? ` · Round ${String(playoffRounds)}` : '';
+    if (userRow !== null) {
+      return `${userRow.conference} seed ${userRow.seed} · ${recordLabel(userRow.wins, userRow.losses)}${roundSuffix}`;
+    }
+    return `${NBA_REGULAR_SEASON_GAMES_PER_TEAM} games complete`;
+  });
 </script>
 
-<section class="postseason flex flex-col gap-3" aria-label="Full Court postseason">
-  <header class="postseason-hero">
-    <div class="min-w-0">
-      <p class="ui-label">Full Court · Postseason</p>
-      <h1 class="postseason-title">{headline}</h1>
-    </div>
-    <div class="flex flex-wrap items-center gap-2">
-      {#if userRow !== null}
-        <span class="seed-pill">
-          {userRow.conference} seed {userRow.seed} · {recordLabel(userRow.wins, userRow.losses)}
-        </span>
-      {:else}
-        <span class="seed-pill" data-tone="muted"
-          >{NBA_REGULAR_SEASON_GAMES_PER_TEAM} games complete</span
-        >
-      {/if}
-      {#if playoff !== null}
-        <Badge tone={championId === null ? 'accent' : 'positive'}>
-          {championId === null ? `Round ${String(playoffRounds)}` : 'Bracket final'}
-        </Badge>
-      {/if}
-    </div>
-  </header>
+{#snippet simTickerPanel()}
+  <FullCourtSimTicker
+    ticks={simTicker}
+    {userTeamId}
+    teams={teamsById}
+    manifest={manifestState.manifest}
+  />
+{/snippet}
 
-  {#if isChampion}
-    <ChampionshipBanner team={userTeamName} label="Full Court champions" />
-  {:else if championId !== null}
+{#snippet otherChampion()}
+  {#if championId !== null}
+    {@const identity = identityOf(championId)}
     <Panel padding="md" class="border-accent/40" role="status">
       <p class="ui-label text-accent">Champion</p>
       <div class="mt-2 flex items-center gap-3">
-        {#if identityOf(championId) !== null && manifestState.manifest !== null}
-          {@const identity = identityOf(championId)}
+        {#if identity !== null && manifestState.manifest !== null}
           <TeamLogo
             manifest={manifestState.manifest}
-            franchiseId={identity?.franchiseId ?? championId}
-            teamExternalId={identity?.teamExternalId ?? ''}
+            franchiseId={identity.franchiseId}
+            teamExternalId={identity.teamExternalId}
             alt=""
             className="h-9 w-9"
           />
         {/if}
-        <h2 class="postseason-champion-name">{teamName(championId)}</h2>
+        <h2 class="font-display text-xl font-extrabold tracking-tight uppercase">
+          {teamName(championId)}
+        </h2>
       </div>
       <StatGrid class="mt-3" columns={3} mobile={3}>
         <StatTile
@@ -266,118 +250,10 @@
       </StatGrid>
     </Panel>
   {/if}
+{/snippet}
 
-  {#snippet simTickerPanel()}
-    <FullCourtSimTicker
-      ticks={simTicker}
-      {userTeamId}
-      teams={teamsById}
-      manifest={manifestState.manifest}
-    />
-  {/snippet}
-
-  <Panel padding="none" class="p-4" aria-label="Postseason action">
-    <FullCourtSimulationControls
-      phase="playoff"
-      {controls}
-      {busy}
-      {simulating}
-      {simProgress}
-      {stopRequested}
-      {pendingForfeit}
-      {notice}
-      {onAdvance}
-      {onStartPlayoffs}
-      {onStopAfterGame}
-      {onDismissNotice}
-      ticker={simTickerPanel}
-    />
-  </Panel>
-
-  {#if userSeries !== null && championId === null}
-    <section class="series-panel" aria-label="Your playoff series">
-      <div class="flex flex-wrap items-end justify-between gap-2">
-        <div class="min-w-0">
-          <p class="ui-label text-accent">
-            {capRushConferenceRoundName(userSeries.round)} ·
-            {userSeriesActive ? `Game ${String(nextSeriesGame ?? 1)}` : 'Series complete'}
-          </p>
-          <h2 class="series-title">
-            {userSeriesActive ? 'Your series is live' : 'Your series is decided'}
-          </h2>
-        </div>
-        <p class="font-mono text-[10px] text-muted-foreground uppercase">
-          Best of seven · First to {NBA_PLAYOFF_SERIES_WINS}
-        </p>
-      </div>
-
-      <div class="mt-4 grid gap-2 sm:grid-cols-[1fr_auto_1fr] sm:items-center">
-        {#each [userSeries.highTeamId, userSeries.lowTeamId] as teamId, index (teamId)}
-          {@const identity = identityOf(teamId)}
-          {@const wins = capRushSeriesWins(userSeries, teamId)}
-          {@const won = wins >= NBA_PLAYOFF_SERIES_WINS}
-          {@const isUser = teamId === userTeamId}
-          <div
-            class="series-side {isUser ? 'series-side-user' : ''} {index === 1
-              ? 'sm:order-3 sm:text-right'
-              : ''}"
-          >
-            {#if identity !== null && manifestState.manifest !== null}
-              <TeamLogo
-                manifest={manifestState.manifest}
-                franchiseId={identity.franchiseId}
-                teamExternalId={identity.teamExternalId}
-                alt=""
-                className="h-8 w-8 {index === 1 ? 'sm:order-2' : ''}"
-              />
-            {/if}
-            <div class="min-w-0 flex-1">
-              <p class="font-mono text-[9px] text-muted-foreground uppercase">
-                Seed {seedOf(teamId)}
-              </p>
-              <p class="truncate text-sm font-bold" title={teamName(teamId)}>
-                {teamName(teamId)}
-              </p>
-              {#if won}
-                <p class="font-mono text-[9px] font-bold text-positive uppercase">Series won</p>
-              {/if}
-            </div>
-            <div class="shrink-0 text-center">
-              <PlayoffSeriesWins {wins} {won} />
-            </div>
-          </div>
-          {#if index === 0}
-            <span
-              class="hidden text-center font-mono text-[10px] text-muted-foreground uppercase sm:order-2 sm:block"
-              >vs</span
-            >
-          {/if}
-        {/each}
-      </div>
-
-      {#if userSeriesGames.length > 0}
-        <ol class="mt-4 flex flex-col gap-1.5" aria-label="Games in your playoff series">
-          {#each [...userSeriesGames].reverse() as game, index (game.gameId)}
-            <PlayoffGameRow
-              ordinal={game.gameOrdinal}
-              home={game.userHome}
-              won={game.won}
-              latest={index === 0}
-            >
-              {#snippet score()}
-                <span class="font-display ml-auto text-lg font-extrabold tabular-nums"
-                  >{game.userPoints}–{game.opponentPoints}</span
-                >
-              {/snippet}
-              {#if game.forfeit}
-                <span class="font-mono text-[8px] text-muted-foreground uppercase">Forfeit</span>
-              {/if}
-            </PlayoffGameRow>
-          {/each}
-        </ol>
-      {/if}
-    </section>
-  {:else if playoff !== null && championId === null}
+{#snippet seriesFallback()}
+  {#if playoff !== null && championId === null}
     <Panel padding="md" class="border-dashed" aria-label="Postseason status">
       <p class="font-display text-lg font-extrabold uppercase">
         {playoff.userOutcome.status === 'not-qualified'
@@ -386,115 +262,54 @@
       </p>
     </Panel>
   {/if}
+{/snippet}
 
+{#snippet postseasonActions()}
+  <FullCourtSimulationControls
+    phase="playoff"
+    {controls}
+    {busy}
+    {simulating}
+    {simProgress}
+    {stopRequested}
+    {pendingForfeit}
+    {notice}
+    {onAdvance}
+    {onStartPlayoffs}
+    {onStopAfterGame}
+    {onDismissNotice}
+    ticker={simTickerPanel}
+  />
+{/snippet}
+
+<LeaguePostseason
+  eyebrow="Full Court · Postseason"
+  {headline}
+  message=""
+  ariaLabel="Full Court postseason"
+  {seedLabel}
+  seedMuted={userRow === null}
+  championUser={isChampion ? { teamName: userTeamName, label: 'Full Court champions' } : null}
+  {otherChampion}
+  series={leagueSeries}
+  {seriesFallback}
+  manifest={manifestState.manifest}
+  {userTeamId}
+  teamNameOf={teamName}
+  teamSeedOf={seedOf}
+  teamIdentityOf={identityOf}
+  winsNeeded={NBA_PLAYOFF_SERIES_WINS}
+  actions={postseasonActions}
+>
   {#if playoff !== null}
-    <PlayoffBracket
+    <LeagueBracket
       series={playoff.series}
+      entries={[...standings.west, ...standings.east]}
       manifest={manifestState.manifest}
       {userTeamId}
-      teamNameOf={teamName}
-      teamSeedOf={seedOf}
-      teamIdentityOf={identityOf}
       ariaLabel="Full Court playoff bracket"
       eyebrow="Bracket"
       title="Four rounds to the title"
     />
   {/if}
-</section>
-
-<style>
-  .postseason {
-    --fs-gold: var(--color-accent);
-    --fs-panel: color-mix(in srgb, var(--color-accent) 6%, var(--color-surface-1));
-  }
-
-  .postseason-hero {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 0.75rem;
-    padding: 1rem 1.1rem;
-    border: 1px solid color-mix(in srgb, var(--color-accent) 26%, var(--color-line-soft));
-    border-radius: 1rem;
-    background:
-      radial-gradient(
-        100% 140% at 0% 0%,
-        color-mix(in srgb, var(--color-accent) 13%, transparent),
-        transparent 62%
-      ),
-      linear-gradient(180deg, var(--color-surface-2), var(--color-surface-1) 78%);
-  }
-
-  .postseason-title {
-    margin: 0.3rem 0 0;
-    font-family: var(--font-display);
-    font-size: clamp(1.65rem, 3.4vw, 2.35rem);
-    font-weight: 800;
-    letter-spacing: -0.01em;
-    line-height: 1.02;
-    text-transform: uppercase;
-  }
-
-  .postseason-champion-name {
-    margin: 0.15rem 0 0;
-    font-family: var(--font-display);
-    font-size: clamp(1.4rem, 3vw, 2rem);
-    font-weight: 800;
-    letter-spacing: -0.01em;
-    line-height: 1.05;
-    text-transform: uppercase;
-  }
-
-  .seed-pill {
-    padding: 0.3rem 0.7rem;
-    border: 1px solid color-mix(in srgb, var(--color-accent) 42%, transparent);
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--color-accent) 10%, transparent);
-    color: var(--color-accent);
-    font-family: var(--font-mono);
-    font-size: 0.625rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
-  .seed-pill[data-tone='muted'] {
-    border-color: var(--color-line-soft);
-    background: var(--color-surface-2);
-    color: var(--color-muted-foreground);
-  }
-
-  .series-panel {
-    padding: 1rem 1.1rem;
-    border: 1px solid color-mix(in srgb, var(--color-line-strong) 80%, transparent);
-    border-radius: 1rem;
-    background: linear-gradient(180deg, var(--fs-panel), transparent 70%), var(--color-card);
-  }
-
-  .series-title {
-    margin: 0.2rem 0 0;
-    font-family: var(--font-display);
-    font-size: 1.35rem;
-    font-weight: 800;
-    letter-spacing: -0.01em;
-    line-height: 1.1;
-    text-transform: uppercase;
-  }
-
-  .series-side {
-    display: flex;
-    min-width: 0;
-    align-items: center;
-    gap: 0.7rem;
-    padding: 0.7rem 0.8rem;
-    border: 1px solid var(--color-line-soft);
-    border-radius: 0.85rem;
-    background: var(--color-surface-1);
-  }
-
-  .series-side-user {
-    border-color: color-mix(in srgb, var(--color-primary) 55%, transparent);
-    background: color-mix(in srgb, var(--color-primary) 9%, var(--color-surface-1));
-  }
-</style>
+</LeaguePostseason>

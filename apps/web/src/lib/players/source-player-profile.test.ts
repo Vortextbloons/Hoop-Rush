@@ -113,6 +113,8 @@ describe('source player profile adapter', () => {
 
     expect(samples).toHaveLength(1);
     expect(samples[0]?.positions).toEqual(['PG', 'SG']);
+    expect(samples[0]?.playerId).toBe('p-adapter');
+    expect(samples[0]?.heightInches).toBe(76);
     expect(samples[0]?.ratings.passing).toBe(78);
     expect(samples[0]?.tendencies.usageRate).toBe(24);
   });

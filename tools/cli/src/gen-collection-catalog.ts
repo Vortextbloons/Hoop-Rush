@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import {
   POSITION_NORMALIZATION_VERSION,
   RATINGS_VERSION,
+  SEASON_DRAFT_CATALOG_VERSION,
   collectionCardIdSchema,
   collectionCatalogSchema,
   collectionIndexSchema,
@@ -282,7 +283,7 @@ function main(): void {
     ratingsVersion: RATINGS_VERSION,
     positionNormalizationVersion: POSITION_NORMALIZATION_VERSION,
     playerVersionIdVersion: 'player-version-id-v1',
-    sourceCatalogVersion: 'season-draft-catalog-v4',
+    sourceCatalogVersion: SEASON_DRAFT_CATALOG_VERSION,
     sourceCatalogHash: seasonDraftCatalogIdentityHash({
       contentHash: draftRef.contentHash,
       identityHash: draftRef.identityHash,

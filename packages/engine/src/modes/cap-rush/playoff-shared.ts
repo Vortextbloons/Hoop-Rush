@@ -17,12 +17,9 @@ import {
 } from '@hoop-rush/data-contracts';
 import { gameScore } from '../../challenge/league-value.ts';
 import { nextPlayoffGamePlan, type PlayoffSeriesLike } from '../../league/playoffs.ts';
+import { compareCodeUnits } from '../../league/tiebreak.ts';
 import { capRushPlayerBoxScore, capRushParticipantOf } from './box-score.ts';
 import { capRushBoxOf } from './league-simulation.ts';
-
-function compareCodeUnits(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0;
-}
 
 export function capRushFinalsMvpOf(input: {
   readonly games: readonly CapRushPlayoffGameSummary[];

@@ -245,9 +245,7 @@ export const hoopLegacyWorkerRequestSchema = z
     fixtureRequestSchema.extend({ type: z.literal('hoop-legacy-simulate-fixture') }),
     fixtureRequestSchema.extend({ type: z.literal('hoop-legacy-simulate-watched-fixture') }),
     seasonBatchRequestSchema,
-    playoffFixtureRequestShape.extend({
-      type: z.literal('hoop-legacy-simulate-playoff-fixture'),
-    }),
+    playoffFixtureRequestShape.extend({ type: z.literal('hoop-legacy-simulate-playoff-fixture') }),
     playoffFixtureRequestShape.extend({
       type: z.literal('hoop-legacy-simulate-watched-playoff-fixture'),
     }),
@@ -331,10 +329,7 @@ export const hoopLegacyFixturePlaybackSchema: z.ZodType<HoopLegacyFixturePlaybac
 export const hoopLegacyWorkerMessageSchema = z
   .discriminatedUnion('type', [
     requestBase
-      .extend({
-        type: z.literal('hoop-legacy-fixture-result'),
-        facts: hoopLegacyGameFactsSchema,
-      })
+      .extend({ type: z.literal('hoop-legacy-fixture-result'), facts: hoopLegacyGameFactsSchema })
       .strict(),
     requestBase
       .extend({
@@ -390,28 +385,7 @@ export const hoopLegacyWorkerMessageSchema = z
     }
   });
 export type HoopLegacyWorkerMessage = z.infer<typeof hoopLegacyWorkerMessageSchema>;
-export type HoopLegacyWorkerFixtureResultMessage = Extract<
-  HoopLegacyWorkerMessage,
-  { type: 'hoop-legacy-fixture-result' }
->;
-export type HoopLegacyWorkerWatchedFixtureResultMessage = Extract<
-  HoopLegacyWorkerMessage,
-  { type: 'hoop-legacy-watched-fixture-result' }
->;
-export type HoopLegacyWorkerSeasonBatchResultMessage = Extract<
-  HoopLegacyWorkerMessage,
-  { type: 'hoop-legacy-season-batch-result' }
->;
-export type HoopLegacyWorkerPlayoffFixtureResultMessage = Extract<
-  HoopLegacyWorkerMessage,
-  { type: 'hoop-legacy-playoff-fixture-result' }
->;
-export type HoopLegacyWorkerWatchedPlayoffFixtureResultMessage = Extract<
-  HoopLegacyWorkerMessage,
-  { type: 'hoop-legacy-watched-playoff-fixture-result' }
->;
 export type HoopLegacyWorkerErrorMessage = Extract<
   HoopLegacyWorkerMessage,
   { type: 'hoop-legacy-error' }
 >;
-export type HoopLegacyPlayoffPlan = z.infer<typeof playoffPlanSchema>;

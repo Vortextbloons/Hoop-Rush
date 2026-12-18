@@ -28,18 +28,18 @@
     "freeThrowAnchorRating": 75,
     "assistAnchorRating": 60,
     "zoneMix": {
-      "rim": 0.2557,
+      "rim": 0.2599,
       "shortMid": 0.2017,
-      "longMid": 0.1395,
-      "cornerThree": 0.1603,
-      "aboveBreakThree": 0.2427
+      "longMid": 0.1353,
+      "cornerThree": 0.1611,
+      "aboveBreakThree": 0.242
     },
     "source": "packaged stints 2020-21..2026-27 + Lakers 2020s pool rating anchors; zone-mix three-point share normalized to the league 3P rate",
     "parameterProvenance": {
       "pace": {
         "kind": "derived",
         "confidence": "medium",
-        "methodVersion": "derive-v22",
+        "methodVersion": "derive-v23",
         "sourceVersion": "source-v1",
         "sourceFields": [
           "fga",
@@ -51,7 +51,7 @@
       "league3PARate": {
         "kind": "derived",
         "confidence": "medium",
-        "methodVersion": "derive-v22",
+        "methodVersion": "derive-v23",
         "sourceVersion": "source-v1",
         "sourceFields": [
           "tpa",
@@ -61,7 +61,7 @@
       "leagueTsPct": {
         "kind": "derived",
         "confidence": "medium",
-        "methodVersion": "derive-v22",
+        "methodVersion": "derive-v23",
         "sourceVersion": "source-v1",
         "sourceFields": [
           "points",
@@ -74,7 +74,7 @@
       "leagueFtaPerFga": {
         "kind": "derived",
         "confidence": "medium",
-        "methodVersion": "derive-v22",
+        "methodVersion": "derive-v23",
         "sourceVersion": "source-v1",
         "sourceFields": [
           "fta",
@@ -84,7 +84,7 @@
       "leagueFtPct": {
         "kind": "derived",
         "confidence": "medium",
-        "methodVersion": "derive-v22",
+        "methodVersion": "derive-v23",
         "sourceVersion": "source-v1",
         "sourceFields": [
           "ftm",
@@ -94,7 +94,7 @@
       "turnoverPerPossession": {
         "kind": "derived",
         "confidence": "medium",
-        "methodVersion": "derive-v22",
+        "methodVersion": "derive-v23",
         "sourceVersion": "source-v1",
         "sourceFields": [
           "tov",
@@ -104,7 +104,7 @@
       "stealShareOfTurnovers": {
         "kind": "derived",
         "confidence": "medium",
-        "methodVersion": "derive-v22",
+        "methodVersion": "derive-v23",
         "sourceVersion": "source-v1",
         "sourceFields": [
           "stl",
@@ -114,7 +114,7 @@
       "offensiveReboundRate": {
         "kind": "derived",
         "confidence": "medium",
-        "methodVersion": "derive-v22",
+        "methodVersion": "derive-v23",
         "sourceVersion": "source-v1",
         "sourceFields": [
           "oreb",
@@ -124,7 +124,7 @@
       "assistRate": {
         "kind": "derived",
         "confidence": "medium",
-        "methodVersion": "derive-v22",
+        "methodVersion": "derive-v23",
         "sourceVersion": "source-v1",
         "sourceFields": [
           "ast",
@@ -134,7 +134,7 @@
       "foulsPerPossession": {
         "kind": "derived",
         "confidence": "medium",
-        "methodVersion": "derive-v22",
+        "methodVersion": "derive-v23",
         "sourceVersion": "source-v1",
         "sourceFields": [
           "pf",
@@ -144,7 +144,7 @@
       "shootingFoulShare": {
         "kind": "estimated",
         "confidence": "low",
-        "methodVersion": "derive-v22",
+        "methodVersion": "derive-v23",
         "sourceVersion": "source-v1",
         "sourceFields": [
           "prior"
@@ -155,7 +155,7 @@
       "freeThrowAnchorRating": {
         "kind": "derived",
         "confidence": "medium",
-        "methodVersion": "derive-v22",
+        "methodVersion": "derive-v23",
         "sourceVersion": "source-v1",
         "sourceFields": [
           "lakers-pool",
@@ -165,7 +165,7 @@
       "assistAnchorRating": {
         "kind": "derived",
         "confidence": "medium",
-        "methodVersion": "derive-v22",
+        "methodVersion": "derive-v23",
         "sourceVersion": "source-v1",
         "sourceFields": [
           "lakers-pool",
@@ -175,7 +175,7 @@
       "zoneMix": {
         "kind": "derived",
         "confidence": "medium",
-        "methodVersion": "derive-v22",
+        "methodVersion": "derive-v23",
         "sourceVersion": "source-v1",
         "sourceFields": [
           "pool-tendencies",
@@ -273,7 +273,7 @@
     },
     "zoneMix": {
       "rim": {
-        "value": 0.2557,
+        "value": 0.2599,
         "tolerance": 0.02,
         "minimumSample": 200
       },
@@ -283,17 +283,17 @@
         "minimumSample": 200
       },
       "longMid": {
-        "value": 0.1395,
+        "value": 0.1353,
         "tolerance": 0.02,
         "minimumSample": 200
       },
       "cornerThree": {
-        "value": 0.1603,
+        "value": 0.1611,
         "tolerance": 0.015,
         "minimumSample": 200
       },
       "aboveBreakThree": {
-        "value": 0.2427,
+        "value": 0.242,
         "tolerance": 0.02,
         "minimumSample": 200
       }

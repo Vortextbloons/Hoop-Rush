@@ -14,8 +14,7 @@
   import { franchiseIdentityOf } from '#lib/branding.js';
   import { ArrowUpRight } from '@lucide/svelte';
   import PlayerStatsSection from '#lib/components/basketball/PlayerStatsSection.svelte';
-  import TeamLogo from '#lib/components/TeamLogo.svelte';
-  import Badge from '#lib/components/ui/Badge.svelte';
+  import LeagueTeamHeader from '#lib/components/basketball/LeagueTeamHeader.svelte';
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
   import StatTile from '#lib/components/ui/StatTile.svelte';
   import { perGameText } from '#lib/format.js';
@@ -100,42 +99,17 @@
 </script>
 
 <div class="space-y-4">
-  <div class="flex flex-wrap items-center justify-between gap-3">
-    <div class="flex min-w-0 items-center gap-3">
-      {#if manifest !== null && identity !== null}
-        <TeamLogo
-          {manifest}
-          franchiseId={identity.franchiseId}
-          teamExternalId={identity.teamExternalId}
-          alt=""
-          className="h-10 w-10 shrink-0"
-        />
-      {/if}
-      <div class="min-w-0">
-        <div class="flex flex-wrap items-center gap-2">
-          <h3 class="font-display truncate text-xl font-extrabold tracking-tight uppercase">
-            {team.displayName}
-          </h3>
-          {#if isUserTeam}
-            <Badge tone="primary">Your team</Badge>
-          {/if}
-        </div>
-        {#if standing !== null}
-          <p class="mt-0.5 text-xs text-muted-foreground">
-            {CAP_RUSH_CONFERENCE_NAMES[standing.conference]} · Seed #{standing.seed}
-            {#if standing.qualified}
-              · Playoff spot
-            {/if}
-          </p>
-        {/if}
-      </div>
-    </div>
-    {#if standing !== null}
-      <Badge tone={standing.qualified ? 'primary' : 'neutral'}>
-        {standing.wins}–{standing.losses}
-      </Badge>
-    {/if}
-  </div>
+  <LeagueTeamHeader
+    displayName={team.displayName}
+    metaLabel={standing === null
+      ? null
+      : `${CAP_RUSH_CONFERENCE_NAMES[standing.conference]} · Seed #${standing.seed}${standing.qualified ? ' · Playoff spot' : ''}`}
+    {manifest}
+    {identity}
+    {isUserTeam}
+    recordLabel={standing === null ? null : `${standing.wins}–${standing.losses}`}
+    recordTone={standing?.qualified === true ? 'primary' : 'neutral'}
+  />
 
   {#if standing !== null}
     <StatGrid>

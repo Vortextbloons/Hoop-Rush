@@ -383,9 +383,11 @@ async function commitUniverseWithCommand<Receipt>(
     readonly universeRow: StoredHoopLegacyUniverse;
     readonly commandRow: StoredHoopLegacyCommandRow;
     readonly receipt: Receipt;
+    readonly writeAfterUniverse?: () => Promise<void> | void;
   },
 ): Promise<{ readonly status: 'committed'; readonly receipt: Receipt }> {
   await universes.put(input.universeRow);
+  if (input.writeAfterUniverse !== undefined) await input.writeAfterUniverse();
   await commands.put(input.commandRow);
   return { status: 'committed', receipt: input.receipt };
 }
@@ -415,6 +417,7 @@ function storedCommandRow<Row>(
 interface HoopLegacySimpleCommitPrepared<Receipt> {
   readonly receipt: Receipt;
   readonly write?: () => Promise<void> | void;
+  readonly writeAfterUniverse?: () => Promise<void> | void;
 }
 
 const hoopLegacyCommandRowSchemas: Record<
@@ -469,7 +472,6 @@ async function commitHoopLegacyCommand<
   readonly receipt: StoredReceiptForKind<Kind>;
 }> {
   const { hoopLegacyUniverses, hoopLegacyCommands } = db;
-  const universeRow = storedUniverseRecord(input.command.universeId, input.universe);
   const tables = input.tables ?? [hoopLegacyUniverses, hoopLegacyCommands];
   return db.transaction('rw', tables, async () => {
     const replayed = await replayCommand({
@@ -494,6 +496,7 @@ async function commitHoopLegacyCommand<
       input.stale.check(current, input.command);
     }
     const prepared = await input.prepare(current);
+    const universeRow = storedUniverseRecord(input.command.universeId, input.universe);
     const commandRow = storedCommandRow(hoopLegacyCommandRowSchemas[input.kind], {
       commandId: input.command.commandId,
       universeId: input.command.universeId,
@@ -507,16 +510,21 @@ async function commitHoopLegacyCommand<
       universeRow,
       commandRow,
       receipt: prepared.receipt,
+      ...(prepared.writeAfterUniverse === undefined
+        ? {}
+        : { writeAfterUniverse: prepared.writeAfterUniverse }),
     });
   });
 }
 
-function commandReceiptBase<
-  Command extends {
+function commandReceiptBase(
+  command: {
     readonly commandId: StoredHoopLegacyCommandRow['commandId'];
     readonly universeId: Id;
   },
->(command: Command, revisionBefore: number, revisionAfter = revisionBefore + 1) {
+  revisionBefore: number,
+  revisionAfter = revisionBefore + 1,
+) {
   return {
     commandId: command.commandId,
     universeId: command.universeId,
@@ -2640,6 +2648,8 @@ export class DexieHoopLegacyUniverseRepository {
           receipt,
           write: async () => {
             await hoopLegacySeasonEditions.put(editionRow);
+          },
+          writeAfterUniverse: async () => {
             await hoopLegacySeasons.put(seasonRow);
           },
         };

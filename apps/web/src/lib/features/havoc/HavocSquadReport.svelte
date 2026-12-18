@@ -8,6 +8,11 @@
   import type { HavocLineupSlotView } from '@hoop-rush/application/havoc';
   import {
     havocMvpFormulaLabel,
+    havocTeamUsageOf,
+    havocTrueShootingDelta,
+    havocTrueShootingRateOf,
+    havocUsageDelta,
+    havocUsageOf,
     mutationNameOf,
     mutationDescriptionOf,
     mutationDownsideOf,
@@ -63,47 +68,29 @@
       ? '—'
       : ((line[key].made / line[key].attempted) * 100).toFixed(1);
   }
-  function usageOf(line: HavocStatLine): number {
-    return line.fieldGoals.attempted + 0.44 * line.freeThrows.attempted + line.turnovers;
-  }
   const havocTeamUsage = $derived(
-    comparison.slots.reduce((sum, slot) => sum + usageOf(slot.havoc.combined), 0),
+    havocTeamUsageOf(comparison.slots.map((slot) => slot.havoc.combined)),
   );
   const normalTeamUsage = $derived(
-    comparison.slots.reduce((sum, slot) => sum + usageOf(slot.normal.combined), 0),
+    havocTeamUsageOf(comparison.slots.map((slot) => slot.normal.combined)),
   );
   function usageShare(line: HavocStatLine, teamTotal: number): string {
     if (teamTotal <= 0) return '—';
-    return ((usageOf(line) / teamTotal) * 100).toFixed(1);
+    return ((havocUsageOf(line) / teamTotal) * 100).toFixed(1);
   }
   function usageChange(havoc: HavocStatLine, normal: HavocStatLine): string {
     const delta = usageDelta(havoc, normal);
     return delta === null ? '—' : `${delta > 0 ? '+' : ''}${(delta * 100).toFixed(1)} pp`;
   }
   function usageDelta(havoc: HavocStatLine, normal: HavocStatLine): number | null {
-    if (havocTeamUsage <= 0 || normalTeamUsage <= 0) return null;
-    return usageOf(havoc) / havocTeamUsage - usageOf(normal) / normalTeamUsage;
+    return havocUsageDelta(havoc, normal, havocTeamUsage, normalTeamUsage);
   }
   function trueShootingLabel(line: HavocStatLine): string {
-    const rate = trueShootingRate(
-      line.points,
-      line.fieldGoals.attempted,
-      line.freeThrows.attempted,
-    );
+    const rate = havocTrueShootingRateOf(line);
     return rate === null ? '—' : (rate * 100).toFixed(1);
   }
   function trueShootingChange(havoc: HavocStatLine, normal: HavocStatLine): number | null {
-    const havocRate = trueShootingRate(
-      havoc.points,
-      havoc.fieldGoals.attempted,
-      havoc.freeThrows.attempted,
-    );
-    const normalRate = trueShootingRate(
-      normal.points,
-      normal.fieldGoals.attempted,
-      normal.freeThrows.attempted,
-    );
-    return havocRate === null || normalRate === null ? null : (havocRate - normalRate) * 100;
+    return havocTrueShootingDelta(havoc, normal);
   }
   function trueShootingChangeLabel(havoc: HavocStatLine, normal: HavocStatLine): string {
     const delta = trueShootingChange(havoc, normal);

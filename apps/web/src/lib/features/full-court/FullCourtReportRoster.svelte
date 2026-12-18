@@ -5,10 +5,7 @@
     type FullCourtNotableMomentsSummary,
   } from '@hoop-rush/engine';
   import Badge from '#lib/components/ui/Badge.svelte';
-  import Panel from '#lib/components/ui/Panel.svelte';
-  import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
-  import StatGrid from '#lib/components/ui/StatGrid.svelte';
-  import StatTile from '#lib/components/ui/StatTile.svelte';
+  import LeagueScoringPanel from '#lib/components/basketball/LeagueScoringPanel.svelte';
   import type { FullCourtArt } from './full-court-art.ts';
   import FullCourtLineupLab from './FullCourtLineupLab.svelte';
   import type { FullCourtReportData } from './full-court-report-data.ts';
@@ -41,13 +38,6 @@
     }
     return { pointsFor, pointsAgainst, games, net: pointsFor - pointsAgainst };
   });
-  const perGame = (total: number): string =>
-    scoring.games === 0 ? '—' : (total / scoring.games).toFixed(1);
-  const signedPerGame = (total: number): string =>
-    scoring.games === 0 ? '—' : signed(total / scoring.games);
-  const signed = (value: number): string => (value > 0 ? `+${value.toFixed(1)}` : value.toFixed(1));
-  const diffTone = $derived(scoring.net > 0 ? 'primary' : scoring.net < 0 ? 'negative' : 'muted');
-
   let impactView = $state<'players' | 'fives'>('players');
   let impactOrder = $state<'rate' | 'seasonValue'>('rate');
   let impactPlayerId = $state<string | null>(null);
@@ -68,36 +58,16 @@
   );
 </script>
 
-<Panel as="section" padding="md" aria-label="Full Court season scoring">
-  <SectionHeading eyebrow="Team" title="Your season so far" level={2} size="md">
-    {#snippet actions()}
-      <Badge tone="neutral">{scoring.games} games recorded</Badge>
-    {/snippet}
-  </SectionHeading>
-  <StatGrid class="mt-4" columns={4} mobile={2}>
-    <StatTile label="Points / game" size="md" surface="tile" value={perGame(scoring.pointsFor)} />
-    <StatTile
-      label="Opponent points / game"
-      size="md"
-      surface="tile"
-      value={perGame(scoring.pointsAgainst)}
-    />
-    <StatTile
-      label="Average diff"
-      size="md"
-      surface="tile"
-      tone={diffTone}
-      value={signedPerGame(scoring.net)}
-    />
-    <StatTile
-      label="Net points"
-      size="md"
-      surface="tile"
-      tone={diffTone}
-      value={signed(scoring.net)}
-    />
-  </StatGrid>
-</Panel>
+<LeagueScoringPanel
+  pointsFor={scoring.pointsFor}
+  pointsAgainst={scoring.pointsAgainst}
+  games={scoring.games}
+  ariaLabel="Full Court season scoring"
+>
+  {#snippet actions()}
+    <Badge tone="neutral">{scoring.games} games recorded</Badge>
+  {/snippet}
+</LeagueScoringPanel>
 
 <FullCourtRosterStatsPanel
   awards={data.awards}

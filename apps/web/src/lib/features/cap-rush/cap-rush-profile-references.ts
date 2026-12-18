@@ -14,6 +14,8 @@ export function loadCapRushProfileReferences(): Promise<PlayerProfileReferences>
     buildPlayerProfileReferences(
       catalog.candidates.map((candidate) => ({
         positions: candidate.positions.playable,
+        playerId: candidate.playerId,
+        heightInches: candidate.heightInches,
         ratings: candidate.detailedRatings,
         tendencies: candidate.tendencies,
       })),

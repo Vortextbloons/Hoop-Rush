@@ -147,9 +147,11 @@ export function hoopLegacyCareerCommitStep<Receipt>(
   return { commit };
 }
 
-function isHoopLegacyCareerCommitStep<Receipt, Outcome extends object>(
-  value: Outcome,
-): value is Outcome & HoopLegacyCareerCommitStep<Receipt> {
+function isHoopLegacyCareerCommitStep<Receipt>(
+  value: object,
+  _receipt?: Receipt,
+): value is HoopLegacyCareerCommitStep<Receipt> {
+  void _receipt;
   return typeof Reflect.get(value, 'commit') === 'function';
 }
 
@@ -252,7 +254,7 @@ export async function hoopLegacyRunCareerCommand<
     return hoopLegacyStaleOutcome(command.expectedRevision, universe.revision);
   }
   const transition = await input.execute({ command, universe });
-  if (isHoopLegacyCareerCommitStep(transition)) {
+  if (isHoopLegacyCareerCommitStep<HoopLegacyCareerReceiptByKind[Kind]>(transition)) {
     return hoopLegacyCommitAndReload({
       commit: transition.commit,
       reload: input.reload,

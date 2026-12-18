@@ -5,9 +5,7 @@
     type CapRushConferenceStandings,
     type HoopRushManifest,
   } from '@hoop-rush/data-contracts';
-  import ConferenceStandingsTable from '#lib/components/basketball/ConferenceStandingsTable.svelte';
-  import Panel from '#lib/components/ui/Panel.svelte';
-  import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
+  import LeagueStandings from '#lib/components/basketball/LeagueStandings.svelte';
 
   let {
     standings,
@@ -25,43 +23,36 @@
   const userEntry = $derived(
     userTeamId === null ? null : (entries.find((entry) => entry.teamId === userTeamId) ?? null),
   );
-  const userConference = $derived(userEntry?.conference ?? null);
-
+  const seedLabel = $derived(
+    userEntry === null
+      ? null
+      : userEntry.conference === null
+        ? `Your seed · ${userEntry.seed}`
+        : `${CAP_RUSH_CONFERENCE_NAMES[userEntry.conference]} · Seed ${userEntry.seed}`,
+  );
   const tables = $derived([
-    { conference: 'west' as const, entries: standings.west.entries, cutoff: standings.west.cutoff },
-    { conference: 'east' as const, entries: standings.east.entries, cutoff: standings.east.cutoff },
+    {
+      key: 'west',
+      label: CAP_RUSH_CONFERENCE_NAMES.west,
+      caption: `${CAP_RUSH_CONFERENCE_NAMES.west} standings`,
+      rows: standings.west.entries,
+    },
+    {
+      key: 'east',
+      label: CAP_RUSH_CONFERENCE_NAMES.east,
+      caption: `${CAP_RUSH_CONFERENCE_NAMES.east} standings`,
+      rows: standings.east.entries,
+    },
   ]);
 </script>
 
-<Panel as="section" padding="none" class="p-4 sm:p-6" aria-label="Final league standings">
-  <SectionHeading eyebrow="Conference standings" title="Final standings" size="md">
-    {#snippet actions()}
-      {#if userEntry}
-        <p
-          class="rounded-full border border-primary/40 bg-primary/10 px-3 py-1 font-mono text-[10px] font-bold text-primary uppercase"
-        >
-          {userConference !== null
-            ? `${CAP_RUSH_CONFERENCE_NAMES[userConference]} · Seed ${userEntry.seed}`
-            : `Your seed · ${userEntry.seed}`}
-        </p>
-      {/if}
-    {/snippet}
-  </SectionHeading>
-
-  <div class="mt-4 grid gap-4 lg:grid-cols-2">
-    {#each tables as table (table.conference ?? 'overall')}
-      <ConferenceStandingsTable
-        conferenceLabel={table.conference === null
-          ? 'League'
-          : CAP_RUSH_CONFERENCE_NAMES[table.conference]}
-        caption={table.conference === null
-          ? 'League standings'
-          : `${CAP_RUSH_CONFERENCE_NAMES[table.conference]} standings`}
-        rows={table.entries}
-        {userTeamId}
-        {onTeamSelect}
-        {manifest}
-      />
-    {/each}
-  </div>
-</Panel>
+<LeagueStandings
+  {tables}
+  eyebrow="Conference standings"
+  title="Final standings"
+  ariaLabel="Final league standings"
+  {seedLabel}
+  {userTeamId}
+  {manifest}
+  {onTeamSelect}
+/>

@@ -225,18 +225,8 @@ interface HoopLegacyControllerTask<Result> {
   readonly recovery?: HoopLegacyErrorPolicy;
   readonly begin?: () => void;
   readonly execute: () => Promise<Result>;
-  readonly onResult: (result: Result) => Promise<void> | void;
-  readonly onError?: (error: unknown) => void;
+  readonly onResult?: (result: Result) => Promise<void> | void;
   readonly finish?: () => void;
-}
-
-interface HoopLegacyControllerCommandTask<Outcome extends { readonly kind: string }> extends Omit<
-  HoopLegacyControllerTask<Outcome | null>,
-  'execute' | 'onResult'
-> {
-  readonly execute: () => Promise<Outcome | null>;
-  readonly onStale?: (outcome: Outcome) => Promise<void> | void;
-  readonly onCommitted: (outcome: Outcome) => Promise<void> | void;
 }
 
 type ChoiceMode = 'simulate' | 'watch';
@@ -606,12 +596,12 @@ export class HoopLegacyController {
       busy: this.#busy && this.#retryKind === 'create',
       busyLabel: 'Creating the league…',
       error: this.#setupError,
-      onSelectEra: (eraId) => this.selectEra(eraId),
-      onSelectCareerMode: (mode) => this.selectCareerMode(mode),
-      onSelectStory: (storyId) => this.selectOriginStory(storyId),
-      onToggleObjective: (objectiveId) => this.toggleOriginStoryObjective(objectiveId),
-      onContinue: () => this.continueFromSetup(),
-      onRetry: () => this.retry(),
+      onSelectEra: this.selectEra.bind(this),
+      onSelectCareerMode: this.selectCareerMode.bind(this),
+      onSelectStory: this.selectOriginStory.bind(this),
+      onToggleObjective: this.toggleOriginStoryObjective.bind(this),
+      onContinue: this.continueFromSetup.bind(this),
+      onRetry: this.retry.bind(this),
     };
   }
 
@@ -661,27 +651,29 @@ export class HoopLegacyController {
       ratingNotice: this.#ratingNotice,
       notice: this.#builderNotice,
       handlers: {
-        onStageChange: (stage) => this.setStage(stage),
-        onIdentityChange: (patch) => this.setIdentity(patch),
-        onPositionChange: (positionId) => this.setPosition(positionId),
-        onSecondaryPositionChange: (positionId) => this.setSecondaryPosition(positionId),
-        onPortraitSelect: (portraitId) => this.setPortrait(portraitId),
-        onMeasurementChange: (edit) => this.setMeasurement(edit),
-        onRatingChange: (edit) => this.adjustRating(edit),
-        onPlaystyleChange: (edit) => this.setPlaystyleTendency(edit.key, edit.value),
-        onBackgroundChange: (backgroundId) => this.setBackground(backgroundId),
-        onStandoutToolChange: (rating) => this.setStandoutTool(rating),
-        onCapBreakerChange: (slotIndex, rating) => this.setCapBreaker(slotIndex, rating),
-        onStoryCapBreakerChange: (slotIndex, rating) => this.setStoryCapBreaker(slotIndex, rating),
-        onWorkoutFocusChange: (focus) => this.setWorkoutFocus(focus),
-        onInterviewRoleChange: (role) => this.setInterviewRole(role),
-        onAgentPriorityChange: (priority) => this.setAgentPriority(priority),
-        onShowcaseChange: (choice) => this.setShowcaseChoice(choice),
-        onShowcaseSkip: () => this.skipShowcase(),
-        onResetStage: () => this.resetStage(),
-        onResetBuild: () => this.resetBuild(),
-        onComplete: () => this.startCareer(),
-        onRetry: () => this.retry(),
+        onStageChange: this.setStage.bind(this),
+        onIdentityChange: this.setIdentity.bind(this),
+        onPositionChange: this.setPosition.bind(this),
+        onSecondaryPositionChange: this.setSecondaryPosition.bind(this),
+        onPortraitSelect: this.setPortrait.bind(this),
+        onMeasurementChange: this.setMeasurement.bind(this),
+        onRatingChange: this.adjustRating.bind(this),
+        onPlaystyleChange: (edit) => {
+          this.setPlaystyleTendency(edit.key, edit.value);
+        },
+        onBackgroundChange: this.setBackground.bind(this),
+        onStandoutToolChange: this.setStandoutTool.bind(this),
+        onCapBreakerChange: this.setCapBreaker.bind(this),
+        onStoryCapBreakerChange: this.setStoryCapBreaker.bind(this),
+        onWorkoutFocusChange: this.setWorkoutFocus.bind(this),
+        onInterviewRoleChange: this.setInterviewRole.bind(this),
+        onAgentPriorityChange: this.setAgentPriority.bind(this),
+        onShowcaseChange: this.setShowcaseChoice.bind(this),
+        onShowcaseSkip: this.skipShowcase.bind(this),
+        onResetStage: this.resetStage.bind(this),
+        onResetBuild: this.resetBuild.bind(this),
+        onComplete: this.startCareer.bind(this),
+        onRetry: this.retry.bind(this),
       },
     });
   }
@@ -699,10 +691,10 @@ export class HoopLegacyController {
       busy: this.#busy && this.#retryKind === 'sign',
       error: this.#draftError,
       declineBusy: this.#busy && this.#retryKind === 'decline',
-      onDecline: () => this.declineUndrafted(),
-      onSign: (franchiseId, contractKind) => this.signUndrafted(franchiseId, contractKind),
-      onContinue: () => void this.continueToCareer(),
-      onRetry: () => this.retry(),
+      onDecline: this.declineUndrafted.bind(this),
+      onSign: this.signUndrafted.bind(this),
+      onContinue: this.continueToCareer.bind(this),
+      onRetry: this.retry.bind(this),
     });
   }
 
@@ -866,47 +858,47 @@ export class HoopLegacyController {
         busy: this.#busy,
         error: this.#postseasonError,
       }),
-      onSimulateCareer: () => this.simulateCareer(),
-      onNextGame: () => this.nextGame(),
-      onPause: () => this.pauseSimulation(),
-      onSelectApproach: (approach) => this.selectApproach(approach),
-      onSelectDevelopment: (rating) => this.selectDevelopment(rating),
-      onRespondPositionAssignment: (response) => void this.respondPositionAssignment(response),
-      onSimulateDecision: () => this.simulateDecision(),
-      onWatchDecision: () => this.watchDecision(),
-      onDismissPlayback: () => this.dismissPlayback(),
-      onAbandonRun: () => this.abandonRun(),
-      onReloadUniverse: () => this.load(),
-      onRetry: () => this.retry(),
-      onAdvanceOffseason: () => this.advanceOffseason(),
-      onSelectPlan: (planId) => this.setOffseasonPlan(planId),
-      onToggleCustomFocus: (rating) => this.toggleCustomFocus(rating),
-      onDismissCamp: () => this.dismissCamp(),
-      onSelectDevelopmentFocus: (focus) => this.setDevelopmentFocus(focus),
-      onSelectUpgradeFocus: (focus) => this.setUpgradeFocus(focus),
-      onChangeUpgradePoints: (points) => this.setUpgradePoints(points),
-      onSelectContractChoice: (choice) => this.setContractChoice(choice),
-      onToggleRetirement: (retire) => this.setVoluntaryRetirement(retire),
-      onSelectFreeAgentOffer: (offerId) => this.setFreeAgentOffer(offerId),
-      onSignFreeAgent: () => this.signFreeAgent(),
-      onSelectUnsignedRecoveryTeam: (franchiseId) => this.selectUnsignedRecoveryTeam(franchiseId),
-      onSelectUnsignedRecoveryFocus: (rating) => this.selectUnsignedRecoveryFocus(rating),
-      onAttemptUnsignedRecovery: () => this.attemptUnsignedRecovery(),
-      onAdvanceLeagueWhileUnsigned: () => this.advanceLeagueWhileUnsigned(),
-      onClaimCapBreaker: () => this.claimCapBreaker(),
-      onSelectCapBreakerGrant: (grantId) => this.selectCapBreakerGrant(grantId),
-      onSelectCapBreakerRating: (rating) => this.selectCapBreakerRating(rating),
-      onSpendCapBreaker: () => this.spendCapBreaker(),
-      onRetryCapBreaker: () => this.retry(),
-      onPlaystyleTendencyChange: (key, value) => this.setCareerPlaystyleTendency(key, value),
-      onClearPlaystyleTendency: (key) => this.clearCareerPlaystyleTendency(key),
-      onSavePlaystyle: () => this.savePlaystyle(),
-      onRetryPlaystyle: () => this.retry(),
-      onSelectHistorySeason: (seasonKey) => this.selectHistorySeason(seasonKey),
-      onStartAudition: () => this.startAudition(),
-      onReviewAudition: (decision) => this.reviewAudition(decision),
-      onOpenSeasonBox: (fixtureId) => void this.openSeasonBox(fixtureId),
-      onCloseSeasonBox: () => this.closeSeasonBox(),
+      onSimulateCareer: this.simulateCareer.bind(this),
+      onNextGame: this.nextGame.bind(this),
+      onPause: this.pauseSimulation.bind(this),
+      onSelectApproach: this.selectApproach.bind(this),
+      onSelectDevelopment: this.selectDevelopment.bind(this),
+      onRespondPositionAssignment: this.respondPositionAssignment.bind(this),
+      onSimulateDecision: this.simulateDecision.bind(this),
+      onWatchDecision: this.watchDecision.bind(this),
+      onDismissPlayback: this.dismissPlayback.bind(this),
+      onAbandonRun: this.abandonRun.bind(this),
+      onReloadUniverse: this.load.bind(this),
+      onRetry: this.retry.bind(this),
+      onAdvanceOffseason: this.advanceOffseason.bind(this),
+      onSelectPlan: this.setOffseasonPlan.bind(this),
+      onToggleCustomFocus: this.toggleCustomFocus.bind(this),
+      onDismissCamp: this.dismissCamp.bind(this),
+      onSelectDevelopmentFocus: this.setDevelopmentFocus.bind(this),
+      onSelectUpgradeFocus: this.setUpgradeFocus.bind(this),
+      onChangeUpgradePoints: this.setUpgradePoints.bind(this),
+      onSelectContractChoice: this.setContractChoice.bind(this),
+      onToggleRetirement: this.setVoluntaryRetirement.bind(this),
+      onSelectFreeAgentOffer: this.setFreeAgentOffer.bind(this),
+      onSignFreeAgent: this.signFreeAgent.bind(this),
+      onSelectUnsignedRecoveryTeam: this.selectUnsignedRecoveryTeam.bind(this),
+      onSelectUnsignedRecoveryFocus: this.selectUnsignedRecoveryFocus.bind(this),
+      onAttemptUnsignedRecovery: this.attemptUnsignedRecovery.bind(this),
+      onAdvanceLeagueWhileUnsigned: this.advanceLeagueWhileUnsigned.bind(this),
+      onClaimCapBreaker: this.claimCapBreaker.bind(this),
+      onSelectCapBreakerGrant: this.selectCapBreakerGrant.bind(this),
+      onSelectCapBreakerRating: this.selectCapBreakerRating.bind(this),
+      onSpendCapBreaker: this.spendCapBreaker.bind(this),
+      onRetryCapBreaker: this.retry.bind(this),
+      onPlaystyleTendencyChange: this.setCareerPlaystyleTendency.bind(this),
+      onClearPlaystyleTendency: this.clearCareerPlaystyleTendency.bind(this),
+      onSavePlaystyle: this.savePlaystyle.bind(this),
+      onRetryPlaystyle: this.retry.bind(this),
+      onSelectHistorySeason: this.selectHistorySeason.bind(this),
+      onStartAudition: this.startAudition.bind(this),
+      onReviewAudition: this.reviewAudition.bind(this),
+      onOpenSeasonBox: this.openSeasonBox.bind(this),
+      onCloseSeasonBox: this.closeSeasonBox.bind(this),
     };
   }
 
@@ -1219,7 +1211,7 @@ export class HoopLegacyController {
       const universe = await this.#open();
       if (universe === null) {
         if (!(await this.#loadEraOptions())) return;
-        this.#applyEmptyJourney();
+        this.#applyJourney(emptyHoopLegacyJourney());
         this.#loaded = true;
         this.#loadPortraits();
         void this.#ensureHealthProfiles();
@@ -1243,7 +1235,7 @@ export class HoopLegacyController {
       await this.#requireRepository().delete(this.#universeId);
       await this.#onUniverseAbandoned?.();
       if (this.#isDisposed()) return;
-      this.#applyEmptyJourney();
+      this.#applyJourney(emptyHoopLegacyJourney());
       this.#careerSetup = { mode: 'rise' };
       this.#preDraftChoices = HOOP_LEGACY_DEFAULT_PRE_DRAFT_CHOICES;
       this.#builderDraft = this.#initialBuild;
@@ -1419,11 +1411,6 @@ export class HoopLegacyController {
         this.#revealDraft = false;
         this.#loaded = true;
         this.#retryKind = 'load';
-      },
-      onResult: () => {},
-      onError: (error) => {
-        this.#setupError = hoopLegacyControllerErrorOf(error);
-        this.#retryKind = 'create';
       },
     });
   }
@@ -3209,7 +3196,8 @@ export class HoopLegacyController {
     this.#pendingPositionResponse = null;
     this.#capBreakers = journey.capBreakers ?? null;
     this.#unsignedRecovery = journey.unsignedRecovery ?? null;
-    this.#resetUnsignedRecoveryChoices();
+    this.#unsignedRecoveryError = null;
+    this.#pendingRecoveryAttempt = null;
     this.#selectedCapGrantId = null;
     this.#selectedCapRating = null;
     this.#capBreakersResult = null;
@@ -3251,7 +3239,11 @@ export class HoopLegacyController {
       journey.snapshot === null ? {} : hoopLegacyGamecastPlayersOf(journey.snapshot.universe);
     if (journey.careerSnapshot?.career == null) this.#clearCareerHistory();
     this.#resetOffseasonChoices();
-    this.#resetFreeAgencyChoices();
+    this.#freeAgentOfferId = null;
+    this.#freeAgencyError = null;
+    this.#pendingFreeAgentOffer = null;
+    this.#pendingFreeAgentSignedAtIso = null;
+    this.#freeAgentCommand = null;
     this.#error = null;
     this.#setupError = null;
     this.#builderError = null;
@@ -3259,10 +3251,6 @@ export class HoopLegacyController {
     this.#auditionError = null;
     this.#actionError = null;
     this.#offseasonError = null;
-  }
-
-  #applyEmptyJourney(): void {
-    this.#applyJourney(emptyHoopLegacyJourney());
   }
 
   #builderDraftForSetup(): HoopLegacyBuilderDraft {
@@ -3361,19 +3349,6 @@ export class HoopLegacyController {
     this.#voluntaryRetirement = false;
   }
 
-  #resetFreeAgencyChoices(): void {
-    this.#freeAgentOfferId = null;
-    this.#freeAgencyError = null;
-    this.#pendingFreeAgentOffer = null;
-    this.#pendingFreeAgentSignedAtIso = null;
-    this.#freeAgentCommand = null;
-  }
-
-  #resetUnsignedRecoveryChoices(): void {
-    this.#unsignedRecoveryError = null;
-    this.#pendingRecoveryAttempt = null;
-  }
-
   #clearCareerHistory(): void {
     this.#careerRecap = null;
     this.#leagueHistory = null;
@@ -3438,12 +3413,8 @@ export class HoopLegacyController {
     return runHoopLegacyTask({
       isDisposed: () => this.#isDisposed(),
       execute: task.execute,
-      onResult: task.onResult,
+      onResult: task.onResult ?? (() => {}),
       onError: (error) => {
-        if (task.onError !== undefined) {
-          task.onError(error);
-          return;
-        }
         this.#errorSetters[task.error](
           hoopLegacyControllerErrorOf(error, task.recovery ?? 'save-aware'),
         );
@@ -3456,7 +3427,11 @@ export class HoopLegacyController {
   }
 
   #runCommand<Outcome extends { readonly kind: string }>(
-    task: HoopLegacyControllerCommandTask<Outcome>,
+    task: Omit<HoopLegacyControllerTask<Outcome | null>, 'execute' | 'onResult'> & {
+      readonly execute: () => Promise<Outcome | null>;
+      readonly onStale?: (outcome: Outcome) => Promise<void> | void;
+      readonly onCommitted: (outcome: Outcome) => Promise<void> | void;
+    },
   ): Promise<void> {
     const { onStale, onCommitted, ...base } = task;
     return this.#runTask({
@@ -3535,29 +3510,27 @@ export class HoopLegacyController {
   }
 
   #runLoad(message: string, action: () => Promise<void>): Promise<void> {
-    if (this.#busy || this.#isDisposed()) return Promise.resolve();
+    if (this.#blocked('main')) return Promise.resolve();
     this.#busy = true;
     this.#error = null;
     this.#recoverable = true;
     this.#retryKind = 'load';
     this.#loading = true;
     this.#loadingMessage = message;
-    return (async () => {
-      try {
-        await action();
-      } catch (error) {
-        if (!this.#isDisposed()) {
-          this.#error = errorMessageOf(error);
-          this.#recoverable = !(error instanceof SaveLoadError);
-        }
-      } finally {
-        if (!this.#isDisposed()) {
-          this.#busy = false;
-          this.#loading = false;
-          this.#loadingMessage = null;
-        }
-      }
-    })();
+    return runHoopLegacyTask({
+      isDisposed: () => this.#isDisposed(),
+      execute: action,
+      onResult: () => {},
+      onError: (error) => {
+        this.#error = errorMessageOf(error);
+        this.#recoverable = !(error instanceof SaveLoadError);
+      },
+      onFinish: () => {
+        this.#busy = false;
+        this.#loading = false;
+        this.#loadingMessage = null;
+      },
+    });
   }
 
   async #loadEraOptions(): Promise<boolean> {

@@ -19,8 +19,6 @@ import { playableSlotGroups } from '../../domain/positions.ts';
  * chance; readiness, healthy positional depth, and versatility decide the
  * actual opening. The shared rotation still owns team minutes.
  */
-export const HOOP_LEGACY_OPPORTUNITY_VERSION = 'hoop-legacy-opportunity-v1';
-
 const MAX_PROJECTED_MINUTES = 40;
 
 export interface HoopLegacyRookieInvestmentInput {

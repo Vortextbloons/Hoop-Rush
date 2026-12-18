@@ -15,7 +15,7 @@ import {
   type SimulationTendencies,
 } from '@hoop-rush/data-contracts';
 import { classifyArchetype, type Archetype } from '../../domain/archetypes.ts';
-import { clamp, compareStrings } from '../../domain/math.ts';
+import { clamp } from '../../domain/math.ts';
 import { createRng, fnv1a32, hex32, type Rng } from '../../sim/rng.ts';
 import {
   HOOP_LEGACY_ORIGIN_STORY_BREAKER_RULES,
@@ -2003,12 +2003,4 @@ export function generateHoopLegacyDraftClass(input: {
     prospects.push(generateHoopLegacyProspect({ seed: input.seed, ordinal }));
   }
   return prospects;
-}
-
-/** Stable ordering helper for deterministic draft boards and reports. */
-export function compareHoopLegacyProspects(
-  left: HoopLegacyProspect,
-  right: HoopLegacyProspect,
-): number {
-  return compareStrings(left.prospectId, right.prospectId);
 }

@@ -30,15 +30,6 @@ export const HOOP_LEGACY_RISE_BACKGROUNDS: readonly HoopLegacyRiseBackground[] =
 export type HoopLegacyRiseSkillGroup =
   'scoring' | 'shooting' | 'playmaking' | 'defense' | 'rebounding' | 'athleticism';
 
-export const HOOP_LEGACY_RISE_SKILL_GROUPS: readonly HoopLegacyRiseSkillGroup[] = [
-  'scoring',
-  'shooting',
-  'playmaking',
-  'defense',
-  'rebounding',
-  'athleticism',
-];
-
 const SKILL_GROUP_RATINGS: Readonly<
   Record<HoopLegacyRiseSkillGroup, readonly HoopLegacyRatingKey[]>
 > = {
@@ -634,11 +625,6 @@ export interface HoopLegacyRiseInput {
 
 const RISING_KEYS = new Set<string>(REQUIRED_RATING_KEYS);
 const RISING_BACKGROUNDS = new Set<string>(HOOP_LEGACY_RISE_BACKGROUNDS);
-
-/** True when the typed input exists at all; legacy Rise builds omit it. */
-export function isHoopLegacyRiseInput(value: unknown): value is HoopLegacyRiseInput {
-  return typeof value === 'object' && value !== null && 'background' in value;
-}
 
 /** Build-level facts the profile and breaker legality depend on. */
 export interface HoopLegacyRiseResolutionContext {

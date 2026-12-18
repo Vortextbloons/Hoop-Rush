@@ -5,11 +5,8 @@ import {
   buildSimulationPlayer,
   seedFromString,
 } from '@hoop-rush/test-fixtures';
-import {
-  type FullCourtAvailabilityEntry,
-  type FullCourtGameInput,
-  type FullCourtRotationPlanInput,
-} from './game.ts';
+import type { FullCourtGameInput } from './game.ts';
+import type { FullCourtAvailabilityEntry, FullCourtRotationPlanInput } from './rotation.ts';
 
 export const FULL_COURT_TEST_POSITIONS: SimulationPlayer['positions'][] = [
   ['PG'],

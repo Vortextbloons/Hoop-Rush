@@ -5,8 +5,7 @@
     type CapRushConferenceStandings,
     type HoopRushManifest,
   } from '@hoop-rush/data-contracts';
-  import { franchiseIdentityOf } from '#lib/branding.js';
-  import PlayoffBracket from '#lib/components/basketball/PlayoffBracket.svelte';
+  import LeagueBracket from '#lib/components/basketball/LeagueBracket.svelte';
 
   let {
     series,
@@ -26,38 +25,18 @@
     selectedSeriesId?: string | null;
   } = $props();
 
-  const entries = $derived(
-    new Map(capRushConferenceStandingsEntries(standings).map((entry) => [entry.teamId, entry])),
-  );
-
-  function nameOf(teamId: string): string {
-    return entries.get(teamId)?.displayName ?? teamId;
-  }
-
-  function seedOf(teamId: string): number {
-    return entries.get(teamId)?.seed ?? 0;
-  }
-
-  function identityOf(teamId: string) {
-    const identity = manifest === null ? null : franchiseIdentityOf(manifest, teamId);
-    if (identity === null) return null;
-    return {
-      franchiseId: identity.franchiseId,
-      teamExternalId: identity.teamExternalId,
-      abbreviation: identity.abbreviation,
-    };
-  }
+  const entries = $derived(capRushConferenceStandingsEntries(standings));
 </script>
 
-<PlayoffBracket
+<LeagueBracket
   {series}
+  {entries}
   {manifest}
   {userTeamId}
-  teamNameOf={nameOf}
-  teamSeedOf={seedOf}
-  teamIdentityOf={identityOf}
   ariaLabel="Playoff bracket"
-  onTeamSelect={(teamId) => onTeamSelect?.(teamId)}
-  onSeriesSelect={(entry) => onSeriesSelect?.(entry as CapRushPlayoffSeries)}
+  onTeamSelect={onTeamSelect ?? null}
+  onSeriesSelect={onSeriesSelect === undefined
+    ? null
+    : (entry) => onSeriesSelect(entry as CapRushPlayoffSeries)}
   {selectedSeriesId}
 />

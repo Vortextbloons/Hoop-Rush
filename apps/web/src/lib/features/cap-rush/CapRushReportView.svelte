@@ -42,9 +42,11 @@
     usagePct,
     usagePossessions,
   } from '#lib/format.js';
+  import LeagueFinishPanel from '#lib/components/basketball/LeagueFinishPanel.svelte';
   import {
     apronPenaltyRows,
     apronPenaltyTitle,
+    capRushTeamUsage,
     capStatusLabel,
     initialsOf,
     variantLabel,
@@ -130,6 +132,18 @@
       ? 'Your team did not qualify for the postseason.'
       : 'Postseason box scores are unavailable for this run.',
   );
+  const championCopy = $derived.by(() => {
+    if (postseason === null) return '';
+    if (postseason.isUserChampion) return 'Your five won four best-of-seven rounds.';
+    if (postseason.userOutcome.status === 'not-qualified') {
+      return `Your ${recordLabel(aggregate.wins, aggregate.losses)} regular season missed the top eight.`;
+    }
+    const round =
+      postseason.userOutcome.round === null
+        ? 'postseason'
+        : roundName(postseason.userOutcome.round).toLowerCase();
+    return `Your run ended in the ${round}. The bracket finished without you.`;
+  });
   const regularRows = $derived(players.map((line): StatsRow => ({ ...line, phase: 'regular' })));
   const playoffRows = $derived(
     (playoffStats?.players ?? [])
@@ -145,8 +159,8 @@
     );
   });
   const usageByPhase = $derived({
-    regular: teamUsageOf(regularRows),
-    postseason: teamUsageOf(playoffRows),
+    regular: capRushTeamUsage(regularRows),
+    postseason: capRushTeamUsage(playoffRows),
   });
 
   const statColumns = seasonStatColumns<StatsRow>({
@@ -173,33 +187,6 @@
     if (status === 'first-apron') return 'accent';
     if (status === 'second-apron') return 'primary';
     return 'negative';
-  }
-
-  function teamUsageOf(rows: readonly StatsRow[]): number {
-    return usagePossessions(
-      totalOf(rows, 'fieldGoalsAttempted'),
-      totalOf(rows, 'freeThrowsAttempted'),
-      totalOf(rows, 'turnovers'),
-    );
-  }
-
-  function totalOf(
-    rows: readonly StatsRow[],
-    field:
-      | 'points'
-      | 'rebounds'
-      | 'assists'
-      | 'steals'
-      | 'blocks'
-      | 'turnovers'
-      | 'fieldGoalsMade'
-      | 'fieldGoalsAttempted'
-      | 'freeThrowsMade'
-      | 'freeThrowsAttempted'
-      | 'threesMade'
-      | 'threesAttempted',
-  ): number {
-    return rows.reduce((total, line) => total + line[field], 0);
   }
 </script>
 
@@ -299,13 +286,13 @@
   {/if}
 
   {#if postseason !== null}
-    <Panel
-      as="section"
-      padding="md"
-      class={postseason.isUserChampion ? 'border-accent/50 bg-accent/10' : ''}
-      aria-label="Postseason result"
+    <LeagueFinishPanel
+      championName={postseason.championName}
+      label={postseason.isUserChampion ? 'Cap Rush champion' : 'Champion'}
+      copy={championCopy}
+      isUserChampion={postseason.isUserChampion}
     >
-      <div class="flex flex-wrap items-center gap-4">
+      {#snippet logo()}
         {#if manifest && championIdentity}
           <TeamLogo
             {manifest}
@@ -321,34 +308,16 @@
             aria-hidden="true"
           />
         {/if}
-        <div class="min-w-0 flex-1">
-          <p class="ui-label {postseason.isUserChampion ? 'text-accent' : 'text-muted-foreground'}">
-            {postseason.isUserChampion ? 'Cap Rush champion' : 'Champion'}
-          </p>
-          <h2 class="font-display mt-1 text-3xl font-extrabold tracking-tight uppercase">
-            {postseason.championName}
-          </h2>
-          <p class="mt-1 text-sm text-muted-foreground">
-            {#if postseason.isUserChampion}
-              Your five won four best-of-seven rounds.
-            {:else if postseason.userOutcome.status === 'not-qualified'}
-              Your {recordLabel(aggregate.wins, aggregate.losses)} regular season missed the top eight.
-            {:else}
-              Your run ended in the {postseason.userOutcome.round === null
-                ? 'postseason'
-                : roundName(postseason.userOutcome.round).toLowerCase()}. The bracket finished
-              without you.
-            {/if}
-          </p>
-        </div>
+      {/snippet}
+      {#snippet badges()}
         {#if postseason.seed !== null}
           <Badge tone="primary">Your seed · {postseason.seed}</Badge>
         {/if}
-      </div>
+      {/snippet}
       {#if postseason.isUserChampion}
         <AchievementReveal bindingId={`cap-rush:${report.runId}`} />
       {/if}
-    </Panel>
+    </LeagueFinishPanel>
 
     <div class="grid items-stretch gap-4 md:grid-cols-2">
       {@render leagueMvpCard()}
@@ -474,16 +443,21 @@
         </p>
       {/snippet}
     </SectionHeading>
-    <ul class="report-player-grid">
+    <ul class="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
       {#each players as line (line.slot)}
         {@const face = playerIndex?.players.find((entry) => entry.playerId === line.playerId)}
-        <li class="report-player">
-          <div class="report-player-top">
-            <span>{line.slot}</span>{#if line.slot === report.targetSlot}<span class="report-target"
-                ><Crown size={12} aria-hidden="true" /> Target</span
-              >{/if}
+        <li class="min-w-0 overflow-hidden rounded-xl border border-line-soft bg-surface-1">
+          <div
+            class="flex items-center justify-between px-3 pt-2.5 font-mono text-[9px] font-bold text-muted-foreground uppercase"
+          >
+            <span>{line.slot}</span>
+            {#if line.slot === report.targetSlot}
+              <span class="flex items-center gap-1 text-accent">
+                <Crown size={12} aria-hidden="true" /> Target
+              </span>
+            {/if}
           </div>
-          <div class="report-portrait">
+          <div class="grid h-[110px] place-items-end-center bg-surface-2/60">
             {#if manifest && face}
               <PlayerFace
                 player={face}
@@ -495,31 +469,41 @@
               <span class="report-initials" aria-hidden="true">{initialsOf(line.displayName)}</span>
             {/if}
           </div>
-          <div class="report-player-info">
-            <h4>{line.displayName}</h4>
-            <p>{formatMillions(line.salaryDollars)} · {line.gamesPlayed} GP</p>
-            <dl class="report-player-stats">
+          <div class="border-t border-line-soft p-3">
+            <h4 class="min-h-[2.5em] text-[0.85rem] leading-snug font-extrabold">
+              {line.displayName}
+            </h4>
+            <p class="mt-1 font-mono text-[9px] text-muted-foreground">
+              {formatMillions(line.salaryDollars)} · {line.gamesPlayed} GP
+            </p>
+            <dl class="mt-3 grid grid-cols-3 gap-1 border-t border-line-soft pt-2.5">
               <div>
-                <dt>PTS</dt>
-                <dd>{formatAverage(line.points, line.gamesPlayed)}</dd>
+                <dt class="ui-micro">PTS</dt>
+                <dd class="text-sm font-extrabold tabular-nums">
+                  {formatAverage(line.points, line.gamesPlayed)}
+                </dd>
               </div>
               <div>
-                <dt>REB</dt>
-                <dd>{formatAverage(line.rebounds, line.gamesPlayed)}</dd>
+                <dt class="ui-micro">REB</dt>
+                <dd class="text-sm font-extrabold tabular-nums">
+                  {formatAverage(line.rebounds, line.gamesPlayed)}
+                </dd>
               </div>
               <div>
-                <dt>AST</dt>
-                <dd>{formatAverage(line.assists, line.gamesPlayed)}</dd>
+                <dt class="ui-micro">AST</dt>
+                <dd class="text-sm font-extrabold tabular-nums">
+                  {formatAverage(line.assists, line.gamesPlayed)}
+                </dd>
               </div>
               <div>
-                <dt>TS%</dt>
-                <dd>
+                <dt class="ui-micro">TS%</dt>
+                <dd class="text-sm font-extrabold tabular-nums">
                   {trueShootingPct(line.points, line.fieldGoalsAttempted, line.freeThrowsAttempted)}
                 </dd>
               </div>
               <div>
-                <dt>USG%</dt>
-                <dd>
+                <dt class="ui-micro">USG%</dt>
+                <dd class="text-sm font-extrabold tabular-nums">
                   {usagePct(
                     usagePossessions(
                       line.fieldGoalsAttempted,
@@ -717,89 +701,5 @@
     font-family: var(--font-display);
     font-size: 2rem;
     font-weight: 900;
-  }
-
-  .report-player-grid {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 0.6rem;
-    margin-top: 1.25rem;
-  }
-  .report-player {
-    min-width: 0;
-    overflow: hidden;
-    border: 1px solid var(--color-line-soft);
-    border-radius: 0.75rem;
-    background: var(--color-surface-1);
-  }
-  .report-player-top {
-    display: flex;
-    justify-content: space-between;
-    gap: 0.25rem;
-    padding: 0.65rem 0.75rem 0;
-    color: var(--color-muted-foreground);
-    font-family: var(--font-mono);
-    font-size: 9px;
-    font-weight: 700;
-    text-transform: uppercase;
-  }
-  .report-target {
-    display: flex;
-    align-items: center;
-    gap: 0.2rem;
-    color: var(--color-accent);
-  }
-  .report-portrait {
-    display: grid;
-    place-items: end center;
-    height: 110px;
-    background: radial-gradient(
-      ellipse at center bottom,
-      color-mix(in srgb, var(--color-primary) 20%, transparent),
-      transparent 70%
-    );
-  }
-  .report-portrait :global(> div) {
-    background: transparent;
-  }
-  .report-player-info {
-    padding: 0.75rem;
-    border-top: 1px solid var(--color-line-soft);
-  }
-  .report-player-info h4 {
-    min-height: 2.5em;
-    font-size: 0.85rem;
-    font-weight: 800;
-    line-height: 1.25;
-  }
-  .report-player-info > p {
-    margin-top: 0.3rem;
-    color: var(--color-muted-foreground);
-    font-family: var(--font-mono);
-    font-size: 9px;
-  }
-  .report-player-stats {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 0.25rem;
-    margin-top: 0.8rem;
-    padding-top: 0.7rem;
-    border-top: 1px solid var(--color-line-soft);
-  }
-  .report-player-stats dt {
-    color: var(--color-muted-foreground);
-    font-family: var(--font-mono);
-    font-size: 9px;
-  }
-  .report-player-stats dd {
-    margin-top: 0.2rem;
-    font-size: 0.85rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-  }
-  @media (max-width: 700px) {
-    .report-player-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
   }
 </style>

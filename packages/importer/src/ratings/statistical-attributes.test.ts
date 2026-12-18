@@ -89,6 +89,73 @@ describe('statistical attribute evidence', () => {
     );
   });
 
+  it('keeps elite steal rates ordered instead of clamping them all to 100', () => {
+    const elite = estimateAttributes({ ...input, stats: starterStats({ steals: 300 }) });
+    const merelyGreat = estimateAttributes({ ...input, stats: starterStats({ steals: 220 }) });
+    expect(elite.steal.value).toBeGreaterThan(merelyGreat.steal.value + 2);
+    expect(elite.steal.value).toBeLessThan(100);
+  });
+
+  it('shrinks tiny-minute rebound rates toward the prior instead of crowning them', () => {
+    // Same raw offensive-rebound rate per 100 possessions, very different samples.
+    const bench = estimateAttributes({
+      ...input,
+      stats: starterStats({ minutes: 320, offensiveRebounds: 34 }),
+    });
+    const starter = estimateAttributes({
+      ...input,
+      stats: starterStats({ minutes: 2850, offensiveRebounds: 303 }),
+    });
+    expect(starter.offensiveRebound.value).toBeGreaterThan(bench.offensiveRebound.value + 5);
+  });
+
+  it('weights offensive IQ toward creation volume over low-turnover spot-up play', () => {
+    const playmaker = estimateAttributes({
+      ...input,
+      stats: starterStats({ assists: 700, turnovers: 280, usageRate: 28 }),
+    });
+    const spotUp = estimateAttributes({
+      ...input,
+      stats: starterStats({ assists: 150, turnovers: 90, usageRate: 18, tsPct: 0.62 }),
+    });
+    expect(playmaker.offensiveIq.value).toBeGreaterThan(spotUp.offensiveIq.value + 5);
+    expect(playmaker.offensiveIq.value).toBeGreaterThan(
+      estimateAttributes(input).offensiveIq.value + 8,
+    );
+  });
+
+  it('shrinks tiny-minute foul rates instead of crowning the quietest bench player', () => {
+    // Same raw foul rate per 100 possessions, very different samples.
+    const bench = estimateAttributes({
+      ...input,
+      stats: starterStats({ minutes: 320, fouls: 14 }),
+    });
+    const starter = estimateAttributes({
+      ...input,
+      stats: starterStats({ minutes: 2850, fouls: 125 }),
+    });
+    expect(starter.defensiveIq.value).toBeGreaterThan(bench.defensiveIq.value + 1);
+  });
+
+  it('spreads vertical priors by size instead of piling guards onto one value', () => {
+    const small = estimateAttributes({
+      ...input,
+      position: 'PG',
+      heightInches: 70,
+      weightLbs: 160,
+      age: 24,
+    });
+    const tall = estimateAttributes({
+      ...input,
+      position: 'PG',
+      heightInches: 78,
+      weightLbs: 215,
+      age: 24,
+    });
+    expect(small.vertical.value).toBeGreaterThan(tall.vertical.value + 5);
+    expect(small.vertical.kind).toBe('estimated');
+  });
+
   it('uses a measured vertical rather than the positional fallback', () => {
     const jump = estimateAttributes({
       ...input,

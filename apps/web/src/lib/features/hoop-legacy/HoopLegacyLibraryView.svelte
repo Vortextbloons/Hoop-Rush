@@ -64,10 +64,15 @@
   }
 </script>
 
-<div class="hl-world hl-library-world">
+<div class="hl-world">
   <PageShell as="section" width="xl" padding="lg" aria-label="Hoop Legacy saves" aria-busy={busy}>
-    <div class="hl-library-header">
-      <HoopLegacyCourtLines class="hl-library-court" />
+    <div class="relative">
+      <span
+        class="pointer-events-none absolute inset-x-0 top-0 text-[var(--hl-blue)] opacity-20"
+        aria-hidden="true"
+      >
+        <HoopLegacyCourtLines class="mx-auto max-w-md" />
+      </span>
       <PageHeader eyebrow="Career mode" title="Hoop Legacy" description="Your saved universes">
         {#snippet actions()}
           <Button tone="primary" disabled={busy} onclick={() => run(onCreate)}>
@@ -80,7 +85,7 @@
 
     {#if feedback}
       <Alert
-        class="hl-library-feedback"
+        class="mt-4"
         tone={feedback.tone === 'positive'
           ? 'success'
           : feedback.tone === 'danger'
@@ -88,9 +93,9 @@
             : 'info'}
         title={feedback.title}
       >
-        <p class="hl-feedback-message">{feedback.message}</p>
+        <p>{feedback.message}</p>
         {#if feedback.details !== undefined && feedback.details.length > 0}
-          <ul class="hl-feedback-details">
+          <ul class="mt-2 list-disc pl-5">
             {#each feedback.details as detail (detail)}
               <li>{detail}</li>
             {/each}
@@ -112,44 +117,48 @@
     {/if}
 
     {#if loading}
-      <LoadingState
-        class="hl-library-loading"
-        variant="skeleton"
-        title="Reading your saves"
-        message="Checking this device for Hoop Legacy universes."
-        lines={3}
-      />
+      <div class="mt-4">
+        <LoadingState
+          variant="skeleton"
+          title="Reading your saves"
+          message="Checking this device for Hoop Legacy universes."
+          lines={3}
+        />
+      </div>
     {:else if saves.length === 0}
-      <EmptyState
-        class="hl-library-empty"
-        title="No universes yet"
-        message="Start with an era and a career path. The save appears here as soon as the league is created."
-      >
-        {#snippet actions()}
-          <Button tone="primary" disabled={busy} onclick={() => run(onCreate)}>
-            <Plus size={16} aria-hidden="true" />
-            Create your first universe
-          </Button>
-        {/snippet}
-      </EmptyState>
+      <div class="mt-4">
+        <EmptyState
+          title="No universes yet"
+          message="Start with an era and a career path. The save appears here as soon as the league is created."
+        >
+          {#snippet actions()}
+            <Button tone="primary" disabled={busy} onclick={() => run(onCreate)}>
+              <Plus size={16} aria-hidden="true" />
+              Create your first universe
+            </Button>
+          {/snippet}
+        </EmptyState>
+      </div>
     {:else}
-      <section class="hl-shelf" aria-labelledby="hl-shelf-title">
-        <div class="hl-shelf-head">
-          <h2 id="hl-shelf-title">Active saves</h2>
-          <span class="hl-shelf-count">
+      <section class="mt-6" aria-labelledby="hl-shelf-title">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="hl-shelf-title" class="font-display text-xl font-extrabold uppercase">
+            Active saves
+          </h2>
+          <span class="hl-muted font-mono text-xs font-bold uppercase tracking-widest">
             {activeSaves.length}
             {activeSaves.length === 1 ? 'universe' : 'universes'}
           </span>
         </div>
 
         {#if activeSaves.length === 0}
-          <p class="hl-shelf-empty">
+          <p class="hl-note">
             {availableSaves.length === 0
               ? 'No playable saves yet. Start a new universe to begin.'
               : 'Every save is archived. Resume one below to keep playing.'}
           </p>
         {:else}
-          <ul class="hl-save-list">
+          <ul class="mt-3 grid list-none gap-3 p-0">
             {#each activeSaves as save (save.id)}
               {@render saveRow(save)}
             {/each}
@@ -158,12 +167,16 @@
       </section>
 
       {#if archivedSaves.length > 0}
-        <section class="hl-shelf hl-shelf-archived" aria-labelledby="hl-archived-title">
-          <div class="hl-shelf-head">
-            <h2 id="hl-archived-title">Archived</h2>
-            <span class="hl-shelf-count">Kept on this device</span>
+        <section class="mt-6 opacity-80" aria-labelledby="hl-archived-title">
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="hl-archived-title" class="font-display text-xl font-extrabold uppercase">
+              Archived
+            </h2>
+            <span class="hl-muted font-mono text-xs font-bold uppercase tracking-widest">
+              Kept on this device
+            </span>
           </div>
-          <ul class="hl-save-list">
+          <ul class="mt-3 grid list-none gap-3 p-0">
             {#each archivedSaves as save (save.id)}
               {@render saveRow(save)}
             {/each}
@@ -172,17 +185,21 @@
       {/if}
 
       {#if unavailableSaves.length > 0}
-        <section class="hl-shelf hl-shelf-unavailable" aria-labelledby="hl-unavailable-title">
-          <div class="hl-shelf-head">
-            <h2 id="hl-unavailable-title">Earlier saves</h2>
-            <span class="hl-shelf-count">New career required</span>
+        <section class="mt-6" aria-labelledby="hl-unavailable-title">
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="hl-unavailable-title" class="font-display text-xl font-extrabold uppercase">
+              Earlier saves
+            </h2>
+            <span class="hl-muted font-mono text-xs font-bold uppercase tracking-widest">
+              New career required
+            </span>
           </div>
-          <p class="hl-shelf-note">
+          <p class="hl-note">
             V1.5 needs a new career. These saves were made in an earlier format, so they cannot be
             opened or restored here. They stay on this device, unchanged, until you delete them.
             Start a new universe to keep playing.
           </p>
-          <ul class="hl-save-list">
+          <ul class="mt-3 grid list-none gap-3 p-0">
             {#each unavailableSaves as save (save.id)}
               {@render unavailableRow(save)}
             {/each}
@@ -192,16 +209,16 @@
     {/if}
 
     <Disclosure
-      class="hl-import"
+      class="mt-6"
       summary="Restore a backup"
       meta={`Hoop Legacy JSON · up to ${backupLimitLabel}`}
     >
-      <p class="hl-import-copy">
+      <p class="hl-copy">
         Restoring adds a copy beside your current saves. A backup that matches a save already on
         this device is refused instead of overwriting it.
       </p>
-      <label class="hl-import-control">
-        <span>Choose a backup file</span>
+      <label class="hl-field mt-3 max-w-md">
+        <span class="hl-field-label">Choose a backup file</span>
         <input
           type="file"
           accept=".json,application/json"
@@ -210,11 +227,11 @@
         />
       </label>
       {#if busy && busyLabel}
-        <p class="hl-import-status" role="status">{busyLabel}…</p>
+        <p class="hl-note" role="status">{busyLabel}…</p>
       {/if}
     </Disclosure>
 
-    <p class="hl-library-note">
+    <p class="hl-note">
       Saves live in this browser's local storage. Download a backup before clearing site data or
       moving to another device.
     </p>
@@ -222,15 +239,22 @@
 </div>
 
 {#snippet saveRow(save: HoopLegacyLibraryAvailableSaveView)}
-  <li class="hl-save" data-current={save.current} data-archived={save.archived}>
-    <div class="hl-save-stamp">
-      <span class="hl-save-season">{save.seasonLabel}</span>
-      <span class="hl-save-era">{save.eraLabel}</span>
+  <li
+    class="hl-card grid gap-3 sm:grid-cols-[7rem_minmax(0,1fr)_auto] sm:items-center"
+    data-current={save.current}
+    data-archived={save.archived}
+    style:border-color={save.current ? 'var(--hl-gold)' : undefined}
+  >
+    <div class="grid gap-0.5">
+      <span class="font-display text-xl font-black text-[var(--hl-gold)]">{save.seasonLabel}</span>
+      <span class="hl-muted font-mono text-[0.62rem] font-bold uppercase tracking-widest">
+        {save.eraLabel}
+      </span>
     </div>
 
-    <div class="hl-save-body">
-      <div class="hl-save-title-row">
-        <h3 class="hl-save-name">{save.name}</h3>
+    <div class="min-w-0">
+      <div class="flex flex-wrap items-center gap-2">
+        <h3 class="font-display text-lg font-extrabold uppercase">{save.name}</h3>
         {#if save.current}
           <Badge tone="accent">Current save</Badge>
         {/if}
@@ -238,7 +262,7 @@
           <Badge>Archived</Badge>
         {/if}
       </div>
-      <p class="hl-save-meta">
+      <p class="hl-muted mt-1 text-sm">
         <span>{save.leagueLabel}</span>
         <span aria-hidden="true">·</span>
         <span>{save.statusLabel}</span>
@@ -247,7 +271,7 @@
       </p>
       {#if save.seasonProgress !== null}
         <progress
-          class="hl-save-progress"
+          class="mt-2 h-2 w-full max-w-xs accent-[var(--hl-blue)]"
           aria-label={`${save.name} regular-season league progress`}
           value={save.seasonProgress.played}
           max={save.seasonProgress.total}
@@ -255,7 +279,7 @@
       {/if}
     </div>
 
-    <div class="hl-save-actions">
+    <div class="flex flex-wrap gap-1.5 sm:justify-end">
       <Button tone="primary" size="sm" disabled={busy} onclick={() => onOpen(save.id)}>Open</Button>
       <Button tone="secondary" size="sm" disabled={busy} onclick={() => onExport(save.id)}>
         <Download size={14} aria-hidden="true" />
@@ -277,23 +301,28 @@
 {/snippet}
 
 {#snippet unavailableRow(save: HoopLegacyLibraryUnavailableSaveView)}
-  <li class="hl-save hl-save-unavailable" data-unavailable="true">
-    <div class="hl-save-stamp" aria-hidden="true">
-      <span class="hl-save-season">Earlier format</span>
-      <span class="hl-save-era">Not playable</span>
+  <li
+    class="hl-card grid gap-3 opacity-75 sm:grid-cols-[7rem_minmax(0,1fr)_auto] sm:items-center"
+    data-unavailable="true"
+  >
+    <div class="grid gap-0.5" aria-hidden="true">
+      <span class="font-display text-xl font-black">Earlier format</span>
+      <span class="hl-muted font-mono text-[0.62rem] font-bold uppercase tracking-widest">
+        Not playable
+      </span>
     </div>
 
-    <div class="hl-save-body">
-      <div class="hl-save-title-row">
-        <h3 class="hl-save-name">{save.label}</h3>
+    <div class="min-w-0">
+      <div class="flex flex-wrap items-center gap-2">
+        <h3 class="font-display text-lg font-extrabold uppercase">{save.label}</h3>
         <Badge>New career required</Badge>
       </div>
-      <p class="hl-save-meta">
+      <p class="hl-muted mt-1 text-sm">
         This save cannot be opened, archived, or exported in this version. Create a new universe to
         play; this save remains untouched until you delete it.
       </p>
       {#if confirmDeleteId === save.id}
-        <Alert class="hl-save-confirm" tone="warning" title={`Delete “${save.label}”?`}>
+        <Alert class="mt-3" tone="warning" title={`Delete “${save.label}”?`}>
           This permanently removes “{save.label}” from this device. Your other saves are not
           affected.
           {#snippet actions()}
@@ -314,7 +343,7 @@
       {/if}
     </div>
 
-    <div class="hl-save-actions">
+    <div class="flex flex-wrap gap-1.5 sm:justify-end">
       <Button
         tone="danger"
         size="sm"
@@ -329,331 +358,3 @@
     </div>
   </li>
 {/snippet}
-
-<style>
-  .hl-library-world {
-    padding-bottom: 2.5rem;
-  }
-
-  .hl-library-header {
-    position: relative;
-    isolation: isolate;
-    overflow: hidden;
-    padding: clamp(1.15rem, 4vw, 2.6rem);
-    border-block: 1px solid var(--hl-line-strong);
-    border-inline-start: 3px solid var(--hl-gold);
-    background: linear-gradient(110deg, var(--hl-panel), var(--hl-panel-raised));
-  }
-
-  .hl-library-header :global(.hl-library-court) {
-    position: absolute;
-    z-index: -1;
-    inset-block-start: 50%;
-    inset-inline-end: -2rem;
-    width: clamp(15rem, 45%, 32rem);
-    transform: translateY(-50%) rotate(-9deg);
-    color: color-mix(in srgb, var(--hl-focus) 24%, transparent);
-    pointer-events: none;
-  }
-
-  :global(.hl-library-feedback) {
-    margin-top: 1.25rem;
-  }
-
-  .hl-feedback-message {
-    margin: 0;
-    font-size: 0.82rem;
-    line-height: 1.5;
-  }
-
-  .hl-feedback-details {
-    display: grid;
-    gap: 0.15rem;
-    margin: 0.45rem 0 0;
-    padding-left: 1rem;
-    color: var(--hl-muted);
-    font-family: var(--font-mono);
-    font-size: 0.68rem;
-    line-height: 1.5;
-  }
-
-  :global(.hl-library-loading),
-  :global(.hl-library-empty) {
-    margin-top: 1.5rem;
-  }
-
-  .hl-shelf {
-    margin-top: 1.75rem;
-  }
-
-  .hl-shelf-archived,
-  .hl-shelf-unavailable {
-    margin-top: 2rem;
-  }
-
-  .hl-shelf-unavailable {
-    padding-top: 0.25rem;
-    border-top: 1px solid color-mix(in srgb, var(--hl-negative) 35%, transparent);
-  }
-
-  .hl-shelf-note {
-    max-width: 72ch;
-    margin: 0;
-    padding: 0.95rem 0 0.25rem;
-    color: var(--hl-muted);
-    font-size: 0.78rem;
-    line-height: 1.55;
-  }
-
-  .hl-shelf-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.5rem;
-    padding-bottom: 0.55rem;
-    border-bottom: 1px solid var(--hl-line-strong);
-  }
-
-  .hl-shelf-head h2 {
-    margin: 0;
-    font-family: var(--font-display);
-    font-size: 1.15rem;
-    font-weight: 900;
-    letter-spacing: 0.04em;
-    line-height: 1;
-    text-transform: uppercase;
-  }
-
-  .hl-shelf-count {
-    color: var(--hl-muted);
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-  }
-
-  .hl-shelf-empty {
-    margin: 0;
-    padding: 1.25rem 0;
-    color: var(--hl-muted);
-    font-size: 0.82rem;
-    line-height: 1.5;
-  }
-
-  .hl-save-list {
-    display: grid;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .hl-save {
-    display: grid;
-    grid-template-columns: 8.5rem minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 1rem 1.25rem;
-    padding: 1.05rem 0.25rem;
-    border-bottom: 1px solid var(--hl-line);
-  }
-
-  .hl-save[data-current='true'] {
-    background: linear-gradient(
-      90deg,
-      color-mix(in srgb, var(--hl-gold) 9%, transparent),
-      transparent 62%
-    );
-    box-shadow: inset 3px 0 0 var(--hl-gold);
-  }
-
-  .hl-save[data-archived='true'] .hl-save-name {
-    color: var(--hl-muted);
-  }
-
-  .hl-save[data-unavailable='true'] {
-    align-items: start;
-  }
-
-  .hl-save-unavailable .hl-save-season {
-    color: var(--hl-muted);
-  }
-
-  :global(.hl-save-confirm) {
-    margin-top: 0.6rem;
-  }
-
-  .hl-save-stamp {
-    display: grid;
-    gap: 0.15rem;
-    padding-left: 0.75rem;
-  }
-
-  .hl-save-season {
-    color: var(--hl-gold);
-    font-family: var(--font-mono);
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.03em;
-    line-height: 1.2;
-  }
-
-  .hl-save-era {
-    color: var(--hl-muted);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
-  .hl-save-body {
-    display: grid;
-    min-width: 0;
-    gap: 0.2rem;
-  }
-
-  .hl-save-progress {
-    width: min(100%, 20rem);
-    height: 0.35rem;
-    margin-block-start: 0.3rem;
-    accent-color: var(--hl-gold);
-  }
-
-  .hl-save-title-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.45rem;
-  }
-
-  .hl-save-name {
-    margin: 0;
-    overflow-wrap: anywhere;
-    font-family: var(--font-display);
-    font-size: 1.5rem;
-    font-weight: 900;
-    letter-spacing: 0.01em;
-    line-height: 1.02;
-    text-transform: uppercase;
-  }
-
-  .hl-save-meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.3rem;
-    margin: 0;
-    color: var(--hl-muted);
-    font-size: 0.72rem;
-    line-height: 1.45;
-  }
-
-  .hl-save-actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 0.4rem;
-  }
-
-  :global(.hl-import) {
-    margin-top: 2.25rem;
-  }
-
-  .hl-import-copy {
-    max-width: 68ch;
-    margin: 0 0 0.85rem;
-    color: var(--hl-muted);
-    font-size: 0.78rem;
-    line-height: 1.55;
-  }
-
-  .hl-import-control {
-    display: grid;
-    gap: 0.4rem;
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-
-  .hl-import-control input {
-    width: 100%;
-    padding: 0.55rem;
-    border: 1px solid var(--hl-line-strong);
-    border-radius: 0.55rem;
-    background: var(--hl-panel-raised);
-    color: var(--hl-paper);
-    font-family: var(--font-sans);
-    font-size: 0.78rem;
-    letter-spacing: 0;
-    text-transform: none;
-  }
-
-  .hl-import-control input::file-selector-button {
-    margin-right: 0.65rem;
-    padding: 0.35rem 0.7rem;
-    border: 1px solid var(--hl-line-strong);
-    border-radius: 0.4rem;
-    background: var(--hl-surface-3);
-    color: var(--hl-paper);
-    font: inherit;
-    font-weight: 700;
-    cursor: pointer;
-  }
-
-  .hl-import-status {
-    margin: 0.65rem 0 0;
-    color: var(--hl-focus);
-    font-size: 0.72rem;
-  }
-
-  .hl-library-note {
-    max-width: 70ch;
-    margin-top: 2rem;
-    color: var(--hl-muted);
-    font-size: 0.68rem;
-    line-height: 1.55;
-  }
-
-  @media (max-width: 900px) {
-    .hl-save {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 0.65rem;
-    }
-
-    .hl-save-stamp {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: baseline;
-      gap: 0.5rem;
-      padding-left: 0.4rem;
-    }
-
-    .hl-save-body {
-      padding-left: 0.4rem;
-    }
-
-    .hl-save-actions {
-      justify-content: flex-start;
-      padding-left: 0.4rem;
-    }
-  }
-
-  @media (max-width: 560px) {
-    .hl-save {
-      padding: 0.95rem 0;
-    }
-
-    .hl-save-name {
-      font-size: 1.3rem;
-    }
-
-    .hl-save-actions {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-    }
-
-    .hl-save-actions :global(.ui-btn:first-child) {
-      grid-column: 1 / -1;
-    }
-  }
-</style>

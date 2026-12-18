@@ -40,6 +40,7 @@ import type {
 } from './hoop-legacy-library-view.js';
 import { hoopLegacyEraLabel } from './hoop-legacy-presenter.js';
 import { hoopLegacyCareerModeLabel } from './hoop-legacy-setup-view.js';
+import { runHoopLegacyTask } from './hoop-legacy-controller-lifecycle.js';
 
 export const HOOP_LEGACY_SELECTION_STORAGE_KEY = 'hoop-rush:hoop-legacy:selected-universe';
 
@@ -220,46 +221,45 @@ export class HoopLegacyLibraryController {
     };
   }
 
-  async load(): Promise<void> {
-    if (this.#isDisposed() || this.#busy) return;
+  load(): Promise<void> {
+    if (this.#isDisposed() || this.#busy) return Promise.resolve();
     this.#loading = true;
     this.#feedback = null;
-    try {
-      const entries = await this.#list();
-      if (this.#isDisposed()) return;
-      this.#entries = entries;
-      const stored = this.#selection.read();
-      const initial = hoopLegacyInitialUniverseId(entries, stored);
-      if (initial === null) {
-        if (
-          stored !== null &&
-          !entries.some(
-            (entry) =>
-              !isHoopLegacyUnavailableUniverseLibraryEntry(entry) && entry.universeId === stored,
-          )
-        ) {
-          this.#selection.clear();
+    return runHoopLegacyTask({
+      isDisposed: () => this.#isDisposed(),
+      execute: async () => {
+        const entries = await this.#list();
+        if (this.#isDisposed()) return;
+        this.#entries = entries;
+        const stored = this.#selection.read();
+        const initial = hoopLegacyInitialUniverseId(entries, stored);
+        if (initial === null) {
+          if (
+            stored !== null &&
+            !entries.some(
+              (entry) =>
+                !isHoopLegacyUnavailableUniverseLibraryEntry(entry) && entry.universeId === stored,
+            )
+          ) {
+            this.#selection.clear();
+          }
+          return;
         }
-        this.#loaded = true;
-        return;
-      }
-      await this.#openJourney(initial, { persist: true });
-      if (this.#isDisposed()) return;
-      this.#loaded = true;
-    } catch (error) {
-      if (!this.#isDisposed()) {
+        await this.#openJourney(initial, { persist: true });
+      },
+      onResult: () => {},
+      onError: (error) => {
         this.#feedback = {
           tone: 'danger',
           title: 'Saves could not be read',
           message: hoopLegacyLibraryErrorMessage(error),
         };
-      }
-    } finally {
-      if (!this.#isDisposed()) {
+      },
+      onFinish: () => {
         this.#loading = false;
         this.#loaded = true;
-      }
-    }
+      },
+    });
   }
 
   async openUniverse(universeId: string): Promise<void> {
@@ -588,25 +588,25 @@ export class HoopLegacyLibraryController {
     return this.#universeRepository;
   }
 
-  async #withBusy(label: string, action: () => Promise<void>): Promise<void> {
-    if (this.#busy || this.#isDisposed()) return;
+  #withBusy(label: string, action: () => Promise<void>): Promise<void> {
+    if (this.#busy || this.#isDisposed()) return Promise.resolve();
     this.#busy = true;
     this.#busyLabel = label;
-    try {
-      await action();
-    } catch (error) {
-      if (!this.#isDisposed()) {
+    return runHoopLegacyTask({
+      isDisposed: () => this.#isDisposed(),
+      execute: action,
+      onResult: () => {},
+      onError: (error) => {
         this.#feedback = {
           tone: 'danger',
           title: 'That action did not finish',
           message: hoopLegacyLibraryErrorMessage(error),
         };
-      }
-    } finally {
-      if (!this.#isDisposed()) {
+      },
+      onFinish: () => {
         this.#busy = false;
         this.#busyLabel = null;
-      }
-    }
+      },
+    });
   }
 }

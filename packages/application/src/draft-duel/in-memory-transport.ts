@@ -47,17 +47,15 @@ import {
   pickerFor,
   seedByteParity,
 } from '../multiplayer/in-memory-transport-support.ts';
-import {
-  decideCommandAdmission,
-  rememberAcceptedCommand,
-  type CommandRejectionCodes,
-} from '../multiplayer/command-admission.ts';
+import type { CommandRejectionCodes } from '../multiplayer/command-admission.ts';
 import {
   autopickFallback,
+  createRoomCommandRouter,
   emptyGameVotes,
   recordGameConfirmation,
   recordGameProposal,
   verifiedGameResult,
+  type InMemoryCommandRoom,
   type InMemoryFallbackCommitment,
   type InMemoryGameVotes,
 } from '../multiplayer/in-memory-series-room.ts';
@@ -116,14 +114,15 @@ interface DraftState {
   claimedPlayers: string[];
 }
 
-interface RoomRecord extends InMemoryRoomRecord<
-  DraftDuelRoomSnapshot,
-  DraftDuelTransientEvent,
-  DraftDuelVerificationReceipt,
-  InMemoryFallbackCommitment<DraftDuelCommandPayload>
-> {
-  commands: DraftDuelCommand[];
-  payloadHashes: Map<string, string>;
+interface RoomRecord
+  extends
+    InMemoryRoomRecord<
+      DraftDuelRoomSnapshot,
+      DraftDuelTransientEvent,
+      DraftDuelVerificationReceipt,
+      InMemoryFallbackCommitment<DraftDuelCommandPayload>
+    >,
+    InMemoryCommandRoom<DraftDuelRoomSnapshot, DraftDuelCommand> {
   draftState: DraftState | null;
   gameVotes: InMemoryGameVotes;
   rematchRequests: Set<DraftDuelParticipantId>;
@@ -159,7 +158,7 @@ export function createInMemoryDraftDuelTransport(options: {
 
   function rejection(
     roomId: string,
-    commandId: string,
+    commandId: DraftDuelCommand['commandId'],
     rejectionCode: string,
     revision: number,
   ): DraftDuelCommandReceipt {
@@ -251,331 +250,246 @@ export function createInMemoryDraftDuelTransport(options: {
     }
   }
 
-  function applyCommand(command: {
-    schemaVersion: 1;
-    roomId: string;
-    commandId: string;
-    ordinal?: number;
-    actorParticipantId: DraftDuelParticipantId;
-    payload: DraftDuelCommandPayload;
-    expectedRevision?: number;
-  }): DraftDuelCommandReceipt {
-    const record = store.require(command.roomId);
-    /*
-     * Milestone 2: the ordering of these checks is shared with Havoc via
-     * `decideCommandAdmission`. Draft Duel's published rejection codes are
-     * unchanged; the mapping below is the single place they are declared.
-     */
-    const admission = decideCommandAdmission({
-      commandId: command.commandId,
-      actor: command.actorParticipantId,
-      payload: command.payload,
-      expectedRevision: command.expectedRevision,
-      revision: record.snapshot.revision,
-      ordinal: command.ordinal,
-      accepted: record.commands.map((entry) => ({
+  const applyCommand = createRoomCommandRouter<
+    DraftDuelRoomSnapshot,
+    DraftDuelParticipantId,
+    DraftDuelCommand['commandId'],
+    DraftDuelCommand,
+    DraftDuelCommandPayload,
+    DraftDuelCommandReceipt,
+    string,
+    RoomRecord
+  >({
+    store,
+    clock,
+    commandIdSchema,
+    accepted: (record) =>
+      record.commands.map((entry) => ({
         commandId: entry.commandId,
         actor: entry.actorParticipantId,
         ordinal: entry.ordinal,
       })),
-      payloadHashOf: (commandId) => record.payloadHashes.get(commandId),
-      payloadSchema: draftDuelCommandPayloadSchema,
-      commandIdSchema,
-      codes: DRAFT_DUEL_REJECTION_CODES,
-      maxPayloadBytes: DRAFT_DUEL_ENVELOPE_MAX_BYTES,
-    });
-    if (admission.kind === 'rejected') {
-      return rejection(
-        command.roomId,
-        commandIdSchema.parse(command.commandId),
-        admission.code,
-        record.snapshot.revision,
-      );
-    }
-    const commandId = admission.commandId;
-    if (admission.kind === 'replayed') {
-      return commandReceipt(
-        record.snapshot.roomId,
-        commandId,
-        admission.ordinal ?? -1,
-        null,
-        record.snapshot.revision,
-      );
-    }
-    const payloadHash = admission.payloadHash;
-    const ordinal = record.commands.length;
-    const payload = admission.payload;
-    const actor = command.actorParticipantId;
-    const phase = record.snapshot.phase;
-    if (phase === 'integrity-failed' || phase === 'expired') {
-      return rejection(command.roomId, commandId, 'phase', record.snapshot.revision);
-    }
-    if (payload.kind === 'ready') {
-      if (phase !== 'lobby') {
-        return rejection(command.roomId, commandId, 'phase', record.snapshot.revision);
-      }
-      record.snapshot = memberWith(record.snapshot, actor, {
-        ready: payload.ready,
-        lastSeenAt: nowIso(clock),
-      });
-    } else if (payload.kind === 'settings') {
-      if (phase !== 'lobby') {
-        return rejection(command.roomId, commandId, 'phase', record.snapshot.revision);
-      }
-      if (actor !== 'p1') {
-        return rejection(command.roomId, commandId, 'membership', record.snapshot.revision);
-      }
-      record.snapshot = {
-        ...record.snapshot,
-        settings: {
-          ...record.snapshot.settings,
-          fairness: payload.fairness,
-          presentation: payload.presentation,
-        },
-        members: record.snapshot.members.map((member) => ({ ...member, ready: false })),
-      };
-    } else if (payload.kind === 'start') {
-      if (phase !== 'lobby') {
-        return rejection(command.roomId, commandId, 'phase', record.snapshot.revision);
-      }
-      if (actor !== 'p1') {
-        return rejection(command.roomId, commandId, 'membership', record.snapshot.revision);
-      }
-      if (
-        record.snapshot.members.length !== 2 ||
-        !record.snapshot.members.every((member) => member.online)
-      ) {
-        return rejection(command.roomId, commandId, 'not-ready', record.snapshot.revision);
-      }
-      const firstPicker = draftDuelFirstPickerFor(record.snapshot.rootSeed ?? '');
-      record.draftState = { pickOrdinal: 0, firstPicker, claimedPlayers: [] };
-      record.snapshot = {
-        ...record.snapshot,
-        phase: 'drafting',
-        series: {
-          homeWinner: draftDuelHomeWinnerFor(record.snapshot.rootSeed ?? ''),
-          games: [],
-          p1Wins: 0,
-          p2Wins: 0,
-          currentGameNumber: 1,
-          champion: null,
-        },
-        members: record.snapshot.members.map((member) => ({
-          ...member,
-          nextGameReady: null,
-          locked: false,
-        })),
-      };
-      stagePickDeadline(record, 0);
-    } else if (payload.kind === 'pick') {
-      const draftState = record.draftState;
-      if (phase !== 'drafting' || !draftState) {
-        return rejection(command.roomId, commandId, 'phase', record.snapshot.revision);
-      }
-      if (
-        actor !== pickerFor(draftState.firstPicker, draftState.pickOrdinal) ||
-        payload.pickOrdinal !== draftState.pickOrdinal
-      ) {
-        return rejection(command.roomId, commandId, 'turn', record.snapshot.revision);
-      }
-      if (draftState.claimedPlayers.includes(payload.playerId)) {
-        return rejection(command.roomId, commandId, 'claim-taken', record.snapshot.revision);
-      }
-      record.draftState = {
-        ...draftState,
-        claimedPlayers: [...draftState.claimedPlayers, payload.playerId],
-      };
-      advancePick(record);
-    } else if (payload.kind === 'reposition') {
-      const draftState = record.draftState;
-      if (phase !== 'drafting' || !draftState) {
-        return rejection(command.roomId, commandId, 'phase', record.snapshot.revision);
-      }
-      if (!draftState.claimedPlayers.includes(payload.playerId)) {
-        return rejection(command.roomId, commandId, 'illegal-move', record.snapshot.revision);
-      }
-    } else if (payload.kind === 'timeout-autopick') {
-      const draftState = record.draftState;
-      const deadline = record.snapshot.deadline;
-      if (phase !== 'drafting' || !draftState) {
-        return rejection(command.roomId, commandId, 'phase', record.snapshot.revision);
-      }
-      if (!deadline || clock() < Date.parse(deadline.deadlineAt)) {
-        return rejection(command.roomId, commandId, 'turn', record.snapshot.revision);
-      }
-      if (
-        deadline.participantId !== actor ||
-        actor !== pickerFor(draftState.firstPicker, draftState.pickOrdinal) ||
-        payload.pickOrdinal !== draftState.pickOrdinal
-      ) {
-        return rejection(command.roomId, commandId, 'turn', record.snapshot.revision);
-      }
-      if (
-        !record.fallback ||
-        record.fallback.cursor !== deadline.cursor ||
-        record.fallback.pickOrdinal !== payload.pickOrdinal ||
-        canonicalJson(record.fallback.payload) !== payloadHash
-      ) {
-        return rejection(command.roomId, commandId, 'illegal-move', record.snapshot.revision);
-      }
-      const timeoutCommandId = `timeout-${deadline.cursor}-${String(deadline.pickOrdinal)}`;
-      if (commandId !== timeoutCommandId) {
-        return rejection(command.roomId, commandId, 'illegal-move', record.snapshot.revision);
-      }
-      if (draftState.claimedPlayers.includes(payload.playerId)) {
-        return rejection(command.roomId, commandId, 'claim-taken', record.snapshot.revision);
-      }
-      record.draftState = {
-        ...draftState,
-        claimedPlayers: [...draftState.claimedPlayers, payload.playerId],
-      };
-      advancePick(record);
-    } else if (payload.kind === 'ready-next-game') {
-      const series = record.snapshot.series;
-      if (
-        (phase !== 'lineup-showdown' && phase !== 'preparing-game' && phase !== 'game-results') ||
-        !series
-      ) {
-        return rejection(command.roomId, commandId, 'phase', record.snapshot.revision);
-      }
-      if (payload.gameNumber !== series.currentGameNumber) {
-        return rejection(command.roomId, commandId, 'turn', record.snapshot.revision);
-      }
-      record.snapshot = memberWith(record.snapshot, actor, {
-        nextGameReady: payload.ready ? payload.gameNumber : null,
-        lastSeenAt: nowIso(clock),
-      });
-      if (payload.ready && phase !== 'preparing-game') {
-        record.snapshot = { ...record.snapshot, phase: 'preparing-game' };
-      }
-    } else if (payload.kind === 'broadcast-start') {
-      const series = record.snapshot.series;
-      if (phase !== 'preparing-game' || !series) {
-        return rejection(command.roomId, commandId, 'phase', record.snapshot.revision);
-      }
-      if (payload.gameNumber !== series.currentGameNumber) {
-        return rejection(command.roomId, commandId, 'turn', record.snapshot.revision);
-      }
-      const readyCount = record.snapshot.members.filter(
-        (member) => member.nextGameReady === payload.gameNumber,
-      ).length;
-      if (readyCount < 2) {
-        const autoStart = payload.auto === true && clock() - record.updatedAt >= 60_000;
-        if (!autoStart) {
-          return rejection(command.roomId, commandId, 'not-ready', record.snapshot.revision);
-        }
-        record.snapshot = {
-          ...record.snapshot,
-          members: record.snapshot.members.map((member) => ({
-            ...member,
-            nextGameReady: payload.gameNumber,
-          })),
-        };
-      }
-      record.snapshot = {
-        ...record.snapshot,
-        phase: 'broadcasting',
-        broadcast: {
-          gameNumber: payload.gameNumber,
-          startedAtIso: nowIso(clock),
-          durationMs: DRAFT_DUEL_BROADCAST_MS,
-        },
-        members: record.snapshot.members.map((member) => ({ ...member, nextGameReady: null })),
-      };
-    } else if (payload.kind === 'propose-result') {
-      const series = record.snapshot.series;
-      if ((phase !== 'broadcasting' && phase !== 'game-results') || !series) {
-        return rejection(command.roomId, commandId, 'phase', record.snapshot.revision);
-      }
-      if (payload.gameNumber !== series.currentGameNumber) {
-        return rejection(command.roomId, commandId, 'turn', record.snapshot.revision);
-      }
-      const home = draftDuelHomeForGameFor(series.homeWinner, payload.gameNumber);
-      if (payload.winner !== home && payload.winner !== otherParticipantId(home)) {
-        return rejection(command.roomId, commandId, 'illegal-move', record.snapshot.revision);
-      }
-      recordGameProposal(record.gameVotes, actor, payload);
-      record.snapshot = {
-        ...record.snapshot,
-        phase: phase === 'broadcasting' ? 'game-results' : phase,
-        resultDigest: payload.resultDigest,
-      };
-    } else if (payload.kind === 'confirm-result') {
-      const series = record.snapshot.series;
-      if ((phase !== 'broadcasting' && phase !== 'game-results') || !series) {
-        return rejection(command.roomId, commandId, 'phase', record.snapshot.revision);
-      }
-      if (payload.gameNumber !== series.currentGameNumber) {
-        return rejection(command.roomId, commandId, 'turn', record.snapshot.revision);
-      }
-      const hasProposal = record.commands.some(
-        (entry) =>
-          entry.payload.kind === 'propose-result' &&
-          entry.payload.gameNumber === payload.gameNumber &&
-          entry.payload.resultDigest === payload.resultDigest,
-      );
-      if (!hasProposal) {
-        return rejection(command.roomId, commandId, 'illegal-move', record.snapshot.revision);
-      }
-      recordGameConfirmation(record.gameVotes, actor, payload);
-      record.snapshot = {
-        ...record.snapshot,
-        phase: phase === 'broadcasting' ? 'game-results' : phase,
-      };
-      completeGame(record, payload.resultDigest);
-    } else if (payload.kind === 'rematch-request') {
-      if (phase !== 'championship') {
-        return rejection(command.roomId, commandId, 'phase', record.snapshot.revision);
-      }
-      record.rematchRequests.add(actor);
-    } else if (payload.kind === 'rematch-confirm') {
-      if (phase !== 'championship') {
-        return rejection(command.roomId, commandId, 'phase', record.snapshot.revision);
-      }
-      if (![...record.rematchRequests].some((requester) => requester !== actor)) {
-        return rejection(command.roomId, commandId, 'not-ready', record.snapshot.revision);
-      }
-    } else if (payload.kind === 'leave') {
-      record.snapshot = memberWith(record.snapshot, actor, { online: false });
-    } else {
-      if (phase !== 'lobby') {
-        return rejection(command.roomId, commandId, 'phase', record.snapshot.revision);
-      }
-      if (actor !== 'p1') {
-        return rejection(command.roomId, commandId, 'membership', record.snapshot.revision);
-      }
-      const nextCode = store.rotateCode(record);
-      record.snapshot = memberWith(record.snapshot, 'p2', idleMember('p2'));
-      record.snapshot = {
-        ...record.snapshot,
-        code: nextCode,
-        codeActive: true,
-      };
-    }
-    record.commands.push({
+    admissionOrdinal: (command) => command.ordinal,
+    payloadSchema: () => draftDuelCommandPayloadSchema,
+    codes: DRAFT_DUEL_REJECTION_CODES,
+    maxPayloadBytes: DRAFT_DUEL_ENVELOPE_MAX_BYTES,
+    rejectionReceipt: (record, commandId, rejectionCode) =>
+      rejection(record.snapshot.roomId, commandId, rejectionCode, record.snapshot.revision),
+    acceptedReceipt: (record, commandId, ordinal, revision) =>
+      commandReceipt(record.snapshot.roomId, commandId, ordinal ?? -1, null, revision),
+    buildCommand: ({ record, commandId, actor, payload, ordinal }) => ({
       schemaVersion: 1,
       roomId: record.snapshot.roomId,
       commandId,
       ordinal,
       actorParticipantId: actor,
       payload,
-    });
-    rememberAcceptedCommand(record, commandId, payloadHash);
-    record.snapshot = {
+    }),
+    updateSnapshot: ({ record, revision }) => ({
       ...record.snapshot,
       commandCount: record.commands.length,
-      revision: record.snapshot.revision + 1,
-    };
-    record.updatedAt = clock();
-    store.emit(record);
-    return commandReceipt(
-      record.snapshot.roomId,
-      commandId,
-      ordinal,
-      null,
-      record.snapshot.revision,
-    );
-  }
+      revision,
+    }),
+    applyPayload: ({ record, commandId, actor, payload, payloadHash }) => {
+      const phase = record.snapshot.phase;
+      if (phase === 'integrity-failed' || phase === 'expired') return 'phase';
+      if (payload.kind === 'ready') {
+        if (phase !== 'lobby') return 'phase';
+        record.snapshot = memberWith(record.snapshot, actor, {
+          ready: payload.ready,
+          lastSeenAt: nowIso(clock),
+        });
+      } else if (payload.kind === 'settings') {
+        if (phase !== 'lobby') return 'phase';
+        if (actor !== 'p1') return 'membership';
+        record.snapshot = {
+          ...record.snapshot,
+          settings: {
+            ...record.snapshot.settings,
+            fairness: payload.fairness,
+            presentation: payload.presentation,
+          },
+          members: record.snapshot.members.map((member) => ({ ...member, ready: false })),
+        };
+      } else if (payload.kind === 'start') {
+        if (phase !== 'lobby') return 'phase';
+        if (actor !== 'p1') return 'membership';
+        if (
+          record.snapshot.members.length !== 2 ||
+          !record.snapshot.members.every((member) => member.online)
+        ) {
+          return 'not-ready';
+        }
+        const firstPicker = draftDuelFirstPickerFor(record.snapshot.rootSeed ?? '');
+        record.draftState = { pickOrdinal: 0, firstPicker, claimedPlayers: [] };
+        record.snapshot = {
+          ...record.snapshot,
+          phase: 'drafting',
+          series: {
+            homeWinner: draftDuelHomeWinnerFor(record.snapshot.rootSeed ?? ''),
+            games: [],
+            p1Wins: 0,
+            p2Wins: 0,
+            currentGameNumber: 1,
+            champion: null,
+          },
+          members: record.snapshot.members.map((member) => ({
+            ...member,
+            nextGameReady: null,
+            locked: false,
+          })),
+        };
+        stagePickDeadline(record, 0);
+      } else if (payload.kind === 'pick') {
+        const draftState = record.draftState;
+        if (phase !== 'drafting' || !draftState) return 'phase';
+        if (
+          actor !== pickerFor(draftState.firstPicker, draftState.pickOrdinal) ||
+          payload.pickOrdinal !== draftState.pickOrdinal
+        ) {
+          return 'turn';
+        }
+        if (draftState.claimedPlayers.includes(payload.playerId)) {
+          return 'claim-taken';
+        }
+        record.draftState = {
+          ...draftState,
+          claimedPlayers: [...draftState.claimedPlayers, payload.playerId],
+        };
+        advancePick(record);
+      } else if (payload.kind === 'reposition') {
+        const draftState = record.draftState;
+        if (phase !== 'drafting' || !draftState) return 'phase';
+        if (!draftState.claimedPlayers.includes(payload.playerId)) return 'illegal-move';
+      } else if (payload.kind === 'timeout-autopick') {
+        const draftState = record.draftState;
+        const deadline = record.snapshot.deadline;
+        if (phase !== 'drafting' || !draftState) return 'phase';
+        if (!deadline || clock() < Date.parse(deadline.deadlineAt)) return 'turn';
+        if (
+          deadline.participantId !== actor ||
+          actor !== pickerFor(draftState.firstPicker, draftState.pickOrdinal) ||
+          payload.pickOrdinal !== draftState.pickOrdinal
+        ) {
+          return 'turn';
+        }
+        if (
+          !record.fallback ||
+          record.fallback.cursor !== deadline.cursor ||
+          record.fallback.pickOrdinal !== payload.pickOrdinal ||
+          canonicalJson(record.fallback.payload) !== payloadHash
+        ) {
+          return 'illegal-move';
+        }
+        const timeoutCommandId = `timeout-${deadline.cursor}-${String(deadline.pickOrdinal)}`;
+        if (commandId !== timeoutCommandId) return 'illegal-move';
+        if (draftState.claimedPlayers.includes(payload.playerId)) {
+          return 'claim-taken';
+        }
+        record.draftState = {
+          ...draftState,
+          claimedPlayers: [...draftState.claimedPlayers, payload.playerId],
+        };
+        advancePick(record);
+      } else if (payload.kind === 'ready-next-game') {
+        const series = record.snapshot.series;
+        if (
+          (phase !== 'lineup-showdown' && phase !== 'preparing-game' && phase !== 'game-results') ||
+          !series
+        ) {
+          return 'phase';
+        }
+        if (payload.gameNumber !== series.currentGameNumber) return 'turn';
+        record.snapshot = memberWith(record.snapshot, actor, {
+          nextGameReady: payload.ready ? payload.gameNumber : null,
+          lastSeenAt: nowIso(clock),
+        });
+        if (payload.ready && phase !== 'preparing-game') {
+          record.snapshot = { ...record.snapshot, phase: 'preparing-game' };
+        }
+      } else if (payload.kind === 'broadcast-start') {
+        const series = record.snapshot.series;
+        if (phase !== 'preparing-game' || !series) return 'phase';
+        if (payload.gameNumber !== series.currentGameNumber) return 'turn';
+        const readyCount = record.snapshot.members.filter(
+          (member) => member.nextGameReady === payload.gameNumber,
+        ).length;
+        if (readyCount < 2) {
+          const autoStart = payload.auto === true && clock() - record.updatedAt >= 60_000;
+          if (!autoStart) return 'not-ready';
+          record.snapshot = {
+            ...record.snapshot,
+            members: record.snapshot.members.map((member) => ({
+              ...member,
+              nextGameReady: payload.gameNumber,
+            })),
+          };
+        }
+        record.snapshot = {
+          ...record.snapshot,
+          phase: 'broadcasting',
+          broadcast: {
+            gameNumber: payload.gameNumber,
+            startedAtIso: nowIso(clock),
+            durationMs: DRAFT_DUEL_BROADCAST_MS,
+          },
+          members: record.snapshot.members.map((member) => ({ ...member, nextGameReady: null })),
+        };
+      } else if (payload.kind === 'propose-result') {
+        const series = record.snapshot.series;
+        if ((phase !== 'broadcasting' && phase !== 'game-results') || !series) return 'phase';
+        if (payload.gameNumber !== series.currentGameNumber) return 'turn';
+        const home = draftDuelHomeForGameFor(series.homeWinner, payload.gameNumber);
+        if (payload.winner !== home && payload.winner !== otherParticipantId(home)) {
+          return 'illegal-move';
+        }
+        recordGameProposal(record.gameVotes, actor, payload);
+        record.snapshot = {
+          ...record.snapshot,
+          phase: phase === 'broadcasting' ? 'game-results' : phase,
+          resultDigest: payload.resultDigest,
+        };
+      } else if (payload.kind === 'confirm-result') {
+        const series = record.snapshot.series;
+        if ((phase !== 'broadcasting' && phase !== 'game-results') || !series) return 'phase';
+        if (payload.gameNumber !== series.currentGameNumber) return 'turn';
+        const hasProposal = record.commands.some(
+          (entry) =>
+            entry.payload.kind === 'propose-result' &&
+            entry.payload.gameNumber === payload.gameNumber &&
+            entry.payload.resultDigest === payload.resultDigest,
+        );
+        if (!hasProposal) return 'illegal-move';
+        recordGameConfirmation(record.gameVotes, actor, payload);
+        record.snapshot = {
+          ...record.snapshot,
+          phase: phase === 'broadcasting' ? 'game-results' : phase,
+        };
+        completeGame(record, payload.resultDigest);
+      } else if (payload.kind === 'rematch-request') {
+        if (phase !== 'championship') return 'phase';
+        record.rematchRequests.add(actor);
+      } else if (payload.kind === 'rematch-confirm') {
+        if (phase !== 'championship') return 'phase';
+        if (![...record.rematchRequests].some((requester) => requester !== actor)) {
+          return 'not-ready';
+        }
+      } else if (payload.kind === 'leave') {
+        record.snapshot = memberWith(record.snapshot, actor, { online: false });
+      } else {
+        if (phase !== 'lobby') return 'phase';
+        if (actor !== 'p1') return 'membership';
+        const nextCode = store.rotateCode(record);
+        record.snapshot = memberWith(record.snapshot, 'p2', idleMember('p2'));
+        record.snapshot = {
+          ...record.snapshot,
+          code: nextCode,
+          codeActive: true,
+        };
+      }
+      return null;
+    },
+  });
 
   async function createRoom(
     settingsInput: Omit<DraftDuelRoomSettings, 'schemaVersion' | 'timerPolicyVersion'> &
@@ -632,6 +546,7 @@ export function createInMemoryDraftDuelTransport(options: {
     const record: RoomRecord = {
       ...baseRoomRecord({ snapshot, code, codeExpiresAt, now }),
       commands: [],
+      commandRevisions: [],
       payloadHashes: new Map(),
       draftState: null,
       gameVotes: emptyGameVotes(),

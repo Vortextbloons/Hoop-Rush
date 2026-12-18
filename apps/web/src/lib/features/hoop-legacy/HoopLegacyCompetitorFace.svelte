@@ -58,22 +58,5 @@
     fallbackInitials={initialsOf(displayName)}
   />
 {:else}
-  <span class="hl-competitor-initials" aria-hidden="true">{initialsOf(displayName)}</span>
+  <span class="hl-face-fb h-9 w-9" aria-hidden="true">{initialsOf(displayName)}</span>
 {/if}
-
-<style>
-  .hl-competitor-initials {
-    display: grid;
-    width: 2.25rem;
-    height: 2.25rem;
-    flex: none;
-    place-items: center;
-    border: 1px solid var(--hl-line-strong);
-    border-radius: 0.5rem;
-    background: var(--hl-surface-3);
-    color: var(--hl-focus);
-    font-family: var(--font-display);
-    font-size: 0.8rem;
-    font-weight: 800;
-  }
-</style>

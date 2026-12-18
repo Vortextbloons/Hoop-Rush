@@ -30,39 +30,39 @@
   );
 </script>
 
-<Panel as="section" padding="lg" class="hl-free-agency" aria-label="Veteran free-agent offers">
+<Panel as="section" padding="lg" aria-label="Veteran free-agent offers">
   <HoopLegacyPanelHead
     kicker={`Free agency · ${freeAgency.seasonLabel}`}
-    kickerClass="hl-kicker"
+    kickerClass="hl-kick"
     title={freeAgency.headline}
     level={2}
-    titleClass="hl-action-title"
+    titleClass="hl-title"
     roomy
     badgeTone="accent"
     badgeLabel="Unsigned"
   >
-    <p class="hl-free-agency-copy">{freeAgency.description}</p>
+    <p class="hl-copy">{freeAgency.description}</p>
   </HoopLegacyPanelHead>
 
-  <div class="hl-free-agency-athlete">
-    <span class="hl-free-agency-photo">
-      <PortraitFace
-        portraitId={freeAgency.portrait.id ?? null}
-        size="fill"
-        class="hl-free-agency-portrait"
-        fallbackInitials={freeAgency.portrait.initials || 'HL'}
-      />
-    </span>
-    <span class="hl-free-agency-identity">
-      <strong>{freeAgency.displayName}</strong>
-      <span>{freeAgency.positionLabel} · Age {freeAgency.age}</span>
+  <div
+    class="relative mt-4 flex h-28 items-end overflow-hidden rounded-xl border border-[var(--hl-line)]"
+  >
+    <PortraitFace
+      portraitId={freeAgency.portrait.id ?? null}
+      size="fill"
+      class="absolute inset-0 h-full w-full"
+      fallbackInitials={freeAgency.portrait.initials || 'HL'}
+    />
+    <span class="relative z-[1] grid gap-0.5 p-3">
+      <strong class="font-display text-xl uppercase">{freeAgency.displayName}</strong>
+      <span class="hl-muted text-sm">{freeAgency.positionLabel} · Age {freeAgency.age}</span>
     </span>
     <HoopLegacyOverallChip overall={freeAgency.overall} variant="fa" />
   </div>
 
   {#if freeAgency.offers.length > 0}
-    <fieldset class="hl-offers" disabled={freeAgency.busy}>
-      <legend class="hl-offers-title">Choose a contract</legend>
+    <fieldset class="hl-fset mt-4" disabled={freeAgency.busy}>
+      <legend class="hl-legend--sm">Choose a contract</legend>
       {#each freeAgency.offers as offer (offer.offerId)}
         <HoopLegacyOfferOption
           team={offer.team}
@@ -73,21 +73,17 @@
           mode="fa-offer"
           onchange={() => onSelectOffer(offer.offerId)}
         >
-          <span class="hl-fa-offer-name">{offer.team.label}</span>
-          <span class="hl-fa-offer-terms">
-            {offer.yearsLabel} · {offer.salaryLabel} per year
-          </span>
-          <span class="hl-fa-offer-role">{offer.roleLabel} · {offer.minutesLabel}</span>
+          <strong>{offer.team.label}</strong>
+          <span class="hl-sub">{offer.yearsLabel} · {offer.salaryLabel} per year</span>
+          <span class="hl-sub">{offer.roleLabel} · {offer.minutesLabel}</span>
           {#if offer.perkLabel !== null}
-            <span class="hl-fa-offer-perk">
-              <Badge tone="accent">Rare perk · {offer.perkLabel}</Badge>
-            </span>
+            <span><Badge tone="accent">Rare perk · {offer.perkLabel}</Badge></span>
           {/if}
         </HoopLegacyOfferOption>
       {/each}
     </fieldset>
 
-    <div class="hl-free-agency-actions">
+    <div class="hl-actions">
       <Button
         tone="primary"
         loading={freeAgency.busy}
@@ -102,12 +98,12 @@
             : `Sign with the ${selected.team.label}`}
       </Button>
     </div>
-    <p class="hl-free-agency-note" role="status">
+    <p class="hl-note" role="status">
       The offers are saved with the career. Nothing is signed until you accept one, and reloading
       returns to this same market.
     </p>
   {:else}
-    <p class="hl-free-agency-empty">
+    <p class="hl-note">
       No offer is available right now. Reload the saved career to check the market again.
     </p>
   {/if}
@@ -127,128 +123,3 @@
     </Alert>
   {/if}
 </Panel>
-
-<style>
-  :global(.hl-free-agency) {
-    border-color: #2b4560;
-    background:
-      linear-gradient(150deg, color-mix(in srgb, var(--hl-gold) 7%, transparent), transparent 48%),
-      var(--hl-panel);
-  }
-
-  .hl-free-agency-copy {
-    max-width: 58rem;
-    margin: 0.45rem 0 0;
-    color: var(--hl-muted);
-    font-size: 0.84rem;
-    line-height: 1.55;
-  }
-
-  .hl-free-agency-athlete {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    margin-top: 1rem;
-    padding: 0.7rem;
-    border: 1px solid var(--hl-line);
-    border-radius: 0.8rem;
-    background: color-mix(in srgb, var(--hl-navy) 45%, transparent);
-  }
-
-  .hl-free-agency-photo {
-    display: grid;
-    width: 3.2rem;
-    height: 3.2rem;
-    flex: 0 0 auto;
-    place-items: center;
-    overflow: hidden;
-    border: 1px solid var(--hl-line-strong);
-    border-radius: 0.55rem;
-    background: var(--hl-panel-raised);
-  }
-
-  :global(.hl-free-agency-portrait) {
-    width: 100%;
-    height: 100%;
-  }
-
-  .hl-free-agency-identity {
-    display: grid;
-    min-width: 0;
-    flex: 1;
-    gap: 0.1rem;
-  }
-
-  .hl-free-agency-identity strong {
-    color: var(--hl-paper);
-    font-family: var(--font-display);
-    font-size: 1.25rem;
-    font-weight: 800;
-    line-height: 1.05;
-    overflow-wrap: anywhere;
-    text-transform: uppercase;
-  }
-
-  .hl-free-agency-identity span {
-    color: var(--hl-muted);
-    font-size: 0.72rem;
-    line-height: 1.4;
-  }
-
-  .hl-offers {
-    display: grid;
-    gap: 0.55rem;
-    margin: 1rem 0 0;
-    padding: 0;
-    border: 0;
-  }
-
-  :global(.hl-fa-logo) {
-    width: 2rem;
-    height: 2rem;
-  }
-
-  .hl-fa-offer-name {
-    color: var(--hl-paper);
-    font-family: var(--font-display);
-    font-size: 1.15rem;
-    font-weight: 800;
-    line-height: 1.1;
-    overflow-wrap: anywhere;
-    text-transform: uppercase;
-  }
-
-  .hl-fa-offer-terms {
-    color: var(--hl-gold);
-    font-family: var(--font-mono);
-    font-size: 0.66rem;
-    letter-spacing: 0.04em;
-    line-height: 1.4;
-    text-transform: uppercase;
-  }
-
-  .hl-fa-offer-perk {
-    margin-top: 0.15rem;
-  }
-
-  .hl-free-agency-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.625rem;
-    margin-top: 1rem;
-  }
-
-  .hl-free-agency-note,
-  .hl-free-agency-empty {
-    margin: 0.7rem 0 0;
-    color: var(--hl-muted);
-    font-size: 0.72rem;
-    line-height: 1.5;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .hl-free-agency-actions :global(.ui-btn) {
-      transition: none;
-    }
-  }
-</style>
