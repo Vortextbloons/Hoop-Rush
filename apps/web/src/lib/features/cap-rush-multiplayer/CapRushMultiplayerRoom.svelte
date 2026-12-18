@@ -19,7 +19,7 @@
   import { seatLabel, seatOrder } from './cap-rush-multiplayer-presentation.js';
   import { variantLabel } from '../cap-rush/cap-rush-presentation.js';
   import { loadLobbyId } from '#lib/features/multiplayer/multiplayer-lobby.js';
-  import { LobbyAutoStart } from '#lib/features/multiplayer/lobby-auto-start.js';
+  import { RoomLobbyAutoStart } from '#lib/features/multiplayer/lobby-auto-start.svelte.js';
   import Panel from '#lib/components/ui/Panel.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
@@ -93,27 +93,19 @@
 
   // Shared-lobby matches start once both seats are present. Direct invites keep
   // the explicit Start recruitment button in the room's own lobby.
-  const autoStart = new LobbyAutoStart();
-  let autoStartFailed = $state(false);
-  $effect(() => {
-    if (!lobbyId || game === null) return;
-    const gate = {
-      sharedLobby: true,
-      isHost: controller.isHost,
-      bothOnline,
-      phase: game.phase,
-      roomKey: roomId,
-    };
-    if (!autoStart.shouldStart(gate)) return;
-    void autoStart
-      .run(roomId, () => controller.startLeague())
-      .then(() => {
-        autoStartFailed = false;
-      })
-      .catch(() => {
-        autoStartFailed = true;
-      });
-  });
+  const autoStart = new RoomLobbyAutoStart(
+    () =>
+      lobbyId && game !== null
+        ? {
+            sharedLobby: true,
+            isHost: controller.isHost,
+            bothOnline,
+            phase: game.phase,
+            roomKey: roomId,
+          }
+        : null,
+    () => controller.startLeague(),
+  );
 </script>
 
 <div class="px-3 pb-8 sm:px-6">
@@ -241,7 +233,7 @@
 
           {#if controller.isHost}
             <div class="flex flex-col gap-2">
-              {#if lobbyId && !autoStartFailed}
+              {#if lobbyId && !autoStart.failed}
                 <p class="text-xs text-muted-foreground" role="status">
                   {bothOnline
                     ? 'Starting the recruitment for both players…'
@@ -257,7 +249,7 @@
                     void controller.startLeague();
                   }}
                 >
-                  {autoStartFailed ? 'Retry start' : 'Start recruitment'}
+                  {autoStart.failed ? 'Retry start' : 'Start recruitment'}
                 </button>
               {/if}
               {#if !bothOnline}

@@ -9,26 +9,20 @@ import type {
 } from '@hoop-rush/data-contracts';
 import {
   CAP_RUSH_PLAYOFF_ROUNDS,
-  capRushConferenceStandingsEntries,
+  capRushPlayoffSeriesId,
   capRushSeriesConferenceOf,
   capRushSeriesComplete,
   capRushSeriesWins,
   capRushSeriesWinner,
 } from '@hoop-rush/data-contracts';
-import { conferenceOpeningSeries, playoffSeriesFields } from '../conference-playoffs.ts';
+import {
+  advancePlayoffRound,
+  openingSeries,
+  playoffSeriesFields,
+  playoffSeriesForTeam,
+} from '../../league/playoffs.ts';
 import { capRushFinalsMvpOf, capRushNextPlayoffGamePlan } from './playoff-shared.ts';
 import { capRushFinalsHomeCourtOf } from './conference-standings.ts';
-
-function entryOf(
-  standings: CapRushConferenceStandings,
-  teamId: string,
-): CapRushLeagueStandingsEntry {
-  const entry = capRushConferenceStandingsEntries(standings).find(
-    (candidate) => candidate.teamId === teamId,
-  );
-  if (entry === undefined) throw new Error(`cap rush bracket: unknown team ${teamId}`);
-  return entry;
-}
 
 function seriesOf(
   round: number,
@@ -37,6 +31,7 @@ function seriesOf(
   road: CapRushLeagueStandingsEntry,
 ): CapRushConferenceSeries {
   return {
+    seriesId: capRushPlayoffSeriesId(round, seriesSlot),
     ...playoffSeriesFields(round, seriesSlot, homeCourt, road),
     conference: capRushSeriesConferenceOf(round, seriesSlot),
     games: [],
@@ -46,7 +41,7 @@ function seriesOf(
 export function capRushConferenceOpeningSeries(
   standings: CapRushConferenceStandings,
 ): CapRushConferenceSeries[] {
-  return conferenceOpeningSeries(
+  return openingSeries(
     [standings.west.entries, standings.east.entries],
     (seriesSlot, homeCourt, road) => seriesOf(1, seriesSlot, homeCourt, road),
     'cap rush bracket: opening seeds are missing',
@@ -58,12 +53,7 @@ export function capRushConferenceSeriesForTeam(
   teamId: string,
   round: number,
 ): CapRushConferenceSeries | null {
-  return (
-    postseason.series.find(
-      (series) =>
-        series.round === round && (series.highTeamId === teamId || series.lowTeamId === teamId),
-    ) ?? null
-  );
+  return playoffSeriesForTeam(postseason.series, teamId, round) ?? null;
 }
 
 function createNextRound(input: {
@@ -79,39 +69,26 @@ function createNextRound(input: {
     .sort((left, right) => left.seriesSlot - right.seriesSlot);
   if (current.some((series) => !capRushSeriesComplete(series))) return [];
   if (postseason.series.some((series) => series.round === currentRound + 1)) return [];
-  const winners: CapRushLeagueStandingsEntry[] = [];
-  for (const series of current) {
-    const winner = capRushSeriesWinner(series);
-    if (winner === null) return [];
-    winners.push(entryOf(standings, winner));
-  }
-  const next: CapRushConferenceSeries[] = [];
-  if (currentRound + 1 === CAP_RUSH_PLAYOFF_ROUNDS) {
-    const west = winners.find((entry) => entry.conference === 'west');
-    const east = winners.find((entry) => entry.conference === 'east');
-    if (west === undefined || east === undefined) {
-      throw new Error('cap rush bracket: the Finals requires one champion per conference');
-    }
-    const homeCourtId = capRushFinalsHomeCourtOf({
-      leftTeamId: west.teamId,
-      rightTeamId: east.teamId,
-      standings,
-      games: standings.games,
-    });
-    const homeCourt = homeCourtId === west.teamId ? west : east;
-    const road = homeCourtId === west.teamId ? east : west;
-    next.push(seriesOf(currentRound + 1, 0, homeCourt, road));
-  } else {
-    for (let index = 0; index < winners.length; index += 2) {
-      const first = winners[index];
-      const second = winners[index + 1];
-      if (first === undefined || second === undefined) break;
-      const homeCourt = first.seed <= second.seed ? first : second;
-      const road = first.seed <= second.seed ? second : first;
-      next.push(seriesOf(currentRound + 1, index / 2, homeCourt, road));
-    }
-  }
-  return next;
+  return advancePlayoffRound({
+    round: currentRound + 1,
+    previous: current,
+    rows: [...standings.west.entries, ...standings.east.entries],
+    finalsRound: CAP_RUSH_PLAYOFF_ROUNDS,
+    seriesOf: (round, seriesSlot, homeCourt, road) => seriesOf(round, seriesSlot, homeCourt, road),
+    finalsHomeCourtId: (left, right) => {
+      if (left.conference === right.conference) {
+        throw new Error('cap rush bracket: the Finals requires one champion per conference');
+      }
+      return capRushFinalsHomeCourtOf({
+        leftTeamId: left.teamId,
+        rightTeamId: right.teamId,
+        standings,
+        games: standings.games,
+      });
+    },
+    incompleteSeriesMessage: () => 'cap rush bracket: incomplete series',
+    unknownWinnerMessage: (teamId) => `cap rush bracket: unknown team ${teamId}`,
+  });
 }
 
 export function capRushRefreshConferencePostseason(input: {
@@ -126,13 +103,15 @@ export function capRushRefreshConferencePostseason(input: {
   if (standings !== null && next.phase === 'playoffs' && next.series.length > 0) {
     const latestRound = Math.max(...next.series.map((series) => series.round));
     const userSeries = capRushConferenceSeriesForTeam(next, input.userTeamId, latestRound);
-    if (userSeries !== null && capRushSeriesComplete(userSeries)) {
-      if (capRushSeriesWinner(userSeries) !== input.userTeamId) {
-        next = {
-          ...next,
-          userOutcome: { status: 'eliminated', round: latestRound },
-        };
-      }
+    if (
+      userSeries !== null &&
+      capRushSeriesComplete(userSeries) &&
+      capRushSeriesWinner(userSeries) !== input.userTeamId
+    ) {
+      next = {
+        ...next,
+        userOutcome: { status: 'eliminated', round: latestRound },
+      };
     }
   }
   const added = createNextRound({ postseason: next });

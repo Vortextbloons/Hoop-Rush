@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
 import {
   CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS,
   CAP_RUSH_CONFERENCE_SIZE,
@@ -99,37 +100,21 @@ export const fullCourtSeasonSchema = z
     const teamIds = new Set<string>();
     for (const team of season.teams) {
       if (teamIds.has(team.teamId)) {
-        context.addIssue({
-          code: 'custom',
-          path: ['teams'],
-          message: `team ${team.teamId} appears twice`,
-        });
+        addIssue(context, ['teams'], `team ${team.teamId} appears twice`);
       }
       teamIds.add(team.teamId);
     }
     if (!teamIds.has(season.userTeamId)) {
-      context.addIssue({
-        code: 'custom',
-        path: ['userTeamId'],
-        message: 'the user team must be part of the locked season',
-      });
+      addIssue(context, ['userTeamId'], 'the user team must be part of the locked season');
     }
     const gameIds = new Set<string>();
     for (const game of season.games) {
       if (gameIds.has(game.gameId)) {
-        context.addIssue({
-          code: 'custom',
-          path: ['games'],
-          message: `fixture ${game.gameId} appears twice`,
-        });
+        addIssue(context, ['games'], `fixture ${game.gameId} appears twice`);
       }
       gameIds.add(game.gameId);
       if (!teamIds.has(game.homeTeamId) || !teamIds.has(game.awayTeamId)) {
-        context.addIssue({
-          code: 'custom',
-          path: ['games'],
-          message: `fixture ${game.gameId} references an unknown team`,
-        });
+        addIssue(context, ['games'], `fixture ${game.gameId} references an unknown team`);
       }
     }
   });
@@ -174,11 +159,7 @@ export const fullCourtStandingsSchema = z
       qualified.length !== standings.qualifiedTeamIds.length ||
       qualified.some((teamId) => !standings.qualifiedTeamIds.includes(teamId))
     ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['qualifiedTeamIds'],
-        message: 'qualified teams must match the standings rows',
-      });
+      addIssue(context, ['qualifiedTeamIds'], 'qualified teams must match the standings rows');
     }
   });
 export type FullCourtStandings = z.infer<typeof fullCourtStandingsSchema>;

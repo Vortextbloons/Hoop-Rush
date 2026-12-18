@@ -70,3 +70,147 @@
 .hl-world .ui-page-eyebrow {
   color: var(--hl-focus);
 }
+
+.hl-world .hl-kicker--sans {
+  color: var(--hl-focus);
+  font-family: var(--font-sans);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.hl-world .hl-kicker--mono {
+  color: var(--hl-focus);
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.11em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.hl-world .hl-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.hl-world .hl-panel-head--roomy {
+  gap: 0.75rem;
+}
+
+.hl-world .hl-action-title,
+.hl-world .hl-offseason-title {
+  margin: 0.2rem 0 0;
+  color: var(--hl-paper);
+  font-family: var(--font-display);
+  font-size: clamp(1.7rem, 3.4vw, 2.3rem);
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  line-height: 0.98;
+  overflow-wrap: anywhere;
+  text-transform: uppercase;
+}
+
+.hl-career-world .hl-action-buttons,
+.hl-world .hl-offseason-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  margin-top: 1rem;
+}
+
+.hl-world .hl-action-note,
+.hl-world .hl-offseason-note {
+  margin: 0.7rem 0 0;
+  color: var(--hl-muted);
+  font-size: 0.72rem;
+  line-height: 1.5;
+}
+
+.hl-world .hl-offers-title {
+  margin-bottom: 0.15rem;
+  color: var(--hl-muted);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.hl-world .hl-ledger-select:focus-visible,
+.hl-world .hl-dest-nav-tab:focus-visible,
+.hl-world .hl-approach:has(.hl-approach-input:focus-visible),
+.hl-world .hl-training-option:has(.hl-training-input:focus-visible),
+.hl-world .hl-import-control input:focus-visible,
+.hl-world .hl-contract-option:has(input:focus-visible),
+.hl-world .hl-retire:has(input:focus-visible),
+.hl-world .hl-plan-card:has(input:focus-visible),
+.hl-world .hl-plan-none:has(input:focus-visible),
+.hl-world .hl-skill-chip:has(input:focus-visible),
+.hl-world .hl-bracket-mobile summary:focus-visible,
+.hl-world .hl-position-option:focus-visible,
+.hl-world .hl-box-close:focus-visible {
+  outline: 2px solid var(--hl-focus);
+  outline-offset: 2px;
+}
+
+.hl-world .hl-cap-select:focus-visible,
+.hl-world .hl-draft-skip:focus-visible,
+.hl-world .hl-style-clear:focus-visible,
+.hl-world .hl-rating-step:focus-visible,
+.hl-world .hl-path-option:focus-visible,
+.hl-world .hl-position:focus-visible,
+.hl-world .hl-assessment-option:focus-visible,
+.hl-world .hl-assessment-skip:focus-visible,
+.hl-world .hl-path-card:has(.hl-path-input:focus-visible),
+.hl-world .hl-story:focus-visible {
+  outline: 3px solid var(--hl-focus);
+  outline-offset: 2px;
+}
+
+.hl-world .hl-anchor {
+  scroll-margin-block-start: 5rem;
+}
+
+.hl-world .hl-scout-range-label {
+  color: var(--hl-muted);
+  font-size: 0.62rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.hl-world .hl-offer-meta,
+.hl-world .hl-fa-offer-role {
+  color: var(--hl-muted);
+  font-size: 0.7rem;
+  line-height: 1.4;
+}
+
+.hl-world .hl-draft-overall span,
+.hl-world .hl-free-agency-overall span {
+  color: var(--hl-muted);
+  font-family: var(--font-mono);
+  font-size: 0.5rem;
+  letter-spacing: 0.1em;
+}
+
+@media (max-width: 560px) {
+  .hl-world div.hl-draft-actions,
+  .hl-world div.hl-free-agency-actions,
+  .hl-world div.hl-setup-buttons,
+  .hl-world div.hl-recovery-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .hl-world .hl-draft-actions .ui-btn,
+  .hl-world .hl-free-agency-actions .ui-btn,
+  .hl-world .hl-setup-buttons .ui-btn,
+  .hl-world .hl-recovery-actions .ui-btn,
+  .hl-world .hl-save-actions .ui-btn {
+    width: 100%;
+  }
+}

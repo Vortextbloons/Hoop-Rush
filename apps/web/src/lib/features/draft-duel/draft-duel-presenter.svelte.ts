@@ -37,10 +37,6 @@ import {
   type GamecastVisibleState,
 } from '#lib/gamecast/gamecast-playback.js';
 import { draftDuelFeedLines, type DraftDuelFeedLine } from './draft-duel-broadcast-view';
-import {
-  reactionFromTransient,
-  RoomConsiderationTimer,
-} from '#lib/features/multiplayer/room-presenter-plumbing.js';
 import { RoomPresenterCore } from '#lib/features/multiplayer/room-presenter-core.svelte.js';
 
 function otherParticipant(participantId: DraftDuelParticipantId): DraftDuelParticipantId {
@@ -51,30 +47,16 @@ export class DraftDuelPresenter extends RoomPresenterCore<
   DraftDuelParticipantId,
   DraftDuelTransientEvent,
   DraftDuelSessionView,
-  DraftDuelSession
+  DraftDuelSession,
+  { displayName: string; seasonKey: string },
+  ReactionKey
 > {
   assets = $state.raw<DraftDuelSessionAssets | null>(null);
   snapshot = $state.raw<DraftDuelRoomSnapshot | null>(null);
   draft = $state.raw<DraftDuelDraft | null>(null);
   outputs = $state.raw<Record<number, DraftDuelGameOutput>>({});
   verification = $state.raw<DraftDuelPartiallyVerified[]>([]);
-  consideration = $state<{ displayName: string; seasonKey: string } | null>(null);
-  reaction = $state<{
-    participantId: DraftDuelParticipantId;
-    reaction: ReactionKey;
-    atMs: number;
-  } | null>(null);
-  muted = $state(false);
   private completedRecap = $state.raw<DraftDuelCompletionRecap | null>(null);
-  private readonly considerationTimer = new RoomConsiderationTimer<{
-    displayName: string;
-    seasonKey: string;
-  }>(
-    (value) => {
-      this.consideration = value;
-    },
-    () => this.consideration,
-  );
 
   constructor(session: DraftDuelSession = createDraftDuelSession()) {
     super(session);
@@ -259,10 +241,6 @@ export class DraftDuelPresenter extends RoomPresenterCore<
     await this.session.react(reaction);
   }
 
-  setMuted(muted: boolean): void {
-    this.muted = muted;
-  }
-
   seriesGameEntries(): DraftDuelSeriesGame[] {
     return this.series?.games ?? [];
   }
@@ -280,10 +258,6 @@ export class DraftDuelPresenter extends RoomPresenterCore<
     this.completedRecap = view.completedRecap;
   }
 
-  protected onDispose(): void {
-    this.considerationTimer.clear();
-  }
-
   protected onTransient(event: DraftDuelTransientEvent): void {
     if (this.disposed || event.participantId === this.participantId) return;
     if (event.kind === 'consideration') {
@@ -291,16 +265,12 @@ export class DraftDuelPresenter extends RoomPresenterCore<
       if (!assets) return;
       const entry = assets.catalog.byVersionId.get(event.playerVersionId);
       if (!entry) return;
-      this.considerationTimer.show({
+      this.showConsideration({
         displayName: entry.card.displayName,
         seasonKey: entry.card.seasonKey,
       });
       return;
     }
-    const reaction = reactionFromTransient(event, {
-      muted: this.muted,
-      participantId: this.participantId,
-    });
-    if (reaction) this.reaction = reaction;
+    this.applyTransientReaction(event);
   }
 }

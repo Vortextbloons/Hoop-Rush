@@ -4,6 +4,7 @@ import {
   computeCompetitionDigest,
   summarizeWorkerEntries,
 } from '@hoop-rush/engine';
+import { FixedFiveFlowBase } from './flow-base.ts';
 import { refsForParticipant } from './pick-refs.ts';
 import type { FixedFiveCompetitionFlow } from './competition-flow.ts';
 import type {
@@ -22,24 +23,14 @@ interface DuelHost {
   competition: FixedFiveCompetitionFlow;
 }
 
-export class FixedFiveDuelFlow {
+export class FixedFiveDuelFlow extends FixedFiveFlowBase<
+  Pick<FixedFiveRoomSessionDeps, 'roomId' | 'buildTeam' | 'createRunner' | 'repository'>,
+  DuelHost
+> {
   outputs: Record<number, FixedFiveDuelGameOutput> = {};
   simulatingGame: number | null = null;
   error: string | null = null;
   private runner: FixedFiveRunnerPort | null = null;
-  private readonly deps: Pick<
-    FixedFiveRoomSessionDeps,
-    'roomId' | 'buildTeam' | 'createRunner' | 'repository'
-  >;
-  private readonly host: DuelHost;
-
-  constructor(
-    deps: Pick<FixedFiveRoomSessionDeps, 'roomId' | 'buildTeam' | 'createRunner' | 'repository'>,
-    host: DuelHost,
-  ) {
-    this.deps = deps;
-    this.host = host;
-  }
 
   dispose(): void {
     this.runner?.dispose();

@@ -132,131 +132,14 @@ function entryOf(input: {
 }
 
 function bundleCommandOf(row: StoredHoopLegacyCommandRow): HoopLegacyBundleCommand {
-  switch (row.kind) {
-    case 'fixture':
-      return hoopLegacyBundleCommandSchema.parse({
-        commandId: row.commandId,
-        universeId: row.universeId,
-        kind: row.kind,
-        input: row.input,
-        receipt: row.receipt,
-      });
-    case 'start-career':
-      return hoopLegacyBundleCommandSchema.parse({
-        commandId: row.commandId,
-        universeId: row.universeId,
-        kind: row.kind,
-        input: row.input,
-        receipt: row.receipt,
-      });
-    case 'undrafted-signing':
-      return hoopLegacyBundleCommandSchema.parse({
-        commandId: row.commandId,
-        universeId: row.universeId,
-        kind: row.kind,
-        input: row.input,
-        receipt: row.receipt,
-      });
-    case 'undrafted-decline':
-      return hoopLegacyBundleCommandSchema.parse({
-        commandId: row.commandId,
-        universeId: row.universeId,
-        kind: row.kind,
-        input: row.input,
-        receipt: row.receipt,
-      });
-    case 'free-agent-signing':
-      return hoopLegacyBundleCommandSchema.parse({
-        commandId: row.commandId,
-        universeId: row.universeId,
-        kind: row.kind,
-        input: row.input,
-        receipt: row.receipt,
-      });
-    case 'rotation-audition':
-      return hoopLegacyBundleCommandSchema.parse({
-        commandId: row.commandId,
-        universeId: row.universeId,
-        kind: row.kind,
-        input: row.input,
-        receipt: row.receipt,
-      });
-    case 'position-assignment':
-      return hoopLegacyBundleCommandSchema.parse({
-        commandId: row.commandId,
-        universeId: row.universeId,
-        kind: row.kind,
-        input: row.input,
-        receipt: row.receipt,
-      });
-    case 'earned-cap-breaker':
-      return hoopLegacyBundleCommandSchema.parse({
-        commandId: row.commandId,
-        universeId: row.universeId,
-        kind: row.kind,
-        input: row.input,
-        receipt: row.receipt,
-      });
-    case 'unsigned-recovery':
-      return hoopLegacyBundleCommandSchema.parse({
-        commandId: row.commandId,
-        universeId: row.universeId,
-        kind: row.kind,
-        input: row.input,
-        receipt: row.receipt,
-      });
-    case 'cap-breaker-spend':
-      return hoopLegacyBundleCommandSchema.parse({
-        commandId: row.commandId,
-        universeId: row.universeId,
-        kind: row.kind,
-        input: row.input,
-        receipt: row.receipt,
-      });
-    case 'playstyle':
-      return hoopLegacyBundleCommandSchema.parse({
-        commandId: row.commandId,
-        universeId: row.universeId,
-        kind: row.kind,
-        input: row.input,
-        receipt: row.receipt,
-      });
-    case 'season-batch':
-      return hoopLegacyBundleCommandSchema.parse({
-        commandId: row.commandId,
-        universeId: row.universeId,
-        kind: row.kind,
-        input: row.input,
-        payloadDigest: row.payloadDigest,
-        receipt: row.receipt,
-      });
-    case 'pregame-choice':
-      return hoopLegacyBundleCommandSchema.parse({
-        commandId: row.commandId,
-        universeId: row.universeId,
-        kind: row.kind,
-        input: row.input,
-        payloadDigest: row.payloadDigest,
-        receipt: row.receipt,
-      });
-    case 'playoff-batch':
-      return hoopLegacyBundleCommandSchema.parse({
-        commandId: row.commandId,
-        universeId: row.universeId,
-        kind: row.kind,
-        input: row.input,
-        payloadDigest: row.payloadDigest,
-        receipt: row.receipt,
-      });
-    case 'offseason':
-      return hoopLegacyBundleCommandSchema.parse({
-        commandId: row.commandId,
-        universeId: row.universeId,
-        kind: row.kind,
-        input: row.input,
-        receipt: row.receipt,
-      });
-  }
+  return hoopLegacyBundleCommandSchema.parse({
+    commandId: row.commandId,
+    universeId: row.universeId,
+    kind: row.kind,
+    input: row.input,
+    ...('payloadDigest' in row ? { payloadDigest: row.payloadDigest } : {}),
+    receipt: row.receipt,
+  });
 }
 
 function sortBySeasonThen<T>(

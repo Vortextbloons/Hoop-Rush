@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
 import { canonicalJson, seasonDigestHex } from './season-hash.ts';
 import { idSchema, seedSchema } from './ids.ts';
 import { eraSimulationProfileSchema } from './era-sim-profile.ts';
@@ -33,41 +34,29 @@ export const havocLockedInputsSchema = z
   })
   .superRefine((locked, ctx) => {
     if (locked.human.side !== 'human' || locked.human.clones.length > 5) {
-      ctx.addIssue({ code: 'custom', message: 'locked human team must carry the human side' });
+      addIssue(ctx, 'locked human team must carry the human side');
     }
     locked.schedule.forEach((entry, index) => {
       if (entry.gameNumber !== index + 1) {
-        ctx.addIssue({
-          code: 'custom',
-          message: 'schedule game numbers must be sequential from 1',
-        });
+        addIssue(ctx, 'schedule game numbers must be sequential from 1');
       }
       const opponent = locked.opponents.find(
         (candidate) => candidate.opponentId === entry.opponentId,
       );
       if (opponent === undefined) {
-        ctx.addIssue({
-          code: 'custom',
-          message: `schedule references unknown opponent ${entry.opponentId}`,
-        });
+        addIssue(ctx, `schedule references unknown opponent ${entry.opponentId}`);
       } else if (opponent.team.side !== 'opponent' || opponent.team.clones.length !== 0) {
-        ctx.addIssue({
-          code: 'custom',
-          message: 'frozen opponents must be opponent-side teams without clones',
-        });
+        addIssue(ctx, 'frozen opponents must be opponent-side teams without clones');
       }
     });
     const starterIds = new Set(locked.human.starters.map((starter) => starter.instanceId));
     locked.picks.forEach((pick, index) => {
       if (pick.pickOrdinal !== index) {
-        ctx.addIssue({ code: 'custom', message: 'locked picks must be in draft order' });
+        addIssue(ctx, 'locked picks must be in draft order');
       }
     });
     if (starterIds.size !== 5) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'locked human starters must be five distinct instances',
-      });
+      addIssue(ctx, 'locked human starters must be five distinct instances');
     }
   });
 export type HavocLockedInputs = z.infer<typeof havocLockedInputsSchema>;
@@ -131,7 +120,7 @@ export const havocSeasonAggregateSchema = z
   })
   .superRefine((aggregate, ctx) => {
     if (aggregate.wins + aggregate.losses !== aggregate.games) {
-      ctx.addIssue({ code: 'custom', message: 'aggregate wins and losses must sum to games' });
+      addIssue(ctx, 'aggregate wins and losses must sum to games');
     }
   });
 export type HavocSeasonAggregate = z.infer<typeof havocSeasonAggregateSchema>;
@@ -174,46 +163,34 @@ export const havocRunProgressSchema = z
   .superRefine((state, ctx) => {
     if (state.phase === 'draft') {
       if (state.draft === null || state.locked !== null) {
-        ctx.addIssue({
-          code: 'custom',
-          message: 'draft phase requires a draft and no locked inputs',
-        });
+        addIssue(ctx, 'draft phase requires a draft and no locked inputs');
       }
       if (state.havocCursor !== 0 || state.normalCursor !== 0) {
-        ctx.addIssue({ code: 'custom', message: 'draft phase cannot have advanced cursors' });
+        addIssue(ctx, 'draft phase cannot have advanced cursors');
       }
       if (state.completionState !== 'draft' && state.completionState !== 'abandoned') {
-        ctx.addIssue({
-          code: 'custom',
-          message: 'draft phase must report the draft or abandoned state',
-        });
+        addIssue(ctx, 'draft phase must report the draft or abandoned state');
       }
     } else {
       if (state.draft !== null || state.locked === null) {
-        ctx.addIssue({ code: 'custom', message: 'run phase requires locked inputs and no draft' });
+        addIssue(ctx, 'run phase requires locked inputs and no draft');
       }
     }
     if (state.normalCursor > 0 && state.havocCursor < HAVOC_GAME_COUNT) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'the normal season starts only after havoc game 82',
-      });
+      addIssue(ctx, 'the normal season starts only after havoc game 82');
     }
     if (state.havocCursor < HAVOC_GAME_COUNT && state.perfectSeason) {
-      ctx.addIssue({ code: 'custom', message: 'a perfect season requires all 82 havoc games' });
+      addIssue(ctx, 'a perfect season requires all 82 havoc games');
     }
     if (state.havocCursor === HAVOC_GAME_COUNT) {
       const perfect =
         state.havocAggregate.games === HAVOC_GAME_COUNT && state.havocAggregate.losses === 0;
       if (state.perfectSeason !== perfect) {
-        ctx.addIssue({
-          code: 'custom',
-          message: 'perfect-season flag disagrees with the aggregate',
-        });
+        addIssue(ctx, 'perfect-season flag disagrees with the aggregate');
       }
     }
     if (state.completionState === 'complete' && state.comparisonStatus !== 'complete') {
-      ctx.addIssue({ code: 'custom', message: 'complete runs require a complete comparison' });
+      addIssue(ctx, 'complete runs require a complete comparison');
     }
   });
 export const havocRunStateSchema = havocRunProgressSchema.safeExtend({

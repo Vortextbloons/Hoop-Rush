@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
 import { fnv1a32 } from './season-hash.ts';
 
 /**
@@ -58,11 +59,7 @@ export const portraitLibrarySchema = z
   })
   .superRefine((library, context) => {
     if (library.count !== library.portraits.length) {
-      context.addIssue({
-        code: 'custom',
-        path: ['count'],
-        message: 'portrait count does not match the entries',
-      });
+      addIssue(context, ['count'], 'portrait count does not match the entries');
     }
   });
 export type PortraitLibrary = z.infer<typeof portraitLibrarySchema>;

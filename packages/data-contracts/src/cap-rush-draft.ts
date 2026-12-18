@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
 import {
   eraIdSchema,
   franchiseIdSchema,
@@ -143,95 +144,80 @@ export const capRushDraftStateSchema = z
     const seasonDone = state.season.games.length === CAP_RUSH_GAME_COUNT;
     if (state.stage === 'complete' || state.stage === 'locked' || state.stage === 'postseason') {
       if (state.picks.length !== CAP_RUSH_DRAFT_ROUNDS) {
-        ctx.addIssue({ code: 'custom', message: 'a complete draft requires five picks' });
+        addIssue(ctx, 'a complete draft requires five picks');
       }
       if (state.offer !== null) {
-        ctx.addIssue({ code: 'custom', message: 'a complete draft cannot hold an open offer' });
+        addIssue(ctx, 'a complete draft cannot hold an open offer');
       }
       if (state.locked !== null && state.stage !== 'locked' && state.stage !== 'postseason') {
-        ctx.addIssue({ code: 'custom', message: 'only a locked draft holds locked inputs' });
+        addIssue(ctx, 'only a locked draft holds locked inputs');
       }
       if ((state.stage === 'locked' || state.stage === 'postseason') && state.locked === null) {
-        ctx.addIssue({ code: 'custom', message: 'a locked draft requires locked inputs' });
+        addIssue(ctx, 'a locked draft requires locked inputs');
       }
       if (seasonStarted && state.stage !== 'locked' && state.stage !== 'postseason') {
-        ctx.addIssue({ code: 'custom', message: 'an unlocked draft cannot hold season progress' });
+        addIssue(ctx, 'an unlocked draft cannot hold season progress');
       }
       if (state.stage === 'postseason') {
         if (!seasonDone || state.season.completedAt === null) {
-          ctx.addIssue({
-            code: 'custom',
-            message: 'the postseason opens only after the regular season',
-          });
+          addIssue(ctx, 'the postseason opens only after the regular season');
         }
         if (state.postseason === undefined) {
-          ctx.addIssue({
-            code: 'custom',
-            message: 'a postseason run requires its postseason',
-          });
+          addIssue(ctx, 'a postseason run requires its postseason');
         } else if (state.postseason.phase === 'complete') {
-          ctx.addIssue({ code: 'custom', message: 'a complete postseason ends the stage' });
+          addIssue(ctx, 'a complete postseason ends the stage');
         }
       }
     } else if (state.stage === 'completed' || state.stage === 'abandoned') {
       if (state.picks.length === CAP_RUSH_DRAFT_ROUNDS && state.locked === null) {
-        ctx.addIssue({ code: 'custom', message: 'a finished run requires locked inputs' });
+        addIssue(ctx, 'a finished run requires locked inputs');
       }
       if (state.stage === 'completed') {
         if (state.picks.length !== CAP_RUSH_DRAFT_ROUNDS) {
-          ctx.addIssue({ code: 'custom', message: 'a completed run requires five picks' });
+          addIssue(ctx, 'a completed run requires five picks');
         }
         if (state.locked === null) {
-          ctx.addIssue({ code: 'custom', message: 'a completed run requires locked inputs' });
+          addIssue(ctx, 'a completed run requires locked inputs');
         }
         if (state.season.completedAt === null) {
-          ctx.addIssue({ code: 'custom', message: 'a completed run requires a completion time' });
+          addIssue(ctx, 'a completed run requires a completion time');
         }
         if (state.postseason === undefined || state.postseason.phase !== 'complete') {
-          ctx.addIssue({
-            code: 'custom',
-            message: 'a completed run requires its completed postseason',
-          });
+          addIssue(ctx, 'a completed run requires its completed postseason');
         }
       }
       if (state.stage === 'abandoned' && state.season.completedAt !== null) {
-        ctx.addIssue({ code: 'custom', message: 'an abandoned run cannot be completed' });
+        addIssue(ctx, 'an abandoned run cannot be completed');
       }
     } else {
       if (state.picks.length >= CAP_RUSH_DRAFT_ROUNDS) {
-        ctx.addIssue({
-          code: 'custom',
-          message: 'an incomplete draft requires at most four picks',
-        });
+        addIssue(ctx, 'an incomplete draft requires at most four picks');
       }
       if (state.round !== state.picks.length + 1) {
-        ctx.addIssue({
-          code: 'custom',
-          message: `round ${String(state.round)} does not match ${String(state.picks.length)} completed picks`,
-        });
+        addIssue(
+          ctx,
+          `round ${String(state.round)} does not match ${String(state.picks.length)} completed picks`,
+        );
       }
       if (state.stage === 'review-offer' && state.offer === null) {
-        ctx.addIssue({ code: 'custom', message: 'reviewing a round requires an open offer' });
+        addIssue(ctx, 'reviewing a round requires an open offer');
       }
       if (state.stage === 'select-position' && state.offer !== null) {
-        ctx.addIssue({ code: 'custom', message: 'an open offer requires the review stage' });
+        addIssue(ctx, 'an open offer requires the review stage');
       }
       if (state.offer !== null && state.offer.round !== state.round) {
-        ctx.addIssue({ code: 'custom', message: 'offer round does not match the draft round' });
+        addIssue(ctx, 'offer round does not match the draft round');
       }
     }
 
     const drafting = state.stage === 'select-position' || state.stage === 'review-offer';
     if (state.variant === 'clash') {
       if (state.spin.status !== 'unavailable') {
-        ctx.addIssue({ code: 'custom', message: 'Cap Clash never holds a spin decision' });
+        addIssue(ctx, 'Cap Clash never holds a spin decision');
       }
     } else if (drafting) {
       if (state.spin.status !== 'unavailable') {
-        ctx.addIssue({
-          code: 'custom',
-          message: 'only a completed Cap Roulette draft holds a spin decision',
-        });
+        addIssue(ctx, 'only a completed Cap Roulette draft holds a spin decision');
       }
     } else if (
       state.stage === 'complete' ||
@@ -239,25 +225,16 @@ export const capRushDraftStateSchema = z
       state.stage === 'completed'
     ) {
       if (state.spin.status === 'unavailable') {
-        ctx.addIssue({
-          code: 'custom',
-          message: 'a completed Cap Roulette draft requires a spin decision',
-        });
+        addIssue(ctx, 'a completed Cap Roulette draft requires a spin decision');
       } else if (state.spin.status === 'pending' && state.stage !== 'complete') {
-        ctx.addIssue({
-          code: 'custom',
-          message: 'a resolved Cap Roulette run cannot hold a pending spin decision',
-        });
+        addIssue(ctx, 'a resolved Cap Roulette run cannot hold a pending spin decision');
       }
     }
 
     if (state.picks.length > 0) {
       const payroll = state.picks.reduce((total, pick) => total + pick.card.salaryDollars, 0);
       if (payroll > CAP_RUSH_HARD_LIMIT_DOLLARS) {
-        ctx.addIssue({
-          code: 'custom',
-          message: `draft payroll $${String(payroll)} exceeds the hard limit`,
-        });
+        addIssue(ctx, `draft payroll $${String(payroll)} exceeds the hard limit`);
       }
     }
 
@@ -275,11 +252,10 @@ export const capRushDraftStateSchema = z
           targets.has(receipt.target.cardId) ||
           receipt.payrollDollars !== spent
         ) {
-          ctx.addIssue({
-            code: 'custom',
-            message:
-              'spin receipts must target distinct signed players and account for prior spending',
-          });
+          addIssue(
+            ctx,
+            'spin receipts must target distinct signed players and account for prior spending',
+          );
         }
         targets.add(receipt.target.cardId);
         spent += receipt.priceDollars;
@@ -290,26 +266,20 @@ export const capRushDraftStateSchema = z
     const seenSlots = new Set<string>();
     state.picks.forEach((pick, index) => {
       if (pick.pickOrdinal !== index) {
-        ctx.addIssue({ code: 'custom', message: 'pick ordinals must be sequential' });
+        addIssue(ctx, 'pick ordinals must be sequential');
       }
       if (pick.slot !== pick.card.slot) {
-        ctx.addIssue({ code: 'custom', message: 'picked card slot does not match the pick slot' });
+        addIssue(ctx, 'picked card slot does not match the pick slot');
       }
       if (!pick.card.source.positions.includes(pick.slot)) {
-        ctx.addIssue({
-          code: 'custom',
-          message: `picked card ${pick.card.cardId} cannot play ${pick.slot}`,
-        });
+        addIssue(ctx, `picked card ${pick.card.cardId} cannot play ${pick.slot}`);
       }
       if (seenPeople.has(pick.card.source.playerId)) {
-        ctx.addIssue({
-          code: 'custom',
-          message: `player ${pick.card.source.playerId} is signed twice`,
-        });
+        addIssue(ctx, `player ${pick.card.source.playerId} is signed twice`);
       }
       seenPeople.add(pick.card.source.playerId);
       if (seenSlots.has(pick.slot)) {
-        ctx.addIssue({ code: 'custom', message: `slot ${pick.slot} is filled twice` });
+        addIssue(ctx, `slot ${pick.slot} is filled twice`);
       }
       seenSlots.add(pick.slot);
     });
@@ -319,42 +289,36 @@ export const capRushDraftStateSchema = z
       const seenIndexes = new Set<number>();
       for (const card of state.offer.cards) {
         if (card.offerId !== state.offer.offerId) {
-          ctx.addIssue({ code: 'custom', message: 'card offer id does not match the open offer' });
+          addIssue(ctx, 'card offer id does not match the open offer');
         }
         if (card.slot !== state.offer.slot) {
-          ctx.addIssue({ code: 'custom', message: 'card slot does not match the open offer' });
+          addIssue(ctx, 'card slot does not match the open offer');
         }
         if (!card.source.positions.includes(card.slot)) {
-          ctx.addIssue({
-            code: 'custom',
-            message: `offered card ${card.cardId} cannot play ${card.slot}`,
-          });
+          addIssue(ctx, `offered card ${card.cardId} cannot play ${card.slot}`);
         }
         if (seenIndexes.has(card.cardIndex)) {
-          ctx.addIssue({ code: 'custom', message: 'offer card indexes must be distinct' });
+          addIssue(ctx, 'offer card indexes must be distinct');
         }
         seenIndexes.add(card.cardIndex);
         if (offerPeople.has(card.source.playerId)) {
-          ctx.addIssue({
-            code: 'custom',
-            message: `offer contains player ${card.source.playerId} twice`,
-          });
+          addIssue(ctx, `offer contains player ${card.source.playerId} twice`);
         }
         offerPeople.add(card.source.playerId);
         if (seenPeople.has(card.source.playerId)) {
-          ctx.addIssue({ code: 'custom', message: 'offer contains an already signed player' });
+          addIssue(ctx, 'offer contains an already signed player');
         }
       }
       if (seenSlots.has(state.offer.slot)) {
-        ctx.addIssue({ code: 'custom', message: 'the open offer targets a filled slot' });
+        addIssue(ctx, 'the open offer targets a filled slot');
       }
     }
 
     if (state.locked !== null && state.locked.leagueSchedule !== undefined) {
       if (state.franchise === undefined) {
-        ctx.addIssue({ code: 'custom', message: 'a takeover run requires a franchise assignment' });
+        addIssue(ctx, 'a takeover run requires a franchise assignment');
       } else if (state.franchise.franchiseId !== state.locked.franchise?.franchiseId) {
-        ctx.addIssue({ code: 'custom', message: 'the locked franchise does not match the draft' });
+        addIssue(ctx, 'the locked franchise does not match the draft');
       }
     }
   });

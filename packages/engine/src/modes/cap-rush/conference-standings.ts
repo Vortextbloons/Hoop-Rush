@@ -8,23 +8,16 @@ import {
   CAP_RUSH_CONFERENCE_GAMES,
   CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
   CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS,
-  CAP_RUSH_CONFERENCE_SIZE,
   CAP_RUSH_LEAGUE_VERSION,
   CAP_RUSH_TAKEOVER_TEAMS,
   capRushConferenceStandingsSchema,
   capRushDivisionSchema,
 } from '@hoop-rush/data-contracts';
-import { ratioCompare } from '../conference-tiebreak.ts';
-import { finalsHomeCourtOf } from '../conference-playoffs.ts';
-import {
-  conferenceStandingOf,
-  createTeamTotals,
-  rankConferenceTeams,
-  recordPlayed,
-  type TeamTotals,
-} from '../conference-standings.ts';
+import { ratioCompare } from '../../league/tiebreak.ts';
+import { finalsHomeCourtOf, headToHeadWinsOf } from '../../league/playoffs.ts';
+import { buildNbaConferenceStandings, type TeamTotals } from '../../league/standings.ts';
 
-export { finalsHomeCourtOf } from '../conference-playoffs.ts';
+export { finalsHomeCourtOf } from '../../league/playoffs.ts';
 
 export interface CapRushStandingsTeam {
   readonly teamId: string;
@@ -39,8 +32,6 @@ export interface CapRushStandingsGame {
   readonly homePoints: number;
   readonly awayPoints: number;
 }
-
-type CapRushTeamTotals = TeamTotals & { readonly isUserTeam: boolean };
 
 function cutoffTieBreakOf(
   inside: TeamTotals,
@@ -81,58 +72,58 @@ export function buildCapRushConferenceStandings(input: {
       `cap rush standings: expected ${String(CAP_RUSH_TAKEOVER_TEAMS)} teams (got ${String(input.teams.length)})`,
     );
   }
-  const totals = new Map<string, CapRushTeamTotals>();
-  for (const team of input.teams) {
-    const total = createTeamTotals(team);
-    capRushDivisionSchema.parse(total.division);
-    totals.set(team.teamId, { ...total, isUserTeam: team.isUserTeam });
-  }
   if (input.games.length !== CAP_RUSH_CONFERENCE_GAMES) {
     throw new Error(
       `cap rush standings: expected ${String(CAP_RUSH_CONFERENCE_GAMES)} games (got ${String(input.games.length)})`,
     );
   }
-  const seen = new Set<string>();
-  for (const game of input.games) {
-    if (game.homeTeamId === game.awayTeamId) {
-      throw new Error('cap rush standings: a team cannot play itself');
-    }
-    if (game.homePoints === game.awayPoints) {
-      throw new Error('cap rush standings: a completed game never ends tied');
-    }
-    const home = totals.get(game.homeTeamId);
-    const away = totals.get(game.awayTeamId);
-    if (home === undefined || away === undefined) {
-      throw new Error('cap rush standings: a game references an unknown team');
-    }
-    const identity = game.gameId;
-    if (seen.has(identity)) {
-      throw new Error(`cap rush standings: duplicate game ${identity}`);
-    }
-    seen.add(identity);
-    recordPlayed(home, away, game.homePoints, game.awayPoints);
-  }
-  for (const team of totals.values()) {
-    if (team.wins + team.losses !== CAP_RUSH_CONFERENCE_GAMES_PER_TEAM) {
-      throw new Error(
-        `cap rush standings: ${team.teamId} played ${String(team.wins + team.losses)} games`,
-      );
-    }
-  }
-
-  const tables: Record<CapRushConference, CapRushConferenceTable> = {
-    west: buildTable('west', totals),
-    east: buildTable('east', totals),
+  const built = buildNbaConferenceStandings({
+    field: input.teams,
+    label: 'cap rush',
+    rawGames: input.games,
+    parseGame: (game) => {
+      if (game.homeTeamId === game.awayTeamId) {
+        throw new Error('cap rush standings: a team cannot play itself');
+      }
+      if (game.homePoints === game.awayPoints) {
+        throw new Error('cap rush standings: a completed game never ends tied');
+      }
+      return {
+        id: game.gameId,
+        homeTeamId: game.homeTeamId,
+        awayTeamId: game.awayTeamId,
+        outcome: { kind: 'played', homePoints: game.homePoints, awayPoints: game.awayPoints },
+      };
+    },
+    tiebreak: 'pairwise',
+    unknownTeamMessage: () => 'cap rush standings: a game references an unknown team',
+    validateTotals: (totals) => {
+      for (const team of totals.values()) {
+        if (team.wins + team.losses !== CAP_RUSH_CONFERENCE_GAMES_PER_TEAM) {
+          throw new Error(
+            `cap rush standings: ${team.teamId} played ${String(team.wins + team.losses)} games`,
+          );
+        }
+      }
+    },
+  });
+  const userTeams = new Set(
+    input.teams.filter((team) => team.isUserTeam).map((team) => team.teamId),
+  );
+  const toEntry = (row: (typeof built.west)[number]): CapRushLeagueStandingsEntry => {
+    capRushDivisionSchema.parse(row.division);
+    return { ...row, isUserTeam: userTeams.has(row.teamId) };
   };
-  const qualifiedTeamIds = [...tables.west.entries, ...tables.east.entries]
-    .filter((entry) => entry.qualified)
-    .map((entry) => entry.teamId);
+  const tables: Record<CapRushConference, CapRushConferenceTable> = {
+    west: buildTable('west', built.west.map(toEntry), built.totals),
+    east: buildTable('east', built.east.map(toEntry), built.totals),
+  };
   return capRushConferenceStandingsSchema.parse({
     version: CAP_RUSH_LEAGUE_VERSION,
     format: 'conference',
     west: tables.west,
     east: tables.east,
-    qualifiedTeamIds,
+    qualifiedTeamIds: built.qualifiedTeamIds,
     games: input.games.map((game) => ({
       gameId: game.gameId,
       homeTeamId: game.homeTeamId,
@@ -145,26 +136,19 @@ export function buildCapRushConferenceStandings(input: {
 
 function buildTable(
   conference: CapRushConference,
-  totals: ReadonlyMap<string, CapRushTeamTotals>,
+  entries: readonly CapRushLeagueStandingsEntry[],
+  totals: ReadonlyMap<string, TeamTotals>,
 ): CapRushConferenceTable {
-  const teams = [...totals.values()].filter((team) => team.conference === conference);
-  if (teams.length !== CAP_RUSH_CONFERENCE_SIZE) {
-    throw new Error(`cap rush standings: ${conference} holds ${String(teams.length)} teams`);
-  }
-  const ordered = rankConferenceTeams(teams, 'pairwise');
-  const entries: CapRushLeagueStandingsEntry[] = ordered.map((team, index) => ({
-    ...conferenceStandingOf(team, index + 1),
-    isUserTeam: team.isUserTeam,
-  }));
   const cutoff = entries[CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS - 1];
   if (cutoff === undefined) throw new Error('cap rush standings: missing conference cutoff');
-  const inside = ordered[CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS - 1];
-  const outside = ordered[CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS];
+  const inside = totals.get(cutoff.teamId);
+  const outsideEntry = entries[CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS];
+  const outside = outsideEntry === undefined ? undefined : totals.get(outsideEntry.teamId);
   const tieBreak =
     inside === undefined || outside === undefined ? 'wins' : cutoffTieBreakOf(inside, outside);
   return {
     conference,
-    entries,
+    entries: [...entries],
     cutoff: {
       conference,
       seed: CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS,
@@ -191,16 +175,12 @@ export function capRushFinalsHomeCourtOf(input: {
     throw new Error('cap rush standings: Finals team is missing from the standings');
   }
   if (left.wins !== right.wins) return left.wins > right.wins ? left.teamId : right.teamId;
-  let leftWins = 0;
-  let rightWins = 0;
-  for (const game of input.games) {
-    const involvesBoth =
-      (game.homeTeamId === left.teamId && game.awayTeamId === right.teamId) ||
-      (game.homeTeamId === right.teamId && game.awayTeamId === left.teamId);
-    if (!involvesBoth) continue;
-    const winner = game.homePoints > game.awayPoints ? game.homeTeamId : game.awayTeamId;
-    if (winner === left.teamId) leftWins += 1;
-    else rightWins += 1;
-  }
+  const [leftWins, rightWins] = headToHeadWinsOf(
+    input.games,
+    left.teamId,
+    right.teamId,
+    (game) => [game.homeTeamId, game.awayTeamId],
+    (game) => (game.homePoints > game.awayPoints ? game.homeTeamId : game.awayTeamId),
+  );
   return finalsHomeCourtOf(left, right, leftWins, rightWins);
 }

@@ -20,7 +20,11 @@ import {
 import { newSeasonId } from '#lib/ids.js';
 import { loadCapRushArt, type CapRushArt } from '../cap-rush/cap-rush-art.js';
 import { getCapRushMultiplayerData } from './cap-rush-multiplayer-assets.js';
-import { commandErrorLabel, type CapRushBidAttempt } from './cap-rush-multiplayer-presentation.js';
+import {
+  capRushPlaybackResolved,
+  commandErrorLabel,
+  type CapRushBidAttempt,
+} from './cap-rush-multiplayer-presentation.js';
 import { getCapRushMultiplayerTransport } from './cap-rush-multiplayer-transport.js';
 import { CapRushMultiplayerRunner } from './cap-rush-multiplayer-runner.js';
 import {
@@ -381,14 +385,7 @@ export class CapRushMultiplayerController {
     const finals = capRushMultiplayerHumanFinals(state.locked, state.postseason);
     if (finals !== null) {
       const pending = finals.games.find(
-        (game) =>
-          !state.season?.playbackAcks.some(
-            (ack) =>
-              ack.gameId === game.gameId &&
-              ack.seat === this.seat &&
-              ack.resolved &&
-              ack.cursor === ack.total,
-          ),
+        (game) => !capRushPlaybackResolved(state.season, game.gameId, this.seat),
       );
       if (pending !== undefined)
         await this.loadTape({
@@ -522,14 +519,7 @@ export class CapRushMultiplayerController {
       const finals = capRushMultiplayerHumanFinals(state.locked, state.postseason);
       if (finals !== null) {
         const pending = finals.games.find(
-          (game) =>
-            !state.season?.playbackAcks.some(
-              (ack) =>
-                ack.gameId === game.gameId &&
-                ack.seat === this.seat &&
-                ack.resolved &&
-                ack.cursor === ack.total,
-            ),
+          (game) => !capRushPlaybackResolved(state.season, game.gameId, this.seat),
         );
         if (pending !== undefined) {
           await this.refreshRoom();
@@ -537,14 +527,7 @@ export class CapRushMultiplayerController {
         }
         const waiting = finals.games.some((game) =>
           (['p1', 'p2'] as const).some(
-            (seat) =>
-              !state.season?.playbackAcks.some(
-                (ack) =>
-                  ack.gameId === game.gameId &&
-                  ack.seat === seat &&
-                  ack.resolved &&
-                  ack.cursor === ack.total,
-              ),
+            (seat) => !capRushPlaybackResolved(state.season, game.gameId, seat),
           ),
         );
         if (waiting) {

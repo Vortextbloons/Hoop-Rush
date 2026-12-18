@@ -5,7 +5,10 @@
   import Panel from '#lib/components/ui/Panel.svelte';
   import type { HoopLegacyPlaystyleTendencyKey } from '@hoop-rush/data-contracts';
   import HoopLegacyCapBreakerPanel from './HoopLegacyCapBreakerPanel.svelte';
+  import HoopLegacyDataTable from './HoopLegacyDataTable.svelte';
   import HoopLegacyDevelopmentPanel from './HoopLegacyDevelopmentPanel.svelte';
+  import HoopLegacyOverallChip from './HoopLegacyOverallChip.svelte';
+  import HoopLegacyPanelHead from './HoopLegacyPanelHead.svelte';
   import HoopLegacyPlaystylePanel from './HoopLegacyPlaystylePanel.svelte';
   import type {
     HoopLegacyPlayerDestinationView,
@@ -79,13 +82,14 @@
         class="hl-player-face"
         fallbackInitials={view.portrait.initials || 'HL'}
       />
-      <span class="hl-player-ovr" aria-label={`${String(view.overall)} overall`}>
-        <strong>{view.overall}</strong>
-        <span>OVR</span>
-      </span>
+      <HoopLegacyOverallChip
+        overall={view.overall}
+        variant="player"
+        ariaLabel={`${String(view.overall)} overall`}
+      />
     </div>
     <div class="hl-player-copy">
-      <p class="hl-kicker">Your player · {view.positionLabel}</p>
+      <p class="hl-kicker hl-kicker--sans">Your player · {view.positionLabel}</p>
       <h2>{view.displayName}</h2>
       <p class="hl-player-meta">
         Age {view.age} · {view.team.label}
@@ -112,13 +116,12 @@
   <div class="hl-player-grid">
     <div class="hl-player-main">
       <Panel as="section" padding="md" class="hl-ratings" aria-label="Effective ratings">
-        <div class="hl-panel-head">
-          <div>
-            <p class="hl-kicker">Current build</p>
-            <h3>Effective ratings</h3>
-          </div>
-          <Badge tone="accent">{view.ratingGroups.length} areas</Badge>
-        </div>
+        <HoopLegacyPanelHead
+          kicker="Current build"
+          title="Effective ratings"
+          badgeTone="accent"
+          badgeLabel={`${view.ratingGroups.length} areas`}
+        />
         <p class="hl-panel-note">{view.capsNote}</p>
         {#if topRating !== null}
           <dl class="hl-rating-headlines" aria-label="Rating headlines">
@@ -152,47 +155,40 @@
             {#each view.ratingGroups as group (group.id)}
               <section class="hl-rating-group" aria-label={group.label}>
                 <h4>{group.label}</h4>
-                <table>
-                  <caption class="sr-only">{group.label} ratings and development caps</caption>
-                  <thead>
+                <HoopLegacyDataTable
+                  variant="player"
+                  caption={`${group.label} ratings and development caps`}
+                  headers={['Attribute', 'Rating', 'Cap', 'Room to grow']}
+                >
+                  {#each group.ratings as rating (rating.label)}
                     <tr>
-                      <th scope="col">Attribute</th>
-                      <th scope="col">Rating</th>
-                      <th scope="col">Cap</th>
-                      <th scope="col">Room to grow</th>
+                      <th scope="row">{rating.label}</th>
+                      <td>{rating.value}</td>
+                      <td>
+                        {rating.cap === null ? '—' : rating.cap}
+                        {#if rating.note !== null}
+                          <span class="hl-cap-note">{rating.note}</span>
+                        {/if}
+                      </td>
+                      <td class="hl-growth-cell">
+                        <span class="hl-growth-meter" aria-hidden="true">
+                          <span
+                            class="hl-growth-fill"
+                            data-at-cap={rating.cap !== null && rating.value >= rating.cap}
+                            style:width={meterWidth(rating)}
+                          ></span>
+                        </span>
+                        {#if rating.cap === null}
+                          <span class="hl-growth-text">No cap saved</span>
+                        {:else if rating.cap - rating.value > 0}
+                          <span class="hl-growth-text">+{rating.cap - rating.value} to cap</span>
+                        {:else}
+                          <span class="hl-growth-text">At cap</span>
+                        {/if}
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {#each group.ratings as rating (rating.label)}
-                      <tr>
-                        <th scope="row">{rating.label}</th>
-                        <td>{rating.value}</td>
-                        <td>
-                          {rating.cap === null ? '—' : rating.cap}
-                          {#if rating.note !== null}
-                            <span class="hl-cap-note">{rating.note}</span>
-                          {/if}
-                        </td>
-                        <td class="hl-growth-cell">
-                          <span class="hl-growth-meter" aria-hidden="true">
-                            <span
-                              class="hl-growth-fill"
-                              data-at-cap={rating.cap !== null && rating.value >= rating.cap}
-                              style:width={meterWidth(rating)}
-                            ></span>
-                          </span>
-                          {#if rating.cap === null}
-                            <span class="hl-growth-text">No cap saved</span>
-                          {:else if rating.cap - rating.value > 0}
-                            <span class="hl-growth-text">+{rating.cap - rating.value} to cap</span>
-                          {:else}
-                            <span class="hl-growth-text">At cap</span>
-                          {/if}
-                        </td>
-                      </tr>
-                    {/each}
-                  </tbody>
-                </table>
+                  {/each}
+                </HoopLegacyDataTable>
               </section>
             {/each}
           </div>
@@ -206,36 +202,24 @@
 
     <aside class="hl-player-rail">
       <Panel as="section" padding="md" aria-label="Progression history">
-        <div class="hl-panel-head">
-          <div>
-            <p class="hl-kicker">Progression</p>
-            <h3>By season</h3>
-          </div>
-        </div>
+        <HoopLegacyPanelHead kicker="Progression" title="By season" />
         <p class="hl-panel-note">{view.historyNote}</p>
         {#if view.history.length > 0}
           <div class="hl-history-scroll">
-            <table>
-              <caption class="sr-only">Ratings by completed season</caption>
-              <thead>
+            <HoopLegacyDataTable
+              variant="player"
+              caption="Ratings by completed season"
+              headers={['Season', 'OVR', 'GP', 'PTS']}
+            >
+              {#each view.history as row (row.seasonLabel)}
                 <tr>
-                  <th scope="col">Season</th>
-                  <th scope="col">OVR</th>
-                  <th scope="col">GP</th>
-                  <th scope="col">PTS</th>
+                  <th scope="row">{row.seasonLabel}<span>{row.teamLabel}</span></th>
+                  <td>{row.overall}</td>
+                  <td>{row.gamesPlayed}</td>
+                  <td>{row.pointsPerGame}</td>
                 </tr>
-              </thead>
-              <tbody>
-                {#each view.history as row (row.seasonLabel)}
-                  <tr>
-                    <th scope="row">{row.seasonLabel}<span>{row.teamLabel}</span></th>
-                    <td>{row.overall}</td>
-                    <td>{row.gamesPlayed}</td>
-                    <td>{row.pointsPerGame}</td>
-                  </tr>
-                {/each}
-              </tbody>
-            </table>
+              {/each}
+            </HoopLegacyDataTable>
           </div>
         {/if}
       </Panel>
@@ -298,48 +282,12 @@
     height: 15rem;
   }
 
-  .hl-player-ovr {
-    position: absolute;
-    right: 0.6rem;
-    bottom: 0.6rem;
-    display: grid;
-    justify-items: center;
-    padding: 0.3rem 0.5rem;
-    border: 1px solid color-mix(in srgb, var(--hl-gold) 60%, var(--hl-line));
-    border-radius: 0.5rem;
-    background: color-mix(in srgb, var(--hl-navy) 82%, transparent);
-  }
-
-  .hl-player-ovr strong {
-    color: var(--hl-gold);
-    font-family: var(--font-display);
-    font-size: 1.6rem;
-    font-weight: 900;
-    line-height: 0.9;
-  }
-
-  .hl-player-ovr span {
-    color: var(--hl-muted);
-    font-family: var(--font-mono);
-    font-size: 0.48rem;
-    letter-spacing: 0.1em;
-  }
-
   .hl-player-copy {
     display: grid;
     align-content: start;
     gap: 0.3rem;
     min-width: 0;
     padding: 1.1rem 1.25rem;
-  }
-
-  .hl-kicker {
-    color: var(--hl-focus);
-    font-size: 0.6875rem;
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    line-height: 1.4;
-    text-transform: uppercase;
   }
 
   .hl-player-copy h2 {
@@ -406,24 +354,6 @@
     min-width: 0;
   }
 
-  .hl-panel-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 0.5rem;
-  }
-
-  .hl-panel-head h3 {
-    margin: 0.2rem 0 0;
-    color: var(--hl-paper);
-    font-family: var(--font-display);
-    font-size: 1.5rem;
-    font-weight: 800;
-    line-height: 1;
-    text-transform: uppercase;
-  }
-
   .hl-panel-note {
     margin: 0.5rem 0 0;
     color: var(--hl-muted);
@@ -451,45 +381,6 @@
     margin-top: 0;
   }
 
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-family: var(--font-mono);
-    font-size: 0.74rem;
-    white-space: nowrap;
-  }
-
-  th,
-  td {
-    padding: 0.28rem 0.35rem;
-    text-align: right;
-  }
-
-  thead th {
-    border-bottom: 1px solid var(--hl-line);
-    color: var(--hl-muted);
-    font-size: 0.58rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
-  tbody th {
-    color: var(--hl-muted);
-    font-family: var(--font-sans);
-    font-size: 0.72rem;
-    font-weight: 600;
-    text-align: left;
-  }
-
-  tbody td {
-    color: var(--hl-paper);
-    font-weight: 700;
-  }
-
-  tbody tr + tr {
-    border-top: 1px solid color-mix(in srgb, var(--hl-line) 65%, transparent);
-  }
-
   .hl-cap-note {
     margin-left: 0.3rem;
     color: var(--hl-gold);
@@ -498,7 +389,7 @@
     font-weight: 700;
   }
 
-  .hl-history-scroll tbody th span {
+  .hl-history-scroll :global(tbody th span) {
     display: block;
     color: var(--hl-muted);
     font-size: 0.6rem;

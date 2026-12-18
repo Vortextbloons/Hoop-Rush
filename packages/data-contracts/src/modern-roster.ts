@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
 import {
   contentHashSchema,
   eraIdSchema,
@@ -50,11 +51,7 @@ export const modernRosterContractValueSchema = z
       'guaranteedByYear',
     ] as const) {
       if (contract[field].length !== contract.yearsRemaining) {
-        ctx.addIssue({
-          code: 'custom',
-          path: [field],
-          message: 'must contain one value per remaining contract year',
-        });
+        addIssue(ctx, [field], 'must contain one value per remaining contract year');
       }
     }
     if (
@@ -62,11 +59,7 @@ export const modernRosterContractValueSchema = z
       (contract.option === 'player' &&
         (contract.optionYear === null || contract.optionYear >= contract.yearsRemaining))
     ) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['optionYear'],
-        message: 'must match the declared contract option',
-      });
+      addIssue(ctx, ['optionYear'], 'must match the declared contract option');
     }
   });
 
@@ -128,82 +121,70 @@ const modernRosterPlayerSchema = z
   .strict()
   .superRefine((player, ctx) => {
     if (player.playerId !== `p-${player.playerExternalId}`) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['playerId'],
-        message: 'must derive from playerExternalId',
-      });
+      addIssue(ctx, ['playerId'], 'must derive from playerExternalId');
     }
     if (player.birthDate === null && player.provenance.birthDate.status !== 'unavailable') {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['provenance', 'birthDate', 'status'],
-        message: 'missing birth dates must be marked unavailable',
-      });
+      addIssue(
+        ctx,
+        ['provenance', 'birthDate', 'status'],
+        'missing birth dates must be marked unavailable',
+      );
     }
     if (player.birthDate !== null && player.provenance.birthDate.status !== 'available') {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['provenance', 'birthDate', 'status'],
-        message: 'present birth dates must be marked available',
-      });
+      addIssue(
+        ctx,
+        ['provenance', 'birthDate', 'status'],
+        'present birth dates must be marked available',
+      );
     }
     for (const [field, value] of [
       ['heightInches', player.heightInches],
       ['weightLbs', player.weightLbs],
     ] as const) {
       if (player.provenance[field].status !== (value === null ? 'unavailable' : 'available')) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['provenance', field, 'status'],
-          message: 'physical value and provenance status must agree',
-        });
+        addIssue(
+          ctx,
+          ['provenance', field, 'status'],
+          'physical value and provenance status must agree',
+        );
       }
     }
     if (
       player.provenance.age.status !== 'available' ||
       player.provenance.positions.status !== 'available'
     ) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['provenance'],
-        message: 'age and positions must have available source provenance',
-      });
+      addIssue(ctx, ['provenance'], 'age and positions must have available source provenance');
     }
     for (const key of Object.keys(simulationRatingsSchema.shape)) {
       if (player.provenance.ratings[key] === undefined) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['provenance', 'ratings', key],
-          message: 'rating provenance is required for every rating',
-        });
+        addIssue(
+          ctx,
+          ['provenance', 'ratings', key],
+          'rating provenance is required for every rating',
+        );
       }
     }
     for (const key of Object.keys(simulationTendenciesSchema.shape)) {
       if (player.provenance.tendencies[key] === undefined) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['provenance', 'tendencies', key],
-          message: 'tendency provenance is required for every tendency',
-        });
+        addIssue(
+          ctx,
+          ['provenance', 'tendencies', key],
+          'tendency provenance is required for every tendency',
+        );
       }
     }
     if (
       (player.contract.value === null) !== (player.contract.status === 'unavailable') ||
       player.provenance.contract.status !== player.contract.status
     ) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['contract'],
-        message: 'contract value and provenance status must agree',
-      });
+      addIssue(ctx, ['contract'], 'contract value and provenance status must agree');
     }
     if (player.contract.status === 'estimated' && player.provenance.contract.kind !== 'estimated') {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['provenance', 'contract', 'kind'],
-        message: 'estimated contracts must be marked estimated',
-      });
+      addIssue(
+        ctx,
+        ['provenance', 'contract', 'kind'],
+        'estimated contracts must be marked estimated',
+      );
     }
   });
 
@@ -251,74 +232,74 @@ export const modernRosterSchema = z
 
     for (const [franchiseIndex, franchise] of roster.franchises.entries()) {
       if (franchiseIds.has(franchise.franchiseId)) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['franchises', franchiseIndex, 'franchiseId'],
-          message: `duplicate franchise ${franchise.franchiseId}`,
-        });
+        addIssue(
+          ctx,
+          ['franchises', franchiseIndex, 'franchiseId'],
+          `duplicate franchise ${franchise.franchiseId}`,
+        );
       }
       franchiseIds.add(franchise.franchiseId);
       if (teamExternalIds.has(franchise.teamExternalId)) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['franchises', franchiseIndex, 'teamExternalId'],
-          message: `duplicate team external ID ${franchise.teamExternalId}`,
-        });
+        addIssue(
+          ctx,
+          ['franchises', franchiseIndex, 'teamExternalId'],
+          `duplicate team external ID ${franchise.teamExternalId}`,
+        );
       }
       teamExternalIds.add(franchise.teamExternalId);
       if (
         franchise.provenance?.kind === 'supplemental' &&
         franchise.provenance.note === undefined
       ) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['franchises', franchiseIndex, 'provenance', 'note'],
-          message: 'a supplemental franchise must explain its provenance',
-        });
+        addIssue(
+          ctx,
+          ['franchises', franchiseIndex, 'provenance', 'note'],
+          'a supplemental franchise must explain its provenance',
+        );
       }
 
       for (const [playerIndex, player] of franchise.players.entries()) {
         const playerPath = ['franchises', franchiseIndex, 'players', playerIndex];
         if (player.positions.normalizationVersion !== roster.positionNormalizationVersion) {
-          ctx.addIssue({
-            code: 'custom',
-            path: [...playerPath, 'positions', 'normalizationVersion'],
-            message: 'does not match the roster normalization version',
-          });
+          addIssue(
+            ctx,
+            [...playerPath, 'positions', 'normalizationVersion'],
+            'does not match the roster normalization version',
+          );
         }
         if (player.franchiseId !== franchise.franchiseId) {
-          ctx.addIssue({
-            code: 'custom',
-            path: [...playerPath, 'franchiseId'],
-            message: 'player franchise assignment does not match its roster',
-          });
+          addIssue(
+            ctx,
+            [...playerPath, 'franchiseId'],
+            'player franchise assignment does not match its roster',
+          );
         }
         const assignmentKind = player.provenance.rosterAssignment.kind;
         const franchiseKind = franchise.provenance?.kind ?? 'observed';
         if (assignmentKind !== franchiseKind) {
-          ctx.addIssue({
-            code: 'custom',
-            path: [...playerPath, 'provenance', 'rosterAssignment', 'kind'],
-            message: 'player assignment provenance must match its franchise provenance',
-          });
+          addIssue(
+            ctx,
+            [...playerPath, 'provenance', 'rosterAssignment', 'kind'],
+            'player assignment provenance must match its franchise provenance',
+          );
         }
         if (playerIds.has(player.playerId) || externalIds.has(player.playerExternalId)) {
-          ctx.addIssue({
-            code: 'custom',
-            path: [...playerPath, 'playerId'],
-            message: `player ${player.playerId} has more than one active assignment`,
-          });
+          addIssue(
+            ctx,
+            [...playerPath, 'playerId'],
+            `player ${player.playerId} has more than one active assignment`,
+          );
         }
         playerIds.add(player.playerId);
         externalIds.add(player.playerExternalId);
       }
 
       if (!hasLegalRotation(franchise.players)) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['franchises', franchiseIndex, 'players'],
-          message: `franchise ${franchise.franchiseId} cannot fill a five-position rotation`,
-        });
+        addIssue(
+          ctx,
+          ['franchises', franchiseIndex, 'players'],
+          `franchise ${franchise.franchiseId} cannot fill a five-position rotation`,
+        );
       }
     }
   });

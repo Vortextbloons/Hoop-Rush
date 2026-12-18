@@ -18,40 +18,13 @@ import type {
   HoopLegacyOffseasonPlansView,
   HoopLegacyTrainingCampView,
 } from './hoop-legacy-view.js';
-
-const RATING_LABELS: Readonly<Record<HoopLegacyRiseRatingKeyFacts, string>> = {
-  insideScoring: 'Inside scoring',
-  closeShot: 'Close shot',
-  midrange: 'Midrange',
-  threePoint: 'Three-point',
-  freeThrow: 'Free throw',
-  ballHandling: 'Ball handling',
-  passing: 'Passing',
-  offensiveIq: 'Offensive IQ',
-  offensiveRebound: 'Offensive rebound',
-  defensiveRebound: 'Defensive rebound',
-  perimeterDefense: 'Perimeter defense',
-  interiorDefense: 'Interior defense',
-  steal: 'Steal',
-  block: 'Block',
-  defensiveIq: 'Defensive IQ',
-  speed: 'Speed',
-  strength: 'Strength',
-  vertical: 'Vertical',
-};
+import { RATING_LABELS, ROLE_LABELS } from './hoop-legacy-view.js';
 
 const PLAN_LABELS: Readonly<Record<HoopLegacyOffseasonPlanId, string>> = {
   'run-the-second-unit': 'Run the Second Unit',
   'earn-a-closing-spot': 'Earn a Closing Spot',
   'get-your-legs-back': 'Get Your Legs Back',
   custom: 'Custom Plan',
-};
-
-const ROLE_LABELS: Readonly<Record<string, string>> = {
-  starter: 'Starter',
-  rotation: 'Rotation',
-  bench: 'Bench',
-  reserve: 'Reserve',
 };
 
 const AVAILABILITY_REASONS: Readonly<Record<string, string>> = {
@@ -86,7 +59,7 @@ function availabilityViewOf(entry: FullCourtAvailabilityEntry): HoopLegacyHealth
 
 function roleLabelOf(role: HoopLegacyOffseasonPlansSnapshot['role']): string {
   if (role === null) return 'No settled role';
-  return `${ROLE_LABELS[role.assignment] ?? role.assignment} · ${String(role.minutesPerGame)} min/game`;
+  return `${ROLE_LABELS[role.assignment]} · ${String(role.minutesPerGame)} min/game`;
 }
 
 export interface HoopLegacyOffseasonPlansViewInput {
@@ -201,13 +174,9 @@ export function hoopLegacyTrainingCampViewOf(
         ? `${String(outcome.recoveryDays)} days of recovery built into the summer`
         : 'No recovery days needed',
     roleBeforeLabel:
-      outcome.roleBefore === null
-        ? 'No settled role'
-        : (ROLE_LABELS[outcome.roleBefore.assignment] ?? outcome.roleBefore.assignment),
+      outcome.roleBefore === null ? 'No settled role' : ROLE_LABELS[outcome.roleBefore.assignment],
     roleAfterLabel:
-      outcome.roleAfter === null
-        ? 'No settled role'
-        : (ROLE_LABELS[outcome.roleAfter.assignment] ?? outcome.roleAfter.assignment),
+      outcome.roleAfter === null ? 'No settled role' : ROLE_LABELS[outcome.roleAfter.assignment],
     depthLabel:
       outcome.team.franchiseId === null
         ? 'No NBA roster — the summer was spent looking for the next opportunity.'

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
 import { fullCourtTeamHealthSchema } from './full-court-health.ts';
 import { franchiseIdSchema, playerIdSchema } from './ids.ts';
 
@@ -20,18 +21,14 @@ export const hoopLegacyInjuryEventSchema = z
   .strict()
   .superRefine((injury, context) => {
     if (injury.availableFromDay <= injury.onsetDay) {
-      context.addIssue({
-        code: 'custom',
-        path: ['availableFromDay'],
-        message: 'an injury must keep the player out after its onset day',
-      });
+      addIssue(
+        context,
+        ['availableFromDay'],
+        'an injury must keep the player out after its onset day',
+      );
     }
     if (injury.inGame === true && injury.period === undefined) {
-      context.addIssue({
-        code: 'custom',
-        path: ['period'],
-        message: 'an in-game injury must record its period',
-      });
+      addIssue(context, ['period'], 'an in-game injury must record its period');
     }
   });
 export type HoopLegacyInjuryEvent = z.infer<typeof hoopLegacyInjuryEventSchema>;
@@ -42,11 +39,11 @@ export const hoopLegacyTeamHealthMapSchema = z
   .superRefine((health, context) => {
     for (const [franchiseId, team] of Object.entries(health)) {
       if (team.teamId !== franchiseId) {
-        context.addIssue({
-          code: 'custom',
-          path: [franchiseId, 'teamId'],
-          message: `health row ${franchiseId} names a different team`,
-        });
+        addIssue(
+          context,
+          [franchiseId, 'teamId'],
+          `health row ${franchiseId} names a different team`,
+        );
       }
     }
   });

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
 import { commandIdSchema, idSchema, seedSchema } from './ids.ts';
 import { positionSchema } from './positions.ts';
 import {
@@ -138,10 +139,10 @@ export const havocCommandResultSchema = z
   })
   .superRefine((result, ctx) => {
     if (result.status === 'accepted' && result.rejection !== null) {
-      ctx.addIssue({ code: 'custom', message: 'accepted commands carry no rejection' });
+      addIssue(ctx, 'accepted commands carry no rejection');
     }
     if (result.status === 'rejected' && result.rejection === null) {
-      ctx.addIssue({ code: 'custom', message: 'rejected commands require a rejection' });
+      addIssue(ctx, 'rejected commands require a rejection');
     }
   });
 export type HavocCommandResult = z.infer<typeof havocCommandResultSchema>;

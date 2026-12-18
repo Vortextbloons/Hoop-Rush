@@ -21,6 +21,7 @@
   import CapRushStandings from '../cap-rush/CapRushStandings.svelte';
   import CapRushBracket from '../cap-rush/CapRushBracket.svelte';
   import {
+    capRushPlaybackResolved,
     playoffSeriesSeat,
     seatLabelFor,
     seatOrder,
@@ -89,14 +90,7 @@
     if (locked === null || postseason === null) return null;
     return (
       capRushMultiplayerHumanFinals(locked, postseason)?.games.find(
-        (entry) =>
-          !game.season?.playbackAcks.some(
-            (ack) =>
-              ack.gameId === entry.gameId &&
-              ack.seat === localSeat &&
-              ack.resolved &&
-              ack.cursor === ack.total,
-          ),
+        (entry) => !capRushPlaybackResolved(game.season, entry.gameId, localSeat),
       ) ?? null
     );
   });

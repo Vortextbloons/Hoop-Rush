@@ -31,6 +31,7 @@ import { GenerateHavocOffer } from './offers.ts';
 import { buildHavocLockedInputs } from './opponents.ts';
 import { zeroHavocSeasonAggregate } from './aggregate.ts';
 import { HavocStateDigest } from './state-digest.ts';
+import { acceptedCommandOutcome, rejectedCommandOutcome } from '../command-result.ts';
 
 export interface HavocCommandEnvironment extends HavocDraftEnvironment {
   readonly catalog?: HavocCatalog;
@@ -63,17 +64,15 @@ export function rejectHavocCommand(
   code: HavocCommandRejectionCode,
   message: string,
 ): HavocCommandOutcome {
-  const result = havocCommandResultSchema.parse({
+  return rejectedCommandOutcome({
+    state,
+    command,
     schemaVersion: HAVOC_SCHEMA_VERSION,
-    commandId: command.commandId,
-    runId: command.runId,
-    status: 'rejected',
-    revisionBefore: state.revision,
-    revisionAfter: state.revision,
-    stateDigest: HavocStateDigest(state),
-    rejection: { code, message },
+    resultSchema: havocCommandResultSchema,
+    stateDigest: HavocStateDigest,
+    code,
+    message,
   });
-  return { state, result };
 }
 
 export function acceptHavocCommand(
@@ -81,17 +80,14 @@ export function acceptHavocCommand(
   command: HavocCommandIdentity,
   nextState: HavocRunState,
 ): HavocCommandOutcome {
-  const result = havocCommandResultSchema.parse({
+  return acceptedCommandOutcome({
+    state,
+    command,
     schemaVersion: HAVOC_SCHEMA_VERSION,
-    commandId: command.commandId,
-    runId: command.runId,
-    status: 'accepted',
-    revisionBefore: state.revision,
-    revisionAfter: nextState.revision,
-    stateDigest: HavocStateDigest(nextState),
-    rejection: null,
+    resultSchema: havocCommandResultSchema,
+    stateDigest: HavocStateDigest,
+    nextState,
   });
-  return { state: nextState, result };
 }
 
 function requireHavocCatalog(

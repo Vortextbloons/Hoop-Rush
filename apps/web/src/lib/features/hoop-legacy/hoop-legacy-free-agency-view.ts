@@ -8,7 +8,7 @@ import { formatMillions } from '#lib/format.js';
 import { hoopLegacyPositionLabel } from './hoop-legacy-builder-presenter.js';
 import { hoopLegacyControlledPlayerStateOf } from './hoop-legacy-career-model.js';
 import { hoopLegacyPortraitViewOf, hoopLegacyTeamViewOf } from './hoop-legacy-presenter.js';
-import { ROLE_LABELS } from './hoop-legacy-season-presenter.js';
+import { ROLE_LABELS } from './hoop-legacy-view.js';
 import type { HoopLegacySetupErrorView } from './hoop-legacy-setup-view.js';
 import type { HoopLegacyFreeAgencyView } from './hoop-legacy-view.js';
 

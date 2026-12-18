@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
 import { positionUnionSchema } from './positions.ts';
 
 export const FULL_COURT_COACHING_SCHEMA_VERSION = 2;
@@ -119,20 +120,12 @@ export const fullCourtBlueprintHierarchySchema = z
           ? `starter:${String(ref.slot)}`
           : `bench:${String(ref.benchIndex)}`;
       if (slotKeys.has(slotKey)) {
-        context.addIssue({
-          code: 'custom',
-          path: [key],
-          message: 'each portable scoring role must target a different slot',
-        });
+        addIssue(context, [key], 'each portable scoring role must target a different slot');
       }
       slotKeys.add(slotKey);
     }
     if (assignedCount === 0) {
-      context.addIssue({
-        code: 'custom',
-        path: [],
-        message: 'assign at least one portable scoring role or omit hierarchy',
-      });
+      addIssue(context, [], 'assign at least one portable scoring role or omit hierarchy');
     }
   });
 export type FullCourtBlueprintHierarchy = z.infer<typeof fullCourtBlueprintHierarchySchema>;
@@ -227,28 +220,20 @@ export const fullCourtNamedUnitsSchema = z
   .superRefine((units, context) => {
     const total = units.reduce((minutes, unit) => minutes + (unit.plannedMinutes ?? 0), 0);
     if (total > FULL_COURT_UNIT_MINUTE_BUDGET) {
-      context.addIssue({
-        code: 'custom',
-        message: `Named units share ${String(FULL_COURT_UNIT_MINUTE_BUDGET)} planned minutes in the second quarter.`,
-      });
+      addIssue(
+        context,
+        `Named units share ${String(FULL_COURT_UNIT_MINUTE_BUDGET)} planned minutes in the second quarter.`,
+      );
     }
     const names = new Set<string>();
     units.forEach((unit, index) => {
       const key = unit.name.toLowerCase();
       if (names.has(key)) {
-        context.addIssue({
-          code: 'custom',
-          path: [index, 'name'],
-          message: 'named unit names must be unique',
-        });
+        addIssue(context, [index, 'name'], 'named unit names must be unique');
       }
       names.add(key);
       if (hasDuplicates(unit.playerIds)) {
-        context.addIssue({
-          code: 'custom',
-          path: [index, 'playerIds'],
-          message: 'named unit players must be unique',
-        });
+        addIssue(context, [index, 'playerIds'], 'named unit players must be unique');
       }
     });
   });
@@ -268,33 +253,25 @@ const fullCourtRotationSchema = z
       targetIds.length < FULL_COURT_MIN_ROTATION_PLAYERS ||
       targetIds.length > FULL_COURT_MAX_ROTATION_PLAYERS
     ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['minuteTargets'],
-        message: `a rotation requires ${String(FULL_COURT_MIN_ROTATION_PLAYERS)} to ${String(FULL_COURT_MAX_ROTATION_PLAYERS)} minute targets`,
-      });
+      addIssue(
+        context,
+        ['minuteTargets'],
+        `a rotation requires ${String(FULL_COURT_MIN_ROTATION_PLAYERS)} to ${String(FULL_COURT_MAX_ROTATION_PLAYERS)} minute targets`,
+      );
     }
     const total = Object.values(rotation.minuteTargets).reduce((sum, minutes) => sum + minutes, 0);
     if (total !== FULL_COURT_MINUTE_TOTAL) {
-      context.addIssue({
-        code: 'custom',
-        path: ['minuteTargets'],
-        message: `minute targets must total ${String(FULL_COURT_MINUTE_TOTAL)}`,
-      });
+      addIssue(
+        context,
+        ['minuteTargets'],
+        `minute targets must total ${String(FULL_COURT_MINUTE_TOTAL)}`,
+      );
     }
     if (hasDuplicates(rotation.startingFive)) {
-      context.addIssue({
-        code: 'custom',
-        path: ['startingFive'],
-        message: 'starters must be unique',
-      });
+      addIssue(context, ['startingFive'], 'starters must be unique');
     }
     if (rotation.closingFive !== undefined && hasDuplicates(rotation.closingFive)) {
-      context.addIssue({
-        code: 'custom',
-        path: ['closingFive'],
-        message: 'closers must be unique',
-      });
+      addIssue(context, ['closingFive'], 'closers must be unique');
     }
     const requireTargets = (
       players: readonly string[],
@@ -306,17 +283,9 @@ const fullCourtRotationSchema = z
           ? rotation.minuteTargets[playerId]
           : undefined;
         if (minutes === undefined) {
-          context.addIssue({
-            code: 'custom',
-            path: [path],
-            message: `${label} ${playerId} is missing a minute target`,
-          });
+          addIssue(context, [path], `${label} ${playerId} is missing a minute target`);
         } else if (minutes <= 0) {
-          context.addIssue({
-            code: 'custom',
-            path: [path],
-            message: `${label} ${playerId} requires positive minutes`,
-          });
+          addIssue(context, [path], `${label} ${playerId} requires positive minutes`);
         }
       }
     };
@@ -365,30 +334,22 @@ export const fullCourtCoachingRulesSchema = z
     const ids = new Set<string>();
     rules.forEach((rule, index) => {
       if (ids.has(rule.ruleId)) {
-        context.addIssue({
-          code: 'custom',
-          path: [index, 'ruleId'],
-          message: 'rule ids must be unique',
-        });
+        addIssue(context, [index, 'ruleId'], 'rule ids must be unique');
       }
       ids.add(rule.ruleId);
       if (rule.kind === 'closing-lineup' && hasDuplicates(rule.lineup)) {
-        context.addIssue({
-          code: 'custom',
-          path: [index, 'lineup'],
-          message: 'rule lineups must be unique',
-        });
+        addIssue(context, [index, 'lineup'], 'rule lineups must be unique');
       }
       if (
         rule.kind === 'foul-trouble' &&
         rule.replacementPlayerId !== undefined &&
         rule.replacementPlayerId === rule.playerId
       ) {
-        context.addIssue({
-          code: 'custom',
-          path: [index, 'replacementPlayerId'],
-          message: 'a foul-trouble replacement must differ from the player',
-        });
+        addIssue(
+          context,
+          [index, 'replacementPlayerId'],
+          'a foul-trouble replacement must differ from the player',
+        );
       }
     });
   });
@@ -424,19 +385,15 @@ export const fullCourtOffensiveHierarchySchema = z
       hierarchy.primaryPlayerId !== undefined &&
       hierarchy.primaryPlayerId === hierarchy.secondaryPlayerId
     ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['secondaryPlayerId'],
-        message: 'choose different primary and second scoring options',
-      });
+      addIssue(
+        context,
+        ['secondaryPlayerId'],
+        'choose different primary and second scoring options',
+      );
     }
     for (const [handler, targets] of Object.entries(hierarchy.passingReads ?? {})) {
       if (targets.includes(handler) || new Set(targets).size !== targets.length) {
-        context.addIssue({
-          code: 'custom',
-          path: ['passingReads', handler],
-          message: 'Choose distinct teammates.',
-        });
+        addIssue(context, ['passingReads', handler], 'Choose distinct teammates.');
       }
     }
     const units = new Set<string>();
@@ -449,11 +406,11 @@ export const fullCourtOffensiveHierarchySchema = z
           (id) => id !== undefined && !unit.playerIds.includes(id),
         )
       ) {
-        context.addIssue({
-          code: 'custom',
-          path: ['unitRoles'],
-          message: 'Choose one set of roles per lineup, using players from that lineup.',
-        });
+        addIssue(
+          context,
+          ['unitRoles'],
+          'Choose one set of roles per lineup, using players from that lineup.',
+        );
       }
       units.add(key);
     }
@@ -464,11 +421,7 @@ export const fullCourtOffensiveHierarchySchema = z
       !Object.keys(hierarchy.passingReads ?? {}).length &&
       !units.size
     ) {
-      context.addIssue({
-        code: 'custom',
-        path: [],
-        message: 'assign at least one offensive role or omit the hierarchy',
-      });
+      addIssue(context, [], 'assign at least one offensive role or omit the hierarchy');
     }
   });
 export type FullCourtOffensiveHierarchy = z.infer<typeof fullCourtOffensiveHierarchySchema>;

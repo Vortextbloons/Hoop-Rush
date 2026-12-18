@@ -886,6 +886,34 @@ describe('Draft Duel ready check progression', () => {
     expect(controller.consideration).toBeNull();
   });
 
+  it('keeps a consideration after disposal instead of clearing it on a stale timer', () => {
+    const lifecycle = session as unknown as SessionLifecycle;
+    const playerVersionId = playerVersionIdSchema.parse(`pv-${'8'.repeat(32)}`);
+    lifecycle.assets = {
+      catalog: {
+        byVersionId: new Map([
+          [playerVersionId, { card: { displayName: 'Late Cal', seasonKey: '2000-lal' } }],
+        ]),
+      },
+    } as unknown as DraftDuelAssets;
+    lifecycle.publish();
+
+    emitTransient(session, {
+      kind: 'consideration',
+      roomId,
+      participantId: 'p2',
+      pickOrdinal: 0,
+      playerId: playerIdSchema.parse('dd-late'),
+      playerVersionId,
+      sentAtMs: Date.now(),
+    });
+    expect(controller.consideration?.displayName).toBe('Late Cal');
+
+    controller.dispose();
+    vi.advanceTimersByTime(2000);
+    expect(controller.consideration?.displayName).toBe('Late Cal');
+  });
+
   it('gates outgoing and incoming reactions while muted', async () => {
     const lifecycle = session as unknown as SessionLifecycle;
     lifecycle.draft = { status: 'drafting', pickOrdinal: 0 } as NonNullable<typeof lifecycle.draft>;

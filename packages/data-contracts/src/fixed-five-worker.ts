@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { workerEnvelopeShape } from './command-envelope.ts';
 import { contentHashSchema, idSchema, seedSchema } from './ids.ts';
 import { eraSimulationProfileSchema } from './era-sim-profile.ts';
 import { gameResultSchema } from './result.ts';
@@ -22,9 +23,7 @@ export const fixedFiveWorkerTeamSchema = z.object({
 });
 export type FixedFiveWorkerTeam = z.infer<typeof fixedFiveWorkerTeamSchema>;
 export const fixedFiveWorkerShared82RequestSchema = z.object({
-  schemaVersion: z.literal(FIXED_FIVE_WORKER_WIRE_VERSION),
-  type: z.literal('fixed-five-shared-82'),
-  requestId: z.string().min(1).max(64),
+  ...workerEnvelopeShape(FIXED_FIVE_WORKER_WIRE_VERSION, 'fixed-five-shared-82'),
   rootSeed: seedSchema,
   p1Team: fixedFiveWorkerTeamSchema,
   p2Team: fixedFiveWorkerTeamSchema,
@@ -36,9 +35,7 @@ export const fixedFiveWorkerShared82RequestSchema = z.object({
   recordH2H: z.boolean().default(false),
 });
 export const fixedFiveWorkerDuelRequestSchema = z.object({
-  schemaVersion: z.literal(FIXED_FIVE_WORKER_WIRE_VERSION),
-  type: z.literal('fixed-five-duel'),
-  requestId: z.string().min(1).max(64),
+  ...workerEnvelopeShape(FIXED_FIVE_WORKER_WIRE_VERSION, 'fixed-five-duel'),
   rootSeed: seedSchema,
   p1Team: fixedFiveWorkerTeamSchema,
   p2Team: fixedFiveWorkerTeamSchema,
@@ -47,9 +44,7 @@ export const fixedFiveWorkerDuelRequestSchema = z.object({
   engineVersion: z.string().min(1).max(64),
 });
 export const fixedFiveWorkerDuelGameRequestSchema = z.object({
-  schemaVersion: z.literal(FIXED_FIVE_WORKER_WIRE_VERSION),
-  type: z.literal('fixed-five-duel-game'),
-  requestId: z.string().min(1).max(64),
+  ...workerEnvelopeShape(FIXED_FIVE_WORKER_WIRE_VERSION, 'fixed-five-duel-game'),
   roomId: idSchema,
   gameNumber: z.number().int().min(1).max(7),
   rootSeed: seedSchema,
@@ -60,9 +55,7 @@ export const fixedFiveWorkerDuelGameRequestSchema = z.object({
   engineVersion: z.string().min(1).max(64),
 });
 export const fixedFiveWorkerShared82H2HGameRequestSchema = z.object({
-  schemaVersion: z.literal(FIXED_FIVE_WORKER_WIRE_VERSION),
-  type: z.literal('fixed-five-shared82-h2h-game'),
-  requestId: z.string().min(1).max(64),
+  ...workerEnvelopeShape(FIXED_FIVE_WORKER_WIRE_VERSION, 'fixed-five-shared82-h2h-game'),
   roomId: idSchema,
   gameNumber: z.number().int().min(1).max(82),
   rootSeed: seedSchema,
@@ -74,14 +67,10 @@ export const fixedFiveWorkerShared82H2HGameRequestSchema = z.object({
   engineVersion: z.string().min(1).max(64),
 });
 export const fixedFiveWorkerCancelSchema = z.object({
-  schemaVersion: z.literal(FIXED_FIVE_WORKER_WIRE_VERSION),
-  type: z.literal('fixed-five-cancel'),
-  requestId: z.string().min(1).max(64),
+  ...workerEnvelopeShape(FIXED_FIVE_WORKER_WIRE_VERSION, 'fixed-five-cancel'),
 });
 export const fixedFiveWorkerVerifyRequestSchema = z.object({
-  schemaVersion: z.literal(FIXED_FIVE_WORKER_WIRE_VERSION),
-  type: z.literal('fixed-five-verify'),
-  requestId: z.string().min(1).max(64),
+  ...workerEnvelopeShape(FIXED_FIVE_WORKER_WIRE_VERSION, 'fixed-five-verify'),
   roomId: idSchema,
   competition: z.enum(['shared-82', 'duel']),
   rootSeed: seedSchema,
@@ -108,9 +97,7 @@ export const fixedFiveWorkerRequestSchema = z.discriminatedUnion('type', [
 ]);
 export type FixedFiveWorkerRequest = z.infer<typeof fixedFiveWorkerRequestSchema>;
 export const fixedFiveWorkerProgressSchema = z.object({
-  schemaVersion: z.literal(FIXED_FIVE_WORKER_WIRE_VERSION),
-  type: z.literal('fixed-five-progress'),
-  requestId: z.string().min(1).max(64),
+  ...workerEnvelopeShape(FIXED_FIVE_WORKER_WIRE_VERSION, 'fixed-five-progress'),
   completedGames: z.number().int().nonnegative(),
   totalGames: z.number().int().positive(),
 });
@@ -126,47 +113,33 @@ export const fixedFiveWorkerResultEntrySchema = z.discriminatedUnion('tag', [
 ]);
 export type FixedFiveWorkerResultEntry = z.infer<typeof fixedFiveWorkerResultEntrySchema>;
 export const fixedFiveWorkerResultsSchema = z.object({
-  schemaVersion: z.literal(FIXED_FIVE_WORKER_WIRE_VERSION),
-  type: z.literal('fixed-five-results'),
-  requestId: z.string().min(1).max(64),
+  ...workerEnvelopeShape(FIXED_FIVE_WORKER_WIRE_VERSION, 'fixed-five-results'),
   entries: z.array(fixedFiveWorkerResultEntrySchema).min(1).max(8),
 });
 export const fixedFiveWorkerDuelGameMessageSchema = z.object({
-  schemaVersion: z.literal(FIXED_FIVE_WORKER_WIRE_VERSION),
-  type: z.literal('fixed-five-duel-game'),
-  requestId: z.string().min(1).max(64),
+  ...workerEnvelopeShape(FIXED_FIVE_WORKER_WIRE_VERSION, 'fixed-five-duel-game'),
   output: fixedFiveDuelGameOutputSchema,
 });
 export const fixedFiveWorkerShared82H2HGameMessageSchema = z.object({
-  schemaVersion: z.literal(FIXED_FIVE_WORKER_WIRE_VERSION),
-  type: z.literal('fixed-five-shared82-h2h-game'),
-  requestId: z.string().min(1).max(64),
+  ...workerEnvelopeShape(FIXED_FIVE_WORKER_WIRE_VERSION, 'fixed-five-shared82-h2h-game'),
   output: fixedFiveShared82H2HGameOutputSchema,
 });
 export const fixedFiveWorkerCompleteSchema = z.object({
-  schemaVersion: z.literal(FIXED_FIVE_WORKER_WIRE_VERSION),
-  type: z.literal('fixed-five-complete'),
-  requestId: z.string().min(1).max(64),
+  ...workerEnvelopeShape(FIXED_FIVE_WORKER_WIRE_VERSION, 'fixed-five-complete'),
   gamesDelivered: z.number().int().nonnegative(),
   cancelled: z.boolean(),
 });
 export const fixedFiveWorkerErrorSchema = z.object({
-  schemaVersion: z.literal(FIXED_FIVE_WORKER_WIRE_VERSION),
-  type: z.literal('fixed-five-error'),
-  requestId: z.string().min(1).max(64),
+  ...workerEnvelopeShape(FIXED_FIVE_WORKER_WIRE_VERSION, 'fixed-five-error'),
   message: z.string().min(1).max(512),
 });
 export type FixedFiveWorkerError = z.infer<typeof fixedFiveWorkerErrorSchema>;
 export const fixedFiveWorkerVerifiedSchema = z.object({
-  schemaVersion: z.literal(FIXED_FIVE_WORKER_WIRE_VERSION),
-  type: z.literal('fixed-five-verified'),
-  requestId: z.string().min(1).max(64),
+  ...workerEnvelopeShape(FIXED_FIVE_WORKER_WIRE_VERSION, 'fixed-five-verified'),
   receipt: fixedFiveVerificationReceiptSchema,
 });
 export const fixedFiveWorkerVerificationFailedSchema = z.object({
-  schemaVersion: z.literal(FIXED_FIVE_WORKER_WIRE_VERSION),
-  type: z.literal('fixed-five-verification-failed'),
-  requestId: z.string().min(1).max(64),
+  ...workerEnvelopeShape(FIXED_FIVE_WORKER_WIRE_VERSION, 'fixed-five-verification-failed'),
   failures: z.array(z.string().min(1).max(1024)).min(1),
 });
 export const fixedFiveWorkerMessageSchema = z.discriminatedUnion('type', [

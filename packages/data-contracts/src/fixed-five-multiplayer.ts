@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
 import {
   commandIdSchema,
   contentHashSchema,
@@ -13,6 +14,7 @@ import { gameTapeEventSchema } from './game-tape.ts';
 import { lineupSchema } from './lineup.ts';
 import { simulationPlayerSchema } from './simulation.ts';
 import { playerVersionIdSchema } from './season-identity.ts';
+import { roomCommandReceiptShape } from './schema-primitives.ts';
 import { CLASSIC_ROLL_VERSION } from './versions.ts';
 import {
   FIXED_FIVE_DUEL_TAPE_VERSION,
@@ -237,12 +239,7 @@ export const fixedFiveCommandSchema = z.object({
 });
 export type FixedFiveCommand = z.infer<typeof fixedFiveCommandSchema>;
 export const fixedFiveCommandReceiptSchema = z.object({
-  roomId: idSchema,
-  commandId: commandIdSchema,
-  ordinal: z.number().int().nonnegative(),
-  accepted: z.boolean(),
-  rejectionCode: z.string().min(1).max(64).nullable(),
-  revision: z.number().int().nonnegative(),
+  ...roomCommandReceiptShape,
 });
 export type FixedFiveCommandReceipt = z.infer<typeof fixedFiveCommandReceiptSchema>;
 export const fixedFiveMemberSnapshotSchema = z.object({
@@ -292,7 +289,7 @@ export const fixedFiveShared82BroadcastStateSchema = z
       const previous = state.eligibleGameNumbers[index - 1];
       const current = state.eligibleGameNumbers[index];
       if (previous === undefined || current === undefined || previous >= current) {
-        context.addIssue({ code: 'custom', message: 'eligible game numbers must be ordered' });
+        addIssue(context, 'eligible game numbers must be ordered');
         break;
       }
     }
@@ -300,7 +297,7 @@ export const fixedFiveShared82BroadcastStateSchema = z
       state.lastCompletedGameNumber !== null &&
       !state.eligibleGameNumbers.includes(state.lastCompletedGameNumber)
     ) {
-      context.addIssue({ code: 'custom', message: 'last completed game must be eligible' });
+      addIssue(context, 'last completed game must be eligible');
     }
   });
 export const fixedFiveRoomSnapshotSchema = z.object({

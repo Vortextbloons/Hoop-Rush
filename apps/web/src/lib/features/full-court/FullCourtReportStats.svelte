@@ -2,16 +2,14 @@
   import {
     CAP_RUSH_CONFERENCE_NAMES,
     CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS,
-    type HoopRushManifest,
   } from '@hoop-rush/data-contracts';
   import type { FullCourtAwardsBoard, FullCourtStandings } from '@hoop-rush/engine';
-  import { onMount } from 'svelte';
   import ConferenceStandingsTable from '#lib/components/basketball/ConferenceStandingsTable.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
-  import { getManifest } from '#lib/data.js';
   import type { FullCourtArt } from './full-court-art.ts';
+  import { useFullCourtManifest } from './full-court-manifest.svelte.ts';
   import FullCourtAwardsPanel from './FullCourtAwardsPanel.svelte';
 
   let {
@@ -26,18 +24,7 @@
     art?: FullCourtArt | null;
   } = $props();
 
-  let manifest = $state.raw<HoopRushManifest | null>(null);
-  onMount(() => {
-    let mounted = true;
-    void getManifest()
-      .then((loaded) => {
-        if (mounted) manifest = loaded;
-      })
-      .catch(() => undefined);
-    return () => {
-      mounted = false;
-    };
-  });
+  const manifestState = useFullCourtManifest();
 </script>
 
 <FullCourtAwardsPanel {awards} {userTeamId} {art} />
@@ -60,14 +47,14 @@
       caption="West final standings"
       rows={standings.west}
       {userTeamId}
-      {manifest}
+      manifest={manifestState.manifest}
     />
     <ConferenceStandingsTable
       conferenceLabel={CAP_RUSH_CONFERENCE_NAMES.east}
       caption="East final standings"
       rows={standings.east}
       {userTeamId}
-      {manifest}
+      manifest={manifestState.manifest}
     />
   </div>
 </Panel>

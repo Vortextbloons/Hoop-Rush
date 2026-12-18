@@ -1,4 +1,4 @@
-import type { Seed } from '@hoop-rush/data-contracts';
+import { capRushSeriesWinner, type Seed } from '@hoop-rush/data-contracts';
 import { compareCodeUnits } from './tiebreak.ts';
 
 export const PLAYOFF_OPENING_PAIRS: readonly (readonly [number, number])[] = [
@@ -127,4 +127,158 @@ export function nextPlayoffGamePlan(input: {
   readonly finalsRound: number;
 }): PlayoffGamePlan {
   return { ...nextPlayoffMatchup(input), seed: input.seed };
+}
+
+export interface PlayoffSeriesEvidence extends PlayoffSeriesLike {
+  readonly games: readonly { readonly winnerTeamId: string }[];
+}
+
+export function playoffChampion(
+  series: readonly PlayoffSeriesEvidence[],
+  finalsRound: number,
+): string | null {
+  const finals = series.find((entry) => entry.round === finalsRound);
+  return finals === undefined ? null : capRushSeriesWinner(finals);
+}
+
+export function headToHeadWinsOf<Game>(
+  games: readonly Game[],
+  leftTeamId: string,
+  rightTeamId: string,
+  teamsOf: (game: Game) => readonly [string, string],
+  winnerOf: (game: Game) => string | null,
+): readonly [number, number] {
+  let leftWins = 0;
+  let rightWins = 0;
+  for (const game of games) {
+    const [home, away] = teamsOf(game);
+    const involvesBoth =
+      (home === leftTeamId && away === rightTeamId) ||
+      (home === rightTeamId && away === leftTeamId);
+    if (!involvesBoth) continue;
+    const winner = winnerOf(game);
+    if (winner === leftTeamId) leftWins += 1;
+    else if (winner === rightTeamId) rightWins += 1;
+  }
+  return [leftWins, rightWins];
+}
+
+export function playoffSeriesForTeam<Series extends PlayoffSeriesLike>(
+  series: readonly Series[],
+  teamId: string,
+  round?: number,
+): Series | undefined {
+  const matching = series.filter(
+    (entry) => entry.highTeamId === teamId || entry.lowTeamId === teamId,
+  );
+  return round === undefined ? matching.at(-1) : matching.find((entry) => entry.round === round);
+}
+
+export type PlayoffUserOutcome<FinalsRound extends number = number> =
+  | { readonly status: 'not-qualified'; readonly round: null }
+  | { readonly status: 'pending'; readonly round: null }
+  | { readonly status: 'eliminated'; readonly round: number }
+  | { readonly status: 'champion'; readonly round: FinalsRound };
+
+export function playoffUserOutcome<FinalsRound extends number>(input: {
+  readonly series: readonly PlayoffSeriesEvidence[];
+  readonly finalsRound: FinalsRound;
+  readonly userTeamId: string;
+  readonly qualified?: boolean;
+}): PlayoffUserOutcome<FinalsRound> {
+  const { series, finalsRound, userTeamId } = input;
+  if (input.qualified === false) return { status: 'not-qualified', round: null };
+  if (playoffChampion(series, finalsRound) === userTeamId) {
+    return { status: 'champion', round: finalsRound };
+  }
+  const userSeries = playoffSeriesForTeam(series, userTeamId);
+  if (userSeries === undefined) {
+    return input.qualified === true
+      ? { status: 'pending', round: null }
+      : { status: 'not-qualified', round: null };
+  }
+  const winner = capRushSeriesWinner(userSeries);
+  if (winner !== null && winner !== userTeamId) {
+    return { status: 'eliminated', round: userSeries.round };
+  }
+  return { status: 'pending', round: null };
+}
+
+export interface PlayoffRoundTeam {
+  readonly teamId: string;
+  readonly seed: number;
+}
+
+export function advancePlayoffRound<
+  Row extends PlayoffRoundTeam,
+  Series extends PlayoffSeriesEvidence,
+>(input: {
+  readonly round: number;
+  readonly previous: readonly Series[];
+  readonly rows: readonly Row[] | ReadonlyMap<string, Row>;
+  readonly finalsRound: number;
+  readonly seriesOf: (round: number, seriesSlot: number, high: Row, low: Row) => Series;
+  readonly finalsHomeCourtId?: (left: Row, right: Row) => string;
+  readonly incompleteSeriesMessage?: (series: Series) => string;
+  readonly unknownWinnerMessage?: (teamId: string) => string;
+  readonly incompletePairMessage?: string;
+}): Series[] {
+  const rowsById = new Map<string, Row>();
+  if (Array.isArray(input.rows)) {
+    for (const row of input.rows as readonly Row[]) rowsById.set(row.teamId, row);
+  } else {
+    for (const [teamId, row] of input.rows as ReadonlyMap<string, Row>) rowsById.set(teamId, row);
+  }
+  const winners = input.previous.map((series) => {
+    const winnerId = capRushSeriesWinner(series);
+    if (winnerId === null) {
+      throw new Error(
+        input.incompleteSeriesMessage?.(series) ??
+          `playoff bracket: series ${series.seriesId} is incomplete`,
+      );
+    }
+    const row = rowsById.get(winnerId);
+    if (row === undefined) {
+      throw new Error(
+        input.unknownWinnerMessage?.(winnerId) ?? `playoff bracket: unknown team ${winnerId}`,
+      );
+    }
+    return row;
+  });
+  const next: Series[] = [];
+  for (let index = 0; index < winners.length; index += 2) {
+    const left = winners[index];
+    const right = winners[index + 1];
+    if (left === undefined || right === undefined) {
+      throw new Error(input.incompletePairMessage ?? 'playoff bracket: incomplete previous round');
+    }
+    let high = left.seed <= right.seed ? left : right;
+    if (input.round === input.finalsRound && input.finalsHomeCourtId !== undefined) {
+      high = input.finalsHomeCourtId(left, right) === left.teamId ? left : right;
+    }
+    next.push(input.seriesOf(input.round, index / 2, high, high === left ? right : left));
+  }
+  return next;
+}
+
+export function nextUnfinishedPlayoffSeries<Series extends PlayoffSeriesEvidence>(
+  series: readonly Series[],
+  round: number,
+): Series | undefined {
+  return series
+    .filter((entry) => entry.round === round && capRushSeriesWinner(entry) === null)
+    .sort(
+      (left, right) => left.games.length - right.games.length || left.seriesSlot - right.seriesSlot,
+    )[0];
+}
+
+export function nextPlayoffFixtureWithId(input: {
+  readonly series: PlayoffSeriesLike;
+  readonly seed: Seed;
+  readonly userTeamId: string;
+  readonly finalsRound: number;
+  readonly gameIdOf: (plan: PlayoffGamePlan) => string;
+}): PlayoffGamePlan & { readonly gameId: string } {
+  const plan = nextPlayoffGamePlan(input);
+  return { ...plan, gameId: input.gameIdOf(plan) };
 }

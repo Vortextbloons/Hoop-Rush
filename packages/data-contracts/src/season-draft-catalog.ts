@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
 import {
   eraIdSchema,
   franchiseIdSchema,
@@ -84,26 +85,20 @@ export const seasonDraftCatalogSchema = z
     const seen = new Set<string>();
     for (const candidate of catalog.candidates) {
       if (seen.has(candidate.playerVersionId)) {
-        ctx.addIssue({
-          code: 'custom',
-          message: `duplicate candidate version ${candidate.playerVersionId}`,
-        });
+        addIssue(ctx, `duplicate candidate version ${candidate.playerVersionId}`);
       }
       seen.add(candidate.playerVersionId);
       if (!candidate.anchors) {
-        ctx.addIssue({
-          code: 'custom',
-          message: `v4 candidate ${candidate.playerVersionId} is missing the validated anchors`,
-        });
+        addIssue(ctx, `v4 candidate ${candidate.playerVersionId} is missing the validated anchors`);
       }
     }
     for (const pool of catalog.pools) {
       for (const member of pool.playerVersionIds) {
         if (!seen.has(member)) {
-          ctx.addIssue({
-            code: 'custom',
-            message: `pool ${pool.franchiseId}/${pool.eraId} references unknown version ${member}`,
-          });
+          addIssue(
+            ctx,
+            `pool ${pool.franchiseId}/${pool.eraId} references unknown version ${member}`,
+          );
         }
       }
     }

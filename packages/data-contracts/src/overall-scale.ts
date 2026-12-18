@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
 
 export const overallScaleSchema = z
   .object({
@@ -34,11 +35,7 @@ export const overallScaleSchema = z
         current.overall < previous.overall ||
         current.percentile > previous.percentile
       ) {
-        context.addIssue({
-          code: 'custom',
-          path: ['knots', i],
-          message: 'scale must be monotonic',
-        });
+        addIssue(context, ['knots', i], 'scale must be monotonic');
       }
     }
   });

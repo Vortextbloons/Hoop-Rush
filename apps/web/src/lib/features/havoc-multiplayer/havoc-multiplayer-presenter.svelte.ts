@@ -40,21 +40,16 @@ import {
   type GamecastBattleVisibleState,
 } from '#lib/gamecast/gamecast-battle-playback.js';
 import {
-  reactionFromTransient,
-  RoomConsiderationTimer,
-} from '#lib/features/multiplayer/room-presenter-plumbing.js';
-import { RoomPresenterCore } from '#lib/features/multiplayer/room-presenter-core.svelte.js';
+  RoomPresenterCore,
+  type RoomReaction,
+} from '#lib/features/multiplayer/room-presenter-core.svelte.js';
 
 export interface HavocMultiplayerConsideration {
   displayName: string;
   seasonKey: string | null;
 }
 
-export interface HavocMultiplayerReaction {
-  participantId: HavocMultiplayerParticipantId;
-  reaction: ReactionKey;
-  atMs: number;
-}
+export type HavocMultiplayerReaction = RoomReaction<HavocMultiplayerParticipantId, ReactionKey>;
 
 const EMPTY_ABILITY_FEED: GamecastBattleAbilityFeed = { lines: [], count: 0 };
 
@@ -62,7 +57,9 @@ export class HavocMultiplayerPresenter extends RoomPresenterCore<
   HavocMultiplayerParticipantId,
   HavocMultiplayerTransientEvent,
   HavocMultiplayerSessionView,
-  HavocMultiplayerSession
+  HavocMultiplayerSession,
+  HavocMultiplayerConsideration,
+  ReactionKey
 > {
   assets = $state.raw<HavocMultiplayerSessionAssets | null>(null);
   snapshot = $state.raw<HavocMultiplayerRoomSnapshot | null>(null);
@@ -70,16 +67,7 @@ export class HavocMultiplayerPresenter extends RoomPresenterCore<
   outputs = $state.raw<Record<number, HavocMultiplayerGameOutput>>({});
   verification = $state.raw<HavocMultiplayerGameVerification[]>([]);
   mvp = $state.raw<HavocMultiplayerSeriesMvp | null>(null);
-  consideration = $state<HavocMultiplayerConsideration | null>(null);
-  reaction = $state<HavocMultiplayerReaction | null>(null);
-  muted = $state(false);
   completedRecap = $state.raw<HavocMultiplayerCompletionRecap | null>(null);
-  private readonly considerationTimer = new RoomConsiderationTimer<HavocMultiplayerConsideration>(
-    (value) => {
-      this.consideration = value;
-    },
-    () => this.consideration,
-  );
 
   constructor(session: HavocMultiplayerSession = createHavocMultiplayerSession()) {
     super(session);
@@ -192,10 +180,6 @@ export class HavocMultiplayerPresenter extends RoomPresenterCore<
     await this.session.react(reaction);
   }
 
-  setMuted(muted: boolean): void {
-    this.muted = muted;
-  }
-
   seriesGameEntries(): HavocMultiplayerSeriesGame[] {
     return this.series?.games ?? [];
   }
@@ -216,10 +200,6 @@ export class HavocMultiplayerPresenter extends RoomPresenterCore<
     this.completedRecap = view.completedRecap;
   }
 
-  protected onDispose(): void {
-    this.considerationTimer.clear();
-  }
-
   private draftCardOf(cardId: string): HavocDraftCard | null {
     const offer = this.draft?.offer ?? null;
     const offered = offer?.cards.find((card) => card.cardId === cardId);
@@ -233,16 +213,12 @@ export class HavocMultiplayerPresenter extends RoomPresenterCore<
     if (event.kind === 'consideration') {
       const card = this.draftCardOf(event.cardId);
       if (!card) return;
-      this.considerationTimer.show({
+      this.showConsideration({
         displayName: card.source.displayName,
         seasonKey: card.source.seasonKey,
       });
       return;
     }
-    const reaction = reactionFromTransient(event, {
-      muted: this.muted,
-      participantId: this.participantId,
-    });
-    if (reaction) this.reaction = reaction;
+    this.applyTransientReaction(event);
   }
 }

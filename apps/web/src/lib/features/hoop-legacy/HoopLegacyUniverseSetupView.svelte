@@ -451,11 +451,6 @@
     border-color: var(--hl-line-strong);
   }
 
-  .hl-path-card:has(.hl-path-input:focus-visible) {
-    outline: 3px solid var(--hl-focus);
-    outline-offset: 2px;
-  }
-
   .hl-path-card[data-selected='true'] {
     border-color: color-mix(in srgb, var(--hl-gold) 62%, var(--hl-line));
     background:
@@ -578,11 +573,6 @@
 
   .hl-story:hover:not(:disabled) {
     border-color: var(--hl-line-strong);
-  }
-
-  .hl-story:focus-visible {
-    outline: 3px solid var(--hl-focus);
-    outline-offset: 2px;
   }
 
   .hl-story[aria-pressed='true'] {
@@ -1143,15 +1133,6 @@
     .hl-setup-action {
       align-items: stretch;
       padding: 0.9rem;
-    }
-
-    .hl-setup-buttons {
-      display: grid;
-      grid-template-columns: 1fr;
-    }
-
-    .hl-setup-buttons :global(.ui-btn) {
-      width: 100%;
     }
 
     .hl-setup-buttons :global(.ui-btn[data-tone='primary']) {

@@ -1,8 +1,10 @@
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
 import { playerIdSchema } from './ids.ts';
 import { positionSchema } from './positions.ts';
 import { capRushDigestSchema } from './cap-rush-versions.ts';
 import { NBA_REGULAR_SEASON_GAMES_PER_TEAM, NBA_TEAM_COUNT } from './nba-league-format.ts';
+import { capRushParticipantCountingShape, leagueValueTotalsShape } from './schema-primitives.ts';
 
 export const CAP_RUSH_LEAGUE_VERSION = 'cap-rush-league-v1';
 export const CAP_RUSH_TAKEOVER_TEAMS = NBA_TEAM_COUNT;
@@ -96,7 +98,7 @@ export const capRushLeagueScheduleEntrySchema = z
   })
   .superRefine((entry, ctx) => {
     if (entry.homeTeamId === entry.awayTeamId) {
-      ctx.addIssue({ code: 'custom', message: 'a team cannot play itself' });
+      addIssue(ctx, 'a team cannot play itself');
     }
   });
 export type CapRushLeagueScheduleEntry = z.infer<typeof capRushLeagueScheduleEntrySchema>;
@@ -106,18 +108,7 @@ export const capRushBoxParticipantSchema = z.object({
   kind: z.enum(['starter', 'replacement', 'clone']),
   playerId: playerIdSchema,
   displayName: z.string().min(1).max(96),
-  minutes: z.number().int().nonnegative(),
-  points: z.number().int(),
-  rebounds: z.number().int().nonnegative(),
-  offensiveRebounds: z.number().int().nonnegative(),
-  defensiveRebounds: z.number().int().nonnegative(),
-  assists: z.number().int().nonnegative(),
-  steals: z.number().int().nonnegative(),
-  blocks: z.number().int().nonnegative(),
-  turnovers: z.number().int().nonnegative(),
-  fouls: z.number().int().nonnegative(),
-  fieldGoalsMade: z.number().int().nonnegative(),
-  fieldGoalsAttempted: z.number().int().nonnegative(),
+  ...capRushParticipantCountingShape,
   threesMade: z.number().int().nonnegative(),
   threesAttempted: z.number().int().nonnegative(),
   freeThrowsMade: z.number().int().nonnegative(),
@@ -145,23 +136,27 @@ export const capRushBoxScoreSchema = z
   })
   .superRefine((box, ctx) => {
     if (box.home.points === box.away.points) {
-      ctx.addIssue({ code: 'custom', message: 'a completed game never ends tied' });
+      addIssue(ctx, 'a completed game never ends tied');
     }
     if (box.home.periods.length !== box.away.periods.length) {
-      ctx.addIssue({ code: 'custom', message: 'both teams must record the same periods' });
+      addIssue(ctx, 'both teams must record the same periods');
     }
   });
 export type CapRushBoxScore = z.infer<typeof capRushBoxScoreSchema>;
 
+const capRushLeagueGameIdentityShape = {
+  gameId: capRushLeagueGameIdSchema,
+  slot: z.number().int().min(1).max(CAP_RUSH_CONFERENCE_GAMES_PER_TEAM),
+  homeTeamId: z.string().min(1).max(64),
+  awayTeamId: z.string().min(1).max(64),
+  homePoints: z.number().int(),
+  awayPoints: z.number().int(),
+  winnerTeamId: z.string().min(1).max(64),
+};
+
 export const capRushLeagueGameSchema = z
   .object({
-    gameId: capRushLeagueGameIdSchema,
-    slot: z.number().int().min(1).max(CAP_RUSH_CONFERENCE_GAMES_PER_TEAM),
-    homeTeamId: z.string().min(1).max(64),
-    awayTeamId: z.string().min(1).max(64),
-    homePoints: z.number().int(),
-    awayPoints: z.number().int(),
-    winnerTeamId: z.string().min(1).max(64),
+    ...capRushLeagueGameIdentityShape,
     box: capRushBoxScoreSchema,
     inputDigest: capRushDigestSchema,
     resultDigest: capRushDigestSchema,
@@ -169,20 +164,20 @@ export const capRushLeagueGameSchema = z
   .superRefine((game, ctx) => {
     const expected = capRushLeagueGameId(game.slot, game.homeTeamId, game.awayTeamId);
     if (game.gameId !== expected) {
-      ctx.addIssue({ code: 'custom', message: 'league game id does not match its identity' });
+      addIssue(ctx, 'league game id does not match its identity');
     }
     if (game.homeTeamId === game.awayTeamId) {
-      ctx.addIssue({ code: 'custom', message: 'a team cannot play itself' });
+      addIssue(ctx, 'a team cannot play itself');
     }
     const expectedWinner = game.homePoints > game.awayPoints ? game.homeTeamId : game.awayTeamId;
     if (game.winnerTeamId !== expectedWinner) {
-      ctx.addIssue({ code: 'custom', message: 'league winner disagrees with the scoreline' });
+      addIssue(ctx, 'league winner disagrees with the scoreline');
     }
     if (game.box.home.points !== game.homePoints || game.box.away.points !== game.awayPoints) {
-      ctx.addIssue({ code: 'custom', message: 'league box score disagrees with the scoreline' });
+      addIssue(ctx, 'league box score disagrees with the scoreline');
     }
     if (game.box.home.teamId !== game.homeTeamId || game.box.away.teamId !== game.awayTeamId) {
-      ctx.addIssue({ code: 'custom', message: 'league box score teams do not match the matchup' });
+      addIssue(ctx, 'league box score teams do not match the matchup');
     }
   });
 export type CapRushLeagueGame = z.infer<typeof capRushLeagueGameSchema>;
@@ -196,26 +191,20 @@ export type CapRushLeagueGame = z.infer<typeof capRushLeagueGameSchema>;
  */
 export const capRushLeagueResultSchema = z
   .object({
-    gameId: capRushLeagueGameIdSchema,
-    slot: z.number().int().min(1).max(CAP_RUSH_CONFERENCE_GAMES_PER_TEAM),
-    homeTeamId: z.string().min(1).max(64),
-    awayTeamId: z.string().min(1).max(64),
-    homePoints: z.number().int(),
-    awayPoints: z.number().int(),
-    winnerTeamId: z.string().min(1).max(64),
+    ...capRushLeagueGameIdentityShape,
     inputDigest: capRushDigestSchema,
     resultDigest: capRushDigestSchema,
   })
   .superRefine((game, ctx) => {
     if (game.gameId !== capRushLeagueGameId(game.slot, game.homeTeamId, game.awayTeamId)) {
-      ctx.addIssue({ code: 'custom', message: 'league result id does not match its identity' });
+      addIssue(ctx, 'league result id does not match its identity');
     }
     if (game.homeTeamId === game.awayTeamId) {
-      ctx.addIssue({ code: 'custom', message: 'a team cannot play itself' });
+      addIssue(ctx, 'a team cannot play itself');
     }
     const expectedWinner = game.homePoints > game.awayPoints ? game.homeTeamId : game.awayTeamId;
     if (game.winnerTeamId !== expectedWinner) {
-      ctx.addIssue({ code: 'custom', message: 'league winner disagrees with the scoreline' });
+      addIssue(ctx, 'league winner disagrees with the scoreline');
     }
   });
 export type CapRushLeagueResult = z.infer<typeof capRushLeagueResultSchema>;
@@ -237,19 +226,7 @@ export const capRushLeaguePlayerAggregateSchema = z.object({
   playerId: playerIdSchema,
   teamId: z.string().min(1).max(64),
   displayName: z.string().min(1).max(96),
-  games: z.number().int().nonnegative(),
-  totalValueBase: z.number(),
-  totalValueBaseSquared: z.number(),
-  totalShots: z.number(),
-  totalShotsSquared: z.number(),
-  totalValueShots: z.number(),
-  totalPoints: z.number().int().nonnegative(),
-  totalRebounds: z.number().int().nonnegative(),
-  totalAssists: z.number().int().nonnegative(),
-  totalSteals: z.number().int().nonnegative(),
-  totalBlocks: z.number().int().nonnegative(),
-  totalGameScore: z.number(),
-  totalTrueShooting: z.number(),
+  ...leagueValueTotalsShape,
 });
 export const capRushLeagueTeamAggregateSchema = z.object({
   teamId: z.string().min(1).max(64),
@@ -299,22 +276,22 @@ export const capRushLeagueStandingsEntrySchema = z
   })
   .superRefine((entry, ctx) => {
     if (entry.wins + entry.losses !== CAP_RUSH_CONFERENCE_GAMES_PER_TEAM) {
-      ctx.addIssue({ code: 'custom', message: 'every team must play 82 games' });
+      addIssue(ctx, 'every team must play 82 games');
     }
     if (entry.conferenceWins + entry.conferenceLosses > CAP_RUSH_CONFERENCE_GAMES_PER_TEAM) {
-      ctx.addIssue({ code: 'custom', message: 'conference games cannot exceed the schedule' });
+      addIssue(ctx, 'conference games cannot exceed the schedule');
     }
     if (entry.pointDifferential !== entry.pointsFor - entry.pointsAgainst) {
-      ctx.addIssue({ code: 'custom', message: 'point differential must match its points' });
+      addIssue(ctx, 'point differential must match its points');
     }
     if (entry.qualified !== entry.seed <= CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS) {
-      ctx.addIssue({ code: 'custom', message: 'only the top eight conference seeds qualify' });
+      addIssue(ctx, 'only the top eight conference seeds qualify');
     }
     if (capRushAlignmentOf(entry.teamId).conference !== entry.conference) {
-      ctx.addIssue({ code: 'custom', message: 'standings conference does not match alignment' });
+      addIssue(ctx, 'standings conference does not match alignment');
     }
     if (capRushAlignmentOf(entry.teamId).division !== entry.division) {
-      ctx.addIssue({ code: 'custom', message: 'standings division does not match alignment' });
+      addIssue(ctx, 'standings division does not match alignment');
     }
   });
 export type CapRushLeagueStandingsEntry = z.infer<typeof capRushLeagueStandingsEntrySchema>;
@@ -346,18 +323,18 @@ export const capRushConferenceTableSchema = z
   .superRefine((table, ctx) => {
     table.entries.forEach((entry, index) => {
       if (entry.seed !== index + 1) {
-        ctx.addIssue({ code: 'custom', message: 'conference seeds must be sequential' });
+        addIssue(ctx, 'conference seeds must be sequential');
       }
       if (entry.conference !== table.conference) {
-        ctx.addIssue({ code: 'custom', message: 'conference table holds another conference' });
+        addIssue(ctx, 'conference table holds another conference');
       }
     });
     if (table.cutoff.conference !== table.conference) {
-      ctx.addIssue({ code: 'custom', message: 'conference cutoff does not match its table' });
+      addIssue(ctx, 'conference cutoff does not match its table');
     }
     const cutoff = table.entries[CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS - 1];
     if (cutoff === undefined || cutoff.teamId !== table.cutoff.teamId) {
-      ctx.addIssue({ code: 'custom', message: 'conference cutoff must be the eighth seed' });
+      addIssue(ctx, 'conference cutoff must be the eighth seed');
     }
   });
 export type CapRushConferenceTable = z.infer<typeof capRushConferenceTableSchema>;
@@ -372,10 +349,10 @@ export const capRushStandingsResultSchema = z
   })
   .superRefine((game, ctx) => {
     if (game.homeTeamId === game.awayTeamId) {
-      ctx.addIssue({ code: 'custom', message: 'a team cannot play itself' });
+      addIssue(ctx, 'a team cannot play itself');
     }
     if (game.homePoints === game.awayPoints) {
-      ctx.addIssue({ code: 'custom', message: 'a completed game never ends tied' });
+      addIssue(ctx, 'a completed game never ends tied');
     }
   });
 export type CapRushStandingsResult = z.infer<typeof capRushStandingsResultSchema>;

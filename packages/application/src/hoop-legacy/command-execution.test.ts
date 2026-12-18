@@ -1,7 +1,14 @@
 import { describe, expect, test } from 'bun:test';
-import type { HoopLegacyUniverse } from '@hoop-rush/data-contracts';
+import type {
+  HoopLegacyCareer,
+  HoopLegacyPlaystyleReceipt,
+  HoopLegacyUniverse,
+} from '@hoop-rush/data-contracts';
 import {
+  hoopLegacyCareerCommitStep,
+  hoopLegacyCareerReceiptBase,
   hoopLegacyReloadUniverseOrThrow,
+  hoopLegacyRunCareerCommand,
   hoopLegacySaveConflict,
   hoopLegacyStaleOutcome,
   hoopLegacyStaleOutcomeForSaveError,
@@ -111,6 +118,195 @@ describe('hoopLegacyReloadUniverseOrThrow', () => {
     await expect(
       hoopLegacyReloadUniverseOrThrow({ open: () => Promise.resolve(null) }, 'u1'),
     ).rejects.toThrow('hoop legacy: universe u1 disappeared after its commit');
+  });
+});
+
+describe('hoopLegacyCareerReceiptBase', () => {
+  test('derives the shared career receipt fields from the command, universe, and career', () => {
+    const base = hoopLegacyCareerReceiptBase(
+      { commandId: 'cmd-1', universeId: 'u1' },
+      universeAtRevision(4),
+      {
+        draftId: 'draft-1',
+        careerId: 'career-1',
+        controlledPlayerId: 'p-1',
+      } as unknown as HoopLegacyCareer,
+    );
+    expect(base.commandId).toBe('cmd-1');
+    expect(base.universeId).toBe('u1');
+    expect(base.revisionBefore).toBe(4);
+    expect(base.revisionAfter).toBe(5);
+    expect(String(base.draftId)).toBe('draft-1');
+    expect(String(base.careerId)).toBe('career-1');
+    expect(String(base.controlledPlayerId)).toBe('p-1');
+  });
+});
+
+describe('hoopLegacyRunCareerCommand', () => {
+  const command = { commandId: 'cmd-1', universeId: 'u1', expectedRevision: 1 };
+  const receipt = { commandId: 'cmd-1' } as unknown as HoopLegacyPlaystyleReceipt;
+
+  test('returns a stored replay with a fresh snapshot without opening or executing', async () => {
+    let opened = 0;
+    let executed = 0;
+    let reloaded = 0;
+    const result = await hoopLegacyRunCareerCommand(
+      {
+        getCareerCommand: () =>
+          Promise.resolve(careerLookup({ kind: 'playstyle', command, receipt })),
+        open: () => {
+          opened += 1;
+          return Promise.resolve(universeAtRevision(1));
+        },
+      },
+      {
+        expectedKind: 'playstyle',
+        conflictMessage: 'conflict',
+        reload: () => {
+          reloaded += 1;
+          return Promise.resolve({ snapshot: true });
+        },
+        source: { phase: 'ready', command },
+        execute: () => {
+          executed += 1;
+          return Promise.resolve(
+            hoopLegacyCareerCommitStep(() =>
+              Promise.resolve({
+                status: 'committed' as const,
+                receipt,
+              }),
+            ),
+          );
+        },
+      },
+    );
+    expect(result).toEqual({ kind: 'replayed', receipt, snapshot: true });
+    expect({ opened, executed, reloaded }).toEqual({ opened: 0, executed: 0, reloaded: 1 });
+  });
+
+  test('returns stale before executing when the opened revision moved', async () => {
+    let executed = 0;
+    const result = await hoopLegacyRunCareerCommand(
+      {
+        getCareerCommand: () => Promise.resolve(null),
+        open: () => Promise.resolve(universeAtRevision(2)),
+      },
+      {
+        expectedKind: 'playstyle',
+        conflictMessage: 'conflict',
+        reload: () => Promise.resolve({ snapshot: true }),
+        source: { phase: 'ready', command },
+        execute: () => {
+          executed += 1;
+          return Promise.resolve(
+            hoopLegacyCareerCommitStep(() =>
+              Promise.resolve({ status: 'committed' as const, receipt }),
+            ),
+          );
+        },
+      },
+    );
+    expect(result).toEqual({ kind: 'stale', expectedRevision: 1, actualRevision: 2 });
+    expect(executed).toBe(0);
+  });
+
+  test('opens before building a command and runs the lifecycle in order', async () => {
+    const order: string[] = [];
+    const universe = universeAtRevision(1);
+    const result = await hoopLegacyRunCareerCommand(
+      {
+        getCareerCommand: () => {
+          order.push('replay');
+          return Promise.resolve(null);
+        },
+        open: () => {
+          order.push('open');
+          return Promise.resolve(universe);
+        },
+      },
+      {
+        expectedKind: 'playstyle',
+        conflictMessage: 'conflict',
+        reload: () => {
+          order.push('reload');
+          return Promise.resolve({ snapshot: true });
+        },
+        source: {
+          phase: 'open-first',
+          universeId: 'u1',
+          buildCommand: (opened) => {
+            order.push('build');
+            expect(opened).toBe(universe);
+            return command;
+          },
+        },
+        execute: () => {
+          order.push('execute');
+          return Promise.resolve(
+            hoopLegacyCareerCommitStep(() => {
+              order.push('commit');
+              return Promise.resolve({ status: 'committed' as const, receipt });
+            }),
+          );
+        },
+      },
+    );
+    expect(result).toEqual({ kind: 'committed', receipt, snapshot: true });
+    expect(order).toEqual(['open', 'build', 'replay', 'execute', 'commit', 'reload']);
+  });
+
+  test('maps a commit stale-save failure to the latest revision without reloading', async () => {
+    let opened = 0;
+    let reloaded = 0;
+    const result = await hoopLegacyRunCareerCommand(
+      {
+        getCareerCommand: () => Promise.resolve(null),
+        open: () => {
+          opened += 1;
+          return Promise.resolve(universeAtRevision(opened === 1 ? 1 : 5));
+        },
+      },
+      {
+        expectedKind: 'playstyle',
+        conflictMessage: 'conflict',
+        reload: () => {
+          reloaded += 1;
+          return Promise.resolve({ snapshot: true });
+        },
+        source: { phase: 'ready', command },
+        execute: () =>
+          Promise.resolve(hoopLegacyCareerCommitStep(() => Promise.reject(staleSaveError()))),
+      },
+    );
+    expect(result).toEqual({ kind: 'stale', expectedRevision: 1, actualRevision: 5 });
+    expect({ opened, reloaded }).toEqual({ opened: 2, reloaded: 0 });
+  });
+
+  test('returns a terminal transition outcome directly without committing or reloading', async () => {
+    let reloaded = 0;
+    const result = await hoopLegacyRunCareerCommand<
+      'playstyle',
+      typeof command,
+      { snapshot: boolean },
+      { readonly kind: 'ineligible'; readonly reason: string }
+    >(
+      {
+        getCareerCommand: () => Promise.resolve(null),
+        open: () => Promise.resolve(universeAtRevision(1)),
+      },
+      {
+        expectedKind: 'playstyle',
+        conflictMessage: 'conflict',
+        reload: () => {
+          reloaded += 1;
+          return Promise.resolve({ snapshot: true });
+        },
+        source: { phase: 'ready', command },
+        execute: () => Promise.resolve({ kind: 'ineligible', reason: 'not eligible' }),
+      },
+    );
+    expect(result).toEqual({ kind: 'ineligible', reason: 'not eligible' });
+    expect(reloaded).toBe(0);
   });
 });
 

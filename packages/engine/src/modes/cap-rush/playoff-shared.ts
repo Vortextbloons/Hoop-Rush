@@ -17,6 +17,7 @@ import {
 } from '@hoop-rush/data-contracts';
 import { gameScore } from '../../challenge/league-value.ts';
 import { nextPlayoffGamePlan, type PlayoffSeriesLike } from '../../league/playoffs.ts';
+import { capRushPlayerBoxScore, capRushParticipantOf } from './box-score.ts';
 import { capRushBoxOf } from './league-simulation.ts';
 
 function compareCodeUnits(left: string, right: string): number {
@@ -59,24 +60,7 @@ export function capRushFinalsMvpOf(input: {
         existing.games += 1;
         seenSlots.add(key);
       }
-      existing.gameScore += gameScore({
-        playerId: line.playerId,
-        minutes: line.minutes,
-        points: line.points,
-        fieldGoals: { made: line.fieldGoalsMade, attempted: line.fieldGoalsAttempted },
-        threes: { made: line.threesMade, attempted: line.threesAttempted },
-        freeThrows: { made: line.freeThrowsMade, attempted: line.freeThrowsAttempted },
-        rebounds: {
-          total: line.rebounds,
-          offensive: line.offensiveRebounds,
-          defensive: line.defensiveRebounds,
-        },
-        assists: line.assists,
-        steals: line.steals,
-        blocks: line.blocks,
-        turnovers: line.turnovers,
-        fouls: line.fouls,
-      });
+      existing.gameScore += gameScore(capRushPlayerBoxScore(line));
       existing.points += line.points;
       existing.assists += line.assists;
       existing.rebounds += line.rebounds;
@@ -164,30 +148,14 @@ function finalsLinesOf(input: {
     if (slot === null) return [];
     const starter = maps.starterBySlot.get(slot);
     if (starter === undefined) return [];
+    const participant = capRushParticipantOf(line);
     return [
       {
+        ...participant,
         teamId: input.team.teamId,
         slot,
         playerId: playerIdSchema.parse(starter.source.playerId),
         displayName: starter.source.displayName,
-        kind: line.kind,
-        minutes: line.minutes,
-        points: line.points,
-        rebounds: line.rebounds.total,
-        offensiveRebounds: line.rebounds.offensive,
-        defensiveRebounds: line.rebounds.defensive,
-        assists: line.assists,
-        steals: line.steals,
-        blocks: line.blocks,
-        turnovers: line.turnovers,
-        fouls: line.fouls,
-        fieldGoalsMade: line.fieldGoals.made,
-        fieldGoalsAttempted: line.fieldGoals.attempted,
-        freeThrowsMade: line.freeThrows.made,
-        freeThrowsAttempted: line.freeThrows.attempted,
-        threesMade: line.threes.made,
-        threesAttempted: line.threes.attempted,
-        adjustments: line.adjustments,
       },
     ];
   });

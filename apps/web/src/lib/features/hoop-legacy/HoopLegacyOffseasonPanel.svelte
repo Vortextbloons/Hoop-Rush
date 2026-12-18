@@ -11,6 +11,7 @@
   import Button from '#lib/components/ui/Button.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
+  import HoopLegacyPanelHead from './HoopLegacyPanelHead.svelte';
   import type { HoopLegacyOffseasonView } from './hoop-legacy-view.js';
 
   let {
@@ -116,22 +117,21 @@
 {/snippet}
 
 <Panel as="section" padding="lg" class="hl-offseason" aria-label="Offseason decisions">
-  <div class="hl-offseason-head">
-    <div>
-      <p class="hl-kicker">Offseason · {offseason.seasonLabel}</p>
-      <h2 class="hl-offseason-title">{offseason.headline}</h2>
-      <p class="hl-offseason-copy">{offseason.description}</p>
-    </div>
-    <Badge
-      tone={offseason.status === 'active'
-        ? 'positive'
-        : offseason.status === 'free-agent'
-          ? 'accent'
-          : 'neutral'}
-    >
-      {offseason.statusLabel}
-    </Badge>
-  </div>
+  <HoopLegacyPanelHead
+    kicker={`Offseason · ${offseason.seasonLabel}`}
+    title={offseason.headline}
+    level={2}
+    titleClass="hl-offseason-title"
+    roomy
+    badgeTone={offseason.status === 'active'
+      ? 'positive'
+      : offseason.status === 'free-agent'
+        ? 'accent'
+        : 'neutral'}
+    badgeLabel={offseason.statusLabel}
+  >
+    <p class="hl-offseason-copy">{offseason.description}</p>
+  </HoopLegacyPanelHead>
 
   <p class="hl-offseason-status">{offseason.statusDetail}</p>
 
@@ -416,36 +416,6 @@
       var(--hl-panel);
   }
 
-  .hl-kicker {
-    color: var(--hl-focus);
-    font-family: var(--font-sans);
-    font-size: 0.6875rem;
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    line-height: 1.4;
-    text-transform: uppercase;
-  }
-
-  .hl-offseason-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 0.75rem;
-  }
-
-  .hl-offseason-title {
-    margin: 0.2rem 0 0;
-    color: var(--hl-paper);
-    font-family: var(--font-display);
-    font-size: clamp(1.7rem, 3.4vw, 2.3rem);
-    font-weight: 900;
-    letter-spacing: -0.01em;
-    line-height: 0.98;
-    overflow-wrap: anywhere;
-    text-transform: uppercase;
-  }
-
   .hl-offseason-copy,
   .hl-offseason-status {
     max-width: 58rem;
@@ -607,12 +577,6 @@
     background: color-mix(in srgb, var(--hl-gold) 8%, transparent);
   }
 
-  .hl-contract-option:has(input:focus-visible),
-  .hl-retire:has(input:focus-visible) {
-    outline: 2px solid var(--hl-focus);
-    outline-offset: 2px;
-  }
-
   .hl-contract-option input,
   .hl-retire input {
     position: absolute;
@@ -659,20 +623,6 @@
 
   .hl-retire {
     margin-top: 0.2rem;
-  }
-
-  .hl-offseason-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.625rem;
-    margin-top: 1rem;
-  }
-
-  .hl-offseason-note {
-    margin: 0.7rem 0 0;
-    color: var(--hl-muted);
-    font-size: 0.72rem;
-    line-height: 1.5;
   }
 
   .hl-plans {
@@ -725,11 +675,6 @@
   .hl-plan-card[data-selected='true'] {
     border-color: var(--hl-gold);
     background: color-mix(in srgb, var(--hl-gold) 9%, var(--hl-panel-raised));
-  }
-
-  .hl-plan-card:has(input:focus-visible) {
-    outline: 2px solid var(--hl-focus);
-    outline-offset: 2px;
   }
 
   .hl-plan-card input,
@@ -871,11 +816,6 @@
     background: color-mix(in srgb, var(--hl-gold) 8%, transparent);
   }
 
-  .hl-skill-chip:has(input:focus-visible) {
-    outline: 2px solid var(--hl-focus);
-    outline-offset: 2px;
-  }
-
   .hl-skill-chip small {
     margin-left: auto;
     color: var(--hl-gold);
@@ -895,11 +835,6 @@
   .hl-plan-none[data-selected='true'] {
     border-color: var(--hl-gold);
     border-style: solid;
-  }
-
-  .hl-plan-none:has(input:focus-visible) {
-    outline: 2px solid var(--hl-focus);
-    outline-offset: 2px;
   }
 
   .hl-plan-none span {

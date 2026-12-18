@@ -1,12 +1,14 @@
 <script lang="ts">
-  import { Check, RefreshCw, Signature } from '@lucide/svelte';
+  import { RefreshCw, Signature } from '@lucide/svelte';
   import type { HoopRushManifest } from '@hoop-rush/data-contracts';
   import PortraitFace from '#lib/components/PortraitFace.svelte';
-  import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
+  import HoopLegacyOfferOption from './HoopLegacyOfferOption.svelte';
+  import HoopLegacyOverallChip from './HoopLegacyOverallChip.svelte';
+  import HoopLegacyPanelHead from './HoopLegacyPanelHead.svelte';
   import type { HoopLegacyFreeAgencyView, HoopLegacyViewAction } from './hoop-legacy-view.js';
 
   let {
@@ -29,14 +31,18 @@
 </script>
 
 <Panel as="section" padding="lg" class="hl-free-agency" aria-label="Veteran free-agent offers">
-  <div class="hl-free-agency-head">
-    <div>
-      <p class="hl-kicker">Free agency · {freeAgency.seasonLabel}</p>
-      <h2 class="hl-free-agency-title">{freeAgency.headline}</h2>
-      <p class="hl-free-agency-copy">{freeAgency.description}</p>
-    </div>
-    <Badge tone="accent">Unsigned</Badge>
-  </div>
+  <HoopLegacyPanelHead
+    kicker={`Free agency · ${freeAgency.seasonLabel}`}
+    kickerClass="hl-kicker"
+    title={freeAgency.headline}
+    level={2}
+    titleClass="hl-action-title"
+    roomy
+    badgeTone="accent"
+    badgeLabel="Unsigned"
+  >
+    <p class="hl-free-agency-copy">{freeAgency.description}</p>
+  </HoopLegacyPanelHead>
 
   <div class="hl-free-agency-athlete">
     <span class="hl-free-agency-photo">
@@ -51,61 +57,33 @@
       <strong>{freeAgency.displayName}</strong>
       <span>{freeAgency.positionLabel} · Age {freeAgency.age}</span>
     </span>
-    <span class="hl-free-agency-overall">
-      <strong>{freeAgency.overall}</strong>
-      <span>OVR</span>
-    </span>
+    <HoopLegacyOverallChip overall={freeAgency.overall} variant="fa" />
   </div>
 
   {#if freeAgency.offers.length > 0}
     <fieldset class="hl-offers" disabled={freeAgency.busy}>
       <legend class="hl-offers-title">Choose a contract</legend>
       {#each freeAgency.offers as offer (offer.offerId)}
-        <label class="hl-fa-offer" data-selected={offer.selected}>
-          <input
-            class="hl-fa-offer-input"
-            type="radio"
-            name="hl-free-agent-offer"
-            value={offer.offerId}
-            checked={offer.selected}
-            onchange={() => onSelectOffer(offer.offerId)}
-          />
-          <span class="hl-fa-offer-mark" aria-hidden="true">
-            {#if manifest && offer.team.teamExternalId && !offer.team.neutral}
-              <TeamLogo
-                {manifest}
-                franchiseId={offer.team.id}
-                teamExternalId={offer.team.teamExternalId}
-                logoCandidates={[...(offer.team.logoCandidates ?? [])]}
-                className="hl-fa-logo"
-              />
-            {:else if offer.team.neutral}
-              <span class="hl-team-neutral">{offer.team.abbreviation}</span>
-            {:else}
-              <span class="hl-team-fallback">{offer.team.abbreviation}</span>
-            {/if}
+        <HoopLegacyOfferOption
+          team={offer.team}
+          {manifest}
+          selected={offer.selected}
+          name="hl-free-agent-offer"
+          value={offer.offerId}
+          mode="fa-offer"
+          onchange={() => onSelectOffer(offer.offerId)}
+        >
+          <span class="hl-fa-offer-name">{offer.team.label}</span>
+          <span class="hl-fa-offer-terms">
+            {offer.yearsLabel} · {offer.salaryLabel} per year
           </span>
-          <span class="hl-fa-offer-copy">
-            <span class="hl-fa-offer-name">{offer.team.label}</span>
-            <span class="hl-fa-offer-terms">
-              {offer.yearsLabel} · {offer.salaryLabel} per year
+          <span class="hl-fa-offer-role">{offer.roleLabel} · {offer.minutesLabel}</span>
+          {#if offer.perkLabel !== null}
+            <span class="hl-fa-offer-perk">
+              <Badge tone="accent">Rare perk · {offer.perkLabel}</Badge>
             </span>
-            <span class="hl-fa-offer-role">{offer.roleLabel} · {offer.minutesLabel}</span>
-            {#if offer.perkLabel !== null}
-              <span class="hl-fa-offer-perk">
-                <Badge tone="accent">Rare perk · {offer.perkLabel}</Badge>
-              </span>
-            {/if}
-          </span>
-          <span class="hl-fa-offer-state">
-            {#if offer.selected}
-              <Check size={14} aria-hidden="true" />
-              Selected
-            {:else}
-              Select
-            {/if}
-          </span>
-        </label>
+          {/if}
+        </HoopLegacyOfferOption>
       {/each}
     </fieldset>
 
@@ -156,26 +134,6 @@
     background:
       linear-gradient(150deg, color-mix(in srgb, var(--hl-gold) 7%, transparent), transparent 48%),
       var(--hl-panel);
-  }
-
-  .hl-free-agency-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 0.75rem;
-  }
-
-  .hl-free-agency-title {
-    margin: 0.2rem 0 0;
-    color: var(--hl-paper);
-    font-family: var(--font-display);
-    font-size: clamp(1.7rem, 3.4vw, 2.3rem);
-    font-weight: 900;
-    letter-spacing: -0.01em;
-    line-height: 0.98;
-    overflow-wrap: anywhere;
-    text-transform: uppercase;
   }
 
   .hl-free-agency-copy {
@@ -237,31 +195,6 @@
     line-height: 1.4;
   }
 
-  .hl-free-agency-overall {
-    display: grid;
-    flex: 0 0 auto;
-    justify-items: center;
-    padding: 0.3rem 0.5rem;
-    border: 1px solid color-mix(in srgb, var(--hl-gold) 60%, var(--hl-line));
-    border-radius: 0.5rem;
-    background: color-mix(in srgb, var(--hl-navy) 82%, transparent);
-  }
-
-  .hl-free-agency-overall strong {
-    color: var(--hl-gold);
-    font-family: var(--font-display);
-    font-size: 1.3rem;
-    font-weight: 900;
-    line-height: 0.9;
-  }
-
-  .hl-free-agency-overall span {
-    color: var(--hl-muted);
-    font-family: var(--font-mono);
-    font-size: 0.5rem;
-    letter-spacing: 0.1em;
-  }
-
   .hl-offers {
     display: grid;
     gap: 0.55rem;
@@ -270,66 +203,9 @@
     border: 0;
   }
 
-  .hl-offers-title {
-    margin-bottom: 0.15rem;
-    color: var(--hl-muted);
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-  }
-
-  .hl-fa-offer {
-    position: relative;
-    display: flex;
-    min-height: 3.5rem;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.7rem;
-    padding: 0.65rem 0.8rem;
-    border: 1px solid var(--hl-line);
-    border-radius: 0.75rem;
-    background: color-mix(in srgb, var(--hl-navy) 30%, transparent);
-    cursor: pointer;
-  }
-
-  .hl-fa-offer[data-selected='true'] {
-    border-color: color-mix(in srgb, var(--hl-gold) 60%, var(--hl-line));
-    background: color-mix(in srgb, var(--hl-gold) 8%, var(--hl-panel));
-  }
-
-  .hl-fa-offer:has(.hl-fa-offer-input:focus-visible) {
-    outline: 3px solid var(--hl-focus);
-    outline-offset: 2px;
-  }
-
-  .hl-fa-offer-input {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    opacity: 0;
-    pointer-events: none;
-  }
-
-  .hl-fa-offer-mark {
-    display: grid;
-    width: 2.2rem;
-    height: 2.2rem;
-    flex: none;
-    place-items: center;
-  }
-
   :global(.hl-fa-logo) {
     width: 2rem;
     height: 2rem;
-  }
-
-  .hl-fa-offer-copy {
-    display: grid;
-    min-width: 0;
-    flex: 1;
-    gap: 0.08rem;
   }
 
   .hl-fa-offer-name {
@@ -351,51 +227,8 @@
     text-transform: uppercase;
   }
 
-  .hl-fa-offer-role {
-    color: var(--hl-muted);
-    font-size: 0.7rem;
-    line-height: 1.4;
-  }
-
   .hl-fa-offer-perk {
     margin-top: 0.15rem;
-  }
-
-  .hl-fa-offer-state {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    color: var(--hl-muted);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    white-space: nowrap;
-  }
-
-  .hl-fa-offer[data-selected='true'] .hl-fa-offer-state {
-    color: var(--hl-gold);
-  }
-
-  .hl-team-fallback,
-  .hl-team-neutral {
-    display: grid;
-    width: 1.85rem;
-    height: 1.85rem;
-    place-items: center;
-    border-radius: 0.35rem;
-    background: var(--hl-surface-3);
-    color: var(--hl-focus);
-    font-family: var(--font-mono);
-    font-size: 0.6rem;
-    font-weight: 700;
-  }
-
-  .hl-team-neutral {
-    border: 1px dashed color-mix(in srgb, var(--hl-muted) 65%, transparent);
-    border-radius: 0.25rem;
-    color: var(--hl-muted);
-    font-size: 0.5rem;
   }
 
   .hl-free-agency-actions {
@@ -411,22 +244,6 @@
     color: var(--hl-muted);
     font-size: 0.72rem;
     line-height: 1.5;
-  }
-
-  @media (max-width: 560px) {
-    .hl-free-agency-actions {
-      display: grid;
-      grid-template-columns: 1fr;
-    }
-
-    .hl-free-agency-actions :global(.ui-btn) {
-      width: 100%;
-    }
-
-    .hl-fa-offer-state {
-      flex-basis: 100%;
-      padding-left: 2.9rem;
-    }
   }
 
   @media (prefers-reduced-motion: reduce) {

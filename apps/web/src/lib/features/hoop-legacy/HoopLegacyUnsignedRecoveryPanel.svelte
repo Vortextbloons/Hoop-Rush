@@ -5,6 +5,7 @@
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
+  import HoopLegacyPanelHead from './HoopLegacyPanelHead.svelte';
   import type { HoopLegacyUnsignedRecoveryView } from './hoop-legacy-unsigned-recovery-view.js';
 
   let {
@@ -29,16 +30,19 @@
 </script>
 
 <Panel as="section" padding="lg" class="hl-recovery" aria-label="Unsigned recovery tryouts">
-  <div class="hl-recovery-head">
-    <div>
-      <p class="hl-kicker">Unsigned · staying in the league</p>
-      <h2>{view.headline}</h2>
-      <p>{view.description}</p>
-    </div>
-    <Badge tone="accent">
-      {view.remainingAttempts} of {view.maxAttemptsPerSeason} tryouts left
-    </Badge>
-  </div>
+  <HoopLegacyPanelHead
+    kicker="Unsigned · staying in the league"
+    kickerClass="hl-kicker hl-kicker--mono"
+    title={view.headline}
+    level={2}
+    titleVariant="recovery"
+    headClass="hl-panel-head--recovery"
+    roomy
+    badgeTone="accent"
+    badgeLabel={`${view.remainingAttempts} of ${view.maxAttemptsPerSeason} tryouts left`}
+  >
+    <p>{view.description}</p>
+  </HoopLegacyPanelHead>
 
   <p class="hl-recovery-player" role="status">{view.playerLabel}</p>
   <p class="hl-recovery-count">
@@ -199,42 +203,6 @@
     background:
       linear-gradient(150deg, color-mix(in srgb, var(--hl-blue) 10%, transparent), transparent 50%),
       var(--hl-panel);
-  }
-
-  .hl-recovery-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 0.75rem;
-  }
-
-  .hl-recovery-head h2 {
-    margin: 0.2rem 0 0;
-    font-family: var(--font-display);
-    font-size: clamp(1.5rem, 3vw, 2rem);
-    font-weight: 900;
-    line-height: 1;
-    overflow-wrap: anywhere;
-    text-transform: uppercase;
-  }
-
-  .hl-recovery-head p {
-    max-width: 58ch;
-    margin: 0.4rem 0 0;
-    color: var(--hl-muted);
-    font-size: 0.82rem;
-    line-height: 1.5;
-  }
-
-  .hl-kicker {
-    color: var(--hl-focus);
-    font-family: var(--font-mono);
-    font-size: 0.6rem;
-    font-weight: 700;
-    letter-spacing: 0.11em;
-    line-height: 1.4;
-    text-transform: uppercase;
   }
 
   .hl-recovery-player {
@@ -404,17 +372,6 @@
   @media (max-width: 760px) {
     .hl-recovery-focus-grid {
       grid-template-columns: 1fr;
-    }
-  }
-
-  @media (max-width: 560px) {
-    .hl-recovery-actions {
-      display: grid;
-      grid-template-columns: 1fr;
-    }
-
-    .hl-recovery-actions :global(.ui-btn) {
-      width: 100%;
     }
   }
 </style>

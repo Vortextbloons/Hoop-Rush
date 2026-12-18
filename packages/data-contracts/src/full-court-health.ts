@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
 import { contentHashSchema, playerIdSchema } from './ids.ts';
 import { playerVersionIdSchema } from './season-identity.ts';
 
@@ -59,11 +60,7 @@ export const fullCourtHealthProfileSetSchema = z
   .superRefine((profiles, ctx) => {
     for (const [player, profile] of Object.entries(profiles.players)) {
       if (!Object.hasOwn(profiles.cohorts, profile.cohortId)) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['players', player],
-          message: 'Unknown health cohort',
-        });
+        addIssue(ctx, ['players', player], 'Unknown health cohort');
       }
     }
   });

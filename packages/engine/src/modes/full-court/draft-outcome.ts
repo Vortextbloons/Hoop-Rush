@@ -13,6 +13,11 @@ import type { CapRushCatalogIndex } from '../cap-rush/catalog.ts';
 import { assertCapRushCatalogSourceMatches } from '../cap-rush/catalog.ts';
 import type { Rng } from '../../sim/rng.ts';
 import { fullCourtStateDigest } from './state-digest.ts';
+import {
+  acceptedCommandOutcome,
+  rejectedCommandOutcome,
+  validateCommandRunAndRevision,
+} from '../command-result.ts';
 
 export interface FullCourtCommandEnvironment {
   readonly index: CapRushCatalogIndex;
@@ -27,17 +32,15 @@ export function rejectFullCourtCommand(
   code: FullCourtCommandRejectionCode,
   message: string,
 ): FullCourtCommandOutcome {
-  const result = fullCourtCommandResultSchema.parse({
+  return rejectedCommandOutcome({
+    state,
+    command,
     schemaVersion: FULL_COURT_DRAFT_SCHEMA_VERSION,
-    commandId: command.commandId,
-    runId: command.runId,
-    status: 'rejected',
-    revisionBefore: state.revision,
-    revisionAfter: state.revision,
-    stateDigest: fullCourtStateDigest(state),
-    rejection: { code, message },
+    resultSchema: fullCourtCommandResultSchema,
+    stateDigest: fullCourtStateDigest,
+    code,
+    message,
   });
-  return { state, result };
 }
 
 export function acceptFullCourtCommand(
@@ -45,17 +48,14 @@ export function acceptFullCourtCommand(
   command: { readonly commandId: string; readonly runId: string },
   nextState: FullCourtDraftState,
 ): FullCourtCommandOutcome {
-  const result = fullCourtCommandResultSchema.parse({
+  return acceptedCommandOutcome({
+    state,
+    command,
     schemaVersion: FULL_COURT_DRAFT_SCHEMA_VERSION,
-    commandId: command.commandId,
-    runId: command.runId,
-    status: 'accepted',
-    revisionBefore: state.revision,
-    revisionAfter: nextState.revision,
-    stateDigest: fullCourtStateDigest(nextState),
-    rejection: null,
+    resultSchema: fullCourtCommandResultSchema,
+    stateDigest: fullCourtStateDigest,
+    nextState,
   });
-  return { state: nextState, result };
 }
 
 export function validateFullCourtRunAndRevision(
@@ -63,30 +63,16 @@ export function validateFullCourtRunAndRevision(
   command: FullCourtCommand,
   environment: FullCourtCommandEnvironment,
 ): FullCourtCommandOutcome | null {
-  if (command.runId !== state.runId) {
-    return rejectFullCourtCommand(
-      state,
-      command,
-      'run-mismatch',
-      `command targets run ${command.runId}, active state is ${state.runId}`,
-    );
-  }
-  if (command.command === 'create-full-court-draft') {
-    return rejectFullCourtCommand(
-      state,
-      command,
-      'phase-mismatch',
-      'a full court draft already exists for this run',
-    );
-  }
-  if (command.expectedRevision !== state.revision) {
-    return rejectFullCourtCommand(
-      state,
-      command,
-      'stale-revision',
-      `expected revision ${String(command.expectedRevision)}, current revision ${String(state.revision)}`,
-    );
-  }
+  const mismatch = validateCommandRunAndRevision<FullCourtCommandOutcome>({
+    state,
+    command,
+    createCommand: {
+      command: 'create-full-court-draft',
+      message: 'a full court draft already exists for this run',
+    },
+    reject: (code, message) => rejectFullCourtCommand(state, command, code, message),
+  });
+  if (mismatch !== null) return mismatch;
   try {
     assertCapRushCatalogSourceMatches(environment.index.catalog.source, state.catalog);
   } catch (error) {

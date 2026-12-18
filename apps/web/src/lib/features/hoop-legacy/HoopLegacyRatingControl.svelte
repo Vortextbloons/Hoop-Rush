@@ -397,11 +397,6 @@
     background: color-mix(in srgb, var(--hl-blue) 25%, var(--hl-panel-raised));
   }
 
-  .hl-rating-step:focus-visible {
-    outline: 3px solid var(--hl-focus);
-    outline-offset: 2px;
-  }
-
   .hl-rating-step:disabled {
     cursor: not-allowed;
     opacity: 0.38;

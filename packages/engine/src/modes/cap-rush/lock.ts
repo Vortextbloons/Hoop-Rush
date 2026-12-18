@@ -23,13 +23,12 @@ import {
   capRushLockedInputsSchema,
   havocInstanceIdSchema,
   havocInstanceSeed,
-  havocTeamInputSchema,
 } from '@hoop-rush/data-contracts';
-import { buildHavocOpponentTeam, buildHavocSchedule } from '../havoc/opponents.ts';
-import { capRushEffectiveProfileOf, capRushHavocSourceOf } from './effective-profile.ts';
+import { buildHavocSchedule } from '../havoc/opponents.ts';
 import { capRushPayrollStatus } from './salary.ts';
 import { capRushUserScheduleOf, capRushValidateLeagueField } from './league-schedule.ts';
 import { capRushPlayoffPerformanceOf } from './playoff.ts';
+import { capRushOpponentTeamOf, capRushTeamInput } from './team.ts';
 
 export const CAP_RUSH_HUMAN_TEAM_ID = 'cap-rush-human';
 export const CAP_RUSH_HUMAN_TEAM_NAME = 'Cap Rush Five';
@@ -109,72 +108,24 @@ export function buildCapRushHumanTeam(input: {
       `cap rush human team requires five locked picks (got ${String(input.picks.length)})`,
     );
   }
-  const ordered = [...input.picks].sort(
-    (left, right) => POSITIONS.indexOf(left.slot) - POSITIONS.indexOf(right.slot),
-  );
-  const starters = ordered.map((pick) => {
-    const receipt = [input.spin, ...(input.additionalSpins ?? [])].find(
-      (spin) => spin?.target.cardId === pick.card.cardId,
-    );
-    const mutationPackage = receipt ? [receipt.entry, ...(receipt.additionalEntries ?? [])] : [];
-    return {
-      instanceId: capRushInstanceIdOf(input.runSeed, 'human-starter', pick.pickOrdinal),
-      kind: 'starter' as const,
-      slot: pick.slot,
-      ownerInstanceId: null,
-      mutationPackage,
-      source: capRushHavocSourceOf(pick.card.source),
-      effective: capRushEffectiveProfileOf({
-        player: pick.card.source,
-        slot: pick.slot,
-        payrollDollars: input.payrollDollars,
-        mutationPackage,
-      }),
-    };
-  });
-  const replacements = ordered.map((pick, ordinal) => {
-    const starter = starters[ordinal];
-    if (starter === undefined) {
-      throw new Error(`cap rush human team is missing starter ${String(ordinal)}`);
-    }
-    return {
-      instanceId: capRushInstanceIdOf(input.runSeed, 'human-replacement', pick.pickOrdinal),
-      kind: 'replacement' as const,
-      slot: pick.slot,
-      ownerInstanceId: starter.instanceId,
-      mutationPackage: [],
-      source: capRushHavocSourceOf(pick.card.source),
-      effective: capRushEffectiveProfileOf({
-        player: pick.card.source,
-        slot: pick.slot,
-        payrollDollars: input.payrollDollars,
-        mutationPackage: [],
-      }),
-    };
-  });
-  return havocTeamInputSchema.parse({
-    side: 'human',
+  const receipts = [input.spin, ...(input.additionalSpins ?? [])];
+  return capRushTeamInput({
+    picks: input.picks,
     teamId: input.teamId ?? CAP_RUSH_HUMAN_TEAM_ID,
     displayName: input.displayName ?? CAP_RUSH_HUMAN_TEAM_NAME,
-    starters,
-    replacements,
-    clones: [],
+    payrollDollars: input.payrollDollars,
+    sourceOf: (pick) => pick.card.source,
+    mutationPackageOf: (pick) => {
+      const receipt = receipts.find((spin) => spin?.target.cardId === pick.card.cardId);
+      return receipt ? [receipt.entry, ...(receipt.additionalEntries ?? [])] : [];
+    },
+    starterInstanceIdOf: (pick) =>
+      capRushInstanceIdOf(input.runSeed, 'human-starter', pick.pickOrdinal),
+    replacementInstanceIdOf: (pick) =>
+      capRushInstanceIdOf(input.runSeed, 'human-replacement', pick.pickOrdinal),
+    missingStarterError: (ordinal) =>
+      new Error(`cap rush human team is missing starter ${String(ordinal)}`),
   });
-}
-
-function capRushOpponentTeamOf(
-  input: Parameters<typeof buildHavocOpponentTeam>[0],
-): HavocTeamInput {
-  const team = buildHavocOpponentTeam(input).team;
-  const withSeason = (participant: HavocTeamInput['starters'][number]) => ({
-    ...participant,
-    source: { ...participant.source, seasonKey: input.opponent.seasonKey },
-  });
-  return {
-    ...team,
-    starters: team.starters.map(withSeason),
-    replacements: team.replacements.map(withSeason),
-  };
 }
 
 function buildOpponentSides(input: {

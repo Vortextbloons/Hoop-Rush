@@ -8,7 +8,14 @@ import type {
   SimulationPlayer,
   SimulationTeam,
 } from '@hoop-rush/data-contracts';
-import { FULL_COURT_TAPE_STAT_FIELDS } from '@hoop-rush/data-contracts';
+import {
+  applyLineupPairDeltas,
+  lineupFactKey,
+  lineupPairAccumulatorFor,
+  lineupPairFactOf,
+  type FullCourtLineupPairAccumulator,
+  type FullCourtLineupRowAccumulator,
+} from './lineup-facts.ts';
 import { hexSeed } from '../../challenge/seeds.ts';
 import { MAX_PERIODS_HARD_CAP } from '../../sim/clock.ts';
 import { ENGINE_CONSTANTS } from '../../sim/constants.ts';
@@ -363,48 +370,11 @@ interface StintRecord {
   readonly possessionsAtStart: number;
 }
 
-interface MutableLineupFactRow {
-  readonly key: string;
-  readonly playerIds: readonly string[];
-  seconds: number;
-  offensivePossessions: number;
-  defensivePossessions: number;
-  pointsFor: number;
-  pointsAgainst: number;
-}
-
 interface OpponentLineupFactRow {
   readonly key: string;
   readonly playerIds: readonly string[];
   pointsAgainst: number;
   defensivePossessions: number;
-}
-
-interface MutableLineupPairFactRow {
-  readonly key: string;
-  readonly homePlayerIds: readonly string[];
-  readonly awayPlayerIds: readonly string[];
-  homePossessions: number;
-  awayPossessions: number;
-  homePoints: number;
-  awayPoints: number;
-  homeFga: number;
-  awayFga: number;
-  homeFta: number;
-  awayFta: number;
-  homeTurnovers: number;
-  awayTurnovers: number;
-  homeAssists: number;
-  awayAssists: number;
-}
-
-const TAPE_FGA = FULL_COURT_TAPE_STAT_FIELDS.indexOf('fieldGoalAttempts');
-const TAPE_FTA = FULL_COURT_TAPE_STAT_FIELDS.indexOf('freeThrowAttempts');
-const TAPE_ASSISTS = FULL_COURT_TAPE_STAT_FIELDS.indexOf('assists');
-const TAPE_TURNOVERS = FULL_COURT_TAPE_STAT_FIELDS.indexOf('turnovers');
-
-function lineupFactKey(playerIds: readonly string[]): string {
-  return [...playerIds].sort().join('|');
 }
 
 /**
@@ -415,7 +385,7 @@ class LineupFactTracker {
   private readonly rows: [Map<string, OpponentLineupFactRow>, Map<string, OpponentLineupFactRow>] =
     [new Map<string, OpponentLineupFactRow>(), new Map<string, OpponentLineupFactRow>()];
   private readonly scores: [number, number] = [0, 0];
-  private readonly pairRows = new Map<string, MutableLineupPairFactRow>();
+  private readonly pairRows = new Map<string, FullCourtLineupPairAccumulator>();
 
   recordTrip(
     homeUnit: readonly string[],
@@ -433,25 +403,7 @@ class LineupFactTracker {
     const pair = this.pairRow(homeUnit, awayUnit);
     pair.homePoints += homeDelta;
     pair.awayPoints += awayDelta;
-    if (deltas !== undefined) {
-      const homeIds = new Set(homeUnit);
-      for (const delta of deltas) {
-        const home = homeIds.has(delta.playerId);
-        const add = (
-          value: number | undefined,
-          field: 'Fga' | 'Fta' | 'Turnovers' | 'Assists',
-        ): void => {
-          const amount = value ?? 0;
-          if (amount === 0) return;
-          if (home) pair[`home${field}`] += amount;
-          else pair[`away${field}`] += amount;
-        };
-        add(delta.line[TAPE_FGA], 'Fga');
-        add(delta.line[TAPE_FTA], 'Fta');
-        add(delta.line[TAPE_TURNOVERS], 'Turnovers');
-        add(delta.line[TAPE_ASSISTS], 'Assists');
-      }
-    }
+    applyLineupPairDeltas(pair, homeUnit, deltas);
     if (homeDelta !== 0) this.row(1, awayUnit).pointsAgainst += homeDelta;
     if (awayDelta !== 0) this.row(0, homeUnit).pointsAgainst += awayDelta;
     if (!ended) return;
@@ -486,53 +438,21 @@ class LineupFactTracker {
     return {
       home: this.sideFacts(result.home, 0),
       away: this.sideFacts(result.away, 1),
-      pairs: [...this.pairRows.values()].map((row) => ({
-        homePlayerIds: row.homePlayerIds,
-        awayPlayerIds: row.awayPlayerIds,
-        homePossessions: row.homePossessions,
-        awayPossessions: row.awayPossessions,
-        homePoints: row.homePoints,
-        awayPoints: row.awayPoints,
-        homeFga: row.homeFga,
-        awayFga: row.awayFga,
-        homeFta: row.homeFta,
-        awayFta: row.awayFta,
-        homeTurnovers: row.homeTurnovers,
-        awayTurnovers: row.awayTurnovers,
-        homeAssists: row.homeAssists,
-        awayAssists: row.awayAssists,
-      })),
+      pairs: [...this.pairRows.values()].map(lineupPairFactOf),
     };
   }
 
   private pairRow(
     homeUnit: readonly string[],
     awayUnit: readonly string[],
-  ): MutableLineupPairFactRow {
-    const homeKey = lineupFactKey(homeUnit);
-    const awayKey = lineupFactKey(awayUnit);
-    const key = `${homeKey}~${awayKey}`;
-    const existing = this.pairRows.get(key);
-    if (existing !== undefined) return existing;
-    const created: MutableLineupPairFactRow = {
-      key,
-      homePlayerIds: [...homeUnit].sort(),
-      awayPlayerIds: [...awayUnit].sort(),
-      homePossessions: 0,
-      awayPossessions: 0,
-      homePoints: 0,
-      awayPoints: 0,
-      homeFga: 0,
-      awayFga: 0,
-      homeFta: 0,
-      awayFta: 0,
-      homeTurnovers: 0,
-      awayTurnovers: 0,
-      homeAssists: 0,
-      awayAssists: 0,
-    };
-    this.pairRows.set(key, created);
-    return created;
+  ): FullCourtLineupPairAccumulator {
+    return lineupPairAccumulatorFor(
+      this.pairRows,
+      lineupFactKey(homeUnit),
+      lineupFactKey(awayUnit),
+      homeUnit,
+      awayUnit,
+    );
   }
 
   private row(side: SideIndex, playerIds: readonly string[]): OpponentLineupFactRow {
@@ -553,7 +473,7 @@ class LineupFactTracker {
   private sideFacts(team: FullCourtTeamResult, side: SideIndex): FullCourtLineupFactRow[] {
     // Stints own the lineup's own minutes, points, and possessions; the tracker
     // only contributes the opponent-side totals that need synchronized fives.
-    const rows = new Map<string, MutableLineupFactRow>();
+    const rows = new Map<string, FullCourtLineupRowAccumulator>();
     for (const stint of team.stints) {
       const key = lineupFactKey(stint.playerIds);
       let row = rows.get(key);

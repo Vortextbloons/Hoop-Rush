@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
 import { hoopLegacyRiseRatingKeySchema } from './hoop-legacy-career-entry.ts';
 import { franchiseIdSchema, idSchema, playerIdSchema, seasonKeySchema } from './ids.ts';
 
@@ -23,18 +24,18 @@ export const hoopLegacyDevelopmentOptionSchema = z
   .strict()
   .superRefine((option, context) => {
     if (option.headroom !== Math.max(0, option.cap - option.current)) {
-      context.addIssue({
-        code: 'custom',
-        path: ['headroom'],
-        message: 'a development option must report its real remaining headroom',
-      });
+      addIssue(
+        context,
+        ['headroom'],
+        'a development option must report its real remaining headroom',
+      );
     }
     if (option.points > option.headroom) {
-      context.addIssue({
-        code: 'custom',
-        path: ['points'],
-        message: 'a development option cannot promise more points than its cap allows',
-      });
+      addIssue(
+        context,
+        ['points'],
+        'a development option cannot promise more points than its cap allows',
+      );
     }
   });
 export type HoopLegacyDevelopmentOption = z.infer<typeof hoopLegacyDevelopmentOptionSchema>;
@@ -58,11 +59,7 @@ export const hoopLegacyDevelopmentOfferSchema = z
   .superRefine((offer, context) => {
     const ratings = new Set(offer.options.map((option) => option.rating));
     if (ratings.size !== offer.options.length) {
-      context.addIssue({
-        code: 'custom',
-        path: ['options'],
-        message: 'a development offer cannot repeat a skill',
-      });
+      addIssue(context, ['options'], 'a development offer cannot repeat a skill');
     }
   });
 export type HoopLegacyDevelopmentOffer = z.infer<typeof hoopLegacyDevelopmentOfferSchema>;
@@ -87,33 +84,17 @@ export const hoopLegacyDevelopmentOutcomeSchema = z
   .strict()
   .superRefine((outcome, context) => {
     if (outcome.after > outcome.cap) {
-      context.addIssue({
-        code: 'custom',
-        path: ['after'],
-        message: 'a committed skill gain cannot pass its development cap',
-      });
+      addIssue(context, ['after'], 'a committed skill gain cannot pass its development cap');
     }
     if (outcome.after < outcome.before) {
-      context.addIssue({
-        code: 'custom',
-        path: ['after'],
-        message: 'in-season development cannot lower a rating',
-      });
+      addIssue(context, ['after'], 'in-season development cannot lower a rating');
     }
     if (outcome.applied) {
       if (outcome.after === outcome.before || outcome.points !== outcome.after - outcome.before) {
-        context.addIssue({
-          code: 'custom',
-          path: ['points'],
-          message: 'an applied gain must record the points it actually added',
-        });
+        addIssue(context, ['points'], 'an applied gain must record the points it actually added');
       }
       if (outcome.reason !== 'applied') {
-        context.addIssue({
-          code: 'custom',
-          path: ['reason'],
-          message: 'an applied gain needs the applied reason',
-        });
+        addIssue(context, ['reason'], 'an applied gain needs the applied reason');
       }
     } else if (
       outcome.after !== outcome.before ||
@@ -121,11 +102,7 @@ export const hoopLegacyDevelopmentOutcomeSchema = z
       outcome.overallAfter !== outcome.overallBefore ||
       outcome.reason !== 'capped'
     ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['applied'],
-        message: 'a capped skill cannot invent a rating or overall change',
-      });
+      addIssue(context, ['applied'], 'a capped skill cannot invent a rating or overall change');
     }
   });
 export type HoopLegacyDevelopmentOutcome = z.infer<typeof hoopLegacyDevelopmentOutcomeSchema>;

@@ -43,67 +43,63 @@
   function finalsGamesLabel(candidate: FullCourtAwardCandidate | null): string {
     return candidate?.player.games === 1 ? 'Finals game' : 'Finals games';
   }
+
+  const cards = $derived([
+    {
+      label: 'League MVP',
+      tone: 'primary' as const,
+      candidate: mvp,
+      identity: mvpIdentity,
+      meta: metaFor(mvp, 'GP'),
+      emptyCopy: 'No league MVP was recorded for this run.',
+      Icon: Trophy,
+    },
+    {
+      label: 'Finals MVP',
+      tone: 'accent' as const,
+      candidate: finalsMvp,
+      identity: finalsIdentity,
+      meta: metaFor(finalsMvp, finalsGamesLabel(finalsMvp)),
+      emptyCopy: 'No Finals MVP was recorded for this run.',
+      Icon: Crown,
+    },
+  ]);
 </script>
 
 {#if awards.hasPlayerStats}
   <Panel as="section" padding="md" aria-label="Season awards">
     <SectionHeading eyebrow="Hardware" title="Season awards" level={2} size="sm" />
     <div class="mt-4 grid items-stretch gap-3 md:grid-cols-2">
-      <MvpCard
-        class="h-full"
-        label="League MVP"
-        tone="primary"
-        name={mvp?.player.displayName ?? null}
-        team={mvp?.player.teamName ?? null}
-        position={metaFor(mvp, 'GP')}
-        stats={perGameStats(mvp)}
-        emptyCopy="No league MVP was recorded for this run."
-      >
-        {#snippet icon()}<Trophy size={18} aria-hidden="true" />{/snippet}
-        {#snippet logo()}
-          {#if art !== null && mvpIdentity !== null}
-            <TeamLogo
-              manifest={art.manifest}
-              franchiseId={mvpIdentity.franchiseId}
-              teamExternalId={mvpIdentity.teamExternalId}
-              className="h-full w-full"
-            />
-          {/if}
-        {/snippet}
-        {#snippet portrait()}
-          {#if mvp !== null}
-            <FullCourtPortrait player={mvp.player} {art} size="xl" eager />
-          {/if}
-        {/snippet}
-      </MvpCard>
-
-      <MvpCard
-        class="h-full"
-        label="Finals MVP"
-        tone="accent"
-        name={finalsMvp?.player.displayName ?? null}
-        team={finalsMvp?.player.teamName ?? null}
-        position={metaFor(finalsMvp, finalsGamesLabel(finalsMvp))}
-        stats={perGameStats(finalsMvp)}
-        emptyCopy="No Finals MVP was recorded for this run."
-      >
-        {#snippet icon()}<Crown size={18} aria-hidden="true" />{/snippet}
-        {#snippet logo()}
-          {#if art !== null && finalsIdentity !== null}
-            <TeamLogo
-              manifest={art.manifest}
-              franchiseId={finalsIdentity.franchiseId}
-              teamExternalId={finalsIdentity.teamExternalId}
-              className="h-full w-full"
-            />
-          {/if}
-        {/snippet}
-        {#snippet portrait()}
-          {#if finalsMvp !== null}
-            <FullCourtPortrait player={finalsMvp.player} {art} size="xl" eager />
-          {/if}
-        {/snippet}
-      </MvpCard>
+      {#each cards as card (card.label)}
+        {@const Icon = card.Icon}
+        <MvpCard
+          class="h-full"
+          label={card.label}
+          tone={card.tone}
+          name={card.candidate?.player.displayName ?? null}
+          team={card.candidate?.player.teamName ?? null}
+          position={card.meta}
+          stats={perGameStats(card.candidate)}
+          emptyCopy={card.emptyCopy}
+        >
+          {#snippet icon()}<Icon size={18} aria-hidden="true" />{/snippet}
+          {#snippet logo()}
+            {#if art !== null && card.identity !== null}
+              <TeamLogo
+                manifest={art.manifest}
+                franchiseId={card.identity.franchiseId}
+                teamExternalId={card.identity.teamExternalId}
+                className="h-full w-full"
+              />
+            {/if}
+          {/snippet}
+          {#snippet portrait()}
+            {#if card.candidate !== null}
+              <FullCourtPortrait player={card.candidate.player} {art} size="xl" eager />
+            {/if}
+          {/snippet}
+        </MvpCard>
+      {/each}
     </div>
   </Panel>
 {/if}

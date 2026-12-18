@@ -259,11 +259,6 @@
     border-color: var(--hl-focus);
   }
 
-  .hl-position-option:focus-visible {
-    outline: 2px solid var(--hl-focus);
-    outline-offset: 2px;
-  }
-
   .hl-position-option[data-selected='true'] {
     border-color: var(--hl-gold);
     background: color-mix(in srgb, var(--hl-gold) 9%, transparent);

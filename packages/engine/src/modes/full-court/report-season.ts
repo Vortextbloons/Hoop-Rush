@@ -11,6 +11,7 @@ import {
 import {
   FULL_COURT_LINEUP_SAMPLE_POSSESSIONS,
   fullCourtLineupKey,
+  fullCourtLineupCoreRow,
   type FullCourtCompletedGameFacts,
   type FullCourtReportedPlayer,
 } from './report.ts';
@@ -904,40 +905,14 @@ function lineupSummaryOf(
 
   const rows: FullCourtSeasonLineupRow[] = [...accumulators.values()]
     .map((accumulator): FullCourtSeasonLineupRow => {
-      const pacePossessions =
-        (accumulator.offensivePossessions + accumulator.defensivePossessions) / 2;
-      const netRatingPer100 =
-        accumulator.offensivePossessions === 0 || accumulator.defensivePossessions === 0
-          ? null
-          : roundToTenth(
-              (accumulator.pointsFor / accumulator.offensivePossessions -
-                accumulator.pointsAgainst / accumulator.defensivePossessions) *
-                100,
-            );
-      const players = accumulator.playerIds.map((playerId) => {
-        const displayName = accumulator.names.get(playerId);
-        if (displayName === undefined) {
-          throw new Error(`Full Court stats: lineup references unknown player ${playerId}`);
-        }
-        return { playerId, displayName };
-      });
-      return {
-        key: fullCourtLineupKey(accumulator.playerIds),
-        playerIds: accumulator.playerIds,
-        players,
-        games: accumulator.games.size,
-        seconds: accumulator.seconds,
-        minutes: roundToTenth(accumulator.seconds / 60),
-        offensivePossessions: accumulator.offensivePossessions,
-        defensivePossessions: accumulator.defensivePossessions,
-        pacePossessions,
-        pointsFor: accumulator.pointsFor,
-        pointsAgainst: accumulator.pointsAgainst,
-        netPoints: accumulator.pointsFor - accumulator.pointsAgainst,
-        netRatingPer100,
-        sampleMet: pacePossessions >= sampleThreshold,
-        rank: null,
-      };
+      const { key, playerIds, players, ...metrics } = fullCourtLineupCoreRow(
+        fullCourtLineupKey(accumulator.playerIds),
+        accumulator,
+        (playerId) => accumulator.names.get(playerId),
+        sampleThreshold,
+        'Full Court stats',
+      );
+      return { key, playerIds, players, games: accumulator.games.size, ...metrics, rank: null };
     })
     .sort((left, right) => right.seconds - left.seconds || left.key.localeCompare(right.key));
 

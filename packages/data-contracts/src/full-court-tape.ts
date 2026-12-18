@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
 import { playerIdSchema, seedSchema } from './ids.ts';
 import {
   madeAttemptedSchema,
@@ -6,6 +7,12 @@ import {
   teamBoxScoreSchema,
   teamDiagnosticsSchema,
 } from './result.ts';
+import {
+  boxCountingTailShape,
+  reboundsBoxSchema,
+  shootingTrioShape,
+  tapeStatFieldValues,
+} from './schema-primitives.ts';
 export const FULL_COURT_MAX_STINTS = 512;
 export const FULL_COURT_MAX_GAME_PLAYERS = 24;
 
@@ -24,22 +31,7 @@ const possessionStartSchema = z.enum([
  * One player's share of a possession, in the order the broadcast box reads it.
  * Values are signed so a point adjustment can land before a player scores.
  */
-export const FULL_COURT_TAPE_STAT_FIELDS = [
-  'points',
-  'fieldGoalMakes',
-  'fieldGoalAttempts',
-  'threeMakes',
-  'threeAttempts',
-  'freeThrowMakes',
-  'freeThrowAttempts',
-  'offensiveRebounds',
-  'defensiveRebounds',
-  'assists',
-  'steals',
-  'blocks',
-  'turnovers',
-  'fouls',
-] as const;
+export const FULL_COURT_TAPE_STAT_FIELDS = tapeStatFieldValues;
 
 const tapeStatSchema = z.number().int().min(-10000).max(10000);
 const tapeStatLineShape = FULL_COURT_TAPE_STAT_FIELDS.map(() => tapeStatSchema) as [
@@ -117,19 +109,9 @@ export const fullCourtPlayerLineSchema = z.object({
   seconds: z.number().int().nonnegative(),
   minutes: z.number().nonnegative(),
   points: z.number().int(),
-  fieldGoals: madeAttemptedSchema,
-  threes: madeAttemptedSchema,
-  freeThrows: madeAttemptedSchema,
-  rebounds: z.object({
-    total: z.number().int().nonnegative(),
-    offensive: z.number().int().nonnegative(),
-    defensive: z.number().int().nonnegative(),
-  }),
-  assists: z.number().int().nonnegative(),
-  steals: z.number().int().nonnegative(),
-  blocks: z.number().int().nonnegative(),
-  turnovers: z.number().int().nonnegative(),
-  fouls: z.number().int().nonnegative(),
+  ...shootingTrioShape,
+  rebounds: reboundsBoxSchema,
+  ...boxCountingTailShape,
   deepFours: madeAttemptedSchema.optional(),
   diagnostics: playerDiagnosticsSchema,
   energyRemaining: z.number().min(0).max(1),
@@ -224,16 +206,13 @@ export const fullCourtGameResultSchema = z
   })
   .superRefine((result, context) => {
     if (result.home.teamId === result.away.teamId) {
-      context.addIssue({ code: 'custom', message: 'Full Court game teams must be distinct' });
+      addIssue(context, 'Full Court game teams must be distinct');
     }
     if (result.home.box.points === result.away.box.points) {
-      context.addIssue({ code: 'custom', message: 'Full Court game cannot end tied' });
+      addIssue(context, 'Full Court game cannot end tied');
     }
     const expectedWinner = result.home.box.points > result.away.box.points ? 'home' : 'away';
     if (result.winner !== expectedWinner) {
-      context.addIssue({
-        code: 'custom',
-        message: 'Full Court game winner disagrees with score',
-      });
+      addIssue(context, 'Full Court game winner disagrees with score');
     }
   });

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { contentHashSchema } from './ids.ts';
+import { versionLockTailShape } from './schema-primitives.ts';
 
 export const HAVOC_SCHEMA_VERSION = 1;
 export const HAVOC_RULES_VERSION = 'havoc-rules-v9';
@@ -45,12 +45,6 @@ export const havocVersionSetSchema = z.object({
   rulesVersion: z.literal(HAVOC_RULES_VERSION),
   mutationCatalogVersion: z.literal(HAVOC_MUTATION_CATALOG_VERSION),
   seedDerivationVersion: z.literal(HAVOC_SEED_DERIVATION_VERSION),
-  engineVersion: z.string().min(1).max(64),
-  profileVersion: z.string().min(1).max(64),
-  dataVersion: z.string().min(1).max(64),
-  catalogVersion: z.string().min(1).max(64),
-  catalogHash: contentHashSchema,
-  bracketHash: contentHashSchema,
-  profileHash: contentHashSchema,
+  ...versionLockTailShape,
 });
 export type HavocVersionSet = z.infer<typeof havocVersionSetSchema>;

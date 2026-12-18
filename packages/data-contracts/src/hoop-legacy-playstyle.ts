@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { commandIdSchema, idSchema } from './ids.ts';
+import { hoopLegacyCommandIdentityShape } from './command-envelope.ts';
 
 /**
  * The player-facing Hoop Legacy playstyle controls: a small set of tendencies
@@ -63,9 +63,7 @@ export type HoopLegacyPlaystyleTendencies = z.infer<typeof hoopLegacyPlaystyleTe
  */
 export const hoopLegacyPlaystyleCommandSchema = z
   .object({
-    universeId: idSchema,
-    expectedRevision: z.number().int().nonnegative(),
-    commandId: commandIdSchema,
+    ...hoopLegacyCommandIdentityShape,
     tendencies: hoopLegacyPlaystyleTendenciesSchema,
     committedAtIso: z.iso.datetime(),
   })

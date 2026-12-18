@@ -1,5 +1,4 @@
 import type {
-  CapRushBoxParticipant,
   CapRushLeagueAggregate,
   CapRushLeagueGame,
   CapRushLockedInputs,
@@ -15,7 +14,6 @@ import type {
   HavocParticipantLine,
   HavocTeamResult,
   LeaguePlayerTotals,
-  PlayerBoxScore,
 } from '@hoop-rush/data-contracts';
 import {
   CAP_RUSH_CAP_LINE_DOLLARS,
@@ -26,13 +24,13 @@ import {
   POSITIONS,
   capRushReportSchema,
   capRushConferenceStandingsEntries,
-  franchiseIdSchema,
-  playerIdSchema,
 } from '@hoop-rush/data-contracts';
 import {
   accumulateLeagueAppearance,
   emptyLeaguePlayerTotals,
 } from '../../challenge/league-value.ts';
+import { capRushHavocBoxScore, capRushPlayerBoxScore } from './box-score.ts';
+import { capRushLeaguePlayerKey } from './league-aggregate.ts';
 
 const CONSISTENCY_PENALTY = 0.08;
 
@@ -209,13 +207,16 @@ export function capRushLeagueMvp(input: {
   for (const opponent of input.locked.opponents) {
     teamNames.set(opponent.team.teamId, opponent.team.displayName);
     for (const starter of opponent.team.starters) {
-      names.set(`${opponent.team.teamId}:${starter.source.playerId}`, starter.source.displayName);
+      names.set(
+        capRushLeaguePlayerKey(opponent.team.teamId, starter.source.playerId),
+        starter.source.displayName,
+      );
     }
   }
   teamNames.set(input.locked.human.teamId, input.locked.human.displayName);
   for (const starter of input.locked.human.starters) {
     names.set(
-      `${input.locked.human.teamId}:${starter.source.playerId}`,
+      capRushLeaguePlayerKey(input.locked.human.teamId, starter.source.playerId),
       starter.source.displayName,
     );
   }
@@ -223,9 +224,9 @@ export function capRushLeagueMvp(input: {
   const foldSide = (side: HavocTeamResult, won: boolean): void => {
     teamNames.set(side.teamId, side.displayName);
     for (const line of side.participants) {
-      const key = `${side.teamId}:${line.sourcePlayerId}`;
+      const key = capRushLeaguePlayerKey(side.teamId, line.sourcePlayerId);
       const existing = totals.get(key) ?? emptyLeaguePlayerTotals(side.teamId, line.sourcePlayerId);
-      accumulateLeagueAppearance(existing, boxOfLine(line), won);
+      accumulateLeagueAppearance(existing, capRushHavocBoxScore(line), won);
       totals.set(key, existing);
       names.set(key, line.displayName);
       if (side.teamId === input.locked.human.teamId) slots.set(key, line.slot);
@@ -237,25 +238,11 @@ export function capRushLeagueMvp(input: {
       teamNames.set(team.teamId, team.displayName);
     }
     for (const player of input.leagueAggregate.players) {
-      const key = `${player.teamId}:${player.playerId}`;
-      totals.set(key, {
-        playerId: playerIdSchema.parse(player.playerId),
-        teamId: franchiseIdSchema.parse(player.teamId),
-        games: player.games,
-        totalValueBase: player.totalValueBase,
-        totalValueBaseSquared: player.totalValueBaseSquared,
-        totalShots: player.totalShots,
-        totalShotsSquared: player.totalShotsSquared,
-        totalValueShots: player.totalValueShots,
-        totalPoints: player.totalPoints,
-        totalRebounds: player.totalRebounds,
-        totalAssists: player.totalAssists,
-        totalSteals: player.totalSteals,
-        totalBlocks: player.totalBlocks,
-        totalGameScore: player.totalGameScore,
-        totalTrueShooting: player.totalTrueShooting,
-      });
-      names.set(key, player.displayName);
+      const key = capRushLeaguePlayerKey(player.teamId, player.playerId);
+      const { displayName, ...rest } = player;
+      const base = emptyLeaguePlayerTotals(player.teamId, player.playerId);
+      totals.set(key, { ...rest, playerId: base.playerId, teamId: base.teamId });
+      names.set(key, displayName);
     }
   } else if (input.leagueGames !== undefined) {
     for (const game of input.leagueGames) {
@@ -355,27 +342,6 @@ export function capRushLeagueMvp(input: {
   return { leagueBaselineTs, mvp, hasMutationScoring };
 }
 
-function boxOfPartner(line: CapRushBoxParticipant): PlayerBoxScore {
-  return {
-    playerId: playerIdSchema.parse(line.playerId),
-    minutes: line.minutes,
-    points: line.points,
-    fieldGoals: { made: line.fieldGoalsMade, attempted: line.fieldGoalsAttempted },
-    threes: { made: line.threesMade, attempted: line.threesAttempted },
-    freeThrows: { made: line.freeThrowsMade, attempted: line.freeThrowsAttempted },
-    rebounds: {
-      total: line.rebounds,
-      offensive: line.offensiveRebounds,
-      defensive: line.defensiveRebounds,
-    },
-    assists: line.assists,
-    steals: line.steals,
-    blocks: line.blocks,
-    turnovers: line.turnovers,
-    fouls: line.fouls,
-  };
-}
-
 function foldLeagueBox(input: {
   readonly box: CapRushTeamBox;
   readonly won: boolean;
@@ -385,34 +351,13 @@ function foldLeagueBox(input: {
 }): void {
   input.teamNames.set(input.box.teamId, input.box.displayName);
   for (const line of input.box.participants) {
-    const key = `${input.box.teamId}:${line.playerId}`;
+    const key = capRushLeaguePlayerKey(input.box.teamId, line.playerId);
     const existing =
       input.totals.get(key) ?? emptyLeaguePlayerTotals(input.box.teamId, line.playerId);
-    accumulateLeagueAppearance(existing, boxOfPartner(line), input.won);
+    accumulateLeagueAppearance(existing, capRushPlayerBoxScore(line), input.won);
     input.totals.set(key, existing);
     input.names.set(key, line.displayName);
   }
-}
-
-function boxOfLine(line: HavocParticipantLine): PlayerBoxScore {
-  return {
-    playerId: playerIdSchema.parse(line.sourcePlayerId),
-    minutes: line.minutes,
-    points: Math.max(0, line.points),
-    fieldGoals: line.fieldGoals,
-    threes: line.threes,
-    freeThrows: line.freeThrows,
-    rebounds: {
-      total: line.rebounds.total,
-      offensive: line.rebounds.offensive,
-      defensive: line.rebounds.defensive,
-    },
-    assists: line.assists,
-    steals: line.steals,
-    blocks: line.blocks,
-    turnovers: line.turnovers,
-    fouls: line.fouls,
-  };
 }
 
 export function capRushWinsPerMillion(wins: number, payrollDollars: number): number | null {

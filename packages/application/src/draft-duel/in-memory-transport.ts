@@ -52,6 +52,15 @@ import {
   rememberAcceptedCommand,
   type CommandRejectionCodes,
 } from '../multiplayer/command-admission.ts';
+import {
+  autopickFallback,
+  emptyGameVotes,
+  recordGameConfirmation,
+  recordGameProposal,
+  verifiedGameResult,
+  type InMemoryFallbackCommitment,
+  type InMemoryGameVotes,
+} from '../multiplayer/in-memory-series-room.ts';
 
 /**
  * Draft Duel's published rejection codes, mapped from the shared admission
@@ -101,44 +110,22 @@ function memberWith(
   return { ...snapshot, members: patchMember(snapshot.members, participantId, patch) };
 }
 
-interface FallbackCommitment {
-  cursor: string;
-  participantId: DraftDuelParticipantId;
-  pickOrdinal: number;
-  payload: DraftDuelCommandPayload;
-}
-
 interface DraftState {
   pickOrdinal: number;
   firstPicker: DraftDuelParticipantId;
   claimedPlayers: string[];
 }
 
-interface GameProposal {
-  gameNumber: number;
-  resultDigest: string;
-  tapeDigest: string;
-  inputDigest: string;
-  winner: DraftDuelParticipantId;
-}
-
-interface GameConfirmation {
-  gameNumber: number;
-  resultDigest: string;
-  verified: boolean;
-}
-
 interface RoomRecord extends InMemoryRoomRecord<
   DraftDuelRoomSnapshot,
   DraftDuelTransientEvent,
   DraftDuelVerificationReceipt,
-  FallbackCommitment
+  InMemoryFallbackCommitment<DraftDuelCommandPayload>
 > {
   commands: DraftDuelCommand[];
   payloadHashes: Map<string, string>;
   draftState: DraftState | null;
-  proposals: Partial<Record<DraftDuelParticipantId, GameProposal>>;
-  confirmations: Partial<Record<DraftDuelParticipantId, GameConfirmation>>;
+  gameVotes: InMemoryGameVotes;
   rematchRequests: Set<DraftDuelParticipantId>;
 }
 
@@ -155,7 +142,7 @@ export function createInMemoryDraftDuelTransport(options: {
     DraftDuelRoomSnapshot,
     DraftDuelTransientEvent,
     DraftDuelVerificationReceipt,
-    FallbackCommitment,
+    InMemoryFallbackCommitment<DraftDuelCommandPayload>,
     RoomRecord
   >({
     clock,
@@ -215,22 +202,13 @@ export function createInMemoryDraftDuelTransport(options: {
 
   function completeGame(record: RoomRecord, resultDigest: string): void {
     const series = record.snapshot.series;
-    const p1Confirmation = record.confirmations['p1'];
-    const p2Confirmation = record.confirmations['p2'];
-    if (!series || !p1Confirmation || !p2Confirmation) return;
-    if (
-      !p1Confirmation.verified ||
-      !p2Confirmation.verified ||
-      p1Confirmation.gameNumber !== p2Confirmation.gameNumber ||
-      p1Confirmation.resultDigest !== p2Confirmation.resultDigest
-    ) {
-      return;
-    }
+    const confirmed = verifiedGameResult(record.gameVotes);
+    if (!series || !confirmed) return;
     const digest = contentHashSchema.parse(resultDigest);
-    const gameNumber = p1Confirmation.gameNumber;
-    const winner = record.proposals['p1']?.winner ?? record.proposals['p2']?.winner ?? null;
-    record.proposals = {};
-    record.confirmations = {};
+    const { gameNumber } = confirmed;
+    const winner =
+      record.gameVotes.proposals['p1']?.winner ?? record.gameVotes.proposals['p2']?.winner ?? null;
+    record.gameVotes = emptyGameVotes();
     record.snapshot = { ...record.snapshot, broadcast: null };
     if (winner === null) {
       const nextGameNumber = gameNumber >= 7 ? null : gameNumber + 1;
@@ -516,16 +494,7 @@ export function createInMemoryDraftDuelTransport(options: {
       if (payload.winner !== home && payload.winner !== otherParticipantId(home)) {
         return rejection(command.roomId, commandId, 'illegal-move', record.snapshot.revision);
       }
-      record.proposals = {
-        ...record.proposals,
-        [actor]: {
-          gameNumber: payload.gameNumber,
-          resultDigest: payload.resultDigest,
-          tapeDigest: payload.tapeDigest,
-          inputDigest: payload.inputDigest,
-          winner: payload.winner,
-        },
-      };
+      recordGameProposal(record.gameVotes, actor, payload);
       record.snapshot = {
         ...record.snapshot,
         phase: phase === 'broadcasting' ? 'game-results' : phase,
@@ -548,14 +517,7 @@ export function createInMemoryDraftDuelTransport(options: {
       if (!hasProposal) {
         return rejection(command.roomId, commandId, 'illegal-move', record.snapshot.revision);
       }
-      record.confirmations = {
-        ...record.confirmations,
-        [actor]: {
-          gameNumber: payload.gameNumber,
-          resultDigest: payload.resultDigest,
-          verified: payload.verified,
-        },
-      };
+      recordGameConfirmation(record.gameVotes, actor, payload);
       record.snapshot = {
         ...record.snapshot,
         phase: phase === 'broadcasting' ? 'game-results' : phase,
@@ -672,8 +634,7 @@ export function createInMemoryDraftDuelTransport(options: {
       commands: [],
       payloadHashes: new Map(),
       draftState: null,
-      proposals: {},
-      confirmations: {},
+      gameVotes: emptyGameVotes(),
       rematchRequests: new Set(),
     };
     store.add(roomId, record);
@@ -689,7 +650,7 @@ export function createInMemoryDraftDuelTransport(options: {
     DraftDuelRoomSnapshot,
     DraftDuelTransientEvent,
     DraftDuelVerificationReceipt,
-    FallbackCommitment,
+    InMemoryFallbackCommitment<DraftDuelCommandPayload>,
     RoomRecord,
     DraftDuelCommand,
     DraftDuelCommandPayload,
@@ -714,29 +675,18 @@ export function createInMemoryDraftDuelTransport(options: {
     receiptSchema: draftDuelVerificationReceiptSchema,
     verificationOptions: { touch: true },
     buildFallback: ({ record, cursor, payload, deadline }) => {
-      const parsed = draftDuelCommandPayloadSchema.safeParse(payload);
-      if (
-        !parsed.success ||
-        parsed.data.kind !== 'timeout-autopick' ||
-        parsed.data.pickOrdinal !== deadline.pickOrdinal
-      ) {
-        throw roomError(
-          'commit-fallback: payload must match the deadline autopick',
-          'illegal-move',
-          false,
-        );
-      }
+      const fallback = autopickFallback({
+        cursor,
+        payload,
+        deadline,
+        payloadSchema: draftDuelCommandPayloadSchema,
+      });
       record.snapshot = {
         ...record.snapshot,
-        deadline: { ...deadline, fallback: parsed.data },
+        deadline: { ...deadline, fallback: fallback.payload },
       };
       record.updatedAt = clock();
-      return {
-        cursor,
-        participantId: deadline.participantId,
-        pickOrdinal: deadline.pickOrdinal,
-        payload: parsed.data,
-      };
+      return fallback;
     },
     deadlineAt: (deadline) => deadline.deadlineAt,
     timeoutCommandId: (deadline, commitment) =>

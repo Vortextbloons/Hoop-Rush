@@ -33,8 +33,9 @@
   import { draftDuelGamecastPlayers } from '#lib/features/draft-duel/draft-duel-card-view.js';
   import ChampionshipView from '#lib/features/draft-duel/ChampionshipView.svelte';
   import { loadLobbyId } from '#lib/features/multiplayer/multiplayer-lobby.js';
-  import { LobbyAutoStart } from '#lib/features/multiplayer/lobby-auto-start.js';
+  import { RoomLobbyAutoStart } from '#lib/features/multiplayer/lobby-auto-start.svelte.js';
   import { SLOT_LABELS } from '#lib/player-positions.js';
+  import { gameVerificationOf } from '#lib/features/multiplayer/room-presenter-plumbing.js';
   import Alert from '#lib/components/ui/Alert.svelte';
 
   let { roomId }: { roomId: string } = $props();
@@ -150,14 +151,9 @@
   const lastOutput = $derived(
     lastPlayedGame ? (controller.outputs[lastPlayedGame.gameNumber] ?? null) : null,
   );
-  const resultVerification = $derived.by<'pending' | 'verified' | 'mismatch'>(() => {
-    const gameNumber = controller.currentOutput?.gameNumber;
-    if (gameNumber === undefined) return 'pending';
-
-    return (
-      controller.verification.find((entry) => entry.gameNumber === gameNumber)?.status ?? 'pending'
-    );
-  });
+  const resultVerification = $derived(
+    gameVerificationOf(controller.verification, controller.currentOutput?.gameNumber),
+  );
   const championshipGames = $derived.by(() => {
     const series = controller.series;
     if (!series) return [];
@@ -182,27 +178,19 @@
   // Shared-lobby matches start once both seats are present, so the host does
   // not repeat the start they already made in the lobby. Direct invites keep
   // the explicit Start draft button, and a failed automatic start offers one.
-  const autoStart = new LobbyAutoStart();
-  let autoStartFailed = $state(false);
-  $effect(() => {
-    if (!lobbyId) return;
-    const state = {
-      sharedLobby: true,
-      isHost: controller.participantId === 'p1',
-      bothOnline,
-      phase: controller.phase,
-      roomKey: roomId,
-    };
-    if (!autoStart.shouldStart(state)) return;
-    void autoStart
-      .run(roomId, () => controller.startDraft())
-      .then(() => {
-        autoStartFailed = false;
-      })
-      .catch(() => {
-        autoStartFailed = true;
-      });
-  });
+  const autoStart = new RoomLobbyAutoStart(
+    () =>
+      lobbyId
+        ? {
+            sharedLobby: true,
+            isHost: controller.participantId === 'p1',
+            bothOnline,
+            phase: controller.phase,
+            roomKey: roomId,
+          }
+        : null,
+    () => controller.startDraft(),
+  );
 
   async function leaveRoom(): Promise<void> {
     await controller.leaveRoom();
@@ -352,7 +340,7 @@
             </p>
           </div>
           {#if isHost}
-            {#if lobbyId && !autoStartFailed}
+            {#if lobbyId && !autoStart.failed}
               <p class="panel-hint" role="status">
                 {bothOnline
                   ? 'Starting the draft for both players…'
@@ -369,7 +357,7 @@
               >
                 {controller.busy
                   ? 'Starting draft…'
-                  : autoStartFailed
+                  : autoStart.failed
                     ? 'Retry start'
                     : 'Start draft'}
                 <ArrowRight size={18} aria-hidden="true" />

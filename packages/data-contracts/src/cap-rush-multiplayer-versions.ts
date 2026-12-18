@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { contentHashSchema } from './ids.ts';
+import { versionLockTailShape } from './schema-primitives.ts';
 import {
   CAP_RUSH_HARD_LIMIT_DOLLARS,
   CAP_RUSH_MAX_OVERALL,
@@ -75,13 +75,7 @@ export const capRushMultiplayerVersionLocksSchema = z.object({
   marketVersion: z.literal(CAP_RUSH_MULTIPLAYER_MARKET_VERSION),
   pricingVersion: z.literal(CAP_RUSH_MULTIPLAYER_PRICING_VERSION),
   seedDerivationVersion: z.literal(CAP_RUSH_MULTIPLAYER_SEED_DERIVATION_VERSION),
-  engineVersion: z.string().min(1).max(64),
-  profileVersion: z.string().min(1).max(64),
-  dataVersion: z.string().min(1).max(64),
-  catalogVersion: z.string().min(1).max(64),
-  catalogHash: contentHashSchema,
-  bracketHash: contentHashSchema,
-  profileHash: contentHashSchema,
+  ...versionLockTailShape,
 });
 export type CapRushMultiplayerVersionLocks = z.infer<typeof capRushMultiplayerVersionLocksSchema>;
 

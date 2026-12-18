@@ -16,7 +16,6 @@
   import type { GamecastPlayer } from '#lib/gamecast/gamecast-types.js';
   import GameScoreboard from '#lib/components/GameScoreboard.svelte';
   import PlayerFace from '#lib/components/PlayerFace.svelte';
-  import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import { arenaBuzzer } from '#lib/arena-sound.js';
@@ -27,6 +26,7 @@
     fullCourtGamecastFrames,
     fullCourtLiveBoxFold,
   } from '../full-court/full-court-gamecast.js';
+  import HoopLegacyTeamMark from './HoopLegacyTeamMark.svelte';
   import type { HoopLegacyFixturePlayback } from './hoop-legacy-worker-protocol.js';
   import type { HoopLegacyFixtureView, HoopLegacyTeamView } from './hoop-legacy-view.js';
 
@@ -236,18 +236,7 @@
 </script>
 
 {#snippet teamMark(team: HoopLegacyTeamView, className: string)}
-  {#if manifest && team.teamExternalId && !team.neutral}
-    <TeamLogo
-      {manifest}
-      franchiseId={team.id}
-      teamExternalId={team.teamExternalId}
-      logoCandidates={[...(team.logoCandidates ?? [])]}
-      {className}
-      eager
-    />
-  {:else}
-    <span class="hl-gc-team-fallback {className}" aria-hidden="true">{team.abbreviation}</span>
-  {/if}
+  <HoopLegacyTeamMark {team} {manifest} {className} variant="gamecast" />
 {/snippet}
 
 <Panel as="section" padding="lg" class="hl-gamecast" aria-label="Watched game broadcast">
@@ -595,18 +584,6 @@
       opacity: 1;
       transform: none;
     }
-  }
-
-  .hl-gc-team-fallback {
-    display: inline-grid;
-    flex: 0 0 auto;
-    place-items: center;
-    border: 1px dashed color-mix(in srgb, var(--hl-muted) 65%, transparent);
-    border-radius: 0.3rem;
-    color: var(--hl-muted);
-    font-family: var(--font-mono);
-    font-size: 0.55rem;
-    font-weight: 700;
   }
 
   :global(.hl-gc-head-logo) {

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
 import {
   contentHashSchema,
   eraIdSchema,
@@ -122,7 +123,7 @@ export const collectionCatalogSchema = z
     const seen = new Set<string>();
     for (const card of catalog.cards) {
       if (seen.has(card.cardId)) {
-        ctx.addIssue({ code: 'custom', message: `duplicate card ${card.cardId}` });
+        addIssue(ctx, `duplicate card ${card.cardId}`);
       }
       seen.add(card.cardId);
     }

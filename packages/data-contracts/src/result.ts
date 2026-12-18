@@ -1,12 +1,16 @@
 import { z } from 'zod';
 import { playerIdSchema } from './ids.ts';
+import {
+  boxCountingTailShape,
+  madeAttemptedBoxSchema,
+  reboundsBoxSchema,
+  shootingTrioShape,
+  teamReboundsBoxSchema,
+} from './schema-primitives.ts';
 export const SHOT_ZONES = ['rim', 'shortMid', 'longMid', 'cornerThree', 'aboveBreakThree'] as const;
 export const shotZoneSchema = z.enum(SHOT_ZONES);
 export type ShotZone = z.infer<typeof shotZoneSchema>;
-export const madeAttemptedSchema = z.object({
-  made: z.number().int().nonnegative(),
-  attempted: z.number().int().nonnegative(),
-});
+export const madeAttemptedSchema = madeAttemptedBoxSchema;
 export type MadeAttempted = z.infer<typeof madeAttemptedSchema>;
 export const shotZoneSummarySchema = z.object({
   zone: shotZoneSchema,
@@ -34,39 +38,18 @@ export const playerBoxScoreSchema = z.object({
   playerId: playerIdSchema,
   minutes: z.number().int().nonnegative(),
   points: z.number().int().nonnegative(),
-  fieldGoals: madeAttemptedSchema,
-  threes: madeAttemptedSchema,
-  freeThrows: madeAttemptedSchema,
-  rebounds: z.object({
-    total: z.number().int().nonnegative(),
-    offensive: z.number().int().nonnegative(),
-    defensive: z.number().int().nonnegative(),
-  }),
-  assists: z.number().int().nonnegative(),
-  steals: z.number().int().nonnegative(),
-  blocks: z.number().int().nonnegative(),
-  turnovers: z.number().int().nonnegative(),
-  fouls: z.number().int().nonnegative(),
+  ...shootingTrioShape,
+  rebounds: reboundsBoxSchema,
+  ...boxCountingTailShape,
   diagnostics: playerDiagnosticsSchema.optional(),
 });
 export type PlayerBoxScore = z.infer<typeof playerBoxScoreSchema>;
 export const teamBoxScoreSchema = z.object({
   teamId: z.string().min(1).max(64),
   points: z.number().int().nonnegative(),
-  fieldGoals: madeAttemptedSchema,
-  threes: madeAttemptedSchema,
-  freeThrows: madeAttemptedSchema,
-  rebounds: z.object({
-    total: z.number().int().nonnegative(),
-    offensive: z.number().int().nonnegative(),
-    defensive: z.number().int().nonnegative(),
-    team: z.number().int().nonnegative(),
-  }),
-  assists: z.number().int().nonnegative(),
-  steals: z.number().int().nonnegative(),
-  blocks: z.number().int().nonnegative(),
-  turnovers: z.number().int().nonnegative(),
-  fouls: z.number().int().nonnegative(),
+  ...shootingTrioShape,
+  rebounds: teamReboundsBoxSchema,
+  ...boxCountingTailShape,
   possessions: z.number().int().nonnegative(),
   diagnostics: teamDiagnosticsSchema.optional(),
 });

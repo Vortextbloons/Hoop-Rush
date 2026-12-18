@@ -33,18 +33,16 @@ import {
   type HoopLegacyAuditionLine,
 } from '@hoop-rush/engine';
 import {
+  hoopLegacyCareerCommitStep,
+  hoopLegacyCareerReceiptBase,
   hoopLegacyReloadUniverseOrThrow,
+  hoopLegacyRunCareerCommand,
   hoopLegacySaveConflict as auditionConflict,
-  hoopLegacyStaleOutcome,
-  hoopLegacyStaleOutcomeForSaveError,
-  hoopLegacyStoredCareerCommandReceipt,
+  type HoopLegacyCareerCommitStep,
 } from './command-execution.ts';
 import { hoopLegacyLiveRosterPlayers } from './game.ts';
 import { hoopLegacyRegularHealthAtCursor } from './season.ts';
-import type {
-  HoopLegacyRotationAuditionCommitResult,
-  HoopLegacySeasonDependencies,
-} from './ports.ts';
+import type { HoopLegacySeasonDependencies } from './ports.ts';
 
 /** The live opportunity and audition state a career screen can render. */
 export interface HoopLegacyRotationAuditionRead {
@@ -482,7 +480,7 @@ async function snapshotAfter(
   );
 }
 
-async function commitAudition(input: {
+function auditionTransition(input: {
   readonly command: HoopLegacyRotationAuditionCommand;
   readonly universe: HoopLegacyUniverse;
   readonly career: HoopLegacyCareer;
@@ -497,15 +495,9 @@ async function commitAudition(input: {
     | 'controlledPlayerId'
   >;
   readonly dependencies: HoopLegacySeasonDependencies;
-}): Promise<HoopLegacyRotationAuditionOutcome> {
+}): HoopLegacyCareerCommitStep<HoopLegacyRotationAuditionReceipt> {
   const receipt = hoopLegacyRotationAuditionReceiptSchema.parse({
-    commandId: input.command.commandId,
-    universeId: input.command.universeId,
-    revisionBefore: input.universe.revision,
-    revisionAfter: input.universe.revision + 1,
-    draftId: input.career.draftId,
-    careerId: input.career.careerId,
-    controlledPlayerId: input.career.controlledPlayerId,
+    ...hoopLegacyCareerReceiptBase(input.command, input.universe, input.career),
     ...input.receipt,
   });
   const nextUniverse: HoopLegacyUniverse = {
@@ -513,26 +505,13 @@ async function commitAudition(input: {
     revision: input.universe.revision + 1,
     career: input.career,
   };
-  try {
-    const result: HoopLegacyRotationAuditionCommitResult =
-      await input.dependencies.repository.commitRotationAudition({
-        command: input.command,
-        universe: nextUniverse,
-        receipt,
-      });
-    return {
-      kind: result.status,
-      receipt: result.receipt,
-      ...(await snapshotAfter(input.command.universeId, input.dependencies)),
-    };
-  } catch (error) {
-    return hoopLegacyStaleOutcomeForSaveError({
-      error,
-      expectedRevision: input.command.expectedRevision,
-      fallbackActualRevision: input.universe.revision,
-      loadLatestUniverse: () => input.dependencies.repository.open(input.command.universeId),
-    });
-  }
+  return hoopLegacyCareerCommitStep(() =>
+    input.dependencies.repository.commitRotationAudition({
+      command: input.command,
+      universe: nextUniverse,
+      receipt,
+    }),
+  );
 }
 
 /**
@@ -544,122 +523,116 @@ export async function startHoopLegacyRotationAudition(
   input: StartHoopLegacyRotationAuditionInput,
   dependencies: HoopLegacySeasonDependencies,
 ): Promise<HoopLegacyRotationAuditionOutcome> {
-  const universe = await dependencies.repository.open(idSchema.parse(input.universeId));
-  if (universe === null) {
-    throw new Error(`hoop legacy: universe ${input.universeId} was not found`);
-  }
-  const command = hoopLegacyRotationAuditionCommandSchema.parse({
-    universeId: input.universeId,
-    expectedRevision: input.expectedRevision,
-    commandId: input.commandId,
-    seasonKey: universe.seasonKey,
-    action: 'start',
-    decision: null,
-    committedAtIso: input.committedAtIso,
-  });
-  const replayedReceipt =
-    await hoopLegacyStoredCareerCommandReceipt<HoopLegacyRotationAuditionReceipt>({
-      repository: dependencies.repository,
-      command,
-      expectedKind: 'rotation-audition',
-      conflictMessage: `hoop legacy: command ${command.commandId} was reused with a different audition request`,
-    });
-  if (replayedReceipt !== null) {
-    return {
-      kind: 'replayed',
-      receipt: replayedReceipt,
-      ...(await snapshotAfter(command.universeId, dependencies)),
-    };
-  }
-  if (universe.revision !== command.expectedRevision) {
-    return hoopLegacyStaleOutcome(command.expectedRevision, universe.revision);
-  }
-  const career = activeCareer(universe);
-  const checkpoint = await dependencies.repository.openSeason(universe.universeId);
-  if (checkpoint !== null && checkpoint.stage !== 'regular-season') {
-    throw auditionConflict('hoop legacy: a rotation audition needs the regular season');
-  }
-  const existing = career.rotationAudition ?? null;
-  if (
-    existing !== null &&
-    existing.status === 'active' &&
-    existing.seasonKey === universe.seasonKey
-  ) {
-    throw auditionConflict('hoop legacy: this career already has an active rotation audition');
-  }
-  const roster = hoopLegacyLiveRosterPlayers(universe, career.placement?.franchiseId ?? '');
-  const availability = await availabilityAtCursor(universe, career, dependencies);
-  const readiness =
-    roster.find((player) => player.playerId === career.controlledPlayerId)?.overall ?? 0;
-  const investment = investmentFor(career);
-  const opportunity = hoopLegacyRookieOpportunity({
-    controlledPlayerId: career.controlledPlayerId,
-    pick: career.placement?.kind === 'drafted' ? career.placement.pick : null,
-    round: career.placement?.kind === 'drafted' ? career.placement.round : null,
-    contractKind: career.placement?.kind === 'signed' ? career.placement.contractKind : null,
-    readiness,
-    roster,
-    ...(availability.length === 0 ? {} : { availability }),
-  });
-  const competitors = hoopLegacyAuditionCompetitors({
-    controlledPlayerId: career.controlledPlayerId,
-    roster,
-    ...(availability.length === 0 ? {} : { availability }),
-  });
-  if (competitors.length === 0) {
-    throw auditionConflict('hoop legacy: the roster has no player to audition against');
-  }
-  const baselineRole = career.role ?? opportunity.role;
-  const trialRole = hoopLegacyAuditionTrialRole(baselineRole, opportunity.role);
-  const audition: HoopLegacyRotationAudition = {
-    auditionId: stableAuditionId({
-      universeId: universe.universeId,
-      careerId: career.careerId,
-      seasonKey: universe.seasonKey,
-      startedAtFixtureIndex: universe.nextFixtureIndex,
-    }),
-    seasonKey: universe.seasonKey,
-    status: 'active',
-    opening: opportunity.outlook.opening,
-    openingReason: opportunity.outlook.openingReason,
-    evaluation: opportunity.outlook.evaluation,
-    competitorPlayerIds: competitors.map((competitor) => playerIdSchema.parse(competitor.playerId)),
-    baselineRole,
-    trialRole,
-    startedAtFixtureIndex: universe.nextFixtureIndex,
-    startedAtIso: command.committedAtIso,
-    reviewAfterGames: HOOP_LEGACY_AUDITION_REVIEW_GAMES,
-    extensionsUsed: 0,
-    maxExtensions: hoopLegacyAuditionMaxExtensions(investment),
-    evaluationRunwayGames: investment.evaluationRunwayGames,
-    reviewedThroughFixtureIndex: null,
-    history: [
-      {
-        action: 'start',
-        atFixtureIndex: universe.nextFixtureIndex,
-        atIso: command.committedAtIso,
-        gamesObserved: 0,
-        roleAfter: trialRole,
-        reason: opportunity.outlook.openingReason,
-      },
-    ],
-    outcome: null,
-  };
-  return commitAudition({
-    command,
-    universe,
-    career: { ...career, role: trialRole, rotationAudition: audition },
-    receipt: {
-      seasonKey: universe.seasonKey,
-      action: 'start',
-      auditionId: audition.auditionId,
-      decision: null,
-      roleBefore: baselineRole,
-      roleAfter: trialRole,
-      gamesObserved: 0,
-      reason: opportunity.outlook.openingReason,
+  const universeId = idSchema.parse(input.universeId);
+  return hoopLegacyRunCareerCommand(dependencies.repository, {
+    expectedKind: 'rotation-audition',
+    conflictMessage: `hoop legacy: command ${input.commandId} was reused with a different audition request`,
+    reload: () => snapshotAfter(universeId, dependencies),
+    source: {
+      phase: 'open-first',
+      universeId,
+      buildCommand: (universe) =>
+        hoopLegacyRotationAuditionCommandSchema.parse({
+          universeId,
+          expectedRevision: input.expectedRevision,
+          commandId: input.commandId,
+          seasonKey: universe.seasonKey,
+          action: 'start',
+          decision: null,
+          committedAtIso: input.committedAtIso,
+        }),
     },
-    dependencies,
+    execute: async ({ command, universe }) => {
+      const career = activeCareer(universe);
+      const checkpoint = await dependencies.repository.openSeason(universe.universeId);
+      if (checkpoint !== null && checkpoint.stage !== 'regular-season') {
+        throw auditionConflict('hoop legacy: a rotation audition needs the regular season');
+      }
+      const existing = career.rotationAudition ?? null;
+      if (
+        existing !== null &&
+        existing.status === 'active' &&
+        existing.seasonKey === universe.seasonKey
+      ) {
+        throw auditionConflict('hoop legacy: this career already has an active rotation audition');
+      }
+      const roster = hoopLegacyLiveRosterPlayers(universe, career.placement?.franchiseId ?? '');
+      const availability = await availabilityAtCursor(universe, career, dependencies);
+      const readiness =
+        roster.find((player) => player.playerId === career.controlledPlayerId)?.overall ?? 0;
+      const investment = investmentFor(career);
+      const opportunity = hoopLegacyRookieOpportunity({
+        controlledPlayerId: career.controlledPlayerId,
+        pick: career.placement?.kind === 'drafted' ? career.placement.pick : null,
+        round: career.placement?.kind === 'drafted' ? career.placement.round : null,
+        contractKind: career.placement?.kind === 'signed' ? career.placement.contractKind : null,
+        readiness,
+        roster,
+        ...(availability.length === 0 ? {} : { availability }),
+      });
+      const competitors = hoopLegacyAuditionCompetitors({
+        controlledPlayerId: career.controlledPlayerId,
+        roster,
+        ...(availability.length === 0 ? {} : { availability }),
+      });
+      if (competitors.length === 0) {
+        throw auditionConflict('hoop legacy: the roster has no player to audition against');
+      }
+      const baselineRole = career.role ?? opportunity.role;
+      const trialRole = hoopLegacyAuditionTrialRole(baselineRole, opportunity.role);
+      const audition: HoopLegacyRotationAudition = {
+        auditionId: stableAuditionId({
+          universeId: universe.universeId,
+          careerId: career.careerId,
+          seasonKey: universe.seasonKey,
+          startedAtFixtureIndex: universe.nextFixtureIndex,
+        }),
+        seasonKey: universe.seasonKey,
+        status: 'active',
+        opening: opportunity.outlook.opening,
+        openingReason: opportunity.outlook.openingReason,
+        evaluation: opportunity.outlook.evaluation,
+        competitorPlayerIds: competitors.map((competitor) =>
+          playerIdSchema.parse(competitor.playerId),
+        ),
+        baselineRole,
+        trialRole,
+        startedAtFixtureIndex: universe.nextFixtureIndex,
+        startedAtIso: command.committedAtIso,
+        reviewAfterGames: HOOP_LEGACY_AUDITION_REVIEW_GAMES,
+        extensionsUsed: 0,
+        maxExtensions: hoopLegacyAuditionMaxExtensions(investment),
+        evaluationRunwayGames: investment.evaluationRunwayGames,
+        reviewedThroughFixtureIndex: null,
+        history: [
+          {
+            action: 'start',
+            atFixtureIndex: universe.nextFixtureIndex,
+            atIso: command.committedAtIso,
+            gamesObserved: 0,
+            roleAfter: trialRole,
+            reason: opportunity.outlook.openingReason,
+          },
+        ],
+        outcome: null,
+      };
+      return auditionTransition({
+        command,
+        universe,
+        career: { ...career, role: trialRole, rotationAudition: audition },
+        receipt: {
+          seasonKey: universe.seasonKey,
+          action: 'start',
+          auditionId: audition.auditionId,
+          decision: null,
+          roleBefore: baselineRole,
+          roleAfter: trialRole,
+          gamesObserved: 0,
+          reason: opportunity.outlook.openingReason,
+        },
+        dependencies,
+      });
+    },
   });
 }
 
@@ -672,120 +645,112 @@ export async function reviewHoopLegacyRotationAudition(
   input: ReviewHoopLegacyRotationAuditionInput,
   dependencies: HoopLegacySeasonDependencies,
 ): Promise<HoopLegacyRotationAuditionOutcome> {
-  const universe = await dependencies.repository.open(idSchema.parse(input.universeId));
-  if (universe === null) {
-    throw new Error(`hoop legacy: universe ${input.universeId} was not found`);
-  }
-  const command = hoopLegacyRotationAuditionCommandSchema.parse({
-    universeId: input.universeId,
-    expectedRevision: input.expectedRevision,
-    commandId: input.commandId,
-    seasonKey: universe.seasonKey,
-    action: 'review',
-    decision: input.decision,
-    committedAtIso: input.committedAtIso,
-  });
-  const replayedReceipt =
-    await hoopLegacyStoredCareerCommandReceipt<HoopLegacyRotationAuditionReceipt>({
-      repository: dependencies.repository,
-      command,
-      expectedKind: 'rotation-audition',
-      conflictMessage: `hoop legacy: command ${command.commandId} was reused with a different audition request`,
-    });
-  if (replayedReceipt !== null) {
-    return {
-      kind: 'replayed',
-      receipt: replayedReceipt,
-      ...(await snapshotAfter(command.universeId, dependencies)),
-    };
-  }
-  if (universe.revision !== command.expectedRevision) {
-    return hoopLegacyStaleOutcome(command.expectedRevision, universe.revision);
-  }
-  const career = activeCareer(universe);
-  const audition = career.rotationAudition ?? null;
-  if (
-    audition === null ||
-    audition.status !== 'active' ||
-    audition.seasonKey !== universe.seasonKey
-  ) {
-    throw auditionConflict('hoop legacy: the career has no active rotation audition to review');
-  }
-  const window = await committedWindow(universe, career, audition, dependencies);
-  if (window === null) {
-    throw auditionConflict('hoop legacy: the rotation audition does not belong to this season');
-  }
-  const availability = await availabilityAtCursor(universe, career, dependencies);
-  const evidence = evidenceFor({
-    window,
-    athletePlayerId: career.controlledPlayerId,
-    franchiseId: career.placement?.franchiseId ?? '',
-    availability,
-  });
-  if (evidence.gamesObserved < audition.reviewAfterGames) {
-    throw auditionConflict(
-      `hoop legacy: the rotation audition needs ${String(audition.reviewAfterGames)} games before review`,
-    );
-  }
-  if (!evidence.allowedDecisions.includes(command.decision ?? 'end')) {
-    throw auditionConflict(
-      `hoop legacy: the committed trial evidence does not support ${command.decision ?? 'end'}`,
-    );
-  }
-  const roleBefore = career.role ?? audition.trialRole;
-  const roleAfter = hoopLegacyAuditionRoleAfter({
-    decision: command.decision ?? 'end',
-    trialRole: audition.trialRole,
-    baselineRole: audition.baselineRole,
-  });
-  const extend = command.decision === 'extend';
-  const completed = !extend;
-  const nextAudition: HoopLegacyRotationAudition = {
-    ...audition,
-    status: completed ? 'completed' : 'active',
-    reviewAfterGames: extend
-      ? audition.reviewAfterGames + HOOP_LEGACY_AUDITION_EXTENSION_GAMES
-      : audition.reviewAfterGames,
-    extensionsUsed: extend ? audition.extensionsUsed + 1 : audition.extensionsUsed,
-    reviewedThroughFixtureIndex: completed ? universe.nextFixtureIndex : null,
-    history: [
-      ...audition.history,
-      {
-        action: command.decision ?? 'end',
-        atFixtureIndex: universe.nextFixtureIndex,
-        atIso: command.committedAtIso,
-        gamesObserved: evidence.gamesObserved,
-        roleAfter,
-        reason: evidence.reason,
-      },
-    ].slice(-8),
-    outcome: completed
-      ? {
-          verdict: command.decision ?? 'end',
-          gamesObserved: evidence.gamesObserved,
-          minutesPerGame: evidence.minutesPerGame,
-          athleteScore: evidence.athleteScore,
-          bestCompetitorScore: evidence.bestCompetitorScore,
-          performanceRatio: evidence.performanceRatio,
-          reason: evidence.reason,
-          roleAfter,
-        }
-      : null,
-  };
-  return commitAudition({
-    command,
-    universe,
-    career: { ...career, role: roleAfter, rotationAudition: nextAudition },
-    receipt: {
-      seasonKey: universe.seasonKey,
-      action: 'review',
-      auditionId: audition.auditionId,
-      decision: command.decision,
-      roleBefore,
-      roleAfter,
-      gamesObserved: evidence.gamesObserved,
-      reason: evidence.reason,
+  const universeId = idSchema.parse(input.universeId);
+  return hoopLegacyRunCareerCommand(dependencies.repository, {
+    expectedKind: 'rotation-audition',
+    conflictMessage: `hoop legacy: command ${input.commandId} was reused with a different audition request`,
+    reload: () => snapshotAfter(universeId, dependencies),
+    source: {
+      phase: 'open-first',
+      universeId,
+      buildCommand: (universe) =>
+        hoopLegacyRotationAuditionCommandSchema.parse({
+          universeId,
+          expectedRevision: input.expectedRevision,
+          commandId: input.commandId,
+          seasonKey: universe.seasonKey,
+          action: 'review',
+          decision: input.decision,
+          committedAtIso: input.committedAtIso,
+        }),
     },
-    dependencies,
+    execute: async ({ command, universe }) => {
+      const career = activeCareer(universe);
+      const audition = career.rotationAudition ?? null;
+      if (
+        audition === null ||
+        audition.status !== 'active' ||
+        audition.seasonKey !== universe.seasonKey
+      ) {
+        throw auditionConflict('hoop legacy: the career has no active rotation audition to review');
+      }
+      const window = await committedWindow(universe, career, audition, dependencies);
+      if (window === null) {
+        throw auditionConflict('hoop legacy: the rotation audition does not belong to this season');
+      }
+      const availability = await availabilityAtCursor(universe, career, dependencies);
+      const evidence = evidenceFor({
+        window,
+        athletePlayerId: career.controlledPlayerId,
+        franchiseId: career.placement?.franchiseId ?? '',
+        availability,
+      });
+      if (evidence.gamesObserved < audition.reviewAfterGames) {
+        throw auditionConflict(
+          `hoop legacy: the rotation audition needs ${String(audition.reviewAfterGames)} games before review`,
+        );
+      }
+      if (!evidence.allowedDecisions.includes(command.decision ?? 'end')) {
+        throw auditionConflict(
+          `hoop legacy: the committed trial evidence does not support ${command.decision ?? 'end'}`,
+        );
+      }
+      const roleBefore = career.role ?? audition.trialRole;
+      const roleAfter = hoopLegacyAuditionRoleAfter({
+        decision: command.decision ?? 'end',
+        trialRole: audition.trialRole,
+        baselineRole: audition.baselineRole,
+      });
+      const extend = command.decision === 'extend';
+      const completed = !extend;
+      const nextAudition: HoopLegacyRotationAudition = {
+        ...audition,
+        status: completed ? 'completed' : 'active',
+        reviewAfterGames: extend
+          ? audition.reviewAfterGames + HOOP_LEGACY_AUDITION_EXTENSION_GAMES
+          : audition.reviewAfterGames,
+        extensionsUsed: extend ? audition.extensionsUsed + 1 : audition.extensionsUsed,
+        reviewedThroughFixtureIndex: completed ? universe.nextFixtureIndex : null,
+        history: [
+          ...audition.history,
+          {
+            action: command.decision ?? 'end',
+            atFixtureIndex: universe.nextFixtureIndex,
+            atIso: command.committedAtIso,
+            gamesObserved: evidence.gamesObserved,
+            roleAfter,
+            reason: evidence.reason,
+          },
+        ].slice(-8),
+        outcome: completed
+          ? {
+              verdict: command.decision ?? 'end',
+              gamesObserved: evidence.gamesObserved,
+              minutesPerGame: evidence.minutesPerGame,
+              athleteScore: evidence.athleteScore,
+              bestCompetitorScore: evidence.bestCompetitorScore,
+              performanceRatio: evidence.performanceRatio,
+              reason: evidence.reason,
+              roleAfter,
+            }
+          : null,
+      };
+      return auditionTransition({
+        command,
+        universe,
+        career: { ...career, role: roleAfter, rotationAudition: nextAudition },
+        receipt: {
+          seasonKey: universe.seasonKey,
+          action: 'review',
+          auditionId: audition.auditionId,
+          decision: command.decision,
+          roleBefore,
+          roleAfter,
+          gamesObserved: evidence.gamesObserved,
+          reason: evidence.reason,
+        },
+        dependencies,
+      });
+    },
   });
 }

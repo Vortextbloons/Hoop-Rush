@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
 import { contentHashSchema, idSchema, seedSchema } from './ids.ts';
 import { POSITIONS, positionSchema } from './positions.ts';
 import {
@@ -97,54 +98,51 @@ export const havocDraftStateSchema = z
     const drafting = state.status === 'drafting';
     const expectedPicks = state.round - 1;
     if (drafting && state.picks.length !== expectedPicks) {
-      ctx.addIssue({
-        code: 'custom',
-        message: `round ${String(state.round)} requires ${String(expectedPicks)} completed picks`,
-      });
+      addIssue(
+        ctx,
+        `round ${String(state.round)} requires ${String(expectedPicks)} completed picks`,
+      );
     }
     if (!drafting && state.picks.length !== HAVOC_DRAFT_ROUNDS) {
-      ctx.addIssue({ code: 'custom', message: 'a complete draft requires five picks' });
+      addIssue(ctx, 'a complete draft requires five picks');
     }
     if (drafting) {
       const expectedSlot = POSITIONS[state.picks.length];
       if (expectedSlot !== undefined && state.slot !== expectedSlot) {
-        ctx.addIssue({
-          code: 'custom',
-          message: `pick ${String(state.picks.length + 1)} must fill ${expectedSlot}`,
-        });
+        addIssue(ctx, `pick ${String(state.picks.length + 1)} must fill ${expectedSlot}`);
       }
     }
     if (state.offerIndex > 0 && !state.rerollUsed) {
-      ctx.addIssue({ code: 'custom', message: 'offer index advanced without reroll use' });
+      addIssue(ctx, 'offer index advanced without reroll use');
     }
     for (const card of state.cards) {
       if (card.offerId !== state.offerId) {
-        ctx.addIssue({ code: 'custom', message: 'card offer id does not match the draft offer' });
+        addIssue(ctx, 'card offer id does not match the draft offer');
       }
       if (card.slot !== state.slot) {
-        ctx.addIssue({ code: 'custom', message: 'card slot does not match the draft slot' });
+        addIssue(ctx, 'card slot does not match the draft slot');
       }
       if (card.mutations.length === 0) {
-        ctx.addIssue({ code: 'custom', message: 'draft cards require at least one mutation' });
+        addIssue(ctx, 'draft cards require at least one mutation');
       }
     }
     const seenClaims = new Set<string>();
     state.picks.forEach((pick, index) => {
       if (pick.pickOrdinal !== index) {
-        ctx.addIssue({ code: 'custom', message: 'pick ordinals must be sequential' });
+        addIssue(ctx, 'pick ordinals must be sequential');
       }
       if (pick.card.slot !== pick.slot) {
-        ctx.addIssue({ code: 'custom', message: 'picked card slot does not match the pick slot' });
+        addIssue(ctx, 'picked card slot does not match the pick slot');
       }
       const key = `${pick.claimKey.playerId}::${pick.claimKey.seasonKey}`;
       if (
         pick.card.source.playerId !== pick.claimKey.playerId ||
         pick.card.source.seasonKey !== pick.claimKey.seasonKey
       ) {
-        ctx.addIssue({ code: 'custom', message: 'pick claim key does not match the picked card' });
+        addIssue(ctx, 'pick claim key does not match the picked card');
       }
       if (seenClaims.has(key)) {
-        ctx.addIssue({ code: 'custom', message: `claim ${key} drafted twice` });
+        addIssue(ctx, `claim ${key} drafted twice`);
       }
       seenClaims.add(key);
     });

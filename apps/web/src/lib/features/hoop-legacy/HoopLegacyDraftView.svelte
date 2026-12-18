@@ -1,8 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { ArrowRight, Check, RefreshCw, Trophy } from '@lucide/svelte';
+  import { ArrowRight, RefreshCw, Trophy } from '@lucide/svelte';
   import PortraitFace from '#lib/components/PortraitFace.svelte';
-  import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
@@ -12,6 +11,10 @@
   import HoopLegacyCompetitorFace from './HoopLegacyCompetitorFace.svelte';
   import HoopLegacyCourtLines from './HoopLegacyCourtLines.svelte';
   import HoopLegacyScoutingPanel from './HoopLegacyScoutingPanel.svelte';
+  import HoopLegacyFactsList from './HoopLegacyFactsList.svelte';
+  import HoopLegacyOfferOption from './HoopLegacyOfferOption.svelte';
+  import HoopLegacyOverallChip from './HoopLegacyOverallChip.svelte';
+  import HoopLegacyTeamMark from './HoopLegacyTeamMark.svelte';
   import type {
     HoopLegacyDraftReadoutView,
     HoopLegacyDraftViewProps,
@@ -93,34 +96,31 @@
 {#snippet readoutPanel(readout: HoopLegacyDraftReadoutView)}
   <div class="hl-readout" aria-label="Rookie outlook">
     <div class="hl-readout-head">
-      <span class="hl-kicker">Rookie outlook</span>
+      <span class="hl-kicker hl-kicker--mono">Rookie outlook</span>
       <Badge tone="neutral">{readout.outlook.contractLabel}</Badge>
     </div>
     <p class="hl-readout-why">
       <strong>{readout.whyLabel}</strong>
       <span>{readout.whyDetail}</span>
     </p>
-    <dl class="hl-readout-facts">
-      <div>
-        <dt>Realistic minutes</dt>
-        <dd>{readout.outlook.minutesEstimateLabel}</dd>
-      </div>
-      <div>
-        <dt>Opening</dt>
-        <dd>{readout.outlook.openingLabel} · {readout.outlook.openingDetail}</dd>
-      </div>
-      <div>
-        <dt>Coach watches</dt>
-        <dd>{readout.outlook.evaluation.map((criterion) => criterion.label).join(' · ')}</dd>
-      </div>
-      <div>
-        <dt>Earn more</dt>
-        <dd>{readout.outlook.earnMore}</dd>
-      </div>
-    </dl>
+    <HoopLegacyFactsList
+      variant="readout"
+      items={[
+        { label: 'Realistic minutes', value: readout.outlook.minutesEstimateLabel },
+        {
+          label: 'Opening',
+          value: `${readout.outlook.openingLabel} · ${readout.outlook.openingDetail}`,
+        },
+        {
+          label: 'Coach watches',
+          value: readout.outlook.evaluation.map((criterion) => criterion.label).join(' · '),
+        },
+        { label: 'Earn more', value: readout.outlook.earnMore },
+      ]}
+    />
     {#if readout.outlook.ahead.length > 0}
       <div class="hl-readout-ahead">
-        <span class="hl-kicker">Who is ahead</span>
+        <span class="hl-kicker hl-kicker--mono">Who is ahead</span>
         <ul>
           {#each readout.outlook.ahead as player (player.playerId)}
             <li>
@@ -180,13 +180,10 @@
               <small>Prospect</small>
             </div>
           {/if}
-          <span class="hl-draft-overall">
-            <strong>{prospect.overall}</strong>
-            <span>OVR</span>
-          </span>
+          <HoopLegacyOverallChip overall={prospect.overall} variant="draft" />
         </div>
         <div class="hl-draft-identity">
-          <span class="hl-kicker">{prospect.positionLabel}</span>
+          <span class="hl-kicker hl-kicker--mono">{prospect.positionLabel}</span>
           <h2>{prospect.displayName}</h2>
           <p>Age {prospect.age} · {prospect.archetypeLabel}</p>
         </div>
@@ -201,7 +198,7 @@
         aria-label="Draft outcome"
       >
         <div class="hl-draft-outcome-head">
-          <span class="hl-kicker"
+          <span class="hl-kicker hl-kicker--mono"
             >{outcome.kind === 'drafted' ? 'Draft result' : 'Required decision'}</span
           >
           <Badge
@@ -229,17 +226,13 @@
           <div class="hl-draft-team">
             {#if outcome.team && manifest}
               <span class="hl-team-mark" aria-hidden="true">
-                {#if outcome.team.neutral}
-                  <span class="hl-team-neutral">{outcome.team.abbreviation}</span>
-                {:else}
-                  <TeamLogo
-                    {manifest}
-                    franchiseId={outcome.team.id}
-                    teamExternalId={outcome.team.teamExternalId ?? ''}
-                    logoCandidates={[...(outcome.team.logoCandidates ?? [])]}
-                    className="hl-draft-logo"
-                  />
-                {/if}
+                <HoopLegacyTeamMark
+                  team={outcome.team}
+                  {manifest}
+                  className="hl-draft-logo"
+                  variant="offer"
+                  mode="draft-outcome"
+                />
               </span>
             {/if}
             <span class="hl-draft-team-copy">
@@ -268,49 +261,22 @@
             {#each offers as offer (offerKey(offer.franchiseId, offer.contractKind))}
               {@const key = offerKey(offer.franchiseId, offer.contractKind)}
               {@const selected = key === effectiveOfferKey}
-              <label class="hl-offer" data-selected={selected}>
-                <input
-                  class="hl-offer-input"
-                  type="radio"
-                  name="hoop-legacy-offer"
-                  value={key}
-                  checked={selected}
-                  disabled={busy}
-                  onchange={() => (selectedOfferKey = key)}
-                />
-                <span class="hl-offer-mark" aria-hidden="true">
-                  {#if manifest}
-                    {#if offer.team.neutral}
-                      <span class="hl-team-neutral">{offer.team.abbreviation}</span>
-                    {:else}
-                      <TeamLogo
-                        {manifest}
-                        franchiseId={offer.team.id}
-                        teamExternalId={offer.team.teamExternalId ?? ''}
-                        logoCandidates={[...(offer.team.logoCandidates ?? [])]}
-                        className="hl-draft-logo"
-                      />
-                    {/if}
-                  {:else}
-                    <span class="hl-team-fallback">{offer.team.abbreviation}</span>
-                  {/if}
+              <HoopLegacyOfferOption
+                team={offer.team}
+                {manifest}
+                {selected}
+                name="hoop-legacy-offer"
+                value={key}
+                disabled={busy}
+                mode="draft-offer"
+                onchange={() => (selectedOfferKey = key)}
+              >
+                <span class="hl-offer-name">{offer.team.label}</span>
+                <span class="hl-offer-meta">
+                  {offer.contractLabel} · {offer.roleLabel} · {offer.minutesLabel}
                 </span>
-                <span class="hl-offer-copy">
-                  <span class="hl-offer-name">{offer.team.label}</span>
-                  <span class="hl-offer-meta">
-                    {offer.contractLabel} · {offer.roleLabel} · {offer.minutesLabel}
-                  </span>
-                  <span class="hl-offer-fit">Team fit {offer.teamFit}</span>
-                </span>
-                <span class="hl-offer-state">
-                  {#if selected}
-                    <Check size={14} aria-hidden="true" />
-                    Selected
-                  {:else}
-                    Select
-                  {/if}
-                </span>
-              </label>
+                <span class="hl-offer-fit">Team fit {offer.teamFit}</span>
+              </HoopLegacyOfferOption>
             {/each}
           </fieldset>
 
@@ -398,15 +364,6 @@
     padding-bottom: 2rem;
   }
 
-  .hl-kicker {
-    color: var(--hl-focus);
-    font-family: var(--font-mono);
-    font-size: 0.6rem;
-    letter-spacing: 0.11em;
-    line-height: 1.4;
-    text-transform: uppercase;
-  }
-
   .hl-draft-grid {
     display: grid;
     grid-template-areas:
@@ -486,34 +443,6 @@
     text-transform: uppercase;
   }
 
-  .hl-draft-overall {
-    position: absolute;
-    right: 0.7rem;
-    bottom: 0.7rem;
-    z-index: 2;
-    display: grid;
-    justify-items: center;
-    padding: 0.35rem 0.55rem;
-    border: 1px solid color-mix(in srgb, var(--hl-gold) 60%, var(--hl-line));
-    border-radius: 0.55rem;
-    background: color-mix(in srgb, var(--hl-navy) 82%, transparent);
-  }
-
-  .hl-draft-overall strong {
-    color: var(--hl-gold);
-    font-family: var(--font-display);
-    font-size: 1.5rem;
-    font-weight: 900;
-    line-height: 0.9;
-  }
-
-  .hl-draft-overall span {
-    color: var(--hl-muted);
-    font-family: var(--font-mono);
-    font-size: 0.5rem;
-    letter-spacing: 0.1em;
-  }
-
   .hl-draft-identity {
     display: grid;
     gap: 0.25rem;
@@ -580,11 +509,6 @@
     color: var(--hl-paper);
   }
 
-  .hl-draft-skip:focus-visible {
-    outline: 3px solid var(--hl-focus);
-    outline-offset: 2px;
-  }
-
   :global(.hl-draft-outcome[data-revealing='true']) .hl-draft-headline {
     animation: hl-draft-rise 650ms ease-out both;
   }
@@ -598,21 +522,6 @@
     from {
       opacity: 0;
       transform: translateY(10px);
-    }
-    to {
-      opacity: 1;
-      transform: none;
-    }
-  }
-
-  .hl-draft-overall {
-    animation: hl-draft-chip 500ms ease-out 220ms both;
-  }
-
-  @keyframes hl-draft-chip {
-    from {
-      opacity: 0;
-      transform: scale(0.85);
     }
     to {
       opacity: 1;
@@ -694,63 +603,6 @@
     border: 0;
   }
 
-  .hl-offers-title {
-    margin-bottom: 0.15rem;
-    color: var(--hl-muted);
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-  }
-
-  .hl-offer {
-    position: relative;
-    display: flex;
-    min-height: 3.5rem;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.7rem;
-    padding: 0.65rem 0.8rem;
-    border: 1px solid var(--hl-line);
-    border-radius: 0.75rem;
-    background: color-mix(in srgb, var(--hl-navy) 30%, transparent);
-    cursor: pointer;
-  }
-
-  .hl-offer[data-selected='true'] {
-    border-color: color-mix(in srgb, var(--hl-gold) 60%, var(--hl-line));
-    background: color-mix(in srgb, var(--hl-gold) 8%, var(--hl-panel));
-  }
-
-  .hl-offer:has(.hl-offer-input:focus-visible) {
-    outline: 3px solid var(--hl-focus);
-    outline-offset: 2px;
-  }
-
-  .hl-offer-input {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    opacity: 0;
-    pointer-events: none;
-  }
-
-  .hl-offer-mark {
-    display: grid;
-    width: 2rem;
-    height: 2rem;
-    flex: none;
-    place-items: center;
-  }
-
-  .hl-offer-copy {
-    display: grid;
-    min-width: 0;
-    flex: 1;
-    gap: 0.08rem;
-  }
-
   .hl-offer-name {
     font-family: var(--font-display);
     font-size: 1.15rem;
@@ -760,55 +612,12 @@
     text-transform: uppercase;
   }
 
-  .hl-offer-meta {
-    color: var(--hl-muted);
-    font-size: 0.7rem;
-    line-height: 1.4;
-  }
-
   .hl-offer-fit {
     color: var(--hl-focus);
     font-family: var(--font-mono);
     font-size: 0.58rem;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-  }
-
-  .hl-offer-state {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    color: var(--hl-muted);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    white-space: nowrap;
-  }
-
-  .hl-offer[data-selected='true'] .hl-offer-state {
-    color: var(--hl-gold);
-  }
-
-  .hl-team-fallback,
-  .hl-team-neutral {
-    display: grid;
-    width: 1.85rem;
-    height: 1.85rem;
-    place-items: center;
-    border-radius: 0.35rem;
-    background: var(--hl-surface-3);
-    color: var(--hl-focus);
-    font-family: var(--font-mono);
-    font-size: 0.6rem;
-    font-weight: 700;
-  }
-
-  .hl-team-neutral {
-    border: 1px dashed color-mix(in srgb, var(--hl-muted) 65%, transparent);
-    border-radius: 0.25rem;
-    color: var(--hl-muted);
-    font-size: 0.5rem;
   }
 
   .hl-readout {
@@ -844,31 +653,6 @@
   .hl-readout-why span {
     color: var(--hl-muted);
     font-size: 0.75rem;
-    line-height: 1.45;
-  }
-
-  .hl-readout-facts {
-    display: grid;
-    gap: 0.45rem;
-    margin: 0;
-  }
-
-  .hl-readout-facts div {
-    display: grid;
-    gap: 0.1rem;
-  }
-
-  .hl-readout-facts dt {
-    color: var(--hl-muted);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
-  .hl-readout-facts dd {
-    margin: 0;
-    font-size: 0.8rem;
     line-height: 1.45;
   }
 
@@ -994,28 +778,11 @@
     }
   }
 
-  @media (max-width: 560px) {
-    .hl-draft-actions {
-      display: grid;
-      grid-template-columns: 1fr;
-    }
-
-    .hl-draft-actions :global(.ui-btn) {
-      width: 100%;
-    }
-
-    .hl-offer-state {
-      flex-basis: 100%;
-      padding-left: 2.7rem;
-    }
-  }
-
   @media (prefers-reduced-motion: reduce) {
     .hl-world :global(.ui-btn) {
       transition: none;
     }
 
-    .hl-draft-overall,
     :global(.hl-draft-outcome[data-revealing='true']) .hl-draft-headline,
     :global(.hl-draft-outcome[data-revealing='true']) .hl-draft-team,
     :global(.hl-draft-outcome[data-revealing='true']) .hl-offers {

@@ -31,6 +31,97 @@ export function teamSpacing(team: SimulationTeam): number {
 export function shotQualityBonus(action: ActionType, zone: ShotZone): number {
   return ENGINE_CONSTANTS.shotQuality[action][zone];
 }
+export function shotComponents(
+  shooter: SimulationPlayer,
+  profile: EraSimulationProfile,
+  zone: ShotZone,
+  action: ActionType,
+  spacing: number,
+  twoPointAnchor: number | null,
+  evidence: HavocEvidence | undefined,
+): readonly [number, number, number, number, number, number, number] {
+  const C = ENGINE_CONSTANTS;
+  const three = isThreePointZone(zone);
+  const threeAuthoritative = evidence?.isAuthoritative('three-point-accuracy') === true;
+  const reconstructed = three && !threeAuthoritative ? shooter.reconstructedThreePoint : undefined;
+  const hasReconstructed = reconstructed !== undefined;
+  const observed = three && !threeAuthoritative ? shooter.anchors?.threePointPct : null;
+  const hasObserved = observed !== null && observed !== undefined;
+  const anchor = three ? null : twoPointAnchor;
+  const base = three
+    ? hasObserved
+      ? observed * C.observedThreePointBlend +
+        profile.targets.threePointPct.value * (1 - C.observedThreePointBlend)
+      : hasReconstructed
+        ? reconstructed.accuracyConservative
+        : C.zoneBaseMake[zone]
+    : C.zoneBaseMake[zone] * (anchor ?? 1);
+  const skill = three
+    ? hasObserved
+      ? ((zoneSkillRating(shooter, zone) - 70) / 100) * C.anchoredThreePointSkillRange
+      : hasReconstructed
+        ? 0
+        : ((zoneSkillRating(shooter, zone) - 70) / 30) * C.skillRange
+    : ((zoneSkillRating(shooter, zone) - 70) / 30) *
+      C.skillRange *
+      (anchor !== null ? C.twoPointAnchorSkillScale : 1);
+  const era =
+    anchor !== null || hasObserved || hasReconstructed
+      ? 0
+      : (profile.parameters.leagueTsPct - 0.55) * C.eraEfficiencyWeight;
+  const spacingBonus = three ? 0 : (spacing - 0.5) * C.spacingBonusScale;
+  const quality = three ? 0 : shotQualityBonus(action, zone);
+  const calibration = three ? C.threePointCalibrationOffset : 0;
+  const floor =
+    three && reconstructed !== undefined
+      ? zone === 'cornerThree'
+        ? reconstructed.zoneFloors.cornerThree
+        : reconstructed.zoneFloors.aboveBreakThree
+      : C.zoneMakeFloor[zone];
+  return [base, skill, era, spacingBonus, quality, calibration, floor];
+}
+export function blockComponents(
+  defender: SimulationPlayer,
+  zone: ShotZone,
+  action: ActionType,
+  evidence: HavocEvidence | undefined,
+): readonly [number, number] {
+  const c = ENGINE_CONSTANTS;
+  const anchors = evidence?.isAuthoritative('block-anchor') ? undefined : defender.anchors;
+  const per48 =
+    anchors && anchors.minutesPerGame > 0
+      ? (anchors.blocksPerGame / anchors.minutesPerGame) * 48
+      : 0;
+  const anchorBonus =
+    per48 > c.blockAnchorFloorPer48
+      ? Math.min(c.blockAnchorMax, (per48 - c.blockAnchorFloorPer48) * c.blockAnchorScale)
+      : 0;
+  const attemptFactor = 0.75 + Math.min(20, defender.tendencies.blockAttemptRate) / 40;
+  if (zone === 'rim') {
+    const base = Math.min(
+      c.blockRimMax,
+      Math.max(0, ((defender.ratings.block - 40) / 60) * c.blockRimMax),
+    );
+    return [
+      (base +
+        (action === 'isolation' || action === 'pickAndRoll' ? c.blockDriveBonus : 0) +
+        anchorBonus) *
+        attemptFactor,
+      c.blockRimMax + c.blockDriveBonus + c.blockAnchorMax,
+    ];
+  }
+  if (zone === 'shortMid') {
+    return [
+      (Math.max(0, ((defender.ratings.block - 50) / 50) * c.blockMidMax) + anchorBonus * 0.5) *
+        attemptFactor,
+      c.blockMidMax,
+    ];
+  }
+  return [
+    Math.max(0, ((defender.ratings.perimeterDefense - 60) / 40) * c.blockThreeMax) * attemptFactor,
+    c.blockThreeMax,
+  ];
+}
 export function contestPenalty(
   defender: SimulationPlayer,
   zone: ShotZone,
@@ -124,43 +215,8 @@ export function blockProbability(
   evidence?: HavocEvidence,
   pointDelta = 0,
 ): number {
-  const c = ENGINE_CONSTANTS;
-  const anchors = evidence?.isAuthoritative('block-anchor') ? undefined : defender.anchors;
-  const per48 =
-    anchors && anchors.minutesPerGame > 0
-      ? (anchors.blocksPerGame / anchors.minutesPerGame) * 48
-      : 0;
-  const anchorBonus =
-    per48 > c.blockAnchorFloorPer48
-      ? Math.min(c.blockAnchorMax, (per48 - c.blockAnchorFloorPer48) * c.blockAnchorScale)
-      : 0;
-  const attemptFactor = 0.75 + Math.min(20, defender.tendencies.blockAttemptRate) / 40;
-  const finish = (value: number, max: number): number =>
-    Math.min(max + (pointDelta > 0 ? pointDelta : 0), Math.max(0, value + pointDelta));
-  if (zone === 'rim') {
-    const base = Math.min(
-      c.blockRimMax,
-      Math.max(0, ((defender.ratings.block - 40) / 60) * c.blockRimMax),
-    );
-    return finish(
-      (base +
-        (action === 'isolation' || action === 'pickAndRoll' ? c.blockDriveBonus : 0) +
-        anchorBonus) *
-        attemptFactor,
-      c.blockRimMax + c.blockDriveBonus + c.blockAnchorMax,
-    );
-  }
-  if (zone === 'shortMid') {
-    return finish(
-      (Math.max(0, ((defender.ratings.block - 50) / 50) * c.blockMidMax) + anchorBonus * 0.5) *
-        attemptFactor,
-      c.blockMidMax,
-    );
-  }
-  return finish(
-    Math.max(0, ((defender.ratings.perimeterDefense - 60) / 40) * c.blockThreeMax) * attemptFactor,
-    c.blockThreeMax,
-  );
+  const [value, max] = blockComponents(defender, zone, action, evidence);
+  return Math.min(max + (pointDelta > 0 ? pointDelta : 0), Math.max(0, value + pointDelta));
 }
 export interface HavocShotProbabilityAdjustments {
   contestScale?: number;
@@ -181,51 +237,24 @@ export function makeProbability(
   effectsAdjustment = 0,
   havoc?: HavocShotProbabilityAdjustments,
 ): number {
-  const threePointZone = isThreePointZone(zone);
-  const threeAuthoritative =
-    havoc?.shooterEvidence?.isAuthoritative('three-point-accuracy') === true;
-  const reconstructed =
-    threePointZone && !threeAuthoritative ? shooter.reconstructedThreePoint : undefined;
-  const hasReconstructed = reconstructed !== undefined;
-  const observedThreePointPct =
-    threePointZone && !threeAuthoritative ? shooter.anchors?.threePointPct : null;
-  const hasObservedThree = observedThreePointPct !== null && observedThreePointPct !== undefined;
-  const twoAnchor = threePointZone ? null : prep.twoPointAnchor;
-  const anchoredTwo = twoAnchor !== null;
-  const base = threePointZone
-    ? hasObservedThree
-      ? observedThreePointPct * ENGINE_CONSTANTS.observedThreePointBlend +
-        profile.targets.threePointPct.value * (1 - ENGINE_CONSTANTS.observedThreePointBlend)
-      : hasReconstructed
-        ? reconstructed.accuracyConservative
-        : ENGINE_CONSTANTS.zoneBaseMake[zone]
-    : ENGINE_CONSTANTS.zoneBaseMake[zone] * (twoAnchor ?? 1);
-  const skill = threePointZone
-    ? hasObservedThree
-      ? ((zoneSkillRating(shooter, zone) - 70) / 100) *
-        ENGINE_CONSTANTS.anchoredThreePointSkillRange
-      : hasReconstructed
-        ? 0
-        : ((zoneSkillRating(shooter, zone) - 70) / 30) * ENGINE_CONSTANTS.skillRange
-    : ((zoneSkillRating(shooter, zone) - 70) / 30) *
-      ENGINE_CONSTANTS.skillRange *
-      (anchoredTwo ? ENGINE_CONSTANTS.twoPointAnchorSkillScale : 1);
+  const [base, skill, era, spacing, quality, calibration, floor] = shotComponents(
+    shooter,
+    profile,
+    zone,
+    action,
+    prep.spacing,
+    prep.twoPointAnchor,
+    havoc?.shooterEvidence,
+  );
   const contestScale = havoc?.contestScale ?? 1;
   const contest =
     -contestPenalty(defender, zone, prep.defenderResponsibilitySlot) * contestScale +
     (havoc?.contestPointDelta ?? 0) +
     (havoc?.makePointDelta ?? 0);
-  const era =
-    anchoredTwo || hasObservedThree || hasReconstructed
-      ? 0
-      : (profile.parameters.leagueTsPct - 0.55) * ENGINE_CONSTANTS.eraEfficiencyWeight;
-  const spacing = threePointZone ? 0 : (prep.spacing - 0.5) * ENGINE_CONSTANTS.spacingBonusScale;
-  const quality = threePointZone ? 0 : shotQualityBonus(action, zone);
   const latePenalty =
     periodSecondsRemaining <= 4
       ? -(0.04 + Math.min(1, Math.max(0, (4 - periodSecondsRemaining) / 4)) * 0.06)
       : 0;
-  const calibration = threePointZone ? ENGINE_CONSTANTS.threePointCalibrationOffset : 0;
   const raw =
     base +
     skill +
@@ -237,11 +266,5 @@ export function makeProbability(
     calibration +
     homeCourtAdjustment +
     effectsAdjustment;
-  const floor =
-    threePointZone && hasReconstructed
-      ? zone === 'cornerThree'
-        ? reconstructed.zoneFloors.cornerThree
-        : reconstructed.zoneFloors.aboveBreakThree
-      : ENGINE_CONSTANTS.zoneMakeFloor[zone];
   return Math.min(0.97, Math.max(floor, Math.max(0.03, raw)));
 }

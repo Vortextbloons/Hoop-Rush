@@ -1195,12 +1195,6 @@ export class DexieHavocRepository {
     await getParsedRecord(this.db.havocHistory, state.runId, (stored) =>
       parseStored(storedHavocHistoryRowSchema, stored, `history ${state.runId}`),
     );
-    await getParsedRecord(this.db.havocHistory, state.runId, (stored) =>
-      parseStored(storedHavocHistoryRowSchema, stored, `history ${state.runId}`),
-    );
-    await getParsedRecord(this.db.havocHistory, state.runId, (stored) =>
-      parseStored(storedHavocHistoryRowSchema, stored, `history ${state.runId}`),
-    );
     await this.db.havocHistory.put(row);
   }
 }

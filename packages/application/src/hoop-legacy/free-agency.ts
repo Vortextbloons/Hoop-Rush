@@ -17,11 +17,10 @@ import {
 } from '@hoop-rush/engine';
 import { z } from 'zod';
 import {
+  hoopLegacyCareerCommitStep,
   hoopLegacyReloadUniverseOrThrow,
+  hoopLegacyRunCareerCommand,
   hoopLegacySaveConflict as careerConflict,
-  hoopLegacyStaleOutcome,
-  hoopLegacyStaleOutcomeForSaveError,
-  hoopLegacyStoredCareerCommandReceipt,
 } from './command-execution.ts';
 import type { HoopLegacyCareerDependencies } from './ports.ts';
 
@@ -154,128 +153,109 @@ export async function signHoopLegacyFreeAgent(
   dependencies: HoopLegacyCareerDependencies,
 ): Promise<SignHoopLegacyFreeAgentOutcome> {
   const command = hoopLegacyFreeAgentSigningCommandSchema.parse(input);
-  const replayedReceipt =
-    await hoopLegacyStoredCareerCommandReceipt<HoopLegacyFreeAgentSigningReceipt>({
-      repository: dependencies.repository,
-      command,
-      expectedKind: 'free-agent-signing',
-      conflictMessage: `hoop legacy: command ${command.commandId} was reused with a different signing request`,
-    });
-  if (replayedReceipt !== null) {
-    return {
-      kind: 'replayed',
-      receipt: replayedReceipt,
-      ...(await reloadSnapshot(command.universeId, dependencies)),
-    };
-  }
-
-  const universe = await dependencies.repository.open(command.universeId);
-  if (universe === null) {
-    throw new Error(`hoop legacy: universe ${command.universeId} was not found`);
-  }
-  if (universe.revision !== command.expectedRevision) {
-    return hoopLegacyStaleOutcome(command.expectedRevision, universe.revision);
-  }
-  const career = universe.career ?? null;
-  if (career === null || career.status !== 'free-agent') {
-    throw careerConflict('hoop legacy: this career does not have a free-agent decision');
-  }
-  const league = universe.league;
-  if (league?.version !== 2) {
-    throw careerConflict('hoop legacy: the free-agent market needs a canonical league');
-  }
-  const freeAgent = freeAgentStateOf(universe, career);
-  if (freeAgent === null) {
-    throw careerConflict('hoop legacy: the controlled player is not in free agency');
-  }
-  const offers = hoopLegacyFreeAgentOffersOf(universe, career);
-  const offer = offers.find(
-    (candidate) => canonicalJson(candidate) === canonicalJson(command.offer),
-  );
-  if (offer === undefined) {
-    throw careerConflict('hoop legacy: the selected offer is not on the saved free-agent market');
-  }
-  const team = league.teams.find((candidate) => candidate.franchiseId === offer.franchiseId);
-  if (team === undefined) {
-    throw careerConflict(`hoop legacy: ${offer.franchiseId} is not a live franchise`);
-  }
-  if (team.roster.length >= HOOP_LEGACY_MAX_ROSTER_PLAYERS_PER_TEAM) {
-    throw careerConflict(`hoop legacy: ${offer.franchiseId} has no room for the signing`);
-  }
-  if (team.roster.some((candidate) => candidate.player.playerId === career.controlledPlayerId)) {
-    throw careerConflict('hoop legacy: the controlled player is already on a live roster');
-  }
-  const playerVersionId = freeAgent.player.playerVersionId;
-  if (playerVersionId === undefined) {
-    throw careerConflict('hoop legacy: the free agent has no stable player version');
-  }
-  const signedState: HoopLegacyPlayerState = {
-    ...freeAgent,
-    contract: {
-      yearsRemaining: offer.yearsRemaining,
-      annualSalary: offer.annualSalary,
+  return hoopLegacyRunCareerCommand(dependencies.repository, {
+    expectedKind: 'free-agent-signing',
+    conflictMessage: `hoop legacy: command ${command.commandId} was reused with a different signing request`,
+    reload: () => reloadSnapshot(command.universeId, dependencies),
+    source: { phase: 'ready', command },
+    execute: ({ command, universe }) => {
+      const career = universe.career ?? null;
+      if (career === null || career.status !== 'free-agent') {
+        throw careerConflict('hoop legacy: this career does not have a free-agent decision');
+      }
+      const league = universe.league;
+      if (league?.version !== 2) {
+        throw careerConflict('hoop legacy: the free-agent market needs a canonical league');
+      }
+      const freeAgent = freeAgentStateOf(universe, career);
+      if (freeAgent === null) {
+        throw careerConflict('hoop legacy: the controlled player is not in free agency');
+      }
+      const offers = hoopLegacyFreeAgentOffersOf(universe, career);
+      const offer = offers.find(
+        (candidate) => canonicalJson(candidate) === canonicalJson(command.offer),
+      );
+      if (offer === undefined) {
+        throw careerConflict(
+          'hoop legacy: the selected offer is not on the saved free-agent market',
+        );
+      }
+      const team = league.teams.find((candidate) => candidate.franchiseId === offer.franchiseId);
+      if (team === undefined) {
+        throw careerConflict(`hoop legacy: ${offer.franchiseId} is not a live franchise`);
+      }
+      if (team.roster.length >= HOOP_LEGACY_MAX_ROSTER_PLAYERS_PER_TEAM) {
+        throw careerConflict(`hoop legacy: ${offer.franchiseId} has no room for the signing`);
+      }
+      if (
+        team.roster.some((candidate) => candidate.player.playerId === career.controlledPlayerId)
+      ) {
+        throw careerConflict('hoop legacy: the controlled player is already on a live roster');
+      }
+      const playerVersionId = freeAgent.player.playerVersionId;
+      if (playerVersionId === undefined) {
+        throw careerConflict('hoop legacy: the free agent has no stable player version');
+      }
+      const signedState: HoopLegacyPlayerState = {
+        ...freeAgent,
+        contract: {
+          yearsRemaining: offer.yearsRemaining,
+          annualSalary: offer.annualSalary,
+        },
+      };
+      const nextTeams = league.teams.map((candidate) =>
+        candidate.franchiseId === offer.franchiseId
+          ? { ...candidate, roster: [...candidate.roster, signedState] }
+          : candidate,
+      );
+      const contractGrant =
+        offer.perk === 'cap-breaker' &&
+        universe.universeKind === 'standard' &&
+        freeAgent.developmentCaps !== undefined
+          ? createHoopLegacyContractCapBreakerGrant({
+              offerId: offer.offerId,
+              franchiseId: offer.franchiseId,
+              seasonKey: universe.seasonKey,
+              grantedAtIso: command.signedAtIso,
+            })
+          : null;
+      const grants = [...(career.capBreakerGrants ?? [])];
+      if (
+        contractGrant !== null &&
+        !grants.some((grant) => grant.grantId === contractGrant.grantId)
+      ) {
+        grants.push(contractGrant);
+      }
+      const nextCareer: HoopLegacyCareer = {
+        ...career,
+        controlledPlayerVersionId: playerVersionId,
+        status: 'active',
+        placement: { kind: 'free-agent', franchiseId: offer.franchiseId },
+        role: { ...offer.role },
+        pendingOffers: [],
+        freeAgentOffers: [],
+        retirement: null,
+        ...(grants.length === 0 ? {} : { capBreakerGrants: grants }),
+      };
+      const nextUniverse: HoopLegacyUniverse = {
+        ...universe,
+        revision: command.expectedRevision + 1,
+        league: {
+          ...league,
+          teams: nextTeams,
+          freeAgents: league.freeAgents.filter(
+            (candidate) => candidate.player.playerId !== career.controlledPlayerId,
+          ),
+        },
+        career: nextCareer,
+      };
+      const commit = hoopLegacyFreeAgentSigningCommitInputSchema.parse({
+        command,
+        universe: nextUniverse,
+      });
+      return hoopLegacyCareerCommitStep(() =>
+        dependencies.repository.commitFreeAgentSigning(commit),
+      );
     },
-  };
-  const nextTeams = league.teams.map((candidate) =>
-    candidate.franchiseId === offer.franchiseId
-      ? { ...candidate, roster: [...candidate.roster, signedState] }
-      : candidate,
-  );
-  const contractGrant =
-    offer.perk === 'cap-breaker' &&
-    universe.universeKind === 'standard' &&
-    freeAgent.developmentCaps !== undefined
-      ? createHoopLegacyContractCapBreakerGrant({
-          offerId: offer.offerId,
-          franchiseId: offer.franchiseId,
-          seasonKey: universe.seasonKey,
-          grantedAtIso: command.signedAtIso,
-        })
-      : null;
-  const grants = [...(career.capBreakerGrants ?? [])];
-  if (contractGrant !== null && !grants.some((grant) => grant.grantId === contractGrant.grantId)) {
-    grants.push(contractGrant);
-  }
-  const nextCareer: HoopLegacyCareer = {
-    ...career,
-    controlledPlayerVersionId: playerVersionId,
-    status: 'active',
-    placement: { kind: 'free-agent', franchiseId: offer.franchiseId },
-    role: { ...offer.role },
-    pendingOffers: [],
-    freeAgentOffers: [],
-    retirement: null,
-    ...(grants.length === 0 ? {} : { capBreakerGrants: grants }),
-  };
-  const nextUniverse: HoopLegacyUniverse = {
-    ...universe,
-    revision: command.expectedRevision + 1,
-    league: {
-      ...league,
-      teams: nextTeams,
-      freeAgents: league.freeAgents.filter(
-        (candidate) => candidate.player.playerId !== career.controlledPlayerId,
-      ),
-    },
-    career: nextCareer,
-  };
-  const commit = hoopLegacyFreeAgentSigningCommitInputSchema.parse({
-    command,
-    universe: nextUniverse,
   });
-  try {
-    const result = await dependencies.repository.commitFreeAgentSigning(commit);
-    return {
-      kind: result.status,
-      receipt: result.receipt,
-      ...(await reloadSnapshot(command.universeId, dependencies)),
-    };
-  } catch (error) {
-    return hoopLegacyStaleOutcomeForSaveError({
-      error,
-      expectedRevision: command.expectedRevision,
-      fallbackActualRevision: universe.revision,
-      loadLatestUniverse: () => dependencies.repository.open(command.universeId),
-    });
-  }
 }

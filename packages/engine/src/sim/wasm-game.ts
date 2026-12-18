@@ -16,13 +16,8 @@ import type { EngineContext } from './kernel.ts';
 import { usageOf, type SideIndex } from './recorder.ts';
 import { fnv1a32, type WeightedPickTable } from './rng.ts';
 import { eraPossEstimatePerTrip, turnoverProbability } from './security.ts';
-import { blockProbability, contestPenalty, shotQualityBonus } from './shooting.ts';
-import {
-  ACTION_TYPES,
-  zoneSkillRating,
-  type ActionType,
-  type PossessionStartType,
-} from './usage.ts';
+import { blockProbability, contestPenalty, shotComponents } from './shooting.ts';
+import { ACTION_TYPES, type ActionType, type PossessionStartType } from './usage.ts';
 import { SHOT_ZONES } from '../domain/zones.ts';
 
 function required<T>(value: T | undefined): T {
@@ -55,41 +50,16 @@ function makeParts(
   spacing: number,
   twoPointAnchor: number | null,
 ): number[] {
-  const profile = input.profile;
+  const [base, skill, era, spacingBonus, quality, calibration, floor] = shotComponents(
+    shooter,
+    input.profile,
+    zone,
+    action,
+    spacing,
+    twoPointAnchor,
+    undefined,
+  );
   const three = zone === 'cornerThree' || zone === 'aboveBreakThree';
-  const reconstructed = three ? shooter.reconstructedThreePoint : undefined;
-  const observed = three ? shooter.anchors?.threePointPct : null;
-  const hasObserved = observed !== null && observed !== undefined;
-  const anchor = three ? null : twoPointAnchor;
-  const base = three
-    ? hasObserved
-      ? observed * C.observedThreePointBlend +
-        profile.targets.threePointPct.value * (1 - C.observedThreePointBlend)
-      : reconstructed !== undefined
-        ? reconstructed.accuracyConservative
-        : C.zoneBaseMake[zone]
-    : C.zoneBaseMake[zone] * (anchor ?? 1);
-  const skill = three
-    ? hasObserved
-      ? ((zoneSkillRating(shooter, zone) - 70) / 100) * C.anchoredThreePointSkillRange
-      : reconstructed !== undefined
-        ? 0
-        : ((zoneSkillRating(shooter, zone) - 70) / 30) * C.skillRange
-    : ((zoneSkillRating(shooter, zone) - 70) / 30) *
-      C.skillRange *
-      (anchor !== null ? C.twoPointAnchorSkillScale : 1);
-  const era =
-    anchor !== null || hasObserved || reconstructed !== undefined
-      ? 0
-      : (profile.parameters.leagueTsPct - 0.55) * C.eraEfficiencyWeight;
-  const spacingBonus = three ? 0 : (spacing - 0.5) * C.spacingBonusScale;
-  const quality = three ? 0 : shotQualityBonus(action, zone);
-  const floor =
-    three && reconstructed !== undefined
-      ? zone === 'cornerThree'
-        ? reconstructed.zoneFloors.cornerThree
-        : reconstructed.zoneFloors.aboveBreakThree
-      : C.zoneMakeFloor[zone];
   return [
     base,
     skill,
@@ -97,8 +67,8 @@ function makeParts(
     spacingBonus,
     quality,
     floor,
-    three ? C.threePointCalibrationOffset : 0,
-    anchor !== null ? 1 : 0,
+    calibration,
+    !three && twoPointAnchor !== null ? 1 : 0,
   ];
 }
 

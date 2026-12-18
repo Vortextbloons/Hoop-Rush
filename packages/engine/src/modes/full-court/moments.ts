@@ -5,8 +5,9 @@ import {
   type FullCourtSeasonScore,
   type SimulationPlayer,
 } from '@hoop-rush/data-contracts';
-import type { FullCourtGameResult, FullCourtPlayerLine } from './game.ts';
+import type { FullCourtGameResult } from './game.ts';
 import type { FullCourtPlayoffSeries } from './playoffs.ts';
+import { toPlayerGameStats } from './score.ts';
 
 export type FullCourtNotableMomentCategory =
   | 'triple-double'
@@ -264,29 +265,6 @@ function evaluatePlayerMoment(line: FullCourtPlayerGameStats): CandidateFeat | n
   if (candidates.length === 0) return null;
   candidates.sort((left, right) => right.rankScore - left.rankScore);
   return candidates[0] ?? null;
-}
-
-function toPlayerGameStats(player: FullCourtPlayerLine): FullCourtPlayerGameStats {
-  return {
-    playerId: player.playerId,
-    started: player.startedGame,
-    seconds: player.seconds,
-    points: player.points,
-    rebounds: player.rebounds.total,
-    offRebounds: player.rebounds.offensive,
-    defRebounds: player.rebounds.defensive,
-    assists: player.assists,
-    steals: player.steals,
-    blocks: player.blocks,
-    turnovers: player.turnovers,
-    fouls: player.fouls,
-    fgm: player.fieldGoals.made,
-    fga: player.fieldGoals.attempted,
-    tpm: player.threes.made,
-    tpa: player.threes.attempted,
-    ftm: player.freeThrows.made,
-    fta: player.freeThrows.attempted,
-  };
 }
 
 function scoreLabelForSide(homePoints: number, awayPoints: number, side: 'home' | 'away'): string {

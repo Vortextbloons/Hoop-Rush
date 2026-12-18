@@ -15,8 +15,8 @@ import { prepareTeam, type TeamPrep } from './prepare.ts';
 import type { GameRecorder, RecorderPlayer, RecorderSide, SideIndex } from './recorder.ts';
 import type { WeightedPickTable } from './rng.ts';
 import { eraPossEstimatePerTrip, turnoverProbability } from './security.ts';
-import { contestPenalty, shotQualityBonus } from './shooting.ts';
-import { ACTION_TYPES, isThreePointZone, zoneSkillRating, type ActionType } from './usage.ts';
+import { blockComponents, contestPenalty, shotComponents } from './shooting.ts';
+import { ACTION_TYPES, zoneSkillRating, type ActionType } from './usage.ts';
 import { apronPlayerKeyOf } from './apron-runtime.ts';
 import type { TripContext } from './possession.ts';
 import {
@@ -214,96 +214,7 @@ function playerVersion(player: SimulationPlayer): string {
   return version;
 }
 
-export function shotComponents(
-  shooter: SimulationPlayer,
-  profile: EraSimulationProfile,
-  zone: ShotZone,
-  action: ActionType,
-  spacing: number,
-  twoPointAnchor: number | null,
-  evidence: HavocEvidence | undefined,
-): readonly number[] {
-  const three = isThreePointZone(zone);
-  const threeAuthoritative = evidence?.isAuthoritative('three-point-accuracy') === true;
-  const reconstructed = three && !threeAuthoritative ? shooter.reconstructedThreePoint : undefined;
-  const hasReconstructed = reconstructed !== undefined;
-  const observed = three && !threeAuthoritative ? shooter.anchors?.threePointPct : null;
-  const hasObserved = observed !== null && observed !== undefined;
-  const anchor = three ? null : twoPointAnchor;
-  const base = three
-    ? hasObserved
-      ? observed * C.observedThreePointBlend +
-        profile.targets.threePointPct.value * (1 - C.observedThreePointBlend)
-      : hasReconstructed
-        ? reconstructed.accuracyConservative
-        : C.zoneBaseMake[zone]
-    : C.zoneBaseMake[zone] * (anchor ?? 1);
-  const skill = three
-    ? hasObserved
-      ? ((zoneSkillRating(shooter, zone) - 70) / 100) * C.anchoredThreePointSkillRange
-      : hasReconstructed
-        ? 0
-        : ((zoneSkillRating(shooter, zone) - 70) / 30) * C.skillRange
-    : ((zoneSkillRating(shooter, zone) - 70) / 30) *
-      C.skillRange *
-      (anchor !== null ? C.twoPointAnchorSkillScale : 1);
-  const era =
-    anchor !== null || hasObserved || hasReconstructed
-      ? 0
-      : (profile.parameters.leagueTsPct - 0.55) * C.eraEfficiencyWeight;
-  const spacingBonus = three ? 0 : (spacing - 0.5) * C.spacingBonusScale;
-  const quality = three ? 0 : shotQualityBonus(action, zone);
-  const calibration = three ? C.threePointCalibrationOffset : 0;
-  const floor =
-    three && reconstructed !== undefined
-      ? zone === 'cornerThree'
-        ? reconstructed.zoneFloors.cornerThree
-        : reconstructed.zoneFloors.aboveBreakThree
-      : C.zoneMakeFloor[zone];
-  return [base, skill, era, spacingBonus, quality, calibration, floor];
-}
-
-export function blockComponents(
-  defender: SimulationPlayer,
-  zone: ShotZone,
-  action: ActionType,
-  evidence: HavocEvidence | undefined,
-): readonly [number, number] {
-  const anchors = evidence?.isAuthoritative('block-anchor') ? undefined : defender.anchors;
-  const per48 =
-    anchors && anchors.minutesPerGame > 0
-      ? (anchors.blocksPerGame / anchors.minutesPerGame) * 48
-      : 0;
-  const anchorBonus =
-    per48 > C.blockAnchorFloorPer48
-      ? Math.min(C.blockAnchorMax, (per48 - C.blockAnchorFloorPer48) * C.blockAnchorScale)
-      : 0;
-  const attemptFactor = 0.75 + Math.min(20, defender.tendencies.blockAttemptRate) / 40;
-  if (zone === 'rim') {
-    const base = Math.min(
-      C.blockRimMax,
-      Math.max(0, ((defender.ratings.block - 40) / 60) * C.blockRimMax),
-    );
-    return [
-      (base +
-        (action === 'isolation' || action === 'pickAndRoll' ? C.blockDriveBonus : 0) +
-        anchorBonus) *
-        attemptFactor,
-      C.blockRimMax + C.blockDriveBonus + C.blockAnchorMax,
-    ];
-  }
-  if (zone === 'shortMid') {
-    return [
-      (Math.max(0, ((defender.ratings.block - 50) / 50) * C.blockMidMax) + anchorBonus * 0.5) *
-        attemptFactor,
-      C.blockMidMax,
-    ];
-  }
-  return [
-    Math.max(0, ((defender.ratings.perimeterDefense - 60) / 40) * C.blockThreeMax) * attemptFactor,
-    C.blockThreeMax,
-  ];
-}
+export { blockComponents, shotComponents };
 
 function assistActionFactor(action: ActionType): number {
   return action === 'transition'
@@ -345,6 +256,104 @@ function assistPasserBase(
       : 0.75 + Math.min(1, passer.anchors.assistsPerGame / 8) * 0.25;
   const creation = 0.6 + 0.7 * creationScore(passer);
   return profile.parameters.assistRate * C.assistCreditScale * roleFactor * creation;
+}
+
+export function buildShotVariants(
+  players: readonly SimulationPlayer[],
+  profile: EraSimulationProfile,
+  prep: TeamPrep,
+  keyOf: (player: SimulationPlayer) => string,
+  variants: readonly ((player: SimulationPlayer) => HavocEvidence | undefined)[],
+  variantCount: number,
+): number[][][] {
+  const shotVariants: number[][][] = [];
+  for (let variant = 0; variant < variantCount; variant += 1) {
+    const arrays = Array.from({ length: 7 }, () => new Array<number>(players.length * 7 * 5));
+    players.forEach((player, playerIndex) => {
+      const anchor = prep.twoPointAnchor.get(keyOf(player)) ?? null;
+      for (const action of ACTION_TYPES) {
+        for (const zone of SHOT_ZONES) {
+          const index =
+            (playerIndex * 7 + ACTION_TYPES.indexOf(action)) * 5 + SHOT_ZONES.indexOf(zone);
+          const values = shotComponents(
+            player,
+            profile,
+            zone,
+            action,
+            prep.spacing,
+            anchor,
+            variants[variant]?.(player),
+          );
+          for (let component = 0; component < 7; component += 1) {
+            const array = arrays[component];
+            if (array !== undefined) array[index] = values[component] ?? 0;
+          }
+        }
+      }
+    });
+    shotVariants.push(arrays);
+  }
+  return shotVariants;
+}
+
+export function buildBlockVariants(
+  players: readonly SimulationPlayer[],
+  variants: readonly ((player: SimulationPlayer) => HavocEvidence | undefined)[],
+  variantCount: number,
+): Array<[number[], number[]]> {
+  const blockVariants: Array<[number[], number[]]> = [];
+  for (let variant = 0; variant < variantCount; variant += 1) {
+    const cells = players.length * 7 * 5;
+    const value = new Array<number>(cells);
+    const maximum = new Array<number>(cells);
+    players.forEach((player, playerIndex) => {
+      for (const action of ACTION_TYPES) {
+        for (const zone of SHOT_ZONES) {
+          const index =
+            (playerIndex * 7 + ACTION_TYPES.indexOf(action)) * 5 + SHOT_ZONES.indexOf(zone);
+          const components = blockComponents(player, zone, action, variants[variant]?.(player));
+          value[index] = components[0];
+          maximum[index] = components[1];
+        }
+      }
+    });
+    blockVariants.push([value, maximum]);
+  }
+  return blockVariants;
+}
+
+export function buildAssistVariants(
+  players: readonly SimulationPlayer[],
+  profile: EraSimulationProfile,
+  passingAnchorFactor: number,
+  variants: readonly ((player: SimulationPlayer) => HavocEvidence | undefined)[],
+  variantCount: number,
+): number[][] {
+  const assistVariants: number[][] = [];
+  for (let variant = 0; variant < variantCount; variant += 1) {
+    const values: number[] = [];
+    for (const initiator of players) {
+      for (const shooter of players) {
+        for (const action of ACTION_TYPES) {
+          for (const zone of SHOT_ZONES) {
+            values.push(
+              assistBase(
+                profile,
+                passingAnchorFactor,
+                initiator,
+                action,
+                zone,
+                shooter,
+                variants[variant]?.(initiator),
+              ),
+            );
+          }
+        }
+      }
+    }
+    assistVariants.push(values);
+  }
+  return assistVariants;
 }
 
 export function assistBase(
@@ -629,7 +638,6 @@ function buildStatic(ctx: TripContext): StaticLayout {
     const team = teams[side];
     const prep = preps[side];
     const defensePrep = preps[other];
-    const count = counts[side];
     const shooters = counts[other];
     const keyOf = (player: SimulationPlayer): string => prep.keyOf(player);
     const awayPressure = side === 1 ? (ctx.homeCourt?.awayTurnoverPressureAdjustment ?? 0) : 0;
@@ -712,33 +720,14 @@ function buildStatic(ctx: TripContext): StaticLayout {
         for (const zone of SHOT_ZONES)
           data.push(contestPenalty(defender, zone, prep.responsibilitySlots[slot]));
       }
-      const shotVariants: number[][][] = [];
-      for (let variant = 0; variant < variantCount; variant += 1) {
-        const arrays = Array.from({ length: 7 }, () => new Array<number>(count * 7 * 5));
-        team.players.forEach((player, playerIndex) => {
-          const anchor = prep.twoPointAnchor.get(keyOf(player)) ?? null;
-          for (const action of ACTION_TYPES) {
-            for (const zone of SHOT_ZONES) {
-              const index =
-                (playerIndex * 7 + ACTION_TYPES.indexOf(action)) * 5 + SHOT_ZONES.indexOf(zone);
-              const values = shotComponents(
-                player,
-                profile,
-                zone,
-                action,
-                prep.spacing,
-                anchor,
-                variants[variant]?.(player),
-              );
-              for (let component = 0; component < 7; component += 1) {
-                const array = arrays[component];
-                if (array !== undefined) array[index] = values[component] ?? 0;
-              }
-            }
-          }
-        });
-        shotVariants.push(arrays);
-      }
+      const shotVariants = buildShotVariants(
+        team.players,
+        profile,
+        prep,
+        keyOf,
+        variants,
+        variantCount,
+      );
       for (let component = 0; component < 7; component += 1) {
         data.push(...(shotVariants[0]?.[component] ?? []));
       }
@@ -748,24 +737,7 @@ function buildStatic(ctx: TripContext): StaticLayout {
       for (const player of team.players) {
         data.push(prep.twoPointAnchor.get(keyOf(player)) ?? -1);
       }
-      const blockVariants: Array<[number[], number[]]> = [];
-      for (let variant = 0; variant < variantCount; variant += 1) {
-        const counts = count * 7 * 5;
-        const value = new Array<number>(counts);
-        const maximum = new Array<number>(counts);
-        team.players.forEach((player, playerIndex) => {
-          for (const action of ACTION_TYPES) {
-            for (const zone of SHOT_ZONES) {
-              const index =
-                (playerIndex * 7 + ACTION_TYPES.indexOf(action)) * 5 + SHOT_ZONES.indexOf(zone);
-              const components = blockComponents(player, zone, action, variants[variant]?.(player));
-              value[index] = components[0];
-              maximum[index] = components[1];
-            }
-          }
-        });
-        blockVariants.push([value, maximum]);
-      }
+      const blockVariants = buildBlockVariants(team.players, variants, variantCount);
       data.push(...(blockVariants[0]?.[0] ?? []));
       data.push(...(blockVariants[1]?.[0] ?? blockVariants[0]?.[0] ?? []));
       data.push(...(blockVariants[0]?.[1] ?? []));
@@ -777,30 +749,13 @@ function buildStatic(ctx: TripContext): StaticLayout {
           }
         }
       }
-      const assistVariants: number[][] = [];
-      for (let variant = 0; variant < variantCount; variant += 1) {
-        const values: number[] = [];
-        for (const initiator of team.players) {
-          for (const shooter of team.players) {
-            for (const action of ACTION_TYPES) {
-              for (const zone of SHOT_ZONES) {
-                values.push(
-                  assistBase(
-                    profile,
-                    ctx.passingAnchorFactor,
-                    initiator,
-                    action,
-                    zone,
-                    shooter,
-                    variants[variant]?.(initiator),
-                  ),
-                );
-              }
-            }
-          }
-        }
-        assistVariants.push(values);
-      }
+      const assistVariants = buildAssistVariants(
+        team.players,
+        profile,
+        ctx.passingAnchorFactor,
+        variants,
+        variantCount,
+      );
       data.push(...(assistVariants[0] ?? []));
       data.push(...(assistVariants[1] ?? assistVariants[0] ?? []));
     }

@@ -8,9 +8,7 @@
     capRushConferenceRoundName,
     capRushSeriesWins,
     type FullCourtSeasonCheckpoint,
-    type HoopRushManifest,
   } from '@hoop-rush/data-contracts';
-  import { onMount } from 'svelte';
   import { franchiseIdentityOf } from '#lib/branding.js';
   import PlayoffBracket from '#lib/components/basketball/PlayoffBracket.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
@@ -18,10 +16,10 @@
   import Panel from '#lib/components/ui/Panel.svelte';
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
   import StatTile from '#lib/components/ui/StatTile.svelte';
-  import { getManifest } from '#lib/data.js';
   import FullCourtSimTicker from './FullCourtSimTicker.svelte';
   import FullCourtSimulationControls from './FullCourtSimulationControls.svelte';
   import type { FullCourtArt } from './full-court-art.js';
+  import { useFullCourtManifest } from './full-court-manifest.svelte.ts';
   import type { FullCourtSimTick } from './full-court-controller.svelte.js';
   import {
     fullCourtHomeControls,
@@ -75,21 +73,7 @@
     art?: FullCourtArt | null;
   } = $props();
 
-  let manifest = $state.raw<HoopRushManifest | null>(null);
-
-  onMount(() => {
-    let mounted = true;
-    void getManifest()
-      .then((loaded) => {
-        if (mounted) manifest = loaded;
-      })
-      .catch(() => {
-        // Logos are optional; every team still renders by name.
-      });
-    return () => {
-      mounted = false;
-    };
-  });
+  const manifestState = useFullCourtManifest();
 
   const teamsById = $derived(new Map(lock.season.teams.map((team) => [team.teamId, team])));
   const userTeamId = $derived(lock.season.userTeamId);
@@ -187,7 +171,8 @@
   }
 
   function identityOf(teamId: string) {
-    const identity = manifest === null ? null : franchiseIdentityOf(manifest, teamId);
+    const identity =
+      manifestState.manifest === null ? null : franchiseIdentityOf(manifestState.manifest, teamId);
     if (identity === null) return null;
     return {
       franchiseId: identity.franchiseId,
@@ -247,10 +232,10 @@
     <Panel padding="md" class="border-accent/40" role="status">
       <p class="ui-label text-accent">Champion</p>
       <div class="mt-2 flex items-center gap-3">
-        {#if identityOf(championId) !== null && manifest !== null}
+        {#if identityOf(championId) !== null && manifestState.manifest !== null}
           {@const identity = identityOf(championId)}
           <TeamLogo
-            {manifest}
+            manifest={manifestState.manifest}
             franchiseId={identity?.franchiseId ?? championId}
             teamExternalId={identity?.teamExternalId ?? ''}
             alt=""
@@ -283,7 +268,12 @@
   {/if}
 
   {#snippet simTickerPanel()}
-    <FullCourtSimTicker ticks={simTicker} {userTeamId} teams={teamsById} {manifest} />
+    <FullCourtSimTicker
+      ticks={simTicker}
+      {userTeamId}
+      teams={teamsById}
+      manifest={manifestState.manifest}
+    />
   {/snippet}
 
   <Panel padding="none" class="p-4" aria-label="Postseason action">
@@ -332,9 +322,9 @@
               ? 'sm:order-3 sm:text-right'
               : ''}"
           >
-            {#if identity !== null && manifest !== null}
+            {#if identity !== null && manifestState.manifest !== null}
               <TeamLogo
-                {manifest}
+                manifest={manifestState.manifest}
                 franchiseId={identity.franchiseId}
                 teamExternalId={identity.teamExternalId}
                 alt=""
@@ -400,7 +390,7 @@
   {#if playoff !== null}
     <PlayoffBracket
       series={playoff.series}
-      {manifest}
+      manifest={manifestState.manifest}
       {userTeamId}
       teamNameOf={teamName}
       teamSeedOf={seedOf}

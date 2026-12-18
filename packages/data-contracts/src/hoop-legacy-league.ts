@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
 import { fullCourtAvailabilitySchema } from './full-court-league.ts';
 import {
   HOOP_LEGACY_OFFSEASON_PLAN_CATALOG_VERSION,
@@ -107,18 +108,18 @@ export const hoopLegacyPlayerStateSchema = z
   .strict()
   .superRefine((state, context) => {
     if (state.availability !== null && state.availability.playerId !== state.player.playerId) {
-      context.addIssue({
-        code: 'custom',
-        path: ['availability', 'playerId'],
-        message: 'availability must belong to the roster player',
-      });
+      addIssue(
+        context,
+        ['availability', 'playerId'],
+        'availability must belong to the roster player',
+      );
     }
     if (state.potentialOverall !== null && state.potentialOverall < (state.player.overall ?? 0)) {
-      context.addIssue({
-        code: 'custom',
-        path: ['potentialOverall'],
-        message: 'a player ceiling cannot be below the current overall',
-      });
+      addIssue(
+        context,
+        ['potentialOverall'],
+        'a player ceiling cannot be below the current overall',
+      );
     }
   });
 export type HoopLegacyPlayerState = z.infer<typeof hoopLegacyPlayerStateSchema>;
@@ -136,11 +137,11 @@ export const hoopLegacyTeamStateSchema = z
     const ids = new Set<string>();
     for (const [index, player] of team.roster.entries()) {
       if (ids.has(player.player.playerId)) {
-        context.addIssue({
-          code: 'custom',
-          path: ['roster', index, 'playerId'],
-          message: `team repeats player ${player.player.playerId}`,
-        });
+        addIssue(
+          context,
+          ['roster', index, 'playerId'],
+          `team repeats player ${player.player.playerId}`,
+        );
       }
       ids.add(player.player.playerId);
     }
@@ -163,39 +164,39 @@ export const hoopLegacyRosterLeagueSchema = z
     const personIds = new Set<string>();
     for (const [teamIndex, team] of league.teams.entries()) {
       if (franchiseIds.has(team.franchiseId)) {
-        context.addIssue({
-          code: 'custom',
-          path: ['teams', teamIndex, 'franchiseId'],
-          message: `league repeats franchise ${team.franchiseId}`,
-        });
+        addIssue(
+          context,
+          ['teams', teamIndex, 'franchiseId'],
+          `league repeats franchise ${team.franchiseId}`,
+        );
       }
       franchiseIds.add(team.franchiseId);
       for (const [playerIndex, player] of team.roster.entries()) {
         if (playerIds.has(player.player.playerId)) {
-          context.addIssue({
-            code: 'custom',
-            path: ['teams', teamIndex, 'roster', playerIndex],
-            message: `league repeats player ${player.player.playerId}`,
-          });
+          addIssue(
+            context,
+            ['teams', teamIndex, 'roster', playerIndex],
+            `league repeats player ${player.player.playerId}`,
+          );
         }
         playerIds.add(player.player.playerId);
         if (personIds.has(player.personId)) {
-          context.addIssue({
-            code: 'custom',
-            path: ['teams', teamIndex, 'roster', playerIndex, 'personId'],
-            message: `league repeats person ${player.personId}`,
-          });
+          addIssue(
+            context,
+            ['teams', teamIndex, 'roster', playerIndex, 'personId'],
+            `league repeats person ${player.personId}`,
+          );
         }
         personIds.add(player.personId);
       }
     }
     for (const [index, player] of league.freeAgents.entries()) {
       if (playerIds.has(player.player.playerId)) {
-        context.addIssue({
-          code: 'custom',
-          path: ['freeAgents', index],
-          message: `free agency repeats rostered player ${player.player.playerId}`,
-        });
+        addIssue(
+          context,
+          ['freeAgents', index],
+          `free agency repeats rostered player ${player.player.playerId}`,
+        );
       }
       playerIds.add(player.player.playerId);
     }
@@ -223,18 +224,14 @@ export const hoopLegacyLeagueAdditionSchema = z
   .strict()
   .superRefine((addition, context) => {
     if (addition.player.playerVersionId === undefined) {
-      context.addIssue({
-        code: 'custom',
-        path: ['player', 'playerVersionId'],
-        message: 'a league addition needs a stable player version id',
-      });
+      addIssue(
+        context,
+        ['player', 'playerVersionId'],
+        'a league addition needs a stable player version id',
+      );
     }
     if ((addition.source === 'draft') !== (addition.draftPick !== null)) {
-      context.addIssue({
-        code: 'custom',
-        path: ['draftPick'],
-        message: 'only drafted additions carry a draft pick',
-      });
+      addIssue(context, ['draftPick'], 'only drafted additions carry a draft pick');
     }
   });
 export type HoopLegacyLeagueAddition = z.infer<typeof hoopLegacyLeagueAdditionSchema>;
@@ -386,31 +383,27 @@ export const hoopLegacyTrainingCampOutcomeSchema = z
     const targeted = new Set<string>();
     for (const [index, skill] of outcome.targetedSkills.entries()) {
       if (targeted.has(skill.rating)) {
-        context.addIssue({
-          code: 'custom',
-          path: ['targetedSkills', index, 'rating'],
-          message: `the training camp repeats ${skill.rating}`,
-        });
+        addIssue(
+          context,
+          ['targetedSkills', index, 'rating'],
+          `the training camp repeats ${skill.rating}`,
+        );
       }
       targeted.add(skill.rating);
     }
     const changed = new Set<string>();
     for (const [index, change] of outcome.ratingChanges.entries()) {
       if (changed.has(change.rating)) {
-        context.addIssue({
-          code: 'custom',
-          path: ['ratingChanges', index, 'rating'],
-          message: `the training camp repeats the change for ${change.rating}`,
-        });
+        addIssue(
+          context,
+          ['ratingChanges', index, 'rating'],
+          `the training camp repeats the change for ${change.rating}`,
+        );
       }
       changed.add(change.rating);
     }
     if (outcome.team.franchiseId === null && outcome.team.depthRank !== null) {
-      context.addIssue({
-        code: 'custom',
-        path: ['team', 'depthRank'],
-        message: 'a player without a team has no depth rank',
-      });
+      addIssue(context, ['team', 'depthRank'], 'a player without a team has no depth rank');
     }
   });
 export type HoopLegacyTrainingCampOutcome = z.infer<typeof hoopLegacyTrainingCampOutcomeSchema>;
@@ -446,37 +439,33 @@ export const hoopLegacySeasonEditionSchema = z
   .strict()
   .superRefine((edition, context) => {
     if (edition.nextSeasonKey === edition.seasonKey) {
-      context.addIssue({
-        code: 'custom',
-        path: ['nextSeasonKey'],
-        message: 'a completed season must advance to a different season',
-      });
+      addIssue(context, ['nextSeasonKey'], 'a completed season must advance to a different season');
     }
     const ids = new Set<string>();
     for (const [index, player] of edition.editions.entries()) {
       if (ids.has(player.playerId)) {
-        context.addIssue({
-          code: 'custom',
-          path: ['editions', index, 'playerId'],
-          message: `season edition repeats player ${player.playerId}`,
-        });
+        addIssue(
+          context,
+          ['editions', index, 'playerId'],
+          `season edition repeats player ${player.playerId}`,
+        );
       }
       ids.add(player.playerId);
       if (player.seasonKey !== edition.seasonKey) {
-        context.addIssue({
-          code: 'custom',
-          path: ['editions', index, 'seasonKey'],
-          message: 'a player edition must belong to the completed season',
-        });
+        addIssue(
+          context,
+          ['editions', index, 'seasonKey'],
+          'a player edition must belong to the completed season',
+        );
       }
     }
     for (const [index, retirement] of edition.retirements.entries()) {
       if (retirement.seasonKey !== edition.seasonKey) {
-        context.addIssue({
-          code: 'custom',
-          path: ['retirements', index, 'seasonKey'],
-          message: 'a retirement must belong to the completed season',
-        });
+        addIssue(
+          context,
+          ['retirements', index, 'seasonKey'],
+          'a retirement must belong to the completed season',
+        );
       }
     }
   });
@@ -557,18 +546,10 @@ export const hoopLegacyOffseasonReceiptSchema = z
   .strict()
   .superRefine((receipt, context) => {
     if (receipt.revisionAfter !== receipt.revisionBefore + 1) {
-      context.addIssue({
-        code: 'custom',
-        path: ['revisionAfter'],
-        message: 'an offseason must advance one revision',
-      });
+      addIssue(context, ['revisionAfter'], 'an offseason must advance one revision');
     }
     if (receipt.nextSeasonKey === receipt.completedSeasonKey) {
-      context.addIssue({
-        code: 'custom',
-        path: ['nextSeasonKey'],
-        message: 'an offseason must advance the season key',
-      });
+      addIssue(context, ['nextSeasonKey'], 'an offseason must advance the season key');
     }
   });
 export type HoopLegacyOffseasonReceipt = z.infer<typeof hoopLegacyOffseasonReceiptSchema>;

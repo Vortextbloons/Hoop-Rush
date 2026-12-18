@@ -23,7 +23,6 @@ import {
 } from '@hoop-rush/data-contracts';
 import {
   createInMemoryRoomStore,
-  roomError,
   type InMemoryRoomRecord,
 } from '../multiplayer/in-memory-room-store.ts';
 import {
@@ -41,6 +40,16 @@ import {
   type CommandRejectionCodes,
   type SafeParsedSchema,
 } from '../multiplayer/command-admission.ts';
+import { isDuelBroadcastRoom, isShared82BroadcastRoom } from './room-capabilities.ts';
+import {
+  autopickFallback,
+  emptyGameVotes,
+  recordGameConfirmation,
+  recordGameProposal,
+  verifiedGameResult,
+  type InMemoryFallbackCommitment,
+  type InMemoryGameVotes,
+} from '../multiplayer/in-memory-series-room.ts';
 
 /**
  * Fixed Five's published rejection codes, mapped from the shared admission
@@ -77,23 +86,8 @@ function isSandboxSnakeRoom(settings: FixedFiveRoomSettings): boolean {
     (settings.mode === 'duel' && settings.sourceMode === 'sandbox')
   );
 }
-const FIXED_FIVE_DUEL_BROADCAST_VERSIONS: ReadonlySet<string> = new Set([
-  FIXED_FIVE_MULTIPLAYER_VERSION,
-]);
 function isRepositionAwareRoom(settings: FixedFiveRoomSettings): boolean {
   return settings.versions.multiplayerVersion === FIXED_FIVE_MULTIPLAYER_VERSION;
-}
-function isDuelBroadcastRoom(settings: FixedFiveRoomSettings): boolean {
-  return (
-    settings.mode === 'duel' &&
-    FIXED_FIVE_DUEL_BROADCAST_VERSIONS.has(settings.versions.multiplayerVersion)
-  );
-}
-function isShared82BroadcastRoom(settings: FixedFiveRoomSettings): boolean {
-  return (
-    settings.mode !== 'duel' &&
-    FIXED_FIVE_DUEL_BROADCAST_VERSIONS.has(settings.versions.multiplayerVersion)
-  );
 }
 function shared82DraftReady(record: RoomRecord): boolean {
   if (record.snapshot.phase === 'simulating') return true;
@@ -127,40 +121,15 @@ function sandboxPickerForSnapshot(
   if (!snapshot.rootSeed) throw new Error('sandbox snake room is missing a root seed');
   return sandboxPicker(snapshot.rootSeed, pickOrdinal);
 }
-interface FallbackCommitment {
-  cursor: string;
-  participantId: FixedFiveParticipantId;
-  pickOrdinal: number;
-  payload: FixedFiveCommandPayload;
-}
-interface DuelGameProposal {
-  gameNumber: number;
-  resultDigest: string;
-  tapeDigest: string;
-  inputDigest: string;
-  winner: FixedFiveParticipantId;
-}
-interface DuelGameConfirmation {
-  gameNumber: number;
-  resultDigest: string;
-  verified: boolean;
-}
-interface DuelGameState {
-  proposals: Partial<Record<FixedFiveParticipantId, DuelGameProposal>>;
-  confirmations: Partial<Record<FixedFiveParticipantId, DuelGameConfirmation>>;
-}
 interface RoomRecord extends InMemoryRoomRecord<
   FixedFiveRoomSnapshot,
   never,
   FixedFiveVerificationReceipt,
-  FallbackCommitment
+  InMemoryFallbackCommitment<FixedFiveCommandPayload>
 > {
   commands: FixedFiveCommand[];
   payloadHashes: Map<string, string>;
-  gameState: DuelGameState;
-}
-function emptyDuelGameState(): DuelGameState {
-  return { proposals: {}, confirmations: {} };
+  gameState: InMemoryGameVotes;
 }
 export function createInMemoryFixedFiveTransport(options: {
   clock: () => number;
@@ -171,7 +140,7 @@ export function createInMemoryFixedFiveTransport(options: {
     FixedFiveRoomSnapshot,
     never,
     FixedFiveVerificationReceipt,
-    FallbackCommitment,
+    InMemoryFallbackCommitment<FixedFiveCommandPayload>,
     RoomRecord
   >({
     clock,
@@ -255,7 +224,7 @@ export function createInMemoryFixedFiveTransport(options: {
       deadline: null,
       members: record.snapshot.members.map((member) => ({ ...member, nextGameReady: null })),
     };
-    record.gameState = emptyDuelGameState();
+    record.gameState = emptyGameVotes();
   }
   function duelBroadcastRejection(record: RoomRecord, command: FixedFiveCommand): string | null {
     const payload = command.payload;
@@ -393,38 +362,17 @@ export function createInMemoryFixedFiveTransport(options: {
       return;
     }
     if (payload.kind === 'propose-game-result') {
-      record.gameState.proposals[command.actorParticipantId] = {
-        gameNumber: payload.gameNumber,
-        resultDigest: payload.resultDigest,
-        tapeDigest: payload.tapeDigest,
-        inputDigest: payload.inputDigest,
-        winner: payload.winner,
-      };
+      recordGameProposal(record.gameState, command.actorParticipantId, payload);
       record.snapshot = { ...record.snapshot, phase: 'game-results' };
       return;
     }
     if (payload.kind === 'confirm-game-result') {
-      record.gameState.confirmations[command.actorParticipantId] = {
-        gameNumber: payload.gameNumber,
-        resultDigest: payload.resultDigest,
-        verified: payload.verified,
-      };
-      const p1 = record.gameState.confirmations.p1;
-      const p2 = record.gameState.confirmations.p2;
-      if (
-        !p1 ||
-        !p2 ||
-        p1.gameNumber !== p2.gameNumber ||
-        p1.resultDigest !== p2.resultDigest ||
-        !p1.verified ||
-        !p2.verified
-      ) {
-        return;
-      }
-      const gameNumber = p1.gameNumber;
+      recordGameConfirmation(record.gameState, command.actorParticipantId, payload);
+      const confirmed = verifiedGameResult(record.gameState);
+      if (!confirmed) return;
+      const { gameNumber, resultDigest } = confirmed;
       const winner = Object.values(record.gameState.proposals).find(
-        (proposal) =>
-          proposal.gameNumber === gameNumber && proposal.resultDigest === p1.resultDigest,
+        (proposal) => proposal.gameNumber === gameNumber && proposal.resultDigest === resultDigest,
       )?.winner;
       const series = record.snapshot.series;
       if (!winner || !series) return;
@@ -449,7 +397,7 @@ export function createInMemoryFixedFiveTransport(options: {
         broadcast: null,
         members: record.snapshot.members.map((member) => ({ ...member, nextGameReady: null })),
       };
-      record.gameState = emptyDuelGameState();
+      record.gameState = emptyGameVotes();
     }
   }
   function applyShared82BroadcastCommand(record: RoomRecord, command: FixedFiveCommand): void {
@@ -475,34 +423,14 @@ export function createInMemoryFixedFiveTransport(options: {
       return;
     }
     if (payload.kind === 'propose-game-result') {
-      record.gameState.proposals[command.actorParticipantId] = {
-        gameNumber: payload.gameNumber,
-        resultDigest: payload.resultDigest,
-        tapeDigest: payload.tapeDigest,
-        inputDigest: payload.inputDigest,
-        winner: payload.winner,
-      };
+      recordGameProposal(record.gameState, command.actorParticipantId, payload);
       record.snapshot = { ...record.snapshot, phase: 'game-results' };
       return;
     }
     if (payload.kind !== 'confirm-game-result') return;
-    record.gameState.confirmations[command.actorParticipantId] = {
-      gameNumber: payload.gameNumber,
-      resultDigest: payload.resultDigest,
-      verified: payload.verified,
-    };
-    const p1 = record.gameState.confirmations.p1;
-    const p2 = record.gameState.confirmations.p2;
-    if (
-      !p1 ||
-      !p2 ||
-      p1.gameNumber !== p2.gameNumber ||
-      p1.resultDigest !== p2.resultDigest ||
-      !p1.verified ||
-      !p2.verified
-    ) {
-      return;
-    }
+    recordGameConfirmation(record.gameState, command.actorParticipantId, payload);
+    const confirmed = verifiedGameResult(record.gameState);
+    if (!confirmed) return;
     const seasonBroadcast = record.snapshot.seasonBroadcast;
     if (!seasonBroadcast) return;
     record.snapshot = {
@@ -511,10 +439,10 @@ export function createInMemoryFixedFiveTransport(options: {
       broadcast: null,
       seasonBroadcast: {
         ...seasonBroadcast,
-        lastCompletedGameNumber: p1.gameNumber,
+        lastCompletedGameNumber: confirmed.gameNumber,
       },
     };
-    record.gameState = emptyDuelGameState();
+    record.gameState = emptyGameVotes();
   }
   type CreateInput = Omit<FixedFiveRoomSettings, 'schemaVersion' | 'timerPolicyVersion'> &
     Partial<Pick<FixedFiveRoomSettings, 'schemaVersion' | 'timerPolicyVersion'>>;
@@ -590,7 +518,7 @@ export function createInMemoryFixedFiveTransport(options: {
       ...baseRoomRecord({ snapshot, code, codeExpiresAt, now }),
       commands: [],
       payloadHashes: new Map(),
-      gameState: emptyDuelGameState(),
+      gameState: emptyGameVotes(),
     };
     store.add(roomId, record);
     const membership: FixedFiveRoomMembership = { roomId, participantId: 'p1', code };
@@ -761,7 +689,7 @@ export function createInMemoryFixedFiveTransport(options: {
     FixedFiveRoomSnapshot,
     never,
     FixedFiveVerificationReceipt,
-    FallbackCommitment,
+    InMemoryFallbackCommitment<FixedFiveCommandPayload>,
     RoomRecord,
     FixedFiveCommand,
     FixedFiveCommandPayload,
@@ -791,26 +719,13 @@ export function createInMemoryFixedFiveTransport(options: {
     verificationOptions: {
       foreignReceiptMessage: 'verification: receipt does not belong to the room',
     },
-    buildFallback: ({ cursor, payload, deadline }) => {
-      const parsed = fixedFiveCommandPayloadSchema.safeParse(payload);
-      if (
-        !parsed.success ||
-        parsed.data.kind !== 'timeout-autopick' ||
-        parsed.data.pickOrdinal !== deadline.pickOrdinal
-      ) {
-        throw roomError(
-          'commit-fallback: payload must match the deadline autopick',
-          'illegal-move',
-          false,
-        );
-      }
-      return {
+    buildFallback: ({ cursor, payload, deadline }) =>
+      autopickFallback({
         cursor,
-        participantId: deadline.participantId,
-        pickOrdinal: deadline.pickOrdinal,
-        payload: parsed.data,
-      };
-    },
+        payload,
+        deadline,
+        payloadSchema: fixedFiveCommandPayloadSchema,
+      }),
     deadlineAt: (deadline) => deadline.deadlineAt,
     timeoutCommandId: (deadline, commitment) =>
       `timeout-${deadline.cursor}-${String(commitment.pickOrdinal)}`,

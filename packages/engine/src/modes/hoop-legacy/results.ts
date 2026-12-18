@@ -1,28 +1,19 @@
 import { hoopLegacyGameFactsSchema, type HoopLegacyGameFacts } from '@hoop-rush/data-contracts';
+import {
+  COUNTING_STAT_FIELDS,
+  countingStatsOf,
+  sumCountingStats,
+  type CountingStats,
+} from '../../league/player-stats.ts';
 import type { HoopLegacyPlayoffGameFact } from './postseason.ts';
-import { HOOP_LEGACY_PLAYER_TOTAL_FIELDS, emptyHoopLegacyPlayerTotals } from './roster-moves.ts';
+import { emptyHoopLegacyPlayerTotals } from './roster-moves.ts';
 
 type PlayerLine = HoopLegacyGameFacts['playerStats']['home'][number];
 
-export interface HoopLegacyPlayerTotals {
+export interface HoopLegacyPlayerTotals extends CountingStats {
   readonly gamesPlayed: number;
   readonly gamesStarted: number;
   readonly seconds: number;
-  readonly points: number;
-  readonly rebounds: number;
-  readonly offRebounds: number;
-  readonly defRebounds: number;
-  readonly assists: number;
-  readonly steals: number;
-  readonly blocks: number;
-  readonly turnovers: number;
-  readonly fouls: number;
-  readonly fgm: number;
-  readonly fga: number;
-  readonly tpm: number;
-  readonly tpa: number;
-  readonly ftm: number;
-  readonly fta: number;
 }
 
 export interface HoopLegacyPlayerSeasonSummary {
@@ -45,9 +36,12 @@ export function addHoopLegacyPlayerTotals(
   left: HoopLegacyPlayerTotals,
   right: HoopLegacyPlayerTotals,
 ): HoopLegacyPlayerTotals {
-  return Object.fromEntries(
-    HOOP_LEGACY_PLAYER_TOTAL_FIELDS.map((field) => [field, left[field] + right[field]]),
-  ) as unknown as HoopLegacyPlayerTotals;
+  return {
+    gamesPlayed: left.gamesPlayed + right.gamesPlayed,
+    gamesStarted: left.gamesStarted + right.gamesStarted,
+    seconds: left.seconds + right.seconds,
+    ...sumCountingStats(left, right),
+  };
 }
 
 /** Counting totals for one committed player line; a start needs seconds played. */
@@ -56,21 +50,7 @@ export function hoopLegacyPlayerLineTotals(line: PlayerLine): HoopLegacyPlayerTo
     gamesPlayed: line.seconds > 0 ? 1 : 0,
     gamesStarted: line.started && line.seconds > 0 ? 1 : 0,
     seconds: line.seconds,
-    points: line.points,
-    rebounds: line.rebounds,
-    offRebounds: line.offRebounds,
-    defRebounds: line.defRebounds,
-    assists: line.assists,
-    steals: line.steals,
-    blocks: line.blocks,
-    turnovers: line.turnovers,
-    fouls: line.fouls,
-    fgm: line.fgm,
-    fga: line.fga,
-    tpm: line.tpm,
-    tpa: line.tpa,
-    ftm: line.ftm,
-    fta: line.fta,
+    ...countingStatsOf(line),
   };
 }
 
@@ -102,24 +82,7 @@ function assertPlayerSideReconciles(
 ): void {
   const playerPoints = players.reduce((sum, player) => sum + player.points, 0);
   for (const player of players) {
-    const numericValues = [
-      player.seconds,
-      player.points,
-      player.rebounds,
-      player.offRebounds,
-      player.defRebounds,
-      player.assists,
-      player.steals,
-      player.blocks,
-      player.turnovers,
-      player.fouls,
-      player.fgm,
-      player.fga,
-      player.tpm,
-      player.tpa,
-      player.ftm,
-      player.fta,
-    ];
+    const numericValues = [player.seconds, ...COUNTING_STAT_FIELDS.map((field) => player[field])];
     if (
       numericValues.some((value) => !Number.isSafeInteger(value) || value < 0) ||
       (player.started && player.seconds === 0) ||

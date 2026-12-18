@@ -16,7 +16,6 @@ import {
   havocInstanceSeed,
   seasonDigestHex,
   seedSchema,
-  type CapRushPostseasonUserOutcome,
   type FullCourtPlayoffAdaptation,
   type FullCourtPlayoffCheckpoint,
   type FullCourtPlayoffScore,
@@ -26,11 +25,17 @@ import {
   type SimulationPlayer,
 } from '@hoop-rush/data-contracts';
 import {
+  advancePlayoffRound,
   finalsHomeCourtOf,
+  headToHeadWinsOf,
   nextPlayoffGamePlan,
   nextPlayoffMatchup,
+  nextUnfinishedPlayoffSeries,
   openingSeries,
+  playoffChampion,
   playoffSeriesFields,
+  playoffSeriesForTeam,
+  playoffUserOutcome,
   type PlayoffGamePlan,
 } from '../../league/playoffs.ts';
 import type { EngineContext } from '../../sim/kernel.ts';
@@ -227,11 +232,6 @@ function seriesOf(
   };
 }
 
-function requireRow(row: FullCourtStandingsRow | undefined): FullCourtStandingsRow {
-  if (row === undefined) throw new Error('Missing Full Court playoff seed');
-  return row;
-}
-
 function winnerOf(
   game: Pick<FullCourtPlayoffScore, 'outcome' | 'homeTeamId' | 'awayTeamId'>,
   doubleForfeit: string | null,
@@ -251,36 +251,28 @@ function nextRound(
   current: readonly FullCourtPlayoffSeries[],
   round: number,
 ): FullCourtPlayoffSeries[] {
-  const entries = [...lock.standings.west, ...lock.standings.east];
-  const winners = current.map((series) =>
-    requireRow(entries.find((row) => row.teamId === capRushSeriesWinner(series))),
-  );
-  const result: FullCourtPlayoffSeries[] = [];
-  for (let index = 0; index < winners.length; index += 2) {
-    const left = requireRow(winners[index]);
-    const right = requireRow(winners[index + 1]);
-    let high = left.seed <= right.seed ? left : right;
-    if (round === NBA_PLAYOFF_ROUNDS) {
-      const headToHead = lock.regularScores
-        .filter(
-          (game) =>
-            (game.homeTeamId === left.teamId && game.awayTeamId === right.teamId) ||
-            (game.homeTeamId === right.teamId && game.awayTeamId === left.teamId),
-        )
-        .map((game) => winnerOf(game, null));
-      high =
-        finalsHomeCourtOf(
-          left,
-          right,
-          headToHead.filter((winner) => winner === left.teamId).length,
-          headToHead.filter((winner) => winner === right.teamId).length,
-        ) === left.teamId
-          ? left
-          : right;
-    }
-    result.push(seriesOf(round, index / 2, high, high === left ? right : left));
-  }
-  return result;
+  return advancePlayoffRound({
+    round,
+    previous: current,
+    rows: [...lock.standings.west, ...lock.standings.east],
+    finalsRound: NBA_PLAYOFF_ROUNDS,
+    seriesOf,
+    finalsHomeCourtId: (left, right) => {
+      const [leftWins, rightWins] = headToHeadWinsOf(
+        lock.regularScores,
+        left.teamId,
+        right.teamId,
+        (game) => [game.homeTeamId, game.awayTeamId],
+        (game) => winnerOf(game, null),
+      );
+      return finalsHomeCourtOf(left, right, leftWins, rightWins) === left.teamId
+        ? left.teamId
+        : right.teamId;
+    },
+    incompleteSeriesMessage: () => 'Missing Full Court playoff seed',
+    unknownWinnerMessage: () => 'Missing Full Court playoff seed',
+    incompletePairMessage: 'Missing Full Court playoff seed',
+  });
 }
 
 function playoffState(lock: FullCourtPlayoffLock, previous: FullCourtPlayoffCheckpoint) {
@@ -303,17 +295,7 @@ function playoffState(lock: FullCourtPlayoffLock, previous: FullCourtPlayoffChec
   let lastDay = startDay;
   const playoffSeed = havocInstanceSeed(season.runSeed, 'full-court-playoffs-v1');
   function nextSeries() {
-    let selected: FullCourtPlayoffSeries | undefined;
-    for (const entry of current) {
-      if (capRushSeriesWinner(entry) !== null) continue;
-      if (
-        selected === undefined ||
-        entry.games.length < selected.games.length ||
-        (entry.games.length === selected.games.length && entry.seriesSlot < selected.seriesSlot)
-      ) {
-        selected = entry;
-      }
-    }
+    let selected = nextUnfinishedPlayoffSeries(current, round);
     if (selected === undefined && round < NBA_PLAYOFF_ROUNDS) {
       round += 1;
       current = nextRound(lock, current, round);
@@ -423,20 +405,14 @@ export function fullCourtPlayoffView(
 ) {
   const { series, upcoming, startDay, playoffSeed } = playoffState(lock, checkpoint);
   const user = lock.seasonLock.season.userTeamId;
-  const userSeries = series
-    .filter((entry) => entry.highTeamId === user || entry.lowTeamId === user)
-    .at(-1);
-  const finals = series.find((entry) => entry.round === NBA_PLAYOFF_ROUNDS);
-  const champion = finals === undefined ? null : capRushSeriesWinner(finals);
+  const userSeries = playoffSeriesForTeam(series, user);
+  const champion = playoffChampion(series, NBA_PLAYOFF_ROUNDS);
   const winner = userSeries === undefined ? null : capRushSeriesWinner(userSeries);
-  const userOutcome: CapRushPostseasonUserOutcome =
-    userSeries === undefined
-      ? { status: 'not-qualified', round: null }
-      : winner !== null && winner !== user
-        ? { status: 'eliminated', round: userSeries.round }
-        : champion === user
-          ? { status: 'champion', round: NBA_PLAYOFF_ROUNDS }
-          : { status: 'pending', round: null };
+  const userOutcome = playoffUserOutcome({
+    series,
+    finalsRound: NBA_PLAYOFF_ROUNDS,
+    userTeamId: user,
+  });
   const nextGame = upcoming?.fixture ?? null;
   const nextUserGame =
     userSeries === undefined || winner !== null
@@ -453,9 +429,7 @@ export function fullCourtUserNextPlayoffMatchup(input: {
   readonly series: readonly FullCourtPlayoffSeries[];
 }): FullCourtPlayoffOpponentPreview | null {
   const { userTeamId, runSeed, series } = input;
-  const userSeries = series
-    .filter((entry) => entry.highTeamId === userTeamId || entry.lowTeamId === userTeamId)
-    .at(-1);
+  const userSeries = playoffSeriesForTeam(series, userTeamId);
   if (userSeries === undefined || capRushSeriesWinner(userSeries) !== null) return null;
   const plan = playoffGamePlan(
     userSeries,

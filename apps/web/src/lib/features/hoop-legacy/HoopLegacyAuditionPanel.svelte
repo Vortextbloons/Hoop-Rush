@@ -5,6 +5,7 @@
   import Button from '#lib/components/ui/Button.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import HoopLegacyCompetitorFace from './HoopLegacyCompetitorFace.svelte';
+  import HoopLegacyFactsList from './HoopLegacyFactsList.svelte';
   import type { HoopLegacyAuditionView } from './hoop-legacy-view.js';
 
   let {
@@ -52,34 +53,25 @@
     </Badge>
   </div>
 
-  <dl class="hl-audition-facts">
-    <div>
-      <dt>Estimate at this pick</dt>
-      <dd>{view.outlook.minutesEstimateLabel}</dd>
-    </div>
-    {#if view.actualMinutesLabel !== null}
-      <div>
-        <dt>Actual · committed games</dt>
-        <dd>{view.actualMinutesLabel}</dd>
-      </div>
-    {/if}
-    <div>
-      <dt>Contract</dt>
-      <dd>{view.outlook.contractLabel}</dd>
-    </div>
-    <div>
-      <dt>Opening</dt>
-      <dd>{view.outlook.openingLabel} · {view.outlook.openingDetail}</dd>
-    </div>
-    <div>
-      <dt>Coach watches</dt>
-      <dd>{view.outlook.evaluation.map((criterion) => criterion.label).join(' · ')}</dd>
-    </div>
-    <div>
-      <dt>Review</dt>
-      <dd>{view.reviewWindowLabel}</dd>
-    </div>
-  </dl>
+  <HoopLegacyFactsList
+    variant="audition"
+    items={[
+      { label: 'Estimate at this pick', value: view.outlook.minutesEstimateLabel },
+      ...(view.actualMinutesLabel !== null
+        ? [{ label: 'Actual · committed games', value: view.actualMinutesLabel }]
+        : []),
+      { label: 'Contract', value: view.outlook.contractLabel },
+      {
+        label: 'Opening',
+        value: `${view.outlook.openingLabel} · ${view.outlook.openingDetail}`,
+      },
+      {
+        label: 'Coach watches',
+        value: view.outlook.evaluation.map((criterion) => criterion.label).join(' · '),
+      },
+      { label: 'Review', value: view.reviewWindowLabel },
+    ]}
+  />
 
   {#if view.competitors.length > 0}
     <div class="hl-audition-ahead">
@@ -183,31 +175,6 @@
     color: var(--hl-muted);
     font-size: 0.8rem;
     line-height: 1.5;
-  }
-
-  .hl-audition-facts {
-    display: grid;
-    gap: 0.45rem;
-    margin: 0.9rem 0 0;
-  }
-
-  .hl-audition-facts div {
-    display: grid;
-    gap: 0.1rem;
-  }
-
-  .hl-audition-facts dt {
-    color: var(--hl-muted);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
-  .hl-audition-facts dd {
-    margin: 0;
-    font-size: 0.8rem;
-    line-height: 1.45;
   }
 
   .hl-audition-ahead {

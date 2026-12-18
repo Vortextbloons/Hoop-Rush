@@ -1,15 +1,13 @@
 <script lang="ts">
-  import type { HoopRushManifest } from '@hoop-rush/data-contracts';
   import { capRushConferenceRoundName } from '@hoop-rush/data-contracts';
-  import { onMount } from 'svelte';
   import { franchiseIdentityOf } from '#lib/branding.js';
   import PlayoffBracket from '#lib/components/basketball/PlayoffBracket.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
-  import { getManifest } from '#lib/data.js';
   import type { FullCourtArt } from './full-court-art.ts';
+  import { useFullCourtManifest } from './full-court-manifest.svelte.ts';
   import type { FullCourtHistoryEntryView } from './full-court-history-presentation.ts';
   import type { FullCourtReportData } from './full-court-report-data.ts';
 
@@ -23,18 +21,7 @@
     art?: FullCourtArt | null;
   } = $props();
 
-  let manifest = $state.raw<HoopRushManifest | null>(null);
-  onMount(() => {
-    let mounted = true;
-    void getManifest()
-      .then((loaded) => {
-        if (mounted) manifest = loaded;
-      })
-      .catch(() => undefined);
-    return () => {
-      mounted = false;
-    };
-  });
+  const manifestState = useFullCourtManifest();
 
   const userTeamId = $derived(data.userTeamId);
   const teamsById = $derived(
@@ -63,8 +50,8 @@
   }
 
   function identityOf(teamId: string) {
-    if (manifest === null) return null;
-    const identity = franchiseIdentityOf(manifest, teamId);
+    if (manifestState.manifest === null) return null;
+    const identity = franchiseIdentityOf(manifestState.manifest, teamId);
     if (identity === null) return null;
     return {
       franchiseId: identity.franchiseId,
@@ -117,7 +104,7 @@
 {#if bracket.series.length > 0}
   <PlayoffBracket
     series={bracket.series}
-    {manifest}
+    manifest={manifestState.manifest}
     {userTeamId}
     {teamNameOf}
     teamSeedOf={seedOf}

@@ -10,6 +10,7 @@
   import PortraitFace from '#lib/components/PortraitFace.svelte';
   import PortraitPicker from '#lib/components/basketball/PortraitPicker.svelte';
   import HoopLegacyCourtLines from './HoopLegacyCourtLines.svelte';
+  import HoopLegacyOverallChip from './HoopLegacyOverallChip.svelte';
   import HoopLegacyPlaystyleControls from './HoopLegacyPlaystyleControls.svelte';
   import HoopLegacyRatingControl from './HoopLegacyRatingControl.svelte';
   import HoopLegacyScoutingPanel from './HoopLegacyScoutingPanel.svelte';
@@ -23,10 +24,16 @@
     hoopLegacyNextBuilderStage,
     hoopLegacyPreviousBuilderStage,
     hoopLegacyStageIndex,
+    type HoopLegacyAgentPriority,
+    type HoopLegacyAssessmentChoiceView,
     type HoopLegacyAssessmentReadView,
     type HoopLegacyBuilderViewProps,
+    type HoopLegacyCapBreakerSlotView,
+    type HoopLegacyInterviewRole,
     type HoopLegacyMeasurementInputView,
     type HoopLegacyRatingKey,
+    type HoopLegacyShowcaseChoice,
+    type HoopLegacyWorkoutFocus,
   } from './hoop-legacy-builder-view.js';
   import './hoop-legacy-theme.css';
 
@@ -203,6 +210,85 @@
   }
 </script>
 
+{#snippet stageHead(titleId: string, description: string)}
+  <div class="hl-stage-head">
+    <span class="hl-kicker hl-kicker--mono">Step {stageIndex + 1} of 4 · {stageView.summary}</span>
+    <h2 id={titleId}>{stageView.label}</h2>
+    <p>{description}</p>
+  </div>
+{/snippet}
+
+{#snippet assessmentOptions(
+  options: readonly HoopLegacyAssessmentChoiceView<string>[],
+  selectedId: string | null,
+  disabled: boolean,
+  onSelect: (id: string) => void,
+)}
+  {#each options as option (option.id)}
+    <button
+      type="button"
+      class="hl-assessment-option"
+      aria-pressed={option.id === selectedId}
+      {disabled}
+      onclick={() => onSelect(option.id)}
+    >
+      <span class="hl-assessment-option-label">{option.label}</span>
+      {#if option.note}
+        <span class="hl-assessment-option-note">{option.note}</span>
+      {/if}
+    </button>
+  {/each}
+{/snippet}
+
+{#snippet breakerSlots(
+  slots: readonly HoopLegacyCapBreakerSlotView[],
+  ariaPrefix: string,
+  disabled: boolean,
+  showCurrent: boolean,
+  onChange: (slotIndex: number, rating: HoopLegacyRatingKey | null) => void,
+)}
+  {#each slots as slot (slot.index)}
+    <label class="hl-breaker-slot">
+      <span class="hl-breaker-slot-label">Breaker {slot.index + 1}</span>
+      <select
+        class="hl-select"
+        {disabled}
+        aria-label={`${ariaPrefix} ${String(slot.index + 1)} attribute`}
+        value={slot.rating ?? ''}
+        onchange={(event) => {
+          const value = event.currentTarget.value;
+          onChange(slot.index, value === '' ? null : (value as HoopLegacyRatingKey));
+        }}
+      >
+        <option value="">Unassigned</option>
+        {#each ratingRows as row (row.key)}
+          <option value={row.key}>{row.label}</option>
+        {/each}
+      </select>
+      <span class="hl-breaker-slot-cap">
+        {#if slot.rating === null}
+          No cap change
+        {:else}
+          {ratingLabelOf(slot.rating)} cap {slot.capLabel}{#if showCurrent && slot.currentLabel}
+            · now {slot.currentLabel}
+          {/if}
+        {/if}
+      </span>
+    </label>
+  {/each}
+{/snippet}
+
+{#snippet pathFacts(items: readonly { label: string; value: string }[])}
+  <dl class="hl-path-facts">
+    {#each items as item (item.label)}
+      <div>
+        <dt>{item.label}</dt>
+        <dd>{item.value}</dd>
+      </div>
+    {/each}
+  </dl>
+{/snippet}
+
 <div class="hl-world hl-builder-world" aria-busy={busy ? 'true' : undefined}>
   <PageShell
     as="section"
@@ -309,13 +395,10 @@
             class="hl-stage-card"
             aria-labelledby="hl-stage-player-title"
           >
-            <div class="hl-stage-head">
-              <span class="hl-kicker">Step {stageIndex + 1} of 4 · {stageView.summary}</span>
-              <h2 id="hl-stage-player-title">{stageView.label}</h2>
-              <p>
-                This name follows you through the draft, your first season, and your career record.
-              </p>
-            </div>
+            {@render stageHead(
+              'hl-stage-player-title',
+              'This name follows you through the draft, your first season, and your career record.',
+            )}
 
             <div class="hl-form-grid">
               <label class="hl-field">
@@ -444,13 +527,10 @@
             class="hl-stage-card"
             aria-labelledby="hl-stage-body-title"
           >
-            <div class="hl-stage-head">
-              <span class="hl-kicker">Step {stageIndex + 1} of 4 · {stageView.summary}</span>
-              <h2 id="hl-stage-body-title">{stageView.label}</h2>
-              <p>
-                Choose the position you want scouts to evaluate and set the frame they will measure.
-              </p>
-            </div>
+            {@render stageHead(
+              'hl-stage-body-title',
+              'Choose the position you want scouts to evaluate and set the frame they will measure.',
+            )}
 
             <fieldset class="hl-fieldset">
               <legend class="hl-fieldset-title">Primary position</legend>
@@ -545,14 +625,10 @@
             class="hl-stage-card"
             aria-labelledby="hl-stage-game-title"
           >
-            <div class="hl-stage-head">
-              <span class="hl-kicker">Step {stageIndex + 1} of 4 · {stageView.summary}</span>
-              <h2 id="hl-stage-game-title">{stageView.label}</h2>
-              <p>
-                Spend the build budget on the 18 ratings that shape your role. Live scouting updates
-                beside the board.
-              </p>
-            </div>
+            {@render stageHead(
+              'hl-stage-game-title',
+              'Spend the build budget on the 18 ratings that shape your role. Live scouting updates beside the board.',
+            )}
 
             <div class="hl-budget" aria-label="Attribute budget">
               <div class="hl-budget-metric hl-budget-metric--primary">
@@ -605,25 +681,16 @@
               {@const pathSummary = scouting.path}
               <section class="hl-path" aria-labelledby="hl-path-title">
                 <header class="hl-path-head">
-                  <span class="hl-kicker">Your path</span>
+                  <span class="hl-kicker hl-kicker--mono">Your path</span>
                   <h3 id="hl-path-title">{pathSummary.label}</h3>
                   <Badge tone="accent">{pathSummary.evidenceLabel}</Badge>
                 </header>
                 <p class="hl-path-note">{pathSummary.readinessNote}</p>
-                <dl class="hl-path-facts">
-                  <div>
-                    <dt>Standout tool</dt>
-                    <dd>{pathSummary.standoutToolLabel}</dd>
-                  </div>
-                  <div>
-                    <dt>Most room to grow</dt>
-                    <dd>{pathSummary.growthFocusLabel}</dd>
-                  </div>
-                  <div>
-                    <dt>Age</dt>
-                    <dd>{identity.age}</dd>
-                  </div>
-                </dl>
+                {@render pathFacts([
+                  { label: 'Standout tool', value: pathSummary.standoutToolLabel },
+                  { label: 'Most room to grow', value: pathSummary.growthFocusLabel },
+                  { label: 'Age', value: String(identity.age) },
+                ])}
                 <p class="hl-path-runway">{pathSummary.runwayNote}</p>
 
                 {#if pathSummary.breakers.standoutOptions.length > 1}
@@ -665,36 +732,13 @@
                     have. Two or three breakers can stack on the same skill.
                   </p>
                   <div class="hl-breaker-slots">
-                    {#each pathSummary.breakers.slots as slot (slot.index)}
-                      <label class="hl-breaker-slot">
-                        <span class="hl-breaker-slot-label">Breaker {slot.index + 1}</span>
-                        <select
-                          class="hl-select"
-                          disabled={busy || onCapBreakerChange === undefined}
-                          aria-label={`Cap breaker ${String(slot.index + 1)} attribute`}
-                          value={slot.rating ?? ''}
-                          onchange={(event) => {
-                            const value = event.currentTarget.value;
-                            onCapBreakerChange?.(
-                              slot.index,
-                              value === '' ? null : (value as HoopLegacyRatingKey),
-                            );
-                          }}
-                        >
-                          <option value="">Unassigned</option>
-                          {#each ratingRows as row (row.key)}
-                            <option value={row.key}>{row.label}</option>
-                          {/each}
-                        </select>
-                        <span class="hl-breaker-slot-cap">
-                          {#if slot.rating === null}
-                            No cap change
-                          {:else}
-                            {ratingLabelOf(slot.rating)} cap {slot.capLabel}
-                          {/if}
-                        </span>
-                      </label>
-                    {/each}
+                    {@render breakerSlots(
+                      pathSummary.breakers.slots,
+                      'Cap breaker',
+                      busy || onCapBreakerChange === undefined,
+                      false,
+                      (slotIndex, rating) => onCapBreakerChange?.(slotIndex, rating),
+                    )}
                   </div>
                 </fieldset>
               </section>
@@ -703,26 +747,20 @@
             {#if story}
               <section class="hl-path hl-story-caps" aria-labelledby="hl-story-caps-title">
                 <header class="hl-path-head">
-                  <span class="hl-kicker">Your origin story</span>
+                  <span class="hl-kicker hl-kicker--mono">Your origin story</span>
                   <h3 id="hl-story-caps-title">Starting cap breakers</h3>
                   <Badge tone="accent">Standard story</Badge>
                 </header>
-                <dl class="hl-path-facts">
-                  {#if story.standoutToolLabel}
-                    <div>
-                      <dt>Story standout</dt>
-                      <dd>{story.standoutToolLabel}</dd>
-                    </div>
-                  {/if}
-                  <div>
-                    <dt>Development caps</dt>
-                    <dd>{story.capRange.min}–{story.capRange.max}</dd>
-                  </div>
-                  <div>
-                    <dt>Current OVR</dt>
-                    <dd>{identity.overall ?? '—'}</dd>
-                  </div>
-                </dl>
+                {@render pathFacts([
+                  ...(story.standoutToolLabel
+                    ? [{ label: 'Story standout', value: story.standoutToolLabel }]
+                    : []),
+                  {
+                    label: 'Development caps',
+                    value: `${story.capRange.min}–${story.capRange.max}`,
+                  },
+                  { label: 'Current OVR', value: String(identity.overall ?? '—') },
+                ])}
                 <p class="hl-path-note">{story.note}</p>
 
                 <fieldset class="hl-breakers">
@@ -730,39 +768,13 @@
                     {`Cap breakers · ${String(story.breakers.remaining)} of ${String(story.breakers.total)} unspent`}
                   </legend>
                   <div class="hl-breaker-slots">
-                    {#each story.breakers.slots as slot (slot.index)}
-                      <label class="hl-breaker-slot">
-                        <span class="hl-breaker-slot-label">Breaker {slot.index + 1}</span>
-                        <select
-                          class="hl-select"
-                          disabled={busy || onStoryCapBreakerChange === undefined}
-                          aria-label={`Story cap breaker ${String(slot.index + 1)} attribute`}
-                          value={slot.rating ?? ''}
-                          onchange={(event) => {
-                            const value = event.currentTarget.value;
-                            onStoryCapBreakerChange?.(
-                              slot.index,
-                              value === '' ? null : (value as HoopLegacyRatingKey),
-                            );
-                          }}
-                        >
-                          <option value="">Unassigned</option>
-                          {#each ratingRows as row (row.key)}
-                            <option value={row.key}>{row.label}</option>
-                          {/each}
-                        </select>
-                        <span class="hl-breaker-slot-cap">
-                          {#if slot.rating === null}
-                            No cap change
-                          {:else}
-                            {ratingLabelOf(slot.rating)} cap {slot.capLabel}
-                            {#if slot.currentLabel}
-                              · now {slot.currentLabel}
-                            {/if}
-                          {/if}
-                        </span>
-                      </label>
-                    {/each}
+                    {@render breakerSlots(
+                      story.breakers.slots,
+                      'Story cap breaker',
+                      busy || onStoryCapBreakerChange === undefined,
+                      true,
+                      (slotIndex, rating) => onStoryCapBreakerChange?.(slotIndex, rating),
+                    )}
                   </div>
                 </fieldset>
               </section>
@@ -814,7 +826,7 @@
             {#if playstyle !== null}
               <section class="hl-playstyle" aria-labelledby="hl-playstyle-title">
                 <div class="hl-playstyle-head">
-                  <span class="hl-kicker">Play style</span>
+                  <span class="hl-kicker hl-kicker--mono">Play style</span>
                   <h3 id="hl-playstyle-title">How you play the game</h3>
                   <Badge tone="accent">Free · no budget</Badge>
                 </div>
@@ -845,20 +857,12 @@
             class="hl-stage-card"
             aria-labelledby="hl-stage-future-title"
           >
-            <div class="hl-stage-head">
-              <span class="hl-kicker">Step {stageIndex + 1} of 4 · {stageView.summary}</span>
-              <h2 id="hl-stage-future-title">{stageView.label}</h2>
-              <p>
-                {#if assessment}
-                  Set your agent priority, pick or skip the path showcase, then grade a workout and
-                  make your case for a role. Your choices change which teams take a close look; your
-                  ratings stay the same.
-                {:else}
-                  Your build is on the board. Draft range and potential are estimates; team needs
-                  and the order decide the rest.
-                {/if}
-              </p>
-            </div>
+            {@render stageHead(
+              'hl-stage-future-title',
+              assessment
+                ? 'Set your agent priority, pick or skip the path showcase, then grade a workout and make your case for a role. Your choices change which teams take a close look; your ratings stay the same.'
+                : 'Your build is on the board. Draft range and potential are estimates; team needs and the order decide the rest.',
+            )}
 
             {#if assessment}
               <section
@@ -868,7 +872,7 @@
               >
                 <header class="hl-assessment-head">
                   <div>
-                    <span class="hl-kicker">Pre-draft assessment</span>
+                    <span class="hl-kicker hl-kicker--mono">Pre-draft assessment</span>
                     <h3 id="hl-stage-assessment-title">Combine, workout, and interview</h3>
                   </div>
                   <Badge tone={assessmentStatusTone}>{assessmentStatusLabel}</Badge>
@@ -896,20 +900,12 @@
                     <fieldset class="hl-fieldset hl-assessment-fieldset">
                       <legend class="hl-fieldset-title">Agent priority</legend>
                       <div class="hl-assessment-options">
-                        {#each assessment.agentPriority.options as option (option.id)}
-                          <button
-                            type="button"
-                            class="hl-assessment-option"
-                            aria-pressed={option.id === assessment.agentPriority.selected}
-                            disabled={assessmentLocked || onAgentPriorityChange === undefined}
-                            onclick={() => onAgentPriorityChange?.(option.id)}
-                          >
-                            <span class="hl-assessment-option-label">{option.label}</span>
-                            {#if option.note}
-                              <span class="hl-assessment-option-note">{option.note}</span>
-                            {/if}
-                          </button>
-                        {/each}
+                        {@render assessmentOptions(
+                          assessment.agentPriority.options,
+                          assessment.agentPriority.selected,
+                          assessmentLocked || onAgentPriorityChange === undefined,
+                          (id) => onAgentPriorityChange?.(id as HoopLegacyAgentPriority),
+                        )}
                       </div>
                       {#if assessment.agentPriority.note}
                         <p class="hl-assessment-option-note">{assessment.agentPriority.note}</p>
@@ -924,20 +920,12 @@
                         {assessment.showcase.scenarioNote}
                       </p>
                       <div class="hl-assessment-options">
-                        {#each assessment.showcase.options as option (option.id)}
-                          <button
-                            type="button"
-                            class="hl-assessment-option"
-                            aria-pressed={option.id === assessment.showcase.selectedId}
-                            disabled={assessmentLocked || onShowcaseChange === undefined}
-                            onclick={() => onShowcaseChange?.(option.id)}
-                          >
-                            <span class="hl-assessment-option-label">{option.label}</span>
-                            {#if option.note}
-                              <span class="hl-assessment-option-note">{option.note}</span>
-                            {/if}
-                          </button>
-                        {/each}
+                        {@render assessmentOptions(
+                          assessment.showcase.options,
+                          assessment.showcase.selectedId,
+                          assessmentLocked || onShowcaseChange === undefined,
+                          (id) => onShowcaseChange?.(id as HoopLegacyShowcaseChoice),
+                        )}
                       </div>
                       <button
                         type="button"
@@ -957,20 +945,12 @@
                   <fieldset class="hl-fieldset hl-assessment-fieldset">
                     <legend class="hl-fieldset-title">Workout focus</legend>
                     <div class="hl-assessment-options">
-                      {#each assessment.workoutFocus.options as option (option.id)}
-                        <button
-                          type="button"
-                          class="hl-assessment-option"
-                          aria-pressed={option.id === assessment.workoutFocus.selected}
-                          disabled={assessmentLocked}
-                          onclick={() => onWorkoutFocusChange?.(option.id)}
-                        >
-                          <span class="hl-assessment-option-label">{option.label}</span>
-                          {#if option.note}
-                            <span class="hl-assessment-option-note">{option.note}</span>
-                          {/if}
-                        </button>
-                      {/each}
+                      {@render assessmentOptions(
+                        assessment.workoutFocus.options,
+                        assessment.workoutFocus.selected,
+                        assessmentLocked,
+                        (id) => onWorkoutFocusChange?.(id as HoopLegacyWorkoutFocus),
+                      )}
                     </div>
                   </fieldset>
 
@@ -980,20 +960,12 @@
                       <p class="hl-assessment-option-note">{assessment.interviewRole.prompt}</p>
                     {/if}
                     <div class="hl-assessment-options">
-                      {#each assessment.interviewRole.options as option (option.id)}
-                        <button
-                          type="button"
-                          class="hl-assessment-option"
-                          aria-pressed={option.id === assessment.interviewRole.selected}
-                          disabled={assessmentLocked}
-                          onclick={() => onInterviewRoleChange?.(option.id)}
-                        >
-                          <span class="hl-assessment-option-label">{option.label}</span>
-                          {#if option.note}
-                            <span class="hl-assessment-option-note">{option.note}</span>
-                          {/if}
-                        </button>
-                      {/each}
+                      {@render assessmentOptions(
+                        assessment.interviewRole.options,
+                        assessment.interviewRole.selected,
+                        assessmentLocked,
+                        (id) => onInterviewRoleChange?.(id as HoopLegacyInterviewRole),
+                      )}
                     </div>
                   </fieldset>
                 </div>
@@ -1004,7 +976,7 @@
                       {@const read = entry.read}
                       <article class="hl-assessment-read" aria-label={read.label}>
                         <div class="hl-assessment-read-head">
-                          <span class="hl-kicker">{read.label}</span>
+                          <span class="hl-kicker hl-kicker--mono">{read.label}</span>
                           <span class="hl-assessment-estimate">Estimate</span>
                         </div>
                         <strong class="hl-assessment-read-value">{read.valueLabel}</strong>
@@ -1029,7 +1001,7 @@
                 {#if assessment.scouting}
                   <div class="hl-assessment-update">
                     <div class="hl-assessment-update-copy">
-                      <span class="hl-kicker">Scouting update · Estimate</span>
+                      <span class="hl-kicker hl-kicker--mono">Scouting update · Estimate</span>
                       <p>
                         {assessment.scouting.label ??
                           'How the assessment moved the league-wide read.'}
@@ -1133,15 +1105,15 @@
 
             <div class="hl-future-summary">
               <div>
-                <span class="hl-kicker">Build identity</span>
+                <span class="hl-kicker hl-kicker--mono">Build identity</span>
                 <strong>{identity.archetypeLabel ?? 'Unclassified'}</strong>
               </div>
               <div>
-                <span class="hl-kicker">Position</span>
+                <span class="hl-kicker hl-kicker--mono">Position</span>
                 <strong>{identity.positionLabel ?? 'Not set'}</strong>
               </div>
               <div>
-                <span class="hl-kicker">Overall</span>
+                <span class="hl-kicker hl-kicker--mono">Overall</span>
                 <strong>{identity.overall ?? '—'}</strong>
               </div>
             </div>
@@ -1204,17 +1176,14 @@
               <span class="hl-athlete-role">Prospect</span>
             </div>
           {/if}
-          <span class="hl-athlete-overall">
-            <strong>{identity.overall ?? '—'}</strong>
-            <span>OVR</span>
-          </span>
+          <HoopLegacyOverallChip overall={identity.overall ?? '—'} variant="athlete" />
           {#if portrait.jerseyNumber}
             <span class="hl-athlete-jersey">#{portrait.jerseyNumber}</span>
           {/if}
         </div>
 
         <div class="hl-athlete-copy">
-          <span class="hl-kicker">{identity.positionLabel ?? 'Position open'}</span>
+          <span class="hl-kicker hl-kicker--mono">{identity.positionLabel ?? 'Position open'}</span>
           <h2>{displayName}</h2>
           <div class="hl-athlete-meta">
             <span>{identity.age > 0 ? `Age ${String(identity.age)}` : 'Age not set'}</span>
@@ -1247,7 +1216,7 @@
 
     <div class="hl-actionbar">
       <div class="hl-action-copy">
-        <span class="hl-kicker">{stageView.label}</span>
+        <span class="hl-kicker hl-kicker--mono">{stageView.label}</span>
         <strong class="hl-action-name">{displayName}</strong>
         <span
           class="hl-builder-action-note"
@@ -1276,10 +1245,11 @@
             </span>
           {/if}
           {#if identity.overall != null}
-            <span class="hl-action-ovr" aria-label={`Overall ${String(identity.overall)}`}>
-              <strong>{identity.overall}</strong>
-              <span>OVR</span>
-            </span>
+            <HoopLegacyOverallChip
+              overall={identity.overall}
+              variant="action"
+              ariaLabel={`Overall ${String(identity.overall)}`}
+            />
           {/if}
         </div>
       {/if}
@@ -1318,15 +1288,6 @@
 <style>
   .hl-builder-world {
     padding-bottom: calc(8.5rem + env(safe-area-inset-bottom));
-  }
-
-  .hl-kicker {
-    color: var(--hl-focus);
-    font-family: var(--font-mono);
-    font-size: 0.6rem;
-    letter-spacing: 0.11em;
-    line-height: 1.4;
-    text-transform: uppercase;
   }
 
   .hl-entry {
@@ -1633,34 +1594,6 @@
     text-transform: uppercase;
   }
 
-  .hl-athlete-overall {
-    position: absolute;
-    right: 0.65rem;
-    bottom: 0.65rem;
-    z-index: 2;
-    display: grid;
-    justify-items: center;
-    padding: 0.35rem 0.55rem;
-    border: 1px solid color-mix(in srgb, var(--hl-gold) 60%, var(--hl-line));
-    border-radius: 0.55rem;
-    background: color-mix(in srgb, var(--hl-navy) 82%, transparent);
-  }
-
-  .hl-athlete-overall strong {
-    color: var(--hl-gold);
-    font-family: var(--font-display);
-    font-size: 1.5rem;
-    font-weight: 900;
-    line-height: 0.9;
-  }
-
-  .hl-athlete-overall span {
-    color: var(--hl-muted);
-    font-family: var(--font-mono);
-    font-size: 0.5rem;
-    letter-spacing: 0.1em;
-  }
-
   .hl-athlete-jersey {
     position: absolute;
     top: 0.55rem;
@@ -1863,41 +1796,52 @@
     margin-top: 0.65rem;
   }
 
-  .hl-path-option {
+  .hl-path-option,
+  .hl-position,
+  .hl-assessment-option {
     display: grid;
-    min-height: 4.6rem;
-    align-content: start;
-    gap: 0.2rem;
-    padding: 0.6rem 0.7rem;
     border: 1px solid var(--hl-line-strong);
-    border-radius: 0.6rem;
-    background: color-mix(in srgb, var(--hl-navy) 40%, transparent);
     color: var(--hl-paper);
     cursor: pointer;
     outline: none;
-    text-align: left;
     transition:
       border-color 150ms ease,
       background-color 150ms ease;
   }
 
-  .hl-path-option:hover:not(:disabled) {
+  .hl-path-option {
+    min-height: 4.6rem;
+    align-content: start;
+    gap: 0.2rem;
+    padding: 0.6rem 0.7rem;
+    border-radius: 0.6rem;
+    background: color-mix(in srgb, var(--hl-navy) 40%, transparent);
+    text-align: left;
+  }
+
+  .hl-path-option:hover:not(:disabled),
+  .hl-position:hover:not(:disabled),
+  .hl-assessment-option:hover:not(:disabled) {
     border-color: var(--hl-focus);
   }
 
-  .hl-path-option:focus-visible {
-    outline: 3px solid var(--hl-focus);
-    outline-offset: 2px;
-  }
-
-  .hl-path-option[aria-pressed='true'] {
+  .hl-path-option[aria-pressed='true'],
+  .hl-position[aria-pressed='true'],
+  .hl-assessment-option[aria-pressed='true'] {
     border-color: var(--hl-gold);
     background: color-mix(in srgb, var(--hl-gold) 12%, transparent);
   }
 
-  .hl-path-option:disabled {
+  .hl-path-option:disabled,
+  .hl-position:disabled {
     cursor: not-allowed;
     opacity: 0.45;
+  }
+
+  .hl-assessment-option:disabled,
+  .hl-assessment-skip:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
   }
 
   .hl-path-option-head {
@@ -2211,40 +2155,13 @@
   }
 
   .hl-position {
-    display: grid;
     min-height: 4.2rem;
     align-content: center;
     gap: 0.2rem;
     padding: 0.5rem;
-    border: 1px solid var(--hl-line-strong);
     border-radius: 0.6rem;
     background: color-mix(in srgb, var(--hl-navy) 40%, transparent);
-    color: var(--hl-paper);
-    cursor: pointer;
-    outline: none;
     text-align: center;
-    transition:
-      border-color 150ms ease,
-      background-color 150ms ease;
-  }
-
-  .hl-position:hover:not(:disabled) {
-    border-color: var(--hl-focus);
-  }
-
-  .hl-position:focus-visible {
-    outline: 3px solid var(--hl-focus);
-    outline-offset: 2px;
-  }
-
-  .hl-position[aria-pressed='true'] {
-    border-color: var(--hl-gold);
-    background: color-mix(in srgb, var(--hl-gold) 12%, transparent);
-  }
-
-  .hl-position:disabled {
-    cursor: not-allowed;
-    opacity: 0.45;
   }
 
   .hl-position-label {
@@ -2529,40 +2446,13 @@
   }
 
   .hl-assessment-option {
-    display: grid;
     min-height: 3.1rem;
     align-content: center;
     gap: 0.15rem;
     padding: 0.5rem 0.55rem;
-    border: 1px solid var(--hl-line-strong);
     border-radius: 0.55rem;
     background: color-mix(in srgb, var(--hl-navy) 45%, transparent);
-    color: var(--hl-paper);
-    cursor: pointer;
-    outline: none;
     text-align: left;
-    transition:
-      border-color 150ms ease,
-      background-color 150ms ease;
-  }
-
-  .hl-assessment-option:hover:not(:disabled) {
-    border-color: var(--hl-focus);
-  }
-
-  .hl-assessment-option:focus-visible {
-    outline: 3px solid var(--hl-focus);
-    outline-offset: 2px;
-  }
-
-  .hl-assessment-option[aria-pressed='true'] {
-    border-color: var(--hl-gold);
-    background: color-mix(in srgb, var(--hl-gold) 12%, transparent);
-  }
-
-  .hl-assessment-option:disabled {
-    cursor: not-allowed;
-    opacity: 0.5;
   }
 
   .hl-assessment-option-label {
@@ -2613,16 +2503,6 @@
   .hl-assessment-skip[aria-pressed='true'] {
     border-color: var(--hl-gold);
     background: color-mix(in srgb, var(--hl-gold) 8%, transparent);
-  }
-
-  .hl-assessment-skip:focus-visible {
-    outline: 3px solid var(--hl-focus);
-    outline-offset: 2px;
-  }
-
-  .hl-assessment-skip:disabled {
-    cursor: not-allowed;
-    opacity: 0.5;
   }
 
   .hl-assessment-estimate {
@@ -2763,13 +2643,6 @@
     gap: 0.25rem 0.6rem;
     padding-top: 0.55rem;
     border-top: 1px solid var(--hl-line);
-  }
-
-  .hl-scout-range-label {
-    color: var(--hl-muted);
-    font-size: 0.62rem;
-    font-weight: 600;
-    line-height: 1.3;
   }
 
   .hl-assessment-projection strong {
@@ -3234,31 +3107,6 @@
     height: 100%;
     border-radius: inherit;
     background: linear-gradient(90deg, var(--hl-blue), var(--hl-focus));
-  }
-
-  .hl-action-ovr {
-    display: grid;
-    flex: none;
-    justify-items: center;
-    padding: 0.25rem 0.45rem;
-    border: 1px solid color-mix(in srgb, var(--hl-gold) 60%, var(--hl-line));
-    border-radius: 0.5rem;
-    background: color-mix(in srgb, var(--hl-navy) 82%, transparent);
-  }
-
-  .hl-action-ovr strong {
-    color: var(--hl-gold);
-    font-family: var(--font-display);
-    font-size: 1.05rem;
-    font-weight: 900;
-    line-height: 0.9;
-  }
-
-  .hl-action-ovr span {
-    color: var(--hl-muted);
-    font-family: var(--font-mono);
-    font-size: 0.45rem;
-    letter-spacing: 0.1em;
   }
 
   @media (max-width: 1200px) {

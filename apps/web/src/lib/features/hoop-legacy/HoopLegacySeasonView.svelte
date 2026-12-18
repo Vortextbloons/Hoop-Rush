@@ -4,9 +4,11 @@
   import { initialsOf } from '#lib/branding.js';
   import PlayerFace from '#lib/components/PlayerFace.svelte';
   import PortraitFace from '#lib/components/PortraitFace.svelte';
-  import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
+  import HoopLegacyDataTable from './HoopLegacyDataTable.svelte';
+  import HoopLegacyPanelHead from './HoopLegacyPanelHead.svelte';
+  import HoopLegacyTeamMark from './HoopLegacyTeamMark.svelte';
   import type { GamecastPlayer } from '#lib/gamecast/gamecast-types.js';
   import type {
     HoopLegacyFixtureView,
@@ -130,19 +132,8 @@
   {/if}
 {/snippet}
 
-{#snippet teamMark(team: HoopLegacyTeamView, className: string)}
-  {#if manifest && team.teamExternalId && !team.neutral}
-    <TeamLogo
-      {manifest}
-      franchiseId={team.id}
-      teamExternalId={team.teamExternalId}
-      logoCandidates={[...(team.logoCandidates ?? [])]}
-      {className}
-      eager
-    />
-  {:else}
-    <span class="hl-team-fallback" aria-hidden="true">{team.abbreviation}</span>
-  {/if}
+{#snippet teamMark(team: HoopLegacyTeamView, className: string, compact = false)}
+  <HoopLegacyTeamMark {team} {manifest} {className} variant="season" {compact} />
 {/snippet}
 
 {#snippet matchup(fixture: HoopLegacyFixtureView)}
@@ -163,34 +154,27 @@
       <p class="hl-empty-line">No standings are available yet.</p>
     {:else}
       <div class="hl-scroll">
-        <table>
-          <caption class="sr-only">{title} standings</caption>
-          <thead>
-            <tr>
-              <th scope="col">Team</th>
-              <th scope="col">W</th>
-              <th scope="col">L</th>
-              <th scope="col">Diff</th>
+        <HoopLegacyDataTable
+          variant="season"
+          caption={`${title} standings`}
+          headers={['Team', 'W', 'L', 'Diff']}
+        >
+          {#each rows as row (row.team.id + row.seedLabel)}
+            <tr data-user={row.isUserTeam ? 'true' : undefined} data-qualified={row.qualified}>
+              <th scope="row">
+                <span class="hl-standing-team">
+                  {@render teamMark(row.team, 'hl-standing-logo', true)}
+                  <span>{row.seedLabel} · {row.team.label}</span>
+                  {#if row.isUserTeam}<small>Your team</small>{/if}
+                  {#if row.qualified}<small class="hl-standing-tag">Playoffs</small>{/if}
+                </span>
+              </th>
+              <td>{row.wins}</td>
+              <td>{row.losses}</td>
+              <td>{row.pointDifferentialLabel}</td>
             </tr>
-          </thead>
-          <tbody>
-            {#each rows as row (row.team.id + row.seedLabel)}
-              <tr data-user={row.isUserTeam ? 'true' : undefined} data-qualified={row.qualified}>
-                <th scope="row">
-                  <span class="hl-standing-team">
-                    {@render teamMark(row.team, 'hl-standing-logo')}
-                    <span>{row.seedLabel} · {row.team.label}</span>
-                    {#if row.isUserTeam}<small>Your team</small>{/if}
-                    {#if row.qualified}<small class="hl-standing-tag">Playoffs</small>{/if}
-                  </span>
-                </th>
-                <td>{row.wins}</td>
-                <td>{row.losses}</td>
-                <td>{row.pointDifferentialLabel}</td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
+          {/each}
+        </HoopLegacyDataTable>
       </div>
     {/if}
   </section>
@@ -209,48 +193,35 @@
       <span class="hl-box-points">{points}</span>
     </div>
     <div class="hl-scroll">
-      <table>
-        <caption class="sr-only">{team.label} saved box</caption>
-        <thead>
-          <tr>
-            <th scope="col">Player</th>
-            <th scope="col">MIN</th>
-            <th scope="col">PTS</th>
-            <th scope="col">REB</th>
-            <th scope="col">AST</th>
-            <th scope="col">STL</th>
-            <th scope="col">BLK</th>
-            <th scope="col">FG</th>
-            <th scope="col">3P</th>
-            <th scope="col">FT</th>
+      <HoopLegacyDataTable
+        variant="season"
+        caption={`${team.label} saved box`}
+        headers={['Player', 'MIN', 'PTS', 'REB', 'AST', 'STL', 'BLK', 'FG', '3P', 'FT']}
+      >
+        {#each players as player (player.playerId)}
+          <tr data-user={player.isControlled ? 'true' : undefined}>
+            <th scope="row">
+              <span>{player.displayName}</span>
+              {#if player.isControlled}<small>You</small>{:else if player.starter}<small
+                  >Started</small
+                >{/if}
+            </th>
+            <td>{player.minutesLabel}</td>
+            <td>{player.points}</td>
+            <td>{player.rebounds}</td>
+            <td>{player.assists}</td>
+            <td>{player.steals}</td>
+            <td>{player.blocks}</td>
+            <td>{player.fieldGoalsLabel}</td>
+            <td>{player.threesLabel}</td>
+            <td>{player.freeThrowsLabel}</td>
           </tr>
-        </thead>
-        <tbody>
-          {#each players as player (player.playerId)}
-            <tr data-user={player.isControlled ? 'true' : undefined}>
-              <th scope="row">
-                <span>{player.displayName}</span>
-                {#if player.isControlled}<small>You</small>{:else if player.starter}<small
-                    >Started</small
-                  >{/if}
-              </th>
-              <td>{player.minutesLabel}</td>
-              <td>{player.points}</td>
-              <td>{player.rebounds}</td>
-              <td>{player.assists}</td>
-              <td>{player.steals}</td>
-              <td>{player.blocks}</td>
-              <td>{player.fieldGoalsLabel}</td>
-              <td>{player.threesLabel}</td>
-              <td>{player.freeThrowsLabel}</td>
-            </tr>
-          {:else}
-            <tr>
-              <td colspan="10" class="hl-empty-line">No player box was saved for this game.</td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
+        {:else}
+          <tr>
+            <td colspan="10" class="hl-empty-line">No player box was saved for this game.</td>
+          </tr>
+        {/each}
+      </HoopLegacyDataTable>
     </div>
   </section>
 {/snippet}
@@ -271,15 +242,18 @@
     <div class="hl-season-main">
       {#if view.box !== null}
         <Panel as="section" padding="md" class="hl-box-panel" aria-label="Saved box">
-          <div class="hl-panel-head">
-            <div>
-              <p class="hl-kicker">Saved box · {view.box.label}</p>
-              <h3 tabindex="-1" bind:this={boxHeading}>{view.box.finalLabel}</h3>
-            </div>
-            <button type="button" class="hl-box-close" onclick={() => void closeBox()}>
-              <X size={14} aria-hidden="true" /> Close box
-            </button>
-          </div>
+          <HoopLegacyPanelHead
+            kicker={`Saved box · ${view.box.label}`}
+            title={view.box.finalLabel}
+            focusable
+            bind:heading={boxHeading}
+          >
+            {#snippet trailing()}
+              <button type="button" class="hl-box-close" onclick={() => void closeBox()}>
+                <X size={14} aria-hidden="true" /> Close box
+              </button>
+            {/snippet}
+          </HoopLegacyPanelHead>
 
           <div class="hl-scorebug" aria-label="Final score">
             <span class="hl-scorebug-side">
@@ -332,15 +306,14 @@
 
       <div id="hl-season-log" class="hl-anchor">
         <Panel as="section" padding="md" aria-label="Season game log">
-          <div class="hl-panel-head">
-            <div>
-              <p class="hl-kicker">Calendar · {view.seasonLabel}</p>
-              <h3 tabindex="-1" bind:this={logHeading}>Game log</h3>
-            </div>
-            <Badge tone={view.final ? 'neutral' : 'primary'}>
-              {view.final ? 'Final' : `${view.calendar.length} games`}
-            </Badge>
-          </div>
+          <HoopLegacyPanelHead
+            kicker={`Calendar · ${view.seasonLabel}`}
+            title="Game log"
+            focusable
+            bind:heading={logHeading}
+            badgeTone={view.final ? 'neutral' : 'primary'}
+            badgeLabel={view.final ? 'Final' : `${view.calendar.length} games`}
+          />
           <p class="hl-panel-note">{view.calendarNote}</p>
           {#if view.loading}<p class="hl-panel-note" role="status">Reading committed boxes…</p>{/if}
           {#if view.error !== null}
@@ -414,13 +387,12 @@
     <aside class="hl-season-rail">
       <div id="hl-season-standings" class="hl-anchor">
         <Panel as="section" padding="md" aria-label="League standings">
-          <div class="hl-panel-head">
-            <div>
-              <p class="hl-kicker">League table</p>
-              <h3>Standings</h3>
-            </div>
-            <Badge tone={view.final ? 'neutral' : 'accent'}>{view.standingsLabel}</Badge>
-          </div>
+          <HoopLegacyPanelHead
+            kicker="League table"
+            title="Standings"
+            badgeTone={view.final ? 'neutral' : 'accent'}
+            badgeLabel={view.standingsLabel}
+          />
           <p class="hl-panel-note">{view.standingsNote}</p>
           {@render standingsTable('Eastern Conference', view.standings.east)}
           {@render standingsTable('Western Conference', view.standings.west)}
@@ -429,60 +401,46 @@
 
       {#if view.statLine !== null}
         <Panel as="section" padding="md" aria-label="Current-season stat line">
-          <div class="hl-panel-head">
-            <div>
-              <p class="hl-kicker">This season</p>
-              <h3>Your stat line</h3>
-            </div>
-            <Badge tone="accent"
-              >{view.statLine.hasPlayoffs ? 'Regular + playoffs' : 'Regular season'}</Badge
-            >
-          </div>
+          <HoopLegacyPanelHead
+            kicker="This season"
+            title="Your stat line"
+            badgeTone="accent"
+            badgeLabel={view.statLine.hasPlayoffs ? 'Regular + playoffs' : 'Regular season'}
+          />
           <div class="hl-statline-lead" aria-hidden="true">
             <span><strong>{view.statLine.pointsPerGame}</strong><small>PTS</small></span>
             <span><strong>{view.statLine.reboundsPerGame}</strong><small>REB</small></span>
             <span><strong>{view.statLine.assistsPerGame}</strong><small>AST</small></span>
           </div>
           <div class="hl-scroll">
-            <table>
-              <caption class="sr-only">Your committed current-season averages</caption>
-              <thead>
+            <HoopLegacyDataTable
+              variant="season"
+              caption="Your committed current-season averages"
+              headers={['Split', 'GP', 'MIN', 'PTS', 'REB', 'AST', 'STL', 'BLK']}
+            >
+              <tr>
+                <th scope="row">Regular</th>
+                <td>{view.statLine.gamesPlayed}</td>
+                <td>{view.statLine.minutesPerGame}</td>
+                <td>{view.statLine.pointsPerGame}</td>
+                <td>{view.statLine.reboundsPerGame}</td>
+                <td>{view.statLine.assistsPerGame}</td>
+                <td>{view.statLine.stealsPerGame}</td>
+                <td>{view.statLine.blocksPerGame}</td>
+              </tr>
+              {#if view.statLine.hasPlayoffs}
                 <tr>
-                  <th scope="col">Split</th>
-                  <th scope="col">GP</th>
-                  <th scope="col">MIN</th>
-                  <th scope="col">PTS</th>
-                  <th scope="col">REB</th>
-                  <th scope="col">AST</th>
-                  <th scope="col">STL</th>
-                  <th scope="col">BLK</th>
+                  <th scope="row">Playoffs</th>
+                  <td>{view.statLine.playoffGamesPlayed}</td>
+                  <td>{view.statLine.playoffMinutesPerGame}</td>
+                  <td>{view.statLine.playoffPointsPerGame}</td>
+                  <td>{view.statLine.playoffReboundsPerGame}</td>
+                  <td>{view.statLine.playoffAssistsPerGame}</td>
+                  <td>{view.statLine.playoffStealsPerGame}</td>
+                  <td>{view.statLine.playoffBlocksPerGame}</td>
                 </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <th scope="row">Regular</th>
-                  <td>{view.statLine.gamesPlayed}</td>
-                  <td>{view.statLine.minutesPerGame}</td>
-                  <td>{view.statLine.pointsPerGame}</td>
-                  <td>{view.statLine.reboundsPerGame}</td>
-                  <td>{view.statLine.assistsPerGame}</td>
-                  <td>{view.statLine.stealsPerGame}</td>
-                  <td>{view.statLine.blocksPerGame}</td>
-                </tr>
-                {#if view.statLine.hasPlayoffs}
-                  <tr>
-                    <th scope="row">Playoffs</th>
-                    <td>{view.statLine.playoffGamesPlayed}</td>
-                    <td>{view.statLine.playoffMinutesPerGame}</td>
-                    <td>{view.statLine.playoffPointsPerGame}</td>
-                    <td>{view.statLine.playoffReboundsPerGame}</td>
-                    <td>{view.statLine.playoffAssistsPerGame}</td>
-                    <td>{view.statLine.playoffStealsPerGame}</td>
-                    <td>{view.statLine.playoffBlocksPerGame}</td>
-                  </tr>
-                {/if}
-              </tbody>
-            </table>
+              {/if}
+            </HoopLegacyDataTable>
           </div>
           <p class="hl-panel-note">The same committed line shown on Home.</p>
         </Panel>
@@ -546,10 +504,6 @@
     vertical-align: middle;
   }
 
-  .hl-anchor {
-    scroll-margin-block-start: 5rem;
-  }
-
   .hl-season-grid {
     display: grid;
     grid-template-columns: minmax(0, 1.45fr) minmax(17rem, 0.8fr);
@@ -562,33 +516,6 @@
     display: grid;
     gap: 1rem;
     min-width: 0;
-  }
-
-  .hl-panel-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 0.5rem;
-  }
-
-  .hl-panel-head h3 {
-    margin: 0.2rem 0 0;
-    color: var(--hl-paper);
-    font-family: var(--font-display);
-    font-size: 1.5rem;
-    font-weight: 800;
-    line-height: 1;
-    text-transform: uppercase;
-  }
-
-  .hl-kicker {
-    color: var(--hl-focus);
-    font-size: 0.6875rem;
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    line-height: 1.4;
-    text-transform: uppercase;
   }
 
   .hl-panel-note {
@@ -629,51 +556,6 @@
     margin-top: 0.7rem;
   }
 
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-family: var(--font-mono);
-    font-size: 0.72rem;
-    white-space: nowrap;
-  }
-
-  th,
-  td {
-    padding: 0.26rem 0.3rem;
-    text-align: right;
-  }
-
-  thead th {
-    border-bottom: 1px solid var(--hl-line);
-    color: var(--hl-muted);
-    font-size: 0.56rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
-  tbody th {
-    color: var(--hl-muted);
-    font-family: var(--font-sans);
-    font-size: 0.7rem;
-    font-weight: 600;
-    text-align: left;
-  }
-
-  tbody td {
-    color: var(--hl-paper);
-    font-weight: 700;
-  }
-
-  tbody tr + tr {
-    border-top: 1px solid color-mix(in srgb, var(--hl-line) 65%, transparent);
-  }
-
-  tbody th small {
-    display: block;
-    color: var(--hl-gold);
-    font-size: 0.58rem;
-  }
-
   .hl-standing-team {
     display: flex;
     align-items: center;
@@ -684,11 +566,6 @@
     padding: 0.05rem 0.35rem;
     border: 1px solid color-mix(in srgb, var(--hl-gold) 45%, var(--hl-line));
     border-radius: 999px;
-  }
-
-  tr[data-user='true'] td,
-  tr[data-user='true'] th {
-    color: var(--hl-gold);
   }
 
   .hl-table-group + .hl-table-group {
@@ -791,25 +668,6 @@
     overflow-wrap: anywhere;
   }
 
-  .hl-team-fallback {
-    display: inline-grid;
-    width: 1.6rem;
-    height: 1.6rem;
-    flex: 0 0 auto;
-    place-items: center;
-    border: 1px dashed color-mix(in srgb, var(--hl-muted) 60%, transparent);
-    border-radius: 0.3rem;
-    color: var(--hl-muted);
-    font-family: var(--font-mono);
-    font-size: 0.5rem;
-    font-weight: 700;
-  }
-
-  .hl-standing-team .hl-team-fallback {
-    width: 1.15rem;
-    height: 1.15rem;
-  }
-
   .hl-log-score {
     display: grid;
     justify-items: end;
@@ -872,11 +730,6 @@
     font-size: 0.7rem;
     font-weight: 700;
     cursor: pointer;
-  }
-
-  .hl-box-close:focus-visible {
-    outline: 2px solid var(--hl-focus);
-    outline-offset: 2px;
   }
 
   :global(.hl-box-panel) {

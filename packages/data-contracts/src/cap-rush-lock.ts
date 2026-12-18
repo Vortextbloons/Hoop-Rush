@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
 import { idSchema, playerIdSchema, seedSchema } from './ids.ts';
 import { positionSchema } from './positions.ts';
 import { playerVersionIdSchema } from './season-identity.ts';
@@ -106,23 +107,20 @@ const capRushLockedInputsValueSchema = z
   })
   .superRefine((locked, ctx) => {
     if (locked.human.side !== 'human') {
-      ctx.addIssue({ code: 'custom', message: 'locked human team must carry the human side' });
+      addIssue(ctx, 'locked human team must carry the human side');
     }
     if (locked.payrollStatus === 'illegal') {
-      ctx.addIssue({ code: 'custom', message: 'an illegal payroll cannot be locked' });
+      addIssue(ctx, 'an illegal payroll cannot be locked');
     }
     if (locked.spin !== null && locked.payrollStatus !== 'under-cap') {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'a spin receipt is only valid under the normal cap',
-      });
+      addIssue(ctx, 'a spin receipt is only valid under the normal cap');
     }
     if (locked.spin !== null && locked.variant !== 'roulette') {
-      ctx.addIssue({ code: 'custom', message: 'Cap Clash cannot lock a spin receipt' });
+      addIssue(ctx, 'Cap Clash cannot lock a spin receipt');
     }
     const receipts = locked.spin === null ? [] : [locked.spin, ...(locked.additionalSpins ?? [])];
     if (locked.spin === null && (locked.additionalSpins?.length ?? 0) > 0) {
-      ctx.addIssue({ code: 'custom', message: 'additional spins require a first spin' });
+      addIssue(ctx, 'additional spins require a first spin');
     }
     let spend = locked.payrollDollars;
     const spinTargets = new Set<string>();
@@ -136,53 +134,43 @@ const capRushLockedInputsValueSchema = z
         spinTargets.has(receipt.target.cardId) ||
         receipt.payrollDollars !== spend
       ) {
-        ctx.addIssue({
-          code: 'custom',
-          message:
-            'spin receipts must target distinct locked players and account for prior spending',
-        });
+        addIssue(
+          ctx,
+          'spin receipts must target distinct locked players and account for prior spending',
+        );
       }
       spinTargets.add(receipt.target.cardId);
       spend += receipt.priceDollars;
     }
     locked.picks.forEach((pick, index) => {
       if (pick.pickOrdinal !== index) {
-        ctx.addIssue({ code: 'custom', message: 'locked picks must be in draft order' });
+        addIssue(ctx, 'locked picks must be in draft order');
       }
     });
     const slots = new Set(locked.picks.map((pick) => pick.slot));
     if (slots.size !== CAP_RUSH_DRAFT_ROUNDS) {
-      ctx.addIssue({ code: 'custom', message: 'locked picks must fill five distinct slots' });
+      addIssue(ctx, 'locked picks must fill five distinct slots');
     }
     const starter = locked.human.starters.find(
       (candidate) => candidate.instanceId === locked.target.instanceId,
     );
     if (starter === undefined) {
-      ctx.addIssue({ code: 'custom', message: 'the apron target must be a locked starter' });
+      addIssue(ctx, 'the apron target must be a locked starter');
     } else if (starter.slot !== locked.target.slot) {
-      ctx.addIssue({ code: 'custom', message: 'the apron target slot must match its starter' });
+      addIssue(ctx, 'the apron target slot must match its starter');
     }
     const opponentIds = new Set(locked.opponents.map((opponent) => opponent.opponentId));
     locked.schedule.forEach((entry, index) => {
       if (entry.gameNumber !== index + 1) {
-        ctx.addIssue({
-          code: 'custom',
-          message: 'schedule game numbers must be sequential from 1',
-        });
+        addIssue(ctx, 'schedule game numbers must be sequential from 1');
       }
       if (!opponentIds.has(entry.opponentId)) {
-        ctx.addIssue({
-          code: 'custom',
-          message: `schedule references unknown opponent ${entry.opponentId}`,
-        });
+        addIssue(ctx, `schedule references unknown opponent ${entry.opponentId}`);
       }
     });
     for (const opponent of locked.opponents) {
       if (opponent.team.side !== 'opponent' || opponent.team.clones.length !== 0) {
-        ctx.addIssue({
-          code: 'custom',
-          message: 'frozen opponents must be opponent-side teams without clones',
-        });
+        addIssue(ctx, 'frozen opponents must be opponent-side teams without clones');
       }
     }
     if (locked.playoffPerformance !== undefined) {
@@ -199,77 +187,56 @@ const capRushLockedInputsValueSchema = z
       const seenVersions = new Set<string>();
       for (const row of locked.playoffPerformance.players) {
         if (seenVersions.has(row.playerVersionId)) {
-          ctx.addIssue({
-            code: 'custom',
-            message: `playoff performance repeats player version ${row.playerVersionId}`,
-          });
+          addIssue(ctx, `playoff performance repeats player version ${row.playerVersionId}`);
           continue;
         }
         seenVersions.add(row.playerVersionId);
         const identities = sourcesByVersion.get(row.playerVersionId);
         if (identities === undefined) {
-          ctx.addIssue({
-            code: 'custom',
-            message: `playoff performance references unknown player version ${row.playerVersionId}`,
-          });
+          addIssue(
+            ctx,
+            `playoff performance references unknown player version ${row.playerVersionId}`,
+          );
           continue;
         }
         if (!identities.has(JSON.stringify([row.playerId, row.seasonKey]))) {
-          ctx.addIssue({
-            code: 'custom',
-            message: `playoff performance does not match player version ${row.playerVersionId}`,
-          });
+          addIssue(ctx, `playoff performance does not match player version ${row.playerVersionId}`);
         }
       }
     }
     if ((locked.franchise === undefined) !== (locked.leagueSchedule === undefined)) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'takeover runs carry both a franchise assignment and a league schedule',
-      });
+      addIssue(ctx, 'takeover runs carry both a franchise assignment and a league schedule');
     }
     if (locked.franchise !== undefined && locked.leagueSchedule !== undefined) {
       const franchise = locked.franchise;
       if (
         !CAP_RUSH_FRANCHISE_ALIGNMENT.some((entry) => entry.franchiseId === franchise.franchiseId)
       ) {
-        ctx.addIssue({ code: 'custom', message: 'unknown takeover franchise' });
+        addIssue(ctx, 'unknown takeover franchise');
       }
       const alignment = capRushAlignmentOf(franchise.franchiseId);
       if (
         alignment.conference !== franchise.conference ||
         alignment.division !== franchise.division
       ) {
-        ctx.addIssue({
-          code: 'custom',
-          message: 'franchise alignment does not match its identity',
-        });
+        addIssue(ctx, 'franchise alignment does not match its identity');
       }
       if (locked.human.teamId !== franchise.franchiseId) {
-        ctx.addIssue({ code: 'custom', message: 'the user team must be the takeover franchise' });
+        addIssue(ctx, 'the user team must be the takeover franchise');
       }
       if (locked.human.displayName !== franchise.displayName) {
-        ctx.addIssue({ code: 'custom', message: 'the user team must carry franchise branding' });
+        addIssue(ctx, 'the user team must carry franchise branding');
       }
       if (locked.opponents.length !== CAP_RUSH_TAKEOVER_TEAMS - 1) {
-        ctx.addIssue({
-          code: 'custom',
-          message: `a takeover field carries ${String(CAP_RUSH_TAKEOVER_TEAMS - 1)} opponents`,
-        });
+        addIssue(ctx, `a takeover field carries ${String(CAP_RUSH_TAKEOVER_TEAMS - 1)} opponents`);
       }
       const teamIds = new Set<string>([locked.human.teamId]);
       for (const opponent of locked.opponents) teamIds.add(opponent.team.teamId);
       if (teamIds.size !== CAP_RUSH_TAKEOVER_TEAMS) {
-        ctx.addIssue({
-          code: 'custom',
-          message: 'the league field must hold thirty distinct teams',
-        });
+        addIssue(ctx, 'the league field must hold thirty distinct teams');
       }
       if (locked.leagueSchedule.length !== CAP_RUSH_CONFERENCE_GAMES) {
-        ctx.addIssue({
-          code: 'custom',
-          message: `the league schedule carries ${String(CAP_RUSH_CONFERENCE_GAMES)} games`,
-        });
+        addIssue(ctx, `the league schedule carries ${String(CAP_RUSH_CONFERENCE_GAMES)} games`);
       }
       const slots = new Map<number, Set<string>>();
       const gamesPerTeam = new Map<string, { home: number; away: number }>();
@@ -277,11 +244,11 @@ const capRushLockedInputsValueSchema = z
       const userBySlot = new Map<number, CapRushLeagueScheduleEntry>();
       for (const game of locked.leagueSchedule) {
         if (!teamIds.has(game.homeTeamId) || !teamIds.has(game.awayTeamId)) {
-          ctx.addIssue({ code: 'custom', message: 'league schedule references an unknown team' });
+          addIssue(ctx, 'league schedule references an unknown team');
         }
         const slotTeams = slots.get(game.slot) ?? new Set<string>();
         if (slotTeams.has(game.homeTeamId) || slotTeams.has(game.awayTeamId)) {
-          ctx.addIssue({ code: 'custom', message: 'a team plays twice in one league slot' });
+          addIssue(ctx, 'a team plays twice in one league slot');
         }
         slotTeams.add(game.homeTeamId);
         slotTeams.add(game.awayTeamId);
@@ -303,44 +270,29 @@ const capRushLockedInputsValueSchema = z
             entry.opponentId !== opponentId ||
             entry.humanHome !== humanHome
           ) {
-            ctx.addIssue({
-              code: 'custom',
-              message: 'the user schedule must match the league schedule',
-            });
+            addIssue(ctx, 'the user schedule must match the league schedule');
           }
         }
       }
       if (userGames !== CAP_RUSH_CONFERENCE_GAMES_PER_TEAM) {
-        ctx.addIssue({ code: 'custom', message: 'the user plays exactly 82 league games' });
+        addIssue(ctx, 'the user plays exactly 82 league games');
       }
       if (locked.leagueSchedule.length - userGames !== CAP_RUSH_CONFERENCE_AI_GAMES) {
-        ctx.addIssue({
-          code: 'custom',
-          message: `the league plays ${String(CAP_RUSH_CONFERENCE_AI_GAMES)} AI-only games`,
-        });
+        addIssue(ctx, `the league plays ${String(CAP_RUSH_CONFERENCE_AI_GAMES)} AI-only games`);
       }
       for (let slot = 1; slot <= CAP_RUSH_CONFERENCE_GAMES_PER_TEAM; slot += 1) {
         const slotTeams = slots.get(slot);
         if (slotTeams === undefined || slotTeams.size !== CAP_RUSH_TAKEOVER_TEAMS) {
-          ctx.addIssue({
-            code: 'custom',
-            message: `league slot ${String(slot)} must play every team`,
-          });
+          addIssue(ctx, `league slot ${String(slot)} must play every team`);
         }
         if (!userBySlot.has(slot)) {
-          ctx.addIssue({
-            code: 'custom',
-            message: `league slot ${String(slot)} misses the user game`,
-          });
+          addIssue(ctx, `league slot ${String(slot)} misses the user game`);
         }
       }
       for (const teamId of teamIds) {
         const record = gamesPerTeam.get(teamId);
         if (record === undefined || record.home !== 41 || record.away !== 41) {
-          ctx.addIssue({
-            code: 'custom',
-            message: `${teamId} must play 41 home and 41 away games`,
-          });
+          addIssue(ctx, `${teamId} must play 41 home and 41 away games`);
         }
       }
     }

@@ -21,7 +21,6 @@ import {
   capRushMultiplayerLockedInputsSchema,
 } from '@hoop-rush/data-contracts';
 import { createRng } from '../../../sim/rng.ts';
-import { buildHavocOpponentTeam } from '../../havoc/opponents.ts';
 import {
   buildCapRushLeagueSchedule,
   capRushLeagueFieldOf,
@@ -30,6 +29,7 @@ import {
   type CapRushLeagueSchedule,
 } from '../league-schedule.ts';
 import { capRushPlayoffPerformanceOf } from '../playoff.ts';
+import { capRushOpponentTeamOf } from '../team.ts';
 
 export interface CapRushMultiplayerFranchisePair {
   readonly p1: CapRushFranchiseAssignment;
@@ -77,47 +77,11 @@ export function capRushMultiplayerAssignFranchises(input: {
   };
 }
 
-function opponentTeamOf(input: {
-  readonly rootSeed: Seed;
-  readonly opponent: OpponentBracket['opponents'][number];
-  readonly profile: EraSimulationProfile;
-}): HavocTeamInput {
-  const team = buildHavocOpponentTeam({
-    runSeed: input.rootSeed,
-    opponent: input.opponent,
-    profile: input.profile,
-  }).team;
-  const withSeason = (participant: HavocTeamInput['starters'][number]) => ({
-    ...participant,
-    source: { ...participant.source, seasonKey: input.opponent.seasonKey },
-  });
-  return {
-    ...team,
-    starters: team.starters.map(withSeason),
-    replacements: team.replacements.map(withSeason),
-  };
-}
-
-function playoffProfilesOf(input: {
-  readonly catalog: SeasonDraftCatalog;
-  readonly seats: readonly CapRushMultiplayerSeatLock[];
-}): ReadonlyMap<string, PlayoffPerformance> {
+function playoffProfilesOf(catalog: SeasonDraftCatalog): ReadonlyMap<string, PlayoffPerformance> {
   const profiles = new Map<string, PlayoffPerformance>();
-  for (const candidate of input.catalog.candidates) {
+  for (const candidate of catalog.candidates) {
     if (candidate.playoffPerformance !== undefined) {
       profiles.set(candidate.playerVersionId, candidate.playoffPerformance);
-    }
-  }
-  for (const seat of input.seats) {
-    for (const starter of seat.team.starters) {
-      const versionId = starter.source.playerVersionId;
-      if (versionId === null) continue;
-      const candidate = input.catalog.candidates.find(
-        (entry) => entry.playerVersionId === versionId,
-      );
-      if (candidate?.playoffPerformance !== undefined) {
-        profiles.set(versionId, candidate.playoffPerformance);
-      }
     }
   }
   return profiles;
@@ -168,14 +132,14 @@ export function buildCapRushMultiplayerLockedInputs(input: {
       .opponents.filter((opponent) => !humanIds.has(opponent.teamId))
       .map((opponent) => ({
         opponentId: opponent.teamId,
-        team: opponentTeamOf({
-          rootSeed: input.rootSeed,
+        team: capRushOpponentTeamOf({
+          runSeed: input.rootSeed,
           opponent,
           profile: input.profile,
         }),
       }));
   const schedule = input.schedule ?? buildCapRushLeagueSchedule({ runSeed: input.rootSeed, field });
-  const profiles = playoffProfilesOf({ catalog: input.seasonCatalog, seats: seatTeams });
+  const profiles = playoffProfilesOf(input.seasonCatalog);
   const allTeams = [...seatTeams.map((seat) => seat.team), ...opponents.map((entry) => entry.team)];
   const p1Performance = performanceOf({
     human: input.seats.p1.team,

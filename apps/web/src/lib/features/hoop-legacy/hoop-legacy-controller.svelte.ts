@@ -45,6 +45,7 @@ import {
   type HoopLegacyOffseasonPlansSnapshot,
   type HoopLegacyPlaystyleSnapshot,
   type HoopLegacyPostseasonSnapshot,
+  type HoopLegacyRotationAuditionOutcome,
   type HoopLegacySeasonDependencies,
   type HoopLegacySeasonHistory,
   type HoopLegacySeasonRepositoryPort,
@@ -197,6 +198,15 @@ import {
   type HoopLegacyWorkerRunner,
 } from './hoop-legacy-worker-runner.js';
 import type { HoopLegacyFixturePlayback } from './hoop-legacy-worker-protocol.js';
+import {
+  hoopLegacyControllerErrorOf,
+  runHoopLegacyTask,
+  type HoopLegacyBusyChannel,
+  type HoopLegacyControllerError,
+  type HoopLegacyErrorChannel,
+  type HoopLegacyErrorPolicy,
+  type HoopLegacyRetryKind,
+} from './hoop-legacy-controller-lifecycle.js';
 
 /** The foundation keeps one stable local universe until multiple universes arrive. */
 export const HOOP_LEGACY_FOUNDATION_UNIVERSE_ID = 'hoop-legacy-foundation';
@@ -208,31 +218,66 @@ type HoopLegacyLocalRepository = HoopLegacySeasonRepositoryPort & {
   delete(universeId: string): Promise<void>;
 };
 
-type RetryKind =
-  | 'load'
-  | 'create'
-  | 'career'
-  | 'sign'
-  | 'freeAgency'
-  | 'season'
-  | 'next'
-  | 'decline'
-  | 'unsignedRecovery'
-  | 'decision'
-  | 'watch'
-  | 'auditionStart'
-  | 'auditionReview'
-  | 'position'
-  | 'offseason'
-  | 'capBreakers'
-  | 'playstyle';
+interface HoopLegacyControllerTask<Result> {
+  readonly busy: HoopLegacyBusyChannel;
+  readonly retryKind?: HoopLegacyRetryKind;
+  readonly error: HoopLegacyErrorChannel;
+  readonly recovery?: HoopLegacyErrorPolicy;
+  readonly begin?: () => void;
+  readonly execute: () => Promise<Result>;
+  readonly onResult: (result: Result) => Promise<void> | void;
+  readonly onError?: (error: unknown) => void;
+  readonly finish?: () => void;
+}
 
-interface HoopLegacyUiError {
-  readonly message: string;
-  readonly recoverable: boolean;
+interface HoopLegacyControllerCommandTask<Outcome extends { readonly kind: string }> extends Omit<
+  HoopLegacyControllerTask<Outcome | null>,
+  'execute' | 'onResult'
+> {
+  readonly execute: () => Promise<Outcome | null>;
+  readonly onStale?: (outcome: Outcome) => Promise<void> | void;
+  readonly onCommitted: (outcome: Outcome) => Promise<void> | void;
 }
 
 type ChoiceMode = 'simulate' | 'watch';
+
+type ChoiceOutcome =
+  Awaited<ReturnType<typeof submitHoopLegacyPregameChoice>> | { readonly kind: 'forfeit' };
+
+type CapBreakerOutcome =
+  | Awaited<ReturnType<typeof claimHoopLegacyEarnedCapBreaker>>
+  | Awaited<ReturnType<typeof spendHoopLegacyCapBreaker>>;
+
+interface HoopLegacyJourney {
+  readonly snapshot: HoopLegacyUniverseSnapshot | null;
+  readonly careerSnapshot: HoopLegacyCareerSnapshot | null;
+  readonly season: HoopLegacySeasonSnapshot | null;
+  readonly summary: HoopLegacySeasonSummary | null;
+  readonly statLine: HoopLegacyPlayerSeasonSummary | null;
+  readonly plans?: HoopLegacyOffseasonPlansSnapshot | null;
+  readonly opportunity?: HoopLegacyRookieOpportunitySnapshot | null;
+  readonly capBreakers?: HoopLegacyCapBreakerSnapshot | null;
+  readonly positionAssignment?: HoopLegacyPositionAssignmentSnapshot | null;
+  readonly unsignedRecovery?: HoopLegacyUnsignedRecoverySnapshot | null;
+  readonly playstyle?: HoopLegacyPlaystyleSnapshot | null;
+}
+
+function emptyHoopLegacyJourney(
+  snapshot: HoopLegacyUniverseSnapshot | null = null,
+  careerSnapshot: HoopLegacyCareerSnapshot | null = null,
+): HoopLegacyJourney {
+  return {
+    snapshot,
+    careerSnapshot,
+    season: null,
+    summary: null,
+    statLine: null,
+    plans: null,
+    positionAssignment: null,
+    unsignedRecovery: null,
+    playstyle: null,
+  };
+}
 
 /**
  * One committed result in the shape the season view renders. Regular-season
@@ -339,7 +384,7 @@ interface HoopLegacySeasonRead {
  * universe and commits through the shared season command path.
  */
 export class HoopLegacyController {
-  #snapshot = $state.raw<Awaited<ReturnType<typeof openHoopLegacyUniverse>> | null>(null);
+  #snapshot = $state.raw<HoopLegacyUniverseSnapshot | null>(null);
   #careerSnapshot = $state.raw<HoopLegacyCareerSnapshot | null>(null);
   #opportunity = $state.raw<HoopLegacyRookieOpportunitySnapshot | null>(null);
   #auditionError = $state.raw<HoopLegacySetupErrorView | null>(null);
@@ -375,10 +420,10 @@ export class HoopLegacyController {
   #recoverable = $state(true);
   #actionError = $state.raw<HoopLegacySetupErrorView | null>(null);
   #setupError = $state.raw<HoopLegacySetupErrorView | null>(null);
-  #builderError = $state.raw<HoopLegacyUiError | null>(null);
+  #builderError = $state.raw<HoopLegacyControllerError | null>(null);
   #ratingNotice = $state.raw<HoopLegacyRatingNotice | null>(null);
   #builderNotice = $state<string | null>(null);
-  #draftError = $state.raw<HoopLegacyUiError | null>(null);
+  #draftError = $state.raw<HoopLegacyControllerError | null>(null);
   #injuryProfiles = $state.raw<FullCourtHealthProfileSet | null>(null);
   #careerRecap = $state.raw<HoopLegacyCareerRecap | null>(null);
   #leagueHistory = $state.raw<HoopLegacyLeagueHistory | null>(null);
@@ -448,7 +493,40 @@ export class HoopLegacyController {
   #nowIso: () => string;
   #commandIdFor: (revision: number) => CommandId;
 
-  #retryKind: RetryKind = 'load';
+  #busyGetters: Record<HoopLegacyBusyChannel, () => boolean> = {
+    main: () => this.#busy,
+    freeAgency: () => this.#freeAgencyBusy,
+    offseason: () => this.#offseasonBusy,
+    unsignedRecovery: () => this.#unsignedRecoveryBusy,
+    capBreakers: () => this.#capBreakersBusy,
+    playstyle: () => this.#playstyleBusy,
+    history: () => this.#historyBusy,
+  };
+  #busySetters: Record<HoopLegacyBusyChannel, (busy: boolean) => void> = {
+    main: (busy) => (this.#busy = busy),
+    freeAgency: (busy) => (this.#freeAgencyBusy = busy),
+    offseason: (busy) => (this.#offseasonBusy = busy),
+    unsignedRecovery: (busy) => (this.#unsignedRecoveryBusy = busy),
+    capBreakers: (busy) => (this.#capBreakersBusy = busy),
+    playstyle: (busy) => (this.#playstyleBusy = busy),
+    history: (busy) => (this.#historyBusy = busy),
+  };
+  #errorSetters: Record<HoopLegacyErrorChannel, (error: HoopLegacyControllerError | null) => void> =
+    {
+      setup: (error) => (this.#setupError = error),
+      builder: (error) => (this.#builderError = error),
+      draft: (error) => (this.#draftError = error),
+      audition: (error) => (this.#auditionError = error),
+      position: (error) => (this.#positionError = error),
+      offseason: (error) => (this.#offseasonError = error),
+      freeAgency: (error) => (this.#freeAgencyError = error),
+      unsignedRecovery: (error) => (this.#unsignedRecoveryError = error),
+      capBreakers: (error) => (this.#capBreakersError = error),
+      playstyle: (error) => (this.#playstyleError = error),
+      action: (error) => (this.#actionError = error),
+      history: (error) => (this.#historyError = error),
+    };
+  #retryKind: HoopLegacyRetryKind = 'load';
   #disposed = false;
   #commandIds = new Map<number, CommandId>();
   #classSeed: Seed | null = null;
@@ -528,18 +606,10 @@ export class HoopLegacyController {
       busy: this.#busy && this.#retryKind === 'create',
       busyLabel: 'Creating the league…',
       error: this.#setupError,
-      onSelectEra: (eraId) => {
-        this.selectEra(eraId);
-      },
-      onSelectCareerMode: (mode) => {
-        this.selectCareerMode(mode);
-      },
-      onSelectStory: (storyId) => {
-        this.selectOriginStory(storyId);
-      },
-      onToggleObjective: (objectiveId) => {
-        this.toggleOriginStoryObjective(objectiveId);
-      },
+      onSelectEra: (eraId) => this.selectEra(eraId),
+      onSelectCareerMode: (mode) => this.selectCareerMode(mode),
+      onSelectStory: (storyId) => this.selectOriginStory(storyId),
+      onToggleObjective: (objectiveId) => this.toggleOriginStoryObjective(objectiveId),
       onContinue: () => this.continueFromSetup(),
       onRetry: () => this.retry(),
     };
@@ -591,63 +661,25 @@ export class HoopLegacyController {
       ratingNotice: this.#ratingNotice,
       notice: this.#builderNotice,
       handlers: {
-        onStageChange: (stage) => {
-          this.setStage(stage);
-        },
-        onIdentityChange: (patch) => {
-          this.setIdentity(patch);
-        },
-        onPositionChange: (positionId) => {
-          this.setPosition(positionId);
-        },
-        onSecondaryPositionChange: (positionId) => {
-          this.setSecondaryPosition(positionId);
-        },
-        onPortraitSelect: (portraitId) => {
-          this.setPortrait(portraitId);
-        },
-        onMeasurementChange: (edit) => {
-          this.setMeasurement(edit);
-        },
-        onRatingChange: (edit) => {
-          this.adjustRating(edit);
-        },
-        onPlaystyleChange: (edit) => {
-          this.setPlaystyleTendency(edit.key, edit.value);
-        },
-        onBackgroundChange: (backgroundId) => {
-          this.setBackground(backgroundId);
-        },
-        onStandoutToolChange: (rating) => {
-          this.setStandoutTool(rating);
-        },
-        onCapBreakerChange: (slotIndex, rating) => {
-          this.setCapBreaker(slotIndex, rating);
-        },
-        onStoryCapBreakerChange: (slotIndex, rating) => {
-          this.setStoryCapBreaker(slotIndex, rating);
-        },
-        onWorkoutFocusChange: (focus) => {
-          this.setWorkoutFocus(focus);
-        },
-        onInterviewRoleChange: (role) => {
-          this.setInterviewRole(role);
-        },
-        onAgentPriorityChange: (priority) => {
-          this.setAgentPriority(priority);
-        },
-        onShowcaseChange: (choice) => {
-          this.setShowcaseChoice(choice);
-        },
-        onShowcaseSkip: () => {
-          this.skipShowcase();
-        },
-        onResetStage: () => {
-          this.resetStage();
-        },
-        onResetBuild: () => {
-          this.resetBuild();
-        },
+        onStageChange: (stage) => this.setStage(stage),
+        onIdentityChange: (patch) => this.setIdentity(patch),
+        onPositionChange: (positionId) => this.setPosition(positionId),
+        onSecondaryPositionChange: (positionId) => this.setSecondaryPosition(positionId),
+        onPortraitSelect: (portraitId) => this.setPortrait(portraitId),
+        onMeasurementChange: (edit) => this.setMeasurement(edit),
+        onRatingChange: (edit) => this.adjustRating(edit),
+        onPlaystyleChange: (edit) => this.setPlaystyleTendency(edit.key, edit.value),
+        onBackgroundChange: (backgroundId) => this.setBackground(backgroundId),
+        onStandoutToolChange: (rating) => this.setStandoutTool(rating),
+        onCapBreakerChange: (slotIndex, rating) => this.setCapBreaker(slotIndex, rating),
+        onStoryCapBreakerChange: (slotIndex, rating) => this.setStoryCapBreaker(slotIndex, rating),
+        onWorkoutFocusChange: (focus) => this.setWorkoutFocus(focus),
+        onInterviewRoleChange: (role) => this.setInterviewRole(role),
+        onAgentPriorityChange: (priority) => this.setAgentPriority(priority),
+        onShowcaseChange: (choice) => this.setShowcaseChoice(choice),
+        onShowcaseSkip: () => this.skipShowcase(),
+        onResetStage: () => this.resetStage(),
+        onResetBuild: () => this.resetBuild(),
         onComplete: () => this.startCareer(),
         onRetry: () => this.retry(),
       },
@@ -669,9 +701,7 @@ export class HoopLegacyController {
       declineBusy: this.#busy && this.#retryKind === 'decline',
       onDecline: () => this.declineUndrafted(),
       onSign: (franchiseId, contractKind) => this.signUndrafted(franchiseId, contractKind),
-      onContinue: () => {
-        void this.continueToCareer();
-      },
+      onContinue: () => void this.continueToCareer(),
       onRetry: () => this.retry(),
     });
   }
@@ -792,9 +822,7 @@ export class HoopLegacyController {
       playbackFixture: this.#playbackFixtureOf(seasonView),
       gamecastPlayers: this.#gamecastPlayers,
       destination: this.#careerDestination,
-      onSelectDestination: (destination) => {
-        void this.selectCareerDestination(destination);
-      },
+      onSelectDestination: (destination) => void this.selectCareerDestination(destination),
       playerDestination:
         universeView.career == null
           ? null
@@ -840,89 +868,45 @@ export class HoopLegacyController {
       }),
       onSimulateCareer: () => this.simulateCareer(),
       onNextGame: () => this.nextGame(),
-      onPause: () => {
-        this.pauseSimulation();
-      },
-      onSelectApproach: (approach) => {
-        this.selectApproach(approach);
-      },
-      onSelectDevelopment: (rating) => {
-        this.selectDevelopment(rating);
-      },
-      onRespondPositionAssignment: (response) => {
-        void this.respondPositionAssignment(response);
-      },
+      onPause: () => this.pauseSimulation(),
+      onSelectApproach: (approach) => this.selectApproach(approach),
+      onSelectDevelopment: (rating) => this.selectDevelopment(rating),
+      onRespondPositionAssignment: (response) => void this.respondPositionAssignment(response),
       onSimulateDecision: () => this.simulateDecision(),
       onWatchDecision: () => this.watchDecision(),
-      onDismissPlayback: () => {
-        this.dismissPlayback();
-      },
+      onDismissPlayback: () => this.dismissPlayback(),
       onAbandonRun: () => this.abandonRun(),
       onReloadUniverse: () => this.load(),
       onRetry: () => this.retry(),
       onAdvanceOffseason: () => this.advanceOffseason(),
-      onSelectPlan: (planId) => {
-        this.setOffseasonPlan(planId);
-      },
-      onToggleCustomFocus: (rating) => {
-        this.toggleCustomFocus(rating);
-      },
-      onDismissCamp: () => {
-        this.dismissCamp();
-      },
-      onSelectDevelopmentFocus: (focus) => {
-        this.setDevelopmentFocus(focus);
-      },
-      onSelectUpgradeFocus: (focus) => {
-        this.setUpgradeFocus(focus);
-      },
-      onChangeUpgradePoints: (points) => {
-        this.setUpgradePoints(points);
-      },
-      onSelectContractChoice: (choice) => {
-        this.setContractChoice(choice);
-      },
-      onToggleRetirement: (retire) => {
-        this.setVoluntaryRetirement(retire);
-      },
-      onSelectFreeAgentOffer: (offerId) => {
-        this.setFreeAgentOffer(offerId);
-      },
+      onSelectPlan: (planId) => this.setOffseasonPlan(planId),
+      onToggleCustomFocus: (rating) => this.toggleCustomFocus(rating),
+      onDismissCamp: () => this.dismissCamp(),
+      onSelectDevelopmentFocus: (focus) => this.setDevelopmentFocus(focus),
+      onSelectUpgradeFocus: (focus) => this.setUpgradeFocus(focus),
+      onChangeUpgradePoints: (points) => this.setUpgradePoints(points),
+      onSelectContractChoice: (choice) => this.setContractChoice(choice),
+      onToggleRetirement: (retire) => this.setVoluntaryRetirement(retire),
+      onSelectFreeAgentOffer: (offerId) => this.setFreeAgentOffer(offerId),
       onSignFreeAgent: () => this.signFreeAgent(),
-      onSelectUnsignedRecoveryTeam: (franchiseId) => {
-        this.selectUnsignedRecoveryTeam(franchiseId);
-      },
-      onSelectUnsignedRecoveryFocus: (rating) => {
-        this.selectUnsignedRecoveryFocus(rating);
-      },
+      onSelectUnsignedRecoveryTeam: (franchiseId) => this.selectUnsignedRecoveryTeam(franchiseId),
+      onSelectUnsignedRecoveryFocus: (rating) => this.selectUnsignedRecoveryFocus(rating),
       onAttemptUnsignedRecovery: () => this.attemptUnsignedRecovery(),
       onAdvanceLeagueWhileUnsigned: () => this.advanceLeagueWhileUnsigned(),
       onClaimCapBreaker: () => this.claimCapBreaker(),
-      onSelectCapBreakerGrant: (grantId) => {
-        this.selectCapBreakerGrant(grantId);
-      },
-      onSelectCapBreakerRating: (rating) => {
-        this.selectCapBreakerRating(rating);
-      },
+      onSelectCapBreakerGrant: (grantId) => this.selectCapBreakerGrant(grantId),
+      onSelectCapBreakerRating: (rating) => this.selectCapBreakerRating(rating),
       onSpendCapBreaker: () => this.spendCapBreaker(),
       onRetryCapBreaker: () => this.retry(),
-      onPlaystyleTendencyChange: (key, value) => {
-        this.setCareerPlaystyleTendency(key, value);
-      },
-      onClearPlaystyleTendency: (key) => {
-        this.clearCareerPlaystyleTendency(key);
-      },
+      onPlaystyleTendencyChange: (key, value) => this.setCareerPlaystyleTendency(key, value),
+      onClearPlaystyleTendency: (key) => this.clearCareerPlaystyleTendency(key),
       onSavePlaystyle: () => this.savePlaystyle(),
       onRetryPlaystyle: () => this.retry(),
       onSelectHistorySeason: (seasonKey) => this.selectHistorySeason(seasonKey),
       onStartAudition: () => this.startAudition(),
       onReviewAudition: (decision) => this.reviewAudition(decision),
-      onOpenSeasonBox: (fixtureId) => {
-        void this.openSeasonBox(fixtureId);
-      },
-      onCloseSeasonBox: () => {
-        this.closeSeasonBox();
-      },
+      onOpenSeasonBox: (fixtureId) => void this.openSeasonBox(fixtureId),
+      onCloseSeasonBox: () => this.closeSeasonBox(),
     };
   }
 
@@ -1107,7 +1091,7 @@ export class HoopLegacyController {
    * saved season instead of paging the same facts a second time.
    */
   async openSeasonBox(fixtureId: string): Promise<void> {
-    if (this.#busy || this.#isDisposed()) return;
+    if (this.#blocked('main')) return;
     if (!this.#seasonVisible()) this.#careerDestination = 'season';
     if (!this.#seasonReadIsCurrent()) await this.#loadSeasonDestination();
     if (this.#isDisposed() || !this.#seasonVisible()) return;
@@ -1234,15 +1218,7 @@ export class HoopLegacyController {
     return this.#runLoad('Opening your universe', async () => {
       const universe = await this.#open();
       if (universe === null) {
-        const [manifest, profiles] = await Promise.all([
-          this.#loadManifest(),
-          Promise.all(HOOP_LEGACY_ERA_IDS.map((eraId) => this.#loadProfile(eraId))),
-        ]);
-        if (this.#isDisposed()) return;
-        this.#manifest = manifest;
-        this.#eraOptions = hoopLegacyEraOptionsOf(manifest, profiles);
-        this.#selectedEraId =
-          this.#eraOptions.find((option) => option.available !== false)?.id ?? null;
+        if (!(await this.#loadEraOptions())) return;
         this.#applyEmptyJourney();
         this.#loaded = true;
         this.#loadPortraits();
@@ -1280,17 +1256,7 @@ export class HoopLegacyController {
       this.#postseason = null;
       this.#postseasonError = null;
       this.#resetOffseasonChoices();
-      if (this.#eraOptions.length === 0) {
-        const [manifest, profiles] = await Promise.all([
-          this.#loadManifest(),
-          Promise.all(HOOP_LEGACY_ERA_IDS.map((eraId) => this.#loadProfile(eraId))),
-        ]);
-        if (this.#isDisposed()) return;
-        this.#manifest = manifest;
-        this.#eraOptions = hoopLegacyEraOptionsOf(manifest, profiles);
-        this.#selectedEraId =
-          this.#eraOptions.find((option) => option.available !== false)?.id ?? null;
-      }
+      if (this.#eraOptions.length === 0 && !(await this.#loadEraOptions())) return;
       this.#loaded = true;
     });
   }
@@ -1384,17 +1350,17 @@ export class HoopLegacyController {
   }
 
   continueFromSetup(): Promise<void> {
-    if (this.#busy || this.#disposed) return Promise.resolve();
+    if (this.#blocked('main')) return Promise.resolve();
     const option = this.#eraOptions.find((entry) => entry.id === this.#selectedEraId) ?? null;
     if (option === null || option.available === false) {
       this.#setupError = { message: 'Choose an available era to continue.', recoverable: true };
       return Promise.resolve();
     }
-    this.#busy = true;
-    this.#retryKind = 'create';
-    this.#setupError = null;
-    return (async () => {
-      try {
+    return this.#runTask({
+      busy: 'main',
+      retryKind: 'create',
+      error: 'setup',
+      execute: async () => {
         const [roster, profile] = await Promise.all([
           this.#loadRoster(option.id),
           this.#loadProfile(option.id),
@@ -1453,17 +1419,13 @@ export class HoopLegacyController {
         this.#revealDraft = false;
         this.#loaded = true;
         this.#retryKind = 'load';
-      } catch (error) {
-        if (this.#isDisposed()) return;
-        this.#setupError = {
-          message: errorMessageOf(error),
-          recoverable: !(error instanceof SaveLoadError),
-        };
+      },
+      onResult: () => {},
+      onError: (error) => {
+        this.#setupError = hoopLegacyControllerErrorOf(error);
         this.#retryKind = 'create';
-      } finally {
-        if (!this.#isDisposed()) this.#busy = false;
-      }
-    })();
+      },
+    });
   }
 
   setStage(stage: HoopLegacyBuilderStageId): void {
@@ -1572,10 +1534,7 @@ export class HoopLegacyController {
     if (this.#busy) return;
     const draft = this.#builderDraft;
     if (draft.rise === null) return;
-    this.#builderDraft = {
-      ...draft,
-      rise: { ...draft.rise, standoutTool: rating },
-    };
+    this.#builderDraft = { ...draft, rise: { ...draft.rise, standoutTool: rating } };
     this.#builderError = null;
     this.#ratingNotice = null;
   }
@@ -1765,22 +1724,19 @@ export class HoopLegacyController {
   }
 
   startCareer(): Promise<void> {
-    if (this.#busy || this.#isDisposed()) return Promise.resolve();
+    if (this.#blocked('main')) return Promise.resolve();
     const universe = this.#snapshot?.universe ?? null;
     const builder = this.builderView;
     if (universe === null || builder === null || !builder.validation.valid)
       return Promise.resolve();
-    const expectedRevision = universe.revision;
-    this.#busy = true;
-    this.#retryKind = 'career';
-    this.#builderError = null;
-    return (async () => {
-      try {
-        const outcome = await startHoopLegacyCareer(
+    return this.#runCommand({
+      busy: 'main',
+      retryKind: 'career',
+      error: 'builder',
+      execute: () =>
+        startHoopLegacyCareer(
           {
-            universeId: universe.universeId,
-            expectedRevision,
-            commandId: this.#commandIdOf(expectedRevision),
+            ...this.#commandOf(universe),
             build: hoopLegacyBuilderInput(this.#builderDraft),
             setup: this.#careerSetup,
             preDraftChoices: this.#preDraftChoicesForSetup(),
@@ -1790,12 +1746,9 @@ export class HoopLegacyController {
             startedAtIso: this.#nowIso(),
           },
           { repository: this.#requireRepository() },
-        );
-        if (this.#isDisposed()) return;
-        if (outcome.kind === 'stale') {
-          await this.#reloadSaved();
-          return;
-        }
+        ),
+      onCommitted: async (outcome) => {
+        if (outcome.kind === 'stale') return;
         this.#applyCareerOutcome(outcome);
         await this.#refreshJourney();
         if (this.#isDisposed()) return;
@@ -1804,70 +1757,48 @@ export class HoopLegacyController {
           arenaDraftPick();
         }
         this.#retryKind = 'load';
-      } catch (error) {
-        if (this.#isDisposed()) return;
-        this.#builderError = {
-          message: errorMessageOf(error),
-          recoverable: !(error instanceof SaveLoadError),
-        };
-      } finally {
-        if (!this.#isDisposed()) this.#busy = false;
-      }
-    })();
+      },
+    });
   }
 
   signUndrafted(franchiseId: string, contractKind: HoopLegacyUndraftedContractKind): Promise<void> {
-    if (this.#busy || this.#isDisposed()) return Promise.resolve();
+    if (this.#blocked('main')) return Promise.resolve();
     const universe = this.#snapshot?.universe ?? null;
     const careerSnapshot = this.#careerSnapshot;
     const draft = careerSnapshot?.draft ?? null;
     const career = careerSnapshot?.career ?? null;
     if (universe === null || draft === null || career === null) return Promise.resolve();
     this.#pendingSigning = { franchiseId, contractKind };
-    const expectedRevision = universe.revision;
-    this.#busy = true;
-    this.#retryKind = 'sign';
-    this.#draftError = null;
-    return (async () => {
-      try {
-        const outcome = await signHoopLegacyUndraftedProspect(
+    return this.#runCommand({
+      busy: 'main',
+      retryKind: 'sign',
+      error: 'draft',
+      execute: () =>
+        signHoopLegacyUndraftedProspect(
           {
-            universeId: universe.universeId,
-            expectedRevision,
-            commandId: this.#commandIdOf(expectedRevision),
+            ...this.#commandOf(universe),
             draftId: draft.draftId,
             franchiseId,
             contractKind,
             signedAtIso: this.#nowIso(),
           },
           { repository: this.#requireRepository() },
-        );
-        if (this.#isDisposed()) return;
-        if (outcome.kind === 'stale') {
-          await this.#reloadSaved();
-          return;
-        }
+        ),
+      onCommitted: async (outcome) => {
+        if (outcome.kind === 'stale') return;
         this.#applyCareerOutcome(outcome);
         await this.#refreshJourney();
         if (this.#isDisposed()) return;
         this.#pendingSigning = null;
         this.#revealDraft = false;
         this.#retryKind = 'load';
-      } catch (error) {
-        if (this.#isDisposed()) return;
-        this.#draftError = {
-          message: errorMessageOf(error),
-          recoverable: !(error instanceof SaveLoadError),
-        };
-      } finally {
-        if (!this.#isDisposed()) this.#busy = false;
-      }
-    })();
+      },
+    });
   }
 
   /** Declines every undrafted offer; the career continues unsigned in free agency. */
   declineUndrafted(): Promise<void> {
-    if (this.#busy || this.#isDisposed()) return Promise.resolve();
+    if (this.#blocked('main')) return Promise.resolve();
     const universe = this.#snapshot?.universe ?? null;
     const careerSnapshot = this.#careerSnapshot;
     const career = careerSnapshot?.career ?? null;
@@ -1886,108 +1817,80 @@ export class HoopLegacyController {
       declinedAtIso: this.#nowIso(),
     };
     const pending = this.#pendingDecline;
-    this.#busy = true;
-    this.#retryKind = 'decline';
-    this.#draftError = null;
-    return (async () => {
-      try {
-        const outcome = await declineHoopLegacyUndraftedProspect(
+    return this.#runCommand({
+      busy: 'main',
+      retryKind: 'decline',
+      error: 'draft',
+      execute: () =>
+        declineHoopLegacyUndraftedProspect(
           {
-            universeId: universe.universeId,
-            expectedRevision,
-            commandId: pending.commandId,
+            ...this.#commandOf(universe, expectedRevision, pending.commandId),
             draftId: draft.draftId,
             declinedAtIso: pending.declinedAtIso,
           },
           { repository: this.#requireRepository() },
-        );
-        if (this.#isDisposed()) return;
-        if (outcome.kind === 'stale') {
-          this.#pendingDecline = null;
-          await this.#reloadSaved();
-          if (this.#isDisposed()) return;
-          this.#retryKind = 'load';
-          this.#draftError = {
-            message:
-              'This save changed while the decline was open. The latest offers are loaded; choose again.',
-            recoverable: true,
-          };
-          return;
-        }
+        ),
+      onStale: () =>
+        this.#reloadWithStaleError(
+          'draft',
+          'This save changed while the decline was open. The latest offers are loaded; choose again.',
+          {
+            before: () => {
+              this.#pendingDecline = null;
+            },
+          },
+        ),
+      onCommitted: async (outcome) => {
+        if (outcome.kind === 'stale') return;
         this.#applyCareerOutcome(outcome);
         await this.#refreshJourney();
         if (this.#isDisposed()) return;
         this.#pendingDecline = null;
         this.#revealDraft = false;
         this.#retryKind = 'load';
-      } catch (error) {
-        if (this.#isDisposed()) return;
-        this.#draftError = {
-          message: errorMessageOf(error),
-          recoverable: !(error instanceof SaveLoadError),
-        };
-      } finally {
-        if (!this.#isDisposed()) this.#busy = false;
-      }
-    })();
+      },
+    });
   }
 
-  async #commitFreeAgentSigning(offer: HoopLegacyFreeAgentOffer): Promise<void> {
+  #commitFreeAgentSigning(offer: HoopLegacyFreeAgentOffer): Promise<void> {
     const universe = this.#careerSnapshot?.universe ?? null;
-    if (universe === null) return;
+    if (universe === null) return Promise.resolve();
     const expectedRevision = universe.revision;
     const commandId = this.#freeAgentCommandIdOf(offer.offerId, expectedRevision);
     const signedAtIso = this.#pendingFreeAgentSignedAtIso ?? this.#nowIso();
     this.#pendingFreeAgentOffer = offer;
     this.#pendingFreeAgentSignedAtIso = signedAtIso;
     this.#freeAgentOfferId = offer.offerId;
-    this.#freeAgencyBusy = true;
-    this.#freeAgencyError = null;
-    this.#retryKind = 'freeAgency';
-    try {
-      const outcome = await signHoopLegacyFreeAgent(
-        {
-          universeId: universe.universeId,
-          expectedRevision,
-          commandId,
-          offer,
-          signedAtIso,
-        },
-        { repository: this.#requireRepository() },
-      );
-      if (this.#isDisposed()) return;
-      if (outcome.kind === 'stale') {
-        await this.#reloadSaved();
+    return this.#runCommand({
+      busy: 'freeAgency',
+      retryKind: 'freeAgency',
+      error: 'freeAgency',
+      execute: () =>
+        signHoopLegacyFreeAgent(
+          { ...this.#commandOf(universe, expectedRevision, commandId), offer, signedAtIso },
+          { repository: this.#requireRepository() },
+        ),
+      onStale: () =>
+        this.#reloadWithStaleError(
+          'freeAgency',
+          'This save changed while the offer was open. The latest offers are loaded; choose again.',
+        ),
+      onCommitted: async (outcome) => {
+        if (outcome.kind === 'stale') return;
+        this.#applyCareerOutcome({
+          ...outcome,
+          draft: this.#careerSnapshot?.draft ?? null,
+          pendingSigning: null,
+        });
+        await this.#refreshJourney();
         if (this.#isDisposed()) return;
+        this.#pendingFreeAgentOffer = null;
+        this.#pendingFreeAgentSignedAtIso = null;
+        this.#freeAgentCommand = null;
+        this.#revealDraft = false;
         this.#retryKind = 'load';
-        this.#freeAgencyError = {
-          message:
-            'This save changed while the offer was open. The latest offers are loaded; choose again.',
-          recoverable: true,
-        };
-        return;
-      }
-      this.#applyCareerOutcome({
-        ...outcome,
-        draft: this.#careerSnapshot?.draft ?? null,
-        pendingSigning: null,
-      });
-      await this.#refreshJourney();
-      if (this.#isDisposed()) return;
-      this.#pendingFreeAgentOffer = null;
-      this.#pendingFreeAgentSignedAtIso = null;
-      this.#freeAgentCommand = null;
-      this.#revealDraft = false;
-      this.#retryKind = 'load';
-    } catch (error) {
-      if (this.#isDisposed()) return;
-      this.#freeAgencyError = {
-        message: errorMessageOf(error),
-        recoverable: !(error instanceof SaveLoadError),
-      };
-    } finally {
-      if (!this.#isDisposed()) this.#freeAgencyBusy = false;
-    }
+      },
+    });
   }
 
   #freeAgentCommandIdOf(offerId: string, revision: number): CommandId {
@@ -2007,51 +1910,48 @@ export class HoopLegacyController {
     return Promise.resolve();
   }
 
-  /** Starts the saved rotation trial, or no-ops when the state does not allow it. */
-  startAudition(): Promise<void> {
-    const snapshot = this.#opportunity;
-    if (this.#busy || this.#isDisposed() || snapshot === null) return Promise.resolve();
-    const read = hoopLegacyAuditionViewOf({
-      snapshot,
-      busy: false,
-      error: null,
-    });
-    if (read === null || !read.canStart) return Promise.resolve();
-    const expectedRevision = snapshot.universe.revision;
-    this.#busy = true;
-    this.#retryKind = 'auditionStart';
-    this.#auditionError = null;
-    return (async () => {
-      try {
-        const outcome = await startHoopLegacyRotationAudition(
-          {
-            universeId: snapshot.universe.universeId,
-            expectedRevision,
-            commandId: this.#commandIdOf(expectedRevision),
-            committedAtIso: this.#nowIso(),
-          },
-          this.#seasonDependencies(),
-        );
-        if (this.#isDisposed()) return;
-        if (outcome.kind === 'stale') {
-          this.#auditionError = {
-            message: 'This save changed while the trial opened. Reload and try again.',
-            recoverable: true,
-          };
-          await this.#reloadSaved();
-          return;
-        }
+  #commitAudition(input: {
+    readonly retryKind: 'auditionStart' | 'auditionReview';
+    readonly execute: () => Promise<HoopLegacyRotationAuditionOutcome>;
+    readonly staleMessage: string;
+    readonly onCommitted?: () => void;
+  }): Promise<void> {
+    return this.#runCommand({
+      busy: 'main',
+      retryKind: input.retryKind,
+      error: 'audition',
+      recovery: 'always-recoverable',
+      execute: input.execute,
+      onStale: async () => {
+        this.#auditionError = { message: input.staleMessage, recoverable: true };
+        await this.#reloadSaved();
+      },
+      onCommitted: async (outcome) => {
+        if (outcome.kind === 'stale') return;
         this.#opportunity = outcome;
         await this.#refreshJourney();
         if (this.#isDisposed()) return;
+        input.onCommitted?.();
         this.#retryKind = 'load';
-      } catch (error) {
-        if (this.#isDisposed()) return;
-        this.#auditionError = { message: errorMessageOf(error), recoverable: true };
-      } finally {
-        if (!this.#isDisposed()) this.#busy = false;
-      }
-    })();
+      },
+    });
+  }
+
+  /** Starts the saved rotation trial, or no-ops when the state does not allow it. */
+  startAudition(): Promise<void> {
+    const snapshot = this.#opportunity;
+    if (this.#blocked('main') || snapshot === null) return Promise.resolve();
+    const read = hoopLegacyAuditionViewOf({ snapshot, busy: false, error: null });
+    if (read === null || !read.canStart) return Promise.resolve();
+    return this.#commitAudition({
+      retryKind: 'auditionStart',
+      staleMessage: 'This save changed while the trial opened. Reload and try again.',
+      execute: () =>
+        startHoopLegacyRotationAudition(
+          { ...this.#commandOf(snapshot.universe), committedAtIso: this.#nowIso() },
+          this.#seasonDependencies(),
+        ),
+    });
   }
 
   /** Reviews the saved trial with one of the decisions the committed evidence allows. */
@@ -2059,7 +1959,7 @@ export class HoopLegacyController {
     decision: import('@hoop-rush/data-contracts').HoopLegacyAuditionVerdict,
   ): Promise<void> {
     const snapshot = this.#opportunity;
-    if (this.#busy || this.#isDisposed() || snapshot === null) return Promise.resolve();
+    if (this.#blocked('main') || snapshot === null) return Promise.resolve();
     const read = hoopLegacyAuditionViewOf({ snapshot, busy: false, error: null });
     if (
       read === null ||
@@ -2068,44 +1968,19 @@ export class HoopLegacyController {
     ) {
       return Promise.resolve();
     }
-    const expectedRevision = snapshot.universe.revision;
     this.#pendingAuditionDecision = decision;
-    this.#busy = true;
-    this.#retryKind = 'auditionReview';
-    this.#auditionError = null;
-    return (async () => {
-      try {
-        const outcome = await reviewHoopLegacyRotationAudition(
-          {
-            universeId: snapshot.universe.universeId,
-            expectedRevision,
-            commandId: this.#commandIdOf(expectedRevision),
-            decision,
-            committedAtIso: this.#nowIso(),
-          },
-          this.#seasonDependencies(),
-        );
-        if (this.#isDisposed()) return;
-        if (outcome.kind === 'stale') {
-          this.#auditionError = {
-            message: 'This save changed while the review opened. Reload and try again.',
-            recoverable: true,
-          };
-          await this.#reloadSaved();
-          return;
-        }
-        this.#opportunity = outcome;
-        await this.#refreshJourney();
-        if (this.#isDisposed()) return;
+    return this.#commitAudition({
+      retryKind: 'auditionReview',
+      staleMessage: 'This save changed while the review opened. Reload and try again.',
+      onCommitted: () => {
         this.#pendingAuditionDecision = null;
-        this.#retryKind = 'load';
-      } catch (error) {
-        if (this.#isDisposed()) return;
-        this.#auditionError = { message: errorMessageOf(error), recoverable: true };
-      } finally {
-        if (!this.#isDisposed()) this.#busy = false;
-      }
-    })();
+      },
+      execute: () =>
+        reviewHoopLegacyRotationAudition(
+          { ...this.#commandOf(snapshot.universe), decision, committedAtIso: this.#nowIso() },
+          this.#seasonDependencies(),
+        ),
+    });
   }
 
   /**
@@ -2114,7 +1989,7 @@ export class HoopLegacyController {
    */
   respondPositionAssignment(response: HoopLegacyPositionResponse): Promise<void> {
     const read = this.#positionAssignment;
-    if (this.#busy || this.#isDisposed() || read === null) return Promise.resolve();
+    if (this.#blocked('main') || read === null) return Promise.resolve();
     const offer = read.offer;
     if (
       read.status !== 'pending' ||
@@ -2124,39 +1999,38 @@ export class HoopLegacyController {
     ) {
       return Promise.resolve();
     }
-    const expectedRevision = read.universe.revision;
     const decisionId = this.#seasonSnapshot?.pendingDecision?.decisionId ?? null;
     const selectedApproach = this.#selectedApproach;
     const selectedDevelopment = this.#selectedDevelopment;
     const developmentSkipped = this.#developmentSkipped;
     this.#pendingPositionResponse = response;
-    this.#busy = true;
-    this.#retryKind = 'position';
-    this.#positionError = null;
-    return (async () => {
-      try {
-        const outcome = await respondHoopLegacyPositionAssignment(
+    return this.#runCommand({
+      busy: 'main',
+      retryKind: 'position',
+      error: 'position',
+      recovery: 'always-recoverable',
+      execute: () =>
+        respondHoopLegacyPositionAssignment(
           {
-            universeId: read.universe.universeId,
-            expectedRevision,
-            commandId: this.#commandIdOf(expectedRevision),
+            ...this.#commandOf(read.universe),
             offerId: offer.offerId,
             response,
             committedAtIso: this.#nowIso(),
           },
           this.#seasonDependencies(),
-        );
-        if (this.#isDisposed()) return;
-        if (outcome.kind === 'stale') {
-          await this.#reloadSaved();
-          if (this.#isDisposed()) return;
-          this.#pendingPositionResponse = response;
-          this.#positionError = {
-            message: 'This save changed while the reply was saved. Reload and try again.',
-            recoverable: true,
-          };
-          return;
-        }
+        ),
+      onStale: () =>
+        this.#reloadWithStaleError(
+          'position',
+          'This save changed while the reply was saved. Reload and try again.',
+          {
+            after: () => {
+              this.#pendingPositionResponse = response;
+            },
+          },
+        ),
+      onCommitted: async (outcome) => {
+        if (outcome.kind === 'stale') return;
         await this.#refreshJourney();
         if (this.#isDisposed()) return;
         if (
@@ -2169,13 +2043,8 @@ export class HoopLegacyController {
         }
         this.#pendingPositionResponse = null;
         this.#retryKind = 'load';
-      } catch (error) {
-        if (this.#isDisposed()) return;
-        this.#positionError = { message: errorMessageOf(error), recoverable: true };
-      } finally {
-        if (!this.#isDisposed()) this.#busy = false;
-      }
-    })();
+      },
+    });
   }
 
   simulateCareer(): Promise<void> {
@@ -2187,13 +2056,13 @@ export class HoopLegacyController {
   }
 
   setOffseasonPlan(planId: HoopLegacyOffseasonPlanId | null): void {
-    if (this.#busy || this.#offseasonBusy) return;
+    if (this.#anyBusy('main', 'offseason')) return;
     this.#selectedPlanId = planId;
     this.#offseasonError = null;
   }
 
   toggleCustomFocus(rating: HoopLegacyRiseRatingKeyFacts): void {
-    if (this.#busy || this.#offseasonBusy) return;
+    if (this.#anyBusy('main', 'offseason')) return;
     if (this.#selectedPlanId !== 'custom') return;
     const existing = this.#customFocus.indexOf(rating);
     if (existing >= 0) {
@@ -2209,19 +2078,19 @@ export class HoopLegacyController {
   }
 
   setDevelopmentFocus(focus: HoopLegacyDevelopmentFocus | null): void {
-    if (this.#busy || this.#offseasonBusy) return;
+    if (this.#anyBusy('main', 'offseason')) return;
     this.#developmentFocus = focus;
     this.#offseasonError = null;
   }
 
   setUpgradeFocus(focus: HoopLegacyDevelopmentFocus | null): void {
-    if (this.#busy || this.#offseasonBusy) return;
+    if (this.#anyBusy('main', 'offseason')) return;
     this.#upgradeFocus = focus;
     this.#offseasonError = null;
   }
 
   setUpgradePoints(points: number): void {
-    if (this.#busy || this.#offseasonBusy) return;
+    if (this.#anyBusy('main', 'offseason')) return;
     if (!Number.isFinite(points)) return;
     const max = this.#maxUpgradePointsOf();
     this.#upgradePoints = Math.max(0, Math.min(max, Math.round(points)));
@@ -2229,19 +2098,19 @@ export class HoopLegacyController {
   }
 
   setContractChoice(choice: HoopLegacyCareerContractChoice): void {
-    if (this.#busy || this.#offseasonBusy) return;
+    if (this.#anyBusy('main', 'offseason')) return;
     this.#contractChoice = choice;
     this.#offseasonError = null;
   }
 
   setVoluntaryRetirement(retire: boolean): void {
-    if (this.#busy || this.#offseasonBusy) return;
+    if (this.#anyBusy('main', 'offseason')) return;
     this.#voluntaryRetirement = retire;
     this.#offseasonError = null;
   }
 
   setFreeAgentOffer(offerId: string): void {
-    if (this.#busy || this.#freeAgencyBusy) return;
+    if (this.#anyBusy('main', 'freeAgency')) return;
     const offers = this.#careerSnapshot?.pendingFreeAgency?.offers ?? [];
     if (!offers.some((offer) => offer.offerId === offerId)) return;
     this.#freeAgentOfferId = offerId;
@@ -2249,7 +2118,7 @@ export class HoopLegacyController {
   }
 
   signFreeAgent(): Promise<void> {
-    if (this.#busy || this.#freeAgencyBusy || this.#isDisposed()) return Promise.resolve();
+    if (this.#blocked('main', 'freeAgency')) return Promise.resolve();
     const pending = this.#careerSnapshot?.pendingFreeAgency ?? null;
     const offer =
       pending?.offers.find((candidate) => candidate.offerId === this.#freeAgentOfferId) ?? null;
@@ -2264,7 +2133,7 @@ export class HoopLegacyController {
   }
 
   selectUnsignedRecoveryTeam(franchiseId: string): void {
-    if (this.#busy || this.#unsignedRecoveryBusy) return;
+    if (this.#anyBusy('main', 'unsignedRecovery')) return;
     const snapshot = this.#unsignedRecovery;
     if (snapshot === null) return;
     if (!snapshot.openings.some((opening) => opening.franchiseId === franchiseId)) return;
@@ -2273,7 +2142,7 @@ export class HoopLegacyController {
   }
 
   selectUnsignedRecoveryFocus(rating: HoopLegacyRiseRatingKeyFacts): void {
-    if (this.#busy || this.#unsignedRecoveryBusy) return;
+    if (this.#anyBusy('main', 'unsignedRecovery')) return;
     const snapshot = this.#unsignedRecovery;
     if (snapshot === null) return;
     if (!this.#recoveryFocusValidOf(snapshot, rating)) return;
@@ -2298,7 +2167,7 @@ export class HoopLegacyController {
 
   /** Takes one saved tryout; a retry reuses the same command and timestamp. */
   attemptUnsignedRecovery(): Promise<void> {
-    if (this.#busy || this.#unsignedRecoveryBusy || this.#isDisposed()) return Promise.resolve();
+    if (this.#blocked('main', 'unsignedRecovery')) return Promise.resolve();
     const snapshot = this.#unsignedRecovery;
     if (snapshot === null || snapshot.player === null || !snapshot.canAttempt) {
       return Promise.resolve();
@@ -2331,35 +2200,32 @@ export class HoopLegacyController {
     this.#pendingRecoveryAttempt = attempt;
     this.#selectedRecoveryFranchiseId = franchiseId;
     this.#selectedRecoveryFocus = focusRating;
-    this.#unsignedRecoveryBusy = true;
-    this.#unsignedRecoveryError = null;
-    this.#retryKind = 'unsignedRecovery';
-    return (async () => {
-      try {
-        const outcome = await attemptHoopLegacyUnsignedRecovery(
+    return this.#runCommand({
+      busy: 'unsignedRecovery',
+      retryKind: 'unsignedRecovery',
+      error: 'unsignedRecovery',
+      execute: () =>
+        attemptHoopLegacyUnsignedRecovery(
           {
-            universeId: snapshot.universe.universeId,
-            expectedRevision,
-            commandId: attempt.commandId,
+            ...this.#commandOf(snapshot.universe, expectedRevision, attempt.commandId),
             franchiseId: attempt.franchiseId,
             focusRating: attempt.focusRating,
             committedAtIso: attempt.committedAtIso,
           },
           { repository: this.#requireRepository() },
-        );
-        if (this.#isDisposed()) return;
-        if (outcome.kind === 'stale') {
-          this.#pendingRecoveryAttempt = null;
-          await this.#reloadSaved();
-          if (this.#isDisposed()) return;
-          this.#retryKind = 'load';
-          this.#unsignedRecoveryError = {
-            message:
-              'This save changed while the tryout was open. The latest openings are loaded; choose again.',
-            recoverable: true,
-          };
-          return;
-        }
+        ),
+      onStale: () =>
+        this.#reloadWithStaleError(
+          'unsignedRecovery',
+          'This save changed while the tryout was open. The latest openings are loaded; choose again.',
+          {
+            before: () => {
+              this.#pendingRecoveryAttempt = null;
+            },
+          },
+        ),
+      onCommitted: async (outcome) => {
+        if (outcome.kind === 'stale') return;
         this.#pendingRecoveryAttempt = null;
         this.#unsignedRecovery = {
           universe: outcome.universe,
@@ -2376,21 +2242,13 @@ export class HoopLegacyController {
         await this.#refreshJourney();
         if (this.#isDisposed()) return;
         this.#retryKind = 'load';
-      } catch (error) {
-        if (this.#isDisposed()) return;
-        this.#unsignedRecoveryError = {
-          message: errorMessageOf(error),
-          recoverable: !(error instanceof SaveLoadError),
-        };
-      } finally {
-        if (!this.#isDisposed()) this.#unsignedRecoveryBusy = false;
-      }
-    })();
+      },
+    });
   }
 
   /** Moves the league calendar on while unsigned: simulate, or roll the season over. */
   advanceLeagueWhileUnsigned(): Promise<void> {
-    if (this.#busy || this.#unsignedRecoveryBusy || this.#isDisposed()) return Promise.resolve();
+    if (this.#blocked('main', 'unsignedRecovery')) return Promise.resolve();
     if (this.#careerSnapshot?.career?.status !== 'free-agent') return Promise.resolve();
     return this.#seasonSnapshot?.stage === 'complete'
       ? this.advanceOffseason()
@@ -2398,7 +2256,7 @@ export class HoopLegacyController {
   }
 
   selectCapBreakerGrant(grantId: string): void {
-    if (this.#busy || this.#capBreakersBusy) return;
+    if (this.#anyBusy('main', 'capBreakers')) return;
     const grants = this.#capBreakers?.grants ?? [];
     if (!grants.some((grant) => grant.grantId === grantId && grant.spent === null)) return;
     this.#selectedCapGrantId = grantId;
@@ -2406,7 +2264,7 @@ export class HoopLegacyController {
   }
 
   selectCapBreakerRating(rating: HoopLegacyRiseRatingKeyFacts): void {
-    if (this.#busy || this.#capBreakersBusy) return;
+    if (this.#anyBusy('main', 'capBreakers')) return;
     const caps = this.#capBreakers?.caps ?? null;
     if (caps === null || caps[rating] >= 99) return;
     this.#selectedCapRating = rating;
@@ -2430,9 +2288,39 @@ export class HoopLegacyController {
     return entry === undefined ? null : (entry[0] as HoopLegacyRiseRatingKeyFacts);
   }
 
+  #commitCapBreaker<Outcome extends CapBreakerOutcome>(
+    action: 'claim' | 'spend',
+    execute: () => Promise<Outcome>,
+    resultOf: (
+      receipt: Extract<Outcome, { readonly kind: 'committed' | 'replayed' }>['receipt'],
+    ) => string,
+    staleMessage: string,
+  ): Promise<void> {
+    return this.#runCommand({
+      busy: 'capBreakers',
+      retryKind: 'capBreakers',
+      error: 'capBreakers',
+      begin: () => {
+        this.#capBreakersResult = null;
+        this.#pendingCapBreakerAction = action;
+      },
+      execute: async () => execute(),
+      onStale: () => this.#reloadWithStaleError('capBreakers', staleMessage),
+      onCommitted: async (outcome) => {
+        if (outcome.kind === 'stale') return;
+        await this.#refreshJourney();
+        if (this.#isDisposed()) return;
+        if (outcome.kind !== 'committed' && outcome.kind !== 'replayed') return;
+        this.#capBreakersResult = resultOf(outcome.receipt);
+        this.#pendingCapBreakerAction = null;
+        this.#retryKind = 'load';
+      },
+    });
+  }
+
   /** Claims the breaker the saved completed season actually qualified for. */
   claimCapBreaker(): Promise<void> {
-    if (this.#busy || this.#capBreakersBusy || this.#isDisposed()) return Promise.resolve();
+    if (this.#blocked('main', 'capBreakers')) return Promise.resolve();
     const snapshot = this.#capBreakers;
     const universe = this.#snapshot?.universe ?? null;
     const caps = snapshot?.caps ?? null;
@@ -2449,57 +2337,25 @@ export class HoopLegacyController {
     const expectedRevision = universe.revision;
     const commandId = this.#capBreakerCommandId('claim', expectedRevision);
     const committedAtIso = this.#nowIso();
-    this.#capBreakersBusy = true;
-    this.#capBreakersError = null;
-    this.#capBreakersResult = null;
-    this.#retryKind = 'capBreakers';
-    this.#pendingCapBreakerAction = 'claim';
-    return (async () => {
-      try {
-        const outcome = await claimHoopLegacyEarnedCapBreaker(
+    return this.#commitCapBreaker(
+      'claim',
+      () =>
+        claimHoopLegacyEarnedCapBreaker(
           {
-            universeId: universe.universeId,
-            expectedRevision,
-            commandId,
+            ...this.#commandOf(universe, expectedRevision, commandId),
             seasonKey: earned.seasonKey,
             committedAtIso,
           },
           { repository: this.#requireRepository() },
-        );
-        if (this.#isDisposed()) return;
-        if (outcome.kind === 'stale') {
-          await this.#reloadSaved();
-          if (this.#isDisposed()) return;
-          this.#retryKind = 'load';
-          this.#capBreakersError = {
-            message:
-              'This save changed while the breaker was open. The latest state is loaded; claim again.',
-            recoverable: true,
-          };
-          return;
-        }
-        await this.#refreshJourney();
-        if (this.#isDisposed()) return;
-        if (outcome.kind !== 'committed' && outcome.kind !== 'replayed') return;
-        this.#capBreakersResult = `Earned · ${outcome.receipt.label} One breaker is ready to spend.`;
-        this.#pendingCapBreakerAction = null;
-        this.#retryKind = 'load';
-      } catch (error) {
-        if (!this.#isDisposed()) {
-          this.#capBreakersError = {
-            message: errorMessageOf(error),
-            recoverable: !(error instanceof SaveLoadError),
-          };
-        }
-      } finally {
-        if (!this.#isDisposed()) this.#capBreakersBusy = false;
-      }
-    })();
+        ),
+      (receipt) => `Earned · ${receipt.label} One breaker is ready to spend.`,
+      'This save changed while the breaker was open. The latest state is loaded; claim again.',
+    );
   }
 
   /** Spends one saved grant on a single cap below the ceiling, never a rating. */
   spendCapBreaker(): Promise<void> {
-    if (this.#busy || this.#capBreakersBusy || this.#isDisposed()) return Promise.resolve();
+    if (this.#blocked('main', 'capBreakers')) return Promise.resolve();
     const snapshot = this.#capBreakers;
     const universe = this.#snapshot?.universe ?? null;
     const caps = snapshot?.caps ?? null;
@@ -2513,57 +2369,26 @@ export class HoopLegacyController {
     const expectedRevision = universe.revision;
     const commandId = this.#capBreakerCommandId('spend', expectedRevision);
     const committedAtIso = this.#nowIso();
-    this.#capBreakersBusy = true;
-    this.#capBreakersError = null;
-    this.#capBreakersResult = null;
-    this.#retryKind = 'capBreakers';
-    this.#pendingCapBreakerAction = 'spend';
-    return (async () => {
-      try {
-        const outcome = await spendHoopLegacyCapBreaker(
+    return this.#commitCapBreaker(
+      'spend',
+      () =>
+        spendHoopLegacyCapBreaker(
           {
-            universeId: universe.universeId,
-            expectedRevision,
-            commandId,
+            ...this.#commandOf(universe, expectedRevision, commandId),
             grantId,
             rating,
             committedAtIso,
           },
           { repository: this.#requireRepository() },
-        );
-        if (this.#isDisposed()) return;
-        if (outcome.kind === 'stale') {
-          await this.#reloadSaved();
-          if (this.#isDisposed()) return;
-          this.#retryKind = 'load';
-          this.#capBreakersError = {
-            message:
-              'This save changed while the breaker was open. The latest state is loaded; choose again.',
-            recoverable: true,
-          };
-          return;
-        }
-        await this.#refreshJourney();
-        if (this.#isDisposed()) return;
-        if (outcome.kind !== 'committed' && outcome.kind !== 'replayed') return;
-        this.#capBreakersResult = `${hoopLegacyRatingLabelOf(rating)} cap ${String(outcome.receipt.capBefore)} → ${String(outcome.receipt.capAfter)}. Current ${String(outcome.receipt.current)} and ${String(outcome.receipt.overall)} OVR unchanged.`;
-        this.#pendingCapBreakerAction = null;
-        this.#retryKind = 'load';
-      } catch (error) {
-        if (!this.#isDisposed()) {
-          this.#capBreakersError = {
-            message: errorMessageOf(error),
-            recoverable: !(error instanceof SaveLoadError),
-          };
-        }
-      } finally {
-        if (!this.#isDisposed()) this.#capBreakersBusy = false;
-      }
-    })();
+        ),
+      (receipt) =>
+        `${hoopLegacyRatingLabelOf(rating)} cap ${String(receipt.capBefore)} → ${String(receipt.capAfter)}. Current ${String(receipt.current)} and ${String(receipt.overall)} OVR unchanged.`,
+      'This save changed while the breaker was open. The latest state is loaded; choose again.',
+    );
   }
 
   setCareerPlaystyleTendency(key: HoopLegacyPlaystyleTendencyKey, value: number): void {
-    if (this.#busy || this.#playstyleBusy) return;
+    if (this.#anyBusy('main', 'playstyle')) return;
     if (!Number.isFinite(value)) return;
     const control = this.#playstyle?.controls.find((entry) => entry.key === key);
     if (control === undefined || control.value === null) return;
@@ -2575,7 +2400,7 @@ export class HoopLegacyController {
   }
 
   clearCareerPlaystyleTendency(key: HoopLegacyPlaystyleTendencyKey): void {
-    if (this.#busy || this.#playstyleBusy) return;
+    if (this.#anyBusy('main', 'playstyle')) return;
     const saved = this.#playstyle?.controls.find((entry) => entry.key === key)?.value ?? null;
     if (saved === null) return;
     this.#playstyleDraft = { ...this.#playstyleDraft, [key]: saved };
@@ -2595,10 +2420,7 @@ export class HoopLegacyController {
   #playstyleAttemptOf(revision: number): { commandId: CommandId; committedAtIso: string } {
     let attempt = this.#playstyleCommands.get(revision);
     if (attempt === undefined) {
-      attempt = {
-        commandId: this.#commandIdFor(revision),
-        committedAtIso: this.#nowIso(),
-      };
+      attempt = { commandId: this.#commandIdFor(revision), committedAtIso: this.#nowIso() };
       this.#playstyleCommands.set(revision, attempt);
     }
     return attempt;
@@ -2653,7 +2475,7 @@ export class HoopLegacyController {
    * in the panel instead of a generic failure.
    */
   savePlaystyle(): Promise<void> {
-    if (this.#busy || this.#playstyleBusy || this.#isDisposed()) return Promise.resolve();
+    if (this.#blocked('main', 'playstyle')) return Promise.resolve();
     const snapshot = this.#playstyle;
     const universe = this.#snapshot?.universe ?? null;
     if (snapshot === null || universe === null || snapshot.tendencies === null) {
@@ -2673,35 +2495,34 @@ export class HoopLegacyController {
       developmentSkipped: this.#developmentSkipped,
       freeAgentOfferId: this.#freeAgentOfferId,
     };
-    this.#playstyleBusy = true;
-    this.#playstyleError = null;
-    this.#playstyleResult = null;
-    this.#retryKind = 'playstyle';
-    return (async () => {
-      try {
-        const outcome = await updateHoopLegacyPlaystyle(
+    return this.#runCommand({
+      busy: 'playstyle',
+      retryKind: 'playstyle',
+      error: 'playstyle',
+      begin: () => {
+        this.#playstyleResult = null;
+      },
+      execute: () =>
+        updateHoopLegacyPlaystyle(
           {
-            universeId: universe.universeId,
-            expectedRevision,
-            commandId: attempt.commandId,
+            ...this.#commandOf(universe, expectedRevision, attempt.commandId),
             tendencies,
             committedAtIso: attempt.committedAtIso,
           },
           { repository: this.#requireRepository() },
-        );
-        if (this.#isDisposed()) return;
-        if (outcome.kind === 'stale') {
-          await this.#reloadSaved();
-          if (this.#isDisposed()) return;
-          this.#restoreActiveStops(preserved);
-          this.#retryKind = 'load';
-          this.#playstyleError = {
-            message:
-              'This save changed while the play style was open. The latest style is loaded; set it again and save.',
-            recoverable: true,
-          };
-          return;
-        }
+        ),
+      onStale: () =>
+        this.#reloadWithStaleError(
+          'playstyle',
+          'This save changed while the play style was open. The latest style is loaded; set it again and save.',
+          {
+            after: () => {
+              this.#restoreActiveStops(preserved);
+            },
+          },
+        ),
+      onCommitted: async (outcome) => {
+        if (outcome.kind === 'stale') return;
         await this.#refreshJourney();
         if (this.#isDisposed()) return;
         this.#restoreActiveStops(preserved);
@@ -2725,21 +2546,12 @@ export class HoopLegacyController {
           .join('; ');
         this.#playstyleResult = `Play style saved${changes.length > 0 ? ` · ${changes}` : ''}. Ratings, caps, and ${String(outcome.receipt.overall)} OVR unchanged; the new style applies from your next game.`;
         this.#retryKind = 'load';
-      } catch (error) {
-        if (!this.#isDisposed()) {
-          this.#playstyleError = {
-            message: errorMessageOf(error),
-            recoverable: !(error instanceof SaveLoadError),
-          };
-        }
-      } finally {
-        if (!this.#isDisposed()) this.#playstyleBusy = false;
-      }
-    })();
+      },
+    });
   }
 
   selectHistorySeason(seasonKey: string | null): Promise<void> {
-    if (this.#historyBusy) return Promise.resolve();
+    if (this.#anyBusy('history')) return Promise.resolve();
     if (seasonKey === this.#selectedHistorySeasonKey && this.#seasonHistory !== null) {
       return Promise.resolve();
     }
@@ -2749,11 +2561,11 @@ export class HoopLegacyController {
       this.#historyError = null;
       return Promise.resolve();
     }
-    this.#historyBusy = true;
-    this.#historyError = null;
-    return (async () => {
-      try {
-        const history = await openHoopLegacySeasonHistory(
+    return this.#runTask({
+      busy: 'history',
+      error: 'history',
+      execute: () =>
+        openHoopLegacySeasonHistory(
           {
             universeId: this.#universeId,
             seasonKey,
@@ -2761,24 +2573,15 @@ export class HoopLegacyController {
             limit: 12,
           },
           this.#seasonDependencies(),
-        );
-        if (this.#isDisposed()) return;
+        ),
+      onResult: (history) => {
         this.#seasonHistory = history;
-      } catch (error) {
-        if (!this.#isDisposed()) {
-          this.#historyError = {
-            message: errorMessageOf(error),
-            recoverable: !(error instanceof SaveLoadError),
-          };
-        }
-      } finally {
-        if (!this.#isDisposed()) this.#historyBusy = false;
-      }
-    })();
+      },
+    });
   }
 
   advanceOffseason(): Promise<void> {
-    if (this.#busy || this.#offseasonBusy || this.#isDisposed()) return Promise.resolve();
+    if (this.#blocked('main', 'offseason')) return Promise.resolve();
     // Unsigned careers roll over with a null career payload below; the league
     // ages the athlete and rebuilds the market for the new season.
     const season = this.#seasonSnapshot;
@@ -2804,17 +2607,15 @@ export class HoopLegacyController {
       player?.contractYearsRemaining !== null &&
       player?.contractYearsRemaining !== undefined &&
       player.contractYearsRemaining <= 1;
-    this.#offseasonBusy = true;
-    this.#offseasonError = null;
-    this.#retryKind = 'offseason';
-    return (async () => {
-      try {
-        const outcome = await advanceHoopLegacyOffseason(
+    return this.#runCommand({
+      busy: 'offseason',
+      retryKind: 'offseason',
+      error: 'offseason',
+      execute: () =>
+        advanceHoopLegacyOffseason(
           {
-            universeId: universe.universeId,
-            expectedRevision: universe.revision,
+            ...this.#commandOf(universe),
             expectedSeasonKey: universe.seasonKey,
-            commandId: this.#commandIdOf(universe.revision),
             committedAtIso: this.#nowIso(),
             career: active
               ? {
@@ -2833,12 +2634,9 @@ export class HoopLegacyController {
             waivers: [],
           },
           this.#seasonDependencies(),
-        );
-        if (this.#isDisposed()) return;
-        if (outcome.kind === 'stale') {
-          await this.#reloadSaved();
-          return;
-        }
+        ),
+      onCommitted: async (outcome) => {
+        if (outcome.kind === 'stale') return;
         if (outcome.trainingCamp !== null) {
           this.#camp = { seasonKey: completedSeasonKey, outcome: outcome.trainingCamp };
           this.#campDismissed = false;
@@ -2853,16 +2651,8 @@ export class HoopLegacyController {
         if (this.#isDisposed()) return;
         await this.#loadCareerHistoryIfNeeded();
         this.#retryKind = 'load';
-      } catch (error) {
-        if (this.#isDisposed()) return;
-        this.#offseasonError = {
-          message: errorMessageOf(error),
-          recoverable: !(error instanceof SaveLoadError),
-        };
-      } finally {
-        if (!this.#isDisposed()) this.#offseasonBusy = false;
-      }
-    })();
+      },
+    });
   }
 
   pauseSimulation(): void {
@@ -2904,13 +2694,7 @@ export class HoopLegacyController {
   }
 
   retry(): Promise<void> {
-    if (
-      this.#busy ||
-      this.#freeAgencyBusy ||
-      this.#capBreakersBusy ||
-      this.#unsignedRecoveryBusy ||
-      this.#playstyleBusy
-    ) {
+    if (this.#anyBusy('main', 'freeAgency', 'capBreakers', 'unsignedRecovery', 'playstyle')) {
       return Promise.resolve();
     }
     if (this.#retryKind === 'create') return this.continueFromSetup();
@@ -2957,59 +2741,59 @@ export class HoopLegacyController {
     return season !== null && season.stage !== 'complete' && season.pendingDecision === null;
   }
 
+  async #advanceSeasonStep(season: HoopLegacySeasonSnapshot): Promise<boolean> {
+    const universe = season.universe;
+    const dependencies = this.#seasonDependencies();
+    const outcome =
+      season.stage === 'regular-season'
+        ? await advanceHoopLegacySeason(
+            {
+              ...this.#commandOf(universe),
+              expectedFixtureIndex: universe.nextFixtureIndex,
+              maxFixtures: 64,
+              committedAtIso: this.#nowIso(),
+            },
+            dependencies,
+          )
+        : await advanceHoopLegacyPlayoffs(
+            {
+              ...this.#commandOf(universe),
+              expectedPlayoffGames: season.playoffGamesPlayed,
+              maxGames: 30,
+              committedAtIso: this.#nowIso(),
+            },
+            dependencies,
+          );
+    if (this.#isDisposed()) return false;
+    if (outcome.kind === 'stale') {
+      await this.#reloadSaved();
+      return false;
+    }
+    this.#applySeasonOutcome(outcome);
+    return true;
+  }
+
   #advance(mode: 'career' | 'next'): Promise<void> {
-    if (this.#busy || this.#isDisposed() || !this.#canAdvance()) return Promise.resolve();
-    this.#busy = true;
-    this.#simulating = true;
-    this.#pauseRequested = false;
-    this.#actionError = null;
-    this.#retryKind = mode === 'career' ? 'season' : 'next';
-    return (async () => {
-      try {
+    if (this.#blocked('main') || !this.#canAdvance()) return Promise.resolve();
+    return this.#runTask({
+      busy: 'main',
+      retryKind: mode === 'career' ? 'season' : 'next',
+      error: 'action',
+      begin: () => {
+        this.#simulating = true;
+        this.#pauseRequested = false;
+      },
+      finish: () => {
+        this.#simulating = false;
+        this.#pauseRequested = false;
+      },
+      execute: async () => {
         await this.#ensureHealthProfiles();
         for (let step = 0; step < 200; step += 1) {
           if (this.#isDisposed()) return;
           const season = this.#seasonSnapshot;
           if (season === null || !this.#canAdvance()) break;
-          const universe = season.universe;
-          const dependencies = this.#seasonDependencies();
-          if (season.stage === 'regular-season') {
-            const outcome = await advanceHoopLegacySeason(
-              {
-                universeId: universe.universeId,
-                expectedRevision: universe.revision,
-                expectedFixtureIndex: universe.nextFixtureIndex,
-                commandId: this.#commandIdOf(universe.revision),
-                maxFixtures: 64,
-                committedAtIso: this.#nowIso(),
-              },
-              dependencies,
-            );
-            if (this.#isDisposed()) return;
-            if (outcome.kind === 'stale') {
-              await this.#reloadSaved();
-              break;
-            }
-            this.#applySeasonOutcome(outcome);
-          } else {
-            const outcome = await advanceHoopLegacyPlayoffs(
-              {
-                universeId: universe.universeId,
-                expectedRevision: universe.revision,
-                expectedPlayoffGames: season.playoffGamesPlayed,
-                commandId: this.#commandIdOf(universe.revision),
-                maxGames: 30,
-                committedAtIso: this.#nowIso(),
-              },
-              dependencies,
-            );
-            if (this.#isDisposed()) return;
-            if (outcome.kind === 'stale') {
-              await this.#reloadSaved();
-              break;
-            }
-            this.#applySeasonOutcome(outcome);
-          }
+          if (!(await this.#advanceSeasonStep(season))) break;
           const current = this.#seasonSnapshot;
           if (current === null) break;
           if (current.stage === 'complete') {
@@ -3021,28 +2805,17 @@ export class HoopLegacyController {
           if (mode === 'next') break;
           if (this.#pauseRequested) break;
         }
+      },
+      onResult: async () => {
         await this.#refreshJourney();
         await this.#refreshSeasonDestinationIfShown();
         await this.#refreshPostseasonIfShown();
-      } catch (error) {
-        if (!this.#isDisposed()) {
-          this.#actionError = {
-            message: errorMessageOf(error),
-            recoverable: !(error instanceof SaveLoadError),
-          };
-        }
-      } finally {
-        if (!this.#isDisposed()) {
-          this.#busy = false;
-          this.#simulating = false;
-          this.#pauseRequested = false;
-        }
-      }
-    })();
+      },
+    });
   }
 
   #runChoice(mode: ChoiceMode): Promise<void> {
-    if (this.#busy || this.#isDisposed()) return Promise.resolve();
+    if (this.#blocked('main')) return Promise.resolve();
     const season = this.#seasonSnapshot;
     const decision = season?.pendingDecision ?? null;
     if (season === null || decision === null) return Promise.resolve();
@@ -3058,7 +2831,6 @@ export class HoopLegacyController {
       return Promise.resolve();
     }
     const universe = season.universe;
-    const expectedRevision = universe.revision;
     const offer = season.pendingDevelopment;
     const picked =
       decision.phase === 'regular-season' &&
@@ -3069,49 +2841,57 @@ export class HoopLegacyController {
         ? { offerId: offer.offerId, rating: this.#selectedDevelopment }
         : null;
     const command = {
-      universeId: universe.universeId,
-      expectedRevision,
-      commandId: this.#commandIdOf(expectedRevision),
+      ...this.#commandOf(universe),
       decisionId: decision.decisionId,
       approach,
       ...(picked === null ? {} : { development: picked }),
       committedAtIso: this.#nowIso(),
     };
-    this.#busy = true;
-    this.#simulating = false;
-    this.#actionError = null;
-    this.#retryKind = mode === 'watch' ? 'watch' : 'decision';
-    return (async () => {
-      try {
+    let watched: WatchedFacts | null = null;
+    return this.#runCommand({
+      busy: 'main',
+      retryKind: mode === 'watch' ? 'watch' : 'decision',
+      error: 'action',
+      begin: () => {
+        this.#simulating = false;
+      },
+      finish: () => {
+        this.#simulating = false;
+      },
+      execute: async (): Promise<ChoiceOutcome | null> => {
         await this.#ensureHealthProfiles();
-        let watched: WatchedFacts | null = null;
+        if (this.#isDisposed()) return null;
         if (mode === 'watch') {
           try {
             watched = await this.#watchFacts(universe, decision, approach);
           } catch (error) {
             const message = errorMessageOf(error);
             if (message.toLowerCase().includes('forfeit')) {
-              this.#retryKind = 'decision';
-              this.#actionError = {
-                message:
-                  'This game is a forfeit because a team cannot field five available players. Simulate the game to record the 2–0 result.',
-                recoverable: true,
-              };
-              return;
+              return { kind: 'forfeit' };
             }
             throw error;
           }
         }
-        if (this.#isDisposed()) return;
-        const outcome = await submitHoopLegacyPregameChoice(
+        if (this.#isDisposed()) return null;
+        return submitHoopLegacyPregameChoice(
           command,
           watched === null ? this.#seasonDependencies() : this.#watchedDependencies(watched),
         );
-        if (this.#isDisposed()) return;
-        if (outcome.kind === 'stale') {
-          await this.#reloadSaved();
-          await this.#refreshSeasonDestinationIfShown();
-          await this.#refreshPostseasonIfShown();
+      },
+      onStale: async () => {
+        await this.#reloadSaved();
+        await this.#refreshSeasonDestinationIfShown();
+        await this.#refreshPostseasonIfShown();
+      },
+      onCommitted: async (outcome) => {
+        if (outcome.kind === 'stale') return;
+        if (outcome.kind === 'forfeit') {
+          this.#retryKind = 'decision';
+          this.#actionError = {
+            message:
+              'This game is a forfeit because a team cannot field five available players. Simulate the game to record the 2–0 result.',
+            recoverable: true,
+          };
           return;
         }
         this.#applySeasonOutcome(outcome);
@@ -3127,19 +2907,8 @@ export class HoopLegacyController {
         await this.#refreshSeasonDestinationIfShown();
         await this.#refreshPostseasonIfShown();
         this.#retryKind = 'load';
-      } catch (error) {
-        if (this.#isDisposed()) return;
-        this.#actionError = {
-          message: errorMessageOf(error),
-          recoverable: !(error instanceof SaveLoadError),
-        };
-      } finally {
-        if (!this.#isDisposed()) {
-          this.#busy = false;
-          this.#simulating = false;
-        }
-      }
-    })();
+      },
+    });
   }
 
   async #watchFacts(
@@ -3220,10 +2989,7 @@ export class HoopLegacyController {
           request.fixtures[0]?.fixture.fixtureId === watched.fixtureId
         ) {
           return Promise.resolve([
-            {
-              facts: watched.facts as HoopLegacyGameFacts,
-              approach: watched.applied,
-            },
+            { facts: watched.facts as HoopLegacyGameFacts, approach: watched.applied },
           ]);
         }
         return base.simulateSeasonBatch(request);
@@ -3350,51 +3116,19 @@ export class HoopLegacyController {
     this.#seasonSummary = summary;
   }
 
-  async #readJourney(snapshot: Awaited<ReturnType<typeof openHoopLegacyUniverse>>) {
-    if (snapshot === null) {
-      return {
-        snapshot: null,
-        careerSnapshot: null,
-        season: null,
-        summary: null,
-        statLine: null,
-        plans: null,
-        positionAssignment: null,
-        unsignedRecovery: null,
-        playstyle: null,
-      };
-    }
+  async #readJourney(snapshot: HoopLegacyUniverseSnapshot | null): Promise<HoopLegacyJourney> {
+    if (snapshot === null) return emptyHoopLegacyJourney();
     const careerSnapshot = await this.#openCareer();
     if (careerSnapshot?.career == null || careerSnapshot.career.status === 'awaiting-signing') {
-      return {
-        snapshot,
-        careerSnapshot,
-        season: null,
-        summary: null,
-        statLine: null,
-        plans: null,
-        positionAssignment: null,
-        unsignedRecovery: null,
-        playstyle: null,
-      };
+      return emptyHoopLegacyJourney(snapshot, careerSnapshot);
     }
     const season = await openHoopLegacySeason(
       { universeId: this.#universeId },
       this.#seasonDependencies(),
     );
-    if (this.#isDisposed()) {
-      return {
-        snapshot,
-        careerSnapshot,
-        season: null,
-        summary: null,
-        statLine: null,
-        plans: null,
-        positionAssignment: null,
-        unsignedRecovery: null,
-        playstyle: null,
-      };
-    }
+    if (this.#isDisposed()) return emptyHoopLegacyJourney(snapshot, careerSnapshot);
+    const dependencies = this.#seasonDependencies();
+    const repository = this.#requireRepository();
     const [
       summary,
       statLine,
@@ -3409,35 +3143,29 @@ export class HoopLegacyController {
         ? Promise.resolve(null)
         : openHoopLegacySeasonSummary(
             { universeId: this.#universeId, seasonKey: season.universe.seasonKey },
-            this.#seasonDependencies(),
+            dependencies,
           ),
-      openHoopLegacySeasonStatLine({ universeId: this.#universeId }, this.#seasonDependencies()),
+      openHoopLegacySeasonStatLine({ universeId: this.#universeId }, dependencies),
       season?.stage === 'complete'
-        ? openHoopLegacyOffseasonPlans({ universeId: this.#universeId }, this.#seasonDependencies())
+        ? openHoopLegacyOffseasonPlans({ universeId: this.#universeId }, dependencies)
         : Promise.resolve(null),
-      openHoopLegacyRookieOpportunity(
-        { universeId: this.#universeId },
-        this.#seasonDependencies(),
-      ).catch(() => null),
-      openHoopLegacyCapBreakers({ universeId: this.#universeId }, this.#seasonDependencies()),
+      openHoopLegacyRookieOpportunity({ universeId: this.#universeId }, dependencies).catch(
+        () => null,
+      ),
+      openHoopLegacyCapBreakers({ universeId: this.#universeId }, dependencies),
       // Older saves and non-roster careers have no position facts; a failed read
       // must never block the existing pregame stop.
-      openHoopLegacyPositionAssignment(
-        { universeId: this.#universeId },
-        this.#seasonDependencies(),
-      ).catch(() => null),
+      openHoopLegacyPositionAssignment({ universeId: this.#universeId }, dependencies).catch(
+        () => null,
+      ),
       careerSnapshot.career.status === 'free-agent'
-        ? openHoopLegacyUnsignedRecovery(
-            { universeId: this.#universeId },
-            { repository: this.#requireRepository() },
-          ).catch(() => null)
+        ? openHoopLegacyUnsignedRecovery({ universeId: this.#universeId }, { repository }).catch(
+            () => null,
+          )
         : Promise.resolve(null),
       // The live style reads the roster the journey already opened; a failed
       // read leaves ratings and decisions exactly as shipped, panel hidden.
-      openHoopLegacyPlaystyle(
-        { universeId: this.#universeId },
-        { repository: this.#requireRepository() },
-      ).catch(() => null),
+      openHoopLegacyPlaystyle({ universeId: this.#universeId }, { repository }).catch(() => null),
     ]);
     // The line carries the season of its own atomic facts transaction. Publish
     // it only when that season is the one this refresh displays, so a rollover
@@ -3464,19 +3192,7 @@ export class HoopLegacyController {
     };
   }
 
-  #applyJourney(journey: {
-    readonly snapshot: Awaited<ReturnType<typeof openHoopLegacyUniverse>> | null;
-    readonly careerSnapshot: HoopLegacyCareerSnapshot | null;
-    readonly season: HoopLegacySeasonSnapshot | null;
-    readonly summary: HoopLegacySeasonSummary | null;
-    readonly statLine: HoopLegacyPlayerSeasonSummary | null;
-    readonly plans?: HoopLegacyOffseasonPlansSnapshot | null;
-    readonly opportunity?: HoopLegacyRookieOpportunitySnapshot | null;
-    readonly capBreakers?: HoopLegacyCapBreakerSnapshot | null;
-    readonly positionAssignment?: HoopLegacyPositionAssignmentSnapshot | null;
-    readonly unsignedRecovery?: HoopLegacyUnsignedRecoverySnapshot | null;
-    readonly playstyle?: HoopLegacyPlaystyleSnapshot | null;
-  }): void {
+  #applyJourney(journey: HoopLegacyJourney): void {
     const universe = journey.snapshot?.universe ?? null;
     if (universe !== null && journey.careerSnapshot?.career == null) {
       this.#careerSetup = universe.universeKind === 'custom' ? { mode: 'lab' } : { mode: 'rise' };
@@ -3546,21 +3262,7 @@ export class HoopLegacyController {
   }
 
   #applyEmptyJourney(): void {
-    this.#applyJourney({
-      snapshot: null,
-      careerSnapshot: null,
-      season: null,
-      summary: null,
-      statLine: null,
-    });
-    this.#snapshot = null;
-    this.#careerSnapshot = null;
-    this.#seasonSnapshot = null;
-    this.#seasonSummary = null;
-    this.#seasonStatLine = null;
-    this.#gamecastPlayers = {};
-    this.#clearCareerHistory();
-    this.#resetOffseasonChoices();
+    this.#applyJourney(emptyHoopLegacyJourney());
   }
 
   #builderDraftForSetup(): HoopLegacyBuilderDraft {
@@ -3720,6 +3422,57 @@ export class HoopLegacyController {
     return this.#disposed;
   }
 
+  #anyBusy(...channels: readonly HoopLegacyBusyChannel[]): boolean {
+    return channels.some((channel) => this.#busyGetters[channel]());
+  }
+
+  #blocked(...channels: readonly HoopLegacyBusyChannel[]): boolean {
+    return this.#isDisposed() || this.#anyBusy(...channels);
+  }
+
+  #runTask<Result>(task: HoopLegacyControllerTask<Result>): Promise<void> {
+    this.#busySetters[task.busy](true);
+    if (task.retryKind !== undefined) this.#retryKind = task.retryKind;
+    this.#errorSetters[task.error](null);
+    task.begin?.();
+    return runHoopLegacyTask({
+      isDisposed: () => this.#isDisposed(),
+      execute: task.execute,
+      onResult: task.onResult,
+      onError: (error) => {
+        if (task.onError !== undefined) {
+          task.onError(error);
+          return;
+        }
+        this.#errorSetters[task.error](
+          hoopLegacyControllerErrorOf(error, task.recovery ?? 'save-aware'),
+        );
+      },
+      onFinish: () => {
+        this.#busySetters[task.busy](false);
+        task.finish?.();
+      },
+    });
+  }
+
+  #runCommand<Outcome extends { readonly kind: string }>(
+    task: HoopLegacyControllerCommandTask<Outcome>,
+  ): Promise<void> {
+    const { onStale, onCommitted, ...base } = task;
+    return this.#runTask({
+      ...base,
+      onResult: async (outcome) => {
+        if (outcome === null) return;
+        if (outcome.kind === 'stale') {
+          if (onStale !== undefined) await onStale(outcome);
+          else await this.#reloadSaved();
+          return;
+        }
+        await onCommitted(outcome);
+      },
+    });
+  }
+
   #applyCareerOutcome(outcome: {
     readonly universe: HoopLegacyUniverse;
     readonly career: HoopLegacyCareerSnapshot['career'];
@@ -3768,6 +3521,19 @@ export class HoopLegacyController {
     this.#campDismissed = campDismissed;
   }
 
+  async #reloadWithStaleError(
+    channel: HoopLegacyErrorChannel,
+    message: string,
+    hooks: { readonly before?: () => void; readonly after?: () => void } = {},
+  ): Promise<void> {
+    hooks.before?.();
+    await this.#reloadSaved();
+    if (this.#isDisposed()) return;
+    this.#retryKind = 'load';
+    hooks.after?.();
+    this.#errorSetters[channel]({ message, recoverable: true });
+  }
+
   #runLoad(message: string, action: () => Promise<void>): Promise<void> {
     if (this.#busy || this.#isDisposed()) return Promise.resolve();
     this.#busy = true;
@@ -3794,6 +3560,18 @@ export class HoopLegacyController {
     })();
   }
 
+  async #loadEraOptions(): Promise<boolean> {
+    const [manifest, profiles] = await Promise.all([
+      this.#loadManifest(),
+      Promise.all(HOOP_LEGACY_ERA_IDS.map((eraId) => this.#loadProfile(eraId))),
+    ]);
+    if (this.#isDisposed()) return false;
+    this.#manifest = manifest;
+    this.#eraOptions = hoopLegacyEraOptionsOf(manifest, profiles);
+    this.#selectedEraId = this.#eraOptions.find((option) => option.available !== false)?.id ?? null;
+    return true;
+  }
+
   #loadPortraits(): void {
     if (typeof document === 'undefined') return;
     void this.#loadPortraitLibrary()
@@ -3803,7 +3581,7 @@ export class HoopLegacyController {
       .catch(() => null);
   }
 
-  #open(): Promise<Awaited<ReturnType<typeof openHoopLegacyUniverse>>> {
+  #open(): Promise<HoopLegacyUniverseSnapshot | null> {
     return openHoopLegacyUniverse(
       { universeId: this.#universeId },
       { repository: this.#requireRepository() },
@@ -3825,6 +3603,22 @@ export class HoopLegacyController {
   #runner(): HoopLegacyWorkerRunner {
     this.#worker ??= this.#createWorker();
     return this.#worker;
+  }
+
+  #commandOf(
+    universe: HoopLegacyUniverse,
+    revision = universe.revision,
+    commandId?: CommandId,
+  ): {
+    readonly universeId: string;
+    readonly expectedRevision: number;
+    readonly commandId: CommandId;
+  } {
+    return {
+      universeId: universe.universeId,
+      expectedRevision: revision,
+      commandId: commandId ?? this.#commandIdOf(revision),
+    };
   }
 
   #commandIdOf(revision: number): CommandId {

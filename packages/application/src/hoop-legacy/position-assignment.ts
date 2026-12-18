@@ -21,11 +21,11 @@ import {
   type HoopLegacyPositionAssignmentPlan,
 } from '@hoop-rush/engine';
 import {
+  hoopLegacyCareerCommitStep,
+  hoopLegacyCareerReceiptBase,
   hoopLegacyReloadUniverseOrThrow,
+  hoopLegacyRunCareerCommand,
   hoopLegacySaveConflict as positionConflict,
-  hoopLegacyStaleOutcome,
-  hoopLegacyStaleOutcomeForSaveError,
-  hoopLegacyStoredCareerCommandReceipt,
 } from './command-execution.ts';
 import { hoopLegacyLiveRosterPlayers } from './game.ts';
 import { hoopLegacyRegularHealthAtCursor } from './season.ts';
@@ -342,106 +342,80 @@ export async function respondHoopLegacyPositionAssignment(
   input: RespondHoopLegacyPositionAssignmentInput,
   dependencies: HoopLegacySeasonDependencies,
 ): Promise<HoopLegacyPositionAssignmentOutcome> {
-  const universe = await dependencies.repository.open(idSchema.parse(input.universeId));
-  if (universe === null) {
-    throw new Error(`hoop legacy: universe ${input.universeId} was not found`);
-  }
-  const command = hoopLegacyPositionAssignmentCommandSchema.parse({
-    universeId: input.universeId,
-    expectedRevision: input.expectedRevision,
-    commandId: input.commandId,
-    seasonKey: universe.seasonKey,
-    offerId: input.offerId,
-    response: input.response,
-    committedAtIso: input.committedAtIso,
+  const universeId = idSchema.parse(input.universeId);
+  return hoopLegacyRunCareerCommand(dependencies.repository, {
+    expectedKind: 'position-assignment',
+    conflictMessage: `hoop legacy: command ${input.commandId} was reused with a different position response`,
+    reload: () => snapshotAfter(universeId, dependencies),
+    source: {
+      phase: 'open-first',
+      universeId,
+      buildCommand: (universe) =>
+        hoopLegacyPositionAssignmentCommandSchema.parse({
+          universeId,
+          expectedRevision: input.expectedRevision,
+          commandId: input.commandId,
+          seasonKey: universe.seasonKey,
+          offerId: input.offerId,
+          response: input.response,
+          committedAtIso: input.committedAtIso,
+        }),
+    },
+    execute: async ({ command, universe }) => {
+      const career = activeCareer(universe);
+      const checkpoint = await dependencies.repository.openSeason(universe.universeId);
+      const built = await buildOffer({ universe, career, checkpoint, dependencies });
+      if (built === null || built.offer.offerId !== command.offerId) {
+        throw positionConflict('hoop legacy: the position assignment offer is no longer pending');
+      }
+      const resolution = hoopLegacyPositionAssignmentResolution({
+        plan: built.plan,
+        response: command.response,
+      });
+      const throughScheduleOrder = throughScheduleOrderFor({
+        universe,
+        franchiseId: career.placement?.franchiseId ?? '',
+        startedAt: built.offer.scheduleOrder,
+      });
+      const assignment: HoopLegacyPositionAssignment = hoopLegacyPositionAssignmentSchema.parse({
+        assignmentId: built.offer.offerId,
+        offer: built.offer,
+        response: command.response,
+        coachResponse: resolution.coachResponse,
+        assignedPosition: resolution.assignedPosition,
+        roleBefore: career.role ?? built.offer.roleBefore,
+        roleAfter: resolution.roleAfter,
+        startedAtScheduleOrder: built.offer.scheduleOrder,
+        throughScheduleOrder,
+        committedAtIso: command.committedAtIso,
+      });
+      const bestRole = resolution.roleAfter;
+      const receipt = hoopLegacyPositionAssignmentReceiptSchema.parse({
+        ...hoopLegacyCareerReceiptBase(command, universe, career),
+        seasonKey: universe.seasonKey,
+        offerId: built.offer.offerId,
+        response: command.response,
+        positionBefore: built.offer.preferredPosition,
+        positionAfter: resolution.assignedPosition,
+        roleBefore: career.role ?? built.offer.roleBefore,
+        roleAfter: bestRole,
+        throughScheduleOrder,
+        coachResponse: resolution.coachResponse,
+      });
+      const nextUniverse: HoopLegacyUniverse = {
+        ...universe,
+        revision: universe.revision + 1,
+        career: { ...career, role: resolution.roleAfter, positionAssignment: assignment },
+      };
+      return hoopLegacyCareerCommitStep(() =>
+        dependencies.repository.commitPositionAssignment({
+          command,
+          universe: nextUniverse,
+          receipt,
+        }),
+      );
+    },
   });
-  const replayedReceipt =
-    await hoopLegacyStoredCareerCommandReceipt<HoopLegacyPositionAssignmentReceipt>({
-      repository: dependencies.repository,
-      command,
-      expectedKind: 'position-assignment',
-      conflictMessage: `hoop legacy: command ${command.commandId} was reused with a different position response`,
-    });
-  if (replayedReceipt !== null) {
-    return {
-      kind: 'replayed',
-      receipt: replayedReceipt,
-      ...(await snapshotAfter(command.universeId, dependencies)),
-    };
-  }
-  if (universe.revision !== command.expectedRevision) {
-    return hoopLegacyStaleOutcome(command.expectedRevision, universe.revision);
-  }
-  const career = activeCareer(universe);
-  const checkpoint = await dependencies.repository.openSeason(universe.universeId);
-  const built = await buildOffer({ universe, career, checkpoint, dependencies });
-  if (built === null || built.offer.offerId !== command.offerId) {
-    throw positionConflict('hoop legacy: the position assignment offer is no longer pending');
-  }
-  const resolution = hoopLegacyPositionAssignmentResolution({
-    plan: built.plan,
-    response: command.response,
-  });
-  const throughScheduleOrder = throughScheduleOrderFor({
-    universe,
-    franchiseId: career.placement?.franchiseId ?? '',
-    startedAt: built.offer.scheduleOrder,
-  });
-  const assignment: HoopLegacyPositionAssignment = hoopLegacyPositionAssignmentSchema.parse({
-    assignmentId: built.offer.offerId,
-    offer: built.offer,
-    response: command.response,
-    coachResponse: resolution.coachResponse,
-    assignedPosition: resolution.assignedPosition,
-    roleBefore: career.role ?? built.offer.roleBefore,
-    roleAfter: resolution.roleAfter,
-    startedAtScheduleOrder: built.offer.scheduleOrder,
-    throughScheduleOrder,
-    committedAtIso: command.committedAtIso,
-  });
-  const bestRole = resolution.roleAfter;
-  const receipt = hoopLegacyPositionAssignmentReceiptSchema.parse({
-    commandId: command.commandId,
-    universeId: command.universeId,
-    revisionBefore: universe.revision,
-    revisionAfter: universe.revision + 1,
-    draftId: career.draftId,
-    careerId: career.careerId,
-    controlledPlayerId: career.controlledPlayerId,
-    seasonKey: universe.seasonKey,
-    offerId: built.offer.offerId,
-    response: command.response,
-    positionBefore: built.offer.preferredPosition,
-    positionAfter: resolution.assignedPosition,
-    roleBefore: career.role ?? built.offer.roleBefore,
-    roleAfter: bestRole,
-    throughScheduleOrder,
-    coachResponse: resolution.coachResponse,
-  });
-  const nextUniverse: HoopLegacyUniverse = {
-    ...universe,
-    revision: universe.revision + 1,
-    career: { ...career, role: resolution.roleAfter, positionAssignment: assignment },
-  };
-  try {
-    const result = await dependencies.repository.commitPositionAssignment({
-      command,
-      universe: nextUniverse,
-      receipt,
-    });
-    return {
-      kind: result.status,
-      receipt: result.receipt,
-      ...(await snapshotAfter(command.universeId, dependencies)),
-    };
-  } catch (error) {
-    return hoopLegacyStaleOutcomeForSaveError({
-      error,
-      expectedRevision: command.expectedRevision,
-      fallbackActualRevision: universe.revision,
-      loadLatestUniverse: () => dependencies.repository.open(command.universeId),
-    });
-  }
 }
 
 /** The availability lookup the assignment offer shares with the audition read. */

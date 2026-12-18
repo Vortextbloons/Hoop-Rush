@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
 import { REQUIRED_RATING_KEYS } from './simulation.ts';
 
 export const HAVOC_TIER_ONE_MUTATION_IDS = [
@@ -62,54 +63,8 @@ export const HAVOC_MUTATION_IDS = [
   ...HAVOC_TIER_THREE_MUTATION_IDS,
 ] as const;
 
-export const havocMutationIdSchema = z.enum([
-  'growth-spurt',
-  'alien-arms',
-  'mini-monster',
-  'super-soldier',
-  'sniper-gene',
-  'point-god',
-  'brick-wall',
-  'glass-eater',
-  'trigger-happy',
-  'walking-bucket',
-  'butterfingers',
-  'freak-athlete',
-  'the-statue',
-  'reverse-evolution',
-  'opposite-day',
-  'tiny-titan',
-  'mr-everything',
-  'foul-merchant',
-  'the-specialist',
-  'glass-cannon',
-  'the-pacifist',
-  'paper-giant',
-  'four-point-dunk',
-  'golden-assist',
-  'heat-check',
-  'second-chance-jackpot',
-  'and-one-machine',
-  'possession-refund',
-  'rebound-loop',
-  'the-bounty',
-  'foul-thief',
-  'basketball-roulette',
-  'buzzer-bandit',
-  'charity-casino',
-  'cold-blooded',
-  'triple-threat',
-  'clone-army',
-  'time-lord',
-  'body-snatcher',
-  'reverse-basketball',
-  'double-or-nothing',
-  'the-great-equalizer',
-  'fusion-dance',
-  'basketball-darwinism',
-  'oops-all-centers',
-  'hostile-takeover',
-]);
+export const havocMutationIdSchema = z.enum(HAVOC_MUTATION_IDS);
+
 export type HavocMutationId = z.infer<typeof havocMutationIdSchema>;
 
 export const HAVOC_TEAM_EXCLUSIVE_MUTATION_IDS: readonly HavocMutationId[] = [
@@ -314,24 +269,18 @@ export const havocMutationDefinitionSchema = z
   .superRefine((definition, ctx) => {
     if (definition.tier === 1) {
       if (definition.operations.length === 0) {
-        ctx.addIssue({ code: 'custom', message: 'tier-1 mutations require profile operations' });
+        addIssue(ctx, 'tier-1 mutations require profile operations');
       }
       if (definition.eventRules.length !== 0) {
-        ctx.addIssue({ code: 'custom', message: 'tier-1 mutations cannot own event rules' });
+        addIssue(ctx, 'tier-1 mutations cannot own event rules');
       }
       return;
     }
     if (definition.eventRules.length !== 1) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'tier-2/3 mutations require exactly one event rule',
-      });
+      addIssue(ctx, 'tier-2/3 mutations require exactly one event rule');
     }
     if (definition.operations.length > 4) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'tier-2/3 mutations own at most four downside profile operations',
-      });
+      addIssue(ctx, 'tier-2/3 mutations own at most four downside profile operations');
     }
   });
 export type HavocMutationDefinition = z.infer<typeof havocMutationDefinitionSchema>;
@@ -345,23 +294,17 @@ export const havocMutationEntrySchema = z
   .superRefine((entry, ctx) => {
     if (entry.mutationId === 'growth-spurt') {
       if (entry.sampledHeightDelta === undefined) {
-        ctx.addIssue({ code: 'custom', message: 'growth-spurt requires a sampled height delta' });
+        addIssue(ctx, 'growth-spurt requires a sampled height delta');
       }
     } else if (entry.sampledHeightDelta !== undefined) {
-      ctx.addIssue({
-        code: 'custom',
-        message: `sampled height delta is only valid for growth-spurt (${entry.mutationId})`,
-      });
+      addIssue(ctx, `sampled height delta is only valid for growth-spurt (${entry.mutationId})`);
     }
     if (entry.mutationId === 'the-specialist') {
       if (entry.specialistCategory === undefined) {
-        ctx.addIssue({ code: 'custom', message: 'the-specialist requires a sampled category' });
+        addIssue(ctx, 'the-specialist requires a sampled category');
       }
     } else if (entry.specialistCategory !== undefined) {
-      ctx.addIssue({
-        code: 'custom',
-        message: `specialist category is only valid for the-specialist (${entry.mutationId})`,
-      });
+      addIssue(ctx, `specialist category is only valid for the-specialist (${entry.mutationId})`);
     }
   });
 export type HavocMutationEntry = z.infer<typeof havocMutationEntrySchema>;
@@ -373,7 +316,7 @@ export const havocMutationPackageSchema = z
     const seen = new Set<string>();
     for (const entry of entries) {
       if (seen.has(entry.mutationId)) {
-        ctx.addIssue({ code: 'custom', message: `duplicate mutation ${entry.mutationId}` });
+        addIssue(ctx, `duplicate mutation ${entry.mutationId}`);
       }
       seen.add(entry.mutationId);
     }

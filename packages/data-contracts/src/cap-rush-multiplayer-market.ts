@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
 import { franchiseIdSchema, playerIdSchema, seedSchema } from './ids.ts';
 import { positionSchema } from './positions.ts';
 import { playerVersionIdSchema } from './season-identity.ts';
@@ -40,26 +41,26 @@ export const capRushMultiplayerMarketSchema = z
     const perPosition = new Map<string, number>();
     for (const player of market.players) {
       if (people.has(player.playerId)) {
-        ctx.addIssue({ code: 'custom', message: `player ${player.playerId} appears twice` });
+        addIssue(ctx, `player ${player.playerId} appears twice`);
       }
       people.add(player.playerId);
       perPosition.set(player.position, (perPosition.get(player.position) ?? 0) + 1);
       if (player.source.playerId !== player.playerId) {
-        ctx.addIssue({ code: 'custom', message: 'market source player does not match' });
+        addIssue(ctx, 'market source player does not match');
       }
       if (player.source.playerVersionId !== player.playerVersionId) {
-        ctx.addIssue({ code: 'custom', message: 'market source version does not match' });
+        addIssue(ctx, 'market source version does not match');
       }
       if (!player.source.positions.includes(player.position)) {
-        ctx.addIssue({ code: 'custom', message: 'market player cannot play its position' });
+        addIssue(ctx, 'market player cannot play its position');
       }
     }
     for (const position of ['PG', 'SG', 'SF', 'PF', 'C'] as const) {
       if ((perPosition.get(position) ?? 0) !== CAP_RUSH_MULTIPLAYER_POOL_SIZE) {
-        ctx.addIssue({
-          code: 'custom',
-          message: `${position} pool must hold ${String(CAP_RUSH_MULTIPLAYER_POOL_SIZE)} players`,
-        });
+        addIssue(
+          ctx,
+          `${position} pool must hold ${String(CAP_RUSH_MULTIPLAYER_POOL_SIZE)} players`,
+        );
       }
     }
   });
@@ -79,20 +80,20 @@ export const capRushMultiplayerAuctionSchema = z
   })
   .superRefine((auction, ctx) => {
     if (auction.endsAtIso < auction.openedAtIso) {
-      ctx.addIssue({ code: 'custom', message: 'an auction cannot end before it opens' });
+      addIssue(ctx, 'an auction cannot end before it opens');
     }
     if ((auction.leaderSeat === null) !== (auction.leaderBidDollars === null)) {
-      ctx.addIssue({ code: 'custom', message: 'a leading bid needs a seat and an amount' });
+      addIssue(ctx, 'a leading bid needs a seat and an amount');
     }
     if (auction.status === 'open' && auction.winningSeat !== null) {
-      ctx.addIssue({ code: 'custom', message: 'an open auction has no winner' });
+      addIssue(ctx, 'an open auction has no winner');
     }
     if (auction.status === 'closed' && auction.winningSeat !== auction.leaderSeat) {
-      ctx.addIssue({ code: 'custom', message: 'a closed auction awards its leading bid' });
+      addIssue(ctx, 'a closed auction awards its leading bid');
     }
     if (auction.status === 'closed' && auction.winningSeat !== null) {
       if (auction.winningBidDollars !== auction.leaderBidDollars) {
-        ctx.addIssue({ code: 'custom', message: 'the winning bid must match the leading bid' });
+        addIssue(ctx, 'the winning bid must match the leading bid');
       }
     }
   });

@@ -1,6 +1,7 @@
 import { immutableCanonicalSchema } from './season-hash.ts';
 import { capRushPlaybackSchema } from './cap-rush-playback.ts';
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
 import { playerIdSchema, seedSchema } from './ids.ts';
 import { positionSchema } from './positions.ts';
 import { capRushDigestSchema } from './cap-rush-versions.ts';
@@ -17,6 +18,7 @@ import {
   capRushBoxScoreSchema,
   capRushConferenceStandingsSchema,
 } from './cap-rush-league.ts';
+import { capRushParticipantCountingShape } from './schema-primitives.ts';
 
 export const CAP_RUSH_CONFERENCE_POSTSEASON_VERSION = 'cap-rush-postseason-v2';
 export const CAP_RUSH_FINALS_MVP_VERSION = 'cap-rush-finals-mvp-v1';
@@ -61,18 +63,7 @@ export const capRushPlayoffParticipantSchema = z.object({
   playerId: playerIdSchema,
   displayName: z.string().min(1).max(96),
   kind: z.enum(['starter', 'replacement', 'clone']),
-  minutes: z.number().int().nonnegative(),
-  points: z.number().int(),
-  rebounds: z.number().int().nonnegative(),
-  offensiveRebounds: z.number().int().nonnegative(),
-  defensiveRebounds: z.number().int().nonnegative(),
-  assists: z.number().int().nonnegative(),
-  steals: z.number().int().nonnegative(),
-  blocks: z.number().int().nonnegative(),
-  turnovers: z.number().int().nonnegative(),
-  fouls: z.number().int().nonnegative(),
-  fieldGoalsMade: z.number().int().nonnegative(),
-  fieldGoalsAttempted: z.number().int().nonnegative(),
+  ...capRushParticipantCountingShape,
   freeThrowsMade: z.number().int().nonnegative(),
   freeThrowsAttempted: z.number().int().nonnegative(),
   threesMade: z.number().int().nonnegative(),
@@ -106,30 +97,27 @@ const capRushPlayoffGameSummaryValueSchema = z
   .superRefine((game, ctx) => {
     const expectedId = `crp-${String(game.round)}-${String(game.seriesSlot)}-${String(game.gameOrdinal)}`;
     if (game.gameId !== expectedId) {
-      ctx.addIssue({ code: 'custom', message: 'playoff game id does not match its identity' });
+      addIssue(ctx, 'playoff game id does not match its identity');
     }
     const expectedSeries = `crs-${String(game.round)}-${String(game.seriesSlot)}`;
     if (game.seriesId !== expectedSeries) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'playoff game series id does not match its identity',
-      });
+      addIssue(ctx, 'playoff game series id does not match its identity');
     }
     if (game.homePoints === game.awayPoints) {
-      ctx.addIssue({ code: 'custom', message: 'playoff games never end tied' });
+      addIssue(ctx, 'playoff games never end tied');
     }
     const expectedWinner = game.homePoints > game.awayPoints ? game.homeTeamId : game.awayTeamId;
     if (game.winnerTeamId !== expectedWinner) {
-      ctx.addIssue({ code: 'custom', message: 'playoff winner disagrees with the scoreline' });
+      addIssue(ctx, 'playoff winner disagrees with the scoreline');
     }
     if (game.userSide !== null && game.homeTeamId === game.awayTeamId) {
-      ctx.addIssue({ code: 'custom', message: 'a playoff game needs two teams' });
+      addIssue(ctx, 'a playoff game needs two teams');
     }
     if (game.round !== CAP_RUSH_PLAYOFF_ROUNDS && game.finalsLines !== undefined) {
-      ctx.addIssue({ code: 'custom', message: 'only Finals games carry participant evidence' });
+      addIssue(ctx, 'only Finals games carry participant evidence');
     }
     if (game.round === CAP_RUSH_PLAYOFF_ROUNDS && game.finalsLines === undefined) {
-      ctx.addIssue({ code: 'custom', message: 'Finals games require participant evidence' });
+      addIssue(ctx, 'Finals games require participant evidence');
     }
   });
 export const capRushPlayoffGameSummarySchema = immutableCanonicalSchema(
@@ -150,41 +138,41 @@ function addPlayoffSeriesGameIssues(
 ): void {
   series.games.forEach((game, index) => {
     if (game.gameOrdinal !== index + 1) {
-      ctx.addIssue({ code: 'custom', message: 'series games must be sequential' });
+      addIssue(ctx, 'series games must be sequential');
     }
     if (game.seriesId !== series.seriesId) {
-      ctx.addIssue({ code: 'custom', message: 'series game belongs to another series' });
+      addIssue(ctx, 'series game belongs to another series');
     }
     if (
       (game.homeTeamId !== series.highTeamId && game.homeTeamId !== series.lowTeamId) ||
       (game.awayTeamId !== series.highTeamId && game.awayTeamId !== series.lowTeamId) ||
       game.homeTeamId === game.awayTeamId
     ) {
-      ctx.addIssue({ code: 'custom', message: 'series game teams do not match the matchup' });
+      addIssue(ctx, 'series game teams do not match the matchup');
     }
     const highSeed = game.homeTeamId === series.highTeamId ? game.homeSeed : game.awaySeed;
     const lowSeed = game.homeTeamId === series.lowTeamId ? game.homeSeed : game.awaySeed;
     if (highSeed !== series.highSeed || lowSeed !== series.lowSeed) {
-      ctx.addIssue({ code: 'custom', message: 'series game seeds do not match the matchup' });
+      addIssue(ctx, 'series game seeds do not match the matchup');
     }
     const expectedHome = [1, 2, 5, 7].includes(game.gameOrdinal)
       ? series.highTeamId
       : series.lowTeamId;
     if (game.homeTeamId !== expectedHome) {
-      ctx.addIssue({ code: 'custom', message: 'series home court does not follow the format' });
+      addIssue(ctx, 'series home court does not follow the format');
     }
   });
   const highWins = series.games.filter((game) => game.winnerTeamId === series.highTeamId).length;
   const lowWins = series.games.filter((game) => game.winnerTeamId === series.lowTeamId).length;
   if (highWins > CAP_RUSH_SERIES_WINS || lowWins > CAP_RUSH_SERIES_WINS) {
-    ctx.addIssue({ code: 'custom', message: 'a series cannot exceed four wins' });
+    addIssue(ctx, 'a series cannot exceed four wins');
   }
   if (
     (highWins === CAP_RUSH_SERIES_WINS || lowWins === CAP_RUSH_SERIES_WINS) &&
     series.games.at(-1)?.winnerTeamId !==
       (highWins === CAP_RUSH_SERIES_WINS ? series.highTeamId : series.lowTeamId)
   ) {
-    ctx.addIssue({ code: 'custom', message: 'a series must end on its clinching win' });
+    addIssue(ctx, 'a series must end on its clinching win');
   }
 }
 
@@ -202,10 +190,10 @@ export const capRushPlayoffSeriesSchema = z
   .superRefine((series, ctx) => {
     const expectedId = `crs-${String(series.round)}-${String(series.seriesSlot)}`;
     if (series.seriesId !== expectedId) {
-      ctx.addIssue({ code: 'custom', message: 'series id does not match its identity' });
+      addIssue(ctx, 'series id does not match its identity');
     }
     if (series.highSeed >= series.lowSeed) {
-      ctx.addIssue({ code: 'custom', message: 'the higher seed must carry the lower seed number' });
+      addIssue(ctx, 'the higher seed must carry the lower seed number');
     }
     addPlayoffSeriesGameIssues(series, ctx);
   });
@@ -226,17 +214,17 @@ export const capRushConferenceSeriesSchema = z
   .superRefine((series, ctx) => {
     const expectedId = `crs-${String(series.round)}-${String(series.seriesSlot)}`;
     if (series.seriesId !== expectedId) {
-      ctx.addIssue({ code: 'custom', message: 'series id does not match its identity' });
+      addIssue(ctx, 'series id does not match its identity');
     }
     const expectedConference = capRushSeriesConferenceOf(series.round, series.seriesSlot);
     if (series.conference !== expectedConference) {
-      ctx.addIssue({ code: 'custom', message: 'series conference does not match its slot' });
+      addIssue(ctx, 'series conference does not match its slot');
     }
     if (series.round < CAP_RUSH_PLAYOFF_ROUNDS && series.highSeed >= series.lowSeed) {
-      ctx.addIssue({ code: 'custom', message: 'the higher seed must carry the lower seed number' });
+      addIssue(ctx, 'the higher seed must carry the lower seed number');
     }
     if (series.highTeamId === series.lowTeamId) {
-      ctx.addIssue({ code: 'custom', message: 'a series needs two teams' });
+      addIssue(ctx, 'a series needs two teams');
     }
     addPlayoffSeriesGameIssues(series, ctx);
   });
@@ -293,30 +281,27 @@ export const capRushConferencePostseasonSchema = z
   .superRefine((postseason, ctx) => {
     if (postseason.phase === 'awaiting-standings') {
       if (postseason.standings !== null || postseason.series.length !== 0) {
-        ctx.addIssue({ code: 'custom', message: 'standings must be accepted before the bracket' });
+        addIssue(ctx, 'standings must be accepted before the bracket');
       }
     }
     if (postseason.phase === 'playoffs' && postseason.standings === null) {
-      ctx.addIssue({ code: 'custom', message: 'a playoff bracket requires final standings' });
+      addIssue(ctx, 'a playoff bracket requires final standings');
     }
     if (postseason.phase === 'complete') {
       if (postseason.championTeamId === null) {
-        ctx.addIssue({ code: 'custom', message: 'a complete postseason requires a champion' });
+        addIssue(ctx, 'a complete postseason requires a champion');
       }
       if (postseason.finalsMvp === null) {
-        ctx.addIssue({ code: 'custom', message: 'a complete postseason requires a Finals MVP' });
+        addIssue(ctx, 'a complete postseason requires a Finals MVP');
       }
       if (postseason.completedAt === null) {
-        ctx.addIssue({
-          code: 'custom',
-          message: 'a complete postseason requires a completion time',
-        });
+        addIssue(ctx, 'a complete postseason requires a completion time');
       }
       if (postseason.series.length !== 15) {
-        ctx.addIssue({ code: 'custom', message: 'a complete postseason has fifteen series' });
+        addIssue(ctx, 'a complete postseason has fifteen series');
       }
     } else if (postseason.completedAt !== null) {
-      ctx.addIssue({ code: 'custom', message: 'an unfinished postseason has no completion time' });
+      addIssue(ctx, 'an unfinished postseason has no completion time');
     }
     const rounds = new Map<number, number>();
     for (const series of postseason.series) {
@@ -325,20 +310,17 @@ export const capRushConferencePostseasonSchema = z
     for (const [round, count] of rounds) {
       const expected = 8 >> (round - 1);
       if (count !== expected) {
-        ctx.addIssue({
-          code: 'custom',
-          message: `round ${String(round)} must contain ${String(expected)} series`,
-        });
+        addIssue(ctx, `round ${String(round)} must contain ${String(expected)} series`);
       }
     }
     if (postseason.championTeamId !== null && postseason.userOutcome.status === 'champion') {
       if (postseason.userOutcome.round !== CAP_RUSH_PLAYOFF_ROUNDS) {
-        ctx.addIssue({ code: 'custom', message: 'a user championship ends in the Finals' });
+        addIssue(ctx, 'a user championship ends in the Finals');
       }
     }
     if (postseason.championTeamId !== null && postseason.userOutcome.status === 'eliminated') {
       if (postseason.userOutcome.round === null) {
-        ctx.addIssue({ code: 'custom', message: 'an elimination records its round' });
+        addIssue(ctx, 'an elimination records its round');
       }
     }
   });

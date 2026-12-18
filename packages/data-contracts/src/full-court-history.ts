@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
 import {
   FULL_COURT_ACHIEVEMENT_IDS,
   fullCourtAchievementIdSchema,
@@ -16,6 +17,7 @@ import {
 } from './nba-league-format.ts';
 import { positionSchema } from './positions.ts';
 import { simulationPlayerSchema } from './simulation.ts';
+import { playerCountingTotalsShape } from './schema-primitives.ts';
 
 export const FULL_COURT_HISTORY_SCHEMA_VERSION = 2;
 export const FULL_COURT_HISTORY_SEASON_FACTS_VERSION = 1;
@@ -47,27 +49,20 @@ export const fullCourtHistoryBenchSchema = z
         bench.averageBenchPoints !== 0 ||
         bench.bestGame !== null
       ) {
-        context.addIssue({
-          code: 'custom',
-          message: 'Empty bench history requires zero totals and no best game',
-        });
+        addIssue(context, 'Empty bench history requires zero totals and no best game');
       }
       return;
     }
     if (bench.bestGame === null) {
-      context.addIssue({
-        code: 'custom',
-        path: ['bestGame'],
-        message: 'Recorded bench history requires a best game',
-      });
+      addIssue(context, ['bestGame'], 'Recorded bench history requires a best game');
     }
     const average = Math.round((bench.totalBenchPoints / bench.gamesRecorded) * 10) / 10;
     if (average !== bench.averageBenchPoints) {
-      context.addIssue({
-        code: 'custom',
-        path: ['averageBenchPoints'],
-        message: 'Bench average must match its total and game count',
-      });
+      addIssue(
+        context,
+        ['averageBenchPoints'],
+        'Bench average must match its total and game count',
+      );
     }
   });
 
@@ -111,20 +106,7 @@ export const fullCourtHistoryPlayerSeasonRowSchema = z.object({
   ftPct: percentSchema,
   tsPct: percentSchema,
   points: z.number().int(),
-  rebounds: z.number().int().nonnegative(),
-  offRebounds: z.number().int().nonnegative(),
-  defRebounds: z.number().int().nonnegative(),
-  assists: z.number().int().nonnegative(),
-  steals: z.number().int().nonnegative(),
-  blocks: z.number().int().nonnegative(),
-  turnovers: z.number().int().nonnegative(),
-  fouls: z.number().int().nonnegative(),
-  fgm: z.number().int().nonnegative(),
-  fga: z.number().int().nonnegative(),
-  tpm: z.number().int().nonnegative(),
-  tpa: z.number().int().nonnegative(),
-  ftm: z.number().int().nonnegative(),
-  fta: z.number().int().nonnegative(),
+  ...playerCountingTotalsShape,
   gameScorePg: z.number(),
   teamStints: z.array(fullCourtPlayerTeamStintSchema).min(1).optional(),
 });
@@ -172,11 +154,7 @@ export const fullCourtHistoryAwardsSchema = z
   .superRefine((awards, context) => {
     for (const key of awardKeys) {
       if (awards[key].id === AWARD_IDS[key]) continue;
-      context.addIssue({
-        code: 'custom',
-        path: [key, 'id'],
-        message: 'award identity must match its slot',
-      });
+      addIssue(context, [key, 'id'], 'award identity must match its slot');
     }
   });
 
@@ -193,18 +171,14 @@ export const fullCourtHistoryPlayoffSeriesSchema = z
   })
   .superRefine((series, context) => {
     if (series.highTeamId === series.lowTeamId) {
-      context.addIssue({ code: 'custom', path: ['lowTeamId'], message: 'series teams repeat' });
+      addIssue(context, ['lowTeamId'], 'series teams repeat');
     }
     for (const game of series.games) {
       if (
         ![series.highTeamId, series.lowTeamId].includes(game.homeTeamId) ||
         ![series.highTeamId, series.lowTeamId].includes(game.awayTeamId)
       ) {
-        context.addIssue({
-          code: 'custom',
-          path: ['games'],
-          message: `game ${game.gameId} does not belong to this series`,
-        });
+        addIssue(context, ['games'], `game ${game.gameId} does not belong to this series`);
       }
     }
   });
@@ -242,31 +216,27 @@ export const fullCourtHistorySeasonFactsSchema = z
   .superRefine((facts, context) => {
     const teams = new Map(facts.teams.map((team) => [team.teamId, team]));
     if (teams.size !== facts.teams.length) {
-      context.addIssue({ code: 'custom', path: ['teams'], message: 'team ids must be unique' });
+      addIssue(context, ['teams'], 'team ids must be unique');
     }
     for (const row of [...facts.standings.west, ...facts.standings.east]) {
       if (!teams.has(row.teamId)) {
-        context.addIssue({
-          code: 'custom',
-          path: ['standings'],
-          message: `standings reference unknown team ${row.teamId}`,
-        });
+        addIssue(context, ['standings'], `standings reference unknown team ${row.teamId}`);
       }
     }
     if (!teams.has(facts.playoffs.championTeamId)) {
-      context.addIssue({
-        code: 'custom',
-        path: ['playoffs', 'championTeamId'],
-        message: 'the champion must be part of the archived field',
-      });
+      addIssue(
+        context,
+        ['playoffs', 'championTeamId'],
+        'the champion must be part of the archived field',
+      );
     }
     for (const series of facts.playoffs.series) {
       if (!teams.has(series.highTeamId) || !teams.has(series.lowTeamId)) {
-        context.addIssue({
-          code: 'custom',
-          path: ['playoffs', 'series'],
-          message: `series ${series.seriesId} references an unknown team`,
-        });
+        addIssue(
+          context,
+          ['playoffs', 'series'],
+          `series ${series.seriesId} references an unknown team`,
+        );
       }
     }
   });
@@ -303,29 +273,17 @@ export const fullCourtHistoryRecordSchema = z
   })
   .superRefine((record, context) => {
     if (record.draft.runId !== record.runId || record.draft.stage !== 'complete') {
-      context.addIssue({
-        code: 'custom',
-        path: ['draft'],
-        message: 'History requires the confirmed draft for this run',
-      });
+      addIssue(context, ['draft'], 'History requires the confirmed draft for this run');
     }
     const archivedTeam = record.seasonFacts.teams.find((team) => team.teamId === record.teamId);
     if (archivedTeam === undefined || archivedTeam.displayName !== record.teamName) {
-      context.addIssue({
-        code: 'custom',
-        path: ['teamId'],
-        message: 'History requires the archived user team',
-      });
+      addIssue(context, ['teamId'], 'History requires the archived user team');
     }
     if (
       record.regularSeason.wins + record.regularSeason.losses !==
       NBA_REGULAR_SEASON_GAMES_PER_TEAM
     ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['regularSeason'],
-        message: 'History requires every regular-season result',
-      });
+      addIssue(context, ['regularSeason'], 'History requires every regular-season result');
     }
     const { playoffs } = record;
     const validFinish =
@@ -338,32 +296,24 @@ export const fullCourtHistoryRecordSchema = z
             ? playoffs.eliminatedRound === playoffs.seriesWon + 1
             : playoffs.eliminatedRound === null && playoffs.seriesWon === 0);
     if (!validFinish)
-      context.addIssue({
-        code: 'custom',
-        path: ['playoffs'],
-        message: 'Playoff history must agree with the bracket finish',
-      });
+      addIssue(context, ['playoffs'], 'Playoff history must agree with the bracket finish');
     if (playoffs.championTeamId !== record.seasonFacts.playoffs.championTeamId) {
-      context.addIssue({
-        code: 'custom',
-        path: ['playoffs', 'championTeamId'],
-        message: 'Playoff history must agree with the archived bracket',
-      });
+      addIssue(
+        context,
+        ['playoffs', 'championTeamId'],
+        'Playoff history must agree with the archived bracket',
+      );
     }
     if (new Set(record.achievements).size !== record.achievements.length) {
-      context.addIssue({
-        code: 'custom',
-        path: ['achievements'],
-        message: 'History achievements must be unique',
-      });
+      addIssue(context, ['achievements'], 'History achievements must be unique');
     }
     for (const id of Object.keys(record.achievementEvidence ?? {})) {
       if (!record.achievements.includes(id as (typeof record.achievements)[number])) {
-        context.addIssue({
-          code: 'custom',
-          path: ['achievementEvidence', id],
-          message: 'Achievement evidence requires the matching achievement',
-        });
+        addIssue(
+          context,
+          ['achievementEvidence', id],
+          'Achievement evidence requires the matching achievement',
+        );
       }
     }
   });

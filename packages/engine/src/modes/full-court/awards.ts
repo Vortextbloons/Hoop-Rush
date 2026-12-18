@@ -6,6 +6,13 @@ import {
   type FullCourtSeasonScore,
   type SimulationPlayer,
 } from '@hoop-rush/data-contracts';
+import {
+  addCountingStats,
+  countingStatsOf,
+  emptyCountingStats,
+  type CountingStats,
+  type MutableCountingStats,
+} from '../../league/player-stats.ts';
 import type { FullCourtStandings } from './standings.ts';
 
 export interface FullCourtAwardsTeamInput {
@@ -14,7 +21,7 @@ export interface FullCourtAwardsTeamInput {
   readonly roster: readonly SimulationPlayer[];
 }
 
-export interface FullCourtPlayerSeasonRow {
+export interface FullCourtPlayerSeasonRow extends CountingStats {
   readonly playerId: string;
   readonly playerVersionId?: string;
   readonly displayName: string;
@@ -36,21 +43,6 @@ export interface FullCourtPlayerSeasonRow {
   readonly tpPct: number | null;
   readonly ftPct: number | null;
   readonly tsPct: number | null;
-  readonly points: number;
-  readonly rebounds: number;
-  readonly offRebounds: number;
-  readonly defRebounds: number;
-  readonly assists: number;
-  readonly steals: number;
-  readonly blocks: number;
-  readonly turnovers: number;
-  readonly fouls: number;
-  readonly fgm: number;
-  readonly fga: number;
-  readonly tpm: number;
-  readonly tpa: number;
-  readonly ftm: number;
-  readonly fta: number;
   /** Hollinger-style per-game Game Score average for deterministic ranking. */
   readonly gameScorePg: number;
 }
@@ -92,28 +84,13 @@ export interface FullCourtAwardsBoard {
   readonly leaders: FullCourtLeagueLeaders;
 }
 
-interface PlayerAccumulator {
+interface PlayerAccumulator extends MutableCountingStats {
   readonly player: SimulationPlayer;
   readonly teamId: string;
   readonly teamName: string;
   games: number;
   starts: number;
   seconds: number;
-  points: number;
-  rebounds: number;
-  offRebounds: number;
-  defRebounds: number;
-  assists: number;
-  steals: number;
-  blocks: number;
-  turnovers: number;
-  fouls: number;
-  fgm: number;
-  fga: number;
-  tpm: number;
-  tpa: number;
-  ftm: number;
-  fta: number;
 }
 
 function keyOf(teamId: string, playerId: string): string {
@@ -179,21 +156,7 @@ function toRow(acc: PlayerAccumulator): FullCourtPlayerSeasonRow {
     tpPct: pctOf(acc.tpm, acc.tpa),
     ftPct: pctOf(acc.ftm, acc.fta),
     tsPct: trueShootingPct(acc.points, acc.fga, acc.fta),
-    points: acc.points,
-    rebounds: acc.rebounds,
-    offRebounds: acc.offRebounds,
-    defRebounds: acc.defRebounds,
-    assists: acc.assists,
-    steals: acc.steals,
-    blocks: acc.blocks,
-    turnovers: acc.turnovers,
-    fouls: acc.fouls,
-    fgm: acc.fgm,
-    fga: acc.fga,
-    tpm: acc.tpm,
-    tpa: acc.tpa,
-    ftm: acc.ftm,
-    fta: acc.fta,
+    ...countingStatsOf(acc),
     gameScorePg: acc.games === 0 ? 0 : roundTenth(gameScoreTotal(acc) / gp),
   };
 }
@@ -203,21 +166,7 @@ function addStatLine(acc: PlayerAccumulator, line: FullCourtPlayerGameStats): vo
   acc.games += 1;
   if (line.started) acc.starts += 1;
   acc.seconds += line.seconds;
-  acc.points += line.points;
-  acc.rebounds += line.rebounds;
-  acc.offRebounds += line.offRebounds;
-  acc.defRebounds += line.defRebounds;
-  acc.assists += line.assists;
-  acc.steals += line.steals;
-  acc.blocks += line.blocks;
-  acc.turnovers += line.turnovers;
-  acc.fouls += line.fouls;
-  acc.fgm += line.fgm;
-  acc.fga += line.fga;
-  acc.tpm += line.tpm;
-  acc.tpa += line.tpa;
-  acc.ftm += line.ftm;
-  acc.fta += line.fta;
+  addCountingStats(acc, line);
 }
 
 type ScoreLike = Pick<FullCourtSeasonScore, 'homeTeamId' | 'awayTeamId' | 'outcome'>;
@@ -237,21 +186,7 @@ export function buildFullCourtPlayerSeasonStats(input: {
         games: 0,
         starts: 0,
         seconds: 0,
-        points: 0,
-        rebounds: 0,
-        offRebounds: 0,
-        defRebounds: 0,
-        assists: 0,
-        steals: 0,
-        blocks: 0,
-        turnovers: 0,
-        fouls: 0,
-        fgm: 0,
-        fga: 0,
-        tpm: 0,
-        tpa: 0,
-        ftm: 0,
-        fta: 0,
+        ...emptyCountingStats(),
       });
     }
   }

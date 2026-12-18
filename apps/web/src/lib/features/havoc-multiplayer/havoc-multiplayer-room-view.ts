@@ -7,6 +7,7 @@ import type {
 } from '@hoop-rush/data-contracts';
 import type { HavocMultiplayerSeriesMvp } from '@hoop-rush/persistence';
 import type { GamecastSeries, GamecastSeriesGame } from '#lib/gamecast/gamecast-types.js';
+import { gameVerificationOf } from '#lib/features/multiplayer/room-presenter-plumbing.js';
 
 /**
  * Pure view helpers for the Havoc multiplayer room: phase labels/steps, the series tracker
@@ -53,8 +54,7 @@ export function havocMultiplayerVerificationOf(
   entries: readonly { gameNumber: number; status: 'verified' | 'mismatch' }[],
   gameNumber: number | null,
 ): HavocMultiplayerVerificationTone {
-  if (gameNumber === null) return 'pending';
-  return entries.find((entry) => entry.gameNumber === gameNumber)?.status ?? 'pending';
+  return gameVerificationOf(entries, gameNumber);
 }
 
 export function havocMultiplayerSecondsLeft(ms: number | null): number | null {

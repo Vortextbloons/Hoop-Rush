@@ -1,4 +1,12 @@
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
+import { advancesOneRevision, hoopLegacyCommandIdentityShape } from './command-envelope.ts';
+import {
+  checkHoopCommandUniverseMatches,
+  checkHoopReceiptControlledPlayer,
+  checkHoopReceiptDescribesCommand,
+  checkHoopUniverseRevisionAdvance,
+} from './hoop-legacy-commit-checks.ts';
 import {
   commandIdSchema,
   contentHashSchema,
@@ -305,28 +313,24 @@ export const hoopLegacyProspectSchema = z
   .strict()
   .superRefine((prospect, context) => {
     if (prospect.prospectId !== prospect.player.playerId) {
-      context.addIssue({
-        code: 'custom',
-        path: ['prospectId'],
-        message: 'a prospect id must match its player id',
-      });
+      addIssue(context, ['prospectId'], 'a prospect id must match its player id');
     }
     if (prospect.truePotentialOverall < prospect.overall) {
-      context.addIssue({
-        code: 'custom',
-        path: ['truePotentialOverall'],
-        message: 'a prospect ceiling cannot be below the current overall',
-      });
+      addIssue(
+        context,
+        ['truePotentialOverall'],
+        'a prospect ceiling cannot be below the current overall',
+      );
     }
     if (
       prospect.primaryPosition !== undefined &&
       !prospect.player.positions.includes(prospect.primaryPosition)
     ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['primaryPosition'],
-        message: 'a prospect primary position must be one of its playable positions',
-      });
+      addIssue(
+        context,
+        ['primaryPosition'],
+        'a prospect primary position must be one of its playable positions',
+      );
     }
   });
 export type HoopLegacyProspectFacts = z.infer<typeof hoopLegacyProspectSchema>;
@@ -405,84 +409,64 @@ export const hoopLegacyDraftFactsSchema = z
   .strict()
   .superRefine((draft, context) => {
     if (draft.classSize !== draft.prospects.length) {
-      context.addIssue({
-        code: 'custom',
-        path: ['classSize'],
-        message: 'draft class size must match the stored prospect list',
-      });
+      addIssue(context, ['classSize'], 'draft class size must match the stored prospect list');
     }
     const prospectIds = new Set<string>();
     for (const prospect of draft.prospects) {
       if (prospectIds.has(prospect.prospectId)) {
-        context.addIssue({
-          code: 'custom',
-          path: ['prospects'],
-          message: `draft class repeats prospect ${prospect.prospectId}`,
-        });
+        addIssue(context, ['prospects'], `draft class repeats prospect ${prospect.prospectId}`);
       }
       prospectIds.add(prospect.prospectId);
     }
     if (!prospectIds.has(draft.userProspectId)) {
-      context.addIssue({
-        code: 'custom',
-        path: ['userProspectId'],
-        message: 'the controlled prospect must belong to the stored draft class',
-      });
+      addIssue(
+        context,
+        ['userProspectId'],
+        'the controlled prospect must belong to the stored draft class',
+      );
     }
     const orderPicks = new Set<number>();
     for (const entry of draft.order) {
       if (orderPicks.has(entry.pick)) {
-        context.addIssue({
-          code: 'custom',
-          path: ['order'],
-          message: `draft order repeats pick ${String(entry.pick)}`,
-        });
+        addIssue(context, ['order'], `draft order repeats pick ${String(entry.pick)}`);
       }
       orderPicks.add(entry.pick);
     }
     for (const pick of draft.picks) {
       if (!orderPicks.has(pick.pick)) {
-        context.addIssue({
-          code: 'custom',
-          path: ['picks'],
-          message: `pick ${String(pick.pick)} is not in the stored draft order`,
-        });
+        addIssue(context, ['picks'], `pick ${String(pick.pick)} is not in the stored draft order`);
       }
       if (!prospectIds.has(pick.prospectId)) {
-        context.addIssue({
-          code: 'custom',
-          path: ['picks'],
-          message: `pick ${String(pick.pick)} names an unknown prospect`,
-        });
+        addIssue(context, ['picks'], `pick ${String(pick.pick)} names an unknown prospect`);
       }
     }
     if (draft.scouting.prospectId !== draft.userProspectId) {
-      context.addIssue({
-        code: 'custom',
-        path: ['scouting', 'prospectId'],
-        message: 'scouting must describe the controlled prospect',
-      });
+      addIssue(
+        context,
+        ['scouting', 'prospectId'],
+        'scouting must describe the controlled prospect',
+      );
     }
     if (draft.preDraftReport !== undefined) {
       const controlled = draft.prospects.find(
         (prospect) => prospect.prospectId === draft.userProspectId,
       );
       if (draft.preDraftReport.assessmentSeed !== draft.seed) {
-        context.addIssue({
-          code: 'custom',
-          path: ['preDraftReport', 'assessmentSeed'],
-          message: 'the assessment must use the draft seed',
-        });
+        addIssue(
+          context,
+          ['preDraftReport', 'assessmentSeed'],
+          'the assessment must use the draft seed',
+        );
       }
       if (
         draft.preDraftReport.prospectId !== draft.userProspectId ||
         draft.preDraftReport.prospectSeed !== controlled?.seed
       ) {
-        context.addIssue({
-          code: 'custom',
-          path: ['preDraftReport'],
-          message: 'the assessment must belong to the controlled prospect',
-        });
+        addIssue(
+          context,
+          ['preDraftReport'],
+          'the assessment must belong to the controlled prospect',
+        );
       }
       const orderFranchises = new Set(draft.order.map((entry) => entry.franchiseId));
       const readFranchises = new Set(
@@ -492,11 +476,11 @@ export const hoopLegacyDraftFactsSchema = z
         orderFranchises.size !== readFranchises.size ||
         [...orderFranchises].some((franchiseId) => !readFranchises.has(franchiseId))
       ) {
-        context.addIssue({
-          code: 'custom',
-          path: ['preDraftReport', 'teamReads'],
-          message: 'assessment team reads must match the draft franchises',
-        });
+        addIssue(
+          context,
+          ['preDraftReport', 'teamReads'],
+          'assessment team reads must match the draft franchises',
+        );
       }
       const userPick = draft.picks.find((pick) => pick.prospectId === draft.userProspectId);
       if (userPick !== undefined) {
@@ -504,11 +488,11 @@ export const hoopLegacyDraftFactsSchema = z
           draft.preDraftReport.teamReads.find((read) => read.franchiseId === userPick.franchiseId)
             ?.draftAdjustment ?? 0;
         if (userPick.preDraftAdjustment !== expectedAdjustment) {
-          context.addIssue({
-            code: 'custom',
-            path: ['picks'],
-            message: 'the controlled prospect pick must store its assessment adjustment',
-          });
+          addIssue(
+            context,
+            ['picks'],
+            'the controlled prospect pick must store its assessment adjustment',
+          );
         }
       }
       if (
@@ -517,40 +501,24 @@ export const hoopLegacyDraftFactsSchema = z
             pick.prospectId !== draft.userProspectId && pick.preDraftAdjustment !== undefined,
         )
       ) {
-        context.addIssue({
-          code: 'custom',
-          path: ['picks'],
-          message: 'the user assessment cannot adjust other prospects',
-        });
+        addIssue(context, ['picks'], 'the user assessment cannot adjust other prospects');
       }
     } else if (draft.picks.some((pick) => pick.preDraftAdjustment !== undefined)) {
-      context.addIssue({
-        code: 'custom',
-        path: ['picks'],
-        message: 'a draft pick adjustment requires its stored assessment report',
-      });
+      addIssue(context, ['picks'], 'a draft pick adjustment requires its stored assessment report');
     }
     if ((draft.signedFranchiseId === null) !== (draft.signedAtIso === null)) {
-      context.addIssue({
-        code: 'custom',
-        path: ['signedAtIso'],
-        message: 'a signed draft must record both its franchise and signing time',
-      });
+      addIssue(
+        context,
+        ['signedAtIso'],
+        'a signed draft must record both its franchise and signing time',
+      );
     }
     if (draft.signedFranchiseId === null && draft.signedContractKind !== null) {
-      context.addIssue({
-        code: 'custom',
-        path: ['signedContractKind'],
-        message: 'a contract kind requires a signed franchise',
-      });
+      addIssue(context, ['signedContractKind'], 'a contract kind requires a signed franchise');
     }
     if (draft.userOutcome.kind === 'drafted') {
       if (draft.undraftedOffers.length > 0) {
-        context.addIssue({
-          code: 'custom',
-          path: ['undraftedOffers'],
-          message: 'a drafted prospect cannot carry undrafted offers',
-        });
+        addIssue(context, ['undraftedOffers'], 'a drafted prospect cannot carry undrafted offers');
       }
       const userPick = draft.picks.find((pick) => pick.prospectId === draft.userProspectId);
       if (
@@ -559,18 +527,10 @@ export const hoopLegacyDraftFactsSchema = z
         userPick.round !== draft.userOutcome.round ||
         userPick.franchiseId !== draft.userOutcome.franchiseId
       ) {
-        context.addIssue({
-          code: 'custom',
-          path: ['userOutcome'],
-          message: 'the drafted outcome must match the recorded user pick',
-        });
+        addIssue(context, ['userOutcome'], 'the drafted outcome must match the recorded user pick');
       }
     } else if (draft.picks.some((pick) => pick.prospectId === draft.userProspectId)) {
-      context.addIssue({
-        code: 'custom',
-        path: ['userOutcome'],
-        message: 'an undrafted prospect cannot also have a recorded pick',
-      });
+      addIssue(context, ['userOutcome'], 'an undrafted prospect cannot also have a recorded pick');
     }
   });
 export type HoopLegacyDraftFacts = z.infer<typeof hoopLegacyDraftFactsSchema>;
@@ -650,32 +610,24 @@ export const hoopLegacyUnsignedRecoveryAttemptSchema = z
   .strict()
   .superRefine((attempt, context) => {
     if (attempt.ratingAfter < attempt.ratingBefore || attempt.ratingAfter > attempt.cap) {
-      context.addIssue({
-        code: 'custom',
-        path: ['ratingAfter'],
-        message: 'tryout work can only raise the focus skill toward its cap',
-      });
+      addIssue(
+        context,
+        ['ratingAfter'],
+        'tryout work can only raise the focus skill toward its cap',
+      );
     }
     if (attempt.outcome === 'offer' && attempt.offerId === null) {
-      context.addIssue({
-        code: 'custom',
-        path: ['offerId'],
-        message: 'an accepted tryout must keep the offer it earned',
-      });
+      addIssue(context, ['offerId'], 'an accepted tryout must keep the offer it earned');
     }
     if (attempt.outcome === 'declined' && attempt.offerId !== null) {
-      context.addIssue({
-        code: 'custom',
-        path: ['offerId'],
-        message: 'a declined tryout cannot keep an offer',
-      });
+      addIssue(context, ['offerId'], 'a declined tryout cannot keep an offer');
     }
     if (attempt.evidenceScore >= attempt.bar !== (attempt.outcome === 'offer')) {
-      context.addIssue({
-        code: 'custom',
-        path: ['evidenceScore'],
-        message: 'the outcome must follow the evidence score against the team bar',
-      });
+      addIssue(
+        context,
+        ['evidenceScore'],
+        'the outcome must follow the evidence score against the team bar',
+      );
     }
   });
 export type HoopLegacyUnsignedRecoveryAttempt = z.infer<
@@ -751,90 +703,54 @@ export const hoopLegacyCareerSchema = z
   .superRefine((career, context) => {
     if (career.status === 'awaiting-signing') {
       if (career.placement !== null || career.role !== null) {
-        context.addIssue({
-          code: 'custom',
-          path: ['placement'],
-          message: 'an unsigned career cannot have a placement or role',
-        });
+        addIssue(context, ['placement'], 'an unsigned career cannot have a placement or role');
       }
       if (career.pendingOffers.length === 0) {
-        context.addIssue({
-          code: 'custom',
-          path: ['pendingOffers'],
-          message: 'an unsigned career must keep at least one required signing choice',
-        });
+        addIssue(
+          context,
+          ['pendingOffers'],
+          'an unsigned career must keep at least one required signing choice',
+        );
       }
     } else if (career.status === 'active') {
       if (career.placement === null || career.role === null) {
-        context.addIssue({
-          code: 'custom',
-          path: ['placement'],
-          message: 'an active career needs a placement and role',
-        });
+        addIssue(context, ['placement'], 'an active career needs a placement and role');
       }
       if (career.pendingOffers.length > 0) {
-        context.addIssue({
-          code: 'custom',
-          path: ['pendingOffers'],
-          message: 'an active career must clear its signing choices',
-        });
+        addIssue(context, ['pendingOffers'], 'an active career must clear its signing choices');
       }
       if ((career.freeAgentOffers ?? []).length > 0) {
-        context.addIssue({
-          code: 'custom',
-          path: ['freeAgentOffers'],
-          message: 'an active career must clear its free-agent offers',
-        });
+        addIssue(context, ['freeAgentOffers'], 'an active career must clear its free-agent offers');
       }
     } else {
       if (career.placement !== null || career.role !== null) {
-        context.addIssue({
-          code: 'custom',
-          path: ['placement'],
-          message: 'a non-roster career cannot keep a placement or role',
-        });
+        addIssue(context, ['placement'], 'a non-roster career cannot keep a placement or role');
       }
       if (career.pendingOffers.length > 0) {
-        context.addIssue({
-          code: 'custom',
-          path: ['pendingOffers'],
-          message: 'a non-roster career must clear its signing choices',
-        });
+        addIssue(context, ['pendingOffers'], 'a non-roster career must clear its signing choices');
       }
       if (career.status !== 'free-agent' && (career.freeAgentOffers ?? []).length > 0) {
-        context.addIssue({
-          code: 'custom',
-          path: ['freeAgentOffers'],
-          message: 'only a free-agent career can keep veteran offers',
-        });
+        addIssue(context, ['freeAgentOffers'], 'only a free-agent career can keep veteran offers');
       }
     }
     if (career.status === 'awaiting-signing' && (career.freeAgentOffers ?? []).length > 0) {
-      context.addIssue({
-        code: 'custom',
-        path: ['freeAgentOffers'],
-        message: 'an unsigned prospect keeps draft offers, not veteran offers',
-      });
+      addIssue(
+        context,
+        ['freeAgentOffers'],
+        'an unsigned prospect keeps draft offers, not veteran offers',
+      );
     }
     const offerFranchises = new Set<string>();
     for (const offer of career.freeAgentOffers ?? []) {
       if (offerFranchises.has(offer.franchiseId)) {
-        context.addIssue({
-          code: 'custom',
-          path: ['freeAgentOffers'],
-          message: `free-agent offers repeat ${offer.franchiseId}`,
-        });
+        addIssue(context, ['freeAgentOffers'], `free-agent offers repeat ${offer.franchiseId}`);
       }
       offerFranchises.add(offer.franchiseId);
     }
     const attemptKeys = new Set<string>();
     for (const attempt of career.unsignedRecoveryAttempts ?? []) {
       if (attemptKeys.has(attempt.attemptId) || attemptKeys.has(attempt.commandId)) {
-        context.addIssue({
-          code: 'custom',
-          path: ['unsignedRecoveryAttempts'],
-          message: 'a recovery tryout cannot be stored twice',
-        });
+        addIssue(context, ['unsignedRecoveryAttempts'], 'a recovery tryout cannot be stored twice');
       }
       attemptKeys.add(attempt.attemptId);
       attemptKeys.add(attempt.commandId);
@@ -843,36 +759,24 @@ export const hoopLegacyCareerSchema = z
     let earnedGrants = 0;
     for (const grant of career.capBreakerGrants ?? []) {
       if (grantIds.has(grant.grantId)) {
-        context.addIssue({
-          code: 'custom',
-          path: ['capBreakerGrants'],
-          message: `cap-breaker grants repeat ${grant.grantId}`,
-        });
+        addIssue(context, ['capBreakerGrants'], `cap-breaker grants repeat ${grant.grantId}`);
       }
       grantIds.add(grant.grantId);
       if (grant.source.kind === 'earned') earnedGrants += 1;
     }
     if (earnedGrants > 1) {
-      context.addIssue({
-        code: 'custom',
-        path: ['capBreakerGrants'],
-        message: 'a standard career can earn at most one cap breaker',
-      });
+      addIssue(context, ['capBreakerGrants'], 'a standard career can earn at most one cap breaker');
     }
     if ((career.status === 'retired') !== (career.retirement != null)) {
-      context.addIssue({
-        code: 'custom',
-        path: ['retirement'],
-        message: 'only a retired career stores its retirement outcome',
-      });
+      addIssue(context, ['retirement'], 'only a retired career stores its retirement outcome');
     }
     for (const offer of career.pendingOffers) {
       if (offer.prospectId !== career.controlledPlayerId) {
-        context.addIssue({
-          code: 'custom',
-          path: ['pendingOffers'],
-          message: 'signing offers must belong to the controlled prospect',
-        });
+        addIssue(
+          context,
+          ['pendingOffers'],
+          'signing offers must belong to the controlled prospect',
+        );
       }
     }
   });
@@ -936,11 +840,11 @@ export const hoopLegacyUniverseSchema = z
   .strict()
   .superRefine((universe, context) => {
     if (universe.revision < universe.nextFixtureIndex) {
-      context.addIssue({
-        code: 'custom',
-        path: ['revision'],
-        message: 'universe revision cannot be behind the committed fixture cursor',
-      });
+      addIssue(
+        context,
+        ['revision'],
+        'universe revision cannot be behind the committed fixture cursor',
+      );
     }
     const source = universe.source;
     const roster = universe.pinnedRoster;
@@ -948,11 +852,11 @@ export const hoopLegacyUniverseSchema = z
       universe.seasonKey === roster.source.seasonKey &&
       !universe.pinnedProfile.seasons.includes(universe.seasonKey)
     ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['pinnedProfile', 'seasons'],
-        message: 'the pinned simulation profile must cover the universe season',
-      });
+      addIssue(
+        context,
+        ['pinnedProfile', 'seasons'],
+        'the pinned simulation profile must cover the universe season',
+      );
     }
     for (const [field, value] of Object.entries({
       provider: roster.source.provider,
@@ -965,22 +869,18 @@ export const hoopLegacyUniverseSchema = z
       positionNormalizationVersion: roster.positionNormalizationVersion,
     })) {
       if (source[field as keyof HoopLegacyUniverseSource] !== value) {
-        context.addIssue({
-          code: 'custom',
-          path: ['source', field],
-          message: 'source metadata must match the pinned roster',
-        });
+        addIssue(context, ['source', field], 'source metadata must match the pinned roster');
       }
     }
 
     const franchiseIds = new Set(roster.franchises.map((franchise) => franchise.franchiseId));
     for (const [franchiseIndex, franchise] of roster.franchises.entries()) {
       if (franchise.players.length > HOOP_LEGACY_MAX_ROSTER_PLAYERS_PER_TEAM) {
-        context.addIssue({
-          code: 'custom',
-          path: ['pinnedRoster', 'franchises', franchiseIndex, 'players'],
-          message: `a pinned roster cannot exceed ${String(HOOP_LEGACY_MAX_ROSTER_PLAYERS_PER_TEAM)} players per franchise`,
-        });
+        addIssue(
+          context,
+          ['pinnedRoster', 'franchises', franchiseIndex, 'players'],
+          `a pinned roster cannot exceed ${String(HOOP_LEGACY_MAX_ROSTER_PLAYERS_PER_TEAM)} players per franchise`,
+        );
       }
     }
 
@@ -990,11 +890,7 @@ export const hoopLegacyUniverseSchema = z
       rosterCountByFranchise.set(franchise.franchiseId, franchise.players.length);
       for (const player of franchise.players) {
         if (livePlayerIds.has(player.playerId)) {
-          context.addIssue({
-            code: 'custom',
-            path: ['pinnedRoster'],
-            message: `pinned roster repeats player ${player.playerId}`,
-          });
+          addIssue(context, ['pinnedRoster'], `pinned roster repeats player ${player.playerId}`);
         }
         livePlayerIds.add(player.playerId);
       }
@@ -1013,27 +909,27 @@ export const hoopLegacyUniverseSchema = z
     if (canonicalTeams !== null) {
       for (const [teamIndex, team] of canonicalTeams.entries()) {
         if (!franchiseIds.has(team.franchiseId)) {
-          context.addIssue({
-            code: 'custom',
-            path: ['league', 'teams', teamIndex, 'franchiseId'],
-            message: `canonical roster references unknown franchise ${team.franchiseId}`,
-          });
+          addIssue(
+            context,
+            ['league', 'teams', teamIndex, 'franchiseId'],
+            `canonical roster references unknown franchise ${team.franchiseId}`,
+          );
         }
         if (team.roster.length > HOOP_LEGACY_MAX_ROSTER_PLAYERS_PER_TEAM) {
-          context.addIssue({
-            code: 'custom',
-            path: ['league', 'teams', teamIndex, 'roster'],
-            message: `${team.franchiseId} cannot exceed ${String(HOOP_LEGACY_MAX_ROSTER_PLAYERS_PER_TEAM)} live roster players`,
-          });
+          addIssue(
+            context,
+            ['league', 'teams', teamIndex, 'roster'],
+            `${team.franchiseId} cannot exceed ${String(HOOP_LEGACY_MAX_ROSTER_PLAYERS_PER_TEAM)} live roster players`,
+          );
         }
         for (const player of team.roster) {
           const existing = canonicalPlayerTeam.get(player.player.playerId);
           if (existing !== undefined) {
-            context.addIssue({
-              code: 'custom',
-              path: ['league', 'teams', teamIndex, 'roster'],
-              message: `canonical roster repeats player ${player.player.playerId}`,
-            });
+            addIssue(
+              context,
+              ['league', 'teams', teamIndex, 'roster'],
+              `canonical roster repeats player ${player.player.playerId}`,
+            );
             continue;
           }
           canonicalPlayerTeam.set(player.player.playerId, {
@@ -1045,38 +941,38 @@ export const hoopLegacyUniverseSchema = z
       }
       for (const player of league?.version === 2 ? league.freeAgents : []) {
         if (canonicalPlayerTeam.has(player.player.playerId)) {
-          context.addIssue({
-            code: 'custom',
-            path: ['league', 'freeAgents'],
-            message: `free agency repeats rostered player ${player.player.playerId}`,
-          });
+          addIssue(
+            context,
+            ['league', 'freeAgents'],
+            `free agency repeats rostered player ${player.player.playerId}`,
+          );
         }
       }
     } else {
       for (const [additionIndex, addition] of additions.entries()) {
         if (!franchiseIds.has(addition.franchiseId)) {
-          context.addIssue({
-            code: 'custom',
-            path: ['league', 'additions', additionIndex, 'franchiseId'],
-            message: `league addition references unknown franchise ${addition.franchiseId}`,
-          });
+          addIssue(
+            context,
+            ['league', 'additions', additionIndex, 'franchiseId'],
+            `league addition references unknown franchise ${addition.franchiseId}`,
+          );
         }
         if (livePlayerIds.has(addition.player.playerId)) {
-          context.addIssue({
-            code: 'custom',
-            path: ['league', 'additions', additionIndex, 'player', 'playerId'],
-            message: `league repeats player ${addition.player.playerId}`,
-          });
+          addIssue(
+            context,
+            ['league', 'additions', additionIndex, 'player', 'playerId'],
+            `league repeats player ${addition.player.playerId}`,
+          );
         }
         livePlayerIds.add(addition.player.playerId);
         const count = (rosterCountByFranchise.get(addition.franchiseId) ?? 0) + 1;
         rosterCountByFranchise.set(addition.franchiseId, count);
         if (count > HOOP_LEGACY_MAX_ROSTER_PLAYERS_PER_TEAM) {
-          context.addIssue({
-            code: 'custom',
-            path: ['league', 'additions', additionIndex],
-            message: `${addition.franchiseId} cannot exceed ${String(HOOP_LEGACY_MAX_ROSTER_PLAYERS_PER_TEAM)} live roster players`,
-          });
+          addIssue(
+            context,
+            ['league', 'additions', additionIndex],
+            `${addition.franchiseId} cannot exceed ${String(HOOP_LEGACY_MAX_ROSTER_PLAYERS_PER_TEAM)} live roster players`,
+          );
         }
       }
     }
@@ -1084,27 +980,23 @@ export const hoopLegacyUniverseSchema = z
     const career = universe.career ?? null;
     if (career !== null) {
       if (league === null) {
-        context.addIssue({
-          code: 'custom',
-          path: ['league'],
-          message: 'a career requires the live league roster overlay',
-        });
+        addIssue(context, ['league'], 'a career requires the live league roster overlay');
       }
       const placement = career.placement;
       if (placement !== null && !franchiseIds.has(placement.franchiseId)) {
-        context.addIssue({
-          code: 'custom',
-          path: ['career', 'placement', 'franchiseId'],
-          message: `career placement references unknown franchise ${placement.franchiseId}`,
-        });
+        addIssue(
+          context,
+          ['career', 'placement', 'franchiseId'],
+          `career placement references unknown franchise ${placement.franchiseId}`,
+        );
       }
       if (career.retirement != null && career.retirement.franchiseId !== null) {
         if (!franchiseIds.has(career.retirement.franchiseId)) {
-          context.addIssue({
-            code: 'custom',
-            path: ['career', 'retirement', 'franchiseId'],
-            message: 'career retirement references an unknown franchise',
-          });
+          addIssue(
+            context,
+            ['career', 'retirement', 'franchiseId'],
+            'career retirement references an unknown franchise',
+          );
         }
       }
       const canonical = canonicalPlayerTeam.get(career.controlledPlayerId);
@@ -1116,36 +1008,32 @@ export const hoopLegacyUniverseSchema = z
       const liveVersionId = canonical?.playerVersionId ?? addition?.player.playerVersionId ?? null;
       if (career.status === 'active') {
         if (liveTeamId === null) {
-          context.addIssue({
-            code: 'custom',
-            path: ['career', 'controlledPlayerId'],
-            message: 'an active career requires the controlled player on a live roster',
-          });
+          addIssue(
+            context,
+            ['career', 'controlledPlayerId'],
+            'an active career requires the controlled player on a live roster',
+          );
         } else {
           if (placement !== null && liveTeamId !== placement.franchiseId) {
-            context.addIssue({
-              code: 'custom',
-              path: ['league'],
-              message: 'the controlled player is assigned to a different franchise',
-            });
+            addIssue(
+              context,
+              ['league'],
+              'the controlled player is assigned to a different franchise',
+            );
           }
           if (
             livePersonId !== career.controlledPersonId ||
             liveVersionId !== career.controlledPlayerVersionId
           ) {
-            context.addIssue({
-              code: 'custom',
-              path: ['career'],
-              message: 'career person and version ids must match the live roster assignment',
-            });
+            addIssue(
+              context,
+              ['career'],
+              'career person and version ids must match the live roster assignment',
+            );
           }
         }
       } else if (liveTeamId !== null) {
-        context.addIssue({
-          code: 'custom',
-          path: ['league'],
-          message: 'an inactive career cannot hold a live roster assignment',
-        });
+        addIssue(context, ['league'], 'an inactive career cannot hold a live roster assignment');
       }
       if (career.status === 'free-agent') {
         const freeAgent =
@@ -1155,19 +1043,19 @@ export const hoopLegacyUniverseSchema = z
               )
             : undefined;
         if (freeAgent === undefined) {
-          context.addIssue({
-            code: 'custom',
-            path: ['league', 'freeAgents'],
-            message: 'a free-agent career must keep the controlled player in free agency',
-          });
+          addIssue(
+            context,
+            ['league', 'freeAgents'],
+            'a free-agent career must keep the controlled player in free agency',
+          );
         }
         for (const [index, offer] of (career.freeAgentOffers ?? []).entries()) {
           if (!franchiseIds.has(offer.franchiseId)) {
-            context.addIssue({
-              code: 'custom',
-              path: ['career', 'freeAgentOffers', index, 'franchiseId'],
-              message: `free-agent offer references unknown franchise ${offer.franchiseId}`,
-            });
+            addIssue(
+              context,
+              ['career', 'freeAgentOffers', index, 'franchiseId'],
+              `free-agent offer references unknown franchise ${offer.franchiseId}`,
+            );
           }
         }
       }
@@ -1177,38 +1065,38 @@ export const hoopLegacyUniverseSchema = z
     const appearances = new Map([...franchiseIds].map((franchiseId) => [franchiseId, 0]));
     for (const [index, fixture] of universe.fixtures.entries()) {
       if (fixtureIds.has(fixture.fixtureId)) {
-        context.addIssue({
-          code: 'custom',
-          path: ['fixtures', index, 'fixtureId'],
-          message: `duplicate fixture ${fixture.fixtureId}`,
-        });
+        addIssue(
+          context,
+          ['fixtures', index, 'fixtureId'],
+          `duplicate fixture ${fixture.fixtureId}`,
+        );
       }
       fixtureIds.add(fixture.fixtureId);
       if (fixture.scheduleOrder !== index) {
-        context.addIssue({
-          code: 'custom',
-          path: ['fixtures', index, 'scheduleOrder'],
-          message: 'fixture schedule order must be contiguous and match array order',
-        });
+        addIssue(
+          context,
+          ['fixtures', index, 'scheduleOrder'],
+          'fixture schedule order must be contiguous and match array order',
+        );
       }
       for (const franchiseId of [fixture.homeFranchiseId, fixture.awayFranchiseId]) {
         if (!franchiseIds.has(franchiseId)) {
-          context.addIssue({
-            code: 'custom',
-            path: ['fixtures', index],
-            message: `fixture references unknown franchise ${franchiseId}`,
-          });
+          addIssue(
+            context,
+            ['fixtures', index],
+            `fixture references unknown franchise ${franchiseId}`,
+          );
         }
         appearances.set(franchiseId, (appearances.get(franchiseId) ?? 0) + 1);
       }
     }
     for (const [franchiseId, count] of appearances) {
       if (count !== NBA_REGULAR_SEASON_GAMES_PER_TEAM) {
-        context.addIssue({
-          code: 'custom',
-          path: ['fixtures'],
-          message: `${franchiseId} must have ${String(NBA_REGULAR_SEASON_GAMES_PER_TEAM)} scheduled games`,
-        });
+        addIssue(
+          context,
+          ['fixtures'],
+          `${franchiseId} must have ${String(NBA_REGULAR_SEASON_GAMES_PER_TEAM)} scheduled games`,
+        );
       }
     }
   });
@@ -1230,11 +1118,11 @@ const hoopLegacyGamePlayerStatsSideSchema = z
     const ids = new Set<string>();
     for (const [index, player] of players.entries()) {
       if (ids.has(player.playerId)) {
-        context.addIssue({
-          code: 'custom',
-          path: [index, 'playerId'],
-          message: `player ${player.playerId} appears more than once on one side`,
-        });
+        addIssue(
+          context,
+          [index, 'playerId'],
+          `player ${player.playerId} appears more than once on one side`,
+        );
       }
       ids.add(player.playerId);
     }
@@ -1277,22 +1165,15 @@ export const hoopLegacyGameFactsSchema = z
   .strict()
   .superRefine((facts, context) => {
     if (facts.homeFranchiseId === facts.awayFranchiseId) {
-      context.addIssue({
-        code: 'custom',
-        message: 'a game cannot include the same franchise twice',
-      });
+      addIssue(context, 'a game cannot include the same franchise twice');
     }
     if (facts.homePoints === facts.awayPoints) {
-      context.addIssue({ code: 'custom', message: 'a completed game cannot end tied' });
+      addIssue(context, 'a completed game cannot end tied');
     }
     const winner =
       facts.homePoints > facts.awayPoints ? facts.homeFranchiseId : facts.awayFranchiseId;
     if (facts.winnerFranchiseId !== winner) {
-      context.addIssue({
-        code: 'custom',
-        path: ['winnerFranchiseId'],
-        message: 'winner disagrees with score',
-      });
+      addIssue(context, ['winnerFranchiseId'], 'winner disagrees with score');
     }
     if (
       facts.teamStats.home.franchiseId !== facts.homeFranchiseId ||
@@ -1300,149 +1181,101 @@ export const hoopLegacyGameFactsSchema = z
       facts.teamStats.home.points !== facts.homePoints ||
       facts.teamStats.away.points !== facts.awayPoints
     ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['teamStats'],
-        message: 'team facts must match the fixture and score',
-      });
+      addIssue(context, ['teamStats'], 'team facts must match the fixture and score');
     }
     const playerIds = [...facts.playerStats.home, ...facts.playerStats.away].map(
       (player) => player.playerId,
     );
     if (new Set(playerIds).size !== playerIds.length) {
-      context.addIssue({
-        code: 'custom',
-        path: ['playerStats'],
-        message: 'a player cannot appear on both sides of one game',
-      });
+      addIssue(context, ['playerStats'], 'a player cannot appear on both sides of one game');
     }
     const forfeiting = new Set(facts.forfeitFranchiseIds);
     if (forfeiting.size !== facts.forfeitFranchiseIds.length) {
-      context.addIssue({
-        code: 'custom',
-        path: ['forfeitFranchiseIds'],
-        message: 'a forfeit cannot repeat the same franchise',
-      });
+      addIssue(context, ['forfeitFranchiseIds'], 'a forfeit cannot repeat the same franchise');
     }
     for (const forfeitId of forfeiting) {
       if (forfeitId !== facts.homeFranchiseId && forfeitId !== facts.awayFranchiseId) {
-        context.addIssue({
-          code: 'custom',
-          path: ['forfeitFranchiseIds'],
-          message: `forfeit references unknown franchise ${forfeitId}`,
-        });
+        addIssue(
+          context,
+          ['forfeitFranchiseIds'],
+          `forfeit references unknown franchise ${forfeitId}`,
+        );
       }
     }
     if (facts.health.home.teamId !== facts.homeFranchiseId) {
-      context.addIssue({
-        code: 'custom',
-        path: ['health', 'home', 'teamId'],
-        message: 'home health must belong to the home franchise',
-      });
+      addIssue(
+        context,
+        ['health', 'home', 'teamId'],
+        'home health must belong to the home franchise',
+      );
     }
     if (facts.health.away.teamId !== facts.awayFranchiseId) {
-      context.addIssue({
-        code: 'custom',
-        path: ['health', 'away', 'teamId'],
-        message: 'away health must belong to the away franchise',
-      });
+      addIssue(
+        context,
+        ['health', 'away', 'teamId'],
+        'away health must belong to the away franchise',
+      );
     }
     for (const side of ['home', 'away'] as const) {
       if (facts.health[side].throughDay !== facts.dayOffset) {
-        context.addIssue({
-          code: 'custom',
-          path: ['health', side, 'throughDay'],
-          message: 'health must be current through the game day',
-        });
+        addIssue(
+          context,
+          ['health', side, 'throughDay'],
+          'health must be current through the game day',
+        );
       }
     }
     for (const [index, injury] of facts.injuries.entries()) {
       if (injury.teamId !== facts.homeFranchiseId && injury.teamId !== facts.awayFranchiseId) {
-        context.addIssue({
-          code: 'custom',
-          path: ['injuries', index, 'teamId'],
-          message: 'an injury must belong to one of the fixture teams',
-        });
+        addIssue(
+          context,
+          ['injuries', index, 'teamId'],
+          'an injury must belong to one of the fixture teams',
+        );
       }
       if (injury.onsetDay !== facts.dayOffset) {
-        context.addIssue({
-          code: 'custom',
-          path: ['injuries', index, 'onsetDay'],
-          message: 'an injury must occur on the game day',
-        });
+        addIssue(context, ['injuries', index, 'onsetDay'], 'an injury must occur on the game day');
       }
     }
     if (facts.outcome === 'played') {
       if (facts.forfeitFranchiseIds.length > 0) {
-        context.addIssue({
-          code: 'custom',
-          path: ['forfeitFranchiseIds'],
-          message: 'a played game cannot record a forfeit',
-        });
+        addIssue(context, ['forfeitFranchiseIds'], 'a played game cannot record a forfeit');
       }
       for (const side of ['home', 'away'] as const) {
         if (facts.playerStats[side].length < 5) {
-          context.addIssue({
-            code: 'custom',
-            path: ['playerStats', side],
-            message: 'a played game needs at least five player lines per side',
-          });
+          addIssue(
+            context,
+            ['playerStats', side],
+            'a played game needs at least five player lines per side',
+          );
         }
       }
       return;
     }
     if (facts.forfeitFranchiseIds.length === 0) {
-      context.addIssue({
-        code: 'custom',
-        path: ['forfeitFranchiseIds'],
-        message: 'a forfeit must name the short-handed side',
-      });
+      addIssue(context, ['forfeitFranchiseIds'], 'a forfeit must name the short-handed side');
     }
     if (facts.playerStats.home.length > 0 || facts.playerStats.away.length > 0) {
-      context.addIssue({
-        code: 'custom',
-        path: ['playerStats'],
-        message: 'a forfeit does not create player box stats',
-      });
+      addIssue(context, ['playerStats'], 'a forfeit does not create player box stats');
     }
     if (facts.injuries.length > 0) {
-      context.addIssue({
-        code: 'custom',
-        path: ['injuries'],
-        message: 'a forfeit does not draw new injuries',
-      });
+      addIssue(context, ['injuries'], 'a forfeit does not draw new injuries');
     }
     const homeForfeited = forfeiting.has(facts.homeFranchiseId);
     const awayForfeited = forfeiting.has(facts.awayFranchiseId);
     if (homeForfeited && awayForfeited) {
       if (facts.winnerFranchiseId !== facts.homeFranchiseId) {
-        context.addIssue({
-          code: 'custom',
-          path: ['winnerFranchiseId'],
-          message: 'a double forfeit is settled by the home side',
-        });
+        addIssue(context, ['winnerFranchiseId'], 'a double forfeit is settled by the home side');
       }
     } else if (homeForfeited && facts.winnerFranchiseId !== facts.awayFranchiseId) {
-      context.addIssue({
-        code: 'custom',
-        path: ['winnerFranchiseId'],
-        message: 'the non-forfeiting side must win',
-      });
+      addIssue(context, ['winnerFranchiseId'], 'the non-forfeiting side must win');
     } else if (awayForfeited && facts.winnerFranchiseId !== facts.homeFranchiseId) {
-      context.addIssue({
-        code: 'custom',
-        path: ['winnerFranchiseId'],
-        message: 'the non-forfeiting side must win',
-      });
+      addIssue(context, ['winnerFranchiseId'], 'the non-forfeiting side must win');
     }
     const loserPoints =
       facts.winnerFranchiseId === facts.homeFranchiseId ? facts.awayPoints : facts.homePoints;
     if (loserPoints !== 0) {
-      context.addIssue({
-        code: 'custom',
-        path: ['homePoints'],
-        message: 'a forfeit awards no points to the short-handed side',
-      });
+      addIssue(context, ['homePoints'], 'a forfeit awards no points to the short-handed side');
     }
   });
 export type HoopLegacyGameFacts = z.infer<typeof hoopLegacyGameFactsSchema>;
@@ -1472,17 +1305,12 @@ export const hoopLegacyFixtureCommitReceiptSchema = z
     nextFixtureIndex: z.number().int().positive().max(HOOP_LEGACY_SEASON_FIXTURE_COUNT),
   })
   .strict()
-  .refine((receipt) => receipt.revisionAfter === receipt.revisionBefore + 1, {
-    message: 'a fixture commit must advance one revision',
-  });
+  .refine(advancesOneRevision, { message: 'a fixture commit must advance one revision' });
 export type HoopLegacyFixtureCommitReceipt = z.infer<typeof hoopLegacyFixtureCommitReceiptSchema>;
 
 export const hoopLegacyStartCareerCommandSchema = z
   .object({
-    universeId: idSchema,
-    /** Revision of the committed checkpoint the command was issued against. */
-    expectedRevision: z.number().int().nonnegative(),
-    commandId: commandIdSchema,
+    ...hoopLegacyCommandIdentityShape,
     build: hoopLegacyProspectBuildSchema,
     /** Omitted by older Rise callers; application treats it as Rise. */
     setup: hoopLegacyCareerSetupSelectionSchema.optional(),
@@ -1497,9 +1325,7 @@ export type HoopLegacyStartCareerCommand = z.infer<typeof hoopLegacyStartCareerC
 
 export const hoopLegacyUndraftedSigningCommandSchema = z
   .object({
-    universeId: idSchema,
-    expectedRevision: z.number().int().nonnegative(),
-    commandId: commandIdSchema,
+    ...hoopLegacyCommandIdentityShape,
     draftId: idSchema,
     franchiseId: franchiseIdSchema,
     contractKind: hoopLegacyUndraftedContractKindSchema,
@@ -1517,9 +1343,7 @@ export type HoopLegacyUndraftedSigningCommand = z.infer<
  */
 export const hoopLegacyUndraftedDeclineCommandSchema = z
   .object({
-    universeId: idSchema,
-    expectedRevision: z.number().int().nonnegative(),
-    commandId: commandIdSchema,
+    ...hoopLegacyCommandIdentityShape,
     draftId: idSchema,
     declinedAtIso: z.iso.datetime(),
   })
@@ -1544,9 +1368,7 @@ export const hoopLegacyStartCareerReceiptSchema = hoopLegacyCareerCommandReceipt
     placementFranchiseId: franchiseIdSchema.nullable(),
   })
   .strict()
-  .refine((receipt) => receipt.revisionAfter === receipt.revisionBefore + 1, {
-    message: 'a career entry must advance one revision',
-  });
+  .refine(advancesOneRevision, { message: 'a career entry must advance one revision' });
 export type HoopLegacyStartCareerReceipt = z.infer<typeof hoopLegacyStartCareerReceiptSchema>;
 
 export const hoopLegacyUndraftedSigningReceiptSchema = hoopLegacyCareerCommandReceiptBaseSchema
@@ -1555,9 +1377,7 @@ export const hoopLegacyUndraftedSigningReceiptSchema = hoopLegacyCareerCommandRe
     contractKind: hoopLegacyUndraftedContractKindSchema,
   })
   .strict()
-  .refine((receipt) => receipt.revisionAfter === receipt.revisionBefore + 1, {
-    message: 'an undrafted signing must advance one revision',
-  });
+  .refine(advancesOneRevision, { message: 'an undrafted signing must advance one revision' });
 export type HoopLegacyUndraftedSigningReceipt = z.infer<
   typeof hoopLegacyUndraftedSigningReceiptSchema
 >;
@@ -1567,9 +1387,7 @@ export const hoopLegacyUndraftedDeclineReceiptSchema = hoopLegacyCareerCommandRe
     declinedAtIso: z.iso.datetime(),
   })
   .strict()
-  .refine((receipt) => receipt.revisionAfter === receipt.revisionBefore + 1, {
-    message: 'an undrafted decline must advance one revision',
-  });
+  .refine(advancesOneRevision, { message: 'an undrafted decline must advance one revision' });
 export type HoopLegacyUndraftedDeclineReceipt = z.infer<
   typeof hoopLegacyUndraftedDeclineReceiptSchema
 >;
@@ -1584,9 +1402,7 @@ export const hoopLegacyFreeAgentSigningReceiptSchema = hoopLegacyCareerCommandRe
     capBreakerGrantId: idSchema.optional(),
   })
   .strict()
-  .refine((receipt) => receipt.revisionAfter === receipt.revisionBefore + 1, {
-    message: 'a free-agent signing must advance one revision',
-  });
+  .refine(advancesOneRevision, { message: 'a free-agent signing must advance one revision' });
 export type HoopLegacyFreeAgentSigningReceipt = z.infer<
   typeof hoopLegacyFreeAgentSigningReceiptSchema
 >;
@@ -1599,9 +1415,7 @@ export const hoopLegacyEarnedCapBreakerReceiptSchema = hoopLegacyCareerCommandRe
     label: z.string().min(1).max(160),
   })
   .strict()
-  .refine((receipt) => receipt.revisionAfter === receipt.revisionBefore + 1, {
-    message: 'an earned cap breaker must advance one revision',
-  });
+  .refine(advancesOneRevision, { message: 'an earned cap breaker must advance one revision' });
 export type HoopLegacyEarnedCapBreakerReceipt = z.infer<
   typeof hoopLegacyEarnedCapBreakerReceiptSchema
 >;
@@ -1619,9 +1433,7 @@ export const hoopLegacyCapBreakerSpendReceiptSchema = hoopLegacyCareerCommandRec
     overall: z.number().int().min(0).max(100),
   })
   .strict()
-  .refine((receipt) => receipt.revisionAfter === receipt.revisionBefore + 1, {
-    message: 'spending a cap breaker must advance one revision',
-  })
+  .refine(advancesOneRevision, { message: 'spending a cap breaker must advance one revision' })
   .refine((receipt) => receipt.capAfter === receipt.capBefore + 1, {
     message: 'spending a cap breaker must raise exactly one cap point',
   })
@@ -1643,9 +1455,7 @@ export const hoopLegacyPlaystyleReceiptSchema = hoopLegacyCareerCommandReceiptBa
     committedAtIso: z.iso.datetime(),
   })
   .strict()
-  .refine((receipt) => receipt.revisionAfter === receipt.revisionBefore + 1, {
-    message: 'a playstyle update must advance one revision',
-  })
+  .refine(advancesOneRevision, { message: 'a playstyle update must advance one revision' })
   .superRefine((receipt, context) => {
     const beforeKeys = HOOP_LEGACY_PLAYSTYLE_TENDENCY_KEYS.filter(
       (key) => receipt.tendenciesBefore[key] !== undefined,
@@ -1654,19 +1464,19 @@ export const hoopLegacyPlaystyleReceiptSchema = hoopLegacyCareerCommandReceiptBa
       (key) => receipt.tendenciesAfter[key] !== undefined,
     );
     if (beforeKeys.join(',') !== afterKeys.join(',')) {
-      context.addIssue({
-        code: 'custom',
-        path: ['tendenciesAfter'],
-        message: 'a playstyle receipt must record the same controls before and after',
-      });
+      addIssue(
+        context,
+        ['tendenciesAfter'],
+        'a playstyle receipt must record the same controls before and after',
+      );
       return;
     }
     if (beforeKeys.every((key) => receipt.tendenciesBefore[key] === receipt.tendenciesAfter[key])) {
-      context.addIssue({
-        code: 'custom',
-        path: ['tendenciesAfter'],
-        message: 'a playstyle receipt must change at least one tendency',
-      });
+      addIssue(
+        context,
+        ['tendenciesAfter'],
+        'a playstyle receipt must change at least one tendency',
+      );
     }
   });
 export type HoopLegacyPlaystyleReceipt = z.infer<typeof hoopLegacyPlaystyleReceiptSchema>;
@@ -1687,7 +1497,7 @@ export const hoopLegacyUnsignedRecoveryReceiptSchema = hoopLegacyCareerCommandRe
     committedAtIso: z.iso.datetime(),
   })
   .strict()
-  .refine((receipt) => receipt.revisionAfter === receipt.revisionBefore + 1, {
+  .refine(advancesOneRevision, {
     message: 'an unsigned-recovery tryout must advance one revision',
   });
 export type HoopLegacyUnsignedRecoveryReceipt = z.infer<
@@ -1715,48 +1525,33 @@ export const hoopLegacyStartCareerCommitInputSchema = z
   .strict()
   .superRefine((input, context) => {
     const { command, universe, draft } = input;
-    if (command.universeId !== universe.universeId) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'universeId'],
-        message: 'the command and universe must name the same universe',
-      });
-    }
-    if (universe.revision !== command.expectedRevision + 1) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'revision'],
-        message: 'a career entry must advance exactly one revision',
-      });
-    }
+    checkHoopCommandUniverseMatches(context, command, universe);
+    checkHoopUniverseRevisionAdvance(
+      context,
+      command,
+      universe,
+      'a career entry must advance exactly one revision',
+    );
     if (universe.career === null || universe.career === undefined) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'career'],
-        message: 'a career entry must store its career state',
-      });
+      addIssue(context, ['universe', 'career'], 'a career entry must store its career state');
     } else if (universe.career.draftId !== draft.draftId) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'career', 'draftId'],
-        message: 'career state must reference the stored draft',
-      });
+      addIssue(
+        context,
+        ['universe', 'career', 'draftId'],
+        'career state must reference the stored draft',
+      );
     }
     if (draft.seed !== universe.seed) {
-      context.addIssue({
-        code: 'custom',
-        path: ['draft', 'seed'],
-        message: 'a draft must use the universe seed',
-      });
+      addIssue(context, ['draft', 'seed'], 'a draft must use the universe seed');
     }
     if (draft.setup !== undefined) {
       const selection = command.setup ?? { mode: 'rise' as const };
       if (draft.setup.mode !== selection.mode) {
-        context.addIssue({
-          code: 'custom',
-          path: ['draft', 'setup', 'mode'],
-          message: 'saved setup must match the start-career selection',
-        });
+        addIssue(
+          context,
+          ['draft', 'setup', 'mode'],
+          'saved setup must match the start-career selection',
+        );
       } else if (
         selection.mode === 'origin-stories' &&
         draft.setup.mode === 'origin-stories' &&
@@ -1766,28 +1561,28 @@ export const hoopLegacyStartCareerCommitInputSchema = z
             (objectiveId, index) => objectiveId !== selection.objectiveIds?.[index],
           ))
       ) {
-        context.addIssue({
-          code: 'custom',
-          path: ['draft', 'setup'],
-          message: 'saved origin story and objectives must match the start-career selection',
-        });
+        addIssue(
+          context,
+          ['draft', 'setup'],
+          'saved origin story and objectives must match the start-career selection',
+        );
       }
       if (draft.setup.universeClassification !== universe.universeKind) {
-        context.addIssue({
-          code: 'custom',
-          path: ['draft', 'setup', 'universeClassification'],
-          message: 'saved setup classification must match the universe',
-        });
+        addIssue(
+          context,
+          ['draft', 'setup', 'universeClassification'],
+          'saved setup classification must match the universe',
+        );
       }
       const controlled = draft.prospects.find(
         (prospect) => prospect.prospectId === draft.userProspectId,
       );
       if (draft.setup.buildProvenance.portraitId !== (controlled?.portraitId ?? null)) {
-        context.addIssue({
-          code: 'custom',
-          path: ['draft', 'setup', 'buildProvenance', 'portraitId'],
-          message: 'saved portrait provenance must match the controlled prospect',
-        });
+        addIssue(
+          context,
+          ['draft', 'setup', 'buildProvenance', 'portraitId'],
+          'saved portrait provenance must match the controlled prospect',
+        );
       }
     }
     if (
@@ -1796,51 +1591,47 @@ export const hoopLegacyStartCareerCommitInputSchema = z
       (draft.preDraftReport.choices.workoutFocus !== command.preDraftChoices.workoutFocus ||
         draft.preDraftReport.choices.interviewRole !== command.preDraftChoices.interviewRole)
     ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['draft', 'preDraftReport', 'choices'],
-        message: 'the stored assessment must match the accepted choices',
-      });
+      addIssue(
+        context,
+        ['draft', 'preDraftReport', 'choices'],
+        'the stored assessment must match the accepted choices',
+      );
     }
     if (draft.signedFranchiseId !== null || draft.signedAtIso !== null) {
-      context.addIssue({
-        code: 'custom',
-        path: ['draft'],
-        message: 'a career entry draft cannot already be signed',
-      });
+      addIssue(context, ['draft'], 'a career entry draft cannot already be signed');
     }
     if (draft.userOutcome.kind === 'drafted') {
       if (universe.career?.status !== 'active' || universe.career.placement?.kind !== 'drafted') {
-        context.addIssue({
-          code: 'custom',
-          path: ['universe', 'career'],
-          message: 'a drafted prospect must receive an active roster placement',
-        });
+        addIssue(
+          context,
+          ['universe', 'career'],
+          'a drafted prospect must receive an active roster placement',
+        );
       } else if (
         universe.career.placement.pick !== draft.userOutcome.pick ||
         universe.career.placement.round !== draft.userOutcome.round ||
         universe.career.placement.franchiseId !== draft.userOutcome.franchiseId
       ) {
-        context.addIssue({
-          code: 'custom',
-          path: ['universe', 'career', 'placement'],
-          message: 'career placement must match the recorded draft outcome',
-        });
+        addIssue(
+          context,
+          ['universe', 'career', 'placement'],
+          'career placement must match the recorded draft outcome',
+        );
       }
     } else if (universe.career?.status !== 'awaiting-signing') {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'career', 'status'],
-        message: 'an undrafted prospect must stop at a required signing decision',
-      });
+      addIssue(
+        context,
+        ['universe', 'career', 'status'],
+        'an undrafted prospect must stop at a required signing decision',
+      );
     }
     if (universe.career !== null && universe.career !== undefined) {
       if (universe.career.controlledPlayerId !== draft.userProspectId) {
-        context.addIssue({
-          code: 'custom',
-          path: ['universe', 'career', 'controlledPlayerId'],
-          message: 'career state must control the drafted prospect',
-        });
+        addIssue(
+          context,
+          ['universe', 'career', 'controlledPlayerId'],
+          'career state must control the drafted prospect',
+        );
       }
       if (
         universe.career.pendingOffers.length !== draft.undraftedOffers.length ||
@@ -1848,11 +1639,11 @@ export const hoopLegacyStartCareerCommitInputSchema = z
           (offer, index) => offer.franchiseId !== draft.undraftedOffers[index]?.franchiseId,
         )
       ) {
-        context.addIssue({
-          code: 'custom',
-          path: ['universe', 'career', 'pendingOffers'],
-          message: 'career signing choices must match the stored draft offers',
-        });
+        addIssue(
+          context,
+          ['universe', 'career', 'pendingOffers'],
+          'career signing choices must match the stored draft offers',
+        );
       }
     }
     const league = universe.league;
@@ -1873,11 +1664,11 @@ export const hoopLegacyStartCareerCommitInputSchema = z
         const teamId = teamByPlayer.get(pick.prospectId);
         if (teamId === pick.franchiseId) continue;
         if (teamId === undefined && freeAgentIds.has(pick.prospectId)) continue;
-        context.addIssue({
-          code: 'custom',
-          path: ['universe', 'league'],
-          message: 'career entry must apply every recorded draft pick to the live league',
-        });
+        addIssue(
+          context,
+          ['universe', 'league'],
+          'career entry must apply every recorded draft pick to the live league',
+        );
       }
     } else {
       const additions = league?.version === 1 ? league.additions : [];
@@ -1890,19 +1681,19 @@ export const hoopLegacyStartCareerCommitInputSchema = z
           pick.franchiseId !== addition.franchiseId ||
           pick.pick !== addition.draftPick
         ) {
-          context.addIssue({
-            code: 'custom',
-            path: ['universe', 'league', 'additions'],
-            message: 'every career-entry addition must match a recorded draft pick',
-          });
+          addIssue(
+            context,
+            ['universe', 'league', 'additions'],
+            'every career-entry addition must match a recorded draft pick',
+          );
         }
       }
       if (additions.length !== draft.picks.length) {
-        context.addIssue({
-          code: 'custom',
-          path: ['universe', 'league', 'additions'],
-          message: 'career entry must apply every recorded draft pick to the live league',
-        });
+        addIssue(
+          context,
+          ['universe', 'league', 'additions'],
+          'career entry must apply every recorded draft pick to the live league',
+        );
       }
     }
   });
@@ -1919,62 +1710,43 @@ export const hoopLegacyUndraftedSigningCommitInputSchema = z
   .strict()
   .superRefine((input, context) => {
     const { command, universe, draft } = input;
-    if (command.universeId !== universe.universeId) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'universeId'],
-        message: 'the command and universe must name the same universe',
-      });
-    }
-    if (universe.revision !== command.expectedRevision + 1) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'revision'],
-        message: 'a signing must advance exactly one revision',
-      });
-    }
+    checkHoopCommandUniverseMatches(context, command, universe);
+    checkHoopUniverseRevisionAdvance(
+      context,
+      command,
+      universe,
+      'a signing must advance exactly one revision',
+    );
     if (draft.draftId !== command.draftId) {
-      context.addIssue({
-        code: 'custom',
-        path: ['draft', 'draftId'],
-        message: 'the command must name the stored draft',
-      });
+      addIssue(context, ['draft', 'draftId'], 'the command must name the stored draft');
     }
     const career = universe.career ?? null;
     const careerPlacement = career?.placement ?? null;
     if (career === null || career.status !== 'active' || careerPlacement?.kind !== 'signed') {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'career'],
-        message: 'a signing must leave an active career',
-      });
+      addIssue(context, ['universe', 'career'], 'a signing must leave an active career');
     } else if (
       careerPlacement.franchiseId !== command.franchiseId ||
       careerPlacement.contractKind !== command.contractKind
     ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'career', 'placement'],
-        message: 'career placement must match the accepted signing',
-      });
+      addIssue(
+        context,
+        ['universe', 'career', 'placement'],
+        'career placement must match the accepted signing',
+      );
     }
     if (
       draft.signedFranchiseId !== command.franchiseId ||
       draft.signedContractKind !== command.contractKind ||
       draft.signedAtIso === null
     ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['draft'],
-        message: 'the stored draft must record the accepted signing',
-      });
+      addIssue(context, ['draft'], 'the stored draft must record the accepted signing');
     }
     if (draft.userOutcome.kind !== 'undrafted') {
-      context.addIssue({
-        code: 'custom',
-        path: ['draft', 'userOutcome'],
-        message: 'a signing is only available on the undrafted path',
-      });
+      addIssue(
+        context,
+        ['draft', 'userOutcome'],
+        'a signing is only available on the undrafted path',
+      );
     }
     if (
       !draft.undraftedOffers.some(
@@ -1982,11 +1754,7 @@ export const hoopLegacyUndraftedSigningCommitInputSchema = z
           offer.franchiseId === command.franchiseId && offer.contractKind === command.contractKind,
       )
     ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['command'],
-        message: 'the accepted signing must be one of the recorded offers',
-      });
+      addIssue(context, ['command'], 'the accepted signing must be one of the recorded offers');
     }
     const league = universe.league;
     if (league?.version === 2) {
@@ -2001,22 +1769,22 @@ export const hoopLegacyUndraftedSigningCommitInputSchema = z
         const teamId = teamByPlayer.get(pick.prospectId);
         if (teamId === pick.franchiseId) continue;
         if (teamId === undefined && freeAgentIds.has(pick.prospectId)) continue;
-        context.addIssue({
-          code: 'custom',
-          path: ['universe', 'league'],
-          message: 'stored draft additions must cover every recorded draft pick',
-        });
+        addIssue(
+          context,
+          ['universe', 'league'],
+          'stored draft additions must cover every recorded draft pick',
+        );
       }
       if (
         career === null ||
         careerPlacement === null ||
         teamByPlayer.get(career.controlledPlayerId) !== careerPlacement.franchiseId
       ) {
-        context.addIssue({
-          code: 'custom',
-          path: ['universe', 'league'],
-          message: 'a signing must add exactly the controlled player to the accepted team',
-        });
+        addIssue(
+          context,
+          ['universe', 'league'],
+          'a signing must add exactly the controlled player to the accepted team',
+        );
       }
     } else {
       const additions = league?.version === 1 ? league.additions : [];
@@ -2029,19 +1797,19 @@ export const hoopLegacyUndraftedSigningCommitInputSchema = z
           pick.franchiseId !== addition.franchiseId ||
           pick.pick !== addition.draftPick
         ) {
-          context.addIssue({
-            code: 'custom',
-            path: ['universe', 'league', 'additions'],
-            message: 'stored draft additions must match the recorded draft picks',
-          });
+          addIssue(
+            context,
+            ['universe', 'league', 'additions'],
+            'stored draft additions must match the recorded draft picks',
+          );
         }
       }
       if (draftAdditions.length !== draft.picks.length) {
-        context.addIssue({
-          code: 'custom',
-          path: ['universe', 'league', 'additions'],
-          message: 'stored draft additions must cover every recorded draft pick',
-        });
+        addIssue(
+          context,
+          ['universe', 'league', 'additions'],
+          'stored draft additions must cover every recorded draft pick',
+        );
       }
       const signedAdditions = additions.filter(
         (addition) => addition.source === 'undrafted-signing',
@@ -2053,11 +1821,11 @@ export const hoopLegacyUndraftedSigningCommitInputSchema = z
         signedAddition.player.playerId !== career?.controlledPlayerId ||
         signedAddition.franchiseId !== careerPlacement?.franchiseId
       ) {
-        context.addIssue({
-          code: 'custom',
-          path: ['universe', 'league', 'additions'],
-          message: 'a signing must add exactly the controlled player to the accepted team',
-        });
+        addIssue(
+          context,
+          ['universe', 'league', 'additions'],
+          'a signing must add exactly the controlled player to the accepted team',
+        );
       }
     }
   });
@@ -2080,19 +1848,18 @@ export const hoopLegacyUndraftedDeclineCommitInputSchema = z
   .superRefine((input, context) => {
     const { command, universe, receipt } = input;
     if (command.universeId !== universe.universeId || receipt.universeId !== universe.universeId) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'universeId'],
-        message: 'the command, receipt, and universe must name the same universe',
-      });
+      addIssue(
+        context,
+        ['universe', 'universeId'],
+        'the command, receipt, and universe must name the same universe',
+      );
     }
-    if (universe.revision !== command.expectedRevision + 1) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'revision'],
-        message: 'an undrafted decline must advance exactly one revision',
-      });
-    }
+    checkHoopUniverseRevisionAdvance(
+      context,
+      command,
+      universe,
+      'an undrafted decline must advance exactly one revision',
+    );
     const career = universe.career ?? null;
     if (
       receipt.commandId !== command.commandId ||
@@ -2103,41 +1870,41 @@ export const hoopLegacyUndraftedDeclineCommitInputSchema = z
       receipt.draftId !== career.draftId ||
       receipt.declinedAtIso !== command.declinedAtIso
     ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['receipt'],
-        message: 'the receipt must record this command and its one-revision advance',
-      });
+      addIssue(
+        context,
+        ['receipt'],
+        'the receipt must record this command and its one-revision advance',
+      );
     }
     if (career === null || career.status !== 'free-agent') {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'career'],
-        message: 'a decline must leave an unsigned free-agent career',
-      });
+      addIssue(
+        context,
+        ['universe', 'career'],
+        'a decline must leave an unsigned free-agent career',
+      );
       return;
     }
     if (career.draftId !== command.draftId) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'career', 'draftId'],
-        message: 'the decline command must name the stored draft',
-      });
+      addIssue(
+        context,
+        ['universe', 'career', 'draftId'],
+        'the decline command must name the stored draft',
+      );
     }
     if (career.placement !== null || career.role !== null || career.pendingOffers.length > 0) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'career'],
-        message: 'a declined career cannot keep placement, role, or signing choices',
-      });
+      addIssue(
+        context,
+        ['universe', 'career'],
+        'a declined career cannot keep placement, role, or signing choices',
+      );
     }
     const league = universe.league;
     if (league?.version !== 2) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'league'],
-        message: 'a decline must enter the canonical free-agent market',
-      });
+      addIssue(
+        context,
+        ['universe', 'league'],
+        'a decline must enter the canonical free-agent market',
+      );
       return;
     }
     const freeAgent = league.freeAgents.find(
@@ -2148,22 +1915,22 @@ export const hoopLegacyUndraftedDeclineCommitInputSchema = z
       freeAgent.personId !== career.controlledPersonId ||
       freeAgent.player.playerVersionId !== career.controlledPlayerVersionId
     ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'league', 'freeAgents'],
-        message: 'the declined athlete must be in free agency under his saved identity',
-      });
+      addIssue(
+        context,
+        ['universe', 'league', 'freeAgents'],
+        'the declined athlete must be in free agency under his saved identity',
+      );
     }
     if (
       league.teams.some((team) =>
         team.roster.some((state) => state.player.playerId === career.controlledPlayerId),
       )
     ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'league', 'teams'],
-        message: 'a declined athlete cannot also hold a live roster assignment',
-      });
+      addIssue(
+        context,
+        ['universe', 'league', 'teams'],
+        'a declined athlete cannot also hold a live roster assignment',
+      );
     }
   });
 export type HoopLegacyUndraftedDeclineCommitInput = z.infer<
@@ -2177,9 +1944,7 @@ export type HoopLegacyUndraftedDeclineCommitInput = z.infer<
  */
 export const hoopLegacyRotationAuditionCommandSchema = z
   .object({
-    universeId: idSchema,
-    expectedRevision: z.number().int().nonnegative(),
-    commandId: commandIdSchema,
+    ...hoopLegacyCommandIdentityShape,
     seasonKey: seasonKeySchema,
     action: z.enum(['start', 'review']),
     decision: hoopLegacyAuditionVerdictSchema.nullable(),
@@ -2188,18 +1953,10 @@ export const hoopLegacyRotationAuditionCommandSchema = z
   .strict()
   .superRefine((command, context) => {
     if (command.action === 'start' && command.decision !== null) {
-      context.addIssue({
-        code: 'custom',
-        path: ['decision'],
-        message: 'starting an audition has no review decision',
-      });
+      addIssue(context, ['decision'], 'starting an audition has no review decision');
     }
     if (command.action === 'review' && command.decision === null) {
-      context.addIssue({
-        code: 'custom',
-        path: ['decision'],
-        message: 'reviewing an audition needs a decision',
-      });
+      addIssue(context, ['decision'], 'reviewing an audition needs a decision');
     }
   });
 export type HoopLegacyRotationAuditionCommand = z.infer<
@@ -2218,7 +1975,7 @@ export const hoopLegacyRotationAuditionReceiptSchema = hoopLegacyCareerCommandRe
     reason: z.string().min(1).max(240),
   })
   .strict()
-  .refine((receipt) => receipt.revisionAfter === receipt.revisionBefore + 1, {
+  .refine(advancesOneRevision, {
     message: 'a rotation audition command must advance one revision',
   });
 export type HoopLegacyRotationAuditionReceipt = z.infer<
@@ -2234,67 +1991,45 @@ export const hoopLegacyRotationAuditionCommitInputSchema = z
   .strict()
   .superRefine((input, context) => {
     const { command, universe, receipt } = input;
-    if (command.universeId !== universe.universeId) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'universeId'],
-        message: 'the command and universe must name the same universe',
-      });
-    }
-    if (universe.revision !== command.expectedRevision + 1) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'revision'],
-        message: 'a rotation audition command must advance exactly one revision',
-      });
-    }
-    if (
-      receipt.commandId !== command.commandId ||
-      receipt.universeId !== command.universeId ||
+    checkHoopCommandUniverseMatches(context, command, universe);
+    checkHoopUniverseRevisionAdvance(
+      context,
+      command,
+      universe,
+      'a rotation audition command must advance exactly one revision',
+    );
+    checkHoopReceiptDescribesCommand(
+      context,
+      command,
+      universe,
+      receipt,
+      'the rotation audition receipt must describe its command',
       receipt.action !== command.action ||
-      receipt.decision !== command.decision ||
-      receipt.seasonKey !== command.seasonKey ||
-      receipt.revisionBefore !== command.expectedRevision ||
-      receipt.revisionAfter !== universe.revision
-    ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['receipt'],
-        message: 'the rotation audition receipt must describe its command',
-      });
-    }
+        receipt.decision !== command.decision ||
+        receipt.seasonKey !== command.seasonKey,
+    );
     const career = universe.career ?? null;
     if (career === null || career.status !== 'active' || career.role === null) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'career'],
-        message: 'a rotation audition needs an active career role',
-      });
+      addIssue(context, ['universe', 'career'], 'a rotation audition needs an active career role');
     } else if (career.rotationAudition === null || career.rotationAudition === undefined) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'career', 'rotationAudition'],
-        message: 'a rotation audition command must store its trial',
-      });
+      addIssue(
+        context,
+        ['universe', 'career', 'rotationAudition'],
+        'a rotation audition command must store its trial',
+      );
     } else if (
       career.rotationAudition.auditionId !== receipt.auditionId ||
       career.rotationAudition.seasonKey !== receipt.seasonKey ||
       career.role.minutesPerGame !== receipt.roleAfter.minutesPerGame ||
       career.role.assignment !== receipt.roleAfter.assignment
     ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'career'],
-        message: 'the stored trial and role must match the audition receipt',
-      });
+      addIssue(
+        context,
+        ['universe', 'career'],
+        'the stored trial and role must match the audition receipt',
+      );
     }
-    if (career !== null && career.controlledPlayerId !== receipt.controlledPlayerId) {
-      context.addIssue({
-        code: 'custom',
-        path: ['receipt', 'controlledPlayerId'],
-        message: 'the receipt must describe the controlled athlete',
-      });
-    }
+    checkHoopReceiptControlledPlayer(context, career, receipt);
   });
 export type HoopLegacyRotationAuditionCommitInput = z.infer<
   typeof hoopLegacyRotationAuditionCommitInputSchema
@@ -2308,9 +2043,7 @@ export type HoopLegacyRotationAuditionCommitInput = z.infer<
  */
 export const hoopLegacyPositionAssignmentCommandSchema = z
   .object({
-    universeId: idSchema,
-    expectedRevision: z.number().int().nonnegative(),
-    commandId: commandIdSchema,
+    ...hoopLegacyCommandIdentityShape,
     seasonKey: seasonKeySchema,
     offerId: idSchema,
     response: hoopLegacyPositionResponseSchema,
@@ -2338,7 +2071,7 @@ export const hoopLegacyPositionAssignmentReceiptSchema = hoopLegacyCareerCommand
     coachResponse: z.string().min(1).max(280),
   })
   .strict()
-  .refine((receipt) => receipt.revisionAfter === receipt.revisionBefore + 1, {
+  .refine(advancesOneRevision, {
     message: 'a position assignment command must advance one revision',
   });
 export type HoopLegacyPositionAssignmentReceipt = z.infer<
@@ -2354,49 +2087,37 @@ export const hoopLegacyPositionAssignmentCommitInputSchema = z
   .strict()
   .superRefine((input, context) => {
     const { command, universe, receipt } = input;
-    if (command.universeId !== universe.universeId) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'universeId'],
-        message: 'the command and universe must name the same universe',
-      });
-    }
-    if (universe.revision !== command.expectedRevision + 1) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'revision'],
-        message: 'a position assignment command must advance exactly one revision',
-      });
-    }
-    if (
-      receipt.commandId !== command.commandId ||
-      receipt.universeId !== command.universeId ||
+    checkHoopCommandUniverseMatches(context, command, universe);
+    checkHoopUniverseRevisionAdvance(
+      context,
+      command,
+      universe,
+      'a position assignment command must advance exactly one revision',
+    );
+    checkHoopReceiptDescribesCommand(
+      context,
+      command,
+      universe,
+      receipt,
+      'the position assignment receipt must describe its command',
       receipt.offerId !== command.offerId ||
-      receipt.response !== command.response ||
-      receipt.seasonKey !== command.seasonKey ||
-      receipt.revisionBefore !== command.expectedRevision ||
-      receipt.revisionAfter !== universe.revision
-    ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['receipt'],
-        message: 'the position assignment receipt must describe its command',
-      });
-    }
+        receipt.response !== command.response ||
+        receipt.seasonKey !== command.seasonKey,
+    );
     const career = universe.career ?? null;
     const assignment = career?.positionAssignment ?? null;
     if (career === null || career.status !== 'active' || career.role === null) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'career'],
-        message: 'a position assignment needs an active career role',
-      });
+      addIssue(
+        context,
+        ['universe', 'career'],
+        'a position assignment needs an active career role',
+      );
     } else if (assignment === null) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'career', 'positionAssignment'],
-        message: 'a position assignment command must store its response',
-      });
+      addIssue(
+        context,
+        ['universe', 'career', 'positionAssignment'],
+        'a position assignment command must store its response',
+      );
     } else if (
       assignment.assignmentId !== receipt.offerId ||
       assignment.response !== receipt.response ||
@@ -2407,19 +2128,13 @@ export const hoopLegacyPositionAssignmentCommitInputSchema = z
       career.role.minutesPerGame !== receipt.roleAfter.minutesPerGame ||
       career.role.assignment !== receipt.roleAfter.assignment
     ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'career'],
-        message: 'the stored assignment and role must match the position assignment receipt',
-      });
+      addIssue(
+        context,
+        ['universe', 'career'],
+        'the stored assignment and role must match the position assignment receipt',
+      );
     }
-    if (career !== null && career.controlledPlayerId !== receipt.controlledPlayerId) {
-      context.addIssue({
-        code: 'custom',
-        path: ['receipt', 'controlledPlayerId'],
-        message: 'the receipt must describe the controlled athlete',
-      });
-    }
+    checkHoopReceiptControlledPlayer(context, career, receipt);
   });
 export type HoopLegacyPositionAssignmentCommitInput = z.infer<
   typeof hoopLegacyPositionAssignmentCommitInputSchema
@@ -2499,66 +2214,44 @@ export const hoopLegacyEarnedCapBreakerCommitInputSchema = z
   .strict()
   .superRefine((input, context) => {
     const { command, universe, receipt } = input;
-    if (command.universeId !== universe.universeId) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'universeId'],
-        message: 'the command and universe must name the same universe',
-      });
-    }
-    if (universe.revision !== command.expectedRevision + 1) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'revision'],
-        message: 'an earned cap breaker must advance exactly one revision',
-      });
-    }
-    if (
-      receipt.commandId !== command.commandId ||
-      receipt.universeId !== command.universeId ||
-      receipt.seasonKey !== command.seasonKey ||
-      receipt.revisionBefore !== command.expectedRevision ||
-      receipt.revisionAfter !== universe.revision
-    ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['receipt'],
-        message: 'the earned cap-breaker receipt must describe its command',
-      });
-    }
+    checkHoopCommandUniverseMatches(context, command, universe);
+    checkHoopUniverseRevisionAdvance(
+      context,
+      command,
+      universe,
+      'an earned cap breaker must advance exactly one revision',
+    );
+    checkHoopReceiptDescribesCommand(
+      context,
+      command,
+      universe,
+      receipt,
+      'the earned cap-breaker receipt must describe its command',
+      receipt.seasonKey !== command.seasonKey,
+    );
     if (universe.seasonKey !== command.seasonKey) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'seasonKey'],
-        message: 'the earned breaker must belong to the current completed season',
-      });
+      addIssue(
+        context,
+        ['universe', 'seasonKey'],
+        'the earned breaker must belong to the current completed season',
+      );
     }
     const career = universe.career ?? null;
     if (career === null || career.status === 'retired') {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'career'],
-        message: 'an earned cap breaker needs a live career',
-      });
+      addIssue(context, ['universe', 'career'], 'an earned cap breaker needs a live career');
       return;
     }
-    if (career.controlledPlayerId !== receipt.controlledPlayerId) {
-      context.addIssue({
-        code: 'custom',
-        path: ['receipt', 'controlledPlayerId'],
-        message: 'the receipt must describe the controlled athlete',
-      });
-    }
+    checkHoopReceiptControlledPlayer(context, career, receipt);
     const earned = (career.capBreakerGrants ?? []).filter(
       (grant) => grant.source.kind === 'earned',
     );
     const grant = earned.find((candidate) => candidate.grantId === receipt.grantId);
     if (earned.length !== 1 || grant === undefined) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'career', 'capBreakerGrants'],
-        message: 'an earned breaker must store exactly one earned grant',
-      });
+      addIssue(
+        context,
+        ['universe', 'career', 'capBreakerGrants'],
+        'an earned breaker must store exactly one earned grant',
+      );
       return;
     }
     if (
@@ -2568,11 +2261,11 @@ export const hoopLegacyEarnedCapBreakerCommitInputSchema = z
       grant.label !== receipt.label ||
       grant.spent !== null
     ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'career', 'capBreakerGrants'],
-        message: 'the stored earned grant must match its receipt',
-      });
+      addIssue(
+        context,
+        ['universe', 'career', 'capBreakerGrants'],
+        'the stored earned grant must match its receipt',
+      );
     }
   });
 export type HoopLegacyEarnedCapBreakerCommitInput = z.infer<
@@ -2589,60 +2282,38 @@ export const hoopLegacyCapBreakerSpendCommitInputSchema = z
   .strict()
   .superRefine((input, context) => {
     const { command, universe, receipt } = input;
-    if (command.universeId !== universe.universeId) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'universeId'],
-        message: 'the command and universe must name the same universe',
-      });
-    }
-    if (universe.revision !== command.expectedRevision + 1) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'revision'],
-        message: 'spending a cap breaker must advance exactly one revision',
-      });
-    }
-    if (
-      receipt.commandId !== command.commandId ||
-      receipt.universeId !== command.universeId ||
+    checkHoopCommandUniverseMatches(context, command, universe);
+    checkHoopUniverseRevisionAdvance(
+      context,
+      command,
+      universe,
+      'spending a cap breaker must advance exactly one revision',
+    );
+    checkHoopReceiptDescribesCommand(
+      context,
+      command,
+      universe,
+      receipt,
+      'the cap-breaker spend receipt must describe its command',
       receipt.grantId !== command.grantId ||
-      receipt.rating !== command.rating ||
-      receipt.seasonKey !== universe.seasonKey ||
-      receipt.revisionBefore !== command.expectedRevision ||
-      receipt.revisionAfter !== universe.revision
-    ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['receipt'],
-        message: 'the cap-breaker spend receipt must describe its command',
-      });
-    }
+        receipt.rating !== command.rating ||
+        receipt.seasonKey !== universe.seasonKey,
+    );
     const career = universe.career ?? null;
     if (career === null || career.status === 'retired' || career.status === 'awaiting-signing') {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'career'],
-        message: 'spending a cap breaker needs a signed career',
-      });
+      addIssue(context, ['universe', 'career'], 'spending a cap breaker needs a signed career');
       return;
     }
-    if (career.controlledPlayerId !== receipt.controlledPlayerId) {
-      context.addIssue({
-        code: 'custom',
-        path: ['receipt', 'controlledPlayerId'],
-        message: 'the receipt must describe the controlled athlete',
-      });
-    }
+    checkHoopReceiptControlledPlayer(context, career, receipt);
     const grant = (career.capBreakerGrants ?? []).find(
       (candidate) => candidate.grantId === receipt.grantId,
     );
     if (grant === undefined) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'career', 'capBreakerGrants'],
-        message: 'the spent grant is missing from the career',
-      });
+      addIssue(
+        context,
+        ['universe', 'career', 'capBreakerGrants'],
+        'the spent grant is missing from the career',
+      );
       return;
     }
     if (
@@ -2653,41 +2324,41 @@ export const hoopLegacyCapBreakerSpendCommitInputSchema = z
       grant.spent.capBefore !== receipt.capBefore ||
       grant.spent.capAfter !== receipt.capAfter
     ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'career', 'capBreakerGrants'],
-        message: 'the spent grant must match its receipt',
-      });
+      addIssue(
+        context,
+        ['universe', 'career', 'capBreakerGrants'],
+        'the spent grant must match its receipt',
+      );
     }
     const player = cappedPlayerFactsOf(universe, career.controlledPlayerId);
     if (player === null) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'league'],
-        message: 'the controlled athlete is missing from the live league',
-      });
+      addIssue(
+        context,
+        ['universe', 'league'],
+        'the controlled athlete is missing from the live league',
+      );
       return;
     }
     if (player.caps[receipt.rating] !== receipt.capAfter) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'league'],
-        message: 'the spent grant must raise the selected development cap by one',
-      });
+      addIssue(
+        context,
+        ['universe', 'league'],
+        'the spent grant must raise the selected development cap by one',
+      );
     }
     if (player.ratings[receipt.rating] !== receipt.current) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'league'],
-        message: 'spending a cap breaker cannot move a current rating',
-      });
+      addIssue(
+        context,
+        ['universe', 'league'],
+        'spending a cap breaker cannot move a current rating',
+      );
     }
     if (player.overall !== undefined && player.overall !== receipt.overall) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'league'],
-        message: 'spending a cap breaker cannot move the effective overall',
-      });
+      addIssue(
+        context,
+        ['universe', 'league'],
+        'spending a cap breaker cannot move the effective overall',
+      );
     }
   });
 export type HoopLegacyCapBreakerSpendCommitInput = z.infer<
@@ -2708,84 +2379,66 @@ export const hoopLegacyPlaystyleCommitInputSchema = z
   .strict()
   .superRefine((input, context) => {
     const { command, universe, receipt } = input;
-    if (command.universeId !== universe.universeId) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'universeId'],
-        message: 'the command and universe must name the same universe',
-      });
-    }
-    if (universe.revision !== command.expectedRevision + 1) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'revision'],
-        message: 'a playstyle update must advance exactly one revision',
-      });
-    }
-    if (
-      receipt.commandId !== command.commandId ||
-      receipt.universeId !== command.universeId ||
-      receipt.committedAtIso !== command.committedAtIso ||
-      receipt.revisionBefore !== command.expectedRevision ||
-      receipt.revisionAfter !== universe.revision
-    ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['receipt'],
-        message: 'the playstyle receipt must describe its command',
-      });
-    }
+    checkHoopCommandUniverseMatches(context, command, universe);
+    checkHoopUniverseRevisionAdvance(
+      context,
+      command,
+      universe,
+      'a playstyle update must advance exactly one revision',
+    );
+    checkHoopReceiptDescribesCommand(
+      context,
+      command,
+      universe,
+      receipt,
+      'the playstyle receipt must describe its command',
+      receipt.committedAtIso !== command.committedAtIso,
+    );
     const career = universe.career ?? null;
     if (career === null || (career.status !== 'active' && career.status !== 'free-agent')) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'career'],
-        message: 'a playstyle update needs a signed career on a live roster',
-      });
+      addIssue(
+        context,
+        ['universe', 'career'],
+        'a playstyle update needs a signed career on a live roster',
+      );
       return;
     }
-    if (career.controlledPlayerId !== receipt.controlledPlayerId) {
-      context.addIssue({
-        code: 'custom',
-        path: ['receipt', 'controlledPlayerId'],
-        message: 'the receipt must describe the controlled athlete',
-      });
-    }
+    checkHoopReceiptControlledPlayer(context, career, receipt);
     for (const key of HOOP_LEGACY_PLAYSTYLE_TENDENCY_KEYS) {
       const after = receipt.tendenciesAfter[key];
       if (after !== undefined && command.tendencies[key] !== after) {
-        context.addIssue({
-          code: 'custom',
-          path: ['receipt', 'tendenciesAfter', key],
-          message: 'a playstyle receipt must store the commanded values',
-        });
+        addIssue(
+          context,
+          ['receipt', 'tendenciesAfter', key],
+          'a playstyle receipt must store the commanded values',
+        );
       }
     }
     const player = playstylePlayerFactsOf(universe, career.controlledPlayerId);
     if (player === null) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'league'],
-        message: 'the controlled athlete is missing from the live league',
-      });
+      addIssue(
+        context,
+        ['universe', 'league'],
+        'the controlled athlete is missing from the live league',
+      );
       return;
     }
     for (const key of HOOP_LEGACY_PLAYSTYLE_TENDENCY_KEYS) {
       const after = receipt.tendenciesAfter[key];
       if (after !== undefined && player.tendencies[key] !== after) {
-        context.addIssue({
-          code: 'custom',
-          path: ['universe', 'league'],
-          message: 'the stored tendencies must match the playstyle receipt',
-        });
+        addIssue(
+          context,
+          ['universe', 'league'],
+          'the stored tendencies must match the playstyle receipt',
+        );
       }
     }
     if (player.overall !== undefined && player.overall !== receipt.overall) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'league'],
-        message: 'a playstyle update cannot move the effective overall',
-      });
+      addIssue(
+        context,
+        ['universe', 'league'],
+        'a playstyle update cannot move the effective overall',
+      );
     }
   });
 export type HoopLegacyPlaystyleCommitInput = z.infer<typeof hoopLegacyPlaystyleCommitInputSchema>;

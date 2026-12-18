@@ -46,10 +46,13 @@ import {
   type HavocBattleLedger,
   type HavocBattleLedgerParticipant,
 } from './battle-ledger.ts';
-import { ACTION_TYPES } from '../../../sim/usage.ts';
 import { SHOT_ZONES } from '../../../domain/zones.ts';
 import { shootingFoulProbability } from '../../../sim/fouls.ts';
-import { blockComponents, assistBase, shotComponents } from '../../../sim/possession-wasm.ts';
+import {
+  buildAssistVariants,
+  buildBlockVariants,
+  buildShotVariants,
+} from '../../../sim/possession-wasm.ts';
 import { POSSESSION_WASM_BYTES } from '../../../sim/wasm/possession-wasm.gen.ts';
 
 const CHANNELS = havocAuthoritativeChannelSchema.options;
@@ -777,7 +780,6 @@ function buildBattleTeamBlock(
   const prep = prepared.prep;
   const defense = books[(1 - prepared.side) as 0 | 1];
   const defensePrep = defense.prepared.prep;
-  const count = team.players.length;
   const shooters = defense.prepared.team.players.length;
   const profile = prepared.profile;
   const changesEvidence = books[0].prepared.changesEvidence || books[1].prepared.changesEvidence;
@@ -817,33 +819,14 @@ function buildBattleTeamBlock(
     for (const zone of SHOT_ZONES)
       data.push(contestPenalty(defender, zone, prep.responsibilitySlots[slot]));
   }
-  const shotVariants: number[][][] = [];
-  for (let variant = 0; variant < variantCount; variant += 1) {
-    const arrays = Array.from({ length: 7 }, () => new Array<number>(count * 7 * 5));
-    team.players.forEach((player, playerIndex) => {
-      const anchor = prep.twoPointAnchor.get(keyOf(player)) ?? null;
-      for (const action of ACTION_TYPES) {
-        for (const zone of SHOT_ZONES) {
-          const index =
-            (playerIndex * 7 + ACTION_TYPES.indexOf(action)) * 5 + SHOT_ZONES.indexOf(zone);
-          const values = shotComponents(
-            player,
-            profile,
-            zone,
-            action,
-            prep.spacing,
-            anchor,
-            variants[variant]?.(player),
-          );
-          for (let component = 0; component < 7; component += 1) {
-            const array = arrays[component];
-            if (array !== undefined) array[index] = values[component] ?? 0;
-          }
-        }
-      }
-    });
-    shotVariants.push(arrays);
-  }
+  const shotVariants = buildShotVariants(
+    team.players,
+    profile,
+    prep,
+    keyOf,
+    variants,
+    variantCount,
+  );
   for (let component = 0; component < 7; component += 1) {
     append(shotVariants[0]?.[component] ?? []);
   }
@@ -851,24 +834,7 @@ function buildBattleTeamBlock(
     append(shotVariants[1]?.[component] ?? shotVariants[0]?.[component] ?? []);
   }
   for (const player of team.players) data.push(prep.twoPointAnchor.get(keyOf(player)) ?? -1);
-  const blockVariants: Array<[number[], number[]]> = [];
-  for (let variant = 0; variant < variantCount; variant += 1) {
-    const cells = count * 7 * 5;
-    const value = new Array<number>(cells);
-    const maximum = new Array<number>(cells);
-    team.players.forEach((player, playerIndex) => {
-      for (const action of ACTION_TYPES) {
-        for (const zone of SHOT_ZONES) {
-          const index =
-            (playerIndex * 7 + ACTION_TYPES.indexOf(action)) * 5 + SHOT_ZONES.indexOf(zone);
-          const components = blockComponents(player, zone, action, variants[variant]?.(player));
-          value[index] = components[0];
-          maximum[index] = components[1];
-        }
-      }
-    });
-    blockVariants.push([value, maximum]);
-  }
+  const blockVariants = buildBlockVariants(team.players, variants, variantCount);
   append(blockVariants[0]?.[0] ?? []);
   append(blockVariants[1]?.[0] ?? blockVariants[0]?.[0] ?? []);
   append(blockVariants[0]?.[1] ?? []);
@@ -881,30 +847,13 @@ function buildBattleTeamBlock(
       }
     }
   }
-  const assistVariants: number[][] = [];
-  for (let variant = 0; variant < variantCount; variant += 1) {
-    const values: number[] = [];
-    for (const initiator of team.players) {
-      for (const shooter of team.players) {
-        for (const action of ACTION_TYPES) {
-          for (const zone of SHOT_ZONES) {
-            values.push(
-              assistBase(
-                profile,
-                0.5 + (profile.parameters.assistAnchorRating - 50) / 100,
-                initiator,
-                action,
-                zone,
-                shooter,
-                variants[variant]?.(initiator),
-              ),
-            );
-          }
-        }
-      }
-    }
-    assistVariants.push(values);
-  }
+  const assistVariants = buildAssistVariants(
+    team.players,
+    profile,
+    0.5 + (profile.parameters.assistAnchorRating - 50) / 100,
+    variants,
+    variantCount,
+  );
   append(assistVariants[0] ?? []);
   append(assistVariants[1] ?? assistVariants[0] ?? []);
   for (let index = 0; index < team.players.length * 2; index += 1) data.push(0);

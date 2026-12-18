@@ -31,21 +31,7 @@ export function refsForParticipant(
         slotIndex: p.slotIndex,
       }));
   }
-  if (replay.mode === 'sandbox-duel') {
-    return replay.state.picks
-      .filter((p) => p.participantId === participant)
-      .map((pick) => {
-        const candidate = sandboxCandidateForPick(assets, pick.playerId, pick.playerVersionId);
-        return {
-          playerId: pick.playerId,
-          franchiseId: candidate.franchiseId,
-          eraId: candidate.eraId,
-          slotIndex: pick.slotIndex,
-          playerVersionId: candidate.playerVersionId,
-        };
-      });
-  }
-  if (replay.mode === 'sandbox-shared-82') {
+  if (replay.mode === 'sandbox-duel' || replay.mode === 'sandbox-shared-82') {
     return replay.state.picks
       .filter((p) => p.participantId === participant)
       .map((pick) => {

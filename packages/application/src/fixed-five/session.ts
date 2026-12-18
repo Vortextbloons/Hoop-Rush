@@ -2,7 +2,6 @@ import { FixedFiveCheckpointWriter } from './checkpoint-writer.ts';
 import {
   FIXED_FIVE_DUEL_GAME_READY_TIMEOUT_MS,
   FIXED_FIVE_DUEL_GAME_RESULTS_HOLD_MS,
-  FIXED_FIVE_MULTIPLAYER_VERSION,
   commandIdSchema,
   idSchema,
   playerVersionId,
@@ -57,6 +56,7 @@ import { otherSeriesParticipant, SeriesCoordinator } from '../multiplayer/series
 import { PendingReadyCoordinator } from '../multiplayer/pending-ready.ts';
 import { CoalescedTask, intervalTickScheduler, type TickScheduler } from '../runtime/index.ts';
 import { RoomLifecycle, type RoomAttachment } from '../multiplayer/room-lifecycle.ts';
+import { isDuelBroadcastRoom, isShared82BroadcastRoom } from './room-capabilities.ts';
 import { submitFixedFiveCommand } from './command-submit.ts';
 import { FixedFiveDuelFlow } from './duel-flow.ts';
 import { FixedFiveShared82GameFlow } from './shared82-game-flow.ts';
@@ -1215,20 +1215,12 @@ export class FixedFiveRoomSession {
 
   private isDuelBroadcast(): boolean {
     const room = this.room;
-    return (
-      room !== null &&
-      room.settings.mode === 'duel' &&
-      room.settings.versions.multiplayerVersion === FIXED_FIVE_MULTIPLAYER_VERSION
-    );
+    return room !== null && isDuelBroadcastRoom(room.settings);
   }
 
   private isShared82Broadcast(): boolean {
     const room = this.room;
-    return (
-      room !== null &&
-      room.settings.mode !== 'duel' &&
-      room.settings.versions.multiplayerVersion === FIXED_FIVE_MULTIPLAYER_VERSION
-    );
+    return room !== null && isShared82BroadcastRoom(room.settings);
   }
 
   private isGamecastBroadcast(): boolean {

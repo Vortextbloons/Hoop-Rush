@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
 import { commandIdSchema, contentHashSchema, idSchema, playerIdSchema, seedSchema } from './ids.ts';
 import { POSITIONS, positionSchema } from './positions.ts';
 import {
@@ -13,6 +14,7 @@ import {
   havocOfferIdSchema,
 } from './havoc-draft.ts';
 import { havocClaimKeySchema } from './havoc-profile.ts';
+import { durableRoomErrorCodeValues } from './schema-primitives.ts';
 import { havocBattleResultSchema, havocBattleTapeSchema } from './havoc-battle.ts';
 import {
   HAVOC_CURATED_RATING_BANDS,
@@ -146,90 +148,69 @@ export const havocMultiplayerDraftStateSchema = z
   .superRefine((state, ctx) => {
     const drafting = state.status === 'drafting';
     if (drafting && state.turnOrdinal >= HAVOC_MULTIPLAYER_TURNS) {
-      ctx.addIssue({
-        code: 'custom',
-        message: `a drafting state cannot pass turn ${String(HAVOC_MULTIPLAYER_TURNS - 1)}`,
-      });
+      addIssue(ctx, `a drafting state cannot pass turn ${String(HAVOC_MULTIPLAYER_TURNS - 1)}`);
     }
     const expectedPicks = drafting ? state.turnOrdinal : HAVOC_MULTIPLAYER_TURNS;
     if (state.picks.length !== expectedPicks) {
-      ctx.addIssue({
-        code: 'custom',
-        message: `turn ${String(state.turnOrdinal)} requires ${String(expectedPicks)} completed picks`,
-      });
+      addIssue(
+        ctx,
+        `turn ${String(state.turnOrdinal)} requires ${String(expectedPicks)} completed picks`,
+      );
     }
     if (drafting) {
       if (state.offer === null) {
-        ctx.addIssue({ code: 'custom', message: 'a drafting state requires an active offer' });
+        addIssue(ctx, 'a drafting state requires an active offer');
       }
       const expectedPicker = pickerFor(state.firstPicker, state.turnOrdinal);
       if (state.activeParticipantId !== expectedPicker) {
-        ctx.addIssue({
-          code: 'custom',
-          message: `turn ${String(state.turnOrdinal)} belongs to ${expectedPicker}`,
-        });
+        addIssue(ctx, `turn ${String(state.turnOrdinal)} belongs to ${expectedPicker}`);
       }
     } else {
       if (state.turnOrdinal !== HAVOC_MULTIPLAYER_TURNS) {
-        ctx.addIssue({
-          code: 'custom',
-          message: 'a complete draft ends at the final turn ordinal',
-        });
+        addIssue(ctx, 'a complete draft ends at the final turn ordinal');
       }
       if (state.offer !== null) {
-        ctx.addIssue({ code: 'custom', message: 'a complete draft carries no active offer' });
+        addIssue(ctx, 'a complete draft carries no active offer');
       }
       if (state.activeParticipantId !== null) {
-        ctx.addIssue({
-          code: 'custom',
-          message: 'a complete draft carries no active participant',
-        });
+        addIssue(ctx, 'a complete draft carries no active participant');
       }
     }
     const seenClaims = new Set<string>();
     state.picks.forEach((pick, index) => {
       if (pick.turnOrdinal !== index) {
-        ctx.addIssue({ code: 'custom', message: 'pick turn ordinals must be sequential' });
+        addIssue(ctx, 'pick turn ordinals must be sequential');
       }
       const expectedPicker = pickerFor(state.firstPicker, index);
       if (pick.participantId !== expectedPicker) {
-        ctx.addIssue({
-          code: 'custom',
-          message: `pick ${String(index)} belongs to ${expectedPicker}`,
-        });
+        addIssue(ctx, `pick ${String(index)} belongs to ${expectedPicker}`);
       }
       const expectedSlot = POSITIONS[Math.floor(index / 2)];
       if (expectedSlot !== undefined && pick.slot !== expectedSlot) {
-        ctx.addIssue({
-          code: 'custom',
-          message: `pick ${String(index)} must fill ${expectedSlot}`,
-        });
+        addIssue(ctx, `pick ${String(index)} must fill ${expectedSlot}`);
       }
       if (pick.card.slot !== pick.slot) {
-        ctx.addIssue({ code: 'custom', message: 'picked card slot does not match the pick slot' });
+        addIssue(ctx, 'picked card slot does not match the pick slot');
       }
       if (
         pick.card.source.playerId !== pick.claimKey.playerId ||
         pick.card.source.seasonKey !== pick.claimKey.seasonKey
       ) {
-        ctx.addIssue({ code: 'custom', message: 'pick claim key does not match the picked card' });
+        addIssue(ctx, 'pick claim key does not match the picked card');
       }
       if (state.claimedPlayerIds[index] !== pick.claimKey.playerId) {
-        ctx.addIssue({ code: 'custom', message: 'claimed player ids must mirror the picks' });
+        addIssue(ctx, 'claimed player ids must mirror the picks');
       }
       const key = `${pick.claimKey.playerId}::${String(pick.claimKey.seasonKey)}`;
       if (seenClaims.has(key)) {
-        ctx.addIssue({ code: 'custom', message: `claim ${key} drafted twice` });
+        addIssue(ctx, `claim ${key} drafted twice`);
       }
       seenClaims.add(key);
     });
     const seenPlayerIds = new Set<string>();
     for (const playerId of state.claimedPlayerIds) {
       if (seenPlayerIds.has(playerId)) {
-        ctx.addIssue({
-          code: 'custom',
-          message: `claimed players must be unique (${playerId} claimed twice)`,
-        });
+        addIssue(ctx, `claimed players must be unique (${playerId} claimed twice)`);
       }
       seenPlayerIds.add(playerId);
     }
@@ -366,10 +347,10 @@ export const havocMultiplayerCommandReceiptSchema = z
   })
   .superRefine((receipt, ctx) => {
     if (receipt.accepted && receipt.rejectionCode !== null) {
-      ctx.addIssue({ code: 'custom', message: 'accepted commands carry no rejection code' });
+      addIssue(ctx, 'accepted commands carry no rejection code');
     }
     if (!receipt.accepted && receipt.rejectionCode === null) {
-      ctx.addIssue({ code: 'custom', message: 'rejected commands require a rejection code' });
+      addIssue(ctx, 'rejected commands require a rejection code');
     }
   });
 export type HavocMultiplayerCommandReceipt = z.infer<typeof havocMultiplayerCommandReceiptSchema>;
@@ -420,26 +401,23 @@ export const havocMultiplayerSeriesGameSchema = z
   })
   .superRefine((game, ctx) => {
     if (game.homeParticipantId === game.awayParticipantId) {
-      ctx.addIssue({ code: 'custom', message: 'series games require two distinct participants' });
+      addIssue(ctx, 'series games require two distinct participants');
     }
     const decided =
       game.status === 'proposed' || game.status === 'verified' || game.status === 'mismatch';
     if (decided) {
       if (game.winner === null) {
-        ctx.addIssue({ code: 'custom', message: 'decided games require a winner' });
+        addIssue(ctx, 'decided games require a winner');
       }
       if (game.inputDigest === null || game.resultDigest === null || game.tapeDigest === null) {
-        ctx.addIssue({
-          code: 'custom',
-          message: 'decided games require input, result, and tape digests',
-        });
+        addIssue(ctx, 'decided games require input, result, and tape digests');
       }
     } else {
       if (game.winner !== null) {
-        ctx.addIssue({ code: 'custom', message: 'undecided games carry no winner' });
+        addIssue(ctx, 'undecided games carry no winner');
       }
       if (game.inputDigest !== null || game.resultDigest !== null || game.tapeDigest !== null) {
-        ctx.addIssue({ code: 'custom', message: 'undecided games carry no digests' });
+        addIssue(ctx, 'undecided games carry no digests');
       }
     }
   });
@@ -463,10 +441,7 @@ export const havocMultiplayerSeriesSnapshotSchema = z
     const verifiedWins = { p1: 0, p2: 0 };
     series.games.forEach((game, index) => {
       if (game.gameNumber !== index + 1) {
-        ctx.addIssue({
-          code: 'custom',
-          message: 'series game numbers must be sequential from 1',
-        });
+        addIssue(ctx, 'series game numbers must be sequential from 1');
       }
       if (homeParticipantId !== undefined) {
         const expectedHome = homeCourtGameNumbers.includes(game.gameNumber)
@@ -475,10 +450,7 @@ export const havocMultiplayerSeriesSnapshotSchema = z
             ? 'p2'
             : 'p1';
         if (game.homeParticipantId !== expectedHome) {
-          ctx.addIssue({
-            code: 'custom',
-            message: 'series games must follow the 2-2-1-1-1 home court pattern',
-          });
+          addIssue(ctx, 'series games must follow the 2-2-1-1-1 home court pattern');
         }
       }
       if (game.status === 'verified' && game.winner !== null) {
@@ -486,7 +458,7 @@ export const havocMultiplayerSeriesSnapshotSchema = z
       }
     });
     if (verifiedWins.p1 !== series.wins.p1 || verifiedWins.p2 !== series.wins.p2) {
-      ctx.addIssue({ code: 'custom', message: 'series wins must match the verified games' });
+      addIssue(ctx, 'series wins must match the verified games');
     }
     const champion =
       series.wins.p1 === HAVOC_MULTIPLAYER_SERIES_WINS
@@ -495,7 +467,7 @@ export const havocMultiplayerSeriesSnapshotSchema = z
           ? 'p2'
           : null;
     if (series.champion !== champion) {
-      ctx.addIssue({ code: 'custom', message: 'a champion is crowned only at four wins' });
+      addIssue(ctx, 'a champion is crowned only at four wins');
     }
     const runningWins = { p1: 0, p2: 0 };
     series.games.forEach((game, index) => {
@@ -507,10 +479,7 @@ export const havocMultiplayerSeriesSnapshotSchema = z
         runningWins[game.winner] === HAVOC_MULTIPLAYER_SERIES_WINS &&
         index !== series.games.length - 1
       ) {
-        ctx.addIssue({
-          code: 'custom',
-          message: 'series games cannot continue after a championship',
-        });
+        addIssue(ctx, 'series games cannot continue after a championship');
       }
     });
   });
@@ -577,27 +546,7 @@ export const havocMultiplayerTransientEventSchema = z.discriminatedUnion('kind',
 ]);
 export type HavocMultiplayerTransientEvent = z.infer<typeof havocMultiplayerTransientEventSchema>;
 
-export const havocMultiplayerErrorCodeSchema = z.enum([
-  'authorization',
-  'membership',
-  'phase',
-  'turn',
-  'stale-revision',
-  'expiry',
-  'rate-limit',
-  'duplicate-command',
-  'invalid-code',
-  'code-expired',
-  'room-full',
-  'outdated-room',
-  'payload-too-large',
-  'illegal-move',
-  'claim-taken',
-  'not-ready',
-  'already-locked',
-  'generation-failed',
-  'integrity-failed',
-]);
+export const havocMultiplayerErrorCodeSchema = z.enum(durableRoomErrorCodeValues);
 
 const havocMultiplayerRoomIdSchema = z.string().min(1).max(64);
 const havocMultiplayerGameNumberSchema = z

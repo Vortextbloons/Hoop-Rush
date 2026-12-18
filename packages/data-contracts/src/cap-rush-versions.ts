@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { contentHashSchema } from './ids.ts';
+import { versionLockTailShape } from './schema-primitives.ts';
 
 export const CAP_RUSH_SCHEMA_VERSION = 1;
 export const CAP_RUSH_RULES_VERSION = 'cap-rush-rules-v6';
@@ -119,13 +119,7 @@ export const capRushVersionSetSchema = z.object({
   rulesVersion: z.literal(CAP_RUSH_RULES_VERSION),
   salaryCurveVersion: z.literal(CAP_RUSH_SALARY_CURVE_VERSION),
   seedDerivationVersion: z.literal(CAP_RUSH_SEED_DERIVATION_VERSION),
-  engineVersion: z.string().min(1).max(64),
-  profileVersion: z.string().min(1).max(64),
-  dataVersion: z.string().min(1).max(64),
-  catalogVersion: z.string().min(1).max(64),
-  catalogHash: contentHashSchema,
-  bracketHash: contentHashSchema,
-  profileHash: contentHashSchema,
+  ...versionLockTailShape,
 });
 export type CapRushVersionSet = z.infer<typeof capRushVersionSetSchema>;
 

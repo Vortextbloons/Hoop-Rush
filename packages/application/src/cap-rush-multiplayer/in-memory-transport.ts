@@ -28,7 +28,10 @@ import {
   type CapRushMultiplayerEnvironment,
 } from '@hoop-rush/engine';
 import { commandReceipt, nowIso } from '../multiplayer/in-memory-transport-support.ts';
-import type { CapRushMultiplayerNextDeadline } from './recruitment-deadline.ts';
+import {
+  capRushMultiplayerDeadlineOf,
+  type CapRushMultiplayerNextDeadline,
+} from './recruitment-deadline.ts';
 
 export interface CapRushMultiplayerInMemoryTransportOptions {
   readonly environment: CapRushMultiplayerEnvironment;
@@ -320,20 +323,7 @@ export class CapRushMultiplayerInMemoryTransport implements CapRushMultiplayerTr
   }
 
   deadlineOf(state: CapRushMultiplayerState): CapRushMultiplayerNextDeadline | null {
-    if (state.recruitment === null) return null;
-    const round = state.recruitment.rounds[state.recruitment.rounds.length - 1];
-    if (round === undefined || round.status !== 'bidding') return null;
-    let earliest: { cursor: string; atIso: string } | null = null;
-    for (const auction of round.auctions) {
-      if (auction.status !== 'open') continue;
-      if (earliest === null || auction.endsAtIso < earliest.atIso) {
-        earliest = {
-          cursor: `auction:${String(round.index)}:${auction.playerId}`,
-          atIso: auction.endsAtIso,
-        };
-      }
-    }
-    return earliest;
+    return capRushMultiplayerDeadlineOf(state);
   }
 
   private room(roomId: string): InMemoryRoom {

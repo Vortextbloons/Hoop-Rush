@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
 import { idSchema, seedSchema } from './ids.ts';
 import { eraSimulationProfileSchema } from './era-sim-profile.ts';
 import { havocTeamInputSchema } from './havoc-game.ts';
@@ -80,38 +81,32 @@ export const capRushMultiplayerLockedInputsSchema = z
     const teamIds = new Set<string>();
     for (const seat of seats) {
       if (seat.payrollStatus === 'illegal') {
-        ctx.addIssue({ code: 'custom', message: 'an illegal payroll cannot be locked' });
+        addIssue(ctx, 'an illegal payroll cannot be locked');
       }
       if (seat.team.teamId !== seat.franchise.franchiseId) {
-        ctx.addIssue({ code: 'custom', message: 'the locked team must be the assigned franchise' });
+        addIssue(ctx, 'the locked team must be the assigned franchise');
       }
       if (seat.team.side !== 'human') {
-        ctx.addIssue({ code: 'custom', message: 'both seats must field a human-side team' });
+        addIssue(ctx, 'both seats must field a human-side team');
       }
       if (seat.team.starters.length !== 5 || seat.team.replacements.length !== 5) {
-        ctx.addIssue({
-          code: 'custom',
-          message: 'a locked team needs five starters and replacements',
-        });
+        addIssue(ctx, 'a locked team needs five starters and replacements');
       }
       if (seat.payrollDollars > CAP_RUSH_MULTIPLAYER_HARD_LIMIT_DOLLARS) {
-        ctx.addIssue({ code: 'custom', message: 'a locked payroll exceeds the hard limit' });
+        addIssue(ctx, 'a locked payroll exceeds the hard limit');
       }
       if (seat.spin !== null && seat.payrollStatus !== 'under-cap') {
-        ctx.addIssue({ code: 'custom', message: 'a spin receipt is only valid under the cap' });
+        addIssue(ctx, 'a spin receipt is only valid under the cap');
       }
       if (seat.spin !== null && locked.variant !== 'roulette') {
-        ctx.addIssue({ code: 'custom', message: 'Cap Clash cannot lock a spin receipt' });
+        addIssue(ctx, 'Cap Clash cannot lock a spin receipt');
       }
       const slots = new Set(seat.picks.map((pick) => pick.slot));
       if (slots.size !== 5) {
-        ctx.addIssue({ code: 'custom', message: 'a locked seat must fill five distinct slots' });
+        addIssue(ctx, 'a locked seat must fill five distinct slots');
       }
       if (teamIds.has(seat.franchise.franchiseId)) {
-        ctx.addIssue({
-          code: 'custom',
-          message: 'the two seats must control different franchises',
-        });
+        addIssue(ctx, 'the two seats must control different franchises');
       }
       teamIds.add(seat.franchise.franchiseId);
     }
@@ -122,16 +117,13 @@ export const capRushMultiplayerLockedInputsSchema = z
         const left = capRushAlignmentOf(first.franchise.franchiseId);
         const right = capRushAlignmentOf(second.franchise.franchiseId);
         if (left.conference === right.conference) {
-          ctx.addIssue({
-            code: 'custom',
-            message: 'the two seats must sit in opposite conferences',
-          });
+          addIssue(ctx, 'the two seats must sit in opposite conferences');
         }
       }
     }
     for (const opponent of locked.opponents) teamIds.add(opponent.team.teamId);
     if (teamIds.size !== CAP_RUSH_TAKEOVER_TEAMS) {
-      ctx.addIssue({ code: 'custom', message: 'the league field must hold thirty distinct teams' });
+      addIssue(ctx, 'the league field must hold thirty distinct teams');
     }
     const scheduleTeams = new Set<string>();
     for (const game of locked.leagueSchedule) {
@@ -140,7 +132,7 @@ export const capRushMultiplayerLockedInputsSchema = z
     }
     for (const teamId of teamIds) {
       if (!scheduleTeams.has(teamId)) {
-        ctx.addIssue({ code: 'custom', message: `the schedule misses ${teamId}` });
+        addIssue(ctx, `the schedule misses ${teamId}`);
       }
     }
   });

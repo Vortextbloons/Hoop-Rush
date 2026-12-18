@@ -573,10 +573,7 @@ export class HoopLegacyLibraryController {
     readonly repository: HoopLegacyLibraryRepositoryPort;
     readonly nowIso: () => string;
   } {
-    return {
-      repository: this.#libraryRepositoryOf(),
-      nowIso: this.#nowIso,
-    };
+    return { repository: this.#libraryRepositoryOf(), nowIso: this.#nowIso };
   }
 
   #libraryRepositoryOf(): HoopLegacyLibraryRepositoryPort {

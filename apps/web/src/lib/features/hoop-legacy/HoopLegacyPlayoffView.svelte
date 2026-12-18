@@ -3,11 +3,13 @@
   import { ChevronRight, Play, Radio, Trophy } from '@lucide/svelte';
   import { initialsOf } from '#lib/branding.js';
   import PortraitFace from '#lib/components/PortraitFace.svelte';
-  import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import HoopLegacyCourtLines from './HoopLegacyCourtLines.svelte';
+  import HoopLegacyDataTable from './HoopLegacyDataTable.svelte';
+  import HoopLegacyPanelHead from './HoopLegacyPanelHead.svelte';
+  import HoopLegacyTeamMark from './HoopLegacyTeamMark.svelte';
   import type {
     HoopLegacyCareerSummaryView,
     HoopLegacyDecisionView,
@@ -56,18 +58,7 @@
 </script>
 
 {#snippet teamMark(team: HoopLegacyTeamView, className: string)}
-  {#if manifest && team.teamExternalId && !team.neutral}
-    <TeamLogo
-      {manifest}
-      franchiseId={team.id}
-      teamExternalId={team.teamExternalId}
-      logoCandidates={[...(team.logoCandidates ?? [])]}
-      {className}
-      eager
-    />
-  {:else}
-    <span class="hl-playoff-fallback" aria-hidden="true">{team.abbreviation}</span>
-  {/if}
+  <HoopLegacyTeamMark {team} {manifest} {className} variant="playoff" />
 {/snippet}
 
 {#snippet bracketRounds()}
@@ -121,7 +112,7 @@
     <span class="hl-playoff-court" aria-hidden="true"><HoopLegacyCourtLines /></span>
     <div class="hl-playoff-hero-copy">
       <div class="hl-playoff-kickers">
-        <p class="hl-kicker">Postseason · {view.seasonLabel}</p>
+        <p class="hl-kicker hl-kicker--sans">Postseason · {view.seasonLabel}</p>
         <Badge
           tone={view.outcomeTone === 'champion'
             ? 'accent'
@@ -219,15 +210,14 @@
   <div class="hl-playoff-grid">
     <div class="hl-playoff-main">
       <Panel as="section" padding="md" aria-label="Series games">
-        <div class="hl-playoff-panel-head">
-          <div>
-            <p class="hl-kicker">Game by game</p>
-            <h4>Series results</h4>
-          </div>
-          {#if view.matchup !== null}
-            <Badge tone="neutral">{view.matchup.roundLabel}</Badge>
-          {/if}
-        </div>
+        <HoopLegacyPanelHead
+          kicker="Game by game"
+          title="Series results"
+          level={4}
+          titleVariant="h4"
+          badgeTone="neutral"
+          badgeLabel={view.matchup !== null ? view.matchup.roundLabel : undefined}
+        />
         {#if view.matchup === null}
           <p class="hl-playoff-empty">{view.outcomeDetail}</p>
         {:else}
@@ -265,15 +255,14 @@
       </Panel>
 
       <Panel as="section" padding="md" aria-label="Your series line">
-        <div class="hl-playoff-panel-head">
-          <div>
-            <p class="hl-kicker">Your contribution</p>
-            <h4>Series line</h4>
-          </div>
-          {#if view.playerRoleLabel !== null}
-            <Badge tone="accent">{view.playerRoleLabel}</Badge>
-          {/if}
-        </div>
+        <HoopLegacyPanelHead
+          kicker="Your contribution"
+          title="Series line"
+          level={4}
+          titleVariant="h4"
+          badgeTone="accent"
+          badgeLabel={view.playerRoleLabel ?? undefined}
+        />
         {#if view.playerLine === null}
           <p class="hl-playoff-empty">{view.playerLineNote}</p>
         {:else}
@@ -296,39 +285,23 @@
             </span>
           </div>
           <div class="hl-playoff-scroll">
-            <table>
-              <caption class="sr-only">
-                {view.playerName ?? 'Your athlete'} · this series only
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">GP</th>
-                  <th scope="col">MIN</th>
-                  <th scope="col">PTS</th>
-                  <th scope="col">REB</th>
-                  <th scope="col">AST</th>
-                  <th scope="col">STL</th>
-                  <th scope="col">BLK</th>
-                  <th scope="col">FG%</th>
-                  <th scope="col">3P%</th>
-                  <th scope="col">FT%</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td>{view.playerLine.gamesPlayed}</td>
-                  <td>{view.playerLine.minutesPerGame}</td>
-                  <td>{view.playerLine.pointsPerGame}</td>
-                  <td>{view.playerLine.reboundsPerGame}</td>
-                  <td>{view.playerLine.assistsPerGame}</td>
-                  <td>{view.playerLine.stealsPerGame}</td>
-                  <td>{view.playerLine.blocksPerGame}</td>
-                  <td>{view.playerLine.fieldGoalPct}</td>
-                  <td>{view.playerLine.threePointPct}</td>
-                  <td>{view.playerLine.freeThrowPct}</td>
-                </tr>
-              </tbody>
-            </table>
+            <HoopLegacyDataTable
+              caption={`${view.playerName ?? 'Your athlete'} · this series only`}
+              headers={['GP', 'MIN', 'PTS', 'REB', 'AST', 'STL', 'BLK', 'FG%', '3P%', 'FT%']}
+            >
+              <tr>
+                <td>{view.playerLine.gamesPlayed}</td>
+                <td>{view.playerLine.minutesPerGame}</td>
+                <td>{view.playerLine.pointsPerGame}</td>
+                <td>{view.playerLine.reboundsPerGame}</td>
+                <td>{view.playerLine.assistsPerGame}</td>
+                <td>{view.playerLine.stealsPerGame}</td>
+                <td>{view.playerLine.blocksPerGame}</td>
+                <td>{view.playerLine.fieldGoalPct}</td>
+                <td>{view.playerLine.threePointPct}</td>
+                <td>{view.playerLine.freeThrowPct}</td>
+              </tr>
+            </HoopLegacyDataTable>
           </div>
           <p class="hl-playoff-note">{view.playerLineNote}</p>
         {/if}
@@ -337,12 +310,12 @@
 
     <aside class="hl-playoff-rail">
       <Panel as="section" padding="md" aria-label="League bracket">
-        <div class="hl-playoff-panel-head">
-          <div>
-            <p class="hl-kicker">League bracket</p>
-            <h4>Round by round</h4>
-          </div>
-        </div>
+        <HoopLegacyPanelHead
+          kicker="League bracket"
+          title="Round by round"
+          level={4}
+          titleVariant="h4"
+        />
         <p class="hl-playoff-note">{view.bracketNote}</p>
         <div class="hl-bracket-wide">
           {@render bracketRounds()}
@@ -414,12 +387,6 @@
 
   .hl-kicker {
     margin: 0;
-    color: var(--hl-focus);
-    font-size: 0.6875rem;
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    line-height: 1.4;
-    text-transform: uppercase;
   }
 
   .hl-playoff-headline {
@@ -484,19 +451,6 @@
   :global(.hl-playoff-logo) {
     width: 3rem;
     height: 3rem;
-  }
-
-  .hl-playoff-fallback {
-    display: inline-grid;
-    width: 3rem;
-    height: 3rem;
-    place-items: center;
-    border: 1px dashed var(--hl-line-strong);
-    border-radius: 0.5rem;
-    color: var(--hl-muted);
-    font-family: var(--font-mono);
-    font-size: 0.8rem;
-    font-weight: 800;
   }
 
   .hl-playoff-score {
@@ -596,24 +550,6 @@
     display: grid;
     gap: 1rem;
     min-width: 0;
-  }
-
-  .hl-playoff-panel-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 0.5rem;
-  }
-
-  .hl-playoff-panel-head h4 {
-    margin: 0.15rem 0 0;
-    color: var(--hl-paper);
-    font-family: var(--font-display);
-    font-size: 1.3rem;
-    font-weight: 800;
-    line-height: 1;
-    text-transform: uppercase;
   }
 
   .hl-playoff-empty {
@@ -754,32 +690,6 @@
     overflow-x: auto;
   }
 
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-family: var(--font-mono);
-    font-size: 0.72rem;
-  }
-
-  th,
-  td {
-    padding: 0.26rem 0.3rem;
-    text-align: right;
-  }
-
-  thead th {
-    border-bottom: 1px solid var(--hl-line);
-    color: var(--hl-muted);
-    font-size: 0.56rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
-  tbody td {
-    color: var(--hl-paper);
-    font-weight: 700;
-  }
-
   .hl-bracket-round + .hl-bracket-round {
     margin-top: 0.85rem;
   }
@@ -893,11 +803,6 @@
     min-height: 2.75rem;
   }
 
-  .hl-bracket-mobile summary:focus-visible {
-    outline: 2px solid var(--hl-focus);
-    outline-offset: 2px;
-  }
-
   @media (max-width: 1000px) {
     .hl-playoff-grid {
       grid-template-columns: 1fr;
@@ -919,11 +824,6 @@
     }
 
     :global(.hl-playoff-logo) {
-      width: 2.2rem;
-      height: 2.2rem;
-    }
-
-    .hl-playoff-fallback {
       width: 2.2rem;
       height: 2.2rem;
     }

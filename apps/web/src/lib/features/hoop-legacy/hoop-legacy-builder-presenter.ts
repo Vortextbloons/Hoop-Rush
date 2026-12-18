@@ -69,6 +69,7 @@ import type {
   HoopLegacyStoryBreakersView,
   HoopLegacyValidationIssueView,
 } from './hoop-legacy-builder-view.js';
+import { ARCHETYPE_LABELS, RATING_GROUPS, RATING_LABELS } from './hoop-legacy-view.js';
 
 /**
  * The in-memory builder draft. It is presentation-owned state that is only
@@ -97,50 +98,6 @@ const POSITION_LABELS: Readonly<Record<Position, string>> = {
   C: 'Center',
 };
 
-const RATING_LABELS: Readonly<Record<HoopLegacyRatingKey, string>> = {
-  insideScoring: 'Inside scoring',
-  closeShot: 'Close shot',
-  midrange: 'Midrange',
-  threePoint: 'Three-point',
-  freeThrow: 'Free throw',
-  ballHandling: 'Ball handling',
-  passing: 'Passing',
-  offensiveIq: 'Offensive IQ',
-  offensiveRebound: 'Offensive rebound',
-  defensiveRebound: 'Defensive rebound',
-  perimeterDefense: 'Perimeter defense',
-  interiorDefense: 'Interior defense',
-  steal: 'Steal',
-  block: 'Block',
-  defensiveIq: 'Defensive IQ',
-  speed: 'Speed',
-  strength: 'Strength',
-  vertical: 'Vertical',
-};
-
-const RATING_GROUPS: readonly {
-  readonly id: string;
-  readonly label: string;
-  readonly keys: readonly HoopLegacyRatingKey[];
-}[] = [
-  {
-    id: 'scoring',
-    label: 'Scoring',
-    keys: ['insideScoring', 'closeShot', 'midrange', 'threePoint', 'freeThrow'],
-  },
-  { id: 'playmaking', label: 'Playmaking', keys: ['ballHandling', 'passing', 'offensiveIq'] },
-  {
-    id: 'defense',
-    label: 'Defense',
-    keys: ['perimeterDefense', 'interiorDefense', 'steal', 'block', 'defensiveIq'],
-  },
-  {
-    id: 'physical',
-    label: 'Physical & glass',
-    keys: ['speed', 'strength', 'vertical', 'offensiveRebound', 'defensiveRebound'],
-  },
-];
-
 const WORKOUT_FOCUS_OPTIONS: readonly HoopLegacyAssessmentChoiceView<HoopLegacyWorkoutFocus>[] = [
   { id: 'shooting', label: 'Shooting', note: 'Threes, midrange, free throws' },
   { id: 'finishing', label: 'Finishing', note: 'Rim scoring, strength, and lift' },
@@ -157,15 +114,6 @@ const WORKOUT_FOCUS_OPTIONS: readonly HoopLegacyAssessmentChoiceView<HoopLegacyW
   },
   { id: 'athleticism', label: 'Athleticism', note: 'Speed, strength, and vertical' },
 ];
-
-const ARCHETYPE_LABELS: Readonly<Record<HoopLegacyArchetype, string>> = {
-  primaryCreator: 'Primary creator',
-  secondaryCreator: 'Secondary creator',
-  floorSpacer: 'Floor spacer',
-  rimRunner: 'Rim runner',
-  postAnchor: 'Post anchor',
-  glue: 'Glue',
-};
 
 const STRENGTH_LABELS = {
   'elite-spacing': 'Elite three-point spacing',

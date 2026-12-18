@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
 import {
   contentHashSchema,
   franchiseIdSchema,
@@ -280,38 +281,26 @@ export const hoopLegacyPreDraftReportSchema = z
   .strict()
   .superRefine((report, context) => {
     if (report.interview.role !== report.choices.interviewRole) {
-      context.addIssue({
-        code: 'custom',
-        path: ['interview', 'role'],
-        message: 'the interview role must match the selected role',
-      });
+      addIssue(context, ['interview', 'role'], 'the interview role must match the selected role');
     }
     if ((report.agentPriority === undefined) !== (report.showcase === undefined)) {
-      context.addIssue({
-        code: 'custom',
-        path: ['showcase'],
-        message: 'agent priority and its showcase are recorded together',
-      });
+      addIssue(context, ['showcase'], 'agent priority and its showcase are recorded together');
     }
     if (
       report.agentPriority !== undefined &&
       report.choices.priority !== undefined &&
       report.choices.priority !== report.agentPriority.id
     ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['choices', 'priority'],
-        message: 'the priority choice must match the recorded agent priority',
-      });
+      addIssue(
+        context,
+        ['choices', 'priority'],
+        'the priority choice must match the recorded agent priority',
+      );
     }
     const franchiseIds = new Set<string>();
     for (const read of report.teamReads) {
       if (franchiseIds.has(read.franchiseId)) {
-        context.addIssue({
-          code: 'custom',
-          path: ['teamReads'],
-          message: `pre-draft report repeats franchise ${read.franchiseId}`,
-        });
+        addIssue(context, ['teamReads'], `pre-draft report repeats franchise ${read.franchiseId}`);
       }
       franchiseIds.add(read.franchiseId);
     }

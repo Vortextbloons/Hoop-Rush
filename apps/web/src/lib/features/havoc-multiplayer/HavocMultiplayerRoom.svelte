@@ -1,27 +1,19 @@
 <script lang="ts">
   import AchievementReveal from '#lib/features/profile/AchievementReveal.svelte';
   import RoomShell from '#lib/features/multiplayer/RoomShell.svelte';
+  import RoomStages from '#lib/features/multiplayer/RoomStages.svelte';
   import { getLobbyCoordinator } from '#lib/features/multiplayer/lobby-context.svelte.js';
   import { onDestroy, onMount } from 'svelte';
   import MultiplayerLobbyLink from '#lib/features/multiplayer/MultiplayerLobbyLink.svelte';
   import { loadLobbyId } from '#lib/features/multiplayer/multiplayer-lobby.js';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
-  import {
-    ArrowLeft,
-    ArrowRight,
-    Check,
-    Clock,
-    LogOut,
-    Shuffle,
-    UserMinus,
-    Users,
-  } from '@lucide/svelte';
+  import { ArrowLeft, ArrowRight, Clock, LogOut, Shuffle, UserMinus, Users } from '@lucide/svelte';
   import { HAVOC_MULTIPLAYER_SHOWDOWN_MS } from '@hoop-rush/data-contracts';
   import type { ReactionKey } from '@hoop-rush/application/havoc-multiplayer';
   import HavocLineupLock from '#lib/features/havoc/HavocLineupLock.svelte';
   import { HavocMultiplayerController } from '#lib/features/havoc-multiplayer/havoc-multiplayer-controller.svelte.js';
-  import { LobbyAutoStart } from '#lib/features/multiplayer/lobby-auto-start.js';
+  import { RoomLobbyAutoStart } from '#lib/features/multiplayer/lobby-auto-start.svelte.js';
   import HavocMultiplayerBroadcast from '#lib/features/havoc-multiplayer/HavocMultiplayerBroadcast.svelte';
   import HavocMultiplayerChampionship from '#lib/features/havoc-multiplayer/HavocMultiplayerChampionship.svelte';
   import HavocMultiplayerDraftBoard from '#lib/features/havoc-multiplayer/HavocMultiplayerDraftBoard.svelte';
@@ -183,27 +175,19 @@
 
   // Shared-lobby matches start once both seats are present; direct invites keep
   // the explicit Start draft button.
-  const autoStart = new LobbyAutoStart();
-  let autoStartFailed = $state(false);
-  $effect(() => {
-    if (!lobbyId) return;
-    const gate = {
-      sharedLobby: true,
-      isHost,
-      bothOnline,
-      phase,
-      roomKey: roomId,
-    };
-    if (!autoStart.shouldStart(gate)) return;
-    void autoStart
-      .run(roomId, () => controller.startDraft())
-      .then(() => {
-        autoStartFailed = false;
-      })
-      .catch(() => {
-        autoStartFailed = true;
-      });
-  });
+  const autoStart = new RoomLobbyAutoStart(
+    () =>
+      lobbyId
+        ? {
+            sharedLobby: true,
+            isHost,
+            bothOnline,
+            phase,
+            roomKey: roomId,
+          }
+        : null,
+    () => controller.startDraft(),
+  );
 
   async function leaveRoom(): Promise<void> {
     await controller.leaveRoom();
@@ -276,20 +260,12 @@
       error={controller.error}
     />
     {#if phase !== 'lobby' && phase !== 'expired' && phase !== 'integrity-failed'}
-      <ol class="hm-stages" aria-label="Match progress">
-        {#each HAVOC_MULTIPLAYER_STAGE_LABELS as label, index (label)}
-          <li
-            class:current={index === stageIndex}
-            class:finished={index < stageIndex}
-            aria-current={index === stageIndex ? 'step' : undefined}
-          >
-            <span
-              >{#if index < stageIndex}<Check size={12} aria-hidden="true" />{:else}{index +
-                  1}{/if}</span
-            >{label}
-          </li>
-        {/each}
-      </ol>
+      <RoomStages
+        labels={HAVOC_MULTIPLAYER_STAGE_LABELS}
+        current={stageIndex}
+        class="hm-stages"
+        checkSize={12}
+      />
     {/if}
 
     <MultiplayerLobbyLink {roomId} completed={phase === 'championship'} />
@@ -346,7 +322,7 @@
               {me?.ready === true ? 'Ready' : 'Ready up'}
             </Button>
             {#if isHost}
-              {#if lobbyId && !autoStartFailed}
+              {#if lobbyId && !autoStart.failed}
                 <p class="hm-footnote" role="status">
                   {bothOnline
                     ? 'Starting the draft for both players…'
@@ -362,7 +338,7 @@
                     void controller.startDraft();
                   }}
                 >
-                  {controller.busy ? 'Starting…' : autoStartFailed ? 'Retry start' : 'Start draft'}
+                  {controller.busy ? 'Starting…' : autoStart.failed ? 'Retry start' : 'Start draft'}
                   <ArrowRight size={16} aria-hidden="true" />
                 </Button>
               {/if}
@@ -724,7 +700,7 @@
     color: #f2f4ff;
   }
 
-  .hm-stages {
+  :global(.hm-stages) {
     display: flex;
     flex-wrap: wrap;
     gap: 10px;
@@ -732,7 +708,7 @@
     padding: 0;
     list-style: none;
   }
-  .hm-stages li {
+  :global(.hm-stages li) {
     display: inline-flex;
     align-items: center;
     gap: 7px;
@@ -742,7 +718,7 @@
     font-size: 11px;
     color: #aab9db;
   }
-  .hm-stages li > span {
+  :global(.hm-stages li > span) {
     display: grid;
     place-items: center;
     width: 18px;
@@ -753,15 +729,15 @@
     font-size: 9px;
     font-weight: 700;
   }
-  .hm-stages li.current {
+  :global(.hm-stages li.current) {
     border-color: #ffd782;
     color: #ffd782;
   }
-  .hm-stages li.current > span {
+  :global(.hm-stages li.current > span) {
     background: #ffd782;
     color: #141b39;
   }
-  .hm-stages li.finished > span {
+  :global(.hm-stages li.finished > span) {
     background: #8bceaf;
     color: #141b39;
   }
@@ -1055,10 +1031,10 @@
     cursor: default;
   }
   @media (max-width: 899px) {
-    .hm-stages {
+    :global(.hm-stages) {
       gap: 8px;
     }
-    .hm-stages li {
+    :global(.hm-stages li) {
       padding: 6px 10px;
     }
     .hm-draft-actions :global(.ui-btn) {

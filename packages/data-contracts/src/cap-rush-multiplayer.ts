@@ -20,6 +20,7 @@ import {
 } from './cap-rush-multiplayer-league.ts';
 import { capRushMultiplayerRecruitmentSchema } from './cap-rush-multiplayer-market.ts';
 import { capRushSpinPurchaseSchema } from './cap-rush-versions.ts';
+import { roomCommandReceiptShape } from './schema-primitives.ts';
 
 export const capRushMultiplayerCommandPayloadSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('ready'), ready: z.boolean() }),
@@ -148,12 +149,7 @@ export type CapRushMultiplayerCommandRejectionCode = z.infer<
 >;
 
 export const capRushMultiplayerCommandReceiptSchema = z.object({
-  roomId: idSchema,
-  commandId: commandIdSchema,
-  ordinal: z.number().int().nonnegative(),
-  accepted: z.boolean(),
-  rejectionCode: z.string().min(1).max(64).nullable(),
-  revision: z.number().int().nonnegative(),
+  ...roomCommandReceiptShape,
 });
 export type CapRushMultiplayerCommandReceipt = z.infer<
   typeof capRushMultiplayerCommandReceiptSchema

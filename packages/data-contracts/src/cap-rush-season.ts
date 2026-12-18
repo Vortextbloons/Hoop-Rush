@@ -1,6 +1,7 @@
 import { immutableCanonicalSchema } from './season-hash.ts';
 import { capRushPlaybackSchema } from './cap-rush-playback.ts';
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
 import { idSchema, playerIdSchema, seedSchema } from './ids.ts';
 import { positionSchema } from './positions.ts';
 import { havocInstanceIdSchema } from './havoc-profile.ts';
@@ -48,13 +49,13 @@ export const capRushSeasonAggregateSchema = z
   })
   .superRefine((aggregate, ctx) => {
     if (aggregate.wins + aggregate.losses !== aggregate.games) {
-      ctx.addIssue({ code: 'custom', message: 'wins and losses must sum to games' });
+      addIssue(ctx, 'wins and losses must sum to games');
     }
     if (aggregate.perfectSeason && aggregate.losses !== 0) {
-      ctx.addIssue({ code: 'custom', message: 'a perfect season has no losses' });
+      addIssue(ctx, 'a perfect season has no losses');
     }
     if (aggregate.perfectSeason && aggregate.games !== CAP_RUSH_GAME_COUNT) {
-      ctx.addIssue({ code: 'custom', message: 'a perfect season must play all 82 games' });
+      addIssue(ctx, 'a perfect season must play all 82 games');
     }
   });
 export type CapRushSeasonAggregate = z.infer<typeof capRushSeasonAggregateSchema>;
@@ -163,17 +164,14 @@ export const capRushReportSchema = z
   })
   .superRefine((report, ctx) => {
     if (report.spinSpendDollars < 0) {
-      ctx.addIssue({ code: 'custom', message: 'spin spend cannot be negative' });
+      addIssue(ctx, 'spin spend cannot be negative');
     }
     const expected = report.payrollDollars + report.spinSpendDollars;
     if (report.totalSpendDollars !== expected) {
-      ctx.addIssue({
-        code: 'custom',
-        message: `total spend ${String(report.totalSpendDollars)} must equal payroll plus spin`,
-      });
+      addIssue(ctx, `total spend ${String(report.totalSpendDollars)} must equal payroll plus spin`);
     }
     if (report.spin === null && report.spinSpendDollars !== 0) {
-      ctx.addIssue({ code: 'custom', message: 'a no-spin report cannot carry spin spend' });
+      addIssue(ctx, 'a no-spin report cannot carry spin spend');
     }
     if (
       report.spin !== null &&
@@ -181,11 +179,11 @@ export const capRushReportSchema = z
         report.spin.priceDollars +
           (report.additionalSpins ?? []).reduce((total, spin) => total + spin.priceDollars, 0)
     ) {
-      ctx.addIssue({ code: 'custom', message: 'spin spend must equal the purchased price' });
+      addIssue(ctx, 'spin spend must equal the purchased price');
     }
     const slots = new Set(report.players.map((line) => line.slot));
     if (slots.size !== 5) {
-      ctx.addIssue({ code: 'custom', message: 'a report carries exactly five distinct slots' });
+      addIssue(ctx, 'a report carries exactly five distinct slots');
     }
   });
 export type CapRushReport = z.infer<typeof capRushReportSchema>;

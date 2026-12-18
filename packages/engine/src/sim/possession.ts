@@ -13,7 +13,6 @@ import {
   pickShot,
   pickZone,
   isThreePointZone,
-  zoneSkillRating,
   type ActionType,
   type PossessionStartType,
 } from './usage.ts';
@@ -43,9 +42,8 @@ import { prepareTeam, type TeamPrep } from './prepare.ts';
 import type { HavocRuntimeHooks, HavocEvidence } from './havoc-runtime.ts';
 import type { ApronRuntimeHooks } from './apron-runtime.ts';
 import { apronPlayerKeyOf } from './apron-runtime.ts';
-import { resolvePossessionTripWithWasm } from './possession-wasm.ts';
+import { assistBase, resolvePossessionTripWithWasm } from './possession-wasm.ts';
 import { ENGINE_CONSTANTS } from './constants.ts';
-import { creationScore } from '../domain/archetypes.ts';
 import type { HomeCourtMechanisms } from '../game/home-court.ts';
 import type { EffectsHook } from '../game/effects.ts';
 
@@ -747,53 +745,8 @@ export function assistProbabilityPure(
   effectsAdjustment = 0,
   evidence?: HavocEvidence,
 ): number {
-  const factor = 0.5 + (passer.ratings.passing - 50) / 100;
-  const anchorAuthoritative = evidence?.isAuthoritative('assist-anchor') ?? false;
-  const roleFactor =
-    anchorAuthoritative || !passer.anchors
-      ? 1
-      : 0.75 + Math.min(1, passer.anchors.assistsPerGame / 8) * 0.25;
-  const creation = 0.6 + 0.7 * creationScore(passer);
-  const actionFactor =
-    action === 'transition'
-      ? 1.25
-      : action === 'cut'
-        ? 1.2
-        : action === 'pickAndRollRoll'
-          ? 1.25
-          : action === 'spotUp'
-            ? 1.15
-            : action === 'pickAndRoll'
-              ? 1.1
-              : action === 'postUp'
-                ? 0.85
-                : 0.5;
-  const zoneFactor =
-    zone === 'rim'
-      ? 1.15
-      : zone === 'shortMid'
-        ? 1.05
-        : zone === 'longMid'
-          ? 0.95
-          : zone === 'cornerThree'
-            ? 1.1
-            : 1;
-  const finishing = 0.9 + 0.2 * (zoneSkillRating(shooter, zone) / 100);
-  return Math.min(
-    0.99,
-    Math.max(
-      0.05,
-      profile.parameters.assistRate *
-        ENGINE_CONSTANTS.assistCreditScale *
-        roleFactor *
-        creation *
-        actionFactor *
-        zoneFactor *
-        finishing *
-        (factor / Math.max(1e-9, passingAnchorFactor)) +
-        effectsAdjustment,
-    ),
-  );
+  const base = assistBase(profile, passingAnchorFactor, passer, action, zone, shooter, evidence);
+  return Math.min(0.99, Math.max(0.05, base + effectsAdjustment));
 }
 function creditAssist(
   ctx: TripContext,

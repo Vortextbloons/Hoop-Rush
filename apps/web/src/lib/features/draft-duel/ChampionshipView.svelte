@@ -27,6 +27,10 @@
   import type { PlayerStatColumn } from '#lib/components/player-stats-table.js';
   import { seasonStatColumns } from '#lib/components/season-stat-columns.js';
   import { SLOT_LABELS } from '#lib/player-positions.js';
+  import {
+    aggregateRoomPlayerStats,
+    type RoomPlayerStatLine,
+  } from '#lib/features/multiplayer/room-player-stats.js';
   import { initialsOf } from '#lib/branding.js';
   import {
     perGameText,
@@ -95,14 +99,6 @@
     turnovers: number;
   }
 
-  interface LeaderCandidate {
-    playerId: PlayerId;
-    points: number;
-    rebounds: number;
-    assists: number;
-    games: number;
-  }
-
   interface Leader {
     playerId: PlayerId;
     name: string;
@@ -114,25 +110,6 @@
     points: Leader | null;
     rebounds: Leader | null;
     assists: Leader | null;
-  }
-
-  interface PlayerAggregate {
-    playerId: PlayerId;
-    slotIndex: number;
-    games: number;
-    minutes: number;
-    points: number;
-    rebounds: number;
-    assists: number;
-    steals: number;
-    blocks: number;
-    turnovers: number;
-    fieldGoalMakes: number;
-    fieldGoalAttempts: number;
-    threeMakes: number;
-    threeAttempts: number;
-    freeThrowMakes: number;
-    freeThrowAttempts: number;
   }
 
   let statsSide = $state<'you' | 'opp'>('you');
@@ -278,68 +255,41 @@
     },
   ]);
 
-  function collectLeaders(
-    teamOf: (game: DraftDuelGameOutput) => TeamResult,
-  ): Map<string, LeaderCandidate> {
-    const candidates = new Map<string, LeaderCandidate>();
-    for (const game of orderedGames) {
-      for (const player of teamOf(game).players) {
-        const entry = candidates.get(player.playerId) ?? {
-          playerId: player.playerId,
-          points: 0,
-          rebounds: 0,
-          assists: 0,
-          games: 0,
-        };
-        entry.points += player.points;
-        entry.rebounds += player.rebounds.total;
-        entry.assists += player.assists;
-        entry.games += 1;
-        candidates.set(player.playerId, entry);
-      }
-    }
-    return candidates;
-  }
-
   function topLeader(
-    candidates: Map<string, LeaderCandidate>,
+    lines: readonly RoomPlayerStatLine[],
     key: 'points' | 'rebounds' | 'assists',
   ): Leader | null {
-    let best: LeaderCandidate | null = null;
-    for (const candidate of candidates.values()) {
+    let best: RoomPlayerStatLine | null = null;
+    for (const line of lines) {
       if (
         best === null ||
-        candidate[key] > best[key] ||
-        (candidate[key] === best[key] && candidate.playerId < best.playerId)
+        line[key] > best[key] ||
+        (line[key] === best[key] && line.playerId < best.playerId)
       ) {
-        best = candidate;
+        best = line;
       }
     }
     if (best === null) return null;
     return {
-      playerId: best.playerId,
+      playerId: best.playerId as PlayerId,
       name: nameOf(best.playerId),
       total: best[key],
       perGame: perGameText(best[key], best.games),
     };
   }
 
-  const leaders = $derived.by((): { local: SideLeaders; opponent: SideLeaders } => {
-    const local = collectLeaders(localTeamOf);
-    const opponent = collectLeaders(opponentTeamOf);
-    return {
-      local: {
-        points: topLeader(local, 'points'),
-        rebounds: topLeader(local, 'rebounds'),
-        assists: topLeader(local, 'assists'),
-      },
-      opponent: {
-        points: topLeader(opponent, 'points'),
-        rebounds: topLeader(opponent, 'rebounds'),
-        assists: topLeader(opponent, 'assists'),
-      },
-    };
-  });
+  const leaders = $derived.by((): { local: SideLeaders; opponent: SideLeaders } => ({
+    local: {
+      points: topLeader(playerStats.local, 'points'),
+      rebounds: topLeader(playerStats.local, 'rebounds'),
+      assists: topLeader(playerStats.local, 'assists'),
+    },
+    opponent: {
+      points: topLeader(playerStats.opponent, 'points'),
+      rebounds: topLeader(playerStats.opponent, 'rebounds'),
+      assists: topLeader(playerStats.opponent, 'assists'),
+    },
+  }));
 
   const leaderRows = [
     { key: 'points', label: 'Points', unit: 'PPG' },
@@ -347,68 +297,16 @@
     { key: 'assists', label: 'Assists', unit: 'APG' },
   ] as const;
 
-  function collectPlayerStats(
-    teamOf: (game: DraftDuelGameOutput) => TeamResult,
-  ): PlayerAggregate[] {
-    const byPlayerId = new Map<string, PlayerAggregate>();
-    const order: string[] = [];
-    for (const game of orderedGames) {
-      const team = teamOf(game);
-      for (const [slotIndex, player] of team.players.entries()) {
-        let entry = byPlayerId.get(player.playerId);
-        if (entry === undefined) {
-          entry = {
-            playerId: player.playerId,
-            slotIndex,
-            games: 0,
-            minutes: 0,
-            points: 0,
-            rebounds: 0,
-            assists: 0,
-            steals: 0,
-            blocks: 0,
-            turnovers: 0,
-            fieldGoalMakes: 0,
-            fieldGoalAttempts: 0,
-            threeMakes: 0,
-            threeAttempts: 0,
-            freeThrowMakes: 0,
-            freeThrowAttempts: 0,
-          };
-          byPlayerId.set(player.playerId, entry);
-          order.push(player.playerId);
-        }
-        entry.games += 1;
-        entry.minutes += player.minutes;
-        entry.points += player.points;
-        entry.rebounds += player.rebounds.total;
-        entry.assists += player.assists;
-        entry.steals += player.steals;
-        entry.blocks += player.blocks;
-        entry.turnovers += player.turnovers;
-        entry.fieldGoalMakes += player.fieldGoals.made;
-        entry.fieldGoalAttempts += player.fieldGoals.attempted;
-        entry.threeMakes += player.threes.made;
-        entry.threeAttempts += player.threes.attempted;
-        entry.freeThrowMakes += player.freeThrows.made;
-        entry.freeThrowAttempts += player.freeThrows.attempted;
-      }
-    }
-    return order
-      .map((playerId) => byPlayerId.get(playerId))
-      .filter((entry): entry is PlayerAggregate => entry !== undefined);
-  }
-
   const playerStats = $derived.by(() => ({
-    local: collectPlayerStats(localTeamOf),
-    opponent: collectPlayerStats(opponentTeamOf),
+    local: aggregateRoomPlayerStats(orderedGames.map((game) => localTeamOf(game).players)),
+    opponent: aggregateRoomPlayerStats(orderedGames.map((game) => opponentTeamOf(game).players)),
   }));
 
   const statsRows = $derived(statsSide === 'you' ? playerStats.local : playerStats.opponent);
   const statsTeamUsage = $derived(
     statsRows.reduce(
       (total, row) =>
-        total + usagePossessions(row.fieldGoalAttempts, row.freeThrowAttempts, row.turnovers),
+        total + usagePossessions(row.fieldGoalsAttempted, row.freeThrowsAttempted, row.turnovers),
       0,
     ),
   );
@@ -417,21 +315,21 @@
     return statsTotals ? String(value) : (value / Math.max(1, gamesPlayed)).toFixed(1);
   }
 
-  const statsColumns: readonly PlayerStatColumn<PlayerAggregate>[] =
-    seasonStatColumns<PlayerAggregate>({
+  const statsColumns: readonly PlayerStatColumn<RoomPlayerStatLine>[] =
+    seasonStatColumns<RoomPlayerStatLine>({
       points: (row) => statValue(row.points, row.games),
       rebounds: (row) => statValue(row.rebounds, row.games),
       assists: (row) => statValue(row.assists, row.games),
       steals: (row) => statValue(row.steals, row.games),
       blocks: (row) => statValue(row.blocks, row.games),
       turnovers: (row) => statValue(row.turnovers, row.games),
-      fgPct: (row) => ratioPct(row.fieldGoalMakes, row.fieldGoalAttempts),
-      threePct: (row) => ratioPct(row.threeMakes, row.threeAttempts),
-      ftPct: (row) => ratioPct(row.freeThrowMakes, row.freeThrowAttempts),
-      tsPct: (row) => trueShootingPct(row.points, row.fieldGoalAttempts, row.freeThrowAttempts),
+      fgPct: (row) => ratioPct(row.fieldGoalsMade, row.fieldGoalsAttempted),
+      threePct: (row) => ratioPct(row.threesMade, row.threesAttempted),
+      ftPct: (row) => ratioPct(row.freeThrowsMade, row.freeThrowsAttempted),
+      tsPct: (row) => trueShootingPct(row.points, row.fieldGoalsAttempted, row.freeThrowsAttempted),
       usagePct: (row) =>
         usagePct(
-          usagePossessions(row.fieldGoalAttempts, row.freeThrowAttempts, row.turnovers),
+          usagePossessions(row.fieldGoalsAttempted, row.freeThrowsAttempted, row.turnovers),
           statsTeamUsage,
         ),
     });
@@ -706,7 +604,7 @@
       <span class="ui-stats-player">
         {#if manifest && cards[row.playerId]?.playerExternalId}
           <PlayerFace
-            player={faceOf(row.playerId)}
+            player={faceOf(row.playerId as PlayerId)}
             {manifest}
             size="sm"
             fallbackInitials={initialsOf(nameOf(row.playerId))}

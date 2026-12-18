@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
 import { positionSchema } from './positions.ts';
 import { playerVersionIdSchema } from './season-identity.ts';
 import { capRushCardIdSchema } from './cap-rush-versions.ts';
@@ -41,23 +42,17 @@ export const capRushSpinReceiptSchema = z
     const expectedCount =
       receipt.purchase === 'standard' ? 1 : receipt.tier === 1 ? 3 : receipt.tier === 2 ? 2 : 1;
     if (count !== expectedCount || (receipt.purchase === 'standard' && receipt.tier === 3)) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'mutation outcome does not match the purchased spin',
-      });
+      addIssue(ctx, 'mutation outcome does not match the purchased spin');
     }
     const price = CAP_RUSH_SPIN_PURCHASES[receipt.purchase].priceDollars;
     if (receipt.priceDollars !== price) {
-      ctx.addIssue({
-        code: 'custom',
-        message: `${receipt.purchase} spin costs $${String(price)}, not $${String(receipt.priceDollars)}`,
-      });
+      addIssue(
+        ctx,
+        `${receipt.purchase} spin costs $${String(price)}, not $${String(receipt.priceDollars)}`,
+      );
     }
     if (receipt.payrollDollars + price > CAP_RUSH_CAP_LINE_DOLLARS) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'a purchased spin must fit under the normal cap',
-      });
+      addIssue(ctx, 'a purchased spin must fit under the normal cap');
     }
   });
 export type CapRushSpinReceipt = z.infer<typeof capRushSpinReceiptSchema>;

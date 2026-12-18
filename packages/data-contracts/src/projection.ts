@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
 import type { EraSimulationProfile } from './era-sim-profile.ts';
 import { contentHashSchema, eraIdSchema, playerIdSchema, seedSchema } from './ids.ts';
 import { seasonCheckpointDigestSchema } from './season-hash.ts';
@@ -184,11 +185,11 @@ export const projectionModelArtifactSchema = z
     for (const [key, scale] of Object.entries(model.scales)) {
       const declared = PROJECTION_COMPONENT_HIGHER_IS_BETTER[key];
       if (declared === undefined || declared === scale.higherIsBetter) continue;
-      ctx.addIssue({
-        code: 'custom',
-        path: ['scales', key, 'higherIsBetter'],
-        message: `scale ${key} must declare higherIsBetter=${String(declared)}`,
-      });
+      addIssue(
+        ctx,
+        ['scales', key, 'higherIsBetter'],
+        `scale ${key} must declare higherIsBetter=${String(declared)}`,
+      );
     }
   });
 export type ProjectionModelArtifact = z.infer<typeof projectionModelArtifactSchema>;
@@ -336,31 +337,22 @@ export const baseFiveProjectionSchema = z
   })
   .superRefine((projection, ctx) => {
     if (projection.ratings.offensiveRating !== projection.offense.ledger.points) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'offensiveRating must equal the offense ledger points',
-      });
+      addIssue(ctx, 'offensiveRating must equal the offense ledger points');
     }
     if (projection.ratings.defensiveRatingAllowed !== projection.defense.ledger.points) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'defensiveRatingAllowed must equal the defense ledger points',
-      });
+      addIssue(ctx, 'defensiveRatingAllowed must equal the defense ledger points');
     }
     if (
       projection.ratings.netRating !==
       projection.ratings.offensiveRating - projection.ratings.defensiveRatingAllowed
     ) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'netRating must equal offensiveRating minus defensiveRatingAllowed',
-      });
+      addIssue(ctx, 'netRating must equal offensiveRating minus defensiveRatingAllowed');
     }
     const offensePlayers = projection.offense.players;
     const defensePlayers = projection.defense.players;
     for (let index = 0; index < 5; index += 1) {
       if (offensePlayers[index]?.slot !== defensePlayers[index]?.slot) {
-        ctx.addIssue({ code: 'custom', message: 'offense and defense slots must align' });
+        addIssue(ctx, 'offense and defense slots must align');
         break;
       }
     }

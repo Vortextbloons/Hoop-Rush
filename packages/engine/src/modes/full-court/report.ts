@@ -2,7 +2,6 @@ import {
   FULL_COURT_LINEUP_SUMMARY_VERSION,
   FULL_COURT_MAX_GAME_LINEUP_FACTS,
   FULL_COURT_MAX_GAME_LINEUP_PAIRS,
-  FULL_COURT_TAPE_STAT_FIELDS,
   type FullCourtGameLineups,
 } from '@hoop-rush/data-contracts';
 import type {
@@ -14,6 +13,14 @@ import type {
   FullCourtTapeEvent,
 } from './game.ts';
 import { checkFullCourtGameResult } from './game.ts';
+import {
+  applyLineupPairDeltas,
+  lineupFactKey,
+  lineupPairAccumulatorFor,
+  lineupPairFactOf,
+  type FullCourtLineupPairAccumulator,
+  type FullCourtLineupRowAccumulator,
+} from './lineup-facts.ts';
 
 /**
  * Full-game reporting for Full Court.
@@ -43,12 +50,53 @@ export function fullCourtLineupKey(playerIds: readonly string[]): string {
   if (new Set(playerIds).size !== playerIds.length) {
     throw new Error('Full Court lineup repeats a player');
   }
-  return [...playerIds].sort().join('|');
+  return lineupFactKey(playerIds);
 }
 
 export interface FullCourtReportedPlayer {
   readonly playerId: string;
   readonly displayName: string;
+}
+
+/** Shared core metrics for game and season lineup rows built from recorded facts. */
+export function fullCourtLineupCoreRow(
+  key: string,
+  input: Omit<FullCourtLineupRowAccumulator, 'key'>,
+  displayNameOf: (playerId: string) => string | undefined,
+  sampleThreshold: number,
+  unknownPlayerLabel: string,
+): FullCourtLineupRow {
+  const players = input.playerIds.map((playerId) => {
+    const displayName = displayNameOf(playerId);
+    if (displayName === undefined) {
+      throw new Error(`${unknownPlayerLabel}: lineup references unknown player ${playerId}`);
+    }
+    return { playerId, displayName };
+  });
+  const pacePossessions = (input.offensivePossessions + input.defensivePossessions) / 2;
+  const netRatingPer100 =
+    input.offensivePossessions === 0 || input.defensivePossessions === 0
+      ? null
+      : roundToTenth(
+          (input.pointsFor / input.offensivePossessions -
+            input.pointsAgainst / input.defensivePossessions) *
+            100,
+        );
+  return {
+    key,
+    playerIds: input.playerIds,
+    players,
+    seconds: input.seconds,
+    minutes: roundToTenth(input.seconds / 60),
+    offensivePossessions: input.offensivePossessions,
+    defensivePossessions: input.defensivePossessions,
+    pacePossessions,
+    pointsFor: input.pointsFor,
+    pointsAgainst: input.pointsAgainst,
+    netPoints: input.pointsFor - input.pointsAgainst,
+    netRatingPer100,
+    sampleMet: pacePossessions >= sampleThreshold,
+  };
 }
 
 export interface FullCourtLineupRow {
@@ -178,66 +226,21 @@ export interface FullCourtLineupFactsOptions extends FullCourtGameReportOptions 
   readonly maxLineups?: number;
 }
 
-interface RowAccumulator {
-  readonly playerIds: readonly string[];
-  readonly key: string;
-  seconds: number;
-  offensivePossessions: number;
-  defensivePossessions: number;
-  pointsFor: number;
-  pointsAgainst: number;
-}
-
-interface PairAccumulator {
-  readonly key: string;
-  readonly homePlayerIds: readonly string[];
-  readonly awayPlayerIds: readonly string[];
-  homePossessions: number;
-  awayPossessions: number;
-  homePoints: number;
-  awayPoints: number;
-  homeFga: number;
-  awayFga: number;
-  homeFta: number;
-  awayFta: number;
-  homeTurnovers: number;
-  awayTurnovers: number;
-  homeAssists: number;
-  awayAssists: number;
-}
-
-const TAPE_FGA = FULL_COURT_TAPE_STAT_FIELDS.indexOf('fieldGoalAttempts');
-const TAPE_FTA = FULL_COURT_TAPE_STAT_FIELDS.indexOf('freeThrowAttempts');
-const TAPE_ASSISTS = FULL_COURT_TAPE_STAT_FIELDS.indexOf('assists');
-const TAPE_TURNOVERS = FULL_COURT_TAPE_STAT_FIELDS.indexOf('turnovers');
+type RowAccumulator = FullCourtLineupRowAccumulator;
+type PairAccumulator = FullCourtLineupPairAccumulator;
 
 function pairAccumulatorFor(
   pairs: Map<string, PairAccumulator>,
   homeUnit: readonly string[],
   awayUnit: readonly string[],
 ): PairAccumulator {
-  const key = `${fullCourtLineupKey(homeUnit)}~${fullCourtLineupKey(awayUnit)}`;
-  const existing = pairs.get(key);
-  if (existing !== undefined) return existing;
-  const created: PairAccumulator = {
-    key,
-    homePlayerIds: [...homeUnit].sort(),
-    awayPlayerIds: [...awayUnit].sort(),
-    homePossessions: 0,
-    awayPossessions: 0,
-    homePoints: 0,
-    awayPoints: 0,
-    homeFga: 0,
-    awayFga: 0,
-    homeFta: 0,
-    awayFta: 0,
-    homeTurnovers: 0,
-    awayTurnovers: 0,
-    homeAssists: 0,
-    awayAssists: 0,
-  };
-  pairs.set(key, created);
-  return created;
+  return lineupPairAccumulatorFor(
+    pairs,
+    fullCourtLineupKey(homeUnit),
+    fullCourtLineupKey(awayUnit),
+    homeUnit,
+    awayUnit,
+  );
 }
 
 function roundToTenth(value: number): number {
@@ -340,25 +343,7 @@ function scanTape(
       if (pair !== null) {
         pair.homePoints += homeDelta;
         pair.awayPoints += awayDelta;
-        if (event.deltas !== undefined) {
-          const homeIds = new Set(event.homeUnit);
-          for (const delta of event.deltas) {
-            const home = homeIds.has(delta.playerId);
-            const add = (
-              value: number | undefined,
-              field: 'Fga' | 'Fta' | 'Turnovers' | 'Assists',
-            ): void => {
-              const amount = value ?? 0;
-              if (amount === 0) return;
-              if (home) pair[`home${field}`] += amount;
-              else pair[`away${field}`] += amount;
-            };
-            add(delta.line[TAPE_FGA], 'Fga');
-            add(delta.line[TAPE_FTA], 'Fta');
-            add(delta.line[TAPE_TURNOVERS], 'Turnovers');
-            add(delta.line[TAPE_ASSISTS], 'Assists');
-          }
-        }
+        applyLineupPairDeltas(pair, event.homeUnit, event.deltas);
       }
       if (event.ended) {
         const offenseRow = event.offense === 0 ? homeRow : awayRow;
@@ -594,39 +579,15 @@ function lineupRowsOf(
 ): FullCourtLineupRow[] {
   const names = playerMapOf(result, side);
   return [...rows[side].values()]
-    .map((row): FullCourtLineupRow => {
-      const pacePossessions = (row.offensivePossessions + row.defensivePossessions) / 2;
-      const netPoints = row.pointsFor - row.pointsAgainst;
-      const players = row.playerIds.map((playerId) => {
-        const player = names.get(playerId);
-        if (player === undefined) {
-          throw new Error(`Full Court report: lineup references unknown player ${playerId}`);
-        }
-        return { playerId, displayName: player.displayName };
-      });
-      return {
-        key: row.key,
-        playerIds: row.playerIds,
-        players,
-        seconds: row.seconds,
-        minutes: roundToTenth(row.seconds / 60),
-        offensivePossessions: row.offensivePossessions,
-        defensivePossessions: row.defensivePossessions,
-        pacePossessions,
-        pointsFor: row.pointsFor,
-        pointsAgainst: row.pointsAgainst,
-        netPoints,
-        netRatingPer100:
-          row.offensivePossessions === 0 || row.defensivePossessions === 0
-            ? null
-            : roundToTenth(
-                (row.pointsFor / row.offensivePossessions -
-                  row.pointsAgainst / row.defensivePossessions) *
-                  100,
-              ),
-        sampleMet: pacePossessions >= threshold,
-      };
-    })
+    .map((row) =>
+      fullCourtLineupCoreRow(
+        row.key,
+        row,
+        (playerId) => names.get(playerId)?.displayName,
+        threshold,
+        'Full Court report',
+      ),
+    )
     .sort((left, right) => right.seconds - left.seconds || left.key.localeCompare(right.key));
 }
 
@@ -645,22 +606,7 @@ function pairSummaryOf(
   const retained = sorted.slice(0, maxPairs);
   const dropped = sorted.slice(maxPairs);
   return {
-    pairs: retained.map((fact) => ({
-      homePlayerIds: [...fact.homePlayerIds],
-      awayPlayerIds: [...fact.awayPlayerIds],
-      homePossessions: fact.homePossessions,
-      awayPossessions: fact.awayPossessions,
-      homePoints: fact.homePoints,
-      awayPoints: fact.awayPoints,
-      homeFga: fact.homeFga,
-      awayFga: fact.awayFga,
-      homeFta: fact.homeFta,
-      awayFta: fact.awayFta,
-      homeTurnovers: fact.homeTurnovers,
-      awayTurnovers: fact.awayTurnovers,
-      homeAssists: fact.homeAssists,
-      awayAssists: fact.awayAssists,
-    })),
+    pairs: retained.map(lineupPairFactOf),
     omittedPairs: {
       pairs: dropped.length,
       homePossessions: dropped.reduce((total, fact) => total + fact.homePossessions, 0),
@@ -807,22 +753,7 @@ export function buildFullCourtGameLineups(
   checkedPlayedResult(input.result, input.gameId);
   const pairRows = new Map<string, PairAccumulator>();
   const rowsBySide = verifiedTapeRows(input.result, input.tape, input.gameId, pairRows);
-  const pairs: FullCourtLineupPairFactRow[] = [...pairRows.values()].map((row) => ({
-    homePlayerIds: row.homePlayerIds,
-    awayPlayerIds: row.awayPlayerIds,
-    homePossessions: row.homePossessions,
-    awayPossessions: row.awayPossessions,
-    homePoints: row.homePoints,
-    awayPoints: row.awayPoints,
-    homeFga: row.homeFga,
-    awayFga: row.awayFga,
-    homeFta: row.homeFta,
-    awayFta: row.awayFta,
-    homeTurnovers: row.homeTurnovers,
-    awayTurnovers: row.awayTurnovers,
-    homeAssists: row.homeAssists,
-    awayAssists: row.awayAssists,
-  }));
+  const pairs: FullCourtLineupPairFactRow[] = [...pairRows.values()].map(lineupPairFactOf);
   return lineupSummary(input.result, input.userSide, rowsBySide, threshold, maxLineups, pairs);
 }
 

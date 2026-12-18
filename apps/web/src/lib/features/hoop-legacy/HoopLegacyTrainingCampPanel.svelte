@@ -1,9 +1,9 @@
 <script lang="ts">
   import { ArrowRight, HeartPulse, TrendingUp } from '@lucide/svelte';
-  import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
+  import HoopLegacyPanelHead from './HoopLegacyPanelHead.svelte';
   import type { HoopLegacyTrainingCampView } from './hoop-legacy-view.js';
 
   let {
@@ -16,14 +16,17 @@
 </script>
 
 <Panel as="section" padding="lg" class="hl-camp" aria-label="Training camp report">
-  <div class="hl-camp-head">
-    <div>
-      <p class="hl-kicker">Offseason · {camp.seasonLabel}</p>
-      <h2 class="hl-camp-title">{camp.headline}</h2>
-      <p class="hl-camp-copy">{camp.description}</p>
-    </div>
-    <Badge tone="accent">{camp.planLabel}</Badge>
-  </div>
+  <HoopLegacyPanelHead
+    kicker={`Offseason · ${camp.seasonLabel}`}
+    title={camp.headline}
+    level={2}
+    titleVariant="camp"
+    roomy
+    badgeTone="accent"
+    badgeLabel={camp.planLabel}
+  >
+    <p class="hl-camp-copy">{camp.description}</p>
+  </HoopLegacyPanelHead>
 
   <div class="hl-camp-scoreboard">
     <div class="hl-camp-stat hl-camp-stat-main">
@@ -108,35 +111,6 @@
     background:
       linear-gradient(150deg, color-mix(in srgb, var(--hl-gold) 9%, transparent), transparent 52%),
       var(--hl-panel);
-  }
-
-  .hl-kicker {
-    color: var(--hl-focus);
-    font-family: var(--font-sans);
-    font-size: 0.6875rem;
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    line-height: 1.4;
-    text-transform: uppercase;
-  }
-
-  .hl-camp-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 0.75rem;
-  }
-
-  .hl-camp-title {
-    margin: 0.2rem 0 0;
-    color: var(--hl-paper);
-    font-family: var(--font-display);
-    font-size: clamp(1.6rem, 3.2vw, 2.2rem);
-    font-weight: 900;
-    letter-spacing: -0.01em;
-    line-height: 0.98;
-    text-transform: uppercase;
   }
 
   .hl-camp-copy {

@@ -3,6 +3,7 @@ import type {
   FixedFiveWorkerTeam,
   Seed,
 } from '@hoop-rush/data-contracts';
+import { FixedFiveFlowBase } from './flow-base.ts';
 import { refsForParticipant } from './pick-refs.ts';
 import type {
   FixedFiveFlowContext,
@@ -18,21 +19,14 @@ interface Shared82Host {
   tickReveal(): void;
 }
 
-export class FixedFiveShared82GameFlow {
+export class FixedFiveShared82GameFlow extends FixedFiveFlowBase<
+  Pick<FixedFiveRoomSessionDeps, 'roomId' | 'buildTeam' | 'createRunner'>,
+  Shared82Host
+> {
   outputs: Record<number, FixedFiveShared82H2HGameOutput> = {};
   simulatingGame: number | null = null;
   error: string | null = null;
   private runner: FixedFiveRunnerPort | null = null;
-  private readonly deps: Pick<FixedFiveRoomSessionDeps, 'roomId' | 'buildTeam' | 'createRunner'>;
-  private readonly host: Shared82Host;
-
-  constructor(
-    deps: Pick<FixedFiveRoomSessionDeps, 'roomId' | 'buildTeam' | 'createRunner'>,
-    host: Shared82Host,
-  ) {
-    this.deps = deps;
-    this.host = host;
-  }
 
   accept(output: FixedFiveShared82H2HGameOutput): void {
     this.outputs = { ...this.outputs, [output.gameNumber]: output };

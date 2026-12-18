@@ -9,6 +9,7 @@ import {
   capRushMultiplayerStateSchema,
 } from './cap-rush-multiplayer.ts';
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
 import { idSchema } from './ids.ts';
 import { capRushLeagueGameSchema, capRushLeagueScheduleEntrySchema } from './cap-rush-league.ts';
 import {
@@ -89,10 +90,7 @@ export const capRushMultiplayerStatePatchSchema = z
   })
   .superRefine((patch, ctx) => {
     if (patch.fields?.season !== undefined && patch.season !== undefined) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'a state patch cannot carry both a season field and a season delta',
-      });
+      addIssue(ctx, 'a state patch cannot carry both a season field and a season delta');
     }
   });
 

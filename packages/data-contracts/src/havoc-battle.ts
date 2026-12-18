@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
 import { seedSchema } from './ids.ts';
 import { eraSimulationProfileSchema } from './era-sim-profile.ts';
 import {
@@ -36,20 +37,20 @@ export const havocBattleInputSchema = z
   })
   .superRefine((input, ctx) => {
     if (input.home.side !== 'home') {
-      ctx.addIssue({ code: 'custom', message: 'home team must carry the home side' });
+      addIssue(ctx, 'home team must carry the home side');
     }
     if (input.away.side !== 'away') {
-      ctx.addIssue({ code: 'custom', message: 'away team must carry the away side' });
+      addIssue(ctx, 'away team must carry the away side');
     }
     if (input.variant === 'normal') {
       if (input.home.clones.length !== 0 || input.away.clones.length !== 0) {
-        ctx.addIssue({ code: 'custom', message: 'the normal variant fields no clones' });
+        addIssue(ctx, 'the normal variant fields no clones');
       }
       if (
         input.home.starters.some((participant) => participant.mutationPackage.length !== 0) ||
         input.away.starters.some((participant) => participant.mutationPackage.length !== 0)
       ) {
-        ctx.addIssue({ code: 'custom', message: 'the normal variant owns no mutations' });
+        addIssue(ctx, 'the normal variant owns no mutations');
       }
     }
   });

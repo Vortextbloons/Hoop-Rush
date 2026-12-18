@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
 import {
   hoopLegacyOffseasonCommandSchema,
   hoopLegacySeasonEditionSchema,
@@ -22,53 +23,49 @@ export const hoopLegacyOffseasonCommitInputSchema = z
   .superRefine((input, context) => {
     const { command, universe, checkpoint, edition } = input;
     if (command.universeId !== universe.universeId || edition.universeId !== universe.universeId) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'universeId'],
-        message: 'the offseason command, universe, and edition must name the same universe',
-      });
+      addIssue(
+        context,
+        ['universe', 'universeId'],
+        'the offseason command, universe, and edition must name the same universe',
+      );
     }
     if (universe.revision !== command.expectedRevision + 1) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'revision'],
-        message: 'an offseason must advance exactly one revision',
-      });
+      addIssue(context, ['universe', 'revision'], 'an offseason must advance exactly one revision');
     }
     if (edition.seasonKey !== command.expectedSeasonKey) {
-      context.addIssue({
-        code: 'custom',
-        path: ['edition', 'seasonKey'],
-        message: 'the season edition must describe the completed season',
-      });
+      addIssue(
+        context,
+        ['edition', 'seasonKey'],
+        'the season edition must describe the completed season',
+      );
     }
     if (universe.seasonKey !== edition.nextSeasonKey) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'seasonKey'],
-        message: 'the next universe must advance to the edition next season',
-      });
+      addIssue(
+        context,
+        ['universe', 'seasonKey'],
+        'the next universe must advance to the edition next season',
+      );
     }
     if ((universe.seasonNumber ?? 1) !== edition.seasonNumber + 1) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'seasonNumber'],
-        message: 'the next universe must count the edition season plus one',
-      });
+      addIssue(
+        context,
+        ['universe', 'seasonNumber'],
+        'the next universe must count the edition season plus one',
+      );
     }
     if (universe.nextFixtureIndex !== 0) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'nextFixtureIndex'],
-        message: 'a turnover season must start before its first fixture',
-      });
+      addIssue(
+        context,
+        ['universe', 'nextFixtureIndex'],
+        'a turnover season must start before its first fixture',
+      );
     }
     if (universe.fixtures.length !== HOOP_LEGACY_SEASON_FIXTURE_COUNT) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'fixtures'],
-        message: 'a turnover season must schedule the full regular season',
-      });
+      addIssue(
+        context,
+        ['universe', 'fixtures'],
+        'a turnover season must schedule the full regular season',
+      );
     }
     if (
       checkpoint.universeId !== universe.universeId ||
@@ -77,11 +74,11 @@ export const hoopLegacyOffseasonCommitInputSchema = z
       checkpoint.playoffGamesPlayed !== 0 ||
       checkpoint.pendingDecision !== null
     ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['checkpoint'],
-        message: 'a turnover season must start at a fresh regular-season checkpoint',
-      });
+      addIssue(
+        context,
+        ['checkpoint'],
+        'a turnover season must start at a fresh regular-season checkpoint',
+      );
     }
     if (universe.career?.status === 'retired' && universe.career.retirement != null) {
       /**
@@ -90,11 +87,11 @@ export const hoopLegacyOffseasonCommitInputSchema = z
        * can keep running without a controlled athlete.
        */
       if (universe.career.retirement.seasonKey > edition.seasonKey) {
-        context.addIssue({
-          code: 'custom',
-          path: ['universe', 'career', 'retirement', 'seasonKey'],
-          message: 'a retirement cannot belong to a future season',
-        });
+        addIssue(
+          context,
+          ['universe', 'career', 'retirement', 'seasonKey'],
+          'a retirement cannot belong to a future season',
+        );
       }
     }
   });

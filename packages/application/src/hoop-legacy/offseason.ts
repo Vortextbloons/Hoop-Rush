@@ -66,10 +66,11 @@ import {
 } from '@hoop-rush/engine';
 import { z } from 'zod';
 import {
+  hoopLegacyCommitAndReload,
+  hoopLegacyOpenUniverseOrThrow,
   hoopLegacyReloadUniverseOrThrow,
   hoopLegacySaveConflict as seasonConflict,
   hoopLegacyStaleOutcome,
-  hoopLegacyStaleOutcomeForSaveError,
   hoopLegacyStoredOffseasonCommand,
 } from './command-execution.ts';
 import { hoopLegacyPinnedPlayerVersionId, toHoopLegacySimulationPlayer } from './game.ts';
@@ -892,10 +893,7 @@ export async function advanceHoopLegacyOffseason(
     };
   }
 
-  const universe = await dependencies.repository.open(command.universeId);
-  if (universe === null) {
-    throw new Error(`hoop legacy: universe ${command.universeId} was not found`);
-  }
+  const universe = await hoopLegacyOpenUniverseOrThrow(dependencies.repository, command.universeId);
   if (universe.revision !== command.expectedRevision) {
     return {
       ...hoopLegacyStaleOutcome(command.expectedRevision, universe.revision),
@@ -1213,25 +1211,17 @@ export async function advanceHoopLegacyOffseason(
     checkpoint: nextCheckpoint,
     edition,
   });
-  try {
-    const commitResult = await dependencies.repository.commitOffseason(commit);
-    return {
-      kind: commitResult.status,
-      receipt: commitResult.receipt,
-      ...(await reloadSnapshot(command.universeId, dependencies, command.expectedSeasonKey)),
-    };
-  } catch (error) {
-    return hoopLegacyStaleOutcomeForSaveError({
-      error,
-      expectedRevision: command.expectedRevision,
-      fallbackActualRevision: universe.revision,
-      loadLatestUniverse: () => dependencies.repository.open(command.universeId),
-      extraFields: (latest) => ({
-        expectedSeasonKey: command.expectedSeasonKey,
-        actualSeasonKey: latest?.seasonKey ?? universe.seasonKey,
-      }),
-    });
-  }
+  return hoopLegacyCommitAndReload({
+    commit: () => dependencies.repository.commitOffseason(commit),
+    reload: () => reloadSnapshot(command.universeId, dependencies, command.expectedSeasonKey),
+    expectedRevision: command.expectedRevision,
+    fallbackActualRevision: universe.revision,
+    loadLatestUniverse: () => dependencies.repository.open(command.universeId),
+    extraFields: (latest) => ({
+      expectedSeasonKey: command.expectedSeasonKey,
+      actualSeasonKey: latest?.seasonKey ?? universe.seasonKey,
+    }),
+  });
 }
 
 /** Reopens the active league and its completed-season editions. */

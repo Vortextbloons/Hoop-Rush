@@ -14,11 +14,10 @@ import {
   POSITIONS,
   havocInstanceIdSchema,
   havocInstanceSeed,
-  havocTeamInputSchema,
   seasonDigestHex,
 } from '@hoop-rush/data-contracts';
-import { capRushEffectiveProfileOf, capRushHavocSourceOf } from '../effective-profile.ts';
 import { capRushPayrollStatus } from '../salary.ts';
+import { capRushTeamInput } from '../team.ts';
 import { CapRushMultiplayerCompletionError } from './market.ts';
 
 export function capRushMultiplayerInstanceIdOf(
@@ -64,11 +63,8 @@ export function buildCapRushMultiplayerTeam(input: {
       `cap rush multiplayer: a seat needs five picks (got ${String(input.picks.length)})`,
     );
   }
-  const ordered = [...input.picks].sort(
-    (left, right) => POSITIONS.indexOf(left.slot) - POSITIONS.indexOf(right.slot),
-  );
   const receipts = receiptTargets(input.spin, input.additionalSpins);
-  const starters = ordered.map((pick) => {
+  const sourceOf = (pick: CapRushLockedPick): CapRushSourcePlayer => {
     const source = input.sources.get(pick.playerId);
     if (source === undefined) {
       throw new CapRushMultiplayerCompletionError(
@@ -76,67 +72,24 @@ export function buildCapRushMultiplayerTeam(input: {
         `cap rush multiplayer: no source for ${pick.playerId}`,
       );
     }
-    const receipt = receipts.get(pick.cardId);
-    const mutationPackage = receipt ? [receipt.entry, ...(receipt.additionalEntries ?? [])] : [];
-    return {
-      instanceId: capRushMultiplayerInstanceIdOf(
-        input.rootSeed,
-        input.seat,
-        'starter',
-        pick.pickOrdinal,
-      ),
-      kind: 'starter' as const,
-      slot: pick.slot,
-      ownerInstanceId: null,
-      mutationPackage,
-      source: capRushHavocSourceOf(source),
-      effective: capRushEffectiveProfileOf({
-        player: source,
-        slot: pick.slot,
-        payrollDollars: input.payrollDollars,
-        mutationPackage,
-      }),
-    };
-  });
-  const replacements = ordered.map((pick, ordinal) => {
-    const starter = starters[ordinal];
-    if (starter === undefined) {
-      throw new Error(`cap rush multiplayer: missing starter ${String(ordinal)}`);
-    }
-    const source = input.sources.get(pick.playerId);
-    if (source === undefined) {
-      throw new CapRushMultiplayerCompletionError(
-        input.seat,
-        `cap rush multiplayer: no source for ${pick.playerId}`,
-      );
-    }
-    return {
-      instanceId: capRushMultiplayerInstanceIdOf(
-        input.rootSeed,
-        input.seat,
-        'replacement',
-        pick.pickOrdinal,
-      ),
-      kind: 'replacement' as const,
-      slot: pick.slot,
-      ownerInstanceId: starter.instanceId,
-      mutationPackage: [],
-      source: capRushHavocSourceOf(source),
-      effective: capRushEffectiveProfileOf({
-        player: source,
-        slot: pick.slot,
-        payrollDollars: input.payrollDollars,
-        mutationPackage: [],
-      }),
-    };
-  });
-  return havocTeamInputSchema.parse({
-    side: 'human',
+    return source;
+  };
+  return capRushTeamInput({
+    picks: input.picks,
     teamId: input.teamId,
     displayName: input.displayName,
-    starters,
-    replacements,
-    clones: [],
+    payrollDollars: input.payrollDollars,
+    sourceOf,
+    mutationPackageOf: (pick) => {
+      const receipt = receipts.get(pick.cardId);
+      return receipt ? [receipt.entry, ...(receipt.additionalEntries ?? [])] : [];
+    },
+    starterInstanceIdOf: (pick) =>
+      capRushMultiplayerInstanceIdOf(input.rootSeed, input.seat, 'starter', pick.pickOrdinal),
+    replacementInstanceIdOf: (pick) =>
+      capRushMultiplayerInstanceIdOf(input.rootSeed, input.seat, 'replacement', pick.pickOrdinal),
+    missingStarterError: (ordinal) =>
+      new Error(`cap rush multiplayer: missing starter ${String(ordinal)}`),
   });
 }
 

@@ -13,6 +13,7 @@ import {
   summarizeWorkerEntries,
   type FixedFivePickRef,
 } from '@hoop-rush/engine';
+import { FixedFiveFlowBase } from './flow-base.ts';
 import { FixedFiveSimulationGate, type FixedFiveSimulationReason } from './simulation-gate.ts';
 import { refsForParticipant } from './pick-refs.ts';
 import type {
@@ -55,7 +56,10 @@ interface SimulationContext {
   p2Team: FixedFiveWorkerTeam;
 }
 
-export class FixedFiveCompetitionFlow {
+export class FixedFiveCompetitionFlow extends FixedFiveFlowBase<
+  Pick<FixedFiveRoomSessionDeps, 'roomId' | 'repository' | 'createRunner' | 'buildTeam' | 'now'>,
+  CompetitionHost
+> {
   private readonly simulationGate = new FixedFiveSimulationGate();
   private simulationReason: FixedFiveSimulationReason = 'initial';
   private simStarted = false;
@@ -73,43 +77,8 @@ export class FixedFiveCompetitionFlow {
   private runner: FixedFiveRunnerPort | null = null;
   private statsRunner: FixedFiveRunnerPort | null = null;
 
-  private readonly deps: Pick<
-    FixedFiveRoomSessionDeps,
-    'roomId' | 'repository' | 'createRunner' | 'buildTeam' | 'now'
-  >;
-  private readonly host: CompetitionHost;
-
-  constructor(
-    deps: Pick<
-      FixedFiveRoomSessionDeps,
-      'roomId' | 'repository' | 'createRunner' | 'buildTeam' | 'now'
-    >,
-    host: CompetitionHost,
-  ) {
-    this.deps = deps;
-    this.host = host;
-  }
-
-  private get roomId() {
-    return this.deps.roomId;
-  }
-  private get room() {
-    return this.host.context().room;
-  }
-  private get assets() {
-    return this.host.context().assets;
-  }
   private get replay() {
     return this.host.context().replay;
-  }
-  private get commands() {
-    return this.host.context().commands;
-  }
-  private get selfId() {
-    return this.host.context().selfId;
-  }
-  private get phase() {
-    return this.host.context().phase;
   }
 
   getSnapshot(): CompetitionSnapshot {

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
 
 export const postseasonPlayerStatsSchema = z.object({
   playerExternalId: z.string().min(1),
@@ -34,15 +35,12 @@ export const postseasonEvidenceSchema = z
   })
   .superRefine((evidence, context) => {
     if (evidence.status === 'unavailable' && evidence.players.length > 0)
-      context.addIssue({
-        code: 'custom',
-        message: 'Unavailable postseason evidence cannot contain player stats',
-      });
+      addIssue(context, 'Unavailable postseason evidence cannot contain player stats');
     if (
       new Set(evidence.players.map((player) => player.playerExternalId)).size !==
       evidence.players.length
     )
-      context.addIssue({ code: 'custom', message: 'Duplicate postseason player' });
+      addIssue(context, 'Duplicate postseason player');
   });
 
 export type PostseasonPlayerStats = z.infer<typeof postseasonPlayerStatsSchema>;
@@ -118,10 +116,7 @@ export const playoffAdjustmentSchema = z
       value.modelVersion === 'opponent-pace-v2' &&
       (value.shooting === undefined || value.shotVolume === undefined)
     )
-      context.addIssue({
-        code: 'custom',
-        message: 'Shooting model requires separate shooting and shot-volume evidence',
-      });
+      addIssue(context, 'Shooting model requires separate shooting and shot-volume evidence');
   });
 export type PlayoffAdjustment = z.infer<typeof playoffAdjustmentSchema>;
 export const playoffPerformanceSchema = z.object({

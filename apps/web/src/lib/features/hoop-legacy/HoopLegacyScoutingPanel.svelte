@@ -501,13 +501,6 @@
     background: color-mix(in srgb, var(--hl-navy) 35%, transparent);
   }
 
-  .hl-scout-range-label {
-    color: var(--hl-muted);
-    font-size: 0.62rem;
-    font-weight: 600;
-    line-height: 1.3;
-  }
-
   .hl-scout-range strong {
     color: var(--hl-gold);
     font-family: var(--font-display);

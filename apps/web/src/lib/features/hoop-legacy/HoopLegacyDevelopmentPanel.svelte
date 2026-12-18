@@ -1,7 +1,7 @@
 <script lang="ts">
   import { TrendingUp } from '@lucide/svelte';
-  import Badge from '#lib/components/ui/Badge.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
+  import HoopLegacyPanelHead from './HoopLegacyPanelHead.svelte';
   import type { HoopLegacyDevelopmentRecapView } from './hoop-legacy-view.js';
 
   let { recap }: { readonly recap: HoopLegacyDevelopmentRecapView } = $props();
@@ -13,13 +13,13 @@
   class="hl-development-recap"
   aria-label="Midseason training result"
 >
-  <div class="hl-panel-head">
-    <div>
-      <p class="hl-kicker">In-season training · result</p>
-      <h3>{recap.skillLabel} {recap.pointsLabel}</h3>
-    </div>
-    <Badge tone={recap.applied ? 'positive' : 'neutral'}>{recap.reasonLabel}</Badge>
-  </div>
+  <HoopLegacyPanelHead
+    kicker="In-season training · result"
+    title={`${recap.skillLabel} ${recap.pointsLabel}`}
+    titleVariant="sm800"
+    badgeTone={recap.applied ? 'positive' : 'neutral'}
+    badgeLabel={recap.reasonLabel}
+  />
 
   <div class="hl-development-score">
     <div class="hl-development-ovr">
@@ -46,33 +46,6 @@
     background:
       linear-gradient(140deg, color-mix(in srgb, var(--hl-gold) 8%, transparent), transparent 58%),
       var(--hl-panel);
-  }
-
-  .hl-kicker {
-    color: var(--hl-focus);
-    font-size: 0.6875rem;
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    line-height: 1.4;
-    text-transform: uppercase;
-  }
-
-  .hl-panel-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 0.5rem;
-  }
-
-  .hl-panel-head h3 {
-    margin: 0.2rem 0 0;
-    color: var(--hl-paper);
-    font-family: var(--font-display);
-    font-size: 1.35rem;
-    font-weight: 800;
-    line-height: 1;
-    text-transform: uppercase;
   }
 
   .hl-development-score {

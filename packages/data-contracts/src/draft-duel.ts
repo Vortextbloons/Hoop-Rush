@@ -14,6 +14,11 @@ import {
 import { positionNormalizationVersionSchema, positionUnionSchema } from './positions.ts';
 import { gameResultSchema } from './result.ts';
 import { playerVersionIdSchema } from './season-identity.ts';
+import {
+  durableRoomErrorCodeValues,
+  roomCommandReceiptShape,
+  tapeStatFieldValues,
+} from './schema-primitives.ts';
 import { simulationPlayerSchema, simulationTeamSchema } from './simulation.ts';
 import {
   DRAFT_DUEL_AUTOPICK_VERSION,
@@ -291,12 +296,7 @@ export const draftDuelCommandSchema = z.object({
 });
 export type DraftDuelCommand = z.infer<typeof draftDuelCommandSchema>;
 export const draftDuelCommandReceiptSchema = z.object({
-  roomId: idSchema,
-  commandId: commandIdSchema,
-  ordinal: z.number().int().nonnegative(),
-  accepted: z.boolean(),
-  rejectionCode: z.string().min(1).max(64).nullable(),
-  revision: z.number().int().nonnegative(),
+  ...roomCommandReceiptShape,
 });
 export type DraftDuelCommandReceipt = z.infer<typeof draftDuelCommandReceiptSchema>;
 export const draftDuelMemberSnapshotSchema = z.object({
@@ -393,23 +393,7 @@ export const draftDuelTapeStatLineSchema = z.tuple([
   tapeStatSchema,
 ]);
 export type DraftDuelTapeStatLine = z.infer<typeof draftDuelTapeStatLineSchema>;
-export const DRAFT_DUEL_TAPE_STAT_FIELDS = [
-  'points',
-  'fieldGoalMakes',
-  'fieldGoalAttempts',
-  'threeMakes',
-  'threeAttempts',
-  'freeThrowMakes',
-  'freeThrowAttempts',
-  'offensiveRebounds',
-  'defensiveRebounds',
-  'assists',
-  'steals',
-  'blocks',
-  'turnovers',
-  'fouls',
-  'teamRebounds',
-] as const;
+export const DRAFT_DUEL_TAPE_STAT_FIELDS = [...tapeStatFieldValues, 'teamRebounds'] as const;
 export const draftDuelTapeTripSchema = z.object({
   kind: z.literal('trip'),
   index: z.number().int().nonnegative(),
@@ -539,27 +523,7 @@ export const draftDuelCompletionRecapSchema = z.object({
   games: z.number().int().min(1).max(7),
 });
 export type DraftDuelCompletionRecap = z.infer<typeof draftDuelCompletionRecapSchema>;
-export const draftDuelMultiplayerErrorCodeSchema = z.enum([
-  'authorization',
-  'membership',
-  'phase',
-  'turn',
-  'stale-revision',
-  'expiry',
-  'rate-limit',
-  'duplicate-command',
-  'invalid-code',
-  'code-expired',
-  'room-full',
-  'outdated-room',
-  'payload-too-large',
-  'illegal-move',
-  'claim-taken',
-  'not-ready',
-  'already-locked',
-  'generation-failed',
-  'integrity-failed',
-]);
+export const draftDuelMultiplayerErrorCodeSchema = z.enum(durableRoomErrorCodeValues);
 
 const receiptHexSchema = z.string().regex(/^[0-9a-f]{64}$/);
 export const draftDuelReceiptGameSeedSchema = z.object({

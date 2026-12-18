@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
 import { hoopLegacyCareerRoleSchema } from './hoop-legacy-league.ts';
 import { playerIdSchema } from './ids.ts';
 
@@ -91,18 +92,10 @@ export const hoopLegacyRookieOutlookSchema = z
   .strict()
   .superRefine((outlook, context) => {
     if (outlook.projectedMinutesLow > outlook.projectedMinutesHigh) {
-      context.addIssue({
-        code: 'custom',
-        path: ['projectedMinutesLow'],
-        message: 'a projected minute range must not be inverted',
-      });
+      addIssue(context, ['projectedMinutesLow'], 'a projected minute range must not be inverted');
     }
     if (!outlook.playablePositionGroups.includes(outlook.positionGroup)) {
-      context.addIssue({
-        code: 'custom',
-        path: ['positionGroup'],
-        message: 'the evaluated group must be one the athlete can play',
-      });
+      addIssue(context, ['positionGroup'], 'the evaluated group must be one the athlete can play');
     }
   });
 export type HoopLegacyRookieOutlook = z.infer<typeof hoopLegacyRookieOutlookSchema>;
@@ -182,32 +175,20 @@ export const hoopLegacyRotationAuditionSchema = z
   .strict()
   .superRefine((audition, context) => {
     if (audition.extensionsUsed > audition.maxExtensions) {
-      context.addIssue({
-        code: 'custom',
-        path: ['extensionsUsed'],
-        message: 'an audition cannot use more extensions than it allows',
-      });
+      addIssue(
+        context,
+        ['extensionsUsed'],
+        'an audition cannot use more extensions than it allows',
+      );
     }
     if (audition.status === 'completed' && audition.outcome === null) {
-      context.addIssue({
-        code: 'custom',
-        path: ['outcome'],
-        message: 'a completed audition must record its review outcome',
-      });
+      addIssue(context, ['outcome'], 'a completed audition must record its review outcome');
     }
     if (audition.status === 'active' && audition.outcome !== null) {
-      context.addIssue({
-        code: 'custom',
-        path: ['outcome'],
-        message: 'an active audition cannot keep a completed outcome',
-      });
+      addIssue(context, ['outcome'], 'an active audition cannot keep a completed outcome');
     }
     if (new Set(audition.competitorPlayerIds).size !== audition.competitorPlayerIds.length) {
-      context.addIssue({
-        code: 'custom',
-        path: ['competitorPlayerIds'],
-        message: 'an audition cannot repeat a competitor',
-      });
+      addIssue(context, ['competitorPlayerIds'], 'an audition cannot repeat a competitor');
     }
   });
 export type HoopLegacyRotationAudition = z.infer<typeof hoopLegacyRotationAuditionSchema>;

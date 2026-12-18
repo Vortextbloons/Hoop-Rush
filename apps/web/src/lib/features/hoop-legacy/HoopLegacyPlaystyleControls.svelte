@@ -194,11 +194,6 @@
     background: color-mix(in srgb, var(--hl-blue) 25%, var(--hl-panel-raised));
   }
 
-  .hl-style-clear:focus-visible {
-    outline: 3px solid var(--hl-focus);
-    outline-offset: 2px;
-  }
-
   .hl-style-clear:disabled {
     cursor: not-allowed;
     opacity: 0.45;

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
 import { franchiseIdSchema, idSchema, playerIdSchema, seasonKeySchema } from './ids.ts';
 import { hoopLegacyCareerRoleSchema } from './hoop-legacy-league.ts';
 import { hoopLegacyDepthCompetitorSchema } from './hoop-legacy-opportunity.ts';
@@ -69,18 +70,14 @@ export const hoopLegacyPositionAssignmentOfferSchema = z
   .strict()
   .superRefine((offer, context) => {
     if (offer.preferredPosition === offer.assignedPosition) {
-      context.addIssue({
-        code: 'custom',
-        path: ['assignedPosition'],
-        message: 'a temporary position assignment must be off the preferred position',
-      });
+      addIssue(
+        context,
+        ['assignedPosition'],
+        'a temporary position assignment must be off the preferred position',
+      );
     }
     if (new Set(offer.options.map((option) => option.response)).size !== offer.options.length) {
-      context.addIssue({
-        code: 'custom',
-        path: ['options'],
-        message: 'position assignment options cannot repeat a response',
-      });
+      addIssue(context, ['options'], 'position assignment options cannot repeat a response');
     }
     if (
       !offer.options.some(
@@ -89,11 +86,7 @@ export const hoopLegacyPositionAssignmentOfferSchema = z
           option.assignedPosition === offer.assignedPosition,
       )
     ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['options'],
-        message: 'the accepted assignment must name the proposed position',
-      });
+      addIssue(context, ['options'], 'the accepted assignment must name the proposed position');
     }
   });
 export type HoopLegacyPositionAssignmentOffer = z.infer<
@@ -126,31 +119,27 @@ export const hoopLegacyPositionAssignmentSchema = z
   .strict()
   .superRefine((assignment, context) => {
     if (assignment.assignmentId !== assignment.offer.offerId) {
-      context.addIssue({
-        code: 'custom',
-        path: ['assignmentId'],
-        message: 'the assignment must keep its offer identity',
-      });
+      addIssue(context, ['assignmentId'], 'the assignment must keep its offer identity');
     }
     if (
       assignment.startedAtScheduleOrder !== assignment.offer.scheduleOrder ||
       assignment.throughScheduleOrder < assignment.startedAtScheduleOrder
     ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['throughScheduleOrder'],
-        message: 'the assignment window must start at its offer and move forward',
-      });
+      addIssue(
+        context,
+        ['throughScheduleOrder'],
+        'the assignment window must start at its offer and move forward',
+      );
     }
     if (
       assignment.assignedPosition !== null &&
       assignment.assignedPosition !== assignment.offer.assignedPosition
     ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['assignedPosition'],
-        message: 'an applied assignment must use the proposed position',
-      });
+      addIssue(
+        context,
+        ['assignedPosition'],
+        'an applied assignment must use the proposed position',
+      );
     }
   });
 export type HoopLegacyPositionAssignment = z.infer<typeof hoopLegacyPositionAssignmentSchema>;

@@ -81,6 +81,17 @@ export function rematchRequested(
   );
 }
 
+export type GameVerificationStatus = 'pending' | 'verified' | 'mismatch';
+
+/** Verification status for one game, pending until a client records a verdict. */
+export function gameVerificationOf(
+  entries: readonly { gameNumber: number; status: GameVerificationStatus }[],
+  gameNumber: number | null | undefined,
+): GameVerificationStatus {
+  if (gameNumber === null || gameNumber === undefined) return 'pending';
+  return entries.find((entry) => entry.gameNumber === gameNumber)?.status ?? 'pending';
+}
+
 interface TransientReaction<ParticipantId, ReactionKey> {
   participantId: ParticipantId;
   reaction: ReactionKey;

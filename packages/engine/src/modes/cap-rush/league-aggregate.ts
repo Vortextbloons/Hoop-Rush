@@ -2,19 +2,17 @@ import type {
   CapRushLeagueAggregate,
   CapRushLeagueGame,
   CapRushLeagueTeamAggregate,
-  CapRushTeamBox,
   LeaguePlayerTotals,
-  PlayerBoxScore,
 } from '@hoop-rush/data-contracts';
 import {
   CAP_RUSH_LEAGUE_AGGREGATE_VERSION,
   capRushLeagueAggregateSchema,
-  playerIdSchema,
 } from '@hoop-rush/data-contracts';
 import {
   accumulateLeagueAppearance,
   emptyLeaguePlayerTotals,
 } from '../../challenge/league-value.ts';
+import { capRushPlayerBoxScore } from './box-score.ts';
 
 /** League-value totals plus the display name the aggregate row carries. */
 interface PlayerAccumulator extends LeaguePlayerTotals {
@@ -36,29 +34,6 @@ export function capRushLeaguePlayerKey(teamId: string, playerId: string): string
   return `${teamId}:${playerId}`;
 }
 
-function boxOfPartner(box: CapRushTeamBox, participantIndex: number): PlayerBoxScore | null {
-  const line = box.participants[participantIndex];
-  if (line === undefined) return null;
-  return {
-    playerId: playerIdSchema.parse(line.playerId),
-    minutes: line.minutes,
-    points: line.points,
-    fieldGoals: { made: line.fieldGoalsMade, attempted: line.fieldGoalsAttempted },
-    threes: { made: line.threesMade, attempted: line.threesAttempted },
-    freeThrows: { made: line.freeThrowsMade, attempted: line.freeThrowsAttempted },
-    rebounds: {
-      total: line.rebounds,
-      offensive: line.offensiveRebounds,
-      defensive: line.defensiveRebounds,
-    },
-    assists: line.assists,
-    steals: line.steals,
-    blocks: line.blocks,
-    turnovers: line.turnovers,
-    fouls: line.fouls,
-  };
-}
-
 /**
  * Fold freshly committed league games into the running compact aggregate.
  *
@@ -75,28 +50,17 @@ export function capRushFoldLeagueAggregate(
   const teams = new Map<string, CapRushLeagueTeamAggregate>(
     aggregate.teams.map((team) => [team.teamId, { ...team }]),
   );
-  const players = new Map<string, PlayerAccumulator>(
-    aggregate.players.map((player) => [
-      capRushLeaguePlayerKey(player.teamId, player.playerId),
-      {
-        ...emptyLeaguePlayerTotals(player.teamId, player.playerId),
-        displayName: player.displayName,
-        games: player.games,
-        totalValueBase: player.totalValueBase,
-        totalValueBaseSquared: player.totalValueBaseSquared,
-        totalShots: player.totalShots,
-        totalShotsSquared: player.totalShotsSquared,
-        totalValueShots: player.totalValueShots,
-        totalPoints: player.totalPoints,
-        totalRebounds: player.totalRebounds,
-        totalAssists: player.totalAssists,
-        totalSteals: player.totalSteals,
-        totalBlocks: player.totalBlocks,
-        totalGameScore: player.totalGameScore,
-        totalTrueShooting: player.totalTrueShooting,
-      },
-    ]),
-  );
+  const players = new Map<string, PlayerAccumulator>();
+  for (const player of aggregate.players) {
+    const { displayName, ...rest } = player;
+    const base = emptyLeaguePlayerTotals(player.teamId, player.playerId);
+    players.set(capRushLeaguePlayerKey(player.teamId, player.playerId), {
+      ...rest,
+      playerId: base.playerId,
+      teamId: base.teamId,
+      displayName,
+    });
+  }
   const gameIds = [...aggregate.gameIds];
   const seen = new Set(gameIds);
   let added = 0;
@@ -132,17 +96,14 @@ export function capRushFoldLeagueAggregate(
       const box = game.box[side];
       const won =
         side === 'home' ? game.homePoints > game.awayPoints : game.awayPoints > game.homePoints;
-      for (let index = 0; index < box.participants.length; index += 1) {
-        const line = box.participants[index];
-        const partnerBox = boxOfPartner(box, index);
-        if (line === undefined || partnerBox === null) continue;
+      for (const line of box.participants) {
         const key = capRushLeaguePlayerKey(box.teamId, line.playerId);
         const totals = players.get(key) ?? {
           ...emptyLeaguePlayerTotals(box.teamId, line.playerId),
           displayName: line.displayName,
         };
         totals.displayName = line.displayName;
-        accumulateLeagueAppearance(totals, partnerBox, won);
+        accumulateLeagueAppearance(totals, capRushPlayerBoxScore(line), won);
         players.set(key, totals);
       }
     }

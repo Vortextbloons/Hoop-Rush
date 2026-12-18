@@ -436,7 +436,7 @@ export function buildHoopLegacyFixtureSimulationRequest(input: {
   };
 }
 
-function playerStatsOf(
+export function hoopLegacyPlayerStatsOf(
   players: HoopLegacyFixtureResult['result']['home']['players'],
 ): HoopLegacyGameFacts['playerStats']['home'] {
   return players.map((player) => ({
@@ -542,8 +542,8 @@ function playedGameFacts(
       },
     },
     playerStats: {
-      home: playerStatsOf(result.home.players),
-      away: playerStatsOf(result.away.players),
+      home: hoopLegacyPlayerStatsOf(result.home.players),
+      away: hoopLegacyPlayerStatsOf(result.away.players),
     },
   };
 }

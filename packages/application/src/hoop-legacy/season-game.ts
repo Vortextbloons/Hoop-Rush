@@ -16,7 +16,6 @@ import {
   type HoopLegacyAppliedApproach,
   type HoopLegacyCareer,
   type HoopLegacyCareerRole,
-  type HoopLegacyGameFacts,
   type HoopLegacyPlayoffGameFacts,
   type HoopLegacyPregameDecision,
   type HoopLegacyScheduledFixture,
@@ -47,6 +46,7 @@ import {
   HOOP_LEGACY_FORFEIT_POINTS,
   buildHoopLegacyFixtureSimulationRequest,
   hoopLegacyInjuryFacts,
+  hoopLegacyPlayerStatsOf,
 } from './game.ts';
 import type {
   HoopLegacyFixtureSimulationRequest,
@@ -514,31 +514,6 @@ export function buildHoopLegacyPlayoffFixtureRequest(input: {
   };
 }
 
-function playerStatsOf(
-  players: HoopLegacyFixtureResult['result']['home']['players'],
-): HoopLegacyGameFacts['playerStats']['home'] {
-  return players.map((player) => ({
-    playerId: player.playerId,
-    started: player.startedGame,
-    seconds: player.seconds,
-    points: player.points,
-    rebounds: player.rebounds.total,
-    offRebounds: player.rebounds.offensive,
-    defRebounds: player.rebounds.defensive,
-    assists: player.assists,
-    steals: player.steals,
-    blocks: player.blocks,
-    turnovers: player.turnovers,
-    fouls: player.fouls,
-    fgm: player.fieldGoals.made,
-    fga: player.fieldGoals.attempted,
-    tpm: player.threes.made,
-    tpa: player.threes.attempted,
-    ftm: player.freeThrows.made,
-    fta: player.freeThrows.attempted,
-  }));
-}
-
 /** The honest plan for a game that was forfeited before any approach applied. */
 export function hoopLegacyForfeitApproach(
   decision: HoopLegacyPregameDecision,
@@ -624,8 +599,8 @@ function playedPlayoffFacts(
       },
     },
     playerStats: {
-      home: playerStatsOf(result.home.players),
-      away: playerStatsOf(result.away.players),
+      home: hoopLegacyPlayerStatsOf(result.home.players),
+      away: hoopLegacyPlayerStatsOf(result.away.players),
     },
     approach: hoopLegacyAppliedApproachOf(simulation),
   });

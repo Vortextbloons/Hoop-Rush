@@ -2,7 +2,6 @@ import {
   HOOP_LEGACY_SEASON_FIXTURE_COUNT,
   type HoopLegacyAppliedApproach,
   type HoopLegacyApproachChoice,
-  type HoopLegacyCareerRole,
   type HoopLegacyDevelopmentOffer,
   type HoopLegacyDevelopmentRecap,
   type HoopLegacyPlayerSeasonSummary,
@@ -61,6 +60,7 @@ import type {
   HoopLegacyStandingsView,
   HoopLegacyTeamRecordView,
 } from './hoop-legacy-view.js';
+import { RATING_LABELS, ROLE_LABELS } from './hoop-legacy-view.js';
 
 const APPROACH_LABELS: Readonly<Record<HoopLegacyApproachChoice, string>> = {
   'scoring-load': 'Take the scoring load',
@@ -81,13 +81,6 @@ const APPROACH_DESCRIPTIONS: Readonly<Record<HoopLegacyApproachChoice, string>> 
     'Handle more creation duty. You set up teammates and pressure the defense as a passer.',
   'defensive-assignment':
     "Guard the opponent's top perimeter threat and set the defensive tone for the group.",
-};
-
-const ROLE_LABELS: Readonly<Record<HoopLegacyCareerRole['assignment'], string>> = {
-  starter: 'Starter',
-  rotation: 'Rotation',
-  bench: 'Bench',
-  reserve: 'Reserve',
 };
 
 const POSITION_NEED_LABELS: Readonly<Record<HoopLegacyPositionNeed, string>> = {
@@ -111,27 +104,6 @@ function positionCompetitorViewOf(entry: {
     available: entry.available,
   };
 }
-
-const DEVELOPMENT_RATING_LABELS: Readonly<Record<HoopLegacyRiseRatingKeyFacts, string>> = {
-  insideScoring: 'Inside scoring',
-  closeShot: 'Close shot',
-  midrange: 'Midrange',
-  threePoint: 'Three-point',
-  freeThrow: 'Free throw',
-  ballHandling: 'Ball handling',
-  passing: 'Passing',
-  offensiveIq: 'Offensive IQ',
-  offensiveRebound: 'Offensive rebound',
-  defensiveRebound: 'Defensive rebound',
-  perimeterDefense: 'Perimeter defense',
-  interiorDefense: 'Interior defense',
-  steal: 'Steal',
-  block: 'Block',
-  defensiveIq: 'Defensive IQ',
-  speed: 'Speed',
-  strength: 'Strength',
-  vertical: 'Vertical',
-};
 
 const AWARD_LABELS: Readonly<Record<string, string>> = {
   mvp: 'League MVP',
@@ -453,7 +425,7 @@ function developmentViewOf(input: HoopLegacySeasonViewInput): HoopLegacyDevelopm
     : null;
   const options: HoopLegacyDevelopmentOptionView[] = offer.options.map((option) => ({
     rating: option.rating,
-    label: DEVELOPMENT_RATING_LABELS[option.rating],
+    label: RATING_LABELS[option.rating],
     current: option.current,
     cap: option.cap,
     headroom: option.headroom,
@@ -551,7 +523,7 @@ export function positionAssignmentViewOf(
 export function hoopLegacyDevelopmentRecapViewOf(
   recap: HoopLegacyDevelopmentRecap,
 ): HoopLegacyDevelopmentRecapView {
-  const skillLabel = DEVELOPMENT_RATING_LABELS[recap.rating];
+  const skillLabel = RATING_LABELS[recap.rating];
   const unchangedOverall = recap.overallBefore === recap.overallAfter;
   return {
     skillLabel,
@@ -1100,4 +1072,4 @@ export function hoopLegacySeasonViewOf(input: HoopLegacySeasonViewInput): HoopLe
   };
 }
 
-export { APPROACH_DESCRIPTIONS, APPROACH_LABELS, ROLE_LABELS };
+export { APPROACH_DESCRIPTIONS, APPROACH_LABELS };

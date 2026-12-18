@@ -4,7 +4,12 @@ import type {
   CapRushLockedInputs,
   CapRushStoredGame,
 } from '@hoop-rush/data-contracts';
-import { CAP_RUSH_GAME_COUNT, POSITIONS, capRushCardSchema } from '@hoop-rush/data-contracts';
+import {
+  CAP_RUSH_CONFERENCE_AI_GAMES,
+  CAP_RUSH_GAME_COUNT,
+  POSITIONS,
+  capRushCardSchema,
+} from '@hoop-rush/data-contracts';
 import { createEngineContext } from '../../sim/kernel.ts';
 import { capRushTestSetup } from './cap-rush-test-support.ts';
 import {
@@ -14,8 +19,8 @@ import {
 } from './league-schedule.ts';
 import { buildCapRushLockedInputs } from './lock.ts';
 import { capRushEmptyLeagueAggregate, capRushFoldLeagueAggregate } from './league-aggregate.ts';
-import { simulateCapRushLeagueSlot } from './league-simulation.ts';
-import { capRushReport } from './report.ts';
+import { simulateCapRushLeagueGame, simulateCapRushLeagueSlot } from './league-simulation.ts';
+import { capRushLeagueMvp, capRushReport } from './report.ts';
 import {
   capRushEmptyAggregate,
   capRushFoldAggregate,
@@ -121,4 +126,59 @@ describe('cap rush league aggregate', () => {
     expect(fromAggregate.leagueBaselineTs).toBe(fromBoxes.leagueBaselineTs);
     expect(fromAggregate.leagueGamesAccepted).toBe(committed.length);
   }, 180_000);
+
+  it('counts repeated raw league games while saved aggregates stay deduplicated', () => {
+    const locked = lockedWithLeague();
+    const entry = locked.leagueSchedule?.find(
+      (candidate) =>
+        candidate.homeTeamId !== locked.human.teamId &&
+        candidate.awayTeamId !== locked.human.teamId,
+    );
+    if (entry === undefined) throw new Error('missing AI league game');
+    const game = simulateCapRushLeagueGame({
+      locked,
+      entry,
+      context: createEngineContext(),
+    });
+
+    const single = capRushLeagueMvp({ locked, games: [], leagueGames: [game] });
+    const rawRepeated = capRushLeagueMvp({ locked, games: [], leagueGames: [game, game] });
+    const aggregate = capRushFoldLeagueAggregate(capRushEmptyLeagueAggregate(), [game, game]);
+    const saved = capRushLeagueMvp({ locked, games: [], leagueAggregate: aggregate });
+
+    expect(aggregate).toEqual(capRushFoldLeagueAggregate(capRushEmptyLeagueAggregate(), [game]));
+    expect(aggregate.games).toBe(1);
+    expect(rawRepeated.mvp).not.toBeNull();
+    expect(rawRepeated.mvp?.playerId).toBe(single.mvp?.playerId);
+    expect(rawRepeated.mvp?.appearances).toBe((single.mvp?.appearances ?? 0) * 2);
+    expect(rawRepeated.leagueBaselineTs).toBe(single.leagueBaselineTs);
+    expect(saved.mvp).toEqual(single.mvp);
+    expect(saved.leagueBaselineTs).toBe(single.leagueBaselineTs);
+  });
+
+  it('accepts raw league games beyond the aggregate schema cap', () => {
+    const locked = lockedWithLeague();
+    const entry = locked.leagueSchedule?.find(
+      (candidate) =>
+        candidate.homeTeamId !== locked.human.teamId &&
+        candidate.awayTeamId !== locked.human.teamId,
+    );
+    if (entry === undefined) throw new Error('missing AI league game');
+    const game = simulateCapRushLeagueGame({
+      locked,
+      entry,
+      context: createEngineContext(),
+    });
+    const count = CAP_RUSH_CONFERENCE_AI_GAMES + 1;
+    const oversized: CapRushLeagueGame[] = Array.from({ length: count }, (_, index) => ({
+      ...game,
+      gameId: `${game.gameId}x${String(index)}`,
+    }));
+
+    const baseline = capRushLeagueMvp({ locked, games: [], leagueGames: [game] });
+    const raw = capRushLeagueMvp({ locked, games: [], leagueGames: oversized });
+    expect(raw.mvp?.playerId).toBe(baseline.mvp?.playerId);
+    expect(raw.mvp?.appearances).toBe((baseline.mvp?.appearances ?? 0) * count);
+    expect(() => capRushFoldLeagueAggregate(capRushEmptyLeagueAggregate(), oversized)).toThrow();
+  });
 });

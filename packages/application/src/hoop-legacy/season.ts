@@ -36,6 +36,8 @@ import {
 } from '@hoop-rush/engine';
 import { z } from 'zod';
 import {
+  hoopLegacyCommitAndReload,
+  hoopLegacyOpenUniverseOrThrow,
   hoopLegacySaveConflict as seasonConflict,
   hoopLegacyStaleOutcome,
   hoopLegacyStaleOutcomeForSaveError,
@@ -481,10 +483,7 @@ export async function advanceHoopLegacySeason(
       ...(await snapshotAfter(command.universeId, dependencies)),
     };
   }
-  const universe = await dependencies.repository.open(command.universeId);
-  if (universe === null) {
-    throw new Error(`hoop legacy: universe ${command.universeId} was not found`);
-  }
+  const universe = await hoopLegacyOpenUniverseOrThrow(dependencies.repository, command.universeId);
   if (
     universe.revision !== command.expectedRevision ||
     universe.nextFixtureIndex !== command.expectedFixtureIndex
@@ -585,25 +584,17 @@ export async function advanceHoopLegacySeason(
     checkpoint: nextCheckpoint,
     facts: results.map((result) => result.facts),
   });
-  try {
-    const result = await dependencies.repository.commitSeasonBatch(commit);
-    return {
-      kind: result.status,
-      receipt: result.receipt,
-      ...(await snapshotAfter(command.universeId, dependencies)),
-    };
-  } catch (error) {
-    return hoopLegacyStaleOutcomeForSaveError({
-      error,
-      expectedRevision: command.expectedRevision,
-      fallbackActualRevision: universe.revision,
-      loadLatestUniverse: () => dependencies.repository.open(command.universeId),
-      extraFields: (latest) => ({
-        expectedFixtureIndex: command.expectedFixtureIndex,
-        actualFixtureIndex: latest?.nextFixtureIndex ?? universe.nextFixtureIndex,
-      }),
-    });
-  }
+  return hoopLegacyCommitAndReload({
+    commit: () => dependencies.repository.commitSeasonBatch(commit),
+    reload: () => snapshotAfter(command.universeId, dependencies),
+    expectedRevision: command.expectedRevision,
+    fallbackActualRevision: universe.revision,
+    loadLatestUniverse: () => dependencies.repository.open(command.universeId),
+    extraFields: (latest) => ({
+      expectedFixtureIndex: command.expectedFixtureIndex,
+      actualFixtureIndex: latest?.nextFixtureIndex ?? universe.nextFixtureIndex,
+    }),
+  });
 }
 
 function requirePendingDecision(checkpoint: HoopLegacySeasonCheckpoint): HoopLegacyPregameDecision {
@@ -682,10 +673,7 @@ export async function submitHoopLegacyPregameChoice(
       ...(await snapshotAfter(command.universeId, dependencies)),
     };
   }
-  const universe = await dependencies.repository.open(command.universeId);
-  if (universe === null) {
-    throw new Error(`hoop legacy: universe ${command.universeId} was not found`);
-  }
+  const universe = await hoopLegacyOpenUniverseOrThrow(dependencies.repository, command.universeId);
   if (universe.revision !== command.expectedRevision) {
     return hoopLegacyStaleOutcome(command.expectedRevision, universe.revision);
   }
@@ -942,10 +930,7 @@ export async function advanceHoopLegacyPlayoffs(
       ...(await snapshotAfter(command.universeId, dependencies)),
     };
   }
-  const universe = await dependencies.repository.open(command.universeId);
-  if (universe === null) {
-    throw new Error(`hoop legacy: universe ${command.universeId} was not found`);
-  }
+  const universe = await hoopLegacyOpenUniverseOrThrow(dependencies.repository, command.universeId);
   if (universe.revision !== command.expectedRevision) {
     return {
       ...hoopLegacyStaleOutcome(command.expectedRevision, universe.revision),
@@ -1069,28 +1054,20 @@ export async function advanceHoopLegacyPlayoffs(
     facts: collected,
     summary,
   });
-  try {
-    const result = await dependencies.repository.commitPlayoffBatch(commit);
-    return {
-      kind: result.status,
-      receipt: result.receipt,
-      ...(await snapshotAfter(command.universeId, dependencies)),
-    };
-  } catch (error) {
-    return hoopLegacyStaleOutcomeForSaveError({
-      error,
-      expectedRevision: command.expectedRevision,
-      fallbackActualRevision: universe.revision,
-      loadLatestUniverse: () => dependencies.repository.open(command.universeId),
-      extraFields: async () => {
-        const latestSeason = await dependencies.repository.openSeason(command.universeId);
-        return {
-          expectedPlayoffGames: command.expectedPlayoffGames,
-          actualPlayoffGames: latestSeason?.playoffGamesPlayed ?? checkpoint.playoffGamesPlayed,
-        };
-      },
-    });
-  }
+  return hoopLegacyCommitAndReload({
+    commit: () => dependencies.repository.commitPlayoffBatch(commit),
+    reload: () => snapshotAfter(command.universeId, dependencies),
+    expectedRevision: command.expectedRevision,
+    fallbackActualRevision: universe.revision,
+    loadLatestUniverse: () => dependencies.repository.open(command.universeId),
+    extraFields: async () => {
+      const latestSeason = await dependencies.repository.openSeason(command.universeId);
+      return {
+        expectedPlayoffGames: command.expectedPlayoffGames,
+        actualPlayoffGames: latestSeason?.playoffGamesPlayed ?? checkpoint.playoffGamesPlayed,
+      };
+    },
+  });
 }
 
 function hoopLegacyFieldOf(universe: HoopLegacyUniverse) {

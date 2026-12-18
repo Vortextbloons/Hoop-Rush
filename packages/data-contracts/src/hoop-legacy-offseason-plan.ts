@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
 import { hoopLegacyRiseRatingKeySchema } from './hoop-legacy-career-entry.ts';
 
 /**
@@ -31,25 +32,13 @@ export const hoopLegacyOffseasonPlanSelectionSchema = z
   .superRefine((selection, context) => {
     if (selection.planId === 'custom') {
       if (selection.focus === undefined) {
-        context.addIssue({
-          code: 'custom',
-          path: ['focus'],
-          message: 'a custom plan must name its individual skills',
-        });
+        addIssue(context, ['focus'], 'a custom plan must name its individual skills');
       }
     } else if (selection.focus !== undefined) {
-      context.addIssue({
-        code: 'custom',
-        path: ['focus'],
-        message: 'only a custom plan chooses individual skills',
-      });
+      addIssue(context, ['focus'], 'only a custom plan chooses individual skills');
     }
     if (selection.focus !== undefined && new Set(selection.focus).size !== selection.focus.length) {
-      context.addIssue({
-        code: 'custom',
-        path: ['focus'],
-        message: 'a plan cannot target the same skill twice',
-      });
+      addIssue(context, ['focus'], 'a plan cannot target the same skill twice');
     }
   });
 export type HoopLegacyOffseasonPlanSelection = z.infer<

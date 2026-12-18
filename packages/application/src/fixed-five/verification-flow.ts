@@ -6,6 +6,7 @@ import {
 } from '@hoop-rush/data-contracts';
 import { buildFixedFiveVerificationInput, type RoomLogFacts } from '@hoop-rush/engine';
 import { z } from 'zod';
+import { FixedFiveFlowBase } from './flow-base.ts';
 import type {
   FixedFiveFlowContext,
   FixedFiveLocalResult,
@@ -57,7 +58,13 @@ export function isMissingFunctionError(e: unknown): boolean {
   return code === 'PGRST202';
 }
 
-export class FixedFiveVerificationFlow {
+export class FixedFiveVerificationFlow extends FixedFiveFlowBase<
+  Pick<
+    FixedFiveRoomSessionDeps,
+    'roomId' | 'transport' | 'createRunner' | 'guardStorage' | 'friendlyError'
+  >,
+  VerificationHost
+> {
   private verificationRunner: FixedFiveRunnerPort | null = null;
   private submittedPropose: ContentHash | null = null;
   private confirmedFor: ContentHash | null = null;
@@ -74,41 +81,6 @@ export class FixedFiveVerificationFlow {
   private receiptRebuilds = 0;
   private receiptsUnsupported = false;
 
-  private readonly deps: Pick<
-    FixedFiveRoomSessionDeps,
-    'roomId' | 'transport' | 'createRunner' | 'guardStorage' | 'friendlyError'
-  >;
-  private readonly host: VerificationHost;
-
-  constructor(
-    deps: Pick<
-      FixedFiveRoomSessionDeps,
-      'roomId' | 'transport' | 'createRunner' | 'guardStorage' | 'friendlyError'
-    >,
-    host: VerificationHost,
-  ) {
-    this.deps = deps;
-    this.host = host;
-  }
-
-  private get roomId() {
-    return this.deps.roomId;
-  }
-  private get room() {
-    return this.host.context().room;
-  }
-  private get assets() {
-    return this.host.context().assets;
-  }
-  private get commands() {
-    return this.host.context().commands;
-  }
-  private get selfId() {
-    return this.host.context().selfId;
-  }
-  private get phase() {
-    return this.host.context().phase;
-  }
   private get facts() {
     return this.host.context().facts;
   }

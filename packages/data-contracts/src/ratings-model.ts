@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
 import { overallScaleSchema } from './overall-scale.ts';
 import { individualHonorSchema, recognitionPriorsSchema } from './overall-evidence.ts';
 export const ratingArchetypeSchema = z.enum([
@@ -140,19 +141,11 @@ export const ratingProfileSchema = z
   })
   .superRefine((profile, context) => {
     if (profile.schemaVersion >= 3 && profile.overallDiagnostics === undefined) {
-      context.addIssue({
-        code: 'custom',
-        path: ['overallDiagnostics'],
-        message: 'v3 profiles require overall diagnostics',
-      });
+      addIssue(context, ['overallDiagnostics'], 'v3 profiles require overall diagnostics');
     }
     const diagnostics = profile.overallDiagnostics;
     if (profile.schemaVersion === 4 && diagnostics?.schemaVersion !== 2) {
-      context.addIssue({
-        code: 'custom',
-        path: ['overallDiagnostics'],
-        message: 'v4 requires component diagnostics',
-      });
+      addIssue(context, ['overallDiagnostics'], 'v4 requires component diagnostics');
     }
     if (
       diagnostics &&
@@ -175,11 +168,7 @@ export const ratingProfileSchema = z
         ) > 0.021 ||
         Math.abs(diagnostics.confidenceWeight - profile.production.weight) > 0.00001)
     ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['overallDiagnostics'],
-        message: 'overall contributions must reconcile',
-      });
+      addIssue(context, ['overallDiagnostics'], 'overall contributions must reconcile');
     }
   });
 export type RatingProfile = z.infer<typeof ratingProfileSchema>;
@@ -264,18 +253,14 @@ export const ratingsModelArtifactSchema = z
       artifact.schemaVersion >= 3 &&
       (!artifact.overallScale || artifact.overallScale.modelVersion !== artifact.modelVersion)
     ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['overallScale'],
-        message: 'v3 artifacts require a matching frozen scale',
-      });
+      addIssue(context, ['overallScale'], 'v3 artifacts require a matching frozen scale');
     }
     if (artifact.schemaVersion === 4 && !artifact.recognitionPriors?.population) {
-      context.addIssue({
-        code: 'custom',
-        path: ['recognitionPriors'],
-        message: 'v4 artifacts require frozen population and recognition priors',
-      });
+      addIssue(
+        context,
+        ['recognitionPriors'],
+        'v4 artifacts require frozen population and recognition priors',
+      );
     }
   });
 export type RatingsModelArtifact = z.infer<typeof ratingsModelArtifactSchema>;

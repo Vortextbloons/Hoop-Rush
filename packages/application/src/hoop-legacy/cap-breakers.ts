@@ -23,11 +23,11 @@ import {
 } from '@hoop-rush/engine';
 import { z } from 'zod';
 import {
+  hoopLegacyCareerCommitStep,
+  hoopLegacyCareerReceiptBase,
   hoopLegacyReloadUniverseOrThrow,
+  hoopLegacyRunCareerCommand,
   hoopLegacySaveConflict as careerConflict,
-  hoopLegacyStaleOutcome,
-  hoopLegacyStaleOutcomeForSaveError,
-  hoopLegacyStoredCareerCommandReceipt,
 } from './command-execution.ts';
 import type { HoopLegacySeasonRepositoryPort } from './ports.ts';
 
@@ -241,131 +241,107 @@ export async function claimHoopLegacyEarnedCapBreaker(
   dependencies: { readonly repository: HoopLegacySeasonRepositoryPort },
 ): Promise<HoopLegacyEarnedCapBreakerOutcome> {
   const command = hoopLegacyEarnedCapBreakerCommandSchema.parse(input);
-  const replayedReceipt =
-    await hoopLegacyStoredCareerCommandReceipt<HoopLegacyEarnedCapBreakerReceipt>({
-      repository: dependencies.repository,
-      command,
-      expectedKind: 'earned-cap-breaker',
-      conflictMessage: `hoop legacy: command ${command.commandId} was reused with a different earned cap-breaker request`,
-    });
-  if (replayedReceipt !== null) {
-    return {
-      kind: 'replayed',
-      receipt: replayedReceipt,
-      ...(await reloadSnapshot(command.universeId, dependencies)),
-    };
-  }
-
-  const universe = await dependencies.repository.open(command.universeId);
-  if (universe === null) {
-    throw new Error(`hoop legacy: universe ${command.universeId} was not found`);
-  }
-  if (universe.revision !== command.expectedRevision) {
-    return hoopLegacyStaleOutcome(command.expectedRevision, universe.revision);
-  }
-  const { checkpointStage, summary } = await summaryForCurrentSeason(universe, dependencies);
-  const current = snapshotOf({ universe, summary });
-  const career = current.career;
-  if (career === null || career.status === 'retired') {
-    return { kind: 'ineligible', reason: 'This career cannot earn a breaker.', ...current };
-  }
-  if (universe.universeKind !== 'standard') {
-    return {
-      kind: 'ineligible',
-      reason: 'Only standard capped careers can earn a breaker.',
-      ...current,
-    };
-  }
-  if (universe.seasonKey !== command.seasonKey) {
-    return {
-      kind: 'ineligible',
-      reason: 'A breaker can only be earned from the current completed season.',
-      ...current,
-    };
-  }
-  if (earnedGrantOf(career) !== null) {
-    return {
-      kind: 'already-granted',
-      reason: 'This career has already earned its cap breaker.',
-      ...current,
-    };
-  }
-  const player = controlledPlayerOf(universe, career.controlledPlayerId);
-  if (player === null || player.developmentCaps === undefined) {
-    return {
-      kind: 'ineligible',
-      reason: 'Only standard capped careers can earn a breaker.',
-      ...current,
-    };
-  }
-  if (
-    checkpointStage !== 'complete' ||
-    summary === null ||
-    summary.playerId !== career.controlledPlayerId
-  ) {
-    return {
-      kind: 'ineligible',
-      reason: 'The season must be complete before it can earn a breaker.',
-      ...current,
-    };
-  }
-  const qualification = hoopLegacyEarnedCapBreakerQualification({
-    summary,
-    positions: player.player.positions,
-    role: career.role,
-  });
-  if (qualification.activity === null || qualification.label === null) {
-    return { kind: 'ineligible', reason: qualification.reason, ...current };
-  }
-  const grant = createHoopLegacyEarnedCapBreakerGrant({
-    universeId: universe.universeId,
-    careerId: career.careerId,
-    seasonKey: command.seasonKey,
-    activity: qualification.activity,
-    label: qualification.label,
-    grantedAtIso: command.committedAtIso,
-  });
-  const receipt = hoopLegacyEarnedCapBreakerReceiptSchema.parse({
-    commandId: command.commandId,
-    universeId: command.universeId,
-    revisionBefore: universe.revision,
-    revisionAfter: universe.revision + 1,
-    draftId: career.draftId,
-    careerId: career.careerId,
-    controlledPlayerId: career.controlledPlayerId,
-    seasonKey: command.seasonKey,
-    grantId: grant.grantId,
-    activity: qualification.activity,
-    label: qualification.label,
-  });
-  const nextUniverse: HoopLegacyUniverse = {
-    ...universe,
-    revision: universe.revision + 1,
-    career: {
-      ...career,
-      capBreakerGrants: [...(career.capBreakerGrants ?? []), grant],
+  return hoopLegacyRunCareerCommand<
+    'earned-cap-breaker',
+    typeof command,
+    HoopLegacyCapBreakerSnapshot,
+    {
+      readonly kind: 'already-granted' | 'ineligible';
+      readonly reason: string;
+    } & HoopLegacyCapBreakerSnapshot
+  >(dependencies.repository, {
+    expectedKind: 'earned-cap-breaker',
+    conflictMessage: `hoop legacy: command ${command.commandId} was reused with a different earned cap-breaker request`,
+    reload: () => reloadSnapshot(command.universeId, dependencies),
+    source: { phase: 'ready', command },
+    execute: async ({ command, universe }) => {
+      const { checkpointStage, summary } = await summaryForCurrentSeason(universe, dependencies);
+      const current = snapshotOf({ universe, summary });
+      const career = current.career;
+      if (career === null || career.status === 'retired') {
+        return { kind: 'ineligible', reason: 'This career cannot earn a breaker.', ...current };
+      }
+      if (universe.universeKind !== 'standard') {
+        return {
+          kind: 'ineligible',
+          reason: 'Only standard capped careers can earn a breaker.',
+          ...current,
+        };
+      }
+      if (universe.seasonKey !== command.seasonKey) {
+        return {
+          kind: 'ineligible',
+          reason: 'A breaker can only be earned from the current completed season.',
+          ...current,
+        };
+      }
+      if (earnedGrantOf(career) !== null) {
+        return {
+          kind: 'already-granted',
+          reason: 'This career has already earned its cap breaker.',
+          ...current,
+        };
+      }
+      const player = controlledPlayerOf(universe, career.controlledPlayerId);
+      if (player === null || player.developmentCaps === undefined) {
+        return {
+          kind: 'ineligible',
+          reason: 'Only standard capped careers can earn a breaker.',
+          ...current,
+        };
+      }
+      if (
+        checkpointStage !== 'complete' ||
+        summary === null ||
+        summary.playerId !== career.controlledPlayerId
+      ) {
+        return {
+          kind: 'ineligible',
+          reason: 'The season must be complete before it can earn a breaker.',
+          ...current,
+        };
+      }
+      const qualification = hoopLegacyEarnedCapBreakerQualification({
+        summary,
+        positions: player.player.positions,
+        role: career.role,
+      });
+      if (qualification.activity === null || qualification.label === null) {
+        return { kind: 'ineligible', reason: qualification.reason, ...current };
+      }
+      const grant = createHoopLegacyEarnedCapBreakerGrant({
+        universeId: universe.universeId,
+        careerId: career.careerId,
+        seasonKey: command.seasonKey,
+        activity: qualification.activity,
+        label: qualification.label,
+        grantedAtIso: command.committedAtIso,
+      });
+      const receipt = hoopLegacyEarnedCapBreakerReceiptSchema.parse({
+        ...hoopLegacyCareerReceiptBase(command, universe, career),
+        seasonKey: command.seasonKey,
+        grantId: grant.grantId,
+        activity: qualification.activity,
+        label: qualification.label,
+      });
+      const nextUniverse: HoopLegacyUniverse = {
+        ...universe,
+        revision: universe.revision + 1,
+        career: {
+          ...career,
+          capBreakerGrants: [...(career.capBreakerGrants ?? []), grant],
+        },
+      };
+      const commit = hoopLegacyEarnedCapBreakerCommitInputSchema.parse({
+        command,
+        universe: nextUniverse,
+        receipt,
+      });
+      return hoopLegacyCareerCommitStep(() =>
+        dependencies.repository.commitEarnedCapBreaker(commit),
+      );
     },
-  };
-  const commit = hoopLegacyEarnedCapBreakerCommitInputSchema.parse({
-    command,
-    universe: nextUniverse,
-    receipt,
   });
-  try {
-    const result = await dependencies.repository.commitEarnedCapBreaker(commit);
-    return {
-      kind: result.status,
-      receipt: result.receipt,
-      ...(await reloadSnapshot(command.universeId, dependencies)),
-    };
-  } catch (error) {
-    return hoopLegacyStaleOutcomeForSaveError({
-      error,
-      expectedRevision: command.expectedRevision,
-      fallbackActualRevision: universe.revision,
-      loadLatestUniverse: () => dependencies.repository.open(command.universeId),
-    });
-  }
 }
 
 /**
@@ -378,131 +354,111 @@ export async function spendHoopLegacyCapBreaker(
   dependencies: { readonly repository: HoopLegacySeasonRepositoryPort },
 ): Promise<HoopLegacyCapBreakerSpendOutcome> {
   const command = hoopLegacyCapBreakerSpendCommandSchema.parse(input);
-  const replayedReceipt =
-    await hoopLegacyStoredCareerCommandReceipt<HoopLegacyCapBreakerSpendReceipt>({
-      repository: dependencies.repository,
-      command,
-      expectedKind: 'cap-breaker-spend',
-      conflictMessage: `hoop legacy: command ${command.commandId} was reused with a different cap-breaker spend request`,
-    });
-  if (replayedReceipt !== null) {
-    return {
-      kind: 'replayed',
-      receipt: replayedReceipt,
-      ...(await reloadSnapshot(command.universeId, dependencies)),
-    };
-  }
-
-  const universe = await dependencies.repository.open(command.universeId);
-  if (universe === null) {
-    throw new Error(`hoop legacy: universe ${command.universeId} was not found`);
-  }
-  if (universe.revision !== command.expectedRevision) {
-    return hoopLegacyStaleOutcome(command.expectedRevision, universe.revision);
-  }
-  const { summary } = await summaryForCurrentSeason(universe, dependencies);
-  const current = snapshotOf({ universe, summary });
-  const career = current.career;
-  if (career === null || career.status === 'retired' || career.status === 'awaiting-signing') {
-    return { kind: 'ineligible', reason: 'This career cannot spend a breaker.', ...current };
-  }
-  if (universe.universeKind !== 'standard') {
-    return {
-      kind: 'ineligible',
-      reason: 'Only standard capped careers can spend a breaker.',
-      ...current,
-    };
-  }
-  const player = controlledPlayerOf(universe, career.controlledPlayerId);
-  if (player === null || player.developmentCaps === undefined) {
-    return {
-      kind: 'ineligible',
-      reason: 'Only standard capped careers can spend a breaker.',
-      ...current,
-    };
-  }
-  const existing = (career.capBreakerGrants ?? []).find(
-    (grant) => grant.grantId === command.grantId,
-  );
-  if (existing === undefined) {
-    return { kind: 'ineligible', reason: 'That cap breaker is not on this career.', ...current };
-  }
-  if (existing.spent !== null) {
-    return {
-      kind: 'already-spent',
-      reason: 'That cap breaker has already been spent.',
-      ...current,
-    };
-  }
-  const spend = applyHoopLegacyCapBreakerSpend({
-    player: { player: player.player, developmentCaps: player.developmentCaps },
-    grants: career.capBreakerGrants ?? [],
-    grantId: command.grantId,
-    rating: command.rating,
-    atIso: command.committedAtIso,
-    commandId: command.commandId,
-    revisionAfter: universe.revision + 1,
-  });
-  if (!spend.ok) {
-    return {
-      kind: 'ineligible',
-      reason:
-        spend.reason === 'at-ceiling'
-          ? 'That cap is already at the 99 ceiling.'
-          : spend.reason === 'already-spent'
-            ? 'That cap breaker has already been spent.'
-            : spend.reason === 'uncapped-career'
-              ? 'Only standard capped careers can spend a breaker.'
-              : 'That cap breaker is not on this career.',
-      ...current,
-    };
-  }
-  const nextCaps = spend.developmentCaps as HoopLegacyDevelopmentCaps;
-  const receipt = hoopLegacyCapBreakerSpendReceiptSchema.parse({
-    commandId: command.commandId,
-    universeId: command.universeId,
-    revisionBefore: universe.revision,
-    revisionAfter: universe.revision + 1,
-    draftId: career.draftId,
-    careerId: career.careerId,
-    controlledPlayerId: career.controlledPlayerId,
-    seasonKey: universe.seasonKey,
-    grantId: command.grantId,
-    rating: command.rating,
-    capBefore: spend.capBefore,
-    capAfter: spend.capAfter,
-    current: spend.current,
-    overall: spend.overall,
-  });
-  const withCaps = withDevelopmentCaps(universe, career.controlledPlayerId, nextCaps);
-  const nextUniverse: HoopLegacyUniverse = {
-    ...withCaps,
-    revision: universe.revision + 1,
-    career: {
-      ...career,
-      capBreakerGrants: (career.capBreakerGrants ?? []).map((grant) =>
-        grant.grantId === command.grantId ? spend.grant : grant,
-      ),
+  return hoopLegacyRunCareerCommand<
+    'cap-breaker-spend',
+    typeof command,
+    HoopLegacyCapBreakerSnapshot,
+    {
+      readonly kind: 'already-spent' | 'ineligible';
+      readonly reason: string;
+    } & HoopLegacyCapBreakerSnapshot
+  >(dependencies.repository, {
+    expectedKind: 'cap-breaker-spend',
+    conflictMessage: `hoop legacy: command ${command.commandId} was reused with a different cap-breaker spend request`,
+    reload: () => reloadSnapshot(command.universeId, dependencies),
+    source: { phase: 'ready', command },
+    execute: async ({ command, universe }) => {
+      const { summary } = await summaryForCurrentSeason(universe, dependencies);
+      const current = snapshotOf({ universe, summary });
+      const career = current.career;
+      if (career === null || career.status === 'retired' || career.status === 'awaiting-signing') {
+        return { kind: 'ineligible', reason: 'This career cannot spend a breaker.', ...current };
+      }
+      if (universe.universeKind !== 'standard') {
+        return {
+          kind: 'ineligible',
+          reason: 'Only standard capped careers can spend a breaker.',
+          ...current,
+        };
+      }
+      const player = controlledPlayerOf(universe, career.controlledPlayerId);
+      if (player === null || player.developmentCaps === undefined) {
+        return {
+          kind: 'ineligible',
+          reason: 'Only standard capped careers can spend a breaker.',
+          ...current,
+        };
+      }
+      const existing = (career.capBreakerGrants ?? []).find(
+        (grant) => grant.grantId === command.grantId,
+      );
+      if (existing === undefined) {
+        return {
+          kind: 'ineligible',
+          reason: 'That cap breaker is not on this career.',
+          ...current,
+        };
+      }
+      if (existing.spent !== null) {
+        return {
+          kind: 'already-spent',
+          reason: 'That cap breaker has already been spent.',
+          ...current,
+        };
+      }
+      const spend = applyHoopLegacyCapBreakerSpend({
+        player: { player: player.player, developmentCaps: player.developmentCaps },
+        grants: career.capBreakerGrants ?? [],
+        grantId: command.grantId,
+        rating: command.rating,
+        atIso: command.committedAtIso,
+        commandId: command.commandId,
+        revisionAfter: universe.revision + 1,
+      });
+      if (!spend.ok) {
+        return {
+          kind: 'ineligible',
+          reason:
+            spend.reason === 'at-ceiling'
+              ? 'That cap is already at the 99 ceiling.'
+              : spend.reason === 'already-spent'
+                ? 'That cap breaker has already been spent.'
+                : spend.reason === 'uncapped-career'
+                  ? 'Only standard capped careers can spend a breaker.'
+                  : 'That cap breaker is not on this career.',
+          ...current,
+        };
+      }
+      const nextCaps = spend.developmentCaps as HoopLegacyDevelopmentCaps;
+      const receipt = hoopLegacyCapBreakerSpendReceiptSchema.parse({
+        ...hoopLegacyCareerReceiptBase(command, universe, career),
+        seasonKey: universe.seasonKey,
+        grantId: command.grantId,
+        rating: command.rating,
+        capBefore: spend.capBefore,
+        capAfter: spend.capAfter,
+        current: spend.current,
+        overall: spend.overall,
+      });
+      const withCaps = withDevelopmentCaps(universe, career.controlledPlayerId, nextCaps);
+      const nextUniverse: HoopLegacyUniverse = {
+        ...withCaps,
+        revision: universe.revision + 1,
+        career: {
+          ...career,
+          capBreakerGrants: (career.capBreakerGrants ?? []).map((grant) =>
+            grant.grantId === command.grantId ? spend.grant : grant,
+          ),
+        },
+      };
+      const commit = hoopLegacyCapBreakerSpendCommitInputSchema.parse({
+        command,
+        universe: nextUniverse,
+        receipt,
+      });
+      return hoopLegacyCareerCommitStep(() =>
+        dependencies.repository.commitCapBreakerSpend(commit),
+      );
     },
-  };
-  const commit = hoopLegacyCapBreakerSpendCommitInputSchema.parse({
-    command,
-    universe: nextUniverse,
-    receipt,
   });
-  try {
-    const result = await dependencies.repository.commitCapBreakerSpend(commit);
-    return {
-      kind: result.status,
-      receipt: result.receipt,
-      ...(await reloadSnapshot(command.universeId, dependencies)),
-    };
-  } catch (error) {
-    return hoopLegacyStaleOutcomeForSaveError({
-      error,
-      expectedRevision: command.expectedRevision,
-      fallbackActualRevision: universe.revision,
-      loadLatestUniverse: () => dependencies.repository.open(command.universeId),
-    });
-  }
 }

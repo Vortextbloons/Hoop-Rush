@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
 import { playerVersionIdSchema } from './season-identity.ts';
 import { SEASON_DRAFT_CATALOG_VERSION } from './season-versions.ts';
 import { playoffPerformanceSchema } from './postseason-evidence.ts';
@@ -25,10 +26,7 @@ export const seasonPlayoffProfilesSchema = z
     const seen = new Set<string>();
     for (const profile of artifact.profiles) {
       if (seen.has(profile.playerVersionId)) {
-        context.addIssue({
-          code: 'custom',
-          message: `duplicate playoff profile ${profile.playerVersionId}`,
-        });
+        addIssue(context, `duplicate playoff profile ${profile.playerVersionId}`);
       }
       seen.add(profile.playerVersionId);
     }

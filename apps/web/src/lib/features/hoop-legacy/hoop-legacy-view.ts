@@ -7,8 +7,10 @@
 import type {
   FullCourtPlayerGameStats,
   HoopLegacyApproachChoice,
+  HoopLegacyArchetype,
   HoopLegacyAuditionVerdict,
   HoopLegacyCareerContractChoice,
+  HoopLegacyCareerRole,
   HoopLegacyDevelopmentFocus,
   HoopLegacyOffseasonPlanId,
   HoopLegacyPlaystyleTendencyKey,
@@ -1075,3 +1077,63 @@ export function hoopLegacyFinalLabel(score: HoopLegacyScoreView): string {
   if (overtime <= 0) return 'Final';
   return overtime === 1 ? 'Final / OT' : `Final / ${String(overtime)}OT`;
 }
+
+export const RATING_LABELS: Readonly<Record<HoopLegacyRiseRatingKeyFacts, string>> = {
+  insideScoring: 'Inside scoring',
+  closeShot: 'Close shot',
+  midrange: 'Midrange',
+  threePoint: 'Three-point',
+  freeThrow: 'Free throw',
+  ballHandling: 'Ball handling',
+  passing: 'Passing',
+  offensiveIq: 'Offensive IQ',
+  offensiveRebound: 'Offensive rebound',
+  defensiveRebound: 'Defensive rebound',
+  perimeterDefense: 'Perimeter defense',
+  interiorDefense: 'Interior defense',
+  steal: 'Steal',
+  block: 'Block',
+  defensiveIq: 'Defensive IQ',
+  speed: 'Speed',
+  strength: 'Strength',
+  vertical: 'Vertical',
+};
+
+export const ROLE_LABELS: Readonly<Record<HoopLegacyCareerRole['assignment'], string>> = {
+  starter: 'Starter',
+  rotation: 'Rotation',
+  bench: 'Bench',
+  reserve: 'Reserve',
+};
+
+export const ARCHETYPE_LABELS: Readonly<Record<HoopLegacyArchetype, string>> = {
+  primaryCreator: 'Primary creator',
+  secondaryCreator: 'Secondary creator',
+  floorSpacer: 'Floor spacer',
+  rimRunner: 'Rim runner',
+  postAnchor: 'Post anchor',
+  glue: 'Glue',
+};
+
+export const RATING_GROUPS: readonly {
+  readonly id: string;
+  readonly label: string;
+  readonly keys: readonly HoopLegacyRiseRatingKeyFacts[];
+}[] = [
+  {
+    id: 'scoring',
+    label: 'Scoring',
+    keys: ['insideScoring', 'closeShot', 'midrange', 'threePoint', 'freeThrow'],
+  },
+  { id: 'playmaking', label: 'Playmaking', keys: ['ballHandling', 'passing', 'offensiveIq'] },
+  {
+    id: 'defense',
+    label: 'Defense',
+    keys: ['perimeterDefense', 'interiorDefense', 'steal', 'block', 'defensiveIq'],
+  },
+  {
+    id: 'physical',
+    label: 'Physical & glass',
+    keys: ['speed', 'strength', 'vertical', 'offensiveRebound', 'defensiveRebound'],
+  },
+];

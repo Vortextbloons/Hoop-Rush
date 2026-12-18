@@ -66,11 +66,6 @@
     color: var(--hl-paper);
   }
 
-  .hl-dest-nav-tab:focus-visible {
-    outline: 2px solid var(--hl-focus);
-    outline-offset: 2px;
-  }
-
   .hl-dest-nav-tab[aria-current='page'] {
     border-color: var(--hl-gold);
     color: var(--hl-paper);

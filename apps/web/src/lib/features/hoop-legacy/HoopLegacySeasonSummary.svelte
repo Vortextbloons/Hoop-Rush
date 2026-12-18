@@ -3,10 +3,11 @@
   import type { HoopRushManifest } from '@hoop-rush/data-contracts';
   import PlayerFace from '#lib/components/PlayerFace.svelte';
   import PortraitFace from '#lib/components/PortraitFace.svelte';
-  import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
+  import HoopLegacyFactsList from './HoopLegacyFactsList.svelte';
+  import HoopLegacyTeamMark from './HoopLegacyTeamMark.svelte';
   import type {
     HoopLegacyAwardView,
     HoopLegacyPlayerRecapView,
@@ -51,18 +52,7 @@
 </script>
 
 {#snippet teamMark(team: HoopLegacyTeamView, size: string)}
-  {#if manifest && team.teamExternalId && !team.neutral}
-    <TeamLogo
-      {manifest}
-      franchiseId={team.id}
-      teamExternalId={team.teamExternalId}
-      logoCandidates={[...(team.logoCandidates ?? [])]}
-      className={size}
-      eager
-    />
-  {:else}
-    <span class="hl-summary-mark" aria-hidden="true">{team.abbreviation}</span>
-  {/if}
+  <HoopLegacyTeamMark {team} {manifest} className={size} variant="summary" />
 {/snippet}
 
 {#snippet standingsTable(rows: readonly HoopLegacyStandingRowView[], conference: string)}
@@ -163,20 +153,14 @@
           </div>
           <strong>{summary.teamRecord.recordLabel}</strong>
         </div>
-        <dl class="hl-summary-facts">
-          <div>
-            <dt>Record</dt>
-            <dd>{summary.teamRecord.recordLabel}</dd>
-          </div>
-          <div>
-            <dt>Postseason</dt>
-            <dd>{summary.teamRecord.playoffRecordLabel}</dd>
-          </div>
-          <div>
-            <dt>Result</dt>
-            <dd>{summary.teamRecord.outcomeLabel}</dd>
-          </div>
-        </dl>
+        <HoopLegacyFactsList
+          variant="summary"
+          items={[
+            { label: 'Record', value: summary.teamRecord.recordLabel },
+            { label: 'Postseason', value: summary.teamRecord.playoffRecordLabel },
+            { label: 'Result', value: summary.teamRecord.outcomeLabel },
+          ]}
+        />
       </article>
     {/if}
 
@@ -404,19 +388,6 @@
     height: 1.1rem;
   }
 
-  .hl-summary-mark {
-    display: inline-grid;
-    min-width: 2.1rem;
-    height: 2.1rem;
-    place-items: center;
-    border: 1px dashed color-mix(in srgb, var(--hl-muted) 65%, transparent);
-    border-radius: 0.35rem;
-    color: var(--hl-muted);
-    font-family: var(--font-mono);
-    font-size: 0.55rem;
-    font-weight: 700;
-  }
-
   .hl-summary-meta {
     display: flex;
     flex-wrap: wrap;
@@ -486,41 +457,6 @@
   :global(.hl-summary-team-mark) {
     width: 2.4rem;
     height: 2.4rem;
-  }
-
-  .hl-summary-facts {
-    display: grid;
-    gap: 0.35rem;
-    margin: 0.15rem 0 0;
-  }
-
-  .hl-summary-facts > div {
-    display: flex;
-    justify-content: space-between;
-    gap: 0.75rem;
-    padding-top: 0.35rem;
-    border-top: 1px solid var(--hl-line);
-  }
-
-  .hl-summary-facts > div:first-child {
-    padding-top: 0;
-    border-top: 0;
-  }
-
-  .hl-summary-facts dt {
-    color: var(--hl-muted);
-    font-size: 0.68rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-
-  .hl-summary-facts dd {
-    margin: 0;
-    color: var(--hl-paper);
-    font-size: 0.78rem;
-    font-weight: 600;
-    text-align: right;
   }
 
   .hl-recap-initials,

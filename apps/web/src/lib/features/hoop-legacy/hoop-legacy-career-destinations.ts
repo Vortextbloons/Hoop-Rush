@@ -58,52 +58,13 @@ import type {
   HoopLegacyStandingsView,
   HoopLegacyTeamView,
 } from './hoop-legacy-view.js';
-import { hoopLegacyFinalLabel } from './hoop-legacy-view.js';
+import {
+  ARCHETYPE_LABELS,
+  RATING_GROUPS,
+  RATING_LABELS,
+  hoopLegacyFinalLabel,
+} from './hoop-legacy-view.js';
 import { hoopLegacyLeaguePlayerEntries } from './hoop-legacy-watch.js';
-
-const RATING_LABELS: Readonly<Record<HoopLegacyRiseRatingKeyFacts, string>> = {
-  insideScoring: 'Inside scoring',
-  closeShot: 'Close shot',
-  midrange: 'Midrange',
-  threePoint: 'Three-point',
-  freeThrow: 'Free throw',
-  ballHandling: 'Ball handling',
-  passing: 'Passing',
-  offensiveIq: 'Offensive IQ',
-  offensiveRebound: 'Offensive rebound',
-  defensiveRebound: 'Defensive rebound',
-  perimeterDefense: 'Perimeter defense',
-  interiorDefense: 'Interior defense',
-  steal: 'Steal',
-  block: 'Block',
-  defensiveIq: 'Defensive IQ',
-  speed: 'Speed',
-  strength: 'Strength',
-  vertical: 'Vertical',
-};
-
-const RATING_GROUPS: readonly {
-  readonly id: string;
-  readonly label: string;
-  readonly keys: readonly HoopLegacyRiseRatingKeyFacts[];
-}[] = [
-  {
-    id: 'scoring',
-    label: 'Scoring',
-    keys: ['insideScoring', 'closeShot', 'midrange', 'threePoint', 'freeThrow'],
-  },
-  { id: 'playmaking', label: 'Playmaking', keys: ['ballHandling', 'passing', 'offensiveIq'] },
-  {
-    id: 'defense',
-    label: 'Defense',
-    keys: ['perimeterDefense', 'interiorDefense', 'steal', 'block', 'defensiveIq'],
-  },
-  {
-    id: 'physical',
-    label: 'Physical & glass',
-    keys: ['speed', 'strength', 'vertical', 'offensiveRebound', 'defensiveRebound'],
-  },
-];
 
 export function hoopLegacyRatingLabelOf(rating: HoopLegacyRiseRatingKeyFacts): string {
   return RATING_LABELS[rating];
@@ -299,15 +260,6 @@ export function hoopLegacyCapBreakersViewOf(
   };
 }
 
-const ARCHETYPE_LABELS: Readonly<Record<string, string>> = {
-  primaryCreator: 'Primary creator',
-  secondaryCreator: 'Secondary creator',
-  floorSpacer: 'Floor spacer',
-  rimRunner: 'Rim runner',
-  postAnchor: 'Post anchor',
-  glue: 'Glue',
-};
-
 export interface HoopLegacyPlaystyleViewInput {
   readonly snapshot: HoopLegacyPlaystyleSnapshot | null;
   /** The player's unsaved dial values; a missing key reads the saved value. */
@@ -353,8 +305,7 @@ export function hoopLegacyPlaystyleViewOf(
     headline: 'Play style',
     description:
       'How often you choose each action on the court. These dials are independent of your ratings: changing style never moves a rating, a cap, or your overall, and the new choices apply from your next game on both the watched and fast paths. Role and minutes still govern how much you play.',
-    archetypeLabel:
-      snapshot.archetype === null ? null : (ARCHETYPE_LABELS[snapshot.archetype] ?? null),
+    archetypeLabel: snapshot.archetype === null ? null : ARCHETYPE_LABELS[snapshot.archetype],
     overall: snapshot.overall,
     controls,
     eligible: snapshot.eligible,

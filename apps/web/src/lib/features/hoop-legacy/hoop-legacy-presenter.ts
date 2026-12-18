@@ -66,6 +66,7 @@ import type {
   HoopLegacyTeamView,
   HoopLegacyUniverseView,
 } from './hoop-legacy-view.js';
+import { ROLE_LABELS } from './hoop-legacy-view.js';
 
 const ERA_LABELS: Readonly<Record<HoopLegacyEraId, string>> = {
   '1990s': '1990s',
@@ -130,13 +131,6 @@ const ERA_PLAYERS: Readonly<
     displayName: 'Nikola Jokić',
     note: 'Passing big and reigning MVP',
   },
-};
-
-const ROLE_LABELS: Readonly<Record<string, string>> = {
-  starter: 'Starter',
-  rotation: 'Rotation',
-  bench: 'Bench',
-  reserve: 'Reserve',
 };
 
 const DRAFT_TIER_LABELS: Readonly<Record<HoopLegacyDraftTier, string>> = {
@@ -327,7 +321,7 @@ export function hoopLegacyAuditionViewOf(input: {
     allowedDecisions,
     outcomeLabel:
       read.status === 'completed' && outcome !== null
-        ? `${VERDICT_LABELS[outcome.verdict]} · ${ROLE_LABELS[outcome.roleAfter.assignment] ?? outcome.roleAfter.assignment} · ${minutesLabel(outcome.roleAfter.minutesPerGame)}`
+        ? `${VERDICT_LABELS[outcome.verdict]} · ${ROLE_LABELS[outcome.roleAfter.assignment]} · ${minutesLabel(outcome.roleAfter.minutesPerGame)}`
         : null,
     savedNote:
       read.status === 'active' || read.status === 'ready'
@@ -642,7 +636,7 @@ function careerSummaryOf(input: {
         : career.status === 'retired'
           ? 'Retired'
           : 'No role'
-      : (ROLE_LABELS[career.role.assignment] ?? career.role.assignment);
+      : ROLE_LABELS[career.role.assignment];
   const statusLabel =
     career.status === 'active'
       ? 'Active roster'

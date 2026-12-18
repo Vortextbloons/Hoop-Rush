@@ -1,11 +1,11 @@
 <script lang="ts">
   import { CalendarDays, Crown, History } from '@lucide/svelte';
   import type { HoopRushManifest } from '@hoop-rush/data-contracts';
-  import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
+  import HoopLegacyTeamMark from './HoopLegacyTeamMark.svelte';
   import type {
     HoopLegacyCareerHistoryView,
     HoopLegacyHistoryGameView,
@@ -37,24 +37,13 @@
 </script>
 
 {#snippet teamMark(team: HoopLegacyTeamView, className: string)}
-  {#if manifest && team.teamExternalId && !team.neutral}
-    <TeamLogo
-      {manifest}
-      franchiseId={team.id}
-      teamExternalId={team.teamExternalId}
-      logoCandidates={[...(team.logoCandidates ?? [])]}
-      {className}
-      eager
-    />
-  {:else}
-    <span class="hl-ledger-fallback" aria-hidden="true">{team.abbreviation}</span>
-  {/if}
+  <HoopLegacyTeamMark {team} {manifest} {className} variant="history" />
 {/snippet}
 
 <Panel as="section" padding="lg" class="hl-ledger" aria-label="Career history">
   <div class="hl-ledger-head">
     <div>
-      <p class="hl-kicker">History</p>
+      <p class="hl-kicker hl-kicker--sans">History</p>
       <h2 class="hl-ledger-title">{history.headline}</h2>
       <p class="hl-ledger-copy">{history.description}</p>
     </div>
@@ -260,16 +249,6 @@
       var(--hl-panel);
   }
 
-  .hl-kicker {
-    color: var(--hl-focus);
-    font-family: var(--font-sans);
-    font-size: 0.6875rem;
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    line-height: 1.4;
-    text-transform: uppercase;
-  }
-
   .hl-ledger-head {
     display: flex;
     flex-wrap: wrap;
@@ -354,19 +333,6 @@
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-  }
-
-  .hl-ledger-fallback {
-    display: inline-grid;
-    min-width: 1.3rem;
-    height: 1.3rem;
-    place-items: center;
-    border: 1px dashed color-mix(in srgb, var(--hl-muted) 65%, transparent);
-    border-radius: 0.25rem;
-    color: var(--hl-muted);
-    font-family: var(--font-mono);
-    font-size: 0.48rem;
-    font-weight: 700;
   }
 
   :global(.hl-ledger-mark) {
@@ -463,11 +429,6 @@
     color: var(--hl-paper);
     background: var(--hl-panel-raised);
     font: inherit;
-  }
-
-  .hl-ledger-select:focus-visible {
-    outline: 2px solid var(--hl-focus);
-    outline-offset: 2px;
   }
 
   .hl-ledger-loading,

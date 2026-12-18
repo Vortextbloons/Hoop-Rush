@@ -15,6 +15,7 @@ import {
   rejectHavocCommand,
   type HavocCommandEnvironment,
 } from './draft-commands.ts';
+import { validateCommandRunAndRevision } from '../command-result.ts';
 
 function validateRunAndRevision(
   state: HavocRunState,
@@ -24,23 +25,11 @@ function validateRunAndRevision(
     | HavocCompleteComparisonCommand
     | HavocAbandonRunCommand,
 ): HavocCommandOutcome | null {
-  if (command.runId !== state.runId) {
-    return rejectHavocCommand(
-      state,
-      command,
-      'run-mismatch',
-      `command targets run ${command.runId}, active state is ${state.runId}`,
-    );
-  }
-  if (command.expectedRevision !== state.revision) {
-    return rejectHavocCommand(
-      state,
-      command,
-      'stale-revision',
-      `expected revision ${String(command.expectedRevision)}, current revision ${String(state.revision)}`,
-    );
-  }
-  return null;
+  return validateCommandRunAndRevision<HavocCommandOutcome>({
+    state,
+    command,
+    reject: (code, message) => rejectHavocCommand(state, command, code, message),
+  });
 }
 
 function isFinished(state: HavocRunState): boolean {

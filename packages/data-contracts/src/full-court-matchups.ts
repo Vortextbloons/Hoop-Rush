@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
 
 export const FULL_COURT_MAX_DEFENSIVE_MATCHUPS = 3;
 
@@ -36,19 +37,19 @@ export const fullCourtDefensiveMatchupsSchema = z
     const defenders = new Set<string>();
     plan.assignments.forEach((assignment, index) => {
       if (opponents.has(assignment.opponentPlayerId)) {
-        context.addIssue({
-          code: 'custom',
-          path: ['assignments', index, 'opponentPlayerId'],
-          message: 'each opponent player can have at most one assigned defender',
-        });
+        addIssue(
+          context,
+          ['assignments', index, 'opponentPlayerId'],
+          'each opponent player can have at most one assigned defender',
+        );
       }
       opponents.add(assignment.opponentPlayerId);
       if (defenders.has(assignment.defenderPlayerId)) {
-        context.addIssue({
-          code: 'custom',
-          path: ['assignments', index, 'defenderPlayerId'],
-          message: 'each defender can guard at most one assigned opponent',
-        });
+        addIssue(
+          context,
+          ['assignments', index, 'defenderPlayerId'],
+          'each defender can guard at most one assigned opponent',
+        );
       }
       defenders.add(assignment.defenderPlayerId);
     });

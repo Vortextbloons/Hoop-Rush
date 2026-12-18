@@ -8,7 +8,7 @@ import type {
 import type { FullCourtPlayerLine, FullCourtTeamResult } from './game.ts';
 import type { FullCourtGameHealthOutcome } from './health.ts';
 
-function toPlayerGameStats(player: FullCourtPlayerLine): FullCourtPlayerGameStats {
+export function toPlayerGameStats(player: FullCourtPlayerLine): FullCourtPlayerGameStats {
   return {
     playerId: player.playerId,
     started: player.startedGame,

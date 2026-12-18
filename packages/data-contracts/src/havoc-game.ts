@@ -1,8 +1,15 @@
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
 import { playerIdSchema, seedSchema } from './ids.ts';
 import { POSITIONS, positionSchema } from './positions.ts';
 import { eraSimulationProfileSchema } from './era-sim-profile.ts';
-import { madeAttemptedSchema, shotZoneSchema } from './result.ts';
+import { shotZoneSchema } from './result.ts';
+import {
+  boxCountingTailShape,
+  reboundsBoxSchema,
+  shootingTrioShape,
+  teamReboundsBoxSchema,
+} from './schema-primitives.ts';
 import { playerVersionIdSchema } from './season-identity.ts';
 import {
   HAVOC_MUTATION_CATALOG_VERSION,
@@ -58,62 +65,50 @@ export function buildHavocTeamInputSchema<TSide extends string>(sideSchema: z.Zo
       team.starters.forEach((participant, index) => {
         const expected = POSITIONS[index];
         if (participant.kind !== 'starter') {
-          ctx.addIssue({
-            code: 'custom',
-            message: 'starter list contains a non-starter participant',
-          });
+          addIssue(ctx, 'starter list contains a non-starter participant');
         }
         if (expected !== undefined && participant.slot !== expected) {
-          ctx.addIssue({
-            code: 'custom',
-            message: `starter ${String(index)} must fill ${expected}`,
-          });
+          addIssue(ctx, `starter ${String(index)} must fill ${expected}`);
         }
         if (participant.ownerInstanceId !== null) {
-          ctx.addIssue({ code: 'custom', message: 'starters cannot have an owner instance' });
+          addIssue(ctx, 'starters cannot have an owner instance');
         }
       });
       team.replacements.forEach((participant, index) => {
         const owner = team.starters[index];
         if (participant.kind !== 'replacement') {
-          ctx.addIssue({
-            code: 'custom',
-            message: 'replacement list contains a non-replacement participant',
-          });
+          addIssue(ctx, 'replacement list contains a non-replacement participant');
         }
         if (owner !== undefined) {
           if (participant.ownerInstanceId !== owner.instanceId) {
-            ctx.addIssue({ code: 'custom', message: 'replacement owner must be its starter' });
+            addIssue(ctx, 'replacement owner must be its starter');
           }
           if (participant.slot !== owner.slot) {
-            ctx.addIssue({ code: 'custom', message: 'replacement slot must match its starter' });
+            addIssue(ctx, 'replacement slot must match its starter');
           }
           if (
             participant.source.playerId !== owner.source.playerId ||
             participant.source.playerVersionId !== owner.source.playerVersionId
           ) {
-            ctx.addIssue({
-              code: 'custom',
-              message: 'replacement must come from its starter source',
-            });
+            addIssue(ctx, 'replacement must come from its starter source');
           }
         }
       });
       for (const clone of team.clones) {
         const owner = team.starters.find((starter) => starter.instanceId === clone.ownerInstanceId);
         if (clone.kind !== 'clone') {
-          ctx.addIssue({ code: 'custom', message: 'clone list contains a non-clone participant' });
+          addIssue(ctx, 'clone list contains a non-clone participant');
         }
         if (owner === undefined) {
-          ctx.addIssue({ code: 'custom', message: 'clone owner must be a starter' });
+          addIssue(ctx, 'clone owner must be a starter');
         } else if (clone.slot !== owner.slot) {
-          ctx.addIssue({ code: 'custom', message: 'clone slot must match its owner' });
+          addIssue(ctx, 'clone slot must match its owner');
         }
       }
       const seen = new Set<string>();
       for (const participant of [...team.starters, ...team.replacements, ...team.clones]) {
         if (seen.has(participant.instanceId)) {
-          ctx.addIssue({ code: 'custom', message: `duplicate instance ${participant.instanceId}` });
+          addIssue(ctx, `duplicate instance ${participant.instanceId}`);
         }
         seen.add(participant.instanceId);
       }
@@ -128,10 +123,7 @@ export function buildHavocTeamInputSchema<TSide extends string>(sideSchema: z.Zo
       }
       for (const [mutationId, owners] of teamExclusiveOwners) {
         if (owners.size > 1) {
-          ctx.addIssue({
-            code: 'custom',
-            message: `team-exclusive mutation ${mutationId} has ${String(owners.size)} owners`,
-          });
+          addIssue(ctx, `team-exclusive mutation ${mutationId} has ${String(owners.size)} owners`);
         }
       }
     });
@@ -156,28 +148,28 @@ export const havocGameInputSchema = z
   })
   .superRefine((input, ctx) => {
     if (input.home.side === input.away.side) {
-      ctx.addIssue({ code: 'custom', message: 'home and away sides must differ' });
+      addIssue(ctx, 'home and away sides must differ');
     }
     const human = input.humanSide === 'home' ? input.home : input.away;
     const opponent = input.humanSide === 'home' ? input.away : input.home;
     if (human.side !== 'human') {
-      ctx.addIssue({ code: 'custom', message: 'human side does not carry the human team' });
+      addIssue(ctx, 'human side does not carry the human team');
     }
     if (opponent.side !== 'opponent') {
-      ctx.addIssue({ code: 'custom', message: 'opponent side cannot carry the human team' });
+      addIssue(ctx, 'opponent side cannot carry the human team');
     }
     if (opponent.clones.length !== 0) {
-      ctx.addIssue({ code: 'custom', message: 'opponents never field clones' });
+      addIssue(ctx, 'opponents never field clones');
     }
     if (opponent.starters.some((participant) => participant.mutationPackage.length !== 0)) {
-      ctx.addIssue({ code: 'custom', message: 'opponents never own mutations' });
+      addIssue(ctx, 'opponents never own mutations');
     }
     if (input.variant === 'normal') {
       if (human.clones.length !== 0) {
-        ctx.addIssue({ code: 'custom', message: 'the normal variant fields no clones' });
+        addIssue(ctx, 'the normal variant fields no clones');
       }
       if (human.starters.some((participant) => participant.mutationPackage.length !== 0)) {
-        ctx.addIssue({ code: 'custom', message: 'the normal variant owns no mutations' });
+        addIssue(ctx, 'the normal variant owns no mutations');
       }
     }
   });
@@ -539,14 +531,14 @@ export function buildHavocGameTapeSchema<TSide extends string>(sideSchema: z.Zod
       let lastEvent = -1;
       for (const event of tape.events) {
         if (event.sequence <= lastEvent) {
-          ctx.addIssue({ code: 'custom', message: 'event sequences must increase' });
+          addIssue(ctx, 'event sequences must increase');
         }
         lastEvent = event.sequence;
       }
       let lastScore = -1;
       for (const entry of tape.scoring) {
         if (entry.sequence <= lastScore) {
-          ctx.addIssue({ code: 'custom', message: 'scoring sequences must increase' });
+          addIssue(ctx, 'scoring sequences must increase');
         }
         lastScore = entry.sequence;
       }
@@ -560,19 +552,9 @@ export const havocStatLineSchema = z.object({
   secondsPlayed: z.number().int().nonnegative(),
   minutes: z.number().int().nonnegative(),
   points: z.number().int(),
-  fieldGoals: madeAttemptedSchema,
-  threes: madeAttemptedSchema,
-  freeThrows: madeAttemptedSchema,
-  rebounds: z.object({
-    total: z.number().int().nonnegative(),
-    offensive: z.number().int().nonnegative(),
-    defensive: z.number().int().nonnegative(),
-  }),
-  assists: z.number().int().nonnegative(),
-  steals: z.number().int().nonnegative(),
-  blocks: z.number().int().nonnegative(),
-  turnovers: z.number().int().nonnegative(),
-  fouls: z.number().int().nonnegative(),
+  ...shootingTrioShape,
+  rebounds: reboundsBoxSchema,
+  ...boxCountingTailShape,
   chargedFouls: z.number().int().nonnegative(),
   adjustments: z.number().int(),
 });
@@ -594,20 +576,9 @@ export const havocTeamResultSchema = z.object({
   teamId: z.string().min(1).max(64),
   displayName: z.string().min(1).max(96),
   points: z.number().int(),
-  fieldGoals: madeAttemptedSchema,
-  threes: madeAttemptedSchema,
-  freeThrows: madeAttemptedSchema,
-  rebounds: z.object({
-    total: z.number().int().nonnegative(),
-    offensive: z.number().int().nonnegative(),
-    defensive: z.number().int().nonnegative(),
-    team: z.number().int().nonnegative(),
-  }),
-  assists: z.number().int().nonnegative(),
-  steals: z.number().int().nonnegative(),
-  blocks: z.number().int().nonnegative(),
-  turnovers: z.number().int().nonnegative(),
-  fouls: z.number().int().nonnegative(),
+  ...shootingTrioShape,
+  rebounds: teamReboundsBoxSchema,
+  ...boxCountingTailShape,
   adjustments: z.number().int(),
   teamBonusPoints: z.number().int(),
   periods: z.array(z.number().int()).min(4).max(30),
@@ -672,19 +643,19 @@ export function buildHavocResultSchema<TSide extends string>(sideSchema: z.ZodTy
     })
     .superRefine((result, ctx) => {
       if (result.home.side !== 'home' || result.away.side !== 'away') {
-        ctx.addIssue({ code: 'custom', message: 'result sides do not match home/away' });
+        addIssue(ctx, 'result sides do not match home/away');
       }
       const homeScore = result.home.points;
       const awayScore = result.away.points;
       if (homeScore === awayScore) {
-        ctx.addIssue({ code: 'custom', message: 'havoc games never end tied' });
+        addIssue(ctx, 'havoc games never end tied');
       }
       const expectedWinner = homeScore > awayScore ? 'home' : 'away';
       if (result.winner !== expectedWinner) {
-        ctx.addIssue({ code: 'custom', message: 'result winner disagrees with the scoreline' });
+        addIssue(ctx, 'result winner disagrees with the scoreline');
       }
       if (result.home.periods.length !== result.away.periods.length) {
-        ctx.addIssue({ code: 'custom', message: 'team period counts must match' });
+        addIssue(ctx, 'team period counts must match');
       }
     });
 }

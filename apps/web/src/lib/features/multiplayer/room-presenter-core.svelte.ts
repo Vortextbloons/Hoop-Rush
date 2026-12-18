@@ -1,6 +1,11 @@
 import type { Id } from '@hoop-rush/data-contracts';
 import type { RoomConnection } from '@hoop-rush/application/multiplayer';
-import { rematchRequested, RoomPlaybackLoop } from './room-presenter-plumbing.js';
+import {
+  reactionFromTransient,
+  rematchRequested,
+  RoomConsiderationTimer,
+  RoomPlaybackLoop,
+} from './room-presenter-plumbing.js';
 
 /** The room command fields rematch selectors need, shared by both modes. */
 export interface RoomPresenterCommand {
@@ -47,6 +52,13 @@ export interface RoomPresenterSession<TView extends RoomPresenterView, TTransien
   advancePlayback(advanceMs: number): void;
 }
 
+/** A peer reaction ready to display: who reacted, with what, and when. */
+export interface RoomReaction<TParticipantId, TReactionValue> {
+  participantId: TParticipantId;
+  reaction: TReactionValue;
+  atMs: number;
+}
+
 /**
  * Reactive owner for the session-to-view state, subscriptions, ready/rematch
  * commands, and replay playback shared by the room presenters. Modes keep
@@ -58,10 +70,21 @@ export abstract class RoomPresenterCore<
   TTransient,
   TView extends RoomPresenterView,
   TSession extends RoomPresenterSession<TView, TTransient>,
+  TConsideration = { displayName: string; seasonKey: string | null },
+  TReactionValue = string,
 > {
   readonly session: TSession;
 
   participantId = $state<TParticipantId | null>(null);
+  consideration = $state<TConsideration | null>(null);
+  reaction = $state<RoomReaction<TParticipantId, TReactionValue> | null>(null);
+  muted = $state(false);
+  private readonly considerationTimer = new RoomConsiderationTimer<TConsideration>(
+    (value) => {
+      this.consideration = value;
+    },
+    () => this.consideration,
+  );
   busy = $state(false);
   connection = $state<RoomConnection>('idle');
   notice = $state<string | null>(null);
@@ -135,6 +158,28 @@ export abstract class RoomPresenterCore<
     this.session.continueAfterGame();
   }
 
+  setMuted(muted: boolean): void {
+    this.muted = muted;
+  }
+
+  /** Show an opponent consideration hint until the shared display window passes. */
+  protected showConsideration(value: TConsideration): void {
+    this.considerationTimer.show(value);
+  }
+
+  /** Map a peer reaction transient onto the displayed reaction unless muted. */
+  protected applyTransientReaction(event: {
+    participantId: TParticipantId;
+    reaction: TReactionValue;
+    sentAtMs: number;
+  }): void {
+    const reaction = reactionFromTransient(event, {
+      muted: this.muted,
+      participantId: this.participantId,
+    });
+    if (reaction) this.reaction = reaction;
+  }
+
   async leaveRoom(): Promise<void> {
     await this.session.leaveRoom();
     this.stopPlayback();
@@ -166,7 +211,10 @@ export abstract class RoomPresenterCore<
   protected abstract participantIdOf(view: TView): TParticipantId | null;
   protected abstract mirrorView(view: TView): void;
   protected abstract onTransient(event: TTransient): void;
-  protected abstract onDispose(): void;
+
+  protected onDispose(): void {
+    this.considerationTimer.clear();
+  }
 
   private mirror(): void {
     if (this.disposed) return;

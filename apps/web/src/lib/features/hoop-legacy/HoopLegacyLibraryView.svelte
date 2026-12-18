@@ -588,11 +588,6 @@
     text-transform: none;
   }
 
-  .hl-import-control input:focus-visible {
-    outline: 2px solid var(--hl-focus);
-    outline-offset: 2px;
-  }
-
   .hl-import-control input::file-selector-button {
     margin-right: 0.65rem;
     padding: 0.35rem 0.7rem;
@@ -655,10 +650,6 @@
     .hl-save-actions {
       display: grid;
       grid-template-columns: 1fr 1fr;
-    }
-
-    .hl-save-actions :global(.ui-btn) {
-      width: 100%;
     }
 
     .hl-save-actions :global(.ui-btn:first-child) {

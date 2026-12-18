@@ -4,6 +4,7 @@
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
+  import HoopLegacyPanelHead from './HoopLegacyPanelHead.svelte';
   import type { HoopLegacyCapBreakersView, HoopLegacyViewAction } from './hoop-legacy-view.js';
 
   let {
@@ -34,15 +35,15 @@
 </script>
 
 <Panel as="section" padding="md" class="hl-cap-breakers" aria-label="Cap breakers">
-  <div class="hl-panel-head">
-    <div>
-      <p class="hl-kicker">Player development · {view.seasonLabel}</p>
-      <h3>{view.headline}</h3>
-    </div>
-    <Badge tone={unspent.length > 0 ? 'positive' : 'neutral'}>
-      {unspent.length > 0 ? `${String(unspent.length)} ready` : 'Saved'}
-    </Badge>
-  </div>
+  <HoopLegacyPanelHead
+    kicker={`Player development · ${view.seasonLabel}`}
+    kickerClass="hl-kicker"
+    title={view.headline}
+    titleVariant="sm"
+    roomy
+    badgeTone={unspent.length > 0 ? 'positive' : 'neutral'}
+    badgeLabel={unspent.length > 0 ? `${String(unspent.length)} ready` : 'Saved'}
+  />
   <p class="hl-panel-note">{view.description}</p>
 
   {#if view.earnedLabel !== null}
@@ -145,25 +146,6 @@
     background:
       linear-gradient(150deg, color-mix(in srgb, var(--hl-gold) 6%, transparent), transparent 55%),
       var(--hl-panel);
-  }
-
-  .hl-panel-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 0.75rem;
-  }
-
-  .hl-panel-head h3 {
-    margin: 0.15rem 0 0;
-    color: var(--hl-paper);
-    font-family: var(--font-display);
-    font-size: 1.35rem;
-    font-weight: 900;
-    letter-spacing: -0.01em;
-    line-height: 1;
-    text-transform: uppercase;
   }
 
   .hl-panel-note {
@@ -284,11 +266,6 @@
     color: var(--hl-paper);
     font: inherit;
     font-size: 0.8rem;
-  }
-
-  .hl-cap-select:focus-visible {
-    outline: 3px solid var(--hl-focus);
-    outline-offset: 2px;
   }
 
   .hl-cap-actions {

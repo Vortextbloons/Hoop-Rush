@@ -1,5 +1,7 @@
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
 import { commandIdSchema, idSchema, seedSchema } from './ids.ts';
+import { runCommandCreateIdentityShape, runCommandIdentityShape } from './command-envelope.ts';
 import { playerVersionIdSchema } from './season-identity.ts';
 import {
   CAP_RUSH_OFFER_SIZE,
@@ -52,10 +54,10 @@ export const fullCourtMoneyConfigSchema = z
   })
   .superRefine((money, ctx) => {
     if (money.capLineDollars > money.firstApronDollars) {
-      ctx.addIssue({ code: 'custom', message: 'the first apron cannot sit below the cap line' });
+      addIssue(ctx, 'the first apron cannot sit below the cap line');
     }
     if (money.firstApronDollars > money.hardLimitDollars) {
-      ctx.addIssue({ code: 'custom', message: 'the hard limit cannot sit below the first apron' });
+      addIssue(ctx, 'the hard limit cannot sit below the first apron');
     }
   });
 export type FullCourtMoneyConfig = z.infer<typeof fullCourtMoneyConfigSchema>;
@@ -121,13 +123,10 @@ export const fullCourtSpendingEntrySchema = z
   })
   .superRefine((entry, ctx) => {
     if (entry.kind === 'salary' && entry.playerVersionId === undefined) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'a salary entry requires the player version it pays',
-      });
+      addIssue(ctx, 'a salary entry requires the player version it pays');
     }
     if (entry.kind !== 'salary' && entry.playerVersionId !== undefined) {
-      ctx.addIssue({ code: 'custom', message: 'only salary entries name a player version' });
+      addIssue(ctx, 'only salary entries name a player version');
     }
   });
 export type FullCourtSpendingEntry = z.infer<typeof fullCourtSpendingEntrySchema>;
@@ -215,7 +214,7 @@ export const fullCourtPerkOfferSchema = z
   .length(FULL_COURT_PERK_OFFER_SIZE)
   .superRefine((kinds, ctx) => {
     if (new Set(kinds).size !== kinds.length) {
-      ctx.addIssue({ code: 'custom', message: 'a perk offer repeats a perk' });
+      addIssue(ctx, 'a perk offer repeats a perk');
     }
   });
 export type FullCourtPerkOffer = z.infer<typeof fullCourtPerkOfferSchema>;
@@ -299,10 +298,10 @@ export const fullCourtReportRecordSchema = z
   })
   .superRefine((report, ctx) => {
     if (report.target.kind !== report.kind) {
-      ctx.addIssue({ code: 'custom', message: 'report target does not match its kind' });
+      addIssue(ctx, 'report target does not match its kind');
     }
     if (report.kind !== 'training-camp' && report.focus !== undefined) {
-      ctx.addIssue({ code: 'custom', message: 'only training camp carries a focus' });
+      addIssue(ctx, 'only training camp carries a focus');
     }
     if (
       report.kind === 'training-camp' &&
@@ -311,7 +310,7 @@ export const fullCourtReportRecordSchema = z
       report.target.focus !== undefined &&
       report.focus !== report.target.focus
     ) {
-      ctx.addIssue({ code: 'custom', message: 'training camp focus does not match its target' });
+      addIssue(ctx, 'training camp focus does not match its target');
     }
   });
 
@@ -341,10 +340,7 @@ export const fullCourtDraftPoolSchema = z
     const seen = new Set<string>();
     for (const id of pool.playerVersionIds) {
       if (seen.has(id)) {
-        ctx.addIssue({
-          code: 'custom',
-          message: `draft pool repeats player version ${id}`,
-        });
+        addIssue(ctx, `draft pool repeats player version ${id}`);
         break;
       }
       seen.add(id);
@@ -402,20 +398,14 @@ export const fullCourtDraftStateSchema = z
     const seenVersions = new Set<string>();
     state.picks.forEach((pick, index) => {
       if (pick.pickOrdinal !== index) {
-        ctx.addIssue({ code: 'custom', message: 'pick ordinals must be sequential' });
+        addIssue(ctx, 'pick ordinals must be sequential');
       }
       if (seenPeople.has(pick.player.playerId)) {
-        ctx.addIssue({
-          code: 'custom',
-          message: `player ${pick.player.playerId} is on the roster twice`,
-        });
+        addIssue(ctx, `player ${pick.player.playerId} is on the roster twice`);
       }
       seenPeople.add(pick.player.playerId);
       if (seenVersions.has(pick.player.playerVersionId)) {
-        ctx.addIssue({
-          code: 'custom',
-          message: `player version ${pick.player.playerVersionId} is signed twice`,
-        });
+        addIssue(ctx, `player version ${pick.player.playerVersionId} is signed twice`);
       }
       seenVersions.add(pick.player.playerVersionId);
     });
@@ -425,22 +415,16 @@ export const fullCourtDraftStateSchema = z
     const salaryByVersion = new Map<string, number>();
     for (const entry of state.spending) {
       if (seenEntries.has(entry.entryId)) {
-        ctx.addIssue({ code: 'custom', message: `spending entry ${entry.entryId} appears twice` });
+        addIssue(ctx, `spending entry ${entry.entryId} appears twice`);
       }
       seenEntries.add(entry.entryId);
       if (seenCommands.has(entry.commandId)) {
-        ctx.addIssue({
-          code: 'custom',
-          message: `command ${entry.commandId} charged more than once`,
-        });
+        addIssue(ctx, `command ${entry.commandId} charged more than once`);
       }
       seenCommands.add(entry.commandId);
       if (entry.playerVersionId === undefined) continue;
       if (salaryByVersion.has(entry.playerVersionId)) {
-        ctx.addIssue({
-          code: 'custom',
-          message: `player version ${entry.playerVersionId} is paid twice`,
-        });
+        addIssue(ctx, `player version ${entry.playerVersionId} is paid twice`);
       }
       salaryByVersion.set(entry.playerVersionId, entry.dollars);
     }
@@ -448,19 +432,13 @@ export const fullCourtDraftStateSchema = z
     for (const pick of state.picks) {
       const paid = salaryByVersion.get(pick.player.playerVersionId);
       if (paid === undefined) {
-        ctx.addIssue({
-          code: 'custom',
-          message: `pick ${String(pick.pickOrdinal)} has no salary entry`,
-        });
+        addIssue(ctx, `pick ${String(pick.pickOrdinal)} has no salary entry`);
       } else if (paid !== pick.salaryDollars) {
-        ctx.addIssue({
-          code: 'custom',
-          message: `pick ${String(pick.pickOrdinal)} salary does not match its spending entry`,
-        });
+        addIssue(ctx, `pick ${String(pick.pickOrdinal)} salary does not match its spending entry`);
       }
     }
     if (salaryByVersion.size !== state.picks.length) {
-      ctx.addIssue({ code: 'custom', message: 'salary entries and roster picks must correspond' });
+      addIssue(ctx, 'salary entries and roster picks must correspond');
     }
 
     const seenReports = new Set<string>();
@@ -468,19 +446,19 @@ export const fullCourtDraftStateSchema = z
     const seenReportCommands = new Set<string>();
     for (const report of state.reports ?? []) {
       if (seenReports.has(report.reportId)) {
-        ctx.addIssue({ code: 'custom', message: `report ${report.reportId} appears twice` });
+        addIssue(ctx, `report ${report.reportId} appears twice`);
       }
       seenReports.add(report.reportId);
       if (report.purchasedRevision > state.revision) {
-        ctx.addIssue({ code: 'custom', message: 'a report cannot be purchased in the future' });
+        addIssue(ctx, 'a report cannot be purchased in the future');
       }
       const targetKey = fullCourtReportTargetKey(report.target);
       if (seenReportTargets.has(targetKey)) {
-        ctx.addIssue({ code: 'custom', message: `report target ${targetKey} is owned twice` });
+        addIssue(ctx, `report target ${targetKey} is owned twice`);
       }
       seenReportTargets.add(targetKey);
       if (seenReportCommands.has(report.commandId)) {
-        ctx.addIssue({ code: 'custom', message: 'one command cannot buy two reports' });
+        addIssue(ctx, 'one command cannot buy two reports');
       }
       seenReportCommands.add(report.commandId);
       const charge = state.spending.find((entry) => entry.commandId === report.commandId);
@@ -490,34 +468,22 @@ export const fullCourtDraftStateSchema = z
         charge.entryId !== report.reportId ||
         charge.dollars !== report.priceDollars
       ) {
-        ctx.addIssue({
-          code: 'custom',
-          message: `report ${report.reportId} has no matching War Chest charge`,
-        });
+        addIssue(ctx, `report ${report.reportId} has no matching War Chest charge`);
       }
     }
 
     if (state.perkOffers !== undefined && (state.reports?.length ?? 0) > FULL_COURT_MAX_PERKS) {
-      ctx.addIssue({
-        code: 'custom',
-        message: `a run may buy at most ${String(FULL_COURT_MAX_PERKS)} perks`,
-      });
+      addIssue(ctx, `a run may buy at most ${String(FULL_COURT_MAX_PERKS)} perks`);
     }
 
     const rosterLimit = fullCourtRosterLimit(state.variant);
     if (state.picks.length > rosterLimit) {
-      ctx.addIssue({
-        code: 'custom',
-        message: `a ${state.variant} roster holds at most ${String(rosterLimit)} players`,
-      });
+      addIssue(ctx, `a ${state.variant} roster holds at most ${String(rosterLimit)} players`);
     }
 
     const payroll = state.picks.reduce((total, pick) => total + pick.salaryDollars, 0);
     if (payroll > state.money.hardLimitDollars) {
-      ctx.addIssue({
-        code: 'custom',
-        message: `payroll $${String(payroll)} exceeds the hard limit`,
-      });
+      addIssue(ctx, `payroll $${String(payroll)} exceeds the hard limit`);
     }
 
     const spent = state.spending.reduce((total, entry) => total + entry.dollars, 0);
@@ -529,25 +495,18 @@ export const fullCourtDraftStateSchema = z
             .reduce((total, entry) => total + entry.dollars, 0)
         : spent;
     if (charged > state.money.startingWarChestDollars) {
-      ctx.addIssue({
-        code: 'custom',
-        message: `spending $${String(charged)} exceeds the War Chest`,
-      });
+      addIssue(ctx, `spending $${String(charged)} exceeds the War Chest`);
     }
 
     if (state.stage === 'complete' && state.picks.length < FULL_COURT_MIN_ROSTER_SIZE) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'a confirmed roster requires at least six players',
-      });
+      addIssue(ctx, 'a confirmed roster requires at least six players');
     }
   });
 export type FullCourtDraftState = z.infer<typeof fullCourtDraftStateSchema>;
 
 export const fullCourtCreateDraftCommandSchema = z.object({
   command: z.literal('create-full-court-draft'),
-  commandId: commandIdSchema,
-  runId: idSchema,
+  ...runCommandCreateIdentityShape,
   runSeed: seedSchema,
   variant: fullCourtVariantSchema,
   catalog: capRushCatalogSourceSchema,
@@ -557,44 +516,34 @@ export type FullCourtCreateDraftCommand = z.infer<typeof fullCourtCreateDraftCom
 
 export const fullCourtPickPlayerCommandSchema = z.object({
   command: z.literal('pick-full-court-player'),
-  commandId: commandIdSchema,
-  runId: idSchema,
-  expectedRevision: z.number().int().nonnegative(),
+  ...runCommandIdentityShape,
   playerVersionId: playerVersionIdSchema,
 });
 export type FullCourtPickPlayerCommand = z.infer<typeof fullCourtPickPlayerCommandSchema>;
 
 export const fullCourtRemovePlayerCommandSchema = z.object({
   command: z.literal('remove-full-court-player'),
-  commandId: commandIdSchema,
-  runId: idSchema,
-  expectedRevision: z.number().int().nonnegative(),
+  ...runCommandIdentityShape,
   playerVersionId: playerVersionIdSchema,
 });
 export type FullCourtRemovePlayerCommand = z.infer<typeof fullCourtRemovePlayerCommandSchema>;
 
 export const fullCourtFinishDraftCommandSchema = z.object({
   command: z.literal('finish-full-court-draft'),
-  commandId: commandIdSchema,
-  runId: idSchema,
-  expectedRevision: z.number().int().nonnegative(),
+  ...runCommandIdentityShape,
 });
 export type FullCourtFinishDraftCommand = z.infer<typeof fullCourtFinishDraftCommandSchema>;
 
 export const fullCourtPurchaseReportCommandSchema = z.object({
   command: z.literal('purchase-full-court-report'),
-  commandId: commandIdSchema,
-  runId: idSchema,
-  expectedRevision: z.number().int().nonnegative(),
+  ...runCommandIdentityShape,
   target: fullCourtReportTargetSchema,
 });
 export type FullCourtPurchaseReportCommand = z.infer<typeof fullCourtPurchaseReportCommandSchema>;
 
 export const fullCourtRerollPerkOffersCommandSchema = z.object({
   command: z.literal('reroll-full-court-perk-offers'),
-  commandId: commandIdSchema,
-  runId: idSchema,
-  expectedRevision: z.number().int().nonnegative(),
+  ...runCommandIdentityShape,
 });
 export type FullCourtRerollPerkOffersCommand = z.infer<
   typeof fullCourtRerollPerkOffersCommandSchema
@@ -602,9 +551,7 @@ export type FullCourtRerollPerkOffersCommand = z.infer<
 
 export const fullCourtRerollDraftOfferCommandSchema = z.object({
   command: z.literal('reroll-full-court-draft-offer'),
-  commandId: commandIdSchema,
-  runId: idSchema,
-  expectedRevision: z.number().int().nonnegative(),
+  ...runCommandIdentityShape,
 });
 export type FullCourtRerollDraftOfferCommand = z.infer<
   typeof fullCourtRerollDraftOfferCommandSchema
@@ -612,9 +559,7 @@ export type FullCourtRerollDraftOfferCommand = z.infer<
 
 export const fullCourtSwapPlayerCommandSchema = z.object({
   command: z.literal('swap-full-court-player'),
-  commandId: commandIdSchema,
-  runId: idSchema,
-  expectedRevision: z.number().int().nonnegative(),
+  ...runCommandIdentityShape,
   outPlayerVersionId: playerVersionIdSchema,
   inPlayerVersionId: playerVersionIdSchema,
 });

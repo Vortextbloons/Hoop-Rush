@@ -21,11 +21,11 @@ import {
 } from '@hoop-rush/engine';
 import { z } from 'zod';
 import {
+  hoopLegacyCareerCommitStep,
+  hoopLegacyCareerReceiptBase,
   hoopLegacyReloadUniverseOrThrow,
+  hoopLegacyRunCareerCommand,
   hoopLegacySaveConflict as recoveryConflict,
-  hoopLegacyStaleOutcome,
-  hoopLegacyStaleOutcomeForSaveError,
-  hoopLegacyStoredCareerCommandReceipt,
 } from './command-execution.ts';
 import { hoopLegacyFreeAgentOffersOf } from './free-agency.ts';
 import type { HoopLegacyCareerDependencies } from './ports.ts';
@@ -220,160 +220,130 @@ export async function attemptHoopLegacyUnsignedRecovery(
   dependencies: HoopLegacyCareerDependencies,
 ): Promise<HoopLegacyUnsignedRecoveryOutcome> {
   const command = hoopLegacyUnsignedRecoveryCommandSchema.parse(input);
-  const replayedReceipt =
-    await hoopLegacyStoredCareerCommandReceipt<HoopLegacyUnsignedRecoveryReceipt>({
-      repository: dependencies.repository,
-      command,
-      expectedKind: 'unsigned-recovery',
-      conflictMessage: `hoop legacy: command ${command.commandId} was reused with a different recovery request`,
-    });
-  if (replayedReceipt !== null) {
-    return {
-      kind: 'replayed',
-      receipt: replayedReceipt,
-      ...(await reloadSnapshot(command.universeId, dependencies)),
-    };
-  }
+  return hoopLegacyRunCareerCommand(dependencies.repository, {
+    expectedKind: 'unsigned-recovery',
+    conflictMessage: `hoop legacy: command ${command.commandId} was reused with a different recovery request`,
+    reload: () => reloadSnapshot(command.universeId, dependencies),
+    source: { phase: 'ready', command },
+    execute: ({ command, universe }) => {
+      const career = universe.career ?? null;
+      if (career === null || career.status !== 'free-agent') {
+        throw recoveryConflict('hoop legacy: this career is not an unsigned free agent');
+      }
+      const league = universe.league;
+      if (league?.version !== 2) {
+        throw recoveryConflict('hoop legacy: the recovery market needs a canonical league');
+      }
+      const state = unsignedStateOf(universe, career);
+      if (state === null) {
+        throw recoveryConflict('hoop legacy: the controlled player is not in free agency');
+      }
+      const team = league.teams.find((candidate) => candidate.franchiseId === command.franchiseId);
+      if (team === undefined) {
+        throw recoveryConflict(`hoop legacy: ${command.franchiseId} is not a live franchise`);
+      }
+      if (team.roster.length >= HOOP_LEGACY_MAX_ROSTER_PLAYERS_PER_TEAM) {
+        throw recoveryConflict(`hoop legacy: ${command.franchiseId} has no opening for a tryout`);
+      }
+      const seasonAttempts = attemptsThisSeasonOf(career, universe.seasonKey);
+      if (seasonAttempts.length >= HOOP_LEGACY_UNSIGNED_RECOVERY_MAX_ATTEMPTS_PER_SEASON) {
+        throw recoveryConflict(
+          'hoop legacy: this athlete has used every tryout this season; the league calendar must move on',
+        );
+      }
 
-  const universe = await dependencies.repository.open(command.universeId);
-  if (universe === null) {
-    throw new Error(`hoop legacy: universe ${command.universeId} was not found`);
-  }
-  if (universe.revision !== command.expectedRevision) {
-    return hoopLegacyStaleOutcome(command.expectedRevision, universe.revision);
-  }
-  const career = universe.career ?? null;
-  if (career === null || career.status !== 'free-agent') {
-    throw recoveryConflict('hoop legacy: this career is not an unsigned free agent');
-  }
-  const league = universe.league;
-  if (league?.version !== 2) {
-    throw recoveryConflict('hoop legacy: the recovery market needs a canonical league');
-  }
-  const state = unsignedStateOf(universe, career);
-  if (state === null) {
-    throw recoveryConflict('hoop legacy: the controlled player is not in free agency');
-  }
-  const team = league.teams.find((candidate) => candidate.franchiseId === command.franchiseId);
-  if (team === undefined) {
-    throw recoveryConflict(`hoop legacy: ${command.franchiseId} is not a live franchise`);
-  }
-  if (team.roster.length >= HOOP_LEGACY_MAX_ROSTER_PLAYERS_PER_TEAM) {
-    throw recoveryConflict(`hoop legacy: ${command.franchiseId} has no opening for a tryout`);
-  }
-  const seasonAttempts = attemptsThisSeasonOf(career, universe.seasonKey);
-  if (seasonAttempts.length >= HOOP_LEGACY_UNSIGNED_RECOVERY_MAX_ATTEMPTS_PER_SEASON) {
-    throw recoveryConflict(
-      'hoop legacy: this athlete has used every tryout this season; the league calendar must move on',
-    );
-  }
+      const result = evaluateHoopLegacyUnsignedTryout({
+        seed: universe.seed,
+        seasonKey: universe.seasonKey,
+        player: {
+          player: state.player,
+          age: state.age,
+          ...(state.developmentCaps === undefined
+            ? {}
+            : { developmentCaps: state.developmentCaps }),
+        },
+        team: {
+          franchiseId: command.franchiseId,
+          roster: team.roster.map((candidate) => ({
+            player: candidate.player,
+            age: candidate.age,
+          })),
+        },
+        focusRating: command.focusRating,
+      });
 
-  const result = evaluateHoopLegacyUnsignedTryout({
-    seed: universe.seed,
-    seasonKey: universe.seasonKey,
-    player: {
-      player: state.player,
-      age: state.age,
-      ...(state.developmentCaps === undefined ? {} : { developmentCaps: state.developmentCaps }),
+      const attempt: HoopLegacyUnsignedRecoveryAttempt = {
+        attemptId: attemptIdOf({ universeId: command.universeId, commandId: command.commandId }),
+        commandId: command.commandId,
+        seasonKey: universe.seasonKey,
+        franchiseId: command.franchiseId,
+        focusRating: command.focusRating,
+        outcome: result.outcome,
+        fit: result.fit,
+        evidenceScore: result.evidenceScore,
+        bar: result.bar,
+        ratingBefore: result.ratingBefore,
+        ratingAfter: result.ratingAfter,
+        cap: result.cap,
+        overallBefore: result.overallBefore,
+        overallAfter: result.overallAfter,
+        offerId: result.offer?.offerId ?? null,
+        reason: result.reason,
+        committedAtIso: command.committedAtIso,
+      };
+      const nextState: HoopLegacyPlayerState = {
+        ...state,
+        player: {
+          ...state.player,
+          ratings: { ...state.player.ratings, [command.focusRating]: result.ratingAfter },
+          overall: result.overallAfter,
+        },
+      };
+      const offers = hoopLegacyUnsignedRecoveryOffers({
+        currentOffers: hoopLegacyFreeAgentOffersOf(universe, career),
+        franchiseId: command.franchiseId,
+        offer: result.offer,
+      });
+      const attempts = [...(career.unsignedRecoveryAttempts ?? []), attempt].slice(-24);
+      const nextCareer: HoopLegacyCareer = {
+        ...career,
+        freeAgentOffers: offers.map((offer) => ({ ...offer, role: { ...offer.role } })),
+        unsignedRecoveryAttempts: attempts,
+      };
+      const nextUniverse: HoopLegacyUniverse = {
+        ...universe,
+        revision: command.expectedRevision + 1,
+        league: {
+          ...league,
+          freeAgents: league.freeAgents.map((candidate) =>
+            candidate.player.playerId === career.controlledPlayerId ? nextState : candidate,
+          ),
+        },
+        career: nextCareer,
+      };
+      const receipt: HoopLegacyUnsignedRecoveryReceipt = {
+        ...hoopLegacyCareerReceiptBase(command, universe, career),
+        seasonKey: universe.seasonKey,
+        attemptId: attempt.attemptId,
+        franchiseId: command.franchiseId,
+        focusRating: command.focusRating,
+        outcome: result.outcome,
+        offerId: result.offer?.offerId ?? null,
+        ratingBefore: result.ratingBefore,
+        ratingAfter: result.ratingAfter,
+        cap: result.cap,
+        overallBefore: result.overallBefore,
+        overallAfter: result.overallAfter,
+        committedAtIso: command.committedAtIso,
+      };
+      const commit = hoopLegacyUnsignedRecoveryCommitInputSchema.parse({
+        command,
+        universe: nextUniverse,
+        receipt,
+      });
+      return hoopLegacyCareerCommitStep(() =>
+        dependencies.repository.commitUnsignedRecovery(commit),
+      );
     },
-    team: {
-      franchiseId: command.franchiseId,
-      roster: team.roster.map((candidate) => ({
-        player: candidate.player,
-        age: candidate.age,
-      })),
-    },
-    focusRating: command.focusRating,
   });
-
-  const attempt: HoopLegacyUnsignedRecoveryAttempt = {
-    attemptId: attemptIdOf({ universeId: command.universeId, commandId: command.commandId }),
-    commandId: command.commandId,
-    seasonKey: universe.seasonKey,
-    franchiseId: command.franchiseId,
-    focusRating: command.focusRating,
-    outcome: result.outcome,
-    fit: result.fit,
-    evidenceScore: result.evidenceScore,
-    bar: result.bar,
-    ratingBefore: result.ratingBefore,
-    ratingAfter: result.ratingAfter,
-    cap: result.cap,
-    overallBefore: result.overallBefore,
-    overallAfter: result.overallAfter,
-    offerId: result.offer?.offerId ?? null,
-    reason: result.reason,
-    committedAtIso: command.committedAtIso,
-  };
-  const nextState: HoopLegacyPlayerState = {
-    ...state,
-    player: {
-      ...state.player,
-      ratings: { ...state.player.ratings, [command.focusRating]: result.ratingAfter },
-      overall: result.overallAfter,
-    },
-  };
-  const offers = hoopLegacyUnsignedRecoveryOffers({
-    currentOffers: hoopLegacyFreeAgentOffersOf(universe, career),
-    franchiseId: command.franchiseId,
-    offer: result.offer,
-  });
-  const attempts = [...(career.unsignedRecoveryAttempts ?? []), attempt].slice(-24);
-  const nextCareer: HoopLegacyCareer = {
-    ...career,
-    freeAgentOffers: offers.map((offer) => ({ ...offer, role: { ...offer.role } })),
-    unsignedRecoveryAttempts: attempts,
-  };
-  const nextUniverse: HoopLegacyUniverse = {
-    ...universe,
-    revision: command.expectedRevision + 1,
-    league: {
-      ...league,
-      freeAgents: league.freeAgents.map((candidate) =>
-        candidate.player.playerId === career.controlledPlayerId ? nextState : candidate,
-      ),
-    },
-    career: nextCareer,
-  };
-  const receipt: HoopLegacyUnsignedRecoveryReceipt = {
-    commandId: command.commandId,
-    universeId: command.universeId,
-    revisionBefore: universe.revision,
-    revisionAfter: universe.revision + 1,
-    draftId: career.draftId,
-    careerId: career.careerId,
-    controlledPlayerId: career.controlledPlayerId,
-    seasonKey: universe.seasonKey,
-    attemptId: attempt.attemptId,
-    franchiseId: command.franchiseId,
-    focusRating: command.focusRating,
-    outcome: result.outcome,
-    offerId: result.offer?.offerId ?? null,
-    ratingBefore: result.ratingBefore,
-    ratingAfter: result.ratingAfter,
-    cap: result.cap,
-    overallBefore: result.overallBefore,
-    overallAfter: result.overallAfter,
-    committedAtIso: command.committedAtIso,
-  };
-  const commit = hoopLegacyUnsignedRecoveryCommitInputSchema.parse({
-    command,
-    universe: nextUniverse,
-    receipt,
-  });
-  try {
-    const committed = await dependencies.repository.commitUnsignedRecovery(commit);
-    return {
-      kind: committed.status,
-      receipt: committed.receipt,
-      ...(await reloadSnapshot(command.universeId, dependencies)),
-    };
-  } catch (error) {
-    return hoopLegacyStaleOutcomeForSaveError({
-      error,
-      expectedRevision: command.expectedRevision,
-      fallbackActualRevision: universe.revision,
-      loadLatestUniverse: () => dependencies.repository.open(command.universeId),
-    });
-  }
 }

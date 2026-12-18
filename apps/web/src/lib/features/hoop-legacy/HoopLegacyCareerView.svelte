@@ -14,7 +14,6 @@
   } from '@lucide/svelte';
   import PortraitFace from '#lib/components/PortraitFace.svelte';
   import PlayerFace from '#lib/components/PlayerFace.svelte';
-  import TeamLogo from '#lib/components/TeamLogo.svelte';
   import { initialsOf } from '#lib/branding.js';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
@@ -36,6 +35,9 @@
   import HoopLegacyAuditionPanel from './HoopLegacyAuditionPanel.svelte';
   import HoopLegacyDevelopmentPanel from './HoopLegacyDevelopmentPanel.svelte';
   import HoopLegacyPositionAssignmentCard from './HoopLegacyPositionAssignmentCard.svelte';
+  import HoopLegacyFactsList from './HoopLegacyFactsList.svelte';
+  import HoopLegacyPanelHead from './HoopLegacyPanelHead.svelte';
+  import HoopLegacyTeamMark from './HoopLegacyTeamMark.svelte';
   import { hoopLegacyCareerNavItemsOf } from './hoop-legacy-view.js';
   import type {
     HoopLegacyCareerViewProps,
@@ -154,18 +156,7 @@
 </script>
 
 {#snippet teamMark(team: HoopLegacyTeamView, className: string)}
-  {#if manifest && team.teamExternalId && !team.neutral}
-    <TeamLogo
-      {manifest}
-      franchiseId={team.id}
-      teamExternalId={team.teamExternalId}
-      logoCandidates={[...(team.logoCandidates ?? [])]}
-      {className}
-      eager
-    />
-  {:else}
-    <span class="hl-team-fallback {className}" aria-hidden="true">{team.abbreviation}</span>
-  {/if}
+  <HoopLegacyTeamMark {team} {manifest} {className} variant="career" />
 {/snippet}
 
 {#snippet playerChip(playerId: string, displayName: string, caption: string, detail: string | null)}
@@ -284,7 +275,7 @@
 
     <div class="hl-career-copy">
       <div class="hl-career-kickers">
-        <span class="hl-kicker">Your career · {view.seasonLabel}</span>
+        <span class="hl-kicker hl-kicker--sans">Your career · {view.seasonLabel}</span>
         <Badge tone="accent">{universe.leagueLabel}</Badge>
         {#if view.statusLabel}
           <Badge
@@ -361,7 +352,7 @@
 {#snippet statLinePanel(statLine: HoopLegacySeasonStatLineView)}
   <Panel as="section" padding="md" class="hl-stat-line" aria-label="Current-season stat line">
     <div class="hl-rail-head">
-      <p class="hl-kicker">This season</p>
+      <p class="hl-kicker hl-kicker--sans">This season</p>
       <Badge tone={statLine.hasPlayoffs ? 'accent' : 'neutral'}>
         {statLine.hasPlayoffs ? 'Regular season and playoffs' : 'Regular season'}
       </Badge>
@@ -402,14 +393,17 @@
 
 {#snippet decisionPanel(decision: HoopLegacyDecisionView)}
   <Panel as="section" padding="lg" class="hl-action hl-decision" aria-label="Next game decision">
-    <div class="hl-action-head">
-      <div>
-        <p class="hl-kicker">{decision.phaseLabel} · Decision required</p>
-        <h2 class="hl-action-title">{decision.headline}</h2>
-        <p class="hl-action-copy">{decision.description}</p>
-      </div>
-      <Badge tone="accent">{decision.fixture.label}</Badge>
-    </div>
+    <HoopLegacyPanelHead
+      kicker={`${decision.phaseLabel} · Decision required`}
+      title={decision.headline}
+      level={2}
+      titleClass="hl-action-title"
+      roomy
+      badgeTone="accent"
+      badgeLabel={decision.fixture.label}
+    >
+      <p class="hl-action-copy">{decision.description}</p>
+    </HoopLegacyPanelHead>
 
     {@render athleteStrip(decision.health ?? null)}
 
@@ -534,24 +528,21 @@
 
 {#snippet actionPanel(view: HoopLegacySeasonView)}
   <Panel as="section" padding="lg" class="hl-action" aria-label="Career actions">
-    <div class="hl-action-head">
-      <div>
-        <p class="hl-kicker">
-          {view.stage === 'postseason' ? 'Playoff push' : 'Next up'}
-        </p>
-        <h2 class="hl-action-title">
-          {view.stage === 'complete'
-            ? 'Your season is saved'
-            : view.stage === 'postseason'
-              ? 'Advance the postseason'
-              : 'Play your next game'}
-        </h2>
-        <p class="hl-action-copy">{view.description}</p>
-      </div>
-      {#if view.nextFixture !== null}
-        <Badge tone="primary">{view.nextFixture.label}</Badge>
-      {/if}
-    </div>
+    <HoopLegacyPanelHead
+      kicker={view.stage === 'postseason' ? 'Playoff push' : 'Next up'}
+      title={view.stage === 'complete'
+        ? 'Your season is saved'
+        : view.stage === 'postseason'
+          ? 'Advance the postseason'
+          : 'Play your next game'}
+      level={2}
+      titleClass="hl-action-title"
+      roomy
+      badgeTone="primary"
+      badgeLabel={view.nextFixture !== null ? view.nextFixture.label : undefined}
+    >
+      <p class="hl-action-copy">{view.description}</p>
+    </HoopLegacyPanelHead>
 
     {@render athleteStrip(view.health ?? null)}
 
@@ -610,7 +601,7 @@
   >
     <div class="hl-last-result-head">
       <div>
-        <p class="hl-kicker">Last game · {result.finalLabel}</p>
+        <p class="hl-kicker hl-kicker--sans">Last game · {result.finalLabel}</p>
         <h3>{result.fixture.away.label} at {result.fixture.home.label}</h3>
       </div>
       <div class="hl-last-result-badges">
@@ -686,7 +677,7 @@
   <div class="hl-rail-stack">
     <Panel as="section" padding="md" class="hl-progress-panel" aria-label="Season progress">
       <div class="hl-rail-head">
-        <p class="hl-kicker">Season status</p>
+        <p class="hl-kicker hl-kicker--sans">Season status</p>
         <Badge tone={view.stage === 'complete' ? 'positive' : 'primary'}>{view.stageLabel}</Badge>
       </div>
       <h3 class="hl-rail-title">{view.statusLabel}</h3>
@@ -715,20 +706,17 @@
         {/if}
       </div>
 
-      <dl class="hl-rail-facts">
-        <div>
-          <dt>League games</dt>
-          <dd>{view.progress.leagueGamesPlayed} / {view.progress.leagueGamesTotal}</dd>
-        </div>
-        <div>
-          <dt>Playoff games</dt>
-          <dd>{view.progress.playoffGamesPlayed}</dd>
-        </div>
-        <div>
-          <dt>Save</dt>
-          <dd>{universe.savedAtLabel ?? 'Saved on this device'}</dd>
-        </div>
-      </dl>
+      <HoopLegacyFactsList
+        variant="rail"
+        items={[
+          {
+            label: 'League games',
+            value: `${view.progress.leagueGamesPlayed} / ${view.progress.leagueGamesTotal}`,
+          },
+          { label: 'Playoff games', value: String(view.progress.playoffGamesPlayed) },
+          { label: 'Save', value: universe.savedAtLabel ?? 'Saved on this device' },
+        ]}
+      />
     </Panel>
 
     {#if view.statLine !== null}
@@ -736,28 +724,22 @@
     {/if}
 
     <Panel as="section" padding="md" class="hl-universe" aria-label="Universe identity">
-      <p class="hl-kicker">Universe</p>
+      <p class="hl-kicker hl-kicker--sans">Universe</p>
       <h3 class="hl-universe-name">{universe.name}</h3>
-      <dl class="hl-rail-facts">
-        <div>
-          <dt>Era</dt>
-          <dd>{universe.leagueLabel}</dd>
-        </div>
-        <div>
-          <dt>League</dt>
-          <dd>{universe.teamCount} teams</dd>
-        </div>
-        <div>
-          <dt>Roster</dt>
-          <dd>{universe.seasonLabel}</dd>
-        </div>
-      </dl>
+      <HoopLegacyFactsList
+        variant="rail"
+        items={[
+          { label: 'Era', value: universe.leagueLabel },
+          { label: 'League', value: `${universe.teamCount} teams` },
+          { label: 'Roster', value: universe.seasonLabel },
+        ]}
+      />
     </Panel>
 
     {#if view.news.length > 0}
       <Panel as="section" padding="md" class="hl-wire" aria-label="Season wire">
         <div class="hl-rail-head">
-          <p class="hl-kicker">Season wire</p>
+          <p class="hl-kicker hl-kicker--sans">Season wire</p>
           <Newspaper size={16} aria-hidden="true" />
         </div>
         <ol class="hl-wire-list">
@@ -1013,10 +995,6 @@
     outline-offset: 1px;
   }
 
-  .hl-anchor {
-    scroll-margin-block-start: 5rem;
-  }
-
   .hl-anchor:focus-visible {
     outline: 2px solid var(--hl-focus);
     outline-offset: 4px;
@@ -1227,16 +1205,6 @@
     font-weight: 600;
   }
 
-  .hl-kicker {
-    color: var(--hl-focus);
-    font-family: var(--font-sans);
-    font-size: 0.6875rem;
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    line-height: 1.4;
-    text-transform: uppercase;
-  }
-
   :global(.hl-action) {
     position: relative;
     overflow: hidden;
@@ -1265,26 +1233,6 @@
       opacity: 1;
       transform: none;
     }
-  }
-
-  .hl-action-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 0.75rem;
-  }
-
-  .hl-action-title {
-    margin: 0.2rem 0 0;
-    color: var(--hl-paper);
-    font-family: var(--font-display);
-    font-size: clamp(1.7rem, 3.4vw, 2.3rem);
-    font-weight: 900;
-    letter-spacing: -0.01em;
-    line-height: 0.98;
-    overflow-wrap: anywhere;
-    text-transform: uppercase;
   }
 
   .hl-action-copy {
@@ -1324,11 +1272,6 @@
   }
 
   :global(.hl-matchup-logo) {
-    width: 3rem;
-    height: 3rem;
-  }
-
-  .hl-team-fallback.hl-matchup-logo {
     width: 3rem;
     height: 3rem;
   }
@@ -1432,11 +1375,6 @@
     flex: 0 0 auto;
   }
 
-  .hl-team-fallback.hl-gameday-athlete-logo {
-    width: 2rem;
-    height: 2rem;
-  }
-
   .hl-gameday-chip {
     padding: 0.22rem 0.5rem;
     border: 1px solid var(--hl-line-strong);
@@ -1522,19 +1460,6 @@
     line-height: 1.3;
   }
 
-  .hl-team-fallback {
-    display: inline-grid;
-    width: 2.25rem;
-    height: 2.25rem;
-    place-items: center;
-    border: 1px dashed color-mix(in srgb, var(--hl-muted) 65%, transparent);
-    border-radius: 0.3rem;
-    color: var(--hl-muted);
-    font-family: var(--font-mono);
-    font-size: 0.55rem;
-    font-weight: 700;
-  }
-
   .hl-decision-role {
     display: flex;
     flex-wrap: wrap;
@@ -1618,11 +1543,6 @@
   .hl-approach:hover {
     border-color: var(--hl-focus);
     transform: translateY(-1px);
-  }
-
-  .hl-approach:has(.hl-approach-input:focus-visible) {
-    outline: 2px solid var(--hl-focus);
-    outline-offset: 2px;
   }
 
   .hl-approach[data-selected='true'] {
@@ -1771,11 +1691,6 @@
     border-color: color-mix(in srgb, var(--hl-gold) 45%, var(--hl-line));
   }
 
-  .hl-training-option:has(.hl-training-input:focus-visible) {
-    outline: 2px solid var(--hl-focus);
-    outline-offset: 2px;
-  }
-
   .hl-training-option[data-selected='true'] {
     border-color: var(--hl-gold);
     background: color-mix(in srgb, var(--hl-gold) 10%, transparent);
@@ -1805,20 +1720,6 @@
 
   .hl-training-skip {
     border-style: dashed;
-  }
-
-  .hl-action-buttons {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.625rem;
-    margin-top: 1rem;
-  }
-
-  .hl-action-note {
-    margin: 0.7rem 0 0;
-    color: var(--hl-muted);
-    font-size: 0.72rem;
-    line-height: 1.5;
   }
 
   :global(.hl-last-result) {
@@ -1882,11 +1783,6 @@
   }
 
   :global(.hl-final-logo) {
-    width: 2.75rem;
-    height: 2.75rem;
-  }
-
-  .hl-team-fallback.hl-final-logo {
     width: 2.75rem;
     height: 2.75rem;
   }
@@ -2028,37 +1924,6 @@
     color: var(--hl-muted);
     font-size: 0.66rem;
     line-height: 1.45;
-  }
-
-  .hl-rail-facts {
-    display: grid;
-    gap: 0.5rem;
-    margin: 0.85rem 0 0;
-    padding-top: 0.7rem;
-    border-top: 1px solid var(--hl-line);
-  }
-
-  .hl-rail-facts > div {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.75rem;
-  }
-
-  .hl-rail-facts dt {
-    color: var(--hl-muted);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
-  .hl-rail-facts dd {
-    margin: 0;
-    color: var(--hl-paper);
-    font-size: 0.76rem;
-    font-weight: 600;
-    text-align: right;
   }
 
   :global(.hl-universe) {
@@ -2251,8 +2116,7 @@
       padding: 0.65rem 0.4rem;
     }
 
-    :global(.hl-matchup-logo),
-    .hl-team-fallback.hl-matchup-logo {
+    :global(.hl-matchup-logo) {
       width: 2.4rem;
       height: 2.4rem;
     }
@@ -2339,8 +2203,7 @@
       gap: 0.45rem;
     }
 
-    :global(.hl-final-logo),
-    .hl-team-fallback.hl-final-logo {
+    :global(.hl-final-logo) {
       width: 2.2rem;
       height: 2.2rem;
     }

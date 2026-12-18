@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
 import { eraIdSchema, franchiseIdSchema, playerIdSchema, seedSchema } from './ids.ts';
 import { slotIndexSchema } from './lineup.ts';
 import { positionUnionSchema } from './positions.ts';
@@ -41,10 +42,7 @@ export const classicDraftStateSchema = z
   })
   .superRefine((state, ctx) => {
     if (state.status === 'drafting' && state.roll === null) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'a drafting classic draft must carry an active roll',
-      });
+      addIssue(ctx, 'a drafting classic draft must carry an active roll');
     }
   });
 export type ClassicDraftState = z.infer<typeof classicDraftStateSchema>;

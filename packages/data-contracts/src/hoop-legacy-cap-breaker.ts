@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { hoopLegacyRiseRatingKeySchema } from './hoop-legacy-career-entry.ts';
+import { hoopLegacyCommandIdentityShape } from './command-envelope.ts';
 import { commandIdSchema, franchiseIdSchema, idSchema, seasonKeySchema } from './ids.ts';
 
 /**
@@ -82,9 +83,7 @@ export type HoopLegacyCapBreakerGrant = z.infer<typeof hoopLegacyCapBreakerGrant
  */
 export const hoopLegacyEarnedCapBreakerCommandSchema = z
   .object({
-    universeId: idSchema,
-    expectedRevision: z.number().int().nonnegative(),
-    commandId: commandIdSchema,
+    ...hoopLegacyCommandIdentityShape,
     seasonKey: seasonKeySchema,
     committedAtIso: z.iso.datetime(),
   })
@@ -96,9 +95,7 @@ export type HoopLegacyEarnedCapBreakerCommand = z.infer<
 /** Spends one saved grant by naming it and the single attribute to raise. */
 export const hoopLegacyCapBreakerSpendCommandSchema = z
   .object({
-    universeId: idSchema,
-    expectedRevision: z.number().int().nonnegative(),
-    commandId: commandIdSchema,
+    ...hoopLegacyCommandIdentityShape,
     grantId: idSchema,
     rating: hoopLegacyRiseRatingKeySchema,
     committedAtIso: z.iso.datetime(),

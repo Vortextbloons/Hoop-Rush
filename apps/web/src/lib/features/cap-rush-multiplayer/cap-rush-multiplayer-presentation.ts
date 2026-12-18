@@ -64,6 +64,20 @@ export function remainingMs(endsAtIso: string, nowMs: number): number {
   return Math.max(0, Date.parse(endsAtIso) - nowMs);
 }
 
+/** Whether a seat has resolved its broadcast confirmation for one game. */
+export function capRushPlaybackResolved(
+  season: CapRushMultiplayerState['season'],
+  gameId: string,
+  seat: CapRushMultiplayerSeatId,
+): boolean {
+  return (
+    season?.playbackAcks.some(
+      (ack) =>
+        ack.gameId === gameId && ack.seat === seat && ack.resolved && ack.cursor === ack.total,
+    ) ?? false
+  );
+}
+
 export function clockLabel(ms: number): string {
   const total = Math.max(0, Math.ceil(ms / 1000));
   const minutes = Math.floor(total / 60);

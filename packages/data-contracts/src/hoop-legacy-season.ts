@@ -1,4 +1,10 @@
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
+import { hoopLegacyCommandIdentityShape } from './command-envelope.ts';
+import {
+  checkHoopCommandUniverseMatches,
+  checkHoopUniverseRevisionAdvance,
+} from './hoop-legacy-commit-checks.ts';
 import { fullCourtStandingsSchema } from './full-court-league.ts';
 import { fullCourtPlayerGameStatsSchema } from './full-court-season.ts';
 import {
@@ -114,54 +120,34 @@ export const hoopLegacyPregameDecisionSchema = z
   .strict()
   .superRefine((decision, context) => {
     if (decision.homeFranchiseId === decision.awayFranchiseId) {
-      context.addIssue({
-        code: 'custom',
-        path: ['awayFranchiseId'],
-        message: 'a pregame decision needs two distinct franchises',
-      });
+      addIssue(context, ['awayFranchiseId'], 'a pregame decision needs two distinct franchises');
     }
     const expectedFranchise =
       decision.side === 'home' ? decision.homeFranchiseId : decision.awayFranchiseId;
     const expectedOpponent =
       decision.side === 'home' ? decision.awayFranchiseId : decision.homeFranchiseId;
     if (decision.franchiseId !== expectedFranchise) {
-      context.addIssue({
-        code: 'custom',
-        path: ['franchiseId'],
-        message: 'the controlled franchise must match the chosen side',
-      });
+      addIssue(context, ['franchiseId'], 'the controlled franchise must match the chosen side');
     }
     if (decision.opponentFranchiseId !== expectedOpponent) {
-      context.addIssue({
-        code: 'custom',
-        path: ['opponentFranchiseId'],
-        message: 'the opponent must match the chosen side',
-      });
+      addIssue(context, ['opponentFranchiseId'], 'the opponent must match the chosen side');
     }
     const hasScheduleOrder = decision.scheduleOrder !== null;
     const hasSeriesFields =
       decision.round !== null && decision.seriesSlot !== null && decision.gameOrdinal !== null;
     if (decision.phase === 'regular-season') {
       if (!hasScheduleOrder || hasSeriesFields) {
-        context.addIssue({
-          code: 'custom',
-          path: ['phase'],
-          message: 'a regular-season decision needs only its schedule order',
-        });
+        addIssue(context, ['phase'], 'a regular-season decision needs only its schedule order');
       }
     } else if (hasScheduleOrder || !hasSeriesFields) {
-      context.addIssue({
-        code: 'custom',
-        path: ['phase'],
-        message: 'a postseason decision needs its round, series slot, and game ordinal',
-      });
+      addIssue(
+        context,
+        ['phase'],
+        'a postseason decision needs its round, series slot, and game ordinal',
+      );
     }
     if (new Set(decision.options).size !== decision.options.length) {
-      context.addIssue({
-        code: 'custom',
-        path: ['options'],
-        message: 'pregame options cannot repeat an approach',
-      });
+      addIssue(context, ['options'], 'pregame options cannot repeat an approach');
     }
   });
 export type HoopLegacyPregameDecision = z.infer<typeof hoopLegacyPregameDecisionSchema>;
@@ -200,56 +186,52 @@ export const hoopLegacySeasonCheckpointSchema = z
     const decision = checkpoint.pendingDecision;
     if (decision !== null) {
       if (checkpoint.stage === 'complete') {
-        context.addIssue({
-          code: 'custom',
-          path: ['pendingDecision'],
-          message: 'a completed season cannot keep a pending decision',
-        });
+        addIssue(context, ['pendingDecision'], 'a completed season cannot keep a pending decision');
       }
       if (decision.universeId !== checkpoint.universeId) {
-        context.addIssue({
-          code: 'custom',
-          path: ['pendingDecision', 'universeId'],
-          message: 'a pending decision must belong to the checkpoint universe',
-        });
+        addIssue(
+          context,
+          ['pendingDecision', 'universeId'],
+          'a pending decision must belong to the checkpoint universe',
+        );
       }
       if (decision.seasonKey !== checkpoint.seasonKey) {
-        context.addIssue({
-          code: 'custom',
-          path: ['pendingDecision', 'seasonKey'],
-          message: 'a pending decision must belong to the checkpoint season',
-        });
+        addIssue(
+          context,
+          ['pendingDecision', 'seasonKey'],
+          'a pending decision must belong to the checkpoint season',
+        );
       }
       if (decision.phase === 'regular-season' && checkpoint.stage !== 'regular-season') {
-        context.addIssue({
-          code: 'custom',
-          path: ['pendingDecision', 'phase'],
-          message: 'a regular-season decision requires the regular-season stage',
-        });
+        addIssue(
+          context,
+          ['pendingDecision', 'phase'],
+          'a regular-season decision requires the regular-season stage',
+        );
       }
       if (decision.phase === 'postseason' && checkpoint.stage !== 'postseason') {
-        context.addIssue({
-          code: 'custom',
-          path: ['pendingDecision', 'phase'],
-          message: 'a postseason decision requires the postseason stage',
-        });
+        addIssue(
+          context,
+          ['pendingDecision', 'phase'],
+          'a postseason decision requires the postseason stage',
+        );
       }
     }
     const development = checkpoint.pendingDevelopment ?? null;
     if (development !== null) {
       if (checkpoint.stage !== 'regular-season') {
-        context.addIssue({
-          code: 'custom',
-          path: ['pendingDevelopment'],
-          message: 'an in-season skill offer requires the regular-season stage',
-        });
+        addIssue(
+          context,
+          ['pendingDevelopment'],
+          'an in-season skill offer requires the regular-season stage',
+        );
       }
       if (checkpoint.pendingDecision === null) {
-        context.addIssue({
-          code: 'custom',
-          path: ['pendingDevelopment'],
-          message: 'an in-season skill offer must ride with a queued pregame decision',
-        });
+        addIssue(
+          context,
+          ['pendingDevelopment'],
+          'an in-season skill offer must ride with a queued pregame decision',
+        );
       } else {
         const decision = checkpoint.pendingDecision;
         if (
@@ -258,11 +240,11 @@ export const hoopLegacySeasonCheckpointSchema = z
           development.playerId !== decision.playerId ||
           development.seasonKey !== decision.seasonKey
         ) {
-          context.addIssue({
-            code: 'custom',
-            path: ['pendingDevelopment'],
-            message: 'an in-season skill offer must match its queued pregame decision',
-          });
+          addIssue(
+            context,
+            ['pendingDevelopment'],
+            'an in-season skill offer must match its queued pregame decision',
+          );
         }
       }
     }
@@ -274,25 +256,13 @@ export const hoopLegacySeasonCheckpointSchema = z
     ];
     if (checkpoint.stage === 'complete') {
       if (completeFields.some((field) => field === null)) {
-        context.addIssue({
-          code: 'custom',
-          path: ['stage'],
-          message: 'a completed season must store its champion and summary',
-        });
+        addIssue(context, ['stage'], 'a completed season must store its champion and summary');
       }
     } else if (completeFields.some((field) => field !== null)) {
-      context.addIssue({
-        code: 'custom',
-        path: ['stage'],
-        message: 'an unfinished season cannot store a champion or summary',
-      });
+      addIssue(context, ['stage'], 'an unfinished season cannot store a champion or summary');
     }
     if (checkpoint.stage === 'regular-season' && checkpoint.playoffGamesPlayed !== 0) {
-      context.addIssue({
-        code: 'custom',
-        path: ['playoffGamesPlayed'],
-        message: 'a regular season cannot have playoff games',
-      });
+      addIssue(context, ['playoffGamesPlayed'], 'a regular season cannot have playoff games');
     }
   });
 export type HoopLegacySeasonCheckpoint = z.infer<typeof hoopLegacySeasonCheckpointSchema>;
@@ -313,11 +283,11 @@ const hoopLegacyPlayoffPlayerStatsSideSchema = z
     const ids = new Set<string>();
     for (const [index, player] of players.entries()) {
       if (ids.has(player.playerId)) {
-        context.addIssue({
-          code: 'custom',
-          path: [index, 'playerId'],
-          message: `player ${player.playerId} appears more than once on one side`,
-        });
+        addIssue(
+          context,
+          [index, 'playerId'],
+          `player ${player.playerId} appears more than once on one side`,
+        );
       }
       ids.add(player.playerId);
     }
@@ -362,22 +332,15 @@ export const hoopLegacyPlayoffGameFactsSchema = z
   .strict()
   .superRefine((facts, context) => {
     if (facts.homeFranchiseId === facts.awayFranchiseId) {
-      context.addIssue({
-        code: 'custom',
-        message: 'a playoff game cannot include the same franchise twice',
-      });
+      addIssue(context, 'a playoff game cannot include the same franchise twice');
     }
     if (facts.homePoints === facts.awayPoints) {
-      context.addIssue({ code: 'custom', message: 'a completed playoff game cannot end tied' });
+      addIssue(context, 'a completed playoff game cannot end tied');
     }
     const winner =
       facts.homePoints > facts.awayPoints ? facts.homeFranchiseId : facts.awayFranchiseId;
     if (facts.winnerFranchiseId !== winner) {
-      context.addIssue({
-        code: 'custom',
-        path: ['winnerFranchiseId'],
-        message: 'playoff winner disagrees with the score',
-      });
+      addIssue(context, ['winnerFranchiseId'], 'playoff winner disagrees with the score');
     }
     if (
       facts.teamStats.home.franchiseId !== facts.homeFranchiseId ||
@@ -385,11 +348,7 @@ export const hoopLegacyPlayoffGameFactsSchema = z
       facts.teamStats.home.points !== facts.homePoints ||
       facts.teamStats.away.points !== facts.awayPoints
     ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['teamStats'],
-        message: 'playoff team facts must match the fixture and score',
-      });
+      addIssue(context, ['teamStats'], 'playoff team facts must match the fixture and score');
     }
     for (const side of ['home', 'away'] as const) {
       const team = facts.teamStats[side];
@@ -397,157 +356,129 @@ export const hoopLegacyPlayoffGameFactsSchema = z
         team.periods.length !== 4 + facts.overtimePeriods ||
         team.periods.reduce((sum, points) => sum + points, 0) !== team.points
       ) {
-        context.addIssue({
-          code: 'custom',
-          path: ['teamStats', side, 'periods'],
-          message: 'playoff period scoring must reconcile with the team score',
-        });
+        addIssue(
+          context,
+          ['teamStats', side, 'periods'],
+          'playoff period scoring must reconcile with the team score',
+        );
       }
       if (facts.outcome === 'played') {
         const playerPoints = facts.playerStats[side].reduce((sum, line) => sum + line.points, 0);
         if (facts.playerStats[side].length < 5) {
-          context.addIssue({
-            code: 'custom',
-            path: ['playerStats', side],
-            message: 'a played playoff game needs at least five player lines per side',
-          });
+          addIssue(
+            context,
+            ['playerStats', side],
+            'a played playoff game needs at least five player lines per side',
+          );
         }
         if (playerPoints !== team.points) {
-          context.addIssue({
-            code: 'custom',
-            path: ['playerStats', side],
-            message: 'playoff player points must reconcile with the team score',
-          });
+          addIssue(
+            context,
+            ['playerStats', side],
+            'playoff player points must reconcile with the team score',
+          );
         }
       } else if (facts.playerStats[side].length > 0) {
-        context.addIssue({
-          code: 'custom',
-          path: ['playerStats', side],
-          message: 'a playoff forfeit does not create player box stats',
-        });
+        addIssue(
+          context,
+          ['playerStats', side],
+          'a playoff forfeit does not create player box stats',
+        );
       }
     }
     const playerIds = [...facts.playerStats.home, ...facts.playerStats.away].map(
       (player) => player.playerId,
     );
     if (new Set(playerIds).size !== playerIds.length) {
-      context.addIssue({
-        code: 'custom',
-        path: ['playerStats'],
-        message: 'a player cannot appear on both sides of one playoff game',
-      });
+      addIssue(
+        context,
+        ['playerStats'],
+        'a player cannot appear on both sides of one playoff game',
+      );
     }
     if (facts.health.home.teamId !== facts.homeFranchiseId) {
-      context.addIssue({
-        code: 'custom',
-        path: ['health', 'home', 'teamId'],
-        message: 'home health must belong to the home franchise',
-      });
+      addIssue(
+        context,
+        ['health', 'home', 'teamId'],
+        'home health must belong to the home franchise',
+      );
     }
     if (facts.health.away.teamId !== facts.awayFranchiseId) {
-      context.addIssue({
-        code: 'custom',
-        path: ['health', 'away', 'teamId'],
-        message: 'away health must belong to the away franchise',
-      });
+      addIssue(
+        context,
+        ['health', 'away', 'teamId'],
+        'away health must belong to the away franchise',
+      );
     }
     for (const side of ['home', 'away'] as const) {
       if (facts.health[side].throughDay !== facts.dayOffset) {
-        context.addIssue({
-          code: 'custom',
-          path: ['health', side, 'throughDay'],
-          message: 'health must be current through the playoff game day',
-        });
+        addIssue(
+          context,
+          ['health', side, 'throughDay'],
+          'health must be current through the playoff game day',
+        );
       }
     }
     for (const [index, injury] of facts.injuries.entries()) {
       if (injury.teamId !== facts.homeFranchiseId && injury.teamId !== facts.awayFranchiseId) {
-        context.addIssue({
-          code: 'custom',
-          path: ['injuries', index, 'teamId'],
-          message: 'an injury must belong to one of the playoff teams',
-        });
+        addIssue(
+          context,
+          ['injuries', index, 'teamId'],
+          'an injury must belong to one of the playoff teams',
+        );
       }
       if (injury.onsetDay !== facts.dayOffset) {
-        context.addIssue({
-          code: 'custom',
-          path: ['injuries', index, 'onsetDay'],
-          message: 'an injury must occur on the playoff game day',
-        });
+        addIssue(
+          context,
+          ['injuries', index, 'onsetDay'],
+          'an injury must occur on the playoff game day',
+        );
       }
     }
     const forfeiting = new Set(facts.forfeitFranchiseIds);
     if (forfeiting.size !== facts.forfeitFranchiseIds.length) {
-      context.addIssue({
-        code: 'custom',
-        path: ['forfeitFranchiseIds'],
-        message: 'a forfeit cannot repeat the same franchise',
-      });
+      addIssue(context, ['forfeitFranchiseIds'], 'a forfeit cannot repeat the same franchise');
     }
     for (const forfeitId of forfeiting) {
       if (forfeitId !== facts.homeFranchiseId && forfeitId !== facts.awayFranchiseId) {
-        context.addIssue({
-          code: 'custom',
-          path: ['forfeitFranchiseIds'],
-          message: `forfeit references unknown franchise ${forfeitId}`,
-        });
+        addIssue(
+          context,
+          ['forfeitFranchiseIds'],
+          `forfeit references unknown franchise ${forfeitId}`,
+        );
       }
     }
     if (facts.outcome === 'played') {
       if (facts.forfeitFranchiseIds.length > 0) {
-        context.addIssue({
-          code: 'custom',
-          path: ['forfeitFranchiseIds'],
-          message: 'a played playoff game cannot record a forfeit',
-        });
+        addIssue(context, ['forfeitFranchiseIds'], 'a played playoff game cannot record a forfeit');
       }
       return;
     }
     if (facts.forfeitFranchiseIds.length === 0) {
-      context.addIssue({
-        code: 'custom',
-        path: ['forfeitFranchiseIds'],
-        message: 'a playoff forfeit must name the short-handed side',
-      });
+      addIssue(
+        context,
+        ['forfeitFranchiseIds'],
+        'a playoff forfeit must name the short-handed side',
+      );
     }
     if (facts.injuries.length > 0) {
-      context.addIssue({
-        code: 'custom',
-        path: ['injuries'],
-        message: 'a playoff forfeit does not draw new injuries',
-      });
+      addIssue(context, ['injuries'], 'a playoff forfeit does not draw new injuries');
     }
     const homeForfeited = forfeiting.has(facts.homeFranchiseId);
     const awayForfeited = forfeiting.has(facts.awayFranchiseId);
     if (homeForfeited && awayForfeited) {
       if (facts.winnerFranchiseId !== facts.homeFranchiseId) {
-        context.addIssue({
-          code: 'custom',
-          path: ['winnerFranchiseId'],
-          message: 'a double forfeit is settled by the home side',
-        });
+        addIssue(context, ['winnerFranchiseId'], 'a double forfeit is settled by the home side');
       }
     } else if (homeForfeited && facts.winnerFranchiseId !== facts.awayFranchiseId) {
-      context.addIssue({
-        code: 'custom',
-        path: ['winnerFranchiseId'],
-        message: 'the non-forfeiting side must win',
-      });
+      addIssue(context, ['winnerFranchiseId'], 'the non-forfeiting side must win');
     } else if (awayForfeited && facts.winnerFranchiseId !== facts.homeFranchiseId) {
-      context.addIssue({
-        code: 'custom',
-        path: ['winnerFranchiseId'],
-        message: 'the non-forfeiting side must win',
-      });
+      addIssue(context, ['winnerFranchiseId'], 'the non-forfeiting side must win');
     }
     const loserPoints =
       facts.winnerFranchiseId === facts.homeFranchiseId ? facts.awayPoints : facts.homePoints;
     if (loserPoints !== 0) {
-      context.addIssue({
-        code: 'custom',
-        path: ['homePoints'],
-        message: 'a forfeit awards no points to the short-handed side',
-      });
+      addIssue(context, ['homePoints'], 'a forfeit awards no points to the short-handed side');
     }
   });
 export type HoopLegacyPlayoffGameFacts = z.infer<typeof hoopLegacyPlayoffGameFactsSchema>;
@@ -650,27 +581,27 @@ export const hoopLegacySeasonSummarySchema = z
   .strict()
   .superRefine((summary, context) => {
     if (summary.championFranchiseId === summary.runnerUpFranchiseId) {
-      context.addIssue({
-        code: 'custom',
-        path: ['runnerUpFranchiseId'],
-        message: 'the champion and runner-up must be different franchises',
-      });
+      addIssue(
+        context,
+        ['runnerUpFranchiseId'],
+        'the champion and runner-up must be different franchises',
+      );
     }
     if (summary.controlledPlayer !== null) {
       if (summary.controlledPlayer.seasonKey !== summary.seasonKey) {
-        context.addIssue({
-          code: 'custom',
-          path: ['controlledPlayer', 'seasonKey'],
-          message: 'the controlled player summary must belong to the season',
-        });
+        addIssue(
+          context,
+          ['controlledPlayer', 'seasonKey'],
+          'the controlled player summary must belong to the season',
+        );
       }
       if (summary.teamRecord !== null && summary.controlledPlayer.franchiseId !== null) {
         if (summary.teamRecord.franchiseId !== summary.controlledPlayer.franchiseId) {
-          context.addIssue({
-            code: 'custom',
-            path: ['teamRecord', 'franchiseId'],
-            message: 'the team record must belong to the controlled player',
-          });
+          addIssue(
+            context,
+            ['teamRecord', 'franchiseId'],
+            'the team record must belong to the controlled player',
+          );
         }
       }
     }
@@ -718,27 +649,25 @@ export const hoopLegacySeasonBatchReceiptSchema = z
   .strict()
   .superRefine((receipt, context) => {
     if (receipt.revisionAfter !== receipt.revisionBefore + Math.max(1, receipt.fixtureIds.length)) {
-      context.addIssue({
-        code: 'custom',
-        path: ['revisionAfter'],
-        message: 'a season batch must advance by its committed fixture count',
-      });
+      addIssue(
+        context,
+        ['revisionAfter'],
+        'a season batch must advance by its committed fixture count',
+      );
     }
     if (receipt.fixtureIndexAfter !== receipt.fixtureIndexBefore + receipt.fixtureIds.length) {
-      context.addIssue({
-        code: 'custom',
-        path: ['fixtureIndexAfter'],
-        message: 'a season batch must advance by its committed fixture count',
-      });
+      addIssue(
+        context,
+        ['fixtureIndexAfter'],
+        'a season batch must advance by its committed fixture count',
+      );
     }
   });
 export type HoopLegacySeasonBatchReceipt = z.infer<typeof hoopLegacySeasonBatchReceiptSchema>;
 
 export const hoopLegacyPregameChoiceCommandSchema = z
   .object({
-    universeId: idSchema,
-    expectedRevision: z.number().int().nonnegative(),
-    commandId: commandIdSchema,
+    ...hoopLegacyCommandIdentityShape,
     decisionId: idSchema,
     approach: hoopLegacyApproachSchema,
     /** V1.5 queued skill selection; omitted or null when the offer is skipped. */
@@ -768,28 +697,16 @@ export const hoopLegacyPregameChoiceReceiptSchema = z
   .strict()
   .superRefine((receipt, context) => {
     if (receipt.revisionAfter !== receipt.revisionBefore + 1) {
-      context.addIssue({
-        code: 'custom',
-        path: ['revisionAfter'],
-        message: 'a pregame choice must advance one revision',
-      });
+      addIssue(context, ['revisionAfter'], 'a pregame choice must advance one revision');
     }
     if (
       receipt.playerId !== receipt.applied.playerId ||
       receipt.approach !== receipt.applied.approach
     ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['applied'],
-        message: 'a choice receipt must describe the applied approach',
-      });
+      addIssue(context, ['applied'], 'a choice receipt must describe the applied approach');
     }
     if (receipt.development != null && receipt.development.playerId !== receipt.playerId) {
-      context.addIssue({
-        code: 'custom',
-        path: ['development'],
-        message: 'a development recap must belong to the chosen athlete',
-      });
+      addIssue(context, ['development'], 'a development recap must belong to the chosen athlete');
     }
   });
 export type HoopLegacyPregameChoiceReceipt = z.infer<typeof hoopLegacyPregameChoiceReceiptSchema>;
@@ -804,86 +721,80 @@ export const hoopLegacySeasonBatchCommitInputSchema = z
   .strict()
   .superRefine((input, context) => {
     const { command, universe, checkpoint, facts } = input;
-    if (command.universeId !== universe.universeId) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'universeId'],
-        message: 'the command and universe must name the same universe',
-      });
-    }
-    if (universe.revision !== command.expectedRevision + Math.max(1, facts.length)) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'revision'],
-        message: 'a season batch must advance by its committed fixture count',
-      });
-    }
+    checkHoopCommandUniverseMatches(context, command, universe);
+    checkHoopUniverseRevisionAdvance(
+      context,
+      command,
+      universe,
+      'a season batch must advance by its committed fixture count',
+      Math.max(1, facts.length),
+    );
     if (
       universe.nextFixtureIndex !== command.expectedFixtureIndex + facts.length ||
       command.expectedFixtureIndex > universe.nextFixtureIndex
     ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'nextFixtureIndex'],
-        message: 'a season batch must commit the contiguous fixtures it names',
-      });
+      addIssue(
+        context,
+        ['universe', 'nextFixtureIndex'],
+        'a season batch must commit the contiguous fixtures it names',
+      );
     }
     if (
       checkpoint.universeId !== universe.universeId ||
       checkpoint.seasonKey !== universe.seasonKey
     ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['checkpoint'],
-        message: 'the season checkpoint must belong to the universe and season',
-      });
+      addIssue(
+        context,
+        ['checkpoint'],
+        'the season checkpoint must belong to the universe and season',
+      );
     }
     if (
       checkpoint.pendingDecision !== null &&
       checkpoint.pendingDecision.phase !== 'regular-season'
     ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['checkpoint', 'pendingDecision', 'phase'],
-        message: 'a season batch may only stop at a regular-season decision',
-      });
+      addIssue(
+        context,
+        ['checkpoint', 'pendingDecision', 'phase'],
+        'a season batch may only stop at a regular-season decision',
+      );
     }
     if (
       checkpoint.pendingDecision !== null &&
       checkpoint.pendingDecision.scheduleOrder !== universe.nextFixtureIndex
     ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['checkpoint', 'pendingDecision', 'scheduleOrder'],
-        message: 'a pending decision must point at the next scheduled fixture',
-      });
+      addIssue(
+        context,
+        ['checkpoint', 'pendingDecision', 'scheduleOrder'],
+        'a pending decision must point at the next scheduled fixture',
+      );
     }
     const pendingDevelopment = checkpoint.pendingDevelopment ?? null;
     if (pendingDevelopment !== null) {
       if (checkpoint.pendingDecision === null) {
-        context.addIssue({
-          code: 'custom',
-          path: ['checkpoint', 'pendingDevelopment'],
-          message: 'a queued skill offer must ride with a pending pregame decision',
-        });
+        addIssue(
+          context,
+          ['checkpoint', 'pendingDevelopment'],
+          'a queued skill offer must ride with a pending pregame decision',
+        );
       } else if (
         pendingDevelopment.scheduleOrder !== universe.nextFixtureIndex ||
         pendingDevelopment.fixtureId !== checkpoint.pendingDecision.fixtureId
       ) {
-        context.addIssue({
-          code: 'custom',
-          path: ['checkpoint', 'pendingDevelopment'],
-          message: 'a queued skill offer must point at the next scheduled fixture',
-        });
+        addIssue(
+          context,
+          ['checkpoint', 'pendingDevelopment'],
+          'a queued skill offer must point at the next scheduled fixture',
+        );
       }
     }
     facts.forEach((fact, index) => {
       if (fact.scheduleOrder !== command.expectedFixtureIndex + index) {
-        context.addIssue({
-          code: 'custom',
-          path: ['facts', index, 'scheduleOrder'],
-          message: 'committed facts must be in contiguous schedule order',
-        });
+        addIssue(
+          context,
+          ['facts', index, 'scheduleOrder'],
+          'committed facts must be in contiguous schedule order',
+        );
       }
     });
   });
@@ -916,85 +827,70 @@ export const hoopLegacyPregameChoiceCommitInputSchema = z
   .superRefine((input, context) => {
     const { universe, checkpoint, decision, facts, applied, development } = input;
     if (decision.phase !== 'regular-season') {
-      context.addIssue({
-        code: 'custom',
-        path: ['decision', 'phase'],
-        message: 'a regular-season choice needs a regular-season decision',
-      });
+      addIssue(
+        context,
+        ['decision', 'phase'],
+        'a regular-season choice needs a regular-season decision',
+      );
     }
     if (applied.playerId !== decision.playerId || applied.approach !== input.command.approach) {
-      context.addIssue({
-        code: 'custom',
-        path: ['applied'],
-        message: 'the applied approach must match the chosen decision and option',
-      });
+      addIssue(
+        context,
+        ['applied'],
+        'the applied approach must match the chosen decision and option',
+      );
     }
-    if (input.command.universeId !== universe.universeId) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'universeId'],
-        message: 'the command and universe must name the same universe',
-      });
-    }
-    if (universe.revision !== input.command.expectedRevision + 1) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'revision'],
-        message: 'a pregame choice must advance one revision',
-      });
-    }
+    checkHoopCommandUniverseMatches(context, input.command, universe);
+    checkHoopUniverseRevisionAdvance(
+      context,
+      input.command,
+      universe,
+      'a pregame choice must advance one revision',
+    );
     if (universe.nextFixtureIndex !== (decision.scheduleOrder ?? -1) + 1) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'nextFixtureIndex'],
-        message: 'a regular-season choice must commit its scheduled fixture',
-      });
+      addIssue(
+        context,
+        ['universe', 'nextFixtureIndex'],
+        'a regular-season choice must commit its scheduled fixture',
+      );
     }
     if (facts.fixtureId !== decision.fixtureId || facts.scheduleOrder !== decision.scheduleOrder) {
-      context.addIssue({
-        code: 'custom',
-        path: ['facts'],
-        message: 'committed facts must describe the chosen fixture',
-      });
+      addIssue(context, ['facts'], 'committed facts must describe the chosen fixture');
     }
     if (checkpoint.pendingDecision !== null) {
-      context.addIssue({
-        code: 'custom',
-        path: ['checkpoint', 'pendingDecision'],
-        message: 'resolving a choice must clear the pending decision',
-      });
+      addIssue(
+        context,
+        ['checkpoint', 'pendingDecision'],
+        'resolving a choice must clear the pending decision',
+      );
     }
     if (checkpoint.pendingDevelopment != null) {
-      context.addIssue({
-        code: 'custom',
-        path: ['checkpoint', 'pendingDevelopment'],
-        message: 'resolving a choice must clear the queued skill offer',
-      });
+      addIssue(
+        context,
+        ['checkpoint', 'pendingDevelopment'],
+        'resolving a choice must clear the queued skill offer',
+      );
     }
     const selected = input.command.development ?? null;
     if (selected === null) {
       if (development != null) {
-        context.addIssue({
-          code: 'custom',
-          path: ['development'],
-          message: 'a development recap needs a selected skill in the command',
-        });
+        addIssue(
+          context,
+          ['development'],
+          'a development recap needs a selected skill in the command',
+        );
       }
     } else if (development == null) {
-      context.addIssue({
-        code: 'custom',
-        path: ['development'],
-        message: 'a selected skill must commit its development recap',
-      });
+      addIssue(context, ['development'], 'a selected skill must commit its development recap');
     } else {
       const { offer, outcome } = development;
       const option = offer.options.find((candidate) => candidate.rating === selected.rating);
       if (selected.offerId !== offer.offerId || option === undefined) {
-        context.addIssue({
-          code: 'custom',
-          path: ['development', 'offer'],
-          message: 'the committed development recap must use the queued offer',
-        });
+        addIssue(
+          context,
+          ['development', 'offer'],
+          'the committed development recap must use the queued offer',
+        );
       } else if (
         outcome.offerId !== offer.offerId ||
         outcome.playerId !== offer.playerId ||
@@ -1002,22 +898,22 @@ export const hoopLegacyPregameChoiceCommitInputSchema = z
         outcome.before !== option.current ||
         outcome.cap !== option.cap
       ) {
-        context.addIssue({
-          code: 'custom',
-          path: ['development', 'outcome'],
-          message: 'the development recap must describe the selected queued skill',
-        });
+        addIssue(
+          context,
+          ['development', 'outcome'],
+          'the development recap must describe the selected queued skill',
+        );
       }
       if (
         offer.fixtureId !== decision.fixtureId ||
         offer.scheduleOrder !== decision.scheduleOrder ||
         offer.playerId !== decision.playerId
       ) {
-        context.addIssue({
-          code: 'custom',
-          path: ['development', 'offer'],
-          message: 'the queued skill offer must belong to the chosen fixture',
-        });
+        addIssue(
+          context,
+          ['development', 'offer'],
+          'the queued skill offer must belong to the chosen fixture',
+        );
       }
     }
   });
@@ -1055,18 +951,14 @@ export const hoopLegacyPlayoffBatchReceiptSchema = z
   .strict()
   .superRefine((receipt, context) => {
     if (receipt.revisionAfter !== receipt.revisionBefore + 1) {
-      context.addIssue({
-        code: 'custom',
-        path: ['revisionAfter'],
-        message: 'a playoff batch must advance one revision',
-      });
+      addIssue(context, ['revisionAfter'], 'a playoff batch must advance one revision');
     }
     if (receipt.playoffGamesAfter !== receipt.playoffGamesBefore + receipt.gameIds.length) {
-      context.addIssue({
-        code: 'custom',
-        path: ['playoffGamesAfter'],
-        message: 'a playoff batch must advance by its committed game count',
-      });
+      addIssue(
+        context,
+        ['playoffGamesAfter'],
+        'a playoff batch must advance by its committed game count',
+      );
     }
   });
 export type HoopLegacyPlayoffBatchReceipt = z.infer<typeof hoopLegacyPlayoffBatchReceiptSchema>;
@@ -1083,48 +975,37 @@ export const hoopLegacyPlayoffBatchCommitInputSchema = z
   .strict()
   .superRefine((input, context) => {
     const { command, universe, checkpoint, facts, summary } = input;
-    if (command.universeId !== universe.universeId) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'universeId'],
-        message: 'the command and universe must name the same universe',
-      });
-    }
-    if (universe.revision !== command.expectedRevision + 1) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'revision'],
-        message: 'a playoff batch must advance one revision',
-      });
-    }
+    checkHoopCommandUniverseMatches(context, command, universe);
+    checkHoopUniverseRevisionAdvance(
+      context,
+      command,
+      universe,
+      'a playoff batch must advance one revision',
+    );
     if (universe.nextFixtureIndex !== HOOP_LEGACY_SEASON_FIXTURE_COUNT) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'nextFixtureIndex'],
-        message: 'the postseason requires a complete regular season',
-      });
+      addIssue(
+        context,
+        ['universe', 'nextFixtureIndex'],
+        'the postseason requires a complete regular season',
+      );
     }
     if (checkpoint.universeId !== universe.universeId) {
-      context.addIssue({
-        code: 'custom',
-        path: ['checkpoint'],
-        message: 'the season checkpoint must belong to the universe',
-      });
+      addIssue(context, ['checkpoint'], 'the season checkpoint must belong to the universe');
     }
     if (checkpoint.playoffGamesPlayed !== command.expectedPlayoffGames + facts.length) {
-      context.addIssue({
-        code: 'custom',
-        path: ['checkpoint', 'playoffGamesPlayed'],
-        message: 'a playoff batch must advance by its committed game count',
-      });
+      addIssue(
+        context,
+        ['checkpoint', 'playoffGamesPlayed'],
+        'a playoff batch must advance by its committed game count',
+      );
     }
     if (checkpoint.stage === 'complete') {
       if (summary === null) {
-        context.addIssue({
-          code: 'custom',
-          path: ['summary'],
-          message: 'a completed season must write its summary in the same transaction',
-        });
+        addIssue(
+          context,
+          ['summary'],
+          'a completed season must write its summary in the same transaction',
+        );
       } else if (
         summary.universeId !== universe.universeId ||
         summary.seasonKey !== universe.seasonKey ||
@@ -1132,42 +1013,34 @@ export const hoopLegacyPlayoffBatchCommitInputSchema = z
         summary.summaryId !== checkpoint.summaryId ||
         summary.runnerUpFranchiseId !== checkpoint.runnerUpFranchiseId
       ) {
-        context.addIssue({
-          code: 'custom',
-          path: ['summary'],
-          message: 'the season summary must match the completed checkpoint',
-        });
+        addIssue(context, ['summary'], 'the season summary must match the completed checkpoint');
       }
     } else if (summary !== null) {
-      context.addIssue({
-        code: 'custom',
-        path: ['summary'],
-        message: 'an unfinished postseason cannot write a season summary',
-      });
+      addIssue(context, ['summary'], 'an unfinished postseason cannot write a season summary');
     }
     if (checkpoint.pendingDecision !== null) {
       if (checkpoint.pendingDecision.phase !== 'postseason') {
-        context.addIssue({
-          code: 'custom',
-          path: ['checkpoint', 'pendingDecision', 'phase'],
-          message: 'a playoff batch may only stop at a postseason decision',
-        });
+        addIssue(
+          context,
+          ['checkpoint', 'pendingDecision', 'phase'],
+          'a playoff batch may only stop at a postseason decision',
+        );
       }
       if (checkpoint.pendingDecision.round === null) {
-        context.addIssue({
-          code: 'custom',
-          path: ['checkpoint', 'pendingDecision', 'round'],
-          message: 'a postseason decision needs a round',
-        });
+        addIssue(
+          context,
+          ['checkpoint', 'pendingDecision', 'round'],
+          'a postseason decision needs a round',
+        );
       }
     }
     facts.forEach((fact, index) => {
       if (fact.seasonKey !== universe.seasonKey) {
-        context.addIssue({
-          code: 'custom',
-          path: ['facts', index, 'seasonKey'],
-          message: 'playoff facts must belong to the universe season',
-        });
+        addIssue(
+          context,
+          ['facts', index, 'seasonKey'],
+          'playoff facts must belong to the universe season',
+        );
       }
     });
   });
@@ -1188,39 +1061,28 @@ export const hoopLegacyPlayoffPregameChoiceCommitInputSchema = z
   .superRefine((input, context) => {
     const { universe, checkpoint, decision, facts, applied } = input;
     if (decision.phase !== 'postseason') {
-      context.addIssue({
-        code: 'custom',
-        path: ['decision', 'phase'],
-        message: 'a playoff choice needs a postseason decision',
-      });
+      addIssue(context, ['decision', 'phase'], 'a playoff choice needs a postseason decision');
     }
     if (applied.playerId !== decision.playerId || applied.approach !== input.command.approach) {
-      context.addIssue({
-        code: 'custom',
-        path: ['applied'],
-        message: 'the applied approach must match the chosen decision and option',
-      });
+      addIssue(
+        context,
+        ['applied'],
+        'the applied approach must match the chosen decision and option',
+      );
     }
-    if (input.command.universeId !== universe.universeId) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'universeId'],
-        message: 'the command and universe must name the same universe',
-      });
-    }
-    if (universe.revision !== input.command.expectedRevision + 1) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'revision'],
-        message: 'a playoff choice must advance one revision',
-      });
-    }
+    checkHoopCommandUniverseMatches(context, input.command, universe);
+    checkHoopUniverseRevisionAdvance(
+      context,
+      input.command,
+      universe,
+      'a playoff choice must advance one revision',
+    );
     if (universe.nextFixtureIndex !== HOOP_LEGACY_SEASON_FIXTURE_COUNT) {
-      context.addIssue({
-        code: 'custom',
-        path: ['universe', 'nextFixtureIndex'],
-        message: 'a playoff choice requires a complete regular season',
-      });
+      addIssue(
+        context,
+        ['universe', 'nextFixtureIndex'],
+        'a playoff choice requires a complete regular season',
+      );
     }
     if (
       facts.gameId !== decision.fixtureId ||
@@ -1228,18 +1090,14 @@ export const hoopLegacyPlayoffPregameChoiceCommitInputSchema = z
       facts.seriesSlot !== decision.seriesSlot ||
       facts.gameOrdinal !== decision.gameOrdinal
     ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['facts'],
-        message: 'committed playoff facts must describe the chosen game',
-      });
+      addIssue(context, ['facts'], 'committed playoff facts must describe the chosen game');
     }
     if (checkpoint.pendingDecision !== null) {
-      context.addIssue({
-        code: 'custom',
-        path: ['checkpoint', 'pendingDecision'],
-        message: 'resolving a choice must clear the pending decision',
-      });
+      addIssue(
+        context,
+        ['checkpoint', 'pendingDecision'],
+        'resolving a choice must clear the pending decision',
+      );
     }
   });
 export type HoopLegacyPlayoffPregameChoiceCommitInput = z.infer<

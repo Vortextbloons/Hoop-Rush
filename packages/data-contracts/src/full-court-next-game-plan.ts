@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
 import { FULL_COURT_MAX_ROSTER_SIZE } from './full-court-draft.ts';
 import { fullCourtDefensiveMatchupsSchema } from './full-court-matchups.ts';
 
@@ -24,27 +25,23 @@ export const fullCourtNextGamePlanSchema = z
   .strict()
   .superRefine((plan, context) => {
     if (new Set(plan.restingPlayerIds).size !== plan.restingPlayerIds.length) {
-      context.addIssue({
-        code: 'custom',
-        path: ['restingPlayerIds'],
-        message: 'resting players must be unique',
-      });
+      addIssue(context, ['restingPlayerIds'], 'resting players must be unique');
     }
     const matchups = plan.defensiveMatchups;
     if (matchups === undefined) return;
     if (matchups.opponentTeamId !== plan.opponentTeamId) {
-      context.addIssue({
-        code: 'custom',
-        path: ['defensiveMatchups', 'opponentTeamId'],
-        message: 'defensive matchups must target the plan opponent',
-      });
+      addIssue(
+        context,
+        ['defensiveMatchups', 'opponentTeamId'],
+        'defensive matchups must target the plan opponent',
+      );
     }
     if (matchups.gameId !== undefined && matchups.gameId !== plan.gameId) {
-      context.addIssue({
-        code: 'custom',
-        path: ['defensiveMatchups', 'gameId'],
-        message: 'defensive matchups must target the plan fixture',
-      });
+      addIssue(
+        context,
+        ['defensiveMatchups', 'gameId'],
+        'defensive matchups must target the plan fixture',
+      );
     }
   });
 export type FullCourtNextGamePlan = z.infer<typeof fullCourtNextGamePlanSchema>;

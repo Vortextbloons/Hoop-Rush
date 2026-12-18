@@ -1,9 +1,9 @@
 <script lang="ts">
   import type { HoopLegacyPlaystyleTendencyKey } from '@hoop-rush/data-contracts';
   import Alert from '#lib/components/ui/Alert.svelte';
-  import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
+  import HoopLegacyPanelHead from './HoopLegacyPanelHead.svelte';
   import HoopLegacyPlaystyleControls from './HoopLegacyPlaystyleControls.svelte';
   import type { HoopLegacyPlaystyleView, HoopLegacyViewAction } from './hoop-legacy-view.js';
 
@@ -23,15 +23,13 @@
 </script>
 
 <Panel as="section" padding="md" class="hl-playstyle-panel" aria-label="Play style">
-  <div class="hl-panel-head">
-    <div>
-      <p class="hl-kicker">Play style</p>
-      <h3>{view.headline}</h3>
-    </div>
-    {#if view.archetypeLabel !== null}
-      <Badge tone="accent">{view.archetypeLabel}</Badge>
-    {/if}
-  </div>
+  <HoopLegacyPanelHead
+    kicker="Play style"
+    title={view.headline}
+    titleVariant="sm"
+    badgeTone="accent"
+    badgeLabel={view.archetypeLabel ?? undefined}
+  />
   <p class="hl-panel-note">{view.description}</p>
 
   {#if !view.eligible && view.ineligibleReason !== null}
@@ -78,34 +76,6 @@
 </Panel>
 
 <style>
-  .hl-panel-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 0.5rem;
-  }
-
-  .hl-kicker {
-    color: var(--hl-focus);
-    font-size: 0.6875rem;
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    line-height: 1.4;
-    text-transform: uppercase;
-  }
-
-  .hl-panel-head h3 {
-    margin: 0.15rem 0 0;
-    color: var(--hl-paper);
-    font-family: var(--font-display);
-    font-size: 1.35rem;
-    font-weight: 900;
-    letter-spacing: -0.01em;
-    line-height: 1;
-    text-transform: uppercase;
-  }
-
   .hl-panel-note {
     margin: 0.55rem 0 0;
     color: var(--hl-muted);

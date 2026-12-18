@@ -11,6 +11,11 @@ import type { CapRushCatalogIndex } from './catalog.ts';
 import { assertCapRushCatalogSourceMatches } from './catalog.ts';
 import { type CapRushLockSources } from './lock.ts';
 import { capRushStateDigest } from './state-digest.ts';
+import {
+  acceptedCommandOutcome,
+  rejectedCommandOutcome,
+  validateCommandRunAndRevision,
+} from '../command-result.ts';
 export interface CapRushCommandEnvironment {
   readonly index: CapRushCatalogIndex;
   readonly rngFactory?: (seed: string) => Rng;
@@ -26,17 +31,15 @@ export function rejectCapRushCommand(
   code: CapRushCommandRejectionCode,
   message: string,
 ): CapRushCommandOutcome {
-  const result = capRushCommandResultSchema.parse({
+  return rejectedCommandOutcome({
+    state,
+    command,
     schemaVersion: CAP_RUSH_SCHEMA_VERSION,
-    commandId: command.commandId,
-    runId: command.runId,
-    status: 'rejected',
-    revisionBefore: state.revision,
-    revisionAfter: state.revision,
-    stateDigest: capRushStateDigest(state),
-    rejection: { code, message },
+    resultSchema: capRushCommandResultSchema,
+    stateDigest: capRushStateDigest,
+    code,
+    message,
   });
-  return { state, result };
 }
 
 export function acceptCapRushCommand(
@@ -44,17 +47,14 @@ export function acceptCapRushCommand(
   command: { readonly commandId: string; readonly runId: string },
   nextState: CapRushDraftState,
 ): CapRushCommandOutcome {
-  const result = capRushCommandResultSchema.parse({
+  return acceptedCommandOutcome({
+    state,
+    command,
     schemaVersion: CAP_RUSH_SCHEMA_VERSION,
-    commandId: command.commandId,
-    runId: command.runId,
-    status: 'accepted',
-    revisionBefore: state.revision,
-    revisionAfter: nextState.revision,
-    stateDigest: capRushStateDigest(nextState),
-    rejection: null,
+    resultSchema: capRushCommandResultSchema,
+    stateDigest: capRushStateDigest,
+    nextState,
   });
-  return { state: nextState, result };
 }
 
 export function validateRunAndRevision(
@@ -62,30 +62,16 @@ export function validateRunAndRevision(
   command: CapRushCommand,
   environment: CapRushCommandEnvironment,
 ): CapRushCommandOutcome | null {
-  if (command.runId !== state.runId) {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'run-mismatch',
-      `command targets run ${command.runId}, active state is ${state.runId}`,
-    );
-  }
-  if (command.command === 'create-cap-rush-draft') {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'phase-mismatch',
-      'a cap rush draft already exists for this run',
-    );
-  }
-  if (command.expectedRevision !== state.revision) {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'stale-revision',
-      `expected revision ${String(command.expectedRevision)}, current revision ${String(state.revision)}`,
-    );
-  }
+  const mismatch = validateCommandRunAndRevision<CapRushCommandOutcome>({
+    state,
+    command,
+    createCommand: {
+      command: 'create-cap-rush-draft',
+      message: 'a cap rush draft already exists for this run',
+    },
+    reject: (code, message) => rejectCapRushCommand(state, command, code, message),
+  });
+  if (mismatch !== null) return mismatch;
   assertCapRushCatalogSourceMatches(environment.index.catalog.source, state.catalog);
   return null;
 }

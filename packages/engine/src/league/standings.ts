@@ -1,3 +1,10 @@
+import {
+  CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS,
+  CAP_RUSH_CONFERENCE_SIZE,
+  capRushAlignmentOf,
+  type CapRushConference,
+  type CapRushDivision,
+} from '@hoop-rush/data-contracts';
 import { resolveConferenceTieGroup } from './tiebreak.ts';
 import type { LeagueAlignment, LeagueFieldTeam } from './types.ts';
 
@@ -52,6 +59,29 @@ export function recordHeadToHead(winner: TeamTotals, loser: TeamTotals): void {
   const loserRecord = loser.headToHead.get(winner.teamId) ?? { wins: 0, losses: 0 };
   loserRecord.losses += 1;
   loser.headToHead.set(winner.teamId, loserRecord);
+}
+
+export function recordForfeit(
+  home: TeamTotals,
+  away: TeamTotals,
+  losingSides: readonly ('home' | 'away')[],
+): void {
+  const homeLost = losingSides.includes('home');
+  const awayLost = losingSides.includes('away');
+  if (homeLost && awayLost) {
+    home.losses += 1;
+    away.losses += 1;
+    if (home.conference === away.conference) {
+      home.conferenceLosses += 1;
+      away.conferenceLosses += 1;
+    }
+    return;
+  }
+  if (homeLost) {
+    recordHeadToHead(away, home);
+    return;
+  }
+  recordHeadToHead(home, away);
 }
 
 export function recordPlayed(
@@ -126,4 +156,88 @@ export function conferenceStandingOf<Conference extends string, Division extends
     seed,
     qualified: seed <= playoffTeams,
   };
+}
+
+export function playoffSeedsOf(
+  rows: readonly { readonly teamId: string; readonly qualified: boolean }[],
+): string[] {
+  return rows.filter((row) => row.qualified).map((row) => row.teamId);
+}
+
+type StandingTeamTotals = TeamTotals<CapRushConference, CapRushDivision>;
+type StandingRow = LeagueStanding<CapRushConference, CapRushDivision>;
+
+export interface LeagueStandingGame {
+  readonly id: string;
+  readonly homeTeamId: string;
+  readonly awayTeamId: string;
+  readonly outcome:
+    | { readonly kind: 'played'; readonly homePoints: number; readonly awayPoints: number }
+    | { readonly kind: 'forfeit'; readonly losingSides: readonly ('home' | 'away')[] };
+}
+
+export function buildNbaConferenceStandings<Raw>(input: {
+  readonly field: readonly LeagueFieldTeam[];
+  readonly label: string;
+  readonly rawGames: readonly Raw[];
+  readonly parseGame: (raw: Raw) => LeagueStandingGame;
+  readonly tiebreak: 'pairwise' | 'tied-group';
+  readonly duplicateGameMessage?: (id: string) => string;
+  readonly unknownTeamMessage?: (id: string) => string;
+  readonly conferenceSizeMessage?: (conference: CapRushConference, size: number) => string;
+  readonly validateTotals?: (totals: ReadonlyMap<string, StandingTeamTotals>) => void;
+}): {
+  readonly west: StandingRow[];
+  readonly east: StandingRow[];
+  readonly qualifiedTeamIds: string[];
+  readonly totals: ReadonlyMap<string, StandingTeamTotals>;
+} {
+  const totals = new Map<string, StandingTeamTotals>();
+  for (const team of input.field) {
+    totals.set(team.teamId, createTeamTotals(team, capRushAlignmentOf(team.teamId)));
+  }
+  const seen = new Set<string>();
+  for (const raw of input.rawGames) {
+    const game = input.parseGame(raw);
+    if (seen.has(game.id)) {
+      throw new Error(
+        input.duplicateGameMessage?.(game.id) ??
+          `${input.label} standings: duplicate game ${game.id}`,
+      );
+    }
+    seen.add(game.id);
+    const home = totals.get(game.homeTeamId);
+    const away = totals.get(game.awayTeamId);
+    if (home === undefined || away === undefined) {
+      throw new Error(
+        input.unknownTeamMessage?.(game.id) ??
+          `${input.label} standings: ${game.id} references an unknown team`,
+      );
+    }
+    if (game.outcome.kind === 'played') {
+      recordPlayed(home, away, game.outcome.homePoints, game.outcome.awayPoints);
+    } else {
+      recordForfeit(home, away, game.outcome.losingSides);
+    }
+  }
+  input.validateTotals?.(totals);
+  const byConference: Record<CapRushConference, StandingRow[]> = { west: [], east: [] };
+  const qualifiedTeamIds: string[] = [];
+  for (const conference of ['west', 'east'] as const) {
+    const teams = [...totals.values()].filter((team) => team.conference === conference);
+    if (teams.length !== CAP_RUSH_CONFERENCE_SIZE) {
+      throw new Error(
+        input.conferenceSizeMessage?.(conference, teams.length) ??
+          `${input.label} standings: ${conference} holds ${String(teams.length)} teams`,
+      );
+    }
+    const ordered = rankConferenceTeams(teams, input.tiebreak);
+    byConference[conference] = ordered.map((team, index) =>
+      conferenceStandingOf(team, index + 1, CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS),
+    );
+    for (const team of ordered.slice(0, CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS)) {
+      qualifiedTeamIds.push(team.teamId);
+    }
+  }
+  return { ...byConference, qualifiedTeamIds, totals };
 }

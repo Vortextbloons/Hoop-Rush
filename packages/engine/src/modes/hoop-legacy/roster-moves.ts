@@ -19,6 +19,7 @@ import {
   type SimulationRatings,
 } from '@hoop-rush/data-contracts';
 import { compareStrings } from '../../domain/math.ts';
+import { COUNTING_STAT_FIELDS, emptyCountingStats } from '../../league/player-stats.ts';
 import { hoopLegacyOverallOf, type HoopLegacyRatingKey } from './prospect.ts';
 
 /** A V1 roster can dress a game-day group from at least five players. */
@@ -149,21 +150,7 @@ export const HOOP_LEGACY_PLAYER_TOTAL_FIELDS = [
   'gamesPlayed',
   'gamesStarted',
   'seconds',
-  'points',
-  'rebounds',
-  'offRebounds',
-  'defRebounds',
-  'assists',
-  'steals',
-  'blocks',
-  'turnovers',
-  'fouls',
-  'fgm',
-  'fga',
-  'tpm',
-  'tpa',
-  'ftm',
-  'fta',
+  ...COUNTING_STAT_FIELDS,
 ] as const satisfies readonly (keyof HoopLegacyPlayerTotals)[];
 
 export function emptyHoopLegacyPlayerTotals(): HoopLegacyPlayerTotals {
@@ -171,21 +158,7 @@ export function emptyHoopLegacyPlayerTotals(): HoopLegacyPlayerTotals {
     gamesPlayed: 0,
     gamesStarted: 0,
     seconds: 0,
-    points: 0,
-    rebounds: 0,
-    offRebounds: 0,
-    defRebounds: 0,
-    assists: 0,
-    steals: 0,
-    blocks: 0,
-    turnovers: 0,
-    fouls: 0,
-    fgm: 0,
-    fga: 0,
-    tpm: 0,
-    tpa: 0,
-    ftm: 0,
-    fta: 0,
+    ...emptyCountingStats(),
   };
 }
 
