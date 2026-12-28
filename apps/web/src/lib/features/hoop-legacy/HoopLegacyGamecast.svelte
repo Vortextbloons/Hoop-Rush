@@ -119,6 +119,7 @@
     },
   );
   const opponentTeamView = $derived(homeIsUser ? awayTeamView : homeTeamView);
+  const userTeamView = $derived(homeIsUser ? homeTeamView : awayTeamView);
 
   /**
    * The opponent face the broadcast spotlights: the matchup the applied
@@ -390,8 +391,8 @@
     {#snippet scoreboard()}
       <GameScoreboard
         teams={[
-          { key: 'local', label: 'You', score: userScore },
-          { key: 'opponent', label: 'Opponent', score: opponentScore },
+          { key: 'local', label: userTeamView.label, score: userScore },
+          { key: 'opponent', label: opponentTeamView.label, score: opponentScore },
         ]}
         label="Hoop Legacy game score"
         class="bc-board"
@@ -399,28 +400,16 @@
         {#snippet team(entry)}
           {@const team =
             entry.key === 'local' ? result[userSide] : result[homeIsUser ? 'away' : 'home']}
+          {@const view = entry.key === 'local' ? userTeamView : opponentTeamView}
           <div
             class={entry.key === 'local' ? 'bc-team you' : 'bc-team opp'}
             data-leading={entry.key === leader}
           >
             <span class="bc-team-label"
-              >{entry.key === 'local' ? 'You' : 'Opponent'} &middot; {entry.key === 'local'
-                ? userSide
-                : homeIsUser
-                  ? 'away'
-                  : 'home'}</span
+              >{entry.key === 'local' ? 'You' : 'Opponent'} · {view.abbreviation}</span
             >
             <span class="flex items-center gap-2">
-              {@render teamMark(
-                entry.key === 'local'
-                  ? homeIsUser
-                    ? homeTeamView
-                    : awayTeamView
-                  : homeIsUser
-                    ? awayTeamView
-                    : homeTeamView,
-                'h-8 w-8',
-              )}
+              {@render teamMark(view, 'h-8 w-8')}
               {team.displayName}
             </span>
             {#if entry.key === leader}

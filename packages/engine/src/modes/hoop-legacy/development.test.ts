@@ -172,7 +172,7 @@ describe('hoop legacy development and aging', () => {
     ).toBe(true);
   });
 
-  it('uses bench minutes and defensive production for specialist growth and shares natural rules with AI', () => {
+  it('uses bench minutes and defensive production for specialist growth', () => {
     const specialist = player({
       ratings: {
         ...ratingsAt(68),
@@ -217,9 +217,70 @@ describe('hoop legacy development and aging', () => {
           specialist.ratings[rating as keyof SimulationRatings],
       ),
     ).toBe(true);
-    expect(controlledWithoutManualPlan.player.ratings).toEqual(ai.player.ratings);
+    expect(controlledWithoutManualPlan.player.ratings.perimeterDefense).toBeGreaterThanOrEqual(78);
+    expect(controlledWithoutManualPlan.ratingChanges.length).toBeGreaterThan(
+      ai.ratingChanges.length,
+    );
     expect(ai.developmentPointsEarned).toBe(0);
     expect(controlledWithoutManualPlan.developmentPointsEarned).toBeGreaterThan(0);
+  });
+
+  it('rewards efficient play and team results without granting a rookie an instant leap', () => {
+    const input = {
+      player: player(),
+      age: 20,
+      controlledPlayer: true,
+      potentialOverall: 95,
+      role: rotationRole,
+      seed: developmentSeed('career-growth'),
+      seasonStats: seasonStats({
+        gamesPlayed: 70,
+        seconds: 70 * 24 * 60,
+        points: 1120,
+        fga: 850,
+        fta: 160,
+      }),
+      teamWinRate: 0.65,
+    };
+    const growth = (result: ReturnType<typeof developHoopLegacyPlayer>) =>
+      result.ratingChanges.reduce((sum, change) => sum + change.after - change.before, 0);
+    const efficient = developHoopLegacyPlayer(input);
+    expect(efficient).toEqual(developHoopLegacyPlayer(input));
+    expect(growth(efficient)).toBeGreaterThan(
+      growth(
+        developHoopLegacyPlayer({
+          ...input,
+          seasonStats: { ...input.seasonStats, fga: 1450, turnovers: 300 },
+        }),
+      ),
+    );
+    expect(growth(efficient)).toBeGreaterThan(
+      growth(developHoopLegacyPlayer({ ...input, teamWinRate: 0.25 })),
+    );
+    expect(efficient.player.overall).toBeGreaterThan(70);
+    expect(efficient.player.overall).toBeLessThanOrEqual(74);
+  });
+
+  it('allows sustained development from rookie to starter without bypassing caps', () => {
+    const caps = ratingsAt(90);
+    let current = player({ ratings: ratingsAt(65), overall: 65 });
+    for (let year = 0; year < 9; year++) {
+      const result = developHoopLegacyPlayer({
+        player: current,
+        age: 19 + year,
+        controlledPlayer: true,
+        developmentCaps: caps,
+        role: year < 2 ? rotationRole : { assignment: 'starter', minutesPerGame: 32 },
+        seasonStats: seasonStats(),
+        teamWinRate: 0.55,
+        seed: developmentSeed('career-year-' + String(year)),
+      });
+      current = result.player;
+      if (year === 0) expect(current.overall).toBeLessThanOrEqual(69);
+      for (const rating of REQUIRED_RATING_KEYS)
+        expect(current.ratings[rating]).toBeLessThanOrEqual(caps[rating]);
+    }
+    expect(current.overall).toBeGreaterThanOrEqual(82);
   });
 
   it('lets a productive sixth man benefit from bench opportunity and performance', () => {

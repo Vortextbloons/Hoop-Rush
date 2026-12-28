@@ -74,6 +74,7 @@ export const HOOP_LEGACY_OFFSEASON_DRAFT_ROUNDS = 2;
 export const HOOP_LEGACY_OFFSEASON_ROOKIE_BUFFER = 30;
 
 export interface HoopLegacyOffseasonCareer {
+  readonly teamWinRate?: number;
   readonly playerId: PlayerId;
   readonly personId: Id;
   /** The app's explicit retirement choice; it overrides the natural roll. */
@@ -699,6 +700,9 @@ export function runHoopLegacyOffseason(input: HoopLegacyOffseasonInput): HoopLeg
           ? {}
           : {
               controlledPlayer: true,
+              ...(careerInput.teamWinRate === undefined
+                ? {}
+                : { teamWinRate: careerInput.teamWinRate }),
               bankedDevelopmentPoints: player.bankedDevelopmentPoints ?? 0,
               developmentPlan: careerInput.developmentPlan ?? null,
               ...(careerPlan === null ? {} : { offseasonPlan: careerPlan }),

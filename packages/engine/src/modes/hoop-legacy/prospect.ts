@@ -36,6 +36,13 @@ import { findHoopLegacyOriginStory, type HoopLegacyOriginStoryPreset } from './s
 /** Canonical engine-seeded prospect generation and builder ownership. */
 export const HOOP_LEGACY_CREATION_RULES_VERSION = 'hoop-legacy-creation-v2';
 
+const RISE_START = {
+  'high-school': { budget: 250, standout: 76, secondary: 72 },
+  college: { budget: 200, standout: 80, secondary: 72 },
+  'g-league': { budget: 200, standout: 79, secondary: 73 },
+  euroleague: { budget: 175, standout: 81, secondary: 75 },
+} as const;
+
 /** Frame reference used only to translate body choices into physical trade-offs. */
 const PHYSICAL_REFERENCE_HEIGHT_INCHES = 76;
 const PHYSICAL_REFERENCE_LBS_PER_INCH = 2.6;
@@ -852,6 +859,7 @@ function buildRisePreview(input: {
     ...(input.input.standoutTool === undefined ? {} : { standoutTool: resolved.standoutTool }),
   });
   const caps = hoopLegacyRiseAttributeCaps(profile, resolved.capBreakers);
+  const start = RISE_START[profile.background];
   const physical = hoopLegacyPhysicalProfile(input.heightInches, input.weightLbs);
   const effectiveBaseline = effectiveRatingsOf(
     profile.baselineRatings,
@@ -875,7 +883,17 @@ function buildRisePreview(input: {
       cap: caps[rating],
       effective: effectiveBaseline[rating],
       minimum,
-      maximum: roundClamp(caps[rating] - physical.deltas[rating], minimum, ceiling),
+      maximum: roundClamp(
+        Math.min(
+          profile.attributeCaps[rating],
+          Math.max(
+            effectiveBaseline[rating],
+            rating === resolved.standoutTool ? start.standout : start.secondary,
+          ),
+        ) - physical.deltas[rating],
+        minimum,
+        ceiling,
+      ),
       aboveBase: profile.attributeCaps[rating] - HOOP_LEGACY_CREATION_RULES.ratingMaximum,
     })),
     standoutTool: resolved.standoutTool,
@@ -1219,19 +1237,10 @@ export function previewHoopLegacyBuild(
     requestedEffective[key] = purchasedRatings[key] + physical.deltas[key];
   }
 
+  const budget = rise === null ? rules.budget : RISE_START[rise.background].budget;
   const ratingsCost = {} as Record<HoopLegacyRatingKey, number>;
   /** Per-attribute development cap: what growth may later reach. */
   const ratingsCap = {} as Record<HoopLegacyRatingKey, number>;
-  /**
-   * Highest rating the builder may enter at creation. Origin Stories breakers
-   * are development caps only, so they never raise this entry ceiling.
-   */
-  const entryCap = {} as Record<HoopLegacyRatingKey, number>;
-  /**
-   * Legal range for the value the builder enters, in entered (pre-frame) terms.
-   * The cap itself is canonical and effective: the entered maximum is the cap
-   * less the frame trade-off, so `effective` always stays inside `cap`.
-   */
   const ratingLimits = {} as Record<HoopLegacyRatingKey, { minimum: number; maximum: number }>;
   const wastedAllocations: HoopLegacyBuildAdvisory[] = [];
   let spent = 0;
@@ -1255,26 +1264,15 @@ export function previewHoopLegacyBuild(
         : originStory !== null
           ? originStory.caps[key]
           : hoopLegacyRatingCap(key);
-    entryCap[key] = rise !== null ? ratingsCap[key] : hoopLegacyRatingCap(key);
+    const entryCap =
+      rise?.attributes.find((entry) => entry.rating === key)?.maximum ?? hoopLegacyRatingCap(key);
     const frameDelta = physical.deltas[key];
-    /**
-     * Legacy legality is enforced on the entered rating, so its maximum is the
-     * cap itself. A Rise or standard Origin Story cap is enforced on the
-     * effective rating, so the entered maximum subtracts the frame trade-off
-     * before comparing. A story keeps the shipped entry ceiling on top of its
-     * own development cap, so a cap above that ceiling never raises what the
-     * builder may enter today.
-     */
     ratingLimits[key] = {
       minimum: rules.ratingMinimum,
       maximum:
-        rise !== null
-          ? roundClamp(ratingsCap[key] - frameDelta, rules.ratingMinimum, effectiveCeiling)
-          : storyCapped
-            ? ratingsCap[key] >= effectiveCeiling
-              ? entryCap[key]
-              : Math.min(entryCap[key], Math.max(rules.ratingMinimum, ratingsCap[key] - frameDelta))
-            : entryCap[key],
+        storyCapped && ratingsCap[key] < effectiveCeiling
+          ? Math.min(entryCap, Math.max(rules.ratingMinimum, ratingsCap[key] - frameDelta))
+          : entryCap,
     };
     spent += ratingsCost[key];
     if (!Number.isInteger(value)) {
@@ -1292,11 +1290,11 @@ export function previewHoopLegacyBuild(
           field: `ratings.${key}`,
           message: `Ratings must be between ${String(rules.ratingMinimum)} and ${String(hardCeiling)}.`,
         });
-      } else if (rise === null && value > entryCap[key]) {
+      } else if (value > entryCap) {
         issues.push({
           code: 'rating-cap-exceeded',
           field: `ratings.${key}`,
-          message: `This build's current rating is above its ${String(entryCap[key])} cap.`,
+          message: `The starting limit for ${key} is ${String(entryCap)} before body adjustments.`,
         });
       } else if ((rise !== null || storyCapped) && effectiveValue > ratingsCap[key]) {
         // The cap is a development and simulation rule, so it is enforced on the
@@ -1350,7 +1348,7 @@ export function previewHoopLegacyBuild(
       maxAffordable = limit.maximum;
     } else {
       // Cost is monotonic in the rating, so bisect instead of sweeping every point.
-      const remaining = rules.budget - spent;
+      const remaining = budget - spent;
       let low = current;
       let high = limit.maximum;
       while (low < high) {
@@ -1362,11 +1360,11 @@ export function previewHoopLegacyBuild(
     }
     ratingPricing[key] = { nextCost, maxAffordable };
   }
-  if (buildRules.mode !== 'lab' && spent > rules.budget) {
+  if (buildRules.mode !== 'lab' && spent > budget) {
     issues.push({
       code: 'budget-exceeded',
       field: 'budget',
-      message: `This build spends ${String(spent)} of ${String(rules.budget)} creation points.`,
+      message: `This build spends ${String(spent)} of ${String(budget)} creation points.`,
     });
   }
   if (rise !== null) {
@@ -1476,8 +1474,8 @@ export function previewHoopLegacyBuild(
     : {
         ...preview,
         budgetPolicy: 'standard',
-        budget: rules.budget,
-        remaining: rules.budget - spent,
+        budget,
+        remaining: budget - spent,
       };
 }
 
@@ -1732,11 +1730,17 @@ export function hoopLegacyStandardPresetBuild(
   overrides: Partial<HoopLegacyBuildInput> = {},
 ): HoopLegacyBuildInput {
   const preset = HOOP_LEGACY_STANDARD_PRESET.build;
+  const build = { ...preset, ...overrides };
+  const ratings =
+    overrides.ratings ??
+    (overrides.rise === undefined
+      ? preset.ratings
+      : hoopLegacyRiseBackgroundProfile({ ...build, background: overrides.rise.background })
+          .baselineRatings);
   return {
-    ...preset,
-    positions: [...preset.positions],
-    ...overrides,
-    ratings: overrides.ratings === undefined ? { ...preset.ratings } : { ...overrides.ratings },
+    ...build,
+    positions: [...build.positions],
+    ratings: { ...ratings },
   };
 }
 

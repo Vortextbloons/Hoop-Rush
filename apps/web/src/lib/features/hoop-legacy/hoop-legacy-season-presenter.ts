@@ -52,7 +52,7 @@ const APPROACH_SHORT_LABELS: Readonly<Record<HoopLegacyApproachChoice, string>> 
 
 const APPROACH_DESCRIPTIONS: Readonly<Record<HoopLegacyApproachChoice, string>> = {
   'scoring-load':
-    'Play through your shot. Your usage rises and the offense runs through you while your role minutes hold.',
+    'Look for more shots in your usual minutes. Proven starters can lead the offense.',
   'creation-load':
     'Handle more creation duty. You set up teammates and pressure the defense as a passer.',
   'defensive-assignment':

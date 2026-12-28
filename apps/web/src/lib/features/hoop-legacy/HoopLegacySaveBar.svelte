@@ -11,9 +11,9 @@
 </script>
 
 <div class="hl-world" style="min-height:0;background:none">
-  <PageShell width="xl" padding="none">
+  <PageShell width="full" padding="none">
     <div
-      class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-[var(--hl-line)] px-1 py-2"
+      class="mx-auto flex w-full max-w-[90rem] flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-[var(--hl-line)] px-3 py-2 sm:px-6"
       role="group"
       aria-label="Current save"
     >

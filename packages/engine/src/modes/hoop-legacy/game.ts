@@ -20,6 +20,7 @@ import {
 import { FullCourtSetupError, type FullCourtAvailabilityEntry } from '../full-court/rotation.ts';
 import {
   applyHoopLegacyApproach,
+  careerGamePlayer,
   type HoopLegacyApproachPlan,
   type HoopLegacyControlledAthlete,
 } from './approach.ts';
@@ -41,6 +42,7 @@ export interface HoopLegacyTeamInput {
   readonly hierarchy?: FullCourtOffensiveHierarchy;
   readonly defensiveMatchups?: FullCourtDefensiveMatchups;
   /** Optional controlled-athlete pregame decision. Absent preserves the baseline game. */
+  readonly careerPlayer?: Pick<HoopLegacyControlledAthlete, 'playerId' | 'role'>;
   readonly controlledAthlete?: HoopLegacyControlledAthlete;
 }
 
@@ -131,6 +133,7 @@ function teamGameInputOf(
   gameDay: HoopLegacyGameDayRoster,
   approach: HoopLegacyApproachPlan | null,
 ): FullCourtGameInput['home'] {
+  const career = team.careerPlayer ?? team.controlledAthlete;
   const rotation = approach?.rotation ?? team.rotation;
   const tactics = approach?.tactics ?? team.tactics;
   const hierarchy = approach?.hierarchy ?? team.hierarchy;
@@ -138,7 +141,12 @@ function teamGameInputOf(
   return {
     teamId: team.teamId,
     displayName: team.displayName,
-    roster: gameDay.players,
+    roster:
+      career === undefined
+        ? gameDay.players
+        : gameDay.players.map((player) =>
+            player.playerId === career.playerId ? careerGamePlayer(player, career.role) : player,
+          ),
     availability: gameDay.availability,
     ...(rotation === undefined ? {} : { rotation }),
     ...(tactics === undefined ? {} : { tactics }),

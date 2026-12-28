@@ -225,7 +225,7 @@ function careerRotationFor(
   franchiseId: string,
   roster: readonly SimulationPlayer[],
   scheduleOrder: number,
-): Pick<HoopLegacyFixtureInput['home'], 'activePlayerIds' | 'rotation'> {
+): Pick<HoopLegacyFixtureInput['home'], 'activePlayerIds' | 'rotation' | 'careerPlayer'> {
   const career = universe.career ?? null;
   if (career === null || career.status !== 'active' || career.placement === null) return {};
   if (career.placement.franchiseId !== franchiseId || career.role === null) return {};
@@ -279,7 +279,11 @@ function careerRotationFor(
     });
     if (startingFive !== null) rotation.startingFive = [...startingFive];
   }
-  return { activePlayerIds: active, rotation };
+  return {
+    activePlayerIds: active,
+    rotation,
+    careerPlayer: { playerId: controlled.playerId, role: career.role },
+  };
 }
 
 function teamInputOf(

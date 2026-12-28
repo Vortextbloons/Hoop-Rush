@@ -1065,7 +1065,8 @@ function careerEntryViewOf(setup: HoopLegacyCareerSetupSelection) {
   return {
     modeLabel: 'The Rise',
     classificationLabel: 'Standard league',
-    summary: 'The standard rookie path with the shared build budget.',
+    summary:
+      'Your background sets your starting budget. Your standout skill can start higher, and cap breakers raise future potential.',
     budgetLabel: 'Standard budget',
     story: null,
   };
@@ -1361,7 +1362,7 @@ export function hoopLegacyBuilderPlaystyleViewOf(input: {
   const derived = deriveHoopLegacyTendencies(preview.effectiveRatings, preview.positions);
   const overrides = draft.tendencies ?? {};
   return {
-    note: 'How often you choose each action, separate from how well your ratings let you do it. Style is free: it spends no budget and never changes a rating, a cap, or your overall. Scouts and the simulator read these choices, and you can change them any time in your career.',
+    note: 'Set your preferences for free. Your role and skills determine how often you get those looks. Forcing shots and isolations risks turnovers. You can adjust your style during your career.',
     controls: HOOP_LEGACY_PLAYSTYLE_CONTROLS.map((control) => {
       const override = overrides[control.key];
       const derivedValue = derived[control.key];

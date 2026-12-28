@@ -506,15 +506,21 @@ function engineTeamsOf(input: {
 function careerInputOf(
   universe: HoopLegacyUniverse,
   command: HoopLegacyOffseasonCommand,
+  record: HoopLegacySeasonSummary['teamRecord'],
 ): HoopLegacyOffseasonCareer | null {
   const career = universe.career ?? null;
   if (career === null || career.status !== 'active') return null;
-  if (command.career === null) {
-    return { playerId: career.controlledPlayerId, personId: career.controlledPersonId };
-  }
-  return {
+  const player = {
     playerId: career.controlledPlayerId,
     personId: career.controlledPersonId,
+    teamWinRate:
+      record !== null && record.wins + record.losses > 0
+        ? record.wins / (record.wins + record.losses)
+        : 0.5,
+  };
+  if (command.career === null) return player;
+  return {
+    ...player,
     voluntaryRetirement: command.career.voluntaryRetirement,
     developmentPlan: command.career.developmentPlan,
     offseasonPlan: command.career.plan ?? null,
@@ -994,7 +1000,7 @@ export async function advanceHoopLegacyOffseason(
     seed: universe.seed,
     seasonKey: universe.seasonKey,
     teams: engineTeams,
-    career: careerInputOf(universe, command),
+    career: careerInputOf(universe, command, summary.teamRecord),
     trades: command.trades,
     waivers: command.waivers,
     dataVersion: universe.source.dataVersion,

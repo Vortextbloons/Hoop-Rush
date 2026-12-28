@@ -6,6 +6,7 @@ import { fullCourtGameDigest, type FullCourtGameResult } from '../full-court/gam
 import { fullCourtTestRoster, fullCourtTestSeed } from '../full-court/game-test-support.ts';
 import {
   applyHoopLegacyApproach,
+  careerGamePlayer,
   hoopLegacyRoleMinuteTargets,
   type HoopLegacyApproach,
   type HoopLegacyApproachPlan,
@@ -168,6 +169,49 @@ describe('hoop legacy pregame approach', () => {
     expect(plan.note).toBe('unavailable');
     expect(plan.rotation).toBeUndefined();
     expect(plan.hierarchy).toBeUndefined();
+  });
+
+  it('bounds aggressive requests by skill and role and preserves the saved player', () => {
+    const rookie = HOME_ROSTER[1];
+    if (rookie === undefined) throw new Error('missing test rookie');
+    const aggressive = {
+      ...rookie,
+      tendencies: {
+        ...rookie.tendencies,
+        shotRate: 100,
+        threePointRate: 100,
+        passRate: 0,
+        isolationRate: 100,
+        rimFrequency: 100,
+      },
+    };
+    const star = {
+      ...aggressive,
+      ratings: { ...aggressive.ratings, threePoint: 95, offensiveIq: 90, ballHandling: 92 },
+    };
+    const starter = role(34, 'starter');
+    const young = careerGamePlayer(aggressive, starter);
+    const elite = careerGamePlayer(star, starter);
+    expect(young.tendencies.shotRate).toBeLessThan(45);
+    expect(young.tendencies.threePointRate).toBeLessThan(50);
+    expect(young.tendencies.passRate).toBeGreaterThan(0);
+    expect(young.tendencies.turnoverRate).toBeGreaterThan(
+      careerGamePlayer(rookie, starter).tendencies.turnoverRate,
+    );
+    expect(elite.tendencies.shotRate).toBeGreaterThan(young.tendencies.shotRate);
+    expect(careerGamePlayer(star, role(12, 'bench')).tendencies.shotRate).toBeLessThan(
+      elite.tendencies.shotRate,
+    );
+    expect(aggressive.tendencies.shotRate).toBe(100);
+    expect(young.ratings).toEqual(rookie.ratings);
+    const scoring = (player: SimulationPlayer, workload: HoopLegacyCareerRole) =>
+      applyHoopLegacyApproach({
+        athlete: { playerId: player.playerId, approach: 'scoring-load', role: workload },
+        roster: HOME_ROSTER.map((p) => (p.playerId === player.playerId ? player : p)),
+      }).hierarchy;
+    expect(scoring(aggressive, starter)?.secondaryPlayerId).toBe(CONTROLLED_ID);
+    expect(scoring(star, starter)?.primaryPlayerId).toBe(CONTROLLED_ID);
+    expect(scoring(star, role(18))?.primaryPlayerId).toBeUndefined();
   });
 
   it('raises the controlled athlete’s shot volume without changing team accounting', () => {

@@ -21,6 +21,7 @@ import {
   HOOP_LEGACY_CREATION_RULES,
   createHoopLegacyProspect,
   hoopLegacyStandardPresetBuild,
+  hoopLegacyOverallOf,
   previewHoopLegacyBuild,
   type HoopLegacyBuildInput,
 } from './prospect.ts';
@@ -416,10 +417,42 @@ describe('hoop legacy rise build preview', () => {
       expect(entry.cap).toBeGreaterThanOrEqual(entry.base);
       expect(entry.cap).toBeGreaterThan(entry.effective);
       expect(entry.minimum).toBe(HOOP_LEGACY_CREATION_RULES.ratingMinimum);
-      // The entered maximum maps back onto the effective cap.
-      expect(entry.maximum + preview.ratingDeltas[entry.rating]).toBeGreaterThanOrEqual(
-        Math.min(entry.cap, HOOP_LEGACY_RISE_PROFILE_RULES.absoluteRatingMaximum),
-      );
+      expect(entry.maximum).toBe(preview.ratingLimits[entry.rating].maximum);
+      expect(entry.maximum + preview.ratingDeltas[entry.rating]).toBeLessThanOrEqual(entry.cap);
+    }
+  });
+
+  it('limits rookie purchases separately from development and breaker allocations', () => {
+    for (const [background, budget, standout, secondary] of [
+      ['high-school', 250, 76, 72],
+      ['college', 200, 80, 72],
+      ['g-league', 200, 79, 73],
+      ['euroleague', 175, 81, 75],
+    ] as const) {
+      const build = riseBuild(background, { rise: { background, standoutTool: 'threePoint' } });
+      const preview = previewHoopLegacyBuild(build);
+      expect(preview.budget).toBe(budget);
+      expect(hoopLegacyOverallOf(preview.ratingsCap, build.positions)).toBeGreaterThanOrEqual(85);
+      expect(preview.ratingLimits.threePoint.maximum).toBe(standout);
+      expect(preview.ratingLimits.midrange.maximum).toBeLessThanOrEqual(secondary);
+      const withBreaker = previewHoopLegacyBuild({
+        ...build,
+        rise: { ...build.rise, background, capBreakers: ['threePoint'] },
+      });
+      expect(withBreaker.ratingsCap.threePoint).toBe(preview.ratingsCap.threePoint + 1);
+      expect(withBreaker.ratingLimits).toEqual(preview.ratingLimits);
+      const over = previewHoopLegacyBuild({
+        ...build,
+        ratings: { ...build.ratings, threePoint: standout + 1 },
+      });
+      expect(over.issues.some((issue) => issue.code === 'rating-cap-exceeded')).toBe(true);
+      const maxed = previewHoopLegacyBuild({
+        ...build,
+        ratings: Object.fromEntries(
+          REQUIRED_RATING_KEYS.map((key) => [key, preview.ratingLimits[key].maximum]),
+        ) as typeof build.ratings,
+      });
+      expect(maxed.issues.some((issue) => issue.code === 'budget-exceeded')).toBe(true);
     }
   });
 
@@ -510,7 +543,7 @@ describe('hoop legacy rise build preview', () => {
       ratings: { ...pointGuard.ratings, speed: speedLimit.maximum },
     });
     expect(speedAtLimit.issues).toEqual([]);
-    expect(speedAtLimit.effectiveRatings.speed).toBe(speedAtLimit.ratingsCap.speed);
+    expect(speedAtLimit.effectiveRatings.speed).toBe(72);
 
     // Positive frame: strength is raised by the frame, so the entered maximum is
     // below the cap and the effective value still lands exactly on it.
@@ -525,7 +558,7 @@ describe('hoop legacy rise build preview', () => {
       ratings: { ...center.ratings, strength: strengthLimit.maximum },
     });
     expect(strengthAtLimit.issues).toEqual([]);
-    expect(strengthAtLimit.effectiveRatings.strength).toBe(strengthAtLimit.ratingsCap.strength);
+    expect(strengthAtLimit.effectiveRatings.strength).toBe(72);
     const overLimit = previewHoopLegacyBuild({
       ...center,
       ratings: { ...center.ratings, strength: strengthLimit.maximum + 1 },

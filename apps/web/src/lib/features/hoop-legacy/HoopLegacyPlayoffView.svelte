@@ -7,7 +7,6 @@
   import Button from '#lib/components/ui/Button.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import HoopLegacyCourtLines from './HoopLegacyCourtLines.svelte';
-  import HoopLegacyDataTable from './HoopLegacyDataTable.svelte';
   import HoopLegacyPanelHead from './HoopLegacyPanelHead.svelte';
   import HoopLegacyTeamMark from './HoopLegacyTeamMark.svelte';
   import type {
@@ -73,7 +72,7 @@
                     : series.low
                   : null}
               <li
-                class="hl-row justify-between"
+                class="hl-row hl-bracket-series justify-between"
                 data-user={series.isUserSeries ? 'true' : undefined}
               >
                 <span class="grid min-w-0 gap-0.5">
@@ -112,16 +111,16 @@
   {/if}
 {/snippet}
 
-<div data-hl-destination="playoffs">
+<div class="hl-enter" data-hl-destination="playoffs">
   <Panel
     as="section"
     padding="lg"
-    class="relative overflow-hidden"
+    class="hl-game-hero relative overflow-hidden"
     data-tone={view.outcomeTone}
     aria-label="Playoff series"
   >
     <span
-      class="pointer-events-none absolute inset-y-0 right-0 hidden w-72 text-[var(--hl-blue)] opacity-25 md:block"
+      class="pointer-events-none absolute inset-y-0 right-0 hidden w-80 text-[var(--hl-team-bright)] opacity-20 md:block"
       aria-hidden="true"><HoopLegacyCourtLines /></span
     >
     <div class="relative grid gap-3">
@@ -149,26 +148,20 @@
       <p class="hl-copy">{view.description}</p>
 
       {#if view.matchup !== null}
-        <div
-          class="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-3 rounded-xl border border-[var(--hl-line)] bg-[var(--hl-navy)] px-4 py-3"
-          aria-label="Series score"
-        >
-          <div class="grid justify-items-center gap-1 text-center">
+        <div class="hl-series-board" aria-label="Series score">
+          <div class="hl-series-side">
             <HoopLegacyTeamMark
               team={view.matchup.home}
               {manifest}
               variant="playoff"
-              className="h-12 w-12"
+              className="h-16 w-16"
             />
             <strong>{view.matchup.home.abbreviation}</strong>
             <span class="hl-muted text-xs">{view.matchup.home.label}</span>
           </div>
-          <div
-            class="grid justify-items-center gap-1.5 text-center"
-            aria-label={view.matchup.seriesScoreLabel}
-          >
+          <div class="hl-series-mid" aria-label={view.matchup.seriesScoreLabel}>
             {#key view.matchup.seriesScoreLabel}
-              <span class="font-display text-4xl font-black">
+              <span class="hl-series-score">
                 <span>{view.matchup.homeWins}</span>
                 <span aria-hidden="true">–</span>
                 <span>{view.matchup.awayWins}</span>
@@ -187,14 +180,14 @@
                 {/each}
               </span>
             </span>
-            <small class="hl-muted">{view.matchup.nextGameLabel}</small>
+            <small class="hl-muted text-xs">{view.matchup.nextGameLabel}</small>
           </div>
-          <div class="grid justify-items-center gap-1 text-center">
+          <div class="hl-series-side">
             <HoopLegacyTeamMark
               team={view.matchup.away}
               {manifest}
               variant="playoff"
-              className="h-12 w-12"
+              className="h-16 w-16"
             />
             <strong>{view.matchup.away.abbreviation}</strong>
             <span class="hl-muted text-xs">{view.matchup.away.label}</span>
@@ -256,36 +249,53 @@
         {#if view.matchup === null}
           <p class="hl-note">{view.outcomeDetail}</p>
         {:else}
-          <ol class="hl-list mt-2">
+          <ol class="mt-2 list-none p-0">
             {#each view.matchup.games as game (game.id)}
               <li
-                class="hl-row"
+                class="hl-series-game"
                 data-status={game.status}
                 data-result={game.won === true ? 'win' : game.won === false ? 'loss' : undefined}
               >
-                <span class="hl-kick w-20 shrink-0">{game.label}</span>
+                <span class="hl-kick">{game.label}</span>
                 {#if game.status === 'played'}
-                  <span class="min-w-0 flex-1"
-                    >{game.away.abbreviation} at {game.home.abbreviation}</span
-                  >
-                  <strong class="font-display text-lg">{game.awayPoints}–{game.homePoints}</strong>
-                  <span class="hl-muted min-w-16 text-right text-sm">{statusLabel(game)}</span>
+                  <span class="flex min-w-0 items-center gap-2">
+                    <HoopLegacyTeamMark team={game.away} {manifest} className="h-6 w-6" />
+                    <span class="truncate font-display text-base font-extrabold uppercase italic">
+                      {game.away.abbreviation}
+                      <span class="hl-muted text-xs not-italic">at</span>
+                      {game.home.abbreviation}
+                    </span>
+                    <HoopLegacyTeamMark team={game.home} {manifest} className="h-6 w-6" />
+                  </span>
+                  <span class="hl-log-score justify-self-end">
+                    <strong>{game.awayPoints}–{game.homePoints}</strong>
+                    <small>{statusLabel(game)}</small>
+                  </span>
+                  <span></span>
                   {#if game.won !== null}
                     <span
-                      class="grid h-7 w-7 place-items-center rounded-full font-mono text-xs font-black {game.won
-                        ? 'bg-[var(--hl-positive)] text-[var(--hl-navy)]'
-                        : 'bg-[var(--hl-negative)] text-[var(--hl-navy)]'}"
+                      class="hl-wl-block justify-self-end"
+                      data-result={game.won ? 'win' : 'loss'}
                     >
                       <span aria-hidden="true">{game.won ? 'W' : 'L'}</span>
                       <span class="sr-only">{game.won ? 'Win' : 'Loss'}</span>
                     </span>
                   {/if}
                 {:else}
-                  <span class="min-w-0 flex-1"
-                    >{game.home.abbreviation} vs {game.away.abbreviation}</span
+                  <span class="flex min-w-0 items-center gap-2">
+                    <HoopLegacyTeamMark team={game.home} {manifest} className="h-6 w-6" />
+                    <span class="truncate font-display text-base font-extrabold uppercase italic">
+                      {game.home.abbreviation}
+                      <span class="hl-muted text-xs not-italic">vs</span>
+                      {game.away.abbreviation}
+                    </span>
+                    <HoopLegacyTeamMark team={game.away} {manifest} className="h-6 w-6" />
+                  </span>
+                  <strong
+                    class="hl-muted justify-self-end font-display text-lg italic"
+                    aria-hidden="true">—</strong
                   >
-                  <strong class="hl-muted font-display text-lg" aria-hidden="true">—</strong>
-                  <span class="hl-muted min-w-16 text-right text-sm">{statusLabel(game)}</span>
+                  <span class="hl-muted text-right text-xs">{statusLabel(game)}</span>
                 {/if}
               </li>
             {/each}
@@ -306,49 +316,75 @@
         {#if view.playerLine === null}
           <p class="hl-note">{view.playerLineNote}</p>
         {:else}
-          <div class="mt-3 flex items-center gap-3">
+          <div class="hl-series-line-head">
             {#if athlete?.portrait.id}
               <PortraitFace
                 portraitId={athlete.portrait.id}
                 franchiseId={athlete.team.id}
-                size="sm"
+                size="md"
                 fallbackInitials={athlete.portrait.initials}
               />
             {:else}
-              <span class="hl-face-fb h-9 w-9" aria-hidden="true"
+              <span class="hl-face-fb h-12 w-12" aria-hidden="true"
                 >{initialsOf(view.playerName ?? 'Your athlete')}</span
               >
             {/if}
             <span class="grid">
               <strong>{view.playerName ?? 'Your athlete'}</strong>
-              <small class="hl-muted">This series only</small>
+              <small class="hl-muted text-xs">This series only</small>
             </span>
           </div>
-          <div class="hl-scroll mt-3">
-            <HoopLegacyDataTable
-              caption={`${view.playerName ?? 'Your athlete'} · this series only`}
-              headers={['GP', 'MIN', 'PTS', 'REB', 'AST', 'STL', 'BLK', 'FG%', '3P%', 'FT%']}
-            >
-              <tr>
-                <td>{view.playerLine.gamesPlayed}</td>
-                <td>{view.playerLine.minutesPerGame}</td>
-                <td>{view.playerLine.pointsPerGame}</td>
-                <td>{view.playerLine.reboundsPerGame}</td>
-                <td>{view.playerLine.assistsPerGame}</td>
-                <td>{view.playerLine.stealsPerGame}</td>
-                <td>{view.playerLine.blocksPerGame}</td>
-                <td>{view.playerLine.fieldGoalPct}</td>
-                <td>{view.playerLine.threePointPct}</td>
-                <td>{view.playerLine.freeThrowPct}</td>
-              </tr>
-            </HoopLegacyDataTable>
-          </div>
+          <dl
+            class="hl-stat-grid mt-3"
+            aria-label={`${view.playerName ?? 'Your athlete'} · this series only`}
+          >
+            <div>
+              <dt>GP</dt>
+              <dd>{view.playerLine.gamesPlayed}</dd>
+            </div>
+            <div>
+              <dt>MIN</dt>
+              <dd>{view.playerLine.minutesPerGame}</dd>
+            </div>
+            <div>
+              <dt>PTS</dt>
+              <dd>{view.playerLine.pointsPerGame}</dd>
+            </div>
+            <div>
+              <dt>REB</dt>
+              <dd>{view.playerLine.reboundsPerGame}</dd>
+            </div>
+            <div>
+              <dt>AST</dt>
+              <dd>{view.playerLine.assistsPerGame}</dd>
+            </div>
+            <div>
+              <dt>STL</dt>
+              <dd>{view.playerLine.stealsPerGame}</dd>
+            </div>
+            <div>
+              <dt>BLK</dt>
+              <dd>{view.playerLine.blocksPerGame}</dd>
+            </div>
+            <div>
+              <dt>FG%</dt>
+              <dd>{view.playerLine.fieldGoalPct}</dd>
+            </div>
+            <div>
+              <dt>3P%</dt>
+              <dd>{view.playerLine.threePointPct}</dd>
+            </div>
+            <div>
+              <dt>FT%</dt>
+              <dd>{view.playerLine.freeThrowPct}</dd>
+            </div>
+          </dl>
           <p class="hl-note">{view.playerLineNote}</p>
         {/if}
       </Panel>
     </div>
 
-    <aside class="min-w-0">
+    <aside class="min-w-0 lg:sticky lg:top-[5.25rem]">
       <Panel as="section" padding="md" aria-label="League bracket">
         <HoopLegacyPanelHead
           kicker="League bracket"

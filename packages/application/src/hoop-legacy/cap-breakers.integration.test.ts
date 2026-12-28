@@ -281,9 +281,13 @@ async function cappedCareer(input?: { universeId?: string }) {
     { repository },
   );
   if (career.kind !== 'committed') throw new Error('expected a committed career');
-  const universe = career.universe;
-  const controlled = universe.career;
-  if (controlled === null || controlled === undefined) throw new Error('missing career');
+  if (career.universe.career == null) throw new Error('missing career');
+  const controlled = {
+    ...career.universe.career,
+    role: { assignment: 'starter' as const, minutesPerGame: 28 },
+  };
+  const universe = { ...career.universe, career: controlled };
+  repository.universe = universe;
   const addition = {
     player: controlledPlayerOf(universe, controlled.controlledPlayerId),
     developmentCaps: controlledCapsOf(universe, controlled.controlledPlayerId),
@@ -304,7 +308,7 @@ async function cappedCareer(input?: { universeId?: string }) {
     seasonSummary({
       universe,
       controlledPlayerId: controlled.controlledPlayerId,
-      role: controlled.role ?? { assignment: 'rotation', minutesPerGame: 28 },
+      role: controlled.role,
       regularSeason: defensiveLine(),
     }),
   );

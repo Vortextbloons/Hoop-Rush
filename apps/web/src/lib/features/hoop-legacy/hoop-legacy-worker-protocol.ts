@@ -88,6 +88,7 @@ const teamInputSchema = z
     tactics: fullCourtTacticsSchema.optional(),
     hierarchy: fullCourtOffensiveHierarchySchema.optional(),
     defensiveMatchups: fullCourtDefensiveMatchupsSchema.optional(),
+    careerPlayer: controlledAthleteSchema.omit({ approach: true }).optional(),
     controlledAthlete: controlledAthleteSchema.optional(),
   })
   .strict();

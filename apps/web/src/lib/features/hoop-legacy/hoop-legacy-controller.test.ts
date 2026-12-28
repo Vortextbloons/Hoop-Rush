@@ -880,7 +880,7 @@ test('applies slider, numeric, and step rating edits with exact engine costs, re
       expect(builder().budget.spent).toBe(0);
     } else {
       expect(builder().budget.spent).toBe(expectedSpend('threePoint', 68));
-      expect(builder().budget.remaining).toBe(800 - expectedSpend('threePoint', 68));
+      expect(builder().budget.remaining).toBe(200 - expectedSpend('threePoint', 68));
     }
 
     controller.setStage('future');
@@ -888,7 +888,8 @@ test('applies slider, numeric, and step rating edits with exact engine costs, re
     expect(ratingOf('threePoint').value).toBe(68);
 
     const threePointCap = ratingOf('threePoint').max;
-    expect(threePointCap).toBeGreaterThan(90);
+    expect(threePointCap).toBe(72);
+    expect(ratingOf('threePoint').cap).toBeGreaterThan(90);
 
     builder().onRatingChange({ key: 'threePoint', value: 120 });
     expect(ratingOf('threePoint').value).toBe(threePointCap);
@@ -911,11 +912,12 @@ test('applies slider, numeric, and step rating edits with exact engine costs, re
       'ballHandling',
       'passing',
     ] as const) {
+      const affordable = ratingOf(key).maxAffordable;
       builder().onRatingChange({ key, value: ratingOf(key).max });
-      expect(ratingOf(key).value).toBe(ratingOf(key).max);
+      expect(ratingOf(key).value).toBe(affordable);
     }
     expect(builder().budget.remaining).not.toBeNull();
-    expect(builder().budget.remaining ?? 0).toBeLessThan(800);
+    expect(builder().budget.remaining ?? 0).toBeLessThan(200);
 
     const affordable = ratingOf('threePoint').maxAffordable;
     expect(affordable).toBeGreaterThanOrEqual(ratingOf('threePoint').value);
@@ -1715,13 +1717,15 @@ test('seeds the free Rise starting profile, prices edits from it, and stacks bre
 
     // Three breakers on one attribute raise only its cap.
     const currentBefore = ratingOf('threePoint').value;
-    const capBefore = ratingOf('threePoint').max;
+    const capBefore = ratingOf('threePoint').cap;
+    if (capBefore == null) throw new Error('Missing development cap');
+    expect(ratingOf('threePoint').max).toBe(80);
     builder().onCapBreakerChange?.(0, 'threePoint');
     builder().onCapBreakerChange?.(1, 'threePoint');
     builder().onCapBreakerChange?.(2, 'threePoint');
     expect(builder().scouting.path?.breakers.remaining).toBe(0);
     expect(builder().scouting.path?.breakers.used).toBe(3);
-    expect(ratingOf('threePoint').max).toBe(capBefore + 3);
+    expect(ratingOf('threePoint').cap).toBe(capBefore + 3);
     expect(ratingOf('threePoint').breakerPoints).toBe(3);
     expect(ratingOf('threePoint').value).toBe(currentBefore);
     expect(builder().budget.spent).toBe(0);
@@ -1731,12 +1735,13 @@ test('seeds the free Rise starting profile, prices edits from it, and stacks bre
     expect(builder().scouting.path?.breakers.used).toBe(3);
     builder().onCapBreakerChange?.(2, null);
     expect(builder().scouting.path?.breakers.remaining).toBe(1);
-    expect(ratingOf('threePoint').max).toBe(capBefore + 2);
+    expect(ratingOf('threePoint').cap).toBe(capBefore + 2);
     expect(ratingOf('threePoint').breakerPoints).toBe(2);
 
     // Spending points above the free profile charges the engine price, and a
     // step, numeric entry, and slider agree on the value and the spend.
-    const target = capBefore + 2;
+    const target = ratingOf('threePoint').max;
+    expect(target).toBe(80);
     const before = ratingOf('threePoint').value;
     builder().onRatingChange({ key: 'threePoint', value: target });
     const afterEntry = ratingOf('threePoint').value;
@@ -1839,7 +1844,8 @@ test('keeps the Rise path label and caps across draft facts and a reload', async
     controller.setIdentity({ firstName: 'Rise', lastName: 'Prospect' });
     controller.setBackground('g-league');
     controller.setStandoutTool('ballHandling');
-    const threePointCap = ratingOf('threePoint').max;
+    const threePointCap = ratingOf('threePoint').cap;
+    if (threePointCap == null) throw new Error('Missing development cap');
     controller.setCapBreaker(0, 'threePoint');
     controller.setCapBreaker(1, 'threePoint');
     controller.setCapBreaker(2, 'threePoint');

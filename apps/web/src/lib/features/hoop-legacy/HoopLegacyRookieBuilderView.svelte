@@ -4,7 +4,6 @@
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
-  import PageHeader from '#lib/components/ui/PageHeader.svelte';
   import PageShell from '#lib/components/ui/PageShell.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import PortraitFace from '#lib/components/PortraitFace.svelte';
@@ -296,20 +295,22 @@
     padding="lg"
     aria-label={`Hoop Legacy ${entry?.modeLabel ?? 'The Rise'} rookie builder`}
   >
-    <PageHeader
-      eyebrow={`Hoop Legacy · ${entry?.modeLabel ?? 'The Rise'}`}
-      title="Build your prospect"
-      description="Four decisions take an unknown name to draft night. Every change is graded by live scouting."
-    >
-      {#snippet actions()}
-        {#if leagueLabel}
-          <Badge tone="accent">{leagueLabel}</Badge>
-        {/if}
-      {/snippet}
-    </PageHeader>
+    <header class="flex flex-wrap items-end justify-between gap-3">
+      <div class="hl-masthead">
+        <p class="hl-kick">MyCAREER / {entry?.modeLabel ?? 'The Rise'} Builder</p>
+        <h1 class="hl-masthead-title">Build your prospect</h1>
+        <p class="hl-masthead-desc">
+          Four decisions take an unknown name to draft night. Every change is graded by live
+          scouting.
+        </p>
+      </div>
+      {#if leagueLabel}
+        <Badge tone="accent">{leagueLabel}</Badge>
+      {/if}
+    </header>
 
     {#if entry}
-      <section class="hl-card" aria-label="Career entry path">
+      <section class="hl-card mt-4" aria-label="Career entry path">
         <div class="flex flex-wrap items-center gap-2">
           <span class="font-display text-lg font-extrabold uppercase">{entry.modeLabel}</span>
           <span
@@ -355,21 +356,17 @@
           <li>
             <button
               type="button"
-              class="hl-press h-full"
+              class="hl-stage-card"
               data-current={stageEntry.id === stage}
+              data-done={stageIndex > index && stageEntry.id !== stage ? 'true' : undefined}
               aria-current={stageEntry.id === stage ? 'step' : undefined}
               disabled={busy}
               onclick={() => onStageChange(stageEntry.id)}
             >
-              <span class="flex items-center gap-2">
-                <span
-                  class="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-[var(--hl-gold)] font-mono text-xs font-black text-[var(--hl-gold)]"
-                  >{index + 1}</span
-                >
-                <span class="grid min-w-0">
-                  <span class="font-display font-extrabold uppercase">{stageEntry.label}</span>
-                  <span class="hl-sub">{stageEntry.summary}</span>
-                </span>
+              <span class="hl-stage-num" aria-hidden="true">{index + 1}</span>
+              <span class="grid min-w-0">
+                <span class="hl-stage-title">{stageEntry.label}</span>
+                <span class="hl-stage-sub">{stageEntry.summary}</span>
               </span>
             </button>
           </li>
@@ -377,9 +374,7 @@
       </ol>
     </nav>
 
-    <div
-      class="mt-4 grid items-start gap-4 min-[900px]:grid-cols-[minmax(0,1fr)_18rem] xl:grid-cols-[minmax(0,1fr)_19rem_21rem]"
-    >
+    <div class="mt-4 grid items-start gap-4 min-[1040px]:grid-cols-[minmax(0,1fr)_22rem]">
       <div class="grid min-w-0 gap-4">
         {#if error}
           <Alert tone="danger" title="Build could not be saved">
@@ -399,7 +394,7 @@
           {@const firstNameIssue = hoopLegacyIssueForField(validation, 'firstName')}
           {@const lastNameIssue = hoopLegacyIssueForField(validation, 'lastName')}
           {@const ageIssue = hoopLegacyIssueForField(validation, 'age')}
-          <Panel as="section" padding="lg" aria-labelledby="hl-stage-player-title">
+          <Panel as="section" padding="lg" class="hl-enter" aria-labelledby="hl-stage-player-title">
             {@render stageHead(
               'hl-stage-player-title',
               'This name follows you through the draft, your first season, and your career record.',
@@ -527,7 +522,7 @@
             </p>
           </Panel>
         {:else if stage === 'body'}
-          <Panel as="section" padding="lg" aria-labelledby="hl-stage-body-title">
+          <Panel as="section" padding="lg" class="hl-enter" aria-labelledby="hl-stage-body-title">
             {@render stageHead(
               'hl-stage-body-title',
               'Choose the position you want scouts to evaluate and set the frame they will measure.',
@@ -623,14 +618,14 @@
             {/if}
           </Panel>
         {:else if stage === 'game'}
-          <Panel as="section" padding="lg" aria-labelledby="hl-stage-game-title">
+          <Panel as="section" padding="lg" class="hl-enter" aria-labelledby="hl-stage-game-title">
             {@render stageHead(
               'hl-stage-game-title',
               'Spend the build budget on the 18 ratings that shape your role. Live scouting updates beside the board.',
             )}
 
-            <dl class="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Attribute budget">
-              <div class="hl-card !p-3.5">
+            <dl class="hl-stat-strip mt-5" aria-label="Attribute budget">
+              <div>
                 <dt class="hl-field-label">Remaining budget</dt>
                 {#if budget.unlimited}
                   <dd class="mt-1 font-display text-2xl font-black text-[var(--hl-gold)]">
@@ -642,13 +637,13 @@
                   </dd>
                 {/if}
               </div>
-              <div class="hl-card !p-3.5">
+              <div>
                 <dt class="hl-field-label">Total spent</dt>
                 <dd class="mt-1 font-display text-2xl font-black">
                   {budget.spent} <small class="hl-muted text-sm">pts</small>
                 </dd>
               </div>
-              <div class="hl-card !p-3.5">
+              <div>
                 <dt class="hl-field-label">
                   {budget.ratingCap === null ? 'Caps' : 'Attribute cap'}
                 </dt>
@@ -658,7 +653,7 @@
                   >
                 </dd>
               </div>
-              <div class="hl-card !p-3.5">
+              <div>
                 <dt class="hl-field-label">Base range</dt>
                 <dd class="mt-1 font-display text-2xl font-black">
                   {budget.ratingRange.min}–{budget.ratingRange.max}
@@ -808,10 +803,21 @@
             {/if}
 
             <div class="mt-5 grid gap-5">
+              {#if ratingGroups.length > 1}
+                <nav class="hl-attrs-nav" aria-label="Attribute categories">
+                  {#each ratingGroups as group (group.id)}
+                    <a href={`#hl-rating-group-${group.id}`}>{group.label}</a>
+                  {/each}
+                </nav>
+              {/if}
               {#each ratingGroups as group (group.id)}
-                <section aria-labelledby={`hl-rating-group-${group.id}`}>
+                <section
+                  id={`hl-rating-group-${group.id}`}
+                  class="hl-anchor"
+                  aria-labelledby={`hl-rating-group-${group.id}-title`}
+                >
                   <header class="hl-head gap-2">
-                    <h3 id={`hl-rating-group-${group.id}`} class="hl-title hl-title--sm">
+                    <h3 id={`hl-rating-group-${group.id}-title`} class="hl-title hl-title--sm">
                       {group.label}
                     </h3>
                     <span class="hl-muted font-mono text-sm font-bold">
@@ -886,7 +892,7 @@
             {/if}
           </Panel>
         {:else}
-          <Panel as="section" padding="lg" aria-labelledby="hl-stage-future-title">
+          <Panel as="section" padding="lg" class="hl-enter" aria-labelledby="hl-stage-future-title">
             {@render stageHead(
               'hl-stage-future-title',
               assessment
@@ -1223,8 +1229,11 @@
         </Disclosure>
       </div>
 
-      <aside aria-label="Player summary" class="grid gap-4 min-[900px]:sticky min-[900px]:top-4">
-        <div class="hl-visual relative aspect-[5/6]">
+      <aside
+        aria-label="Player summary and scouting"
+        class="grid min-w-0 content-start gap-4 min-[1040px]:sticky min-[1040px]:top-4 min-[1040px]:max-h-[calc(100svh-5.5rem)] min-[1040px]:overflow-y-auto"
+      >
+        <div class="hl-visual relative aspect-[5/4]">
           <span class="hl-visual-court"><HoopLegacyCourtLines /></span>
           {#if portrait.id}
             <PortraitFace
@@ -1246,7 +1255,7 @@
           {/if}
         </div>
 
-        <div class="grid gap-1.5">
+        <div class="grid gap-1.5 px-1">
           <span class="hl-kick">{identity.positionLabel ?? 'Position open'}</span>
           <h2 class="hl-title hl-title--sm" style="margin-top:0">{displayName}</h2>
           <p class="hl-muted text-sm">
@@ -1263,7 +1272,7 @@
           {/if}
         </div>
 
-        <dl class="hl-facts hl-facts--rows">
+        <dl class="hl-facts hl-facts--rows px-1">
           {#each body.measurements as measurement (measurement.id)}
             <div>
               <dt>{measurement.label}</dt>
@@ -1271,18 +1280,14 @@
             </div>
           {/each}
         </dl>
-      </aside>
 
-      <aside
-        class="min-[900px]:col-span-2 xl:col-span-1 xl:sticky xl:top-4"
-        aria-label="Scouting column"
-      >
         <HoopLegacyScoutingPanel {scouting} {manifest} onRetry={onRetryScouting} />
       </aside>
     </div>
 
     <div
-      class="sticky bottom-3 z-20 mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-[var(--hl-line-strong)] bg-[var(--hl-panel-raised)] p-3 shadow-xl"
+      class="mt-4 flex flex-wrap items-center gap-3 border border-[var(--hl-line-strong)] border-t-2 border-t-[var(--hl-gold)] bg-[#080c13]/95 p-3 shadow-2xl backdrop-blur-md sticky bottom-3 z-20"
+      style="border-radius: var(--hl-radius)"
     >
       <div class="grid min-w-0 flex-1 gap-0.5">
         <span class="hl-kick">{stageView.label}</span>

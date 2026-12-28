@@ -2,7 +2,6 @@
   import {
     Check,
     ChevronRight,
-    Newspaper,
     Pause,
     Play,
     Radio,
@@ -18,9 +17,9 @@
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
-  import PageHeader from '#lib/components/ui/PageHeader.svelte';
   import PageShell from '#lib/components/ui/PageShell.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
+  import { jerseyForFranchise } from '#lib/portraits/jersey-palettes.js';
   import HoopLegacyCareerNav from './HoopLegacyCareerNav.svelte';
   import HoopLegacyGamecast from './HoopLegacyGamecast.svelte';
   import HoopLegacyFreeAgencyView from './HoopLegacyFreeAgencyView.svelte';
@@ -37,6 +36,7 @@
   import HoopLegacyPositionAssignmentCard from './HoopLegacyPositionAssignmentCard.svelte';
   import HoopLegacyFactsList from './HoopLegacyFactsList.svelte';
   import HoopLegacyPanelHead from './HoopLegacyPanelHead.svelte';
+  import HoopLegacyOverallChip from './HoopLegacyOverallChip.svelte';
   import HoopLegacyTeamMark from './HoopLegacyTeamMark.svelte';
   import { hoopLegacyCareerNavItemsOf } from './hoop-legacy-view.js';
   import type {
@@ -121,6 +121,65 @@
 
   const career = $derived(universe.career ?? null);
   const careerNavItems = $derived(hoopLegacyCareerNavItemsOf(season.stage));
+
+  function teamAccentCss(franchiseId: string | null | undefined): string {
+    const colour =
+      jerseyForFranchise(franchiseId, 'home') ?? jerseyForFranchise(franchiseId, 'away');
+    if (colour === null) return '';
+    const luminance = (0.2126 * colour.r + 0.7152 * colour.g + 0.0722 * colour.b) / 255;
+    const lift = luminance < 0.2 ? 0.5 : luminance < 0.34 ? 0.24 : 0;
+    const channel = (value: number) => Math.round(value + (255 - value) * lift);
+    return `#${[channel(colour.r), channel(colour.g), channel(colour.b)]
+      .map((value) => value.toString(16).padStart(2, '0'))
+      .join('')}`;
+  }
+
+  const accentTeamId = $derived(
+    career?.team.id ||
+      season.nextFixture?.home.id ||
+      season.nextFixture?.away.id ||
+      season.decision?.fixture.home.id ||
+      season.decision?.fixture.away.id ||
+      null,
+  );
+  const teamAccent = $derived(teamAccentCss(accentTeamId));
+  const worldStyle = $derived(teamAccent ? `--hl-team: ${teamAccent}` : undefined);
+
+  const masthead = $derived.by(() => {
+    if (destination === 'player') {
+      return {
+        eyebrow: 'MyCAREER / My Player',
+        title: 'My Player',
+        description: 'Ratings, development caps, and the growth plan for your athlete.',
+      };
+    }
+    if (destination === 'season') {
+      return {
+        eyebrow: 'MyCAREER / Season Hub',
+        title: season.headline,
+        description: season.description,
+      };
+    }
+    if (destination === 'playoffs') {
+      return {
+        eyebrow: 'MyCAREER / Playoffs',
+        title: season.headline,
+        description: season.description,
+      };
+    }
+    if (freeAgency !== null) {
+      return {
+        eyebrow: 'MyCAREER / Free Agency',
+        title: freeAgency.headline,
+        description: freeAgency.description,
+      };
+    }
+    return {
+      eyebrow: 'MyCAREER / Home',
+      title: season.headline,
+      description: season.description,
+    };
+  });
   /** The committed result that belongs to the watched tape, when it is the latest one. */
   const watchedResult = $derived.by(() => {
     if (playback === null) return null;
@@ -199,19 +258,10 @@
         >
       </div>
       {@render teamMark(career.team, 'h-8 w-8')}
-      <span
-        class="rounded-full border border-[var(--hl-line-strong)] px-2.5 py-1 text-sm font-semibold"
-        >{career.roleLabel}</span
-      >
-      <span
-        class="rounded-full border border-[var(--hl-line-strong)] px-2.5 py-1 text-sm font-semibold"
-        >{career.minutesLabel}</span
-      >
+      <span class="hl-chip">{career.roleLabel}</span>
+      <span class="hl-chip">{career.minutesLabel}</span>
       {#if health !== null}
-        <span
-          class="rounded-full border border-[var(--hl-line-strong)] px-2.5 py-1 text-sm font-semibold"
-          data-tone={health.tone}>{health.label}</span
-        >
+        <span class="hl-chip" data-tone={health.tone}>{health.label}</span>
       {/if}
     </div>
   {/if}
@@ -269,8 +319,8 @@
 
 {#snippet careerHero(view: HoopLegacyCareerSummaryView)}
   <Panel as="section" padding="none" class="overflow-hidden" aria-label="Career home">
-    <div class="grid sm:grid-cols-[19rem_minmax(0,1fr)]">
-      <div class="hl-visual relative min-h-52 rounded-none border-0">
+    <div class="grid sm:grid-cols-[22rem_minmax(0,1fr)]">
+      <div class="hl-visual relative min-h-64 rounded-none border-0">
         <span class="hl-visual-court" aria-hidden="true"><HoopLegacyCourtLines /></span>
         <PortraitFace
           portraitId={view.portrait.id ?? null}
@@ -301,7 +351,7 @@
             </Badge>
           {/if}
         </div>
-        <h2 class="hl-title hl-title--sm" style="margin-top:0">{view.displayName}</h2>
+        <h2 class="hl-title" style="margin-top:0">{view.displayName}</h2>
         <p class="hl-muted text-sm">
           {view.positionLabel} · Age {view.age} · {view.archetypeLabel}
         </p>
@@ -405,7 +455,7 @@
 {/snippet}
 
 {#snippet decisionPanel(decision: HoopLegacyDecisionView)}
-  <Panel as="section" padding="lg" aria-label="Next game decision">
+  <Panel as="section" padding="lg" class="hl-game-hero" aria-label="Next game decision">
     <HoopLegacyPanelHead
       kicker={`${decision.phaseLabel} · Decision required`}
       title={decision.headline}
@@ -422,18 +472,9 @@
     {@render fixtureMatchup(decision.fixture)}
 
     <div class="mt-4 flex flex-wrap gap-2">
-      <span
-        class="rounded-full border border-[var(--hl-line-strong)] px-2.5 py-1 text-sm font-semibold"
-        >{decision.sideLabel} game</span
-      >
-      <span
-        class="rounded-full border border-[var(--hl-line-strong)] px-2.5 py-1 text-sm font-semibold"
-        >{decision.roleLabel}</span
-      >
-      <span
-        class="rounded-full border border-[var(--hl-line-strong)] px-2.5 py-1 text-sm font-semibold"
-        >{decision.minutesLabel}</span
-      >
+      <span class="hl-chip">{decision.sideLabel} game</span>
+      <span class="hl-chip">{decision.roleLabel}</span>
+      <span class="hl-chip">{decision.minutesLabel}</span>
     </div>
 
     {#if decision.health}
@@ -456,7 +497,10 @@
       <div class="grid gap-2.5 md:grid-cols-3">
         {#each decision.options as option (option.id)}
           {@const Icon = approachIcon(option.id)}
-          <label class="hl-opt hl-opt--row" data-selected={decision.selectedApproach === option.id}>
+          <label
+            class="hl-opt hl-opt--row min-h-28 items-start"
+            data-selected={decision.selectedApproach === option.id}
+          >
             <input
               type="radio"
               name="hl-pregame-approach"
@@ -524,7 +568,7 @@
       </section>
     {/if}
 
-    <div class="hl-actions">
+    <div class="hl-actions hl-hero-cta">
       <Button tone="primary" disabled={!decision.canSubmit} onclick={() => run(onSimulateDecision)}>
         <Play size={16} aria-hidden="true" />
         Simulate game
@@ -542,7 +586,7 @@
 {/snippet}
 
 {#snippet actionPanel(view: HoopLegacySeasonView)}
-  <Panel as="section" padding="lg" aria-label="Career actions">
+  <Panel as="section" padding="lg" class="hl-game-hero" aria-label="Career actions">
     <HoopLegacyPanelHead
       kicker={view.stage === 'postseason' ? 'Playoff push' : 'Next up'}
       title={view.stage === 'complete'
@@ -564,7 +608,7 @@
       {@render fixtureMatchup(view.nextFixture)}
     {/if}
 
-    <div class="hl-actions">
+    <div class="hl-actions hl-hero-cta">
       {#if view.busy}
         <Button tone="primary" loading>{view.busyLabel}</Button>
         <Button tone="secondary" disabled={!view.canPause} onclick={() => run(onPause)}>
@@ -700,6 +744,7 @@
             {#each view.progress.markers as marker (marker.gameNumber)}
               <span
                 class="hl-tape-cell"
+                style={`--hl-i:${marker.gameNumber}`}
                 data-played={marker.played}
                 data-meaningful={marker.meaningful}
                 data-current={marker.current}
@@ -749,47 +794,76 @@
         />
       </div>
     </Panel>
-
-    {#if view.news.length > 0}
-      <Panel as="section" padding="md" aria-label="Season wire">
-        <div class="hl-head">
-          <p class="hl-kick hl-kick--sans">Season wire</p>
-          <Newspaper size={16} aria-hidden="true" />
-        </div>
-        <ol class="hl-list mt-2">
-          {#each view.news as item (item.id)}
-            <li class="hl-row items-start" data-tone={item.tone}>
-              <span class="grid gap-0.5">
-                <strong>{item.title}</strong>
-                <span class="hl-muted text-sm">{item.body}</span>
-              </span>
-            </li>
-          {/each}
-        </ol>
-      </Panel>
-    {/if}
   </div>
 {/snippet}
 
-<div class="hl-world">
-  <PageShell as="section" width="xl" padding="lg" aria-label="Hoop Legacy career">
-    <PageHeader
-      eyebrow="Hoop Legacy"
-      title={freeAgency?.headline ?? season.headline}
-      description={freeAgency?.description ?? season.description}
-    >
-      {#snippet actions()}
+<div class="hl-world" style={worldStyle}>
+  <header class="hl-player-bar" aria-label="MyCAREER">
+    <div class="hl-player-bar-inner">
+      <div class="hl-player-id">
+        {#if career !== null}
+          <PortraitFace
+            portraitId={career.portrait.id ?? null}
+            franchiseId={career.team.id || null}
+            size="sm"
+            fallbackInitials={career.portrait.initials || 'HL'}
+          />
+          <span class="grid min-w-0 leading-none">
+            <span class="truncate font-display text-lg font-black uppercase italic"
+              >{career.displayName}</span
+            >
+            <span class="mt-0.5 truncate text-xs font-semibold text-[var(--hl-muted)]"
+              >{career.positionLabel} · {career.archetypeLabel}</span
+            >
+          </span>
+          <span class="hidden shrink-0 sm:inline-flex"
+            >{@render teamMark(career.team, 'h-7 w-7')}</span
+          >
+          <HoopLegacyOverallChip
+            overall={career.overall}
+            variant="action"
+            ariaLabel={`${career.overall} overall`}
+          />
+        {:else}
+          <span class="font-display text-lg font-black uppercase italic">Hoop Legacy</span>
+          <span class="truncate text-xs font-semibold text-[var(--hl-muted)]">{universe.name}</span>
+        {/if}
+      </div>
+
+      <HoopLegacyCareerNav {destination} items={careerNavItems} onselect={onSelectDestination} />
+
+      <div class="hl-player-meta">
         <Badge tone={season.stage === 'complete' ? 'positive' : 'primary'}>
           {season.stageLabel}
         </Badge>
         <Badge tone="neutral">{universe.leagueLabel}</Badge>
-      {/snippet}
-    </PageHeader>
+      </div>
+    </div>
+  </header>
 
-    <HoopLegacyCareerNav {destination} items={careerNavItems} onselect={onSelectDestination} />
+  <PageShell as="section" width="full" padding="lg" aria-label="Hoop Legacy career">
+    <div class="hl-masthead">
+      <p class="hl-kick">{masthead.eyebrow}</p>
+      <h1 class="hl-masthead-title">{masthead.title}</h1>
+      <p class="hl-masthead-desc">{masthead.description}</p>
+    </div>
+
+    {#if destination === 'home' && season.news.length > 0}
+      <div class="hl-ticker" role="region" aria-label="League wire">
+        <span class="hl-ticker-label">League wire</span>
+        <div class="hl-ticker-track">
+          {#each season.news as item (item.id)}
+            <span class="hl-ticker-item" data-tone={item.tone}>
+              <strong>{item.title}</strong>
+              <span class="truncate">{item.body}</span>
+            </span>
+          {/each}
+        </div>
+      </div>
+    {/if}
 
     {#if playback !== null && career !== null}
-      <div class="mt-4">
+      <div class="hl-enter mt-4">
         <HoopLegacyGamecast
           {playback}
           fixture={watchedFixture}
@@ -838,7 +912,7 @@
       </HoopLegacyPlayoffView>
     {:else}
       <div
-        class="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_21rem]"
+        class="hl-enter mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_21rem]"
         data-hl-destination="home"
       >
         <div class="grid min-w-0 gap-4">
@@ -948,7 +1022,7 @@
           {/if}
         </div>
 
-        <aside class="min-w-0">
+        <aside class="min-w-0 lg:sticky lg:top-[5.25rem]">
           {@render seasonRail(season)}
         </aside>
       </div>

@@ -109,6 +109,14 @@
   function resultFor(id: string): HoopLegacySeasonResultView | undefined {
     return resultByFixture.get(id);
   }
+
+  const nextEntry = $derived(view.calendar.find((entry) => entry.status === 'next') ?? null);
+  const recentForm = $derived(
+    view.calendar
+      .filter((entry) => entry.status === 'played')
+      .slice(-5)
+      .map((entry) => ({ id: entry.id, won: resultFor(entry.id)?.won ?? null })),
+  );
 </script>
 
 {#snippet featuredFace(player: HoopLegacySeasonBoxPlayerView, team: HoopLegacyTeamView)}
@@ -137,11 +145,12 @@
 {/snippet}
 
 {#snippet matchup(fixture: HoopLegacyFixtureView)}
-  <div class="flex min-w-0 items-center gap-2">
+  <div class="flex min-w-0 items-center gap-2.5">
     {@render teamMark(fixture.away)}
     <span class="grid min-w-0">
-      <strong class="truncate text-sm"
-        >{fixture.away.abbreviation} at {fixture.home.abbreviation}</strong
+      <strong class="truncate font-display text-base uppercase italic"
+        >{fixture.away.abbreviation} <span class="hl-muted not-italic text-xs">at</span>
+        {fixture.home.abbreviation}</strong
       >
       <span class="hl-muted truncate text-xs">{fixture.away.label} at {fixture.home.label}</span>
     </span>
@@ -150,14 +159,20 @@
 {/snippet}
 
 {#snippet standingsTable(title: string, rows: readonly HoopLegacyStandingRowView[])}
-  <section class="mt-4" aria-label={title}>
-    <h4 class="hl-kick">{title}</h4>
+  <section class="mt-3" aria-label={title}>
+    <h4 class="hl-conf-band">
+      {title}
+      <span class="hl-muted font-mono text-[0.62rem] font-bold not-italic tracking-wider">
+        {rows.length} teams
+      </span>
+    </h4>
     {#if rows.length === 0}
       <p class="hl-note">No standings are available yet.</p>
     {:else}
       <div class="hl-scroll mt-2">
         <HoopLegacyDataTable
           variant="season"
+          class="hl-standings"
           caption={`${title} standings`}
           headers={['Team', 'W', 'L', 'Diff']}
         >
@@ -166,14 +181,19 @@
               <th scope="row">
                 <span class="inline-flex items-center gap-1.5">
                   {@render teamMark(row.team, true)}
-                  <span>{row.seedLabel} · {row.team.label}</span>
+                  <span class="hl-muted font-mono text-[0.68rem]">{row.seedLabel}</span>
+                  <span>{row.team.label}</span>
                   {#if row.isUserTeam}<small>Your team</small>{/if}
                   {#if row.qualified}<small>Playoffs</small>{/if}
                 </span>
               </th>
               <td>{row.wins}</td>
               <td>{row.losses}</td>
-              <td>{row.pointDifferentialLabel}</td>
+              <td
+                data-diff={row.pointDifferentialLabel.trim().startsWith('-')
+                  ? 'negative'
+                  : 'positive'}>{row.pointDifferentialLabel}</td
+              >
             </tr>
           {/each}
         </HoopLegacyDataTable>
@@ -228,25 +248,86 @@
   </section>
 {/snippet}
 
-<div data-hl-destination="season">
-  <nav class="flex flex-wrap items-center gap-x-4 gap-y-2" aria-label="Season sections">
-    <a
-      class="font-bold text-[var(--hl-focus)] underline-offset-4 hover:underline"
-      href="#hl-season-log">Game log</a
-    >
-    <a
-      class="font-bold text-[var(--hl-focus)] underline-offset-4 hover:underline"
-      href="#hl-season-standings">Standings</a
-    >
+<div class="hl-enter" data-hl-destination="season">
+  <section class="hl-season-hero" aria-label="Team season overview">
+    <div class="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+      <div class="flex min-w-0 items-center gap-3">
+        {#if record !== undefined}
+          <HoopLegacyTeamMark
+            team={record.team}
+            {manifest}
+            variant="playoff"
+            className="h-14 w-14 shrink-0"
+          />
+          <div class="min-w-0">
+            <p class="hl-kick">Franchise hub · {view.seasonLabel}</p>
+            <h2 class="hl-season-team">{record.team.label}</h2>
+            <p class="hl-muted text-sm">
+              Seed {record.seedLabel} · Diff {record.pointDifferentialLabel}{#if record.qualified}
+                · <span class="font-semibold text-[var(--hl-positive)]">Playoff position</span>{/if}
+            </p>
+          </div>
+        {:else}
+          <div>
+            <p class="hl-kick">Franchise hub · {view.seasonLabel}</p>
+            <h2 class="hl-season-team">League season</h2>
+          </div>
+        {/if}
+      </div>
+      {#if record !== undefined}
+        <div class="flex flex-wrap items-center gap-3">
+          {#if recentForm.length > 0}
+            <div class="grid gap-1">
+              <span class="hl-field-label">Last {recentForm.length}</span>
+              <span class="hl-form-row" aria-label="Recent form">
+                {#each recentForm as form (form.id)}
+                  <span
+                    class="hl-form-pip"
+                    data-result={form.won === true
+                      ? 'win'
+                      : form.won === false
+                        ? 'loss'
+                        : undefined}
+                    >{form.won === true ? 'W' : form.won === false ? 'L' : '–'}</span
+                  >
+                {/each}
+              </span>
+            </div>
+          {/if}
+          <div class="hl-record-big">
+            <strong>{record.wins}–{record.losses}</strong>
+            <span>Record</span>
+          </div>
+        </div>
+      {/if}
+    </div>
+    {#if nextEntry !== undefined && nextEntry !== null}
+      <div class="hl-next-up">
+        <span class="hl-kick">Next up</span>
+        {@render matchup(nextEntry.fixture)}
+        <span class="hl-chip ml-auto">
+          {nextEntry.label}{#if nextEntry.dayLabel !== null}
+            · {nextEntry.dayLabel}{/if}
+        </span>
+      </div>
+    {/if}
+  </section>
+
+  <nav class="hl-season-bar mt-4" aria-label="Season sections">
+    <a class="hl-chip" href="#hl-season-log">Game log</a>
+    <a class="hl-chip" href="#hl-season-standings">Standings</a>
     {#if record !== undefined}
-      <span class="ml-auto font-mono font-bold" aria-label="Record so far">
-        {record.wins}–{record.losses}
-        {#if streakLabel !== null}<span class="ml-1 text-[var(--hl-gold)]">{streakLabel}</span>{/if}
+      <span class="ml-auto inline-flex items-center gap-1.5" aria-label="Record so far">
+        <span class="hl-record-pill"><strong>{record.wins}</strong>W</span>
+        <span class="hl-record-pill"><strong>{record.losses}</strong>L</span>
+        {#if streakLabel !== null}
+          <span class="hl-chip text-[var(--hl-gold)]">{streakLabel}</span>
+        {/if}
       </span>
     {/if}
   </nav>
 
-  <div class="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_21rem]">
+  <div class="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
     <div class="grid min-w-0 gap-4">
       {#if view.box !== null}
         <Panel as="section" padding="md" aria-label="Saved box">
@@ -257,39 +338,35 @@
             bind:heading={boxHeading}
           >
             {#snippet trailing()}
-              <button
-                type="button"
-                class="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-[var(--hl-line-strong)] bg-[var(--hl-panel-raised)] px-3 font-bold"
-                onclick={() => void closeBox()}
-              >
+              <button type="button" class="hl-log-box" onclick={() => void closeBox()}>
                 <X size={14} aria-hidden="true" /> Close box
               </button>
             {/snippet}
           </HoopLegacyPanelHead>
 
-          <div
-            class="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-xl border border-[var(--hl-line)] bg-[var(--hl-navy)] px-3 py-3"
-            aria-label="Final score"
-          >
-            <span class="flex items-center justify-center gap-2">
-              {@render teamMark(view.box.awayTeam)}
-              <strong>{view.box.awayTeam.abbreviation}</strong>
-            </span>
-            <span class="font-display text-3xl font-black">
-              {view.box.score.away}<span aria-hidden="true">–</span>{view.box.score.home}
-            </span>
-            <span class="flex items-center justify-center gap-2">
-              {@render teamMark(view.box.homeTeam)}
-              <strong>{view.box.homeTeam.abbreviation}</strong>
-            </span>
+          <div class="mt-4 grid grid-cols-2 items-center gap-2 hl-final" aria-label="Final score">
+            <div class="hl-final-side">
+              <span class="flex items-center justify-center gap-2">
+                {@render teamMark(view.box.awayTeam)}
+                <strong class="font-display text-lg italic">{view.box.awayTeam.abbreviation}</strong
+                >
+              </span>
+              <strong class="hl-final-score">{view.box.score.away}</strong>
+            </div>
+            <div class="hl-final-side">
+              <span class="flex items-center justify-center gap-2">
+                {@render teamMark(view.box.homeTeam)}
+                <strong class="font-display text-lg italic">{view.box.homeTeam.abbreviation}</strong
+                >
+              </span>
+              <strong class="hl-final-score">{view.box.score.home}</strong>
+            </div>
+            <span class="hl-final-label col-span-2 text-center">Final</span>
           </div>
           <p class="hl-note">{view.box.note}</p>
 
           {#if featured !== null}
-            <div
-              class="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-[var(--hl-line)] bg-[var(--hl-card-bg)] p-3"
-              aria-label="Top scorer"
-            >
+            <div class="hl-card mt-4 flex flex-wrap items-center gap-3" aria-label="Top scorer">
               {@render featuredFace(featured.player, featured.team)}
               <span class="grid min-w-0 gap-0.5">
                 <span class="hl-kick inline-flex items-center gap-1"
@@ -345,33 +422,41 @@
             <p class="hl-note">There is no personal calendar to show yet.</p>
           {:else}
             <div class="mt-2 overflow-x-auto">
-              <ol class="m-0 min-w-[34rem] list-none p-0">
+              <ol class="hl-list m-0 min-w-[36rem] p-0">
                 {#each view.calendar as entry (entry.id)}
                   {@const result = resultFor(entry.id)}
                   <li
-                    class="grid grid-cols-[9rem_minmax(0,1fr)_auto_auto] items-center gap-3 border-t border-[color-mix(in_srgb,var(--hl-line)_65%,transparent)] py-2"
+                    class="hl-log-row"
                     data-status={entry.status}
+                    data-result={result?.won === true
+                      ? 'win'
+                      : result?.won === false
+                        ? 'loss'
+                        : undefined}
                   >
-                    <span class="text-sm">
-                      {entry.label}
-                      {#if entry.dayLabel !== null}<small class="hl-muted block"
+                    <span class="grid gap-0.5">
+                      <span class="font-display text-sm font-extrabold uppercase tracking-wide"
+                        >{entry.label}</span
+                      >
+                      {#if entry.dayLabel !== null}<small class="hl-muted text-[0.68rem]"
                           >{entry.dayLabel}</small
                         >{/if}
                     </span>
                     {@render matchup(entry.fixture)}
                     {#if entry.status === 'played' && result !== undefined}
-                      <span class="text-right">
-                        <strong class="font-display text-lg">
-                          {result.score.away}<span aria-hidden="true">–</span>{result.score.home}
-                        </strong>
-                        <small class="hl-muted block">{result.finalLabel}</small>
+                      <span class="hl-log-score">
+                        <strong
+                          >{result.score.away}<span aria-hidden="true">–</span>{result.score
+                            .home}</strong
+                        >
+                        <small>{result.finalLabel}</small>
                       </span>
                     {:else if entry.status === 'played'}
-                      <span><small class="hl-muted">{statusLabel(entry.status)}</small></span>
+                      <span class="hl-muted text-right text-xs">{statusLabel(entry.status)}</span>
                     {:else}
                       <span></span>
                     {/if}
-                    <span class="flex items-center gap-2">
+                    <span class="flex justify-end">
                       {#if entry.status === 'played'}
                         {#if result !== undefined}
                           <Badge
@@ -384,23 +469,25 @@
                             {result.won === null ? 'Saved' : result.won ? 'Win' : 'Loss'}
                           </Badge>
                         {/if}
-                        {#if result?.canOpenBox}
-                          <button
-                            type="button"
-                            class="inline-flex min-h-11 items-center rounded-lg border border-[var(--hl-line-strong)] bg-[var(--hl-panel-raised)] px-3 font-bold"
-                            aria-label={`Open the saved box for ${entry.label}`}
-                            onclick={(event) => {
-                              boxTrigger = event.currentTarget;
-                              onOpenBox(entry.id);
-                            }}
-                          >
-                            Box
-                          </button>
-                        {/if}
                       {:else}
                         <Badge tone={entry.status === 'next' ? 'accent' : 'neutral'}>
                           {statusLabel(entry.status)}
                         </Badge>
+                      {/if}
+                    </span>
+                    <span class="flex justify-end">
+                      {#if result?.canOpenBox}
+                        <button
+                          type="button"
+                          class="hl-log-box"
+                          aria-label={`Open the saved box for ${entry.label}`}
+                          onclick={(event) => {
+                            boxTrigger = event.currentTarget;
+                            onOpenBox(entry.id);
+                          }}
+                        >
+                          Box
+                        </button>
                       {/if}
                     </span>
                   </li>

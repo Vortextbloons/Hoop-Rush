@@ -13,6 +13,7 @@ import {
 import {
   createEngineContext,
   hoopLegacyPlayerOverall,
+  hoopLegacyWithControlledTendencies,
   hoopLegacyStandardPresetBuild,
   simulateHoopLegacyFixture,
 } from '@hoop-rush/engine';
@@ -263,22 +264,27 @@ test(
     expect(unchanged.kind).toBe('unchanged');
     expect(setup.repository.universe?.revision).toBe(outcome.universe.revision);
 
-    // Paired seeded evidence over six fixtures: only shotRate changed between
-    // the two saved universes, and the higher volume finishes more possessions.
+    const lowVolume = hoopLegacyWithControlledTendencies(
+      outcome.universe,
+      career.controlledPlayerId,
+      { shotRate: 8 },
+    );
+    if (lowVolume === null) throw new Error('missing live player');
     const ctx = createEngineContext();
-    let beforeAttempts = 0;
-    let afterAttempts = 0;
-    for (const fixture of fixtures.slice(0, 6)) {
-      for (const universe of [setup.universe, outcome.universe]) {
+    const attempts = (universe: HoopLegacyUniverse) => {
+      let total = 0;
+      for (const fixture of fixtures) {
         const request = buildHoopLegacySeasonFixtureRequest({ universe, fixture });
         const result = simulateHoopLegacyFixture(request.input, ctx).result;
         const line = [...result.home.players, ...result.away.players].find(
           (player) => player.playerId === career.controlledPlayerId,
         );
-        if (universe === setup.universe) beforeAttempts += line?.fieldGoals.attempted ?? 0;
-        else afterAttempts += line?.fieldGoals.attempted ?? 0;
+        total += line?.fieldGoals.attempted ?? 0;
       }
-    }
+      return total;
+    };
+    const beforeAttempts = attempts(lowVolume);
+    const afterAttempts = attempts(outcome.universe);
     expect(beforeAttempts).toBeGreaterThan(0);
     expect(afterAttempts).toBeGreaterThan(beforeAttempts);
   },

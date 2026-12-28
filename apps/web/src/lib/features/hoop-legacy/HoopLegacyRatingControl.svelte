@@ -57,15 +57,12 @@
   }
 </script>
 
-<div
-  class="grid min-w-0 gap-1.5 border-t border-[color-mix(in_srgb,var(--hl-line)_65%,transparent)] py-3"
->
-  <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+<div class="hl-rating-row">
+  <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
     <span class="grid min-w-0 gap-0.5">
       <span class="font-bold">{rating.label}</span>
       {#if rating.cap != null}
         <span class="hl-muted text-sm">
-          {#key rating.value}<span>{rating.value}</span>{/key}
           <span>now /</span>
           <span class="text-[var(--hl-paper)]">{rating.cap} cap</span>
           {#if (rating.breakerPoints ?? 0) > 0}
@@ -108,7 +105,7 @@
         <span class="sr-only">{rating.label} for {athleteName}</span>
         <input
           id={inputId}
-          class="hl-in w-[4.25rem] text-center font-bold"
+          class="hl-rating-value w-[4.25rem]"
           type="number"
           inputmode="numeric"
           min={rating.min}
@@ -148,39 +145,41 @@
     </span>
   </div>
 
-  <input
-    class="ui-range w-full"
-    type="range"
-    min={rating.min}
-    max={sliderMax}
-    step="1"
-    value={rating.value}
-    disabled={sliderDisabled}
-    style={fill}
-    aria-label={`${rating.label} slider for ${athleteName}`}
-    aria-valuetext={rating.unlimited
-      ? `${String(rating.value)} of ${String(rating.max)}. No budget limit.`
-      : `${String(rating.value)} of ${String(rating.max)}. Highest affordable ${String(rating.maxAffordable)}.`}
-    oninput={(event) => applyValue(event.currentTarget.valueAsNumber)}
-  />
+  <div class="grid gap-1.5">
+    <input
+      class="ui-range w-full"
+      type="range"
+      min={rating.min}
+      max={sliderMax}
+      step="1"
+      value={rating.value}
+      disabled={sliderDisabled}
+      style={fill}
+      aria-label={`${rating.label} slider for ${athleteName}`}
+      aria-valuetext={rating.unlimited
+        ? `${String(rating.value)} of ${String(rating.max)}. No budget limit.`
+        : `${String(rating.value)} of ${String(rating.max)}. Highest affordable ${String(rating.maxAffordable)}.`}
+      oninput={(event) => applyValue(event.currentTarget.valueAsNumber)}
+    />
 
-  {#if capValue !== null}
-    <span class="flex items-center gap-2">
-      <span
-        class="hl-meter min-w-0 flex-1"
-        data-at-cap={headroom !== null && headroom <= 0}
-        aria-hidden="true"
-      >
-        <span style:width={meterFill}></span>
-        {#if meterCap !== null}
-          <span class="hl-meter-cap" style:left={meterCap}></span>
-        {/if}
+    {#if capValue !== null}
+      <span class="flex items-center gap-2">
+        <span
+          class="hl-meter min-w-0 flex-1"
+          data-at-cap={headroom !== null && headroom <= 0}
+          aria-hidden="true"
+        >
+          <span style:width={meterFill}></span>
+          {#if meterCap !== null}
+            <span class="hl-meter-cap" style:left={meterCap}></span>
+          {/if}
+        </span>
+        <span class="hl-muted font-mono text-[0.68rem] font-bold uppercase tracking-wide">
+          {headroom !== null && headroom > 0 ? `${String(headroom)} to cap` : 'At cap'}
+        </span>
       </span>
-      <span class="hl-muted font-mono text-[0.65rem] font-bold uppercase tracking-wide">
-        {headroom !== null && headroom > 0 ? `${String(headroom)} to cap` : 'At cap'}
-      </span>
-    </span>
-  {/if}
+    {/if}
+  </div>
 
   {#if rating.notice}
     <p class="text-sm text-[var(--hl-gold)]" id={noticeId} role="status">{rating.notice}</p>

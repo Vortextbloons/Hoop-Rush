@@ -29,6 +29,7 @@ export interface HoopLegacyDevelopmentInput {
    */
   readonly developmentCaps?: Readonly<Record<HoopLegacyRatingKey, number>>;
   readonly controlledPlayer?: boolean;
+  readonly teamWinRate?: number;
   readonly bankedDevelopmentPoints?: number;
   readonly developmentPlan?: HoopLegacyDevelopmentPlan | null;
   /**
@@ -131,6 +132,7 @@ function per36(value: number, minutes: number): number {
 interface DevelopmentProfile {
   readonly minutesPerGame: number;
   readonly opportunity: number;
+  readonly participation: number;
   readonly scoring: number;
   readonly playmaking: number;
   readonly defense: number;
@@ -157,12 +159,18 @@ function developmentProfile(
           : role.assignment === 'bench'
             ? 0.85
             : 0.7);
-  const scoring = Math.min(1, per36(stats.points, totalMinutes) / 25);
-  const playmaking = Math.min(1, per36(stats.assists, totalMinutes) / 8);
+  const attempts = stats.fga + 0.44 * stats.fta;
+  const efficiency = attempts > 0 ? clamp(stats.points / (2 * attempts), 0, 0.65) : 0;
+  const scoring =
+    Math.min(1, per36(stats.points, totalMinutes) / 25) * clamp((efficiency - 0.35) / 0.25, 0, 1);
+  const playmaking =
+    Math.min(1, per36(stats.assists, totalMinutes) / 8) *
+    clamp((stats.assists + 1) / (2 * stats.turnovers + 1), 0.5, 1);
   const defense = Math.min(1, per36(stats.steals + stats.blocks, totalMinutes) / 2.6);
   const rebounding = Math.min(1, per36(stats.rebounds, totalMinutes) / 12);
   return {
     minutesPerGame,
+    participation: Math.min(1, games / 55),
     opportunity,
     scoring,
     playmaking,
@@ -207,7 +215,14 @@ function growthEventCount(
   profile: DevelopmentProfile,
   rng: ReturnType<typeof createRng>,
   multiplier: number,
+  teamWinRate: number | undefined,
 ): number {
+  if (teamWinRate !== undefined && age <= 30) {
+    const runway = age <= 21 ? 48 : age <= 24 ? 40 : age <= 28 ? 30 : 15;
+    const impact = 0.55 + profile.performance * 0.7 + clamp(teamWinRate, 0, 1) * 0.2;
+    const exposure = 0.4 * profile.participation + 0.6 * profile.opportunity;
+    return Math.round(runway * exposure * impact * multiplier);
+  }
   const ageFactor = age <= 21 ? 1.25 : age <= 24 ? 0.55 : age <= 28 ? 0.15 : 0;
   const expectedEvents = Math.max(
     0,
@@ -291,9 +306,10 @@ function applyNaturalGrowth(
   rng: ReturnType<typeof createRng>,
   caps: Readonly<Partial<Record<HoopLegacyRatingKey, number>>> | undefined,
   growthMultiplier: number,
+  teamWinRate: number | undefined,
 ): SimulationRatings {
   let next = ratings;
-  const events = growthEventCount(age, profile, rng, growthMultiplier);
+  const events = growthEventCount(age, profile, rng, growthMultiplier, teamWinRate);
   for (let i = 0; i < events; i += 1) {
     const rating = chooseRating(
       next,
@@ -645,6 +661,7 @@ export function developHoopLegacyPlayer(
     rng,
     input.developmentCaps,
     growthMultiplier,
+    controlled ? (input.teamWinRate ?? 0.5) : undefined,
   );
   ratings = applyAging(ratings, age, rng);
   if (controlled && input.offseasonPlan != null) {

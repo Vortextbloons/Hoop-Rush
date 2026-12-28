@@ -10,6 +10,8 @@ import {
   type SimulationPlayer,
 } from '@hoop-rush/data-contracts';
 import { allocateSeconds, type FullCourtAvailabilityEntry } from '../full-court/rotation.ts';
+import { deriveHoopLegacyTendencies } from './prospect.ts';
+import { clamp } from '../../domain/math.ts';
 import { playableSlotGroups } from '../../domain/positions.ts';
 
 /**
@@ -154,6 +156,60 @@ function withoutAthleteRoles(
             };
           }),
         }),
+  };
+}
+
+function scoringReadiness(player: SimulationPlayer): number {
+  const r = player.ratings;
+  return (
+    (Math.max(r.threePoint, r.insideScoring, r.midrange) * 2 +
+      r.offensiveIq +
+      Math.max(r.ballHandling, r.closeShot)) /
+    4
+  );
+}
+
+export function careerGamePlayer(
+  player: SimulationPlayer,
+  role: HoopLegacyCareerRole,
+): SimulationPlayer {
+  const r = player.ratings;
+  const style = player.tendencies;
+  const base = deriveHoopLegacyTendencies(r, player.positions);
+  const readiness = scoringReadiness(player);
+  const trust = role.assignment === 'starter' ? 1 : role.assignment === 'rotation' ? 0.65 : 0.4;
+  const star = clamp((readiness - 75) / 15, 0, 1) * trust;
+  const preference = (value: number, neutral: number, range: number) =>
+    Math.round(neutral + ((value - neutral) * range) / (value < neutral ? neutral : 100 - neutral));
+  const shotRate = preference(style.shotRate, base.shotRate, 5 + 20 * star);
+  const isolationRate = preference(
+    style.isolationRate,
+    base.isolationRate,
+    Math.min(base.isolationRate, 4 + Math.max(0, r.ballHandling - 60) / 3),
+  );
+  const pressure =
+    Math.max(0, shotRate - base.shotRate) / (5 + 20 * star) +
+    Math.max(0, isolationRate - base.isolationRate) / 10;
+  return {
+    ...player,
+    tendencies: {
+      ...style,
+      usageRate: Math.round(base.usageRate * (0.6 + 0.4 * trust)),
+      shotRate: Math.round(shotRate * (0.6 + 0.4 * trust)),
+      threePointRate: preference(
+        style.threePointRate,
+        base.threePointRate,
+        Math.min(base.threePointRate, r.threePoint / 5),
+      ),
+      rimFrequency: preference(
+        style.rimFrequency,
+        base.rimFrequency,
+        Math.min(base.rimFrequency, (r.insideScoring + r.speed + r.ballHandling) / 15),
+      ),
+      passRate: preference(style.passRate, base.passRate, Math.min(6, base.passRate - 1)),
+      isolationRate,
+      turnoverRate: base.turnoverRate + Math.round(pressure * (3 - star)),
+    },
   };
 }
 
@@ -331,7 +387,13 @@ export function applyHoopLegacyApproach(input: HoopLegacyApproachInput): HoopLeg
     return {
       ...shared,
       note: 'applied',
-      hierarchy: withScoringLoad(input.hierarchy, athlete.playerId),
+      hierarchy:
+        athlete.role.assignment === 'starter' && scoringReadiness(player) >= 78
+          ? withScoringLoad(input.hierarchy, athlete.playerId)
+          : {
+              ...withoutAthleteRoles(input.hierarchy, athlete.playerId),
+              secondaryPlayerId: athlete.playerId,
+            },
     };
   }
   if (athlete.approach === 'creation-load') {

@@ -5,7 +5,6 @@
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
-  import PageHeader from '#lib/components/ui/PageHeader.svelte';
   import PageShell from '#lib/components/ui/PageShell.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import HoopLegacyCompetitorFace from './HoopLegacyCompetitorFace.svelte';
@@ -151,23 +150,32 @@
 {/snippet}
 
 <div class="hl-world">
-  <PageShell as="section" width="xl" padding="lg" aria-label="Hoop Legacy draft night">
-    <PageHeader
-      eyebrow="Hoop Legacy · Draft night"
-      title="The league makes its call"
-      description="The first 60 picks are in. Your scouting report and the saved outcome decide where the career begins."
-    >
-      {#snippet actions()}
+  <PageShell as="section" width="full" padding="lg" aria-label="Hoop Legacy draft night">
+    <header class="flex flex-wrap items-end justify-between gap-3">
+      <div class="hl-masthead">
+        <p class="hl-kick">Hoop Legacy · Draft night</p>
+        <h1 class="hl-masthead-title">The league makes its call</h1>
+        <p class="hl-masthead-desc">
+          The first 60 picks are in. Your scouting report and the saved outcome decide where the
+          career begins.
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
         <Badge tone="accent">{leagueLabel}</Badge>
         <Badge tone="neutral">{classSize} prospects · {pickCount} picks</Badge>
-      {/snippet}
-    </PageHeader>
+      </div>
+    </header>
 
     <div
-      class="grid items-start gap-4 lg:grid-cols-[19rem_minmax(0,1fr)] xl:grid-cols-[19rem_minmax(0,1fr)_21rem]"
+      class="mt-4 grid items-start gap-4 lg:grid-cols-[19rem_minmax(0,1fr)] xl:grid-cols-[19rem_minmax(0,1fr)_22rem]"
     >
-      <Panel as="section" padding="none" class="overflow-hidden" aria-label="Draft prospect">
-        <div class="hl-visual relative aspect-[4/3] rounded-none border-0">
+      <Panel
+        as="section"
+        padding="none"
+        class="hl-enter overflow-hidden lg:sticky lg:top-4"
+        aria-label="Draft prospect"
+      >
+        <div class="hl-visual relative aspect-[4/5] rounded-none border-0">
           <span class="hl-visual-court"><HoopLegacyCourtLines /></span>
           {#if prospect.portrait.id}
             <PortraitFace
@@ -195,6 +203,7 @@
       <Panel
         as="section"
         padding="lg"
+        class="hl-game-hero hl-enter"
         data-outcome={outcome.kind}
         data-revealing={revealing}
         aria-label="Draft outcome"
@@ -216,11 +225,7 @@
             {/if}
           </Badge>
           {#if revealing}
-            <button
-              type="button"
-              class="min-h-11 rounded-lg border border-[var(--hl-line-strong)] bg-[var(--hl-panel-raised)] px-3 font-bold"
-              onclick={() => (revealing = false)}
-            >
+            <button type="button" class="hl-log-box" onclick={() => (revealing = false)}>
               Skip reveal
             </button>
           {/if}
@@ -229,20 +234,21 @@
         <p class="hl-copy">{outcome.detail}</p>
 
         {#if outcome.kind === 'drafted' || outcome.signed === true}
-          <div class="mt-4 flex items-center gap-3">
+          <div class="hl-card mt-4 flex items-center gap-3">
             {#if outcome.team && manifest}
               <span aria-hidden="true">
                 <HoopLegacyTeamMark
                   team={outcome.team}
                   {manifest}
-                  className="h-11 w-11"
+                  className="h-14 w-14"
                   variant="offer"
                   mode="draft-outcome"
                 />
               </span>
             {/if}
-            <span class="grid">
-              <span class="font-display text-lg font-extrabold uppercase"
+            <span class="grid gap-0.5">
+              <span class="hl-kick">New home</span>
+              <span class="font-display text-2xl font-black uppercase italic"
                 >{outcome.team?.label ?? 'Draft team'}</span
               >
               <span class="hl-muted text-sm">{outcome.pickLabel ?? ''}</span>
@@ -266,26 +272,27 @@
         {:else}
           <fieldset class="hl-fset mt-4">
             <legend class="hl-legend--sm">Choose a contract</legend>
-            {#each offers as offer (offerKey(offer.franchiseId, offer.contractKind))}
-              {@const key = offerKey(offer.franchiseId, offer.contractKind)}
-              {@const selected = key === effectiveOfferKey}
-              <HoopLegacyOfferOption
-                team={offer.team}
-                {manifest}
-                {selected}
-                name="hoop-legacy-offer"
-                value={key}
-                disabled={busy}
-                mode="draft-offer"
-                onchange={() => (selectedOfferKey = key)}
-              >
-                <strong>{offer.team.label}</strong>
-                <span class="hl-sub">
-                  {offer.contractLabel} · {offer.roleLabel} · {offer.minutesLabel}
-                </span>
-                <span class="hl-sub">Team fit {offer.teamFit}</span>
-              </HoopLegacyOfferOption>
-            {/each}
+            <div class="grid gap-2.5 md:grid-cols-2">
+              {#each offers as offer (offerKey(offer.franchiseId, offer.contractKind))}
+                {@const key = offerKey(offer.franchiseId, offer.contractKind)}
+                {@const selected = key === effectiveOfferKey}
+                <HoopLegacyOfferOption
+                  team={offer.team}
+                  {manifest}
+                  {selected}
+                  name="hoop-legacy-offer"
+                  value={key}
+                  disabled={busy}
+                  mode="draft-offer"
+                  onchange={() => (selectedOfferKey = key)}
+                >
+                  <strong class="font-display text-xl uppercase italic">{offer.team.label}</strong>
+                  <span class="hl-sub">{offer.contractLabel}</span>
+                  <span class="hl-sub">{offer.roleLabel} · {offer.minutesLabel}</span>
+                  <span class="hl-chip w-fit">Team fit {offer.teamFit}</span>
+                </HoopLegacyOfferOption>
+              {/each}
+            </div>
           </fieldset>
 
           {#if selectedOffer}
@@ -360,7 +367,10 @@
         {/if}
       </Panel>
 
-      <aside class="lg:col-span-2 xl:col-span-1" aria-label="Draft scouting report">
+      <aside
+        class="lg:col-span-2 xl:col-span-1 xl:sticky xl:top-4"
+        aria-label="Draft scouting report"
+      >
         <HoopLegacyScoutingPanel {scouting} {manifest} />
       </aside>
     </div>

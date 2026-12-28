@@ -6,7 +6,6 @@
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
-  import PageHeader from '#lib/components/ui/PageHeader.svelte';
   import PageShell from '#lib/components/ui/PageShell.svelte';
   import { HOOP_LEGACY_UNIVERSE_BUNDLE_MAX_BYTES } from '@hoop-rush/data-contracts';
   import HoopLegacyCourtLines from './HoopLegacyCourtLines.svelte';
@@ -65,23 +64,27 @@
 </script>
 
 <div class="hl-world">
-  <PageShell as="section" width="xl" padding="lg" aria-label="Hoop Legacy saves" aria-busy={busy}>
-    <div class="relative">
+  <PageShell as="section" width="full" padding="lg" aria-label="Hoop Legacy saves" aria-busy={busy}>
+    <section class="hl-title-screen hl-enter" aria-labelledby="hl-library-title">
       <span
-        class="pointer-events-none absolute inset-x-0 top-0 text-[var(--hl-blue)] opacity-20"
+        class="pointer-events-none absolute top-1/2 right-0 hidden w-[36rem] -translate-y-1/2 text-[var(--hl-team-bright)] opacity-[0.16] md:block"
         aria-hidden="true"
       >
-        <HoopLegacyCourtLines class="mx-auto max-w-md" />
+        <HoopLegacyCourtLines />
       </span>
-      <PageHeader eyebrow="Career mode" title="Hoop Legacy" description="Your saved universes">
-        {#snippet actions()}
-          <Button tone="primary" disabled={busy} onclick={() => run(onCreate)}>
-            <Plus size={16} aria-hidden="true" />
-            New universe
-          </Button>
-        {/snippet}
-      </PageHeader>
-    </div>
+      <p class="hl-kick">Career mode</p>
+      <h1 id="hl-library-title" class="hl-title-screen-title">Hoop <span>Legacy</span></h1>
+      <p class="hl-masthead-desc mt-3">
+        Your saved universes. Build a player, take the leap, and write a career that stays on this
+        device.
+      </p>
+      <div class="hl-actions">
+        <Button tone="primary" disabled={busy} onclick={() => run(onCreate)}>
+          <Plus size={16} aria-hidden="true" />
+          New universe
+        </Button>
+      </div>
+    </section>
 
     {#if feedback}
       <Alert
@@ -240,21 +243,18 @@
 
 {#snippet saveRow(save: HoopLegacyLibraryAvailableSaveView)}
   <li
-    class="hl-card grid gap-3 sm:grid-cols-[7rem_minmax(0,1fr)_auto] sm:items-center"
+    class="hl-save-card grid gap-0 sm:grid-cols-[9rem_minmax(0,1fr)_auto] sm:items-stretch"
     data-current={save.current}
     data-archived={save.archived}
-    style:border-color={save.current ? 'var(--hl-gold)' : undefined}
   >
-    <div class="grid gap-0.5">
-      <span class="font-display text-xl font-black text-[var(--hl-gold)]">{save.seasonLabel}</span>
-      <span class="hl-muted font-mono text-[0.62rem] font-bold uppercase tracking-widest">
-        {save.eraLabel}
-      </span>
+    <div class="hl-save-season">
+      <strong>{save.seasonLabel}</strong>
+      <span>{save.eraLabel}</span>
     </div>
 
-    <div class="min-w-0">
+    <div class="min-w-0 p-4">
       <div class="flex flex-wrap items-center gap-2">
-        <h3 class="font-display text-lg font-extrabold uppercase">{save.name}</h3>
+        <h3 class="font-display text-xl font-extrabold uppercase">{save.name}</h3>
         {#if save.current}
           <Badge tone="accent">Current save</Badge>
         {/if}
@@ -264,22 +264,29 @@
       </div>
       <p class="hl-muted mt-1 text-sm">
         <span>{save.leagueLabel}</span>
-        <span aria-hidden="true">·</span>
+        <span aria-hidden="true"> · </span>
         <span>{save.statusLabel}</span>
-        <span aria-hidden="true">·</span>
+        <span aria-hidden="true"> · </span>
         <span>{save.updatedLabel}</span>
       </p>
       {#if save.seasonProgress !== null}
-        <progress
-          class="mt-2 h-2 w-full max-w-xs accent-[var(--hl-blue)]"
-          aria-label={`${save.name} regular-season league progress`}
-          value={save.seasonProgress.played}
-          max={save.seasonProgress.total}
-        ></progress>
+        <div class="mt-3 flex max-w-sm items-center gap-3">
+          <progress
+            class="h-2 min-w-0 flex-1 accent-[var(--hl-gold)]"
+            aria-label={`${save.name} regular-season league progress`}
+            value={save.seasonProgress.played}
+            max={save.seasonProgress.total}
+          ></progress>
+          <span class="hl-muted font-mono text-[0.68rem] font-bold">
+            {save.seasonProgress.played}/{save.seasonProgress.total}
+          </span>
+        </div>
       {/if}
     </div>
 
-    <div class="flex flex-wrap gap-1.5 sm:justify-end">
+    <div
+      class="flex flex-wrap items-center gap-1.5 border-t border-[var(--hl-line)] p-4 sm:flex-col sm:items-stretch sm:justify-center sm:border-t-0 sm:border-l"
+    >
       <Button tone="primary" size="sm" disabled={busy} onclick={() => onOpen(save.id)}>Open</Button>
       <Button tone="secondary" size="sm" disabled={busy} onclick={() => onExport(save.id)}>
         <Download size={14} aria-hidden="true" />

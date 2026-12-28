@@ -40,18 +40,12 @@ export interface HoopLegacyPlaystyleControl {
   readonly value: number | null;
 }
 
-/**
- * The player-facing controls. Every summary names a consumer the shared game
- * preparation already reads, so the value the UI shows is the value the next
- * fixture simulates. Role and minutes still govern opportunity; tendencies
- * govern choice within it.
- */
 export const HOOP_LEGACY_PLAYSTYLE_CONTROLS: readonly Omit<HoopLegacyPlaystyleControl, 'value'>[] =
   [
     {
       key: 'shotRate',
       label: 'Shot volume',
-      summary: 'How often you finish possessions: raises your share of the shots your team takes.',
+      summary: 'Ask for more shots within your role. Forcing the offense increases turnover risk.',
     },
     {
       key: 'threePointRate',
@@ -73,7 +67,8 @@ export const HOOP_LEGACY_PLAYSTYLE_CONTROLS: readonly Omit<HoopLegacyPlaystyleCo
     {
       key: 'isolationRate',
       label: 'Off-the-dribble creation',
-      summary: 'How often you create your own shot one-on-one, including harder pull-up looks.',
+      summary:
+        'Look for one-on-one shots. Better handles let you isolate more often with fewer turnovers.',
     },
   ] as const;
 

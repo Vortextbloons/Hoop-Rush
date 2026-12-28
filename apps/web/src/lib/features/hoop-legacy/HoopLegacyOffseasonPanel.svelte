@@ -118,7 +118,7 @@
   {/if}
 {/snippet}
 
-<Panel as="section" padding="lg" aria-label="Offseason decisions">
+<Panel as="section" padding="lg" class="hl-game-hero hl-enter" aria-label="Offseason decisions">
   <HoopLegacyPanelHead
     kicker={`Offseason · ${offseason.seasonLabel}`}
     title={offseason.headline}

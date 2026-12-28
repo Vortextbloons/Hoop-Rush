@@ -12,7 +12,7 @@ import type { HoopLegacyRatingKey } from './prospect.ts';
  * prospect brings into the draft, not an NBA team or a second league. Every
  * value here is tuning, so the version string travels with persisted choices.
  */
-export const HOOP_LEGACY_RISE_PROFILE_RULES_VERSION = 'hoop-legacy-rise-profile-v1';
+export const HOOP_LEGACY_RISE_PROFILE_RULES_VERSION = 'hoop-legacy-rise-profile-v2';
 
 export type HoopLegacyRiseBackground = 'high-school' | 'college' | 'g-league' | 'euroleague';
 
@@ -558,7 +558,7 @@ export function hoopLegacyRiseBackgroundProfile(
       HOOP_LEGACY_RISE_PROFILE_RULES.absoluteRatingMaximum,
     );
   }
-  const attributeCaps = hoopLegacyAttributeCapsFor({
+  const pathCaps = hoopLegacyAttributeCapsFor({
     anchorRatings: baselineRatings,
     growthPoints: Math.round(RUNWAY_CAP_POINTS * age.runway) + READINESS_OFFSET,
     positions: input.positions,
@@ -566,6 +566,13 @@ export function hoopLegacyRiseBackgroundProfile(
     weightLbs,
   });
 
+  const attributeCaps = { ...pathCaps };
+  const breakerLimit =
+    HOOP_LEGACY_RISE_PROFILE_RULES.absoluteRatingMaximum -
+    HOOP_LEGACY_RISE_PROFILE_RULES.capBreakers * HOOP_LEGACY_RISE_PROFILE_RULES.capBreakerPoints;
+  for (const rating of REQUIRED_RATING_KEYS) {
+    attributeCaps[rating] += Math.round(Math.max(0, breakerLimit - pathCaps[rating]) * 0.6);
+  }
   const standoutTool = standoutToolOf(input.standoutTool, background, baselineRatings);
   const growthFocus = REQUIRED_RATING_KEYS.reduce((best, rating) =>
     attributeCaps[rating] - baselineRatings[rating] > attributeCaps[best] - baselineRatings[best]
