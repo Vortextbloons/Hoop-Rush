@@ -13,12 +13,13 @@ import {
   FULL_COURT_WORKER_WIRE_SCHEMA_VERSION,
   fullCourtWorkerMessageSchema,
   fullCourtWorkerRequestSchema,
-  type FullCourtWorkerErrorMessage,
   type FullCourtWorkerPlayoffPayload,
   type FullCourtWorkerSeasonLock,
 } from '../lib/features/full-court/full-court-worker-protocol';
+import * as worker from '../lib/workers/worker-protocol';
 
 const engineContext = createEngineContext();
+const FAILURE_MESSAGE = 'unknown full court worker failure';
 
 /**
  * Locked inputs are immutable for a run and dominate the request payload. The
@@ -31,26 +32,13 @@ let hydratedPlayoffs: FullCourtPlayoffLock | null = null;
 
 class LockMissingError extends Error {}
 
-function post(message: unknown): void {
-  self.postMessage(fullCourtWorkerMessageSchema.parse(message));
-}
-
-function postError(
-  requestId: string,
-  code: FullCourtWorkerErrorMessage['code'],
-  error: unknown,
-): void {
-  post({
-    schemaVersion: FULL_COURT_WORKER_WIRE_SCHEMA_VERSION,
-    type: 'full-court-error',
-    requestId,
-    code,
-    message: (error instanceof Error ? error.message : 'unknown full court worker failure').slice(
-      0,
-      512,
-    ),
-  });
-}
+const post = worker.createParsedMessagePoster(fullCourtWorkerMessageSchema);
+const postError = worker.createCodedErrorPoster(
+  fullCourtWorkerMessageSchema,
+  FULL_COURT_WORKER_WIRE_SCHEMA_VERSION,
+  'full-court-error',
+  FAILURE_MESSAGE,
+);
 
 function seasonLockFor(input: {
   readonly runId: string;
@@ -107,114 +95,114 @@ function playoffLockFor(input: {
   return lock;
 }
 
-self.onmessage = (event: MessageEvent<unknown>): void => {
-  const parsed = fullCourtWorkerRequestSchema.safeParse(event.data);
-  if (!parsed.success) {
+worker.listenForWorkerRequests(
+  fullCourtWorkerRequestSchema,
+  (request) => {
+    try {
+      if (request.type === 'full-court-simulate-slot') {
+        const lock = seasonLockFor(request);
+        const outcome = simulateFullCourtSeasonSlot(
+          lock,
+          request.checkpoint,
+          engineContext,
+          request.options,
+        );
+        post({
+          schemaVersion: FULL_COURT_WORKER_WIRE_SCHEMA_VERSION,
+          type: 'full-court-slot-result',
+          requestId: request.requestId,
+          outcome,
+        });
+        return;
+      }
+      if (request.type === 'full-court-simulate-user-slot') {
+        const lock = seasonLockFor(request);
+        const outcome = simulateFullCourtUserSlot(
+          lock,
+          request.checkpoint,
+          engineContext,
+          request.options,
+        );
+        post({
+          schemaVersion: FULL_COURT_WORKER_WIRE_SCHEMA_VERSION,
+          type: 'full-court-user-slot-result',
+          requestId: request.requestId,
+          outcome,
+        });
+        return;
+      }
+      if (request.type === 'full-court-simulate-ai-games') {
+        const lock = seasonLockFor(request);
+        const chunk = simulateFullCourtAiGames(
+          lock,
+          request.checkpoint,
+          request.gameIds,
+          engineContext,
+        );
+        post({
+          schemaVersion: FULL_COURT_WORKER_WIRE_SCHEMA_VERSION,
+          type: 'full-court-ai-games-result',
+          requestId: request.requestId,
+          chunk,
+        });
+        return;
+      }
+      if (request.type === 'full-court-simulate-practice') {
+        const lock = seasonLockFor(request);
+        const report = simulateFullCourtTrainingCamp(
+          lock.season,
+          {
+            seed: request.seed,
+            opponentTeamId: request.opponentTeamId,
+            ...(request.options ?? {}),
+          },
+          engineContext,
+        );
+        post({
+          schemaVersion: FULL_COURT_WORKER_WIRE_SCHEMA_VERSION,
+          type: 'full-court-practice-result',
+          requestId: request.requestId,
+          report,
+        });
+        return;
+      }
+      const lock = playoffLockFor(request);
+      if (request.aiOffset !== undefined) {
+        const result = prepareFullCourtPlayoffAiGame(
+          lock,
+          request.checkpoint,
+          engineContext,
+          request.aiOffset,
+        );
+        post({
+          schemaVersion: FULL_COURT_WORKER_WIRE_SCHEMA_VERSION,
+          type: 'full-court-prepared-game-result',
+          requestId: request.requestId,
+          result,
+        });
+        return;
+      }
+      const outcome = simulateFullCourtPlayoffGame(
+        lock,
+        request.checkpoint,
+        engineContext,
+        request.options,
+      );
+      post({
+        schemaVersion: FULL_COURT_WORKER_WIRE_SCHEMA_VERSION,
+        type: 'full-court-game-result',
+        requestId: request.requestId,
+        outcome,
+      });
+    } catch (error) {
+      postError(
+        request.requestId,
+        error instanceof LockMissingError ? 'lock-missing' : 'internal',
+        error,
+      );
+    }
+  },
+  () => {
     postError('unknown', 'internal', 'unrecognised full court worker request');
-    return;
-  }
-  const request = parsed.data;
-  try {
-    if (request.type === 'full-court-simulate-slot') {
-      const lock = seasonLockFor(request);
-      const outcome = simulateFullCourtSeasonSlot(
-        lock,
-        request.checkpoint,
-        engineContext,
-        request.options,
-      );
-      post({
-        schemaVersion: FULL_COURT_WORKER_WIRE_SCHEMA_VERSION,
-        type: 'full-court-slot-result',
-        requestId: request.requestId,
-        outcome,
-      });
-      return;
-    }
-    if (request.type === 'full-court-simulate-user-slot') {
-      const lock = seasonLockFor(request);
-      const outcome = simulateFullCourtUserSlot(
-        lock,
-        request.checkpoint,
-        engineContext,
-        request.options,
-      );
-      post({
-        schemaVersion: FULL_COURT_WORKER_WIRE_SCHEMA_VERSION,
-        type: 'full-court-user-slot-result',
-        requestId: request.requestId,
-        outcome,
-      });
-      return;
-    }
-    if (request.type === 'full-court-simulate-ai-games') {
-      const lock = seasonLockFor(request);
-      const chunk = simulateFullCourtAiGames(
-        lock,
-        request.checkpoint,
-        request.gameIds,
-        engineContext,
-      );
-      post({
-        schemaVersion: FULL_COURT_WORKER_WIRE_SCHEMA_VERSION,
-        type: 'full-court-ai-games-result',
-        requestId: request.requestId,
-        chunk,
-      });
-      return;
-    }
-    if (request.type === 'full-court-simulate-practice') {
-      const lock = seasonLockFor(request);
-      const report = simulateFullCourtTrainingCamp(
-        lock.season,
-        {
-          seed: request.seed,
-          opponentTeamId: request.opponentTeamId,
-          ...(request.options ?? {}),
-        },
-        engineContext,
-      );
-      post({
-        schemaVersion: FULL_COURT_WORKER_WIRE_SCHEMA_VERSION,
-        type: 'full-court-practice-result',
-        requestId: request.requestId,
-        report,
-      });
-      return;
-    }
-    const lock = playoffLockFor(request);
-    if (request.aiOffset !== undefined) {
-      const result = prepareFullCourtPlayoffAiGame(
-        lock,
-        request.checkpoint,
-        engineContext,
-        request.aiOffset,
-      );
-      post({
-        schemaVersion: FULL_COURT_WORKER_WIRE_SCHEMA_VERSION,
-        type: 'full-court-prepared-game-result',
-        requestId: request.requestId,
-        result,
-      });
-      return;
-    }
-    const outcome = simulateFullCourtPlayoffGame(
-      lock,
-      request.checkpoint,
-      engineContext,
-      request.options,
-    );
-    post({
-      schemaVersion: FULL_COURT_WORKER_WIRE_SCHEMA_VERSION,
-      type: 'full-court-game-result',
-      requestId: request.requestId,
-      outcome,
-    });
-  } catch (error) {
-    postError(
-      request.requestId,
-      error instanceof LockMissingError ? 'lock-missing' : 'internal',
-      error,
-    );
-  }
-};
+  },
+);

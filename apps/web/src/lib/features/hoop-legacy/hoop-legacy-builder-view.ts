@@ -21,9 +21,15 @@ import type { HoopLegacyPortraitView } from './hoop-legacy-view.js';
 import type {
   HoopLegacyBuilderValidationView,
   HoopLegacyPathView,
+  HoopLegacyValidationIssueView,
 } from './hoop-legacy-builder-presenter.js';
 
-export type { HoopLegacyPortraitView };
+export type {
+  HoopLegacyBuilderValidationView,
+  HoopLegacyPathView,
+  HoopLegacyPortraitView,
+  HoopLegacyValidationIssueView,
+};
 /**
  * The root builder props and the sub-views with a single presenter builder
  * are exactly that builder's return type; defined there so they cannot
@@ -47,7 +53,6 @@ export type {
   HoopLegacyRatingView,
   HoopLegacyTradeoffView,
 } from './hoop-legacy-builder-presenter.js';
-export type { HoopLegacyBuilderValidationView, HoopLegacyPathView };
 export type {
   HoopLegacyAgentPriority,
   HoopLegacyInterviewRole,
@@ -308,13 +313,6 @@ export interface HoopLegacyPlaystyleEdit {
   readonly key: HoopLegacyPlaystyleTendencyKey;
   /** Absolute 0–100 value, or null to clear the override back to derived. */
   readonly value: number | null;
-}
-
-export interface HoopLegacyValidationIssueView {
-  readonly id: string;
-  readonly field?: string | null;
-  readonly message: string;
-  readonly blocking: boolean;
 }
 
 export interface HoopLegacyBuilderErrorView {

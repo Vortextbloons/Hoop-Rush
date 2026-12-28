@@ -4,6 +4,9 @@
   import RoomShell from '#lib/features/multiplayer/RoomShell.svelte';
   import RoomNav from '#lib/features/multiplayer/RoomNav.svelte';
   import RoomStages from '#lib/features/multiplayer/RoomStages.svelte';
+  import RoomNotices from '#lib/features/multiplayer/RoomNotices.svelte';
+  import RoomReadyHint from '#lib/features/multiplayer/RoomReadyHint.svelte';
+  import RoomGateState from '#lib/features/multiplayer/RoomGateState.svelte';
   import { onMount, untrack } from 'svelte';
   import MultiplayerLobbyLink from '#lib/features/multiplayer/MultiplayerLobbyLink.svelte';
   import { resolve } from '$app/paths';
@@ -58,6 +61,24 @@
     controller.shared82Broadcast ? controller.shared82H2HError : controller.duelSimError,
   );
 
+  const lobbyRules = $derived([
+    {
+      icon: null,
+      label: 'Draft source',
+      value: snapshot?.settings.sourceMode === 'sandbox' ? 'Sandbox' : 'Classic',
+    },
+    {
+      icon: null,
+      label: 'Player ratings',
+      value: snapshot?.settings.variant === 'ball-knowledge' ? 'Hidden' : 'Visible',
+    },
+    {
+      icon: Clock,
+      label: 'Pick timer',
+      value: snapshot?.settings.mode === 'sandbox-shared-82' ? '5 minutes' : '90 seconds',
+    },
+    { icon: LockKeyhole, label: 'Room access', value: 'Invite only' },
+  ]);
   const readyCountdownLabel = $derived.by((): string | null => {
     const ms = controller.readyCountdownMs;
     if (ms === null) return null;
@@ -77,19 +98,19 @@
 <section class="room-page">
   <RoomNav target="multiplayer/" label="Multiplayer" />
   {#if controller.loading}
-    <div class="room-empty" role="status">
-      <Users size={28} aria-hidden="true" />
-      <h1>Opening your room</h1>
-      <p>Loading players and match settings…</p>
-    </div>
+    <RoomGateState
+      loading
+      eyebrow="Fixed Five room"
+      title="Opening your room"
+      description="Loading players and match settings…"
+    />
   {:else if controller.error && !snapshot}
-    <div class="room-empty">
-      <h1>Couldn’t open this room</h1>
+    <RoomGateState eyebrow="Fixed Five room" title="Couldn’t open this room">
       <Alert tone="danger">{controller.error}</Alert>
       <ActionLink href={resolve('multiplayer/')}>
-        Back to multiplayer <ArrowRight size={16} />
+        Back to multiplayer <ArrowRight size={16} aria-hidden="true" />
       </ActionLink>
-    </div>
+    </RoomGateState>
   {:else if snapshot && display}
     <RoomShell
       profileKind="fixed-five"
@@ -105,7 +126,8 @@
       connection={controller.reconnecting ? 'reconnecting' : 'connected'}
       summary={`${snapshot.settings.sourceMode === 'sandbox' ? 'Sandbox · Snake Draft' : 'Classic · Roll Draft'} · ${snapshot.settings.variant === 'ball-knowledge' ? 'Ball Knowledge' : 'Ratings'} · ${snapshot.settings.mode === 'duel' ? 'Best of 7' : '82 games'}`}
     >
-      {#if controller.resultVerified}<span class="verified-pill"
+      {#if controller.resultVerified}<span
+          class="flex items-center gap-1.5 text-[11px] text-positive"
           ><ShieldCheck size={15} aria-hidden="true" />Result verified</span
         >{/if}
     </RoomShell>
@@ -133,7 +155,11 @@
       <Alert tone="danger">{controller.error}</Alert>
     {/if}
 
-    <p class="room-connection" role="status" aria-live="polite">
+    <p
+      class="my-3.5 min-h-6 text-xs leading-relaxed text-muted-foreground"
+      role="status"
+      aria-live="polite"
+    >
       {#if controller.reconnecting}
         Reconnecting to your room…
       {:else if controller.syncing}
@@ -141,14 +167,17 @@
       {/if}
     </p>
 
-    {#if controller.opponent && !controller.opponent.online && phase !== 'lobby' && phase !== 'completed'}
-      <p class="room-connection" role="status">
-        Your opponent is offline. Their place in the room is kept.
-      </p>
-    {/if}
+    <RoomNotices
+      rivalOffline={!!controller.opponent &&
+        !controller.opponent.online &&
+        phase !== 'lobby' &&
+        phase !== 'completed'}
+    />
 
     {#if controller.notice || (replay && replay.skipped > 0)}
-      <details class="room-activity">
+      <details
+        class="my-4 text-[11px] leading-[1.7] text-muted-foreground [&>summary]:w-fit [&>summary]:cursor-pointer [&>p]:mt-2"
+      >
         <summary>Room activity</summary>{#if controller.notice}<p>
             {controller.notice}
           </p>{/if}{#if replay && replay.skipped > 0}<p>
@@ -159,7 +188,7 @@
     {/if}
 
     {#if phase !== 'lobby' && phase !== 'completed' && phase !== 'awaiting-confirmation' && phase !== 'integrity-failed' && phase !== 'expired'}
-      <div class="room-players">
+      <div class="mb-6">
         <FixedFiveScoreboard snapshot={display} {selfId} profiles={roomProfiles} />
       </div>
     {/if}
@@ -175,7 +204,7 @@
           <div class="invite-body">
             <p class="room-eyebrow">{selfId === 'p1' ? 'Bring your opponent' : 'You’re in'}</p>
             <h2>{selfId === 'p1' ? 'Your court. Your invite.' : 'The matchup is set.'}</h2>
-            <p>
+            <p class="max-w-105 text-xs leading-[1.7] text-muted-foreground">
               {selfId === 'p1'
                 ? 'Share the room code or invite link from the header. The draft begins when you start it.'
                 : 'Stay in this room. The draft opens for both players when the host starts.'}
@@ -189,22 +218,15 @@
           </div>
           <FixedFiveScoreboard snapshot={display} {selfId} profiles={roomProfiles} />
           <dl class="lobby-rules">
-            <div>
-              <dt>Draft source</dt>
-              <dd>{snapshot.settings.sourceMode === 'sandbox' ? 'Sandbox' : 'Classic'}</dd>
-            </div>
-            <div>
-              <dt>Player ratings</dt>
-              <dd>{snapshot.settings.variant === 'ball-knowledge' ? 'Hidden' : 'Visible'}</dd>
-            </div>
-            <div>
-              <dt><Clock size={14} aria-hidden="true" /> Pick timer</dt>
-              <dd>{snapshot.settings.mode === 'sandbox-shared-82' ? '5 minutes' : '90 seconds'}</dd>
-            </div>
-            <div>
-              <dt><LockKeyhole size={14} aria-hidden="true" /> Room access</dt>
-              <dd>Invite only</dd>
-            </div>
+            {#each lobbyRules as rule (rule.label)}
+              <div>
+                <dt>
+                  {#if rule.icon}<rule.icon size={14} aria-hidden="true" />{/if}
+                  {rule.label}
+                </dt>
+                <dd>{rule.value}</dd>
+              </div>
+            {/each}
           </dl>
           {#if controller.assetsError}<Alert tone="danger">
               The player pool could not be loaded. Try again to reload it.
@@ -224,21 +246,23 @@
           {#if selfId === 'p1'}<Button
               onclick={() => void controller.startDraft()}
               disabled={controller.busyAction !== null || !controller.opponent?.online || !assets}
-              class="start-draft"
+              class="w-full p-3.5"
               >{controller.busyAction === 'start'
                 ? 'Starting draft…'
                 : !assets && !controller.assetsError
                   ? 'Loading players…'
                   : 'Start draft'}<ArrowRight size={18} aria-hidden="true" /></Button
             >{/if}
-          <div class="lobby-manage">
+          <div class="mt-5.5 flex justify-between gap-3.5">
             {#if selfId === 'p1' && controller.opponent}<button
                 type="button"
+                class="inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-muted-foreground hover:text-foreground disabled:cursor-default disabled:opacity-45"
                 onclick={() => void controller.removeGuest()}
                 disabled={controller.busyAction !== null}
                 >{controller.busyAction === 'remove' ? 'Removing…' : 'Remove opponent'}</button
               >{/if}<button
               type="button"
+              class="inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-muted-foreground hover:text-foreground disabled:cursor-default disabled:opacity-45"
               onclick={() => void controller.leaveRoom()}
               disabled={controller.leaveBusy}
             >
@@ -250,7 +274,7 @@
       </div>
     {:else if phase === 'drafting' && (!replay || !assets)}
       <div class="room-empty">
-        <h2>Preparing your draft</h2>
+        <h2 class="font-display text-[32px] font-extrabold">Preparing your draft</h2>
         <p role="status">{controller.assetsError ?? 'Loading your player pool and lineup…'}</p>
         {#if controller.assetsError}<Button
             tone="secondary"
@@ -258,7 +282,7 @@
           >{/if}
       </div>
     {:else if phase === 'drafting' && replay && assets}
-      <div class="draft-room">
+      <div class="min-w-0">
         {#if controller.assetsError}
           <Alert class="mt-2" tone="danger">{controller.assetsError}</Alert>
         {:else}
@@ -295,13 +319,9 @@
           <div class="rounded-2xl bg-surface-1 p-6">
             <h2 class="font-display text-sm font-extrabold uppercase">Simulating locally</h2>
             <Alert class="mt-2" tone="danger">{controller.simError}</Alert>
-            <button
-              type="button"
-              onclick={() => controller.retrySimulation()}
-              class="mt-3 rounded-xl border border-line-soft bg-card px-4 py-2 text-sm font-semibold"
-            >
+            <Button tone="secondary" class="mt-3" onclick={() => controller.retrySimulation()}>
               Retry simulation
-            </button>
+            </Button>
           </div>
         {:else if snapshot}
           <FixedFiveSimShow
@@ -329,27 +349,20 @@
             <h2 class="font-display text-sm font-extrabold uppercase">
               Game {controller.duelCurrentGameNumber ?? 1} · Ready check
             </h2>
-            <p class="mt-2 text-sm text-muted-foreground">
-              {#if controller.localReady && controller.opponentReady}
-                Both players are ready. Starting the broadcast…
-              {:else if controller.localReady}
-                You're ready. Waiting for your opponent…
-              {:else if controller.opponentReady}
-                Your opponent is ready. Ready up to start Game {controller.duelCurrentGameNumber ??
-                  1}.
-              {:else}
-                Both players need to be ready before the broadcast starts.
-              {/if}
-            </p>
+            <RoomReadyHint
+              class="mt-2"
+              localReady={controller.localReady}
+              opponentReady={controller.opponentReady}
+              bothReady="Both players are ready. Starting the broadcast…"
+              localReadyText="You're ready. Waiting for your opponent…"
+              opponentReadyText={`Your opponent is ready. Ready up to start Game ${controller.duelCurrentGameNumber ?? 1}.`}
+              neitherText="Both players need to be ready before the broadcast starts."
+            />
             {#if controller.duelSimError}
               <Alert class="mt-2" tone="danger">{controller.duelSimError}</Alert>
-              <button
-                type="button"
-                onclick={() => controller.retryDuelGame()}
-                class="mt-3 rounded-xl border border-line-soft bg-card px-4 py-2 text-sm font-semibold"
-              >
+              <Button tone="secondary" class="mt-3" onclick={() => controller.retryDuelGame()}>
                 Retry game
-              </button>
+              </Button>
             {:else if controller.duelSimulatingGame !== null}
               <p class="mt-2 text-xs text-muted-foreground" role="status">
                 Simulating this game locally…
@@ -388,7 +401,7 @@
         </div>
       {:else}
         <div class="room-empty">
-          <h2>Preparing the broadcast</h2>
+          <h2 class="font-display text-[32px] font-extrabold">Preparing the broadcast</h2>
           <p role="status">{broadcastSimulationError ?? 'Simulating this game locally…'}</p>
           {#if broadcastSimulationError}
             <Button
@@ -428,7 +441,7 @@
         </div>
       {:else}
         <div class="room-empty">
-          <h2>Preparing game results</h2>
+          <h2 class="font-display text-[32px] font-extrabold">Preparing game results</h2>
           <p role="status">{controller.duelSimError ?? 'Rebuilding this game locally…'}</p>
           {#if controller.duelSimError}
             <Button tone="secondary" onclick={() => controller.retryDuelGame()}>Retry game</Button>
@@ -454,7 +467,7 @@
         </div>
       {:else}
         <div class="room-empty">
-          <h2>Preparing head-to-head result</h2>
+          <h2 class="font-display text-[32px] font-extrabold">Preparing head-to-head result</h2>
           <p role="status">{broadcastSimulationError ?? 'Rebuilding this game locally…'}</p>
           {#if broadcastSimulationError}
             <Button tone="secondary" onclick={() => controller.retryShared82H2HGame()}>
@@ -478,8 +491,14 @@
           ? `${controller.verificationReceipt.receiptDigest.slice(0, 6)}…${controller.verificationReceipt.receiptDigest.slice(-4)}`
           : null}
       <div class="mt-6 flex flex-col gap-4">
-        <div class="verify-banner" role="status">
-          <span class="verify-orb" aria-hidden="true"></span>
+        <div
+          class="flex items-center gap-3.5 rounded-[10px] border border-line-soft bg-card p-5"
+          role="status"
+        >
+          <span
+            class="size-[18px] shrink-0 rounded-full border-2 border-line-strong border-t-primary motion-safe:animate-spin"
+            aria-hidden="true"
+          ></span>
           <div class="min-w-0 flex-1">
             <h2 class="font-display text-sm font-extrabold uppercase">Checking the final result</h2>
             <p class="mt-1 text-xs text-muted-foreground">
@@ -508,24 +527,26 @@
               {/if}
             </p>
             {#if controller.verificationError}
-              <button
-                type="button"
+              <Button
+                tone="secondary"
+                size="sm"
+                class="mt-2"
                 onclick={() => controller.retryVerification()}
                 disabled={controller.verificationInFlight}
-                class="mt-2 rounded-lg border border-primary/50 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary disabled:opacity-40"
               >
                 {controller.verificationInFlight ? 'Verifying…' : 'Retry verification'}
-              </button>
+              </Button>
             {/if}
             {#if controller.completeNotReady && localResult}
-              <button
-                type="button"
+              <Button
+                tone="secondary"
+                size="sm"
+                class="mt-2"
                 onclick={() => void controller.retryFinishing()}
                 disabled={controller.busyAction !== null}
-                class="mt-2 rounded-lg border border-primary/50 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary disabled:opacity-40"
               >
                 {controller.busyAction === 'complete' ? 'Finishing…' : 'Retry finishing match'}
-              </button>
+              </Button>
             {/if}
           </div>
         </div>
@@ -550,7 +571,9 @@
             receiptDigest={controller.verificationReceipt?.receiptDigest ?? null}
           />
         {/if}
-        <details class="room-activity">
+        <details
+          class="my-4 text-[11px] leading-[1.7] text-muted-foreground [&>summary]:w-fit [&>summary]:cursor-pointer [&>p]:mt-2"
+        >
           <summary>Verification details</summary>
           <p>
             Receipt {receiptShort ?? 'pending'} · proposals {facts.proposals.length} · confirmations
@@ -606,140 +629,29 @@
         The match was replayed, but the two results still differ. Neither result has been accepted.
       </Alert>
     {:else if phase === 'expired'}
-      <div class="mt-6 rounded-2xl bg-surface-1 p-6">
-        <h2 class="font-display text-2xl font-extrabold uppercase">Room expired</h2>
-
-        <p class="mt-1 text-xs text-muted-foreground">
-          Your local saves are kept. Create a new room to play again.
-        </p>
-
-        <ActionLink class="mt-4" href={resolve('multiplayer/')}>
-          Choose a match <ArrowRight size={16} />
+      <RoomGateState
+        eyebrow="Fixed Five room"
+        title="Room expired"
+        description="Your local saves are kept. Create a new room to play again."
+      >
+        <ActionLink href={resolve('multiplayer/')}>
+          Choose a match <ArrowRight size={16} aria-hidden="true" />
         </ActionLink>
-      </div>
+      </RoomGateState>
     {/if}
 
-    {#if phase !== 'lobby'}<div class="room-footer">
-        <button
-          type="button"
+    {#if phase !== 'lobby'}<div class="mt-8 border-t border-line-soft pt-5">
+        <Button
+          tone="secondary"
           onclick={() => void controller.leaveRoom()}
-          disabled={controller.leaveBusy}
-          class="rounded-xl border border-line-soft bg-card px-4 py-2 text-sm font-semibold disabled:opacity-40"
-          >{controller.leaveBusy ? 'Leaving…' : 'Leave room'}</button
+          disabled={controller.leaveBusy}>{controller.leaveBusy ? 'Leaving…' : 'Leave room'}</Button
         >
       </div>{/if}
   {/if}
 </section>
 
 <style>
-  .verified-pill {
-    display: flex;
-    gap: 7px;
-    align-items: center;
-    color: var(--color-positive);
-    font-size: 11px;
-  }
-
-  .room-connection {
-    min-height: 1.5em;
-    color: var(--color-muted-foreground);
-    font-size: 12px;
-    line-height: 1.5;
-    margin: 14px 0;
-  }
-  .room-activity {
-    color: var(--color-muted-foreground);
-    font-size: 11px;
-    line-height: 1.7;
-    margin: 16px 0;
-  }
-  .room-activity summary {
-    cursor: pointer;
-    width: fit-content;
-  }
-  .room-activity p {
-    margin-top: 8px;
-  }
-  .room-players {
-    margin-bottom: 24px;
-  }
-
-  .invite-body > p:not(.room-eyebrow) {
-    color: var(--color-muted-foreground);
-    font-size: 12px;
-    line-height: 1.7;
-    max-width: 420px;
-  }
-
   .lobby-settings :global(.player-seats) {
     grid-template-columns: 1fr;
-  }
-
-  :global(.start-draft) {
-    width: 100%;
-    padding: 14px;
-  }
-  .lobby-manage {
-    display: flex;
-    justify-content: space-between;
-    gap: 14px;
-    margin-top: 22px;
-  }
-
-  .draft-room {
-    min-width: 0;
-  }
-
-  .room-empty h2 {
-    font-family: var(--font-display);
-    font-size: 32px;
-    font-weight: 800;
-  }
-
-  button {
-    cursor: pointer;
-  }
-  button:disabled {
-    opacity: 0.45;
-    cursor: default;
-  }
-  button:focus-visible,
-  summary:focus-visible {
-    outline: 2px solid var(--color-ring);
-    outline-offset: 4px;
-  }
-
-  .verify-banner {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    border: 1px solid var(--color-line-soft);
-    border-radius: 10px;
-    padding: 20px;
-    background: var(--color-card);
-  }
-  .verify-orb {
-    width: 18px;
-    height: 18px;
-    flex-shrink: 0;
-    border: 2px solid var(--color-line-strong);
-    border-top-color: var(--color-primary);
-    border-radius: 50%;
-    animation: verify-spin 1s linear infinite;
-  }
-  @keyframes verify-spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .verify-orb {
-      animation: none;
-    }
-  }
-  .room-footer {
-    border-top: 1px solid var(--color-line-soft);
-    margin-top: 30px;
-    padding-top: 20px;
   }
 </style>

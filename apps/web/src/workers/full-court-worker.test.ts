@@ -44,7 +44,12 @@ function send(data: unknown): Promise<FullCourtWorkerMessage> {
 describe('Full Court worker', () => {
   it('rejects an unrecognised request', async () => {
     const message = await send({ schemaVersion: 1 });
-    expect(message).toMatchObject({ type: 'full-court-error', requestId: 'unknown' });
+    expect(message).toMatchObject({
+      type: 'full-court-error',
+      requestId: 'unknown',
+      code: 'internal',
+      message: 'unknown full court worker failure',
+    });
   });
 
   it('hydrates the locked season, then reuses it by run and digest', async () => {

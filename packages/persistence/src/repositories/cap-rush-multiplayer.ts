@@ -1,17 +1,15 @@
 import type { z } from 'zod';
-import type {
-  CapRushMultiplayerCommand,
-  CapRushMultiplayerCommandReceipt,
-  CapRushMultiplayerReport,
-  CapRushMultiplayerRoomSnapshot,
-  CapRushMultiplayerState,
-  CapRushLeagueGame,
-} from '@hoop-rush/data-contracts';
 import {
   CAP_RUSH_MULTIPLAYER_SAVE_SCHEMA_VERSION,
   CAP_RUSH_MULTIPLAYER_VERSION,
   canonicalJson,
   idSchema,
+  type CapRushLeagueGame,
+  type CapRushMultiplayerCommand,
+  type CapRushMultiplayerCommandReceipt,
+  type CapRushMultiplayerReport,
+  type CapRushMultiplayerRoomSnapshot,
+  type CapRushMultiplayerState,
 } from '@hoop-rush/data-contracts';
 import type { HoopRushDatabase } from './dexie.ts';
 import { commandRowsToAppend, listCompletedHistory, parseRecord } from './support.ts';
@@ -23,6 +21,7 @@ import {
   storedCapRushMultiplayerHistoryRowSchema,
   type StoredCapRushMultiplayerActiveRow,
   type StoredCapRushMultiplayerCommandRow,
+  type StoredCapRushMultiplayerHistoryRow,
 } from '../schemas/cap-rush-multiplayer-record.ts';
 
 export class CapRushMultiplayerLoadError extends Error {
@@ -189,17 +188,18 @@ export class DexieCapRushMultiplayerRepository {
     readonly report: CapRushMultiplayerReport;
     readonly completedAtIso: string;
   }): Promise<void> {
+    const roomId = input.snapshot.roomId;
     const completed = storedCapRushMultiplayerCompletedRowSchema.parse({
       saveSchemaVersion: CAP_RUSH_MULTIPLAYER_SAVE_SCHEMA_VERSION,
-      roomId: input.snapshot.roomId,
+      roomId,
       report: input.report,
       snapshot: input.snapshot,
       completedAtIso: input.completedAtIso,
     });
     const history = storedCapRushMultiplayerHistoryRowSchema.parse({
       saveSchemaVersion: CAP_RUSH_MULTIPLAYER_SAVE_SCHEMA_VERSION,
-      recordId: `cap-rush-mp-${input.snapshot.roomId}`,
-      roomId: input.snapshot.roomId,
+      recordId: `cap-rush-mp-${roomId}`,
+      roomId,
       championTeamId: input.report.championTeamId,
       completedAtIso: input.completedAtIso,
     });
@@ -212,18 +212,13 @@ export class DexieCapRushMultiplayerRepository {
       async () => {
         await this.db.capRushMultiplayerCompleted.put(completed);
         await this.db.capRushMultiplayerHistory.put(history);
-        await this.db.capRushMultiplayerActive.delete(input.snapshot.roomId);
-        await this.db.capRushMultiplayerCommands
-          .where('roomId')
-          .equals(input.snapshot.roomId)
-          .delete();
+        await this.db.capRushMultiplayerActive.delete(roomId);
+        await this.db.capRushMultiplayerCommands.where('roomId').equals(roomId).delete();
       },
     );
   }
 
-  async listHistory(): Promise<
-    ReturnType<typeof storedCapRushMultiplayerHistoryRowSchema.parse>[]
-  > {
+  async listHistory(): Promise<StoredCapRushMultiplayerHistoryRow[]> {
     const rows = await listCompletedHistory(this.db.capRushMultiplayerHistory);
     return rows.map((row) => storedCapRushMultiplayerHistoryRowSchema.parse(row));
   }

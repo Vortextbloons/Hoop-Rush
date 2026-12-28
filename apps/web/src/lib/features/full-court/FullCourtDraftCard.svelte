@@ -1,18 +1,14 @@
 <script lang="ts">
-  import { franchiseAbbreviation, type CapRushBucket } from '@hoop-rush/data-contracts';
-  import TeamLogo from '#lib/components/TeamLogo.svelte';
+  import type { CapRushBucket } from '@hoop-rush/data-contracts';
   import Badge from '#lib/components/ui/Badge.svelte';
-  import {
-    bucketClass,
-    bucketLabel,
-    capStatusClass,
-    capStatusLabel,
-  } from '#lib/features/cap-rush/cap-rush-presentation.js';
+  import { bucketClass, bucketLabel } from '#lib/features/cap-rush/cap-rush-presentation.js';
   import { formatMillions } from '#lib/format.js';
   import type { FullCourtArt } from './full-court-art.js';
+  import FullCourtCapPill from './FullCourtCapPill.svelte';
   import type { FullCourtCatalogRow } from './full-court-draft-presentation.js';
   import FullCourtPortrait from './FullCourtPortrait.svelte';
   import FullCourtRating from './FullCourtRating.svelte';
+  import FullCourtTeamMeta from './FullCourtTeamMeta.svelte';
 
   let {
     row,
@@ -29,8 +25,6 @@
   } = $props();
 
   const player = $derived(row.player);
-  const team = $derived(art?.teamFor(player.franchiseId) ?? null);
-  const abbreviation = $derived(team?.abbreviation ?? franchiseAbbreviation(player.franchiseId));
 </script>
 
 <article
@@ -53,19 +47,7 @@
         <p class="font-display truncate text-xs leading-tight font-extrabold sm:text-sm">
           {player.displayName}
         </p>
-        <p
-          class="mt-0.5 flex min-w-0 items-center gap-1 font-mono text-[9px] text-muted-foreground uppercase"
-        >
-          {#if team !== null && art !== null}
-            <TeamLogo
-              manifest={art.manifest}
-              franchiseId={team.franchiseId}
-              teamExternalId={team.teamExternalId}
-              className="h-3.5 w-3.5"
-            />
-          {/if}
-          <span class="truncate">{abbreviation} · {player.seasonKey}</span>
-        </p>
+        <FullCourtTeamMeta {player} {art} class="mt-0.5" />
       </div>
       <div class="shrink-0">
         <FullCourtRating value={player.originalOverall} size="md" layout="stacked" />
@@ -103,13 +85,7 @@
           {formatMillions(row.salaryDollars)}
         </p>
       </div>
-      <span
-        class="inline-flex rounded-full border px-1.5 py-0.5 font-mono text-[8px] font-bold tracking-[0.04em] uppercase {capStatusClass(
-          row.statusAfterPick,
-        )}"
-      >
-        {capStatusLabel(row.statusAfterPick)}
-      </span>
+      <FullCourtCapPill status={row.statusAfterPick} class="shrink-0" />
     </div>
   </button>
 </article>

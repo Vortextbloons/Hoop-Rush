@@ -11,13 +11,7 @@ import type {
   HoopLegacyTrainingCampOutcome,
 } from '@hoop-rush/data-contracts';
 import type { HoopLegacyOffseasonPlansSnapshot } from '@hoop-rush/application/hoop-legacy';
-import type {
-  HoopLegacyHealthView,
-  HoopLegacyOffseasonCustomSkillView,
-  HoopLegacyOffseasonPlanOptionView,
-  HoopLegacyOffseasonPlansView,
-  HoopLegacyTrainingCampView,
-} from './hoop-legacy-view.js';
+import type { HoopLegacyHealthView } from './hoop-legacy-view.js';
 import { RATING_LABELS, ROLE_LABELS } from './hoop-legacy-view.js';
 
 const PLAN_LABELS: Readonly<Record<HoopLegacyOffseasonPlanId, string>> = {
@@ -71,15 +65,13 @@ export interface HoopLegacyOffseasonPlansViewInput {
 }
 
 /** Turns the real review snapshot into side-by-side, comparable plans. */
-export function hoopLegacyOffseasonPlansViewOf(
-  input: HoopLegacyOffseasonPlansViewInput,
-): HoopLegacyOffseasonPlansView {
+export function hoopLegacyOffseasonPlansViewOf(input: HoopLegacyOffseasonPlansViewInput) {
   const { snapshot, playerState, selectedPlanId } = input;
   const selectedFocus = input.customFocus.slice(0, 3);
   const context = [`${String(snapshot.age)} years old`];
   if (input.overall !== null) context.push(`${String(input.overall)} OVR`);
   context.push(roleLabelOf(snapshot.role));
-  const options: HoopLegacyOffseasonPlanOptionView[] = snapshot.options.map((option) => ({
+  const options = snapshot.options.map((option) => ({
     planId: option.planId,
     label: option.label,
     summary: option.summary,
@@ -94,21 +86,19 @@ export function hoopLegacyOffseasonPlansViewOf(
     recommended: option.recommended,
     selected: option.planId === selectedPlanId,
   }));
-  const customSkills: HoopLegacyOffseasonCustomSkillView[] = Object.keys(RATING_LABELS).map(
-    (rating) => {
-      const key = rating as HoopLegacyRiseRatingKeyFacts;
-      const current = playerState?.player.ratings[key] ?? null;
-      const cap = playerState?.developmentCaps?.[key] ?? null;
-      return {
-        rating: key,
-        label: RATING_LABELS[key],
-        current,
-        cap,
-        headroom: current === null || cap === null ? null : Math.max(0, cap - current),
-        selected: selectedFocus.includes(key),
-      };
-    },
-  );
+  const customSkills = Object.keys(RATING_LABELS).map((rating) => {
+    const key = rating as HoopLegacyRiseRatingKeyFacts;
+    const current = playerState?.player.ratings[key] ?? null;
+    const cap = playerState?.developmentCaps?.[key] ?? null;
+    return {
+      rating: key,
+      label: RATING_LABELS[key],
+      current,
+      cap,
+      headroom: current === null || cap === null ? null : Math.max(0, cap - current),
+      selected: selectedFocus.includes(key),
+    };
+  });
   return {
     seasonLabel: snapshot.seasonKey,
     reviewLabel: 'Plan the summer',
@@ -130,15 +120,20 @@ export function hoopLegacyOffseasonPlansViewOf(
   };
 }
 
+export type HoopLegacyOffseasonPlansView = ReturnType<typeof hoopLegacyOffseasonPlansViewOf>;
+export type HoopLegacyOffseasonPlanOptionView = HoopLegacyOffseasonPlansView['options'][number];
+export type HoopLegacyOffseasonPlanSkillView =
+  HoopLegacyOffseasonPlanOptionView['targetedSkills'][number];
+export type HoopLegacyOffseasonCustomSkillView =
+  HoopLegacyOffseasonPlansView['customSkills'][number];
+
 export interface HoopLegacyTrainingCampViewInput {
   readonly seasonKey: string;
   readonly outcome: HoopLegacyTrainingCampOutcome;
 }
 
 /** Replays a saved camp outcome without recomputing any development. */
-export function hoopLegacyTrainingCampViewOf(
-  input: HoopLegacyTrainingCampViewInput,
-): HoopLegacyTrainingCampView {
+export function hoopLegacyTrainingCampViewOf(input: HoopLegacyTrainingCampViewInput) {
   const { outcome } = input;
   const overallDelta = outcome.overallAfter - outcome.overallBefore;
   return {
@@ -187,3 +182,7 @@ export function hoopLegacyTrainingCampViewOf(
     tradeoff: outcome.tradeoff,
   };
 }
+
+export type HoopLegacyTrainingCampView = ReturnType<typeof hoopLegacyTrainingCampViewOf>;
+export type HoopLegacyTrainingCampSkillView = HoopLegacyTrainingCampView['skills'][number];
+export type HoopLegacyTrainingCampChangeView = HoopLegacyTrainingCampView['ratingChanges'][number];

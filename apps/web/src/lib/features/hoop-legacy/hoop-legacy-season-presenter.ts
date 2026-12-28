@@ -32,35 +32,11 @@ import {
   hoopLegacyFixtureViewOf,
   hoopLegacyPortraitViewOf,
   hoopLegacyTeamViewOf,
+  type HoopLegacyFixtureView,
 } from './hoop-legacy-presenter.js';
 import type { HoopLegacySetupErrorView } from './hoop-legacy-setup-view.js';
-import type {
-  HoopLegacyApproachOptionView,
-  HoopLegacyAwardView,
-  HoopLegacyChoiceResultView,
-  HoopLegacyDecisionView,
-  HoopLegacyDevelopmentOptionView,
-  HoopLegacyDevelopmentRecapView,
-  HoopLegacyDevelopmentView,
-  HoopLegacyFeaturedOpponentView,
-  HoopLegacyFixtureView,
-  HoopLegacyHealthView,
-  HoopLegacyLeaderGroupView,
-  HoopLegacyNewsItemView,
-  HoopLegacyOpportunityCompetitorView,
-  HoopLegacyPlayerRecapView,
-  HoopLegacyPositionAssignmentView,
-  HoopLegacySeasonGameMarkerView,
-  HoopLegacySeasonProgressView,
-  HoopLegacySeasonStatLineView,
-  HoopLegacySeasonSummaryView,
-  HoopLegacySeasonView,
-  HoopLegacySplitStatsView,
-  HoopLegacyStandingRowView,
-  HoopLegacyStandingsView,
-  HoopLegacyTeamRecordView,
-} from './hoop-legacy-view.js';
-import { RATING_LABELS, ROLE_LABELS } from './hoop-legacy-view.js';
+import type { HoopLegacyFeaturedOpponentView, HoopLegacyHealthView } from './hoop-legacy-view.js';
+import { RATING_LABELS, ROLE_LABELS, hoopLegacyFinalLabel } from './hoop-legacy-view.js';
 
 const APPROACH_LABELS: Readonly<Record<HoopLegacyApproachChoice, string>> = {
   'scoring-load': 'Take the scoring load',
@@ -95,7 +71,7 @@ function positionCompetitorViewOf(entry: {
   readonly overall: number;
   readonly minutesPerGame: number;
   readonly available: boolean;
-}): HoopLegacyOpportunityCompetitorView {
+}) {
   return {
     playerId: entry.playerId,
     displayName: entry.displayName,
@@ -177,7 +153,9 @@ interface PlayerIdentity {
   readonly playerExternalId?: string;
 }
 
-function playerDirectoryOf(universe: HoopLegacyUniverse): ReadonlyMap<string, PlayerIdentity> {
+export function hoopLegacyPlayerDirectoryOf(
+  universe: HoopLegacyUniverse,
+): ReadonlyMap<string, PlayerIdentity> {
   const directory = new Map<string, PlayerIdentity>();
   for (const franchise of universe.pinnedRoster.franchises) {
     for (const player of franchise.players) {
@@ -237,11 +215,7 @@ function seasonGameMarkers(
   controlledFranchiseId: string,
   nextFixtureIndex: number,
   pending: boolean,
-): {
-  readonly markers: readonly HoopLegacySeasonGameMarkerView[];
-  readonly played: number;
-  readonly total: number;
-} {
+) {
   const controlledFixtures = universe.fixtures.filter(
     (fixture) =>
       fixture.homeFranchiseId === controlledFranchiseId ||
@@ -263,10 +237,11 @@ function seasonGameMarkers(
   return { markers, played, total: controlledFixtures.length };
 }
 
-function progressOf(
-  input: HoopLegacySeasonViewInput,
-  franchiseId: string | null,
-): HoopLegacySeasonProgressView {
+export type HoopLegacySeasonGameMarkerView = ReturnType<
+  typeof seasonGameMarkers
+>['markers'][number];
+
+function progressOf(input: HoopLegacySeasonViewInput, franchiseId: string | null) {
   const games =
     franchiseId === null
       ? { markers: [], played: 0, total: 0 }
@@ -285,6 +260,8 @@ function progressOf(
     markers: games.markers,
   };
 }
+
+export type HoopLegacySeasonProgressView = ReturnType<typeof progressOf>;
 
 function defenseSideLabel(decision: HoopLegacyPregameDecision): string {
   return decision.side === 'home' ? 'Home' : 'Away';
@@ -339,6 +316,12 @@ function fixtureWithFeaturedOpponent(
   };
 }
 
+function playoffFixtureLabel(round: number | null, ordinal: number | null): string {
+  return round === null || ordinal === null
+    ? 'Playoff game'
+    : `${ROUND_LABELS[round] ?? 'Playoffs'} · Game ${String(ordinal)}`;
+}
+
 function decisionFixtureViewOf(
   universe: HoopLegacyUniverse,
   decision: HoopLegacyPregameDecision,
@@ -358,22 +341,19 @@ function decisionFixtureViewOf(
   }
   return {
     id: decision.fixtureId,
-    label:
-      decision.round === null || decision.gameOrdinal === null
-        ? 'Playoff game'
-        : `${ROUND_LABELS[decision.round] ?? 'Playoffs'} · Game ${String(decision.gameOrdinal)}`,
+    label: playoffFixtureLabel(decision.round, decision.gameOrdinal),
     home: hoopLegacyTeamViewOf(universe, decision.homeFranchiseId, manifest),
     away: hoopLegacyTeamViewOf(universe, decision.awayFranchiseId, manifest),
     featuredOpponent,
   };
 }
 
-function decisionViewOf(input: HoopLegacySeasonViewInput): HoopLegacyDecisionView | null {
+function decisionViewOf(input: HoopLegacySeasonViewInput) {
   const decision = input.season.pendingDecision;
   if (decision === null) return null;
   const fixture = decisionFixtureViewOf(input.universe, decision, input.manifest);
   const opponent = decision.side === 'home' ? fixture.away : fixture.home;
-  const options: HoopLegacyApproachOptionView[] = decision.options.map((id) => ({
+  const options = decision.options.map((id) => ({
     id,
     label: APPROACH_LABELS[id],
     description: APPROACH_DESCRIPTIONS[id],
@@ -411,19 +391,22 @@ function decisionViewOf(input: HoopLegacySeasonViewInput): HoopLegacyDecisionVie
   };
 }
 
+export type HoopLegacyDecisionView = NonNullable<ReturnType<typeof decisionViewOf>>;
+export type HoopLegacyApproachOptionView = HoopLegacyDecisionView['options'][number];
+
 /**
  * Presents the queued skill offer beside the approach choice. It reads only
  * the saved offer and the same role facts the decision already shows, so the
  * player can compare skills without a second stop or a re-derived projection.
  */
-function developmentViewOf(input: HoopLegacySeasonViewInput): HoopLegacyDevelopmentView | null {
+function developmentViewOf(input: HoopLegacySeasonViewInput) {
   const offer: HoopLegacyDevelopmentOffer | null = input.season.pendingDevelopment;
   const decision = input.season.pendingDecision;
   if (offer === null || decision === null) return null;
   const selected = offer.options.some((option) => option.rating === input.selectedDevelopment)
     ? input.selectedDevelopment
     : null;
-  const options: HoopLegacyDevelopmentOptionView[] = offer.options.map((option) => ({
+  const options = offer.options.map((option) => ({
     rating: option.rating,
     label: RATING_LABELS[option.rating],
     current: option.current,
@@ -452,14 +435,15 @@ function developmentViewOf(input: HoopLegacySeasonViewInput): HoopLegacyDevelopm
   };
 }
 
+export type HoopLegacyDevelopmentView = NonNullable<ReturnType<typeof developmentViewOf>>;
+export type HoopLegacyDevelopmentOptionView = HoopLegacyDevelopmentView['options'][number];
+
 /**
  * Presents the temporary assignment on the same stop as the approach choice.
  * Every fact comes from the application read: the pending offer, the saved
  * reply, or the expired window. It never adds a stop or re-derives a role.
  */
-export function positionAssignmentViewOf(
-  input: HoopLegacySeasonViewInput,
-): HoopLegacyPositionAssignmentView | null {
+export function positionAssignmentViewOf(input: HoopLegacySeasonViewInput) {
   const read = input.positionAssignment;
   if (read === null || read.status === 'none') return null;
   const offer = read.offer;
@@ -519,10 +503,14 @@ export function positionAssignmentViewOf(
   };
 }
 
+export type HoopLegacyPositionAssignmentView = NonNullable<
+  ReturnType<typeof positionAssignmentViewOf>
+>;
+export type HoopLegacyPositionAssignmentOptionView =
+  HoopLegacyPositionAssignmentView['options'][number];
+
 /** Formats the saved recap for both the career hub and the Player screen. */
-export function hoopLegacyDevelopmentRecapViewOf(
-  recap: HoopLegacyDevelopmentRecap,
-): HoopLegacyDevelopmentRecapView {
+export function hoopLegacyDevelopmentRecapViewOf(recap: HoopLegacyDevelopmentRecap) {
   const skillLabel = RATING_LABELS[recap.rating];
   const unchangedOverall = recap.overallBefore === recap.overallAfter;
   return {
@@ -544,6 +532,8 @@ export function hoopLegacyDevelopmentRecapViewOf(
       : `${skillLabel} was already at its cap, so ratings and OVR stayed put.`,
   };
 }
+
+export type HoopLegacyDevelopmentRecapView = ReturnType<typeof hoopLegacyDevelopmentRecapViewOf>;
 
 function appliedLabelOf(applied: HoopLegacyAppliedApproach, universe: HoopLegacyUniverse): string {
   const base = APPROACH_SHORT_LABELS[applied.approach];
@@ -571,7 +561,7 @@ function appliedLabelOf(applied: HoopLegacyAppliedApproach, universe: HoopLegacy
 function lastChoiceViewOf(
   input: HoopLegacySeasonViewInput,
   last: HoopLegacyChoiceOutcomeState | null,
-): HoopLegacyChoiceResultView | null {
+) {
   if (last === null) return null;
   const fixture =
     last.phase === 'regular-season' && last.scheduleOrder !== null
@@ -586,10 +576,7 @@ function lastChoiceViewOf(
   const away = hoopLegacyTeamViewOf(input.universe, last.awayFranchiseId, input.manifest);
   const resolvedFixture = fixture ?? {
     id: last.fixtureId,
-    label:
-      last.round === null || last.gameOrdinal === null
-        ? 'Playoff game'
-        : `${ROUND_LABELS[last.round] ?? 'Playoffs'} · Game ${String(last.gameOrdinal)}`,
+    label: playoffFixtureLabel(last.round, last.gameOrdinal),
     home,
     away,
   };
@@ -628,11 +615,11 @@ function lastChoiceViewOf(
     finalLabel:
       last.outcome === 'forfeit'
         ? 'Forfeit'
-        : last.overtimePeriods <= 0
-          ? 'Final'
-          : last.overtimePeriods === 1
-            ? 'Final / OT'
-            : `Final / ${String(last.overtimePeriods)}OT`,
+        : hoopLegacyFinalLabel({
+            home: last.homePoints,
+            away: last.awayPoints,
+            overtimePeriods: last.overtimePeriods,
+          }),
     appliedLabel: last.applied === null ? null : appliedLabelOf(last.applied, input.universe),
     outcomeLabel:
       forfeit !== null
@@ -656,9 +643,9 @@ function lastChoiceViewOf(
   };
 }
 
-export function hoopLegacySplitStatsViewOf(
-  totals: HoopLegacyPlayerTotals,
-): HoopLegacySplitStatsView {
+export type HoopLegacyChoiceResultView = NonNullable<ReturnType<typeof lastChoiceViewOf>>;
+
+export function hoopLegacySplitStatsViewOf(totals: HoopLegacyPlayerTotals) {
   const games = totals.gamesPlayed;
   return {
     gamesPlayed: String(games),
@@ -674,14 +661,14 @@ export function hoopLegacySplitStatsViewOf(
   };
 }
 
+export type HoopLegacySplitStatsView = ReturnType<typeof hoopLegacySplitStatsViewOf>;
+
 /**
  * Formats the compact career-home stat line: games played, minutes, points,
  * rebounds, assists, steals, and blocks for the regular season, with the
  * postseason split beside it when the athlete has played there.
  */
-function statLineViewOf(
-  player: HoopLegacyPlayerSeasonSummary | null,
-): HoopLegacySeasonStatLineView | null {
+function statLineViewOf(player: HoopLegacyPlayerSeasonSummary | null) {
   if (player === null) return null;
   const regular = hoopLegacySplitStatsViewOf(player.regularSeason);
   const playoffs = hoopLegacySplitStatsViewOf(player.playoffs);
@@ -704,7 +691,9 @@ function statLineViewOf(
   };
 }
 
-function playerRecapOf(input: HoopLegacySeasonViewInput): HoopLegacyPlayerRecapView | null {
+export type HoopLegacySeasonStatLineView = NonNullable<ReturnType<typeof statLineViewOf>>;
+
+function playerRecapOf(input: HoopLegacySeasonViewInput) {
   const summary = input.summary;
   const player = summary?.controlledPlayer ?? null;
   if (summary === null || player === null) return null;
@@ -732,10 +721,12 @@ function playerRecapOf(input: HoopLegacySeasonViewInput): HoopLegacyPlayerRecapV
   };
 }
 
+export type HoopLegacyPlayerRecapView = NonNullable<ReturnType<typeof playerRecapOf>>;
+
 function awardViewsOf(
   input: HoopLegacySeasonViewInput,
   directory: ReadonlyMap<string, PlayerIdentity>,
-): HoopLegacyAwardView[] {
+) {
   const summary = input.summary;
   if (summary === null) return [];
   const controlledId = controlledPlayerIdOf(input.universe);
@@ -749,7 +740,7 @@ function awardViewsOf(
     summary.awards.scoringChampion,
     summary.awards.finalsMvp,
   ];
-  const views: HoopLegacyAwardView[] = [];
+  const views = [];
   for (const award of awards) {
     if (award === null) continue;
     const identity = directory.get(award.playerId);
@@ -778,10 +769,12 @@ function awardViewsOf(
   return views;
 }
 
+export type HoopLegacyAwardView = ReturnType<typeof awardViewsOf>[number];
+
 function leaderViewsOf(
   input: HoopLegacySeasonViewInput,
   directory: ReadonlyMap<string, PlayerIdentity>,
-): HoopLegacyLeaderGroupView[] {
+) {
   const summary = input.summary;
   if (summary === null) return [];
   const controlledId = controlledPlayerIdOf(input.universe);
@@ -801,12 +794,13 @@ function leaderViewsOf(
     .filter((group) => group.rows.length > 0);
 }
 
-function standingsOf(input: HoopLegacySeasonViewInput): HoopLegacyStandingsView {
+export type HoopLegacyLeaderGroupView = ReturnType<typeof leaderViewsOf>[number];
+export type HoopLegacyLeaderRowView = HoopLegacyLeaderGroupView['rows'][number];
+
+function standingsOf(input: HoopLegacySeasonViewInput) {
   const summary = input.summary;
   const userTeamId = controlledFranchiseIdOf(input.universe);
-  const rowsOf = (
-    rows: HoopLegacySeasonSummary['standings']['east'],
-  ): HoopLegacyStandingRowView[] =>
+  const rowsOf = (rows: HoopLegacySeasonSummary['standings']['east']) =>
     [...rows]
       .sort((left, right) => left.seed - right.seed)
       .map((row) => ({
@@ -830,7 +824,10 @@ function standingsOf(input: HoopLegacySeasonViewInput): HoopLegacyStandingsView 
       };
 }
 
-function teamRecordOf(input: HoopLegacySeasonViewInput): HoopLegacyTeamRecordView | null {
+export type HoopLegacyStandingsView = ReturnType<typeof standingsOf>;
+export type HoopLegacyStandingRowView = HoopLegacyStandingsView['east'][number];
+
+function teamRecordOf(input: HoopLegacySeasonViewInput) {
   const summary = input.summary;
   const record = summary?.teamRecord ?? null;
   const userTeamId = controlledFranchiseIdOf(input.universe);
@@ -857,10 +854,12 @@ function teamRecordOf(input: HoopLegacySeasonViewInput): HoopLegacyTeamRecordVie
   };
 }
 
-function summaryViewOf(input: HoopLegacySeasonViewInput): HoopLegacySeasonSummaryView | null {
+export type HoopLegacyTeamRecordView = NonNullable<ReturnType<typeof teamRecordOf>>;
+
+function summaryViewOf(input: HoopLegacySeasonViewInput) {
   const summary = input.summary;
   if (summary === null) return null;
-  const directory = playerDirectoryOf(input.universe);
+  const directory = hoopLegacyPlayerDirectoryOf(input.universe);
   const champion = hoopLegacyTeamViewOf(
     input.universe,
     summary.championFranchiseId,
@@ -886,20 +885,22 @@ function summaryViewOf(input: HoopLegacySeasonViewInput): HoopLegacySeasonSummar
   };
 }
 
+export type HoopLegacySeasonSummaryView = NonNullable<ReturnType<typeof summaryViewOf>>;
+
 function newsOf(
   input: HoopLegacySeasonViewInput,
   decision: HoopLegacyDecisionView | null,
   lastResult: HoopLegacyChoiceResultView | null,
   summary: HoopLegacySeasonSummaryView | null,
   health: HoopLegacyHealthView | null,
-): HoopLegacyNewsItemView[] {
-  const items: HoopLegacyNewsItemView[] = [];
+) {
+  const items = [];
   const career = input.careerSnapshot.career;
   if (career?.status === 'retired') {
     const retirement = career.retirement;
     items.push({
       id: 'career-retired',
-      tone: 'accent',
+      tone: 'accent' as const,
       title: 'Career complete',
       body: `Retired after ${retirement?.seasonKey ?? input.universe.seasonKey} at age ${String(
         retirement?.age ?? 0,
@@ -908,7 +909,7 @@ function newsOf(
   } else if (career?.status === 'free-agent') {
     items.push({
       id: 'career-free-agent',
-      tone: 'accent',
+      tone: 'accent' as const,
       title: 'Free agent',
       body: 'The athlete is unsigned. Pick a saved veteran offer before the season moves on.',
     });
@@ -916,7 +917,7 @@ function newsOf(
     const team = hoopLegacyTeamViewOf(input.universe, career.placement.franchiseId, input.manifest);
     items.push({
       id: 'placement',
-      tone: 'positive',
+      tone: 'positive' as const,
       title:
         career.placement.kind === 'drafted'
           ? `Drafted by the ${team.label}`
@@ -930,14 +931,14 @@ function newsOf(
   if (health !== null && health.tone === 'unavailable') {
     items.push({
       id: 'injury-report',
-      tone: 'accent',
+      tone: 'accent' as const,
       title: 'Injury report',
       body: `${health.label}. ${health.detail}`,
     });
   } else if (health !== null && health.tone === 'fatigued') {
     items.push({
       id: 'workload-report',
-      tone: 'info',
+      tone: 'info' as const,
       title: 'Workload watch',
       body: health.detail,
     });
@@ -945,7 +946,7 @@ function newsOf(
   if (decision !== null) {
     items.push({
       id: 'next-decision',
-      tone: 'accent',
+      tone: 'accent' as const,
       title: 'Your next game needs a plan',
       body: `${decision.opponent.label} are next. Pick an approach before tip-off to set how your athlete plays.`,
     });
@@ -954,7 +955,7 @@ function newsOf(
     const applied = lastResult.appliedLabel === null ? '' : ` ${lastResult.appliedLabel}`;
     items.push({
       id: 'last-result',
-      tone: 'info',
+      tone: 'info' as const,
       title: `${lastResult.fixture.away.label} at ${lastResult.fixture.home.label}`,
       body:
         lastResult.outcome === 'forfeit'
@@ -967,7 +968,7 @@ function newsOf(
   if (summary !== null) {
     items.push({
       id: 'season-complete',
-      tone: 'positive',
+      tone: 'positive' as const,
       title: 'Season complete',
       body: summary.description,
     });
@@ -975,7 +976,9 @@ function newsOf(
   return items.slice(0, 5);
 }
 
-export function hoopLegacySeasonViewOf(input: HoopLegacySeasonViewInput): HoopLegacySeasonView {
+export type HoopLegacyNewsItemView = ReturnType<typeof newsOf>[number];
+
+export function hoopLegacySeasonViewOf(input: HoopLegacySeasonViewInput) {
   const franchiseId = controlledFranchiseIdOf(input.universe);
   const decision = decisionViewOf(input);
   const lastResult = lastChoiceViewOf(input, input.lastChoice);
@@ -1071,5 +1074,7 @@ export function hoopLegacySeasonViewOf(input: HoopLegacySeasonViewInput): HoopLe
     leagueOnly,
   };
 }
+
+export type HoopLegacySeasonView = ReturnType<typeof hoopLegacySeasonViewOf>;
 
 export { APPROACH_DESCRIPTIONS, APPROACH_LABELS };

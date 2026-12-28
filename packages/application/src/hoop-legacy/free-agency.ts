@@ -3,7 +3,6 @@ import {
   canonicalJson,
   hoopLegacyFreeAgentSigningCommandSchema,
   hoopLegacyFreeAgentSigningCommitInputSchema,
-  idSchema,
   type HoopLegacyCareer,
   type HoopLegacyFreeAgentOffer,
   type HoopLegacyFreeAgentSigningReceipt,
@@ -13,6 +12,7 @@ import {
 import {
   createHoopLegacyContractCapBreakerGrant,
   createHoopLegacyFreeAgentOffers,
+  hoopLegacyFreeAgentStateOf as freeAgentStateOf,
   hoopLegacyPlayerOverall,
 } from '@hoop-rush/engine';
 import { z } from 'zod';
@@ -21,11 +21,12 @@ import {
   hoopLegacyReloadUniverseOrThrow,
   hoopLegacyRunCareerCommand,
   hoopLegacySaveConflict as careerConflict,
+  type HoopLegacyCommandOutcome,
 } from './command-execution.ts';
+import { hoopLegacyOpenInputSchema } from './universe.ts';
 import type { HoopLegacyCareerDependencies } from './ports.ts';
 
-const openFreeAgencySchema = z.object({ universeId: idSchema }).strict();
-export type OpenHoopLegacyFreeAgencyInput = z.input<typeof openFreeAgencySchema>;
+export type OpenHoopLegacyFreeAgencyInput = z.input<typeof hoopLegacyOpenInputSchema>;
 
 export interface HoopLegacyPendingFreeAgencyDecision {
   readonly kind: 'free-agent-offers';
@@ -45,28 +46,10 @@ export interface HoopLegacyFreeAgencySnapshot {
 
 export type SignHoopLegacyFreeAgentInput = z.input<typeof hoopLegacyFreeAgentSigningCommandSchema>;
 
-export type SignHoopLegacyFreeAgentOutcome =
-  | ({
-      readonly kind: 'committed' | 'replayed';
-      readonly receipt: HoopLegacyFreeAgentSigningReceipt;
-    } & HoopLegacyFreeAgencySnapshot)
-  | {
-      readonly kind: 'stale';
-      readonly expectedRevision: number;
-      readonly actualRevision: number;
-    };
-
-function freeAgentStateOf(
-  universe: HoopLegacyUniverse,
-  career: HoopLegacyCareer,
-): HoopLegacyPlayerState | null {
-  if (universe.league?.version !== 2) return null;
-  return (
-    universe.league.freeAgents.find(
-      (candidate) => candidate.player.playerId === career.controlledPlayerId,
-    ) ?? null
-  );
-}
+export type SignHoopLegacyFreeAgentOutcome = HoopLegacyCommandOutcome<
+  HoopLegacyFreeAgentSigningReceipt,
+  HoopLegacyFreeAgencySnapshot
+>;
 
 /**
  * Returns the saved veteran market, or derives the same deterministic market
@@ -79,7 +62,7 @@ export function hoopLegacyFreeAgentOffersOf(
   const stored = career.freeAgentOffers ?? [];
   if (stored.length > 0) return stored.map((offer) => ({ ...offer, role: { ...offer.role } }));
   const league = universe.league;
-  const player = freeAgentStateOf(universe, career);
+  const player = freeAgentStateOf(universe, career.controlledPlayerId);
   if (league?.version !== 2 || player === null) return [];
   return createHoopLegacyFreeAgentOffers({
     seed: universe.seed,
@@ -100,7 +83,7 @@ export function hoopLegacyPendingFreeAgencyOf(
 ): HoopLegacyPendingFreeAgencyDecision | null {
   const career = universe.career ?? null;
   if (career === null || career.status !== 'free-agent') return null;
-  const player = freeAgentStateOf(universe, career);
+  const player = freeAgentStateOf(universe, career.controlledPlayerId);
   if (player === null) {
     throw new Error(
       `hoop legacy: free-agent career ${career.careerId} is missing its controlled player`,
@@ -137,7 +120,7 @@ export async function openHoopLegacyFreeAgency(
   input: OpenHoopLegacyFreeAgencyInput,
   dependencies: HoopLegacyCareerDependencies,
 ): Promise<HoopLegacyFreeAgencySnapshot | null> {
-  const parsed = openFreeAgencySchema.parse(input);
+  const parsed = hoopLegacyOpenInputSchema.parse(input);
   const universe = await dependencies.repository.open(parsed.universeId);
   return universe === null ? null : snapshotOf(universe);
 }
@@ -167,7 +150,7 @@ export async function signHoopLegacyFreeAgent(
       if (league?.version !== 2) {
         throw careerConflict('hoop legacy: the free-agent market needs a canonical league');
       }
-      const freeAgent = freeAgentStateOf(universe, career);
+      const freeAgent = freeAgentStateOf(universe, career.controlledPlayerId);
       if (freeAgent === null) {
         throw careerConflict('hoop legacy: the controlled player is not in free agency');
       }

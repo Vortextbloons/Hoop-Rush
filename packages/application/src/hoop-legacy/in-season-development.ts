@@ -22,16 +22,13 @@ import {
   hoopLegacyGamePlayerTotals,
   hoopLegacyInSeasonDevelopmentOffer,
   hoopLegacyIsInSeasonDevelopmentGame,
+  hoopLegacyLiveStateOf,
   hoopLegacyRegularSeasonDayOffset,
-  type HoopLegacyRatingKey,
+  hoopLegacyWithControlledPlayer,
+  type HoopLegacyLivePlayerState,
 } from '@hoop-rush/engine';
 import { hoopLegacyControlledGameNumber } from './season-game.ts';
 import type { HoopLegacySeasonRepositoryPort } from './ports.ts';
-
-interface ControlledDevelopmentState {
-  readonly player: SimulationPlayer;
-  readonly developmentCaps?: Readonly<Record<HoopLegacyRatingKey, number>>;
-}
 
 function developmentConflict(message: string): Error {
   return Object.assign(new Error(message), { name: 'SaveConflictError' });
@@ -39,35 +36,12 @@ function developmentConflict(message: string): Error {
 
 export function hoopLegacyControlledDevelopmentState(
   universe: HoopLegacyUniverse,
-): ControlledDevelopmentState | null {
+): HoopLegacyLivePlayerState | null {
   const career = universe.career ?? null;
   if (career === null || career.status !== 'active') return null;
-  if (universe.league?.version === 2) {
-    for (const team of universe.league.teams) {
-      const state = team.roster.find(
-        (candidate) => candidate.player.playerId === career.controlledPlayerId,
-      );
-      if (state !== undefined) {
-        return {
-          player: state.player,
-          ...(state.developmentCaps === undefined
-            ? {}
-            : { developmentCaps: state.developmentCaps }),
-        };
-      }
-    }
-    return null;
-  }
-  const addition = (universe.league?.version === 1 ? universe.league.additions : []).find(
-    (candidate) => candidate.player.playerId === career.controlledPlayerId,
-  );
-  if (addition === undefined) return null;
-  return {
-    player: addition.player,
-    ...(addition.developmentCaps === undefined
-      ? {}
-      : { developmentCaps: addition.developmentCaps }),
-  };
+  return hoopLegacyLiveStateOf(universe, career.controlledPlayerId, {
+    includeFreeAgents: false,
+  });
 }
 
 /** Adds only the committed boxes that credit one athlete. */
@@ -194,41 +168,26 @@ function universeWithControlledRatings(
   universe: HoopLegacyUniverse,
   player: SimulationPlayer,
 ): HoopLegacyUniverse {
-  if (universe.league?.version === 2) {
-    const league = universe.league;
-    const target = league.teams
-      .flatMap((team) => team.roster)
-      .find((state) => state.player.playerId === player.playerId);
-    if (target === undefined) {
+  const next = hoopLegacyWithControlledPlayer(
+    universe,
+    player.playerId,
+    (current) => ({
+      ...current,
+      ratings: player.ratings,
+      overall: player.overall,
+    }),
+    { includeFreeAgents: false },
+  );
+  if (next === null) {
+    if (universe.league?.version === 2) {
       throw new Error('hoop legacy: the controlled athlete is missing from the live league');
     }
-    const teams = league.teams.map((team) => ({
-      ...team,
-      roster: team.roster.map((state) =>
-        state === target
-          ? {
-              ...state,
-              player: { ...state.player, ratings: player.ratings, overall: player.overall },
-            }
-          : state,
-      ),
-    }));
-    return { ...universe, league: { ...league, teams } };
-  }
-  if (universe.league?.version === 1) {
-    const league = universe.league;
-    const target = league.additions.find(
-      (addition) => addition.player.playerId === player.playerId,
-    );
-    if (target === undefined) {
+    if (universe.league?.version === 1) {
       throw new Error('hoop legacy: the controlled athlete is missing from the league additions');
     }
-    const additions = league.additions.map((addition) =>
-      addition === target ? { ...addition, player } : addition,
-    );
-    return { ...universe, league: { ...league, additions } };
+    throw new Error('hoop legacy: the controlled athlete has no live league record');
   }
-  throw new Error('hoop legacy: the controlled athlete has no live league record');
+  return next;
 }
 
 /**

@@ -2,58 +2,19 @@ import { z } from 'zod';
 import { addIssue } from './validation-issue.ts';
 import { HOOP_LEGACY_SAVE_SCHEMA_VERSION } from './hoop-legacy-versions.ts';
 import { HOOP_LEGACY_SEASON_FIXTURE_COUNT } from './hoop-legacy-constants.ts';
+import { createHoopLegacyCommandSchema } from './hoop-legacy-commands.ts';
 import {
-  hoopLegacyCapBreakerSpendReceiptSchema,
   hoopLegacyCareerStatusSchema,
   hoopLegacyDraftFactsSchema,
-  hoopLegacyEarnedCapBreakerReceiptSchema,
-  hoopLegacyFixtureCommitInputSchema,
-  hoopLegacyFixtureCommitReceiptSchema,
-  hoopLegacyFreeAgentSigningReceiptSchema,
   hoopLegacyGameFactsSchema,
-  hoopLegacyPlaystyleReceiptSchema,
-  hoopLegacyPositionAssignmentCommandSchema,
-  hoopLegacyPositionAssignmentReceiptSchema,
-  hoopLegacyRotationAuditionCommandSchema,
-  hoopLegacyRotationAuditionReceiptSchema,
-  hoopLegacyStartCareerCommandSchema,
-  hoopLegacyStartCareerReceiptSchema,
-  hoopLegacyUndraftedDeclineCommandSchema,
-  hoopLegacyUndraftedDeclineReceiptSchema,
-  hoopLegacyUndraftedSigningCommandSchema,
-  hoopLegacyUnsignedRecoveryReceiptSchema,
-  hoopLegacyUndraftedSigningReceiptSchema,
   hoopLegacyUniverseSchema,
 } from './hoop-legacy.ts';
 import {
-  hoopLegacyCapBreakerSpendCommandSchema,
-  hoopLegacyEarnedCapBreakerCommandSchema,
-} from './hoop-legacy-cap-breaker.ts';
-import { hoopLegacyFreeAgentSigningCommandSchema } from './hoop-legacy-free-agency.ts';
-import { hoopLegacyPlaystyleCommandSchema } from './hoop-legacy-playstyle.ts';
-import { hoopLegacyUnsignedRecoveryCommandSchema } from './hoop-legacy-recovery.ts';
-import {
-  hoopLegacyCommitDigest,
-  hoopLegacyCommitDigestSchema,
-  hoopLegacyPlayoffBatchCommandSchema,
-  hoopLegacyPlayoffBatchCommitInputSchema,
-  hoopLegacyPlayoffBatchReceiptSchema,
   hoopLegacyPlayoffGameFactsSchema,
-  hoopLegacyPregameChoiceCommandSchema,
-  hoopLegacyPregameChoiceCommitInputSchema,
-  hoopLegacyPregameChoiceReceiptSchema,
-  hoopLegacyPlayoffPregameChoiceCommitInputSchema,
-  hoopLegacySeasonBatchCommandSchema,
-  hoopLegacySeasonBatchCommitInputSchema,
-  hoopLegacySeasonBatchReceiptSchema,
   hoopLegacySeasonCheckpointSchema,
   hoopLegacySeasonSummarySchema,
 } from './hoop-legacy-season.ts';
-import {
-  hoopLegacyOffseasonCommandSchema,
-  hoopLegacyOffseasonReceiptSchema,
-  hoopLegacySeasonEditionSchema,
-} from './hoop-legacy-league.ts';
+import { hoopLegacySeasonEditionSchema } from './hoop-legacy-league.ts';
 import { commandIdSchema, eraIdSchema, idSchema, seasonKeySchema } from './ids.ts';
 import { portraitIdSchema, type PortraitId } from './portraits.ts';
 
@@ -145,230 +106,17 @@ export function isHoopLegacyUnavailableUniverseLibraryEntry(
   return 'unavailable' in item;
 }
 
-const hoopLegacyBundleCommandIdentity = {
-  commandId: commandIdSchema,
-  universeId: idSchema,
-};
-
-function hoopLegacyBundleCommandEntrySchema<
-  K extends string,
-  TInput extends z.ZodType,
-  TReceipt extends z.ZodType,
->(kind: K, input: TInput, receipt: TReceipt) {
-  return z
-    .object({ ...hoopLegacyBundleCommandIdentity, kind: z.literal(kind), input, receipt })
-    .strict();
-}
-
-function hoopLegacyBundleCommandDigestEntrySchema<
-  K extends string,
-  TInput extends z.ZodType,
-  TReceipt extends z.ZodType,
->(kind: K, input: TInput, receipt: TReceipt) {
-  return z
-    .object({
-      ...hoopLegacyBundleCommandIdentity,
-      kind: z.literal(kind),
-      input,
-      payloadDigest: hoopLegacyCommitDigestSchema,
-      receipt,
-    })
-    .strict();
-}
-
-export const hoopLegacyFixtureBundleCommandSchema = hoopLegacyBundleCommandEntrySchema(
-  'fixture',
-  hoopLegacyFixtureCommitInputSchema,
-  hoopLegacyFixtureCommitReceiptSchema,
+export const hoopLegacyBundleCommandSchema = createHoopLegacyCommandSchema(
+  {
+    commandId: commandIdSchema,
+    universeId: idSchema,
+  },
+  {
+    legacyDigestPosition: 'before-receipt',
+    identityError: 'the bundle command differs from its stored receipt identity',
+    fixtureError: 'the bundle fixture receipt differs from its facts',
+  },
 );
-
-export const hoopLegacyStartCareerBundleCommandSchema = hoopLegacyBundleCommandEntrySchema(
-  'start-career',
-  hoopLegacyStartCareerCommandSchema,
-  hoopLegacyStartCareerReceiptSchema,
-);
-
-export const hoopLegacyUndraftedSigningBundleCommandSchema = hoopLegacyBundleCommandEntrySchema(
-  'undrafted-signing',
-  hoopLegacyUndraftedSigningCommandSchema,
-  hoopLegacyUndraftedSigningReceiptSchema,
-);
-
-export const hoopLegacyUndraftedDeclineBundleCommandSchema = hoopLegacyBundleCommandEntrySchema(
-  'undrafted-decline',
-  hoopLegacyUndraftedDeclineCommandSchema,
-  hoopLegacyUndraftedDeclineReceiptSchema,
-);
-
-export const hoopLegacyFreeAgentSigningBundleCommandSchema = hoopLegacyBundleCommandEntrySchema(
-  'free-agent-signing',
-  hoopLegacyFreeAgentSigningCommandSchema,
-  hoopLegacyFreeAgentSigningReceiptSchema,
-);
-
-export const hoopLegacyRotationAuditionBundleCommandSchema = hoopLegacyBundleCommandEntrySchema(
-  'rotation-audition',
-  hoopLegacyRotationAuditionCommandSchema,
-  hoopLegacyRotationAuditionReceiptSchema,
-);
-
-export const hoopLegacyPositionAssignmentBundleCommandSchema = hoopLegacyBundleCommandEntrySchema(
-  'position-assignment',
-  hoopLegacyPositionAssignmentCommandSchema,
-  hoopLegacyPositionAssignmentReceiptSchema,
-);
-
-export const hoopLegacyEarnedCapBreakerBundleCommandSchema = hoopLegacyBundleCommandEntrySchema(
-  'earned-cap-breaker',
-  hoopLegacyEarnedCapBreakerCommandSchema,
-  hoopLegacyEarnedCapBreakerReceiptSchema,
-);
-
-export const hoopLegacyCapBreakerSpendBundleCommandSchema = hoopLegacyBundleCommandEntrySchema(
-  'cap-breaker-spend',
-  hoopLegacyCapBreakerSpendCommandSchema,
-  hoopLegacyCapBreakerSpendReceiptSchema,
-);
-
-export const hoopLegacyPlaystyleBundleCommandSchema = hoopLegacyBundleCommandEntrySchema(
-  'playstyle',
-  hoopLegacyPlaystyleCommandSchema,
-  hoopLegacyPlaystyleReceiptSchema,
-);
-
-export const hoopLegacyUnsignedRecoveryBundleCommandSchema = hoopLegacyBundleCommandEntrySchema(
-  'unsigned-recovery',
-  hoopLegacyUnsignedRecoveryCommandSchema,
-  hoopLegacyUnsignedRecoveryReceiptSchema,
-);
-
-export const hoopLegacySeasonBatchBundleCommandSchema = hoopLegacyBundleCommandDigestEntrySchema(
-  'season-batch',
-  hoopLegacySeasonBatchCommandSchema,
-  hoopLegacySeasonBatchReceiptSchema,
-);
-
-export const hoopLegacyPregameChoiceBundleCommandSchema = hoopLegacyBundleCommandDigestEntrySchema(
-  'pregame-choice',
-  hoopLegacyPregameChoiceCommandSchema,
-  hoopLegacyPregameChoiceReceiptSchema,
-);
-
-export const hoopLegacyPlayoffBatchBundleCommandSchema = hoopLegacyBundleCommandDigestEntrySchema(
-  'playoff-batch',
-  hoopLegacyPlayoffBatchCommandSchema,
-  hoopLegacyPlayoffBatchReceiptSchema,
-);
-
-export const hoopLegacyOffseasonBundleCommandSchema = hoopLegacyBundleCommandEntrySchema(
-  'offseason',
-  hoopLegacyOffseasonCommandSchema,
-  hoopLegacyOffseasonReceiptSchema,
-);
-
-const hoopLegacySeasonBatchLegacyBundleCommandSchema = hoopLegacyBundleCommandEntrySchema(
-  'season-batch',
-  hoopLegacySeasonBatchCommitInputSchema,
-  hoopLegacySeasonBatchReceiptSchema,
-);
-
-const hoopLegacyPregameChoiceLegacyBundleInputSchema = z.union([
-  hoopLegacyPregameChoiceCommitInputSchema,
-  hoopLegacyPlayoffPregameChoiceCommitInputSchema,
-]);
-
-const hoopLegacyPregameChoiceLegacyBundleCommandSchema = hoopLegacyBundleCommandEntrySchema(
-  'pregame-choice',
-  hoopLegacyPregameChoiceLegacyBundleInputSchema,
-  hoopLegacyPregameChoiceReceiptSchema,
-);
-
-const hoopLegacyPlayoffBatchLegacyBundleCommandSchema = hoopLegacyBundleCommandEntrySchema(
-  'playoff-batch',
-  hoopLegacyPlayoffBatchCommitInputSchema,
-  hoopLegacyPlayoffBatchReceiptSchema,
-);
-
-const hoopLegacyBundleCommandCompactSchema = z.discriminatedUnion('kind', [
-  hoopLegacyFixtureBundleCommandSchema,
-  hoopLegacyStartCareerBundleCommandSchema,
-  hoopLegacyUndraftedSigningBundleCommandSchema,
-  hoopLegacyUndraftedDeclineBundleCommandSchema,
-  hoopLegacyFreeAgentSigningBundleCommandSchema,
-  hoopLegacyRotationAuditionBundleCommandSchema,
-  hoopLegacyPositionAssignmentBundleCommandSchema,
-  hoopLegacyEarnedCapBreakerBundleCommandSchema,
-  hoopLegacyCapBreakerSpendBundleCommandSchema,
-  hoopLegacyPlaystyleBundleCommandSchema,
-  hoopLegacyUnsignedRecoveryBundleCommandSchema,
-  hoopLegacySeasonBatchBundleCommandSchema,
-  hoopLegacyPregameChoiceBundleCommandSchema,
-  hoopLegacyPlayoffBatchBundleCommandSchema,
-  hoopLegacyOffseasonBundleCommandSchema,
-]);
-
-/** Bundles written before the compact command log carry the full commit input. */
-const hoopLegacyBundleCommandLegacySchema = z
-  .discriminatedUnion('kind', [
-    hoopLegacySeasonBatchLegacyBundleCommandSchema,
-    hoopLegacyPregameChoiceLegacyBundleCommandSchema,
-    hoopLegacyPlayoffBatchLegacyBundleCommandSchema,
-  ])
-  .transform((row) => {
-    switch (row.kind) {
-      case 'season-batch':
-        return {
-          commandId: row.commandId,
-          universeId: row.universeId,
-          kind: row.kind,
-          input: row.input.command,
-          payloadDigest: hoopLegacyCommitDigest(row.input),
-          receipt: row.receipt,
-        };
-      case 'pregame-choice':
-        return {
-          commandId: row.commandId,
-          universeId: row.universeId,
-          kind: row.kind,
-          input: row.input.command,
-          payloadDigest: hoopLegacyCommitDigest(row.input),
-          receipt: row.receipt,
-        };
-      case 'playoff-batch':
-        return {
-          commandId: row.commandId,
-          universeId: row.universeId,
-          kind: row.kind,
-          input: row.input.command,
-          payloadDigest: hoopLegacyCommitDigest(row.input),
-          receipt: row.receipt,
-        };
-    }
-  });
-
-export const hoopLegacyBundleCommandSchema = z
-  .union([hoopLegacyBundleCommandCompactSchema, hoopLegacyBundleCommandLegacySchema])
-  .superRefine((row, context) => {
-    if (
-      row.input.commandId !== row.commandId ||
-      row.input.universeId !== row.universeId ||
-      row.receipt.commandId !== row.commandId ||
-      row.receipt.universeId !== row.universeId
-    ) {
-      addIssue(
-        context,
-        ['commandId'],
-        'the bundle command differs from its stored receipt identity',
-      );
-    }
-    if (
-      row.kind === 'fixture' &&
-      (row.receipt.fixtureId !== row.input.facts.fixtureId ||
-        row.receipt.scheduleOrder !== row.input.facts.scheduleOrder)
-    ) {
-      addIssue(context, ['receipt'], 'the bundle fixture receipt differs from its facts');
-    }
-  });
 export type HoopLegacyBundleCommand = z.infer<typeof hoopLegacyBundleCommandSchema>;
 
 /** Every portrait id a draft class or setup provenance points at, sorted and unique. */

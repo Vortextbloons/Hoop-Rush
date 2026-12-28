@@ -1,12 +1,19 @@
-import type {
-  EraSimulationProfile,
-  FullCourtDefensiveMatchups,
-  FullCourtOffensiveHierarchy,
-  FullCourtTactics,
-  PlayerDiagnostics,
-  Seed,
-  SimulationPlayer,
-  SimulationTeam,
+import {
+  FULL_COURT_TAPE_STAT_FIELDS,
+  type EraSimulationProfile,
+  type FullCourtDefensiveMatchups,
+  type FullCourtGameResult as FullCourtGameResultContract,
+  type FullCourtLineupStint as FullCourtLineupStintContract,
+  type FullCourtOffensiveHierarchy,
+  type FullCourtPlayerLine as FullCourtPlayerLineContract,
+  type FullCourtTactics,
+  type FullCourtTapeEvent as FullCourtTapeEventContract,
+  type FullCourtTapePlayerDelta as FullCourtTapePlayerDeltaContract,
+  type FullCourtTeamBox as FullCourtTeamBoxContract,
+  type FullCourtTeamResult as FullCourtTeamResultContract,
+  type Seed,
+  type SimulationPlayer,
+  type SimulationTeam,
 } from '@hoop-rush/data-contracts';
 import {
   applyLineupPairDeltas,
@@ -31,7 +38,7 @@ import {
   type TripContext,
 } from '../../sim/possession.ts';
 import { prepareTeam, type TeamPrep } from '../../sim/prepare.ts';
-import { GameRecorder, type RecorderPlayer, type SideIndex } from '../../sim/recorder.ts';
+import { GameRecorder, type SideIndex } from '../../sim/recorder.ts';
 import { createRng, type Rng } from '../../sim/rng.ts';
 import {
   FULL_COURT_FOUL_LIMIT,
@@ -50,7 +57,6 @@ import {
   recoveredEnergy,
   resolveRotationPlan,
   type FullCourtAvailabilityEntry,
-  type FullCourtPlanNote,
   type FullCourtRotationContext,
   type FullCourtRotationPlan,
   type FullCourtRotationPlanInput,
@@ -58,7 +64,6 @@ import {
   type FullCourtRotationUnit,
   type FullCourtRuleRuntimeState,
   type FullCourtStaggeringInput,
-  type FullCourtSubstitutionReason,
 } from './rotation.ts';
 import {
   activeDefensiveMatchupSignature,
@@ -113,140 +118,26 @@ export interface FullCourtGameInput {
   readonly away: FullCourtTeamGameInput;
 }
 
-export interface FullCourtLineupStint {
-  /** Player ids on the floor for the stint, in tactical slot order. */
-  readonly playerIds: readonly string[];
-  readonly startSeconds: number;
-  readonly seconds: number;
-  readonly points: number;
-  readonly possessions: number;
-}
+type ReadonlyDeep<T> = T extends string | number | boolean | bigint | symbol | null | undefined
+  ? T
+  : T extends object
+    ? { readonly [Key in keyof T]: ReadonlyDeep<T[Key]> }
+    : T;
 
-export interface FullCourtPlayerLine {
-  readonly playerId: SimulationPlayer['playerId'];
-  readonly displayName: string;
-  readonly startedGame: boolean;
-  readonly available: boolean;
-  /** Planned regulation seconds, normalized so the plan sums to 240 team minutes. */
-  readonly plannedSeconds: number;
-  /** Exact live seconds played, including overtime. */
-  readonly seconds: number;
-  /** Minutes to one decimal place; `seconds` remains authoritative. */
-  readonly minutes: number;
-  readonly points: number;
-  readonly fieldGoals: { readonly made: number; readonly attempted: number };
-  readonly threes: { readonly made: number; readonly attempted: number };
-  readonly freeThrows: { readonly made: number; readonly attempted: number };
-  readonly rebounds: {
-    readonly total: number;
-    readonly offensive: number;
-    readonly defensive: number;
-  };
-  readonly assists: number;
-  readonly steals: number;
-  readonly blocks: number;
-  readonly turnovers: number;
-  readonly fouls: number;
-  readonly deepFours?: { readonly made: number; readonly attempted: number };
-  readonly diagnostics: PlayerDiagnostics;
-  /** Energy left at the final horn in 0..1. */
-  readonly energyRemaining: number;
-  readonly fatigueLevel: number;
-  readonly foulsOut: boolean;
-  readonly emergencyContinuation: boolean;
-  /** The player left this game with an injury and did not return. */
-  readonly injuredInGame?: boolean;
-  /** Number of recorded lineup stints that include this player. */
-  readonly stints: number;
-}
-
-export type FullCourtTeamBox = ReturnType<GameRecorder['seasonTeamBox']>;
-
-export interface FullCourtTeamResult {
-  readonly teamId: string;
-  readonly displayName: string;
-  readonly box: FullCourtTeamBox;
-  readonly players: readonly FullCourtPlayerLine[];
-  /** Live seconds the team was on the floor over regulation and overtime. */
-  readonly liveSeconds: number;
-  /** Sum of player seconds; always five times `liveSeconds`. */
-  readonly teamSeconds: number;
-  readonly plannedTeamSeconds: number;
-  readonly stints: readonly FullCourtLineupStint[];
-  readonly technicalFouls: number;
-  readonly disqualifications: number;
-  readonly notes: readonly FullCourtPlanNote[];
+export type FullCourtLineupStint = ReadonlyDeep<FullCourtLineupStintContract>;
+export type FullCourtPlayerLine = ReadonlyDeep<FullCourtPlayerLineContract>;
+export type FullCourtTeamBox = ReadonlyDeep<FullCourtTeamBoxContract>;
+export type FullCourtTeamResult = ReadonlyDeep<Omit<FullCourtTeamResultContract, 'units'>> & {
   readonly units: readonly FullCourtRotationUnit[];
-  /** Legacy field; always zero now that mutation games are removed. */
-  readonly teamBonusPoints?: number;
-}
-
-export interface FullCourtGameResult {
-  readonly schemaVersion: 1;
-  readonly seed: Seed;
-  readonly gameNumber: number;
-  readonly engineVersion: string;
-  readonly dataVersion: string;
-  readonly profileVersion: string;
+};
+export type FullCourtGameResult = ReadonlyDeep<
+  Omit<FullCourtGameResultContract, 'home' | 'away'>
+> & {
   readonly home: FullCourtTeamResult;
   readonly away: FullCourtTeamResult;
-  readonly periodScores: {
-    readonly home: readonly number[];
-    readonly away: readonly number[];
-  };
-  readonly winner: 'home' | 'away';
-  readonly overtimePeriods: number;
-  /** Live seconds elapsed in the game. */
-  readonly totalSeconds: number;
-  /**
-   * Largest deficit each side faced at any point. Optional on legacy recorded
-   * results that predate the field.
-   */
-  readonly largestDeficit?: { readonly home: number; readonly away: number };
-}
-
-export type FullCourtTapeEvent =
-  | {
-      readonly kind: 'period';
-      readonly period: number;
-      readonly homeScore: number;
-      readonly awayScore: number;
-    }
-  | {
-      readonly kind: 'substitution';
-      readonly period: number;
-      readonly clockSeconds: number;
-      readonly side: SideIndex;
-      readonly outPlayerId: string;
-      readonly inPlayerId: string;
-      readonly reason: FullCourtSubstitutionReason;
-    }
-  | {
-      readonly kind: 'technical';
-      readonly period: number;
-      readonly clockSeconds: number;
-      readonly side: SideIndex;
-      readonly shooterPlayerId: string;
-      readonly made: boolean;
-      readonly againstPlayerId: string;
-      readonly homeUnit?: readonly string[];
-      readonly awayUnit?: readonly string[];
-    }
-  | {
-      readonly kind: 'trip';
-      readonly period: number;
-      readonly clockSeconds: number;
-      readonly secondsElapsed: number;
-      readonly offense: SideIndex;
-      readonly ended: boolean;
-      readonly nextPossessionStart: TripContext['possessionStart'];
-      readonly homeScore: number;
-      readonly awayScore: number;
-      readonly homeUnit: readonly string[];
-      readonly awayUnit: readonly string[];
-      /** Players whose counters moved on this possession, so a broadcast can fold a live box. */
-      readonly deltas?: readonly FullCourtTapePlayerDelta[];
-    };
+};
+export type FullCourtTapeEvent = ReadonlyDeep<FullCourtTapeEventContract>;
+export type FullCourtTapePlayerDelta = ReadonlyDeep<FullCourtTapePlayerDeltaContract>;
 
 export interface FullCourtInGameInjury {
   readonly teamId: string;
@@ -1218,29 +1109,6 @@ interface FoulCharge {
   readonly count: number;
 }
 
-/** Per-player counters the broadcast folds into a live box. */
-const TAPE_DELTA_FIELDS = [
-  'points',
-  'fieldGoalMakes',
-  'fieldGoalAttempts',
-  'threeMakes',
-  'threeAttempts',
-  'freeThrowMakes',
-  'freeThrowAttempts',
-  'offensiveRebounds',
-  'defensiveRebounds',
-  'assists',
-  'steals',
-  'blocks',
-  'turnovers',
-  'fouls',
-] as const satisfies readonly (keyof RecorderPlayer)[];
-
-export type FullCourtTapePlayerDelta = {
-  readonly playerId: string;
-  readonly line: readonly number[];
-};
-
 /**
  * Diffs the recorder between two tape writes so each possession carries only
  * the players whose counters moved. Technical free throws are credited by their
@@ -1248,14 +1116,12 @@ export type FullCourtTapePlayerDelta = {
  */
 class TripDeltaTracker {
   #previous: [number[][], number[][]] = [[], []];
-  readonly #playerIds: readonly [readonly string[], readonly string[]];
+  readonly #playerIds: readonly [
+    readonly SimulationPlayer['playerId'][],
+    readonly SimulationPlayer['playerId'][],
+  ];
 
-  constructor(
-    rosters: readonly [
-      readonly { readonly playerId: string }[],
-      readonly { readonly playerId: string }[],
-    ],
-  ) {
+  constructor(rosters: readonly [readonly SimulationPlayer[], readonly SimulationPlayer[]]) {
     this.#playerIds = [
       rosters[0].map((player) => player.playerId),
       rosters[1].map((player) => player.playerId),
@@ -1272,10 +1138,27 @@ class TripDeltaTracker {
         const player = players[index];
         const playerId = ids[index];
         if (player === undefined || playerId === undefined) continue;
-        const line = TAPE_DELTA_FIELDS.map(
-          (field, fieldIndex) => player[field] - (previous[index]?.[fieldIndex] ?? 0),
-        );
-        previous[index] = TAPE_DELTA_FIELDS.map((field) => player[field]);
+        const current = FULL_COURT_TAPE_STAT_FIELDS.map((field) => player[field]);
+        const prior = previous[index] ?? [];
+        const delta = (position: number): number =>
+          (current[position] ?? 0) - (prior[position] ?? 0);
+        const line: FullCourtTapePlayerDelta['line'] = [
+          delta(0),
+          delta(1),
+          delta(2),
+          delta(3),
+          delta(4),
+          delta(5),
+          delta(6),
+          delta(7),
+          delta(8),
+          delta(9),
+          delta(10),
+          delta(11),
+          delta(12),
+          delta(13),
+        ];
+        previous[index] = current;
         if (line.some((value) => value !== 0)) deltas.push({ playerId, line });
       }
     }

@@ -3,6 +3,10 @@
   import type { HoopRushManifest, PlayerBoxScore, TeamResult } from '@hoop-rush/data-contracts';
   import PlayerFace from '#lib/components/PlayerFace.svelte';
   import PlayerStatsTable from '#lib/components/PlayerStatsTable.svelte';
+  import Badge from '#lib/components/ui/Badge.svelte';
+  import Button from '#lib/components/ui/Button.svelte';
+  import Panel from '#lib/components/ui/Panel.svelte';
+  import type { BadgeTone } from '#lib/components/ui/types.js';
   import type { PlayerStatColumn, PlayerStatsTotals } from '#lib/components/player-stats-table.js';
   import { SLOT_LABELS } from '#lib/player-positions.js';
   import { initialsOf } from '#lib/branding.js';
@@ -158,27 +162,32 @@
     }) as PlayerStatsTotals<GamecastBoxRow>;
   }
 
-  const verificationView = $derived.by(() => {
-    if (verification === 'verified') {
+  const verificationView = $derived.by(
+    (): { tone: string; badgeTone: BadgeTone; label: string; detail: string } => {
+      if (verification === 'verified') {
+        return {
+          tone: 'verified',
+          badgeTone: 'positive',
+          label: 'Verified by both simulations',
+          detail: 'Both players produced matching result digests for this game.',
+        };
+      }
+      if (verification === 'mismatch') {
+        return {
+          tone: 'mismatch',
+          badgeTone: 'negative',
+          label: 'Verification mismatch',
+          detail: 'The two simulations disagree, so this result cannot be confirmed.',
+        };
+      }
       return {
-        tone: 'verified',
-        label: 'Verified by both simulations',
-        detail: 'Both players produced matching result digests for this game.',
+        tone: 'pending',
+        badgeTone: 'primary',
+        label: 'Waiting for opponent verification',
+        detail: 'This result is provisional until both players confirm matching digests.',
       };
-    }
-    if (verification === 'mismatch') {
-      return {
-        tone: 'mismatch',
-        label: 'Verification mismatch',
-        detail: 'The two simulations disagree, so this result cannot be confirmed.',
-      };
-    }
-    return {
-      tone: 'pending',
-      label: 'Waiting for opponent verification',
-      detail: 'This result is provisional until both players confirm matching digests.',
-    };
-  });
+    },
+  );
 
   const seriesMessage = $derived.by((): string => {
     if (seasonBroadcast) return 'The season resumes automatically.';
@@ -213,9 +222,15 @@
   );
 </script>
 
-<section class="results" data-verification={verification}>
+<Panel
+  as="section"
+  padding="none"
+  class="grid overflow-clip"
+  style="--ui-panel-bg: var(--color-surface-1); --ui-panel-line: var(--color-line-soft); --ui-panel-radius: var(--radius)"
+  data-verification={verification}
+>
   <header class="head">
-    <p class="eyebrow">
+    <p class="ui-label" data-tone="muted">
       {seasonBroadcast
         ? `Head-to-head · Game ${String(output.gameNumber)}`
         : `Game ${String(output.gameNumber)}`} · {verification === 'verified'
@@ -243,7 +258,7 @@
       </p>
     {/if}
 
-    <div class="badge" data-tone={verificationView.tone} data-verification={verificationView.tone}>
+    <Badge tone={verificationView.badgeTone} class="mt-2" data-verification={verificationView.tone}>
       {#if verificationView.tone === 'verified'}
         <ShieldCheck size={14} aria-hidden="true" />
       {:else if verificationView.tone === 'mismatch'}
@@ -252,7 +267,7 @@
         <Clock size={14} aria-hidden="true" />
       {/if}
       <span>{verificationView.label}</span>
-    </div>
+    </Badge>
     <p class="badge-detail">{verificationView.detail}</p>
   </header>
 
@@ -261,7 +276,9 @@
       <section class="box" data-side={panel.side} aria-label={`${panel.label} box score`}>
         <header class="box-head">
           <span class="box-team" data-side={panel.side}>{panel.label}</span>
-          <span class="box-result" data-won={panel.won}>{panel.won ? 'W' : 'L'}</span>
+          <Badge tone={panel.won ? 'positive' : 'neutral'} data-won={panel.won}
+            >{panel.won ? 'W' : 'L'}</Badge
+          >
           <strong class="box-score">{panel.team.box.points}</strong>
         </header>
         <div class="box-scroll">
@@ -271,13 +288,14 @@
             rowKey={(row) => row.playerId}
             totals={totalsOf(panel)}
             caption={`${panel.label} box score`}
-            playerCellClass="is-player"
-            playerHeadCellClass="is-player"
-            playerTotalCellClass="is-player"
+            tableClass="min-w-[26rem] text-[0.72rem]"
+            playerCellClass="ui-stats-player-cell"
+            playerHeadCellClass="ui-stats-player-cell"
+            playerTotalCellClass="ui-stats-player-cell"
             rowAttributes={() => ({ 'data-role': 'player-row' })}
           >
             {#snippet identity(row)}
-              <span class="player-cell">
+              <span class="ui-stats-player">
                 {#if manifest && playerOf(row.playerId)?.playerExternalId}
                   <PlayerFace
                     player={{
@@ -290,15 +308,15 @@
                     fallbackInitials={initialsOf(nameOf(row.playerId))}
                   />
                 {:else}
-                  <span class="player-fallback">{initialsOf(nameOf(row.playerId))}</span>
+                  <span class="ui-stats-player-fallback">{initialsOf(nameOf(row.playerId))}</span>
                 {/if}
-                <span class="player-text">
-                  <span class="player-name">{nameOf(row.playerId)}</span>
-                  <span class="player-meta">
-                    <span class="player-pos">{SLOT_LABELS[row.slotIndex] ?? ''}</span>
-                    {#if panel.topPoints > 0 && row.points === panel.topPoints}<span
-                        class="player-hot">Top scorer</span
-                      >{/if}
+                <span class="ui-stats-player-text">
+                  <span class="ui-stats-player-name">{nameOf(row.playerId)}</span>
+                  <span class="ui-stats-player-meta">
+                    {SLOT_LABELS[row.slotIndex] ?? ''}
+                    {#if panel.topPoints > 0 && row.points === panel.topPoints}
+                      <Badge tone="primary">Top scorer</Badge>
+                    {/if}
                   </span>
                 </span>
               </span>
@@ -316,7 +334,7 @@
       <div class="ready-copy">
         <p class="ready-line">Review the box score, then continue when ready.</p>
       </div>
-      <button type="button" onclick={oncontinue}>Continue</button>
+      <Button tone="primary" onclick={oncontinue}>Continue</Button>
     {:else if seriesOver}
       <p class="ready-line">Series complete.</p>
     {:else if nextGameNumber !== null}
@@ -339,24 +357,16 @@
           </p>
         {/if}
       </div>
-      <button type="button" disabled={localReady || !canReady} onclick={onready}>
+      <Button tone="primary" disabled={localReady || !canReady} onclick={onready}>
         {readyLabel}
-      </button>
+      </Button>
     {:else}
       <p class="ready-line">The next game opens once this result is accepted.</p>
     {/if}
   </footer>
-</section>
+</Panel>
 
 <style>
-  .results {
-    display: grid;
-    overflow: clip;
-    border: 1px solid var(--color-line-soft);
-    border-radius: var(--radius);
-    background: var(--color-surface-1);
-  }
-
   .head {
     display: grid;
     justify-items: center;
@@ -370,16 +380,6 @@
         transparent
       ),
       var(--color-surface-2);
-  }
-
-  .eyebrow {
-    margin: 0;
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
-    font-weight: 700;
-    letter-spacing: 0.16em;
-    color: var(--color-muted-foreground);
-    text-transform: uppercase;
   }
 
   .head h3 {
@@ -414,39 +414,6 @@
     color: var(--color-muted-foreground);
   }
 
-  .badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    margin-top: 0.55rem;
-    padding: 0.3rem 0.75rem;
-    border: 1px solid var(--color-line-strong);
-    border-radius: 999px;
-    font-family: var(--font-mono);
-    font-size: 0.66rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
-  .badge[data-tone='pending'] {
-    border-color: color-mix(in srgb, var(--color-primary) 55%, transparent);
-    background: color-mix(in srgb, var(--color-primary) 10%, transparent);
-    color: var(--color-primary);
-  }
-
-  .badge[data-tone='verified'] {
-    border-color: color-mix(in srgb, var(--color-positive) 55%, transparent);
-    background: color-mix(in srgb, var(--color-positive) 10%, transparent);
-    color: var(--color-positive);
-  }
-
-  .badge[data-tone='mismatch'] {
-    border-color: color-mix(in srgb, var(--color-destructive) 55%, transparent);
-    background: color-mix(in srgb, var(--color-destructive) 10%, transparent);
-    color: var(--color-destructive);
-  }
-
   .badge-detail {
     max-width: 30rem;
     margin: 0.1rem 0 0;
@@ -462,6 +429,7 @@
   }
 
   .box {
+    --ui-stats-player-width: 10rem;
     min-width: 0;
     overflow: clip;
     border: 1px solid var(--color-line-soft);
@@ -493,24 +461,6 @@
     color: #8bc9e0;
   }
 
-  .box-result {
-    padding: 0.08rem 0.4rem;
-    border: 1px solid var(--color-line-strong);
-    border-radius: 0.3rem;
-    font-family: var(--font-mono);
-    font-size: 0.6rem;
-    font-weight: 700;
-  }
-
-  .box-result[data-won='true'] {
-    border-color: color-mix(in srgb, var(--color-positive) 60%, transparent);
-    color: var(--color-positive);
-  }
-
-  .box-result[data-won='false'] {
-    color: var(--color-muted-foreground);
-  }
-
   .box-score {
     margin-left: auto;
     font-family: var(--font-display);
@@ -521,123 +471,6 @@
 
   .box-scroll {
     overflow-x: auto;
-  }
-
-  :global(.results table) {
-    width: 100%;
-    min-width: 26rem;
-    border-collapse: collapse;
-    font-size: 0.72rem;
-    font-variant-numeric: tabular-nums;
-  }
-
-  :global(.results th, .results td) {
-    padding: 0.32rem 0.42rem;
-    white-space: nowrap;
-    text-align: right;
-  }
-
-  :global(.results thead th) {
-    color: var(--color-muted-foreground);
-    font-family: var(--font-mono);
-    font-size: 0.56rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    border-bottom: 1px solid var(--color-line-soft);
-  }
-
-  :global(.results .is-player) {
-    width: 100%;
-    max-width: 10rem;
-    overflow: hidden;
-    text-align: left;
-    text-overflow: ellipsis;
-  }
-
-  :global(.results tbody tr) {
-    border-top: 1px solid color-mix(in srgb, var(--color-line-soft) 55%, transparent);
-  }
-
-  :global(.results tbody tr:first-child) {
-    border-top: 0;
-  }
-
-  :global(.results tbody th.is-player) {
-    font-weight: 600;
-  }
-
-  .player-cell {
-    display: flex;
-    min-width: 0;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .player-fallback {
-    display: grid;
-    width: 36px;
-    height: 36px;
-    flex: none;
-    place-items: center;
-    border-radius: 9px;
-    background: var(--color-surface-3);
-    color: var(--color-muted-foreground);
-    font-family: var(--font-display);
-    font-size: 12px;
-    font-weight: 800;
-  }
-
-  .player-text {
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
-    gap: 1px;
-  }
-
-  .player-name {
-    overflow: hidden;
-    font-family: var(--font-display);
-    font-size: 0.95rem;
-    font-weight: 800;
-    line-height: 1.05;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .player-meta {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .player-pos {
-    font-family: var(--font-mono);
-    font-size: 0.5rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--color-muted-foreground);
-  }
-
-  .player-hot {
-    padding: 1px 6px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--color-primary) 16%, transparent);
-    color: var(--color-primary);
-    font-family: var(--font-mono);
-    font-size: 0.5rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
-  :global(.results tfoot tr) {
-    border-top: 1px solid var(--color-line-strong);
-    background: color-mix(in srgb, var(--color-foreground) 4%, transparent);
-  }
-
-  :global(.results tfoot th, .results tfoot td) {
-    font-weight: 700;
   }
 
   .ready {
@@ -673,38 +506,6 @@
 
   .countdown strong {
     color: var(--color-foreground);
-  }
-
-  .ready button {
-    min-height: 2.6rem;
-    padding: 0.55rem 1.1rem;
-    border: 1px solid color-mix(in srgb, var(--color-primary) 65%, transparent);
-    border-radius: 0.55rem;
-    background: var(--color-primary);
-    color: var(--color-primary-foreground);
-    font-family: var(--font-display);
-    font-size: 0.92rem;
-    font-weight: 800;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    cursor: pointer;
-    outline: none;
-  }
-
-  .ready button:hover:not(:disabled) {
-    filter: brightness(1.08);
-  }
-
-  .ready button:focus-visible {
-    outline: 2px solid var(--color-ring);
-    outline-offset: 2px;
-  }
-
-  .ready button:disabled {
-    border-color: var(--color-line-strong);
-    background: var(--color-surface-3);
-    color: var(--color-muted-foreground);
-    cursor: default;
   }
 
   @media (max-width: 860px) {

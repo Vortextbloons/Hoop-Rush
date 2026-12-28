@@ -18,6 +18,7 @@ import {
   type HoopLegacyOpeningKind,
   type HoopLegacyRookieOutlook,
   type HoopLegacyScheduledFixture,
+  type HoopLegacyUndraftedContractKind,
   type HoopLegacyUniverse,
   type ModernRosterFranchise,
   type PlayerId,
@@ -34,13 +35,7 @@ import {
   hoopLegacyScoutingViewOf,
 } from './hoop-legacy-builder-presenter.js';
 import { hoopLegacyControlledPlayerStateOf } from './hoop-legacy-career-model.js';
-import type {
-  HoopLegacyDraftOfferView,
-  HoopLegacyDraftOutcomeView,
-  HoopLegacyDraftProspectView,
-  HoopLegacyDraftReadoutView,
-  HoopLegacyDraftViewProps,
-} from './hoop-legacy-draft-view.js';
+import type { HoopLegacyDraftOutcomeView } from './hoop-legacy-draft-view.js';
 import {
   hoopLegacyContractKindLabel,
   hoopLegacyDraftRoundLabel,
@@ -50,21 +45,16 @@ import { HOOP_LEGACY_AUDITION_REVIEW_GAMES, listHoopLegacyOriginStories } from '
 import type { HoopLegacySetupErrorView } from './hoop-legacy-setup-view.js';
 import type {
   HoopLegacyCareerModeView,
-  HoopLegacyEraOptionView,
+  HoopLegacyEraArtworkView,
   HoopLegacyEraPlayerView,
   HoopLegacyEraTeamView,
-  HoopLegacyOriginStoryOptionView,
 } from './hoop-legacy-setup-view.js';
 import type {
-  HoopLegacyAuditionView,
-  HoopLegacyCareerSummaryView,
-  HoopLegacyFixtureView,
-  HoopLegacyOpportunityCompetitorView,
-  HoopLegacyOpportunityOutlookView,
+  HoopLegacyFeaturedOpponentView,
   HoopLegacyPortraitView,
   HoopLegacyScoreView,
   HoopLegacyTeamView,
-  HoopLegacyUniverseView,
+  HoopLegacyViewAction,
 } from './hoop-legacy-view.js';
 import { ROLE_LABELS } from './hoop-legacy-view.js';
 
@@ -196,7 +186,7 @@ function competitorViewOf(entry: {
   readonly overall: number;
   readonly minutesPerGame: number;
   readonly available: boolean;
-}): HoopLegacyOpportunityCompetitorView {
+}) {
   return {
     playerId: entry.playerId,
     displayName: entry.displayName,
@@ -206,9 +196,9 @@ function competitorViewOf(entry: {
   };
 }
 
-export function hoopLegacyOpportunityOutlookViewOf(
-  outlook: HoopLegacyRookieOutlook,
-): HoopLegacyOpportunityOutlookView {
+export type HoopLegacyOpportunityCompetitorView = ReturnType<typeof competitorViewOf>;
+
+export function hoopLegacyOpportunityOutlookViewOf(outlook: HoopLegacyRookieOutlook) {
   return {
     minutesEstimateLabel: `${minutesText(outlook.projectedMinutesLow)}–${minutesText(outlook.projectedMinutesHigh)} min / game (estimate)`,
     contractLabel: `${DRAFT_TIER_LABELS[outlook.investment.tier]} · ${CONTRACT_SECURITY_LABELS[outlook.investment.contractSecurity]}`,
@@ -222,12 +212,16 @@ export function hoopLegacyOpportunityOutlookViewOf(
   };
 }
 
+export type HoopLegacyOpportunityOutlookView = ReturnType<
+  typeof hoopLegacyOpportunityOutlookViewOf
+>;
+
 export function hoopLegacyDraftReadoutOf(input: {
   readonly universe: HoopLegacyUniverse;
   readonly career: HoopLegacyCareer;
   readonly draft: HoopLegacyDraftFacts;
   readonly manifest: HoopRushManifest | null;
-}): HoopLegacyDraftReadoutView | null {
+}) {
   const { career, draft } = input;
   if (career.outlook == null) return null;
   const pick = draft.picks.find((candidate) => candidate.prospectId === career.controlledPlayerId);
@@ -256,12 +250,14 @@ export function hoopLegacyDraftReadoutOf(input: {
   };
 }
 
+export type HoopLegacyDraftReadoutView = NonNullable<ReturnType<typeof hoopLegacyDraftReadoutOf>>;
+
 /** The Home-slice audition, derived only from the saved opportunity snapshot. */
 export function hoopLegacyAuditionViewOf(input: {
   readonly snapshot: HoopLegacyRookieOpportunitySnapshot | null;
   readonly busy: boolean;
   readonly error: HoopLegacySetupErrorView | null;
-}): HoopLegacyAuditionView | null {
+}) {
   const snapshot = input.snapshot;
   if (snapshot === null) return null;
   const read = snapshot.audition;
@@ -338,6 +334,9 @@ export function hoopLegacyAuditionViewOf(input: {
   };
 }
 
+export type HoopLegacyAuditionView = NonNullable<ReturnType<typeof hoopLegacyAuditionViewOf>>;
+export type HoopLegacyAuditionDecisionView = HoopLegacyAuditionView['allowedDecisions'][number];
+
 const POSITION_LABEL: Readonly<Record<Position, string>> = {
   PG: hoopLegacyPositionLabel('PG'),
   SG: hoopLegacyPositionLabel('SG'),
@@ -383,7 +382,7 @@ function storyClassificationLabel(classification: 'standard' | 'custom'): string
 }
 
 /** Fictional origin stories from the engine catalog, with their objectives. */
-export function hoopLegacyOriginStoryViews(): HoopLegacyOriginStoryOptionView[] {
+export function hoopLegacyOriginStoryViews() {
   return listHoopLegacyOriginStories().map((story) => ({
     id: story.id,
     title: story.title,
@@ -392,6 +391,10 @@ export function hoopLegacyOriginStoryViews(): HoopLegacyOriginStoryOptionView[] 
     objectives: story.optionalObjectives.map((objective) => ({ ...objective })),
   }));
 }
+
+export type HoopLegacyOriginStoryOptionView = ReturnType<typeof hoopLegacyOriginStoryViews>[number];
+export type HoopLegacyOriginStoryObjectiveView =
+  HoopLegacyOriginStoryOptionView['objectives'][number];
 
 export function hoopLegacyEraLabel(eraId: string): string {
   const label = (ERA_LABELS as Readonly<Record<string, string | undefined>>)[eraId];
@@ -503,7 +506,7 @@ function supplementalTeamViewOf(
 export function hoopLegacyEraOptionsOf(
   manifest: HoopRushManifest,
   profiles: readonly EraSimulationProfile[],
-): HoopLegacyEraOptionView[] {
+) {
   return HOOP_LEGACY_ERA_IDS.map((eraId) => {
     const entry = startingRosterEntryFor(manifest, eraId);
     const profile = profiles.find((candidate) => candidate.eraId === eraId) ?? null;
@@ -530,6 +533,10 @@ export function hoopLegacyEraOptionsOf(
     };
   });
 }
+
+export type HoopLegacyEraOptionView = ReturnType<typeof hoopLegacyEraOptionsOf>[number] & {
+  readonly artwork?: HoopLegacyEraArtworkView | null;
+};
 
 function franchiseOf(
   universe: HoopLegacyUniverse,
@@ -598,7 +605,7 @@ function careerSummaryOf(input: {
   readonly careerSnapshot: HoopLegacyCareerSnapshot | null;
   readonly manifest: HoopRushManifest | null;
   readonly portraitLibrary: PortraitLibrary | null;
-}): HoopLegacyCareerSummaryView | null {
+}) {
   const career = input.careerSnapshot?.career ?? null;
   const draft = input.careerSnapshot?.draft ?? null;
   if (career === null) return null;
@@ -679,12 +686,14 @@ function careerSummaryOf(input: {
   };
 }
 
+export type HoopLegacyCareerSummaryView = NonNullable<ReturnType<typeof careerSummaryOf>>;
+
 export function hoopLegacyUniverseViewOf(
   universe: HoopLegacyUniverse,
   manifest: HoopRushManifest | null = null,
   careerSnapshot: HoopLegacyCareerSnapshot | null = null,
   portraitLibrary: PortraitLibrary | null = null,
-): HoopLegacyUniverseView {
+) {
   const eraLabel = hoopLegacyEraLabel(universe.pinnedProfile.eraId);
   return {
     id: universe.universeId,
@@ -696,7 +705,17 @@ export function hoopLegacyUniverseViewOf(
   };
 }
 
-function formattedCount(value: number): string {
+export type HoopLegacyUniverseView = Omit<
+  ReturnType<typeof hoopLegacyUniverseViewOf>,
+  'id' | 'seasonLabel'
+> & {
+  readonly id: string;
+  readonly seasonLabel: string;
+  /** Display-ready local-save note; omit when the universe has not been saved. */
+  readonly savedAtLabel?: string | null;
+};
+
+export function hoopLegacyFormattedCount(value: number): string {
   return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
@@ -704,14 +723,19 @@ export function hoopLegacyFixtureViewOf(
   universe: HoopLegacyUniverse,
   fixture: HoopLegacyScheduledFixture,
   manifest: HoopRushManifest | null = null,
-): HoopLegacyFixtureView {
+) {
   return {
     id: fixture.fixtureId,
-    label: `League game ${String(fixture.scheduleOrder + 1)} of ${formattedCount(HOOP_LEGACY_SEASON_FIXTURE_COUNT)}`,
+    label: `League game ${String(fixture.scheduleOrder + 1)} of ${hoopLegacyFormattedCount(HOOP_LEGACY_SEASON_FIXTURE_COUNT)}`,
     home: hoopLegacyTeamViewOf(universe, fixture.homeFranchiseId, manifest),
     away: hoopLegacyTeamViewOf(universe, fixture.awayFranchiseId, manifest),
   };
 }
+
+export type HoopLegacyFixtureView = Omit<ReturnType<typeof hoopLegacyFixtureViewOf>, 'id'> & {
+  readonly id: string;
+  readonly featuredOpponent?: HoopLegacyFeaturedOpponentView | null;
+};
 
 export function hoopLegacyScoreViewOf(facts: HoopLegacyGameFacts): HoopLegacyScoreView {
   return {
@@ -728,12 +752,12 @@ export function hoopLegacyDraftViewOf(input: {
   readonly portraitLibrary: PortraitLibrary | null;
   readonly busy: boolean;
   readonly error: { readonly message: string; readonly recoverable: boolean } | null;
-  readonly onSign: HoopLegacyDraftViewProps['onSign'];
-  readonly onDecline?: HoopLegacyDraftViewProps['onDecline'];
+  readonly onSign: (franchiseId: string, contractKind: HoopLegacyUndraftedContractKind) => void;
+  readonly onDecline?: HoopLegacyViewAction;
   readonly declineBusy?: boolean;
-  readonly onContinue: HoopLegacyDraftViewProps['onContinue'];
-  readonly onRetry: HoopLegacyDraftViewProps['onRetry'];
-}): HoopLegacyDraftViewProps | null {
+  readonly onContinue: HoopLegacyViewAction;
+  readonly onRetry?: HoopLegacyViewAction;
+}) {
   const { universe, careerSnapshot, manifest, portraitLibrary } = input;
   const career = careerSnapshot.career;
   const draft = careerSnapshot.draft;
@@ -743,7 +767,7 @@ export function hoopLegacyDraftViewOf(input: {
   );
   if (prospect === undefined) return null;
   const displayName = prospect.player.displayName;
-  const prospectView: HoopLegacyDraftProspectView = {
+  const prospectView = {
     displayName,
     overall: prospect.overall,
     age: prospect.age,
@@ -759,17 +783,15 @@ export function hoopLegacyDraftViewOf(input: {
     ),
   };
   const outcome = draftOutcomeOf({ universe, draft, manifest });
-  const offers: HoopLegacyDraftOfferView[] = (careerSnapshot.pendingSigning?.offers ?? []).map(
-    (offer) => ({
-      franchiseId: offer.franchiseId,
-      team: hoopLegacyTeamViewOf(universe, offer.franchiseId, manifest),
-      contractKind: offer.contractKind,
-      contractLabel: hoopLegacyContractKindLabel(offer.contractKind),
-      teamFit: offer.teamFit,
-      roleLabel: offer.contractKind === 'two-way' ? 'Bench role' : 'Reserve role',
-      minutesLabel: offer.contractKind === 'two-way' ? '10 min / game' : '6 min / game',
-    }),
-  );
+  const offers = (careerSnapshot.pendingSigning?.offers ?? []).map((offer) => ({
+    franchiseId: offer.franchiseId,
+    team: hoopLegacyTeamViewOf(universe, offer.franchiseId, manifest),
+    contractKind: offer.contractKind,
+    contractLabel: hoopLegacyContractKindLabel(offer.contractKind),
+    teamFit: offer.teamFit,
+    roleLabel: offer.contractKind === 'two-way' ? 'Bench role' : 'Reserve role',
+    minutesLabel: offer.contractKind === 'two-way' ? '10 min / game' : '6 min / game',
+  }));
   return {
     manifest,
     leagueLabel: `${hoopLegacyEraLabel(universe.pinnedProfile.eraId)} · ${universe.seasonKey}`,
@@ -796,6 +818,13 @@ export function hoopLegacyDraftViewOf(input: {
     ...(input.onRetry === undefined ? {} : { onRetry: input.onRetry }),
   };
 }
+
+export type HoopLegacyDraftViewProps = NonNullable<ReturnType<typeof hoopLegacyDraftViewOf>> & {
+  readonly declineLabel?: string;
+};
+export type HoopLegacyDraftProspectView = HoopLegacyDraftViewProps['prospect'];
+export type HoopLegacyDraftOfferView = HoopLegacyDraftViewProps['offers'][number];
+export type HoopLegacyDraftErrorView = NonNullable<HoopLegacyDraftViewProps['error']>;
 
 function draftOutcomeOf(input: {
   readonly universe: HoopLegacyUniverse;

@@ -15,6 +15,7 @@ import {
   HOOP_LEGACY_UNSIGNED_RECOVERY_MAX_ATTEMPTS_PER_SEASON,
   evaluateHoopLegacyUnsignedTryout,
   hoopLegacyFreeAgencyTeamFit,
+  hoopLegacyFreeAgentStateOf as freeAgentStateOf,
   hoopLegacyPlayerOverall,
   resolveHoopLegacyPrimaryPosition,
   hoopLegacyUnsignedRecoveryOffers,
@@ -26,12 +27,13 @@ import {
   hoopLegacyReloadUniverseOrThrow,
   hoopLegacyRunCareerCommand,
   hoopLegacySaveConflict as recoveryConflict,
+  type HoopLegacyCommandOutcome,
 } from './command-execution.ts';
 import { hoopLegacyFreeAgentOffersOf } from './free-agency.ts';
 import type { HoopLegacyCareerDependencies } from './ports.ts';
+import { hoopLegacyOpenInputSchema } from './universe.ts';
 
-const openUnsignedRecoverySchema = z.object({ universeId: idSchema }).strict();
-export type OpenHoopLegacyUnsignedRecoveryInput = z.input<typeof openUnsignedRecoverySchema>;
+export type OpenHoopLegacyUnsignedRecoveryInput = z.input<typeof hoopLegacyOpenInputSchema>;
 
 export type AttemptHoopLegacyUnsignedRecoveryInput = z.input<
   typeof hoopLegacyUnsignedRecoveryCommandSchema
@@ -69,28 +71,10 @@ export interface HoopLegacyUnsignedRecoverySnapshot {
   readonly lastAttempt: HoopLegacyUnsignedRecoveryAttempt | null;
 }
 
-export type HoopLegacyUnsignedRecoveryOutcome =
-  | ({
-      readonly kind: 'committed' | 'replayed';
-      readonly receipt: HoopLegacyUnsignedRecoveryReceipt;
-    } & HoopLegacyUnsignedRecoverySnapshot)
-  | {
-      readonly kind: 'stale';
-      readonly expectedRevision: number;
-      readonly actualRevision: number;
-    };
-
-function unsignedStateOf(
-  universe: HoopLegacyUniverse,
-  career: HoopLegacyCareer,
-): HoopLegacyPlayerState | null {
-  if (universe.league?.version !== 2) return null;
-  return (
-    universe.league.freeAgents.find(
-      (candidate) => candidate.player.playerId === career.controlledPlayerId,
-    ) ?? null
-  );
-}
+export type HoopLegacyUnsignedRecoveryOutcome = HoopLegacyCommandOutcome<
+  HoopLegacyUnsignedRecoveryReceipt,
+  HoopLegacyUnsignedRecoverySnapshot
+>;
 
 function attemptsThisSeasonOf(
   career: HoopLegacyCareer,
@@ -116,7 +100,7 @@ function snapshotOf(universe: HoopLegacyUniverse): HoopLegacyUnsignedRecoverySna
     lastAttempt: null,
   };
   if (career === null || career.status !== 'free-agent') return base;
-  const state = unsignedStateOf(universe, career);
+  const state = freeAgentStateOf(universe, career.controlledPlayerId);
   if (state === null) {
     throw new Error(
       `hoop legacy: free-agent career ${career.careerId} is missing its controlled player`,
@@ -194,7 +178,7 @@ export async function openHoopLegacyUnsignedRecovery(
   input: OpenHoopLegacyUnsignedRecoveryInput,
   dependencies: HoopLegacyCareerDependencies,
 ): Promise<HoopLegacyUnsignedRecoverySnapshot | null> {
-  const parsed = openUnsignedRecoverySchema.parse(input);
+  const parsed = hoopLegacyOpenInputSchema.parse(input);
   const universe = await dependencies.repository.open(parsed.universeId);
   return universe === null ? null : snapshotOf(universe);
 }
@@ -234,7 +218,7 @@ export async function attemptHoopLegacyUnsignedRecovery(
       if (league?.version !== 2) {
         throw recoveryConflict('hoop legacy: the recovery market needs a canonical league');
       }
-      const state = unsignedStateOf(universe, career);
+      const state = freeAgentStateOf(universe, career.controlledPlayerId);
       if (state === null) {
         throw recoveryConflict('hoop legacy: the controlled player is not in free agency');
       }

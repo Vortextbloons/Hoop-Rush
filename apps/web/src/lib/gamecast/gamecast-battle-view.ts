@@ -306,34 +306,6 @@ class LiveBoxFolder implements GamecastBattleLiveBoxFold {
   }
 }
 
-/**
- * Stateful box folder for the append-only playback stream: push newly revealed
- * events and scoring entries, then read the boxes for the visible scores.
- */
-export class GamecastBattleBoxFolder {
-  private readonly result: Pick<HavocBattleResult, 'home' | 'away'>;
-  private readonly lines: BattleBoxLines;
-
-  constructor(result: Pick<HavocBattleResult, 'home' | 'away'>) {
-    this.result = result;
-    this.lines = new BattleBoxLines(result);
-  }
-
-  applyEvent(event: HavocBattleEvent): void {
-    this.lines.applyEvent(event);
-  }
-
-  applyScoring(entry: HavocBattleScoringEntry): void {
-    this.lines.applyScoring(entry);
-  }
-
-  boxes(
-    visible: Pick<GamecastBattleVisibleState, 'homeScore' | 'awayScore'>,
-  ): GamecastBattleSideBox[] {
-    return this.lines.boxes(this.result, visible);
-  }
-}
-
 /** Box lines folded from the visible playback window. */
 export function gamecastBattleLiveBoxes(
   result: Pick<HavocBattleResult, 'home' | 'away'>,

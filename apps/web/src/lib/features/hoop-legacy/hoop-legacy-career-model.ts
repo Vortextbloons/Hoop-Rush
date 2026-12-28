@@ -4,21 +4,12 @@ import type {
   HoopLegacyDraftFacts,
   HoopLegacyPlayerState,
   HoopLegacyUniverse,
-  SimulationPlayer,
 } from '@hoop-rush/data-contracts';
-import type { HoopLegacyDevelopmentFocusOptionView } from './hoop-legacy-view.js';
 
-/** The live roster facts a career screen reads about the controlled athlete. */
-export interface HoopLegacyControlledPlayerState {
-  readonly playerId: string;
-  readonly displayName: string;
-  readonly age: number;
-  readonly overall: number;
-  readonly positions: SimulationPlayer['positions'];
-  readonly portraitId: string | null;
-  readonly contractYearsRemaining: number | null;
-  readonly bankedDevelopmentPoints: number;
-  readonly isRostered: boolean;
+export interface HoopLegacyDevelopmentFocusOptionView {
+  readonly id: HoopLegacyDevelopmentFocus;
+  readonly label: string;
+  readonly description: string;
 }
 
 /** The live roster row for one player, when the save uses the canonical league. */
@@ -50,7 +41,7 @@ export function hoopLegacyControlledPlayerStateOf(
   universe: HoopLegacyUniverse,
   career: HoopLegacyCareer,
   draft: HoopLegacyDraftFacts | null,
-): HoopLegacyControlledPlayerState {
+) {
   const prospect = draft?.prospects.find(
     (candidate) => candidate.prospectId === career.controlledPlayerId,
   );
@@ -84,6 +75,9 @@ export function hoopLegacyControlledPlayerStateOf(
     isRostered: state !== null && career.status === 'active',
   };
 }
+
+/** The live roster facts a career screen reads about the controlled athlete. */
+export type HoopLegacyControlledPlayerState = ReturnType<typeof hoopLegacyControlledPlayerStateOf>;
 
 /** The grouped training focuses the offseason planner offers. */
 export const HOOP_LEGACY_TRAINING_FOCUS_OPTIONS: readonly HoopLegacyDevelopmentFocusOptionView[] = [

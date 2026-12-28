@@ -10,7 +10,6 @@ import { hoopLegacyControlledPlayerStateOf } from './hoop-legacy-career-model.js
 import { hoopLegacyPortraitViewOf, hoopLegacyTeamViewOf } from './hoop-legacy-presenter.js';
 import { ROLE_LABELS } from './hoop-legacy-view.js';
 import type { HoopLegacySetupErrorView } from './hoop-legacy-setup-view.js';
-import type { HoopLegacyFreeAgencyView } from './hoop-legacy-view.js';
 
 export interface HoopLegacyFreeAgencyViewInput {
   readonly universe: HoopLegacyUniverse;
@@ -31,9 +30,7 @@ function yearsLabel(years: number): string {
  * `openHoopLegacyCareer` / `signHoopLegacyFreeAgent`. Offers stay exactly as
  * stored so the rendered card and the accepted command name the same terms.
  */
-export function hoopLegacyFreeAgencyViewOf(
-  input: HoopLegacyFreeAgencyViewInput,
-): HoopLegacyFreeAgencyView | null {
+export function hoopLegacyFreeAgencyViewOf(input: HoopLegacyFreeAgencyViewInput) {
   const pending = input.careerSnapshot.pendingFreeAgency;
   if (pending === null) return null;
   const career = input.careerSnapshot.career;
@@ -89,3 +86,6 @@ export function hoopLegacyFreeAgencyViewOf(
     error: input.error,
   };
 }
+
+export type HoopLegacyFreeAgencyView = NonNullable<ReturnType<typeof hoopLegacyFreeAgencyViewOf>>;
+export type HoopLegacyFreeAgentOfferView = HoopLegacyFreeAgencyView['offers'][number];

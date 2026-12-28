@@ -26,19 +26,17 @@ export interface HoopLegacyCareerModeView {
   readonly detail: string;
 }
 
-export interface HoopLegacyOriginStoryObjectiveView {
-  readonly id: string;
-  readonly label: string;
-  readonly description: string;
-}
+import type {
+  HoopLegacyEraOptionView,
+  HoopLegacyOriginStoryObjectiveView,
+  HoopLegacyOriginStoryOptionView,
+} from './hoop-legacy-presenter.js';
 
-export interface HoopLegacyOriginStoryOptionView {
-  readonly id: HoopLegacyOriginStoryId;
-  readonly title: string;
-  readonly circumstances: string;
-  readonly classificationLabel: string;
-  readonly objectives: readonly HoopLegacyOriginStoryObjectiveView[];
-}
+export type {
+  HoopLegacyEraOptionView,
+  HoopLegacyOriginStoryObjectiveView,
+  HoopLegacyOriginStoryOptionView,
+};
 
 export type HoopLegacyEraPlayerFace = Pick<
   PeakPlayerSeason,
@@ -67,25 +65,6 @@ export interface HoopLegacyEraTeamView {
 export interface HoopLegacyEraArtworkView {
   readonly src: string;
   readonly alt: string;
-}
-
-export interface HoopLegacyEraOptionView {
-  readonly id: string;
-  /** Product label: 1990s, 2000s, 2010s, or Modern. */
-  readonly label: string;
-  /** The exact first playable season, as packaged. */
-  readonly startingSeasonLabel: string;
-  /** Every season the caller validated for this starting era. */
-  readonly seasonLabels: readonly string[];
-  /** One line describing what this league snapshot contains. */
-  readonly description: string;
-  /** Explains a supplemental league-format roster when one is present. */
-  readonly supplementalNote?: string | null;
-  readonly teams: readonly HoopLegacyEraTeamView[];
-  readonly player?: HoopLegacyEraPlayerView | null;
-  readonly artwork?: HoopLegacyEraArtworkView | null;
-  readonly available?: boolean;
-  readonly unavailableReason?: string | null;
 }
 
 export interface HoopLegacySetupErrorView {

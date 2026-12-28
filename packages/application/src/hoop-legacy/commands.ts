@@ -7,6 +7,10 @@ import {
   type HoopLegacyGameFacts,
 } from '@hoop-rush/data-contracts';
 import { z } from 'zod';
+import {
+  type HoopLegacyCommittedOutcome,
+  type HoopLegacyStaleOutcome,
+} from './command-execution.ts';
 import { isStaleSaveError } from './stale-save.ts';
 import { assertHoopLegacyGameFacts, buildHoopLegacyFixtureSimulationRequest } from './game.ts';
 import type { HoopLegacyAdvanceDependencies } from './ports.ts';
@@ -23,16 +27,11 @@ const advanceHoopLegacyFixtureSchema = z
 export type AdvanceHoopLegacyFixtureInput = z.input<typeof advanceHoopLegacyFixtureSchema>;
 
 export type HoopLegacyAdvanceOutcome =
-  | ({
-      readonly kind: 'committed' | 'replayed';
-      readonly receipt: HoopLegacyFixtureCommitReceipt;
-      readonly facts: HoopLegacyGameFacts;
-    } & HoopLegacyUniverseSnapshot)
-  | {
-      readonly kind: 'stale';
-      readonly expectedRevision: number;
-      readonly actualRevision: number;
-    }
+  | HoopLegacyCommittedOutcome<
+      HoopLegacyFixtureCommitReceipt,
+      { readonly facts: HoopLegacyGameFacts } & HoopLegacyUniverseSnapshot
+    >
+  | HoopLegacyStaleOutcome
   | ({ readonly kind: 'season-complete' } & HoopLegacyUniverseSnapshot);
 
 async function reloadSnapshot(

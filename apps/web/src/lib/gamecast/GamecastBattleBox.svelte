@@ -45,30 +45,16 @@
     return side === localSide ? 'You' : 'Opponent';
   }
 
-  const COLUMNS_CACHE_LIMIT = 8;
-  const columnsCache = new Map<
-    number,
-    readonly PlayerStatColumn<GamecastBattleParticipantLine>[]
-  >();
-  let columnsCacheInputs = '';
-
   function columnsFor(
     teamUsage: number,
   ): readonly PlayerStatColumn<GamecastBattleParticipantLine>[] {
-    const inputs = `${perGame ? '1' : '0'}:${String(games)}`;
-    if (inputs !== columnsCacheInputs) {
-      columnsCacheInputs = inputs;
-      columnsCache.clear();
-    }
-    const cached = columnsCache.get(teamUsage);
-    if (cached !== undefined) return cached;
-    const columns: readonly PlayerStatColumn<GamecastBattleParticipantLine>[] = [
+    return [
       {
         key: 'role',
         label: 'Role',
         align: 'start',
         value: (line) => gamecastBattleParticipantKindLabel(line.kind),
-        cellClass: 'hm-role',
+        cellClass: 'ui-micro',
       },
       { key: 'points', label: 'Pts', value: (line) => statOf(line.points), cellClass: 'hm-pts' },
       {
@@ -103,12 +89,6 @@
       { key: 'turnovers', label: 'TO', value: (line) => statOf(line.turnovers) },
       { key: 'fouls', label: 'PF', value: (line) => statOf(line.fouls) },
     ];
-    if (columnsCache.size >= COLUMNS_CACHE_LIMIT) {
-      const oldest = columnsCache.keys().next().value;
-      if (oldest !== undefined) columnsCache.delete(oldest);
-    }
-    columnsCache.set(teamUsage, columns);
-    return columns;
   }
 
   const boxStats = $derived.by(() =>
@@ -168,7 +148,7 @@
                 <PlayerArt playerId={line.sourcePlayerId} displayName={line.displayName} compact />
                 <span class="ui-stats-player-text">
                   <span class="ui-stats-player-name">{line.displayName}</span>
-                  <span class="hm-player-slot">{line.slot}</span>
+                  <span class="ui-micro">{line.slot}</span>
                   {#if topPoints > 0 && line.points === topPoints}<span class="hm-top-scorer"
                       >Top scorer</span
                     >{/if}
@@ -288,20 +268,6 @@
   .hm-top-scorer {
     color: var(--box-highlight);
     font-size: 9px;
-  }
-  .hm-player-slot {
-    display: block;
-    font-family: var(--font-mono);
-    font-size: 9px;
-    letter-spacing: 0.1em;
-    color: var(--box-muted);
-  }
-  .hm-box :global(.hm-role) {
-    font-family: var(--font-mono);
-    font-size: 9px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--box-muted);
   }
   .hm-box :global(.hm-pts) {
     font-family: var(--font-display);

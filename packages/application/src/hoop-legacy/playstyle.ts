@@ -3,15 +3,18 @@ import {
   hoopLegacyPlaystyleCommandSchema,
   hoopLegacyPlaystyleCommitInputSchema,
   hoopLegacyPlaystyleReceiptSchema,
-  idSchema,
   type HoopLegacyCareer,
   type HoopLegacyPlaystyleReceipt,
   type HoopLegacyPlaystyleTendencyKey,
   type HoopLegacyUniverse,
-  type SimulationPlayer,
   type SimulationTendencies,
 } from '@hoop-rush/data-contracts';
-import { classifyArchetype, hoopLegacyPlayerOverall } from '@hoop-rush/engine';
+import {
+  classifyArchetype,
+  hoopLegacyLivePlayerOf as livePlayerOf,
+  hoopLegacyPlayerOverall,
+  hoopLegacyWithControlledTendencies as withControlledTendencies,
+} from '@hoop-rush/engine';
 import { z } from 'zod';
 import {
   hoopLegacyCareerCommitStep,
@@ -19,11 +22,14 @@ import {
   hoopLegacyReloadUniverseOrThrow,
   hoopLegacyRunCareerCommand,
   hoopLegacySaveConflict as careerConflict,
+  type HoopLegacyCommandOutcome,
 } from './command-execution.ts';
 import type { HoopLegacySeasonRepositoryPort } from './ports.ts';
+import { hoopLegacyOpenInputSchema } from './universe.ts';
 
-const openPlaystyleSchema = z.object({ universeId: idSchema }).strict();
-export type OpenHoopLegacyPlaystyleInput = z.input<typeof openPlaystyleSchema>;
+export type OpenHoopLegacyPlaystyleInput = z.input<typeof hoopLegacyOpenInputSchema>;
+
+export { hoopLegacyWithControlledTendencies } from '@hoop-rush/engine';
 
 export interface HoopLegacyPlaystyleControl {
   readonly key: HoopLegacyPlaystyleTendencyKey;
@@ -88,84 +94,12 @@ export interface HoopLegacyPlaystyleSnapshot {
 
 export type UpdateHoopLegacyPlaystyleInput = z.input<typeof hoopLegacyPlaystyleCommandSchema>;
 
-export type HoopLegacyPlaystyleOutcome =
-  | ({
-      readonly kind: 'committed' | 'replayed';
-      readonly receipt: HoopLegacyPlaystyleReceipt;
-    } & HoopLegacyPlaystyleSnapshot)
-  | {
-      readonly kind: 'stale';
-      readonly expectedRevision: number;
-      readonly actualRevision: number;
-    }
-  | ({
-      readonly kind: 'ineligible';
-      readonly reason: string;
-    } & HoopLegacyPlaystyleSnapshot)
-  | ({ readonly kind: 'unchanged' } & HoopLegacyPlaystyleSnapshot);
-
-function livePlayerOf(universe: HoopLegacyUniverse, playerId: string): SimulationPlayer | null {
-  const league = universe.league ?? null;
-  if (league === null) return null;
-  if (league.version === 1) {
-    return (
-      league.additions.find((candidate) => candidate.player.playerId === playerId)?.player ?? null
-    );
-  }
-  return (
-    league.teams
-      .flatMap((team) => team.roster)
-      .find((candidate) => candidate.player.playerId === playerId)?.player ??
-    league.freeAgents.find((candidate) => candidate.player.playerId === playerId)?.player ??
-    null
-  );
-}
-
-/**
- * Returns the universe with only the controlled player's named tendencies
- * replaced, on whichever live roster (team or free agency) holds the athlete.
- * Ratings, caps, overall, role, the career record, and every other player are
- * carried through untouched, so the next fixture request built from the live
- * roster simulates the new style on both the watched and fast paths.
- */
-export function hoopLegacyWithControlledTendencies(
-  universe: HoopLegacyUniverse,
-  playerId: string,
-  tendencies: Readonly<Partial<SimulationTendencies>>,
-): HoopLegacyUniverse {
-  const league = universe.league ?? null;
-  if (league === null) throw careerConflict('hoop legacy: this career has no live league');
-  const withTendencies = (player: SimulationPlayer): SimulationPlayer => ({
-    ...player,
-    tendencies: { ...player.tendencies, ...tendencies },
-  });
-  if (league.version === 1) {
-    return {
-      ...universe,
-      league: {
-        ...league,
-        additions: league.additions.map((addition) =>
-          addition.player.playerId === playerId
-            ? { ...addition, player: withTendencies(addition.player) }
-            : addition,
-        ),
-      },
-    };
-  }
-  const withStateTendencies = <T extends { readonly player: SimulationPlayer }>(state: T): T =>
-    state.player.playerId === playerId ? { ...state, player: withTendencies(state.player) } : state;
-  return {
-    ...universe,
-    league: {
-      ...league,
-      teams: league.teams.map((team) => ({
-        ...team,
-        roster: team.roster.map(withStateTendencies),
-      })),
-      freeAgents: league.freeAgents.map(withStateTendencies),
-    },
-  };
-}
+export type HoopLegacyPlaystyleOutcome = HoopLegacyCommandOutcome<
+  HoopLegacyPlaystyleReceipt,
+  HoopLegacyPlaystyleSnapshot,
+  | ({ readonly kind: 'ineligible'; readonly reason: string } & HoopLegacyPlaystyleSnapshot)
+  | ({ readonly kind: 'unchanged' } & HoopLegacyPlaystyleSnapshot)
+>;
 
 function snapshotOf(universe: HoopLegacyUniverse): HoopLegacyPlaystyleSnapshot {
   const career = universe.career ?? null;
@@ -209,7 +143,7 @@ export async function openHoopLegacyPlaystyle(
   input: OpenHoopLegacyPlaystyleInput,
   dependencies: { readonly repository: HoopLegacySeasonRepositoryPort },
 ): Promise<HoopLegacyPlaystyleSnapshot | null> {
-  const parsed = openPlaystyleSchema.parse(input);
+  const parsed = hoopLegacyOpenInputSchema.parse(input);
   const universe = await dependencies.repository.open(parsed.universeId);
   return universe === null ? null : snapshotOf(universe);
 }
@@ -259,12 +193,16 @@ export async function updateHoopLegacyPlaystyle(
         overall: hoopLegacyPlayerOverall(player),
         committedAtIso: command.committedAtIso,
       });
+      const nextLeague = withControlledTendencies(
+        universe,
+        career.controlledPlayerId,
+        command.tendencies,
+      );
+      if (nextLeague === null) {
+        throw careerConflict('hoop legacy: this career has no live league');
+      }
       const nextUniverse: HoopLegacyUniverse = {
-        ...hoopLegacyWithControlledTendencies(
-          universe,
-          career.controlledPlayerId,
-          command.tendencies,
-        ),
+        ...nextLeague,
         revision: universe.revision + 1,
       };
       const commit = hoopLegacyPlaystyleCommitInputSchema.parse({

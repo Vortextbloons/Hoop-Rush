@@ -10,6 +10,7 @@ import {
   havocEventTextOf,
   mutationNameOf,
 } from '#lib/features/havoc/havoc-presentation.js';
+import { clampedCursorCount, gamecastRevealedCount } from './gamecast-playback';
 
 export interface GamecastBattleAbilityLine {
   key: string;
@@ -108,9 +109,7 @@ class AbilityAppender implements GamecastBattleAbilityCursor {
   }
 
   abilitiesAt(visibleCount: number): GamecastBattleAbilityFeed {
-    const revealedCount = Number.isNaN(visibleCount)
-      ? 0
-      : Math.max(0, Math.min(this.items.length, Math.trunc(visibleCount)));
+    const revealedCount = clampedCursorCount(this.items.length, visibleCount);
     if (revealedCount < this.revealed) {
       this.lines = [];
       this.count = 0;
@@ -227,20 +226,7 @@ export function gamecastBattleVisibleItemCount(
   items: readonly GamecastBattlePlaybackItem[],
   progress: number,
 ): number {
-  if (items.length === 0) return 0;
-  if (Number.isNaN(progress)) return 0;
-  const clamped = Math.min(1, Math.max(0, progress));
-  if (clamped >= 1) return items.length;
-  const total = items.reduce((count, item) => count + (item.kind === 'scoring' ? 1 : 0), 0);
-  if (total === 0) return items.length - 1;
-  let running = 0;
-  let count = 0;
-  for (const item of items) {
-    if (item.kind === 'scoring') running += 1;
-    if (running / total > clamped) break;
-    count += 1;
-  }
-  return count;
+  return gamecastRevealedCount(items, progress, (item) => item.kind === 'scoring');
 }
 
 class IncrementalFold implements GamecastBattlePlaybackFold {
@@ -280,9 +266,7 @@ class IncrementalFold implements GamecastBattlePlaybackFold {
   }
 
   visibleAt(visibleCount: number): GamecastBattleVisibleState {
-    const count = Number.isNaN(visibleCount)
-      ? 0
-      : Math.max(0, Math.min(this.items.length, Math.trunc(visibleCount)));
+    const count = clampedCursorCount(this.items.length, visibleCount);
     if (count < this.folded) return this.rebuild(count);
     if (count > this.folded) {
       this.advanceTo(count);
@@ -415,9 +399,7 @@ class FeedAppender implements GamecastBattleFeedCursor {
   }
 
   linesAt(visibleCount: number): GamecastBattleFeedLine[] {
-    const count = Number.isNaN(visibleCount)
-      ? 0
-      : Math.max(0, Math.min(this.items.length, Math.trunc(visibleCount)));
+    const count = clampedCursorCount(this.items.length, visibleCount);
     if (count < this.revealed) {
       this.lines = [];
       this.revealed = 0;

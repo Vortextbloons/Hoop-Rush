@@ -1,5 +1,12 @@
 import type { Table } from 'dexie';
 import { canonicalJson } from '@hoop-rush/data-contracts';
+import {
+  evaluateSeriesAchievements,
+  type IndividualAchievement,
+  type ProfileGameFacts,
+  type SeriesAchievementFacts,
+} from '@hoop-rush/engine';
+import type { DexieProfileRepository } from './profile.ts';
 
 export interface ParseableSchema<T> {
   safeParse(
@@ -204,4 +211,53 @@ export function averageDraftOverall<T extends { participantId: 'p1' | 'p2' }>(
       : Number.NaN;
   };
   return { p1: averageFor('p1'), p2: averageFor('p2') };
+}
+
+type SeriesGameIdentity = { gameNumber: number; winner: 'p1' | 'p2' | null };
+
+export async function recordSeriesCompletionProfile<TGame extends SeriesGameIdentity>(input: {
+  profiles: DexieProfileRepository;
+  bindingId: string;
+  participant: 'p1' | 'p2';
+  champion: 'p1' | 'p2';
+  seriesId: string;
+  games: readonly TGame[];
+  averageOriginalOverall: Readonly<Record<'p1' | 'p2', number>>;
+  individualEventId?: string;
+  loadGame: (game: TGame) => Promise<{
+    players: ProfileGameFacts['players'];
+    scores: { homeScore: number; awayScore: number } | null;
+    individualAchievements?: readonly IndividualAchievement[];
+  }>;
+}): Promise<void> {
+  const { profiles, bindingId, participant, champion, seriesId, averageOriginalOverall } = input;
+  const achievementGames: SeriesAchievementFacts['games'][number][] = [];
+  const individualCandidates: IndividualAchievement[] = [];
+  for (const game of input.games) {
+    if (game.winner === null) continue;
+    const { players, scores, individualAchievements } = await input.loadGame(game);
+    await profiles.recordGame(bindingId, String(game.gameNumber), {
+      won: game.winner === participant,
+      multiplayer: true,
+      players,
+    });
+    if (individualAchievements) individualCandidates.push(...individualAchievements);
+    achievementGames.push({
+      gameNumber: game.gameNumber,
+      winner: game.winner,
+      homeScore: scores?.homeScore ?? Number.NaN,
+      awayScore: scores?.awayScore ?? Number.NaN,
+    });
+  }
+  await profiles.recordMatch(bindingId, champion === participant);
+  if (input.individualEventId !== undefined) {
+    await profiles.awardAchievements(bindingId, input.individualEventId, individualCandidates);
+  }
+  const seriesAchievements = evaluateSeriesAchievements({
+    seriesId,
+    participantId: participant,
+    games: achievementGames,
+    averageOriginalOverall,
+  });
+  await profiles.awardAchievements(bindingId, 'series', seriesAchievements);
 }

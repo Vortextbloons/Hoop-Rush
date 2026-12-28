@@ -67,7 +67,6 @@ import type {
   HoopLegacyRatingNotice,
   HoopLegacyScoutingView,
   HoopLegacyStoryBreakersView,
-  HoopLegacyValidationIssueView,
 } from './hoop-legacy-builder-view.js';
 import { ARCHETYPE_LABELS, RATING_GROUPS, RATING_LABELS } from './hoop-legacy-view.js';
 
@@ -631,30 +630,16 @@ function initialsOf(firstName: string, lastName: string): string {
   return `${first}${last}`.toUpperCase() || 'HL';
 }
 
-interface ScoutViewReport {
-  readonly archetype: HoopLegacyArchetype;
-  readonly draftRange: { readonly lowPick: number; readonly highPick: number };
-  readonly potential: { readonly low: number; readonly high: number };
-  readonly strengths: readonly { readonly code: keyof typeof STRENGTH_LABELS }[];
-  readonly weaknesses: readonly { readonly code: keyof typeof WEAKNESS_LABELS }[];
-  readonly preDraft?: {
-    readonly agentPriority: { readonly id: string; readonly label: string; readonly note: string };
-    readonly showcase: {
-      readonly scenarioLabel: string;
-      readonly choiceLabel: string;
-      readonly skipped: boolean;
-      readonly score: number;
-      readonly note: string;
-      readonly evidence: readonly { readonly field: HoopLegacyRatingKey; readonly value: number }[];
-    };
-  } | null;
-}
+type ScoutViewReport = Pick<
+  ReturnType<typeof scoutHoopLegacyProspect>,
+  'archetype' | 'draftRange' | 'potential' | 'strengths' | 'weaknesses' | 'preDraft'
+>;
 
 export function hoopLegacyScoutingViewOf(
   report: ScoutViewReport | null,
   reason: string | null = null,
   path: HoopLegacyPathView | null = null,
-  preDraft: ScoutViewReport['preDraft'] = null,
+  preDraft: ScoutViewReport['preDraft'] | null = null,
 ): HoopLegacyScoutingView {
   if (report === null) {
     return {
@@ -979,7 +964,7 @@ function validationOf(
   preview: HoopLegacyBuildPreview | HoopLegacyUnrestrictedBuildPreview,
   draft: HoopLegacyBuilderDraft,
 ) {
-  const issues: HoopLegacyValidationIssueView[] = [];
+  const issues = [];
   if (draft.firstName.trim().length === 0) {
     issues.push({
       id: 'first-name',
@@ -1018,6 +1003,7 @@ function validationOf(
 
 /** The authoritative stage validation exactly as validationOf builds it. */
 export type HoopLegacyBuilderValidationView = ReturnType<typeof validationOf>;
+export type HoopLegacyValidationIssueView = HoopLegacyBuilderValidationView['issues'][number];
 
 export interface HoopLegacyBuilderPresentationInput {
   readonly stage: HoopLegacyBuilderStageId;
@@ -1437,7 +1423,7 @@ export function hoopLegacyBuilderViewOf(input: HoopLegacyBuilderPresentationInpu
         : standard;
 
   let assessment: HoopLegacyAssessmentView | null = null;
-  let preDraftFacts: ScoutViewReport['preDraft'] = null;
+  let preDraftFacts: ScoutViewReport['preDraft'] | null = null;
   if (input.stage === 'future') {
     const interviewContext = {
       positions:

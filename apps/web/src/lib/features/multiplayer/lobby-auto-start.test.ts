@@ -76,4 +76,33 @@ describe('shared-lobby auto start', () => {
     await first;
     expect(start).toHaveBeenCalledTimes(1);
   });
+
+  it('does not re-arm an in-flight attempt when retry is requested', async () => {
+    const auto = new LobbyAutoStart();
+    let release!: () => void;
+    const start = vi.fn(
+      () =>
+        new Promise<void>((yes) => {
+          release = yes;
+        }),
+    );
+    const first = auto.run('room-a', start);
+    auto.retry('room-a');
+    expect(auto.shouldStart(gate())).toBe(false);
+    release();
+    await first;
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(auto.shouldStart(gate())).toBe(false);
+  });
+
+  it('allows a fresh attempt for a new room without inheriting the old failure', async () => {
+    const auto = new LobbyAutoStart();
+    await auto.run('room-a', () => Promise.reject(new Error('not-ready'))).catch(() => {});
+    expect(auto.failed('room-a')).toBe(true);
+    const next = vi.fn(() => Promise.resolve());
+    await auto.run('room-b', next);
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(auto.failed('room-b')).toBe(false);
+    expect(auto.shouldStart(gate({ roomKey: 'room-b' }))).toBe(false);
+  });
 });

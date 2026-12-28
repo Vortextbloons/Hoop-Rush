@@ -35,7 +35,7 @@
   }
 </script>
 
-<div class="court-editor">
+<div class="min-w-0">
   <TeamCourtPreview
     {starters}
     {bench}
@@ -45,11 +45,13 @@
     readOnly={locked}
   />
   {#if !locked}
-    <p class="court-hint">
+    <p class="mt-2 text-[11px] leading-relaxed text-muted-foreground">
       {#if activeSlot === null}
         Tap a player on the court to swap him into the starting five.
       {:else}
-        Choosing a new <strong>{SLOT_NAMES[activeSlot] ?? `Starter ${activeSlot + 1}`}</strong>.
+        Choosing a new <strong class="font-semibold text-foreground"
+          >{SLOT_NAMES[activeSlot] ?? `Starter ${activeSlot + 1}`}</strong
+        >.
       {/if}
     </p>
   {/if}
@@ -70,21 +72,3 @@
     onClose={() => (activeSlot = null)}
   />
 {/if}
-
-<style>
-  .court-editor {
-    min-width: 0;
-  }
-
-  .court-hint {
-    margin: 0.5rem 0 0;
-    color: var(--color-muted-foreground);
-    font-size: 0.6875rem;
-    line-height: 1.5;
-  }
-
-  .court-hint strong {
-    color: var(--color-foreground);
-    font-weight: 700;
-  }
-</style>

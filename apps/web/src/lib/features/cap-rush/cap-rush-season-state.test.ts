@@ -2,8 +2,10 @@ import { expect, test, mock } from 'bun:test';
 import type { CapRushService } from '@hoop-rush/application/cap-rush';
 import {
   CAP_RUSH_WORKER_WIRE_SCHEMA_VERSION,
+  type CapRushLeagueResult,
   type CapRushPlayback,
   type CapRushPlayoffGamePlan,
+  type CapRushStoredGame,
   type HavocGameResult,
 } from '@hoop-rush/data-contracts';
 import { createEngineContext, simulateCapRushPlayoffGame } from '@hoop-rush/engine';
@@ -108,4 +110,126 @@ test('sim series stops when the next round opens immediately', async () => {
   });
   expect(await controller.simSeries()).toBe(true);
   expect(batch).toHaveBeenCalledTimes(1);
+});
+
+test('schedule boxes route user games to stored games and AI games to league storage', async () => {
+  const locked = lockedRun();
+  const schedule = locked.leagueSchedule ?? [];
+  const userEntry = schedule.find(
+    (entry) => entry.homeTeamId === locked.human.teamId || entry.awayTeamId === locked.human.teamId,
+  );
+  const aiEntry = schedule.find(
+    (entry) => entry.homeTeamId !== locked.human.teamId && entry.awayTeamId !== locked.human.teamId,
+  );
+  const missingEntry = schedule.find(
+    (entry) =>
+      entry.gameId !== userEntry?.gameId &&
+      entry.gameId !== aiEntry?.gameId &&
+      entry.homeTeamId !== locked.human.teamId &&
+      entry.awayTeamId !== locked.human.teamId,
+  );
+  const missingUserEntry = schedule.find(
+    (entry) =>
+      entry.gameId !== userEntry?.gameId &&
+      entry.slot !== userEntry?.slot &&
+      (entry.homeTeamId === locked.human.teamId || entry.awayTeamId === locked.human.teamId),
+  );
+  if (
+    userEntry === undefined ||
+    aiEntry === undefined ||
+    missingEntry === undefined ||
+    missingUserEntry === undefined
+  ) {
+    throw new Error('missing schedule fixtures');
+  }
+  const digest = 'a'.repeat(64);
+  const resultOf = (
+    entry: (typeof schedule)[number],
+    homePoints: number,
+    awayPoints: number,
+  ): CapRushLeagueResult => ({
+    ...entry,
+    homePoints,
+    awayPoints,
+    winnerTeamId: homePoints > awayPoints ? entry.homeTeamId : entry.awayTeamId,
+    inputDigest: digest,
+    resultDigest: digest,
+  });
+  const leagueBox = {
+    home: {
+      teamId: aiEntry.homeTeamId,
+      displayName: 'AI Home',
+      points: 105,
+      adjustments: 0,
+      teamBonusPoints: 0,
+      periods: [30, 25, 25, 25],
+      participants: [],
+    },
+    away: {
+      teamId: aiEntry.awayTeamId,
+      displayName: 'AI Away',
+      points: 99,
+      adjustments: 0,
+      teamBonusPoints: 0,
+      periods: [25, 25, 25, 24],
+      participants: [],
+    },
+    overtimePeriods: 0,
+  };
+  const readLeagueGame = mock((_runId: string, gameId: string) =>
+    Promise.resolve(
+      gameId === aiEntry.gameId ? { ...resultOf(aiEntry, 105, 99), box: leagueBox } : null,
+    ),
+  );
+  const controller = new CapRushSeasonController(
+    { readLeagueGame } as unknown as CapRushService,
+    { destroy: () => {} } as unknown as CapRushRunner,
+  );
+  Object.assign(controller, { draft: { draft: { locked, runId: locked.runId } } });
+  const teamResult = (teamId: string, displayName: string, points: number) => ({
+    teamId,
+    displayName,
+    points,
+    adjustments: 0,
+    teamBonusPoints: 0,
+    periods: [25, 25, 25, 25],
+    participants: [],
+  });
+  controller.games = [
+    {
+      gameNumber: userEntry.slot,
+      result: {
+        home: teamResult(userEntry.homeTeamId, 'Home', 110),
+        away: teamResult(userEntry.awayTeamId, 'Away', 100),
+        overtimePeriods: 0,
+      },
+    },
+  ] as unknown as CapRushStoredGame[];
+
+  const regularBox = controller.regularSeasonBoxOf(userEntry.slot);
+  expect(regularBox?.label).toBe(`Regular season · Game ${String(userEntry.slot)}`);
+  expect(regularBox?.box.home.points).toBe(110);
+  expect(controller.regularSeasonBoxOf(missingUserEntry.slot)).toBeNull();
+
+  const userBox = await controller.readLeagueBox(locked.runId, resultOf(userEntry, 110, 100));
+  expect(userBox?.label).toBe(`Regular season · Game ${String(userEntry.slot)}`);
+  expect(userBox?.box.home.points).toBe(110);
+  expect(userBox?.box.away.points).toBe(100);
+  expect(readLeagueGame).not.toHaveBeenCalled();
+
+  const aiBox = await controller.readLeagueBox(locked.runId, resultOf(aiEntry, 105, 99));
+  expect(aiBox?.label).toBe(`League game · Slot ${String(aiEntry.slot)}`);
+  expect(aiBox?.box).toEqual(leagueBox);
+  expect(readLeagueGame).toHaveBeenCalledWith(locked.runId, aiEntry.gameId);
+
+  expect(await controller.readLeagueBox(locked.runId, resultOf(missingEntry, 100, 90))).toBeNull();
+
+  expect(
+    await controller.readLeagueBox(locked.runId, resultOf(missingUserEntry, 100, 90)),
+  ).toBeNull();
+  expect(readLeagueGame).toHaveBeenCalledWith(locked.runId, missingUserEntry.gameId);
+
+  expect(await controller.readLeagueBox('other-run', resultOf(userEntry, 110, 100))).toBeNull();
+  expect(readLeagueGame).toHaveBeenCalledWith('other-run', userEntry.gameId);
+  controller.destroy();
 });

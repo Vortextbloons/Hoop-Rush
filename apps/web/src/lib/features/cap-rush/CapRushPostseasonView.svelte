@@ -21,7 +21,10 @@
     LeagueSeriesView,
   } from '#lib/components/basketball/league-postseason.js';
   import PlayerFace from '#lib/components/PlayerFace.svelte';
-  import type { CapRushSeasonController } from './cap-rush-season-state.svelte.js';
+  import type {
+    CapRushSeasonController,
+    CapRushSelectedBox,
+  } from './cap-rush-season-state.svelte.js';
   import CapRushBracket from './CapRushBracket.svelte';
   import CapRushBoxScore from './CapRushBoxScore.svelte';
   import CapRushStandings from './CapRushStandings.svelte';
@@ -99,20 +102,19 @@
 
   let reviewingSeason = $state(false);
   let selectedTeamId = $state<string | null>(null);
-  let selectedBox = $state<{ label: string; box: CapRushBoxScoreData } | null>(null);
+  let selectedBox = $state<CapRushSelectedBox | null>(null);
   let boxLoading = $state(false);
 
   async function openLeagueBox(game: CapRushLeagueResult): Promise<void> {
-    const runId = view.draft.runId;
     selectedTeamId = null;
     boxLoading = true;
     try {
-      const stored = await controller.readLeagueGame(runId, game.gameId);
-      if (stored === null) {
+      const selected = await controller.readLeagueBox(view.draft.runId, game);
+      if (selected === null) {
         controller.error = 'That league box score is no longer stored.';
         return;
       }
-      selectedBox = { label: `League game · Slot ${game.slot}`, box: stored.box };
+      selectedBox = selected;
     } catch (error) {
       controller.error = error instanceof Error ? error.message : 'the box score could not load';
     } finally {

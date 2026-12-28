@@ -39,6 +39,7 @@ import {
   hoopLegacyRunCareerCommand,
   hoopLegacySaveConflict as auditionConflict,
   type HoopLegacyCareerCommitStep,
+  type HoopLegacyCommandOutcome,
 } from './command-execution.ts';
 import { hoopLegacyLiveRosterPlayers } from './game.ts';
 import { hoopLegacyRegularHealthAtCursor } from './season.ts';
@@ -90,16 +91,10 @@ export type ReviewHoopLegacyRotationAuditionInput = {
   readonly committedAtIso: string;
 };
 
-export type HoopLegacyRotationAuditionOutcome =
-  | ({
-      readonly kind: 'committed' | 'replayed';
-      readonly receipt: HoopLegacyRotationAuditionReceipt;
-    } & HoopLegacyRookieOpportunitySnapshot)
-  | {
-      readonly kind: 'stale';
-      readonly expectedRevision: number;
-      readonly actualRevision: number;
-    };
+export type HoopLegacyRotationAuditionOutcome = HoopLegacyCommandOutcome<
+  HoopLegacyRotationAuditionReceipt,
+  HoopLegacyRookieOpportunitySnapshot
+>;
 
 function activeCareer(universe: HoopLegacyUniverse): HoopLegacyCareer {
   const career = universe.career ?? null;

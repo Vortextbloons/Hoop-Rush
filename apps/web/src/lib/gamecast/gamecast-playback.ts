@@ -41,27 +41,49 @@ function zeroLine(): GameTapeStatLine {
   return [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 }
 
-export function gamecastVisibleEventCount(
-  tape: readonly GameTapeEvent[],
+/** Clamp a playback cursor into `[0, length]`, treating NaN as the start. */
+export function clampedCursorCount(length: number, count: number): number {
+  return Number.isNaN(count) ? 0 : Math.max(0, Math.min(length, Math.trunc(count)));
+}
+
+/** Broadcast progress as a whole percentage in `[0, 100]`; NaN reads as 0. */
+export function gamecastProgressPct(progress: number): number {
+  return Math.round(Math.min(1, Math.max(0, Number.isNaN(progress) ? 0 : progress)) * 100);
+}
+
+/**
+ * Items revealed at `progress`, where only `counted` items advance the reveal:
+ * playback follows the counted items (trips, scoring plays) and stops just
+ * before the first item that would pass the progress point.
+ */
+export function gamecastRevealedCount<T>(
+  items: readonly T[],
   progress: number,
+  counted: (item: T) => boolean,
 ): number {
-  if (tape.length === 0) return 0;
-  if (Number.isNaN(progress)) return 0;
+  if (items.length === 0 || Number.isNaN(progress)) return 0;
   const clamped = Math.min(1, Math.max(0, progress));
-  if (clamped >= 1) return tape.length;
+  if (clamped >= 1) return items.length;
   let total = 0;
-  for (const item of tape) {
-    if (item.kind === 'trip') total += 1;
+  for (const item of items) {
+    if (counted(item)) total += 1;
   }
-  if (total === 0) return tape.length - 1;
+  if (total === 0) return items.length - 1;
   let running = 0;
   let count = 0;
-  for (const item of tape) {
-    if (item.kind === 'trip') running += 1;
+  for (const item of items) {
+    if (counted(item)) running += 1;
     if (running / total > clamped) break;
     count += 1;
   }
   return count;
+}
+
+export function gamecastVisibleEventCount(
+  tape: readonly GameTapeEvent[],
+  progress: number,
+): number {
+  return gamecastRevealedCount(tape, progress, (item) => item.kind === 'trip');
 }
 
 export function gamecastVisibleState(
@@ -69,9 +91,7 @@ export function gamecastVisibleState(
   visibleCount: number,
 ): GamecastVisibleState {
   const events = output.tape;
-  const count = Number.isNaN(visibleCount)
-    ? 0
-    : Math.max(0, Math.min(events.length, Math.trunc(visibleCount)));
+  const count = clampedCursorCount(events.length, visibleCount);
   const homePlayerLines = Array.from({ length: 5 }, () => zeroLine());
   const awayPlayerLines = Array.from({ length: 5 }, () => zeroLine());
   const periods: GamecastVisiblePeriod[] = [];

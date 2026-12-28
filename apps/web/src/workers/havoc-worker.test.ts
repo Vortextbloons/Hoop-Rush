@@ -127,6 +127,17 @@ describe('Havoc worker game batches', () => {
     });
   }, 60_000);
 
+  it('ignores an invalid request without posting a response', () => {
+    const posted: HavocWorkerMessage[] = [];
+    fakeSelf.postMessage = (message) => {
+      posted.push(message);
+    };
+    fakeSelf.onmessage?.({
+      data: { schemaVersion: HAVOC_WORKER_WIRE_SCHEMA_VERSION, type: 'havoc-simulate' },
+    });
+    expect(posted).toEqual([]);
+  });
+
   it('rejects locked inputs that do not match the request digest', async () => {
     const request = simulateRequest('worker-batch-digest', 4);
     request.inputDigest = '0'.repeat(32);

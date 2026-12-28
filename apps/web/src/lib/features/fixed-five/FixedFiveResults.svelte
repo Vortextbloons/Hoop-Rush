@@ -212,6 +212,8 @@
     },
   );
 
+  const gameRows = $derived(duel ? duelScores : h2hScores);
+
   const youWins = $derived(
     duel ? (selfId === 'p1' ? duel.p1Wins : duel.p2Wins) : (youShared?.wins ?? 0),
   );
@@ -343,6 +345,31 @@
   const heroEyebrow = $derived(
     !verified ? 'Result awaiting verification' : duel ? 'Series complete' : 'Season complete',
   );
+  function cardStatColumns(line: FixedFivePlayerStatLine): [string, string][][] {
+    const perGame = (value: number) => statValue(value, line.games);
+    return [
+      [
+        ['MIN', perGame(line.minutes)],
+        ['FG%', pctStr(line.fieldGoalsMade, line.fieldGoalsAttempted)],
+        ['3P%', pctStr(line.threesMade, line.threesAttempted)],
+        ['FT%', pctStr(line.freeThrowsMade, line.freeThrowsAttempted)],
+        ['TS%', trueShootingPct(line.points, line.fieldGoalsAttempted, line.freeThrowsAttempted)],
+      ],
+      [
+        ['REB', perGame(line.rebounds)],
+        ['AST', perGame(line.assists)],
+        ['STL', perGame(line.steals)],
+        ['BLK / TOV', `${perGame(line.blocks)} / ${perGame(line.turnovers)}`],
+        [
+          'USG%',
+          usagePct(
+            usagePossessions(line.fieldGoalsAttempted, line.freeThrowsAttempted, line.turnovers),
+            statsTeamUsage,
+          ),
+        ],
+      ],
+    ];
+  }
   function viewMatchStats() {
     tab = 'team';
     document.getElementById('fixed-five-match-tabs')?.scrollIntoView({ behavior: 'smooth' });
@@ -423,43 +450,36 @@
       <SeriesRecap games={seriesRecapGames} label="Series games" />
     </div>
   {:else if shared && youShared && oppShared}
+    {@const diffText = (d: number) => `Diff ${d >= 0 ? '+' : ''}${d} · Final`}
+    {@const seasonTiles = [
+      {
+        label: 'You',
+        value: `${youShared.wins} - ${youShared.losses}`,
+        note: diffText(youShared.differential),
+      },
+      {
+        label: 'Opp',
+        value: `${oppShared.wins} - ${oppShared.losses}`,
+        note: diffText(oppShared.differential),
+      },
+      {
+        label: 'H2H',
+        value: `${youShared.h2hWins} - ${oppShared.h2hWins}`,
+        note: 'Head to head · Final',
+      },
+      { label: 'Tie-break', value: 'Wins → diff → seed', note: 'H2H mirrored' },
+    ]}
     <div
       class="grid grid-cols-2 gap-3 px-4 py-4 sm:grid-cols-4 sm:px-6"
       aria-label="Season summary"
     >
-      <Panel padding="none" class="border-primary/25 p-3 text-center sm:p-4">
-        <p class="font-mono text-[11px] text-muted-foreground uppercase">You</p>
-        <p class="font-display mt-1 text-2xl font-extrabold tabular-nums">
-          {youShared.wins} <span class="text-muted-foreground">-</span>
-          {youShared.losses}
-        </p>
-        <p class="mt-1 font-mono text-[10px] text-muted-foreground">
-          Diff {youShared.differential >= 0 ? '+' : ''}{youShared.differential} · Final
-        </p>
-      </Panel>
-      <Panel padding="none" class="border-primary/25 p-3 text-center sm:p-4">
-        <p class="font-mono text-[11px] text-muted-foreground uppercase">Opp</p>
-        <p class="font-display mt-1 text-2xl font-extrabold tabular-nums">
-          {oppShared.wins} <span class="text-muted-foreground">-</span>
-          {oppShared.losses}
-        </p>
-        <p class="mt-1 font-mono text-[10px] text-muted-foreground">
-          Diff {oppShared.differential >= 0 ? '+' : ''}{oppShared.differential} · Final
-        </p>
-      </Panel>
-      <Panel padding="none" class="border-primary/25 p-3 text-center sm:p-4">
-        <p class="font-mono text-[11px] text-muted-foreground uppercase">H2H</p>
-        <p class="font-display mt-1 text-2xl font-extrabold tabular-nums">
-          {youShared.h2hWins} <span class="text-muted-foreground">-</span>
-          {oppShared.h2hWins}
-        </p>
-        <p class="mt-1 font-mono text-[10px] text-muted-foreground">Head to head · Final</p>
-      </Panel>
-      <Panel padding="none" class="border-primary/25 p-3 text-center sm:p-4">
-        <p class="font-mono text-[11px] text-muted-foreground uppercase">Tie-break</p>
-        <p class="mt-1 text-xs font-bold">Wins → diff → seed</p>
-        <p class="mt-1 font-mono text-[10px] text-muted-foreground">H2H mirrored</p>
-      </Panel>
+      {#each seasonTiles as tile (tile.label)}
+        <Panel padding="none" class="border-primary/25 p-3 text-center sm:p-4">
+          <p class="font-mono text-[11px] text-muted-foreground uppercase">{tile.label}</p>
+          <p class="font-display mt-1 text-2xl font-extrabold tabular-nums">{tile.value}</p>
+          <p class="mt-1 font-mono text-[10px] text-muted-foreground">{tile.note}</p>
+        </Panel>
+      {/each}
     </div>
   {/if}
 
@@ -542,22 +562,12 @@
                         <span class="text-[10px] font-normal text-muted-foreground">PPG</span>
                       </span>
                       <span class="flex items-end gap-[2px]" aria-hidden="true">
-                        <span
-                          class="inline-block w-[3px] rounded-sm bg-muted-foreground/60"
-                          style="height: 5px"
-                        ></span>
-                        <span
-                          class="inline-block w-[3px] rounded-sm bg-muted-foreground/60"
-                          style="height: 8px"
-                        ></span>
-                        <span
-                          class="inline-block w-[3px] rounded-sm bg-muted-foreground/60"
-                          style="height: 11px"
-                        ></span>
-                        <span
-                          class="inline-block w-[3px] rounded-sm bg-muted-foreground/60"
-                          style="height: 14px"
-                        ></span>
+                        {#each [5, 8, 11, 14] as barHeight (barHeight)}
+                          <span
+                            class="inline-block w-[3px] rounded-sm bg-muted-foreground/60"
+                            style="height: {barHeight}px"
+                          ></span>
+                        {/each}
                       </span>
                     </span>
                   {:else}
@@ -629,65 +639,36 @@
 
         <Panel as="section" padding="none" aria-label="Series summary" class="p-4">
           <h3 class="ui-label">Series summary</h3>
+          {@const summaryRows = [
+            { icon: Calendar, label: 'Date', value: summaryDate },
+            { icon: Gamepad2, label: 'Mode', value: modeDetailLabel },
+            {
+              icon: Clock,
+              label: 'Games',
+              value: duel
+                ? `${duel.stoppedAtGame} played · first to 4`
+                : '82 per side · H2H mirrored',
+            },
+            {
+              icon: Trophy,
+              label: 'Winner',
+              value: youWon ? `You (${youWins}–${oppWins})` : `Opponent (${oppWins}–${youWins})`,
+            },
+          ]}
           <ul class="mt-3 flex flex-col gap-3 text-sm">
-            <li class="flex items-center gap-3">
-              <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-surface-3"
-                ><Calendar class="h-4 w-4 text-muted-foreground" /></span
-              >
-
-              <span>
-                <span class="block font-mono text-[10px] text-muted-foreground uppercase">Date</span
-                >
-
-                <span class="font-semibold">{summaryDate}</span>
-              </span>
-            </li>
-            <li class="flex items-center gap-3">
-              <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-surface-3"
-                ><Gamepad2 class="h-4 w-4 text-muted-foreground" /></span
-              >
-
-              <span>
-                <span class="block font-mono text-[10px] text-muted-foreground uppercase">Mode</span
-                >
-
-                <span class="font-semibold">{modeDetailLabel}</span>
-              </span>
-            </li>
-            <li class="flex items-center gap-3">
-              <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-surface-3"
-                ><Clock class="h-4 w-4 text-muted-foreground" /></span
-              >
-
-              <span>
-                <span class="block font-mono text-[10px] text-muted-foreground uppercase"
-                  >Games</span
-                >
-
-                <span class="font-semibold">
-                  {duel
-                    ? `${duel.stoppedAtGame} played · first to 4`
-                    : '82 per side · H2H mirrored'}</span
-                ></span
-              >
-            </li>
-            <li class="flex items-center gap-3">
-              <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-surface-3"
-                ><Trophy class="h-4 w-4 text-muted-foreground" /></span
-              >
-
-              <span>
-                <span class="block font-mono text-[10px] text-muted-foreground uppercase"
-                  >Winner</span
-                >
-
-                <span class="font-semibold">
-                  {youWon
-                    ? `You (${youWins}–${oppWins})`
-                    : `Opponent (${oppWins}–${youWins})`}</span
-                ></span
-              >
-            </li>
+            {#each summaryRows as row (row.label)}
+              <li class="flex items-center gap-3">
+                <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-surface-3">
+                  <row.icon class="h-4 w-4 text-muted-foreground" />
+                </span>
+                <span>
+                  <span class="block font-mono text-[10px] text-muted-foreground uppercase"
+                    >{row.label}</span
+                  >
+                  <span class="font-semibold">{row.value}</span>
+                </span>
+              </li>
+            {/each}
           </ul>
         </Panel>
       </div>
@@ -710,12 +691,17 @@
       </div>
     {:else if tab === 'games'}
       <div class="p-4 sm:p-6">
-        {#if duel}
-          <ol class="grid gap-3 sm:grid-cols-2" aria-label="All series games">
-            {#each duelScores as g (g.gameNumber)}
+        {#if duel || h2hScores.length > 0}
+          <ol
+            class="grid gap-3 sm:grid-cols-2"
+            aria-label={duel ? 'All series games' : 'Head-to-head games'}
+          >
+            {#each gameRows as g (g.gameNumber)}
               <Panel as="li" padding="none" class="border-primary/25 p-4">
                 <div class="flex items-center justify-between">
-                  <span class="font-mono text-xs text-muted-foreground">Game {g.gameNumber}</span>
+                  <span class="font-mono text-xs text-muted-foreground">
+                    {duel ? `Game ${g.gameNumber}` : `H2H · Game ${g.gameNumber}`}
+                  </span>
                   <span
                     class="font-mono text-xs font-bold tracking-widest uppercase {g.won
                       ? 'text-positive'
@@ -741,66 +727,40 @@
               </Panel>
             {/each}
           </ol>
-          {#if duelScores.every((g) => g.youScore === null)}
+          {#if duel && duelScores.every((g) => g.youScore === null)}
             <p class="mt-3 text-xs text-muted-foreground">
               Scores need the simulated games, which are not on this device yet. Win/loss comes from
               the verified result.
             </p>
           {/if}
-        {:else}
-          {#if h2hScores.length > 0}
-            <ol class="grid gap-3 sm:grid-cols-2" aria-label="Head-to-head games">
-              {#each h2hScores as g (g.gameNumber)}
-                <Panel as="li" padding="none" class="border-primary/25 p-4">
-                  <div class="flex items-center justify-between">
-                    <span class="font-mono text-xs text-muted-foreground"
-                      >H2H · Game {g.gameNumber}</span
-                    >
-                    <span
-                      class="font-mono text-xs font-bold tracking-widest uppercase {g.won
-                        ? 'text-positive'
-                        : 'text-primary'}">{g.won ? 'Win' : 'Loss'}</span
-                    >
-                  </div>
-                  <p class="font-display mt-2 text-3xl font-extrabold tabular-nums">
-                    {g.youScore} <span class="text-muted-foreground">-</span>
-                    {g.oppScore}
-                  </p>
-                  <p class="mt-1 font-mono text-[11px] text-muted-foreground uppercase">
-                    You · Opp · Final
-                  </p>
-                </Panel>
-              {/each}
-            </ol>
+          {#if !duel}
             <p class="mt-3 text-xs text-muted-foreground">
               Head-to-head games simulate once and mirror into both records. The remaining gauntlet
               games run against the shared bracket.
             </p>
-          {:else if shared && youShared && oppShared}
-            <div class="grid gap-3 sm:grid-cols-2">
-              <Panel padding="none" class="p-4 text-center">
-                <p class="font-mono text-[11px] text-muted-foreground uppercase">You</p>
-                <p class="font-display mt-1 text-4xl font-extrabold tabular-nums">
-                  {youShared.wins}<span class="text-muted-foreground">–</span>{youShared.losses}
-                </p>
-                <p class="mt-1 font-mono text-[11px] text-muted-foreground">
-                  Diff {youShared.differential >= 0 ? '+' : ''}{youShared.differential} · H2H {youShared.h2hWins}
-                </p>
-              </Panel>
-              <Panel padding="none" class="p-4 text-center">
-                <p class="font-mono text-[11px] text-muted-foreground uppercase">Opponent</p>
-                <p class="font-display mt-1 text-4xl font-extrabold tabular-nums">
-                  {oppShared.wins}<span class="text-muted-foreground">–</span>{oppShared.losses}
-                </p>
-                <p class="mt-1 font-mono text-[11px] text-muted-foreground">
-                  Diff {oppShared.differential >= 0 ? '+' : ''}{oppShared.differential} · H2H {oppShared.h2hWins}
-                </p>
-              </Panel>
-            </div>
-            <p class="mt-3 text-xs text-muted-foreground">
-              Per-game scores rebuild on this device after the simulated games stream back.
-            </p>
           {/if}
+        {:else if shared && youShared && oppShared}
+          {@const sides = [
+            { label: 'You', shared: youShared },
+            { label: 'Opponent', shared: oppShared },
+          ]}
+          <div class="grid gap-3 sm:grid-cols-2">
+            {#each sides as side (side.label)}
+              <Panel padding="none" class="p-4 text-center">
+                <p class="font-mono text-[11px] text-muted-foreground uppercase">{side.label}</p>
+                <p class="font-display mt-1 text-4xl font-extrabold tabular-nums">
+                  {side.shared.wins}<span class="text-muted-foreground">–</span>{side.shared.losses}
+                </p>
+                <p class="mt-1 font-mono text-[11px] text-muted-foreground">
+                  Diff {side.shared.differential >= 0 ? '+' : ''}{side.shared.differential} · H2H {side
+                    .shared.h2hWins}
+                </p>
+              </Panel>
+            {/each}
+          </div>
+          <p class="mt-3 text-xs text-muted-foreground">
+            Per-game scores rebuild on this device after the simulated games stream back.
+          </p>
         {/if}
       </div>
     {:else if tab === 'players'}
@@ -872,84 +832,16 @@
                 </div>
                 {#if line}
                   <div class="mt-3 grid min-w-0 grid-cols-2 gap-x-4 text-xs font-mono tabular-nums">
-                    <div class="min-w-0 divide-y divide-border/40">
-                      <div class="flex items-center justify-between gap-2 py-1.5">
-                        <span class="text-muted-foreground">MIN</span>
-                        <span class="font-semibold text-foreground"
-                          >{statValue(line.minutes, line.games)}</span
-                        >
+                    {#each cardStatColumns(line) as column, columnIndex (columnIndex)}
+                      <div class="min-w-0 divide-y divide-border/40">
+                        {#each column as [label, value] (label)}
+                          <div class="flex items-center justify-between gap-2 py-1.5">
+                            <span class="text-muted-foreground">{label}</span>
+                            <span class="font-semibold text-foreground">{value}</span>
+                          </div>
+                        {/each}
                       </div>
-                      <div class="flex items-center justify-between gap-2 py-1.5">
-                        <span class="text-muted-foreground">FG%</span>
-                        <span class="font-semibold text-foreground"
-                          >{pctStr(line.fieldGoalsMade, line.fieldGoalsAttempted)}</span
-                        >
-                      </div>
-                      <div class="flex items-center justify-between gap-2 py-1.5">
-                        <span class="text-muted-foreground">3P%</span>
-                        <span class="font-semibold text-foreground"
-                          >{pctStr(line.threesMade, line.threesAttempted)}</span
-                        >
-                      </div>
-                      <div class="flex items-center justify-between gap-2 py-1.5">
-                        <span class="text-muted-foreground">FT%</span>
-                        <span class="font-semibold text-foreground"
-                          >{pctStr(line.freeThrowsMade, line.freeThrowsAttempted)}</span
-                        >
-                      </div>
-                      <div class="flex items-center justify-between gap-2 py-1.5">
-                        <span class="text-muted-foreground">TS%</span>
-                        <span class="font-semibold text-foreground"
-                          >{trueShootingPct(
-                            line.points,
-                            line.fieldGoalsAttempted,
-                            line.freeThrowsAttempted,
-                          )}</span
-                        >
-                      </div>
-                    </div>
-                    <div class="min-w-0 divide-y divide-border/40">
-                      <div class="flex items-center justify-between gap-2 py-1.5">
-                        <span class="text-muted-foreground">REB</span>
-                        <span class="font-semibold text-foreground"
-                          >{statValue(line.rebounds, line.games)}</span
-                        >
-                      </div>
-                      <div class="flex items-center justify-between gap-2 py-1.5">
-                        <span class="text-muted-foreground">AST</span>
-                        <span class="font-semibold text-foreground"
-                          >{statValue(line.assists, line.games)}</span
-                        >
-                      </div>
-                      <div class="flex items-center justify-between gap-2 py-1.5">
-                        <span class="text-muted-foreground">STL</span>
-                        <span class="font-semibold text-foreground"
-                          >{statValue(line.steals, line.games)}</span
-                        >
-                      </div>
-                      <div class="flex items-center justify-between gap-2 py-1.5">
-                        <span class="text-muted-foreground">BLK / TOV</span>
-                        <span class="font-semibold text-foreground">
-                          {statValue(line.blocks, line.games)} / {statValue(
-                            line.turnovers,
-                            line.games,
-                          )}
-                        </span>
-                      </div>
-                      <div class="flex items-center justify-between gap-2 py-1.5">
-                        <span class="text-muted-foreground">USG%</span>
-                        <span class="font-semibold text-foreground"
-                          >{usagePct(
-                            usagePossessions(
-                              line.fieldGoalsAttempted,
-                              line.freeThrowsAttempted,
-                              line.turnovers,
-                            ),
-                            statsTeamUsage,
-                          )}</span
-                        >
-                      </div>
-                    </div>
+                    {/each}
                   </div>
                 {/if}
               </article>

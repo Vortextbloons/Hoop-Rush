@@ -27,54 +27,29 @@ import {
   type Id,
 } from '@hoop-rush/data-contracts';
 import type { HoopRushDatabase } from './dexie.ts';
-import { SaveLoadError } from './save-envelope.ts';
+import { getParsedRecord, saveSchemaVersionOf } from './support.ts';
 import {
-  assertSaveSchemaVersion,
-  getParsedRecord,
-  parseRecord,
-  saveSchemaVersionOf,
-  type ParseableSchema,
-} from './support.ts';
-import {
-  hoopLegacyCommandRowSchema,
-  hoopLegacyDraftRecordSchema,
-  hoopLegacyGameFactRecordSchema,
-  hoopLegacyPlayoffGameRecordSchema,
-  hoopLegacySeasonEditionRecordSchema,
-  hoopLegacySeasonRecordSchema,
-  hoopLegacySeasonSummaryRecordSchema,
-  hoopLegacyUniverseLibraryRecordSchema,
-  hoopLegacyUniverseRecordSchema,
-  type StoredHoopLegacyCommandRow,
-  type StoredHoopLegacySeason,
-  type StoredHoopLegacyUniverse,
-  type StoredHoopLegacyUniverseLibrary,
-} from '../schemas/hoop-legacy-record.ts';
-
-function unsupportedSave(message: string): SaveLoadError {
-  return new SaveLoadError('unsupported', [message], `Unsupported Hoop Legacy save: ${message}`);
-}
-
-function corruptSave(message: string): SaveLoadError {
-  return new SaveLoadError('corrupt', [message], `Invalid Hoop Legacy save: ${message}`);
-}
-
-function parseStored<T>(schema: ParseableSchema<T>, row: unknown, label: string): T {
-  assertSaveSchemaVersion(row, HOOP_LEGACY_SAVE_SCHEMA_VERSION, unsupportedSave);
-  return parseRecord(schema, row, label, (diagnostic) => corruptSave(diagnostic));
-}
-
-function parseUniverse(row: unknown): StoredHoopLegacyUniverse {
-  return parseStored(hoopLegacyUniverseRecordSchema, row, 'universe');
-}
-
-function parseLibraryMetadata(row: unknown): StoredHoopLegacyUniverseLibrary {
-  return parseStored(hoopLegacyUniverseLibraryRecordSchema, row, 'universe library');
-}
-
-function parseSeason(row: unknown): StoredHoopLegacySeason {
-  return parseStored(hoopLegacySeasonRecordSchema, row, 'season checkpoint');
-}
+  hoopLegacyCorruptSave as corruptSave,
+  parseHoopLegacyCommandRow as parseCommandRow,
+  parseHoopLegacyDraftRecord as parseDraftRecord,
+  parseHoopLegacyGameFactRecord as parseGameFactRecord,
+  parseHoopLegacyPlayoffGameRecord as parsePlayoffGameRecord,
+  parseHoopLegacySeasonEditionRecord as parseSeasonEditionRecord,
+  parseHoopLegacySeasonRecord as parseSeason,
+  parseHoopLegacySeasonSummaryRecord as parseSeasonSummaryRecord,
+  parseHoopLegacyUniverseLibraryRecord as parseLibraryMetadata,
+  parseHoopLegacyUniverseRecord as parseUniverse,
+  storedHoopLegacyCommandRow,
+  storedHoopLegacyDraftRecord,
+  storedHoopLegacyGameFactRecord,
+  storedHoopLegacyPlayoffGameRecord,
+  storedHoopLegacySeasonEditionRecord,
+  storedHoopLegacySeasonRecord,
+  storedHoopLegacySeasonSummaryRecord,
+  storedHoopLegacyUniverseLibraryRecord,
+  storedHoopLegacyUniverseRecord,
+} from './hoop-legacy-record-codecs.ts';
+import type { StoredHoopLegacyCommandRow } from '../schemas/hoop-legacy-record.ts';
 
 function storedUniverseId(
   row: unknown,
@@ -244,12 +219,7 @@ export class DexieHoopLegacyLibraryRepository {
     if (universeRow === null) {
       throw corruptSave(`universe ${validated.universeId} does not exist`);
     }
-    await this.db.hoopLegacyUniverseLibrary.put(
-      hoopLegacyUniverseLibraryRecordSchema.parse({
-        saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION,
-        ...validated,
-      }),
-    );
+    await this.db.hoopLegacyUniverseLibrary.put(storedHoopLegacyUniverseLibraryRecord(validated));
     const seasonRow = await getParsedRecord(
       this.db.hoopLegacySeasons,
       validated.universeId,
@@ -332,19 +302,15 @@ export class DexieHoopLegacyLibraryRepository {
           db.hoopLegacyCommands.where('universeId').equals(key).toArray(),
         ]);
         const drafts = draftRows
-          .map((raw) => parseStored(hoopLegacyDraftRecordSchema, raw, 'draft').draft)
+          .map((raw) => parseDraftRecord(raw).draft)
           .sort((left, right) => left.draftId.localeCompare(right.draftId));
         const gameFacts = sortBySeasonThen(
-          gameFactRows.map(
-            (raw) => parseStored(hoopLegacyGameFactRecordSchema, raw, 'game facts').facts,
-          ),
+          gameFactRows.map((raw) => parseGameFactRecord(raw).facts),
           (facts: HoopLegacyGameFacts) => facts.seasonKey,
           (left, right) => left.scheduleOrder - right.scheduleOrder,
         ).map((facts) => hoopLegacyArchivedGameFacts(facts, universeRow.universe.seasonKey));
         const playoffGames = sortBySeasonThen(
-          playoffRows.map(
-            (raw) => parseStored(hoopLegacyPlayoffGameRecordSchema, raw, 'playoff game').facts,
-          ),
+          playoffRows.map((raw) => parsePlayoffGameRecord(raw).facts),
           (facts: HoopLegacyPlayoffGameFacts) => facts.seasonKey,
           (left, right) =>
             left.round - right.round ||
@@ -352,23 +318,17 @@ export class DexieHoopLegacyLibraryRepository {
             left.gameOrdinal - right.gameOrdinal,
         ).map((facts) => hoopLegacyArchivedGameFacts(facts, universeRow.universe.seasonKey));
         const seasonSummaries = sortBySeasonThen(
-          summaryRows.map(
-            (raw) =>
-              parseStored(hoopLegacySeasonSummaryRecordSchema, raw, 'season summary').summary,
-          ),
+          summaryRows.map((raw) => parseSeasonSummaryRecord(raw).summary),
           (summary: HoopLegacySeasonSummary) => summary.seasonKey,
           (left, right) => left.summaryId.localeCompare(right.summaryId),
         );
         const seasonEditions = sortBySeasonThen(
-          editionRows.map(
-            (raw) =>
-              parseStored(hoopLegacySeasonEditionRecordSchema, raw, 'season edition').edition,
-          ),
+          editionRows.map((raw) => parseSeasonEditionRecord(raw).edition),
           (edition: HoopLegacySeasonEdition) => edition.seasonKey,
           (left, right) => left.seasonNumber - right.seasonNumber,
         );
         const commands = commandRows
-          .map((raw) => bundleCommandOf(parseStored(hoopLegacyCommandRowSchema, raw, 'command')))
+          .map((raw) => bundleCommandOf(parseCommandRow(raw)))
           .sort((left, right) => left.commandId.localeCompare(right.commandId));
         return hoopLegacyUniverseBundleSchema.parse({
           format: HOOP_LEGACY_UNIVERSE_BUNDLE_FORMAT,
@@ -457,89 +417,46 @@ export class DexieHoopLegacyLibraryRepository {
           };
         }
 
-        const libraryRow = hoopLegacyUniverseLibraryRecordSchema.parse({
-          saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION,
+        const libraryRow = storedHoopLegacyUniverseLibraryRecord({
           universeId,
           name: parsed.name,
           archived: false,
           updatedAtIso: importedAtIso,
         });
         await db.hoopLegacyUniverses.put(
-          hoopLegacyUniverseRecordSchema.parse({
-            saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION,
-            universeId,
-            universe: parsed.universe,
-          }),
+          storedHoopLegacyUniverseRecord(universeId, parsed.universe),
         );
         if (parsed.season !== null) {
-          await db.hoopLegacySeasons.put(
-            hoopLegacySeasonRecordSchema.parse({
-              saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION,
-              universeId,
-              checkpoint: parsed.season,
-            }),
-          );
+          await db.hoopLegacySeasons.put(storedHoopLegacySeasonRecord(universeId, parsed.season));
         }
         await db.hoopLegacyDrafts.bulkPut(
-          parsed.drafts.map((draft) =>
-            hoopLegacyDraftRecordSchema.parse({
-              saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION,
-              universeId,
-              draftId: draft.draftId,
-              draft,
-            }),
-          ),
+          parsed.drafts.map((draft) => storedHoopLegacyDraftRecord(universeId, draft)),
         );
         await db.hoopLegacyGameFacts.bulkPut(
-          parsed.gameFacts.map((facts) =>
-            hoopLegacyGameFactRecordSchema.parse({
-              saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION,
-              universeId,
-              seasonKey: facts.seasonKey,
-              fixtureId: facts.fixtureId,
-              scheduleOrder: facts.scheduleOrder,
-              facts,
-            }),
-          ),
+          parsed.gameFacts.map((facts) => storedHoopLegacyGameFactRecord(universeId, facts)),
         );
         await db.hoopLegacyPlayoffGames.bulkPut(
-          parsed.playoffGames.map((facts) =>
-            hoopLegacyPlayoffGameRecordSchema.parse({
-              saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION,
-              universeId,
-              seasonKey: facts.seasonKey,
-              gameId: facts.gameId,
-              facts,
-            }),
-          ),
+          parsed.playoffGames.map((facts) => storedHoopLegacyPlayoffGameRecord(universeId, facts)),
         );
         await db.hoopLegacySeasonSummaries.bulkPut(
           parsed.seasonSummaries.map((summary) =>
-            hoopLegacySeasonSummaryRecordSchema.parse({
-              saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION,
-              universeId,
-              seasonKey: summary.seasonKey,
-              summaryId: summary.summaryId,
-              summary,
-            }),
+            storedHoopLegacySeasonSummaryRecord(universeId, summary),
           ),
         );
         await db.hoopLegacySeasonEditions.bulkPut(
           parsed.seasonEditions.map((edition) =>
-            hoopLegacySeasonEditionRecordSchema.parse({
-              saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION,
-              universeId,
-              seasonKey: edition.seasonKey,
-              editionId: edition.editionId,
-              edition,
-            }),
+            storedHoopLegacySeasonEditionRecord(universeId, edition),
           ),
         );
         await db.hoopLegacyCommands.bulkPut(
           parsed.commands.map((command) =>
-            hoopLegacyCommandRowSchema.parse({
-              saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION,
-              ...command,
+            storedHoopLegacyCommandRow({
+              commandId: command.commandId,
+              universeId,
+              kind: command.kind,
+              command: command.input,
+              receipt: command.receipt,
+              ...('payloadDigest' in command ? { payloadDigest: command.payloadDigest } : {}),
             }),
           ),
         );

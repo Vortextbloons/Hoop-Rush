@@ -1,23 +1,22 @@
 <script lang="ts">
   import PauseSimulationButton from '#lib/components/screens/PauseSimulationButton.svelte';
   import SimulationProgress from '#lib/components/screens/SimulationProgress.svelte';
-  import {
-    CAP_RUSH_GAME_COUNT,
-    type CapRushBoxScore as CapRushBoxScoreData,
-  } from '@hoop-rush/data-contracts';
+  import { CAP_RUSH_GAME_COUNT } from '@hoop-rush/data-contracts';
   import { Play, SkipForward } from '@lucide/svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import DialogShell from '#lib/components/DialogShell.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import PageShell from '#lib/components/ui/PageShell.svelte';
-  import { capRushBoxOf } from '@hoop-rush/engine';
   import CapRushBoxScore from './CapRushBoxScore.svelte';
   import CapRushSimcast from './CapRushSimcast.svelte';
   import CapRushLineup from './CapRushLineup.svelte';
   import CapRushPostseasonView from './CapRushPostseasonView.svelte';
   import CapRushSeasonProgress from './CapRushSeasonProgress.svelte';
-  import type { CapRushSeasonController } from './cap-rush-season-state.svelte.js';
+  import type {
+    CapRushSeasonController,
+    CapRushSelectedBox,
+  } from './cap-rush-season-state.svelte.js';
   import { capRushPlayoffStatusOf } from './cap-rush-playoff-presentation.ts';
   import type { CapRushArt } from './cap-rush-art.ts';
   import { variantLabel } from './cap-rush-presentation.ts';
@@ -68,7 +67,7 @@
           total: season.leagueGamesTotal,
         },
   );
-  let selectedBox = $state<{ label: string; box: CapRushBoxScoreData } | null>(null);
+  let selectedBox = $state<CapRushSelectedBox | null>(null);
   let references = $state.raw<PlayerProfileReferences | null>(null);
 
   $effect(() => {
@@ -86,12 +85,8 @@
   });
 
   function openRegularSeasonBox(gameNumber: number): void {
-    const stored = controller.games.find((game) => game.gameNumber === gameNumber);
-    if (stored === undefined) return;
-    selectedBox = {
-      label: `Regular season · Game ${gameNumber}`,
-      box: capRushBoxOf(stored.result.home, stored.result.away, stored.result.overtimePeriods),
-    };
+    const selected = controller.regularSeasonBoxOf(gameNumber);
+    if (selected !== null) selectedBox = selected;
   }
 </script>
 

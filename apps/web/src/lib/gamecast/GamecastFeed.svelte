@@ -74,22 +74,8 @@
 </section>
 
 <style>
-  .bc-feed {
-    --dd-opp: var(--broadcast-opponent, hsl(212 90% 62%));
-  }
-  .bc-feed-line[data-tags='false'] {
-    grid-template-columns: auto auto minmax(0, 1fr) auto;
-  }
   .bc-feed-summary {
     white-space: normal;
     overflow-wrap: anywhere;
-  }
-  @media (max-width: 479px) {
-    .bc-feed-line[data-tags='true'] {
-      grid-template-columns: auto auto minmax(0, 1fr) auto;
-    }
-    .bc-feed-tag {
-      display: none;
-    }
   }
 </style>

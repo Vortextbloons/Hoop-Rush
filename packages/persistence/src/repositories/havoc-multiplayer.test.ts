@@ -171,10 +171,10 @@ function buildOutcome(
   homeParticipantId: 'p1' | 'p2',
   winner: 'p1' | 'p2',
   margin: number,
+  digest = resultDigest(gameNumber),
 ): HavocMultiplayerGameOutput {
   const output = buildGameOutput(roomId, gameNumber);
   const homeWins = winner === homeParticipantId;
-  const digest = resultDigest(gameNumber);
   return havocMultiplayerGameOutputSchema.parse({
     ...output,
     winner,
@@ -345,6 +345,10 @@ describe('DexieHavocMultiplayerRepository', () => {
 
   it('completes atomically: recap persisted and results kept for the recap screen', async () => {
     const { db, repo } = createRepository('havoc-multiplayer-complete');
+    const profiles = new DexieProfileRepository(db);
+    await profiles.initialize(crypto.randomUUID());
+    const bindingId = `havoc-multiplayer:${ROOM_ID}`;
+    await profiles.bind(bindingId, 'p1');
     await repo.saveActive(buildActiveState());
     await repo.appendCommands(ROOM_ID, [
       buildCommandEntry(ROOM_ID, 0),
@@ -352,7 +356,8 @@ describe('DexieHavocMultiplayerRepository', () => {
     ]);
     const output = buildGameOutput(ROOM_ID, 1);
     await repo.saveResult(output);
-    await repo.complete(buildRecap());
+    const recap = buildRecap();
+    await repo.complete(recap);
     expect(await repo.loadActive(ROOM_ID)).toBeNull();
     expect(await repo.loadCommands(ROOM_ID)).toEqual([]);
     const results = await repo.loadResults(ROOM_ID);
@@ -369,6 +374,16 @@ describe('DexieHavocMultiplayerRepository', () => {
     expect(history[0]?.roomId).toBe(ROOM_ID);
     expect(history[0]?.championParticipantId).toBe('p1');
     expect(history[0]?.wins).toBe(HAVOC_MULTIPLAYER_SERIES_WINS);
+    const profile = await profiles.loadBound(bindingId);
+    expect(profile?.games).toBe(4);
+    expect(profile?.wins).toBe(4);
+    const unlocks = await profiles.listUnlocks(bindingId);
+    await repo.complete(recap);
+    expect(await repo.loadActive(ROOM_ID)).toBeNull();
+    expect(await repo.loadCommands(ROOM_ID)).toEqual([]);
+    expect(await repo.listHistory()).toHaveLength(1);
+    expect(await profiles.loadBound(bindingId)).toEqual(profile);
+    expect(await profiles.listUnlocks(bindingId)).toEqual(unlocks);
     db.close();
   });
 
@@ -400,6 +415,9 @@ describe('DexieHavocMultiplayerRepository', () => {
       (entry) => entry.id === 'bring-out-the-brooms',
     );
     expect(reveal?.evidence).not.toContain(ROOM_ID);
+    const profile = await profiles.loadBound(bindingId);
+    expect(profile?.games).toBe(4);
+    expect(profile?.wins).toBe(4);
     db.close();
   });
 
@@ -429,6 +447,36 @@ describe('DexieHavocMultiplayerRepository', () => {
     }
     await repo.complete(buildRecap(ROOM_ID, series));
     expect(await profiles.listUnlocks(bindingId)).toContain('dame-time');
+    db.close();
+  });
+
+  it('requires the stored Game 7 result digest to match the verified game', async () => {
+    const { db, repo } = createRepository('havoc-multiplayer-dame-time-digest');
+    const profiles = new DexieProfileRepository(db);
+    await profiles.initialize(crypto.randomUUID());
+    const bindingId = `havoc-multiplayer:${ROOM_ID}`;
+    await profiles.bind(bindingId, 'p1');
+    const winners = ['p1', 'p2', 'p1', 'p2', 'p1', 'p2', 'p1'] as const;
+    const series = buildVerifiedSeries(winners);
+    await repo.saveActive(
+      buildActiveState(ROOM_ID, {
+        snapshot: { ...buildSnapshot(ROOM_ID), phase: 'championship', series },
+      }),
+    );
+    for (const [index, game] of series.games.entries()) {
+      await repo.saveResult(
+        buildOutcome(
+          ROOM_ID,
+          game.gameNumber,
+          game.homeParticipantId,
+          winners[index] ?? 'p1',
+          index === 6 ? 1 : 7,
+          index === 6 ? 'f'.repeat(32) : undefined,
+        ),
+      );
+    }
+    await repo.complete(buildRecap(ROOM_ID, series));
+    expect(await profiles.listUnlocks(bindingId)).not.toContain('dame-time');
     db.close();
   });
 

@@ -4,6 +4,8 @@ import type {
   FixedFiveCompetitionResult,
   FixedFiveLineupEntry,
   FixedFiveParticipantId,
+  FixedFiveReceiptGameSeed,
+  FixedFiveVerificationReceipt,
   FixedFiveVersionLocks,
   OpponentBracket,
   Seed,
@@ -15,6 +17,7 @@ import {
   fixedFiveCompetitionResultSchema,
   seasonDigestHex,
 } from '@hoop-rush/data-contracts';
+export type { FixedFiveReceiptGameSeed, FixedFiveVerificationReceipt };
 import type { EngineContext } from '../../sim/kernel.ts';
 import { fixedFiveResultDigest } from './digest.ts';
 import { findWeakestOpponent, simulateShared82 } from './shared82.ts';
@@ -36,23 +39,6 @@ export interface FixedFiveVerificationInput {
   bracket: OpponentBracket;
   profile: EraSimulationProfile;
   dataVersion: string;
-}
-export interface FixedFiveReceiptGameSeed {
-  gameNumber: number;
-  seed: Seed;
-  tag: 'h2h' | 'p1' | 'p2' | 'duel';
-}
-export interface FixedFiveVerificationReceipt {
-  schemaVersion: 1;
-  roomId: string;
-  rootSeed: Seed;
-  versions: FixedFiveVersionLocks;
-  challenge: string;
-  participantIds: [FixedFiveParticipantId, FixedFiveParticipantId];
-  commandIds: string[];
-  gameSeeds: FixedFiveReceiptGameSeed[];
-  resultDigest: string;
-  receiptDigest: string;
 }
 export type FixedFiveVerificationResult =
   | {

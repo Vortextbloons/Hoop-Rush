@@ -44,7 +44,7 @@ test('builds all four era choices from the packaged starting rosters and profile
   );
   expect(eras[0]?.seasonLabels).toHaveLength(10);
   expect(eras[3]?.seasonLabels).toEqual([...(PROFILES[3]?.seasons ?? [])].sort());
-  expect(eras.every((era) => era.available !== false)).toBe(true);
+  expect(eras.every((era) => era.available)).toBe(true);
   expect(eras.every((era) => era.teams.length >= 4)).toBe(true);
   expect(eras[0]?.teams).toHaveLength(5);
   expect(eras[0]?.teams.at(-1)).toMatchObject({

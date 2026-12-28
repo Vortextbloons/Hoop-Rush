@@ -29,12 +29,13 @@ export function defaultFullCourtCoachingRotation(
   const minutes = targetSeconds.map((seconds) => Math.floor(seconds / 60));
   const extraMinutes =
     FULL_COURT_REGULATION_TEAM_SECONDS / 60 - minutes.reduce((total, value) => total + value, 0);
-  const byRemainder = targetSeconds
+  targetSeconds
     .map((seconds, index) => ({ index, remainder: seconds % 60 }))
-    .sort((left, right) => right.remainder - left.remainder || left.index - right.index);
-  for (const { index } of byRemainder.slice(0, extraMinutes)) {
-    minutes[index] = (minutes[index] ?? 0) + 1;
-  }
+    .sort((left, right) => right.remainder - left.remainder || left.index - right.index)
+    .slice(0, extraMinutes)
+    .forEach(({ index }) => {
+      minutes[index] = (minutes[index] ?? 0) + 1;
+    });
   return {
     startingFive: startingSlots.map((index) => {
       const player = team.roster[index];
@@ -163,11 +164,8 @@ export function withFullCourtCoaching(
   },
 ): FullCourtTeamGameInput {
   const { rotation, tactics, rules, hierarchy, defensiveMatchups } = options;
-  const activeRules = rules !== undefined && rules.length > 0 ? rules : undefined;
-  const activeMatchups =
-    defensiveMatchups !== undefined && defensiveMatchups.assignments.length > 0
-      ? defensiveMatchups
-      : undefined;
+  const activeRules = rules?.length ? rules : undefined;
+  const activeMatchups = defensiveMatchups?.assignments.length ? defensiveMatchups : undefined;
   if (
     rotation === undefined &&
     tactics === undefined &&
@@ -185,10 +183,7 @@ export function withFullCourtCoaching(
     // Rules live beside the saved rotation in the coaching plan, but the engine
     // plan takes them with the rotation input, so keep any team rotation intact.
     const base = rotation ?? team.rotation;
-    rotationInput = {
-      ...(base ?? {}),
-      rules: [...(base?.rules ?? []), ...activeRules],
-    };
+    rotationInput = { ...(base ?? {}), rules: [...(base?.rules ?? []), ...activeRules] };
   }
   return {
     ...team,

@@ -640,6 +640,88 @@ test('retrying after a committed signing reuses the stored offer and opens the c
   }
 });
 
+test('keeps the draft phase while the post-signing refresh is delayed', async () => {
+  installTestEnvironment();
+  const db = new HoopRushDatabase(testDatabaseName('hoop-legacy-signing-refresh'));
+  await db.open();
+  try {
+    const real = createHoopLegacyUniverseRepository(db);
+    let committed = false;
+    let releaseRefresh: () => void = () => {};
+    const refreshGate = new Promise<void>((resolve) => {
+      releaseRefresh = resolve;
+    });
+    let signalRefreshEntered: () => void = () => {};
+    const refreshEntered = new Promise<void>((resolve) => {
+      signalRefreshEntered = resolve;
+    });
+    const repository = repositoryWith(real, {
+      commitUndraftedSigning: async (input: Parameters<typeof real.commitUndraftedSigning>[0]) => {
+        const result = await real.commitUndraftedSigning(input);
+        committed = true;
+        return result;
+      },
+      // The season read only happens inside the journey refresh, so gating it
+      // after the commit holds the refresh open without touching the signing
+      // command itself.
+      openSeason: async (universeId: string) => {
+        if (committed) {
+          signalRefreshEntered();
+          await refreshGate;
+        }
+        return real.openSeason(universeId);
+      },
+    });
+    const first = createController(repository, { initialBuild: WEAK_BUILD }).controller;
+
+    await first.load();
+    first.selectEra('2020s');
+    await first.continueFromSetup();
+    await first.startCareer();
+    expect(first.view.phase).toBe('draft');
+    const offer = first.draftView?.offers[0];
+    if (offer === undefined) throw new Error('Expected a stored offer');
+    first.dispose();
+
+    // Reopen the save the way the probe did: a fresh load lands on the
+    // awaiting-signing career with the draft reveal already consumed, so an
+    // applied-but-unrefreshed signing would surface as a career error.
+    const controller = createController(repository).controller;
+    await controller.load();
+    expect(controller.view.phase).toBe('draft');
+
+    const signing = controller.signUndrafted(offer.franchiseId, offer.contractKind);
+    try {
+      await Promise.race([
+        refreshEntered,
+        new Promise<never>((_resolve, reject) => {
+          setTimeout(() => {
+            reject(new Error('refresh never reached the season read'));
+          }, 15_000);
+        }),
+      ]);
+      // The commit is durable, but the refreshed season has not been applied
+      // yet: the player must still see the busy draft night, never a false
+      // save error for the not-yet-loaded season.
+      expect(controller.view.phase).toBe('draft');
+      expect(controller.draftView?.error).toBeNull();
+      expect(controller.draftView?.busy).toBe(true);
+    } finally {
+      releaseRefresh();
+    }
+    await signing;
+
+    const career = requireCareer(controller.view);
+    expect(career.universe.career?.placementLabel).toContain('Signed');
+    expect(career.universe.career?.team.id).toBe(offer.franchiseId);
+    expect(controller.draftView).toBeNull();
+    controller.dispose();
+  } finally {
+    await db.delete();
+    db.close();
+  }
+}, 20_000);
+
 test('retries a committed season batch without simulating the same games twice', async () => {
   installTestEnvironment();
   const db = new HoopRushDatabase(testDatabaseName('hoop-legacy-season-retry'));

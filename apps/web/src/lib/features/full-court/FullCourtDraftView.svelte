@@ -27,7 +27,6 @@
   import DraftPoolFilters from '#lib/components/draft/DraftPoolFilters.svelte';
   import PlayerProfileDialog from '#lib/components/PlayerProfileDialog.svelte';
   import type { ProfileTab } from '#lib/components/PlayerProfileSheet.svelte';
-  import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
@@ -44,7 +43,6 @@
   import { buildPlayerProfile, defaultSlotForPositions } from '#lib/players/player-profile.js';
   import { sourcePlayerProfileInput } from '#lib/players/source-player-profile.js';
   import { formatMillions } from '#lib/format.js';
-  import { capStatusClass, capStatusLabel } from '#lib/features/cap-rush/cap-rush-presentation.js';
   import { loadFullCourtArt, type FullCourtArt } from './full-court-art.js';
   import {
     FULL_COURT_CATALOG_PAGE_SIZE,
@@ -60,10 +58,12 @@
     type FullCourtCatalogSort,
   } from './full-court-draft-presentation.js';
   import FullCourtAbandonRun from './FullCourtAbandonRun.svelte';
+  import FullCourtCapPill from './FullCourtCapPill.svelte';
   import FullCourtDraftCard from './FullCourtDraftCard.svelte';
   import FullCourtPortrait from './FullCourtPortrait.svelte';
   import FullCourtRating from './FullCourtRating.svelte';
   import FullCourtRosterFitPanel from './FullCourtRosterFitPanel.svelte';
+  import FullCourtTeamMeta from './FullCourtTeamMeta.svelte';
   import {
     FULL_COURT_CAMP_FOCUS_PRESENTATION,
     FULL_COURT_PERK_CATEGORY_LABELS,
@@ -200,6 +200,24 @@
   const payrollPct = $derived(
     Math.min(100, (summary.payrollDollars / draft.money.hardLimitDollars) * 100),
   );
+  const payrollTiles = $derived([
+    {
+      label: isSandbox ? 'Perk spend' : 'Room',
+      tone: summary.payrollRoomDollars < 0 ? ('negative' as const) : ('default' as const),
+      value: formatMillions(isSandbox ? summary.perkSpendDollars : summary.payrollRoomDollars),
+    },
+    {
+      label: isSandbox ? 'Perk allowance' : 'Budget',
+      tone: summary.warChestDollars === 0 ? ('negative' as const) : ('default' as const),
+      value: formatMillions(summary.warChestDollars),
+    },
+    { label: 'Spent', tone: 'default' as const, value: formatMillions(summary.spentDollars) },
+  ]);
+  const capSegments = $derived([
+    { left: 0, width: capPct, className: 'bg-positive/70' },
+    { left: capPct, width: firstApronPct - capPct, className: 'bg-accent/70' },
+    { left: firstApronPct, width: 100 - firstApronPct, className: 'bg-primary/70' },
+  ]);
   const catalogCountLabel = $derived.by(() => {
     const filtered = search.trim() !== '' || position !== null || signableOnly;
     const noun = catalogPage.total === 1 ? 'player' : 'players';
@@ -358,19 +376,10 @@
     if (isNarrowViewport()) inspectorPanel?.focus();
   }
 
-  function teamFor(player: CapRushSourcePlayer) {
-    return art === null ? null : art.teamFor(player.franchiseId);
-  }
-
   function teamLabel(player: CapRushSourcePlayer): string {
     return art === null
       ? franchiseAbbreviation(player.franchiseId)
       : teamLabelFor(art.manifest, player.franchiseId, player.eraId);
-  }
-
-  function teamShortLabel(player: CapRushSourcePlayer): string {
-    const team = teamFor(player);
-    return team?.abbreviation ?? franchiseAbbreviation(player.franchiseId);
   }
 
   function openProfile(versionId: string, tab: ProfileTab = 'details'): void {
@@ -473,11 +482,7 @@
           {#if isSandbox}
             <Badge tone="neutral">No salary cap</Badge>
           {:else}
-            <span
-              class="inline-flex items-center rounded-full border px-2.5 py-1 font-mono text-[9px] font-bold tracking-[0.1em] uppercase lg:mt-1 {capStatusClass(
-                summary.status,
-              )}">{capStatusLabel(summary.status)}</span
-            >
+            <FullCourtCapPill status={summary.status} class="lg:mt-1" />
           {/if}
         </div>
 
@@ -489,18 +494,13 @@
             </p>
           {:else}
             <div class="relative h-2.5 w-full overflow-hidden rounded-full bg-surface-3">
-              <span class="absolute inset-y-0 left-0 bg-positive/70" style:width={`${capPct}%`}
-              ></span>
-              <span
-                class="absolute inset-y-0 bg-accent/70"
-                style:left={`${capPct}%`}
-                style:width={`${firstApronPct - capPct}%`}
-              ></span>
-              <span
-                class="absolute inset-y-0 bg-primary/70"
-                style:left={`${firstApronPct}%`}
-                style:width={`${100 - firstApronPct}%`}
-              ></span>
+              {#each capSegments as segment (segment.className)}
+                <span
+                  class="absolute inset-y-0 {segment.className}"
+                  style:left={`${segment.left}%`}
+                  style:width={`${segment.width}%`}
+                ></span>
+              {/each}
               {#if payrollPct > 0}
                 <span
                   class="absolute inset-y-0 w-0.5 bg-foreground shadow-[0_0_8px_rgba(255,255,255,0.65)]"
@@ -528,31 +528,16 @@
         </div>
 
         <StatGrid columns={3} mobile={3}>
-          <StatTile
-            label={isSandbox ? 'Perk spend' : 'Room'}
-            size="sm"
-            surface="tile"
-            valueClass="font-sans text-[11px] font-extrabold sm:text-xs"
-            tone={summary.payrollRoomDollars < 0 ? 'negative' : 'default'}
-            value={formatMillions(
-              isSandbox ? summary.perkSpendDollars : summary.payrollRoomDollars,
-            )}
-          />
-          <StatTile
-            label={isSandbox ? 'Perk allowance' : 'Budget'}
-            size="sm"
-            surface="tile"
-            valueClass="font-sans text-[11px] font-extrabold sm:text-xs"
-            tone={summary.warChestDollars === 0 ? 'negative' : 'default'}
-            value={formatMillions(summary.warChestDollars)}
-          />
-          <StatTile
-            label="Spent"
-            size="sm"
-            surface="tile"
-            valueClass="font-sans text-[11px] font-extrabold sm:text-xs"
-            value={formatMillions(summary.spentDollars)}
-          />
+          {#each payrollTiles as tile (tile.label)}
+            <StatTile
+              label={tile.label}
+              size="sm"
+              surface="tile"
+              valueClass="font-sans text-[11px] font-extrabold sm:text-xs"
+              tone={tile.tone}
+              value={tile.value}
+            />
+          {/each}
         </StatGrid>
       </div>
 
@@ -842,11 +827,30 @@
               />
             {:else}
               {@const row = inspectedRow}
-              {@const team = teamFor(row.player)}
               {@const impact = fullCourtSigningImpact(row, draft.money)}
               {@const blocker = fullCourtPickReasonLabel(row.assessment, draft.money)}
               {@const signable = row.assessment.legal && !row.onRoster}
               {@const rosterSizeAfter = summary.rosterCount + 1}
+              {@const signingTiles = [
+                { label: 'Budget after signing', value: impact.warChestAfter },
+                { label: 'Payroll room after', value: impact.roomAfter },
+                ...(signable && row.assessment.projectedPayroll !== null
+                  ? [
+                      {
+                        label: 'Payroll at legal finish',
+                        value: formatMillions(row.assessment.projectedPayroll),
+                      },
+                    ]
+                  : []),
+                ...(signable && rosterSizeAfter >= FULL_COURT_MIN_ROSTER_SIZE
+                  ? [
+                      {
+                        label: 'Absences covered after',
+                        value: fullCourtAbsenceTolerance(rosterSizeAfter),
+                      },
+                    ]
+                  : []),
+              ]}
 
               <div class="flex items-start gap-2.5">
                 <FullCourtPortrait player={row.player} {art} size="md" />
@@ -861,21 +865,7 @@
                       layout="stacked"
                     />
                   </div>
-                  <p
-                    class="mt-0.5 flex min-w-0 items-center gap-1 font-mono text-[9px] text-muted-foreground uppercase"
-                  >
-                    {#if team !== null && art !== null}
-                      <TeamLogo
-                        manifest={art.manifest}
-                        franchiseId={team.franchiseId}
-                        teamExternalId={team.teamExternalId}
-                        className="h-3.5 w-3.5"
-                      />
-                    {/if}
-                    <span class="truncate"
-                      >{teamShortLabel(row.player)} · {row.player.seasonKey}</span
-                    >
-                  </p>
+                  <FullCourtTeamMeta player={row.player} {art} class="mt-0.5" />
                   <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
                     <span
                       class="rounded border border-line-soft bg-surface-1 px-1.5 py-0.5 font-mono text-[8px] font-bold tracking-[0.06em] text-muted-foreground uppercase"
@@ -896,43 +886,12 @@
                       {formatMillions(row.salaryDollars)}
                     </p>
                   </div>
-                  <span
-                    class="inline-flex shrink-0 rounded-full border px-2 py-0.5 font-mono text-[8px] font-bold tracking-[0.06em] uppercase {capStatusClass(
-                      row.statusAfterPick,
-                    )}"
-                  >
-                    {capStatusLabel(row.statusAfterPick)}
-                  </span>
+                  <FullCourtCapPill status={row.statusAfterPick} class="shrink-0" />
                 </div>
                 <StatGrid class="mt-3" columns={2} mobile={2}>
-                  <StatTile
-                    label="Budget after signing"
-                    size="sm"
-                    surface="tile"
-                    value={impact.warChestAfter}
-                  />
-                  <StatTile
-                    label="Payroll room after"
-                    size="sm"
-                    surface="tile"
-                    value={impact.roomAfter}
-                  />
-                  {#if signable && row.assessment.projectedPayroll !== null}
-                    <StatTile
-                      label="Payroll at legal finish"
-                      size="sm"
-                      surface="tile"
-                      value={formatMillions(row.assessment.projectedPayroll)}
-                    />
-                  {/if}
-                  {#if signable && rosterSizeAfter >= FULL_COURT_MIN_ROSTER_SIZE}
-                    <StatTile
-                      label="Absences covered after"
-                      size="sm"
-                      surface="tile"
-                      value={fullCourtAbsenceTolerance(rosterSizeAfter)}
-                    />
-                  {/if}
+                  {#each signingTiles as tile (tile.label)}
+                    <StatTile label={tile.label} size="sm" surface="tile" value={tile.value} />
+                  {/each}
                 </StatGrid>
               </div>
 
@@ -1048,7 +1007,6 @@
                   class="max-h-[38vh] divide-y divide-line-soft overflow-y-auto overscroll-contain"
                 >
                   {#each rosterPicks as pick (pick.player.playerVersionId)}
-                    {@const team = teamFor(pick.player)}
                     <li class="flex min-w-0 items-center gap-2 p-2.5">
                       <FullCourtPortrait player={pick.player} {art} size="sm" />
                       <div class="min-w-0 flex-1">
@@ -1059,20 +1017,12 @@
                         >
                           {pick.player.displayName}
                         </button>
-                        <p class="ui-micro flex min-w-0 items-center gap-1">
-                          {#if team !== null && art !== null}
-                            <TeamLogo
-                              manifest={art.manifest}
-                              franchiseId={team.franchiseId}
-                              teamExternalId={team.teamExternalId}
-                              className="h-3 w-3"
-                            />
-                          {/if}
-                          <span class="truncate"
-                            >{teamShortLabel(pick.player)} · {pick.player.seasonKey} ·
-                            {formatPositions(pick.player.positions)}</span
-                          >
-                        </p>
+                        <FullCourtTeamMeta
+                          player={pick.player}
+                          {art}
+                          logoClass="h-3 w-3"
+                          suffix={` · ${formatPositions(pick.player.positions)}`}
+                        />
                       </div>
                       <div class="shrink-0 text-right">
                         <FullCourtRating

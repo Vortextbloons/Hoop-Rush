@@ -21,6 +21,7 @@ import {
   makeLibraryGameFacts,
   makeLibraryUniverse,
 } from '../testing/hoop-legacy-library-fixtures.ts';
+import { hoopLegacyCommandRowSchema } from '../schemas/hoop-legacy-record.ts';
 import { HoopRushDatabase } from './dexie.ts';
 import { createHoopLegacyLibraryRepository } from './hoop-legacy-library.ts';
 import { createHoopLegacyUniverseRepository } from './hoop-legacy-universe.ts';
@@ -637,6 +638,137 @@ test('a stale earlier-save delete keeps a save another tab made playable', async
   }
 });
 
+test('dispatches legacy command diagnostics by kind for bundle and storage rows', () => {
+  const storageIdentity = {
+    saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION,
+    commandId: 'cmd-diagnostics',
+    universeId: 'universe-diagnostics',
+  };
+  const bundleIdentity = {
+    commandId: storageIdentity.commandId,
+    universeId: storageIdentity.universeId,
+  };
+  const fixtureCommand = makeLibraryBundle('legacy-command-diagnostics').bundle.commands.find(
+    (command) => command.kind === 'fixture',
+  );
+  if (fixtureCommand === undefined) throw new Error('Missing fixture command');
+
+  for (const { schema, identity, identityError, fixtureError, wrap } of [
+    {
+      schema: hoopLegacyBundleCommandSchema,
+      identity: bundleIdentity,
+      identityError: 'the bundle command differs from its stored receipt identity',
+      fixtureError: 'the bundle fixture receipt differs from its facts',
+      wrap: (row: object) => row,
+    },
+    {
+      schema: hoopLegacyCommandRowSchema,
+      identity: storageIdentity,
+      identityError: 'Hoop Legacy command receipt differs from its command identity',
+      fixtureError: 'Hoop Legacy fixture receipt differs from its facts',
+      wrap: (row: object) => ({
+        saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION,
+        ...row,
+      }),
+    },
+  ] as const) {
+    const unknown = schema.safeParse({ ...identity, kind: 'unknown-kind' });
+    expect(unknown.success).toBe(false);
+    if (unknown.success) throw new Error('expected unknown command kind rejection');
+    expect(unknown.error.issues).toMatchObject([
+      {
+        code: 'invalid_union',
+        path: [],
+        errors: [
+          [{ code: 'invalid_union', discriminator: 'kind', path: ['kind'], errors: [] }],
+          [
+            {
+              code: 'invalid_union',
+              discriminator: 'kind',
+              path: ['kind'],
+              errors: [],
+              options: ['season-batch', 'pregame-choice', 'playoff-batch'],
+            },
+          ],
+        ],
+      },
+    ]);
+
+    const malformed = schema.safeParse({
+      ...identity,
+      kind: 'season-batch',
+      input: { command: { commandId: 42 }, universe: {}, checkpoint: {}, facts: [{}] },
+      receipt: {
+        commandId: 42,
+        universeId: identity.universeId,
+        fixtureIds: [42],
+        stage: 'invalid',
+      },
+    });
+    expect(malformed.success).toBe(false);
+    if (malformed.success) throw new Error('expected malformed legacy command rejection');
+    const malformedOuter = malformed.error.issues[0];
+    expect(malformedOuter?.code).toBe('invalid_union');
+    if (malformedOuter?.code !== 'invalid_union') throw new Error('expected outer union issue');
+    const legacyIssues = malformedOuter.errors[1] ?? [];
+    expect(legacyIssues.length).toBeGreaterThan(0);
+    expect(legacyIssues.every((issue) => issue.path.length > 0)).toBe(true);
+    const hasLegacyIssue = (
+      code: (typeof legacyIssues)[number]['code'],
+      path: (string | number)[],
+      message: string,
+    ): boolean =>
+      legacyIssues.some(
+        (issue) =>
+          issue.code === code &&
+          JSON.stringify(issue.path) === JSON.stringify(path) &&
+          issue.message === message,
+      );
+    expect(
+      hasLegacyIssue(
+        'invalid_type',
+        ['input', 'command', 'commandId'],
+        'Invalid input: expected string, received number',
+      ),
+    ).toBe(true);
+    expect(
+      hasLegacyIssue(
+        'invalid_type',
+        ['receipt', 'fixtureIds', 0],
+        'Invalid input: expected string, received number',
+      ),
+    ).toBe(true);
+    expect(
+      hasLegacyIssue(
+        'invalid_value',
+        ['receipt', 'stage'],
+        'Invalid option: expected one of "regular-season"|"postseason"|"complete"',
+      ),
+    ).toBe(true);
+
+    const fixtureRow = wrap(fixtureCommand);
+    const identityMismatch = schema.safeParse({
+      ...fixtureRow,
+      receipt: { ...fixtureCommand.receipt, commandId: 'cmd-other' },
+    });
+    expect(identityMismatch.success).toBe(false);
+    if (identityMismatch.success) throw new Error('expected identity mismatch');
+    expect(identityMismatch.error.issues).toEqual([
+      { code: 'custom', path: ['commandId'], message: identityError },
+    ]);
+
+    const fixtureMismatch = schema.safeParse({
+      ...fixtureRow,
+      receipt: { ...fixtureCommand.receipt, fixtureId: 'hl-fixture-other' },
+    });
+    expect(fixtureMismatch.success).toBe(false);
+    if (fixtureMismatch.success) throw new Error('expected fixture mismatch');
+    expect(fixtureMismatch.error.issues).toEqual([
+      { code: 'custom', path: ['receipt'], message: fixtureError },
+    ]);
+  }
+});
+
 test('normalizes a legacy full-input bundle command to the compact command log', () => {
   const universe = makeLibraryUniverse({ universeId: 'legacy-bundle-command' });
   const facts = makeLibraryGameFacts(universe, 0);
@@ -686,15 +818,40 @@ test('normalizes a legacy full-input bundle command to the compact command log',
     payloadDigest: hoopLegacyCommitDigest(input),
     receipt,
   };
-  expect(
-    hoopLegacyBundleCommandSchema.parse({
-      commandId: input.command.commandId,
-      universeId: universe.universeId,
-      kind: 'season-batch',
-      input,
-      receipt,
-    }),
-  ).toEqual(compact);
+  const legacyCommand = {
+    commandId: input.command.commandId,
+    universeId: universe.universeId,
+    kind: 'season-batch' as const,
+    input,
+    receipt,
+  };
+  const normalizedBundle = hoopLegacyBundleCommandSchema.parse(legacyCommand);
+  expect(normalizedBundle).toEqual(compact);
+  expect(Object.keys(normalizedBundle)).toEqual([
+    'commandId',
+    'universeId',
+    'kind',
+    'input',
+    'payloadDigest',
+    'receipt',
+  ]);
+  const normalizedStorage = hoopLegacyCommandRowSchema.parse({
+    saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION,
+    ...legacyCommand,
+  });
+  expect(normalizedStorage).toEqual({
+    saveSchemaVersion: HOOP_LEGACY_SAVE_SCHEMA_VERSION,
+    ...compact,
+  });
+  expect(Object.keys(normalizedStorage)).toEqual([
+    'saveSchemaVersion',
+    'commandId',
+    'universeId',
+    'kind',
+    'input',
+    'receipt',
+    'payloadDigest',
+  ]);
   expect(hoopLegacyBundleCommandSchema.parse(compact)).toEqual(compact);
 });
 

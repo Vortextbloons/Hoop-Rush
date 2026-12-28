@@ -1,6 +1,6 @@
 import {
   FULL_COURT_COACHING_SCHEMA_VERSION,
-  FULL_COURT_DEFAULT_TACTICS,
+  FULL_COURT_DEFAULT_COACHING_PLAN,
   FULL_COURT_MAX_COACHING_RULES,
   FULL_COURT_MAX_NAMED_UNITS,
   FULL_COURT_UNIT_MINUTE_BUDGET,
@@ -18,7 +18,6 @@ import {
   type FullCourtCoachingRule,
   type FullCourtFoulTroubleRule,
   type FullCourtInterfaceLevel,
-  type FullCourtNamedUnit,
   type FullCourtPlayerHealth,
   type FullCourtTactics,
   type FullCourtTeamHealth,
@@ -54,18 +53,18 @@ export const FULL_COURT_DEFAULT_RULE_SECONDS_REMAINING = 6 * 60;
 export const FULL_COURT_DEFAULT_RULE_SCORE_MARGIN = 8;
 export const FULL_COURT_DEFAULT_FOUL_LIMIT = 4;
 
-const FULL_COURT_PACE_LABELS: Record<FullCourtTactics['pace'], string> = {
+export const FULL_COURT_PACE_LABELS: Record<FullCourtTactics['pace'], string> = {
   slow: 'Slow',
   balanced: 'Balanced',
   fast: 'Fast',
 };
-const FULL_COURT_OFFENSE_LABELS: Record<FullCourtTactics['offense'], string> = {
+export const FULL_COURT_OFFENSE_LABELS: Record<FullCourtTactics['offense'], string> = {
   balanced: 'Balanced',
   perimeter: 'Perimeter',
   interior: 'Interior',
   'ball-movement': 'Ball movement',
 };
-const FULL_COURT_DEFENSE_LABELS: Record<FullCourtTactics['defense'], string> = {
+export const FULL_COURT_DEFENSE_LABELS: Record<FullCourtTactics['defense'], string> = {
   balanced: 'Balanced',
   pressure: 'Pressure',
   'protect-paint': 'Protect paint',
@@ -137,26 +136,20 @@ function normalizeFive(
   return fullCourtIsRosterFive(candidate, rosterIds) ? [...candidate] : [...fallback];
 }
 
-function cloneRule(rule: FullCourtCoachingRule): FullCourtCoachingRule {
-  return rule.kind === 'closing-lineup' ? { ...rule, lineup: [...rule.lineup] } : { ...rule };
-}
-
-function cloneUnit(unit: FullCourtNamedUnit): FullCourtNamedUnitDraft {
-  return { ...unit, playerIds: [...unit.playerIds] };
-}
-
 export type FullCourtUnitRole = NonNullable<
   NonNullable<FullCourtCoachingPlan['hierarchy']>['unitRoles']
 >[number];
 
+function clampMinutes(minutes: number, max: number): number {
+  return Number.isFinite(minutes) ? Math.max(0, Math.min(max, Math.round(minutes))) : 0;
+}
+
 export function clampFullCourtPlayerMinutes(minutes: number): number {
-  if (!Number.isFinite(minutes)) return 0;
-  return Math.max(0, Math.min(FULL_COURT_MAX_PLAYER_MINUTES, Math.round(minutes)));
+  return clampMinutes(minutes, FULL_COURT_MAX_PLAYER_MINUTES);
 }
 
 export function clampFullCourtUnitMinutes(minutes: number): number {
-  if (!Number.isFinite(minutes)) return 0;
-  return Math.max(0, Math.min(FULL_COURT_UNIT_MINUTE_BUDGET, Math.round(minutes)));
+  return clampMinutes(minutes, FULL_COURT_UNIT_MINUTE_BUDGET);
 }
 
 /** Order-insensitive equality for a five-man lineup. */
@@ -191,6 +184,17 @@ export function fullCourtUnitRolesForLineup(
   return unitRoles?.find((entry) => entry.playerIds.every((id) => playerIds.includes(id)));
 }
 
+function withUnitRole(
+  unitRoles: FullCourtCoachingDraft['unitRoles'],
+  matched: FullCourtUnitRole | undefined,
+  replacement: FullCourtUnitRole,
+): FullCourtCoachingDraft['unitRoles'] {
+  const remaining = (unitRoles ?? []).filter((entry) => matched === undefined || entry !== matched);
+  return replacement.primaryPlayerId === undefined && replacement.floorGeneralPlayerId === undefined
+    ? remaining
+    : [...remaining, replacement];
+}
+
 /**
  * Keeps unit roles attached to their new five while dropping any role that no
  * longer belongs to the lineup.
@@ -207,17 +211,14 @@ export function fullCourtUnitRolesAfterLineupChange(
   const remaining = (unitRoles ?? []).filter((entry) => entry !== roles);
   if (fullCourtUnitRolesForLineup(remaining, playerIds) !== undefined) return remaining;
   const primary = roles.primaryPlayerId;
-  const initiator = roles.floorGeneralPlayerId;
-  const replacement: FullCourtUnitRole = {
+  const general = roles.floorGeneralPlayerId;
+  return withUnitRole(remaining, undefined, {
     playerIds: [...playerIds],
     ...(primary !== undefined && playerIds.includes(primary) ? { primaryPlayerId: primary } : {}),
-    ...(initiator !== undefined && playerIds.includes(initiator)
-      ? { floorGeneralPlayerId: initiator }
+    ...(general !== undefined && playerIds.includes(general)
+      ? { floorGeneralPlayerId: general }
       : {}),
-  };
-  return replacement.primaryPlayerId === undefined && replacement.floorGeneralPlayerId === undefined
-    ? remaining
-    : [...remaining, replacement];
+  });
 }
 
 export function fullCourtUnitRolesWithRole(
@@ -234,10 +235,7 @@ export function fullCourtUnitRolesWithRole(
   } else {
     replacement[role] = playerId;
   }
-  const remaining = (unitRoles ?? []).filter((entry) => current === undefined || entry !== current);
-  return replacement.primaryPlayerId === undefined && replacement.floorGeneralPlayerId === undefined
-    ? remaining
-    : [...remaining, replacement];
+  return withUnitRole(unitRoles, current, replacement);
 }
 
 export function firstFullCourtReadHandler(
@@ -311,32 +309,27 @@ export function fullCourtCoachingDraft(
 ): FullCourtCoachingDraft {
   const rotation = plan.rotation ?? defaultRotation;
   const rosterIdSet = new Set(rosterIds);
-  const closingFive =
-    rotation.closingFive !== undefined && fullCourtIsRosterFive(rotation.closingFive, rosterIdSet)
-      ? [...rotation.closingFive]
-      : null;
+  const hierarchy = plan.hierarchy;
   return {
-    tactics: { ...plan.tactics },
+    tactics: structuredClone(plan.tactics),
     interfaceLevel: plan.interfaceLevel ?? 'remix',
     rotationMode: plan.rotation === undefined ? 'automatic' : 'custom',
     startingFive: normalizeFive(rotation.startingFive, defaultRotation.startingFive, rosterIdSet),
     minuteTargets: rosterMinuteTargets(rosterIds, rotation),
-    closingFive,
-    units: (plan.units ?? []).map(cloneUnit),
-    rules: (plan.rules ?? []).map(cloneRule),
+    closingFive:
+      rotation.closingFive !== undefined && fullCourtIsRosterFive(rotation.closingFive, rosterIdSet)
+        ? [...rotation.closingFive]
+        : null,
+    units: structuredClone(plan.units ?? []),
+    rules: structuredClone(plan.rules ?? []),
     hierarchy: {
-      primaryPlayerId: plan.hierarchy?.primaryPlayerId ?? null,
-      secondaryPlayerId: plan.hierarchy?.secondaryPlayerId ?? null,
-      floorGeneralPlayerId: plan.hierarchy?.floorGeneralPlayerId ?? null,
+      primaryPlayerId: hierarchy?.primaryPlayerId ?? null,
+      secondaryPlayerId: hierarchy?.secondaryPlayerId ?? null,
+      floorGeneralPlayerId: hierarchy?.floorGeneralPlayerId ?? null,
     },
     staggerStars: plan.staggerStars === true,
-    passingReads: Object.fromEntries(
-      Object.entries(plan.hierarchy?.passingReads ?? {}).map(([id, reads]) => [id, [...reads]]),
-    ),
-    unitRoles: plan.hierarchy?.unitRoles?.map((unit) => ({
-      ...unit,
-      playerIds: [...unit.playerIds],
-    })),
+    passingReads: structuredClone(hierarchy?.passingReads ?? {}),
+    unitRoles: structuredClone(hierarchy?.unitRoles),
   };
 }
 
@@ -351,10 +344,9 @@ export function fullCourtStaffRotation(
 ): CoachingRotation {
   if (health == null || dayOffset == null) return defaultFullCourtCoachingRotation(team);
   const availability = fullCourtAvailabilityForGame(team, dayOffset, health);
-  if (availability.filter((entry) => entry.available).length < FULL_COURT_STARTER_SLOTS) {
-    return defaultFullCourtCoachingRotation(team);
-  }
-  return defaultFullCourtCoachingRotation({ ...team, availability });
+  return availability.filter((entry) => entry.available).length < FULL_COURT_STARTER_SLOTS
+    ? defaultFullCourtCoachingRotation(team)
+    : defaultFullCourtCoachingRotation({ ...team, availability });
 }
 
 /** The reset baseline: balanced tactics, automatic rotation, default rotation values. */
@@ -362,23 +354,16 @@ export function defaultFullCourtCoachingDraft(
   defaultRotation: CoachingRotation,
   rosterIds: readonly string[],
 ): FullCourtCoachingDraft {
-  return {
-    tactics: { ...FULL_COURT_DEFAULT_TACTICS },
-    interfaceLevel: 'remix',
-    rotationMode: 'automatic',
-    startingFive: [...defaultRotation.startingFive],
-    minuteTargets: rosterMinuteTargets(rosterIds, defaultRotation),
-    closingFive:
-      defaultRotation.closingFive === undefined ? null : [...defaultRotation.closingFive],
-    units: [],
-    rules: [],
-    hierarchy: {
-      primaryPlayerId: null,
-      secondaryPlayerId: null,
-      floorGeneralPlayerId: null,
-    },
-    staggerStars: false,
-  };
+  const draft = fullCourtCoachingDraft(
+    FULL_COURT_DEFAULT_COACHING_PLAN,
+    defaultRotation,
+    rosterIds,
+  );
+  draft.closingFive =
+    defaultRotation.closingFive === undefined ? null : [...defaultRotation.closingFive];
+  delete draft.passingReads;
+  delete draft.unitRoles;
+  return draft;
 }
 
 /** Emits the contract hierarchy, or `undefined` when no role is assigned. */
@@ -396,50 +381,41 @@ export function fullCourtOffensiveHierarchy(
 }
 
 export function fullCourtCoachingPlan(draft: FullCourtCoachingDraft): FullCourtCoachingPlan {
-  const tactics: FullCourtTactics = { ...draft.tactics };
-  const rules = draft.rules.map(cloneRule);
   const hierarchy = fullCourtOffensiveHierarchy(draft.hierarchy);
   const passingReads = draft.passingReads ?? {};
   const unitRoles = (draft.unitRoles ?? []).filter((entry) =>
-    draft.units.some((unit) => unit.playerIds.every((id) => entry.playerIds.includes(id))),
+    draft.units.some((unit) => entry.playerIds.every((id) => unit.playerIds.includes(id))),
   );
   const offensePlan = {
     ...hierarchy,
     ...(Object.keys(passingReads).length === 0
       ? {}
-      : {
-          passingReads: Object.fromEntries(
-            Object.entries(passingReads).map(([id, reads]) => [id, [...reads]]),
-          ),
-        }),
-    ...(unitRoles.length === 0
-      ? {}
-      : { unitRoles: unitRoles.map((unit) => ({ ...unit, playerIds: [...unit.playerIds] })) }),
+      : { passingReads: structuredClone(passingReads) }),
+    ...(unitRoles.length === 0 ? {} : { unitRoles: structuredClone(unitRoles) }),
   };
   const units = draft.units.map((unit) => ({
     ...unit,
     name: unit.name.trim().normalize(),
     playerIds: [...unit.playerIds],
   }));
-  const trailing = {
+  const rules = structuredClone(draft.rules);
+  const rotation =
+    draft.rotationMode === 'custom'
+      ? {
+          startingFive: [...draft.startingFive],
+          minuteTargets: { ...draft.minuteTargets },
+          ...(draft.closingFive === null ? {} : { closingFive: [...draft.closingFive] }),
+        }
+      : undefined;
+  return {
+    schemaVersion: FULL_COURT_COACHING_SCHEMA_VERSION,
+    tactics: { ...draft.tactics },
+    ...(rotation === undefined ? {} : { rotation }),
     ...(units.length === 0 ? {} : { units }),
     ...(rules.length === 0 ? {} : { rules }),
     ...(Object.keys(offensePlan).length === 0 ? {} : { hierarchy: offensePlan }),
     ...(draft.staggerStars ? { staggerStars: true } : {}),
     ...(draft.interfaceLevel === 'remix' ? {} : { interfaceLevel: draft.interfaceLevel }),
-  };
-  if (draft.rotationMode === 'automatic') {
-    return { schemaVersion: FULL_COURT_COACHING_SCHEMA_VERSION, tactics, ...trailing };
-  }
-  return {
-    schemaVersion: FULL_COURT_COACHING_SCHEMA_VERSION,
-    tactics,
-    rotation: {
-      startingFive: [...draft.startingFive],
-      minuteTargets: { ...draft.minuteTargets },
-      ...(draft.closingFive === null ? {} : { closingFive: [...draft.closingFive] }),
-    },
-    ...trailing,
   };
 }
 
@@ -448,21 +424,25 @@ export function fullCourtMinuteSummary(displayedMinutes: number): string {
   if (displayedMinutes === FULL_COURT_MINUTE_TOTAL) {
     return `All ${String(FULL_COURT_MINUTE_TOTAL)} minutes assigned.`;
   }
-  if (displayedMinutes < FULL_COURT_MINUTE_TOTAL) {
-    const amount = FULL_COURT_MINUTE_TOTAL - displayedMinutes;
-    return `${String(amount)} ${amount === 1 ? 'minute' : 'minutes'} left to assign.`;
-  }
-  const amount = displayedMinutes - FULL_COURT_MINUTE_TOTAL;
-  return `${String(amount)} ${amount === 1 ? 'minute' : 'minutes'} over ${String(FULL_COURT_MINUTE_TOTAL)}.`;
+  const amount = Math.abs(FULL_COURT_MINUTE_TOTAL - displayedMinutes);
+  const unit = amount === 1 ? 'minute' : 'minutes';
+  return displayedMinutes < FULL_COURT_MINUTE_TOTAL
+    ? `${String(amount)} ${unit} left to assign.`
+    : `${String(amount)} ${unit} over ${String(FULL_COURT_MINUTE_TOTAL)}.`;
 }
 
 /** Shared shortfall copy for validation and the rotation warning banner. */
 export function fullCourtMinuteGapMessage(remainingMinutes: number): string | null {
   if (remainingMinutes === 0) return null;
   const amount = Math.abs(remainingMinutes);
+  const unit = amount === 1 ? 'minute' : 'minutes';
   return remainingMinutes > 0
-    ? `Add ${String(amount)} more ${amount === 1 ? 'minute' : 'minutes'} to reach ${String(FULL_COURT_MINUTE_TOTAL)}.`
-    : `Remove ${String(amount)} ${amount === 1 ? 'minute' : 'minutes'} to reach ${String(FULL_COURT_MINUTE_TOTAL)}.`;
+    ? `Add ${String(amount)} more ${unit} to reach ${String(FULL_COURT_MINUTE_TOTAL)}.`
+    : `Remove ${String(amount)} ${unit} to reach ${String(FULL_COURT_MINUTE_TOTAL)}.`;
+}
+
+function integerInRange(value: number, min: number, max: number): boolean {
+  return Number.isInteger(value) && value >= min && value <= max;
 }
 
 export function validateFullCourtCoachingDraft(
@@ -476,117 +456,104 @@ export function validateFullCourtCoachingDraft(
   const remainingMinutes = FULL_COURT_MINUTE_TOTAL - totalMinutes;
   const errors: string[] = [];
   const rosterIdSet = new Set(rosterIds);
+  const addError = (condition: boolean, message: string): void => {
+    if (condition) errors.push(message);
+  };
 
-  if (draft.rules.length > FULL_COURT_MAX_RULES) {
-    errors.push(`Use ${String(FULL_COURT_MAX_RULES)} coaching rules or fewer.`);
-  }
-  if (!fullCourtCoachingRuleIdsUnique(draft.rules)) {
-    errors.push('Every coaching rule needs a unique id.');
-  }
-  if (fullCourtNamedUnitPlannedMinutes(draft.units) > FULL_COURT_UNIT_MINUTE_BUDGET) {
-    errors.push(
-      `Named units share ${String(FULL_COURT_UNIT_MINUTE_BUDGET)} planned minutes in the second quarter.`,
-    );
-  }
+  addError(
+    draft.rules.length > FULL_COURT_MAX_RULES,
+    `Use ${String(FULL_COURT_MAX_RULES)} coaching rules or fewer.`,
+  );
+  addError(!fullCourtCoachingRuleIdsUnique(draft.rules), 'Every coaching rule needs a unique id.');
+  addError(
+    fullCourtNamedUnitPlannedMinutes(draft.units) > FULL_COURT_UNIT_MINUTE_BUDGET,
+    `Named units share ${String(FULL_COURT_UNIT_MINUTE_BUDGET)} planned minutes in the second quarter.`,
+  );
   const hierarchyIds = [
     draft.hierarchy.primaryPlayerId,
     draft.hierarchy.secondaryPlayerId,
     draft.hierarchy.floorGeneralPlayerId,
   ].filter((playerId): playerId is string => playerId !== null);
-  if (!fullCourtPlayerIdsOnRoster(hierarchyIds, rosterIdSet)) {
-    errors.push('The scoring hierarchy includes a player outside your roster.');
-  }
-  if (fullCourtScoringOptionsConflict(draft.hierarchy)) {
-    errors.push('Choose different primary and second scoring options.');
-  }
-  if (draft.units.length > FULL_COURT_MAX_UNITS) {
-    errors.push(`Use ${String(FULL_COURT_MAX_UNITS)} named units or fewer.`);
-  }
+  addError(
+    !fullCourtPlayerIdsOnRoster(hierarchyIds, rosterIdSet),
+    'The scoring hierarchy includes a player outside your roster.',
+  );
+  addError(
+    fullCourtScoringOptionsConflict(draft.hierarchy),
+    'Choose different primary and second scoring options.',
+  );
+  addError(
+    draft.units.length > FULL_COURT_MAX_UNITS,
+    `Use ${String(FULL_COURT_MAX_UNITS)} named units or fewer.`,
+  );
   const unitNames = new Set<string>();
   for (const unit of draft.units) {
     const name = unit.name.trim();
-    if (name.length === 0 || name.length > FULL_COURT_UNIT_NAME_MAX_LENGTH) {
-      errors.push(
-        `Name each named unit in ${String(FULL_COURT_UNIT_NAME_MAX_LENGTH)} characters or fewer.`,
-      );
-    }
+    addError(
+      name.length === 0 || name.length > FULL_COURT_UNIT_NAME_MAX_LENGTH,
+      `Name each named unit in ${String(FULL_COURT_UNIT_NAME_MAX_LENGTH)} characters or fewer.`,
+    );
     const key = namedUnitNameKey(name);
-    if (unitNames.has(key)) {
-      errors.push('Named unit names must be unique.');
-    }
+    addError(unitNames.has(key), 'Named unit names must be unique.');
     unitNames.add(key);
-    if (!fullCourtIsRosterFive(unit.playerIds, rosterIdSet)) {
-      errors.push(
-        `Named unit ${name.length === 0 ? '(unnamed)' : name} needs five different players from your roster.`,
-      );
-    }
+    addError(
+      !fullCourtIsRosterFive(unit.playerIds, rosterIdSet),
+      `Named unit ${name.length === 0 ? '(unnamed)' : name} needs five different players from your roster.`,
+    );
   }
   for (const rule of draft.rules) {
     if (rule.kind === 'closing-lineup') {
-      if (!fullCourtIsRosterFive(rule.lineup, rosterIdSet)) {
-        errors.push(`Rule ${rule.ruleId} needs five different players from your roster.`);
-      }
-      if (
-        !Number.isInteger(rule.secondsRemainingMax) ||
-        rule.secondsRemainingMax < 0 ||
-        rule.secondsRemainingMax > FULL_COURT_REGULATION_SECONDS ||
-        !Number.isInteger(rule.scoreMarginMax) ||
-        rule.scoreMarginMax < 0 ||
-        rule.scoreMarginMax > FULL_COURT_MAX_RULE_SCORE_MARGIN
-      ) {
-        errors.push(`Rule ${rule.ruleId} has an out-of-range time or score margin.`);
-      }
+      addError(
+        !fullCourtIsRosterFive(rule.lineup, rosterIdSet),
+        `Rule ${rule.ruleId} needs five different players from your roster.`,
+      );
+      addError(
+        !integerInRange(rule.secondsRemainingMax, 0, FULL_COURT_REGULATION_SECONDS) ||
+          !integerInRange(rule.scoreMarginMax, 0, FULL_COURT_MAX_RULE_SCORE_MARGIN),
+        `Rule ${rule.ruleId} has an out-of-range time or score margin.`,
+      );
     } else {
-      if (!fullCourtPlayerIdsOnRoster([rule.playerId], rosterIdSet)) {
-        errors.push(`Rule ${rule.ruleId} names a player outside your roster.`);
-      }
-      if (!fullCourtFoulTroubleReplacementValid(rule, rosterIdSet)) {
-        errors.push(`Rule ${rule.ruleId} needs a different replacement from your roster.`);
-      }
-      if (
-        !Number.isInteger(rule.foulLimit) ||
-        rule.foulLimit < 1 ||
-        rule.foulLimit > FULL_COURT_MAX_RULE_FOUL_LIMIT
-      ) {
-        errors.push(
-          `Rule ${rule.ruleId} needs a foul limit between 1 and ${String(FULL_COURT_MAX_RULE_FOUL_LIMIT)}.`,
-        );
-      }
+      addError(
+        !fullCourtPlayerIdsOnRoster([rule.playerId], rosterIdSet),
+        `Rule ${rule.ruleId} names a player outside your roster.`,
+      );
+      addError(
+        !fullCourtFoulTroubleReplacementValid(rule, rosterIdSet),
+        `Rule ${rule.ruleId} needs a different replacement from your roster.`,
+      );
+      addError(
+        !integerInRange(rule.foulLimit, 1, FULL_COURT_MAX_RULE_FOUL_LIMIT),
+        `Rule ${rule.ruleId} needs a foul limit between 1 and ${String(FULL_COURT_MAX_RULE_FOUL_LIMIT)}.`,
+      );
     }
   }
 
   if (draft.rotationMode === 'custom') {
-    const rosterIdSet = new Set(rosterIds);
-    if (!fullCourtIsRosterFive(draft.startingFive, rosterIdSet)) {
-      errors.push('Choose five different starters from your roster.');
-    }
-    if (
+    addError(
+      !fullCourtIsRosterFive(draft.startingFive, rosterIdSet),
+      'Choose five different starters from your roster.',
+    );
+    addError(
       rosterIds.length < FULL_COURT_STARTER_SLOTS ||
-      rosterIds.some((playerId) => {
-        const minutes = draft.minuteTargets[playerId];
-        return (
-          minutes === undefined ||
-          !Number.isInteger(minutes) ||
-          minutes < 0 ||
-          minutes > FULL_COURT_MAX_PLAYER_MINUTES
-        );
-      })
-    ) {
-      errors.push(
-        `Use whole minutes between 0 and ${String(FULL_COURT_MAX_PLAYER_MINUTES)} for every player.`,
-      );
-    }
-    if (remainingMinutes !== 0) {
-      const message = fullCourtMinuteGapMessage(remainingMinutes);
-      if (message !== null) errors.push(message);
-    }
-    if (draft.closingFive !== null && !fullCourtIsRosterFive(draft.closingFive, rosterIdSet)) {
-      errors.push('Choose five different closers from your roster.');
-    }
+        rosterIds.some((playerId) => {
+          const minutes = draft.minuteTargets[playerId];
+          return (
+            minutes === undefined || !integerInRange(minutes, 0, FULL_COURT_MAX_PLAYER_MINUTES)
+          );
+        }),
+      `Use whole minutes between 0 and ${String(FULL_COURT_MAX_PLAYER_MINUTES)} for every player.`,
+    );
+    const gapMessage = fullCourtMinuteGapMessage(remainingMinutes);
+    if (gapMessage !== null) errors.push(gapMessage);
+    addError(
+      draft.closingFive !== null && !fullCourtIsRosterFive(draft.closingFive, rosterIdSet),
+      'Choose five different closers from your roster.',
+    );
     const selected = [...draft.startingFive, ...(draft.closingFive ?? [])];
-    if (selected.some((playerId) => (draft.minuteTargets[playerId] ?? 0) <= 0)) {
-      errors.push('Assign at least one minute to each starter and closer.');
-    }
+    addError(
+      selected.some((playerId) => (draft.minuteTargets[playerId] ?? 0) <= 0),
+      'Assign at least one minute to each starter and closer.',
+    );
   }
 
   return {
@@ -603,6 +570,7 @@ export function validateFullCourtCoachingDraft(
  */
 export function fullCourtCoachingSignature(plan: FullCourtCoachingPlan): string {
   const rotation = plan.rotation;
+  const hierarchy = plan.hierarchy;
   const minutes = Object.entries(rotation?.minuteTargets ?? {}).sort(([left], [right]) =>
     left < right ? -1 : left > right ? 1 : 0,
   );
@@ -630,13 +598,13 @@ export function fullCourtCoachingSignature(plan: FullCourtCoachingPlan): string 
         : [rule.ruleId, rule.kind, rule.playerId, rule.foulLimit, rule.replacementPlayerId ?? null],
     ),
     hierarchy: [
-      plan.hierarchy?.primaryPlayerId ?? null,
-      plan.hierarchy?.secondaryPlayerId ?? null,
-      plan.hierarchy?.floorGeneralPlayerId ?? null,
-      Object.entries(plan.hierarchy?.passingReads ?? {}).sort(([left], [right]) =>
+      hierarchy?.primaryPlayerId ?? null,
+      hierarchy?.secondaryPlayerId ?? null,
+      hierarchy?.floorGeneralPlayerId ?? null,
+      Object.entries(hierarchy?.passingReads ?? {}).sort(([left], [right]) =>
         left.localeCompare(right),
       ),
-      plan.hierarchy?.unitRoles ?? [],
+      hierarchy?.unitRoles ?? [],
     ],
   });
 }
@@ -668,10 +636,9 @@ export function fullCourtPlayerHealthView(
     };
   }
   const load = Math.round((health.loadBasisPoints / 100) * 10) / 10;
-  if (health.loadBasisPoints >= FULL_COURT_HEAVY_LOAD) {
-    return { tone: 'fatigued', label: `Heavy load ${String(load)}%` };
-  }
-  return { tone: 'available', label: `Load ${String(load)}%` };
+  return health.loadBasisPoints >= FULL_COURT_HEAVY_LOAD
+    ? { tone: 'fatigued', label: `Heavy load ${String(load)}%` }
+    : { tone: 'available', label: `Load ${String(load)}%` };
 }
 
 export interface FullCourtTeamMinutesRow {
@@ -713,11 +680,7 @@ function fullCourtRotationProjection(
       startingFive: draft.startingFive,
       minuteTargets: draft.minuteTargets,
       ...(draft.closingFive === null ? {} : { closingFive: draft.closingFive }),
-      units: draft.units.map((unit) => ({
-        name: unit.name,
-        playerIds: unit.playerIds,
-        ...(unit.plannedMinutes === undefined ? {} : { plannedMinutes: unit.plannedMinutes }),
-      })),
+      units: draft.units,
       rules: draft.rules,
       staggerStars: draft.staggerStars,
     };
@@ -763,16 +726,15 @@ export function fullCourtTeamMinutes(
     const projectedEnergy = projection?.energy[index] ?? null;
     const projectedMinutes =
       projectedSeconds === null ? null : Math.round((projectedSeconds / 60) * 10) / 10;
+    const playerHealth = health?.players[player.playerId];
     return {
       player,
       starterSlot: starterSlot === -1 ? null : starterSlot,
       minutes: target,
       savedMinutes: savedMinutes?.[player.playerId] ?? null,
       closer: closers.has(player.playerId),
-      health: fullCourtPlayerHealthView(health?.players[player.playerId], dayOffset),
-      cumulativeLoad: Math.round(
-        (health?.players[player.playerId]?.cumulativeLoadBasisPoints ?? 0) / 100,
-      ),
+      health: fullCourtPlayerHealthView(playerHealth, dayOffset),
+      cumulativeLoad: Math.round((playerHealth?.cumulativeLoadBasisPoints ?? 0) / 100),
       projection:
         projectedMinutes === null || projectedEnergy === null
           ? null
@@ -894,12 +856,12 @@ export function rebalanceFullCourtMinuteTargets(
   lastMinutesEdit: string | null,
   lockedIds: ReadonlySet<string> = new Set(),
 ): Record<string, number> {
-  const pinned = [...draft.startingFive, ...(draft.closingFive ?? [])];
+  const pinned = new Set([...draft.startingFive, ...(draft.closingFive ?? [])]);
   const targets = Object.fromEntries(
     rosterIds.map((id) => [
       id,
       Math.max(
-        pinned.includes(id) ? 1 : 0,
+        pinned.has(id) ? 1 : 0,
         Math.min(FULL_COURT_MAX_PLAYER_MINUTES, Math.round(draft.minuteTargets[id] ?? 0)),
       ),
     ]),
@@ -919,7 +881,7 @@ export function rebalanceFullCourtMinuteTargets(
     for (const id of order) {
       if (remaining === 0) break;
       const next = (targets[id] ?? 0) + step;
-      if (next < (pinned.includes(id) ? 1 : 0) || next > FULL_COURT_MAX_PLAYER_MINUTES) continue;
+      if (next < (pinned.has(id) ? 1 : 0) || next > FULL_COURT_MAX_PLAYER_MINUTES) continue;
       if (id === lastMinutesEdit && changed) continue;
       targets[id] = next;
       remaining -= step;

@@ -476,7 +476,7 @@
             <p class="mt-1 font-mono text-[9px] text-muted-foreground">
               {formatMillions(line.salaryDollars)} · {line.gamesPlayed} GP
             </p>
-            <dl class="mt-3 grid grid-cols-3 gap-1 border-t border-line-soft pt-2.5">
+            <dl class="mt-3 grid grid-cols-3 gap-x-2 gap-y-2 border-t border-line-soft pt-2.5">
               <div>
                 <dt class="ui-micro">PTS</dt>
                 <dd class="text-sm font-extrabold tabular-nums">
@@ -495,15 +495,15 @@
                   {formatAverage(line.assists, line.gamesPlayed)}
                 </dd>
               </div>
-              <div>
+              <div class="min-w-0">
                 <dt class="ui-micro">TS%</dt>
-                <dd class="text-sm font-extrabold tabular-nums">
+                <dd class="text-xs font-extrabold whitespace-nowrap tabular-nums">
                   {trueShootingPct(line.points, line.fieldGoalsAttempted, line.freeThrowsAttempted)}
                 </dd>
               </div>
-              <div>
+              <div class="min-w-0">
                 <dt class="ui-micro">USG%</dt>
-                <dd class="text-sm font-extrabold tabular-nums">
+                <dd class="text-xs font-extrabold whitespace-nowrap tabular-nums">
                   {usagePct(
                     usagePossessions(
                       line.fieldGoalsAttempted,
@@ -595,7 +595,8 @@
           rows={statRows}
           rowKey={(line) => `${line.slot}:${line.phase}`}
           caption={`${comparing ? 'Regular season and postseason' : statsView === 'postseason' ? 'Postseason' : 'Regular season'} averages for the five signed slots`}
-          tableClass="min-w-[860px] text-xs"
+          stickyIdentity
+          tableClass="text-xs [&_.ui-stats-player-cell]:w-44"
           rowClass={(line) => {
             if (!comparing) return 'border-b border-border/40';
             return line.phase === 'postseason' ? 'border-b border-border/60 bg-surface-2' : '';
@@ -608,7 +609,7 @@
               <span class="sr-only">{line.displayName} {line.slot}</span>
               <span class="pl-11 font-mono text-[9px] text-muted-foreground">Postseason</span>
             {:else}
-              <div class="flex min-w-40 items-center gap-2">
+              <span class="ui-stats-player">
                 {#if manifest && face}
                   <PlayerFace
                     player={face}
@@ -617,18 +618,17 @@
                     fallbackInitials={initialsOf(line.displayName)}
                   />
                 {:else}
-                  <span
-                    class="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-surface-3 font-display text-xs text-muted-foreground"
-                    >{initialsOf(line.displayName)}</span
-                  >
+                  <span class="ui-stats-player-fallback">{initialsOf(line.displayName)}</span>
                 {/if}
-                <span
-                  ><span class="block">{line.displayName}</span><span
-                    class="font-mono text-[9px] text-muted-foreground"
+                <span class="ui-stats-player-text">
+                  <span class="ui-stats-player-name" title={line.displayName}
+                    >{line.displayName}</span
+                  >
+                  <span class="ui-stats-player-meta"
                     >{line.slot}{comparing ? ' · Regular season' : ''}</span
-                  ></span
-                >
-              </div>
+                  >
+                </span>
+              </span>
             {/if}
           {/snippet}
         </PlayerStatsSection>

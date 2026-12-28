@@ -12,7 +12,7 @@ import {
 import { classifyArchetype } from '../../domain/archetypes.ts';
 import { compareStrings } from '../../domain/math.ts';
 import { playableSlotGroups } from '../../domain/positions.ts';
-import { defaultFullCourtCoachingRotation } from './coaching.ts';
+import { defaultFullCourtCoachingRotation, fullCourtIsRosterFive } from './coaching.ts';
 
 const SLOT_LABELS = ['PG', 'SG', 'SF', 'PF', 'C'] as const;
 const AMBIGUITY_SCORE_EPSILON = 0.5;
@@ -77,10 +77,8 @@ function resolveRotationSlots(
   const customMinutes = rotation?.minuteTargets;
   const hasValidCustom =
     customStarters !== undefined &&
-    customStarters.length === 5 &&
-    new Set(customStarters).size === 5 &&
-    customStarters.every((id) => byId.has(id)) &&
-    customMinutes !== undefined;
+    customMinutes !== undefined &&
+    fullCourtIsRosterFive(customStarters, new Set(byId.keys()));
 
   const activeRotation = hasValidCustom
     ? { startingFive: customStarters, minuteTargets: customMinutes }

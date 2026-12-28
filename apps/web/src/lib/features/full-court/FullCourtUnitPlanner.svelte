@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { SimulationPlayer } from '@hoop-rush/data-contracts';
   import Button from '#lib/components/ui/Button.svelte';
+  import { FULL_COURT_SELECT_CLASS } from './full-court-controls.ts';
   import type { FullCourtArt } from './full-court-art.ts';
   import {
     FULL_COURT_MAX_UNITS,
@@ -10,10 +11,14 @@
     fullCourtLineupMatches,
     type FullCourtNamedUnitDraft,
   } from './full-court-coaching-presenter.ts';
+  import FullCourtField from './FullCourtField.svelte';
   import FullCourtLineupSlots from './FullCourtLineupSlots.svelte';
   import FullCourtPortrait from './FullCourtPortrait.svelte';
+  import FullCourtSelect from './FullCourtSelect.svelte';
 
   const SLOTS = [0, 1, 2, 3, 4] as const;
+  const OPEN_STYLE =
+    'background-image: repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in srgb, var(--color-line-soft) 70%, transparent) 4px 5px)';
 
   let {
     units,
@@ -80,42 +85,52 @@
   }
 </script>
 
-<div class="unit-plan">
-  <div class="unit-strip-wrap">
-    <div class="unit-strip-head">
+<div class="grid gap-3">
+  <div class="rounded-xl border border-line-soft bg-surface-1 p-3">
+    <div class="flex items-baseline justify-between gap-2">
       <p class="ui-label">Second-quarter plan</p>
-      <p class="ui-micro" data-over={overBudget}>
+      <p class="ui-micro {overBudget ? 'text-negative' : ''}">
         {planned} / {FULL_COURT_UNIT_MINUTE_BUDGET} min
       </p>
     </div>
     <div
-      class="unit-strip"
-      data-over={overBudget}
+      class="mt-1.5 flex h-6 overflow-hidden rounded-md bg-surface-3"
       role="img"
       aria-label={`Second-quarter unit plan: ${String(planned)} of ${String(FULL_COURT_UNIT_MINUTE_BUDGET)} minutes across ${String(segments.length)} ${segments.length === 1 ? 'named unit' : 'named units'}`}
     >
       {#each segments as segment, index (segment.unit.name + String(segment.index))}
         <span
-          class="unit-strip-segment"
+          class="flex min-w-0 items-center justify-center gap-1 overflow-hidden bg-primary px-1.5 font-mono text-[9px] font-bold whitespace-nowrap text-primary-foreground {index >
+          0
+            ? 'border-l border-background/65'
+            : ''}"
           style:width={`${String(((segment.unit.plannedMinutes ?? 0) / FULL_COURT_UNIT_MINUTE_BUDGET) * 100)}%`}
           style:opacity={`${String(Math.max(0.45, 1 - index * 0.1))}`}
         >
-          <span class="unit-strip-label">{segment.unit.name || 'Unit'}</span>
-          <span class="unit-strip-min">{segment.unit.plannedMinutes}</span>
+          <span class="truncate">{segment.unit.name || 'Unit'}</span>
+          <span class="opacity-75">{segment.unit.plannedMinutes}</span>
         </span>
       {/each}
       {#if overBudget}
-        <span class="unit-strip-over">Over budget</span>
+        <span
+          class="flex flex-1 items-center justify-center bg-negative px-1.5 font-mono text-[9px] font-bold whitespace-nowrap text-destructive-foreground"
+        >
+          Over budget
+        </span>
       {:else if remaining > 0}
         <span
-          class="unit-strip-open"
+          class="flex min-w-0 items-center justify-center bg-surface-2 px-1.5 font-mono text-[9px] font-bold whitespace-nowrap text-muted-foreground {segments.length >
+          0
+            ? 'border-l border-background/65'
+            : ''}"
+          style={OPEN_STYLE}
           style:width={`${String((remaining / FULL_COURT_UNIT_MINUTE_BUDGET) * 100)}%`}
         >
           Open
         </span>
       {/if}
     </div>
-    <div class="unit-strip-scale" aria-hidden="true">
+    <div class="ui-micro mt-1 flex justify-between" aria-hidden="true">
       <span>Tip-off Q2</span>
       <span>12:00</span>
     </div>
@@ -129,24 +144,21 @@
       <div class="mt-2 grid grid-cols-2 gap-2">
         {#each [{ unit: first, side: 'First' }, { unit: second, side: 'Second' }] as item (item.side)}
           <div class="min-w-0 rounded-lg bg-surface-2 p-2">
-            <label class="grid grid-cols-[minmax(0,1fr)] gap-1 text-xs">
-              <span class="ui-label">{item.side} unit</span>
-              <select
-                class="min-h-11 min-w-0 rounded-md border border-line-soft bg-surface-1 px-1.5 text-sm"
-                value={units.indexOf(item.unit)}
-                onchange={(event) => {
-                  const index = Number(event.currentTarget.value);
-                  if (item.side === 'First') firstIndex = index;
-                  else secondIndex = index;
-                }}
-              >
-                {#each units as unit, index (index)}
-                  <option value={index}>{unit.name || `Unit ${index + 1}`}</option>
-                {/each}
-              </select>
-            </label>
+            <FullCourtSelect
+              label={`${item.side} unit`}
+              labelClass="ui-label"
+              value={String(units.indexOf(item.unit))}
+              onchange={(raw) => {
+                if (item.side === 'First') firstIndex = Number(raw);
+                else secondIndex = Number(raw);
+              }}
+            >
+              {#each units as unit, index (index)}
+                <option value={index}>{unit.name || `Unit ${index + 1}`}</option>
+              {/each}
+            </FullCourtSelect>
             <p class="mt-2 text-sm font-semibold">{item.unit.plannedMinutes ?? 0} planned min</p>
-            <ul class="mt-1 space-y-1 text-xs break-words">
+            <ul class="mt-1 list-none space-y-1 p-0 text-xs break-words">
               {#each unitPlayers(item.unit) as player (player.playerId)}
                 <li>{player.displayName}</li>
               {/each}
@@ -157,7 +169,7 @@
       {#if first !== second && (first.plannedMinutes ?? 0) !== (second.plannedMinutes ?? 0)}
         {#if compare.length > 0}
           <p class="ui-label mt-3">Player minutes after swapping</p>
-          <ul class="mt-1 grid gap-1 text-sm sm:grid-cols-2">
+          <ul class="mt-1 grid list-none gap-1 p-0 text-sm sm:grid-cols-2">
             {#each compare as { player, minutes } (player.playerId)}
               <li>{player.displayName} · {minutes > 0 ? '+' : ''}{minutes} min</li>
             {/each}
@@ -175,31 +187,35 @@
   {/if}
 
   {#if units.length === 0}
-    <p class="unit-empty">
+    <p
+      class="rounded-lg border border-dashed border-line-soft px-3 py-2.5 text-xs leading-relaxed text-muted-foreground"
+    >
       No named units. Add a five you can reuse in a closing rule or copy to the closing five.
     </p>
   {:else}
-    <ul class="unit-list">
+    <ul class="grid list-none gap-2 p-0">
       {#each units as unit, index (index)}
         {@const players = unitPlayers(unit)}
-        <li class="unit-card">
-          <div class="unit-card-head">
-            <div class="unit-portraits" aria-hidden="true">
+        <li class="rounded-xl border border-line-soft bg-surface-1 p-3">
+          <div class="flex flex-wrap items-end justify-between gap-2.5">
+            <div class="flex items-center gap-1" aria-hidden="true">
               {#each SLOTS as slot (slot)}
                 {@const player = playerById.get(unit.playerIds[slot] ?? '')}
                 {#if player !== undefined}
                   <FullCourtPortrait {player} {art} size="xs" />
                 {:else}
-                  <span class="unit-portrait-empty">+</span>
+                  <span
+                    class="grid size-6 place-items-center rounded-full border border-dashed border-line-soft text-[10px] text-muted-foreground"
+                    >+</span
+                  >
                 {/if}
               {/each}
             </div>
-            <label class="unit-minutes">
-              <span class="ui-micro">Planned minutes</span>
-              <span class="unit-minutes-control">
+            <FullCourtField label="Planned minutes" class="min-w-44 flex-1">
+              <span class="flex min-w-0 items-center gap-1.5">
                 <input
                   type="range"
-                  class="ui-range unit-minutes-slider"
+                  class="ui-range min-w-0 flex-1 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                   min="0"
                   max={FULL_COURT_UNIT_MINUTE_BUDGET}
                   step="1"
@@ -216,7 +232,7 @@
                   min="0"
                   max={FULL_COURT_UNIT_MINUTE_BUDGET}
                   step="1"
-                  class="unit-minutes-input"
+                  class="min-h-8 w-11 shrink-0 rounded-md border border-line-soft bg-surface-2 px-1 text-center font-mono text-xs tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
                   value={unit.plannedMinutes ?? 0}
                   disabled={locked}
                   aria-label={`Planned minutes for ${unit.name || 'unit'}`}
@@ -225,21 +241,20 @@
                 />
                 <span class="ui-micro" aria-hidden="true">min</span>
               </span>
-            </label>
+            </FullCourtField>
           </div>
 
-          <div class="unit-card-controls">
-            <label class="min-w-0 flex-1">
-              <span class="ui-micro">Unit name</span>
+          <div class="mt-2.5 flex flex-wrap items-end gap-2">
+            <FullCourtField label="Unit name" class="min-w-44 flex-1">
               <input
                 type="text"
-                class="unit-name"
+                class={FULL_COURT_SELECT_CLASS}
                 maxlength={FULL_COURT_UNIT_NAME_MAX_LENGTH}
                 value={unit.name}
                 disabled={locked}
                 oninput={(event) => onRename(index, event.currentTarget.value)}
               />
-            </label>
+            </FullCourtField>
             <div class="flex flex-wrap gap-1.5">
               <Button
                 tone="secondary"
@@ -274,22 +289,24 @@
           </div>
 
           {#if matchesClosingFive(unit)}
-            <p class="unit-closing">Current closing five</p>
+            <p class="ui-micro mt-1.5 text-accent">Current closing five</p>
           {/if}
           {#if players.length < SLOTS.length}
-            <p class="unit-warning">
+            <p class="mt-1.5 text-[11px] leading-snug font-semibold text-accent">
               This unit has {players.length} of 5 players. Choose a full five to use it.
             </p>
           {/if}
           {#if unit.name.trim().length === 0}
-            <p class="unit-warning">Give this unit a name so you can find it in a rule.</p>
+            <p class="mt-1.5 text-[11px] leading-snug font-semibold text-accent">
+              Give this unit a name so you can find it in a rule.
+            </p>
           {/if}
         </li>
       {/each}
     </ul>
   {/if}
 
-  <div class="mt-3">
+  <div class="mt-1">
     <Button
       tone="secondary"
       type="button"
@@ -300,223 +317,3 @@
     </Button>
   </div>
 </div>
-
-<style>
-  .unit-plan {
-    display: grid;
-    gap: 0.75rem;
-  }
-
-  .unit-strip-wrap {
-    padding: 0.65rem 0.7rem;
-    border: 1px solid var(--color-line-soft);
-    border-radius: 0.75rem;
-    background: var(--color-surface-1);
-  }
-
-  .unit-strip-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.5rem;
-  }
-
-  .unit-strip-head [data-over='true'] {
-    color: var(--color-negative);
-  }
-
-  .unit-strip {
-    display: flex;
-    height: 1.55rem;
-    margin-top: 0.45rem;
-    overflow: hidden;
-    border-radius: 0.45rem;
-    background: var(--color-surface-3);
-  }
-
-  .unit-strip-segment,
-  .unit-strip-open,
-  .unit-strip-over {
-    display: flex;
-    min-width: 0;
-    align-items: center;
-    justify-content: center;
-    gap: 0.25rem;
-    overflow: hidden;
-    padding: 0 0.35rem;
-    background: var(--color-primary);
-    color: var(--color-primary-foreground);
-    font-family: var(--font-mono);
-    font-size: 0.55rem;
-    font-weight: 700;
-    letter-spacing: 0.02em;
-    white-space: nowrap;
-  }
-
-  .unit-strip-segment + .unit-strip-segment,
-  .unit-strip-segment + .unit-strip-open {
-    border-left: 1px solid color-mix(in srgb, var(--color-background) 65%, transparent);
-  }
-
-  .unit-strip-label {
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .unit-strip-min {
-    opacity: 0.75;
-  }
-
-  .unit-strip-open {
-    background:
-      repeating-linear-gradient(
-        135deg,
-        transparent 0 4px,
-        color-mix(in srgb, var(--color-line-soft) 70%, transparent) 4px 5px
-      ),
-      var(--color-surface-2);
-    color: var(--color-muted-foreground);
-  }
-
-  .unit-strip-over {
-    flex: 1;
-    background: var(--color-negative);
-    color: var(--color-destructive-foreground);
-  }
-
-  .unit-strip-scale {
-    display: flex;
-    justify-content: space-between;
-    margin-top: 0.25rem;
-    color: var(--color-muted-foreground);
-    font-family: var(--font-mono);
-    font-size: 0.5rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-
-  .unit-empty {
-    margin: 0;
-    padding: 0.6rem 0.7rem;
-    border: 1px dashed var(--color-line-soft);
-    border-radius: 0.7rem;
-    color: var(--color-muted-foreground);
-    font-size: 0.75rem;
-    line-height: 1.5;
-  }
-
-  .unit-list {
-    display: grid;
-    gap: 0.5rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .unit-card {
-    padding: 0.65rem 0.7rem;
-    border: 1px solid var(--color-line-soft);
-    border-radius: 0.8rem;
-    background: var(--color-surface-1);
-  }
-
-  .unit-card-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 0.6rem;
-  }
-
-  .unit-portraits {
-    display: flex;
-    align-items: center;
-    gap: 0.2rem;
-  }
-
-  .unit-portrait-empty {
-    display: grid;
-    width: 1.5rem;
-    height: 1.5rem;
-    place-items: center;
-    border: 1px dashed var(--color-line-soft);
-    border-radius: 999px;
-    color: var(--color-muted-foreground);
-    font-size: 0.6rem;
-  }
-
-  .unit-minutes {
-    display: grid;
-    min-width: 0;
-    flex: 1 1 11rem;
-    gap: 0.15rem;
-  }
-
-  .unit-minutes-control {
-    display: flex;
-    min-width: 0;
-    align-items: center;
-    gap: 0.35rem;
-  }
-
-  .unit-minutes-slider {
-    min-width: 0;
-    flex: 1 1 5rem;
-  }
-
-  .unit-minutes-input {
-    width: 2.6rem;
-    min-height: 1.7rem;
-    flex: none;
-    padding: 0 0.2rem;
-    border: 1px solid var(--color-line-soft);
-    border-radius: 0.4rem;
-    background: var(--color-surface-2);
-    color: var(--color-foreground);
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
-    font-variant-numeric: tabular-nums;
-    text-align: center;
-  }
-
-  .unit-card-controls {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: 0.5rem;
-    margin-top: 0.55rem;
-  }
-
-  .unit-name {
-    margin-top: 0.15rem;
-    min-height: 2.25rem;
-    width: 100%;
-    min-width: 0;
-    padding: 0 0.55rem;
-    border: 1px solid var(--color-line-soft);
-    border-radius: 0.55rem;
-    background: var(--color-surface-2);
-    color: var(--color-foreground);
-    font-size: 0.8125rem;
-    font-weight: 600;
-  }
-
-  .unit-warning {
-    margin: 0.45rem 0 0;
-    color: var(--color-accent);
-    font-size: 0.6875rem;
-    font-weight: 600;
-    line-height: 1.4;
-  }
-
-  .unit-closing {
-    margin: 0.45rem 0 0;
-    color: var(--color-accent);
-    font-family: var(--font-mono);
-    font-size: 0.55rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-</style>

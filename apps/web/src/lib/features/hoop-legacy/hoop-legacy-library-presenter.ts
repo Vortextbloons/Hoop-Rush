@@ -7,7 +7,6 @@ import {
 } from '@hoop-rush/data-contracts';
 import { errorMessageOf } from '#lib/errors.js';
 import { hoopLegacyEraLabel } from './hoop-legacy-presenter.js';
-import type { HoopLegacyLibrarySaveView } from './hoop-legacy-library-view.js';
 
 const CAREER_STATUS_LABELS: Readonly<Record<string, string>> = {
   'awaiting-signing': 'Awaiting signing',
@@ -41,19 +40,21 @@ function progressLabelOf(entry: HoopLegacyUniverseLibraryEntry): string {
 export function hoopLegacyLibrarySaveOf(
   entry: HoopLegacyUniverseLibraryEntry,
   currentUniverseId: string | null,
-): HoopLegacyLibrarySaveView {
+) {
   const eraLabel =
     entry.startingEraId === null ? 'Custom league' : hoopLegacyEraLabel(entry.startingEraId);
+  const id: string = entry.universeId;
+  const seasonLabel: string =
+    entry.seasonNumber > 1
+      ? `Season ${String(entry.seasonNumber)} · ${entry.seasonKey}`
+      : entry.seasonKey;
   return {
-    kind: 'available',
-    id: entry.universeId,
+    kind: 'available' as const,
+    id,
     name: entry.name,
     eraLabel,
     leagueLabel: entry.universeKind === 'custom' ? 'The Lab' : 'Standard league',
-    seasonLabel:
-      entry.seasonNumber > 1
-        ? `Season ${String(entry.seasonNumber)} · ${entry.seasonKey}`
-        : entry.seasonKey,
+    seasonLabel,
     statusLabel: progressLabelOf(entry),
     seasonProgress:
       entry.careerStatus === 'active'
@@ -64,7 +65,7 @@ export function hoopLegacyLibrarySaveOf(
         : null,
     updatedLabel: updatedLabelOf(entry.updatedAtIso),
     archived: entry.archived,
-    current: entry.universeId === currentUniverseId,
+    current: id === currentUniverseId,
   };
 }
 
@@ -72,7 +73,7 @@ export function hoopLegacyLibrarySaveOf(
 export function hoopLegacyLibrarySavesOf(
   items: readonly HoopLegacyUniverseLibraryItem[],
   currentUniverseId: string | null,
-): HoopLegacyLibrarySaveView[] {
+) {
   const available = items.filter(
     (item): item is HoopLegacyUniverseLibraryEntry =>
       !isHoopLegacyUnavailableUniverseLibraryEntry(item),
@@ -90,13 +91,24 @@ export function hoopLegacyLibrarySavesOf(
       .map((entry) => hoopLegacyLibrarySaveOf(entry, currentUniverseId)),
     ...unavailable
       .sort((left, right) => left.universeId.localeCompare(right.universeId))
-      .map((item) => ({
-        kind: 'unavailable' as const,
-        id: item.universeId,
-        label: item.label,
-      })),
+      .map((item) => {
+        const id: string = item.universeId;
+        return { kind: 'unavailable' as const, id, label: item.label };
+      }),
   ];
 }
+
+type HoopLegacyLibrarySaveViewBase = ReturnType<typeof hoopLegacyLibrarySavesOf>[number];
+export type HoopLegacyLibraryAvailableSaveView = Extract<
+  HoopLegacyLibrarySaveViewBase,
+  { readonly kind: 'available' }
+>;
+export type HoopLegacyLibraryUnavailableSaveView = Extract<
+  HoopLegacyLibrarySaveViewBase,
+  { readonly kind: 'unavailable' }
+>;
+export type HoopLegacyLibrarySaveView =
+  HoopLegacyLibraryAvailableSaveView | HoopLegacyLibraryUnavailableSaveView;
 
 /**
  * A stored pointer wins while its save still exists. Without one, a device

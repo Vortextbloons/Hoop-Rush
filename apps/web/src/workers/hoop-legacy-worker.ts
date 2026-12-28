@@ -29,35 +29,23 @@ import {
   hoopLegacyWorkerMessageSchema,
   hoopLegacyWorkerRequestSchema,
   type HoopLegacyFixturePlayback,
-  type HoopLegacyWorkerErrorMessage,
   type HoopLegacyWorkerRequest,
 } from '../lib/features/hoop-legacy/hoop-legacy-worker-protocol';
+import * as worker from '../lib/workers/worker-protocol';
 
 const engineContext = createEngineContext();
+const FAILURE_MESSAGE = 'unknown hoop legacy worker failure';
 
 let hydrated: { universeId: string; digest: string; universe: HoopLegacyUniverse } | null = null;
 let hydratedProfiles: { key: string; profiles: FullCourtHealthProfileSet } | null = null;
 
-function post(message: unknown): void {
-  self.postMessage(hoopLegacyWorkerMessageSchema.parse(message));
-}
-
-function postError(
-  requestId: string,
-  code: HoopLegacyWorkerErrorMessage['code'],
-  error: unknown,
-): void {
-  post({
-    schemaVersion: HOOP_LEGACY_WORKER_WIRE_SCHEMA_VERSION,
-    type: 'hoop-legacy-error',
-    requestId,
-    code,
-    message: (error instanceof Error ? error.message : 'unknown hoop legacy worker failure').slice(
-      0,
-      512,
-    ),
-  });
-}
+const post = worker.createParsedMessagePoster(hoopLegacyWorkerMessageSchema);
+const postError = worker.createCodedErrorPoster(
+  hoopLegacyWorkerMessageSchema,
+  HOOP_LEGACY_WORKER_WIRE_SCHEMA_VERSION,
+  'hoop-legacy-error',
+  FAILURE_MESSAGE,
+);
 
 function playbackOf(input: {
   readonly fixtureId: string;
@@ -361,36 +349,36 @@ function simulatePlayoff(
   }
 }
 
-self.onmessage = (event: MessageEvent<unknown>): void => {
-  const parsed = hoopLegacyWorkerRequestSchema.safeParse(event.data);
-  if (!parsed.success) {
+worker.listenForWorkerRequests(
+  hoopLegacyWorkerRequestSchema,
+  (request) => {
+    if (request.type === 'hoop-legacy-simulate-season-batch') {
+      simulateSeasonBatch(request, request.requestId);
+      return;
+    }
+    if (
+      request.type === 'hoop-legacy-simulate-playoff-fixture' ||
+      request.type === 'hoop-legacy-simulate-watched-playoff-fixture'
+    ) {
+      simulatePlayoff(request, request.requestId);
+      return;
+    }
+    const simulationRequest: HoopLegacyFixtureSimulationRequest = {
+      seasonKey: request.seasonKey,
+      fixture: request.fixture,
+      input: request.input,
+      dayOffset: request.dayOffset,
+      ...(request.health === undefined ? {} : { health: request.health }),
+      ...(request.futureGameDays === undefined ? {} : { futureGameDays: request.futureGameDays }),
+      ...(request.injuryProfiles === undefined ? {} : { injuryProfiles: request.injuryProfiles }),
+    };
+    if (request.type === 'hoop-legacy-simulate-watched-fixture') {
+      simulateWatched(simulationRequest, request.requestId);
+      return;
+    }
+    simulateFast(simulationRequest, request.requestId);
+  },
+  () => {
     postError('unknown', 'invalid-request', 'unrecognised hoop legacy worker request');
-    return;
-  }
-  const request = parsed.data;
-  if (request.type === 'hoop-legacy-simulate-season-batch') {
-    simulateSeasonBatch(request, request.requestId);
-    return;
-  }
-  if (
-    request.type === 'hoop-legacy-simulate-playoff-fixture' ||
-    request.type === 'hoop-legacy-simulate-watched-playoff-fixture'
-  ) {
-    simulatePlayoff(request, request.requestId);
-    return;
-  }
-  const simulationRequest: HoopLegacyFixtureSimulationRequest = {
-    seasonKey: request.seasonKey,
-    fixture: request.fixture,
-    input: request.input,
-    dayOffset: request.dayOffset,
-    ...(request.health === undefined ? {} : { health: request.health }),
-    ...(request.futureGameDays === undefined ? {} : { futureGameDays: request.futureGameDays }),
-    ...(request.injuryProfiles === undefined ? {} : { injuryProfiles: request.injuryProfiles }),
-  };
-  if (request.type === 'hoop-legacy-simulate-watched-fixture') {
-    simulateWatched(simulationRequest, request.requestId);
-    return;
-  }
-  simulateFast(simulationRequest, request.requestId);
-};
+  },
+);

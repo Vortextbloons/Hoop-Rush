@@ -48,35 +48,66 @@ const LABELS: Record<GamecastBoxScoreColumnKey, string> = {
   usagePct: 'USG%',
 };
 
-function valueOf(key: GamecastBoxScoreColumnKey, row: GamecastBoxScoreLine): string | number {
+function madeAttempted(line: MadeAttempted): string {
+  return `${String(line.made)}-${String(line.attempted)}`;
+}
+
+/** One derivation for player rows and team totals, which share every column. */
+function valueOf(
+  key: GamecastBoxScoreColumnKey | 'minutes',
+  values: GamecastBoxScoreTotals,
+  usage: string | number,
+): string | number {
   switch (key) {
+    case 'minutes':
+      return values.minutes;
     case 'points':
-      return row.points;
+      return values.points;
     case 'rebounds':
-      return row.rebounds.total;
+      return values.rebounds;
     case 'assists':
-      return row.assists;
+      return values.assists;
     case 'steals':
-      return row.steals;
+      return values.steals;
     case 'blocks':
-      return row.blocks;
+      return values.blocks;
     case 'turnovers':
-      return row.turnovers;
+      return values.turnovers;
     case 'fouls':
-      return row.fouls;
+      return values.fouls;
     case 'fieldGoals':
-      return `${String(row.fieldGoals.made)}-${String(row.fieldGoals.attempted)}`;
+      return madeAttempted(values.fieldGoals);
     case 'threes':
-      return `${String(row.threes.made)}-${String(row.threes.attempted)}`;
+      return madeAttempted(values.threes);
     case 'freeThrows':
-      return `${String(row.freeThrows.made)}-${String(row.freeThrows.attempted)}`;
+      return madeAttempted(values.freeThrows);
     case 'fieldGoalPct':
-      return ratioPct(row.fieldGoals.made, row.fieldGoals.attempted);
+      return ratioPct(values.fieldGoals.made, values.fieldGoals.attempted);
     case 'trueShootingPct':
-      return trueShootingPct(row.points, row.fieldGoals.attempted, row.freeThrows.attempted);
+      return trueShootingPct(
+        values.points,
+        values.fieldGoals.attempted,
+        values.freeThrows.attempted,
+      );
     case 'usagePct':
-      return '—';
+      return usage;
   }
+}
+
+function lineValues(row: GamecastBoxScoreLine): GamecastBoxScoreTotals {
+  return {
+    minutes: row.minutes,
+    points: row.points,
+    rebounds: row.rebounds.total,
+    assists: row.assists,
+    steals: row.steals,
+    blocks: row.blocks,
+    turnovers: row.turnovers,
+    fouls: row.fouls,
+    fieldGoals: row.fieldGoals,
+    threes: row.threes,
+    freeThrows: row.freeThrows,
+  };
 }
 
 /**
@@ -89,7 +120,7 @@ export function gamecastBoxScoreColumns(
   return keys.map((key) => ({
     key,
     label: LABELS[key],
-    value: (row: GamecastBoxScoreLine) => valueOf(key, row),
+    value: (row: GamecastBoxScoreLine) => valueOf(key, lineValues(row), '—'),
     ...(key === 'points' ? { cellClass: 'ui-stats-value-strong' } : {}),
   }));
 }
@@ -163,42 +194,8 @@ export function gamecastBoxScoreTotals(
 ): PlayerStatsTotals<GamecastBoxScoreLine> {
   return {
     value: (column) => {
-      switch (column.key) {
-        case 'minutes':
-          return totals.minutes;
-        case 'points':
-          return totals.points;
-        case 'rebounds':
-          return totals.rebounds;
-        case 'assists':
-          return totals.assists;
-        case 'steals':
-          return totals.steals;
-        case 'blocks':
-          return totals.blocks;
-        case 'turnovers':
-          return totals.turnovers;
-        case 'fouls':
-          return totals.fouls;
-        case 'fieldGoals':
-          return `${String(totals.fieldGoals.made)}-${String(totals.fieldGoals.attempted)}`;
-        case 'threes':
-          return `${String(totals.threes.made)}-${String(totals.threes.attempted)}`;
-        case 'freeThrows':
-          return `${String(totals.freeThrows.made)}-${String(totals.freeThrows.attempted)}`;
-        case 'fieldGoalPct':
-          return ratioPct(totals.fieldGoals.made, totals.fieldGoals.attempted);
-        case 'trueShootingPct':
-          return trueShootingPct(
-            totals.points,
-            totals.fieldGoals.attempted,
-            totals.freeThrows.attempted,
-          );
-        case 'usagePct':
-          return '100.0%';
-        default:
-          return '—';
-      }
+      const key = column.key as GamecastBoxScoreColumnKey | 'minutes';
+      return key === 'minutes' || key in LABELS ? valueOf(key, totals, '100.0%') : '—';
     },
   };
 }

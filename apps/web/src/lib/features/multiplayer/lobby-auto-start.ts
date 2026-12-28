@@ -66,10 +66,10 @@ export class LobbyAutoStart {
     return this.failedRooms.has(roomKey);
   }
 
-  /** Allow one more automatic attempt for this room, e.g. after settings change. */
+  /** Allow one more attempt for this room once no start is in flight. */
   retry(roomKey: string): void {
     this.failedRooms.delete(roomKey);
-    if (this.attempted === roomKey) this.attempted = null;
+    if (!this.running && this.attempted === roomKey) this.attempted = null;
   }
 
   reset(): void {

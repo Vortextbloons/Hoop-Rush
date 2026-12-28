@@ -2,61 +2,76 @@ import type {
   FullCourtHealthProfileSet,
   HoopLegacyAppliedApproach,
   HoopLegacyCapBreakerSpendCommitInput,
-  HoopLegacyCapBreakerSpendReceipt,
-  HoopLegacyCareerCommandReceipt,
+  HoopLegacyCapBreakerSpendCommitResult,
+  HoopLegacyCareerCommandLookup,
   HoopLegacyDraftFacts,
-  HoopLegacyEarnedCapBreakerCommand,
   HoopLegacyEarnedCapBreakerCommitInput,
-  HoopLegacyEarnedCapBreakerReceipt,
+  HoopLegacyEarnedCapBreakerCommitResult,
+  HoopLegacyFixtureCommandLookup,
   HoopLegacyFixtureCommitInput,
-  HoopLegacyFixtureCommitReceipt,
-  HoopLegacyFreeAgentSigningCommand,
+  HoopLegacyFixtureCommitResult,
   HoopLegacyFreeAgentSigningCommitInput,
-  HoopLegacyFreeAgentSigningReceipt,
+  HoopLegacyFreeAgentSigningCommitResult,
   HoopLegacyGameFacts,
-  HoopLegacyOffseasonCommand,
+  HoopLegacyOffseasonCommandLookup,
   HoopLegacyOffseasonCommitInput,
-  HoopLegacyOffseasonReceipt,
+  HoopLegacyOffseasonCommitResult,
   HoopLegacyPlayoffBatchCommitInput,
-  HoopLegacyPlayoffBatchReceipt,
+  HoopLegacyPlayoffBatchCommitResult,
   HoopLegacyPlayoffGameFacts,
   HoopLegacyPlayoffPregameChoiceCommitInput,
+  HoopLegacyPlayoffPregameChoiceCommitResult,
   HoopLegacyPlaystyleCommitInput,
-  HoopLegacyPlaystyleReceipt,
+  HoopLegacyPlaystyleCommitResult,
   HoopLegacyPositionAssignmentCommitInput,
-  HoopLegacyPositionAssignmentReceipt,
+  HoopLegacyPositionAssignmentCommitResult,
   HoopLegacyPregameChoiceCommitInput,
-  HoopLegacyPregameChoiceReceipt,
+  HoopLegacyPregameChoiceCommitResult,
   HoopLegacyRotationAuditionCommitInput,
-  HoopLegacyRotationAuditionReceipt,
+  HoopLegacyRotationAuditionCommitResult,
   HoopLegacySeasonBatchCommitInput,
-  HoopLegacySeasonBatchReceipt,
+  HoopLegacySeasonBatchCommitResult,
   HoopLegacySeasonCheckpoint,
+  HoopLegacySeasonCommandLookup,
   HoopLegacySeasonEdition,
   HoopLegacySeasonSummary,
   HoopLegacyScheduledFixture,
-  HoopLegacyTeamHealthMap,
-  HoopLegacyStartCareerCommand,
   HoopLegacyStartCareerCommitInput,
-  HoopLegacyStartCareerReceipt,
-  HoopLegacyUndraftedDeclineCommand,
+  HoopLegacyStartCareerCommitResult,
+  HoopLegacyTeamHealthMap,
   HoopLegacyUndraftedDeclineCommitInput,
-  HoopLegacyUndraftedDeclineReceipt,
-  HoopLegacyUndraftedSigningCommand,
+  HoopLegacyUndraftedDeclineCommitResult,
   HoopLegacyUndraftedSigningCommitInput,
-  HoopLegacyUndraftedSigningReceipt,
+  HoopLegacyUndraftedSigningCommitResult,
   HoopLegacyUniverse,
-  HoopLegacyUnsignedRecoveryCommand,
   HoopLegacyUnsignedRecoveryCommitInput,
-  HoopLegacyUnsignedRecoveryReceipt,
+  HoopLegacyUnsignedRecoveryCommitResult,
   SeasonKey,
 } from '@hoop-rush/data-contracts';
 import type { HoopLegacyFixtureInput, HoopLegacyPlayoffFixture } from '@hoop-rush/engine';
 
-export interface HoopLegacyFixtureCommandLookup {
-  readonly command: HoopLegacyFixtureCommitInput;
-  readonly receipt: HoopLegacyFixtureCommitReceipt;
-}
+export type {
+  HoopLegacyCapBreakerSpendCommitResult,
+  HoopLegacyCareerCommandLookup,
+  HoopLegacyEarnedCapBreakerCommitResult,
+  HoopLegacyFixtureCommandLookup,
+  HoopLegacyFixtureCommitResult,
+  HoopLegacyFreeAgentSigningCommitResult,
+  HoopLegacyOffseasonCommandLookup,
+  HoopLegacyOffseasonCommitResult,
+  HoopLegacyPlayoffBatchCommitResult,
+  HoopLegacyPlayoffPregameChoiceCommitResult,
+  HoopLegacyPlaystyleCommitResult,
+  HoopLegacyPregameChoiceCommitResult,
+  HoopLegacyRotationAuditionCommitResult,
+  HoopLegacyPositionAssignmentCommitResult,
+  HoopLegacySeasonBatchCommitResult,
+  HoopLegacySeasonCommandLookup,
+  HoopLegacyStartCareerCommitResult,
+  HoopLegacyUndraftedDeclineCommitResult,
+  HoopLegacyUndraftedSigningCommitResult,
+  HoopLegacyUnsignedRecoveryCommitResult,
+} from '@hoop-rush/data-contracts';
 
 /**
  * Narrow persistence boundary for the Hoop Legacy universe. The Dexie
@@ -73,63 +88,6 @@ export interface HoopLegacyUniverseRepositoryPort {
    * checkpoint; older in-memory ports fall back to cursor mapping.
    */
   getFixtureCommand?(commandId: string): Promise<HoopLegacyFixtureCommandLookup | null>;
-}
-
-export interface HoopLegacyFixtureCommitResult {
-  readonly status: 'committed' | 'replayed';
-  readonly receipt: HoopLegacyFixtureCommitReceipt;
-}
-
-/** A committed career command, used to replay the original request safely. */
-export interface HoopLegacyCareerCommandLookup {
-  readonly kind:
-    | 'start-career'
-    | 'undrafted-signing'
-    | 'undrafted-decline'
-    | 'free-agent-signing'
-    | 'rotation-audition'
-    | 'position-assignment'
-    | 'earned-cap-breaker'
-    | 'cap-breaker-spend'
-    | 'playstyle'
-    | 'unsigned-recovery';
-  readonly command:
-    | HoopLegacyStartCareerCommand
-    | HoopLegacyUndraftedSigningCommand
-    | HoopLegacyUndraftedDeclineCommand
-    | HoopLegacyFreeAgentSigningCommand
-    | HoopLegacyRotationAuditionCommitInput['command']
-    | HoopLegacyPositionAssignmentCommitInput['command']
-    | HoopLegacyEarnedCapBreakerCommand
-    | HoopLegacyCapBreakerSpendCommitInput['command']
-    | HoopLegacyPlaystyleCommitInput['command']
-    | HoopLegacyUnsignedRecoveryCommand;
-  readonly receipt: HoopLegacyCareerCommandReceipt;
-}
-
-export interface HoopLegacyStartCareerCommitResult {
-  readonly status: 'committed' | 'replayed';
-  readonly receipt: HoopLegacyStartCareerReceipt;
-}
-
-export interface HoopLegacyUndraftedSigningCommitResult {
-  readonly status: 'committed' | 'replayed';
-  readonly receipt: HoopLegacyUndraftedSigningReceipt;
-}
-
-export interface HoopLegacyFreeAgentSigningCommitResult {
-  readonly status: 'committed' | 'replayed';
-  readonly receipt: HoopLegacyFreeAgentSigningReceipt;
-}
-
-export interface HoopLegacyUndraftedDeclineCommitResult {
-  readonly status: 'committed' | 'replayed';
-  readonly receipt: HoopLegacyUndraftedDeclineReceipt;
-}
-
-export interface HoopLegacyUnsignedRecoveryCommitResult {
-  readonly status: 'committed' | 'replayed';
-  readonly receipt: HoopLegacyUnsignedRecoveryReceipt;
 }
 
 /**
@@ -156,72 +114,6 @@ export interface HoopLegacyCareerRepositoryPort extends HoopLegacyUniverseReposi
   commitUnsignedRecovery(
     input: HoopLegacyUnsignedRecoveryCommitInput,
   ): Promise<HoopLegacyUnsignedRecoveryCommitResult>;
-}
-
-export interface HoopLegacySeasonCommandLookup {
-  readonly kind: 'season-batch' | 'pregame-choice' | 'playoff-batch';
-  readonly command:
-    | HoopLegacySeasonBatchCommitInput['command']
-    | HoopLegacyPregameChoiceCommitInput['command']
-    | HoopLegacyPlayoffBatchCommitInput['command'];
-  readonly receipt:
-    HoopLegacySeasonBatchReceipt | HoopLegacyPregameChoiceReceipt | HoopLegacyPlayoffBatchReceipt;
-}
-
-export interface HoopLegacySeasonBatchCommitResult {
-  readonly status: 'committed' | 'replayed';
-  readonly receipt: HoopLegacySeasonBatchReceipt;
-}
-
-export interface HoopLegacyPregameChoiceCommitResult {
-  readonly status: 'committed' | 'replayed';
-  readonly receipt: HoopLegacyPregameChoiceReceipt;
-}
-
-export interface HoopLegacyPlayoffBatchCommitResult {
-  readonly status: 'committed' | 'replayed';
-  readonly receipt: HoopLegacyPlayoffBatchReceipt;
-}
-
-export interface HoopLegacyOffseasonCommitResult {
-  readonly status: 'committed' | 'replayed';
-  readonly receipt: HoopLegacyOffseasonReceipt;
-}
-
-export interface HoopLegacyOffseasonCommandLookup {
-  readonly kind: 'offseason';
-  readonly command: HoopLegacyOffseasonCommand;
-  readonly receipt: HoopLegacyOffseasonReceipt;
-}
-
-export interface HoopLegacyPlayoffPregameChoiceCommitResult {
-  readonly status: 'committed' | 'replayed';
-  readonly receipt: HoopLegacyPregameChoiceReceipt;
-}
-
-export interface HoopLegacyRotationAuditionCommitResult {
-  readonly status: 'committed' | 'replayed';
-  readonly receipt: HoopLegacyRotationAuditionReceipt;
-}
-
-export interface HoopLegacyPositionAssignmentCommitResult {
-  readonly status: 'committed' | 'replayed';
-  readonly receipt: HoopLegacyPositionAssignmentReceipt;
-}
-
-export interface HoopLegacyEarnedCapBreakerCommitResult {
-  readonly status: 'committed' | 'replayed';
-  readonly receipt: HoopLegacyEarnedCapBreakerReceipt;
-}
-
-export interface HoopLegacyCapBreakerSpendCommitResult {
-  readonly status: 'committed' | 'replayed';
-  readonly receipt: HoopLegacyCapBreakerSpendReceipt;
-}
-
-export interface HoopLegacyPlaystyleCommitResult {
-  readonly status: 'committed' | 'replayed';
-  readonly receipt: HoopLegacyPlaystyleReceipt;
 }
 
 /** One universe snapshot with the committed player facts that snapshot scopes. */

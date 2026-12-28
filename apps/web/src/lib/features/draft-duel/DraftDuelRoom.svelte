@@ -2,9 +2,16 @@
   import AchievementReveal from '#lib/features/profile/AchievementReveal.svelte';
   import ActionLink from '#lib/components/ui/ActionLink.svelte';
   import Button from '#lib/components/ui/Button.svelte';
+  import Panel from '#lib/components/ui/Panel.svelte';
+  import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
   import RoomShell from '#lib/features/multiplayer/RoomShell.svelte';
   import RoomNav from '#lib/features/multiplayer/RoomNav.svelte';
   import RoomStages from '#lib/features/multiplayer/RoomStages.svelte';
+  import RoomSeatList from '#lib/features/multiplayer/RoomSeatList.svelte';
+  import RoomManageActions from '#lib/features/multiplayer/RoomManageActions.svelte';
+  import RoomNotices from '#lib/features/multiplayer/RoomNotices.svelte';
+  import RoomReadyHint from '#lib/features/multiplayer/RoomReadyHint.svelte';
+  import RoomGateState from '#lib/features/multiplayer/RoomGateState.svelte';
   import { getLobbyCoordinator } from '#lib/features/multiplayer/lobby-context.svelte.js';
   import { onDestroy, onMount } from 'svelte';
   import { goto } from '$app/navigation';
@@ -162,6 +169,21 @@
       .filter((output): output is NonNullable<typeof output> => output !== undefined);
   });
 
+  const lobbyRules = $derived([
+    {
+      icon: controller.snapshot?.settings.fairness === 'unfair' ? Shuffle : Scale,
+      label: 'Fairness',
+      value: controller.snapshot?.settings.fairness === 'unfair' ? 'Unfair' : 'Fair',
+    },
+    {
+      icon: Sparkles,
+      label: 'Player ratings',
+      value: controller.snapshot?.settings.presentation === 'ball-knowledge' ? 'Hidden' : 'Visible',
+    },
+    { icon: Clock, label: 'Pick timer', value: '60 seconds' },
+    { icon: LockKeyhole, label: 'Room access', value: 'Invite only' },
+  ]);
+
   $effect(() => {
     const successor = controller.successorRoomId;
     if (lobbyId || !successor || successor === roomId || followingRematch) return;
@@ -215,26 +237,42 @@
   <title>Draft Duel room · Hoop Rush</title>
 </svelte:head>
 
+{#snippet stageHead(eyebrow: string, title: string)}
+  <div>
+    <span class="stage-eyebrow">{eyebrow}</span>
+    <SectionHeading {title} level={2} size="md" />
+  </div>
+{/snippet}
+
+{#snippet simError()}
+  {#if controller.error}
+    <Alert tone="danger">{controller.error}</Alert>
+    <div class="flex flex-wrap gap-3">
+      <Button tone="secondary" onclick={() => void controller.refresh()}>Retry simulation</Button>
+    </div>
+  {/if}
+{/snippet}
+
 <section class="room-page">
   <RoomNav target="draft-duel/" label="Draft Duel" />
 
   {#if !controller.snapshot && !controller.error}
-    <div class="room-empty" role="status">
-      <Users size={28} aria-hidden="true" />
-      <h1>Opening your room</h1>
-      <p>Loading the player pool and match settings…</p>
-    </div>
+    <RoomGateState
+      loading
+      eyebrow="Draft Duel room"
+      title="Opening your room"
+      description="Loading the player pool and match settings…"
+    />
   {:else if !controller.snapshot}
-    <div class="room-empty">
-      <h1>Couldn’t open this room</h1>
+    <RoomGateState eyebrow="Draft Duel room" title="Couldn’t open this room">
       <Alert tone="danger">{controller.error}</Alert>
-
-      <Button tone="secondary" onclick={() => void controller.retryAttach()}>Try again</Button>
-      <ActionLink href={resolve('draft-duel/')}>
-        Back to Draft Duel
-        <ArrowRight size={16} aria-hidden="true" />
-      </ActionLink>
-    </div>
+      <div class="flex flex-wrap items-center gap-3">
+        <Button tone="secondary" onclick={() => void controller.retryAttach()}>Try again</Button>
+        <ActionLink href={resolve('draft-duel/')}>
+          Back to Draft Duel <ArrowRight size={16} aria-hidden="true" />
+        </ActionLink>
+      </div>
+    </RoomGateState>
   {:else}
     <RoomShell
       profileKind="draft-duel"
@@ -255,18 +293,11 @@
       <MultiplayerLobbyLink {roomId} completed />
     {/if}
 
-    {#if controller.notice}
-      <p class="room-connection" role="status">{controller.notice}</p>
-    {/if}
-
-    {#if rivalMember && !rivalMember.online && controller.phase !== 'lobby'}
-      <p class="room-connection" role="status">
-        Your opponent is offline. Their place in the room is kept.
-      </p>
-    {/if}
-    {#if controller.integrityFailed}
-      <Alert tone="danger">The two simulations disagreed. This room can no longer advance.</Alert>
-    {/if}
+    <RoomNotices
+      notice={controller.notice}
+      rivalOffline={!!rivalMember && !rivalMember.online && controller.phase !== 'lobby'}
+      integrityFailed={controller.integrityFailed}
+    />
 
     {#if controller.phase === 'lobby'}
       <div class="lobby-layout">
@@ -279,7 +310,7 @@
           <div class="invite-body">
             <p class="room-eyebrow">{isHost ? 'Bring your opponent' : 'You’re in'}</p>
             <h2>{isHost ? 'Your table. Your invite.' : 'The matchup is set.'}</h2>
-            <p>
+            <p class="max-w-105 text-xs leading-[1.7] text-muted-foreground">
               {isHost
                 ? 'Share the room code or invite link from the header. Start the draft once your opponent joins.'
                 : 'Stay in this room. The draft opens for both players when the host starts it.'}
@@ -291,43 +322,19 @@
             <h2>Your matchup</h2>
             <span><Users size={14} aria-hidden="true" /> {onlineCount}/2 online</span>
           </div>
-          <div class="player-seats">
-            {#each controller.snapshot.members as member (member.participantId)}
-              <div class="seat" class:local={member.participantId === controller.participantId}>
-                <strong>{member.participantId.toUpperCase()}</strong>
-                <span class="seat-state">
-                  <span class="seat-dot" class:online={member.online}></span>
-                  {member.online ? 'Online' : 'Away'}
-                </span>
+          <RoomSeatList
+            members={controller.snapshot.members}
+            localParticipantId={controller.participantId}
+            nameOf={(member) => member.participantId.toUpperCase()}
+            class="mb-6"
+          />
+          <dl class="lobby-rules">
+            {#each lobbyRules as rule (rule.label)}
+              <div>
+                <dt><rule.icon size={14} aria-hidden="true" /> {rule.label}</dt>
+                <dd>{rule.value}</dd>
               </div>
             {/each}
-          </div>
-          <dl class="lobby-rules">
-            <div>
-              <dt>
-                {#if controller.snapshot.settings.fairness === 'unfair'}<Shuffle
-                    size={14}
-                    aria-hidden="true"
-                  />{:else}<Scale size={14} aria-hidden="true" />{/if} Fairness
-              </dt>
-              <dd>{controller.snapshot.settings.fairness === 'unfair' ? 'Unfair' : 'Fair'}</dd>
-            </div>
-            <div>
-              <dt><Sparkles size={14} aria-hidden="true" /> Player ratings</dt>
-              <dd>
-                {controller.snapshot.settings.presentation === 'ball-knowledge'
-                  ? 'Hidden'
-                  : 'Visible'}
-              </dd>
-            </div>
-            <div>
-              <dt><Clock size={14} aria-hidden="true" /> Pick timer</dt>
-              <dd>60 seconds</dd>
-            </div>
-            <div>
-              <dt><LockKeyhole size={14} aria-hidden="true" /> Room access</dt>
-              <dd>Invite only</dd>
-            </div>
           </dl>
           <div class="lobby-ready" role="status">
             <span class:joined={rivalMember?.online}></span>
@@ -341,19 +348,18 @@
           </div>
           {#if isHost}
             {#if lobbyId && !autoStart.failed}
-              <p class="panel-hint" role="status">
+              <p class="m-0 text-sm text-muted-foreground" role="status">
                 {bothOnline
                   ? 'Starting the draft for both players…'
                   : 'The draft starts automatically once your opponent is online.'}
               </p>
             {:else}
               <Button
+                class="mb-2.5 w-full"
                 onclick={() => {
-                  autoStart.retry(roomId);
-                  void controller.startDraft();
+                  void autoStart.retry(roomId);
                 }}
                 disabled={controller.busy || !bothOnline}
-                class="start-draft"
               >
                 {controller.busy
                   ? 'Starting draft…'
@@ -364,32 +370,47 @@
               </Button>
             {/if}
           {/if}
-          <div class="lobby-manage">
-            {#if isHost && rivalMember}
-              <button type="button" onclick={removeOpponent} disabled={controller.busy}
-                >Remove opponent</button
-              >
-            {/if}<button type="button" onclick={leaveRoom} disabled={controller.busy}
-              ><LogOut size={14} aria-hidden="true" /> Leave room</button
-            >
-          </div>
+          <RoomManageActions
+            showRemove={isHost && !!rivalMember}
+            busy={controller.busy}
+            onremove={removeOpponent}
+            onleave={leaveRoom}
+            class="mt-3"
+          />
         </div>
       </div>
     {:else if controller.phase === 'drafting'}
-      <section class="draft-stage" aria-label="Draft stage">
-        <div class="stage-header">
-          <div>
-            <span class="stage-eyebrow">Round {(controller.roundIndex ?? 0) + 1} of 5</span>
-            <h2>{localPicking ? 'Your pick' : 'Opponent picking'}</h2>
-          </div>
-          <div class="pick-clock" class:urgent={pickSecondsLeft !== null && pickSecondsLeft <= 10}>
+      <Panel
+        as="section"
+        padding="none"
+        class="relative grid min-w-0 gap-3.5 p-4 max-[640px]:gap-2.5 max-[640px]:p-3"
+        aria-label="Draft stage"
+      >
+        <header
+          class="flex items-center justify-between gap-4 max-[640px]:sticky max-[640px]:top-0 max-[640px]:z-30 max-[640px]:-mx-3 max-[640px]:-mt-3 max-[640px]:rounded-t-[11px] max-[640px]:border-b max-[640px]:border-line-soft max-[640px]:bg-card/90 max-[640px]:px-3 max-[640px]:py-2.5 max-[640px]:backdrop-blur-md"
+        >
+          {@render stageHead(
+            `Round ${(controller.roundIndex ?? 0) + 1} of 5`,
+            localPicking ? 'Your pick' : 'Opponent picking',
+          )}
+          <div
+            class="min-w-16 rounded-[10px] border border-line-strong px-3 py-1.5 text-center font-mono text-2xl tabular-nums max-[640px]:min-w-15.5 max-[640px]:text-xl"
+            class:border-red-700={pickSecondsLeft !== null && pickSecondsLeft <= 10}
+            class:text-red-300={pickSecondsLeft !== null && pickSecondsLeft <= 10}
+            class:motion-safe:animate-pulse={pickSecondsLeft !== null && pickSecondsLeft <= 10}
+            aria-label="Pick timer"
+          >
             {pickSecondsLeft === null ? '—' : `${pickSecondsLeft}s`}
           </div>
-        </div>
+        </header>
         <RivalConsideration consideration={controller.consideration} />
-        <div class="board-solo">
-          <div class="board-column">
-            <h3>{localPicking ? 'Your offers' : 'Opponent offers'}</h3>
+        <div class="grid min-w-0 gap-4 max-[640px]:gap-2.5">
+          <div class="min-w-0">
+            <h3
+              class="mt-0 mb-2 text-sm tracking-widest text-muted-foreground uppercase max-[640px]:mb-1.5 max-[640px]:text-xs"
+            >
+              {localPicking ? 'Your offers' : 'Opponent offers'}
+            </h3>
             <DraftBoard
               offers={controller.visiblePicks}
               active={controller.activeTurn}
@@ -443,13 +464,20 @@
             movingCard = null;
           }}
         />
-      </section>
+      </Panel>
     {:else if controller.phase === 'lineup-showdown'}
-      <section class="panel" aria-label="Lineup showdown">
-        <h2>Lineup showdown</h2>
-        <div class="boards">
-          <div class="board-column">
-            <h3>Your five</h3>
+      <Panel
+        as="section"
+        padding="none"
+        class="grid min-w-0 gap-3.5 p-4 max-[640px]:gap-2.5 max-[640px]:p-3"
+        aria-label="Lineup showdown"
+      >
+        <SectionHeading title="Lineup showdown" level={2} size="md" />
+        <div class="grid gap-4 min-[900px]:grid-cols-[1.4fr_1fr] min-[900px]:items-start">
+          <div class="min-w-0">
+            <h3 class="mt-0 mb-2 text-sm tracking-widest text-muted-foreground uppercase">
+              Your five
+            </h3>
             {#if controller.localRoster}
               <RosterRail
                 roster={controller.localRoster}
@@ -459,8 +487,10 @@
               />
             {/if}
           </div>
-          <div class="board-column rival">
-            <h3>Opponent five</h3>
+          <div class="min-w-0 opacity-90">
+            <h3 class="mt-0 mb-2 text-sm tracking-widest text-muted-foreground uppercase">
+              Opponent five
+            </h3>
             {#if controller.rivalRoster}
               <RosterRail
                 roster={controller.rivalRoster}
@@ -470,27 +500,31 @@
             {/if}
           </div>
         </div>
-        <div class="panel-actions">
+        <div class="flex flex-wrap gap-3">
           <Button
+            class="max-[640px]:min-h-12 max-[640px]:flex-1 max-[640px]:basis-full"
             disabled={controller.localReady || controller.busy}
             onclick={() => controller.readyForNextGame()}
-            >{controller.localReady ? 'Ready' : 'Ready for Game 1'}</Button
           >
+            {controller.localReady ? 'Ready' : 'Ready for Game 1'}
+          </Button>
         </div>
-        <p class="panel-hint" role="status">
-          {#if controller.localReady && controller.opponentReady}
-            Both players are ready. Starting Game 1…
-          {:else if controller.localReady}
-            You're ready. Waiting for your opponent.
-          {:else if controller.opponentReady}
-            Your opponent is ready. Ready up to start Game 1.
-          {:else}
-            Review your five, then ready up. Both players start together.
-          {/if}
-        </p>
-      </section>
+        <RoomReadyHint
+          localReady={controller.localReady}
+          opponentReady={controller.opponentReady}
+          bothReady="Both players are ready. Starting Game 1…"
+          opponentReadyText="Your opponent is ready. Ready up to start Game 1."
+          localReadyText="You're ready. Waiting for your opponent."
+          neitherText="Review your five, then ready up. Both players start together."
+        />
+      </Panel>
     {:else if controller.phase === 'preparing-game'}
-      <section class="panel" aria-label="Preparing game">
+      <Panel
+        as="section"
+        padding="none"
+        class="grid min-w-0 gap-3.5 p-4 max-[640px]:gap-2.5 max-[640px]:p-3"
+        aria-label="Preparing game"
+      >
         {#if controller.series}
           <GamecastSeriesTracker
             series={controller.series}
@@ -498,39 +532,48 @@
             homeFormat="best-of-2-2-1-1-1"
           />
         {/if}
-        <h2>Game {controller.currentGameNumber ?? 1} ready check</h2>
-        <p class="panel-hint">
-          {#if controller.localReady && controller.opponentReady}
-            Both players are ready. Starting the broadcast…
-          {:else if controller.opponentReady}
-            Opponent is ready.
-          {:else if controller.localReady}
-            Waiting for your opponent. The game starts automatically after 60 seconds.
-          {:else}
-            Both players ready up to start the broadcast.
-          {/if}
-        </p>
+        <SectionHeading
+          title={`Game ${controller.currentGameNumber ?? 1} ready check`}
+          level={2}
+          size="md"
+        />
+        <RoomReadyHint
+          localReady={controller.localReady}
+          opponentReady={controller.opponentReady}
+          bothReady="Both players are ready. Starting the broadcast…"
+          opponentReadyText="Opponent is ready."
+          localReadyText="Waiting for your opponent. The game starts automatically after 60 seconds."
+          neitherText="Both players ready up to start the broadcast."
+        />
         {#if controller.readyCountdownMs !== null}
-          <p class="countdown" role="status">
+          <p class="m-0 font-mono" role="status">
             Auto-start in {Math.ceil(controller.readyCountdownMs / 1000)}s
           </p>
         {/if}
         {#if lastOutput}
-          <p class="panel-hint">
+          <p class="m-0 text-sm text-muted-foreground">
             Last result: Game {lastOutput.gameNumber} · {lastOutput.result.winner === 'home'
               ? lastOutput.homeParticipantId
-              : lastOutput.awayParticipantId}
-            won
+              : lastOutput.awayParticipantId} won
           </p>
         {/if}
-        <div class="panel-actions">
-          <Button disabled={controller.localReady} onclick={() => controller.readyForNextGame()}>
+        <div class="flex flex-wrap gap-3">
+          <Button
+            class="max-[640px]:min-h-12 max-[640px]:flex-1 max-[640px]:basis-full"
+            disabled={controller.localReady}
+            onclick={() => controller.readyForNextGame()}
+          >
             {controller.localReady ? 'Ready' : 'Ready for this game'}
           </Button>
         </div>
-      </section>
+      </Panel>
     {:else if controller.showingBroadcast && controller.currentOutput && controller.visible}
-      <section class="panel broadcast-panel" aria-label="Broadcast">
+      <Panel
+        as="section"
+        padding="none"
+        class="grid min-w-0 gap-3.5 p-4 max-[640px]:p-3"
+        aria-label="Broadcast"
+      >
         <GamecastBroadcast
           output={controller.currentOutput}
           visible={controller.visible}
@@ -540,29 +583,32 @@
           players={gamecastPlayers}
           manifest={controller.assets?.manifest ?? null}
         />
-      </section>
+      </Panel>
     {:else if controller.phase === 'broadcasting'}
-      <section class="panel" aria-label="Broadcast loading">
-        <h2>
-          Preparing Game {controller.currentBroadcast?.gameNumber ??
-            controller.currentGameNumber ??
-            '—'}
-        </h2>
-        <p class="panel-hint" role="status">
+      <Panel
+        as="section"
+        padding="none"
+        class="grid min-w-0 gap-3.5 p-4 max-[640px]:p-3"
+        aria-label="Broadcast loading"
+      >
+        <SectionHeading
+          title={`Preparing Game ${controller.currentBroadcast?.gameNumber ?? controller.currentGameNumber ?? '—'}`}
+          level={2}
+          size="md"
+        />
+        <p class="m-0 text-sm text-muted-foreground" role="status">
           Both players simulate the game locally. The tape starts as soon as your simulation lands.
         </p>
-        {#if controller.error}
-          <Alert tone="danger">{controller.error}</Alert>
-          <div class="panel-actions">
-            <Button tone="secondary" onclick={() => void controller.refresh()}>
-              Retry simulation
-            </Button>
-          </div>
-        {/if}
-      </section>
+        {@render simError()}
+      </Panel>
     {:else if controller.phase === 'game-results' && controller.series}
       {#if controller.currentOutput}
-        <section class="panel" aria-label="Game results">
+        <Panel
+          as="section"
+          padding="none"
+          class="grid min-w-0 gap-3.5 p-4 max-[640px]:p-3"
+          aria-label="Game results"
+        >
           <GamecastRecap
             output={controller.currentOutput}
             series={controller.series}
@@ -577,26 +623,33 @@
             players={gamecastPlayers}
             manifest={controller.assets?.manifest ?? null}
           />
-        </section>
+        </Panel>
       {:else}
-        <section class="panel" aria-label="Game results loading">
-          <h2>Preparing Game {controller.currentGameNumber ?? '—'} results</h2>
-          <p class="panel-hint" role="status">
+        <Panel
+          as="section"
+          padding="none"
+          class="grid min-w-0 gap-3.5 p-4 max-[640px]:p-3"
+          aria-label="Game results loading"
+        >
+          <SectionHeading
+            title={`Preparing Game ${controller.currentGameNumber ?? '—'} results`}
+            level={2}
+            size="md"
+          />
+          <p class="m-0 text-sm text-muted-foreground" role="status">
             Rebuilding this game from the room's seed and accepted commands.
           </p>
-          {#if controller.error}
-            <Alert tone="danger">{controller.error}</Alert>
-            <div class="panel-actions">
-              <Button tone="secondary" onclick={() => void controller.refresh()}>
-                Retry simulation
-              </Button>
-            </div>
-          {/if}
-        </section>
+          {@render simError()}
+        </Panel>
       {/if}
     {:else if controller.phase === 'championship' && controller.series}
       <AchievementReveal bindingId={`draft-duel:${roomId}`} />
-      <section class="panel" aria-label="Championship">
+      <Panel
+        as="section"
+        padding="none"
+        class="grid min-w-0 gap-3.5 p-4 max-[640px]:p-3"
+        aria-label="Championship"
+      >
         <ChampionshipView
           series={controller.series}
           mvp={controller.seriesMvp}
@@ -613,31 +666,31 @@
           onconfirmrematch={() => controller.confirmRematch()}
           showRematch={!lobbyId}
         />
-      </section>
+      </Panel>
     {:else if controller.phase === 'expired'}
-      <div class="room-empty">
-        <h1>Room expired</h1>
-        <p>Your local saves are kept. Create a new room to play again.</p>
-
+      <RoomGateState
+        eyebrow="Draft Duel room"
+        title="Room expired"
+        description="Your local saves are kept. Create a new room to play again."
+      >
         <ActionLink href={resolve('draft-duel/')}>
-          New Draft Duel
-          <ArrowRight size={16} aria-hidden="true" />
+          New Draft Duel <ArrowRight size={16} aria-hidden="true" />
         </ActionLink>
-      </div>
+      </RoomGateState>
     {:else if controller.phase === 'integrity-failed'}
-      <div class="room-empty">
-        <h1>Results could not be verified</h1>
-        <p>The two simulations disagreed. Neither result has been accepted.</p>
-
+      <RoomGateState
+        eyebrow="Draft Duel room"
+        title="Results could not be verified"
+        description="The two simulations disagreed. Neither result has been accepted."
+      >
         <ActionLink href={resolve('draft-duel/')}>
-          New Draft Duel
-          <ArrowRight size={16} aria-hidden="true" />
+          New Draft Duel <ArrowRight size={16} aria-hidden="true" />
         </ActionLink>
-      </div>
+      </RoomGateState>
     {/if}
 
     {#if controller.phase !== 'lobby'}
-      <div class="room-footer">
+      <div class="mt-8 border-t border-line-soft pt-5">
         <Button tone="secondary" onclick={leaveRoom} disabled={controller.busy}>
           <LogOut size={14} aria-hidden="true" /> Leave room
         </Button>
@@ -647,96 +700,6 @@
 </section>
 
 <style>
-  .room-connection {
-    color: var(--color-muted-foreground);
-    font-size: 12px;
-    margin: 14px 0;
-  }
-
-  .invite-body > p:not(.room-eyebrow) {
-    color: var(--color-muted-foreground);
-    font-size: 12px;
-    line-height: 1.7;
-    max-width: 420px;
-  }
-
-  .player-seats {
-    display: grid;
-    gap: 10px;
-  }
-  .seat {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 12px 14px;
-    border: 1px solid var(--color-line-soft);
-    border-radius: 9px;
-    background: var(--color-surface-1);
-    font-size: 12px;
-  }
-  .seat.local {
-    border-color: var(--color-primary);
-  }
-  .seat strong {
-    font-family: var(--font-display);
-    font-size: 16px;
-    letter-spacing: 0.05em;
-  }
-  .seat-state {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    color: var(--color-muted-foreground);
-  }
-  .seat-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--color-muted-foreground);
-  }
-  .seat-dot.online {
-    background: var(--color-positive);
-  }
-
-  :global(.start-draft) {
-    width: 100%;
-    padding: 14px;
-    margin-bottom: 10px;
-  }
-  .lobby-manage {
-    display: flex;
-    justify-content: space-between;
-    gap: 14px;
-    margin-top: 12px;
-  }
-
-  .draft-stage,
-  .panel {
-    border: 1px solid var(--color-line-soft);
-    border-radius: 12px;
-    padding: 1.1rem;
-    background: var(--color-card);
-    display: grid;
-    gap: 0.9rem;
-    position: relative;
-    min-width: 0;
-  }
-  .draft-stage h2,
-  .panel h2 {
-    margin: 0;
-    font-family: var(--font-display);
-    font-size: 1.5rem;
-    letter-spacing: 0.03em;
-    font-weight: 800;
-    line-height: 1.1;
-  }
-  .stage-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 1rem;
-  }
   .stage-eyebrow {
     font-family: var(--font-mono);
     font-size: 10px;
@@ -744,151 +707,5 @@
     font-weight: 700;
     letter-spacing: 0.12em;
     text-transform: uppercase;
-  }
-  .pick-clock {
-    font-family: var(--font-mono);
-    font-size: 1.5rem;
-    font-variant-numeric: tabular-nums;
-    border: 1px solid var(--color-line-strong);
-    border-radius: 10px;
-    padding: 0.35rem 0.8rem;
-    min-width: 4.5rem;
-    text-align: center;
-  }
-  .pick-clock.urgent {
-    border-color: #b91c1c;
-    color: #fca5a5;
-    animation: pick-pulse 1s ease-in-out infinite;
-  }
-  @keyframes pick-pulse {
-    0%,
-    100% {
-      box-shadow: 0 0 0 0 rgb(185 28 28 / 0%);
-    }
-    50% {
-      box-shadow: 0 0 0 4px rgb(185 28 28 / 22%);
-    }
-  }
-  .boards {
-    display: grid;
-    gap: 1rem;
-    grid-template-columns: 1fr;
-  }
-  .board-solo {
-    display: grid;
-    gap: 1rem;
-    min-width: 0;
-  }
-  .board-column {
-    min-width: 0;
-  }
-  @media (min-width: 900px) {
-    .boards {
-      grid-template-columns: 1.4fr 1fr;
-      align-items: start;
-    }
-  }
-  .board-column h3 {
-    margin: 0 0 0.5rem;
-    font-size: 0.9rem;
-    color: var(--color-muted-foreground);
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-  }
-  .board-column.rival {
-    opacity: 0.92;
-  }
-  .panel-hint {
-    margin: 0;
-    font-size: 0.88rem;
-    color: var(--color-muted-foreground);
-  }
-  .panel-actions {
-    display: flex;
-    gap: 0.75rem;
-    flex-wrap: wrap;
-  }
-  .countdown {
-    margin: 0;
-    font-family: var(--font-mono);
-  }
-
-  button {
-    cursor: pointer;
-  }
-  button:disabled {
-    opacity: 0.45;
-    cursor: default;
-  }
-  button:focus-visible {
-    outline: 2px solid var(--color-ring);
-    outline-offset: 4px;
-  }
-
-  @media (max-width: 640px) {
-    .room-page {
-      padding: 16px 12px calc(88px + env(safe-area-inset-bottom));
-    }
-    .draft-stage,
-    .panel {
-      gap: 0.7rem;
-      padding: 0.7rem;
-      border-radius: 11px;
-    }
-    .draft-stage h2,
-    .panel h2 {
-      font-size: 1.25rem;
-    }
-    .stage-header {
-      position: sticky;
-      top: 0;
-      z-index: 30;
-      gap: 0.6rem;
-      margin: -0.7rem -0.7rem 0;
-      padding: 0.6rem 0.7rem;
-      border-bottom: 1px solid var(--color-line-soft);
-      border-radius: 11px 11px 0 0;
-      background: color-mix(in srgb, var(--color-card) 88%, transparent);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-    }
-    .stage-eyebrow {
-      font-size: 9px;
-    }
-    .pick-clock {
-      min-width: 3.9rem;
-      padding: 0.3rem 0.6rem;
-      font-size: 1.2rem;
-      border-radius: 9px;
-    }
-    .board-solo {
-      gap: 0.7rem;
-    }
-    .board-column h3 {
-      margin: 0 0 0.4rem;
-      font-size: 0.72rem;
-    }
-    .panel-actions {
-      gap: 0.6rem;
-    }
-    .panel-actions :global(.ui-btn) {
-      flex: 1 1 100%;
-      min-height: 3rem;
-    }
-    :global(.ui-btn) {
-      min-height: 2.9rem;
-      touch-action: manipulation;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .pick-clock.urgent {
-      animation: none;
-    }
-  }
-  .room-footer {
-    border-top: 1px solid var(--color-line-soft);
-    margin-top: 30px;
-    padding-top: 20px;
   }
 </style>

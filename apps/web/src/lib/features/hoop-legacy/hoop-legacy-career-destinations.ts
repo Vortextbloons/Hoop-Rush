@@ -25,37 +25,26 @@ import {
 } from '@hoop-rush/engine';
 import { hoopLegacyTrainingFocusLabel } from './hoop-legacy-career-model.js';
 import type { HoopLegacySetupErrorView } from './hoop-legacy-setup-view.js';
-import { hoopLegacyFixtureViewOf, hoopLegacyTeamViewOf } from './hoop-legacy-presenter.js';
-import { hoopLegacySplitStatsViewOf } from './hoop-legacy-season-presenter.js';
+import {
+  hoopLegacyFixtureViewOf,
+  hoopLegacyTeamViewOf,
+  type HoopLegacyCareerSummaryView,
+  type HoopLegacyFixtureView,
+} from './hoop-legacy-presenter.js';
+import {
+  hoopLegacyPlayerDirectoryOf,
+  hoopLegacySplitStatsViewOf,
+  type HoopLegacyDevelopmentRecapView,
+  type HoopLegacySeasonView,
+} from './hoop-legacy-season-presenter.js';
+import type { HoopLegacyCareerHistoryView } from './hoop-legacy-career-history.js';
 import type {
-  HoopLegacyCapBreakerAttributeView,
-  HoopLegacyCapBreakersView,
-  HoopLegacyCapBreakerGrantView,
-  HoopLegacyCareerHistoryView,
-  HoopLegacyCareerSummaryView,
-  HoopLegacyFixtureView,
-  HoopLegacyPlayoffBracketRoundView,
-  HoopLegacyPlayoffBracketSeriesView,
   HoopLegacyPlayoffDestinationView,
-  HoopLegacyPlayoffMatchupView,
   HoopLegacyPlayoffOutcomeTone,
-  HoopLegacyPlayoffSeriesGameView,
-  HoopLegacyPlayerDestinationView,
-  HoopLegacyPlayerRatingGroupView,
-  HoopLegacyPlayerRatingView,
-  HoopLegacyPlaystyleControlView,
-  HoopLegacyPlaystyleView,
   HoopLegacySeasonBoxFacts,
-  HoopLegacySeasonBoxPlayerView,
-  HoopLegacySeasonBoxView,
-  HoopLegacySeasonDestinationView,
   HoopLegacySeasonResultFacts,
-  HoopLegacySeasonResultView,
   HoopLegacySeasonStandingFacts,
   HoopLegacySeasonStandingsFacts,
-  HoopLegacySeasonView,
-  HoopLegacyStandingRowView,
-  HoopLegacyStandingsView,
   HoopLegacyTeamView,
 } from './hoop-legacy-view.js';
 import {
@@ -64,7 +53,6 @@ import {
   RATING_LABELS,
   hoopLegacyFinalLabel,
 } from './hoop-legacy-view.js';
-import { hoopLegacyLeaguePlayerEntries } from './hoop-legacy-watch.js';
 
 export function hoopLegacyRatingLabelOf(rating: HoopLegacyRiseRatingKeyFacts): string {
   return RATING_LABELS[rating];
@@ -190,9 +178,7 @@ export interface HoopLegacyCapBreakersViewInput {
   readonly capBreakersResult?: string | null;
 }
 
-export function hoopLegacyCapBreakersViewOf(
-  input: HoopLegacyCapBreakersViewInput,
-): HoopLegacyCapBreakersView | null {
+export function hoopLegacyCapBreakersViewOf(input: HoopLegacyCapBreakersViewInput) {
   const snapshot = input.capBreakers;
   if (snapshot === null) return null;
   const caps = snapshot.caps;
@@ -205,7 +191,7 @@ export function hoopLegacyCapBreakersViewOf(
     snapshot.earned.qualification.activity !== null;
   if (!claimable && grants.length === 0) return null;
 
-  const grantViews: HoopLegacyCapBreakerGrantView[] = grants.map((grant) => ({
+  const grantViews = grants.map((grant) => ({
     grantId: grant.grantId,
     label: grant.label,
     sourceLabel: `${grant.source.kind === 'earned' ? 'Earned' : 'Contract perk'} · ${grant.source.seasonKey}`,
@@ -214,7 +200,7 @@ export function hoopLegacyCapBreakersViewOf(
         ? null
         : `Spent on ${RATING_LABELS[grant.spent.rating]} · cap ${String(grant.spent.capBefore)} → ${String(grant.spent.capAfter)}`,
   }));
-  const attributes: HoopLegacyCapBreakerAttributeView[] =
+  const attributes =
     caps === null
       ? []
       : Object.entries(caps)
@@ -260,6 +246,10 @@ export function hoopLegacyCapBreakersViewOf(
   };
 }
 
+export type HoopLegacyCapBreakersView = NonNullable<ReturnType<typeof hoopLegacyCapBreakersViewOf>>;
+export type HoopLegacyCapBreakerGrantView = HoopLegacyCapBreakersView['grants'][number];
+export type HoopLegacyCapBreakerAttributeView = HoopLegacyCapBreakersView['attributes'][number];
+
 export interface HoopLegacyPlaystyleViewInput {
   readonly snapshot: HoopLegacyPlaystyleSnapshot | null;
   /** The player's unsaved dial values; a missing key reads the saved value. */
@@ -275,14 +265,12 @@ export interface HoopLegacyPlaystyleViewInput {
  * the saved tendencies, and a retired or unsigned athlete reads ineligible
  * with the reason the save itself reports.
  */
-export function hoopLegacyPlaystyleViewOf(
-  input: HoopLegacyPlaystyleViewInput,
-): HoopLegacyPlaystyleView | null {
+export function hoopLegacyPlaystyleViewOf(input: HoopLegacyPlaystyleViewInput) {
   const snapshot = input.snapshot;
   if (snapshot === null) return null;
   const busy = input.busy ?? false;
   const draft = input.draft ?? {};
-  const controls: HoopLegacyPlaystyleControlView[] = snapshot.controls.map((control) => {
+  const controls = snapshot.controls.map((control) => {
     const saved = control.value;
     const value = draft[control.key] ?? saved ?? 0;
     const dirty = saved !== null && value !== saved;
@@ -319,6 +307,9 @@ export function hoopLegacyPlaystyleViewOf(
   };
 }
 
+export type HoopLegacyPlaystyleView = NonNullable<ReturnType<typeof hoopLegacyPlaystyleViewOf>>;
+export type HoopLegacyPlaystyleControlView = HoopLegacyPlaystyleView['controls'][number];
+
 export interface HoopLegacyPlayerDestinationInput {
   readonly universe: HoopLegacyUniverse;
   readonly careerSnapshot: HoopLegacyCareerSnapshot;
@@ -337,14 +328,12 @@ export interface HoopLegacyPlayerDestinationInput {
   readonly playstyleResult?: string | null;
 }
 
-export function hoopLegacyPlayerDestinationViewOf(
-  input: HoopLegacyPlayerDestinationInput,
-): HoopLegacyPlayerDestinationView {
+export function hoopLegacyPlayerDestinationViewOf(input: HoopLegacyPlayerDestinationInput) {
   const facts = liveRatingFactsOf(input.universe, input.careerSnapshot);
-  const ratingGroups: HoopLegacyPlayerRatingGroupView[] = RATING_GROUPS.map((group) => ({
+  const ratingGroups = RATING_GROUPS.map((group) => ({
     id: group.id,
     label: group.label,
-    ratings: group.keys.map((key): HoopLegacyPlayerRatingView => ({
+    ratings: group.keys.map((key) => ({
       label: RATING_LABELS[key],
       value: facts.ratings?.[key] ?? 0,
       cap: facts.caps?.[key] ?? null,
@@ -407,6 +396,19 @@ export function hoopLegacyPlayerDestinationViewOf(
   };
 }
 
+export type HoopLegacyPlayerDestinationView = ReturnType<
+  typeof hoopLegacyPlayerDestinationViewOf
+> & {
+  readonly developmentRecap?: HoopLegacyDevelopmentRecapView | null;
+};
+export type HoopLegacyPlayerRatingGroupView = ReturnType<
+  typeof hoopLegacyPlayerDestinationViewOf
+>['ratingGroups'][number];
+export type HoopLegacyPlayerRatingView = HoopLegacyPlayerRatingGroupView['ratings'][number];
+export type HoopLegacyPlayerHistorySeasonView = ReturnType<
+  typeof hoopLegacyPlayerDestinationViewOf
+>['history'][number];
+
 function fixtureLabelOf(order: number): string {
   return `Game ${String(order + 1)}`;
 }
@@ -415,7 +417,7 @@ function resultViewOf(
   facts: HoopLegacySeasonResultFacts,
   fixture: HoopLegacyFixtureView,
   userFranchiseId: string | null,
-): HoopLegacySeasonResultView {
+) {
   const score = {
     home: facts.homePoints,
     away: facts.awayPoints,
@@ -441,23 +443,14 @@ function resultViewOf(
   };
 }
 
-function seasonPlayerDirectoryOf(universe: HoopLegacyUniverse): ReadonlyMap<string, string> {
-  const names = new Map<string, string>();
-  for (const franchise of universe.pinnedRoster.franchises) {
-    for (const player of franchise.players) names.set(player.playerId, player.displayName);
-  }
-  for (const entry of hoopLegacyLeaguePlayerEntries(universe)) {
-    names.set(entry.player.playerId, entry.player.displayName);
-  }
-  return names;
-}
+export type HoopLegacySeasonResultView = ReturnType<typeof resultViewOf>;
 
 function standingsRowsOf(
   rows: readonly HoopLegacySeasonStandingFacts[],
   universe: HoopLegacyUniverse,
   manifest: HoopRushManifest | null,
   userFranchiseId: string | null,
-): HoopLegacyStandingRowView[] {
+) {
   return [...rows]
     .sort((left, right) => left.seed - right.seed)
     .map((row) => ({
@@ -474,7 +467,7 @@ function standingsRowsOf(
     }));
 }
 
-function standingsViewOf(input: HoopLegacySeasonDestinationInput): HoopLegacyStandingsView {
+function standingsViewOf(input: HoopLegacySeasonDestinationInput) {
   const userFranchiseId = input.universe.career?.placement?.franchiseId ?? null;
   const final = input.seasonView.summary?.standings ?? null;
   if (final !== null) return final;
@@ -488,12 +481,12 @@ function standingsViewOf(input: HoopLegacySeasonDestinationInput): HoopLegacySta
 
 function boxPlayersOf(
   lines: HoopLegacySeasonBoxFacts['playerStats']['home'],
-  directory: ReadonlyMap<string, string>,
+  directory: ReturnType<typeof hoopLegacyPlayerDirectoryOf>,
   controlledPlayerId: string | null,
-): readonly HoopLegacySeasonBoxPlayerView[] {
+) {
   return lines.map((line) => ({
     playerId: line.playerId,
-    displayName: directory.get(line.playerId) ?? line.playerId,
+    displayName: directory.get(line.playerId)?.displayName ?? line.playerId,
     starter: line.started,
     minutesLabel: (line.seconds / 60).toFixed(1),
     points: line.points,
@@ -508,7 +501,7 @@ function boxPlayersOf(
   }));
 }
 
-function boxViewOf(input: HoopLegacySeasonDestinationInput): HoopLegacySeasonBoxView | null {
+function boxViewOf(input: HoopLegacySeasonDestinationInput) {
   const box = input.box;
   if (box === null) return null;
   const fixture = input.universe.fixtures[box.scheduleOrder];
@@ -527,7 +520,7 @@ function boxViewOf(input: HoopLegacySeasonDestinationInput): HoopLegacySeasonBox
     away: box.awayPoints,
     overtimePeriods: box.overtimePeriods,
   };
-  const directory = seasonPlayerDirectoryOf(input.universe);
+  const directory = hoopLegacyPlayerDirectoryOf(input.universe);
   const controlled = input.universe.career?.controlledPlayerId ?? null;
   return {
     fixture: hoopLegacyFixtureViewOf(input.universe, resolved, input.manifest),
@@ -545,6 +538,9 @@ function boxViewOf(input: HoopLegacySeasonDestinationInput): HoopLegacySeasonBox
   };
 }
 
+export type HoopLegacySeasonBoxPlayerView = ReturnType<typeof boxPlayersOf>[number];
+export type HoopLegacySeasonBoxView = NonNullable<ReturnType<typeof boxViewOf>>;
+
 export interface HoopLegacySeasonDestinationInput {
   readonly universe: HoopLegacyUniverse;
   readonly seasonView: HoopLegacySeasonView;
@@ -556,9 +552,7 @@ export interface HoopLegacySeasonDestinationInput {
   readonly error: HoopLegacySetupErrorView | null;
 }
 
-export function hoopLegacySeasonDestinationViewOf(
-  input: HoopLegacySeasonDestinationInput,
-): HoopLegacySeasonDestinationView {
+export function hoopLegacySeasonDestinationViewOf(input: HoopLegacySeasonDestinationInput) {
   const { universe, seasonView } = input;
   const userFranchiseId = universe.career?.placement?.franchiseId ?? null;
   const userFixtures = universe.fixtures.filter(
@@ -584,7 +578,7 @@ export function hoopLegacySeasonDestinationViewOf(
     };
   });
   const lastResult = seasonView.lastResult;
-  const homeRow: HoopLegacySeasonResultView[] =
+  const homeRow =
     lastResult === null
       ? []
       : [
@@ -599,7 +593,7 @@ export function hoopLegacySeasonDestinationViewOf(
             canOpenBox: lastResult.savedBoxFixtureId === lastResult.fixture.id,
           },
         ];
-  const savedRows: HoopLegacySeasonResultView[] = input.results.flatMap((facts) => {
+  const savedRows = input.results.flatMap((facts) => {
     const fixture = universe.fixtures[facts.scheduleOrder];
     if (fixture === undefined || fixture.fixtureId !== facts.fixtureId) return [];
     if (facts.seasonKey !== universe.seasonKey) return [];
@@ -654,6 +648,9 @@ export function hoopLegacySeasonDestinationViewOf(
     error: input.error,
   };
 }
+
+export type HoopLegacySeasonDestinationView = ReturnType<typeof hoopLegacySeasonDestinationViewOf>;
+export type HoopLegacySeasonCalendarEntryView = HoopLegacySeasonDestinationView['calendar'][number];
 
 const PLAYOFF_ROUND_LABELS: Readonly<Record<number, string>> = {
   1: 'Round 1',
@@ -714,7 +711,7 @@ function playoffGamesOf(input: {
   readonly userFranchiseId: string | null;
   readonly universe: HoopLegacyUniverse;
   readonly manifest: HoopRushManifest | null;
-}): readonly HoopLegacyPlayoffSeriesGameView[] {
+}) {
   const { series, nextGameOrdinal, userFranchiseId, universe, manifest } = input;
   const high = hoopLegacyTeamViewOf(universe, series.highTeamId, manifest);
   const low = hoopLegacyTeamViewOf(universe, series.lowTeamId, manifest);
@@ -767,13 +764,15 @@ function playoffGamesOf(input: {
   });
 }
 
+export type HoopLegacyPlayoffSeriesGameView = ReturnType<typeof playoffGamesOf>[number];
+
 function playoffMatchupOf(input: {
   readonly series: HoopLegacyPlayoffSeries;
   readonly nextFixture: HoopLegacyPostseasonSnapshot['postseason']['nextFixture'];
   readonly userFranchiseId: string | null;
   readonly universe: HoopLegacyUniverse;
   readonly manifest: HoopRushManifest | null;
-}): HoopLegacyPlayoffMatchupView {
+}) {
   const { series, nextFixture, userFranchiseId, universe, manifest } = input;
   const high = hoopLegacyTeamViewOf(universe, series.highTeamId, manifest);
   const low = hoopLegacyTeamViewOf(universe, series.lowTeamId, manifest);
@@ -809,42 +808,50 @@ function playoffMatchupOf(input: {
   };
 }
 
+export type HoopLegacyPlayoffMatchupView = ReturnType<typeof playoffMatchupOf>;
+
 function playoffBracketOf(input: {
   readonly postseason: HoopLegacyPostseasonSnapshot['postseason'];
   readonly userFranchiseId: string | null;
   readonly universe: HoopLegacyUniverse;
   readonly manifest: HoopRushManifest | null;
-}): readonly HoopLegacyPlayoffBracketRoundView[] {
+}) {
   const { postseason, userFranchiseId, universe, manifest } = input;
-  const rounds = new Map<number, HoopLegacyPlayoffBracketSeriesView[]>();
   const ordered = [...postseason.series].sort(
     (left, right) => left.round - right.round || left.seriesSlot - right.seriesSlot,
   );
-  for (const series of ordered) {
+  const rows = ordered.map((series) => {
     const high = hoopLegacyTeamViewOf(universe, series.highTeamId, manifest);
     const low = hoopLegacyTeamViewOf(universe, series.lowTeamId, manifest);
     const [highWins, lowWins] = seriesWinsOf(series);
-    const row: HoopLegacyPlayoffBracketSeriesView = {
-      id: series.seriesId,
-      label: `#${String(series.highSeed)} ${high.abbreviation} vs #${String(series.lowSeed)} ${low.abbreviation}`,
-      high,
-      low,
-      highWins,
-      lowWins,
-      scoreLabel: seriesScoreLabelOf(high, low, highWins, lowWins),
-      status: Math.max(highWins, lowWins) >= NBA_PLAYOFF_SERIES_WINS ? 'complete' : 'active',
-      isUserSeries:
-        userFranchiseId !== null &&
-        (userFranchiseId === series.highTeamId || userFranchiseId === series.lowTeamId),
+    return {
+      round: series.round,
+      row: {
+        id: series.seriesId,
+        label: `#${String(series.highSeed)} ${high.abbreviation} vs #${String(series.lowSeed)} ${low.abbreviation}`,
+        high,
+        low,
+        highWins,
+        lowWins,
+        scoreLabel: seriesScoreLabelOf(high, low, highWins, lowWins),
+        status: Math.max(highWins, lowWins) >= NBA_PLAYOFF_SERIES_WINS ? 'complete' : 'active',
+        isUserSeries:
+          userFranchiseId !== null &&
+          (userFranchiseId === series.highTeamId || userFranchiseId === series.lowTeamId),
+      },
     };
-    const rows = rounds.get(series.round) ?? [];
-    rows.push(row);
-    rounds.set(series.round, rows);
-  }
-  return [...rounds.entries()]
-    .sort(([left], [right]) => left - right)
-    .map(([round, series]) => ({ label: playoffRoundLabel(round), series }));
+  });
+  return [...new Set(rows.map((entry) => entry.round))]
+    .sort((left, right) => left - right)
+    .map((round) => ({
+      label: playoffRoundLabel(round),
+      series: rows.filter((entry) => entry.round === round).map((entry) => entry.row),
+    }));
 }
+
+export type HoopLegacyPlayoffBracketRoundView = ReturnType<typeof playoffBracketOf>[number];
+export type HoopLegacyPlayoffBracketSeriesView =
+  HoopLegacyPlayoffBracketRoundView['series'][number];
 
 function seriesLineOf(
   series: HoopLegacyPlayoffSeries | null,

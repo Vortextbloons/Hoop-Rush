@@ -1,5 +1,6 @@
 import {
   CAP_RUSH_GAME_COUNT,
+  type CapRushBoxScore,
   type CapRushLeagueGame,
   type CapRushLeagueResult,
   type CapRushPlayoffGamePlan,
@@ -19,6 +20,7 @@ import {
 } from '@hoop-rush/application/cap-rush';
 import {
   buildCapRushConferenceStandings,
+  capRushBoxOf,
   capRushLeagueFieldOfLocked,
   capRushNextLeagueSlot,
   capRushUserLeagueGameOf,
@@ -39,6 +41,11 @@ const PLAYBACK_PERSIST_INTERVAL_MS = 750;
 export interface CapRushSeasonProgress {
   readonly completed: number;
   readonly total: number;
+}
+
+export interface CapRushSelectedBox {
+  readonly label: string;
+  readonly box: CapRushBoxScore;
 }
 
 export class CapRushSeasonController {
@@ -751,8 +758,33 @@ export class CapRushSeasonController {
     }
   }
 
-  async readLeagueGame(runId: string, gameId: string): Promise<CapRushLeagueGame | null> {
-    return this.service.readLeagueGame(runId, gameId);
+  regularSeasonBoxOf(gameNumber: number): CapRushSelectedBox | null {
+    const stored = this.games.find((game) => game.gameNumber === gameNumber);
+    if (stored === undefined) return null;
+    return {
+      label: `Regular season · Game ${String(gameNumber)}`,
+      box: capRushBoxOf(stored.result.home, stored.result.away, stored.result.overtimePeriods),
+    };
+  }
+
+  async readLeagueBox(
+    runId: string,
+    game: CapRushLeagueResult,
+  ): Promise<CapRushSelectedBox | null> {
+    const userTeamId = this.draft?.draft.locked?.human.teamId ?? null;
+    // In-memory games belong to the active draft, so only reuse them for that run.
+    if (
+      this.draft?.draft.runId === runId &&
+      userTeamId !== null &&
+      (game.homeTeamId === userTeamId || game.awayTeamId === userTeamId)
+    ) {
+      const regular = this.regularSeasonBoxOf(game.slot);
+      if (regular !== null) return regular;
+    }
+    const storedLeague = await this.service.readLeagueGame(runId, game.gameId);
+    return storedLeague === null
+      ? null
+      : { label: `League game · Slot ${String(game.slot)}`, box: storedLeague.box };
   }
 
   /**

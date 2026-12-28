@@ -22,6 +22,7 @@
   import Alert from '#lib/components/ui/Alert.svelte';
   import ModeCard from '#lib/components/ui/ModeCard.svelte';
   import PageHeader from '#lib/components/ui/PageHeader.svelte';
+  import Button from '#lib/components/ui/Button.svelte';
   let {
     initialFormat,
     showChooser = true,
@@ -139,6 +140,16 @@
     localError = null;
     coordinator.session.clearPreview();
   }
+  function handleCodePaste(event: ClipboardEvent & { currentTarget: HTMLInputElement }) {
+    const text = event.clipboardData?.getData('text') ?? '';
+    if (!text) return;
+    event.preventDefault();
+    const start = event.currentTarget.selectionStart ?? code.length;
+    const end = event.currentTarget.selectionEnd ?? start;
+    code = (code.slice(0, start) + text + code.slice(end)).replace(/\D/g, '').slice(0, 4);
+    localError = null;
+    coordinator.session.clearPreview();
+  }
   async function doPreview() {
     cleanCode();
     if (code.length === 4) await coordinator.session.preview(code);
@@ -176,7 +187,9 @@
 {#snippet usersFactIcon()}<Users size={14} aria-hidden="true" />{/snippet}
 {#snippet calendarFactIcon()}<CalendarDays size={14} aria-hidden="true" />{/snippet}
 
-<section class="match-page">
+<section
+  class="mx-auto max-w-[1480px] px-8 pt-12 pb-20 max-[760px]:px-4.5 max-[760px]:pt-7 max-[760px]:pb-22"
+>
   <PageHeader
     class="mb-7 md:mb-10"
     eyebrow="Multiplayer · Live rooms"
@@ -191,15 +204,21 @@
   >
     {#snippet actions()}
       {#if lastRoomId || lastLobbyId}
-        <div class="resume-room">
-          <Users size={24} aria-hidden="true" />
+        <div
+          class="flex items-center gap-4 rounded-xl border border-line-soft bg-card p-4.5 max-[760px]:p-3.5"
+        >
+          <Users size={24} aria-hidden="true" class="shrink-0 text-muted-foreground" />
           <div>
             <p class="ui-label">Your last room</p>
-            <p>Get back in the game</p>
+            <p
+              class="mt-0.5 text-sm font-semibold whitespace-nowrap max-[1199px]:whitespace-normal"
+            >
+              Get back in the game
+            </p>
           </div>
-          <button type="button" onclick={resumeLast} class="resume-button"
-            >Resume <ArrowRight size={16} /></button
-          >
+          <Button size="sm" onclick={resumeLast}>
+            Resume <ArrowRight size={16} aria-hidden="true" />
+          </Button>
         </div>
       {/if}
     {/snippet}
@@ -220,30 +239,37 @@
       connection={coordinator.snapshot.connection}
     >
       {#if !lobby.canStart && lobby.gameKind && lobby.gameRoomId}
-        <button class="resume-button" onclick={() => coordinator.session.resume()}
-          >Return to match</button
-        >
+        <Button size="sm" onclick={() => coordinator.session.resume()}>Return to match</Button>
       {/if}
       {#if lobby.participantId === 'p1' && lobby.guestJoined}
-        <button
-          class="secondary-action"
+        <Button
+          tone="secondary"
+          size="sm"
           disabled={busy || !lobby.canStart}
-          onclick={() => coordinator.session.removeOpponent()}>Remove opponent</button
+          onclick={() => coordinator.session.removeOpponent()}>Remove opponent</Button
         >
       {/if}
-      <button class="secondary-action" disabled={busy} onclick={leaveLobby}>Leave lobby</button>
+      <Button tone="secondary" size="sm" disabled={busy} onclick={leaveLobby}>Leave lobby</Button>
     </RoomShell>
   {/if}
   <div
-    class={['match-layout', { 'entry-layout': view !== 'create' || lobby?.participantId === 'p2' }]}
+    class={view !== 'create' || lobby?.participantId === 'p2'
+      ? 'match-layout entry-layout mx-auto max-w-[520px]'
+      : 'match-layout'}
   >
     {#if view === 'create' && (!lobby || lobby.participantId === 'p1')}
-      <div class="mode-selection">
-        <div class="section-heading">
-          <h2>Match format</h2>
-          <span><Users size={14} aria-hidden="true" /> 2 players · head to head</span>
+      <div>
+        <div class="mb-4.5 flex items-center justify-between gap-3">
+          <h2 class="font-display text-[17px] font-extrabold tracking-wide uppercase">
+            Match format
+          </h2>
+          <span
+            class="flex items-center gap-1.5 text-[11px] text-muted-foreground max-[760px]:text-[10px]"
+          >
+            <Users size={14} aria-hidden="true" /> 2 players · head to head
+          </span>
         </div>
-        <div class="mode-grid">
+        <div class="grid grid-cols-1 gap-4 min-[1200px]:grid-cols-2">
           {#each formats as item (item.id)}
             <ModeCard
               imageSrc={staticAsset(
@@ -262,60 +288,67 @@
             />
           {/each}
         </div>
-        <div class="court-note">
-          <LockKeyhole size={17} aria-hidden="true" />
+        <div class="flex items-center gap-2.5 py-5 text-xs leading-relaxed text-muted-foreground">
+          <LockKeyhole size={17} aria-hidden="true" class="shrink-0" />
           <p>Just you and your opponent. Every room uses a private 4-digit invite code.</p>
         </div>
       </div>
     {/if}
-    <aside class="setup-panel" aria-label="Match setup">
+    <aside
+      class="overflow-hidden rounded-xl border border-line-strong border-t-2 border-t-primary bg-card min-[1200px]:sticky min-[1200px]:top-6"
+      aria-label="Match setup"
+    >
       {#if !lobby && view !== 'choose'}
-        <div class="panel-tabs" aria-label="Room action">
+        <div class="grid grid-cols-2 border-b border-line-soft" aria-label="Room action">
           <button
             type="button"
             aria-pressed={view === 'create'}
-            class={['panel-tab', { active: view === 'create' }]}
+            class={`flex items-center justify-center gap-1.5 border-b-2 px-2.5 py-4 text-xs font-semibold ${view === 'create' ? 'border-primary bg-surface-2 text-foreground' : 'border-transparent text-muted-foreground'}`}
             disabled={busy}
             onclick={createRoom}>Create a room</button
           >
           <button
             type="button"
             aria-pressed={view === 'join'}
-            class={['panel-tab', { active: view === 'join' }]}
+            class={`flex items-center justify-center gap-1.5 border-b-2 px-2.5 py-4 text-xs font-semibold ${view === 'join' ? 'border-primary bg-surface-2 text-foreground' : 'border-transparent text-muted-foreground'}`}
             disabled={busy}
             onclick={() => switchView('join')}
             ><LogIn size={15} aria-hidden="true" /> Join a room</button
           >
         </div>
       {/if}
-      <div class="panel-body">
+      <div class="p-5.5 max-[1199px]:p-4.5 max-[760px]:p-5.5">
         {#if view === 'choose'}
           <p class="ui-label">Multiplayer</p>
-          <h2>Meet in the lobby</h2>
-          <p class="join-description">
+          <h2 class="font-display text-2xl font-extrabold">Meet in the lobby</h2>
+          <p class="mt-2 mb-6 text-[13px] leading-[1.7] text-muted-foreground">
             Create a room to choose a game, or join any mode with your opponent’s code.
           </p>
-          <div class="entry-actions">
-            <button class="primary-action" onclick={createRoom}
-              >Create a room <ArrowRight size={18} /></button
-            >
-            <button class="secondary-action" onclick={() => switchView('join')}
-              >Join a room <LogIn size={18} /></button
-            >
+          <div class="mt-6 grid gap-3">
+            <Button class="w-full" onclick={createRoom}>
+              Create a room <ArrowRight size={18} aria-hidden="true" />
+            </Button>
+            <Button tone="secondary" class="w-full" onclick={() => switchView('join')}>
+              Join a room <LogIn size={18} aria-hidden="true" />
+            </Button>
           </div>
         {:else if lobby?.participantId === 'p2'}
           <p class="ui-label">Same room · Next match</p>
-          <h2>Waiting for your host</h2>
-          <p class="join-description">
+          <h2 class="font-display text-2xl font-extrabold">Waiting for your host</h2>
+          <p class="mt-2 mb-6 text-[13px] leading-[1.7] text-muted-foreground">
             Your host chooses the next match. You’ll enter the next match together.
           </p>
         {:else if view === 'create'}
           <p class="ui-label">Configure your match</p>
-          <div class="selected-summary">
-            <span class="summary-icon"><selectedFormat.icon size={25} aria-hidden="true" /></span>
+          <div class="mt-4.5 mb-5.5 flex items-center gap-3.5">
+            <span class="grid h-12 w-12 place-items-center rounded-md bg-surface-2 text-primary">
+              <selectedFormat.icon size={25} aria-hidden="true" />
+            </span>
             <div>
-              <h2>{selectedFormat.name}</h2>
-              <p>{selectedFormat.format} · 2 players</p>
+              <h2 class="font-display text-[27px] leading-[1.1] font-extrabold">
+                {selectedFormat.name}
+              </h2>
+              <p class="mt-1 text-xs text-muted-foreground">{selectedFormat.format} · 2 players</p>
             </div>
           </div>
           {#if adapter}
@@ -326,38 +359,42 @@
               disabled={busy || (lobby !== null && !lobby.canStart)}
             />
           {/if}
-          <dl class="match-rules">
-            <div>
-              <dt><CalendarDays size={15} aria-hidden="true" /> Match format</dt>
-              <dd>{selectedFormat.format}</dd>
-            </div>
-            <div>
-              <dt><Clock size={15} aria-hidden="true" /> Pick timer</dt>
-              <dd>
-                {adapter?.pickTimer(settings, matchFormat) ?? 'Loading…'}
-              </dd>
-            </div>
-            <div>
-              <dt><LockKeyhole size={15} aria-hidden="true" /> Room access</dt>
-              <dd>Invite only</dd>
-            </div>
+          {@const matchRules = [
+            { icon: CalendarDays, label: 'Match format', value: selectedFormat.format },
+            {
+              icon: Clock,
+              label: 'Pick timer',
+              value: adapter?.pickTimer(settings, matchFormat) ?? 'Loading…',
+            },
+            { icon: LockKeyhole, label: 'Room access', value: 'Invite only' },
+          ]}
+          <dl class="mt-5.5 mb-5.5 border-t border-line-soft pt-4">
+            {#each matchRules as rule (rule.label)}
+              <div class="mb-3 flex items-center justify-between gap-2.5 text-[11px]">
+                <dt class="flex items-center gap-2 text-muted-foreground">
+                  <rule.icon size={15} aria-hidden="true" />
+                  {rule.label}
+                </dt>
+                <dd class="font-semibold">{rule.value}</dd>
+              </div>
+            {/each}
           </dl>
-          <button
-            type="button"
+          <Button
+            class="w-full"
             onclick={lobby ? startCreate : createRoom}
             disabled={busy ||
               !adapter ||
               (lobby !== null && (!lobby.canStart || !lobby.guestJoined))}
-            class="primary-action"
-            >{busy
+          >
+            {busy
               ? 'Please wait…'
               : lobby
                 ? lobby.guestJoined
                   ? 'Start match'
                   : 'Waiting for your opponent…'
-                : 'Create room'}<ArrowRight size={18} aria-hidden="true" /></button
-          >
-          <p class="action-note">
+                : 'Create room'}<ArrowRight size={18} aria-hidden="true" />
+          </Button>
+          <p class="mt-3 text-center text-[10px] leading-[1.5] text-muted-foreground">
             {lobby
               ? lobby.guestJoined
                 ? 'Both players drop straight into the draft — no second start needed.'
@@ -366,8 +403,8 @@
           </p>
         {:else}
           <p class="ui-label">Meet on the court</p>
-          <h2 class="join-title">Join your opponent</h2>
-          <p class="join-description">
+          <h2 class="mt-4.5 font-display text-[32px] font-extrabold">Join your opponent</h2>
+          <p class="mt-2 mb-6 text-[13px] leading-[1.7] text-muted-foreground">
             Enter your host’s 4-digit code. The game mode is picked automatically.
           </p>
           <form
@@ -376,358 +413,78 @@
               void doJoin();
             }}
           >
-            <label for="join-code" class="field-label">Room code</label>
+            <label
+              for="join-code"
+              class="mb-2.5 block font-display text-sm font-bold tracking-wide uppercase"
+            >
+              Room code
+            </label>
             <input
               id="join-code"
               type="text"
               inputmode="numeric"
               autocomplete="one-time-code"
-              maxlength={4}
               placeholder="0000"
               bind:value={code}
               oninput={cleanCode}
+              onpaste={handleCodePaste}
               disabled={busy}
-              class="code-input"
+              class="w-full rounded-lg border border-line-strong bg-surface-2 p-4 text-center font-mono text-[28px] tracking-[0.4em]"
             />
-            <div class="join-actions">
-              <button
-                type="button"
+            <div class="mt-3.5 flex gap-2.5">
+              <Button
+                tone="secondary"
+                class="flex-1"
                 onclick={doPreview}
                 disabled={busy || code.length !== 4}
-                class="secondary-action">Preview room</button
               >
-              <button type="submit" disabled={busy || code.length !== 4} class="primary-action"
-                >{busy ? 'Please wait…' : 'Join room'}<ArrowRight
-                  size={16}
-                  aria-hidden="true"
-                /></button
-              >
+                Preview room
+              </Button>
+              <Button type="submit" class="flex-1" disabled={busy || code.length !== 4}>
+                {busy ? 'Please wait…' : 'Join room'}<ArrowRight size={16} aria-hidden="true" />
+              </Button>
             </div>
           </form>
-          {#if preview}<p class="room-preview" role="status">{preview}</p>{/if}
+          {#if preview}
+            <p
+              class="mt-4 rounded-lg border border-positive bg-positive/10 p-3 text-xs leading-[1.7]"
+              role="status"
+            >
+              {preview}
+            </p>
+          {/if}
         {/if}
         {#if error}<Alert tone="danger">{error}</Alert>{/if}
-        {#if !isMultiplayerConfigured()}<p class="connection-note">
+        {#if !isMultiplayerConfigured()}
+          <p class="mt-4 border-t border-line-soft pt-3.5 text-[11px] text-muted-foreground">
             Online rooms are unavailable in this setup. Solo Classic and Sandbox are ready to play.
-          </p>{/if}
+          </p>
+        {/if}
       </div>
     </aside>
   </div>
 </section>
 
 <style>
-  .match-page {
-    max-width: 1480px;
-    margin: 0 auto;
-    padding: 48px 32px 80px;
-  }
-  h2 {
-    font-family: var(--font-display);
-    font-weight: 800;
-  }
-  .resume-room {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    padding: 18px;
-    border: 1px solid var(--color-line-soft);
-    border-radius: 12px;
-    background: var(--color-card);
-  }
-  .resume-room > :global(svg) {
-    color: var(--color-muted-foreground);
-    flex-shrink: 0;
-  }
-  .resume-room p:not(.ui-label) {
-    font-size: 14px;
-    font-weight: 600;
-    white-space: nowrap;
-    margin-top: 3px;
-  }
-  .resume-button {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 10px 14px;
-    border-radius: 7px;
-    background: var(--color-primary);
-    color: var(--color-primary-foreground);
-    font-size: 12px;
-    font-weight: 700;
-  }
-  .entry-layout {
-    max-width: 520px;
-    margin-inline: auto;
-  }
-  .match-layout.entry-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .entry-actions {
-    display: grid;
-    gap: 12px;
-    margin-top: 24px;
-  }
-
   .match-layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 370px;
     gap: 24px;
     align-items: start;
   }
-  .section-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin: 0 0 18px;
+  .match-layout.entry-layout {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .section-heading h2 {
-    font-size: 17px;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-  }
-  .section-heading > span {
-    display: flex;
-    gap: 7px;
-    align-items: center;
-    font-size: 11px;
-    color: var(--color-muted-foreground);
-  }
-  .mode-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
-  }
-  .court-note {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 20px 0;
-    color: var(--color-muted-foreground);
-    font-size: 12px;
-    line-height: 1.6;
-  }
-  .court-note > :global(svg) {
-    flex-shrink: 0;
-  }
-  .setup-panel {
-    background: var(--color-card);
-    border: 1px solid var(--color-line-strong);
-    border-top: 2px solid var(--color-primary);
-    border-radius: 12px;
-    overflow: hidden;
-  }
-  .panel-tabs {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    border-bottom: 1px solid var(--color-line-soft);
-  }
-  .panel-tab {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 7px;
-    padding: 17px 10px;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--color-muted-foreground);
-    border-bottom: 2px solid transparent;
-  }
-  .panel-tab.active {
-    color: var(--color-foreground);
-    border-bottom-color: var(--color-primary);
-    background: var(--color-surface-2);
-  }
-  .panel-body {
-    padding: 22px;
-  }
-  .selected-summary {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    margin: 18px 0 22px;
-  }
-  .summary-icon {
-    display: grid;
-    place-items: center;
-    width: 48px;
-    height: 48px;
-    border-radius: 9px;
-    background: var(--color-surface-2);
-    color: var(--color-primary);
-  }
-  .selected-summary h2 {
-    font-size: 27px;
-    line-height: 1.1;
-  }
-  .selected-summary p {
-    color: var(--color-muted-foreground);
-    font-size: 12px;
-    margin-top: 5px;
-  }
-  .field-label {
-    display: block;
-    font-family: var(--font-display);
-    font-size: 14px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-    margin-bottom: 10px;
-  }
-
-  .match-rules {
-    border-top: 1px solid var(--color-line-soft);
-    margin: 22px 0;
-    padding-top: 16px;
-  }
-  .match-rules > div {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 12px;
-    font-size: 11px;
-  }
-  .match-rules dt {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    color: var(--color-muted-foreground);
-  }
-  .match-rules dd {
-    font-weight: 600;
-  }
-  .primary-action {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 12px;
-    width: 100%;
-    border-radius: 8px;
-    background: var(--color-primary);
-    color: var(--color-primary-foreground);
-    padding: 13px 12px;
-    font-size: 13px;
-    font-weight: 700;
-  }
-  .primary-action:hover:not(:disabled),
-  .resume-button:hover {
-    filter: brightness(1.08);
-  }
-  .action-note {
-    text-align: center;
-    color: var(--color-muted-foreground);
-    font-size: 10px;
-    line-height: 1.5;
-    margin-top: 12px;
-  }
-  .join-title {
-    font-size: 32px;
-    margin-top: 18px;
-  }
-  .join-description {
-    font-size: 13px;
-    color: var(--color-muted-foreground);
-    line-height: 1.7;
-    margin: 8px 0 24px;
-  }
-  .code-input {
-    width: 100%;
-    background: var(--color-surface-2);
-    border: 1px solid var(--color-line-strong);
-    border-radius: 8px;
-    padding: 16px;
-    text-align: center;
-    font-family: var(--font-mono);
-    font-size: 28px;
-    letter-spacing: 0.4em;
-  }
-  .join-actions {
-    display: flex;
-    gap: 10px;
-    margin-top: 14px;
-  }
-  .join-actions button {
-    flex: 1;
-  }
-  .secondary-action {
-    border: 1px solid var(--color-line-strong);
-    border-radius: 8px;
-    padding: 12px;
-    font-size: 12px;
-    font-weight: 600;
-  }
-  .room-preview,
-  .connection-note {
-    padding: 12px;
-    border-radius: 8px;
-    margin-top: 16px;
-    font-size: 12px;
-    line-height: 1.7;
-  }
-  .room-preview {
-    border: 1px solid var(--color-positive);
-    background: color-mix(in srgb, var(--color-positive) 8%, var(--color-card));
-  }
-  .connection-note {
-    border-top: 1px solid var(--color-line-soft);
-    border-radius: 0;
-    padding: 14px 0 0;
-    color: var(--color-muted-foreground);
-    font-size: 11px;
-  }
-  button {
-    cursor: pointer;
-  }
-  button:disabled {
-    cursor: default;
-    opacity: 0.5;
-  }
-  button:focus-visible,
-  input:focus-visible {
-    outline: 2px solid var(--color-ring);
-    outline-offset: 4px;
-  }
-  @media (min-width: 1200px) {
-    .setup-panel {
-      position: sticky;
-      top: 24px;
-    }
-  }
-  @media (max-width: 1199px) {
+  @media (max-width: 1199px) and (min-width: 761px) {
     .match-layout {
       grid-template-columns: minmax(0, 1fr) 330px;
       gap: 18px;
     }
-    .mode-grid {
-      grid-template-columns: 1fr;
-    }
-    .resume-room p {
-      white-space: normal;
-    }
-    .panel-body {
-      padding: 18px;
-    }
   }
   @media (max-width: 760px) {
-    .match-page {
-      padding: 28px 18px 88px;
-    }
-    .resume-room {
-      padding: 14px;
-    }
-    .resume-button {
-      margin-left: auto;
-    }
     .match-layout {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
       gap: 8px;
-    }
-    .section-heading > span {
-      font-size: 10px;
-    }
-    .panel-body {
-      padding: 22px;
     }
   }
 </style>

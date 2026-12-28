@@ -42,12 +42,14 @@ import {
   hoopLegacyReloadUniverseOrThrow,
   hoopLegacyRunCareerCommand,
   hoopLegacySaveConflict as careerConflict,
+  type HoopLegacyCommandOutcome,
 } from './command-execution.ts';
 import {
   HOOP_LEGACY_DEFAULT_PRE_DRAFT_CHOICES,
   prepareHoopLegacyCareerEntry,
   stableHoopLegacyPlayerVersionId,
 } from './career-entry.ts';
+import { hoopLegacyOpenInputSchema } from './universe.ts';
 import {
   hoopLegacyPendingFreeAgencyOf,
   type HoopLegacyPendingFreeAgencyDecision,
@@ -60,12 +62,7 @@ import {
 } from './offseason.ts';
 import type { HoopLegacyCareerDependencies } from './ports.ts';
 
-const openHoopLegacyCareerSchema = z
-  .object({
-    universeId: idSchema,
-  })
-  .strict();
-export type OpenHoopLegacyCareerInput = z.input<typeof openHoopLegacyCareerSchema>;
+export type OpenHoopLegacyCareerInput = z.input<typeof hoopLegacyOpenInputSchema>;
 
 export interface HoopLegacyPendingSigningDecision {
   readonly kind: 'required-signing';
@@ -108,42 +105,24 @@ export type SignHoopLegacyUndraftedProspectInput = {
   readonly signedAtIso: string;
 };
 
-export type StartHoopLegacyCareerOutcome =
-  | ({
-      readonly kind: 'committed' | 'replayed';
-      readonly receipt: HoopLegacyStartCareerReceipt;
-    } & HoopLegacyCareerSnapshot)
-  | {
-      readonly kind: 'stale';
-      readonly expectedRevision: number;
-      readonly actualRevision: number;
-    };
+export type StartHoopLegacyCareerOutcome = HoopLegacyCommandOutcome<
+  HoopLegacyStartCareerReceipt,
+  HoopLegacyCareerSnapshot
+>;
 
-export type SignHoopLegacyUndraftedProspectOutcome =
-  | ({
-      readonly kind: 'committed' | 'replayed';
-      readonly receipt: HoopLegacyUndraftedSigningReceipt;
-    } & HoopLegacyCareerSnapshot)
-  | {
-      readonly kind: 'stale';
-      readonly expectedRevision: number;
-      readonly actualRevision: number;
-    };
+export type SignHoopLegacyUndraftedProspectOutcome = HoopLegacyCommandOutcome<
+  HoopLegacyUndraftedSigningReceipt,
+  HoopLegacyCareerSnapshot
+>;
 
 export type DeclineHoopLegacyUndraftedProspectInput = z.input<
   typeof hoopLegacyUndraftedDeclineCommandSchema
 >;
 
-export type DeclineHoopLegacyUndraftedProspectOutcome =
-  | ({
-      readonly kind: 'committed' | 'replayed';
-      readonly receipt: HoopLegacyUndraftedDeclineReceipt;
-    } & HoopLegacyCareerSnapshot)
-  | {
-      readonly kind: 'stale';
-      readonly expectedRevision: number;
-      readonly actualRevision: number;
-    };
+export type DeclineHoopLegacyUndraftedProspectOutcome = HoopLegacyCommandOutcome<
+  HoopLegacyUndraftedDeclineReceipt,
+  HoopLegacyCareerSnapshot
+>;
 
 function stablePersonId(seed: string, playerId: string): Id {
   return idSchema.parse(
@@ -270,7 +249,7 @@ export async function openHoopLegacyCareer(
   input: OpenHoopLegacyCareerInput,
   dependencies: HoopLegacyCareerDependencies,
 ): Promise<HoopLegacyCareerSnapshot | null> {
-  const parsed = openHoopLegacyCareerSchema.parse(input);
+  const parsed = hoopLegacyOpenInputSchema.parse(input);
   const universe = await dependencies.repository.open(parsed.universeId);
   return universe === null ? null : snapshotOf(universe, dependencies);
 }

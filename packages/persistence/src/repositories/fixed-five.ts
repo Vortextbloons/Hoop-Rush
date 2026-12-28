@@ -28,7 +28,7 @@ export class DexieFixedFiveRepository {
   }
   async saveActiveSnapshot(snapshot: FixedFiveRoomSnapshot, commandCursor: number): Promise<void> {
     const record: StoredFixedFiveActive = storedFixedFiveActiveSchema.parse({
-      roomId: snapshot.roomId,
+      ...snapshot,
       saveSchemaVersion: FIXED_FIVE_ROOM_SCHEMA_VERSION,
       snapshot,
       commandCursor,
@@ -120,11 +120,9 @@ export class DexieFixedFiveRepository {
       completedAtIso,
     });
     const index: StoredFixedFiveHistoryIndex = storedFixedFiveHistoryIndexSchema.parse({
+      ...run,
       recordId: roomId,
-      runId: run.runId,
       roomId,
-      mode: run.mode,
-      competition: run.competition,
       winner:
         run.result.competition === 'shared-82'
           ? (run.result.ranking[0] ?? 'p1')
@@ -146,10 +144,8 @@ export class DexieFixedFiveRepository {
       ],
       async () => {
         const bindingId = `fixed-five:${roomId}`;
-        const bindingRow = await this.db.profileBindings.get(bindingId);
-        const participant = bindingRow
-          ? profileBindingSchema.parse(bindingRow).participantId
-          : undefined;
+        const binding = await this.db.profileBindings.get(bindingId);
+        const participant = binding ? profileBindingSchema.parse(binding).participantId : undefined;
         if (participant && run.result.competition === 'duel') {
           await new DexieProfileRepository(this.db).recordCompletedMatch(
             bindingId,

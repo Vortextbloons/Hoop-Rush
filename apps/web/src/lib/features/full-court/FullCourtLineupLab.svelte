@@ -20,6 +20,7 @@
   let {
     impact,
     lineups,
+    regularSeasonPlayedGames,
     art = null,
     variant = 'report',
     impactView = $bindable<'players' | 'fives'>('players'),
@@ -29,6 +30,8 @@
   }: {
     impact: ReturnType<typeof buildFullCourtImpact>;
     lineups: ReturnType<typeof buildFullCourtSeasonStats>['lineups'];
+    /** Played regular-season user games; the denominator for player-impact coverage. */
+    regularSeasonPlayedGames: number;
     art?: FullCourtArt | null;
     /** The live season hub capitalizes its toggle labels and prompts for a first game. */
     variant?: 'live' | 'report';
@@ -107,9 +110,9 @@
     {#if impact.rows.length > 0}
       <div class="mt-2 flex flex-wrap items-end justify-between gap-2">
         <p class="max-w-prose text-xs text-muted-foreground">
-          {impact.gamesRecorded} of {lineups.gamesExpected} played games recorded. Impact estimates points
-          per 100 possessions using box scores and lineup results, adjusted for team performance. * Provisional
-          with fewer than {FULL_COURT_IMPACT_MIN_POSSESSIONS}
+          {impact.gamesRecorded} of {regularSeasonPlayedGames} regular-season played games recorded. Impact
+          estimates points per 100 possessions using box scores and lineup results, adjusted for team
+          performance. * Provisional with fewer than {FULL_COURT_IMPACT_MIN_POSSESSIONS}
           possessions on or off the court, or too few possessions apart from a teammate.
         </p>
         <SegmentedControl
@@ -137,14 +140,16 @@
           {#snippet identity(row)}
             <button
               type="button"
-              class="flex min-h-10 items-center gap-2 text-left font-semibold hover:text-accent focus-visible:outline-2 focus-visible:outline-ring"
+              class="flex min-h-10 w-full items-center gap-2 text-left font-semibold hover:text-accent focus-visible:outline-2 focus-visible:outline-ring"
               aria-haspopup="dialog"
               aria-label={`View impact for ${row.player.displayName}`}
               onclick={() => (impactPlayerId = row.player.playerId)}
             >
               <FullCourtPortrait player={row.player} {art} size="sm" />
-              {row.player.displayName}
-              <ArrowUpRight size={14} aria-hidden="true" class="text-muted-foreground" />
+              <span class="min-w-0 whitespace-normal break-words leading-tight">
+                {row.player.displayName}
+              </span>
+              <ArrowUpRight size={14} aria-hidden="true" class="shrink-0 text-muted-foreground" />
             </button>
           {/snippet}
           {#snippet cell(row, column)}
@@ -184,7 +189,8 @@
   {:else if lineups.rows.length > 0}
     {@const visibleLineups = showAllLineups ? lineups.rows : lineups.rows.slice(0, 8)}
     <p class="mt-2 text-xs text-muted-foreground">
-      * below {lineups.sampleThreshold} possessions.
+      {lineups.gamesRecorded} of {lineups.gamesExpected} regular-season and postseason played games with
+      lineup facts. * below {lineups.sampleThreshold} possessions.
     </p>
     <div class="ui-stats-scroll mt-3">
       <PlayerStatsTable
@@ -198,7 +204,8 @@
         playerHeadCellClass="ui-stats-player-cell"
       >
         {#snippet identity(lineup)}
-          <div class="flex items-center gap-2">
+          {@const names = lineup.players.map((player) => player.displayName).join(' · ')}
+          <div class="flex w-full flex-wrap items-center gap-x-2 gap-y-1">
             <div class="flex shrink-0 -space-x-2">
               {#each lineup.players as player (player.playerId)}
                 <div class="rounded-full ring-2 ring-surface-1">
@@ -206,8 +213,11 @@
                 </div>
               {/each}
             </div>
-            <span class="min-w-0 text-xs font-semibold">
-              {lineup.players.map((player) => player.displayName).join(' · ')}
+            <span
+              class="min-w-28 flex-1 whitespace-normal break-words text-xs leading-tight font-semibold"
+              title={names}
+            >
+              {names}
             </span>
           </div>
         {/snippet}

@@ -2,13 +2,18 @@
   import AchievementReveal from '#lib/features/profile/AchievementReveal.svelte';
   import RoomShell from '#lib/features/multiplayer/RoomShell.svelte';
   import RoomStages from '#lib/features/multiplayer/RoomStages.svelte';
+  import RoomSeatList from '#lib/features/multiplayer/RoomSeatList.svelte';
+  import RoomManageActions from '#lib/features/multiplayer/RoomManageActions.svelte';
+  import RoomNotices from '#lib/features/multiplayer/RoomNotices.svelte';
+  import RoomReadyHint from '#lib/features/multiplayer/RoomReadyHint.svelte';
+  import RoomGateState from '#lib/features/multiplayer/RoomGateState.svelte';
   import { getLobbyCoordinator } from '#lib/features/multiplayer/lobby-context.svelte.js';
   import { onDestroy, onMount } from 'svelte';
   import MultiplayerLobbyLink from '#lib/features/multiplayer/MultiplayerLobbyLink.svelte';
   import { loadLobbyId } from '#lib/features/multiplayer/multiplayer-lobby.js';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
-  import { ArrowLeft, ArrowRight, Clock, LogOut, Shuffle, UserMinus, Users } from '@lucide/svelte';
+  import { ArrowLeft, ArrowRight, Clock, LogOut, Shuffle } from '@lucide/svelte';
   import { HAVOC_MULTIPLAYER_SHOWDOWN_MS } from '@hoop-rush/data-contracts';
   import type { ReactionKey } from '@hoop-rush/application/havoc-multiplayer';
   import HavocLineupLock from '#lib/features/havoc/HavocLineupLock.svelte';
@@ -32,7 +37,6 @@
   import Button from '#lib/components/ui/Button.svelte';
   import ActionLink from '#lib/components/ui/ActionLink.svelte';
   import ActionRow from '#lib/components/ui/ActionRow.svelte';
-  import PageHeader from '#lib/components/ui/PageHeader.svelte';
   import PageShell from '#lib/components/ui/PageShell.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
@@ -217,35 +221,49 @@
   <title>Havoc room · Hoop Rush</title>
 </svelte:head>
 
-<PageShell as="section" width="full" padding="lg" class="hm-room">
-  <div class="hm-nav">
-    <a href={resolve('/multiplayer')}><ArrowLeft size={15} aria-hidden="true" /> Multiplayer</a>
+{#snippet panelHead(eyebrow: string, title: string)}
+  <div>
+    <p class="ui-label">{eyebrow}</p>
+    <SectionHeading {title} level={2} size="md" />
   </div>
+{/snippet}
+
+{#snippet simError()}
+  {#if controller.error}
+    <Alert tone="danger">{controller.error}</Alert>
+    <Button type="button" onclick={() => void controller.refresh()}>Retry simulation</Button>
+  {/if}
+{/snippet}
+
+<PageShell as="section" width="full" padding="lg" class="hm-room">
+  <a
+    href={resolve('/multiplayer')}
+    class="mb-6 inline-flex items-center gap-2 text-[13px] text-muted-foreground hover:text-foreground"
+  >
+    <ArrowLeft size={15} aria-hidden="true" /> Multiplayer
+  </a>
 
   {#if !controller.snapshot && !controller.error}
-    <div class="hm-empty" role="status">
-      <Users size={28} aria-hidden="true" />
-      <PageHeader
-        eyebrow="Havoc room"
-        title="Opening your room"
-        description="Loading the Havoc catalog and room settings…"
-      />
-    </div>
+    <RoomGateState
+      loading
+      eyebrow="Havoc room"
+      title="Opening your room"
+      description="Loading the Havoc catalog and room settings…"
+    />
   {:else if !controller.snapshot}
-    <div class="hm-empty">
-      <PageHeader eyebrow="Havoc room" title="Couldn’t open this room" />
+    <RoomGateState eyebrow="Havoc room" title="Couldn’t open this room">
       <Alert tone="danger">{controller.error}</Alert>
       <ActionRow>
         {#snippet primary()}
           <Button type="button" onclick={() => void controller.retryAttach()}>Try again</Button>
         {/snippet}
         {#snippet tertiary()}
-          <ActionLink href={resolve('/multiplayer')} tone="secondary"
-            >Back to multiplayer <ArrowRight size={16} aria-hidden="true" /></ActionLink
-          >
+          <ActionLink href={resolve('/multiplayer')} tone="secondary">
+            Back to multiplayer <ArrowRight size={16} aria-hidden="true" />
+          </ActionLink>
         {/snippet}
       </ActionRow>
-    </div>
+    </RoomGateState>
   {:else}
     <RoomShell
       profileKind="havoc-multiplayer"
@@ -260,29 +278,22 @@
       error={controller.error}
     />
     {#if phase !== 'lobby' && phase !== 'expired' && phase !== 'integrity-failed'}
-      <RoomStages
-        labels={HAVOC_MULTIPLAYER_STAGE_LABELS}
-        current={stageIndex}
-        class="hm-stages"
-        checkSize={12}
-      />
+      <RoomStages labels={HAVOC_MULTIPLAYER_STAGE_LABELS} current={stageIndex} checkSize={12} />
     {/if}
 
     <MultiplayerLobbyLink {roomId} completed={phase === 'championship'} />
 
-    {#if controller.notice}<p class="hm-notice" role="status">{controller.notice}</p>{/if}
-    {#if rival && !rival.online && phase !== 'lobby' && phase !== 'expired'}
-      <p class="hm-notice" role="status">
-        Your opponent is offline. Their place in the room is kept.
-      </p>
-    {/if}
-    {#if controller.integrityFailed && phase !== 'integrity-failed'}
-      <Alert tone="danger">The two simulations disagreed. This room can no longer advance.</Alert>
-    {/if}
+    <RoomNotices
+      notice={controller.notice}
+      rivalOffline={!!rival && !rival.online && phase !== 'lobby' && phase !== 'expired'}
+      integrityFailed={controller.integrityFailed && phase !== 'integrity-failed'}
+    />
 
     {#if phase === 'lobby'}
-      <div class="hm-lobby">
-        <Panel padding="md" class="hm-invite">
+      <div
+        class="mt-5 grid items-start gap-5 min-[900px]:grid-cols-[minmax(0,1.2fr)_minmax(320px,0.8fr)]"
+      >
+        <Panel padding="md" class="grid gap-3">
           <p class="ui-label">{isHost ? 'Bring your opponent' : 'You’re in'}</p>
           <SectionHeading
             title={isHost ? 'Your room. Your invite.' : 'The matchup is set.'}
@@ -296,26 +307,21 @@
           </p>
         </Panel>
 
-        <Panel padding="md" class="hm-seats">
-          <div class="hm-seats-head">
+        <Panel padding="md" class="grid gap-3.5">
+          <div class="flex items-baseline justify-between gap-2.5">
             <SectionHeading title="Players" level={2} size="md" />
             <span class="ui-label" data-tone="muted">{onlineCount}/2 online</span>
           </div>
-          <ul class="hm-seat-list">
-            {#each controller.members as member (member.participantId)}
-              <li class:local={member.participantId === controller.participantId}>
-                <strong>{member.displayName}</strong>
-                <span class="hm-seat-meta">
-                  <span class="hm-dot" class:online={member.online}></span>
-                  {member.online ? 'Online' : 'Away'} · {member.ready ? 'Ready' : 'Not ready'}
-                </span>
-              </li>
-            {/each}
-          </ul>
-          <div class="hm-lobby-actions">
+          <RoomSeatList
+            members={controller.members}
+            localParticipantId={controller.participantId}
+            showReady
+          />
+          <div class="flex flex-wrap gap-2.5">
             <Button
               type="button"
               tone="secondary"
+              class="flex-auto"
               disabled={controller.busy || me?.ready === true}
               onclick={() => void controller.setReady()}
             >
@@ -323,7 +329,7 @@
             </Button>
             {#if isHost}
               {#if lobbyId && !autoStart.failed}
-                <p class="hm-footnote" role="status">
+                <p class="m-0 text-[11px] text-muted-foreground" role="status">
                   {bothOnline
                     ? 'Starting the draft for both players…'
                     : 'The draft starts automatically once your opponent is online.'}
@@ -331,11 +337,11 @@
               {:else}
                 <Button
                   type="button"
+                  class="flex-auto"
                   data-havoc-multiplayer-start
                   disabled={controller.busy || !bothOnline}
                   onclick={() => {
-                    autoStart.retry(roomId);
-                    void controller.startDraft();
+                    void autoStart.retry(roomId);
                   }}
                 >
                   {controller.busy ? 'Starting…' : autoStart.failed ? 'Retry start' : 'Start draft'}
@@ -345,45 +351,41 @@
             {/if}
           </div>
           {#if isHost && !bothOnline}
-            <p class="hm-footnote" role="status">Waiting for your opponent to come online.</p>
+            <p class="m-0 text-[11px] text-muted-foreground" role="status">
+              Waiting for your opponent to come online.
+            </p>
           {/if}
-          <div class="hm-lobby-manage">
-            {#if isHost && rival}
-              <button type="button" onclick={removeOpponent} disabled={controller.busy}
-                ><UserMinus size={14} aria-hidden="true" /> Remove opponent</button
-              >
-            {/if}
-            <button type="button" onclick={leaveRoom} disabled={controller.busy}
-              ><LogOut size={14} aria-hidden="true" /> Leave room</button
-            >
-          </div>
+          <RoomManageActions
+            showRemove={isHost && !!rival}
+            busy={controller.busy}
+            onremove={removeOpponent}
+            onleave={leaveRoom}
+          />
         </Panel>
       </div>
     {:else if phase === 'expired'}
-      <div class="hm-empty">
-        <PageHeader
-          eyebrow="Havoc room"
-          title="Room expired"
-          description="Your local saves are kept. Create a new room to play again."
-        />
-        <ActionLink href={resolve('/multiplayer')}
-          >New Havoc room <ArrowRight size={16} aria-hidden="true" /></ActionLink
-        >
-      </div>
+      <RoomGateState
+        eyebrow="Havoc room"
+        title="Room expired"
+        description="Your local saves are kept. Create a new room to play again."
+      >
+        <ActionLink href={resolve('/multiplayer')}>
+          New Havoc room <ArrowRight size={16} aria-hidden="true" />
+        </ActionLink>
+      </RoomGateState>
     {:else if phase === 'integrity-failed'}
-      <div class="hm-empty">
-        <PageHeader
-          eyebrow="Havoc room"
-          title="Results could not be verified"
-          description="The two simulations disagreed. Neither result has been accepted."
-        />
-        <ActionLink href={resolve('/multiplayer')}
-          >New Havoc room <ArrowRight size={16} aria-hidden="true" /></ActionLink
-        >
-      </div>
+      <RoomGateState
+        eyebrow="Havoc room"
+        title="Results could not be verified"
+        description="The two simulations disagreed. Neither result has been accepted."
+      >
+        <ActionLink href={resolve('/multiplayer')}>
+          New Havoc room <ArrowRight size={16} aria-hidden="true" />
+        </ActionLink>
+      </RoomGateState>
     {:else}
       {#if controller.series}
-        <div class="hm-series-band">
+        <div class="my-4.5">
           <HavocMultiplayerSeriesTracker
             series={controller.series}
             localParticipantId={controller.participantId ?? 'p1'}
@@ -391,8 +393,13 @@
         </div>
       {/if}
 
-      <div class="hm-arena" data-phase={phase}>
-        <div class="hm-rail-col">
+      <div
+        class="hm-arena grid items-start gap-4 grid-cols-1 min-[1200px]:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_minmax(0,15rem)]"
+        data-phase={phase}
+      >
+        <div
+          class="hm-rail-col order-2 min-w-0 min-[1200px]:order-1 min-[1200px]:sticky min-[1200px]:top-3"
+        >
           <HavocMultiplayerLineupRail
             picks={myPicks}
             title="Your five"
@@ -404,30 +411,32 @@
           />
         </div>
 
-        <div class="hm-main">
+        <div class="order-1 min-w-0 min-[1200px]:order-2">
           {#if phase === 'drafting'}
-            <Panel as="section" padding="md" class="hm-draft" aria-label="Draft stage">
-              <header class="hm-draft-head">
-                <div>
-                  <p class="ui-label">Round {offer?.round ?? '—'} of 5 · {offer?.slot ?? '—'}</p>
-                  <SectionHeading
-                    title={controller.activeTurn ? 'Your pick' : 'Opponent picking'}
-                    level={2}
-                    size="md"
-                  />
-                </div>
-                <div class="hm-clock" class:urgent={urgentPick} aria-label="Pick timer">
+            <Panel as="section" padding="md" class="grid gap-3.5" aria-label="Draft stage">
+              <header class="flex items-center justify-between gap-3">
+                {@render panelHead(
+                  `Round ${offer?.round ?? '—'} of 5 · ${offer?.slot ?? '—'}`,
+                  controller.activeTurn ? 'Your pick' : 'Opponent picking',
+                )}
+                <div
+                  class="min-w-18 rounded-xl border border-line-strong px-3 py-1.5 text-center font-mono text-[22px] tabular-nums"
+                  class:border-pink-400={urgentPick}
+                  class:text-pink-400={urgentPick}
+                  class:motion-safe:animate-pulse={urgentPick}
+                  aria-label="Pick timer"
+                >
                   {pickSecondsLeft === null ? '—' : `${pickSecondsLeft}s`}
                 </div>
               </header>
 
               {#if controller.consideration}
-                <p class="hm-consideration" role="status">
+                <p class="m-0 text-xs text-pink-400" role="status">
                   Opponent is weighing {controller.consideration.displayName}…
                 </p>
               {/if}
               {#if controller.reaction}
-                <p class="hm-consideration" role="status">
+                <p class="m-0 text-xs text-pink-400" role="status">
                   Opponent reacted {reactionGlyph(controller.reaction.reaction)}
                 </p>
               {/if}
@@ -443,29 +452,33 @@
                   lineupSide="local"
                   onpick={(card) => controller.pickCard(card)}
                 />
-                <p class="hm-keys">
+                <p class="hm-keys m-0 text-xs text-muted-foreground">
                   Press <kbd>1</kbd>–<kbd>3</kbd> to choose a card, <kbd>Enter</kbd> to draft it.
                 </p>
               {:else}
                 <p class="text-sm text-muted-foreground">Preparing the next offer…</p>
               {/if}
 
-              <div class="hm-draft-actions">
+              <div class="flex flex-wrap items-center gap-3">
                 <Button
                   type="button"
                   tone="secondary"
+                  class="max-[899px]:min-h-11 max-[899px]:flex-1 max-[899px]:basis-full"
                   disabled={controller.busy || !canReroll}
                   onclick={() => void controller.rerollOffer()}
                 >
                   <Shuffle size={16} aria-hidden="true" /> New choices
                 </Button>
-                <span class="hm-rerolls">{rerollsUsed === 0 ? 1 : 0} of 1 reroll left</span>
+                <span class="text-xs text-muted-foreground"
+                  >{rerollsUsed === 0 ? 1 : 0} of 1 reroll left</span
+                >
               </div>
 
-              <div class="hm-reactions" role="group" aria-label="Reactions">
+              <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Reactions">
                 {#each REACTIONS as reaction (reaction.key)}
                   <button
                     type="button"
+                    class="grid min-h-11 min-w-11 cursor-pointer place-items-center rounded-xl border border-line-strong bg-surface-2 text-lg hover:border-primary disabled:cursor-default disabled:opacity-50"
                     disabled={controller.muted}
                     aria-label={reaction.label}
                     onclick={() => void controller.react(reaction.key)}
@@ -475,7 +488,7 @@
                 {/each}
                 <button
                   type="button"
-                  class="hm-mute"
+                  class="grid min-h-11 cursor-pointer place-items-center rounded-xl border border-line-strong bg-surface-2 px-3 text-[11px] font-bold tracking-widest text-muted-foreground uppercase hover:border-primary disabled:cursor-default"
                   aria-pressed={controller.muted}
                   onclick={() => controller.setMuted(!controller.muted)}
                 >
@@ -484,24 +497,28 @@
               </div>
             </Panel>
           {:else if phase === 'lineup-showdown'}
-            <Panel as="section" padding="md" class="hm-draft" aria-label="Lineup showdown">
-              <header class="hm-draft-head">
-                <div>
-                  <p class="ui-label">Lineup showdown</p>
-                  <SectionHeading title="The fives are locked" level={2} size="md" />
-                </div>
+            <Panel as="section" padding="md" class="grid gap-3.5" aria-label="Lineup showdown">
+              <header class="flex items-center justify-between gap-3">
+                {@render panelHead('Lineup showdown', 'The fives are locked')}
               </header>
               {#if !showdownReady}
-                <p class="hm-consideration" role="status">
+                <p class="m-0 text-xs text-pink-400" role="status">
                   Revealing lineups… {showdownSecondsLeft}s
                 </p>
               {/if}
-              <div class="hm-showdown-lineups">
+              <div
+                class="grid items-start gap-3.5 min-[760px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
+              >
                 <HavocLineupLock slots={myLineupSlots} title="Your five" compact />
-                <div class="hm-showdown-vs" aria-hidden="true">VS</div>
+                <div
+                  class="self-center justify-self-center font-display text-4xl font-black text-primary"
+                  aria-hidden="true"
+                >
+                  VS
+                </div>
                 <HavocLineupLock slots={rivalLineupSlots} title="Opponent five" compact />
               </div>
-              <div class="hm-draft-actions">
+              <div class="flex flex-wrap items-center gap-3">
                 <Button
                   type="button"
                   disabled={!showdownReady || controller.busy || controller.localReady}
@@ -512,37 +529,33 @@
               </div>
             </Panel>
           {:else if phase === 'preparing-game'}
-            <Panel as="section" padding="md" class="hm-draft" aria-label="Preparing game">
-              <header class="hm-draft-head">
-                <div>
-                  <p class="ui-label">Game {controller.currentGameNumber ?? '—'} ready check</p>
-                  <SectionHeading
-                    title={controller.localReady && controller.opponentReady
-                      ? 'Starting the broadcast'
-                      : 'Ready up'}
-                    level={2}
-                    size="md"
-                  />
-                </div>
+            <Panel as="section" padding="md" class="grid gap-3.5" aria-label="Preparing game">
+              <header class="flex items-center justify-between gap-3">
+                {@render panelHead(
+                  `Game ${controller.currentGameNumber ?? '—'} ready check`,
+                  controller.localReady && controller.opponentReady
+                    ? 'Starting the broadcast'
+                    : 'Ready up',
+                )}
                 {#if controller.readyCountdownMs !== null}
-                  <div class="hm-clock" aria-label="Auto-start countdown">
+                  <div
+                    class="min-w-18 rounded-xl border border-line-strong px-3 py-1.5 text-center font-mono text-[22px] tabular-nums"
+                    aria-label="Auto-start countdown"
+                  >
                     {havocMultiplayerSecondsLeft(controller.readyCountdownMs)}s
                   </div>
                 {/if}
               </header>
-              <p class="text-sm leading-relaxed text-muted-foreground">
-                {#if controller.opponentReady && controller.localReady}
-                  Both players are ready. Starting Game {controller.currentGameNumber ?? 1}…
-                {:else if controller.opponentReady}
-                  Opponent is ready.
-                {:else if controller.localReady}
-                  Waiting for your opponent. The game starts automatically after 60 seconds.
-                {:else}
-                  Both players ready up to start the broadcast.
-                {/if}
-              </p>
+              <RoomReadyHint
+                localReady={controller.localReady}
+                opponentReady={controller.opponentReady}
+                bothReady={`Both players are ready. Starting Game ${controller.currentGameNumber ?? 1}…`}
+                opponentReadyText="Opponent is ready."
+                localReadyText="Waiting for your opponent. The game starts automatically after 60 seconds."
+                neitherText="Both players ready up to start the broadcast."
+              />
               {#if lastOutput && lastGame}
-                <p class="hm-last-result">
+                <p class="m-0 flex items-center gap-1.5 text-xs text-muted-foreground">
                   <Clock size={13} aria-hidden="true" />
                   Last result: Game {lastGame.gameNumber} · {lastOutput.winner ===
                   controller.participantId
@@ -555,7 +568,7 @@
                     : lastOutput.result.home.points})
                 </p>
               {/if}
-              <div class="hm-draft-actions">
+              <div class="flex flex-wrap items-center gap-3">
                 <Button
                   type="button"
                   disabled={controller.localReady || controller.busy}
@@ -578,7 +591,7 @@
               minimal={reducedMotion}
             />
           {:else if phase === 'broadcasting'}
-            <Panel as="section" padding="md" class="hm-wait" aria-label="Broadcast loading">
+            <Panel as="section" padding="md" class="grid gap-2.5" aria-label="Broadcast loading">
               <p class="ui-label">Broadcast</p>
               <SectionHeading
                 title={`Simulating Game ${controller.currentBroadcast?.gameNumber ?? '—'}…`}
@@ -589,12 +602,7 @@
                 Both sides run the same game locally. The tape starts as soon as your simulation
                 lands.
               </p>
-              {#if controller.error}
-                <Alert tone="danger">{controller.error}</Alert>
-                <Button type="button" onclick={() => void controller.refresh()}>
-                  Retry simulation
-                </Button>
-              {/if}
+              {@render simError()}
             </Panel>
           {:else if phase === 'game-results'}
             {#if controller.currentOutput && controller.series}
@@ -611,14 +619,14 @@
                 oncontinue={() => controller.continueAfterGame()}
               />
             {:else}
-              <Panel as="section" padding="md" class="hm-wait" aria-label="Game results loading">
+              <Panel
+                as="section"
+                padding="md"
+                class="grid gap-2.5"
+                aria-label="Game results loading"
+              >
                 <p class="text-sm text-muted-foreground" role="status">Loading the game result…</p>
-                {#if controller.error}
-                  <Alert tone="danger">{controller.error}</Alert>
-                  <Button type="button" onclick={() => void controller.refresh()}>
-                    Retry simulation
-                  </Button>
-                {/if}
+                {@render simError()}
               </Panel>
             {/if}
           {:else if phase === 'championship'}
@@ -639,14 +647,19 @@
                 showRematch={!lobbyId}
               />
             {:else}
-              <Panel as="section" padding="md" class="hm-wait" aria-label="Championship loading">
+              <Panel
+                as="section"
+                padding="md"
+                class="grid gap-2.5"
+                aria-label="Championship loading"
+              >
                 <p class="text-sm text-muted-foreground" role="status">Loading the series…</p>
               </Panel>
             {/if}
           {/if}
         </div>
 
-        <div class="hm-rail-col">
+        <div class="hm-rail-col order-3 min-w-0 min-[1200px]:sticky min-[1200px]:top-3">
           <HavocMultiplayerLineupRail
             picks={rivalPicks}
             title="Opponent five"
@@ -659,396 +672,38 @@
         </div>
       </div>
 
-      <footer class="hm-footer">
-        <Button type="button" tone="secondary" onclick={leaveRoom} disabled={controller.busy}
-          ><LogOut size={14} aria-hidden="true" /> Leave room</Button
-        >
+      <footer class="mt-6 border-t border-line-soft pt-4.5">
+        <Button type="button" tone="secondary" onclick={leaveRoom} disabled={controller.busy}>
+          <LogOut size={14} aria-hidden="true" /> Leave room
+        </Button>
       </footer>
     {/if}
   {/if}
 </PageShell>
 
 <style>
-  .hm-arena[data-phase='lineup-showdown'],
-  .hm-arena[data-phase='championship'] {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .hm-arena[data-phase='lineup-showdown'] > .hm-rail-col,
-  .hm-arena[data-phase='championship'] > .hm-rail-col {
-    display: none;
-  }
   :global(.hm-room) {
     width: 100%;
     max-width: none;
     min-width: 0;
   }
-  .hm-nav {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 24px;
-  }
-  .hm-nav a {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 13px;
-    color: #c1cae4;
-  }
-  .hm-nav a:hover {
-    color: #f2f4ff;
-  }
-
-  :global(.hm-stages) {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  :global(.hm-stages li) {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    padding: 7px 12px;
-    border: 1px solid #465273;
-    border-radius: 999px;
-    font-size: 11px;
-    color: #aab9db;
-  }
-  :global(.hm-stages li > span) {
-    display: grid;
-    place-items: center;
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    background: #303c63;
-    font-family: var(--font-mono);
-    font-size: 9px;
-    font-weight: 700;
-  }
-  :global(.hm-stages li.current) {
-    border-color: #ffd782;
-    color: #ffd782;
-  }
-  :global(.hm-stages li.current > span) {
-    background: #ffd782;
-    color: #141b39;
-  }
-  :global(.hm-stages li.finished > span) {
-    background: #8bceaf;
-    color: #141b39;
-  }
-  .hm-notice {
-    margin: 12px 0;
-    font-size: 12px;
-    color: #c1cae4;
-  }
-  .hm-empty {
-    display: grid;
-    justify-items: start;
-    gap: 14px;
-    padding: 48px 0;
-  }
-  .hm-empty :global(.ui-page-title) {
-    font-size: clamp(2.2rem, 5vw, 3.4rem);
-  }
-  .hm-lobby {
-    display: grid;
-    gap: 20px;
-    grid-template-columns: 1fr;
-    align-items: start;
-    margin-top: 20px;
-  }
-  @media (min-width: 900px) {
-    .hm-lobby {
-      grid-template-columns: minmax(0, 1.2fr) minmax(320px, 0.8fr);
-    }
-  }
-  :global(.hm-invite) {
-    display: grid;
-    gap: 12px;
-  }
-  .hm-footnote {
-    margin: 0;
-    font-size: 11px;
-    color: #aab9db;
-  }
-  :global(.hm-seats) {
-    display: grid;
-    gap: 14px;
-  }
-  .hm-seats-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 10px;
-  }
-  .hm-seats-head :global(.ui-section-title) {
-    font-size: 1.4rem;
-  }
-  .hm-seats-head span {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    color: #aab9db;
-  }
-  .hm-seat-list {
-    display: grid;
-    gap: 10px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .hm-seat-list li {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 12px 14px;
-    border: 1px solid #3c486b;
-    border-radius: 12px;
-    background: #141b39;
-  }
-  .hm-seat-list li.local {
-    border-color: #ffd782;
-  }
-  .hm-seat-list strong {
-    font-family: var(--font-display);
-    font-size: 16px;
-    letter-spacing: 0.03em;
-  }
-  .hm-seat-meta {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    font-size: 12px;
-    color: #c1cae4;
-  }
-  .hm-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: #aab9db;
-  }
-  .hm-dot.online {
-    background: #8bceaf;
-  }
-  .hm-lobby-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-  }
-  .hm-lobby-actions :global(.ui-btn) {
-    flex: 1 1 auto;
-  }
-  .hm-lobby-manage {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 12px;
-  }
-  .hm-lobby-manage button {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 12px;
-    color: #c1cae4;
-  }
-  .hm-lobby-manage button:hover {
-    color: #f2f4ff;
-  }
-  .hm-series-band {
-    margin: 18px 0;
-  }
-  .hm-arena {
-    display: grid;
-    gap: 16px;
-    grid-template-columns: minmax(0, 1fr);
-    align-items: start;
-  }
-  .hm-main {
-    order: 1;
-    min-width: 0;
-  }
-  .hm-rail-col {
-    order: 2;
-    min-width: 0;
-  }
-  @media (min-width: 1200px) {
-    .hm-arena {
-      grid-template-columns: minmax(0, 15rem) minmax(0, 1fr) minmax(0, 15rem);
-    }
-    .hm-main {
-      order: 2;
-    }
-    .hm-rail-col:first-child {
-      order: 1;
-      position: sticky;
-      top: 12px;
-    }
-    .hm-rail-col:last-child {
-      order: 3;
-      position: sticky;
-      top: 12px;
-    }
-  }
-  :global(.hm-draft) {
-    display: grid;
-    gap: 14px;
-    min-width: 0;
-  }
-  .hm-draft-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-  }
-  .hm-draft-head :global(.ui-section-title) {
-    font-size: 1.5rem;
-  }
-  .hm-clock {
-    min-width: 4.5rem;
-    padding: 6px 12px;
-    border: 1px solid #465273;
-    border-radius: 12px;
-    text-align: center;
-    font-family: var(--font-mono);
-    font-size: 22px;
-    font-variant-numeric: tabular-nums;
-  }
-  .hm-clock.urgent {
-    border-color: #f290c5;
-    color: #f290c5;
-    animation: hm-clock-pulse 1s ease-in-out infinite;
-  }
-  @keyframes hm-clock-pulse {
-    0%,
-    100% {
-      box-shadow: 0 0 0 0 rgb(242 144 197 / 0%);
-    }
-    50% {
-      box-shadow: 0 0 0 4px rgb(242 144 197 / 22%);
-    }
-  }
-  .hm-consideration {
-    margin: 0;
-    font-size: 12px;
-    color: #f290c5;
-  }
-  .hm-keys {
-    margin: 0;
-    font-size: 12px;
-    color: #aab9db;
-  }
   .hm-keys kbd {
     padding: 2px 7px;
-    border: 1px solid #465273;
+    border: 1px solid var(--color-line-strong);
     border-radius: 6px;
-    background: #141b39;
+    background: var(--color-surface-1);
     font-family: var(--font-mono);
     font-size: 11px;
-    color: #f2f4ff;
+    color: var(--color-foreground);
   }
-  .hm-draft-actions {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    flex-wrap: wrap;
-  }
-  .hm-rerolls {
-    font-size: 12px;
-    color: #aab9db;
-  }
-  .hm-reactions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-  .hm-reactions button {
-    display: grid;
-    place-items: center;
-    min-width: 42px;
-    min-height: 42px;
-    border: 1px solid #465273;
-    border-radius: 12px;
-    background: #303c63;
-    font-size: 18px;
-  }
-  .hm-reactions button:hover:not(:disabled) {
-    border-color: #ffd782;
-  }
-  .hm-reactions .hm-mute {
-    min-width: auto;
-    padding: 0 12px;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: #c1cae4;
-  }
-  .hm-showdown-lineups {
-    display: grid;
-    gap: 14px;
-    align-items: start;
-  }
-  @media (min-width: 760px) {
-    .hm-showdown-lineups {
-      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  @media (min-width: 1200px) {
+    .hm-arena[data-phase='lineup-showdown'],
+    .hm-arena[data-phase='championship'] {
+      grid-template-columns: minmax(0, 1fr);
     }
-  }
-  .hm-showdown-vs {
-    align-self: center;
-    justify-self: center;
-    font-family: var(--font-display);
-    font-size: 2rem;
-    font-weight: 900;
-    color: #ffd782;
-  }
-  .hm-last-result {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    margin: 0;
-    font-size: 12px;
-    color: #c1cae4;
-  }
-  :global(.hm-wait) {
-    display: grid;
-    gap: 10px;
-  }
-  .hm-footer {
-    margin-top: 24px;
-    padding-top: 18px;
-    border-top: 1px solid #3c486b;
-  }
-  button {
-    cursor: pointer;
-  }
-  button:disabled {
-    cursor: default;
-  }
-  @media (max-width: 899px) {
-    :global(.hm-stages) {
-      gap: 8px;
-    }
-    :global(.hm-stages li) {
-      padding: 6px 10px;
-    }
-    .hm-draft-actions :global(.ui-btn) {
-      flex: 1 1 100%;
-      min-height: 44px;
-    }
-    .hm-reactions button {
-      min-width: 46px;
-      min-height: 46px;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .hm-clock.urgent {
-      animation: none;
+    .hm-arena[data-phase='lineup-showdown'] > .hm-rail-col,
+    .hm-arena[data-phase='championship'] > .hm-rail-col {
+      display: none;
     }
   }
 </style>

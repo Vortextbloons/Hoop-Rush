@@ -13,6 +13,8 @@
     readonly fieldGoalsAttempted: number;
     readonly freeThrowsMade: number;
     readonly freeThrowsAttempted: number;
+    readonly threesMade?: number;
+    readonly threesAttempted?: number;
     /** Secondary line under the name, e.g. `PG · starter`. */
     readonly detail: string;
   }
@@ -35,10 +37,16 @@
   let {
     sides,
     avatar,
+    secondaryStat = 'freeThrows',
+    detailExtra = null,
   }: {
     sides: readonly GamecastLivePanelSide<Row>[];
     /** Per-row portrait; each mode supplies its own art lookup. */
     avatar: Snippet<[Row]>;
+    /** Last stat column: free-throw or three-point percentage. */
+    secondaryStat?: 'freeThrows' | 'threes';
+    /** Optional mark rendered before the detail text, e.g. a team logo. */
+    detailExtra?: Snippet<[Row]> | null;
   } = $props();
 
   const topPointsOf = (side: GamecastLivePanelSide<Row>): number =>
@@ -51,6 +59,7 @@
     <span class="bc-ident-text">
       <span class="bc-name">{row.displayName}</span>
       <span class="bc-sub">
+        {#if detailExtra}{@render detailExtra(row)}{/if}
         <span class="bc-sub-detail">{row.detail}</span>
         {#if hot}<span class="bc-hot">Top scorer</span>{/if}
       </span>
@@ -62,8 +71,15 @@
   <span class="bc-stat" data-stat="tov">{row.turnovers}</span>
   <span class="bc-stat" data-stat="fg">{ratioPct(row.fieldGoalsMade, row.fieldGoalsAttempted)}</span
   >
-  <span class="bc-stat" data-stat="ft">{ratioPct(row.freeThrowsMade, row.freeThrowsAttempted)}</span
-  >
+  {#if secondaryStat === 'threes'}
+    <span class="bc-stat" data-stat="tp"
+      >{ratioPct(row.threesMade ?? 0, row.threesAttempted ?? 0)}</span
+    >
+  {:else}
+    <span class="bc-stat" data-stat="ft"
+      >{ratioPct(row.freeThrowsMade, row.freeThrowsAttempted)}</span
+    >
+  {/if}
 {/snippet}
 
 <div class="bc-panels">
@@ -78,7 +94,7 @@
       <div class="bc-panel-cols" aria-hidden="true">
         <span>Player</span><span>PTS</span><span>REB</span><span>AST</span><span>TO</span><span
           >FG%</span
-        ><span>FT%</span>
+        ><span>{secondaryStat === 'threes' ? '3P%' : 'FT%'}</span>
       </div>
       <ul class="bc-rows">
         {#each side.rows as row (row.key)}
@@ -89,6 +105,7 @@
                 type="button"
                 class="bc-row bc-row-button"
                 class:hot
+                data-role="player-row"
                 aria-haspopup="dialog"
                 aria-label={`View ${row.displayName} player profile`}
                 onclick={() => side.onselect?.(row)}
@@ -97,7 +114,7 @@
               </button>
             </li>
           {:else}
-            <li class="bc-row" class:hot>
+            <li class="bc-row" class:hot data-role="player-row">
               {@render rowContent(row, hot)}
             </li>
           {/if}

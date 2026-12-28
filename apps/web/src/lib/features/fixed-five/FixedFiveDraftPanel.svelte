@@ -258,31 +258,17 @@
       slotIndex: SlotIndex;
       playerVersionId?: string;
     }> => {
-      if (replay.mode === 'duel') {
-        return replay.state.picks
-          .filter((p) => p.participantId === selfId)
-          .map((p) => ({ playerId: p.playerId, slotIndex: p.slotIndex }));
+      if (replay.mode === 'classic-shared-82') {
+        const draft = selfId === 'p1' ? replay.p1 : replay.p2;
+        return draft.picks.map((p) => ({ playerId: p.playerId, slotIndex: p.slotIndex }));
       }
-      if (replay.mode === 'sandbox-duel') {
-        return replay.state.picks
-          .filter((p) => p.participantId === selfId)
-          .map((p) => ({
-            playerId: p.playerId,
-            slotIndex: p.slotIndex,
-            playerVersionId: p.playerVersionId,
-          }));
-      }
-      if (replay.mode === 'sandbox-shared-82') {
-        return replay.state.picks
-          .filter((p) => p.participantId === selfId)
-          .map((p) => ({
-            playerId: p.playerId,
-            slotIndex: p.slotIndex,
-            playerVersionId: p.playerVersionId,
-          }));
-      }
-      const draft = selfId === 'p1' ? replay.p1 : replay.p2;
-      return draft.picks.map((p) => ({ playerId: p.playerId, slotIndex: p.slotIndex }));
+      return replay.state.picks
+        .filter((p) => p.participantId === selfId)
+        .map((p) => ({
+          playerId: p.playerId,
+          slotIndex: p.slotIndex,
+          playerVersionId: 'playerVersionId' in p ? p.playerVersionId : undefined,
+        }));
     },
   );
   const myCourtRows = $derived.by((): (PlayersIndexEntry | null)[] => {
@@ -414,54 +400,21 @@
       if (generation === sandboxVisibleGeneration) sandboxPoolDetails = [];
     }
   }
-  const rollFitReport = $derived.by(() => {
-    if (!boundedRoll || resolvedLineupPlayers.length === 0) return null;
-    const available = new Set(rollRows.map((row) => row.playerId));
-    const pool = rollPoolDetails.filter((player) => available.has(player.playerId));
-    if (pool.length === 0) return null;
-    try {
-      const lockedSlots = myCourtRows.flatMap((player, index) =>
-        player ? [DRAFT_FIT_SLOT_ORDER[index]!] : [],
-      );
-      return rollFitContext === null
-        ? heuristicDraftPoolReport({
-            pool,
-            locked: resolvedLineupPlayers,
-            lockedSlots,
-            allowDisplacement,
-          })
-        : scoreDraftPoolMemo({
-            pool,
-            locked: resolvedLineupPlayers,
-            lockedSlots,
-            allowDisplacement,
-            context: rollFitContext,
-          });
-    } catch {
-      return null;
-    }
-  });
-  const sandboxFitReport = $derived.by(() => {
-    if (
-      !sandboxFitActive ||
-      resolvedLineupPlayers.length === 0 ||
-      sandboxPoolDetails.length === 0
-    ) {
-      return null;
-    }
+  function buildFitReport(pool: PeakPlayerSeason[]) {
+    if (resolvedLineupPlayers.length === 0 || pool.length === 0) return null;
     const lockedSlots = myCourtRows.flatMap((player, index) =>
       player ? [DRAFT_FIT_SLOT_ORDER[index]!] : [],
     );
     try {
       return rollFitContext === null
         ? heuristicDraftPoolReport({
-            pool: sandboxPoolDetails,
+            pool,
             locked: resolvedLineupPlayers,
             lockedSlots,
             allowDisplacement,
           })
         : scoreDraftPoolMemo({
-            pool: sandboxPoolDetails,
+            pool,
             locked: resolvedLineupPlayers,
             lockedSlots,
             allowDisplacement,
@@ -470,14 +423,20 @@
     } catch {
       return null;
     }
+  }
+  const rollFitReport = $derived.by(() => {
+    if (!boundedRoll) return null;
+    const available = new Set(rollRows.map((row) => row.playerId));
+    return buildFitReport(rollPoolDetails.filter((player) => available.has(player.playerId)));
   });
-  const rollFitByRow = $derived.by(() => {
-    if (rollFitReport === null) return null;
+  const sandboxFitReport = $derived(sandboxFitActive ? buildFitReport(sandboxPoolDetails) : null);
+  function fitByRowFor(report: ReturnType<typeof buildFitReport>, details: PeakPlayerSeason[]) {
+    if (report === null) return null;
     const keyById = new Map<string, string>(
-      rollPoolDetails.map((player) => [player.playerId, poolRowKey(player)]),
+      details.map((player) => [player.playerId, poolRowKey(player)]),
     );
     return new Map(
-      rollFitReport.scores.map((entry) => [
+      report.scores.map((entry) => [
         keyById.get(entry.playerId) ?? entry.playerId,
         {
           tier: entry.tier,
@@ -489,26 +448,18 @@
         },
       ]),
     );
-  });
-  const sandboxFitByRow = $derived.by(() => {
-    if (sandboxFitReport === null) return null;
-    const keyById = new Map<string, string>(
-      sandboxPoolDetails.map((player) => [player.playerId, poolRowKey(player)]),
-    );
-    return new Map(
-      sandboxFitReport.scores.map((entry) => [
-        keyById.get(entry.playerId) ?? entry.playerId,
-        {
-          tier: entry.tier,
-          need: entry.primaryNeed,
-          netDelta: entry.netDelta,
-          worstNetDelta: entry.worstNetDelta,
-          warningLabel: entry.warningLabel,
-          recommendedSlot: entry.recommendedSlot,
-        },
-      ]),
-    );
-  });
+  }
+  const rollFitByRow = $derived(fitByRowFor(rollFitReport, rollPoolDetails));
+  const sandboxFitByRow = $derived(fitByRowFor(sandboxFitReport, sandboxPoolDetails));
+  const activeFitReport = $derived(
+    sandboxDuelView && !sandboxDuelView.complete ? sandboxFitReport : rollFitReport,
+  );
+  const suggestionPick = $derived(
+    disabled ||
+      (sandboxDuelView && !sandboxDuelView.complete ? !sandboxDuelView.turn : !rollView?.turn)
+      ? undefined
+      : pickSuggested,
+  );
   $effect(() => {
     const rows = myCourtRows;
     const manifest = assets.manifest;
@@ -778,25 +729,6 @@
         </div>
       {/if}
     </div>
-    <aside class="draft-lineup" aria-label="Your lineup">
-      <h3 class="lineup-heading">Your five <span>{pickedCount}/5</span></h3>
-      <LineupCourt
-        slots={myCourtRows}
-        manifest={assets.manifest}
-        ready={rollView.complete}
-        allowRemove={false}
-        onmove={openPickerForCourt}
-        onremove={() => undefined}
-      />
-      <DraftValuePanel
-        players={resolvedLineupPlayers}
-        {presentation}
-        poolScores={rollFitReport?.scores ?? null}
-        missingNeeds={rollFitReport?.missingNeeds ?? []}
-        refinedCount={rollFitReport?.refinedCount ?? 0}
-        onSuggestionPick={disabled || !rollView.turn ? undefined : pickSuggested}
-      />
-    </aside>
   {/if}
 
   {#if sandboxDuelView && !sandboxDuelView.complete}
@@ -835,12 +767,15 @@
         onvisible={handleSandboxVisible}
       />
     </div>
+  {/if}
+
+  {#if (mode !== 'sandbox-shared-82' && rollView) || (sandboxDuelView && !sandboxDuelView.complete)}
     <aside class="draft-lineup" aria-label="Your lineup">
       <h3 class="lineup-heading">Your five <span>{pickedCount}/5</span></h3>
       <LineupCourt
         slots={myCourtRows}
         manifest={assets.manifest}
-        ready={false}
+        ready={rollView?.complete ?? false}
         allowRemove={false}
         onmove={openPickerForCourt}
         onremove={() => undefined}
@@ -848,10 +783,10 @@
       <DraftValuePanel
         players={resolvedLineupPlayers}
         {presentation}
-        poolScores={sandboxFitReport?.scores ?? null}
-        missingNeeds={sandboxFitReport?.missingNeeds ?? []}
-        refinedCount={sandboxFitReport?.refinedCount ?? 0}
-        onSuggestionPick={disabled || !sandboxDuelView.turn ? undefined : pickSuggested}
+        poolScores={activeFitReport?.scores ?? null}
+        missingNeeds={activeFitReport?.missingNeeds ?? []}
+        refinedCount={activeFitReport?.refinedCount ?? 0}
+        onSuggestionPick={suggestionPick}
       />
     </aside>
   {/if}

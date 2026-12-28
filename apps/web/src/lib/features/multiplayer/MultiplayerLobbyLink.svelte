@@ -4,6 +4,8 @@
   import { ArrowRight, Repeat, Users } from '@lucide/svelte';
   import { loadLobbyId } from './multiplayer-lobby';
   import { getLobbyCoordinator } from './lobby-context.svelte.js';
+  import ActionLink from '#lib/components/ui/ActionLink.svelte';
+  import Button from '#lib/components/ui/Button.svelte';
 
   let { roomId, completed = false }: { roomId: string; completed?: boolean } = $props();
   const coordinator = getLobbyCoordinator();
@@ -43,207 +45,83 @@
   }
 </script>
 
+{#snippet connectionError()}
+  {#if error}
+    <p class="basis-full text-[13px] leading-[1.6] text-muted-foreground" role="status">{error}</p>
+  {/if}
+{/snippet}
+
 {#if lobbyId}
   {#if completed}
-    <section class="next-match" aria-label="Play together again">
-      <div class="room-mark"><Users size={24} aria-hidden="true" /></div>
-      <div class="next-copy">
-        <p class="eyebrow">Same room · Next game</p>
-        <h2>
+    <section
+      class="my-6 flex flex-wrap items-center gap-5 rounded-2xl border border-primary bg-surface-1 p-6 shadow-[inset_4px_0_var(--color-primary)] max-[640px]:gap-3.5 max-[640px]:p-5"
+      aria-label="Play together again"
+    >
+      <div
+        class="hidden size-[52px] shrink-0 place-items-center rounded-[14px] bg-primary/12 text-primary min-[641px]:grid"
+      >
+        <Users size={24} aria-hidden="true" />
+      </div>
+      <div class="min-w-0 flex-1 max-[640px]:basis-full">
+        <p class="text-[10px] font-extrabold tracking-[0.12em] text-primary uppercase">
+          Same room · Next game
+        </p>
+        <h2 class="my-1.5 font-display text-[clamp(20px,3vw,27px)] font-extrabold">
           {lobby?.participantId === 'p2' ? 'Waiting for your host' : 'Keep the matchup going.'}
         </h2>
-        <p>
+        <p class="text-[13px] leading-[1.6] text-muted-foreground">
           {lobby?.participantId === 'p2'
             ? 'Your host can start the same match again or choose a different one.'
             : coordinator.lastMatch !== null
               ? 'Play the same settings again, or change the mode in your lobby.'
               : 'Return to your lobby to pick your next mode.'}
         </p>
-        {#if lobby}<div class="room-facts">
-            <span>ROOM <strong>{lobby.code}</strong></span><span
-              >{lobby.guestJoined ? '2 players in room' : 'Waiting for your opponent'}</span
+        {#if lobby}
+          <div class="mt-3 flex flex-wrap gap-4 text-[11px] text-muted-foreground">
+            <span
+              >ROOM <strong class="ml-1.5 font-mono tracking-[0.14em] text-foreground"
+                >{lobby.code}</strong
+              ></span
             >
-          </div>{/if}
+            <span>{lobby.guestJoined ? '2 players in room' : 'Waiting for your opponent'}</span>
+          </div>
+        {/if}
       </div>
-      <div class="next-actions">
+      <div
+        class="flex basis-full flex-wrap justify-end gap-2.5 max-[640px]:flex-col min-[720px]:basis-auto"
+      >
         {#if canPlayAgain}
-          <button type="button" class="next-action" disabled={playingAgain} onclick={playAgain}>
+          <Button class="max-[640px]:w-full" disabled={playingAgain} onclick={playAgain}>
             <Repeat size={17} aria-hidden="true" />
             {playingAgain ? 'Starting…' : 'Play again'}
-          </button>
+          </Button>
         {/if}
-        <a class="next-action secondary" href={resolve(`/multiplayer?lobby=${lobbyId}`)}
-          >{lobby?.participantId === 'p2' ? 'Return to lobby' : 'Change mode'}<ArrowRight
-            size={18}
-            aria-hidden="true"
-          /></a
+        <ActionLink
+          href={resolve(`/multiplayer?lobby=${lobbyId}`)}
+          tone="secondary"
+          class="max-[640px]:w-full"
         >
+          {lobby?.participantId === 'p2' ? 'Return to lobby' : 'Change mode'}
+          <ArrowRight size={18} aria-hidden="true" />
+        </ActionLink>
       </div>
-      {#if error}<p class="connection" role="status">{error}</p>{/if}
+      {@render connectionError()}
     </section>
   {:else}
     <a
-      class="room-control"
+      class="inline-flex items-center gap-3 rounded-[10px] border border-border bg-surface-1 px-3.5 py-2.5 text-[13px] font-bold whitespace-nowrap text-foreground hover:border-primary"
       href={resolve(`/multiplayer?lobby=${lobbyId}`)}
       aria-label="Back to room lobby"
     >
       <Users size={17} aria-hidden="true" />
-      <span
-        >Room lobby{#if lobby}<small>{lobby.code}</small>{/if}</span
-      >
+      <span>
+        Room lobby{#if lobby}<small
+            class="block font-mono text-[11px] tracking-[0.14em] text-muted-foreground"
+            >{lobby.code}</small
+          >{/if}
+      </span>
       <ArrowRight size={15} aria-hidden="true" />
     </a>
-    {#if error}<p class="connection" role="status">{error}</p>{/if}
+    {@render connectionError()}
   {/if}
 {/if}
-
-<style>
-  .room-control {
-    display: inline-flex;
-    align-items: center;
-    gap: 12px;
-    padding: 10px 14px;
-    border: 1px solid var(--color-border);
-    border-radius: 10px;
-    background: var(--color-surface-1);
-    color: var(--color-foreground);
-    font-size: 13px;
-    font-weight: 700;
-    white-space: nowrap;
-  }
-  .room-control small {
-    display: block;
-    color: var(--color-muted-foreground);
-    font: 11px var(--font-mono);
-    letter-spacing: 0.14em;
-  }
-  .room-control:hover {
-    border-color: var(--color-primary);
-  }
-  .next-match {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 20px;
-    padding: 24px;
-    margin-block: 24px;
-    border: 1px solid var(--color-primary);
-    border-radius: 16px;
-    background: var(--color-surface-1);
-    box-shadow: inset 4px 0 var(--color-primary);
-  }
-  .room-mark {
-    display: grid;
-    place-items: center;
-    flex-shrink: 0;
-    width: 52px;
-    height: 52px;
-    border-radius: 14px;
-    color: var(--color-primary);
-    background: color-mix(in srgb, var(--color-primary) 12%, transparent);
-  }
-  .next-copy {
-    flex: 1;
-    min-width: 0;
-  }
-  .eyebrow {
-    color: var(--color-primary);
-    font-size: 10px;
-    font-weight: 800;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-  }
-  h2 {
-    margin-block: 5px 6px;
-    font-family: var(--font-display);
-    font-size: clamp(20px, 3vw, 27px);
-    font-weight: 800;
-  }
-  .next-copy > p:not(.eyebrow),
-  .connection {
-    color: var(--color-muted-foreground);
-    font-size: 13px;
-    line-height: 1.6;
-  }
-  .room-facts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 16px;
-    margin-top: 12px;
-    color: var(--color-muted-foreground);
-    font-size: 11px;
-  }
-  .room-facts strong {
-    margin-left: 5px;
-    color: var(--color-foreground);
-    font-family: var(--font-mono);
-    letter-spacing: 0.14em;
-  }
-  .next-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    flex-basis: 100%;
-    justify-content: flex-end;
-  }
-  .next-action {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-    min-height: 2.75rem;
-    padding: 13px 18px;
-    border-radius: 10px;
-    border: 1px solid transparent;
-    background: var(--color-primary);
-    color: var(--color-primary-foreground);
-    font-size: 13px;
-    font-weight: 800;
-    white-space: nowrap;
-    cursor: pointer;
-  }
-  .next-action.secondary {
-    background: transparent;
-    color: var(--color-foreground);
-    border-color: var(--color-border);
-  }
-  .next-action:hover:not(:disabled) {
-    filter: brightness(1.08);
-  }
-  .next-action:disabled {
-    cursor: default;
-    opacity: 0.6;
-  }
-  .connection {
-    flex-basis: 100%;
-  }
-  a:focus-visible,
-  button:focus-visible {
-    outline: 2px solid var(--color-primary);
-    outline-offset: 4px;
-  }
-  @media (min-width: 720px) {
-    .next-actions {
-      flex-basis: auto;
-    }
-  }
-  @media (max-width: 640px) {
-    .next-match {
-      flex-wrap: wrap;
-      gap: 14px;
-      padding: 20px;
-    }
-    .room-mark {
-      display: none;
-    }
-    .next-copy {
-      flex-basis: 100%;
-    }
-    .next-actions {
-      flex-direction: column;
-    }
-    .next-action {
-      width: 100%;
-    }
-  }
-</style>

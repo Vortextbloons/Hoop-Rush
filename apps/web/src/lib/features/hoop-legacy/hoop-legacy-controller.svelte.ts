@@ -10,7 +10,6 @@ import {
   createHoopLegacyUniverse,
   declineHoopLegacyUndraftedProspect,
   hoopLegacyLeagueFieldOf,
-  hoopLegacyNextFixture,
   hoopLegacyRegularHealthAtCursor,
   openHoopLegacyCareer,
   openHoopLegacyCareerRecap,
@@ -1255,7 +1254,7 @@ export class HoopLegacyController {
 
   selectEra(eraId: string): void {
     if (this.#busy) return;
-    if (!this.#eraOptions.some((option) => option.id === eraId && option.available !== false)) {
+    if (!this.#eraOptions.some((option) => option.id === eraId && option.available)) {
       return;
     }
     this.#selectedEraId = eraId;
@@ -1344,7 +1343,7 @@ export class HoopLegacyController {
   continueFromSetup(): Promise<void> {
     if (this.#blocked('main')) return Promise.resolve();
     const option = this.#eraOptions.find((entry) => entry.id === this.#selectedEraId) ?? null;
-    if (option === null || option.available === false) {
+    if (option === null || !option.available) {
       this.#setupError = { message: 'Choose an available era to continue.', recoverable: true };
       return Promise.resolve();
     }
@@ -1736,7 +1735,6 @@ export class HoopLegacyController {
         ),
       onCommitted: async (outcome) => {
         if (outcome.kind === 'stale') return;
-        this.#applyCareerOutcome(outcome);
         await this.#refreshJourney();
         if (this.#isDisposed()) return;
         this.#revealDraft = true;
@@ -1773,7 +1771,6 @@ export class HoopLegacyController {
         ),
       onCommitted: async (outcome) => {
         if (outcome.kind === 'stale') return;
-        this.#applyCareerOutcome(outcome);
         await this.#refreshJourney();
         if (this.#isDisposed()) return;
         this.#pendingSigning = null;
@@ -1829,7 +1826,6 @@ export class HoopLegacyController {
         ),
       onCommitted: async (outcome) => {
         if (outcome.kind === 'stale') return;
-        this.#applyCareerOutcome(outcome);
         await this.#refreshJourney();
         if (this.#isDisposed()) return;
         this.#pendingDecline = null;
@@ -1864,11 +1860,6 @@ export class HoopLegacyController {
         ),
       onCommitted: async (outcome) => {
         if (outcome.kind === 'stale') return;
-        this.#applyCareerOutcome({
-          ...outcome,
-          draft: this.#careerSnapshot?.draft ?? null,
-          pendingSigning: null,
-        });
         await this.#refreshJourney();
         if (this.#isDisposed()) return;
         this.#pendingFreeAgentOffer = null;
@@ -1892,8 +1883,12 @@ export class HoopLegacyController {
 
   continueToCareer(): Promise<void> {
     if (this.#careerSnapshot?.career?.status !== 'active') return Promise.resolve();
+    if (this.#seasonSnapshot === null) {
+      return this.#refreshJourney().then(() => {
+        if (!this.#isDisposed()) this.#revealDraft = false;
+      });
+    }
     this.#revealDraft = false;
-    if (this.#seasonSnapshot === null) return this.#refreshJourney();
     return Promise.resolve();
   }
 
@@ -3448,31 +3443,6 @@ export class HoopLegacyController {
     });
   }
 
-  #applyCareerOutcome(outcome: {
-    readonly universe: HoopLegacyUniverse;
-    readonly career: HoopLegacyCareerSnapshot['career'];
-    readonly draft: HoopLegacyCareerSnapshot['draft'];
-    readonly pendingSigning: HoopLegacyCareerSnapshot['pendingSigning'];
-    readonly pendingFreeAgency: HoopLegacyCareerSnapshot['pendingFreeAgency'];
-  }): void {
-    this.#snapshot = {
-      universe: outcome.universe,
-      nextFixture: hoopLegacyNextFixture(outcome.universe),
-      latestFacts: null,
-    };
-    this.#careerSnapshot = {
-      universe: outcome.universe,
-      career: outcome.career,
-      draft: outcome.draft,
-      pendingSigning: outcome.pendingSigning,
-      pendingFreeAgency: outcome.pendingFreeAgency,
-    };
-    this.#gamecastPlayers = hoopLegacyGamecastPlayersOf(outcome.universe);
-    this.#error = null;
-    this.#builderError = null;
-    this.#draftError = null;
-  }
-
   async #reloadSaved(): Promise<void> {
     const snapshot = await this.#open();
     const journey = await this.#readJourney(snapshot);
@@ -3541,7 +3511,7 @@ export class HoopLegacyController {
     if (this.#isDisposed()) return false;
     this.#manifest = manifest;
     this.#eraOptions = hoopLegacyEraOptionsOf(manifest, profiles);
-    this.#selectedEraId = this.#eraOptions.find((option) => option.available !== false)?.id ?? null;
+    this.#selectedEraId = this.#eraOptions.find((option) => option.available)?.id ?? null;
     return true;
   }
 

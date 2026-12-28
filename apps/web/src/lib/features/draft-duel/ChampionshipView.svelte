@@ -419,25 +419,57 @@
   );
 </script>
 
+{#snippet playerFace(playerId: PlayerId, displayName: string, size: 'sm' | 'md')}
+  {#if manifest && cards[playerId]?.playerExternalId}
+    <PlayerFace
+      player={faceOf(playerId)}
+      {manifest}
+      {size}
+      fallbackInitials={initialsOf(displayName)}
+    />
+  {:else}
+    <span
+      class={size === 'md'
+        ? 'grid h-12 w-12 flex-none place-items-center rounded-lg bg-surface-3 font-display text-[0.85rem] font-extrabold text-muted-foreground'
+        : 'grid h-9 w-9 flex-none place-items-center rounded-md bg-surface-3 font-display text-[0.68rem] font-extrabold text-muted-foreground'}
+    >
+      {initialsOf(displayName)}
+    </span>
+  {/if}
+{/snippet}
+
 {#snippet rematchFooter()}
   <Panel as="section" padding="sm" aria-label="Rematch">
-    <div class="rematch-row">
+    <div
+      class="[&_.ui-actions]:justify-between max-[640px]:[&_.ui-actions]:flex-col max-[640px]:[&_.ui-actions]:items-stretch max-[640px]:[&_.ui-actions]:text-center"
+    >
       <ActionRow>
         {#snippet primary()}
           {#if onlobby}
             <Button tone="primary" onclick={onlobby}>Back to lobby</Button>
           {:else if rematchConfirmed}
-            <p class="rematch-state" data-state="confirmed">
+            <p
+              class="m-0 text-sm font-semibold text-positive max-[640px]:text-balance"
+              data-state="confirmed"
+            >
               Rematch confirmed — the new series is being prepared.
             </p>
           {:else if rematchRequested}
-            <p class="rematch-state" data-state="requested">Your opponent requested a rematch.</p>
+            <p class="m-0 text-sm font-semibold max-[640px]:text-balance" data-state="requested">
+              Your opponent requested a rematch.
+            </p>
           {:else if localRematchRequested}
-            <p class="rematch-state" data-state="waiting" role="status">
+            <p
+              class="m-0 text-sm font-semibold max-[640px]:text-balance"
+              data-state="waiting"
+              role="status"
+            >
               Waiting for your opponent to accept the rematch.
             </p>
           {:else}
-            <p class="rematch-state" data-state="idle">Run it back?</p>
+            <p class="m-0 text-sm font-semibold max-[640px]:text-balance" data-state="idle">
+              Run it back?
+            </p>
           {/if}
         {/snippet}
         {#snippet secondary()}
@@ -473,8 +505,10 @@
     />
   {/snippet}
 
-  <div class="result-grid">
-    <div class="mvp-column">
+  <div
+    class="grid min-w-0 gap-4 min-[900px]:items-stretch min-[900px]:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]"
+  >
+    <div class="grid min-w-0 content-start gap-1.5">
       <MvpCard
         aria-label="Series MVP"
         label="Series MVP"
@@ -486,21 +520,12 @@
       >
         {#snippet portrait()}
           {#if mvp !== null}
-            {#if manifest && cards[mvp.playerId]?.playerExternalId}
-              <PlayerFace
-                player={faceOf(mvp.playerId)}
-                {manifest}
-                size="md"
-                fallbackInitials={initialsOf(mvp.displayName)}
-              />
-            {:else}
-              <span class="player-fallback">{initialsOf(mvp.displayName)}</span>
-            {/if}
+            {@render playerFace(mvp.playerId, mvp.displayName, 'md')}
           {/if}
         {/snippet}
       </MvpCard>
       {#if mvp !== null && mvpLine !== null}
-        <p class="mvp-totals">
+        <p class="m-0 px-1 text-[0.72rem] leading-relaxed text-muted-foreground">
           Totals: {mvpLine.points} pts · {mvpLine.rebounds} reb · {mvpLine.assists} ast · series game
           score {mvpLine.gameScore}
         </p>
@@ -516,7 +541,7 @@
           rightLabel="Opp"
           aria-label="Per-game team averages for the series"
         />
-        <p class="panel-note">
+        <p class="mt-2 font-mono text-[0.6rem] text-muted-foreground">
           {comparison.local.games} game{comparison.local.games === 1 ? '' : 's'} · per-game averages
         </p>
       {:else}
@@ -532,43 +557,54 @@
   <Panel as="section" padding="md" aria-label="Series leaders">
     <SectionHeading level={3} size="sm" align="start" title="Series leaders" />
     {#if hasBoxScores}
-      <div class="table-scroll mt-3">
-        <table class="leaders-table">
+      <div class="mt-3 overflow-x-auto">
+        <table class="w-full border-collapse text-[0.8125rem] tabular-nums">
           <caption class="sr-only">Series leaders for both rosters</caption>
           <thead>
             <tr>
-              <th scope="col">Stat</th>
-              <th scope="col">Your five</th>
-              <th scope="col">Opponent five</th>
+              <th
+                scope="col"
+                class="border-b border-line-soft px-1.5 pt-0 pb-2 text-left font-mono text-[0.5625rem] font-bold tracking-widest text-muted-foreground uppercase"
+                >Stat</th
+              >
+              <th
+                scope="col"
+                class="border-b border-line-soft px-1.5 pt-0 pb-2 text-left font-mono text-[0.5625rem] font-bold tracking-widest text-muted-foreground uppercase"
+                >Your five</th
+              >
+              <th
+                scope="col"
+                class="border-b border-line-soft px-1.5 pt-0 pb-2 text-right font-mono text-[0.5625rem] font-bold tracking-widest text-muted-foreground uppercase"
+                >Opponent five</th
+              >
             </tr>
           </thead>
           <tbody>
             {#each leaderRows as row (row.key)}
-              <tr>
-                <th scope="row">{row.label}</th>
+              <tr class="border-b border-line-soft/55 last:border-b-0">
+                <th
+                  scope="row"
+                  class="w-26 px-1.5 py-2 text-left font-semibold text-muted-foreground"
+                  >{row.label}</th
+                >
                 {#each [leaders.local[row.key], leaders.opponent[row.key]] as leader, index (row.key + String(index))}
-                  <td>
+                  <td class="px-1.5 py-2 align-middle">
                     {#if leader}
-                      <span class="leader-cell">
-                        {#if manifest && cards[leader.playerId]?.playerExternalId}
-                          <PlayerFace
-                            player={faceOf(leader.playerId)}
-                            {manifest}
-                            size="sm"
-                            fallbackInitials={initialsOf(leader.name)}
-                          />
-                        {:else}
-                          <span class="player-fallback sm">{initialsOf(leader.name)}</span>
-                        {/if}
-                        <span class="leader-text">
-                          <span class="leader-name">{leader.name}</span>
-                          <span class="leader-value"
-                            >{leader.perGame} <span class="leader-unit">{row.unit}</span></span
+                      <span class="flex min-w-0 items-center gap-2">
+                        {@render playerFace(leader.playerId, leader.name, 'sm')}
+                        <span class="flex min-w-0 flex-col gap-px">
+                          <span
+                            class="truncate font-display text-[0.9rem] leading-tight font-extrabold"
+                            >{leader.name}</span
                           >
+                          <span class="font-mono text-[0.68rem] font-bold text-foreground">
+                            {leader.perGame}
+                            <span class="font-normal text-muted-foreground">{row.unit}</span>
+                          </span>
                         </span>
                       </span>
                     {:else}
-                      <span class="leader-empty">—</span>
+                      <span class="text-muted-foreground">—</span>
                     {/if}
                   </td>
                 {/each}
@@ -602,16 +638,7 @@
   >
     {#snippet identity(row)}
       <span class="ui-stats-player">
-        {#if manifest && cards[row.playerId]?.playerExternalId}
-          <PlayerFace
-            player={faceOf(row.playerId as PlayerId)}
-            {manifest}
-            size="sm"
-            fallbackInitials={initialsOf(nameOf(row.playerId))}
-          />
-        {:else}
-          <span class="ui-stats-player-fallback">{initialsOf(nameOf(row.playerId))}</span>
-        {/if}
+        {@render playerFace(row.playerId as PlayerId, nameOf(row.playerId), 'sm')}
         <span class="ui-stats-player-text">
           <span class="ui-stats-player-name">{nameOf(row.playerId)}</span>
           <span class="ui-stats-player-meta">{SLOT_LABELS[row.slotIndex] ?? ''}</span>
@@ -632,176 +659,3 @@
     {/if}
   </Panel>
 </ResultScreen>
-
-<style>
-  .result-grid {
-    display: grid;
-    min-width: 0;
-    gap: 1rem;
-  }
-
-  .mvp-column {
-    display: grid;
-    min-width: 0;
-    align-content: start;
-    gap: 0.4rem;
-  }
-
-  .mvp-totals {
-    margin: 0;
-    padding: 0 0.25rem;
-    font-size: 0.72rem;
-    line-height: 1.5;
-    color: var(--color-muted-foreground);
-  }
-
-  .player-fallback {
-    display: grid;
-    width: 3rem;
-    height: 3rem;
-    flex: none;
-    place-items: center;
-    border-radius: 0.55rem;
-    background: var(--color-surface-3);
-    color: var(--color-muted-foreground);
-    font-family: var(--font-display);
-    font-size: 0.85rem;
-    font-weight: 800;
-  }
-
-  .player-fallback.sm {
-    width: 2.25rem;
-    height: 2.25rem;
-    border-radius: 0.45rem;
-    font-size: 0.68rem;
-  }
-
-  .panel-note {
-    margin: 0.5rem 0 0;
-    font-family: var(--font-mono);
-    font-size: 0.6rem;
-    color: var(--color-muted-foreground);
-  }
-
-  .table-scroll {
-    overflow-x: auto;
-  }
-
-  .leaders-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 0.8125rem;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .leaders-table thead th {
-    padding: 0 0.35rem 0.45rem;
-    border-bottom: 1px solid var(--color-line-soft);
-    color: var(--color-muted-foreground);
-    font-family: var(--font-mono);
-    font-size: 0.5625rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-align: left;
-    text-transform: uppercase;
-  }
-
-  .leaders-table thead th:last-child {
-    text-align: right;
-  }
-
-  .leaders-table tbody tr {
-    border-bottom: 1px solid color-mix(in srgb, var(--color-line-soft) 55%, transparent);
-  }
-
-  .leaders-table tbody tr:last-child {
-    border-bottom: 0;
-  }
-
-  .leaders-table tbody th {
-    width: 6.5rem;
-    padding: 0.45rem 0.35rem;
-    color: var(--color-muted-foreground);
-    font-weight: 600;
-    text-align: left;
-  }
-
-  .leaders-table tbody td {
-    padding: 0.45rem 0.35rem;
-    vertical-align: middle;
-  }
-
-  .leader-cell {
-    display: flex;
-    align-items: center;
-    gap: 0.55rem;
-    min-width: 0;
-  }
-
-  .leader-text {
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
-    gap: 0.05rem;
-  }
-
-  .leader-name {
-    overflow: hidden;
-    font-family: var(--font-display);
-    font-size: 0.9rem;
-    font-weight: 800;
-    line-height: 1.1;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .leader-value {
-    font-family: var(--font-mono);
-    font-size: 0.68rem;
-    font-weight: 700;
-    color: var(--color-foreground);
-  }
-
-  .leader-unit {
-    color: var(--color-muted-foreground);
-    font-weight: 400;
-  }
-
-  .leader-empty {
-    color: var(--color-muted-foreground);
-  }
-
-  .rematch-row :global(.ui-actions) {
-    justify-content: space-between;
-  }
-
-  .rematch-state {
-    margin: 0;
-    font-size: 0.84rem;
-    font-weight: 600;
-  }
-
-  .rematch-state[data-state='confirmed'] {
-    color: var(--color-positive);
-  }
-
-  @media (min-width: 900px) {
-    .result-grid {
-      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-      align-items: stretch;
-    }
-  }
-
-  @media (max-width: 640px) {
-    .rematch-row :global(.ui-actions) {
-      flex-direction: column;
-      align-items: stretch;
-      text-align: center;
-    }
-
-    .rematch-state {
-      font-size: 0.8rem;
-      text-wrap: balance;
-    }
-  }
-</style>

@@ -35,6 +35,7 @@
     type MarketPool,
   } from './cap-rush-multiplayer-presentation.js';
   import Panel from '#lib/components/ui/Panel.svelte';
+  import Button from '#lib/components/ui/Button.svelte';
 
   let {
     game,
@@ -492,17 +493,17 @@
               offer that still leads. Other offers are released.
             </p>
             {#if activeSelection?.auction?.leaderSeat === localSeat}
-              <button
-                type="button"
-                class="min-h-11 rounded-xl border border-border bg-surface-2 px-3 text-xs font-bold focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+              <Button
+                tone="secondary"
                 disabled={busy ||
                   pendingAttempt !== null ||
                   activeSelection.auction.status !== 'open' ||
                   Date.parse(activeSelection.auction.endsAtIso) <= nowMs}
                 onclick={() =>
                   activeSelection && oncancelbid(activePoolIndex, activeSelection.player.playerId)}
-                >Cancel bid on {activeSelection.player.displayName}</button
               >
+                Cancel bid on {activeSelection.player.displayName}
+              </Button>
             {/if}
 
             <CapRushBidEditor
@@ -524,56 +525,46 @@
               }}
             >
               {#if projection !== null}
+                {@const projectionTiles = [
+                  {
+                    label: 'Signed payroll',
+                    value: exactMoney(projection.signedPayrollDollars),
+                    valueClass: 'font-mono text-xs font-bold tabular-nums',
+                  },
+                  {
+                    label: 'Highest winning offer',
+                    value:
+                      payrollSummary.bindingBidDollars === null
+                        ? 'None'
+                        : `${exactMoney(payrollSummary.bindingBidDollars)} · ${payrollSummary.bindingPlayerName ?? 'player'}`,
+                    valueClass: 'truncate text-xs font-semibold',
+                  },
+                  {
+                    label: 'Projected payroll if won',
+                    value: exactMoney(projection.projectedPayrollDollars),
+                    valueClass: 'font-mono text-xs font-bold tabular-nums',
+                  },
+                  {
+                    label: 'Projected headroom',
+                    value: exactMoney(projection.headroomDollars),
+                    valueClass: `font-mono text-xs font-bold tabular-nums ${projection.headroomDollars < 0 ? 'text-negative' : ''}`,
+                  },
+                ]}
                 <dl
                   class="ui-panel grid grid-cols-2 gap-2 p-2.5"
                   data-padding="none"
                   aria-label="Payroll projection"
                 >
-                  <div class="min-w-0">
-                    <dt
-                      class="font-mono text-[8px] font-bold tracking-[0.08em] text-muted-foreground uppercase"
-                    >
-                      Signed payroll
-                    </dt>
-                    <dd class="mt-0.5 font-mono text-xs font-bold tabular-nums">
-                      {exactMoney(projection.signedPayrollDollars)}
-                    </dd>
-                  </div>
-                  <div class="min-w-0">
-                    <dt
-                      class="font-mono text-[8px] font-bold tracking-[0.08em] text-muted-foreground uppercase"
-                    >
-                      Highest winning offer
-                    </dt>
-                    <dd class="mt-0.5 truncate text-xs font-semibold">
-                      {payrollSummary.bindingBidDollars === null
-                        ? 'None'
-                        : `${exactMoney(payrollSummary.bindingBidDollars)} · ${payrollSummary.bindingPlayerName ?? 'player'}`}
-                    </dd>
-                  </div>
-                  <div class="min-w-0">
-                    <dt
-                      class="font-mono text-[8px] font-bold tracking-[0.08em] text-muted-foreground uppercase"
-                    >
-                      Projected payroll if won
-                    </dt>
-                    <dd class="mt-0.5 font-mono text-xs font-bold tabular-nums">
-                      {exactMoney(projection.projectedPayrollDollars)}
-                    </dd>
-                  </div>
-                  <div class="min-w-0">
-                    <dt
-                      class="font-mono text-[8px] font-bold tracking-[0.08em] text-muted-foreground uppercase"
-                    >
-                      Projected headroom
-                    </dt>
-                    <dd
-                      class="mt-0.5 font-mono text-xs font-bold tabular-nums"
-                      class:text-negative={projection.headroomDollars < 0}
-                    >
-                      {exactMoney(projection.headroomDollars)}
-                    </dd>
-                  </div>
+                  {#each projectionTiles as tile (tile.label)}
+                    <div class="min-w-0">
+                      <dt
+                        class="font-mono text-[8px] font-bold tracking-[0.08em] text-muted-foreground uppercase"
+                      >
+                        {tile.label}
+                      </dt>
+                      <dd class="mt-0.5 {tile.valueClass}">{tile.value}</dd>
+                    </div>
+                  {/each}
                 </dl>
                 <p class="flex flex-wrap items-center gap-2 text-[10px] text-muted-foreground">
                   <span
@@ -587,24 +578,16 @@
             </CapRushBidEditor>
 
             {#if blockedPlayerId !== null}
-              <button
-                type="button"
-                class="inline-flex min-h-11 w-fit items-center justify-center rounded-xl border border-accent/50 bg-accent/10 px-3 text-xs font-bold text-accent outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                onclick={() => viewPlayer(blockedPlayerId)}
-              >
+              <Button tone="secondary" class="w-fit" onclick={() => viewPlayer(blockedPlayerId)}>
                 View {leadPlayerName ?? 'your lead'}
-              </button>
+              </Button>
             {/if}
           </section>
         {:else}
           <Panel as="section" padding="none" class="flex flex-col gap-2 p-3">
-            <button
-              type="button"
-              class="inline-flex min-h-11 w-fit items-center justify-center rounded-xl border border-primary/50 bg-primary/10 px-3 text-xs font-bold text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              onclick={() => inspectPool(activePoolIndex)}
-            >
+            <Button class="w-fit" onclick={() => inspectPool(activePoolIndex)}>
               Go to the {positionLabel(activePool?.position ?? 'PG')} auction
-            </button>
+            </Button>
           </Panel>
         {/if}
       {/if}

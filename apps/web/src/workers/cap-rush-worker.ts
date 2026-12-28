@@ -5,7 +5,6 @@ import {
   capRushWorkerRequestSchema,
   type CapRushLockedInputs,
   type CapRushPlayoffGamePlan,
-  type CapRushWorkerErrorCode,
 } from '@hoop-rush/data-contracts';
 import {
   createEngineContext,
@@ -13,9 +12,11 @@ import {
   simulateCapRushLeagueSlot,
   simulateCapRushPlayoffGame,
 } from '@hoop-rush/engine';
+import * as worker from '../lib/workers/worker-protocol';
 import { sleep } from '../lib/sleep';
 
 const engineContext = createEngineContext();
+const FAILURE_MESSAGE = 'unknown cap rush worker failure';
 const cancelledRequests = new Set<string>();
 const PROGRESS_INTERVAL_MS = 250;
 const YIELD_INTERVAL_MS = 8;
@@ -39,38 +40,37 @@ function hydrateLockedInputs(request: {
   return hydratedLock?.runId === request.runId ? hydratedLock : null;
 }
 
-function post(message: unknown): void {
-  self.postMessage(capRushWorkerMessageSchema.parse(message));
-}
+const post = worker.createParsedMessagePoster(capRushWorkerMessageSchema);
+const postError = worker.createGameErrorPoster(
+  capRushWorkerMessageSchema,
+  CAP_RUSH_WORKER_WIRE_SCHEMA_VERSION,
+  'cap-rush-error',
+);
+const errorMessage = (error: unknown): string => worker.workerErrorMessage(error, FAILURE_MESSAGE);
 
-function postError(
+function postComplete(
   requestId: string,
-  code: CapRushWorkerErrorCode,
-  message: string,
-  gameNumber: number | null,
+  gamesDelivered: number,
+  cancelled: boolean,
+  lastCursor: number,
 ): void {
-  post({
-    schemaVersion: CAP_RUSH_WORKER_WIRE_SCHEMA_VERSION,
-    type: 'cap-rush-error',
-    requestId,
-    code,
-    message: message.slice(0, 512),
-    gameNumber,
-  });
-}
-
-function failureMessage(error: unknown): string {
-  return error instanceof Error ? error.message : 'unknown cap rush worker failure';
-}
-
-function postCancelled(requestId: string, gamesDelivered: number, lastCursor: number): void {
   post({
     schemaVersion: CAP_RUSH_WORKER_WIRE_SCHEMA_VERSION,
     type: 'cap-rush-complete',
     requestId,
     gamesDelivered,
-    cancelled: true,
+    cancelled,
     lastCursor,
+  });
+}
+
+function postProgress(requestId: string, gamesCompleted: number, gamesTotal: number): void {
+  post({
+    schemaVersion: CAP_RUSH_WORKER_WIRE_SCHEMA_VERSION,
+    type: 'cap-rush-progress',
+    requestId,
+    gamesCompleted,
+    gamesTotal,
   });
 }
 
@@ -91,7 +91,7 @@ function postLeagueSlot(
       partitionCount,
     });
   } catch (error) {
-    postError(requestId, 'internal', failureMessage(error), slot);
+    postError(requestId, 'internal', errorMessage(error), slot);
     return false;
   }
   post({
@@ -122,7 +122,7 @@ async function simulate(
   const lastGame = Math.min(request.startGame + request.count - 1, request.locked.schedule.length);
   let delivered = 0;
   let lastCursor = request.startGame - 1;
-  let lastProgressAt = Date.now();
+  const progressDue = worker.createWorkerProgress(PROGRESS_INTERVAL_MS, Date.now());
 
   const backfillFrom =
     request.backfillLeagueFrom === undefined ? null : Math.max(1, request.backfillLeagueFrom);
@@ -135,7 +135,7 @@ async function simulate(
 
   const runBackfill = async (): Promise<'ok' | 'cancelled' | 'failed'> => {
     if (backfillFrom === null || backfillTo === null) return 'ok';
-    let lastYieldAt = Date.now();
+    const yieldDue = worker.createWorkerYield(YIELD_INTERVAL_MS);
     for (let slot = backfillFrom; slot <= backfillTo; slot += 1) {
       if (signal.cancelled || cancelledRequests.has(request.requestId)) return 'cancelled';
       if (
@@ -148,20 +148,9 @@ async function simulate(
         )
       )
         return 'failed';
-      if (Date.now() - lastProgressAt >= PROGRESS_INTERVAL_MS) {
-        lastProgressAt = Date.now();
-        post({
-          schemaVersion: CAP_RUSH_WORKER_WIRE_SCHEMA_VERSION,
-          type: 'cap-rush-progress',
-          requestId: request.requestId,
-          gamesCompleted: slot,
-          gamesTotal: backfillTo,
-        });
-      }
-      if (Date.now() - lastYieldAt >= YIELD_INTERVAL_MS) {
-        lastYieldAt = Date.now();
-        await sleep(0);
-      }
+      if (progressDue()) postProgress(request.requestId, slot, backfillTo);
+      const pause = yieldDue();
+      if (pause !== null) await pause;
     }
     return 'ok';
   };
@@ -171,7 +160,7 @@ async function simulate(
     if (backfill === 'failed') return;
     if (backfill === 'cancelled') {
       cancelledRequests.delete(request.requestId);
-      postCancelled(request.requestId, delivered, lastCursor);
+      postComplete(request.requestId, delivered, true, lastCursor);
       return;
     }
   }
@@ -182,11 +171,11 @@ async function simulate(
       return;
     }
     const to = Math.min(request.startGame + request.count - 1, CAP_RUSH_GAME_COUNT);
-    let lastYieldAt = Date.now();
+    const yieldDue = worker.createWorkerYield(YIELD_INTERVAL_MS);
     for (let slot = request.startGame; slot <= to; slot += 1) {
       if (signal.cancelled || cancelledRequests.has(request.requestId)) {
         cancelledRequests.delete(request.requestId);
-        postCancelled(request.requestId, delivered, lastCursor);
+        postComplete(request.requestId, delivered, true, lastCursor);
         return;
       }
       if (
@@ -201,36 +190,18 @@ async function simulate(
         return;
       delivered += 1;
       lastCursor = slot;
-      if (Date.now() - lastProgressAt >= PROGRESS_INTERVAL_MS) {
-        lastProgressAt = Date.now();
-        post({
-          schemaVersion: CAP_RUSH_WORKER_WIRE_SCHEMA_VERSION,
-          type: 'cap-rush-progress',
-          requestId: request.requestId,
-          gamesCompleted: slot,
-          gamesTotal: to,
-        });
-      }
-      if (Date.now() - lastYieldAt >= YIELD_INTERVAL_MS) {
-        lastYieldAt = Date.now();
-        await sleep(0);
-      }
+      if (progressDue()) postProgress(request.requestId, slot, to);
+      const pause = yieldDue();
+      if (pause !== null) await pause;
     }
-    post({
-      schemaVersion: CAP_RUSH_WORKER_WIRE_SCHEMA_VERSION,
-      type: 'cap-rush-complete',
-      requestId: request.requestId,
-      gamesDelivered: delivered,
-      cancelled: false,
-      lastCursor,
-    });
+    postComplete(request.requestId, delivered, false, lastCursor);
     return;
   }
 
   for (let gameNumber = request.startGame; gameNumber <= lastGame; gameNumber += 1) {
     if (signal.cancelled || cancelledRequests.has(request.requestId)) {
       cancelledRequests.delete(request.requestId);
-      postCancelled(request.requestId, delivered, lastCursor);
+      postComplete(request.requestId, delivered, true, lastCursor);
       return;
     }
 
@@ -242,7 +213,7 @@ async function simulate(
         context: engineContext,
       });
     } catch (error) {
-      postError(request.requestId, 'internal', failureMessage(error), gameNumber);
+      postError(request.requestId, 'internal', errorMessage(error), gameNumber);
       return;
     }
 
@@ -272,7 +243,7 @@ async function simulate(
           context: engineContext,
         });
       } catch (error) {
-        postError(request.requestId, 'internal', failureMessage(error), gameNumber);
+        postError(request.requestId, 'internal', errorMessage(error), gameNumber);
         return;
       }
     }
@@ -302,7 +273,7 @@ async function simulate(
       if (backfill === 'failed') return;
       if (backfill === 'cancelled') {
         cancelledRequests.delete(request.requestId);
-        postCancelled(request.requestId, delivered, lastCursor);
+        postComplete(request.requestId, delivered, true, lastCursor);
         return;
       }
     }
@@ -320,27 +291,13 @@ async function simulate(
         return;
     }
 
-    if (Date.now() - lastProgressAt >= PROGRESS_INTERVAL_MS) {
-      lastProgressAt = Date.now();
-      post({
-        schemaVersion: CAP_RUSH_WORKER_WIRE_SCHEMA_VERSION,
-        type: 'cap-rush-progress',
-        requestId: request.requestId,
-        gamesCompleted: gameNumber,
-        gamesTotal: lastGame,
-      });
+    if (progressDue()) {
+      postProgress(request.requestId, gameNumber, lastGame);
       await sleep(0);
     }
   }
 
-  post({
-    schemaVersion: CAP_RUSH_WORKER_WIRE_SCHEMA_VERSION,
-    type: 'cap-rush-complete',
-    requestId: request.requestId,
-    gamesDelivered: delivered,
-    cancelled: false,
-    lastCursor,
-  });
+  postComplete(request.requestId, delivered, false, lastCursor);
 }
 
 async function simulatePlayoffs(
@@ -353,17 +310,20 @@ async function simulatePlayoffs(
   signal: { cancelled: boolean },
 ): Promise<void> {
   let delivered = 0;
-  let lastYieldAt = Date.now();
+  const yieldDue = worker.createWorkerYield(YIELD_INTERVAL_MS);
+  const postPlayoffsComplete = (cancelled: boolean): void => {
+    post({
+      schemaVersion: CAP_RUSH_WORKER_WIRE_SCHEMA_VERSION,
+      type: 'cap-rush-playoffs-complete',
+      requestId: request.requestId,
+      gamesDelivered: delivered,
+      cancelled,
+    });
+  };
   for (const plan of request.games) {
     if (signal.cancelled || cancelledRequests.has(request.requestId)) {
       cancelledRequests.delete(request.requestId);
-      post({
-        schemaVersion: CAP_RUSH_WORKER_WIRE_SCHEMA_VERSION,
-        type: 'cap-rush-playoffs-complete',
-        requestId: request.requestId,
-        gamesDelivered: delivered,
-        cancelled: true,
-      });
+      postPlayoffsComplete(true);
       return;
     }
     let simulation;
@@ -374,7 +334,7 @@ async function simulatePlayoffs(
         context: engineContext,
       });
     } catch (error) {
-      postError(request.requestId, 'internal', failureMessage(error), null);
+      postError(request.requestId, 'internal', errorMessage(error), null);
       return;
     }
     if (!simulation.game.audit.ok) {
@@ -405,64 +365,56 @@ async function simulatePlayoffs(
         : {}),
     });
     delivered += 1;
-    if (Date.now() - lastYieldAt >= YIELD_INTERVAL_MS) {
-      lastYieldAt = Date.now();
-      await sleep(0);
-    }
+    const pause = yieldDue();
+    if (pause !== null) await pause;
   }
-  post({
-    schemaVersion: CAP_RUSH_WORKER_WIRE_SCHEMA_VERSION,
-    type: 'cap-rush-playoffs-complete',
-    requestId: request.requestId,
-    gamesDelivered: delivered,
-    cancelled: false,
-  });
+  postPlayoffsComplete(false);
 }
 
-self.onmessage = (event: MessageEvent<unknown>): void => {
-  const parsed = capRushWorkerRequestSchema.safeParse(event.data);
-  if (!parsed.success) {
+worker.listenForWorkerRequests(
+  capRushWorkerRequestSchema,
+  (request) => {
+    switch (request.type) {
+      case 'cap-rush-cancel':
+        cancelledRequests.add(request.requestId);
+        return;
+      case 'cap-rush-simulate': {
+        const locked = hydrateLockedInputs(request);
+        if (locked === null) {
+          postError(
+            request.requestId,
+            'lock-missing',
+            'the worker has not hydrated this run; send the locked inputs again',
+            null,
+          );
+          return;
+        }
+        const signal = { cancelled: false };
+        void simulate({ ...request, locked }, signal).catch((error: unknown) => {
+          postError(request.requestId, 'internal', errorMessage(error), null);
+        });
+        return;
+      }
+      case 'cap-rush-playoffs': {
+        const locked = hydrateLockedInputs(request);
+        if (locked === null) {
+          postError(
+            request.requestId,
+            'lock-missing',
+            'the worker has not hydrated this run; send the locked inputs again',
+            null,
+          );
+          return;
+        }
+        const signal = { cancelled: false };
+        void simulatePlayoffs({ ...request, locked }, signal).catch((error: unknown) => {
+          postError(request.requestId, 'internal', errorMessage(error), null);
+        });
+        return;
+      }
+    }
+  },
+  () => {
     postError('unknown', 'internal', 'unrecognised cap rush worker request', null);
-    return;
-  }
-  const request = parsed.data;
-  switch (request.type) {
-    case 'cap-rush-cancel':
-      cancelledRequests.add(request.requestId);
-      return;
-    case 'cap-rush-simulate': {
-      const locked = hydrateLockedInputs(request);
-      if (locked === null) {
-        postError(
-          request.requestId,
-          'lock-missing',
-          'the worker has not hydrated this run; send the locked inputs again',
-          null,
-        );
-        return;
-      }
-      const signal = { cancelled: false };
-      void simulate({ ...request, locked }, signal).catch((error: unknown) => {
-        postError(request.requestId, 'internal', failureMessage(error), null);
-      });
-      return;
-    }
-    case 'cap-rush-playoffs': {
-      const locked = hydrateLockedInputs(request);
-      if (locked === null) {
-        postError(
-          request.requestId,
-          'lock-missing',
-          'the worker has not hydrated this run; send the locked inputs again',
-          null,
-        );
-        return;
-      }
-      const signal = { cancelled: false };
-      void simulatePlayoffs({ ...request, locked }, signal).catch((error: unknown) => {
-        postError(request.requestId, 'internal', failureMessage(error), null);
-      });
-      return;
-    }
-  }
-};
+  },
+);

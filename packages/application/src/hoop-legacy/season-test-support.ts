@@ -10,11 +10,10 @@ import {
   hoopLegacyRotationAuditionCommitInputSchema,
   hoopLegacySeasonBatchReceiptSchema,
   type HoopLegacyCapBreakerSpendCommitInput,
-  type HoopLegacyCapBreakerSpendReceipt,
+  type HoopLegacyCareerCommandKind,
   type HoopLegacyCareerCommandReceipt,
   type HoopLegacyDraftFacts,
   type HoopLegacyEarnedCapBreakerCommitInput,
-  type HoopLegacyEarnedCapBreakerReceipt,
   type HoopLegacyFixtureCommitInput,
   type HoopLegacyFixtureCommitReceipt,
   type HoopLegacyFreeAgentSigningCommitInput,
@@ -23,15 +22,13 @@ import {
   type HoopLegacyPlayoffBatchCommitInput,
   type HoopLegacyPlayoffBatchReceipt,
   type HoopLegacyPlaystyleCommitInput,
-  type HoopLegacyPlaystyleReceipt,
   type HoopLegacyPlayoffGameFacts,
   type HoopLegacyPlayoffPregameChoiceCommitInput,
   type HoopLegacyPositionAssignmentCommitInput,
-  type HoopLegacyPositionAssignmentReceipt,
   type HoopLegacyPregameChoiceCommitInput,
   type HoopLegacyPregameChoiceReceipt,
+  type HoopLegacyReceiptOf,
   type HoopLegacyRotationAuditionCommitInput,
-  type HoopLegacyRotationAuditionReceipt,
   type HoopLegacySeasonBatchCommitInput,
   type HoopLegacySeasonBatchReceipt,
   type HoopLegacySeasonCheckpoint,
@@ -42,12 +39,10 @@ import {
   type HoopLegacyStartCareerCommitInput,
   type HoopLegacyStartCareerReceipt,
   type HoopLegacyUndraftedDeclineCommitInput,
-  type HoopLegacyUndraftedDeclineReceipt,
   type HoopLegacyUndraftedSigningCommitInput,
   type HoopLegacyUndraftedSigningReceipt,
   type HoopLegacyUniverse,
   type HoopLegacyUnsignedRecoveryCommitInput,
-  type HoopLegacyUnsignedRecoveryReceipt,
 } from '@hoop-rush/data-contracts';
 import {
   createEngineContext,
@@ -107,6 +102,43 @@ export class MemoryHoopLegacySeasonRepository implements HoopLegacySeasonReposit
 
   private draftKey(universeId: string, draftId: string): string {
     return `${universeId}:${draftId}`;
+  }
+
+  private commitCareerReceiptCommand<
+    Kind extends HoopLegacyCareerCommandKind,
+    Input extends {
+      readonly command: { readonly commandId: string; readonly expectedRevision: number };
+      readonly universe: HoopLegacyUniverse;
+      readonly receipt: HoopLegacyReceiptOf<Kind>;
+    },
+  >(
+    kind: Kind,
+    validated: Input,
+    messages: { readonly replay: string; readonly stale: string },
+  ): {
+    readonly status: 'committed' | 'replayed';
+    readonly receipt: Input['receipt'];
+  } {
+    const stored = this.careerCommands.get(validated.command.commandId);
+    if (stored !== undefined) {
+      if (
+        stored.kind !== kind ||
+        canonicalJson(stored.command) !== canonicalJson(validated.command)
+      ) {
+        throw conflict(messages.replay);
+      }
+      return { status: 'replayed', receipt: stored.receipt as Input['receipt'] };
+    }
+    const universe = this.universe;
+    if (universe === null) throw new Error('missing universe');
+    if (universe.revision !== validated.command.expectedRevision) throw stale(messages.stale);
+    this.universe = validated.universe;
+    this.careerCommands.set(validated.command.commandId, {
+      kind,
+      command: validated.command,
+      receipt: validated.receipt,
+    } as HoopLegacyCareerCommandLookup);
+    return { status: 'committed', receipt: validated.receipt };
   }
 
   async create(universe: HoopLegacyUniverse): Promise<HoopLegacyUniverse> {
@@ -318,27 +350,10 @@ export class MemoryHoopLegacySeasonRepository implements HoopLegacySeasonReposit
   async commitUndraftedDecline(
     input: HoopLegacyUndraftedDeclineCommitInput,
   ): Promise<HoopLegacyUndraftedDeclineCommitResult> {
-    const stored = this.careerCommands.get(input.command.commandId);
-    if (stored !== undefined) {
-      if (
-        stored.kind !== 'undrafted-decline' ||
-        canonicalJson(stored.command) !== canonicalJson(input.command)
-      ) {
-        throw conflict('undrafted-decline command payload changed');
-      }
-      return { status: 'replayed', receipt: stored.receipt as HoopLegacyUndraftedDeclineReceipt };
-    }
-    const universe = this.universe;
-    if (universe === null) throw new Error('missing universe');
-    if (universe.revision !== input.command.expectedRevision)
-      throw stale('stale undrafted-decline');
-    this.universe = input.universe;
-    this.careerCommands.set(input.command.commandId, {
-      kind: 'undrafted-decline',
-      command: input.command,
-      receipt: input.receipt,
+    return this.commitCareerReceiptCommand('undrafted-decline', input, {
+      replay: 'undrafted-decline command payload changed',
+      stale: 'stale undrafted-decline',
     });
-    return { status: 'committed', receipt: input.receipt };
   }
 
   async commitFreeAgentSigning(input: HoopLegacyFreeAgentSigningCommitInput): Promise<{
@@ -391,27 +406,10 @@ export class MemoryHoopLegacySeasonRepository implements HoopLegacySeasonReposit
   async commitUnsignedRecovery(
     input: HoopLegacyUnsignedRecoveryCommitInput,
   ): Promise<HoopLegacyUnsignedRecoveryCommitResult> {
-    const stored = this.careerCommands.get(input.command.commandId);
-    if (stored !== undefined) {
-      if (
-        stored.kind !== 'unsigned-recovery' ||
-        canonicalJson(stored.command) !== canonicalJson(input.command)
-      ) {
-        throw conflict('unsigned-recovery command payload changed');
-      }
-      return { status: 'replayed', receipt: stored.receipt as HoopLegacyUnsignedRecoveryReceipt };
-    }
-    const universe = this.universe;
-    if (universe === null) throw new Error('missing universe');
-    if (universe.revision !== input.command.expectedRevision)
-      throw stale('stale unsigned-recovery');
-    this.universe = input.universe;
-    this.careerCommands.set(input.command.commandId, {
-      kind: 'unsigned-recovery',
-      command: input.command,
-      receipt: input.receipt,
+    return this.commitCareerReceiptCommand('unsigned-recovery', input, {
+      replay: 'unsigned-recovery command payload changed',
+      stale: 'stale unsigned-recovery',
     });
-    return { status: 'committed', receipt: input.receipt };
   }
 
   async commitSeasonBatch(
@@ -577,141 +575,66 @@ export class MemoryHoopLegacySeasonRepository implements HoopLegacySeasonReposit
   async commitRotationAudition(
     input: HoopLegacyRotationAuditionCommitInput,
   ): Promise<HoopLegacyRotationAuditionCommitResult> {
-    const validated = hoopLegacyRotationAuditionCommitInputSchema.parse(input);
-    const stored = this.careerCommands.get(validated.command.commandId);
-    if (stored !== undefined) {
-      if (
-        stored.kind !== 'rotation-audition' ||
-        canonicalJson(stored.command) !== canonicalJson(validated.command)
-      ) {
-        throw conflict('rotation audition command payload changed');
-      }
-      return { status: 'replayed', receipt: stored.receipt as HoopLegacyRotationAuditionReceipt };
-    }
-    const universe = this.universe;
-    if (universe === null) throw new Error('missing universe');
-    if (universe.revision !== validated.command.expectedRevision) {
-      throw stale('stale rotation audition');
-    }
-    this.universe = validated.universe;
-    this.careerCommands.set(validated.command.commandId, {
-      kind: 'rotation-audition',
-      command: validated.command,
-      receipt: validated.receipt,
-    });
-    return { status: 'committed', receipt: validated.receipt };
+    return this.commitCareerReceiptCommand(
+      'rotation-audition',
+      hoopLegacyRotationAuditionCommitInputSchema.parse(input),
+      {
+        replay: 'rotation audition command payload changed',
+        stale: 'stale rotation audition',
+      },
+    );
   }
 
   async commitPositionAssignment(
     input: HoopLegacyPositionAssignmentCommitInput,
   ): Promise<HoopLegacyPositionAssignmentCommitResult> {
-    const validated = hoopLegacyPositionAssignmentCommitInputSchema.parse(input);
-    const stored = this.careerCommands.get(validated.command.commandId);
-    if (stored !== undefined) {
-      if (
-        stored.kind !== 'position-assignment' ||
-        canonicalJson(stored.command) !== canonicalJson(validated.command)
-      ) {
-        throw conflict('position assignment command payload changed');
-      }
-      return { status: 'replayed', receipt: stored.receipt as HoopLegacyPositionAssignmentReceipt };
-    }
-    const universe = this.universe;
-    if (universe === null) throw new Error('missing universe');
-    if (universe.revision !== validated.command.expectedRevision) {
-      throw stale('stale position assignment');
-    }
-    this.universe = validated.universe;
-    this.careerCommands.set(validated.command.commandId, {
-      kind: 'position-assignment',
-      command: validated.command,
-      receipt: validated.receipt,
-    });
-    return { status: 'committed', receipt: validated.receipt };
+    return this.commitCareerReceiptCommand(
+      'position-assignment',
+      hoopLegacyPositionAssignmentCommitInputSchema.parse(input),
+      {
+        replay: 'position assignment command payload changed',
+        stale: 'stale position assignment',
+      },
+    );
   }
 
   async commitEarnedCapBreaker(
     input: HoopLegacyEarnedCapBreakerCommitInput,
   ): Promise<HoopLegacyEarnedCapBreakerCommitResult> {
-    const validated = hoopLegacyEarnedCapBreakerCommitInputSchema.parse(input);
-    const stored = this.careerCommands.get(validated.command.commandId);
-    if (stored !== undefined) {
-      if (
-        stored.kind !== 'earned-cap-breaker' ||
-        canonicalJson(stored.command) !== canonicalJson(validated.command)
-      ) {
-        throw conflict('earned cap-breaker command payload changed');
-      }
-      return { status: 'replayed', receipt: stored.receipt as HoopLegacyEarnedCapBreakerReceipt };
-    }
-    const universe = this.universe;
-    if (universe === null) throw new Error('missing universe');
-    if (universe.revision !== validated.command.expectedRevision) {
-      throw stale('stale earned cap breaker');
-    }
-    this.universe = validated.universe;
-    this.careerCommands.set(validated.command.commandId, {
-      kind: 'earned-cap-breaker',
-      command: validated.command,
-      receipt: validated.receipt,
-    });
-    return { status: 'committed', receipt: validated.receipt };
+    return this.commitCareerReceiptCommand(
+      'earned-cap-breaker',
+      hoopLegacyEarnedCapBreakerCommitInputSchema.parse(input),
+      {
+        replay: 'earned cap-breaker command payload changed',
+        stale: 'stale earned cap breaker',
+      },
+    );
   }
 
   async commitCapBreakerSpend(
     input: HoopLegacyCapBreakerSpendCommitInput,
   ): Promise<HoopLegacyCapBreakerSpendCommitResult> {
-    const validated = hoopLegacyCapBreakerSpendCommitInputSchema.parse(input);
-    const stored = this.careerCommands.get(validated.command.commandId);
-    if (stored !== undefined) {
-      if (
-        stored.kind !== 'cap-breaker-spend' ||
-        canonicalJson(stored.command) !== canonicalJson(validated.command)
-      ) {
-        throw conflict('cap-breaker spend command payload changed');
-      }
-      return { status: 'replayed', receipt: stored.receipt as HoopLegacyCapBreakerSpendReceipt };
-    }
-    const universe = this.universe;
-    if (universe === null) throw new Error('missing universe');
-    if (universe.revision !== validated.command.expectedRevision) {
-      throw stale('stale cap-breaker spend');
-    }
-    this.universe = validated.universe;
-    this.careerCommands.set(validated.command.commandId, {
-      kind: 'cap-breaker-spend',
-      command: validated.command,
-      receipt: validated.receipt,
-    });
-    return { status: 'committed', receipt: validated.receipt };
+    return this.commitCareerReceiptCommand(
+      'cap-breaker-spend',
+      hoopLegacyCapBreakerSpendCommitInputSchema.parse(input),
+      {
+        replay: 'cap-breaker spend command payload changed',
+        stale: 'stale cap-breaker spend',
+      },
+    );
   }
 
   async commitPlaystyle(
     input: HoopLegacyPlaystyleCommitInput,
   ): Promise<HoopLegacyPlaystyleCommitResult> {
-    const validated = hoopLegacyPlaystyleCommitInputSchema.parse(input);
-    const stored = this.careerCommands.get(validated.command.commandId);
-    if (stored !== undefined) {
-      if (
-        stored.kind !== 'playstyle' ||
-        canonicalJson(stored.command) !== canonicalJson(validated.command)
-      ) {
-        throw conflict('playstyle command payload changed');
-      }
-      return { status: 'replayed', receipt: stored.receipt as HoopLegacyPlaystyleReceipt };
-    }
-    const universe = this.universe;
-    if (universe === null) throw new Error('missing universe');
-    if (universe.revision !== validated.command.expectedRevision) {
-      throw stale('stale playstyle update');
-    }
-    this.universe = validated.universe;
-    this.careerCommands.set(validated.command.commandId, {
-      kind: 'playstyle',
-      command: validated.command,
-      receipt: validated.receipt,
-    });
-    return { status: 'committed', receipt: validated.receipt };
+    return this.commitCareerReceiptCommand(
+      'playstyle',
+      hoopLegacyPlaystyleCommitInputSchema.parse(input),
+      {
+        replay: 'playstyle command payload changed',
+        stale: 'stale playstyle update',
+      },
+    );
   }
 
   async getOffseasonCommand(commandId: string): Promise<HoopLegacyOffseasonCommandLookup | null> {

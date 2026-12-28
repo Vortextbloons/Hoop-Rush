@@ -1,0 +1,64 @@
+<script lang="ts">
+  import { LogOut, UserMinus } from '@lucide/svelte';
+
+  let {
+    showRemove = false,
+    busy = false,
+    onremove = undefined,
+    onleave,
+    class: className = '',
+  }: {
+    showRemove?: boolean;
+    busy?: boolean;
+    onremove?: () => void;
+    onleave: () => void;
+    class?: string;
+  } = $props();
+</script>
+
+<div class={['room-manage', className]}>
+  {#if showRemove}
+    <button type="button" disabled={busy} onclick={onremove}>
+      <UserMinus size={14} aria-hidden="true" /> Remove opponent
+    </button>
+  {/if}
+  <button type="button" disabled={busy} onclick={onleave}>
+    <LogOut size={14} aria-hidden="true" /> Leave room
+  </button>
+</div>
+
+<style>
+  .room-manage {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .room-manage button {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    color: var(--color-muted-foreground);
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .room-manage button:hover:not(:disabled) {
+    color: var(--color-foreground);
+  }
+  .room-manage button:focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+  .room-manage button:disabled {
+    cursor: default;
+  }
+  @media (min-width: 768px) {
+    .room-manage button {
+      min-height: 36px;
+      padding: 6px 8px;
+    }
+  }
+</style>

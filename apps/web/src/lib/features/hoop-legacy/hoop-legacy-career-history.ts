@@ -17,17 +17,13 @@ import {
   HOOP_LEGACY_TRAINING_FOCUS_OPTIONS,
 } from './hoop-legacy-career-model.js';
 import { hoopLegacySplitStatsViewOf } from './hoop-legacy-season-presenter.js';
-import { hoopLegacyTeamViewForSeason, hoopLegacyTeamViewOf } from './hoop-legacy-presenter.js';
+import {
+  hoopLegacyFormattedCount,
+  hoopLegacyTeamViewForSeason,
+  hoopLegacyTeamViewOf,
+} from './hoop-legacy-presenter.js';
 import type { HoopLegacySetupErrorView } from './hoop-legacy-setup-view.js';
-import type {
-  HoopLegacyCareerHistorySeasonView,
-  HoopLegacyCareerHistoryView,
-  HoopLegacyHistoryGameView,
-  HoopLegacyHistorySeasonDetailView,
-  HoopLegacyLeagueChampionView,
-  HoopLegacyOffseasonPlansView,
-  HoopLegacyOffseasonView,
-} from './hoop-legacy-view.js';
+import type { HoopLegacyOffseasonPlansView } from './hoop-legacy-offseason-view.js';
 
 export interface HoopLegacyOffseasonViewInput {
   readonly universe: HoopLegacyUniverse;
@@ -44,17 +40,11 @@ export interface HoopLegacyOffseasonViewInput {
   readonly error: HoopLegacySetupErrorView | null;
 }
 
-function formatCount(value: number): string {
-  return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-}
-
 function completedLabel(iso: string): string {
   return `Completed ${iso.slice(0, 10)}`;
 }
 
-export function hoopLegacyOffseasonViewOf(
-  input: HoopLegacyOffseasonViewInput,
-): HoopLegacyOffseasonView | null {
+export function hoopLegacyOffseasonViewOf(input: HoopLegacyOffseasonViewInput) {
   const career = input.careerSnapshot.career;
   if (career === null || input.season.stage !== 'complete') return null;
   const player = hoopLegacyControlledPlayerStateOf(
@@ -133,7 +123,7 @@ export function hoopLegacyOffseasonViewOf(
           upgradeNote:
             player.bankedDevelopmentPoints <= 0
               ? "No banked points yet. This season's minutes add development points when the offseason runs."
-              : `${formatCount(player.bankedDevelopmentPoints)} banked points are available. Spend up to ${String(maxUpgradePoints)} now; this season's earned points are added when you advance.`,
+              : `${hoopLegacyFormattedCount(player.bankedDevelopmentPoints)} banked points are available. Spend up to ${String(maxUpgradePoints)} now; this season's earned points are added when you advance.`,
         }
       : null,
     plans: active ? input.plans : null,
@@ -159,6 +149,10 @@ export function hoopLegacyOffseasonViewOf(
   };
 }
 
+export type HoopLegacyOffseasonView = NonNullable<ReturnType<typeof hoopLegacyOffseasonViewOf>>;
+export type HoopLegacyOffseasonTrainingView = NonNullable<HoopLegacyOffseasonView['training']>;
+export type HoopLegacyOffseasonContractView = NonNullable<HoopLegacyOffseasonView['contract']>;
+
 export interface HoopLegacyCareerHistoryViewInput {
   readonly universe: HoopLegacyUniverse;
   readonly careerSnapshot: HoopLegacyCareerSnapshot;
@@ -171,15 +165,14 @@ export interface HoopLegacyCareerHistoryViewInput {
   readonly error: HoopLegacySetupErrorView | null;
 }
 
-function seasonRowsOf(
-  input: HoopLegacyCareerHistoryViewInput,
-): HoopLegacyCareerHistorySeasonView[] {
+function seasonRowsOf(input: HoopLegacyCareerHistoryViewInput) {
   const recap = input.careerRecap;
   if (recap === null) return [];
   return [...recap.seasons]
     .sort((left, right) => (left.edition.seasonKey < right.edition.seasonKey ? 1 : -1))
     .map((entry) => {
       const { edition, player } = entry;
+      const seasonKey: string = edition.seasonKey;
       const team = hoopLegacyTeamViewForSeason(
         input.universe,
         player.franchiseId,
@@ -193,8 +186,8 @@ function seasonRowsOf(
         input.manifest,
       );
       return {
-        seasonKey: edition.seasonKey,
-        seasonLabel: edition.seasonKey,
+        seasonKey,
+        seasonLabel: seasonKey,
         team,
         age: player.age,
         overall: player.overall,
@@ -208,13 +201,13 @@ function seasonRowsOf(
     });
 }
 
-function championsOf(input: HoopLegacyCareerHistoryViewInput): HoopLegacyLeagueChampionView[] {
+function championsOf(input: HoopLegacyCareerHistoryViewInput) {
   const history = input.leagueHistory;
   if (history === null) return [];
   return [...history.editions]
     .sort((left, right) => (left.seasonKey < right.seasonKey ? 1 : -1))
     .map((edition) => ({
-      seasonKey: edition.seasonKey,
+      seasonKey: String(edition.seasonKey),
       champion: hoopLegacyTeamViewForSeason(
         input.universe,
         edition.championFranchiseId,
@@ -252,10 +245,7 @@ function forfeitTeamLabels(
   return `${labels.join(' and ')} forfeited 2–0 with fewer than five available players.`;
 }
 
-function gameViewsOf(
-  input: HoopLegacyCareerHistoryViewInput,
-  seasonKey: string,
-): HoopLegacyHistoryGameView[] {
+function gameViewsOf(input: HoopLegacyCareerHistoryViewInput, seasonKey: string) {
   const history = input.seasonHistory;
   if (history === null || history.seasonKey !== seasonKey) return [];
   const userFranchiseId = controlledFranchiseForSeason(input, seasonKey);
@@ -295,9 +285,7 @@ function gameViewsOf(
   });
 }
 
-function selectedSeasonOf(
-  input: HoopLegacyCareerHistoryViewInput,
-): HoopLegacyHistorySeasonDetailView | null {
+function selectedSeasonOf(input: HoopLegacyCareerHistoryViewInput) {
   const seasonKey = input.selectedSeasonKey;
   if (seasonKey === null) return null;
   const edition = input.leagueHistory?.editions.find(
@@ -340,12 +328,15 @@ function careerTotalsLabel(recap: HoopLegacyCareerRecap | null): string {
     rebounds += totals.rebounds;
     assists += totals.assists;
   }
-  return `${formatCount(points)} pts · ${formatCount(rebounds)} reb · ${formatCount(assists)} ast in ${formatCount(games)} games`;
+  return `${hoopLegacyFormattedCount(points)} pts · ${hoopLegacyFormattedCount(rebounds)} reb · ${hoopLegacyFormattedCount(assists)} ast in ${hoopLegacyFormattedCount(games)} games`;
 }
 
-export function hoopLegacyCareerHistoryViewOf(
-  input: HoopLegacyCareerHistoryViewInput,
-): HoopLegacyCareerHistoryView | null {
+export type HoopLegacyCareerHistorySeasonView = ReturnType<typeof seasonRowsOf>[number];
+export type HoopLegacyLeagueChampionView = ReturnType<typeof championsOf>[number];
+export type HoopLegacyHistoryGameView = ReturnType<typeof gameViewsOf>[number];
+export type HoopLegacyHistorySeasonDetailView = NonNullable<ReturnType<typeof selectedSeasonOf>>;
+
+export function hoopLegacyCareerHistoryViewOf(input: HoopLegacyCareerHistoryViewInput) {
   if (
     (input.careerRecap?.seasons.length ?? 0) === 0 &&
     (input.leagueHistory?.editions.length ?? 0) === 0 &&
@@ -368,3 +359,7 @@ export function hoopLegacyCareerHistoryViewOf(
     error: input.error,
   };
 }
+
+export type HoopLegacyCareerHistoryView = NonNullable<
+  ReturnType<typeof hoopLegacyCareerHistoryViewOf>
+>;

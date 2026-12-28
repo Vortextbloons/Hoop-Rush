@@ -7,10 +7,7 @@ import {
 } from '@hoop-rush/data-contracts';
 import {
   evaluateIndividualGameAchievements,
-  evaluateSeriesAchievements,
   individualGameLineFromBoxScore,
-  type IndividualAchievement,
-  type SeriesAchievementFacts,
 } from '@hoop-rush/engine';
 import {
   DRAFT_DUEL_SAVE_SCHEMA_VERSION,
@@ -30,13 +27,14 @@ import {
 import { HoopRushDatabase } from './dexie.ts';
 import { DexieProfileRepository } from './profile.ts';
 import {
-  commandReceiptMatches,
   appendRoomCommandRows,
   averageDraftOverall,
+  commandReceiptMatches,
   deleteWhereEquals,
   getParsedRecord,
   listCompletedHistory,
   putResultPreservingVerified,
+  recordSeriesCompletionProfile,
   saveActiveVerification,
 } from './support.ts';
 
@@ -52,10 +50,8 @@ function verifiedScores(
     (entry) => entry.gameNumber === gameNumber && entry.status === 'verified',
   );
   if (!verification || verification.localResultDigest !== row.output.resultDigest) return null;
-  return {
-    homeScore: row.output.result.home.box.points,
-    awayScore: row.output.result.away.box.points,
-  };
+  const result = row.output.result;
+  return { homeScore: result.home.box.points, awayScore: result.away.box.points };
 }
 
 export class DexieDraftDuelRepository {
@@ -120,9 +116,8 @@ export class DexieDraftDuelRepository {
       parse: (row) => storedDraftDuelResultRowSchema.parse(row),
       build: (verified) =>
         storedDraftDuelResultRowSchema.parse({
+          ...validated,
           saveSchemaVersion: DRAFT_DUEL_SAVE_SCHEMA_VERSION,
-          roomId: validated.roomId,
-          gameNumber: validated.gameNumber,
           output: validated,
           verified,
           storedAtIso: new Date().toISOString(),
@@ -160,13 +155,8 @@ export class DexieDraftDuelRepository {
     const validated = draftDuelCompletionRecapSchema.parse(recap);
     const completedAtIso = new Date().toISOString();
     const completed: StoredDraftDuelCompleted = storedDraftDuelCompletedSchema.parse({
+      ...validated,
       saveSchemaVersion: DRAFT_DUEL_SAVE_SCHEMA_VERSION,
-      roomId: validated.roomId,
-      champion: validated.champion,
-      series: validated.series,
-      mvp: validated.mvp,
-      standouts: validated.standouts,
-      games: validated.games,
       completedAtIso,
     });
     const index: StoredDraftDuelHistoryIndex = storedDraftDuelHistoryIndexSchema.parse({
@@ -196,62 +186,46 @@ export class DexieDraftDuelRepository {
         const bindingId = `draft-duel:${validated.roomId}`;
         if (active && (await this.db.profileBindings.get(bindingId))) {
           const participant = active.localParticipantId;
-          const profileRepo = new DexieProfileRepository(this.db);
-          const achievementGames: SeriesAchievementFacts['games'][number][] = [];
-          const individualCandidates: IndividualAchievement[] = [];
-          const displayNames = new Map(
+          const picks =
             active.draft?.status === 'complete'
-              ? active.draft.rounds
-                  .flatMap((round) => round.picks)
-                  .map((pick) => [pick.card.playerId, pick.card.displayName])
-              : [],
+              ? active.draft.rounds.flatMap((round) => round.picks)
+              : [];
+          const displayNames = new Map(
+            picks.map((pick) => [pick.card.playerId, pick.card.displayName]),
           );
-          for (const game of validated.series.games) {
-            const row = await this.db.draftDuelResults.get([validated.roomId, game.gameNumber]);
-            const parsedRow = row ? storedDraftDuelResultRowSchema.parse(row) : undefined;
-            const output = parsedRow?.output ?? null;
-            const side = game.homeParticipantId === participant ? 'home' : 'away';
-            const players = output?.result[side].players ?? [];
-            await profileRepo.recordGame(bindingId, String(game.gameNumber), {
-              won: game.winner === participant,
-              multiplayer: true,
-              players,
-            });
-            if (output !== null) {
-              individualCandidates.push(
-                ...evaluateIndividualGameAchievements({
-                  mode: 'multiplayer',
-                  players: players.map((line) =>
-                    individualGameLineFromBoxScore(line, displayNames.get(line.playerId) ?? null),
-                  ),
-                }),
-              );
-            }
-            const scores = verifiedScores(active, game.gameNumber, parsedRow);
-            achievementGames.push({
-              gameNumber: game.gameNumber,
-              winner: game.winner,
-              homeScore: scores?.homeScore ?? Number.NaN,
-              awayScore: scores?.awayScore ?? Number.NaN,
-            });
-          }
-          await profileRepo.recordMatch(bindingId, validated.champion === participant);
-          await profileRepo.awardAchievements(bindingId, 'individual-games', individualCandidates);
-          await profileRepo.awardAchievements(
+          await recordSeriesCompletionProfile({
+            profiles: new DexieProfileRepository(this.db),
             bindingId,
-            'series',
-            evaluateSeriesAchievements({
-              seriesId: SERIES_ACHIEVEMENT_LABEL,
-              participantId: participant,
-              games: achievementGames,
-              averageOriginalOverall: averageDraftOverall(
-                active.draft?.status === 'complete'
-                  ? active.draft.rounds.flatMap((round) => round.picks)
-                  : [],
-                (pick) => pick.card.overall,
-              ),
-            }),
-          );
+            participant,
+            champion: validated.champion,
+            seriesId: SERIES_ACHIEVEMENT_LABEL,
+            games: validated.series.games,
+            individualEventId: 'individual-games',
+            averageOriginalOverall: averageDraftOverall(picks, (pick) => pick.card.overall),
+            loadGame: async (game) => {
+              const row = await this.db.draftDuelResults.get([validated.roomId, game.gameNumber]);
+              const parsedRow = row ? storedDraftDuelResultRowSchema.parse(row) : undefined;
+              const output = parsedRow?.output ?? null;
+              const side = game.homeParticipantId === participant ? 'home' : 'away';
+              const players = output?.result[side].players ?? [];
+              return {
+                players,
+                scores: verifiedScores(active, game.gameNumber, parsedRow),
+                individualAchievements:
+                  output === null
+                    ? []
+                    : evaluateIndividualGameAchievements({
+                        mode: 'multiplayer',
+                        players: players.map((line) =>
+                          individualGameLineFromBoxScore(
+                            line,
+                            displayNames.get(line.playerId) ?? null,
+                          ),
+                        ),
+                      }),
+              };
+            },
+          });
         }
         await this.db.draftDuelCompleted.put(completed);
         await this.db.draftDuelHistory.put(index);

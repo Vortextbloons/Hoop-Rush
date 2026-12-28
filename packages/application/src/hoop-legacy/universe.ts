@@ -33,12 +33,12 @@ const createHoopLegacyUniverseSchema = z
   .strict();
 export type CreateHoopLegacyUniverseInput = z.input<typeof createHoopLegacyUniverseSchema>;
 
-const openHoopLegacyUniverseSchema = z
+export const hoopLegacyOpenInputSchema = z
   .object({
     universeId: idSchema,
   })
   .strict();
-export type OpenHoopLegacyUniverseInput = z.input<typeof openHoopLegacyUniverseSchema>;
+export type OpenHoopLegacyUniverseInput = z.input<typeof hoopLegacyOpenInputSchema>;
 
 export interface HoopLegacyUniverseSnapshot {
   readonly universe: HoopLegacyUniverse;
@@ -177,7 +177,7 @@ export async function openHoopLegacyUniverse(
   input: OpenHoopLegacyUniverseInput,
   dependencies: HoopLegacyRepositoryDependencies,
 ): Promise<HoopLegacyUniverseSnapshot | null> {
-  const parsed = openHoopLegacyUniverseSchema.parse(input);
+  const parsed = hoopLegacyOpenInputSchema.parse(input);
   const universe = await dependencies.repository.open(parsed.universeId);
   return universe === null ? null : snapshotOf(universe, dependencies);
 }

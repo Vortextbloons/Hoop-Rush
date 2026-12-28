@@ -1504,18 +1504,6 @@ export type HoopLegacyUnsignedRecoveryReceipt = z.infer<
   typeof hoopLegacyUnsignedRecoveryReceiptSchema
 >;
 
-export type HoopLegacyCareerCommandReceipt =
-  | HoopLegacyStartCareerReceipt
-  | HoopLegacyUndraftedSigningReceipt
-  | HoopLegacyUndraftedDeclineReceipt
-  | HoopLegacyFreeAgentSigningReceipt
-  | HoopLegacyRotationAuditionReceipt
-  | HoopLegacyPositionAssignmentReceipt
-  | HoopLegacyEarnedCapBreakerReceipt
-  | HoopLegacyCapBreakerSpendReceipt
-  | HoopLegacyPlaystyleReceipt
-  | HoopLegacyUnsignedRecoveryReceipt;
-
 export const hoopLegacyStartCareerCommitInputSchema = z
   .object({
     command: hoopLegacyStartCareerCommandSchema,

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Panel from '#lib/components/ui/Panel.svelte';
   import {
     gamecastOtherParticipant,
     type GamecastHomeFormat,
@@ -96,20 +97,23 @@
   }
 </script>
 
-<section
-  class="tracker"
+<Panel
+  as="section"
+  padding="none"
+  class="grid gap-[0.7rem] px-4 pt-[0.9rem] pb-[0.85rem]"
+  style="--ui-panel-bg: var(--color-surface-1); --ui-panel-line: var(--color-line-soft); --ui-panel-radius: var(--radius)"
   aria-label={`Series tracker, you ${String(localWins)} to ${String(opponentWins)}`}
 >
   <header class="tracker-head">
     <div class="wins">
       <div class="wins-lane" data-side="local" data-leading={localWins > opponentWins}>
         <span class="wins-num">{localWins}</span>
-        <span class="wins-label">You</span>
+        <span class="ui-micro">You</span>
       </div>
       <span class="wins-dash" aria-hidden="true">–</span>
       <div class="wins-lane" data-side="opponent" data-leading={opponentWins > localWins}>
         <span class="wins-num">{opponentWins}</span>
-        <span class="wins-label">Opp</span>
+        <span class="ui-micro">Opp</span>
       </div>
     </div>
     <p class="status" role="status">{statusLine}</p>
@@ -124,8 +128,8 @@
         data-court={chip.localIsHome ? 'home' : 'away'}
         title={chipTitle(chip)}
       >
-        <span class="chip-game">G{chip.gameNumber}</span>
-        <span class="chip-court">{chip.localIsHome ? 'Home' : 'Away'}</span>
+        <span class="ui-micro">G{chip.gameNumber}</span>
+        <span class="ui-micro">{chip.localIsHome ? 'Home' : 'Away'}</span>
         <span class="chip-result">
           {#if chip.played === null}
             {chip.isCurrent ? 'Next' : '—'}
@@ -133,26 +137,17 @@
             {chip.localWon ? 'W' : 'L'}
           {/if}
         </span>
-        <span class="chip-host" aria-hidden="true">
+        <span class="ui-micro opacity-70" aria-hidden="true">
           {participantLabel(chip.homeParticipantId)}
         </span>
       </li>
     {/each}
   </ol>
 
-  <p class="court-note">{courtNote}</p>
-</section>
+  <p class="ui-micro normal-case">{courtNote}</p>
+</Panel>
 
 <style>
-  .tracker {
-    display: grid;
-    gap: 0.7rem;
-    padding: 0.9rem 1rem 0.85rem;
-    border: 1px solid var(--color-line-soft);
-    border-radius: var(--radius);
-    background: var(--color-surface-1);
-  }
-
   .tracker-head {
     display: flex;
     flex-wrap: wrap;
@@ -173,14 +168,6 @@
     gap: 0.35rem;
   }
 
-  .wins-lane[data-side='local'] .wins-num {
-    color: var(--color-foreground);
-  }
-
-  .wins-lane[data-side='opponent'] .wins-num {
-    color: var(--color-foreground);
-  }
-
   .wins-lane[data-leading='true'] .wins-num {
     color: var(--color-primary);
   }
@@ -191,15 +178,6 @@
     font-weight: 800;
     line-height: 1;
     font-variant-numeric: tabular-nums;
-  }
-
-  .wins-label {
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    color: var(--color-muted-foreground);
-    text-transform: uppercase;
   }
 
   .wins-dash {
@@ -262,40 +240,10 @@
     color: var(--color-destructive);
   }
 
-  .chip-game {
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    color: var(--color-muted-foreground);
-  }
-
-  .chip-court {
-    font-family: var(--font-mono);
-    font-size: 0.55rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    color: var(--color-muted-foreground);
-    text-transform: uppercase;
-  }
-
   .chip-result {
     font-family: var(--font-display);
     font-size: 1.05rem;
     font-weight: 800;
     line-height: 1;
-  }
-
-  .chip-host {
-    font-family: var(--font-mono);
-    font-size: 0.55rem;
-    color: color-mix(in srgb, var(--color-muted-foreground) 70%, transparent);
-  }
-
-  .court-note {
-    margin: 0;
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
-    color: var(--color-muted-foreground);
   }
 </style>

@@ -57,8 +57,9 @@
         {/snippet}
         {#snippet meta()}
           <span class="uppercase">
-            {#if entry.franchise}{entry.franchise.displayName} ·
-            {/if}{variantLabel(entry.variant)} · {formatMillions(entry.payrollDollars)} payroll ·
+            {#if entry.franchise}{`${entry.franchise.displayName} · `}{/if}{variantLabel(
+              entry.variant,
+            )} · {formatMillions(entry.payrollDollars)} payroll ·
             {new Date(entry.completedAtIso).toLocaleDateString()}
             {#if entry.postseason !== undefined && !entry.postseason.isUserChampion}
               · Champion: {entry.postseason.championName}

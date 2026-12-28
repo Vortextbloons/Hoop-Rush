@@ -6,13 +6,16 @@
     SimulationPlayer,
   } from '@hoop-rush/data-contracts';
   import Button from '#lib/components/ui/Button.svelte';
+  import { FULL_COURT_NUMBER_CLASS } from './full-court-controls.ts';
   import {
     FULL_COURT_MAX_RULES,
     FULL_COURT_STARTER_SLOTS,
     fullCourtUnitNameForLineup,
     type FullCourtNamedUnitDraft,
   } from './full-court-coaching-presenter.ts';
+  import FullCourtField from './FullCourtField.svelte';
   import FullCourtLineupSlots from './FullCourtLineupSlots.svelte';
+  import FullCourtSelect from './FullCourtSelect.svelte';
 
   let {
     rules,
@@ -34,10 +37,10 @@
     onMove: (index: number, delta: number) => void;
   } = $props();
 
-  const SELECT_CLASS =
-    'mt-1 min-h-11 w-full min-w-0 rounded-lg border border-line-soft bg-surface-2 px-2.5 text-sm font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50';
-  const NUMBER_CLASS =
-    'mt-1 min-h-11 w-full min-w-0 rounded-lg border border-line-soft bg-surface-2 px-2.5 text-right font-mono text-sm tabular-nums text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50';
+  const FOUL_LIMITS = Array.from({ length: FULL_COURT_STARTER_SLOTS }, (_, index) => index + 1);
+  const nameById = $derived(
+    new Map<string, string>(roster.map((player) => [player.playerId, player.displayName])),
+  );
 
   function timeMinutes(rule: FullCourtClosingLineupRule): number {
     return Math.round((rule.secondsRemainingMax / 60) * 10) / 10;
@@ -83,10 +86,6 @@
     });
   }
 
-  function setFoulLimit(rule: FullCourtFoulTroubleRule, raw: string): void {
-    update({ ...rule, foulLimit: Number(raw) });
-  }
-
   function setReplacement(rule: FullCourtFoulTroubleRule, playerId: string): void {
     update({
       ...rule,
@@ -95,7 +94,7 @@
   }
 </script>
 
-<section class="mt-0" aria-label="Coaching rules" data-testid="full-court-rule-editor">
+<section aria-label="Coaching rules" data-testid="full-court-rule-editor">
   <div class="flex flex-wrap items-start justify-between gap-2">
     <div class="min-w-0">
       <p class="text-sm font-semibold">Conditional rules</p>
@@ -131,8 +130,12 @@
       No conditional rules. The staff keeps the saved rotation and closing five.
     </p>
   {:else}
-    <ol class="mt-3 grid gap-2">
+    <ol class="mt-3 grid list-none gap-2 p-0">
       {#each rules as rule, index (rule.ruleId)}
+        {@const summary =
+          rule.kind === 'closing-lineup'
+            ? `Final ${Math.floor(rule.secondsRemainingMax / 60)}:${String(rule.secondsRemainingMax % 60).padStart(2, '0')} with the score within ${rule.scoreMarginMax} points → ${fullCourtUnitNameForLineup(units, rule.lineup) ?? 'Selected five'}`
+            : `${nameById.get(rule.playerId) ?? 'Player'} reaches ${rule.foulLimit} fouls → ${rule.replacementPlayerId == null ? 'Staff-selected substitute' : (nameById.get(rule.replacementPlayerId) ?? 'Staff-selected substitute')}`}
         <li class="rounded-lg border border-line-soft bg-surface-1 px-3 py-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex min-w-0 items-center gap-2">
@@ -168,67 +171,49 @@
             </div>
           </div>
 
-          <p class="mt-1 text-sm text-muted-foreground">
-            {#if rule.kind === 'closing-lineup'}
-              Final {Math.floor(rule.secondsRemainingMax / 60)}:{String(
-                rule.secondsRemainingMax % 60,
-              ).padStart(2, '0')} with the score within {rule.scoreMarginMax} points &rarr; {fullCourtUnitNameForLineup(
-                units,
-                rule.lineup,
-              ) ?? 'Selected five'}
-            {:else}
-              {roster.find((player) => player.playerId === rule.playerId)?.displayName ?? 'Player'}
-              reaches {rule.foulLimit} fouls &rarr;
-              {roster.find((player) => player.playerId === rule.replacementPlayerId)?.displayName ??
-                'Staff-selected substitute'}
-            {/if}
-          </p>
+          <p class="mt-1 text-sm text-muted-foreground">{summary}</p>
           {#if rule.kind === 'closing-lineup'}
             <div class="mt-3 grid gap-2 sm:grid-cols-2">
-              <label class="min-w-0">
-                <span class="ui-micro">At or under (minutes left in regulation)</span>
+              <FullCourtField label="At or under (minutes left in regulation)">
                 <input
                   type="number"
                   inputmode="decimal"
                   min="0"
                   max="48"
                   step="0.5"
-                  class={NUMBER_CLASS}
+                  class={FULL_COURT_NUMBER_CLASS}
                   value={timeMinutes(rule)}
                   disabled={locked}
                   oninput={(event) => setClosingTime(rule, event.currentTarget.value)}
                 />
-              </label>
-              <label class="min-w-0">
-                <span class="ui-micro">Score margin at or under</span>
+              </FullCourtField>
+              <FullCourtField label="Score margin at or under">
                 <input
                   type="number"
                   inputmode="numeric"
                   min="0"
                   max="40"
                   step="1"
-                  class={NUMBER_CLASS}
+                  class={FULL_COURT_NUMBER_CLASS}
                   value={rule.scoreMarginMax}
                   disabled={locked}
                   oninput={(event) => setClosingMargin(rule, event.currentTarget.value)}
                 />
-              </label>
+              </FullCourtField>
             </div>
             {#if units.length > 0}
-              <label class="mt-2 block min-w-0">
-                <span class="ui-micro">Start from named unit</span>
-                <select
-                  class={SELECT_CLASS}
-                  value={fullCourtUnitNameForLineup(units, rule.lineup) ?? ''}
-                  disabled={locked}
-                  onchange={(event) => setNamedUnit(rule, event.currentTarget.value)}
-                >
-                  <option value="">Custom lineup</option>
-                  {#each units as unit (unit.name)}
-                    <option value={unit.name}>{unit.name}</option>
-                  {/each}
-                </select>
-              </label>
+              <FullCourtSelect
+                class="mt-2"
+                label="Start from named unit"
+                value={fullCourtUnitNameForLineup(units, rule.lineup) ?? ''}
+                disabled={locked}
+                onchange={(name) => setNamedUnit(rule, name)}
+              >
+                <option value="">Custom lineup</option>
+                {#each units as unit (unit.name)}
+                  <option value={unit.name}>{unit.name}</option>
+                {/each}
+              </FullCourtSelect>
             {/if}
             <div class="mt-2">
               <FullCourtLineupSlots
@@ -242,48 +227,37 @@
             </div>
           {:else}
             <div class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              <label class="min-w-0">
-                <span class="ui-micro">Player</span>
-                <select
-                  class={SELECT_CLASS}
-                  value={rule.playerId}
-                  disabled={locked}
-                  onchange={(event) => setFoulPlayer(rule, event.currentTarget.value)}
-                >
-                  {#each roster as player (player.playerId)}
-                    <option value={player.playerId}>{player.displayName}</option>
-                  {/each}
-                </select>
-              </label>
-              <label class="min-w-0">
-                <span class="ui-micro">Replace at fouls</span>
-                <select
-                  class={SELECT_CLASS}
-                  value={String(rule.foulLimit)}
-                  disabled={locked}
-                  onchange={(event) => setFoulLimit(rule, event.currentTarget.value)}
-                >
-                  {#each Array.from({ length: FULL_COURT_STARTER_SLOTS }, (_, index) => index + 1) as limit (limit)}
-                    <option value={String(limit)}>{limit}</option>
-                  {/each}
-                </select>
-              </label>
-              <label class="min-w-0">
-                <span class="ui-micro">Replacement</span>
-                <select
-                  class={SELECT_CLASS}
-                  value={rule.replacementPlayerId ?? ''}
-                  disabled={locked}
-                  onchange={(event) => setReplacement(rule, event.currentTarget.value)}
-                >
-                  <option value="">Best available reserve</option>
-                  {#each roster as player (player.playerId)}
-                    {#if player.playerId !== rule.playerId}
-                      <option value={player.playerId}>{player.displayName}</option>
-                    {/if}
-                  {/each}
-                </select>
-              </label>
+              <FullCourtSelect
+                label="Player"
+                value={rule.playerId}
+                disabled={locked}
+                onchange={(playerId) => setFoulPlayer(rule, playerId)}
+              >
+                {#each roster as player (player.playerId)}
+                  <option value={player.playerId}>{player.displayName}</option>
+                {/each}
+              </FullCourtSelect>
+              <FullCourtSelect
+                label="Replace at fouls"
+                value={String(rule.foulLimit)}
+                disabled={locked}
+                onchange={(limit) => update({ ...rule, foulLimit: Number(limit) })}
+              >
+                {#each FOUL_LIMITS as limit (limit)}
+                  <option value={String(limit)}>{limit}</option>
+                {/each}
+              </FullCourtSelect>
+              <FullCourtSelect
+                label="Replacement"
+                value={rule.replacementPlayerId ?? ''}
+                disabled={locked}
+                onchange={(playerId) => setReplacement(rule, playerId)}
+              >
+                <option value="">Best available reserve</option>
+                {#each roster.filter((player) => player.playerId !== rule.playerId) as player (player.playerId)}
+                  <option value={player.playerId}>{player.displayName}</option>
+                {/each}
+              </FullCourtSelect>
             </div>
           {/if}
         </li>

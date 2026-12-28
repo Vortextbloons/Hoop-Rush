@@ -10,7 +10,6 @@
     FullCourtTeamHealth,
     SimulationPlayer,
   } from '@hoop-rush/data-contracts';
-  import type { FullCourtBlueprintBindingPreview } from '@hoop-rush/engine';
   import { Hand, Send, Target } from '@lucide/svelte';
   import type { LucideIcon } from '@lucide/svelte';
   import { untrack } from 'svelte';
@@ -21,19 +20,25 @@
   import Panel from '#lib/components/ui/Panel.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
+  import StatGrid from '#lib/components/ui/StatGrid.svelte';
+  import StatTile from '#lib/components/ui/StatTile.svelte';
   import FullCourtBlueprintPicker from './FullCourtBlueprintPicker.svelte';
   import FullCourtCourtLineup from './FullCourtCourtLineup.svelte';
   import FullCourtHierarchyCards from './FullCourtHierarchyCards.svelte';
   import FullCourtLineupSlots from './FullCourtLineupSlots.svelte';
   import FullCourtMinutesBoard from './FullCourtMinutesBoard.svelte';
+  import FullCourtSelect from './FullCourtSelect.svelte';
   import FullCourtRoleCards from './FullCourtRoleCards.svelte';
   import FullCourtRotationLadder from './FullCourtRotationLadder.svelte';
   import FullCourtRuleEditor from './FullCourtRuleEditor.svelte';
   import FullCourtUnitPlanner from './FullCourtUnitPlanner.svelte';
   import type { FullCourtArt } from './full-court-art.ts';
   import {
+    FULL_COURT_DEFENSE_LABELS,
     FULL_COURT_MAX_UNITS,
     FULL_COURT_MINUTE_TOTAL,
+    FULL_COURT_OFFENSE_LABELS,
+    FULL_COURT_PACE_LABELS,
     FULL_COURT_STARTER_SLOTS,
     activeRotationForBlueprint,
     clampFullCourtPlayerMinutes,
@@ -115,41 +120,20 @@
     { value: 'automatic', label: 'Staff plan' },
     { value: 'custom', label: 'My plan' },
   ] as const satisfies readonly { value: FullCourtRotationMode; label: string }[];
-  const PACE_OPTIONS = [
-    { value: 'slow', label: 'Slow' },
-    { value: 'balanced', label: 'Balanced' },
-    { value: 'fast', label: 'Fast' },
-  ] as const satisfies readonly { value: FullCourtTactics['pace']; label: string }[];
-  const OFFENSE_OPTIONS = [
-    { value: 'balanced', label: 'Balanced' },
-    { value: 'perimeter', label: 'Perimeter' },
-    { value: 'interior', label: 'Interior' },
-  ] as const satisfies readonly { value: FullCourtTactics['offense']; label: string }[];
-  const DEFENSE_OPTIONS = [
-    { value: 'balanced', label: 'Balanced' },
-    { value: 'pressure', label: 'Pressure' },
-    { value: 'protect-paint', label: 'Protect paint' },
-  ] as const satisfies readonly { value: FullCourtTactics['defense']; label: string }[];
+  const labelOptions = (labels: Readonly<Record<string, string>>) =>
+    Object.entries(labels).map(([value, label]) => ({ value, label }));
+  const PACE_OPTIONS = labelOptions(FULL_COURT_PACE_LABELS);
+  const OFFENSE_OPTIONS = labelOptions(FULL_COURT_OFFENSE_LABELS).filter(
+    (option) => option.value !== 'ball-movement',
+  );
+  const DEFENSE_OPTIONS = labelOptions(FULL_COURT_DEFENSE_LABELS);
   const HIERARCHY_ROLES = [
-    {
-      key: 'primaryPlayerId',
-      label: 'Primary option',
-      hint: 'Gets the strongest boost to scoring opportunities.',
-    },
-    {
-      key: 'secondaryPlayerId',
-      label: 'Second option',
-      hint: 'Takes a moderate share behind the primary option.',
-    },
-    {
-      key: 'floorGeneralPlayerId',
-      label: 'Floor general',
-      hint: 'Starts more possessions and looks to pass. Can also be a scoring option.',
-    },
+    { key: 'primaryPlayerId', label: 'Primary option' },
+    { key: 'secondaryPlayerId', label: 'Second option' },
+    { key: 'floorGeneralPlayerId', label: 'Floor general' },
   ] as const satisfies readonly {
     key: keyof FullCourtOffensiveHierarchyDraft;
     label: string;
-    hint: string;
   }[];
   const PLAYMAKING_ROLES = [
     {
@@ -180,8 +164,6 @@
     icon: LucideIcon;
     emptyText: string;
   }[];
-  const SELECT_CLASS =
-    'mt-1 min-h-11 w-full min-w-0 rounded-lg border border-line-soft bg-surface-2 px-2.5 text-sm font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50';
   const UNIT_ROLE_KEYS = ['floorGeneralPlayerId', 'primaryPlayerId'] as const;
 
   const rosterIds = $derived(roster.map((player) => player.playerId));
@@ -230,7 +212,7 @@
   );
   const displayedMinutes = $derived(minutes.starterMinutes + minutes.benchMinutes);
   const dirty = $derived(
-    fullCourtCoachingSignature(fullCourtCoachingPlan(draft)) !== savedSignature,
+    fullCourtCoachingSignature(fullCourtCoachingPlan($state.snapshot(draft))) !== savedSignature,
   );
   $effect(() => {
     const edited = dirty;
@@ -242,7 +224,6 @@
     { label: 'Starters', rows: minutes.starters, total: minutes.starterMinutes },
     { label: 'Bench', rows: minutes.bench, total: minutes.benchMinutes },
   ]);
-  const blueprintRotation = $derived(activeRotationForBlueprint(draft, defaultRotation));
   const playerNames = $derived(
     new Map<string, string>(roster.map((player) => [player.playerId, player.displayName])),
   );
@@ -288,50 +269,41 @@
   const hasStaggerScorers = $derived(
     draft.hierarchy.primaryPlayerId !== null || draft.hierarchy.secondaryPlayerId !== null,
   );
-  const rotationRows = $derived([
-    ...minutes.starters,
-    ...minutes.bench.filter((row) => row.minutes > 0),
-  ]);
-  const unavailableRotation = $derived(
-    rotationRows.filter((row) => row.health?.tone === 'unavailable'),
-  );
-  const fatiguedRotation = $derived(rotationRows.filter((row) => row.health?.tone === 'fatigued'));
-  const cappedRotation = $derived(rotationRows.filter((row) => row.projection?.capped === true));
-  const playersUsed = $derived(
-    minutes.starters.length + minutes.bench.filter((row) => row.minutes > 0).length,
-  );
-  const hasHealthData = $derived(rotationRows.some((row) => row.health !== null));
-  const availabilityHeadline = $derived(
-    unavailableRotation.length > 0
-      ? `${String(unavailableRotation.length)} unavailable`
-      : fatiguedRotation.length > 0
-        ? `${String(fatiguedRotation.length)} heavy load`
-        : hasHealthData
-          ? 'All available'
-          : 'No health flags',
-  );
-  const availabilityNote = $derived(
-    unavailableRotation.length > 0
-      ? unavailableRotation.map((row) => row.player.displayName).join(', ')
-      : fatiguedRotation.length > 0
-        ? 'Manage minutes or rest them on game day.'
-        : hasHealthData
-          ? 'Rotation cleared to play.'
-          : 'Availability appears once the season starts.',
-  );
+  const rotation = $derived.by(() => {
+    const rows = [...minutes.starters, ...minutes.bench.filter((row) => row.minutes > 0)];
+    const unavailable = rows.filter((row) => row.health?.tone === 'unavailable');
+    const fatigued = rows.filter((row) => row.health?.tone === 'fatigued');
+    const hasHealth = rows.some((row) => row.health !== null);
+    return {
+      rows,
+      heavyCount: rows.filter((row) => row.minutes >= 40).length,
+      cappedCount: rows.filter((row) => row.projection?.capped === true).length,
+      headline:
+        unavailable.length > 0
+          ? `${String(unavailable.length)} unavailable`
+          : fatigued.length > 0
+            ? `${String(fatigued.length)} heavy load`
+            : hasHealth
+              ? 'All available'
+              : 'No health flags',
+      note:
+        unavailable.length > 0
+          ? unavailable.map((row) => row.player.displayName).join(', ')
+          : fatigued.length > 0
+            ? 'Manage minutes or rest them on game day.'
+            : hasHealth
+              ? 'Rotation cleared to play.'
+              : 'Availability appears once the season starts.',
+    };
+  });
   const minutesGap = $derived(FULL_COURT_MINUTE_TOTAL - displayedMinutes);
   // The gap has its own red total and summary in the minutes board; keep it out
   // of the issue list so typing a target does not push the board down.
   const coachingIssues = $derived(
     validation.errors.filter((error) => error !== fullCourtMinuteGapMessage(minutesGap)),
   );
-  const lockedMinuteSet = $derived(new Set(lockedMinutes));
   const hierarchyRolesSet = $derived(
-    [
-      draft.hierarchy.primaryPlayerId,
-      draft.hierarchy.secondaryPlayerId,
-      draft.hierarchy.floorGeneralPlayerId,
-    ].filter((playerId): playerId is string => playerId !== null).length,
+    Object.values(draft.hierarchy).filter((playerId) => playerId !== null).length,
   );
   const planPulse = $derived([
     {
@@ -378,24 +350,21 @@
 
   function updateRule(index: number, rule: FullCourtCoachingRule): void {
     if (draft.rules[index] === undefined) return;
-    draft.rules = draft.rules.map((current, position) => (position === index ? rule : current));
+    draft.rules = draft.rules.with(index, rule);
     markEdited();
   }
 
   function removeRule(index: number): void {
     if (draft.rules[index] === undefined) return;
-    draft.rules = draft.rules.filter((_rule, position) => position !== index);
+    draft.rules = draft.rules.toSpliced(index, 1);
     markEdited();
   }
 
   function moveRule(index: number, delta: number): void {
+    const moved = draft.rules[index];
     const target = index + delta;
-    if (target < 0 || target >= draft.rules.length || draft.rules[index] === undefined) return;
-    const rules = [...draft.rules];
-    const [moved] = rules.splice(index, 1);
-    if (moved === undefined) return;
-    rules.splice(target, 0, moved);
-    draft.rules = rules;
+    if (moved === undefined || target < 0 || target >= draft.rules.length) return;
+    draft.rules = draft.rules.toSpliced(index, 1).toSpliced(target, 0, moved);
     markEdited();
   }
 
@@ -413,10 +382,7 @@
     announcement = `Applied ${label} tactics to draft. Save changes to use them.`;
   }
 
-  function applyStrategyBlueprint(
-    blueprint: FullCourtBlueprint,
-    _preview: FullCourtBlueprintBindingPreview,
-  ): void {
+  function applyStrategyBlueprint(blueprint: FullCourtBlueprint): void {
     const changes = fullCourtBlueprintChanges(draft, blueprint, roster, defaultRotation);
     if (!changes.changed) {
       announcement = `${blueprint.name} strategy is already selected.`;
@@ -429,27 +395,33 @@
       announcement = `Applied ${blueprint.name} tactics to draft. Save changes to use them.`;
       return;
     }
-    const boundCount = changes.preview.bindings.filter(
-      (binding) => binding.playerId !== null,
-    ).length;
-    const fallbackCount = changes.preview.bindings.filter(
-      (binding) => binding.status === 'fallback',
-    ).length;
-    const ambiguousCount = changes.preview.bindings.filter(
-      (binding) => binding.status === 'ambiguous',
-    ).length;
-    const vacantCount = changes.preview.bindings.filter(
-      (binding) => binding.status === 'vacant',
-    ).length;
-    const qualifiers: string[] = [];
-    if (fallbackCount > 0) qualifiers.push(`${String(fallbackCount)} fallback`);
-    if (ambiguousCount > 0) qualifiers.push(`${String(ambiguousCount)} ambiguous`);
-    if (vacantCount > 0) qualifiers.push(`${String(vacantCount)} vacant`);
+    const bindings = changes.preview.bindings;
+    const boundCount = bindings.filter((binding) => binding.playerId !== null).length;
+    const qualifiers = (['fallback', 'ambiguous', 'vacant'] as const).flatMap((status) => {
+      const count = bindings.filter((binding) => binding.status === status).length;
+      return count > 0 ? [`${String(count)} ${status}`] : [];
+    });
     const roleLabel = `${String(boundCount)} scoring ${boundCount === 1 ? 'role' : 'roles'}`;
     announcement =
       qualifiers.length > 0
         ? `Applied ${blueprint.name} to draft (${roleLabel} bound; ${qualifiers.join(', ')}). Save changes to use them.`
         : `Applied ${blueprint.name} tactics and ${roleLabel} to draft. Save changes to use them.`;
+  }
+
+  function setPace(value: string): void {
+    draft.tactics.pace = value as FullCourtTactics['pace'];
+    markEdited();
+  }
+
+  function setShotEmphasis(value: string): void {
+    if (draft.tactics.offense === 'ball-movement') draft.tactics.ballMovement = true;
+    draft.tactics.offense = value as FullCourtTactics['offense'];
+    markEdited();
+  }
+
+  function setDefense(value: string): void {
+    draft.tactics.defense = value as FullCourtTactics['defense'];
+    markEdited();
   }
 
   function setRotationMode(mode: FullCourtRotationMode): void {
@@ -475,7 +447,7 @@
   }
 
   function toggleMinuteLock(playerId: string): void {
-    lockedMinutes = lockedMinuteSet.has(playerId)
+    lockedMinutes = lockedMinutes.includes(playerId)
       ? lockedMinutes.filter((id) => id !== playerId)
       : [...lockedMinutes, playerId];
   }
@@ -486,7 +458,7 @@
       rosterIds,
       defaultRotation.minuteTargets,
       lastMinutesEdit,
-      lockedMinuteSet,
+      new Set(lockedMinutes),
     );
     lastMinutesEdit = null;
     markEdited();
@@ -583,12 +555,8 @@
   }
 
   function setPlaymakingRole(role: FullCourtPlaymakingRole, playerId: string | null): void {
-    if (role === 'handler') {
-      readHandler = playerId ?? '';
-      return;
-    }
-    if (readHandler === '') return;
-    setRead(role === 'target0' ? 0 : 1, playerId ?? '');
+    if (role === 'handler') readHandler = playerId ?? '';
+    else if (readHandler !== '') setRead(role === 'target0' ? 0 : 1, playerId ?? '');
   }
 
   function setRead(slot: number, target: string): void {
@@ -630,13 +598,10 @@
 
   function reset(): void {
     const level = draft.interfaceLevel;
+    applyPlanSnapshot();
     draft = defaultFullCourtCoachingDraft(defaultRotation, rosterIds);
     draft.interfaceLevel = level;
-    savedSignature = fullCourtCoachingSignature(plan);
     readHandler = '';
-    lockedMinutes = [];
-    saveError = null;
-    savedMessage = null;
     announcement =
       'Reset to balanced tactics, automatic rotation, no scoring roles, no star staggering, no named units, and no conditional rules.';
   }
@@ -647,20 +612,21 @@
     { id: 'situations', label: 'Situations' },
   ] as const;
   let lastMinutesEdit: string | null = null;
-  const starterStrengths = $derived(
-    scoutedRoster === null
+  function lineupStrengths(playerIds: readonly string[]) {
+    return scoutedRoster === null
       ? []
       : fullCourtLineupFitReport(
-          scoutedRoster.filter((player) => draft.startingFive.includes(player.playerId)),
-        ).strengths,
-  );
+          scoutedRoster.filter((player) => playerIds.includes(player.playerId)),
+        ).strengths;
+  }
+  const starterStrengths = $derived(lineupStrengths(draft.startingFive));
 
   async function save(): Promise<void> {
     if (!validation.valid || locked) return;
     saving = true;
     saveError = null;
     savedMessage = null;
-    const submitted = fullCourtCoachingPlan(draft);
+    const submitted = fullCourtCoachingPlan($state.snapshot(draft));
     try {
       const saved = await onSave(submitted);
       if (!saved) {
@@ -679,8 +645,25 @@
   }
 </script>
 
-<div class="coaching-view min-w-0">
+<div class="min-w-0 [&_.ui-segmented_button]:min-h-11">
   <p class="sr-only" role="status" aria-live="polite">{announcement}</p>
+
+  {#snippet tacticRow(
+    label: string,
+    value: string,
+    options: readonly { value: string; label: string }[],
+    onchange: (value: string) => void,
+  )}
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <span class="text-sm font-semibold">{label}</span>
+      <SegmentedControl
+        {label}
+        {value}
+        options={options.map((option) => ({ ...option, disabled: locked }))}
+        {onchange}
+      />
+    </div>
+  {/snippet}
 
   <form
     onsubmit={(event) => {
@@ -690,8 +673,12 @@
     novalidate
   >
     {#if !readOnly}
-      <div class="save-bar mb-3 rounded-lg border border-line-soft px-3 py-2" class:dirty>
-        <p class="save-state" aria-live="polite">
+      <div
+        class="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-line-soft bg-surface-1 px-3 py-2 {dirty
+          ? 'sticky top-2 z-20'
+          : 'lg:sticky lg:top-2 lg:z-20'}"
+      >
+        <p class="ui-micro mr-auto {dirty ? '' : 'max-lg:w-full'}" aria-live="polite">
           {#if dirty}
             Unsaved changes — save to use them next game.
           {:else}
@@ -726,10 +713,14 @@
     {#if savedMessage !== null}
       <p class="mb-3 text-xs font-semibold text-positive" role="status">{savedMessage}</p>
     {/if}
-    <header class="board-header">
+    <header
+      class="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-line-soft border-l-[3px] border-l-accent bg-surface-1 px-5 py-4"
+    >
       <div>
-        <h3>Coaching Board</h3>
-        <p>
+        <h3 class="font-display text-[clamp(1.5rem,4vw,2.25rem)] leading-none font-extrabold">
+          Coaching Board
+        </h3>
+        <p class="mt-1.5 text-sm text-muted-foreground">
           {readOnly
             ? 'The plan used for this run.'
             : opponent === null
@@ -737,7 +728,10 @@
               : `Next game vs. ${opponent.displayName}`}
         </p>
       </div>
-      <div class="plan-pulse" aria-label="Plan summary">
+      <div
+        class="flex max-w-[30rem] flex-wrap items-center justify-end gap-1.5"
+        aria-label="Plan summary"
+      >
         {#if !readOnly}
           {#each planPulse as pulse (pulse.label)}
             <Badge tone={pulse.tone}>{pulse.label}</Badge>
@@ -750,10 +744,14 @@
         </Badge>
       </div>
     </header>
-    <nav class="workspace-nav" aria-label="Coaching workspace">
+    <nav class="mt-3 grid grid-cols-3 border-b border-line-soft" aria-label="Coaching workspace">
       {#each WORKSPACES as item (item.id)}
         <button
           type="button"
+          class="min-h-11 border-b-2 px-1.5 py-2 text-sm font-bold outline-none focus-visible:ring-2 focus-visible:ring-ring {workspace ===
+          item.id
+            ? 'border-accent text-foreground'
+            : 'border-transparent text-muted-foreground hover:text-foreground'}"
           aria-current={workspace === item.id ? 'true' : undefined}
           onclick={() => (workspace = item.id)}
         >
@@ -777,14 +775,18 @@
         </div>
       {/if}
 
-      <div class="workspace-content" hidden={workspace !== 'plan'}>
-        <div class="plan-grid" class:read-only={readOnly}>
+      <div class={workspace === 'plan' ? 'mt-3 grid gap-3' : 'hidden'}>
+        <div
+          class="grid items-start gap-3 {readOnly
+            ? ''
+            : 'lg:grid-cols-[minmax(15rem,2fr)_minmax(0,3fr)]'}"
+        >
           {#if !readOnly}
             <Panel as="section" padding="sm" aria-label="Strategy presets">
               <FullCourtBlueprintPicker
                 tactics={draft.tactics}
                 {roster}
-                rotation={blueprintRotation}
+                rotation={activeRotationForBlueprint(draft, defaultRotation)}
                 hierarchy={draft.hierarchy}
                 disabled={locked}
                 onApplyTactics={applyStrategyTactics}
@@ -803,34 +805,13 @@
               description={fullCourtTacticsSummary(draft.tactics)}
             />
             <div class="mt-3 grid gap-2">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <span class="text-sm font-semibold">Pace</span>
-                <SegmentedControl
-                  label="Pace"
-                  value={draft.tactics.pace}
-                  options={PACE_OPTIONS.map((option) => ({ ...option, disabled: locked }))}
-                  onchange={(pace) => {
-                    draft.tactics.pace = pace;
-                    markEdited();
-                  }}
-                />
-              </div>
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <span class="text-sm font-semibold">Shot emphasis</span>
-                <SegmentedControl
-                  label="Shot emphasis"
-                  value={draft.tactics.offense === 'ball-movement'
-                    ? 'balanced'
-                    : draft.tactics.offense}
-                  options={OFFENSE_OPTIONS.map((option) => ({ ...option, disabled: locked }))}
-                  onchange={(offense) => {
-                    if (draft.tactics.offense === 'ball-movement')
-                      draft.tactics.ballMovement = true;
-                    draft.tactics.offense = offense;
-                    markEdited();
-                  }}
-                />
-              </div>
+              {@render tacticRow('Pace', draft.tactics.pace, PACE_OPTIONS, setPace)}
+              {@render tacticRow(
+                'Shot emphasis',
+                draft.tactics.offense === 'ball-movement' ? 'balanced' : draft.tactics.offense,
+                OFFENSE_OPTIONS,
+                setShotEmphasis,
+              )}
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <label class="flex items-start gap-2">
                   <input
@@ -855,18 +836,7 @@
                   </span>
                 </label>
               </div>
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <span class="text-sm font-semibold">Defense</span>
-                <SegmentedControl
-                  label="Defense"
-                  value={draft.tactics.defense}
-                  options={DEFENSE_OPTIONS.map((option) => ({ ...option, disabled: locked }))}
-                  onchange={(defense) => {
-                    draft.tactics.defense = defense;
-                    markEdited();
-                  }}
-                />
-              </div>
+              {@render tacticRow('Defense', draft.tactics.defense, DEFENSE_OPTIONS, setDefense)}
             </div>
             <p class="mt-2 text-xs text-muted-foreground">
               {draft.tactics.defense === 'pressure'
@@ -952,9 +922,7 @@
               <fieldset class="mt-4 grid gap-2 md:grid-cols-2">
                 <legend class="text-sm font-semibold">{unit.name}</legend>
                 {#if scoutedRoster !== null}
-                  {@const strengths = fullCourtLineupFitReport(
-                    scoutedRoster.filter((player) => unit.playerIds.includes(player.playerId)),
-                  ).strengths}
+                  {@const strengths = lineupStrengths(unit.playerIds)}
                   {#if strengths.length}
                     <p class="text-xs text-muted-foreground md:col-span-2">
                       {strengths.map((strength) => LINEUP_FINDING_LABELS[strength.code]).join(', ')}
@@ -962,30 +930,24 @@
                   {/if}
                 {/if}
                 {#each UNIT_ROLE_KEYS as role (role)}
-                  <label class="grid gap-1">
-                    <span class="text-xs"
-                      >{role === 'primaryPlayerId' ? 'Scoring priority' : 'Initiator'}</span
-                    >
-                    <select
-                      class={SELECT_CLASS}
-                      disabled={locked}
-                      value={unitRoleValue(unit, role)}
-                      onchange={(event) => setUnitRole(index, role, event.currentTarget.value)}
-                    >
-                      <option value="">Use team role</option>
-                      {#each unit.playerIds as id (id)}
-                        <option value={id}>{playerNames.get(id)}</option>
-                      {/each}
-                    </select>
-                  </label>
+                  <FullCourtSelect
+                    label={role === 'primaryPlayerId' ? 'Scoring priority' : 'Initiator'}
+                    value={unitRoleValue(unit, role)}
+                    disabled={locked}
+                    onchange={(playerId) => setUnitRole(index, role, playerId)}
+                  >
+                    <option value="">Use team role</option>
+                    {#each unit.playerIds as id (id)}
+                      <option value={id}>{playerNames.get(id)}</option>
+                    {/each}
+                  </FullCourtSelect>
                 {/each}
               </fieldset>
             {/each}
-            <div class="mt-4 rounded-lg border border-line-soft bg-surface-1 px-3 py-2.5"></div>
           </Panel>
         {/if}
       </div>
-      <div class="workspace-content" hidden={workspace !== 'rotation'}>
+      <div class={workspace === 'rotation' ? 'mt-3 grid gap-3' : 'hidden'}>
         <Panel as="section" padding="sm" aria-label="Lineup and minutes">
           <SectionHeading level={4} size="sm" title="Lineup and minutes">
             {#snippet actions()}
@@ -1004,30 +966,38 @@
             {/snippet}
           </SectionHeading>
 
-          <div class="rotation-brief">
-            <div>
-              <strong>{playersUsed} players</strong>
-              <span>{displayedMinutes} planned minutes</span>
-            </div>
-            <div>
-              <strong
-                >{rotationRows.filter((row) => row.minutes >= 40).length} heavy-minute players</strong
-              >
-              <span>40 or more planned minutes</span>
-            </div>
-            <div>
-              <strong>{cappedRotation.length} fatigue-capped</strong>
-              <span
-                >{cappedRotation.length === 0
-                  ? 'Targets hold up'
-                  : 'Projected 3+ min below target'}</span
-              >
-            </div>
-            <div>
-              <strong>{availabilityHeadline}</strong>
-              <span>{availabilityNote}</span>
-            </div>
-          </div>
+          <StatGrid columns={4} mobile={2} class="mt-3">
+            <StatTile
+              label="Players used"
+              size="sm"
+              surface="tile"
+              value={rotation.rows.length}
+              note={`${displayedMinutes} planned minutes`}
+            />
+            <StatTile
+              label="Heavy-minute players"
+              size="sm"
+              surface="tile"
+              value={rotation.heavyCount}
+              note="40 or more planned minutes"
+            />
+            <StatTile
+              label="Fatigue-capped"
+              size="sm"
+              surface="tile"
+              value={rotation.cappedCount}
+              note={rotation.cappedCount === 0
+                ? 'Targets hold up'
+                : 'Projected 3+ min below target'}
+            />
+            <StatTile
+              label="Availability"
+              size="sm"
+              surface="tile"
+              value={rotation.headline}
+              note={rotation.note}
+            />
+          </StatGrid>
 
           {#if !readOnly}
             <label class="flex items-start gap-2">
@@ -1065,9 +1035,12 @@
             </div>
           {/if}
 
-          <div class="rotation-room">
-            <section class="rotation-room-column" aria-label="Starting five">
-              <div class="rotation-room-head">
+          <div class="mt-3 grid gap-3 min-[900px]:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+            <section
+              class="min-w-0 rounded-xl border border-line-soft bg-surface-1 p-3"
+              aria-label="Starting five"
+            >
+              <div class="mb-2 flex items-baseline justify-between gap-2">
                 <p class="ui-label">Starting five</p>
                 <p class="ui-micro">Tap a court slot to swap</p>
               </div>
@@ -1081,12 +1054,15 @@
               />
             </section>
 
-            <section class="rotation-room-column" aria-label="Rotation share">
-              <div class="rotation-room-head">
+            <section
+              class="min-w-0 rounded-xl border border-line-soft bg-surface-1 p-3"
+              aria-label="Rotation share"
+            >
+              <div class="mb-2 flex items-baseline justify-between gap-2">
                 <p class="ui-label">Rotation share</p>
                 <p class="ui-micro">0–48 minutes</p>
               </div>
-              <FullCourtRotationLadder rows={rotationRows} {art} {onOpenPlayer} />
+              <FullCourtRotationLadder rows={rotation.rows} {art} {onOpenPlayer} />
             </section>
           </div>
 
@@ -1171,7 +1147,7 @@
           {/if}
         </Panel>
       </div>
-      <div class="workspace-content" hidden={workspace !== 'situations'}>
+      <div class={workspace === 'situations' ? 'mt-3 grid gap-3' : 'hidden'}>
         {#if !readOnly}
           <Panel as="section" padding="sm" aria-label="Named units">
             <SectionHeading level={4} size="sm" title="Lineup groups">
@@ -1247,7 +1223,7 @@
               </div>
             </dl>
             <details class="mt-3 rounded-lg border border-line-soft bg-surface-1 p-3">
-              <summary class="cursor-pointer text-sm font-semibold"
+              <summary class="flex min-h-11 cursor-pointer items-center text-sm font-semibold"
                 >Lineup groups and game situations</summary
               >
               <ul class="mt-2 grid gap-2 text-sm">
@@ -1283,147 +1259,3 @@
     </fieldset>
   </form>
 </div>
-
-<style>
-  .save-bar {
-    position: sticky;
-    top: 0.5rem;
-    z-index: 20;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem 1rem;
-    background: var(--color-surface-1);
-  }
-  .save-state {
-    margin: 0 auto 0 0;
-    color: var(--color-muted-foreground);
-    font-family: var(--font-mono);
-    font-size: 0.625rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-  .board-header {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 1rem;
-    padding: 1.1rem 1.25rem;
-    border: 1px solid var(--color-line-soft);
-    border-inline-start: 3px solid var(--color-accent);
-    border-radius: 0.75rem;
-    background: var(--color-surface-1);
-  }
-  .board-header h3 {
-    font: 800 clamp(1.5rem, 4vw, 2.25rem) / 1 var(--font-display);
-  }
-  .board-header p {
-    margin-top: 0.4rem;
-    font-size: 0.875rem;
-    color: var(--color-muted-foreground);
-  }
-  .plan-pulse {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 0.3rem;
-    max-width: 30rem;
-  }
-  .rotation-room {
-    display: grid;
-    gap: 0.75rem;
-    margin-top: 0.85rem;
-    grid-template-columns: minmax(0, 1fr);
-  }
-  @media (min-width: 900px) {
-    .rotation-room {
-      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-    }
-  }
-  .rotation-room-column {
-    min-width: 0;
-    padding: 0.65rem 0.7rem;
-    border: 1px solid var(--color-line-soft);
-    border-radius: 0.8rem;
-    background: var(--color-surface-1);
-  }
-  .rotation-room-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.5rem;
-    margin-bottom: 0.5rem;
-  }
-  .workspace-nav {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    margin: 0.75rem 0 0;
-    border-bottom: 1px solid var(--color-line-soft);
-  }
-  .workspace-nav button {
-    min-height: 2.75rem;
-    padding: 0.5rem 0.375rem;
-    border-bottom: 2px solid transparent;
-    color: var(--color-muted-foreground);
-    font-size: 0.875rem;
-    font-weight: 700;
-    cursor: pointer;
-  }
-  .workspace-nav button:hover,
-  .workspace-nav button[aria-current='true'] {
-    color: var(--color-foreground);
-  }
-  .workspace-nav button[aria-current='true'] {
-    border-bottom-color: var(--color-accent);
-  }
-  .workspace-content:not([hidden]) {
-    display: grid;
-    gap: 0.75rem;
-    margin-top: 0.75rem;
-  }
-  .plan-grid {
-    display: grid;
-    align-items: start;
-    gap: 0.75rem;
-  }
-  @media (min-width: 960px) {
-    .plan-grid:not(.read-only) {
-      grid-template-columns: minmax(15rem, 2fr) minmax(0, 3fr);
-    }
-  }
-  .rotation-brief {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
-    gap: 0.5rem;
-    margin-block: 0.75rem;
-  }
-  .rotation-brief div {
-    display: grid;
-    gap: 0.2rem;
-    padding: 0.65rem 0.75rem;
-    border-inline-start: 2px solid var(--color-line-soft);
-    background: var(--color-surface-1);
-  }
-  .rotation-brief span {
-    color: var(--color-muted-foreground);
-    font-size: 0.75rem;
-  }
-  @media (max-width: 639px) {
-    .save-bar:not(.dirty) {
-      position: static;
-    }
-    .save-state {
-      flex-basis: 100%;
-    }
-    .coaching-view :global(.ui-segmented button),
-    summary {
-      min-height: 2.75rem;
-    }
-    summary {
-      align-content: center;
-    }
-  }
-</style>

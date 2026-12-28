@@ -81,7 +81,10 @@
   }
 </script>
 
-<section class="room-shell" class:compact-mobile={compactMobile}>
+<section
+  class="mt-5 mb-6 rounded-xl border border-border border-t-3 border-t-primary bg-card p-6 max-[560px]:p-4.5"
+  class:compact-mobile={compactMobile}
+>
   <PageHeader
     eyebrow={`Multiplayer · ${phase}`}
     {title}
@@ -89,9 +92,13 @@
   >
     {#snippet actions()}
       {#if roomCode}
-        <div class="invite">
+        <div
+          class="invite grid shrink-0 justify-items-center gap-1 text-center max-[560px]:justify-items-start max-[560px]:text-left"
+        >
           <p class="ui-micro">Room code</p>
-          <p class="room-code">{roomCode}</p>
+          <p class="room-code pl-[0.2em] font-mono text-[30px] font-extrabold tracking-[0.2em]">
+            {roomCode}
+          </p>
           <ActionRow>
             {#snippet primary()}
               <Button
@@ -120,20 +127,27 @@
             {/snippet}
           </ActionRow>
           {#if !lobbyId}
-            <p class="expiry ui-micro">Room codes expire after 15 minutes.</p>
+            <p class="expiry ui-micro mt-1.5">Room codes expire after 15 minutes.</p>
           {/if}
         </div>
       {/if}
     {/snippet}
   </PageHeader>
-  <div class="room-footer">
-    <div class="seats" aria-label="Room participants">
+  <div class="room-footer mt-5 flex flex-wrap items-center gap-3 border-t border-border pt-4">
+    <div
+      class="seats flex flex-1 flex-wrap items-center gap-3 max-[560px]:basis-full max-[560px]:gap-4"
+      aria-label="Room participants"
+    >
       {#each ['p1', 'p2'] as seat (seat)}
         {@const member = members.find((entry) => entry.participantId === seat)}
-        <span class="seat" class:online={member?.online}
-          ><Users size={14} aria-hidden="true" /><strong
+        <span class="seat flex items-center gap-1.5 text-[11px]" class:online={member?.online}
+          ><Users
+            size={14}
+            aria-hidden="true"
+            class={member?.online ? 'text-positive' : undefined}
+          /><strong
             >{seat === 'p1' ? 'Host' : 'Guest'}{participantId === seat ? ' · You' : ''}</strong
-          ><small
+          ><small class="text-muted-foreground"
             >{member
               ? member.online === true
                 ? 'Online'
@@ -145,7 +159,7 @@
         >
       {/each}
     </div>
-    <p class="connection" role="status">
+    <p class="connection text-xs leading-[1.6] text-muted-foreground" role="status">
       {connection === 'connected'
         ? 'Connected'
         : connection === 'idle'
@@ -154,14 +168,17 @@
             ? 'Connection interrupted'
             : 'Reconnecting…'}
     </p>
-    {#if lobbyId}<a href={resolve(`/multiplayer?lobby=${lobbyId}`)}>Room lobby →</a>{/if}
+    {#if lobbyId}<a
+        class="inline-flex min-h-11 items-center px-2 text-xs font-bold hover:text-primary focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-4 md:min-h-9"
+        href={resolve(`/multiplayer?lobby=${lobbyId}`)}>Room lobby →</a
+      >{/if}
     {@render children?.()}
   </div>
   {#if error || copyError || (lobbyId && coordinator.snapshot.error)}<Alert tone="danger">
       {error ?? copyError ?? coordinator.snapshot.error}
     </Alert>{/if}
   {#if content}
-    <div class="room-content">{@render content()}</div>
+    <div class="mt-4 min-w-0">{@render content()}</div>
   {/if}
   {#if suppliedLobbyId}
     <RoomProfiles
@@ -181,82 +198,11 @@
 </section>
 
 <style>
-  .room-content {
-    min-width: 0;
-    margin-top: 16px;
-  }
   .mobile-code {
     display: none;
   }
-  .room-shell {
-    margin-block: 20px 24px;
-    padding: 24px;
-    border: 1px solid var(--color-border);
-    border-top: 3px solid var(--color-primary);
-    border-radius: 12px;
-    background: var(--color-card);
-  }
-  .invite {
-    display: grid;
-    justify-items: center;
-    gap: 0.25rem;
-    flex-shrink: 0;
-    text-align: center;
-  }
-  .room-code {
-    font: 800 30px var(--font-mono);
-    letter-spacing: 0.2em;
-    padding-left: 0.2em;
-  }
-  .expiry {
-    margin-top: 6px;
-  }
-  .room-footer {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 12px;
-    margin-top: 20px;
-    padding-top: 16px;
-    border-top: 1px solid var(--color-border);
-  }
-  .seats {
-    display: flex;
-    align-items: center;
-    flex: 1;
-    flex-wrap: wrap;
-    gap: 12px;
-  }
-  .seat {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    font-size: 11px;
-  }
-  .seat small {
-    color: var(--color-muted-foreground);
-  }
-  .seat.online > :global(svg) {
-    color: var(--color-positive);
-  }
-  .connection {
-    color: var(--color-muted-foreground);
-    font-size: 12px;
-    line-height: 1.6;
-  }
-  a {
-    font-size: 12px;
-    font-weight: 700;
-  }
-  a:hover {
-    color: var(--color-primary);
-  }
-  a:focus-visible {
-    outline: 2px solid var(--color-ring);
-    outline-offset: 4px;
-  }
   @media (min-width: 768px) {
-    .compact-mobile.room-shell {
+    .compact-mobile {
       padding: 20px;
       margin-block: 12px 16px;
     }
@@ -266,7 +212,7 @@
     }
   }
   @media (max-width: 767px) {
-    .compact-mobile.room-shell {
+    .compact-mobile {
       margin-block: 8px 12px;
       padding: 10px;
     }
@@ -317,18 +263,8 @@
       display: inline-flex;
       align-items: center;
     }
-  }
-  @media (max-width: 560px) {
-    .room-shell {
-      padding: 18px;
-    }
-    .invite {
-      justify-items: flex-start;
-      text-align: left;
-    }
-    .seats {
-      flex-basis: 100%;
-      gap: 16px;
+    .room-footer :global(.ui-btn[data-size='sm']) {
+      min-height: 44px;
     }
   }
 </style>

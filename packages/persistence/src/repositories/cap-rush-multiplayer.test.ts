@@ -1,11 +1,13 @@
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test, vi } from 'bun:test';
 import {
   CAP_RUSH_MULTIPLAYER_MARKET_VERSION,
   CAP_RUSH_MULTIPLAYER_PRICING_VERSION,
+  CAP_RUSH_MULTIPLAYER_REPORT_VERSION,
   CAP_RUSH_MULTIPLAYER_RULES_VERSION,
   CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION,
   CAP_RUSH_MULTIPLAYER_SEED_DERIVATION_VERSION,
   CAP_RUSH_MULTIPLAYER_VERSION,
+  capRushMultiplayerReportSchema,
   capRushMultiplayerRoomSnapshotSchema,
   capRushMultiplayerVersionLocksSchema,
   commandIdSchema,
@@ -114,6 +116,44 @@ function receipt(): CapRushMultiplayerCommandReceipt {
   };
 }
 
+function report() {
+  const pick = (index: number) => ({
+    pickOrdinal: index,
+    slot: (['PG', 'SG', 'SF', 'PF', 'C'] as const)[index] ?? 'PG',
+    cardId: `crc-${index.toString(16).padStart(32, '0')}`,
+    bucket: 'rotation' as const,
+    playerId: `p-cap-${String(index)}`,
+    playerVersionId: `pv-${(index + 1).toString(16).padStart(32, '0')}`,
+    salaryDollars: 1_000_000,
+  });
+  const seat = (seatId: 'p1' | 'p2') => ({
+    seat: seatId,
+    franchiseId: `franchise-${seatId}`,
+    displayName: seatId === 'p1' ? 'Host' : 'Guest',
+    wins: 1,
+    losses: 0,
+    pointsFor: 100,
+    pointsAgainst: 90,
+    payrollDollars: 5_000_000,
+    payrollStatus: 'under-cap' as const,
+    spinSpendDollars: 0,
+    winsPerMillion: 1,
+    outcome: { status: 'pending' as const, round: null },
+    roster: [0, 1, 2, 3, 4].map(pick),
+  });
+  return capRushMultiplayerReportSchema.parse({
+    version: CAP_RUSH_MULTIPLAYER_REPORT_VERSION,
+    schemaVersion: CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION,
+    roomId: ROOM,
+    rootSeed: ROOT,
+    variant: 'clash',
+    championTeamId: 'franchise-p1',
+    seats: { p1: seat('p1'), p2: seat('p2') },
+    finalsMvp: null,
+    completedAtIso: AT,
+  });
+}
+
 describe('cap rush multiplayer persistence', () => {
   afterEach(() => {
     restoreIndexedDb();
@@ -179,6 +219,50 @@ describe('cap rush multiplayer persistence', () => {
         updatedAtIso: AT,
       } as unknown as StoredCapRushMultiplayerActiveRow);
       await expect(repository.loadActive(ROOM)).rejects.toBeInstanceOf(CapRushMultiplayerLoadError);
+    } finally {
+      db.close();
+    }
+  });
+
+  test('rolls back and then repeats room completion without duplicate history', async () => {
+    resetIndexedDb();
+    const db = new TestDatabase(testDatabaseName('cap-rush-mp-complete'));
+    const repository = new DexieCapRushMultiplayerRepository(db);
+    try {
+      const state = createCapRushMultiplayerState(ROOT);
+      await repository.saveCheckpoint({
+        snapshot: { ...snapshot(1), state },
+        state,
+        commands: [command()],
+        receipts: [receipt()],
+        games: [],
+        updatedAtIso: AT,
+      });
+      const input = { snapshot: snapshot(1), report: report(), completedAtIso: AT };
+      const spy = vi.spyOn(db.capRushMultiplayerHistory, 'put').mockImplementation(() => {
+        throw new Error('injected-cap-rush-multiplayer-write-failure');
+      });
+      await expect(repository.complete(input)).rejects.toThrow(
+        'injected-cap-rush-multiplayer-write-failure',
+      );
+      spy.mockRestore();
+      expect(await repository.loadActive(ROOM)).not.toBeNull();
+      expect(await repository.loadCommands(ROOM)).toHaveLength(1);
+      expect(await repository.listHistory()).toEqual([]);
+      expect(await db.capRushMultiplayerCompleted.get(ROOM)).toBeUndefined();
+
+      await repository.complete(input);
+      expect(await repository.loadActive(ROOM)).toBeNull();
+      expect(await repository.loadCommands(ROOM)).toEqual([]);
+      expect(await repository.listHistory()).toHaveLength(1);
+      expect((await repository.listHistory())[0]?.recordId).toBe(`cap-rush-mp-${ROOM}`);
+      expect((await db.capRushMultiplayerCompleted.get(ROOM))?.report.championTeamId).toBe(
+        'franchise-p1',
+      );
+
+      await repository.complete(input);
+      expect(await repository.listHistory()).toHaveLength(1);
+      expect((await db.capRushMultiplayerCompleted.get(ROOM))?.completedAtIso).toBe(AT);
     } finally {
       db.close();
     }

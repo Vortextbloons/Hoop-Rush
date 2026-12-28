@@ -8,12 +8,16 @@
     GamecastRecordedGame,
   } from './gamecast-types';
   import GamecastLiveLayout from './GamecastLiveLayout.svelte';
+  import GamecastLivePanels, {
+    type GamecastLivePanelRow,
+    type GamecastLivePanelSide,
+  } from './GamecastLivePanels.svelte';
   import type { BroadcastFeedRow } from './GamecastFeed.svelte';
   import PlayerFace from '#lib/components/PlayerFace.svelte';
   import GameScoreboard from '#lib/components/GameScoreboard.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import { SLOT_LABELS } from '#lib/player-positions.js';
-  import { formatClock, ratioPct } from '#lib/format.js';
+  import { formatClock } from '#lib/format.js';
   import { initialsOf } from '#lib/branding.js';
   import {
     TAPE_STAT_INDEXES,
@@ -45,32 +49,16 @@
     fieldGoalAttempts: FIELD_GOAL_ATTEMPTS,
     threeMakes: THREE_MAKES,
     threeAttempts: THREE_ATTEMPTS,
+    freeThrowMakes: FREE_THROW_MAKES,
+    freeThrowAttempts: FREE_THROW_ATTEMPTS,
     offensiveRebounds: OFFENSIVE_REBOUNDS,
     defensiveRebounds: DEFENSIVE_REBOUNDS,
     assists: ASSISTS,
     turnovers: TURNOVERS,
   } = TAPE_STAT_INDEXES;
 
-  interface PlayerRow {
-    key: string;
-    name: string;
-    position: string;
-    playerId: string | null;
+  interface BroadcastPanelRow extends GamecastLivePanelRow {
     player: GamecastPlayer | null;
-    points: number;
-    rebounds: number;
-    assists: number;
-    turnovers: number;
-    fieldGoals: string;
-    threes: string;
-    hot: boolean;
-  }
-
-  interface SideView {
-    key: 'home' | 'away';
-    label: string;
-    score: number;
-    rows: PlayerRow[];
   }
 
   function playerOf(playerId: string | undefined): GamecastPlayer | null {
@@ -95,26 +83,29 @@
     return text;
   }
 
-  function playerRowsOf(lines: readonly GameTapeStatLine[], ids: readonly string[]): PlayerRow[] {
-    const rows = lines.map((line, slot) => {
+  function playerRowsOf(
+    lines: readonly GameTapeStatLine[],
+    ids: readonly string[],
+  ): BroadcastPanelRow[] {
+    return lines.map((line, slot) => {
       const playerId = ids[slot] ?? null;
-      const player = playerOf(playerId ?? undefined);
       return {
         key: playerId ?? `slot-${String(slot + 1)}`,
-        name: nameOf(playerId ?? undefined, slot),
-        position: SLOT_LABELS[slot] ?? '',
-        playerId,
-        player,
+        displayName: nameOf(playerId ?? undefined, slot),
+        detail: SLOT_LABELS[slot] ?? '',
+        player: playerOf(playerId ?? undefined),
         points: line[POINTS] ?? 0,
         rebounds: (line[OFFENSIVE_REBOUNDS] ?? 0) + (line[DEFENSIVE_REBOUNDS] ?? 0),
         assists: line[ASSISTS] ?? 0,
         turnovers: line[TURNOVERS] ?? 0,
-        fieldGoals: ratioPct(line[FIELD_GOAL_MAKES] ?? 0, line[FIELD_GOAL_ATTEMPTS] ?? 0),
-        threes: ratioPct(line[THREE_MAKES] ?? 0, line[THREE_ATTEMPTS] ?? 0),
-        hot: false,
+        fieldGoalsMade: line[FIELD_GOAL_MAKES] ?? 0,
+        fieldGoalsAttempted: line[FIELD_GOAL_ATTEMPTS] ?? 0,
+        freeThrowsMade: line[FREE_THROW_MAKES] ?? 0,
+        freeThrowsAttempted: line[FREE_THROW_ATTEMPTS] ?? 0,
+        threesMade: line[THREE_MAKES] ?? 0,
+        threesAttempted: line[THREE_ATTEMPTS] ?? 0,
       };
     });
-    return rows;
   }
 
   const localSide = $derived(output.homeParticipantId === localParticipantId ? 'home' : 'away');
@@ -149,26 +140,21 @@
         : 'Opponent ball',
   );
 
-  const sides = $derived.by((): SideView[] => {
+  const sides = $derived.by((): GamecastLivePanelSide<BroadcastPanelRow>[] => {
     const order: readonly ('home' | 'away')[] =
       localSide === 'home' ? ['home', 'away'] : ['away', 'home'];
-    const panels = order.map((key) => {
-      const lines = key === 'home' ? visible.homePlayerLines : visible.awayPlayerLines;
-      const ids = (key === 'home' ? output.result.home : output.result.away).players.map(
+    return order.map((side) => {
+      const lines = side === 'home' ? visible.homePlayerLines : visible.awayPlayerLines;
+      const ids = (side === 'home' ? output.result.home : output.result.away).players.map(
         (player) => player.playerId,
       );
       return {
-        key,
-        label: key === localSide ? 'You' : 'Opponent',
-        score: key === 'home' ? visible.homeScore : visible.awayScore,
+        side,
+        label: side === localSide ? 'You' : 'Opponent',
+        score: side === 'home' ? visible.homeScore : visible.awayScore,
         rows: playerRowsOf(lines, ids),
       };
     });
-    for (const panel of panels) {
-      const best = Math.max(0, ...panel.rows.map((row) => row.points));
-      for (const row of panel.rows) row.hot = best > 0 && row.points === best;
-    }
-    return panels;
   });
 
   function feedTag(line: GamecastFeedLine): string {
@@ -243,68 +229,34 @@
   {/snippet}
 
   {#snippet content()}
-    <div class="bc-panels">
-      {#each sides as side (side.key)}
-        <section class="bc-panel" data-side={side.key} aria-label={`${side.label} player stats`}>
-          <header class="bc-panel-head">
-            <span class="bc-panel-team" data-side={side.key}>{side.label}</span>
-            <strong class="bc-panel-score">{side.score}</strong>
-          </header>
-          <div class="bc-panel-cols" aria-hidden="true">
-            <span>Player</span>
-            <span>PTS</span>
-            <span>REB</span>
-            <span>AST</span>
-            <span>TO</span>
-            <span>FG%</span>
-            <span>3P%</span>
-          </div>
-          <ul class="bc-rows">
-            {#each side.rows as row (row.key)}
-              <li class="bc-row" class:hot={row.hot} data-role="player-row">
-                <span class="bc-ident">
-                  {#if manifest && row.player?.playerExternalId}
-                    <PlayerFace
-                      player={{
-                        playerId: row.player.playerId,
-                        playerExternalId: row.player.playerExternalId,
-                        altIds: row.player.altIds,
-                      }}
-                      {manifest}
-                      size="sm"
-                      fallbackInitials={initialsOf(row.name)}
-                    />
-                  {:else}
-                    <span class="bc-face">{initialsOf(row.name)}</span>
-                  {/if}
-                  <span class="bc-ident-text">
-                    <span class="bc-name">{row.name}</span>
-                    <span class="bc-sub">
-                      {#if manifest && row.player && teamLogoSlot(row.player)}
-                        <TeamLogo
-                          {manifest}
-                          franchiseId={row.player.franchiseId ?? ''}
-                          teamExternalId={teamLogoSlot(row.player)?.teamExternalId ?? ''}
-                          logoCandidates={[]}
-                          className="h-3 w-3"
-                        />
-                      {/if}
-                      <span class="bc-sub-detail">{row.position}</span>
-                      {#if row.hot}<span class="bc-hot">Top scorer</span>{/if}
-                    </span>
-                  </span>
-                </span>
-                <span class="bc-stat big" data-stat="pts">{row.points}</span>
-                <span class="bc-stat" data-stat="reb">{row.rebounds}</span>
-                <span class="bc-stat" data-stat="ast">{row.assists}</span>
-                <span class="bc-stat" data-stat="tov">{row.turnovers}</span>
-                <span class="bc-stat" data-stat="fg">{row.fieldGoals}</span>
-                <span class="bc-stat" data-stat="tp">{row.threes}</span>
-              </li>
-            {/each}
-          </ul>
-        </section>
-      {/each}
-    </div>
+    <GamecastLivePanels {sides} secondaryStat="threes">
+      {#snippet avatar(row)}
+        {#if manifest && row.player?.playerExternalId}
+          <PlayerFace
+            player={{
+              playerId: row.player.playerId,
+              playerExternalId: row.player.playerExternalId,
+              altIds: row.player.altIds,
+            }}
+            {manifest}
+            size="sm"
+            fallbackInitials={initialsOf(row.displayName)}
+          />
+        {:else}
+          <span class="bc-face">{initialsOf(row.displayName)}</span>
+        {/if}
+      {/snippet}
+      {#snippet detailExtra(row)}
+        {#if manifest && row.player && teamLogoSlot(row.player)}
+          <TeamLogo
+            {manifest}
+            franchiseId={row.player.franchiseId ?? ''}
+            teamExternalId={teamLogoSlot(row.player)?.teamExternalId ?? ''}
+            logoCandidates={[]}
+            className="h-3 w-3"
+          />
+        {/if}
+      {/snippet}
+    </GamecastLivePanels>
   {/snippet}
 </GamecastLiveLayout>

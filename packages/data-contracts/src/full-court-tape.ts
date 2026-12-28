@@ -34,11 +34,22 @@ const possessionStartSchema = z.enum([
 export const FULL_COURT_TAPE_STAT_FIELDS = tapeStatFieldValues;
 
 const tapeStatSchema = z.number().int().min(-10000).max(10000);
-const tapeStatLineShape = FULL_COURT_TAPE_STAT_FIELDS.map(() => tapeStatSchema) as [
-  typeof tapeStatSchema,
-  ...(typeof tapeStatSchema)[],
-];
-export const fullCourtTapeStatLineSchema = z.tuple(tapeStatLineShape);
+export const fullCourtTapeStatLineSchema = z.tuple([
+  tapeStatSchema,
+  tapeStatSchema,
+  tapeStatSchema,
+  tapeStatSchema,
+  tapeStatSchema,
+  tapeStatSchema,
+  tapeStatSchema,
+  tapeStatSchema,
+  tapeStatSchema,
+  tapeStatSchema,
+  tapeStatSchema,
+  tapeStatSchema,
+  tapeStatSchema,
+  tapeStatSchema,
+]);
 
 export const fullCourtTapePlayerDeltaSchema = z.object({
   playerId: playerIdSchema,
@@ -125,6 +136,7 @@ export const fullCourtPlayerLineSchema = z.object({
   chargedFouls: z.number().int().nonnegative().optional(),
 });
 
+export type FullCourtPlayerLine = z.infer<typeof fullCourtPlayerLineSchema>;
 const fullCourtLineupStintSchema = z.object({
   playerIds: z.array(z.string().min(1).max(64)).min(5).max(10),
   startSeconds: z.number().int().nonnegative(),
@@ -132,12 +144,14 @@ const fullCourtLineupStintSchema = z.object({
   points: z.number().int(),
   possessions: z.number().int().nonnegative(),
 });
+export type FullCourtLineupStint = z.infer<typeof fullCourtLineupStintSchema>;
 
 const fullCourtTeamBoxResultSchema = teamBoxScoreSchema.extend({
   deepFours: madeAttemptedSchema.optional(),
   shotClockViolations: z.number().int().nonnegative(),
   diagnostics: teamDiagnosticsSchema,
 });
+export type FullCourtTeamBox = z.infer<typeof fullCourtTeamBoxResultSchema>;
 
 export const fullCourtTeamResultSchema = z.object({
   teamId: z.string().min(1).max(64),
@@ -175,6 +189,7 @@ export const fullCourtTeamResultSchema = z.object({
   teamBonusPoints: z.number().int().nonnegative().optional(),
   pointAdjustments: z.number().int().optional(),
 });
+export type FullCourtTeamResult = z.infer<typeof fullCourtTeamResultSchema>;
 
 export const fullCourtGameResultSchema = z
   .object({
@@ -216,3 +231,4 @@ export const fullCourtGameResultSchema = z
       addIssue(context, 'Full Court game winner disagrees with score');
     }
   });
+export type FullCourtGameResult = z.infer<typeof fullCourtGameResultSchema>;

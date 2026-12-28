@@ -1,4 +1,5 @@
 import { GAME_TAPE_STAT_FIELDS, type GameTapeTrip } from '@hoop-rush/data-contracts';
+import { clampedCursorCount } from './gamecast-playback';
 import type { GamecastParticipantId, GamecastRecordedGame } from './gamecast-types';
 
 export interface GamecastFeedLine {
@@ -101,9 +102,7 @@ export function gamecastFeedLines(
   output: GamecastRecordedGame,
   visibleCount: number,
 ): GamecastFeedLine[] {
-  const count = Number.isNaN(visibleCount)
-    ? 0
-    : Math.max(0, Math.min(output.tape.length, Math.trunc(visibleCount)));
+  const count = clampedCursorCount(output.tape.length, visibleCount);
   const lines: GamecastFeedLine[] = [];
   for (let index = 0; index < count; index += 1) {
     const event = output.tape[index];

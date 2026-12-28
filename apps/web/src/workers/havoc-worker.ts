@@ -4,7 +4,6 @@ import {
   havocNextGameBatchSize,
   havocWorkerMessageSchema,
   havocWorkerRequestSchema,
-  type HavocWorkerErrorCode,
   type HavocWorkerGameResult,
   type HavocWorkerSimulateRequest,
   type HavocWorkerTapeRequest,
@@ -18,36 +17,21 @@ import {
   simulateAuditedHavocGame,
   simulateAuditedHavocSummaryGame,
 } from '@hoop-rush/engine';
-import { sleep } from '../lib/sleep';
+import * as worker from '../lib/workers/worker-protocol';
 
 const engineContext = createEngineContext();
+const FAILURE_MESSAGE = 'unknown havoc worker failure';
 const cancelledRequests = new Set<string>();
 const PROGRESS_INTERVAL_MS = 250;
 const YIELD_INTERVAL_MS = 8;
 
-function post(message: unknown): void {
-  self.postMessage(havocWorkerMessageSchema.parse(message));
-}
-
-function postError(
-  requestId: string,
-  code: HavocWorkerErrorCode,
-  message: string,
-  gameNumber: number | null,
-): void {
-  post({
-    schemaVersion: HAVOC_WORKER_WIRE_SCHEMA_VERSION,
-    type: 'havoc-error',
-    requestId,
-    code,
-    message: message.slice(0, 512),
-    gameNumber,
-  });
-}
-
-function failureMessage(error: unknown): string {
-  return error instanceof Error ? error.message : 'unknown havoc worker failure';
-}
+const post = worker.createParsedMessagePoster(havocWorkerMessageSchema);
+const postError = worker.createGameErrorPoster(
+  havocWorkerMessageSchema,
+  HAVOC_WORKER_WIRE_SCHEMA_VERSION,
+  'havoc-error',
+);
+const errorMessage = (error: unknown): string => worker.workerErrorMessage(error, FAILURE_MESSAGE);
 
 function assertRequestDigest(
   request: HavocWorkerTapeRequest | HavocWorkerSimulateRequest,
@@ -96,15 +80,15 @@ async function runTape(request: HavocWorkerTapeRequest): Promise<void> {
       tape,
     });
   } catch (error) {
-    postError(request.requestId, 'internal', failureMessage(error), request.gameNumber);
+    postError(request.requestId, 'internal', errorMessage(error), request.gameNumber);
   }
 }
 
 async function runSimulation(request: HavocWorkerSimulateRequest): Promise<void> {
   if (!assertRequestDigest(request)) return;
   let delivered = 0;
-  let lastProgressAt = 0;
-  let lastYieldAt = Date.now();
+  const progressDue = worker.createWorkerProgress(PROGRESS_INTERVAL_MS);
+  const yieldDue = worker.createWorkerYield(YIELD_INTERVAL_MS);
   try {
     let offset = 0;
     while (offset < request.count) {
@@ -139,11 +123,8 @@ async function runSimulation(request: HavocWorkerSimulateRequest): Promise<void>
           result,
         });
         offset += 1;
-        const now = Date.now();
-        if (now - lastYieldAt >= YIELD_INTERVAL_MS) {
-          lastYieldAt = now;
-          await sleep(0);
-        }
+        const pause = yieldDue();
+        if (pause !== null) await pause;
       }
       if (batch.length !== target || cancelledRequests.has(request.requestId)) break;
       post({
@@ -154,9 +135,7 @@ async function runSimulation(request: HavocWorkerSimulateRequest): Promise<void>
         games: batch,
       });
       delivered += batch.length;
-      const now = Date.now();
-      if (now - lastProgressAt >= PROGRESS_INTERVAL_MS) {
-        lastProgressAt = now;
+      if (progressDue()) {
         post({
           schemaVersion: HAVOC_WORKER_WIRE_SCHEMA_VERSION,
           type: 'havoc-progress',
@@ -177,16 +156,13 @@ async function runSimulation(request: HavocWorkerSimulateRequest): Promise<void>
       lastCursor: request.cursor + delivered,
     });
   } catch (error) {
-    postError(request.requestId, 'internal', failureMessage(error), null);
+    postError(request.requestId, 'internal', errorMessage(error), null);
   } finally {
     cancelledRequests.delete(request.requestId);
   }
 }
 
-self.onmessage = (event: MessageEvent<unknown>): void => {
-  const parsed = havocWorkerRequestSchema.safeParse(event.data);
-  if (!parsed.success) return;
-  const request = parsed.data;
+worker.listenForWorkerRequests(havocWorkerRequestSchema, (request) => {
   switch (request.type) {
     case 'havoc-cancel':
       cancelledRequests.add(request.requestId);
@@ -198,4 +174,4 @@ self.onmessage = (event: MessageEvent<unknown>): void => {
       void runSimulation(request);
       return;
   }
-};
+});

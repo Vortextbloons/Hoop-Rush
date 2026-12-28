@@ -5,7 +5,6 @@ import {
   hoopLegacyEarnedCapBreakerCommitInputSchema,
   hoopLegacyEarnedCapBreakerCommandSchema,
   hoopLegacyEarnedCapBreakerReceiptSchema,
-  idSchema,
   type HoopLegacyCapBreakerGrant,
   type HoopLegacyCapBreakerSpendReceipt,
   type HoopLegacyCareer,
@@ -13,10 +12,11 @@ import {
   type HoopLegacyEarnedCapBreakerReceipt,
   type HoopLegacyPlayerSeasonSummary,
   type HoopLegacyUniverse,
-  type SimulationPlayer,
 } from '@hoop-rush/data-contracts';
 import {
   createHoopLegacyEarnedCapBreakerGrant,
+  hoopLegacyLiveStateOf as controlledPlayerOf,
+  hoopLegacyWithControlledDevelopmentCaps,
   hoopLegacyEarnedCapBreakerQualification,
   spendHoopLegacyCapBreaker as applyHoopLegacyCapBreakerSpend,
   type HoopLegacyEarnedCapBreakerQualification,
@@ -28,11 +28,12 @@ import {
   hoopLegacyReloadUniverseOrThrow,
   hoopLegacyRunCareerCommand,
   hoopLegacySaveConflict as careerConflict,
+  type HoopLegacyCommandOutcome,
 } from './command-execution.ts';
 import type { HoopLegacySeasonRepositoryPort } from './ports.ts';
+import { hoopLegacyOpenInputSchema } from './universe.ts';
 
-const openCapBreakersSchema = z.object({ universeId: idSchema }).strict();
-export type OpenHoopLegacyCapBreakersInput = z.input<typeof openCapBreakersSchema>;
+export type OpenHoopLegacyCapBreakersInput = z.input<typeof hoopLegacyOpenInputSchema>;
 
 export interface HoopLegacyEarnedCapBreakerRead {
   readonly seasonKey: string;
@@ -52,105 +53,25 @@ export type ClaimHoopLegacyEarnedCapBreakerInput = z.input<
   typeof hoopLegacyEarnedCapBreakerCommandSchema
 >;
 
-export type HoopLegacyEarnedCapBreakerOutcome =
-  | ({
-      readonly kind: 'committed' | 'replayed';
-      readonly receipt: HoopLegacyEarnedCapBreakerReceipt;
-    } & HoopLegacyCapBreakerSnapshot)
-  | {
-      readonly kind: 'stale';
-      readonly expectedRevision: number;
-      readonly actualRevision: number;
-    }
-  | ({
-      readonly kind: 'already-granted' | 'ineligible';
-      readonly reason: string;
-    } & HoopLegacyCapBreakerSnapshot);
+export type HoopLegacyEarnedCapBreakerOutcome = HoopLegacyCommandOutcome<
+  HoopLegacyEarnedCapBreakerReceipt,
+  HoopLegacyCapBreakerSnapshot,
+  {
+    readonly kind: 'already-granted' | 'ineligible';
+    readonly reason: string;
+  } & HoopLegacyCapBreakerSnapshot
+>;
 
 export type SpendHoopLegacyCapBreakerInput = z.input<typeof hoopLegacyCapBreakerSpendCommandSchema>;
 
-export type HoopLegacyCapBreakerSpendOutcome =
-  | ({
-      readonly kind: 'committed' | 'replayed';
-      readonly receipt: HoopLegacyCapBreakerSpendReceipt;
-    } & HoopLegacyCapBreakerSnapshot)
-  | {
-      readonly kind: 'stale';
-      readonly expectedRevision: number;
-      readonly actualRevision: number;
-    }
-  | ({
-      readonly kind: 'already-spent' | 'ineligible';
-      readonly reason: string;
-    } & HoopLegacyCapBreakerSnapshot);
-
-interface ControlledPlayer {
-  readonly player: SimulationPlayer;
-  readonly developmentCaps?: HoopLegacyDevelopmentCaps;
-}
-
-function controlledPlayerOf(
-  universe: HoopLegacyUniverse,
-  playerId: string,
-): ControlledPlayer | null {
-  const league = universe.league ?? null;
-  if (league === null) return null;
-  if (league.version === 1) {
-    const addition = league.additions.find((candidate) => candidate.player.playerId === playerId);
-    if (addition === undefined) return null;
-    return {
-      player: addition.player,
-      ...(addition.developmentCaps === undefined
-        ? {}
-        : { developmentCaps: addition.developmentCaps }),
-    };
-  }
-  const state =
-    league.teams
-      .flatMap((team) => team.roster)
-      .find((candidate) => candidate.player.playerId === playerId) ??
-    league.freeAgents.find((candidate) => candidate.player.playerId === playerId);
-  if (state === undefined) return null;
-  return {
-    player: state.player,
-    ...(state.developmentCaps === undefined ? {} : { developmentCaps: state.developmentCaps }),
-  };
-}
-
-function withDevelopmentCaps(
-  universe: HoopLegacyUniverse,
-  playerId: string,
-  developmentCaps: HoopLegacyDevelopmentCaps,
-): HoopLegacyUniverse {
-  const league = universe.league ?? null;
-  if (league === null) throw careerConflict('hoop legacy: this career has no live league');
-  if (league.version === 1) {
-    return {
-      ...universe,
-      league: {
-        ...league,
-        additions: league.additions.map((addition) =>
-          addition.player.playerId === playerId ? { ...addition, developmentCaps } : addition,
-        ),
-      },
-    };
-  }
-  return {
-    ...universe,
-    league: {
-      ...league,
-      teams: league.teams.map((team) => ({
-        ...team,
-        roster: team.roster.map((state) =>
-          state.player.playerId === playerId ? { ...state, developmentCaps } : state,
-        ),
-      })),
-      freeAgents: league.freeAgents.map((state) =>
-        state.player.playerId === playerId ? { ...state, developmentCaps } : state,
-      ),
-    },
-  };
-}
+export type HoopLegacyCapBreakerSpendOutcome = HoopLegacyCommandOutcome<
+  HoopLegacyCapBreakerSpendReceipt,
+  HoopLegacyCapBreakerSnapshot,
+  {
+    readonly kind: 'already-spent' | 'ineligible';
+    readonly reason: string;
+  } & HoopLegacyCapBreakerSnapshot
+>;
 
 function earnedGrantOf(career: HoopLegacyCareer | null): HoopLegacyCapBreakerGrant | null {
   return (career?.capBreakerGrants ?? []).find((grant) => grant.source.kind === 'earned') ?? null;
@@ -224,7 +145,7 @@ export async function openHoopLegacyCapBreakers(
   input: OpenHoopLegacyCapBreakersInput,
   dependencies: { readonly repository: HoopLegacySeasonRepositoryPort },
 ): Promise<HoopLegacyCapBreakerSnapshot | null> {
-  const parsed = openCapBreakersSchema.parse(input);
+  const parsed = hoopLegacyOpenInputSchema.parse(input);
   const universe = await dependencies.repository.open(parsed.universeId);
   if (universe === null) return null;
   const { summary } = await summaryForCurrentSeason(universe, dependencies);
@@ -440,7 +361,14 @@ export async function spendHoopLegacyCapBreaker(
         current: spend.current,
         overall: spend.overall,
       });
-      const withCaps = withDevelopmentCaps(universe, career.controlledPlayerId, nextCaps);
+      const withCaps = hoopLegacyWithControlledDevelopmentCaps(
+        universe,
+        career.controlledPlayerId,
+        nextCaps,
+      );
+      if (withCaps === null) {
+        throw careerConflict('hoop legacy: this career has no live league');
+      }
       const nextUniverse: HoopLegacyUniverse = {
         ...withCaps,
         revision: universe.revision + 1,

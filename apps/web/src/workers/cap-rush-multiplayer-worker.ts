@@ -20,8 +20,10 @@ import {
   type CapRushMultiplayerEnvironment,
 } from '@hoop-rush/engine';
 import { createCapRushMultiplayerStatePatch } from '#lib/features/cap-rush-multiplayer/cap-rush-multiplayer-patch.js';
+import * as worker from '../lib/workers/worker-protocol';
 
 const context = createEngineContext();
+const FAILURE_MESSAGE = 'unknown cap rush multiplayer worker failure';
 
 let catalogCache: { readonly key: string; readonly index: CapRushCatalogIndex } | null = null;
 let hydratedEnvironment: CapRushMultiplayerEnvironment | null = null;
@@ -47,13 +49,13 @@ function catalogIndexOf(
   return index;
 }
 
-function post(message: unknown): void {
-  self.postMessage(capRushMultiplayerWorkerMessageSchema.parse(message));
-}
-
-function failureMessage(error: unknown): string {
-  return error instanceof Error ? error.message : 'unknown cap rush multiplayer worker failure';
-}
+const post = worker.createParsedMessagePoster(capRushMultiplayerWorkerMessageSchema);
+const postError = worker.createKindErrorPoster(
+  capRushMultiplayerWorkerMessageSchema,
+  CAP_RUSH_MULTIPLAYER_WORKER_WIRE_SCHEMA_VERSION,
+  'cap-rush-multiplayer-error',
+  400,
+);
 
 type ProjectionRequest = Extract<
   CapRushMultiplayerWorkerRequest,
@@ -74,10 +76,7 @@ function snapshotMessage(
   };
 }
 
-self.onmessage = (event: MessageEvent<unknown>) => {
-  const parsed = capRushMultiplayerWorkerRequestSchema.safeParse(event.data);
-  if (!parsed.success) return;
-  const request = parsed.data;
+worker.listenForWorkerRequests(capRushMultiplayerWorkerRequestSchema, (request) => {
   if (request.kind === 'cap-rush-multiplayer-cancel') return;
   try {
     if (request.kind === 'cap-rush-multiplayer-hydrate') {
@@ -246,12 +245,6 @@ self.onmessage = (event: MessageEvent<unknown>) => {
       }
     }
   } catch (error) {
-    post({
-      schemaVersion: CAP_RUSH_MULTIPLAYER_WORKER_WIRE_SCHEMA_VERSION,
-      kind: 'cap-rush-multiplayer-error',
-      requestId: request.requestId,
-      code: 'internal',
-      message: failureMessage(error).slice(0, 400),
-    });
+    postError(request.requestId, 'internal', worker.workerErrorMessage(error, FAILURE_MESSAGE));
   }
-};
+});

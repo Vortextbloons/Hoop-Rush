@@ -7,29 +7,17 @@
  */
 export type HoopLegacyLibraryAction = () => void | Promise<void>;
 
-export interface HoopLegacyLibraryAvailableSaveView {
-  readonly kind: 'available';
-  readonly id: string;
-  readonly name: string;
-  readonly eraLabel: string;
-  readonly leagueLabel: string;
-  readonly seasonLabel: string;
-  readonly statusLabel: string;
-  readonly seasonProgress: { readonly played: number; readonly total: number } | null;
-  readonly updatedLabel: string;
-  readonly archived: boolean;
-  readonly current: boolean;
-}
+import type {
+  HoopLegacyLibraryAvailableSaveView,
+  HoopLegacyLibrarySaveView,
+  HoopLegacyLibraryUnavailableSaveView,
+} from './hoop-legacy-library-presenter.js';
 
-/** An incompatible save keeps its key and a label, but has no playable actions. */
-export interface HoopLegacyLibraryUnavailableSaveView {
-  readonly kind: 'unavailable';
-  readonly id: string;
-  readonly label: string;
-}
-
-export type HoopLegacyLibrarySaveView =
-  HoopLegacyLibraryAvailableSaveView | HoopLegacyLibraryUnavailableSaveView;
+export type {
+  HoopLegacyLibraryAvailableSaveView,
+  HoopLegacyLibrarySaveView,
+  HoopLegacyLibraryUnavailableSaveView,
+};
 
 export interface HoopLegacyLibraryFeedbackView {
   readonly tone: 'positive' | 'danger' | 'info';

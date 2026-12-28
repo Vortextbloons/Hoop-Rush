@@ -9,66 +9,6 @@ import { formatMillions } from '#lib/format.js';
 import { hoopLegacyRatingLabelOf } from './hoop-legacy-career-destinations.js';
 import { hoopLegacyTeamViewOf } from './hoop-legacy-presenter.js';
 import type { HoopLegacySetupErrorView } from './hoop-legacy-setup-view.js';
-import type { HoopLegacyTeamView } from './hoop-legacy-view.js';
-
-export interface HoopLegacyUnsignedRecoveryOpeningView {
-  readonly franchiseId: string;
-  readonly team: HoopLegacyTeamView;
-  readonly rosterSize: number;
-  readonly rosterSpots: number;
-  readonly fit: number;
-  readonly playersAheadAtPosition: number;
-  readonly selected: boolean;
-}
-
-export interface HoopLegacyUnsignedRecoveryFocusView {
-  readonly rating: HoopLegacyRiseRatingKeyFacts;
-  readonly label: string;
-  readonly current: number;
-  readonly cap: number;
-  readonly headroom: number;
-  /** Only a skill below its cap can bank the tryout point. */
-  readonly selectable: boolean;
-  readonly selected: boolean;
-}
-
-export interface HoopLegacyUnsignedRecoveryAttemptView {
-  readonly attemptId: string;
-  readonly seasonLabel: string;
-  readonly teamLabel: string;
-  readonly focusLabel: string;
-  readonly outcomeLabel: string;
-  readonly earnedOffer: boolean;
-  readonly changeLabel: string;
-  readonly evidenceLabel: string;
-  readonly reason: string;
-}
-
-export interface HoopLegacyUnsignedRecoveryView {
-  readonly headline: string;
-  readonly description: string;
-  readonly playerLabel: string;
-  readonly attemptsThisSeason: number;
-  readonly maxAttemptsPerSeason: number;
-  readonly remainingAttempts: number;
-  readonly openings: readonly HoopLegacyUnsignedRecoveryOpeningView[];
-  readonly focusRatings: readonly HoopLegacyUnsignedRecoveryFocusView[];
-  readonly selectedFranchiseId: string | null;
-  readonly selectedFocusRating: HoopLegacyRiseRatingKeyFacts | null;
-  readonly selectedTeamLabel: string | null;
-  readonly selectedFocusLabel: string | null;
-  readonly canAttempt: boolean;
-  readonly attemptsExhaustedNote: string | null;
-  readonly lastAttempt: HoopLegacyUnsignedRecoveryAttemptView | null;
-  readonly attempts: readonly HoopLegacyUnsignedRecoveryAttemptView[];
-  readonly earnedOfferLabel: string | null;
-  readonly canAdvanceLeague: boolean;
-  readonly advanceLeagueLabel: string;
-  readonly advanceLeagueNote: string;
-  readonly busy: boolean;
-  readonly busyLabel: string;
-  readonly error: HoopLegacySetupErrorView | null;
-}
 
 export interface HoopLegacyUnsignedRecoveryViewInput {
   readonly snapshot: HoopLegacyUnsignedRecoverySnapshot;
@@ -84,7 +24,7 @@ function attemptViewOf(
   snapshot: HoopLegacyUnsignedRecoverySnapshot,
   manifest: HoopRushManifest | null,
   attempt: HoopLegacyUnsignedRecoverySnapshot['attempts'][number],
-): HoopLegacyUnsignedRecoveryAttemptView {
+) {
   const team = hoopLegacyTeamViewOf(snapshot.universe, attempt.franchiseId, manifest);
   const focusLabel = hoopLegacyRatingLabelOf(attempt.focusRating);
   const overallChanged = attempt.overallAfter !== attempt.overallBefore;
@@ -110,9 +50,7 @@ function attemptViewOf(
  * and every committed tryout. A focus rating already at its cap is shown but
  * never selectable, because the tryout point could not be banked there.
  */
-export function hoopLegacyUnsignedRecoveryViewOf(
-  input: HoopLegacyUnsignedRecoveryViewInput,
-): HoopLegacyUnsignedRecoveryView | null {
+export function hoopLegacyUnsignedRecoveryViewOf(input: HoopLegacyUnsignedRecoveryViewInput) {
   const snapshot = input.snapshot;
   const player = snapshot.player;
   const career = snapshot.career;
@@ -134,7 +72,7 @@ export function hoopLegacyUnsignedRecoveryViewOf(
     snapshot.openings[0]?.franchiseId ??
     null;
 
-  const focusRatings: HoopLegacyUnsignedRecoveryFocusView[] = REQUIRED_RATING_KEYS.map((rating) => {
+  const focusRatings = REQUIRED_RATING_KEYS.map((rating) => {
     const key = rating;
     const current = state.player.ratings[key];
     const cap = state.developmentCaps?.[key] ?? 99;
@@ -226,3 +164,12 @@ export function hoopLegacyUnsignedRecoveryViewOf(
     error: input.error,
   };
 }
+
+export type HoopLegacyUnsignedRecoveryAttemptView = ReturnType<typeof attemptViewOf>;
+export type HoopLegacyUnsignedRecoveryView = NonNullable<
+  ReturnType<typeof hoopLegacyUnsignedRecoveryViewOf>
+>;
+export type HoopLegacyUnsignedRecoveryOpeningView =
+  HoopLegacyUnsignedRecoveryView['openings'][number];
+export type HoopLegacyUnsignedRecoveryFocusView =
+  HoopLegacyUnsignedRecoveryView['focusRatings'][number];

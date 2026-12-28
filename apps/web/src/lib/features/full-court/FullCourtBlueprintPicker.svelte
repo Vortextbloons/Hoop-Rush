@@ -28,14 +28,13 @@
   import Button from '#lib/components/ui/Button.svelte';
   import type { BadgeTone } from '#lib/components/ui/types.js';
   import { formatPositions, SLOT_LABELS } from '#lib/player-positions.js';
+  import { FULL_COURT_SELECT_CLASS as CONTROL_CLASS } from './full-court-controls.ts';
   import {
     fullCourtOffensiveHierarchy,
     fullCourtTacticsSummary,
     type FullCourtOffensiveHierarchyDraft,
   } from './full-court-coaching-presenter.ts';
 
-  const CONTROL_CLASS =
-    'min-h-11 w-full min-w-0 rounded-lg border border-line-soft bg-surface-2 px-2.5 text-sm font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50';
   const DEFAULT_PRESET_KEY = `historical:${FULL_COURT_HISTORICAL_PRESETS[0].id}`;
 
   const ROLE_LABELS: Record<FullCourtBlueprintRoleKey, string> = {
@@ -147,6 +146,15 @@
       roster,
       rotation,
     });
+  });
+  const previewBadges = $derived.by(() => {
+    if (selectedPreview === null) return [];
+    const badges: { tone: BadgeTone; label: string }[] = [];
+    if (selectedPreview.hasMissingOrVacant) badges.push({ tone: 'negative', label: 'Vacant role' });
+    if (selectedPreview.hasAmbiguous) badges.push({ tone: 'accent', label: 'Ambiguous fit' });
+    if (selectedPreview.hasFallback) badges.push({ tone: 'accent', label: 'Fallback' });
+    if (badges.length === 0) badges.push({ tone: 'positive', label: 'Exact fit' });
+    return badges;
   });
   const parsedName = $derived(fullCourtBlueprintNameSchema.safeParse(blueprintName));
   const normalizedKey = $derived(fullCourtBlueprintNameKey(blueprintName));
@@ -408,18 +416,9 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <p class="ui-label" data-tone="muted">Scoring role preview</p>
           <div class="flex flex-wrap items-center gap-1">
-            {#if selectedPreview.hasMissingOrVacant}
-              <Badge tone="negative">Vacant role</Badge>
-            {/if}
-            {#if selectedPreview.hasAmbiguous}
-              <Badge tone="accent">Ambiguous fit</Badge>
-            {/if}
-            {#if selectedPreview.hasFallback}
-              <Badge tone="accent">Fallback</Badge>
-            {/if}
-            {#if !selectedPreview.hasMissingOrVacant && !selectedPreview.hasAmbiguous && !selectedPreview.hasFallback}
-              <Badge tone="positive">Exact fit</Badge>
-            {/if}
+            {#each previewBadges as badge (badge.label)}
+              <Badge tone={badge.tone}>{badge.label}</Badge>
+            {/each}
           </div>
         </div>
         <p class="ui-micro mt-0.5 text-muted-foreground">

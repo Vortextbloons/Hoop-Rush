@@ -24,6 +24,7 @@
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
+  import Button from '#lib/components/ui/Button.svelte';
 
   let { roomId }: { roomId: string } = $props();
   const controller = new CapRushMultiplayerController(untrack(() => roomId));
@@ -125,14 +126,14 @@
       {#if view?.connection === 'error'}
         <Alert class="mb-3" tone="danger">
           {#snippet actions()}
-            <button
-              type="button"
-              class="min-h-11 rounded-lg border border-destructive/50 px-3 text-xs font-bold text-destructive outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            <Button
+              tone="secondary"
+              size="sm"
               disabled={controller.busy}
               onclick={() => void controller.reconnect()}
             >
               Reconnect
-            </button>
+            </Button>
           {/snippet}
           Your connection to this room was interrupted. The room is kept — nothing was lost.
         </Alert>
@@ -159,14 +160,9 @@
           <SectionHeading title="Room unavailable" level={2} />
           <Alert class="mt-1" tone="danger">{controller.error}</Alert>
           <div class="mt-3 flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              class="inline-flex min-h-11 items-center justify-center rounded-xl border border-primary/50 bg-primary/10 px-4 text-sm font-bold text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
-              disabled={controller.loading}
-              onclick={() => void controller.retryLoad()}
-            >
+            <Button disabled={controller.loading} onclick={() => void controller.retryLoad()}>
               {controller.loading ? 'Retrying…' : 'Try again'}
-            </button>
+            </Button>
             <a
               class="inline-flex min-h-11 items-center font-bold text-primary"
               href={resolve('/multiplayer')}>Return to the lobby</a
@@ -184,7 +180,7 @@
           <p class="text-sm text-muted-foreground">Opening the room…</p>
         </div>
       {:else if game.phase === 'lobby'}
-        <Panel as="section" padding="none" class="flex flex-col gap-4 p-4 sm:p-5">
+        <Panel as="section" padding="none" class="flex min-w-0 flex-col gap-4 p-4 sm:p-5">
           <SectionHeading
             eyebrow="Lobby"
             eyebrowTone="muted"
@@ -197,21 +193,24 @@
             {/snippet}
           </SectionHeading>
 
-          <div class="grid gap-2 sm:grid-cols-2">
+          <div class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">
             {#each seatOrder(seat) as entry (entry)}
               {@const member = memberByName.get(entry) ?? null}
+              {@const seatName = member?.displayName ?? (entry === seat ? 'You' : 'Open seat')}
               <article
-                class="rounded-xl border px-3 py-2.5 {entry === seat
+                class="min-w-0 rounded-xl border px-3 py-2.5 {entry === seat
                   ? 'border-primary/40 bg-card'
                   : 'border-border bg-surface-1'}"
                 data-seat={entry}
               >
-                <div class="flex items-center justify-between gap-2">
-                  <p class="ui-micro">
+                <div class="flex min-w-0 items-center justify-between gap-2">
+                  <p class="ui-micro truncate">
                     {entry === seat ? 'You' : 'Opponent'} · {seatLabel(entry)}
                   </p>
                   <span
-                    class="ui-micro {member?.online ? 'text-positive' : 'text-muted-foreground'}"
+                    class="ui-micro shrink-0 {member?.online
+                      ? 'text-positive'
+                      : 'text-muted-foreground'}"
                   >
                     {member === null
                       ? 'Open seat'
@@ -223,9 +222,10 @@
                   </span>
                 </div>
                 <p
-                  class="mt-1 truncate font-display text-lg font-extrabold uppercase tracking-tight"
+                  class="mt-1 min-w-0 truncate font-display text-lg font-extrabold uppercase tracking-tight"
+                  title={seatName}
                 >
-                  {member?.displayName ?? (entry === seat ? 'You' : 'Open seat')}
+                  {seatName}
                 </p>
               </article>
             {/each}
@@ -240,17 +240,15 @@
                     : 'Recruitment starts automatically once your opponent is online.'}
                 </p>
               {:else}
-                <button
-                  type="button"
-                  class="inline-flex min-h-11 w-fit items-center justify-center rounded-xl border border-primary/50 bg-primary/10 px-4 text-sm font-bold text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+                <Button
+                  class="w-fit"
                   disabled={controller.busy || !bothOnline}
                   onclick={() => {
-                    autoStart.retry(roomId);
-                    void controller.startLeague();
+                    void autoStart.retry(roomId);
                   }}
                 >
                   {autoStart.failed ? 'Retry start' : 'Start recruitment'}
-                </button>
+                </Button>
               {/if}
               {#if !bothOnline}
                 <p class="text-xs text-muted-foreground" role="status">

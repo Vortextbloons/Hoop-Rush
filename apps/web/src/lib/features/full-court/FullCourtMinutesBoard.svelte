@@ -9,6 +9,7 @@
     clampFullCourtPlayerMinutes,
     type FullCourtTeamMinutesRow,
   } from './full-court-coaching-presenter.ts';
+  import FullCourtMeter from './FullCourtMeter.svelte';
   import FullCourtPortrait from './FullCourtPortrait.svelte';
 
   let {
@@ -24,11 +25,7 @@
     onToggleLock,
     onSit,
   }: {
-    groups: readonly {
-      label: string;
-      rows: readonly FullCourtTeamMinutesRow[];
-      total: number;
-    }[];
+    groups: readonly { label: string; rows: readonly FullCourtTeamMinutesRow[]; total: number }[];
     summary: string;
     displayedMinutes: number;
     locked: boolean;
@@ -49,168 +46,166 @@
     { label: 'Bench 8', value: 8 },
     { label: 'Sit 0', value: 0 },
   ] as const;
+  const LOAD_FILL = {
+    negative: 'bg-negative',
+    accent: 'bg-accent',
+    muted: 'bg-muted-foreground',
+  } as const;
+  const LOAD_TEXT = {
+    negative: 'text-negative',
+    accent: 'text-accent',
+    muted: 'text-muted-foreground',
+  } as const;
+  const STEP_CLASS =
+    'grid size-8 shrink-0 place-items-center rounded-md border border-line-soft bg-surface-2 text-muted-foreground outline-none hover:border-primary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40';
 
   function roleLabel(row: FullCourtTeamMinutesRow): string {
     if (row.starterSlot !== null) return `Starter ${String(row.starterSlot + 1)}`;
     return row.minutes === 0 ? 'Out of rotation' : 'Bench';
   }
 
-  function rangeFill(minutes: number): string {
-    return `--ui-range-progress: ${String((minutes / FULL_COURT_MAX_PLAYER_MINUTES) * 100)}%`;
-  }
-
-  function loadTone(load: number): 'negative' | 'accent' | 'muted' {
+  function loadTone(load: number): keyof typeof LOAD_FILL {
     if (load >= 60) return 'negative';
     return load >= 25 ? 'accent' : 'muted';
   }
-
-  function projectionTone(
-    projection: NonNullable<FullCourtTeamMinutesRow['projection']>,
-  ): 'fresh' | 'tired' | 'capped' {
-    if (projection.capped || projection.energy <= 0.35) return 'capped';
-    return projection.energy <= 0.6 ? 'tired' : 'fresh';
-  }
 </script>
 
-<div class="minute-summary">
-  <div
-    class="minute-meter"
-    role="img"
-    aria-label={`${String(displayedMinutes)} of ${String(FULL_COURT_MINUTE_TOTAL)} minutes assigned`}
-  >
-    <span
-      class="minute-meter-fill"
-      data-state={displayedMinutes === FULL_COURT_MINUTE_TOTAL
-        ? 'full'
-        : displayedMinutes > FULL_COURT_MINUTE_TOTAL
-          ? 'over'
-          : 'under'}
-      style:width={`${String(Math.min(100, (displayedMinutes / FULL_COURT_MINUTE_TOTAL) * 100))}%`}
-    ></span>
-  </div>
+<div class="mt-1.5">
+  <FullCourtMeter
+    percent={(displayedMinutes / FULL_COURT_MINUTE_TOTAL) * 100}
+    fillClass={displayedMinutes === FULL_COURT_MINUTE_TOTAL
+      ? 'bg-positive'
+      : displayedMinutes > FULL_COURT_MINUTE_TOTAL
+        ? 'bg-negative'
+        : 'bg-primary'}
+    ariaLabel={`${String(displayedMinutes)} of ${String(FULL_COURT_MINUTE_TOTAL)} minutes assigned`}
+  />
   <p
-    class="minute-summary-copy"
-    data-state={displayedMinutes === FULL_COURT_MINUTE_TOTAL ? 'full' : 'under'}
+    class="ui-micro mt-1.5 {displayedMinutes === FULL_COURT_MINUTE_TOTAL ? 'text-positive' : ''}"
     aria-live="polite"
   >
     {summary}
   </p>
 </div>
 
-<div class="minute-groups">
+<div class="mt-3 grid gap-3 lg:grid-cols-2">
   {#each groups as group (group.label)}
-    <section class="minute-group" aria-label={`${group.label} minutes`}>
-      <header class="minute-group-head">
+    <section aria-label={`${group.label} minutes`}>
+      <header class="flex items-baseline justify-between gap-2 px-0.5">
         <p class="ui-label" data-tone="muted">{group.label}</p>
         <p class="ui-micro">{group.total} min</p>
       </header>
-      <ul class="minute-list">
+      <ul class="mt-1.5 grid list-none gap-1.5 p-0">
         {#each group.rows as row (row.player.playerId)}
           {@const isLocked = lockedSet.has(row.player.playerId)}
-          <li class="minute-row" data-starter={row.starterSlot !== null} data-locked={isLocked}>
-            <div class="minute-portrait">
+          {@const load = loadTone(row.cumulativeLoad)}
+          <li
+            class="flex flex-wrap items-center gap-x-2.5 gap-y-2 rounded-xl border border-line-soft bg-surface-1 p-2.5 {row.starterSlot !==
+            null
+              ? 'border-l-[3px] border-l-primary/70'
+              : ''} {isLocked ? 'border-accent/45' : ''}"
+          >
+            <div class="flex min-w-0 flex-1 basis-52 items-center gap-2.5">
               <FullCourtPortrait player={row.player} {art} size="md" />
-            </div>
-            <div class="minute-id">
-              {#if onOpenPlayer}
-                <button
-                  type="button"
-                  class="minute-name cursor-pointer text-left underline decoration-dotted underline-offset-2 hover:decoration-solid"
-                  aria-label={`View profile for ${row.player.displayName}`}
-                  onclick={() => onOpenPlayer(row.player.playerId)}>{row.player.displayName}</button
-                >
-              {:else}
-                <span class="minute-name">{row.player.displayName}</span>
-              {/if}
-              <span class="minute-meta ui-micro flex flex-wrap items-center gap-x-1.5">
-                <span>{roleLabel(row)}</span>
-                <span aria-hidden="true">·</span>
-                <span>{formatPositions(row.player.positions)}</span>
-                {#if row.closer}
-                  <span class="text-accent">· Closer</span>
-                {/if}
-                {#if row.health !== null}
-                  <span
-                    class={row.health.tone === 'unavailable'
-                      ? 'text-negative'
-                      : row.health.tone === 'fatigued'
-                        ? 'text-accent'
-                        : ''}
+              <div class="grid min-w-0 gap-0.5">
+                {#if onOpenPlayer}
+                  <button
+                    type="button"
+                    class="block max-w-full truncate text-left text-[13px] leading-tight font-bold outline-none underline decoration-dotted underline-offset-2 hover:decoration-solid focus-visible:ring-2 focus-visible:ring-ring"
+                    aria-label={`View profile for ${row.player.displayName}`}
+                    onclick={() => onOpenPlayer(row.player.playerId)}
+                    >{row.player.displayName}</button
                   >
-                    · {row.health.label}
-                  </span>
-                {/if}
-                {#if row.player.overall != null}
-                  <span>· {row.player.overall} OVR</span>
-                {/if}
-              </span>
-              <div class="minute-load">
-                <span class="minute-load-label">Workload</span>
-                <span
-                  class="minute-load-track"
-                  role="img"
-                  aria-label={`Cumulative workload for ${row.player.displayName}: ${String(row.cumulativeLoad)}%`}
-                  data-tone={loadTone(row.cumulativeLoad)}
-                >
-                  <span
-                    class="minute-load-fill"
-                    style:width={`${String(Math.min(100, Math.max(0, row.cumulativeLoad)))}%`}
-                  ></span>
-                </span>
-                <span class="minute-load-value" data-tone={loadTone(row.cumulativeLoad)}>
-                  {row.cumulativeLoad}%
-                </span>
-              </div>
-              {#if row.projection !== null}
-                {@const projection = row.projection}
-                <div
-                  class="minute-projection"
-                  data-tone={projectionTone(projection)}
-                  aria-label={`Projected ${String(projection.minutes)} minutes and ${String(
-                    Math.round(projection.energy * 100),
-                  )} percent energy for ${row.player.displayName}`}
-                >
-                  <span class="minute-projection-label">Proj</span>
-                  <span class="minute-projection-value">{projection.minutes} min</span>
-                  <span class="minute-projection-sep" aria-hidden="true">·</span>
-                  <span class="minute-projection-energy"
-                    >{Math.round(projection.energy * 100)}% energy</span
+                {:else}
+                  <span class="truncate text-[13px] leading-tight font-bold"
+                    >{row.player.displayName}</span
                   >
-                  <span class="minute-projection-meter" aria-hidden="true">
+                {/if}
+                <span class="ui-micro flex min-h-4 flex-wrap items-center gap-x-1.5">
+                  <span>{roleLabel(row)}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{formatPositions(row.player.positions)}</span>
+                  {#if row.closer}<span class="text-accent">· Closer</span>{/if}
+                  {#if row.health !== null}
                     <span
-                      class="minute-projection-fill"
-                      style:width={`${Math.round(projection.energy * 100)}%`}
-                    ></span>
-                  </span>
+                      class={row.health.tone === 'unavailable'
+                        ? 'text-negative'
+                        : row.health.tone === 'fatigued'
+                          ? 'text-accent'
+                          : ''}
+                    >
+                      · {row.health.label}
+                    </span>
+                  {/if}
+                  {#if row.player.overall != null}
+                    <span>· {row.player.overall} OVR</span>
+                  {/if}
+                </span>
+                <span class="mt-0.5 flex items-center gap-1.5">
+                  <span class="ui-micro">Workload</span>
+                  <FullCourtMeter
+                    percent={row.cumulativeLoad}
+                    trackClass="h-1.5 w-12 shrink"
+                    fillClass={LOAD_FILL[load]}
+                    ariaLabel={`Cumulative workload for ${row.player.displayName}: ${String(row.cumulativeLoad)}%`}
+                  />
+                  <span class="ui-micro tabular-nums {LOAD_TEXT[load]}">{row.cumulativeLoad}%</span>
+                </span>
+                {#if row.projection !== null}
+                  {@const projection = row.projection}
+                  {@const energyFill =
+                    projection.capped || projection.energy <= 0.35
+                      ? 'bg-negative'
+                      : projection.energy <= 0.6
+                        ? 'bg-accent'
+                        : 'bg-positive'}
                   <span
-                    class="minute-projection-flag"
-                    data-visible={projection.capped}
-                    title="Fatigue and substitutions keep this player below the target"
-                    aria-hidden={projection.capped ? undefined : 'true'}
+                    class="mt-0.5 flex items-center gap-1 overflow-hidden font-mono text-[9px] whitespace-nowrap text-muted-foreground"
+                    aria-label={`Projected ${String(projection.minutes)} minutes and ${String(Math.round(projection.energy * 100))} percent energy for ${row.player.displayName}`}
                   >
-                    capped
+                    <span class="shrink-0 tracking-wide uppercase">Proj</span>
+                    <span class="shrink-0 font-semibold text-foreground tabular-nums"
+                      >{projection.minutes} min</span
+                    >
+                    <span aria-hidden="true" class="opacity-60">·</span>
+                    <span class="shrink-0">{Math.round(projection.energy * 100)}% energy</span>
+                    <FullCourtMeter
+                      percent={projection.energy * 100}
+                      trackClass="h-1 w-6 shrink-0"
+                      fillClass={energyFill}
+                      ariaHidden
+                    />
+                    <span
+                      class="shrink-0 rounded-full bg-negative/15 px-1.5 py-px text-[8px] font-bold tracking-wide text-negative uppercase {projection.capped
+                        ? ''
+                        : 'invisible'}"
+                      title="Fatigue and substitutions keep this player below the target"
+                      aria-hidden={projection.capped ? undefined : 'true'}
+                    >
+                      capped
+                    </span>
                   </span>
-                </div>
-              {/if}
+                {/if}
+              </div>
             </div>
 
             {#if readOnly}
-              <p class="minute-readout">
-                {row.minutes} <span>min</span>
+              <p class="ml-auto font-display text-xl font-extrabold tabular-nums">
+                {row.minutes} <span class="ui-micro">min</span>
               </p>
             {:else}
-              <div class="minute-control">
-                <div class="minute-stepper">
+              <div class="grid w-full min-w-44 flex-1 gap-1 sm:w-44 sm:flex-none">
+                <div class="flex items-center justify-between sm:justify-center sm:gap-1">
                   <button
                     type="button"
-                    class="minute-step"
+                    class={STEP_CLASS}
                     disabled={locked || row.minutes <= 0}
                     aria-label={`Decrease minutes for ${row.player.displayName}`}
                     onclick={() => onMinutes(row.player.playerId, row.minutes - 1)}
                   >
                     <Minus size={13} aria-hidden="true" />
                   </button>
-                  <label class="minute-value">
+                  <label class="inline-flex items-baseline gap-1 px-1">
                     <span class="sr-only">Minutes for {row.player.displayName}</span>
                     <input
                       type="number"
@@ -218,7 +213,7 @@
                       min="0"
                       max={FULL_COURT_MAX_PLAYER_MINUTES}
                       step="1"
-                      class="minute-input"
+                      class="min-h-8 w-12 border-b border-line-soft bg-transparent text-center font-mono text-sm tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       value={row.minutes}
                       disabled={locked}
                       oninput={(event) =>
@@ -227,11 +222,11 @@
                           clampFullCourtPlayerMinutes(event.currentTarget.valueAsNumber),
                         )}
                     />
-                    <span class="minute-unit" aria-hidden="true">min</span>
+                    <span class="ui-micro" aria-hidden="true">min</span>
                   </label>
                   <button
                     type="button"
-                    class="minute-step"
+                    class={STEP_CLASS}
                     disabled={locked || row.minutes >= FULL_COURT_MAX_PLAYER_MINUTES}
                     aria-label={`Increase minutes for ${row.player.displayName}`}
                     onclick={() => onMinutes(row.player.playerId, row.minutes + 1)}
@@ -241,13 +236,13 @@
                 </div>
                 <input
                   type="range"
-                  class="minute-slider ui-range"
+                  class="ui-range min-w-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                   min="0"
                   max={FULL_COURT_MAX_PLAYER_MINUTES}
                   step="1"
                   value={row.minutes}
                   disabled={locked}
-                  style={rangeFill(row.minutes)}
+                  style={`--ui-range-progress: ${String((row.minutes / FULL_COURT_MAX_PLAYER_MINUTES) * 100)}%`}
                   aria-label={`Minutes slider for ${row.player.displayName}`}
                   aria-valuetext={`${String(row.minutes)} minutes`}
                   oninput={(event) =>
@@ -258,9 +253,9 @@
                 />
               </div>
 
-              <div class="minute-actions">
+              <div class="flex items-center gap-1">
                 <select
-                  class="minute-preset"
+                  class="min-h-9 max-w-20 rounded-md border border-line-soft bg-surface-2 px-1 text-[11px] text-muted-foreground outline-none hover:border-primary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
                   value=""
                   disabled={locked}
                   aria-label={`Quick minute preset for ${row.player.displayName}`}
@@ -279,8 +274,9 @@
                 </select>
                 <button
                   type="button"
-                  class="minute-lock"
-                  data-locked={isLocked}
+                  class="grid size-9 shrink-0 place-items-center rounded-full border outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-45 {isLocked
+                    ? 'border-accent/60 bg-accent/15 text-accent'
+                    : 'border-line-soft bg-surface-2 text-muted-foreground hover:text-foreground'}"
                   disabled={locked}
                   aria-pressed={isLocked}
                   aria-label={isLocked
@@ -317,475 +313,3 @@
     </section>
   {/each}
 </div>
-
-<style>
-  .minute-summary {
-    margin-top: 0.6rem;
-  }
-
-  .minute-meter {
-    height: 0.5rem;
-    overflow: hidden;
-    border-radius: 999px;
-    background: var(--color-surface-3);
-  }
-
-  .minute-meter-fill {
-    display: block;
-    height: 100%;
-    border-radius: inherit;
-    background: var(--color-primary);
-    transition: width 140ms ease;
-  }
-
-  .minute-meter-fill[data-state='full'] {
-    background: var(--color-positive);
-  }
-
-  .minute-meter-fill[data-state='over'] {
-    background: var(--color-negative);
-  }
-
-  .minute-summary-copy {
-    margin: 0.35rem 0 0;
-    color: var(--color-muted-foreground);
-    font-family: var(--font-mono);
-    font-size: 0.625rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-  }
-
-  .minute-summary-copy[data-state='full'] {
-    color: var(--color-positive);
-  }
-
-  .minute-groups {
-    display: grid;
-    gap: 0.75rem;
-    margin-top: 0.7rem;
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  @media (min-width: 1024px) {
-    .minute-groups {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
-  .minute-group {
-    min-width: 0;
-  }
-
-  .minute-group-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.5rem;
-    padding: 0 0.15rem;
-  }
-
-  .minute-list {
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-    margin: 0.35rem 0 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .minute-row {
-    display: grid;
-    min-width: 0;
-    align-items: center;
-    gap: 0.4rem 0.5rem;
-    padding: 0.45rem 0.5rem;
-    border: 1px solid var(--color-line-soft);
-    border-radius: 0.7rem;
-    background: var(--color-surface-1);
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-areas:
-      'portrait id'
-      'portrait control'
-      'portrait actions';
-  }
-
-  @media (min-width: 640px) {
-    .minute-row {
-      grid-template-columns: auto minmax(0, 1fr) minmax(7.5rem, 10rem) auto;
-      grid-template-areas: 'portrait id control actions';
-    }
-  }
-
-  .minute-row[data-starter='true'] {
-    border-left: 3px solid color-mix(in srgb, var(--color-primary) 70%, var(--color-line-soft));
-  }
-
-  .minute-row[data-locked='true'] {
-    border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-line-soft));
-  }
-
-  .minute-portrait {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    grid-area: portrait;
-  }
-
-  .minute-id {
-    display: grid;
-    min-width: 0;
-    gap: 0.15rem;
-    grid-area: id;
-  }
-
-  .minute-meta {
-    min-height: 1.6rem;
-    align-content: flex-start;
-  }
-
-  .minute-name {
-    overflow: hidden;
-    font-size: 0.8125rem;
-    font-weight: 700;
-    line-height: 1.2;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .minute-load {
-    display: flex;
-    align-items: center;
-    gap: 0.375rem;
-    margin-top: 0.1rem;
-    min-width: 0;
-  }
-
-  .minute-load-label {
-    flex: none;
-    color: var(--color-muted-foreground);
-    font-size: 0.625rem;
-  }
-
-  .minute-load-track {
-    display: block;
-    height: 0.3rem;
-    min-width: 1.5rem;
-    flex: 0 1 3rem;
-    overflow: hidden;
-    border-radius: 999px;
-    background: var(--color-surface-3);
-  }
-
-  .minute-load-fill {
-    display: block;
-    height: 100%;
-    border-radius: inherit;
-    background: var(--color-muted-foreground);
-    transition: width 140ms ease;
-  }
-
-  .minute-load-track[data-tone='accent'] .minute-load-fill {
-    background: var(--color-accent);
-  }
-
-  .minute-load-track[data-tone='negative'] .minute-load-fill {
-    background: var(--color-negative);
-  }
-
-  .minute-load-value {
-    flex: none;
-    font-family: var(--font-mono);
-    font-size: 0.625rem;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .minute-load-value[data-tone='negative'] {
-    color: var(--color-negative);
-  }
-
-  .minute-load-value[data-tone='accent'] {
-    color: var(--color-accent);
-  }
-
-  .minute-load-value[data-tone='muted'] {
-    color: var(--color-muted-foreground);
-  }
-
-  .minute-projection {
-    display: flex;
-    flex-wrap: nowrap;
-    align-items: center;
-    gap: 0.3rem;
-    margin-top: 0.1rem;
-    overflow: hidden;
-    color: var(--color-muted-foreground);
-    font-family: var(--font-mono);
-    font-size: 0.5625rem;
-    font-weight: 700;
-    letter-spacing: 0.02em;
-    line-height: 1.2;
-    white-space: nowrap;
-  }
-
-  .minute-projection-meter {
-    display: block;
-    width: 1.6rem;
-    height: 0.25rem;
-    flex: none;
-    overflow: hidden;
-    border-radius: 999px;
-    background: var(--color-surface-3);
-  }
-
-  .minute-projection-fill {
-    display: block;
-    height: 100%;
-    border-radius: inherit;
-    background: var(--color-positive);
-  }
-
-  .minute-projection[data-tone='tired'] .minute-projection-fill {
-    background: var(--color-accent);
-  }
-
-  .minute-projection[data-tone='capped'] .minute-projection-fill {
-    background: var(--color-negative);
-  }
-
-  .minute-projection-label {
-    flex: none;
-    color: var(--color-muted-foreground);
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-  }
-
-  .minute-projection-value {
-    flex: none;
-    color: var(--color-foreground);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .minute-projection-sep {
-    flex: none;
-    opacity: 0.6;
-  }
-
-  .minute-projection-energy {
-    flex: none;
-  }
-
-  .minute-projection-flag {
-    flex: none;
-    padding: 0.05rem 0.3rem;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--color-negative) 14%, transparent);
-    color: var(--color-negative);
-    font-size: 0.5rem;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-  }
-
-  .minute-projection-flag[data-visible='false'] {
-    visibility: hidden;
-  }
-
-  .minute-control {
-    display: grid;
-    min-width: 0;
-    gap: 0.35rem;
-    grid-area: control;
-  }
-
-  .minute-readout {
-    margin: 0;
-    grid-area: control;
-    font-family: var(--font-display);
-    font-size: 1.15rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-    text-align: right;
-  }
-
-  .minute-readout span {
-    color: var(--color-muted-foreground);
-    font-family: var(--font-mono);
-    font-size: 0.55rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-  }
-
-  .minute-stepper {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 0.2rem;
-  }
-
-  @media (min-width: 640px) {
-    .minute-stepper {
-      justify-content: center;
-    }
-  }
-
-  .minute-step {
-    display: grid;
-    width: 1.7rem;
-    height: 1.7rem;
-    flex: none;
-    place-items: center;
-    border: 1px solid var(--color-line-soft);
-    border-radius: 0.4rem;
-    background: var(--color-surface-2);
-    color: var(--color-muted-foreground);
-    cursor: pointer;
-  }
-
-  .minute-step:hover:not(:disabled) {
-    border-color: var(--color-primary);
-    color: var(--color-foreground);
-  }
-
-  .minute-step:disabled {
-    cursor: not-allowed;
-    opacity: 0.4;
-  }
-
-  .minute-value {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 0.15rem;
-    padding: 0 0.2rem;
-  }
-
-  .minute-input {
-    width: 2.1rem;
-    min-height: 1.7rem;
-    padding: 0 0.1rem;
-    border: 0;
-    border-bottom: 1px solid var(--color-line-soft);
-    background: transparent;
-    color: var(--color-foreground);
-    font-family: var(--font-mono);
-    font-size: 0.8125rem;
-    font-variant-numeric: tabular-nums;
-    text-align: center;
-  }
-
-  .minute-input:focus-visible {
-    outline: 2px solid var(--color-ring);
-    outline-offset: 1px;
-  }
-
-  .minute-unit {
-    color: var(--color-muted-foreground);
-    font-family: var(--font-mono);
-    font-size: 0.5rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-  }
-
-  .minute-slider {
-    width: 100%;
-    min-width: 0;
-    margin: 0;
-    cursor: pointer;
-  }
-
-  .minute-slider:disabled {
-    cursor: not-allowed;
-    opacity: 0.55;
-  }
-
-  .minute-actions {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 0.25rem;
-    grid-area: actions;
-  }
-
-  .minute-actions :global(.ui-btn) {
-    min-height: 1.8rem;
-    padding-block: 0.25rem;
-    padding-inline: 0.5rem;
-  }
-
-  .minute-preset {
-    min-height: var(--ui-control-height-sm);
-    max-width: 4.75rem;
-    padding: 0 0.25rem;
-    border: 1px solid var(--color-line-soft);
-    border-radius: 0.4rem;
-    background: var(--color-surface-2);
-    color: var(--color-muted-foreground);
-    font-family: var(--font-mono);
-    font-size: 0.55rem;
-    font-weight: 700;
-    letter-spacing: 0.03em;
-    cursor: pointer;
-  }
-
-  .minute-preset:hover:not(:disabled) {
-    border-color: var(--color-primary);
-    color: var(--color-foreground);
-  }
-
-  .minute-preset:disabled {
-    cursor: not-allowed;
-    opacity: 0.45;
-  }
-
-  .minute-lock {
-    display: grid;
-    width: 1.8rem;
-    height: 1.8rem;
-    place-items: center;
-    border: 1px solid var(--color-line-soft);
-    border-radius: 0.4rem;
-    background: var(--color-surface-2);
-    color: var(--color-muted-foreground);
-    cursor: pointer;
-  }
-
-  .minute-lock[data-locked='true'] {
-    border-color: color-mix(in srgb, var(--color-accent) 60%, transparent);
-    background: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface-2));
-    color: var(--color-accent);
-  }
-
-  .minute-lock:disabled {
-    cursor: not-allowed;
-    opacity: 0.45;
-  }
-
-  @media (max-width: 639px) {
-    .minute-actions {
-      justify-content: flex-start;
-      flex-wrap: wrap;
-      gap: 0.4rem;
-    }
-
-    .minute-actions :global(.ui-btn) {
-      margin-inline-start: auto;
-    }
-
-    .minute-stepper {
-      width: 100%;
-      justify-content: space-between;
-    }
-
-    .minute-preset {
-      max-width: 5.75rem;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .minute-meter-fill,
-    .minute-load-fill {
-      transition: none;
-    }
-  }
-</style>

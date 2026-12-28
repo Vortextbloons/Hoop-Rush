@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'bun:test';
+import { afterEach, describe, expect, it, vi } from 'bun:test';
 import {
   DRAFT_DUEL_AUTOPICK_VERSION,
   DRAFT_DUEL_TAPE_VERSION,
@@ -334,6 +334,8 @@ describe('DexieDraftDuelRepository', () => {
     expect(active?.verification).toEqual([entry]);
     const rows = await repo.loadResults(ROOM_ID);
     expect(rows[0]?.verified).toBe(true);
+    await repo.saveResult(buildGameOutput(1, 'dd-game-verified-again'));
+    expect((await repo.loadResults(ROOM_ID))[0]?.verified).toBe(true);
     const mismatch = buildVerification(1, 'mismatch');
     await repo.saveVerification(ROOM_ID, [mismatch]);
     expect((await repo.loadResults(ROOM_ID))[0]?.verified).toBe(false);
@@ -345,14 +347,15 @@ describe('DexieDraftDuelRepository', () => {
     await repo.saveActive(buildActiveState());
     await repo.appendCommands(ROOM_ID, [buildCommand(0), buildCommand(1)]);
     await repo.saveResult(buildGameOutput(1, 'dd-game-complete'));
-    await repo.complete({
+    const recap = {
       roomId: ROOM_ID,
-      champion: 'p1',
-      series: { ...buildSeries(), p1Wins: 4, champion: 'p1' },
+      champion: 'p1' as const,
+      series: { ...buildSeries(), p1Wins: 4, champion: 'p1' as const },
       mvp: buildMvp(),
       standouts: [buildStandout()],
       games: 6,
-    });
+    };
+    await repo.complete(recap);
     expect(await repo.loadActive(ROOM_ID)).toBeNull();
     expect(await repo.loadCommands(ROOM_ID)).toEqual([]);
     const results = await repo.loadResults(ROOM_ID);
@@ -370,6 +373,56 @@ describe('DexieDraftDuelRepository', () => {
     expect(history[0]?.roomId).toBe(ROOM_ID);
     expect(history[0]?.champion).toBe('p1');
     expect(history[0]?.gameCount).toBe(6);
+    await repo.complete(recap);
+    expect(await repo.loadActive(ROOM_ID)).toBeNull();
+    expect(await repo.loadCommands(ROOM_ID)).toEqual([]);
+    expect(await repo.loadResults(ROOM_ID)).toHaveLength(1);
+    expect((await repo.loadCompleted(ROOM_ID))?.champion).toBe('p1');
+    expect(await repo.listHistory()).toHaveLength(1);
+    db.close();
+  });
+
+  it('rolls back completion writes when a write fails', async () => {
+    const { db, repo } = createRepository('draft-duel-rollback');
+    const series = buildSeries(['p1', 'p1', 'p1', 'p1']);
+    await repo.saveActive(
+      buildActiveState({
+        phase: 'championship',
+        draft: buildDraftWithLineups(78, 84),
+        series,
+      }),
+    );
+    await repo.appendCommands(ROOM_ID, [buildCommand(0)]);
+    for (const game of series.games) {
+      await repo.saveResult(
+        buildOutcome(game.gameNumber, game.winner, 7, `dd-rollback-${String(game.gameNumber)}`),
+      );
+    }
+    await repo.saveVerification(
+      ROOM_ID,
+      series.games.map((game) =>
+        buildVerification(game.gameNumber, 'verified', resultDigest(game.gameNumber)),
+      ),
+    );
+    const spy = vi.spyOn(db.draftDuelHistory, 'put').mockImplementation(() => {
+      throw new Error('injected-draft-duel-write-failure');
+    });
+    await expect(
+      repo.complete({
+        roomId: ROOM_ID,
+        champion: 'p1',
+        series,
+        mvp: null,
+        standouts: [],
+        games: series.games.length,
+      }),
+    ).rejects.toThrow('injected-draft-duel-write-failure');
+    spy.mockRestore();
+    expect(await repo.loadActive(ROOM_ID)).not.toBeNull();
+    expect(await repo.loadCommands(ROOM_ID)).toHaveLength(1);
+    expect(await repo.loadResults(ROOM_ID)).toHaveLength(4);
+    expect(await repo.loadCompleted(ROOM_ID)).toBeNull();
+    expect(await repo.listHistory()).toEqual([]);
     db.close();
   });
 
@@ -398,14 +451,15 @@ describe('DexieDraftDuelRepository', () => {
         buildVerification(game.gameNumber, 'verified', resultDigest(game.gameNumber)),
       ),
     );
-    await repo.complete({
+    const recap = {
       roomId: ROOM_ID,
-      champion: 'p1',
+      champion: 'p1' as const,
       series,
       mvp: null,
       standouts: [],
       games: series.games.length,
-    });
+    };
+    await repo.complete(recap);
     const unlocks = await profiles.listUnlocks(bindingId);
     expect(unlocks).toContain('bring-out-the-brooms');
     expect(unlocks).toContain('upset-of-the-year');
@@ -415,6 +469,15 @@ describe('DexieDraftDuelRepository', () => {
       (entry) => entry.id === 'bring-out-the-brooms',
     );
     expect(reveal?.evidence).not.toContain(ROOM_ID);
+    const profile = await profiles.loadBound(bindingId);
+    expect(profile?.games).toBe(4);
+    expect(profile?.wins).toBe(4);
+    expect(profile?.multiplayerStreak).toBe(1);
+    const revealsBefore = await profiles.listAchievementReveals(bindingId);
+    await repo.complete(recap);
+    expect(await profiles.loadBound(bindingId)).toEqual(profile);
+    expect(await profiles.listAchievementReveals(bindingId)).toEqual(revealsBefore);
+    expect(await repo.listHistory()).toHaveLength(1);
     db.close();
   });
 

@@ -164,20 +164,30 @@ test('folds an earlier game for one team into the line after the athlete moves t
     }
 
     // One game the athlete played for a former team (team A) at home, and a
-    // later game their current team (team B) hosts. Both boxes are credited to
-    // the athlete, which is what a same-season roster move leaves saved.
-    const laterHome = created.universe.fixtures.find(
-      (fixture) => fixture.homeFranchiseId === signed,
-    );
-    if (laterHome === undefined) throw new Error('Expected a current-team home game');
-    const opponent = laterHome.awayFranchiseId;
-    const earlierHome = created.universe.fixtures.find(
-      (fixture) =>
-        fixture.scheduleOrder < laterHome.scheduleOrder &&
-        fixture.awayFranchiseId === opponent &&
-        fixture.homeFranchiseId !== signed,
-    );
-    if (earlierHome === undefined) throw new Error('Expected an earlier former-team home game');
+    // later game their current team (team B) hosts the same opponent. Both
+    // boxes are credited to the athlete, which is what a same-season roster
+    // move leaves saved. Pick a deterministic pair from the whole schedule so
+    // the test does not depend on the athlete's first home game having a
+    // qualifying earlier game.
+    let earlierHome: HoopLegacyUniverse['fixtures'][number] | undefined;
+    let laterHome: HoopLegacyUniverse['fixtures'][number] | undefined;
+    for (const fixture of created.universe.fixtures) {
+      if (fixture.homeFranchiseId !== signed) continue;
+      const earlier = created.universe.fixtures.find(
+        (candidate) =>
+          candidate.scheduleOrder < fixture.scheduleOrder &&
+          candidate.awayFranchiseId === fixture.awayFranchiseId &&
+          candidate.homeFranchiseId !== signed,
+      );
+      if (earlier !== undefined) {
+        earlierHome = earlier;
+        laterHome = fixture;
+        break;
+      }
+    }
+    if (earlierHome === undefined || laterHome === undefined) {
+      throw new Error('Expected an earlier former-team home game');
+    }
 
     const earlierBox = boxOf({
       universe: created.universe,

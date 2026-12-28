@@ -72,18 +72,18 @@ import {
   hoopLegacySaveConflict as seasonConflict,
   hoopLegacyStaleOutcome,
   hoopLegacyStoredOffseasonCommand,
+  type HoopLegacyCommandOutcome,
 } from './command-execution.ts';
 import { hoopLegacyPinnedPlayerVersionId, toHoopLegacySimulationPlayer } from './game.ts';
 import { hoopLegacyInitialSeasonCheckpoint } from './season-game.ts';
 import { buildHoopLegacySeasonStatLine } from './season-summary.ts';
-import { hoopLegacyUniverseFixtures } from './universe.ts';
+import { hoopLegacyOpenInputSchema, hoopLegacyUniverseFixtures } from './universe.ts';
 import type { HoopLegacySeasonDependencies } from './ports.ts';
 
 export const HOOP_LEGACY_OFFSEASON_MINIMUM_SALARY = 1_000_000;
 const HOOP_LEGACY_OFFSEASON_ROOKIE_CONTRACT_YEARS = 3;
 
-const openOffseasonSchema = z.object({ universeId: idSchema }).strict();
-export type OpenHoopLegacyOffseasonInput = z.input<typeof openOffseasonSchema>;
+export type OpenHoopLegacyOffseasonInput = z.input<typeof hoopLegacyOpenInputSchema>;
 
 export type AdvanceHoopLegacyOffseasonInput = Omit<
   z.input<typeof hoopLegacyOffseasonCommandSchema>,
@@ -125,18 +125,12 @@ export interface HoopLegacyOffseasonPlansSnapshot {
   readonly options: readonly HoopLegacyOffseasonPlanOption[];
 }
 
-export type HoopLegacyOffseasonOutcome =
-  | ({
-      readonly kind: 'committed' | 'replayed';
-      readonly receipt: HoopLegacyOffseasonReceipt;
-    } & HoopLegacyOffseasonSnapshot)
-  | {
-      readonly kind: 'stale';
-      readonly expectedRevision: number;
-      readonly actualRevision: number;
-      readonly expectedSeasonKey: string;
-      readonly actualSeasonKey: string;
-    };
+export type HoopLegacyOffseasonOutcome = HoopLegacyCommandOutcome<
+  HoopLegacyOffseasonReceipt,
+  HoopLegacyOffseasonSnapshot,
+  never,
+  { readonly expectedSeasonKey: string; readonly actualSeasonKey: string }
+>;
 
 export interface HoopLegacyLeagueHistory {
   readonly universe: HoopLegacyUniverse;
@@ -1229,7 +1223,7 @@ export async function openHoopLegacyLeagueHistory(
   input: OpenHoopLegacyOffseasonInput,
   dependencies: HoopLegacySeasonDependencies,
 ): Promise<HoopLegacyLeagueHistory | null> {
-  const parsed = openOffseasonSchema.parse(input);
+  const parsed = hoopLegacyOpenInputSchema.parse(input);
   const universe = await dependencies.repository.open(parsed.universeId);
   if (universe === null) return null;
   const editions = await dependencies.repository.listSeasonEditions(parsed.universeId, 0, 50);
@@ -1262,7 +1256,7 @@ export async function openHoopLegacyCareerRecap(
   input: OpenHoopLegacyOffseasonInput,
   dependencies: HoopLegacySeasonDependencies,
 ): Promise<HoopLegacyCareerRecap | null> {
-  const parsed = openOffseasonSchema.parse(input);
+  const parsed = hoopLegacyOpenInputSchema.parse(input);
   const universe = await dependencies.repository.open(parsed.universeId);
   if (universe === null) return null;
   const career = universe.career ?? null;
@@ -1296,7 +1290,7 @@ export async function openHoopLegacyOffseasonPlans(
   input: OpenHoopLegacyOffseasonInput,
   dependencies: HoopLegacySeasonDependencies,
 ): Promise<HoopLegacyOffseasonPlansSnapshot | null> {
-  const parsed = openOffseasonSchema.parse(input);
+  const parsed = hoopLegacyOpenInputSchema.parse(input);
   const universe = await dependencies.repository.open(parsed.universeId);
   if (universe === null) return null;
   const career = universe.career ?? null;

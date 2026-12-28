@@ -1487,6 +1487,245 @@ test('commits an in-season skill block with its live ratings and overall atomica
   }
 });
 
+test('validates v2 in-season development only for rostered athletes and rejects free-agent-only or missing athletes', async () => {
+  const { db, repository } = await openRepository('legacy-in-season-development-v2');
+  try {
+    const scenarios = [
+      { label: 'rostered', placement: 'rostered', stale: false },
+      { label: 'free-agent', placement: 'free-agent', stale: false },
+      { label: 'free-agent-stale', placement: 'free-agent', stale: true },
+      { label: 'missing', placement: 'missing', stale: false },
+    ] as const;
+
+    for (const scenario of scenarios) {
+      const universeId = `legacy-development-v2-${scenario.label}`;
+      const base = makeUniverse(universeId);
+      const fixture = base.fixtures[0];
+      if (fixture === undefined) throw new Error('Missing development fixture');
+      const franchiseId = fixture.homeFranchiseId;
+      const leagueBase = canonicalLeagueOf(base);
+      const teamIndex = leagueBase.teams.findIndex((team) => team.franchiseId === franchiseId);
+      const team = leagueBase.teams[teamIndex];
+      if (team === undefined) throw new Error('Missing development team');
+      const target = team.roster[0];
+      if (target === undefined) throw new Error('Missing development target');
+      const targetPlayerId = playerIdSchema.parse(target.player.playerId);
+      const controlledState = {
+        player: makeCareerProspect().player,
+        personId: CAREER_PERSON_ID,
+        age: 20,
+        contract: { yearsRemaining: 2, annualSalary: 1_000_000 },
+        potentialOverall: 82,
+        availability: { playerId: CAREER_PLAYER_ID, available: true },
+        development: { bankedPoints: 0, plan: null },
+      };
+      const teams = leagueBase.teams.map((candidate, index) => {
+        if (index !== teamIndex) return candidate;
+        const roster = candidate.roster.filter(
+          (state) =>
+            scenario.placement === 'rostered' || state.player.playerId !== target.player.playerId,
+        );
+        return { ...candidate, roster: [...roster, controlledState] };
+      });
+      const freeAgents = scenario.placement === 'free-agent' ? [target] : [];
+      const universe = hoopLegacyUniverseSchema.parse({
+        ...base,
+        career: draftedCareer(franchiseId),
+        league: { version: 2, teams, freeAgents },
+      });
+      await repository.create(universe);
+      const rating = 'threePoint' as const;
+      const before = target.player.ratings[rating];
+      const current = scenario.stale ? before + 1 : before;
+      const cap = current + 4;
+      const after = current + 2;
+      const points = 2;
+      const overallBefore = hoopLegacyOverallOf(target.player.ratings, target.player.positions);
+      const overallAfter = hoopLegacyOverallOf(
+        { ...target.player.ratings, [rating]: after },
+        target.player.positions,
+      );
+      const offer = hoopLegacyDevelopmentOfferSchema.parse({
+        offerId: idSchema.parse(`hl-development-${scenario.label}`),
+        playerId: targetPlayerId,
+        franchiseId,
+        seasonKey: universe.seasonKey,
+        fixtureId: fixture.fixtureId,
+        scheduleOrder: fixture.scheduleOrder,
+        gameNumber: 21,
+        available: true,
+        options: [{ rating, current, cap, headroom: cap - current, points }],
+        createdAtIso: '2026-11-28T13:00:00.000Z',
+      });
+      const recap = hoopLegacyDevelopmentRecapSchema.parse({
+        offerId: offer.offerId,
+        playerId: offer.playerId,
+        rating,
+        before: current,
+        after,
+        cap,
+        points,
+        overallBefore,
+        overallAfter,
+        applied: true,
+        reason: 'applied',
+        scheduleOrder: fixture.scheduleOrder,
+        committedAtIso: '2026-11-28T13:05:00.000Z',
+      });
+      const decision = hoopLegacyPregameDecisionSchema.parse({
+        schemaVersion: 1,
+        decisionId: idSchema.parse(`hl-decision-${scenario.label}`),
+        kind: 'pregame-approach',
+        phase: 'regular-season',
+        universeId,
+        seasonKey: universe.seasonKey,
+        fixtureId: fixture.fixtureId,
+        homeFranchiseId: fixture.homeFranchiseId,
+        awayFranchiseId: fixture.awayFranchiseId,
+        scheduleOrder: fixture.scheduleOrder,
+        round: null,
+        seriesSlot: null,
+        gameOrdinal: null,
+        franchiseId,
+        opponentFranchiseId: fixture.awayFranchiseId,
+        side: 'home',
+        playerId: targetPlayerId,
+        role: { assignment: 'rotation', minutesPerGame: 18 },
+        options: ['scoring-load', 'creation-load', 'defensive-assignment'],
+        createdAtIso: '2026-11-28T13:00:00.000Z',
+      });
+      const initialSeason = hoopLegacySeasonCheckpointSchema.parse({
+        schemaVersion: 1,
+        universeId,
+        seasonKey: universe.seasonKey,
+        stage: 'regular-season',
+        pendingDecision: null,
+        playoffGamesPlayed: 0,
+        championFranchiseId: null,
+        runnerUpFranchiseId: null,
+        summaryId: null,
+        completedAtIso: null,
+        updatedAtIso: '2026-11-28T13:00:00.000Z',
+      });
+      const queued = await repository.commitSeasonBatch(
+        hoopLegacySeasonBatchCommitInputSchema.parse({
+          command: {
+            universeId,
+            expectedRevision: 0,
+            expectedFixtureIndex: 0,
+            commandId: idSchema.parse(`legacy-development-queue-${scenario.label}`),
+            maxFixtures: 1,
+            committedAtIso: '2026-11-28T13:00:00.000Z',
+          },
+          universe: { ...universe, revision: 1, nextFixtureIndex: 0 },
+          checkpoint: {
+            ...initialSeason,
+            pendingDecision: decision,
+            pendingDevelopment: offer,
+          },
+          facts: [],
+        }),
+      );
+      expect(queued.status).toBe('committed');
+
+      const facts = makeGameFacts(universe, 0);
+      const nextPlayer = {
+        ...target.player,
+        ratings: { ...target.player.ratings, [rating]: after },
+        overall: overallAfter,
+      };
+      const currentLeague = universe.league;
+      if (currentLeague?.version !== 2) throw new Error('expected a canonical v2 league');
+      const nextTeams = currentLeague.teams.map((candidate, index) =>
+        scenario.placement === 'rostered' && index === teamIndex
+          ? {
+              ...candidate,
+              roster: candidate.roster.map((state) =>
+                state.player.playerId === targetPlayerId ? { ...state, player: nextPlayer } : state,
+              ),
+            }
+          : candidate,
+      );
+      const nextFreeAgents =
+        scenario.placement === 'free-agent'
+          ? currentLeague.freeAgents.map((state) =>
+              state.player.playerId === targetPlayerId ? { ...state, player: nextPlayer } : state,
+            )
+          : currentLeague.freeAgents;
+      const choiceInput = hoopLegacyPregameChoiceCommitInputSchema.parse({
+        command: {
+          universeId,
+          expectedRevision: 1,
+          commandId: idSchema.parse(`legacy-development-choice-${scenario.label}`),
+          decisionId: decision.decisionId,
+          approach: 'scoring-load',
+          development: { offerId: offer.offerId, rating },
+          committedAtIso: '2026-11-28T13:05:00.000Z',
+        },
+        universe: {
+          ...universe,
+          revision: 2,
+          nextFixtureIndex: 1,
+          league: { ...currentLeague, teams: nextTeams, freeAgents: nextFreeAgents },
+        },
+        checkpoint: {
+          ...initialSeason,
+          pendingDecision: null,
+          pendingDevelopment: null,
+          lastDevelopment: recap,
+          health: healthAfterFacts([facts]),
+          updatedAtIso: '2026-11-28T13:05:00.000Z',
+        },
+        decision,
+        facts,
+        applied: {
+          playerId: targetPlayerId,
+          approach: 'scoring-load',
+          applied: true,
+          note: 'applied',
+          requestedMinutes: 18,
+          assignedOpponentPlayerId: null,
+        },
+        development: { offer, outcome: recap },
+      });
+
+      if (scenario.placement === 'rostered') {
+        const choice = await repository.commitPregameChoice(choiceInput);
+        expect(choice.status).toBe('committed');
+        expect(choice.receipt.development).toEqual(recap);
+        const saved = await repository.open(universeId);
+        const savedLeague = saved?.league;
+        if (savedLeague?.version !== 2) throw new Error('expected a saved v2 league');
+        const savedTeam = savedLeague.teams[teamIndex];
+        const savedTarget = savedTeam?.roster.find(
+          (state) => state.player.playerId === targetPlayerId,
+        );
+        expect(savedTarget?.player.ratings[rating]).toBe(after);
+        expect(savedTarget?.player.overall).toBe(overallAfter);
+        expect(savedLeague.freeAgents).toEqual([]);
+      } else {
+        const error = await rejectionOf(repository.commitPregameChoice(choiceInput));
+        expect(error).toMatchObject({
+          name: 'SaveConflictError',
+          message: 'Hoop Legacy development lost its controlled athlete',
+        });
+        const saved = await repository.open(universeId);
+        expect(saved?.revision).toBe(1);
+        if (scenario.placement === 'free-agent') {
+          const savedLeague = saved?.league;
+          if (savedLeague?.version !== 2) throw new Error('expected a saved v2 league');
+          const savedFreeAgent = savedLeague.freeAgents.find(
+            (state) => state.player.playerId === targetPlayerId,
+          );
+          expect(savedFreeAgent?.player.ratings[rating]).toBe(before);
+        }
+      }
+    }
+  } finally {
+    db.close();
+  }
+});
+
 test('stores compact season batch commands and rejects a reused command with altered facts', async () => {
   const { db, repository } = await openRepository('legacy-compact-season-command');
   try {

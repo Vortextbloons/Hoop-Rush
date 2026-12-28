@@ -42,6 +42,7 @@ import {
   hoopLegacyStaleOutcome,
   hoopLegacyStaleOutcomeForSaveError,
   hoopLegacyStoredSeasonCommand,
+  type HoopLegacyCommandOutcome,
 } from './command-execution.ts';
 import { assertHoopLegacyGameFacts, hoopLegacyRebaseOpeningHealth } from './game.ts';
 import {
@@ -65,19 +66,17 @@ import type {
   HoopLegacySeasonDependencies,
   HoopLegacySeasonRepositoryPort,
 } from './ports.ts';
+import { hoopLegacyOpenInputSchema } from './universe.ts';
 
 const MAX_SEASON_BATCH = 64;
 
-const openSeasonSchema = z.object({ universeId: idSchema }).strict();
-export type OpenHoopLegacySeasonInput = z.input<typeof openSeasonSchema>;
+export type OpenHoopLegacySeasonInput = z.input<typeof hoopLegacyOpenInputSchema>;
 const openSeasonSummarySchema = z
   .object({ universeId: idSchema, seasonKey: z.string().min(1).max(16) })
   .strict();
 export type OpenHoopLegacySeasonSummaryInput = z.input<typeof openSeasonSummarySchema>;
-const openSeasonStatLineSchema = z.object({ universeId: idSchema }).strict();
-export type OpenHoopLegacySeasonStatLineInput = z.input<typeof openSeasonStatLineSchema>;
-const openPostseasonSchema = z.object({ universeId: idSchema }).strict();
-export type OpenHoopLegacyPostseasonInput = z.input<typeof openPostseasonSchema>;
+export type OpenHoopLegacySeasonStatLineInput = z.input<typeof hoopLegacyOpenInputSchema>;
+export type OpenHoopLegacyPostseasonInput = z.input<typeof hoopLegacyOpenInputSchema>;
 
 /** A bracket derived only from the facts pinned to the displayed season. */
 export interface HoopLegacyPostseasonSnapshot {
@@ -133,45 +132,25 @@ export type AdvanceHoopLegacyPlayoffsInput = {
   readonly committedAtIso: string;
 };
 
-export type HoopLegacySeasonOutcome =
-  | ({
-      readonly kind: 'committed' | 'replayed';
-      readonly receipt: HoopLegacySeasonBatchReceipt;
-    } & HoopLegacySeasonSnapshot)
+export type HoopLegacySeasonOutcome = HoopLegacyCommandOutcome<
+  HoopLegacySeasonBatchReceipt,
+  HoopLegacySeasonSnapshot,
   | ({ readonly kind: 'postseason-required' } & HoopLegacySeasonSnapshot)
-  | ({ readonly kind: 'season-complete' } & HoopLegacySeasonSnapshot)
-  | {
-      readonly kind: 'stale';
-      readonly expectedRevision: number;
-      readonly actualRevision: number;
-      readonly expectedFixtureIndex: number;
-      readonly actualFixtureIndex: number;
-    };
+  | ({ readonly kind: 'season-complete' } & HoopLegacySeasonSnapshot),
+  { readonly expectedFixtureIndex: number; readonly actualFixtureIndex: number }
+>;
 
-export type HoopLegacyPregameChoiceOutcome =
-  | ({
-      readonly kind: 'committed' | 'replayed';
-      readonly receipt: HoopLegacyPregameChoiceReceipt;
-    } & HoopLegacySeasonSnapshot)
-  | {
-      readonly kind: 'stale';
-      readonly expectedRevision: number;
-      readonly actualRevision: number;
-    };
+export type HoopLegacyPregameChoiceOutcome = HoopLegacyCommandOutcome<
+  HoopLegacyPregameChoiceReceipt,
+  HoopLegacySeasonSnapshot
+>;
 
-export type HoopLegacyPlayoffOutcome =
-  | ({
-      readonly kind: 'committed' | 'replayed';
-      readonly receipt: HoopLegacyPlayoffBatchReceipt;
-    } & HoopLegacySeasonSnapshot)
-  | ({ readonly kind: 'season-complete' } & HoopLegacySeasonSnapshot)
-  | {
-      readonly kind: 'stale';
-      readonly expectedRevision: number;
-      readonly actualRevision: number;
-      readonly expectedPlayoffGames: number;
-      readonly actualPlayoffGames: number;
-    };
+export type HoopLegacyPlayoffOutcome = HoopLegacyCommandOutcome<
+  HoopLegacyPlayoffBatchReceipt,
+  HoopLegacySeasonSnapshot,
+  { readonly kind: 'season-complete' } & HoopLegacySeasonSnapshot,
+  { readonly expectedPlayoffGames: number; readonly actualPlayoffGames: number }
+>;
 
 function normalizedCheckpoint(
   universe: HoopLegacyUniverse,
@@ -265,7 +244,7 @@ export async function openHoopLegacySeason(
   input: OpenHoopLegacySeasonInput,
   dependencies: HoopLegacySeasonDependencies,
 ): Promise<HoopLegacySeasonSnapshot | null> {
-  const parsed = openSeasonSchema.parse(input);
+  const parsed = hoopLegacyOpenInputSchema.parse(input);
   const universe = await dependencies.repository.open(parsed.universeId);
   if (universe === null) return null;
   const stored = await dependencies.repository.openSeason(parsed.universeId);
@@ -295,7 +274,7 @@ export async function openHoopLegacySeasonStatLine(
   input: OpenHoopLegacySeasonStatLineInput,
   dependencies: HoopLegacySeasonDependencies,
 ): Promise<HoopLegacyPlayerSeasonSummary | null> {
-  const parsed = openSeasonStatLineSchema.parse(input);
+  const parsed = hoopLegacyOpenInputSchema.parse(input);
   const universe = await dependencies.repository.open(parsed.universeId);
   if (universe === null) return null;
   const controlled = hoopLegacyControlledPlacement(universe);
@@ -325,7 +304,7 @@ export async function openHoopLegacyPostseason(
   input: OpenHoopLegacyPostseasonInput,
   dependencies: HoopLegacySeasonDependencies,
 ): Promise<HoopLegacyPostseasonSnapshot | null> {
-  const parsed = openPostseasonSchema.parse(input);
+  const parsed = hoopLegacyOpenInputSchema.parse(input);
   const universe = await dependencies.repository.open(parsed.universeId);
   if (universe === null || universe.nextFixtureIndex < HOOP_LEGACY_SEASON_FIXTURE_COUNT) {
     return null;
@@ -381,21 +360,21 @@ function receiptOfBatch(lookup: HoopLegacySeasonCommandLookup): HoopLegacySeason
   if (lookup.kind !== 'season-batch') {
     throw seasonConflict('hoop legacy: the command id belongs to another season operation');
   }
-  return lookup.receipt as HoopLegacySeasonBatchReceipt;
+  return lookup.receipt;
 }
 
 function receiptOfChoice(lookup: HoopLegacySeasonCommandLookup): HoopLegacyPregameChoiceReceipt {
   if (lookup.kind !== 'pregame-choice') {
     throw seasonConflict('hoop legacy: the command id belongs to another season operation');
   }
-  return lookup.receipt as HoopLegacyPregameChoiceReceipt;
+  return lookup.receipt;
 }
 
 function receiptOfPlayoffs(lookup: HoopLegacySeasonCommandLookup): HoopLegacyPlayoffBatchReceipt {
   if (lookup.kind !== 'playoff-batch') {
     throw seasonConflict('hoop legacy: the command id belongs to another season operation');
   }
-  return lookup.receipt as HoopLegacyPlayoffBatchReceipt;
+  return lookup.receipt;
 }
 
 async function pendingDevelopmentFor(input: {

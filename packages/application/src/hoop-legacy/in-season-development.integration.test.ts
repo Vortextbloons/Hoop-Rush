@@ -1,6 +1,11 @@
 import { expect, test } from 'bun:test';
 import {
+  HOOP_LEGACY_CAREER_RULES_VERSION,
   eraSimulationProfileSchema,
+  hoopLegacyCareerSchema,
+  hoopLegacyDevelopmentOfferSchema,
+  hoopLegacyUniverseSchema,
+  idSchema,
   parseModernRoster,
   seedSchema,
   type EraSimulationProfile,
@@ -9,15 +14,22 @@ import {
   type SimulationPlayer,
   type SimulationRatings,
 } from '@hoop-rush/data-contracts';
-import { hoopLegacyOverallOf, hoopLegacyStandardPresetBuild } from '@hoop-rush/engine';
+import {
+  hoopLegacyOverallOf,
+  hoopLegacyPersonId,
+  hoopLegacyStandardPresetBuild,
+} from '@hoop-rush/engine';
 import {
   advanceHoopLegacySeason,
   buildHoopLegacySeasonFixtureRequest,
   createHoopLegacyUniverse,
   hoopLegacyControlledDevelopmentState,
+  hoopLegacyPinnedPlayerVersionId,
   openHoopLegacySeason,
+  resolveHoopLegacyDevelopmentSelection,
   startHoopLegacyCareer,
   submitHoopLegacyPregameChoice,
+  toHoopLegacySimulationPlayer,
   type HoopLegacySeasonSnapshot,
 } from './index.ts';
 import { MemoryHoopLegacySeasonRepository, createSeasonSimulators } from './season-test-support.ts';
@@ -362,3 +374,149 @@ test(
   },
   { timeout: 240_000 },
 );
+
+async function rosteredV2DevelopmentUniverse(universeId: string) {
+  const [roster, profile] = await Promise.all([loadPackagedRoster(), loadPackagedProfile()]);
+  const repository = new MemoryHoopLegacySeasonRepository();
+  await createHoopLegacyUniverse(
+    {
+      universeId,
+      universeKind: 'standard',
+      seed: SEED,
+      roster,
+      profile,
+      createdAtIso: CREATED_AT,
+    },
+    { repository },
+  );
+  const created = repository.universe;
+  if (created === null) throw new Error('missing created universe');
+  const teams = created.pinnedRoster.franchises.map((franchise) => ({
+    franchiseId: franchise.franchiseId,
+    roster: franchise.players.map((player) => ({
+      player: toHoopLegacySimulationPlayer(
+        player,
+        hoopLegacyPinnedPlayerVersionId(created, franchise.franchiseId, player.playerId),
+      ),
+      personId: hoopLegacyPersonId(created.seed, player.playerId),
+      age: player.age,
+      contract: { yearsRemaining: 3, annualSalary: 2_000_000 },
+      potentialOverall: null,
+      availability: { playerId: player.playerId, available: true },
+      development: { bankedPoints: 0, plan: null },
+    })),
+  }));
+  const controlledTeamIndex = 0;
+  const controlledTeam = teams[controlledTeamIndex];
+  if (controlledTeam === undefined) throw new Error('missing controlled team');
+  const controlled = controlledTeam.roster[0];
+  if (controlled === undefined) throw new Error('missing controlled player');
+  const versionId = controlled.player.playerVersionId;
+  if (versionId === undefined) throw new Error('missing controlled player version');
+  const career = hoopLegacyCareerSchema.parse({
+    careerId: idSchema.parse(`hl-career-${universeId}`),
+    controlledPlayerId: controlled.player.playerId,
+    controlledPersonId: controlled.personId,
+    controlledPlayerVersionId: versionId,
+    draftId: idSchema.parse(`hl-draft-${universeId}`),
+    status: 'active',
+    placement: {
+      kind: 'drafted',
+      pick: 1,
+      round: 1,
+      franchiseId: controlledTeam.franchiseId,
+    },
+    role: { assignment: 'starter', minutesPerGame: 30 },
+    pendingOffers: [],
+    rulesVersion: HOOP_LEGACY_CAREER_RULES_VERSION,
+    startedAtIso: STARTED_AT,
+  });
+  const universe = hoopLegacyUniverseSchema.parse({
+    ...created,
+    revision: created.revision + 1,
+    league: { version: 2, teams, freeAgents: [] },
+    career,
+  });
+  return { universe, controlledTeamIndex, controlled };
+}
+
+function controlledPlacementUniverse(
+  fixture: Awaited<ReturnType<typeof rosteredV2DevelopmentUniverse>>,
+  placement: 'rostered' | 'free-agent' | 'missing',
+): HoopLegacyUniverse {
+  if (placement === 'rostered') return fixture.universe;
+  const league = fixture.universe.league;
+  if (league?.version !== 2) throw new Error('expected a canonical v2 league');
+  const controlledPlayerId = fixture.controlled.player.playerId;
+  const teams = league.teams.map((team, index) =>
+    index === fixture.controlledTeamIndex
+      ? {
+          ...team,
+          roster: team.roster.filter((state) => state.player.playerId !== controlledPlayerId),
+        }
+      : team,
+  );
+  return {
+    ...fixture.universe,
+    league: {
+      ...league,
+      teams,
+      freeAgents:
+        placement === 'free-agent' ? [...league.freeAgents, fixture.controlled] : league.freeAgents,
+    },
+  };
+}
+
+test('in-season development only targets rostered v2 athletes, rejecting free-agent-only and missing athletes', async () => {
+  const fixture = await rosteredV2DevelopmentUniverse('legacy-development-v2-placement');
+  const playerId = fixture.controlled.player.playerId;
+  const rating = 'threePoint' as const;
+  const current = fixture.controlled.player.ratings[rating];
+  const firstFixture = fixture.universe.fixtures[0];
+  if (firstFixture === undefined) throw new Error('missing development fixture');
+  const offer = hoopLegacyDevelopmentOfferSchema.parse({
+    offerId: 'hl-development-v2-placement',
+    playerId,
+    franchiseId: firstFixture.homeFranchiseId,
+    seasonKey: fixture.universe.seasonKey,
+    fixtureId: firstFixture.fixtureId,
+    scheduleOrder: firstFixture.scheduleOrder,
+    gameNumber: 21,
+    available: true,
+    options: [{ rating, current, cap: current + 4, headroom: 4, points: 2 }],
+    createdAtIso: COMMITTED_AT,
+  });
+  const staleOffer = hoopLegacyDevelopmentOfferSchema.parse({
+    ...offer,
+    options: [{ rating, current: current + 1, cap: current + 5, headroom: 4, points: 2 }],
+  });
+
+  for (const placement of ['free-agent', 'missing'] as const) {
+    const universe = controlledPlacementUniverse(fixture, placement);
+    expect(hoopLegacyControlledDevelopmentState(universe)).toBeNull();
+    expect(() =>
+      resolveHoopLegacyDevelopmentSelection({
+        universe,
+        offer: staleOffer,
+        selection: { offerId: staleOffer.offerId, rating },
+        committedAtIso: COMMITTED_AT,
+      }),
+    ).toThrow('hoop legacy: the queued skill offer lost its athlete');
+  }
+
+  expect(hoopLegacyControlledDevelopmentState(fixture.universe)).not.toBeNull();
+  const resolved = resolveHoopLegacyDevelopmentSelection({
+    universe: fixture.universe,
+    offer,
+    selection: { offerId: offer.offerId, rating },
+    committedAtIso: COMMITTED_AT,
+  });
+  expect(resolved.recap.applied).toBe(true);
+  const nextLeague = resolved.universe.league;
+  if (nextLeague?.version !== 2) throw new Error('expected a canonical v2 league');
+  const nextTeam = nextLeague.teams[fixture.controlledTeamIndex];
+  const nextControlled = nextTeam?.roster.find((state) => state.player.playerId === playerId);
+  expect(nextControlled?.player.ratings[rating]).toBe(resolved.recap.after);
+  expect(nextControlled?.player.overall).toBe(resolved.recap.overallAfter);
+  expect(nextLeague.freeAgents).toEqual([]);
+});

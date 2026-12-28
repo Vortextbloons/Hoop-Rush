@@ -26,6 +26,7 @@ import {
   hoopLegacyReloadUniverseOrThrow,
   hoopLegacyRunCareerCommand,
   hoopLegacySaveConflict as positionConflict,
+  type HoopLegacyCommandOutcome,
 } from './command-execution.ts';
 import { hoopLegacyLiveRosterPlayers } from './game.ts';
 import { hoopLegacyRegularHealthAtCursor } from './season.ts';
@@ -59,16 +60,10 @@ export type RespondHoopLegacyPositionAssignmentInput = {
   readonly committedAtIso: string;
 };
 
-export type HoopLegacyPositionAssignmentOutcome =
-  | ({
-      readonly kind: 'committed' | 'replayed';
-      readonly receipt: HoopLegacyPositionAssignmentReceipt;
-    } & HoopLegacyPositionAssignmentSnapshot)
-  | {
-      readonly kind: 'stale';
-      readonly expectedRevision: number;
-      readonly actualRevision: number;
-    };
+export type HoopLegacyPositionAssignmentOutcome = HoopLegacyCommandOutcome<
+  HoopLegacyPositionAssignmentReceipt,
+  HoopLegacyPositionAssignmentSnapshot
+>;
 
 function activeCareer(universe: HoopLegacyUniverse): HoopLegacyCareer {
   const career = universe.career ?? null;

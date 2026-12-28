@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import './gamecast-broadcast.css';
+  import { gamecastProgressPct } from './gamecast-playback';
   import GamecastFeed, { type BroadcastFeedRow } from './GamecastFeed.svelte';
 
   let {
@@ -33,11 +34,7 @@
     class?: string;
   } = $props();
 
-  const progressPct = $derived(
-    progress === null
-      ? 0
-      : Math.round(Math.min(1, Math.max(0, Number.isNaN(progress) ? 0 : progress)) * 100),
-  );
+  const progressPct = $derived(progress === null ? 0 : gamecastProgressPct(progress));
 </script>
 
 <section class={className} aria-label={label}>
