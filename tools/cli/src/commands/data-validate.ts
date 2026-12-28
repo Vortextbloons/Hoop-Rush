@@ -2,12 +2,7 @@ import { capRushValidateLeagueField } from '@hoop-rush/engine';
 import { readFile, stat } from 'node:fs/promises';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { validateBracketContent, scheduleInvariants } from '@hoop-rush/engine';
-import {
-  pools,
-  fullCourtHealth,
-  startingRoster,
-  resolveHistoricalIdentity,
-} from '@hoop-rush/importer';
+import { pools, fullCourtHealth } from '@hoop-rush/importer';
 import {
   eraSimulationProfileSchema,
   franchiseEraPoolSchema,
@@ -26,7 +21,6 @@ import {
   COLLECTION_SPECIALS_VERSION,
   canonicalJson,
   capRushRosterMetadataSchema,
-  modernRosterSchema,
   collectionCatalogSchema,
   collectionIndexSchema,
   unavailabilityReasonSchema,
@@ -1035,234 +1029,6 @@ async function auditFullCourtHealthProfiles(
   }
   return { ok: failures.length === 0, details, failures };
 }
-async function auditModernRoster(
-  manifest: HoopRushManifest,
-  manifestDir: string,
-  verbose: boolean,
-): Promise<AuditResult> {
-  const failures: string[] = [];
-  const details: string[] = [];
-  const entry = manifest.modernRoster;
-  if (entry === undefined) {
-    failures.push('modern roster: manifest has no starting-roster entry');
-    return { ok: false, details, failures };
-  }
-  const assetPath = isAbsolute(entry.url) ? entry.url : resolve(manifestDir, entry.url);
-  let content: Buffer;
-  try {
-    content = await readFile(assetPath);
-  } catch {
-    failures.push(`modern roster: asset missing (${assetPath})`);
-    return { ok: false, details, failures };
-  }
-  if (sha256Hex(content) !== entry.contentHash) {
-    failures.push(`modern roster: content hash mismatch (${assetPath})`);
-    return { ok: false, details, failures };
-  }
-  if (verbose) details.push(`modern roster: hash verified (${assetPath})`);
-  try {
-    const roster = modernRosterSchema.parse(JSON.parse(content.toString('utf8')) as unknown);
-    if (roster.dataVersion !== manifest.dataVersion) {
-      failures.push(
-        `modern roster: dataVersion ${roster.dataVersion} does not match manifest ${manifest.dataVersion}`,
-      );
-    }
-    const expected = new Map(
-      manifest.modernFranchiseSlots.map((slot) => [
-        slot.franchiseId,
-        `${slot.displayName}/${slot.teamExternalId}`,
-      ]),
-    );
-    for (const franchise of roster.franchises) {
-      if (
-        expected.get(franchise.franchiseId) !==
-        `${franchise.displayName}/${franchise.teamExternalId}`
-      ) {
-        failures.push(
-          `modern roster: franchise mapping does not match manifest for ${franchise.franchiseId}`,
-        );
-      }
-      expected.delete(franchise.franchiseId);
-    }
-    if (expected.size > 0) {
-      failures.push(
-        `modern roster: missing ${String(expected.size)} manifest franchise mapping(s)`,
-      );
-    }
-    const playerCount = roster.franchises.reduce(
-      (sum, franchise) => sum + franchise.players.length,
-      0,
-    );
-    const missingBirthDates = roster.franchises
-      .flatMap((franchise) => franchise.players)
-      .filter((player) => player.birthDate === null).length;
-    const estimatedContracts = roster.franchises
-      .flatMap((franchise) => franchise.players)
-      .filter((player) => player.contract.status === 'estimated').length;
-    details.push(
-      `modern roster: ${roster.rosterVersion} · ${String(playerCount)} players across 30 legal franchises · ${String(missingBirthDates)} unavailable birth dates · ${String(estimatedContracts)} estimated contracts · source ${roster.source.seasonKey}`,
-    );
-  } catch (error) {
-    failures.push(`modern roster: asset fails validation: ${String(error)}`);
-  }
-  return { ok: failures.length === 0, details, failures };
-}
-async function auditStartingRosters(
-  manifest: HoopRushManifest,
-  manifestDir: string,
-  verbose: boolean,
-): Promise<AuditResult> {
-  const failures: string[] = [];
-  const details: string[] = [];
-  const entries = manifest.startingRosters;
-  if (entries === undefined) {
-    failures.push('starting rosters: manifest has no starting-roster entries');
-    return { ok: false, details, failures };
-  }
-  const byEra = new Map<string, (typeof entries)[number]>();
-  for (const entry of entries) {
-    if (byEra.has(entry.eraId)) {
-      failures.push(`starting rosters: duplicate era ${entry.eraId}`);
-    }
-    byEra.set(entry.eraId, entry);
-  }
-  for (const era of startingRoster.STARTING_ROSTER_ERAS) {
-    if (!byEra.has(era.eraId)) {
-      failures.push(`starting rosters: missing ${era.eraId} entry`);
-    }
-  }
-  const slots = new Map(
-    manifest.modernFranchiseSlots.map((slot) => [slot.franchiseId, slot] as const),
-  );
-  const profileByEra = new Map(
-    manifest.eraSimulationProfiles.map((profile) => [profile.eraId, profile] as const),
-  );
-  for (const entry of entries) {
-    const label = `starting rosters: ${entry.eraId}`;
-    const assetPath = isAbsolute(entry.url) ? entry.url : resolve(manifestDir, entry.url);
-    let content: Buffer;
-    try {
-      content = await readFile(assetPath);
-    } catch {
-      failures.push(`${label}: asset missing (${assetPath})`);
-      continue;
-    }
-    if (sha256Hex(content) !== entry.contentHash) {
-      failures.push(`${label}: content hash mismatch (${assetPath})`);
-      continue;
-    }
-    if (verbose) details.push(`${label}: hash verified (${assetPath})`);
-    let roster;
-    try {
-      roster = modernRosterSchema.parse(JSON.parse(content.toString('utf8')) as unknown);
-    } catch (error) {
-      failures.push(`${label}: asset fails validation: ${String(error)}`);
-      continue;
-    }
-    if (roster.source.seasonKey !== entry.seasonKey) {
-      failures.push(
-        `${label}: asset sources ${roster.source.seasonKey}, manifest pins ${entry.seasonKey}`,
-      );
-    }
-    if (roster.dataVersion !== manifest.dataVersion) {
-      failures.push(
-        `${label}: dataVersion ${roster.dataVersion} does not match manifest ${manifest.dataVersion}`,
-      );
-    }
-    if (entry.eraId === '2020s') {
-      if (
-        manifest.modernRoster === undefined ||
-        entry.url !== manifest.modernRoster.url ||
-        entry.contentHash !== manifest.modernRoster.contentHash
-      ) {
-        failures.push(`${label}: must pin the packaged modern roster`);
-      }
-    } else if (roster.source.startingEraId !== entry.eraId) {
-      failures.push(
-        `${label}: asset startingEraId ${roster.source.startingEraId ?? '(missing)'} does not match the entry`,
-      );
-    }
-    const profileEntry = profileByEra.get(entry.eraId);
-    if (profileEntry === undefined) {
-      failures.push(`${label}: no simulation profile for the era`);
-    } else {
-      const profilePath = isAbsolute(profileEntry.url)
-        ? profileEntry.url
-        : resolve(manifestDir, profileEntry.url);
-      try {
-        const profile = eraSimulationProfileSchema.parse(
-          JSON.parse((await readFile(profilePath)).toString('utf8')) as unknown,
-        );
-        if (!profile.seasons.includes(entry.seasonKey)) {
-          failures.push(`${label}: simulation profile does not cover ${entry.seasonKey}`);
-        }
-      } catch (error) {
-        failures.push(`${label}: cannot verify the simulation profile (${String(error)})`);
-      }
-    }
-    let playerCount = 0;
-    let supplementalFranchises = 0;
-    const seenFranchises = new Set<string>();
-    for (const franchise of roster.franchises) {
-      const slot = slots.get(franchise.franchiseId);
-      if (slot === undefined) {
-        failures.push(`${label}: unknown franchise ${franchise.franchiseId}`);
-        continue;
-      }
-      if (seenFranchises.has(franchise.franchiseId)) {
-        failures.push(`${label}: duplicate franchise ${franchise.franchiseId}`);
-      }
-      seenFranchises.add(franchise.franchiseId);
-      if (slot.teamExternalId !== franchise.teamExternalId) {
-        failures.push(
-          `${label}: ${franchise.franchiseId} team external ID ${franchise.teamExternalId} does not match the modern slot`,
-        );
-      }
-      const kind = franchise.provenance?.kind ?? 'observed';
-      if (kind === 'supplemental') {
-        supplementalFranchises += 1;
-        if (franchise.provenance?.note === undefined) {
-          failures.push(`${label}: supplemental franchise ${franchise.franchiseId} has no note`);
-        }
-      } else {
-        const identity = resolveHistoricalIdentity(franchise.franchiseId, entry.seasonKey);
-        if (identity === null) {
-          failures.push(
-            `${label}: ${franchise.franchiseId} has no historical identity for ${entry.seasonKey}`,
-          );
-        } else if (identity.displayName !== franchise.displayName) {
-          failures.push(
-            `${label}: ${franchise.franchiseId} is ${franchise.displayName}, expected ${identity.displayName}`,
-          );
-        }
-      }
-      for (const player of franchise.players) {
-        playerCount += 1;
-        if (player.provenance.rosterAssignment.kind !== kind) {
-          failures.push(
-            `${label}: ${player.playerId} assignment provenance does not match ${franchise.franchiseId}`,
-          );
-        }
-        if (
-          kind === 'supplemental' &&
-          player.provenance.rosterAssignment.sourceTeamExternalId === undefined
-        ) {
-          failures.push(`${label}: ${player.playerId} supplemental assignment has no source team`);
-        }
-      }
-    }
-    if (seenFranchises.size !== manifest.modernFranchiseSlots.length) {
-      failures.push(
-        `${label}: ${String(seenFranchises.size)} franchises do not match ${String(manifest.modernFranchiseSlots.length)} slots`,
-      );
-    }
-    details.push(
-      `${label}: ${roster.source.seasonKey} · ${String(playerCount)} players · ${String(seenFranchises.size)} franchises${supplementalFranchises > 0 ? ` · ${String(supplementalFranchises)} supplemental` : ''}`,
-    );
-  }
-  return { ok: failures.length === 0, details, failures };
-}
-
 export async function dataValidate(inputPath: string, verbose: boolean): Promise<CliReport> {
   let raw: string;
   try {
@@ -1308,8 +1074,6 @@ export async function dataValidate(inputPath: string, verbose: boolean): Promise
     await auditBracket(manifest, manifestDir, verbose),
     await auditGlobalAssets(manifest, manifestDir, verbose),
     await auditFullCourtHealthProfiles(manifest, manifestDir, verbose),
-    await auditModernRoster(manifest, manifestDir, verbose),
-    await auditStartingRosters(manifest, manifestDir, verbose),
     await auditCollectionCatalog(manifest, manifestDir, verbose),
     auditAssets(manifest),
   ];

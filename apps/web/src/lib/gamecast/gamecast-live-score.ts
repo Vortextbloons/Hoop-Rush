@@ -17,9 +17,9 @@ export interface GamecastLiveScore {
 }
 
 /**
- * Live/final scoreboard derivation shared by the Full Court and Hoop Legacy
- * gamecasts: the frame score while live, the audited box points once
- * finished, swapped when the user is the away team.
+ * Live/final scoreboard derivation shared by Full Court gamecasts: the frame
+ * score while live, the audited box points once finished, swapped when the
+ * user is the away team.
  */
 export function gamecastLiveScore(
   result: GamecastLiveScoreResult,

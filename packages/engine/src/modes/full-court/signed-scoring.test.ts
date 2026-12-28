@@ -106,10 +106,7 @@ describe('signed Full Court scoring', () => {
     expect(deltas.length).toBeGreaterThan(0);
     const deltaPoints = new Map<string, number>();
     for (const delta of deltas) {
-      deltaPoints.set(
-        delta.playerId,
-        (deltaPoints.get(delta.playerId) ?? 0) + (delta.line[0] ?? 0),
-      );
+      deltaPoints.set(delta.playerId, (deltaPoints.get(delta.playerId) ?? 0) + delta.line[0]);
     }
     const homePoints = result.home.players.reduce(
       (total, player) => total + (deltaPoints.get(player.playerId) ?? 0),

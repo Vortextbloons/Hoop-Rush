@@ -33,8 +33,6 @@ import {
   FULL_COURT_HEALTH_PROFILES_ASSET,
   validateFullCourtHealthProfiles,
 } from '../full-court-health/artifact.ts';
-import { rebuildModernRoster } from '../modern-roster/artifact.ts';
-import { rebuildStartingRosters } from '../starting-roster/artifact.ts';
 import {
   MANIFEST_PATH,
   importerManifestSchema,
@@ -467,32 +465,6 @@ export function run(dataDir = PUBLIC_DATA): void {
     if (draftAssets.playoffProfiles !== null) {
       manifest.playoffProfiles = draftAssets.playoffProfiles;
     }
-  }
-  const startingRosterEntries = rebuildStartingRosters(dataDir);
-  const modernRosterEntry = rebuildModernRoster(dataDir);
-  if (modernRosterEntry !== null) {
-    manifest.modernRoster = {
-      url: modernRosterEntry.url,
-      contentHash: modernRosterEntry.contentHash,
-    };
-    manifest.startingRosters = [
-      ...startingRosterEntries,
-      {
-        eraId: '2020s',
-        seasonKey: modernRosterEntry.seasonKey,
-        url: modernRosterEntry.url,
-        contentHash: modernRosterEntry.contentHash,
-      },
-    ];
-  } else if (previous?.modernRoster !== undefined) {
-    manifest.modernRoster = previous.modernRoster;
-    const previousModernStarting = previous.startingRosters?.find(
-      (entry) => entry.eraId === '2020s',
-    );
-    manifest.startingRosters =
-      previousModernStarting === undefined
-        ? startingRosterEntries
-        : [...startingRosterEntries, previousModernStarting];
   }
   const healthProfilesPath = join(dataDir, FULL_COURT_HEALTH_PROFILES_ASSET);
   if (fileExists(healthProfilesPath)) {

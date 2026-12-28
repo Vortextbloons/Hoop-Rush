@@ -53,11 +53,6 @@ export const seasonArtifactIndexEntrySchema = z.object({
   url: z.string().min(1).max(512),
   contentHash: contentHashSchema,
 });
-export const startingRosterIndexEntrySchema = seasonArtifactIndexEntrySchema.extend({
-  eraId: eraIdSchema,
-  seasonKey: seasonKeySchema,
-});
-export type StartingRosterIndexEntry = z.infer<typeof startingRosterIndexEntrySchema>;
 /**
  * The draft catalog is packaged without optional playoff evidence. Its asset
  * hash pins the shipped bytes, while `identityHash` pins the full logical
@@ -92,8 +87,6 @@ export const hoopRushManifestSchema = z.object({
     .extend({ playoffProfilesSplit: z.literal(true).optional() })
     .optional(),
   draftCatalog: seasonDraftCatalogAssetSchema.optional(),
-  modernRoster: seasonArtifactIndexEntrySchema.optional(),
-  startingRosters: z.array(startingRosterIndexEntrySchema).optional(),
   playoffProfiles: seasonArtifactIndexEntrySchema.optional(),
   fullCourtHealthProfiles: seasonArtifactIndexEntrySchema.optional(),
   projection: z

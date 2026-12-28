@@ -97,17 +97,6 @@ import type { StoredFullCourtCoaching } from '../schemas/full-court-coaching-rec
 import type { StoredFullCourtBlueprint } from '../schemas/full-court-blueprint-record.ts';
 import type { StoredFullCourtHistory } from '../schemas/full-court-history-record.ts';
 import type { StoredFullCourtNextGamePlan } from '../schemas/full-court-next-game-plan-record.ts';
-import type {
-  StoredHoopLegacyCommandRow,
-  StoredHoopLegacyDraft,
-  StoredHoopLegacyGameFact,
-  StoredHoopLegacyPlayoffGame,
-  StoredHoopLegacySeason,
-  StoredHoopLegacySeasonEdition,
-  StoredHoopLegacySeasonSummary,
-  StoredHoopLegacyUniverse,
-  StoredHoopLegacyUniverseLibrary,
-} from '../schemas/hoop-legacy-record.ts';
 import { getParsedRecord, listCompletedHistory } from './support.ts';
 import { DexieProfileRepository } from './profile.ts';
 const ACTIVE_RECORD_ID = 'active';
@@ -200,49 +189,12 @@ export const HOOP_RUSH_DATABASE_STORES_V25: Record<string, string> = {
   fullCourtActive: 'recordId',
 };
 
-/** Version 26 adds the current-schema Hoop Legacy universe and command tables. */
-export const HOOP_RUSH_DATABASE_STORES_V26: Record<string, string> = {
-  ...HOOP_RUSH_DATABASE_STORES_V25,
-  hoopLegacyUniverses: 'universeId',
-  hoopLegacyGameFacts: '[universeId+fixtureId], universeId, [universeId+scheduleOrder]',
-  hoopLegacyCommands: 'commandId, universeId',
-};
-
-/** Version 27 adds bounded Hoop Legacy draft history records. */
-export const HOOP_RUSH_DATABASE_STORES_V27: Record<string, string> = {
-  ...HOOP_RUSH_DATABASE_STORES_V26,
-  hoopLegacyDrafts: '[universeId+draftId], universeId',
-};
-
-/** Version 28 adds the Hoop Legacy season cursor, postseason, and recaps. */
-export const HOOP_RUSH_DATABASE_STORES_V28: Record<string, string> = {
-  ...HOOP_RUSH_DATABASE_STORES_V27,
-  hoopLegacySeasons: 'universeId',
-  hoopLegacyPlayoffGames: '[universeId+gameId], universeId',
-  hoopLegacySeasonSummaries: '[universeId+seasonKey], universeId',
-};
-
-/** Version 29 adds season-scoped game keys and completed-season editions. */
-export const HOOP_RUSH_DATABASE_STORES_V29: Record<string, string> = {
-  ...HOOP_RUSH_DATABASE_STORES_V28,
-  hoopLegacyGameFacts:
-    '[universeId+fixtureId], universeId, [universeId+seasonKey+scheduleOrder], [universeId+scheduleOrder]',
-  hoopLegacyPlayoffGames: '[universeId+gameId], universeId, [universeId+seasonKey]',
-  hoopLegacySeasonEditions: '[universeId+seasonKey], universeId',
-};
-
-/** Version 30 adds local universe names, archive state, and backup import metadata. */
-export const HOOP_RUSH_DATABASE_STORES_V30: Record<string, string> = {
-  ...HOOP_RUSH_DATABASE_STORES_V29,
-  hoopLegacyUniverseLibrary: 'universeId, updatedAtIso',
-};
-
 /**
- * Version 31 changes the Full Court compact score contract to include both
- * sides of every lineup. Old Full Court saves are dropped on upgrade.
+ * Version 31 drops Full Court saves for the paired-lineup score contract, and
+ * version 32 removes the retired Hoop Legacy tables from the save layout.
  */
 export const HOOP_RUSH_DATABASE_STORES: Record<string, string> = {
-  ...HOOP_RUSH_DATABASE_STORES_V30,
+  ...HOOP_RUSH_DATABASE_STORES_V25,
 };
 
 const GAME_MODE_SAVE_TABLES = [
@@ -378,20 +330,12 @@ export class HoopRushDatabase extends Dexie {
   fullCourtHistory!: EntityTable<StoredFullCourtHistory, 'runId'>;
   fullCourtNextGamePlans!: EntityTable<StoredFullCourtNextGamePlan, 'runId'>;
   fullCourtActive!: EntityTable<StoredFullCourtActive, 'recordId'>;
-  hoopLegacyUniverses!: EntityTable<StoredHoopLegacyUniverse, 'universeId'>;
-  hoopLegacyGameFacts!: Table<StoredHoopLegacyGameFact, [string, string]>;
-  hoopLegacyCommands!: EntityTable<StoredHoopLegacyCommandRow, 'commandId'>;
-  hoopLegacyDrafts!: Table<StoredHoopLegacyDraft, [string, string]>;
-  hoopLegacySeasons!: EntityTable<StoredHoopLegacySeason, 'universeId'>;
-  hoopLegacyPlayoffGames!: Table<StoredHoopLegacyPlayoffGame, [string, string]>;
-  hoopLegacySeasonSummaries!: Table<StoredHoopLegacySeasonSummary, [string, string]>;
-  hoopLegacySeasonEditions!: Table<StoredHoopLegacySeasonEdition, [string, string]>;
-  hoopLegacyUniverseLibrary!: EntityTable<StoredHoopLegacyUniverseLibrary, 'universeId'>;
   constructor(name = HOOP_RUSH_DATABASE_NAME) {
     super(name);
     // Versions below 15 are unsupported and reset. Version 15 keeps that reset
     // behavior; version 25 drops every older game-mode save while preserving
-    // the profile stores. Version 26 adds Legacy stores without clearing data.
+    // the profile stores. Version 31 drops old Full Court saves; version 32
+    // removes the retired Hoop Legacy tables.
     this.version(15)
       .stores(HOOP_RUSH_DATABASE_STORES_V15)
       .upgrade((transaction) =>
@@ -400,34 +344,10 @@ export class HoopRushDatabase extends Dexie {
     this.version(25)
       .stores(HOOP_RUSH_DATABASE_STORES_V25)
       .upgrade((transaction) => clearStores(transaction, GAME_MODE_SAVE_TABLES));
-    this.version(26).stores(HOOP_RUSH_DATABASE_STORES_V26);
-    this.version(27).stores(HOOP_RUSH_DATABASE_STORES_V27);
-    this.version(28).stores(HOOP_RUSH_DATABASE_STORES_V28);
-    this.version(29)
-      .stores(HOOP_RUSH_DATABASE_STORES_V29)
-      .upgrade((transaction) => {
-        const facts = transaction.table('hoopLegacyGameFacts');
-        const playoffGames = transaction.table('hoopLegacyPlayoffGames');
-        const backfill = async (): Promise<void> => {
-          await facts.toCollection().modify((row: unknown) => {
-            const candidate = row as { seasonKey?: unknown; facts?: { seasonKey?: unknown } };
-            if (candidate.seasonKey === undefined) {
-              candidate.seasonKey = candidate.facts?.seasonKey;
-            }
-          });
-          await playoffGames.toCollection().modify((row: unknown) => {
-            const candidate = row as { seasonKey?: unknown; facts?: { seasonKey?: unknown } };
-            if (candidate.seasonKey === undefined) {
-              candidate.seasonKey = candidate.facts?.seasonKey;
-            }
-          });
-        };
-        return backfill();
-      });
-    this.version(30).stores(HOOP_RUSH_DATABASE_STORES_V30);
     this.version(31)
       .stores(HOOP_RUSH_DATABASE_STORES)
       .upgrade((transaction) => clearStores(transaction, FULL_COURT_SAVE_TABLES));
+    this.version(32).stores(HOOP_RUSH_DATABASE_STORES);
   }
 }
 function individualPlayerLines(

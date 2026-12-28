@@ -13,13 +13,6 @@ export const runCommandIdentityShape = {
   expectedRevision: nonnegativeIntegerSchema,
 };
 
-/** Revision of the committed checkpoint the command was issued against. */
-export const hoopLegacyCommandIdentityShape = {
-  universeId: idSchema,
-  expectedRevision: nonnegativeIntegerSchema,
-  commandId: commandIdSchema,
-};
-
 export function workerEnvelopeShape<TSchemaVersion extends number, TType extends string>(
   schemaVersion: TSchemaVersion,
   type: TType,

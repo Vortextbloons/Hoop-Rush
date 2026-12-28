@@ -155,7 +155,6 @@ export {
 } from './modes/draft-duel/digests.ts';
 export * from './modes/havoc/index.ts';
 export * from './modes/cap-rush/index.ts';
-export * from './modes/hoop-legacy/index.ts';
 export {
   fullCourtDraftIndexOf,
   fullCourtEligibleCandidates,

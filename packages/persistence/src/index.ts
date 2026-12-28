@@ -45,25 +45,3 @@ export {
   createFullCourtNextGamePlanRepository,
 } from './repositories/full-court-next-game-plan.ts';
 export * from './schemas/full-court-next-game-plan-record.ts';
-export * from './schemas/hoop-legacy-record.ts';
-export {
-  DexieHoopLegacyUniverseRepository,
-  createHoopLegacyUniverseRepository,
-  type HoopLegacyCareerCommandLookup,
-  type HoopLegacyFixtureCommandLookup,
-  type HoopLegacyFixtureCommitResult,
-  type HoopLegacyFreeAgentSigningCommitResult,
-  type HoopLegacyOffseasonCommandLookup,
-  type HoopLegacyOffseasonCommitResult,
-  type HoopLegacyPlayoffBatchCommitResult,
-  type HoopLegacyPlaystyleCommitResult,
-  type HoopLegacyPregameChoiceCommitResult,
-  type HoopLegacySeasonBatchCommitResult,
-  type HoopLegacySeasonCommandLookup,
-  type HoopLegacyStartCareerCommitResult,
-  type HoopLegacyUndraftedSigningCommitResult,
-} from './repositories/hoop-legacy-universe.ts';
-export {
-  DexieHoopLegacyLibraryRepository,
-  createHoopLegacyLibraryRepository,
-} from './repositories/hoop-legacy-library.ts';

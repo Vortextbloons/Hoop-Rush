@@ -47,8 +47,6 @@ import {
   createFullCourtNextGamePlanRepository,
   createFullCourtPlayoffRepository,
   createFullCourtSeasonRepository,
-  createHoopLegacyLibraryRepository,
-  createHoopLegacyUniverseRepository,
 } from '@hoop-rush/persistence';
 import {
   DEFAULT_ERA_SIM_PROFILE,
@@ -76,8 +74,6 @@ export function repositoriesFor(db: HoopRushDatabase): Persistence {
     fullCourtCoachingRepository: createFullCourtCoachingRepository(db),
     fullCourtHistoryRepository: createFullCourtHistoryRepository(db),
     fullCourtNextGamePlanRepository: createFullCourtNextGamePlanRepository(db),
-    hoopLegacyUniverseRepository: createHoopLegacyUniverseRepository(db),
-    hoopLegacyLibraryRepository: createHoopLegacyLibraryRepository(db),
     profileRepository: new DexieProfileRepository(db),
   };
 }
