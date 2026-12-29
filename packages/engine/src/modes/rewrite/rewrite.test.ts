@@ -103,6 +103,7 @@ function fixtureScenario(teamCount = TEAM_COUNT): RewriteScenario {
     realPlayoffFinish: 'champion',
     realChampion: true,
     firstRoundBestOf: 7,
+    seasonLeaguePace: 95,
     realStar: {
       playerId: star.playerId,
       displayName: star.displayName,

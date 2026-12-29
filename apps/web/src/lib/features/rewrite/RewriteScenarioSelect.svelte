@@ -370,7 +370,7 @@
     </div>
   </section>
 
-  <!-- Compact Compare Matrix (All 6 Eras at a Glance) -->
+  <!-- Compact Compare Matrix (All 7 Eras at a Glance) -->
   <section class="rw-matrix-section" aria-labelledby="rw-matrix-heading">
     <div class="rw-strip-head">
       <h2 id="rw-matrix-heading" class="rw-strip-title">All Scenarios at a Glance</h2>

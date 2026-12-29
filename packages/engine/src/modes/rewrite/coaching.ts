@@ -112,7 +112,7 @@ export function createRewriteRun(input: {
 function minuteWeight(player: RewritePlayer, coaching: RewriteCoaching): number {
   const tier = coaching.tiers[player.playerId] ?? 'bench';
   const developmentBoost = coaching.developmentPlayerId === player.playerId ? 1.18 : 1;
-  return (realMinutesPerGame(player) + 4) * TIER_FACTOR[tier] * developmentBoost;
+  return realMinutesPerGame(player) * TIER_FACTOR[tier] * developmentBoost;
 }
 
 export interface RewriteRotationSelection {
@@ -121,9 +121,10 @@ export interface RewriteRotationSelection {
 }
 
 /**
- * Rotation for a specific available player pool: the top twelve by tier and
- * real workload share 240 minutes proportionally (capped), starters are picked
- * positionally from the highest-minute players.
+ * Rotation for a specific available player pool: the top ten by tier and real
+ * workload (twelve when minute targets are pinned) share 240 minutes
+ * proportionally to real workload (capped), starters are picked positionally
+ * from the highest-minute players.
  */
 export function rewriteRotationForPlayers(
   players: readonly RewritePlayer[],
@@ -149,7 +150,7 @@ export function rewriteRotationForPlayers(
       overallOf(right) - overallOf(left) ||
       (left.playerId < right.playerId ? -1 : 1),
   );
-  const active = prioritized.slice(0, 12);
+  const active = prioritized.slice(0, hasOverrides ? 12 : 10);
   let allocation: number[];
   if (hasOverrides) {
     // Honor manually pinned minute targets (clamped 0..40), then distribute remaining
@@ -177,7 +178,7 @@ export function rewriteRotationForPlayers(
         const player = active[index];
         return player ? minuteWeight(player, coaching) : 1;
       });
-      const unlockedAlloc = allocateMinutes(unlockedWeights, remaining, 36);
+      const unlockedAlloc = allocateMinutes(unlockedWeights, remaining, 38);
       allocation = pinned.map((value) => value ?? 0);
       unlockedIndices.forEach((slotIndex, allocIndex) => {
         allocation[slotIndex] = unlockedAlloc[allocIndex] ?? 0;
@@ -185,7 +186,7 @@ export function rewriteRotationForPlayers(
     }
   } else {
     const weights = active.map((player) => minuteWeight(player, coaching));
-    allocation = allocateMinutes(weights, 240, 36);
+    allocation = allocateMinutes(weights, 240, 38);
     // Every active player must project for at least one minute.
     for (let index = 0; index < allocation.length; index += 1) {
       if ((allocation[index] ?? 0) > 0) continue;

@@ -226,5 +226,5 @@ describe('lineup strength across fixtures', () => {
     assert(homeWins, awayWins);
   });
 });
-const GOLDEN_EQUAL_FIXTURE_V29_HASH = 2225847146;
-const GOLDEN_STRONG_WEAK_V29_HASH = 3276688998;
+const GOLDEN_EQUAL_FIXTURE_V29_HASH = 1513272677;
+const GOLDEN_STRONG_WEAK_V29_HASH = 463328362;

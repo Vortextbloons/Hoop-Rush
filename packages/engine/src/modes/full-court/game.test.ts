@@ -300,7 +300,7 @@ describe('full court game accounting', () => {
       foulRate: 100,
     }));
     const { result, tape } = simulateRecordedFullCourtGame(
-      fullCourtTestInput({ seed: 'stuck-8', homeRoster: roster }),
+      fullCourtTestInput({ seed: 'stuck-15', homeRoster: roster }),
       ctx,
     );
     const player = result.home.players.find((entry) => entry.emergencyContinuation);
@@ -924,9 +924,9 @@ describe('rotation allocation arithmetic', () => {
 });
 
 // Re-pinned with the 2026-11-28 fatigue curve; the digest covers the same fixture.
-const GOLDEN_FULL_COURT_HASH = 4120217904;
-const GOLDEN_FULL_COURT_HOME_POINTS = 110;
-const GOLDEN_FULL_COURT_HOME_SECONDS = [1789, 2143, 2143, 2177, 1814, 1843, 1037, 737, 717];
+const GOLDEN_FULL_COURT_HASH = 2750962307;
+const GOLDEN_FULL_COURT_HOME_POINTS = 88;
+const GOLDEN_FULL_COURT_HOME_SECONDS = [1803, 1869, 1907, 1693, 1924, 1484, 1396, 1247, 1077];
 
 describe('full court serialized contracts', () => {
   it('parses recorded results and every tape event into the shared schemas', () => {

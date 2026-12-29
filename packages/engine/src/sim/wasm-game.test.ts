@@ -32,7 +32,7 @@ describe('production Rust game kernel', () => {
   });
   it('preserves overtime periods and playback callbacks', () => {
     const input = buildGameSimulationInput({
-      seed: seedSchema.parse(seedFromString('ot-v29-103')),
+      seed: seedSchema.parse(seedFromString('ot-v29-150')),
     });
     const context = createEngineContext();
     const expectedPeriods: PeriodObservation[] = [];

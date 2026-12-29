@@ -362,7 +362,7 @@ describe('havoc battle opposing powers', () => {
 
     const hit = searchSeeds(
       'battle-powers-clone-both',
-      64,
+      256,
       (seed) => battleInput(home, away, seed),
       (run) => {
         if (!run.audit.ok) return false;
@@ -381,7 +381,7 @@ describe('havoc battle opposing powers', () => {
     );
     expect(
       hit,
-      `${scenario}: no seed within 64 produced both clones entering and only the home clone exiting with the owner`,
+      `${scenario}: no seed within 256 produced both clones entering and only the home clone exiting with the owner`,
     ).not.toBeNull();
     if (hit === null) return;
     const { run, seed } = hit;

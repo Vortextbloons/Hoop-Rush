@@ -17,6 +17,7 @@ export const REWRITE_SCENARIO_IDS = [
   '2003-04-pistons',
   '2010-11-mavericks',
   '2015-16-warriors',
+  '2017-18-cavaliers',
   '2023-24-spurs',
 ] as const;
 export const rewriteScenarioIdSchema = z.enum(REWRITE_SCENARIO_IDS);
@@ -184,6 +185,7 @@ export const rewriteScenarioSchema = z.object({
   realPlayoffFinish: rewritePlayoffFinishSchema,
   realChampion: z.boolean(),
   firstRoundBestOf: z.union([z.literal(5), z.literal(7)]),
+  seasonLeaguePace: z.number().min(70).max(130),
   realStar: z.object({
     playerId: idString,
     displayName: z.string().min(1).max(96),
@@ -200,7 +202,7 @@ export const rewriteCatalogSchema = z.object({
   schemaVersion: z.literal(1),
   catalogVersion: z.string().min(1).max(64),
   dataVersion: z.string().min(1).max(64),
-  scenarios: z.array(rewriteScenarioSchema).length(6),
+  scenarios: z.array(rewriteScenarioSchema).length(7),
 });
 export type RewriteCatalog = z.infer<typeof rewriteCatalogSchema>;
 
@@ -266,7 +268,7 @@ export const rewriteTeamGameBoxSchema = z.object({
 export type RewriteTeamGameBox = z.infer<typeof rewriteTeamGameBoxSchema>;
 
 function teamBoxIssues(
-  context: z.core.$RefinementCtx<unknown>,
+  context: z.core.$RefinementCtx,
   path: 'home' | 'away',
   box: z.infer<typeof rewriteTeamGameBoxSchema>,
   teamId: string,

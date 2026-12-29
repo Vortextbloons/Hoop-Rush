@@ -19,13 +19,14 @@ describe('Rewrite catalog artifact', () => {
       '2003-04-pistons',
       '2010-11-mavericks',
       '2015-16-warriors',
+      '2017-18-cavaliers',
       '2023-24-spurs',
     ]);
     expect(catalog.scenarios.map((scenario) => scenario.teams.length)).toEqual([
-      23, 29, 29, 30, 30, 30,
+      23, 29, 29, 30, 30, 30, 30,
     ]);
     expect(catalog.scenarios.map((scenario) => scenario.realWins)).toEqual([
-      67, 72, 54, 57, 73, 22,
+      67, 72, 54, 57, 73, 50, 22,
     ]);
     expect(catalog.scenarios[0]?.firstRoundBestOf).toBe(5);
     expect(catalog.scenarios[1]?.firstRoundBestOf).toBe(5);
@@ -41,6 +42,16 @@ describe('Rewrite catalog artifact', () => {
     expect(sonics?.displayName).toBe('Seattle SuperSonics');
     expect(sonics?.abbreviation).toBe('SEA');
     expect(bullets?.displayName).toBe('Washington Bullets');
+    const cavs = parsed.scenarios.find((scenario) => scenario.id === '2017-18-cavaliers');
+    expect(cavs?.coachName).toBe('Tyronn Lue');
+    expect(cavs?.realStar.displayName).toBe('LeBron James');
+    expect(cavs?.realPlayoffFinish).toBe('finals');
+    expect(cavs?.realPlayoffWins).toBe(11);
+    expect(cavs?.realPlayoffLosses).toBe(10);
+    expect(cavs?.realPlayoffPointDifferential).toBe(-38);
+    expect(cavs?.realChampion).toBe(false);
+    expect(cavs?.firstRoundBestOf).toBe(7);
+    expect(cavs?.seasonLeaguePace).toBe(99);
     const spurs = parsed.scenarios.find((scenario) => scenario.id === '2023-24-spurs');
     expect(spurs?.realStar.displayName).toBe('Victor Wembanyama');
     const wemby = spurs?.teams

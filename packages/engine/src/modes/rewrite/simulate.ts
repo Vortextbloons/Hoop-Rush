@@ -20,7 +20,6 @@ import {
   allocateMinutes,
   clamp,
   computeRewriteStandings,
-  deriveUserPlayoffFinish,
   finishForLostRound,
   overallOf,
   pickStarters,
@@ -202,11 +201,11 @@ function selectSide(
       overallOf(right) - overallOf(left) ||
       (left.playerId < right.playerId ? -1 : 1),
   );
-  const selected = ranked.slice(0, 12);
+  const selected = ranked.slice(0, 10);
   const allocation = allocateMinutes(
-    selected.map((player) => realMinutesPerGame(player) + 4),
+    selected.map((player) => realMinutesPerGame(player)),
     240,
-    36,
+    38,
   );
   ensurePositiveMinutes(allocation);
   const minuteTargets: Record<string, number> = {};
@@ -313,6 +312,23 @@ function lastGameDayBefore(state: RewriteRunState, teamId: string): number | nul
     if (game.homeTeamId === teamId || game.awayTeamId === teamId) last = game.dayOffset;
   }
   return last;
+}
+
+/**
+ * Era profiles carry a pooled decade pace; rescale it to the scenario
+ * season's own league pace so a fast season (2017-18) does not inherit the
+ * slower early-decade possession environment.
+ */
+function seasonPaceProfile(
+  scenario: RewriteScenario,
+  profile: EraSimulationProfile,
+): EraSimulationProfile {
+  const seasonPace = Math.min(130, Math.max(1e-6, scenario.seasonLeaguePace));
+  if (seasonPace === profile.parameters.pace) return profile;
+  return {
+    ...profile,
+    parameters: { ...profile.parameters, pace: seasonPace },
+  };
 }
 
 function simulateOneGame(
@@ -855,6 +871,7 @@ export function advanceRewriteRegular(
 ): { state: RewriteRunState; simulatedSlots: number } {
   const next = structuredClone(state);
   ensureHealth(next, scenario);
+  const paceProfile = seasonPaceProfile(scenario, profile);
   if (next.status === 'completed') return { state: next, simulatedSlots: 0 };
   const slotsToSimulate = Number.isFinite(count) ? Math.max(0, Math.min(10, Math.floor(count))) : 0;
   if (slotsToSimulate === 0) return { state: next, simulatedSlots: 0 };
@@ -870,7 +887,7 @@ export function advanceRewriteRegular(
     const slot = next.completedRegularSlots + 1;
     const fixtures = gamesBySlot.get(slot) ?? [];
     for (const fixture of fixtures) {
-      const outcome = simulateOneGame(next, scenario, profile, context, {
+      const outcome = simulateOneGame(next, scenario, paceProfile, context, {
         gameId: fixture.gameId,
         phase: 'regular',
         slot: fixture.slot,
@@ -897,7 +914,7 @@ export function advanceRewriteRegular(
     );
     if (!userQualified) {
       let guard = 0;
-      while (!simulatePlayoffStep(next, scenario, profile, context) && guard < 40) {
+      while (!simulatePlayoffStep(next, scenario, paceProfile, context) && guard < 40) {
         guard += 1;
         if (guard >= 40) break;
       }
@@ -915,6 +932,7 @@ export function advanceRewritePlayoffs(
   if (state.status === 'completed') return { state };
   const next = structuredClone(state);
   ensureHealth(next, scenario);
+  const paceProfile = seasonPaceProfile(scenario, profile);
   if (next.completedRegularSlots < 82) return { state: next };
   if (next.playoffs.series.length === 0) seedPlayoffs(next, scenario);
   if (next.playoffs.championTeamId !== null) {
@@ -932,7 +950,7 @@ export function advanceRewritePlayoffs(
   // either the user has a playable series again or a champion is crowned.
   let guard = 0;
   for (;;) {
-    const decided = simulatePlayoffStep(next, scenario, profile, context);
+    const decided = simulatePlayoffStep(next, scenario, paceProfile, context);
     guard += 1;
     if (decided || guard >= 100) break;
     const userLive = next.playoffs.series.some(

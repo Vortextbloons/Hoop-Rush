@@ -32,11 +32,7 @@ import {
   lockFullCourtPlayoffs,
   simulateFullCourtPlayoffGame,
 } from './playoffs.ts';
-import {
-  createFullCourtSeasonCheckpoint,
-  lockFullCourtRegularSeason,
-  simulateFullCourtSeasonSlot,
-} from './season-slot.ts';
+import { createFullCourtSeasonCheckpoint, simulateFullCourtSeasonSlot } from './season-slot.ts';
 
 const ctx = createEngineContext();
 

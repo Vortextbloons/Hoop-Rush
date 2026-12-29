@@ -140,6 +140,27 @@ const SCENARIOS: readonly ScenarioSeed[] = [
     realTeamRatings: { pace: 100.5, offRtg: 114.5, defRtg: 103.8 },
   },
   {
+    id: '2017-18-cavaliers',
+    seasonKey: '2017-18',
+    franchiseId: 'cavaliers',
+    teamName: 'Cleveland Cavaliers',
+    characterName: 'LeBron James',
+    characterNote: 'Year 15. One-man offense, every night',
+    coachName: 'Tyronn Lue',
+    nativeSystem: 'read-and-react',
+    coachSystemLabel: 'LeBron-Led Read-and-React',
+    directiveTitle: 'Take down Golden State',
+    directiveDescription:
+      'LeBron carries a top-five offense and a bottom-tier defense back to June. This time, finish Golden State.',
+    benchmarkSummary: 'Lost the Finals to Golden State (11-10 playoffs), 50 wins',
+    realPlayoffWins: 11,
+    realPlayoffLosses: 10,
+    realPlayoffPointDifferential: -38,
+    realPlayoffFinish: 'finals',
+    firstRoundBestOf: 7,
+    realTeamRatings: { pace: 98.0, offRtg: 112.9, defRtg: 111.9 },
+  },
+  {
     id: '2023-24-spurs',
     seasonKey: '2023-24',
     franchiseId: 'spurs',
@@ -660,6 +681,7 @@ export function buildRewriteCatalog(): RewriteCatalogBuildResult {
       realPlayoffFinish: seed.realPlayoffFinish,
       realChampion: seed.realPlayoffFinish === 'champion',
       firstRoundBestOf: seed.firstRoundBestOf,
+      seasonLeaguePace: seasonLeaguePaceOf(seasonDir, teams),
       realStar,
       fidelityMarginWins: 3,
       teams,
@@ -677,6 +699,35 @@ export function buildRewriteCatalog(): RewriteCatalogBuildResult {
     scenarios,
   };
   return { catalog: content, scenarioCount: scenarios.length, playerCount };
+}
+
+/**
+ * League possessions per 48 minutes for the scenario season, estimated from
+ * stint totals. Dividing by total minutes (rather than games) keeps the
+ * estimate correct for shortened seasons and overtime games.
+ */
+function seasonLeaguePaceOf(
+  seasonDir: string,
+  teams: readonly { readonly realStats: { readonly pace?: unknown } }[],
+): number {
+  try {
+    const rows = asArray(readJson(join(seasonDir, 'stints.json'))).map(asRecord);
+    let possessions = 0;
+    let minutes = 0;
+    for (const row of rows) {
+      possessions +=
+        numberOf(row.fga) +
+        0.44 * numberOf(row.fta) +
+        numberOf(row.turnovers) -
+        numberOf(row.offensiveRebounds);
+      minutes += numberOf(row.minutes);
+    }
+    if (minutes <= 0 || possessions <= 0) throw new Error('empty stint totals');
+    return round1((240 * possessions) / minutes);
+  } catch {
+    const total = teams.reduce((sum, team) => sum + numberOf(team.realStats.pace), 0);
+    return round1(teams.length > 0 ? total / teams.length : 96);
+  }
 }
 
 function teamExternalIdFor(

@@ -119,7 +119,7 @@ describe('havoc participant mechanics', () => {
       'opponent',
       POSITIONS.map((slot) => ({ slot, mutations: [] })),
     );
-    const run = searchScenario(96, human, away, (candidate) =>
+    const run = searchScenario(384, human, away, (candidate) =>
       candidate.tape.events.some(
         (event) =>
           event.kind === 'clone' && event.outcome === 'exited' && event.reason === 'owner-exited',
