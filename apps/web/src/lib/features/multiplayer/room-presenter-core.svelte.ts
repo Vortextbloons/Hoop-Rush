@@ -40,7 +40,7 @@ export interface RoomPresenterSession<TView extends RoomPresenterView, TTransien
   attach(roomId: string): Promise<void>;
   retryAttach(): Promise<void>;
   refresh(): Promise<void>;
-  leaveRoom(): Promise<void>;
+  leaveRoom(): Promise<unknown>;
   readyForNextGame(): Promise<void>;
   startBroadcast(auto?: boolean): Promise<void>;
   requestRematch(): Promise<void>;

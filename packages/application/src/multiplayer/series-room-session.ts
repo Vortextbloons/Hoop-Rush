@@ -205,7 +205,7 @@ export abstract class SeriesRoomSession<
 
   protected constructor(
     deps: TDeps,
-    config: { retryMs: number; holdMs: number; readyWindowMs: number },
+    config: { retryMs: number; holdMs: number; readyWindowMs: number; tickMs?: number },
   ) {
     this.deps = deps;
     this.retryMs = config.retryMs;
@@ -221,11 +221,15 @@ export abstract class SeriesRoomSession<
       void this.readyForNextGame();
     });
     this.syncTask = new CoalescedTask(() => this.runSync());
-    this.tickLoop = new TickLoop(deps.scheduleTick ?? intervalTickScheduler, TICK_MS, () => {
-      this.now = this.deps.now();
-      this.publish();
-      this.tick();
-    });
+    this.tickLoop = new TickLoop(
+      deps.scheduleTick ?? intervalTickScheduler,
+      config.tickMs ?? TICK_MS,
+      () => {
+        this.now = this.deps.now();
+        this.publish();
+        this.tick();
+      },
+    );
   }
 
   protected abstract readonly missingMembershipMessage: string;
@@ -418,7 +422,7 @@ export abstract class SeriesRoomSession<
       await this.loadAssets();
       if (!attachment.current()) return;
       const membership = this.deps.loadMembership(roomId);
-      if (!membership) {
+      if (!membership && this.membershipRequired()) {
         this.error = this.missingMembershipMessage;
         this.publish();
         return;
@@ -594,12 +598,13 @@ export abstract class SeriesRoomSession<
     }
   }
 
-  async leaveRoom(): Promise<void> {
-    if (!this.roomId || !this.participantId) return;
+  async leaveRoom(): Promise<boolean> {
+    if (!this.roomId || !this.participantId) return false;
     try {
       await this.deps.transport.leave(this.roomId, this.participantId);
     } catch {}
     this.dispose();
+    return true;
   }
 
   beginPlayback(): void {
@@ -884,7 +889,7 @@ export abstract class SeriesRoomSession<
     this.resetModeState();
   }
 
-  private tick(): void {
+  protected tick(): void {
     if (this.disposed || this.busy) return;
     if (this.shouldCreateRematchNow()) void this.syncFromServer();
     this.maybeProposeOrConfirm();
@@ -923,6 +928,7 @@ export abstract class SeriesRoomSession<
     if (this.disposed || !this.roomId || !this.hasAssets()) return;
     const attachment = this.attachment;
     if (!attachment?.current()) return;
+    this.onBeforeSync();
     const roomId = attachment.roomId;
     const isDisposed = () => !attachment.current();
     try {
@@ -930,6 +936,7 @@ export abstract class SeriesRoomSession<
         current: attachment.current,
         revision: () => this.snapshot?.revision ?? -1,
         ordinalOf: this.ordinalOf,
+        tolerateIncomplete: this.tolerateIncompleteSync(),
         sync: (ordinal) => this.deps.transport.sync(roomId, ordinal),
       });
       if (isDisposed()) return;
@@ -968,12 +975,45 @@ export abstract class SeriesRoomSession<
       this.lifecycle.failed(attachment);
       this.error = this.deps.friendlyError(error);
       this.publish();
+    } finally {
+      this.onAfterSync();
     }
   }
 
   protected afterResume(): boolean {
     return true;
   }
+
+  /**
+   * Whether attach refuses to resume without a locally stored membership.
+   * Fixed Five historically resumes from the server membership alone.
+   */
+  protected membershipRequired(): boolean {
+    return true;
+  }
+
+  /**
+   * Whether a sync whose snapshot is ahead of the fetched command log may
+   * still apply the snapshot (the log catches up on a later sync). Fixed Five
+   * historically reconciled that way; series modes stay strict.
+   */
+  protected tolerateIncompleteSync(): boolean {
+    return false;
+  }
+
+  /** Seed the command log from durable storage before the first sync. */
+  protected seedSynchronization(
+    commands: readonly TMode['command'][],
+    persistedCount: number,
+  ): void {
+    this.synchronization.seed(commands, persistedCount);
+  }
+
+  /** Hook run when a sync attempt starts (after disposal/asset guards). */
+  protected onBeforeSync(): void {}
+
+  /** Hook run when a sync attempt settles, on success or failure. */
+  protected onAfterSync(): void {}
 
   protected afterSnapshotCompatible(): boolean {
     return true;

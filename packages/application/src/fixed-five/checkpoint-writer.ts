@@ -29,21 +29,30 @@ export class FixedFiveCheckpointWriter {
     this.persistedOrdinal = lastOrdinal;
   }
 
-  async save(
-    snapshot: FixedFiveRoomSnapshot,
-    commands: readonly FixedFiveCommand[],
-    lastOrdinal: number,
-    current: () => boolean,
-  ): Promise<boolean> {
+  async append(commands: readonly FixedFiveCommand[], current: () => boolean): Promise<boolean> {
     try {
       for (const command of commands) {
         if (!current()) return false;
-        if (command.ordinal <= this.persistedOrdinal || command.ordinal > lastOrdinal) continue;
+        if (command.ordinal <= this.persistedOrdinal) continue;
         await this.repository.appendCommand(command);
         if (!current()) return false;
         this.persistedOrdinal = command.ordinal;
       }
-      const cursor = lastOrdinal + 1;
+      this.error = null;
+      return true;
+    } catch (error) {
+      if (current())
+        this.error = `Could not save room progress: ${error instanceof Error ? error.message : String(error)}`;
+      return false;
+    }
+  }
+
+  async saveSnapshot(
+    snapshot: FixedFiveRoomSnapshot,
+    cursor: number,
+    current: () => boolean,
+  ): Promise<boolean> {
+    try {
       const key = canonicalJson([snapshot, cursor]);
       if (key !== this.savedKey) {
         await this.repository.saveActiveSnapshot(snapshot, cursor);

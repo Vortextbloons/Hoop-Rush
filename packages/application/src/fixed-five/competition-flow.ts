@@ -644,8 +644,7 @@ export class FixedFiveSimulationFlow extends FixedFiveFlowBase<
       try {
         const output = await this.simulateDuelGame(target);
         if (this.host.isDisposed()) return;
-        this.duelOutputs = { ...this.duelOutputs, [output.gameNumber]: output };
-        this.refreshDuelEntries();
+        this.acceptDuelOutput(output);
       } catch (error) {
         if (this.host.isDisposed()) return;
         this.singleError = error instanceof Error ? error.message : String(error);
@@ -665,7 +664,7 @@ export class FixedFiveSimulationFlow extends FixedFiveFlowBase<
     this.startDuel();
   }
 
-  private async simulateDuelGame(gameNumber: number): Promise<FixedFiveDuelGameOutput> {
+  async simulateDuelGame(gameNumber: number): Promise<FixedFiveDuelGameOutput> {
     const room = this.room;
     const assets = this.assets;
     const replay = this.replay;
@@ -742,6 +741,11 @@ export class FixedFiveSimulationFlow extends FixedFiveFlowBase<
       this.setError(error instanceof Error ? error.message : String(error));
       this.host.publish();
     }
+  }
+
+  acceptDuelOutput(output: FixedFiveDuelGameOutput): void {
+    this.duelOutputs = { ...this.duelOutputs, [output.gameNumber]: output };
+    this.refreshDuelEntries();
   }
 
   acceptShared82Output(output: FixedFiveShared82H2HGameOutput): void {
