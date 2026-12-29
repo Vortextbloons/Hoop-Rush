@@ -18,6 +18,8 @@ import {
   type DraftDuelMemberSnapshot,
   type DraftDuelMultiplayerTransport,
   type DraftDuelParticipantId,
+  type DraftDuelRoomCode,
+  type DraftDuelRoomMembership,
   type DraftDuelRoomSettings,
   type DraftDuelRoomSnapshot,
   type DraftDuelSeriesSnapshot,
@@ -28,13 +30,16 @@ import {
   idSchema,
   canonicalJson,
 } from '@hoop-rush/data-contracts';
-import { roomError } from '../multiplayer/in-memory-room-store.ts';
 import {
-  createInMemoryRoomRuntime,
-  type InMemoryRuntimeRecord,
-} from '../multiplayer/in-memory-room-runtime.ts';
+  createInMemoryRoomStore,
+  roomError,
+  type InMemoryRoomRecord,
+} from '../multiplayer/in-memory-room-store.ts';
 import {
+  allocateInMemoryRoom,
+  baseRoomRecord,
   commandReceipt,
+  createRoomTransportMechanics,
   homeGameFor,
   nowIso,
   ordinalTimeoutCommandId,
@@ -46,6 +51,7 @@ import {
 import {
   autopickFallback,
   broadcastReadiness,
+  createRoomCommandRouter,
   emptyGameVotes,
   hasMatchingReceiptPair,
   membersReadyForGame,
@@ -53,6 +59,7 @@ import {
   recordGameConfirmation,
   recordGameProposal,
   verifiedGameResult,
+  type InMemoryCommandRoom,
   type InMemoryFallbackCommitment,
   type InMemoryGameVotes,
 } from '../multiplayer/in-memory-series-room.ts';
@@ -94,23 +101,19 @@ interface DraftState {
   claimedPlayers: string[];
 }
 
-interface DraftFields {
+interface RoomRecord
+  extends
+    InMemoryRoomRecord<
+      DraftDuelRoomSnapshot,
+      DraftDuelTransientEvent,
+      DraftDuelVerificationReceipt,
+      InMemoryFallbackCommitment<DraftDuelCommandPayload>
+    >,
+    InMemoryCommandRoom<DraftDuelRoomSnapshot, DraftDuelCommand> {
   draftState: DraftState | null;
   gameVotes: InMemoryGameVotes;
   rematchRequests: Set<DraftDuelParticipantId>;
 }
-
-type RoomRecord = InMemoryRuntimeRecord<
-  DraftDuelRoomSnapshot,
-  DraftDuelTransientEvent,
-  DraftDuelVerificationReceipt,
-  InMemoryFallbackCommitment<DraftDuelCommandPayload>,
-  DraftDuelCommand,
-  DraftFields
->;
-
-type CreateInput = Omit<DraftDuelRoomSettings, 'schemaVersion' | 'timerPolicyVersion'> &
-  Partial<Pick<DraftDuelRoomSettings, 'schemaVersion' | 'timerPolicyVersion'>>;
 
 export interface InMemoryDraftDuelTransport extends DraftDuelMultiplayerTransport {
   publishTransient(roomId: string, event: DraftDuelTransientEvent): Promise<boolean>;
@@ -121,6 +124,24 @@ export function createInMemoryDraftDuelTransport(options: {
   random: { seed: string } | { rng: () => number } | { bytes: (length: number) => Uint8Array };
 }): InMemoryDraftDuelTransport {
   const clock = options.clock;
+  const store = createInMemoryRoomStore<
+    DraftDuelRoomSnapshot,
+    DraftDuelTransientEvent,
+    DraftDuelVerificationReceipt,
+    InMemoryFallbackCommitment<DraftDuelCommandPayload>,
+    RoomRecord
+  >({
+    clock,
+    random: options.random,
+    roomIdPrefix: 'dd-',
+    codeTtlMs: DRAFT_DUEL_CODE_TTL_MS,
+    codeSchema: draftDuelRoomCodeSchema,
+    challengePrefix: 'dd-challenge-',
+    challengeBytes: 24,
+    codeExhaustedMessage: 'in-memory draft-duel: code space exhausted',
+    clearCode: (snapshot) =>
+      snapshot.codeActive ? { ...snapshot, codeActive: false, code: null } : snapshot,
+  });
 
   function rejection(
     roomId: string,
@@ -165,11 +186,7 @@ export function createInMemoryDraftDuelTransport(options: {
     stagePickDeadline(record, next);
   }
 
-  function completeGame(
-    record: RoomRecord,
-    resultDigest: string,
-    retireCode: (record: RoomRecord) => void,
-  ): void {
+  function completeGame(record: RoomRecord, resultDigest: string): void {
     const series = record.snapshot.series;
     const confirmed = verifiedGameResult(record.gameVotes);
     if (!series || !confirmed) return;
@@ -216,383 +233,406 @@ export function createInMemoryDraftDuelTransport(options: {
       codeActive: champion ? false : record.snapshot.codeActive,
     };
     if (champion) {
-      retireCode(record);
+      store.retireCode(record);
     }
   }
 
-  const runtime = createInMemoryRoomRuntime<
+  const applyCommand = createRoomCommandRouter<
+    DraftDuelRoomSnapshot,
+    DraftDuelParticipantId,
+    DraftDuelCommand['commandId'],
+    DraftDuelCommand,
+    DraftDuelCommandPayload,
+    DraftDuelCommandReceipt,
+    string,
+    RoomRecord
+  >({
+    store,
+    clock,
+    commandIdSchema,
+    accepted: (record) =>
+      record.commands.map((entry) => ({
+        commandId: entry.commandId,
+        actor: entry.actorParticipantId,
+        ordinal: entry.ordinal,
+      })),
+    admissionOrdinal: (command) => command.ordinal,
+    payloadSchema: () => draftDuelCommandPayloadSchema,
+    codes: ORDINAL_ROOM_REJECTION_CODES,
+    maxPayloadBytes: DRAFT_DUEL_ENVELOPE_MAX_BYTES,
+    rejectionReceipt: (record, commandId, rejectionCode) =>
+      rejection(record.snapshot.roomId, commandId, rejectionCode, record.snapshot.revision),
+    acceptedReceipt: (record, commandId, ordinal, revision) =>
+      commandReceipt(record.snapshot.roomId, commandId, ordinal ?? -1, null, revision),
+    buildCommand: ({ record, commandId, actor, payload, ordinal }) => ({
+      schemaVersion: 1,
+      roomId: record.snapshot.roomId,
+      commandId,
+      ordinal,
+      actorParticipantId: actor,
+      payload,
+    }),
+    updateSnapshot: ({ record, revision }) => ({
+      ...record.snapshot,
+      commandCount: record.commands.length,
+      revision,
+    }),
+    applyPayload: ({ record, commandId, actor, payload, payloadHash }) => {
+      const phase = record.snapshot.phase;
+      if (phase === 'integrity-failed' || phase === 'expired') return 'phase';
+      if (payload.kind === 'ready') {
+        if (phase !== 'lobby') return 'phase';
+        record.snapshot = withMemberPatch(record.snapshot, actor, {
+          ready: payload.ready,
+          lastSeenAt: nowIso(clock),
+        });
+      } else if (payload.kind === 'settings') {
+        if (phase !== 'lobby') return 'phase';
+        if (actor !== 'p1') return 'membership';
+        record.snapshot = {
+          ...record.snapshot,
+          settings: {
+            ...record.snapshot.settings,
+            fairness: payload.fairness,
+            presentation: payload.presentation,
+          },
+          members: record.snapshot.members.map((member) => ({ ...member, ready: false })),
+        };
+      } else if (payload.kind === 'start') {
+        if (phase !== 'lobby') return 'phase';
+        if (actor !== 'p1') return 'membership';
+        if (
+          record.snapshot.members.length !== 2 ||
+          !record.snapshot.members.every((member) => member.online)
+        ) {
+          return 'not-ready';
+        }
+        const firstPicker = draftDuelFirstPickerFor(record.snapshot.rootSeed ?? '');
+        record.draftState = { pickOrdinal: 0, firstPicker, claimedPlayers: [] };
+        record.snapshot = {
+          ...record.snapshot,
+          phase: 'drafting',
+          series: {
+            homeWinner: draftDuelHomeWinnerFor(record.snapshot.rootSeed ?? ''),
+            games: [],
+            p1Wins: 0,
+            p2Wins: 0,
+            currentGameNumber: 1,
+            champion: null,
+          },
+          members: record.snapshot.members.map((member) => ({
+            ...member,
+            nextGameReady: null,
+            locked: false,
+          })),
+        };
+        stagePickDeadline(record, 0);
+      } else if (payload.kind === 'pick') {
+        const draftState = record.draftState;
+        if (phase !== 'drafting' || !draftState) return 'phase';
+        if (
+          actor !== pickerFor(draftState.firstPicker, draftState.pickOrdinal) ||
+          payload.pickOrdinal !== draftState.pickOrdinal
+        ) {
+          return 'turn';
+        }
+        if (draftState.claimedPlayers.includes(payload.playerId)) {
+          return 'claim-taken';
+        }
+        record.draftState = {
+          ...draftState,
+          claimedPlayers: [...draftState.claimedPlayers, payload.playerId],
+        };
+        advancePick(record);
+      } else if (payload.kind === 'reposition') {
+        const draftState = record.draftState;
+        if (phase !== 'drafting' || !draftState) return 'phase';
+        if (!draftState.claimedPlayers.includes(payload.playerId)) return 'illegal-move';
+      } else if (payload.kind === 'timeout-autopick') {
+        const draftState = record.draftState;
+        const deadline = record.snapshot.deadline;
+        if (phase !== 'drafting' || !draftState) return 'phase';
+        if (!deadline || clock() < Date.parse(deadline.deadlineAt)) return 'turn';
+        if (
+          deadline.participantId !== actor ||
+          actor !== pickerFor(draftState.firstPicker, draftState.pickOrdinal) ||
+          payload.pickOrdinal !== draftState.pickOrdinal
+        ) {
+          return 'turn';
+        }
+        if (
+          !record.fallback ||
+          record.fallback.cursor !== deadline.cursor ||
+          record.fallback.pickOrdinal !== payload.pickOrdinal ||
+          canonicalJson(record.fallback.payload) !== payloadHash
+        ) {
+          return 'illegal-move';
+        }
+        const timeoutCommandId = ordinalTimeoutCommandId(deadline.cursor, deadline.pickOrdinal);
+        if (commandId !== timeoutCommandId) return 'illegal-move';
+        if (draftState.claimedPlayers.includes(payload.playerId)) {
+          return 'claim-taken';
+        }
+        record.draftState = {
+          ...draftState,
+          claimedPlayers: [...draftState.claimedPlayers, payload.playerId],
+        };
+        advancePick(record);
+      } else if (payload.kind === 'ready-next-game') {
+        const series = record.snapshot.series;
+        if (
+          (phase !== 'lineup-showdown' && phase !== 'preparing-game' && phase !== 'game-results') ||
+          !series
+        ) {
+          return 'phase';
+        }
+        if (payload.gameNumber !== series.currentGameNumber) return 'turn';
+        record.snapshot = withMemberPatch(record.snapshot, actor, {
+          nextGameReady: payload.ready ? payload.gameNumber : null,
+          lastSeenAt: nowIso(clock),
+        });
+        if (payload.ready && phase !== 'preparing-game') {
+          record.snapshot = { ...record.snapshot, phase: 'preparing-game' };
+        }
+      } else if (payload.kind === 'broadcast-start') {
+        const series = record.snapshot.series;
+        if (phase !== 'preparing-game' || !series) return 'phase';
+        if (payload.gameNumber !== series.currentGameNumber) return 'turn';
+        const readyCount = record.snapshot.members.filter(
+          (member) => member.nextGameReady === payload.gameNumber,
+        ).length;
+        const readiness = broadcastReadiness({
+          readyCount,
+          auto: payload.auto,
+          nowMs: clock(),
+          updatedAtMs: record.updatedAt,
+          idleMs: 60_000,
+        });
+        if (readiness === 'blocked') return 'not-ready';
+        if (readiness === 'auto') {
+          record.snapshot = {
+            ...record.snapshot,
+            members: membersReadyForGame(record.snapshot.members, payload.gameNumber),
+          };
+        }
+        record.snapshot = {
+          ...record.snapshot,
+          phase: 'broadcasting',
+          broadcast: {
+            gameNumber: payload.gameNumber,
+            startedAtIso: nowIso(clock),
+            durationMs: DRAFT_DUEL_BROADCAST_MS,
+          },
+          members: record.snapshot.members.map((member) => ({ ...member, nextGameReady: null })),
+        };
+      } else if (payload.kind === 'propose-result') {
+        const series = record.snapshot.series;
+        if ((phase !== 'broadcasting' && phase !== 'game-results') || !series) return 'phase';
+        if (payload.gameNumber !== series.currentGameNumber) return 'turn';
+        const home = draftDuelHomeForGameFor(series.homeWinner, payload.gameNumber);
+        if (payload.winner !== home && payload.winner !== otherParticipantId(home)) {
+          return 'illegal-move';
+        }
+        recordGameProposal(record.gameVotes, actor, payload);
+        record.snapshot = {
+          ...record.snapshot,
+          phase: phase === 'broadcasting' ? 'game-results' : phase,
+          resultDigest: payload.resultDigest,
+        };
+      } else if (payload.kind === 'confirm-result') {
+        const series = record.snapshot.series;
+        if ((phase !== 'broadcasting' && phase !== 'game-results') || !series) return 'phase';
+        if (payload.gameNumber !== series.currentGameNumber) return 'turn';
+        const hasProposal = record.commands.some(
+          (entry) =>
+            entry.payload.kind === 'propose-result' &&
+            entry.payload.gameNumber === payload.gameNumber &&
+            entry.payload.resultDigest === payload.resultDigest,
+        );
+        if (!hasProposal) return 'illegal-move';
+        recordGameConfirmation(record.gameVotes, actor, payload);
+        record.snapshot = {
+          ...record.snapshot,
+          phase: phase === 'broadcasting' ? 'game-results' : phase,
+        };
+        completeGame(record, payload.resultDigest);
+      } else if (payload.kind === 'rematch-request') {
+        if (phase !== 'championship') return 'phase';
+        record.rematchRequests.add(actor);
+      } else if (payload.kind === 'rematch-confirm') {
+        if (phase !== 'championship') return 'phase';
+        if (![...record.rematchRequests].some((requester) => requester !== actor)) {
+          return 'not-ready';
+        }
+      } else if (payload.kind === 'leave') {
+        record.snapshot = withMemberPatch(record.snapshot, actor, { online: false });
+      } else {
+        if (phase !== 'lobby') return 'phase';
+        if (actor !== 'p1') return 'membership';
+        const nextCode = store.rotateCode(record);
+        record.snapshot = withMemberPatch(record.snapshot, 'p2', idleMember('p2'));
+        record.snapshot = {
+          ...record.snapshot,
+          code: nextCode,
+          codeActive: true,
+        };
+      }
+      return null;
+    },
+  });
+
+  async function createRoom(
+    settingsInput: Omit<DraftDuelRoomSettings, 'schemaVersion' | 'timerPolicyVersion'> &
+      Partial<Pick<DraftDuelRoomSettings, 'schemaVersion' | 'timerPolicyVersion'>>,
+  ): Promise<{
+    snapshot: DraftDuelRoomSnapshot;
+    code: DraftDuelRoomCode;
+    membership: DraftDuelRoomMembership;
+  }> {
+    await Promise.resolve();
+    const settings: DraftDuelRoomSettings = draftDuelRoomSettingsSchema.parse({
+      ...settingsInput,
+      schemaVersion: settingsInput.schemaVersion ?? DRAFT_DUEL_ROOM_SCHEMA_VERSION,
+      timerPolicyVersion: settingsInput.timerPolicyVersion ?? DRAFT_DUEL_AUTOPICK_VERSION,
+      versions: settingsInput.versions,
+    });
+    if (
+      settings.versions.multiplayerVersion !== DRAFT_DUEL_MULTIPLAYER_VERSION ||
+      settings.versions.autopickVersion !== DRAFT_DUEL_AUTOPICK_VERSION
+    ) {
+      throw roomError('invalid versions', 'illegal-move', false);
+    }
+    const { now, roomId, code, rootSeed, codeExpiresAt, createdAt, expiresAt } =
+      allocateInMemoryRoom(store, DRAFT_DUEL_ROOM_RETENTION_MS);
+    const snapshot: DraftDuelRoomSnapshot = {
+      roomId,
+      code,
+      codeActive: true,
+      settings,
+      phase: 'lobby',
+      revision: 0,
+      commandCount: 0,
+      members: [
+        {
+          participantId: 'p1',
+          online: true,
+          ready: false,
+          nextGameReady: null,
+          locked: false,
+          lastSeenAt: createdAt,
+        },
+        idleMember('p2'),
+      ],
+      rootSeed,
+      deadline: null,
+      series: null,
+      broadcast: null,
+      resultDigest: null,
+      confirmedDigest: null,
+      successorRoomId: null,
+      expiresAt,
+      createdAt,
+    };
+    const record: RoomRecord = {
+      ...baseRoomRecord({ snapshot, code, codeExpiresAt, now }),
+      commands: [],
+      commandRevisions: [],
+      payloadHashes: new Map(),
+      draftState: null,
+      gameVotes: emptyGameVotes(),
+      rematchRequests: new Set(),
+    };
+    store.add(roomId, record);
+    const membership: DraftDuelRoomMembership = { roomId, participantId: 'p1', code };
+    return { snapshot, code, membership };
+  }
+
+  function recordFor(roomId: string): RoomRecord {
+    return store.require(roomId);
+  }
+
+  const mechanics = createRoomTransportMechanics<
     DraftDuelRoomSnapshot,
     DraftDuelTransientEvent,
     DraftDuelVerificationReceipt,
     InMemoryFallbackCommitment<DraftDuelCommandPayload>,
+    RoomRecord,
     DraftDuelCommand,
+    DraftDuelCommandPayload,
     DraftDuelCommandReceipt,
-    DraftFields,
-    CreateInput,
-    undefined,
-    DraftDuelRoomSettings,
-    string
+    DraftDuelRoomCode
   >({
+    store,
     clock,
-    random: options.random,
-    profile: {
-      roomIdPrefix: 'dd-',
-      codeTtlMs: DRAFT_DUEL_CODE_TTL_MS,
-      codeSchema: draftDuelRoomCodeSchema,
-      challengePrefix: 'dd-challenge-',
-      challengeBytes: 24,
-      codeExhaustedMessage: 'in-memory draft-duel: code space exhausted',
-      retentionMs: DRAFT_DUEL_ROOM_RETENTION_MS,
-      clearCode: (snapshot) =>
-        snapshot.codeActive ? { ...snapshot, codeActive: false, code: null } : snapshot,
+    markOnline: (snapshot, participantId, online, atIso) =>
+      withMemberPatch(snapshot, participantId, online ? { online, lastSeenAt: atIso } : { online }),
+    removeGuest: (snapshot, nextCode) => ({
+      ...withMemberPatch(snapshot, 'p2', idleMember('p2')),
+      code: nextCode,
+      codeActive: true,
+    }),
+    syncCommands: (record, afterOrdinal) =>
+      record.commands.filter((command) => command.ordinal > afterOrdinal),
+    parseTransient: (event, roomId) => {
+      const parsed = draftDuelTransientEventSchema.safeParse(event);
+      return parsed.success && parsed.data.roomId === roomId ? parsed.data : null;
     },
-    prepareCreate: (settingsInput) => {
-      const settings: DraftDuelRoomSettings = draftDuelRoomSettingsSchema.parse({
-        ...settingsInput,
-        schemaVersion: settingsInput.schemaVersion ?? DRAFT_DUEL_ROOM_SCHEMA_VERSION,
-        timerPolicyVersion: settingsInput.timerPolicyVersion ?? DRAFT_DUEL_AUTOPICK_VERSION,
-        versions: settingsInput.versions,
+    receiptSchema: draftDuelVerificationReceiptSchema,
+    verificationOptions: { touch: true },
+    buildFallback: ({ record, cursor, payload, deadline }) => {
+      const fallback = autopickFallback({
+        cursor,
+        payload,
+        deadline,
+        payloadSchema: draftDuelCommandPayloadSchema,
       });
-      if (
-        settings.versions.multiplayerVersion !== DRAFT_DUEL_MULTIPLAYER_VERSION ||
-        settings.versions.autopickVersion !== DRAFT_DUEL_AUTOPICK_VERSION
-      ) {
-        throw roomError('invalid versions', 'illegal-move', false);
-      }
-      return settings;
-    },
-    buildRoom: ({ prepared: settings, allocation }) => {
-      const { now, roomId, code, rootSeed, codeExpiresAt, createdAt, expiresAt } = allocation;
-      const snapshot: DraftDuelRoomSnapshot = {
-        roomId,
-        code,
-        codeActive: true,
-        settings,
-        phase: 'lobby',
-        revision: 0,
-        commandCount: 0,
-        members: [
-          {
-            participantId: 'p1',
-            online: true,
-            ready: false,
-            nextGameReady: null,
-            locked: false,
-            lastSeenAt: createdAt,
-          },
-          idleMember('p2'),
-        ],
-        rootSeed,
-        deadline: null,
-        series: null,
-        broadcast: null,
-        resultDigest: null,
-        confirmedDigest: null,
-        successorRoomId: null,
-        expiresAt,
-        createdAt,
+      record.snapshot = {
+        ...record.snapshot,
+        deadline: { ...deadline, fallback: fallback.payload },
       };
-      const fields: DraftFields = {
-        draftState: null,
-        gameVotes: emptyGameVotes(),
-        rematchRequests: new Set(),
-      };
-      return { snapshot, fields };
+      record.updatedAt = clock();
+      return fallback;
     },
-    commands: (ctx) => ({
-      commandIdSchema,
-      accepted: (record) =>
-        record.commands.map((entry) => ({
-          commandId: entry.commandId,
-          actor: entry.actorParticipantId,
-          ordinal: entry.ordinal,
-        })),
-      admissionOrdinal: (command) => command.ordinal,
-      payloadSchema: () => draftDuelCommandPayloadSchema,
-      codes: ORDINAL_ROOM_REJECTION_CODES,
-      maxPayloadBytes: DRAFT_DUEL_ENVELOPE_MAX_BYTES,
-      rejectionReceipt: (record, commandId, rejectionCode) =>
-        rejection(record.snapshot.roomId, commandId, rejectionCode, record.snapshot.revision),
-      acceptedReceipt: (record, commandId, ordinal, revision) =>
-        commandReceipt(record.snapshot.roomId, commandId, ordinal ?? -1, null, revision),
-      buildCommand: ({ record, commandId, actor, payload, ordinal }) => ({
+    deadlineAt: (deadline) => deadline.deadlineAt,
+    timeoutCommandId: (deadline, commitment) =>
+      ordinalTimeoutCommandId(deadline.cursor, commitment.pickOrdinal),
+    submitTimeout: (record, commitment, commandId) =>
+      applyCommand({
         schemaVersion: 1,
         roomId: record.snapshot.roomId,
-        commandId,
-        ordinal,
-        actorParticipantId: actor,
-        payload,
+        commandId: commandIdSchema.parse(commandId),
+        actorParticipantId: commitment.participantId,
+        payload: commitment.payload,
       }),
-      updateSnapshot: ({ record, revision }) => ({
-        ...record.snapshot,
-        commandCount: record.commands.length,
-        revision,
-      }),
-      applyPayload: ({ record, commandId, actor, payload, payloadHash }) => {
-        const phase = record.snapshot.phase;
-        if (phase === 'integrity-failed' || phase === 'expired') return 'phase';
-        if (payload.kind === 'ready') {
-          if (phase !== 'lobby') return 'phase';
-          record.snapshot = withMemberPatch(record.snapshot, actor, {
-            ready: payload.ready,
-            lastSeenAt: nowIso(clock),
-          });
-        } else if (payload.kind === 'settings') {
-          if (phase !== 'lobby') return 'phase';
-          if (actor !== 'p1') return 'membership';
-          record.snapshot = {
-            ...record.snapshot,
-            settings: {
-              ...record.snapshot.settings,
-              fairness: payload.fairness,
-              presentation: payload.presentation,
-            },
-            members: record.snapshot.members.map((member) => ({ ...member, ready: false })),
-          };
-        } else if (payload.kind === 'start') {
-          if (phase !== 'lobby') return 'phase';
-          if (actor !== 'p1') return 'membership';
-          if (
-            record.snapshot.members.length !== 2 ||
-            !record.snapshot.members.every((member) => member.online)
-          ) {
-            return 'not-ready';
-          }
-          const firstPicker = draftDuelFirstPickerFor(record.snapshot.rootSeed ?? '');
-          record.draftState = { pickOrdinal: 0, firstPicker, claimedPlayers: [] };
-          record.snapshot = {
-            ...record.snapshot,
-            phase: 'drafting',
-            series: {
-              homeWinner: draftDuelHomeWinnerFor(record.snapshot.rootSeed ?? ''),
-              games: [],
-              p1Wins: 0,
-              p2Wins: 0,
-              currentGameNumber: 1,
-              champion: null,
-            },
-            members: record.snapshot.members.map((member) => ({
-              ...member,
-              nextGameReady: null,
-              locked: false,
-            })),
-          };
-          stagePickDeadline(record, 0);
-        } else if (payload.kind === 'pick') {
-          const draftState = record.draftState;
-          if (phase !== 'drafting' || !draftState) return 'phase';
-          if (
-            actor !== pickerFor(draftState.firstPicker, draftState.pickOrdinal) ||
-            payload.pickOrdinal !== draftState.pickOrdinal
-          ) {
-            return 'turn';
-          }
-          if (draftState.claimedPlayers.includes(payload.playerId)) {
-            return 'claim-taken';
-          }
-          record.draftState = {
-            ...draftState,
-            claimedPlayers: [...draftState.claimedPlayers, payload.playerId],
-          };
-          advancePick(record);
-        } else if (payload.kind === 'reposition') {
-          const draftState = record.draftState;
-          if (phase !== 'drafting' || !draftState) return 'phase';
-          if (!draftState.claimedPlayers.includes(payload.playerId)) return 'illegal-move';
-        } else if (payload.kind === 'timeout-autopick') {
-          const draftState = record.draftState;
-          const deadline = record.snapshot.deadline;
-          if (phase !== 'drafting' || !draftState) return 'phase';
-          if (!deadline || clock() < Date.parse(deadline.deadlineAt)) return 'turn';
-          if (
-            deadline.participantId !== actor ||
-            actor !== pickerFor(draftState.firstPicker, draftState.pickOrdinal) ||
-            payload.pickOrdinal !== draftState.pickOrdinal
-          ) {
-            return 'turn';
-          }
-          if (
-            !record.fallback ||
-            record.fallback.cursor !== deadline.cursor ||
-            record.fallback.pickOrdinal !== payload.pickOrdinal ||
-            canonicalJson(record.fallback.payload) !== payloadHash
-          ) {
-            return 'illegal-move';
-          }
-          const timeoutCommandId = ordinalTimeoutCommandId(deadline.cursor, deadline.pickOrdinal);
-          if (commandId !== timeoutCommandId) return 'illegal-move';
-          if (draftState.claimedPlayers.includes(payload.playerId)) {
-            return 'claim-taken';
-          }
-          record.draftState = {
-            ...draftState,
-            claimedPlayers: [...draftState.claimedPlayers, payload.playerId],
-          };
-          advancePick(record);
-        } else if (payload.kind === 'ready-next-game') {
-          const series = record.snapshot.series;
-          if (
-            (phase !== 'lineup-showdown' &&
-              phase !== 'preparing-game' &&
-              phase !== 'game-results') ||
-            !series
-          ) {
-            return 'phase';
-          }
-          if (payload.gameNumber !== series.currentGameNumber) return 'turn';
-          record.snapshot = withMemberPatch(record.snapshot, actor, {
-            nextGameReady: payload.ready ? payload.gameNumber : null,
-            lastSeenAt: nowIso(clock),
-          });
-          if (payload.ready && phase !== 'preparing-game') {
-            record.snapshot = { ...record.snapshot, phase: 'preparing-game' };
-          }
-        } else if (payload.kind === 'broadcast-start') {
-          const series = record.snapshot.series;
-          if (phase !== 'preparing-game' || !series) return 'phase';
-          if (payload.gameNumber !== series.currentGameNumber) return 'turn';
-          const readyCount = record.snapshot.members.filter(
-            (member) => member.nextGameReady === payload.gameNumber,
-          ).length;
-          const readiness = broadcastReadiness({
-            readyCount,
-            auto: payload.auto,
-            nowMs: clock(),
-            updatedAtMs: record.updatedAt,
-            idleMs: 60_000,
-          });
-          if (readiness === 'blocked') return 'not-ready';
-          if (readiness === 'auto') {
-            record.snapshot = {
-              ...record.snapshot,
-              members: membersReadyForGame(record.snapshot.members, payload.gameNumber),
-            };
-          }
-          record.snapshot = {
-            ...record.snapshot,
-            phase: 'broadcasting',
-            broadcast: {
-              gameNumber: payload.gameNumber,
-              startedAtIso: nowIso(clock),
-              durationMs: DRAFT_DUEL_BROADCAST_MS,
-            },
-            members: record.snapshot.members.map((member) => ({ ...member, nextGameReady: null })),
-          };
-        } else if (payload.kind === 'propose-result') {
-          const series = record.snapshot.series;
-          if ((phase !== 'broadcasting' && phase !== 'game-results') || !series) return 'phase';
-          if (payload.gameNumber !== series.currentGameNumber) return 'turn';
-          const home = draftDuelHomeForGameFor(series.homeWinner, payload.gameNumber);
-          if (payload.winner !== home && payload.winner !== otherParticipantId(home)) {
-            return 'illegal-move';
-          }
-          recordGameProposal(record.gameVotes, actor, payload);
-          record.snapshot = {
-            ...record.snapshot,
-            phase: phase === 'broadcasting' ? 'game-results' : phase,
-            resultDigest: payload.resultDigest,
-          };
-        } else if (payload.kind === 'confirm-result') {
-          const series = record.snapshot.series;
-          if ((phase !== 'broadcasting' && phase !== 'game-results') || !series) return 'phase';
-          if (payload.gameNumber !== series.currentGameNumber) return 'turn';
-          const hasProposal = record.commands.some(
-            (entry) =>
-              entry.payload.kind === 'propose-result' &&
-              entry.payload.gameNumber === payload.gameNumber &&
-              entry.payload.resultDigest === payload.resultDigest,
-          );
-          if (!hasProposal) return 'illegal-move';
-          recordGameConfirmation(record.gameVotes, actor, payload);
-          record.snapshot = {
-            ...record.snapshot,
-            phase: phase === 'broadcasting' ? 'game-results' : phase,
-          };
-          completeGame(record, payload.resultDigest, ctx.store.retireCode);
-        } else if (payload.kind === 'rematch-request') {
-          if (phase !== 'championship') return 'phase';
-          record.rematchRequests.add(actor);
-        } else if (payload.kind === 'rematch-confirm') {
-          if (phase !== 'championship') return 'phase';
-          if (![...record.rematchRequests].some((requester) => requester !== actor)) {
-            return 'not-ready';
-          }
-        } else if (payload.kind === 'leave') {
-          record.snapshot = withMemberPatch(record.snapshot, actor, { online: false });
-        } else {
-          if (phase !== 'lobby') return 'phase';
-          if (actor !== 'p1') return 'membership';
-          const nextCode = ctx.store.rotateCode(record);
-          record.snapshot = withMemberPatch(record.snapshot, 'p2', idleMember('p2'));
-          record.snapshot = {
-            ...record.snapshot,
-            code: nextCode,
-            codeActive: true,
-          };
-        }
-        return null;
-      },
-    }),
-    mechanics: (ctx) => ({
-      markOnline: (snapshot, participantId, online, atIso) =>
-        withMemberPatch(
-          snapshot,
-          participantId,
-          online ? { online, lastSeenAt: atIso } : { online },
-        ),
-      removeGuest: (snapshot, nextCode) => ({
-        ...withMemberPatch(snapshot, 'p2', idleMember('p2')),
-        code: nextCode,
-        codeActive: true,
-      }),
-      syncCommands: (record, afterOrdinal) =>
-        record.commands.filter((command) => command.ordinal > afterOrdinal),
-      parseTransient: (event, roomId) => {
-        const parsed = draftDuelTransientEventSchema.safeParse(event);
-        return parsed.success && parsed.data.roomId === roomId ? parsed.data : null;
-      },
-      receiptSchema: draftDuelVerificationReceiptSchema,
-      verificationOptions: { touch: true },
-      buildFallback: ({ record, cursor, payload, deadline }) => {
-        const fallback = autopickFallback({
-          cursor,
-          payload,
-          deadline,
-          payloadSchema: draftDuelCommandPayloadSchema,
+    rematch: {
+      phase: 'championship',
+      reuseSuccessor: true,
+      touch: true,
+      create: async (record) => {
+        const created = await createRoom({
+          fairness: record.snapshot.settings.fairness,
+          presentation: record.snapshot.settings.presentation,
+          versions: record.snapshot.settings.versions,
         });
-        record.snapshot = {
-          ...record.snapshot,
-          deadline: { ...deadline, fallback: fallback.payload },
-        };
-        record.updatedAt = clock();
-        return fallback;
+        return { snapshot: created.snapshot, code: created.code };
       },
-      deadlineAt: (deadline) => deadline.deadlineAt,
-      timeoutCommandId: (deadline, commitment) =>
-        ordinalTimeoutCommandId(deadline.cursor, commitment.pickOrdinal),
-      submitTimeout: (record, commitment, commandId) =>
-        ctx.submitCommand({
-          schemaVersion: 1,
-          roomId: record.snapshot.roomId,
-          commandId: commandIdSchema.parse(commandId),
-          actorParticipantId: commitment.participantId,
-          payload: commitment.payload,
-        }),
-      rematch: {
-        phase: 'championship',
-        reuseSuccessor: true,
-        touch: true,
-        create: async (record) => {
-          const created = await ctx.createRoom({
-            fairness: record.snapshot.settings.fairness,
-            presentation: record.snapshot.settings.presentation,
-            versions: record.snapshot.settings.versions,
-          });
-          return { snapshot: created.snapshot, code: created.code };
-        },
-      },
-    }),
-    complete: (record, receiptId) => {
+    },
+  });
+
+  return {
+    ...mechanics,
+    async create(settingsInput) {
+      const created = await createRoom(settingsInput);
+      const record = recordFor(created.snapshot.roomId);
+      return { ...created, snapshot: record.snapshot };
+    },
+    async submitCommand(command) {
+      await Promise.resolve();
+      return applyCommand(command);
+    },
+    async complete(roomId, receiptId) {
+      await Promise.resolve();
+      const record = recordFor(roomId);
       const phase = record.snapshot.phase;
       if (phase === 'integrity-failed' || phase === 'expired') {
         return { completed: false, phase };
@@ -607,9 +647,12 @@ export function createInMemoryDraftDuelTransport(options: {
         members: record.snapshot.members.map((member) => ({ ...member, locked: true })),
       };
       record.updatedAt = clock();
+      store.emit(record);
       return { completed: true, phase: record.snapshot.phase };
     },
-    fail: (record) => {
+    async fail(roomId) {
+      await Promise.resolve();
+      const record = recordFor(roomId);
       const phase = record.snapshot.phase;
       if (phase === 'integrity-failed') return { failed: true, phase };
       if (phase === 'expired') return { failed: false, phase };
@@ -639,9 +682,8 @@ export function createInMemoryDraftDuelTransport(options: {
         codeActive: false,
       };
       record.updatedAt = clock();
+      store.emit(record);
       return { failed: true, phase: record.snapshot.phase };
     },
-  });
-
-  return runtime;
+  };
 }
