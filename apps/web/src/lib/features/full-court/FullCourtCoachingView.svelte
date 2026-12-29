@@ -10,7 +10,7 @@
     FullCourtTeamHealth,
     SimulationPlayer,
   } from '@hoop-rush/data-contracts';
-  import { Hand, Send, Target } from '@lucide/svelte';
+  import { Check, GitBranch, Hand, Send, SlidersHorizontal, Target, Users } from '@lucide/svelte';
   import type { LucideIcon } from '@lucide/svelte';
   import { untrack } from 'svelte';
   import ActionRow from '#lib/components/ui/ActionRow.svelte';
@@ -22,6 +22,7 @@
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
   import StatTile from '#lib/components/ui/StatTile.svelte';
+  import Tabs from '#lib/components/ui/Tabs.svelte';
   import FullCourtBlueprintPicker from './FullCourtBlueprintPicker.svelte';
   import FullCourtCourtLineup from './FullCourtCourtLineup.svelte';
   import FullCourtHierarchyCards from './FullCourtHierarchyCards.svelte';
@@ -147,6 +148,7 @@
       key: 'target0',
       label: 'Top passing target',
       hint: 'Gets the strongest preference when the handler looks to pass.',
+      disabledHint: 'Choose a ball handler first.',
       icon: Target,
       emptyText: 'Use player tendencies',
     },
@@ -154,6 +156,7 @@
       key: 'target1',
       label: 'Second passing target',
       hint: 'The fallback read when the top target is covered.',
+      disabledHint: 'Choose a top passing target first.',
       icon: Send,
       emptyText: 'Use player tendencies',
     },
@@ -161,6 +164,7 @@
     key: FullCourtPlaymakingRole;
     label: string;
     hint: string;
+    disabledHint?: string;
     icon: LucideIcon;
     emptyText: string;
   }[];
@@ -611,6 +615,17 @@
     { id: 'rotation', label: 'Rotation' },
     { id: 'situations', label: 'Situations' },
   ] as const;
+  const ballMovementOn = $derived(
+    draft.tactics.ballMovement === true || draft.tactics.offense === 'ball-movement',
+  );
+  const defenseHint = $derived(
+    draft.tactics.defense === 'pressure'
+      ? 'Force more steals at the cost of energy and defensive rebounds.'
+      : draft.tactics.defense === 'protect-paint'
+        ? 'Give up more outside shots to protect the rim and secure rebounds.'
+        : 'Use each player’s usual defensive tendencies.',
+  );
+  const situationsCount = $derived(draft.units.length + draft.rules.length);
   let lastMinutesEdit: string | null = null;
   function lineupStrengths(playerIds: readonly string[]) {
     return scoutedRoster === null
@@ -645,7 +660,7 @@
   }
 </script>
 
-<div class="min-w-0 [&_.ui-segmented_button]:min-h-11">
+<div class="min-w-0 max-sm:[&_.ui-segmented_button]:min-h-10 sm:[&_.ui-segmented_button]:min-h-9">
   <p class="sr-only" role="status" aria-live="polite">{announcement}</p>
 
   {#snippet tacticRow(
@@ -653,9 +668,17 @@
     value: string,
     options: readonly { value: string; label: string }[],
     onchange: (value: string) => void,
+    hint: string | null = null,
   )}
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <span class="text-sm font-semibold">{label}</span>
+    <div
+      class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2.5 first:pt-0 last:pb-0"
+    >
+      <div class="min-w-0">
+        <span class="block text-sm font-semibold">{label}</span>
+        {#if hint !== null}
+          <span class="mt-0.5 block text-xs leading-snug text-muted-foreground">{hint}</span>
+        {/if}
+      </div>
       <SegmentedControl
         {label}
         {value}
@@ -663,6 +686,16 @@
         {onchange}
       />
     </div>
+  {/snippet}
+
+  {#snippet tabIcon(id: (typeof WORKSPACES)[number]['id'])}
+    {#if id === 'plan'}
+      <SlidersHorizontal size={14} strokeWidth={2} aria-hidden="true" />
+    {:else if id === 'rotation'}
+      <Users size={14} strokeWidth={2} aria-hidden="true" />
+    {:else}
+      <GitBranch size={14} strokeWidth={2} aria-hidden="true" />
+    {/if}
   {/snippet}
 
   <form
@@ -674,21 +707,37 @@
   >
     {#if !readOnly}
       <div
-        class="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-line-soft bg-surface-1 px-3 py-2 {dirty
-          ? 'sticky top-2 z-20'
-          : 'lg:sticky lg:top-2 lg:z-20'}"
+        class="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border px-3.5 py-2 transition-colors {dirty
+          ? 'sticky top-2 z-20 border-primary/45 bg-surface-1 shadow-[0_10px_28px_-14px_rgba(0,0,0,0.65)]'
+          : 'border-line-soft bg-surface-1 lg:sticky lg:top-2 lg:z-20'}"
       >
-        <p class="ui-micro mr-auto {dirty ? '' : 'max-lg:w-full'}" aria-live="polite">
+        <p
+          class="flex min-w-0 items-center gap-2 text-xs font-medium mr-auto {dirty
+            ? 'text-foreground'
+            : savedMessage !== null
+              ? 'text-positive'
+              : 'text-muted-foreground max-lg:w-full'}"
+          role="status"
+          aria-live="polite"
+        >
           {#if dirty}
-            Unsaved changes — save to use them next game.
+            <span
+              class="inline-block h-2 w-2 shrink-0 rounded-full bg-primary animate-pulse motion-reduce:animate-none"
+              aria-hidden="true"
+            ></span>
+            <span>Unsaved changes — save to apply next game.</span>
+          {:else if savedMessage !== null}
+            <Check size={14} class="shrink-0" aria-hidden="true" />
+            <span>{savedMessage}</span>
           {:else}
-            Saved plan is active from your next game.
+            <span class="ui-micro">Saved plan is active from your next game.</span>
           {/if}
         </p>
         <ActionRow>
           {#snippet primary()}
             <Button
               type="submit"
+              size="sm"
               tone={dirty ? 'primary' : 'secondary'}
               loading={saving}
               disabled={!validation.valid || locked || !dirty}
@@ -697,12 +746,14 @@
             </Button>
           {/snippet}
           {#snippet secondary()}
-            <Button tone="secondary" disabled={locked || !dirty} onclick={cancel}
-              >Discard changes</Button
+            <Button size="sm" tone="secondary" disabled={locked || !dirty} onclick={cancel}
+              >Discard</Button
             >
           {/snippet}
           {#snippet tertiary()}
-            <Button tone="ghost" disabled={locked} onclick={reset}>Reset to staff plan</Button>
+            <Button size="sm" tone="ghost" disabled={locked} onclick={reset}
+              >Reset to staff plan</Button
+            >
           {/snippet}
         </ActionRow>
       </div>
@@ -710,55 +761,78 @@
     {#if saveError !== null}
       <Alert tone="danger" class="mb-3">{saveError}</Alert>
     {/if}
-    {#if savedMessage !== null}
-      <p class="mb-3 text-xs font-semibold text-positive" role="status">{savedMessage}</p>
-    {/if}
+
     <header
-      class="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-line-soft border-l-[3px] border-l-accent bg-surface-1 px-5 py-4"
+      class="overflow-hidden rounded-xl border border-line-soft border-l-[3px] border-l-primary bg-surface-1"
     >
-      <div>
-        <h3 class="font-display text-[clamp(1.5rem,4vw,2.25rem)] leading-none font-extrabold">
-          Coaching Board
-        </h3>
-        <p class="mt-1.5 text-sm text-muted-foreground">
-          {readOnly
-            ? 'The plan used for this run.'
-            : opponent === null
-              ? 'Season game plan'
-              : `Next game vs. ${opponent.displayName}`}
-        </p>
-      </div>
       <div
-        class="flex max-w-[30rem] flex-wrap items-center justify-end gap-1.5"
-        aria-label="Plan summary"
+        class="flex flex-wrap items-start justify-between gap-4 bg-[radial-gradient(80%_140%_at_0%_0%,color-mix(in_srgb,var(--color-primary)_10%,transparent),transparent_58%)] px-5 py-4"
       >
-        {#if !readOnly}
-          {#each planPulse as pulse (pulse.label)}
-            <Badge tone={pulse.tone}>{pulse.label}</Badge>
-          {/each}
-        {/if}
-        <Badge
-          tone={coachingIssues.length > 0 ? 'negative' : validation.valid ? 'positive' : 'accent'}
+        <div class="min-w-0">
+          <h3
+            class="font-display text-[clamp(1.6rem,4vw,2.25rem)] leading-none font-extrabold tracking-tight"
+          >
+            Coaching Board
+          </h3>
+          <p class="mt-1.5 text-sm text-muted-foreground">
+            {readOnly
+              ? 'The plan used for this run.'
+              : opponent === null
+                ? 'Season game plan'
+                : `Next game vs. ${opponent.displayName}`}
+          </p>
+        </div>
+        <div
+          class="flex max-w-[30rem] flex-wrap items-center justify-end gap-1.5"
+          aria-label="Plan summary"
         >
-          {planCheckHeadline}
-        </Badge>
+          {#if !readOnly}
+            {#each planPulse as pulse (pulse.label)}
+              <Badge tone={pulse.tone}>{pulse.label}</Badge>
+            {/each}
+          {/if}
+          <Badge
+            tone={coachingIssues.length > 0 ? 'negative' : validation.valid ? 'positive' : 'accent'}
+          >
+            {planCheckHeadline}
+          </Badge>
+        </div>
+      </div>
+
+      <div class="border-t border-line-soft bg-surface-2/40 px-2 sm:px-3 [&_.ui-tabs]:border-b-0">
+        {#snippet planIcon()}{@render tabIcon('plan')}{/snippet}
+        {#snippet rotationIcon()}{@render tabIcon('rotation')}{/snippet}
+        {#snippet situationsIcon()}{@render tabIcon('situations')}{/snippet}
+        <Tabs
+          label="Coaching workspace"
+          value={workspace}
+          idPrefix="coaching"
+          variant="underline"
+          fullWidth
+          onchange={(next) => (workspace = next)}
+          options={[
+            {
+              value: 'plan',
+              label: 'Game Plan',
+              icon: planIcon,
+              badge: !readOnly && hierarchyRolesSet > 0 ? hierarchyRolesSet : null,
+            },
+            {
+              value: 'rotation',
+              label: 'Rotation',
+              icon: rotationIcon,
+              badge: !readOnly ? `${displayedMinutes}'` : null,
+            },
+            {
+              value: 'situations',
+              label: 'Situations',
+              icon: situationsIcon,
+              badge: situationsCount > 0 ? situationsCount : null,
+            },
+          ]}
+        />
       </div>
     </header>
-    <nav class="mt-3 grid grid-cols-3 border-b border-line-soft" aria-label="Coaching workspace">
-      {#each WORKSPACES as item (item.id)}
-        <button
-          type="button"
-          class="min-h-11 border-b-2 px-1.5 py-2 text-sm font-bold outline-none focus-visible:ring-2 focus-visible:ring-ring {workspace ===
-          item.id
-            ? 'border-accent text-foreground'
-            : 'border-transparent text-muted-foreground hover:text-foreground'}"
-          aria-current={workspace === item.id ? 'true' : undefined}
-          onclick={() => (workspace = item.id)}
-        >
-          {item.label}
-        </button>
-      {/each}
-    </nav>
 
     <fieldset class="m-0 min-w-0 border-0 p-0" disabled={locked}>
       <legend class="sr-only">Coaching plan</legend>
@@ -775,14 +849,86 @@
         </div>
       {/if}
 
-      <div class={workspace === 'plan' ? 'mt-3 grid gap-3' : 'hidden'}>
-        <div
-          class="grid items-start gap-3 {readOnly
-            ? ''
-            : 'lg:grid-cols-[minmax(15rem,2fr)_minmax(0,3fr)]'}"
-        >
+      <div
+        id="coaching-panel-plan"
+        role="tabpanel"
+        aria-labelledby="coaching-tab-plan"
+        class={workspace === 'plan' ? 'mt-3 grid gap-3' : 'hidden'}
+      >
+        <Panel as="section" padding="md" class="flex flex-col" aria-label="Team tactics">
+          <SectionHeading
+            level={4}
+            size="sm"
+            title="Team tactics"
+            description={fullCourtTacticsSummary(draft.tactics)}
+          />
+          <div class="mt-3 flex flex-col divide-y divide-line-soft">
+            {@render tacticRow('Pace', draft.tactics.pace, PACE_OPTIONS, setPace)}
+            {@render tacticRow(
+              'Shot emphasis',
+              draft.tactics.offense === 'ball-movement' ? 'balanced' : draft.tactics.offense,
+              OFFENSE_OPTIONS,
+              setShotEmphasis,
+            )}
+            <label
+              class="flex cursor-pointer items-center justify-between gap-4 py-2.5 select-none {locked
+                ? 'cursor-not-allowed opacity-60'
+                : ''}"
+            >
+              <span class="min-w-0">
+                <span class="block text-sm font-semibold">Move the ball</span>
+                <span class="mt-0.5 block text-xs leading-snug text-muted-foreground">
+                  More passing and assists, with slightly more turnover risk.
+                </span>
+              </span>
+              <span class="relative inline-flex h-6 w-11 shrink-0 items-center">
+                <input
+                  type="checkbox"
+                  class="peer sr-only"
+                  disabled={locked}
+                  checked={ballMovementOn}
+                  onchange={(event) => {
+                    if (draft.tactics.offense === 'ball-movement')
+                      draft.tactics.offense = 'balanced';
+                    if (event.currentTarget.checked) draft.tactics.ballMovement = true;
+                    else delete draft.tactics.ballMovement;
+                    markEdited();
+                  }}
+                />
+                <span
+                  class="h-6 w-11 rounded-full border border-line-strong bg-surface-3 transition-colors peer-checked:border-primary peer-checked:bg-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring"
+                  aria-hidden="true"
+                ></span>
+                <span
+                  class="pointer-events-none absolute left-0.5 h-5 w-5 rounded-full bg-foreground shadow transition-transform peer-checked:translate-x-5 peer-checked:bg-primary-foreground"
+                  aria-hidden="true"
+                ></span>
+              </span>
+            </label>
+            {@render tacticRow(
+              'Defense',
+              draft.tactics.defense,
+              DEFENSE_OPTIONS,
+              setDefense,
+              defenseHint,
+            )}
+          </div>
+          {#if !readOnly && opponent !== null && opponentThreePointShare !== null}
+            <p class="mt-2 border-t border-line-soft pt-2 text-xs text-muted-foreground">
+              {opponent.displayName} &middot; {Math.round(opponentThreePointShare)}% historical
+              three-point share
+              {#if opponentThreePointRead !== null}
+                {#if opponentThreePointRead === 0}
+                  &middot; matches the league average
+                {:else}
+                  &middot; {Math.abs(opponentThreePointRead)} pts
+                  {opponentThreePointRead > 0 ? 'above' : 'below'} the league average
+                {/if}
+              {/if}
+            </p>
+          {/if}
           {#if !readOnly}
-            <Panel as="section" padding="sm" aria-label="Strategy presets">
+            <div class="mt-4 border-t border-line-soft pt-4">
               <FullCourtBlueprintPicker
                 tactics={draft.tactics}
                 {roster}
@@ -795,74 +941,11 @@
                 {onSaveBlueprint}
                 {onRemoveBlueprint}
               />
-            </Panel>
-          {/if}
-          <Panel as="section" padding="sm" aria-label="Style">
-            <SectionHeading
-              level={4}
-              size="sm"
-              title="Team tactics"
-              description={fullCourtTacticsSummary(draft.tactics)}
-            />
-            <div class="mt-3 grid gap-2">
-              {@render tacticRow('Pace', draft.tactics.pace, PACE_OPTIONS, setPace)}
-              {@render tacticRow(
-                'Shot emphasis',
-                draft.tactics.offense === 'ball-movement' ? 'balanced' : draft.tactics.offense,
-                OFFENSE_OPTIONS,
-                setShotEmphasis,
-              )}
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <label class="flex items-start gap-2">
-                  <input
-                    type="checkbox"
-                    class="mt-1 accent-primary"
-                    disabled={locked}
-                    checked={draft.tactics.ballMovement === true ||
-                      draft.tactics.offense === 'ball-movement'}
-                    onchange={(event) => {
-                      if (draft.tactics.offense === 'ball-movement')
-                        draft.tactics.offense = 'balanced';
-                      if (event.currentTarget.checked) draft.tactics.ballMovement = true;
-                      else delete draft.tactics.ballMovement;
-                      markEdited();
-                    }}
-                  />
-                  <span>
-                    <span class="block text-sm font-semibold">Move the ball</span>
-                    <span class="text-xs text-muted-foreground"
-                      >More passing and assists, with more turnover risk.</span
-                    >
-                  </span>
-                </label>
-              </div>
-              {@render tacticRow('Defense', draft.tactics.defense, DEFENSE_OPTIONS, setDefense)}
             </div>
-            <p class="mt-2 text-xs text-muted-foreground">
-              {draft.tactics.defense === 'pressure'
-                ? 'Force more steals at the cost of energy and defensive rebounds.'
-                : draft.tactics.defense === 'protect-paint'
-                  ? 'Give up more outside shots to protect the rim and secure rebounds.'
-                  : 'Use each player’s usual defensive tendencies.'}
-            </p>
-            {#if !readOnly && opponent !== null && opponentThreePointShare !== null}
-              <p class="mt-1 text-xs text-muted-foreground">
-                {opponent.displayName} &middot; {Math.round(opponentThreePointShare)}% historical
-                three-point share
-                {#if opponentThreePointRead !== null}
-                  {#if opponentThreePointRead === 0}
-                    &middot; matches the league average
-                  {:else}
-                    &middot; {Math.abs(opponentThreePointRead)} pts
-                    {opponentThreePointRead > 0 ? 'above' : 'below'} the league average
-                  {/if}
-                {/if}
-              </p>
-            {/if}
-          </Panel>
-        </div>
+          {/if}
+        </Panel>
         {#if !readOnly}
-          <Panel as="section" padding="sm" aria-label="Offensive roles">
+          <Panel as="section" padding="md" aria-label="Scoring hierarchy">
             <SectionHeading
               level={4}
               size="sm"
@@ -877,7 +960,7 @@
               onChange={setHierarchyRole}
             />
           </Panel>
-          <Panel as="section" padding="sm" aria-label="Offensive roles">
+          <Panel as="section" padding="md" aria-label="Playmaking">
             <SectionHeading
               level={4}
               size="sm"
@@ -894,30 +977,29 @@
               excludedIds={passingExclusions}
               onChange={setPlaymakingRole}
             />
-            <p class="mt-2 text-xs text-muted-foreground">
-              The top target gets the strongest preference. Players still follow their tendencies.
-            </p>
-            {#if configuredPassingReads.length > 0}
-              <div
-                class="mt-2 flex flex-wrap items-center gap-1.5"
-                aria-label="Saved passing reads"
-              >
-                <span class="ui-micro">Saved reads</span>
-                {#each configuredPassingReads as entry (entry.handler)}
-                  <button
-                    type="button"
-                    class="rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors {readHandler ===
-                    entry.handler
-                      ? 'border-primary bg-primary/10 text-primary'
-                      : 'border-line-soft bg-surface-1 text-muted-foreground hover:text-foreground'}"
-                    aria-pressed={readHandler === entry.handler}
-                    onclick={() => (readHandler = entry.handler)}
-                  >
-                    {entry.handlerName} &rarr; {entry.targetNames.join(', ')}
-                  </button>
-                {/each}
-              </div>
-            {/if}
+            <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <p class="text-xs text-muted-foreground">
+                The top target gets the strongest preference. Players still follow their tendencies.
+              </p>
+              {#if configuredPassingReads.length > 0}
+                <div class="flex flex-wrap items-center gap-1.5" aria-label="Saved passing reads">
+                  <span class="ui-micro">Saved reads</span>
+                  {#each configuredPassingReads as entry (entry.handler)}
+                    <button
+                      type="button"
+                      class="min-h-8 rounded-full border px-3 py-1 text-xs font-medium transition-colors {readHandler ===
+                      entry.handler
+                        ? 'border-primary bg-primary/12 text-primary'
+                        : 'border-line-soft bg-surface-2 text-muted-foreground hover:border-line-strong hover:text-foreground'}"
+                      aria-pressed={readHandler === entry.handler}
+                      onclick={() => (readHandler = entry.handler)}
+                    >
+                      {entry.handlerName} &rarr; {entry.targetNames.join(', ')}
+                    </button>
+                  {/each}
+                </div>
+              {/if}
+            </div>
             {#each draft.units as unit, index (index)}
               <fieldset class="mt-4 grid gap-2 md:grid-cols-2">
                 <legend class="text-sm font-semibold">{unit.name}</legend>
@@ -947,7 +1029,12 @@
           </Panel>
         {/if}
       </div>
-      <div class={workspace === 'rotation' ? 'mt-3 grid gap-3' : 'hidden'}>
+      <div
+        id="coaching-panel-rotation"
+        role="tabpanel"
+        aria-labelledby="coaching-tab-rotation"
+        class={workspace === 'rotation' ? 'mt-3 grid gap-3' : 'hidden'}
+      >
         <Panel as="section" padding="sm" aria-label="Lineup and minutes">
           <SectionHeading level={4} size="sm" title="Lineup and minutes">
             {#snippet actions()}
@@ -1147,7 +1234,12 @@
           {/if}
         </Panel>
       </div>
-      <div class={workspace === 'situations' ? 'mt-3 grid gap-3' : 'hidden'}>
+      <div
+        id="coaching-panel-situations"
+        role="tabpanel"
+        aria-labelledby="coaching-tab-situations"
+        class={workspace === 'situations' ? 'mt-3 grid gap-3' : 'hidden'}
+      >
         {#if !readOnly}
           <Panel as="section" padding="sm" aria-label="Named units">
             <SectionHeading level={4} size="sm" title="Lineup groups">

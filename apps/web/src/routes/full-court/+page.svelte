@@ -49,8 +49,8 @@
   const seasonSections = [
     { value: 'home', label: 'Season' },
     { value: 'team', label: 'Team' },
-    { value: 'awards', label: 'Awards' },
     { value: 'strategy', label: 'Strategy' },
+    { value: 'awards', label: 'Awards' },
     { value: 'war-room', label: 'War Room' },
     { value: 'league', label: 'League' },
     { value: 'playoffs', label: 'Playoffs' },

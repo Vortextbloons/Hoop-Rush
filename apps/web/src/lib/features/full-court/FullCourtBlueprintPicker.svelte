@@ -28,12 +28,14 @@
   import Button from '#lib/components/ui/Button.svelte';
   import type { BadgeTone } from '#lib/components/ui/types.js';
   import { formatPositions, SLOT_LABELS } from '#lib/player-positions.js';
-  import { FULL_COURT_SELECT_CLASS as CONTROL_CLASS } from './full-court-controls.ts';
+  import { FULL_COURT_SELECT_CLASS } from './full-court-controls.ts';
   import {
     fullCourtOffensiveHierarchy,
     fullCourtTacticsSummary,
     type FullCourtOffensiveHierarchyDraft,
   } from './full-court-coaching-presenter.ts';
+
+  const CONTROL_CLASS = FULL_COURT_SELECT_CLASS.replace('mt-1 ', '');
 
   const DEFAULT_PRESET_KEY = `historical:${FULL_COURT_HISTORICAL_PRESETS[0].id}`;
 
@@ -324,146 +326,229 @@
   }
 </script>
 
-<div class="mt-3 border-t border-line-soft pt-3" data-testid="full-court-strategy-presets">
-  <div class="flex flex-wrap items-baseline justify-between gap-1">
-    <label class="ui-label" data-tone="muted" for="full-court-strategy-preset">
-      Strategy preset
-    </label>
-    {#if libraryLoading}
-      <span class="ui-micro" role="status">Loading saved strategies…</span>
-    {/if}
-  </div>
+<div class="flex flex-col gap-3" data-testid="full-court-strategy-presets">
+  <div
+    class="grid gap-4 {onSaveBlueprint !== undefined
+      ? 'lg:grid-cols-2 lg:items-start lg:gap-6'
+      : ''}"
+  >
+    <div class="min-w-0">
+      <div class="flex flex-wrap items-baseline justify-between gap-1">
+        <label class="ui-label" for="full-court-strategy-preset"> Strategy preset </label>
+        {#if libraryLoading}
+          <span class="ui-micro" role="status">Loading saved…</span>
+        {/if}
+      </div>
 
-  <div class="mt-1.5 flex flex-col gap-2 sm:flex-row sm:items-center">
-    <select
-      id="full-court-strategy-preset"
-      class="{CONTROL_CLASS} sm:flex-1"
-      value={selectedKey}
-      disabled={disabled || libraryBusy}
-      onchange={(event) => selectPreset(event.currentTarget.value)}
-    >
-      <optgroup label="Historical presets">
-        {#each FULL_COURT_HISTORICAL_PRESETS as preset (preset.id)}
-          <option value="historical:{preset.id}">{preset.name}</option>
-        {/each}
-      </optgroup>
-      {#if blueprints.length > 0}
-        <optgroup label="Saved strategies">
-          {#each blueprints as blueprint (blueprint.name)}
-            <option value="blueprint:{blueprint.name}">
-              {blueprint.hierarchy === undefined
-                ? blueprint.name
-                : `${blueprint.name} · scoring roles`}
-            </option>
-          {/each}
-        </optgroup>
-      {/if}
-    </select>
-
-    <div class="flex flex-wrap items-center gap-2">
-      <Button
-        type="button"
-        tone="secondary"
-        size="sm"
-        disabled={disabled ||
-          libraryBusy ||
-          (selectedHistorical === null && selectedBlueprint === null)}
-        onclick={() => applySelected(false)}
-      >
-        Apply style
-      </Button>
-      {#if selectedBlueprint?.hierarchy !== undefined && onApplyBlueprint !== undefined}
-        <Button
-          type="button"
-          tone="secondary"
-          size="sm"
-          disabled={disabled || libraryBusy || selectedPreview === null}
-          onclick={() => applySelected(true)}
-        >
-          Apply style and roles
-        </Button>
-      {/if}
-      {#if selectedBlueprint !== null && onRemoveBlueprint !== undefined}
-        <Button
-          type="button"
-          tone="ghost"
-          size="sm"
+      <div class="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
+        <select
+          id="full-court-strategy-preset"
+          class="{CONTROL_CLASS} sm:flex-1"
+          value={selectedKey}
           disabled={disabled || libraryBusy}
-          onclick={() => {
-            confirmingRemoveName = selectedBlueprint.name;
-            libraryError = null;
-            libraryMessage = null;
-          }}
+          onchange={(event) => selectPreset(event.currentTarget.value)}
         >
-          Remove
-        </Button>
+          <optgroup label="Historical presets">
+            {#each FULL_COURT_HISTORICAL_PRESETS as preset (preset.id)}
+              <option value="historical:{preset.id}">{preset.name}</option>
+            {/each}
+          </optgroup>
+          {#if blueprints.length > 0}
+            <optgroup label="Saved strategies">
+              {#each blueprints as blueprint (blueprint.name)}
+                <option value="blueprint:{blueprint.name}">
+                  {blueprint.hierarchy === undefined
+                    ? blueprint.name
+                    : `${blueprint.name} · scoring roles`}
+                </option>
+              {/each}
+            </optgroup>
+          {/if}
+        </select>
+
+        <div class="flex shrink-0 flex-wrap items-center gap-1.5">
+          <Button
+            type="button"
+            tone="secondary"
+            size="sm"
+            disabled={disabled ||
+              libraryBusy ||
+              (selectedHistorical === null && selectedBlueprint === null)}
+            onclick={() => applySelected(false)}
+          >
+            Apply style
+          </Button>
+          {#if selectedBlueprint?.hierarchy !== undefined && onApplyBlueprint !== undefined}
+            <Button
+              type="button"
+              tone="primary"
+              size="sm"
+              disabled={disabled || libraryBusy || selectedPreview === null}
+              onclick={() => applySelected(true)}
+            >
+              Apply + roles
+            </Button>
+          {/if}
+          {#if selectedBlueprint !== null && onRemoveBlueprint !== undefined}
+            <Button
+              type="button"
+              tone="ghost"
+              size="sm"
+              disabled={disabled || libraryBusy}
+              onclick={() => {
+                confirmingRemoveName = selectedBlueprint.name;
+                libraryError = null;
+                libraryMessage = null;
+              }}
+            >
+              Remove
+            </Button>
+          {/if}
+        </div>
+      </div>
+
+      {#if selectedHistorical !== null}
+        <p class="mt-2 text-xs leading-relaxed text-muted-foreground">
+          {selectedHistorical.description}
+        </p>
+        <div class="mt-2 flex flex-wrap gap-1.5" aria-label="Preset tactics">
+          {#each fullCourtTacticsSummary(selectedHistorical.tactics, true).split(' · ') as part (part)}
+            <span
+              class="rounded-md border border-line-soft bg-surface-2 px-2 py-0.5 font-mono text-[10px] font-semibold tracking-wide text-muted-foreground uppercase"
+            >
+              {part}
+            </span>
+          {/each}
+        </div>
+      {:else if selectedBlueprint !== null}
+        <div class="mt-2 flex flex-wrap gap-1.5" aria-label="Strategy tactics">
+          {#each fullCourtTacticsSummary(selectedBlueprint.tactics, true).split(' · ') as part (part)}
+            <span
+              class="rounded-md border border-line-soft bg-surface-2 px-2 py-0.5 font-mono text-[10px] font-semibold tracking-wide text-muted-foreground uppercase"
+            >
+              {part}
+            </span>
+          {/each}
+        </div>
+        {#if selectedBlueprint.hierarchy !== undefined && selectedPreview === null}
+          <p class="ui-micro mt-1.5 text-muted-foreground">
+            Includes portable scoring roles ({summarizeDraftHierarchy(
+              selectedBlueprint.hierarchy,
+            )}).
+          </p>
+        {/if}
       {/if}
     </div>
+
+    {#if onSaveBlueprint !== undefined}
+      <div class="min-w-0 max-lg:border-t max-lg:border-line-soft max-lg:pt-3">
+        <label class="ui-label block" for="full-court-blueprint-name">Save current tactics</label>
+        <div class="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
+          <input
+            id="full-court-blueprint-name"
+            type="text"
+            maxlength={FULL_COURT_BLUEPRINT_MAX_NAME_LENGTH}
+            placeholder="Name this strategy…"
+            class="{CONTROL_CLASS} sm:flex-1"
+            bind:value={blueprintName}
+            disabled={disabled || libraryBusy || libraryLoading}
+            oninput={() => {
+              libraryError = null;
+              libraryMessage = null;
+            }}
+            onkeydown={handleNameKeydown}
+          />
+          <Button
+            type="button"
+            tone="secondary"
+            size="sm"
+            class="shrink-0"
+            loading={libraryBusy}
+            disabled={disabled ||
+              libraryBusy ||
+              libraryLoading ||
+              !parsedName.success ||
+              duplicateName}
+            onclick={() => void saveBlueprint()}
+          >
+            Save strategy
+          </Button>
+        </div>
+        {#if draftBlueprintHierarchy !== undefined}
+          <label class="mt-2 flex items-start gap-2 text-xs text-muted-foreground">
+            <input
+              type="checkbox"
+              class="mt-0.5 size-4 shrink-0 accent-primary"
+              bind:checked={includeRoles}
+              disabled={disabled || libraryBusy || libraryLoading}
+            />
+            <span>
+              Include portable scoring roles ({summarizeDraftHierarchy(draftBlueprintHierarchy)})
+            </span>
+          </label>
+        {/if}
+        {#if duplicateName}
+          <p class="mt-1 text-xs font-semibold text-negative">
+            A strategy with this name already exists. Choose another name.
+          </p>
+        {/if}
+      </div>
+    {:else if hasSavedLibrary && !libraryLoading && blueprints.length === 0}
+      <p class="ui-micro">No saved strategies yet.</p>
+    {/if}
   </div>
 
-  {#if selectedHistorical !== null}
-    <p class="mt-1.5 text-xs leading-snug text-muted-foreground">
-      {selectedHistorical.description}
-    </p>
-    <p class="ui-micro mt-0.5">{fullCourtTacticsSummary(selectedHistorical.tactics, true)}</p>
-  {:else if selectedBlueprint !== null}
-    <p class="ui-micro mt-1.5">{fullCourtTacticsSummary(selectedBlueprint.tactics, true)}</p>
-    {#if selectedPreview !== null}
-      <div
-        class="mt-2 rounded-lg border border-line-soft bg-surface-1 px-3 py-2"
-        data-testid="full-court-blueprint-role-preview"
-      >
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <p class="ui-label" data-tone="muted">Scoring role preview</p>
-          <div class="flex flex-wrap items-center gap-1">
-            {#each previewBadges as badge (badge.label)}
-              <Badge tone={badge.tone}>{badge.label}</Badge>
-            {/each}
-          </div>
-        </div>
-        <p class="ui-micro mt-0.5 text-muted-foreground">
-          {selectedPreview.rotationSource === 'automatic'
-            ? 'Previewed against the staff rotation. Rotations and rules stay unchanged.'
-            : 'Previewed against your current rotation. Rotations and rules stay unchanged.'}
-        </p>
-        <ul class="mt-2 space-y-1.5">
-          {#each selectedPreview.bindings as binding (binding.role)}
-            <li class="rounded border border-line-soft bg-surface-2 px-2.5 py-1.5">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="min-w-0">
-                  <span class="text-xs font-semibold text-foreground">
-                    {ROLE_LABELS[binding.role]}
-                  </span>
-                  <span class="ui-micro ml-1.5 text-muted-foreground">
-                    {binding.targetLabel}
-                  </span>
-                </div>
-                <div class="flex items-center gap-1.5">
-                  {#if binding.player !== null}
-                    <span class="text-xs font-semibold text-foreground">
-                      {binding.player.displayName} · {formatPositions(binding.player.positions)}
-                    </span>
-                  {/if}
-                  <Badge tone={STATUS_TONES[binding.status]}>{STATUS_LABELS[binding.status]}</Badge>
-                </div>
-              </div>
-              {#if binding.reason !== null}
-                <p class="ui-micro mt-1 text-muted-foreground">{binding.reason}</p>
-              {/if}
-            </li>
+  {#if selectedBlueprint !== null && selectedPreview !== null}
+    <div
+      class="rounded-lg border border-line-soft bg-surface-2/60 px-3 py-2"
+      data-testid="full-court-blueprint-role-preview"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <p class="ui-label" data-tone="muted">Scoring role preview</p>
+        <div class="flex flex-wrap items-center gap-1">
+          {#each previewBadges as badge (badge.label)}
+            <Badge tone={badge.tone}>{badge.label}</Badge>
           {/each}
-        </ul>
+        </div>
       </div>
-    {:else if selectedBlueprint.hierarchy !== undefined}
-      <p class="ui-micro mt-1 text-muted-foreground">
-        Includes portable scoring roles ({summarizeDraftHierarchy(selectedBlueprint.hierarchy)}).
+      <p class="ui-micro mt-0.5 text-muted-foreground">
+        {selectedPreview.rotationSource === 'automatic'
+          ? 'Previewed against the staff rotation. Rotations and rules stay unchanged.'
+          : 'Previewed against your current rotation. Rotations and rules stay unchanged.'}
       </p>
-    {/if}
+      <ul class="mt-2 space-y-1.5">
+        {#each selectedPreview.bindings as binding (binding.role)}
+          <li class="rounded border border-line-soft bg-surface-1 px-2.5 py-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="min-w-0">
+                <span class="text-xs font-semibold text-foreground">
+                  {ROLE_LABELS[binding.role]}
+                </span>
+                <span class="ui-micro ml-1.5 text-muted-foreground">
+                  {binding.targetLabel}
+                </span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                {#if binding.player !== null}
+                  <span class="text-xs font-semibold text-foreground">
+                    {binding.player.displayName} · {formatPositions(binding.player.positions)}
+                  </span>
+                {/if}
+                <Badge tone={STATUS_TONES[binding.status]}>{STATUS_LABELS[binding.status]}</Badge>
+              </div>
+            </div>
+            {#if binding.reason !== null}
+              <p class="ui-micro mt-1 text-muted-foreground">{binding.reason}</p>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    </div>
   {/if}
 
   {#if confirmingRemoveName !== null}
     <div
-      class="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-negative/40 bg-negative/10 px-3 py-2"
+      class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-negative/40 bg-negative/10 px-3 py-2"
       role="region"
       aria-label="Confirm strategy removal"
     >
@@ -494,60 +579,10 @@
     </div>
   {/if}
 
-  {#if onSaveBlueprint !== undefined}
-    <div class="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-      <label class="sr-only" for="full-court-blueprint-name">Save current tactics as</label>
-      <input
-        id="full-court-blueprint-name"
-        type="text"
-        maxlength={FULL_COURT_BLUEPRINT_MAX_NAME_LENGTH}
-        placeholder="Save current tactics as…"
-        class="{CONTROL_CLASS} sm:flex-1"
-        bind:value={blueprintName}
-        disabled={disabled || libraryBusy || libraryLoading}
-        oninput={() => {
-          libraryError = null;
-          libraryMessage = null;
-        }}
-        onkeydown={handleNameKeydown}
-      />
-      <Button
-        type="button"
-        tone="secondary"
-        size="sm"
-        loading={libraryBusy}
-        disabled={disabled || libraryBusy || libraryLoading || !parsedName.success || duplicateName}
-        onclick={() => void saveBlueprint()}
-      >
-        Save strategy
-      </Button>
-    </div>
-    {#if draftBlueprintHierarchy !== undefined}
-      <label class="mt-2 flex items-start gap-2 text-xs text-muted-foreground">
-        <input
-          type="checkbox"
-          class="mt-0.5 size-4 shrink-0 accent-primary"
-          bind:checked={includeRoles}
-          disabled={disabled || libraryBusy || libraryLoading}
-        />
-        <span>
-          Include portable scoring roles ({summarizeDraftHierarchy(draftBlueprintHierarchy)})
-        </span>
-      </label>
-    {/if}
-    {#if duplicateName}
-      <p class="mt-1 text-xs font-semibold text-negative">
-        A strategy with this name already exists. Choose another name.
-      </p>
-    {/if}
-  {:else if hasSavedLibrary && !libraryLoading && blueprints.length === 0}
-    <p class="ui-micro mt-2">No saved strategies yet.</p>
-  {/if}
-
   {#if libraryError !== null}
-    <Alert tone="danger" class="mt-2">{libraryError}</Alert>
+    <Alert tone="danger">{libraryError}</Alert>
   {/if}
   {#if libraryMessage !== null}
-    <p class="mt-2 text-xs font-semibold text-positive" role="status">{libraryMessage}</p>
+    <p class="text-xs font-semibold text-positive" role="status">{libraryMessage}</p>
   {/if}
 </div>

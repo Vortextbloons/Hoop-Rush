@@ -54,17 +54,21 @@
     attempt = urls.length;
   }
   const faceClass = $derived(playerFaceSizeClass(size));
+  const bgClass = $derived(size === 'fill' ? 'bg-transparent' : 'bg-surface-3');
+  const intrinsicSize = $derived(
+    size === 'xs' ? 24 : size === 'sm' ? 36 : size === 'xl' || size === 'fill' ? 96 : 48,
+  );
 </script>
 
-<div class="relative shrink-0 overflow-hidden bg-surface-3 {faceClass}">
+<div class="relative shrink-0 overflow-hidden {bgClass} {faceClass}">
   {#if src}
     {#key src}
       <img
         {src}
         bind:this={imgEl}
         alt=""
-        width={size === 'xs' ? 24 : size === 'sm' ? 36 : size === 'xl' ? 96 : 48}
-        height={size === 'xs' ? 24 : size === 'sm' ? 36 : size === 'xl' ? 96 : 48}
+        width={intrinsicSize}
+        height={intrinsicSize}
         class="h-full w-full origin-top scale-[1.2] object-cover object-top"
         loading={eager ? 'eager' : 'lazy'}
         fetchpriority={eager ? 'high' : 'auto'}

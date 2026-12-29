@@ -6,9 +6,11 @@
     index,
     offense,
     defense,
+    components,
     factors,
     form,
-  }: Pick<FullCourtImpactRow, 'index' | 'offense' | 'defense' | 'factors' | 'form'> = $props();
+  }: Pick<FullCourtImpactRow, 'index' | 'offense' | 'defense' | 'components' | 'factors' | 'form'> =
+    $props();
 
   const bands = $derived([
     { label: 'Impact', value: index },
@@ -64,6 +66,41 @@
       </div>
     {/each}
   </dl>
+
+  {#if components.length > 0}
+    <section aria-label="Impact model breakdown">
+      <h4 class="text-sm font-semibold">Model breakdown</h4>
+      <p class="text-xs text-muted-foreground">Equal average of three complementary metrics</p>
+      <dl class="mt-2 grid gap-2 sm:grid-cols-3">
+        {#each components as component (component.key)}
+          <div class="rounded-lg border border-line-soft bg-surface-1 px-3 py-2.5">
+            <div class="flex items-baseline justify-between gap-2">
+              <dt class="text-xs font-semibold tracking-wide text-muted-foreground">
+                {component.label}
+              </dt>
+              <dd
+                class={[
+                  'text-base font-bold tabular-nums',
+                  {
+                    'text-positive': component.index > 0,
+                    'text-negative': component.index < 0,
+                  },
+                ]}
+              >
+                {formatImpact(component.index)}
+              </dd>
+            </div>
+            <p class="mt-1 text-xs tabular-nums text-muted-foreground">
+              OFF {formatImpact(component.offense)} · DEF {formatImpact(component.defense)}
+            </p>
+            <p class="mt-1 text-[11px] leading-snug text-muted-foreground">
+              {component.description}
+            </p>
+          </div>
+        {/each}
+      </dl>
+    </section>
+  {/if}
 
   {#if factors.length > 0}
     <section>

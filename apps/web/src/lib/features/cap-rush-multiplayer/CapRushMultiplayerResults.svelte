@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Trophy } from '@lucide/svelte';
+  import { Crown, Trophy } from '@lucide/svelte';
   import type {
     CapRushLeagueGame,
     CapRushMultiplayerSeatId,
@@ -468,10 +468,14 @@
 
     <section class="grid gap-3 sm:grid-cols-2" aria-label="League awards">
       {#each [{ label: 'MVP', winner: seasonMvp }, { label: 'Finals MVP', winner: finalsMvp }] as award (award.label)}
+        {@const isFinals = award.label === 'Finals MVP'}
+        {@const awardTeam =
+          award.winner === null || art === null ? null : art.teamFor(award.winner.teamId)}
         <MvpCard
-          label={award.label === 'Finals MVP'
-            ? 'Finals MVP \u00b7 The championship stage'
-            : 'MVP \u00b7 The regular season'}
+          class="h-full"
+          subtitle={isFinals ? 'The championship stage' : 'The regular season'}
+          label={award.label}
+          tone={isFinals ? 'accent' : 'primary'}
           name={award.winner?.displayName ?? null}
           team={award.winner === null ? null : teamName(award.winner.teamId)}
           position={award.winner?.slot ?? null}
@@ -483,8 +487,25 @@
                 { label: 'APG', value: award.winner.averageAssists.toFixed(1) },
               ]}
           emptyCopy="Award data unavailable."
-          data-finals={award.label === 'Finals MVP'}
+          data-finals={isFinals}
         >
+          {#snippet icon()}
+            {#if isFinals}
+              <Crown size={18} aria-hidden="true" />
+            {:else}
+              <Trophy size={18} aria-hidden="true" />
+            {/if}
+          {/snippet}
+          {#snippet logo()}
+            {#if art !== null && awardTeam !== null}
+              <TeamLogo
+                manifest={art.manifest}
+                franchiseId={awardTeam.franchiseId}
+                teamExternalId={awardTeam.teamExternalId}
+                className="h-full w-full"
+              />
+            {/if}
+          {/snippet}
           {#snippet portrait()}
             {@const face =
               award.winner === null ? null : (art?.faceForPlayerId(award.winner.playerId) ?? null)}
@@ -492,7 +513,7 @@
               <PlayerFace
                 player={face}
                 manifest={art.manifest}
-                size="xl"
+                size="fill"
                 fallbackInitials={initialsOf(award.winner.displayName)}
               />
             {:else if award.winner !== null}
@@ -594,11 +615,11 @@
   }
   .mvp-initials {
     display: inline-flex;
-    width: 5rem;
-    height: 5rem;
+    width: 100%;
+    height: 100%;
     align-items: center;
     justify-content: center;
-    border-radius: 1rem;
+    border-radius: 9999px;
     background: var(--color-surface-3);
     font-family: var(--font-display);
     font-size: 1.25rem;

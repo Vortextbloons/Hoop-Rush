@@ -28,6 +28,7 @@
   const face = $derived(resolvedArt?.faceFor(player) ?? null);
   const initials = $derived(initialsOf(player.displayName));
   const fallbackClass = $derived(playerFaceSizeClass(size));
+  const fallbackBg = $derived(size === 'fill' ? 'bg-transparent' : 'bg-surface-3');
 
   onMount(() => {
     if (art !== null) return;
@@ -54,7 +55,7 @@
     fallbackInitials={initials}
   />
 {:else}
-  <div class="relative shrink-0 overflow-hidden bg-surface-3 {fallbackClass}" aria-hidden="true">
+  <div class="relative shrink-0 overflow-hidden {fallbackBg} {fallbackClass}" aria-hidden="true">
     <span
       class="absolute inset-0 grid place-items-center font-display font-extrabold text-muted-foreground"
     >

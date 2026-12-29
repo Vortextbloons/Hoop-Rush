@@ -1,8 +1,8 @@
 <script lang="ts" generics="Key extends string">
   import type { SimulationPlayer } from '@hoop-rush/data-contracts';
+  import { ArrowLeftRight, Plus, X } from '@lucide/svelte';
   import type { LucideIcon } from '@lucide/svelte';
   import { formatPositions } from '#lib/player-positions.js';
-  import Button from '#lib/components/ui/Button.svelte';
   import type { FullCourtArt } from './full-court-art.ts';
   import FullCourtPlayerPicker from './FullCourtPlayerPicker.svelte';
   import FullCourtPortrait from './FullCourtPortrait.svelte';
@@ -13,6 +13,7 @@
     readonly hint: string;
     readonly icon: LucideIcon;
     readonly emptyText?: string;
+    readonly disabledHint?: string;
   };
 
   let {
@@ -50,83 +51,97 @@
 <div class="mt-3 grid gap-2.5 md:grid-cols-3">
   {#each roles as role (role.key)}
     {@const player = playerById.get(values[role.key] ?? '') ?? null}
+    {@const roleBlocked = disabledKeys.includes(role.key)}
     {@const disabled = isDisabled(role.key)}
+    {@const isActive = activeRole === role.key}
     <section
-      class="flex min-w-0 flex-col gap-2.5 rounded-xl border border-line-soft bg-surface-1 p-3 {activeRole ===
-      role.key
-        ? 'border-primary/55'
-        : ''} {player !== null
-        ? 'bg-[radial-gradient(110%_90%_at_0%_0%,color-mix(in_srgb,var(--color-primary)_10%,transparent),transparent_62%)]'
-        : ''} {disabledKeys.includes(role.key) ? 'opacity-60' : ''}"
+      class="flex min-w-0 flex-col gap-2.5 rounded-xl border p-3 transition-colors {isActive
+        ? 'border-primary/65 bg-primary/[0.06]'
+        : player !== null
+          ? 'border-line-soft bg-surface-2/65'
+          : 'border-line-soft bg-surface-2/35'} {roleBlocked ? 'opacity-60' : ''}"
       aria-label={role.label}
     >
-      <header class="flex items-start gap-2">
+      <header class="flex items-start gap-2.5">
         <span
-          class="grid size-8 shrink-0 place-items-center rounded-full border border-primary/40 bg-primary/10 text-primary"
+          class="grid size-8 shrink-0 place-items-center rounded-lg border {isActive ||
+          player !== null
+            ? 'border-primary/35 bg-primary/12 text-primary'
+            : 'border-line-soft bg-surface-3/70 text-muted-foreground'}"
           aria-hidden="true"
         >
-          <role.icon size={16} strokeWidth={1.9} />
+          <role.icon size={15} strokeWidth={1.9} />
         </span>
-        <span class="min-w-0">
-          <span class="ui-label block">{role.label}</span>
-          <span class="mt-0.5 block text-[10px] leading-snug text-muted-foreground"
-            >{role.hint}</span
-          >
-        </span>
+        <div class="min-w-0 flex-1">
+          <span class="ui-label block text-foreground">{role.label}</span>
+          <span class="mt-0.5 block text-[11px] leading-snug text-muted-foreground">
+            {roleBlocked && role.disabledHint ? role.disabledHint : role.hint}
+          </span>
+        </div>
       </header>
 
-      {#if player !== null}
-        <button
-          type="button"
-          class="flex min-h-14 items-center gap-2.5 rounded-lg border border-line-soft bg-surface-2 p-1.5 text-left outline-none hover:border-primary focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed"
-          {disabled}
-          aria-label={`Change ${role.label.toLowerCase()}`}
-          onclick={() => (activeRole = role.key)}
-        >
-          <FullCourtPortrait {player} {art} size="md" />
-          <span class="grid min-w-0 gap-0.5">
-            <span class="truncate font-display text-base leading-tight font-extrabold"
-              >{player.displayName}</span
-            >
-            <span class="ui-micro">
-              {formatPositions(player.positions)}{#if player.overall !== undefined}
-                · {player.overall} OVR{/if}
-            </span>
-          </span>
-        </button>
-      {:else}
-        <button
-          type="button"
-          class="flex min-h-14 items-center justify-center gap-2 rounded-lg border border-dashed border-line-soft bg-surface-2 text-xs font-semibold text-muted-foreground outline-none hover:border-primary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed"
-          {disabled}
-          aria-label={`Choose ${role.label.toLowerCase()}`}
-          onclick={() => (activeRole = role.key)}
-        >
-          <span class="font-display text-lg font-extrabold" aria-hidden="true">+</span>
-          {role.emptyText ?? 'Choose a player'}
-        </button>
-      {/if}
-
-      <div class="mt-auto flex flex-wrap gap-1.5">
-        <Button
-          tone="secondary"
-          size="sm"
-          type="button"
-          {disabled}
-          onclick={() => (activeRole = role.key)}
-        >
-          {player === null ? 'Choose' : 'Change'}
-        </Button>
+      <div class="mt-auto">
         {#if player !== null}
-          <Button
-            tone="ghost"
-            size="sm"
-            type="button"
-            {disabled}
-            onclick={() => onChange(role.key, null)}
+          <div
+            class="flex items-center gap-2 rounded-lg border border-line-soft bg-surface-1 p-1.5 transition-colors hover:border-line-strong"
           >
-            Clear
-          </Button>
+            <button
+              type="button"
+              class="group flex min-h-12 min-w-0 flex-1 items-center gap-2.5 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed"
+              {disabled}
+              aria-label={`Change ${role.label.toLowerCase()}`}
+              onclick={() => (activeRole = isActive ? null : role.key)}
+            >
+              <span
+                class="size-10 shrink-0 overflow-hidden rounded-full bg-surface-3 ring-1 ring-line-soft"
+              >
+                <FullCourtPortrait {player} {art} size="fill" />
+              </span>
+              <span class="grid min-w-0 flex-1 gap-0.5">
+                <span class="font-display truncate text-base leading-tight font-extrabold">
+                  {player.displayName}
+                </span>
+                <span class="ui-micro truncate">
+                  {formatPositions(player.positions)}{#if player.overall !== undefined}
+                    · {player.overall} OVR{/if}
+                </span>
+              </span>
+              {#if !disabled}
+                <ArrowLeftRight
+                  size={14}
+                  class="mr-1 shrink-0 text-muted-foreground transition-colors group-hover:text-primary"
+                  aria-hidden="true"
+                />
+              {/if}
+            </button>
+            {#if !disabled}
+              <button
+                type="button"
+                class="grid size-8 shrink-0 place-items-center rounded-md border border-transparent text-muted-foreground outline-none transition-colors hover:border-line-soft hover:bg-surface-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label={`Clear ${role.label.toLowerCase()}`}
+                title="Clear"
+                onclick={() => {
+                  onChange(role.key, null);
+                  if (isActive) activeRole = null;
+                }}
+              >
+                <X size={14} aria-hidden="true" />
+              </button>
+            {/if}
+          </div>
+        {:else}
+          <button
+            type="button"
+            class="flex min-h-[3.75rem] w-full items-center justify-center gap-1.5 rounded-lg border border-dashed px-3 text-xs font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed {isActive
+              ? 'border-primary/65 bg-primary/10 text-primary'
+              : 'border-line-strong bg-surface-1/70 text-muted-foreground hover:border-primary/60 hover:text-foreground'}"
+            {disabled}
+            aria-label={`Choose ${role.label.toLowerCase()}`}
+            onclick={() => (activeRole = isActive ? null : role.key)}
+          >
+            <Plus size={14} strokeWidth={2.25} aria-hidden="true" />
+            {role.emptyText ?? 'Choose a player'}
+          </button>
         {/if}
       </div>
     </section>

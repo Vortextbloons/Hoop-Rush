@@ -11,7 +11,7 @@
     type CapRushPlayoffSeries,
     type CapRushStoredPlayoffGame,
   } from '@hoop-rush/data-contracts';
-  import { Play, SkipForward, Trophy } from '@lucide/svelte';
+  import { Crown, Play, SkipForward, Trophy } from '@lucide/svelte';
   import type { CapRushDraftView } from '@hoop-rush/application/cap-rush';
   import { capRushBoxOf } from '@hoop-rush/engine';
   import DialogShell from '#lib/components/DialogShell.svelte';
@@ -21,6 +21,7 @@
     LeagueSeriesView,
   } from '#lib/components/basketball/league-postseason.js';
   import PlayerFace from '#lib/components/PlayerFace.svelte';
+  import TeamLogo from '#lib/components/TeamLogo.svelte';
   import type {
     CapRushSeasonController,
     CapRushSelectedBox,
@@ -82,6 +83,9 @@
   const finalsMvp = $derived(postseason?.finalsMvp ?? null);
   const mvpFace = $derived(
     finalsMvp === null || art === null ? null : art.faceForPlayerId(finalsMvp.playerId),
+  );
+  const mvpTeam = $derived(
+    finalsMvp === null || art === null ? null : art.teamFor(finalsMvp.teamId),
   );
   const isChampion = $derived(
     postseason?.userOutcome.status === 'champion' && postseason.championTeamId === userTeamId,
@@ -284,7 +288,7 @@
   {#if finalsMvp !== null}
     <div>
       <MvpCard
-        class="border-accent/40"
+        subtitle="Championship series MVP"
         label="Finals MVP"
         tone="accent"
         name={finalsMvp.displayName}
@@ -297,17 +301,28 @@
           { label: 'Game score', value: formatAverage(finalsMvp.totalGameScore, finalsMvp.games) },
         ]}
       >
+        {#snippet icon()}<Crown size={18} aria-hidden="true" />{/snippet}
+        {#snippet logo()}
+          {#if art && mvpTeam}
+            <TeamLogo
+              manifest={art.manifest}
+              franchiseId={mvpTeam.franchiseId}
+              teamExternalId={mvpTeam.teamExternalId}
+              className="h-full w-full"
+            />
+          {/if}
+        {/snippet}
         {#snippet portrait()}
           {#if mvpFace && art}
             <PlayerFace
               player={mvpFace}
               manifest={art.manifest}
-              size="xl"
+              size="fill"
               fallbackInitials={initialsOf(finalsMvp.displayName)}
             />
           {:else}
             <span
-              class="font-display inline-flex h-20 w-20 items-center justify-center rounded-2xl bg-surface-3 text-xl font-extrabold"
+              class="font-display inline-flex h-full w-full items-center justify-center rounded-full bg-surface-3 text-xl font-extrabold"
               aria-hidden="true">{initialsOf(finalsMvp.displayName)}</span
             >
           {/if}

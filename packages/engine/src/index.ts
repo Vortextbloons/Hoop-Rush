@@ -276,6 +276,8 @@ export { fullCourtTeamPlayerStats } from './modes/full-court/score.ts';
 export {
   FULL_COURT_IMPACT_MIN_POSSESSIONS,
   buildFullCourtImpact,
+  type FullCourtImpactComponent,
+  type FullCourtImpactModelKey,
   type FullCourtImpactRow,
 } from './modes/full-court/impact.ts';
 export {

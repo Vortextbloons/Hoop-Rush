@@ -636,6 +636,105 @@ describe('Full Court impact index', () => {
     expect(benchWith.possessions).toBeGreaterThan(0);
   });
 
+  it('averages EPM, LEBRON, and DARKO components into the headline index', () => {
+    const result = buildFullCourtImpact({
+      userTeamId: USER,
+      regularScores: season(20),
+      playerRows: rows,
+    });
+    expect(result.rows.length).toBeGreaterThan(0);
+    for (const row of result.rows) {
+      expect(row.components.map((component) => component.key)).toEqual(['epm', 'lebron', 'darko']);
+      const meanOffense = row.components.reduce((sum, component) => sum + component.offense, 0) / 3;
+      const meanDefense = row.components.reduce((sum, component) => sum + component.defense, 0) / 3;
+      const meanIndex = row.components.reduce((sum, component) => sum + component.index, 0) / 3;
+      expect(Math.abs(row.offense - meanOffense)).toBeLessThan(0.15);
+      expect(Math.abs(row.defense - meanDefense)).toBeLessThan(0.15);
+      expect(Math.abs(row.index - meanIndex)).toBeLessThan(0.15);
+    }
+  });
+
+  it('applies LEBRON luck adjustment when shot volume is recorded in lineup pairs', () => {
+    const baseScores = season(12);
+    const withShootingVariance = baseScores.map((game, index) => {
+      if (game.outcome.kind !== 'played' || game.outcome.lineups === undefined) return game;
+      const { lineups } = game.outcome;
+      const luckLift = index % 2 === 0 ? 18 : -18;
+      const lukaPairs = lineups.pairs.filter((pair) => pair.homePlayerIds.includes('luka')).length;
+      return fullCourtSeasonScoreSchema.parse({
+        ...game,
+        outcome: {
+          ...game.outcome,
+          homePoints: game.outcome.homePoints + lukaPairs * luckLift,
+          lineups: {
+            ...lineups,
+            lineups: lineups.lineups.map((lineup) => ({
+              ...lineup,
+              pointsFor: lineup.pointsFor + lukaPairs * luckLift,
+            })),
+            pairs: lineups.pairs.map((pair) => ({
+              ...pair,
+              homePoints: pair.homePoints + (pair.homePlayerIds.includes('luka') ? luckLift : 0),
+              homeFga: 36,
+              awayFga: 36,
+              homeFta: 10,
+              awayFta: 10,
+            })),
+          },
+        },
+      });
+    });
+    const result = buildFullCourtImpact({
+      userTeamId: USER,
+      regularScores: withShootingVariance,
+      playerRows: rows,
+    });
+    const luka = result.rows.find((row) => row.player.playerId === 'luka');
+    const epm = luka?.components.find((c) => c.key === 'epm');
+    const lebron = luka?.components.find((c) => c.key === 'lebron');
+    expect(epm).toBeDefined();
+    expect(lebron).toBeDefined();
+    expect(lebron).not.toEqual(epm);
+  });
+
+  it('weights recent games more heavily in DARKO when a player improves mid-season', () => {
+    const scores: FullCourtSeasonScore[] = [];
+    for (let slot = 1; slot <= 24; slot += 1) {
+      const recentBoost = slot > 12 ? 12 : -12;
+      const pairs = allUsers.map((omitted) => ({
+        homePlayerIds: allUsers.filter((id) => id !== omitted),
+        awayPlayerIds: opponentIds,
+        homePossessions: 40,
+        awayPossessions: 40,
+        homePoints: 100 + (omitted === 'luka' ? 0 : recentBoost),
+        awayPoints: 100,
+        ...zeroPairStats,
+      }));
+      scores.push(
+        score(
+          slot,
+          pairs.reduce((total, pair) => total + pair.homePoints, 0),
+          pairs.reduce((total, pair) => total + pair.awayPoints, 0),
+          true,
+          pairs,
+        ),
+      );
+    }
+    const result = buildFullCourtImpact({
+      userTeamId: USER,
+      regularScores: scores,
+      playerRows: [],
+    });
+    const luka = result.rows.find((row) => row.player.playerId === 'luka');
+    const epm = luka?.components.find((c) => c.key === 'epm');
+    const darko = luka?.components.find((c) => c.key === 'darko');
+    expect(epm).toBeDefined();
+    expect(darko).toBeDefined();
+    if (epm === undefined || darko === undefined) return;
+    expect(epm.offense).toBe(0);
+    expect(darko.offense).toBeGreaterThan(epm.offense);
+  });
+
   it('is deterministic and reload-stable', () => {
     const scores = season(10);
     const first = buildFullCourtImpact({

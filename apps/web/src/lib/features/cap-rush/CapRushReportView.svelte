@@ -193,6 +193,7 @@
 {#snippet leagueMvpCard()}
   <MvpCard
     class="h-full"
+    subtitle="Regular season MVP"
     label="League MVP"
     tone="primary"
     name={mvp?.displayName ?? null}
@@ -223,7 +224,7 @@
         <PlayerFace
           player={leagueMvpFace}
           {manifest}
-          size="xl"
+          size="fill"
           fallbackInitials={initialsOf(mvp?.displayName ?? '')}
         />
       {:else if mvp !== null}
@@ -322,7 +323,8 @@
     <div class="grid items-stretch gap-4 md:grid-cols-2">
       {@render leagueMvpCard()}
       <MvpCard
-        class="h-full border-accent/40"
+        class="h-full"
+        subtitle="Championship series MVP"
         label="Finals MVP"
         tone="accent"
         name={postseason.finalsMvp.displayName}
@@ -359,7 +361,7 @@
             <PlayerFace
               player={finalsMvpFace}
               {manifest}
-              size="xl"
+              size="fill"
               fallbackInitials={initialsOf(postseason.finalsMvp.displayName)}
             />
           {:else}
@@ -457,7 +459,7 @@
               </span>
             {/if}
           </div>
-          <div class="grid h-[110px] place-items-end-center bg-surface-2/60">
+          <div class="grid h-[110px] items-end justify-items-center bg-surface-2/60">
             {#if manifest && face}
               <PlayerFace
                 player={face}

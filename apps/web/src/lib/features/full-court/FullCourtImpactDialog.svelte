@@ -56,6 +56,7 @@
       index={view.index}
       offense={view.offense}
       defense={view.defense}
+      components={view.components}
       factors={view.factors}
       form={view.form}
     />
@@ -79,13 +80,14 @@
       </p>
     {/if}
     <p class="text-xs text-muted-foreground">
-      Impact estimates points added or lost per 100 possessions versus an average rotation player.
-      Season value is cumulative (impact rate × recorded on-court possessions), not WAR or a share
-      of team scoring. Players overlap on every possession, so values are not additive and are not
-      reconciled to the team's net scoring margin; opponent and lineup context remain outside player
-      values. Raw on/off compares team net rating with the player on and off the floor in games they
-      played. Fewer than {FULL_COURT_IMPACT_MIN_POSSESSIONS} independent possessions leaves the estimate
-      provisional.
+      Impact averages EPM (box and spacing-stabilized RAPM), LEBRON (luck-adjusted RAPM with
+      role-adjusted priors), and DARKO (recency-weighted projection) in points added or lost per 100
+      possessions versus an average rotation player. Season value is cumulative (impact rate ×
+      recorded on-court possessions), not WAR or a share of team scoring. Players overlap on every
+      possession, so values are not additive and are not reconciled to the team's net scoring
+      margin; opponent and lineup context remain outside player values. Raw on/off compares team net
+      rating with the player on and off the floor in games they played. Fewer than
+      {FULL_COURT_IMPACT_MIN_POSSESSIONS} independent possessions leaves the estimate provisional.
     </p>
   </div>
 </DialogShell>
