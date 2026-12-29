@@ -79,7 +79,6 @@
 <FullCourtLineupLab
   {impact}
   lineups={seasonStats.lineups}
-  regularSeasonPlayedGames={seasonStats.regular.playedGames}
   {art}
   bind:impactView
   bind:impactOrder

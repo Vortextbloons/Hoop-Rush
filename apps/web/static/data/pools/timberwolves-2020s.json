@@ -1804,33 +1804,33 @@
       "weightLbs": 234,
       "eligibility": {
         "minimumTeamGames": 20,
-        "teamGames": 23,
-        "teamMinutes": 450
+        "teamGames": 34,
+        "teamMinutes": 715
       },
-      "selectionScore": 55.3149,
+      "selectionScore": 55.3089,
       "selectionScoreVersion": "selection-v6.9-ratings-v6.9",
       "stats": {
-        "gamesPlayed": 23,
-        "minutes": 450,
-        "points": 153,
-        "rebounds": 100,
-        "offensiveRebounds": 25,
-        "defensiveRebounds": 75,
-        "assists": 29,
-        "steals": 9,
-        "blocks": 6,
-        "turnovers": 13,
-        "fieldGoalsMade": 51,
-        "fieldGoalsAttempted": 111,
-        "threesMade": 27,
-        "threesAttempted": 75,
-        "freeThrowsMade": 24,
-        "freeThrowsAttempted": 37,
-        "per": 7.108695652173913,
-        "boxPlusMinus": -1.5191304347826087,
-        "usageRate": 12.4,
-        "tsPct": 0.601,
-        "efgPct": 0.581
+        "gamesPlayed": 34,
+        "minutes": 715,
+        "points": 253,
+        "rebounds": 167,
+        "offensiveRebounds": 48,
+        "defensiveRebounds": 119,
+        "assists": 46,
+        "steals": 13,
+        "blocks": 13,
+        "turnovers": 27,
+        "fieldGoalsMade": 88,
+        "fieldGoalsAttempted": 190,
+        "threesMade": 45,
+        "threesAttempted": 122,
+        "freeThrowsMade": 32,
+        "freeThrowsAttempted": 47,
+        "per": 7.851470588235294,
+        "boxPlusMinus": -1.2791176470588228,
+        "usageRate": 13.3,
+        "tsPct": 0.6,
+        "efgPct": 0.582
       },
       "historicalTeamIdentity": {
         "teamId": "1610612750",
@@ -1849,36 +1849,36 @@
         "schemaVersion": 4,
         "overallDiagnostics": {
           "schemaVersion": 2,
-          "abilityBase": 58.72838760000001,
-          "abilityContribution": 46.79,
-          "productionContribution": 9.02,
-          "confidenceWeight": 0.31528930174876785,
-          "rawScore": 55.3149,
+          "abilityBase": 58.9843424,
+          "abilityContribution": 45.56,
+          "productionContribution": 10.23,
+          "confidenceWeight": 0.35354414779086457,
+          "rawScore": 55.3089,
           "mappingVersion": "overall-scale-v17",
-          "offensiveAbility": 63.12264600000001,
-          "offensiveValue": 58.25415350415108,
-          "defensiveValue": 57.93000000000001,
-          "defensiveAbility": 57.93000000000001,
+          "offensiveAbility": 63.303237333333335,
+          "offensiveValue": 57.964761958288946,
+          "defensiveValue": 58.33999999999999,
+          "defensiveAbility": 58.33999999999999,
           "defensiveTrackingAdjustment": 0,
           "defensiveEvidenceCoverage": 0,
-          "rawBeforeRecognition": 55.80729210249065,
+          "rawBeforeRecognition": 55.78125717497336,
           "recognitionContribution": 0,
           "recognitionWeight": 0,
           "recognitionPrior": null,
           "recognitionHonor": null,
           "defensiveRecognitionWeight": 0,
-          "paceUsed": 99.8,
-          "paceSource": "league-era",
+          "paceUsed": 98.3122,
+          "paceSource": "team-totals-possession-estimate",
           "effectiveDefenseWeight": 0.36000000000000004,
           "offensiveWeight": 0.6,
           "postseasonContribution": 0,
           "postseasonWeight": 0,
           "postseasonSourceAvailable": false,
-          "valueAboveReplacement": 1.7942014158709512,
-          "eraContribution": -0.795117844456866,
-          "synergyContribution": 0.7186561678553416,
-          "weaknessContribution": -0.13544088466857132,
-          "roleContribution": -0.2804755061877839,
+          "valueAboveReplacement": 1.788201415870951,
+          "eraContribution": -0.7950804234373439,
+          "synergyContribution": 0.6823716674712423,
+          "weaknessContribution": -0.1266453207014288,
+          "roleContribution": -0.23297676177150903,
           "specializationContribution": 0,
           "impactContribution": 0,
           "teamRecordContribution": 0,
@@ -1886,32 +1886,32 @@
         },
         "modelVersion": "ratings-model-v6.9",
         "memberships": {
-          "primaryCreator": 0.010344,
-          "secondaryCreator": 0.009623,
-          "scoringGuard": 0.008921,
-          "movementSpacer": 0.244679,
-          "twoWayWing": 0.155547,
-          "connector": 0.011092,
-          "interiorFinisher": 0.017553,
-          "stretchBig": 0.452249,
-          "rebounder": 0.014603,
-          "defensiveAnchor": 0.075389
+          "primaryCreator": 0.011807,
+          "secondaryCreator": 0.010747,
+          "scoringGuard": 0.010283,
+          "movementSpacer": 0.233478,
+          "twoWayWing": 0.171415,
+          "connector": 0.012119,
+          "interiorFinisher": 0.018775,
+          "stretchBig": 0.431545,
+          "rebounder": 0.016371,
+          "defensiveAnchor": 0.08346
         },
-        "baseScore": 58.73,
+        "baseScore": 58.98,
         "nonlinear": {
-          "creation": 58.59611151963657,
-          "penetration": 63.24636879172753,
-          "shootingGravity": 77.6425,
-          "scalableScoring": 64.33333333333333,
-          "switchability": 60.52866160111975,
-          "rimProtection": 57.395949933348355,
-          "possessionControl": 63.9015,
-          "synergyBonus": 1.4373123357106832,
-          "weaknessPenalty": -0.27088176933714264,
+          "creation": 58.27936959506983,
+          "penetration": 63.559474730380174,
+          "shootingGravity": 77.5525,
+          "scalableScoring": 65,
+          "switchability": 60.15957521957501,
+          "rimProtection": 58.43968366480973,
+          "possessionControl": 62.501999999999995,
+          "synergyBonus": 1.3647433349424847,
+          "weaknessPenalty": -0.2532906414028576,
           "weaknesses": {
             "turnoverLiability": 0,
             "inefficientUsage": 0,
-            "defensiveTargeting": 0.7967110862857135,
+            "defensiveTargeting": 0.7449724747142871,
             "spacingLimitation": 0,
             "foulRisk": 0,
             "deficientRebounding": 0,
@@ -1919,18 +1919,18 @@
           }
         },
         "production": {
-          "pointsPer100": 17.338546020995302,
-          "creationPer100": 3.291300523069361,
-          "offensiveReboundsPer100": 2.577801808278101,
-          "scoringSurplusPer100": 0.3426135126670366,
-          "turnoverSecurity": 1.5965386380356539,
-          "creationPer36": 2.4635384415174166,
-          "score": 47.681295884897494,
-          "weight": 0.31528930174876785,
+          "pointsPer100": 17.825646658538783,
+          "creationPer100": 3.2639525025185017,
+          "offensiveReboundsPer100": 3.15566971807476,
+          "scoringSurplusPer100": 0.5004034887759554,
+          "turnoverSecurity": 0.9729034543730107,
+          "creationPer36": 2.406647634135746,
+          "score": 48.20335402766392,
+          "weight": 0.35354414779086457,
           "confidence": "medium",
-          "sampleGames": 23,
-          "sampleMinutes": 450.275,
-          "shrinkage": 0.7006428927750397
+          "sampleGames": 34,
+          "sampleMinutes": 715.8283333333334,
+          "shrinkage": 0.7856536617574768
         },
         "calibratedImpact": {
           "adjustment": 0,
@@ -1939,76 +1939,76 @@
           "artifactVersion": "ratings-model-v6.9"
         },
         "canonicalOverall": 73,
-        "rawOverallScore": 55.3149,
-        "overallPercentile": 0.5717215597362363,
+        "rawOverallScore": 55.3089,
+        "overallPercentile": 0.5725070132063446,
         "overallCohortVersion": "overall-scale-v17",
         "offenseRating": 62,
         "defenseRating": 58
       },
       "detailedRatings": {
-        "insideScoring": 67,
+        "insideScoring": 68,
         "closeShot": 65,
         "midrange": 59,
-        "threePoint": 64,
-        "freeThrow": 70,
+        "threePoint": 66,
+        "freeThrow": 71,
         "ballHandling": 59,
         "passing": 55,
-        "offensiveIq": 62,
-        "offensiveRebound": 49,
-        "defensiveRebound": 63,
-        "perimeterDefense": 55,
-        "interiorDefense": 54,
-        "steal": 52,
-        "block": 55,
-        "defensiveIq": 71,
+        "offensiveIq": 61,
+        "offensiveRebound": 51,
+        "defensiveRebound": 64,
+        "perimeterDefense": 54,
+        "interiorDefense": 56,
+        "steal": 51,
+        "block": 57,
+        "defensiveIq": 70,
         "speed": 64,
         "strength": 63,
         "vertical": 58
       },
       "tendencies": {
-        "usageRate": 12.4,
-        "passRate": 9.03,
-        "shotRate": 10.05,
-        "driveRate": 16.43,
-        "postUpRate": 6.36,
-        "rimFrequency": 23.64,
-        "shortMidFrequency": 5,
-        "longMidFrequency": 4,
-        "cornerThreeFrequency": 29.16,
-        "aboveBreakThreeFrequency": 38.4,
-        "threePointRate": 67.57,
-        "freeThrowRate": 33.33,
-        "turnoverRate": 9.27,
+        "usageRate": 13.3,
+        "passRate": 8.91,
+        "shotRate": 11.64,
+        "driveRate": 14.77,
+        "postUpRate": 7.58,
+        "rimFrequency": 22.52,
+        "shortMidFrequency": 8.04,
+        "longMidFrequency": 5.23,
+        "cornerThreeFrequency": 27.58,
+        "aboveBreakThreeFrequency": 36.63,
+        "threePointRate": 64.21,
+        "freeThrowRate": 24.74,
+        "turnoverRate": 11.36,
         "isolationRate": 1,
-        "pickAndRollBallHandlerRate": 16.53,
-        "pickAndRollRollManRate": 8.31,
+        "pickAndRollBallHandlerRate": 16.73,
+        "pickAndRollRollManRate": 9.72,
         "spotUpRate": 32,
-        "transitionRate": 11.67,
-        "cutRate": 10.8,
-        "foulRate": 4.24,
-        "stealAttemptRate": 9.16,
-        "blockAttemptRate": 9.4,
-        "crashOffensiveGlassRate": 15.88
+        "transitionRate": 11.66,
+        "cutRate": 10.96,
+        "foulRate": 4.68,
+        "stealAttemptRate": 9.08,
+        "blockAttemptRate": 9.56,
+        "crashOffensiveGlassRate": 16.12
       },
       "anchors": {
-        "gamesPlayed": 23,
-        "minutesPerGame": 19.577173913043477,
-        "pointsPerGame": 6.6521739130434785,
-        "fieldGoalAttemptsPerGame": 4.826086956521739,
-        "reboundsPerGame": 4.3478260869565215,
-        "offensiveReboundsPerGame": 1.0869565217391304,
-        "defensiveReboundsPerGame": 3.260869565217391,
-        "assistsPerGame": 1.2608695652173914,
-        "stealsPerGame": 0.391304347826087,
-        "blocksPerGame": 0.2608695652173913,
-        "turnoversPerGame": 0.5652173913043478,
-        "fieldGoalPct": 0.4594594594594595,
-        "threePointPct": 0.36,
-        "freeThrowPct": 0.6486486486486487,
-        "threePointAttemptRate": 0.6756756756756757,
-        "freeThrowAttemptRate": 0.3333333333333333,
-        "threePointPctShrunk": 0.3548387096774194,
-        "freeThrowPctShrunk": 0.7316239316239316,
+        "gamesPlayed": 34,
+        "minutesPerGame": 21.053774509803922,
+        "pointsPerGame": 7.4411764705882355,
+        "fieldGoalAttemptsPerGame": 5.588235294117647,
+        "reboundsPerGame": 4.911764705882353,
+        "offensiveReboundsPerGame": 1.411764705882353,
+        "defensiveReboundsPerGame": 3.5,
+        "assistsPerGame": 1.3529411764705883,
+        "stealsPerGame": 0.38235294117647056,
+        "blocksPerGame": 0.38235294117647056,
+        "turnoversPerGame": 0.7941176470588235,
+        "fieldGoalPct": 0.4631578947368421,
+        "threePointPct": 0.36885245901639346,
+        "freeThrowPct": 0.6808510638297872,
+        "threePointAttemptRate": 0.6421052631578947,
+        "freeThrowAttemptRate": 0.24736842105263157,
+        "threePointPctShrunk": 0.3613861386138614,
+        "freeThrowPctShrunk": 0.737007874015748,
         "threePointPctPrior": 0.35,
         "freeThrowPctPrior": 0.77,
         "rateShrinkAttempts": 80
@@ -2026,8 +2026,8 @@
             "tpa",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 450,
+          "sampleGames": 34,
+          "sampleMinutes": 716,
           "notesCode": "statistical-prior-v1"
         },
         "closeShot": {
@@ -2042,8 +2042,8 @@
             "tpa",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 450,
+          "sampleGames": 34,
+          "sampleMinutes": 716,
           "notesCode": "statistical-prior-v1"
         },
         "midrange": {
@@ -2059,13 +2059,13 @@
             "minutes",
             "assists"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 450,
+          "sampleGames": 34,
+          "sampleMinutes": 716,
           "notesCode": "statistical-prior-v1"
         },
         "threePoint": {
           "kind": "derived",
-          "confidence": "low",
+          "confidence": "medium",
           "methodVersion": "derive-v24",
           "sourceVersion": "source-v1",
           "sourceFields": [
@@ -2073,8 +2073,8 @@
             "tpa",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 450,
+          "sampleGames": 34,
+          "sampleMinutes": 716,
           "notesCode": "attribute-evidence-v1"
         },
         "freeThrow": {
@@ -2086,8 +2086,8 @@
             "ftm",
             "fta"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 450,
+          "sampleGames": 34,
+          "sampleMinutes": 716,
           "notesCode": "attribute-evidence-v1"
         },
         "passing": {
@@ -2099,8 +2099,8 @@
             "assists",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 450,
+          "sampleGames": 34,
+          "sampleMinutes": 716,
           "notesCode": "attribute-evidence-v1"
         },
         "ballHandling": {
@@ -2116,8 +2116,8 @@
             "assists",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 450,
+          "sampleGames": 34,
+          "sampleMinutes": 716,
           "notesCode": "attribute-evidence-v1"
         },
         "offensiveIq": {
@@ -2133,8 +2133,8 @@
             "tsPct",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 450,
+          "sampleGames": 34,
+          "sampleMinutes": 716,
           "notesCode": "attribute-evidence-v1"
         },
         "offensiveRebound": {
@@ -2146,8 +2146,8 @@
             "offensiveRebounds",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 450,
+          "sampleGames": 34,
+          "sampleMinutes": 716,
           "notesCode": "attribute-evidence-v1"
         },
         "defensiveRebound": {
@@ -2159,8 +2159,8 @@
             "defensiveRebounds",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 450,
+          "sampleGames": 34,
+          "sampleMinutes": 716,
           "notesCode": "attribute-evidence-v1"
         },
         "interiorDefense": {
@@ -2173,8 +2173,8 @@
             "minutes",
             "position"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 450,
+          "sampleGames": 34,
+          "sampleMinutes": 716,
           "notesCode": "statistical-prior-v1"
         },
         "perimeterDefense": {
@@ -2186,8 +2186,8 @@
             "steals",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 450,
+          "sampleGames": 34,
+          "sampleMinutes": 716,
           "notesCode": "statistical-prior-v1"
         },
         "steal": {
@@ -2199,8 +2199,8 @@
             "steals",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 450,
+          "sampleGames": 34,
+          "sampleMinutes": 716,
           "notesCode": "attribute-evidence-v1"
         },
         "block": {
@@ -2212,8 +2212,8 @@
             "blocks",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 450,
+          "sampleGames": 34,
+          "sampleMinutes": 716,
           "notesCode": "attribute-evidence-v1"
         },
         "defensiveIq": {
@@ -2225,8 +2225,8 @@
             "fouls",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 450,
+          "sampleGames": 34,
+          "sampleMinutes": 716,
           "notesCode": "statistical-prior-v1"
         },
         "speed": {
@@ -2240,8 +2240,8 @@
             "weightLbs",
             "age"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 450,
+          "sampleGames": 34,
+          "sampleMinutes": 716,
           "notesCode": "statistical-prior-v1"
         },
         "strength": {
@@ -2253,8 +2253,8 @@
             "heightInches",
             "weightLbs"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 450,
+          "sampleGames": 34,
+          "sampleMinutes": 716,
           "notesCode": "statistical-prior-v1"
         },
         "vertical": {
@@ -2268,8 +2268,8 @@
             "weightLbs",
             "age"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 450,
+          "sampleGames": 34,
+          "sampleMinutes": 716,
           "notesCode": "statistical-prior-v1"
         },
         "usageRate": {
@@ -2280,8 +2280,8 @@
           "sourceFields": [
             "usageRate"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 450
+          "sampleGames": 34,
+          "sampleMinutes": 716
         },
         "passRate": {
           "kind": "derived",
@@ -2292,8 +2292,8 @@
             "assists",
             "points"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 450
+          "sampleGames": 34,
+          "sampleMinutes": 716
         },
         "shotRate": {
           "kind": "derived",
@@ -2303,8 +2303,8 @@
           "sourceFields": [
             "fga"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 450
+          "sampleGames": 34,
+          "sampleMinutes": 716
         },
         "driveRate": {
           "kind": "derived",
@@ -2317,8 +2317,8 @@
             "usageRate",
             "position"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 450
+          "sampleGames": 34,
+          "sampleMinutes": 716
         },
         "postUpRate": {
           "kind": "derived",
@@ -2332,8 +2332,8 @@
             "fga",
             "position"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 450
+          "sampleGames": 34,
+          "sampleMinutes": 716
         },
         "rimFrequency": {
           "kind": "estimated",
@@ -2347,8 +2347,8 @@
             "position",
             "fgm"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 450,
+          "sampleGames": 34,
+          "sampleMinutes": 716,
           "notesCode": "no-shot-location"
         },
         "shortMidFrequency": {
@@ -2362,8 +2362,8 @@
             "fta",
             "position"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 450,
+          "sampleGames": 34,
+          "sampleMinutes": 716,
           "notesCode": "no-shot-location"
         },
         "longMidFrequency": {
@@ -2377,8 +2377,8 @@
             "fta",
             "position"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 450,
+          "sampleGames": 34,
+          "sampleMinutes": 716,
           "notesCode": "no-shot-location"
         },
         "cornerThreeFrequency": {
@@ -2391,8 +2391,8 @@
             "fga",
             "assists"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 450
+          "sampleGames": 34,
+          "sampleMinutes": 716
         },
         "aboveBreakThreeFrequency": {
           "kind": "derived",
@@ -2404,8 +2404,8 @@
             "fga",
             "assists"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 450
+          "sampleGames": 34,
+          "sampleMinutes": 716
         },
         "threePointRate": {
           "kind": "derived",
@@ -2416,8 +2416,8 @@
             "tpa",
             "fga"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 450
+          "sampleGames": 34,
+          "sampleMinutes": 716
         },
         "freeThrowRate": {
           "kind": "derived",
@@ -2428,8 +2428,8 @@
             "fta",
             "fga"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 450
+          "sampleGames": 34,
+          "sampleMinutes": 716
         },
         "turnoverRate": {
           "kind": "derived",
@@ -2441,8 +2441,8 @@
             "fga",
             "fta"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 450
+          "sampleGames": 34,
+          "sampleMinutes": 716
         },
         "isolationRate": {
           "kind": "derived",
@@ -2453,8 +2453,8 @@
             "usageRate",
             "position"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 450
+          "sampleGames": 34,
+          "sampleMinutes": 716
         },
         "pickAndRollBallHandlerRate": {
           "kind": "derived",
@@ -2466,8 +2466,8 @@
             "usageRate",
             "position"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 450
+          "sampleGames": 34,
+          "sampleMinutes": 716
         },
         "pickAndRollRollManRate": {
           "kind": "derived",
@@ -2479,8 +2479,8 @@
             "rebounds",
             "position"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 450
+          "sampleGames": 34,
+          "sampleMinutes": 716
         },
         "spotUpRate": {
           "kind": "derived",
@@ -2492,8 +2492,8 @@
             "fga",
             "usageRate"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 450
+          "sampleGames": 34,
+          "sampleMinutes": 716
         },
         "transitionRate": {
           "kind": "derived",
@@ -2504,8 +2504,8 @@
             "speed",
             "steals"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 450
+          "sampleGames": 34,
+          "sampleMinutes": 716
         },
         "cutRate": {
           "kind": "derived",
@@ -2517,8 +2517,8 @@
             "offensiveRebounds",
             "rebounds"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 450
+          "sampleGames": 34,
+          "sampleMinutes": 716
         },
         "foulRate": {
           "kind": "derived",
@@ -2528,8 +2528,8 @@
           "sourceFields": [
             "fouls"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 450
+          "sampleGames": 34,
+          "sampleMinutes": 716
         },
         "stealAttemptRate": {
           "kind": "derived",
@@ -2539,8 +2539,8 @@
           "sourceFields": [
             "steal"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 450
+          "sampleGames": 34,
+          "sampleMinutes": 716
         },
         "blockAttemptRate": {
           "kind": "derived",
@@ -2550,8 +2550,8 @@
           "sourceFields": [
             "block"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 450
+          "sampleGames": 34,
+          "sampleMinutes": 716
         },
         "crashOffensiveGlassRate": {
           "kind": "derived",
@@ -2561,8 +2561,8 @@
           "sourceFields": [
             "offensiveRebound"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 450
+          "sampleGames": 34,
+          "sampleMinutes": 716
         }
       },
       "source": {
@@ -13333,10 +13333,809 @@
     },
     {
       "schemaVersion": 5,
-      "playerId": "p-1630183",
+      "playerId": "p-1630163",
       "franchiseId": "timberwolves",
       "eraId": "2020s",
       "seasonKey": "2026-27",
+      "firstName": "LaMelo",
+      "lastName": "Ball",
+      "displayName": "LaMelo Ball",
+      "playerExternalId": "1630163",
+      "altIds": {
+        "bbref": "ballla01"
+      },
+      "positions": {
+        "primary": "PG",
+        "secondary": [],
+        "playable": [
+          "PG",
+          "SG"
+        ],
+        "sourceLabels": [
+          "G"
+        ],
+        "normalizationVersion": "position-v5"
+      },
+      "heightInches": 79,
+      "weightLbs": 180,
+      "eligibility": {
+        "minimumTeamGames": 20,
+        "teamGames": 27,
+        "teamMinutes": 798
+      },
+      "selectionScore": 58.9491,
+      "selectionScoreVersion": "selection-v6.9-ratings-v6.9",
+      "stats": {
+        "gamesPlayed": 27,
+        "minutes": 798,
+        "points": 508,
+        "rebounds": 118,
+        "offensiveRebounds": 19,
+        "defensiveRebounds": 99,
+        "assists": 173,
+        "steals": 37,
+        "blocks": 4,
+        "turnovers": 88,
+        "fieldGoalsMade": 186,
+        "fieldGoalsAttempted": 445,
+        "threesMade": 91,
+        "threesAttempted": 248,
+        "freeThrowsMade": 45,
+        "freeThrowsAttempted": 55,
+        "per": 15.909259259259256,
+        "boxPlusMinus": 0.6466666666666665,
+        "usageRate": 28.199999999999996,
+        "tsPct": 0.541,
+        "efgPct": 0.52
+      },
+      "historicalTeamIdentity": {
+        "teamId": "1610612750",
+        "displayName": "Minnesota Timberwolves",
+        "city": "Minneapolis",
+        "abbreviation": "MIN",
+        "seasonKey": "2026-27",
+        "lineageRuleVersion": "lineage-v1"
+      },
+      "summaryRatings": {
+        "overallRating": 81,
+        "offenseRating": 66,
+        "defenseRating": 56
+      },
+      "ratingProfile": {
+        "schemaVersion": 4,
+        "overallDiagnostics": {
+          "schemaVersion": 2,
+          "abilityBase": 62.236246799999996,
+          "abilityContribution": 47.71,
+          "productionContribution": 12.53,
+          "confidenceWeight": 0.36157995566113976,
+          "rawScore": 58.9491,
+          "mappingVersion": "overall-scale-v17",
+          "offensiveAbility": 66.95907799999999,
+          "offensiveValue": 63.63770578494264,
+          "defensiveValue": 61.279999999999994,
+          "defensiveAbility": 61.279999999999994,
+          "defensiveTrackingAdjustment": 0,
+          "defensiveEvidenceCoverage": 0,
+          "rawBeforeRecognition": 60.24342347096558,
+          "recognitionContribution": 0,
+          "recognitionWeight": 0,
+          "recognitionPrior": null,
+          "recognitionHonor": null,
+          "defensiveRecognitionWeight": 0,
+          "paceUsed": 98.3122,
+          "paceSource": "team-totals-possession-estimate",
+          "effectiveDefenseWeight": 0.36000000000000004,
+          "offensiveWeight": 0.6,
+          "postseasonContribution": 0,
+          "postseasonWeight": 0,
+          "postseasonSourceAvailable": false,
+          "valueAboveReplacement": 5.428401415870951,
+          "eraContribution": -0.8178300407176144,
+          "synergyContribution": 0.5639731814207278,
+          "weaknessContribution": -0.8893504766736464,
+          "roleContribution": -0.07358055158844708,
+          "specializationContribution": -0.07756659517479123,
+          "impactContribution": 0,
+          "teamRecordContribution": 0,
+          "clampContribution": 0
+        },
+        "modelVersion": "ratings-model-v6.9",
+        "memberships": {
+          "primaryCreator": 0.077035,
+          "secondaryCreator": 0.047099,
+          "scoringGuard": 0.045346,
+          "movementSpacer": 0.242908,
+          "twoWayWing": 0.241283,
+          "connector": 0.033219,
+          "interiorFinisher": 0.027991,
+          "stretchBig": 0.218915,
+          "rebounder": 0.028632,
+          "defensiveAnchor": 0.037572
+        },
+        "baseScore": 62.24,
+        "nonlinear": {
+          "creation": 69.89753716755051,
+          "penetration": 67.15121411856697,
+          "shootingGravity": 78.9325,
+          "scalableScoring": 63.666666666666664,
+          "switchability": 60.01416332307492,
+          "rimProtection": 51.21927926903722,
+          "possessionControl": 69.0655,
+          "synergyBonus": 1.1279463628414557,
+          "weaknessPenalty": -1.7787009533472928,
+          "weaknesses": {
+            "turnoverLiability": 2.0645145445472832,
+            "inefficientUsage": 0.1819475212220646,
+            "defensiveTargeting": 0.3925200914285723,
+            "spacingLimitation": 0,
+            "foulRisk": 2.1351168599999997,
+            "deficientRebounding": 0.457374375,
+            "hollowAnchor": 0
+          }
+        },
+        "production": {
+          "pointsPer100": 30.069658654451597,
+          "creationPer100": 10.065869144484022,
+          "offensiveReboundsPer100": 1.231983984304025,
+          "scoringSurplusPer100": -1.5758722268804104,
+          "turnoverSecurity": -2.10439802322819,
+          "creationPer36": 7.4219830537975655,
+          "score": 57.773358042198936,
+          "weight": 0.36157995566113976,
+          "confidence": "high",
+          "sampleGames": 27,
+          "sampleMinutes": 798.6333333333333,
+          "shrinkage": 0.8035110125803105
+        },
+        "calibratedImpact": {
+          "adjustment": 0,
+          "confidence": 0,
+          "sampleCount": 0,
+          "artifactVersion": "ratings-model-v6.9"
+        },
+        "canonicalOverall": 81,
+        "rawOverallScore": 58.9491,
+        "overallPercentile": 0.20113001106095485,
+        "overallCohortVersion": "overall-scale-v17",
+        "offenseRating": 66,
+        "defenseRating": 56
+      },
+      "detailedRatings": {
+        "insideScoring": 61,
+        "closeShot": 58,
+        "midrange": 63,
+        "threePoint": 68,
+        "freeThrow": 79,
+        "ballHandling": 68,
+        "passing": 81,
+        "offensiveIq": 62,
+        "offensiveRebound": 43,
+        "defensiveRebound": 58,
+        "perimeterDefense": 63,
+        "interiorDefense": 44,
+        "steal": 68,
+        "block": 52,
+        "defensiveIq": 65,
+        "speed": 73,
+        "strength": 47,
+        "vertical": 64
+      },
+      "tendencies": {
+        "usageRate": 28.2,
+        "passRate": 15.24,
+        "shotRate": 34.34,
+        "driveRate": 21.27,
+        "postUpRate": 5.75,
+        "rimFrequency": 18.74,
+        "shortMidFrequency": 13.78,
+        "longMidFrequency": 11.74,
+        "cornerThreeFrequency": 17.6,
+        "aboveBreakThreeFrequency": 38.13,
+        "threePointRate": 55.73,
+        "freeThrowRate": 12.36,
+        "turnoverRate": 15.79,
+        "isolationRate": 6.19,
+        "pickAndRollBallHandlerRate": 38.31,
+        "pickAndRollRollManRate": 7.27,
+        "spotUpRate": 29.14,
+        "transitionRate": 15.54,
+        "cutRate": 6.57,
+        "foulRate": 7.71,
+        "stealAttemptRate": 10.44,
+        "blockAttemptRate": 9.16,
+        "crashOffensiveGlassRate": 15.16
+      },
+      "anchors": {
+        "gamesPlayed": 27,
+        "minutesPerGame": 29.57901234567901,
+        "pointsPerGame": 18.814814814814813,
+        "fieldGoalAttemptsPerGame": 16.48148148148148,
+        "reboundsPerGame": 4.37037037037037,
+        "offensiveReboundsPerGame": 0.7037037037037037,
+        "defensiveReboundsPerGame": 3.6666666666666665,
+        "assistsPerGame": 6.407407407407407,
+        "stealsPerGame": 1.3703703703703705,
+        "blocksPerGame": 0.14814814814814814,
+        "turnoversPerGame": 3.259259259259259,
+        "fieldGoalPct": 0.41797752808988764,
+        "threePointPct": 0.36693548387096775,
+        "freeThrowPct": 0.8181818181818182,
+        "threePointAttemptRate": 0.5573033707865168,
+        "freeThrowAttemptRate": 0.12359550561797752,
+        "threePointPctShrunk": 0.3652439024390244,
+        "freeThrowPctShrunk": 0.8074074074074075,
+        "threePointPctPrior": 0.36,
+        "freeThrowPctPrior": 0.8,
+        "rateShrinkAttempts": 80
+      },
+      "provenance": {
+        "insideScoring": {
+          "kind": "estimated",
+          "confidence": "low",
+          "methodVersion": "derive-v24",
+          "sourceVersion": "source-v1",
+          "sourceFields": [
+            "fgm",
+            "fga",
+            "tpm",
+            "tpa",
+            "minutes"
+          ],
+          "sampleGames": 27,
+          "sampleMinutes": 799,
+          "notesCode": "statistical-prior-v1"
+        },
+        "closeShot": {
+          "kind": "estimated",
+          "confidence": "low",
+          "methodVersion": "derive-v24",
+          "sourceVersion": "source-v1",
+          "sourceFields": [
+            "fgm",
+            "fga",
+            "tpm",
+            "tpa",
+            "minutes"
+          ],
+          "sampleGames": 27,
+          "sampleMinutes": 799,
+          "notesCode": "statistical-prior-v1"
+        },
+        "midrange": {
+          "kind": "estimated",
+          "confidence": "low",
+          "methodVersion": "derive-v24",
+          "sourceVersion": "source-v1",
+          "sourceFields": [
+            "ftm",
+            "fta",
+            "fga",
+            "tpa",
+            "minutes",
+            "assists"
+          ],
+          "sampleGames": 27,
+          "sampleMinutes": 799,
+          "notesCode": "statistical-prior-v1"
+        },
+        "threePoint": {
+          "kind": "derived",
+          "confidence": "medium",
+          "methodVersion": "derive-v24",
+          "sourceVersion": "source-v1",
+          "sourceFields": [
+            "tpm",
+            "tpa",
+            "minutes"
+          ],
+          "sampleGames": 27,
+          "sampleMinutes": 799,
+          "notesCode": "attribute-evidence-v1"
+        },
+        "freeThrow": {
+          "kind": "derived",
+          "confidence": "low",
+          "methodVersion": "derive-v24",
+          "sourceVersion": "source-v1",
+          "sourceFields": [
+            "ftm",
+            "fta"
+          ],
+          "sampleGames": 27,
+          "sampleMinutes": 799,
+          "notesCode": "attribute-evidence-v1"
+        },
+        "passing": {
+          "kind": "derived",
+          "confidence": "high",
+          "methodVersion": "derive-v24",
+          "sourceVersion": "source-v1",
+          "sourceFields": [
+            "assists",
+            "minutes"
+          ],
+          "sampleGames": 27,
+          "sampleMinutes": 799,
+          "notesCode": "attribute-evidence-v1"
+        },
+        "ballHandling": {
+          "kind": "derived",
+          "confidence": "high",
+          "methodVersion": "derive-v24",
+          "sourceVersion": "source-v1",
+          "sourceFields": [
+            "usageRate",
+            "fga",
+            "fta",
+            "turnovers",
+            "assists",
+            "minutes"
+          ],
+          "sampleGames": 27,
+          "sampleMinutes": 799,
+          "notesCode": "attribute-evidence-v1"
+        },
+        "offensiveIq": {
+          "kind": "derived",
+          "confidence": "high",
+          "methodVersion": "derive-v24",
+          "sourceVersion": "source-v1",
+          "sourceFields": [
+            "assists",
+            "turnovers",
+            "fga",
+            "fta",
+            "tsPct",
+            "minutes"
+          ],
+          "sampleGames": 27,
+          "sampleMinutes": 799,
+          "notesCode": "attribute-evidence-v1"
+        },
+        "offensiveRebound": {
+          "kind": "derived",
+          "confidence": "high",
+          "methodVersion": "derive-v24",
+          "sourceVersion": "source-v1",
+          "sourceFields": [
+            "offensiveRebounds",
+            "minutes"
+          ],
+          "sampleGames": 27,
+          "sampleMinutes": 799,
+          "notesCode": "attribute-evidence-v1"
+        },
+        "defensiveRebound": {
+          "kind": "derived",
+          "confidence": "high",
+          "methodVersion": "derive-v24",
+          "sourceVersion": "source-v1",
+          "sourceFields": [
+            "defensiveRebounds",
+            "minutes"
+          ],
+          "sampleGames": 27,
+          "sampleMinutes": 799,
+          "notesCode": "attribute-evidence-v1"
+        },
+        "interiorDefense": {
+          "kind": "estimated",
+          "confidence": "low",
+          "methodVersion": "derive-v24",
+          "sourceVersion": "source-v1",
+          "sourceFields": [
+            "blocks",
+            "minutes",
+            "position"
+          ],
+          "sampleGames": 27,
+          "sampleMinutes": 799,
+          "notesCode": "statistical-prior-v1"
+        },
+        "perimeterDefense": {
+          "kind": "estimated",
+          "confidence": "low",
+          "methodVersion": "derive-v24",
+          "sourceVersion": "source-v1",
+          "sourceFields": [
+            "steals",
+            "minutes"
+          ],
+          "sampleGames": 27,
+          "sampleMinutes": 799,
+          "notesCode": "statistical-prior-v1"
+        },
+        "steal": {
+          "kind": "derived",
+          "confidence": "high",
+          "methodVersion": "derive-v24",
+          "sourceVersion": "source-v1",
+          "sourceFields": [
+            "steals",
+            "minutes"
+          ],
+          "sampleGames": 27,
+          "sampleMinutes": 799,
+          "notesCode": "attribute-evidence-v1"
+        },
+        "block": {
+          "kind": "derived",
+          "confidence": "high",
+          "methodVersion": "derive-v24",
+          "sourceVersion": "source-v1",
+          "sourceFields": [
+            "blocks",
+            "minutes"
+          ],
+          "sampleGames": 27,
+          "sampleMinutes": 799,
+          "notesCode": "attribute-evidence-v1"
+        },
+        "defensiveIq": {
+          "kind": "estimated",
+          "confidence": "low",
+          "methodVersion": "derive-v24",
+          "sourceVersion": "source-v1",
+          "sourceFields": [
+            "fouls",
+            "minutes"
+          ],
+          "sampleGames": 27,
+          "sampleMinutes": 799,
+          "notesCode": "statistical-prior-v1"
+        },
+        "speed": {
+          "kind": "estimated",
+          "confidence": "low",
+          "methodVersion": "derive-v24",
+          "sourceVersion": "source-v1",
+          "sourceFields": [
+            "position",
+            "heightInches",
+            "weightLbs",
+            "age"
+          ],
+          "sampleGames": 27,
+          "sampleMinutes": 799,
+          "notesCode": "statistical-prior-v1"
+        },
+        "strength": {
+          "kind": "estimated",
+          "confidence": "low",
+          "methodVersion": "derive-v24",
+          "sourceVersion": "source-v1",
+          "sourceFields": [
+            "heightInches",
+            "weightLbs"
+          ],
+          "sampleGames": 27,
+          "sampleMinutes": 799,
+          "notesCode": "statistical-prior-v1"
+        },
+        "vertical": {
+          "kind": "estimated",
+          "confidence": "low",
+          "methodVersion": "derive-v24",
+          "sourceVersion": "source-v1",
+          "sourceFields": [
+            "position",
+            "heightInches",
+            "weightLbs",
+            "age"
+          ],
+          "sampleGames": 27,
+          "sampleMinutes": 799,
+          "notesCode": "statistical-prior-v1"
+        },
+        "usageRate": {
+          "kind": "observed",
+          "confidence": "medium",
+          "methodVersion": "derive-v24",
+          "sourceVersion": "source-v1",
+          "sourceFields": [
+            "usageRate"
+          ],
+          "sampleGames": 27,
+          "sampleMinutes": 799
+        },
+        "passRate": {
+          "kind": "derived",
+          "confidence": "medium",
+          "methodVersion": "derive-v24",
+          "sourceVersion": "source-v1",
+          "sourceFields": [
+            "assists",
+            "points"
+          ],
+          "sampleGames": 27,
+          "sampleMinutes": 799
+        },
+        "shotRate": {
+          "kind": "derived",
+          "confidence": "medium",
+          "methodVersion": "derive-v24",
+          "sourceVersion": "source-v1",
+          "sourceFields": [
+            "fga"
+          ],
+          "sampleGames": 27,
+          "sampleMinutes": 799
+        },
+        "driveRate": {
+          "kind": "derived",
+          "confidence": "medium",
+          "methodVersion": "derive-v24",
+          "sourceVersion": "source-v1",
+          "sourceFields": [
+            "fta",
+            "fga",
+            "usageRate",
+            "position"
+          ],
+          "sampleGames": 27,
+          "sampleMinutes": 799
+        },
+        "postUpRate": {
+          "kind": "derived",
+          "confidence": "medium",
+          "methodVersion": "derive-v24",
+          "sourceVersion": "source-v1",
+          "sourceFields": [
+            "offensiveRebounds",
+            "rebounds",
+            "tpa",
+            "fga",
+            "position"
+          ],
+          "sampleGames": 27,
+          "sampleMinutes": 799
+        },
+        "rimFrequency": {
+          "kind": "estimated",
+          "confidence": "low",
+          "methodVersion": "derive-v24",
+          "sourceVersion": "source-v1",
+          "sourceFields": [
+            "fta",
+            "fga",
+            "offensiveRebounds",
+            "position",
+            "fgm"
+          ],
+          "sampleGames": 27,
+          "sampleMinutes": 799,
+          "notesCode": "no-shot-location"
+        },
+        "shortMidFrequency": {
+          "kind": "estimated",
+          "confidence": "low",
+          "methodVersion": "derive-v24",
+          "sourceVersion": "source-v1",
+          "sourceFields": [
+            "fga",
+            "tpa",
+            "fta",
+            "position"
+          ],
+          "sampleGames": 27,
+          "sampleMinutes": 799,
+          "notesCode": "no-shot-location"
+        },
+        "longMidFrequency": {
+          "kind": "estimated",
+          "confidence": "low",
+          "methodVersion": "derive-v24",
+          "sourceVersion": "source-v1",
+          "sourceFields": [
+            "fga",
+            "tpa",
+            "fta",
+            "position"
+          ],
+          "sampleGames": 27,
+          "sampleMinutes": 799,
+          "notesCode": "no-shot-location"
+        },
+        "cornerThreeFrequency": {
+          "kind": "derived",
+          "confidence": "medium",
+          "methodVersion": "derive-v24",
+          "sourceVersion": "source-v1",
+          "sourceFields": [
+            "tpa",
+            "fga",
+            "assists"
+          ],
+          "sampleGames": 27,
+          "sampleMinutes": 799
+        },
+        "aboveBreakThreeFrequency": {
+          "kind": "derived",
+          "confidence": "medium",
+          "methodVersion": "derive-v24",
+          "sourceVersion": "source-v1",
+          "sourceFields": [
+            "tpa",
+            "fga",
+            "assists"
+          ],
+          "sampleGames": 27,
+          "sampleMinutes": 799
+        },
+        "threePointRate": {
+          "kind": "derived",
+          "confidence": "medium",
+          "methodVersion": "derive-v24",
+          "sourceVersion": "source-v1",
+          "sourceFields": [
+            "tpa",
+            "fga"
+          ],
+          "sampleGames": 27,
+          "sampleMinutes": 799
+        },
+        "freeThrowRate": {
+          "kind": "derived",
+          "confidence": "medium",
+          "methodVersion": "derive-v24",
+          "sourceVersion": "source-v1",
+          "sourceFields": [
+            "fta",
+            "fga"
+          ],
+          "sampleGames": 27,
+          "sampleMinutes": 799
+        },
+        "turnoverRate": {
+          "kind": "derived",
+          "confidence": "medium",
+          "methodVersion": "derive-v24",
+          "sourceVersion": "source-v1",
+          "sourceFields": [
+            "turnovers",
+            "fga",
+            "fta"
+          ],
+          "sampleGames": 27,
+          "sampleMinutes": 799
+        },
+        "isolationRate": {
+          "kind": "derived",
+          "confidence": "medium",
+          "methodVersion": "derive-v24",
+          "sourceVersion": "source-v1",
+          "sourceFields": [
+            "usageRate",
+            "position"
+          ],
+          "sampleGames": 27,
+          "sampleMinutes": 799
+        },
+        "pickAndRollBallHandlerRate": {
+          "kind": "derived",
+          "confidence": "medium",
+          "methodVersion": "derive-v24",
+          "sourceVersion": "source-v1",
+          "sourceFields": [
+            "assists",
+            "usageRate",
+            "position"
+          ],
+          "sampleGames": 27,
+          "sampleMinutes": 799
+        },
+        "pickAndRollRollManRate": {
+          "kind": "derived",
+          "confidence": "medium",
+          "methodVersion": "derive-v24",
+          "sourceVersion": "source-v1",
+          "sourceFields": [
+            "offensiveRebounds",
+            "rebounds",
+            "position"
+          ],
+          "sampleGames": 27,
+          "sampleMinutes": 799
+        },
+        "spotUpRate": {
+          "kind": "derived",
+          "confidence": "medium",
+          "methodVersion": "derive-v24",
+          "sourceVersion": "source-v1",
+          "sourceFields": [
+            "tpa",
+            "fga",
+            "usageRate"
+          ],
+          "sampleGames": 27,
+          "sampleMinutes": 799
+        },
+        "transitionRate": {
+          "kind": "derived",
+          "confidence": "medium",
+          "methodVersion": "derive-v24",
+          "sourceVersion": "source-v1",
+          "sourceFields": [
+            "speed",
+            "steals"
+          ],
+          "sampleGames": 27,
+          "sampleMinutes": 799
+        },
+        "cutRate": {
+          "kind": "derived",
+          "confidence": "medium",
+          "methodVersion": "derive-v24",
+          "sourceVersion": "source-v1",
+          "sourceFields": [
+            "usageRate",
+            "offensiveRebounds",
+            "rebounds"
+          ],
+          "sampleGames": 27,
+          "sampleMinutes": 799
+        },
+        "foulRate": {
+          "kind": "derived",
+          "confidence": "medium",
+          "methodVersion": "derive-v24",
+          "sourceVersion": "source-v1",
+          "sourceFields": [
+            "fouls"
+          ],
+          "sampleGames": 27,
+          "sampleMinutes": 799
+        },
+        "stealAttemptRate": {
+          "kind": "derived",
+          "confidence": "medium",
+          "methodVersion": "derive-v24",
+          "sourceVersion": "source-v1",
+          "sourceFields": [
+            "steal"
+          ],
+          "sampleGames": 27,
+          "sampleMinutes": 799
+        },
+        "blockAttemptRate": {
+          "kind": "derived",
+          "confidence": "medium",
+          "methodVersion": "derive-v24",
+          "sourceVersion": "source-v1",
+          "sourceFields": [
+            "block"
+          ],
+          "sampleGames": 27,
+          "sampleMinutes": 799
+        },
+        "crashOffensiveGlassRate": {
+          "kind": "derived",
+          "confidence": "medium",
+          "methodVersion": "derive-v24",
+          "sourceVersion": "source-v1",
+          "sourceFields": [
+            "offensiveRebound"
+          ],
+          "sampleGames": 27,
+          "sampleMinutes": 799
+        }
+      },
+      "source": {
+        "dataVersion": "m26-ratings-v6.9",
+        "ratingsVersion": "ratings-v6.9",
+        "selectionScoreVersion": "selection-v6.9-ratings-v6.9",
+        "sourceVersion": "source-v1",
+        "derivationMethodVersion": "derive-v24",
+        "lineageRuleVersion": "lineage-v1"
+      }
+    },
+    {
+      "schemaVersion": 5,
+      "playerId": "p-1630183",
+      "franchiseId": "timberwolves",
+      "eraId": "2020s",
+      "seasonKey": "2025-26",
       "firstName": "Jaden",
       "lastName": "McDaniels",
       "displayName": "Jaden McDaniels",
@@ -13361,134 +14160,134 @@
       "heightInches": 81,
       "weightLbs": 185,
       "eligibility": {
-        "minimumTeamGames": 20,
-        "teamGames": 23,
-        "teamMinutes": 773
+        "minimumTeamGames": 40,
+        "teamGames": 73,
+        "teamMinutes": 2316
       },
-      "selectionScore": 57.9645,
+      "selectionScore": 57.9513,
       "selectionScoreVersion": "selection-v6.9-ratings-v6.9",
       "stats": {
-        "gamesPlayed": 23,
-        "minutes": 773,
-        "points": 411,
-        "rebounds": 151,
-        "offensiveRebounds": 39,
-        "defensiveRebounds": 112,
-        "assists": 85,
-        "steals": 31,
-        "blocks": 20,
-        "turnovers": 53,
-        "fieldGoalsMade": 166,
-        "fieldGoalsAttempted": 310,
-        "threesMade": 38,
-        "threesAttempted": 100,
-        "freeThrowsMade": 41,
-        "freeThrowsAttempted": 48,
-        "per": 16.13478260869565,
-        "boxPlusMinus": 2.2465217391304355,
-        "usageRate": 20.3,
-        "tsPct": 0.621,
-        "efgPct": 0.597
+        "gamesPlayed": 73,
+        "minutes": 2316,
+        "points": 1084,
+        "rebounds": 310,
+        "offensiveRebounds": 76,
+        "defensiveRebounds": 234,
+        "assists": 199,
+        "steals": 81,
+        "blocks": 73,
+        "turnovers": 131,
+        "fieldGoalsMade": 417,
+        "fieldGoalsAttempted": 809,
+        "threesMade": 103,
+        "threesAttempted": 250,
+        "freeThrowsMade": 147,
+        "freeThrowsAttempted": 176,
+        "per": 12.780821917808218,
+        "boxPlusMinus": 1.5052054794520542,
+        "usageRate": 18.2,
+        "tsPct": 0.611,
+        "efgPct": 0.579
       },
       "historicalTeamIdentity": {
         "teamId": "1610612750",
         "displayName": "Minnesota Timberwolves",
         "city": "Minneapolis",
         "abbreviation": "MIN",
-        "seasonKey": "2026-27",
+        "seasonKey": "2025-26",
         "lineageRuleVersion": "lineage-v1"
       },
       "summaryRatings": {
         "overallRating": 79,
-        "offenseRating": 65,
-        "defenseRating": 59
+        "offenseRating": 67,
+        "defenseRating": 60
       },
       "ratingProfile": {
         "schemaVersion": 4,
         "overallDiagnostics": {
           "schemaVersion": 2,
-          "abilityBase": 61.56683360000001,
-          "abilityContribution": 47.17,
-          "productionContribution": 11.96,
-          "confidenceWeight": 0.36034571408637384,
-          "rawScore": 57.9645,
+          "abilityBase": 63.2310832,
+          "abilityContribution": 46.11,
+          "productionContribution": 12.97,
+          "confidenceWeight": 0.41531975807200283,
+          "rawScore": 57.9513,
           "mappingVersion": "overall-scale-v17",
-          "offensiveAbility": 66.60538933333335,
-          "offensiveValue": 62.53100090557113,
-          "defensiveValue": 60.00999999999999,
-          "defensiveAbility": 60.00999999999999,
+          "offensiveAbility": 68.69513866666667,
+          "offensiveValue": 61.77401682036576,
+          "defensiveValue": 61.15,
+          "defensiveAbility": 61.15,
           "defensiveTrackingAdjustment": 0,
-          "defensiveEvidenceCoverage": 0,
-          "rawBeforeRecognition": 59.12220054334268,
+          "defensiveEvidenceCoverage": 0.25,
+          "rawBeforeRecognition": 59.07841009221946,
           "recognitionContribution": 0,
           "recognitionWeight": 0,
           "recognitionPrior": null,
           "recognitionHonor": null,
           "defensiveRecognitionWeight": 0,
-          "paceUsed": 99.8,
-          "paceSource": "league-era",
+          "paceUsed": 99.2626,
+          "paceSource": "team-totals-possession-estimate",
           "effectiveDefenseWeight": 0.36000000000000004,
           "offensiveWeight": 0.6,
-          "postseasonContribution": 0,
-          "postseasonWeight": 0,
-          "postseasonSourceAvailable": false,
-          "valueAboveReplacement": 4.443801415870951,
-          "eraContribution": -0.8116765224934162,
-          "synergyContribution": 0.24775242044377654,
-          "weaknessContribution": -0.5931605047722163,
+          "postseasonContribution": -0.331502777598489,
+          "postseasonWeight": 0.12,
+          "postseasonSourceAvailable": true,
+          "valueAboveReplacement": 4.430601415870953,
+          "eraContribution": -0.8136658460896097,
+          "synergyContribution": 0.29251725553613944,
+          "weaknessContribution": -0.555171266721624,
           "roleContribution": 0,
-          "specializationContribution": -0.0006650132850356013,
+          "specializationContribution": -0.08111936350175658,
           "impactContribution": 0,
-          "teamRecordContribution": 0,
+          "teamRecordContribution": 0.36178965592050016,
           "clampContribution": 0
         },
         "modelVersion": "ratings-model-v6.9",
         "memberships": {
-          "primaryCreator": 0.033243,
-          "secondaryCreator": 0.027149,
-          "scoringGuard": 0.029942,
-          "movementSpacer": 0.092214,
-          "twoWayWing": 0.338265,
-          "connector": 0.027471,
-          "interiorFinisher": 0.037847,
-          "stretchBig": 0.216552,
-          "rebounder": 0.031486,
-          "defensiveAnchor": 0.165831
+          "primaryCreator": 0.030443,
+          "secondaryCreator": 0.025417,
+          "scoringGuard": 0.027512,
+          "movementSpacer": 0.090391,
+          "twoWayWing": 0.349473,
+          "connector": 0.026292,
+          "interiorFinisher": 0.034261,
+          "stretchBig": 0.21106,
+          "rebounder": 0.032252,
+          "defensiveAnchor": 0.172899
         },
-        "baseScore": 61.57,
+        "baseScore": 63.23,
         "nonlinear": {
           "creation": 61.66485831885692,
-          "penetration": 67.15121411856697,
-          "shootingGravity": 73.565,
-          "scalableScoring": 67.33333333333333,
-          "switchability": 56.51856752634865,
-          "rimProtection": 56.04451004327476,
-          "possessionControl": 63.66,
-          "synergyBonus": 0.4955048408875531,
-          "weaknessPenalty": -1.1863210095444325,
+          "penetration": 68.81487870025164,
+          "shootingGravity": 75.975,
+          "scalableScoring": 70,
+          "switchability": 58.56600046011046,
+          "rimProtection": 59.483365440163325,
+          "possessionControl": 64.166,
+          "synergyBonus": 0.5850345110722789,
+          "weaknessPenalty": -1.110342533443248,
           "weaknesses": {
-            "turnoverLiability": 1.0627765788365653,
+            "turnoverLiability": 0.549797065942326,
             "inefficientUsage": 0,
-            "defensiveTargeting": 0.5464687470000013,
+            "defensiveTargeting": 0.3884923757142859,
             "spacingLimitation": 0,
-            "foulRisk": 1.8204518639999998,
-            "deficientRebounding": 0.05948225,
+            "foulRisk": 1.7927833919999998,
+            "deficientRebounding": 0.5346405,
             "hollowAnchor": 0
           }
         },
         "production": {
-          "pointsPer100": 25.169936350370985,
-          "creationPer100": 5.219853517682872,
-          "offensiveReboundsPer100": 2.3894697301654566,
-          "scoringSurplusPer100": 1.344569592391618,
-          "turnoverSecurity": -0.3850913828070024,
-          "creationPer36": 3.9070603579856304,
-          "score": 55.29850189582771,
-          "weight": 0.36034571408637384,
+          "pointsPer100": 22.60396375435918,
+          "creationPer100": 4.720547192424003,
+          "offensiveReboundsPer100": 1.5991011962179136,
+          "scoringSurplusPer100": 0.9844539757830963,
+          "turnoverSecurity": 0.22613772916341657,
+          "creationPer36": 3.5143034080703015,
+          "score": 52.03057669535537,
+          "weight": 0.41531975807200283,
           "confidence": "high",
-          "sampleGames": 23,
-          "sampleMinutes": 773.2483333333333,
-          "shrinkage": 0.8007682535252751
+          "sampleGames": 73,
+          "sampleMinutes": 2316.4133333333334,
+          "shrinkage": 0.9229327957155619
         },
         "calibratedImpact": {
           "adjustment": 0,
@@ -13497,129 +14296,159 @@
           "artifactVersion": "ratings-model-v6.9"
         },
         "canonicalOverall": 79,
-        "rawOverallScore": 57.9645,
-        "overallPercentile": 0.27247981292703405,
+        "rawOverallScore": 57.9513,
+        "overallPercentile": 0.27342979283130553,
         "overallCohortVersion": "overall-scale-v17",
-        "offenseRating": 65,
-        "defenseRating": 59
+        "offenseRating": 67,
+        "defenseRating": 60
+      },
+      "playoffPerformance": {
+        "season": "2025-26",
+        "regularSeason": {
+          "gamesPlayed": 73,
+          "minutes": 2316.4133333333334,
+          "points": 1084,
+          "assists": 199,
+          "rebounds": 310,
+          "turnovers": 131,
+          "fga": 809,
+          "fta": 176,
+          "tsPct": 0.6114345020531564
+        },
+        "playoffs": {
+          "playerExternalId": "1630183",
+          "gamesPlayed": 12,
+          "minutes": 405.7916666666667,
+          "points": 196,
+          "assists": 29,
+          "rebounds": 69,
+          "offensiveRebounds": 28,
+          "defensiveRebounds": 41,
+          "steals": 6,
+          "blocks": 8,
+          "turnovers": 17,
+          "fga": 176,
+          "fta": 35,
+          "tsPct": 0.5120167189132706
+        },
+        "differences": {
+          "tsPct": -0.09941778313988581,
+          "pointsPer36": 0.5414985589703356,
+          "assistsPer36": -0.5199635544258081,
+          "reboundsPer36": 1.3035746720400372,
+          "turnoversPer36": -0.5277430289389426
+        }
       },
       "detailedRatings": {
         "insideScoring": 73,
         "closeShot": 66,
-        "midrange": 64,
-        "threePoint": 67,
-        "freeThrow": 81,
-        "ballHandling": 61,
-        "passing": 62,
+        "midrange": 66,
+        "threePoint": 75,
+        "freeThrow": 82,
+        "ballHandling": 62,
+        "passing": 61,
         "offensiveIq": 62,
-        "offensiveRebound": 48,
-        "defensiveRebound": 61,
-        "perimeterDefense": 59,
-        "interiorDefense": 58,
+        "offensiveRebound": 47,
+        "defensiveRebound": 54,
+        "perimeterDefense": 62,
+        "interiorDefense": 63,
         "steal": 61,
-        "block": 60,
-        "defensiveIq": 66,
-        "speed": 68,
+        "block": 64,
+        "defensiveIq": 64,
+        "speed": 72,
         "strength": 45,
-        "vertical": 63
+        "vertical": 69
       },
       "tendencies": {
-        "usageRate": 20.3,
-        "passRate": 10.85,
-        "shotRate": 28.08,
-        "driveRate": 14.48,
-        "postUpRate": 10.09,
-        "rimFrequency": 21.87,
-        "shortMidFrequency": 27.8,
-        "longMidFrequency": 18.07,
-        "cornerThreeFrequency": 12.16,
-        "aboveBreakThreeFrequency": 20.1,
-        "threePointRate": 32.26,
-        "freeThrowRate": 15.48,
-        "turnoverRate": 13.8,
-        "isolationRate": 2.82,
-        "pickAndRollBallHandlerRate": 21.84,
-        "pickAndRollRollManRate": 12.01,
-        "spotUpRate": 23.62,
-        "transitionRate": 14.02,
-        "cutRate": 9.84,
-        "foulRate": 7.09,
+        "usageRate": 18.2,
+        "passRate": 9.78,
+        "shotRate": 23.09,
+        "driveRate": 11.35,
+        "postUpRate": 6.91,
+        "rimFrequency": 20.59,
+        "shortMidFrequency": 29.4,
+        "longMidFrequency": 19.11,
+        "cornerThreeFrequency": 12.32,
+        "aboveBreakThreeFrequency": 18.58,
+        "threePointRate": 30.9,
+        "freeThrowRate": 21.76,
+        "turnoverRate": 12.88,
+        "isolationRate": 2.25,
+        "pickAndRollBallHandlerRate": 19.64,
+        "pickAndRollRollManRate": 8.09,
+        "spotUpRate": 23.82,
+        "transitionRate": 14.93,
+        "cutRate": 9.29,
+        "foulRate": 7.06,
         "stealAttemptRate": 9.88,
-        "blockAttemptRate": 9.8,
-        "crashOffensiveGlassRate": 15.76
+        "blockAttemptRate": 10.12,
+        "crashOffensiveGlassRate": 15.64
       },
       "anchors": {
-        "gamesPlayed": 23,
-        "minutesPerGame": 33.61949275362319,
-        "pointsPerGame": 17.869565217391305,
-        "fieldGoalAttemptsPerGame": 13.478260869565217,
-        "reboundsPerGame": 6.565217391304348,
-        "offensiveReboundsPerGame": 1.6956521739130435,
-        "defensiveReboundsPerGame": 4.869565217391305,
-        "assistsPerGame": 3.6956521739130435,
-        "stealsPerGame": 1.3478260869565217,
-        "blocksPerGame": 0.8695652173913043,
-        "turnoversPerGame": 2.3043478260869565,
-        "fieldGoalPct": 0.535483870967742,
-        "threePointPct": 0.38,
-        "freeThrowPct": 0.8541666666666666,
-        "threePointAttemptRate": 0.3225806451612903,
-        "freeThrowAttemptRate": 0.15483870967741936,
-        "threePointPctShrunk": 0.36666666666666664,
-        "freeThrowPctShrunk": 0.8015625,
+        "gamesPlayed": 73,
+        "minutesPerGame": 31.731689497716896,
+        "pointsPerGame": 14.849315068493151,
+        "fieldGoalAttemptsPerGame": 11.082191780821917,
+        "reboundsPerGame": 4.2465753424657535,
+        "offensiveReboundsPerGame": 1.0410958904109588,
+        "defensiveReboundsPerGame": 3.2054794520547945,
+        "assistsPerGame": 2.7260273972602738,
+        "stealsPerGame": 1.1095890410958904,
+        "blocksPerGame": 1,
+        "turnoversPerGame": 1.7945205479452055,
+        "fieldGoalPct": 0.515451174289246,
+        "threePointPct": 0.412,
+        "freeThrowPct": 0.8352272727272727,
+        "threePointAttemptRate": 0.30902348578491967,
+        "freeThrowAttemptRate": 0.21755253399258342,
+        "threePointPctShrunk": 0.396969696969697,
+        "freeThrowPctShrunk": 0.81484375,
         "threePointPctPrior": 0.35,
         "freeThrowPctPrior": 0.77,
         "rateShrinkAttempts": 80
       },
       "provenance": {
         "insideScoring": {
-          "kind": "estimated",
-          "confidence": "low",
+          "kind": "derived",
+          "confidence": "medium",
           "methodVersion": "derive-v24",
           "sourceVersion": "source-v1",
           "sourceFields": [
-            "fgm",
-            "fga",
-            "tpm",
-            "tpa",
+            "insideFgm",
+            "insideFga",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 773,
-          "notesCode": "statistical-prior-v1"
+          "sampleGames": 73,
+          "sampleMinutes": 2316,
+          "notesCode": "attribute-evidence-v1"
         },
         "closeShot": {
-          "kind": "estimated",
-          "confidence": "low",
+          "kind": "derived",
+          "confidence": "medium",
           "methodVersion": "derive-v24",
           "sourceVersion": "source-v1",
           "sourceFields": [
-            "fgm",
-            "fga",
-            "tpm",
-            "tpa",
+            "closeFgm",
+            "closeFga",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 773,
-          "notesCode": "statistical-prior-v1"
+          "sampleGames": 73,
+          "sampleMinutes": 2316,
+          "notesCode": "attribute-evidence-v1"
         },
         "midrange": {
-          "kind": "estimated",
-          "confidence": "low",
+          "kind": "derived",
+          "confidence": "medium",
           "methodVersion": "derive-v24",
           "sourceVersion": "source-v1",
           "sourceFields": [
-            "ftm",
-            "fta",
-            "fga",
-            "tpa",
-            "minutes",
-            "assists"
+            "midFgm",
+            "midFga",
+            "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 773,
-          "notesCode": "statistical-prior-v1"
+          "sampleGames": 73,
+          "sampleMinutes": 2316,
+          "notesCode": "attribute-evidence-v1"
         },
         "threePoint": {
           "kind": "derived",
@@ -13631,21 +14460,21 @@
             "tpa",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 773,
+          "sampleGames": 73,
+          "sampleMinutes": 2316,
           "notesCode": "attribute-evidence-v1"
         },
         "freeThrow": {
           "kind": "derived",
-          "confidence": "low",
+          "confidence": "medium",
           "methodVersion": "derive-v24",
           "sourceVersion": "source-v1",
           "sourceFields": [
             "ftm",
             "fta"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 773,
+          "sampleGames": 73,
+          "sampleMinutes": 2316,
           "notesCode": "attribute-evidence-v1"
         },
         "passing": {
@@ -13655,10 +14484,12 @@
           "sourceVersion": "source-v1",
           "sourceFields": [
             "assists",
-            "minutes"
+            "minutes",
+            "potentialAssists",
+            "secondaryAssists"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 773,
+          "sampleGames": 73,
+          "sampleMinutes": 2316,
           "notesCode": "attribute-evidence-v1"
         },
         "ballHandling": {
@@ -13672,10 +14503,16 @@
             "fta",
             "turnovers",
             "assists",
-            "minutes"
+            "minutes",
+            "secondaryAssists",
+            "passingMinutes",
+            "potentialAssists",
+            "passingMinutes",
+            "drives",
+            "drivesMinutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 773,
+          "sampleGames": 73,
+          "sampleMinutes": 2316,
           "notesCode": "attribute-evidence-v1"
         },
         "offensiveIq": {
@@ -13691,8 +14528,8 @@
             "tsPct",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 773,
+          "sampleGames": 73,
+          "sampleMinutes": 2316,
           "notesCode": "attribute-evidence-v1"
         },
         "offensiveRebound": {
@@ -13702,10 +14539,11 @@
           "sourceVersion": "source-v1",
           "sourceFields": [
             "offensiveRebounds",
-            "minutes"
+            "minutes",
+            "offRebChances"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 773,
+          "sampleGames": 73,
+          "sampleMinutes": 2316,
           "notesCode": "attribute-evidence-v1"
         },
         "defensiveRebound": {
@@ -13715,25 +14553,28 @@
           "sourceVersion": "source-v1",
           "sourceFields": [
             "defensiveRebounds",
-            "minutes"
+            "minutes",
+            "defRebChances"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 773,
+          "sampleGames": 73,
+          "sampleMinutes": 2316,
           "notesCode": "attribute-evidence-v1"
         },
         "interiorDefense": {
-          "kind": "estimated",
-          "confidence": "low",
+          "kind": "derived",
+          "confidence": "medium",
           "methodVersion": "derive-v24",
           "sourceVersion": "source-v1",
           "sourceFields": [
+            "defFgPct",
+            "defRimFga",
             "blocks",
             "minutes",
             "position"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 773,
-          "notesCode": "statistical-prior-v1"
+          "sampleGames": 73,
+          "sampleMinutes": 2316,
+          "notesCode": "attribute-evidence-v1"
         },
         "perimeterDefense": {
           "kind": "estimated",
@@ -13742,10 +14583,13 @@
           "sourceVersion": "source-v1",
           "sourceFields": [
             "steals",
+            "deflections",
+            "contestedShots3pt",
+            "hustleMinutes",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 773,
+          "sampleGames": 73,
+          "sampleMinutes": 2316,
           "notesCode": "statistical-prior-v1"
         },
         "steal": {
@@ -13757,8 +14601,8 @@
             "steals",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 773,
+          "sampleGames": 73,
+          "sampleMinutes": 2316,
           "notesCode": "attribute-evidence-v1"
         },
         "block": {
@@ -13770,8 +14614,8 @@
             "blocks",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 773,
+          "sampleGames": 73,
+          "sampleMinutes": 2316,
           "notesCode": "attribute-evidence-v1"
         },
         "defensiveIq": {
@@ -13781,10 +14625,12 @@
           "sourceVersion": "source-v1",
           "sourceFields": [
             "fouls",
-            "minutes"
+            "minutes",
+            "boxOuts",
+            "hustleMinutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 773,
+          "sampleGames": 73,
+          "sampleMinutes": 2316,
           "notesCode": "statistical-prior-v1"
         },
         "speed": {
@@ -13796,10 +14642,15 @@
             "position",
             "heightInches",
             "weightLbs",
-            "age"
+            "age",
+            "insideFga",
+            "minutes",
+            "avgSpeed",
+            "drives",
+            "drivesMinutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 773,
+          "sampleGames": 73,
+          "sampleMinutes": 2316,
           "notesCode": "statistical-prior-v1"
         },
         "strength": {
@@ -13811,8 +14662,8 @@
             "heightInches",
             "weightLbs"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 773,
+          "sampleGames": 73,
+          "sampleMinutes": 2316,
           "notesCode": "statistical-prior-v1"
         },
         "vertical": {
@@ -13824,22 +14675,25 @@
             "position",
             "heightInches",
             "weightLbs",
-            "age"
+            "age",
+            "insideFgm",
+            "insideFga",
+            "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 773,
+          "sampleGames": 73,
+          "sampleMinutes": 2316,
           "notesCode": "statistical-prior-v1"
         },
         "usageRate": {
           "kind": "observed",
-          "confidence": "medium",
+          "confidence": "high",
           "methodVersion": "derive-v24",
           "sourceVersion": "source-v1",
           "sourceFields": [
             "usageRate"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 773
+          "sampleGames": 73,
+          "sampleMinutes": 2316
         },
         "passRate": {
           "kind": "derived",
@@ -13850,8 +14704,8 @@
             "assists",
             "points"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 773
+          "sampleGames": 73,
+          "sampleMinutes": 2316
         },
         "shotRate": {
           "kind": "derived",
@@ -13861,8 +14715,8 @@
           "sourceFields": [
             "fga"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 773
+          "sampleGames": 73,
+          "sampleMinutes": 2316
         },
         "driveRate": {
           "kind": "derived",
@@ -13870,13 +14724,11 @@
           "methodVersion": "derive-v24",
           "sourceVersion": "source-v1",
           "sourceFields": [
-            "fta",
-            "fga",
-            "usageRate",
-            "position"
+            "drives",
+            "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 773
+          "sampleGames": 73,
+          "sampleMinutes": 2316
         },
         "postUpRate": {
           "kind": "derived",
@@ -13890,8 +14742,8 @@
             "fga",
             "position"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 773
+          "sampleGames": 73,
+          "sampleMinutes": 2316
         },
         "rimFrequency": {
           "kind": "estimated",
@@ -13905,8 +14757,8 @@
             "position",
             "fgm"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 773,
+          "sampleGames": 73,
+          "sampleMinutes": 2316,
           "notesCode": "no-shot-location"
         },
         "shortMidFrequency": {
@@ -13920,8 +14772,8 @@
             "fta",
             "position"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 773,
+          "sampleGames": 73,
+          "sampleMinutes": 2316,
           "notesCode": "no-shot-location"
         },
         "longMidFrequency": {
@@ -13935,8 +14787,8 @@
             "fta",
             "position"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 773,
+          "sampleGames": 73,
+          "sampleMinutes": 2316,
           "notesCode": "no-shot-location"
         },
         "cornerThreeFrequency": {
@@ -13949,8 +14801,8 @@
             "fga",
             "assists"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 773
+          "sampleGames": 73,
+          "sampleMinutes": 2316
         },
         "aboveBreakThreeFrequency": {
           "kind": "derived",
@@ -13962,8 +14814,8 @@
             "fga",
             "assists"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 773
+          "sampleGames": 73,
+          "sampleMinutes": 2316
         },
         "threePointRate": {
           "kind": "derived",
@@ -13974,8 +14826,8 @@
             "tpa",
             "fga"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 773
+          "sampleGames": 73,
+          "sampleMinutes": 2316
         },
         "freeThrowRate": {
           "kind": "derived",
@@ -13986,8 +14838,8 @@
             "fta",
             "fga"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 773
+          "sampleGames": 73,
+          "sampleMinutes": 2316
         },
         "turnoverRate": {
           "kind": "derived",
@@ -13999,8 +14851,8 @@
             "fga",
             "fta"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 773
+          "sampleGames": 73,
+          "sampleMinutes": 2316
         },
         "isolationRate": {
           "kind": "derived",
@@ -14011,8 +14863,8 @@
             "usageRate",
             "position"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 773
+          "sampleGames": 73,
+          "sampleMinutes": 2316
         },
         "pickAndRollBallHandlerRate": {
           "kind": "derived",
@@ -14024,8 +14876,8 @@
             "usageRate",
             "position"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 773
+          "sampleGames": 73,
+          "sampleMinutes": 2316
         },
         "pickAndRollRollManRate": {
           "kind": "derived",
@@ -14037,8 +14889,8 @@
             "rebounds",
             "position"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 773
+          "sampleGames": 73,
+          "sampleMinutes": 2316
         },
         "spotUpRate": {
           "kind": "derived",
@@ -14050,8 +14902,8 @@
             "fga",
             "usageRate"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 773
+          "sampleGames": 73,
+          "sampleMinutes": 2316
         },
         "transitionRate": {
           "kind": "derived",
@@ -14062,8 +14914,8 @@
             "speed",
             "steals"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 773
+          "sampleGames": 73,
+          "sampleMinutes": 2316
         },
         "cutRate": {
           "kind": "derived",
@@ -14075,8 +14927,8 @@
             "offensiveRebounds",
             "rebounds"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 773
+          "sampleGames": 73,
+          "sampleMinutes": 2316
         },
         "foulRate": {
           "kind": "derived",
@@ -14086,8 +14938,8 @@
           "sourceFields": [
             "fouls"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 773
+          "sampleGames": 73,
+          "sampleMinutes": 2316
         },
         "stealAttemptRate": {
           "kind": "derived",
@@ -14097,8 +14949,8 @@
           "sourceFields": [
             "steal"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 773
+          "sampleGames": 73,
+          "sampleMinutes": 2316
         },
         "blockAttemptRate": {
           "kind": "derived",
@@ -14108,8 +14960,8 @@
           "sourceFields": [
             "block"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 773
+          "sampleGames": 73,
+          "sampleMinutes": 2316
         },
         "crashOffensiveGlassRate": {
           "kind": "derived",
@@ -14119,8 +14971,8 @@
           "sourceFields": [
             "offensiveRebound"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 773
+          "sampleGames": 73,
+          "sampleMinutes": 2316
         }
       },
       "source": {
@@ -14162,33 +15014,33 @@
       "weightLbs": 225,
       "eligibility": {
         "minimumTeamGames": 20,
-        "teamGames": 22,
-        "teamMinutes": 698
+        "teamGames": 31,
+        "teamMinutes": 983
       },
-      "selectionScore": 54.2691,
+      "selectionScore": 54.271,
       "selectionScoreVersion": "selection-v6.9-ratings-v6.9",
       "stats": {
-        "gamesPlayed": 22,
-        "minutes": 698,
-        "points": 303,
-        "rebounds": 124,
-        "offensiveRebounds": 29,
-        "defensiveRebounds": 95,
-        "assists": 61,
-        "steals": 22,
-        "blocks": 15,
-        "turnovers": 41,
-        "fieldGoalsMade": 109,
-        "fieldGoalsAttempted": 244,
-        "threesMade": 34,
-        "threesAttempted": 89,
-        "freeThrowsMade": 51,
-        "freeThrowsAttempted": 77,
-        "per": 12.631818181818183,
-        "boxPlusMinus": 0.7754545454545454,
-        "usageRate": 19,
-        "tsPct": 0.545,
-        "efgPct": 0.516
+        "gamesPlayed": 31,
+        "minutes": 983,
+        "points": 444,
+        "rebounds": 172,
+        "offensiveRebounds": 44,
+        "defensiveRebounds": 128,
+        "assists": 80,
+        "steals": 30,
+        "blocks": 18,
+        "turnovers": 58,
+        "fieldGoalsMade": 159,
+        "fieldGoalsAttempted": 350,
+        "threesMade": 50,
+        "threesAttempted": 130,
+        "freeThrowsMade": 76,
+        "freeThrowsAttempted": 120,
+        "per": 12.570967741935485,
+        "boxPlusMinus": 0.5445161290322575,
+        "usageRate": 19.400000000000002,
+        "tsPct": 0.551,
+        "efgPct": 0.526
       },
       "historicalTeamIdentity": {
         "teamId": "1610612750",
@@ -14207,35 +15059,35 @@
         "schemaVersion": 4,
         "overallDiagnostics": {
           "schemaVersion": 2,
-          "abilityBase": 58.410760800000006,
-          "abilityContribution": 45.24,
-          "productionContribution": 10.07,
-          "confidenceWeight": 0.3527968576654162,
-          "rawScore": 54.2691,
+          "abilityBase": 58.4932804,
+          "abilityContribution": 44.4,
+          "productionContribution": 10.91,
+          "confidenceWeight": 0.3754685994349941,
+          "rawScore": 54.271,
           "mappingVersion": "overall-scale-v17",
-          "offensiveAbility": 62.19726800000001,
-          "offensiveValue": 57.03277544550392,
-          "defensiveValue": 58.59,
-          "defensiveAbility": 58.59,
+          "offensiveAbility": 62.53880066666666,
+          "offensiveValue": 57.237671604882294,
+          "defensiveValue": 58.25,
+          "defensiveAbility": 58.25,
           "defensiveTrackingAdjustment": 0,
           "defensiveEvidenceCoverage": 0,
-          "rawBeforeRecognition": 55.31206526730236,
+          "rawBeforeRecognition": 55.312602962929375,
           "recognitionContribution": 0,
           "recognitionWeight": 0,
           "recognitionPrior": null,
           "recognitionHonor": null,
           "defensiveRecognitionWeight": 0,
-          "paceUsed": 99.8,
-          "paceSource": "league-era",
+          "paceUsed": 98.3122,
+          "paceSource": "team-totals-possession-estimate",
           "effectiveDefenseWeight": 0.36000000000000004,
           "offensiveWeight": 0.6,
           "postseasonContribution": 0,
           "postseasonWeight": 0,
           "postseasonSourceAvailable": false,
-          "valueAboveReplacement": 0.7484014158709513,
-          "eraContribution": -0.7885818460587442,
-          "synergyContribution": 0.19834274363456816,
-          "weaknessContribution": -0.45273045053700217,
+          "valueAboveReplacement": 0.7503014158709504,
+          "eraContribution": -0.7885935147376889,
+          "synergyContribution": 0.1891806080398098,
+          "weaknessContribution": -0.4422272486819406,
           "roleContribution": 0,
           "specializationContribution": 0,
           "impactContribution": 0,
@@ -14244,51 +15096,51 @@
         },
         "modelVersion": "ratings-model-v6.9",
         "memberships": {
-          "primaryCreator": 0.030378,
-          "secondaryCreator": 0.025271,
-          "scoringGuard": 0.027247,
-          "movementSpacer": 0.113945,
-          "twoWayWing": 0.33096,
-          "connector": 0.026046,
-          "interiorFinisher": 0.040825,
-          "stretchBig": 0.233024,
-          "rebounder": 0.030282,
-          "defensiveAnchor": 0.142022
+          "primaryCreator": 0.029896,
+          "secondaryCreator": 0.024239,
+          "scoringGuard": 0.027578,
+          "movementSpacer": 0.116381,
+          "twoWayWing": 0.327579,
+          "connector": 0.024348,
+          "interiorFinisher": 0.042234,
+          "stretchBig": 0.237261,
+          "rebounder": 0.030231,
+          "defensiveAnchor": 0.140253
         },
-        "baseScore": 58.41,
+        "baseScore": 58.49,
         "nonlinear": {
           "creation": 57.97700237665329,
-          "penetration": 62.591971260875646,
-          "shootingGravity": 70.12,
-          "scalableScoring": 61.333333333333336,
+          "penetration": 62.932151698264484,
+          "shootingGravity": 69.535,
+          "scalableScoring": 62,
           "switchability": 62.52348983720143,
-          "rimProtection": 59.916566874854595,
-          "possessionControl": 61.427,
-          "synergyBonus": 0.3966854872691363,
-          "weaknessPenalty": -0.9054609010740043,
+          "rimProtection": 59.65661902382223,
+          "possessionControl": 61.5755,
+          "synergyBonus": 0.3783612160796196,
+          "weaknessPenalty": -0.8844544973638812,
           "weaknesses": {
-            "turnoverLiability": 0.5353371269907689,
+            "turnoverLiability": 0.37164490130973443,
             "inefficientUsage": 0,
-            "defensiveTargeting": 0.7372148262857138,
+            "defensiveTargeting": 0.7829146196428571,
             "spacingLimitation": 0,
-            "foulRisk": 1.1540300940000001,
-            "deficientRebounding": 0.23653825,
+            "foulRisk": 1.2092824859999998,
+            "deficientRebounding": 0.23749475,
             "hollowAnchor": 0
           }
         },
         "production": {
-          "pointsPer100": 21.007487802199467,
-          "creationPer100": 4.2296378423321945,
-          "offensiveReboundsPer100": 1.9977625233155751,
-          "scoringSurplusPer100": -0.9430421008221653,
-          "turnoverSecurity": 0.0576907504627322,
-          "creationPer36": 3.1658839249856476,
-          "score": 47.5585532771099,
-          "weight": 0.3527968576654162,
-          "confidence": "medium",
-          "sampleGames": 22,
-          "sampleMinutes": 698.2566666666667,
-          "shrinkage": 0.7839930170342582
+          "pointsPer100": 22.030712919072794,
+          "creationPer100": 4.006762841553487,
+          "offensiveReboundsPer100": 2.1708109919655776,
+          "scoringSurplusPer100": -0.7469941007993451,
+          "turnoverSecurity": -0.03670887203678386,
+          "creationPer36": 2.9543525237353103,
+          "score": 48.42009920997623,
+          "weight": 0.3754685994349941,
+          "confidence": "high",
+          "sampleGames": 31,
+          "sampleMinutes": 983.8483333333334,
+          "shrinkage": 0.8343746654110981
         },
         "calibratedImpact": {
           "adjustment": 0,
@@ -14297,76 +15149,76 @@
           "artifactVersion": "ratings-model-v6.9"
         },
         "canonicalOverall": 70,
-        "rawOverallScore": 54.2691,
-        "overallPercentile": 0.7298914830647811,
+        "rawOverallScore": 54.271,
+        "overallPercentile": 0.7294142218509204,
         "overallCohortVersion": "overall-scale-v17",
         "offenseRating": 60,
         "defenseRating": 58
       },
       "detailedRatings": {
-        "insideScoring": 61,
+        "insideScoring": 62,
         "closeShot": 58,
-        "midrange": 58,
-        "threePoint": 67,
-        "freeThrow": 69,
+        "midrange": 57,
+        "threePoint": 68,
+        "freeThrow": 66,
         "ballHandling": 60,
         "passing": 58,
         "offensiveIq": 56,
-        "offensiveRebound": 46,
-        "defensiveRebound": 60,
+        "offensiveRebound": 47,
+        "defensiveRebound": 59,
         "perimeterDefense": 57,
         "interiorDefense": 56,
         "steal": 57,
-        "block": 58,
-        "defensiveIq": 68,
+        "block": 57,
+        "defensiveIq": 67,
         "speed": 67,
         "strength": 64,
         "vertical": 62
       },
       "tendencies": {
-        "usageRate": 19,
-        "passRate": 10.41,
-        "shotRate": 23.11,
-        "driveRate": 17.69,
-        "postUpRate": 8.46,
-        "rimFrequency": 24.52,
-        "shortMidFrequency": 23.64,
-        "longMidFrequency": 15.37,
-        "cornerThreeFrequency": 14.5,
-        "aboveBreakThreeFrequency": 21.97,
-        "threePointRate": 36.48,
-        "freeThrowRate": 31.56,
-        "turnoverRate": 12.86,
-        "isolationRate": 2.47,
-        "pickAndRollBallHandlerRate": 19.74,
-        "pickAndRollRollManRate": 10.13,
-        "spotUpRate": 25.46,
-        "transitionRate": 13.3,
-        "cutRate": 9.65,
-        "foulRate": 6.33,
+        "usageRate": 19.4,
+        "passRate": 9.61,
+        "shotRate": 23.52,
+        "driveRate": 18.39,
+        "postUpRate": 8.61,
+        "rimFrequency": 25.34,
+        "shortMidFrequency": 22.73,
+        "longMidFrequency": 14.78,
+        "cornerThreeFrequency": 14.93,
+        "aboveBreakThreeFrequency": 22.21,
+        "threePointRate": 37.14,
+        "freeThrowRate": 34.29,
+        "turnoverRate": 12.59,
+        "isolationRate": 2.58,
+        "pickAndRollBallHandlerRate": 19.33,
+        "pickAndRollRollManRate": 10.32,
+        "spotUpRate": 25.57,
+        "transitionRate": 13.26,
+        "cutRate": 9.6,
+        "foulRate": 6.39,
         "stealAttemptRate": 9.56,
-        "blockAttemptRate": 9.64,
-        "crashOffensiveGlassRate": 15.52
+        "blockAttemptRate": 9.56,
+        "crashOffensiveGlassRate": 15.64
       },
       "anchors": {
-        "gamesPlayed": 22,
-        "minutesPerGame": 31.738939393939393,
-        "pointsPerGame": 13.772727272727273,
-        "fieldGoalAttemptsPerGame": 11.090909090909092,
-        "reboundsPerGame": 5.636363636363637,
-        "offensiveReboundsPerGame": 1.3181818181818181,
-        "defensiveReboundsPerGame": 4.318181818181818,
-        "assistsPerGame": 2.772727272727273,
-        "stealsPerGame": 1,
-        "blocksPerGame": 0.6818181818181818,
-        "turnoversPerGame": 1.8636363636363635,
-        "fieldGoalPct": 0.44672131147540983,
-        "threePointPct": 0.38202247191011235,
-        "freeThrowPct": 0.6623376623376623,
-        "threePointAttemptRate": 0.36475409836065575,
-        "freeThrowAttemptRate": 0.3155737704918033,
-        "threePointPctShrunk": 0.3668639053254438,
-        "freeThrowPctShrunk": 0.7171974522292993,
+        "gamesPlayed": 31,
+        "minutesPerGame": 31.73704301075269,
+        "pointsPerGame": 14.32258064516129,
+        "fieldGoalAttemptsPerGame": 11.290322580645162,
+        "reboundsPerGame": 5.548387096774194,
+        "offensiveReboundsPerGame": 1.4193548387096775,
+        "defensiveReboundsPerGame": 4.129032258064516,
+        "assistsPerGame": 2.5806451612903225,
+        "stealsPerGame": 0.967741935483871,
+        "blocksPerGame": 0.5806451612903226,
+        "turnoversPerGame": 1.8709677419354838,
+        "fieldGoalPct": 0.4542857142857143,
+        "threePointPct": 0.38461538461538464,
+        "freeThrowPct": 0.6333333333333333,
+        "threePointAttemptRate": 0.37142857142857144,
+        "freeThrowAttemptRate": 0.34285714285714286,
+        "threePointPctShrunk": 0.37142857142857144,
+        "freeThrowPctShrunk": 0.688,
         "threePointPctPrior": 0.35,
         "freeThrowPctPrior": 0.77,
         "rateShrinkAttempts": 80
@@ -14384,8 +15236,8 @@
             "tpa",
             "minutes"
           ],
-          "sampleGames": 22,
-          "sampleMinutes": 698,
+          "sampleGames": 31,
+          "sampleMinutes": 984,
           "notesCode": "statistical-prior-v1"
         },
         "closeShot": {
@@ -14400,8 +15252,8 @@
             "tpa",
             "minutes"
           ],
-          "sampleGames": 22,
-          "sampleMinutes": 698,
+          "sampleGames": 31,
+          "sampleMinutes": 984,
           "notesCode": "statistical-prior-v1"
         },
         "midrange": {
@@ -14417,13 +15269,13 @@
             "minutes",
             "assists"
           ],
-          "sampleGames": 22,
-          "sampleMinutes": 698,
+          "sampleGames": 31,
+          "sampleMinutes": 984,
           "notesCode": "statistical-prior-v1"
         },
         "threePoint": {
           "kind": "derived",
-          "confidence": "low",
+          "confidence": "medium",
           "methodVersion": "derive-v24",
           "sourceVersion": "source-v1",
           "sourceFields": [
@@ -14431,8 +15283,8 @@
             "tpa",
             "minutes"
           ],
-          "sampleGames": 22,
-          "sampleMinutes": 698,
+          "sampleGames": 31,
+          "sampleMinutes": 984,
           "notesCode": "attribute-evidence-v1"
         },
         "freeThrow": {
@@ -14444,26 +15296,26 @@
             "ftm",
             "fta"
           ],
-          "sampleGames": 22,
-          "sampleMinutes": 698,
+          "sampleGames": 31,
+          "sampleMinutes": 984,
           "notesCode": "attribute-evidence-v1"
         },
         "passing": {
           "kind": "derived",
-          "confidence": "medium",
+          "confidence": "high",
           "methodVersion": "derive-v24",
           "sourceVersion": "source-v1",
           "sourceFields": [
             "assists",
             "minutes"
           ],
-          "sampleGames": 22,
-          "sampleMinutes": 698,
+          "sampleGames": 31,
+          "sampleMinutes": 984,
           "notesCode": "attribute-evidence-v1"
         },
         "ballHandling": {
           "kind": "derived",
-          "confidence": "medium",
+          "confidence": "high",
           "methodVersion": "derive-v24",
           "sourceVersion": "source-v1",
           "sourceFields": [
@@ -14474,13 +15326,13 @@
             "assists",
             "minutes"
           ],
-          "sampleGames": 22,
-          "sampleMinutes": 698,
+          "sampleGames": 31,
+          "sampleMinutes": 984,
           "notesCode": "attribute-evidence-v1"
         },
         "offensiveIq": {
           "kind": "derived",
-          "confidence": "medium",
+          "confidence": "high",
           "methodVersion": "derive-v24",
           "sourceVersion": "source-v1",
           "sourceFields": [
@@ -14491,34 +15343,34 @@
             "tsPct",
             "minutes"
           ],
-          "sampleGames": 22,
-          "sampleMinutes": 698,
+          "sampleGames": 31,
+          "sampleMinutes": 984,
           "notesCode": "attribute-evidence-v1"
         },
         "offensiveRebound": {
           "kind": "derived",
-          "confidence": "medium",
+          "confidence": "high",
           "methodVersion": "derive-v24",
           "sourceVersion": "source-v1",
           "sourceFields": [
             "offensiveRebounds",
             "minutes"
           ],
-          "sampleGames": 22,
-          "sampleMinutes": 698,
+          "sampleGames": 31,
+          "sampleMinutes": 984,
           "notesCode": "attribute-evidence-v1"
         },
         "defensiveRebound": {
           "kind": "derived",
-          "confidence": "medium",
+          "confidence": "high",
           "methodVersion": "derive-v24",
           "sourceVersion": "source-v1",
           "sourceFields": [
             "defensiveRebounds",
             "minutes"
           ],
-          "sampleGames": 22,
-          "sampleMinutes": 698,
+          "sampleGames": 31,
+          "sampleMinutes": 984,
           "notesCode": "attribute-evidence-v1"
         },
         "interiorDefense": {
@@ -14531,8 +15383,8 @@
             "minutes",
             "position"
           ],
-          "sampleGames": 22,
-          "sampleMinutes": 698,
+          "sampleGames": 31,
+          "sampleMinutes": 984,
           "notesCode": "statistical-prior-v1"
         },
         "perimeterDefense": {
@@ -14544,34 +15396,34 @@
             "steals",
             "minutes"
           ],
-          "sampleGames": 22,
-          "sampleMinutes": 698,
+          "sampleGames": 31,
+          "sampleMinutes": 984,
           "notesCode": "statistical-prior-v1"
         },
         "steal": {
           "kind": "derived",
-          "confidence": "medium",
+          "confidence": "high",
           "methodVersion": "derive-v24",
           "sourceVersion": "source-v1",
           "sourceFields": [
             "steals",
             "minutes"
           ],
-          "sampleGames": 22,
-          "sampleMinutes": 698,
+          "sampleGames": 31,
+          "sampleMinutes": 984,
           "notesCode": "attribute-evidence-v1"
         },
         "block": {
           "kind": "derived",
-          "confidence": "medium",
+          "confidence": "high",
           "methodVersion": "derive-v24",
           "sourceVersion": "source-v1",
           "sourceFields": [
             "blocks",
             "minutes"
           ],
-          "sampleGames": 22,
-          "sampleMinutes": 698,
+          "sampleGames": 31,
+          "sampleMinutes": 984,
           "notesCode": "attribute-evidence-v1"
         },
         "defensiveIq": {
@@ -14583,8 +15435,8 @@
             "fouls",
             "minutes"
           ],
-          "sampleGames": 22,
-          "sampleMinutes": 698,
+          "sampleGames": 31,
+          "sampleMinutes": 984,
           "notesCode": "statistical-prior-v1"
         },
         "speed": {
@@ -14598,8 +15450,8 @@
             "weightLbs",
             "age"
           ],
-          "sampleGames": 22,
-          "sampleMinutes": 698,
+          "sampleGames": 31,
+          "sampleMinutes": 984,
           "notesCode": "statistical-prior-v1"
         },
         "strength": {
@@ -14611,8 +15463,8 @@
             "heightInches",
             "weightLbs"
           ],
-          "sampleGames": 22,
-          "sampleMinutes": 698,
+          "sampleGames": 31,
+          "sampleMinutes": 984,
           "notesCode": "statistical-prior-v1"
         },
         "vertical": {
@@ -14626,20 +15478,20 @@
             "weightLbs",
             "age"
           ],
-          "sampleGames": 22,
-          "sampleMinutes": 698,
+          "sampleGames": 31,
+          "sampleMinutes": 984,
           "notesCode": "statistical-prior-v1"
         },
         "usageRate": {
           "kind": "observed",
-          "confidence": "medium",
+          "confidence": "high",
           "methodVersion": "derive-v24",
           "sourceVersion": "source-v1",
           "sourceFields": [
             "usageRate"
           ],
-          "sampleGames": 22,
-          "sampleMinutes": 698
+          "sampleGames": 31,
+          "sampleMinutes": 984
         },
         "passRate": {
           "kind": "derived",
@@ -14650,8 +15502,8 @@
             "assists",
             "points"
           ],
-          "sampleGames": 22,
-          "sampleMinutes": 698
+          "sampleGames": 31,
+          "sampleMinutes": 984
         },
         "shotRate": {
           "kind": "derived",
@@ -14661,8 +15513,8 @@
           "sourceFields": [
             "fga"
           ],
-          "sampleGames": 22,
-          "sampleMinutes": 698
+          "sampleGames": 31,
+          "sampleMinutes": 984
         },
         "driveRate": {
           "kind": "derived",
@@ -14675,8 +15527,8 @@
             "usageRate",
             "position"
           ],
-          "sampleGames": 22,
-          "sampleMinutes": 698
+          "sampleGames": 31,
+          "sampleMinutes": 984
         },
         "postUpRate": {
           "kind": "derived",
@@ -14690,8 +15542,8 @@
             "fga",
             "position"
           ],
-          "sampleGames": 22,
-          "sampleMinutes": 698
+          "sampleGames": 31,
+          "sampleMinutes": 984
         },
         "rimFrequency": {
           "kind": "estimated",
@@ -14705,8 +15557,8 @@
             "position",
             "fgm"
           ],
-          "sampleGames": 22,
-          "sampleMinutes": 698,
+          "sampleGames": 31,
+          "sampleMinutes": 984,
           "notesCode": "no-shot-location"
         },
         "shortMidFrequency": {
@@ -14720,8 +15572,8 @@
             "fta",
             "position"
           ],
-          "sampleGames": 22,
-          "sampleMinutes": 698,
+          "sampleGames": 31,
+          "sampleMinutes": 984,
           "notesCode": "no-shot-location"
         },
         "longMidFrequency": {
@@ -14735,8 +15587,8 @@
             "fta",
             "position"
           ],
-          "sampleGames": 22,
-          "sampleMinutes": 698,
+          "sampleGames": 31,
+          "sampleMinutes": 984,
           "notesCode": "no-shot-location"
         },
         "cornerThreeFrequency": {
@@ -14749,8 +15601,8 @@
             "fga",
             "assists"
           ],
-          "sampleGames": 22,
-          "sampleMinutes": 698
+          "sampleGames": 31,
+          "sampleMinutes": 984
         },
         "aboveBreakThreeFrequency": {
           "kind": "derived",
@@ -14762,8 +15614,8 @@
             "fga",
             "assists"
           ],
-          "sampleGames": 22,
-          "sampleMinutes": 698
+          "sampleGames": 31,
+          "sampleMinutes": 984
         },
         "threePointRate": {
           "kind": "derived",
@@ -14774,8 +15626,8 @@
             "tpa",
             "fga"
           ],
-          "sampleGames": 22,
-          "sampleMinutes": 698
+          "sampleGames": 31,
+          "sampleMinutes": 984
         },
         "freeThrowRate": {
           "kind": "derived",
@@ -14786,8 +15638,8 @@
             "fta",
             "fga"
           ],
-          "sampleGames": 22,
-          "sampleMinutes": 698
+          "sampleGames": 31,
+          "sampleMinutes": 984
         },
         "turnoverRate": {
           "kind": "derived",
@@ -14799,8 +15651,8 @@
             "fga",
             "fta"
           ],
-          "sampleGames": 22,
-          "sampleMinutes": 698
+          "sampleGames": 31,
+          "sampleMinutes": 984
         },
         "isolationRate": {
           "kind": "derived",
@@ -14811,8 +15663,8 @@
             "usageRate",
             "position"
           ],
-          "sampleGames": 22,
-          "sampleMinutes": 698
+          "sampleGames": 31,
+          "sampleMinutes": 984
         },
         "pickAndRollBallHandlerRate": {
           "kind": "derived",
@@ -14824,8 +15676,8 @@
             "usageRate",
             "position"
           ],
-          "sampleGames": 22,
-          "sampleMinutes": 698
+          "sampleGames": 31,
+          "sampleMinutes": 984
         },
         "pickAndRollRollManRate": {
           "kind": "derived",
@@ -14837,8 +15689,8 @@
             "rebounds",
             "position"
           ],
-          "sampleGames": 22,
-          "sampleMinutes": 698
+          "sampleGames": 31,
+          "sampleMinutes": 984
         },
         "spotUpRate": {
           "kind": "derived",
@@ -14850,8 +15702,8 @@
             "fga",
             "usageRate"
           ],
-          "sampleGames": 22,
-          "sampleMinutes": 698
+          "sampleGames": 31,
+          "sampleMinutes": 984
         },
         "transitionRate": {
           "kind": "derived",
@@ -14862,8 +15714,8 @@
             "speed",
             "steals"
           ],
-          "sampleGames": 22,
-          "sampleMinutes": 698
+          "sampleGames": 31,
+          "sampleMinutes": 984
         },
         "cutRate": {
           "kind": "derived",
@@ -14875,8 +15727,8 @@
             "offensiveRebounds",
             "rebounds"
           ],
-          "sampleGames": 22,
-          "sampleMinutes": 698
+          "sampleGames": 31,
+          "sampleMinutes": 984
         },
         "foulRate": {
           "kind": "derived",
@@ -14886,8 +15738,8 @@
           "sourceFields": [
             "fouls"
           ],
-          "sampleGames": 22,
-          "sampleMinutes": 698
+          "sampleGames": 31,
+          "sampleMinutes": 984
         },
         "stealAttemptRate": {
           "kind": "derived",
@@ -14897,8 +15749,8 @@
           "sourceFields": [
             "steal"
           ],
-          "sampleGames": 22,
-          "sampleMinutes": 698
+          "sampleGames": 31,
+          "sampleMinutes": 984
         },
         "blockAttemptRate": {
           "kind": "derived",
@@ -14908,8 +15760,8 @@
           "sourceFields": [
             "block"
           ],
-          "sampleGames": 22,
-          "sampleMinutes": 698
+          "sampleGames": 31,
+          "sampleMinutes": 984
         },
         "crashOffensiveGlassRate": {
           "kind": "derived",
@@ -14919,8 +15771,8 @@
           "sourceFields": [
             "offensiveRebound"
           ],
-          "sampleGames": 22,
-          "sampleMinutes": 698
+          "sampleGames": 31,
+          "sampleMinutes": 984
         }
       },
       "source": {
@@ -14962,33 +15814,33 @@
       "weightLbs": 201,
       "eligibility": {
         "minimumTeamGames": 20,
-        "teamGames": 23,
-        "teamMinutes": 744
+        "teamGames": 34,
+        "teamMinutes": 1128
       },
-      "selectionScore": 59.2218,
+      "selectionScore": 57.9684,
       "selectionScoreVersion": "selection-v6.9-ratings-v6.9",
       "stats": {
-        "gamesPlayed": 23,
-        "minutes": 744,
-        "points": 420,
-        "rebounds": 97,
-        "offensiveRebounds": 19,
-        "defensiveRebounds": 78,
-        "assists": 83,
-        "steals": 32,
-        "blocks": 7,
-        "turnovers": 51,
-        "fieldGoalsMade": 164,
-        "fieldGoalsAttempted": 321,
-        "threesMade": 51,
-        "threesAttempted": 117,
-        "freeThrowsMade": 41,
-        "freeThrowsAttempted": 48,
-        "per": 14.4,
-        "boxPlusMinus": 1.0456521739130444,
-        "usageRate": 21.099999999999998,
-        "tsPct": 0.614,
-        "efgPct": 0.59
+        "gamesPlayed": 34,
+        "minutes": 1128,
+        "points": 599,
+        "rebounds": 146,
+        "offensiveRebounds": 26,
+        "defensiveRebounds": 120,
+        "assists": 126,
+        "steals": 42,
+        "blocks": 19,
+        "turnovers": 76,
+        "fieldGoalsMade": 235,
+        "fieldGoalsAttempted": 474,
+        "threesMade": 70,
+        "threesAttempted": 171,
+        "freeThrowsMade": 59,
+        "freeThrowsAttempted": 70,
+        "per": 14.28235294117647,
+        "boxPlusMinus": 1.1641176470588235,
+        "usageRate": 20.8,
+        "tsPct": 0.593,
+        "efgPct": 0.57
       },
       "historicalTeamIdentity": {
         "teamId": "1610612750",
@@ -14999,7 +15851,7 @@
         "lineageRuleVersion": "lineage-v1"
       },
       "summaryRatings": {
-        "overallRating": 82,
+        "overallRating": 79,
         "offenseRating": 65,
         "defenseRating": 57
       },
@@ -15007,88 +15859,88 @@
         "schemaVersion": 4,
         "overallDiagnostics": {
           "schemaVersion": 2,
-          "abilityBase": 63.05485400000002,
-          "abilityContribution": 48.3,
-          "productionContribution": 11.84,
-          "confidenceWeight": 0.35757757090779263,
-          "rawScore": 59.2218,
+          "abilityBase": 62.1049996,
+          "abilityContribution": 46.55,
+          "productionContribution": 12.36,
+          "confidenceWeight": 0.38362687708529686,
+          "rawScore": 57.9684,
           "mappingVersion": "overall-scale-v17",
-          "offensiveAbility": 68.77942333333336,
-          "offensiveValue": 63.922813567134604,
-          "defensiveValue": 60.52,
-          "defensiveAbility": 60.52,
+          "offensiveAbility": 67.56833266666666,
+          "offensiveValue": 62.25039996621543,
+          "defensiveValue": 59.900000000000006,
+          "defensiveAbility": 59.900000000000006,
           "defensiveTrackingAdjustment": 0,
           "defensiveEvidenceCoverage": 0,
-          "rawBeforeRecognition": 60.140888140280765,
+          "rawBeforeRecognition": 58.91423997972926,
           "recognitionContribution": 0,
           "recognitionWeight": 0,
           "recognitionPrior": null,
           "recognitionHonor": null,
           "defensiveRecognitionWeight": 0,
-          "paceUsed": 99.8,
-          "paceSource": "league-era",
+          "paceUsed": 98.3122,
+          "paceSource": "team-totals-possession-estimate",
           "effectiveDefenseWeight": 0.36000000000000004,
           "offensiveWeight": 0.6,
           "postseasonContribution": 0,
           "postseasonWeight": 0,
           "postseasonSourceAvailable": false,
-          "valueAboveReplacement": 5.701101415870951,
-          "eraContribution": -0.8195344982148347,
-          "synergyContribution": 0.36714064439602445,
-          "weaknessContribution": -0.43597609259453846,
+          "valueAboveReplacement": 4.447701415870952,
+          "eraContribution": -0.8117014010863037,
+          "synergyContribution": 0.3400474870482762,
+          "weaknessContribution": -0.47415434462597106,
           "roleContribution": 0,
-          "specializationContribution": -0.030720730373813548,
+          "specializationContribution": 0,
           "impactContribution": 0,
           "teamRecordContribution": 0,
           "clampContribution": 0
         },
         "modelVersion": "ratings-model-v6.9",
         "memberships": {
-          "primaryCreator": 0.077037,
-          "secondaryCreator": 0.049554,
-          "scoringGuard": 0.046849,
-          "movementSpacer": 0.145745,
-          "twoWayWing": 0.374439,
-          "connector": 0.036771,
-          "interiorFinisher": 0.045738,
-          "stretchBig": 0.13075,
-          "rebounder": 0.044816,
-          "defensiveAnchor": 0.048301
+          "primaryCreator": 0.077336,
+          "secondaryCreator": 0.050564,
+          "scoringGuard": 0.046218,
+          "movementSpacer": 0.143844,
+          "twoWayWing": 0.375786,
+          "connector": 0.038136,
+          "interiorFinisher": 0.045559,
+          "stretchBig": 0.129156,
+          "rebounder": 0.044594,
+          "defensiveAnchor": 0.048807
         },
-        "baseScore": 63.05,
+        "baseScore": 62.1,
         "nonlinear": {
-          "creation": 61.33152824975318,
+          "creation": 61.6595105729001,
           "penetration": 67.15121411856697,
-          "shootingGravity": 77.1125,
-          "scalableScoring": 68.66666666666667,
-          "switchability": 65.11506246935964,
-          "rimProtection": 55.713746822274445,
-          "possessionControl": 63.8665,
-          "synergyBonus": 0.7342812887920489,
-          "weaknessPenalty": -0.8719521851890769,
+          "shootingGravity": 76.27,
+          "scalableScoring": 67.66666666666667,
+          "switchability": 64.7630822838158,
+          "rimProtection": 57.08920251120517,
+          "possessionControl": 64.0505,
+          "synergyBonus": 0.6800949740965524,
+          "weaknessPenalty": -0.9483086892519421,
           "weaknesses": {
-            "turnoverLiability": 0.62548937448468,
+            "turnoverLiability": 0.6989719205393258,
             "inefficientUsage": 0,
-            "defensiveTargeting": 0.5034744685714282,
+            "defensiveTargeting": 0.5934320671428563,
             "spacingLimitation": 0,
-            "foulRisk": 0.9064979700000002,
-            "deficientRebounding": 0.5291034375,
+            "foulRisk": 0.9206522159999999,
+            "deficientRebounding": 0.576087,
             "hollowAnchor": 0
           }
         },
         "production": {
-          "pointsPer100": 26.551014195811916,
-          "creationPer100": 5.286940385091836,
-          "offensiveReboundsPer100": 1.2959631027523164,
-          "scoringSurplusPer100": 1.2145691101603544,
-          "turnoverSecurity": -0.3173049476064196,
-          "creationPer36": 3.957274878241239,
-          "score": 55.19744794861017,
-          "weight": 0.35757757090779263,
+          "pointsPer100": 25.597733954652302,
+          "creationPer100": 5.3920867551944465,
+          "offensiveReboundsPer100": 1.177932323168655,
+          "scoringSurplusPer100": 0.680723076802776,
+          "turnoverSecurity": -0.30634584984240365,
+          "creationPer36": 3.9758093362052063,
+          "score": 53.706079998512706,
+          "weight": 0.38362687708529686,
           "confidence": "high",
-          "sampleGames": 23,
-          "sampleMinutes": 744.3266666666667,
-          "shrinkage": 0.7946168242395392
+          "sampleGames": 34,
+          "sampleMinutes": 1128.7833333333333,
+          "shrinkage": 0.8525041713006597
         },
         "calibratedImpact": {
           "adjustment": 0,
@@ -15096,77 +15948,77 @@
           "sampleCount": 0,
           "artifactVersion": "ratings-model-v6.9"
         },
-        "canonicalOverall": 82,
-        "rawOverallScore": 59.2218,
-        "overallPercentile": 0.18389067361444858,
+        "canonicalOverall": 79,
+        "rawOverallScore": 57.9684,
+        "overallPercentile": 0.2722438153972213,
         "overallCohortVersion": "overall-scale-v17",
         "offenseRating": 65,
         "defenseRating": 57
       },
       "detailedRatings": {
         "insideScoring": 68,
-        "closeShot": 63,
+        "closeShot": 62,
         "midrange": 64,
-        "threePoint": 77,
+        "threePoint": 74,
         "freeThrow": 81,
         "ballHandling": 61,
-        "passing": 62,
+        "passing": 63,
         "offensiveIq": 61,
-        "offensiveRebound": 44,
+        "offensiveRebound": 43,
         "defensiveRebound": 55,
-        "perimeterDefense": 62,
-        "interiorDefense": 45,
-        "steal": 66,
-        "block": 54,
-        "defensiveIq": 68,
+        "perimeterDefense": 61,
+        "interiorDefense": 47,
+        "steal": 64,
+        "block": 57,
+        "defensiveIq": 67,
         "speed": 73,
         "strength": 61,
         "vertical": 65
       },
       "tendencies": {
-        "usageRate": 21.1,
-        "passRate": 10.51,
-        "shotRate": 29.08,
-        "driveRate": 20.06,
-        "postUpRate": 6.29,
-        "rimFrequency": 19.54,
-        "shortMidFrequency": 23.77,
-        "longMidFrequency": 20.25,
-        "cornerThreeFrequency": 13.81,
-        "aboveBreakThreeFrequency": 22.64,
-        "threePointRate": 36.45,
-        "freeThrowRate": 14.95,
-        "turnoverRate": 12.97,
-        "isolationRate": 3.77,
-        "pickAndRollBallHandlerRate": 29.16,
-        "pickAndRollRollManRate": 7.47,
-        "spotUpRate": 24.8,
-        "transitionRate": 15.57,
-        "cutRate": 8.4,
-        "foulRate": 6.19,
-        "stealAttemptRate": 10.28,
-        "blockAttemptRate": 9.32,
-        "crashOffensiveGlassRate": 15.28
+        "usageRate": 20.8,
+        "passRate": 10.97,
+        "shotRate": 29.04,
+        "driveRate": 19.95,
+        "postUpRate": 6.22,
+        "rimFrequency": 19.42,
+        "shortMidFrequency": 24.03,
+        "longMidFrequency": 20.47,
+        "cornerThreeFrequency": 13.59,
+        "aboveBreakThreeFrequency": 22.49,
+        "threePointRate": 36.08,
+        "freeThrowRate": 14.77,
+        "turnoverRate": 13.09,
+        "isolationRate": 3.67,
+        "pickAndRollBallHandlerRate": 29.24,
+        "pickAndRollRollManRate": 7.37,
+        "spotUpRate": 24.77,
+        "transitionRate": 15.38,
+        "cutRate": 8.45,
+        "foulRate": 6.21,
+        "stealAttemptRate": 10.12,
+        "blockAttemptRate": 9.56,
+        "crashOffensiveGlassRate": 15.16
       },
       "anchors": {
-        "gamesPlayed": 23,
-        "minutesPerGame": 32.36202898550725,
-        "pointsPerGame": 18.26086956521739,
-        "fieldGoalAttemptsPerGame": 13.956521739130435,
-        "reboundsPerGame": 4.217391304347826,
-        "offensiveReboundsPerGame": 0.8260869565217391,
-        "defensiveReboundsPerGame": 3.391304347826087,
-        "assistsPerGame": 3.608695652173913,
-        "stealsPerGame": 1.391304347826087,
-        "blocksPerGame": 0.30434782608695654,
-        "turnoversPerGame": 2.217391304347826,
-        "fieldGoalPct": 0.5109034267912772,
-        "threePointPct": 0.4358974358974359,
-        "freeThrowPct": 0.8541666666666666,
-        "threePointAttemptRate": 0.3644859813084112,
-        "freeThrowAttemptRate": 0.14953271028037382,
-        "threePointPctShrunk": 0.4050761421319797,
-        "freeThrowPctShrunk": 0.8203125,
+        "gamesPlayed": 34,
+        "minutesPerGame": 33.199509803921565,
+        "pointsPerGame": 17.61764705882353,
+        "fieldGoalAttemptsPerGame": 13.941176470588236,
+        "reboundsPerGame": 4.294117647058823,
+        "offensiveReboundsPerGame": 0.7647058823529411,
+        "defensiveReboundsPerGame": 3.5294117647058822,
+        "assistsPerGame": 3.7058823529411766,
+        "stealsPerGame": 1.2352941176470589,
+        "blocksPerGame": 0.5588235294117647,
+        "turnoversPerGame": 2.235294117647059,
+        "fieldGoalPct": 0.4957805907172996,
+        "threePointPct": 0.4093567251461988,
+        "freeThrowPct": 0.8428571428571429,
+        "threePointAttemptRate": 0.36075949367088606,
+        "freeThrowAttemptRate": 0.14767932489451477,
+        "threePointPctShrunk": 0.3936254980079681,
+        "freeThrowPctShrunk": 0.82,
         "threePointPctPrior": 0.36,
         "freeThrowPctPrior": 0.8,
         "rateShrinkAttempts": 80
@@ -15184,8 +16036,8 @@
             "tpa",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 744,
+          "sampleGames": 34,
+          "sampleMinutes": 1129,
           "notesCode": "statistical-prior-v1"
         },
         "closeShot": {
@@ -15200,8 +16052,8 @@
             "tpa",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 744,
+          "sampleGames": 34,
+          "sampleMinutes": 1129,
           "notesCode": "statistical-prior-v1"
         },
         "midrange": {
@@ -15217,8 +16069,8 @@
             "minutes",
             "assists"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 744,
+          "sampleGames": 34,
+          "sampleMinutes": 1129,
           "notesCode": "statistical-prior-v1"
         },
         "threePoint": {
@@ -15231,21 +16083,21 @@
             "tpa",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 744,
+          "sampleGames": 34,
+          "sampleMinutes": 1129,
           "notesCode": "attribute-evidence-v1"
         },
         "freeThrow": {
           "kind": "derived",
-          "confidence": "low",
+          "confidence": "medium",
           "methodVersion": "derive-v24",
           "sourceVersion": "source-v1",
           "sourceFields": [
             "ftm",
             "fta"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 744,
+          "sampleGames": 34,
+          "sampleMinutes": 1129,
           "notesCode": "attribute-evidence-v1"
         },
         "passing": {
@@ -15257,8 +16109,8 @@
             "assists",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 744,
+          "sampleGames": 34,
+          "sampleMinutes": 1129,
           "notesCode": "attribute-evidence-v1"
         },
         "ballHandling": {
@@ -15274,8 +16126,8 @@
             "assists",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 744,
+          "sampleGames": 34,
+          "sampleMinutes": 1129,
           "notesCode": "attribute-evidence-v1"
         },
         "offensiveIq": {
@@ -15291,8 +16143,8 @@
             "tsPct",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 744,
+          "sampleGames": 34,
+          "sampleMinutes": 1129,
           "notesCode": "attribute-evidence-v1"
         },
         "offensiveRebound": {
@@ -15304,8 +16156,8 @@
             "offensiveRebounds",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 744,
+          "sampleGames": 34,
+          "sampleMinutes": 1129,
           "notesCode": "attribute-evidence-v1"
         },
         "defensiveRebound": {
@@ -15317,8 +16169,8 @@
             "defensiveRebounds",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 744,
+          "sampleGames": 34,
+          "sampleMinutes": 1129,
           "notesCode": "attribute-evidence-v1"
         },
         "interiorDefense": {
@@ -15331,8 +16183,8 @@
             "minutes",
             "position"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 744,
+          "sampleGames": 34,
+          "sampleMinutes": 1129,
           "notesCode": "statistical-prior-v1"
         },
         "perimeterDefense": {
@@ -15344,8 +16196,8 @@
             "steals",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 744,
+          "sampleGames": 34,
+          "sampleMinutes": 1129,
           "notesCode": "statistical-prior-v1"
         },
         "steal": {
@@ -15357,8 +16209,8 @@
             "steals",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 744,
+          "sampleGames": 34,
+          "sampleMinutes": 1129,
           "notesCode": "attribute-evidence-v1"
         },
         "block": {
@@ -15370,8 +16222,8 @@
             "blocks",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 744,
+          "sampleGames": 34,
+          "sampleMinutes": 1129,
           "notesCode": "attribute-evidence-v1"
         },
         "defensiveIq": {
@@ -15383,8 +16235,8 @@
             "fouls",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 744,
+          "sampleGames": 34,
+          "sampleMinutes": 1129,
           "notesCode": "statistical-prior-v1"
         },
         "speed": {
@@ -15398,8 +16250,8 @@
             "weightLbs",
             "age"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 744,
+          "sampleGames": 34,
+          "sampleMinutes": 1129,
           "notesCode": "statistical-prior-v1"
         },
         "strength": {
@@ -15411,8 +16263,8 @@
             "heightInches",
             "weightLbs"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 744,
+          "sampleGames": 34,
+          "sampleMinutes": 1129,
           "notesCode": "statistical-prior-v1"
         },
         "vertical": {
@@ -15426,20 +16278,20 @@
             "weightLbs",
             "age"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 744,
+          "sampleGames": 34,
+          "sampleMinutes": 1129,
           "notesCode": "statistical-prior-v1"
         },
         "usageRate": {
           "kind": "observed",
-          "confidence": "medium",
+          "confidence": "high",
           "methodVersion": "derive-v24",
           "sourceVersion": "source-v1",
           "sourceFields": [
             "usageRate"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 744
+          "sampleGames": 34,
+          "sampleMinutes": 1129
         },
         "passRate": {
           "kind": "derived",
@@ -15450,8 +16302,8 @@
             "assists",
             "points"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 744
+          "sampleGames": 34,
+          "sampleMinutes": 1129
         },
         "shotRate": {
           "kind": "derived",
@@ -15461,8 +16313,8 @@
           "sourceFields": [
             "fga"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 744
+          "sampleGames": 34,
+          "sampleMinutes": 1129
         },
         "driveRate": {
           "kind": "derived",
@@ -15475,8 +16327,8 @@
             "usageRate",
             "position"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 744
+          "sampleGames": 34,
+          "sampleMinutes": 1129
         },
         "postUpRate": {
           "kind": "derived",
@@ -15490,8 +16342,8 @@
             "fga",
             "position"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 744
+          "sampleGames": 34,
+          "sampleMinutes": 1129
         },
         "rimFrequency": {
           "kind": "estimated",
@@ -15505,8 +16357,8 @@
             "position",
             "fgm"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 744,
+          "sampleGames": 34,
+          "sampleMinutes": 1129,
           "notesCode": "no-shot-location"
         },
         "shortMidFrequency": {
@@ -15520,8 +16372,8 @@
             "fta",
             "position"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 744,
+          "sampleGames": 34,
+          "sampleMinutes": 1129,
           "notesCode": "no-shot-location"
         },
         "longMidFrequency": {
@@ -15535,8 +16387,8 @@
             "fta",
             "position"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 744,
+          "sampleGames": 34,
+          "sampleMinutes": 1129,
           "notesCode": "no-shot-location"
         },
         "cornerThreeFrequency": {
@@ -15549,8 +16401,8 @@
             "fga",
             "assists"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 744
+          "sampleGames": 34,
+          "sampleMinutes": 1129
         },
         "aboveBreakThreeFrequency": {
           "kind": "derived",
@@ -15562,8 +16414,8 @@
             "fga",
             "assists"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 744
+          "sampleGames": 34,
+          "sampleMinutes": 1129
         },
         "threePointRate": {
           "kind": "derived",
@@ -15574,8 +16426,8 @@
             "tpa",
             "fga"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 744
+          "sampleGames": 34,
+          "sampleMinutes": 1129
         },
         "freeThrowRate": {
           "kind": "derived",
@@ -15586,8 +16438,8 @@
             "fta",
             "fga"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 744
+          "sampleGames": 34,
+          "sampleMinutes": 1129
         },
         "turnoverRate": {
           "kind": "derived",
@@ -15599,8 +16451,8 @@
             "fga",
             "fta"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 744
+          "sampleGames": 34,
+          "sampleMinutes": 1129
         },
         "isolationRate": {
           "kind": "derived",
@@ -15611,8 +16463,8 @@
             "usageRate",
             "position"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 744
+          "sampleGames": 34,
+          "sampleMinutes": 1129
         },
         "pickAndRollBallHandlerRate": {
           "kind": "derived",
@@ -15624,8 +16476,8 @@
             "usageRate",
             "position"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 744
+          "sampleGames": 34,
+          "sampleMinutes": 1129
         },
         "pickAndRollRollManRate": {
           "kind": "derived",
@@ -15637,8 +16489,8 @@
             "rebounds",
             "position"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 744
+          "sampleGames": 34,
+          "sampleMinutes": 1129
         },
         "spotUpRate": {
           "kind": "derived",
@@ -15650,8 +16502,8 @@
             "fga",
             "usageRate"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 744
+          "sampleGames": 34,
+          "sampleMinutes": 1129
         },
         "transitionRate": {
           "kind": "derived",
@@ -15662,8 +16514,8 @@
             "speed",
             "steals"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 744
+          "sampleGames": 34,
+          "sampleMinutes": 1129
         },
         "cutRate": {
           "kind": "derived",
@@ -15675,8 +16527,8 @@
             "offensiveRebounds",
             "rebounds"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 744
+          "sampleGames": 34,
+          "sampleMinutes": 1129
         },
         "foulRate": {
           "kind": "derived",
@@ -15686,8 +16538,8 @@
           "sourceFields": [
             "fouls"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 744
+          "sampleGames": 34,
+          "sampleMinutes": 1129
         },
         "stealAttemptRate": {
           "kind": "derived",
@@ -15697,8 +16549,8 @@
           "sourceFields": [
             "steal"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 744
+          "sampleGames": 34,
+          "sampleMinutes": 1129
         },
         "blockAttemptRate": {
           "kind": "derived",
@@ -15708,8 +16560,8 @@
           "sourceFields": [
             "block"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 744
+          "sampleGames": 34,
+          "sampleMinutes": 1129
         },
         "crashOffensiveGlassRate": {
           "kind": "derived",
@@ -15719,8 +16571,8 @@
           "sourceFields": [
             "offensiveRebound"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 744
+          "sampleGames": 34,
+          "sampleMinutes": 1129
         }
       },
       "source": {
@@ -15763,33 +16615,33 @@
       "weightLbs": 169,
       "eligibility": {
         "minimumTeamGames": 20,
-        "teamGames": 23,
-        "teamMinutes": 370
+        "teamGames": 29,
+        "teamMinutes": 519
       },
-      "selectionScore": 59.2849,
+      "selectionScore": 60.2141,
       "selectionScoreVersion": "selection-v6.9-ratings-v6.9",
       "stats": {
-        "gamesPlayed": 23,
-        "minutes": 370,
-        "points": 263,
-        "rebounds": 40,
-        "offensiveRebounds": 9,
-        "defensiveRebounds": 31,
-        "assists": 75,
-        "steals": 18,
-        "blocks": 7,
-        "turnovers": 28,
-        "fieldGoalsMade": 90,
-        "fieldGoalsAttempted": 193,
-        "threesMade": 52,
-        "threesAttempted": 120,
-        "freeThrowsMade": 31,
-        "freeThrowsAttempted": 39,
-        "per": 9.380434782608697,
-        "boxPlusMinus": -0.6104347826086953,
-        "usageRate": 25.5,
-        "tsPct": 0.626,
-        "efgPct": 0.601
+        "gamesPlayed": 29,
+        "minutes": 519,
+        "points": 373,
+        "rebounds": 64,
+        "offensiveRebounds": 14,
+        "defensiveRebounds": 50,
+        "assists": 99,
+        "steals": 26,
+        "blocks": 8,
+        "turnovers": 41,
+        "fieldGoalsMade": 127,
+        "fieldGoalsAttempted": 279,
+        "threesMade": 77,
+        "threesAttempted": 180,
+        "freeThrowsMade": 42,
+        "freeThrowsAttempted": 53,
+        "per": 10.427586206896553,
+        "boxPlusMinus": -0.3220689655172406,
+        "usageRate": 26.1,
+        "tsPct": 0.617,
+        "efgPct": 0.593
       },
       "historicalTeamIdentity": {
         "teamId": "1610612750",
@@ -15800,96 +16652,96 @@
         "lineageRuleVersion": "lineage-v1"
       },
       "summaryRatings": {
-        "overallRating": 82,
+        "overallRating": 84,
         "offenseRating": 69,
-        "defenseRating": 58
+        "defenseRating": 59
       },
       "ratingProfile": {
         "schemaVersion": 4,
         "overallDiagnostics": {
           "schemaVersion": 2,
-          "abilityBase": 64.9597632,
-          "abilityContribution": 52.18,
-          "productionContribution": 11.51,
-          "confidenceWeight": 0.2960889290804743,
-          "rawScore": 59.2849,
+          "abilityBase": 65.48931280000001,
+          "abilityContribution": 51.32,
+          "productionContribution": 12.84,
+          "confidenceWeight": 0.3270372099869351,
+          "rawScore": 60.2141,
           "mappingVersion": "overall-scale-v17",
-          "offensiveAbility": 71.918272,
-          "offensiveValue": 69.80858871773715,
-          "defensiveValue": 60.58,
-          "defensiveAbility": 60.58,
+          "offensiveAbility": 72.22485466666667,
+          "offensiveValue": 70.00726275764872,
+          "defensiveValue": 61.54,
+          "defensiveAbility": 61.54,
           "defensiveTrackingAdjustment": 0,
           "defensiveEvidenceCoverage": 0,
-          "rawBeforeRecognition": 63.69395323064229,
+          "rawBeforeRecognition": 64.15875765458924,
           "recognitionContribution": 0,
           "recognitionWeight": 0,
           "recognitionPrior": null,
           "recognitionHonor": null,
           "defensiveRecognitionWeight": 0,
-          "paceUsed": 99.8,
-          "paceSource": "league-era",
+          "paceUsed": 98.3122,
+          "paceSource": "team-totals-possession-estimate",
           "effectiveDefenseWeight": 0.36000000000000004,
           "offensiveWeight": 0.6,
           "postseasonContribution": 0,
           "postseasonWeight": 0,
           "postseasonSourceAvailable": false,
-          "valueAboveReplacement": 5.76420141587095,
-          "eraContribution": -0.8199288945803332,
-          "synergyContribution": 0.7672214190664357,
-          "weaknessContribution": -0.3096062560578572,
-          "roleContribution": -4.030676316867199,
-          "specializationContribution": -0.016058765566466366,
+          "valueAboveReplacement": 6.693401415870952,
+          "eraContribution": -0.8257358580867301,
+          "synergyContribution": 0.8326428259179698,
+          "weaknessContribution": -0.2199059252321429,
+          "roleContribution": -3.6906810610827434,
+          "specializationContribution": -0.04100701521717851,
           "impactContribution": 0,
           "teamRecordContribution": 0,
           "clampContribution": 0
         },
         "modelVersion": "ratings-model-v6.9",
         "memberships": {
-          "primaryCreator": 0.059772,
-          "secondaryCreator": 0.036962,
-          "scoringGuard": 0.036003,
-          "movementSpacer": 0.322086,
-          "twoWayWing": 0.223623,
-          "connector": 0.026367,
-          "interiorFinisher": 0.026752,
-          "stretchBig": 0.215901,
-          "rebounder": 0.026996,
-          "defensiveAnchor": 0.025538
+          "primaryCreator": 0.057227,
+          "secondaryCreator": 0.034579,
+          "scoringGuard": 0.035247,
+          "movementSpacer": 0.336837,
+          "twoWayWing": 0.211549,
+          "connector": 0.024102,
+          "interiorFinisher": 0.025243,
+          "stretchBig": 0.225789,
+          "rebounder": 0.02532,
+          "defensiveAnchor": 0.024107
         },
-        "baseScore": 64.96,
+        "baseScore": 65.49,
         "nonlinear": {
-          "creation": 71.6011901220154,
-          "penetration": 68.15391892892288,
-          "shootingGravity": 82.295,
-          "scalableScoring": 70,
-          "switchability": 62.02149792127899,
-          "rimProtection": 55.47805700674571,
-          "possessionControl": 72.282,
-          "synergyBonus": 1.5344428381328714,
-          "weaknessPenalty": -0.6192125121157144,
+          "creation": 71.25360605530653,
+          "penetration": 68.48158703778236,
+          "shootingGravity": 83.13,
+          "scalableScoring": 69.66666666666667,
+          "switchability": 62.353169991970546,
+          "rimProtection": 55.23311479127777,
+          "possessionControl": 71.93299999999999,
+          "synergyBonus": 1.6652856518359396,
+          "weaknessPenalty": -0.4398118504642858,
           "weaknesses": {
             "turnoverLiability": 0,
             "inefficientUsage": 0,
-            "defensiveTargeting": 0.4818677644285717,
+            "defensiveTargeting": 0.3453082495714287,
             "spacingLimitation": 0,
-            "foulRisk": 0.7926544439999997,
-            "deficientRebounding": 0.5466910625000001,
+            "foulRisk": 0.39794045399999983,
+            "deficientRebounding": 0.5503155625,
             "hollowAnchor": 0
           }
         },
         "production": {
-          "pointsPer100": 31.66559436187388,
-          "creationPer100": 8.890638485447258,
-          "offensiveReboundsPer100": 1.305047851074827,
-          "scoringSurplusPer100": 1.7580273870396905,
-          "turnoverSecurity": 0.1135214616088196,
-          "creationPer36": 6.654642906357273,
-          "score": 64.79310427145766,
-          "weight": 0.2960889290804743,
+          "pointsPer100": 32.99422651607006,
+          "creationPer100": 8.711895892831311,
+          "offensiveReboundsPer100": 1.400493902393686,
+          "scoringSurplusPer100": 1.822616159080921,
+          "turnoverSecurity": -0.20095825340650642,
+          "creationPer36": 6.4236423854640785,
+          "score": 65.44399964070024,
+          "weight": 0.3270372099869351,
           "confidence": "medium",
-          "sampleGames": 23,
-          "sampleMinutes": 370.10333333333335,
-          "shrinkage": 0.6579753979566095
+          "sampleGames": 29,
+          "sampleMinutes": 519.4183333333333,
+          "shrinkage": 0.7267493555265224
         },
         "calibratedImpact": {
           "adjustment": 0,
@@ -15897,77 +16749,77 @@
           "sampleCount": 0,
           "artifactVersion": "ratings-model-v6.9"
         },
-        "canonicalOverall": 82,
-        "rawOverallScore": 59.2849,
-        "overallPercentile": 0.17933295902146643,
+        "canonicalOverall": 84,
+        "rawOverallScore": 60.2141,
+        "overallPercentile": 0.13639456168002803,
         "overallCohortVersion": "overall-scale-v17",
         "offenseRating": 69,
-        "defenseRating": 58
+        "defenseRating": 59
       },
       "detailedRatings": {
         "insideScoring": 62,
-        "closeShot": 60,
+        "closeShot": 59,
         "midrange": 62,
-        "threePoint": 78,
+        "threePoint": 79,
         "freeThrow": 77,
-        "ballHandling": 69,
+        "ballHandling": 70,
         "passing": 76,
-        "offensiveIq": 70,
-        "offensiveRebound": 45,
-        "defensiveRebound": 54,
-        "perimeterDefense": 62,
+        "offensiveIq": 68,
+        "offensiveRebound": 44,
+        "defensiveRebound": 55,
+        "perimeterDefense": 63,
         "interiorDefense": 47,
-        "steal": 67,
-        "block": 57,
-        "defensiveIq": 68,
+        "steal": 69,
+        "block": 56,
+        "defensiveIq": 69,
         "speed": 74,
         "strength": 52,
         "vertical": 68
       },
       "tendencies": {
-        "usageRate": 25.5,
-        "passRate": 13.07,
-        "shotRate": 17.48,
-        "driveRate": 22.32,
-        "postUpRate": 4.64,
-        "rimFrequency": 19.83,
-        "shortMidFrequency": 9.71,
-        "longMidFrequency": 8.28,
-        "cornerThreeFrequency": 24.04,
-        "aboveBreakThreeFrequency": 38.14,
-        "threePointRate": 62.18,
-        "freeThrowRate": 20.21,
-        "turnoverRate": 11.76,
-        "isolationRate": 5.27,
-        "pickAndRollBallHandlerRate": 30.4,
-        "pickAndRollRollManRate": 6.08,
+        "usageRate": 26.1,
+        "passRate": 12.59,
+        "shotRate": 20.04,
+        "driveRate": 22.2,
+        "postUpRate": 4.8,
+        "rimFrequency": 19.71,
+        "shortMidFrequency": 8.52,
+        "longMidFrequency": 7.25,
+        "cornerThreeFrequency": 24.72,
+        "aboveBreakThreeFrequency": 39.79,
+        "threePointRate": 64.52,
+        "freeThrowRate": 19,
+        "turnoverRate": 11.94,
+        "isolationRate": 5.47,
+        "pickAndRollBallHandlerRate": 31,
+        "pickAndRollRollManRate": 6.33,
         "spotUpRate": 32,
-        "transitionRate": 15.14,
-        "cutRate": 6.92,
-        "foulRate": 6.02,
-        "stealAttemptRate": 10.36,
-        "blockAttemptRate": 9.56,
-        "crashOffensiveGlassRate": 15.4
+        "transitionRate": 15.28,
+        "cutRate": 6.84,
+        "foulRate": 5.51,
+        "stealAttemptRate": 10.52,
+        "blockAttemptRate": 9.48,
+        "crashOffensiveGlassRate": 15.28
       },
       "anchors": {
-        "gamesPlayed": 23,
-        "minutesPerGame": 16.09144927536232,
-        "pointsPerGame": 11.434782608695652,
-        "fieldGoalAttemptsPerGame": 8.391304347826088,
-        "reboundsPerGame": 1.7391304347826086,
-        "offensiveReboundsPerGame": 0.391304347826087,
-        "defensiveReboundsPerGame": 1.3478260869565217,
-        "assistsPerGame": 3.260869565217391,
-        "stealsPerGame": 0.782608695652174,
-        "blocksPerGame": 0.30434782608695654,
-        "turnoversPerGame": 1.2173913043478262,
-        "fieldGoalPct": 0.46632124352331605,
-        "threePointPct": 0.43333333333333335,
-        "freeThrowPct": 0.7948717948717948,
-        "threePointAttemptRate": 0.6217616580310881,
-        "freeThrowAttemptRate": 0.20207253886010362,
-        "threePointPctShrunk": 0.40399999999999997,
-        "freeThrowPctShrunk": 0.7983193277310925,
+        "gamesPlayed": 29,
+        "minutesPerGame": 17.91097701149425,
+        "pointsPerGame": 12.862068965517242,
+        "fieldGoalAttemptsPerGame": 9.620689655172415,
+        "reboundsPerGame": 2.206896551724138,
+        "offensiveReboundsPerGame": 0.4827586206896552,
+        "defensiveReboundsPerGame": 1.7241379310344827,
+        "assistsPerGame": 3.413793103448276,
+        "stealsPerGame": 0.896551724137931,
+        "blocksPerGame": 0.27586206896551724,
+        "turnoversPerGame": 1.4137931034482758,
+        "fieldGoalPct": 0.4551971326164875,
+        "threePointPct": 0.42777777777777776,
+        "freeThrowPct": 0.7924528301886793,
+        "threePointAttemptRate": 0.6451612903225806,
+        "freeThrowAttemptRate": 0.18996415770609318,
+        "threePointPctShrunk": 0.4069230769230769,
+        "freeThrowPctShrunk": 0.7969924812030075,
         "threePointPctPrior": 0.36,
         "freeThrowPctPrior": 0.8,
         "rateShrinkAttempts": 80
@@ -15985,8 +16837,8 @@
             "tpa",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 370,
+          "sampleGames": 29,
+          "sampleMinutes": 519,
           "notesCode": "statistical-prior-v1"
         },
         "closeShot": {
@@ -16001,8 +16853,8 @@
             "tpa",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 370,
+          "sampleGames": 29,
+          "sampleMinutes": 519,
           "notesCode": "statistical-prior-v1"
         },
         "midrange": {
@@ -16018,8 +16870,8 @@
             "minutes",
             "assists"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 370,
+          "sampleGames": 29,
+          "sampleMinutes": 519,
           "notesCode": "statistical-prior-v1"
         },
         "threePoint": {
@@ -16032,8 +16884,8 @@
             "tpa",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 370,
+          "sampleGames": 29,
+          "sampleMinutes": 519,
           "notesCode": "attribute-evidence-v1"
         },
         "freeThrow": {
@@ -16045,8 +16897,8 @@
             "ftm",
             "fta"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 370,
+          "sampleGames": 29,
+          "sampleMinutes": 519,
           "notesCode": "attribute-evidence-v1"
         },
         "passing": {
@@ -16058,8 +16910,8 @@
             "assists",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 370,
+          "sampleGames": 29,
+          "sampleMinutes": 519,
           "notesCode": "attribute-evidence-v1"
         },
         "ballHandling": {
@@ -16075,8 +16927,8 @@
             "assists",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 370,
+          "sampleGames": 29,
+          "sampleMinutes": 519,
           "notesCode": "attribute-evidence-v1"
         },
         "offensiveIq": {
@@ -16092,8 +16944,8 @@
             "tsPct",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 370,
+          "sampleGames": 29,
+          "sampleMinutes": 519,
           "notesCode": "attribute-evidence-v1"
         },
         "offensiveRebound": {
@@ -16105,8 +16957,8 @@
             "offensiveRebounds",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 370,
+          "sampleGames": 29,
+          "sampleMinutes": 519,
           "notesCode": "attribute-evidence-v1"
         },
         "defensiveRebound": {
@@ -16118,8 +16970,8 @@
             "defensiveRebounds",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 370,
+          "sampleGames": 29,
+          "sampleMinutes": 519,
           "notesCode": "attribute-evidence-v1"
         },
         "interiorDefense": {
@@ -16132,8 +16984,8 @@
             "minutes",
             "position"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 370,
+          "sampleGames": 29,
+          "sampleMinutes": 519,
           "notesCode": "statistical-prior-v1"
         },
         "perimeterDefense": {
@@ -16145,8 +16997,8 @@
             "steals",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 370,
+          "sampleGames": 29,
+          "sampleMinutes": 519,
           "notesCode": "statistical-prior-v1"
         },
         "steal": {
@@ -16158,8 +17010,8 @@
             "steals",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 370,
+          "sampleGames": 29,
+          "sampleMinutes": 519,
           "notesCode": "attribute-evidence-v1"
         },
         "block": {
@@ -16171,8 +17023,8 @@
             "blocks",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 370,
+          "sampleGames": 29,
+          "sampleMinutes": 519,
           "notesCode": "attribute-evidence-v1"
         },
         "defensiveIq": {
@@ -16184,8 +17036,8 @@
             "fouls",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 370,
+          "sampleGames": 29,
+          "sampleMinutes": 519,
           "notesCode": "statistical-prior-v1"
         },
         "speed": {
@@ -16199,8 +17051,8 @@
             "weightLbs",
             "age"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 370,
+          "sampleGames": 29,
+          "sampleMinutes": 519,
           "notesCode": "statistical-prior-v1"
         },
         "strength": {
@@ -16212,8 +17064,8 @@
             "heightInches",
             "weightLbs"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 370,
+          "sampleGames": 29,
+          "sampleMinutes": 519,
           "notesCode": "statistical-prior-v1"
         },
         "vertical": {
@@ -16227,8 +17079,8 @@
             "weightLbs",
             "age"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 370,
+          "sampleGames": 29,
+          "sampleMinutes": 519,
           "notesCode": "statistical-prior-v1"
         },
         "usageRate": {
@@ -16239,8 +17091,8 @@
           "sourceFields": [
             "usageRate"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 370
+          "sampleGames": 29,
+          "sampleMinutes": 519
         },
         "passRate": {
           "kind": "derived",
@@ -16251,8 +17103,8 @@
             "assists",
             "points"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 370
+          "sampleGames": 29,
+          "sampleMinutes": 519
         },
         "shotRate": {
           "kind": "derived",
@@ -16262,8 +17114,8 @@
           "sourceFields": [
             "fga"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 370
+          "sampleGames": 29,
+          "sampleMinutes": 519
         },
         "driveRate": {
           "kind": "derived",
@@ -16276,8 +17128,8 @@
             "usageRate",
             "position"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 370
+          "sampleGames": 29,
+          "sampleMinutes": 519
         },
         "postUpRate": {
           "kind": "derived",
@@ -16291,8 +17143,8 @@
             "fga",
             "position"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 370
+          "sampleGames": 29,
+          "sampleMinutes": 519
         },
         "rimFrequency": {
           "kind": "estimated",
@@ -16306,8 +17158,8 @@
             "position",
             "fgm"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 370,
+          "sampleGames": 29,
+          "sampleMinutes": 519,
           "notesCode": "no-shot-location"
         },
         "shortMidFrequency": {
@@ -16321,8 +17173,8 @@
             "fta",
             "position"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 370,
+          "sampleGames": 29,
+          "sampleMinutes": 519,
           "notesCode": "no-shot-location"
         },
         "longMidFrequency": {
@@ -16336,8 +17188,8 @@
             "fta",
             "position"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 370,
+          "sampleGames": 29,
+          "sampleMinutes": 519,
           "notesCode": "no-shot-location"
         },
         "cornerThreeFrequency": {
@@ -16350,8 +17202,8 @@
             "fga",
             "assists"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 370
+          "sampleGames": 29,
+          "sampleMinutes": 519
         },
         "aboveBreakThreeFrequency": {
           "kind": "derived",
@@ -16363,8 +17215,8 @@
             "fga",
             "assists"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 370
+          "sampleGames": 29,
+          "sampleMinutes": 519
         },
         "threePointRate": {
           "kind": "derived",
@@ -16375,8 +17227,8 @@
             "tpa",
             "fga"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 370
+          "sampleGames": 29,
+          "sampleMinutes": 519
         },
         "freeThrowRate": {
           "kind": "derived",
@@ -16387,8 +17239,8 @@
             "fta",
             "fga"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 370
+          "sampleGames": 29,
+          "sampleMinutes": 519
         },
         "turnoverRate": {
           "kind": "derived",
@@ -16400,8 +17252,8 @@
             "fga",
             "fta"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 370
+          "sampleGames": 29,
+          "sampleMinutes": 519
         },
         "isolationRate": {
           "kind": "derived",
@@ -16412,8 +17264,8 @@
             "usageRate",
             "position"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 370
+          "sampleGames": 29,
+          "sampleMinutes": 519
         },
         "pickAndRollBallHandlerRate": {
           "kind": "derived",
@@ -16425,8 +17277,8 @@
             "usageRate",
             "position"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 370
+          "sampleGames": 29,
+          "sampleMinutes": 519
         },
         "pickAndRollRollManRate": {
           "kind": "derived",
@@ -16438,8 +17290,8 @@
             "rebounds",
             "position"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 370
+          "sampleGames": 29,
+          "sampleMinutes": 519
         },
         "spotUpRate": {
           "kind": "derived",
@@ -16451,8 +17303,8 @@
             "fga",
             "usageRate"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 370
+          "sampleGames": 29,
+          "sampleMinutes": 519
         },
         "transitionRate": {
           "kind": "derived",
@@ -16463,8 +17315,8 @@
             "speed",
             "steals"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 370
+          "sampleGames": 29,
+          "sampleMinutes": 519
         },
         "cutRate": {
           "kind": "derived",
@@ -16476,8 +17328,8 @@
             "offensiveRebounds",
             "rebounds"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 370
+          "sampleGames": 29,
+          "sampleMinutes": 519
         },
         "foulRate": {
           "kind": "derived",
@@ -16487,8 +17339,8 @@
           "sourceFields": [
             "fouls"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 370
+          "sampleGames": 29,
+          "sampleMinutes": 519
         },
         "stealAttemptRate": {
           "kind": "derived",
@@ -16498,8 +17350,8 @@
           "sourceFields": [
             "steal"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 370
+          "sampleGames": 29,
+          "sampleMinutes": 519
         },
         "blockAttemptRate": {
           "kind": "derived",
@@ -16509,8 +17361,8 @@
           "sourceFields": [
             "block"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 370
+          "sampleGames": 29,
+          "sampleMinutes": 519
         },
         "crashOffensiveGlassRate": {
           "kind": "derived",
@@ -16520,8 +17372,8 @@
           "sourceFields": [
             "offensiveRebound"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 370
+          "sampleGames": 29,
+          "sampleMinutes": 519
         }
       },
       "source": {
@@ -16566,33 +17418,33 @@
       "weightLbs": 215,
       "eligibility": {
         "minimumTeamGames": 20,
-        "teamGames": 20,
-        "teamMinutes": 484
+        "teamGames": 23,
+        "teamMinutes": 569
       },
-      "selectionScore": 56.6442,
+      "selectionScore": 56.3928,
       "selectionScoreVersion": "selection-v6.9-ratings-v6.9",
       "stats": {
-        "gamesPlayed": 20,
-        "minutes": 484,
-        "points": 269,
-        "rebounds": 65,
+        "gamesPlayed": 23,
+        "minutes": 569,
+        "points": 316,
+        "rebounds": 68,
         "offensiveRebounds": 11,
-        "defensiveRebounds": 54,
-        "assists": 59,
-        "steals": 9,
+        "defensiveRebounds": 57,
+        "assists": 68,
+        "steals": 12,
         "blocks": 1,
-        "turnovers": 31,
-        "fieldGoalsMade": 88,
-        "fieldGoalsAttempted": 180,
-        "threesMade": 29,
-        "threesAttempted": 70,
-        "freeThrowsMade": 64,
-        "freeThrowsAttempted": 82,
-        "per": 10.225,
-        "boxPlusMinus": -1.4935000000000005,
-        "usageRate": 20.5,
-        "tsPct": 0.622,
-        "efgPct": 0.569
+        "turnovers": 40,
+        "fieldGoalsMade": 102,
+        "fieldGoalsAttempted": 212,
+        "threesMade": 35,
+        "threesAttempted": 85,
+        "freeThrowsMade": 77,
+        "freeThrowsAttempted": 100,
+        "per": 10.121739130434783,
+        "boxPlusMinus": -1.5165217391304342,
+        "usageRate": 20.9,
+        "tsPct": 0.617,
+        "efgPct": 0.564
       },
       "historicalTeamIdentity": {
         "teamId": "1610612750",
@@ -16604,43 +17456,43 @@
       },
       "summaryRatings": {
         "overallRating": 76,
-        "offenseRating": 64,
+        "offenseRating": 63,
         "defenseRating": 55
       },
       "ratingProfile": {
         "schemaVersion": 4,
         "overallDiagnostics": {
           "schemaVersion": 2,
-          "abilityBase": 60.054248400000006,
-          "abilityContribution": 47.31,
-          "productionContribution": 10.74,
-          "confidenceWeight": 0.32217929615272994,
-          "rawScore": 56.6442,
+          "abilityBase": 60.0043588,
+          "abilityContribution": 46.78,
+          "productionContribution": 11.13,
+          "confidenceWeight": 0.3351283171644228,
+          "rawScore": 56.3928,
           "mappingVersion": "overall-scale-v17",
-          "offensiveAbility": 65.92641400000001,
-          "offensiveValue": 62.58805473741559,
-          "defensiveValue": 56.94,
-          "defensiveAbility": 56.94,
+          "offensiveAbility": 65.77126466666667,
+          "offensiveValue": 62.27722021232621,
+          "defensiveValue": 57.06,
+          "defensiveAbility": 57.06,
           "defensiveTrackingAdjustment": 0,
           "defensiveEvidenceCoverage": 0,
-          "rawBeforeRecognition": 58.05123284244935,
+          "rawBeforeRecognition": 57.90793212739573,
           "recognitionContribution": 0,
           "recognitionWeight": 0,
           "recognitionPrior": null,
           "recognitionHonor": null,
           "defensiveRecognitionWeight": 0,
-          "paceUsed": 99.8,
-          "paceSource": "league-era",
+          "paceUsed": 98.3122,
+          "paceSource": "team-totals-possession-estimate",
           "effectiveDefenseWeight": 0.36000000000000004,
           "offensiveWeight": 0.6,
           "postseasonContribution": 0,
           "postseasonWeight": 0,
           "postseasonSourceAvailable": false,
-          "valueAboveReplacement": 3.1235014158709475,
-          "eraContribution": -0.8034255265392923,
-          "synergyContribution": 0.3017127340136593,
-          "weaknessContribution": -0.3200590160331607,
-          "roleContribution": -0.5852434104753549,
+          "valueAboveReplacement": 2.872101415870951,
+          "eraContribution": -0.8018540858938386,
+          "synergyContribution": 0.31749849527243745,
+          "weaknessContribution": -0.5240647190569766,
+          "roleContribution": -0.5067387811566126,
           "specializationContribution": 0,
           "impactContribution": 0,
           "teamRecordContribution": 0,
@@ -16648,51 +17500,51 @@
         },
         "modelVersion": "ratings-model-v6.9",
         "memberships": {
-          "primaryCreator": 0.071109,
-          "secondaryCreator": 0.046872,
-          "scoringGuard": 0.042218,
-          "movementSpacer": 0.155366,
-          "twoWayWing": 0.349199,
-          "connector": 0.035641,
-          "interiorFinisher": 0.059315,
-          "stretchBig": 0.147494,
-          "rebounder": 0.041795,
-          "defensiveAnchor": 0.050991
+          "primaryCreator": 0.070722,
+          "secondaryCreator": 0.046091,
+          "scoringGuard": 0.042392,
+          "movementSpacer": 0.161794,
+          "twoWayWing": 0.342665,
+          "connector": 0.034651,
+          "interiorFinisher": 0.058727,
+          "stretchBig": 0.152372,
+          "rebounder": 0.040663,
+          "defensiveAnchor": 0.049923
         },
-        "baseScore": 60.05,
+        "baseScore": 60,
         "nonlinear": {
-          "creation": 63.32626575488649,
-          "penetration": 66.20323031063317,
-          "shootingGravity": 74.4725,
-          "scalableScoring": 66.33333333333333,
-          "switchability": 63.33158505484893,
-          "rimProtection": 54.5805898211012,
-          "possessionControl": 65.5975,
-          "synergyBonus": 0.6034254680273186,
-          "weaknessPenalty": -0.6401180320663215,
+          "creation": 62.32091669012257,
+          "penetration": 65.50595288048177,
+          "shootingGravity": 74.77250000000001,
+          "scalableScoring": 65.66666666666667,
+          "switchability": 63.70633688345803,
+          "rimProtection": 54.31626927026524,
+          "possessionControl": 64.3195,
+          "synergyBonus": 0.6349969905448749,
+          "weaknessPenalty": -1.0481294381139532,
           "weaknesses": {
-            "turnoverLiability": 0.36560874381270947,
+            "turnoverLiability": 1.0023611065116278,
             "inefficientUsage": 0,
-            "defensiveTargeting": 1.0127361730000002,
+            "defensiveTargeting": 0.9948819649999996,
             "spacingLimitation": 0,
-            "foulRisk": 0.05458299000000023,
-            "deficientRebounding": 0.44977218750000003,
+            "foulRisk": 0.48422682,
+            "deficientRebounding": 0.60126375,
             "hollowAnchor": 0
           }
         },
         "production": {
-          "pointsPer100": 25.90582297630156,
-          "creationPer100": 5.676801828472207,
-          "offensiveReboundsPer100": 1.208748678305869,
-          "scoringSurplusPer100": 1.2746617779812384,
-          "turnoverSecurity": 0.04349745153410489,
-          "creationPer36": 4.249086168611447,
-          "score": 55.56460831462826,
-          "weight": 0.32217929615272994,
+          "pointsPer100": 26.33569883847878,
+          "creationPer100": 5.675925616699417,
+          "offensiveReboundsPer100": 1.0630496138299912,
+          "scoringSurplusPer100": 1.3464441130933502,
+          "turnoverSecurity": -0.4591221796068692,
+          "creationPer36": 4.185095508105573,
+          "score": 55.3452747535965,
+          "weight": 0.3351283171644228,
           "confidence": "medium",
-          "sampleGames": 20,
-          "sampleMinutes": 484.9166666666667,
-          "shrinkage": 0.715953991450511
+          "sampleGames": 23,
+          "sampleMinutes": 569.76,
+          "shrinkage": 0.7447295936987174
         },
         "calibratedImpact": {
           "adjustment": 0,
@@ -16701,76 +17553,76 @@
           "artifactVersion": "ratings-model-v6.9"
         },
         "canonicalOverall": 76,
-        "rawOverallScore": 56.6442,
-        "overallPercentile": 0.39788048189889746,
+        "rawOverallScore": 56.3928,
+        "overallPercentile": 0.42711279184478806,
         "overallCohortVersion": "overall-scale-v17",
-        "offenseRating": 64,
+        "offenseRating": 63,
         "defenseRating": 55
       },
       "detailedRatings": {
-        "insideScoring": 65,
+        "insideScoring": 64,
         "closeShot": 61,
         "midrange": 62,
-        "threePoint": 70,
-        "freeThrow": 77,
-        "ballHandling": 62,
+        "threePoint": 71,
+        "freeThrow": 76,
+        "ballHandling": 61,
         "passing": 64,
-        "offensiveIq": 64,
-        "offensiveRebound": 44,
-        "defensiveRebound": 57,
-        "perimeterDefense": 56,
+        "offensiveIq": 62,
+        "offensiveRebound": 43,
+        "defensiveRebound": 55,
+        "perimeterDefense": 57,
         "interiorDefense": 43,
-        "steal": 55,
-        "block": 52,
-        "defensiveIq": 70,
+        "steal": 56,
+        "block": 51,
+        "defensiveIq": 69,
         "speed": 72,
         "strength": 63,
         "vertical": 63
       },
       "tendencies": {
-        "usageRate": 20.5,
-        "passRate": 11.05,
-        "shotRate": 18.75,
-        "driveRate": 26.65,
-        "postUpRate": 5.46,
-        "rimFrequency": 26.49,
-        "shortMidFrequency": 18.7,
-        "longMidFrequency": 15.93,
-        "cornerThreeFrequency": 15.31,
-        "aboveBreakThreeFrequency": 23.58,
-        "threePointRate": 38.89,
-        "freeThrowRate": 45.56,
-        "turnoverRate": 12.55,
-        "isolationRate": 3.57,
-        "pickAndRollBallHandlerRate": 27.49,
-        "pickAndRollRollManRate": 6.51,
-        "spotUpRate": 25.82,
-        "transitionRate": 14.14,
-        "cutRate": 8.29,
-        "foulRate": 5.07,
-        "stealAttemptRate": 9.4,
-        "blockAttemptRate": 9.16,
-        "crashOffensiveGlassRate": 15.28
+        "usageRate": 20.9,
+        "passRate": 10.92,
+        "shotRate": 19.2,
+        "driveRate": 27.1,
+        "postUpRate": 5.27,
+        "rimFrequency": 26.75,
+        "shortMidFrequency": 17.9,
+        "longMidFrequency": 15.25,
+        "cornerThreeFrequency": 15.78,
+        "aboveBreakThreeFrequency": 24.32,
+        "threePointRate": 40.09,
+        "freeThrowRate": 47.17,
+        "turnoverRate": 13.51,
+        "isolationRate": 3.71,
+        "pickAndRollBallHandlerRate": 27.69,
+        "pickAndRollRollManRate": 6.32,
+        "spotUpRate": 26.1,
+        "transitionRate": 14.23,
+        "cutRate": 8.13,
+        "foulRate": 5.62,
+        "stealAttemptRate": 9.48,
+        "blockAttemptRate": 9.08,
+        "crashOffensiveGlassRate": 15.16
       },
       "anchors": {
-        "gamesPlayed": 20,
-        "minutesPerGame": 24.245833333333334,
-        "pointsPerGame": 13.45,
-        "fieldGoalAttemptsPerGame": 9,
-        "reboundsPerGame": 3.25,
-        "offensiveReboundsPerGame": 0.55,
-        "defensiveReboundsPerGame": 2.7,
-        "assistsPerGame": 2.95,
-        "stealsPerGame": 0.45,
-        "blocksPerGame": 0.05,
-        "turnoversPerGame": 1.55,
-        "fieldGoalPct": 0.4888888888888889,
-        "threePointPct": 0.4142857142857143,
-        "freeThrowPct": 0.7804878048780488,
-        "threePointAttemptRate": 0.3888888888888889,
-        "freeThrowAttemptRate": 0.45555555555555555,
-        "threePointPctShrunk": 0.3853333333333333,
-        "freeThrowPctShrunk": 0.7901234567901234,
+        "gamesPlayed": 23,
+        "minutesPerGame": 24.772173913043478,
+        "pointsPerGame": 13.73913043478261,
+        "fieldGoalAttemptsPerGame": 9.217391304347826,
+        "reboundsPerGame": 2.9565217391304346,
+        "offensiveReboundsPerGame": 0.4782608695652174,
+        "defensiveReboundsPerGame": 2.4782608695652173,
+        "assistsPerGame": 2.9565217391304346,
+        "stealsPerGame": 0.5217391304347826,
+        "blocksPerGame": 0.043478260869565216,
+        "turnoversPerGame": 1.7391304347826086,
+        "fieldGoalPct": 0.4811320754716981,
+        "threePointPct": 0.4117647058823529,
+        "freeThrowPct": 0.77,
+        "threePointAttemptRate": 0.4009433962264151,
+        "freeThrowAttemptRate": 0.4716981132075472,
+        "threePointPctShrunk": 0.38666666666666666,
+        "freeThrowPctShrunk": 0.7833333333333333,
         "threePointPctPrior": 0.36,
         "freeThrowPctPrior": 0.8,
         "rateShrinkAttempts": 80
@@ -16788,8 +17640,8 @@
             "tpa",
             "minutes"
           ],
-          "sampleGames": 20,
-          "sampleMinutes": 485,
+          "sampleGames": 23,
+          "sampleMinutes": 570,
           "notesCode": "statistical-prior-v1"
         },
         "closeShot": {
@@ -16804,8 +17656,8 @@
             "tpa",
             "minutes"
           ],
-          "sampleGames": 20,
-          "sampleMinutes": 485,
+          "sampleGames": 23,
+          "sampleMinutes": 570,
           "notesCode": "statistical-prior-v1"
         },
         "midrange": {
@@ -16821,8 +17673,8 @@
             "minutes",
             "assists"
           ],
-          "sampleGames": 20,
-          "sampleMinutes": 485,
+          "sampleGames": 23,
+          "sampleMinutes": 570,
           "notesCode": "statistical-prior-v1"
         },
         "threePoint": {
@@ -16835,8 +17687,8 @@
             "tpa",
             "minutes"
           ],
-          "sampleGames": 20,
-          "sampleMinutes": 485,
+          "sampleGames": 23,
+          "sampleMinutes": 570,
           "notesCode": "attribute-evidence-v1"
         },
         "freeThrow": {
@@ -16848,8 +17700,8 @@
             "ftm",
             "fta"
           ],
-          "sampleGames": 20,
-          "sampleMinutes": 485,
+          "sampleGames": 23,
+          "sampleMinutes": 570,
           "notesCode": "attribute-evidence-v1"
         },
         "passing": {
@@ -16861,8 +17713,8 @@
             "assists",
             "minutes"
           ],
-          "sampleGames": 20,
-          "sampleMinutes": 485,
+          "sampleGames": 23,
+          "sampleMinutes": 570,
           "notesCode": "attribute-evidence-v1"
         },
         "ballHandling": {
@@ -16878,8 +17730,8 @@
             "assists",
             "minutes"
           ],
-          "sampleGames": 20,
-          "sampleMinutes": 485,
+          "sampleGames": 23,
+          "sampleMinutes": 570,
           "notesCode": "attribute-evidence-v1"
         },
         "offensiveIq": {
@@ -16895,8 +17747,8 @@
             "tsPct",
             "minutes"
           ],
-          "sampleGames": 20,
-          "sampleMinutes": 485,
+          "sampleGames": 23,
+          "sampleMinutes": 570,
           "notesCode": "attribute-evidence-v1"
         },
         "offensiveRebound": {
@@ -16908,8 +17760,8 @@
             "offensiveRebounds",
             "minutes"
           ],
-          "sampleGames": 20,
-          "sampleMinutes": 485,
+          "sampleGames": 23,
+          "sampleMinutes": 570,
           "notesCode": "attribute-evidence-v1"
         },
         "defensiveRebound": {
@@ -16921,8 +17773,8 @@
             "defensiveRebounds",
             "minutes"
           ],
-          "sampleGames": 20,
-          "sampleMinutes": 485,
+          "sampleGames": 23,
+          "sampleMinutes": 570,
           "notesCode": "attribute-evidence-v1"
         },
         "interiorDefense": {
@@ -16935,8 +17787,8 @@
             "minutes",
             "position"
           ],
-          "sampleGames": 20,
-          "sampleMinutes": 485,
+          "sampleGames": 23,
+          "sampleMinutes": 570,
           "notesCode": "statistical-prior-v1"
         },
         "perimeterDefense": {
@@ -16948,8 +17800,8 @@
             "steals",
             "minutes"
           ],
-          "sampleGames": 20,
-          "sampleMinutes": 485,
+          "sampleGames": 23,
+          "sampleMinutes": 570,
           "notesCode": "statistical-prior-v1"
         },
         "steal": {
@@ -16961,8 +17813,8 @@
             "steals",
             "minutes"
           ],
-          "sampleGames": 20,
-          "sampleMinutes": 485,
+          "sampleGames": 23,
+          "sampleMinutes": 570,
           "notesCode": "attribute-evidence-v1"
         },
         "block": {
@@ -16974,8 +17826,8 @@
             "blocks",
             "minutes"
           ],
-          "sampleGames": 20,
-          "sampleMinutes": 485,
+          "sampleGames": 23,
+          "sampleMinutes": 570,
           "notesCode": "attribute-evidence-v1"
         },
         "defensiveIq": {
@@ -16987,8 +17839,8 @@
             "fouls",
             "minutes"
           ],
-          "sampleGames": 20,
-          "sampleMinutes": 485,
+          "sampleGames": 23,
+          "sampleMinutes": 570,
           "notesCode": "statistical-prior-v1"
         },
         "speed": {
@@ -17002,8 +17854,8 @@
             "weightLbs",
             "age"
           ],
-          "sampleGames": 20,
-          "sampleMinutes": 485,
+          "sampleGames": 23,
+          "sampleMinutes": 570,
           "notesCode": "statistical-prior-v1"
         },
         "strength": {
@@ -17015,8 +17867,8 @@
             "heightInches",
             "weightLbs"
           ],
-          "sampleGames": 20,
-          "sampleMinutes": 485,
+          "sampleGames": 23,
+          "sampleMinutes": 570,
           "notesCode": "statistical-prior-v1"
         },
         "vertical": {
@@ -17030,8 +17882,8 @@
             "weightLbs",
             "age"
           ],
-          "sampleGames": 20,
-          "sampleMinutes": 485,
+          "sampleGames": 23,
+          "sampleMinutes": 570,
           "notesCode": "statistical-prior-v1"
         },
         "usageRate": {
@@ -17042,8 +17894,8 @@
           "sourceFields": [
             "usageRate"
           ],
-          "sampleGames": 20,
-          "sampleMinutes": 485
+          "sampleGames": 23,
+          "sampleMinutes": 570
         },
         "passRate": {
           "kind": "derived",
@@ -17054,8 +17906,8 @@
             "assists",
             "points"
           ],
-          "sampleGames": 20,
-          "sampleMinutes": 485
+          "sampleGames": 23,
+          "sampleMinutes": 570
         },
         "shotRate": {
           "kind": "derived",
@@ -17065,8 +17917,8 @@
           "sourceFields": [
             "fga"
           ],
-          "sampleGames": 20,
-          "sampleMinutes": 485
+          "sampleGames": 23,
+          "sampleMinutes": 570
         },
         "driveRate": {
           "kind": "derived",
@@ -17079,8 +17931,8 @@
             "usageRate",
             "position"
           ],
-          "sampleGames": 20,
-          "sampleMinutes": 485
+          "sampleGames": 23,
+          "sampleMinutes": 570
         },
         "postUpRate": {
           "kind": "derived",
@@ -17094,8 +17946,8 @@
             "fga",
             "position"
           ],
-          "sampleGames": 20,
-          "sampleMinutes": 485
+          "sampleGames": 23,
+          "sampleMinutes": 570
         },
         "rimFrequency": {
           "kind": "estimated",
@@ -17109,8 +17961,8 @@
             "position",
             "fgm"
           ],
-          "sampleGames": 20,
-          "sampleMinutes": 485,
+          "sampleGames": 23,
+          "sampleMinutes": 570,
           "notesCode": "no-shot-location"
         },
         "shortMidFrequency": {
@@ -17124,8 +17976,8 @@
             "fta",
             "position"
           ],
-          "sampleGames": 20,
-          "sampleMinutes": 485,
+          "sampleGames": 23,
+          "sampleMinutes": 570,
           "notesCode": "no-shot-location"
         },
         "longMidFrequency": {
@@ -17139,8 +17991,8 @@
             "fta",
             "position"
           ],
-          "sampleGames": 20,
-          "sampleMinutes": 485,
+          "sampleGames": 23,
+          "sampleMinutes": 570,
           "notesCode": "no-shot-location"
         },
         "cornerThreeFrequency": {
@@ -17153,8 +18005,8 @@
             "fga",
             "assists"
           ],
-          "sampleGames": 20,
-          "sampleMinutes": 485
+          "sampleGames": 23,
+          "sampleMinutes": 570
         },
         "aboveBreakThreeFrequency": {
           "kind": "derived",
@@ -17166,8 +18018,8 @@
             "fga",
             "assists"
           ],
-          "sampleGames": 20,
-          "sampleMinutes": 485
+          "sampleGames": 23,
+          "sampleMinutes": 570
         },
         "threePointRate": {
           "kind": "derived",
@@ -17178,8 +18030,8 @@
             "tpa",
             "fga"
           ],
-          "sampleGames": 20,
-          "sampleMinutes": 485
+          "sampleGames": 23,
+          "sampleMinutes": 570
         },
         "freeThrowRate": {
           "kind": "derived",
@@ -17190,8 +18042,8 @@
             "fta",
             "fga"
           ],
-          "sampleGames": 20,
-          "sampleMinutes": 485
+          "sampleGames": 23,
+          "sampleMinutes": 570
         },
         "turnoverRate": {
           "kind": "derived",
@@ -17203,8 +18055,8 @@
             "fga",
             "fta"
           ],
-          "sampleGames": 20,
-          "sampleMinutes": 485
+          "sampleGames": 23,
+          "sampleMinutes": 570
         },
         "isolationRate": {
           "kind": "derived",
@@ -17215,8 +18067,8 @@
             "usageRate",
             "position"
           ],
-          "sampleGames": 20,
-          "sampleMinutes": 485
+          "sampleGames": 23,
+          "sampleMinutes": 570
         },
         "pickAndRollBallHandlerRate": {
           "kind": "derived",
@@ -17228,8 +18080,8 @@
             "usageRate",
             "position"
           ],
-          "sampleGames": 20,
-          "sampleMinutes": 485
+          "sampleGames": 23,
+          "sampleMinutes": 570
         },
         "pickAndRollRollManRate": {
           "kind": "derived",
@@ -17241,8 +18093,8 @@
             "rebounds",
             "position"
           ],
-          "sampleGames": 20,
-          "sampleMinutes": 485
+          "sampleGames": 23,
+          "sampleMinutes": 570
         },
         "spotUpRate": {
           "kind": "derived",
@@ -17254,8 +18106,8 @@
             "fga",
             "usageRate"
           ],
-          "sampleGames": 20,
-          "sampleMinutes": 485
+          "sampleGames": 23,
+          "sampleMinutes": 570
         },
         "transitionRate": {
           "kind": "derived",
@@ -17266,8 +18118,8 @@
             "speed",
             "steals"
           ],
-          "sampleGames": 20,
-          "sampleMinutes": 485
+          "sampleGames": 23,
+          "sampleMinutes": 570
         },
         "cutRate": {
           "kind": "derived",
@@ -17279,8 +18131,8 @@
             "offensiveRebounds",
             "rebounds"
           ],
-          "sampleGames": 20,
-          "sampleMinutes": 485
+          "sampleGames": 23,
+          "sampleMinutes": 570
         },
         "foulRate": {
           "kind": "derived",
@@ -17290,8 +18142,8 @@
           "sourceFields": [
             "fouls"
           ],
-          "sampleGames": 20,
-          "sampleMinutes": 485
+          "sampleGames": 23,
+          "sampleMinutes": 570
         },
         "stealAttemptRate": {
           "kind": "derived",
@@ -17301,8 +18153,8 @@
           "sourceFields": [
             "steal"
           ],
-          "sampleGames": 20,
-          "sampleMinutes": 485
+          "sampleGames": 23,
+          "sampleMinutes": 570
         },
         "blockAttemptRate": {
           "kind": "derived",
@@ -17312,8 +18164,8 @@
           "sourceFields": [
             "block"
           ],
-          "sampleGames": 20,
-          "sampleMinutes": 485
+          "sampleGames": 23,
+          "sampleMinutes": 570
         },
         "crashOffensiveGlassRate": {
           "kind": "derived",
@@ -17323,8 +18175,8 @@
           "sourceFields": [
             "offensiveRebound"
           ],
-          "sampleGames": 20,
-          "sampleMinutes": 485
+          "sampleGames": 23,
+          "sampleMinutes": 570
         }
       },
       "source": {
@@ -19997,33 +20849,33 @@
       "weightLbs": 230,
       "eligibility": {
         "minimumTeamGames": 20,
-        "teamGames": 23,
-        "teamMinutes": 413
+        "teamGames": 25,
+        "teamMinutes": 436
       },
-      "selectionScore": 55.318,
+      "selectionScore": 55.0454,
       "selectionScoreVersion": "selection-v6.9-ratings-v6.9",
       "stats": {
-        "gamesPlayed": 23,
-        "minutes": 413,
-        "points": 124,
-        "rebounds": 144,
-        "offensiveRebounds": 56,
-        "defensiveRebounds": 88,
-        "assists": 14,
-        "steals": 13,
-        "blocks": 35,
-        "turnovers": 13,
-        "fieldGoalsMade": 45,
-        "fieldGoalsAttempted": 72,
+        "gamesPlayed": 25,
+        "minutes": 436,
+        "points": 132,
+        "rebounds": 156,
+        "offensiveRebounds": 64,
+        "defensiveRebounds": 92,
+        "assists": 15,
+        "steals": 14,
+        "blocks": 36,
+        "turnovers": 17,
+        "fieldGoalsMade": 48,
+        "fieldGoalsAttempted": 76,
         "threesMade": 0,
         "threesAttempted": 0,
-        "freeThrowsMade": 34,
-        "freeThrowsAttempted": 52,
-        "per": 8.571739130434782,
-        "boxPlusMinus": 1.068695652173914,
-        "usageRate": 10.6,
-        "tsPct": 0.653,
-        "efgPct": 0.625
+        "freeThrowsMade": 36,
+        "freeThrowsAttempted": 54,
+        "per": 8.324,
+        "boxPlusMinus": 0.8136000000000001,
+        "usageRate": 10.8,
+        "tsPct": 0.662,
+        "efgPct": 0.632
       },
       "historicalTeamIdentity": {
         "teamId": "1610612750",
@@ -20034,44 +20886,44 @@
         "lineageRuleVersion": "lineage-v1"
       },
       "summaryRatings": {
-        "overallRating": 73,
+        "overallRating": 72,
         "offenseRating": 58,
-        "defenseRating": 64
+        "defenseRating": 65
       },
       "ratingProfile": {
         "schemaVersion": 4,
         "overallDiagnostics": {
           "schemaVersion": 2,
-          "abilityBase": 60.145332400000015,
-          "abilityContribution": 48.87,
-          "productionContribution": 8.93,
-          "confidenceWeight": 0.3070094047705888,
-          "rawScore": 55.318,
+          "abilityBase": 60.18715040000001,
+          "abilityContribution": 48.76,
+          "productionContribution": 9.13,
+          "confidenceWeight": 0.3109092079946923,
+          "rawScore": 55.0454,
           "mappingVersion": "overall-scale-v17",
-          "offensiveAbility": 61.21222066666668,
-          "offensiveValue": 57.297714838352306,
+          "offensiveAbility": 61.28191733333334,
+          "offensiveValue": 57.44092297918065,
           "defensiveValue": 65.05,
           "defensiveAbility": 65.05,
           "defensiveTrackingAdjustment": 0,
           "defensiveEvidenceCoverage": 0,
-          "rawBeforeRecognition": 57.79662890301138,
+          "rawBeforeRecognition": 57.882553787508385,
           "recognitionContribution": 0,
           "recognitionWeight": 0,
           "recognitionPrior": null,
           "recognitionHonor": null,
           "defensiveRecognitionWeight": 0,
-          "paceUsed": 99.8,
-          "paceSource": "league-era",
+          "paceUsed": 98.31220000000002,
+          "paceSource": "team-totals-possession-estimate",
           "effectiveDefenseWeight": 0.36000000000000004,
           "offensiveWeight": 0.6,
           "postseasonContribution": 0,
           "postseasonWeight": 0,
           "postseasonSourceAvailable": false,
-          "valueAboveReplacement": 1.7973014158709475,
-          "eraContribution": -0.7951370323536815,
-          "synergyContribution": 0.07880280870104947,
-          "weaknessContribution": -0.2358557025627443,
-          "roleContribution": -1.122454706306957,
+          "valueAboveReplacement": 1.5247014158709504,
+          "eraContribution": -0.7934331960225941,
+          "synergyContribution": 0.07883057313586449,
+          "weaknessContribution": -0.5138614472947509,
+          "roleContribution": -1.2047345299512544,
           "specializationContribution": -0.4039999999999998,
           "impactContribution": 0,
           "teamRecordContribution": 0,
@@ -20079,51 +20931,51 @@
         },
         "modelVersion": "ratings-model-v6.9",
         "memberships": {
-          "primaryCreator": 0.019313,
-          "secondaryCreator": 0.017373,
-          "scoringGuard": 0.018105,
-          "movementSpacer": 0.018839,
-          "twoWayWing": 0.34542,
-          "connector": 0.019362,
-          "interiorFinisher": 0.250147,
-          "stretchBig": 0.063103,
-          "rebounder": 0.035331,
-          "defensiveAnchor": 0.213007
+          "primaryCreator": 0.019162,
+          "secondaryCreator": 0.017163,
+          "scoringGuard": 0.017989,
+          "movementSpacer": 0.0185,
+          "twoWayWing": 0.339798,
+          "connector": 0.019047,
+          "interiorFinisher": 0.261366,
+          "stretchBig": 0.062075,
+          "rebounder": 0.035357,
+          "defensiveAnchor": 0.209543
         },
-        "baseScore": 60.15,
+        "baseScore": 60.19,
         "nonlinear": {
-          "creation": 56.146724080014906,
-          "penetration": 64.21477324253429,
-          "shootingGravity": 56,
-          "scalableScoring": 58.333333333333336,
+          "creation": 55.827701716584244,
+          "penetration": 64.16137659954782,
+          "shootingGravity": 56.5,
+          "scalableScoring": 58.666666666666664,
           "switchability": 59.50255385314378,
           "rimProtection": 65.0223598752892,
-          "possessionControl": 60.6225,
-          "synergyBonus": 0.15760561740209894,
-          "weaknessPenalty": -0.4717114051254886,
+          "possessionControl": 58.992,
+          "synergyBonus": 0.15766114627172897,
+          "weaknessPenalty": -1.0277228945895018,
           "weaknesses": {
-            "turnoverLiability": 0.03539618151724188,
+            "turnoverLiability": 1.8126048304761908,
             "inefficientUsage": 0,
             "defensiveTargeting": 0,
-            "spacingLimitation": 0.13395166414596002,
-            "foulRisk": 1.2180386399999998,
+            "spacingLimitation": 0.099724137375285,
+            "foulRisk": 1.1103854279999996,
             "deficientRebounding": 0,
             "hollowAnchor": 0
           }
         },
         "production": {
-          "pointsPer100": 15.866658886372125,
-          "creationPer100": 2.0568502533784128,
-          "offensiveReboundsPer100": 5.8483934915338,
-          "scoringSurplusPer100": 0.8014273374396617,
-          "turnoverSecurity": 1.0651864730551721,
-          "creationPer36": 1.5395524146537418,
-          "score": 48.46177795225057,
-          "weight": 0.3070094047705888,
+          "pointsPer100": 16.086005489044446,
+          "creationPer100": 2.083096418153582,
+          "offensiveReboundsPer100": 6.416894713392643,
+          "scoringSurplusPer100": 0.9770600526354003,
+          "turnoverSecurity": 0.5019871458521222,
+          "creationPer36": 1.5359534376059896,
+          "score": 48.92784657767317,
+          "weight": 0.3109092079946923,
           "confidence": "medium",
-          "sampleGames": 23,
-          "sampleMinutes": 413.06166666666667,
-          "shrinkage": 0.6822431217124195
+          "sampleGames": 25,
+          "sampleMinutes": 436.545,
+          "shrinkage": 0.6909093510993162
         },
         "calibratedImpact": {
           "adjustment": 0,
@@ -20131,23 +20983,23 @@
           "sampleCount": 0,
           "artifactVersion": "ratings-model-v6.9"
         },
-        "canonicalOverall": 73,
-        "rawOverallScore": 55.318,
-        "overallPercentile": 0.5710406059712666,
+        "canonicalOverall": 72,
+        "rawOverallScore": 55.0454,
+        "overallPercentile": 0.614603449822128,
         "overallCohortVersion": "overall-scale-v17",
         "offenseRating": 58,
-        "defenseRating": 64
+        "defenseRating": 65
       },
       "detailedRatings": {
-        "insideScoring": 68,
-        "closeShot": 65,
-        "midrange": 58,
+        "insideScoring": 69,
+        "closeShot": 66,
+        "midrange": 59,
         "threePoint": 47,
-        "freeThrow": 69,
-        "ballHandling": 59,
+        "freeThrow": 70,
+        "ballHandling": 58,
         "passing": 50,
         "offensiveIq": 60,
-        "offensiveRebound": 59,
+        "offensiveRebound": 61,
         "defensiveRebound": 68,
         "perimeterDefense": 57,
         "interiorDefense": 70,
@@ -20159,49 +21011,49 @@
         "vertical": 60
       },
       "tendencies": {
-        "usageRate": 10.6,
+        "usageRate": 10.8,
         "passRate": 5.66,
-        "shotRate": 6.52,
-        "driveRate": 24.54,
-        "postUpRate": 12.17,
-        "rimFrequency": 58.33,
-        "shortMidFrequency": 32.5,
-        "longMidFrequency": 9.17,
+        "shotRate": 6.33,
+        "driveRate": 24.33,
+        "postUpRate": 12.44,
+        "rimFrequency": 59.42,
+        "shortMidFrequency": 31.65,
+        "longMidFrequency": 8.93,
         "cornerThreeFrequency": 0,
         "aboveBreakThreeFrequency": 0,
         "threePointRate": 0,
-        "freeThrowRate": 72.22,
-        "turnoverRate": 12.05,
+        "freeThrowRate": 71.05,
+        "turnoverRate": 14.56,
         "isolationRate": 1,
-        "pickAndRollBallHandlerRate": 15.14,
-        "pickAndRollRollManRate": 13.77,
-        "spotUpRate": 15.69,
-        "transitionRate": 12.48,
-        "cutRate": 12.74,
-        "foulRate": 6.3,
+        "pickAndRollBallHandlerRate": 15.13,
+        "pickAndRollRollManRate": 14.09,
+        "spotUpRate": 15.63,
+        "transitionRate": 12.47,
+        "cutRate": 12.78,
+        "foulRate": 6.18,
         "stealAttemptRate": 9.48,
         "blockAttemptRate": 11.08,
-        "crashOffensiveGlassRate": 17.08
+        "crashOffensiveGlassRate": 17.32
       },
       "anchors": {
-        "gamesPlayed": 23,
-        "minutesPerGame": 17.959202898550725,
-        "pointsPerGame": 5.391304347826087,
-        "fieldGoalAttemptsPerGame": 3.130434782608696,
-        "reboundsPerGame": 6.260869565217392,
-        "offensiveReboundsPerGame": 2.4347826086956523,
-        "defensiveReboundsPerGame": 3.8260869565217392,
-        "assistsPerGame": 0.6086956521739131,
-        "stealsPerGame": 0.5652173913043478,
-        "blocksPerGame": 1.5217391304347827,
-        "turnoversPerGame": 0.5652173913043478,
-        "fieldGoalPct": 0.625,
+        "gamesPlayed": 25,
+        "minutesPerGame": 17.4618,
+        "pointsPerGame": 5.28,
+        "fieldGoalAttemptsPerGame": 3.04,
+        "reboundsPerGame": 6.24,
+        "offensiveReboundsPerGame": 2.56,
+        "defensiveReboundsPerGame": 3.68,
+        "assistsPerGame": 0.6,
+        "stealsPerGame": 0.56,
+        "blocksPerGame": 1.44,
+        "turnoversPerGame": 0.68,
+        "fieldGoalPct": 0.631578947368421,
         "threePointPct": null,
-        "freeThrowPct": 0.6538461538461539,
+        "freeThrowPct": 0.6666666666666666,
         "threePointAttemptRate": 0,
-        "freeThrowAttemptRate": 0.7222222222222222,
+        "freeThrowAttemptRate": 0.7105263157894737,
         "threePointPctShrunk": null,
-        "freeThrowPctShrunk": 0.7242424242424242,
+        "freeThrowPctShrunk": 0.7283582089552239,
         "threePointPctPrior": 0.35,
         "freeThrowPctPrior": 0.77,
         "rateShrinkAttempts": 80
@@ -20219,8 +21071,8 @@
             "tpa",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 413,
+          "sampleGames": 25,
+          "sampleMinutes": 437,
           "notesCode": "statistical-prior-v1"
         },
         "closeShot": {
@@ -20235,8 +21087,8 @@
             "tpa",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 413,
+          "sampleGames": 25,
+          "sampleMinutes": 437,
           "notesCode": "statistical-prior-v1"
         },
         "midrange": {
@@ -20252,8 +21104,8 @@
             "minutes",
             "assists"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 413,
+          "sampleGames": 25,
+          "sampleMinutes": 437,
           "notesCode": "statistical-prior-v1"
         },
         "threePoint": {
@@ -20265,8 +21117,8 @@
             "ftm",
             "fta"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 413,
+          "sampleGames": 25,
+          "sampleMinutes": 437,
           "notesCode": "statistical-prior-v1"
         },
         "freeThrow": {
@@ -20278,8 +21130,8 @@
             "ftm",
             "fta"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 413,
+          "sampleGames": 25,
+          "sampleMinutes": 437,
           "notesCode": "attribute-evidence-v1"
         },
         "passing": {
@@ -20291,8 +21143,8 @@
             "assists",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 413,
+          "sampleGames": 25,
+          "sampleMinutes": 437,
           "notesCode": "attribute-evidence-v1"
         },
         "ballHandling": {
@@ -20308,8 +21160,8 @@
             "assists",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 413,
+          "sampleGames": 25,
+          "sampleMinutes": 437,
           "notesCode": "attribute-evidence-v1"
         },
         "offensiveIq": {
@@ -20325,8 +21177,8 @@
             "tsPct",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 413,
+          "sampleGames": 25,
+          "sampleMinutes": 437,
           "notesCode": "attribute-evidence-v1"
         },
         "offensiveRebound": {
@@ -20338,8 +21190,8 @@
             "offensiveRebounds",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 413,
+          "sampleGames": 25,
+          "sampleMinutes": 437,
           "notesCode": "attribute-evidence-v1"
         },
         "defensiveRebound": {
@@ -20351,8 +21203,8 @@
             "defensiveRebounds",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 413,
+          "sampleGames": 25,
+          "sampleMinutes": 437,
           "notesCode": "attribute-evidence-v1"
         },
         "interiorDefense": {
@@ -20365,8 +21217,8 @@
             "minutes",
             "position"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 413,
+          "sampleGames": 25,
+          "sampleMinutes": 437,
           "notesCode": "statistical-prior-v1"
         },
         "perimeterDefense": {
@@ -20378,8 +21230,8 @@
             "steals",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 413,
+          "sampleGames": 25,
+          "sampleMinutes": 437,
           "notesCode": "statistical-prior-v1"
         },
         "steal": {
@@ -20391,8 +21243,8 @@
             "steals",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 413,
+          "sampleGames": 25,
+          "sampleMinutes": 437,
           "notesCode": "attribute-evidence-v1"
         },
         "block": {
@@ -20404,8 +21256,8 @@
             "blocks",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 413,
+          "sampleGames": 25,
+          "sampleMinutes": 437,
           "notesCode": "attribute-evidence-v1"
         },
         "defensiveIq": {
@@ -20417,8 +21269,8 @@
             "fouls",
             "minutes"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 413,
+          "sampleGames": 25,
+          "sampleMinutes": 437,
           "notesCode": "statistical-prior-v1"
         },
         "speed": {
@@ -20432,8 +21284,8 @@
             "weightLbs",
             "age"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 413,
+          "sampleGames": 25,
+          "sampleMinutes": 437,
           "notesCode": "statistical-prior-v1"
         },
         "strength": {
@@ -20445,8 +21297,8 @@
             "heightInches",
             "weightLbs"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 413,
+          "sampleGames": 25,
+          "sampleMinutes": 437,
           "notesCode": "statistical-prior-v1"
         },
         "vertical": {
@@ -20460,8 +21312,8 @@
             "weightLbs",
             "age"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 413,
+          "sampleGames": 25,
+          "sampleMinutes": 437,
           "notesCode": "statistical-prior-v1"
         },
         "usageRate": {
@@ -20472,8 +21324,8 @@
           "sourceFields": [
             "usageRate"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 413
+          "sampleGames": 25,
+          "sampleMinutes": 437
         },
         "passRate": {
           "kind": "derived",
@@ -20484,8 +21336,8 @@
             "assists",
             "points"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 413
+          "sampleGames": 25,
+          "sampleMinutes": 437
         },
         "shotRate": {
           "kind": "derived",
@@ -20495,8 +21347,8 @@
           "sourceFields": [
             "fga"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 413
+          "sampleGames": 25,
+          "sampleMinutes": 437
         },
         "driveRate": {
           "kind": "derived",
@@ -20509,8 +21361,8 @@
             "usageRate",
             "position"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 413
+          "sampleGames": 25,
+          "sampleMinutes": 437
         },
         "postUpRate": {
           "kind": "derived",
@@ -20524,8 +21376,8 @@
             "fga",
             "position"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 413
+          "sampleGames": 25,
+          "sampleMinutes": 437
         },
         "rimFrequency": {
           "kind": "estimated",
@@ -20539,8 +21391,8 @@
             "position",
             "fgm"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 413,
+          "sampleGames": 25,
+          "sampleMinutes": 437,
           "notesCode": "no-shot-location"
         },
         "shortMidFrequency": {
@@ -20554,8 +21406,8 @@
             "fta",
             "position"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 413,
+          "sampleGames": 25,
+          "sampleMinutes": 437,
           "notesCode": "no-shot-location"
         },
         "longMidFrequency": {
@@ -20569,8 +21421,8 @@
             "fta",
             "position"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 413,
+          "sampleGames": 25,
+          "sampleMinutes": 437,
           "notesCode": "no-shot-location"
         },
         "cornerThreeFrequency": {
@@ -20583,8 +21435,8 @@
             "fga",
             "assists"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 413
+          "sampleGames": 25,
+          "sampleMinutes": 437
         },
         "aboveBreakThreeFrequency": {
           "kind": "derived",
@@ -20596,8 +21448,8 @@
             "fga",
             "assists"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 413
+          "sampleGames": 25,
+          "sampleMinutes": 437
         },
         "threePointRate": {
           "kind": "derived",
@@ -20608,8 +21460,8 @@
             "tpa",
             "fga"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 413
+          "sampleGames": 25,
+          "sampleMinutes": 437
         },
         "freeThrowRate": {
           "kind": "derived",
@@ -20620,8 +21472,8 @@
             "fta",
             "fga"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 413
+          "sampleGames": 25,
+          "sampleMinutes": 437
         },
         "turnoverRate": {
           "kind": "derived",
@@ -20633,8 +21485,8 @@
             "fga",
             "fta"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 413
+          "sampleGames": 25,
+          "sampleMinutes": 437
         },
         "isolationRate": {
           "kind": "derived",
@@ -20645,8 +21497,8 @@
             "usageRate",
             "position"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 413
+          "sampleGames": 25,
+          "sampleMinutes": 437
         },
         "pickAndRollBallHandlerRate": {
           "kind": "derived",
@@ -20658,8 +21510,8 @@
             "usageRate",
             "position"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 413
+          "sampleGames": 25,
+          "sampleMinutes": 437
         },
         "pickAndRollRollManRate": {
           "kind": "derived",
@@ -20671,8 +21523,8 @@
             "rebounds",
             "position"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 413
+          "sampleGames": 25,
+          "sampleMinutes": 437
         },
         "spotUpRate": {
           "kind": "derived",
@@ -20684,8 +21536,8 @@
             "fga",
             "usageRate"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 413
+          "sampleGames": 25,
+          "sampleMinutes": 437
         },
         "transitionRate": {
           "kind": "derived",
@@ -20696,8 +21548,8 @@
             "speed",
             "steals"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 413
+          "sampleGames": 25,
+          "sampleMinutes": 437
         },
         "cutRate": {
           "kind": "derived",
@@ -20709,8 +21561,8 @@
             "offensiveRebounds",
             "rebounds"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 413
+          "sampleGames": 25,
+          "sampleMinutes": 437
         },
         "foulRate": {
           "kind": "derived",
@@ -20720,8 +21572,8 @@
           "sourceFields": [
             "fouls"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 413
+          "sampleGames": 25,
+          "sampleMinutes": 437
         },
         "stealAttemptRate": {
           "kind": "derived",
@@ -20731,8 +21583,8 @@
           "sourceFields": [
             "steal"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 413
+          "sampleGames": 25,
+          "sampleMinutes": 437
         },
         "blockAttemptRate": {
           "kind": "derived",
@@ -20742,8 +21594,8 @@
           "sourceFields": [
             "block"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 413
+          "sampleGames": 25,
+          "sampleMinutes": 437
         },
         "crashOffensiveGlassRate": {
           "kind": "derived",
@@ -20753,8 +21605,8 @@
           "sourceFields": [
             "offensiveRebound"
           ],
-          "sampleGames": 23,
-          "sampleMinutes": 413
+          "sampleGames": 25,
+          "sampleMinutes": 437
         }
       },
       "source": {

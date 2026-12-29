@@ -12,11 +12,12 @@ SHARED_ROOT = PUBLIC_DATA / "shared"
 RAW_CACHE = REPO_ROOT / ".raw_nba_cache"
 RAW_CACHE.mkdir(exist_ok=True)
 
-CURRENT_SEASON_END_YEAR = 2026  # 2025-26 season
+CURRENT_SEASON_END_YEAR = 2027  # 2026-27 season (in progress)
 
 # Versioned supported-season configuration (spec/12): the 1960-61 through
 # 1989-90 historical band plus the existing 1990s-2020s coverage.
 DEFAULT_SEASONS = [
+    "2026-27",
     "2025-26",
     "2024-25",
     "2023-24",

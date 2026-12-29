@@ -155,7 +155,6 @@ function seasonFixture() {
 function renderedText(props: {
   readonly impact: ReturnType<typeof buildFullCourtImpact>;
   readonly lineups: ReturnType<typeof buildFullCourtSeasonStats>['lineups'];
-  readonly regularSeasonPlayedGames: number;
   readonly impactView: 'players' | 'fives';
 }): string {
   const { body } = render(FullCourtLineupLab, { props });
@@ -178,17 +177,14 @@ describe('FullCourtLineupLab coverage captions', () => {
     const players = renderedText({
       impact,
       lineups: seasonStats.lineups,
-      regularSeasonPlayedGames: seasonStats.regular.playedGames,
       impactView: 'players',
     });
-    expect(players).toContain('1 of 2 regular-season played games recorded');
-    expect(players).not.toContain('1 of 3 regular-season played games');
-    expect(players).toContain('not reconciled to team point differential');
+    expect(players).not.toContain('1 of 2 regular-season played games recorded');
+    expect(players).toContain('Rank players by');
 
     const fives = renderedText({
       impact,
       lineups: seasonStats.lineups,
-      regularSeasonPlayedGames: seasonStats.regular.playedGames,
       impactView: 'fives',
     });
     expect(fives).toContain('2 of 3 regular-season and postseason played games with lineup facts');

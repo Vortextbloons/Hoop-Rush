@@ -1,9 +1,5 @@
 <script lang="ts">
-  import {
-    FULL_COURT_IMPACT_MIN_POSSESSIONS,
-    type buildFullCourtImpact,
-    type buildFullCourtSeasonStats,
-  } from '@hoop-rush/engine';
+  import { type buildFullCourtImpact, type buildFullCourtSeasonStats } from '@hoop-rush/engine';
   import { ArrowUpRight } from '@lucide/svelte';
   import PlayerStatsTable from '#lib/components/PlayerStatsTable.svelte';
   import type { PlayerStatColumn } from '#lib/components/player-stats-table.js';
@@ -20,7 +16,6 @@
   let {
     impact,
     lineups,
-    regularSeasonPlayedGames,
     art = null,
     variant = 'report',
     impactView = $bindable<'players' | 'fives'>('players'),
@@ -30,8 +25,6 @@
   }: {
     impact: ReturnType<typeof buildFullCourtImpact>;
     lineups: ReturnType<typeof buildFullCourtSeasonStats>['lineups'];
-    /** Played regular-season user games; the denominator for player-impact coverage. */
-    regularSeasonPlayedGames: number;
     art?: FullCourtArt | null;
     /** The live season hub capitalizes its toggle labels and prompts for a first game. */
     variant?: 'live' | 'report';
@@ -108,15 +101,7 @@
   </SectionHeading>
   {#if impactView === 'players'}
     {#if impact.rows.length > 0}
-      <div class="mt-2 flex flex-wrap items-end justify-between gap-2">
-        <p class="max-w-prose text-xs text-muted-foreground">
-          {impact.gamesRecorded} of {regularSeasonPlayedGames} regular-season played games recorded. Impact
-          averages EPM, LEBRON, and DARKO (points per 100 possessions) from box scores and lineup results.
-          Season value is cumulative (rate × recorded possessions), not a team total: players overlap
-          on the floor and values are not reconciled to team point differential. * Provisional with fewer
-          than {FULL_COURT_IMPACT_MIN_POSSESSIONS} independent possessions on or off the court, or apart
-          from a teammate. Inseparable rotations lean on their box-score priors.
-        </p>
+      <div class="mt-2 flex flex-wrap items-end justify-end gap-2">
         <SegmentedControl
           label="Rank players by"
           value={impactOrder}
