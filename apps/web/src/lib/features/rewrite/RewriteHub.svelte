@@ -123,6 +123,10 @@
     void controller.simulatePlayoffGame();
   }
 
+  function simPlayoffSeries(): void {
+    void controller.simulatePlayoffSeries();
+  }
+
   function setEmphasis(emphasis: RewriteEmphasis | null): Promise<void> {
     return controller.setEmphasisOverride(emphasis);
   }
@@ -275,6 +279,7 @@
         onSimTen={simTen}
         onSimToSlot={simToSlot}
         onSimPlayoff={simPlayoff}
+        onSimPlayoffSeries={simPlayoffSeries}
         onSetEmphasis={setEmphasis}
         onGoCoaching={() => selectTab('coaching')}
       />
@@ -345,7 +350,10 @@
         {#if p.latest}
           <div class="rw-sim-dock-latest">
             <b data-won={p.latest.won ? 'true' : 'false'}>{p.latest.won ? 'W' : 'L'}</b>
-            <span>G{p.latest.slot} vs {p.latest.opponentAbbreviation}</span>
+            <span
+              >{p.latest.slot > 0 ? `G${p.latest.slot}` : 'PLAYOFFS'} vs {p.latest
+                .opponentAbbreviation}</span
+            >
             <strong>{p.latest.userPoints}–{p.latest.opponentPoints}</strong>
           </div>
         {/if}

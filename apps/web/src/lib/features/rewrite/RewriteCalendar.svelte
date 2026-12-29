@@ -50,6 +50,7 @@
     onSimTen,
     onSimToSlot,
     onSimPlayoff,
+    onSimPlayoffSeries = undefined,
     onSetEmphasis,
     onGoCoaching,
   }: {
@@ -61,6 +62,7 @@
     onSimTen: () => void;
     onSimToSlot: (targetSlot: number) => void;
     onSimPlayoff: () => void;
+    onSimPlayoffSeries?: () => void;
     onSetEmphasis: (emphasis: RewriteEmphasis | null) => void;
     onGoCoaching: () => void;
   } = $props();
@@ -383,6 +385,11 @@
         <Button tone="primary" size="sm" loading={simulating} onclick={onSimPlayoff}>
           <Trophy size={14} aria-hidden="true" /> Sim Playoff Game
         </Button>
+        {#if onSimPlayoffSeries}
+          <Button tone="secondary" size="sm" disabled={simulating} onclick={onSimPlayoffSeries}>
+            <FastForward size={14} aria-hidden="true" /> Sim Series
+          </Button>
+        {/if}
       {:else if regularRemaining > 0}
         <Button tone="primary" size="sm" loading={simulating} onclick={onSimNext}>
           <Play size={14} aria-hidden="true" /> Sim Next

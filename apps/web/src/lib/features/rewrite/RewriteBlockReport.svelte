@@ -11,9 +11,16 @@
     X,
   } from '@lucide/svelte';
   import Button from '#lib/components/ui/Button.svelte';
+  import RewritePlayerFace from './RewritePlayerFace.svelte';
   import RewriteTeamLogo from './RewriteTeamLogo.svelte';
   import type { RewriteBlockReport } from './rewrite-controller.svelte.js';
-  import { teamOf, topPerformers, trainingLabel, userSideOf } from './rewrite-presentation.js';
+  import {
+    findPlayer,
+    teamOf,
+    topPerformers,
+    trainingLabel,
+    userSideOf,
+  } from './rewrite-presentation.js';
 
   let {
     scenario,
@@ -25,518 +32,893 @@
     onDismiss: () => void;
   } = $props();
 
-  const title = $derived.by(() => {
-    if (report.kind === 'playoff') return 'Postseason game complete';
-    if (report.simulatedSlots > 1) return `Sim ${String(report.simulatedSlots)} complete`;
-    return 'Game complete';
-  });
-  const lastGame = $derived(report.games.at(-1) ?? null);
   const userGames = $derived(report.games);
+  const lastGame = $derived(userGames.at(-1) ?? null);
+  const isPlayoff = $derived(report.kind === 'playoff');
+  const playoffRoundLabel = $derived(userGames.at(-1)?.roundLabel ?? 'Playoffs');
+  const title = $derived.by(() => {
+    if (isPlayoff) {
+      if (userGames.length > 1) return `${playoffRoundLabel} Complete`;
+      return 'Playoff Game Complete';
+    }
+    if (report.simulatedSlots > 1) return `Sim ${String(report.simulatedSlots)} Complete`;
+    return 'Game Complete';
+  });
+  const stretchStats = $derived.by(() => {
+    let wins = 0;
+    let losses = 0;
+    let marginSum = 0;
+    for (const entry of userGames) {
+      if (entry.won) wins += 1;
+      else losses += 1;
+      marginSum += entry.userPoints - entry.opponentPoints;
+    }
+    const avgMargin = userGames.length === 0 ? 0 : marginSum / userGames.length;
+    return { wins, losses, avgMargin };
+  });
+
+  const userInjuries = $derived(report.injuries.filter((i) => i.isUserTeam));
+  const loadPct = $derived(Math.min(100, Math.max(0, report.trainingLoad)));
+  const loadColor = $derived(loadPct >= 75 ? '#ef4444' : loadPct >= 50 ? '#f59e0b' : '#22c55e');
 </script>
 
-<section class="rw-report" aria-label={title}>
-  <div class="rw-report-head">
-    <div>
-      <p class="rw-kicker">Simulation report</p>
-      <h3 class="rw-report-title">{title}</h3>
+<section class="rw-br" aria-label={title}>
+  <!-- Broadcast Modal Header with Stretch Summary -->
+  <header class="rw-br-head">
+    <div class="rw-br-head-left">
+      <p class="rw-br-kicker">
+        SIMULATION REPORT
+        {#if userGames.length > 1}
+          · <span
+            class="rw-br-span"
+            data-good={stretchStats.wins >= stretchStats.losses ? 'true' : 'false'}
+          >
+            {stretchStats.wins}–{stretchStats.losses} STRETCH
+          </span>
+          · AVG {stretchStats.avgMargin >= 0 ? '+' : ''}{stretchStats.avgMargin.toFixed(1)}
+        {/if}
+      </p>
+      <div class="rw-br-title-row">
+        <h3 class="rw-br-title">{title}</h3>
+        {#if userGames.length > 1}
+          <div class="rw-br-dots" aria-hidden="true">
+            {#each userGames as g (g.game.gameId)}
+              <i data-won={g.won ? 'true' : 'false'}></i>
+            {/each}
+          </div>
+        {/if}
+      </div>
     </div>
-    {#if lastGame}
-      <div class="rw-report-head-right">
-        <div class="rw-report-record">
-          <span class="rw-kicker">Season record</span>
+
+    <div class="rw-br-head-right">
+      {#if lastGame}
+        <div class="rw-br-rec">
+          <span>{isPlayoff ? 'SERIES' : 'SEASON'}</span>
           <strong>{lastGame.record.wins}–{lastGame.record.losses}</strong>
         </div>
-        <button
-          type="button"
-          class="rw-report-close"
-          aria-label="Close simulation report"
-          onclick={onDismiss}
-        >
-          <X size={18} aria-hidden="true" />
-        </button>
-      </div>
-    {:else}
+      {/if}
       <button
         type="button"
-        class="rw-report-close"
+        class="rw-br-close"
         aria-label="Close simulation report"
         onclick={onDismiss}
       >
         <X size={18} aria-hidden="true" />
       </button>
+    </div>
+  </header>
+
+  <!-- Scrollable Modal Body -->
+  <div class="rw-br-body">
+    {#if report.newMilestones.length > 0}
+      <ul class="rw-br-milestones" aria-label="Milestones">
+        {#each report.newMilestones as milestone (milestone)}
+          <li><Trophy size={13} aria-hidden="true" /> {milestone}</li>
+        {/each}
+      </ul>
     {/if}
-  </div>
 
-  {#if report.newMilestones.length > 0}
-    <ul class="rw-report-milestones" aria-label="Milestones">
-      {#each report.newMilestones as milestone (milestone)}
-        <li><Trophy size={13} aria-hidden="true" /> {milestone}</li>
-      {/each}
-    </ul>
-  {/if}
-
-  {#if userGames.length > 0}
-    <div class="rw-report-games">
-      {#each userGames as entry (entry.game.gameId)}
-        {@const side = userSideOf(entry.game, scenario.teamId)}
-        {@const opp = teamOf(scenario, entry.opponentTeamId)}
-        {@const star = topPerformers(entry.game, scenario.teamId, scenario, 1)[0] ?? null}
-        <div class="rw-report-game" data-result={entry.won ? 'win' : 'loss'}>
-          <span class="rw-report-result">{entry.won ? 'W' : 'L'}</span>
-          <span class="rw-report-opponent">
-            <RewriteTeamLogo team={opp} seasonKey={scenario.seasonKey} size="xs" />
-            <span class="rw-report-vs">{side === 'home' ? 'vs' : '@'}</span>
-            {entry.opponentAbbreviation}
-            {#if entry.roundLabel}
-              <span class="rw-report-round">{entry.roundLabel}</span>
-            {/if}
-          </span>
-          <span class="rw-report-score">
-            <strong>{entry.userPoints}</strong>–{entry.opponentPoints}
-          </span>
-          {#if star}
-            <span class="rw-report-star">
-              {star.displayName} · {star.line.split(' · ').slice(0, 2).join(', ')}
+    {#if userGames.length > 0}
+      <div class="rw-br-games">
+        {#each userGames as entry (entry.game.gameId)}
+          {@const side = userSideOf(entry.game, scenario.teamId)}
+          {@const opp = teamOf(scenario, entry.opponentTeamId)}
+          {@const star = topPerformers(entry.game, scenario.teamId, scenario, 1)[0] ?? null}
+          {@const starFace = star ? (findPlayer(scenario, star.playerId)?.player ?? null) : null}
+          {@const margin = entry.userPoints - entry.opponentPoints}
+          <div class="rw-br-row" data-won={entry.won ? 'true' : 'false'}>
+            <span class="rw-br-wl" data-won={entry.won ? 'true' : 'false'}>
+              {entry.won ? 'W' : 'L'}
             </span>
-          {/if}
-          <span class="rw-report-record-chip">{entry.record.wins}–{entry.record.losses}</span>
-        </div>
-      {/each}
-    </div>
-  {/if}
 
-  <div class="rw-report-grid">
-    <div class="rw-report-panel">
-      <p class="rw-report-panel-title"><HeartPulse size={14} aria-hidden="true" /> Injury wire</p>
-      {#if report.injuries.length === 0}
-        <p class="rw-report-empty">No new injuries from this stretch.</p>
-      {:else}
-        <ul class="rw-report-list">
-          {#each report.injuries as injury (injury.playerName + injury.teamName)}
-            <li data-user={injury.isUserTeam ? 'true' : undefined}>
-              <span class="rw-report-list-main">
-                <strong>{injury.playerName}</strong>
-                <span>{injury.teamName}</span>
-              </span>
-              <span class="rw-report-list-meta">
-                {injury.label} · {injury.gamesRemaining}
-                {injury.gamesRemaining === 1 ? 'game' : 'games'}
-              </span>
-            </li>
-          {/each}
-        </ul>
-      {/if}
-      {#if report.tiredPlayers.length > 0}
-        <p class="rw-report-subtitle">Heavy legs watch</p>
-        <div class="rw-report-tired">
-          {#each report.tiredPlayers as player (player.playerName)}
-            <span class="rw-tired-chip">{player.playerName} · {Math.round(player.fatigue)}%</span>
-          {/each}
-        </div>
-      {/if}
-    </div>
-
-    <div class="rw-report-panel">
-      <p class="rw-report-panel-title"><Activity size={14} aria-hidden="true" /> Form & races</p>
-      <dl class="rw-report-form">
-        <div>
-          <dt>Identity Fit</dt>
-          <dd>{Math.round(report.identityFit)}%</dd>
-        </div>
-        <div>
-          <dt>Playbook Mastery</dt>
-          <dd>{Math.round(report.mastery)}%</dd>
-        </div>
-        <div>
-          <dt>Training load</dt>
-          <dd>{Math.round(report.trainingLoad)} · {trainingLabel(report.trainingLoad)}</dd>
-        </div>
-      </dl>
-      {#if report.races.length > 0}
-        <ul class="rw-report-list rw-report-races">
-          {#each report.races as race (race.id)}
-            <li>
-              <span class="rw-report-list-main">
-                <strong>{race.leader}</strong>
-                <span>{race.title}</span>
-              </span>
-              <span class="rw-report-list-meta">
-                {#if race.movement === 'up'}
-                  <ArrowUp size={12} aria-hidden="true" /> rising
-                {:else if race.movement === 'down'}
-                  <ArrowDown size={12} aria-hidden="true" /> slipping
-                {:else if race.movement === 'new'}
-                  <CircleAlert size={12} aria-hidden="true" /> new leader
-                {:else}
-                  <Minus size={12} aria-hidden="true" /> holding
+            <div class="rw-br-opp">
+              <RewriteTeamLogo team={opp} seasonKey={scenario.seasonKey} size="sm" />
+              <div class="rw-br-opp-copy">
+                <span class="rw-br-vs">{side === 'home' ? 'VS' : '@'}</span>
+                <strong>{entry.opponentAbbreviation}</strong>
+                {#if isPlayoff && entry.game.gameOrdinal !== null}
+                  <em class="rw-br-game-tag">G{entry.game.gameOrdinal}</em>
+                {:else if entry.phase === 'regular'}
+                  <em class="rw-br-game-tag rw-br-game-tag-reg">G{entry.game.slot}</em>
                 {/if}
-              </span>
-            </li>
-          {/each}
-        </ul>
-      {/if}
+              </div>
+            </div>
+
+            <div class="rw-br-score">
+              <strong class:rw-br-dim={!entry.won}>{entry.userPoints}</strong>
+              <span>–</span>
+              <b class:rw-br-dim={entry.won}>{entry.opponentPoints}</b>
+              <em class="rw-br-margin" data-won={entry.won ? 'true' : 'false'}>
+                {margin > 0 ? `+${margin}` : margin}
+              </em>
+            </div>
+
+            <div class="rw-br-star">
+              {#if star}
+                {#if starFace}
+                  <RewritePlayerFace player={starFace} size="xs" ring="soft" />
+                {/if}
+                <span>
+                  <strong>{star.displayName}</strong>
+                  <em>{star.line.split(' · ').slice(0, 2).join(' · ')}</em>
+                </span>
+              {/if}
+            </div>
+
+            <span class="rw-br-run-rec">{entry.record.wins}–{entry.record.losses}</span>
+          </div>
+        {/each}
+      </div>
+    {/if}
+
+    <div
+      class="rw-br-grid"
+      data-empty-inj={report.injuries.length === 0 && report.tiredPlayers.length === 0
+        ? 'true'
+        : undefined}
+    >
+      <!-- Injury Wire -->
+      <section class="rw-br-panel rw-br-inj-panel">
+        <header class="rw-br-panel-head">
+          <span><HeartPulse size={14} aria-hidden="true" /> INJURY WIRE</span>
+          {#if userInjuries.length > 0}
+            <em class="rw-br-alert-chip">{userInjuries.length} YOUR TEAM</em>
+          {:else}
+            <em>{report.injuries.length === 0 ? 'CLEAN' : `${report.injuries.length} LEAGUE`}</em>
+          {/if}
+        </header>
+
+        {#if report.injuries.length === 0}
+          <p class="rw-br-empty rw-br-clean">
+            No new injuries from this stretch. Roster stays intact.
+          </p>
+        {:else}
+          <ul class="rw-br-inj-list">
+            {#each report.injuries as injury (injury.playerName + injury.teamName)}
+              <li data-user={injury.isUserTeam ? 'true' : undefined}>
+                <div class="rw-br-inj-copy">
+                  <strong>{injury.playerName}</strong>
+                  <span>{injury.teamName} · {injury.label}</span>
+                </div>
+                <span class="rw-br-out-badge">
+                  {injury.gamesRemaining}G
+                </span>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+
+        {#if report.tiredPlayers.length > 0}
+          <div class="rw-br-tired">
+            <span class="rw-br-sub">HEAVY LEGS</span>
+            <div class="rw-br-tired-chips">
+              {#each report.tiredPlayers as player (player.playerName)}
+                <span>{player.playerName} <b>{Math.round(player.fatigue)}%</b></span>
+              {/each}
+            </div>
+          </div>
+        {/if}
+      </section>
+
+      <!-- Form & Award Movement -->
+      <section class="rw-br-panel">
+        <header class="rw-br-panel-head">
+          <span><Activity size={14} aria-hidden="true" /> FORM &amp; RACES</span>
+        </header>
+
+        <div class="rw-br-meters">
+          <div class="rw-br-meter-card">
+            <span>IDENTITY FIT</span>
+            <strong>{Math.round(report.identityFit)}%</strong>
+            <div class="rw-br-mini-track">
+              <i style:width={`${report.identityFit}%`} style:background="#d4f536"></i>
+            </div>
+          </div>
+          <div class="rw-br-meter-card">
+            <span>MASTERY</span>
+            <strong>{Math.round(report.mastery)}%</strong>
+            <div class="rw-br-mini-track">
+              <i style:width={`${report.mastery}%`} style:background="#38bdf8"></i>
+            </div>
+          </div>
+          <div class="rw-br-meter-card" title={trainingLabel(report.trainingLoad)}>
+            <span>LOAD</span>
+            <strong>{Math.round(report.trainingLoad)}</strong>
+            <div class="rw-br-mini-track">
+              <i style:width={`${loadPct}%`} style:background={loadColor}></i>
+            </div>
+          </div>
+        </div>
+
+        {#if report.races.length > 0}
+          <ul class="rw-br-race-list">
+            {#each report.races as race (race.id)}
+              <li>
+                <div class="rw-br-race-copy">
+                  <strong>{race.leader}</strong>
+                  <span>{race.title}</span>
+                </div>
+                <span class="rw-br-move" data-move={race.movement}>
+                  {#if race.movement === 'up'}
+                    <ArrowUp size={11} aria-hidden="true" /> RISING
+                  {:else if race.movement === 'down'}
+                    <ArrowDown size={11} aria-hidden="true" /> SLIPPING
+                  {:else if race.movement === 'new'}
+                    <CircleAlert size={11} aria-hidden="true" /> NEW
+                  {:else}
+                    <Minus size={11} aria-hidden="true" /> HOLDING
+                  {/if}
+                </span>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </section>
     </div>
   </div>
 
-  <div class="rw-report-actions">
+  <!-- Sticky Action Footer -->
+  <footer class="rw-br-foot">
+    <span class="rw-br-foot-hint">Press Esc or click outside to close</span>
     <Button tone="primary" onclick={onDismiss}>Continue</Button>
-  </div>
+  </footer>
 </section>
 
 <style>
-  .rw-report {
-    display: grid;
-    gap: 1rem;
-    padding: 1.25rem;
-    border: 1px solid color-mix(in oklab, var(--rw-accent, #f97316) 36%, rgba(255, 255, 255, 0.11));
+  .rw-br {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - 2rem);
+    overflow: hidden;
+    border: 1px solid rgb(255 255 255 / 0.16);
+    border-top: 3px solid #d4f536;
     border-radius: 0.3rem;
-    background: linear-gradient(
-      140deg,
-      color-mix(in oklab, var(--rw-accent, #f97316) 9%, #16171d) 0%,
-      #16171d 45%,
-      #111218 100%
-    );
+    background: #121319;
     color: #f8f9fb;
   }
 
-  .rw-kicker {
-    margin: 0;
-    color: #959ca9;
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-  }
-
-  .rw-report-head {
+  /* Header */
+  .rw-br-head {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-end;
+    align-items: center;
     justify-content: space-between;
-    gap: 0.75rem;
+    gap: 0.65rem 1rem;
+    padding: 0.85rem 1.05rem;
+    border-bottom: 1px solid rgb(255 255 255 / 0.1);
+    background: linear-gradient(
+      95deg,
+      color-mix(in oklab, var(--rw-accent, #1968b8) 22%, #15161e) 0%,
+      #14151c 55%
+    );
+    flex: none;
   }
 
-  .rw-report-title {
-    margin: 0.2rem 0 0;
-    font-family: var(--font-display);
-    font-size: 1.9rem;
+  .rw-br-kicker {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0;
+    color: #8c93a5;
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
     font-weight: 800;
-    letter-spacing: 0.01em;
-    line-height: 1;
+    letter-spacing: 0.08em;
+  }
+
+  .rw-br-span[data-good='true'] {
+    color: #4ade80;
+  }
+  .rw-br-span[data-good='false'] {
+    color: #f87171;
+  }
+
+  .rw-br-title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.65rem;
+    margin-top: 0.14rem;
+  }
+
+  .rw-br-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(1.55rem, 3vw, 2rem);
+    font-weight: 800;
+    line-height: 0.95;
     text-transform: uppercase;
   }
 
-  .rw-report-head-right {
+  .rw-br-dots {
+    display: inline-flex;
+    gap: 0.22rem;
+  }
+
+  .rw-br-dots i {
+    display: inline-block;
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 0.12rem;
+  }
+
+  .rw-br-dots i[data-won='true'] {
+    background: #22c55e;
+  }
+  .rw-br-dots i[data-won='false'] {
+    background: #dc2626;
+  }
+
+  .rw-br-head-right {
     display: flex;
     align-items: center;
     gap: 0.75rem;
   }
 
-  .rw-report-close {
+  .rw-br-rec {
+    display: grid;
+    justify-items: end;
+    line-height: 1;
+  }
+
+  .rw-br-rec span {
+    color: #6e7584;
+    font-family: var(--font-mono);
+    font-size: 0.48rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+  }
+
+  .rw-br-rec strong {
+    margin-top: 0.1rem;
+    font-family: var(--font-display);
+    font-size: 1.7rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .rw-br-close {
     display: grid;
     place-items: center;
-    width: 2.15rem;
-    height: 2.15rem;
-    border: 1px solid rgba(255, 255, 255, 0.16);
+    width: 2.1rem;
+    height: 2.1rem;
+    border: 1px solid rgb(255 255 255 / 0.16);
     border-radius: 0.2rem;
     background: transparent;
     color: #9ca3b0;
     cursor: pointer;
-    transition:
-      background-color 120ms ease,
-      color 120ms ease;
   }
-
-  .rw-report-close:hover {
-    background: rgba(255, 255, 255, 0.1);
+  .rw-br-close:hover {
+    background: rgb(255 255 255 / 0.1);
     color: #ffffff;
   }
 
-  .rw-report-record {
+  /* Scrollable Body */
+  .rw-br-body {
     display: grid;
-    justify-items: end;
+    gap: 0.85rem;
+    padding: 0.9rem 1.05rem;
+    overflow-y: auto;
+    min-height: 0;
   }
 
-  .rw-report-record strong {
-    color: #f8f9fb;
-    font-family: var(--font-display);
-    font-size: 1.9rem;
-    line-height: 0.95;
-  }
-
-  .rw-report-milestones {
+  .rw-br-milestones {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.45rem;
+    gap: 0.4rem;
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
-  .rw-report-milestones li {
+  .rw-br-milestones li {
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    padding: 0.35rem 0.6rem;
-    border: 1px solid color-mix(in oklab, #f5b82e 45%, rgba(255, 255, 255, 0.11));
-    border-radius: 999px;
+    padding: 0.3rem 0.6rem;
+    border: 1px solid rgb(245 184 46 / 0.45);
+    border-radius: 0.2rem;
+    background: rgb(245 184 46 / 0.12);
     color: #fde047;
-    background: rgb(245 184 46 / 0.08);
-    font-size: 0.74rem;
-    font-weight: 600;
+    font-family: var(--font-mono);
+    font-size: 0.6rem;
+    font-weight: 800;
   }
 
-  .rw-report-games {
+  /* Games Table */
+  .rw-br-games {
     display: grid;
-    gap: 1px;
+    border: 1px solid rgb(255 255 255 / 0.11);
+    border-radius: 0.24rem;
     overflow: hidden;
-    border: 1px solid rgba(255, 255, 255, 0.09);
-    border-radius: 0.22rem;
-    background: rgba(255, 255, 255, 0.09);
   }
 
-  .rw-report-game {
+  .rw-br-row {
     display: grid;
-    grid-template-columns: auto auto minmax(4rem, auto) minmax(0, 1fr) auto;
+    grid-template-columns: 1.75rem minmax(7.8rem, 8.6rem) minmax(8.2rem, 9.2rem) minmax(
+        0,
+        1fr
+      ) 3.4rem;
     align-items: center;
-    gap: 0.65rem;
-    padding: 0.55rem 0.7rem;
-    background: #13141a;
-    font-size: 0.8rem;
+    gap: 0.7rem;
+    padding: 0.5rem 0.72rem;
+    border-bottom: 1px solid rgb(255 255 255 / 0.07);
+    border-left: 3px solid transparent;
+    background: #161820;
+  }
+
+  .rw-br-row:nth-child(even) {
+    background: #12141b;
+  }
+
+  .rw-br-row:last-child {
+    border-bottom: 0;
+  }
+
+  .rw-br-row[data-won='true'] {
+    border-left-color: #22c55e;
+  }
+  .rw-br-row[data-won='false'] {
+    border-left-color: #dc2626;
   }
 
   @media (max-width: 640px) {
-    .rw-report-game {
-      grid-template-columns: auto minmax(0, 1fr) auto auto;
+    .rw-br-row {
+      grid-template-columns: 1.6rem minmax(0, 1fr) auto auto;
+      gap: 0.45rem;
     }
-    .rw-report-star {
-      grid-column: 1 / -1;
-      padding-left: 2.2rem;
+    .rw-br-star {
+      grid-column: 2 / -1;
+      padding-top: 0.15rem;
     }
   }
 
-  .rw-report-result {
+  .rw-br-wl {
     display: grid;
     place-items: center;
     width: 1.55rem;
     height: 1.55rem;
-    border-radius: 0.3rem;
+    border-radius: 0.16rem;
     font-family: var(--font-display);
-    font-size: 0.95rem;
+    font-size: 0.96rem;
     font-weight: 800;
-    background: #252834;
-    color: #f8f9fb;
   }
 
-  .rw-report-game[data-result='win'] .rw-report-result {
+  .rw-br-wl[data-won='true'] {
     background: #16a34a;
+    color: #ffffff;
   }
-
-  .rw-report-game[data-result='loss'] .rw-report-result {
+  .rw-br-wl[data-won='false'] {
     background: #b91c1c;
+    color: #ffffff;
   }
 
-  .rw-report-opponent {
+  .rw-br-opp {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-width: 0;
+  }
+
+  .rw-br-opp-copy {
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
-    font-family: var(--font-display);
-    font-size: 1.02rem;
-    font-weight: 700;
-    letter-spacing: 0.03em;
-    color: #f8f9fb;
-  }
-
-  .rw-report-vs {
-    color: #828998;
-    font-family: var(--font-mono);
-    font-size: 0.64rem;
-    font-weight: 700;
-    text-transform: uppercase;
-  }
-
-  .rw-report-round {
-    padding: 0.1rem 0.35rem;
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    border-radius: 999px;
-    color: #a1a7b4;
-    font-family: var(--font-mono);
-    font-size: 0.54rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-  }
-
-  .rw-report-score {
-    font-family: var(--font-display);
-    font-size: 1.1rem;
-    font-variant-numeric: tabular-nums;
-    color: #c4c9d4;
-  }
-
-  .rw-report-score strong {
-    color: #f8f9fb;
-    font-size: 1.25rem;
-  }
-
-  .rw-report-star {
-    overflow: hidden;
-    color: #959ca9;
-    font-size: 0.72rem;
-    text-overflow: ellipsis;
+    gap: 0.3rem;
+    min-width: 0;
     white-space: nowrap;
   }
 
-  .rw-report-record-chip {
-    color: #aab7c4;
+  .rw-br-game-tag {
+    padding: 0.08rem 0.28rem;
+    border-radius: 0.12rem;
+    background: rgb(245 184 46 / 0.18);
+    color: #fde047;
     font-family: var(--font-mono);
-    font-size: 0.66rem;
-    font-weight: 700;
+    font-size: 0.5rem;
+    font-style: normal;
+    font-weight: 800;
+  }
+
+  .rw-br-game-tag-reg {
+    background: rgb(255 255 255 / 0.08);
+    color: #9ca3b0;
+  }
+
+  .rw-br-clean {
+    color: #4ade80 !important;
+    font-weight: 600;
+  }
+
+  .rw-br-vs {
+    color: #6e7584;
+    font-family: var(--font-mono);
+    font-size: 0.54rem;
+    font-weight: 800;
+  }
+
+  .rw-br-opp-copy strong {
+    font-family: var(--font-display);
+    font-size: 1.05rem;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+  }
+
+  .rw-br-score {
+    display: flex;
+    align-items: baseline;
+    gap: 0.18rem;
+    font-family: var(--font-display);
+    font-size: 1.22rem;
+    font-weight: 800;
     font-variant-numeric: tabular-nums;
   }
 
-  .rw-report-grid {
-    display: grid;
-    gap: 0.85rem;
+  .rw-br-score span {
+    color: #6e7584;
+    font-size: 0.8em;
   }
 
-  @media (min-width: 760px) {
-    .rw-report-grid {
+  .rw-br-dim {
+    color: #7c8494 !important;
+  }
+
+  .rw-br-margin {
+    margin-left: 0.32rem;
+    padding: 0.08rem 0.26rem;
+    border-radius: 0.12rem;
+    font-family: var(--font-mono);
+    font-size: 0.5rem;
+    font-style: normal;
+    font-weight: 800;
+  }
+
+  .rw-br-margin[data-won='true'] {
+    background: rgb(34 197 94 / 0.16);
+    color: #4ade80;
+  }
+  .rw-br-margin[data-won='false'] {
+    background: rgb(239 68 68 / 0.16);
+    color: #f87171;
+  }
+
+  .rw-br-star {
+    display: flex;
+    align-items: center;
+    gap: 0.42rem;
+    min-width: 0;
+  }
+
+  .rw-br-star span {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.15rem 0.42rem;
+    min-width: 0;
+    font-size: 0.72rem;
+  }
+
+  .rw-br-star strong {
+    color: #f1f3f7;
+    font-weight: 700;
+  }
+
+  .rw-br-star em {
+    color: #8c93a5;
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
+    font-style: normal;
+  }
+
+  .rw-br-run-rec {
+    color: #9ca3b0;
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  /* Lower 2-Column Grid */
+  .rw-br-grid {
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  @media (min-width: 720px) {
+    .rw-br-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: stretch;
+    }
+    .rw-br-grid[data-empty-inj='true'] {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 
-  .rw-report-panel {
-    padding: 0.85rem 0.95rem;
-    border: 1px solid rgba(255, 255, 255, 0.09);
+  .rw-br-panel {
+    display: grid;
+    gap: 0.6rem;
+    padding: 0.78rem 0.88rem;
+    border: 1px solid rgb(255 255 255 / 0.1);
     border-radius: 0.24rem;
-    background: rgb(10 11 15 / 0.58);
+    background: #101116;
   }
 
-  .rw-report-panel-title {
+  .rw-br-panel-head {
     display: flex;
     align-items: center;
-    gap: 0.4rem;
-    margin: 0 0 0.55rem;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding-bottom: 0.4rem;
+    border-bottom: 1px solid rgb(255 255 255 / 0.08);
+  }
+
+  .rw-br-panel-head span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
     color: #dcdfe6;
     font-family: var(--font-mono);
-    font-size: 0.62rem;
-    font-weight: 700;
+    font-size: 0.56rem;
+    font-weight: 800;
     letter-spacing: 0.08em;
-    text-transform: uppercase;
   }
 
-  .rw-report-empty {
+  .rw-br-panel-head em {
+    color: #6e7584;
+    font-family: var(--font-mono);
+    font-size: 0.5rem;
+    font-style: normal;
+    font-weight: 800;
+  }
+
+  .rw-br-alert-chip {
+    padding: 0.1rem 0.34rem;
+    border-radius: 0.12rem;
+    background: rgb(239 68 68 / 0.2);
+    color: #f87171 !important;
+  }
+
+  .rw-br-empty {
     margin: 0;
-    color: #858c9b;
-    font-size: 0.78rem;
+    color: #7c8494;
+    font-size: 0.74rem;
   }
 
-  .rw-report-list {
+  /* Injury Wire */
+  .rw-br-inj-list {
     display: grid;
-    gap: 0.4rem;
+    gap: 0.28rem;
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
-  .rw-report-list li {
+  .rw-br-inj-list li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    padding: 0.36rem 0.5rem;
+    border-radius: 0.18rem;
+    border-left: 2.5px solid #3b4052;
+    background: #161820;
+  }
+
+  .rw-br-inj-list li[data-user='true'] {
+    border-left-color: #ef4444;
+    background: rgb(239 68 68 / 0.12);
+  }
+
+  .rw-br-inj-copy {
+    display: grid;
+    min-width: 0;
+    line-height: 1.18;
+  }
+
+  .rw-br-inj-copy strong {
+    font-size: 0.76rem;
+    color: #f8f9fb;
+  }
+
+  .rw-br-inj-copy span {
+    color: #8c93a5;
+    font-family: var(--font-mono);
+    font-size: 0.52rem;
+    text-transform: uppercase;
+  }
+
+  .rw-br-out-badge {
+    flex: none;
+    padding: 0.14rem 0.38rem;
+    border-radius: 0.14rem;
+    background: rgb(239 68 68 / 0.18);
+    color: #f87171;
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
+    font-weight: 800;
+  }
+
+  .rw-br-tired {
+    display: grid;
+    gap: 0.32rem;
+    padding-top: 0.45rem;
+    border-top: 1px solid rgb(255 255 255 / 0.08);
+  }
+
+  .rw-br-sub {
+    color: #f59e0b;
+    font-family: var(--font-mono);
+    font-size: 0.5rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+  }
+
+  .rw-br-tired-chips {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
+    gap: 0.3rem;
+  }
+
+  .rw-br-tired-chips span {
+    padding: 0.16rem 0.42rem;
+    border-radius: 0.14rem;
+    background: rgb(245 158 11 / 0.14);
+    color: #fcd34d;
+    font-size: 0.64rem;
+  }
+
+  /* Mini Meters */
+  .rw-br-meters {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.45rem;
+  }
+
+  .rw-br-meter-card {
+    display: grid;
+    gap: 0.16rem;
+    padding: 0.48rem 0.55rem;
+    border: 1px solid rgb(255 255 255 / 0.08);
+    border-radius: 0.18rem;
+    background: #161820;
+  }
+
+  .rw-br-meter-card span {
+    color: #6e7584;
+    font-family: var(--font-mono);
+    font-size: 0.46rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+  }
+
+  .rw-br-meter-card strong {
+    font-family: var(--font-display);
+    font-size: 1.35rem;
+    font-weight: 800;
+    line-height: 1;
+  }
+
+  .rw-br-mini-track {
+    height: 3px;
+    border-radius: 999px;
+    background: #252834;
+    overflow: hidden;
+  }
+
+  .rw-br-mini-track i {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+  }
+
+  /* Award Movement */
+  .rw-br-race-list {
+    display: grid;
+    gap: 0.28rem;
+    margin: 0;
+    padding: 0.4rem 0 0;
+    border-top: 1px solid rgb(255 255 255 / 0.08);
+    list-style: none;
+  }
+
+  .rw-br-race-list li {
+    display: flex;
+    align-items: center;
     justify-content: space-between;
-    gap: 0.25rem 0.75rem;
+    gap: 0.6rem;
+    padding: 0.34rem 0.48rem;
+    border-radius: 0.16rem;
+    background: #161820;
+  }
+
+  .rw-br-race-copy {
+    display: grid;
+    line-height: 1.15;
+  }
+
+  .rw-br-race-copy strong {
     font-size: 0.76rem;
   }
 
-  .rw-report-list li[data-user='true'] .rw-report-list-main strong {
-    color: #fff;
+  .rw-br-race-copy span {
+    color: #7c8494;
+    font-family: var(--font-mono);
+    font-size: 0.5rem;
+    text-transform: uppercase;
   }
 
-  .rw-report-list-main {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.35rem;
-    min-width: 0;
-  }
-
-  .rw-report-list-main strong {
-    color: #f1f3f7;
-    font-weight: 700;
-  }
-
-  .rw-report-list-main span {
-    color: #8c93a1;
-  }
-
-  .rw-report-list-meta {
+  .rw-br-move {
     display: inline-flex;
     align-items: center;
-    gap: 0.25rem;
-    color: #b2b8c4;
+    gap: 0.2rem;
+    padding: 0.14rem 0.38rem;
+    border-radius: 0.14rem;
+    background: #232632;
+    color: #9ca3b0;
     font-family: var(--font-mono);
-    font-size: 0.62rem;
-    text-transform: uppercase;
+    font-size: 0.5rem;
+    font-weight: 800;
   }
 
-  .rw-report-subtitle {
-    margin: 0.75rem 0 0.35rem;
-    color: #959ca9;
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+  .rw-br-move[data-move='up'] {
+    background: rgb(34 197 94 / 0.18);
+    color: #4ade80;
+  }
+  .rw-br-move[data-move='down'] {
+    background: rgb(239 68 68 / 0.18);
+    color: #f87171;
+  }
+  .rw-br-move[data-move='new'] {
+    background: rgb(212 245 54 / 0.2);
+    color: #d4f536;
   }
 
-  .rw-report-tired {
+  /* Sticky Footer */
+  .rw-br-foot {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.72rem 1.05rem;
+    border-top: 1px solid rgb(255 255 255 / 0.1);
+    background: #0d0e13;
+    flex: none;
   }
 
-  .rw-tired-chip {
-    padding: 0.22rem 0.45rem;
-    border-radius: 999px;
-    background: #242733;
-    color: #dcdfe6;
-    font-size: 0.7rem;
-  }
-
-  .rw-report-form {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.5rem;
-    margin: 0 0 0.65rem;
-  }
-
-  .rw-report-form dt {
-    color: #858c9b;
+  .rw-br-foot-hint {
+    color: #6e7584;
     font-family: var(--font-mono);
-    font-size: 0.55rem;
+    font-size: 0.54rem;
     font-weight: 700;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
   }
 
-  .rw-report-form dd {
-    margin: 0.12rem 0 0;
-    color: #f8f9fb;
-    font-family: var(--font-display);
-    font-size: 0.95rem;
-    font-weight: 700;
-    line-height: 1.1;
-  }
-
-  .rw-report-races {
-    padding-top: 0.55rem;
-    border-top: 1px solid rgba(255, 255, 255, 0.09);
-  }
-
-  .rw-report-actions {
-    display: flex;
-    justify-content: flex-end;
+  @media (max-width: 520px) {
+    .rw-br-foot-hint {
+      display: none;
+    }
+    .rw-br-foot {
+      justify-content: flex-end;
+    }
   }
 </style>

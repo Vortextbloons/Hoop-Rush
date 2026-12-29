@@ -38,24 +38,25 @@ export function rewriteTeamExternalId(
 }
 
 /**
- * Transparent dark-surface crest candidates for a franchise in a season.
- * Respects era-authentic historical logos first (e.g. Seattle SuperSonics,
- * New Orleans Hornets, New Jersey Nets). When a lineage segment uses the
- * modern NBA CDN vector (`global/L/logo.svg`), prefers its official dark-mode
- * twin (`global/D/logo.svg`) so black wordmarks (Spurs, Bulls, Nets) stay crisp.
+ * Era-accurate crest candidates for a franchise in a season.
+ * 1. Historical lineage marks (SuperSonics, NJ Nets, NO Hornets, Vancouver Grizzlies,
+ *    Washington Bullets, etc.) ALWAYS come first so relocated/renamed teams display
+ *    their actual era logo instead of the modern franchise mark.
+ * 2. When no historical mark exists (or as fallback), prefers NBA CDN's official
+ *    dark-surface vector (`global/D/logo.svg`) so black wordmarks (Spurs, Bulls, Nets)
+ *    stay razor-sharp on obsidian UI, then `global/L/logo.svg`.
  */
 export function rewriteTeamLogoCandidates(
   manifest: HoopRushManifest,
   franchiseId: string,
   seasonKey: string,
 ): string[] {
-  const darkSvgs: string[] = [];
-  const transparent: string[] = [];
-  const legacy: string[] = [];
+  const historical: string[] = [];
+  const modernDark: string[] = [];
+  const modernLight: string[] = [];
   const pushUnique = (list: string[], url: string): void => {
     if (url && !list.includes(url)) list.push(url);
   };
-  let hasHistoricalMark = false;
   for (const segment of manifest.franchiseLineage) {
     if (segment.modernFranchiseId !== franchiseId) continue;
     const from = segment.validFromSeasonKey;
@@ -65,28 +66,18 @@ export function rewriteTeamLogoCandidates(
       const url = candidate.url;
       if (!url) continue;
       if (url.includes('cdn.nba.com/logos/nba/') && url.includes('/global/L/logo.svg')) {
-        pushUnique(darkSvgs, url.replace('/global/L/logo.svg', '/global/D/logo.svg'));
-        pushUnique(transparent, url);
-      } else if (url.toLowerCase().endsWith('.gif')) {
-        hasHistoricalMark = true;
-        pushUnique(legacy, url);
+        pushUnique(modernDark, url.replace('/global/L/logo.svg', '/global/D/logo.svg'));
+        pushUnique(modernLight, url);
       } else {
-        hasHistoricalMark = true;
-        pushUnique(transparent, url);
+        pushUnique(historical, url);
       }
     }
   }
-  // Only fall back to the modern franchise dark SVG when no historical logo exists
-  // for this season (avoids showing OKC Thunder for the 2003-04 Seattle SuperSonics).
-  if (!hasHistoricalMark) {
-    const externalId = rewriteTeamExternalId(manifest, franchiseId);
-    if (externalId !== null) {
-      const darkUrl = `https://cdn.nba.com/logos/nba/${externalId}/global/D/logo.svg`;
-      if (!darkSvgs.includes(darkUrl)) darkSvgs.unshift(darkUrl);
-    }
-    return [...darkSvgs, ...transparent, ...legacy];
+  const externalId = rewriteTeamExternalId(manifest, franchiseId);
+  if (externalId !== null) {
+    pushUnique(modernDark, `https://cdn.nba.com/logos/nba/${externalId}/global/D/logo.svg`);
   }
-  return [...transparent, ...legacy, ...darkSvgs];
+  return [...historical, ...modernDark, ...modernLight];
 }
 
 export function rewriteHeadshotPlayer(

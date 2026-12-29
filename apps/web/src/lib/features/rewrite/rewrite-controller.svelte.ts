@@ -472,6 +472,156 @@ export class RewriteController {
     }
   }
 
+  /**
+   * Simulates the user's current playoff series one game at a time so the
+   * symmetrical bracket scores tick live until the series ends (or user hits STOP).
+   */
+  async simulatePlayoffSeries(): Promise<void> {
+    if (this.busy || this.simulating) return;
+    const run = this.activeRun;
+    const scenario = this.activeScenario();
+    if (run === null || scenario === null) return;
+    if (run.status !== 'active' || run.completedRegularSlots < 82) return;
+
+    const findActiveUserSeries = (state: RewriteRunState) => {
+      for (const s of state.playoffs.series) {
+        if (s.highTeamId !== scenario.teamId && s.lowTeamId !== scenario.teamId) continue;
+        const needed = s.round === 1 && scenario.firstRoundBestOf === 5 ? 3 : 4;
+        const highWins = s.games.filter((g) => g.winnerTeamId === s.highTeamId).length;
+        const lowWins = s.games.filter((g) => g.winnerTeamId === s.lowTeamId).length;
+        if (highWins < needed && lowWins < needed) return s;
+      }
+      return null;
+    };
+
+    const startingSeries = findActiveUserSeries(run);
+    const targetSeriesId = startingSeries?.seriesId ?? null;
+    const maxGames =
+      startingSeries !== null
+        ? (startingSeries.round === 1 && scenario.firstRoundBestOf === 5 ? 5 : 7) -
+          startingSeries.games.length
+        : 7;
+    const total = Math.max(1, maxGames);
+
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    this.simulating = true;
+    this.stopRequested = false;
+    this.error = null;
+    this.progress = { completed: 0, total };
+    this.blockReport = null;
+
+    const before = run;
+    let current = run;
+    let completed = 0;
+
+    try {
+      const profile = await this.#profileFor(scenario);
+      const worker = (this.#worker ??= this.#createWorker());
+
+      // Guard against unexpected stalls while advancing sibling series.
+      for (let step = 0; step < 12; step += 1) {
+        if (this.#disposed || this.stopRequested) break;
+        if (current.status !== 'active') break;
+
+        const gamesBefore = current.games.length;
+        const next = await worker.simulatePlayoff(current, scenario, profile);
+        current = next;
+
+        const userGame = current.games
+          .slice(gamesBefore)
+          .find(
+            (game) =>
+              game.phase === 'playoff' &&
+              (game.homeTeamId === scenario.teamId || game.awayTeamId === scenario.teamId),
+          );
+        if (userGame !== undefined) completed += 1;
+
+        const userHome = userGame?.homeTeamId === scenario.teamId;
+        const opponentId =
+          userGame === undefined ? null : userHome ? userGame.awayTeamId : userGame.homeTeamId;
+        const opponent =
+          opponentId === null
+            ? undefined
+            : scenario.teams.find((team) => team.teamId === opponentId);
+
+        if (!this.#disposed) {
+          this.activeRun = current;
+          this.upsertRun(current);
+          this.progress = {
+            completed: Math.min(total, completed),
+            total,
+            ...(userGame === undefined || opponent === undefined
+              ? {}
+              : {
+                  latest: {
+                    slot: 0,
+                    userGameId: userGame.gameId,
+                    opponentAbbreviation: opponent.abbreviation,
+                    userPoints: userHome ? userGame.homePoints : userGame.awayPoints,
+                    opponentPoints: userHome ? userGame.awayPoints : userGame.homePoints,
+                    won: userHome
+                      ? userGame.homePoints > userGame.awayPoints
+                      : userGame.awayPoints > userGame.homePoints,
+                  },
+                }),
+          };
+        }
+
+        // Stop as soon as the tracked series concludes (or season finishes).
+        if (current.status !== 'active') break;
+        if (targetSeriesId !== null) {
+          const tracked = current.playoffs.series.find((s) => s.seriesId === targetSeriesId);
+          if (tracked !== undefined) {
+            const needed = tracked.round === 1 && scenario.firstRoundBestOf === 5 ? 3 : 4;
+            const highWins = tracked.games.filter(
+              (g) => g.winnerTeamId === tracked.highTeamId,
+            ).length;
+            const lowWins = tracked.games.filter(
+              (g) => g.winnerTeamId === tracked.lowTeamId,
+            ).length;
+            if (highWins >= needed || lowWins >= needed) break;
+          }
+        } else if (findActiveUserSeries(current) !== null) {
+          // Was catching up between rounds; stop once the next series is ready.
+          break;
+        }
+
+        if (
+          !this.stopRequested &&
+          !this.#disposed &&
+          this.simSpeed === 'normal' &&
+          !isLiteMode() &&
+          !reducedMotion
+        ) {
+          await sleep(280);
+        }
+      }
+
+      if (current !== before) {
+        await this.#persist(current);
+        if (!this.#disposed) {
+          this.activeRun = current;
+          this.upsertRun(current);
+          this.blockReport = buildBlockReport(before, current, scenario, 'playoff');
+          if (current.status === 'completed') await this.#awardAchievements(current, scenario);
+        }
+      }
+    } catch (error) {
+      if (current !== before) {
+        await this.#persist(current).catch(() => undefined);
+      }
+      if (!this.#disposed) this.error = errorMessageOf(error);
+    } finally {
+      this.simulating = false;
+      this.stopRequested = false;
+      this.progress = null;
+    }
+  }
+
   stampState(scenarioId: string): {
     readonly status: 'unplayed' | 'in-progress' | 'matched' | 'rewrote' | 'fell-short';
     readonly revisionist: boolean;
@@ -589,14 +739,36 @@ function buildBlockReport(
     if (result.won) runWins += 1;
     else runLosses += 1;
   }
+  // Track running playoff series wins/losses for each seriesId so postseason rows
+  // display "2–0", "3–0", "3–1", "4–1" instead of repeating the regular-season record.
+  const seriesRunning = new Map<string, { wins: number; losses: number }>();
+  for (const game of before.games) {
+    if (game.phase !== 'playoff' || game.seriesId === null) continue;
+    const result = userGameResult(game, userTeamId);
+    if (result === null) continue;
+    const cur = seriesRunning.get(game.seriesId) ?? { wins: 0, losses: 0 };
+    if (result.won) cur.wins += 1;
+    else cur.losses += 1;
+    seriesRunning.set(game.seriesId, cur);
+  }
   const games: RewriteBlockGame[] = [];
   for (const game of userGames) {
     const side = game.homeTeamId === userTeamId ? 'home' : 'away';
     const result = userGameResult(game, userTeamId);
     if (result === null) continue;
+    let rowRecord: { wins: number; losses: number };
     if (game.phase === 'regular') {
       if (result.won) runWins += 1;
       else runLosses += 1;
+      rowRecord = { wins: runWins, losses: runLosses };
+    } else if (game.seriesId !== null) {
+      const cur = seriesRunning.get(game.seriesId) ?? { wins: 0, losses: 0 };
+      if (result.won) cur.wins += 1;
+      else cur.losses += 1;
+      seriesRunning.set(game.seriesId, cur);
+      rowRecord = { wins: cur.wins, losses: cur.losses };
+    } else {
+      rowRecord = { wins: runWins, losses: runLosses };
     }
     const opponentTeamId = side === 'home' ? game.awayTeamId : game.homeTeamId;
     const opponent = teamOf(scenario, opponentTeamId);
@@ -609,7 +781,7 @@ function buildBlockReport(
       won: result.won,
       userPoints: result.userPoints,
       opponentPoints: result.opponentPoints,
-      record: { wins: runWins, losses: runLosses },
+      record: rowRecord,
       roundLabel: roundLabelOf(game),
     });
   }
