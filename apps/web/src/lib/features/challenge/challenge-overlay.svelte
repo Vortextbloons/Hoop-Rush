@@ -198,7 +198,7 @@
         </a>
       {/if}
       {#if phase === 'error' && error}
-        <p class="w-full text-sm text-destructive">Couldn’t finish the run. Try again.</p>
+        <p class="w-full text-sm text-destructive">Couldn't finish the run. Try again.</p>
       {/if}
     </div>
   </div>

@@ -17,6 +17,10 @@ bun run --filter @hoop-rush/cli gen-collection-catalog
 bun run hoop-rush data validate
 ```
 
+Run `bun scripts/annotate-markers.mjs --recheck` to re-probe every packaged
+player and repair stale headshot availability flags. Transient lookup failures
+never overwrite a player's existing flag.
+
 Only basketball biography thumbnails are accepted. Existing photo URLs are kept;
 players whose articles have no suitable image retain their existing fallback.
 The Basketball Reference pass uses the existing verified NBA-to-BBRef ID mapping

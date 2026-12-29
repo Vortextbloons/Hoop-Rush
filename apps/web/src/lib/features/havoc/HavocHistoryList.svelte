@@ -12,7 +12,6 @@
 <LeagueHistoryList
   eyebrow="Hoop Havoc · Hall of Freaks"
   title="Hall of Freaks"
-  description="Every squad has a story. Revisit your seasons, wildest powers, and greatest runs."
   homeHref={resolve('havoc/')}
   homeLabel="Back to Havoc"
   loading={state.loading}
@@ -20,7 +19,6 @@
   error={state.error}
   hasEntries={state.entries.length > 0}
   emptyTitle="No Havoc runs yet"
-  emptyMessage="Draft a lineup and play the 82-game challenge."
   emptyActionLabel="Start a Havoc run"
   shellAttributes={{ 'data-havoc-history': true }}
 >

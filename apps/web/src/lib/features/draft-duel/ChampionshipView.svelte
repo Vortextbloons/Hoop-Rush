@@ -448,7 +448,7 @@
               class="m-0 text-sm font-semibold text-positive max-[640px]:text-balance"
               data-state="confirmed"
             >
-              Rematch confirmed — the new series is being prepared.
+              Rematch confirmed. Preparing the new series.
             </p>
           {:else if rematchRequested}
             <p class="m-0 text-sm font-semibold max-[640px]:text-balance" data-state="requested">

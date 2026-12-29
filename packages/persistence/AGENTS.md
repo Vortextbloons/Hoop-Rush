@@ -59,14 +59,16 @@ Record-level schemas live here; domain schemas live in
 - **Atomic commits**: checkpoint writes commit in one transaction; pending
   blocks are deleted in the same transaction as the state they supersede.
   Never commit state and clear pendings separately.
-- **Cap Rush save layout.** Save schema 4 stores the immutable `locked` inputs
+- **Cap Rush save layout.** Save schema 5 stores the immutable `locked` inputs
   once in `capRushLockedInputs` (`{ runId, digest, locked }`) and keeps only a
-  `{ runId, digest }` reference in `capRushActive`. League score rows in
-  `capRushLeagueResults` back `listLeagueResults`; full boxes stay in
-  `capRushLeagueGames`. Only save schema 4 is readable: an older active row
-  reports `unsupported` so the player abandons that run, and older completed
-  history rows are skipped so the history list still loads. Discard must remove
-  only the run's rows; never clear profile stores when rejecting an old save.
+  `{ runId, digest }` reference in `capRushActive`. League boxes live once in
+  `capRushLeagueGames` (Dexie v34 dropped the duplicate `capRushLeagueResults`
+  and `capRushLeagueAggregates` stores); `listLeagueResults` and
+  `readLeagueAggregate` derive from `capRushLeagueGames`. Only save schema 5 is
+  readable: an older active row reports `unsupported` so the player abandons
+  that run, and older completed history rows are skipped so the history list
+  still loads. Discard must remove only the run's rows; never clear profile
+  stores when rejecting an old save.
 - **Cap Rush worker wire**: a job carries `locked` on the first request a
   worker sees for a run and only `runId` afterwards. `hasLeague` tells the
   parallel wrapper how to partition without the locked payload.

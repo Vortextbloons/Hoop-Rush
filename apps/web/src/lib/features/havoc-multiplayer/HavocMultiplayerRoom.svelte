@@ -233,7 +233,7 @@
   {:else if !controller.snapshot}
     <RoomGateState
       eyebrow="Havoc room"
-      title="Couldn’t open this room"
+      title="Couldn't open this room"
       error={controller.error}
       onretry={() => void controller.retryAttach()}
       backHref={resolve('/multiplayer')}
@@ -267,17 +267,12 @@
         class="mt-5 grid items-start gap-5 min-[900px]:grid-cols-[minmax(0,1.2fr)_minmax(320px,0.8fr)]"
       >
         <Panel padding="md" class="grid gap-3">
-          <p class="ui-label">{isHost ? 'Bring your opponent' : 'You’re in'}</p>
+          <p class="ui-label">{isHost ? 'Bring your opponent' : "You're in"}</p>
           <SectionHeading
             title={isHost ? 'Your room. Your invite.' : 'The matchup is set.'}
             level={2}
             size="lg"
           />
-          <p class="text-sm leading-relaxed text-muted-foreground">
-            {isHost
-              ? 'Share the room code or invite link from the header. Start the draft once your opponent is online.'
-              : 'Stay in this room. The host starts the draft once both players are online.'}
-          </p>
         </Panel>
 
         <Panel padding="md" class="grid gap-3.5">

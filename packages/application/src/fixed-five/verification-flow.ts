@@ -144,7 +144,7 @@ export class FixedFiveVerificationFlow extends FixedFiveFlowBase<
     this.completedPairKey = null;
     this.completeNotReady = false;
     this.saveVerifyGuards();
-    this.host.setNotice('Server verification is available — continuing with receipt flow.');
+    this.host.setNotice('Server verification available. Continuing.');
   }
 
   retry(): void {
@@ -299,7 +299,7 @@ export class FixedFiveVerificationFlow extends FixedFiveFlowBase<
         if (this.host.isDisposed()) return;
         if (!failed) {
           this.failSent = false;
-          this.host.setNotice('Mismatch recorded — will retry marking the room once synced.');
+          this.host.setNotice('Mismatch recorded. Will retry after sync.');
           this.host.publish();
         }
       });
@@ -365,9 +365,7 @@ export class FixedFiveVerificationFlow extends FixedFiveFlowBase<
           const out = await this.deps.transport.complete(this.roomId, receiptId);
           if (this.host.isDisposed()) return false;
           if (!out.completed) {
-            this.host.setNotice(
-              'Completion not ready yet — waiting for the matching confirmation.',
-            );
+            this.host.setNotice('Waiting for the matching confirmation.');
             this.host.publish();
           }
           await this.host.sync();
@@ -506,9 +504,7 @@ export class FixedFiveVerificationFlow extends FixedFiveFlowBase<
         this.verificationReceipt = null;
         this.verificationError = null;
         if (!this.host.isDisposed()) {
-          this.host.setNotice(
-            'Verification receipt was rejected — rebuilding it from the accepted log.',
-          );
+          this.host.setNotice('Verification receipt rejected. Rebuilding it.');
         }
       } else if (rejectionCode === 'invalid-receipt') {
         if (!this.host.isDisposed()) {
@@ -518,9 +514,7 @@ export class FixedFiveVerificationFlow extends FixedFiveFlowBase<
       } else if (isMissingFunctionError(e)) {
         this.markReceiptsUnsupported();
       } else if (!this.host.isDisposed()) {
-        this.host.setNotice(
-          'Verification receipt is ready but not stored yet — retrying after the next sync.',
-        );
+        this.host.setNotice('Verification receipt ready. Retrying storage after sync.');
       }
       this.host.publish();
       if (!this.host.isDisposed()) void this.host.sync();

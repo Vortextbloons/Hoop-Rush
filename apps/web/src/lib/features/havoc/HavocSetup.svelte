@@ -70,10 +70,7 @@
       </ActionRow>
     </Panel>
   {:else}
-    <PageHeader
-      eyebrow="Hoop Havoc · Anything but ordinary"
-      description="Build a starting five with outrageous basketball mutations. Send them into an 82-game season. See just how far your freaks can go."
-    >
+    <PageHeader eyebrow="Hoop Havoc · Anything but ordinary">
       {#snippet title()}Real legends.<br /><span>Unreal powers.</span>{/snippet}
       {#snippet actions()}
         <ActionLink tone="secondary" href={resolve('havoc/history/')}>Run history</ActionLink>
@@ -91,17 +88,10 @@
         </Button>
       {/snippet}
     </ActionRow>
-    <ol class="h-steps">
-      <li><strong>1</strong> Pick five powered-up legends</li>
-      <li><strong>2</strong> Launch your automatic season</li>
-      <li><strong>3</strong> Reveal your squad's final report</li>
-    </ol>
     <Disclosure summary="How does Havoc work?">
       <p class="h-copy">
-        Choose one player for each position, PG through C. Every card has powers and tradeoffs. You
-        get one reroll for the entire draft. No guarantees: rarer powers can backfire. Once your
-        five are locked, the full season simulates automatically, followed by the same season
-        without powers so you can compare the results.
+        One player per position, PG through C. One reroll for the whole draft. Rare powers can
+        backfire. Your locked five play 82 games with powers, then the same 82 without.
       </p>
     </Disclosure>
   {/if}

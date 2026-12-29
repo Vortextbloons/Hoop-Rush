@@ -194,7 +194,7 @@
 </script>
 
 <svelte:head>
-  <title>Multiplayer — Hoop Rush</title>
+  <title>Multiplayer | Hoop Rush</title>
 </svelte:head>
 
 {#snippet usersFactIcon()}<Users size={14} aria-hidden="true" />{/snippet}
@@ -211,7 +211,6 @@
       : view === 'join'
         ? 'Join a room'
         : 'Choose your match'}
-    description="One room. Every mode. Play again with the same opponent."
   >
     {#snippet actions()}
       {#if lastRoomId}
@@ -269,10 +268,6 @@
             />
           {/each}
         </div>
-        <div class="flex items-center gap-2.5 py-5 text-xs leading-relaxed text-muted-foreground">
-          <LockKeyhole size={17} aria-hidden="true" class="shrink-0" />
-          <p>Just you and your opponent. Every room uses a private 4-digit invite code.</p>
-        </div>
       </div>
     {/if}
     <aside
@@ -305,9 +300,6 @@
         {#if view === 'choose'}
           <p class="ui-label">Multiplayer</p>
           <h2 class="font-display text-2xl font-extrabold">Pick your matchup</h2>
-          <p class="mt-2 mb-6 text-[13px] leading-[1.7] text-muted-foreground">
-            Create a room to choose a game, or join any mode with your opponent’s code.
-          </p>
           <div class="mt-6 grid gap-3">
             <Button class="w-full" disabled={busy} onclick={openCreate}>
               Create a room <ArrowRight size={18} aria-hidden="true" />
@@ -360,15 +352,11 @@
           <Button class="w-full" onclick={startCreate} disabled={busy || !adapter}>
             {busy ? 'Please wait…' : 'Create room'}<ArrowRight size={18} aria-hidden="true" />
           </Button>
-          <p class="mt-3 text-center text-[10px] leading-[1.5] text-muted-foreground">
-            You’ll land in the room lobby with a 4-digit code to share. Start once your opponent
-            joins.
-          </p>
         {:else}
           <p class="ui-label">Meet on the court</p>
           <h2 class="mt-4.5 font-display text-[32px] font-extrabold">Join your opponent</h2>
           <p class="mt-2 mb-6 text-[13px] leading-[1.7] text-muted-foreground">
-            Enter your host’s 4-digit code. The game mode is picked automatically.
+            Enter the 4-digit code from your host.
           </p>
           <form
             onsubmit={(event) => {

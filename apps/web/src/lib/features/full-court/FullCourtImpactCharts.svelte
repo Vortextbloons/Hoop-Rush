@@ -70,7 +70,6 @@
   {#if components.length > 0}
     <section aria-label="Impact model breakdown">
       <h4 class="text-sm font-semibold">Model breakdown</h4>
-      <p class="text-xs text-muted-foreground">Equal average of three complementary metrics</p>
       <dl class="mt-2 grid gap-2 sm:grid-cols-3">
         {#each components as component (component.key)}
           <div class="rounded-lg border border-line-soft bg-surface-1 px-3 py-2.5">
@@ -105,7 +104,6 @@
   {#if factors.length > 0}
     <section>
       <h4 class="text-sm font-semibold">Box-score production</h4>
-      <p class="text-xs text-muted-foreground">Percentile among league rotation players</p>
       <dl class="mt-2 grid gap-x-5 gap-y-1 sm:grid-cols-2">
         {#each factors as factor (factor.key)}
           <div class="flex justify-between gap-2 text-sm">

@@ -85,7 +85,8 @@ def flush_cache() -> None:
             _dirty = 0
 
 
-def _head_check(external_id: str) -> bool:
+def _head_check(external_id: str) -> bool | None:
+    """Return True/False for a definitive CDN answer, None when the check failed."""
     import requests
 
     try:
@@ -95,25 +96,31 @@ def _head_check(external_id: str) -> bool:
             timeout=REQUEST_TIMEOUT,
             allow_redirects=True,
         )
-        if resp.status_code != 200:
-            return False
-        content_length = resp.headers.get("Content-Length")
-        if content_length is None:
-            return True
-        return int(content_length) != NBA_PLACEHOLDER_BYTES
     except Exception:
+        return None
+    if resp.status_code == 404:
         return False
+    if resp.status_code != 200:
+        return None
+    content_length = resp.headers.get("Content-Length")
+    if content_length is None:
+        return True
+    try:
+        return int(content_length) != NBA_PLACEHOLDER_BYTES
+    except ValueError:
+        return None
 
 
-def nba_headshot_available(external_id: str) -> bool:
-    """Return True when the NBA CDN hosts a non-placeholder headshot for this player."""
+def nba_headshot_available(external_id: str) -> bool | None:
+    """Return True/False when the NBA CDN status is known, None on lookup failure."""
     _ensure_loaded()
     with _cache_lock:
         if external_id in _cache:
             return _cache[external_id]
 
     available = _head_check(external_id)
-    _record(external_id, available)
+    if available is not None:
+        _record(external_id, available)
     return available
 
 
@@ -149,14 +156,17 @@ def annotate_nba_headshots(
             futures = [executor.submit(check_one, external_id) for external_id in uncached]
             for future in as_completed(futures):
                 external_id, available = future.result()
-                _record(external_id, available)
+                if available is not None:
+                    _record(external_id, available)
 
     for player in pending:
         external_id = str(player.get("playerExternalId", ""))
         if not external_id:
             continue
         with _cache_lock:
-            available = _cache.get(external_id, False)
+            available = _cache.get(external_id)
+        if available is None:
+            continue
         alt_ids = dict(player.get("altIds") or {})
         alt_ids["nbaHeadshotAvailable"] = available
         player["altIds"] = alt_ids

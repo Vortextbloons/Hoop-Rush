@@ -19,7 +19,7 @@ export function friendlyMultiplayerError(
       'name not resolved',
     ].some((part) => lower.includes(part))
   )
-    return 'Can’t reach the online lobby. Check your connection and try again.';
+    return "Can't reach the online lobby. Check your connection and try again.";
   if (
     lower.includes('anonymous sign-ins are disabled') ||
     lower.includes('anonymous sign ins are disabled')

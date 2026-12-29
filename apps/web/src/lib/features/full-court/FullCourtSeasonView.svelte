@@ -686,9 +686,7 @@
   {#if awards !== null}
     <FullCourtAwardsPanel {awards} {userTeamId} {art} />
   {:else}
-    <Panel as="section" padding="md" aria-label="Full Court awards">
-      <p class="text-xs text-muted-foreground">Play a game to populate award races.</p>
-    </Panel>
+    <Panel as="section" padding="md" aria-label="Full Court awards"></Panel>
   {/if}
 {/snippet}
 
@@ -756,9 +754,7 @@
       tone="warning"
       title="Unsaved coaching changes"
       actions={onEditGamePlan ? reviewCoachingAction : null}
-    >
-      <p>Simulation uses your saved plan.</p>
-    </Alert>
+    ></Alert>
   {/if}
   {#if section === 'league'}
     {@render leaguePanel()}

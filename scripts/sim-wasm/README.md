@@ -1,9 +1,10 @@
 # Simulation Rust/Wasm build and possession layout
 
-Standard games use `game.rs`. Havoc and Cap Rush use `possession.rs` for
+All games use the single shared `possession.rs` Rust/Wasm kernel for
 possessions, participant state, mutations, scoring attribution, event/scoring
 ledgers, and apron rules. TypeScript validates inputs, prepares probability tables,
-coordinates games and decodes final results. Auditing stays in TypeScript.
+coordinates game loops (`src/sim/game.ts`) and decodes final results. Semantic
+auditing stays in TypeScript tests.
 
 ## Building the module
 
@@ -18,9 +19,8 @@ Rust 1.97.0 was used for the initial production artifact. The build uses edition
 symbols. No Cargo dependencies or wasm-bindgen installation are required.
 Temporary compiled files are removed after generation.
 
-Commit `packages/engine/src/sim/wasm/game.rs` and the generated
-`game-wasm.gen.ts` together, and the shared trip `possession.rs` with
-`possession-wasm.gen.ts`. Normal app builds and CI consume those generated
+Commit `packages/engine/src/sim/wasm/possession.rs` and the generated
+`possession-wasm.gen.ts` together. Normal app builds and CI consume that generated
 modules without requiring Rust. The source fingerprint test rejects stale
 artifacts. The modules are loaded synchronously from bundled bytes: no fetch,
 URL configuration, platform-specific loader, or async public API is needed.

@@ -24,7 +24,7 @@
 </script>
 
 <svelte:head>
-  <title>Cap Rush History — Hoop Rush</title>
+  <title>Cap Rush History | Hoop Rush</title>
 </svelte:head>
 
 {#if serviceError !== null}

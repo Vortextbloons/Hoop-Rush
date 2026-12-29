@@ -68,11 +68,11 @@
         ? 'You won the series.'
         : 'Opponent won the series.';
     }
-    if (current === 7) return 'Game 7 — winner takes the series.';
+    if (current === 7) return 'Game 7. Winner takes the series.';
     if (current !== null && (series.p1Wins === 3 || series.p2Wins === 3)) {
       const trailing = series.p1Wins === 3 ? 'p2' : 'p1';
       const trailingLabel = trailing === localParticipantId ? 'you' : 'the opponent';
-      return `Elimination game — ${trailingLabel} must win Game ${String(current)}.`;
+      return `Elimination game. ${trailingLabel} must win Game ${String(current)}.`;
     }
     return 'First to four wins the series.';
   });

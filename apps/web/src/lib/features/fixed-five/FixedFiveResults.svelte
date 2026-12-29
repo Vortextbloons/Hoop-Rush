@@ -536,7 +536,7 @@
                         <span class="text-[10px] font-normal text-muted-foreground">PPG</span>
                       </span>
                     {:else}
-                      <span class="text-sm text-muted-foreground">Slot {i + 1} — unknown</span>
+                      <span class="text-sm text-muted-foreground">Slot {i + 1} unknown</span>
                     {/if}
                   </li>
                 {/each}
@@ -861,9 +861,7 @@
             <ul class="mt-3 flex flex-col gap-2 font-mono text-[11px] text-muted-foreground">
               <li class="flex items-center gap-2">
                 <ShieldCheck class="h-4 w-4" />
-                {verified
-                  ? 'Verified locally against the accepted command log'
-                  : 'Verification receipt pending'}
+                {verified ? 'Verified locally' : 'Verification receipt pending'}
               </li>
               <li>Mode · {modeDetailLabel}</li>
               {#if digest}

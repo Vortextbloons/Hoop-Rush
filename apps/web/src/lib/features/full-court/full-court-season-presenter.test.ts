@@ -5,7 +5,11 @@ import {
   seedSchema,
   type FullCourtPlayoffScore,
 } from '@hoop-rush/data-contracts';
-import { createFullCourtSeasonCheckpoint, fullCourtPlayoffView } from '@hoop-rush/engine';
+import {
+  createFullCourtSeasonCheckpoint,
+  fullCourtPlayoffView,
+  type FullCourtPlayoffSeries,
+} from '@hoop-rush/engine';
 import {
   FULL_COURT_REVIEW_SLOTS,
   fullCourtGameDayReadiness,

@@ -144,7 +144,7 @@
         rerollEraSpent: draft.rerolls.eraSpent,
         complete: false,
         turn: true,
-        turnText: 'Your pick — simultaneous draft.',
+        turnText: 'Your pick. Simultaneous draft.',
       };
     }
     const duel = replay.state;
@@ -177,7 +177,7 @@
       complete: false,
       turn: isFixedFiveDraftTurn(replay, selfId),
       turnText: isFixedFiveDraftTurn(replay, selfId)
-        ? 'Your pick — alternating draft.'
+        ? 'Your pick. Alternating draft.'
         : 'Opponent is picking…',
     };
   });
@@ -207,7 +207,7 @@
       turnText: complete
         ? 'Both fives are set.'
         : turn
-          ? 'Your pick — snake draft.'
+          ? 'Your pick. Snake draft.'
           : 'Opponent is picking…',
       claimedPlayerIds: new Set(sandboxReplay.state.picks.map((p) => p.playerId)),
     };
@@ -645,7 +645,7 @@
           onSettled={() => {}}
         />
         {#if mode === 'duel' && !rollView.turn}
-          <p class="rival-watch" role="status">Watching live — your pool opens on your turn.</p>
+          <p class="rival-watch" role="status">Watching live. Your pool opens on your turn.</p>
         {/if}
       {/if}
       {#if !rollView.complete}

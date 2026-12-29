@@ -354,9 +354,7 @@
         <Button tone="secondary" onclick={onreplay}>Watch again</Button>
       {/if}
     {:else if awaitingContinue}
-      <div class="ready-copy">
-        <p class="ready-line">Review the box score, then continue when ready.</p>
-      </div>
+      <div class="ready-copy"></div>
       {#if onreplay !== null}
         <Button tone="secondary" onclick={onreplay}>Watch again</Button>
       {/if}
@@ -393,7 +391,7 @@
         {readyLabel}
       </Button>
     {:else}
-      <p class="ready-line">The next game opens once this result is accepted.</p>
+
     {/if}
   </footer>
 </Panel>

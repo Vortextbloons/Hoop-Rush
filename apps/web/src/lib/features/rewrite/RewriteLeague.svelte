@@ -192,12 +192,6 @@
     );
     return columns;
   }
-
-  const teamStatsNote = $derived(
-    visibleBoards.some((board) => board.group === 'team')
-      ? 'Team ratings use estimated possessions derived from box scores.'
-      : null,
-  );
 </script>
 
 {#snippet StandingsTable(title: string, rows: StandingsRows, compact: boolean)}
@@ -737,10 +731,6 @@
         </Panel>
       {/each}
     </section>
-
-    {#if teamStatsNote}
-      <p class="m-0 font-mono text-[0.56rem] text-[var(--rw-dim)]">{teamStatsNote}</p>
-    {/if}
   {:else}
     <!-- Dedicated Full-Width Symmetrical Playoff Bracket -->
     <RewriteBracket

@@ -148,7 +148,7 @@
                 Revisionist championship
               </p>
               <p class="mt-1 mb-0 text-[0.76rem] leading-[1.5] text-[#d5c7ad]">
-                Won it running {systemName(run.coaching.systemId)} instead of {scenario.coachName}’s
+                Won it running {systemName(run.coaching.systemId)} instead of {scenario.coachName}'s
                 native {systemName(scenario.nativeSystem)}. A different system, a different ending.
               </p>
             </div>
@@ -198,7 +198,7 @@
         {#if fidelity.revisionist}
           <b class="bcast-revisionist">Revisionist badge earned</b>
         {:else if fidelity.stamp === null}
-          Fell short — replay to stamp the card
+          Fell short. Replay to stamp the card
         {:else}
           Saved to the scenario shelf
         {/if}

@@ -116,7 +116,7 @@
           userTeam.roster.find((player) => player.playerId === playerId)?.displayName ?? playerId,
       );
     if (tiredStars.length === 0) return null;
-    return `${tiredStars.join(' & ')} carrying heavy legs — consider Recovery focus or lowering tier.`;
+    return `${tiredStars.join(' & ')} carrying heavy legs. Consider Recovery focus or lowering tier.`;
   });
 
   const focusMeta = $derived(

@@ -297,7 +297,7 @@
         class="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3"
       >
         <p class="text-sm text-muted-foreground" role="status">
-          Head-to-head game {h2hPendingGame} is next. Continue when you’re ready.
+          Head-to-head game {h2hPendingGame} is next. Continue when you're ready.
         </p>
         {#if onContinueH2H}
           <button

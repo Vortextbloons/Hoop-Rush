@@ -554,7 +554,7 @@
           size="md"
           align="start"
           title="Start your season"
-          description="Your draft is locked. Start the 82-game season when you are ready; opening a saved run never starts it automatically."
+          description="Draft locked. Start the season when ready."
         />
         <Button
           class="mt-4"
@@ -587,13 +587,7 @@
       <SectionHeading title="Build your roster" level={2} size="md" align="start" />
 
       <Panel as="section" padding="md" class="mt-4" aria-label="Start a Full Court run">
-        <SectionHeading
-          level={3}
-          size="sm"
-          align="start"
-          title="Choose your format"
-          description="Both formats open with four seeded perk offers. Buy up to two, then build your roster."
-        />
+        <SectionHeading level={3} size="sm" align="start" title="Choose your format" />
         <SegmentedControl
           class="mt-4"
           label="Full Court format"
@@ -620,7 +614,7 @@
           <p class="mt-2 text-[11px] leading-snug text-muted-foreground">
             {#if nextChaos}
               Chaos applies to either format: every opponent is a random themed roster from any era
-              — all centers, all guards, chuckers, brick walls — and {#if nextVariant === 'standard'}your
+              , all centers, all guards, chuckers and brick walls. {#if nextVariant === 'standard'}your
                 draft board is pure wildcard with no guaranteed star.{:else}your open-catalog draft
                 is unchanged.{/if}
             {:else}

@@ -23,7 +23,7 @@
 </script>
 
 <svelte:head>
-  <title>Hall of Freaks — Hoop Rush</title>
+  <title>Hall of Freaks | Hoop Rush</title>
 </svelte:head>
 
 {#if serviceError !== null}

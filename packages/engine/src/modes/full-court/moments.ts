@@ -136,7 +136,7 @@ function evaluatePlayerMoment(line: FullCourtPlayerGameStats): CandidateFeat | n
     candidates.push({
       category: 'five-by-five',
       tier: 'historic',
-      headline: '5×5 Showcase',
+      headline: '5x5 night',
       statLine: `${String(line.points)} PTS · ${String(line.rebounds)} REB · ${String(line.assists)} AST · ${String(line.steals)} STL · ${String(line.blocks)} BLK`,
       rankScore: 210 + line.points + line.rebounds + line.assists + stocks,
     });

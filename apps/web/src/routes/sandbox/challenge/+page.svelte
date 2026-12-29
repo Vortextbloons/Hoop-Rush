@@ -3,7 +3,7 @@
 </script>
 
 <svelte:head>
-  <title>Challenge in progress — Sandbox — Hoop Rush</title>
+  <title>Challenge in progress | Sandbox | Hoop Rush</title>
 </svelte:head>
 
 <ChallengeRunView mode="sandbox" modeLabelFor={() => 'Sandbox'} />

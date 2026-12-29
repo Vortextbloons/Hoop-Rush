@@ -114,7 +114,7 @@
         ? `${ROLE_LABELS[binding.role]}: no fit`
         : `${ROLE_LABELS[binding.role]}: ${binding.player.displayName} (${formatPositions(binding.player.positions)})`,
     );
-    return parts.length === 0 ? null : `Scoring roles — ${parts.join(' · ')}`;
+    return parts.length === 0 ? null : `Scoring roles: ${parts.join(' · ')}`;
   });
   /** Roles worth saving with the tactics, when the draft has valid assignments. */
   const draftHierarchy = $derived.by((): FullCourtBlueprintHierarchy | undefined => {

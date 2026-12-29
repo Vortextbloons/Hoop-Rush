@@ -127,7 +127,7 @@
   </SectionHeading>
 
   {#if !awards.hasPlayerStats}
-    <p class="mt-3 text-xs text-muted-foreground">Play a game to populate award races.</p>
+
   {:else}
     <div class="mt-4 grid gap-3.5 md:grid-cols-2">
       {#each awardCards as award (award.id)}

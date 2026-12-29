@@ -1,2 +1,2 @@
-[run]
-bun = true
+[fmt]
+ignorePatterns = ["work/**", "**/build/**", "**/.svelte-kit/**", "**/*.md"]

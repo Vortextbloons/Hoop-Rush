@@ -673,7 +673,7 @@
         <HeartPulse size={13} aria-hidden="true" />
         Use the sliders or <strong>– / +</strong> to pin exact target minutes (0–40). Unpinned
         teammates automatically absorb the remainder to keep total team minutes at 240. Changing a
-        player’s tier releases their manual pin.
+        player's tier releases their manual pin.
         {#if plan.warnings.length === 0}
           <span class="inline-flex items-center gap-1 font-bold text-[var(--rw-good)]">
             <ShieldCheck size={13} aria-hidden="true" /> All roles aligned.

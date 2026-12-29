@@ -24,7 +24,7 @@
   }: {
     eyebrow: string;
     title: string;
-    description: string;
+    description?: string | null;
     ariaLabel?: string;
     homeHref: string;
     homeLabel: string;
@@ -33,7 +33,7 @@
     error: string | null;
     hasEntries: boolean;
     emptyTitle: string;
-    emptyMessage: string;
+    emptyMessage?: string | null;
     emptyActionLabel: string;
     shellAttributes?: Record<string, unknown>;
     children: Snippet;
@@ -53,7 +53,7 @@
     {:else if error !== null && !hasEntries}
       <EmptyState kind="error" title="History unavailable" message={error} />
     {:else if !hasEntries}
-      <EmptyState kind="empty" title={emptyTitle} message={emptyMessage}>
+      <EmptyState kind="empty" title={emptyTitle} message={emptyMessage ?? null}>
         {#snippet actions()}
           <ActionLink href={homeHref}>{emptyActionLabel}</ActionLink>
         {/snippet}

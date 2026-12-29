@@ -266,7 +266,7 @@ function parseStored<T>(schema: z.ZodType<T>, row: unknown, label: string): T {
     const stale = versionLiteralDiagnostics(row, parsed.error);
     if (stale.length > 0) {
       throw new HavocPersistenceLoadError('unsupported', [
-        `${label}: stored version ${stale.join('; ')}; a balance patch changed scoring so older runs cannot be replayed — discard the stale active run to start fresh (${parsed.error.message})`,
+        `${label}: stored version ${stale.join('; ')}; a balance patch changed scoring so older runs cannot be replayed. Discard the stale active run to start fresh (${parsed.error.message})`,
       ]);
     }
     throw new HavocPersistenceLoadError('corrupt', [`${label}: ${parsed.error.message}`]);

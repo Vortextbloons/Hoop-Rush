@@ -118,7 +118,7 @@
               <Select.Item
                 value={entry.franchiseId}
                 label={entry.displayName}
-                aria-label={`${franchiseAbbreviation(entry.franchiseId)} — ${entry.displayName}`}
+                aria-label={`${franchiseAbbreviation(entry.franchiseId)}, ${entry.displayName}`}
                 class="cursor-pointer select-none rounded-md outline-none transition-colors data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 data-[highlighted]:bg-surface-3 data-[selected]:bg-primary/10"
               >
                 {#snippet children({ selected })}

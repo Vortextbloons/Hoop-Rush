@@ -162,12 +162,12 @@ export const REWRITE_FIDELITY_COPY: Readonly<
   'fell-short': {
     label: 'Fell short of history',
     short: 'Fell short',
-    blurb: 'Below the real team’s regular-season pace or playoff finish.',
+    blurb: "Below the real team's regular-season pace or playoff finish.",
   },
   matched: {
     label: 'Matched history',
     short: 'Matched',
-    blurb: 'Within the real team’s win margin or same playoff tier.',
+    blurb: "Within the real team's win margin or same playoff tier.",
   },
   rewrote: {
     label: 'Rewrote history',
@@ -275,7 +275,7 @@ export function trainingLabel(load: number): string {
   if (load < 30) return 'Light camp load';
   if (load < 55) return 'Healthy training load';
   if (load < 75) return 'Cumulative load building';
-  return 'Overloaded — rotate to recovery';
+  return 'Overloaded. Rotate to recovery';
 }
 
 export function gradeTone(grade: RewriteFidelityGrade): 'positive' | 'accent' | 'negative' {

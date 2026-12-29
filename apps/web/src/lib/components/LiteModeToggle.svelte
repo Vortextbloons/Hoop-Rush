@@ -42,7 +42,7 @@
   onclick={toggle}
   aria-pressed={active}
   aria-label={`${label}. Toggles reduced effects for lower-end devices.`}
-  title={`${label} — reduces animations, blur and shadows`}
+  title={`${label}. Reduces animations, blur and shadows`}
   class="min-w-10 sm:min-w-[6.5rem] {className}"
 >
   <Zap class="h-3.5 w-3.5" aria-hidden="true" />

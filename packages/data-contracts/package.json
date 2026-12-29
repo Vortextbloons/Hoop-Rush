@@ -9,11 +9,11 @@
   },
   "scripts": {
     "check": "bun check --no-script --incremental --no-pretty",
-    "lint": "bun fmt --check . && eslint --quiet --cache .",
-    "lint:fix": "bun fmt --write . && eslint --fix .",
+    "lint": "bun fmt --check src eslint.config.js && eslint --quiet --cache .",
+    "lint:fix": "bun fmt --write src eslint.config.js && eslint --fix .",
     "test": "bun test --watch --isolate",
     "test:run": "bun test --isolate --parallel=4 --pass-with-no-tests",
-    "test:changed": "bun test --isolate --changed --parallel=4 --pass-with-no-tests",
+    "test:changed": "bun test --isolate --changed=origin/main --parallel=4 --pass-with-no-tests",
     "test:quick": "bun run test:run"
   },
   "dependencies": {

@@ -76,12 +76,12 @@
       }`}
       title={baseline ? 'What did the powers change?' : 'Let the freaks cook.'}
       description={finalizing
-        ? 'All games are saved. Crunching your comparison and MVP next.'
+        ? 'Preparing your comparison and MVP.'
         : comparisonSeason
-          ? 'Playing the same season without mutations to reveal the difference. Your full report is up next.'
+          ? 'Replaying the season without powers.'
           : baseline
-            ? 'Continue to replay the schedule without powers, then reveal the full comparison.'
-            : 'Your starting five are taking on the league. All 82 havoc games play automatically, then the same schedule replays without powers.'}
+            ? 'Replay the schedule without powers to see the comparison.'
+            : '82 games with powers, then the same 82 without.'}
     >
       {#snippet actions()}
         <Rocket size={64} color="#ffd782" strokeWidth={1.25} aria-hidden="true" />
@@ -106,13 +106,6 @@
         label="Saved games across both seasons"
         progress={{ completed, total }}
       />
-      <p class="text-xs text-muted-foreground">
-        {finalizing && hub.busy
-          ? 'All games are saved. Preparing your comparison and MVP.'
-          : hub.busy
-            ? 'Games are saved as they finish. Progress includes both 82-game seasons.'
-            : 'Your progress is saved.'}
-      </p>
       <ActionRow class="mt-4">
         {#snippet primary()}
           {#if hub.busy}<Button

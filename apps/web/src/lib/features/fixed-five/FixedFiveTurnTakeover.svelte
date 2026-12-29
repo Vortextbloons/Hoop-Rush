@@ -24,7 +24,7 @@
             ? 'Sandbox draft'
             : 'Shared draft'} · Pick {Math.min(ordinal + 1, total)} of {total}
       </p>
-      <h3>{turn === 'you' ? 'You’re on the clock' : 'Opponent is picking'}</h3>
+      <h3>{turn === 'you' ? "You're on the clock" : 'Opponent is picking'}</h3>
       <p class="turn-description">{label}</p>
     </div>
     <div class="turn-rail" aria-hidden="true">

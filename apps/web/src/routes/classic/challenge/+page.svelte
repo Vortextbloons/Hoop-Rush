@@ -5,7 +5,7 @@
 </script>
 
 <svelte:head>
-  <title>Challenge in progress — Classic — Hoop Rush</title>
+  <title>Challenge in progress | Classic | Hoop Rush</title>
 </svelte:head>
 
 <ChallengeRunView

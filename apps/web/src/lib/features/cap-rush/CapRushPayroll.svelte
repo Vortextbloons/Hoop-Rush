@@ -93,7 +93,7 @@
   <div class="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line-soft pt-2.5">
     {#if view.status === 'illegal'}
       <p class="text-[11px] font-bold text-negative">
-        Over the hard limit — reduce salaries below {formatMillions(view.hardLimitDollars)}.
+        Over the hard limit. Reduce salaries below {formatMillions(view.hardLimitDollars)}.
       </p>
     {:else}
       <p class="text-[11px] font-bold">{apronPenaltyTitle(view.status)}</p>

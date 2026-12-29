@@ -119,7 +119,7 @@
 </script>
 
 <svelte:head>
-  <title>Room — Hoop Rush Multiplayer</title>
+  <title>Room | Hoop Rush Multiplayer</title>
 </svelte:head>
 
 {#snippet preparing(
@@ -175,7 +175,7 @@
   {:else if controller.error && !snapshot}
     <RoomGateState
       eyebrow="Fixed Five room"
-      title="Couldn’t open this room"
+      title="Couldn't open this room"
       error={controller.error}
       backHref={resolve('multiplayer/')}
       backLabel="Back to multiplayer"
@@ -270,13 +270,8 @@
             </span>
           </div>
           <div class="invite-body">
-            <p class="room-eyebrow">{selfId === 'p1' ? 'Bring your opponent' : 'You’re in'}</p>
+            <p class="room-eyebrow">{selfId === 'p1' ? 'Bring your opponent' : "You're in"}</p>
             <h2>{selfId === 'p1' ? 'Your court. Your invite.' : 'The matchup is set.'}</h2>
-            <p class="max-w-105 text-xs leading-[1.7] text-muted-foreground">
-              {selfId === 'p1'
-                ? 'Share the room code or invite link from the header. The draft begins when you start it.'
-                : 'Stay in this room. The draft opens for both players when the host starts.'}
-            </p>
           </div>
         </div>
         <div class="lobby-settings">

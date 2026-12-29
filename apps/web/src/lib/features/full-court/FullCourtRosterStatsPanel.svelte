@@ -85,11 +85,6 @@
   <PlayerStatsSection
     ariaLabel="Full Court player season stats"
     title={statScope === 'team' ? 'Your roster averages' : 'League leaders'}
-    description={statScope === 'team'
-      ? statValues === 'totals'
-        ? 'Season totals for every player on your roster.'
-        : 'Season averages for every player on your roster.'
-      : 'The top five qualified players in each category across all 30 franchises.'}
     surface="panel"
     sideLabel="Stats scope"
     sideOptions={[

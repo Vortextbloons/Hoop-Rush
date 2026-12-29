@@ -162,12 +162,12 @@
       </details>
     </div>
     {#if unavailable}<p class="h-copy text-xs mt-2" data-havoc-exclusive-taken>
-        One per roster — this power is already on your team.
+        One per roster. This power is already on your team.
       </p>{/if}
     <Button
       disabled={busy || unavailable}
       onclick={() => onPick(card.cardId)}
-      aria-label="Draft {card.source.displayName} — {card.nickname}"
+      aria-label="Draft {card.source.displayName}, {card.nickname}"
     >
       {unavailable ? 'Power already drafted' : `Draft ${card.source.displayName.split(' ').at(-1)}`}
     </Button>

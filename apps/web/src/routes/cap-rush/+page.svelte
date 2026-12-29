@@ -79,7 +79,7 @@
 </script>
 
 <svelte:head>
-  <title>Cap Rush — Hoop Rush</title>
+  <title>Cap Rush | Hoop Rush</title>
 </svelte:head>
 
 {#if serviceError !== null}
@@ -107,8 +107,7 @@
           This run is over.
         </h1>
         <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
-          The five you signed never finished the season, so it has no report. Clear it to start a
-          fresh draft.
+          This run never finished the season. It has no report.
         </p>
         <div class="mt-4 flex flex-wrap items-center gap-2">
           <button

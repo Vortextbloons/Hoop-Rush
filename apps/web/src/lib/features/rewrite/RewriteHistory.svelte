@@ -233,7 +233,7 @@
           <History size={24} aria-hidden="true" />
           <p class="m-0 max-w-96 text-[0.78rem] leading-[1.5]">
             {allMoments.length === 0
-              ? 'Moments collect as you play. Sim a game or stretch on the Calendar to start your franchise ledger.'
+              ? 'No moments yet. Sim a game to start.'
               : 'No moments match that filter yet.'}
           </p>
         </div>

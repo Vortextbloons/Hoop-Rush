@@ -35,7 +35,7 @@
 </script>
 
 <svelte:head>
-  <title>Havoc Run — Hoop Rush</title>
+  <title>Havoc Run | Hoop Rush</title>
 </svelte:head>
 
 {#if serviceError !== null}

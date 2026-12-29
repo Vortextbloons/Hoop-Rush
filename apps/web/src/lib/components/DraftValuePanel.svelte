@@ -182,7 +182,7 @@
         {#if refinedCount > 0}
           Projected NET lift across neutral and matchup references ({refinedCount} checked).
         {:else}
-          Heuristic screen — projection unavailable for this pool.
+          No projection for this pool.
         {/if}
       </p>
     </div>
@@ -209,7 +209,7 @@
       {/each}
     </ul>
     <p class="border-t border-border/60 px-4 py-3 text-xs text-muted-foreground">
-      Ratings hidden in Ball Knowledge — draft on memory.
+      Ratings hidden in Ball Knowledge. Draft on memory.
     </p>
   {:else}
     <ul class="divide-y divide-border/60">

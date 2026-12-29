@@ -36,7 +36,7 @@
 </script>
 
 <svelte:head>
-  <title>Cap Rush Result — Hoop Rush</title>
+  <title>Cap Rush Result | Hoop Rush</title>
 </svelte:head>
 
 <PageShell as="section" width="lg" padding="md">

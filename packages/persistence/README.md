@@ -24,12 +24,14 @@ schemas live here; domain schemas stay in `@hoop-rush/data-contracts`. See
   `fullCourtBlueprints` (key `key`) stores reusable tactics blueprints, and
   `fullCourtNextGamePlans` (key `runId`) stores the pinned next-game rest and
   defensive matchup plan.
-- **Cap Rush save layout.** Save schema 4 keeps the immutable locked inputs in
+- **Cap Rush save layout.** Save schema 5 keeps the immutable locked inputs in
   `capRushLockedInputs`, writes only a reference into `capRushActive`, and
-  records compact `capRushLeagueResults` beside the full league boxes. Only save
-  schema 4 is readable; an older active row reports `unsupported` and the player
-  abandons that run, while older completed history rows are skipped. Discard
-  removes only the run's rows, never profile stores.
+  stores league games once in `capRushLeagueGames` (results and aggregates are
+  derived on read; Dexie v34 removed `capRushLeagueResults` and
+  `capRushLeagueAggregates`). Only save schema 5 is readable; an older active row
+  reports `unsupported` and the player abandons that run, while older completed
+  history rows are skipped. Discard removes only the run's rows, never profile
+  stores.
 - **Command commits**: Cap Rush and Havoc share outcome and artifact contracts
   from `data-contracts/command-commit.ts`. The expected revision must agree
   with the receipt before a commit can write. Mode adapters keep artifact

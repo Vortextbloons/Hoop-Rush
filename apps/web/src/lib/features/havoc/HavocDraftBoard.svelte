@@ -93,7 +93,6 @@
           Original
         </Button>
       </div>
-      <p class="h-copy text-xs mt-2">Expand a card's attributes to inspect the numbers.</p>
     </details>
   {/if}
   {#if slots.length > 0}<div class="mt-6">
@@ -103,7 +102,6 @@
       <Button data-havoc-lock onclick={onLock} disabled={busy}>
         <Rocket size={18} />{busy ? 'Launching…' : 'Launch 82-game season'}
       </Button>
-      <p class="h-copy text-xs">All games play automatically. Your report comes next.</p>
     </div>{/if}
   {#if error !== null}<Alert tone="danger">{error}</Alert>{/if}
 </div>

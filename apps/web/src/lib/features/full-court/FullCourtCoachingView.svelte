@@ -226,7 +226,7 @@
       ? 'Force more steals at the cost of energy and defensive rebounds.'
       : draft.tactics.defense === 'protect-paint'
         ? 'Give up more outside shots to protect the rim and secure rebounds.'
-        : 'Use each player’s usual defensive tendencies.',
+        : "Use each player's usual defensive tendencies.",
   );
   const saveLabel = $derived(saving ? 'Saving…' : dirty ? 'Save plan' : 'Saved');
   const blueprintRotation = $derived(activeRotationForBlueprint(draft, defaultRotation));
@@ -537,7 +537,7 @@
               class="inline-block h-2 w-2 shrink-0 rounded-full bg-primary animate-pulse motion-reduce:animate-none"
               aria-hidden="true"
             ></span>
-            <span>Unsaved changes — save to apply next game.</span>
+            <span>Unsaved changes. Save to apply next game.</span>
           {:else if savedMessage !== null}
             <Check size={14} class="shrink-0" aria-hidden="true" />
             <span>{savedMessage}</span>

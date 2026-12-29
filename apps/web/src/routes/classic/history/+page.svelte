@@ -3,7 +3,7 @@
 </script>
 
 <svelte:head>
-  <title>Challenge history — Classic — Hoop Rush</title>
+  <title>Challenge history | Classic | Hoop Rush</title>
 </svelte:head>
 
 <HistoryPage mode="classic" eyebrow="Classic · Challenge history" />

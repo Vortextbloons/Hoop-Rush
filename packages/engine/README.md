@@ -21,18 +21,15 @@ draft-duel, fixed-five, and classic draft flows.
 
 - `src/sim/`: possession engine with `possession.ts` (trip entry points over the
   Rust kernel), `possession-wasm.ts`, `rng.ts`, `constants.ts`, `facts.ts`,
-  `invariants.ts`, `game.ts`.
-- `src/sim/wasm/game.rs`: standard fixed-five game loop, bundled by
-  `wasm/game-wasm.gen.ts`. `wasm-game.ts` prepares and decodes its numeric ABI.
-- `src/sim/wasm/possession.rs`: shared Havoc/Cap Rush trip and battle kernel,
-  bundled by `wasm/possession-wasm.gen.ts`.
-- `src/archive/code/sim/game.ts`: replaced TypeScript game loop, used only by
-  parity tests and benchmarks. It calls `resolveTripWithTypeScript`.
+  `invariants.ts`, `game.ts`, `tape.ts`.
+- `src/sim/wasm/possession.rs`: single shared Rust/Wasm trip and battle kernel,
+  bundled by `wasm/possession-wasm.gen.ts`. Standard fixed-five games run a
+  TypeScript period loop in `src/sim/game.ts` over `resolveTrip`.
 - `src/modes/`: `havoc/`, `cap-rush/`, `draft-duel/`, `fixed-five/`,
   `classic/`, `sandbox/`.
 - `src/challenge/`: challenge aggregate, league simulation, seeds.
 - `src/projection/`, `src/bracket/`: projection model and bracket generation.
-- `src/game/`: shared simulation hooks (`effects.ts`, `home-court.ts`).
+- `src/game/`: shared simulation hooks (`effects.ts`).
 - `src/index.ts`: package export surface.
 
 ## Mode ownership
@@ -52,14 +49,14 @@ contracts to the neutral home/away battle contracts in `battle-adapters.ts`.
 `parity/battle-parity.test.ts` pins seeded scenario results, tapes, audits,
 and digests against the migration baseline.
 
-All game loops run in Rust. Classic, Sandbox, Draft Duel, and fixed-five games
-use the standard `game.rs` kernel. Havoc and Cap Rush games (solo and
-multiplayer) run the shared `possession.rs` battle kernel, including mutations,
-scoring attribution, and Cap Rush apron rules. TypeScript validates inputs,
-prepares tables, owns mode rules through the hook interfaces, and decodes
-results. Games that never deliver a playback tape (the Cap Rush AI league and
-bulk Havoc summaries) audit the kernel's compact numeric event/scoring ledger
-directly; watched and replay games keep the full typed tape and tape audit.
+All trip resolution runs in Rust via the single shared `possession.rs` kernel
+(including Havoc/Cap Rush mutations, scoring attribution, and Cap Rush apron
+rules). Classic, Sandbox, Draft Duel, and fixed-five games drive `resolveTrip`
+from the TypeScript period loop in `src/sim/game.ts`; `src/sim/tape.ts` records
+tapes from game observers. TypeScript validates inputs, prepares tables, owns
+mode rules through the hook interfaces, and decodes results. Games that never
+deliver a playback tape (the Cap Rush AI league and bulk Havoc summaries) run
+the non-audited fast path in production; semantic auditing stays in tests.
 Typed game verification
 uses the data-contracts canonical serializer and digest kernel. Worker
 envelopes, digest prefixes, seeded results, and network coordination are
@@ -69,9 +66,8 @@ unchanged.
 
 Normal builds and CI use the committed Wasm module and do not need Rust.
 After changing the Rust source, install the `wasm32-unknown-unknown` target and
-run `bun scripts/sim-wasm/build.ts` from the repository root. Commit both source
-and generated module; the engine tests reject an outdated source fingerprint.
-`bun scripts/sim-wasm/full-benchmark.ts` compares production Wasm with the archive.
+run `bun scripts/sim-wasm/build.ts` from the repository root. Commit both source and generated module; the engine tests reject an outdated
+source fingerprint.
 
 ```text
 bun test <path>

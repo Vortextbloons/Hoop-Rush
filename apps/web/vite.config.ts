@@ -99,6 +99,10 @@ export default defineConfig({
     devProbeStubPlugin(),
     sveltekit({
       preprocess: vitePreprocess(),
+      compilerOptions: {
+        warningFilter: (warning) =>
+          warning.code !== 'const_tag_deprecated' && warning.code !== 'class_directive_deprecated',
+      },
       adapter: adapter({ fallback: 'index.html', precompress: true }),
       paths: {
         base: process.argv.includes('dev')

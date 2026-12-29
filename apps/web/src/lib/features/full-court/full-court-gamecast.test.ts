@@ -73,8 +73,8 @@ test('projects the recorded tape to active fives and possession cursors', () => 
     awayScore: result.away.box.points,
     clockSeconds: 0,
   });
-  const homeIds = new Set(result.home.players.map((player) => player.playerId));
-  const awayIds = new Set(result.away.players.map((player) => player.playerId));
+  const homeIds = new Set<string>(result.home.players.map((player) => player.playerId));
+  const awayIds = new Set<string>(result.away.players.map((player) => player.playerId));
   let hasSubstitutionCaption = false;
   for (const [index, event] of tape.entries()) {
     const frame = fold.viewAt(index + 1).frame;
@@ -156,7 +156,7 @@ test('labels substitution reasons and maps coach-rule tape captions', () => {
     homeScore: result.home.box.points,
     awayScore: result.away.box.points,
   });
-  expect(finalFrame.homeUnit).toEqual(result.home.stints.at(-1)?.playerIds);
+  expect(finalFrame.homeUnit).toEqual(result.home.stints.at(-1)?.playerIds ?? []);
 });
 
 test('captions simultaneous split scoring from signed tape events', () => {
@@ -175,8 +175,8 @@ test('captions simultaneous split scoring from signed tape events', () => {
     offense: 0 as const,
     ended: true,
     nextPossessionStart: 'madeBasket' as const,
-    homeUnit: result.home.stints[0]?.playerIds ?? [],
-    awayUnit: result.away.stints[0]?.playerIds ?? [],
+    homeUnit: [...(result.home.stints[0]?.playerIds ?? [])],
+    awayUnit: [...(result.away.stints[0]?.playerIds ?? [])],
   };
   const framedTape: FullCourtTapeEvent[] = [
     { ...base, clockSeconds: 700, homeScore: 1, awayScore: 1 },

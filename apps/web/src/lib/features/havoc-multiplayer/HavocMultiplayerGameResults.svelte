@@ -132,7 +132,6 @@
   {#snippet footer()}
     <footer class="hm-results-footer">
       {#if awaitingContinue}
-        <p class="hm-ready-line">Review the box score, then continue when ready.</p>
         {#if onreplay !== null}
           <Button type="button" tone="secondary" onclick={onreplay}>Watch again</Button>
         {/if}
@@ -169,7 +168,7 @@
           {localReady ? 'Ready' : `Ready for Game ${nextGameNumber}`}
         </Button>
       {:else}
-        <p class="hm-ready-line">The next game opens once this result is accepted.</p>
+
       {/if}
     </footer>
   {/snippet}

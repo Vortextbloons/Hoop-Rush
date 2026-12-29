@@ -246,7 +246,7 @@ describe('buildFullCourtNotableMoments', () => {
 
     const finalsMoments = summary.byGameId.get('fcp-4-0-1') ?? [];
     expect(finalsMoments).toHaveLength(2);
-    expect(finalsMoments[0]?.headline).toBe('5×5 Showcase');
+    expect(finalsMoments[0]?.headline).toBe('5x5 night');
     expect(finalsMoments[0]?.gameLabel).toBe('Finals G1');
     expect(finalsMoments[0]?.phase).toBe('playoffs');
     expect(finalsMoments[1]?.headline).toBe('Zero-Waste Floor General');

@@ -1344,9 +1344,9 @@ export function rewriteFidelity(
   const dominantPostseason = champion && playoff.wins >= 12 && playoff.pointDifferential >= 75;
   const explanation =
     grade === 'rewrote'
-      ? `${String(record.wins)}-${String(record.losses)} with a ${PLAYOFF_FINISH_LABELS[playoffFinish].toLowerCase()} finish beats the real ${String(scenario.realWins)}-${String(scenario.realLosses)} (${PLAYOFF_FINISH_LABELS[scenario.realPlayoffFinish].toLowerCase()}) — history rewritten.`
+      ? `${String(record.wins)}-${String(record.losses)} with a ${PLAYOFF_FINISH_LABELS[playoffFinish].toLowerCase()} finish beats the real ${String(scenario.realWins)}-${String(scenario.realLosses)} (${PLAYOFF_FINISH_LABELS[scenario.realPlayoffFinish].toLowerCase()}) . History rewritten.`
       : grade === 'matched'
-        ? `${String(record.wins)}-${String(record.losses)} with a ${PLAYOFF_FINISH_LABELS[playoffFinish].toLowerCase()} finish tracks the real ${String(scenario.realWins)}-${String(scenario.realLosses)} (${PLAYOFF_FINISH_LABELS[scenario.realPlayoffFinish].toLowerCase()}) — history matched.`
+        ? `${String(record.wins)}-${String(record.losses)} with a ${PLAYOFF_FINISH_LABELS[playoffFinish].toLowerCase()} finish tracks the real ${String(scenario.realWins)}-${String(scenario.realLosses)} (${PLAYOFF_FINISH_LABELS[scenario.realPlayoffFinish].toLowerCase()}) . History matched.`
         : `${String(record.wins)}-${String(record.losses)} with a ${PLAYOFF_FINISH_LABELS[playoffFinish].toLowerCase()} finish falls short of the real ${String(scenario.realWins)}-${String(scenario.realLosses)} (${PLAYOFF_FINISH_LABELS[scenario.realPlayoffFinish].toLowerCase()}).`;
   return {
     grade,

@@ -805,7 +805,7 @@ export class FixedFiveRoomSession extends RoomSession<
       };
       if (mode === 'sandbox-shared-82') {
         if (replay.mode !== 'sandbox-shared-82') {
-          this.draftError = 'The draft is still syncing — try again in a moment.';
+          this.draftError = 'Draft still syncing. Try again in a moment.';
           this.publish();
           return;
         }
@@ -882,7 +882,7 @@ export class FixedFiveRoomSession extends RoomSession<
     this.publish();
     const ok = await this.sendCommand({ kind: 'reroll', axis });
     if (!ok && !this.isDisposed()) {
-      this.draftError = 'Reroll was rejected — it may already be spent.';
+      this.draftError = 'Reroll rejected. It may already be spent.';
       this.publish();
     }
   }
@@ -1058,7 +1058,7 @@ export class FixedFiveRoomSession extends RoomSession<
       if (this.canRematchNow()) {
         return await this.createRematch();
       }
-      this.setNotice('Rematch requested — it starts once your opponent hits rematch too.');
+      this.setNotice('Rematch requested. It starts once your opponent accepts.');
       this.publish();
       return null;
     } catch (e) {
@@ -1510,11 +1510,11 @@ export class FixedFiveRoomSession extends RoomSession<
         this.snapshot = { ...this.snapshot, revision: receipt.revision };
       }
       if (result.retried && receipt.accepted) {
-        this.setNotice('Room changed while sending — resynced and recovered.');
+        this.setNotice('Room changed while sending. Resynced.');
       }
       if (!receipt.accepted && receipt.rejectionCode === 'stale-revision') {
         if (!options?.quiet) {
-          this.setNotice('Stale command — resyncing before a retry.');
+          this.setNotice('Stale command. Resyncing before retry.');
           this.error = result.retried
             ? 'The room changed again during the retry. The command was not applied.'
             : 'The room changed and invalidated this command. It was not applied.';

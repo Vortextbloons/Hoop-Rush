@@ -119,7 +119,7 @@
               Reconnect
             </Button>
           {/snippet}
-          Your connection to this room was interrupted. The room is kept — nothing was lost.
+          Connection lost. The room is kept and nothing was lost.
         </Alert>
       {:else if game !== null && game.phase !== 'lobby' && game.phase !== 'completed' && !opponentOnline}
         <RoomNotices rivalOffline />

@@ -110,7 +110,7 @@ const SCENARIOS: readonly ScenarioSeed[] = [
     nativeSystem: 'read-and-react',
     coachSystemLabel: 'Read-and-React',
     directiveTitle: 'The window is now',
-    directiveDescription: 'Spend an aging star’s last window and beat the superteam path.',
+    directiveDescription: "Spend an aging star's last window and beat the superteam path.",
     benchmarkSummary: 'Champions over the superteam path, 57 wins',
     realPlayoffWins: 16,
     realPlayoffLosses: 5,

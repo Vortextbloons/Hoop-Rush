@@ -324,7 +324,7 @@
             Going rogue: {systemName(draft.systemId)}
           </p>
           <p class="mt-0.5 mb-0 text-[0.76rem] leading-[1.5] text-[#b8beca]">
-            This is not {scenario.coachName}’s {systemName(scenario.nativeSystem)} system. Identity Fit
+            This is not {scenario.coachName}'s {systemName(scenario.nativeSystem)} system. Identity Fit
             drops to {Math.round(displayFit)}% and the team pays early execution penalties until it
             adjusts. Win the championship anyway for the Revisionist stamp and end-of-season
             callout.
@@ -338,7 +338,7 @@
       >
         <BadgeCheck size={16} aria-hidden="true" />
         <p class="mt-0.5 mb-0 text-[0.76rem] leading-[1.5] text-[#b8beca]">
-          Back to {scenario.coachName}’s native {systemName(scenario.nativeSystem)}. Identity Fit
+          Back to {scenario.coachName}'s native {systemName(scenario.nativeSystem)}. Identity Fit
           returns to its high starting level.
         </p>
       </div>
@@ -353,7 +353,7 @@
           id="rw-sliders-title"
           class="mt-0.5 font-display text-[1.5rem] leading-none font-extrabold tracking-[0.015em] uppercase"
         >
-          Set the team’s identity
+          Set the team's identity
         </h3>
       </div>
       <span

@@ -110,7 +110,7 @@ export function havocObjectiveStatusOf(run: HavocRunView): HavocObjectiveStatus 
   return {
     tone: 'lost',
     label: '82–0 off the table',
-    detail: `${losses} so far. The record is still the goal — keep playing.`,
+    detail: `${losses} so far. The record is still the goal. Keep playing.`,
   };
 }
 
@@ -234,24 +234,24 @@ export function havocEventTextOf(
       const shooter =
         event.shooterInstanceId === null ? '' : ` on ${name(event.shooterInstanceId)}`;
       const bonus =
-        event.freeThrowsAwarded > 0 ? ` — ${String(event.freeThrowsAwarded)} free throws` : '';
-      const technical = event.technicalFreeThrows > 0 ? ' — technical free throw' : '';
+        event.freeThrowsAwarded > 0 ? `, ${String(event.freeThrowsAwarded)} free throws` : '';
+      const technical = event.technicalFreeThrows > 0 ? ', technical free throw' : '';
       return `${name(event.foulerInstanceId)} foul${shooter}${bonus}${technical}`;
     }
     case 'substitution':
-      return `${name(event.outInstanceId)} leaves (${event.reason}) — ${name(event.inInstanceId)} enters`;
+      return `${name(event.outInstanceId)} leaves (${event.reason}). ${name(event.inInstanceId)} enters`;
     case 'shot-clock-violation':
       return `${sideTeamNameOf(context, event.offenseSide)} shot-clock violation (${String(event.limitSeconds)}s)`;
     case 'extra-possession':
       return `Extra possession ${event.outcome} for ${name(event.ownerInstanceId)}`;
     case 'clone':
-      return `Clone ${event.outcome} — ${name(event.cloneInstanceId)}${event.reason === null ? '' : ` (${event.reason})`}`;
+      return `Clone ${event.outcome}: ${name(event.cloneInstanceId)}${event.reason === null ? '' : ` (${event.reason})`}`;
     case 'time-lord':
       return `Time Lord: ${sideTeamNameOf(context, event.side)} full clock ${String(event.fullSeconds)}s, rebound clock ${String(event.reboundSeconds)}s (${event.source})`;
     case 'body-snatcher':
       return `Body Snatcher ${event.outcome}: ${name(event.ownerInstanceId)} takes ${name(event.targetInstanceId)}`;
     case 'great-equalizer':
-      return `The Great Equalizer ${event.outcome} — ${String(event.cappedInstanceIds.length)} opponent${event.cappedInstanceIds.length === 1 ? '' : 's'} capped`;
+      return `The Great Equalizer ${event.outcome}: ${String(event.cappedInstanceIds.length)} opponent${event.cappedInstanceIds.length === 1 ? '' : 's'} capped`;
     case 'four-point-dunk':
       return `${name(event.shooterInstanceId)} four-point dunk (+1)`;
     case 'golden-assist':
@@ -265,7 +265,7 @@ export function havocEventTextOf(
     case 'double-or-nothing-foul':
       return `${name(event.ownerInstanceId)} Double or Nothing: opponent granted ${String(event.freeThrowsGranted)} free throw${event.freeThrowsGranted === 1 ? '' : 's'} on the foul`;
     case 'possession-refund':
-      return `${name(event.ownerInstanceId)} possession refund — turnover cancelled`;
+      return `${name(event.ownerInstanceId)} possession refund. Turnover cancelled`;
     case 'rebound-loop':
       return `${name(event.ownerInstanceId)} Rebound Loop #${String(event.reboundOrdinal)}: +${String(event.granted)} extra possession`;
     case 'bounty': {
@@ -274,7 +274,7 @@ export function havocEventTextOf(
       return `The Bounty ${event.outcome}${blocked}`;
     }
     case 'foul-relief':
-      return `${name(event.ownerInstanceId)} foul relief — charged fouls now ${String(event.chargedFoulsAfter)}`;
+      return `${name(event.ownerInstanceId)} foul relief. Charged fouls now ${String(event.chargedFoulsAfter)}`;
     case 'roulette':
       return `${name(event.ownerInstanceId)} Basketball Roulette #${String(event.attemptOrdinal)}: rolled ${String(event.rolled)} on a ${String(event.nominal)}-point attempt`;
     case 'buzzer-bandit':
@@ -337,7 +337,7 @@ export function havocScoringTextOf(
           ? 'team bonus'
           : 'adjustment';
   const detail = parts.length > 0 ? ` (${parts.join(', ')})` : '';
-  return `${actor} ${formatSignedPoints(entry.points)} pts — ${label}${detail}`;
+  return `${actor} ${formatSignedPoints(entry.points)} pts. ${label}${detail}`;
 }
 
 export interface HavocPlayerSeasonLine {

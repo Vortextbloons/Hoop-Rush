@@ -330,7 +330,7 @@
   <footer class="hm-rematch">
     {#if rematchReady}
       <p class="hm-rematch-note" role="status">
-        <RefreshCcw size={14} aria-hidden="true" /> Rematch room ready — moving you over…
+        <RefreshCcw size={14} aria-hidden="true" /> Rematch room ready. Moving you over…
       </p>
     {:else if rivalRematchRequested && !myRematchRequested}
       <p class="hm-rematch-note" role="status">Your opponent wants a rematch.</p>

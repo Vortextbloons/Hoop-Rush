@@ -19,7 +19,6 @@
 <LeagueHistoryList
   eyebrow="Cap Rush · History"
   title="Every five you built."
-  description="Completed Cap Rush runs with their regular-season record, cap status and postseason result."
   ariaLabel="Cap Rush history"
   homeHref={resolve('cap-rush/')}
   homeLabel="Cap Rush home"
@@ -28,7 +27,6 @@
   error={state.error}
   hasEntries={state.entries.length > 0}
   emptyTitle="No completed runs yet"
-  emptyMessage="Draft five players, lock the lineup, and play the 82-game season."
   emptyActionLabel="Start a Cap Rush run"
 >
   <ul class="flex flex-col gap-2">

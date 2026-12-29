@@ -242,7 +242,7 @@
   {:else if !controller.snapshot}
     <RoomGateState
       eyebrow="Draft Duel room"
-      title="Couldn’t open this room"
+      title="Couldn't open this room"
       error={controller.error}
       onretry={() => void controller.retryAttach()}
       backHref={resolve('draft-duel/')}
@@ -281,13 +281,8 @@
             </span>
           </div>
           <div class="invite-body">
-            <p class="room-eyebrow">{isHost ? 'Bring your opponent' : 'You’re in'}</p>
+            <p class="room-eyebrow">{isHost ? 'Bring your opponent' : "You're in"}</p>
             <h2>{isHost ? 'Your table. Your invite.' : 'The matchup is set.'}</h2>
-            <p class="max-w-105 text-xs leading-[1.7] text-muted-foreground">
-              {isHost
-                ? 'Share the room code or invite link from the header. Start the draft once your opponent joins.'
-                : 'Stay in this room. The draft opens for both players when the host starts it.'}
-            </p>
           </div>
         </div>
         <div class="lobby-settings">

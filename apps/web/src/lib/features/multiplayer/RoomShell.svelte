@@ -63,7 +63,7 @@
         copied = null;
       }, 1500);
     } catch {
-      copyError = 'Couldn’t copy. Share the room code shown here.';
+      copyError = "Couldn't copy. The code is on this page.";
     }
   }
 </script>

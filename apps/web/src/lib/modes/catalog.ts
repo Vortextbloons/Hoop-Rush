@@ -15,7 +15,7 @@ export const modeCatalog: readonly ModeDefinition[] = [
     id: 'rewrite',
     label: 'Rewrite',
     description:
-      'Same team. Same season. Different ending. Take over a real NBA team, coach their actual 82-game season and playoffs, and get graded against what really happened.',
+      'Take over a real NBA team and coach its 82-game season and playoffs. Get graded against what really happened.',
     discovery: { homeOrder: 5, navigationOrder: 0, cta: 'Start a rewrite', accent: true },
     solo: { href: '/rewrite', warmPlayersIndex: true, loadResume: rewriteResumeLoader },
   },

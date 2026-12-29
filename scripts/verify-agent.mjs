@@ -155,11 +155,16 @@ for (const pkg of ordered) {
   }
   run(`${pkg.dir}:check`, ['bun', 'run', 'check'], dir);
   run(`${pkg.dir}:lint`, ['bun', 'run', 'lint'], dir);
-  run(
-    `${pkg.dir}:${all ? 'test:run' : 'test:changed'}`,
-    ['bun', 'run', all ? 'test:run' : 'test:changed'],
-    dir,
-  );
+  if (all) {
+    run(`${pkg.dir}:test:run`, ['bun', 'run', 'test:run'], dir);
+  } else {
+    const baseFlags = (pkg.scripts?.['test:run'] ?? '')
+      .replace(/^bun test\s*/, '')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+    run(`${pkg.dir}:test:changed`, ['bun', 'test', `--changed=${baseRef}`, ...baseFlags], dir);
+  }
 }
 
 const failures = results.filter((entry) => !entry.ok);

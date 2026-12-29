@@ -405,7 +405,7 @@
 </script>
 
 <svelte:head>
-  <title>Classic — Hoop Rush</title>
+  <title>Classic | Hoop Rush</title>
 </svelte:head>
 
 <PageShell as="section" width="xl" padding="lg">
@@ -423,7 +423,7 @@
       <EmptyState
         kind="error"
         title="Data unavailable"
-        message="Couldn’t load data. Try again."
+        message="Couldn't load data. Try again."
         retry={retryClassicData}
       />
     </div>
@@ -437,7 +437,7 @@
         <EmptyState
           kind="error"
           title="Players unavailable"
-          message="Couldn’t load data. Try again."
+          message="Couldn't load data. Try again."
           retry={retryClassicData}
         />
       </div>
@@ -470,9 +470,6 @@
             class="group flex h-full flex-col rounded-xl border border-border bg-card p-6 text-left outline-none transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-ring sm:p-7"
           >
             <h3 class="font-display text-4xl font-extrabold tracking-tight uppercase">Ratings</h3>
-            <p class="mt-3 flex-1 text-sm leading-relaxed text-muted-foreground">
-              Draft by ratings.
-            </p>
             <span class="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-primary">
               Start Ratings draft
               <span

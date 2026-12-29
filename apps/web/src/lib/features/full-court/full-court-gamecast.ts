@@ -181,7 +181,10 @@ function finalLiveLine(player: PlayerLine): FullCourtLiveLine {
   };
 }
 
-function applyDelta(line: FullCourtLiveLine, delta: FullCourtTapePlayerDelta): void {
+function applyDelta(
+  line: FullCourtLiveLine,
+  delta: { readonly line: readonly number[] },
+): void {
   for (const key of Object.keys(LIVE_FIELD_MAP) as LiveCounterKey[]) {
     for (const field of LIVE_FIELD_MAP[key])
       line[key] += delta.line[STAT_INDEX.get(field) ?? -1] ?? 0;

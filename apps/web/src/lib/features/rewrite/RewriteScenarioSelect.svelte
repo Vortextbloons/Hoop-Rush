@@ -242,7 +242,7 @@
           <p class="m-0 max-w-136 text-[0.9rem] leading-[1.55] text-white/85 [&_strong]:text-white">
             {featuredScenario.directiveDescription} Led by
             <strong>{featuredScenario.characterName}</strong>
-            — {featuredScenario.characterNote}
+            : {featuredScenario.characterNote}
           </p>
 
           <div class="grid max-w-136 grid-cols-3 gap-2 max-[520px]:grid-cols-2">

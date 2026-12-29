@@ -12,7 +12,7 @@
 </script>
 
 <svelte:head>
-  <title>Challenge result — Classic — Hoop Rush</title>
+  <title>Challenge result | Classic | Hoop Rush</title>
 </svelte:head>
 
 <ResultPage

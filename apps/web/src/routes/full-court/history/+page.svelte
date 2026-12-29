@@ -43,7 +43,6 @@
 <LeagueHistoryList
   eyebrow="Full Court · History"
   title="Completed seasons."
-  description="Finished Full Court runs with their record, cap status, playoff finish, and strategy."
   ariaLabel="Full Court history"
   homeHref={resolve('/full-court')}
   homeLabel="Full Court home"
@@ -52,7 +51,6 @@
   {error}
   hasEntries={entries.length > 0}
   emptyTitle="No completed Full Court runs yet"
-  emptyMessage="Complete the 82-game regular season and playoffs in Full Court to archive a run here."
   emptyActionLabel="Open Full Court"
 >
   <ul class="flex flex-col gap-2">

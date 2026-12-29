@@ -90,11 +90,7 @@
 <svelte:head><title>Profile | Hoop Rush</title></svelte:head>
 
 <PageShell width="xl" padding="xl" class="pb-28">
-  <PageHeader
-    eyebrow="Your basketball career"
-    title="Player profile"
-    description="Keep your identity and achievements on this device."
-  >
+  <PageHeader eyebrow="Your basketball career" title="Player profile">
     {#snippet actions()}
       <ActionLink href={resolve('/full-court/history')} tone="secondary" size="sm">
         Full Court history

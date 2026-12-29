@@ -36,7 +36,7 @@
 </script>
 
 <svelte:head>
-  <title>Challenge result — Sandbox — Hoop Rush</title>
+  <title>Challenge result | Sandbox | Hoop Rush</title>
 </svelte:head>
 
 <ResultPage

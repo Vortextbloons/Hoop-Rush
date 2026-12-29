@@ -668,7 +668,6 @@
             rows={seasonStatsRows}
             columns={seasonStatsColumns}
             rowKey={(row) => row.aggregate.playerId}
-            caption="Per-game season averages for the five drafted players"
             tableClass="min-w-[1080px] text-sm"
             statCellClass="font-mono"
           >

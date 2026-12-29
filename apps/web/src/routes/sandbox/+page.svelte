@@ -369,7 +369,7 @@
 </script>
 
 <svelte:head>
-  <title>Sandbox — Hoop Rush</title>
+  <title>Sandbox | Hoop Rush</title>
 </svelte:head>
 
 <PageShell as="section" width="xl" padding="lg">
@@ -384,7 +384,7 @@
       <EmptyState
         kind="error"
         title="Data unavailable"
-        message="Couldn’t load data. Try again."
+        message="Couldn't load data. Try again."
         retry={retrySandboxData}
       />
     </div>
@@ -398,7 +398,7 @@
         <EmptyState
           kind="error"
           title="Players unavailable"
-          message="Couldn’t load data. Try again."
+          message="Couldn't load data. Try again."
           retry={retrySandboxData}
         />
       </div>

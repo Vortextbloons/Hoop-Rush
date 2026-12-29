@@ -92,9 +92,6 @@
         <span class="text-primary">Make yours never.</span>
       </h1>
     </div>
-    <p class="max-w-lg text-sm leading-relaxed text-muted-foreground">
-      Build five players, face all 30 teams, and do not lose a single game.
-    </p>
     <div class="road-strip w-full max-w-lg" aria-hidden="true">
       <div class="flex flex-wrap justify-center gap-[3px]">
         {#each road as i (i)}

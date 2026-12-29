@@ -65,7 +65,6 @@
 <LeagueHistoryList
   {eyebrow}
   title="Challenge history"
-  description="Every completed run with its final record and lineup."
   homeHref={resolve('/')}
   homeLabel="Back"
   {loading}
@@ -73,7 +72,6 @@
   error={null}
   hasEntries={true}
   emptyTitle="No completed challenges yet."
-  emptyMessage="Complete a challenge to archive your first run here."
   emptyActionLabel={mode === 'sandbox' ? 'Start a sandbox challenge' : 'Start a classic challenge'}
 >
   {#if error}

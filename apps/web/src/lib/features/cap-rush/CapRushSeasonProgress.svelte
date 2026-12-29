@@ -418,7 +418,6 @@
     rowKey={(line) => line.slot}
     totalsRow={seasonTotals}
     playerLabel="Slot"
-    caption="Cap Rush season totals and averages for the five signed slots"
     tableClass="text-[11px]"
     statCellClass="font-mono"
     stickyIdentity

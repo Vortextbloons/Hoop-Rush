@@ -445,7 +445,7 @@
 </script>
 
 <svelte:head>
-  <title>Roster — Hoop Rush</title>
+  <title>Roster | Hoop Rush</title>
 </svelte:head>
 
 <PageShell
@@ -472,7 +472,7 @@
       <EmptyState
         kind="error"
         title="Data unavailable"
-        message="Couldn’t load data. Try again."
+        message="Couldn't load data. Try again."
         retry={retryRosterData}
       />
     </div>

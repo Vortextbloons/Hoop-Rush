@@ -365,7 +365,7 @@ export function allocateSeconds(weights: readonly number[], total: number, cap: 
   if (total > cap * active.length) {
     throw new FullCourtSetupError(
       'invalid-target',
-      'minute targets exceed the active players’ capacity',
+      "minute targets exceed the active players' capacity",
     );
   }
   let remaining = total;
