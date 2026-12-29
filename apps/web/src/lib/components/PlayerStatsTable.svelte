@@ -1,6 +1,7 @@
 <script lang="ts" generics="Row">
   import type { Snippet } from 'svelte';
-  import type { PlayerStatColumn, PlayerStatsTotals } from './player-stats-table';
+  import { ArrowDown, ArrowUp } from '@lucide/svelte';
+  import type { PlayerStatColumn, PlayerStatsSort, PlayerStatsTotals } from './player-stats-table';
   let {
     columns,
     rows,
@@ -24,6 +25,8 @@
     playerTotalCellClass = '',
     playerHeadCellClass = '',
     stickyIdentity = false,
+    sort = null,
+    onSortChange = null,
   }: {
     columns: readonly PlayerStatColumn<Row>[];
     rows: readonly Row[];
@@ -47,6 +50,8 @@
     playerTotalCellClass?: string;
     playerHeadCellClass?: string;
     stickyIdentity?: boolean;
+    sort?: PlayerStatsSort | null;
+    onSortChange?: ((column: PlayerStatColumn<Row>) => void) | null;
   } = $props();
 
   const footerRows = $derived(totals === null ? [] : 'value' in totals ? [totals] : totals);
@@ -64,13 +69,34 @@
     <tr>
       <th scope="col" data-align="start" class={playerHeadCellClass}>{playerLabel}</th>
       {#each columns as column (column.key)}
+        {@const sortable = onSortChange !== null && column.sortValue !== undefined}
+        {@const activeSort = sortable && sort?.key === column.key}
         <th
           scope="col"
           data-align={column.align ?? 'end'}
           data-hide-below={column.hideBelow}
+          aria-sort={activeSort ? (sort?.dir === 'asc' ? 'ascending' : 'descending') : undefined}
           class={[headCellClass, column.headClass]}
         >
-          {column.label}
+          {#if sortable}
+            <button
+              type="button"
+              class="ui-stats-sort"
+              onclick={() => onSortChange?.(column)}
+              aria-label={`Sort by ${column.label}`}
+            >
+              {column.label}
+              {#if activeSort}
+                {#if sort?.dir === 'desc'}
+                  <ArrowDown size={10} aria-hidden="true" />
+                {:else}
+                  <ArrowUp size={10} aria-hidden="true" />
+                {/if}
+              {/if}
+            </button>
+          {:else}
+            {column.label}
+          {/if}
         </th>
       {/each}
     </tr>
@@ -105,9 +131,9 @@
     <tfoot class={footClass}>
       {#each footerRows as footer (footer)}
         <tr>
-          <th scope="row" data-align="start" class={playerTotalCellClass}
-            >{footer.label ?? 'Team'}</th
-          >
+          <th scope="row" data-align="start" class={playerTotalCellClass}>
+            {footer.label ?? 'Team'}
+          </th>
           {#each columns as column (column.key)}
             <td
               data-align={column.align ?? 'end'}
@@ -122,3 +148,21 @@
     </tfoot>
   {/if}
 </table>
+
+<style>
+  .ui-stats-sort {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.18rem;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .ui-stats-sort:hover {
+    color: var(--color-primary);
+  }
+</style>

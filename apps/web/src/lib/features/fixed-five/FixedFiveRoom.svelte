@@ -1,5 +1,4 @@
 <script lang="ts">
-  import ActionLink from '#lib/components/ui/ActionLink.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import RoomShell from '#lib/features/multiplayer/RoomShell.svelte';
   import RoomNav from '#lib/features/multiplayer/RoomNav.svelte';
@@ -97,6 +96,49 @@
   <title>Room — Hoop Rush Multiplayer</title>
 </svelte:head>
 
+{#snippet preparing(
+  title: string,
+  message: string,
+  onRetry: (() => void) | undefined = undefined,
+  retryLabel = 'Retry game',
+)}
+  <div class="room-empty">
+    <h2 class="font-display text-[32px] font-extrabold">{title}</h2>
+    <p role="status">{message}</p>
+    {#if onRetry}<Button tone="secondary" onclick={onRetry}>{retryLabel}</Button>{/if}
+  </div>
+{/snippet}
+
+{#snippet results()}
+  {#if localResult && snapshot && assets}
+    <FixedFiveResults
+      mode={snapshot.settings.mode}
+      result={localResult.result}
+      {selfId}
+      manifest={assets.manifest}
+      p1Rows={controller.p1ResultRows}
+      p2Rows={controller.p2ResultRows}
+      presentation={controller.presentation}
+      digest={localResult.digest}
+      stats={controller.playerStats}
+      statsState={controller.statsState}
+      onRebuildStats={controller.requestStatsRebuild}
+      entries={controller.statsSource}
+      roomCode={snapshot.code}
+      createdAt={snapshot.createdAt}
+      verified={controller.resultVerified}
+      modeDetail={controller.modeDetailLabel}
+      receiptDigest={controller.verificationReceipt?.receiptDigest ?? null}
+      onRematch={phase === 'completed' && !controller.lobbyId
+        ? () => void controller.rematchAction()
+        : null}
+      rematchWaiting={controller.rematchWaiting}
+      rematchLabel={controller.rematchLabel}
+      rematchBusy={controller.rematchBusy}
+    />
+  {/if}
+{/snippet}
+
 <section class="room-page">
   <RoomNav target="multiplayer/" label="Multiplayer" />
   {#if controller.loading}
@@ -107,12 +149,13 @@
       description="Loading players and match settings…"
     />
   {:else if controller.error && !snapshot}
-    <RoomGateState eyebrow="Fixed Five room" title="Couldn’t open this room">
-      <Alert tone="danger">{controller.error}</Alert>
-      <ActionLink href={resolve('multiplayer/')}>
-        Back to multiplayer <ArrowRight size={16} aria-hidden="true" />
-      </ActionLink>
-    </RoomGateState>
+    <RoomGateState
+      eyebrow="Fixed Five room"
+      title="Couldn’t open this room"
+      error={controller.error}
+      backHref={resolve('multiplayer/')}
+      backLabel="Back to multiplayer"
+    />
   {:else if snapshot && display}
     <RoomShell
       profileKind="fixed-five"
@@ -130,8 +173,9 @@
     >
       {#if controller.resultVerified}<span
           class="flex items-center gap-1.5 text-[11px] text-positive"
-          ><ShieldCheck size={15} aria-hidden="true" />Result verified</span
-        >{/if}
+        >
+          <ShieldCheck size={15} aria-hidden="true" />Result verified
+        </span>{/if}
     </RoomShell>
     {#if phase !== 'expired' && phase !== 'integrity-failed'}
       {#if localResult && snapshot.phase === 'completed'}
@@ -200,8 +244,10 @@
         <div class="invite-panel">
           <div class="lobby-photo">
             <img src={staticAsset(controller.roomImage)} alt="" width="1536" height="1024" /><span
-              class="photo-caption">{controller.roomName} · Head to head</span
+              class="photo-caption"
             >
+              {controller.roomName} · Head to head
+            </span>
           </div>
           <div class="invite-body">
             <p class="room-eyebrow">{selfId === 'p1' ? 'Bring your opponent' : 'You’re in'}</p>
@@ -233,8 +279,9 @@
           {#if controller.assetsError}<Alert tone="danger">
               The player pool could not be loaded. Try again to reload it.
             </Alert>
-            <Button tone="secondary" onclick={() => void controller.retryLoad()}>Try again</Button
-            >{/if}
+            <Button tone="secondary" onclick={() => void controller.retryLoad()}>
+              Try again
+            </Button>{/if}
           <div class="lobby-ready" role="status">
             <span class:joined={controller.opponent?.online}></span>
             <p>
@@ -249,12 +296,13 @@
               onclick={() => void controller.startDraft()}
               disabled={controller.busyAction !== null || !controller.opponent?.online || !assets}
               class="w-full p-3.5"
-              >{controller.busyAction === 'start'
+            >
+              {controller.busyAction === 'start'
                 ? 'Starting draft…'
                 : !assets && !controller.assetsError
                   ? 'Loading players…'
-                  : 'Start draft'}<ArrowRight size={18} aria-hidden="true" /></Button
-            >{/if}
+                  : 'Start draft'}<ArrowRight size={18} aria-hidden="true" />
+            </Button>{/if}
           <RoomManageActions
             class="mt-5.5"
             showRemove={selfId === 'p1' && !!controller.opponent}
@@ -265,14 +313,12 @@
         </div>
       </div>
     {:else if phase === 'drafting' && (!replay || !assets)}
-      <div class="room-empty">
-        <h2 class="font-display text-[32px] font-extrabold">Preparing your draft</h2>
-        <p role="status">{controller.assetsError ?? 'Loading your player pool and lineup…'}</p>
-        {#if controller.assetsError}<Button
-            tone="secondary"
-            onclick={() => void controller.retryLoad()}>Try again</Button
-          >{/if}
-      </div>
+      {@render preparing(
+        'Preparing your draft',
+        controller.assetsError ?? 'Loading your player pool and lineup…',
+        controller.assetsError ? () => void controller.retryLoad() : undefined,
+        'Try again',
+      )}
     {:else if phase === 'drafting' && replay && assets}
       <div class="min-w-0">
         {#if controller.assetsError}
@@ -392,21 +438,16 @@
           />
         </div>
       {:else}
-        <div class="room-empty">
-          <h2 class="font-display text-[32px] font-extrabold">Preparing the broadcast</h2>
-          <p role="status">{broadcastSimulationError ?? 'Simulating this game locally…'}</p>
-          {#if broadcastSimulationError}
-            <Button
-              tone="secondary"
-              onclick={() =>
+        {@render preparing(
+          'Preparing the broadcast',
+          broadcastSimulationError ?? 'Simulating this game locally…',
+          broadcastSimulationError
+            ? () =>
                 controller.shared82Broadcast
                   ? controller.retryShared82H2HGame()
-                  : controller.retryDuelGame()}
-            >
-              Retry game
-            </Button>
-          {/if}
-        </div>
+                  : controller.retryDuelGame()
+            : undefined,
+        )}
       {/if}
     {:else if showDuelRecap}
       {#if duelOutput && controller.duelSeries}
@@ -432,13 +473,11 @@
           />
         </div>
       {:else}
-        <div class="room-empty">
-          <h2 class="font-display text-[32px] font-extrabold">Preparing game results</h2>
-          <p role="status">{controller.duelSimError ?? 'Rebuilding this game locally…'}</p>
-          {#if controller.duelSimError}
-            <Button tone="secondary" onclick={() => controller.retryDuelGame()}>Retry game</Button>
-          {/if}
-        </div>
+        {@render preparing(
+          'Preparing game results',
+          controller.duelSimError ?? 'Rebuilding this game locally…',
+          controller.duelSimError ? () => controller.retryDuelGame() : undefined,
+        )}
       {/if}
     {:else if showShared82H2HRecap}
       {#if duelOutput}
@@ -458,15 +497,11 @@
           />
         </div>
       {:else}
-        <div class="room-empty">
-          <h2 class="font-display text-[32px] font-extrabold">Preparing head-to-head result</h2>
-          <p role="status">{broadcastSimulationError ?? 'Rebuilding this game locally…'}</p>
-          {#if broadcastSimulationError}
-            <Button tone="secondary" onclick={() => controller.retryShared82H2HGame()}>
-              Retry game
-            </Button>
-          {/if}
-        </div>
+        {@render preparing(
+          'Preparing head-to-head result',
+          broadcastSimulationError ?? 'Rebuilding this game locally…',
+          broadcastSimulationError ? () => controller.retryShared82H2HGame() : undefined,
+        )}
       {/if}
     {:else if phase === 'awaiting-confirmation'}
       {@const rivalProposal = facts.proposals.find((p) => p.actor !== selfId) ?? null}
@@ -542,27 +577,7 @@
             {/if}
           </div>
         </div>
-        {#if localResult && snapshot && assets}
-          <FixedFiveResults
-            mode={snapshot.settings.mode}
-            result={localResult.result}
-            {selfId}
-            manifest={assets.manifest}
-            p1Rows={controller.p1ResultRows}
-            p2Rows={controller.p2ResultRows}
-            presentation={controller.presentation}
-            digest={localResult.digest}
-            stats={controller.playerStats}
-            statsState={controller.statsState}
-            onRebuildStats={controller.requestStatsRebuild}
-            entries={controller.statsSource}
-            roomCode={snapshot.code}
-            createdAt={snapshot.createdAt}
-            verified={controller.resultVerified}
-            modeDetail={controller.modeDetailLabel}
-            receiptDigest={controller.verificationReceipt?.receiptDigest ?? null}
-          />
-        {/if}
+        {@render results()}
         <Disclosure summary="Verification details" class="my-4">
           <p class="text-[11px] leading-[1.7] text-muted-foreground">
             Receipt {receiptShort ?? 'pending'} · proposals {facts.proposals.length} · confirmations
@@ -574,31 +589,7 @@
       </div>
     {:else if phase === 'completed' && localResult}
       <div class="mt-6 flex flex-col gap-4">
-        {#if snapshot && assets}
-          <FixedFiveResults
-            mode={snapshot.settings.mode}
-            result={localResult.result}
-            {selfId}
-            manifest={assets.manifest}
-            p1Rows={controller.p1ResultRows}
-            p2Rows={controller.p2ResultRows}
-            presentation={controller.presentation}
-            digest={localResult.digest}
-            stats={controller.playerStats}
-            statsState={controller.statsState}
-            onRebuildStats={controller.requestStatsRebuild}
-            entries={controller.statsSource}
-            roomCode={snapshot.code}
-            createdAt={snapshot.createdAt}
-            verified={controller.resultVerified}
-            modeDetail={controller.modeDetailLabel}
-            receiptDigest={controller.verificationReceipt?.receiptDigest ?? null}
-            onRematch={controller.lobbyId ? null : () => void controller.rematchAction()}
-            rematchWaiting={controller.rematchWaiting}
-            rematchLabel={controller.rematchLabel}
-            rematchBusy={controller.rematchBusy}
-          />
-        {/if}
+        {@render results()}
         {#if !controller.lobbyId && !controller.canRematch}
           <p class="text-xs text-muted-foreground">
             Both players need to agree to a rematch. This result stays saved.
@@ -622,20 +613,16 @@
         eyebrow="Fixed Five room"
         title="Room expired"
         description="Your local saves are kept. Create a new room to play again."
-      >
-        <ActionLink href={resolve('multiplayer/')}>
-          Choose a match <ArrowRight size={16} aria-hidden="true" />
-        </ActionLink>
-      </RoomGateState>
+        backHref={resolve('multiplayer/')}
+        backLabel="Choose a match"
+      />
     {/if}
 
-    {#if phase !== 'lobby'}<div class="mt-8 border-t border-line-soft pt-5">
-        <Button
-          tone="secondary"
-          onclick={() => void controller.leaveRoom()}
-          disabled={controller.leaveBusy}>{controller.leaveBusy ? 'Leaving…' : 'Leave room'}</Button
-        >
-      </div>{/if}
+    {#if phase !== 'lobby'}<RoomManageActions
+        footer
+        busy={controller.leaveBusy}
+        onleave={() => void controller.leaveRoom()}
+      />{/if}
   {/if}
 </section>
 

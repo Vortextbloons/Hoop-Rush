@@ -1,6 +1,5 @@
 <script lang="ts">
   import AchievementReveal from '#lib/features/profile/AchievementReveal.svelte';
-  import ActionLink from '#lib/components/ui/ActionLink.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
@@ -16,16 +15,7 @@
   import { onDestroy, onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
-  import {
-    ArrowRight,
-    Clock,
-    LockKeyhole,
-    LogOut,
-    Scale,
-    Shuffle,
-    Sparkles,
-    Users,
-  } from '@lucide/svelte';
+  import { ArrowRight, Clock, LockKeyhole, Scale, Shuffle, Sparkles, Users } from '@lucide/svelte';
   import MultiplayerLobbyLink from '#lib/features/multiplayer/MultiplayerLobbyLink.svelte';
   import type { DraftDuelCard, DraftDuelOfferedPick } from '@hoop-rush/data-contracts';
   import { DraftDuelPresenter } from '#lib/features/draft-duel/draft-duel-presenter.svelte.js';
@@ -43,7 +33,6 @@
   import { RoomLobbyAutoStart } from '#lib/features/multiplayer/lobby-auto-start.svelte.js';
   import { SLOT_LABELS } from '#lib/player-positions.js';
   import { gameVerificationOf } from '#lib/features/multiplayer/room-presenter-plumbing.js';
-  import Alert from '#lib/components/ui/Alert.svelte';
 
   let { roomId }: { roomId: string } = $props();
   const controller = new DraftDuelPresenter();
@@ -244,15 +233,6 @@
   </div>
 {/snippet}
 
-{#snippet simError()}
-  {#if controller.error}
-    <Alert tone="danger">{controller.error}</Alert>
-    <div class="flex flex-wrap gap-3">
-      <Button tone="secondary" onclick={() => void controller.refresh()}>Retry simulation</Button>
-    </div>
-  {/if}
-{/snippet}
-
 <section class="room-page">
   <RoomNav target="draft-duel/" label="Draft Duel" />
 
@@ -264,15 +244,14 @@
       description="Loading the player pool and match settings…"
     />
   {:else if !controller.snapshot}
-    <RoomGateState eyebrow="Draft Duel room" title="Couldn’t open this room">
-      <Alert tone="danger">{controller.error}</Alert>
-      <div class="flex flex-wrap items-center gap-3">
-        <Button tone="secondary" onclick={() => void controller.retryAttach()}>Try again</Button>
-        <ActionLink href={resolve('draft-duel/')}>
-          Back to Draft Duel <ArrowRight size={16} aria-hidden="true" />
-        </ActionLink>
-      </div>
-    </RoomGateState>
+    <RoomGateState
+      eyebrow="Draft Duel room"
+      title="Couldn’t open this room"
+      error={controller.error}
+      onretry={() => void controller.retryAttach()}
+      backHref={resolve('draft-duel/')}
+      backLabel="Back to Draft Duel"
+    />
   {:else}
     <RoomShell
       profileKind="draft-duel"
@@ -304,8 +283,10 @@
         <div class="invite-panel">
           <div class="lobby-photo">
             <img src="/images/multiplayer/draft-duel.png" alt="" width="1536" height="1024" /><span
-              class="photo-caption">Draft Duel · Head to head</span
+              class="photo-caption"
             >
+              Draft Duel · Head to head
+            </span>
           </div>
           <div class="invite-body">
             <p class="room-eyebrow">{isHost ? 'Bring your opponent' : 'You’re in'}</p>
@@ -599,7 +580,7 @@
         <p class="m-0 text-sm text-muted-foreground" role="status">
           Both players simulate the game locally. The tape starts as soon as your simulation lands.
         </p>
-        {@render simError()}
+        <RoomNotices error={controller.error} onretry={() => void controller.refresh()} />
       </Panel>
     {:else if controller.phase === 'game-results' && controller.series}
       {#if controller.currentOutput}
@@ -639,7 +620,7 @@
           <p class="m-0 text-sm text-muted-foreground" role="status">
             Rebuilding this game from the room's seed and accepted commands.
           </p>
-          {@render simError()}
+          <RoomNotices error={controller.error} onretry={() => void controller.refresh()} />
         </Panel>
       {/if}
     {:else if controller.phase === 'championship' && controller.series}
@@ -672,29 +653,21 @@
         eyebrow="Draft Duel room"
         title="Room expired"
         description="Your local saves are kept. Create a new room to play again."
-      >
-        <ActionLink href={resolve('draft-duel/')}>
-          New Draft Duel <ArrowRight size={16} aria-hidden="true" />
-        </ActionLink>
-      </RoomGateState>
+        backHref={resolve('draft-duel/')}
+        backLabel="New Draft Duel"
+      />
     {:else if controller.phase === 'integrity-failed'}
       <RoomGateState
         eyebrow="Draft Duel room"
         title="Results could not be verified"
         description="The two simulations disagreed. Neither result has been accepted."
-      >
-        <ActionLink href={resolve('draft-duel/')}>
-          New Draft Duel <ArrowRight size={16} aria-hidden="true" />
-        </ActionLink>
-      </RoomGateState>
+        backHref={resolve('draft-duel/')}
+        backLabel="New Draft Duel"
+      />
     {/if}
 
     {#if controller.phase !== 'lobby'}
-      <div class="mt-8 border-t border-line-soft pt-5">
-        <Button tone="secondary" onclick={leaveRoom} disabled={controller.busy}>
-          <LogOut size={14} aria-hidden="true" /> Leave room
-        </Button>
-      </div>
+      <RoomManageActions footer busy={controller.busy} onleave={leaveRoom} />
     {/if}
   {/if}
 </section>

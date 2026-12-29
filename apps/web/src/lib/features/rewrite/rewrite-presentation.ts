@@ -1,6 +1,5 @@
 import {
   REWRITE_SYSTEMS,
-  type RewriteCatalog,
   type RewriteCoaching,
   type RewriteEmphasis,
   type RewriteFidelityGrade,
@@ -16,19 +15,13 @@ import {
 import {
   computeRewriteMinutePlan,
   rewriteAwards,
-  rewriteFidelity,
-  rewriteGameplanPreview,
   rewriteLeaderboards,
-  rewriteNextUserFixture,
-  rewriteRealVsSim,
-  rewriteStandings,
-  rewriteStoryMoments,
   rewriteTeamStats,
 } from '@hoop-rush/engine';
+import type { RewriteRunSummary } from '@hoop-rush/persistence';
 
 export {
   buildRewriteSchedule,
-  computeRewriteMinutePlan,
   rewriteAwards,
   rewriteFidelity,
   rewriteGameplanPreview,
@@ -40,8 +33,6 @@ export {
   rewriteStoryMoments,
   rewriteTeamStats,
 } from '@hoop-rush/engine';
-
-export type { RewriteScheduleGame } from '@hoop-rush/engine';
 
 /** Convert a Rewrite season key ("1995-96") + dayOffset (0..250+) into an authentic NBA calendar date. */
 export function rewriteCalendarDate(seasonKey: string, dayOffset: number): Date {
@@ -68,7 +59,7 @@ export function formatRewriteShortDate(seasonKey: string, dayOffset: number): st
     'Nov',
     'Dec',
   ];
-  return `${months[date.getUTCMonth()] ?? 'Oct'} ${date.getUTCDate()}`;
+  return `${months[date.getUTCMonth()] ?? 'Oct'} ${String(date.getUTCDate())}`;
 }
 
 export function formatRewriteMonthYear(seasonKey: string, dayOffset: number): string {
@@ -87,19 +78,12 @@ export function formatRewriteMonthYear(seasonKey: string, dayOffset: number): st
     'November',
     'December',
   ];
-  return `${months[date.getUTCMonth()] ?? 'October'} ${date.getUTCFullYear()}`;
+  return `${months[date.getUTCMonth()] ?? 'October'} ${String(date.getUTCFullYear())}`;
 }
 
 export function rewriteMonthKey(seasonKey: string, dayOffset: number): string {
   const date = rewriteCalendarDate(seasonKey, dayOffset);
-  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
-}
-
-export function overallTone(ovr: number): 'elite' | 'star' | 'solid' | 'role' {
-  if (ovr >= 90) return 'elite';
-  if (ovr >= 82) return 'star';
-  if (ovr >= 74) return 'solid';
-  return 'role';
+  return `${String(date.getUTCFullYear())}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
 export function overallRingColor(ovr: number): string {
@@ -111,13 +95,7 @@ export function overallRingColor(ovr: number): string {
 
 export type RewriteAwardBoard = ReturnType<typeof rewriteAwards>['awards'][number];
 export type RewriteLeaderboard = ReturnType<typeof rewriteLeaderboards>[number];
-export type RewriteStandingsTable = ReturnType<typeof rewriteStandings>;
-export type RewriteFidelityResult = ReturnType<typeof rewriteFidelity>;
-export type RewriteRealVsSimResult = ReturnType<typeof rewriteRealVsSim>;
-export type RewriteStoryMoment = ReturnType<typeof rewriteStoryMoments>[number];
-export type RewriteGameplanPreview = ReturnType<typeof rewriteGameplanPreview>;
-export type RewriteMinutePlan = ReturnType<typeof computeRewriteMinutePlan>;
-export type RewriteNextFixture = NonNullable<ReturnType<typeof rewriteNextUserFixture>>;
+type RewriteMinutePlan = ReturnType<typeof computeRewriteMinutePlan>;
 export type RewriteTeamStats = ReturnType<typeof rewriteTeamStats>;
 
 export const REWRITE_EMPHASIS_OPTIONS: readonly {
@@ -281,18 +259,6 @@ export function findPlayer(
   return null;
 }
 
-export function teamAccentStyle(team: Pick<RewriteTeam, 'colors'>): string {
-  return `--rw-team-primary:${team.colors.primary};--rw-team-secondary:${team.colors.secondary};`;
-}
-
-export function realRecord(team: Pick<RewriteTeam, 'realWins' | 'realLosses'>): string {
-  return `${String(team.realWins)}–${String(team.realLosses)}`;
-}
-
-export function simRecord(wins: number, losses: number): string {
-  return `${String(wins)}–${String(losses)}`;
-}
-
 export function formatSigned(value: number, digits = 1): string {
   const rounded = Number(value.toFixed(digits));
   return `${rounded > 0 ? '+' : ''}${rounded.toFixed(digits)}`;
@@ -334,17 +300,6 @@ export function gradeTone(grade: RewriteFidelityGrade): 'positive' | 'accent' | 
   return 'negative';
 }
 
-export function gradeFor(
-  state: RewriteRunState,
-  scenario: RewriteScenario,
-): RewriteFidelityResult | null {
-  return state.status === 'completed' ? rewriteFidelity(state, scenario) : null;
-}
-
-export function gameIsUserGame(game: RewriteGameResult, teamId: string): boolean {
-  return game.homeTeamId === teamId || game.awayTeamId === teamId;
-}
-
 export function userSideOf(
   game: Pick<RewriteGameResult, 'homeTeamId' | 'awayTeamId'>,
   teamId: string,
@@ -363,34 +318,6 @@ export function userGameResult(
   const userPoints = side === 'home' ? game.homePoints : game.awayPoints;
   const opponentPoints = side === 'home' ? game.awayPoints : game.homePoints;
   return { won: userPoints > opponentPoints, userPoints, opponentPoints };
-}
-
-export function recentUserGames(
-  state: RewriteRunState,
-  scenario: RewriteScenario,
-  limit = 10,
-): readonly RewriteGameResult[] {
-  const teamId = scenario.teamId;
-  return state.games
-    .filter((game) => game.phase === 'regular' && gameIsUserGame(game, teamId))
-    .slice(-limit)
-    .reverse();
-}
-
-export function lastTenRecord(
-  state: RewriteRunState,
-  scenario: RewriteScenario,
-): { readonly wins: number; readonly losses: number } {
-  const games = recentUserGames(state, scenario, 10);
-  let wins = 0;
-  let losses = 0;
-  for (const game of games) {
-    const result = userGameResult(game, scenario.teamId);
-    if (result === null) continue;
-    if (result.won) wins += 1;
-    else losses += 1;
-  }
-  return { wins, losses };
 }
 
 export function topPerformers(
@@ -427,25 +354,10 @@ export function teamName(scenario: RewriteScenario, teamId: string | null | unde
   return scenario.teams.find((team) => team.teamId === teamId)?.displayName ?? teamId;
 }
 
-export function opponentNameForFixture(
-  fixture: RewriteNextFixture,
-  scenario: RewriteScenario,
-): string {
-  return teamOf(scenario, fixture.opponentTeamId).displayName;
-}
-
 export function phaseLabel(state: RewriteRunState): string {
   if (state.status === 'completed') return 'Season complete';
   if (state.completedRegularSlots >= 82) return 'Postseason';
   return `Game ${String(state.completedRegularSlots + 1)} of 82`;
-}
-
-export function defaultCoachingEditable(coaching: RewriteCoaching): RewriteCoaching {
-  return {
-    ...coaching,
-    gameplan: { ...coaching.gameplan },
-    tiers: { ...coaching.tiers },
-  };
 }
 
 export function minutePlanFor(
@@ -455,97 +367,47 @@ export function minutePlanFor(
   return computeRewriteMinutePlan(scenario, coaching);
 }
 
-export function scenarioStampSummary(
-  runs: readonly RewriteRunState[],
-  scenario: RewriteScenario,
+export type RewriteStampState = 'unplayed' | 'in-progress' | 'matched' | 'rewrote' | 'fell-short';
+
+/** One ranking for every shelf/history stamp: best completed grade wins. */
+export function scenarioStampForRuns(
+  runs: readonly RewriteRunSummary[],
+  scenarioId: string,
 ): {
-  readonly state: 'unplayed' | 'in-progress' | 'matched' | 'rewrote' | 'fell-short';
+  readonly state: RewriteStampState;
   readonly revisionist: boolean;
-  readonly best: RewriteRunState | null;
+  readonly bestRunId: string | null;
   readonly attemptCount: number;
-  readonly grade: RewriteFidelityResult | null;
 } {
-  const attempts = runs.filter((run) => run.scenarioId === scenario.id);
+  const attempts = runs.filter((run) => run.scenarioId === scenarioId);
   const completed = attempts.filter((run) => run.status === 'completed');
   if (completed.length === 0) {
     return {
       state: attempts.length > 0 ? 'in-progress' : 'unplayed',
       revisionist: false,
-      best: attempts[0] ?? null,
+      bestRunId: attempts[0]?.runId ?? null,
       attemptCount: attempts.length,
-      grade: null,
     };
   }
-  const graded = completed
-    .map((run) => ({ run, grade: rewriteFidelity(run, scenario) }))
-    .sort((left, right) => {
-      const score = (grade: RewriteFidelityResult): number =>
-        grade.grade === 'rewrote' ? 3 : grade.grade === 'matched' ? 2 : 1;
-      return score(right.grade) - score(left.grade);
-    });
-  const best = graded.at(0);
-  if (best === undefined) {
-    return {
-      state: 'unplayed',
-      revisionist: false,
-      best: null,
-      attemptCount: attempts.length,
-      grade: null,
-    };
-  }
-  const revisionist = graded.some((entry) => entry.grade.revisionist);
-  const state =
-    best.grade.grade === 'rewrote'
-      ? 'rewrote'
-      : best.grade.grade === 'matched'
-        ? 'matched'
-        : attempts.some((run) => run !== best.run && run.status !== 'completed')
-          ? 'in-progress'
-          : 'fell-short';
+  const rank = (grade: RewriteRunSummary['grade']): number =>
+    grade === 'rewrote' ? 3 : grade === 'matched' ? 2 : 1;
+  const best = completed.reduce((currentBest, run) =>
+    rank(run.grade) > rank(currentBest.grade) ? run : currentBest,
+  );
+  const hasOtherActive = attempts.some(
+    (run) => run.runId !== best.runId && run.status !== 'completed',
+  );
   return {
-    state,
-    revisionist,
-    best: best.run,
+    state:
+      best.grade === 'rewrote'
+        ? 'rewrote'
+        : best.grade === 'matched'
+          ? 'matched'
+          : hasOtherActive
+            ? 'in-progress'
+            : 'fell-short',
+    revisionist: completed.some((run) => run.revisionist === true),
+    bestRunId: best.runId,
     attemptCount: attempts.length,
-    grade: best.grade,
   };
-}
-
-export function catalogScenario(
-  catalog: RewriteCatalog | null,
-  scenarioId: string,
-): RewriteScenario | null {
-  return catalog?.scenarios.find((scenario) => scenario.id === scenarioId) ?? null;
-}
-
-export function boxForTeam(
-  game: RewriteGameResult,
-  teamId: string,
-): {
-  readonly side: 'home' | 'away';
-  readonly points: number;
-  readonly quarters: readonly number[];
-  readonly players: RewriteGameResult['home']['players'];
-} | null {
-  if (game.homeTeamId === teamId) {
-    return {
-      side: 'home',
-      points: game.homePoints,
-      quarters: game.home.quarters,
-      players: game.home.players,
-    };
-  }
-  if (game.awayTeamId === teamId) {
-    return {
-      side: 'away',
-      points: game.awayPoints,
-      quarters: game.away.quarters,
-      players: game.away.players,
-    };
-  }
-  return null;
-}
-
-export function statLineForCandidate(statLine: string): string {
-  return statLine.length > 0 ? statLine : '—';
 }

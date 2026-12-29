@@ -249,6 +249,23 @@ export function firstFullCourtReadHandler(
   return '';
 }
 
+/** Saved passing reads resolved to display names, off-roster handlers dropped. */
+export function fullCourtPassingReadSummaries(
+  draft: FullCourtCoachingDraft,
+  roster: readonly SimulationPlayer[],
+): { handler: string; handlerName: string; targetNames: string[] }[] {
+  const names = new Map<string, string>(
+    roster.map((player) => [player.playerId, player.displayName]),
+  );
+  return Object.entries(draft.passingReads ?? {})
+    .filter(([handler, targets]) => names.has(handler) && targets.length > 0)
+    .map(([handler, targets]) => ({
+      handler,
+      handlerName: names.get(handler) ?? handler,
+      targetNames: targets.map((id) => names.get(id) ?? id),
+    }));
+}
+
 function namedUnitNameKey(name: string): string {
   return name.trim().normalize().toLowerCase();
 }
@@ -262,6 +279,15 @@ export function fullCourtUnitNameForLineup(
     if (fullCourtLineupMatches(unit.playerIds, playerIds)) return unit.name;
   }
   return null;
+}
+
+/** Next unused `Unit N` name for a unit added in the editor. */
+export function nextFullCourtUnitName(units: readonly FullCourtNamedUnitDraft[]): string {
+  const taken = new Set(units.map((unit) => namedUnitNameKey(unit.name)));
+  for (let index = 1; ; index += 1) {
+    const candidate = `Unit ${String(index)}`;
+    if (!taken.has(namedUnitNameKey(candidate))) return candidate;
+  }
 }
 
 /** A stable, collision-free id for a rule added in the editor. */
@@ -769,6 +795,53 @@ export function fullCourtTeamMinutes(
     bench,
     starterMinutes: total(starters),
     benchMinutes: total(bench),
+  };
+}
+
+/**
+ * The rotation the minutes preview should price: the draft itself for a
+ * custom plan, the staff rotation substituted in for an automatic one.
+ */
+export function fullCourtDisplayDraft(
+  draft: FullCourtCoachingDraft,
+  defaultRotation: CoachingRotation,
+): FullCourtCoachingDraft {
+  return draft.rotationMode === 'custom'
+    ? draft
+    : {
+        ...draft,
+        startingFive: [...defaultRotation.startingFive],
+        minuteTargets: { ...defaultRotation.minuteTargets },
+        closingFive: null,
+      };
+}
+
+/** Headline availability/load summary over players with planned minutes. */
+export function fullCourtRotationSummary(minutes: FullCourtTeamMinutesView) {
+  const rows = [...minutes.starters, ...minutes.bench.filter((row) => row.minutes > 0)];
+  const unavailable = rows.filter((row) => row.health?.tone === 'unavailable');
+  const fatigued = rows.filter((row) => row.health?.tone === 'fatigued');
+  const hasHealth = rows.some((row) => row.health !== null);
+  return {
+    rows,
+    heavyCount: rows.filter((row) => row.minutes >= 40).length,
+    cappedCount: rows.filter((row) => row.projection?.capped === true).length,
+    headline:
+      unavailable.length > 0
+        ? `${String(unavailable.length)} unavailable`
+        : fatigued.length > 0
+          ? `${String(fatigued.length)} heavy load`
+          : hasHealth
+            ? 'All available'
+            : 'No health flags',
+    note:
+      unavailable.length > 0
+        ? unavailable.map((row) => row.player.displayName).join(', ')
+        : fatigued.length > 0
+          ? 'Manage minutes or rest them on game day.'
+          : hasHealth
+            ? 'Rotation cleared to play.'
+            : 'Availability appears once the season starts.',
   };
 }
 

@@ -1,0 +1,461 @@
+/*
+ * Broadcast theme — opt-in reusable root for MyNBA-style screens.
+ * Obsidian graphite surfaces, sharp white active tabs, electric volt-lime
+ * selection highlights, royal blue home / crimson away game tiles, and gold
+ * for real-life history benchmarks. Apply `.broadcast-root` to a screen root
+ * (or a dialog portal wrapper) to opt in; other Hoop Rush modes keep their
+ * own visual identities. The `--rw-*` variables are preserved for existing
+ Rewrite screens keep their gameplay widgets local.
+ */
+:where(.broadcast-root) {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(0.75rem, 1.8vw, 1.35rem);
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 0.5rem;
+  color-scheme: dark;
+  color: #f8f9fb;
+
+  /* Core broadcast palette */
+  --rw-bg: #0c0d11;
+  --rw-bg-chrome: #101116;
+  --rw-bg-elev: #16171d;
+  --rw-bg-panel: #1c1e26;
+  --rw-bg-hover: #242731;
+  --rw-line: rgb(255 255 255 / 0.11);
+  --rw-line-soft: rgb(255 255 255 / 0.06);
+  --rw-line-strong: rgb(255 255 255 / 0.2);
+
+  /* Ink */
+  --rw-paper: #f8f9fb;
+  --rw-ink: #f8f9fb;
+  --rw-muted: #9ca3b0;
+  --rw-dim: #6e7584;
+
+  /* Signal accents */
+  --rw-lime: #d4f536;
+  --rw-lime-ink: #0b0d10;
+  --rw-real: #f5b82e;
+  --rw-sim: #f8f9fb;
+  --rw-home: #0d4b8c;
+  --rw-home-bright: #1968b8;
+  --rw-away: #8c1631;
+  --rw-away-bright: #d61f47;
+  --rw-good: #22c55e;
+  --rw-warn: #f59e0b;
+  --rw-bad: #ef4444;
+  --rw-finals: #e8ee38;
+  --rw-finals-ink: #0c0e11;
+
+  /* Shared primitive overrides inside broadcast screens */
+  --ui-focus: #d4f536;
+  --color-background: #0c0d11;
+  --color-foreground: #f8f9fb;
+  --color-card: #16171d;
+  --color-card-foreground: #f8f9fb;
+  --color-popover: #111218;
+  --color-popover-foreground: #f8f9fb;
+  --color-primary: #d4f536;
+  --color-primary-foreground: #0b0d10;
+  --color-secondary: #1e2029;
+  --color-secondary-foreground: #f8f9fb;
+  --color-muted: #1e2029;
+  --color-muted-foreground: #9ca3b0;
+  --color-accent: #f5b82e;
+  --color-accent-foreground: #0b0d10;
+  --color-ring: #d4f536;
+  --color-positive: #22c55e;
+  --color-negative: #ef4444;
+  --color-surface-1: #16171d;
+  --color-surface-2: #1c1e26;
+  --color-surface-3: #252833;
+  --color-border: rgb(255 255 255 / 0.11);
+  --color-line-soft: rgb(255 255 255 / 0.08);
+  --color-line-strong: rgb(255 255 255 / 0.2);
+  --color-border-strong: rgb(255 255 255 / 0.2);
+
+  /* Shared ui-* button & control shaping (sharp broadcast geometry) */
+  --ui-primary-bg: #d4f536;
+  --ui-primary-fg: #0b0d10;
+  --ui-primary-border: #d4f536;
+  --ui-secondary-bg: #22252f;
+  --ui-secondary-fg: #f8f9fb;
+  --ui-secondary-border: rgb(255 255 255 / 0.16);
+  --ui-ghost-bg: transparent;
+  --ui-ghost-fg: #b4bbc8;
+  --ui-ghost-border: rgb(255 255 255 / 0.14);
+  --ui-control-radius: 0.25rem;
+  --ui-control-radius-sm: 0.2rem;
+  --ui-control-tracking: 0.06em;
+  --ui-control-hover-filter: brightness(1.08);
+  --ui-panel-bg: #16171d;
+  --ui-panel-line: rgb(255 255 255 / 0.11);
+  --ui-panel-radius: 0.35rem;
+
+  background:
+    radial-gradient(
+      65% 42% at 12% 0%,
+      color-mix(in oklab, var(--rw-accent, #1968b8) 16%, transparent) 0%,
+      transparent 65%
+    ),
+    radial-gradient(
+      55% 38% at 92% 0%,
+      color-mix(in oklab, var(--rw-accent-2, #8c1631) 12%, transparent) 0%,
+      transparent 62%
+    ),
+    linear-gradient(180deg, #101218 0%, #0b0c10 100%);
+  box-shadow: 0 28px 70px -28px rgb(0 0 0 / 0.85);
+}
+
+.broadcast-root::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 1;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    var(--rw-accent, #d4f536) 0%,
+    var(--rw-lime) 48%,
+    var(--rw-real) 100%
+  );
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+/* Variables-only form for portal/dialog wrappers: keeps the palette and
+   shared-token overrides without the framed screen chrome. */
+.broadcast-root--bare {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+  background: transparent;
+  box-shadow: none;
+}
+
+.broadcast-root--bare::before {
+  display: none;
+}
+
+/* Override shared Tabs inside broadcast screens for crisp solid-white active tab */
+.broadcast-root .ui-tabs[data-variant='underline'],
+.broadcast-root .ui-tabs[data-variant='underline'] {
+  border-bottom: 0 !important;
+  gap: 0.15rem !important;
+}
+
+.broadcast-root .ui-tabs[data-variant='underline'] .ui-tab,
+.broadcast-root .ui-tabs[data-variant='underline'] .ui-tab {
+  min-height: 2.55rem !important;
+  padding: 0.5rem 0.95rem !important;
+  border-radius: 0.18rem 0.18rem 0 0 !important;
+  color: #b4bbc8 !important;
+  font-family: var(--font-display) !important;
+  font-size: 0.92rem !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.06em !important;
+  text-transform: uppercase !important;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease !important;
+}
+
+.broadcast-root .ui-tabs[data-variant='underline'] .ui-tab::after,
+.broadcast-root .ui-tabs[data-variant='underline'] .ui-tab::after {
+  display: none !important;
+}
+
+.broadcast-root .ui-tabs[data-variant='underline'] .ui-tab:hover:not(:disabled),
+.broadcast-root .ui-tabs[data-variant='underline'] .ui-tab:hover:not(:disabled) {
+  background: rgb(255 255 255 / 0.08) !important;
+  color: #f8f9fb !important;
+}
+
+.broadcast-root .ui-tabs[data-variant='underline'] .ui-tab[aria-selected='true'],
+.broadcast-root .ui-tabs[data-variant='underline'] .ui-tab[aria-selected='true']:hover,
+.broadcast-root .ui-tabs[data-variant='underline'] .ui-tab[aria-selected='true']:hover {
+  background: #ffffff !important;
+  color: #0b0d10 !important;
+}
+
+.broadcast-root .ui-tabs[data-variant='underline'] .ui-tab:focus-visible,
+.broadcast-root .ui-tabs[data-variant='underline'] .ui-tab:focus-visible {
+  outline: 2px solid #d4f536 !important;
+  outline-offset: -2px !important;
+}
+
+/* Sharp segmented controls inside broadcast screens */
+.broadcast-root .ui-segmented,
+.broadcast-root .ui-segmented {
+  border-radius: 0.25rem !important;
+  border-color: var(--rw-line) !important;
+  background: #101116 !important;
+  padding: 0.15rem !important;
+}
+
+.broadcast-root .ui-segmented button,
+.broadcast-root .ui-segmented button {
+  border-radius: 0.18rem !important;
+  color: #9ca3b0 !important;
+  font-family: var(--font-display) !important;
+  font-size: 0.78rem !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.06em !important;
+}
+
+.broadcast-root .ui-segmented button[aria-pressed='true'],
+.broadcast-root .ui-segmented button[aria-pressed='true'] {
+  background: #ffffff !important;
+  color: #0b0d10 !important;
+}
+
+.broadcast-root .ui-segmented button:focus-visible,
+.broadcast-root .ui-segmented button:focus-visible {
+  outline: 2px solid #d4f536 !important;
+  outline-offset: 1px !important;
+}
+
+/* Narrow-screen safety for the actual broadcast containers owned by the
+   shared screens and the Rewrite report views. Keep this list explicit:
+   each entry is a real grid/stack container whose children must be able to
+   shrink, and :where() keeps specificity low so each owner's own
+   min-width media queries still win on wide viewports. */
+.broadcast-root
+  :where(
+    .tb-shell > *,
+    .rw-report-page > *,
+    .rw-report-tiles > *,
+    .rw-report-lower > *,
+    .rw-ceremony > *,
+    .rw-ceremony-grid > *,
+    .rw-ceremony-teams-grid > *,
+    .rw-br-body > *,
+    .rw-br-grid > *,
+    .bcast-awards-grid > *,
+    .bcast-lineups-grid > *
+  ) {
+  min-width: 0;
+}
+
+.broadcast-root
+  :where(
+    .rw-report-lower,
+    .rw-ceremony-grid,
+    .rw-ceremony-teams-grid,
+    .rw-br-grid,
+    .bcast-awards-grid,
+    .bcast-lineups-grid
+  ) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Crisp custom scrollbars for horizontal mobile strips */
+.broadcast-root ::-webkit-scrollbar,
+.broadcast-root ::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+.broadcast-root ::-webkit-scrollbar-thumb,
+.broadcast-root ::-webkit-scrollbar-thumb {
+  background: rgb(255 255 255 / 0.16);
+  border-radius: 999px;
+}
+
+@media (max-width: 640px) {
+  .broadcast-root,
+  .broadcast-root {
+    border-radius: 0.35rem;
+    padding: 0.65rem 0.55rem;
+  }
+
+  .broadcast-root--bare {
+    padding: 0;
+  }
+
+  .broadcast-root .ui-tabs[data-variant='underline'] .ui-tab,
+  .broadcast-root .ui-tabs[data-variant='underline'] .ui-tab {
+    flex: none !important;
+    min-height: 2.35rem;
+    padding: 0.4rem 0.72rem;
+    font-size: 0.82rem;
+  }
+}
+
+/* ---- Shared broadcast treatments (panel / kicker / stat / comparison) ----
+   Mode screens opt in via .broadcast-root; the shared components in
+   components/screens/ and the ui-* primitives pick these up, so modes keep
+   only their data wiring and art snippets local. */
+.broadcast-root {
+  --ui-panel-padding-sm: 0.78rem 0.88rem;
+  --ui-panel-padding-md: 1.05rem 1.1rem;
+}
+
+.broadcast-root .bcast-kicker {
+  margin: 0;
+  color: var(--rw-muted, #9ca3b0);
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.broadcast-root .bcast-panel {
+  display: grid;
+  gap: 0.6rem;
+  align-content: start;
+  min-width: 0;
+}
+
+.broadcast-root .bcast-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.65rem 1rem;
+  margin-bottom: 0.6rem;
+}
+
+.broadcast-root .bcast-panel-title {
+  margin: 0.2rem 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  font-weight: 800;
+  letter-spacing: 0.015em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.broadcast-root .bcast-panel-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--rw-muted, #9ca3b0);
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.broadcast-root .bcast-panel-head--ruled {
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid var(--rw-line-soft, rgb(255 255 255 / 0.06));
+}
+
+.broadcast-root .bcast-empty {
+  margin: 0;
+  color: var(--rw-muted, #9ca3b0);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.broadcast-root .bcast-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.14rem 0.38rem;
+  border-radius: 0.14rem;
+  background: #232632;
+  color: #9ca3b0;
+  font-family: var(--font-mono);
+  font-size: 0.52rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.broadcast-root .bcast-chip[data-tone='danger'] {
+  background: rgb(239 68 68 / 0.2);
+  color: #f87171;
+}
+
+.broadcast-root .bcast-chip[data-tone='gold'] {
+  background: rgb(245 184 46 / 0.18);
+  color: #fde047;
+}
+
+/* Stat tiles rendered through ui StatTile inside broadcast screens get the
+   sharp broadcast geometry instead of the rounded foundation tile. */
+.broadcast-root .ui-stat[data-surface='tile'] {
+  border-radius: 0.25rem;
+  background: var(--rw-bg-elev, #16171d);
+}
+
+.broadcast-root .ui-stat .ui-micro {
+  color: var(--rw-dim, #6e7584);
+}
+
+/* Real-vs-sim comparison tables (shared ComparisonTable) inside broadcast
+   screens: gold left column, white right column, scrollable wrap. */
+.broadcast-root .bcast-comparison-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--rw-line-soft, rgb(255 255 255 / 0.06));
+  border-radius: 0.2rem;
+}
+
+.broadcast-root .bcast-comparison-wrap .ui-comparison {
+  min-width: 34rem;
+}
+
+.broadcast-root .ui-comparison [data-align='start'] {
+  color: var(--rw-real, #f5b82e);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.broadcast-root .ui-comparison [data-align='end'] {
+  color: #f8f9fb;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.broadcast-root .ui-comparison tbody th {
+  color: var(--rw-muted, #9ca3b0);
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.broadcast-root .ui-comparison thead th {
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.broadcast-root .ui-comparison thead th[data-align='start'] {
+  color: var(--rw-real, #f5b82e);
+}
+
+.broadcast-root .ui-comparison thead th[data-align='end'] {
+  color: #f8f9fb;
+}
+
+.broadcast-root .ui-comparison-note {
+  display: inline-block;
+  margin-left: 0.3rem;
+  padding: 0.08rem 0.28rem;
+  border-radius: 999px;
+  background: #1c2a36;
+  color: #c4c9d4;
+  font-size: 0.48rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .broadcast-root *,
+  .broadcast-root * {
+    scroll-behavior: auto !important;
+  }
+}

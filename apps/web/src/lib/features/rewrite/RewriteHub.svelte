@@ -13,6 +13,9 @@
     Square,
     TriangleAlert,
   } from '@lucide/svelte';
+  import { Dialog } from 'bits-ui';
+  import DialogShell from '#lib/components/DialogShell.svelte';
+  import TeamBroadcastShell from '#lib/components/screens/TeamBroadcastShell.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
@@ -23,7 +26,7 @@
   import RewriteHistory from './RewriteHistory.svelte';
   import RewriteLeague from './RewriteLeague.svelte';
   import RewriteRoster from './RewriteRoster.svelte';
-  import RewriteTeamLogo from './RewriteTeamLogo.svelte';
+  import TeamLogo from '#lib/components/TeamLogo.svelte';
   import RewriteTeamStats from './RewriteTeamStats.svelte';
   import type { RewriteController } from './rewrite-controller.svelte.js';
   import {
@@ -107,23 +110,72 @@
     controller.clearError();
   }
 
+  // The sim trigger is disabled/replaced while simulating, so bits-ui's
+  // default close-focus target is gone by the time the report closes.
+  // Capture it on activation and restore it (or a stable sim action) on close.
+  let reportReturnFocus: HTMLElement | null = null;
+
+  function captureSimTrigger(): void {
+    const active = document.activeElement;
+    reportReturnFocus = active instanceof HTMLElement ? active : null;
+  }
+
+  function focusReportReturnTarget(): boolean {
+    const panel = document.getElementById(`rw-hub-panel-${tab}`);
+    const candidates: (HTMLElement | null | undefined)[] = [reportReturnFocus];
+    if (panel !== null) {
+      const simAction = [
+        ...panel.querySelectorAll<HTMLButtonElement>('button:not([disabled])'),
+      ].find((button) => /sim next|tip off/i.test(button.textContent ?? ''));
+      candidates.push(simAction);
+    }
+    candidates.push(document.getElementById(`rw-hub-tab-${tab}`));
+
+    for (const candidate of candidates) {
+      if (candidate === null || candidate === undefined || !candidate.isConnected) continue;
+      if ('disabled' in candidate && candidate.disabled) continue;
+      candidate.focus({ preventScroll: true });
+      if (document.activeElement === candidate) return true;
+    }
+    return false;
+  }
+
+  function handleReportCloseAutoFocus(event: Event): void {
+    event.preventDefault();
+    // The sim controls may still be re-rendering/re-enabling after dismissal,
+    // so retry across a few frames before giving up.
+    let attempts = 0;
+    const attempt = (): void => {
+      if (focusReportReturnTarget() || attempts >= 12) return;
+      attempts += 1;
+      requestAnimationFrame(attempt);
+    };
+    attempt();
+    setTimeout(() => focusReportReturnTarget(), 250);
+  }
+
   function simNext(): void {
+    captureSimTrigger();
     void controller.simulateRegular(1);
   }
 
   function simTen(): void {
+    captureSimTrigger();
     void controller.simulateRegular(10);
   }
 
   function simToSlot(targetSlot: number): void {
+    captureSimTrigger();
     void controller.simulateRegularToSlot(targetSlot);
   }
 
   function simPlayoff(): void {
+    captureSimTrigger();
     void controller.simulatePlayoffGame();
   }
 
   function simPlayoffSeries(): void {
+    captureSimTrigger();
     void controller.simulatePlayoffSeries();
   }
 
@@ -144,60 +196,46 @@
   onDestroy(() => {
     controller.clearBlockReport();
   });
-
-  function handleWindowKeydown(event: KeyboardEvent): void {
-    if (event.key === 'Escape' && controller.blockReport !== null) {
-      controller.clearBlockReport();
-    }
-  }
 </script>
 
-<svelte:window onkeydown={handleWindowKeydown} />
-
-<div class="rw-hub" style={themeVars(scenario)}>
-  <!-- Broadcast Top Header (Screenshot 1 Association Regular Season vibe) -->
-  <header class="rw-hub-header">
-    <div class="rw-hub-brand-block">
-      <div class="rw-hub-emblem">
-        <em>REWRITE</em>
-        <span>{inPostseason ? 'POSTSEASON' : 'SEASON'}</span>
-      </div>
-      <div class="rw-hub-divider" aria-hidden="true"></div>
-      <RewriteTeamLogo {team} seasonKey={scenario.seasonKey} size="md" eager />
-      <div class="rw-hub-identity-copy">
-        <h1 class="rw-hub-title">{team.displayName}</h1>
-        <p class="rw-hub-sub">
-          <span>{scenario.seasonKey}</span>
-          <b>·</b>
-          <span>{scenario.coachName}</span>
-          <b>·</b>
-          <span>{systemName(run.coaching.systemId)}</span>
-        </p>
-      </div>
+<!-- Team header / navigation / status composition is shared via
+     TeamBroadcastShell; Rewrite keeps only its gameplay widgets below. -->
+<TeamBroadcastShell
+  class="rw-hub"
+  style={themeVars(scenario)}
+  title={team.displayName}
+  eyebrow="REWRITE"
+  eyebrowBadge={inPostseason ? 'POSTSEASON' : 'SEASON'}
+>
+  {#snippet logo()}
+    <TeamLogo {team} seasonKey={scenario.seasonKey} size="md" eager className="rw-logo" />
+  {/snippet}
+  {#snippet subtitle()}
+    <span>{scenario.seasonKey}</span>
+    <b>·</b>
+    <span>{scenario.coachName}</span>
+    <b>·</b>
+    <span>{systemName(run.coaching.systemId)}</span>
+  {/snippet}
+  {#snippet meta()}
+    <div class="tb-kpi">
+      <span>RECORD</span>
+      <strong>{userRow?.wins ?? 0}–{userRow?.losses ?? 0}</strong>
     </div>
-
-    <div class="rw-hub-right">
-      <div class="rw-hub-kpi">
-        <span>RECORD</span>
-        <strong>{userRow?.wins ?? 0}–{userRow?.losses ?? 0}</strong>
-      </div>
-      <div class="rw-hub-kpi">
-        <span>{scenario.conference === 'east' ? 'EAST' : 'WEST'}</span>
-        <strong>#{userRow?.seed ?? 1}</strong>
-      </div>
-      <div class="rw-hub-kpi rw-hub-kpi-date">
-        <span>DATE</span>
-        <strong>{dateLabel}</strong>
-      </div>
-      <button type="button" class="rw-hub-exit" onclick={() => controller.backToShelf()}>
-        <ArrowLeft size={14} aria-hidden="true" />
-        <span>Eras</span>
-      </button>
+    <div class="tb-kpi">
+      <span>{scenario.conference === 'east' ? 'EAST' : 'WEST'}</span>
+      <strong>#{userRow?.seed ?? 1}</strong>
     </div>
-  </header>
-
-  <!-- Signature Solid-White Active Tab Strip (Screenshots 1 & 3) -->
-  <div class="rw-hub-navstrip">
+    <div class="tb-kpi tb-kpi--hide-narrow">
+      <span>DATE</span>
+      <strong>{dateLabel}</strong>
+    </div>
+    <button type="button" class="tb-exit" onclick={() => controller.backToShelf()}>
+      <ArrowLeft size={14} aria-hidden="true" />
+      <span>Eras</span>
+    </button>
+  {/snippet}
+  {#snippet nav()}
     <Tabs
       label="Rewrite franchise hub"
       value={tab}
@@ -206,11 +244,42 @@
       variant="underline"
       idPrefix="rw-hub"
     />
-    <div class="rw-hub-status-chip" aria-hidden="true">
-      <CalendarDays size={12} />
-      <span>{userStatus}</span>
+  {/snippet}
+  {#snippet status()}
+    <CalendarDays size={12} aria-hidden="true" />
+    <span>{userStatus}</span>
+  {/snippet}
+  {#snippet footer()}
+    <div class="rw-ticker" aria-label="Franchise status ticker">
+      <div class="rw-ticker-left">
+        <span>REC <b>{userRow?.wins ?? 0}–{userRow?.losses ?? 0}</b></span>
+        <span>FIT <b>{Math.round(run.identityFit)}%</b></span>
+        <span>MASTERY <b>{Math.round(run.playbookMastery)}%</b></span>
+        <span class:rw-ticker-warn={injuredCount > 0}>
+          OUT <b>{injuredCount}</b>
+        </span>
+      </div>
+      <div class="rw-ticker-right">
+        {#if scoringLeaders.length > 0}
+          <span class="rw-ticker-kicker">LEADERS</span>
+          {#each scoringLeaders as entry (entry.rank)}
+            <span class="rw-ticker-item">
+              <em>{entry.rank}</em>
+              {entry.name} <b>{entry.displayValue}</b>
+            </span>
+          {/each}
+        {:else if fixture !== null}
+          <span class="rw-ticker-kicker">NEXT</span>
+          <span class="rw-ticker-item">
+            {fixture.userHome ? 'VS' : '@'}
+            {fixture.opponentAbbreviation} · {fixture.label}
+          </span>
+        {:else}
+          <span class="rw-ticker-item">{userStatus}</span>
+        {/if}
+      </div>
     </div>
-  </div>
+  {/snippet}
 
   <!-- Compact History Pace Bar -->
   <div class="rw-hub-pace" aria-label="History tracker">
@@ -246,21 +315,32 @@
   {/if}
 
   {#if controller.blockReport !== null}
-    <div class="rw-report-overlay" role="dialog" aria-modal="true" aria-label="Simulation report">
-      <button
-        type="button"
-        class="rw-report-backdrop"
-        aria-label="Dismiss simulation report"
-        onclick={() => controller.clearBlockReport()}
-      ></button>
-      <div class="rw-report-modal">
+    <DialogShell
+      open={controller.blockReport !== null}
+      onOpenChange={(open) => {
+        if (!open) controller.clearBlockReport();
+      }}
+      size="xl"
+      layout="center"
+      showClose={false}
+      closeLabel="Close simulation report"
+      contentClass="broadcast-root broadcast-root--bare rw-report-dialog"
+      onCloseAutoFocus={handleReportCloseAutoFocus}
+    >
+      {#snippet header()}
+        <Dialog.Title class="sr-only">Simulation report</Dialog.Title>
+        <Dialog.Description class="sr-only">
+          Results from the games you just simulated. Press Escape or use Continue to close.
+        </Dialog.Description>
+      {/snippet}
+      <div class="rw-report-wrap" style={themeVars(scenario)}>
         <RewriteBlockReport
           {scenario}
           report={controller.blockReport}
           onDismiss={() => controller.clearBlockReport()}
         />
       </div>
-    </div>
+    </DialogShell>
   {/if}
 
   <div
@@ -352,10 +432,10 @@
         {#if p.latest}
           <div class="rw-sim-dock-latest">
             <b data-won={p.latest.won ? 'true' : 'false'}>{p.latest.won ? 'W' : 'L'}</b>
-            <span
-              >{p.latest.slot > 0 ? `G${p.latest.slot}` : 'PLAYOFFS'} vs {p.latest
-                .opponentAbbreviation}</span
-            >
+            <span>
+              {p.latest.slot > 0 ? `G${p.latest.slot}` : 'PLAYOFFS'} vs {p.latest
+                .opponentAbbreviation}
+            </span>
             <strong>{p.latest.userPoints}–{p.latest.opponentPoints}</strong>
           </div>
         {/if}
@@ -383,38 +463,7 @@
       </div>
     </div>
   {/if}
-
-  <!-- Persistent Broadcast Bottom Ticker Bar (Screenshots 1 & 3) -->
-  <footer class="rw-ticker" aria-label="Franchise status ticker">
-    <div class="rw-ticker-left">
-      <span>REC <b>{userRow?.wins ?? 0}–{userRow?.losses ?? 0}</b></span>
-      <span>FIT <b>{Math.round(run.identityFit)}%</b></span>
-      <span>MASTERY <b>{Math.round(run.playbookMastery)}%</b></span>
-      <span class:rw-ticker-warn={injuredCount > 0}>
-        OUT <b>{injuredCount}</b>
-      </span>
-    </div>
-    <div class="rw-ticker-right">
-      {#if scoringLeaders.length > 0}
-        <span class="rw-ticker-kicker">LEADERS</span>
-        {#each scoringLeaders as entry (entry.rank)}
-          <span class="rw-ticker-item">
-            <em>{entry.rank}</em>
-            {entry.name} <b>{entry.displayValue}</b>
-          </span>
-        {/each}
-      {:else if fixture !== null}
-        <span class="rw-ticker-kicker">NEXT</span>
-        <span class="rw-ticker-item">
-          {fixture.userHome ? 'VS' : '@'}
-          {fixture.opponentAbbreviation} · {fixture.label}
-        </span>
-      {:else}
-        <span class="rw-ticker-item">{userStatus}</span>
-      {/if}
-    </div>
-  </footer>
-</div>
+</TeamBroadcastShell>
 
 <ConfirmDialog
   open={confirmAbandon}
@@ -429,6 +478,49 @@
 />
 
 <style>
+  /* Constrain the portal to the viewport so the report body scrolls internally
+     and its footer stays reachable/visible (desktop and mobile). */
+  :global(.ui-dialog-center.rw-report-dialog) {
+    /* .broadcast-root sets position:relative, which would drop the portal
+       into normal flow at the end of the document instead of centering it. */
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - 2rem);
+    overflow: hidden;
+  }
+
+  .rw-report-wrap {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  /* Narrow hub tabs scroll horizontally: fade the clipped edges so the
+     scrollable row reads as scrollable instead of ending abruptly. */
+  @media (max-width: 760px) {
+    :global(.rw-hub .ui-tabs) {
+      -webkit-mask-image: linear-gradient(
+        to right,
+        transparent,
+        black 0.75rem,
+        black calc(100% - 0.75rem),
+        transparent
+      );
+      mask-image: linear-gradient(
+        to right,
+        transparent,
+        black 0.75rem,
+        black calc(100% - 0.75rem),
+        transparent
+      );
+    }
+  }
+
   .rw-kicker {
     margin: 0;
     color: var(--rw-muted);
@@ -437,212 +529,6 @@
     font-weight: 700;
     letter-spacing: 0.1em;
     text-transform: uppercase;
-  }
-
-  .rw-hub {
-    display: grid;
-    gap: 0.7rem;
-    color: var(--rw-ink);
-  }
-
-  /* Broadcast Header */
-  .rw-hub-header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem 1.25rem;
-    padding: 0.65rem 0.9rem;
-    border: 1px solid var(--rw-line);
-    border-radius: 0.3rem;
-    background: linear-gradient(
-      95deg,
-      color-mix(in oklab, var(--rw-accent) 22%, #13141a) 0%,
-      #14151c 42%,
-      #111218 100%
-    );
-  }
-
-  .rw-hub-brand-block {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    min-width: 0;
-    flex: 1 1 16rem;
-  }
-
-  .rw-hub-emblem {
-    display: none;
-  }
-
-  @media (min-width: 720px) {
-    .rw-hub-emblem {
-      display: grid;
-      justify-items: start;
-      line-height: 0.85;
-      flex: none;
-    }
-    .rw-hub-divider {
-      width: 1px;
-      height: 2.35rem;
-      background: var(--rw-line-strong);
-      flex: none;
-    }
-  }
-
-  .rw-hub-emblem em {
-    color: #ef4444;
-    font-family: var(--font-display);
-    font-size: 1.05rem;
-    font-style: italic;
-    font-weight: 800;
-  }
-
-  .rw-hub-emblem span {
-    margin-top: 0.1rem;
-    padding: 0.08rem 0.32rem;
-    background: #1968b8;
-    color: #ffffff;
-    font-family: var(--font-mono);
-    font-size: 0.5rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-  }
-
-  .rw-hub-identity-copy {
-    min-width: 0;
-  }
-
-  .rw-hub-title {
-    margin: 0;
-    font-family: var(--font-display);
-    font-size: clamp(1.35rem, 3vw, 2rem);
-    font-weight: 800;
-    letter-spacing: 0.02em;
-    line-height: 0.96;
-    text-transform: uppercase;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .rw-hub-sub {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.15rem 0.35rem;
-    margin: 0.18rem 0 0;
-    color: var(--rw-muted);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 700;
-    text-transform: uppercase;
-  }
-
-  .rw-hub-sub b {
-    color: var(--rw-dim);
-  }
-
-  .rw-hub-right {
-    display: flex;
-    align-items: center;
-    gap: 0.65rem;
-  }
-
-  .rw-hub-kpi {
-    display: grid;
-    justify-items: end;
-    padding-right: 0.65rem;
-    border-right: 1px solid var(--rw-line);
-    line-height: 1;
-  }
-
-  .rw-hub-kpi span {
-    color: var(--rw-dim);
-    font-family: var(--font-mono);
-    font-size: 0.5rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-  }
-
-  .rw-hub-kpi strong {
-    margin-top: 0.12rem;
-    color: #ffffff;
-    font-family: var(--font-display);
-    font-size: 1.35rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-  }
-
-  @media (max-width: 560px) {
-    .rw-hub-kpi-date {
-      display: none;
-    }
-  }
-
-  .rw-hub-exit {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    min-height: 2.2rem;
-    padding: 0.35rem 0.68rem;
-    border: 1px solid var(--rw-line-strong);
-    border-radius: 0.2rem;
-    background: #1a1c24;
-    color: #f8f9fb;
-    font-family: var(--font-display);
-    font-size: 0.84rem;
-    font-weight: 800;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    cursor: pointer;
-    transition:
-      background-color 140ms ease,
-      color 140ms ease;
-  }
-
-  .rw-hub-exit:hover {
-    background: #ffffff;
-    color: #0b0d10;
-  }
-
-  /* Solid-White Active Tab Strip */
-  .rw-hub-navstrip {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    padding: 0.28rem 0.4rem 0;
-    border: 1px solid var(--rw-line);
-    border-bottom: 2px solid #ffffff;
-    border-radius: 0.25rem 0.25rem 0 0;
-    background: var(--rw-bg-chrome);
-    min-width: 0;
-  }
-
-  .rw-hub-navstrip :global(.ui-tabs) {
-    flex: 1 1 0;
-    min-width: 0;
-  }
-
-  .rw-hub-status-chip {
-    display: none;
-  }
-
-  @media (min-width: 820px) {
-    .rw-hub-status-chip {
-      display: inline-flex;
-      flex: none;
-      align-items: center;
-      gap: 0.35rem;
-      padding: 0 0.55rem 0.35rem;
-      color: var(--rw-muted);
-      font-family: var(--font-mono);
-      font-size: 0.58rem;
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      white-space: nowrap;
-    }
   }
 
   /* History Pace Strip */
@@ -710,35 +596,6 @@
 
   .rw-hub-panel {
     min-width: 0;
-  }
-
-  .rw-report-overlay {
-    position: fixed;
-    inset: 0;
-    z-index: var(--z-dialog, 50);
-    display: grid;
-    place-items: center;
-    padding: 1rem;
-    overflow-y: auto;
-  }
-
-  .rw-report-backdrop {
-    position: fixed;
-    inset: 0;
-    border: 0;
-    background: rgb(6 7 10 / 0.78);
-    backdrop-filter: blur(4px);
-    cursor: pointer;
-  }
-
-  .rw-report-modal {
-    position: relative;
-    z-index: 1;
-    width: min(52rem, 100%);
-    max-height: calc(100dvh - 2rem);
-    overflow-y: auto;
-    border-radius: 0.3rem;
-    box-shadow: 0 28px 80px -16px rgb(0 0 0 / 0.92);
   }
 
   .rw-hub-danger-zone {

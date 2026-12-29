@@ -54,10 +54,7 @@ import { otherSeriesParticipant } from '../multiplayer/series-coordinator.ts';
 import type { TickScheduler } from '../runtime/index.ts';
 import { ordinalTimeoutCommandId } from '../multiplayer/in-memory-transport-support.ts';
 import type { RoomSessionRepository } from '../multiplayer/room-lifecycle.ts';
-import {
-  SeriesRoomSession,
-  type SeriesRoomSessionDeps,
-} from '../multiplayer/series-room-session.ts';
+import { RoomSession, type RoomSessionDeps } from '../multiplayer/room-session.ts';
 import { isDuelBroadcastRoom, isShared82BroadcastRoom } from './room-capabilities.ts';
 import { submitFixedFiveCommand } from './command-submit.ts';
 import { FixedFiveSimulationFlow } from './competition-flow.ts';
@@ -302,32 +299,34 @@ interface FixedFiveRestoreState {
   commands: FixedFiveCommand[];
 }
 
-type FixedFiveSeriesDeps = SeriesRoomSessionDeps<
+type FixedFiveRoomDeps = RoomSessionDeps<
   FixedFiveRoomMembership,
   FixedFiveRoomSnapshot,
   never,
-  FixedFiveCommandPayload,
   FixedFiveCommand,
   FixedFiveRestoreState,
   never,
   never
 >;
 
-export class FixedFiveRoomSession extends SeriesRoomSession<
+/**
+ * Fixed Five composes its competition/verification execution on the shared
+ * synchronization base directly: stale-revision retries, whole-run
+ * verification receipts, and broadcast reveal pacing diverge from the series
+ * pipeline, so it implements only the synchronization hooks below.
+ */
+export class FixedFiveRoomSession extends RoomSession<
   {
     snapshot: FixedFiveRoomSnapshot;
     phase: FixedFiveRoomPhase;
-    output: FixedFiveDuelGameOutput | FixedFiveShared82H2HGameOutput;
-    resultRow: never;
-    payload: FixedFiveCommandPayload;
     command: FixedFiveCommand;
-    verification: { gameNumber: number };
     storedVerification: FixedFiveRestoreState;
     completed: never;
+    resultRow: never;
     membership: FixedFiveRoomMembership;
     transient: never;
   },
-  FixedFiveSeriesDeps
+  FixedFiveRoomDeps
 > {
   private readonly simulation: FixedFiveSimulationFlow;
   private readonly verificationFlow: FixedFiveVerificationFlow;
@@ -397,15 +396,6 @@ export class FixedFiveRoomSession extends SeriesRoomSession<
             }),
           subscribeTransient: () => ({ unsubscribe: () => {} }),
           sync: (roomId, afterOrdinal) => deps.transport.sync(roomId, afterOrdinal ?? -1),
-          submitCommand: (command) => deps.transport.submitCommand(command),
-          commitFallback: (roomId, cursor, payload, revision) =>
-            deps.transport.commitFallback(roomId, cursor, payload, revision),
-          resolveTimeout: (roomId) => deps.transport.resolveTimeout(roomId),
-          rematch: (roomId) => deps.transport.rematch(roomId),
-          join: (code) => deps.transport.join(code),
-          leave: (roomId, participantId) => deps.transport.leave(roomId, participantId),
-          removeGuest: (roomId, participantId) => deps.transport.removeGuest(roomId, participantId),
-          fail: (roomId) => deps.transport.fail(roomId),
         },
         repository,
       },
@@ -429,8 +419,6 @@ export class FixedFiveRoomSession extends SeriesRoomSession<
 
   protected readonly missingMembershipMessage =
     'You are not a member of this room. Join from the Fixed Five lobby.';
-  protected readonly rejectedLabel = 'Fixed Five command rejected';
-
   protected ordinalOf = (command: FixedFiveCommand): number => command.ordinal;
 
   protected membershipRequired(): boolean {
@@ -443,11 +431,8 @@ export class FixedFiveRoomSession extends SeriesRoomSession<
     return true;
   }
 
-  protected hasAssets(): boolean {
-    // Fixed Five boots and syncs without assets; the simulation flows gate
-    // on assets internally, so the base sync gate must not block syncing.
-    return true;
-  }
+  // Fixed Five boots and syncs without assets; the simulation flows gate on
+  // assets internally, so the base sync gate (hasAssets) stays open.
 
   protected async loadAssets(): Promise<void> {
     if (this.assets) return;
@@ -482,62 +467,12 @@ export class FixedFiveRoomSession extends SeriesRoomSession<
     return true;
   }
 
-  protected setVerification(restored: FixedFiveRestoreState): void {
+  protected restoreStoredState(restored: FixedFiveRestoreState): void {
     const state = restoreFixedFiveCommandSyncState(restored.commands);
     this.seedSynchronization(state.commands, state.commands.length);
     this.checkpoint.restore(state.lastOrdinal);
     this.lastOrdinal = state.lastOrdinal;
     this.refreshDerived();
-  }
-
-  protected mergeOutputs(_rows: readonly never[]): void {
-    // Duel outputs are re-simulated deterministically on resume.
-    void _rows;
-  }
-
-  protected currentGameNumber(): number | null {
-    return this.duelCurrentGameNumber();
-  }
-
-  protected async simulateGame(gameNumber: number) {
-    return this.simulation.simulateDuelGame(gameNumber);
-  }
-
-  protected persistOutput(
-    output: FixedFiveDuelGameOutput | FixedFiveShared82H2HGameOutput,
-  ): Promise<void> {
-    if ('roomId' in output) this.simulation.acceptDuelOutput(output);
-    return Promise.resolve();
-  }
-
-  protected async runGamePipeline(): Promise<void> {
-    if (this.disposed || !this.snapshot) return;
-    await this.persistActive();
-    this.runAutoFlows();
-  }
-
-  protected buildCommand(
-    commandId: CommandId,
-    payload: FixedFiveCommandPayload,
-    roomId: Id,
-    participantId: FixedFiveParticipantId,
-  ): FixedFiveCommand {
-    // Only reachable via the base submitPayload, which Fixed Five overrides
-    // (sendCommand owns stale-revision retries); kept for the abstract contract.
-    return {
-      schemaVersion: 1,
-      roomId,
-      commandId,
-      actorParticipantId: participantId,
-      payload,
-      ordinal: 0,
-    };
-  }
-
-  protected shouldRebuildDraft(): boolean {
-    // Tail replay is cached; always recomputing also refreshes the derived
-    // phase when only the snapshot changed.
-    return true;
   }
 
   protected async appendCommands(
@@ -563,73 +498,27 @@ export class FixedFiveRoomSession extends SeriesRoomSession<
     this.refreshDerived();
   }
 
-  protected saveVerification(_entries: readonly { gameNumber: number }[]): void {
-    // Whole-run verification lives in the verification flow; per-game duel
-    // verification is derived from the command log (duelVerification).
-    void _entries;
-  }
-
-  protected readyNextPayload(gameNumber: number): FixedFiveCommandPayload {
-    return { kind: 'ready-next-game', gameNumber, ready: true };
-  }
-
-  protected confirmPayload(
-    output: FixedFiveDuelGameOutput | FixedFiveShared82H2HGameOutput,
-    verified: boolean,
-  ): FixedFiveCommandPayload {
-    return {
-      kind: 'confirm-game-result',
-      gameNumber: output.gameNumber,
-      resultDigest: output.resultDigest,
-      verified,
-    };
-  }
-
-  protected proposeWinner(
-    output: FixedFiveDuelGameOutput | FixedFiveShared82H2HGameOutput,
-  ): FixedFiveParticipantId {
-    return this.duelWinnerOf(output);
-  }
-
-  protected proposePayload(
-    output: FixedFiveDuelGameOutput | FixedFiveShared82H2HGameOutput,
-  ): FixedFiveCommandPayload {
-    return {
-      kind: 'propose-game-result',
-      gameNumber: output.gameNumber,
-      winner: this.duelWinnerOf(output),
-      resultDigest: output.resultDigest,
-      tapeDigest: output.tapeDigest,
-      inputDigest: output.inputDigest,
-    };
-  }
-
-  protected submitPayload(payload: FixedFiveCommandPayload): Promise<boolean> {
-    return this.sendCommand(payload, { quiet: true });
-  }
-
-  protected maybeProposeOrConfirm(): void {
-    this.maybeProposeOrConfirmGame();
-  }
-
-  protected shouldCreateRematchNow(): boolean {
-    // Fixed Five rematches are explicit (rematchAction), never automatic.
-    return false;
-  }
-
-  protected dueDeadline(): { cursor: string } | null {
-    // Fixed Five resolves overdue draft picks in tick() (resolveOverdue),
-    // which also handles the legacy missing-RPC fallback.
-    return null;
-  }
-
-  protected deadlineFallback(): FixedFiveCommandPayload | null {
-    return null;
+  protected afterSynchronized(): void {
+    this.runAutoFlows();
   }
 
   protected tick(): void {
-    super.tick();
     if (this.disposed) return;
+    // The series-tick duties that apply to Fixed Five (propose/confirm,
+    // pending-ready, duel broadcast autostart); rematch creation and deadline
+    // recovery are series-only and handled by Fixed Five's own flows below.
+    this.maybeProposeOrConfirmGame();
+    this.maybeReadyNextGame();
+    if (
+      this.seriesFlow.shouldAutoStart(
+        this.duelLocalReady(),
+        this.duelOpponentReady(),
+        this.readyWindowMs,
+        this.now,
+      )
+    ) {
+      void this.startBroadcast(!(this.duelLocalReady() && this.duelOpponentReady()));
+    }
     this.maybeExpireNotice();
     this.tickShared82Reveal();
     void this.resolveOverdue();
@@ -1549,7 +1438,7 @@ export class FixedFiveRoomSession extends SeriesRoomSession<
     });
   }
 
-  protected maybeReadyNextGame(): void {
+  private maybeReadyNextGame(): void {
     this.pendingReady.tick({
       disposed: this.isDisposed(),
       busy: this.submissionsInFlight > 0,

@@ -27,7 +27,6 @@ import {
   type DraftDuelVerificationReceipt,
   commandIdSchema,
   contentHashSchema,
-  idSchema,
   canonicalJson,
 } from '@hoop-rush/data-contracts';
 import {
@@ -42,6 +41,7 @@ import {
   createRoomTransportMechanics,
   homeGameFor,
   nowIso,
+  ordinalRejectionReceipt,
   ordinalTimeoutCommandId,
   otherParticipantId,
   pickerFor,
@@ -142,21 +142,6 @@ export function createInMemoryDraftDuelTransport(options: {
     clearCode: (snapshot) =>
       snapshot.codeActive ? { ...snapshot, codeActive: false, code: null } : snapshot,
   });
-
-  function rejection(
-    roomId: string,
-    commandId: DraftDuelCommand['commandId'],
-    rejectionCode: string,
-    revision: number,
-  ): DraftDuelCommandReceipt {
-    return commandReceipt(
-      idSchema.parse(roomId),
-      commandIdSchema.parse(commandId),
-      -1,
-      rejectionCode,
-      revision,
-    );
-  }
 
   function stagePickDeadline(record: RoomRecord, pickOrdinal: number): void {
     if (!record.draftState) return;
@@ -261,7 +246,7 @@ export function createInMemoryDraftDuelTransport(options: {
     codes: ORDINAL_ROOM_REJECTION_CODES,
     maxPayloadBytes: DRAFT_DUEL_ENVELOPE_MAX_BYTES,
     rejectionReceipt: (record, commandId, rejectionCode) =>
-      rejection(record.snapshot.roomId, commandId, rejectionCode, record.snapshot.revision),
+      ordinalRejectionReceipt(record, commandId, rejectionCode),
     acceptedReceipt: (record, commandId, ordinal, revision) =>
       commandReceipt(record.snapshot.roomId, commandId, ordinal ?? -1, null, revision),
     buildCommand: ({ record, commandId, actor, payload, ordinal }) => ({

@@ -8,6 +8,13 @@ import type {
   MultiplayerMatchSettings,
   MultiplayerSetup,
 } from '@hoop-rush/data-contracts';
+import type {
+  DexieCapRushRepository,
+  DexieChallengeRepository,
+  DexieFullCourtDraftRepository,
+  DexieHavocRepository,
+  DexieRewriteRepository,
+} from '@hoop-rush/persistence';
 
 export interface SettingsChoice {
   key: string;
@@ -35,6 +42,39 @@ export interface MultiplayerModeAdapter {
   createRoomSession: (roomId: string) => { dispose(): void };
   pickTimer: (settings: MultiplayerSetup, format: MultiplayerFormatId) => string;
 }
+/** Destinations a solo mode's home card may resume or deep-link into. */
+export type SoloEntryPath =
+  | 'rewrite/'
+  | 'classic/'
+  | 'classic/challenge/'
+  | 'sandbox/challenge/'
+  | 'cap-rush/'
+  | 'cap-rush/run/'
+  | 'cap-rush/result/'
+  | 'havoc/'
+  | 'havoc/run/'
+  | 'havoc/result/'
+  | 'full-court/';
+export type SoloHistoryPath =
+  'classic/history/' | 'sandbox/history/' | 'cap-rush/history/' | 'havoc/history/';
+
+export interface ModeResumeEntry {
+  readonly href: SoloEntryPath;
+  readonly label: string;
+  readonly progress?: string;
+}
+
+/** Repositories a solo mode's home-resume provider may read. */
+export interface SoloResumeContext {
+  readonly challengeRepository: DexieChallengeRepository;
+  readonly capRushRepository: DexieCapRushRepository;
+  readonly havocRepository: DexieHavocRepository;
+  readonly fullCourtDraftRepository: DexieFullCourtDraftRepository;
+  readonly rewriteRepository: DexieRewriteRepository;
+}
+
+export type SoloResumeLoader = (context: SoloResumeContext) => Promise<ModeResumeEntry | null>;
+
 export interface MultiplayerFormatDefinition {
   id: MultiplayerFormatId;
   order: number;
@@ -56,7 +96,12 @@ export interface ModeDefinition<TId extends string = ModeId> {
     artwork?: string;
     accent?: boolean;
   };
-  solo?: { href: Exclude<RouteId, `${string}[${string}`>; warmPlayersIndex?: boolean };
+  solo?: {
+    href: Exclude<RouteId, `${string}[${string}`>;
+    warmPlayersIndex?: boolean;
+    history?: { href: SoloHistoryPath; label?: string };
+    loadResume?: SoloResumeLoader;
+  };
   multiplayer?: {
     gameKind: MultiplayerGameKind;
     label: string;

@@ -2,6 +2,8 @@ import { describe, expect, test } from 'bun:test';
 import { render } from 'svelte/server';
 import RoomSeatList from './RoomSeatList.svelte';
 import RoomManageActions from './RoomManageActions.svelte';
+import RoomGateState from './RoomGateState.svelte';
+import RoomNotices from './RoomNotices.svelte';
 
 const LONG_NAME = 'Alexandria Featherstonehaugh-Willington III Junior';
 const UNSPACED_NAME = 'BartholomewAlexanderMaximilianTheodorosConstantinopoulos';
@@ -66,6 +68,65 @@ describe('mobile touch targets', () => {
     expect(nav).toMatch(/min-height:\s*44px/);
     const shell = await sourceOf('./RoomShell.svelte');
     expect(shell).toMatch(/min-h-11[\s\S]{0,300}Room lobby/);
+  });
+});
+
+describe('shared room gates, notices and leave footer', () => {
+  test('RoomGateState renders the error with retry and back actions', () => {
+    const { body } = render(RoomGateState, {
+      props: {
+        eyebrow: 'Draft Duel room',
+        title: 'Couldn’t open this room',
+        error: 'Room not found.',
+        onretry: () => {},
+        backHref: '/draft-duel/',
+        backLabel: 'Back to Draft Duel',
+      },
+    });
+    expect(body).toContain('Room not found.');
+    expect(body).toContain('Try again');
+    expect(body).toContain('Back to Draft Duel');
+    expect(body).toContain('href="/draft-duel/"');
+  });
+
+  test('RoomGateState loading gate and back-only terminal gate stay link-only', () => {
+    const loading = render(RoomGateState, {
+      props: { eyebrow: 'Havoc room', title: 'Opening your room', loading: true },
+    }).body;
+    expect(loading).toContain('Opening your room');
+    expect(loading).not.toContain('Try again');
+    const terminal = render(RoomGateState, {
+      props: {
+        eyebrow: 'Fixed Five room',
+        title: 'Room expired',
+        backHref: '/multiplayer/',
+        backLabel: 'Choose a match',
+      },
+    }).body;
+    expect(terminal).toContain('Choose a match');
+    expect(terminal).not.toContain('Try again');
+  });
+
+  test('RoomNotices renders the simulation error with its retry, and hides it when absent', () => {
+    const withError = render(RoomNotices, {
+      props: { error: 'Sim failed.', onretry: () => {} },
+    }).body;
+    expect(withError).toContain('Sim failed.');
+    expect(withError).toContain('Retry simulation');
+    expect(render(RoomNotices, { props: {} }).body).not.toContain('Retry simulation');
+  });
+
+  test('RoomManageActions footer mode renders the bordered leave button, busy-aware', () => {
+    const idle = render(RoomManageActions, {
+      props: { footer: true, busy: false, onleave: () => {} },
+    }).body;
+    expect(idle).toContain('Leave room');
+    expect(idle).toContain('border-line-soft');
+    const busy = render(RoomManageActions, {
+      props: { footer: true, busy: true, onleave: () => {} },
+    }).body;
+    expect(busy).toContain('Leaving…');
+    expect(busy).toContain('disabled');
   });
 });
 

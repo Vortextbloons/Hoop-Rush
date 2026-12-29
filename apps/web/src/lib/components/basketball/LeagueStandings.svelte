@@ -1,23 +1,16 @@
-<script lang="ts">
+<script lang="ts" generics="Row extends StandingsTableRow = StandingsTableRow">
   import type { Snippet } from 'svelte';
   import type { HoopRushManifest } from '@hoop-rush/data-contracts';
   import ConferenceStandingsTable from './ConferenceStandingsTable.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
+  import type { StandingsExtraColumn, StandingsTableRow } from './standings.ts';
 
   interface LeagueStandingsTable {
     readonly key: string;
     readonly label: string;
     readonly caption: string;
-    readonly rows: readonly {
-      readonly teamId: string;
-      readonly displayName: string;
-      readonly wins: number;
-      readonly losses: number;
-      readonly pointDifferential: number;
-      readonly seed: number;
-      readonly qualified: boolean;
-    }[];
+    readonly rows: readonly Row[];
   }
 
   let {
@@ -31,6 +24,10 @@
     manifest = null,
     onTeamSelect = null,
     actions: actionsSnippet = null,
+    cutoffSeed,
+    extraColumns = [],
+    teamLogo = null,
+    showFullTeamName = false,
   }: {
     tables: readonly LeagueStandingsTable[];
     eyebrow: string;
@@ -42,6 +39,10 @@
     manifest?: HoopRushManifest | null;
     onTeamSelect?: ((teamId: string) => void) | null;
     actions?: Snippet | null;
+    cutoffSeed?: number;
+    extraColumns?: readonly StandingsExtraColumn<Row>[];
+    teamLogo?: Snippet<[Row]> | null;
+    showFullTeamName?: boolean;
   } = $props();
 </script>
 
@@ -68,6 +69,10 @@
         {userTeamId}
         {onTeamSelect}
         {manifest}
+        {cutoffSeed}
+        {extraColumns}
+        {teamLogo}
+        {showFullTeamName}
       />
     {/each}
   </div>

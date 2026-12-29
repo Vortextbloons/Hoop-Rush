@@ -1,7 +1,9 @@
 import type {
+  HavocAuthoritativeChannel,
   HavocBattleInput,
   HavocGameInput,
   HavocMutationId,
+  HavocParticipant,
   HavocTeamInput,
   Position,
   SimulationRatings,
@@ -50,20 +52,22 @@ export interface ParityScenario {
 export type ParityFeature = 'overtime' | 'foul-out' | 'clone-entered' | 'clone-exited' | 'fusion';
 
 export interface ScenarioSlot {
-  readonly slot: Position;
-  readonly mutations: readonly HavocMutationId[];
-  readonly ratings?: Partial<SimulationRatings>;
-  readonly tendencies?: Partial<SimulationTendencies>;
-  readonly overall?: number;
-  readonly heightInches?: number | null;
-  readonly physical?: {
-    readonly heightInches?: number;
-    readonly wingspanDeltaInches?: number;
-    readonly reachUnits?: number;
+  slot: Position;
+  mutations: HavocMutationId[];
+  ratings?: Partial<SimulationRatings>;
+  tendencies?: Partial<SimulationTendencies>;
+  overall?: number;
+  heightInches?: number | null;
+  physical?: {
+    heightInches?: number;
+    wingspanDeltaInches?: number;
+    reachUnits?: number;
   };
+  authoritativeChannels?: HavocAuthoritativeChannel[];
+  clone?: boolean;
 }
 
-const RIM_ATTACK: Partial<SimulationRatings> = {
+export const RIM_ATTACK: Partial<SimulationRatings> = {
   insideScoring: 99,
   closeShot: 95,
   midrange: 80,
@@ -84,7 +88,7 @@ const RIM_ATTACK: Partial<SimulationRatings> = {
   vertical: 99,
 };
 
-const HIGH_USAGE: Partial<SimulationTendencies> = {
+export const HIGH_USAGE: Partial<SimulationTendencies> = {
   usageRate: 45,
   shotRate: 99,
   driveRate: 95,
@@ -127,18 +131,32 @@ const QUIET_TENDENCIES: Partial<SimulationTendencies> = { ...HIGH_USAGE, foulRat
 
 const SLOT_ORDER: readonly Position[] = ['PG', 'SG', 'SF', 'PF', 'C'];
 
-function scenarioInstanceId(index: number): string {
+export function scenarioInstanceId(index: number): string {
   return `hvi-${(index + 16).toString(16).padStart(32, '0')}`;
 }
 
-function buildScenarioTeam(
+export function scenarioSlot(
+  slot: ScenarioSlot['slot'],
+  mutations: ScenarioSlot['mutations'],
+  overrides: Partial<ScenarioSlot> = {},
+): ScenarioSlot {
+  return { slot, mutations, ratings: RIM_ATTACK, tendencies: HIGH_USAGE, ...overrides };
+}
+
+export function plainSlots(): ScenarioSlot[] {
+  return SLOT_ORDER.map((position) => scenarioSlot(position, []));
+}
+
+export function buildScenarioTeam(
   side: 'human' | 'opponent',
   slots: readonly ScenarioSlot[],
+  options: { playerIdTag?: string } = {},
 ): HavocTeamInput {
   const base = side === 'human' ? 1 : 101;
-  const starters = slots.map((entry, index) => {
+  const tag = options.playerIdTag ?? 'scn';
+  const starters: HavocParticipant[] = slots.map((entry, index) => {
     const source = buildHavocSourcePlayer({
-      playerId: playerIdSchema.parse(`p-${side}-parity-${String(index + 1)}`),
+      playerId: playerIdSchema.parse(`p-${side}-${tag}-${String(index + 1)}`),
       displayName: `${side} ${entry.slot}`,
       positions: [entry.slot],
       originalOverall: entry.overall ?? (side === 'human' ? 88 - index : 80),
@@ -151,12 +169,14 @@ function buildScenarioTeam(
         weightLbs: 215,
       },
     });
-    const baseEffective = buildHavocEffectiveProfile(source, { authoritativeChannels: [] });
+    const baseEffective = buildHavocEffectiveProfile(source, {
+      authoritativeChannels: entry.authoritativeChannels ?? [],
+    });
     const effective =
       entry.physical === undefined
         ? baseEffective
         : buildHavocEffectiveProfile(source, {
-            authoritativeChannels: [],
+            authoritativeChannels: entry.authoritativeChannels ?? [],
             physical: { ...baseEffective.physical, ...entry.physical },
           });
     return buildHavocParticipant({
@@ -168,7 +188,7 @@ function buildScenarioTeam(
       effective,
     });
   });
-  const replacements = starters.map((starter, index) =>
+  const replacements: HavocParticipant[] = starters.map((starter, index) =>
     buildHavocParticipant({
       instanceId: scenarioInstanceId(base + 10 + index),
       kind: 'replacement',
@@ -179,8 +199,13 @@ function buildScenarioTeam(
       effective: buildHavocEffectiveProfile(starter.source),
     }),
   );
-  const clones = starters
-    .filter((_starter, index) => slots[index]?.mutations.includes('clone-army') === true)
+  const clones: HavocParticipant[] = starters
+    .filter((_starter, index) => {
+      const entry = slots[index];
+      return (
+        entry !== undefined && (entry.clone === true || entry.mutations.includes('clone-army'))
+      );
+    })
     .map((starter, cloneIndex) =>
       buildHavocParticipant({
         instanceId: scenarioInstanceId(base + 20 + cloneIndex),
@@ -195,33 +220,15 @@ function buildScenarioTeam(
   return buildHavocTeamInput(side, { starters, replacements, clones });
 }
 
-function slot(
-  position: Position,
-  mutations: readonly HavocMutationId[] = [],
-  overrides: Partial<ScenarioSlot> = {},
-): ScenarioSlot {
-  return {
-    slot: position,
-    mutations,
-    ratings: RIM_ATTACK,
-    tendencies: HIGH_USAGE,
-    ...overrides,
-  };
-}
-
-function plainSlots(): ScenarioSlot[] {
-  return SLOT_ORDER.map((position) => slot(position));
-}
-
-function magnetSlot(position: Position, mutations: readonly HavocMutationId[] = []): ScenarioSlot {
-  return slot(position, mutations, {
+function magnetSlot(position: Position, mutations: HavocMutationId[] = []): ScenarioSlot {
+  return scenarioSlot(position, mutations, {
     ratings: FOUL_MAGNET_RATINGS,
     tendencies: FOUL_MAGNET,
   });
 }
 
-function quietSlot(position: Position, mutations: readonly HavocMutationId[] = []): ScenarioSlot {
-  return slot(position, mutations, {
+function quietSlot(position: Position, mutations: HavocMutationId[] = []): ScenarioSlot {
+  return scenarioSlot(position, mutations, {
     ratings: QUIET_RATINGS,
     tendencies: QUIET_TENDENCIES,
   });
@@ -244,7 +251,14 @@ function battleFromTeams(
   });
 }
 
-const MUTATION_HOME = buildScenarioTeam('human', [
+function buildParityTeam(
+  side: 'human' | 'opponent',
+  slots: readonly ScenarioSlot[],
+): HavocTeamInput {
+  return buildScenarioTeam(side, slots, { playerIdTag: 'parity' });
+}
+
+const MUTATION_HOME = buildParityTeam('human', [
   { slot: 'PG', mutations: ['point-god', 'time-lord'] },
   { slot: 'SG', mutations: ['sniper-gene'] },
   { slot: 'SF', mutations: ['clone-army'] },
@@ -252,7 +266,7 @@ const MUTATION_HOME = buildScenarioTeam('human', [
   { slot: 'C', mutations: [] },
 ]);
 
-const MUTATION_AWAY = buildScenarioTeam('opponent', [
+const MUTATION_AWAY = buildParityTeam('opponent', [
   { slot: 'PG', mutations: ['sniper-gene'] },
   { slot: 'SG', mutations: ['point-god'] },
   { slot: 'SF', mutations: [] },
@@ -260,39 +274,39 @@ const MUTATION_AWAY = buildScenarioTeam('opponent', [
   { slot: 'C', mutations: ['clone-army'] },
 ]);
 
-const CLONE_HOME = buildScenarioTeam('human', [
+const CLONE_HOME = buildParityTeam('human', [
   magnetSlot('PG', ['clone-army']),
   ...plainSlots().slice(1),
 ]);
 
-const CLONE_AWAY = buildScenarioTeam(
+const CLONE_AWAY = buildParityTeam(
   'opponent',
   plainSlots().map((entry) => (entry.slot === 'SG' ? quietSlot('SG', ['clone-army']) : entry)),
 );
 
-const FUSION_HOME = buildScenarioTeam('human', [
+const FUSION_HOME = buildParityTeam('human', [
   magnetSlot('PG', ['fusion-dance']),
   ...plainSlots().slice(1),
 ]);
 
-const FUSION_AWAY = buildScenarioTeam('opponent', [
+const FUSION_AWAY = buildParityTeam('opponent', [
   quietSlot('PG', ['fusion-dance']),
   ...plainSlots().slice(1),
 ]);
 
-const FOUL_OUT_HOME = buildScenarioTeam('human', [magnetSlot('PG'), ...plainSlots().slice(1)]);
+const FOUL_OUT_HOME = buildParityTeam('human', [magnetSlot('PG'), ...plainSlots().slice(1)]);
 
-const FOUL_OUT_AWAY = buildScenarioTeam(
+const FOUL_OUT_AWAY = buildParityTeam(
   'opponent',
   plainSlots().map((entry) => (entry.slot === 'PG' ? quietSlot('PG') : entry)),
 );
 
-const OVERTIME_HOME = buildScenarioTeam('human', [
-  slot('PG', ['the-great-equalizer']),
+const OVERTIME_HOME = buildParityTeam('human', [
+  scenarioSlot('PG', ['the-great-equalizer']),
   ...plainSlots().slice(1),
 ]);
 
-const OVERTIME_AWAY = buildScenarioTeam('opponent', plainSlots());
+const OVERTIME_AWAY = buildParityTeam('opponent', plainSlots());
 
 export const PARITY_SCENARIOS: readonly ParityScenario[] = [
   {

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { commandIdSchema, idSchema } from '@hoop-rush/data-contracts';
 import {
   decodeMemberPair,
+  decodeOrdinalPreview,
   decodeOrdinalRoomDeadline,
   makeOrdinalReceipt,
   makeTimeoutReceipt,
@@ -98,6 +99,36 @@ describe('shared room row decoding', () => {
       accepted: true,
       rejectionCode: null,
       revision: 5,
+    });
+  });
+
+  it('decodes the shared ordinal preview fields with a lobby phase fallback', () => {
+    const codeSchema = {
+      parse: (value: string) => value,
+      safeParse: (value: string) => ({ success: true as const, data: value }),
+    };
+    const preview = decodeOrdinalPreview({
+      code: '1234',
+      record: {
+        room_id: 'room-1',
+        revision: 3,
+        expires_at: '2026-02-01T00:00:00.000Z',
+        created_at: '2026-01-15T00:00:00.000Z',
+      },
+      codeSchema,
+      parsePhase: (value) => value,
+      members: [{ participantId: 'p1' as const }, { participantId: 'p2' as const }],
+    });
+    expect(preview).toEqual({
+      roomId: idSchema.parse('room-1'),
+      code: '1234',
+      codeActive: true,
+      phase: 'lobby',
+      revision: 3,
+      commandCount: 0,
+      members: [{ participantId: 'p1' }, { participantId: 'p2' }],
+      expiresAt: '2026-02-01T00:00:00.000Z',
+      createdAt: '2026-01-15T00:00:00.000Z',
     });
   });
 

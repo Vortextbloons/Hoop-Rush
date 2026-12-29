@@ -13,6 +13,7 @@ import {
   readRoomParticipant,
   readRoomSync,
   resolveRoomTimeout,
+  roomPreviewFields,
   rpcChallenge,
   rpcCommandResult,
   rpcRoomPayload,
@@ -119,6 +120,30 @@ export function previewTimestamps(
   };
 }
 
+export function decodeOrdinalPreview<Code, Phase, Member>(input: {
+  code: string;
+  record: Record<string, unknown>;
+  codeSchema: CodeSchema<Code>;
+  parsePhase: (value: string) => Phase;
+  members: [Member, Member];
+}) {
+  const preview = roomPreviewFields(input.record);
+  const timestamps = previewTimestamps(preview);
+  return {
+    roomId: preview.roomId,
+    code: parseRoomCode(input.code, input.codeSchema),
+    codeActive: true as const,
+    phase: input.parsePhase(
+      typeof input.record['phase'] === 'string' ? input.record['phase'] : 'lobby',
+    ),
+    revision: preview.revision,
+    commandCount: 0 as const,
+    members: input.members,
+    expiresAt: timestamps.expiresAt,
+    createdAt: timestamps.createdAt,
+  };
+}
+
 export function makeOrdinalReceipt(
   roomId: string,
   result: RoomCommandResult,
@@ -195,22 +220,22 @@ export interface RoomTransportDescriptor<
   commandsTable: string;
   roomColumns: string;
   memberColumns: string;
-  commandColumns: string;
+  commandColumns?: string;
   /** Protocol mode passed to `multiplayer_room_sync`. */
   syncMode: 'fixed-five' | 'draft-duel' | 'havoc';
-  topic: (roomId: string) => string;
-  transientTopic: (roomId: string) => string;
+  topic?: (roomId: string) => string;
+  transientTopic?: (roomId: string) => string;
   codeSchema: CodeSchema<Code>;
   commandSchema: ParseSchema<Command>;
-  commandSchemaVersion: number;
-  commandIncludeOrdinal: boolean;
+  commandSchemaVersion?: number;
+  commandIncludeOrdinal?: boolean;
   memberFallback: (participantId: RoomParticipantId) => Member;
   roomRowToSnapshot: (row: unknown, memberRows: unknown[], extra: Extra) => Snapshot;
   /** Async data a mode needs before mapping a room row (Havoc replays its draft). */
   snapshotExtra?: (row: unknown, client: SupabaseClient) => Promise<Extra>;
   previewSnapshot: (code: string, record: Record<string, unknown>) => Snapshot;
   createArgs: (settingsInput: SettingsInput) => Record<string, unknown>;
-  resumeCode: (snapshot: Snapshot) => Code;
+  resumeCode?: (snapshot: Snapshot) => Code;
   /** Built-in command RPC args; modes with extra fields (Fixed-five's actor) override. */
   commandArgs?: (
     command: RoomCommandInput,
@@ -219,7 +244,7 @@ export interface RoomTransportDescriptor<
   ) => Record<string, unknown>;
   receipt: (command: RoomCommandInput, result: RoomCommandResult, commandId: CommandId) => Receipt;
   receiptSchema: ParseSchema<unknown>;
-  verificationReceiptId: (receipt: unknown) => string;
+  verificationReceiptId?: (receipt: unknown) => string;
   timeoutAcceptedField: 'resolved' | 'accepted';
   timeoutReceipt: (timeout: RoomTimeoutResult) => Receipt;
   parsePhase: (value: string) => Phase;
@@ -261,6 +286,21 @@ export function createRoomTransport<
   getClient: () => Promise<SupabaseClient>,
 ) {
   const rpc = (name: string): string => `${descriptor.rpcPrefix}_${name}`;
+  const topicPrefix = descriptor.rpcPrefix.replace('_', '-');
+  const topic = descriptor.topic ?? ((roomId: string) => `${topicPrefix}-room-${roomId}`);
+  const transientTopic =
+    descriptor.transientTopic ?? ((roomId: string) => `${topicPrefix}:${roomId}`);
+  const commandColumns =
+    descriptor.commandColumns ?? 'command_id, ordinal, actor_participant_id, payload';
+  const commandSchemaVersion = descriptor.commandSchemaVersion ?? 1;
+  const commandIncludeOrdinal = descriptor.commandIncludeOrdinal ?? true;
+  const resumeCode =
+    descriptor.resumeCode ??
+    ((snapshot: Snapshot) =>
+      (snapshot as { code: Code | null }).code ?? descriptor.codeSchema.parse('0000'));
+  const verificationReceiptId =
+    descriptor.verificationReceiptId ??
+    ((receipt: unknown) => (receipt as { receiptDigest: string }).receiptDigest);
   const commandArgs =
     descriptor.commandArgs ??
     ((command: RoomCommandInput, commandId: CommandId, expectedRevision: number | null) => ({
@@ -291,7 +331,7 @@ export function createRoomTransport<
     label: descriptor.label,
     roomsTable: descriptor.roomsTable,
     commandsTable: descriptor.commandsTable,
-    topic: descriptor.topic,
+    topic,
     getClient,
   });
 
@@ -357,7 +397,7 @@ export function createRoomTransport<
         membership: {
           roomId: idSchema.parse(roomId),
           participantId,
-          code: descriptor.resumeCode(snapshot),
+          code: resumeCode(snapshot),
         },
       };
     },
@@ -379,9 +419,9 @@ export function createRoomTransport<
         commands: parseRoomCommandRows(
           payload.commands as unknown as RoomCommandRow[],
           parsedRoomId,
-          descriptor.commandSchemaVersion,
+          commandSchemaVersion,
           descriptor.commandSchema,
-          descriptor.commandIncludeOrdinal,
+          commandIncludeOrdinal,
         ),
       } as Sync;
     },
@@ -393,7 +433,7 @@ export function createRoomTransport<
       const schema = descriptor.transientEventSchema;
       return subscribeTransientPayloads({
         getClient,
-        topic: descriptor.transientTopic(roomId),
+        topic: transientTopic(roomId),
         event: 'transient',
         onPayload: (payload) => {
           const parsed = schema.safeParse(payload);
@@ -412,12 +452,7 @@ export function createRoomTransport<
       if (descriptor.transientRoomId?.(parsed.data) !== undefined) {
         if (descriptor.transientRoomId(parsed.data) !== roomId) return false;
       }
-      return publishTransientPayload(
-        getClient,
-        descriptor.transientTopic(roomId),
-        'transient',
-        parsed.data,
-      );
+      return publishTransientPayload(getClient, transientTopic(roomId), 'transient', parsed.data);
     },
     async refetch(roomId: string, afterOrdinal: number) {
       const client = await getClient();
@@ -425,7 +460,7 @@ export function createRoomTransport<
       const parsedRoomId = idSchema.parse(roomId);
       const response = await client
         .from(descriptor.commandsTable)
-        .select(descriptor.commandColumns)
+        .select(commandColumns)
         .eq('room_id', parsedRoomId)
         .gt('ordinal', afterOrdinal)
         .order('ordinal', { ascending: true });
@@ -433,9 +468,9 @@ export function createRoomTransport<
       return parseRoomCommandRows(
         response.data as unknown as RoomCommandRow[],
         parsedRoomId,
-        descriptor.commandSchemaVersion,
+        commandSchemaVersion,
         descriptor.commandSchema,
-        descriptor.commandIncludeOrdinal,
+        commandIncludeOrdinal,
       );
     },
     async submitCommand(command: RoomCommandInput) {
@@ -474,7 +509,7 @@ export function createRoomTransport<
         rpc: rpc('verification_submit'),
         roomId,
         receipt: parsed,
-        ownReceiptId: descriptor.verificationReceiptId(parsed),
+        ownReceiptId: verificationReceiptId(parsed),
         expectedRevision,
       });
     },

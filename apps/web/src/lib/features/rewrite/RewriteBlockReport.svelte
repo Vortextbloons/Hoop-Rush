@@ -10,9 +10,13 @@
     Trophy,
     X,
   } from '@lucide/svelte';
+  import RecapGameRow from '#lib/components/screens/RecapGameRow.svelte';
+  import { marginLabel } from '#lib/components/screens/report-presentation.js';
   import Button from '#lib/components/ui/Button.svelte';
-  import RewritePlayerFace from './RewritePlayerFace.svelte';
-  import RewriteTeamLogo from './RewriteTeamLogo.svelte';
+  import Meter from '#lib/components/ui/Meter.svelte';
+  import Panel from '#lib/components/ui/Panel.svelte';
+  import PlayerFace from '#lib/components/PlayerFace.svelte';
+  import TeamLogo from '#lib/components/TeamLogo.svelte';
   import type { RewriteBlockReport } from './rewrite-controller.svelte.js';
   import {
     findPlayer,
@@ -59,14 +63,14 @@
 
   const userInjuries = $derived(report.injuries.filter((i) => i.isUserTeam));
   const loadPct = $derived(Math.min(100, Math.max(0, report.trainingLoad)));
-  const loadColor = $derived(loadPct >= 75 ? '#ef4444' : loadPct >= 50 ? '#f59e0b' : '#22c55e');
+  const loadTone = $derived(loadPct >= 75 ? 'negative' : loadPct >= 50 ? 'warning' : 'positive');
 </script>
 
 <section class="rw-br" aria-label={title}>
   <!-- Broadcast Modal Header with Stretch Summary -->
   <header class="rw-br-head">
     <div class="rw-br-head-left">
-      <p class="rw-br-kicker">
+      <p class="bcast-kicker">
         SIMULATION REPORT
         {#if userGames.length > 1}
           · <span
@@ -123,50 +127,41 @@
         {#each userGames as entry (entry.game.gameId)}
           {@const side = userSideOf(entry.game, scenario.teamId)}
           {@const opp = teamOf(scenario, entry.opponentTeamId)}
-          {@const star = topPerformers(entry.game, scenario.teamId, scenario, 1)[0] ?? null}
-          {@const starFace = star ? (findPlayer(scenario, star.playerId)?.player ?? null) : null}
-          {@const margin = entry.userPoints - entry.opponentPoints}
-          <div class="rw-br-row" data-won={entry.won ? 'true' : 'false'}>
-            <span class="rw-br-wl" data-won={entry.won ? 'true' : 'false'}>
-              {entry.won ? 'W' : 'L'}
-            </span>
-
-            <div class="rw-br-opp">
-              <RewriteTeamLogo team={opp} seasonKey={scenario.seasonKey} size="sm" />
-              <div class="rw-br-opp-copy">
-                <span class="rw-br-vs">{side === 'home' ? 'VS' : '@'}</span>
-                <strong>{entry.opponentAbbreviation}</strong>
-                {#if isPlayoff && entry.game.gameOrdinal !== null}
-                  <em class="rw-br-game-tag">G{entry.game.gameOrdinal}</em>
-                {:else if entry.phase === 'regular'}
-                  <em class="rw-br-game-tag rw-br-game-tag-reg">G{entry.game.slot}</em>
-                {/if}
-              </div>
-            </div>
-
-            <div class="rw-br-score">
-              <strong class:rw-br-dim={!entry.won}>{entry.userPoints}</strong>
-              <span>–</span>
-              <b class:rw-br-dim={entry.won}>{entry.opponentPoints}</b>
-              <em class="rw-br-margin" data-won={entry.won ? 'true' : 'false'}>
-                {margin > 0 ? `+${margin}` : margin}
-              </em>
-            </div>
-
-            <div class="rw-br-star">
-              {#if star}
+          {@const starPerformer =
+            topPerformers(entry.game, scenario.teamId, scenario, 1)[0] ?? null}
+          {@const starFace = starPerformer
+            ? (findPlayer(scenario, starPerformer.playerId)?.player ?? null)
+            : null}
+          <RecapGameRow
+            won={entry.won}
+            vsLabel={side === 'home' ? 'VS' : '@'}
+            opponentAbbreviation={entry.opponentAbbreviation}
+            gameTag={isPlayoff && entry.game.gameOrdinal !== null
+              ? `G${entry.game.gameOrdinal}`
+              : entry.phase === 'regular'
+                ? `G${entry.game.slot}`
+                : null}
+            gameTagTone={isPlayoff ? 'gold' : 'muted'}
+            userPoints={entry.userPoints}
+            opponentPoints={entry.opponentPoints}
+            margin={marginLabel(entry.userPoints, entry.opponentPoints)}
+            recordLabel={`${entry.record.wins}–${entry.record.losses}`}
+          >
+            {#snippet logo()}
+              <TeamLogo team={opp} seasonKey={scenario.seasonKey} size="sm" className="rw-logo" />
+            {/snippet}
+            {#snippet star()}
+              {#if starPerformer}
                 {#if starFace}
-                  <RewritePlayerFace player={starFace} size="xs" ring="soft" />
+                  <PlayerFace player={starFace} size="xs" ring="soft" legacyMask class="rw-face" />
                 {/if}
                 <span>
-                  <strong>{star.displayName}</strong>
-                  <em>{star.line.split(' · ').slice(0, 2).join(' · ')}</em>
+                  <strong>{starPerformer.displayName}</strong>
+                  <em>{starPerformer.line.split(' · ').slice(0, 2).join(' · ')}</em>
                 </span>
               {/if}
-            </div>
-
-            <span class="rw-br-run-rec">{entry.record.wins}–{entry.record.losses}</span>
-          </div>
+            {/snippet}
+          </RecapGameRow>
         {/each}
       </div>
     {/if}
@@ -178,13 +173,17 @@
         : undefined}
     >
       <!-- Injury Wire -->
-      <section class="rw-br-panel rw-br-inj-panel">
-        <header class="rw-br-panel-head">
-          <span><HeartPulse size={14} aria-hidden="true" /> INJURY WIRE</span>
+      <Panel as="section" padding="sm" class="bcast-panel">
+        <header class="bcast-panel-head bcast-panel-head--ruled">
+          <span class="bcast-panel-meta">
+            <HeartPulse size={14} aria-hidden="true" /> INJURY WIRE
+          </span>
           {#if userInjuries.length > 0}
-            <em class="rw-br-alert-chip">{userInjuries.length} YOUR TEAM</em>
+            <em class="bcast-chip" data-tone="danger">{userInjuries.length} YOUR TEAM</em>
           {:else}
-            <em>{report.injuries.length === 0 ? 'CLEAN' : `${report.injuries.length} LEAGUE`}</em>
+            <em class="bcast-panel-meta">
+              {report.injuries.length === 0 ? 'CLEAN' : `${report.injuries.length} LEAGUE`}
+            </em>
           {/if}
         </header>
 
@@ -218,35 +217,33 @@
             </div>
           </div>
         {/if}
-      </section>
+      </Panel>
 
       <!-- Form & Award Movement -->
-      <section class="rw-br-panel">
-        <header class="rw-br-panel-head">
-          <span><Activity size={14} aria-hidden="true" /> FORM &amp; RACES</span>
+      <Panel as="section" padding="sm" class="bcast-panel">
+        <header class="bcast-panel-head bcast-panel-head--ruled">
+          <span class="bcast-panel-meta">
+            <Activity size={14} aria-hidden="true" /> FORM &amp; RACES
+          </span>
         </header>
 
         <div class="rw-br-meters">
           <div class="rw-br-meter-card">
             <span>IDENTITY FIT</span>
             <strong>{Math.round(report.identityFit)}%</strong>
-            <div class="rw-br-mini-track">
-              <i style:width={`${report.identityFit}%`} style:background="#d4f536"></i>
-            </div>
+            <Meter size="sm" value={report.identityFit} tone="primary" />
           </div>
           <div class="rw-br-meter-card">
             <span>MASTERY</span>
             <strong>{Math.round(report.mastery)}%</strong>
-            <div class="rw-br-mini-track">
-              <i style:width={`${report.mastery}%`} style:background="#38bdf8"></i>
-            </div>
+            <span class="rw-br-meter-sky">
+              <Meter size="sm" value={report.mastery} tone="primary" />
+            </span>
           </div>
           <div class="rw-br-meter-card" title={trainingLabel(report.trainingLoad)}>
             <span>LOAD</span>
             <strong>{Math.round(report.trainingLoad)}</strong>
-            <div class="rw-br-mini-track">
-              <i style:width={`${loadPct}%`} style:background={loadColor}></i>
-            </div>
+            <Meter size="sm" value={loadPct} tone={loadTone} />
           </div>
         </div>
 
@@ -273,7 +270,7 @@
             {/each}
           </ul>
         {/if}
-      </section>
+      </Panel>
     </div>
   </div>
 
@@ -288,7 +285,9 @@
   .rw-br {
     display: flex;
     flex-direction: column;
-    max-height: calc(100dvh - 2rem);
+    height: 100%;
+    max-height: 100%;
+    min-height: 0;
     overflow: hidden;
     border: 1px solid rgb(255 255 255 / 0.16);
     border-top: 3px solid #d4f536;
@@ -312,19 +311,6 @@
       #14151c 55%
     );
     flex: none;
-  }
-
-  .rw-br-kicker {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.35rem;
-    margin: 0;
-    color: #8c93a5;
-    font-family: var(--font-mono);
-    font-size: 0.56rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
   }
 
   .rw-br-span[data-good='true'] {
@@ -417,6 +403,8 @@
   /* Scrollable Body */
   .rw-br-body {
     display: grid;
+    align-content: start;
+    flex: 1 1 auto;
     gap: 0.85rem;
     padding: 0.9rem 1.05rem;
     overflow-y: auto;
@@ -454,191 +442,6 @@
     overflow: hidden;
   }
 
-  .rw-br-row {
-    display: grid;
-    grid-template-columns: 1.75rem minmax(7.8rem, 8.6rem) minmax(8.2rem, 9.2rem) minmax(
-        0,
-        1fr
-      ) 3.4rem;
-    align-items: center;
-    gap: 0.7rem;
-    padding: 0.5rem 0.72rem;
-    border-bottom: 1px solid rgb(255 255 255 / 0.07);
-    border-left: 3px solid transparent;
-    background: #161820;
-  }
-
-  .rw-br-row:nth-child(even) {
-    background: #12141b;
-  }
-
-  .rw-br-row:last-child {
-    border-bottom: 0;
-  }
-
-  .rw-br-row[data-won='true'] {
-    border-left-color: #22c55e;
-  }
-  .rw-br-row[data-won='false'] {
-    border-left-color: #dc2626;
-  }
-
-  @media (max-width: 640px) {
-    .rw-br-row {
-      grid-template-columns: 1.6rem minmax(0, 1fr) auto auto;
-      gap: 0.45rem;
-    }
-    .rw-br-star {
-      grid-column: 2 / -1;
-      padding-top: 0.15rem;
-    }
-  }
-
-  .rw-br-wl {
-    display: grid;
-    place-items: center;
-    width: 1.55rem;
-    height: 1.55rem;
-    border-radius: 0.16rem;
-    font-family: var(--font-display);
-    font-size: 0.96rem;
-    font-weight: 800;
-  }
-
-  .rw-br-wl[data-won='true'] {
-    background: #16a34a;
-    color: #ffffff;
-  }
-  .rw-br-wl[data-won='false'] {
-    background: #b91c1c;
-    color: #ffffff;
-  }
-
-  .rw-br-opp {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-    min-width: 0;
-  }
-
-  .rw-br-opp-copy {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-    min-width: 0;
-    white-space: nowrap;
-  }
-
-  .rw-br-game-tag {
-    padding: 0.08rem 0.28rem;
-    border-radius: 0.12rem;
-    background: rgb(245 184 46 / 0.18);
-    color: #fde047;
-    font-family: var(--font-mono);
-    font-size: 0.5rem;
-    font-style: normal;
-    font-weight: 800;
-  }
-
-  .rw-br-game-tag-reg {
-    background: rgb(255 255 255 / 0.08);
-    color: #9ca3b0;
-  }
-
-  .rw-br-clean {
-    color: #4ade80 !important;
-    font-weight: 600;
-  }
-
-  .rw-br-vs {
-    color: #6e7584;
-    font-family: var(--font-mono);
-    font-size: 0.54rem;
-    font-weight: 800;
-  }
-
-  .rw-br-opp-copy strong {
-    font-family: var(--font-display);
-    font-size: 1.05rem;
-    font-weight: 800;
-    letter-spacing: 0.03em;
-  }
-
-  .rw-br-score {
-    display: flex;
-    align-items: baseline;
-    gap: 0.18rem;
-    font-family: var(--font-display);
-    font-size: 1.22rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .rw-br-score span {
-    color: #6e7584;
-    font-size: 0.8em;
-  }
-
-  .rw-br-dim {
-    color: #7c8494 !important;
-  }
-
-  .rw-br-margin {
-    margin-left: 0.32rem;
-    padding: 0.08rem 0.26rem;
-    border-radius: 0.12rem;
-    font-family: var(--font-mono);
-    font-size: 0.5rem;
-    font-style: normal;
-    font-weight: 800;
-  }
-
-  .rw-br-margin[data-won='true'] {
-    background: rgb(34 197 94 / 0.16);
-    color: #4ade80;
-  }
-  .rw-br-margin[data-won='false'] {
-    background: rgb(239 68 68 / 0.16);
-    color: #f87171;
-  }
-
-  .rw-br-star {
-    display: flex;
-    align-items: center;
-    gap: 0.42rem;
-    min-width: 0;
-  }
-
-  .rw-br-star span {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.15rem 0.42rem;
-    min-width: 0;
-    font-size: 0.72rem;
-  }
-
-  .rw-br-star strong {
-    color: #f1f3f7;
-    font-weight: 700;
-  }
-
-  .rw-br-star em {
-    color: #8c93a5;
-    font-family: var(--font-mono);
-    font-size: 0.56rem;
-    font-style: normal;
-  }
-
-  .rw-br-run-rec {
-    color: #9ca3b0;
-    font-family: var(--font-mono);
-    font-size: 0.64rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    text-align: right;
-  }
-
   /* Lower 2-Column Grid */
   .rw-br-grid {
     display: grid;
@@ -655,54 +458,20 @@
     }
   }
 
-  .rw-br-panel {
-    display: grid;
-    gap: 0.6rem;
-    padding: 0.78rem 0.88rem;
-    border: 1px solid rgb(255 255 255 / 0.1);
-    border-radius: 0.24rem;
-    background: #101116;
-  }
-
-  .rw-br-panel-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    padding-bottom: 0.4rem;
-    border-bottom: 1px solid rgb(255 255 255 / 0.08);
-  }
-
-  .rw-br-panel-head span {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    color: #dcdfe6;
-    font-family: var(--font-mono);
-    font-size: 0.56rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-  }
-
-  .rw-br-panel-head em {
-    color: #6e7584;
-    font-family: var(--font-mono);
-    font-size: 0.5rem;
-    font-style: normal;
-    font-weight: 800;
-  }
-
-  .rw-br-alert-chip {
-    padding: 0.1rem 0.34rem;
-    border-radius: 0.12rem;
-    background: rgb(239 68 68 / 0.2);
-    color: #f87171 !important;
+  .rw-br-clean {
+    color: #4ade80 !important;
+    font-weight: 600;
   }
 
   .rw-br-empty {
     margin: 0;
     color: #7c8494;
     font-size: 0.74rem;
+  }
+
+  .rw-br-meter-sky {
+    display: block;
+    --color-primary: #38bdf8;
   }
 
   /* Injury Wire */
@@ -817,19 +586,6 @@
     font-size: 1.35rem;
     font-weight: 800;
     line-height: 1;
-  }
-
-  .rw-br-mini-track {
-    height: 3px;
-    border-radius: 999px;
-    background: #252834;
-    overflow: hidden;
-  }
-
-  .rw-br-mini-track i {
-    display: block;
-    height: 100%;
-    border-radius: 999px;
   }
 
   /* Award Movement */

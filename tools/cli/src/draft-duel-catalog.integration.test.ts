@@ -3,6 +3,7 @@ import { describe, expect, it } from 'bun:test';
 import {
   buildDraftDuelCatalogSource,
   collectionCatalogSchema,
+  DRAFT_DUEL_CATALOG_FAMILY,
   seasonKeySchema,
   seedSchema,
   playerVersionId,
@@ -123,9 +124,31 @@ describe('draft duel production catalog integration', () => {
   });
 
   it('loads exactly the validated base catalog', () => {
-    expect(catalog.entries.length).toBe(7993);
-    expect(catalog.playerIds.length).toBe(3010);
-    expect(new Set(catalog.entries.map((entry) => entry.card.cardId)).size).toBe(7993);
+    // Counts pinned to the committed data refresh in e83c2af4b (8064 Base cards /
+    // 3032 players in catalog.json, corroborated by draft-catalog.json candidates
+    // and manifest pool players); update only alongside a committed catalog refresh.
+    const baseCards = collection.cards.filter((card) => card.family === DRAFT_DUEL_CATALOG_FAMILY);
+    expect(baseCards.length).toBe(8064);
+    expect(new Set(baseCards.map((card) => card.cardId)).size).toBe(8064);
+    expect(new Set(baseCards.map((card) => card.sourcePlayerVersionId)).size).toBe(8064);
+    expect(new Set(baseCards.map((card) => card.playerId)).size).toBe(3032);
+    expect(catalog.catalogHash).toBe(
+      '8dcffa6de377954e55a9c7a4d161f31a9f980460eab25747068f112b2be2d13c',
+    );
+    expect(catalog.entries.length).toBe(8064);
+    expect(catalog.playerIds.length).toBe(3032);
+    expect(catalog.byVersionId.size).toBe(8064);
+    expect(new Set(catalog.entries.map((entry) => entry.card.cardId)).size).toBe(8064);
+    const sorted = (values: Iterable<string>) => [...values].sort();
+    expect(sorted(catalog.entries.map((entry) => entry.card.cardId))).toEqual(
+      sorted(baseCards.map((card) => card.cardId)),
+    );
+    expect(sorted(catalog.entries.map((entry) => entry.card.playerVersionId))).toEqual(
+      sorted(baseCards.map((card) => card.sourcePlayerVersionId)),
+    );
+    expect(sorted(catalog.playerIds)).toEqual(
+      sorted(new Set(baseCards.map((card) => card.playerId))),
+    );
   });
   it('completes every draft path across seeds, fairness, and pick strategies', () => {
     for (const seed of ['prod-a', 'prod-b', 'prod-c']) {

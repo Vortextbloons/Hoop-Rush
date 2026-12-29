@@ -14,14 +14,21 @@
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
   import CourtCanvas from '#lib/components/basketball/CourtCanvas.svelte';
   import { formatPositions } from '#lib/player-positions.js';
-  import RewritePlayerFace from './RewritePlayerFace.svelte';
-  import RewriteTeamLogo from './RewriteTeamLogo.svelte';
+  import PlayerFace from '#lib/components/PlayerFace.svelte';
+  import TeamLogo from '#lib/components/TeamLogo.svelte';
+  import PlayerHero from '#lib/components/basketball/PlayerHero.svelte';
+  import {
+    formatHeightLabel,
+    keyAttributesForRatings,
+    type PlayerHeroStat,
+    type PlayerHeroTag,
+    type PlayerHeroVital,
+  } from '#lib/components/basketball/player-hero.ts';
   import {
     REWRITE_TIER_OPTIONS,
     fatigueTone,
     freshnessLabel,
     minutePlanFor,
-    overallRingColor,
     playerOf,
     tierLabel,
     userTeamOf,
@@ -89,13 +96,8 @@
   // Minutes per position balance bars (Screenshot 5 inspiration)
   const POSITIONS = ['PG', 'SG', 'SF', 'PF', 'C'] as const;
   const positionMinutes = $derived.by(() => {
-    const totals: Record<string, { primary: number; secondary: number; count: number }> = {
-      PG: { primary: 0, secondary: 0, count: 0 },
-      SG: { primary: 0, secondary: 0, count: 0 },
-      SF: { primary: 0, secondary: 0, count: 0 },
-      PF: { primary: 0, secondary: 0, count: 0 },
-      C: { primary: 0, secondary: 0, count: 0 },
-    };
+    const totals: Record<string, { primary: number; secondary: number; count: number }> =
+      Object.fromEntries(POSITIONS.map((pos) => [pos, { primary: 0, secondary: 0, count: 0 }]));
     for (const row of rosterRows) {
       const playable = row.player.positions.playable;
       const primaryPos = playable[0] ?? 'SF';
@@ -135,37 +137,63 @@
   const selectedRow = $derived(
     rosterRows.find((row) => row.player.playerId === selectedPlayerId) ?? rosterRows[0] ?? null,
   );
-  const keyAttributes = $derived.by(() => {
+  const keyAttributes = $derived(
+    selectedRow === null ? [] : keyAttributesForRatings(selectedRow.player.detailedRatings),
+  );
+
+  // Hero presentation is shared; tags/vitals/stats below are Rewrite-owned
+  // (injury, development focus, minute plan vs. real anchors).
+  const heroTags = $derived.by((): PlayerHeroTag[] => {
     const row = selectedRow;
     if (row === null) return [];
-    const r = row.player.detailedRatings;
+    const tags: PlayerHeroTag[] = [];
+    if (row.player.isRookie) tags.push({ label: 'ROOKIE' });
+    if (run.coaching.developmentPlayerId === row.player.playerId) {
+      tags.push({ label: 'DEV FOCUS', tone: 'lime' });
+    }
+    if (row.injuryGames > 0) tags.push({ label: `OUT ${row.injuryGames}G`, tone: 'red' });
+    return tags;
+  });
+  const heroVitals = $derived.by((): PlayerHeroVital[] => {
+    const row = selectedRow;
+    if (row === null) return [];
+    return [
+      { label: 'HT', value: formatHeightLabel(row.player.heightInches) },
+      { label: 'WT', value: String(row.player.weightLbs ?? '—') },
+      { label: 'AGE', value: String(row.player.age) },
+      { label: 'FIT', value: `${row.fit}%` },
+    ];
+  });
+  const heroStats = $derived.by((): PlayerHeroStat[] => {
+    const row = selectedRow;
+    if (row === null) return [];
+    const conditionTone = fatigueTone(row.fatigue);
     return [
       {
-        label: 'Scoring',
-        value: Math.round((r.insideScoring + r.closeShot + r.midrange + r.threePoint) / 4),
+        label: 'MIN / REAL',
+        value: String(Math.round(row.expectedMinutes)),
+        subValue: row.realMinutes.toFixed(1),
       },
-      { label: 'Playmaking', value: Math.round((r.passing + r.ballHandling + r.offensiveIq) / 3) },
-      { label: 'Perimeter D', value: r.perimeterDefense },
-      { label: 'Interior D', value: Math.round((r.interiorDefense + r.block) / 2) },
-      { label: 'Rebounding', value: Math.round((r.offensiveRebound + r.defensiveRebound) / 2) },
-      { label: 'Athleticism', value: Math.round((r.speed + r.strength + r.vertical) / 3) },
+      {
+        label: 'CONDITION',
+        value: freshnessLabel(row.fatigue),
+        tone: conditionTone === 'accent' ? 'default' : conditionTone,
+      },
+      {
+        label: 'REAL PPG',
+        value: row.player.anchors ? row.player.anchors.pointsPerGame.toFixed(1) : '—',
+        tone: 'accent',
+      },
+      {
+        label: 'USG / 3PT',
+        value: `${row.player.tendencies.usageRate.toFixed(0)}%`,
+        subValue: `${row.player.tendencies.threePointRate.toFixed(0)}%`,
+      },
     ];
   });
 
-  function heightLabel(inches: number | null): string {
-    if (inches === null) return '—';
-    return `${Math.floor(inches / 12)}'${inches % 12}"`;
-  }
-
   function selectPlayer(playerId: string): void {
     selectedPlayerId = playerId;
-  }
-
-  function attrColor(value: number): string {
-    if (value >= 88) return '#d4f536';
-    if (value >= 78) return '#22c55e';
-    if (value >= 66) return '#f5b82e';
-    return '#6b7280';
   }
 </script>
 
@@ -173,7 +201,7 @@
   <!-- Compact Franchise Status Header (Screenshot 4 top bar) -->
   <div class="rw-roster-topbar">
     <div class="rw-roster-team">
-      <RewriteTeamLogo {team} seasonKey={scenario.seasonKey} size="md" eager />
+      <TeamLogo {team} seasonKey={scenario.seasonKey} size="md" eager />
       <div>
         <p class="rw-kicker">ROSTER & ROTATIONS · {scenario.seasonKey}</p>
         <h2 class="rw-roster-title">{team.displayName}</h2>
@@ -204,100 +232,20 @@
     />
   </div>
 
-  <!-- Selected Player Hero Inspector (Screenshots 4 & 5!) -->
+  <!-- Selected Player Hero Inspector (shared presentation; Rewrite owns the data) -->
   {#if selectedRow !== null}
-    {@const selected = selectedRow}
-    {@const ovr = selected.player.summaryRatings.overallRating}
-    {@const ringColor = overallRingColor(ovr)}
-    <section class="rw-hero" aria-label={`Selected player: ${selected.player.displayName}`}>
-      <div class="rw-hero-portrait">
-        <RewritePlayerFace player={selected.player} size="fill" variant="cutout" eager />
-        <span class="rw-hero-tier" data-tier={selected.tier}>{tierLabel(selected.tier)}</span>
-      </div>
-
-      <div class="rw-hero-main">
-        <div class="rw-hero-top">
-          <div class="rw-hero-id">
-            <p class="rw-hero-kicker">
-              {team.abbreviation} · {formatPositions(selected.player.positions.playable)}
-              {#if selected.player.isRookie}<span class="rw-tag">ROOKIE</span>{/if}
-              {#if run.coaching.developmentPlayerId === selected.player.playerId}
-                <span class="rw-tag rw-tag-lime">DEV FOCUS</span>
-              {/if}
-              {#if selected.injuryGames > 0}
-                <span class="rw-tag rw-tag-red">
-                  OUT {selected.injuryGames}G
-                </span>
-              {/if}
-            </p>
-            <h3 class="rw-hero-name">{selected.player.displayName}</h3>
-            <p class="rw-hero-vitals">
-              HT <b>{heightLabel(selected.player.heightInches)}</b>
-              <span>/</span>
-              WT <b>{selected.player.weightLbs ?? '—'}</b>
-              <span>/</span>
-              AGE <b>{selected.player.age}</b>
-              <span>/</span>
-              FIT <b>{selected.fit}%</b>
-            </p>
-          </div>
-
-          <div
-            class="rw-ovr-ring"
-            style={`--rw-ring-color:${ringColor}; --rw-ring-pct:${Math.min(100, Math.max(20, ovr))}%`}
-            aria-label={`Overall rating ${ovr}`}
-          >
-            <div class="rw-ovr-inner">
-              <span>OVR</span>
-              <strong>{ovr}</strong>
-            </div>
-          </div>
-        </div>
-
-        <div class="rw-hero-attrs" aria-label="Key attributes">
-          {#each keyAttributes as attr (attr.label)}
-            <div class="rw-attr">
-              <span class="rw-attr-label">{attr.label}</span>
-              <div class="rw-attr-track">
-                <span style:width={`${attr.value}%`} style:background={attrColor(attr.value)}
-                ></span>
-              </div>
-              <span class="rw-attr-val">{attr.value}</span>
-            </div>
-          {/each}
-        </div>
-      </div>
-
-      <aside class="rw-hero-stats">
-        <div class="rw-hero-stat">
-          <span>MIN / REAL</span>
-          <strong>
-            {Math.round(selected.expectedMinutes)}
-            <em>/ {selected.realMinutes.toFixed(1)}</em>
-          </strong>
-        </div>
-        <div class="rw-hero-stat">
-          <span>CONDITION</span>
-          <strong data-tone={fatigueTone(selected.fatigue)}>
-            {freshnessLabel(selected.fatigue)}
-          </strong>
-        </div>
-        <div class="rw-hero-stat">
-          <span>REAL PPG</span>
-          <strong class="rw-gold">
-            {selected.player.anchors ? selected.player.anchors.pointsPerGame.toFixed(1) : '—'}
-          </strong>
-        </div>
-        <div class="rw-hero-stat">
-          <span>USG / 3PT</span>
-          <strong>
-            {selected.player.tendencies.usageRate.toFixed(0)}% / {selected.player.tendencies.threePointRate.toFixed(
-              0,
-            )}%
-          </strong>
-        </div>
-      </aside>
-    </section>
+    <PlayerHero
+      player={selectedRow.player}
+      overall={selectedRow.player.summaryRatings.overallRating}
+      kicker={`${team.abbreviation} · ${formatPositions(selectedRow.player.positions.playable)}`}
+      tags={heroTags}
+      vitals={heroVitals}
+      tierLabel={tierLabel(selectedRow.tier)}
+      tierHighlight={selectedRow.tier === 'star'}
+      attributes={keyAttributes}
+      stats={heroStats}
+      legacyMask
+    />
   {/if}
 
   <!-- Expectation flags strip -->
@@ -310,9 +258,9 @@
         {#each plan.warnings as warning (warning.playerId)}
           <button type="button" class="rw-warn-chip" onclick={() => selectPlayer(warning.playerId)}>
             <strong>{playerOf(team, warning.playerId)?.displayName ?? warning.playerId}</strong>
-            <span
-              >{Math.round(warning.expectedMinutes)}m vs {Math.round(warning.realMinutes)}m real</span
-            >
+            <span>
+              {Math.round(warning.expectedMinutes)}m vs {Math.round(warning.realMinutes)}m real
+            </span>
           </button>
         {/each}
       </div>
@@ -351,11 +299,12 @@
                 onclick={() => selectPlayer(player.playerId)}
               >
                 <div class="rw-court-monogram">
-                  <RewritePlayerFace
+                  <PlayerFace
                     {player}
                     size="court"
                     ring={selectedRow?.player.playerId === player.playerId ? 'lime' : 'strong'}
                     eager
+                    legacyMask
                   />
                   <em>{label}</em>
                 </div>
@@ -460,10 +409,11 @@
               >
                 <th scope="row">
                   <div class="rw-player-row">
-                    <RewritePlayerFace
+                    <PlayerFace
                       player={row.player}
                       size="sm"
                       ring={selected ? 'none' : 'soft'}
+                      legacyMask
                     />
                     <div class="rw-player-cell">
                       <span class="rw-player-name">
@@ -473,8 +423,9 @@
                       <span class="rw-player-meta">
                         age {row.player.age}
                         {#if row.injuryGames > 0}
-                          · <b class="rw-out-ink">{row.injuryLabel ?? 'OUT'} ({row.injuryGames}G)</b
-                          >
+                          · <b class="rw-out-ink">
+                            {row.injuryLabel ?? 'OUT'} ({row.injuryGames}G)
+                          </b>
                         {/if}
                       </span>
                     </div>
@@ -563,9 +514,9 @@
                     {#if delta > 1}
                       <span class="rw-delta rw-delta-up"><ArrowUp size={10} />{delta}</span>
                     {:else if delta < -1}
-                      <span class="rw-delta rw-delta-down"
-                        ><ArrowDown size={10} />{Math.abs(delta)}</span
-                      >
+                      <span class="rw-delta rw-delta-down">
+                        <ArrowDown size={10} />{Math.abs(delta)}
+                      </span>
                     {:else}
                       <span class="rw-delta rw-delta-flat" aria-hidden="true"></span>
                     {/if}
@@ -601,9 +552,9 @@
         teammates automatically absorb the remainder to keep total team minutes at 240. Changing a
         player’s tier releases their manual pin.
         {#if plan.warnings.length === 0}
-          <span class="rw-ok-inline"
-            ><ShieldCheck size={13} aria-hidden="true" /> All roles aligned.</span
-          >
+          <span class="rw-ok-inline">
+            <ShieldCheck size={13} aria-hidden="true" /> All roles aligned.
+          </span>
         {/if}
       </p>
     </section>
@@ -619,10 +570,6 @@
     font-weight: 700;
     letter-spacing: 0.1em;
     text-transform: uppercase;
-  }
-
-  .rw-gold {
-    color: var(--rw-real) !important;
   }
 
   .rw-roster {
@@ -688,277 +635,6 @@
     .rw-chip-pos {
       display: none;
     }
-  }
-
-  /* Selected Player Hero Banner */
-  .rw-hero {
-    display: grid;
-    gap: 0.9rem;
-    padding: 0.9rem 1rem;
-    border: 1px solid var(--rw-line-strong);
-    border-radius: 0.3rem;
-    background:
-      radial-gradient(
-        60% 120% at 8% 10%,
-        color-mix(in oklab, var(--rw-accent) 28%, transparent) 0%,
-        transparent 62%
-      ),
-      linear-gradient(135deg, #1b1d25 0%, #111218 100%);
-  }
-
-  @media (min-width: 880px) {
-    .rw-hero {
-      grid-template-columns: 9.5rem minmax(0, 1fr) 11.5rem;
-      align-items: center;
-    }
-  }
-
-  .rw-hero-portrait {
-    position: relative;
-    height: 10.5rem;
-    display: flex;
-    align-items: flex-end;
-    justify-content: center;
-    border-bottom: 2px solid var(--rw-lime);
-    background: radial-gradient(
-      85% 95% at 50% 85%,
-      color-mix(in oklab, var(--rw-accent) 34%, #222530) 0%,
-      transparent 76%
-    );
-    overflow: hidden;
-  }
-
-  .rw-hero-tier {
-    position: absolute;
-    z-index: 2;
-    bottom: 0.35rem;
-    left: 0.35rem;
-    padding: 0.14rem 0.42rem;
-    border-radius: 0.14rem;
-    background: #0b0d10;
-    color: #f8f9fb;
-    font-family: var(--font-mono);
-    font-size: 0.52rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
-  .rw-hero-tier[data-tier='star'] {
-    background: var(--rw-lime);
-    color: #0b0d10;
-  }
-
-  .rw-hero-main {
-    display: grid;
-    gap: 0.7rem;
-    min-width: 0;
-  }
-
-  .rw-hero-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-  }
-
-  .rw-hero-id {
-    min-width: 0;
-  }
-
-  .rw-hero-kicker {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.35rem;
-    margin: 0;
-    color: var(--rw-muted);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-  }
-
-  .rw-tag {
-    padding: 0.08rem 0.32rem;
-    border-radius: 0.14rem;
-    background: #252834;
-    color: #f8f9fb;
-    font-size: 0.5rem;
-    font-weight: 800;
-  }
-
-  .rw-tag-lime {
-    background: var(--rw-lime);
-    color: #0b0d10;
-  }
-
-  .rw-tag-red {
-    background: var(--rw-bad);
-    color: #ffffff;
-  }
-
-  .rw-hero-name {
-    margin: 0.15rem 0 0;
-    font-family: var(--font-display);
-    font-size: clamp(1.85rem, 4vw, 2.85rem);
-    font-weight: 800;
-    line-height: 0.9;
-    text-transform: uppercase;
-  }
-
-  .rw-hero-vitals {
-    margin: 0.35rem 0 0;
-    color: var(--rw-muted);
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
-    font-weight: 700;
-  }
-
-  .rw-hero-vitals b {
-    color: #ffffff;
-  }
-
-  .rw-hero-vitals span {
-    margin-inline: 0.25rem;
-    color: var(--rw-dim);
-  }
-
-  /* Signature OVR Ring Gauge (Screenshot 4) */
-  .rw-ovr-ring {
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: 4.9rem;
-    height: 4.9rem;
-    border-radius: 999px;
-    background: conic-gradient(
-      var(--rw-ring-color) 0 var(--rw-ring-pct),
-      #2a2d3a var(--rw-ring-pct) 100%
-    );
-    padding: 0.42rem;
-    box-shadow: 0 8px 20px -8px rgb(0 0 0 / 0.8);
-  }
-
-  .rw-ovr-inner {
-    display: grid;
-    place-items: center;
-    align-content: center;
-    width: 100%;
-    height: 100%;
-    border-radius: 999px;
-    background: #14151c;
-    line-height: 1;
-  }
-
-  .rw-ovr-inner span {
-    color: var(--rw-muted);
-    font-family: var(--font-mono);
-    font-size: 0.5rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-  }
-
-  .rw-ovr-inner strong {
-    color: #ffffff;
-    font-family: var(--font-display);
-    font-size: 1.85rem;
-    font-weight: 800;
-  }
-
-  .rw-hero-attrs {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.35rem 1rem;
-  }
-
-  @media (max-width: 520px) {
-    .rw-hero-attrs {
-      grid-template-columns: 1fr;
-    }
-  }
-
-  .rw-attr {
-    display: grid;
-    grid-template-columns: 5.8rem minmax(0, 1fr) 1.7rem;
-    align-items: center;
-    gap: 0.45rem;
-  }
-
-  .rw-attr-label {
-    color: var(--rw-muted);
-    font-family: var(--font-mono);
-    font-size: 0.56rem;
-    font-weight: 700;
-    text-transform: uppercase;
-  }
-
-  .rw-attr-track {
-    height: 0.34rem;
-    border-radius: 999px;
-    background: #272a36;
-    overflow: hidden;
-  }
-
-  .rw-attr-track span {
-    display: block;
-    height: 100%;
-    border-radius: 999px;
-  }
-
-  .rw-attr-val {
-    color: #ffffff;
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
-    font-weight: 800;
-    text-align: right;
-  }
-
-  .rw-hero-stats {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.45rem;
-  }
-
-  .rw-hero-stat {
-    display: grid;
-    gap: 0.1rem;
-    padding: 0.45rem 0.55rem;
-    border: 1px solid var(--rw-line-soft);
-    border-radius: 0.2rem;
-    background: #101116;
-  }
-
-  .rw-hero-stat span {
-    color: var(--rw-dim);
-    font-family: var(--font-mono);
-    font-size: 0.48rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-  }
-
-  .rw-hero-stat strong {
-    font-family: var(--font-display);
-    font-size: 1.08rem;
-    font-weight: 800;
-    line-height: 1.05;
-    text-transform: uppercase;
-  }
-
-  .rw-hero-stat strong em {
-    color: var(--rw-muted);
-    font-size: 0.72em;
-    font-style: normal;
-  }
-
-  .rw-hero-stat strong[data-tone='positive'] {
-    color: var(--rw-good);
-  }
-  .rw-hero-stat strong[data-tone='warning'] {
-    color: var(--rw-warn);
-  }
-  .rw-hero-stat strong[data-tone='negative'] {
-    color: var(--rw-bad);
   }
 
   /* Warning strip */
@@ -1192,30 +868,26 @@
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.45);
   }
 
-  .rw-roster-table tbody tr[data-selected='true'] :global(.rw-face) {
+  .rw-roster-table tbody tr[data-selected='true'] :global(.player-face) {
     border: 2px solid #0b0d10 !important;
     box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
   }
 
-  .rw-roster-table tbody tr[data-selected='true'] th,
-  .rw-roster-table tbody tr[data-selected='true'] td,
-  .rw-roster-table tbody tr[data-selected='true'] .rw-player-name,
-  .rw-roster-table tbody tr[data-selected='true'] .rw-player-meta,
-  .rw-roster-table tbody tr[data-selected='true'] .rw-ovr-col,
-  .rw-roster-table tbody tr[data-selected='true'] .rw-pos-col,
-  .rw-roster-table tbody tr[data-selected='true'] .rw-min-val,
-  .rw-roster-table tbody tr[data-selected='true'] .rw-real-min,
-  .rw-roster-table tbody tr[data-selected='true'] .rw-fit-col {
+  .rw-roster-table
+    tbody
+    tr[data-selected='true']
+    :is(
+      th,
+      td,
+      .rw-player-name,
+      .rw-player-meta,
+      .rw-ovr-col,
+      .rw-pos-col,
+      .rw-min-val,
+      .rw-real-min,
+      .rw-fit-col
+    ) {
     color: #0b0d10 !important;
-  }
-
-  .rw-roster-table tbody tr[data-selected='true'] .rw-min-track {
-    background: rgb(11 13 16 / 0.22);
-    border: 1px solid rgb(11 13 16 / 0.28);
-  }
-
-  .rw-roster-table tbody tr[data-selected='true'] .rw-min-fill {
-    background: #0b0d10;
   }
 
   .rw-roster-table tbody tr[data-selected='true'] .rw-tier-group {
@@ -1471,12 +1143,12 @@
 
   .rw-min-slider::-webkit-slider-runnable-track {
     height: 0.42rem;
-    border: 1px solid rgb(255 255 255 / 0.18);
+    border: 1px solid var(--min-line, rgb(255 255 255 / 0.18));
     border-radius: 999px;
     background: linear-gradient(
       to right,
-      #f8f9fb 0 var(--rw-min-pct),
-      #0a0b0f var(--rw-min-pct) 100%
+      var(--min-fill, #f8f9fb) 0 var(--rw-min-pct),
+      var(--min-rest, #0a0b0f) var(--rw-min-pct) 100%
     );
   }
 
@@ -1485,44 +1157,36 @@
     width: 0.88rem;
     height: 0.88rem;
     margin-top: -0.27rem;
-    border: 2px solid #0b0d10;
+    border: 2px solid var(--min-thumb-line, #0b0d10);
     border-radius: 999px;
-    background: #d4f536;
+    background: var(--min-thumb, #d4f536);
     appearance: none;
     -webkit-appearance: none;
   }
 
   .rw-min-slider::-moz-range-track {
     height: 0.42rem;
-    border: 1px solid rgb(255 255 255 / 0.18);
+    border: 1px solid var(--min-line, rgb(255 255 255 / 0.18));
     border-radius: 999px;
-    background: #0a0b0f;
+    background: var(--min-rest, #0a0b0f);
   }
 
   .rw-min-slider::-moz-range-progress {
     height: 0.42rem;
     border-radius: 999px;
-    background: #f8f9fb;
+    background: var(--min-fill, #f8f9fb);
   }
 
   .rw-min-slider::-moz-range-thumb {
     width: 0.88rem;
     height: 0.88rem;
-    border: 2px solid #0b0d10;
+    border: 2px solid var(--min-thumb-line, #0b0d10);
     border-radius: 999px;
-    background: #d4f536;
+    background: var(--min-thumb, #d4f536);
   }
 
-  .rw-min-ctrl[data-pinned='true'] .rw-min-slider::-webkit-slider-runnable-track {
-    background: linear-gradient(
-      to right,
-      #d4f536 0 var(--rw-min-pct),
-      #0a0b0f var(--rw-min-pct) 100%
-    );
-  }
-
-  .rw-min-ctrl[data-pinned='true'] .rw-min-slider::-moz-range-progress {
-    background: #d4f536;
+  .rw-min-ctrl[data-pinned='true'] {
+    --min-fill: #d4f536;
   }
 
   .rw-pin-dot {
@@ -1531,7 +1195,7 @@
     height: 0.3rem;
     margin-left: 0.12rem;
     border-radius: 999px;
-    background: #d4f536;
+    background: var(--min-thumb, #d4f536);
     vertical-align: super;
   }
 
@@ -1546,44 +1210,22 @@
     color: #d4f536;
   }
 
-  .rw-roster-table tbody tr[data-selected='true'] .rw-min-slider::-webkit-slider-runnable-track {
-    border-color: rgb(11 13 16 / 0.32);
-    background: linear-gradient(
-      to right,
-      #0b0d10 0 var(--rw-min-pct),
-      rgb(11 13 16 / 0.2) var(--rw-min-pct) 100%
-    );
-  }
-
-  .rw-roster-table tbody tr[data-selected='true'] .rw-min-slider::-webkit-slider-thumb {
-    border-color: #d4f536;
-    background: #0b0d10;
-  }
-
-  .rw-roster-table tbody tr[data-selected='true'] .rw-min-slider::-moz-range-track {
-    border-color: rgb(11 13 16 / 0.32);
-    background: rgb(11 13 16 / 0.2);
-  }
-
-  .rw-roster-table tbody tr[data-selected='true'] .rw-min-slider::-moz-range-progress {
-    background: #0b0d10;
-  }
-
-  .rw-roster-table tbody tr[data-selected='true'] .rw-min-slider::-moz-range-thumb {
-    border-color: #d4f536;
-    background: #0b0d10;
-  }
-
-  .rw-roster-table tbody tr[data-selected='true'] .rw-pin-dot {
-    background: #0b0d10;
+  .rw-roster-table tbody tr[data-selected='true'] .rw-min-ctrl {
+    --min-line: rgb(11 13 16 / 0.32);
+    --min-fill: #0b0d10;
+    --min-rest: rgb(11 13 16 / 0.2);
+    --min-thumb: #0b0d10;
+    --min-thumb-line: #d4f536;
+    --min-track-rest: rgb(11 13 16 / 0.22);
+    --min-track-line: rgb(11 13 16 / 0.28);
   }
 
   .rw-min-track {
     flex: 1;
     height: 0.42rem;
-    border: 1px solid rgb(255 255 255 / 0.14);
+    border: 1px solid var(--min-track-line, rgb(255 255 255 / 0.14));
     border-radius: 999px;
-    background: #0a0b0f;
+    background: var(--min-track-rest, #0a0b0f);
     overflow: hidden;
   }
 
@@ -1591,7 +1233,7 @@
     display: block;
     height: 100%;
     border-radius: 999px;
-    background: #f8f9fb;
+    background: var(--min-fill, #f8f9fb);
   }
 
   .rw-min-val {

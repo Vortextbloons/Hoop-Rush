@@ -89,6 +89,25 @@ export function commandReceiptWithoutOrdinal<
 >(roomId: RoomId, commandId: CommandId, rejectionCode: RejectionCode, revision: number) {
   return { roomId, commandId, accepted: rejectionCode === null, rejectionCode, revision };
 }
+
+export function ordinalRejectionReceipt<
+  RoomId extends string,
+  CommandId extends string,
+  RejectionCode extends string,
+>(
+  record: { snapshot: { roomId: RoomId; revision: number } },
+  commandId: CommandId,
+  rejectionCode: RejectionCode,
+) {
+  return commandReceipt(
+    record.snapshot.roomId,
+    commandId,
+    -1,
+    rejectionCode,
+    record.snapshot.revision,
+  );
+}
+
 interface RoomAllocator {
   claimCreateSlot(): number;
   allocateRoom(now: number): {

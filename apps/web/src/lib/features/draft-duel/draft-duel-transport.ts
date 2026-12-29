@@ -21,19 +21,14 @@ import {
 } from '@hoop-rush/data-contracts';
 import { randomBytes } from '#lib/ids.js';
 import { createInMemoryDraftDuelTransport } from '@hoop-rush/application/draft-duel';
-import {
-  cachedRoomTransport,
-  createRoomClientFactory,
-  parseRoomCode,
-  roomPreviewFields,
-} from '#lib/supabase-runtime.js';
+import { cachedRoomTransport, createRoomClientFactory } from '#lib/supabase-runtime.js';
 import {
   createRoomTransport,
   decodeMemberPair,
+  decodeOrdinalPreview,
   decodeOrdinalRoomDeadline,
   makeOrdinalReceipt,
   makeTimeoutReceipt,
-  previewTimestamps,
   readyGameOrNull,
   type RoomTransportOptions,
 } from '#lib/room-transport.js';
@@ -75,7 +70,6 @@ interface DraftDuelMemberRow {
 const ROOM_COLUMNS =
   'id, code, code_active, fairness, presentation, versions, phase, revision, command_count, result_digest, confirmed_digest, successor_room_id, root_seed, deadline_at, deadline_cursor, deadline_participant, deadline_fallback, deadline_pick_ordinal, series, broadcast, expires_at, created_at';
 const MEMBER_COLUMNS = 'participant_id, online, ready, next_game_ready, locked, last_seen_at';
-const COMMAND_COLUMNS = 'command_id, ordinal, actor_participant_id, payload';
 const MEMBERS_TABLE = 'draft_duel_room_members';
 
 type DraftDuelCreateInput = Parameters<DraftDuelMultiplayerTransport['create']>[0];
@@ -163,20 +157,15 @@ function previewSnapshot(code: string, record: Record<string, unknown>): DraftDu
     timerPolicyVersion: DRAFT_DUEL_AUTOPICK_VERSION,
     versions: record['versions'],
   });
-  const phase = draftDuelRoomPhaseSchema.parse(
-    typeof record['phase'] === 'string' ? record['phase'] : 'lobby',
-  );
-  const preview = roomPreviewFields(record);
-  const timestamps = previewTimestamps(preview);
   return {
-    roomId: preview.roomId,
-    code: parseRoomCode(code, draftDuelRoomCodeSchema),
-    codeActive: true,
+    ...decodeOrdinalPreview({
+      code,
+      record,
+      codeSchema: draftDuelRoomCodeSchema,
+      parsePhase: (value) => draftDuelRoomPhaseSchema.parse(value),
+      members: [memberFallback('p1'), memberFallback('p2')],
+    }),
     settings,
-    phase,
-    revision: preview.revision,
-    commandCount: 0,
-    members: [memberFallback('p1'), memberFallback('p2')],
     rootSeed: null,
     deadline: null,
     series: null,
@@ -184,8 +173,6 @@ function previewSnapshot(code: string, record: Record<string, unknown>): DraftDu
     resultDigest: null,
     confirmedDigest: null,
     successorRoomId: null,
-    expiresAt: timestamps.expiresAt,
-    createdAt: timestamps.createdAt,
   };
 }
 
@@ -214,14 +201,9 @@ export function createDraftDuelTransport(
       commandsTable: 'draft_duel_room_commands',
       roomColumns: ROOM_COLUMNS,
       memberColumns: MEMBER_COLUMNS,
-      commandColumns: COMMAND_COLUMNS,
       syncMode: 'draft-duel',
-      topic: (roomId) => `draft-duel-room-${roomId}`,
-      transientTopic: (roomId) => `draft-duel:${roomId}`,
       codeSchema: draftDuelRoomCodeSchema,
       commandSchema: draftDuelCommandSchema,
-      commandSchemaVersion: 1,
-      commandIncludeOrdinal: true,
       memberFallback,
       roomRowToSnapshot: (row, memberRows) =>
         roomRowToSnapshot(row as DraftDuelRoomRow, memberRows as DraftDuelMemberRow[]),
@@ -231,11 +213,9 @@ export function createDraftDuelTransport(
         p_presentation: settingsInput.presentation,
         p_versions: settingsInput.versions,
       }),
-      resumeCode: (snapshot) => snapshot.code ?? draftDuelRoomCodeSchema.parse('0000'),
       receipt: (command, result, commandId): DraftDuelCommandReceipt =>
         makeOrdinalReceipt(command.roomId, result, commandId, true),
       receiptSchema: draftDuelVerificationReceiptSchema,
-      verificationReceiptId: (receipt) => (receipt as { receiptDigest: string }).receiptDigest,
       timeoutAcceptedField: 'accepted',
       timeoutReceipt: (timeout) => makeTimeoutReceipt(timeout),
       parsePhase: (value) => draftDuelRoomPhaseSchema.parse(value),

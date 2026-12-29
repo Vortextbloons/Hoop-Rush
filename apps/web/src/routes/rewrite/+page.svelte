@@ -58,7 +58,7 @@
 </svelte:head>
 
 <PageShell as="section" width="xl" padding="none" class="px-3 pt-5 pb-24 sm:px-5 md:pb-14">
-  <div class="rw-mode-root">
+  <div class="broadcast-root">
     {#if startupError !== null}
       <Alert tone="danger" title="Rewrite could not start">{startupError}</Alert>
     {:else if controller === null || (!controller.loaded && controller.error === null)}
@@ -74,9 +74,9 @@
       <Alert tone="danger" title="Rewrite could not load">
         {controller.error}
         {#snippet actions()}
-          <Button size="sm" tone="secondary" onclick={() => void controller?.load()}
-            >Try again</Button
-          >
+          <Button size="sm" tone="secondary" onclick={() => void controller?.load()}>
+            Try again
+          </Button>
           <Button size="sm" tone="ghost" onclick={() => goto(resolve('/'))}>Back to home</Button>
         {/snippet}
       </Alert>

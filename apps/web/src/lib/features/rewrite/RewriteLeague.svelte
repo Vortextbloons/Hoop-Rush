@@ -1,19 +1,18 @@
 <script lang="ts">
   import type { RewriteRunState, RewriteScenario } from '@hoop-rush/data-contracts';
+  import { rewriteAwards, rewriteLeaderboards, rewriteStandings } from '@hoop-rush/engine';
   import { Crown, Trophy } from '@lucide/svelte';
+  import ConferenceStandingsTable from '#lib/components/basketball/ConferenceStandingsTable.svelte';
+  import type { StandingsExtraColumn } from '#lib/components/basketball/standings.ts';
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
   import RewriteBracket from './RewriteBracket.svelte';
-  import RewritePlayerFace from './RewritePlayerFace.svelte';
-  import RewriteTeamLogo from './RewriteTeamLogo.svelte';
-  import {
-    findPlayer,
-    rewriteAwards,
-    rewriteLeaderboards,
-    rewriteStandings,
-    teamOf,
-    type RewriteAwardBoard,
-    type RewriteLeaderboard,
-  } from './rewrite-presentation.js';
+  import PlayerFace from '#lib/components/PlayerFace.svelte';
+  import TeamLogo from '#lib/components/TeamLogo.svelte';
+  import { findPlayer, teamOf } from './rewrite-presentation.js';
+
+  type RewriteAwardBoard = ReturnType<typeof rewriteAwards>['awards'][number];
+  type RewriteLeaderboard = ReturnType<typeof rewriteLeaderboards>[number];
+  type StandingsRows = ReturnType<typeof rewriteStandings>['east'];
 
   let {
     scenario,
@@ -119,6 +118,85 @@
     return pct.toFixed(3).replace(/^0/, '');
   }
 
+  function winPace(row: StandingsRows[number]): number {
+    return row.gamesPlayed === 0 ? 0 : (row.wins / row.gamesPlayed) * 82;
+  }
+
+  function standingsColumns(
+    rows: StandingsRows,
+    compact: boolean,
+  ): readonly StandingsExtraColumn<StandingsRows[number]>[] {
+    const leader = rows[0] ?? { wins: 0, losses: 0 };
+    const columns: StandingsExtraColumn<StandingsRows[number]>[] = [
+      {
+        key: 'pct',
+        label: 'PCT',
+        hideBelow: 'sm',
+        value: (row) => formatPct(row.winPct, row.gamesPlayed),
+      },
+      {
+        key: 'gb',
+        label: 'GB',
+        hideBelow: 'sm',
+        tone: () => 'muted',
+        value: (row) => gamesBack(leader, row),
+      },
+    ];
+    if (!compact) {
+      columns.push(
+        {
+          key: 'ppg-diff',
+          label: 'PPG±',
+          hideBelow: 'md',
+          tone: (row) => {
+            const avg = row.gamesPlayed === 0 ? 0 : row.pointDifferential / row.gamesPlayed;
+            return avg > 0.2 ? 'positive' : avg < -0.2 ? 'negative' : 'muted';
+          },
+          value: (row) =>
+            row.gamesPlayed === 0
+              ? '—'
+              : `${row.pointDifferential / row.gamesPlayed > 0 ? '+' : ''}${(row.pointDifferential / row.gamesPlayed).toFixed(1)}`,
+        },
+        {
+          key: 'streak',
+          label: 'STRK',
+          align: 'center',
+          hideBelow: 'sm',
+          tone: (row) => (row.streak > 0 ? 'positive' : row.streak < 0 ? 'negative' : 'muted'),
+          value: (row) => formatStreak(row.streak),
+        },
+      );
+    }
+    columns.push(
+      {
+        key: 'pace',
+        label: 'PACE',
+        hideBelow: 'sm',
+        value: (row) => (row.gamesPlayed === 0 ? '—' : winPace(row).toFixed(1)),
+      },
+      {
+        key: 'real',
+        label: 'REAL',
+        tone: () => 'accent',
+        value: (row) => `${String(row.realWins)}–${String(row.realLosses)}`,
+      },
+      {
+        key: 'vs-real',
+        label: 'VS REAL',
+        tone: (row) => {
+          const diff = winPace(row) - row.realWins;
+          return diff > 0.5 ? 'positive' : diff < -0.5 ? 'negative' : 'muted';
+        },
+        value: (row) => {
+          if (row.gamesPlayed === 0) return '—';
+          const diff = winPace(row) - row.realWins;
+          return `${diff > 0 ? '+' : ''}${diff.toFixed(1)}`;
+        },
+      },
+    );
+    return columns;
+  }
+
   function leaderboardEntries(
     board: RewriteLeaderboard,
   ): readonly RewriteLeaderboard['entries'][number][] {
@@ -132,99 +210,31 @@
   );
 </script>
 
-{#snippet StandingsTable(title: string, rows: typeof standings.east, compact: boolean)}
-  {@const leader = rows[0] ?? { wins: 0, losses: 0 }}
+{#snippet StandingsTable(title: string, rows: StandingsRows, compact: boolean)}
   <section class="rw-st-card" aria-label={`${title} standings`}>
     <div class="rw-st-card-head">
       <h3>{title}</h3>
       <span>TOP 8 QUALIFY</span>
     </div>
-    <div class="rw-st-wrap">
-      <table class="rw-st-table" data-compact={compact ? 'true' : undefined}>
-        <thead>
-          <tr>
-            <th scope="col" class="rw-c">#</th>
-            <th scope="col">TEAM</th>
-            <th scope="col" class="rw-r">W–L</th>
-            <th scope="col" class="rw-r rw-hide-sm">PCT</th>
-            <th scope="col" class="rw-r rw-hide-sm">GB</th>
-            {#if !compact}
-              <th scope="col" class="rw-r rw-hide-md">PPG±</th>
-              <th scope="col" class="rw-c rw-hide-sm">STRK</th>
-            {/if}
-            <th scope="col" class="rw-r rw-hide-xs">PACE</th>
-            <th scope="col" class="rw-r rw-gold">REAL</th>
-            <th scope="col" class="rw-r">VS REAL</th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each rows as row (row.teamId)}
-            {@const team = teamOf(scenario, row.teamId)}
-            {@const pace = row.gamesPlayed === 0 ? 0 : (row.wins / row.gamesPlayed) * 82}
-            {@const diff = pace - row.realWins}
-            {@const avgDiff = row.gamesPlayed === 0 ? 0 : row.pointDifferential / row.gamesPlayed}
-            <tr
-              data-user={row.isUserTeam ? 'true' : undefined}
-              data-out={!row.qualified && row.gamesPlayed >= 20 ? 'true' : undefined}
-            >
-              <td class="rw-c rw-seed">{row.seed}</td>
-              <th scope="row">
-                <div class="rw-team-cell">
-                  <RewriteTeamLogo {team} seasonKey={scenario.seasonKey} size="sm" />
-                  <span class="rw-team-abbr">{row.abbreviation}</span>
-                  {#if !compact}
-                    <span class="rw-team-name">{row.displayName}</span>
-                  {/if}
-                </div>
-              </th>
-              <td class="rw-r rw-wl">{row.wins}–{row.losses}</td>
-              <td class="rw-r rw-mono rw-hide-sm">{formatPct(row.winPct, row.gamesPlayed)}</td>
-              <td class="rw-r rw-mono rw-muted rw-hide-sm">{gamesBack(leader, row)}</td>
-              {#if !compact}
-                <td
-                  class="rw-r rw-mono rw-hide-md"
-                  data-sign={avgDiff > 0.2 ? 'up' : avgDiff < -0.2 ? 'down' : 'even'}
-                >
-                  {row.gamesPlayed === 0 ? '—' : `${avgDiff > 0 ? '+' : ''}${avgDiff.toFixed(1)}`}
-                </td>
-                <td class="rw-c rw-hide-sm">
-                  {#if row.streak !== 0}
-                    <span class="rw-strk" data-won={row.streak > 0 ? 'true' : 'false'}>
-                      {formatStreak(row.streak)}
-                    </span>
-                  {:else}
-                    <span class="rw-muted">—</span>
-                  {/if}
-                </td>
-              {/if}
-              <td class="rw-r rw-mono rw-hide-xs">
-                {row.gamesPlayed === 0 ? '—' : pace.toFixed(1)}
-              </td>
-              <td class="rw-r rw-mono rw-gold">{row.realWins}–{row.realLosses}</td>
-              <td class="rw-r">
-                {#if row.gamesPlayed === 0}
-                  <span class="rw-muted">—</span>
-                {:else}
-                  <span
-                    class="rw-diff-pill"
-                    data-sign={diff > 0.5 ? 'up' : diff < -0.5 ? 'down' : 'even'}
-                  >
-                    {diff > 0 ? '+' : ''}{diff.toFixed(1)}
-                  </span>
-                {/if}
-              </td>
-            </tr>
-            {#if row.seed === 8}
-              <tr class="rw-cutoff-row" aria-hidden="true">
-                <td colspan={compact ? 7 : 10}>
-                  <span>PLAYOFF CUTOFF</span>
-                </td>
-              </tr>
-            {/if}
-          {/each}
-        </tbody>
-      </table>
-    </div>
+    <ConferenceStandingsTable
+      conferenceLabel=""
+      caption={`${title} standings`}
+      {rows}
+      userTeamId={scenario.teamId}
+      cutoffSeed={8}
+      extraColumns={standingsColumns(rows, compact)}
+      showFullTeamName={!compact}
+      viewportClass="overflow-x-auto px-2 pb-2"
+    >
+      {#snippet teamLogo(row)}
+        <TeamLogo
+          team={teamOf(scenario, row.teamId)}
+          seasonKey={scenario.seasonKey}
+          size="sm"
+          className="rw-logo"
+        />
+      {/snippet}
+    </ConferenceStandingsTable>
   </section>
 {/snippet}
 
@@ -314,7 +324,12 @@
               <span class="rw-aw-rank-ghost">{award.decided ? '★' : '1'}</span>
               {#if heroTeam}
                 <span class="rw-aw-logo-ghost">
-                  <RewriteTeamLogo team={heroTeam} seasonKey={scenario.seasonKey} size="xl" />
+                  <TeamLogo
+                    team={heroTeam}
+                    seasonKey={scenario.seasonKey}
+                    size="xl"
+                    className="rw-logo"
+                  />
                 </span>
               {/if}
             </div>
@@ -336,7 +351,12 @@
               {#if hero !== null}
                 <div class="rw-aw-leader-meta">
                   {#if heroTeam}
-                    <RewriteTeamLogo team={heroTeam} seasonKey={scenario.seasonKey} size="xs" />
+                    <TeamLogo
+                      team={heroTeam}
+                      seasonKey={scenario.seasonKey}
+                      size="xs"
+                      className="rw-logo"
+                    />
                     <span>{heroTeam.displayName}</span>
                   {/if}
                 </div>
@@ -364,9 +384,22 @@
             {#if hero !== null}
               <div class="rw-aw-stage-cutout" aria-hidden="true">
                 {#if heroPlayer}
-                  <RewritePlayerFace player={heroPlayer} size="fill" variant="cutout" eager />
+                  <PlayerFace
+                    player={heroPlayer}
+                    size="fill"
+                    variant="cutout"
+                    eager
+                    legacyMask
+                    class="rw-face"
+                  />
                 {:else if heroTeam}
-                  <RewriteTeamLogo team={heroTeam} seasonKey={scenario.seasonKey} size="xl" eager />
+                  <TeamLogo
+                    team={heroTeam}
+                    seasonKey={scenario.seasonKey}
+                    size="xl"
+                    eager
+                    className="rw-logo"
+                  />
                 {/if}
               </div>
             {/if}
@@ -383,13 +416,20 @@
                   <span class="rw-aw-rank">{i + 2}</span>
                   <div class="rw-aw-r-face">
                     {#if rFace}
-                      <RewritePlayerFace
+                      <PlayerFace
                         player={rFace}
                         size="sm"
                         ring={cand.isUserTeam ? 'lime' : 'none'}
+                        legacyMask
+                        class="rw-face"
                       />
                     {:else}
-                      <RewriteTeamLogo team={rTeam} seasonKey={scenario.seasonKey} size="sm" />
+                      <TeamLogo
+                        team={rTeam}
+                        seasonKey={scenario.seasonKey}
+                        size="sm"
+                        className="rw-logo"
+                      />
                     {/if}
                   </div>
                   <div class="rw-aw-r-copy">
@@ -448,10 +488,12 @@
                   <li data-user={cand.isUserTeam ? 'true' : undefined}>
                     <span class="rw-slot">{['G', 'G', 'F', 'F', 'C'][i] ?? ''}</span>
                     {#if face}
-                      <RewritePlayerFace
+                      <PlayerFace
                         player={face}
                         size="sm"
                         ring={cand.isUserTeam ? 'lime' : 'soft'}
+                        legacyMask
+                        class="rw-face"
                       />
                     {/if}
                     <div class="rw-lineup-copy">
@@ -506,13 +548,20 @@
             >
               <div class="rw-ld-spot-media">
                 {#if topPlayer}
-                  <RewritePlayerFace
+                  <PlayerFace
                     player={topPlayer}
                     size="md"
                     ring={top.teamId === scenario.teamId ? 'lime' : 'soft'}
+                    legacyMask
+                    class="rw-face"
                   />
                 {:else if topTeam}
-                  <RewriteTeamLogo team={topTeam} seasonKey={scenario.seasonKey} size="md" />
+                  <TeamLogo
+                    team={topTeam}
+                    seasonKey={scenario.seasonKey}
+                    size="md"
+                    className="rw-logo"
+                  />
                 {/if}
               </div>
               <div class="rw-ld-spot-copy">
@@ -527,10 +576,11 @@
               {#each entries.slice(1) as entry (entry.rank)}
                 <li data-user={entry.teamId === scenario.teamId ? 'true' : undefined}>
                   <span class="rw-ld-rank">{entry.rank}</span>
-                  <RewriteTeamLogo
+                  <TeamLogo
                     team={teamOf(scenario, entry.teamId)}
                     seasonKey={scenario.seasonKey}
                     size="xs"
+                    className="rw-logo"
                   />
                   <span class="rw-ld-name">
                     <strong>{entry.name}</strong>
@@ -571,10 +621,6 @@
 
   .rw-gold {
     color: var(--rw-real) !important;
-  }
-
-  .rw-muted {
-    color: var(--rw-dim);
   }
 
   .rw-league {
@@ -693,198 +739,6 @@
     font-size: 0.52rem;
     font-weight: 800;
     letter-spacing: 0.08em;
-  }
-
-  .rw-st-wrap {
-    overflow-x: auto;
-  }
-
-  .rw-st-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 0.78rem;
-  }
-
-  .rw-st-table thead th {
-    padding: 0.52rem 0.6rem;
-    border-bottom: 1px solid var(--rw-line-strong);
-    background: #0d0e13;
-    color: var(--rw-dim);
-    font-family: var(--font-mono);
-    font-size: 0.52rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    white-space: nowrap;
-    text-align: left;
-  }
-
-  .rw-st-table tbody tr {
-    background: #161820;
-    border-bottom: 1px solid rgb(255 255 255 / 0.08);
-  }
-
-  .rw-st-table tbody tr:nth-child(4n + 2),
-  .rw-st-table tbody tr:nth-child(4n + 4) {
-    background: #12141b;
-  }
-
-  .rw-st-table tbody tr:hover:not(.rw-cutoff-row):not([data-user='true']) {
-    background: #20232f;
-  }
-
-  .rw-st-table tbody tr[data-user='true'] {
-    background: rgb(212 245 54 / 0.16) !important;
-    box-shadow: inset 4px 0 0 #d4f536;
-  }
-
-  .rw-st-table tbody tr[data-out='true']:not([data-user='true']) {
-    opacity: 0.72;
-  }
-
-  .rw-st-table tbody th,
-  .rw-st-table tbody td {
-    padding: 0.48rem 0.6rem;
-    vertical-align: middle;
-    white-space: nowrap;
-  }
-
-  .rw-r {
-    text-align: right !important;
-  }
-  .rw-c {
-    text-align: center !important;
-  }
-
-  .rw-seed {
-    width: 2rem;
-    color: var(--rw-dim);
-    font-family: var(--font-mono);
-    font-size: 0.64rem;
-    font-weight: 800;
-  }
-
-  .rw-team-cell {
-    display: flex;
-    align-items: center;
-    gap: 0.55rem;
-    min-width: 0;
-  }
-
-  .rw-team-abbr {
-    color: #ffffff;
-    font-family: var(--font-display);
-    font-size: 1rem;
-    font-weight: 800;
-    letter-spacing: 0.04em;
-  }
-
-  .rw-team-name {
-    color: var(--rw-muted);
-    font-size: 0.74rem;
-    font-weight: 500;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .rw-wl {
-    color: #ffffff;
-    font-family: var(--font-display);
-    font-size: 1rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .rw-mono {
-    font-family: var(--font-mono);
-    font-size: 0.66rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    color: #c8cdd8;
-  }
-
-  .rw-mono[data-sign='up'] {
-    color: #4ade80;
-  }
-  .rw-mono[data-sign='down'] {
-    color: #f87171;
-  }
-
-  .rw-strk {
-    display: inline-block;
-    padding: 0.1rem 0.34rem;
-    border-radius: 0.14rem;
-    font-family: var(--font-mono);
-    font-size: 0.54rem;
-    font-weight: 800;
-  }
-
-  .rw-strk[data-won='true'] {
-    background: rgb(34 197 94 / 0.2);
-    color: #4ade80;
-  }
-
-  .rw-strk[data-won='false'] {
-    background: rgb(239 68 68 / 0.2);
-    color: #f87171;
-  }
-
-  .rw-diff-pill {
-    display: inline-block;
-    min-width: 2.8rem;
-    padding: 0.12rem 0.38rem;
-    border-radius: 0.14rem;
-    background: #232632;
-    color: #c8cdd8;
-    font-family: var(--font-mono);
-    font-size: 0.6rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-    text-align: center;
-  }
-
-  .rw-diff-pill[data-sign='up'] {
-    background: rgb(34 197 94 / 0.18);
-    color: #4ade80;
-  }
-
-  .rw-diff-pill[data-sign='down'] {
-    background: rgb(239 68 68 / 0.18);
-    color: #f87171;
-  }
-
-  .rw-cutoff-row td {
-    padding: 0.2rem 0.6rem !important;
-    background: rgb(245 184 46 / 0.1) !important;
-    border-top: 1px solid rgb(245 184 46 / 0.48);
-    border-bottom: 1px solid rgb(245 184 46 / 0.48);
-    text-align: center;
-  }
-
-  .rw-cutoff-row span {
-    color: var(--rw-real);
-    font-family: var(--font-mono);
-    font-size: 0.5rem;
-    font-weight: 800;
-    letter-spacing: 0.16em;
-  }
-
-  @media (max-width: 780px) {
-    .rw-hide-md {
-      display: none;
-    }
-  }
-  @media (max-width: 600px) {
-    .rw-hide-sm {
-      display: none;
-    }
-    .rw-team-name {
-      display: none;
-    }
-  }
-  @media (max-width: 440px) {
-    .rw-hide-xs {
-      display: none;
-    }
   }
 
   /* DRAMATIC AWARDS BOARD — MVP featured wide + team-lit cutout stages + readable runner stats */

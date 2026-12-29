@@ -20,6 +20,7 @@
     overlayClass = '',
     headerClass = '',
     onOpenAutoFocus,
+    onCloseAutoFocus = undefined,
     escapeKeydownBehavior = 'close',
     interactOutsideBehavior = 'close',
   }: {
@@ -40,6 +41,7 @@
     overlayClass?: string;
     headerClass?: string;
     onOpenAutoFocus?: (event: Event) => void;
+    onCloseAutoFocus?: (event: Event) => void;
     escapeKeydownBehavior?: 'close' | 'ignore';
     interactOutsideBehavior?: 'close' | 'ignore';
   } = $props();
@@ -75,6 +77,7 @@
         contentClass,
       ]}
       {onOpenAutoFocus}
+      {onCloseAutoFocus}
       {escapeKeydownBehavior}
       {interactOutsideBehavior}
     >

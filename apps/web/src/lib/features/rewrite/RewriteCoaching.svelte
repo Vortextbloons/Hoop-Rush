@@ -20,7 +20,7 @@
   } from '@lucide/svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import Meter from '#lib/components/ui/Meter.svelte';
-  import RewriteTeamBadge from './RewriteTeamBadge.svelte';
+  import TeamBadge from '#lib/components/TeamBadge.svelte';
   import {
     REWRITE_EMPHASIS_OPTIONS,
     REWRITE_FOCUS_OPTIONS,
@@ -179,9 +179,9 @@
           <p class="rw-kicker">Head coach · {scenario.seasonKey}</p>
           <h2 id="rw-coach-title" class="rw-coach-name">{scenario.coachName}</h2>
           <p class="rw-coach-sub">
-            <span class="rw-native-tag"
-              ><BadgeCheck size={13} aria-hidden="true" /> Native system</span
-            >
+            <span class="rw-native-tag">
+              <BadgeCheck size={13} aria-hidden="true" /> Native system
+            </span>
             {systemName(scenario.nativeSystem)} · {scenario.teamName}
           </p>
         </div>
@@ -364,7 +364,7 @@
               <p class="rw-matchup-override-title">
                 {fixture.userHome ? 'vs' : '@'}
                 {opponent.displayName}
-                <RewriteTeamBadge team={opponent} size="sm" />
+                <TeamBadge team={opponent} size="sm" />
               </p>
             {:else}
               <p class="rw-matchup-override-title">No game on the schedule</p>
@@ -468,9 +468,9 @@
       </div>
 
       <div class="rw-dev-player">
-        <label class="rw-slider-label" for="rw-development-player"
-          >Development player (optional)</label
-        >
+        <label class="rw-slider-label" for="rw-development-player">
+          Development player (optional)
+        </label>
         <select
           id="rw-development-player"
           class="rw-select"

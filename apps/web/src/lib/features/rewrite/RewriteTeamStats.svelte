@@ -1,17 +1,23 @@
 <script lang="ts">
   import type { RewriteRunState, RewriteScenario } from '@hoop-rush/data-contracts';
-  import { ArrowDown, ArrowUp, BarChart3 } from '@lucide/svelte';
-  import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
-  import RewritePlayerFace from './RewritePlayerFace.svelte';
-  import RewriteTeamLogo from './RewriteTeamLogo.svelte';
   import {
-    formatSigned,
-    lastTenRecord,
+    rewriteLastTenRecord,
+    rewriteRosterStats,
     rewriteStandings,
     rewriteTeamStats,
-    tierLabel,
-    userTeamOf,
-  } from './rewrite-presentation.js';
+    type RewriteRosterStatsRow,
+  } from '@hoop-rush/engine';
+  import { BarChart3 } from '@lucide/svelte';
+  import PlayerStatsSection from '#lib/components/basketball/PlayerStatsSection.svelte';
+  import type { PlayerStatColumn } from '#lib/components/player-stats-table.js';
+  import {
+    nextPlayerStatsSort,
+    sortPlayerStatRows,
+    type PlayerStatsSort,
+  } from '#lib/components/player-stats-table.js';
+  import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
+  import PlayerFace from '#lib/components/PlayerFace.svelte';
+  import TeamLogo from '#lib/components/TeamLogo.svelte';
 
   let {
     scenario,
@@ -21,14 +27,13 @@
     run: RewriteRunState;
   } = $props();
 
-  const team = $derived(userTeamOf(scenario));
+  const team = $derived(scenario.teams.find((entry) => entry.teamId === scenario.teamId)!);
   const stats = $derived(rewriteTeamStats(run, scenario.teamId));
   const standings = $derived(rewriteStandings(run, scenario));
   const userRow = $derived(
     [...standings.east, ...standings.west].find((row) => row.teamId === scenario.teamId) ?? null,
   );
-  const lastTen = $derived(lastTenRecord(run, scenario));
-
+  const lastTen = $derived(rewriteLastTenRecord(run, scenario));
   const hasPlayoffGames = $derived(
     run.games.some(
       (game) =>
@@ -39,233 +44,193 @@
 
   let phaseFilter = $state<'regular' | 'playoff'>('regular');
   let displayMode = $state<'per-game' | 'totals' | 'shooting'>('per-game');
-  type SortKey =
-    | 'gp'
-    | 'min'
-    | 'pts'
-    | 'reb'
-    | 'ast'
-    | 'stl'
-    | 'blk'
-    | 'tov'
-    | 'fgPct'
-    | 'tpPct'
-    | 'ftPct'
-    | 'tsPct';
-  let sortKey = $state<SortKey>('pts');
-  let sortDir = $state<'desc' | 'asc'>('desc');
+  let sort = $state<PlayerStatsSort>({ key: 'pts', dir: 'desc' });
   let selectedPlayerId = $state<string | null>(null);
 
-  function toggleSort(key: SortKey): void {
-    if (sortKey === key) {
-      sortDir = sortDir === 'desc' ? 'asc' : 'desc';
-    } else {
-      sortKey = key;
-      sortDir = key === 'tov' ? 'asc' : 'desc';
-    }
+  const activePhase = $derived(
+    hasPlayoffGames && phaseFilter === 'playoff' ? 'playoff' : 'regular',
+  );
+  const rosterStats = $derived(
+    rewriteRosterStats(run, scenario, scenario.teamId, { phase: activePhase }),
+  );
+  const rows = $derived(rosterStats.rows);
+  const totals = $derived(rosterStats.totals);
+
+  const TIER_LABELS: Record<string, string> = {
+    star: 'Star',
+    rotation: 'Rotation',
+    bench: 'Bench',
+  };
+
+  function formatPct(ratio: number): string {
+    return `${(ratio * 100).toFixed(1)}%`;
   }
 
-  interface AggRow {
-    readonly playerId: string;
-    readonly displayName: string;
-    readonly playerExternalId: string;
-    readonly pos: string;
-    readonly tier: string;
-    readonly gp: number;
-    readonly seconds: number;
-    readonly points: number;
-    readonly rebounds: number;
-    readonly assists: number;
-    readonly steals: number;
-    readonly blocks: number;
-    readonly turnovers: number;
-    readonly fgm: number;
-    readonly fga: number;
-    readonly tpm: number;
-    readonly tpa: number;
-    readonly ftm: number;
-    readonly fta: number;
-    // Per game / percentages
-    readonly min: number;
-    readonly pts: number;
-    readonly reb: number;
-    readonly ast: number;
-    readonly stl: number;
-    readonly blk: number;
-    readonly tov: number;
-    readonly fgPct: number;
-    readonly tpPct: number;
-    readonly ftPct: number;
-    readonly tsPct: number;
+  function formatSigned(value: number): string {
+    const rounded = Number(value.toFixed(1));
+    return `${rounded > 0 ? '+' : ''}${rounded.toFixed(1)}`;
   }
 
-  const aggregated = $derived.by(() => {
-    const byId = new Map<
-      string,
-      {
-        gp: number;
-        seconds: number;
-        points: number;
-        rebounds: number;
-        assists: number;
-        steals: number;
-        blocks: number;
-        turnovers: number;
-        fgm: number;
-        fga: number;
-        tpm: number;
-        tpa: number;
-        ftm: number;
-        fta: number;
-      }
-    >();
-
-    for (const player of team.roster) {
-      byId.set(player.playerId, {
-        gp: 0,
-        seconds: 0,
-        points: 0,
-        rebounds: 0,
-        assists: 0,
-        steals: 0,
-        blocks: 0,
-        turnovers: 0,
-        fgm: 0,
-        fga: 0,
-        tpm: 0,
-        tpa: 0,
-        ftm: 0,
-        fta: 0,
-      });
-    }
-
-    let teamGames = 0;
-    let teamReb = 0;
-    let teamAst = 0;
-    let teamStl = 0;
-    let teamBlk = 0;
-    let teamTov = 0;
-    let teamFgm = 0;
-    let teamFga = 0;
-    let teamTpm = 0;
-    let teamTpa = 0;
-    let teamFtm = 0;
-    let teamFta = 0;
-
-    const targetPhase = hasPlayoffGames && phaseFilter === 'playoff' ? 'playoff' : 'regular';
-    for (const game of run.games) {
-      if (game.phase !== targetPhase) continue;
-      const isHome = game.homeTeamId === scenario.teamId;
-      const isAway = game.awayTeamId === scenario.teamId;
-      if (!isHome && !isAway) continue;
-      teamGames += 1;
-      const box = isHome ? game.home : game.away;
-      for (const line of box.players) {
-        if (line.seconds <= 0) continue;
-        const acc = byId.get(line.playerId);
-        if (acc) {
-          acc.gp += 1;
-          acc.seconds += line.seconds;
-          acc.points += line.points;
-          acc.rebounds += line.rebounds;
-          acc.assists += line.assists;
-          acc.steals += line.steals;
-          acc.blocks += line.blocks;
-          acc.turnovers += line.turnovers;
-          acc.fgm += line.fgm;
-          acc.fga += line.fga;
-          acc.tpm += line.tpm;
-          acc.tpa += line.tpa;
-          acc.ftm += line.ftm;
-          acc.fta += line.fta;
-        }
-        teamReb += line.rebounds;
-        teamAst += line.assists;
-        teamStl += line.steals;
-        teamBlk += line.blocks;
-        teamTov += line.turnovers;
-        teamFgm += line.fgm;
-        teamFga += line.fga;
-        teamTpm += line.tpm;
-        teamTpa += line.tpa;
-        teamFtm += line.ftm;
-        teamFta += line.fta;
-      }
-    }
-
-    const rows: AggRow[] = team.roster.map((player) => {
-      const a = byId.get(player.playerId)!;
-      const g = Math.max(1, a.gp);
-      const tsa = a.fga + 0.44 * a.fta;
-      return {
-        playerId: player.playerId,
-        displayName: player.displayName,
-        playerExternalId: player.playerExternalId,
-        pos: player.positions.playable[0] ?? 'SF',
-        tier: tierLabel(run.coaching.tiers[player.playerId] ?? 'bench'),
-        gp: a.gp,
-        seconds: a.seconds,
-        points: a.points,
-        rebounds: a.rebounds,
-        assists: a.assists,
-        steals: a.steals,
-        blocks: a.blocks,
-        turnovers: a.turnovers,
-        fgm: a.fgm,
-        fga: a.fga,
-        tpm: a.tpm,
-        tpa: a.tpa,
-        ftm: a.ftm,
-        fta: a.fta,
-        min: a.gp === 0 ? 0 : a.seconds / 60 / g,
-        pts: a.gp === 0 ? 0 : a.points / g,
-        reb: a.gp === 0 ? 0 : a.rebounds / g,
-        ast: a.gp === 0 ? 0 : a.assists / g,
-        stl: a.gp === 0 ? 0 : a.steals / g,
-        blk: a.gp === 0 ? 0 : a.blocks / g,
-        tov: a.gp === 0 ? 0 : a.turnovers / g,
-        fgPct: a.fga === 0 ? 0 : (a.fgm / a.fga) * 100,
-        tpPct: a.tpa === 0 ? 0 : (a.tpm / a.tpa) * 100,
-        ftPct: a.fta === 0 ? 0 : (a.ftm / a.fta) * 100,
-        tsPct: tsa === 0 ? 0 : (a.points / (2 * tsa)) * 100,
-      };
-    });
-
-    const teamTotals = {
-      games: teamGames,
-      rebPg: teamGames === 0 ? 0 : teamReb / teamGames,
-      astPg: teamGames === 0 ? 0 : teamAst / teamGames,
-      stlPg: teamGames === 0 ? 0 : teamStl / teamGames,
-      blkPg: teamGames === 0 ? 0 : teamBlk / teamGames,
-      tovPg: teamGames === 0 ? 0 : teamTov / teamGames,
-      fgPct: teamFga === 0 ? 0 : (teamFgm / teamFga) * 100,
-      tpPct: teamTpa === 0 ? 0 : (teamTpm / teamTpa) * 100,
-      ftPct: teamFta === 0 ? 0 : (teamFtm / teamFta) * 100,
+  function buildColumns(
+    mode: typeof displayMode,
+  ): readonly PlayerStatColumn<RewriteRosterStatsRow>[] {
+    const gp: PlayerStatColumn<RewriteRosterStatsRow> = {
+      key: 'gp',
+      label: 'GP',
+      align: 'center',
+      value: (row) => row.gamesPlayed,
+      sortValue: (row) => row.gamesPlayed,
     };
+    const min: PlayerStatColumn<RewriteRosterStatsRow> = {
+      key: 'min',
+      label: 'MIN',
+      value: (row) =>
+        mode === 'totals' ? Math.round(row.seconds / 60) : row.minutesPerGame.toFixed(1),
+      sortValue: (row) => (mode === 'totals' ? row.seconds : row.minutesPerGame),
+    };
+    if (mode === 'shooting') {
+      return [
+        gp,
+        min,
+        {
+          key: 'fgPct',
+          label: 'FG%',
+          value: (row) => (row.fga === 0 ? '—' : formatPct(row.fieldGoalPct)),
+          sortValue: (row) => row.fieldGoalPct,
+        },
+        { key: 'fgmA', label: 'FGM/A', value: (row) => `${String(row.fgm)}/${String(row.fga)}` },
+        {
+          key: 'tpPct',
+          label: '3P%',
+          value: (row) => (row.tpa === 0 ? '—' : formatPct(row.threePointPct)),
+          sortValue: (row) => row.threePointPct,
+        },
+        { key: 'tpmA', label: '3PM/A', value: (row) => `${String(row.tpm)}/${String(row.tpa)}` },
+        {
+          key: 'ftPct',
+          label: 'FT%',
+          value: (row) => (row.fta === 0 ? '—' : formatPct(row.freeThrowPct)),
+          sortValue: (row) => row.freeThrowPct,
+        },
+        { key: 'ftmA', label: 'FTM/A', value: (row) => `${String(row.ftm)}/${String(row.fta)}` },
+        {
+          key: 'tsPct',
+          label: 'TS%',
+          value: (row) => (row.fga + row.fta === 0 ? '—' : formatPct(row.trueShootingPct)),
+          sortValue: (row) => row.trueShootingPct,
+        },
+      ];
+    }
+    const counting = (
+      key: string,
+      label: string,
+      total: (row: RewriteRosterStatsRow) => number,
+      perGame: (row: RewriteRosterStatsRow) => number,
+      sortDir?: 'asc' | 'desc',
+    ): PlayerStatColumn<RewriteRosterStatsRow> => ({
+      key,
+      label,
+      sortDir,
+      value: (row) =>
+        mode === 'totals' ? total(row) : row.gamesPlayed === 0 ? '—' : perGame(row).toFixed(1),
+      sortValue: (row) => (mode === 'totals' ? total(row) : perGame(row)),
+    });
+    const columns: PlayerStatColumn<RewriteRosterStatsRow>[] = [
+      gp,
+      min,
+      counting(
+        'pts',
+        'PTS',
+        (r) => r.points,
+        (r) => r.pointsPerGame,
+      ),
+      counting(
+        'reb',
+        'REB',
+        (r) => r.rebounds,
+        (r) => r.reboundsPerGame,
+      ),
+      counting(
+        'ast',
+        'AST',
+        (r) => r.assists,
+        (r) => r.assistsPerGame,
+      ),
+      counting(
+        'stl',
+        'STL',
+        (r) => r.steals,
+        (r) => r.stealsPerGame,
+      ),
+      counting(
+        'blk',
+        'BLK',
+        (r) => r.blocks,
+        (r) => r.blocksPerGame,
+      ),
+      counting(
+        'tov',
+        'TOV',
+        (r) => r.turnovers,
+        (r) => r.turnoversPerGame,
+        'asc',
+      ),
+    ];
+    if (mode === 'per-game') {
+      columns.push(
+        {
+          key: 'fgPct',
+          label: 'FG%',
+          value: (row) => (row.fga === 0 ? '—' : formatPct(row.fieldGoalPct)),
+          sortValue: (row) => row.fieldGoalPct,
+        },
+        {
+          key: 'tpPct',
+          label: '3P%',
+          value: (row) => (row.tpa === 0 ? '—' : formatPct(row.threePointPct)),
+          sortValue: (row) => row.threePointPct,
+        },
+      );
+    }
+    return columns;
+  }
 
-    return { rows, teamTotals };
+  const columns = $derived(buildColumns(displayMode));
+  const sortedRows = $derived(
+    sortPlayerStatRows(rows, columns, sort, (a, b) => b.points - a.points),
+  );
+
+  // Team totals share the row counting/rate shape, so the synthetic row only
+  // supplies identity fields and maps team games onto the GP column.
+  const totalsRow = $derived.by(() => {
+    const synthetic: RewriteRosterStatsRow = {
+      ...totals,
+      playerId: '__team__',
+      playerExternalId: '',
+      displayName: 'Team',
+      pos: '',
+      gamesPlayed: totals.games,
+      starts: 0,
+    };
+    return {
+      label: 'Team',
+      value: (column: PlayerStatColumn<RewriteRosterStatsRow>) => column.value(synthetic),
+    };
   });
 
-  const sortedRows = $derived.by(() => {
-    const mult = sortDir === 'desc' ? -1 : 1;
-    const valueOf = (row: AggRow): number => {
-      if (displayMode === 'totals') {
-        if (sortKey === 'min') return row.seconds;
-        if (sortKey === 'pts') return row.points;
-        if (sortKey === 'reb') return row.rebounds;
-        if (sortKey === 'ast') return row.assists;
-        if (sortKey === 'stl') return row.steals;
-        if (sortKey === 'blk') return row.blocks;
-        if (sortKey === 'tov') return row.turnovers;
+  function setDisplayMode(next: typeof displayMode): void {
+    displayMode = next;
+    const nextColumns = buildColumns(next);
+    const stillSortable = nextColumns.some(
+      (column) => column.key === sort.key && column.sortValue !== undefined,
+    );
+    if (!stillSortable) {
+      const firstSortable = nextColumns.find((column) => column.sortValue !== undefined);
+      if (firstSortable !== undefined) {
+        sort = { key: firstSortable.key, dir: firstSortable.sortDir ?? 'desc' };
       }
-      return row[sortKey];
-    };
-    return [...aggregated.rows].sort((a, b) => {
-      const diff = (valueOf(a) - valueOf(b)) * mult;
-      if (diff !== 0) return diff;
-      return b.points - a.points;
-    });
-  });
+    }
+  }
 
   const ppg = $derived(stats.games === 0 ? 0 : stats.pointsFor / stats.games);
   const oppPpg = $derived(stats.games === 0 ? 0 : stats.pointsAgainst / stats.games);
@@ -274,16 +239,12 @@
     !userRow || userRow.streak === 0
       ? '—'
       : userRow.streak > 0
-        ? `W${userRow.streak}`
-        : `L${Math.abs(userRow.streak)}`,
+        ? `W${String(userRow.streak)}`
+        : `L${String(Math.abs(userRow.streak))}`,
   );
   const winPctLabel = $derived(
     stats.games === 0 ? '.000' : (stats.wins / stats.games).toFixed(3).replace(/^0/, ''),
   );
-
-  function fmtPct(v: number): string {
-    return `${v.toFixed(1)}%`;
-  }
 
   const compareRows = $derived([
     {
@@ -319,18 +280,12 @@
       realPct: Math.min(100, (realStats.benchScoring / 55) * 100),
     },
   ]);
-
-  function sortIcon(key: SortKey): 'up' | 'down' | null {
-    if (sortKey !== key) return null;
-    return sortDir === 'asc' ? 'up' : 'down';
-  }
 </script>
 
 <div class="rw-tstats">
-  <!-- Top Team Identity & Broadcast Splits (Screenshot 5 sidebar turned into crisp header grid!) -->
   <header class="rw-ts-hero">
     <div class="rw-ts-team">
-      <RewriteTeamLogo {team} seasonKey={scenario.seasonKey} size="lg" eager />
+      <TeamLogo {team} seasonKey={scenario.seasonKey} size="lg" eager className="rw-logo" />
       <div>
         <p class="rw-kicker">TEAM STATS &amp; BOX TOTALS · {scenario.seasonKey}</p>
         <h2 class="rw-ts-title">{team.displayName}</h2>
@@ -374,7 +329,6 @@
     </div>
   </header>
 
-  <!-- Core Broadcast Team Stat Tiles -->
   <section class="rw-ts-tiles" aria-label="Team per-game averages">
     <div class="rw-ts-tile">
       <span>PPG</span><strong>{stats.games === 0 ? '—' : ppg.toFixed(1)}</strong>
@@ -389,51 +343,38 @@
       </strong>
     </div>
     <div class="rw-ts-tile">
-      <span>REB</span><strong
-        >{stats.games === 0 ? '—' : aggregated.teamTotals.rebPg.toFixed(1)}</strong
-      >
+      <span>REB</span><strong>
+        {totals.games === 0 ? '—' : totals.reboundsPerGame.toFixed(1)}
+      </strong>
     </div>
     <div class="rw-ts-tile">
-      <span>AST</span><strong
-        >{stats.games === 0 ? '—' : aggregated.teamTotals.astPg.toFixed(1)}</strong
-      >
+      <span>AST</span><strong>{totals.games === 0 ? '—' : totals.assistsPerGame.toFixed(1)}</strong>
     </div>
     <div class="rw-ts-tile">
-      <span>FG%</span><strong
-        >{stats.games === 0 ? '—' : fmtPct(aggregated.teamTotals.fgPct)}</strong
-      >
+      <span>FG%</span><strong>{totals.games === 0 ? '—' : formatPct(totals.fieldGoalPct)}</strong>
     </div>
     <div class="rw-ts-tile">
-      <span>3P%</span><strong
-        >{stats.games === 0 ? '—' : fmtPct(aggregated.teamTotals.tpPct)}</strong
-      >
+      <span>3P%</span><strong>{totals.games === 0 ? '—' : formatPct(totals.threePointPct)}</strong>
     </div>
     <div class="rw-ts-tile">
-      <span>FT%</span><strong
-        >{stats.games === 0 ? '—' : fmtPct(aggregated.teamTotals.ftPct)}</strong
-      >
+      <span>FT%</span><strong>{totals.games === 0 ? '—' : formatPct(totals.freeThrowPct)}</strong>
     </div>
     <div class="rw-ts-tile">
-      <span>STL</span><strong
-        >{stats.games === 0 ? '—' : aggregated.teamTotals.stlPg.toFixed(1)}</strong
-      >
+      <span>STL</span><strong>{totals.games === 0 ? '—' : totals.stealsPerGame.toFixed(1)}</strong>
     </div>
     <div class="rw-ts-tile">
-      <span>BLK</span><strong
-        >{stats.games === 0 ? '—' : aggregated.teamTotals.blkPg.toFixed(1)}</strong
-      >
+      <span>BLK</span><strong>{totals.games === 0 ? '—' : totals.blocksPerGame.toFixed(1)}</strong>
     </div>
     <div class="rw-ts-tile">
-      <span>TOV</span><strong
-        >{stats.games === 0 ? '—' : aggregated.teamTotals.tovPg.toFixed(1)}</strong
-      >
+      <span>TOV</span><strong>
+        {totals.games === 0 ? '—' : totals.turnoversPerGame.toFixed(1)}
+      </strong>
     </div>
     <div class="rw-ts-tile">
       <span>PACE</span><strong>{stats.games === 0 ? '—' : stats.pace.toFixed(1)}</strong>
     </div>
   </section>
 
-  <!-- Sim vs Real Team Identity Bars -->
   <section class="rw-ts-panel" aria-label="Simulated vs real team ratings">
     <div class="rw-ts-panel-head">
       <div>
@@ -473,7 +414,6 @@
     </div>
   </section>
 
-  <!-- Sortable Player Season Stats Table -->
   <section class="rw-ts-panel" aria-labelledby="rw-ts-players-title">
     <div class="rw-ts-panel-head">
       <div>
@@ -483,18 +423,35 @@
         </p>
         <h3 id="rw-ts-players-title">{team.displayName} Roster Ledger</h3>
       </div>
-      <div class="rw-ts-controls">
-        {#if hasPlayoffGames}
-          <SegmentedControl
-            label="Stats phase"
-            value={phaseFilter}
-            options={[
-              { value: 'regular', label: 'Regular' },
-              { value: 'playoff', label: 'Playoffs' },
-            ]}
-            onchange={(next) => (phaseFilter = next)}
-          />
-        {/if}
+    </div>
+
+    <PlayerStatsSection
+      surface="none"
+      ariaLabel={`${team.displayName} player stats`}
+      sideLabel="Stats phase"
+      sideOptions={hasPlayoffGames
+        ? [
+            { value: 'regular', label: 'Regular' },
+            { value: 'playoff', label: 'Playoffs' },
+          ]
+        : null}
+      side={phaseFilter}
+      onsidechange={(next) => (phaseFilter = next)}
+      rows={sortedRows}
+      {columns}
+      {sort}
+      onSortChange={(column) => (sort = nextPlayerStatsSort(columns, sort, column.key))}
+      {totalsRow}
+      rowKey={(row) => row.playerId}
+      rowClass={(row) => (row.playerId === selectedPlayerId ? 'rw-row-selected' : '')}
+      onrowselected={(row) =>
+        (selectedPlayerId = selectedPlayerId === row.playerId ? null : row.playerId)}
+      tableClass="min-w-[44rem]"
+      statCellClass="font-mono"
+      caption={`${activePhase === 'playoff' ? 'Playoff' : 'Regular-season'} player stats for ${team.displayName}`}
+      note={`${displayMode === 'totals' ? 'Season totals' : displayMode === 'shooting' ? 'Shooting splits' : 'Per-game averages'} · ${totals.games} team games · tap a player to highlight`}
+    >
+      {#snippet actions()}
         <SegmentedControl
           label="Stat mode"
           value={displayMode}
@@ -503,170 +460,32 @@
             { value: 'totals', label: 'Totals' },
             { value: 'shooting', label: 'Shooting' },
           ]}
-          onchange={(next) => (displayMode = next)}
+          onchange={setDisplayMode}
         />
-      </div>
-    </div>
-
-    <div class="rw-ts-wrap">
-      <table class="rw-ts-table">
-        <thead>
-          <tr>
-            <th scope="col">PLAYER</th>
-            <th scope="col" class="rw-c">
-              <button type="button" class="rw-sort" onclick={() => toggleSort('gp')}>
-                GP {#if sortIcon('gp') === 'down'}<ArrowDown
-                    size={10}
-                  />{:else if sortIcon('gp') === 'up'}<ArrowUp size={10} />{/if}
-              </button>
-            </th>
-            <th scope="col" class="rw-r">
-              <button type="button" class="rw-sort" onclick={() => toggleSort('min')}>
-                MIN {#if sortIcon('min') === 'down'}<ArrowDown
-                    size={10}
-                  />{:else if sortIcon('min') === 'up'}<ArrowUp size={10} />{/if}
-              </button>
-            </th>
-            {#if displayMode === 'shooting'}
-              <th scope="col" class="rw-r"
-                ><button type="button" class="rw-sort" onclick={() => toggleSort('fgPct')}
-                  >FG%</button
-                ></th
-              >
-              <th scope="col" class="rw-r">FGM/A</th>
-              <th scope="col" class="rw-r"
-                ><button type="button" class="rw-sort" onclick={() => toggleSort('tpPct')}
-                  >3P%</button
-                ></th
-              >
-              <th scope="col" class="rw-r">3PM/A</th>
-              <th scope="col" class="rw-r"
-                ><button type="button" class="rw-sort" onclick={() => toggleSort('ftPct')}
-                  >FT%</button
-                ></th
-              >
-              <th scope="col" class="rw-r">FTM/A</th>
-              <th scope="col" class="rw-r"
-                ><button type="button" class="rw-sort" onclick={() => toggleSort('tsPct')}
-                  >TS%</button
-                ></th
-              >
-            {:else}
-              <th scope="col" class="rw-r">
-                <button type="button" class="rw-sort" onclick={() => toggleSort('pts')}>
-                  PTS {#if sortIcon('pts') === 'down'}<ArrowDown
-                      size={10}
-                    />{:else if sortIcon('pts') === 'up'}<ArrowUp size={10} />{/if}
-                </button>
-              </th>
-              <th scope="col" class="rw-r">
-                <button type="button" class="rw-sort" onclick={() => toggleSort('reb')}>
-                  REB {#if sortIcon('reb') === 'down'}<ArrowDown
-                      size={10}
-                    />{:else if sortIcon('reb') === 'up'}<ArrowUp size={10} />{/if}
-                </button>
-              </th>
-              <th scope="col" class="rw-r">
-                <button type="button" class="rw-sort" onclick={() => toggleSort('ast')}>
-                  AST {#if sortIcon('ast') === 'down'}<ArrowDown
-                      size={10}
-                    />{:else if sortIcon('ast') === 'up'}<ArrowUp size={10} />{/if}
-                </button>
-              </th>
-              <th scope="col" class="rw-r">
-                <button type="button" class="rw-sort" onclick={() => toggleSort('stl')}>
-                  STL {#if sortIcon('stl') === 'down'}<ArrowDown
-                      size={10}
-                    />{:else if sortIcon('stl') === 'up'}<ArrowUp size={10} />{/if}
-                </button>
-              </th>
-              <th scope="col" class="rw-r">
-                <button type="button" class="rw-sort" onclick={() => toggleSort('blk')}>
-                  BLK {#if sortIcon('blk') === 'down'}<ArrowDown
-                      size={10}
-                    />{:else if sortIcon('blk') === 'up'}<ArrowUp size={10} />{/if}
-                </button>
-              </th>
-              <th scope="col" class="rw-r">
-                <button type="button" class="rw-sort" onclick={() => toggleSort('tov')}>
-                  TOV {#if sortIcon('tov') === 'down'}<ArrowDown
-                      size={10}
-                    />{:else if sortIcon('tov') === 'up'}<ArrowUp size={10} />{/if}
-                </button>
-              </th>
-              {#if displayMode === 'per-game'}
-                <th scope="col" class="rw-r"
-                  ><button type="button" class="rw-sort" onclick={() => toggleSort('fgPct')}
-                    >FG%</button
-                  ></th
-                >
-                <th scope="col" class="rw-r"
-                  ><button type="button" class="rw-sort" onclick={() => toggleSort('tpPct')}
-                    >3P%</button
-                  ></th
-                >
-              {/if}
-            {/if}
-          </tr>
-        </thead>
-        <tbody>
-          {#each sortedRows as row (row.playerId)}
-            {@const selected = selectedPlayerId === row.playerId}
-            <tr
-              data-selected={selected ? 'true' : undefined}
-              onclick={() => (selectedPlayerId = selected ? null : row.playerId)}
-            >
-              <th scope="row">
-                <div class="rw-pcell">
-                  <RewritePlayerFace
-                    player={{
-                      playerId: row.playerId,
-                      playerExternalId: row.playerExternalId,
-                      displayName: row.displayName,
-                    }}
-                    size="sm"
-                    ring={selected ? 'none' : 'soft'}
-                  />
-                  <div>
-                    <strong>{row.displayName}</strong>
-                    <span>{row.pos} · {row.tier}</span>
-                  </div>
-                </div>
-              </th>
-              <td class="rw-c rw-mono">{row.gp}</td>
-              <td class="rw-r rw-mono">
-                {displayMode === 'totals' ? Math.round(row.seconds / 60) : row.min.toFixed(1)}
-              </td>
-              {#if displayMode === 'shooting'}
-                <td class="rw-r rw-val">{row.fga === 0 ? '—' : fmtPct(row.fgPct)}</td>
-                <td class="rw-r rw-mono rw-muted">{row.fgm}/{row.fga}</td>
-                <td class="rw-r rw-val">{row.tpa === 0 ? '—' : fmtPct(row.tpPct)}</td>
-                <td class="rw-r rw-mono rw-muted">{row.tpm}/{row.tpa}</td>
-                <td class="rw-r rw-val">{row.fta === 0 ? '—' : fmtPct(row.ftPct)}</td>
-                <td class="rw-r rw-mono rw-muted">{row.ftm}/{row.fta}</td>
-                <td class="rw-r rw-val">{row.fga + row.fta === 0 ? '—' : fmtPct(row.tsPct)}</td>
-              {:else if displayMode === 'totals'}
-                <td class="rw-r rw-val">{row.points}</td>
-                <td class="rw-r rw-mono">{row.rebounds}</td>
-                <td class="rw-r rw-mono">{row.assists}</td>
-                <td class="rw-r rw-mono">{row.steals}</td>
-                <td class="rw-r rw-mono">{row.blocks}</td>
-                <td class="rw-r rw-mono">{row.turnovers}</td>
-              {:else}
-                <td class="rw-r rw-val">{row.gp === 0 ? '—' : row.pts.toFixed(1)}</td>
-                <td class="rw-r rw-mono">{row.gp === 0 ? '—' : row.reb.toFixed(1)}</td>
-                <td class="rw-r rw-mono">{row.gp === 0 ? '—' : row.ast.toFixed(1)}</td>
-                <td class="rw-r rw-mono">{row.gp === 0 ? '—' : row.stl.toFixed(1)}</td>
-                <td class="rw-r rw-mono">{row.gp === 0 ? '—' : row.blk.toFixed(1)}</td>
-                <td class="rw-r rw-mono">{row.gp === 0 ? '—' : row.tov.toFixed(1)}</td>
-                <td class="rw-r rw-mono">{row.fga === 0 ? '—' : fmtPct(row.fgPct)}</td>
-                <td class="rw-r rw-mono">{row.tpa === 0 ? '—' : fmtPct(row.tpPct)}</td>
-              {/if}
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-    </div>
+      {/snippet}
+      {#snippet identity(row)}
+        {@const selected = row.playerId === selectedPlayerId}
+        <span class="ui-stats-player">
+          <PlayerFace
+            player={{
+              playerId: row.playerId,
+              playerExternalId: row.playerExternalId,
+              displayName: row.displayName,
+            }}
+            size="sm"
+            ring={selected ? 'none' : 'soft'}
+            legacyMask
+            class="rw-face"
+          />
+          <span class="ui-stats-player-text">
+            <span class="ui-stats-player-name">{row.displayName}</span>
+            <span class="ui-stats-player-meta">
+              {row.pos} · {TIER_LABELS[run.coaching.tiers[row.playerId] ?? 'bench'] ?? 'Bench'}
+            </span>
+          </span>
+        </span>
+      {/snippet}
+    </PlayerStatsSection>
   </section>
 </div>
 
@@ -686,10 +505,6 @@
 
   .rw-gold {
     color: var(--rw-real) !important;
-  }
-
-  .rw-muted {
-    color: var(--rw-dim);
   }
 
   .rw-tstats {
@@ -785,7 +600,6 @@
     color: #f87171;
   }
 
-  /* 12 Stat Tiles */
   .rw-ts-tiles {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -837,7 +651,6 @@
     color: #f87171;
   }
 
-  /* Panels */
   .rw-ts-panel {
     display: grid;
     gap: 0.75rem;
@@ -863,12 +676,6 @@
     font-weight: 800;
     line-height: 1;
     text-transform: uppercase;
-  }
-
-  .rw-ts-controls {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.45rem;
   }
 
   .rw-ts-legend {
@@ -900,7 +707,6 @@
     background: #f5b82e;
   }
 
-  /* Compare Grid */
   .rw-cmp-grid {
     display: grid;
     gap: 0.6rem;
@@ -980,128 +786,20 @@
     border-radius: 999px;
   }
 
-  /* Sortable Player Table */
-  .rw-ts-wrap {
-    overflow-x: auto;
-    border: 1px solid var(--rw-line);
-    border-radius: 0.22rem;
-  }
-
-  .rw-ts-table {
-    width: 100%;
-    min-width: 44rem;
-    border-collapse: collapse;
-    font-size: 0.76rem;
-  }
-
-  .rw-ts-table thead th {
-    padding: 0.48rem 0.52rem;
-    border-bottom: 1px solid var(--rw-line-strong);
-    background: #0c0d11;
-    color: var(--rw-dim);
-    font-family: var(--font-mono);
-    font-size: 0.52rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    text-align: left;
-    white-space: nowrap;
-  }
-
-  .rw-sort {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.18rem;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    cursor: pointer;
-  }
-
-  .rw-sort:hover {
-    color: #d4f536;
-  }
-
-  .rw-ts-table tbody tr {
-    background: #171922;
-    border-bottom: 1px solid rgb(255 255 255 / 0.09);
-    cursor: pointer;
-  }
-
-  .rw-ts-table tbody tr:nth-child(even):not([data-selected='true']) {
-    background: #12141b;
-  }
-
-  .rw-ts-table tbody tr:hover:not([data-selected='true']) {
-    background: #222634;
-  }
-
-  .rw-ts-table tbody tr[data-selected='true'] {
+  /* Selected-player highlight over the shared stats table. */
+  :global(.rw-row-selected) {
     background: #d4f536 !important;
     color: #0b0d10 !important;
   }
 
-  .rw-ts-table tbody tr[data-selected='true'] :global(.rw-face) {
-    border: 2px solid #0b0d10 !important;
-  }
-
-  .rw-ts-table tbody tr[data-selected='true'] td,
-  .rw-ts-table tbody tr[data-selected='true'] th,
-  .rw-ts-table tbody tr[data-selected='true'] strong,
-  .rw-ts-table tbody tr[data-selected='true'] span {
+  :global(.rw-row-selected th),
+  :global(.rw-row-selected td),
+  :global(.rw-row-selected .ui-stats-player-name),
+  :global(.rw-row-selected .ui-stats-player-meta) {
     color: #0b0d10 !important;
   }
 
-  .rw-ts-table tbody th,
-  .rw-ts-table tbody td {
-    padding: 0.44rem 0.52rem;
-    vertical-align: middle;
-    white-space: nowrap;
-  }
-
-  .rw-c {
-    text-align: center !important;
-  }
-  .rw-r {
-    text-align: right !important;
-  }
-
-  .rw-pcell {
-    display: flex;
-    align-items: center;
-    gap: 0.55rem;
-  }
-
-  .rw-pcell div {
-    display: grid;
-    line-height: 1.15;
-  }
-
-  .rw-pcell strong {
-    font-weight: 700;
-  }
-
-  .rw-pcell span {
-    color: var(--rw-dim);
-    font-family: var(--font-mono);
-    font-size: 0.52rem;
-    text-transform: uppercase;
-  }
-
-  .rw-mono {
-    font-family: var(--font-mono);
-    font-size: 0.65rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    color: #c8cdd8;
-  }
-
-  .rw-val {
-    font-family: var(--font-display);
-    font-size: 1.05rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-    color: #ffffff;
+  :global(.rw-row-selected .rw-face) {
+    border-color: #0b0d10 !important;
   }
 </style>

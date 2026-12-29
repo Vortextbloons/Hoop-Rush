@@ -4,7 +4,7 @@ import {
   multiplayerFormatIdSchema,
   multiplayerGameKindSchema,
 } from '@hoop-rush/data-contracts';
-import { modeCatalog, multiplayerFormats, multiplayerMode } from './catalog';
+import { homeModes, modeCatalog, multiplayerFormats, multiplayerMode } from './catalog';
 
 describe('mode catalog', () => {
   it('registers every validated mode, protocol, and format exactly once', () => {
@@ -17,6 +17,19 @@ describe('mode catalog', () => {
     expect(
       modeCatalog.flatMap((mode) => (mode.multiplayer ? [mode.multiplayer.gameKind] : [])).sort(),
     ).toEqual([...multiplayerGameKindSchema.options].sort());
+  });
+
+  it('registers typed resume and history metadata for every home solo mode', () => {
+    for (const mode of homeModes()) {
+      expect(mode.solo?.loadResume).toBeTypeOf('function');
+    }
+    const byId = new Map(modeCatalog.map((mode) => [mode.id, mode]));
+    expect(byId.get('classic')?.solo?.history?.href).toBe('classic/history/');
+    expect(byId.get('sandbox')?.solo?.history?.href).toBe('sandbox/history/');
+    expect(byId.get('cap-rush')?.solo?.history?.href).toBe('cap-rush/history/');
+    expect(byId.get('havoc')?.solo?.history?.href).toBe('havoc/history/');
+    expect(byId.get('rewrite')?.solo?.history).toBeUndefined();
+    expect(byId.get('full-court')?.solo?.history).toBeUndefined();
   });
 
   it.each(multiplayerGameKindSchema.options)(

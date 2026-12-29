@@ -21,15 +21,19 @@ import {
   fullCourtCoachingPlan,
   fullCourtCoachingSignature,
   fullCourtLineupMatches,
+  fullCourtDisplayDraft,
   fullCourtMinuteGapMessage,
   fullCourtMinuteSummary,
+  fullCourtPassingReadSummaries,
   fullCourtPlayerHealthView,
+  fullCourtRotationSummary,
   fullCourtStaffRotation,
   fullCourtTeamMinutes,
   fullCourtUnitNameForLineup,
   fullCourtUnitRolesAfterLineupChange,
   fullCourtUnitRolesForLineup,
   fullCourtUnitRolesWithRole,
+  nextFullCourtUnitName,
   rebalanceFullCourtMinuteTargets,
   replaceFullCourtLineupSlot,
   validateFullCourtCoachingDraft,
@@ -1056,5 +1060,60 @@ describe('Full Court coaching plan helpers', () => {
     expect(fullCourtMinuteGapMessage(1)).toBe('Add 1 more minute to reach 240.');
     expect(fullCourtMinuteGapMessage(-2)).toBe('Remove 2 minutes to reach 240.');
     expect(fullCourtMinuteGapMessage(0)).toBeNull();
+  });
+
+  test('names the next unit without colliding case-insensitively', () => {
+    expect(nextFullCourtUnitName([])).toBe('Unit 1');
+    expect(
+      nextFullCourtUnitName([
+        { name: 'Unit 1', playerIds: [] },
+        { name: ' unit 2 ', playerIds: [] },
+        { name: 'Starters', playerIds: [] },
+      ]),
+    ).toBe('Unit 3');
+  });
+
+  test('substitutes the staff rotation only for an automatic display draft', () => {
+    const automatic = customDraft();
+    automatic.rotationMode = 'automatic';
+    automatic.closingFive = ['p1', 'p2', 'p3', 'p4', 'p6'];
+    automatic.minuteTargets.p1 = 48;
+
+    const display = fullCourtDisplayDraft(automatic, DEFAULT_ROTATION);
+    expect(display.startingFive).toEqual(DEFAULT_ROTATION.startingFive);
+    expect(display.minuteTargets).toEqual(DEFAULT_ROTATION.minuteTargets);
+    expect(display.closingFive).toBeNull();
+
+    const custom = customDraft();
+    expect(fullCourtDisplayDraft(custom, DEFAULT_ROTATION)).toBe(custom);
+  });
+
+  test('resolves passing reads to names and drops off-roster handlers', () => {
+    const draft = customDraft();
+    draft.passingReads = { p1: ['p2', 'p9'], p9: ['p1'], p2: [] };
+
+    expect(fullCourtPassingReadSummaries(draft, ROSTER)).toEqual([
+      { handler: 'p1', handlerName: 'Player 1', targetNames: ['Player 2', 'p9'] },
+    ]);
+  });
+
+  test('summarizes rotation availability ahead of fatigue', () => {
+    const health = {
+      version: 'full-court-health-v1' as const,
+      teamId: 'team',
+      throughDay: 10,
+      players: {
+        p1: { loadBasisPoints: 0, availableFromDay: 14 },
+        p2: { loadBasisPoints: 9_000, availableFromDay: null },
+      },
+    };
+    const summary = fullCourtRotationSummary(
+      fullCourtTeamMinutes(customDraft(), ROSTER, CUSTOM_PLAN, health, 11),
+    );
+
+    expect(summary.headline).toBe('1 unavailable');
+    expect(summary.note).toBe('Player 1');
+    expect(summary.heavyCount).toBe(1);
+    expect(summary.rows).toHaveLength(8);
   });
 });

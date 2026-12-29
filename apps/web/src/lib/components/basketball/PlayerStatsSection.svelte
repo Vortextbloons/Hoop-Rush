@@ -1,7 +1,7 @@
 <script lang="ts" generics="Row, Side extends string = string">
   import type { Snippet } from 'svelte';
   import PlayerStatsTable from '../PlayerStatsTable.svelte';
-  import type { PlayerStatColumn, PlayerStatsTotals } from '../player-stats-table';
+  import type { PlayerStatColumn, PlayerStatsSort, PlayerStatsTotals } from '../player-stats-table';
   import PlayerStatsControls from './PlayerStatsControls.svelte';
 
   let {
@@ -36,6 +36,8 @@
     footer = null,
     empty = null,
     cards = null,
+    sort = null,
+    onSortChange = null,
   }: {
     title?: string | null;
     description?: string | null;
@@ -68,6 +70,8 @@
     footer?: Snippet | null;
     empty?: Snippet | null;
     cards?: Snippet | null;
+    sort?: PlayerStatsSort | null;
+    onSortChange?: ((column: PlayerStatColumn<Row>) => void) | null;
   } = $props();
 
   const showControls = $derived(
@@ -138,6 +142,8 @@
         playerHeadCellClass="ui-stats-player-cell"
         playerTotalCellClass="ui-stats-player-cell"
         {statCellClass}
+        {sort}
+        {onSortChange}
       >
         {#snippet identity(row)}
           {@render identitySnippet(row)}

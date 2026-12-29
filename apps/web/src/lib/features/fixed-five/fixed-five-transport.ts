@@ -16,19 +16,14 @@ import {
 } from '@hoop-rush/data-contracts';
 import { randomBytes } from '#lib/ids.js';
 import { createInMemoryFixedFiveTransport } from '@hoop-rush/application/fixed-five';
-import {
-  cachedRoomTransport,
-  createRoomClientFactory,
-  parseRoomCode,
-  roomPreviewFields,
-} from '#lib/supabase-runtime.js';
+import { cachedRoomTransport, createRoomClientFactory } from '#lib/supabase-runtime.js';
 import {
   createRoomTransport,
   decodeMemberPair,
+  decodeOrdinalPreview,
   decodeOrdinalRoomDeadline,
   makeOrdinalReceipt,
   makeTimeoutReceipt,
-  previewTimestamps,
   readyGameFromRow,
   type RoomTransportOptions,
 } from '#lib/room-transport.js';
@@ -75,7 +70,6 @@ const ROOM_COLUMNS =
   'id, code, code_active, mode, source_mode, variant, versions, phase, revision, command_count, digest, result_digest, confirmed_digest, successor_room_id, series, broadcast, game_state, root_seed, deadline_at, deadline_cursor, deadline_participant, deadline_fallback, deadline_pick_ordinal, expires_at, created_at';
 const MEMBER_COLUMNS =
   'participant_id, online, ready, picks_committed, locked, next_game_ready, last_seen_at';
-const COMMAND_COLUMNS = 'command_id, ordinal, actor_participant_id, payload';
 const MEMBERS_TABLE = 'fixed_five_room_members';
 
 type FixedFiveCreateInput = Parameters<FixedFiveMultiplayerTransport['create']>[0];
@@ -164,21 +158,16 @@ function previewSnapshot(code: string, record: Record<string, unknown>): FixedFi
     timerPolicyVersion: 'fixed-five-autopick-v1',
     versions: record['versions'],
   });
-  const phase = fixedFiveRoomPhaseSchema.parse(
-    typeof record['phase'] === 'string' ? record['phase'] : 'lobby',
-  );
-  const preview = roomPreviewFields(record);
-  const timestamps = previewTimestamps(preview);
   return {
-    roomId: preview.roomId,
-    code: parseRoomCode(code, fixedFiveRoomCodeSchema),
-    codeActive: true,
+    ...decodeOrdinalPreview({
+      code,
+      record,
+      codeSchema: fixedFiveRoomCodeSchema,
+      parsePhase: (value) => fixedFiveRoomPhaseSchema.parse(value),
+      members: [memberFallback('p1'), memberFallback('p2')],
+    }),
     settings,
-    phase,
-    revision: preview.revision,
-    commandCount: 0,
     digest: null,
-    members: [memberFallback('p1'), memberFallback('p2')],
     rootSeed: null,
     deadline: null,
     series: null,
@@ -187,8 +176,6 @@ function previewSnapshot(code: string, record: Record<string, unknown>): FixedFi
     resultDigest: null,
     confirmedDigest: null,
     successorRoomId: null,
-    expiresAt: timestamps.expiresAt,
-    createdAt: timestamps.createdAt,
   };
 }
 
@@ -217,14 +204,9 @@ export function createFixedFiveTransport(
       commandsTable: 'fixed_five_room_commands',
       roomColumns: ROOM_COLUMNS,
       memberColumns: MEMBER_COLUMNS,
-      commandColumns: COMMAND_COLUMNS,
       syncMode: 'fixed-five',
-      topic: (roomId) => `fixed-five-room-${roomId}`,
-      transientTopic: (roomId) => `fixed-five:${roomId}`,
       codeSchema: fixedFiveRoomCodeSchema,
       commandSchema: fixedFiveCommandSchema,
-      commandSchemaVersion: 1,
-      commandIncludeOrdinal: true,
       memberFallback,
       roomRowToSnapshot: (row, memberRows) =>
         roomRowToSnapshot(row as FixedFiveRoomRow, memberRows as FixedFiveMemberRow[]),
@@ -235,7 +217,6 @@ export function createFixedFiveTransport(
         p_variant: settingsInput.variant,
         p_versions: settingsInput.versions,
       }),
-      resumeCode: (snapshot) => snapshot.code ?? fixedFiveRoomCodeSchema.parse('0000'),
       commandArgs: (command, commandId, expectedRevision) => ({
         p_room_id: command.roomId,
         p_command_id: commandId,
@@ -246,7 +227,6 @@ export function createFixedFiveTransport(
       receipt: (command, result, commandId): FixedFiveCommandReceipt =>
         makeOrdinalReceipt(command.roomId, result, commandId, false),
       receiptSchema: fixedFiveVerificationReceiptSchema,
-      verificationReceiptId: (receipt) => (receipt as { receiptDigest: string }).receiptDigest,
       timeoutAcceptedField: 'resolved',
       timeoutReceipt: (timeout) => makeTimeoutReceipt(timeout, -1),
       parsePhase: (value) => fixedFiveRoomPhaseSchema.parse(value),

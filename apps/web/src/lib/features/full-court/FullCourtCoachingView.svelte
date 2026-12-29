@@ -50,8 +50,11 @@
     fullCourtCoachingDraft,
     fullCourtCoachingPlan,
     fullCourtCoachingSignature,
+    fullCourtDisplayDraft,
     fullCourtMinuteGapMessage,
     fullCourtMinuteSummary,
+    fullCourtPassingReadSummaries,
+    fullCourtRotationSummary,
     fullCourtTacticsSummary,
     fullCourtTeamMinutes,
     fullCourtUnitRolesAfterLineupChange,
@@ -61,6 +64,7 @@
     newFullCourtClosingRule,
     newFullCourtFoulTroubleRule,
     nextFullCourtRuleId,
+    nextFullCourtUnitName,
     rebalanceFullCourtMinuteTargets,
     replaceFullCourtLineupSlot,
     validateFullCourtCoachingDraft,
@@ -71,7 +75,8 @@
   } from './full-court-coaching-presenter.ts';
   import { LINEUP_FINDING_LABELS } from './full-court-scout-labels';
 
-  type FullCourtPlaymakingRole = 'handler' | 'target0' | 'target1';
+  type Workspace = 'plan' | 'rotation' | 'situations';
+  type PlaymakingRole = 'handler' | 'target0' | 'target1';
 
   let {
     roster,
@@ -101,7 +106,7 @@
     onSave: (plan: FullCourtCoachingPlan) => Promise<boolean>;
     onOpenPlayer?: (playerId: string) => void;
     onDirtyChange?: (dirty: boolean) => void;
-    workspace?: (typeof WORKSPACES)[number]['id'];
+    workspace?: Workspace;
     onListBlueprints?: () => Promise<FullCourtBlueprint[]>;
     onSaveBlueprint?: (
       name: string,
@@ -161,7 +166,7 @@
       emptyText: 'Use player tendencies',
     },
   ] as const satisfies readonly {
-    key: FullCourtPlaymakingRole;
+    key: PlaymakingRole;
     label: string;
     hint: string;
     disabledHint?: string;
@@ -182,32 +187,28 @@
   let saveError = $state<string | null>(null);
   let savedMessage = $state<string | null>(null);
   let announcement = $state('');
+  let lastMinutesEdit: string | null = null;
+  // Bumped by every save and reseed, so a save that resolves after the roster
+  // changed cannot write its signature or feedback into the new run's
+  let saveGeneration = 0;
 
-  // The Team tab keeps this editor mounted across runs, so a new roster has to
-  // seed a new draft. An in-place plan change keeps local work; Discard reloads it.
-  const rosterKey = $derived(rosterIds.join('\u0000'));
-  let seededRoster = $state(untrack(() => rosterKey));
-  $effect(() => {
-    if (rosterKey === seededRoster) return;
-    untrack(() => {
-      seededRoster = rosterKey;
-      applyPlanSnapshot();
-    });
-  });
+  function seed(): void {
+    saveGeneration += 1;
+    saving = false;
+    draft = fullCourtCoachingDraft(plan, defaultRotation, rosterIds);
+    savedSignature = fullCourtCoachingSignature(plan);
+    readHandler = firstFullCourtReadHandler(draft.passingReads, rosterIds);
+    lockedMinutes = [];
+    lastMinutesEdit = null;
+    saveError = null;
+    savedMessage = null;
+  }
 
   const validation = $derived(validateFullCourtCoachingDraft(draft, rosterIds));
-  const locked = $derived(readOnly || busy || saving);
   const editingRotation = $derived(draft.rotationMode === 'custom');
   const minutes = $derived(
     fullCourtTeamMinutes(
-      editingRotation
-        ? draft
-        : {
-            ...draft,
-            startingFive: [...defaultRotation.startingFive],
-            minuteTargets: { ...defaultRotation.minuteTargets },
-            closingFive: null,
-          },
+      fullCourtDisplayDraft(draft, defaultRotation),
       roster,
       plan,
       health,
@@ -215,51 +216,50 @@
     ),
   );
   const displayedMinutes = $derived(minutes.starterMinutes + minutes.benchMinutes);
+  const minutesGap = $derived(FULL_COURT_MINUTE_TOTAL - displayedMinutes);
   const dirty = $derived(
     fullCourtCoachingSignature(fullCourtCoachingPlan($state.snapshot(draft))) !== savedSignature,
   );
-  $effect(() => {
-    const edited = dirty;
-    const notify = onDirtyChange;
-    untrack(() => notify?.(edited));
-  });
-  const saveLabel = $derived(saving ? 'Saving…' : dirty ? 'Save plan' : 'Saved');
+  const locked = $derived(readOnly || busy || saving);
+  // The gap has its own total in the minutes board; keep it out of the issue list.
+  const issues = $derived(
+    validation.errors.filter((error) => error !== fullCourtMinuteGapMessage(minutesGap)),
+  );
+  const rotationSummary = $derived(fullCourtRotationSummary(minutes));
   const minuteGroups = $derived([
     { label: 'Starters', rows: minutes.starters, total: minutes.starterMinutes },
     { label: 'Bench', rows: minutes.bench, total: minutes.benchMinutes },
   ]);
-  const playerNames = $derived(
-    new Map<string, string>(roster.map((player) => [player.playerId, player.displayName])),
+  const hierarchyRolesSet = $derived(
+    Object.values(draft.hierarchy).filter((playerId) => playerId !== null).length,
   );
-  const lineupNames = (ids: readonly string[]) =>
-    ids.map((id) => playerNames.get(id) ?? 'Unavailable player').join(', ');
-  const opponentThreePointShare = $derived(
-    opponent === null ? null : historicalThreePointShare(opponent.roster),
+  const hasStaggerScorers = $derived(
+    draft.hierarchy.primaryPlayerId !== null || draft.hierarchy.secondaryPlayerId !== null,
   );
-  const opponentThreePointRead = $derived(
-    opponentThreePointShare === null || leagueThreePointShare === null
-      ? null
-      : Math.round(opponentThreePointShare) - Math.round(leagueThreePointShare),
+  const situationsCount = $derived(draft.units.length + draft.rules.length);
+  const ballMovementOn = $derived(
+    draft.tactics.ballMovement === true || draft.tactics.offense === 'ball-movement',
   );
-  const configuredPassingReads = $derived(
-    Object.entries(draft.passingReads ?? {})
-      .filter(([handler, targets]) => playerNames.has(handler) && targets.length > 0)
-      .map(([handler, targets]) => ({
-        handler,
-        handlerName: playerNames.get(handler) ?? handler,
-        targetNames: targets.map((id) => playerNames.get(id) ?? id),
-      })),
+  const defenseHint = $derived(
+    draft.tactics.defense === 'pressure'
+      ? 'Force more steals at the cost of energy and defensive rebounds.'
+      : draft.tactics.defense === 'protect-paint'
+        ? 'Give up more outside shots to protect the rim and secure rebounds.'
+        : 'Use each player’s usual defensive tendencies.',
   );
+  const saveLabel = $derived(saving ? 'Saving…' : dirty ? 'Save plan' : 'Saved');
+  const blueprintRotation = $derived(activeRotationForBlueprint(draft, defaultRotation));
+  const passingReadSummaries = $derived(fullCourtPassingReadSummaries(draft, roster));
   const reads = $derived(draft.passingReads?.[readHandler] ?? []);
-  const playmakingValues = $derived<Partial<Record<FullCourtPlaymakingRole, string | null>>>({
+  const playmakingValues = $derived<Partial<Record<PlaymakingRole, string | null>>>({
     handler: readHandler === '' ? null : readHandler,
     target0: reads[0] ?? null,
     target1: reads[1] ?? null,
   });
-  const playmakingDisabled = $derived<readonly FullCourtPlaymakingRole[]>(
+  const playmakingDisabled = $derived<readonly PlaymakingRole[]>(
     readHandler === '' ? ['target0', 'target1'] : reads.length === 0 ? ['target1'] : [],
   );
-  function passingExclusions(role: FullCourtPlaymakingRole): readonly string[] {
+  function passingExclusions(role: PlaymakingRole): readonly string[] {
     if (role === 'handler') return [];
     const other = reads[role === 'target0' ? 1 : 0];
     return [readHandler, other].filter((id): id is string => id !== undefined && id !== '');
@@ -270,109 +270,208 @@
   ): string {
     return fullCourtUnitRolesForLineup(draft.unitRoles, unit.playerIds)?.[key] ?? '';
   }
-  const hasStaggerScorers = $derived(
-    draft.hierarchy.primaryPlayerId !== null || draft.hierarchy.secondaryPlayerId !== null,
-  );
-  const rotation = $derived.by(() => {
-    const rows = [...minutes.starters, ...minutes.bench.filter((row) => row.minutes > 0)];
-    const unavailable = rows.filter((row) => row.health?.tone === 'unavailable');
-    const fatigued = rows.filter((row) => row.health?.tone === 'fatigued');
-    const hasHealth = rows.some((row) => row.health !== null);
-    return {
-      rows,
-      heavyCount: rows.filter((row) => row.minutes >= 40).length,
-      cappedCount: rows.filter((row) => row.projection?.capped === true).length,
-      headline:
-        unavailable.length > 0
-          ? `${String(unavailable.length)} unavailable`
-          : fatigued.length > 0
-            ? `${String(fatigued.length)} heavy load`
-            : hasHealth
-              ? 'All available'
-              : 'No health flags',
-      note:
-        unavailable.length > 0
-          ? unavailable.map((row) => row.player.displayName).join(', ')
-          : fatigued.length > 0
-            ? 'Manage minutes or rest them on game day.'
-            : hasHealth
-              ? 'Rotation cleared to play.'
-              : 'Availability appears once the season starts.',
-    };
-  });
-  const minutesGap = $derived(FULL_COURT_MINUTE_TOTAL - displayedMinutes);
-  // The gap has its own red total and summary in the minutes board; keep it out
-  // of the issue list so typing a target does not push the board down.
-  const coachingIssues = $derived(
-    validation.errors.filter((error) => error !== fullCourtMinuteGapMessage(minutesGap)),
-  );
-  const hierarchyRolesSet = $derived(
-    Object.values(draft.hierarchy).filter((playerId) => playerId !== null).length,
-  );
-  const planPulse = $derived([
-    {
-      label: `${String(displayedMinutes)} / ${String(FULL_COURT_MINUTE_TOTAL)} min`,
-      tone:
-        displayedMinutes === FULL_COURT_MINUTE_TOTAL
-          ? ('positive' as const)
-          : displayedMinutes > FULL_COURT_MINUTE_TOTAL
-            ? ('negative' as const)
-            : ('accent' as const),
-    },
-    { label: `${String(hierarchyRolesSet)} roles`, tone: 'neutral' as const },
-    { label: `${String(draft.units.length)} units`, tone: 'neutral' as const },
-  ]);
-  const planCheckHeadline = $derived(
-    coachingIssues.length === 0
-      ? 'Ready'
-      : `${String(coachingIssues.length)} ${coachingIssues.length === 1 ? 'issue' : 'issues'}`,
-  );
-  function markEdited(): void {
+
+  /** Applies a draft mutation and clears stale save feedback in one place. */
+  function edit(mutate: () => void, announcementText?: string): void {
+    mutate();
     saveError = null;
     savedMessage = null;
+    if (announcementText !== undefined) announcement = announcementText;
   }
 
-  function applyPlanSnapshot(): void {
-    draft = fullCourtCoachingDraft(plan, defaultRotation, rosterIds);
-    savedSignature = fullCourtCoachingSignature(plan);
-    readHandler = firstFullCourtReadHandler(draft.passingReads, rosterIds);
-    lockedMinutes = [];
-    saveError = null;
-    savedMessage = null;
+  const setPace = (value: string) =>
+    edit(() => (draft.tactics.pace = value as FullCourtTactics['pace']));
+  const setDefense = (value: string) =>
+    edit(() => (draft.tactics.defense = value as FullCourtTactics['defense']));
+  const setShotEmphasis = (value: string) =>
+    edit(() => {
+      if (draft.tactics.offense === 'ball-movement') draft.tactics.ballMovement = true;
+      draft.tactics.offense = value as FullCourtTactics['offense'];
+    });
+  const setBallMovement = (enabled: boolean) =>
+    edit(() => {
+      if (draft.tactics.offense === 'ball-movement') draft.tactics.offense = 'balanced';
+      if (enabled) draft.tactics.ballMovement = true;
+      else delete draft.tactics.ballMovement;
+    });
+  const setStaggerStars = (enabled: boolean) => edit(() => (draft.staggerStars = enabled));
+  const setRotationMode = (mode: FullCourtRotationMode) => edit(() => (draft.rotationMode = mode));
+  const setStarter = (slot: number, playerId: string) =>
+    edit(
+      () => (draft.startingFive = replaceFullCourtLineupSlot(draft.startingFive, slot, playerId)),
+    );
+  const setMinutes = (playerId: string, minutes: number) =>
+    edit(() => {
+      draft.minuteTargets[playerId] = clampFullCourtPlayerMinutes(minutes);
+      lastMinutesEdit = playerId;
+    });
+  function sitPlayer(playerId: string): void {
+    edit(
+      () => {
+        draft.minuteTargets[playerId] = 0;
+        lastMinutesEdit = playerId;
+        lockedMinutes = lockedMinutes.filter((id) => id !== playerId);
+      },
+      `${playerNames.get(playerId) ?? 'Player'} moved out of the rotation. Save changes to use it.`,
+    );
   }
-
+  function toggleMinuteLock(playerId: string): void {
+    lockedMinutes = lockedMinutes.includes(playerId)
+      ? lockedMinutes.filter((id) => id !== playerId)
+      : [...lockedMinutes, playerId];
+  }
+  function rebalanceMinutes(): void {
+    edit(() => {
+      draft.minuteTargets = rebalanceFullCourtMinuteTargets(
+        draft,
+        rosterIds,
+        defaultRotation.minuteTargets,
+        lastMinutesEdit,
+        new Set(lockedMinutes),
+      );
+      lastMinutesEdit = null;
+    }, 'Rotation minutes rebalanced.');
+  }
+  const autofillMinutes = () =>
+    edit(() => {
+      draft.minuteTargets = { ...defaultRotation.minuteTargets };
+      lockedMinutes = [];
+    }, 'Staff minutes copied. Save changes to use them.');
+  const toggleClosingFive = (enabled: boolean) =>
+    edit(() => (draft.closingFive = enabled ? [...draft.startingFive] : null));
+  function setClosingFive(playerIds: string[]): void {
+    if (draft.closingFive === null) return;
+    edit(() => (draft.closingFive = playerIds));
+  }
+  const setHierarchyRole = (
+    role: keyof FullCourtOffensiveHierarchyDraft,
+    playerId: string | null,
+  ) => edit(() => (draft.hierarchy[role] = playerId === null || playerId === '' ? null : playerId));
+  function setPlaymakingRole(role: PlaymakingRole, playerId: string | null): void {
+    if (role === 'handler') readHandler = playerId ?? '';
+    else if (readHandler !== '') setRead(role === 'target0' ? 0 : 1, playerId ?? '');
+  }
+  function setRead(slot: number, target: string): void {
+    edit(() => {
+      const next = [...reads];
+      if (target === '') next.splice(slot, 1);
+      else next[slot] = target;
+      draft.passingReads ??= {};
+      if (next.length === 0) delete draft.passingReads[readHandler];
+      else draft.passingReads[readHandler] = next;
+    });
+  }
+  function setUnitMinutes(index: number, minutes: number): void {
+    const unit = draft.units[index];
+    if (unit === undefined) return;
+    edit(() => {
+      const value = clampFullCourtUnitMinutes(minutes);
+      if (value === 0) delete unit.plannedMinutes;
+      else unit.plannedMinutes = value;
+    });
+  }
+  function swapUnitMinutes(first: number, second: number): void {
+    if (locked || first === second) return;
+    const left = draft.units[first];
+    const right = draft.units[second];
+    if (left === undefined || right === undefined) return;
+    const leftMinutes = left.plannedMinutes ?? 0;
+    const rightMinutes = right.plannedMinutes ?? 0;
+    setUnitMinutes(first, rightMinutes);
+    setUnitMinutes(second, leftMinutes);
+    announcement = 'Planned minutes swapped. Save changes to use them.';
+  }
+  function addUnit(): void {
+    if (locked || draft.units.length >= FULL_COURT_MAX_UNITS) return;
+    edit(() => {
+      draft.units = [
+        ...draft.units,
+        {
+          name: nextFullCourtUnitName(draft.units),
+          playerIds:
+            draft.startingFive.length === FULL_COURT_STARTER_SLOTS
+              ? [...draft.startingFive]
+              : rosterIds.slice(0, FULL_COURT_STARTER_SLOTS),
+        },
+      ];
+    });
+  }
+  function renameUnit(index: number, name: string): void {
+    const unit = draft.units[index];
+    if (unit === undefined) return;
+    edit(() => (unit.name = name));
+  }
+  function setUnitLineup(index: number, playerIds: string[]): void {
+    const unit = draft.units[index];
+    if (unit === undefined) return;
+    const previousPlayerIds = [...unit.playerIds];
+    edit(() => {
+      unit.playerIds = [...playerIds];
+      draft.unitRoles = fullCourtUnitRolesAfterLineupChange(
+        draft.unitRoles,
+        previousPlayerIds,
+        playerIds,
+      );
+    });
+  }
+  function removeUnit(index: number): void {
+    if (draft.units[index] === undefined) return;
+    edit(() => (draft.units = draft.units.filter((_unit, position) => position !== index)));
+  }
+  function useUnitAsClosingFive(index: number): void {
+    const unit = draft.units[index];
+    if (unit === undefined) return;
+    edit(
+      () => {
+        draft.rotationMode = 'custom';
+        draft.closingFive = [...unit.playerIds];
+      },
+      `${unit.name || 'Named unit'} copied to the closing five. Save changes to use it.`,
+    );
+  }
+  function setUnitRole(
+    index: number,
+    role: 'primaryPlayerId' | 'floorGeneralPlayerId',
+    playerId: string,
+  ): void {
+    const unit = draft.units[index];
+    if (unit === undefined) return;
+    edit(
+      () =>
+        (draft.unitRoles = fullCourtUnitRolesWithRole(
+          draft.unitRoles,
+          unit.playerIds,
+          role,
+          playerId,
+        )),
+    );
+  }
   function addRule(kind: FullCourtCoachingRule['kind']): void {
     const ruleId = nextFullCourtRuleId(draft.rules);
-    draft.rules = [
-      ...draft.rules,
-      kind === 'closing-lineup'
-        ? newFullCourtClosingRule(ruleId, rosterIds)
-        : newFullCourtFoulTroubleRule(ruleId, rosterIds),
-    ];
-    markEdited();
+    edit(() => {
+      draft.rules = [
+        ...draft.rules,
+        kind === 'closing-lineup'
+          ? newFullCourtClosingRule(ruleId, rosterIds)
+          : newFullCourtFoulTroubleRule(ruleId, rosterIds),
+      ];
+    });
   }
-
   function updateRule(index: number, rule: FullCourtCoachingRule): void {
     if (draft.rules[index] === undefined) return;
-    draft.rules = draft.rules.with(index, rule);
-    markEdited();
+    edit(() => (draft.rules = draft.rules.with(index, rule)));
   }
-
   function removeRule(index: number): void {
     if (draft.rules[index] === undefined) return;
-    draft.rules = draft.rules.toSpliced(index, 1);
-    markEdited();
+    edit(() => (draft.rules = draft.rules.toSpliced(index, 1)));
   }
-
   function moveRule(index: number, delta: number): void {
     const moved = draft.rules[index];
     const target = index + delta;
     if (moved === undefined || target < 0 || target >= draft.rules.length) return;
-    draft.rules = draft.rules.toSpliced(index, 1).toSpliced(target, 0, moved);
-    markEdited();
+    edit(() => (draft.rules = draft.rules.toSpliced(index, 1).toSpliced(target, 0, moved)));
   }
-
-  function applyStrategyTactics(tactics: FullCourtTactics, label: string): void {
+  function applyTactics(tactics: FullCourtTactics, label: string): void {
     if (
       tactics.pace === draft.tactics.pace &&
       tactics.offense === draft.tactics.offense &&
@@ -381,20 +480,21 @@
       announcement = `${label} tactics are already selected.`;
       return;
     }
-    draft.tactics = { ...tactics };
-    markEdited();
-    announcement = `Applied ${label} tactics to draft. Save changes to use them.`;
+    edit(
+      () => (draft.tactics = { ...tactics }),
+      `Applied ${label} tactics to draft. Save changes to use them.`,
+    );
   }
-
-  function applyStrategyBlueprint(blueprint: FullCourtBlueprint): void {
+  function applyBlueprint(blueprint: FullCourtBlueprint): void {
     const changes = fullCourtBlueprintChanges(draft, blueprint, roster, defaultRotation);
     if (!changes.changed) {
       announcement = `${blueprint.name} strategy is already selected.`;
       return;
     }
-    draft.tactics = changes.tactics;
-    draft.hierarchy = changes.hierarchy;
-    markEdited();
+    edit(() => {
+      draft.tactics = changes.tactics;
+      draft.hierarchy = changes.hierarchy;
+    });
     if (!changes.preview.hasHierarchy) {
       announcement = `Applied ${blueprint.name} tactics to draft. Save changes to use them.`;
       return;
@@ -411,239 +511,29 @@
         ? `Applied ${blueprint.name} to draft (${roleLabel} bound; ${qualifiers.join(', ')}). Save changes to use them.`
         : `Applied ${blueprint.name} tactics and ${roleLabel} to draft. Save changes to use them.`;
   }
-
-  function setPace(value: string): void {
-    draft.tactics.pace = value as FullCourtTactics['pace'];
-    markEdited();
-  }
-
-  function setShotEmphasis(value: string): void {
-    if (draft.tactics.offense === 'ball-movement') draft.tactics.ballMovement = true;
-    draft.tactics.offense = value as FullCourtTactics['offense'];
-    markEdited();
-  }
-
-  function setDefense(value: string): void {
-    draft.tactics.defense = value as FullCourtTactics['defense'];
-    markEdited();
-  }
-
-  function setRotationMode(mode: FullCourtRotationMode): void {
-    draft.rotationMode = mode;
-    markEdited();
-  }
-
-  function setStarter(slot: number, playerId: string): void {
-    draft.startingFive = replaceFullCourtLineupSlot(draft.startingFive, slot, playerId);
-    markEdited();
-  }
-
-  function setMinutes(playerId: string, minutes: number): void {
-    draft.minuteTargets[playerId] = clampFullCourtPlayerMinutes(minutes);
-    lastMinutesEdit = playerId;
-    markEdited();
-  }
-
-  function sitPlayer(playerId: string): void {
-    setMinutes(playerId, 0);
-    lockedMinutes = lockedMinutes.filter((id) => id !== playerId);
-    announcement = `${playerNames.get(playerId) ?? 'Player'} moved out of the rotation. Save changes to use it.`;
-  }
-
-  function toggleMinuteLock(playerId: string): void {
-    lockedMinutes = lockedMinutes.includes(playerId)
-      ? lockedMinutes.filter((id) => id !== playerId)
-      : [...lockedMinutes, playerId];
-  }
-
-  function rebalanceMinutes(): void {
-    draft.minuteTargets = rebalanceFullCourtMinuteTargets(
-      draft,
-      rosterIds,
-      defaultRotation.minuteTargets,
-      lastMinutesEdit,
-      new Set(lockedMinutes),
-    );
-    lastMinutesEdit = null;
-    markEdited();
-    announcement = 'Rotation minutes rebalanced.';
-  }
-
-  function autofillMinutes(): void {
-    draft.minuteTargets = { ...defaultRotation.minuteTargets };
-    lockedMinutes = [];
-    markEdited();
-    announcement = 'Staff minutes copied. Save changes to use them.';
-  }
-
-  function setUnitMinutes(index: number, minutes: number): void {
-    const unit = draft.units[index];
-    if (unit === undefined) return;
-    const value = clampFullCourtUnitMinutes(minutes);
-    if (value === 0) delete unit.plannedMinutes;
-    else unit.plannedMinutes = value;
-    markEdited();
-  }
-
-  function swapUnitMinutes(first: number, second: number): void {
-    if (locked || first === second) return;
-    const left = draft.units[first];
-    const right = draft.units[second];
-    if (left === undefined || right === undefined) return;
-    const leftMinutes = left.plannedMinutes ?? 0;
-    const rightMinutes = right.plannedMinutes ?? 0;
-    setUnitMinutes(first, rightMinutes);
-    setUnitMinutes(second, leftMinutes);
-    announcement = 'Planned minutes swapped. Save changes to use them.';
-  }
-
-  function nextUnitName(): string {
-    const taken = new Set(draft.units.map((unit) => unit.name.trim().toLowerCase()));
-    for (let index = 1; ; index += 1) {
-      const candidate = `Unit ${String(index)}`;
-      if (!taken.has(candidate.toLowerCase())) return candidate;
-    }
-  }
-
-  function addUnit(): void {
-    if (locked || draft.units.length >= FULL_COURT_MAX_UNITS) return;
-    const playerIds =
-      draft.startingFive.length === FULL_COURT_STARTER_SLOTS
-        ? [...draft.startingFive]
-        : rosterIds.slice(0, FULL_COURT_STARTER_SLOTS);
-    draft.units = [...draft.units, { name: nextUnitName(), playerIds }];
-    markEdited();
-  }
-
-  function renameUnit(index: number, name: string): void {
-    const unit = draft.units[index];
-    if (unit === undefined) return;
-    unit.name = name;
-    markEdited();
-  }
-
-  function setUnitLineup(index: number, playerIds: string[]): void {
-    const unit = draft.units[index];
-    if (unit === undefined) return;
-    const previousPlayerIds = [...unit.playerIds];
-    unit.playerIds = [...playerIds];
-    draft.unitRoles = fullCourtUnitRolesAfterLineupChange(
-      draft.unitRoles,
-      previousPlayerIds,
-      playerIds,
-    );
-    markEdited();
-  }
-
-  function removeUnit(index: number): void {
-    if (draft.units[index] === undefined) return;
-    draft.units = draft.units.filter((_unit, position) => position !== index);
-    markEdited();
-  }
-
-  function useUnitAsClosingFive(index: number): void {
-    const unit = draft.units[index];
-    if (unit === undefined) return;
-    draft.rotationMode = 'custom';
-    draft.closingFive = [...unit.playerIds];
-    markEdited();
-    announcement = `${unit.name || 'Named unit'} copied to the closing five. Save changes to use it.`;
-  }
-
-  function setHierarchyRole(
-    role: keyof FullCourtOffensiveHierarchyDraft,
-    playerId: string | null,
-  ): void {
-    draft.hierarchy[role] = playerId === null || playerId === '' ? null : playerId;
-    markEdited();
-  }
-
-  function setPlaymakingRole(role: FullCourtPlaymakingRole, playerId: string | null): void {
-    if (role === 'handler') readHandler = playerId ?? '';
-    else if (readHandler !== '') setRead(role === 'target0' ? 0 : 1, playerId ?? '');
-  }
-
-  function setRead(slot: number, target: string): void {
-    const next = [...reads];
-    if (target === '') next.splice(slot, 1);
-    else next[slot] = target;
-    draft.passingReads ??= {};
-    if (next.length === 0) delete draft.passingReads[readHandler];
-    else draft.passingReads[readHandler] = next;
-    markEdited();
-  }
-
-  function setUnitRole(
-    index: number,
-    role: 'primaryPlayerId' | 'floorGeneralPlayerId',
-    playerId: string,
-  ): void {
-    const unit = draft.units[index];
-    if (unit === undefined) return;
-    draft.unitRoles = fullCourtUnitRolesWithRole(draft.unitRoles, unit.playerIds, role, playerId);
-    markEdited();
-  }
-
-  function toggleClosingFive(enabled: boolean): void {
-    draft.closingFive = enabled ? [...draft.startingFive] : null;
-    markEdited();
-  }
-
-  function setClosingFive(playerIds: string[]): void {
-    if (draft.closingFive === null) return;
-    draft.closingFive = playerIds;
-    markEdited();
-  }
-
-  function cancel(): void {
-    applyPlanSnapshot();
+  function discard(): void {
+    seed();
     announcement = 'Changes discarded.';
   }
-
   function reset(): void {
     const level = draft.interfaceLevel;
-    applyPlanSnapshot();
+    seed();
     draft = defaultFullCourtCoachingDraft(defaultRotation, rosterIds);
     draft.interfaceLevel = level;
     readHandler = '';
     announcement =
       'Reset to balanced tactics, automatic rotation, no scoring roles, no star staggering, no named units, and no conditional rules.';
   }
-
-  const WORKSPACES = [
-    { id: 'plan', label: 'Game Plan' },
-    { id: 'rotation', label: 'Rotation' },
-    { id: 'situations', label: 'Situations' },
-  ] as const;
-  const ballMovementOn = $derived(
-    draft.tactics.ballMovement === true || draft.tactics.offense === 'ball-movement',
-  );
-  const defenseHint = $derived(
-    draft.tactics.defense === 'pressure'
-      ? 'Force more steals at the cost of energy and defensive rebounds.'
-      : draft.tactics.defense === 'protect-paint'
-        ? 'Give up more outside shots to protect the rim and secure rebounds.'
-        : 'Use each player’s usual defensive tendencies.',
-  );
-  const situationsCount = $derived(draft.units.length + draft.rules.length);
-  let lastMinutesEdit: string | null = null;
-  function lineupStrengths(playerIds: readonly string[]) {
-    return scoutedRoster === null
-      ? []
-      : fullCourtLineupFitReport(
-          scoutedRoster.filter((player) => playerIds.includes(player.playerId)),
-        ).strengths;
-  }
-  const starterStrengths = $derived(lineupStrengths(draft.startingFive));
-
   async function save(): Promise<void> {
     if (!validation.valid || locked) return;
+    const generation = ++saveGeneration;
     saving = true;
     saveError = null;
     savedMessage = null;
     const submitted = fullCourtCoachingPlan($state.snapshot(draft));
     try {
       const saved = await onSave(submitted);
+      if (generation !== saveGeneration) return;
       if (!saved) {
         saveError = 'The coaching plan could not be saved. Try again.';
         return;
@@ -652,12 +542,72 @@
       savedMessage = 'Coaching plan saved. It applies from your next game.';
       announcement = savedMessage;
     } catch (error) {
+      if (generation !== saveGeneration) return;
       saveError =
         error instanceof Error ? error.message : 'The coaching plan could not be saved. Try again.';
     } finally {
-      saving = false;
+      if (generation === saveGeneration) saving = false;
     }
   }
+
+  // The Team tab keeps this editor mounted across runs, so a new roster has to
+  // seed a new draft. An in-place plan change keeps local work; Discard reloads it.
+  const rosterKey = $derived(roster.map((player) => player.playerId).join('\u0000'));
+  let seededRoster = $state(untrack(() => rosterKey));
+  $effect(() => {
+    if (rosterKey === seededRoster) return;
+    untrack(() => {
+      seededRoster = rosterKey;
+      seed();
+    });
+  });
+
+  $effect(() => {
+    const edited = dirty;
+    const notify = onDirtyChange;
+    untrack(() => notify?.(edited));
+  });
+
+  const playerNames = $derived(
+    new Map<string, string>(roster.map((player) => [player.playerId, player.displayName])),
+  );
+  const lineupNames = (ids: readonly string[]) =>
+    ids.map((id) => playerNames.get(id) ?? 'Unavailable player').join(', ');
+  const opponentThreePointShare = $derived(
+    opponent === null ? null : historicalThreePointShare(opponent.roster),
+  );
+  const opponentThreePointRead = $derived(
+    opponentThreePointShare === null || leagueThreePointShare === null
+      ? null
+      : Math.round(opponentThreePointShare) - Math.round(leagueThreePointShare),
+  );
+  const minutesTone = (under: 'accent' | 'neutral') =>
+    displayedMinutes === FULL_COURT_MINUTE_TOTAL
+      ? ('positive' as const)
+      : displayedMinutes > FULL_COURT_MINUTE_TOTAL
+        ? ('negative' as const)
+        : under;
+  const planPulse = $derived([
+    {
+      label: `${String(displayedMinutes)} / ${String(FULL_COURT_MINUTE_TOTAL)} min`,
+      tone: minutesTone('accent'),
+    },
+    { label: `${String(hierarchyRolesSet)} roles`, tone: 'neutral' as const },
+    { label: `${String(draft.units.length)} units`, tone: 'neutral' as const },
+  ]);
+  const planCheckHeadline = $derived(
+    issues.length === 0
+      ? 'Ready'
+      : `${String(issues.length)} ${issues.length === 1 ? 'issue' : 'issues'}`,
+  );
+  function lineupStrengths(playerIds: readonly string[]) {
+    return scoutedRoster === null
+      ? []
+      : fullCourtLineupFitReport(
+          scoutedRoster.filter((player) => playerIds.includes(player.playerId)),
+        ).strengths;
+  }
+  const starterStrengths = $derived(lineupStrengths(draft.startingFive));
 </script>
 
 <div class="min-w-0 max-sm:[&_.ui-segmented_button]:min-h-10 sm:[&_.ui-segmented_button]:min-h-9">
@@ -688,14 +638,8 @@
     </div>
   {/snippet}
 
-  {#snippet tabIcon(id: (typeof WORKSPACES)[number]['id'])}
-    {#if id === 'plan'}
-      <SlidersHorizontal size={14} strokeWidth={2} aria-hidden="true" />
-    {:else if id === 'rotation'}
-      <Users size={14} strokeWidth={2} aria-hidden="true" />
-    {:else}
-      <GitBranch size={14} strokeWidth={2} aria-hidden="true" />
-    {/if}
+  {#snippet tabIcon(Icon: LucideIcon)}
+    <Icon size={14} strokeWidth={2} aria-hidden="true" />
   {/snippet}
 
   <form
@@ -746,14 +690,14 @@
             </Button>
           {/snippet}
           {#snippet secondary()}
-            <Button size="sm" tone="secondary" disabled={locked || !dirty} onclick={cancel}
-              >Discard</Button
-            >
+            <Button size="sm" tone="secondary" disabled={locked || !dirty} onclick={discard}>
+              Discard
+            </Button>
           {/snippet}
           {#snippet tertiary()}
-            <Button size="sm" tone="ghost" disabled={locked} onclick={reset}
-              >Reset to staff plan</Button
-            >
+            <Button size="sm" tone="ghost" disabled={locked} onclick={reset}>
+              Reset to staff plan
+            </Button>
           {/snippet}
         </ActionRow>
       </div>
@@ -791,18 +735,16 @@
               <Badge tone={pulse.tone}>{pulse.label}</Badge>
             {/each}
           {/if}
-          <Badge
-            tone={coachingIssues.length > 0 ? 'negative' : validation.valid ? 'positive' : 'accent'}
-          >
+          <Badge tone={issues.length > 0 ? 'negative' : validation.valid ? 'positive' : 'accent'}>
             {planCheckHeadline}
           </Badge>
         </div>
       </div>
 
       <div class="border-t border-line-soft bg-surface-2/40 px-2 sm:px-3 [&_.ui-tabs]:border-b-0">
-        {#snippet planIcon()}{@render tabIcon('plan')}{/snippet}
-        {#snippet rotationIcon()}{@render tabIcon('rotation')}{/snippet}
-        {#snippet situationsIcon()}{@render tabIcon('situations')}{/snippet}
+        {#snippet planIcon()}{@render tabIcon(SlidersHorizontal)}{/snippet}
+        {#snippet rotationIcon()}{@render tabIcon(Users)}{/snippet}
+        {#snippet situationsIcon()}{@render tabIcon(GitBranch)}{/snippet}
         <Tabs
           label="Coaching workspace"
           value={workspace}
@@ -836,13 +778,13 @@
 
     <fieldset class="m-0 min-w-0 border-0 p-0" disabled={locked}>
       <legend class="sr-only">Coaching plan</legend>
-      {#if coachingIssues.length > 0}
+      {#if issues.length > 0}
         <div
           class="mt-3 rounded-lg border border-negative/40 bg-negative/10 px-3 py-2"
           role="alert"
         >
           <ul class="space-y-0.5 text-xs font-semibold text-negative">
-            {#each coachingIssues as error (error)}
+            {#each issues as error (error)}
               <li>{error}</li>
             {/each}
           </ul>
@@ -887,13 +829,7 @@
                   class="peer sr-only"
                   disabled={locked}
                   checked={ballMovementOn}
-                  onchange={(event) => {
-                    if (draft.tactics.offense === 'ball-movement')
-                      draft.tactics.offense = 'balanced';
-                    if (event.currentTarget.checked) draft.tactics.ballMovement = true;
-                    else delete draft.tactics.ballMovement;
-                    markEdited();
-                  }}
+                  onchange={(event) => setBallMovement(event.currentTarget.checked)}
                 />
                 <span
                   class="h-6 w-11 rounded-full border border-line-strong bg-surface-3 transition-colors peer-checked:border-primary peer-checked:bg-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring"
@@ -932,11 +868,11 @@
               <FullCourtBlueprintPicker
                 tactics={draft.tactics}
                 {roster}
-                rotation={activeRotationForBlueprint(draft, defaultRotation)}
+                rotation={blueprintRotation}
                 hierarchy={draft.hierarchy}
                 disabled={locked}
-                onApplyTactics={applyStrategyTactics}
-                onApplyBlueprint={applyStrategyBlueprint}
+                onApplyTactics={applyTactics}
+                onApplyBlueprint={applyBlueprint}
                 {onListBlueprints}
                 {onSaveBlueprint}
                 {onRemoveBlueprint}
@@ -981,10 +917,10 @@
               <p class="text-xs text-muted-foreground">
                 The top target gets the strongest preference. Players still follow their tendencies.
               </p>
-              {#if configuredPassingReads.length > 0}
+              {#if passingReadSummaries.length > 0}
                 <div class="flex flex-wrap items-center gap-1.5" aria-label="Saved passing reads">
                   <span class="ui-micro">Saved reads</span>
-                  {#each configuredPassingReads as entry (entry.handler)}
+                  {#each passingReadSummaries as entry (entry.handler)}
                     <button
                       type="button"
                       class="min-h-8 rounded-full border px-3 py-1 text-xs font-medium transition-colors {readHandler ===
@@ -1046,7 +982,10 @@
                 <SegmentedControl
                   label="Rotation source"
                   value={draft.rotationMode}
-                  options={ROTATION_OPTIONS.map((option) => ({ ...option, disabled: locked }))}
+                  options={ROTATION_OPTIONS.map((option) => ({
+                    ...option,
+                    disabled: locked,
+                  }))}
                   onchange={setRotationMode}
                 />
               {/if}
@@ -1054,36 +993,15 @@
           </SectionHeading>
 
           <StatGrid columns={4} mobile={2} class="mt-3">
-            <StatTile
-              label="Players used"
-              size="sm"
-              surface="tile"
-              value={rotation.rows.length}
-              note={`${displayedMinutes} planned minutes`}
-            />
-            <StatTile
-              label="Heavy-minute players"
-              size="sm"
-              surface="tile"
-              value={rotation.heavyCount}
-              note="40 or more planned minutes"
-            />
-            <StatTile
-              label="Fatigue-capped"
-              size="sm"
-              surface="tile"
-              value={rotation.cappedCount}
-              note={rotation.cappedCount === 0
-                ? 'Targets hold up'
-                : 'Projected 3+ min below target'}
-            />
-            <StatTile
-              label="Availability"
-              size="sm"
-              surface="tile"
-              value={rotation.headline}
-              note={rotation.note}
-            />
+            {#each [{ label: 'Players used', value: rotationSummary.rows.length, note: `${displayedMinutes} planned minutes` }, { label: 'Heavy-minute players', value: rotationSummary.heavyCount, note: '40 or more planned minutes' }, { label: 'Fatigue-capped', value: rotationSummary.cappedCount, note: rotationSummary.cappedCount === 0 ? 'Targets hold up' : 'Projected 3+ min below target' }, { label: 'Availability', value: rotationSummary.headline, note: rotationSummary.note }] as tile (tile.label)}
+              <StatTile
+                label={tile.label}
+                size="sm"
+                surface="tile"
+                value={tile.value}
+                note={tile.note}
+              />
+            {/each}
           </StatGrid>
 
           {#if !readOnly}
@@ -1093,10 +1011,7 @@
                 class="mt-0.5 size-4 shrink-0 accent-primary"
                 checked={draft.staggerStars}
                 disabled={locked}
-                onchange={(event) => {
-                  draft.staggerStars = event.currentTarget.checked;
-                  markEdited();
-                }}
+                onchange={(event) => setStaggerStars(event.currentTarget.checked)}
               />
               <span class="min-w-0">
                 <span class="block text-sm font-semibold">Stagger stars</span>
@@ -1149,7 +1064,7 @@
                 <p class="ui-label">Rotation share</p>
                 <p class="ui-micro">0–48 minutes</p>
               </div>
-              <FullCourtRotationLadder rows={rotation.rows} {art} {onOpenPlayer} />
+              <FullCourtRotationLadder rows={rotationSummary.rows} {art} {onOpenPlayer} />
             </section>
           </div>
 
@@ -1171,13 +1086,7 @@
                     Rebalance minutes
                   </Button>
                 {/if}
-                <Badge
-                  tone={displayedMinutes === FULL_COURT_MINUTE_TOTAL
-                    ? 'positive'
-                    : displayedMinutes > FULL_COURT_MINUTE_TOTAL
-                      ? 'negative'
-                      : 'neutral'}
-                >
+                <Badge tone={minutesTone('neutral')}>
                   {displayedMinutes} / {FULL_COURT_MINUTE_TOTAL} min
                 </Badge>
               {/snippet}
@@ -1268,8 +1177,6 @@
               />
             </div>
           </Panel>
-        {/if}
-        {#if !readOnly}
           <Panel as="section" padding="sm" aria-label="Coaching rules">
             <SectionHeading level={4} size="sm" title="Automatic substitutions">
               {#snippet actions()}
@@ -1315,9 +1222,9 @@
               </div>
             </dl>
             <details class="mt-3 rounded-lg border border-line-soft bg-surface-1 p-3">
-              <summary class="flex min-h-11 cursor-pointer items-center text-sm font-semibold"
-                >Lineup groups and game situations</summary
-              >
+              <summary class="flex min-h-11 cursor-pointer items-center text-sm font-semibold">
+                Lineup groups and game situations
+              </summary>
               <ul class="mt-2 grid gap-2 text-sm">
                 {#each draft.units as unit, index (index)}
                   <li><strong>{unit.name}</strong> · {lineupNames(unit.playerIds)}</li>

@@ -1,14 +1,16 @@
-import type {
-  CapRushSourcePlayer,
-  HavocSourcePlayer,
-  HavocTeamInput,
-  CapRushRosterMetadata,
-  HoopRushManifest,
-  PlayersIndexEntry,
+import {
+  playerVersionId,
+  type CapRushSourcePlayer,
+  type HavocSourcePlayer,
+  type HavocTeamInput,
+  type CapRushRosterMetadata,
+  type HoopRushManifest,
+  type PlayersIndexEntry,
 } from '@hoop-rush/data-contracts';
 import { loadCapRushRosterMetadata } from '#lib/data-assets.js';
 import { capRushOpponentMetadataOf } from './cap-rush-opponent-metadata.js';
-import { getManifest, getPlayersIndex } from '#lib/data.js';
+import { getManifest } from '#lib/data.js';
+import { playerFaces, type PlayerFaceIndex } from '#lib/assets/player-face-lookup.js';
 import { franchiseIdentityOf, type FranchiseIdentity } from '#lib/branding.js';
 
 export interface CapRushArt {
@@ -20,24 +22,12 @@ export interface CapRushArt {
   teamFor(franchiseId: string): FranchiseIdentity | null;
 }
 
-function tupleKey(playerId: string, franchiseId: string, eraId: string, seasonKey: string): string {
-  return `${playerId}\u0000${franchiseId}\u0000${eraId}\u0000${seasonKey}`;
-}
-
 export async function loadCapRushArt(): Promise<CapRushArt> {
   const manifest = await getManifest();
-  const [playersIndex, rosterMetadata] = await Promise.all([
-    getPlayersIndex().catch(() => null),
+  const [faceIndex, rosterMetadata] = await Promise.all([
+    playerFaces.load().catch((): PlayerFaceIndex | null => null),
     loadCapRushRosterMetadata().catch(() => null),
   ]);
-  const faces = new Map<string, PlayersIndexEntry>();
-  const byPlayerId = new Map<string, PlayersIndexEntry>();
-  if (playersIndex !== null) {
-    for (const entry of playersIndex.players) {
-      faces.set(tupleKey(entry.playerId, entry.franchiseId, entry.eraId, entry.seasonKey), entry);
-      if (!byPlayerId.has(entry.playerId)) byPlayerId.set(entry.playerId, entry);
-    }
-  }
   const teams = new Map<string, FranchiseIdentity>();
   return {
     manifest,
@@ -58,13 +48,16 @@ export async function loadCapRushArt(): Promise<CapRushArt> {
       return seasons.size === 1 ? ([...seasons][0] ?? null) : null;
     },
     faceFor(player) {
+      // Exact season tuple only: a person-level fallback would show the wrong era portrait.
+      if (faceIndex === null) return null;
       return (
-        faces.get(tupleKey(player.playerId, player.franchiseId, player.eraId, player.seasonKey)) ??
-        null
+        faceIndex.byVersion.get(
+          playerVersionId(player.playerId, player.franchiseId, player.eraId, player.seasonKey),
+        ) ?? null
       );
     },
     faceForPlayerId(playerId) {
-      return byPlayerId.get(playerId) ?? null;
+      return faceIndex?.byPlayerId.get(playerId) ?? null;
     },
     teamFor(franchiseId) {
       const cached = teams.get(franchiseId);

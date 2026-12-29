@@ -77,7 +77,7 @@
 </svelte:head>
 
 <PageShell as="section" width="xl" padding="none" class="px-3 pt-5 pb-24 sm:px-5 md:pb-14">
-  <div class="rw-mode-root">
+  <div class="broadcast-root">
     {#if loading}
       <div class="rw-mode-loading">
         <LoadingState variant="skeleton" lines={4} title="Opening season report" />

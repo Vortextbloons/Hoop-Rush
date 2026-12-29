@@ -26,6 +26,11 @@ import { newSeasonId, randomUUID, seasonRootSeed } from '#lib/ids.js';
 import { getPersistence, type Persistence } from '#lib/persistence.js';
 import { sleep } from '#lib/sleep.js';
 import { findPlayer, teamOf, teamName, userGameResult } from './rewrite-presentation.js';
+import {
+  buildRewriteRunSummary,
+  type RewriteRunSummary,
+  type RewriteRunSummaryHint,
+} from '@hoop-rush/persistence';
 
 export interface RewriteBlockGame {
   readonly game: RewriteGameResult;
@@ -82,7 +87,8 @@ const RACE_AWARD_IDS = ['mvp', 'dpoy', 'rookie-of-the-year', 'scoring-champ'] as
 
 export class RewriteController {
   catalog = $state.raw<RewriteCatalog | null>(null);
-  runs = $state.raw<readonly RewriteRunState[]>([]);
+  /** Compact per-run summaries; full states load only for the opened run. */
+  runs = $state.raw<readonly RewriteRunSummary[]>([]);
   activeRunId = $state.raw<string | null>(null);
   activeRun = $state.raw<RewriteRunState | null>(null);
   busy = $state(false);
@@ -119,6 +125,16 @@ export class RewriteController {
     this.#worker?.dispose();
   }
 
+  // Predicate accessors keep post-await disposal/stop checks from being
+  // over-narrowed to literal types by control-flow analysis.
+  #isDisposed(): boolean {
+    return this.#disposed;
+  }
+
+  #isStopRequested(): boolean {
+    return this.stopRequested;
+  }
+
   scenario(scenarioId: string): RewriteScenario | null {
     return this.catalog?.scenarios.find((scenario) => scenario.id === scenarioId) ?? null;
   }
@@ -152,19 +168,26 @@ export class RewriteController {
     this.busy = true;
     this.error = null;
     try {
-      const [catalog, runs, activeId] = await Promise.all([
+      const [catalog, activeId] = await Promise.all([
         this.#loadCatalog(),
-        this.#repositories.rewriteRepository.listRuns(),
         this.#repositories.rewriteRepository.loadActiveRunId(),
       ]);
-      if (this.#disposed) return;
+      if (this.#isDisposed()) return;
       this.catalog = catalog;
+      // Legacy runs without a stored summary project their scenario-derived
+      // fields from the state the repository already read; nothing is written.
+      const runs = await this.#repositories.rewriteRepository.listRunSummaries((state) =>
+        this.#hintFor(state),
+      );
+      if (this.#isDisposed()) return;
       this.runs = runs;
       const pointer =
         activeId !== null && runs.some((run) => run.runId === activeId) ? activeId : null;
       this.activeRunId = pointer;
       this.activeRun =
-        pointer === null ? null : (runs.find((run) => run.runId === pointer) ?? null);
+        pointer === null ? null : await this.#repositories.rewriteRepository.loadRun(pointer);
+      if (this.#disposed) return;
+      if (pointer !== null && this.activeRun === null) this.activeRunId = null;
       this.loaded = true;
     } catch (error) {
       if (!this.#disposed) this.error = errorMessageOf(error);
@@ -174,11 +197,14 @@ export class RewriteController {
   }
 
   async refreshRuns(): Promise<void> {
-    const runs = await this.#repositories.rewriteRepository.listRuns();
-    if (this.#disposed) return;
-    this.runs = runs;
+    const summaries = await this.#repositories.rewriteRepository.listRunSummaries((state) =>
+      this.#hintFor(state),
+    );
+    if (this.#isDisposed()) return;
+    this.runs = summaries;
     if (this.activeRunId !== null) {
-      this.activeRun = runs.find((run) => run.runId === this.activeRunId) ?? this.activeRun;
+      const active = await this.#repositories.rewriteRepository.loadRun(this.activeRunId);
+      if (!this.#isDisposed() && active !== null) this.activeRun = active;
     }
   }
 
@@ -196,10 +222,12 @@ export class RewriteController {
         scenario,
         nowIso,
       });
-      await this.#repositories.rewriteRepository.saveRun(state);
-      await this.#repositories.rewriteRepository.setActiveRunId(state.runId);
+      await this.#repositories.rewriteRepository.activateNewRun(
+        state,
+        summaryHintFor(state, scenario),
+      );
       if (this.#disposed) return;
-      this.runs = [state, ...this.runs.filter((run) => run.runId !== state.runId)];
+      this.upsertRun(state);
       this.activeRunId = state.runId;
       this.activeRun = state;
       this.blockReport = null;
@@ -214,18 +242,15 @@ export class RewriteController {
     if (this.busy || this.simulating) return;
     this.error = null;
     try {
-      const run =
-        this.runs.find((entry) => entry.runId === runId) ??
-        (await this.#repositories.rewriteRepository.loadRun(runId));
+      // Fresh read inside the activating transaction: a cached copy can be
+      // stale, and a run deleted in the meantime must not be resurrected.
+      const run = await this.#repositories.rewriteRepository.activateExistingRun(runId);
       if (run === null) throw new Error('That Rewrite save could not be found.');
-      await this.#repositories.rewriteRepository.setActiveRunId(run.runId);
       if (this.#disposed) return;
       this.activeRunId = run.runId;
       this.activeRun = run;
       this.blockReport = null;
-      if (!this.runs.some((entry) => entry.runId === run.runId)) {
-        this.runs = [run, ...this.runs];
-      }
+      this.upsertRun(run);
     } catch (error) {
       if (!this.#disposed) this.error = errorMessageOf(error);
     }
@@ -277,9 +302,13 @@ export class RewriteController {
     const run = this.activeRun;
     if (run === null) return;
     // Changing a player's role tier releases any manual minute pin for that player.
-    const nextTargets =
-      run.coaching.minuteTargets === undefined ? undefined : { ...run.coaching.minuteTargets };
-    if (nextTargets !== undefined) delete nextTargets[playerId];
+    let nextTargets: Record<string, number> | undefined;
+    if (run.coaching.minuteTargets !== undefined) {
+      nextTargets = {};
+      for (const [targetPlayerId, minutes] of Object.entries(run.coaching.minuteTargets)) {
+        if (targetPlayerId !== playerId) nextTargets[targetPlayerId] = minutes;
+      }
+    }
     await this.saveCoaching({
       ...run.coaching,
       tiers: { ...run.coaching.tiers, [playerId]: tier },
@@ -382,7 +411,7 @@ export class RewriteController {
       const worker = (this.#worker ??= this.#createWorker());
 
       while (current.completedRegularSlots < clampedTarget && current.status === 'active') {
-        if (this.#disposed || this.stopRequested) break;
+        if (this.#isDisposed() || this.#isStopRequested()) break;
         const gamesBefore = current.games.length;
         const slot = current.completedRegularSlots + 1;
         const next = await worker.simulateRegular(current, scenario, profile, 1);
@@ -402,7 +431,7 @@ export class RewriteController {
             ? undefined
             : scenario.teams.find((team) => team.teamId === opponentId);
 
-        if (!this.#disposed) {
+        if (!this.#isDisposed()) {
           this.activeRun = current;
           this.upsertRun(current);
           this.progress = {
@@ -434,8 +463,8 @@ export class RewriteController {
         if (
           total > 1 &&
           current.completedRegularSlots < clampedTarget &&
-          !this.stopRequested &&
-          !this.#disposed &&
+          !this.#isStopRequested() &&
+          !this.#isDisposed() &&
           this.simSpeed === 'normal' &&
           !isLiteMode() &&
           !reducedMotion
@@ -551,7 +580,7 @@ export class RewriteController {
 
       // Guard against unexpected stalls while advancing sibling series.
       for (let step = 0; step < 12; step += 1) {
-        if (this.#disposed || this.stopRequested) break;
+        if (this.#isDisposed() || this.#isStopRequested()) break;
         if (current.status !== 'active') break;
 
         const gamesBefore = current.games.length;
@@ -575,7 +604,7 @@ export class RewriteController {
             ? undefined
             : scenario.teams.find((team) => team.teamId === opponentId);
 
-        if (!this.#disposed) {
+        if (!this.#isDisposed()) {
           this.activeRun = current;
           this.upsertRun(current);
           this.progress = {
@@ -618,8 +647,8 @@ export class RewriteController {
         }
 
         if (
-          !this.stopRequested &&
-          !this.#disposed &&
+          !this.#isStopRequested() &&
+          !this.#isDisposed() &&
           this.simSpeed === 'normal' &&
           !isLiteMode() &&
           !reducedMotion
@@ -649,54 +678,19 @@ export class RewriteController {
     }
   }
 
-  stampState(scenarioId: string): {
-    readonly status: 'unplayed' | 'in-progress' | 'matched' | 'rewrote' | 'fell-short';
-    readonly revisionist: boolean;
-    readonly attempts: number;
-    readonly bestRunId: string | null;
-  } {
-    const scenario = this.scenario(scenarioId);
-    if (scenario === null) {
-      return { status: 'unplayed', revisionist: false, attempts: 0, bestRunId: null };
-    }
-    const attempts = this.runs.filter((run) => run.scenarioId === scenarioId);
-    const completed = attempts.filter((run) => run.status === 'completed');
-    if (completed.length === 0) {
-      return {
-        status: attempts.length > 0 ? 'in-progress' : 'unplayed',
-        revisionist: false,
-        attempts: attempts.length,
-        bestRunId: null,
-      };
-    }
-    const summaries = completed.map((run) => ({ run, summary: rewriteRunSummary(run, scenario) }));
-    const rank = (grade: string): number => (grade === 'rewrote' ? 3 : grade === 'matched' ? 2 : 1);
-    summaries.sort((left, right) => rank(right.summary.grade) - rank(left.summary.grade));
-    const best = summaries.at(0);
-    if (best === undefined) {
-      return { status: 'unplayed', revisionist: false, attempts: 0, bestRunId: null };
-    }
-    const status =
-      best.summary.grade === 'rewrote'
-        ? 'rewrote'
-        : best.summary.grade === 'matched'
-          ? 'matched'
-          : 'fell-short';
-    return {
-      status,
-      revisionist: summaries.some((entry) => entry.summary.revisionist),
-      attempts: attempts.length,
-      bestRunId: best.run.runId,
-    };
+  #hintFor(state: RewriteRunState): RewriteRunSummaryHint {
+    const scenario = this.scenario(state.scenarioId);
+    return scenario === null ? {} : summaryHintFor(state, scenario);
   }
 
   async #persist(state: RewriteRunState): Promise<void> {
-    await this.#repositories.rewriteRepository.saveRun(state);
+    await this.#repositories.rewriteRepository.saveRun(state, this.#hintFor(state));
   }
 
   upsertRun(state: RewriteRunState): void {
-    const others = this.runs.filter((run) => run.runId !== state.runId);
-    this.runs = [state, ...others].sort((left, right) =>
+    const summary = buildRewriteRunSummary(state, this.#hintFor(state));
+    const others = this.runs.filter((run) => run.runId !== summary.runId);
+    this.runs = [summary, ...others].sort((left, right) =>
       right.updatedAtIso.localeCompare(left.updatedAtIso),
     );
   }
@@ -948,6 +942,19 @@ function raceMovement(
     });
   }
   return races;
+}
+
+function summaryHintFor(state: RewriteRunState, scenario: RewriteScenario): RewriteRunSummaryHint {
+  const summary = rewriteRunSummary(state, scenario);
+  return {
+    userTeamId: scenario.teamId,
+    regularWins: summary.wins,
+    regularLosses: summary.losses,
+    grade: state.status === 'completed' ? summary.grade : null,
+    directiveMet: summary.directiveMet,
+    revisionist: summary.revisionist,
+    champion: summary.champion,
+  };
 }
 
 export function scenarioTeamForRun(

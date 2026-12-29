@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { RewriteRunState, RewriteScenario } from '@hoop-rush/data-contracts';
+  import type { RewriteRunSummary } from '@hoop-rush/persistence';
   import {
     Archive,
     Clock3,
@@ -14,14 +15,13 @@
     Zap,
   } from '@lucide/svelte';
   import Button from '#lib/components/ui/Button.svelte';
-  import RewritePlayerFace from './RewritePlayerFace.svelte';
-  import RewriteTeamLogo from './RewriteTeamLogo.svelte';
+  import PlayerFace from '#lib/components/PlayerFace.svelte';
+  import TeamLogo from '#lib/components/TeamLogo.svelte';
   import {
     findPlayer,
     formatSigned,
     gradeTone,
     playoffFinishLabel,
-    rewriteFidelity,
     rewriteHistoryTracker,
     rewriteStoryMoments,
     scenarioYearParts,
@@ -37,7 +37,7 @@
   }: {
     scenario: RewriteScenario;
     run: RewriteRunState;
-    runs: readonly RewriteRunState[];
+    runs: readonly RewriteRunSummary[];
     onOpenReport: (runId: string) => void;
   } = $props();
 
@@ -68,9 +68,9 @@
   const completedAttempts = $derived(otherRuns.filter((entry) => entry.status === 'completed'));
   const activeOthersCount = $derived(otherRuns.filter((entry) => entry.status === 'active').length);
 
-  function recordOf(entry: RewriteRunState): string {
-    const fidelity = rewriteFidelity(entry, scenario);
-    return `${String(fidelity.wins)}–${String(fidelity.losses)}`;
+  function recordOf(entry: RewriteRunSummary): string {
+    if (entry.regularWins === null || entry.regularLosses === null) return '—';
+    return `${String(entry.regularWins)}–${String(entry.regularLosses)}`;
   }
 
   function momentLabel(kind: string): string {
@@ -107,17 +107,17 @@
   <!-- Dramatic Top Broadcast Banner: Your Run vs Real History -->
   <header class="rw-h-hero">
     <div class="rw-h-hero-left">
-      <RewriteTeamLogo {team} seasonKey={scenario.seasonKey} size="lg" eager />
+      <TeamLogo {team} seasonKey={scenario.seasonKey} size="lg" eager className="rw-logo" />
       <div>
         <p class="rw-kicker">FRANCHISE ARCHIVE &amp; TIMELINE · {scenario.seasonKey}</p>
         <h2 class="rw-h-title">{team.displayName}</h2>
         <p class="rw-h-sub">
           {scenario.directiveTitle} ·
-          <span class="rw-gold"
-            >Benchmark: {scenario.realWins}–{scenario.realLosses} ({playoffFinishLabel(
+          <span class="rw-gold">
+            Benchmark: {scenario.realWins}–{scenario.realLosses} ({playoffFinishLabel(
               scenario.realPlayoffFinish,
-            )})</span
-          >
+            )})
+          </span>
         </p>
       </div>
     </div>
@@ -245,7 +245,14 @@
           </div>
           {#if realStarPlayer !== null}
             <div class="rw-wall-cutout" aria-hidden="true">
-              <RewritePlayerFace player={realStarPlayer} size="fill" variant="cutout" eager />
+              <PlayerFace
+                player={realStarPlayer}
+                size="fill"
+                variant="cutout"
+                eager
+                legacyMask
+                class="rw-face"
+              />
             </div>
           {/if}
         </div>
@@ -311,31 +318,31 @@
         {:else}
           <ul class="rw-attempts">
             {#each completedAttempts as entry (entry.runId)}
-              {@const fidelity = rewriteFidelity(entry, scenario)}
-              <li class="rw-attempt" data-tone={gradeTone(fidelity.grade)}>
+              {@const entryGrade = entry.grade ?? 'fell-short'}
+              <li class="rw-attempt" data-tone={gradeTone(entryGrade)}>
                 <div class="rw-attempt-top">
                   <strong class="rw-attempt-rec">{recordOf(entry)}</strong>
-                  <span class="rw-attempt-stamp" data-tone={gradeTone(fidelity.grade)}>
-                    {fidelity.grade === 'rewrote'
+                  <span class="rw-attempt-stamp" data-tone={gradeTone(entryGrade)}>
+                    {entryGrade === 'rewrote'
                       ? 'REWROTE'
-                      : fidelity.grade === 'matched'
+                      : entryGrade === 'matched'
                         ? 'MATCHED'
                         : 'FELL SHORT'}
                   </span>
                 </div>
                 <p class="rw-attempt-meta">
-                  {playoffFinishLabel(fidelity.playoffFinish)}
-                  {#if fidelity.champion}
+                  {entry.playoffFinish === null
+                    ? 'Season complete'
+                    : playoffFinishLabel(entry.playoffFinish)}
+                  {#if entry.champion === true}
                     · <Crown size={11} aria-hidden="true" /> Champion
                   {/if}
-                  {#if fidelity.revisionist}
+                  {#if entry.revisionist === true}
                     · <Sparkles size={11} aria-hidden="true" /> Revisionist
                   {/if}
                 </p>
                 <p class="rw-attempt-date">
-                  {systemName(entry.coaching.systemId)} · {new Date(
-                    entry.updatedAtIso,
-                  ).toLocaleDateString()}
+                  {systemName(entry.systemId)} · {new Date(entry.updatedAtIso).toLocaleDateString()}
                 </p>
                 <Button tone="secondary" size="sm" onclick={() => onOpenReport(entry.runId)}>
                   <Archive size={13} aria-hidden="true" /> Open Report

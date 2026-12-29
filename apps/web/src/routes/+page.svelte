@@ -1,115 +1,27 @@
 <script lang="ts">
   import { homeModes } from '#lib/modes/catalog.js';
+  import { loadHomeResumeEntries } from '#lib/modes/resume.js';
+  import type { ModeResumeEntry } from '#lib/modes/types.js';
   import { onMount } from 'svelte';
   import { resolve } from '$app/paths';
   import { staticAsset } from '#lib/asset-url.js';
-  import type {
-    CapRushDraftState,
-    ClassicDraftState,
-    FullCourtDraftStage,
-    HavocCompletionState,
-    HoopRushManifest,
-    RewriteRunState,
-  } from '@hoop-rush/data-contracts';
+  import type { HoopRushManifest } from '@hoop-rush/data-contracts';
   import { franchiseAbbreviation } from '@hoop-rush/data-contracts';
   import { getManifest, warmPlayersIndex } from '#lib/data.js';
   import TierBadge from '#lib/components/TierBadge.svelte';
   import { variantLabel } from '#lib/draft-presentation.js';
   import { eraName } from '#lib/branding.js';
-  import type { ActiveRunCheckpoint, CompletedRunIndex } from '@hoop-rush/persistence';
+  import type { CompletedRunIndex } from '@hoop-rush/persistence';
   import HistoryEntryCard from '#lib/components/basketball/HistoryEntryCard.svelte';
   import ActionLink from '#lib/components/ui/ActionLink.svelte';
   import ModeCard from '#lib/components/ui/ModeCard.svelte';
   import PageShell from '#lib/components/ui/PageShell.svelte';
 
-  type HistoryPath =
-    'classic/history/' | 'sandbox/history/' | 'cap-rush/history/' | 'havoc/history/';
-  const historyLinks: Partial<Record<string, HistoryPath>> = {
-    classic: 'classic/history/',
-    sandbox: 'sandbox/history/',
-    'cap-rush': 'cap-rush/history/',
-    havoc: 'havoc/history/',
-  };
   const road = Array.from({ length: 82 }, (_, i) => i);
   const modes = homeModes();
   let manifest = $state<HoopRushManifest | null>(null);
-  let active = $state.raw<ActiveRunCheckpoint | null>(null);
-  let classicDraft = $state.raw<ClassicDraftState | null>(null);
   let recent = $state.raw<CompletedRunIndex[]>([]);
-  let capRushStage = $state<CapRushDraftState['stage'] | null>(null);
-  let havocStage = $state<HavocCompletionState | null>(null);
-  let fullCourtStage = $state<FullCourtDraftStage | null>(null);
-  let rewriteRun = $state.raw<RewriteRunState | null>(null);
-  type SavedEntryPath =
-    | 'rewrite/'
-    | 'classic/'
-    | 'classic/challenge/'
-    | 'sandbox/challenge/'
-    | 'cap-rush/'
-    | 'cap-rush/run/'
-    | 'cap-rush/result/'
-    | 'havoc/'
-    | 'havoc/run/'
-    | 'havoc/result/'
-    | 'full-court/';
-  const savedEntries = $derived.by(() => {
-    const entries: Partial<
-      Record<string, { href: SavedEntryPath; label: string; progress?: string }>
-    > = {};
-    if (rewriteRun !== null) {
-      entries.rewrite = {
-        href: 'rewrite/',
-        label: rewriteRun.status === 'completed' ? 'View season report' : 'Resume rewrite',
-        progress:
-          rewriteRun.status === 'completed'
-            ? 'Season complete'
-            : rewriteRun.completedRegularSlots >= 82
-              ? 'Postseason'
-              : `Game ${String(rewriteRun.completedRegularSlots + 1)} of 82`,
-      };
-    }
-    if (classicDraft?.status === 'drafting') {
-      entries.classic = {
-        href: 'classic/',
-        label: 'Resume draft',
-        progress: `Round ${classicDraft.round}/5`,
-      };
-    }
-    if (active?.status === 'active') {
-      entries[active.mode] = {
-        href: active.mode === 'classic' ? 'classic/challenge/' : 'sandbox/challenge/',
-        label: 'Resume season',
-        progress: `Game ${(active.gamesPlayed ?? 0) + 1} · ${active.aggregates.team.wins}–${active.aggregates.team.losses}`,
-      };
-    }
-    if (capRushStage === 'postseason' || capRushStage === 'locked') {
-      entries['cap-rush'] = {
-        href: 'cap-rush/run/',
-        label: capRushStage === 'postseason' ? 'Resume postseason' : 'Resume season',
-      };
-    } else if (capRushStage === 'completed') {
-      entries['cap-rush'] = { href: 'cap-rush/result/', label: 'View season report' };
-    } else if (capRushStage !== null && capRushStage !== 'abandoned') {
-      entries['cap-rush'] = { href: 'cap-rush/', label: 'Resume draft' };
-    }
-    if (havocStage === 'draft') {
-      entries.havoc = { href: 'havoc/', label: 'Resume draft' };
-    } else if (havocStage === 'season') {
-      entries.havoc = { href: 'havoc/run/', label: 'Resume season' };
-    } else if (havocStage === 'comparison' || havocStage === 'complete') {
-      entries.havoc = {
-        href: 'havoc/result/',
-        label: havocStage === 'complete' ? 'View season report' : 'Resume season report',
-      };
-    }
-    if (fullCourtStage !== null) {
-      entries['full-court'] = {
-        href: 'full-court/',
-        label: fullCourtStage === 'drafting' ? 'Resume draft' : 'Open season',
-      };
-    }
-    return entries;
-  });
+  let savedEntries = $state.raw<Record<string, ModeResumeEntry>>({});
   const playersIndexHrefs = new Set(
     modes.filter((mode) => mode.solo?.warmPlayersIndex).map((mode) => mode.solo!.href),
   );
@@ -139,31 +51,13 @@
       if (cancelled) return;
       void import('#lib/persistence.js')
         .then(async ({ getPersistence }) => {
-          const {
-            challengeRepository,
-            capRushRepository,
-            havocRepository,
-            fullCourtDraftRepository,
-            rewriteRepository,
-          } = getPersistence();
-          const [checkpoint, completed, draft, capRush, havoc, fullCourt, rewrite] =
-            await Promise.allSettled([
-              challengeRepository.loadActiveRunCheckpoint(),
-              challengeRepository.listCompletedRuns(3),
-              challengeRepository.loadClassicDraft(),
-              capRushRepository.loadActiveDraft(),
-              havocRepository.loadActiveRun(),
-              Promise.resolve().then(async () => {
-                const runId = await fullCourtDraftRepository.loadActiveRunId();
-                return runId === null ? null : fullCourtDraftRepository.load(runId);
-              }),
-              Promise.resolve().then(async () => {
-                const runId = await rewriteRepository.loadActiveRunId();
-                return runId === null ? null : rewriteRepository.loadRun(runId);
-              }),
-            ]);
+          const persistence = getPersistence();
+          const [entries, completed] = await Promise.allSettled([
+            loadHomeResumeEntries(modes, persistence),
+            persistence.challengeRepository.listCompletedRuns(3),
+          ]);
           if (cancelled) return;
-          if (checkpoint.status === 'fulfilled') active = checkpoint.value;
+          if (entries.status === 'fulfilled') savedEntries = entries.value;
           if (completed.status === 'fulfilled' && completed.value.length > 0) {
             recent = completed.value.slice(0, 3);
             void getManifest().then(
@@ -173,11 +67,6 @@
               () => {},
             );
           }
-          if (draft.status === 'fulfilled') classicDraft = draft.value?.draft ?? null;
-          if (capRush.status === 'fulfilled') capRushStage = capRush.value?.stage ?? null;
-          if (havoc.status === 'fulfilled') havocStage = havoc.value?.completionState ?? null;
-          if (fullCourt.status === 'fulfilled') fullCourtStage = fullCourt.value?.stage ?? null;
-          if (rewrite.status === 'fulfilled') rewriteRun = rewrite.value ?? null;
         })
         .catch(() => {});
     });
@@ -225,7 +114,7 @@
     {#each modes as mode (mode.id)}
       {#if mode.solo}
         {@const saved = savedEntries[mode.id]}
-        {@const history = historyLinks[mode.id]}
+        {@const history = mode.solo.history}
         <ModeCard
           href={saved ? resolve(saved.href) : resolve(mode.solo.href)}
           imageSrc={mode.discovery.artwork ? staticAsset(`/${mode.discovery.artwork}`) : null}
@@ -241,11 +130,13 @@
           {#snippet footer()}
             {#if history}
               <ActionLink
-                href={resolve(history)}
+                href={resolve(history.href)}
                 aria-label={`${mode.label} run history`}
                 tone="ghost"
-                size="sm">Run history</ActionLink
+                size="sm"
               >
+                {history.label ?? 'Run history'}
+              </ActionLink>
             {/if}
           {/snippet}
         </ModeCard>

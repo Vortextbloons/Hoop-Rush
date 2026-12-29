@@ -1,86 +1,38 @@
-import { GameExecution } from './game-execution.ts';
 import { canonicalJson, idSchema, type CommandId, type Id } from '@hoop-rush/data-contracts';
-import {
-  CoalescedTask,
-  SessionEvents,
-  TickLoop,
-  intervalTickScheduler,
-  type TickScheduler,
-} from '../runtime/index.ts';
-import {
-  RoomLifecycle,
-  shouldCreateRematch,
-  type RoomAttachment,
-  type RoomSessionRepository,
-  type RoomSessionTransport,
-} from './room-lifecycle.ts';
+import { GameExecution } from './game-execution.ts';
 import {
   otherSeriesParticipant,
   proposalsForGame,
-  SeriesCoordinator,
   withVerificationEntry,
-  type SeriesMember,
   type SeriesParticipantId,
 } from './series-coordinator.ts';
 import { type RecoveredCommandReceipt } from './command-execution.ts';
-import { PendingReadyCoordinator } from './pending-ready.ts';
 import { DeadlineRecovery } from './deadline-recovery.ts';
 import { RoomActions } from './room-actions.ts';
-import { RoomSynchronization } from './room-synchronization.ts';
+import { shouldCreateRematch } from './room-lifecycle.ts';
+import {
+  RoomSession,
+  type RoomSessionConfig,
+  type RoomSessionDeps,
+  type RoomSessionModel,
+  type RoomSyncTransport,
+  type SeriesGameOutput,
+  type SeriesVerification,
+} from './room-session.ts';
 
-const TICK_MS = 250;
-
-export interface SeriesGameOutput {
-  gameNumber: number;
-  resultDigest: string;
-  tapeDigest: string;
-  inputDigest: string;
-}
-
-export interface SeriesBroadcast {
-  gameNumber: number;
-  durationMs: number;
-  startedAtIso: string;
-}
-
-export interface SeriesDeadline {
-  cursor: string;
-  participantId: SeriesParticipantId;
-}
-
-export interface SeriesRoomSnapshotBase {
-  roomId: string;
-  revision: number;
-  commandCount?: number;
-  phase: string;
-  members: readonly SeriesMember[];
-  deadline: (SeriesDeadline & { deadlineAt?: string; at?: string }) | null;
-  broadcast?: {
-    gameNumber: number;
-    durationMs: number;
-    startedAtIso?: string;
-    startedAt?: string;
-  } | null;
-  series?: unknown;
-  successorRoomId?: string | null;
-}
-
-export interface SeriesSessionCommand {
-  commandId: string;
-  actorParticipantId: SeriesParticipantId;
-  payload: { kind: string };
-  ordinal?: number;
-}
-
-export interface SeriesVerification {
-  gameNumber: number;
-}
-
-export interface SeriesSyncResult<TSnapshot, TCommand> {
-  snapshot: TSnapshot;
-  commands: TCommand[];
-  commandCount?: number;
-}
+export type {
+  RoomSessionConfig,
+  RoomSessionDeps,
+  RoomSessionModel,
+  RoomSyncTransport,
+  SeriesBroadcast,
+  SeriesDeadline,
+  SeriesGameOutput,
+  SeriesRoomSnapshotBase,
+  SeriesSessionCommand,
+  SeriesSyncResult,
+  SeriesVerification,
+} from './room-session.ts';
 
 export interface SeriesRoomTransport<
   TSnapshot,
@@ -88,8 +40,7 @@ export interface SeriesRoomTransport<
   TTransient,
   TPayload,
   TCommand,
-> extends RoomSessionTransport<TSnapshot, TMembership, TTransient> {
-  sync(roomId: string, afterOrdinal?: number): Promise<SeriesSyncResult<TSnapshot, TCommand>>;
+> extends RoomSyncTransport<TSnapshot, TMembership, TTransient, TCommand> {
   submitCommand(command: TCommand): Promise<RecoveredCommandReceipt>;
   commitFallback(
     roomId: string,
@@ -114,37 +65,30 @@ export interface SeriesRoomSessionDeps<
   TStoredVerification,
   TCompleted,
   TResultRow,
+> extends RoomSessionDeps<
+  TMembership,
+  TSnapshot,
+  TTransient,
+  TCommand,
+  TStoredVerification,
+  TCompleted,
+  TResultRow
 > {
-  now: () => number;
-  newCommandId: () => string;
-  friendlyError: (error: unknown) => string;
-  loadMembership: (roomId: string) => TMembership | null;
-  saveMembership: (membership: TMembership) => void;
-  rememberRematch?: (previousRoomId: string, membership: TMembership) => Promise<void>;
-  scheduleTick?: TickScheduler;
   transport: SeriesRoomTransport<TSnapshot, TMembership, TTransient, TPayload, TCommand>;
-  repository: RoomSessionRepository<TStoredVerification, TCompleted, TResultRow>;
-  runner?: { dispose(): void };
+  rememberRematch?: (previousRoomId: string, membership: TMembership) => Promise<void>;
 }
 
 /**
- * Shared Draft Duel / Havoc room mechanics: attach, coalesced sync, deadline
- * recovery, playback, negotiate-and-confirm, readiness, and rematch/leave
- * actions. Mode subclasses own their draft/result rules and command payloads;
- * everything here is derived from the same room/job/playback contract.
+ * Series execution on top of the shared synchronization base: game simulation
+ * pipeline, negotiate-and-confirm, readiness, deadline recovery, and
+ * automatic rematch creation. Draft Duel and Havoc own only their draft rules
+ * and command payloads; modes whose execution diverges (Fixed Five) build on
+ * `RoomSession` directly instead of implementing these hooks as no-ops.
  */
-export interface SeriesRoomModel {
-  snapshot: SeriesRoomSnapshotBase;
-  phase: string;
+export interface SeriesRoomModel extends RoomSessionModel {
   output: SeriesGameOutput;
-  resultRow: unknown;
   payload: unknown;
-  command: SeriesSessionCommand;
   verification: SeriesVerification;
-  storedVerification: unknown;
-  completed: unknown;
-  membership: { participantId: SeriesParticipantId };
-  transient: unknown;
 }
 
 export abstract class SeriesRoomSession<
@@ -159,87 +103,31 @@ export abstract class SeriesRoomSession<
     TMode['completed'],
     TMode['resultRow']
   >,
-> {
-  protected readonly deps: TDeps;
-  protected readonly events: SessionEvents<TMode['transient']>;
-  protected readonly lifecycle: RoomLifecycle;
-  protected attachment: RoomAttachment | null = null;
-  protected readonly seriesFlow: SeriesCoordinator;
+> extends RoomSession<TMode, TDeps> {
   private readonly actions = new RoomActions();
-  private readonly synchronization = new RoomSynchronization<TMode['snapshot'], TMode['command']>();
-  protected readonly syncTask: CoalescedTask;
-  protected readonly tickLoop: TickLoop;
-  protected snapshot: TMode['snapshot'] | null = null;
-  protected participantId: SeriesParticipantId | null = null;
-  protected get commands(): TMode['command'][] {
-    return this.synchronization.commands;
+  protected readonly games = new GameExecution<TMode['output']>();
+  protected get outputs(): Record<number, TMode['output']> {
+    return this.games.getOutputs();
   }
-  protected get persistedCommandCount(): number {
-    return this.synchronization.persistedCount;
-  }
-  protected savedActiveKey: string | null = null;
   protected verification: TMode['verification'][] = [];
   protected completed: TMode['completed'] | null = null;
   protected get busy(): boolean {
     return this.actions.busy;
   }
-  protected error: string | null = null;
-  protected notice: string | null = null;
   protected integrityFailed = false;
-  protected progress = 0;
-  protected readonly games = new GameExecution<TMode['output']>();
-  protected get outputs(): Record<number, TMode['output']> {
-    return this.games.getOutputs();
-  }
-  protected now: number;
   protected readonly deadlineRecovery = new DeadlineRecovery();
   protected rematchRetryAtMs = 0;
-  protected readonly pendingReady: PendingReadyCoordinator;
-  protected seenBroadcastGame: number | null = null;
   protected completedPersisted = false;
-  protected disposed = false;
-  protected roomId: Id | null = null;
+  protected savedActiveKey: string | null = null;
 
-  private readonly retryMs: number;
-  private readonly readyWindowMs: number;
-
-  protected constructor(
-    deps: TDeps,
-    config: { retryMs: number; holdMs: number; readyWindowMs: number; tickMs?: number },
-  ) {
-    this.deps = deps;
-    this.retryMs = config.retryMs;
-    this.readyWindowMs = config.readyWindowMs;
-    this.events = new SessionEvents<TMode['transient']>();
-    this.lifecycle = new RoomLifecycle(() => {
-      this.publish();
-    });
-    this.seriesFlow = new SeriesCoordinator(deps.now, config.retryMs);
-    this.seriesFlow.holdMs = config.holdMs;
-    this.now = deps.now();
-    this.pendingReady = new PendingReadyCoordinator(config.retryMs, () => {
-      void this.readyForNextGame();
-    });
-    this.syncTask = new CoalescedTask(() => this.runSync());
-    this.tickLoop = new TickLoop(
-      deps.scheduleTick ?? intervalTickScheduler,
-      config.tickMs ?? TICK_MS,
-      () => {
-        this.now = this.deps.now();
-        this.publish();
-        this.tick();
-      },
-    );
+  protected constructor(deps: TDeps, config: RoomSessionConfig) {
+    super(deps, config);
   }
 
-  protected abstract readonly missingMembershipMessage: string;
-  protected abstract readonly rejectedLabel: string;
-
-  protected abstract loadAssets(): Promise<void>;
   protected abstract hasAssets(): boolean;
-  protected abstract resetModeState(): void;
-  protected abstract setVerification(verification: TMode['storedVerification']): void;
+  protected abstract shouldRebuildDraft(commandsChanged: boolean): boolean;
   protected abstract mergeOutputs(rows: readonly TMode['resultRow'][]): void;
+  protected abstract setVerification(verification: TMode['storedVerification']): void;
   protected abstract currentGameNumber(): number | null;
   protected abstract dueDeadline(): { cursor: string } | null;
   protected abstract deadlineFallback(cursor: string): TMode['payload'] | null;
@@ -250,13 +138,6 @@ export abstract class SeriesRoomSession<
     roomId: Id,
     participantId: SeriesParticipantId,
   ): TMode['command'];
-  protected abstract shouldRebuildDraft(commandsChanged: boolean): boolean;
-  protected abstract appendCommands(
-    roomId: string,
-    commands: readonly TMode['command'][],
-  ): Promise<void>;
-  protected abstract persistActive(): Promise<void>;
-  protected abstract rebuildDraft(): void;
   protected abstract saveVerification(entries: readonly TMode['verification'][]): void;
   protected abstract readyNextPayload(gameNumber: number): TMode['payload'];
   protected abstract confirmPayload(output: TMode['output'], verified: boolean): TMode['payload'];
@@ -265,14 +146,25 @@ export abstract class SeriesRoomSession<
   /**
    * Produce one game's output for a game number.
    *
-   * Milestone 5: this is the only part of the simulation pipeline that differs
-   * between series modes. Draft Duel resolves home court from the series and
+   * This is the only part of the simulation pipeline that differs between
+   * series modes. Draft Duel resolves home court from the series and
    * simulates from rosters; Havoc builds both teams from the draft. Everything
    * around it — attachment checks, phase gating, job de-duplication, persistence
    * before publication, cancellation, and error reporting — is identical and
    * is composed here through `GameExecution`.
    */
   protected abstract simulateGame(gameNumber: number): Promise<TMode['output']>;
+
+  /** Persist a freshly simulated output before it may be published. */
+  protected abstract persistOutput(output: TMode['output']): Promise<void>;
+
+  protected override restoreStoredState(stored: TMode['storedVerification']): void {
+    this.setVerification(stored);
+  }
+
+  protected override onCompletedRestored(completed: TMode['completed']): void {
+    this.setCompleted(completed);
+  }
 
   protected setCompleted(completed: TMode['completed']): void {
     this.completed = completed;
@@ -284,9 +176,6 @@ export abstract class SeriesRoomSession<
     if (gameNumber === null) return null;
     return this.outputs[gameNumber] ?? null;
   }
-
-  /** Persist a freshly simulated output before it may be published. */
-  protected abstract persistOutput(output: TMode['output']): Promise<void>;
 
   protected async createRoomWith<TCode>(
     create: () => Promise<{
@@ -349,7 +238,7 @@ export abstract class SeriesRoomSession<
    * already committed game — resume re-reads the durable cursor to decide
    * whether another job is needed.
    */
-  protected async runGamePipeline(): Promise<void> {
+  protected override async runGamePipeline(): Promise<void> {
     const attachment = this.attachment;
     if (!attachment?.current()) return;
     const snapshot = this.snapshot;
@@ -382,116 +271,6 @@ export abstract class SeriesRoomSession<
     }
   }
 
-  protected ordinalOf?: (command: TMode['command']) => number;
-  protected onSnapshot?: (snapshot: TMode['snapshot']) => void;
-
-  subscribe(listener: () => void): () => void {
-    return this.events.subscribe(listener);
-  }
-
-  subscribeTransient(listener: (event: TMode['transient']) => void): () => void {
-    return this.events.subscribeTransient(listener);
-  }
-
-  refresh(): Promise<void> {
-    return this.lifecycle.reconnect();
-  }
-
-  /**
-   * Retry opening the room after attach failed (for example a rejected asset
-   * load). The cached failure is forgotten by the asset loader itself, so this
-   * reruns resume, assets, and the initial sync without a page reload.
-   */
-  async retryAttach(): Promise<void> {
-    const roomId = this.roomId;
-    if (this.disposed || roomId === null) return;
-    this.attachment = null;
-    await this.attach(roomId);
-  }
-
-  async attach(roomId: string): Promise<void> {
-    if (this.disposed) return;
-    if (this.attachment?.roomId === roomId && this.attachment.current()) return;
-    const attachment = this.lifecycle.begin(roomId);
-    this.attachment = attachment;
-    this.resetForAttach();
-    this.roomId = idSchema.parse(roomId);
-    const transport = this.deps.transport;
-    const repository = this.deps.repository;
-    try {
-      await this.loadAssets();
-      if (!attachment.current()) return;
-      const membership = this.deps.loadMembership(roomId);
-      if (!membership && this.membershipRequired()) {
-        this.error = this.missingMembershipMessage;
-        this.publish();
-        return;
-      }
-      const resumed = await transport.resume(roomId);
-      if (!attachment.current()) return;
-      this.participantId = resumed.membership.participantId;
-      this.deps.saveMembership(resumed.membership);
-      this.applySnapshot(resumed.snapshot);
-      if (!this.afterResume()) {
-        this.publish();
-        return;
-      }
-      const restored = await repository.loadActive(roomId);
-      if (!attachment.current()) return;
-      if (restored) this.setVerification(restored);
-      const completed = await repository.loadCompleted(roomId);
-      if (!attachment.current()) return;
-      if (completed) this.setCompleted(completed);
-      const rows = await repository.loadResults(roomId);
-      if (!attachment.current()) return;
-      if (rows.length > 0) this.mergeOutputs(rows);
-      this.lifecycle.track(
-        attachment,
-        transport.subscribe(
-          roomId,
-          () => {
-            if (!attachment.current()) return;
-            void this.syncFromServer();
-          },
-          (error) => {
-            if (!attachment.current()) return;
-            this.lifecycle.failed(attachment);
-            this.error = this.deps.friendlyError(error);
-            this.publish();
-          },
-        ).unsubscribe,
-      );
-      this.lifecycle.track(
-        attachment,
-        transport.subscribeTransient(roomId, (event) => {
-          if (!attachment.current()) return;
-          this.emitTransient(event);
-        }).unsubscribe,
-      );
-      await this.syncFromServer();
-      if (!attachment.current()) return;
-      this.lifecycle.connected(attachment);
-      this.lifecycle.configureRefresh(
-        attachment,
-        () => this.syncFromServer(),
-        this.deps.scheduleTick ?? intervalTickScheduler,
-        15_000,
-      );
-      this.startTimers();
-      this.publish();
-    } catch (error) {
-      if (!attachment.current()) return;
-      this.lifecycle.failed(attachment);
-      this.error = this.deps.friendlyError(error);
-      this.publish();
-    }
-  }
-
-  setError(message: string | null): void {
-    this.error = message;
-    this.publish();
-  }
-
   protected async runBusy<T>(action: () => Promise<T>): Promise<T | null> {
     if (this.disposed || this.busy) return null;
     const isDisposed = () => this.disposed;
@@ -503,10 +282,6 @@ export abstract class SeriesRoomSession<
     if (outcome.kind === 'failed') this.error = this.deps.friendlyError(outcome.error);
     this.publish();
     return outcome.kind === 'succeeded' ? outcome.value : null;
-  }
-
-  protected shouldPersistActive(): boolean {
-    return true;
   }
 
   protected broadcastStartPayload(gameNumber: number, auto: boolean): TMode['payload'] {
@@ -542,11 +317,20 @@ export abstract class SeriesRoomSession<
     if (this.attachment?.current()) this.applySnapshot(rematched.snapshot);
   }
 
-  protected onDispose(): void {
-    this.deps.runner?.dispose();
+  protected override afterRebuild(): Promise<void> {
+    if (!this.shouldCreateRematchNow()) return Promise.resolve();
+    this.rematchRetryAtMs = this.deps.now() + this.retryMs;
+    const roomId = this.attachment?.roomId;
+    if (roomId === undefined) return Promise.resolve();
+    return this.rematchAndResume(roomId);
   }
 
-  async readyForNextGame(): Promise<void> {
+  protected override afterSynchronized(): void {
+    this.maybeProposeOrConfirm();
+    this.maybeReadyNextGame();
+  }
+
+  override async readyForNextGame(): Promise<void> {
     if (this.phase() !== 'lineup-showdown' && this.phase() !== 'preparing-game') return;
     const gameNumber = this.currentGameNumber();
     if (gameNumber === null) return;
@@ -634,22 +418,6 @@ export abstract class SeriesRoomSession<
     this.maybeProposeOrConfirm();
   }
 
-  dispose(): void {
-    this.disposed = true;
-    this.lifecycle.dispose();
-    this.tickLoop.dispose();
-    this.events.dispose();
-    this.onDispose();
-  }
-
-  protected publish(): void {
-    if (!this.disposed) this.events.publish();
-  }
-
-  protected emitTransient(event: TMode['transient']): void {
-    this.events.emitTransient(event);
-  }
-
   protected phase(): TMode['phase'] {
     return this.snapshot?.phase ?? 'lobby';
   }
@@ -670,18 +438,6 @@ export abstract class SeriesRoomSession<
       opponentReady: this.opponentReady(),
       readyCountdownMs: this.readyCountdownMs(),
       deadlineMsLeft: this.deadlineMsLeft(),
-    };
-  }
-
-  protected currentBroadcast(): SeriesBroadcast | null {
-    const broadcast = this.snapshot?.broadcast;
-    if (!broadcast) return null;
-    const startedAtIso = broadcast.startedAtIso ?? broadcast.startedAt;
-    if (startedAtIso === undefined) return null;
-    return {
-      gameNumber: broadcast.gameNumber,
-      durationMs: broadcast.durationMs,
-      startedAtIso,
     };
   }
 
@@ -723,43 +479,6 @@ export abstract class SeriesRoomSession<
       gameNumber: output?.gameNumber ?? null,
       approved: output !== null && this.continueApproved(output.gameNumber),
     });
-  }
-
-  protected applySnapshot(snapshot: TMode['snapshot'], publish = true): void {
-    if (
-      this.disposed ||
-      snapshot.roomId !== this.roomId ||
-      (this.snapshot && snapshot.revision < this.snapshot.revision)
-    ) {
-      return;
-    }
-    const broadcastGame = snapshot.broadcast?.gameNumber ?? null;
-    const resumedAtResults =
-      snapshot.phase === 'game-results' &&
-      broadcastGame !== null &&
-      this.seenBroadcastGame !== broadcastGame;
-    this.snapshot =
-      this.snapshot && canonicalJson(this.snapshot.series) === canonicalJson(snapshot.series)
-        ? { ...snapshot, series: this.snapshot.series }
-        : snapshot;
-    if (this.seriesFlow.observe(snapshot.phase, broadcastGame)) {
-      this.progress = 0;
-    }
-    if (broadcastGame !== null) this.seenBroadcastGame = broadcastGame;
-    if (resumedAtResults) {
-      this.seriesFlow.playback.resumeReview(this.deps.now());
-    }
-    this.onSnapshot?.(snapshot);
-    if (publish) this.publish();
-  }
-
-  protected startTimers(): void {
-    this.tickLoop.start();
-  }
-
-  protected syncFromServer(): Promise<void> {
-    if (this.disposed || !this.roomId || !this.hasAssets()) return Promise.resolve();
-    return this.syncTask.request();
   }
 
   protected recordVerification(
@@ -866,30 +585,22 @@ export abstract class SeriesRoomSession<
     }
   }
 
-  private resetForAttach(): void {
-    this.tickLoop.dispose();
-    this.seriesFlow.reset();
+  protected abstract readonly rejectedLabel: string;
+
+  protected override resetForAttach(): void {
+    super.resetForAttach();
     this.games.reset();
     this.actions.reset();
-    this.synchronization.reset();
-    this.snapshot = null;
-    this.participantId = null;
     this.verification = [];
     this.completed = null;
     this.savedActiveKey = null;
     this.completedPersisted = false;
-    this.progress = 0;
-    this.error = null;
-    this.notice = null;
     this.integrityFailed = false;
     this.deadlineRecovery.reset();
     this.rematchRetryAtMs = 0;
-    this.pendingReady.reset();
-    this.seenBroadcastGame = null;
-    this.resetModeState();
   }
 
-  protected tick(): void {
+  protected override tick(): void {
     if (this.disposed || this.busy) return;
     if (this.shouldCreateRematchNow()) void this.syncFromServer();
     this.maybeProposeOrConfirm();
@@ -922,100 +633,5 @@ export abstract class SeriesRoomSession<
       resolveTimeout: () => this.deps.transport.resolveTimeout(attachment.roomId),
       sync: () => this.syncFromServer(),
     });
-  }
-
-  private async runSync(): Promise<void> {
-    if (this.disposed || !this.roomId || !this.hasAssets()) return;
-    const attachment = this.attachment;
-    if (!attachment?.current()) return;
-    this.onBeforeSync();
-    const roomId = attachment.roomId;
-    const isDisposed = () => !attachment.current();
-    try {
-      const resumed = await this.synchronization.fetch({
-        current: attachment.current,
-        revision: () => this.snapshot?.revision ?? -1,
-        ordinalOf: this.ordinalOf,
-        tolerateIncomplete: this.tolerateIncompleteSync(),
-        sync: (ordinal) => this.deps.transport.sync(roomId, ordinal),
-      });
-      if (isDisposed()) return;
-      if (resumed === null) {
-        void this.syncFromServer();
-        return;
-      }
-      this.lifecycle.connected(attachment);
-      this.error = null;
-      const commandsChanged = resumed.commandsChanged;
-      this.applySnapshot(resumed.snapshot, false);
-      if (!this.afterSnapshotCompatible()) return;
-      if (this.shouldRebuildDraft(commandsChanged)) this.rebuildDraft();
-      if (this.shouldCreateRematchNow()) {
-        this.rematchRetryAtMs = this.deps.now() + this.retryMs;
-        await this.rematchAndResume(roomId);
-        if (isDisposed()) return;
-      }
-      if (this.shouldPersistActive()) {
-        if (
-          !(await this.synchronization.persist(attachment.current, (commands) =>
-            this.appendCommands(roomId, commands),
-          ))
-        )
-          return;
-        await this.runGamePipeline();
-        if (isDisposed()) return;
-        await this.persistActive();
-      }
-      if (isDisposed()) return;
-      this.maybeProposeOrConfirm();
-      this.maybeReadyNextGame();
-      this.publish();
-    } catch (error) {
-      if (isDisposed()) return;
-      this.lifecycle.failed(attachment);
-      this.error = this.deps.friendlyError(error);
-      this.publish();
-    } finally {
-      this.onAfterSync();
-    }
-  }
-
-  protected afterResume(): boolean {
-    return true;
-  }
-
-  /**
-   * Whether attach refuses to resume without a locally stored membership.
-   * Fixed Five historically resumes from the server membership alone.
-   */
-  protected membershipRequired(): boolean {
-    return true;
-  }
-
-  /**
-   * Whether a sync whose snapshot is ahead of the fetched command log may
-   * still apply the snapshot (the log catches up on a later sync). Fixed Five
-   * historically reconciled that way; series modes stay strict.
-   */
-  protected tolerateIncompleteSync(): boolean {
-    return false;
-  }
-
-  /** Seed the command log from durable storage before the first sync. */
-  protected seedSynchronization(
-    commands: readonly TMode['command'][],
-    persistedCount: number,
-  ): void {
-    this.synchronization.seed(commands, persistedCount);
-  }
-
-  /** Hook run when a sync attempt starts (after disposal/asset guards). */
-  protected onBeforeSync(): void {}
-
-  /** Hook run when a sync attempt settles, on success or failure. */
-  protected onAfterSync(): void {}
-
-  protected afterSnapshotCompatible(): boolean {
-    return true;
   }
 }

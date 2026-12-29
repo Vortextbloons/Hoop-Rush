@@ -15,7 +15,7 @@
   import { loadLobbyId } from '#lib/features/multiplayer/multiplayer-lobby.js';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
-  import { ArrowRight, Clock, LogOut, Shuffle } from '@lucide/svelte';
+  import { ArrowRight, Clock, Shuffle } from '@lucide/svelte';
   import { HAVOC_MULTIPLAYER_SHOWDOWN_MS } from '@hoop-rush/data-contracts';
   import type { ReactionKey } from '@hoop-rush/application/havoc-multiplayer';
   import HavocLineupLock from '#lib/features/havoc/HavocLineupLock.svelte';
@@ -37,12 +37,9 @@
   } from '#lib/features/havoc-multiplayer/havoc-multiplayer-room-view.js';
   import { havocLineupSlotsFromPicks } from '@hoop-rush/application/havoc';
   import Button from '#lib/components/ui/Button.svelte';
-  import ActionLink from '#lib/components/ui/ActionLink.svelte';
-  import ActionRow from '#lib/components/ui/ActionRow.svelte';
   import PageShell from '#lib/components/ui/PageShell.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
-  import Alert from '#lib/components/ui/Alert.svelte';
 
   const REACTIONS: { key: ReactionKey; label: string; glyph: string }[] = [
     { key: 'hype', label: 'Hype', glyph: '🔥' },
@@ -230,13 +227,6 @@
   </div>
 {/snippet}
 
-{#snippet simError()}
-  {#if controller.error}
-    <Alert tone="danger">{controller.error}</Alert>
-    <Button type="button" onclick={() => void controller.refresh()}>Retry simulation</Button>
-  {/if}
-{/snippet}
-
 <PageShell as="section" width="full" padding="lg" class="hm-room">
   <RoomNav target="multiplayer/" label="Multiplayer" />
 
@@ -248,19 +238,14 @@
       description="Loading the Havoc catalog and room settings…"
     />
   {:else if !controller.snapshot}
-    <RoomGateState eyebrow="Havoc room" title="Couldn’t open this room">
-      <Alert tone="danger">{controller.error}</Alert>
-      <ActionRow>
-        {#snippet primary()}
-          <Button type="button" onclick={() => void controller.retryAttach()}>Try again</Button>
-        {/snippet}
-        {#snippet tertiary()}
-          <ActionLink href={resolve('/multiplayer')} tone="secondary">
-            Back to multiplayer <ArrowRight size={16} aria-hidden="true" />
-          </ActionLink>
-        {/snippet}
-      </ActionRow>
-    </RoomGateState>
+    <RoomGateState
+      eyebrow="Havoc room"
+      title="Couldn’t open this room"
+      error={controller.error}
+      onretry={() => void controller.retryAttach()}
+      backHref={resolve('/multiplayer')}
+      backLabel="Back to multiplayer"
+    />
   {:else}
     <RoomShell
       profileKind="havoc-multiplayer"
@@ -365,21 +350,17 @@
         eyebrow="Havoc room"
         title="Room expired"
         description="Your local saves are kept. Create a new room to play again."
-      >
-        <ActionLink href={resolve('/multiplayer')}>
-          New Havoc room <ArrowRight size={16} aria-hidden="true" />
-        </ActionLink>
-      </RoomGateState>
+        backHref={resolve('/multiplayer')}
+        backLabel="New Havoc room"
+      />
     {:else if phase === 'integrity-failed'}
       <RoomGateState
         eyebrow="Havoc room"
         title="Results could not be verified"
         description="The two simulations disagreed. Neither result has been accepted."
-      >
-        <ActionLink href={resolve('/multiplayer')}>
-          New Havoc room <ArrowRight size={16} aria-hidden="true" />
-        </ActionLink>
-      </RoomGateState>
+        backHref={resolve('/multiplayer')}
+        backLabel="New Havoc room"
+      />
     {:else}
       {#if controller.series}
         <div class="my-4.5">
@@ -466,9 +447,9 @@
                 >
                   <Shuffle size={16} aria-hidden="true" /> New choices
                 </Button>
-                <span class="text-xs text-muted-foreground"
-                  >{rerollsUsed === 0 ? 1 : 0} of 1 reroll left</span
-                >
+                <span class="text-xs text-muted-foreground">
+                  {rerollsUsed === 0 ? 1 : 0} of 1 reroll left
+                </span>
               </div>
 
               <ReactionBar
@@ -584,7 +565,7 @@
                 Both sides run the same game locally. The tape starts as soon as your simulation
                 lands.
               </p>
-              {@render simError()}
+              <RoomNotices error={controller.error} onretry={() => void controller.refresh()} />
             </Panel>
           {:else if phase === 'game-results'}
             {#if controller.currentOutput && controller.series}
@@ -608,7 +589,7 @@
                 aria-label="Game results loading"
               >
                 <p class="text-sm text-muted-foreground" role="status">Loading the game result…</p>
-                {@render simError()}
+                <RoomNotices error={controller.error} onretry={() => void controller.refresh()} />
               </Panel>
             {/if}
           {:else if phase === 'championship'}
@@ -654,11 +635,12 @@
         </div>
       </div>
 
-      <footer class="mt-6 border-t border-line-soft pt-4.5">
-        <Button type="button" tone="secondary" onclick={leaveRoom} disabled={controller.busy}>
-          <LogOut size={14} aria-hidden="true" /> Leave room
-        </Button>
-      </footer>
+      <RoomManageActions
+        footer
+        class="mt-6 border-t border-line-soft pt-4.5"
+        busy={controller.busy}
+        onleave={leaveRoom}
+      />
     {/if}
   {/if}
 </PageShell>

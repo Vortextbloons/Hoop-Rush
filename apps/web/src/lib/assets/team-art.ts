@@ -1,33 +1,7 @@
-import type {
-  HoopRushManifest,
-  PeakPlayerSeason,
-  PlayersIndexEntry,
-} from '@hoop-rush/data-contracts';
-import { cachedAssets } from '#lib/assets/cached-assets.js';
-import { getManifest, getPlayersIndex } from '#lib/data.js';
+import type { HoopRushManifest } from '@hoop-rush/data-contracts';
 
-export interface RewriteArt {
-  readonly manifest: HoopRushManifest;
-  readonly playersById: ReadonlyMap<string, PlayersIndexEntry>;
-}
-
-const defaultArt = cachedAssets(async (): Promise<RewriteArt> => {
-  const [manifest, playersIndex] = await Promise.all([
-    getManifest(),
-    getPlayersIndex().catch(() => null),
-  ]);
-  const playersById = new Map<string, PlayersIndexEntry>();
-  for (const entry of playersIndex?.players ?? []) {
-    if (!playersById.has(entry.playerId)) playersById.set(entry.playerId, entry);
-  }
-  return { manifest, playersById };
-});
-
-export function loadRewriteArt(): Promise<RewriteArt> {
-  return defaultArt.load();
-}
-
-export function rewriteTeamExternalId(
+/** Modern NBA CDN id for a franchise, used to build official logo URLs. */
+export function franchiseTeamExternalId(
   manifest: HoopRushManifest,
   franchiseId: string,
 ): string | null {
@@ -44,9 +18,9 @@ export function rewriteTeamExternalId(
  *    their actual era logo instead of the modern franchise mark.
  * 2. When no historical mark exists (or as fallback), prefers NBA CDN's official
  *    dark-surface vector (`global/D/logo.svg`) so black wordmarks (Spurs, Bulls, Nets)
- *    stay razor-sharp on obsidian UI, then `global/L/logo.svg`.
+ *    stay razor-sharp on dark UI, then `global/L/logo.svg`.
  */
-export function rewriteTeamLogoCandidates(
+export function teamLogoCandidates(
   manifest: HoopRushManifest,
   franchiseId: string,
   seasonKey: string,
@@ -73,21 +47,14 @@ export function rewriteTeamLogoCandidates(
       }
     }
   }
-  const externalId = rewriteTeamExternalId(manifest, franchiseId);
+  const externalId = franchiseTeamExternalId(manifest, franchiseId);
   if (externalId !== null) {
     pushUnique(modernDark, `https://cdn.nba.com/logos/nba/${externalId}/global/D/logo.svg`);
   }
   return [...historical, ...modernDark, ...modernLight];
 }
 
-export function rewriteHeadshotPlayer(
-  art: RewriteArt,
-  player: { readonly playerId: string; readonly playerExternalId: string },
-): Pick<PeakPlayerSeason, 'playerId' | 'playerExternalId' | 'altIds'> {
-  const entry = art.playersById.get(player.playerId);
-  return {
-    playerId: player.playerId,
-    playerExternalId: player.playerExternalId,
-    altIds: entry?.altIds ?? { nbaHeadshotAvailable: true, photoUrl: null },
-  } as Pick<PeakPlayerSeason, 'playerId' | 'playerExternalId' | 'altIds'>;
+/** Historical crests are often legacy raster GIFs rather than crisp SVGs. */
+export function isLegacyRasterLogoUrl(url: string): boolean {
+  return url.toLowerCase().endsWith('.gif');
 }

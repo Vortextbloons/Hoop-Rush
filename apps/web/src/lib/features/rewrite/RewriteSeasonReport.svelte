@@ -5,17 +5,21 @@
     Award,
     CheckCircle2,
     CircleSlash,
-    Crown,
     History,
     RotateCcw,
     Sparkles,
     Trophy,
     XCircle,
   } from '@lucide/svelte';
+  import BroadcastStatTile from '#lib/components/screens/BroadcastStatTile.svelte';
+  import ChampionshipClothBanner from '#lib/components/screens/ChampionshipClothBanner.svelte';
+  import ComparisonTable from '#lib/components/screens/ComparisonTable.svelte';
+  import StoryMomentsList from '#lib/components/screens/StoryMomentsList.svelte';
   import Button from '#lib/components/ui/Button.svelte';
+  import Panel from '#lib/components/ui/Panel.svelte';
   import RewriteAwardsCeremony from './RewriteAwardsCeremony.svelte';
   import RewriteBracket from './RewriteBracket.svelte';
-  import RewriteTeamLogo from './RewriteTeamLogo.svelte';
+  import TeamLogo from '#lib/components/TeamLogo.svelte';
   import {
     REWRITE_FIDELITY_COPY,
     playoffFinishLabel,
@@ -60,9 +64,9 @@
 <div class="rw-report-page" style={themeVars(scenario)}>
   <header class="rw-report-hero">
     <div class="rw-report-hero-main">
-      <p class="rw-kicker">Rewrite season report · {scenario.seasonKey}</p>
+      <p class="bcast-kicker">Rewrite season report · {scenario.seasonKey}</p>
       <div class="rw-report-team-row">
-        <RewriteTeamLogo {team} seasonKey={scenario.seasonKey} size="hero" eager />
+        <TeamLogo {team} seasonKey={scenario.seasonKey} size="hero" eager className="rw-logo" />
         <div>
           <h1 class="rw-report-title">{team.displayName}</h1>
           <p class="rw-report-subtitle">
@@ -96,20 +100,21 @@
   </header>
 
   <section class="rw-banner-section" aria-label="Championship banner">
-    {#if fidelity.banner}
-      <div class="rw-championship-banner" data-revisionist={isRevisionist ? 'true' : undefined}>
-        <div class="rw-banner-ropes" aria-hidden="true"><span></span><span></span></div>
-        <div class="rw-banner-cloth">
-          <RewriteTeamLogo {team} seasonKey={scenario.seasonKey} size="lg" eager />
-          <span class="rw-banner-year">{bannerYear}</span>
-          <span class="rw-banner-eyebrow">World Champions</span>
-          <strong class="rw-banner-team">{team.displayName}</strong>
-          <span class="rw-banner-line"></span>
-          <span class="rw-banner-record">
-            {fidelity.wins}–{fidelity.losses} · {fidelity.playoffWins}–{fidelity.playoffLosses} playoffs
-          </span>
-        </div>
-        {#if isRevisionist}
+    <ChampionshipClothBanner
+      raised={fidelity.banner}
+      year={bannerYear}
+      teamName={team.displayName}
+      recordLine={`${fidelity.wins}–${fidelity.losses} · ${fidelity.playoffWins}–${fidelity.playoffLosses} playoffs`}
+      emptyTitle="No banner raised this season"
+      emptyCopy={scenario.realChampion
+        ? `The real ${scenario.seasonKey} ${team.displayName} raised the banner. This run finished ${playoffFinishLabel(fidelity.playoffFinish).toLowerCase()} at ${fidelity.wins}–${fidelity.losses}.`
+        : `The real ${scenario.seasonKey} ${team.displayName} did not win the title. ${fidelity.directiveMet ? 'The directive was met.' : 'The directive remains open.'} Replay the scenario to chase a different ending.`}
+    >
+      {#snippet logo()}
+        <TeamLogo {team} seasonKey={scenario.seasonKey} size="lg" eager className="rw-logo" />
+      {/snippet}
+      {#snippet note()}
+        {#if fidelity.banner && isRevisionist}
           <div class="rw-banner-revisionist">
             <Sparkles size={18} aria-hidden="true" />
             <div>
@@ -121,51 +126,36 @@
             </div>
           </div>
         {/if}
-      </div>
-    {:else}
-      <div class="rw-no-banner">
+      {/snippet}
+      {#snippet emptyIcon()}
         <CircleSlash size={20} aria-hidden="true" />
-        <div>
-          <p class="rw-no-banner-title">No banner raised this season</p>
-          <p class="rw-no-banner-copy">
-            {scenario.realChampion
-              ? `The real ${scenario.seasonKey} ${team.displayName} raised the banner. This run finished ${playoffFinishLabel(fidelity.playoffFinish).toLowerCase()} at ${fidelity.wins}–${fidelity.losses}.`
-              : `The real ${scenario.seasonKey} ${team.displayName} did not win the title. ${fidelity.directiveMet ? 'The directive was met.' : 'The directive remains open.'} Replay the scenario to chase a different ending.`}
-          </p>
-        </div>
-      </div>
-    {/if}
+      {/snippet}
+    </ChampionshipClothBanner>
   </section>
 
   <section class="rw-report-tiles" aria-label="Season outcome">
-    <div class="rw-outcome-tile">
-      <span class="rw-tile-label">Your record</span>
-      <strong class="rw-tile-value rw-sim-ink">{fidelity.wins}–{fidelity.losses}</strong>
-      <span class="rw-tile-note"
-        >Real: <b class="rw-real-ink">{fidelity.realWins}–{fidelity.realLosses}</b></span
-      >
-    </div>
-    <div class="rw-outcome-tile">
-      <span class="rw-tile-label">Playoff finish</span>
-      <strong class="rw-tile-value">{playoffFinishLabel(fidelity.playoffFinish)}</strong>
-      <span class="rw-tile-note">
-        <span class="rw-sim-ink">{fidelity.playoffWins}–{fidelity.playoffLosses}</span>
-        · Real: <b class="rw-real-ink">{playoffFinishLabel(scenario.realPlayoffFinish)}</b>
-      </span>
-    </div>
-    <div class="rw-outcome-tile">
-      <span class="rw-tile-label">Directive</span>
-      <strong class="rw-tile-value" data-met={fidelity.directiveMet ? 'true' : 'false'}>
-        {#if fidelity.directiveMet}
-          <CheckCircle2 size={20} aria-hidden="true" /> Met
-        {:else}
-          <XCircle size={20} aria-hidden="true" /> Open
-        {/if}
-      </strong>
-      <span class="rw-tile-note">{scenario.directiveTitle}</span>
-    </div>
-    <div class="rw-outcome-tile rw-outcome-stamp">
-      <span class="rw-tile-label">Scenario stamp</span>
+    <BroadcastStatTile label="Your record" value={`${fidelity.wins}–${fidelity.losses}`}>
+      {#snippet note()}
+        Real: <b class="bcast-real">{fidelity.realWins}–{fidelity.realLosses}</b>
+      {/snippet}
+    </BroadcastStatTile>
+    <BroadcastStatTile label="Playoff finish" value={playoffFinishLabel(fidelity.playoffFinish)}>
+      {#snippet note()}
+        <span class="bcast-sim">{fidelity.playoffWins}–{fidelity.playoffLosses}</span>
+        · Real: <b class="bcast-real">{playoffFinishLabel(scenario.realPlayoffFinish)}</b>
+      {/snippet}
+    </BroadcastStatTile>
+    <BroadcastStatTile label="Directive" valueTone={fidelity.directiveMet ? 'met' : 'open'}>
+      {#if fidelity.directiveMet}
+        <CheckCircle2 size={20} aria-hidden="true" /> Met
+      {:else}
+        <XCircle size={20} aria-hidden="true" /> Open
+      {/if}
+      {#snippet note()}
+        {scenario.directiveTitle}
+      {/snippet}
+    </BroadcastStatTile>
+    <BroadcastStatTile label="Scenario stamp">
       <span class="rw-report-stamp" data-stamp={stampState}>
         {fidelity.stamp === 'rewrote'
           ? 'Rewrote history'
@@ -173,23 +163,23 @@
             ? 'Matched history'
             : 'No stamp'}
       </span>
-      <span class="rw-tile-note">
+      {#snippet note()}
         {#if isRevisionist}
-          <b class="rw-revisionist-ink">Revisionist badge earned</b>
+          <b class="bcast-revisionist">Revisionist badge earned</b>
         {:else if fidelity.stamp === null}
           Fell short — replay to stamp the card
         {:else}
           Saved to the scenario shelf
         {/if}
-      </span>
-    </div>
+      {/snippet}
+    </BroadcastStatTile>
   </section>
 
-  <section class="rw-card rw-comparison-card" aria-labelledby="rw-comparison-title">
-    <div class="rw-card-head">
+  <Panel as="section" padding="md" aria-labelledby="rw-comparison-title">
+    <div class="bcast-panel-head">
       <div>
-        <p class="rw-kicker">Real vs Sim</p>
-        <h2 id="rw-comparison-title" class="rw-card-title">
+        <p class="bcast-kicker">Real vs Sim</p>
+        <h2 id="rw-comparison-title" class="bcast-panel-title">
           What happened vs what you made happen
         </h2>
       </div>
@@ -202,28 +192,17 @@
       Gold is what actually happened in {scenario.seasonKey}. White is your simulated season. Rows
       that differ are marked.
     </p>
-    <div class="rw-comparison-wrap">
-      <table class="rw-comparison-table">
-        <thead>
-          <tr>
-            <th scope="col">Real {scenario.seasonKey}</th>
-            <th scope="col" class="rw-center">Measure</th>
-            <th scope="col" class="rw-right">Your season</th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each comparison.rows as row, index (row.label + String(index))}
-            <tr data-highlight={row.highlight ? 'true' : undefined}>
-              <td class="rw-comp-real">{row.real}</td>
-              <th scope="row" class="rw-comp-label">
-                {row.label}
-                {#if row.highlight}<span class="rw-comp-diff">diff</span>{/if}
-              </th>
-              <td class="rw-comp-sim">{row.sim}</td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
+    <div class="bcast-comparison-wrap">
+      <ComparisonTable
+        leftLabel={`Real ${scenario.seasonKey}`}
+        rightLabel="Your season"
+        rows={comparison.rows.map((row) => ({
+          label: row.label,
+          left: row.real,
+          right: row.sim,
+          note: row.highlight ? 'diff' : null,
+        }))}
+      />
     </div>
     <div class="rw-comparison-foot">
       <p class="rw-comparison-explanation">
@@ -233,32 +212,32 @@
       {#if fidelity.dominantPostseason}
         <p class="rw-comparison-explanation" data-postseason="true">
           <Trophy size={15} aria-hidden="true" />
-          <span
-            >Dominant postseason: {fidelity.playoffWins} playoff wins and a {fidelity.playoffPointDifferential >
+          <span>
+            Dominant postseason: {fidelity.playoffWins} playoff wins and a {fidelity.playoffPointDifferential >
             0
               ? '+'
-              : ''}{fidelity.playoffPointDifferential} point differential.</span
-          >
+              : ''}{fidelity.playoffPointDifferential} point differential.
+          </span>
         </p>
       {/if}
     </div>
-  </section>
+  </Panel>
 
-  <section class="rw-card rw-ceremony-card" aria-label="Awards ceremony">
+  <Panel as="section" padding="md" aria-label="Awards ceremony">
     <RewriteAwardsCeremony {scenario} {run} />
-  </section>
+  </Panel>
 
   <div class="rw-report-lower">
-    <section class="rw-card" aria-labelledby="rw-report-bracket-title">
-      <div class="rw-card-head">
+    <Panel as="section" padding="md" aria-labelledby="rw-report-bracket-title">
+      <div class="bcast-panel-head">
         <div>
-          <p class="rw-kicker">Postseason</p>
-          <h2 id="rw-report-bracket-title" class="rw-card-title">The bracket</h2>
+          <p class="bcast-kicker">Postseason</p>
+          <h2 id="rw-report-bracket-title" class="bcast-panel-title">The bracket</h2>
         </div>
         <span class="rw-card-icon" aria-hidden="true"><Trophy size={16} /></span>
       </div>
       {#if run.playoffs.series.length === 0}
-        <p class="rw-empty-copy">The playoffs were not reached in this season.</p>
+        <p class="bcast-empty">The playoffs were not reached in this season.</p>
       {:else}
         <RewriteBracket
           {scenario}
@@ -266,32 +245,24 @@
           championTeamId={run.playoffs.championTeamId}
         />
       {/if}
-    </section>
+    </Panel>
 
-    <section class="rw-card" aria-labelledby="rw-report-story-title">
-      <div class="rw-card-head">
+    <Panel as="section" padding="md" aria-labelledby="rw-report-story-title">
+      <div class="bcast-panel-head">
         <div>
-          <p class="rw-kicker">Season story</p>
-          <h2 id="rw-report-story-title" class="rw-card-title">Moments that made it</h2>
+          <p class="bcast-kicker">Season story</p>
+          <h2 id="rw-report-story-title" class="bcast-panel-title">Moments that made it</h2>
         </div>
         <span class="rw-card-icon" aria-hidden="true"><History size={16} /></span>
       </div>
-      {#if moments.length === 0}
-        <p class="rw-empty-copy">No notable story moments were recorded.</p>
-      {:else}
-        <ol class="rw-report-moments">
-          {#each moments.slice(0, 8) as moment, index (moment.gameId + moment.kind + index)}
-            <li>
-              <span class="rw-report-moment-when">{moment.gameLabel}</span>
-              <div>
-                <p class="rw-report-moment-title">{moment.title}</p>
-                <p class="rw-report-moment-detail">{moment.detail}</p>
-              </div>
-            </li>
-          {/each}
-        </ol>
-      {/if}
-    </section>
+      <StoryMomentsList
+        moments={moments.slice(0, 8).map((moment) => ({
+          when: moment.gameLabel,
+          title: moment.title,
+          detail: moment.detail,
+        }))}
+      />
+    </Panel>
   </div>
 
   <footer class="rw-report-footer">
@@ -309,29 +280,6 @@
 </div>
 
 <style>
-  .rw-kicker {
-    margin: 0;
-    color: #959ca9;
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
-    font-weight: 700;
-    letter-spacing: 0.11em;
-    line-height: 1.4;
-    text-transform: uppercase;
-  }
-
-  .rw-sim-ink {
-    color: #f8f9fb;
-  }
-
-  .rw-real-ink {
-    color: #f5b82e;
-  }
-
-  .rw-revisionist-ink {
-    color: #fde047;
-  }
-
   .rw-report-page {
     display: grid;
     gap: 1.1rem;
@@ -478,102 +426,6 @@
     min-width: 0;
   }
 
-  .rw-championship-banner {
-    position: relative;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 1rem 1.5rem;
-    overflow: hidden;
-    padding: 1.5rem 1.25rem 1.35rem;
-    border: 1px solid color-mix(in oklab, #f5b82e 45%, rgba(255, 255, 255, 0.11));
-    border-radius: 0.3rem;
-    background:
-      radial-gradient(
-        70% 120% at 20% 0%,
-        color-mix(in oklab, var(--rw-accent) 34%, transparent) 0%,
-        transparent 60%
-      ),
-      linear-gradient(140deg, #191b23 0%, #0d0e13 100%);
-  }
-
-  .rw-banner-ropes {
-    position: absolute;
-    inset: 0 0 auto 0;
-    display: flex;
-    justify-content: space-around;
-    height: 1rem;
-    pointer-events: none;
-  }
-
-  .rw-banner-ropes span {
-    width: 1px;
-    height: 100%;
-    background: linear-gradient(#f5b82e, transparent);
-    opacity: 0.45;
-  }
-
-  .rw-banner-cloth {
-    display: grid;
-    flex: 1 1 17rem;
-    justify-items: center;
-    gap: 0.25rem;
-    margin: 0.4rem auto 0;
-    padding: 1rem 1.5rem 1.1rem;
-    border: 1px solid color-mix(in oklab, #f5b82e 55%, #4e4228);
-    border-radius: 0.2rem;
-    background: linear-gradient(
-      180deg,
-      color-mix(in oklab, var(--rw-accent) 42%, #191b23) 0%,
-      color-mix(in oklab, var(--rw-accent) 18%, #111218) 100%
-    );
-    box-shadow: 0 14px 28px -16px rgb(0 0 0 / 0.8);
-    text-align: center;
-    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 92%, 0 100%);
-  }
-
-  .rw-banner-year {
-    color: #f8f9fb;
-    font-family: var(--font-display);
-    font-size: clamp(2.3rem, 5vw, 3.6rem);
-    font-weight: 800;
-    letter-spacing: 0.02em;
-    line-height: 0.9;
-  }
-
-  .rw-banner-eyebrow {
-    color: #fde047;
-    font-family: var(--font-mono);
-    font-size: 0.6rem;
-    font-weight: 800;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-  }
-
-  .rw-banner-team {
-    color: #fff;
-    font-family: var(--font-display);
-    font-size: clamp(1.4rem, 3vw, 2.1rem);
-    font-weight: 800;
-    letter-spacing: 0.02em;
-    line-height: 1;
-    text-transform: uppercase;
-  }
-
-  .rw-banner-line {
-    width: 3rem;
-    height: 2px;
-    margin: 0.2rem 0 0.1rem;
-    background: #f5b82e;
-  }
-
-  .rw-banner-record {
-    color: #d9e2ea;
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
-    font-variant-numeric: tabular-nums;
-  }
-
   .rw-banner-revisionist {
     display: flex;
     flex: 1 1 16rem;
@@ -608,41 +460,6 @@
     line-height: 1.5;
   }
 
-  .rw-no-banner {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.65rem;
-    padding: 0.95rem 1rem;
-    border: 1px dashed rgba(255, 255, 255, 0.2);
-    border-radius: 0.26rem;
-    background: #111218;
-    color: #8c93a1;
-  }
-
-  .rw-no-banner :global(svg) {
-    flex: none;
-    margin-top: 0.15rem;
-    color: #6e7584;
-  }
-
-  .rw-no-banner-title {
-    margin: 0;
-    color: #f1f3f7;
-    font-family: var(--font-display);
-    font-size: 1.15rem;
-    font-weight: 700;
-    letter-spacing: 0.03em;
-    line-height: 1;
-    text-transform: uppercase;
-  }
-
-  .rw-no-banner-copy {
-    margin: 0.3rem 0 0;
-    color: #959ca9;
-    font-size: 0.78rem;
-    line-height: 1.5;
-  }
-
   .rw-report-tiles {
     display: grid;
     gap: 0.65rem;
@@ -653,53 +470,6 @@
     .rw-report-tiles {
       grid-template-columns: repeat(4, minmax(0, 1fr));
     }
-  }
-
-  .rw-outcome-tile {
-    display: grid;
-    gap: 0.25rem;
-    align-content: start;
-    min-width: 0;
-    padding: 0.85rem 0.9rem;
-    border: 1px solid rgba(255, 255, 255, 0.11);
-    border-radius: 0.25rem;
-    background: #16171d;
-  }
-
-  .rw-tile-label {
-    color: #858c9b;
-    font-family: var(--font-mono);
-    font-size: 0.56rem;
-    font-weight: 700;
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
-  }
-
-  .rw-tile-value {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    color: #f8f9fb;
-    font-family: var(--font-display);
-    font-size: clamp(1.45rem, 3vw, 2rem);
-    font-weight: 800;
-    letter-spacing: 0.008em;
-    line-height: 1;
-    text-transform: uppercase;
-  }
-
-  .rw-tile-value[data-met='true'] {
-    color: #4ade80;
-  }
-
-  .rw-tile-value[data-met='false'] {
-    color: #e1a29d;
-  }
-
-  .rw-tile-note {
-    color: #8c93a1;
-    font-size: 0.72rem;
-    line-height: 1.45;
   }
 
   .rw-report-stamp {
@@ -733,33 +503,6 @@
       0 0 0 3px #f8f9fb;
   }
 
-  .rw-card {
-    min-width: 0;
-    padding: 1.05rem 1.1rem;
-    border: 1px solid rgba(255, 255, 255, 0.11);
-    border-radius: 0.28rem;
-    background: #16171d;
-  }
-
-  .rw-card-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 0.65rem 1rem;
-    margin-bottom: 0.6rem;
-  }
-
-  .rw-card-title {
-    margin: 0.2rem 0 0;
-    font-family: var(--font-display);
-    font-size: clamp(1.5rem, 3vw, 2rem);
-    font-weight: 800;
-    letter-spacing: 0.015em;
-    line-height: 1;
-    text-transform: uppercase;
-  }
-
   .rw-card-icon {
     display: grid;
     flex: none;
@@ -777,12 +520,6 @@
     color: #959ca9;
     font-size: 0.78rem;
     line-height: 1.5;
-  }
-
-  .rw-empty-copy {
-    margin: 0;
-    color: #959ca9;
-    font-size: 0.8rem;
   }
 
   .rw-legend {
@@ -817,105 +554,6 @@
     color: #f8f9fb;
   }
 
-  .rw-comparison-wrap {
-    overflow-x: auto;
-    border: 1px solid rgba(255, 255, 255, 0.09);
-    border-radius: 0.2rem;
-  }
-
-  .rw-comparison-table {
-    width: 100%;
-    min-width: 34rem;
-    border-collapse: collapse;
-    font-size: 0.8rem;
-  }
-
-  .rw-comparison-table thead th {
-    padding: 0.58rem 0.75rem;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-    background: #0e0f14;
-    font-family: var(--font-display);
-    font-size: 0.95rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-  }
-
-  .rw-comparison-table thead th:first-child {
-    color: #f5b82e;
-    text-align: left;
-  }
-
-  .rw-comparison-table thead th:last-child {
-    color: #f8f9fb;
-    text-align: right;
-  }
-
-  .rw-comparison-table thead th.rw-center {
-    color: #7c8494;
-    font-family: var(--font-mono);
-    font-size: 0.56rem;
-    letter-spacing: 0.09em;
-    text-align: center;
-  }
-
-  .rw-comparison-table tbody td,
-  .rw-comparison-table tbody th {
-    padding: 0.58rem 0.75rem;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-    vertical-align: baseline;
-  }
-
-  .rw-comparison-table tbody tr:last-child td,
-  .rw-comparison-table tbody tr:last-child th {
-    border-bottom: 0;
-  }
-
-  .rw-comparison-table tbody tr[data-highlight='true'] {
-    background: rgb(255 255 255 / 0.025);
-  }
-
-  .rw-comp-real {
-    width: 36%;
-    color: #f5b82e;
-    font-family: var(--font-mono);
-    font-size: 0.72rem;
-    font-weight: 700;
-    line-height: 1.45;
-  }
-
-  .rw-comp-label {
-    color: #9ca3b0;
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 700;
-    letter-spacing: 0.07em;
-    text-align: center;
-    text-transform: uppercase;
-    white-space: nowrap;
-  }
-
-  .rw-comp-diff {
-    display: inline-block;
-    margin-left: 0.3rem;
-    padding: 0.08rem 0.28rem;
-    border-radius: 999px;
-    background: #1c2a36;
-    color: #c4c9d4;
-    font-size: 0.48rem;
-    letter-spacing: 0.05em;
-  }
-
-  .rw-comp-sim {
-    width: 36%;
-    color: #f8f9fb;
-    font-family: var(--font-mono);
-    font-size: 0.72rem;
-    font-weight: 700;
-    line-height: 1.45;
-    text-align: right;
-  }
-
   .rw-comparison-foot {
     display: grid;
     gap: 0.5rem;
@@ -942,10 +580,6 @@
     color: #f8f9fb;
   }
 
-  .rw-ceremony-card {
-    padding: 1.15rem 1.2rem;
-  }
-
   .rw-report-lower {
     display: grid;
     gap: 1rem;
@@ -956,46 +590,6 @@
       grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
       align-items: start;
     }
-  }
-
-  .rw-report-moments {
-    display: grid;
-    gap: 0.7rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .rw-report-moments li {
-    display: grid;
-    gap: 0.18rem;
-  }
-
-  .rw-report-moment-when {
-    color: #7c8494;
-    font-family: var(--font-mono);
-    font-size: 0.57rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-  }
-
-  .rw-report-moment-title {
-    margin: 0;
-    color: #f8f9fb;
-    font-family: var(--font-display);
-    font-size: 1.08rem;
-    font-weight: 700;
-    letter-spacing: 0.02em;
-    line-height: 1.1;
-    text-transform: uppercase;
-  }
-
-  .rw-report-moment-detail {
-    margin: 0.15rem 0 0;
-    color: #959ca9;
-    font-size: 0.75rem;
-    line-height: 1.5;
   }
 
   .rw-report-footer {

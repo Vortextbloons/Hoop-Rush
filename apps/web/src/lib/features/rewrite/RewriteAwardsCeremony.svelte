@@ -1,8 +1,11 @@
 <script lang="ts">
   import type { RewriteRunState, RewriteScenario } from '@hoop-rush/data-contracts';
-  import { Award, Crown, Star, Trophy } from '@lucide/svelte';
-  import RewritePlayerFace from './RewritePlayerFace.svelte';
-  import RewriteTeamLogo from './RewriteTeamLogo.svelte';
+  import { Award, Crown, Star } from '@lucide/svelte';
+  import AwardCard from '#lib/components/screens/AwardCard.svelte';
+  import LineupAwardCard from '#lib/components/screens/LineupAwardCard.svelte';
+  import { majorAwardSeal } from '#lib/components/screens/report-presentation.js';
+  import PlayerFace from '#lib/components/PlayerFace.svelte';
+  import TeamLogo from '#lib/components/TeamLogo.svelte';
   import {
     findPlayer,
     rewriteAwards,
@@ -33,38 +36,27 @@
   <section class="rw-ceremony-block" aria-labelledby="rw-ceremony-major-title">
     <div class="rw-ceremony-head">
       <div>
-        <p class="rw-kicker">Awards ceremony</p>
+        <p class="bcast-kicker">Awards ceremony</p>
         <h2 id="rw-ceremony-major-title" class="rw-ceremony-title">The envelope, please</h2>
       </div>
-      <span class="rw-ceremony-count"
-        ><Award size={14} aria-hidden="true" /> {awards.length} awards</span
-      >
+      <span class="rw-ceremony-count">
+        <Award size={14} aria-hidden="true" />
+        {awards.length} awards
+      </span>
     </div>
     <div class="rw-ceremony-grid">
       {#each majorAwards as award, index (award.id)}
-        {@const lineup = isLineupAward(award)}
-        <article
-          class="rw-award-card"
-          data-decided={award.decided ? 'true' : undefined}
-          data-user={award.winner?.isUserTeam ||
-          award.candidates.some((candidate) => candidate.isUserTeam)
-            ? 'true'
-            : undefined}
-          style={`--rw-award-index: ${index}`}
+        {@const seal = majorAwardSeal(award)}
+        <AwardCard
+          title={award.title}
+          subtitle={award.subtitle}
+          sealLabel={seal.label}
+          sealPending={seal.pending}
+          decided={award.decided}
+          userHighlight={award.winner?.isUserTeam ||
+            award.candidates.some((candidate) => candidate.isUserTeam)}
+          {index}
         >
-          <div class="rw-award-head">
-            <div>
-              <h3 class="rw-award-title">{award.title}</h3>
-              <p class="rw-award-subtitle">{award.subtitle}</p>
-            </div>
-            {#if award.decided && award.winner !== null}
-              <span class="rw-award-seal"><Trophy size={13} aria-hidden="true" /> Winner</span>
-            {:else if award.decided}
-              <span class="rw-award-seal" data-pending="true">No qualifier</span>
-            {:else}
-              <span class="rw-award-seal" data-pending="true">Pending</span>
-            {/if}
-          </div>
           {#if !award.decided || award.winner === null}
             <p class="rw-award-pending">
               {award.decided
@@ -76,13 +68,25 @@
             {@const winnerTeam = teamOf(scenario, award.winner.teamId)}
             <div class="rw-award-winner">
               {#if winnerPlayer !== null}
-                <RewritePlayerFace player={winnerPlayer} size="xl" ring="soft" eager />
+                <PlayerFace
+                  player={winnerPlayer}
+                  size="xl"
+                  ring="soft"
+                  eager
+                  legacyMask
+                  class="rw-face"
+                />
               {:else}
                 {@render SparkleBadge()}
               {/if}
               <div class="rw-award-winner-copy">
                 <span class="rw-award-winner-tag">
-                  <RewriteTeamLogo team={winnerTeam} seasonKey={scenario.seasonKey} size="xs" />
+                  <TeamLogo
+                    team={winnerTeam}
+                    seasonKey={scenario.seasonKey}
+                    size="xs"
+                    className="rw-logo"
+                  />
                   {award.winner.isUserTeam ? 'Your team' : award.winner.teamName}
                 </span>
                 <p class="rw-award-winner-name">{award.winner.displayName}</p>
@@ -100,7 +104,7 @@
                     <li>
                       <span class="rw-finalist-rank">{rank + 2}</span>
                       {#if finalistPlayer !== null}
-                        <RewritePlayerFace player={finalistPlayer} size="xs" />
+                        <PlayerFace player={finalistPlayer} size="xs" legacyMask class="rw-face" />
                       {:else}
                         <span class="rw-finalist-rank" aria-hidden="true">·</span>
                       {/if}
@@ -117,7 +121,7 @@
               </div>
             {/if}
           {/if}
-        </article>
+        </AwardCard>
       {/each}
     </div>
   </section>
@@ -125,7 +129,7 @@
   <section class="rw-ceremony-block" aria-labelledby="rw-ceremony-teams-title">
     <div class="rw-ceremony-head">
       <div>
-        <p class="rw-kicker">Positional ballots</p>
+        <p class="bcast-kicker">Positional ballots</p>
         <h2 id="rw-ceremony-teams-title" class="rw-ceremony-title">All-League honors</h2>
       </div>
       <span class="rw-ceremony-count"><Star size={14} aria-hidden="true" /> G · G · F · F · C</span>
@@ -133,16 +137,12 @@
     <div class="rw-ceremony-teams-grid">
       {#each lineupAwards as award (award.id)}
         {#if isLineupAward(award)}
-          <article class="rw-lineup-card">
-            <div class="rw-award-head">
-              <div>
-                <h3 class="rw-award-title">{award.title}</h3>
-                <p class="rw-award-subtitle">{award.subtitle}</p>
-              </div>
-              <span class="rw-award-seal" data-pending={!award.decided}>
-                {award.decided ? 'Selected' : 'Pending'}
-              </span>
-            </div>
+          <LineupAwardCard
+            title={award.title}
+            subtitle={award.subtitle}
+            sealLabel={award.decided ? 'Selected' : 'Pending'}
+            sealPending={!award.decided}
+          >
             {#if award.candidates.length === 0}
               <p class="rw-award-pending">{award.description}</p>
             {:else}
@@ -152,7 +152,13 @@
                   <li data-user={candidate.isUserTeam ? 'true' : undefined}>
                     <span class="rw-lineup-slot">{SLOT_LABELS[index] ?? ''}</span>
                     {#if lineupPlayer !== null}
-                      <RewritePlayerFace player={lineupPlayer} size="sm" ring="soft" />
+                      <PlayerFace
+                        player={lineupPlayer}
+                        size="sm"
+                        ring="soft"
+                        legacyMask
+                        class="rw-face"
+                      />
                     {:else}
                       <span class="rw-lineup-slot" aria-hidden="true">·</span>
                     {/if}
@@ -165,7 +171,7 @@
                 {/each}
               </ol>
             {/if}
-          </article>
+          </LineupAwardCard>
         {/if}
       {/each}
     </div>
@@ -177,17 +183,6 @@
 {/snippet}
 
 <style>
-  .rw-kicker {
-    margin: 0;
-    color: #959ca9;
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
-    font-weight: 700;
-    letter-spacing: 0.11em;
-    line-height: 1.4;
-    text-transform: uppercase;
-  }
-
   .rw-ceremony {
     display: grid;
     gap: 1.35rem;
@@ -240,93 +235,6 @@
     .rw-ceremony-grid {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
-  }
-
-  .rw-award-card,
-  .rw-lineup-card {
-    min-width: 0;
-    padding: 0.9rem 0.95rem;
-    border: 1px solid rgba(255, 255, 255, 0.11);
-    border-radius: 0.25rem;
-    background: linear-gradient(160deg, #191b23 0%, #111218 80%);
-    animation: rw-award-in 420ms var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
-    animation-delay: calc(var(--rw-award-index, 0) * 40ms);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .rw-award-card {
-      animation: none;
-    }
-  }
-
-  @keyframes rw-award-in {
-    from {
-      opacity: 0;
-      transform: translateY(8px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
-  .rw-award-card[data-decided='true'] {
-    border-color: color-mix(in oklab, #f5b82e 38%, rgba(255, 255, 255, 0.11));
-    background:
-      radial-gradient(100% 100% at 100% 0%, rgb(245 184 46 / 0.09) 0%, transparent 52%),
-      linear-gradient(160deg, #191b23 0%, #111218 80%);
-  }
-
-  .rw-award-card[data-user='true'] {
-    box-shadow: 0 0 0 1px color-mix(in oklab, var(--rw-accent) 45%, transparent);
-  }
-
-  .rw-award-head {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 0.6rem;
-  }
-
-  .rw-award-title {
-    margin: 0;
-    color: #f8f9fb;
-    font-family: var(--font-display);
-    font-size: 1.25rem;
-    font-weight: 800;
-    letter-spacing: 0.025em;
-    line-height: 1.05;
-    text-transform: uppercase;
-  }
-
-  .rw-award-subtitle {
-    margin: 0.22rem 0 0;
-    color: #8c93a1;
-    font-size: 0.71rem;
-    line-height: 1.4;
-  }
-
-  .rw-award-seal {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    gap: 0.25rem;
-    padding: 0.2rem 0.45rem;
-    border: 1px solid rgb(245 184 46 / 0.45);
-    border-radius: 999px;
-    background: rgb(245 184 46 / 0.08);
-    color: #fde047;
-    font-family: var(--font-mono);
-    font-size: 0.52rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-  }
-
-  .rw-award-seal[data-pending='true'] {
-    border-color: rgba(255, 255, 255, 0.16);
-    background: transparent;
-    color: #7c8494;
   }
 
   .rw-award-pending {

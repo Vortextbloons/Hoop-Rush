@@ -23,8 +23,13 @@ import {
   rewriteHistoryTracker,
   rewriteLeaderboards,
   rewriteNextUserFixture,
+  rewriteLastTenRecord,
   rewritePlayoffDayOffset,
+  rewritePlayerAggregates,
   rewritePlayerIdentityFit,
+  rewriteRosterStats,
+  rewriteSeriesNeededWins,
+  rewriteSeriesWinner,
   rewriteStandings,
   rewriteStoryMoments,
   rewriteTeamStats,
@@ -665,6 +670,231 @@ describe('rewrite simulation', () => {
     }
     expect(next.completedAtIso).toBe(NOW);
   }, 60_000);
+});
+
+describe('rewrite player aggregates and roster stats', () => {
+  function boxGame(
+    scenario: RewriteScenario,
+    input: {
+      id: string;
+      phase: 'regular' | 'playoff';
+      homeTeamId: string;
+      awayTeamId: string;
+      homePoints: number;
+      awayPoints: number;
+      homeLines: Partial<RewritePlayerBox>[];
+      awayPlayerId: string;
+    },
+  ): RewriteGameResult {
+    const userTeam = scenario.teams.find((team) => team.teamId === input.homeTeamId);
+    const lines = (overrides: Partial<RewritePlayerBox>[], fallbackId: string) =>
+      overrides.map((line, index) => {
+        const playerId = line.playerId ?? userTeam?.roster[index]?.playerId ?? fallbackId;
+        return {
+          ...fakePlayerBox(playerId, 0),
+          started: false,
+          seconds: 0,
+          ...line,
+          playerId,
+        };
+      });
+    return {
+      gameId: input.id,
+      phase: input.phase,
+      slot: 1,
+      round: input.phase === 'playoff' ? 1 : null,
+      seriesId: input.phase === 'playoff' ? 'r1-e0' : null,
+      gameOrdinal: input.phase === 'playoff' ? 1 : null,
+      dayOffset: 3,
+      homeTeamId: input.homeTeamId,
+      awayTeamId: input.awayTeamId,
+      homePoints: input.homePoints,
+      awayPoints: input.awayPoints,
+      overtimePeriods: 0,
+      largestDeficit: { home: 0, away: 0 },
+      home: {
+        teamId: input.homeTeamId,
+        displayName: input.homeTeamId,
+        points: input.homePoints,
+        quarters: [input.homePoints],
+        players: lines(input.homeLines, 'home-fallback'),
+      },
+      away: {
+        teamId: input.awayTeamId,
+        displayName: input.awayTeamId,
+        points: input.awayPoints,
+        quarters: [input.awayPoints],
+        players: [fakePlayerBox(input.awayPlayerId, input.awayPoints)],
+      },
+    };
+  }
+
+  test('roster stats keep DNP players, count GP only with seconds, and split phases', () => {
+    const scenario = fixtureScenario();
+    const state = createRewriteRun({
+      runId: 'rewrite-roster-stats-run',
+      runSeed: RUN_SEED,
+      scenario,
+      nowIso: NOW,
+    });
+    const userTeam = scenario.teams[0];
+    const opponent = scenario.teams[1];
+    if (userTeam === undefined || opponent === undefined) throw new Error('missing fixture teams');
+    const star = userTeam.roster[0];
+    const played = userTeam.roster[1];
+    const dnp = userTeam.roster[2];
+    if (star === undefined || played === undefined || dnp === undefined) {
+      throw new Error('missing fixture players');
+    }
+    const regularLine = {
+      playerId: star.playerId,
+      started: true,
+      seconds: 1800,
+      points: 30,
+      rebounds: 6,
+      assists: 5,
+      steals: 2,
+      blocks: 1,
+      turnovers: 3,
+      fgm: 12,
+      fga: 20,
+      tpm: 2,
+      tpa: 5,
+      ftm: 4,
+      fta: 5,
+    };
+    const benchLine = {
+      playerId: played.playerId,
+      seconds: 1200,
+      points: 10,
+      rebounds: 4,
+      assists: 1,
+      fgm: 4,
+      fga: 8,
+      ftm: 2,
+      fta: 2,
+    };
+    // Nonzero counting stats on a zero-seconds line: a DNP must contribute
+    // nothing, however the box line is populated.
+    const dnpLine = {
+      playerId: dnp.playerId,
+      seconds: 0,
+      points: 77,
+      rebounds: 11,
+      assists: 9,
+      fgm: 30,
+      fga: 40,
+      ftm: 10,
+      fta: 12,
+    };
+    state.games.push(
+      boxGame(scenario, {
+        id: 'agg-regular-1',
+        phase: 'regular',
+        homeTeamId: scenario.teamId,
+        awayTeamId: opponent.teamId,
+        homePoints: 110,
+        awayPoints: 90,
+        homeLines: [regularLine, benchLine, dnpLine],
+        awayPlayerId: opponent.roster[0]?.playerId ?? 'opp-1',
+      }),
+      boxGame(scenario, {
+        id: 'agg-regular-2',
+        phase: 'regular',
+        homeTeamId: scenario.teamId,
+        awayTeamId: opponent.teamId,
+        homePoints: 104,
+        awayPoints: 100,
+        homeLines: [benchLine, { playerId: star.playerId, seconds: 0 }],
+        awayPlayerId: opponent.roster[0]?.playerId ?? 'opp-1',
+      }),
+    );
+    state.games.push(
+      boxGame(scenario, {
+        id: 'agg-playoff-1',
+        phase: 'playoff',
+        homeTeamId: scenario.teamId,
+        awayTeamId: opponent.teamId,
+        homePoints: 108,
+        awayPoints: 99,
+        homeLines: [{ ...regularLine, points: 12, seconds: 900 }],
+        awayPlayerId: opponent.roster[0]?.playerId ?? 'opp-1',
+      }),
+    );
+
+    const regular = rewriteRosterStats(state, scenario, scenario.teamId);
+    expect(regular.rows).toHaveLength(userTeam.roster.length);
+    const starRow = regular.rows.find((row) => row.playerId === star.playerId);
+    expect(starRow?.gamesPlayed).toBe(1);
+    expect(starRow?.starts).toBe(1);
+    expect(starRow?.pointsPerGame).toBe(30);
+    expect(starRow?.minutesPerGame).toBe(30);
+    expect(starRow?.fieldGoalPct).toBeCloseTo(0.6);
+    expect(starRow?.threePointPct).toBeCloseTo(0.4);
+    expect(starRow?.freeThrowPct).toBeCloseTo(0.8);
+    expect(starRow?.trueShootingPct).toBeCloseTo(30 / (2 * (20 + 0.44 * 5)));
+    expect(starRow?.pos).toBe(star.positions.playable[0]);
+    const dnpRow = regular.rows.find((row) => row.playerId === dnp.playerId);
+    expect(dnpRow?.gamesPlayed).toBe(0);
+    expect(dnpRow?.seconds).toBe(0);
+    expect(dnpRow?.points).toBe(0);
+    expect(dnpRow?.rebounds).toBe(0);
+    expect(dnpRow?.assists).toBe(0);
+    expect(dnpRow?.fieldGoalPct).toBe(0);
+    expect(dnpRow?.freeThrowPct).toBe(0);
+    expect(dnpRow?.pointsPerGame).toBe(0);
+    expect(regular.totals.games).toBe(2);
+    expect(regular.totals.points).toBe(50);
+    expect(regular.totals.pointsPerGame).toBe(25);
+    expect(regular.totals.reboundsPerGame).toBe(7);
+
+    const aggregate = rewritePlayerAggregates(state, scenario, { phase: 'regular' }).find(
+      (agg) => agg.playerId === star.playerId && agg.teamId === scenario.teamId,
+    );
+    expect(aggregate?.gamesPlayed).toBe(1);
+    expect(aggregate?.playerExternalId).toBe(star.playerExternalId);
+
+    const playoff = rewriteRosterStats(state, scenario, scenario.teamId, { phase: 'playoff' });
+    expect(playoff.totals.games).toBe(1);
+    expect(playoff.rows.find((row) => row.playerId === star.playerId)?.points).toBe(12);
+  });
+
+  test('last ten counts only the ten most recent regular-season user games', () => {
+    const scenario = fixtureScenario();
+    const state = createRewriteRun({
+      runId: 'rewrite-last-ten-run',
+      runSeed: RUN_SEED,
+      scenario,
+      nowIso: NOW,
+    });
+    const opponent = scenario.teams[1];
+    if (opponent === undefined) throw new Error('missing opponent');
+    for (let slot = 1; slot <= 4; slot += 1) {
+      state.games.push(fakeRegularGame(slot, scenario.teamId, opponent.teamId, 90, 110));
+    }
+    for (let slot = 5; slot <= 14; slot += 1) {
+      state.games.push(fakeRegularGame(slot, scenario.teamId, opponent.teamId, 110, 90));
+    }
+    expect(rewriteLastTenRecord(state, scenario)).toEqual({ wins: 10, losses: 0 });
+  });
+
+  test('series winners honor a best-of-five first round only in round one', () => {
+    const scenario = fixtureScenario();
+    const bo5: RewriteScenario = { ...scenario, firstRoundBestOf: 5 };
+    const games = (winnerTeamId: string, count: number) =>
+      Array.from({ length: count }, () => ({ winnerTeamId }));
+    const r1 = {
+      round: 1,
+      highTeamId: 'team-00',
+      lowTeamId: 'team-15',
+      games: games('team-00', 3),
+    };
+    expect(rewriteSeriesNeededWins(bo5, 1)).toBe(3);
+    expect(rewriteSeriesWinner(bo5, r1)).toBe('team-00');
+    expect(rewriteSeriesWinner(scenario, r1)).toBeNull();
+    expect(rewriteSeriesNeededWins(bo5, 2)).toBe(4);
+    expect(rewriteSeriesWinner(bo5, { ...r1, round: 2 })).toBeNull();
+  });
 });
 
 describe('rewrite fidelity and achievements', () => {

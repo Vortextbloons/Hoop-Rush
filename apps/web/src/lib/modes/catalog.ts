@@ -1,6 +1,14 @@
 import { Flame, Sparkles, Swords, Trophy } from '@lucide/svelte';
 import type { MultiplayerGameKind } from '@hoop-rush/data-contracts';
 import type { ModeDefinition } from './types';
+import {
+  capRushResumeLoader,
+  classicResumeLoader,
+  fullCourtResumeLoader,
+  havocResumeLoader,
+  rewriteResumeLoader,
+  sandboxResumeLoader,
+} from './resume';
 
 export const modeCatalog: readonly ModeDefinition[] = [
   {
@@ -8,15 +16,20 @@ export const modeCatalog: readonly ModeDefinition[] = [
     label: 'Rewrite',
     description:
       'Same team. Same season. Different ending. Take over a real NBA team, coach their actual 82-game season and playoffs, and get graded against what really happened.',
-    discovery: { homeOrder: 0, navigationOrder: 0, cta: 'Start a rewrite', accent: true },
-    solo: { href: '/rewrite', warmPlayersIndex: true },
+    discovery: { homeOrder: 5, navigationOrder: 0, cta: 'Start a rewrite', accent: true },
+    solo: { href: '/rewrite', warmPlayersIndex: true, loadResume: rewriteResumeLoader },
   },
   {
     id: 'classic',
     label: 'Classic',
     description: '5 rounds. Each assigns a franchise + decade. One reroll each, then build.',
-    discovery: { homeOrder: 1, navigationOrder: 1, cta: 'Start classic' },
-    solo: { href: '/classic', warmPlayersIndex: true },
+    discovery: { homeOrder: 0, navigationOrder: 1, cta: 'Start classic' },
+    solo: {
+      href: '/classic',
+      warmPlayersIndex: true,
+      history: { href: 'classic/history/' },
+      loadResume: classicResumeLoader,
+    },
     multiplayer: {
       gameKind: 'fixed-five',
       label: 'Season / Duel',
@@ -56,16 +69,25 @@ export const modeCatalog: readonly ModeDefinition[] = [
     id: 'sandbox',
     label: 'Sandbox',
     description: 'Pick any 5 peak seasons, then play all 30 teams.',
-    discovery: { homeOrder: 2, navigationOrder: 2, cta: 'Start sandbox' },
-    solo: { href: '/sandbox', warmPlayersIndex: true },
+    discovery: { homeOrder: 1, navigationOrder: 2, cta: 'Start sandbox' },
+    solo: {
+      href: '/sandbox',
+      warmPlayersIndex: true,
+      history: { href: 'sandbox/history/' },
+      loadResume: sandboxResumeLoader,
+    },
   },
   {
     id: 'havoc',
     label: 'Hoop Havoc',
     description:
       'Draft five mutated freaks, run an automatic 82-game season, then replay it without powers to see what changed.',
-    discovery: { homeOrder: 3, navigationOrder: 3, cta: 'Start Havoc' },
-    solo: { href: '/havoc' },
+    discovery: { homeOrder: 2, navigationOrder: 3, cta: 'Start Havoc' },
+    solo: {
+      href: '/havoc',
+      history: { href: 'havoc/history/' },
+      loadResume: havocResumeLoader,
+    },
     multiplayer: {
       gameKind: 'havoc',
       label: 'Hoop Havoc',
@@ -94,8 +116,12 @@ export const modeCatalog: readonly ModeDefinition[] = [
     label: 'Cap Rush',
     description:
       'Draft five historical seasons at exact positions, manage the apron, and build the lineup you would take into an 82-game run.',
-    discovery: { homeOrder: 4, navigationOrder: 4, cta: 'Start Cap Rush' },
-    solo: { href: '/cap-rush' },
+    discovery: { homeOrder: 3, navigationOrder: 4, cta: 'Start Cap Rush' },
+    solo: {
+      href: '/cap-rush',
+      history: { href: 'cap-rush/history/' },
+      loadResume: capRushResumeLoader,
+    },
     multiplayer: {
       gameKind: 'cap-rush',
       label: 'Cap Rush',
@@ -123,8 +149,8 @@ export const modeCatalog: readonly ModeDefinition[] = [
     label: 'Full Court',
     description:
       'Regular or Sandbox: draft six to twelve historical players and put your bench to work across an 82-game season and four playoff rounds.',
-    discovery: { homeOrder: 5, navigationOrder: 5, cta: 'Start Full Court' },
-    solo: { href: '/full-court' },
+    discovery: { homeOrder: 4, navigationOrder: 5, cta: 'Start Full Court' },
+    solo: { href: '/full-court', loadResume: fullCourtResumeLoader },
   },
   {
     id: 'draft-duel',

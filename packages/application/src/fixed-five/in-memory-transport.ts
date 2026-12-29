@@ -31,6 +31,7 @@ import {
   commandReceipt,
   createRoomTransportMechanics,
   nowIso,
+  ordinalRejectionReceipt,
   ordinalTimeoutCommandId,
   otherParticipantId,
   withMemberPatch,
@@ -563,13 +564,7 @@ export function createInMemoryFixedFiveTransport(options: {
     codes: ORDINAL_ROOM_REJECTION_CODES,
     maxPayloadBytes: FIXED_FIVE_ENVELOPE_MAX_BYTES,
     rejectionReceipt: (record, commandId, rejectionCode) =>
-      commandReceipt(
-        record.snapshot.roomId,
-        commandId,
-        -1,
-        rejectionCode,
-        record.snapshot.revision,
-      ),
+      ordinalRejectionReceipt(record, commandId, rejectionCode),
     acceptedReceipt: (record, commandId, ordinal, revision) =>
       commandReceipt(record.snapshot.roomId, commandId, ordinal ?? -1, null, revision),
     onAdmissionRejected: ({ record, command, reason }) => {

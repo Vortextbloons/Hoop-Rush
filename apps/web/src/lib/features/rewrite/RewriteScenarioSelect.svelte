@@ -1,10 +1,9 @@
 <script lang="ts">
-  import type { RewriteCatalog, RewriteRunState, RewriteScenario } from '@hoop-rush/data-contracts';
+  import type { RewriteCatalog, RewriteScenario } from '@hoop-rush/data-contracts';
+  import type { RewriteRunSummary } from '@hoop-rush/persistence';
   import {
     Archive,
     ArrowRight,
-    ChevronLeft,
-    ChevronRight,
     Clock3,
     RotateCcw,
     ShieldCheck,
@@ -13,16 +12,18 @@
   } from '@lucide/svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
-  import RewritePlayerFace from './RewritePlayerFace.svelte';
-  import RewriteTeamLogo from './RewriteTeamLogo.svelte';
+  import PlayerFace from '#lib/components/PlayerFace.svelte';
+  import TeamLogo from '#lib/components/TeamLogo.svelte';
+  import ScenarioShelf from '#lib/components/screens/ScenarioShelf.svelte';
   import {
     findPlayer,
     playoffFinishLabel,
-    scenarioStampSummary,
+    scenarioStampForRuns,
     scenarioYearParts,
     systemName,
     teamOf,
     themeVars,
+    type RewriteStampState,
   } from './rewrite-presentation.js';
 
   let {
@@ -34,7 +35,7 @@
     onresume,
   }: {
     catalog: RewriteCatalog;
-    runs: readonly RewriteRunState[];
+    runs: readonly RewriteRunSummary[];
     activeRunId: string | null;
     busy: boolean;
     onstart: (scenarioId: string) => void;
@@ -61,15 +62,9 @@
       catalog.scenarios[1] ??
       catalog.scenarios[0]!,
   );
-  const featuredIndex = $derived(
-    Math.max(
-      0,
-      catalog.scenarios.findIndex((s) => s.id === featuredScenario.id),
-    ),
-  );
   const featuredTeam = $derived(teamOf(featuredScenario, featuredScenario.teamId));
   const featuredYear = $derived(scenarioYearParts(featuredScenario.seasonKey));
-  const featuredStamp = $derived(scenarioStampSummary(runs, featuredScenario));
+  const featuredStamp = $derived(scenarioStampForRuns(runs, featuredScenario.id));
   const featuredStar = $derived(
     findPlayer(featuredScenario, featuredScenario.realStar.playerId)?.player ?? null,
   );
@@ -79,24 +74,6 @@
 
   function selectEra(scenarioId: string): void {
     selectedId = scenarioId;
-  }
-
-  function stepEra(delta: -1 | 1): void {
-    const count = catalog.scenarios.length;
-    if (count === 0) return;
-    const next = (featuredIndex + delta + count) % count;
-    const target = catalog.scenarios[next];
-    if (target) selectedId = target.id;
-  }
-
-  function handleKeydown(event: KeyboardEvent): void {
-    if (event.key === 'ArrowRight') {
-      event.preventDefault();
-      stepEra(1);
-    } else if (event.key === 'ArrowLeft') {
-      event.preventDefault();
-      stepEra(-1);
-    }
   }
 
   function requestStart(scenario: RewriteScenario): void {
@@ -114,7 +91,7 @@
     if (scenario !== null) onstart(scenario.id);
   }
 
-  function stampLabel(status: ReturnType<typeof scenarioStampSummary>['state']): string {
+  function stampLabel(status: RewriteStampState): string {
     if (status === 'matched') return 'MATCHED';
     if (status === 'rewrote') return 'REWROTE';
     if (status === 'fell-short') return 'FELL SHORT';
@@ -122,24 +99,15 @@
     return 'OPEN ERA';
   }
 
-  function activeProgress(run: RewriteRunState): string {
+  function activeProgress(run: RewriteRunSummary): string {
     if (run.status === 'completed') return 'SEASON COMPLETE';
     if (run.completedRegularSlots >= 82) return 'POSTSEASON';
     return `GAME ${String(run.completedRegularSlots + 1)} OF 82`;
   }
 
-  function recordOf(run: RewriteRunState, scenario: RewriteScenario): string {
-    let wins = 0;
-    let losses = 0;
-    for (const game of run.games) {
-      if (game.phase !== 'regular') continue;
-      if (game.homeTeamId !== scenario.teamId && game.awayTeamId !== scenario.teamId) continue;
-      const own = game.homeTeamId === scenario.teamId ? game.homePoints : game.awayPoints;
-      const opp = game.homeTeamId === scenario.teamId ? game.awayPoints : game.homePoints;
-      if (own > opp) wins += 1;
-      else losses += 1;
-    }
-    return `${String(wins)}–${String(losses)}`;
+  function recordOf(run: RewriteRunSummary): string {
+    if (run.regularWins === null || run.regularLosses === null) return '—';
+    return `${String(run.regularWins)}–${String(run.regularLosses)}`;
   }
 
   function eraLabel(scenario: RewriteScenario): string {
@@ -176,18 +144,18 @@
       aria-label="Active Rewrite season"
     >
       <div class="rw-continue-accent" aria-hidden="true"></div>
-      <RewriteTeamLogo {team} seasonKey={activeScenario.seasonKey} size="md" eager />
+      <TeamLogo {team} seasonKey={activeScenario.seasonKey} size="md" eager className="rw-logo" />
       <div class="rw-continue-copy">
         <p class="rw-continue-kicker">
           {activeRun.status === 'completed' ? 'REPORT READY' : 'ACTIVE FRANCHISE'} · {activeScenario.seasonKey}
         </p>
         <h2 class="rw-continue-title">{team.displayName}</h2>
         <p class="rw-continue-meta">
-          {activeScenario.coachName} · {systemName(activeRun.coaching.systemId)} · {activeProgress(
+          {activeScenario.coachName} · {systemName(activeRun.systemId)} · {activeProgress(
             activeRun,
           )}
           {#if activeRun.completedRegularSlots > 0 && activeRun.status === 'active'}
-            · <strong>{recordOf(activeRun, activeScenario)}</strong>
+            · <strong>{recordOf(activeRun)}</strong>
           {/if}
         </p>
       </div>
@@ -198,290 +166,282 @@
     </section>
   {/if}
 
-  <!-- Featured Era Cinematic Stage (Screenshot 2 centerpiece) -->
-  <section
-    class="rw-stage"
-    style={themeVars(featuredScenario)}
-    aria-label={`Featured era: ${featuredScenario.seasonKey} ${featuredTeam.displayName}`}
+  <ScenarioShelf
+    items={catalog.scenarios}
+    selectedId={featuredScenario.id}
+    getId={(scenario) => scenario.id}
+    onSelect={selectEra}
+    featuredStyle={themeVars(featuredScenario)}
+    featuredLabel={`Featured era: ${featuredScenario.seasonKey} ${featuredTeam.displayName}`}
+    featuredGhost={featuredYear.start}
+    stripTitle={`Select Era · ${catalog.scenarios.length} Open`}
+    stripHint="Tap or use ← / → arrows"
+    stripLabel="Choose a Rewrite era"
+    headingId="rw-strip-heading"
+    itemStyle={(scenario) => themeVars(scenario)}
   >
-    <div class="rw-stage-bg" aria-hidden="true">
-      <span class="rw-stage-mesh"></span>
-      <span class="rw-stage-glow"></span>
-      <span class="rw-stage-year-ghost">{featuredYear.start}</span>
-    </div>
-
-    <div class="rw-stage-inner">
-      <div class="rw-stage-copy">
-        <div class="rw-stage-badges">
-          <span class="rw-stage-stamp" data-stamp={featuredStamp.state}>
-            {stampLabel(featuredStamp.state)}
-          </span>
-          {#if featuredStamp.revisionist}
-            <span class="rw-stage-rev"><Sparkles size={11} aria-hidden="true" /> REVISIONIST</span>
-          {/if}
-          <span class="rw-stage-conf">
-            {featuredScenario.conference === 'east' ? 'EASTERN' : 'WESTERN'} · {featuredScenario.seasonKey}
-          </span>
-        </div>
-
-        <h1 class="rw-stage-title">{featuredTeam.displayName}</h1>
-        <p class="rw-stage-directive">{featuredScenario.directiveTitle}</p>
-        <p class="rw-stage-desc">
-          {featuredScenario.directiveDescription} Led by
-          <strong>{featuredScenario.characterName}</strong>
-          — {featuredScenario.characterNote}
-        </p>
-
-        <div class="rw-stage-stats">
-          <div class="rw-stage-stat">
-            <span>REAL BENCHMARK</span>
-            <strong class="rw-gold">
-              {featuredScenario.realWins}–{featuredScenario.realLosses}
-            </strong>
-            <em>{playoffFinishLabel(featuredScenario.realPlayoffFinish)}</em>
-          </div>
-          <div class="rw-stage-stat">
-            <span>HEAD COACH</span>
-            <strong>{featuredScenario.coachName}</strong>
-            <em>{systemName(featuredScenario.nativeSystem)}</em>
-          </div>
-          <div class="rw-stage-stat">
-            <span>FRANCHISE STAR</span>
-            <strong>{featuredScenario.realStar.displayName}</strong>
-            <em>
-              {featuredScenario.realStar.ppg.toFixed(1)} / {featuredScenario.realStar.rpg.toFixed(
-                1,
-              )}
-              / {featuredScenario.realStar.apg.toFixed(1)}
-            </em>
-          </div>
-        </div>
-
-        <div class="rw-stage-actions">
-          {#if featuredActiveRun !== null}
-            <Button tone="primary" loading={busy} onclick={() => onresume(featuredActiveRun.runId)}>
-              Resume {featuredTeam.displayName.split(' ').at(-1)}
-              <ArrowRight size={17} aria-hidden="true" />
-            </Button>
-            <Button tone="secondary" disabled={busy} onclick={() => requestStart(featuredScenario)}>
-              <RotateCcw size={15} aria-hidden="true" /> New Run
-            </Button>
-          {:else if featuredStamp.best !== null && featuredStamp.state !== 'in-progress'}
-            <Button tone="primary" loading={busy} onclick={() => requestStart(featuredScenario)}>
-              Replay Era
-              <RotateCcw size={16} aria-hidden="true" />
-            </Button>
-            <Button tone="secondary" onclick={() => onresume(featuredStamp.best!.runId)}>
-              <Trophy size={15} aria-hidden="true" /> Best Report
-            </Button>
-          {:else}
-            <Button
-              tone="primary"
-              loading={busy && pendingScenario?.id === featuredScenario.id}
-              disabled={busy}
-              onclick={() => requestStart(featuredScenario)}
-            >
-              Continue · Play Era
-              <ArrowRight size={17} aria-hidden="true" />
-            </Button>
-          {/if}
-        </div>
-      </div>
-
-      <div class="rw-stage-visual" aria-hidden="true">
-        <div class="rw-stage-logo-bg">
-          <RewriteTeamLogo
-            team={featuredTeam}
-            seasonKey={featuredScenario.seasonKey}
-            size="hero"
-            eager
-          />
-        </div>
-        {#if featuredStar !== null}
-          <div class="rw-stage-cutout">
-            <RewritePlayerFace player={featuredStar} size="fill" variant="cutout" eager />
-          </div>
-        {/if}
-        <div class="rw-stage-star-plate">
-          <strong>{featuredScenario.realStar.displayName}</strong>
-          <span>{featuredScenario.realStar.ppg.toFixed(1)} PPG · {featuredScenario.seasonKey}</span>
-        </div>
-      </div>
-    </div>
-
-    <div class="rw-stage-arrows" aria-hidden="true">
-      <button type="button" class="rw-stage-arrow" tabindex="-1" onclick={() => stepEra(-1)}>
-        <ChevronLeft size={20} />
-      </button>
-      <button type="button" class="rw-stage-arrow" tabindex="-1" onclick={() => stepEra(1)}>
-        <ChevronRight size={20} />
-      </button>
-    </div>
-  </section>
-
-  <!-- Horizontal Era Selector Strip (Screenshot 2 bottom thumbnails) -->
-  <section aria-labelledby="rw-strip-heading" class="rw-strip-section">
-    <div class="rw-strip-head">
-      <h2 id="rw-strip-heading" class="rw-strip-title">
-        Select Era · {catalog.scenarios.length} Open
-      </h2>
-      <span class="rw-strip-hint">Tap or use ← / → arrows</span>
-    </div>
-
-    <div
-      class="rw-era-strip"
-      role="listbox"
-      aria-label="Choose a Rewrite era"
-      tabindex="0"
-      onkeydown={handleKeydown}
-    >
-      {#each catalog.scenarios as scenario, index (scenario.id)}
-        {@const team = teamOf(scenario, scenario.teamId)}
-        {@const stamp = scenarioStampSummary(runs, scenario)}
-        {@const star = findPlayer(scenario, scenario.realStar.playerId)?.player ?? null}
-        {@const selected = scenario.id === featuredScenario.id}
-        <button
-          type="button"
-          role="option"
-          aria-selected={selected}
-          class="rw-era-card"
-          data-selected={selected ? 'true' : undefined}
-          data-stamp={stamp.state}
-          style={themeVars(scenario)}
-          onclick={() => selectEra(scenario.id)}
-        >
-          <div class="rw-era-card-media" aria-hidden="true">
-            {#if star !== null}
-              <RewritePlayerFace player={star} size="fill" variant="cutout" eager={index < 3} />
-            {/if}
-            <span class="rw-era-card-logo">
-              <RewriteTeamLogo {team} seasonKey={scenario.seasonKey} size="sm" />
+    {#snippet featured()}
+      <div class="rw-stage-inner">
+        <div class="rw-stage-copy">
+          <div class="rw-stage-badges">
+            <span class="rw-stage-stamp" data-stamp={featuredStamp.state}>
+              {stampLabel(featuredStamp.state)}
             </span>
-            {#if stamp.state !== 'unplayed'}
-              <span class="rw-era-card-dot" data-stamp={stamp.state}></span>
+            {#if featuredStamp.revisionist}
+              <span class="rw-stage-rev">
+                <Sparkles size={11} aria-hidden="true" /> REVISIONIST
+              </span>
             {/if}
+            <span class="rw-stage-conf">
+              {featuredScenario.conference === 'east' ? 'EASTERN' : 'WESTERN'} · {featuredScenario.seasonKey}
+            </span>
           </div>
-          <div class="rw-era-card-caption">
-            <span class="rw-era-card-year">{scenario.seasonKey}</span>
-            <strong>{eraLabel(scenario)}</strong>
-          </div>
-        </button>
-      {/each}
-    </div>
-  </section>
 
-  <!-- Compact Compare Matrix (All 7 Eras at a Glance) -->
-  <section class="rw-matrix-section" aria-labelledby="rw-matrix-heading">
-    <div class="rw-strip-head">
-      <h2 id="rw-matrix-heading" class="rw-strip-title">All Scenarios at a Glance</h2>
-      <span class="rw-strip-hint">Every era unlocked from day one</span>
-    </div>
-    <div class="rw-matrix-grid">
-      {#each catalog.scenarios as scenario (scenario.id)}
-        {@const team = teamOf(scenario, scenario.teamId)}
-        {@const stamp = scenarioStampSummary(runs, scenario)}
-        {@const selected = scenario.id === featuredScenario.id}
-        <article
-          class="rw-matrix-card"
-          data-selected={selected ? 'true' : undefined}
-          style={themeVars(scenario)}
-        >
-          <div class="rw-matrix-top">
-            <RewriteTeamLogo {team} seasonKey={scenario.seasonKey} size="md" />
-            <div class="rw-matrix-copy">
-              <span class="rw-matrix-year">{scenario.seasonKey}</span>
-              <h3>{team.displayName}</h3>
+          <h1 class="rw-stage-title">{featuredTeam.displayName}</h1>
+          <p class="rw-stage-directive">{featuredScenario.directiveTitle}</p>
+          <p class="rw-stage-desc">
+            {featuredScenario.directiveDescription} Led by
+            <strong>{featuredScenario.characterName}</strong>
+            — {featuredScenario.characterNote}
+          </p>
+
+          <div class="rw-stage-stats">
+            <div class="rw-stage-stat">
+              <span>REAL BENCHMARK</span>
+              <strong class="rw-gold">
+                {featuredScenario.realWins}–{featuredScenario.realLosses}
+              </strong>
+              <em>{playoffFinishLabel(featuredScenario.realPlayoffFinish)}</em>
             </div>
-            <span class="rw-matrix-stamp" data-stamp={stamp.state}>
-              {stampLabel(stamp.state)}
-            </span>
+            <div class="rw-stage-stat">
+              <span>HEAD COACH</span>
+              <strong>{featuredScenario.coachName}</strong>
+              <em>{systemName(featuredScenario.nativeSystem)}</em>
+            </div>
+            <div class="rw-stage-stat">
+              <span>FRANCHISE STAR</span>
+              <strong>{featuredScenario.realStar.displayName}</strong>
+              <em>
+                {featuredScenario.realStar.ppg.toFixed(1)} / {featuredScenario.realStar.rpg.toFixed(
+                  1,
+                )}
+                / {featuredScenario.realStar.apg.toFixed(1)}
+              </em>
+            </div>
           </div>
-          <p class="rw-matrix-directive">{scenario.directiveTitle}</p>
-          <div class="rw-matrix-facts">
-            <span
-              ><Archive size={12} aria-hidden="true" /> Real
-              <b class="rw-gold">{scenario.realWins}–{scenario.realLosses}</b></span
-            >
-            <span>{playoffFinishLabel(scenario.realPlayoffFinish)}</span>
-            {#if stamp.attemptCount > 0}
-              <span><Clock3 size={12} aria-hidden="true" /> {stamp.attemptCount}x</span>
+
+          <div class="rw-stage-actions">
+            {#if featuredActiveRun !== null}
+              <Button
+                tone="primary"
+                loading={busy}
+                onclick={() => onresume(featuredActiveRun.runId)}
+              >
+                Resume {featuredTeam.displayName.split(' ').at(-1)}
+                <ArrowRight size={17} aria-hidden="true" />
+              </Button>
+              <Button
+                tone="secondary"
+                disabled={busy}
+                onclick={() => requestStart(featuredScenario)}
+              >
+                <RotateCcw size={15} aria-hidden="true" /> New Run
+              </Button>
+            {:else if featuredStamp.bestRunId !== null && featuredStamp.state !== 'in-progress'}
+              <Button tone="primary" loading={busy} onclick={() => requestStart(featuredScenario)}>
+                Replay Era
+                <RotateCcw size={16} aria-hidden="true" />
+              </Button>
+              <Button tone="secondary" onclick={() => onresume(featuredStamp.bestRunId!)}>
+                <Trophy size={15} aria-hidden="true" /> Best Report
+              </Button>
+            {:else}
+              <Button
+                tone="primary"
+                loading={busy && pendingScenario?.id === featuredScenario.id}
+                disabled={busy}
+                onclick={() => requestStart(featuredScenario)}
+              >
+                Play Era
+                <ArrowRight size={17} aria-hidden="true" />
+              </Button>
             {/if}
           </div>
-          <div class="rw-matrix-actions">
-            <button
-              type="button"
-              class="rw-matrix-btn"
-              onclick={() => {
-                selectEra(scenario.id);
-                requestStart(scenario);
-              }}
-              disabled={busy}
-            >
-              {stamp.best && stamp.state !== 'in-progress' ? 'Replay' : 'Play Era'}
-              <ArrowRight size={13} aria-hidden="true" />
-            </button>
-            {#if stamp.best && stamp.state !== 'in-progress'}
+        </div>
+
+        <div class="rw-stage-visual" aria-hidden="true">
+          <div class="rw-stage-logo-bg">
+            <TeamLogo
+              team={featuredTeam}
+              seasonKey={featuredScenario.seasonKey}
+              size="hero"
+              eager
+              className="rw-logo"
+            />
+          </div>
+          {#if featuredStar !== null}
+            <div class="rw-stage-cutout">
+              <PlayerFace
+                player={featuredStar}
+                size="fill"
+                variant="cutout"
+                eager
+                legacyMask
+                class="rw-face"
+              />
+            </div>
+          {/if}
+          <div class="rw-stage-star-plate">
+            <strong>{featuredScenario.realStar.displayName}</strong>
+            <span>
+              {featuredScenario.realStar.ppg.toFixed(1)} PPG · {featuredScenario.seasonKey}
+            </span>
+          </div>
+        </div>
+      </div>
+    {/snippet}
+
+    {#snippet card(scenario, selected, index)}
+      {@const team = teamOf(scenario, scenario.teamId)}
+      {@const stamp = scenarioStampForRuns(runs, scenario.id)}
+      {@const star = findPlayer(scenario, scenario.realStar.playerId)?.player ?? null}
+      <div class="rw-era-card-media" aria-hidden="true">
+        {#if star !== null}
+          <PlayerFace
+            player={star}
+            size="fill"
+            variant="cutout"
+            eager={index < 3}
+            legacyMask
+            class="rw-face"
+          />
+        {/if}
+        <span class="rw-era-card-logo">
+          <TeamLogo {team} seasonKey={scenario.seasonKey} size="sm" className="rw-logo" />
+        </span>
+        {#if stamp.state !== 'unplayed'}
+          <span class="rw-era-card-dot" data-stamp={stamp.state}></span>
+        {/if}
+      </div>
+      <div class="rw-era-card-caption">
+        <span class="rw-era-card-year">{scenario.seasonKey}</span>
+        <strong>{eraLabel(scenario)}</strong>
+      </div>
+    {/snippet}
+
+    <!-- Compact Compare Matrix (All 7 Eras at a Glance) -->
+    <section class="rw-matrix-section" aria-labelledby="rw-matrix-heading">
+      <div class="rw-strip-head">
+        <h2 id="rw-matrix-heading" class="rw-strip-title">All Scenarios at a Glance</h2>
+        <span class="rw-strip-hint">Every era unlocked from day one</span>
+      </div>
+      <div class="rw-matrix-grid">
+        {#each catalog.scenarios as scenario (scenario.id)}
+          {@const team = teamOf(scenario, scenario.teamId)}
+          {@const stamp = scenarioStampForRuns(runs, scenario.id)}
+          {@const selected = scenario.id === featuredScenario.id}
+          <article
+            class="rw-matrix-card"
+            data-selected={selected ? 'true' : undefined}
+            style={themeVars(scenario)}
+          >
+            <div class="rw-matrix-top">
+              <TeamLogo {team} seasonKey={scenario.seasonKey} size="md" className="rw-logo" />
+              <div class="rw-matrix-copy">
+                <span class="rw-matrix-year">{scenario.seasonKey}</span>
+                <h3>{team.displayName}</h3>
+              </div>
+              <span class="rw-matrix-stamp" data-stamp={stamp.state}>
+                {stampLabel(stamp.state)}
+              </span>
+            </div>
+            <p class="rw-matrix-directive">{scenario.directiveTitle}</p>
+            <div class="rw-matrix-facts">
+              <span>
+                <Archive size={12} aria-hidden="true" /> Real
+                <b class="rw-gold">{scenario.realWins}–{scenario.realLosses}</b>
+              </span>
+              <span>{playoffFinishLabel(scenario.realPlayoffFinish)}</span>
+              {#if stamp.attemptCount > 0}
+                <span><Clock3 size={12} aria-hidden="true" /> {stamp.attemptCount}x</span>
+              {/if}
+            </div>
+            <div class="rw-matrix-actions">
               <button
                 type="button"
-                class="rw-matrix-btn rw-matrix-btn-ghost"
-                onclick={() => onresume(stamp.best!.runId)}
+                class="rw-matrix-btn"
+                onclick={() => {
+                  selectEra(scenario.id);
+                  requestStart(scenario);
+                }}
+                disabled={busy}
               >
-                <Trophy size={13} aria-hidden="true" /> Report
+                {stamp.bestRunId && stamp.state !== 'in-progress' ? 'Replay' : 'Play Era'}
+                <ArrowRight size={13} aria-hidden="true" />
               </button>
-            {/if}
-          </div>
-        </article>
-      {/each}
-    </div>
-  </section>
-
-  <!-- Saved Completed Record Book -->
-  {#if completedRuns.length > 0}
-    <section class="rw-history-section" aria-labelledby="rw-shelf-history-title">
-      <div class="rw-strip-head">
-        <h2 id="rw-shelf-history-title" class="rw-strip-title">Your Rewritten Record Book</h2>
-        <span class="rw-strip-hint">Tap any run to open full report</span>
-      </div>
-      <div class="rw-history-strip">
-        {#each completedRuns.slice(0, 6) as run (run.runId)}
-          {@const scenario = catalog.scenarios.find((entry) => entry.id === run.scenarioId)}
-          {#if scenario}
-            {@const team = teamOf(scenario, scenario.teamId)}
-            {@const stamp = scenarioStampSummary([run], scenario)}
-            <button
-              type="button"
-              class="rw-history-chip"
-              style={themeVars(scenario)}
-              onclick={() => onresume(run.runId)}
-            >
-              <RewriteTeamLogo {team} seasonKey={scenario.seasonKey} size="sm" />
-              <span class="rw-history-chip-year">{scenarioYearParts(scenario.seasonKey).start}</span
-              >
-              <span class="rw-history-chip-copy">
-                <strong>{team.displayName}</strong>
-                <span>
-                  {recordOf(run, scenario)} · {stamp.grade?.grade === 'rewrote'
-                    ? 'REWROTE'
-                    : stamp.grade?.grade === 'matched'
-                      ? 'MATCHED'
-                      : 'FELL SHORT'}
-                  {#if stamp.grade?.revisionist}
-                    · REV{/if}
-                </span>
-              </span>
-              <Sparkles size={14} aria-hidden="true" />
-            </button>
-          {/if}
+              {#if stamp.bestRunId && stamp.state !== 'in-progress'}
+                <button
+                  type="button"
+                  class="rw-matrix-btn rw-matrix-btn-ghost"
+                  onclick={() => onresume(stamp.bestRunId!)}
+                >
+                  <Trophy size={13} aria-hidden="true" /> Report
+                </button>
+              {/if}
+            </div>
+          </article>
         {/each}
       </div>
     </section>
-  {/if}
 
-  <p class="rw-shelf-footnote">
-    <ShieldCheck size={14} aria-hidden="true" />
-    No drafts, signings, trades, or scripted injuries. Real rosters, real schedules, health driven by
-    minutes, back-to-backs, and rest.
-  </p>
+    <!-- Saved Completed Record Book -->
+    {#if completedRuns.length > 0}
+      <section class="rw-history-section" aria-labelledby="rw-shelf-history-title">
+        <div class="rw-strip-head">
+          <h2 id="rw-shelf-history-title" class="rw-strip-title">Your Rewritten Record Book</h2>
+          <span class="rw-strip-hint">Tap any run to open full report</span>
+        </div>
+        <div class="rw-history-strip">
+          {#each completedRuns.slice(0, 6) as run (run.runId)}
+            {@const scenario = catalog.scenarios.find((entry) => entry.id === run.scenarioId)}
+            {#if scenario}
+              {@const team = teamOf(scenario, scenario.teamId)}
+              <button
+                type="button"
+                class="rw-history-chip"
+                style={themeVars(scenario)}
+                onclick={() => onresume(run.runId)}
+              >
+                <TeamLogo {team} seasonKey={scenario.seasonKey} size="sm" className="rw-logo" />
+                <span class="rw-history-chip-year">
+                  {scenarioYearParts(scenario.seasonKey).start}
+                </span>
+                <span class="rw-history-chip-copy">
+                  <strong>{team.displayName}</strong>
+                  <span>
+                    {recordOf(run)} · {run.grade === 'rewrote'
+                      ? 'REWROTE'
+                      : run.grade === 'matched'
+                        ? 'MATCHED'
+                        : 'FELL SHORT'}
+                    {#if run.revisionist}
+                      · REV{/if}
+                  </span>
+                </span>
+                <Sparkles size={14} aria-hidden="true" />
+              </button>
+            {/if}
+          {/each}
+        </div>
+      </section>
+    {/if}
+
+    <p class="rw-shelf-footnote">
+      <ShieldCheck size={14} aria-hidden="true" />
+      No drafts, signings, trades, or scripted injuries. Real rosters, real schedules, health driven by
+      minutes, back-to-backs, and rest.
+    </p>
+  </ScenarioShelf>
 </div>
 
 <ConfirmDialog
@@ -651,68 +611,6 @@
 
   .rw-continue-meta strong {
     color: var(--rw-ink);
-  }
-
-  /* Cinematic Featured Era Stage */
-  .rw-stage {
-    position: relative;
-    overflow: hidden;
-    border: 1px solid rgb(255 255 255 / 0.14);
-    border-radius: 0.35rem;
-    background: #10121c;
-    box-shadow: 0 24px 60px -24px rgb(0 0 0 / 0.9);
-  }
-
-  .rw-stage-bg {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    overflow: hidden;
-  }
-
-  .rw-stage-mesh {
-    position: absolute;
-    inset: 0;
-    background:
-      radial-gradient(
-        70% 110% at 78% 42%,
-        color-mix(in oklab, var(--rw-accent) 62%, transparent) 0%,
-        color-mix(in oklab, var(--rw-accent-2) 28%, transparent) 48%,
-        transparent 80%
-      ),
-      linear-gradient(
-        115deg,
-        #0b0e1e 0%,
-        #101630 42%,
-        color-mix(in oklab, var(--rw-accent) 28%, #0e1018) 100%
-      );
-  }
-
-  .rw-stage-glow {
-    position: absolute;
-    inset: -30% -10% auto auto;
-    width: 65%;
-    height: 160%;
-    background: repeating-linear-gradient(
-      -28deg,
-      rgb(255 255 255 / 0.03) 0 18px,
-      transparent 18px 46px
-    );
-    mask-image: radial-gradient(circle at 70% 50%, black 15%, transparent 72%);
-    -webkit-mask-image: radial-gradient(circle at 70% 50%, black 15%, transparent 72%);
-  }
-
-  .rw-stage-year-ghost {
-    position: absolute;
-    right: 2%;
-    bottom: -0.22em;
-    color: rgb(255 255 255 / 0.045);
-    font-family: var(--font-display);
-    font-size: clamp(8rem, 22vw, 17rem);
-    font-weight: 800;
-    line-height: 0.78;
-    letter-spacing: -0.04em;
-    user-select: none;
   }
 
   .rw-stage-inner {
@@ -953,43 +851,6 @@
     font-weight: 700;
   }
 
-  .rw-stage-arrows {
-    display: none;
-  }
-
-  @media (min-width: 860px) {
-    .rw-stage-arrows {
-      position: absolute;
-      inset: 50% 0.65rem auto 0.65rem;
-      z-index: 3;
-      display: flex;
-      justify-content: space-between;
-      transform: translateY(-50%);
-      pointer-events: none;
-    }
-  }
-
-  .rw-stage-arrow {
-    display: grid;
-    place-items: center;
-    width: 2.3rem;
-    height: 2.3rem;
-    border: 1px solid rgb(255 255 255 / 0.24);
-    border-radius: 999px;
-    background: rgb(11 13 18 / 0.65);
-    color: #ffffff;
-    cursor: pointer;
-    pointer-events: auto;
-    transition: background-color 140ms ease;
-  }
-
-  .rw-stage-arrow:hover {
-    background: #ffffff;
-    color: #0b0d10;
-  }
-
-  /* Horizontal Era Selector Strip */
-  .rw-strip-section,
   .rw-matrix-section,
   .rw-history-section {
     display: grid;
@@ -1021,55 +882,6 @@
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-  }
-
-  .rw-era-strip {
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(9.5rem, 1fr);
-    gap: 0.6rem;
-    overflow-x: auto;
-    padding: 0.25rem 0.15rem 0.45rem;
-    scroll-snap-type: x proximity;
-    outline: none;
-  }
-
-  .rw-era-strip:focus-visible {
-    outline: 2px solid var(--rw-lime);
-    outline-offset: 2px;
-    border-radius: 0.25rem;
-  }
-
-  .rw-era-card {
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    padding: 0;
-    border: 2px solid rgb(255 255 255 / 0.12);
-    border-radius: 0.22rem;
-    background: #14151c;
-    color: #9ca3b0;
-    text-align: left;
-    cursor: pointer;
-    scroll-snap-align: start;
-    filter: grayscale(0.92) brightness(0.72);
-    transition:
-      filter 180ms ease,
-      border-color 180ms ease,
-      transform 180ms ease;
-  }
-
-  .rw-era-card:hover {
-    filter: grayscale(0.25) brightness(0.95);
-    border-color: rgb(255 255 255 / 0.45);
-  }
-
-  .rw-era-card[data-selected='true'] {
-    border: 3px solid #ffffff;
-    color: #ffffff;
-    filter: none;
-    transform: translateY(-3px);
-    box-shadow: 0 12px 24px -10px rgb(0 0 0 / 0.85);
   }
 
   .rw-era-card-media {

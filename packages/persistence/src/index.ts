@@ -45,5 +45,10 @@ export {
   createFullCourtNextGamePlanRepository,
 } from './repositories/full-court-next-game-plan.ts';
 export * from './schemas/full-court-next-game-plan-record.ts';
-export { DexieRewriteRepository, createRewriteRepository } from './repositories/rewrite.ts';
+export {
+  DexieRewriteRepository,
+  buildRewriteRunSummary,
+  createRewriteRepository,
+  type RewriteRunSummaryHint,
+} from './repositories/rewrite.ts';
 export * from './schemas/rewrite-record.ts';

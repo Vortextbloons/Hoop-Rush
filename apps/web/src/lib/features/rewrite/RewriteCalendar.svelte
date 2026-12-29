@@ -1,10 +1,10 @@
 <script lang="ts">
   import type {
     RewriteEmphasis,
-    RewriteGameResult,
     RewriteRunState,
     RewriteScenario,
   } from '@hoop-rush/data-contracts';
+  import { rewriteLastTenRecord } from '@hoop-rush/engine';
   import {
     CalendarDays,
     ClipboardList,
@@ -19,9 +19,14 @@
     X,
   } from '@lucide/svelte';
   import Button from '#lib/components/ui/Button.svelte';
+  import PlayerFace from '#lib/components/PlayerFace.svelte';
+  import TeamLogo from '#lib/components/TeamLogo.svelte';
+  import SeasonCalendar from '#lib/components/basketball/SeasonCalendar.svelte';
+  import {
+    buildSeasonMonthCells,
+    type SeasonCalendarGame,
+  } from '#lib/components/basketball/season-calendar.ts';
   import RewriteBracket from './RewriteBracket.svelte';
-  import RewritePlayerFace from './RewritePlayerFace.svelte';
-  import RewriteTeamLogo from './RewriteTeamLogo.svelte';
   import type { RewriteProgress } from './rewrite-worker-protocol.js';
   import {
     REWRITE_EMPHASIS_OPTIONS,
@@ -30,7 +35,6 @@
     findPlayer,
     formatRewriteMonthYear,
     formatRewriteShortDate,
-    lastTenRecord,
     rewriteCalendarDate,
     rewriteMonthKey,
     rewriteNextUserFixture,
@@ -70,7 +74,7 @@
   const userTeam = $derived(userTeamOf(scenario));
   const fixture = $derived(rewriteNextUserFixture(run, scenario));
   const standings = $derived(rewriteStandings(run, scenario));
-  const lastTen = $derived(lastTenRecord(run, scenario));
+  const lastTen = $derived(rewriteLastTenRecord(run, scenario));
   const userStanding = $derived(
     [...standings.east, ...standings.west].find((row) => row.teamId === scenario.teamId) ?? null,
   );
@@ -115,18 +119,14 @@
     return `${tiredStars.join(' & ')} carrying heavy legs — consider Recovery focus or lowering tier.`;
   });
 
-  const focusMeta = $derived.by(() => {
-    switch (run.coaching.trainingFocus) {
-      case 'shooting':
-        return { label: 'SHOOTAROUND', kind: 'practice' as const };
-      case 'conditioning':
-        return { label: 'CONDITIONING', kind: 'conditioning' as const };
-      case 'film':
-        return { label: 'FILM SESSION', kind: 'film' as const };
-      default:
-        return { label: 'RECOVERY', kind: 'recovery' as const };
-    }
-  });
+  const focusMeta = $derived(
+    {
+      shooting: { label: 'SHOOTAROUND', kind: 'practice' },
+      conditioning: { label: 'CONDITIONING', kind: 'conditioning' },
+      film: { label: 'FILM SESSION', kind: 'film' },
+      recovery: { label: 'RECOVERY', kind: 'recovery' },
+    }[run.coaching.trainingFocus] ?? { label: 'RECOVERY', kind: 'recovery' },
+  );
 
   function offDayKind(key: string): 'practice' | 'rest' {
     let hash = 0;
@@ -135,52 +135,39 @@
     return Math.abs(hash) % 2 === 0 ? 'practice' : 'rest';
   }
 
-  interface CalendarEntry {
-    readonly key: string;
-    readonly slot: number;
-    readonly dayOffset: number;
-    readonly monthKey: string;
-    readonly dateLabel: string;
-    readonly isHome: boolean;
-    readonly opponentTeamId: string;
-    readonly playedGame: RewriteGameResult | null;
-    readonly isNextGame: boolean;
-  }
+  const playedBySlot = $derived.by(
+    () =>
+      new Map(
+        run.games
+          .filter(
+            (game) =>
+              game.phase === 'regular' &&
+              (game.homeTeamId === scenario.teamId || game.awayTeamId === scenario.teamId),
+          )
+          .map((game) => [game.slot, game] as const),
+      ),
+  );
 
-  const playedBySlot = $derived.by(() => {
-    const map = new Map<number, RewriteGameResult>();
-    for (const game of run.games) {
-      if (game.phase !== 'regular') continue;
-      if (game.homeTeamId === scenario.teamId || game.awayTeamId === scenario.teamId) {
-        map.set(game.slot, game);
-      }
-    }
-    return map;
-  });
-
-  const userSchedule = $derived.by((): CalendarEntry[] => {
-    const schedule = buildRewriteSchedule(scenario, run.runSeed);
-    const entries: CalendarEntry[] = [];
-    for (const g of schedule.games) {
-      if (g.homeTeamId !== scenario.teamId && g.awayTeamId !== scenario.teamId) continue;
-      const isHome = g.homeTeamId === scenario.teamId;
-      const opponentTeamId = isHome ? g.awayTeamId : g.homeTeamId;
-      const playedGame = playedBySlot.get(g.slot) ?? null;
-      const isNextGame = fixture?.phase === 'regular' && fixture.gameId === g.gameId;
-      entries.push({
-        key: g.gameId,
-        slot: g.slot,
-        dayOffset: g.dayOffset,
-        monthKey: rewriteMonthKey(scenario.seasonKey, g.dayOffset),
-        dateLabel: formatRewriteShortDate(scenario.seasonKey, g.dayOffset),
-        isHome,
-        opponentTeamId,
-        playedGame,
-        isNextGame,
-      });
-    }
-    return entries.sort((a, b) => a.dayOffset - b.dayOffset || a.slot - b.slot);
-  });
+  const userSchedule = $derived.by(() =>
+    buildRewriteSchedule(scenario, run.runSeed)
+      .games.filter((g) => g.homeTeamId === scenario.teamId || g.awayTeamId === scenario.teamId)
+      .map((g) => {
+        const isHome = g.homeTeamId === scenario.teamId;
+        return {
+          key: g.gameId,
+          slot: g.slot,
+          dayOffset: g.dayOffset,
+          dayOfMonth: rewriteCalendarDate(scenario.seasonKey, g.dayOffset).getUTCDate(),
+          monthKey: rewriteMonthKey(scenario.seasonKey, g.dayOffset),
+          dateLabel: formatRewriteShortDate(scenario.seasonKey, g.dayOffset),
+          isHome,
+          opponentTeamId: isHome ? g.awayTeamId : g.homeTeamId,
+          playedGame: playedBySlot.get(g.slot) ?? null,
+          isNextGame: fixture?.phase === 'regular' && fixture.gameId === g.gameId,
+        };
+      })
+      .sort((a, b) => a.dayOffset - b.dayOffset || a.slot - b.slot),
+  );
 
   const months = $derived.by(() => {
     const seen = new Map<
@@ -215,7 +202,12 @@
         else bucket.losses += 1;
       }
     }
-    return [...seen.values()];
+    return [...seen.values()].map((month) => ({
+      key: month.key,
+      label: month.label,
+      shortLabel: month.shortLabel,
+      meta: month.wins + month.losses > 0 ? `${month.wins}–${month.losses}` : `${month.count}G`,
+    }));
   });
 
   const defaultMonthKey = $derived.by(() => {
@@ -280,66 +272,54 @@
       : [],
   );
 
-  interface DayCell {
-    readonly kind: 'empty' | 'off' | 'game';
-    readonly key: string;
-    readonly dayLabel: string;
-    readonly entry: CalendarEntry | null;
-  }
-
-  // Trimmed 7-column calendar grid (opens directly onto game weeks, like NBA 2K!)
-  const monthGrid = $derived.by((): DayCell[] => {
-    if (!activeMonth) return [];
-    const [yearStr = '2024', monthStr = '10'] = activeMonth.key.split('-');
-    const year = Number.parseInt(yearStr, 10);
-    const monthIndex = Number.parseInt(monthStr, 10) - 1;
-    const firstOfMonth = new Date(Date.UTC(year, monthIndex, 1));
-    const daysInMonth = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
-    const startWeekday = firstOfMonth.getUTCDay();
-
-    const byDay = new Map<number, CalendarEntry>();
-    for (const entry of userSchedule) {
-      if (entry.monthKey !== activeMonth.key) continue;
-      const d = rewriteCalendarDate(scenario.seasonKey, entry.dayOffset).getUTCDate();
-      byDay.set(d, entry);
-    }
-
-    const cells: DayCell[] = [];
-    for (let i = 0; i < startWeekday; i += 1) {
-      cells.push({ kind: 'empty', key: `pad-${i}`, dayLabel: '', entry: null });
-    }
-    for (let day = 1; day <= daysInMonth; day += 1) {
-      const entry = byDay.get(day) ?? null;
-      cells.push({
-        kind: entry ? 'game' : 'off',
-        key: `${activeMonth.key}-${day}`,
-        dayLabel: `${activeMonth.shortLabel} ${day}`,
-        entry,
-      });
-    }
-    const trailing = (7 - (cells.length % 7)) % 7;
-    for (let i = 0; i < trailing; i += 1) {
-      cells.push({ kind: 'empty', key: `trail-${i}`, dayLabel: '', entry: null });
-    }
-    let firstGameWeek = 0;
-    let lastGameWeek = Math.max(0, Math.floor((cells.length - 1) / 7));
-    const firstGameIdx = cells.findIndex((c) => c.kind === 'game');
-    if (firstGameIdx >= 0) firstGameWeek = Math.floor(firstGameIdx / 7);
-    for (let i = cells.length - 1; i >= 0; i -= 1) {
-      if (cells[i]?.kind === 'game') {
-        lastGameWeek = Math.floor(i / 7);
-        break;
-      }
-    }
-    return cells.slice(firstGameWeek * 7, (lastGameWeek + 1) * 7);
-  });
-
-  const activeMonthGames = $derived(
-    userSchedule.filter((entry) => entry.monthKey === activeMonthKey),
+  // Map this franchise's fixtures into the shared calendar's neutral view model.
+  // Dates, results, and next-game state are derived here; presentation is shared.
+  const activeCalendarGames = $derived.by((): SeasonCalendarGame[] =>
+    userSchedule
+      .filter((entry) => entry.monthKey === activeMonthKey)
+      .map((entry) => {
+        const opponent = teamOf(scenario, entry.opponentTeamId);
+        const result = entry.playedGame ? userGameResult(entry.playedGame, scenario.teamId) : null;
+        return {
+          key: entry.key,
+          day: entry.dayOfMonth,
+          dateLabel: entry.dateLabel,
+          opponentDisplayName: opponent.displayName,
+          opponentTeam: opponent,
+          seasonKey: scenario.seasonKey,
+          isHome: entry.isHome,
+          slotLabel: `G${entry.slot}`,
+          scoreLabel: result ? `${result.userPoints}–${result.opponentPoints}` : null,
+          result: result ? (result.won ? 'win' : 'loss') : null,
+          isNext: entry.isNextGame,
+          selected: selectedEntry?.key === entry.key,
+          inPreview:
+            previewTargetSlot !== null &&
+            entry.playedGame === null &&
+            entry.slot > run.completedRegularSlots &&
+            entry.slot <= previewTargetSlot,
+          justPlayed: latestSimGameId === entry.key,
+          detailLabel: `${opponent.realWins}–${opponent.realLosses} real`,
+        };
+      }),
   );
+
+  const calendarCells = $derived.by(() =>
+    activeMonth === null
+      ? []
+      : buildSeasonMonthCells({
+          monthKey: activeMonth.key,
+          shortLabel: activeMonth.shortLabel,
+          games: activeCalendarGames,
+          offDayTitle: ({ day }) =>
+            offDayKind(`${activeMonth.key}-${day}`) === 'practice'
+              ? `${focusMeta.label} day`
+              : 'Rest & recovery day',
+        }),
+  );
+
   const regularRemaining = $derived(Math.max(0, 82 - run.completedRegularSlots));
   const showBracket = $derived(run.completedRegularSlots >= 82 || run.playoffs.series.length > 0);
-  const weekdays = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 
   function selectEntry(key: string): void {
     selectedEntryKey = key;
@@ -415,33 +395,36 @@
     </div>
   </header>
 
-  <!-- Month Tabs -->
-  <div class="rw-cal-months" role="tablist" aria-label="Schedule months">
-    {#each months as month (month.key)}
-      {@const active = month.key === activeMonthKey}
-      <button
-        type="button"
-        role="tab"
-        aria-selected={active}
-        class="rw-cal-month-btn"
-        data-active={active ? 'true' : undefined}
-        onclick={() => (chosenMonthKey = month.key)}
-      >
-        <span class="rw-cal-month-name">{month.shortLabel}</span>
-        <span class="rw-cal-month-meta">
-          {#if month.wins + month.losses > 0}
-            {month.wins}–{month.losses}
+  <!-- Shared month calendar: tabs + trimmed month grid (training-day icons stay mode-owned) -->
+  <SeasonCalendar
+    {months}
+    {activeMonthKey}
+    onMonthSelect={(key) => (chosenMonthKey = key)}
+    label={`${activeMonth?.label ?? 'Season'} schedule`}
+    cells={calendarCells}
+    onSelectGame={selectEntry}
+  >
+    {#snippet offDay(cell)}
+      {@const kind = offDayKind(cell.key)}
+      <div class="rw-cal-off-badge" data-kind={kind}>
+        {#if kind === 'practice'}
+          {#if focusMeta.kind === 'film'}
+            <Film size={22} strokeWidth={1.6} />
+          {:else if focusMeta.kind === 'conditioning'}
+            <Dumbbell size={22} strokeWidth={1.6} />
           {:else}
-            {month.count}G
+            <ClipboardList size={22} strokeWidth={1.6} />
           {/if}
-        </span>
-      </button>
-    {/each}
-  </div>
+        {:else}
+          <HeartPulse size={22} strokeWidth={1.5} />
+        {/if}
+      </div>
+    {/snippet}
+  </SeasonCalendar>
 
   <!-- Optional Inline Postseason Bracket Banner when in Playoffs -->
   {#if showBracket}
-    <section class="rw-cal-bracket" aria-label="Playoff bracket">
+    <section aria-label="Playoff bracket">
       <RewriteBracket
         {scenario}
         series={run.playoffs.series}
@@ -450,137 +433,12 @@
     </section>
   {/if}
 
-  <!-- ONE BIG FULL-WIDTH NBA 2K CALENDAR -->
-  <div class="rw-cal-desktop">
-    <div class="rw-cal-weekdays" aria-hidden="true">
-      {#each weekdays as wd (wd)}
-        <span>{wd}</span>
-      {/each}
-    </div>
-    <div class="rw-cal-grid" role="grid" aria-label={`${activeMonth?.label ?? 'Season'} schedule`}>
-      {#each monthGrid as cell (cell.key)}
-        {#if cell.kind === 'empty'}
-          <div class="rw-cal-cell rw-cal-cell-empty" aria-hidden="true"></div>
-        {:else if cell.kind === 'off'}
-          {@const kind = offDayKind(cell.key)}
-          <div
-            class="rw-cal-cell rw-cal-cell-off"
-            title={kind === 'practice' ? `${focusMeta.label} day` : 'Rest & recovery day'}
-          >
-            <span class="rw-cal-cell-date rw-cal-cell-date-dim">{cell.dayLabel}</span>
-            <div class="rw-cal-off-badge" data-kind={kind} aria-hidden="true">
-              {#if kind === 'practice'}
-                {#if focusMeta.kind === 'film'}
-                  <Film size={22} strokeWidth={1.6} />
-                {:else if focusMeta.kind === 'conditioning'}
-                  <Dumbbell size={22} strokeWidth={1.6} />
-                {:else}
-                  <ClipboardList size={22} strokeWidth={1.6} />
-                {/if}
-              {:else}
-                <HeartPulse size={22} strokeWidth={1.5} />
-              {/if}
-            </div>
-          </div>
-        {:else if cell.entry !== null}
-          {@const entry = cell.entry}
-          {@const opp = teamOf(scenario, entry.opponentTeamId)}
-          {@const result = entry.playedGame
-            ? userGameResult(entry.playedGame, scenario.teamId)
-            : null}
-          {@const isSelected = selectedEntry?.key === entry.key}
-          {@const inPreviewSpan =
-            previewTargetSlot !== null &&
-            entry.playedGame === null &&
-            entry.slot > run.completedRegularSlots &&
-            entry.slot <= previewTargetSlot}
-          {@const isJustSimmed = latestSimGameId === entry.key}
-          <button
-            type="button"
-            class="rw-cal-cell rw-cal-cell-game"
-            data-venue={entry.isHome ? 'home' : 'away'}
-            data-next={entry.isNextGame ? 'true' : undefined}
-            data-result={result ? (result.won ? 'win' : 'loss') : undefined}
-            data-selected={isSelected ? 'true' : undefined}
-            data-preview={inPreviewSpan ? 'true' : undefined}
-            data-pop={isJustSimmed ? 'true' : undefined}
-            onclick={() => selectEntry(entry.key)}
-          >
-            <div class="rw-cal-cell-top">
-              <span class="rw-cal-cell-date">{cell.dayLabel}</span>
-              {#if entry.isNextGame}
-                <span class="rw-cal-next-tag">NEXT</span>
-              {:else if result !== null}
-                <span class="rw-cal-wl" data-won={result.won ? 'true' : 'false'}>
-                  {result.won ? 'W' : 'L'}
-                </span>
-              {:else}
-                <span class="rw-cal-venue-tag">{entry.isHome ? 'VS' : '@'}</span>
-              {/if}
-            </div>
-            <div class="rw-cal-cell-body">
-              <div class="rw-cal-cell-copy">
-                <span class="rw-cal-opp-abbr">{opp.abbreviation}</span>
-                {#if result !== null}
-                  <span class="rw-cal-score">{result.userPoints}–{result.opponentPoints}</span>
-                {:else}
-                  <span class="rw-cal-slot">G{entry.slot}</span>
-                {/if}
-              </div>
-              <RewriteTeamLogo team={opp} seasonKey={scenario.seasonKey} size="lg" />
-            </div>
-          </button>
-        {/if}
-      {/each}
-    </div>
-  </div>
-
-  <!-- Mobile Vertical Schedule List -->
-  <div class="rw-cal-mobile" aria-label={`${activeMonth?.label ?? 'Season'} games`}>
-    {#each activeMonthGames as entry (entry.key)}
-      {@const opp = teamOf(scenario, entry.opponentTeamId)}
-      {@const result = entry.playedGame ? userGameResult(entry.playedGame, scenario.teamId) : null}
-      {@const isSelected = selectedEntry?.key === entry.key}
-      <button
-        type="button"
-        class="rw-cal-m-row"
-        data-venue={entry.isHome ? 'home' : 'away'}
-        data-next={entry.isNextGame ? 'true' : undefined}
-        data-selected={isSelected ? 'true' : undefined}
-        onclick={() => selectEntry(entry.key)}
-      >
-        <span class="rw-cal-m-date">
-          <strong>{entry.dateLabel}</strong>
-          <em>G{entry.slot}</em>
-        </span>
-        <span class="rw-cal-m-venue">{entry.isHome ? 'HOME' : 'AWAY'}</span>
-        <RewriteTeamLogo team={opp} seasonKey={scenario.seasonKey} size="sm" />
-        <span class="rw-cal-m-opp">
-          <strong>{entry.isHome ? 'vs' : '@'} {opp.displayName}</strong>
-          <em>{opp.realWins}–{opp.realLosses} real</em>
-        </span>
-        <span class="rw-cal-m-status">
-          {#if result !== null}
-            <b class="rw-cal-wl" data-won={result.won ? 'true' : 'false'}>
-              {result.won ? 'W' : 'L'}
-              {result.userPoints}–{result.opponentPoints}
-            </b>
-          {:else if entry.isNextGame}
-            <b class="rw-cal-next-tag">NEXT</b>
-          {:else}
-            <em class="rw-cal-m-up">G{entry.slot}</em>
-          {/if}
-        </span>
-      </button>
-    {/each}
-  </div>
-
   <!-- Focused Inline Matchup / Emphasis / Box-Score Strip -->
   {#if selectedEntry !== null && selectedOpponent !== null}
     <section class="rw-cal-ins" aria-label="Selected matchup">
       <div class="rw-cal-ins-top">
         <div class="rw-cal-ins-match">
-          <RewriteTeamLogo team={userTeam} seasonKey={scenario.seasonKey} size="md" />
+          <TeamLogo team={userTeam} seasonKey={scenario.seasonKey} size="md" />
           <div class="rw-cal-ins-copy">
             <span class="rw-cal-ins-kicker">
               {selectedEntry.dateLabel} · GAME {selectedEntry.slot} OF 82 · {selectedEntry.isHome
@@ -603,7 +461,7 @@
               </p>
             {/if}
           </div>
-          <RewriteTeamLogo team={selectedOpponent} seasonKey={scenario.seasonKey} size="md" />
+          <TeamLogo team={selectedOpponent} seasonKey={scenario.seasonKey} size="md" />
         </div>
 
         <div class="rw-cal-ins-actions">
@@ -698,7 +556,7 @@
                 {@const face = findPlayer(scenario, star.playerId)?.player ?? null}
                 <div class="rw-cal-star">
                   {#if face}
-                    <RewritePlayerFace player={face} size="xs" ring="soft" />
+                    <PlayerFace player={face} size="xs" ring="soft" legacyMask />
                   {/if}
                   <span><strong>{star.displayName}</strong> {star.line}</span>
                 </div>
@@ -720,11 +578,13 @@
       <span>Focus: <b>{focusMeta.label}</b></span>
     </div>
     <div class="rw-cal-keys">
-      <span class="rw-cal-key"><i data-swatch="away"></i> AWAY</span>
-      <span class="rw-cal-key"><i data-swatch="home"></i> HOME</span>
-      <span class="rw-cal-key"><i data-swatch="next"></i> NEXT</span>
-      <span class="rw-cal-key"><i data-swatch="win"></i> W</span>
-      <span class="rw-cal-key"><i data-swatch="loss"></i> L</span>
+      <span class="rw-cal-key"><i style="background:#7f0d2b"></i> AWAY</span>
+      <span class="rw-cal-key"><i style="background:#0a4482"></i> HOME</span>
+      <span class="rw-cal-key">
+        <i style="background:transparent;border:2px solid #d4f536"></i> NEXT
+      </span>
+      <span class="rw-cal-key"><i style="background:#22c55e"></i> W</span>
+      <span class="rw-cal-key"><i style="background:#ef4444"></i> L</span>
     </div>
   </div>
 </div>
@@ -789,123 +649,8 @@
     gap: 0.42rem;
   }
 
-  /* Month strip */
-  .rw-cal-months {
-    display: flex;
-    gap: 0.25rem;
-    overflow-x: auto;
-    padding-bottom: 0.1rem;
-  }
-
-  .rw-cal-month-btn {
-    display: inline-flex;
-    flex: none;
-    align-items: baseline;
-    gap: 0.38rem;
-    padding: 0.4rem 0.78rem;
-    border: 1px solid var(--rw-line);
-    border-radius: 0.2rem;
-    background: var(--rw-bg-elev);
-    color: var(--rw-muted);
-    cursor: pointer;
-    transition:
-      background-color 120ms ease,
-      color 120ms ease;
-  }
-
-  .rw-cal-month-btn:hover {
-    background: var(--rw-bg-hover);
-    color: var(--rw-ink);
-  }
-
-  .rw-cal-month-btn[data-active='true'] {
-    border-color: #ffffff;
-    background: #ffffff;
-    color: #0b0d10;
-  }
-
-  .rw-cal-month-name {
-    font-family: var(--font-display);
-    font-size: 0.92rem;
-    font-weight: 800;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-  }
-
-  .rw-cal-month-meta {
-    font-family: var(--font-mono);
-    font-size: 0.56rem;
-    font-weight: 700;
-    opacity: 0.78;
-  }
-
-  /* Desktop BIG Calendar */
-  .rw-cal-desktop {
-    display: none;
-  }
-
-  @media (min-width: 760px) {
-    .rw-cal-desktop {
-      display: grid;
-      gap: 0.2rem;
-    }
-    .rw-cal-mobile {
-      display: none !important;
-    }
-  }
-
-  .rw-cal-weekdays {
-    display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 2px;
-    padding: 0.18rem 0;
-  }
-
-  .rw-cal-weekdays span {
-    color: var(--rw-dim);
-    font-family: var(--font-mono);
-    font-size: 0.56rem;
-    font-weight: 800;
-    letter-spacing: 0.1em;
-    text-align: center;
-  }
-
-  .rw-cal-grid {
-    display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 2px;
-    padding: 2px;
-    background: #07080b;
-    border: 1px solid rgb(255 255 255 / 0.15);
-    border-radius: 0.2rem;
-  }
-
-  .rw-cal-cell {
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    min-height: 6.15rem;
-    padding: 0.45rem 0.52rem;
-    border: 0;
-    border-radius: 0.08rem;
-    text-align: left;
-  }
-
-  .rw-cal-cell-empty {
-    background: #131419;
-  }
-
-  .rw-cal-cell-off {
-    background: #22242b;
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
-  }
-
-  .rw-cal-cell-date-dim {
-    color: rgb(255 255 255 / 0.62);
-  }
-
+  /* Off-day (training/rest) badge rendered through the shared calendar's snippet */
   .rw-cal-off-badge {
-    align-self: flex-end;
     display: grid;
     place-items: center;
     width: 2.35rem;
@@ -919,246 +664,6 @@
     color: rgb(255 255 255 / 0.65);
     background: rgb(255 255 255 / 0.09);
     border: 1px solid rgb(255 255 255 / 0.12);
-  }
-
-  .rw-cal-cell-game {
-    cursor: pointer;
-    color: #f8f9fb;
-    transition:
-      transform 120ms ease,
-      filter 120ms ease;
-  }
-
-  .rw-cal-cell-game[data-venue='home'] {
-    background: #0a4482;
-  }
-
-  .rw-cal-cell-game[data-venue='away'] {
-    background: #7f0d2b;
-  }
-
-  .rw-cal-cell-game[data-venue='home'][data-next='true'] {
-    background: #1562b6;
-    box-shadow: inset 0 0 0 2px #d4f536;
-  }
-
-  .rw-cal-cell-game[data-venue='away'][data-next='true'] {
-    background: #c8143b;
-    box-shadow: inset 0 0 0 2px #d4f536;
-  }
-
-  .rw-cal-cell-game[data-result='win'] {
-    box-shadow: inset 0 -3px 0 #22c55e;
-  }
-
-  .rw-cal-cell-game[data-result='loss'] {
-    filter: saturate(0.75) brightness(0.88);
-    box-shadow: inset 0 -3px 0 #ef4444;
-  }
-
-  .rw-cal-cell-game[data-selected='true'] {
-    outline: 2px solid #ffffff;
-    outline-offset: -2px;
-    z-index: 2;
-  }
-
-  .rw-cal-cell-game[data-preview='true'] {
-    box-shadow: inset 0 0 0 2px rgb(212 245 54 / 0.72);
-  }
-
-  .rw-cal-cell-game[data-pop='true'] {
-    animation: rw-tile-pop 340ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
-  @keyframes rw-tile-pop {
-    0% {
-      transform: scale(1.06);
-      filter: brightness(1.45);
-    }
-    100% {
-      transform: scale(1);
-      filter: brightness(1);
-    }
-  }
-
-  .rw-cal-cell-game:hover {
-    filter: brightness(1.14);
-  }
-
-  .rw-cal-cell-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.25rem;
-    width: 100%;
-  }
-
-  .rw-cal-cell-date {
-    color: rgb(255 255 255 / 0.9);
-    font-family: var(--font-sans);
-    font-size: 0.66rem;
-    font-weight: 700;
-  }
-
-  .rw-cal-venue-tag {
-    color: rgb(255 255 255 / 0.68);
-    font-family: var(--font-mono);
-    font-size: 0.56rem;
-    font-weight: 800;
-  }
-
-  .rw-cal-next-tag {
-    padding: 0.08rem 0.3rem;
-    border-radius: 0.14rem;
-    background: #d4f536;
-    color: #0b0d10;
-    font-family: var(--font-mono);
-    font-size: 0.52rem;
-    font-weight: 800;
-    letter-spacing: 0.06em;
-  }
-
-  .rw-cal-wl {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.06rem 0.28rem;
-    border-radius: 0.14rem;
-    font-family: var(--font-mono);
-    font-size: 0.56rem;
-    font-weight: 800;
-  }
-
-  .rw-cal-wl[data-won='true'] {
-    background: #22c55e;
-    color: #07140b;
-  }
-
-  .rw-cal-wl[data-won='false'] {
-    background: #ef4444;
-    color: #ffffff;
-  }
-
-  .rw-cal-cell-body {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 0.25rem;
-    width: 100%;
-    margin-top: 0.2rem;
-  }
-
-  .rw-cal-cell-copy {
-    display: grid;
-    justify-items: start;
-    line-height: 1.05;
-  }
-
-  .rw-cal-cell-body :global(.rw-logo) {
-    width: 3.15rem;
-    height: 3.15rem;
-    margin-right: -0.08rem;
-    margin-bottom: -0.08rem;
-  }
-
-  .rw-cal-opp-abbr {
-    font-family: var(--font-display);
-    font-size: 1.2rem;
-    font-weight: 800;
-    letter-spacing: 0.03em;
-  }
-
-  .rw-cal-score,
-  .rw-cal-slot {
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 700;
-    color: rgb(255 255 255 / 0.88);
-    font-variant-numeric: tabular-nums;
-  }
-
-  /* Mobile List */
-  .rw-cal-mobile {
-    display: grid;
-    gap: 0.32rem;
-  }
-
-  .rw-cal-m-row {
-    display: grid;
-    grid-template-columns: 3.5rem 2.9rem 1.85rem minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 0.45rem;
-    padding: 0.58rem 0.62rem;
-    border: 1px solid var(--rw-line-soft);
-    border-left-width: 4px;
-    border-radius: 0.22rem;
-    background: var(--rw-bg-elev);
-    color: var(--rw-ink);
-    text-align: left;
-    cursor: pointer;
-  }
-
-  .rw-cal-m-row[data-venue='home'] {
-    border-left-color: #1562b6;
-  }
-  .rw-cal-m-row[data-venue='away'] {
-    border-left-color: #a11435;
-  }
-  .rw-cal-m-row[data-next='true'] {
-    border-left-color: #d4f536;
-    background: linear-gradient(90deg, rgb(212 245 54 / 0.12), #181a21 60%);
-  }
-  .rw-cal-m-row[data-selected='true'] {
-    border-color: #ffffff;
-  }
-
-  .rw-cal-m-date {
-    display: grid;
-    line-height: 1.1;
-  }
-  .rw-cal-m-date strong {
-    font-size: 0.72rem;
-  }
-  .rw-cal-m-date em {
-    color: var(--rw-dim);
-    font-family: var(--font-mono);
-    font-size: 0.54rem;
-    font-style: normal;
-  }
-
-  .rw-cal-m-venue {
-    color: var(--rw-muted);
-    font-family: var(--font-mono);
-    font-size: 0.54rem;
-    font-weight: 800;
-  }
-
-  .rw-cal-m-opp {
-    display: grid;
-    min-width: 0;
-    line-height: 1.15;
-  }
-  .rw-cal-m-opp strong {
-    font-family: var(--font-display);
-    font-size: 0.96rem;
-    font-weight: 800;
-    text-transform: uppercase;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .rw-cal-m-opp em {
-    color: var(--rw-dim);
-    font-family: var(--font-mono);
-    font-size: 0.54rem;
-    font-style: normal;
-  }
-
-  .rw-cal-m-up {
-    color: var(--rw-dim);
-    font-family: var(--font-mono);
-    font-size: 0.54rem;
-    font-style: normal;
-    font-weight: 700;
   }
 
   /* Inline Matchup Strip */
@@ -1449,25 +954,5 @@
     width: 0.62rem;
     height: 0.62rem;
     border-radius: 0.08rem;
-  }
-  .rw-cal-key i[data-swatch='away'] {
-    background: #7f0d2b;
-  }
-  .rw-cal-key i[data-swatch='home'] {
-    background: #0a4482;
-  }
-  .rw-cal-key i[data-swatch='next'] {
-    background: transparent;
-    border: 2px solid #d4f536;
-  }
-  .rw-cal-key i[data-swatch='win'] {
-    background: #22c55e;
-  }
-  .rw-cal-key i[data-swatch='loss'] {
-    background: #ef4444;
-  }
-
-  .rw-cal-bracket {
-    margin-bottom: 0.1rem;
   }
 </style>
