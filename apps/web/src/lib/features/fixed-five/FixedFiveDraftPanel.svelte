@@ -18,7 +18,8 @@
   import PlayerFace from '#lib/components/PlayerFace.svelte';
   import DraftValuePanel from '#lib/components/DraftValuePanel.svelte';
   import { classicPoolRows } from '#lib/classic-draft.js';
-  import { lazyModule } from '#lib/lazy-module.js';
+  import DraftSlotPickerHost from '#lib/components/draft/DraftSlotPickerHost.svelte';
+  import { DraftSlotPickerState } from '#lib/draft-setup.svelte.js';
   import FixedFiveTurnTakeover from '#lib/features/fixed-five/FixedFiveTurnTakeover.svelte';
   import { arenaPickSlam } from '#lib/arena-sound.js';
   import { poolSortLabel, sortDraftRows, type DraftPresentation } from '#lib/draft-presentation.js';
@@ -78,12 +79,7 @@
     onRemove: (slotIndex: SlotIndex) => void;
     onLock: () => void;
   } = $props();
-  const loadSlotPickerDialog = lazyModule(
-    () => import('#lib/components/draft/SlotPickerDialog.svelte'),
-  );
-  let pickerPlayer = $state<PlayersIndexEntry | null>(null);
-  let pickerTrigger = $state<HTMLElement | null>(null);
-  let pickerFallbackId = $state<string | null>(null);
+  const picker = new DraftSlotPickerState();
   let resolvedLineupPlayers = $state.raw<PeakPlayerSeason[]>([]);
   let rollPoolDetails = $state.raw<PeakPlayerSeason[]>([]);
   let sandboxPoolDetails = $state.raw<PeakPlayerSeason[]>([]);
@@ -488,9 +484,7 @@
     };
   });
   function openPicker(player: PlayersIndexEntry) {
-    pickerTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    pickerFallbackId = pickerTrigger?.closest<HTMLElement>('[id^="court-slot-"]')?.id ?? null;
-    pickerPlayer = player;
+    picker.open(player);
   }
   function pickSuggested(playerId: string) {
     if (disabled) return;
@@ -504,22 +498,8 @@
     const row = sandboxDuelRows.find((candidate) => candidate.playerId === playerId);
     if (row) openPicker(row);
   }
-  function closePicker() {
-    pickerPlayer = null;
-    const trigger = pickerTrigger;
-    const fallback = pickerFallbackId;
-    pickerTrigger = null;
-    pickerFallbackId = null;
-    queueMicrotask(() => {
-      if (trigger?.isConnected) {
-        trigger.focus();
-      } else if (fallback) {
-        document.getElementById(fallback)?.focus();
-      }
-    });
-  }
   function placeWithDisplacement(player: PlayersIndexEntry, slotIndex: number) {
-    closePicker();
+    picker.close();
     onPick(player, slotIndex as SlotIndex);
   }
   function openPickerForCourt(player: PlayersIndexEntry) {
@@ -796,19 +776,15 @@
   </nav>
 </div>
 
-{#if pickerPlayer}
-  {#await loadSlotPickerDialog() then { default: SlotPickerDialog }}
-    <SlotPickerDialog
-      player={pickerPlayer}
-      slots={myCourtRows}
-      manifest={assets.manifest}
-      {presentation}
-      {allowDisplacement}
-      onplace={placeWithDisplacement}
-      onclose={closePicker}
-    />
-  {/await}
-{/if}
+<DraftSlotPickerHost
+  player={picker.player}
+  slots={myCourtRows}
+  manifest={assets.manifest}
+  {presentation}
+  {allowDisplacement}
+  onplace={placeWithDisplacement}
+  onclose={() => picker.close()}
+/>
 
 <style>
   .draft-workspace {

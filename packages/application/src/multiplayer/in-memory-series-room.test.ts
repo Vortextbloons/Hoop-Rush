@@ -62,9 +62,9 @@ describe('shared in-memory series room helpers', () => {
   });
 
   it('marks every member ready without mutating the input', () => {
-    const members = [
-      { participantId: 'p1' as const, nextGameReady: 1 },
-      { participantId: 'p2' as const, nextGameReady: null },
+    const members: Array<{ participantId: 'p1' | 'p2'; nextGameReady: number | null }> = [
+      { participantId: 'p1', nextGameReady: 1 },
+      { participantId: 'p2', nextGameReady: null },
     ];
     expect(membersReadyForGame(members, 3)).toEqual([
       { participantId: 'p1', nextGameReady: 3 },

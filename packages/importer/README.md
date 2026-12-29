@@ -28,13 +28,18 @@ raw-data / .raw_nba_cache
 - `json.ts` owns file I/O helpers (`readJsonLoose`, `writeJsonRetry`, hashes).
 - `reconstruction/` fits and validates the historical-stat reconstruction model.
 
-Ratings v6.7 keeps the defensive specialization discount and gives scoring breadth
-more weight in offensive ability. Missing shot-location estimates use two-point
-production for inside scoring and shooting/creation evidence for midrange. Total
-scoring and true shooting do not establish rim ability. Usage tendencies reuse the
-same possession-based estimate as attributes. Athletic fallbacks vary conservatively
-with position, size, and age, with bounded movement-tracking adjustments. These
-fallbacks stay low-confidence estimates, not measured athletic ability.
+Ratings v6.9 reads optional per-season `shot-zones.json` snapshots alongside
+`evidence.json`. The snapshots contain cached `rating_splits` zone rows for
+1996-97 through 2025-26. Calibration and import both check two-point makes
+and attempts against season totals within 5% or three shots, whichever is
+larger. Missing or inconsistent splits retain historical estimates. Accepted
+splits inform shooting skills and athletic estimates. The existing shot
+selection model continues to set zone frequencies.
+
+All-Defense selections inform defensive estimates. Overall gives less weight
+to creation and discounts extrapolated value above 55 for roles below 30
+minutes per game. The scale uses completed seasons through 2025-26 and
+applies to the partial 2026-27 season too.
 
 ## Invariants
 

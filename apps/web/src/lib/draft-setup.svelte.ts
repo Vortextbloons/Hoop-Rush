@@ -6,7 +6,6 @@ import type {
 } from '@hoop-rush/data-contracts';
 import { getManifest, getPlayersIndex } from '#lib/data.js';
 import { errorMessageOf } from '#lib/errors.js';
-import { lazyModule } from '#lib/lazy-module.js';
 import { resolvePlayerRefs, type PlayerRef } from '#lib/player-refs.js';
 
 export function draftSlotRefs(slots: readonly (PlayersIndexEntry | null)[]): PlayerRef[] {
@@ -55,7 +54,7 @@ export class DraftSlotPickerState {
   player = $state.raw<PlayersIndexEntry | null>(null);
   private trigger: HTMLElement | null = null;
   private fallbackId: string | null = null;
-  constructor(private readonly isMounted: () => boolean) {}
+  constructor(private readonly isMounted: () => boolean = () => true) {}
 
   open(player: PlayersIndexEntry): void {
     this.trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -80,10 +79,6 @@ export class DraftSlotPickerState {
     });
   }
 }
-
-export const loadSlotPickerDialog = lazyModule(
-  () => import('#lib/components/draft/SlotPickerDialog.svelte'),
-);
 
 export interface ManifestIndexHandlers {
   onManifest: (manifest: HoopRushManifest) => void;
