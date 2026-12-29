@@ -106,8 +106,10 @@
                 loading={busyTitle === rewardTitle}
                 disabled={busyTitle !== null}
                 aria-label={`Equip title: ${titleName}`}
-                onclick={() => void equip(id, rewardTitle)}>Equip title</Button
+                onclick={() => void equip(id, rewardTitle)}
               >
+                Equip title
+              </Button>
             {/if}
           {/if}
           {#if titleError?.id === id}

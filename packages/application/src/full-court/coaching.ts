@@ -64,8 +64,11 @@ export function fullCourtRotationInputForPlan(
 }
 
 /**
- * Applies a saved blueprint to a coaching plan, binding any portable scoring
- * roles to the target roster while preserving existing rotations and rules.
+ * Applies a saved blueprint to a coaching plan: new tactics plus, when the
+ * blueprint saved scoring roles, the matched roles for this roster.
+ * The plan's rotation (starters, closers, minute targets) and stagger
+ * setting stay as they are. Retired plan extras (named units, conditional
+ * rules, editor level, per-unit roles) are not carried into the result.
  */
 export function applyFullCourtBlueprintToPlan(options: {
   readonly blueprint: FullCourtBlueprint;
@@ -80,26 +83,28 @@ export function applyFullCourtBlueprintToPlan(options: {
     roster,
     rotation: plan.rotation ?? defaultRotation,
   });
+  const passingReads = plan.hierarchy?.passingReads;
+  const roleIds = normalized.hierarchy === undefined ? plan.hierarchy : preview.hierarchy;
   const nextHierarchy =
-    normalized.hierarchy === undefined
-      ? plan.hierarchy
+    roleIds === undefined
+      ? undefined
       : {
-          ...preview.hierarchy,
-          ...(plan.hierarchy?.passingReads === undefined
+          ...(roleIds.primaryPlayerId === undefined
             ? {}
-            : { passingReads: plan.hierarchy.passingReads }),
-          ...(plan.hierarchy?.unitRoles === undefined
+            : { primaryPlayerId: roleIds.primaryPlayerId }),
+          ...(roleIds.secondaryPlayerId === undefined
             ? {}
-            : { unitRoles: plan.hierarchy.unitRoles }),
+            : { secondaryPlayerId: roleIds.secondaryPlayerId }),
+          ...(roleIds.floorGeneralPlayerId === undefined
+            ? {}
+            : { floorGeneralPlayerId: roleIds.floorGeneralPlayerId }),
+          ...(passingReads === undefined ? {} : { passingReads }),
         };
   const nextPlan = fullCourtCoachingPlanSchema.parse({
     schemaVersion: plan.schemaVersion,
     tactics: { ...normalized.tactics },
     ...(plan.rotation === undefined ? {} : { rotation: plan.rotation }),
-    ...(plan.units === undefined ? {} : { units: plan.units }),
-    ...(plan.rules === undefined ? {} : { rules: plan.rules }),
     ...(plan.staggerStars === undefined ? {} : { staggerStars: plan.staggerStars }),
-    ...(plan.interfaceLevel === undefined ? {} : { interfaceLevel: plan.interfaceLevel }),
     ...(nextHierarchy === undefined || Object.keys(nextHierarchy).length === 0
       ? {}
       : { hierarchy: nextHierarchy }),

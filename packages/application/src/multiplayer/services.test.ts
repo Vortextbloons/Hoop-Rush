@@ -514,10 +514,9 @@ describe('room attachment lifecycle', () => {
 });
 
 describe('series coordination', () => {
-  it('preserves readiness timers, auto-start retries, broadcast progress, and continuation hold', () => {
+  it('preserves readiness timers, auto-start retries, and broadcast progress', () => {
     let now = 10_000;
     const series = new SeriesCoordinator(() => now, 5000);
-    series.holdMs = 60_000;
     series.observe('preparing-game', null);
     expect(series.readyCountdown(false, 60_000)).toBe(60_000);
     now += 60_000;
@@ -526,9 +525,6 @@ describe('series coordination', () => {
     series.observe('broadcasting', 1);
     series.playback.begin(now, now, 1000);
     expect(series.playback.advance(1000, 1000, now).completed).toBe(true);
-    expect(series.playback.continueApproved(1, 60_000, now)).toBe(false);
-    series.playback.approve(1);
-    expect(series.playback.continueApproved(1, 60_000, now)).toBe(true);
     expect(series.memberReady([{ participantId: 'p1', nextGameReady: 1 }], 'p1', 1)).toBe(true);
   });
   it('deduplicates jobs and discards simulation output after disposal', async () => {
@@ -548,10 +544,6 @@ describe('series coordination', () => {
   it('deduplicates proposals and confirmations, verifies recorded peer facts, and retries only after the delay', async () => {
     let now = 10_000;
     const series = new SeriesCoordinator(() => now, 5000);
-    series.observe('broadcasting', 1);
-    series.playback.begin(now, now, 1000);
-    series.playback.advance(1000, 1000, now);
-    series.playback.approve(1);
     const propose = vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true);
     const confirm = vi.fn(() => Promise.resolve(true));
     const verification = vi.fn();
@@ -575,53 +567,79 @@ describe('series coordination', () => {
     series.coordinate(input);
     series.coordinate(input);
     await flush();
-    expect(confirm).toHaveBeenCalledTimes(1);
     expect(verification).toHaveBeenCalledWith(true, 'a');
+    expect(confirm).not.toHaveBeenCalled();
+    series.approve(1);
+    series.coordinate(input);
+    await flush();
+    series.coordinate(input);
+    await flush();
+    expect(confirm).toHaveBeenCalledTimes(1);
   });
-  it('waits for local review before confirming a matching peer result', async () => {
-    let now = 10_000;
+  it('proposes during broadcast, verifies matching results before playback, and confirms after approval', async () => {
+    const now = 10_000;
     const series = new SeriesCoordinator(() => now, 5000);
-    series.holdMs = 60_000;
-    series.proposals.add(1);
-    const confirm = vi.fn(() => Promise.resolve(true));
-    const input = {
+    const propose = vi.fn(() => Promise.resolve(true));
+    const confirm = vi.fn(
+      (output: { gameNumber: number; resultDigest: string }, verified: boolean) => {
+        void output;
+        void verified;
+        return Promise.resolve(true);
+      },
+    );
+    const verification = vi.fn();
+    const output = { gameNumber: 1, resultDigest: 'a' };
+    series.coordinateGame({
+      phase: 'broadcasting',
+      busy: false,
+      selfId: 'p1',
+      output,
+      proposals: {},
+      current: () => true,
+      propose,
+      confirm,
+      verification: (_output, verified, peerDigest) => {
+        verification(verified, peerDigest);
+      },
+    });
+    await flush();
+    expect(propose).toHaveBeenCalledTimes(1);
+    series.coordinate({
       gameNumber: 1,
       localDigest: 'a',
       ownProposal: 'a',
       peerProposal: 'a',
       current: () => true,
       propose: () => Promise.resolve(true),
-      confirm,
-    };
-    series.coordinate(input);
+      confirm: () => confirm(output, true),
+      verification: (_verified, peerDigest) => {
+        verification(true, peerDigest);
+      },
+    });
     await flush();
+    expect(verification).toHaveBeenCalledWith(true, 'a');
     expect(confirm).not.toHaveBeenCalled();
-    series.playback.resumeReview(now);
-    series.coordinate(input);
-    await flush();
-    expect(confirm).not.toHaveBeenCalled();
-    now += 60_000;
-    series.coordinate(input);
+    expect(series.awaitingContinue({ phase: 'game-results', gameNumber: 1 })).toBe(true);
+    series.approve(1);
+    expect(series.awaitingContinue({ phase: 'game-results', gameNumber: 1 })).toBe(false);
+    series.coordinate({
+      gameNumber: 1,
+      localDigest: 'a',
+      ownProposal: 'a',
+      peerProposal: 'a',
+      current: () => true,
+      propose: () => Promise.resolve(true),
+      confirm: () => confirm(output, true),
+      verification: (_verified, peerDigest) => {
+        verification(true, peerDigest);
+      },
+    });
     await flush();
     expect(confirm).toHaveBeenCalledTimes(1);
   });
-  it('requires a completion or an explicit review resume before continuing', () => {
-    let now = 10_000;
-    const series = new SeriesCoordinator(() => now, 5000);
-    series.holdMs = 60_000;
-    series.observe('game-results', 1);
-    expect(series.playback.continueApproved(1, 60_000, now)).toBe(false);
-    series.playback.resumeReview(now);
-    now += 59_999;
-    expect(series.playback.continueApproved(1, 60_000, now)).toBe(false);
-    now += 1;
-    expect(series.playback.continueApproved(1, 60_000, now)).toBe(true);
-  });
-  it('reports a mismatch immediately without waiting for the result hold', async () => {
+  it('reports a mismatch immediately without waiting for playback or a result hold', async () => {
     const series = new SeriesCoordinator(() => 10_000, 5000);
-    series.holdMs = 60_000;
     series.proposals.add(1);
-    series.playback.advance(1000, 1000, 10_000);
     const confirm = vi.fn(() => Promise.resolve(true));
     const mismatch = vi.fn();
     const verification = vi.fn();
@@ -640,6 +658,7 @@ describe('series coordination', () => {
     await flush();
     expect(confirm).toHaveBeenCalledWith(false);
     expect(mismatch).toHaveBeenCalledTimes(1);
+    expect(series.awaitingContinue({ phase: 'game-results', gameNumber: 1 })).toBe(false);
   });
 });
 

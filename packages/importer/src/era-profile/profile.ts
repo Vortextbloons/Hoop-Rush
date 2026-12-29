@@ -2,7 +2,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { NBA_ROOT, PUBLIC_DATA } from '../config.ts';
 import { readJson } from '../json.ts';
-import { deriveLeagueAggregates, type LeagueAggregates } from './aggregates.ts';
+import { deriveLeagueAggregates } from './aggregates.ts';
 import { poolShotMixAndAnchors, type ZoneMix } from './shot-mix.ts';
 import { getEra } from '../ratings/era.ts';
 import {
@@ -169,7 +169,7 @@ export function computeEraProfile(era: EraDef): EraSimProfile {
   if (seasons.length === 0) {
     throw new Error(`no packaged seasons for era ${eraId}`);
   }
-  const a: LeagueAggregates = deriveLeagueAggregates(seasons);
+  const a = deriveLeagueAggregates(seasons);
   const threeRate = a.tpa !== null ? a.tpa / Math.max(1.0, a.fga) : 0;
   const parameterProvenance: Record<string, ParameterProvenance> = {};
   let mix: ZoneMix;

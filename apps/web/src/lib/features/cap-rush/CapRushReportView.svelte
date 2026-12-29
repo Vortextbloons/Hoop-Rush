@@ -365,9 +365,9 @@
               fallbackInitials={initialsOf(postseason.finalsMvp.displayName)}
             />
           {:else}
-            <span class="report-initials" aria-hidden="true"
-              >{initialsOf(postseason.finalsMvp.displayName)}</span
-            >
+            <span class="report-initials" aria-hidden="true">
+              {initialsOf(postseason.finalsMvp.displayName)}
+            </span>
           {/if}
         {/snippet}
       </MvpCard>
@@ -428,9 +428,9 @@
       </p>
       <p class="mt-0.5 text-[11px] text-muted-foreground">
         wins per $1M of player payroll
-        <span class="font-mono"
-          >· {aggregate.wins} wins ÷ {formatMillions(report.payrollDollars)}</span
-        >
+        <span class="font-mono">
+          · {aggregate.wins} wins ÷ {formatMillions(report.payrollDollars)}
+        </span>
       </p>
     </div>
   </Panel>
@@ -439,9 +439,9 @@
     <SectionHeading eyebrow="The roster" title="Your starting five" level={3} size="lg">
       {#snippet actions()}
         <p class="text-xs text-muted-foreground">
-          Player payroll <strong class="font-display ml-1 text-lg text-foreground"
-            >{formatMillions(report.payrollDollars)}</strong
-          >
+          Player payroll <strong class="font-display ml-1 text-lg text-foreground">
+            {formatMillions(report.payrollDollars)}
+          </strong>
         </p>
       {/snippet}
     </SectionHeading>
@@ -623,12 +623,12 @@
                   <span class="ui-stats-player-fallback">{initialsOf(line.displayName)}</span>
                 {/if}
                 <span class="ui-stats-player-text">
-                  <span class="ui-stats-player-name" title={line.displayName}
-                    >{line.displayName}</span
-                  >
-                  <span class="ui-stats-player-meta"
-                    >{line.slot}{comparing ? ' · Regular season' : ''}</span
-                  >
+                  <span class="ui-stats-player-name" title={line.displayName}>
+                    {line.displayName}
+                  </span>
+                  <span class="ui-stats-player-meta">
+                    {line.slot}{comparing ? ' · Regular season' : ''}
+                  </span>
                 </span>
               </span>
             {/if}

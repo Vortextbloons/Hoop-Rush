@@ -21,9 +21,9 @@
       class:finished={i < current}
       aria-current={i === current ? 'step' : undefined}
     >
-      <span
-        >{#if i < current}<Check size={checkSize} aria-hidden="true" />{:else}{i + 1}{/if}</span
-      >{label}
+      <span>
+        {#if i < current}<Check size={checkSize} aria-hidden="true" />{:else}{i + 1}{/if}
+      </span>{label}
     </li>
   {/each}
 </ol>

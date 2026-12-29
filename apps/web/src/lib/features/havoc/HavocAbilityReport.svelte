@@ -23,9 +23,10 @@
           <div class="flex items-center gap-3">
             <Zap size={18} class="text-primary" />
             <h3 class="h-subtitle">{mutationNameOf(power.mutationId)}</h3>
-            <span class="h-copy text-xs ml-auto"
-              >{power.ownerCount} {power.ownerCount === 1 ? 'player' : 'players'}</span
-            >
+            <span class="h-copy text-xs ml-auto">
+              {power.ownerCount}
+              {power.ownerCount === 1 ? 'player' : 'players'}
+            </span>
           </div>
           {#if mutationTierOf(power.mutationId) === 1}
             <p class="h-copy text-xs mt-3">

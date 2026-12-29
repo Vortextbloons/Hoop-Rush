@@ -1,6 +1,5 @@
 import {
   HAVOC_MULTIPLAYER_GAME_READY_TIMEOUT_MS,
-  HAVOC_MULTIPLAYER_GAME_RESULTS_HOLD_MS,
   HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION,
   canonicalJson,
   contentHashSchema,
@@ -66,7 +65,6 @@ import { SeriesRoomSession } from '../multiplayer/series-room-session.ts';
 
 const AUTO_START_RETRY_MS = 5000;
 const GAME_READY_WINDOW_MS = HAVOC_MULTIPLAYER_GAME_READY_TIMEOUT_MS;
-const GAME_RESULTS_HOLD_MS = HAVOC_MULTIPLAYER_GAME_RESULTS_HOLD_MS;
 
 export type ReactionKey = 'hype' | 'clap' | 'cold' | 'wow';
 
@@ -251,7 +249,6 @@ export class HavocMultiplayerSession extends SeriesRoomSession<
   constructor(deps: HavocMultiplayerSessionDeps) {
     super(deps, {
       retryMs: AUTO_START_RETRY_MS,
-      holdMs: GAME_RESULTS_HOLD_MS,
       readyWindowMs: GAME_READY_WINDOW_MS,
     });
   }

@@ -394,9 +394,9 @@
                       <span
                         class="shrink-0 font-mono text-[10px] text-muted-foreground tabular-nums"
                       >
-                        <strong class="font-semibold text-foreground"
-                          >{player.ppg.toFixed(1)}</strong
-                        >p
+                        <strong class="font-semibold text-foreground">
+                          {player.ppg.toFixed(1)}
+                        </strong>p
                         <span class="text-line-strong"> · </span>{player.rpg.toFixed(1)}r
                         <span class="text-line-strong"> · </span>{player.apg.toFixed(1)}a
                       </span>

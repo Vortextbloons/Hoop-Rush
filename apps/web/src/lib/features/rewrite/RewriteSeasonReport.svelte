@@ -50,7 +50,6 @@
   const comparison = $derived(rewriteRealVsSim(run, scenario));
   const moments = $derived([...rewriteStoryMoments(run, scenario)].reverse());
   const gradeCopy = $derived(REWRITE_FIDELITY_COPY[fidelity.grade]);
-  const isRevisionist = $derived(fidelity.revisionist);
   const stampState = $derived(
     fidelity.grade === 'rewrote'
       ? 'rewrote'
@@ -58,7 +57,6 @@
         ? 'matched'
         : 'fell-short',
   );
-  const bannerYear = $derived(scenario.seasonKey);
 </script>
 
 <div class="rw-report-page" style={themeVars(scenario)}>
@@ -102,7 +100,7 @@
   <section class="rw-banner-section" aria-label="Championship banner">
     <ChampionshipClothBanner
       raised={fidelity.banner}
-      year={bannerYear}
+      year={scenario.seasonKey}
       teamName={team.displayName}
       recordLine={`${fidelity.wins}–${fidelity.losses} · ${fidelity.playoffWins}–${fidelity.playoffLosses} playoffs`}
       emptyTitle="No banner raised this season"
@@ -114,7 +112,7 @@
         <TeamLogo {team} seasonKey={scenario.seasonKey} size="lg" eager className="rw-logo" />
       {/snippet}
       {#snippet note()}
-        {#if fidelity.banner && isRevisionist}
+        {#if fidelity.banner && fidelity.revisionist}
           <div class="rw-banner-revisionist">
             <Sparkles size={18} aria-hidden="true" />
             <div>
@@ -164,7 +162,7 @@
             : 'No stamp'}
       </span>
       {#snippet note()}
-        {#if isRevisionist}
+        {#if fidelity.revisionist}
           <b class="bcast-revisionist">Revisionist badge earned</b>
         {:else if fidelity.stamp === null}
           Fell short — replay to stamp the card

@@ -70,8 +70,10 @@
       <span
         class="bc-leader"
         class:invisible={!isLeader}
-        aria-hidden={isLeader ? undefined : 'true'}>{complete ? 'Winner' : 'Leading'}</span
+        aria-hidden={isLeader ? undefined : 'true'}
       >
+        {complete ? 'Winner' : 'Leading'}
+      </span>
       {#key entry.score}
         <span
           class="bc-score"

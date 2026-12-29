@@ -18,10 +18,8 @@
     disabled = false,
     reason = null,
     selected = false,
-    considering = false,
     compact = false,
     onselect,
-    onconsider,
   }: {
     card: DraftDuelCard;
     presentation: DraftDuelPresentation;
@@ -29,10 +27,8 @@
     disabled?: boolean;
     reason?: DraftDuelUnavailableReason | null;
     selected?: boolean;
-    considering?: boolean;
     compact?: boolean;
     onselect?: (card: DraftDuelCard) => void;
-    onconsider?: (card: DraftDuelCard | null) => void;
   } = $props();
 
   const view = $derived(draftDuelCardView(card, presentation));
@@ -40,9 +36,7 @@
   const franchiseLabel = $derived(franchiseAbbreviation(card.franchiseId));
   const positionsLabel = $derived(formatPositions(view.positions));
   const initials = $derived(initialsOf(view.displayName));
-  const state = $derived(
-    disabled ? 'disabled' : selected ? 'selected' : considering ? 'considering' : 'idle',
-  );
+  const state = $derived(disabled ? 'disabled' : selected ? 'selected' : 'idle');
   const ariaLabel = $derived.by(() => {
     const parts: string[] = [view.displayName, view.seasonKey, franchiseLabel, positionsLabel];
     if (!view.strengthHidden && view.overall !== null) {
@@ -57,20 +51,6 @@
     return parts.join(', ');
   });
 
-  let considerationSent = false;
-
-  function considerOn(): void {
-    if (disabled || considerationSent) return;
-    considerationSent = true;
-    onconsider?.(card);
-  }
-
-  function considerOff(): void {
-    if (!considerationSent) return;
-    considerationSent = false;
-    onconsider?.(null);
-  }
-
   function handleSelect(): void {
     if (disabled) return;
     onselect?.(card);
@@ -83,7 +63,6 @@
   class:dd-card-compact={compact}
   class:dd-card-disabled={disabled}
   class:dd-card-selected={selected}
-  class:dd-card-considering={considering}
   class:dd-card-elite={view.elite}
   data-state={state}
   data-card-id={card.cardId}
@@ -92,11 +71,6 @@
   aria-pressed={selected}
   aria-label={ariaLabel}
   onclick={handleSelect}
-  onpointerenter={considerOn}
-  onpointerleave={considerOff}
-  onpointerdown={considerOn}
-  onfocus={considerOn}
-  onblur={considerOff}
 >
   <span class="dd-card-top">
     {#if manifest && card.playerExternalId}
@@ -184,11 +158,6 @@
   .dd-card-selected {
     border-color: var(--color-primary);
     box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-primary) 55%, transparent);
-  }
-
-  .dd-card-considering {
-    border-style: dashed;
-    border-color: var(--color-primary);
   }
 
   .dd-card-disabled {

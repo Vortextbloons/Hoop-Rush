@@ -41,11 +41,12 @@
     "@sveltejs/mcp": "^0.1.31",
     "@types/bun": "catalog:",
     "@types/node": "catalog:",
-    "@typescript/native": "catalog:",
+    "@typescript/typescript6": "^6.0.2",
     "husky": "^9.1.7",
     "lint-staged": "^17.7.1",
     "prettier": "^3.10.3",
     "prettier-plugin-svelte": "^4.2.0",
+    "typescript": "catalog:",
     "typescript-eslint": "catalog:"
   },
   "workspaces": {
@@ -57,11 +58,33 @@
     "catalog": {
       "@types/bun": "1.5.0",
       "@types/node": "^26.6.12",
-      "@typescript/native": "npm:typescript@^7.1.2",
       "eslint": "^10.17.0",
       "fake-indexeddb": "^6.2.9",
-      "typescript": "npm:@typescript/typescript6@^6.0.2",
+      "typescript": "^7.1.2",
       "typescript-eslint": "^8.79.0"
+    }
+  },
+  "overrides": {
+    "cross-spawn": "^7.1.1",
+    "js-yaml": "^4.3.2",
+    "minimatch@3.1.5>brace-expansion": "^1.1.21",
+    "@typescript-eslint/parser": {
+      "typescript": "npm:@typescript/typescript6@^6.0.2"
+    },
+    "@typescript-eslint/typescript-estree": {
+      "typescript": "npm:@typescript/typescript6@^6.0.2"
+    },
+    "@typescript-eslint/type-utils": {
+      "typescript": "npm:@typescript/typescript6@^6.0.2"
+    },
+    "@typescript-eslint/project-service": {
+      "typescript": "npm:@typescript/typescript6@^6.0.2"
+    },
+    "@typescript-eslint/tsconfig-utils": {
+      "typescript": "npm:@typescript/typescript6@^6.0.2"
+    },
+    "typescript-eslint": {
+      "typescript": "npm:@typescript/typescript6@^6.0.2"
     }
   }
 }

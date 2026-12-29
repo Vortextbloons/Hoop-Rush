@@ -71,8 +71,10 @@
           <strong
             class={readiness.availableCount < readiness.requiredPlayers
               ? 'text-negative'
-              : 'text-foreground'}>{readiness.availableCount}</strong
+              : 'text-foreground'}
           >
+            {readiness.availableCount}
+          </strong>
           active
         </span>
         {#if readiness.restingCount > 0}

@@ -50,8 +50,10 @@
         {#snippet primary()}
           {#if run.comparisonStatus === 'complete'}<Button
               disabled={controller.busy}
-              onclick={() => void controller.createDraft()}>Draft another squad</Button
-            >{/if}
+              onclick={() => void controller.createDraft()}
+            >
+              Draft another squad
+            </Button>{/if}
         {/snippet}
         {#snippet secondary()}
           <ActionLink
@@ -104,14 +106,19 @@
     </Disclosure>
   {/if}
   {#if controller.error !== null}<Alert tone="danger">
-      {controller.error}<Button class="mt-3" tone="secondary" onclick={() => void controller.load()}
-        >Try again</Button
+      {controller.error}<Button
+        class="mt-3"
+        tone="secondary"
+        onclick={() => void controller.load()}
       >
+        Try again
+      </Button>
       {#if controller.isUnsupportedVersionError()}<Button
           class="mt-3"
           data-havoc-discard-stale
           onclick={() => void controller.discardStaleRun()}
-          >Discard outdated run and start fresh</Button
-        >{/if}
+        >
+          Discard outdated run and start fresh
+        </Button>{/if}
     </Alert>{/if}
 </section>

@@ -61,9 +61,9 @@
         onclick={() => draft.setTotal(choice.totalDollars)}
       >
         <span class="font-mono text-xs font-bold tabular-nums">{money(choice.totalDollars)}</span>
-        <span class="text-[9px] font-semibold tracking-wide text-muted-foreground uppercase"
-          >{choice.hint}</span
-        >
+        <span class="text-[9px] font-semibold tracking-wide text-muted-foreground uppercase">
+          {choice.hint}
+        </span>
       </button>
     {/each}
   </div>
@@ -76,16 +76,20 @@
         disabled={disabled ||
           pending ||
           (step.delta < 0 && (draft.proposedTotal ?? draft.minimumDollars) <= draft.minimumDollars)}
-        onclick={() => draft.adjust(step.delta)}>{step.label}</button
+        onclick={() => draft.adjust(step.delta)}
       >
+        {step.label}
+      </button>
     {/each}
   </div>
 
   <form class="flex flex-col gap-2" onsubmit={submit} novalidate>
     <label class="flex flex-col gap-1">
-      <span class="font-mono text-[9px] font-bold tracking-[0.12em] text-muted-foreground uppercase"
-        >Total bid</span
+      <span
+        class="font-mono text-[9px] font-bold tracking-[0.12em] text-muted-foreground uppercase"
       >
+        Total bid
+      </span>
       <span
         class="flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3 focus-within:ring-2 focus-within:ring-ring"
       >
@@ -133,9 +137,9 @@
     {:else}
       <p class="text-[11px] text-muted-foreground">
         Bid total
-        <span class="font-mono font-bold text-foreground tabular-nums"
-          >{proposed === null ? '—' : exactMoney(proposed)}</span
-        >
+        <span class="font-mono font-bold text-foreground tabular-nums">
+          {proposed === null ? '—' : exactMoney(proposed)}
+        </span>
         · next legal bid {exactMoney(minimum)}
       </p>
     {/if}

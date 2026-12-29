@@ -1,7 +1,6 @@
 import { FixedFiveCheckpointWriter } from './checkpoint-writer.ts';
 import {
   FIXED_FIVE_DUEL_GAME_READY_TIMEOUT_MS,
-  FIXED_FIVE_DUEL_GAME_RESULTS_HOLD_MS,
   commandIdSchema,
   idSchema,
   playerVersionId,
@@ -401,7 +400,6 @@ export class FixedFiveRoomSession extends RoomSession<
       },
       {
         retryMs: DUEL_AUTO_START_RETRY_MS,
-        holdMs: FIXED_FIVE_DUEL_GAME_RESULTS_HOLD_MS,
         readyWindowMs: FIXED_FIVE_DUEL_GAME_READY_TIMEOUT_MS,
         // Shared-82 reveal pacing (the pre-migration 240ms reveal timer).
         tickMs: 240,
@@ -572,33 +570,19 @@ export class FixedFiveRoomSession extends RoomSession<
     const previousBroadcastGame = previous?.broadcast?.gameNumber ?? null;
     if (broadcastGame !== null && broadcastGame !== previousBroadcastGame) {
       this.broadcastProgress = 0;
-      this.duelRecapGame = null;
-      this.seriesFlow.proposals.delete(broadcastGame);
-      this.seriesFlow.confirmations.delete(broadcastGame);
+      this.seriesFlow.forget(broadcastGame);
     }
-    if (snapshot.phase === 'preparing-game' && this.duelRecapGame !== null) {
-      this.duelRecapGame = null;
-    }
-    if (
-      this.isDuelBroadcast() &&
-      snapshot.phase === 'game-results' &&
-      snapshot.broadcast !== null &&
-      previousBroadcastGame !== snapshot.broadcast.gameNumber
-    ) {
-      this.seriesFlow.playback.resumeReview(this.sessionDeps.now());
-      if (this.duelRecapGame === null) {
-        this.duelRecapGame = snapshot.broadcast.gameNumber;
-        this.broadcastProgress = 1;
+    if (this.isDuelBroadcast()) {
+      const last = snapshot.series?.games.at(-1);
+      if (last) this.duelRecapGame = last.gameNumber;
+    } else if (this.isShared82Broadcast()) {
+      const lastCompleted = snapshot.seasonBroadcast?.lastCompletedGameNumber ?? null;
+      if (lastCompleted !== null) {
+        this.duelRecapGame = lastCompleted;
+        if (previous?.seasonBroadcast?.lastCompletedGameNumber !== lastCompleted) {
+          this.simulation.revealSeasonBroadcast(lastCompleted);
+        }
       }
-    }
-    if (
-      this.isShared82Broadcast() &&
-      snapshot.seasonBroadcast?.lastCompletedGameNumber !== null &&
-      snapshot.seasonBroadcast?.lastCompletedGameNumber !== undefined &&
-      previous?.seasonBroadcast?.lastCompletedGameNumber !==
-        snapshot.seasonBroadcast.lastCompletedGameNumber
-    ) {
-      this.simulation.revealSeasonBroadcast(snapshot.seasonBroadcast.lastCompletedGameNumber);
     }
     this.prevSnapshot = snapshot;
     this.completeElapsedBroadcast();
@@ -1001,13 +985,19 @@ export class FixedFiveRoomSession extends RoomSession<
   }
 
   continueAfterGame(): void {
-    if (this.isDisposed()) return;
-    const gameNumber = this.duelRecapGame ?? this.duelCurrentGameNumber();
+    if (this.isDisposed() || !this.isDuelBroadcast()) return;
+    if (this.effectivePhase === 'preparing-game') {
+      if (!this.duelLocalReady()) void this.readyForNextGame();
+      return;
+    }
+    if (this.effectivePhase !== 'broadcasting' && this.effectivePhase !== 'game-results') return;
+    const gameNumber = this.duelCurrentGameNumber();
     if (gameNumber === null) return;
-    this.seriesFlow.playback.approve(gameNumber);
+    this.seriesFlow.approve(gameNumber);
     this.pendingReady.schedule(gameNumber + 1);
-    this.publish();
+    this.maybeReadyNextGame();
     this.maybeProposeOrConfirmGame();
+    this.publish();
   }
 
   async leaveRoom(): Promise<boolean> {
@@ -1241,6 +1231,14 @@ export class FixedFiveRoomSession extends RoomSession<
             this.simulation.getSnapshot().simDone,
           )
         : (this.snapshot?.phase ?? 'lobby');
+    if (
+      this.effectivePhase === 'awaiting-confirmation' ||
+      this.effectivePhase === 'completed' ||
+      this.effectivePhase === 'integrity-failed' ||
+      this.effectivePhase === 'expired'
+    ) {
+      this.duelRecapGame = null;
+    }
   }
 
   setNotice(message: string | null): void {
@@ -1354,12 +1352,14 @@ export class FixedFiveRoomSession extends RoomSession<
   }
 
   private duelAwaitingContinue(): boolean {
-    const game = this.duelRecapGame;
-    return game !== null && !this.duelContinueApproved(game);
-  }
-
-  private duelContinueApproved(gameNumber: number): boolean {
-    return this.seriesFlow.continueApproved(gameNumber, FIXED_FIVE_DUEL_GAME_RESULTS_HOLD_MS);
+    if (!this.isDuelBroadcast()) return false;
+    const room = this.snapshot;
+    const gameNumber =
+      room?.broadcast?.gameNumber ?? this.duelRecapGame ?? this.duelCurrentGameNumber();
+    return this.seriesFlow.awaitingContinue({
+      phase: this.effectivePhase,
+      gameNumber,
+    });
   }
 
   private duelVerification(): DuelGameVerification {
@@ -1368,6 +1368,10 @@ export class FixedFiveRoomSession extends RoomSession<
     if (gameNumber === null) return 'pending';
     const confirms = this.facts.gameConfirms.filter((entry) => entry.gameNumber === gameNumber);
     if (confirms.some((entry) => !entry.verified)) return 'mismatch';
+    const proposals = this.facts.gameProposals.filter((entry) => entry.gameNumber === gameNumber);
+    const p1 = proposals.findLast((entry) => entry.actor === 'p1');
+    const p2 = proposals.findLast((entry) => entry.actor === 'p2');
+    if (p1 && p2) return p1.digest === p2.digest ? 'verified' : 'mismatch';
     const verified = confirms.filter((entry) => entry.verified);
     const actors = new Set(verified.map((entry) => entry.actor));
     if (
@@ -1399,11 +1403,10 @@ export class FixedFiveRoomSession extends RoomSession<
     const output = this.isDuelBroadcast()
       ? this.simulation.duelOutputs[gameNumber]
       : this.simulation.shared82Outputs[gameNumber];
-    this.seriesFlow.holdMs = this.isDuelBroadcast() ? FIXED_FIVE_DUEL_GAME_RESULTS_HOLD_MS : 0;
+    if (this.isShared82Broadcast()) this.seriesFlow.approve(gameNumber);
     const better = otherSeriesParticipant(this.selfId);
     this.seriesFlow.coordinateGame({
       phase: room.phase,
-      progress: this.broadcastProgress,
       busy: this.busyAction !== null,
       selfId: this.selfId,
       output: output ?? null,

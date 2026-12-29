@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import type { FullCourtCoachingRule, SimulationPlayer } from '@hoop-rush/data-contracts';
+import type { SimulationPlayer } from '@hoop-rush/data-contracts';
 import {
   FULL_COURT_FOUL_LIMIT,
   FULL_COURT_FATIGUE_STEPS,
@@ -9,7 +9,6 @@ import {
   FULL_COURT_PACE_DEVIATION_SECONDS,
   FULL_COURT_REGULATION_SECONDS,
   FULL_COURT_REGULATION_TEAM_SECONDS,
-  FULL_COURT_RULE_COOLDOWN_SECONDS,
   FULL_COURT_SEVERE_FATIGUE_ENERGY,
   FULL_COURT_TIRED_ENERGY,
   FullCourtSetupError,
@@ -27,8 +26,8 @@ import {
   unitNameForPlayerIds,
   type FullCourtRotationContext,
   type FullCourtRotationPlan,
+  type FullCourtRotationPlanInput,
   type FullCourtRotationSnapshot,
-  type FullCourtRuleRuntimeState,
   type FullCourtSetupErrorCode,
 } from './rotation.ts';
 import { fullCourtTestPlayer, fullCourtTestRoster } from './game-test-support.ts';
@@ -263,7 +262,7 @@ describe('rotation plan construction', () => {
     expect(plan.notes.map((note) => note.code)).toContain('starter-unavailable');
   });
 
-  it('resolves named units by roster membership and reports their name', () => {
+  it('resolves legacy named-unit metadata by roster membership and reports its name', () => {
     const roster = fullCourtTestRoster('units', 8);
     const starters = roster.slice(0, 5).map((player) => player.playerId);
     const bench = roster.slice(5, 8).map((player) => player.playerId);
@@ -271,12 +270,12 @@ describe('rotation plan construction', () => {
     const plan = resolveRotationPlan(roster, {
       startingFive: starters,
       closingFive: closing,
-      units: [{ name: 'Closing Five', playerIds: closing }],
+      units: [{ name: ' Closing Five ', playerIds: closing, plannedMinutes: 6 }],
     });
     expect(unitNameFor(plan, plan.closingSlots)).toBe('Closing Five');
     expect(unitNameFor(plan, plan.startingSlots)).toBeNull();
     expect(plan.units).toEqual([
-      { name: 'Closing Five', rosterIndices: plan.closingSlots.slice(0, 5) },
+      { name: 'Closing Five', rosterIndices: plan.closingSlots.slice(0, 5), plannedMinutes: 6 },
     ]);
     expect(
       unitNameForPlayerIds(
@@ -294,7 +293,7 @@ describe('rotation plan construction', () => {
     ).toBeNull();
   });
 
-  it('rejects repeated or unnamed named units', () => {
+  it('rejects repeated or unnamed legacy units', () => {
     const roster = fullCourtTestRoster('units-invalid', 8);
     const five = roster.slice(0, 5).map((player) => player.playerId);
     expectSetupError(
@@ -308,9 +307,52 @@ describe('rotation plan construction', () => {
       'invalid-lineup',
     );
     expectSetupError(
-      () => resolveRotationPlan(roster, { units: [{ name: '  ', playerIds: five }] }),
+      () =>
+        resolveRotationPlan(roster, {
+          units: [{ name: '  ', playerIds: five }],
+        }),
       'invalid-lineup',
     );
+  });
+
+  it('ignores retired rule fields on legacy plans', () => {
+    const roster = fullCourtTestRoster('legacy-fields', 8);
+    const ids = roster.map((player) => player.playerId);
+    const startingFive = ids.slice(0, 5);
+    const closingFive = [...ids.slice(0, 3), ...ids.slice(5, 7)];
+    const units = [{ name: 'Closing Unit', playerIds: closingFive }];
+    const legacy = {
+      startingFive,
+      closingFive,
+      units,
+      rules: [
+        {
+          ruleId: 'closing',
+          kind: 'closing-lineup',
+          secondsRemainingMax: 360,
+          scoreMarginMax: 8,
+          lineup: startingFive,
+        },
+        {
+          ruleId: 'missing',
+          kind: 'foul-trouble',
+          playerId: 'missing',
+          foulLimit: 1,
+          replacementPlayerId: 'missing',
+        },
+      ],
+    } as unknown as FullCourtRotationPlanInput;
+    const plan = resolveRotationPlan(roster, legacy);
+    const expected = resolveRotationPlan(roster, {
+      startingFive,
+      closingFive,
+      units,
+    });
+    expect(plan).toEqual(expected);
+    expect(plan.units).toEqual([
+      { name: 'Closing Unit', rosterIndices: plan.closingSlots.slice(0, 5) },
+    ]);
+    expect('rules' in plan).toBe(false);
   });
 
   it('derives stamina from workload and honors catalog ratings', () => {
@@ -530,6 +572,64 @@ describe('substitution decisions', () => {
     expect(decision.kind).toBe('none');
   });
 
+  it('ignores retired unit schedules and rules in automatic decisions', () => {
+    const roster = fullCourtTestRoster('legacy-effects', 9);
+    const ids = roster.map((player) => player.playerId);
+    const startingFive = ids.slice(0, 5);
+    const closingFive = ids.slice(4, 9);
+    const legacy = {
+      startingFive,
+      closingFive,
+      units: [{ name: 'Second Five', playerIds: closingFive, plannedMinutes: 6 }],
+      rules: [
+        {
+          ruleId: 'foul',
+          kind: 'foul-trouble',
+          playerId: ids[0] ?? '',
+          foulLimit: 2,
+          replacementPlayerId: ids[5] ?? '',
+        },
+        {
+          ruleId: 'closing',
+          kind: 'closing-lineup',
+          secondsRemainingMax: 600,
+          scoreMarginMax: 12,
+          lineup: [0, 1, 2, 3, 7].map((index) => ids[index] ?? ''),
+        },
+      ],
+    } as unknown as FullCourtRotationPlanInput;
+    const automatic = resolveRotationPlan(roster, { startingFive, closingFive });
+    const plan = resolveRotationPlan(roster, legacy);
+    expect(plan.units).toEqual([
+      { name: 'Second Five', rosterIndices: plan.closingSlots.slice(0, 5), plannedMinutes: 6 },
+    ]);
+    expect(plan.startingSlots).toEqual(automatic.startingSlots);
+    expect(plan.closingSlots).toEqual(automatic.closingSlots);
+    expect(plan.targetSeconds).toEqual(automatic.targetSeconds);
+
+    const secondQuarter: FullCourtRotationContext = {
+      globalSeconds: 780,
+      period: 1,
+      periodSecondsRemaining: 660,
+      scoreMargin: 0,
+      legalWindow: true,
+    };
+    const stintSeconds = plan.startingSlots.map(() => 120);
+    expect(planSubstitution(snapshotOfPlan(plan, { stintSeconds }), secondQuarter).kind).toBe(
+      'none',
+    );
+
+    const fouls = plan.roster.map((_player, index) => (index === 0 ? 2 : 0));
+    expect(
+      planSubstitution(snapshotOfPlan(plan, { fouls }), { ...EARLY, legalWindow: true }).kind,
+    ).toBe('none');
+
+    const closing = planSubstitution(snapshotOfPlan(plan), CLOSING);
+    expect(closing.kind).toBe('swap');
+    if (closing.kind !== 'swap') return;
+    expect(closing.reason).toBe('closing-five');
+  });
+
   it.each([FULL_COURT_SEVERE_FATIGUE_ENERGY, FULL_COURT_TIRED_ENERGY])(
     'keeps a closer benched after a fatigue swap with %s energy',
     (energy) => {
@@ -746,45 +846,34 @@ describe('star staggering', () => {
     expect(plan.scorerIndices).toEqual([0, 1]);
   });
 
-  it('lets explicit coaching rules use a five without an assigned scorer', () => {
-    const { roster, ids, plan: base } = staggerFixture('stagger-rule');
-    const lineup = [2, 3, 4, 5, 6].map((index) => ids[index] ?? '');
-    const plan = resolveRotationPlan(
-      roster,
-      {
-        startingFive: ids.slice(0, 5),
-        staggerStars: true,
-        rules: [
-          {
-            ruleId: 'closing',
-            kind: 'closing-lineup',
-            secondsRemainingMax: 360,
-            scoreMarginMax: 8,
-            lineup,
-          },
-        ],
-      },
-      [],
-      { scorerPlayerIds: [ids[0] ?? '', ids[1] ?? ''] },
+  it('ignores retired rules while preserving automatic scorer coverage', () => {
+    const { roster, ids, plan: base } = staggerFixture('stagger-legacy-rule');
+    const legacy = {
+      startingFive: ids.slice(0, 5),
+      staggerStars: true,
+      rules: [
+        {
+          ruleId: 'closing',
+          kind: 'closing-lineup',
+          secondsRemainingMax: 360,
+          scoreMarginMax: 8,
+          lineup: [2, 3, 4, 5, 6].map((index) => ids[index] ?? ''),
+        },
+      ],
+    } as unknown as FullCourtRotationPlanInput;
+    const plan = resolveRotationPlan(roster, legacy, [], {
+      scorerPlayerIds: [ids[0] ?? '', ids[1] ?? ''],
+    });
+    const decision = planSubstitution(
+      paceSnapshot(plan, FULL_COURT_PACE_DEVIATION_SECONDS + 60),
+      EARLY,
     );
-    const state = ruleStateOf(plan);
-    const slots = [...plan.startingSlots];
-    const context: FullCourtRotationContext = {
-      globalSeconds: FULL_COURT_REGULATION_SECONDS - 300,
-      period: 3,
-      periodSecondsRemaining: 300,
-      scoreMargin: 5,
-      legalWindow: true,
-    };
-    for (let attempt = 0; attempt < 6; attempt += 1) {
-      const decision = planSubstitution(snapshotOfPlan(plan, { slots }), context, state);
-      if (decision.kind !== 'swap') break;
-      expect(decision.reason).toBe('coach-rule');
-      slots[decision.slot] = decision.inIndex;
-    }
-    expect(new Set(slots)).toEqual(new Set([2, 3, 4, 5, 6]));
-    expect(slots.some((index) => plan.scorerIndices.includes(index))).toBe(false);
-    expect(base.scorerIndices).toEqual([0, 1]);
+    expect(decision.kind).toBe('swap');
+    if (decision.kind !== 'swap') return;
+    expect(decision.reason).toBe('minute-target');
+    expect(decision.outIndex).toBe(0);
+    expect(decision.inIndex).toBe(1);
+    expect(plan.scorerIndices).toEqual(base.scorerIndices);
   });
 
   it('lets a disqualification remove the last assigned scorer', () => {
@@ -863,322 +952,6 @@ describe('star staggering', () => {
   });
 });
 
-function ruleStateOf(plan: FullCourtRotationPlan): FullCourtRuleRuntimeState {
-  return {
-    activated: plan.rules.map(() => false),
-    cooldownsUntil: plan.rules.map(() => 0),
-    boundarySeconds: -1,
-    boundaryRuleIndex: -1,
-  };
-}
-
-const RULE_CLOSING: FullCourtRotationContext = {
-  globalSeconds: FULL_COURT_REGULATION_SECONDS - 300,
-  period: 3,
-  periodSecondsRemaining: 300,
-  scoreMargin: 5,
-  legalWindow: true,
-};
-
-function idAt(ids: readonly string[], index: number): string {
-  const id = ids[index];
-  if (id === undefined) throw new Error('Full Court test roster is missing a player');
-  return id;
-}
-
-function lineupOf(ids: readonly string[], ...indexes: number[]): string[] {
-  return indexes.map((index) => idAt(ids, index));
-}
-
-describe('coaching rules', () => {
-  it('resolves the ordered first applicable rule and ignores the lower-priority rule', () => {
-    const roster = fullCourtTestRoster('rules', 9);
-    const ids = roster.map((player) => player.playerId);
-    const rules: FullCourtCoachingRule[] = [
-      {
-        ruleId: 'first',
-        kind: 'closing-lineup',
-        secondsRemainingMax: 360,
-        scoreMarginMax: 8,
-        lineup: lineupOf(ids, 1, 2, 4, 5, 6),
-      },
-      {
-        ruleId: 'second',
-        kind: 'closing-lineup',
-        secondsRemainingMax: 360,
-        scoreMarginMax: 8,
-        lineup: lineupOf(ids, 0, 1, 2, 3, 7),
-      },
-    ];
-    const plan = resolveRotationPlan(roster, { startingFive: ids.slice(0, 5), rules });
-    const state = ruleStateOf(plan);
-    const decision = planSubstitution(snapshotOfPlan(plan), RULE_CLOSING, state);
-    expect(decision.kind).toBe('swap');
-    if (decision.kind !== 'swap') return;
-    expect(decision.reason).toBe('coach-rule');
-    expect(decision.inIndex).toBe(5);
-    expect(state.boundaryRuleIndex).toBe(0);
-  });
-
-  it('activates a closing lineup once and supersedes lower closing rules', () => {
-    const roster = fullCourtTestRoster('rules-once', 9);
-    const ids = roster.map((player) => player.playerId);
-    const rules: FullCourtCoachingRule[] = [
-      {
-        ruleId: 'first',
-        kind: 'closing-lineup',
-        secondsRemainingMax: 360,
-        scoreMarginMax: 8,
-        lineup: lineupOf(ids, 1, 2, 4, 5, 6),
-      },
-      {
-        ruleId: 'second',
-        kind: 'closing-lineup',
-        secondsRemainingMax: 360,
-        scoreMarginMax: 8,
-        lineup: lineupOf(ids, 0, 1, 2, 3, 7),
-      },
-    ];
-    const plan = resolveRotationPlan(roster, { startingFive: ids.slice(0, 5), rules });
-    const state = ruleStateOf(plan);
-    const slots = [...plan.startingSlots];
-    for (let attempt = 0; attempt < 6; attempt += 1) {
-      const decision = planSubstitution(
-        snapshotOfPlan(plan, { slots, energies: plan.roster.map(() => 1) }),
-        RULE_CLOSING,
-        state,
-      );
-      if (decision.kind !== 'swap') break;
-      slots[decision.slot] = decision.inIndex;
-    }
-    expect(new Set(slots)).toEqual(new Set([1, 2, 4, 5, 6]));
-    expect(state.activated).toEqual([true, true]);
-    expect(planSubstitution(snapshotOfPlan(plan, { slots }), RULE_CLOSING, state).kind).toBe(
-      'none',
-    );
-  });
-
-  it('keeps a lower closing rule live when only its time window, not its margin, is satisfied', () => {
-    const roster = fullCourtTestRoster('rules-margin', 9);
-    const ids = roster.map((player) => player.playerId);
-    const rules: FullCourtCoachingRule[] = [
-      {
-        ruleId: 'lead',
-        kind: 'closing-lineup',
-        secondsRemainingMax: 360,
-        scoreMarginMax: 8,
-        lineup: lineupOf(ids, 1, 2, 4, 5, 6),
-      },
-      {
-        ruleId: 'one-possession',
-        kind: 'closing-lineup',
-        secondsRemainingMax: 360,
-        scoreMarginMax: 2,
-        lineup: lineupOf(ids, 0, 3, 5, 7, 8),
-      },
-    ];
-    const plan = resolveRotationPlan(roster, { startingFive: ids.slice(0, 5), rules });
-    const state = ruleStateOf(plan);
-    const slots = [...plan.startingSlots];
-    const applyWindow = (context: FullCourtRotationContext): void => {
-      for (let attempt = 0; attempt < 6; attempt += 1) {
-        const decision = planSubstitution(snapshotOfPlan(plan, { slots }), context, state);
-        if (decision.kind !== 'swap') return;
-        slots[decision.slot] = decision.inIndex;
-      }
-    };
-
-    // The higher rule owns a five-point game and is spent as a one-shot.
-    applyWindow(RULE_CLOSING);
-    expect(new Set(slots)).toEqual(new Set([1, 2, 4, 5, 6]));
-    // The lower rule's own margin condition did not hold, so it stays available.
-    expect(state.activated).toEqual([true, false]);
-
-    // A later dead ball inside the same time window is now a one-possession game.
-    applyWindow({
-      ...RULE_CLOSING,
-      globalSeconds: FULL_COURT_REGULATION_SECONDS - 200,
-      periodSecondsRemaining: 200,
-      scoreMargin: 1,
-    });
-    expect(new Set(slots)).toEqual(new Set([0, 3, 5, 7, 8]));
-    expect(state.activated).toEqual([true, true]);
-  });
-
-  it('keeps a chosen closing rule lineup through the same dead-ball boundary', () => {
-    const roster = fullCourtTestRoster('rules-boundary', 9);
-    const ids = roster.map((player) => player.playerId);
-    const ruleLineup = lineupOf(ids, 1, 2, 4, 5, 6);
-    const ruleIndices = [1, 2, 4, 5, 6];
-    const rules: FullCourtCoachingRule[] = [
-      {
-        ruleId: 'lead',
-        kind: 'closing-lineup',
-        secondsRemainingMax: 360,
-        scoreMarginMax: 8,
-        lineup: ruleLineup,
-      },
-    ];
-    const plan = resolveRotationPlan(roster, {
-      startingFive: ids.slice(0, 5),
-      closingFive: lineupOf(ids, 0, 3, 5, 7, 8),
-      rules,
-    });
-    const state = ruleStateOf(plan);
-    const slots = [...plan.startingSlots];
-    const lateWindow: FullCourtRotationContext = {
-      globalSeconds: FULL_COURT_REGULATION_SECONDS - 120,
-      period: 3,
-      periodSecondsRemaining: 120,
-      scoreMargin: 5,
-      legalWindow: true,
-    };
-    for (let attempt = 0; attempt < 6; attempt += 1) {
-      const decision = planSubstitution(snapshotOfPlan(plan, { slots }), lateWindow, state);
-      if (decision.kind !== 'swap') break;
-      slots[decision.slot] = decision.inIndex;
-    }
-
-    expect(new Set(slots)).toEqual(new Set(ruleIndices));
-    // The staff closing five is also live here but must not replace the rule
-    // lineup at the same dead ball.
-    expect(planSubstitution(snapshotOfPlan(plan, { slots }), lateWindow, state).kind).toBe('none');
-    expect(new Set(slots)).toEqual(new Set(ruleIndices));
-  });
-
-  it('keeps forced disqualification exits ahead of a matching rule', () => {
-    const roster = fullCourtTestRoster('rules-forced', 9);
-    const ids = roster.map((player) => player.playerId);
-    const rules: FullCourtCoachingRule[] = [
-      {
-        ruleId: 'closing',
-        kind: 'closing-lineup',
-        secondsRemainingMax: 360,
-        scoreMarginMax: 8,
-        lineup: lineupOf(ids, 1, 2, 4, 5, 6),
-      },
-    ];
-    const plan = resolveRotationPlan(roster, { startingFive: ids.slice(0, 5), rules });
-    const fouls = plan.roster.map((_player, index) => (index === 0 ? FULL_COURT_FOUL_LIMIT : 0));
-    const decision = planSubstitution(
-      snapshotOfPlan(plan, { fouls }),
-      RULE_CLOSING,
-      ruleStateOf(plan),
-    );
-    expect(decision.kind).toBe('swap');
-    if (decision.kind !== 'swap') return;
-    expect(decision.reason).toBe('foul-out');
-    expect(decision.outIndex).toBe(0);
-  });
-
-  it('skips a foul-trouble rule when its named reserve is unavailable', () => {
-    const roster = fullCourtTestRoster('rules-foul', 8);
-    const ids = roster.map((player) => player.playerId);
-    const rules: FullCourtCoachingRule[] = [
-      {
-        ruleId: 'foul',
-        kind: 'foul-trouble',
-        playerId: idAt(ids, 0),
-        foulLimit: 4,
-        replacementPlayerId: idAt(ids, 5),
-      },
-    ];
-    const availability = roster.map((player, index) => ({
-      playerId: player.playerId,
-      available: index !== 5,
-    }));
-    const plan = resolveRotationPlan(
-      roster,
-      { startingFive: ids.slice(0, 5), rules },
-      availability,
-    );
-    const fouls = plan.roster.map((_player, index) => (index === 0 ? 4 : 0));
-    const decision = planSubstitution(
-      snapshotOfPlan(plan, { fouls }),
-      { ...EARLY, legalWindow: true },
-      ruleStateOf(plan),
-    );
-    expect(decision.kind).toBe('none');
-  });
-
-  it('replaces a player in foul trouble with the chosen reserve', () => {
-    const roster = fullCourtTestRoster('rules-foul-ok', 8);
-    const ids = roster.map((player) => player.playerId);
-    const rules: FullCourtCoachingRule[] = [
-      {
-        ruleId: 'foul',
-        kind: 'foul-trouble',
-        playerId: idAt(ids, 0),
-        foulLimit: 4,
-        replacementPlayerId: idAt(ids, 5),
-      },
-    ];
-    const plan = resolveRotationPlan(roster, { startingFive: ids.slice(0, 5), rules });
-    const fouls = plan.roster.map((_player, index) => (index === 0 ? 4 : 0));
-    const state = ruleStateOf(plan);
-    const decision = planSubstitution(
-      snapshotOfPlan(plan, { fouls }),
-      { ...EARLY, legalWindow: true },
-      state,
-    );
-    expect(decision.kind).toBe('swap');
-    if (decision.kind !== 'swap') return;
-    expect(decision.reason).toBe('coach-rule');
-    expect(decision.outIndex).toBe(plan.startingSlots[0] ?? -1);
-    expect(decision.inIndex).toBe(5);
-    expect(state.cooldownsUntil[0]).toBe(EARLY.globalSeconds + FULL_COURT_RULE_COOLDOWN_SECONDS);
-  });
-
-  it('does not run rules outside a legal substitution window', () => {
-    const roster = fullCourtTestRoster('rules-window', 9);
-    const ids = roster.map((player) => player.playerId);
-    const rules: FullCourtCoachingRule[] = [
-      {
-        ruleId: 'closing',
-        kind: 'closing-lineup',
-        secondsRemainingMax: 360,
-        scoreMarginMax: 8,
-        lineup: lineupOf(ids, 1, 2, 4, 5, 6),
-      },
-    ];
-    const plan = resolveRotationPlan(roster, { startingFive: ids.slice(0, 5), rules });
-    const decision = planSubstitution(
-      snapshotOfPlan(plan),
-      { ...RULE_CLOSING, legalWindow: false },
-      ruleStateOf(plan),
-    );
-    expect(decision.kind).toBe('none');
-  });
-
-  it('rejects rules that name players outside the roster', () => {
-    const roster = fullCourtTestRoster('rules-unknown', 8);
-    const rules: FullCourtCoachingRule[] = [
-      {
-        ruleId: 'unknown',
-        kind: 'foul-trouble',
-        playerId: 'missing-player',
-        foulLimit: 4,
-      },
-    ];
-    expectSetupError(() => resolveRotationPlan(roster, { rules }), 'unknown-player');
-  });
-
-  it('rejects repeated players inside a rule lineup', () => {
-    const roster = fullCourtTestRoster('rules-dup', 8);
-    const ids = roster.map((player) => player.playerId);
-    const rules: FullCourtCoachingRule[] = [
-      {
-        ruleId: 'repeat',
-        kind: 'closing-lineup',
-        secondsRemainingMax: 360,
-        scoreMarginMax: 8,
-        lineup: lineupOf(ids, 0, 1, 2, 3, 3),
-      },
-    ];
-    expectSetupError(() => resolveRotationPlan(roster, { rules }), 'invalid-lineup');
-  });
-});
-
 describe('rotation projection', () => {
   it('projects 240 team minutes and bounded end energy for a valid plan', () => {
     const roster = fullCourtTestRoster('projection', 9);
@@ -1212,34 +985,5 @@ describe('rotation projection', () => {
     );
     const low = projectFullCourtRotation(roster, { startingFive, minuteTargets }, availability(45));
     expect(starterSeconds(low)).toBeLessThan(starterSeconds(high));
-  });
-});
-
-describe('coaching rule precedence', () => {
-  it('lets an already-satisfied higher rule suppress lower closing rules', () => {
-    const roster = fullCourtTestRoster('rules-satisfied', 9);
-    const ids = roster.map((player) => player.playerId);
-    const starting = ids.slice(0, 5);
-    const rules: FullCourtCoachingRule[] = [
-      {
-        ruleId: 'already',
-        kind: 'closing-lineup',
-        secondsRemainingMax: 360,
-        scoreMarginMax: 8,
-        lineup: starting,
-      },
-      {
-        ruleId: 'lower',
-        kind: 'closing-lineup',
-        secondsRemainingMax: 360,
-        scoreMarginMax: 8,
-        lineup: lineupOf(ids, 1, 2, 4, 5, 6),
-      },
-    ];
-    const plan = resolveRotationPlan(roster, { startingFive: starting, rules });
-    const state = ruleStateOf(plan);
-    expect(planSubstitution(snapshotOfPlan(plan), RULE_CLOSING, state).kind).toBe('none');
-    expect(state.activated).toEqual([false, false]);
-    expect(state.boundaryRuleIndex).toBe(0);
   });
 });

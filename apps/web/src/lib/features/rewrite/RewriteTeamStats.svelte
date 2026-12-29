@@ -18,6 +18,7 @@
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
   import PlayerFace from '#lib/components/PlayerFace.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
+  import { formatPct, formatSigned, tierLabel } from './rewrite-presentation.js';
 
   let {
     scenario,
@@ -53,23 +54,6 @@
   const rosterStats = $derived(
     rewriteRosterStats(run, scenario, scenario.teamId, { phase: activePhase }),
   );
-  const rows = $derived(rosterStats.rows);
-  const totals = $derived(rosterStats.totals);
-
-  const TIER_LABELS: Record<string, string> = {
-    star: 'Star',
-    rotation: 'Rotation',
-    bench: 'Bench',
-  };
-
-  function formatPct(ratio: number): string {
-    return `${(ratio * 100).toFixed(1)}%`;
-  }
-
-  function formatSigned(value: number): string {
-    const rounded = Number(value.toFixed(1));
-    return `${rounded > 0 ? '+' : ''}${rounded.toFixed(1)}`;
-  }
 
   function buildColumns(
     mode: typeof displayMode,
@@ -95,28 +79,28 @@
         {
           key: 'fgPct',
           label: 'FG%',
-          value: (row) => (row.fga === 0 ? '—' : formatPct(row.fieldGoalPct)),
+          value: (row) => (row.fga === 0 ? '—' : formatPct(row.fieldGoalPct, 1)),
           sortValue: (row) => row.fieldGoalPct,
         },
         { key: 'fgmA', label: 'FGM/A', value: (row) => `${String(row.fgm)}/${String(row.fga)}` },
         {
           key: 'tpPct',
           label: '3P%',
-          value: (row) => (row.tpa === 0 ? '—' : formatPct(row.threePointPct)),
+          value: (row) => (row.tpa === 0 ? '—' : formatPct(row.threePointPct, 1)),
           sortValue: (row) => row.threePointPct,
         },
         { key: 'tpmA', label: '3PM/A', value: (row) => `${String(row.tpm)}/${String(row.tpa)}` },
         {
           key: 'ftPct',
           label: 'FT%',
-          value: (row) => (row.fta === 0 ? '—' : formatPct(row.freeThrowPct)),
+          value: (row) => (row.fta === 0 ? '—' : formatPct(row.freeThrowPct, 1)),
           sortValue: (row) => row.freeThrowPct,
         },
         { key: 'ftmA', label: 'FTM/A', value: (row) => `${String(row.ftm)}/${String(row.fta)}` },
         {
           key: 'tsPct',
           label: 'TS%',
-          value: (row) => (row.fga + row.fta === 0 ? '—' : formatPct(row.trueShootingPct)),
+          value: (row) => (row.fga + row.fta === 0 ? '—' : formatPct(row.trueShootingPct, 1)),
           sortValue: (row) => row.trueShootingPct,
         },
       ];
@@ -181,13 +165,13 @@
         {
           key: 'fgPct',
           label: 'FG%',
-          value: (row) => (row.fga === 0 ? '—' : formatPct(row.fieldGoalPct)),
+          value: (row) => (row.fga === 0 ? '—' : formatPct(row.fieldGoalPct, 1)),
           sortValue: (row) => row.fieldGoalPct,
         },
         {
           key: 'tpPct',
           label: '3P%',
-          value: (row) => (row.tpa === 0 ? '—' : formatPct(row.threePointPct)),
+          value: (row) => (row.tpa === 0 ? '—' : formatPct(row.threePointPct, 1)),
           sortValue: (row) => row.threePointPct,
         },
       );
@@ -197,19 +181,19 @@
 
   const columns = $derived(buildColumns(displayMode));
   const sortedRows = $derived(
-    sortPlayerStatRows(rows, columns, sort, (a, b) => b.points - a.points),
+    sortPlayerStatRows(rosterStats.rows, columns, sort, (a, b) => b.points - a.points),
   );
 
   // Team totals share the row counting/rate shape, so the synthetic row only
   // supplies identity fields and maps team games onto the GP column.
   const totalsRow = $derived.by(() => {
     const synthetic: RewriteRosterStatsRow = {
-      ...totals,
+      ...rosterStats.totals,
       playerId: '__team__',
       playerExternalId: '',
       displayName: 'Team',
       pos: '',
-      gamesPlayed: totals.games,
+      gamesPlayed: rosterStats.totals.games,
       starts: 0,
     };
     return {
@@ -234,7 +218,6 @@
 
   const ppg = $derived(stats.games === 0 ? 0 : stats.pointsFor / stats.games);
   const oppPpg = $derived(stats.games === 0 ? 0 : stats.pointsAgainst / stats.games);
-  const realStats = $derived(team.realStats);
   const streakLabel = $derived(
     !userRow || userRow.streak === 0
       ? '—'
@@ -250,34 +233,34 @@
     {
       label: 'PACE',
       sim: stats.games === 0 ? '—' : stats.pace.toFixed(1),
-      real: realStats.pace.toFixed(1),
-      better: stats.games > 0 ? stats.pace >= realStats.pace : null,
+      real: team.realStats.pace.toFixed(1),
+      better: stats.games > 0 ? stats.pace >= team.realStats.pace : null,
       simPct: Math.min(100, (stats.pace / 112) * 100),
-      realPct: Math.min(100, (realStats.pace / 112) * 100),
+      realPct: Math.min(100, (team.realStats.pace / 112) * 100),
     },
     {
       label: 'OFF RTG',
       sim: stats.games === 0 ? '—' : stats.offRtg.toFixed(1),
-      real: realStats.offRtg.toFixed(1),
-      better: stats.games > 0 ? stats.offRtg >= realStats.offRtg : null,
+      real: team.realStats.offRtg.toFixed(1),
+      better: stats.games > 0 ? stats.offRtg >= team.realStats.offRtg : null,
       simPct: Math.min(100, Math.max(0, ((stats.offRtg - 90) / 40) * 100)),
-      realPct: Math.min(100, Math.max(0, ((realStats.offRtg - 90) / 40) * 100)),
+      realPct: Math.min(100, Math.max(0, ((team.realStats.offRtg - 90) / 40) * 100)),
     },
     {
       label: 'DEF RTG',
       sim: stats.games === 0 ? '—' : stats.defRtg.toFixed(1),
-      real: realStats.defRtg.toFixed(1),
-      better: stats.games > 0 ? stats.defRtg <= realStats.defRtg : null,
+      real: team.realStats.defRtg.toFixed(1),
+      better: stats.games > 0 ? stats.defRtg <= team.realStats.defRtg : null,
       simPct: Math.min(100, Math.max(0, ((130 - stats.defRtg) / 40) * 100)),
-      realPct: Math.min(100, Math.max(0, ((130 - realStats.defRtg) / 40) * 100)),
+      realPct: Math.min(100, Math.max(0, ((130 - team.realStats.defRtg) / 40) * 100)),
     },
     {
       label: 'BENCH PPG',
       sim: stats.games === 0 ? '—' : stats.benchScoring.toFixed(1),
-      real: realStats.benchScoring.toFixed(1),
-      better: stats.games > 0 ? stats.benchScoring >= realStats.benchScoring : null,
+      real: team.realStats.benchScoring.toFixed(1),
+      better: stats.games > 0 ? stats.benchScoring >= team.realStats.benchScoring : null,
       simPct: Math.min(100, (stats.benchScoring / 55) * 100),
-      realPct: Math.min(100, (realStats.benchScoring / 55) * 100),
+      realPct: Math.min(100, (team.realStats.benchScoring / 55) * 100),
     },
   ]);
 </script>
@@ -344,30 +327,42 @@
     </div>
     <div class="rw-ts-tile">
       <span>REB</span><strong>
-        {totals.games === 0 ? '—' : totals.reboundsPerGame.toFixed(1)}
+        {rosterStats.totals.games === 0 ? '—' : rosterStats.totals.reboundsPerGame.toFixed(1)}
       </strong>
     </div>
     <div class="rw-ts-tile">
-      <span>AST</span><strong>{totals.games === 0 ? '—' : totals.assistsPerGame.toFixed(1)}</strong>
+      <span>AST</span><strong>
+        {rosterStats.totals.games === 0 ? '—' : rosterStats.totals.assistsPerGame.toFixed(1)}
+      </strong>
     </div>
     <div class="rw-ts-tile">
-      <span>FG%</span><strong>{totals.games === 0 ? '—' : formatPct(totals.fieldGoalPct)}</strong>
+      <span>FG%</span><strong>
+        {rosterStats.totals.games === 0 ? '—' : formatPct(rosterStats.totals.fieldGoalPct, 1)}
+      </strong>
     </div>
     <div class="rw-ts-tile">
-      <span>3P%</span><strong>{totals.games === 0 ? '—' : formatPct(totals.threePointPct)}</strong>
+      <span>3P%</span><strong>
+        {rosterStats.totals.games === 0 ? '—' : formatPct(rosterStats.totals.threePointPct, 1)}
+      </strong>
     </div>
     <div class="rw-ts-tile">
-      <span>FT%</span><strong>{totals.games === 0 ? '—' : formatPct(totals.freeThrowPct)}</strong>
+      <span>FT%</span><strong>
+        {rosterStats.totals.games === 0 ? '—' : formatPct(rosterStats.totals.freeThrowPct, 1)}
+      </strong>
     </div>
     <div class="rw-ts-tile">
-      <span>STL</span><strong>{totals.games === 0 ? '—' : totals.stealsPerGame.toFixed(1)}</strong>
+      <span>STL</span><strong>
+        {rosterStats.totals.games === 0 ? '—' : rosterStats.totals.stealsPerGame.toFixed(1)}
+      </strong>
     </div>
     <div class="rw-ts-tile">
-      <span>BLK</span><strong>{totals.games === 0 ? '—' : totals.blocksPerGame.toFixed(1)}</strong>
+      <span>BLK</span><strong>
+        {rosterStats.totals.games === 0 ? '—' : rosterStats.totals.blocksPerGame.toFixed(1)}
+      </strong>
     </div>
     <div class="rw-ts-tile">
       <span>TOV</span><strong>
-        {totals.games === 0 ? '—' : totals.turnoversPerGame.toFixed(1)}
+        {rosterStats.totals.games === 0 ? '—' : rosterStats.totals.turnoversPerGame.toFixed(1)}
       </strong>
     </div>
     <div class="rw-ts-tile">
@@ -449,7 +444,7 @@
       tableClass="min-w-[44rem]"
       statCellClass="font-mono"
       caption={`${activePhase === 'playoff' ? 'Playoff' : 'Regular-season'} player stats for ${team.displayName}`}
-      note={`${displayMode === 'totals' ? 'Season totals' : displayMode === 'shooting' ? 'Shooting splits' : 'Per-game averages'} · ${totals.games} team games · tap a player to highlight`}
+      note={`${displayMode === 'totals' ? 'Season totals' : displayMode === 'shooting' ? 'Shooting splits' : 'Per-game averages'} · ${rosterStats.totals.games} team games · tap a player to highlight`}
     >
       {#snippet actions()}
         <SegmentedControl
@@ -480,7 +475,7 @@
           <span class="ui-stats-player-text">
             <span class="ui-stats-player-name">{row.displayName}</span>
             <span class="ui-stats-player-meta">
-              {row.pos} · {TIER_LABELS[run.coaching.tiers[row.playerId] ?? 'bench'] ?? 'Bench'}
+              {row.pos} · {tierLabel(run.coaching.tiers[row.playerId] ?? 'bench')}
             </span>
           </span>
         </span>

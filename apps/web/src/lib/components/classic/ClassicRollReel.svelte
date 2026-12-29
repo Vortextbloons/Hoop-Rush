@@ -359,8 +359,10 @@
           onclick={(event) => {
             event.stopPropagation();
             finish();
-          }}>Continue</button
+          }}
         >
+          Continue
+        </button>
       {/if}
       <p class="sr-only" aria-live="polite">{announced}</p>
     </div>

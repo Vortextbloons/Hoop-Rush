@@ -38,9 +38,9 @@
             <span aria-hidden="true"> · </span>
           {/if}
           <span>{scoutFieldLabel(item.field)}</span>
-          <span class="font-mono text-[10px] font-bold text-foreground tabular-nums"
-            >{scoutFieldValue(item.field, item.value)}</span
-          >
+          <span class="font-mono text-[10px] font-bold text-foreground tabular-nums">
+            {scoutFieldValue(item.field, item.value)}
+          </span>
         </span>
       </li>
     {/each}

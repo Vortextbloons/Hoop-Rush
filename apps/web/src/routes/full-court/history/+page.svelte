@@ -67,10 +67,12 @@
           </span>
         {/snippet}
         {#snippet badges()}
-          <Badge tone={entry.playoffTone} class="px-2 py-0.5 text-[9px]">{entry.playoffLabel}</Badge
-          >
-          <Badge class="px-2 py-0.5 text-[9px] {entry.capStatusClass}">{entry.capStatusLabel}</Badge
-          >
+          <Badge tone={entry.playoffTone} class="px-2 py-0.5 text-[9px]">
+            {entry.playoffLabel}
+          </Badge>
+          <Badge class="px-2 py-0.5 text-[9px] {entry.capStatusClass}">
+            {entry.capStatusLabel}
+          </Badge>
           {#if entry.achievements.length > 0}
             <Badge tone="accent" class="px-2 py-0.5 text-[9px]">
               {entry.achievements.length} award{entry.achievements.length === 1 ? '' : 's'}

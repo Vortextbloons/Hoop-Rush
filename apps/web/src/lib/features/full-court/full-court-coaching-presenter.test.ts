@@ -11,16 +11,13 @@ import {
 } from '@hoop-rush/data-contracts';
 import { buildSimulationPlayer } from '@hoop-rush/test-fixtures';
 import {
-  FULL_COURT_MAX_UNITS,
   blueprintHierarchyFromDraft,
   clampFullCourtPlayerMinutes,
-  clampFullCourtUnitMinutes,
   defaultFullCourtCoachingDraft,
   fullCourtBlueprintChanges,
   fullCourtCoachingDraft,
   fullCourtCoachingPlan,
   fullCourtCoachingSignature,
-  fullCourtLineupMatches,
   fullCourtDisplayDraft,
   fullCourtMinuteGapMessage,
   fullCourtMinuteSummary,
@@ -29,16 +26,10 @@ import {
   fullCourtRotationSummary,
   fullCourtStaffRotation,
   fullCourtTeamMinutes,
-  fullCourtUnitNameForLineup,
-  fullCourtUnitRolesAfterLineupChange,
-  fullCourtUnitRolesForLineup,
-  fullCourtUnitRolesWithRole,
-  nextFullCourtUnitName,
   rebalanceFullCourtMinuteTargets,
   replaceFullCourtLineupSlot,
   validateFullCourtCoachingDraft,
   type FullCourtCoachingDraft,
-  type FullCourtUnitRole,
 } from './full-court-coaching-presenter.ts';
 
 const ROSTER: readonly SimulationPlayer[] = Array.from({ length: 8 }, (_, index) =>
@@ -216,8 +207,6 @@ describe('Full Court coaching draft', () => {
     expect(draft.tactics).toEqual({ pace: 'balanced', offense: 'balanced', defense: 'balanced' });
     expect(draft.rotationMode).toBe('automatic');
     expect(draft.minuteTargets).toEqual(DEFAULT_ROTATION.minuteTargets);
-    expect(draft.interfaceLevel).toBe('remix');
-    expect(draft.rules).toEqual([]);
     expect(draft.staggerStars).toBe(false);
   });
 
@@ -229,30 +218,25 @@ describe('Full Court coaching draft', () => {
     };
     const draft = fullCourtCoachingDraft(legacy, DEFAULT_ROTATION, ROSTER_IDS);
 
-    expect(draft.interfaceLevel).toBe('remix');
-    expect(draft.rules).toEqual([]);
+    expect(draft).not.toHaveProperty('interfaceLevel');
+    expect(draft).not.toHaveProperty('rules');
+    expect(draft).not.toHaveProperty('units');
     const emitted = fullCourtCoachingPlan(draft);
     expect(emitted).not.toHaveProperty('interfaceLevel');
     expect(emitted).not.toHaveProperty('rules');
+    expect(emitted).not.toHaveProperty('units');
     expect(fullCourtCoachingSignature(emitted)).toBe(fullCourtCoachingSignature(legacy));
   });
 
-  test('round-trips offensive roles, passing reads, and unit overrides', () => {
+  test('round-trips offensive roles and passing reads', () => {
     const saved: FullCourtCoachingPlan = {
       ...CUSTOM_PLAN,
       tactics: { ...CUSTOM_PLAN.tactics, offense: 'perimeter', ballMovement: true },
-      units: [{ name: 'Closing group', playerIds: ['p1', 'p2', 'p3', 'p4', 'p6'] }],
       hierarchy: {
         primaryPlayerId: 'p2',
         secondaryPlayerId: 'p3',
         floorGeneralPlayerId: 'p1',
         passingReads: { p1: ['p2', 'p3'] },
-        unitRoles: [
-          {
-            playerIds: ['p1', 'p2', 'p3', 'p4', 'p6'],
-            primaryPlayerId: 'p6',
-          },
-        ],
       },
     };
     const draft = fullCourtCoachingDraft(saved, DEFAULT_ROTATION, ROSTER_IDS);
@@ -262,6 +246,7 @@ describe('Full Court coaching draft', () => {
       secondaryPlayerId: 'p3',
       floorGeneralPlayerId: 'p1',
     });
+    expect(draft.passingReads).toEqual({ p1: ['p2', 'p3'] });
     const emitted = fullCourtCoachingPlan(draft);
     expect(emitted.tactics).toEqual(saved.tactics);
     expect(emitted.hierarchy).toEqual(saved.hierarchy);
@@ -282,17 +267,12 @@ describe('Full Court coaching draft', () => {
     expect(fullCourtCoachingSignature(emitted)).toBe(fullCourtCoachingSignature(CUSTOM_PLAN));
   });
 
-  test('keeps and edits hierarchy roles across interface levels', () => {
+  test('keeps and edits hierarchy roles', () => {
     const draft = fullCourtCoachingDraft(CUSTOM_PLAN, DEFAULT_ROTATION, ROSTER_IDS);
-    draft.interfaceLevel = 'mastermind';
     draft.hierarchy.primaryPlayerId = 'p4';
-    const mastermind = fullCourtCoachingPlan(draft);
-    expect(mastermind.hierarchy).toEqual({ primaryPlayerId: 'p4' });
-
-    draft.interfaceLevel = 'quick';
-    const quick = fullCourtCoachingPlan(draft);
-    expect(quick.hierarchy).toEqual({ primaryPlayerId: 'p4' });
-    expect(quick.interfaceLevel).toBe('quick');
+    const plan = fullCourtCoachingPlan(draft);
+    expect(plan.hierarchy).toEqual({ primaryPlayerId: 'p4' });
+    expect(fullCourtCoachingPlanSchema.parse(plan)).toEqual(plan);
   });
 
   test('defaults star staggering off and preserves it while the control is hidden', () => {
@@ -302,102 +282,79 @@ describe('Full Court coaching draft', () => {
 
     const saved: FullCourtCoachingPlan = {
       ...CUSTOM_PLAN,
-      interfaceLevel: 'mastermind',
       hierarchy: { primaryPlayerId: 'p2', secondaryPlayerId: 'p3' },
       staggerStars: true,
     };
     const seeded = fullCourtCoachingDraft(saved, DEFAULT_ROTATION, ROSTER_IDS);
     expect(seeded.staggerStars).toBe(true);
-    expect(fullCourtCoachingSignature(fullCourtCoachingPlan(seeded))).toBe(
-      fullCourtCoachingSignature(saved),
-    );
-
-    seeded.interfaceLevel = 'quick';
-    const quick = fullCourtCoachingPlan(seeded);
-    expect(quick.staggerStars).toBe(true);
-    expect(quick.hierarchy).toEqual(saved.hierarchy);
-    expect(quick.interfaceLevel).toBe('quick');
-    expect(fullCourtCoachingPlanSchema.parse(quick)).toEqual(quick);
-  });
-
-  test('seeds, emits, and preserves named units across interface levels', () => {
-    const saved: FullCourtCoachingPlan = {
-      ...CUSTOM_PLAN,
-      interfaceLevel: 'mastermind',
-      units: [{ name: 'Bench', playerIds: ['p1', 'p2', 'p3', 'p4', 'p7'] }],
-    };
-    const draft = fullCourtCoachingDraft(saved, DEFAULT_ROTATION, ROSTER_IDS);
-    expect(draft.units).toEqual([{ name: 'Bench', playerIds: ['p1', 'p2', 'p3', 'p4', 'p7'] }]);
-    expect(fullCourtUnitNameForLineup(draft.units, ['p7', 'p4', 'p3', 'p2', 'p1'])).toBe('Bench');
-
-    const mastermind = fullCourtCoachingPlan(draft);
-    expect(fullCourtCoachingSignature(mastermind)).toBe(fullCourtCoachingSignature(saved));
-
-    draft.interfaceLevel = 'quick';
-    const quick = fullCourtCoachingPlan(draft);
-    expect(quick.units).toEqual([{ name: 'Bench', playerIds: ['p1', 'p2', 'p3', 'p4', 'p7'] }]);
-    expect(fullCourtCoachingPlanSchema.parse(quick)).toEqual(quick);
-    expect(quick.interfaceLevel).toBe('quick');
-  });
-
-  test('keeps named units editable without a custom rotation', () => {
-    const draft = fullCourtCoachingDraft(CUSTOM_PLAN, DEFAULT_ROTATION, ROSTER_IDS);
-    draft.rotationMode = 'automatic';
-    draft.units = [{ name: 'Small Ball', playerIds: ['p1', 'p2', 'p3', 'p6', 'p7'] }];
-    const emitted = fullCourtCoachingPlan(draft);
-    expect(emitted.rotation).toBeUndefined();
-    expect(emitted.units).toEqual([
-      { name: 'Small Ball', playerIds: ['p1', 'p2', 'p3', 'p6', 'p7'] },
-    ]);
+    const emitted = fullCourtCoachingPlan(seeded);
+    expect(emitted.staggerStars).toBe(true);
+    expect(emitted.hierarchy).toEqual(saved.hierarchy);
+    expect(fullCourtCoachingSignature(emitted)).toBe(fullCourtCoachingSignature(saved));
     expect(fullCourtCoachingPlanSchema.parse(emitted)).toEqual(emitted);
   });
 
-  test('does not leave a dangling reference when a unit is removed', () => {
-    const draft = fullCourtCoachingDraft(CUSTOM_PLAN, DEFAULT_ROTATION, ROSTER_IDS);
-    const unit = { name: 'Bench', playerIds: ['p1', 'p2', 'p3', 'p4', 'p6'] };
-    draft.units = [unit];
-    draft.rules = [
-      {
-        ruleId: 'rule-1',
-        kind: 'closing-lineup',
-        secondsRemainingMax: 360,
-        scoreMarginMax: 6,
-        lineup: [...unit.playerIds],
+  test('normalizes retired units, rules, schedules, and interface level from old plans', () => {
+    const saved: FullCourtCoachingPlan = {
+      ...CUSTOM_PLAN,
+      interfaceLevel: 'mastermind',
+      units: [
+        {
+          name: 'Bench',
+          playerIds: ['p1', 'p2', 'p3', 'p4', 'p7'],
+          plannedMinutes: 8,
+        },
+      ],
+      rules: [
+        {
+          ruleId: 'rule-1',
+          kind: 'closing-lineup',
+          secondsRemainingMax: 360,
+          scoreMarginMax: 6,
+          lineup: ['p1', 'p2', 'p3', 'p4', 'p6'],
+        },
+        {
+          ruleId: 'rule-2',
+          kind: 'foul-trouble',
+          playerId: 'p2',
+          foulLimit: 4,
+          replacementPlayerId: 'p6',
+        },
+      ],
+      hierarchy: {
+        primaryPlayerId: 'p2',
+        passingReads: { p1: ['p2'] },
+        unitRoles: [{ playerIds: ['p1', 'p2', 'p3', 'p4', 'p7'], primaryPlayerId: 'p7' }],
       },
-    ];
-    draft.units = [];
-    const emitted = fullCourtCoachingPlan(draft);
-    expect(emitted.units).toBeUndefined();
-    expect(emitted.rules?.[0]).toEqual({
-      ruleId: 'rule-1',
-      kind: 'closing-lineup',
-      secondsRemainingMax: 360,
-      scoreMarginMax: 6,
-      lineup: ['p1', 'p2', 'p3', 'p4', 'p6'],
+    };
+    const draft = fullCourtCoachingDraft(saved, DEFAULT_ROTATION, ROSTER_IDS);
+
+    expect(draft).not.toHaveProperty('interfaceLevel');
+    expect(draft).not.toHaveProperty('units');
+    expect(draft).not.toHaveProperty('rules');
+    expect(draft).not.toHaveProperty('unitRoles');
+    expect(draft.hierarchy).toEqual({
+      primaryPlayerId: 'p2',
+      secondaryPlayerId: null,
+      floorGeneralPlayerId: null,
     });
+    expect(draft.passingReads).toEqual({ p1: ['p2'] });
     expect(validateFullCourtCoachingDraft(draft, ROSTER_IDS).valid).toBe(true);
-  });
 
-  test('preserves rotation, tactics, and rules when switching interface level', () => {
-    const draft = fullCourtCoachingDraft(CUSTOM_PLAN, DEFAULT_ROTATION, ROSTER_IDS);
-    draft.interfaceLevel = 'mastermind';
-    draft.rules = [
-      {
-        ruleId: 'rule-1',
-        kind: 'closing-lineup',
-        secondsRemainingMax: 360,
-        scoreMarginMax: 6,
-        lineup: ['p1', 'p2', 'p3', 'p4', 'p6'],
-      },
-    ];
-    const plan = fullCourtCoachingPlan(draft);
-
-    expect(plan.interfaceLevel).toBe('mastermind');
-    expect(plan.rotation).toEqual(CUSTOM_PLAN.rotation);
-    expect(plan.rules).toHaveLength(1);
-    expect(fullCourtCoachingPlanSchema.parse(plan)).toEqual(plan);
-    expect(fullCourtCoachingSignature({ ...plan, interfaceLevel: 'quick' })).not.toBe(
-      fullCourtCoachingSignature(plan),
+    const emitted = fullCourtCoachingPlan(draft);
+    expect(emitted).not.toHaveProperty('interfaceLevel');
+    expect(emitted).not.toHaveProperty('units');
+    expect(emitted).not.toHaveProperty('rules');
+    expect(emitted.hierarchy).toEqual({
+      primaryPlayerId: 'p2',
+      passingReads: { p1: ['p2'] },
+    });
+    expect(emitted.rotation).toEqual(CUSTOM_PLAN.rotation);
+    expect(fullCourtCoachingPlanSchema.parse(emitted)).toEqual(emitted);
+    // Retired settings never mark the normalized plan as unsaved work.
+    expect(fullCourtCoachingSignature(emitted)).toBe(fullCourtCoachingSignature(saved));
+    expect(fullCourtCoachingSignature({ ...emitted, interfaceLevel: 'quick' })).toBe(
+      fullCourtCoachingSignature(emitted),
     );
   });
 });
@@ -457,46 +414,6 @@ describe('Full Court coaching validation', () => {
     expect(validateFullCourtCoachingDraft(draft, ROSTER_IDS).valid).toBe(true);
   });
 
-  test('validates ordered coaching rules', () => {
-    const draft = customDraft();
-    draft.rules = [
-      {
-        ruleId: 'rule-1',
-        kind: 'closing-lineup',
-        secondsRemainingMax: 360,
-        scoreMarginMax: 6,
-        lineup: ['p1', 'p2', 'p3', 'p4', 'p8'],
-      },
-      {
-        ruleId: 'rule-2',
-        kind: 'foul-trouble',
-        playerId: 'p2',
-        foulLimit: 4,
-        replacementPlayerId: 'p2',
-      },
-    ];
-
-    const validation = validateFullCourtCoachingDraft(draft, ROSTER_IDS);
-    expect(validation.valid).toBe(false);
-    expect(validation.errors).toContain(
-      'Rule rule-2 needs a different replacement from your roster.',
-    );
-
-    draft.rules[1] = {
-      ruleId: 'rule-2',
-      kind: 'foul-trouble',
-      playerId: 'p2',
-      foulLimit: 4,
-      replacementPlayerId: 'p6',
-    };
-    const firstRule = draft.rules[0];
-    if (firstRule === undefined) throw new Error('expected a closing rule');
-    draft.rules.push({ ...firstRule });
-    expect(validateFullCourtCoachingDraft(draft, ROSTER_IDS).errors).toContain(
-      'Every coaching rule needs a unique id.',
-    );
-  });
-
   test('validates the scoring hierarchy against the roster and its own roles', () => {
     const draft = customDraft();
     draft.hierarchy.primaryPlayerId = 'missing-player';
@@ -513,97 +430,6 @@ describe('Full Court coaching validation', () => {
     draft.hierarchy.secondaryPlayerId = 'p3';
     draft.hierarchy.floorGeneralPlayerId = 'p3';
     expect(validateFullCourtCoachingDraft(draft, ROSTER_IDS).valid).toBe(true);
-  });
-
-  test('validates named unit names and roster membership', () => {
-    const draft = customDraft();
-    draft.units = [
-      { name: 'Bench', playerIds: ['p1', 'p2', 'p3', 'p4', 'p6'] },
-      { name: ' bench ', playerIds: ['p1', 'p2', 'p3', 'p4', 'p7'] },
-    ];
-    expect(validateFullCourtCoachingDraft(draft, ROSTER_IDS).errors).toContain(
-      'Named unit names must be unique.',
-    );
-
-    draft.units = [{ name: 'Bench', playerIds: ['p1', 'p2', 'p3', 'p4', 'p1'] }];
-    expect(validateFullCourtCoachingDraft(draft, ROSTER_IDS).errors).toContain(
-      'Named unit Bench needs five different players from your roster.',
-    );
-
-    draft.units = [{ name: 'Bench', playerIds: ['p1', 'p2', 'p3', 'p4', 'outside'] }];
-    expect(validateFullCourtCoachingDraft(draft, ROSTER_IDS).errors).toContain(
-      'Named unit Bench needs five different players from your roster.',
-    );
-
-    draft.units = [{ name: ' ', playerIds: ['p1', 'p2', 'p3', 'p4', 'p6'] }];
-    expect(validateFullCourtCoachingDraft(draft, ROSTER_IDS).errors).toContain(
-      'Name each named unit in 32 characters or fewer.',
-    );
-
-    draft.units = Array.from({ length: FULL_COURT_MAX_UNITS + 1 }, (_value, index) => ({
-      name: `Unit ${String(index + 1)}`,
-      playerIds: ['p1', 'p2', 'p3', 'p4', 'p6'],
-    }));
-    expect(validateFullCourtCoachingDraft(draft, ROSTER_IDS).errors).toContain(
-      `Use ${String(FULL_COURT_MAX_UNITS)} named units or fewer.`,
-    );
-
-    draft.units = [{ name: 'Bench', playerIds: ['p1', 'p2', 'p3', 'p4', 'p6'] }];
-    expect(validateFullCourtCoachingDraft(draft, ROSTER_IDS).valid).toBe(true);
-  });
-
-  test('validates the shared named-unit budget and rule ranges', () => {
-    const draft = customDraft();
-    draft.units = [
-      { name: 'Bench', playerIds: ['p1', 'p2', 'p3', 'p4', 'p6'], plannedMinutes: 8 },
-      { name: 'Starters', playerIds: ['p1', 'p2', 'p3', 'p4', 'p5'], plannedMinutes: 5 },
-    ];
-    draft.rules = [
-      {
-        ruleId: 'rule-1',
-        kind: 'closing-lineup',
-        secondsRemainingMax: 48 * 60 + 1,
-        scoreMarginMax: 6,
-        lineup: ['p1', 'p2', 'p3', 'p4', 'p6'],
-      },
-      {
-        ruleId: 'rule-2',
-        kind: 'foul-trouble',
-        playerId: 'p2',
-        foulLimit: 6,
-        replacementPlayerId: 'p6',
-      },
-    ];
-
-    const errors = validateFullCourtCoachingDraft(draft, ROSTER_IDS).errors;
-    expect(errors).toContain('Named units share 12 planned minutes in the second quarter.');
-    expect(errors).toContain('Rule rule-1 has an out-of-range time or score margin.');
-    expect(errors).toContain('Rule rule-2 needs a foul limit between 1 and 5.');
-  });
-
-  test('validates a named unit plan with a six-player roster', () => {
-    const rosterIds = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'];
-    const rotation = {
-      startingFive: rosterIds.slice(0, 5),
-      minuteTargets: Object.fromEntries(rosterIds.map((playerId) => [playerId, 40])),
-    };
-    const draft = fullCourtCoachingDraft(
-      {
-        schemaVersion: FULL_COURT_COACHING_SCHEMA_VERSION,
-        tactics: { pace: 'balanced', offense: 'balanced', defense: 'balanced' },
-        rotation,
-      },
-      rotation,
-      rosterIds,
-    );
-    draft.units = [{ name: 'Bench', playerIds: ['p1', 'p2', 'p3', 'p5', 'p6'] }];
-
-    const validation = validateFullCourtCoachingDraft(draft, rosterIds);
-    expect(validation.valid).toBe(true);
-    expect(validation.totalMinutes).toBe(240);
-    expect(fullCourtCoachingPlanSchema.parse(fullCourtCoachingPlan(draft)).units).toEqual(
-      draft.units,
-    );
   });
 
   test('flags a selected starter or closer with a zero-minute target', () => {
@@ -768,11 +594,22 @@ describe('Full Court coaching signature', () => {
     const automatic = { ...base, rotation: undefined };
     expect(fullCourtCoachingSignature(automatic)).not.toBe(fullCourtCoachingSignature(base));
 
-    const withUnit = {
+    const withRetiredSettings: FullCourtCoachingPlan = {
       ...base,
-      units: [{ name: 'Bench', playerIds: ['p1', 'p2', 'p3', 'p4', 'p6'] }],
+      interfaceLevel: 'quick',
+      units: [{ name: 'Bench', playerIds: ['p1', 'p2', 'p3', 'p4', 'p6'], plannedMinutes: 8 }],
+      rules: [
+        {
+          ruleId: 'rule-1',
+          kind: 'closing-lineup',
+          secondsRemainingMax: 360,
+          scoreMarginMax: 6,
+          lineup: ['p1', 'p2', 'p3', 'p4', 'p6'],
+        },
+      ],
+      hierarchy: { unitRoles: [{ playerIds: ['p1', 'p2', 'p3', 'p4', 'p6'] }] },
     };
-    expect(fullCourtCoachingSignature(withUnit)).not.toBe(fullCourtCoachingSignature(base));
+    expect(fullCourtCoachingSignature(withRetiredSettings)).toBe(fullCourtCoachingSignature(base));
   });
 });
 
@@ -810,9 +647,9 @@ describe('Full Court blueprint presenter glue', () => {
         preferredPositions: ['PG'],
       },
     });
-    expect(typeof customHierarchy?.primary?.archetype).toBe('string');
-    expect(typeof customHierarchy?.secondary?.archetype).toBe('string');
-    expect(typeof customHierarchy?.floorGeneral?.archetype).toBe('string');
+    expect(customHierarchy?.primary?.archetype).toBeUndefined();
+    expect(customHierarchy?.secondary?.archetype).toBeUndefined();
+    expect(customHierarchy?.floorGeneral?.archetype).toBeUndefined();
 
     // When switching to automatic rotation, stale custom starter slots are ignored in favor of defaultRotation.
     draft.rotationMode = 'automatic';
@@ -860,9 +697,8 @@ describe('Full Court blueprint presenter glue', () => {
     });
     expect(draft.rotationMode).toBe('custom');
     expect(draft.startingFive).toEqual(DEFAULT_ROTATION.startingFive);
-    expect(draft.interfaceLevel).toBe('quick');
 
-    // Blueprint with portable roles updates tactics and binds distinct roles, flagging ties deterministically.
+    // Blueprint with portable roles updates tactics and binds distinct roles deterministically.
     const roleBlueprint = fullCourtBlueprintSchema.parse({
       schemaVersion: FULL_COURT_BLUEPRINT_SCHEMA_VERSION,
       name: 'Two Guard Plus Wing',
@@ -877,26 +713,21 @@ describe('Full Court blueprint presenter glue', () => {
     expect(afterRoles.tactics).toEqual(roleBlueprint.tactics);
     expect(draft.rotationMode).toBe('custom');
     expect(draft.startingFive).toEqual(DEFAULT_ROTATION.startingFive);
-    expect(draft.interfaceLevel).toBe('quick');
     expect(afterRoles.hierarchy).toEqual({
       primaryPlayerId: 'p4',
       secondaryPlayerId: 'p2',
       floorGeneralPlayerId: 'p1',
     });
-    expect(afterRoles.preview.hasAmbiguous).toBe(true);
-    expect(afterRoles.preview.hasFallback).toBe(false);
+    expect(afterRoles.preview.hasAmbiguous).toBe(false);
+    expect(afterRoles.preview.hasFallback).toBe(true);
     expect(afterRoles.preview.hasMissingOrVacant).toBe(false);
     expect(afterRoles.preview.bindings.map((b) => [b.role, b.status, b.playerId])).toEqual([
       ['primary', 'matched', 'p4'],
-      ['secondary', 'ambiguous', 'p2'],
+      ['secondary', 'fallback', 'p2'],
       ['floorGeneral', 'matched', 'p1'],
     ]);
-    expect(afterRoles.preview.bindings[1]?.tiedCandidates.map((p) => p.playerId)).toEqual([
-      playerIdSchema.parse('p2'),
-      playerIdSchema.parse('p3'),
-    ]);
-    expect(afterRoles.preview.bindings[1]?.reason).toContain('Bench 5 is not available');
-    expect(afterRoles.preview.bindings[1]?.reason).toContain('Ambiguous fallback');
+    expect(afterRoles.preview.bindings[1]?.tiedCandidates).toEqual([]);
+    expect(afterRoles.preview.bindings[1]?.reason).toContain('Saved slot unavailable');
 
     // Clear fallback + vacant case on a distinct-rated 6-player roster.
     const distinctSix: SimulationPlayer[] = [
@@ -957,7 +788,6 @@ describe('Full Court blueprint presenter glue', () => {
       secondaryPlayerId: 'p2',
       floorGeneralPlayerId: null,
     });
-    expect(draft.interfaceLevel).toBe('quick');
     expect(JSON.stringify(draft)).toBe(before);
   });
 });
@@ -978,81 +808,12 @@ describe('Full Court coaching plan helpers', () => {
       'd',
       'f',
     ]);
-    expect(fullCourtLineupMatches(['a', 'b', 'c', 'd', 'e'], ['e', 'd', 'c', 'b', 'a'])).toBe(true);
-    expect(fullCourtLineupMatches(['a', 'a', 'c', 'd', 'e'], ['a', 'b', 'c', 'd', 'e'])).toBe(
-      false,
-    );
-  });
-
-  test('keeps applicable unit roles and drops roles that leave the five', () => {
-    const previousPlayerIds = ['p1', 'p2', 'p3', 'p4', 'p5'];
-    const roles: FullCourtUnitRole[] = [
-      {
-        playerIds: previousPlayerIds,
-        primaryPlayerId: 'p1',
-        floorGeneralPlayerId: 'p2',
-      },
-    ];
-
-    const swapped = fullCourtUnitRolesAfterLineupChange(roles, previousPlayerIds, [
-      'p1',
-      'p2',
-      'p3',
-      'p4',
-      'p6',
-    ]);
-    expect(swapped).toEqual([
-      {
-        playerIds: ['p1', 'p2', 'p3', 'p4', 'p6'],
-        primaryPlayerId: 'p1',
-        floorGeneralPlayerId: 'p2',
-      },
-    ]);
-    expect(fullCourtUnitRolesForLineup(swapped, ['p1', 'p2', 'p3', 'p4', 'p6'])).toEqual(
-      swapped?.[0],
-    );
-
-    const replacedPrimary = fullCourtUnitRolesAfterLineupChange(roles, previousPlayerIds, [
-      'p7',
-      'p2',
-      'p3',
-      'p4',
-      'p6',
-    ]);
-    expect(replacedPrimary).toEqual([
-      {
-        playerIds: ['p7', 'p2', 'p3', 'p4', 'p6'],
-        floorGeneralPlayerId: 'p2',
-      },
-    ]);
-  });
-
-  test('editing one unit role leaves another unit role intact', () => {
-    const first: FullCourtUnitRole = {
-      playerIds: ['p1', 'p2', 'p3', 'p4', 'p5'],
-      primaryPlayerId: 'p1',
-    };
-    const second: FullCourtUnitRole = {
-      playerIds: ['p1', 'p2', 'p3', 'p6', 'p7'],
-      floorGeneralPlayerId: 'p2',
-    };
-    const roles = [first, second];
-
-    expect(fullCourtUnitRolesWithRole(roles, second.playerIds, 'floorGeneralPlayerId', '')).toEqual(
-      [first],
-    );
-    expect(fullCourtUnitRolesWithRole(roles, second.playerIds, 'primaryPlayerId', 'p1')).toEqual([
-      first,
-      { ...second, primaryPlayerId: 'p1' },
-    ]);
   });
 
   test('clamps minute inputs and shares the summary copy', () => {
     expect(clampFullCourtPlayerMinutes(61.4)).toBe(48);
     expect(clampFullCourtPlayerMinutes(-3)).toBe(0);
     expect(clampFullCourtPlayerMinutes(Number.NaN)).toBe(0);
-    expect(clampFullCourtUnitMinutes(99)).toBe(12);
-    expect(clampFullCourtUnitMinutes(Number.POSITIVE_INFINITY)).toBe(0);
 
     expect(fullCourtMinuteSummary(240)).toBe('All 240 minutes assigned.');
     expect(fullCourtMinuteSummary(239)).toBe('1 minute left to assign.');
@@ -1060,17 +821,6 @@ describe('Full Court coaching plan helpers', () => {
     expect(fullCourtMinuteGapMessage(1)).toBe('Add 1 more minute to reach 240.');
     expect(fullCourtMinuteGapMessage(-2)).toBe('Remove 2 minutes to reach 240.');
     expect(fullCourtMinuteGapMessage(0)).toBeNull();
-  });
-
-  test('names the next unit without colliding case-insensitively', () => {
-    expect(nextFullCourtUnitName([])).toBe('Unit 1');
-    expect(
-      nextFullCourtUnitName([
-        { name: 'Unit 1', playerIds: [] },
-        { name: ' unit 2 ', playerIds: [] },
-        { name: 'Starters', playerIds: [] },
-      ]),
-    ).toBe('Unit 3');
   });
 
   test('substitutes the staff rotation only for an automatic display draft', () => {

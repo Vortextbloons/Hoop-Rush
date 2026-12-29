@@ -121,7 +121,6 @@
   const manifestState = useFullCourtManifest();
   let showAllLineups = $state(false);
   let impactView = $state<'players' | 'fives'>('players');
-  let impactOrder = $state<'rate' | 'seasonValue'>('rate');
   let impactPlayerId = $state<string | null>(null);
 
   let selectedTeamId = $state<string | null>(null);
@@ -399,8 +398,10 @@
           tone="secondary"
           class="flex-1 whitespace-nowrap sm:flex-initial"
           disabled={busy}
-          onclick={onEditGamePlan}>Edit game plan</Button
+          onclick={onEditGamePlan}
         >
+          Edit game plan
+        </Button>
       {/if}
     {/snippet}
   </FullCourtSimulationControls>
@@ -490,8 +491,9 @@
       </dl>
       <div class="mt-3 flex flex-wrap gap-2">
         {#if onEditRotation}
-          <Button class="min-h-11" tone="secondary" onclick={onEditRotation}>Adjust rotation</Button
-          >
+          <Button class="min-h-11" tone="secondary" onclick={onEditRotation}>
+            Adjust rotation
+          </Button>
         {/if}
         {#if onEditGamePlan}
           <Button class="min-h-11" tone="secondary" onclick={onEditGamePlan}>Review tactics</Button>
@@ -550,8 +552,9 @@
           {@render matchupSide(nextUserFixture.homeTeamId, 'Home')}
           <span
             class="self-center text-center font-mono text-[10px] text-muted-foreground uppercase"
-            >vs</span
           >
+            vs
+          </span>
           {@render matchupSide(nextUserFixture.awayTeamId, 'Away')}
         </div>
         {@render homeActions()}
@@ -673,7 +676,6 @@
     {art}
     variant="live"
     bind:impactView
-    bind:impactOrder
     bind:showAllLineups
     bind:impactPlayerId
   />
@@ -750,9 +752,9 @@
   {#if coachingDirty && userCanPlay && !simulating && (section === 'home' || section === 'playoffs')}
     {#snippet reviewCoachingAction()}
       {#if onEditGamePlan}
-        <Button size="sm" tone="secondary" disabled={busy} onclick={onEditGamePlan}
-          >Review changes</Button
-        >
+        <Button size="sm" tone="secondary" disabled={busy} onclick={onEditGamePlan}>
+          Review changes
+        </Button>
       {/if}
     {/snippet}
     <Alert

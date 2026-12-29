@@ -580,8 +580,9 @@
     <div class="clock-slot">
       {#if deadlineText}
         <p class="clock-line {clockUrgent ? 'clock-line--hot' : ''}">
-          <span class="clock-ring" aria-hidden="true"><span class="clock-hand"></span></span
-          >{deadlineText}
+          <span class="clock-ring" aria-hidden="true">
+            <span class="clock-hand"></span>
+          </span>{deadlineText}
         </p>
       {/if}
     </div>

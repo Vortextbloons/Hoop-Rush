@@ -116,8 +116,10 @@
       {:else}
         <span
           class="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-surface-3 font-display text-xs font-extrabold text-muted-foreground"
-          aria-hidden="true">{initials}</span
+          aria-hidden="true"
         >
+          {initials}
+        </span>
       {/if}
       <div class="min-w-0 flex-1">
         <div class="flex items-baseline justify-between gap-1">
@@ -137,10 +139,10 @@
               className="h-3.5 w-3.5"
             />
           {/if}
-          <span class="truncate uppercase"
-            >{team?.abbreviation ?? franchiseAbbreviation(player.franchiseId)} ·
-            {player.seasonKey}</span
-          >
+          <span class="truncate uppercase">
+            {team?.abbreviation ?? franchiseAbbreviation(player.franchiseId)} ·
+            {player.seasonKey}
+          </span>
         </p>
       </div>
     </div>
@@ -149,12 +151,15 @@
       <span
         class="rounded border px-1 py-0.5 font-mono text-[8px] font-bold uppercase tracking-[0.06em] {bucketClass(
           card.bucket,
-        )}">{bucketLabel(card.bucket)}</span
+        )}"
       >
+        {bucketLabel(card.bucket)}
+      </span>
       <span
         class="rounded border border-line-soft bg-surface-1 px-1 py-0.5 font-mono text-[8px] font-bold uppercase tracking-[0.06em] text-muted-foreground"
-        >{player.positions.join('/')}</span
       >
+        {player.positions.join('/')}
+      </span>
     </div>
   </div>
 
@@ -207,9 +212,9 @@
     {#if entry.signing.legal && entry.signing.projectedPayroll !== null}
       <p class="mt-1 font-mono text-[8px] leading-snug text-muted-foreground">
         Legal finish
-        <span class="font-semibold text-foreground tabular-nums"
-          >{formatMillions(entry.signing.projectedPayroll)}</span
-        >
+        <span class="font-semibold text-foreground tabular-nums">
+          {formatMillions(entry.signing.projectedPayroll)}
+        </span>
       </p>
     {/if}
   </div>

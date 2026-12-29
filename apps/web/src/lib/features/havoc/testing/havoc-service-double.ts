@@ -25,7 +25,6 @@ import type {
   HavocHistoryView,
   HavocRunView,
   HavocService,
-  HavocServiceErrorCode,
   HavocServiceEvent,
   HavocWatchSession,
 } from '@hoop-rush/application/havoc';
@@ -215,17 +214,9 @@ export class FakeHavocService implements HavocService {
     this.report = report ?? buildFakeReport(comparison.runId, comparison);
   }
 
-  activeRunState(): HavocRunState | null {
-    return this.runState;
-  }
-
   emit(event: HavocServiceEvent): void {
     this.emitted.push(event);
     for (const listener of [...this.listeners]) listener(event);
-  }
-
-  emitError(code: HavocServiceErrorCode, message: string): void {
-    this.emit({ type: 'error', code, message });
   }
 
   subscribe(listener: (event: HavocServiceEvent) => void): () => void {

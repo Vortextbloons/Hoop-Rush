@@ -96,25 +96,29 @@
       {:else}
         <span
           class="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-surface-3 font-display text-xs font-extrabold text-muted-foreground"
-          aria-hidden="true">{initials}</span
+          aria-hidden="true"
         >
+          {initials}
+        </span>
       {/if}
       <span class="min-w-0 flex-1">
-        <span class="block truncate font-display text-sm leading-tight font-extrabold"
-          >{player.displayName}</span
-        >
+        <span class="block truncate font-display text-sm leading-tight font-extrabold">
+          {player.displayName}
+        </span>
         <span class="block truncate font-mono text-[10px] text-muted-foreground">
           {leaderText} · {money(offerDollars)}
         </span>
       </span>
       <span class="shrink-0 text-right">
-        <span class="block font-mono text-[8px] tracking-[0.08em] text-muted-foreground uppercase"
-          >{clockLabelText}</span
-        >
+        <span class="block font-mono text-[8px] tracking-[0.08em] text-muted-foreground uppercase">
+          {clockLabelText}
+        </span>
         <span
           class="block font-mono text-sm font-bold tabular-nums"
-          class:text-negative={clock.urgent}>{clock.label}</span
+          class:text-negative={clock.urgent}
         >
+          {clock.label}
+        </span>
       </span>
     </button>
 
@@ -127,8 +131,10 @@
             disabled={pending ||
               (step.delta < 0 &&
                 (draft.proposedTotal ?? draft.minimumDollars) <= draft.minimumDollars)}
-            onclick={() => draft.adjust(step.delta)}>{step.label}</button
+            onclick={() => draft.adjust(step.delta)}
           >
+            {step.label}
+          </button>
         {/each}
       </div>
     {/if}
@@ -178,8 +184,10 @@
         class="min-h-11 w-full rounded-xl border border-border bg-surface-2 px-3 text-xs font-bold outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
         aria-label={`Cancel bid on ${player.displayName}`}
         disabled={cancelBusy || pending || clock.remainingMs <= 0}
-        onclick={oncancelbid}>Cancel bid</button
+        onclick={oncancelbid}
       >
+        Cancel bid
+      </button>
     {/if}
 
     {#if pendingNote !== null && !pending}

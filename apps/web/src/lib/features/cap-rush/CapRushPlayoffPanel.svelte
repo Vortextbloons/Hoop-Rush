@@ -223,8 +223,10 @@
                   ? 'flat'
                   : isBetter(entry, entry.applied)
                     ? 'true'
-                    : 'false'}>{entry.appliedLabel}</span
+                    : 'false'}
               >
+                {entry.appliedLabel}
+              </span>
               <span class="rail" aria-hidden="true">
                 <span class="rail-axis"></span>
                 <span

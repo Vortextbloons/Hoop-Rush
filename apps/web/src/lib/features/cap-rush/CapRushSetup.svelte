@@ -34,15 +34,16 @@
   class="px-4 pt-10 pb-24 sm:px-6 md:pt-16 md:pb-12"
 >
   <PageHeader eyebrow="Cap Rush">
-    {#snippet title()}Build a contender.<br /><span class="text-primary">Mind the apron.</span
-      >{/snippet}
+    {#snippet title()}Build a contender.<br /><span class="text-primary">
+        Mind the apron.
+      </span>{/snippet}
     {#snippet actions()}
       <ActionRow>
         {#snippet secondary()}
           <ActionLink href={resolve('cap-rush/history/')} tone="secondary">Run history</ActionLink>
-          <ActionLink href={resolve('/multiplayer?format=cap-rush')} tone="secondary"
-            >Play multiplayer</ActionLink
-          >
+          <ActionLink href={resolve('/multiplayer?format=cap-rush')} tone="secondary">
+            Play multiplayer
+          </ActionLink>
         {/snippet}
       </ActionRow>
     {/snippet}
@@ -71,8 +72,10 @@
           type="button"
           class="mt-3 inline-flex min-h-10 items-center rounded-lg border border-negative/50 px-3 text-xs font-bold uppercase"
           disabled={controller.busy}
-          onclick={() => void controller.discard()}>Discard draft and start fresh</button
+          onclick={() => void controller.discard()}
         >
+          Discard draft and start fresh
+        </button>
       {/if}
     </Alert>
   {/if}

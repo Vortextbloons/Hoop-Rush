@@ -11,31 +11,22 @@
     roster,
     labelPrefix = 'Player',
     disabled = false,
-    compact = false,
-    layout = 'fluid',
     onChange,
   }: {
     playerIds: readonly string[];
     roster: readonly SimulationPlayer[];
     labelPrefix?: string;
     disabled?: boolean;
-    compact?: boolean;
-    layout?: 'fixed' | 'fluid';
     onChange: (playerIds: string[]) => void;
   } = $props();
 </script>
 
-<div
-  class={layout === 'fixed'
-    ? 'grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5'
-    : 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,7.5rem),1fr))] gap-2'}
->
+<div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
   {#each SLOTS as slot (slot)}
     <FullCourtSelect
       label={`${labelPrefix} ${slot + 1}`}
       value={playerIds[slot] ?? ''}
       {disabled}
-      {compact}
       onchange={(playerId) => onChange(replaceFullCourtLineupSlot(playerIds, slot, playerId))}
     >
       {#each roster as player (player.playerId)}

@@ -228,19 +228,6 @@
   outline: 2px solid var(--h-pink);
   outline-offset: 3px;
 }
-.havoc-world .h-meter {
-  height: 12px;
-  background: #111831;
-  border-radius: 8px;
-  overflow: hidden;
-  margin: 24px 0 10px;
-}
-.havoc-world .h-meter > div {
-  height: 100%;
-  background: var(--h-blue);
-  border-radius: inherit;
-  transition: width 0.2s;
-}
 .havoc-world .h-steps {
   display: flex;
   flex-wrap: wrap;

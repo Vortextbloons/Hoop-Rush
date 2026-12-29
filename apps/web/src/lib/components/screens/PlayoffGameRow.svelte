@@ -25,14 +25,17 @@
   ]}
 >
   <span class="font-mono text-[9px] font-bold text-muted-foreground uppercase">Game {ordinal}</span>
-  <span class="font-mono text-[10px] text-muted-foreground uppercase">{home ? 'Home' : 'Away'}</span
-  >
+  <span class="font-mono text-[10px] text-muted-foreground uppercase">
+    {home ? 'Home' : 'Away'}
+  </span>
   {@render score()}
   <span
     class="rounded-full border px-2 py-0.5 font-mono text-[8px] font-bold uppercase {won
       ? 'border-positive/40 bg-positive/10 text-positive'
-      : 'border-negative/40 bg-negative/10 text-negative'}">{won ? 'Win' : 'Loss'}</span
+      : 'border-negative/40 bg-negative/10 text-negative'}"
   >
+    {won ? 'Win' : 'Loss'}
+  </span>
   {@render children?.()}
 </li>
 

@@ -309,9 +309,9 @@
         <ul class="mt-2 flex flex-col gap-1 text-xs">
           {#each report.topGains as difference (difference.gameNumber)}
             <li class="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
-              <span class="min-w-0 text-muted-foreground"
-                >Game {difference.gameNumber} vs {difference.opponentId}</span
-              >
+              <span class="min-w-0 text-muted-foreground">
+                Game {difference.gameNumber} vs {difference.opponentId}
+              </span>
               <span class="shrink-0 font-mono">
                 {difference.humanScore}–{difference.opponentScore}
                 <span class="font-bold text-primary">+{difference.pointsDelta}</span>
@@ -330,9 +330,9 @@
         <ul class="mt-2 flex flex-col gap-1 text-xs">
           {#each report.topLosses as difference (difference.gameNumber)}
             <li class="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
-              <span class="min-w-0 text-muted-foreground"
-                >Game {difference.gameNumber} vs {difference.opponentId}</span
-              >
+              <span class="min-w-0 text-muted-foreground">
+                Game {difference.gameNumber} vs {difference.opponentId}
+              </span>
               <span class="shrink-0 font-mono">
                 {difference.humanScore}–{difference.opponentScore}
                 <span class="font-bold text-destructive">{difference.pointsDelta}</span>
@@ -357,9 +357,9 @@
       <ul class="mt-2 flex flex-col gap-1.5 text-xs">
         {#each report.wildestGames as game (game.gameNumber)}
           <li class="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
-            <span class="min-w-0 text-muted-foreground"
-              >Game {game.gameNumber} vs {game.opponentId}</span
-            >
+            <span class="min-w-0 text-muted-foreground">
+              Game {game.gameNumber} vs {game.opponentId}
+            </span>
             <span class="shrink-0 font-mono">
               {game.humanScore}–{game.opponentScore} · margin {game.absoluteMargin} · adjustments
               {game.adjustments}

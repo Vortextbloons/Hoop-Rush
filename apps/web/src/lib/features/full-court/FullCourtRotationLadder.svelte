@@ -42,14 +42,18 @@
                 ? 'text-foreground'
                 : 'text-muted-foreground'}"
               aria-label={`View profile for ${row.player.displayName}`}
-              onclick={() => onOpenPlayer(row.player.playerId)}>{row.player.displayName}</button
+              onclick={() => onOpenPlayer(row.player.playerId)}
             >
+              {row.player.displayName}
+            </button>
           {:else}
             <span
               class="min-w-0 truncate text-[11px] font-semibold {row.starterSlot !== null
                 ? 'text-foreground'
-                : 'text-muted-foreground'}">{row.player.displayName}</span
+                : 'text-muted-foreground'}"
             >
+              {row.player.displayName}
+            </span>
           {/if}
         </span>
         <FullCourtMeter

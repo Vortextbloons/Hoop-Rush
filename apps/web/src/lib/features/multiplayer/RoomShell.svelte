@@ -140,23 +140,23 @@
     >
       {#each ['p1', 'p2'] as seat (seat)}
         {@const member = members.find((entry) => entry.participantId === seat)}
-        <span class="seat flex items-center gap-1.5 text-[11px]" class:online={member?.online}
-          ><Users
+        <span class="seat flex items-center gap-1.5 text-[11px]" class:online={member?.online}>
+          <Users
             size={14}
             aria-hidden="true"
             class={member?.online ? 'text-positive' : undefined}
-          /><strong
-            >{seat === 'p1' ? 'Host' : 'Guest'}{participantId === seat ? ' · You' : ''}</strong
-          ><small class="text-muted-foreground"
-            >{member
+          /><strong>
+            {seat === 'p1' ? 'Host' : 'Guest'}{participantId === seat ? ' · You' : ''}
+          </strong><small class="text-muted-foreground">
+            {member
               ? member.online === true
                 ? 'Online'
                 : member.online === false
                   ? 'Offline'
                   : 'Joined'
-              : 'Open seat'}</small
-          ></span
-        >
+              : 'Open seat'}
+          </small>
+        </span>
       {/each}
     </div>
     <p class="connection text-xs leading-[1.6] text-muted-foreground" role="status">
@@ -170,8 +170,10 @@
     </p>
     {#if lobbyId}<a
         class="inline-flex min-h-11 items-center px-2 text-xs font-bold hover:text-primary focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-4 md:min-h-9"
-        href={resolve(`/multiplayer?lobby=${lobbyId}`)}>Room lobby →</a
-      >{/if}
+        href={resolve(`/multiplayer?lobby=${lobbyId}`)}
+      >
+        Room lobby →
+      </a>{/if}
     {@render children?.()}
   </div>
   {#if error || copyError || (lobbyId && coordinator.snapshot.error)}<Alert tone="danger">

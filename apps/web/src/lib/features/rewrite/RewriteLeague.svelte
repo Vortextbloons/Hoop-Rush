@@ -10,8 +10,6 @@
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import { findPlayer, teamOf } from './rewrite-presentation.js';
 
-  type RewriteAwardBoard = ReturnType<typeof rewriteAwards>['awards'][number];
-  type RewriteLeaderboard = ReturnType<typeof rewriteLeaderboards>[number];
   type StandingsRows = ReturnType<typeof rewriteStandings>['east'];
 
   let {
@@ -95,17 +93,13 @@
       .join(' · ');
   }
 
-  function isLineupAward(award: RewriteAwardBoard): boolean {
-    return LINEUP_AWARDS.has(award.id);
-  }
-
   function gamesBack(
     leader: { wins: number; losses: number },
     row: { wins: number; losses: number },
   ): string {
     const gb = (leader.wins - row.wins + (row.losses - leader.losses)) / 2;
     if (gb <= 0) return '—';
-    return gb.toFixed(1).replace(/\.0$/, '.0');
+    return gb.toFixed(1);
   }
 
   function formatStreak(streak: number): string {
@@ -195,12 +189,6 @@
       },
     );
     return columns;
-  }
-
-  function leaderboardEntries(
-    board: RewriteLeaderboard,
-  ): readonly RewriteLeaderboard['entries'][number][] {
-    return board.entries.slice(0, 10);
   }
 
   const teamStatsNote = $derived(
@@ -472,42 +460,40 @@
       </div>
       <section class="rw-aw-lineup-grid" aria-label="All-League team selections">
         {#each lineupAwards as award (award.id)}
-          {#if isLineupAward(award)}
-            <article class="rw-aw-card rw-aw-lineup-card">
-              <header class="rw-aw-lineup-head">
-                <div>
-                  <h3 class="rw-aw-lineup-title">{award.title}</h3>
-                  <p class="rw-aw-sub">{award.subtitle}</p>
-                </div>
-                <span class="rw-aw-badge">{award.decided ? 'FINAL' : 'LIVE'}</span>
-              </header>
-              <ol class="rw-lineup">
-                {#each award.candidates.slice(0, 5) as cand, i (cand.playerId ?? `${cand.displayName}-${i}`)}
-                  {@const face = findPlayer(scenario, cand.playerId)?.player ?? null}
-                  {@const lTeam = teamOf(scenario, cand.teamId)}
-                  <li data-user={cand.isUserTeam ? 'true' : undefined}>
-                    <span class="rw-slot">{['G', 'G', 'F', 'F', 'C'][i] ?? ''}</span>
-                    {#if face}
-                      <PlayerFace
-                        player={face}
-                        size="sm"
-                        ring={cand.isUserTeam ? 'lime' : 'soft'}
-                        legacyMask
-                        class="rw-face"
-                      />
-                    {/if}
-                    <div class="rw-lineup-copy">
-                      <div class="rw-lineup-name-row">
-                        <strong>{cand.displayName}</strong>
-                        <em>{lTeam.abbreviation}</em>
-                      </div>
-                      <span>{compactStatLine(cand.statLine)}</span>
+          <article class="rw-aw-card rw-aw-lineup-card">
+            <header class="rw-aw-lineup-head">
+              <div>
+                <h3 class="rw-aw-lineup-title">{award.title}</h3>
+                <p class="rw-aw-sub">{award.subtitle}</p>
+              </div>
+              <span class="rw-aw-badge">{award.decided ? 'FINAL' : 'LIVE'}</span>
+            </header>
+            <ol class="rw-lineup">
+              {#each award.candidates.slice(0, 5) as cand, i (cand.playerId ?? `${cand.displayName}-${i}`)}
+                {@const face = findPlayer(scenario, cand.playerId)?.player ?? null}
+                {@const lTeam = teamOf(scenario, cand.teamId)}
+                <li data-user={cand.isUserTeam ? 'true' : undefined}>
+                  <span class="rw-slot">{['G', 'G', 'F', 'F', 'C'][i] ?? ''}</span>
+                  {#if face}
+                    <PlayerFace
+                      player={face}
+                      size="sm"
+                      ring={cand.isUserTeam ? 'lime' : 'soft'}
+                      legacyMask
+                      class="rw-face"
+                    />
+                  {/if}
+                  <div class="rw-lineup-copy">
+                    <div class="rw-lineup-name-row">
+                      <strong>{cand.displayName}</strong>
+                      <em>{lTeam.abbreviation}</em>
                     </div>
-                  </li>
-                {/each}
-              </ol>
-            </article>
-          {/if}
+                    <span>{compactStatLine(cand.statLine)}</span>
+                  </div>
+                </li>
+              {/each}
+            </ol>
+          </article>
         {/each}
       </section>
     {/if}
@@ -527,7 +513,7 @@
 
     <section class="rw-ld-grid" aria-label="Statistical leaderboards">
       {#each visibleBoards as board (board.id)}
-        {@const entries = leaderboardEntries(board)}
+        {@const entries = board.entries.slice(0, 10)}
         {@const top = entries[0] ?? null}
         {@const topPlayer = top?.playerId
           ? (findPlayer(scenario, top.playerId)?.player ?? null)

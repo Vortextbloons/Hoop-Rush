@@ -15,7 +15,7 @@ export type { LeagueAggregates, StintRow } from './aggregates.ts';
 export { computePoolShotMix, poolShotMixAndAnchors } from './shot-mix.ts';
 export type { PoolPlayerLike, ShotMixAndAnchors, ZoneMix } from './shot-mix.ts';
 export function run(eras?: readonly string[]): void {
-  let selected: EraDef[] = erasWithData();
+  let selected = erasWithData();
   if (eras !== undefined) {
     const byId = new Map(selected.map((era) => [era.eraId, era]));
     const missing = eras.filter((eraId) => !byId.has(eraId));

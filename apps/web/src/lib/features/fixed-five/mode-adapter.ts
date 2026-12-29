@@ -1,3 +1,4 @@
+import type { Component } from 'svelte';
 import {
   CLASSIC_ROLL_VERSION,
   FIXED_FIVE_AUTOPICK_VERSION,
@@ -59,7 +60,10 @@ function roomMode(format: MultiplayerFormatId, settings: MultiplayerSetup): Fixe
 export const fixedFiveModeAdapter: MultiplayerModeAdapter = {
   defaults: { sourceMode: 'classic', variant: 'ratings' },
   settingsFields,
-  loadRoom: () => import('./FixedFiveRoom.svelte').then((module) => module.default),
+  loadRoom: () =>
+    (import('./FixedFiveRoom.svelte') as Promise<{ default: Component<{ roomId: string }> }>).then(
+      (module) => module.default,
+    ),
   loadLastRoomId: loadLastFixedFiveRoomId,
   settingsSchema: fixedFiveSetupSchema,
   loadVersions,

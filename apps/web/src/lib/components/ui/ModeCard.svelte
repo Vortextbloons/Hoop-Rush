@@ -84,9 +84,9 @@
       </a>
       <!-- eslint-enable svelte/no-navigation-without-resolve -->
     {:else if onclick !== undefined}
-      <button class="ui-mode-card-main" type="button" aria-pressed={selected} {onclick}
-        >{@render content()}</button
-      >
+      <button class="ui-mode-card-main" type="button" aria-pressed={selected} {onclick}>
+        {@render content()}
+      </button>
     {:else}
       <div class="ui-mode-card-main">{@render content()}</div>
     {/if}

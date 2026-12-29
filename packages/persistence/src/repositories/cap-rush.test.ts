@@ -390,8 +390,12 @@ describe('cap rush repository', () => {
   it('allows reports from both finalize commands', () => {
     const seasonReport = { postseason: undefined } as unknown as CapRushReport;
     const postseasonReport = { postseason: {} } as unknown as CapRushReport;
-    const seasonCommand = { command: 'finalize-cap-rush-season' } as never;
-    const postseasonCommand = { command: 'finalize-cap-rush-postseason' } as never;
+    const seasonCommand = { command: 'finalize-cap-rush-season' } as unknown as Parameters<
+      typeof capRushReportCommandError
+    >[0]['command'];
+    const postseasonCommand = { command: 'finalize-cap-rush-postseason' } as unknown as Parameters<
+      typeof capRushReportCommandError
+    >[0]['command'];
     expect(capRushReportCommandError({ command: seasonCommand, report: seasonReport })).toBeNull();
     expect(
       capRushReportCommandError({ command: postseasonCommand, report: postseasonReport }),

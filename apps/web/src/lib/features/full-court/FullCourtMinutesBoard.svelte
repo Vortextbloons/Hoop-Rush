@@ -114,12 +114,13 @@
                     class="block max-w-full truncate text-left text-[13px] leading-tight font-bold outline-none underline decoration-dotted underline-offset-2 hover:decoration-solid focus-visible:ring-2 focus-visible:ring-ring"
                     aria-label={`View profile for ${row.player.displayName}`}
                     onclick={() => onOpenPlayer(row.player.playerId)}
-                    >{row.player.displayName}</button
                   >
+                    {row.player.displayName}
+                  </button>
                 {:else}
-                  <span class="truncate text-[13px] leading-tight font-bold"
-                    >{row.player.displayName}</span
-                  >
+                  <span class="truncate text-[13px] leading-tight font-bold">
+                    {row.player.displayName}
+                  </span>
                 {/if}
                 <span class="ui-micro flex min-h-4 flex-wrap items-center gap-x-1.5">
                   <span>{roleLabel(row)}</span>
@@ -164,9 +165,9 @@
                     aria-label={`Projected ${String(projection.minutes)} minutes and ${String(Math.round(projection.energy * 100))} percent energy for ${row.player.displayName}`}
                   >
                     <span class="shrink-0 tracking-wide uppercase">Proj</span>
-                    <span class="shrink-0 font-semibold text-foreground tabular-nums"
-                      >{projection.minutes} min</span
-                    >
+                    <span class="shrink-0 font-semibold text-foreground tabular-nums">
+                      {projection.minutes} min
+                    </span>
                     <span aria-hidden="true" class="opacity-60">·</span>
                     <span class="shrink-0">{Math.round(projection.energy * 100)}% energy</span>
                     <FullCourtMeter

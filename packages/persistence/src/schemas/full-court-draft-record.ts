@@ -16,7 +16,7 @@ export const fullCourtDraftRecordSchema = z
     state: fullCourtDraftStateSchema,
     stateDigest: fullCourtDigestSchema,
   })
-  .refine((row) => row.runId === row.state.runId, { message: 'Draft run ID differs from its key' });
+  .refine((row) => row.runId === row.state.runId, { error: 'Draft run ID differs from its key' });
 export type StoredFullCourtDraft = z.infer<typeof fullCourtDraftRecordSchema>;
 
 export const FULL_COURT_ACTIVE_RECORD_ID = 'active';
@@ -48,6 +48,6 @@ export const fullCourtDraftCommandRecordSchema = z
           result.revisionBefore ===
             (command.command === 'create-full-court-draft' ? 0 : command.expectedRevision)
         : result.rejection !== null && result.revisionAfter === result.revisionBefore),
-    { message: 'Command receipt does not match the draft command' },
+    { error: 'Command receipt does not match the draft command' },
   );
 export type StoredFullCourtDraftCommand = z.infer<typeof fullCourtDraftCommandRecordSchema>;

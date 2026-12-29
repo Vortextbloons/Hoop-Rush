@@ -49,9 +49,9 @@
       {#if activeSlot === null}
         Tap a player on the court to swap him into the starting five.
       {:else}
-        Choosing a new <strong class="font-semibold text-foreground"
-          >{SLOT_NAMES[activeSlot] ?? `Starter ${activeSlot + 1}`}</strong
-        >.
+        Choosing a new <strong class="font-semibold text-foreground">
+          {SLOT_NAMES[activeSlot] ?? `Starter ${activeSlot + 1}`}
+        </strong>.
       {/if}
     </p>
   {/if}

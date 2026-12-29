@@ -206,8 +206,9 @@
               </div>
             {/if}
             <p class="stat-card-lead">
-              {statValues === 'totals' ? Math.round(row.points) : row.ppg.toFixed(1)}<span>PPG</span
-              >
+              {statValues === 'totals' ? Math.round(row.points) : row.ppg.toFixed(1)}<span>
+                PPG
+              </span>
             </p>
           </div>
           <dl class="stat-card-grid">

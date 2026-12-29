@@ -11,7 +11,7 @@ describe('worker bundling', () => {
       logLevel: 'silent',
       build: {
         write: false,
-        rollupOptions: {
+        rolldownOptions: {
           preserveEntrySignatures: 'strict',
           input: [
             'src/lib/features/havoc-multiplayer/havoc-multiplayer-runner.ts',

@@ -118,7 +118,7 @@ export function fitBinomialLogistic(
 ): FittedBinomial {
   const k = design[0]?.length ?? 0;
   if (k === 0) throw new Error('empty design matrix');
-  let beta: number[] = new Array<number>(k).fill(0);
+  let beta = new Array<number>(k).fill(0);
   const xRows = design.map((row) => [...row]);
   const y: number[] = makes.map((m, i) => m / Math.max(1, trials[i] ?? 1));
   const w: number[] = makes.map((_, i) => Math.max(0, trials[i] ?? 0));
@@ -138,7 +138,7 @@ export function fitBinomialLogistic(
       p.push(sigmoid(logit));
     }
     const h: number[][] = new Array<number>(k).fill(0).map(() => new Array<number>(k).fill(0));
-    const gradient: number[] = new Array<number>(k).fill(0);
+    const gradient = new Array<number>(k).fill(0);
     for (let i = 0; i < xRows.length; i += 1) {
       const row = xRows[i] as number[];
       const weight = (w[i] ?? 0) * Math.max(1e-12, (p[i] ?? 0) * (1 - (p[i] ?? 0)));

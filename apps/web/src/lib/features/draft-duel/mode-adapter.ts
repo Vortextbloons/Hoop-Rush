@@ -1,3 +1,4 @@
+import type { Component } from 'svelte';
 import { draftDuelSetupSchema } from '@hoop-rush/data-contracts';
 import type { MultiplayerModeAdapter } from '#lib/modes/types.js';
 import { createDraftDuelSession } from './draft-duel-session';
@@ -33,7 +34,10 @@ async function loadVersions() {
 export const draftDuelModeAdapter: MultiplayerModeAdapter = {
   defaults: { fairness: 'fair', variant: 'ratings' },
   settingsFields,
-  loadRoom: () => import('./DraftDuelRoom.svelte').then((module) => module.default),
+  loadRoom: () =>
+    (import('./DraftDuelRoom.svelte') as Promise<{ default: Component<{ roomId: string }> }>).then(
+      (module) => module.default,
+    ),
   loadLastRoomId: loadLastDraftDuelRoomId,
   settingsSchema: draftDuelSetupSchema,
   loadVersions,

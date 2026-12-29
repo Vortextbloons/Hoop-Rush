@@ -22,10 +22,9 @@
   import DraftBoard from '#lib/features/draft-duel/DraftBoard.svelte';
   import DraftSlotDialog from '#lib/features/draft-duel/DraftSlotDialog.svelte';
   import RosterRail from '#lib/features/draft-duel/RosterRail.svelte';
-  import ReactionBar from '#lib/features/draft-duel/ReactionBar.svelte';
-  import RivalConsideration from '#lib/features/draft-duel/RivalConsideration.svelte';
   import GamecastSeriesTracker from '#lib/gamecast/GamecastSeriesTracker.svelte';
-  import GamecastBroadcast from '#lib/gamecast/GamecastBroadcast.svelte';
+  import GamecastLocalReplay from '#lib/gamecast/GamecastLocalReplay.svelte';
+  import { LocalGamecastPlayback } from '#lib/gamecast/local-gamecast-playback.svelte.js';
   import GamecastRecap from '#lib/gamecast/GamecastRecap.svelte';
   import { draftDuelGamecastPlayers } from '#lib/features/draft-duel/draft-duel-card-view.js';
   import ChampionshipView from '#lib/features/draft-duel/ChampionshipView.svelte';
@@ -150,6 +149,38 @@
   const resultVerification = $derived(
     gameVerificationOf(controller.verification, controller.currentOutput?.gameNumber),
   );
+
+  // Independent local playback: the tape reveals on this screen only, after
+  // both simulations verify (or on the legacy synced broadcast while one is
+  // active). Finishing it locally uncovers the recap; the single Continue /
+  // Ready action there advances the room exactly once.
+  const localReplay = new LocalGamecastPlayback();
+  let finishedReplayGame = $state<number | null>(null);
+  let continuedGame = $state<number | null>(null);
+  // The broadcast record spans the legacy synced window (both phases), so
+  // this also covers the current app; once it lands pre-playback
+  // verification, `verified` alone opens the gate.
+  const canPlayReplay = $derived(
+    controller.currentOutput !== null &&
+      resultVerification !== 'mismatch' &&
+      (resultVerification === 'verified' || controller.currentBroadcast !== null),
+  );
+  const replayFinished = $derived(
+    controller.currentOutput !== null && finishedReplayGame === controller.currentOutput.gameNumber,
+  );
+  const showRecap = $derived(canPlayReplay && replayFinished);
+
+  function advanceAfterGame(): void {
+    const gameNumber = controller.currentOutput?.gameNumber;
+    if (gameNumber === undefined || continuedGame === gameNumber) return;
+    continuedGame = gameNumber;
+    controller.continueAfterGame();
+  }
+
+  function watchReplayAgain(): void {
+    localReplay.replay();
+    finishedReplayGame = null;
+  }
   const championshipGames = $derived.by(() => {
     const series = controller.series;
     if (!series) return [];
@@ -384,7 +415,6 @@
             {pickSecondsLeft === null ? '—' : `${pickSecondsLeft}s`}
           </div>
         </header>
-        <RivalConsideration consideration={controller.consideration} />
         <div class="grid min-w-0 gap-4 max-[640px]:gap-2.5">
           <div class="min-w-0">
             <h3
@@ -404,7 +434,6 @@
                 if (controller.draft)
                   pendingSelection = { pick, ordinal: controller.draft.pickOrdinal };
               }}
-              onconsider={(pick) => controller.consider(pick?.card ?? null)}
             />
             {#if controller.localRoster}
               <RosterRail
@@ -417,11 +446,6 @@
             {/if}
           </div>
         </div>
-        <ReactionBar
-          muted={controller.muted}
-          onreact={(reaction) => controller.react(reaction)}
-          onmute={(muted) => controller.setMuted(muted)}
-        />
         <DraftSlotDialog
           card={pendingPick?.card ?? activeMoveCard}
           manifest={controller.assets?.manifest ?? null}
@@ -548,21 +572,46 @@
           </Button>
         </div>
       </Panel>
-    {:else if controller.showingBroadcast && controller.currentOutput && controller.visible}
+    {:else if showRecap && controller.series && controller.currentOutput}
+      <Panel
+        as="section"
+        padding="none"
+        class="grid min-w-0 gap-3.5 p-4 max-[640px]:p-3"
+        aria-label="Game results"
+      >
+        <GamecastRecap
+          output={controller.currentOutput}
+          series={controller.series}
+          localParticipantId={controller.participantId ?? 'p1'}
+          verification={resultVerification}
+          readyCountdownMs={controller.readyCountdownMs}
+          localReady={controller.localReady}
+          opponentReady={controller.opponentReady}
+          onready={() => controller.readyForNextGame()}
+          awaitingContinue={controller.awaitingContinue}
+          oncontinue={advanceAfterGame}
+          onreplay={watchReplayAgain}
+          players={gamecastPlayers}
+          manifest={controller.assets?.manifest ?? null}
+        />
+      </Panel>
+    {:else if canPlayReplay && controller.currentOutput}
       <Panel
         as="section"
         padding="none"
         class="grid min-w-0 gap-3.5 p-4 max-[640px]:p-3"
         aria-label="Broadcast"
       >
-        <GamecastBroadcast
+        <GamecastLocalReplay
           output={controller.currentOutput}
-          visible={controller.visible}
-          progress={controller.progress}
           localParticipantId={controller.participantId ?? 'p1'}
-          feed={controller.feed}
           players={gamecastPlayers}
           manifest={controller.assets?.manifest ?? null}
+          playback={localReplay}
+          onfinished={() => {
+            const gameNumber = controller.currentOutput?.gameNumber;
+            if (gameNumber !== undefined) finishedReplayGame = gameNumber;
+          }}
         />
       </Panel>
     {:else if controller.phase === 'broadcasting'}
@@ -578,51 +627,32 @@
           size="md"
         />
         <p class="m-0 text-sm text-muted-foreground" role="status">
-          Both players simulate the game locally. The tape starts as soon as your simulation lands.
+          Both players simulate the game locally. The tape plays once both results match.
         </p>
         <RoomNotices error={controller.error} onretry={() => void controller.refresh()} />
       </Panel>
     {:else if controller.phase === 'game-results' && controller.series}
-      {#if controller.currentOutput}
-        <Panel
-          as="section"
-          padding="none"
-          class="grid min-w-0 gap-3.5 p-4 max-[640px]:p-3"
-          aria-label="Game results"
-        >
-          <GamecastRecap
-            output={controller.currentOutput}
-            series={controller.series}
-            localParticipantId={controller.participantId ?? 'p1'}
-            verification={resultVerification}
-            readyCountdownMs={controller.readyCountdownMs}
-            localReady={controller.localReady}
-            opponentReady={controller.opponentReady}
-            onready={() => controller.readyForNextGame()}
-            awaitingContinue={controller.awaitingContinue}
-            oncontinue={() => controller.continueAfterGame()}
-            players={gamecastPlayers}
-            manifest={controller.assets?.manifest ?? null}
-          />
-        </Panel>
-      {:else}
-        <Panel
-          as="section"
-          padding="none"
-          class="grid min-w-0 gap-3.5 p-4 max-[640px]:p-3"
-          aria-label="Game results loading"
-        >
-          <SectionHeading
-            title={`Preparing Game ${controller.currentGameNumber ?? '—'} results`}
-            level={2}
-            size="md"
-          />
-          <p class="m-0 text-sm text-muted-foreground" role="status">
-            Rebuilding this game from the room's seed and accepted commands.
-          </p>
-          <RoomNotices error={controller.error} onretry={() => void controller.refresh()} />
-        </Panel>
-      {/if}
+      <Panel
+        as="section"
+        padding="none"
+        class="grid min-w-0 gap-3.5 p-4 max-[640px]:p-3"
+        aria-label="Game results loading"
+      >
+        <SectionHeading
+          title={`Preparing Game ${controller.currentGameNumber ?? '—'} results`}
+          level={2}
+          size="md"
+        />
+        <p class="m-0 text-sm text-muted-foreground" role="status">
+          {#if resultVerification === 'mismatch'}
+            The two simulations disagreed, so this result cannot be played or accepted.
+          {:else}
+            Rebuilding this game and waiting for your opponent's matching result before the tape
+            plays.
+          {/if}
+        </p>
+        <RoomNotices error={controller.error} onretry={() => void controller.refresh()} />
+      </Panel>
     {:else if controller.phase === 'championship' && controller.series}
       <AchievementReveal bindingId={`draft-duel:${roomId}`} />
       <Panel

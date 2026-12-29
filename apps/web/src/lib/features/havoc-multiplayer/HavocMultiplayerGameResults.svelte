@@ -28,6 +28,7 @@
     awaitingContinue,
     onready,
     oncontinue,
+    onreplay = null,
   }: {
     output: HavocMultiplayerGameOutput;
     series: HavocMultiplayerSeriesSnapshot;
@@ -39,6 +40,8 @@
     awaitingContinue: boolean;
     onready: () => void;
     oncontinue: () => void;
+    /** Local-only rewatch; never repeats the room's ready/continue action. */
+    onreplay?: (() => void) | null;
   } = $props();
 
   const localSide = $derived(
@@ -130,9 +133,15 @@
     <footer class="hm-results-footer">
       {#if awaitingContinue}
         <p class="hm-ready-line">Review the box score, then continue when ready.</p>
+        {#if onreplay !== null}
+          <Button type="button" tone="secondary" onclick={onreplay}>Watch again</Button>
+        {/if}
         <Button type="button" data-havoc-multiplayer-continue onclick={oncontinue}>Continue</Button>
       {:else if seriesOver}
         <p class="hm-ready-line">Series complete.</p>
+        {#if onreplay !== null}
+          <Button type="button" tone="secondary" onclick={onreplay}>Watch again</Button>
+        {/if}
       {:else if nextGameNumber !== null}
         <div class="hm-ready-copy">
           <p class="hm-ready-line">
@@ -153,6 +162,9 @@
             </p>
           {/if}
         </div>
+        {#if onreplay !== null}
+          <Button type="button" tone="secondary" onclick={onreplay}>Watch again</Button>
+        {/if}
         <Button type="button" data-havoc-multiplayer-ready disabled={localReady} onclick={onready}>
           {localReady ? 'Ready' : `Ready for Game ${nextGameNumber}`}
         </Button>

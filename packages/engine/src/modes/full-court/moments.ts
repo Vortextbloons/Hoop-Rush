@@ -536,7 +536,7 @@ export function buildFullCourtNotableMoments(input: {
   }
 
   for (const series of input.series ?? []) {
-    series.games.forEach((game: FullCourtPlayoffScore, index: number) => {
+    series.games.forEach((game: FullCourtPlayoffScore, index) => {
       const ordinal = index + 1;
       const moments = gameMomentsFromOutcome({
         gameId: game.gameId,

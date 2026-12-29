@@ -23,7 +23,6 @@ import {
   decodeOrdinalPreview,
   decodeOrdinalRoomDeadline,
   makeOrdinalReceipt,
-  makeTimeoutReceipt,
   readyGameFromRow,
   type RoomTransportOptions,
 } from '#lib/room-transport.js';
@@ -113,7 +112,8 @@ function roomRowToSnapshot(
     fallback: row.deadline_fallback,
     pickOrdinal: row.deadline_pick_ordinal,
     fallbackSchema: fixedFiveCommandPayloadSchema,
-    participantOf: (value): FixedFiveParticipantId => (value === 'p2' ? 'p2' : 'p1'),
+    participantOf: (value): FixedFiveParticipantId | null =>
+      value === 'p1' || value === 'p2' ? value : null,
   });
   const settings = fixedFiveRoomSettingsSchema.parse({
     schemaVersion: 1,
@@ -227,11 +227,7 @@ export function createFixedFiveTransport(
       receipt: (command, result, commandId): FixedFiveCommandReceipt =>
         makeOrdinalReceipt(command.roomId, result, commandId, false),
       receiptSchema: fixedFiveVerificationReceiptSchema,
-      timeoutAcceptedField: 'resolved',
-      timeoutReceipt: (timeout) => makeTimeoutReceipt(timeout, -1),
       parsePhase: (value) => fixedFiveRoomPhaseSchema.parse(value),
-      completeFallbackPhase: 'awaiting-confirmation',
-      failFallbackPhase: 'awaiting-confirmation',
       guestRemoval: 'rpc',
     },
     getClient,

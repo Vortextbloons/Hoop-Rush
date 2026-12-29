@@ -265,32 +265,37 @@
     {#if stats.abilities.length > 0}
       <div class="hm-games-scroll">
         <table>
-          <caption class="sr-only">Recorded ability effects across available verified games</caption
-          >
-          <thead
-            ><tr
-              ><th scope="col">Team</th><th scope="col">Player</th><th scope="col">Ability</th><th
-                scope="col">Triggers</th
-              ><th scope="col">Points Δ</th><th scope="col">FT granted</th><th scope="col"
-                >TO canceled</th
-              ><th scope="col">Extra poss. earned</th><th scope="col">Extra poss. used</th><th
-                scope="col">Points in swap</th
-              ><th scope="col">Active seconds</th><th scope="col">Rating changes</th></tr
-            ></thead
-          >
+          <caption class="sr-only">
+            Recorded ability effects across available verified games
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Team</th><th scope="col">Player</th><th scope="col">Ability</th><th
+                scope="col"
+              >
+                Triggers
+              </th><th scope="col">Points Δ</th><th scope="col">FT granted</th><th scope="col">
+                TO canceled
+              </th><th scope="col">Extra poss. earned</th><th scope="col">Extra poss. used</th><th
+                scope="col"
+              >
+                Points in swap
+              </th><th scope="col">Active seconds</th><th scope="col">Rating changes</th>
+            </tr>
+          </thead>
           <tbody>
             {#each stats.abilities as ability (ability.key)}
-              <tr
-                ><td>{ability.side === 'home' ? 'You' : 'Opponent'}</td><th scope="row"
-                  >{ability.displayName}</th
-                ><td>{mutationNameOf(ability.mutationId)}</td><td>{ability.triggers}</td><td
-                  >{formatSignedPoints(ability.pointsDelta)}</td
-                ><td>{ability.freeThrowsGranted}</td><td>{ability.turnoversCancelled}</td><td
-                  >{ability.extraPossessionsEarned}</td
-                ><td>{ability.extraPossessionsUsed}</td><td
-                  >{formatSignedPoints(ability.swapPoints)}</td
-                ><td>{ability.activeSeconds}</td><td>{ability.ratingChanges}</td></tr
-              >
+              <tr>
+                <td>{ability.side === 'home' ? 'You' : 'Opponent'}</td><th scope="row">
+                  {ability.displayName}
+                </th><td>{mutationNameOf(ability.mutationId)}</td><td>{ability.triggers}</td><td>
+                  {formatSignedPoints(ability.pointsDelta)}
+                </td><td>{ability.freeThrowsGranted}</td><td>{ability.turnoversCancelled}</td><td>
+                  {ability.extraPossessionsEarned}
+                </td><td>{ability.extraPossessionsUsed}</td><td>
+                  {formatSignedPoints(ability.swapPoints)}
+                </td><td>{ability.activeSeconds}</td><td>{ability.ratingChanges}</td>
+              </tr>
             {/each}
           </tbody>
         </table>

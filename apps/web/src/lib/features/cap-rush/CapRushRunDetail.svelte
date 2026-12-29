@@ -12,8 +12,9 @@
 
 <PageShell as="section" width="lg" padding="md" aria-label="Saved Cap Rush run">
   <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
-    <ActionLink href={resolve('cap-rush/history/')} tone="ghost" size="sm">← Run history</ActionLink
-    >
+    <ActionLink href={resolve('cap-rush/history/')} tone="ghost" size="sm">
+      ← Run history
+    </ActionLink>
     <p class="ui-micro break-all text-muted-foreground">{runId}</p>
   </div>
 

@@ -70,9 +70,9 @@
         <span class="min-w-0 truncate font-semibold">
           {summary.bindingPlayerName ?? 'Winning bid'}
         </span>
-        <span class="shrink-0 font-mono font-semibold tabular-nums"
-          >{exactMoney(summary.bindingBidDollars)}</span
-        >
+        <span class="shrink-0 font-mono font-semibold tabular-nums">
+          {exactMoney(summary.bindingBidDollars)}
+        </span>
       </p>
     </div>
   {/if}

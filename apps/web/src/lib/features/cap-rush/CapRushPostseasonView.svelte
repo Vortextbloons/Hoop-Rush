@@ -323,8 +323,10 @@
           {:else}
             <span
               class="font-display inline-flex h-full w-full items-center justify-center rounded-full bg-surface-3 text-xl font-extrabold"
-              aria-hidden="true">{initialsOf(finalsMvp.displayName)}</span
+              aria-hidden="true"
             >
+              {initialsOf(finalsMvp.displayName)}
+            </span>
           {/if}
         {/snippet}
       </MvpCard>

@@ -6,8 +6,10 @@
   <span
     class="series-wins font-display block text-4xl font-extrabold leading-none tabular-nums {won
       ? 'text-accent'
-      : 'text-foreground'}">{wins}</span
+      : 'text-foreground'}"
   >
+    {wins}
+  </span>
 {/key}
 
 <style>

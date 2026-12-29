@@ -130,8 +130,10 @@
                 0
                   ? 'bg-primary text-primary-foreground'
                   : 'bg-surface-3 text-muted-foreground'}"
-                aria-hidden="true">{rank + 1}</span
+                aria-hidden="true"
               >
+                {rank + 1}
+              </span>
               <span class="min-w-0 flex-1">
                 <span class="block truncate text-sm font-bold">
                   {suggestion.displayName}

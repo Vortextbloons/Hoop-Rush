@@ -212,8 +212,9 @@
             <div class="flex items-baseline gap-1">
               <dt class="text-muted-foreground">Height</dt>
               <dd class="font-mono font-semibold tabular-nums">
-                {physical.baselineHeightInches}″<span aria-hidden="true">→</span
-                >{physical.heightInches}″
+                {physical.baselineHeightInches}″<span aria-hidden="true">
+                  →
+                </span>{physical.heightInches}″
               </dd>
             </div>
           {/if}

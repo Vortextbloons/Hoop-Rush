@@ -65,7 +65,6 @@ import {
   type FullCourtRotationPlanInput,
   type FullCourtRotationSnapshot,
   type FullCourtRotationUnit,
-  type FullCourtRuleRuntimeState,
   type FullCourtStaggeringInput,
 } from './rotation.ts';
 import {
@@ -400,7 +399,6 @@ class RotationRuntime {
   readonly fouls: number[];
   readonly emergency: boolean[];
   readonly injured: boolean[];
-  readonly ruleState: FullCourtRuleRuntimeState;
   readonly stints: FullCourtLineupStint[] = [];
   technicalFouls = 0;
   /** Exact live seconds this side has been on the floor. */
@@ -444,12 +442,6 @@ class RotationRuntime {
     this.fouls = plan.roster.map(() => 0);
     this.emergency = plan.roster.map(() => false);
     this.injured = plan.roster.map(() => false);
-    this.ruleState = {
-      activated: plan.rules.map(() => false),
-      cooldownsUntil: plan.rules.map(() => 0),
-      boundarySeconds: -1,
-      boundaryRuleIndex: -1,
-    };
     this.playerCache = Array.from(
       { length: plan.roster.length },
       () => new Map<number, SimulationPlayer>(),
@@ -689,6 +681,16 @@ function fullCourtStaggering(team: FullCourtTeamGameInput): FullCourtStaggeringI
   return scorerPlayerIds.length === 0 ? undefined : { scorerPlayerIds };
 }
 
+/** Conditional rules are retired; saved rotation inputs keep validating cleanly without them. */
+function gameRotationInput(
+  rotation: FullCourtRotationPlanInput | undefined,
+): FullCourtRotationPlanInput {
+  if (rotation?.rules === undefined) return rotation ?? {};
+  const { rules: _retiredRules, ...rest } = rotation;
+  void _retiredRules;
+  return rest;
+}
+
 export function simulateFullCourtGame(
   input: FullCourtGameInput,
   context: EngineContext,
@@ -737,13 +739,13 @@ export function runFullCourtGame(
   }
   const homePlan = resolveRotationPlan(
     input.home.roster,
-    input.home.rotation ?? {},
+    gameRotationInput(input.home.rotation),
     input.home.availability ?? [],
     fullCourtStaggering(input.home),
   );
   const awayPlan = resolveRotationPlan(
     input.away.roster,
-    input.away.rotation ?? {},
+    gameRotationInput(input.away.rotation),
     input.away.availability ?? [],
     fullCourtStaggering(input.away),
   );
@@ -1366,7 +1368,7 @@ function resolveSubstitutions(
     const forced = disqualified !== undefined || injured;
     if (!forced && !request.legalWindow) continue;
     for (let attempt = 0; attempt < MAX_SUBSTITUTIONS_PER_BOUNDARY; attempt += 1) {
-      const decision = planSubstitution(runtime.snapshot(), context, runtime.ruleState);
+      const decision = planSubstitution(runtime.snapshot(), context);
       if (decision.kind === 'none') break;
       if (decision.kind === 'emergency') {
         runtime.emergency[decision.playerIndex] = true;

@@ -18,14 +18,10 @@
   import FixedFiveSimShow from '#lib/features/fixed-five/FixedFiveSimShow.svelte';
   import FixedFiveResults from '#lib/features/fixed-five/FixedFiveResults.svelte';
   import FixedFiveCareer from '#lib/features/fixed-five/FixedFiveCareer.svelte';
-  import GamecastBroadcast from '#lib/gamecast/GamecastBroadcast.svelte';
+  import GamecastLocalReplay from '#lib/gamecast/GamecastLocalReplay.svelte';
+  import { LocalGamecastPlayback } from '#lib/gamecast/local-gamecast-playback.svelte.js';
   import GamecastRecap from '#lib/gamecast/GamecastRecap.svelte';
   import GamecastSeriesTracker from '#lib/gamecast/GamecastSeriesTracker.svelte';
-  import { gamecastFeedLines } from '#lib/gamecast/gamecast-broadcast-view.js';
-  import {
-    gamecastVisibleEventCount,
-    gamecastVisibleState,
-  } from '#lib/gamecast/gamecast-playback.js';
   import { FixedFiveRoomController } from '#lib/features/fixed-five/fixed-five-room-controller.svelte.js';
   import type { PublicProfile } from '@hoop-rush/data-contracts';
   import Alert from '#lib/components/ui/Alert.svelte';
@@ -41,22 +37,53 @@
   const selfId = $derived(controller.selfId);
   const assets = $derived(controller.assets);
   const duelOutput = $derived(controller.currentDuelOutput);
-  const duelVisibleCount = $derived(
-    duelOutput ? gamecastVisibleEventCount(duelOutput.tape, controller.broadcastProgress) : 0,
+
+  // Independent local playback: the tape reveals on this screen only, after
+  // both simulations verify (or on the legacy synced broadcast while one is
+  // active). Finishing it locally uncovers the recap; the single Continue /
+  // Ready action there advances the room exactly once.
+  const localReplay = new LocalGamecastPlayback();
+  let finishedReplayGame = $state<number | null>(null);
+  let continuedGame = $state<number | null>(null);
+  // The broadcast flags span the legacy synced window, so this also covers
+  // the current app; once it lands pre-playback verification, `verified`
+  // alone opens the gate.
+  const canPlayReplay = $derived(
+    duelOutput !== null &&
+      controller.duelVerification !== 'mismatch' &&
+      (controller.duelVerification === 'verified' ||
+        controller.duelBroadcast ||
+        controller.shared82Broadcast),
   );
-  const duelVisible = $derived(
-    duelOutput ? gamecastVisibleState(duelOutput, duelVisibleCount) : null,
+  const replayFinished = $derived(
+    duelOutput !== null && finishedReplayGame === duelOutput.gameNumber,
   );
-  const duelFeed = $derived(duelOutput ? gamecastFeedLines(duelOutput, duelVisibleCount) : []);
+
+  function advanceAfterGame(): void {
+    const gameNumber = duelOutput?.gameNumber;
+    if (gameNumber === undefined || continuedGame === gameNumber) return;
+    continuedGame = gameNumber;
+    controller.continueAfterGame();
+  }
+
+  function watchReplayAgain(): void {
+    localReplay.replay();
+    finishedReplayGame = null;
+  }
+
   const showDuelRecap = $derived(
     controller.duelBroadcast &&
-      (phase === 'game-results' ||
+      duelOutput !== null &&
+      (replayFinished ||
         (phase === 'awaiting-confirmation' &&
           controller.awaitingContinue &&
           controller.duelRecapGame !== null)),
   );
   const showShared82H2HRecap = $derived(
-    controller.shared82Broadcast && phase === 'game-results' && controller.broadcastProgress >= 1,
+    controller.shared82Broadcast &&
+      duelOutput !== null &&
+      (replayFinished ||
+        (phase === 'game-results' && controller.broadcastProgress >= 1 && !canPlayReplay)),
   );
   const broadcastSimulationError = $derived(
     controller.shared82Broadcast ? controller.shared82H2HError : controller.duelSimError,
@@ -424,31 +451,36 @@
           </div>
         </div>
       {/if}
+    {:else if canPlayReplay && duelOutput && !replayFinished}
+      <div class="mt-6">
+        <GamecastLocalReplay
+          output={duelOutput}
+          localParticipantId={selfId}
+          players={controller.duelPlayers}
+          manifest={assets?.manifest ?? null}
+          playback={localReplay}
+          onfinished={() => {
+            const gameNumber = duelOutput?.gameNumber;
+            if (gameNumber !== undefined) finishedReplayGame = gameNumber;
+          }}
+        />
+      </div>
     {:else if phase === 'broadcasting' || (phase === 'game-results' && controller.broadcastProgress < 1)}
-      {#if duelOutput && duelVisible}
-        <div class="mt-6">
-          <GamecastBroadcast
-            output={duelOutput}
-            visible={duelVisible}
-            progress={controller.broadcastProgress}
-            localParticipantId={selfId}
-            feed={duelFeed}
-            players={controller.duelPlayers}
-            manifest={assets?.manifest ?? null}
-          />
-        </div>
-      {:else}
-        {@render preparing(
-          'Preparing the broadcast',
-          broadcastSimulationError ?? 'Simulating this game locally…',
-          broadcastSimulationError
-            ? () =>
-                controller.shared82Broadcast
-                  ? controller.retryShared82H2HGame()
-                  : controller.retryDuelGame()
-            : undefined,
-        )}
-      {/if}
+      {@render preparing(
+        'Preparing the broadcast',
+        broadcastSimulationError ??
+          (controller.duelVerification === 'mismatch'
+            ? 'The two simulations disagreed, so this result cannot be played or accepted.'
+            : duelOutput
+              ? "Waiting for your opponent's matching result before the tape plays…"
+              : 'Simulating this game locally…'),
+        broadcastSimulationError
+          ? () =>
+              controller.shared82Broadcast
+                ? controller.retryShared82H2HGame()
+                : controller.retryDuelGame()
+          : undefined,
+      )}
     {:else if showDuelRecap}
       {#if duelOutput && controller.duelSeries}
         <div class="mt-6 flex flex-col gap-4">
@@ -467,7 +499,8 @@
             opponentReady={controller.opponentReady}
             onready={() => void controller.readyForNextGame()}
             awaitingContinue={controller.awaitingContinue}
-            oncontinue={() => controller.continueAfterGame()}
+            oncontinue={advanceAfterGame}
+            onreplay={watchReplayAgain}
             players={controller.duelPlayers}
             manifest={assets?.manifest ?? null}
           />
@@ -492,6 +525,7 @@
             onready={() => {}}
             awaitingContinue={false}
             oncontinue={() => {}}
+            onreplay={watchReplayAgain}
             players={controller.duelPlayers}
             manifest={assets?.manifest ?? null}
           />

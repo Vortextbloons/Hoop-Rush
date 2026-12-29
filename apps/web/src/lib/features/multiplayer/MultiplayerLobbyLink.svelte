@@ -78,11 +78,11 @@
         </p>
         {#if lobby}
           <div class="mt-3 flex flex-wrap gap-4 text-[11px] text-muted-foreground">
-            <span
-              >ROOM <strong class="ml-1.5 font-mono tracking-[0.14em] text-foreground"
-                >{lobby.code}</strong
-              ></span
-            >
+            <span>
+              ROOM <strong class="ml-1.5 font-mono tracking-[0.14em] text-foreground">
+                {lobby.code}
+              </strong>
+            </span>
             <span>{lobby.guestJoined ? '2 players in room' : 'Waiting for your opponent'}</span>
           </div>
         {/if}
@@ -117,8 +117,9 @@
       <span>
         Room lobby{#if lobby}<small
             class="block font-mono text-[11px] tracking-[0.14em] text-muted-foreground"
-            >{lobby.code}</small
-          >{/if}
+          >
+            {lobby.code}
+          </small>{/if}
       </span>
       <ArrowRight size={15} aria-hidden="true" />
     </a>

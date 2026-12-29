@@ -73,7 +73,7 @@ export function runHavocCliSimulation(
     lockSources,
     plan: options.plan,
   });
-  const gameNumbers = havocCliGameNumbers(options.games ?? undefined);
+  const gameNumbers = havocCliGameNumbers(options.games);
   if (options.comparison && gameNumbers.length !== HAVOC_GAME_COUNT) {
     throw new HavocCliError(
       'comparison-games',

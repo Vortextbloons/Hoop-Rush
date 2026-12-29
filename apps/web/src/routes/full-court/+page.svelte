@@ -58,7 +58,7 @@
   ] as const;
   let confirmNewDraft = $state(false);
   let dirtyCoachingRunId = $state<string | null>(null);
-  let coachingWorkspace = $state<'plan' | 'rotation' | 'situations'>('plan');
+  let coachingWorkspace = $state<'plan' | 'rotation'>('plan');
   let rosterProfileId = $state<string | null>(null);
   let warRoomTab = $state<'all' | 'fit' | 'camp' | 'film' | 'matchups'>('all');
   let nextVariant = $state<FullCourtVariant>('standard');
@@ -266,9 +266,9 @@
   {#if draft?.stage !== 'drafting' && !season}
     <PageHeader class="mb-5" eyebrow="Season mode" title="Full Court">
       {#snippet actions()}
-        <ActionLink href={resolve('/full-court/history')} tone="secondary"
-          >Season history</ActionLink
-        >
+        <ActionLink href={resolve('/full-court/history')} tone="secondary">
+          Season history
+        </ActionLink>
       {/snippet}
     </PageHeader>
   {/if}
@@ -286,16 +286,18 @@
         {current.error}
         {#snippet actions()}
           {#if !current.unsupportedSave}
-            <Button size="sm" tone="secondary" onclick={() => void current.load()}
-              >Reload save</Button
-            >
+            <Button size="sm" tone="secondary" onclick={() => void current.load()}>
+              Reload save
+            </Button>
           {/if}
           <Button
             size="sm"
             tone="danger"
             disabled={current.busy}
-            onclick={() => void abandonRun(current)}>Abandon run</Button
+            onclick={() => void abandonRun(current)}
           >
+            Abandon run
+          </Button>
         {/snippet}
       </Alert>
     {/if}
@@ -502,8 +504,10 @@
                       size="sm"
                       tone="secondary"
                       loading={current.busy}
-                      onclick={() => void current.finishRun()}>Archive this run</Button
+                      onclick={() => void current.finishRun()}
                     >
+                      Archive this run
+                    </Button>
                   {/snippet}
                 </Alert>
               {/if}
@@ -560,9 +564,9 @@
             This run is already saved to history. Clearing the active save returns you to draft
             setup, where you pick a format and pre-run perks.
             {#snippet actions()}
-              <Button tone="secondary" onclick={() => (confirmNewDraft = false)}
-                >Keep this run</Button
-              >
+              <Button tone="secondary" onclick={() => (confirmNewDraft = false)}>
+                Keep this run
+              </Button>
               <Button
                 tone="primary"
                 loading={current.busy}

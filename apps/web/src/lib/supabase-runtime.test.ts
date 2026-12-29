@@ -1,11 +1,17 @@
-/* eslint-disable @typescript-eslint/await-thenable, @typescript-eslint/no-confusing-void-expression -- bun-types@1.4.4 declares .resolves/.rejects matchers as void; Bun docs require awaiting them */
 import { describe, expect, it, mock } from 'bun:test';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   createFakeSupabaseHarness,
   type FakeSupabaseHarness,
 } from '#lib/testing/fake-supabase-client.js';
-import { fetchRoomRows, publishTransientPayload, readRoomParticipant } from './supabase-runtime';
+import {
+  fetchRoomRows,
+  publishTransientPayload,
+  readRoomParticipant,
+  resolveRoomTimeout,
+  rpcChallenge,
+  rpcCommandResult,
+} from './supabase-runtime';
 
 const mockState: { harness: FakeSupabaseHarness | null } = { harness: null };
 
@@ -141,6 +147,85 @@ describe('supabase runtime seat lookup', () => {
     await expect(
       readRoomParticipant(client, MEMBERS_TABLE, OTHER_ROOM_ID, 'user-1'),
     ).rejects.toThrow('membership: no seat in this room');
+  });
+});
+
+describe('supabase runtime RPC decoders', () => {
+  it('reads the text challenge shape returned by the deployed RPCs', () => {
+    expect(rpcChallenge('a'.repeat(64))).toBe('a'.repeat(64));
+    expect(() => rpcChallenge({ challenge: 'challenge-1' })).toThrow(
+      'verification challenge failed: server returned no challenge',
+    );
+    expect(() => rpcChallenge('')).toThrow(
+      'verification challenge failed: server returned no challenge',
+    );
+  });
+
+  it('keeps the live legacy command rejection_code fallback', () => {
+    expect(rpcCommandResult({ accepted: false, rejectionCode: 'phase' }).rejectionCode).toBe(
+      'phase',
+    );
+    expect(rpcCommandResult({ accepted: false, rejection_code: 'phase' }).rejectionCode).toBe(
+      'phase',
+    );
+  });
+
+  it('decodes the deployed accepted timeout receipt fields only', async () => {
+    const { harness, client } = setup();
+    harness.setRpc('demo_timeout_resolve', () => ({
+      accepted: true,
+      commandId: 'timeout-t1-0',
+      ordinal: 4,
+      revision: 6,
+    }));
+    const resolved = await resolveRoomTimeout({
+      client,
+      rpc: 'demo_timeout_resolve',
+      roomId: ROOM_ID,
+    });
+    expect(resolved).not.toBeNull();
+    expect(String(resolved?.roomId)).toBe(ROOM_ID);
+    expect(String(resolved?.commandId)).toBe('timeout-t1-0');
+    expect(resolved?.ordinal).toBe(4);
+    expect(resolved?.revision).toBe(6);
+  });
+
+  it('treats timeout refusal and obsolete resolved/command_id responses as unresolved', async () => {
+    const { harness, client } = setup();
+    harness.setRpc('demo_timeout_resolve', () => ({
+      accepted: false,
+      rejectionCode: 'not-due',
+      revision: 6,
+    }));
+    await expect(
+      resolveRoomTimeout({ client, rpc: 'demo_timeout_resolve', roomId: ROOM_ID }),
+    ).resolves.toBeNull();
+    harness.setRpc('demo_timeout_resolve', () => ({
+      resolved: true,
+      command_id: 'timeout-cmd',
+    }));
+    await expect(
+      resolveRoomTimeout({ client, rpc: 'demo_timeout_resolve', roomId: ROOM_ID }),
+    ).resolves.toBeNull();
+  });
+
+  it('rejects an accepted timeout response missing current receipt fields', async () => {
+    const { harness, client } = setup();
+    harness.setRpc('demo_timeout_resolve', () => ({
+      accepted: true,
+      commandId: 'timeout-t1-0',
+    }));
+    await expect(
+      resolveRoomTimeout({ client, rpc: 'demo_timeout_resolve', roomId: ROOM_ID }),
+    ).rejects.toThrow('timeout resolve failed: malformed response');
+    harness.setRpc('demo_timeout_resolve', () => ({
+      accepted: true,
+      ordinal: 4,
+      revision: 6,
+    }));
+    await expect(
+      resolveRoomTimeout({ client, rpc: 'demo_timeout_resolve', roomId: ROOM_ID }),
+    ).rejects.toThrow();
   });
 });
 

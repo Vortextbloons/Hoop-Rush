@@ -93,8 +93,9 @@
           <li class="bench-card" data-tone={tone}>
             <FullCourtPortrait player={row.player} {art} size="sm" />
             <span class="bench-copy">
-              <span class="bench-name" title={row.player.displayName}>{row.player.displayName}</span
-              >
+              <span class="bench-name" title={row.player.displayName}>
+                {row.player.displayName}
+              </span>
               <span class="bench-meta">
                 {row.minutes}
                 <span class="bench-unit">MIN</span>

@@ -67,14 +67,14 @@
       {@const player = players.find((item) => item.participantId === seat)}
       {#if player}
         <details class="profile" class:gold={player.border === 'gold'}>
-          <summary
-            ><span aria-hidden="true"
-              >{player.avatar === 'ball'
+          <summary>
+            <span aria-hidden="true">
+              {player.avatar === 'ball'
                 ? '🏀'
                 : player.avatar === 'crown'
                   ? '👑'
-                  : player.name.slice(0, 2).toUpperCase()}</span
-            ><span class="identity">
+                  : player.name.slice(0, 2).toUpperCase()}
+            </span><span class="identity">
               <strong
                 class:blue={player.nameColor === 'blue'}
                 class:orange={player.nameColor === 'orange'}
@@ -84,8 +84,8 @@
               {#if player.title !== 'none'}
                 <small>{profileTitles[player.title].name}</small>
               {/if}
-            </span><small>{seat === 'p1' ? 'Host' : 'Guest'} · {seat.toUpperCase()}</small></summary
-          >
+            </span><small>{seat === 'p1' ? 'Host' : 'Guest'} · {seat.toUpperCase()}</small>
+          </summary>
           <p>{player.wins} wins · {player.games} games · {player.bestStreak} best streak</p>
           {#if player.featuredAchievement}<p>
               Featured: {achievements[player.featuredAchievement].name}

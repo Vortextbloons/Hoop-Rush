@@ -261,7 +261,7 @@ export class FixedFiveVerificationFlow extends FixedFiveFlowBase<
     const localResult = this.awaitingConfirmation();
     if (!localResult) return;
     let receiptDigest: string | null = this.confirmedFor;
-    let receiptId: string | null = receiptDigest;
+    let receiptId = receiptDigest;
     let prefix = '';
     if (!this.receiptsUnsupported) {
       const receipt = this.verificationReceipt;

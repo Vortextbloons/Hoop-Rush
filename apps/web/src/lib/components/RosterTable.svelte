@@ -267,24 +267,24 @@
                               className="h-4 w-4"
                             />
                           {/if}
-                          <span class="truncate"
-                            >{teamLabelFor(manifest, player.franchiseId, player.eraId)}</span
-                          >
+                          <span class="truncate">
+                            {teamLabelFor(manifest, player.franchiseId, player.eraId)}
+                          </span>
                         </span>
                       {/if}
                       <span
                         class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0 font-mono text-[10px] tabular-nums"
                         aria-label="Ratings"
                       >
-                        <span class="font-bold text-primary" title="Overall"
-                          >O {player.overall}</span
-                        >
-                        <span class="text-muted-foreground" title="Offense"
-                          >OF {player.offense}</span
-                        >
-                        <span class="text-muted-foreground" title="Defense"
-                          >DF {player.defense}</span
-                        >
+                        <span class="font-bold text-primary" title="Overall">
+                          O {player.overall}
+                        </span>
+                        <span class="text-muted-foreground" title="Offense">
+                          OF {player.offense}
+                        </span>
+                        <span class="text-muted-foreground" title="Defense">
+                          DF {player.defense}
+                        </span>
                       </span>
                     </span>
                   </div>
@@ -399,27 +399,21 @@
               </span>
               <span class="rounded px-1 py-0.5">
                 <span class="block text-[10px] text-muted-foreground uppercase">PTS</span>
-                <span class="text-stat block font-bold"
-                  >{player.detail
-                    ? formatPerGame(perGame(player.detail.stats, 'points'))
-                    : '…'}</span
-                >
+                <span class="text-stat block font-bold">
+                  {player.detail ? formatPerGame(perGame(player.detail.stats, 'points')) : '…'}
+                </span>
               </span>
               <span class="rounded px-1 py-0.5">
                 <span class="block text-[10px] text-muted-foreground uppercase">REB</span>
-                <span class="text-stat block font-bold"
-                  >{player.detail
-                    ? formatPerGame(perGame(player.detail.stats, 'rebounds'))
-                    : '…'}</span
-                >
+                <span class="text-stat block font-bold">
+                  {player.detail ? formatPerGame(perGame(player.detail.stats, 'rebounds')) : '…'}
+                </span>
               </span>
               <span class="rounded px-1 py-0.5">
                 <span class="block text-[10px] text-muted-foreground uppercase">AST</span>
-                <span class="text-stat block font-bold"
-                  >{player.detail
-                    ? formatPerGame(perGame(player.detail.stats, 'assists'))
-                    : '…'}</span
-                >
+                <span class="text-stat block font-bold">
+                  {player.detail ? formatPerGame(perGame(player.detail.stats, 'assists')) : '…'}
+                </span>
               </span>
             </div>
           </div>

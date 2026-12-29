@@ -554,7 +554,7 @@ test('applies lineup, minute targets, and tactics only to the user regular-seaso
   });
 });
 
-test('applies conditional rules to the user regular-season game and records them', () => {
+test('ignores retired conditional rules during regular-season simulation', () => {
   const { season } = preparedSeason();
   const { rotation } = customRotationFor(season);
   const rules = closingRuleFor(season, rotation);
@@ -582,7 +582,7 @@ test('applies conditional rules to the user regular-season game and records them
     ruled.userGame.tape?.some(
       (event) => event.kind === 'substitution' && event.reason === 'coach-rule',
     ),
-  ).toBe(true);
+  ).toBe(false);
 });
 
 function completedSeason() {
@@ -657,7 +657,7 @@ test('advances a serialized playoffs through four rounds and a champion', () => 
         edited.game.tape?.some(
           (event) => event.kind === 'substitution' && event.reason === 'coach-rule',
         ),
-      ).toBe(true);
+      ).toBe(false);
       watched = true;
     }
     checkpoint = game.checkpoint;

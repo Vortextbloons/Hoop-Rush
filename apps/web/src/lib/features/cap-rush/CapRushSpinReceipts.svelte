@@ -36,9 +36,9 @@
 
 <SectionHeading level={3} size="sm" title="Mutation results" align="center">
   {#snippet actions()}
-    <span class="ui-micro"
-      >{receipts.length} of 5 purchases &middot; {formatMoney(spendDollars)}</span
-    >
+    <span class="ui-micro">
+      {receipts.length} of 5 purchases &middot; {formatMoney(spendDollars)}
+    </span>
   {/snippet}
 </SectionHeading>
 
@@ -64,8 +64,10 @@
       {:else}
         <span
           class="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-surface-3 font-display text-xs font-extrabold text-muted-foreground"
-          aria-hidden="true">{initialsOf(latestReceipt.name)}</span
+          aria-hidden="true"
         >
+          {initialsOf(latestReceipt.name)}
+        </span>
       {/if}
       <div class="min-w-0 flex-1">
         <div class="flex flex-wrap items-center gap-2">
@@ -109,23 +111,25 @@
             {:else}
               <span
                 class="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-surface-3 font-display text-[10px] font-extrabold text-muted-foreground"
-                aria-hidden="true">{initialsOf(receipt.name)}</span
+                aria-hidden="true"
               >
+                {initialsOf(receipt.name)}
+              </span>
             {/if}
             <span class="min-w-0 flex-1">
               <span class="flex min-w-0 items-center gap-1.5">
-                <span class="shrink-0 font-mono text-[10px] font-bold text-primary"
-                  >{receipt.slot}</span
-                >
+                <span class="shrink-0 font-mono text-[10px] font-bold text-primary">
+                  {receipt.slot}
+                </span>
                 <span class="truncate text-xs font-bold">{receipt.name}</span>
               </span>
-              <span class="ui-micro mt-0.5 block truncate"
-                >{capRushSpinPurchaseLabel(receipt.purchase)} &middot;
-                {formatMoney(receipt.priceDollars)}</span
-              >
-              <span class="mt-0.5 block truncate text-[10px] text-primary"
-                >{receipt.mutationNames}</span
-              >
+              <span class="ui-micro mt-0.5 block truncate">
+                {capRushSpinPurchaseLabel(receipt.purchase)} &middot;
+                {formatMoney(receipt.priceDollars)}
+              </span>
+              <span class="mt-0.5 block truncate text-[10px] text-primary">
+                {receipt.mutationNames}
+              </span>
             </span>
             <HavocTierBadge tier={receipt.tier} size="sm" />
             <ChevronDown

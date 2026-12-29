@@ -188,9 +188,9 @@
           >
             <option value="initials">Initials</option>
             <option value="ball">Basketball</option>
-            <option value="crown" disabled={!profile.achievements.includes('built-different')}
-              >Crown</option
-            >
+            <option value="crown" disabled={!profile.achievements.includes('built-different')}>
+              Crown
+            </option>
           </Select>
           <Select
             label="Border"
@@ -198,9 +198,9 @@
             onchange={(event) => (border = event.currentTarget.value as PlayerProfile['border'])}
           >
             <option value="classic">Classic</option>
-            <option value="gold" disabled={!profile.achievements.includes('built-different')}
-              >Gold</option
-            >
+            <option value="gold" disabled={!profile.achievements.includes('built-different')}>
+              Gold
+            </option>
           </Select>
           <Select
             label="Name color"
@@ -210,8 +210,9 @@
           >
             <option value="white">White</option>
             <option value="orange">Orange</option>
-            <option value="blue" disabled={!profile.achievements.includes('hands-off')}>Blue</option
-            >
+            <option value="blue" disabled={!profile.achievements.includes('hands-off')}>
+              Blue
+            </option>
           </Select>
           <Select
             label="Title"

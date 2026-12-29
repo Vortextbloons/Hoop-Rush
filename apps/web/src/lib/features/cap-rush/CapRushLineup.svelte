@@ -113,9 +113,9 @@
             <span class="font-normal opacity-80">{statusLabel[playoffStatus]}</span>
           </span>
         {/if}
-        <span class="font-mono text-[10px] tracking-[0.14em] text-muted-foreground uppercase"
-          >{filled}/5</span
-        >
+        <span class="font-mono text-[10px] tracking-[0.14em] text-muted-foreground uppercase">
+          {filled}/5
+        </span>
       </div>
     {/snippet}
   </SectionHeading>
@@ -143,8 +143,9 @@
             {:else}
               <span
                 class="grid h-full w-full place-items-center font-display text-sm font-extrabold text-white"
-                >{initialsOf(player.displayName)}</span
               >
+                {initialsOf(player.displayName)}
+              </span>
             {/if}
           </div>
           <button
@@ -156,19 +157,21 @@
         {:else}
           <span
             class="grid h-14 w-14 place-items-center rounded-full border-2 border-dashed border-white/80 font-display text-xl font-bold text-white/80 sm:h-16 sm:w-16"
-            >+</span
           >
+            +
+          </span>
         {/if}
         <span
           class="absolute -top-1 -left-1 rounded bg-primary px-1 py-px font-mono text-[9px] font-bold text-primary-foreground"
-          >{slot.slot}</span
         >
+          {slot.slot}
+        </span>
         {#if slot.highestPaid}<span
             class="absolute -top-1 -right-1 rounded-full bg-card p-1 text-accent"
             title="Highest-paid player"
-            ><Crown size={12} aria-hidden="true" /><span class="sr-only">Highest-paid player</span
-            ></span
-          >{/if}
+          >
+            <Crown size={12} aria-hidden="true" /><span class="sr-only">Highest-paid player</span>
+          </span>{/if}
       </div>
       {#if player !== null}
         <button
@@ -185,9 +188,9 @@
       {/if}
       {#if player}
         <span class="slot-salary">
-          {formatMillions(slot.salaryDollars)}{#if playoffRow !== null}<span class="slot-playoff"
-              ><CapRushPlayoffMark row={playoffRow} status={playoffStatus} size="sm" /></span
-            >{/if}
+          {formatMillions(slot.salaryDollars)}{#if playoffRow !== null}<span class="slot-playoff">
+              <CapRushPlayoffMark row={playoffRow} status={playoffStatus} size="sm" />
+            </span>{/if}
         </span>
       {/if}
     {/snippet}

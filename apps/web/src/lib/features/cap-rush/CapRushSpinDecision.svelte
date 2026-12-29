@@ -129,15 +129,17 @@
           {:else}
             <span
               class="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-surface-3 font-display text-xs font-extrabold text-muted-foreground"
-              aria-hidden="true">{initialsOf(target.name)}</span
+              aria-hidden="true"
             >
+              {initialsOf(target.name)}
+            </span>
           {/if}
           <span class="min-w-0 flex-1">
             <span class="flex min-w-0 items-center gap-1.5">
               {#if target.slotLabel !== null}
-                <span class="shrink-0 font-mono text-[10px] font-bold text-primary"
-                  >{target.slotLabel}</span
-                >
+                <span class="shrink-0 font-mono text-[10px] font-bold text-primary">
+                  {target.slotLabel}
+                </span>
               {/if}
               <span class="truncate text-sm leading-tight font-bold">{target.name}</span>
             </span>

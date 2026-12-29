@@ -62,6 +62,8 @@ export class SeriesCoordinator {
   readonly proposals = new Set<number>();
   readonly confirmations = new Set<number>();
   readonly jobs = new Set<number>();
+  private readonly approved = new Set<number>();
+  private readonly verifiedGames = new Set<number>();
   private retryAtMs = 0;
   private preparingSinceMs: number | null = null;
   private lastAutoAttemptMs = 0;
@@ -81,6 +83,8 @@ export class SeriesCoordinator {
     this.proposals.clear();
     this.confirmations.clear();
     this.jobs.clear();
+    this.approved.clear();
+    this.verifiedGames.clear();
     this.retryAtMs = 0;
     this.preparingSinceMs = null;
     this.lastAutoAttemptMs = 0;
@@ -126,18 +130,21 @@ export class SeriesCoordinator {
     return this.playback.advance(deltaMs, durationMs, this.now());
   }
 
-  continueApproved(gameNumber: number, holdMs: number): boolean {
-    return this.playback.continueApproved(gameNumber, holdMs, this.now());
+  approve(gameNumber: number): void {
+    this.approved.add(gameNumber);
   }
 
-  awaitingContinue(input: {
-    phase: string;
-    gameNumber: number | null;
-    approved: boolean;
-  }): boolean {
+  forget(gameNumber: number): void {
+    this.proposals.delete(gameNumber);
+    this.confirmations.delete(gameNumber);
+    this.approved.delete(gameNumber);
+    this.verifiedGames.delete(gameNumber);
+  }
+
+  awaitingContinue(input: { phase: string; gameNumber: number | null }): boolean {
     if (input.phase !== 'game-results' || input.gameNumber === null) return false;
     if (this.confirmations.has(input.gameNumber)) return false;
-    return !input.approved;
+    return !this.approved.has(input.gameNumber);
   }
 
   readyCountdown(opponentReady: boolean, timeoutMs: number, now = this.now()): number | null {
@@ -181,7 +188,6 @@ export class SeriesCoordinator {
 
   coordinateGame<TOutput extends { gameNumber: number; resultDigest: string }>(input: {
     phase: string;
-    progress: number;
     busy: boolean;
     selfId: SeriesParticipantId;
     output: TOutput | null;
@@ -195,7 +201,7 @@ export class SeriesCoordinator {
     if (!input.current() || input.busy) return;
     if (input.phase !== 'broadcasting' && input.phase !== 'game-results') return;
     const output = input.output;
-    if (!output || input.progress < 1) return;
+    if (!output) return;
     const gameNumber = output.gameNumber;
     this.coordinate({
       gameNumber,
@@ -235,19 +241,30 @@ export class SeriesCoordinator {
       return;
     const peerProposal = input.peerProposal;
     const verified = peerProposal === input.localDigest;
-    if (verified && !this.playback.continueApproved(game, this.holdMs, this.now())) return;
+    if (!this.verifiedGames.has(game)) {
+      this.verifiedGames.add(game);
+      input.verification?.(verified, peerProposal);
+    }
+    if (!verified) {
+      this.confirmations.add(game);
+      void input.confirm(false).then((accepted) => {
+        if (!input.current()) return;
+        input.mismatch?.();
+        if (!accepted) {
+          this.confirmations.delete(game);
+          this.retryAtMs = this.now() + this.retryMs;
+        }
+      });
+      return;
+    }
+    if (!this.approved.has(game)) return;
     this.confirmations.add(game);
-    if (!verified) input.verification?.(false, input.peerProposal);
-    void input.confirm(verified).then((accepted) => {
+    void input.confirm(true).then((accepted) => {
       if (!input.current()) return;
-      if (!verified) input.mismatch?.();
-      else if (accepted) input.verification?.(true, peerProposal);
-      else {
+      if (!accepted) {
         this.confirmations.delete(game);
         this.retryAtMs = this.now() + this.retryMs;
       }
     });
   }
-
-  holdMs = 0;
 }

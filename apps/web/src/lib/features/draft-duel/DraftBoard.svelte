@@ -16,7 +16,6 @@
     selectedSlot = null,
     disabled = false,
     onchoose,
-    onconsider,
   }: {
     offers: DraftDuelOfferedPick[];
     active: boolean;
@@ -26,18 +25,13 @@
     selectedSlot?: number | null;
     disabled?: boolean;
     onchoose?: (pick: DraftDuelOfferedPick) => void;
-    onconsider?: (pick: DraftDuelOfferedPick | null) => void;
   } = $props();
 
-  let consideringSlot = $state<number | null>(null);
   const canPick = $derived(active && !disabled);
   const boardState = $derived(disabled ? 'disabled' : active ? 'active' : 'waiting');
 
-  function slotState(
-    pick: DraftDuelOfferedPick,
-  ): 'picked' | 'considering' | 'unavailable' | 'idle' {
+  function slotState(pick: DraftDuelOfferedPick): 'picked' | 'unavailable' | 'idle' {
     if (selectedSlot !== null && pick.slot === selectedSlot) return 'picked';
-    if (consideringSlot === pick.slot) return 'considering';
     if (!canPick || !pick.available) return 'unavailable';
     return 'idle';
   }
@@ -45,11 +39,6 @@
   function pickCard(pick: DraftDuelOfferedPick): void {
     if (!canPick || !pick.available) return;
     onchoose?.(pick);
-  }
-
-  function considerCard(pick: DraftDuelOfferedPick | null): void {
-    consideringSlot = pick?.slot ?? null;
-    onconsider?.(pick);
   }
 </script>
 
@@ -90,9 +79,7 @@
           disabled={!canPick || !pick.available}
           reason={pick.reason ?? (!active ? 'turn' : null)}
           selected={selectedSlot === pick.slot}
-          considering={consideringSlot === pick.slot}
           onselect={() => pickCard(pick)}
-          onconsider={(card) => considerCard(card === null ? null : pick)}
         />
       </div>
     {/each}
@@ -202,11 +189,6 @@
 
   .dd-board-slot[data-state='picked'] {
     animation: dd-picked var(--dd-pick-ms, 1000ms) cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-
-  .dd-board-slot[data-state='considering'] {
-    border-radius: 14px;
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary) 35%, transparent);
   }
 
   @keyframes dd-reveal {

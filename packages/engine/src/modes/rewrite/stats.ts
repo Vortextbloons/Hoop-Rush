@@ -584,7 +584,7 @@ export function rewriteLeaderboards(
       played.map((agg) => ({
         agg,
         value: agg[field] as number,
-        displayValue: String(agg[field] as number),
+        displayValue: String(agg[field]),
         secondary: gpSecondary(agg),
       })),
     ),

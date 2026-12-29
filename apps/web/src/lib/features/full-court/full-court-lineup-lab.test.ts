@@ -102,7 +102,7 @@ function regularPlayed(input: {
 
 function seasonFixture() {
   const regularScores: FullCourtSeasonScore[] = [
-    // Played with paired facts: counted by both impact and actual fives.
+    // Played with complete lineup facts: counted by both impact and actual fives.
     regularPlayed({ slot: 1, userHome: true, userPoints: 100, opponentPoints: 90, facts: true }),
     // Played without lineup facts (historical save): eligible, but not recorded.
     regularPlayed({ slot: 2, userHome: false, userPoints: 101, opponentPoints: 88, facts: false }),
@@ -169,6 +169,7 @@ describe('FullCourtLineupLab coverage captions', () => {
     // played game without facts stays eligible but unrecorded.
     expect(seasonStats.regular.playedGames).toBe(2);
     expect(seasonStats.regular.forfeitGames).toBe(1);
+    expect(impact.gamesExpected).toBe(2);
     expect(impact.gamesRecorded).toBe(1);
     expect(seasonStats.lineups.gamesExpected).toBe(3);
     expect(seasonStats.lineups.gamesRecorded).toBe(2);
@@ -179,8 +180,11 @@ describe('FullCourtLineupLab coverage captions', () => {
       lineups: seasonStats.lineups,
       impactView: 'players',
     });
-    expect(players).not.toContain('1 of 2 regular-season played games recorded');
-    expect(players).toContain('Rank players by');
+    expect(players).toContain('1 of 2 played regular-season games with complete lineup facts');
+    expect(players).toContain(`* below ${String(impact.sampleThreshold)} on-court possessions`);
+    expect(players).not.toContain('EPM');
+    expect(players).not.toContain('LEBRON');
+    expect(players).not.toContain('DARKO');
 
     const fives = renderedText({
       impact,

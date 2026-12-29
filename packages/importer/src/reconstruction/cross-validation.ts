@@ -48,12 +48,12 @@ export function standardize(raw: readonly number[][], normalization: Normalizati
 export const RAW_UNIT_FEATURES = new Set(['isGuard', 'isCenter']);
 export function computeNormalization(raw: readonly number[][]): Normalization {
   const k = RECONSTRUCTION_FEATURE_NAMES.length;
-  const mean: number[] = new Array<number>(k).fill(0);
+  const mean = new Array<number>(k).fill(0);
   for (const row of raw) {
     for (let j = 0; j < k; j += 1) mean[j] = (mean[j] ?? 0) + (row[j] ?? 0);
   }
   for (let j = 0; j < k; j += 1) mean[j] = (mean[j] ?? 0) / Math.max(1, raw.length);
-  const std: number[] = new Array<number>(k).fill(0);
+  const std = new Array<number>(k).fill(0);
   for (const row of raw) {
     for (let j = 0; j < k; j += 1) {
       std[j] = (std[j] ?? 0) + ((row[j] ?? 0) - (mean[j] ?? 0)) ** 2;

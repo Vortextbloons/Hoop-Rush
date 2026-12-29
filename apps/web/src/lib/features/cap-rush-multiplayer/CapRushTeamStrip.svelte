@@ -69,8 +69,10 @@
         {:else}
           <span
             class="grid h-5 w-5 shrink-0 place-items-center rounded bg-surface-3 font-display text-[9px] font-extrabold text-muted-foreground"
-            aria-hidden="true">{initialsOf(name)}</span
+            aria-hidden="true"
           >
+            {initialsOf(name)}
+          </span>
         {/if}
         <div class="min-w-0 flex-1">
           <p
@@ -139,8 +141,10 @@
             )
               ? 'border-primary/50 bg-primary/15 text-primary'
               : 'border-dashed border-border text-muted-foreground'}"
-            class:signing-chip={signing?.position === position}>{position}</span
+            class:signing-chip={signing?.position === position}
           >
+            {position}
+          </span>
         {/each}
       </div>
 

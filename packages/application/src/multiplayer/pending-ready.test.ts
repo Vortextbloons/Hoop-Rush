@@ -47,6 +47,19 @@ describe('PendingReadyCoordinator', () => {
     expect(calls).toBe(0);
   });
 
+  it('does not ready the next game while the current result is still under review', () => {
+    let calls = 0;
+    const coordinator = new PendingReadyCoordinator(5000, () => {
+      calls += 1;
+    });
+    coordinator.schedule(2);
+    coordinator.tick({ ...BASE, phase: 'broadcasting' });
+    coordinator.tick({ ...BASE, phase: 'game-results' });
+    expect(calls).toBe(0);
+    coordinator.tick(BASE);
+    expect(calls).toBe(1);
+  });
+
   it('waits for the scheduled game and for the local seat to be unready', () => {
     let calls = 0;
     const coordinator = new PendingReadyCoordinator(5000, () => {

@@ -9,10 +9,10 @@
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "check:watch": "svelte-kit sync && svelte-check --incremental --watch --tsconfig ./tsconfig.json",
     "lint": "prettier --cache --check src eslint.config.js && eslint --cache .",
-    "test": "bun test --watch --preload ./bun-test-preload.ts",
-    "test:run": "bun test --preload ./bun-test-preload.ts",
-    "test:quick": "bun test --preload ./bun-test-preload.ts --path-ignore-patterns \"**/*generator*\" --path-ignore-patterns \"**/*integration*\"",
-    "test:unit": "bun test --preload ./bun-test-preload.ts src/lib"
+    "test": "bun test --watch --isolate --preload ./bun-test-preload.ts",
+    "test:run": "bun test --isolate --preload ./bun-test-preload.ts",
+    "test:quick": "bun test --isolate --preload ./bun-test-preload.ts --path-ignore-patterns \"**/*generator*\" --path-ignore-patterns \"**/*integration*\"",
+    "test:unit": "bun test --isolate --preload ./bun-test-preload.ts src/lib"
   },
   "dependencies": {
     "@hoop-rush/application": "workspace:*",
@@ -33,6 +33,7 @@
     "@hoop-rush/test-fixtures": "workspace:*",
     "@sveltejs/adapter-static": "^4.0.2",
     "@sveltejs/kit": "^3.7.0",
+    "@sveltejs/ts-content-mapper": "^0.2.2",
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "catalog:",

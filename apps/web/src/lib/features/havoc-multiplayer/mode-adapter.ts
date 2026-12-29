@@ -1,3 +1,4 @@
+import type { Component } from 'svelte';
 import { havocSetupSchema } from '@hoop-rush/data-contracts';
 import type { MultiplayerModeAdapter, SettingsChoice } from '#lib/modes/types.js';
 import { createHavocMultiplayerSession } from './havoc-multiplayer-session';
@@ -22,7 +23,10 @@ const settingsFields: readonly SettingsChoice[] = [
 export const havocModeAdapter: MultiplayerModeAdapter = {
   defaults: { variant: 'standard' },
   settingsFields,
-  loadRoom: () => import('./HavocMultiplayerRoom.svelte').then((module) => module.default),
+  loadRoom: () =>
+    (
+      import('./HavocMultiplayerRoom.svelte') as Promise<{ default: Component<{ roomId: string }> }>
+    ).then((module) => module.default),
   loadLastRoomId: loadLastHavocMultiplayerRoomId,
   settingsSchema: havocSetupSchema,
   loadVersions: loadHavocMultiplayerVersionLocks,

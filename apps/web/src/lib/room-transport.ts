@@ -89,7 +89,7 @@ export function decodeOrdinalRoomDeadline<Participant extends string, Fallback>(
   fallback: unknown;
   pickOrdinal: number | null;
   fallbackSchema: SafeParseSchema<Fallback>;
-  participantOf: (value: string | null) => Participant;
+  participantOf: (value: string) => Participant | null;
 }): {
   roomId: Id;
   cursor: string;
@@ -98,15 +98,26 @@ export function decodeOrdinalRoomDeadline<Participant extends string, Fallback>(
   fallback: Fallback | null;
   pickOrdinal: number;
 } | null {
-  if (!input.deadlineAt) return null;
+  if (
+    !input.deadlineAt ||
+    !input.cursor ||
+    input.participant === null ||
+    input.pickOrdinal === null ||
+    !Number.isInteger(input.pickOrdinal) ||
+    input.pickOrdinal < 0
+  ) {
+    return null;
+  }
+  const participantId = input.participantOf(input.participant);
+  if (participantId === null) return null;
   const fallback = input.fallbackSchema.safeParse(input.fallback);
   return {
     roomId: input.roomId,
-    cursor: input.cursor ?? 'lobby',
-    participantId: input.participantOf(input.participant),
+    cursor: input.cursor,
+    participantId,
     deadlineAt: input.deadlineAt,
     fallback: fallback.success ? fallback.data : null,
-    pickOrdinal: input.pickOrdinal ?? 0,
+    pickOrdinal: input.pickOrdinal,
   };
 }
 
@@ -129,13 +140,13 @@ export function decodeOrdinalPreview<Code, Phase, Member>(input: {
 }) {
   const preview = roomPreviewFields(input.record);
   const timestamps = previewTimestamps(preview);
+  const phase = input.record['phase'];
+  if (typeof phase !== 'string') throw new Error('preview failed: missing phase');
   return {
     roomId: preview.roomId,
     code: parseRoomCode(input.code, input.codeSchema),
     codeActive: true as const,
-    phase: input.parsePhase(
-      typeof input.record['phase'] === 'string' ? input.record['phase'] : 'lobby',
-    ),
+    phase: input.parsePhase(phase),
     revision: preview.revision,
     commandCount: 0 as const,
     members: input.members,
@@ -170,22 +181,34 @@ export function makeOrdinalReceipt(
   };
 }
 
-export function makeTimeoutReceipt(
-  timeout: RoomTimeoutResult,
-  ordinalOverride?: number,
-): {
+export function makeTimeoutReceipt(timeout: RoomTimeoutResult): {
   roomId: Id;
   commandId: CommandId;
   ordinal: number;
-  accepted: boolean;
-  rejectionCode: string | null;
+  accepted: true;
+  rejectionCode: null;
   revision: number;
 } {
   return {
     ...timeout,
-    ordinal: ordinalOverride ?? timeout.ordinal,
     accepted: true,
     rejectionCode: null,
+  };
+}
+
+export function makeTimeoutReceiptWithoutOrdinal(timeout: RoomTimeoutResult): {
+  roomId: Id;
+  commandId: CommandId;
+  accepted: true;
+  rejectionCode: null;
+  revision: number;
+} {
+  return {
+    roomId: timeout.roomId,
+    commandId: timeout.commandId,
+    accepted: true,
+    rejectionCode: null,
+    revision: timeout.revision,
   };
 }
 
@@ -245,11 +268,8 @@ export interface RoomTransportDescriptor<
   receipt: (command: RoomCommandInput, result: RoomCommandResult, commandId: CommandId) => Receipt;
   receiptSchema: ParseSchema<unknown>;
   verificationReceiptId?: (receipt: unknown) => string;
-  timeoutAcceptedField: 'resolved' | 'accepted';
-  timeoutReceipt: (timeout: RoomTimeoutResult) => Receipt;
+  timeoutReceipt?: (timeout: RoomTimeoutResult) => Receipt;
   parsePhase: (value: string) => Phase;
-  completeFallbackPhase: string;
-  failFallbackPhase: string;
   transientEventSchema?: SafeParseSchema<TransientEvent>;
   /** When set, transient events are scoped to a room (Havoc events carry no room id). */
   transientRoomId?: (event: TransientEvent) => string;
@@ -309,6 +329,9 @@ export function createRoomTransport<
       p_expected_revision: expectedRevision,
       p_payload: command.payload,
     }));
+  const timeoutReceipt =
+    descriptor.timeoutReceipt ??
+    ((timeout: RoomTimeoutResult) => makeTimeoutReceipt(timeout) as Receipt);
 
   async function fetchSnapshot(roomId: string): Promise<Snapshot> {
     const client = await getClient();
@@ -370,8 +393,9 @@ export function createRoomTransport<
       if (response.error || !response.data)
         throw new Error(`join failed: ${response.error?.message ?? code}`);
       const payload = rpcRoomPayload(response.data, descriptor.codeSchema);
+      if (!payload.participant_id) throw new Error('join failed: room membership missing');
       const snapshot = await fetchSnapshot(payload.room_id);
-      const participantId: RoomParticipantId = payload.participant_id ?? 'p2';
+      const participantId: RoomParticipantId = payload.participant_id;
       const membershipCode = parseRoomCode(code, descriptor.codeSchema);
       return {
         snapshot,
@@ -537,9 +561,8 @@ export function createRoomTransport<
         client,
         rpc: rpc('timeout_resolve'),
         roomId,
-        acceptedField: descriptor.timeoutAcceptedField,
       });
-      return timeout === null ? null : descriptor.timeoutReceipt(timeout);
+      return timeout === null ? null : timeoutReceipt(timeout);
     },
     async removeGuest(roomId: string, targetParticipantId: RoomParticipantId) {
       const client = await getClient();
@@ -593,11 +616,11 @@ export function createRoomTransport<
       if (response.error || !response.data)
         throw new Error(`complete failed: ${response.error?.message ?? 'unknown'}`);
       const record = response.data as unknown as Record<string, unknown>;
+      const phase = record['phase'];
+      if (typeof phase !== 'string') throw new Error('complete failed: missing phase');
       return {
         completed: record['completed'] === true,
-        phase: descriptor.parsePhase(
-          typeof record['phase'] === 'string' ? record['phase'] : descriptor.completeFallbackPhase,
-        ),
+        phase: descriptor.parsePhase(phase),
       };
     },
     async fail(roomId: string) {
@@ -607,11 +630,11 @@ export function createRoomTransport<
       if (response.error || !response.data)
         throw new Error(`fail failed: ${response.error?.message ?? 'unknown'}`);
       const record = response.data as unknown as Record<string, unknown>;
+      const phase = record['phase'];
+      if (typeof phase !== 'string') throw new Error('fail failed: missing phase');
       return {
         failed: record['failed'] === true,
-        phase: descriptor.parsePhase(
-          typeof record['phase'] === 'string' ? record['phase'] : descriptor.failFallbackPhase,
-        ),
+        phase: descriptor.parsePhase(phase),
       };
     },
   };

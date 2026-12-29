@@ -21,7 +21,3 @@ export function loadRewriteCatalog(): Promise<RewriteCatalog> {
   }
   return cached;
 }
-
-export function clearRewriteCatalogCache(): void {
-  cached = null;
-}

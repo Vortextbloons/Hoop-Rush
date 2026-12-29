@@ -14,7 +14,6 @@ import {
   type DraftDuelMultiplayerTransport,
   type DraftDuelParticipantId,
   type DraftDuelRoomSnapshot,
-  type DraftDuelTransientEvent,
   type Id,
 } from '@hoop-rush/data-contracts';
 import {
@@ -81,12 +80,6 @@ type SessionLifecycle = {
     };
   };
 };
-
-function emitTransient(session: DraftDuelSession, event: DraftDuelTransientEvent): void {
-  (session as unknown as { emitTransient: (event: DraftDuelTransientEvent) => void }).emitTransient(
-    event,
-  );
-}
 
 describe('Draft Duel ready check progression', () => {
   let session: DraftDuelSession;
@@ -603,44 +596,6 @@ describe('Draft Duel ready check progression', () => {
     expect(controller.awaitingContinue).toBe(false);
   });
 
-  it('auto-continues from the Game 2 results screen after the hold window', async () => {
-    const { lifecycle, digest } = await prepareSecondGame();
-    session.advancePlayback(DRAFT_DUEL_BROADCAST_MS);
-    lifecycle.maybeProposeOrConfirm();
-    await waitFor(async () => {
-      const commands = await transport.refetch(roomId, -1);
-      expect(
-        commands.some(
-          (command) =>
-            command.actorParticipantId === 'p1' &&
-            command.payload.kind === 'propose-result' &&
-            command.payload.gameNumber === 2,
-        ),
-      ).toBe(true);
-    });
-    expect(controller.awaitingContinue).toBe(true);
-
-    await advanceTimers(60_000);
-    await waitFor(async () => {
-      const commands = await transport.refetch(roomId, -1);
-      expect(
-        commands.some(
-          (command) =>
-            command.actorParticipantId === 'p1' &&
-            command.payload.kind === 'confirm-result' &&
-            command.payload.gameNumber === 2,
-        ),
-      ).toBe(true);
-    });
-    await submit('p2', {
-      kind: 'confirm-result',
-      gameNumber: 2,
-      resultDigest: digest,
-      verified: true,
-    });
-    expect(controller.phase).toBe('preparing-game');
-  });
-
   it('keeps the local tape running when the opponent result arrives first and holds review until Continue', async () => {
     const { lifecycle, digest } = await prepareSecondGame({
       peerResult: false,
@@ -842,101 +797,5 @@ describe('Draft Duel ready check progression', () => {
     lifecycle.publish();
     expect(controller.visiblePicks).toEqual(offers as typeof controller.visiblePicks);
     expect(controller.activeTurn).toBe(true);
-  });
-
-  it('displays an opponent consideration and clears it after two seconds', () => {
-    const lifecycle = session as unknown as SessionLifecycle;
-    const playerVersionId = playerVersionIdSchema.parse(`pv-${'7'.repeat(32)}`);
-    lifecycle.assets = {
-      catalog: {
-        byVersionId: new Map([
-          [playerVersionId, { card: { displayName: 'Considered Cal', seasonKey: '1999-lal' } }],
-        ]),
-      },
-    } as unknown as DraftDuelAssets;
-    lifecycle.publish();
-    expect(controller.consideration).toBeNull();
-
-    emitTransient(session, {
-      kind: 'consideration',
-      roomId,
-      participantId: 'p2',
-      pickOrdinal: 0,
-      playerId: playerIdSchema.parse('dd-considered'),
-      playerVersionId,
-      sentAtMs: Date.now(),
-    });
-    expect(controller.consideration?.displayName).toBe('Considered Cal');
-    expect(controller.consideration?.seasonKey).toBe('1999-lal');
-
-    vi.advanceTimersByTime(2000);
-    expect(controller.consideration).toBeNull();
-  });
-
-  it('keeps a consideration after disposal instead of clearing it on a stale timer', () => {
-    const lifecycle = session as unknown as SessionLifecycle;
-    const playerVersionId = playerVersionIdSchema.parse(`pv-${'8'.repeat(32)}`);
-    lifecycle.assets = {
-      catalog: {
-        byVersionId: new Map([
-          [playerVersionId, { card: { displayName: 'Late Cal', seasonKey: '2000-lal' } }],
-        ]),
-      },
-    } as unknown as DraftDuelAssets;
-    lifecycle.publish();
-
-    emitTransient(session, {
-      kind: 'consideration',
-      roomId,
-      participantId: 'p2',
-      pickOrdinal: 0,
-      playerId: playerIdSchema.parse('dd-late'),
-      playerVersionId,
-      sentAtMs: Date.now(),
-    });
-    expect(controller.consideration?.displayName).toBe('Late Cal');
-
-    controller.dispose();
-    vi.advanceTimersByTime(2000);
-    expect(controller.consideration?.displayName).toBe('Late Cal');
-  });
-
-  it('gates outgoing and incoming reactions while muted', async () => {
-    const lifecycle = session as unknown as SessionLifecycle;
-    lifecycle.draft = { status: 'drafting', pickOrdinal: 0 } as NonNullable<typeof lifecycle.draft>;
-    const publish = vi.spyOn(transport, 'publishTransient').mockResolvedValue(true);
-
-    await controller.react('hype');
-    expect(publish).toHaveBeenCalledTimes(1);
-    expect(publish.mock.calls[0]?.[1]).toMatchObject({
-      kind: 'reaction',
-      participantId: 'p1',
-      reaction: 'hype',
-    });
-
-    controller.setMuted(true);
-    await controller.react('clap');
-    expect(publish).toHaveBeenCalledTimes(1);
-
-    emitTransient(session, {
-      kind: 'reaction',
-      roomId,
-      participantId: 'p2',
-      pickOrdinal: 0,
-      reaction: 'cold',
-      sentAtMs: Date.now(),
-    });
-    expect(controller.reaction).toBeNull();
-
-    controller.setMuted(false);
-    emitTransient(session, {
-      kind: 'reaction',
-      roomId,
-      participantId: 'p2',
-      pickOrdinal: 0,
-      reaction: 'wow',
-      sentAtMs: Date.now(),
-    });
-    expect(controller.reaction?.reaction).toBe('wow');
   });
 });

@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/await-thenable, @typescript-eslint/no-confusing-void-expression -- bun-types declares .resolves/.rejects matchers as void; Bun docs require awaiting them */
 import { describe, expect, it } from 'bun:test';
 import {
   FULL_COURT_HEALTH_PROFILE_VERSION,

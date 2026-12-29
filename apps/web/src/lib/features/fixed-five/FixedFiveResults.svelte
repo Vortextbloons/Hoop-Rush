@@ -499,8 +499,9 @@
               <div class="hidden items-center lg:flex" aria-hidden="true">
                 <span
                   class="grid h-10 w-10 place-items-center rounded-full border border-line-soft bg-surface-1 font-mono text-xs font-bold text-muted-foreground"
-                  >VS</span
                 >
+                  VS
+                </span>
               </div>
             {/if}
             <Panel
@@ -626,9 +627,9 @@
                     <row.icon class="h-4 w-4 text-muted-foreground" />
                   </span>
                   <span>
-                    <span class="block font-mono text-[10px] text-muted-foreground uppercase"
-                      >{row.label}</span
-                    >
+                    <span class="block font-mono text-[10px] text-muted-foreground uppercase">
+                      {row.label}
+                    </span>
                     <span class="font-semibold">{row.value}</span>
                   </span>
                 </li>
@@ -669,16 +670,18 @@
                     <span
                       class="font-mono text-xs font-bold tracking-widest uppercase {g.won
                         ? 'text-positive'
-                        : 'text-primary'}">{g.won ? 'Win' : 'Loss'}</span
+                        : 'text-primary'}"
                     >
+                      {g.won ? 'Win' : 'Loss'}
+                    </span>
                   </div>
                   <p class="font-display mt-2 text-3xl font-extrabold tabular-nums">
                     {#if g.youScore !== null && g.oppScore !== null}
                       {g.youScore} <span class="text-muted-foreground">-</span> {g.oppScore}
                     {:else}
-                      <span class={g.won ? 'text-positive' : 'text-primary'}
-                        >{g.won ? 'W' : 'L'}</span
-                      >
+                      <span class={g.won ? 'text-positive' : 'text-primary'}>
+                        {g.won ? 'W' : 'L'}
+                      </span>
                     {/if}
                   </p>
                   <p class="mt-1 font-mono text-[11px] text-muted-foreground uppercase">

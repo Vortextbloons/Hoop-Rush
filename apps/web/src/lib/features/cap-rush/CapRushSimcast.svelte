@@ -6,7 +6,6 @@
   import PlayerFace from '#lib/components/PlayerFace.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import { initialsOf } from '#lib/branding.js';
-  import { ratioPct } from '#lib/format.js';
   import type { HavocBattleEvent } from '@hoop-rush/data-contracts';
   import type { CapRushArt } from './cap-rush-art.js';
   import { capRushPlaybackItems } from './cap-rush-playback.js';
@@ -304,8 +303,10 @@
         <button
           class="min-h-11 rounded-xl border border-primary px-4 font-bold text-primary"
           disabled={controller.playbackSaving || controller.busy}
-          onclick={() => void controller.finishPlayback()}>Continue</button
+          onclick={() => void controller.finishPlayback()}
         >
+          Continue
+        </button>
       {/if}
     </div>
     {#if controller.error !== null}
@@ -316,8 +317,10 @@
           onclick={() => {
             controller.error = null;
             playbackClock.resume();
-          }}>Retry playback</button
+          }}
         >
+          Retry playback
+        </button>
       </Alert>
     {/if}
     <GamecastLivePanels {sides}>
@@ -334,9 +337,9 @@
     </GamecastLivePanels>
     {#if playback !== null}
       <details class="ui-panel p-4" data-padding="none" bind:open={boxOpen}>
-        <summary class="cursor-pointer text-sm font-bold"
-          >Full {finished ? 'final' : 'live'} box score</summary
-        >
+        <summary class="cursor-pointer text-sm font-bold">
+          Full {finished ? 'final' : 'live'} box score
+        </summary>
         {#if boxOpen}
           <div class="mt-3"><GamecastBattleBox {boxes} {localSide} /></div>
         {/if}

@@ -65,7 +65,7 @@ class SyncOnlySession extends RoomSession<
   afterSynchronizedCalls = 0;
 
   constructor(deps: TestDeps) {
-    super(deps, { retryMs: 1000, holdMs: 1000, readyWindowMs: 1000 });
+    super(deps, { retryMs: 1000, readyWindowMs: 1000 });
   }
 
   protected readonly missingMembershipMessage = 'no membership';

@@ -120,8 +120,10 @@
             class="grid shrink-0 place-items-center bg-surface-3 font-display text-xs font-extrabold text-muted-foreground {compact
               ? 'h-9 w-9 rounded-md'
               : 'h-12 w-12 rounded-full'}"
-            aria-hidden="true">{initialsOf(name)}</span
+            aria-hidden="true"
           >
+            {initialsOf(name)}
+          </span>
         {:else}
           <span
             class="shrink-0 border border-dashed border-line-strong {compact
@@ -160,8 +162,9 @@
             {#if entry.source === 'auto'}
               <span
                 class="shrink-0 rounded border border-accent/40 px-1 font-mono text-[8px] font-bold text-accent uppercase"
-                >Auto</span
               >
+                Auto
+              </span>
             {/if}
           </p>
           {#if average !== null && average.games > 0}

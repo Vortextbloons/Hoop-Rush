@@ -7,7 +7,6 @@ import type {
   HavocMultiplayerRoomCode,
   HavocMultiplayerRoomSnapshot,
   HavocMultiplayerSeriesGame,
-  HavocMultiplayerTransientEvent,
   HavocMultiplayerVariant,
   HavocMultiplayerVersionLocks,
   Id,
@@ -22,7 +21,6 @@ import type {
   HavocMultiplayerSession,
   HavocMultiplayerSessionAssets,
   HavocMultiplayerSessionView,
-  ReactionKey,
 } from '@hoop-rush/application/havoc-multiplayer';
 import { createHavocMultiplayerSession } from './havoc-multiplayer-session';
 import {
@@ -41,20 +39,12 @@ import {
 } from '#lib/gamecast/gamecast-battle-playback.js';
 import { RoomPresenterCore } from '#lib/features/multiplayer/room-presenter-core.svelte.js';
 
-export interface HavocMultiplayerConsideration {
-  displayName: string;
-  seasonKey: string | null;
-}
-
 const EMPTY_ABILITY_FEED: GamecastBattleAbilityFeed = { lines: [], count: 0 };
 
 export class HavocMultiplayerPresenter extends RoomPresenterCore<
   HavocMultiplayerParticipantId,
-  HavocMultiplayerTransientEvent,
   HavocMultiplayerSessionView,
-  HavocMultiplayerSession,
-  HavocMultiplayerConsideration,
-  ReactionKey
+  HavocMultiplayerSession
 > {
   assets = $state.raw<HavocMultiplayerSessionAssets | null>(null);
   snapshot = $state.raw<HavocMultiplayerRoomSnapshot | null>(null);
@@ -163,18 +153,6 @@ export class HavocMultiplayerPresenter extends RoomPresenterCore<
     return this.session.rerollOffer();
   }
 
-  async consider(card: HavocDraftCard | null): Promise<void> {
-    if (!this.snapshot || !this.participantId || !this.draft) return;
-    this.consideration = null;
-    if (!card) return;
-    await this.session.consider(card);
-  }
-
-  async react(reaction: ReactionKey): Promise<void> {
-    if (this.muted) return;
-    await this.session.react(reaction);
-  }
-
   seriesGameEntries(): HavocMultiplayerSeriesGame[] {
     return this.series?.games ?? [];
   }
@@ -193,27 +171,5 @@ export class HavocMultiplayerPresenter extends RoomPresenterCore<
     this.verification = view.verification;
     this.mvp = view.mvp;
     this.completedRecap = view.completedRecap;
-  }
-
-  private draftCardOf(cardId: string): HavocDraftCard | null {
-    const offer = this.draft?.offer ?? null;
-    const offered = offer?.cards.find((card) => card.cardId === cardId);
-    if (offered !== undefined) return offered;
-    const picked = this.draft?.picks.find((pick) => pick.card.cardId === cardId);
-    return picked?.card ?? null;
-  }
-
-  protected onTransient(event: HavocMultiplayerTransientEvent): void {
-    if (this.disposed || event.participantId === this.participantId) return;
-    if (event.kind === 'consideration') {
-      const card = this.draftCardOf(event.cardId);
-      if (!card) return;
-      this.showConsideration({
-        displayName: card.source.displayName,
-        seasonKey: card.source.seasonKey,
-      });
-      return;
-    }
-    this.applyTransientReaction(event);
   }
 }

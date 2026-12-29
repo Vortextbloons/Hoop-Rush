@@ -235,7 +235,6 @@
       : defaultMonthKey,
   );
   const activeMonth = $derived(months.find((m) => m.key === activeMonthKey) ?? months[0] ?? null);
-  const latestSimGameId = $derived(progress?.latest?.userGameId ?? null);
 
   const lastSlotInActiveMonth = $derived.by(() => {
     const games = userSchedule.filter((entry) => entry.monthKey === activeMonthKey);
@@ -298,7 +297,7 @@
             entry.playedGame === null &&
             entry.slot > run.completedRegularSlots &&
             entry.slot <= previewTargetSlot,
-          justPlayed: latestSimGameId === entry.key,
+          justPlayed: progress?.latest?.userGameId === entry.key,
           detailLabel: `${opponent.realWins}–${opponent.realLosses} real`,
         };
       }),

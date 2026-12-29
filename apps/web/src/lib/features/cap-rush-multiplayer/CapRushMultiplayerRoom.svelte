@@ -166,8 +166,10 @@
             </Button>
             <a
               class="inline-flex min-h-11 items-center font-bold text-primary"
-              href={resolve('/multiplayer')}>Return to the lobby</a
+              href={resolve('/multiplayer')}
             >
+              Return to the lobby
+            </a>
           </div>
         </RoomGateState>
       {:else if game === null}
@@ -346,8 +348,10 @@
           {#if !lobbyId}
             <a
               class="inline-flex min-h-11 w-fit items-center justify-center rounded-xl border border-border bg-surface-2 px-4 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              href={resolve('/multiplayer')}>Return to the lobby</a
+              href={resolve('/multiplayer')}
             >
+              Return to the lobby
+            </a>
           {/if}
         </div>
       {:else}

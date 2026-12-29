@@ -55,10 +55,12 @@
         tone="secondary"
         data-havoc-reroll
         onclick={onReroll}
-        disabled={busy || draft.rerollUsed}><Shuffle size={16} />New choices</Button
-      ><span class="h-copy text-xs" data-havoc-rerolls-remaining
-        >{draft.rerollUsed ? 0 : 1} of {HAVOC_REROLL_LIMIT} reroll{draft.rerollUsed ? 's' : ''} left</span
+        disabled={busy || draft.rerollUsed}
       >
+        <Shuffle size={16} />New choices
+      </Button><span class="h-copy text-xs" data-havoc-rerolls-remaining>
+        {draft.rerollUsed ? 0 : 1} of {HAVOC_REROLL_LIMIT} reroll{draft.rerollUsed ? 's' : ''} left
+      </span>
     </div>
     <section aria-label="Current offer">
       <ul class="h-cards">
@@ -80,12 +82,16 @@
         <Button
           tone="secondary"
           aria-pressed={mode === 'effective'}
-          onclick={() => (mode = 'effective')}>Effective</Button
-        ><Button
+          onclick={() => (mode = 'effective')}
+        >
+          Effective
+        </Button><Button
           tone="secondary"
           aria-pressed={mode === 'original'}
-          onclick={() => (mode = 'original')}>Original</Button
+          onclick={() => (mode = 'original')}
         >
+          Original
+        </Button>
       </div>
       <p class="h-copy text-xs mt-2">Expand a card's attributes to inspect the numbers.</p>
     </details>
@@ -94,9 +100,9 @@
       <HavocLineupLock {slots} title={complete ? 'Your starting five' : 'Your squad so far'} />
     </div>{/if}
   {#if complete}<div class="h-actions mt-6">
-      <Button data-havoc-lock onclick={onLock} disabled={busy}
-        ><Rocket size={18} />{busy ? 'Launching…' : 'Launch 82-game season'}</Button
-      >
+      <Button data-havoc-lock onclick={onLock} disabled={busy}>
+        <Rocket size={18} />{busy ? 'Launching…' : 'Launch 82-game season'}
+      </Button>
       <p class="h-copy text-xs">All games play automatically. Your report comes next.</p>
     </div>{/if}
   {#if error !== null}<Alert tone="danger">{error}</Alert>{/if}

@@ -1,8 +1,6 @@
 import { isLiteMode } from '#lib/device-capabilities.js';
 import { PlaybackCadence, presentationIntervalMs } from '#lib/playback-cadence.js';
 
-const CONSIDERATION_CLEAR_MS = 2000;
-
 export interface RoomPlaybackDriver {
   isDisposed(): boolean;
   hasBroadcast(): boolean;
@@ -90,53 +88,4 @@ export function gameVerificationOf(
 ): GameVerificationStatus {
   if (gameNumber === null || gameNumber === undefined) return 'pending';
   return entries.find((entry) => entry.gameNumber === gameNumber)?.status ?? 'pending';
-}
-
-interface TransientReaction<ParticipantId, ReactionKey> {
-  participantId: ParticipantId;
-  reaction: ReactionKey;
-  sentAtMs: number;
-}
-
-/** Map a peer reaction onto the displayed reaction, or null when ignored. */
-export function reactionFromTransient<ParticipantId, ReactionKey>(
-  event: TransientReaction<ParticipantId, ReactionKey>,
-  options: { muted: boolean; participantId: ParticipantId | null },
-): { participantId: ParticipantId; reaction: ReactionKey; atMs: number } | null {
-  if (options.muted) return null;
-  if (event.participantId === options.participantId) return null;
-  return {
-    participantId: event.participantId,
-    reaction: event.reaction,
-    atMs: event.sentAtMs,
-  };
-}
-
-/**
- * Clears an ephemeral consideration hint after the shared display window.
- * The presenter keeps ownership of the reactive value; this only owns the
- * timer and the identity check that prevents an older hint clearing a newer one.
- */
-export class RoomConsiderationTimer<T> {
-  private timer: ReturnType<typeof setTimeout> | null = null;
-
-  constructor(
-    private readonly setValue: (value: T | null) => void,
-    private readonly getValue: () => T | null,
-  ) {}
-
-  show(value: T): void {
-    this.setValue(value);
-    if (this.timer !== null) clearTimeout(this.timer);
-    this.timer = setTimeout(() => {
-      this.timer = null;
-      if (this.getValue() === value) this.setValue(null);
-    }, CONSIDERATION_CLEAR_MS);
-  }
-
-  clear(): void {
-    if (this.timer === null) return;
-    clearTimeout(this.timer);
-    this.timer = null;
-  }
 }

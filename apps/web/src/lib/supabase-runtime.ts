@@ -211,11 +211,6 @@ export function rpcCommandResult(value: unknown): {
 
 export function rpcChallenge(value: unknown): string {
   if (typeof value === 'string' && value.length > 0) return value;
-  const record = rpcRecord(value);
-  for (const key of ['challenge', 'challenge_string', 'value', 'token']) {
-    const candidate = record[key];
-    if (typeof candidate === 'string' && candidate.length > 0) return candidate;
-  }
   throw new Error('verification challenge failed: server returned no challenge');
 }
 
@@ -387,7 +382,6 @@ export async function resolveRoomTimeout(options: {
   client: SupabaseClient;
   rpc: string;
   roomId: string;
-  acceptedField: 'resolved' | 'accepted';
 }): Promise<{
   roomId: Id;
   commandId: CommandId;
@@ -397,13 +391,24 @@ export async function resolveRoomTimeout(options: {
   const response = await options.client.rpc(options.rpc, { p_room_id: options.roomId });
   if (response.error || !response.data) return null;
   const record = rpcRecord(response.data);
-  if (record[options.acceptedField] !== true) return null;
-  const rawCommandId = rpcString(record, 'commandId') ?? rpcString(record, 'command_id');
+  if (record['accepted'] !== true) return null;
+  const ordinal = rpcNumber(record, 'ordinal');
+  const revision = rpcNumber(record, 'revision');
+  if (
+    ordinal === undefined ||
+    revision === undefined ||
+    !Number.isInteger(ordinal) ||
+    ordinal < 0 ||
+    !Number.isInteger(revision) ||
+    revision < 0
+  ) {
+    throw new Error('timeout resolve failed: malformed response');
+  }
   return {
     roomId: idSchema.parse(options.roomId),
-    commandId: commandIdSchema.parse(rawCommandId ?? 'timeout'),
-    ordinal: rpcNumber(record, 'ordinal') ?? -1,
-    revision: rpcNumber(record, 'revision') ?? 0,
+    commandId: commandIdSchema.parse(rpcString(record, 'commandId')),
+    ordinal,
+    revision,
   };
 }
 

@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/await-thenable, @typescript-eslint/no-confusing-void-expression -- bun-types@1.4.4 declares .resolves/.rejects matchers as void; Bun docs require awaiting them */
 import { describe, expect, it, mock } from 'bun:test';
 import {
   HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION,
@@ -509,9 +508,7 @@ describe('havoc multiplayer supabase transport protocol pins', () => {
 
   it('verification, fallback, and timeout keep their RPC shapes', async () => {
     const { harness, transport } = setupTransport();
-    harness.setRpc('havoc_multiplayer_verification_challenge', () => ({
-      challenge: 'c'.repeat(64),
-    }));
+    harness.setRpc('havoc_multiplayer_verification_challenge', () => 'c'.repeat(64));
     harness.setRpc('havoc_multiplayer_verification_submit', () => ({
       accepted: true,
       receiptId: 'hvr-1',

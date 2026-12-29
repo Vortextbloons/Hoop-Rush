@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
 import {
-  HAVOC_MULTIPLAYER_BROADCAST_MS,
   HAVOC_MULTIPLAYER_PICK_TIMEOUT_MS,
   HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION,
   HAVOC_MULTIPLAYER_TURNS,
@@ -413,7 +412,11 @@ async function reachBroadcasting(h: Harness): Promise<number> {
   await h.submit('p2', { kind: 'ready-next-game', gameNumber });
   await h.sync();
   await h.advance(250);
-  await h.waitFor(() => h.session.getSnapshot().phase === 'broadcasting');
+  await h.waitFor(
+    () =>
+      h.session.getSnapshot().broadcast?.gameNumber === gameNumber ||
+      h.session.getSnapshot().phase === 'game-results',
+  );
   await h.waitFor(() => h.session.getSnapshot().outputs[gameNumber] !== undefined);
   return gameNumber;
 }
@@ -456,11 +459,6 @@ async function verifyCurrentGame(h: Harness): Promise<void> {
   if (gameNumber === null) throw new Error('no current game');
   const output = h.session.getSnapshot().outputs[gameNumber];
   if (output === undefined) throw new Error('current game has no output');
-  const durationMs = (await h.snapshot()).broadcast?.durationMs ?? HAVOC_MULTIPLAYER_BROADCAST_MS;
-  h.session.beginPlayback();
-  h.session.advancePlayback(durationMs);
-  h.session.continueAfterGame();
-  await h.flush();
   await h.waitFor(() =>
     hasCommand(
       h,
@@ -479,6 +477,15 @@ async function verifyCurrentGame(h: Harness): Promise<void> {
     tapeDigest: output.tapeDigest,
   });
   await h.sync();
+  expect(h.session.getSnapshot().verification).toContainEqual({
+    gameNumber,
+    localResultDigest: output.resultDigest,
+    peerResultDigest: output.resultDigest,
+    status: 'verified',
+  });
+  expect(h.session.getSnapshot().awaitingContinue).toBe(true);
+  h.session.continueAfterGame();
+  await h.flush();
   await h.waitFor(() =>
     hasCommand(
       h,
@@ -808,10 +815,6 @@ describe('HavocMultiplayerSession draft and series', () => {
     const h = await createHarness({ seed: ROOM_SEED });
     const gameNumber = await attachDraftedToBroadcast(h);
     const output = must(h.session.getSnapshot().outputs[gameNumber], 'game output');
-    h.session.beginPlayback();
-    h.session.advancePlayback(HAVOC_MULTIPLAYER_BROADCAST_MS);
-    h.session.continueAfterGame();
-    await h.flush();
     await h.waitFor(() =>
       hasCommand(
         h,
@@ -888,8 +891,6 @@ describe('HavocMultiplayerSession draft and series', () => {
     const h = await createHarness({ seed: ROOM_SEED });
     const gameNumber = await attachDraftedToBroadcast(h);
     const output = must(h.session.getSnapshot().outputs[gameNumber], 'game output');
-    h.session.beginPlayback();
-    h.session.advancePlayback(HAVOC_MULTIPLAYER_BROADCAST_MS);
     await h.waitFor(() => h.session.getSnapshot().phase === 'game-results');
     h.session.dispose();
 
@@ -950,7 +951,7 @@ describe('HavocMultiplayerSession draft and series', () => {
     await h.sync();
 
     await h.advance(250);
-    await h.waitFor(() => h.session.getSnapshot().phase === 'broadcasting');
+    await h.waitFor(() => h.session.getSnapshot().broadcast?.gameNumber === gameNumber);
     const view = h.session.getSnapshot();
     expect(view.broadcast?.gameNumber).toBe(gameNumber);
     expect(view.localReady).toBe(false);
@@ -971,7 +972,7 @@ describe('HavocMultiplayerSession draft and series', () => {
     await h.advance(59_750);
     expect(h.session.getSnapshot().phase).toBe('preparing-game');
     await h.advance(250);
-    await h.waitFor(() => h.session.getSnapshot().phase === 'broadcasting');
+    await h.waitFor(() => h.session.getSnapshot().broadcast?.gameNumber === gameNumber);
     expect(h.session.getSnapshot().broadcast?.gameNumber).toBe(gameNumber);
     h.session.dispose();
   }, 60_000);

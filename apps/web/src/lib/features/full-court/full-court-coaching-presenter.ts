@@ -1,23 +1,12 @@
 import {
   FULL_COURT_COACHING_SCHEMA_VERSION,
   FULL_COURT_DEFAULT_COACHING_PLAN,
-  FULL_COURT_MAX_COACHING_RULES,
-  FULL_COURT_MAX_NAMED_UNITS,
-  FULL_COURT_UNIT_MINUTE_BUDGET,
-  FULL_COURT_MAX_UNIT_NAME_LENGTH,
   FULL_COURT_MAX_PLAYER_MINUTES,
-  FULL_COURT_MAX_RULE_FOUL_LIMIT,
-  FULL_COURT_MAX_RULE_SCORE_MARGIN,
   FULL_COURT_MINUTE_TOTAL,
   FULL_COURT_MIN_ROTATION_PLAYERS,
-  FULL_COURT_REGULATION_SECONDS,
   type FullCourtBlueprint,
   type FullCourtBlueprintHierarchy,
-  type FullCourtClosingLineupRule,
   type FullCourtCoachingPlan,
-  type FullCourtCoachingRule,
-  type FullCourtFoulTroubleRule,
-  type FullCourtInterfaceLevel,
   type FullCourtPlayerHealth,
   type FullCourtTactics,
   type FullCourtTeamHealth,
@@ -27,10 +16,7 @@ import {
   buildFullCourtBlueprintHierarchy,
   defaultFullCourtCoachingRotation,
   fullCourtAvailabilityForGame,
-  fullCourtCoachingRuleIdsUnique,
-  fullCourtFoulTroubleReplacementValid,
   fullCourtIsRosterFive,
-  fullCourtNamedUnitPlannedMinutes,
   fullCourtPlayerIdsOnRoster,
   fullCourtPressureEnergyScale,
   fullCourtScoringOptionsConflict,
@@ -45,13 +31,6 @@ import {
 
 export { FULL_COURT_MAX_PLAYER_MINUTES, FULL_COURT_MINUTE_TOTAL };
 export const FULL_COURT_STARTER_SLOTS = FULL_COURT_MIN_ROTATION_PLAYERS;
-export const FULL_COURT_MAX_RULES = FULL_COURT_MAX_COACHING_RULES;
-export const FULL_COURT_MAX_UNITS = FULL_COURT_MAX_NAMED_UNITS;
-export const FULL_COURT_UNIT_NAME_MAX_LENGTH = FULL_COURT_MAX_UNIT_NAME_LENGTH;
-export { FULL_COURT_UNIT_MINUTE_BUDGET };
-export const FULL_COURT_DEFAULT_RULE_SECONDS_REMAINING = 6 * 60;
-export const FULL_COURT_DEFAULT_RULE_SCORE_MARGIN = 8;
-export const FULL_COURT_DEFAULT_FOUL_LIMIT = 4;
 
 export const FULL_COURT_PACE_LABELS: Record<FullCourtTactics['pace'], string> = {
   slow: 'Slow',
@@ -90,26 +69,16 @@ export interface FullCourtOffensiveHierarchyDraft {
   floorGeneralPlayerId: string | null;
 }
 
-export interface FullCourtNamedUnitDraft {
-  name: string;
-  playerIds: string[];
-  plannedMinutes?: number;
-}
-
 export interface FullCourtCoachingDraft {
   tactics: FullCourtTactics;
-  interfaceLevel: FullCourtInterfaceLevel;
   rotationMode: FullCourtRotationMode;
   startingFive: string[];
   minuteTargets: Record<string, number>;
   closingFive: string[] | null;
-  units: FullCourtNamedUnitDraft[];
-  rules: FullCourtCoachingRule[];
   hierarchy: FullCourtOffensiveHierarchyDraft;
   /** Keep one assigned primary or secondary scorer on the floor when viable. */
   staggerStars: boolean;
   passingReads?: NonNullable<FullCourtCoachingPlan['hierarchy']>['passingReads'];
-  unitRoles?: NonNullable<FullCourtCoachingPlan['hierarchy']>['unitRoles'];
 }
 
 export interface FullCourtCoachingValidation {
@@ -136,27 +105,12 @@ function normalizeFive(
   return fullCourtIsRosterFive(candidate, rosterIds) ? [...candidate] : [...fallback];
 }
 
-export type FullCourtUnitRole = NonNullable<
-  NonNullable<FullCourtCoachingPlan['hierarchy']>['unitRoles']
->[number];
-
 function clampMinutes(minutes: number, max: number): number {
   return Number.isFinite(minutes) ? Math.max(0, Math.min(max, Math.round(minutes))) : 0;
 }
 
 export function clampFullCourtPlayerMinutes(minutes: number): number {
   return clampMinutes(minutes, FULL_COURT_MAX_PLAYER_MINUTES);
-}
-
-export function clampFullCourtUnitMinutes(minutes: number): number {
-  return clampMinutes(minutes, FULL_COURT_UNIT_MINUTE_BUDGET);
-}
-
-/** Order-insensitive equality for a five-man lineup. */
-export function fullCourtLineupMatches(left: readonly string[], right: readonly string[]): boolean {
-  if (left.length !== right.length) return false;
-  const ids = new Set(left);
-  return ids.size === left.length && right.every((playerId) => ids.has(playerId));
 }
 
 /**
@@ -176,68 +130,6 @@ export function replaceFullCourtLineupSlot(
   next[slot] = playerId;
   return next;
 }
-
-export function fullCourtUnitRolesForLineup(
-  unitRoles: FullCourtCoachingDraft['unitRoles'],
-  playerIds: readonly string[],
-): FullCourtUnitRole | undefined {
-  return unitRoles?.find((entry) => entry.playerIds.every((id) => playerIds.includes(id)));
-}
-
-function withUnitRole(
-  unitRoles: FullCourtCoachingDraft['unitRoles'],
-  matched: FullCourtUnitRole | undefined,
-  replacement: FullCourtUnitRole,
-): FullCourtCoachingDraft['unitRoles'] {
-  const remaining = (unitRoles ?? []).filter((entry) => matched === undefined || entry !== matched);
-  return replacement.primaryPlayerId === undefined && replacement.floorGeneralPlayerId === undefined
-    ? remaining
-    : [...remaining, replacement];
-}
-
-/**
- * Keeps unit roles attached to their new five while dropping any role that no
- * longer belongs to the lineup.
- */
-export function fullCourtUnitRolesAfterLineupChange(
-  unitRoles: FullCourtCoachingDraft['unitRoles'],
-  previousPlayerIds: readonly string[],
-  playerIds: readonly string[],
-): FullCourtCoachingDraft['unitRoles'] {
-  const roles = fullCourtUnitRolesForLineup(unitRoles, previousPlayerIds);
-  if (roles === undefined || playerIds.every((id) => previousPlayerIds.includes(id))) {
-    return unitRoles;
-  }
-  const remaining = (unitRoles ?? []).filter((entry) => entry !== roles);
-  if (fullCourtUnitRolesForLineup(remaining, playerIds) !== undefined) return remaining;
-  const primary = roles.primaryPlayerId;
-  const general = roles.floorGeneralPlayerId;
-  return withUnitRole(remaining, undefined, {
-    playerIds: [...playerIds],
-    ...(primary !== undefined && playerIds.includes(primary) ? { primaryPlayerId: primary } : {}),
-    ...(general !== undefined && playerIds.includes(general)
-      ? { floorGeneralPlayerId: general }
-      : {}),
-  });
-}
-
-export function fullCourtUnitRolesWithRole(
-  unitRoles: FullCourtCoachingDraft['unitRoles'],
-  playerIds: readonly string[],
-  role: 'primaryPlayerId' | 'floorGeneralPlayerId',
-  playerId: string,
-): FullCourtCoachingDraft['unitRoles'] {
-  const current = fullCourtUnitRolesForLineup(unitRoles, playerIds);
-  const replacement: FullCourtUnitRole = { ...current, playerIds: [...playerIds] };
-  if (playerId === '') {
-    if (role === 'primaryPlayerId') delete replacement.primaryPlayerId;
-    else delete replacement.floorGeneralPlayerId;
-  } else {
-    replacement[role] = playerId;
-  }
-  return withUnitRole(unitRoles, current, replacement);
-}
-
 export function firstFullCourtReadHandler(
   passingReads: FullCourtCoachingDraft['passingReads'],
   validIds: readonly string[],
@@ -265,68 +157,6 @@ export function fullCourtPassingReadSummaries(
       targetNames: targets.map((id) => names.get(id) ?? id),
     }));
 }
-
-function namedUnitNameKey(name: string): string {
-  return name.trim().normalize().toLowerCase();
-}
-
-/** Returns the name of the named unit matching this exact five, if any. */
-export function fullCourtUnitNameForLineup(
-  units: readonly FullCourtNamedUnitDraft[],
-  playerIds: readonly string[],
-): string | null {
-  for (const unit of units) {
-    if (fullCourtLineupMatches(unit.playerIds, playerIds)) return unit.name;
-  }
-  return null;
-}
-
-/** Next unused `Unit N` name for a unit added in the editor. */
-export function nextFullCourtUnitName(units: readonly FullCourtNamedUnitDraft[]): string {
-  const taken = new Set(units.map((unit) => namedUnitNameKey(unit.name)));
-  for (let index = 1; ; index += 1) {
-    const candidate = `Unit ${String(index)}`;
-    if (!taken.has(namedUnitNameKey(candidate))) return candidate;
-  }
-}
-
-/** A stable, collision-free id for a rule added in the editor. */
-export function nextFullCourtRuleId(rules: readonly FullCourtCoachingRule[]): string {
-  const taken = new Set(rules.map((rule) => rule.ruleId));
-  for (let index = 1; ; index += 1) {
-    const candidate = `rule-${String(index)}`;
-    if (!taken.has(candidate)) return candidate;
-  }
-}
-
-export function newFullCourtClosingRule(
-  ruleId: string,
-  rosterIds: readonly string[],
-): FullCourtClosingLineupRule {
-  return {
-    ruleId,
-    kind: 'closing-lineup',
-    secondsRemainingMax: FULL_COURT_DEFAULT_RULE_SECONDS_REMAINING,
-    scoreMarginMax: FULL_COURT_DEFAULT_RULE_SCORE_MARGIN,
-    lineup: [...rosterIds.slice(0, FULL_COURT_STARTER_SLOTS)],
-  };
-}
-
-export function newFullCourtFoulTroubleRule(
-  ruleId: string,
-  rosterIds: readonly string[],
-): FullCourtFoulTroubleRule {
-  const playerId = rosterIds[0] ?? '';
-  const replacementPlayerId = rosterIds[FULL_COURT_STARTER_SLOTS];
-  return {
-    ruleId,
-    kind: 'foul-trouble',
-    playerId,
-    foulLimit: FULL_COURT_DEFAULT_FOUL_LIMIT,
-    ...(replacementPlayerId === undefined ? {} : { replacementPlayerId }),
-  };
-}
-
 /** Seeds the editable draft, using the saved rotation when one exists. */
 export function fullCourtCoachingDraft(
   plan: FullCourtCoachingPlan,
@@ -338,7 +168,6 @@ export function fullCourtCoachingDraft(
   const hierarchy = plan.hierarchy;
   return {
     tactics: structuredClone(plan.tactics),
-    interfaceLevel: plan.interfaceLevel ?? 'remix',
     rotationMode: plan.rotation === undefined ? 'automatic' : 'custom',
     startingFive: normalizeFive(rotation.startingFive, defaultRotation.startingFive, rosterIdSet),
     minuteTargets: rosterMinuteTargets(rosterIds, rotation),
@@ -346,8 +175,6 @@ export function fullCourtCoachingDraft(
       rotation.closingFive !== undefined && fullCourtIsRosterFive(rotation.closingFive, rosterIdSet)
         ? [...rotation.closingFive]
         : null,
-    units: structuredClone(plan.units ?? []),
-    rules: structuredClone(plan.rules ?? []),
     hierarchy: {
       primaryPlayerId: hierarchy?.primaryPlayerId ?? null,
       secondaryPlayerId: hierarchy?.secondaryPlayerId ?? null,
@@ -355,7 +182,6 @@ export function fullCourtCoachingDraft(
     },
     staggerStars: plan.staggerStars === true,
     passingReads: structuredClone(hierarchy?.passingReads ?? {}),
-    unitRoles: structuredClone(hierarchy?.unitRoles),
   };
 }
 
@@ -388,7 +214,6 @@ export function defaultFullCourtCoachingDraft(
   draft.closingFive =
     defaultRotation.closingFive === undefined ? null : [...defaultRotation.closingFive];
   delete draft.passingReads;
-  delete draft.unitRoles;
   return draft;
 }
 
@@ -409,22 +234,12 @@ export function fullCourtOffensiveHierarchy(
 export function fullCourtCoachingPlan(draft: FullCourtCoachingDraft): FullCourtCoachingPlan {
   const hierarchy = fullCourtOffensiveHierarchy(draft.hierarchy);
   const passingReads = draft.passingReads ?? {};
-  const unitRoles = (draft.unitRoles ?? []).filter((entry) =>
-    draft.units.some((unit) => entry.playerIds.every((id) => unit.playerIds.includes(id))),
-  );
   const offensePlan = {
     ...hierarchy,
     ...(Object.keys(passingReads).length === 0
       ? {}
       : { passingReads: structuredClone(passingReads) }),
-    ...(unitRoles.length === 0 ? {} : { unitRoles: structuredClone(unitRoles) }),
   };
-  const units = draft.units.map((unit) => ({
-    ...unit,
-    name: unit.name.trim().normalize(),
-    playerIds: [...unit.playerIds],
-  }));
-  const rules = structuredClone(draft.rules);
   const rotation =
     draft.rotationMode === 'custom'
       ? {
@@ -437,11 +252,8 @@ export function fullCourtCoachingPlan(draft: FullCourtCoachingDraft): FullCourtC
     schemaVersion: FULL_COURT_COACHING_SCHEMA_VERSION,
     tactics: { ...draft.tactics },
     ...(rotation === undefined ? {} : { rotation }),
-    ...(units.length === 0 ? {} : { units }),
-    ...(rules.length === 0 ? {} : { rules }),
     ...(Object.keys(offensePlan).length === 0 ? {} : { hierarchy: offensePlan }),
     ...(draft.staggerStars ? { staggerStars: true } : {}),
-    ...(draft.interfaceLevel === 'remix' ? {} : { interfaceLevel: draft.interfaceLevel }),
   };
 }
 
@@ -486,15 +298,6 @@ export function validateFullCourtCoachingDraft(
     if (condition) errors.push(message);
   };
 
-  addError(
-    draft.rules.length > FULL_COURT_MAX_RULES,
-    `Use ${String(FULL_COURT_MAX_RULES)} coaching rules or fewer.`,
-  );
-  addError(!fullCourtCoachingRuleIdsUnique(draft.rules), 'Every coaching rule needs a unique id.');
-  addError(
-    fullCourtNamedUnitPlannedMinutes(draft.units) > FULL_COURT_UNIT_MINUTE_BUDGET,
-    `Named units share ${String(FULL_COURT_UNIT_MINUTE_BUDGET)} planned minutes in the second quarter.`,
-  );
   const hierarchyIds = [
     draft.hierarchy.primaryPlayerId,
     draft.hierarchy.secondaryPlayerId,
@@ -508,52 +311,6 @@ export function validateFullCourtCoachingDraft(
     fullCourtScoringOptionsConflict(draft.hierarchy),
     'Choose different primary and second scoring options.',
   );
-  addError(
-    draft.units.length > FULL_COURT_MAX_UNITS,
-    `Use ${String(FULL_COURT_MAX_UNITS)} named units or fewer.`,
-  );
-  const unitNames = new Set<string>();
-  for (const unit of draft.units) {
-    const name = unit.name.trim();
-    addError(
-      name.length === 0 || name.length > FULL_COURT_UNIT_NAME_MAX_LENGTH,
-      `Name each named unit in ${String(FULL_COURT_UNIT_NAME_MAX_LENGTH)} characters or fewer.`,
-    );
-    const key = namedUnitNameKey(name);
-    addError(unitNames.has(key), 'Named unit names must be unique.');
-    unitNames.add(key);
-    addError(
-      !fullCourtIsRosterFive(unit.playerIds, rosterIdSet),
-      `Named unit ${name.length === 0 ? '(unnamed)' : name} needs five different players from your roster.`,
-    );
-  }
-  for (const rule of draft.rules) {
-    if (rule.kind === 'closing-lineup') {
-      addError(
-        !fullCourtIsRosterFive(rule.lineup, rosterIdSet),
-        `Rule ${rule.ruleId} needs five different players from your roster.`,
-      );
-      addError(
-        !integerInRange(rule.secondsRemainingMax, 0, FULL_COURT_REGULATION_SECONDS) ||
-          !integerInRange(rule.scoreMarginMax, 0, FULL_COURT_MAX_RULE_SCORE_MARGIN),
-        `Rule ${rule.ruleId} has an out-of-range time or score margin.`,
-      );
-    } else {
-      addError(
-        !fullCourtPlayerIdsOnRoster([rule.playerId], rosterIdSet),
-        `Rule ${rule.ruleId} names a player outside your roster.`,
-      );
-      addError(
-        !fullCourtFoulTroubleReplacementValid(rule, rosterIdSet),
-        `Rule ${rule.ruleId} needs a different replacement from your roster.`,
-      );
-      addError(
-        !integerInRange(rule.foulLimit, 1, FULL_COURT_MAX_RULE_FOUL_LIMIT),
-        `Rule ${rule.ruleId} needs a foul limit between 1 and ${String(FULL_COURT_MAX_RULE_FOUL_LIMIT)}.`,
-      );
-    }
-  }
-
   if (draft.rotationMode === 'custom') {
     addError(
       !fullCourtIsRosterFive(draft.startingFive, rosterIdSet),
@@ -601,7 +358,6 @@ export function fullCourtCoachingSignature(plan: FullCourtCoachingPlan): string 
     left < right ? -1 : left > right ? 1 : 0,
   );
   return JSON.stringify({
-    interfaceLevel: plan.interfaceLevel ?? 'remix',
     tactics: [
       plan.tactics.pace,
       plan.tactics.offense,
@@ -613,16 +369,6 @@ export function fullCourtCoachingSignature(plan: FullCourtCoachingPlan): string 
       rotation === undefined
         ? null
         : [rotation.startingFive, minutes, rotation.closingFive ?? null],
-    units: (plan.units ?? []).map((unit) => [
-      unit.name,
-      [...unit.playerIds],
-      unit.plannedMinutes ?? null,
-    ]),
-    rules: (plan.rules ?? []).map((rule) =>
-      rule.kind === 'closing-lineup'
-        ? [rule.ruleId, rule.kind, rule.secondsRemainingMax, rule.scoreMarginMax, [...rule.lineup]]
-        : [rule.ruleId, rule.kind, rule.playerId, rule.foulLimit, rule.replacementPlayerId ?? null],
-    ),
     hierarchy: [
       hierarchy?.primaryPlayerId ?? null,
       hierarchy?.secondaryPlayerId ?? null,
@@ -630,7 +376,6 @@ export function fullCourtCoachingSignature(plan: FullCourtCoachingPlan): string 
       Object.entries(hierarchy?.passingReads ?? {}).sort(([left], [right]) =>
         left.localeCompare(right),
       ),
-      hierarchy?.unitRoles ?? [],
     ],
   });
 }
@@ -706,8 +451,6 @@ function fullCourtRotationProjection(
       startingFive: draft.startingFive,
       minuteTargets: draft.minuteTargets,
       ...(draft.closingFive === null ? {} : { closingFive: draft.closingFive }),
-      units: draft.units,
-      rules: draft.rules,
       staggerStars: draft.staggerStars,
     };
     const availability =
@@ -877,7 +620,7 @@ export interface FullCourtBlueprintChanges {
 
 /**
  * Resolves the tactics and portable scoring roles a saved blueprint contributes,
- * leaving the draft's rotation, rules, and editor view depth untouched.
+ * leaving the draft's rotation untouched.
  */
 export function fullCourtBlueprintChanges(
   draft: FullCourtCoachingDraft,

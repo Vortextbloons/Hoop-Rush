@@ -195,8 +195,10 @@
               {:else}
                 <span
                   class="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-surface-3 font-display text-sm font-extrabold text-muted-foreground"
-                  aria-hidden="true">{initialsOf(detail.name)}</span
+                  aria-hidden="true"
                 >
+                  {initialsOf(detail.name)}
+                </span>
               {/if}
               <div class="min-w-0 flex-1">
                 <p
@@ -216,9 +218,9 @@
                   aria-label={`Conference seed ${detail.seed}`}
                 >
                   <span class="seed-label">Seed</span>
-                  <span class="seed-number"
-                    ><span class="seed-hash" aria-hidden="true">#</span>{detail.seed}</span
-                  >
+                  <span class="seed-number">
+                    <span class="seed-hash" aria-hidden="true">#</span>{detail.seed}
+                  </span>
                   <span class="seed-rule" aria-hidden="true"></span>
                 </span>
               {/if}
@@ -236,8 +238,9 @@
                   <p
                     class="font-display text-4xl leading-none font-extrabold tabular-nums sm:text-5xl"
                   >
-                    {detail.record.wins}<span class="px-1 text-muted-foreground">&ndash;</span
-                    >{detail.record.losses}
+                    {detail.record.wins}<span class="px-1 text-muted-foreground">
+                      &ndash;
+                    </span>{detail.record.losses}
                   </p>
                 </div>
                 {#if showLeagueResults && detail.seed !== null}
@@ -313,8 +316,9 @@
                 </div>
                 {#if index === 0}<span
                     class="hidden text-center font-mono text-[10px] text-muted-foreground uppercase sm:order-2 sm:block"
-                    >vs</span
-                  >{/if}
+                  >
+                    vs
+                  </span>{/if}
               {/each}
             </div>
           </Panel>
@@ -361,8 +365,9 @@
             class="inline-flex min-h-11 w-fit items-center justify-center rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
             disabled={busy}
             onclick={onwatchplayoff}
-            >Watch Simcast &middot; Game {pendingFinalsGame.gameOrdinal}</button
           >
+            Watch Simcast &middot; Game {pendingFinalsGame.gameOrdinal}
+          </button>
         {/if}
         {#if championTeamId === null}
           {#if pendingFinalsGame === null}

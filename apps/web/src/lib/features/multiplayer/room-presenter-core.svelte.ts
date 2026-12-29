@@ -1,11 +1,6 @@
 import type { Id } from '@hoop-rush/data-contracts';
 import type { RoomConnection } from '@hoop-rush/application/multiplayer';
-import {
-  reactionFromTransient,
-  rematchRequested,
-  RoomConsiderationTimer,
-  RoomPlaybackLoop,
-} from './room-presenter-plumbing.js';
+import { rematchRequested, RoomPlaybackLoop } from './room-presenter-plumbing.js';
 
 /** The room command fields rematch selectors need, shared by both modes. */
 export interface RoomPresenterCommand {
@@ -31,10 +26,9 @@ export interface RoomPresenterView {
 }
 
 /** The room-session surface both presenters drive identically. */
-export interface RoomPresenterSession<TView extends RoomPresenterView, TTransient> {
+export interface RoomPresenterSession<TView extends RoomPresenterView> {
   getSnapshot(): TView;
   subscribe(listener: () => void): () => void;
-  subscribeTransient(listener: (event: TTransient) => void): () => void;
   setError(message: string | null): void;
   dispose(): void;
   attach(roomId: string): Promise<void>;
@@ -52,39 +46,20 @@ export interface RoomPresenterSession<TView extends RoomPresenterView, TTransien
   advancePlayback(advanceMs: number): void;
 }
 
-/** A peer reaction ready to display: who reacted, with what, and when. */
-export interface RoomReaction<TParticipantId, TReactionValue> {
-  participantId: TParticipantId;
-  reaction: TReactionValue;
-  atMs: number;
-}
-
 /**
  * Reactive owner for the session-to-view state, subscriptions, ready/rematch
  * commands, and replay playback shared by the room presenters. Modes keep
- * their own selectors, gamecast folds, and transient handlers, and map their
- * mode-specific fields in `mirrorView`.
+ * their own selectors and gamecast folds, and map their mode-specific fields
+ * in `mirrorView`.
  */
 export abstract class RoomPresenterCore<
   TParticipantId extends string,
-  TTransient,
   TView extends RoomPresenterView,
-  TSession extends RoomPresenterSession<TView, TTransient>,
-  TConsideration = { displayName: string; seasonKey: string | null },
-  TReactionValue = string,
+  TSession extends RoomPresenterSession<TView>,
 > {
   readonly session: TSession;
 
   participantId = $state<TParticipantId | null>(null);
-  consideration = $state<TConsideration | null>(null);
-  reaction = $state<RoomReaction<TParticipantId, TReactionValue> | null>(null);
-  muted = $state(false);
-  private readonly considerationTimer = new RoomConsiderationTimer<TConsideration>(
-    (value) => {
-      this.consideration = value;
-    },
-    () => this.consideration,
-  );
   busy = $state(false);
   connection = $state<RoomConnection>('idle');
   notice = $state<string | null>(null);
@@ -98,7 +73,6 @@ export abstract class RoomPresenterCore<
   private commands = $state.raw<readonly RoomPresenterCommand[]>([]);
   private errorState = $state<string | null>(null);
   private unsubscribe: (() => void) | null = null;
-  private unsubscribeTransient: (() => void) | null = null;
   private readonly playback = new RoomPlaybackLoop();
   private previousBroadcastGame: number | null = null;
   protected disposed = false;
@@ -158,28 +132,6 @@ export abstract class RoomPresenterCore<
     this.session.continueAfterGame();
   }
 
-  setMuted(muted: boolean): void {
-    this.muted = muted;
-  }
-
-  /** Show an opponent consideration hint until the shared display window passes. */
-  protected showConsideration(value: TConsideration): void {
-    this.considerationTimer.show(value);
-  }
-
-  /** Map a peer reaction transient onto the displayed reaction unless muted. */
-  protected applyTransientReaction(event: {
-    participantId: TParticipantId;
-    reaction: TReactionValue;
-    sentAtMs: number;
-  }): void {
-    const reaction = reactionFromTransient(event, {
-      muted: this.muted,
-      participantId: this.participantId,
-    });
-    if (reaction) this.reaction = reaction;
-  }
-
   async leaveRoom(): Promise<void> {
     await this.session.leaveRoom();
     this.stopPlayback();
@@ -188,11 +140,8 @@ export abstract class RoomPresenterCore<
   dispose(): void {
     this.disposed = true;
     this.stopPlayback();
-    this.onDispose();
     this.unsubscribe?.();
     this.unsubscribe = null;
-    this.unsubscribeTransient?.();
-    this.unsubscribeTransient = null;
     this.session.dispose();
   }
 
@@ -202,19 +151,11 @@ export abstract class RoomPresenterCore<
     this.unsubscribe = this.session.subscribe(() => {
       this.mirror();
     });
-    this.unsubscribeTransient = this.session.subscribeTransient((event) => {
-      this.onTransient(event);
-    });
     this.mirror();
   }
 
   protected abstract participantIdOf(view: TView): TParticipantId | null;
   protected abstract mirrorView(view: TView): void;
-  protected abstract onTransient(event: TTransient): void;
-
-  protected onDispose(): void {
-    this.considerationTimer.clear();
-  }
 
   private mirror(): void {
     if (this.disposed) return;

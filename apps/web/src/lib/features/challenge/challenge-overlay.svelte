@@ -1,6 +1,5 @@
 ﻿<script lang="ts">
   import { resolve } from '$app/paths';
-  import type { RouteId } from '$app/types';
   import { X } from '@lucide/svelte';
   import type { ChallengeRun, HoopRushManifest } from '@hoop-rush/data-contracts';
   import { franchiseAbbreviation } from '@hoop-rush/data-contracts';

@@ -208,15 +208,15 @@
   <div class="scorebug">
     <span class="scorebug-team scorebug-team--you">
       <span class="scorebug-abbr">YOU</span>
-      <span class="scorebug-num"
-        >{isDuel
+      <span class="scorebug-num">
+        {isDuel
           ? selfId === 'p1'
             ? duelScore.p1
             : duelScore.p2
           : selfId === 'p1'
             ? sharedLive.p1Wins
-            : sharedLive.p2Wins}</span
-      >
+            : sharedLive.p2Wins}
+      </span>
     </span>
     <span class="scorebug-mid">
       <span class="live-pill" role="status" data-live={completed < total}>
@@ -224,21 +224,21 @@
         {completed}/{total}
       </span>
       {#if streak.side && streak.count >= 2}
-        <span class="streak" role="status"
-          >{streak.side === 'you' ? 'W' : 'L'}{streak.count} streak</span
-        >
+        <span class="streak" role="status">
+          {streak.side === 'you' ? 'W' : 'L'}{streak.count} streak
+        </span>
       {/if}
     </span>
     <span class="scorebug-team scorebug-team--opp">
-      <span class="scorebug-num"
-        >{isDuel
+      <span class="scorebug-num">
+        {isDuel
           ? selfId === 'p1'
             ? duelScore.p2
             : duelScore.p1
           : selfId === 'p1'
             ? sharedLive.p2Wins
-            : sharedLive.p1Wins}</span
-      >
+            : sharedLive.p1Wins}
+      </span>
       <span class="scorebug-abbr">OPP</span>
     </span>
   </div>
@@ -394,13 +394,13 @@
                 ? 'ticker-card--win'
                 : 'ticker-card--loss'}"
           >
-            <span class="font-mono text-[10px] tracking-[0.12em] text-muted-foreground uppercase"
-              >{t.label}</span
-            >
+            <span class="font-mono text-[10px] tracking-[0.12em] text-muted-foreground uppercase">
+              {t.label}
+            </span>
             <span class="font-display text-lg font-extrabold tabular-nums">{t.score}</span>
-            <span class="max-w-full truncate font-mono text-[10px] text-muted-foreground"
-              >{t.opponent}</span
-            >
+            <span class="max-w-full truncate font-mono text-[10px] text-muted-foreground">
+              {t.opponent}
+            </span>
           </li>
         {/each}
       </ul>

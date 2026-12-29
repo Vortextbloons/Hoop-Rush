@@ -223,9 +223,9 @@
           </div>
         </div>
         <div class="mt-3 flex flex-wrap gap-1.5 font-mono text-[10px]">
-          <span class="rounded bg-primary/10 px-1.5 py-0.5 font-bold text-primary"
-            >Overall {player.overall}</span
-          >
+          <span class="rounded bg-primary/10 px-1.5 py-0.5 font-bold text-primary">
+            Overall {player.overall}
+          </span>
           <span class="rounded bg-surface-3 px-1.5 py-0.5">Offense {player.offense}</span>
           <span class="rounded bg-surface-3 px-1.5 py-0.5">Defense {player.defense}</span>
         </div>

@@ -8,7 +8,6 @@ import type {
   DraftDuelRoomCode,
   DraftDuelRoomSnapshot,
   DraftDuelSeriesGame,
-  DraftDuelTransientEvent,
   DraftDuelVersionLocks,
   Id,
 } from '@hoop-rush/data-contracts';
@@ -28,7 +27,6 @@ import {
   type DraftDuelSession,
   type DraftDuelSessionAssets,
   type DraftDuelSessionView,
-  type ReactionKey,
 } from '@hoop-rush/application/draft-duel';
 import { createDraftDuelSession } from './draft-duel-session';
 import {
@@ -45,11 +43,8 @@ function otherParticipant(participantId: DraftDuelParticipantId): DraftDuelParti
 
 export class DraftDuelPresenter extends RoomPresenterCore<
   DraftDuelParticipantId,
-  DraftDuelTransientEvent,
   DraftDuelSessionView,
-  DraftDuelSession,
-  { displayName: string; seasonKey: string },
-  ReactionKey
+  DraftDuelSession
 > {
   assets = $state.raw<DraftDuelSessionAssets | null>(null);
   snapshot = $state.raw<DraftDuelRoomSnapshot | null>(null);
@@ -229,18 +224,6 @@ export class DraftDuelPresenter extends RoomPresenterCore<
     }
   }
 
-  async consider(card: DraftDuelCard | null): Promise<void> {
-    if (!this.snapshot || !this.participantId || !this.draft) return;
-    this.consideration = null;
-    if (!card) return;
-    await this.session.consider(card);
-  }
-
-  async react(reaction: ReactionKey): Promise<void> {
-    if (this.muted) return;
-    await this.session.react(reaction);
-  }
-
   seriesGameEntries(): DraftDuelSeriesGame[] {
     return this.series?.games ?? [];
   }
@@ -256,21 +239,5 @@ export class DraftDuelPresenter extends RoomPresenterCore<
     this.outputs = view.outputs;
     this.verification = view.verification;
     this.completedRecap = view.completedRecap;
-  }
-
-  protected onTransient(event: DraftDuelTransientEvent): void {
-    if (this.disposed || event.participantId === this.participantId) return;
-    if (event.kind === 'consideration') {
-      const assets = this.assets;
-      if (!assets) return;
-      const entry = assets.catalog.byVersionId.get(event.playerVersionId);
-      if (!entry) return;
-      this.showConsideration({
-        displayName: entry.card.displayName,
-        seasonKey: entry.card.seasonKey,
-      });
-      return;
-    }
-    this.applyTransientReaction(event);
   }
 }

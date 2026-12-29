@@ -122,8 +122,9 @@
           type="button"
           class="inline-flex min-h-11 items-center rounded-xl border border-line-strong px-4 text-sm font-semibold outline-none hover:border-primary hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
           onclick={onNewRun}
-          >{controller.unsupported ? 'Go to draft recovery' : 'Start a Cap Rush run'}</button
         >
+          {controller.unsupported ? 'Go to draft recovery' : 'Start a Cap Rush run'}
+        </button>
       {/snippet}
     </EmptyState>
   {:else if season === null}
@@ -136,8 +137,10 @@
         <button
           type="button"
           class="inline-flex min-h-11 items-center rounded-xl border border-line-strong px-4 text-sm font-semibold outline-none hover:border-primary hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
-          onclick={onNewRun}>Back to the draft</button
+          onclick={onNewRun}
         >
+          Back to the draft
+        </button>
       {/snippet}
     </EmptyState>
   {:else if inPostseason && view.postseason !== null}
@@ -168,12 +171,14 @@
       <div class="flex flex-wrap items-center gap-2">
         <span
           class="rounded-lg border border-line-soft bg-surface-1 px-3 py-1.5 font-mono text-[10px] uppercase"
-          >{recordLabel(season.aggregate.wins, season.aggregate.losses)}</span
         >
+          {recordLabel(season.aggregate.wins, season.aggregate.losses)}
+        </span>
         <span
           class="rounded-lg border border-accent/40 bg-accent/10 px-3 py-1.5 font-mono text-[10px] text-accent uppercase"
-          >{formatMillions(view.payrollDollars)} payroll</span
         >
+          {formatMillions(view.payrollDollars)} payroll
+        </span>
       </div>
     </header>
 
@@ -250,12 +255,12 @@
           {#if leagueProgress !== null}
             <div class="mt-3">
               <div class="flex items-baseline justify-between gap-2">
-                <span class="font-mono text-[9px] tracking-[0.1em] text-muted-foreground uppercase"
-                  >League results accepted</span
-                >
-                <span class="font-mono text-[10px] tabular-nums"
-                  >{leagueProgress.completed}/{leagueProgress.total}</span
-                >
+                <span class="font-mono text-[9px] tracking-[0.1em] text-muted-foreground uppercase">
+                  League results accepted
+                </span>
+                <span class="font-mono text-[10px] tabular-nums">
+                  {leagueProgress.completed}/{leagueProgress.total}
+                </span>
               </div>
               <SimulationProgress
                 class="mt-1 h-1.5"
@@ -291,8 +296,10 @@
             <button
               type="button"
               class="inline-flex min-h-11 items-center rounded-xl border border-primary/50 bg-primary/10 px-4 text-sm font-bold text-primary outline-none hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring"
-              onclick={onReport}>Open the final report</button
+              onclick={onReport}
             >
+              Open the final report
+            </button>
           </div>
         </Panel>
       {:else}
@@ -318,12 +325,12 @@
                   class="flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-line-soft px-3 py-2 text-left outline-none hover:border-primary focus-visible:ring-2 focus-visible:ring-ring"
                   onclick={() => openRegularSeasonBox(game.gameNumber)}
                 >
-                  <span class="font-mono text-[9px] text-muted-foreground uppercase"
-                    >G{game.gameNumber}</span
-                  >
-                  <span class="font-mono text-[9px] text-muted-foreground uppercase"
-                    >{game.summary.humanHome ? 'vs' : '@'}</span
-                  >
+                  <span class="font-mono text-[9px] text-muted-foreground uppercase">
+                    G{game.gameNumber}
+                  </span>
+                  <span class="font-mono text-[9px] text-muted-foreground uppercase">
+                    {game.summary.humanHome ? 'vs' : '@'}
+                  </span>
                   <span class="min-w-0 flex-1 truncate text-[11px] font-semibold">
                     {locked?.opponents.find(
                       (entry) => entry.team.teamId === game.summary.opponentId,
@@ -335,8 +342,10 @@
                   <span
                     class="rounded-full border px-2 py-0.5 font-mono text-[8px] font-bold uppercase {won
                       ? 'border-positive/40 bg-positive/10 text-positive'
-                      : 'border-negative/40 bg-negative/10 text-negative'}">{won ? 'W' : 'L'}</span
+                      : 'border-negative/40 bg-negative/10 text-negative'}"
                   >
+                    {won ? 'W' : 'L'}
+                  </span>
                 </button>
               </li>
             {/each}

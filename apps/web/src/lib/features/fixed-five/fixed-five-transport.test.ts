@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/await-thenable, @typescript-eslint/no-confusing-void-expression -- bun-types@1.4.4 declares .resolves/.rejects matchers as void; Bun docs require awaiting them */
+/* eslint-disable @typescript-eslint/no-confusing-void-expression -- bun-types@1.4.4 declares .resolves/.rejects matchers as void; Bun docs require awaiting them */
 import { describe, expect, it, mock } from 'bun:test';
 import {
   commandIdSchema,
@@ -452,8 +452,10 @@ describe('fixed-five supabase transport protocol pins', () => {
     }));
     harness.setRpc('fixed_five_commit_fallback', () => ({ stored: true, revision: 2 }));
     harness.setRpc('fixed_five_timeout_resolve', () => ({
-      resolved: true,
-      command_id: 'timeout-cmd',
+      accepted: true,
+      commandId: 'timeout-cmd',
+      ordinal: 7,
+      revision: 3,
     }));
     harness.setRpc('fixed_five_guest_remove', () => true);
     seedRoom(harness);
@@ -485,7 +487,14 @@ describe('fixed-five supabase transport protocol pins', () => {
     expect(fallback).toEqual({ stored: true, revision: 2 });
 
     const timeout = await transport.resolveTimeout(ROOM_ID);
-    expect(timeout?.commandId).toBe('timeout-cmd' as CommandId);
+    expect(timeout).toEqual({
+      roomId: ROOM_ID as Id,
+      commandId: 'timeout-cmd' as CommandId,
+      ordinal: 7,
+      accepted: true,
+      rejectionCode: null,
+      revision: 3,
+    });
 
     const snapshot = await transport.removeGuest(ROOM_ID, 'p2');
     expect(snapshot.roomId).toBe(ROOM_ID as Id);

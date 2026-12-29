@@ -91,9 +91,9 @@
           <tr class="font-mono text-[9px] tracking-[0.08em] text-muted-foreground uppercase">
             <th scope="col" class="sticky left-0 z-10 bg-card px-3 py-2 font-bold">Team</th>
             {#each periodNumbers as period (period)}
-              <th scope="col" class="px-2 py-2 text-right font-bold"
-                >{period <= 4 ? period : `OT${period - 4}`}</th
-              >
+              <th scope="col" class="px-2 py-2 text-right font-bold">
+                {period <= 4 ? period : `OT${period - 4}`}
+              </th>
             {/each}
             <th scope="col" class="px-3 py-2 text-right font-bold">T</th>
           </tr>

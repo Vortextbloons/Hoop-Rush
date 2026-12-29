@@ -90,7 +90,7 @@ That discipline is why seeds, replays, and "run it again" comparisons matter her
 
 ## Play locally
 
-Requires [Bun](https://bun.sh) **≥ 1.4.4** (see `package.json`).
+Requires [Bun](https://bun.sh) **≥ 1.5.0** (see `package.json`).
 
 ```bash
 bun install

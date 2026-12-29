@@ -758,7 +758,7 @@ export function derivePlayerRecord(input: DerivationInput): DerivedRecord {
     fieldGoalPct: fgPct ?? 0.45,
     threePointPct: threePct,
     freeThrowPct: ftPct ?? 0.75,
-    threePointAttemptRate: clampUnitInterval(threePointAttemptRate) ?? null,
+    threePointAttemptRate: clampUnitInterval(threePointAttemptRate),
     freeThrowAttemptRate: clampUnitInterval(Math.min(1, freeThrowAttemptRate)) ?? 0,
     threePointPctShrunk: threePctShrunk,
     freeThrowPctShrunk: ftPctShrunk,

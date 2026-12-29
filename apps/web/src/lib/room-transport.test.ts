@@ -38,27 +38,31 @@ describe('shared room row decoding', () => {
     expect(readyGameOrNull(5)).toBe(5);
   });
 
-  it('decodes ordinal-room deadlines with lobby defaults and rejects bad fallbacks to null', () => {
+  it('decodes complete ordinal-room deadlines and rejects partial or invalid rows', () => {
     const fallbackSchema = z.object({ kind: z.literal('ready') });
     const base = {
       roomId: idSchema.parse('room-1'),
       deadlineAt: '2026-01-01T00:00:00.000Z',
-      cursor: null,
+      cursor: 't3',
       participant: 'p2',
       fallback: { kind: 'ready' },
-      pickOrdinal: null,
+      pickOrdinal: 3,
       fallbackSchema,
-      participantOf: (value: string | null): 'p1' | 'p2' => (value === 'p2' ? 'p2' : 'p1'),
+      participantOf: (value: string): 'p1' | 'p2' | null =>
+        value === 'p1' || value === 'p2' ? value : null,
     };
     expect(decodeOrdinalRoomDeadline(base)).toEqual({
       roomId: idSchema.parse('room-1'),
-      cursor: 'lobby',
+      cursor: 't3',
       participantId: 'p2',
       deadlineAt: '2026-01-01T00:00:00.000Z',
       fallback: { kind: 'ready' },
-      pickOrdinal: 0,
+      pickOrdinal: 3,
     });
-    expect(decodeOrdinalRoomDeadline({ ...base, participant: 'other' })?.participantId).toBe('p1');
+    expect(decodeOrdinalRoomDeadline({ ...base, cursor: null })).toBeNull();
+    expect(decodeOrdinalRoomDeadline({ ...base, pickOrdinal: null })).toBeNull();
+    expect(decodeOrdinalRoomDeadline({ ...base, pickOrdinal: -1 })).toBeNull();
+    expect(decodeOrdinalRoomDeadline({ ...base, participant: 'other' })).toBeNull();
     expect(decodeOrdinalRoomDeadline({ ...base, fallback: { kind: 'nope' } })?.fallback).toBeNull();
     expect(decodeOrdinalRoomDeadline({ ...base, deadlineAt: null })).toBeNull();
   });
@@ -111,6 +115,7 @@ describe('shared room row decoding', () => {
       code: '1234',
       record: {
         room_id: 'room-1',
+        phase: 'lobby',
         revision: 3,
         expires_at: '2026-02-01T00:00:00.000Z',
         created_at: '2026-01-15T00:00:00.000Z',
@@ -130,9 +135,18 @@ describe('shared room row decoding', () => {
       expiresAt: '2026-02-01T00:00:00.000Z',
       createdAt: '2026-01-15T00:00:00.000Z',
     });
+    expect(() =>
+      decodeOrdinalPreview({
+        code: '1234',
+        record: { room_id: 'room-1', revision: 3 },
+        codeSchema,
+        parsePhase: (value) => value,
+        members: [{ participantId: 'p1' as const }, { participantId: 'p2' as const }],
+      }),
+    ).toThrow('preview failed: missing phase');
   });
 
-  it('forces the Fixed Five timeout ordinal only when asked', () => {
+  it('builds the shared timeout receipt shape', () => {
     const timeout = {
       roomId: idSchema.parse('room-1'),
       commandId: commandIdSchema.parse('timeout-cmd'),
@@ -144,6 +158,5 @@ describe('shared room row decoding', () => {
       accepted: true,
       rejectionCode: null,
     });
-    expect(makeTimeoutReceipt(timeout, -1).ordinal).toBe(-1);
   });
 });

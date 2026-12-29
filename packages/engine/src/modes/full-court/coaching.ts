@@ -153,23 +153,32 @@ function assertHierarchyRoster(
   }
 }
 
+function rotationWithoutRetiredRules(
+  rotation: FullCourtRotationPlanInput | undefined,
+): FullCourtRotationPlanInput | undefined {
+  if (rotation?.rules === undefined) return rotation;
+  const { rules: _retiredRules, ...rest } = rotation;
+  void _retiredRules;
+  return Object.keys(rest).length === 0 ? undefined : rest;
+}
+
 export function withFullCourtCoaching(
   team: FullCourtTeamGameInput,
   options: {
     readonly rotation?: FullCourtRotationPlanInput;
     readonly tactics?: FullCourtTactics;
+    /** Retired conditional rules are accepted for saved-plan compatibility and ignored. */
     readonly rules?: readonly FullCourtCoachingRule[];
     readonly hierarchy?: FullCourtOffensiveHierarchy;
     readonly defensiveMatchups?: FullCourtDefensiveMatchups;
   },
 ): FullCourtTeamGameInput {
-  const { rotation, tactics, rules, hierarchy, defensiveMatchups } = options;
-  const activeRules = rules?.length ? rules : undefined;
+  const { rotation, tactics, hierarchy, defensiveMatchups } = options;
+  const activeRotation = rotationWithoutRetiredRules(rotation);
   const activeMatchups = defensiveMatchups?.assignments.length ? defensiveMatchups : undefined;
   if (
-    rotation === undefined &&
+    activeRotation === undefined &&
     tactics === undefined &&
-    activeRules === undefined &&
     hierarchy === undefined &&
     activeMatchups === undefined
   ) {
@@ -178,16 +187,9 @@ export function withFullCourtCoaching(
   if (hierarchy !== undefined) {
     assertHierarchyRoster(hierarchy, new Set(team.roster.map((player) => player.playerId)));
   }
-  let rotationInput: FullCourtRotationPlanInput | undefined = rotation;
-  if (activeRules !== undefined) {
-    // Rules live beside the saved rotation in the coaching plan, but the engine
-    // plan takes them with the rotation input, so keep any team rotation intact.
-    const base = rotation ?? team.rotation;
-    rotationInput = { ...(base ?? {}), rules: [...(base?.rules ?? []), ...activeRules] };
-  }
   return {
     ...team,
-    ...(rotationInput === undefined ? {} : { rotation: rotationInput }),
+    ...(activeRotation === undefined ? {} : { rotation: activeRotation }),
     ...(tactics === undefined ? {} : { tactics }),
     ...(hierarchy === undefined ? {} : { hierarchy }),
     ...(activeMatchups === undefined ? {} : { defensiveMatchups: activeMatchups }),

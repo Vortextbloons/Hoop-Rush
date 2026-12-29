@@ -321,9 +321,9 @@
                   </span>
                   {#if player}
                     <span class="min-w-0">
-                      <span class="block truncate text-[11px] font-semibold"
-                        >{player.displayName}</span
-                      >
+                      <span class="block truncate text-[11px] font-semibold">
+                        {player.displayName}
+                      </span>
                       <span class="ui-micro">Filled</span>
                     </span>
                   {:else}
@@ -356,8 +356,10 @@
                   <button
                     type="button"
                     class="inline-flex min-h-11 items-center rounded-lg border border-line-strong px-3 text-xs font-semibold text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                    onclick={() => (protectMode = false)}>Cancel</button
+                    onclick={() => (protectMode = false)}
                   >
+                    Cancel
+                  </button>
                 {:else if draft.rerollsRemaining > 0}
                   <button
                     type="button"
@@ -489,8 +491,10 @@
             type="button"
             class="mt-3 inline-flex min-h-10 items-center rounded-lg border border-negative/50 px-3 text-xs font-bold uppercase"
             disabled={busy}
-            onclick={onDiscard}>Discard draft and start fresh</button
+            onclick={onDiscard}
           >
+            Discard draft and start fresh
+          </button>
         {/if}
       </Alert>
     {/if}
@@ -508,21 +512,27 @@
                 type="button"
                 class="inline-flex min-h-11 items-center rounded-lg bg-negative px-3 text-xs font-bold text-white outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
                 disabled={busy}
-                onclick={onDiscard}>Discard draft</button
+                onclick={onDiscard}
               >
+                Discard draft
+              </button>
               <button
                 type="button"
                 class="inline-flex min-h-11 items-center rounded-lg border border-line-strong px-3 text-xs font-semibold text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                onclick={() => (confirmAbandon = false)}>Cancel</button
+                onclick={() => (confirmAbandon = false)}
               >
+                Cancel
+              </button>
             </div>
           </div>
         {:else}
           <button
             type="button"
             class="text-[11px] text-muted-foreground underline underline-offset-4 outline-none hover:text-negative focus-visible:ring-2 focus-visible:ring-ring"
-            onclick={() => (confirmAbandon = true)}>Abandon draft</button
+            onclick={() => (confirmAbandon = true)}
           >
+            Abandon draft
+          </button>
         {/if}
       </div>
     {/if}

@@ -9,7 +9,6 @@
     type CapRushPlayerSeasonLine,
     type CapRushStoredGame,
     type HavocParticipantLine,
-    type HavocTeamResult,
   } from '@hoop-rush/data-contracts';
   import type { CapRushSeasonView } from '@hoop-rush/application/cap-rush';
   import { capRushPlayerSeasonLines } from '@hoop-rush/engine';
@@ -357,8 +356,10 @@
         <Button
           size="sm"
           class="text-muted-foreground hover:text-foreground"
-          onclick={() => (selectedGameNumber = null)}>Close box score</Button
+          onclick={() => (selectedGameNumber = null)}
         >
+          Close box score
+        </Button>
       </div>
 
       {#if humanTeam === null || opponentTeam === null}
@@ -437,9 +438,9 @@
       {@const pick = picksBySlot.get(line.slot) ?? null}
       {@const face = art !== null && pick !== null ? art.faceFor(pick.card.source) : null}
       <span class="flex min-w-0 items-center gap-2">
-        <span class="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[9px] font-bold"
-          >{line.slot}</span
-        >
+        <span class="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[9px] font-bold">
+          {line.slot}
+        </span>
         {#if art !== null}
           {#if face !== null}
             <PlayerFace
@@ -451,8 +452,10 @@
           {:else}
             <span
               class="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-surface-3 font-display text-xs font-extrabold text-muted-foreground"
-              aria-hidden="true">{initialsOf(line.displayName)}</span
+              aria-hidden="true"
             >
+              {initialsOf(line.displayName)}
+            </span>
           {/if}
         {/if}
         <span class="min-w-0">

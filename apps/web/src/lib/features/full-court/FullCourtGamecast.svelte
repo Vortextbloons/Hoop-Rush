@@ -446,8 +446,10 @@
           {#if finished}
             <button
               class="min-h-11 rounded-xl border border-primary px-4 font-bold text-primary"
-              onclick={onclose}>Continue</button
+              onclick={onclose}
             >
+              Continue
+            </button>
           {/if}
           <GamecastPlaybackControls
             {paused}
@@ -620,13 +622,13 @@
                 )}
                 <span class="ui-stats-player">
                   <span class="ui-stats-player-text">
-                    <span class="ui-stats-player-name"
-                      >{lineup.players
+                    <span class="ui-stats-player-name">
+                      {lineup.players
                         .map((player) => player.displayName)
                         .join(' · ')}{#if unitName !== null}<span class="text-accent">
-                          · {unitName}</span
-                        >{/if}</span
-                    >
+                          · {unitName}
+                        </span>{/if}
+                    </span>
                   </span>
                 </span>
               {/snippet}
@@ -647,10 +649,10 @@
                   {#if player !== undefined}
                     <FullCourtPortrait {player} {art} size="sm" />
                   {/if}
-                  <span
-                    >{player?.displayName ?? 'Player'}{injuryExitLabel(injury)} is expected to miss
-                    {injury.gamesMissed} games.</span
-                  >
+                  <span>
+                    {player?.displayName ?? 'Player'}{injuryExitLabel(injury)} is expected to miss
+                    {injury.gamesMissed} games.
+                  </span>
                 </li>
               {/each}
             </ul>
@@ -691,9 +693,9 @@
                   >
                     <FullCourtPortrait {player} {art} size="sm" />
                     <span class="ui-stats-player-text">
-                      <span class="ui-stats-player-name {isUserTeam ? 'text-primary' : ''}"
-                        >{player.displayName}</span
-                      >
+                      <span class="ui-stats-player-name {isUserTeam ? 'text-primary' : ''}">
+                        {player.displayName}
+                      </span>
                     </span>
                     <ArrowUpRight size={12} aria-hidden="true" class="text-muted-foreground" />
                   </button>
@@ -701,9 +703,9 @@
                   <span class="ui-stats-player">
                     <FullCourtPortrait {player} {art} size="sm" />
                     <span class="ui-stats-player-text">
-                      <span class="ui-stats-player-name {isUserTeam ? 'text-primary' : ''}"
-                        >{player.displayName}</span
-                      >
+                      <span class="ui-stats-player-name {isUserTeam ? 'text-primary' : ''}">
+                        {player.displayName}
+                      </span>
                     </span>
                   </span>
                 {/if}

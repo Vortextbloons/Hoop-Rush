@@ -122,19 +122,30 @@ export default defineConfig({
     },
   },
   build: {
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks(id) {
-          if (id.includes('node_modules/@supabase/')) return 'vendor-supabase';
-          if (id.includes('node_modules/bits-ui')) return 'vendor-bits-ui';
-          if (id.includes('node_modules/dexie')) return 'vendor-dexie';
-          if (id.includes('node_modules/@lucide/')) return 'vendor-lucide';
-          if (id.includes('packages/data-contracts') || id.includes('@hoop-rush/data-contracts'))
-            return 'hoop-data-contracts';
-          if (id.includes('packages/engine') || id.includes('@hoop-rush/engine'))
-            return isEngineSimModule(id) ? 'hoop-engine-sim' : 'hoop-engine-core';
-          if (id.includes('packages/persistence') || id.includes('@hoop-rush/persistence'))
-            return 'hoop-persistence';
+        codeSplitting: {
+          groups: [
+            {
+              debugName: 'hoop-manual-chunks',
+              name(id) {
+                if (id.includes('node_modules/@supabase/')) return 'vendor-supabase';
+                if (id.includes('node_modules/bits-ui')) return 'vendor-bits-ui';
+                if (id.includes('node_modules/dexie')) return 'vendor-dexie';
+                if (id.includes('node_modules/@lucide/')) return 'vendor-lucide';
+                if (
+                  id.includes('packages/data-contracts') ||
+                  id.includes('@hoop-rush/data-contracts')
+                )
+                  return 'hoop-data-contracts';
+                if (id.includes('packages/engine') || id.includes('@hoop-rush/engine'))
+                  return isEngineSimModule(id) ? 'hoop-engine-sim' : 'hoop-engine-core';
+                if (id.includes('packages/persistence') || id.includes('@hoop-rush/persistence'))
+                  return 'hoop-persistence';
+                return null;
+              },
+            },
+          ],
         },
       },
     },

@@ -120,7 +120,7 @@ export const peakPlayerSeasonSchema = z
     ({ seasonKey, eligibility }) =>
       eligibility.minimumTeamGames === minimumTeamGames(seasonKey) &&
       eligibility.teamGames >= eligibility.minimumTeamGames,
-    { path: ['eligibility'], message: 'Team games must meet the season minimum' },
+    { path: ['eligibility'], error: 'Team games must meet the season minimum' },
   );
 export type PeakPlayerSeason = z.infer<typeof peakPlayerSeasonSchema>;
 export const franchiseEraPoolSchema = z.object({

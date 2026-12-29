@@ -667,7 +667,7 @@ describe('FullCourtAdvanceSession playoffs', () => {
       },
       observer: seen.value,
     });
-    const request: FullCourtAdvanceRequest = playoffRequest({
+    const request = playoffRequest({
       view: playoffView({ nextGame: fixture, series: [previous, next] }),
       count: 1,
     });

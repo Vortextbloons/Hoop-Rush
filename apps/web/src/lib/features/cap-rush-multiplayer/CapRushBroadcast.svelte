@@ -1,8 +1,8 @@
 <script lang="ts">
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import type { CapRushArt } from '../cap-rush/cap-rush-art.js';
-  import { onMount } from 'svelte';
-  import { BROADCAST_TICK_MS, broadcastCursor } from './cap-rush-broadcast-playback.js';
+  import { onMount, untrack } from 'svelte';
+  import { LocalGamecastPlayback } from '#lib/gamecast/local-gamecast-playback.svelte.js';
   import type {
     HavocBattleInput,
     HavocBattleResult,
@@ -42,48 +42,25 @@
 
   const stream = $derived(new GamecastBattlePlaybackStream({ result, tape }));
   const total = $derived(stream.items.length);
-  let cursor = $state(0);
-  let playing = $state(true);
-  let playedMs = 0;
-  let startedAtMs = 0;
-  let timer: ReturnType<typeof setInterval> | null = null;
 
-  function stopClock(): void {
-    if (timer === null) return;
-    clearInterval(timer);
-    timer = null;
-  }
+  // Independent local playback: pause, skip, and replay move only this
+  // screen's cursor. The room's ack still happens once, from Continue below.
+  const playback = new LocalGamecastPlayback();
 
-  function startClock(): void {
-    if (cursor >= total) return;
-    startedAtMs = performance.now();
-    timer = setInterval(() => {
-      cursor = broadcastCursor(playedMs + performance.now() - startedAtMs, total, speed);
-      if (cursor >= total) {
-        playing = false;
-        stopClock();
-      }
-    }, BROADCAST_TICK_MS);
-  }
-
-  function togglePlayback(): void {
-    if (playing) {
-      playedMs += performance.now() - startedAtMs;
-      stopClock();
-    } else {
-      startClock();
-    }
-    playing = !playing;
-  }
-
-  onMount(() => {
-    startClock();
-    return stopClock;
+  $effect(() => {
+    const count = total;
+    untrack(() => playback.sync('cap-rush-broadcast', count));
   });
 
-  const frame = $derived(stream.frame(cursor));
-  const progress = $derived(total === 0 ? 1 : cursor / total);
-  const complete = $derived(cursor >= total);
+  onMount(() => {
+    playback.setSpeed(speed);
+    untrack(() => playback.sync('cap-rush-broadcast', total));
+    return playback.start();
+  });
+
+  const frame = $derived(stream.frame(playback.cursor));
+  const progress = $derived(total === 0 ? 1 : playback.progress);
+  const complete = $derived(total === 0 || playback.finished);
   const localSide = $derived(input.home.teamId === localTeamId ? 'home' : 'away');
   const label = $derived(
     kind === 'h2h' ? 'Head-to-head' : kind === 'playoff' ? 'Playoff' : 'Game review',
@@ -119,8 +96,9 @@
       class="min-w-0 break-words"
       class:text-primary={side === localSide}
       style:color={side !== localSide ? 'hsl(212 90% 62%)' : undefined}
-      >{input[side].displayName}</span
     >
+      {input[side].displayName}
+    </span>
   </span>
 {/snippet}
 
@@ -161,6 +139,13 @@
     <footer class="flex flex-wrap items-center justify-end gap-2">
       <button
         type="button"
+        class="inline-flex min-h-11 items-center justify-center rounded-xl border border-border px-4 text-sm font-bold outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        onclick={() => playback.replay()}
+      >
+        Watch again
+      </button>
+      <button
+        type="button"
         class="inline-flex min-h-11 items-center justify-center rounded-xl border border-primary/50 bg-primary/10 px-4 text-sm font-bold text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring"
         onclick={oncomplete}
       >
@@ -189,7 +174,12 @@
           {@render teamIdentity(localSide === 'home' ? 'away' : 'home')}
         </h2>
       </div>
-      <GamecastPlaybackControls paused={!playing} complete={false} ontoggle={togglePlayback}>
+      <GamecastPlaybackControls
+        paused={playback.paused}
+        complete={false}
+        ontoggle={() => playback.toggle()}
+        onskip={() => playback.skip()}
+      >
         {#snippet trailing()}
           <Button size="sm" tone="secondary" onclick={onclose}>Close</Button>
         {/snippet}

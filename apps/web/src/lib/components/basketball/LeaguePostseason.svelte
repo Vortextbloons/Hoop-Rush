@@ -164,8 +164,9 @@
           {#if index === 0}
             <span
               class="hidden text-center font-mono text-[10px] text-muted-foreground uppercase sm:order-2 sm:block"
-              >vs</span
             >
+              vs
+            </span>
           {/if}
         {/each}
       </div>
@@ -195,9 +196,9 @@
                 {/if}
               {/snippet}
               {#if game.flagLabel}
-                <span class="font-mono text-[8px] text-muted-foreground uppercase"
-                  >{game.flagLabel}</span
-                >
+                <span class="font-mono text-[8px] text-muted-foreground uppercase">
+                  {game.flagLabel}
+                </span>
               {/if}
             </PlayoffGameRow>
           {/each}

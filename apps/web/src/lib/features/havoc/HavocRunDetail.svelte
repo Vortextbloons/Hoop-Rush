@@ -53,9 +53,9 @@
         title={`${havocRecordLabel(run.havocWins, run.havocLosses)}${run.perfectSeason ? ' · 82–0' : ''}`}
       >
         {#snippet actions()}
-          {#if run.completionState === 'abandoned'}<Badge tone="neutral"
-              >Unsuccessful run preserved</Badge
-            >{/if}
+          {#if run.completionState === 'abandoned'}<Badge tone="neutral">
+              Unsuccessful run preserved
+            </Badge>{/if}
         {/snippet}
       </PageHeader>
       <p class="mt-1 text-sm text-muted-foreground" data-havoc-detail-comparison-status>

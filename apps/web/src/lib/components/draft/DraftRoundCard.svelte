@@ -135,9 +135,9 @@
         onclick={onRerollFranchise}
         class="flex min-h-11 min-w-0 flex-col items-center justify-center overflow-hidden rounded-lg bg-surface-2 px-2 py-2 text-center transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring hover:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-40 sm:flex-row sm:gap-2 sm:px-3"
       >
-        <span class="block w-full truncate text-[11px] font-semibold leading-tight sm:text-sm"
-          >Reroll franchise</span
-        >
+        <span class="block w-full truncate text-[11px] font-semibold leading-tight sm:text-sm">
+          Reroll franchise
+        </span>
         {#if franchiseRerollSpent}
           <span
             class="mt-0.5 shrink-0 font-mono text-[9px] font-bold tracking-[0.12em] text-muted-foreground uppercase sm:mt-0"
@@ -153,9 +153,9 @@
         onclick={onRerollEra}
         class="flex min-h-11 min-w-0 flex-col items-center justify-center overflow-hidden rounded-lg bg-surface-2 px-2 py-2 text-center transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring hover:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-40 sm:flex-row sm:gap-2 sm:px-3"
       >
-        <span class="block w-full truncate text-[11px] font-semibold leading-tight sm:text-sm"
-          >Reroll era</span
-        >
+        <span class="block w-full truncate text-[11px] font-semibold leading-tight sm:text-sm">
+          Reroll era
+        </span>
         {#if eraRerollSpent}
           <span
             class="mt-0.5 shrink-0 font-mono text-[9px] font-bold tracking-[0.12em] text-muted-foreground uppercase sm:mt-0"

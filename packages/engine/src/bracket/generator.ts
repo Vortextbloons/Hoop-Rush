@@ -125,7 +125,7 @@ export function bestLegalFiveWithin(
   const stars = [...pool].sort((a, b) => b.score - a.score).slice(0, 6);
   let best: SelectedFive | null = null;
   for (const star of [null, ...stars]) {
-    const five = bestFiveWithStar(pool, star ?? null, supportCap);
+    const five = bestFiveWithStar(pool, star, supportCap);
     if (five && (best === null || five.quality > best.quality)) best = five;
   }
   return best;

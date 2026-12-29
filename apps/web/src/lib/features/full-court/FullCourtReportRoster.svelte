@@ -39,7 +39,6 @@
     return { pointsFor, pointsAgainst, games, net: pointsFor - pointsAgainst };
   });
   let impactView = $state<'players' | 'fives'>('players');
-  let impactOrder = $state<'rate' | 'seasonValue'>('rate');
   let impactPlayerId = $state<string | null>(null);
   let showAllLineups = $state(false);
   const impact = $derived(
@@ -81,7 +80,6 @@
   lineups={seasonStats.lineups}
   {art}
   bind:impactView
-  bind:impactOrder
   bind:showAllLineups
   bind:impactPlayerId
 />

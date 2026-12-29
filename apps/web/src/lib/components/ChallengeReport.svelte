@@ -399,8 +399,10 @@
             <span
               class="font-mono text-[11px] font-bold tracking-widest uppercase {won
                 ? 'text-positive'
-                : 'text-primary'}">{won ? 'Win' : 'Loss'}</span
+                : 'text-primary'}"
             >
+              {won ? 'Win' : 'Loss'}
+            </span>
           </div>
           <p class="font-display mt-2 text-2xl font-extrabold tabular-nums">
             {game.home.box.points} <span class="text-muted-foreground">-</span>
@@ -554,50 +556,50 @@
             <h3 class="ui-label">Season summary</h3>
             <ul class="mt-3 flex flex-col gap-3 text-sm">
               <li class="flex items-center gap-3">
-                <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-surface-3"
-                  ><Gamepad2 class="h-4 w-4 text-muted-foreground" /></span
-                >
-                <span
-                  ><span class="block font-mono text-[10px] text-muted-foreground uppercase"
-                    >Mode</span
-                  ><span class="font-semibold">{modeLabel}</span></span
-                >
+                <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-surface-3">
+                  <Gamepad2 class="h-4 w-4 text-muted-foreground" />
+                </span>
+                <span>
+                  <span class="block font-mono text-[10px] text-muted-foreground uppercase">
+                    Mode
+                  </span><span class="font-semibold">{modeLabel}</span>
+                </span>
               </li>
               <li class="flex items-center gap-3">
-                <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-surface-3"
-                  ><Calendar class="h-4 w-4 text-muted-foreground" /></span
-                >
-                <span
-                  ><span class="block font-mono text-[10px] text-muted-foreground uppercase"
-                    >Season</span
-                  ><span class="font-semibold"
-                    >{franchiseLabel(run.franchiseId)} · {era?.label ?? run.eraId}</span
-                  ></span
-                >
+                <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-surface-3">
+                  <Calendar class="h-4 w-4 text-muted-foreground" />
+                </span>
+                <span>
+                  <span class="block font-mono text-[10px] text-muted-foreground uppercase">
+                    Season
+                  </span><span class="font-semibold">
+                    {franchiseLabel(run.franchiseId)} · {era?.label ?? run.eraId}
+                  </span>
+                </span>
               </li>
               <li class="flex items-center gap-3">
-                <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-surface-3"
-                  ><ShieldCheck class="h-4 w-4 text-muted-foreground" /></span
-                >
-                <span
-                  ><span class="block font-mono text-[10px] text-muted-foreground uppercase"
-                    >Games</span
-                  ><span class="font-semibold">{gamesPlayed} played</span></span
-                >
+                <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-surface-3">
+                  <ShieldCheck class="h-4 w-4 text-muted-foreground" />
+                </span>
+                <span>
+                  <span class="block font-mono text-[10px] text-muted-foreground uppercase">
+                    Games
+                  </span><span class="font-semibold">{gamesPlayed} played</span>
+                </span>
               </li>
               <li class="flex items-center gap-3">
-                <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-surface-3"
-                  ><Trophy class="h-4 w-4 text-muted-foreground" /></span
-                >
-                <span
-                  ><span class="block font-mono text-[10px] text-muted-foreground uppercase"
-                    >Record</span
-                  ><span class="font-semibold"
-                    >{#if record}{record.wins}–{record.losses}{run.outcome === 'perfect'
+                <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-surface-3">
+                  <Trophy class="h-4 w-4 text-muted-foreground" />
+                </span>
+                <span>
+                  <span class="block font-mono text-[10px] text-muted-foreground uppercase">
+                    Record
+                  </span><span class="font-semibold">
+                    {#if record}{record.wins}–{record.losses}{run.outcome === 'perfect'
                         ? ' · perfect'
-                        : ''}{:else}—{/if}</span
-                  ></span
-                >
+                        : ''}{:else}—{/if}
+                  </span>
+                </span>
               </li>
             </ul>
           </Panel>
@@ -633,9 +635,9 @@
                   size="md"
                 >
                   {#snippet actions()}
-                    <span class="font-mono text-[10px] text-muted-foreground"
-                      >Game {firstLoss.game.gameNumber}</span
-                    >
+                    <span class="font-mono text-[10px] text-muted-foreground">
+                      Game {firstLoss.game.gameNumber}
+                    </span>
                   {/snippet}
                 </SectionHeading>
               </div>
@@ -834,9 +836,9 @@
             <Panel as="section" aria-label="Season snapshot" padding="md">
               <SectionHeading title="Season snapshot" level={2} size="md">
                 {#snippet actions()}
-                  <span class="font-mono text-[10px] text-muted-foreground"
-                    >{gamesPlayed} games</span
-                  >
+                  <span class="font-mono text-[10px] text-muted-foreground">
+                    {gamesPlayed} games
+                  </span>
                 {/snippet}
               </SectionHeading>
               <StatGrid class="mt-4" columns={5} mobile={2}>
@@ -904,9 +906,9 @@
             <SectionHeading title="How your five won" level={2} size="md" />
             <ul class="mt-3 grid gap-2 text-sm sm:grid-cols-2">
               <li class="rounded-lg border border-border bg-surface-1 p-3">
-                <span class="font-semibold"
-                  >{explanation.turnoverBattleWins} of {run.games.length} games</span
-                >
+                <span class="font-semibold">
+                  {explanation.turnoverBattleWins} of {run.games.length} games
+                </span>
                 <span class="text-muted-foreground"> &nbsp;you won the turnover battle.</span>
               </li>
               <li class="rounded-lg border border-border bg-surface-1 p-3">
@@ -915,9 +917,9 @@
               </li>
               {#if explanation.zoneAdvantage}
                 <li class="rounded-lg border border-border bg-surface-1 p-3">
-                  <span class="font-semibold"
-                    >Your advantage came primarily {zoneName(explanation.zoneAdvantage.zone)}.</span
-                  >
+                  <span class="font-semibold">
+                    Your advantage came primarily {zoneName(explanation.zoneAdvantage.zone)}.
+                  </span>
                   <span class="text-muted-foreground">
                     &nbsp;You shot {zonePctLabel(explanation.zoneAdvantage.pct)} to your opponents'
                     {zonePctLabel(explanation.zoneAdvantage.opponentPct)} on {explanation.zoneAdvantage.attempts.toLocaleString()}

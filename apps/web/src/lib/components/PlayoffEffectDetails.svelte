@@ -124,18 +124,21 @@
   </p>
   <div class="mt-3 overflow-x-auto">
     <table class="w-full min-w-[28rem] text-left text-[11px]">
-      <caption class="sr-only"
-        >Opponent-adjusted expected and actual playoff production, evidence retained, and gameplay
-        effects</caption
-      >
+      <caption class="sr-only">
+        Opponent-adjusted expected and actual playoff production, evidence retained, and gameplay
+        effects
+      </caption>
       <thead class="font-mono text-[9px] text-muted-foreground uppercase">
-        <tr
-          ><th scope="col" class="py-2">Skill</th><th scope="col" class="p-2 text-right"
-            >Expected</th
-          ><th scope="col" class="p-2 text-right">Actual</th><th scope="col" class="p-2 text-right"
-            >Retained</th
-          ><th scope="col" class="p-2">Playoff effect</th></tr
-        >
+        <tr>
+          <th scope="col" class="py-2">Skill</th><th scope="col" class="p-2 text-right">
+            Expected
+          </th><th scope="col" class="p-2 text-right">Actual</th><th
+            scope="col"
+            class="p-2 text-right"
+          >
+            Retained
+          </th><th scope="col" class="p-2">Playoff effect</th>
+        </tr>
       </thead>
       <tbody>
         {#each rows as row (row.key)}
@@ -143,15 +146,15 @@
             <th scope="row" class="py-2 pr-2 font-medium">{row.label}</th>
             <td class="p-2 text-right font-mono tabular-nums">{row.expected}</td>
             <td class="p-2 text-right font-mono tabular-nums">{row.actual}</td>
-            <td class="p-2 text-right font-mono tabular-nums"
-              >{Math.round(row.weight * 100)}%
-              {#if row.attempts !== null}<span class="block text-[9px] text-muted-foreground"
-                  >{Math.round(row.attempts)} attempts</span
-                >{/if}</td
-            >
+            <td class="p-2 text-right font-mono tabular-nums">
+              {Math.round(row.weight * 100)}%
+              {#if row.attempts !== null}<span class="block text-[9px] text-muted-foreground">
+                  {Math.round(row.attempts)} attempts
+                </span>{/if}
+            </td>
             <td class="p-2">
-              <span class="font-bold"
-                >{row.unavailable
+              <span class="font-bold">
+                {row.unavailable
                   ? 'No usable sample'
                   : row.weight === 0
                     ? 'Insufficient predictive evidence'
@@ -159,11 +162,11 @@
                       ? 'Near neutral'
                       : (row.worse ? row.value < 0 : row.value > 0)
                         ? 'Bonus'
-                        : 'Penalty'}</span
-              >
-              <span class="mt-0.5 block font-mono text-[10px] text-muted-foreground"
-                >{row.effect}</span
-              >
+                        : 'Penalty'}
+              </span>
+              <span class="mt-0.5 block font-mono text-[10px] text-muted-foreground">
+                {row.effect}
+              </span>
             </td>
           </tr>
         {/each}

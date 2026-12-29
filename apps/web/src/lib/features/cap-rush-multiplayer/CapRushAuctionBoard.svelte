@@ -570,8 +570,10 @@
                   <span
                     class="inline-flex rounded-full border px-2 py-0.5 font-mono text-[9px] font-bold tracking-[0.06em] uppercase {capStatusClass(
                       projection.status,
-                    )}">{capStatusLabel(projection.status)}</span
+                    )}"
                   >
+                    {capStatusLabel(projection.status)}
+                  </span>
                   if this bid wins
                 </p>
               {/if}
@@ -647,9 +649,9 @@
               onclick={() => inspectPool(pool.index)}
             >
               <span class="font-mono text-xs font-bold">{pool.position}</span>
-              <span class="text-[8px] font-semibold tracking-wide uppercase"
-                >{poolStatusText(pool.status)}</span
-              >
+              <span class="text-[8px] font-semibold tracking-wide uppercase">
+                {poolStatusText(pool.status)}
+              </span>
             </button>
           </li>
         {/each}

@@ -103,7 +103,7 @@ test('rejects a scoring hierarchy naming a player outside the roster', async () 
   ).rejects.toThrow('The saved scoring hierarchy includes a player outside your roster.');
 });
 
-test('saves and reapplies a blueprint with portable scoring roles across runs without overwriting rotations or rules', async () => {
+test('saves and reapplies a blueprint with portable scoring roles across runs without overwriting the rotation', async () => {
   const saved: FullCourtBlueprint[] = [];
   const sourceRoster = Array.from({ length: 8 }, (_value, index) =>
     buildSimulationPlayer({
@@ -182,11 +182,13 @@ test('saves and reapplies a blueprint with portable scoring roles across runs wi
     roster: targetRoster,
   });
   expect(applied.plan.tactics).toEqual(blueprint.tactics);
+  // Starters, closing lineup and minute targets are untouched by applying.
   expect(applied.plan.rotation).toEqual(existingPlan.rotation);
-  expect(applied.plan.units).toEqual(existingPlan.units);
-  expect(applied.plan.rules).toEqual(existingPlan.rules);
   expect(applied.plan.staggerStars).toBe(true);
-  expect(applied.plan.interfaceLevel).toBe('mastermind');
+  // Retired extras are not carried into the applied plan.
+  expect(applied.plan.units).toBeUndefined();
+  expect(applied.plan.rules).toBeUndefined();
+  expect(applied.plan.interfaceLevel).toBeUndefined();
   expect(applied.plan.hierarchy).toEqual({
     primaryPlayerId: 'dst-3',
     secondaryPlayerId: 'dst-6',
@@ -210,7 +212,6 @@ test('saves and reapplies a blueprint with portable scoring roles across runs wi
   });
   expect(tacticsOnly.plan.hierarchy).toEqual(applied.plan.hierarchy);
   expect(tacticsOnly.plan.rotation).toEqual(existingPlan.rotation);
-  expect(tacticsOnly.plan.units).toEqual(existingPlan.units);
   expect(tacticsOnly.plan.staggerStars).toBe(true);
 });
 

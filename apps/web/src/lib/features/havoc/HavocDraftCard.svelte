@@ -85,19 +85,22 @@
             <div data-havoc-changed="true" data-havoc-rating={key}>
               <dt>{havocFieldLabel(key)}</dt>
               <dd>
-                <span>{card.source.profile.ratings[key]}</span><span aria-hidden="true">→</span
-                ><strong
+                <span>{card.source.profile.ratings[key]}</span><span aria-hidden="true">
+                  →
+                </span><strong
                   class:reduced={card.effective.ratings[key] < card.source.profile.ratings[key]}
-                  >{card.effective.ratings[key]}</strong
                 >
+                  {card.effective.ratings[key]}
+                </strong>
               </dd>
             </div>
           {/each}
           {#if physical.heightInches !== physical.baselineHeightInches}<div>
               <dt>Height{physical.baselineHeightSource === 'estimated' ? ' (est. base)' : ''}</dt>
               <dd>
-                <span>{physical.baselineHeightInches}″</span><span aria-hidden="true">→</span
-                ><strong>{physical.heightInches}″</strong>
+                <span>{physical.baselineHeightInches}″</span><span aria-hidden="true">
+                  →
+                </span><strong>{physical.heightInches}″</strong>
               </dd>
             </div>{/if}
           {#if physical.wingspanDeltaInches !== 0}<div>
@@ -110,8 +113,9 @@
             {#each affectedTendencies as key (key)}<div>
                 <dt>{havocFieldLabel(key)}</dt>
                 <dd>
-                  <span>{card.source.profile.tendencies[key]}</span><span aria-hidden="true">→</span
-                  ><strong>{card.effective.tendencies[key]}</strong>
+                  <span>{card.source.profile.tendencies[key]}</span><span aria-hidden="true">
+                    →
+                  </span><strong>{card.effective.tendencies[key]}</strong>
                 </dd>
               </div>{/each}
           </dl>{/if}
@@ -125,8 +129,10 @@
         <summary>Full player & power details</summary>
         <p class="mb-3" data-havoc-effective-height>
           Height: {physical.heightInches} in · Baseline: {physical.baselineHeightInches} in {#if physical.baselineHeightSource === 'estimated'}<span
-              data-havoc-estimated>(estimated)</span
-            >{/if} · Wingspan: +{physical.wingspanDeltaInches} in
+              data-havoc-estimated
+            >
+              (estimated)
+            </span>{/if} · Wingspan: +{physical.wingspanDeltaInches} in
         </p>
         <dl class="h-rating-grid">
           {#each REQUIRED_RATING_KEYS as key (key)}<div
@@ -162,9 +168,8 @@
       disabled={busy || unavailable}
       onclick={() => onPick(card.cardId)}
       aria-label="Draft {card.source.displayName} — {card.nickname}"
-      >{unavailable
-        ? 'Power already drafted'
-        : `Draft ${card.source.displayName.split(' ').at(-1)}`}</Button
     >
+      {unavailable ? 'Power already drafted' : `Draft ${card.source.displayName.split(' ').at(-1)}`}
+    </Button>
   </div>
 </article>

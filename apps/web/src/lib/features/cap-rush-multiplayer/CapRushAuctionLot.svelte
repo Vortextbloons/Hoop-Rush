@@ -113,18 +113,22 @@
     {:else}
       <span
         class="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-surface-3 font-display text-xs font-extrabold text-muted-foreground"
-        aria-hidden="true">{initials}</span
+        aria-hidden="true"
       >
+        {initials}
+      </span>
     {/if}
     <span class="min-w-0 flex-1">
       <span class="flex items-baseline justify-between gap-1">
-        <span class="min-w-0 truncate font-display text-xs leading-tight font-extrabold sm:text-sm"
-          >{player.displayName}</span
-        >
+        <span class="min-w-0 truncate font-display text-xs leading-tight font-extrabold sm:text-sm">
+          {player.displayName}
+        </span>
         <span
           class="shrink-0 font-mono text-[10px] font-bold text-muted-foreground tabular-nums"
-          aria-label={`Overall ${String(player.originalOverall)}`}>{player.originalOverall}</span
+          aria-label={`Overall ${String(player.originalOverall)}`}
         >
+          {player.originalOverall}
+        </span>
       </span>
       <span
         class="mt-0.5 flex min-w-0 items-center gap-1 font-mono text-[8px] text-muted-foreground"
@@ -137,10 +141,10 @@
             className="h-3.5 w-3.5"
           />
         {/if}
-        <span class="truncate uppercase"
-          >{team?.abbreviation ?? franchiseAbbreviation(player.franchiseId)} ·
-          {player.seasonKey}</span
-        >
+        <span class="truncate uppercase">
+          {team?.abbreviation ?? franchiseAbbreviation(player.franchiseId)} ·
+          {player.seasonKey}
+        </span>
       </span>
     </span>
   </span>
@@ -149,12 +153,15 @@
     <span
       class="rounded border px-1 py-0.5 font-mono text-[8px] font-bold tracking-[0.06em] uppercase {bucketClass(
         player.bucket,
-      )}">{bucketLabel(player.bucket)}</span
+      )}"
     >
+      {bucketLabel(player.bucket)}
+    </span>
     <span
       class="rounded border border-line-soft bg-surface-1 px-1 py-0.5 font-mono text-[8px] font-bold tracking-[0.06em] text-muted-foreground uppercase"
-      >{player.position}</span
     >
+      {player.position}
+    </span>
     <span
       class="rounded border px-1.5 py-0.5 font-mono text-[9px] font-bold tracking-[0.06em] uppercase {state ===
       'you-lead'
@@ -163,26 +170,34 @@
           ? 'border-negative/60 bg-negative/20 text-negative'
           : state === 'sold-to-you'
             ? 'border-positive/40 bg-positive/10 text-positive'
-            : 'border-line-soft bg-surface-1 text-muted-foreground'}">{stateLabel}</span
+            : 'border-line-soft bg-surface-1 text-muted-foreground'}"
     >
+      {stateLabel}
+    </span>
   </span>
 
   <span class="mt-auto flex items-end justify-between gap-1 border-t border-line-soft pt-1.5">
     <span class="flex min-w-0 flex-col">
-      <span class="font-mono text-[8px] font-bold tracking-[0.08em] text-muted-foreground uppercase"
-        >{offerLabel}</span
+      <span
+        class="font-mono text-[8px] font-bold tracking-[0.08em] text-muted-foreground uppercase"
       >
+        {offerLabel}
+      </span>
       <span
         class="font-mono text-xs font-bold tabular-nums sm:text-sm"
         class:lot-pulse={pulse}
-        class:text-negative={state === 'outbid'}>{money(offerDollars)}</span
+        class:text-negative={state === 'outbid'}
       >
+        {money(offerDollars)}
+      </span>
     </span>
     <span class="flex min-w-0 flex-col items-end">
       <span
         class="font-mono text-[10px] font-semibold tabular-nums"
-        class:text-negative={clock.urgent}>{clock.label}</span
+        class:text-negative={clock.urgent}
       >
+        {clock.label}
+      </span>
       {#if extended}
         <span class="font-mono text-[8px] font-bold uppercase text-accent">Extended</span>
       {:else}

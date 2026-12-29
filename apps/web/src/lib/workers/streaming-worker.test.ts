@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/await-thenable, @typescript-eslint/no-confusing-void-expression -- bun-types@1.4.4 declares .resolves/.rejects matchers as void; Bun docs require awaiting them */
 import { describe, expect, it } from 'bun:test';
 import { FakeWorker } from '#lib/testing/fake-worker.js';
 import { StreamingWorkerRunner, type StreamingWorkerSpec } from './streaming-worker.js';

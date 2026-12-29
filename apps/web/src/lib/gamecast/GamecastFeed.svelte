@@ -90,8 +90,10 @@
               <span
                 class="bc-feed-pts"
                 class:text-negative={line.points < 0}
-                data-negative={line.points < 0}>{line.points > 0 ? '+' : ''}{line.points}</span
+                data-negative={line.points < 0}
               >
+                {line.points > 0 ? '+' : ''}{line.points}
+              </span>
             {/if}
           {/if}
         </li>

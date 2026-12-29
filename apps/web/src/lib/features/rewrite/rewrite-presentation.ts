@@ -1,6 +1,5 @@
 import {
   REWRITE_SYSTEMS,
-  type RewriteCoaching,
   type RewriteEmphasis,
   type RewriteFidelityGrade,
   type RewriteFocus,
@@ -12,12 +11,7 @@ import {
   type RewriteTeam,
   type RewriteTier,
 } from '@hoop-rush/data-contracts';
-import {
-  computeRewriteMinutePlan,
-  rewriteAwards,
-  rewriteLeaderboards,
-  rewriteTeamStats,
-} from '@hoop-rush/engine';
+import { rewriteAwards, rewriteLeaderboards, rewriteTeamStats } from '@hoop-rush/engine';
 import type { RewriteRunSummary } from '@hoop-rush/persistence';
 
 export {
@@ -95,7 +89,6 @@ export function overallRingColor(ovr: number): string {
 
 export type RewriteAwardBoard = ReturnType<typeof rewriteAwards>['awards'][number];
 export type RewriteLeaderboard = ReturnType<typeof rewriteLeaderboards>[number];
-type RewriteMinutePlan = ReturnType<typeof computeRewriteMinutePlan>;
 export type RewriteTeamStats = ReturnType<typeof rewriteTeamStats>;
 
 export const REWRITE_EMPHASIS_OPTIONS: readonly {
@@ -188,10 +181,6 @@ export function systemName(id: string): string {
   return REWRITE_SYSTEMS.find((system) => system.id === id)?.name ?? id;
 }
 
-export function systemTagline(id: string): string {
-  return REWRITE_SYSTEMS.find((system) => system.id === id)?.tagline ?? '';
-}
-
 export function emphasisLabel(value: RewriteEmphasis): string {
   return REWRITE_EMPHASIS_OPTIONS.find((option) => option.value === value)?.label ?? value;
 }
@@ -262,10 +251,6 @@ export function findPlayer(
 export function formatSigned(value: number, digits = 1): string {
   const rounded = Number(value.toFixed(digits));
   return `${rounded > 0 ? '+' : ''}${rounded.toFixed(digits)}`;
-}
-
-export function formatOne(value: number): string {
-  return value.toFixed(1);
 }
 
 export function formatPct(value: number, digits = 0): string {
@@ -358,13 +343,6 @@ export function phaseLabel(state: RewriteRunState): string {
   if (state.status === 'completed') return 'Season complete';
   if (state.completedRegularSlots >= 82) return 'Postseason';
   return `Game ${String(state.completedRegularSlots + 1)} of 82`;
-}
-
-export function minutePlanFor(
-  scenario: RewriteScenario,
-  coaching: RewriteCoaching,
-): RewriteMinutePlan {
-  return computeRewriteMinutePlan(scenario, coaching);
 }
 
 export type RewriteStampState = 'unplayed' | 'in-progress' | 'matched' | 'rewrote' | 'fell-short';

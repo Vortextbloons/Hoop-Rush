@@ -36,13 +36,12 @@
     onDismiss: () => void;
   } = $props();
 
-  const userGames = $derived(report.games);
-  const lastGame = $derived(userGames.at(-1) ?? null);
+  const lastGame = $derived(report.games.at(-1) ?? null);
   const isPlayoff = $derived(report.kind === 'playoff');
-  const playoffRoundLabel = $derived(userGames.at(-1)?.roundLabel ?? 'Playoffs');
+  const playoffRoundLabel = $derived(report.games.at(-1)?.roundLabel ?? 'Playoffs');
   const title = $derived.by(() => {
     if (isPlayoff) {
-      if (userGames.length > 1) return `${playoffRoundLabel} Complete`;
+      if (report.games.length > 1) return `${playoffRoundLabel} Complete`;
       return 'Playoff Game Complete';
     }
     if (report.simulatedSlots > 1) return `Sim ${String(report.simulatedSlots)} Complete`;
@@ -52,12 +51,12 @@
     let wins = 0;
     let losses = 0;
     let marginSum = 0;
-    for (const entry of userGames) {
+    for (const entry of report.games) {
       if (entry.won) wins += 1;
       else losses += 1;
       marginSum += entry.userPoints - entry.opponentPoints;
     }
-    const avgMargin = userGames.length === 0 ? 0 : marginSum / userGames.length;
+    const avgMargin = report.games.length === 0 ? 0 : marginSum / report.games.length;
     return { wins, losses, avgMargin };
   });
 
@@ -72,7 +71,7 @@
     <div class="rw-br-head-left">
       <p class="bcast-kicker">
         SIMULATION REPORT
-        {#if userGames.length > 1}
+        {#if report.games.length > 1}
           · <span
             class="rw-br-span"
             data-good={stretchStats.wins >= stretchStats.losses ? 'true' : 'false'}
@@ -84,9 +83,9 @@
       </p>
       <div class="rw-br-title-row">
         <h3 class="rw-br-title">{title}</h3>
-        {#if userGames.length > 1}
+        {#if report.games.length > 1}
           <div class="rw-br-dots" aria-hidden="true">
-            {#each userGames as g (g.game.gameId)}
+            {#each report.games as g (g.game.gameId)}
               <i data-won={g.won ? 'true' : 'false'}></i>
             {/each}
           </div>
@@ -122,9 +121,9 @@
       </ul>
     {/if}
 
-    {#if userGames.length > 0}
+    {#if report.games.length > 0}
       <div class="rw-br-games">
-        {#each userGames as entry (entry.game.gameId)}
+        {#each report.games as entry (entry.game.gameId)}
           {@const side = userSideOf(entry.game, scenario.teamId)}
           {@const opp = teamOf(scenario, entry.opponentTeamId)}
           {@const starPerformer =

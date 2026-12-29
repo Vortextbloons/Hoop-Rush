@@ -46,6 +46,7 @@ import {
 import {
   createRoomTransport,
   decodeMemberPair,
+  makeTimeoutReceiptWithoutOrdinal,
   readyGameOrNull,
   type RoomTransportOptions,
 } from '#lib/room-transport.js';
@@ -263,7 +264,7 @@ function roomRowToSnapshot(
   const versions = havocMultiplayerVersionLocksSchema.parse(row.versions);
   const settings = havocMultiplayerRoomSettingsSchema.parse({
     schemaVersion: HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION,
-    variant: row.variant,
+    variant: havocMultiplayerVariantSchema.parse(row.variant),
     versions,
   });
   let broadcast: HavocMultiplayerRoomSnapshot['broadcast'] = null;
@@ -338,7 +339,7 @@ function previewSnapshot(
   record: Record<string, unknown>,
 ): HavocMultiplayerRoomSnapshot {
   const versions = havocMultiplayerVersionLocksSchema.parse(record['versions']);
-  const variant = havocMultiplayerVariantSchema.parse(record['variant'] ?? 'standard');
+  const variant = havocMultiplayerVariantSchema.parse(record['variant']);
   const phase = havocMultiplayerPhaseSchema.parse(
     typeof record['phase'] === 'string' ? record['phase'] : 'lobby',
   );
@@ -415,7 +416,7 @@ export function createHavocMultiplayerTransport(
     }
     const versions = havocMultiplayerVersionLocksSchema.parse(row.versions);
     const rootSeed = seedSchema.parse(row.root_seed);
-    const variant = havocMultiplayerVariantSchema.parse(row.variant ?? 'standard');
+    const variant = havocMultiplayerVariantSchema.parse(row.variant);
     const settingsKey = JSON.stringify([row.id, rootSeed, variant, versions]);
     const cached = replayedDraft?.settingsKey === settingsKey ? replayedDraft : null;
     if (cached?.rows === commandRows) return cached.draft;
@@ -486,17 +487,8 @@ export function createHavocMultiplayerTransport(
       },
       receiptSchema: havocMultiplayerVerificationReceiptSchema,
       verificationReceiptId: (receipt) => (receipt as { receiptId: string }).receiptId,
-      timeoutAcceptedField: 'accepted',
-      timeoutReceipt: (timeout) => ({
-        roomId: timeout.roomId,
-        commandId: timeout.commandId,
-        accepted: true,
-        rejectionCode: null,
-        revision: timeout.revision,
-      }),
+      timeoutReceipt: (timeout) => makeTimeoutReceiptWithoutOrdinal(timeout),
       parsePhase: (value) => havocMultiplayerPhaseSchema.parse(value),
-      completeFallbackPhase: 'championship',
-      failFallbackPhase: 'integrity-failed',
       transientEventSchema: havocMultiplayerTransientEventSchema,
       sync: async (client, roomId, afterOrdinal) => {
         const cached = acceptedLog?.roomId === roomId ? acceptedLog.rows : [];

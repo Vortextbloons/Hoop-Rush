@@ -1,9 +1,4 @@
-import {
-  createEngineContext,
-  createGameInput,
-  createGameBatchSimulator,
-  type EngineContext,
-} from '@hoop-rush/engine';
+import { createEngineContext, createGameInput, createGameBatchSimulator } from '@hoop-rush/engine';
 import type { GameResult } from '@hoop-rush/data-contracts';
 import { workerMessageSchema, workerRequestSchema } from '@hoop-rush/data-contracts';
 import * as worker from '../lib/workers/worker-protocol';
@@ -26,7 +21,7 @@ worker.listenForWorkerRequests(
     currentRequestId = request.requestId;
     requestToken += 1;
     const token = requestToken;
-    const context: EngineContext = createEngineContext({
+    const context = createEngineContext({
       engineVersion: request.engineVersion,
     });
     void (async () => {

@@ -172,19 +172,22 @@
   <div class="flex flex-wrap items-center gap-2">
     <span
       class="rounded-lg border border-line-soft bg-surface-1 px-2.5 py-1 font-mono text-[10px] uppercase"
-      >{recordLabel(record.wins, record.losses)}</span
     >
+      {recordLabel(record.wins, record.losses)}
+    </span>
     {#if record.seed !== null}
       <span
         class="rounded-lg border border-line-soft bg-surface-1 px-2.5 py-1 font-mono text-[10px] uppercase"
-        >Seed {record.seed}</span
       >
+        Seed {record.seed}
+      </span>
     {/if}
     {#if isUserTeam}
       <span
         class="rounded-lg border border-accent/40 bg-accent/10 px-2.5 py-1 font-mono text-[10px] text-accent uppercase"
-        >{capStatusLabel(locked.payrollStatus)} · {formatMillions(locked.payrollDollars)}</span
       >
+        {capStatusLabel(locked.payrollStatus)} · {formatMillions(locked.payrollDollars)}
+      </span>
     {/if}
   </div>
 
@@ -211,8 +214,9 @@
             {:else}
               <span
                 class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-surface-3 font-display text-[8px] font-bold"
-                >{initialsOf(starter.source.displayName)}</span
               >
+                {initialsOf(starter.source.displayName)}
+              </span>
             {/if}
             {#if playoffRow !== null}
               <button
@@ -227,8 +231,10 @@
             {:else}
               <span
                 class="min-w-0 truncate text-[11px] font-semibold"
-                title={starter.source.displayName}>{starter.source.displayName}</span
+                title={starter.source.displayName}
               >
+                {starter.source.displayName}
+              </span>
             {/if}
           </span>
         {/snippet}
@@ -242,9 +248,9 @@
         Playoff form
       </p>
       {#if playoffCoverage.withEvidence > 0}
-        <span class="font-mono text-[10px] tabular-nums text-muted-foreground"
-          >{playoffCoverage.withEvidence}/{playoffCoverage.total} sampled</span
-        >
+        <span class="font-mono text-[10px] tabular-nums text-muted-foreground">
+          {playoffCoverage.withEvidence}/{playoffCoverage.total} sampled
+        </span>
       {/if}
     </div>
     <p class="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
@@ -295,9 +301,9 @@
                   {game.home ? 'vs' : '@'}
                 </td>
                 <td class="w-full min-w-0 px-2 py-1.5">
-                  <span class="block truncate text-[11px]" title={opponentName(game.opponentId)}
-                    >{opponentName(game.opponentId)}</span
-                  >
+                  <span class="block truncate text-[11px]" title={opponentName(game.opponentId)}>
+                    {opponentName(game.opponentId)}
+                  </span>
                 </td>
                 <td class="px-3 py-1.5 text-right">
                   {#if game.result !== null && onGameSelect}

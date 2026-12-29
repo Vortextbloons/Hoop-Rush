@@ -118,13 +118,13 @@
         aria-label={`${labelOf(box.side)} box score`}
       >
         <header class="hm-box-head">
-          <span class="hm-box-label" data-side={box.side}
-            >{#if teamIdentity}{@render teamIdentity(box.side)}{:else}{labelOf(box.side)}{/if}</span
-          >
+          <span class="hm-box-label" data-side={box.side}>
+            {#if teamIdentity}{@render teamIdentity(box.side)}{:else}{labelOf(box.side)}{/if}
+          </span>
           {#if box.bonusPoints !== 0}
-            <span class="hm-box-bonus" data-negative={box.bonusPoints < 0}
-              >Team bonus {box.bonusPoints > 0 ? `+${box.bonusPoints}` : box.bonusPoints}</span
-            >
+            <span class="hm-box-bonus" data-negative={box.bonusPoints < 0}>
+              Team bonus {box.bonusPoints > 0 ? `+${box.bonusPoints}` : box.bonusPoints}
+            </span>
           {/if}
           <strong class="hm-box-score" data-negative={box.score < 0}>{statOf(box.score)}</strong>
         </header>
@@ -149,9 +149,9 @@
                 <span class="ui-stats-player-text">
                   <span class="ui-stats-player-name">{line.displayName}</span>
                   <span class="ui-micro">{line.slot}</span>
-                  {#if topPoints > 0 && line.points === topPoints}<span class="hm-top-scorer"
-                      >Top scorer</span
-                    >{/if}
+                  {#if topPoints > 0 && line.points === topPoints}<span class="hm-top-scorer">
+                      Top scorer
+                    </span>{/if}
                 </span>
               </span>
             {/snippet}

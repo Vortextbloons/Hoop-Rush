@@ -50,14 +50,17 @@
           <TogglePill
             active={speed === option}
             aria-label={`Playback speed ${option} times`}
-            onclick={() => onspeedchange?.(option)}>{option}×</TogglePill
+            onclick={() => onspeedchange?.(option)}
           >
+            {option}×
+          </TogglePill>
         {/each}
       </span>
     {/if}
     {#if onskip !== null}
-      <Button {size} tone="secondary" disabled={skipDisabled} onclick={onskip}>Skip to final</Button
-      >
+      <Button {size} tone="secondary" disabled={skipDisabled} onclick={onskip}>
+        Skip to final
+      </Button>
     {/if}
   {/if}
 </div>

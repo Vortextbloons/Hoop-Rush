@@ -48,7 +48,6 @@ import { SeriesRoomSession } from '../multiplayer/series-room-session.ts';
 
 const AUTO_START_RETRY_MS = 5000;
 const GAME_READY_WINDOW_MS = 60_000;
-const GAME_RESULTS_HOLD_MS = 60_000;
 
 export type ReactionKey = 'hype' | 'clap' | 'cold' | 'wow';
 
@@ -201,7 +200,6 @@ export class DraftDuelSession extends SeriesRoomSession<
   constructor(deps: DraftDuelSessionDeps) {
     super(deps, {
       retryMs: AUTO_START_RETRY_MS,
-      holdMs: GAME_RESULTS_HOLD_MS,
       readyWindowMs: GAME_READY_WINDOW_MS,
     });
   }

@@ -410,12 +410,19 @@ export abstract class SeriesRoomSession<
 
   continueAfterGame(): void {
     if (this.disposed) return;
-    const output = this.currentOutput();
-    if (!output) return;
-    this.seriesFlow.playback.approve(output.gameNumber);
-    this.pendingReady.schedule(output.gameNumber + 1);
+    const phase = this.phase();
+    if (phase === 'preparing-game' || phase === 'lineup-showdown') {
+      if (!this.localReady()) void this.readyForNextGame();
+      return;
+    }
+    if (phase !== 'broadcasting' && phase !== 'game-results') return;
+    const gameNumber = this.currentGameNumber();
+    if (gameNumber === null) return;
+    this.seriesFlow.approve(gameNumber);
+    this.pendingReady.schedule(gameNumber + 1);
     this.maybeReadyNextGame();
     this.maybeProposeOrConfirm();
+    this.publish();
   }
 
   protected phase(): TMode['phase'] {
@@ -468,16 +475,11 @@ export abstract class SeriesRoomSession<
     return this.seriesFlow.readyCountdown(this.opponentReady(), this.readyWindowMs, this.now);
   }
 
-  protected continueApproved(gameNumber: number): boolean {
-    return this.seriesFlow.continueApproved(gameNumber, this.seriesFlow.holdMs);
-  }
-
   protected awaitingContinue(): boolean {
     const output = this.currentOutput();
     return this.seriesFlow.awaitingContinue({
       phase: this.phase(),
       gameNumber: output?.gameNumber ?? null,
-      approved: output !== null && this.continueApproved(output.gameNumber),
     });
   }
 
@@ -515,7 +517,6 @@ export abstract class SeriesRoomSession<
     const gameNumber = output?.gameNumber ?? null;
     this.seriesFlow.coordinateGame({
       phase: this.phase(),
-      progress: this.progress,
       busy: this.busy,
       selfId: this.participantId,
       output,

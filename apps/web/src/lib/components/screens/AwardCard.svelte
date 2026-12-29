@@ -8,6 +8,8 @@
     subtitle = null,
     sealLabel,
     sealPending = false,
+    sealIcon = true,
+    animated = true,
     decided = false,
     userHighlight = false,
     index = 0,
@@ -20,6 +22,8 @@
     subtitle?: string | null;
     sealLabel: string;
     sealPending?: boolean;
+    sealIcon?: boolean;
+    animated?: boolean;
     decided?: boolean;
     userHighlight?: boolean;
     index?: number;
@@ -33,6 +37,7 @@
   class={['bcast-award-card', className]}
   data-decided={decided ? 'true' : undefined}
   data-user={userHighlight ? 'true' : undefined}
+  data-animated={animated ? 'true' : undefined}
   style={`--bcast-award-index: ${index}`}
 >
   <div class="bcast-award-head">
@@ -43,7 +48,7 @@
       {/if}
     </div>
     <span class="bcast-award-seal" data-pending={sealPending ? 'true' : undefined}>
-      {#if !sealPending}<Trophy size={13} aria-hidden="true" />{/if}{sealLabel}
+      {#if sealIcon && !sealPending}<Trophy size={13} aria-hidden="true" />{/if}{sealLabel}
     </span>
   </div>
   {#if children !== null}
@@ -60,12 +65,15 @@
     border: 1px solid rgb(255 255 255 / 0.11);
     border-radius: 0.25rem;
     background: linear-gradient(160deg, #191b23 0%, #111218 80%);
+  }
+
+  .bcast-award-card[data-animated='true'] {
     animation: bcast-award-in 420ms var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
     animation-delay: calc(var(--bcast-award-index, 0) * 40ms);
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .bcast-award-card {
+    .bcast-award-card[data-animated='true'] {
       animation: none;
     }
   }

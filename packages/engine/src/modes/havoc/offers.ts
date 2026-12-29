@@ -27,10 +27,7 @@ import {
 import { swapAt, type Rng } from '../../sim/rng.ts';
 import { compareStrings } from '../../domain/math.ts';
 import { HavocCatalogCoverageError } from './api.ts';
-import type {
-  GenerateHavocOffer as GenerateHavocOfferSignature,
-  GenerateHavocOfferInput,
-} from './api.ts';
+import type { GenerateHavocOffer as GenerateHavocOfferSignature } from './api.ts';
 import type { HavocCompatibleBundle } from './compatibility.ts';
 import { enumerateHavocBundles, havocBundleSpecialistCategories } from './compatibility.ts';
 import { generateHavocNickname } from './nicknames.ts';
@@ -194,7 +191,7 @@ function matchGroups(
 }
 
 export const GenerateHavocOffer: GenerateHavocOfferSignature = (
-  input: GenerateHavocOfferInput,
+  input,
   environment,
 ): HavocDraftOffer => {
   const { catalog, runSeed, round, slot, offerIndex, draftedClaimKeys, rerollUsed } = input;

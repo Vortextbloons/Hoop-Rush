@@ -167,7 +167,7 @@ export const projectionModelArtifactSchema = z
         }),
       )
       .refine((references) => Object.keys(references).length >= 1, {
-        message: 'the model must carry at least one era reference set',
+        error: 'the model must carry at least one era reference set',
       }),
     scales: z.record(z.string().min(1).max(64), projectionComponentScaleSchema),
     componentWeights: z.record(z.string().min(1).max(64), z.number().min(0)),

@@ -430,7 +430,7 @@ export class CapRushMultiplayerSession {
       ].sort((left, right) => left.ordinal - right.ordinal);
       this.commands = merged;
     }
-    this.state = snapshot.state ?? createCapRushMultiplayerState(snapshot.rootSeed ?? null);
+    this.state = snapshot.state ?? createCapRushMultiplayerState(snapshot.rootSeed);
     this.events.publish();
   }
 

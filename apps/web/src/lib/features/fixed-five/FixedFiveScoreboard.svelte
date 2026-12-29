@@ -20,42 +20,43 @@
     {@const profile = profiles.find((item) => item.participantId === id)}
     <div class={['player-seat', { yours: id === selfId, empty: !member }]}>
       <div class="seat-top">
-        <span class="player-avatar"
-          >{#if profile}{profile.avatar === 'ball'
+        <span class="player-avatar">
+          {#if profile}{profile.avatar === 'ball'
               ? '🏀'
               : profile.avatar === 'crown'
                 ? '👑'
                 : profile.name.slice(0, 2).toUpperCase()}{:else if member}<UserRound
               size={21}
               aria-hidden="true"
-            />{:else}<Users size={21} aria-hidden="true" />{/if}</span
-        >
+            />{:else}<Users size={21} aria-hidden="true" />{/if}
+        </span>
         <div class="player-name">
           <strong
             class:profile-blue={profile?.nameColor === 'blue'}
             class:profile-orange={profile?.nameColor === 'orange'}
-            >{profile?.name ?? (id === selfId ? 'You' : member ? 'Opponent' : 'Open seat')}</strong
-          ><small
-            >{id === 'p1' ? 'Room host' : member ? 'Challenger' : 'Waiting for a challenger'}</small
           >
+            {profile?.name ?? (id === selfId ? 'You' : member ? 'Opponent' : 'Open seat')}
+          </strong><small>
+            {id === 'p1' ? 'Room host' : member ? 'Challenger' : 'Waiting for a challenger'}
+          </small>
         </div>
-        {#if member}<span class={['presence', { online: member.online }]}
-            ><span aria-hidden="true"></span>{member.online ? 'Online' : 'Offline'}</span
-          >{/if}
+        {#if member}<span class={['presence', { online: member.online }]}>
+            <span aria-hidden="true"></span>{member.online ? 'Online' : 'Offline'}
+          </span>{/if}
       </div>
       {#if member && snapshot.phase !== 'lobby'}
         <div class="seat-progress">
-          <span
-            >{member.locked || member.picksCommitted === 5
+          <span>
+            {member.locked || member.picksCommitted === 5
               ? 'Five is set'
               : drafting
                 ? 'Building lineup'
-                : 'Lineup'}<strong>{member.picksCommitted}/5</strong></span
-          >
+                : 'Lineup'}<strong>{member.picksCommitted}/5</strong>
+          </span>
           <div class="pick-pips" aria-label={`${member.picksCommitted} of 5 picks made`}>
-            {#each [0, 1, 2, 3, 4] as pick (pick)}<span class:filled={pick < member.picksCommitted}
-                >{#if pick < member.picksCommitted}<Check size={11} aria-hidden="true" />{/if}</span
-              >{/each}
+            {#each [0, 1, 2, 3, 4] as pick (pick)}<span class:filled={pick < member.picksCommitted}>
+                {#if pick < member.picksCommitted}<Check size={11} aria-hidden="true" />{/if}
+              </span>{/each}
           </div>
         </div>
       {/if}

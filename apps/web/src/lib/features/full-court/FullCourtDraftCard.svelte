@@ -64,8 +64,10 @@
         <span
           class="rounded border px-1 py-0.5 font-mono text-[8px] font-bold uppercase {bucketClass(
             bucket,
-          )}">{bucketLabel(bucket)}</span
+          )}"
         >
+          {bucketLabel(bucket)}
+        </span>
       {/if}
       {#if row.onRoster}
         <Badge tone="positive">Signed</Badge>

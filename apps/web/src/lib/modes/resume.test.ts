@@ -67,7 +67,9 @@ describe('home resume entries', () => {
   });
 
   it('keeps classic checkpoint priority over a drafting state', () => {
-    const draft = { status: 'drafting', round: 3 } as never;
+    const draft = { status: 'drafting', round: 3 } as unknown as Parameters<
+      typeof classicResumeEntry
+    >[1];
     expect(classicResumeEntry(checkpoint('classic', 4, 1), draft)).toEqual({
       href: 'classic/challenge/',
       label: 'Resume season',

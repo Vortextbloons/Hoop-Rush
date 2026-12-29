@@ -103,9 +103,10 @@ export function fullCourtTestInput(input: {
   readonly awayAvailability?: readonly FullCourtAvailabilityEntry[];
 }): FullCourtGameInput {
   const away = input.awayRoster ?? fullCourtTestRoster('away', 8, () => ({ rating: 72 }));
+  const seed = seedSchema.safeParse(input.seed);
   return {
     schemaVersion: 1,
-    seed: typeof input.seed === 'string' ? fullCourtTestSeed(input.seed) : input.seed,
+    seed: seed.success ? seed.data : fullCourtTestSeed(input.seed),
     gameNumber: 1,
     dataVersion: 'data-v1',
     profile: DEFAULT_ERA_SIM_PROFILE,

@@ -42,8 +42,10 @@
     {:else if fallbackInitials !== null}
       <span
         class="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-surface-3 font-display text-sm font-extrabold"
-        aria-hidden="true">{fallbackInitials}</span
+        aria-hidden="true"
       >
+        {fallbackInitials}
+      </span>
     {/if}
     <div class="min-w-0">
       {#if metaLabel !== null}

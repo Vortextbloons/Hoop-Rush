@@ -14,7 +14,7 @@ export const fullCourtSeasonCheckpointRecordSchema = z
     checkpoint: fullCourtSeasonCheckpointSchema,
   })
   .refine((row) => row.runId === row.checkpoint.runId, {
-    message: 'Full Court season checkpoint run ID differs from its key',
+    error: 'Full Court season checkpoint run ID differs from its key',
   });
 export type StoredFullCourtSeasonCheckpoint = z.infer<typeof fullCourtSeasonCheckpointRecordSchema>;
 
@@ -29,6 +29,6 @@ export const fullCourtSeasonScoreRecordSchema = z
     ({ gameId, score }) =>
       gameId === score.gameId &&
       score.gameId === capRushLeagueGameId(score.slot, score.homeTeamId, score.awayTeamId),
-    { message: 'Full Court season game ID does not match its fixture' },
+    { error: 'Full Court season game ID does not match its fixture' },
   );
 export type StoredFullCourtSeasonScore = z.infer<typeof fullCourtSeasonScoreRecordSchema>;

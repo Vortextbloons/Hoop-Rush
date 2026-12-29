@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/await-thenable, @typescript-eslint/no-confusing-void-expression -- bun-types@1.4.4 declares .resolves/.rejects matchers as void; Bun docs require awaiting them */
 import { describe, expect, it, mock } from 'bun:test';
 import {
   DRAFT_DUEL_AUTOPICK_VERSION,
@@ -204,6 +203,19 @@ describe('draft-duel supabase transport protocol pins', () => {
     await expect(transport.preview('99x9')).rejects.toThrow(/invalid-code:/);
   });
 
+  it('rejects join and lifecycle responses missing deployed fields', async () => {
+    const { harness, transport } = setupTransport();
+    harness.setRpc('draft_duel_room_join', () => ({ room_id: ROOM_ID, code: '4321' }));
+    seedRoom(harness);
+    await expect(transport.join('4321')).rejects.toThrow('join failed: room membership missing');
+    harness.setRpc('draft_duel_complete', () => ({ completed: true }));
+    await expect(transport.complete(ROOM_ID, 'receipt-1')).rejects.toThrow(
+      'complete failed: missing phase',
+    );
+    harness.setRpc('draft_duel_fail', () => ({ failed: true }));
+    await expect(transport.fail(ROOM_ID)).rejects.toThrow('fail failed: missing phase');
+  });
+
   it('submitCommand pins p_expected_revision without p_actor and maps camelCase rejections', async () => {
     const { harness, transport } = setupTransport();
     harness.setRpc('draft_duel_command_submit', () => ({
@@ -388,7 +400,7 @@ describe('draft-duel supabase transport protocol pins', () => {
 
   it('verification, fallback, timeout, and guest removal keep their RPC shapes', async () => {
     const { harness, transport } = setupTransport();
-    harness.setRpc('draft_duel_verification_challenge', () => ({ challenge: 'challenge-1' }));
+    harness.setRpc('draft_duel_verification_challenge', () => 'challenge-1');
     harness.setRpc('draft_duel_verification_submit', () => ({
       accepted: true,
       receiptId: 'receipt-1',

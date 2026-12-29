@@ -415,9 +415,9 @@
     <div class="w-full max-w-56">
       <div class="flex items-baseline justify-between gap-3">
         <span class="ui-label text-muted-foreground">Roster</span>
-        <span class="font-mono text-sm font-bold tabular-nums"
-          >{summary.rosterCount} / {maxRosterSize}</span
-        >
+        <span class="font-mono text-sm font-bold tabular-nums">
+          {summary.rosterCount} / {maxRosterSize}
+        </span>
       </div>
       <div
         class="mt-1.5 flex h-2.5 items-stretch gap-0.5"
@@ -964,9 +964,9 @@
             </div>
 
             <details bind:this={rosterDetails}>
-              <summary class="cursor-pointer px-3 py-3 text-sm font-semibold"
-                >View signed players</summary
-              >
+              <summary class="cursor-pointer px-3 py-3 text-sm font-semibold">
+                View signed players
+              </summary>
               {#if rosterPicks.length === 0}
                 <EmptyState
                   surface="none"

@@ -149,7 +149,7 @@ describe('cap rush AI-league simulation', () => {
       const input = battleInputOf(locked, entry);
       expect(Object.isFrozen(input.profile), entry.gameId).toBe(true);
       expect(havocBattleGameInputDigest(input), entry.gameId).toBe(
-        canonicalJsonDataDigest('havoc-battle-input-v1:', input as never),
+        canonicalJsonDataDigest('havoc-battle-input-v1:', input),
       );
     }
   }, 120_000);

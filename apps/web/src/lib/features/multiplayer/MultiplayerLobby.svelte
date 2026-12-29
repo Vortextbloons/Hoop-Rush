@@ -246,8 +246,10 @@
           tone="secondary"
           size="sm"
           disabled={busy || !lobby.canStart}
-          onclick={() => coordinator.session.removeOpponent()}>Remove opponent</Button
+          onclick={() => coordinator.session.removeOpponent()}
         >
+          Remove opponent
+        </Button>
       {/if}
       <Button tone="secondary" size="sm" disabled={busy} onclick={leaveLobby}>Leave lobby</Button>
     </RoomShell>
@@ -305,16 +307,19 @@
             aria-pressed={view === 'create'}
             class={`flex items-center justify-center gap-1.5 border-b-2 px-2.5 py-4 text-xs font-semibold ${view === 'create' ? 'border-primary bg-surface-2 text-foreground' : 'border-transparent text-muted-foreground'}`}
             disabled={busy}
-            onclick={createRoom}>Create a room</button
+            onclick={createRoom}
           >
+            Create a room
+          </button>
           <button
             type="button"
             aria-pressed={view === 'join'}
             class={`flex items-center justify-center gap-1.5 border-b-2 px-2.5 py-4 text-xs font-semibold ${view === 'join' ? 'border-primary bg-surface-2 text-foreground' : 'border-transparent text-muted-foreground'}`}
             disabled={busy}
             onclick={() => switchView('join')}
-            ><LogIn size={15} aria-hidden="true" /> Join a room</button
           >
+            <LogIn size={15} aria-hidden="true" /> Join a room
+          </button>
         </div>
       {/if}
       <div class="p-5.5 max-[1199px]:p-4.5 max-[760px]:p-5.5">

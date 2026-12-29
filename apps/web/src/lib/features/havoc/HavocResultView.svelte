@@ -81,14 +81,17 @@
         {#snippet primary()}
           {#if !resultState.busy}<Button
               data-havoc-run-normal
-              onclick={() => void resultState.runNormalSeason()}>Finish season report</Button
+              onclick={() => void resultState.runNormalSeason()}
             >
+              Finish season report
+            </Button>
           {:else}<Button
               tone="secondary"
               disabled={resultState.cancelling}
               onclick={() => void resultState.cancelComparison()}
-              >{resultState.cancelling ? 'Pausing...' : 'Pause report preparation'}</Button
             >
+              {resultState.cancelling ? 'Pausing...' : 'Pause report preparation'}
+            </Button>
           {/if}
         {/snippet}
       </ActionRow>
@@ -195,9 +198,9 @@
 
       <ActionRow class="mt-2">
         {#snippet primary()}
-          <ActionLink href={resolve('havoc/')}
-            >Draft another squad <ArrowRight size={18} /></ActionLink
-          >
+          <ActionLink href={resolve('havoc/')}>
+            Draft another squad <ArrowRight size={18} />
+          </ActionLink>
         {/snippet}
         {#snippet tertiary()}
           <ActionLink tone="ghost" href={resolve('havoc/history/')}>Run history</ActionLink>
@@ -211,9 +214,9 @@
       {/if}
 
       <div>
-        <ActionLink tone="ghost" href={resolve('/havoc/history/[runId]', { runId: run.runId })}
-          >Open full saved report</ActionLink
-        >
+        <ActionLink tone="ghost" href={resolve('/havoc/history/[runId]', { runId: run.runId })}>
+          Open full saved report
+        </ActionLink>
       </div>
     </ResultScreen>
   {/if}

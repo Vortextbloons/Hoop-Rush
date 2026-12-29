@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'bun:test';
-import { cachedAssets, type CachedAssets } from './cached-assets';
+import { cachedAssets } from './cached-assets';
 
 async function settled<T>(promise: Promise<T>): Promise<{ value: T } | { error: unknown }> {
   try {
@@ -18,7 +18,7 @@ describe('cached assets', () => {
           resolve = yes;
         }),
     );
-    const assets: CachedAssets<string> = cachedAssets<string>(build);
+    const assets = cachedAssets<string>(build);
     const first = assets.load();
     const second = assets.load();
     expect(build).toHaveBeenCalledTimes(1);
@@ -33,7 +33,7 @@ describe('cached assets', () => {
       .fn<() => Promise<string>>()
       .mockRejectedValueOnce(new Error('offline'))
       .mockResolvedValue('catalog');
-    const assets: CachedAssets<string> = cachedAssets<string>(build);
+    const assets = cachedAssets<string>(build);
     const failed = await settled(assets.load());
     expect(failed).toHaveProperty('error');
     expect(await settled(assets.load())).toEqual({ value: 'catalog' });

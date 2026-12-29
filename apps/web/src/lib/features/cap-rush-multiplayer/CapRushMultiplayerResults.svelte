@@ -341,9 +341,9 @@
                     teamExternalId={team.teamExternalId}
                     className="h-9 w-9"
                   />
-                {:else}<span class="team-initials" aria-hidden="true"
-                    >{initialsOf(detail.displayName)}</span
-                  >{/if}
+                {:else}<span class="team-initials" aria-hidden="true">
+                    {initialsOf(detail.displayName)}
+                  </span>{/if}
               </div>
             {/snippet}
           </SectionHeading>
@@ -404,9 +404,9 @@
             </dl>
             {#if detail.payrollStatus !== null}
               <div class="penalty-note">
-                <span class="cap-badge {capStatusClass(detail.payrollStatus)}"
-                  >{capStatusLabel(detail.payrollStatus)}</span
-                >
+                <span class="cap-badge {capStatusClass(detail.payrollStatus)}">
+                  {capStatusLabel(detail.payrollStatus)}
+                </span>
                 <p class="mt-2 text-xs font-semibold">
                   {apronPenaltyTitle(detail.payrollStatus)}
                 </p>
@@ -517,9 +517,9 @@
                 fallbackInitials={initialsOf(award.winner.displayName)}
               />
             {:else if award.winner !== null}
-              <span class="mvp-initials" aria-hidden="true"
-                >{initialsOf(award.winner.displayName)}</span
-              >
+              <span class="mvp-initials" aria-hidden="true">
+                {initialsOf(award.winner.displayName)}
+              </span>
             {/if}
           {/snippet}
         </MvpCard>

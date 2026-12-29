@@ -44,7 +44,7 @@ describe('Full Court coaching rules', () => {
     );
   });
 
-  it('merges rules into the team rotation and leaves an empty plan unchanged', () => {
+  it('ignores retired rules instead of merging them into the team rotation', () => {
     const team = {
       teamId: 'home',
       displayName: 'Home',
@@ -61,10 +61,15 @@ describe('Full Court coaching rules', () => {
     ]).rules;
     if (rules === undefined) throw new Error('expected rules');
 
-    const merged = withFullCourtCoaching(team, { rules });
-    expect(merged.rotation?.startingFive).toEqual(IDS.slice(0, 5));
-    expect(merged.rotation?.rules).toEqual(rules);
+    expect(withFullCourtCoaching(team, { rules })).toBe(team);
     expect(withFullCourtCoaching(team, { rules: [] })).toBe(team);
+    const units = [{ name: 'Bench five', playerIds: IDS.slice(0, 5) }];
+    const merged = withFullCourtCoaching(team, {
+      rotation: { ...team.rotation, units, rules },
+    });
+    expect(merged.rotation?.startingFive).toEqual(IDS.slice(0, 5));
+    expect(merged.rotation?.units).toEqual(units);
+    expect(merged.rotation?.rules).toBeUndefined();
   });
 
   it('validates the scoring hierarchy against the roster', () => {

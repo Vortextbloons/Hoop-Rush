@@ -33,6 +33,7 @@
     onready,
     awaitingContinue,
     oncontinue,
+    onreplay = null,
     players = {},
     manifest = null,
   }: {
@@ -47,6 +48,8 @@
     onready: () => void;
     awaitingContinue: boolean;
     oncontinue: () => void;
+    /** Local-only rewatch; never repeats the room's ready/continue action. */
+    onreplay?: (() => void) | null;
     players?: Record<string, GamecastPlayer>;
     manifest?: HoopRushManifest | null;
   } = $props();
@@ -276,9 +279,9 @@
       <section class="box" data-side={panel.side} aria-label={`${panel.label} box score`}>
         <header class="box-head">
           <span class="box-team" data-side={panel.side}>{panel.label}</span>
-          <Badge tone={panel.won ? 'positive' : 'neutral'} data-won={panel.won}
-            >{panel.won ? 'W' : 'L'}</Badge
-          >
+          <Badge tone={panel.won ? 'positive' : 'neutral'} data-won={panel.won}>
+            {panel.won ? 'W' : 'L'}
+          </Badge>
           <strong class="box-score">{panel.team.box.points}</strong>
         </header>
         <div class="box-scroll">
@@ -330,13 +333,22 @@
   <footer class="ready">
     {#if seasonBroadcast}
       <p class="ready-line">Season resumes automatically.</p>
+      {#if onreplay !== null}
+        <Button tone="secondary" onclick={onreplay}>Watch again</Button>
+      {/if}
     {:else if awaitingContinue}
       <div class="ready-copy">
         <p class="ready-line">Review the box score, then continue when ready.</p>
       </div>
+      {#if onreplay !== null}
+        <Button tone="secondary" onclick={onreplay}>Watch again</Button>
+      {/if}
       <Button tone="primary" onclick={oncontinue}>Continue</Button>
     {:else if seriesOver}
       <p class="ready-line">Series complete.</p>
+      {#if onreplay !== null}
+        <Button tone="secondary" onclick={onreplay}>Watch again</Button>
+      {/if}
     {:else if nextGameNumber !== null}
       <div class="ready-copy">
         <p class="ready-line">
@@ -357,6 +369,9 @@
           </p>
         {/if}
       </div>
+      {#if onreplay !== null}
+        <Button tone="secondary" onclick={onreplay}>Watch again</Button>
+      {/if}
       <Button tone="primary" disabled={localReady || !canReady} onclick={onready}>
         {readyLabel}
       </Button>

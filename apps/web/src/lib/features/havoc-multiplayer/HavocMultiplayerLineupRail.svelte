@@ -50,9 +50,9 @@
               />
             </div>
             <span class="hm-rail-name">{slot.displayName}</span>
-            <span class="hm-rail-mutations" title={mutationEntriesSummary(slot.mutations)}
-              >{mutationEntriesSummary(slot.mutations)}</span
-            >
+            <span class="hm-rail-mutations" title={mutationEntriesSummary(slot.mutations)}>
+              {mutationEntriesSummary(slot.mutations)}
+            </span>
           </div>
         </li>
       {/each}

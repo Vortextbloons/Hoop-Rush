@@ -207,20 +207,20 @@
             franchiseId={source?.franchiseId}
             seasonKey={source?.seasonKey}
           />
-          <span
-            ><span class="h-player-name">{player.displayName}</span><span class="h-player-caption"
-              >{player.slot}{comparison.mvp.slot === player.slot ? ' / MVP' : ''} / View details</span
-            ></span
-          >
+          <span>
+            <span class="h-player-name">{player.displayName}</span><span class="h-player-caption">
+              {player.slot}{comparison.mvp.slot === player.slot ? ' / MVP' : ''} / View details
+            </span>
+          </span>
         </button>
       {/snippet}
       {#snippet cell(player, column)}
         {@const view = statCell(player, column.key)}
         {#if view}
           <span class="h-box-value">{view.value}</span>
-          <span class="h-box-delta" class:better={view.better} class:worse={view.worse}
-            >{view.delta}</span
-          >
+          <span class="h-box-delta" class:better={view.better} class:worse={view.worse}>
+            {view.delta}
+          </span>
         {/if}
       {/snippet}
     </PlayerStatsTable>
@@ -304,17 +304,17 @@
         {@const power = comparison.mutations.find((value) => value.mutationId === entry.mutationId)}
         <li>
           <details>
-            <summary
-              >{mutationNameOf(
+            <summary>
+              {mutationNameOf(
                 entry.mutationId,
               )}{#if power !== undefined && mutationTierOf(entry.mutationId) !== 1}<span
                   class="text-xs leading-relaxed text-muted-foreground"
                 >
                   · {formatSignedPoints(power.pointsDelta)} direct pts{power.ownerCount > 1
                     ? ' across all owners'
-                    : ''}</span
-                >{/if}</summary
-            >
+                    : ''}
+                </span>{/if}
+            </summary>
             <p class="text-xs leading-relaxed text-muted-foreground">
               {mutationDescriptionOf(entry.mutationId)}
             </p>

@@ -28,7 +28,6 @@ import {
   decodeOrdinalPreview,
   decodeOrdinalRoomDeadline,
   makeOrdinalReceipt,
-  makeTimeoutReceipt,
   readyGameOrNull,
   type RoomTransportOptions,
 } from '#lib/room-transport.js';
@@ -111,7 +110,8 @@ function roomRowToSnapshot(
     fallback: row.deadline_fallback,
     pickOrdinal: row.deadline_pick_ordinal,
     fallbackSchema: draftDuelCommandPayloadSchema,
-    participantOf: (value): DraftDuelParticipantId => (value === 'p2' ? 'p2' : 'p1'),
+    participantOf: (value): DraftDuelParticipantId | null =>
+      value === 'p1' || value === 'p2' ? value : null,
   });
   const settings = draftDuelRoomSettingsSchema.parse({
     schemaVersion: 1,
@@ -216,11 +216,7 @@ export function createDraftDuelTransport(
       receipt: (command, result, commandId): DraftDuelCommandReceipt =>
         makeOrdinalReceipt(command.roomId, result, commandId, true),
       receiptSchema: draftDuelVerificationReceiptSchema,
-      timeoutAcceptedField: 'accepted',
-      timeoutReceipt: (timeout) => makeTimeoutReceipt(timeout),
       parsePhase: (value) => draftDuelRoomPhaseSchema.parse(value),
-      completeFallbackPhase: 'championship',
-      failFallbackPhase: 'championship',
       transientEventSchema: draftDuelTransientEventSchema,
       transientRoomId: (event: DraftDuelTransientEvent) => event.roomId,
     },

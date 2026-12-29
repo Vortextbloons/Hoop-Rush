@@ -219,9 +219,9 @@
               fallbackInitials={player.firstName[0]! + player.lastName[0]!}
             />
             <span class="min-w-0 flex-1">
-              <span class="block truncate text-sm font-bold leading-tight"
-                >{player.displayName}</span
-              >
+              <span class="block truncate text-sm font-bold leading-tight">
+                {player.displayName}
+              </span>
               <span
                 class="block truncate font-mono text-[10px] leading-tight text-muted-foreground"
               >

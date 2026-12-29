@@ -15,9 +15,7 @@ import { playableSlotGroups } from '../../domain/positions.ts';
 import { defaultFullCourtCoachingRotation, fullCourtIsRosterFive } from './coaching.ts';
 
 const SLOT_LABELS = ['PG', 'SG', 'SF', 'PF', 'C'] as const;
-const AMBIGUITY_SCORE_EPSILON = 0.5;
 const FLOOR_GENERAL_MIN_PLAYMAKING = 48;
-const FLOOR_GENERAL_CROSS_GROUP_PLAYMAKING = 62;
 
 export interface FullCourtBlueprintRotationRef {
   readonly startingFive?: readonly string[];
@@ -68,34 +66,35 @@ function assertUniqueRoster(roster: readonly SimulationPlayer[]): Map<string, Si
   return byId;
 }
 
+/** Starters in slot order, then bench by minute target (staff rotation when no custom one is given). */
 function resolveRotationSlots(
   roster: readonly SimulationPlayer[],
   rotation: FullCourtBlueprintRotationRef | undefined,
 ): ResolvedSlots {
   const byId = assertUniqueRoster(roster);
-  const customStarters = rotation?.startingFive;
-  const customMinutes = rotation?.minuteTargets;
-  const hasValidCustom =
-    customStarters !== undefined &&
-    customMinutes !== undefined &&
-    fullCourtIsRosterFive(customStarters, new Set(byId.keys()));
-
-  const activeRotation = hasValidCustom
-    ? { startingFive: customStarters, minuteTargets: customMinutes }
-    : defaultFullCourtCoachingRotation({
-        teamId: 'blueprint',
-        displayName: 'Blueprint',
-        roster,
-      });
-
-  const starters = activeRotation.startingFive.map((id) => {
+  const custom =
+    rotation?.startingFive !== undefined &&
+    rotation.minuteTargets !== undefined &&
+    fullCourtIsRosterFive(rotation.startingFive, new Set(byId.keys()))
+      ? rotation
+      : undefined;
+  const fallback = defaultFullCourtCoachingRotation({
+    teamId: 'blueprint',
+    displayName: 'Blueprint',
+    roster,
+  });
+  const active = {
+    startingFive: custom?.startingFive ?? fallback.startingFive,
+    minuteTargets: custom?.minuteTargets ?? fallback.minuteTargets,
+  };
+  const starters = active.startingFive.map((id) => {
     const player = byId.get(id);
     if (player === undefined) throw new Error('The rotation includes a player outside the roster.');
     return player;
   });
-  const starterSet = new Set(activeRotation.startingFive);
+  const starterSet = new Set(active.startingFive);
   const minutesById = new Map<string, number>(
-    roster.map((player) => [player.playerId, activeRotation.minuteTargets[player.playerId] ?? 0]),
+    roster.map((player) => [player.playerId, active.minuteTargets[player.playerId] ?? 0]),
   );
   const bench = roster
     .filter((player) => !starterSet.has(player.playerId))
@@ -105,21 +104,14 @@ function resolveRotationSlots(
         compareStrings(left.displayName, right.displayName) ||
         compareStrings(left.playerId, right.playerId),
     );
-  const starterSlotById = new Map(starters.map((player, index) => [player.playerId, index]));
-  const benchIndexById = new Map(bench.map((player, index) => [player.playerId, index]));
-
   return {
-    rotationSource: hasValidCustom ? 'custom' : 'automatic',
+    rotationSource: custom === undefined ? 'automatic' : 'custom',
     starters,
     bench,
-    starterSlotById,
-    benchIndexById,
+    starterSlotById: new Map(starters.map((player, index) => [player.playerId, index])),
+    benchIndexById: new Map(bench.map((player, index) => [player.playerId, index])),
     minutesById,
   };
-}
-
-function positionsLabel(positions: readonly Position[]): string {
-  return [...positions].join('/');
 }
 
 function formatRoleRefLabel(ref: FullCourtBlueprintRoleRef): string {
@@ -127,161 +119,104 @@ function formatRoleRefLabel(ref: FullCourtBlueprintRoleRef): string {
     const pos = SLOT_LABELS[ref.slot] ?? '';
     return `Starter ${String(ref.slot + 1)}${pos === '' ? '' : ` (${pos})`}`;
   }
-  if (ref.kind === 'bench-slot') {
-    return `Bench ${String(ref.benchIndex + 1)}`;
-  }
-  const parts: string[] = [];
-  if (ref.preferredPositions !== undefined) parts.push(positionsLabel(ref.preferredPositions));
-  if (ref.archetype !== undefined) parts.push(ref.archetype);
-  return parts.length === 0 ? 'Role fit' : `Role fit (${parts.join(' · ')})`;
+  if (ref.kind === 'bench-slot') return `Bench ${String(ref.benchIndex + 1)}`;
+  return ref.preferredPositions === undefined
+    ? 'Best fit'
+    : `Best fit (${[...ref.preferredPositions].join('/')})`;
 }
 
-function playmakingSkillOf(player: SimulationPlayer): number {
+function playmakingOf(player: SimulationPlayer): number {
   const r = player.ratings;
   return r.passing * 0.42 + r.ballHandling * 0.36 + r.offensiveIq * 0.22;
 }
 
-function effectiveOverallOf(player: SimulationPlayer): number {
-  const explicit = player.overall ?? player.ratingProfile?.canonicalOverall;
-  if (explicit !== undefined) return explicit;
-  const r = player.ratings;
-  return (
-    r.insideScoring * 0.25 +
-    r.closeShot * 0.2 +
-    r.midrange * 0.15 +
-    r.threePoint * 0.2 +
-    r.passing * 0.1 +
-    r.ballHandling * 0.1
-  );
+/** Position fit: 2 = exact position, 1 = same playable group, 0 = no fit. */
+function positionFit(player: SimulationPlayer, preferred: readonly Position[]): number {
+  if (player.positions.some((pos) => preferred.includes(pos))) return 2;
+  const groups = playableSlotGroups(preferred);
+  return playableSlotGroups(player.positions).some((group) => groups.includes(group)) ? 1 : 0;
 }
 
-function hasPositionOverlap(
-  playerPositions: readonly Position[],
-  preferredPositions: readonly Position[],
-): { readonly exact: boolean; readonly group: boolean } {
-  const exact = playerPositions.some((pos) => preferredPositions.includes(pos));
-  const playerGroups = playableSlotGroups(playerPositions);
-  const preferredGroups = playableSlotGroups(preferredPositions);
-  const group = playerGroups.some((g) => preferredGroups.includes(g));
-  return { exact, group };
-}
-
-function isCompatibleForRole(
+function isCompatible(
   player: SimulationPlayer,
   role: FullCourtBlueprintRoleKey,
   ref: FullCourtBlueprintRoleRef,
 ): boolean {
-  const playmaking = playmakingSkillOf(player);
-  const overlap =
-    ref.preferredPositions === undefined
-      ? { exact: true, group: true }
-      : hasPositionOverlap(player.positions, ref.preferredPositions);
-
-  if (role === 'floorGeneral') {
-    const isGuard = player.positions.includes('PG') || player.positions.includes('SG');
-    if (
-      ref.preferredPositions !== undefined &&
-      !overlap.group &&
-      playmaking < FLOOR_GENERAL_CROSS_GROUP_PLAYMAKING
-    ) {
-      return false;
-    }
-    if (!isGuard && playmaking < FLOOR_GENERAL_MIN_PLAYMAKING) {
-      return false;
-    }
-    return true;
-  }
-
-  if (ref.preferredPositions !== undefined && !overlap.group) {
-    if (ref.archetype !== undefined && classifyArchetype(player) === ref.archetype) {
-      return true;
-    }
-    return false;
-  }
-  return true;
+  if (role === 'floorGeneral' && playmakingOf(player) < FLOOR_GENERAL_MIN_PLAYMAKING) return false;
+  if (ref.preferredPositions === undefined) return true;
+  return positionFit(player, ref.preferredPositions) > 0;
 }
 
-function scorePlayerForRole(
+function roleScore(
   player: SimulationPlayer,
   role: FullCourtBlueprintRoleKey,
   ref: FullCourtBlueprintRoleRef,
 ): number {
   const r = player.ratings;
-  const overall = effectiveOverallOf(player);
-  const usageScore = Math.min(100, Math.max(0, (player.tendencies.usageRate / 35) * 100));
-
-  let base: number;
-  if (role === 'primary') {
-    const peakScoring = Math.max(r.insideScoring, r.closeShot, r.midrange, r.threePoint);
-    const scoringSkill = peakScoring * 0.6 + overall * 0.4;
-    base = usageScore * 0.45 + scoringSkill * 0.55;
-  } else if (role === 'secondary') {
-    const secondaryScoring = (r.insideScoring + r.midrange + r.threePoint) / 3;
-    const scoringSkill = secondaryScoring * 0.55 + overall * 0.45;
-    base =
-      Math.min(100, Math.max(0, (player.tendencies.usageRate / 30) * 100)) * 0.35 +
-      scoringSkill * 0.65;
+  const overall = player.overall ?? player.ratingProfile?.canonicalOverall ?? 0;
+  let score: number;
+  if (role === 'floorGeneral') {
+    score =
+      playmakingOf(player) * 0.8 + Math.min(100, (player.tendencies.passRate / 45) * 100) * 0.2;
   } else {
-    const playmaking = playmakingSkillOf(player);
-    const passTendency = Math.min(100, Math.max(0, (player.tendencies.passRate / 45) * 100));
-    base = playmaking * 0.78 + passTendency * 0.22;
+    const scoring = Math.max(r.insideScoring, r.closeShot, r.midrange, r.threePoint);
+    const usage = Math.min(
+      100,
+      (player.tendencies.usageRate / (role === 'primary' ? 35 : 30)) * 100,
+    );
+    score = usage * 0.4 + scoring * 0.35 + overall * 0.25;
   }
-
-  let bonus = 0;
   if (ref.preferredPositions !== undefined) {
-    const overlap = hasPositionOverlap(player.positions, ref.preferredPositions);
-    if (overlap.exact) bonus += 12;
-    else if (overlap.group) bonus += 5;
-    else bonus -= 10;
+    score += positionFit(player, ref.preferredPositions) === 2 ? 12 : 5;
   }
-  if (ref.archetype !== undefined && classifyArchetype(player) === ref.archetype) {
-    bonus += 8;
-  }
-
-  return Math.round((base + bonus) * 100) / 100;
+  if (ref.archetype !== undefined && classifyArchetype(player) === ref.archetype) score += 8;
+  return score;
 }
 
-function rankCandidates(
-  candidates: readonly SimulationPlayer[],
+/** Best unused compatible player for a role, or undefined when nobody fits. */
+function bestFit(
+  roster: readonly SimulationPlayer[],
+  used: ReadonlySet<string>,
   role: FullCourtBlueprintRoleKey,
   ref: FullCourtBlueprintRoleRef,
   slots: ResolvedSlots,
-): Array<{ readonly player: SimulationPlayer; readonly score: number }> {
-  const sameTierOnly =
-    ref.kind === 'role-fit'
-      ? candidates
-      : candidates.filter((player) =>
-          ref.kind === 'bench-slot'
-            ? !slots.starterSlotById.has(player.playerId)
-            : slots.starterSlotById.has(player.playerId),
-        );
-  const pool = sameTierOnly.length > 0 ? sameTierOnly : candidates;
-  const preferBench = ref.kind === 'bench-slot';
-  return pool
-    .map((player) => ({
-      player,
-      score: scorePlayerForRole(player, role, ref),
-    }))
-    .sort((left, right) => {
-      if (right.score !== left.score) return right.score - left.score;
-      const leftStarter = slots.starterSlotById.has(left.player.playerId);
-      const rightStarter = slots.starterSlotById.has(right.player.playerId);
-      if (leftStarter !== rightStarter) {
-        return preferBench ? (leftStarter ? 1 : -1) : leftStarter ? -1 : 1;
-      }
-      const leftMinutes = slots.minutesById.get(left.player.playerId) ?? 0;
-      const rightMinutes = slots.minutesById.get(right.player.playerId) ?? 0;
-      if (rightMinutes !== leftMinutes) return rightMinutes - leftMinutes;
-      const nameOrder = compareStrings(left.player.displayName, right.player.displayName);
-      if (nameOrder !== 0) return nameOrder;
-      return compareStrings(left.player.playerId, right.player.playerId);
-    });
+): SimulationPlayer | undefined {
+  const preferStarterTier = ref.kind === 'starter-slot';
+  const preferBenchTier = ref.kind === 'bench-slot';
+  const compatible = roster.filter(
+    (player) => !used.has(player.playerId) && isCompatible(player, role, ref),
+  );
+  // A saved starter/bench slot falls back within its own tier when it can.
+  const sameTier = compatible.filter((player) =>
+    preferBenchTier
+      ? !slots.starterSlotById.has(player.playerId)
+      : slots.starterSlotById.has(player.playerId),
+  );
+  const pool =
+    (preferStarterTier || preferBenchTier) && sameTier.length > 0 ? sameTier : compatible;
+  return pool.sort((left, right) => {
+    const scoreDiff = roleScore(right, role, ref) - roleScore(left, role, ref);
+    if (scoreDiff !== 0) return scoreDiff;
+    const leftStarter = slots.starterSlotById.has(left.playerId);
+    const rightStarter = slots.starterSlotById.has(right.playerId);
+    if (leftStarter !== rightStarter) {
+      if (preferBenchTier) return leftStarter ? 1 : -1;
+      if (preferStarterTier) return leftStarter ? -1 : 1;
+    }
+    const minutesDiff =
+      (slots.minutesById.get(right.playerId) ?? 0) - (slots.minutesById.get(left.playerId) ?? 0);
+    if (minutesDiff !== 0) return minutesDiff;
+    return (
+      compareStrings(left.displayName, right.displayName) ||
+      compareStrings(left.playerId, right.playerId)
+    );
+  })[0];
 }
 
 /**
- * Extracts portable, ID-free role references from a run's scoring hierarchy
- * using its active rotation (or the staff default rotation when custom minutes
- * are absent).
+ * Copies the current scoring roles into a portable blueprint hierarchy:
+ * each role becomes its starter/bench slot plus that player's positions.
+ * Old saved refs may also carry an archetype, which resolution still honors.
  */
 export function buildFullCourtBlueprintHierarchy(options: {
   readonly hierarchy: FullCourtOffensiveHierarchy | undefined;
@@ -290,53 +225,41 @@ export function buildFullCourtBlueprintHierarchy(options: {
 }): FullCourtBlueprintHierarchy | undefined {
   const { hierarchy, roster, rotation } = options;
   if (hierarchy === undefined) return undefined;
-  const byId = assertUniqueRoster(roster);
+  assertUniqueRoster(roster);
   const slots = resolveRotationSlots(roster, rotation);
-
   const entries: Array<readonly [FullCourtBlueprintRoleKey, string | undefined]> = [
     ['primary', hierarchy.primaryPlayerId],
     ['secondary', hierarchy.secondaryPlayerId],
     ['floorGeneral', hierarchy.floorGeneralPlayerId],
   ];
-
   const built: Partial<Record<FullCourtBlueprintRoleKey, FullCourtBlueprintRoleRef>> = {};
-  for (const [roleKey, playerId] of entries) {
+  for (const [role, playerId] of entries) {
     if (playerId === undefined) continue;
-    const player = byId.get(playerId);
+    const player = roster.find((candidate) => candidate.playerId === playerId);
     if (player === undefined) {
       throw new Error('The saved scoring hierarchy includes a player outside your roster.');
     }
     const preferredPositions = [...player.positions].sort();
-    const archetype = classifyArchetype(player);
     const starterSlot = slots.starterSlotById.get(playerId);
     if (starterSlot !== undefined) {
-      built[roleKey] = {
-        kind: 'starter-slot',
-        slot: starterSlot,
-        preferredPositions,
-        archetype,
-      };
+      built[role] = { kind: 'starter-slot', slot: starterSlot, preferredPositions };
       continue;
     }
     const benchIndex = slots.benchIndexById.get(playerId);
     if (benchIndex === undefined) {
       throw new Error('The saved scoring hierarchy includes a player outside the rotation.');
     }
-    built[roleKey] = {
-      kind: 'bench-slot',
-      benchIndex,
-      preferredPositions,
-      archetype,
-    };
+    built[role] = { kind: 'bench-slot', benchIndex, preferredPositions };
   }
-
-  if (Object.keys(built).length === 0) return undefined;
-  return fullCourtBlueprintHierarchySchema.parse(built);
+  return Object.keys(built).length === 0
+    ? undefined
+    : fullCourtBlueprintHierarchySchema.parse(built);
 }
 
 /**
- * Deterministically previews and resolves a blueprint's portable scoring roles
- * onto a target roster without modifying the roster or existing rotation.
+ * Matches a blueprint's saved roles onto a roster: the saved slot first,
+ * then the best-fitting unused player, otherwise the role stays vacant.
+ * The floor general may share a player with a scoring role, as before.
  */
 export function resolveFullCourtBlueprintHierarchy(options: {
   readonly blueprint: FullCourtBlueprint;
@@ -345,8 +268,11 @@ export function resolveFullCourtBlueprintHierarchy(options: {
 }): FullCourtBlueprintBindingPreview {
   const { blueprint, roster, rotation } = options;
   const slots = resolveRotationSlots(roster, rotation);
-
-  if (blueprint.hierarchy === undefined) {
+  const assigned = FULL_COURT_BLUEPRINT_ROLE_KEYS.flatMap((role) => {
+    const ref = blueprint.hierarchy?.[role];
+    return ref === undefined ? [] : [{ role, ref }];
+  });
+  if (assigned.length === 0) {
     return {
       blueprintName: blueprint.name,
       hasHierarchy: false,
@@ -359,159 +285,90 @@ export function resolveFullCourtBlueprintHierarchy(options: {
     };
   }
 
-  const assignedRefs = FULL_COURT_BLUEPRINT_ROLE_KEYS.flatMap((role) => {
-    const ref = blueprint.hierarchy?.[role];
-    return ref === undefined ? [] : [{ role, ref }];
-  });
+  const used = new Set<string>();
+  const resolved = new Map<FullCourtBlueprintRoleKey, FullCourtBlueprintRoleBinding>();
+  const slotPlayerOf = (ref: FullCourtBlueprintRoleRef): SimulationPlayer | undefined =>
+    ref.kind === 'starter-slot'
+      ? slots.starters[ref.slot]
+      : ref.kind === 'bench-slot'
+        ? slots.bench[ref.benchIndex]
+        : undefined;
 
-  const resolvedByRole = new Map<FullCourtBlueprintRoleKey, FullCourtBlueprintRoleBinding>();
-  const usedPlayerIds = new Set<string>();
-
-  // Pass 1: claim direct compatible slot matches first so fallbacks never steal
-  // another role's exact slot target.
-  for (const { role, ref } of assignedRefs) {
-    if (ref.kind === 'role-fit') continue;
-    const slotPlayer =
-      ref.kind === 'starter-slot' ? slots.starters[ref.slot] : slots.bench[ref.benchIndex];
-    if (
-      slotPlayer !== undefined &&
-      (role === 'floorGeneral' || !usedPlayerIds.has(slotPlayer.playerId)) &&
-      isCompatibleForRole(slotPlayer, role, ref)
-    ) {
-      usedPlayerIds.add(slotPlayer.playerId);
-      resolvedByRole.set(role, {
-        role,
-        ref,
-        status: 'matched',
-        playerId: slotPlayer.playerId,
-        player: slotPlayer,
-        targetLabel: formatRoleRefLabel(ref),
-        reason: null,
-        tiedCandidates: [],
-      });
-    }
+  // Pass 1: exact saved slots, so a fallback never steals another role's slot.
+  for (const { role, ref } of assigned) {
+    const target = slotPlayerOf(ref);
+    if (target === undefined || !isCompatible(target, role, ref)) continue;
+    if (used.has(target.playerId) && role !== 'floorGeneral') continue;
+    used.add(target.playerId);
+    resolved.set(role, {
+      role,
+      ref,
+      status: 'matched',
+      playerId: target.playerId,
+      player: target,
+      targetLabel: formatRoleRefLabel(ref),
+      reason: null,
+      tiedCandidates: [],
+    });
   }
 
-  // Pass 2: resolve remaining roles (missing/incompatible/collided slots and
-  // role-fit refs) using acceptable fallbacks or leaving vacant.
-  for (const { role, ref } of assignedRefs) {
-    if (resolvedByRole.has(role)) continue;
+  // Pass 2: best-fitting unused player for roles whose slot did not fit.
+  for (const { role, ref } of assigned) {
+    if (resolved.has(role)) continue;
     const targetLabel = formatRoleRefLabel(ref);
-    const compatibleUnused = roster.filter(
-      (player) => !usedPlayerIds.has(player.playerId) && isCompatibleForRole(player, role, ref),
-    );
-    const ranked = rankCandidates(compatibleUnused, role, ref, slots);
-
-    if (ref.kind === 'role-fit') {
-      const winner = ranked[0];
-      if (winner === undefined) {
-        resolvedByRole.set(role, {
-          role,
-          ref,
-          status: 'vacant',
-          playerId: null,
-          player: null,
-          targetLabel,
-          reason: `No unused compatible player fits ${targetLabel}.`,
-          tiedCandidates: [],
-        });
-        continue;
-      }
-      const tied = ranked.filter((entry) => winner.score - entry.score <= AMBIGUITY_SCORE_EPSILON);
-      usedPlayerIds.add(winner.player.playerId);
-      if (tied.length > 1) {
-        resolvedByRole.set(role, {
-          role,
-          ref,
-          status: 'ambiguous',
-          playerId: winner.player.playerId,
-          player: winner.player,
-          targetLabel,
-          reason: `Ambiguous role fit: tied between ${tied.map((entry) => entry.player.displayName).join(' and ')}; selected ${winner.player.displayName}.`,
-          tiedCandidates: tied.map((entry) => entry.player),
-        });
-      } else {
-        resolvedByRole.set(role, {
-          role,
-          ref,
-          status: 'matched',
-          playerId: winner.player.playerId,
-          player: winner.player,
-          targetLabel,
-          reason: null,
-          tiedCandidates: [],
-        });
-      }
-      continue;
-    }
-
-    const slotPlayer =
-      ref.kind === 'starter-slot' ? slots.starters[ref.slot] : slots.bench[ref.benchIndex];
-    const baseReason =
-      slotPlayer === undefined
-        ? `${targetLabel} is not available on this ${String(roster.length)}-player roster.`
-        : usedPlayerIds.has(slotPlayer.playerId)
-          ? `${targetLabel} (${slotPlayer.displayName}) is already assigned to another role.`
-          : `${targetLabel} (${slotPlayer.displayName} · ${positionsLabel(slotPlayer.positions)}) does not fit this role.`;
-
-    const winner = ranked[0];
+    const slotTarget = slotPlayerOf(ref);
+    const winner =
+      role === 'floorGeneral' &&
+      slotTarget !== undefined &&
+      used.has(slotTarget.playerId) &&
+      isCompatible(slotTarget, role, ref)
+        ? slotTarget
+        : bestFit(roster, used, role, ref, slots);
     if (winner === undefined) {
-      resolvedByRole.set(role, {
+      resolved.set(role, {
         role,
         ref,
         status: 'vacant',
         playerId: null,
         player: null,
         targetLabel,
-        reason: `${baseReason} Left vacant because no unused compatible player fits.`,
+        reason: `No player fits this role on this roster.`,
         tiedCandidates: [],
       });
       continue;
     }
-
-    const tied = ranked.filter((entry) => winner.score - entry.score <= AMBIGUITY_SCORE_EPSILON);
-    usedPlayerIds.add(winner.player.playerId);
-    if (tied.length > 1) {
-      resolvedByRole.set(role, {
-        role,
-        ref,
-        status: 'ambiguous',
-        playerId: winner.player.playerId,
-        player: winner.player,
-        targetLabel,
-        reason: `${baseReason} Ambiguous fallback between ${tied.map((entry) => entry.player.displayName).join(' and ')}; selected ${winner.player.displayName}.`,
-        tiedCandidates: tied.map((entry) => entry.player),
-      });
-    } else {
-      resolvedByRole.set(role, {
-        role,
-        ref,
-        status: 'fallback',
-        playerId: winner.player.playerId,
-        player: winner.player,
-        targetLabel,
-        reason: `${baseReason} Using fallback ${winner.player.displayName}.`,
-        tiedCandidates: [],
-      });
-    }
+    used.add(winner.playerId);
+    const isDirectRoleFit = ref.kind === 'role-fit';
+    resolved.set(role, {
+      role,
+      ref,
+      status: isDirectRoleFit ? 'matched' : 'fallback',
+      playerId: winner.playerId,
+      player: winner,
+      targetLabel,
+      reason: isDirectRoleFit ? null : `Saved slot unavailable; using ${winner.displayName}.`,
+      tiedCandidates: [],
+    });
   }
 
-  const bindings = assignedRefs.flatMap(({ role }) => {
-    const binding = resolvedByRole.get(role);
+  const bindings = assigned.flatMap(({ role }) => {
+    const binding = resolved.get(role);
     return binding === undefined ? [] : [binding];
   });
-  const primaryPlayerId = resolvedByRole.get('primary')?.playerId ?? null;
-  const secondaryPlayerId = resolvedByRole.get('secondary')?.playerId ?? null;
-  const floorGeneralPlayerId = resolvedByRole.get('floorGeneral')?.playerId ?? null;
+  const idOf = (role: FullCourtBlueprintRoleKey) => resolved.get(role)?.playerId ?? undefined;
+  const primaryPlayerId = idOf('primary');
+  const secondaryPlayerId = idOf('secondary');
+  const floorGeneralPlayerId = idOf('floorGeneral');
   const hierarchy: FullCourtOffensiveHierarchy | undefined =
-    primaryPlayerId === null && secondaryPlayerId === null && floorGeneralPlayerId === null
+    primaryPlayerId === undefined &&
+    secondaryPlayerId === undefined &&
+    floorGeneralPlayerId === undefined
       ? undefined
       : {
-          ...(primaryPlayerId === null ? {} : { primaryPlayerId }),
-          ...(secondaryPlayerId === null ? {} : { secondaryPlayerId }),
-          ...(floorGeneralPlayerId === null ? {} : { floorGeneralPlayerId }),
+          ...(primaryPlayerId === undefined ? {} : { primaryPlayerId }),
+          ...(secondaryPlayerId === undefined ? {} : { secondaryPlayerId }),
+          ...(floorGeneralPlayerId === undefined ? {} : { floorGeneralPlayerId }),
         };
-
   return {
     blueprintName: blueprint.name,
     hasHierarchy: true,
@@ -519,7 +376,7 @@ export function resolveFullCourtBlueprintHierarchy(options: {
     bindings,
     hierarchy,
     hasMissingOrVacant: bindings.some((binding) => binding.status === 'vacant'),
-    hasAmbiguous: bindings.some((binding) => binding.status === 'ambiguous'),
+    hasAmbiguous: false,
     hasFallback: bindings.some((binding) => binding.status === 'fallback'),
   };
 }

@@ -1,3 +1,4 @@
+import type { Component } from 'svelte';
 import { capRushMultiplayerSetupSchema } from '@hoop-rush/data-contracts';
 import type { MultiplayerModeAdapter, SettingsChoice } from '#lib/modes/types.js';
 import { multiplayerInviteLink } from '../multiplayer/invite-link.js';
@@ -24,7 +25,12 @@ const settingsFields: readonly SettingsChoice[] = [
 export const capRushMultiplayerModeAdapter: MultiplayerModeAdapter = {
   defaults: { variant: 'clash' },
   settingsFields,
-  loadRoom: () => import('./CapRushMultiplayerRoom.svelte').then((module) => module.default),
+  loadRoom: () =>
+    (
+      import('./CapRushMultiplayerRoom.svelte') as Promise<{
+        default: Component<{ roomId: string }>;
+      }>
+    ).then((module) => module.default),
   loadLastRoomId: () => {
     try {
       return localStorage.getItem(LAST_ROOM_KEY);

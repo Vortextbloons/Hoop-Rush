@@ -48,9 +48,9 @@
       {#snippet actions()}
         <Button size="sm" tone="secondary" onclick={() => void hub.load()}>Try again</Button>
         {#if hub.isUnsupportedVersionError()}
-          <Button size="sm" tone="secondary" onclick={() => void discardStale()}
-            >Discard outdated run</Button
-          >
+          <Button size="sm" tone="secondary" onclick={() => void discardStale()}>
+            Discard outdated run
+          </Button>
         {/if}
         <ActionLink href={resolve('havoc/')} tone="secondary">Back to Havoc</ActionLink>
       {/snippet}
@@ -120,12 +120,15 @@
               data-havoc-cancel
               disabled={hub.cancelling}
               onclick={() => void hub.cancel()}
-              >{hub.cancelling ? 'Pausing…' : 'Pause season'}</Button
             >
+              {hub.cancelling ? 'Pausing…' : 'Pause season'}
+            </Button>
           {:else if run.comparisonStatus === 'complete' || run.comparisonStatus === 'unsupported'}<Button
               data-havoc-open-result
-              onclick={onOpenResult}>Reveal season report</Button
+              onclick={onOpenResult}
             >
+              Reveal season report
+            </Button>
           {:else}<Button data-havoc-resume onclick={() => void resume()}>Resume season</Button>{/if}
         {/snippet}
       </ActionRow>
@@ -134,16 +137,18 @@
     {#if hub.error !== null && hub.isUnsupportedVersionError()}<Button
         class="mt-4"
         data-havoc-discard-stale
-        onclick={() => void discardStale()}>Discard outdated run and start fresh</Button
-      >{/if}
+        onclick={() => void discardStale()}
+      >
+        Discard outdated run and start fresh
+      </Button>{/if}
     {#if hub.notice !== null}<Alert class="mt-4" tone="info">{hub.notice}</Alert>{/if}
     <div class="mt-6"><HavocLineupLock slots={run.lineup} /></div>
     {#if !hub.busy}
       <ActionRow class="mt-6">
         {#snippet tertiary()}
-          <Button tone="ghost" data-havoc-abandon onclick={() => (abandonOpen = true)}
-            >Retire this squad</Button
-          >
+          <Button tone="ghost" data-havoc-abandon onclick={() => (abandonOpen = true)}>
+            Retire this squad
+          </Button>
         {/snippet}
       </ActionRow>
     {/if}

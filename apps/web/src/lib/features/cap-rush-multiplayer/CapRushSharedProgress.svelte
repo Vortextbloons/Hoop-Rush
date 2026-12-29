@@ -239,8 +239,10 @@
           {:else}
             <span
               class="grid h-7 w-7 shrink-0 place-items-center rounded bg-surface-3 font-display text-[9px] font-extrabold text-muted-foreground"
-              aria-hidden="true">?</span
+              aria-hidden="true"
             >
+              ?
+            </span>
           {/if}
           <div class="min-w-0 flex-1">
             <p class="ui-micro">

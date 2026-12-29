@@ -8,7 +8,6 @@
   import RoomReadyHint from '#lib/features/multiplayer/RoomReadyHint.svelte';
   import RoomGateState from '#lib/features/multiplayer/RoomGateState.svelte';
   import RoomNav from '#lib/features/multiplayer/RoomNav.svelte';
-  import ReactionBar from '#lib/features/multiplayer/ReactionBar.svelte';
   import { getLobbyCoordinator } from '#lib/features/multiplayer/lobby-context.svelte.js';
   import { onDestroy, onMount } from 'svelte';
   import MultiplayerLobbyLink from '#lib/features/multiplayer/MultiplayerLobbyLink.svelte';
@@ -17,11 +16,11 @@
   import { resolve } from '$app/paths';
   import { ArrowRight, Clock, Shuffle } from '@lucide/svelte';
   import { HAVOC_MULTIPLAYER_SHOWDOWN_MS } from '@hoop-rush/data-contracts';
-  import type { ReactionKey } from '@hoop-rush/application/havoc-multiplayer';
   import HavocLineupLock from '#lib/features/havoc/HavocLineupLock.svelte';
   import { HavocMultiplayerPresenter } from '#lib/features/havoc-multiplayer/havoc-multiplayer-presenter.svelte.js';
   import { RoomLobbyAutoStart } from '#lib/features/multiplayer/lobby-auto-start.svelte.js';
-  import HavocMultiplayerBroadcast from '#lib/features/havoc-multiplayer/HavocMultiplayerBroadcast.svelte';
+  import GamecastLocalBattleReplay from '#lib/gamecast/GamecastLocalBattleReplay.svelte';
+  import { LocalGamecastPlayback } from '#lib/gamecast/local-gamecast-playback.svelte.js';
   import HavocMultiplayerChampionship from '#lib/features/havoc-multiplayer/HavocMultiplayerChampionship.svelte';
   import HavocMultiplayerDraftBoard from '#lib/features/havoc-multiplayer/HavocMultiplayerDraftBoard.svelte';
   import HavocMultiplayerGameResults from '#lib/features/havoc-multiplayer/HavocMultiplayerGameResults.svelte';
@@ -40,13 +39,6 @@
   import PageShell from '#lib/components/ui/PageShell.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
-
-  const REACTIONS: { key: ReactionKey; label: string; glyph: string }[] = [
-    { key: 'hype', label: 'Hype', glyph: '🔥' },
-    { key: 'clap', label: 'Clap', glyph: '👏' },
-    { key: 'cold', label: 'Cold', glyph: '🥶' },
-    { key: 'wow', label: 'Wow', glyph: '😮' },
-  ];
 
   let { roomId }: { roomId: string } = $props();
   let lobbyId = $state<string | null>(null);
@@ -138,6 +130,46 @@
     ),
   );
 
+  // Independent local playback: the tape reveals on this screen only, after
+  // both simulations verify (or on the legacy synced broadcast while one is
+  // active). Finishing it locally uncovers the results; the single Continue /
+  // Ready action there advances the room exactly once.
+  const localReplay = new LocalGamecastPlayback();
+  let finishedReplayGame = $state<number | null>(null);
+  let continuedGame = $state<number | null>(null);
+  // The broadcast record spans the legacy synced window (both phases), so
+  // this also covers the current app; once it lands pre-playback
+  // verification, `verified` alone opens the gate.
+  const canPlayReplay = $derived(
+    controller.currentOutput !== null &&
+      resultVerification !== 'mismatch' &&
+      (resultVerification === 'verified' || controller.currentBroadcast !== null),
+  );
+  const replayFinished = $derived(
+    controller.currentOutput !== null && finishedReplayGame === controller.currentOutput.gameNumber,
+  );
+  const replayLocalSide = $derived(
+    controller.currentOutput && controller.series
+      ? havocMultiplayerLocalSide(
+          controller.series,
+          controller.currentOutput.gameNumber,
+          controller.participantId ?? 'p1',
+        )
+      : 'home',
+  );
+
+  function advanceAfterGame(): void {
+    const gameNumber = controller.currentOutput?.gameNumber;
+    if (gameNumber === undefined || continuedGame === gameNumber) return;
+    continuedGame = gameNumber;
+    controller.continueAfterGame();
+  }
+
+  function watchReplayAgain(): void {
+    localReplay.replay();
+    finishedReplayGame = null;
+  }
+
   $effect(() => {
     if (phase !== 'lineup-showdown') {
       showdownReady = false;
@@ -207,10 +239,6 @@
       return;
     }
     await controller.removeGuest();
-  }
-
-  function reactionGlyph(key: ReactionKey): string {
-    return REACTIONS.find((entry) => entry.key === key)?.glyph ?? '👀';
   }
 </script>
 
@@ -408,17 +436,6 @@
                 </div>
               </header>
 
-              {#if controller.consideration}
-                <p class="m-0 text-xs text-pink-400" role="status">
-                  Opponent is weighing {controller.consideration.displayName}…
-                </p>
-              {/if}
-              {#if controller.reaction}
-                <p class="m-0 text-xs text-pink-400" role="status">
-                  Opponent reacted {reactionGlyph(controller.reaction.reaction)}
-                </p>
-              {/if}
-
               {#if offer}
                 <HavocMultiplayerDraftBoard
                   cards={offer.cards}
@@ -451,13 +468,6 @@
                   {rerollsUsed === 0 ? 1 : 0} of 1 reroll left
                 </span>
               </div>
-
-              <ReactionBar
-                muted={controller.muted}
-                disabled={controller.muted}
-                onreact={(reaction) => void controller.react(reaction)}
-                onmute={(muted) => controller.setMuted(muted)}
-              />
             </Panel>
           {:else if phase === 'lineup-showdown'}
             <Panel as="section" padding="md" class="grid gap-3.5" aria-label="Lineup showdown">
@@ -541,17 +551,33 @@
                 </Button>
               </div>
             </Panel>
-          {:else if controller.showingBroadcast && controller.currentOutput && controller.visible}
-            <HavocMultiplayerBroadcast
+          {:else if canPlayReplay && replayFinished && controller.series && controller.currentOutput}
+            <HavocMultiplayerGameResults
               output={controller.currentOutput}
-              visible={controller.visible}
-              feed={controller.feed}
-              abilities={controller.abilities}
-              abilityCount={controller.abilityCount}
-              progress={controller.progress}
-              localParticipantId={controller.participantId ?? 'p1'}
               series={controller.series}
+              localParticipantId={controller.participantId ?? 'p1'}
+              verification={resultVerification}
+              readyCountdownMs={controller.readyCountdownMs}
+              localReady={controller.localReady}
+              opponentReady={controller.opponentReady}
+              awaitingContinue={controller.awaitingContinue}
+              onready={() => void controller.readyForNextGame()}
+              oncontinue={advanceAfterGame}
+              onreplay={watchReplayAgain}
+            />
+          {:else if canPlayReplay && controller.currentOutput}
+            <GamecastLocalBattleReplay
+              result={controller.currentOutput.result}
+              tape={controller.currentOutput.tape}
+              replayKey={`havoc-game-${String(controller.currentOutput.gameNumber)}`}
+              gameNumber={controller.currentOutput.gameNumber}
+              localSide={replayLocalSide}
               minimal={reducedMotion}
+              playback={localReplay}
+              onfinished={() => {
+                const gameNumber = controller.currentOutput?.gameNumber;
+                if (gameNumber !== undefined) finishedReplayGame = gameNumber;
+              }}
             />
           {:else if phase === 'broadcasting'}
             <Panel as="section" padding="md" class="grid gap-2.5" aria-label="Broadcast loading">
@@ -562,36 +588,21 @@
                 size="md"
               />
               <p class="text-sm leading-relaxed text-muted-foreground" role="status">
-                Both sides run the same game locally. The tape starts as soon as your simulation
-                lands.
+                Both sides run the same game locally. The tape plays once both results match.
               </p>
               <RoomNotices error={controller.error} onretry={() => void controller.refresh()} />
             </Panel>
           {:else if phase === 'game-results'}
-            {#if controller.currentOutput && controller.series}
-              <HavocMultiplayerGameResults
-                output={controller.currentOutput}
-                series={controller.series}
-                localParticipantId={controller.participantId ?? 'p1'}
-                verification={resultVerification}
-                readyCountdownMs={controller.readyCountdownMs}
-                localReady={controller.localReady}
-                opponentReady={controller.opponentReady}
-                awaitingContinue={controller.awaitingContinue}
-                onready={() => void controller.readyForNextGame()}
-                oncontinue={() => controller.continueAfterGame()}
-              />
-            {:else}
-              <Panel
-                as="section"
-                padding="md"
-                class="grid gap-2.5"
-                aria-label="Game results loading"
-              >
-                <p class="text-sm text-muted-foreground" role="status">Loading the game result…</p>
-                <RoomNotices error={controller.error} onretry={() => void controller.refresh()} />
-              </Panel>
-            {/if}
+            <Panel as="section" padding="md" class="grid gap-2.5" aria-label="Game results loading">
+              <p class="text-sm text-muted-foreground" role="status">
+                {#if resultVerification === 'mismatch'}
+                  The two simulations disagreed, so this result cannot be played or accepted.
+                {:else}
+                  Waiting for your opponent's matching result before the tape plays…
+                {/if}
+              </p>
+              <RoomNotices error={controller.error} onretry={() => void controller.refresh()} />
+            </Panel>
           {:else if phase === 'championship'}
             <AchievementReveal bindingId={`havoc-multiplayer:${roomId}`} />
             {#if controller.series}

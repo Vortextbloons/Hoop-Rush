@@ -115,8 +115,10 @@
             type="button"
             class="inline-flex min-h-11 items-center rounded-xl border border-primary/50 bg-primary/10 px-4 text-sm font-bold text-primary outline-none hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
             disabled={controller.busy}
-            onclick={discard}>Start a new draft</button
+            onclick={discard}
           >
+            Start a new draft
+          </button>
           <a
             href={resolve('cap-rush/history/')}
             class="inline-flex min-h-11 items-center rounded-xl border border-line-strong px-4 text-sm font-semibold text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"

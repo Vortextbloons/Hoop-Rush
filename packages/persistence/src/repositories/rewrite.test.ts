@@ -155,7 +155,7 @@ test('stores a validated summary with the run and the active pointer atomically'
       champion: true,
       grade: 'rewrote',
     });
-    expect((await repository.listRunSummaries())[0]).toEqual(summary);
+    expect((await repository.listRunSummaries())[0]).toEqual(summary ?? undefined);
     expect((await repository.listRunSummaries()).map((entry) => entry.runId)).toEqual([
       state.runId,
     ]);

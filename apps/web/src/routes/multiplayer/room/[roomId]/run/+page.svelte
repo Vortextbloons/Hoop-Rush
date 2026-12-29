@@ -10,7 +10,7 @@
 </script>
 
 <p class="p-6 text-sm text-muted-foreground" role="status">
-  Redirecting to <a class="underline" href={resolve('/multiplayer/room/[roomId]', { roomId })}
-    >the room</a
-  >…
+  Redirecting to <a class="underline" href={resolve('/multiplayer/room/[roomId]', { roomId })}>
+    the room
+  </a>…
 </p>

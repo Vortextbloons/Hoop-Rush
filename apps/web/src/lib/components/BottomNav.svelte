@@ -4,7 +4,6 @@
   import type { RouteId } from '$app/types';
   import { isNavItemActive, type NavItem } from '#lib/nav-items.js';
   import { MoreHorizontal, X } from '@lucide/svelte';
-  export type { NavItem } from '#lib/nav-items.js';
   let {
     items,
     overflowItems = [],

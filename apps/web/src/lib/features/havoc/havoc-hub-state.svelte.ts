@@ -117,10 +117,6 @@ export class HavocHubState {
     await this.simulate(10);
   }
 
-  async finishSeason(): Promise<void> {
-    await this.simulate('remaining');
-  }
-
   async playSeason(): Promise<boolean> {
     if (this.busy || this.isDestroyed()) return false;
     this.busy = true;

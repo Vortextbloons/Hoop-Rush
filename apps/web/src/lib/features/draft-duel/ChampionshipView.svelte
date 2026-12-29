@@ -567,18 +567,21 @@
               <th
                 scope="col"
                 class="border-b border-line-soft px-1.5 pt-0 pb-2 text-left font-mono text-[0.5625rem] font-bold tracking-widest text-muted-foreground uppercase"
-                >Stat</th
               >
+                Stat
+              </th>
               <th
                 scope="col"
                 class="border-b border-line-soft px-1.5 pt-0 pb-2 text-left font-mono text-[0.5625rem] font-bold tracking-widest text-muted-foreground uppercase"
-                >Your five</th
               >
+                Your five
+              </th>
               <th
                 scope="col"
                 class="border-b border-line-soft px-1.5 pt-0 pb-2 text-right font-mono text-[0.5625rem] font-bold tracking-widest text-muted-foreground uppercase"
-                >Opponent five</th
               >
+                Opponent five
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -587,8 +590,9 @@
                 <th
                   scope="row"
                   class="w-26 px-1.5 py-2 text-left font-semibold text-muted-foreground"
-                  >{row.label}</th
                 >
+                  {row.label}
+                </th>
                 {#each [leaders.local[row.key], leaders.opponent[row.key]] as leader, index (row.key + String(index))}
                   <td class="px-1.5 py-2 align-middle">
                     {#if leader}
@@ -597,8 +601,9 @@
                         <span class="flex min-w-0 flex-col gap-px">
                           <span
                             class="truncate font-display text-[0.9rem] leading-tight font-extrabold"
-                            >{leader.name}</span
                           >
+                            {leader.name}
+                          </span>
                           <span class="font-mono text-[0.68rem] font-bold text-foreground">
                             {leader.perGame}
                             <span class="font-normal text-muted-foreground">{row.unit}</span>

@@ -488,8 +488,9 @@
               <span
                 aria-hidden="true"
                 class="transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
-                >→</span
               >
+                →
+              </span>
             </span>
           </button>
           <button
@@ -508,8 +509,9 @@
               <span
                 aria-hidden="true"
                 class="transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
-                >→</span
               >
+                →
+              </span>
             </span>
           </button>
         </div>

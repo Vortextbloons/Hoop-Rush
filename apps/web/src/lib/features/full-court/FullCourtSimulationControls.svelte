@@ -163,8 +163,10 @@
             class="min-h-11 shrink-0"
             tone="secondary"
             disabled={busy}
-            onclick={() => runAction(selectedAction)}>Sim</Button
+            onclick={() => runAction(selectedAction)}
           >
+            Sim
+          </Button>
         </div>
       {/if}
     </div>

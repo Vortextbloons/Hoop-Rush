@@ -99,7 +99,6 @@ export interface RoomSessionDeps<
 
 export interface RoomSessionConfig {
   retryMs: number;
-  holdMs: number;
   readyWindowMs: number;
   tickMs?: number;
 }
@@ -156,7 +155,6 @@ export abstract class RoomSession<
   protected notice: string | null = null;
   protected progress = 0;
   protected now: number;
-  protected seenBroadcastGame: number | null = null;
   protected disposed = false;
   protected roomId: Id | null = null;
   protected readonly retryMs: number;
@@ -171,7 +169,6 @@ export abstract class RoomSession<
       this.publish();
     });
     this.seriesFlow = new SeriesCoordinator(deps.now, config.retryMs);
-    this.seriesFlow.holdMs = config.holdMs;
     this.now = deps.now();
     this.pendingReady = new PendingReadyCoordinator(config.retryMs, () => {
       void this.readyForNextGame();
@@ -419,20 +416,12 @@ export abstract class RoomSession<
       return;
     }
     const broadcastGame = snapshot.broadcast?.gameNumber ?? null;
-    const resumedAtResults =
-      snapshot.phase === 'game-results' &&
-      broadcastGame !== null &&
-      this.seenBroadcastGame !== broadcastGame;
     this.snapshot =
       this.snapshot && canonicalJson(this.snapshot.series) === canonicalJson(snapshot.series)
         ? { ...snapshot, series: this.snapshot.series }
         : snapshot;
     if (this.seriesFlow.observe(snapshot.phase, broadcastGame)) {
       this.progress = 0;
-    }
-    if (broadcastGame !== null) this.seenBroadcastGame = broadcastGame;
-    if (resumedAtResults) {
-      this.seriesFlow.playback.resumeReview(this.deps.now());
     }
     this.onSnapshot?.(snapshot);
     if (publish) this.publish();
@@ -457,7 +446,6 @@ export abstract class RoomSession<
     this.error = null;
     this.notice = null;
     this.pendingReady.reset();
-    this.seenBroadcastGame = null;
     this.resetModeState();
   }
 

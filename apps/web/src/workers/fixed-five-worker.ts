@@ -11,7 +11,6 @@ import {
   shared82GameEvents,
   simulateRecordedDuelGame,
   verifyFixedFiveCompetition,
-  type EngineContext,
 } from '@hoop-rush/engine';
 import {
   FIXED_FIVE_DUEL_TAPE_VERSION,
@@ -48,7 +47,7 @@ worker.listenForWorkerRequests(
     const progressDue = worker.createWorkerProgress(PROGRESS_INTERVAL_MS);
     const engineVersion =
       request.type === 'fixed-five-verify' ? request.versions.engineVersion : request.engineVersion;
-    const context: EngineContext = createEngineContext({ engineVersion });
+    const context = createEngineContext({ engineVersion });
     void (async () => {
       const pending: FixedFiveWorkerResultEntry[] = [];
       function flush(requestId: string): void {

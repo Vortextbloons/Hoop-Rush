@@ -76,8 +76,10 @@
     {:else}
       <span
         class="grid h-12 w-12 shrink-0 place-items-center rounded-lg bg-surface-3 font-display text-sm font-extrabold text-muted-foreground"
-        aria-hidden="true">{initials}</span
+        aria-hidden="true"
       >
+        {initials}
+      </span>
     {/if}
     <div class="min-w-0 flex-1">
       <p class="font-mono text-[9px] font-bold tracking-[0.14em] text-muted-foreground uppercase">
@@ -97,21 +99,24 @@
             className="h-3.5 w-3.5"
           />
         {/if}
-        <span class="truncate uppercase"
-          >{team?.abbreviation ?? franchiseAbbreviation(player.franchiseId)} ·
-          {player.seasonKey}</span
-        >
+        <span class="truncate uppercase">
+          {team?.abbreviation ?? franchiseAbbreviation(player.franchiseId)} ·
+          {player.seasonKey}
+        </span>
       </p>
       <div class="mt-1 flex flex-wrap gap-1">
         <span
           class="rounded border px-1 py-0.5 font-mono text-[8px] font-bold tracking-[0.06em] uppercase {bucketClass(
             player.bucket,
-          )}">{bucketLabel(player.bucket)}</span
+          )}"
         >
+          {bucketLabel(player.bucket)}
+        </span>
         <span
           class="rounded border border-line-soft bg-surface-1 px-1 py-0.5 font-mono text-[8px] font-bold tracking-[0.06em] text-muted-foreground uppercase"
-          >{player.position}</span
         >
+          {player.position}
+        </span>
       </div>
     </div>
     <div class="shrink-0 text-right">

@@ -21,6 +21,7 @@ import {
 } from '@hoop-rush/engine';
 import type {
   FixedFiveCompetitionRun,
+  FixedFiveDuelGameOutput,
   FixedFiveShared82H2HGameOutput,
   FixedFiveWorkerResultEntry,
   OpponentBracket,
@@ -303,6 +304,28 @@ async function waitFor(predicate: () => boolean): Promise<void> {
     await Promise.resolve();
   }
   throw new Error('condition was never met');
+}
+
+function duelOutputFor(
+  input: { roomId: string; rootSeed: string; gameNumber: number },
+  digestLetter = 'a',
+): FixedFiveDuelGameOutput {
+  const homeParticipantId = input.gameNumber % 2 === 1 ? 'p1' : 'p2';
+  const awayParticipantId = homeParticipantId === 'p1' ? 'p2' : 'p1';
+  const digest = contentHashSchema.parse(digestLetter.repeat(64));
+  return {
+    schemaVersion: 1,
+    roomId: input.roomId as Id,
+    gameNumber: input.gameNumber,
+    homeParticipantId,
+    awayParticipantId,
+    seed: input.rootSeed,
+    result: { winner: 'home' } as unknown as FixedFiveDuelGameOutput['result'],
+    tape: [],
+    inputDigest: digest,
+    resultDigest: digest,
+    tapeDigest: digest,
+  } as unknown as FixedFiveDuelGameOutput;
 }
 
 async function fillDuelDraft(harness: Harness): Promise<void> {
@@ -972,7 +995,7 @@ describe('FixedFiveRoomSession', () => {
 
       const originalOutput = output;
       session.dispose();
-      let reconnectNowMs = 1_700_000_004_000;
+      const reconnectNowMs = 1_700_000_004_000;
       harness.deps.now = () => reconnectNowMs;
       session = harness.session();
       await session.start();
@@ -1019,8 +1042,17 @@ describe('FixedFiveRoomSession', () => {
       expect(session.getSnapshot().shared82H2HOutputs[firstGame]).toEqual(output);
       session.beginPlayback();
       expect(session.getSnapshot().broadcastProgress).toBeCloseTo(0.4, 1);
-      reconnectNowMs += 6_000;
-      session.advancePlayback(6_000);
+      await waitFor(() =>
+        session
+          .getSnapshot()
+          .commands.some(
+            (command) =>
+              command.actorParticipantId === 'p1' &&
+              command.payload.kind === 'propose-game-result' &&
+              command.payload.gameNumber === firstGame,
+          ),
+      );
+      expect(session.getSnapshot().broadcastProgress).toBeLessThan(1);
       await submitPeerH2HRound(harness, session, firstGame, output, 'peer-season');
       await waitFor(() =>
         session
@@ -1092,8 +1124,6 @@ describe('FixedFiveRoomSession', () => {
       await waitFor(() => firstSession.getSnapshot().shared82H2HPendingGame === gameNumber);
       firstSession.continueShared82H2HGame();
       await waitFor(() => firstSession.getSnapshot().room?.broadcast?.gameNumber === gameNumber);
-      firstSession.beginPlayback();
-      firstSession.advancePlayback(10_000);
       await waitFor(() =>
         firstSession
           .getSnapshot()
@@ -1104,6 +1134,7 @@ describe('FixedFiveRoomSession', () => {
               command.payload.gameNumber === gameNumber,
           ),
       );
+      expect(firstSession.getSnapshot().broadcastProgress).toBe(0);
       const output = h2hOutputs.get(gameNumber);
       assert(output);
       await submitPeerH2HRound(
@@ -1190,54 +1221,145 @@ describe('FixedFiveRoomSession', () => {
     resumed.dispose();
   });
 
-  it('coordinates a duel broadcast from readiness through the recap hold', async () => {
+  it('verifies a duel game during broadcast before playback and keeps the verified output for replay', async () => {
     const harness = createHarness();
-    await harness.createRoom({ mode: 'duel', sourceMode: 'classic' });
+    const created = await harness.createRoom({ mode: 'duel', sourceMode: 'classic' });
     await fillDuelDraft(harness);
 
     const session = harness.session();
-    await session.start();
-    let state = session.getSnapshot();
-    expect(state.phase).toBe('preparing-game');
-    expect(state.duelBroadcast).toBe(true);
-    expect(state.room?.series?.currentGameNumber).toBe(1);
+    try {
+      await session.start();
+      let state = session.getSnapshot();
+      expect(state.phase).toBe('preparing-game');
+      expect(state.duelBroadcast).toBe(true);
+      expect(state.room?.series?.currentGameNumber).toBe(1);
+      const rootSeed = created.snapshot.rootSeed;
+      assert(rootSeed);
+      (
+        session as unknown as {
+          simulation: { acceptDuelOutput(output: FixedFiveDuelGameOutput): void };
+        }
+      ).simulation.acceptDuelOutput(
+        duelOutputFor({
+          roomId: created.snapshot.roomId,
+          rootSeed,
+          gameNumber: 1,
+        }),
+      );
 
-    await session.readyForNextGame();
-    expect(session.getSnapshot().localReady).toBe(true);
-    expect(session.getSnapshot().opponentReady).toBe(false);
+      await session.readyForNextGame();
+      expect(session.getSnapshot().localReady).toBe(true);
+      expect(session.getSnapshot().opponentReady).toBe(false);
 
-    await submitAccepted(harness, 'duel-ready-p2', 'p2', {
-      kind: 'ready-next-game',
-      gameNumber: 1,
-      ready: true,
-    });
-    await session.refresh();
-    state = session.getSnapshot();
-    expect(state.opponentReady).toBe(true);
-    expect(state.readyCountdownMs).toBeNull();
+      await submitAccepted(harness, 'duel-ready-p2', 'p2', {
+        kind: 'ready-next-game',
+        gameNumber: 1,
+        ready: true,
+      });
+      await session.refresh();
+      state = session.getSnapshot();
+      expect(state.opponentReady).toBe(true);
+      expect(state.readyCountdownMs).toBeNull();
 
-    await session.startBroadcast();
-    state = session.getSnapshot();
-    expect(state.room?.phase).toBe('broadcasting');
-    expect(state.room?.broadcast?.durationMs).toBe(10_000);
+      await session.startBroadcast();
+      await waitFor(() => session.getSnapshot().room?.phase === 'game-results');
+      const output = session.getSnapshot().duelOutputs[1];
+      assert(output);
+      const winner =
+        output.result.winner === 'home' ? output.homeParticipantId : output.awayParticipantId;
+      expect(
+        session
+          .getSnapshot()
+          .commands.some(
+            (command) =>
+              command.actorParticipantId === 'p1' &&
+              command.payload.kind === 'propose-game-result' &&
+              command.payload.gameNumber === 1,
+          ),
+      ).toBe(true);
+      expect(session.getSnapshot().awaitingContinue).toBe(true);
 
-    session.beginPlayback();
-    session.advancePlayback(5000);
-    expect(session.getSnapshot().broadcastProgress).toBeGreaterThan(0.4);
-    session.advancePlayback(5000);
-    state = session.getSnapshot();
-    expect(state.broadcastProgress).toBe(1);
-    expect(state.duelRecapGame).toBe(1);
-    expect(state.awaitingContinue).toBe(true);
+      session.beginPlayback();
+      session.advancePlayback(1000);
+      expect(session.getSnapshot().broadcastProgress).toBeGreaterThan(0);
+      expect(session.getSnapshot().broadcastProgress).toBeLessThan(1);
 
-    session.continueAfterGame();
-    state = session.getSnapshot();
-    expect(state.awaitingContinue).toBe(false);
+      await submitAccepted(harness, 'duel-propose-p2', 'p2', {
+        kind: 'propose-game-result',
+        gameNumber: 1,
+        winner,
+        resultDigest: output.resultDigest,
+        tapeDigest: output.tapeDigest,
+        inputDigest: output.inputDigest,
+      });
+      await session.refresh();
+      await waitFor(() => session.getSnapshot().room?.phase === 'game-results');
+      expect(session.getSnapshot().duelVerification).toBe('verified');
+      expect(session.getSnapshot().awaitingContinue).toBe(true);
+      expect(
+        session
+          .getSnapshot()
+          .commands.some(
+            (command) =>
+              command.actorParticipantId === 'p1' &&
+              command.payload.kind === 'confirm-game-result' &&
+              command.payload.gameNumber === 1,
+          ),
+      ).toBe(false);
 
-    session.dispose();
+      session.continueAfterGame();
+      await waitFor(() =>
+        session
+          .getSnapshot()
+          .commands.some(
+            (command) =>
+              command.actorParticipantId === 'p1' &&
+              command.payload.kind === 'confirm-game-result' &&
+              command.payload.gameNumber === 1 &&
+              command.payload.verified,
+          ),
+      );
+      expect(session.getSnapshot().awaitingContinue).toBe(false);
+      expect(session.getSnapshot().broadcastProgress).toBeLessThan(1);
+
+      await submitAccepted(harness, 'duel-confirm-p2', 'p2', {
+        kind: 'confirm-game-result',
+        gameNumber: 1,
+        resultDigest: output.resultDigest,
+        verified: true,
+      });
+      await session.refresh();
+      state = session.getSnapshot();
+      expect(state.room?.phase).toBe('preparing-game');
+      expect(state.room?.series?.currentGameNumber).toBe(2);
+      expect(state.duelRecapGame).toBe(1);
+      expect(state.duelOutputs[1]).toEqual(output);
+      expect(state.awaitingContinue).toBe(false);
+      expect(state.duelVerification).toBe('verified');
+      await waitFor(() => session.getSnapshot().localReady);
+      const commands = await harness.transport.refetch(created.snapshot.roomId, -1);
+      expect(
+        commands.filter(
+          (command) =>
+            command.actorParticipantId === 'p1' &&
+            command.payload.kind === 'ready-next-game' &&
+            command.payload.gameNumber === 2,
+        ),
+      ).toHaveLength(1);
+      expect(
+        commands.filter(
+          (command) =>
+            command.actorParticipantId === 'p1' &&
+            command.payload.kind === 'ready-next-game' &&
+            command.payload.gameNumber === 3,
+        ),
+      ).toHaveLength(0);
+    } finally {
+      session.dispose();
+    }
   });
 
-  it('keeps partial playback through repeated peer results snapshots', async () => {
+  it('keeps local playback independent and prepares the next game once after an explicit continue', async () => {
     const harness = createHarness();
     const created = await harness.createRoom({ mode: 'duel', sourceMode: 'classic' });
     await harness.transport.join(created.code);
@@ -1267,6 +1389,7 @@ describe('FixedFiveRoomSession', () => {
       expect(session.getSnapshot().phase).toBe('game-results');
       expect(session.getSnapshot().broadcastProgress).toBe(0.5);
       expect(session.getSnapshot().duelRecapGame).toBeNull();
+      expect(session.getSnapshot().awaitingContinue).toBe(true);
       session.advancePlayback(5000);
       expect(session.getSnapshot().awaitingContinue).toBe(true);
       session.continueAfterGame();
@@ -1291,12 +1414,20 @@ describe('FixedFiveRoomSession', () => {
             command.payload.gameNumber === 2,
         ),
       ).toHaveLength(1);
+      expect(
+        commands.filter(
+          (command) =>
+            command.actorParticipantId === 'p1' &&
+            command.payload.kind === 'ready-next-game' &&
+            command.payload.gameNumber === 3,
+        ),
+      ).toHaveLength(0);
     } finally {
       session.dispose();
     }
   });
 
-  it('completes an elapsed broadcast on late reconnect so the review is not skipped', async () => {
+  it('completes an elapsed broadcast on late reconnect so review remains available', async () => {
     const harness = createHarness();
     const created = await harness.createRoom({ mode: 'duel', sourceMode: 'classic' });
     await harness.transport.join(created.code);

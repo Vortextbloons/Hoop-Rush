@@ -136,7 +136,10 @@ describe('cap rush playoff presentation', () => {
   });
 
   it('reads pinned rows and identifies the status of a run', () => {
-    const locked = { playoffPerformance: performance, human: { teamId: 't' } } as never;
+    const locked = {
+      playoffPerformance: performance,
+      human: { teamId: 't' },
+    } as unknown as Parameters<typeof capRushPlayoffRowFor>[0];
     expect(capRushPlayoffRowFor(locked, row.playerVersionId)?.row).toEqual(row);
     expect(capRushPlayoffRowFor(locked, `pv-${'b'.repeat(32)}`)).toBeNull();
     expect(capRushPlayoffRowFor(locked, null)).toBeNull();
@@ -166,7 +169,9 @@ describe('cap rush playoff presentation', () => {
   });
 
   it('counts coverage against the roster it is given', () => {
-    const locked = { playoffPerformance: performance } as never;
+    const locked = { playoffPerformance: performance } as unknown as Parameters<
+      typeof capRushPlayoffCoverage
+    >[0];
     expect(capRushPlayoffCoverage(locked, [row.playerVersionId, null, 'pv-unknown'])).toEqual({
       withEvidence: 1,
       total: 3,

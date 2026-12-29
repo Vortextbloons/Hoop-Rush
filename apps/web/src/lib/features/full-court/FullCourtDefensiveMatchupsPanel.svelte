@@ -21,7 +21,6 @@
     context,
     busy = false,
     readOnly = false,
-    canCustomize = false,
     art = null,
     onMatchupsChange,
     onResetMatchups,
@@ -30,7 +29,6 @@
     context: FullCourtMatchupEditorContext | null;
     busy?: boolean;
     readOnly?: boolean;
-    canCustomize?: boolean;
     art?: FullCourtArt | null;
     onMatchupsChange?: (assignments: readonly FullCourtDefensiveMatchupAssignment[]) => void;
     onResetMatchups?: () => void;
@@ -136,19 +134,19 @@
                           <FullCourtPortrait {player} {art} size="sm" />
                           <span class="min-w-0 flex-1">
                             <span class="block text-sm font-semibold">{player.displayName}</span>
-                            <span class="text-xs text-muted-foreground"
-                              >{formatPositions(player.positions)}{option.available
-                                ? ''
-                                : ' · Out'}</span
-                            >
+                            <span class="text-xs text-muted-foreground">
+                              {formatPositions(player.positions)}{option.available ? '' : ' · Out'}
+                            </span>
                           </span>
                           <span class="shrink-0 text-right text-xs tabular-nums">
-                            {#if player.overall !== undefined}<strong class="block"
-                                >{player.overall} OVR</strong
-                              >{/if}
+                            {#if player.overall !== undefined}<strong class="block">
+                                {player.overall} OVR
+                              </strong>{/if}
                             {#if minutes !== null && option.available}<span
-                                class="text-muted-foreground">{minutes} projected min</span
-                              >{/if}
+                                class="text-muted-foreground"
+                              >
+                                {minutes} projected min
+                              </span>{/if}
                           </span>
                         </span>
                       </summary>
@@ -179,12 +177,6 @@
           </div>
         {/each}
       </div>
-    {/if}
-
-    {#if canCustomize}
-      <p class="mt-3 text-xs text-muted-foreground">
-        Switch to Mastermind to assign individual defenders.
-      </p>
     {/if}
 
     {#if view.drifted && view.driftMessage !== null}
@@ -225,10 +217,10 @@
           <li class="rounded-xl border border-line-soft bg-surface-1 p-3">
             {#if readOnly}
               <p class="text-sm">
-                <strong
-                  >{view.defenders.find((player) => player.playerId === row.defenderPlayerId)
-                    ?.displayName ?? 'Unavailable defender'}</strong
-                >
+                <strong>
+                  {view.defenders.find((player) => player.playerId === row.defenderPlayerId)
+                    ?.displayName ?? 'Unavailable defender'}
+                </strong>
                 guards {view.opponents.find((player) => player.playerId === row.opponentPlayerId)
                   ?.displayName ?? 'Unavailable opponent'}
               </p>

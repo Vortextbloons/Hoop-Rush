@@ -19,8 +19,10 @@
         onclick={() => {
           confirm = false;
           onAbandon();
-        }}>Abandon run</Button
+        }}
       >
+        Abandon run
+      </Button>
     {/snippet}
   </Alert>
 {:else}

@@ -7,10 +7,14 @@
   import Button from '#lib/components/ui/Button.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
-  import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
   import type { FullCourtArt } from './full-court-art.ts';
   import FullCourtImpactDialog from './FullCourtImpactDialog.svelte';
-  import { formatImpact } from './full-court-impact-view.ts';
+  import {
+    formatImpact,
+    formatMinutes,
+    formatPossessions,
+    formatRate,
+  } from './full-court-impact-view.ts';
   import FullCourtPortrait from './FullCourtPortrait.svelte';
 
   let {
@@ -19,7 +23,6 @@
     art = null,
     variant = 'report',
     impactView = $bindable<'players' | 'fives'>('players'),
-    impactOrder = $bindable<'rate' | 'seasonValue'>('rate'),
     showAllLineups = $bindable(false),
     impactPlayerId = $bindable<string | null>(null),
   }: {
@@ -29,7 +32,6 @@
     /** The live season hub capitalizes its toggle labels and prompts for a first game. */
     variant?: 'live' | 'report';
     impactView?: 'players' | 'fives';
-    impactOrder?: 'rate' | 'seasonValue';
     showAllLineups?: boolean;
     impactPlayerId?: string | null;
   } = $props();
@@ -42,14 +44,22 @@
     impact.rows.find((row) => row.player.playerId === impactPlayerId),
   );
 
-  const impactColumns = [
-    { key: 'index', label: 'IMPACT', value: (row) => formatImpact(row.index) },
-    { key: 'offense', label: 'OFF', value: (row) => formatImpact(row.offense) },
-    { key: 'defense', label: 'DEF', value: (row) => formatImpact(row.defense) },
+  const playerColumns = [
+    { key: 'games', label: 'GP', value: (row) => row.games },
+    { key: 'minutes', label: 'MIN', value: (row) => formatMinutes(row.on.minutes) },
+    { key: 'possessions', label: 'POSS', value: (row) => formatPossessions(row.on.possessions) },
+    { key: 'plusMinus', label: '+/-', value: (row) => formatImpact(row.on.plusMinus, 0) },
+    { key: 'offense', label: 'ORTG', value: (row) => formatRate(row.on.offense) },
+    { key: 'defense', label: 'DRTG', value: (row) => formatRate(row.on.defense) },
     {
-      key: 'seasonValue',
-      label: 'VALUE (PTS)',
-      value: (row) => formatImpact(row.seasonValue, 0),
+      key: 'net',
+      label: 'NET',
+      value: (row) => `${formatRate(row.on.net)}${row.on.sampleMet ? '' : ' *'}`,
+    },
+    {
+      key: 'onOff',
+      label: 'ON/OFF',
+      value: (row) => (row.onOff === null ? '—' : formatImpact(row.onOff)),
     },
   ] satisfies PlayerStatColumn<(typeof impact.rows)[number]>[];
 
@@ -61,23 +71,15 @@
     {
       key: 'poss',
       label: 'POSS',
-      value: (lineup) => possessionLabel(lineup.pacePossessions),
+      value: (lineup) => formatPossessions(lineup.pacePossessions),
     },
     {
       key: 'netRating',
       label: 'NET RTG',
-      value: (lineup) => `${rateLabel(lineup.netRatingPer100)}${lineup.sampleMet ? '' : ' *'}`,
+      value: (lineup) => `${formatRate(lineup.netRatingPer100)}${lineup.sampleMet ? '' : ' *'}`,
     },
     { key: 'rank', label: 'RK', value: (lineup) => lineup.rank ?? '—' },
   ] satisfies PlayerStatColumn<(typeof lineups.rows)[number]>[];
-
-  function rateLabel(value: number | null): string {
-    return value === null ? '—' : value.toFixed(1);
-  }
-
-  function possessionLabel(value: number): string {
-    return Number.isInteger(value) ? String(value) : value.toFixed(1);
-  }
 </script>
 
 <Panel as="section" padding="md" aria-label="Full Court lineup lab">
@@ -88,38 +90,34 @@
           size="sm"
           tone={impactView === 'players' ? 'secondary' : 'ghost'}
           aria-pressed={impactView === 'players'}
-          onclick={() => (impactView = 'players')}>{playersLabel}</Button
+          onclick={() => (impactView = 'players')}
         >
+          {playersLabel}
+        </Button>
         <Button
           size="sm"
           tone={impactView === 'fives' ? 'secondary' : 'ghost'}
           aria-pressed={impactView === 'fives'}
-          onclick={() => (impactView = 'fives')}>{fivesLabel}</Button
+          onclick={() => (impactView = 'fives')}
         >
+          {fivesLabel}
+        </Button>
       </div>
     {/snippet}
   </SectionHeading>
   {#if impactView === 'players'}
     {#if impact.rows.length > 0}
-      <div class="mt-2 flex flex-wrap items-end justify-end gap-2">
-        <SegmentedControl
-          label="Rank players by"
-          value={impactOrder}
-          onchange={(order) => (impactOrder = order)}
-          options={[
-            { value: 'rate', label: 'Impact rate' },
-            { value: 'seasonValue', label: 'Season value' },
-          ]}
-        />
-      </div>
+      <p class="mt-2 text-xs text-muted-foreground">
+        {impact.gamesRecorded} of {impact.gamesExpected} played regular-season games with complete lineup
+        facts. On-court minutes, possessions, +/−, and ratings; on/off compares only the other recordable
+        lineups from those same games. * below {impact.sampleThreshold} on-court possessions.
+      </p>
       <div class="ui-stats-scroll mt-3">
         <PlayerStatsTable
-          columns={impactColumns}
-          rows={impactOrder === 'rate'
-            ? impact.rows
-            : impact.rows.toSorted((a, b) => b.seasonValue - a.seasonValue)}
+          columns={playerColumns}
+          rows={impact.rows}
           rowKey={(row) => row.player.playerId}
-          caption="Full Court player impact index"
+          caption="Full Court player on-court stats"
           stickyIdentity
           playerCellClass="ui-stats-player-cell"
           playerHeadCellClass="ui-stats-player-cell"
@@ -129,7 +127,7 @@
               type="button"
               class="flex min-h-10 w-full items-center gap-2 text-left font-semibold hover:text-accent focus-visible:outline-2 focus-visible:outline-ring"
               aria-haspopup="dialog"
-              aria-label={`View impact for ${row.player.displayName}`}
+              aria-label={`View on-court splits for ${row.player.displayName}`}
               onclick={() => (impactPlayerId = row.player.playerId)}
             >
               <FullCourtPortrait player={row.player} {art} size="sm" />
@@ -140,20 +138,20 @@
             </button>
           {/snippet}
           {#snippet cell(row, column)}
-            {@const value =
-              column.key === 'index'
-                ? row.index
-                : column.key === 'seasonValue'
-                  ? row.seasonValue
-                  : 0}
             <span
               class={{
-                'font-bold': column.key === (impactOrder === 'rate' ? 'index' : 'seasonValue'),
-                'text-positive': value > 0,
-                'text-negative': value < 0,
+                'font-bold': column.key === 'net',
+                'text-positive':
+                  (column.key === 'net' && (row.on.net ?? 0) > 0) ||
+                  (column.key === 'plusMinus' && row.on.plusMinus > 0) ||
+                  (column.key === 'onOff' && (row.onOff ?? 0) > 0),
+                'text-negative':
+                  (column.key === 'net' && (row.on.net ?? 0) < 0) ||
+                  (column.key === 'plusMinus' && row.on.plusMinus < 0) ||
+                  (column.key === 'onOff' && (row.onOff ?? 0) < 0),
               }}
             >
-              {column.value(row)}{column.key === 'index' && !row.sampleMet ? ' *' : ''}
+              {column.value(row)}
             </span>
           {/snippet}
         </PlayerStatsTable>
@@ -170,7 +168,7 @@
       {/if}
     {:else}
       <p class="mt-3 text-sm text-muted-foreground">
-        Player impact needs played games with paired lineup facts.
+        Player on-court stats need played games with complete recorded lineup facts.
       </p>
     {/if}
   {:else if lineups.rows.length > 0}

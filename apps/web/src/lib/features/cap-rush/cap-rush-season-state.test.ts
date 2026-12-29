@@ -97,7 +97,7 @@ test('sim series stops when the next round opens immediately', async () => {
   const service = {
     postseasonStep: mock(() => ({ kind: 'games', games: [{ userSide: 'home' }] })),
   } as unknown as CapRushService;
-  const controller = new CapRushSeasonController(service, {} as CapRushRunner);
+  const controller = new CapRushSeasonController(service, null as unknown as CapRushRunner);
   const batch = mock(() => {
     round += 1;
     Object.assign(controller, { draft: draftOf() });

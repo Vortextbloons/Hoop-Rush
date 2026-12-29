@@ -17,7 +17,6 @@ import {
   capRushMultiplayerLockDigest,
   capRushMultiplayerStateDigest,
   createCapRushMultiplayerState,
-  type CapRushMultiplayerEnvironment,
 } from './state.ts';
 import { replayCapRushMultiplayerLog } from './replay.ts';
 import { capRushMultiplayerAcceptedThrough, simulateCapRushMultiplayerSlot } from './league.ts';
@@ -35,7 +34,7 @@ import {
 describe('cap rush multiplayer shared league', () => {
   test('runs recruitment, a full season with two head-to-head games, the playoffs, and a report', () => {
     const setup = capRushTestSetup();
-    const environment: CapRushMultiplayerEnvironment = capRushTestEnvironment(setup);
+    const environment = capRushTestEnvironment(setup);
     const rootSeed = capRushTestRootSeed();
     let state = createCapRushMultiplayerState(rootSeed);
     const commands: CapRushMultiplayerCommand[] = [];

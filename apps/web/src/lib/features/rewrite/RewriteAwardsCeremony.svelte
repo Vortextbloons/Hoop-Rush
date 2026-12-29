@@ -2,16 +2,10 @@
   import type { RewriteRunState, RewriteScenario } from '@hoop-rush/data-contracts';
   import { Award, Crown, Star } from '@lucide/svelte';
   import AwardCard from '#lib/components/screens/AwardCard.svelte';
-  import LineupAwardCard from '#lib/components/screens/LineupAwardCard.svelte';
   import { majorAwardSeal } from '#lib/components/screens/report-presentation.js';
   import PlayerFace from '#lib/components/PlayerFace.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
-  import {
-    findPlayer,
-    rewriteAwards,
-    teamOf,
-    type RewriteAwardBoard,
-  } from './rewrite-presentation.js';
+  import { findPlayer, rewriteAwards, teamOf } from './rewrite-presentation.js';
 
   let {
     scenario,
@@ -26,10 +20,6 @@
   const awards = $derived(rewriteAwards(run, scenario).awards);
   const lineupAwards = $derived(awards.filter((award) => LINEUP_IDS.has(award.id)));
   const majorAwards = $derived(awards.filter((award) => !LINEUP_IDS.has(award.id)));
-
-  function isLineupAward(award: RewriteAwardBoard): boolean {
-    return LINEUP_IDS.has(award.id);
-  }
 </script>
 
 <div class="rw-ceremony">
@@ -77,7 +67,7 @@
                   class="rw-face"
                 />
               {:else}
-                {@render SparkleBadge()}
+                <Crown size={18} aria-hidden="true" />
               {/if}
               <div class="rw-award-winner-copy">
                 <span class="rw-award-winner-tag">
@@ -136,51 +126,47 @@
     </div>
     <div class="rw-ceremony-teams-grid">
       {#each lineupAwards as award (award.id)}
-        {#if isLineupAward(award)}
-          <LineupAwardCard
-            title={award.title}
-            subtitle={award.subtitle}
-            sealLabel={award.decided ? 'Selected' : 'Pending'}
-            sealPending={!award.decided}
-          >
-            {#if award.candidates.length === 0}
-              <p class="rw-award-pending">{award.description}</p>
-            {:else}
-              <ol class="rw-lineup-list">
-                {#each award.candidates.slice(0, 5) as candidate, index (candidate.playerId ?? candidate.displayName + String(index))}
-                  {@const lineupPlayer = findPlayer(scenario, candidate.playerId)?.player ?? null}
-                  <li data-user={candidate.isUserTeam ? 'true' : undefined}>
-                    <span class="rw-lineup-slot">{SLOT_LABELS[index] ?? ''}</span>
-                    {#if lineupPlayer !== null}
-                      <PlayerFace
-                        player={lineupPlayer}
-                        size="sm"
-                        ring="soft"
-                        legacyMask
-                        class="rw-face"
-                      />
-                    {:else}
-                      <span class="rw-lineup-slot" aria-hidden="true">·</span>
-                    {/if}
-                    <span class="rw-lineup-copy">
-                      <strong>{candidate.displayName}</strong>
-                      <span>{candidate.teamName} · {candidate.statLine}</span>
-                    </span>
-                    <span class="rw-lineup-score">{candidate.score.toFixed(1)}</span>
-                  </li>
-                {/each}
-              </ol>
-            {/if}
-          </LineupAwardCard>
-        {/if}
+        <AwardCard
+          title={award.title}
+          subtitle={award.subtitle}
+          sealLabel={award.decided ? 'Selected' : 'Pending'}
+          sealPending={!award.decided}
+          sealIcon={false}
+          animated={false}
+        >
+          {#if award.candidates.length === 0}
+            <p class="rw-award-pending">{award.description}</p>
+          {:else}
+            <ol class="rw-lineup-list">
+              {#each award.candidates.slice(0, 5) as candidate, index (candidate.playerId ?? candidate.displayName + String(index))}
+                {@const lineupPlayer = findPlayer(scenario, candidate.playerId)?.player ?? null}
+                <li data-user={candidate.isUserTeam ? 'true' : undefined}>
+                  <span class="rw-lineup-slot">{SLOT_LABELS[index] ?? ''}</span>
+                  {#if lineupPlayer !== null}
+                    <PlayerFace
+                      player={lineupPlayer}
+                      size="sm"
+                      ring="soft"
+                      legacyMask
+                      class="rw-face"
+                    />
+                  {:else}
+                    <span class="rw-lineup-slot" aria-hidden="true">·</span>
+                  {/if}
+                  <span class="rw-lineup-copy">
+                    <strong>{candidate.displayName}</strong>
+                    <span>{candidate.teamName} · {candidate.statLine}</span>
+                  </span>
+                  <span class="rw-lineup-score">{candidate.score.toFixed(1)}</span>
+                </li>
+              {/each}
+            </ol>
+          {/if}
+        </AwardCard>
       {/each}
     </div>
   </section>
 </div>
-
-{#snippet SparkleBadge()}
-  <Crown size={18} aria-hidden="true" />
-{/snippet}
 
 <style>
   .rw-ceremony {

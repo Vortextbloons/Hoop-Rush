@@ -49,8 +49,10 @@
         {:else}
           <span
             class="grid h-8 w-8 shrink-0 place-items-center rounded bg-surface-3 font-display text-[10px] font-extrabold text-muted-foreground"
-            aria-hidden="true">{initialsOf(franchise.displayName)}</span
+            aria-hidden="true"
           >
+            {initialsOf(franchise.displayName)}
+          </span>
         {/if}
         <div class="min-w-0">
           <p

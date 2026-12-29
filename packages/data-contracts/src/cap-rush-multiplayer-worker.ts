@@ -122,10 +122,10 @@ export const capRushMultiplayerWorkerRequestSchema = z.discriminatedUnion('kind'
       response: z.enum(['patch', 'snapshot']).optional(),
     })
     .refine((value) => value.state !== undefined || value.baseDigest !== undefined, {
-      message: 'a projection needs a state or a base digest',
+      error: 'a projection needs a state or a base digest',
     })
     .refine((value) => value.verifyLog !== true || value.state !== undefined, {
-      message: 'a verification projection needs the root state',
+      error: 'a verification projection needs the root state',
     }),
   base.extend({
     kind: z.literal('cap-rush-multiplayer-slot'),
@@ -152,7 +152,7 @@ export const capRushMultiplayerWorkerRequestSchema = z.discriminatedUnion('kind'
       plan: capRushPlayoffGamePlanSchema.optional(),
     })
     .refine((value) => (value.entry === undefined) !== (value.plan === undefined), {
-      message: 'a tape request needs exactly one schedule entry or playoff plan',
+      error: 'a tape request needs exactly one schedule entry or playoff plan',
     }),
   base.extend({
     kind: z.literal('cap-rush-multiplayer-cancel'),
@@ -206,10 +206,10 @@ const capRushMultiplayerWorkerProjectionMessageSchema = base
     stateDigest: z.string().min(1).max(64),
   })
   .refine((message) => (message.state === undefined) !== (message.patch === undefined), {
-    message: 'a projection carries exactly one of state or patch',
+    error: 'a projection carries exactly one of state or patch',
   })
   .refine((message) => message.patch === undefined || message.baseDigest !== undefined, {
-    message: 'a projection patch must be bound to a base digest',
+    error: 'a projection patch must be bound to a base digest',
   });
 
 export const capRushMultiplayerWorkerMessageSchema = z.union([

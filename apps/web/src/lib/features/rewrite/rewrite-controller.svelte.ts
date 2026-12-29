@@ -109,7 +109,6 @@ export class RewriteController {
   #loadEraProfile: typeof getEraSimulationProfile;
   #now: () => string;
   #worker: ReturnType<typeof createRewriteWorkerRunner> | null = null;
-  #profiles = new Map<string, EraSimulationProfile>();
 
   constructor(dependencies: RewriteControllerDependencies = {}) {
     this.#loadCatalog = dependencies.loadCatalog ?? loadRewriteCatalog;
@@ -696,8 +695,8 @@ export class RewriteController {
   }
 
   async #profileFor(scenario: RewriteScenario): Promise<EraSimulationProfile> {
-    const cached = this.#profiles.get(scenario.eraId);
-    if (cached !== undefined) return cached;
+    // Manifest and era-profile loads are already promise-cached downstream
+    // (`loadManifestAsset`), so no local cache is needed here.
     const manifest = await this.#loadManifest();
     const entry = manifest.eraSimulationProfiles.find(
       (profile) => profile.eraId === scenario.eraId,
@@ -705,9 +704,7 @@ export class RewriteController {
     if (entry === undefined) {
       throw new Error(`The ${scenario.eraId} simulation profile is unavailable.`);
     }
-    const profile = await this.#loadEraProfile(entry);
-    this.#profiles.set(scenario.eraId, profile);
-    return profile;
+    return this.#loadEraProfile(entry);
   }
 
   async #awardAchievements(state: RewriteRunState, scenario: RewriteScenario): Promise<void> {

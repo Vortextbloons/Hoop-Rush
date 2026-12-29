@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { RewriteRunState, RewriteScenario, RewriteTier } from '@hoop-rush/data-contracts';
-  import { rewritePlayerIdentityFit } from '@hoop-rush/engine';
+  import { computeRewriteMinutePlan, rewritePlayerIdentityFit } from '@hoop-rush/engine';
   import {
     Activity,
     AlertTriangle,
@@ -28,7 +28,6 @@
     REWRITE_TIER_OPTIONS,
     fatigueTone,
     freshnessLabel,
-    minutePlanFor,
     playerOf,
     tierLabel,
     userTeamOf,
@@ -54,7 +53,7 @@
   const pinnedCount = $derived(Object.keys(pinnedTargets).length);
 
   const team = $derived(userTeamOf(scenario));
-  const plan = $derived(minutePlanFor(scenario, run.coaching));
+  const plan = $derived(computeRewriteMinutePlan(scenario, run.coaching));
   const health = $derived(run.health[scenario.teamId]);
   const warningsByPlayer = $derived(
     new Map(plan.warnings.map((warning) => [warning.playerId, warning])),

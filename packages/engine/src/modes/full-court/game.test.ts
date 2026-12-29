@@ -209,33 +209,38 @@ describe('full court game accounting', () => {
     expect(firstStint?.playerIds.every((id) => starters.some((s) => s.playerId === id))).toBe(true);
   });
 
-  it('runs a scheduled unit in the second quarter', () => {
+  it('ignores retired named-unit schedules while preserving unit metadata', () => {
     const roster = fullCourtTestRoster('scheduled', 10, () => ({ rating: 74 }));
     const startingFive = roster.slice(0, 5).map((player) => player.playerId);
     const playerIds = roster.slice(5).map((player) => player.playerId);
+    const rotation = {
+      startingFive,
+      minuteTargets: Object.fromEntries(roster.map((player) => [player.playerId, 24])),
+    };
     const input = fullCourtTestInput({
       seed: 'scheduled',
       homeRoster: roster,
       homeRotation: {
-        startingFive,
+        ...rotation,
         units: [{ name: 'Bench five', playerIds, plannedMinutes: 3 }],
       },
     });
-    const result = simulateFullCourtGame(input, ctx);
-    const playedAsUnit = result.home.stints.filter((stint) =>
-      playerIds.every((id) => stint.playerIds.includes(id)),
+    const baseline = simulateFullCourtGame(
+      fullCourtTestInput({
+        seed: 'scheduled',
+        homeRoster: roster,
+        homeRotation: rotation,
+      }),
+      ctx,
     );
-    const scheduledSeconds = playedAsUnit.reduce(
-      (total, stint) =>
-        total +
-        Math.max(
-          0,
-          Math.min(15 * 60, stint.startSeconds + stint.seconds) -
-            Math.max(12 * 60, stint.startSeconds),
-        ),
-      0,
-    );
-    expect(scheduledSeconds).toBeGreaterThanOrEqual(120);
+    const { result, tape } = simulateRecordedFullCourtGame(input, ctx);
+    expect(fullCourtGameDigest(result)).toBe(fullCourtGameDigest(baseline));
+    expect(result.home.units).toEqual([
+      { name: 'Bench five', rosterIndices: [5, 6, 7, 8, 9], plannedMinutes: 3 },
+    ]);
+    expect(
+      tape.some((event) => event.kind === 'substitution' && event.reason === 'coach-rule'),
+    ).toBe(false);
     expect(checkFullCourtGameResult(result)).toEqual([]);
     expect(fullCourtGameDigest(result)).toBe(
       fullCourtGameDigest(simulateFullCourtGame(input, ctx)),
@@ -531,7 +536,7 @@ describe('full court determinism and recording', () => {
     expect(emptyRules).toEqual(baseline);
   });
 
-  it('runs an ordered closing lineup rule inside a recorded game', () => {
+  it('ignores retired conditional coaching rules in recorded games', () => {
     const roster = fullCourtTestRoster('rule-game', 9);
     const ids = roster.map((player) => player.playerId);
     const rules: FullCourtCoachingRule[] = [
@@ -542,22 +547,33 @@ describe('full court determinism and recording', () => {
         scoreMarginMax: 40,
         lineup: ids.slice(4),
       },
+      {
+        ruleId: 'foul-trouble',
+        kind: 'foul-trouble',
+        playerId: ids[0] ?? '',
+        foulLimit: 1,
+      },
     ];
     const input = fullCourtTestInput({
       seed: 'rule-game',
       homeRoster: roster,
       homeRotation: { startingFive: ids.slice(0, 5), rules },
     });
-    const { result, tape } = simulateRecordedFullCourtGame(input, ctx);
-    expect(checkFullCourtGameResult(result)).toEqual([]);
-    const ruleSubstitutions = tape.filter(
-      (event) => event.kind === 'substitution' && event.reason === 'coach-rule',
+    const baseline = simulateRecordedFullCourtGame(
+      fullCourtTestInput({
+        seed: 'rule-game',
+        homeRoster: roster,
+        homeRotation: { startingFive: ids.slice(0, 5) },
+      }),
+      ctx,
     );
-    expect(ruleSubstitutions.length).toBeGreaterThanOrEqual(4);
-    for (const playerId of ids.slice(4)) {
-      const line = result.home.players.find((player) => player.playerId === playerId);
-      expect(line?.seconds ?? 0).toBeGreaterThan(0);
-    }
+    const { result, tape } = simulateRecordedFullCourtGame(input, ctx);
+    expect(result).toEqual(baseline.result);
+    expect(tape).toEqual(baseline.tape);
+    expect(
+      tape.some((event) => event.kind === 'substitution' && event.reason === 'coach-rule'),
+    ).toBe(false);
+    expect(checkFullCourtGameResult(result)).toEqual([]);
     const replay = simulateRecordedFullCourtGame(input, ctx);
     expect(fullCourtGameDigest(replay.result)).toBe(fullCourtGameDigest(result));
     expect(replay.tape).toEqual(tape);
