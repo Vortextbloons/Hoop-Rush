@@ -1087,39 +1087,6 @@ export type Database = {
           },
         ]
       }
-      multiplayer_lobbies: {
-        Row: {
-          code: string
-          expires_at: string
-          game_kind: string | null
-          game_room_id: string | null
-          guest_uid: string | null
-          host_uid: string
-          id: string
-          revision: number
-        }
-        Insert: {
-          code: string
-          expires_at?: string
-          game_kind?: string | null
-          game_room_id?: string | null
-          guest_uid?: string | null
-          host_uid: string
-          id?: string
-          revision?: number
-        }
-        Update: {
-          code?: string
-          expires_at?: string
-          game_kind?: string | null
-          game_room_id?: string | null
-          guest_uid?: string | null
-          host_uid?: string
-          id?: string
-          revision?: number
-        }
-        Relationships: []
-      }
     }
     Views: {
       [_ in never]: never
@@ -1410,11 +1377,6 @@ export type Database = {
       havoc_multiplayer_versions_valid: {
         Args: { p_versions: Json }
         Returns: boolean
-      }
-      multiplayer_lobby_command: { Args: { p_command: Json }; Returns: Json }
-      multiplayer_lobby_snapshot: {
-        Args: { p_lobby_id: string }
-        Returns: Json
       }
       multiplayer_room_sync: {
         Args: { p_after_ordinal?: number; p_mode: string; p_room_id: string }

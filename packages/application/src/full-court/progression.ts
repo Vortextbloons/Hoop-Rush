@@ -2,8 +2,6 @@ import {
   NBA_REGULAR_SEASON_GAMES_PER_TEAM,
   capRushConferenceRoundName,
   type FullCourtCoachingPlan,
-  type FullCourtDefensiveMatchupAssignment,
-  type FullCourtPlayoffAdaptation,
   type FullCourtPlayoffCheckpoint,
   type FullCourtSeasonCheckpoint,
   type FullCourtSeasonScore,
@@ -29,17 +27,12 @@ export interface FullCourtAdvanceOptions {
   readonly stopAtInjury?: boolean;
   /** Stop after a scheduled quarterly review slot. */
   readonly stopAtReview?: boolean;
-  /** In playoffs, sim through opponent adjustments until the series finishes. */
-  readonly ignoreOpponentAdjustment?: boolean;
 }
 
-/** Pinned rest and matchup choices captured for the next user fixture. */
+/** Pinned rest choices captured for the next user fixture. */
 export interface FullCourtPinnedGamePlan {
   readonly restGameId: string | null;
   readonly restingPlayerIds: readonly string[];
-  readonly matchupGameId: string | null;
-  readonly matchupOpponentId: string | null;
-  readonly matchupAssignments: readonly FullCourtDefensiveMatchupAssignment[];
 }
 
 export interface FullCourtAdvanceSeasonState {
@@ -78,13 +71,6 @@ export type FullCourtSimulationStop =
       readonly gameOrdinal: number;
     }
   | {
-      readonly kind: 'opponent-adjustment';
-      readonly round: number;
-      readonly opponentTeamId: string;
-      readonly gameOrdinal: number;
-      readonly adaptation: FullCourtPlayoffAdaptation;
-    }
-  | {
       readonly kind: 'game-limit';
       readonly userGames: number;
       readonly bracketGames: number;
@@ -109,7 +95,7 @@ export interface FullCourtUserFixture {
 
 /**
  * The opponent on a fixture the user is playing, or null when the user is not
- * in it. Scoreboards, film, rest plans, and matchups all read the same side.
+ * in it. Scoreboards, film, and rest plans all read the same side.
  */
 export function fullCourtFixtureOpponent(fixture: {
   readonly homeTeamId: string;
@@ -185,14 +171,6 @@ export function fullCourtUserSeries(
   );
 }
 
-/** True when the opponent's next-game adjustment is new or has changed setting. */
-export function fullCourtPlayoffAdjustmentChanged(
-  applied: FullCourtPlayoffAdaptation | null | undefined,
-  next: FullCourtPlayoffAdaptation | null | undefined,
-): boolean {
-  return next !== null && next !== undefined && (applied?.defense ?? null) !== next.defense;
-}
-
 export function fullCourtRegularSeasonInjuryStop(
   outcome: Extract<FullCourtSeasonSlotOutcome, { kind: 'simulated' }>,
   lock: FullCourtSeasonLock,
@@ -224,8 +202,6 @@ export function fullCourtSlotOptions(input: {
   readonly perkEffects?: FullCourtPerkEffects;
 }): FullCourtSeasonSlotOptions {
   const { coaching, pinned, userGameId } = input;
-  const matchupGameId = pinned.matchupGameId;
-  const matchupOpponentId = pinned.matchupOpponentId;
   return {
     acceptForfeit: input.acceptForfeit,
     rotation: fullCourtRotationInputForPlan(coaching),
@@ -238,18 +214,6 @@ export function fullCourtSlotOptions(input: {
     pinned.restGameId === userGameId &&
     pinned.restingPlayerIds.length > 0
       ? { restingPlayerIds: [...pinned.restingPlayerIds] }
-      : {}),
-    ...(matchupGameId !== null &&
-    matchupOpponentId !== null &&
-    matchupGameId === userGameId &&
-    pinned.matchupAssignments.length > 0
-      ? {
-          defensiveMatchups: {
-            gameId: matchupGameId,
-            opponentTeamId: matchupOpponentId,
-            assignments: [...pinned.matchupAssignments],
-          },
-        }
       : {}),
   };
 }

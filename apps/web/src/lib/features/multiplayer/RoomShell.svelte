@@ -1,9 +1,7 @@
 <script lang="ts">
-  import { onDestroy, onMount, type Snippet } from 'svelte';
+  import { onDestroy, type Snippet } from 'svelte';
   import { resolve } from '$app/paths';
   import { Check, Copy, Link, Users } from '@lucide/svelte';
-  import { getLobbyCoordinator } from './lobby-context.svelte.js';
-  import { loadLobbyId } from './multiplayer-lobby';
   import { multiplayerInviteLink } from './invite-link';
   import RoomProfiles from '#lib/features/profile/RoomProfiles.svelte';
   import type { PublicProfile } from '@hoop-rush/data-contracts';
@@ -24,7 +22,6 @@
     error = null,
     children,
     content,
-    lobbyId: suppliedLobbyId = null,
     profileKind = null,
     onProfilesChange,
   }: {
@@ -40,23 +37,13 @@
     error?: string | null;
     children?: Snippet;
     content?: Snippet;
-    lobbyId?: string | null;
     profileKind?: 'fixed-five' | 'draft-duel' | 'havoc-multiplayer' | null;
     onProfilesChange?: (players: PublicProfile[]) => void;
   } = $props();
-  const coordinator = getLobbyCoordinator();
-  let lobbyId = $state<string | null>(null);
   let copied = $state<'code' | 'link' | null>(null);
   let copyError = $state<string | null>(null);
   let copyTimer: ReturnType<typeof setTimeout> | null = null;
-  const lobby = $derived(
-    coordinator.snapshot.lobby?.id === lobbyId ? coordinator.snapshot.lobby : null,
-  );
-  const roomCode = $derived(lobby?.code ?? code);
-  onMount(() => {
-    lobbyId = suppliedLobbyId ?? loadLobbyId(roomId);
-    if (lobbyId) void coordinator.session.attach(lobbyId);
-  });
+  const roomCode = $derived(code);
   onDestroy(() => {
     if (copyTimer !== null) clearTimeout(copyTimer);
   });
@@ -126,9 +113,7 @@
               </Button>
             {/snippet}
           </ActionRow>
-          {#if !lobbyId}
-            <p class="expiry ui-micro mt-1.5">Room codes expire after 15 minutes.</p>
-          {/if}
+          <p class="expiry ui-micro mt-1.5">Room codes expire after 15 minutes.</p>
         </div>
       {/if}
     {/snippet}
@@ -168,28 +153,15 @@
             ? 'Connection interrupted'
             : 'Reconnecting…'}
     </p>
-    {#if lobbyId}<a
-        class="inline-flex min-h-11 items-center px-2 text-xs font-bold hover:text-primary focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-4 md:min-h-9"
-        href={resolve(`/multiplayer?lobby=${lobbyId}`)}
-      >
-        Room lobby →
-      </a>{/if}
     {@render children?.()}
   </div>
-  {#if error || copyError || (lobbyId && coordinator.snapshot.error)}<Alert tone="danger">
-      {error ?? copyError ?? coordinator.snapshot.error}
+  {#if error || copyError}<Alert tone="danger">
+      {error ?? copyError}
     </Alert>{/if}
   {#if content}
     <div class="mt-4 min-w-0">{@render content()}</div>
   {/if}
-  {#if suppliedLobbyId}
-    <RoomProfiles
-      topic={`profile-lobby:${suppliedLobbyId}`}
-      bindingId={null}
-      {participantId}
-      {onProfilesChange}
-    />
-  {:else if profileKind}
+  {#if profileKind}
     <RoomProfiles
       topic={`profile-${profileKind}:${roomId}`}
       bindingId={`${profileKind}:${roomId}`}
@@ -259,11 +231,6 @@
     }
     .compact-mobile .connection {
       font-size: 10px;
-    }
-    .compact-mobile .room-footer > a {
-      min-height: 44px;
-      display: inline-flex;
-      align-items: center;
     }
     .room-footer :global(.ui-btn[data-size='sm']) {
       min-height: 44px;

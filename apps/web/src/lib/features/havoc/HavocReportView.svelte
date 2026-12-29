@@ -1,9 +1,8 @@
 <script lang="ts">
   import type { HavocReport } from '@hoop-rush/data-contracts';
   import type { HavocComparison, HavocStatLine } from '@hoop-rush/data-contracts';
-  import HavocComparisonView from './HavocComparisonView.svelte';
   import HavocMvpCard from './HavocMvpCard.svelte';
-  import HavocTierBadge from './HavocTierBadge.svelte';
+  import RarityTierBadge from '#lib/components/RarityTierBadge.svelte';
   import { trueShootingPct, usagePct } from '#lib/format.js';
   import type { PlayerStatColumn, PlayerStatsTotals } from '#lib/components/player-stats-table.js';
   import PlayerStatsTable from '#lib/components/PlayerStatsTable.svelte';
@@ -284,7 +283,7 @@
               <span class="font-display text-sm font-extrabold tracking-tight uppercase">
                 {entry.nickname}
               </span>
-              <HavocTierBadge tier={entry.tier} size="sm" />
+              <RarityTierBadge tier={entry.tier} size="sm" />
             </p>
             <p class="text-xs text-muted-foreground">{entry.displayName}</p>
             <p class="mt-0.5 text-xs text-muted-foreground">
@@ -430,8 +429,6 @@
         {/each}
       </div>
     </Panel>
-
-    <HavocComparisonView {comparison} />
   {:else}
     <Panel as="section" padding="md">
       <SectionHeading title="Matched comparison" level={3} size="sm" />

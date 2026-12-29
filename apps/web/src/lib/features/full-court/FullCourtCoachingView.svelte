@@ -23,12 +23,9 @@
   import StatTile from '#lib/components/ui/StatTile.svelte';
   import Tabs from '#lib/components/ui/Tabs.svelte';
   import FullCourtBlueprintPicker from './FullCourtBlueprintPicker.svelte';
-  import FullCourtCourtLineup from './FullCourtCourtLineup.svelte';
   import FullCourtHierarchyCards from './FullCourtHierarchyCards.svelte';
-  import FullCourtLineupSlots from './FullCourtLineupSlots.svelte';
   import FullCourtMinutesBoard from './FullCourtMinutesBoard.svelte';
   import FullCourtRoleCards from './FullCourtRoleCards.svelte';
-  import FullCourtRotationLadder from './FullCourtRotationLadder.svelte';
   import type { FullCourtArt } from './full-court-art.ts';
   import {
     FULL_COURT_DEFENSE_LABELS,
@@ -913,37 +910,6 @@
             </div>
           {/if}
 
-          <div class="mt-3 grid gap-3 min-[900px]:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-            <section
-              class="min-w-0 rounded-xl border border-line-soft bg-surface-1 p-3"
-              aria-label="Starting five"
-            >
-              <div class="mb-2 flex items-baseline justify-between gap-2">
-                <p class="ui-label">Starting five</p>
-                <p class="ui-micro">Tap a court slot to swap</p>
-              </div>
-              <FullCourtCourtLineup
-                starters={minutes.starters}
-                bench={minutes.bench}
-                {roster}
-                {art}
-                locked={locked || !editingRotation}
-                onSelectStarter={setStarter}
-              />
-            </section>
-
-            <section
-              class="min-w-0 rounded-xl border border-line-soft bg-surface-1 p-3"
-              aria-label="Rotation share"
-            >
-              <div class="mb-2 flex items-baseline justify-between gap-2">
-                <p class="ui-label">Rotation share</p>
-                <p class="ui-micro">0–48 minutes</p>
-              </div>
-              <FullCourtRotationLadder rows={rotationSummary.rows} {art} {onOpenPlayer} />
-            </section>
-          </div>
-
           <div class="mt-4 border-t border-line-soft pt-3" aria-label="Minutes" role="group">
             <SectionHeading level={4} size="sm" title="Minutes">
               {#snippet actions()}
@@ -985,37 +951,13 @@
               onMinutes={setMinutes}
               onToggleLock={toggleMinuteLock}
               onSit={sitPlayer}
+              {roster}
+              onSelectStarter={setStarter}
+              closingFive={draft.closingFive}
+              onToggleClosingFive={editingRotation ? toggleClosingFive : undefined}
+              onClosingFiveChange={setClosingFive}
             />
           </div>
-
-          {#if editingRotation}
-            <div class="mt-4 border-t border-line-soft pt-3">
-              <label class="flex items-center gap-2 text-sm font-semibold">
-                <input
-                  type="checkbox"
-                  class="size-4 accent-primary"
-                  checked={draft.closingFive !== null}
-                  disabled={locked}
-                  onchange={(event) => toggleClosingFive(event.currentTarget.checked)}
-                />
-                Set a closing five
-              </label>
-              <p class="mt-1 text-[11px] leading-snug text-muted-foreground">
-                Optional. Used in late, close games.
-              </p>
-              {#if draft.closingFive !== null}
-                <div class="mt-2">
-                  <FullCourtLineupSlots
-                    playerIds={draft.closingFive}
-                    {roster}
-                    labelPrefix="Closer"
-                    disabled={locked}
-                    onChange={setClosingFive}
-                  />
-                </div>
-              {/if}
-            </div>
-          {/if}
         </Panel>
       </div>
     </fieldset>

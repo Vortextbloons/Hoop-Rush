@@ -4,6 +4,8 @@
   import { Crown, Trophy } from '@lucide/svelte';
   import ConferenceStandingsTable from '#lib/components/basketball/ConferenceStandingsTable.svelte';
   import type { StandingsExtraColumn } from '#lib/components/basketball/standings.ts';
+  import Badge from '#lib/components/ui/Badge.svelte';
+  import Panel from '#lib/components/ui/Panel.svelte';
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
   import RewriteBracket from './RewriteBracket.svelte';
   import PlayerFace from '#lib/components/PlayerFace.svelte';
@@ -199,10 +201,14 @@
 </script>
 
 {#snippet StandingsTable(title: string, rows: StandingsRows, compact: boolean)}
-  <section class="rw-st-card" aria-label={`${title} standings`}>
-    <div class="rw-st-card-head">
-      <h3>{title}</h3>
-      <span>TOP 8 QUALIFY</span>
+  <Panel as="section" padding="none" class="overflow-hidden" aria-label={`${title} standings`}>
+    <div
+      class="flex items-center justify-between border-b border-[var(--rw-line)] bg-[#101116] px-3.5 py-2.5"
+    >
+      <h3 class="m-0 font-display text-[1.05rem] font-extrabold tracking-wide">{title}</h3>
+      <span class="font-mono text-[0.52rem] font-extrabold tracking-[0.08em] text-[var(--rw-dim)]">
+        TOP 8 QUALIFY
+      </span>
     </div>
     <ConferenceStandingsTable
       conferenceLabel=""
@@ -223,15 +229,19 @@
         />
       {/snippet}
     </ConferenceStandingsTable>
-  </section>
+  </Panel>
 {/snippet}
 
-<div class="rw-league">
+<div class="grid gap-3.5 text-[var(--rw-ink)]">
   <!-- Clean Top League Sub-Navigation Bar (eliminates endless scroll & void!) -->
-  <header class="rw-lg-bar">
+  <header
+    class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded border border-[var(--rw-line)] bg-[var(--rw-bg-elev)] px-3.5 py-3"
+  >
     <div class="rw-lg-bar-left">
-      <p class="rw-kicker">LEAGUE CENTRAL · {scenario.seasonKey}</p>
-      <h2 class="rw-lg-title">
+      <p class="bcast-kicker text-[var(--rw-dim)]">LEAGUE CENTRAL · {scenario.seasonKey}</p>
+      <h2
+        class="mt-0.5 font-display text-[clamp(1.45rem,3vw,2rem)] leading-none font-extrabold uppercase"
+      >
         {#if section === 'standings'}
           Standings &amp; Pace
         {:else if section === 'awards'}
@@ -256,10 +266,18 @@
 
   {#if section === 'standings'}
     <!-- Standings View with East / West / Both switcher -->
-    <div class="rw-lg-toolbar">
-      <span class="rw-lg-legend">
-        <i></i><span>White is your sim</span>
-        <b class="rw-gold-dot"></b><span class="rw-gold">Gold is real {scenario.seasonKey}</span>
+    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <span
+        class="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1.5 font-mono text-[0.58rem] font-bold tracking-[0.05em] text-[var(--rw-muted)] uppercase"
+      >
+        <i class="inline-block h-2 w-2 rounded-[0.12rem] bg-[#f8f9fb]"></i><span>
+          White is your sim
+        </span>
+        <b class="ml-1.5 inline-block h-2 w-2 rounded-[0.12rem] bg-[var(--rw-real)]"></b><span
+          class="text-[var(--rw-real)]"
+        >
+          Gold is real {scenario.seasonKey}
+        </span>
       </span>
       <SegmentedControl
         label="Conference filter"
@@ -274,7 +292,7 @@
     </div>
 
     {#if confView === 'both'}
-      <div class="rw-st-dual">
+      <div class="grid gap-3.5 min-[1080px]:grid-cols-2 min-[1080px]:items-start">
         {@render StandingsTable('WESTERN CONFERENCE', standings.west, true)}
         {@render StandingsTable('EASTERN CONFERENCE', standings.east, true)}
       </div>
@@ -285,7 +303,10 @@
     {/if}
   {:else if section === 'awards'}
     <!-- Dramatic Broadcast Awards Board: MVP featured wide + balanced 3-col active races -->
-    <section class="rw-aw-grid" aria-label="Individual award races">
+    <section
+      class="grid gap-3.5 min-[720px]:grid-cols-2 min-[1120px]:grid-cols-3"
+      aria-label="Individual award races"
+    >
       {#each activeMajorAwards as award (award.id)}
         {@const hero = award.winner ?? award.candidates[0] ?? null}
         {@const heroPlayer = hero ? (findPlayer(scenario, hero.playerId)?.player ?? null) : null}
@@ -308,10 +329,14 @@
         >
           <!-- Dramatic Team-Lit Hero Stage -->
           <div class="rw-aw-stage">
-            <div class="rw-aw-stage-bg" aria-hidden="true">
-              <span class="rw-aw-rank-ghost">{award.decided ? '★' : '1'}</span>
+            <div class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+              <span
+                class="absolute bottom-[-0.25em] left-1.5 font-display text-[8.5rem] leading-[0.75] font-extrabold text-white/[0.055] select-none"
+              >
+                {award.decided ? '★' : '1'}
+              </span>
               {#if heroTeam}
-                <span class="rw-aw-logo-ghost">
+                <span class="absolute -top-[0.6rem] -right-2 scale-125 opacity-20 blur-[0.4px]">
                   <TeamLogo
                     team={heroTeam}
                     seasonKey={scenario.seasonKey}
@@ -322,22 +347,38 @@
               {/if}
             </div>
 
-            <div class="rw-aw-stage-copy">
-              <div class="rw-aw-stage-meta">
-                <span class="rw-aw-kicker">{award.title}</span>
+            <div class="relative z-[2] grid min-w-0 self-stretch content-start gap-1.5">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span
+                  class="font-mono text-[0.56rem] font-extrabold tracking-[0.09em] text-[var(--rw-real)] uppercase"
+                >
+                  {award.title}
+                </span>
                 {#if award.decided}
-                  <span class="rw-aw-badge" data-final="true">
+                  <Badge
+                    tone="accent"
+                    class="border-transparent bg-[var(--rw-real)] text-[#0b0d10] rounded-[0.12rem] px-1 py-0.5 text-[0.48rem] tracking-[0.08em]"
+                  >
                     <Crown size={10} aria-hidden="true" /> WINNER
-                  </span>
+                  </Badge>
                 {:else if hero?.isUserTeam}
-                  <span class="rw-aw-badge" data-you="true">YOUR TEAM</span>
+                  <Badge
+                    tone="primary"
+                    class="border-transparent bg-[var(--rw-lime)] text-[#0b0d10] rounded-[0.12rem] px-1 py-0.5 text-[0.48rem] tracking-[0.08em]"
+                  >
+                    YOUR TEAM
+                  </Badge>
                 {:else}
-                  <span class="rw-aw-badge">LIVE</span>
+                  <Badge class="rounded-[0.12rem] px-1 py-0.5 text-[0.48rem] tracking-[0.08em]">
+                    LIVE
+                  </Badge>
                 {/if}
               </div>
 
               {#if hero !== null}
-                <div class="rw-aw-leader-meta">
+                <div
+                  class="inline-flex items-center gap-1.5 font-mono text-[0.56rem] font-bold text-[#c8cdd8] uppercase"
+                >
                   {#if heroTeam}
                     <TeamLogo
                       team={heroTeam}
@@ -348,29 +389,44 @@
                     <span>{heroTeam.displayName}</span>
                   {/if}
                 </div>
-                <h3 class="rw-aw-hero-name">{hero.displayName}</h3>
+                <h3
+                  class="rw-aw-hero-name m-0 font-display text-[clamp(1.45rem,2.4vw,1.95rem)] leading-[0.92] font-extrabold tracking-[0.01em] text-white uppercase [text-shadow:0_3px_14px_rgb(0_0_0/0.65)]"
+                >
+                  {hero.displayName}
+                </h3>
 
                 <!-- Crisp Big Stat Pills -->
                 {#if heroChips.length > 0}
-                  <div class="rw-aw-chips">
+                  <div class="mt-1 flex flex-wrap gap-1.5">
                     {#each heroChips as chip, ci (ci)}
-                      <span class="rw-aw-chip">
+                      <span
+                        class="rw-aw-chip inline-flex items-baseline gap-1 rounded-[0.18rem] border border-white/20 bg-[rgb(9_10_14/0.72)] px-1.5 py-1 leading-none backdrop-blur-sm [&>em]:font-mono [&>em]:text-[0.48rem] [&>em]:font-extrabold [&>em]:text-[var(--rw-muted)] [&>em]:not-italic [&>strong]:font-display [&>strong]:text-[1.05rem] [&>strong]:font-extrabold [&>strong]:text-white tabular-nums"
+                      >
                         <strong>{chip.value}</strong>
                         {#if chip.label}<em>{chip.label}</em>{/if}
                       </span>
                     {/each}
                   </div>
                 {:else}
-                  <p class="rw-aw-hero-fallback">{hero.statLine}</p>
+                  <p class="m-0 font-mono text-[0.6rem] text-[var(--rw-muted)]">{hero.statLine}</p>
                 {/if}
               {:else}
-                <h3 class="rw-aw-hero-name rw-aw-empty-name">Pending</h3>
-                <p class="rw-aw-hero-fallback">No qualified candidates yet.</p>
+                <h3
+                  class="rw-aw-hero-name m-0 font-display text-[clamp(1.45rem,2.4vw,1.95rem)] leading-[0.92] font-extrabold tracking-[0.01em] text-[var(--rw-dim)] uppercase"
+                >
+                  Pending
+                </h3>
+                <p class="m-0 font-mono text-[0.6rem] text-[var(--rw-muted)]">
+                  No qualified candidates yet.
+                </p>
               {/if}
             </div>
 
             {#if hero !== null}
-              <div class="rw-aw-stage-cutout" aria-hidden="true">
+              <div
+                class="rw-aw-stage-cutout relative z-[1] -mb-3 flex h-[8.1rem] items-end justify-center"
+                aria-hidden="true"
+              >
                 {#if heroPlayer}
                   <PlayerFace
                     player={heroPlayer}
@@ -395,13 +451,19 @@
 
           <!-- Readable Runners-Up Race Strip with Stats & Gap Bars -->
           {#if runners.length > 0}
-            <ol class="rw-aw-runners">
+            <ol
+              class="m-0 grid list-none p-0 [&>li]:grid [&>li]:grid-cols-[1.25rem_2.35rem_minmax(0,1fr)_auto] [&>li]:items-center [&>li]:gap-2 [&>li]:border-b [&>li]:border-white/[0.07] [&>li]:bg-[#14151c] [&>li]:px-3 [&>li]:py-2 [&>li:nth-child(even)]:bg-[#101218] [&>li:last-child]:border-b-0 [&>li[data-user=true]]:bg-[rgb(212_245_54/0.14)] [&>li[data-user=true]]:shadow-[inset_3px_0_0_var(--rw-lime)]"
+            >
               {#each runners as cand, i (cand.playerId ?? `${cand.displayName}-${i}`)}
                 {@const rFace = findPlayer(scenario, cand.playerId)?.player ?? null}
                 {@const rTeam = teamOf(scenario, cand.teamId)}
                 {@const gapPct = Math.min(100, Math.max(12, (cand.score / topScore) * 100))}
                 <li data-user={cand.isUserTeam ? 'true' : undefined}>
-                  <span class="rw-aw-rank">{i + 2}</span>
+                  <span
+                    class="text-center font-mono text-[0.68rem] font-extrabold text-[var(--rw-dim)]"
+                  >
+                    {i + 2}
+                  </span>
                   <div class="rw-aw-r-face">
                     {#if rFace}
                       <PlayerFace
@@ -420,17 +482,39 @@
                       />
                     {/if}
                   </div>
-                  <div class="rw-aw-r-copy">
-                    <div class="rw-aw-r-top">
-                      <strong>{cand.displayName}</strong>
-                      <span class="rw-aw-r-team">{rTeam.abbreviation}</span>
+                  <div class="grid min-w-0 gap-0.5">
+                    <div class="flex min-w-0 items-baseline gap-1.5">
+                      <strong
+                        class="overflow-hidden text-[0.8rem] font-bold whitespace-nowrap text-ellipsis text-[#f8f9fb]"
+                      >
+                        {cand.displayName}
+                      </strong>
+                      <span
+                        class="flex-none font-mono text-[0.5rem] font-extrabold text-[var(--rw-dim)]"
+                      >
+                        {rTeam.abbreviation}
+                      </span>
                     </div>
-                    <span class="rw-aw-r-stats">{compactStatLine(cand.statLine)}</span>
-                    <div class="rw-aw-r-bar" aria-hidden="true">
-                      <span style:width={`${gapPct}%`}></span>
+                    <span
+                      class="overflow-hidden font-mono text-[0.58rem] font-semibold whitespace-nowrap text-ellipsis text-[#b4bbc8]"
+                    >
+                      {compactStatLine(cand.statLine)}
+                    </span>
+                    <div
+                      class="mt-0.5 h-[2.5px] overflow-hidden rounded-full bg-white/[0.08]"
+                      aria-hidden="true"
+                    >
+                      <span
+                        class="block h-full rounded-full bg-[color-mix(in_oklab,var(--aw-color,#f5b82e)_82%,#ffffff_10%)]"
+                        style:width={`${gapPct}%`}
+                      ></span>
                     </div>
                   </div>
-                  <span class="rw-aw-r-score">{cand.score.toFixed(1)}</span>
+                  <span
+                    class="font-display text-[1.05rem] font-extrabold tabular-nums text-[#dcdfe6]"
+                  >
+                    {cand.score.toFixed(1)}
+                  </span>
                 </li>
               {/each}
             </ol>
@@ -440,11 +524,17 @@
     </section>
 
     {#if pendingPlayoffAwards.length > 0}
-      <div class="rw-aw-pending-strip">
-        <span class="rw-aw-pending-label">
+      <div
+        class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded border border-dashed border-white/20 bg-[#101116] px-3.5 py-2.5"
+      >
+        <span
+          class="inline-flex items-center gap-1.5 font-mono text-[0.56rem] font-extrabold tracking-[0.1em] text-[var(--rw-real)]"
+        >
           <Trophy size={13} aria-hidden="true" /> DECIDED IN PLAYOFFS
         </span>
-        <div class="rw-aw-pending-chips">
+        <div
+          class="flex flex-wrap gap-1.5 [&>span]:rounded-[0.16rem] [&>span]:border [&>span]:border-white/[0.12] [&>span]:px-2 [&>span]:py-0.5 [&>span]:font-mono [&>span]:text-[0.54rem] [&>span]:font-bold [&>span]:text-[var(--rw-muted)] [&>span]:uppercase"
+        >
           {#each pendingPlayoffAwards as pa (pa.id)}
             <span>{pa.title}</span>
           {/each}
@@ -454,26 +544,38 @@
 
     <!-- Positional All-League Honors (Readable 2-Line Rows with Full Stats) -->
     {#if lineupAwards.length > 0}
-      <div class="rw-subhead">
+      <div
+        class="mt-1.5 flex items-center gap-1.5 font-mono text-[0.6rem] font-extrabold tracking-[0.1em] text-[var(--rw-real)]"
+      >
         <Trophy size={14} aria-hidden="true" />
         <span>ALL-LEAGUE POSITIONAL HONORS</span>
       </div>
-      <section class="rw-aw-lineup-grid" aria-label="All-League team selections">
+      <section class="grid gap-3.5 min-[900px]:grid-cols-3" aria-label="All-League team selections">
         {#each lineupAwards as award (award.id)}
-          <article class="rw-aw-card rw-aw-lineup-card">
-            <header class="rw-aw-lineup-head">
+          <article class="rw-aw-card gap-2.5 p-3">
+            <header class="flex items-start justify-between gap-2">
               <div>
-                <h3 class="rw-aw-lineup-title">{award.title}</h3>
-                <p class="rw-aw-sub">{award.subtitle}</p>
+                <h3 class="m-0 font-display text-[1.2rem] leading-none font-extrabold uppercase">
+                  {award.title}
+                </h3>
+                <p class="mt-0.5 mb-0 text-[0.66rem] text-[var(--rw-dim)]">{award.subtitle}</p>
               </div>
-              <span class="rw-aw-badge">{award.decided ? 'FINAL' : 'LIVE'}</span>
+              <Badge class="rounded-[0.12rem] px-1 py-0.5 text-[0.48rem] tracking-[0.08em]">
+                {award.decided ? 'FINAL' : 'LIVE'}
+              </Badge>
             </header>
-            <ol class="rw-lineup">
+            <ol
+              class="m-0 grid list-none gap-1 p-0 [&>li]:grid [&>li]:grid-cols-[1.45rem_2.35rem_minmax(0,1fr)] [&>li]:items-center [&>li]:gap-2 [&>li]:rounded-[0.18rem] [&>li]:bg-[#101218] [&>li]:px-1.5 [&>li]:py-1 [&>li[data-user=true]]:bg-[rgb(212_245_54/0.14)] [&>li[data-user=true]]:shadow-[inset_3px_0_0_var(--rw-lime)]"
+            >
               {#each award.candidates.slice(0, 5) as cand, i (cand.playerId ?? `${cand.displayName}-${i}`)}
                 {@const face = findPlayer(scenario, cand.playerId)?.player ?? null}
                 {@const lTeam = teamOf(scenario, cand.teamId)}
                 <li data-user={cand.isUserTeam ? 'true' : undefined}>
-                  <span class="rw-slot">{['G', 'G', 'F', 'F', 'C'][i] ?? ''}</span>
+                  <span
+                    class="grid h-5.5 place-items-center rounded-[0.16rem] bg-[#232632] font-mono text-[0.58rem] font-extrabold text-[var(--rw-real)]"
+                  >
+                    {['G', 'G', 'F', 'F', 'C'][i] ?? ''}
+                  </span>
                   {#if face}
                     <PlayerFace
                       player={face}
@@ -483,12 +585,24 @@
                       class="rw-face"
                     />
                   {/if}
-                  <div class="rw-lineup-copy">
-                    <div class="rw-lineup-name-row">
-                      <strong>{cand.displayName}</strong>
-                      <em>{lTeam.abbreviation}</em>
+                  <div class="grid min-w-0 gap-0.5 leading-[1.18]">
+                    <div class="flex items-baseline gap-1.5">
+                      <strong
+                        class="overflow-hidden text-[0.78rem] whitespace-nowrap text-ellipsis"
+                      >
+                        {cand.displayName}
+                      </strong>
+                      <em
+                        class="font-mono text-[0.5rem] font-extrabold text-[var(--rw-dim)] not-italic"
+                      >
+                        {lTeam.abbreviation}
+                      </em>
                     </div>
-                    <span>{compactStatLine(cand.statLine)}</span>
+                    <span
+                      class="overflow-hidden font-mono text-[0.56rem] whitespace-nowrap text-ellipsis text-[#b4bbc8]"
+                    >
+                      {compactStatLine(cand.statLine)}
+                    </span>
                   </div>
                 </li>
               {/each}
@@ -499,8 +613,10 @@
     {/if}
   {:else if section === 'leaders'}
     <!-- Full-Width Balanced Leaderboard Grid with #1 Portrait Spotlight! -->
-    <div class="rw-lg-toolbar">
-      <span class="rw-lg-subtext">
+    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <span
+        class="font-mono text-[0.58rem] font-bold tracking-[0.06em] text-[var(--rw-muted)] uppercase"
+      >
         {visibleBoards.length} boards · top 10 qualified leaders
       </span>
       <SegmentedControl
@@ -511,7 +627,10 @@
       />
     </div>
 
-    <section class="rw-ld-grid" aria-label="Statistical leaderboards">
+    <section
+      class="grid gap-3.5 min-[720px]:grid-cols-2 min-[1200px]:grid-cols-3"
+      aria-label="Statistical leaderboards"
+    >
       {#each visibleBoards as board (board.id)}
         {@const entries = board.entries.slice(0, 10)}
         {@const top = entries[0] ?? null}
@@ -519,17 +638,25 @@
           ? (findPlayer(scenario, top.playerId)?.player ?? null)
           : null}
         {@const topTeam = top ? teamOf(scenario, top.teamId) : null}
-        <article class="rw-ld-card">
-          <header class="rw-ld-head">
-            <h3>{board.label}</h3>
-            <span>{board.group === 'team' ? 'TEAM' : board.group.toUpperCase()}</span>
+        <Panel as="article" padding="sm" class="grid content-start gap-2.5">
+          <header
+            class="flex items-center justify-between gap-2 border-b border-[var(--rw-line)] pb-2"
+          >
+            <h3 class="m-0 font-display text-[1.12rem] font-extrabold tracking-[0.03em] uppercase">
+              {board.label}
+            </h3>
+            <span
+              class="font-mono text-[0.5rem] font-extrabold tracking-[0.08em] text-[var(--rw-dim)]"
+            >
+              {board.group === 'team' ? 'TEAM' : board.group.toUpperCase()}
+            </span>
           </header>
 
           {#if top === null}
-            <p class="rw-aw-empty">No qualified players yet.</p>
+            <p class="m-0 text-[0.74rem] text-[var(--rw-dim)]">No qualified players yet.</p>
           {:else}
             <div
-              class="rw-ld-spotlight"
+              class="flex items-center gap-2.5 rounded-[0.22rem] border border-[rgb(245_184_46/0.35)] bg-[linear-gradient(95deg,rgb(245_184_46/0.1)_0%,#101116_65%)] px-2.5 py-2 data-[user=true]:border-[rgb(212_245_54/0.55)] data-[user=true]:bg-[linear-gradient(95deg,rgb(212_245_54/0.14)_0%,#101116_65%)]"
               data-user={top.teamId === scenario.teamId ? 'true' : undefined}
             >
               <div class="rw-ld-spot-media">
@@ -550,39 +677,69 @@
                   />
                 {/if}
               </div>
-              <div class="rw-ld-spot-copy">
-                <span class="rw-ld-spot-kicker">#1 LEADER · {topTeam?.abbreviation ?? ''}</span>
-                <strong>{top.name}</strong>
-                <span>{top.secondary}</span>
+              <div class="grid min-w-0 flex-1 leading-[1.15]">
+                <span
+                  class="font-mono text-[0.48rem] font-extrabold tracking-[0.08em] text-[var(--rw-real)]"
+                >
+                  #1 LEADER · {topTeam?.abbreviation ?? ''}
+                </span>
+                <strong
+                  class="mt-0.5 overflow-hidden font-display text-[1.1rem] font-extrabold whitespace-nowrap text-ellipsis uppercase"
+                >
+                  {top.name}
+                </strong>
+                <span
+                  class="overflow-hidden font-mono text-[0.52rem] whitespace-nowrap text-ellipsis text-[var(--rw-muted)]"
+                >
+                  {top.secondary}
+                </span>
               </div>
-              <span class="rw-ld-spot-val">{top.displayValue}</span>
+              <span
+                class="font-display text-[1.75rem] leading-none font-extrabold text-white tabular-nums"
+              >
+                {top.displayValue}
+              </span>
             </div>
 
-            <ol class="rw-ld-list">
+            <ol
+              class="m-0 grid list-none gap-0.5 p-0 [&>li]:grid [&>li]:grid-cols-[1.35rem_1.45rem_minmax(0,1fr)_auto] [&>li]:items-center [&>li]:gap-1.5 [&>li]:rounded-[0.14rem] [&>li]:bg-[#13151c] [&>li]:px-1.5 [&>li]:py-1 [&>li:nth-child(even)]:bg-[#101117] [&>li[data-user=true]]:bg-[rgb(212_245_54/0.14)] [&>li[data-user=true]]:shadow-[inset_2px_0_0_var(--rw-lime)]"
+            >
               {#each entries.slice(1) as entry (entry.rank)}
                 <li data-user={entry.teamId === scenario.teamId ? 'true' : undefined}>
-                  <span class="rw-ld-rank">{entry.rank}</span>
+                  <span
+                    class="text-center font-mono text-[0.58rem] font-extrabold text-[var(--rw-dim)]"
+                  >
+                    {entry.rank}
+                  </span>
                   <TeamLogo
                     team={teamOf(scenario, entry.teamId)}
                     seasonKey={scenario.seasonKey}
                     size="xs"
                     className="rw-logo"
                   />
-                  <span class="rw-ld-name">
-                    <strong>{entry.name}</strong>
-                    <em>{entry.secondary}</em>
+                  <span class="grid min-w-0 leading-[1.1]">
+                    <strong class="overflow-hidden text-[0.74rem] whitespace-nowrap text-ellipsis">
+                      {entry.name}
+                    </strong>
+                    <em
+                      class="overflow-hidden font-mono text-[0.5rem] whitespace-nowrap text-ellipsis text-[var(--rw-dim)] not-italic"
+                    >
+                      {entry.secondary}
+                    </em>
                   </span>
-                  <span class="rw-ld-val">{entry.displayValue}</span>
+                  <span class="font-mono text-[0.66rem] font-extrabold tabular-nums text-[#f8f9fb]">
+                    {entry.displayValue}
+                  </span>
                 </li>
               {/each}
             </ol>
           {/if}
-        </article>
+        </Panel>
       {/each}
     </section>
 
     {#if teamStatsNote}
-      <p class="rw-ld-note">{teamStatsNote}</p>
+      <p class="m-0 font-mono text-[0.56rem] text-[var(--rw-dim)]">{teamStatsNote}</p>
     {/if}
   {:else}
     <!-- Dedicated Full-Width Symmetrical Playoff Bracket -->
@@ -595,190 +752,28 @@
 </div>
 
 <style>
-  .rw-kicker {
-    margin: 0;
-    color: var(--rw-dim);
-    font-family: var(--font-mono);
-    font-size: 0.56rem;
-    font-weight: 800;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-  }
-
-  .rw-gold {
-    color: var(--rw-real) !important;
-  }
-
-  .rw-league {
-    display: grid;
-    gap: 0.85rem;
-    color: var(--rw-ink);
-  }
-
-  /* Header Bar */
-  .rw-lg-bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.65rem 1rem;
-    padding: 0.75rem 0.95rem;
-    border: 1px solid var(--rw-line);
-    border-radius: 0.28rem;
-    background: var(--rw-bg-elev);
-  }
-
-  .rw-lg-title {
-    margin: 0.12rem 0 0;
-    font-family: var(--font-display);
-    font-size: clamp(1.45rem, 3vw, 2rem);
-    font-weight: 800;
-    line-height: 1;
-    text-transform: uppercase;
-  }
-
-  .rw-lg-toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.55rem 1rem;
-  }
-
-  .rw-lg-legend {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.4rem 0.6rem;
-    color: var(--rw-muted);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-  }
-
-  .rw-lg-legend i,
-  .rw-gold-dot {
-    display: inline-block;
-    width: 0.55rem;
-    height: 0.55rem;
-    border-radius: 0.12rem;
-    background: #f8f9fb;
-  }
-
-  .rw-gold-dot {
-    margin-left: 0.4rem;
-    background: var(--rw-real);
-  }
-
-  .rw-lg-subtext {
-    color: var(--rw-muted);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-
-  /* STANDINGS */
-  .rw-st-dual {
-    display: grid;
-    gap: 0.85rem;
-  }
-
-  @media (min-width: 1080px) {
-    .rw-st-dual {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      align-items: start;
-    }
-  }
-
-  .rw-st-card {
-    min-width: 0;
-    overflow: hidden;
-    border: 1px solid var(--rw-line);
-    border-radius: 0.28rem;
-    background: var(--rw-bg-elev);
-  }
-
-  .rw-st-card-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0.65rem 0.85rem;
-    border-bottom: 1px solid var(--rw-line);
-    background: #101116;
-  }
-
-  .rw-st-card-head h3 {
-    margin: 0;
-    font-family: var(--font-display);
-    font-size: 1.05rem;
-    font-weight: 800;
-    letter-spacing: 0.05em;
-  }
-
-  .rw-st-card-head span {
-    color: var(--rw-dim);
-    font-family: var(--font-mono);
-    font-size: 0.52rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-  }
-
-  /* DRAMATIC AWARDS BOARD — MVP featured wide + team-lit cutout stages + readable runner stats */
-  .rw-aw-grid {
-    display: grid;
-    gap: 0.9rem;
-  }
-
-  @media (min-width: 720px) {
-    .rw-aw-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
+  /* Broadcast awards board: featured-span grids + team-lit hero stage (genuinely unique) */
   @media (min-width: 1120px) {
-    .rw-aw-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
     .rw-aw-card[data-featured='true'] {
       grid-column: span 2;
     }
   }
-
-  .rw-aw-lineup-grid {
-    display: grid;
-    gap: 0.9rem;
-  }
-
-  @media (min-width: 900px) {
-    .rw-aw-lineup-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-  }
-
   .rw-aw-card {
     display: flex;
     flex-direction: column;
-    overflow: hidden;
     min-width: 0;
+    overflow: hidden;
     border: 1px solid rgb(255 255 255 / 0.14);
     border-radius: 0.3rem;
     background: #14151c;
     box-shadow: 0 14px 32px -18px rgb(0 0 0 / 0.85);
   }
-
   .rw-aw-card[data-user='true'] {
     border-color: rgb(212 245 54 / 0.55);
   }
-
   .rw-aw-card[data-decided='true'] {
     border-color: rgb(245 184 46 / 0.6);
   }
-
-  /* Team-Lit Dramatic Hero Stage */
   .rw-aw-stage {
     position: relative;
     display: grid;
@@ -797,643 +792,31 @@
       ),
       linear-gradient(125deg, #171923 0%, #0e0f15 100%);
   }
-
   .rw-aw-card[data-featured='true'] .rw-aw-stage {
     grid-template-columns: minmax(0, 1fr) 11.5rem;
     min-height: 11.2rem;
     padding: 1.05rem 1.1rem 0.9rem 1.2rem;
   }
-
   @media (max-width: 520px) {
     .rw-aw-card[data-featured='true'] .rw-aw-stage {
       grid-template-columns: minmax(0, 1fr) 7.4rem;
       min-height: 9.6rem;
     }
   }
-
-  .rw-aw-stage-bg {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    overflow: hidden;
-  }
-
-  .rw-aw-rank-ghost {
-    position: absolute;
-    left: 0.4rem;
-    bottom: -0.25em;
-    color: rgb(255 255 255 / 0.055);
-    font-family: var(--font-display);
-    font-size: 8.5rem;
-    font-weight: 800;
-    line-height: 0.75;
-    user-select: none;
-  }
-
-  .rw-aw-logo-ghost {
-    position: absolute;
-    top: -0.6rem;
-    right: -0.5rem;
-    opacity: 0.16;
-    filter: blur(0.4px);
-    transform: scale(1.25);
-  }
-
-  .rw-aw-stage-copy {
-    position: relative;
-    z-index: 2;
-    display: grid;
-    gap: 0.34rem;
-    align-self: stretch;
-    align-content: start;
-    min-width: 0;
-  }
-
-  .rw-aw-stage-meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.4rem;
-  }
-
-  .rw-aw-kicker {
-    color: var(--rw-real);
-    font-family: var(--font-mono);
-    font-size: 0.56rem;
-    font-weight: 800;
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
-  }
-
-  .rw-aw-badge {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    gap: 0.2rem;
-    padding: 0.12rem 0.34rem;
-    border-radius: 0.12rem;
-    background: rgb(255 255 255 / 0.12);
-    color: #e4e7ee;
-    font-family: var(--font-mono);
-    font-size: 0.48rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-  }
-
-  .rw-aw-badge[data-you='true'] {
-    background: var(--rw-lime);
-    color: #0b0d10;
-  }
-
-  .rw-aw-badge[data-final='true'] {
-    background: var(--rw-real);
-    color: #0b0d10;
-  }
-
-  .rw-aw-leader-meta {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.32rem;
-    color: #c8cdd8;
-    font-family: var(--font-mono);
-    font-size: 0.56rem;
-    font-weight: 700;
-    text-transform: uppercase;
-  }
-
-  .rw-aw-hero-name {
-    margin: 0;
-    color: #ffffff;
-    font-family: var(--font-display);
-    font-size: clamp(1.45rem, 2.4vw, 1.95rem);
-    font-weight: 800;
-    letter-spacing: 0.01em;
-    line-height: 0.92;
-    text-transform: uppercase;
-    text-shadow: 0 3px 14px rgb(0 0 0 / 0.65);
-  }
-
   .rw-aw-card[data-featured='true'] .rw-aw-hero-name {
     font-size: clamp(2rem, 3.6vw, 2.95rem);
   }
-
-  .rw-aw-empty-name {
-    color: var(--rw-dim);
-  }
-
-  .rw-aw-empty {
-    margin: 0;
-    color: var(--rw-dim);
-    font-size: 0.74rem;
-  }
-
-  .rw-aw-hero-fallback {
-    margin: 0;
-    color: var(--rw-muted);
-    font-family: var(--font-mono);
-    font-size: 0.6rem;
-  }
-
-  /* Crisp Readable Stat Pills on Award Leader */
-  .rw-aw-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.3rem;
-    margin-top: 0.25rem;
-  }
-
-  .rw-aw-chip {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 0.2rem;
-    padding: 0.22rem 0.42rem;
-    border: 1px solid rgb(255 255 255 / 0.16);
-    border-radius: 0.18rem;
-    background: rgb(9 10 14 / 0.72);
-    backdrop-filter: blur(4px);
-    line-height: 1;
-  }
-
-  .rw-aw-chip strong {
-    color: #ffffff;
-    font-family: var(--font-display);
-    font-size: 1.05rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-  }
-
   .rw-aw-card[data-featured='true'] .rw-aw-chip strong {
     font-size: 1.32rem;
     color: #d4f536;
   }
-
-  .rw-aw-chip em {
-    color: var(--rw-muted);
-    font-family: var(--font-mono);
-    font-size: 0.48rem;
-    font-style: normal;
-    font-weight: 800;
-  }
-
-  .rw-aw-stage-cutout {
-    position: relative;
-    z-index: 1;
-    height: 8.1rem;
-    margin-bottom: -0.75rem;
-    display: flex;
-    align-items: flex-end;
-    justify-content: center;
-  }
-
   .rw-aw-card[data-featured='true'] .rw-aw-stage-cutout {
     height: 10.6rem;
     margin-bottom: -0.9rem;
   }
-
   @media (max-width: 520px) {
     .rw-aw-card[data-featured='true'] .rw-aw-stage-cutout {
       height: 8.2rem;
     }
-  }
-
-  /* Runners-Up with VISIBLE Stats + Relative Race Gap Bar */
-  .rw-aw-runners {
-    display: grid;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .rw-aw-runners li {
-    display: grid;
-    grid-template-columns: 1.25rem 2.35rem minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 0.55rem;
-    padding: 0.5rem 0.72rem;
-    border-bottom: 1px solid rgb(255 255 255 / 0.07);
-    background: #14151c;
-  }
-
-  .rw-aw-runners li:nth-child(even) {
-    background: #101218;
-  }
-
-  .rw-aw-runners li:last-child {
-    border-bottom: 0;
-  }
-
-  .rw-aw-runners li[data-user='true'] {
-    background: rgb(212 245 54 / 0.14);
-    box-shadow: inset 3px 0 0 var(--rw-lime);
-  }
-
-  .rw-aw-rank {
-    color: var(--rw-dim);
-    font-family: var(--font-mono);
-    font-size: 0.68rem;
-    font-weight: 800;
-    text-align: center;
-  }
-
-  .rw-aw-r-copy {
-    display: grid;
-    gap: 0.14rem;
-    min-width: 0;
-  }
-
-  .rw-aw-r-top {
-    display: flex;
-    align-items: baseline;
-    gap: 0.35rem;
-    min-width: 0;
-  }
-
-  .rw-aw-r-top strong {
-    color: #f8f9fb;
-    font-size: 0.8rem;
-    font-weight: 700;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .rw-aw-r-team {
-    color: var(--rw-dim);
-    font-family: var(--font-mono);
-    font-size: 0.5rem;
-    font-weight: 800;
-    flex: none;
-  }
-
-  .rw-aw-r-stats {
-    color: #b4bbc8;
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 600;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .rw-aw-r-bar {
-    height: 2.5px;
-    border-radius: 999px;
-    background: rgb(255 255 255 / 0.08);
-    overflow: hidden;
-    margin-top: 0.08rem;
-  }
-
-  .rw-aw-r-bar span {
-    display: block;
-    height: 100%;
-    border-radius: 999px;
-    background: color-mix(in oklab, var(--aw-color, #f5b82e) 82%, #ffffff 10%);
-  }
-
-  .rw-aw-r-score {
-    color: #dcdfe6;
-    font-family: var(--font-display);
-    font-size: 1.05rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-  }
-
-  /* Compact Pending Postseason Awards Strip */
-  .rw-aw-pending-strip {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem 1rem;
-    padding: 0.6rem 0.85rem;
-    border: 1px dashed rgb(255 255 255 / 0.16);
-    border-radius: 0.25rem;
-    background: #101116;
-  }
-
-  .rw-aw-pending-label {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    color: var(--rw-real);
-    font-family: var(--font-mono);
-    font-size: 0.56rem;
-    font-weight: 800;
-    letter-spacing: 0.1em;
-  }
-
-  .rw-aw-pending-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem;
-  }
-
-  .rw-aw-pending-chips span {
-    padding: 0.18rem 0.5rem;
-    border: 1px solid rgb(255 255 255 / 0.12);
-    border-radius: 0.16rem;
-    color: var(--rw-muted);
-    font-family: var(--font-mono);
-    font-size: 0.54rem;
-    font-weight: 700;
-    text-transform: uppercase;
-  }
-
-  .rw-subhead {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    margin-top: 0.35rem;
-    color: var(--rw-real);
-    font-family: var(--font-mono);
-    font-size: 0.6rem;
-    font-weight: 800;
-    letter-spacing: 0.1em;
-  }
-
-  .rw-aw-lineup-card {
-    padding: 0.8rem;
-    gap: 0.6rem;
-  }
-
-  .rw-aw-lineup-head {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 0.5rem;
-  }
-
-  .rw-aw-lineup-title {
-    margin: 0;
-    font-family: var(--font-display);
-    font-size: 1.2rem;
-    font-weight: 800;
-    line-height: 1;
-    text-transform: uppercase;
-  }
-
-  .rw-aw-sub {
-    margin: 0.16rem 0 0;
-    color: var(--rw-dim);
-    font-size: 0.66rem;
-  }
-
-  .rw-lineup {
-    display: grid;
-    gap: 0.25rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .rw-lineup li {
-    display: grid;
-    grid-template-columns: 1.45rem 2.35rem minmax(0, 1fr);
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.34rem 0.45rem;
-    border-radius: 0.18rem;
-    background: #101218;
-  }
-
-  .rw-lineup li[data-user='true'] {
-    background: rgb(212 245 54 / 0.14);
-    box-shadow: inset 3px 0 0 var(--rw-lime);
-  }
-
-  .rw-slot {
-    display: grid;
-    place-items: center;
-    height: 1.45rem;
-    border-radius: 0.16rem;
-    background: #232632;
-    color: var(--rw-real);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 800;
-  }
-
-  .rw-lineup-copy {
-    display: grid;
-    gap: 0.08rem;
-    min-width: 0;
-    line-height: 1.18;
-  }
-
-  .rw-lineup-name-row {
-    display: flex;
-    align-items: baseline;
-    gap: 0.35rem;
-  }
-
-  .rw-lineup-name-row strong {
-    font-size: 0.78rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .rw-lineup-name-row em {
-    color: var(--rw-dim);
-    font-family: var(--font-mono);
-    font-size: 0.5rem;
-    font-style: normal;
-    font-weight: 800;
-  }
-
-  .rw-lineup-copy span {
-    color: #b4bbc8;
-    font-family: var(--font-mono);
-    font-size: 0.56rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  /* LEADERBOARDS (Full-width balanced 2x2 / 3-col!) */
-  .rw-ld-grid {
-    display: grid;
-    gap: 0.85rem;
-  }
-
-  @media (min-width: 720px) {
-    .rw-ld-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
-  @media (min-width: 1200px) {
-    .rw-ld-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-  }
-
-  .rw-ld-card {
-    display: grid;
-    gap: 0.6rem;
-    align-content: start;
-    min-width: 0;
-    padding: 0.85rem;
-    border: 1px solid var(--rw-line);
-    border-radius: 0.28rem;
-    background: var(--rw-bg-elev);
-  }
-
-  .rw-ld-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    padding-bottom: 0.45rem;
-    border-bottom: 1px solid var(--rw-line);
-  }
-
-  .rw-ld-head h3 {
-    margin: 0;
-    font-family: var(--font-display);
-    font-size: 1.12rem;
-    font-weight: 800;
-    letter-spacing: 0.03em;
-    text-transform: uppercase;
-  }
-
-  .rw-ld-head span {
-    color: var(--rw-dim);
-    font-family: var(--font-mono);
-    font-size: 0.5rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-  }
-
-  .rw-ld-spotlight {
-    display: flex;
-    align-items: center;
-    gap: 0.65rem;
-    padding: 0.55rem 0.65rem;
-    border: 1px solid rgb(245 184 46 / 0.35);
-    border-radius: 0.22rem;
-    background: linear-gradient(95deg, rgb(245 184 46 / 0.1) 0%, #101116 65%);
-  }
-
-  .rw-ld-spotlight[data-user='true'] {
-    border-color: rgb(212 245 54 / 0.55);
-    background: linear-gradient(95deg, rgb(212 245 54 / 0.14) 0%, #101116 65%);
-  }
-
-  .rw-ld-spot-copy {
-    display: grid;
-    flex: 1;
-    min-width: 0;
-    line-height: 1.15;
-  }
-
-  .rw-ld-spot-kicker {
-    color: var(--rw-real);
-    font-family: var(--font-mono);
-    font-size: 0.48rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-  }
-
-  .rw-ld-spot-copy strong {
-    margin-top: 0.08rem;
-    font-family: var(--font-display);
-    font-size: 1.1rem;
-    font-weight: 800;
-    text-transform: uppercase;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .rw-ld-spot-copy span:last-child {
-    color: var(--rw-muted);
-    font-family: var(--font-mono);
-    font-size: 0.52rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .rw-ld-spot-val {
-    font-family: var(--font-display);
-    font-size: 1.75rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-    line-height: 1;
-    color: #ffffff;
-  }
-
-  .rw-ld-list {
-    display: grid;
-    gap: 0.18rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .rw-ld-list li {
-    display: grid;
-    grid-template-columns: 1.35rem 1.45rem minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 0.42rem;
-    padding: 0.3rem 0.42rem;
-    border-radius: 0.14rem;
-    background: #13151c;
-  }
-
-  .rw-ld-list li:nth-child(even) {
-    background: #101117;
-  }
-
-  .rw-ld-list li[data-user='true'] {
-    background: rgb(212 245 54 / 0.14);
-    box-shadow: inset 2px 0 0 var(--rw-lime);
-  }
-
-  .rw-ld-rank {
-    color: var(--rw-dim);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 800;
-    text-align: center;
-  }
-
-  .rw-ld-name {
-    display: grid;
-    min-width: 0;
-    line-height: 1.1;
-  }
-
-  .rw-ld-name strong {
-    font-size: 0.74rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .rw-ld-name em {
-    color: var(--rw-dim);
-    font-family: var(--font-mono);
-    font-size: 0.5rem;
-    font-style: normal;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .rw-ld-val {
-    font-family: var(--font-mono);
-    font-size: 0.66rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-    color: #f8f9fb;
-  }
-
-  .rw-ld-note {
-    margin: 0;
-    color: var(--rw-dim);
-    font-family: var(--font-mono);
-    font-size: 0.56rem;
   }
 </style>

@@ -8,17 +8,13 @@
   import RoomReadyHint from '#lib/features/multiplayer/RoomReadyHint.svelte';
   import RoomGateState from '#lib/features/multiplayer/RoomGateState.svelte';
   import RoomNav from '#lib/features/multiplayer/RoomNav.svelte';
-  import { getLobbyCoordinator } from '#lib/features/multiplayer/lobby-context.svelte.js';
   import { onDestroy, onMount } from 'svelte';
-  import MultiplayerLobbyLink from '#lib/features/multiplayer/MultiplayerLobbyLink.svelte';
-  import { loadLobbyId } from '#lib/features/multiplayer/multiplayer-lobby.js';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { ArrowRight, Clock, Shuffle } from '@lucide/svelte';
   import { HAVOC_MULTIPLAYER_SHOWDOWN_MS } from '@hoop-rush/data-contracts';
   import HavocLineupLock from '#lib/features/havoc/HavocLineupLock.svelte';
   import { HavocMultiplayerPresenter } from '#lib/features/havoc-multiplayer/havoc-multiplayer-presenter.svelte.js';
-  import { RoomLobbyAutoStart } from '#lib/features/multiplayer/lobby-auto-start.svelte.js';
   import GamecastLocalBattleReplay from '#lib/gamecast/GamecastLocalBattleReplay.svelte';
   import { LocalGamecastPlayback } from '#lib/gamecast/local-gamecast-playback.svelte.js';
   import HavocMultiplayerChampionship from '#lib/features/havoc-multiplayer/HavocMultiplayerChampionship.svelte';
@@ -41,9 +37,7 @@
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
 
   let { roomId }: { roomId: string } = $props();
-  let lobbyId = $state<string | null>(null);
   const controller = new HavocMultiplayerPresenter();
-  const lobbyCoordinator = getLobbyCoordinator();
   let reducedMotion = $state(false);
   let wideLayout = $state(false);
   let showdownReady = $state(false);
@@ -53,7 +47,6 @@
 
   onMount(() => {
     mounted = true;
-    lobbyId = loadLobbyId(roomId);
     void controller.attach(roomId);
     const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
     reducedMotion = motionQuery.matches;
@@ -196,7 +189,7 @@
 
   $effect(() => {
     const successor = controller.successorRoomId;
-    if (lobbyId || !successor || successor === roomId || followingRematch) return;
+    if (!successor || successor === roomId || followingRematch) return;
     followingRematch = true;
     void controller.followRematch().then((next) => {
       if (!mounted) return;
@@ -208,37 +201,9 @@
     });
   });
 
-  // Shared-lobby matches start once both seats are present; direct invites keep
-  // the explicit Start draft button.
-  const autoStart = new RoomLobbyAutoStart(
-    () =>
-      lobbyId
-        ? {
-            sharedLobby: true,
-            isHost,
-            bothOnline,
-            phase,
-            roomKey: roomId,
-          }
-        : null,
-    () => controller.startDraft(),
-  );
-
   async function leaveRoom(): Promise<void> {
     await controller.leaveRoom();
     await goto(resolve('/multiplayer'));
-  }
-
-  async function removeOpponent(): Promise<void> {
-    if (lobbyId) {
-      try {
-        await lobbyCoordinator.session.removeOpponent();
-      } catch (error) {
-        controller.error = error instanceof Error ? error.message : 'Could not remove opponent.';
-      }
-      return;
-    }
-    await controller.removeGuest();
   }
 </script>
 
@@ -291,8 +256,6 @@
       <RoomStages labels={HAVOC_MULTIPLAYER_STAGE_LABELS} current={stageIndex} checkSize={12} />
     {/if}
 
-    <MultiplayerLobbyLink {roomId} completed={phase === 'championship'} />
-
     <RoomNotices
       notice={controller.notice}
       rivalOffline={!!rival && !rival.online && phase !== 'lobby' && phase !== 'expired'}
@@ -338,26 +301,16 @@
               {me?.ready === true ? 'Ready' : 'Ready up'}
             </Button>
             {#if isHost}
-              {#if lobbyId && !autoStart.failed}
-                <p class="m-0 text-[11px] text-muted-foreground" role="status">
-                  {bothOnline
-                    ? 'Starting the draft for both players…'
-                    : 'The draft starts automatically once your opponent is online.'}
-                </p>
-              {:else}
-                <Button
-                  type="button"
-                  class="flex-auto"
-                  data-havoc-multiplayer-start
-                  disabled={controller.busy || !bothOnline}
-                  onclick={() => {
-                    void autoStart.retry(roomId);
-                  }}
-                >
-                  {controller.busy ? 'Starting…' : autoStart.failed ? 'Retry start' : 'Start draft'}
-                  <ArrowRight size={16} aria-hidden="true" />
-                </Button>
-              {/if}
+              <Button
+                type="button"
+                class="flex-auto"
+                data-havoc-multiplayer-start
+                disabled={controller.busy || !bothOnline}
+                onclick={() => void controller.startDraft()}
+              >
+                {controller.busy ? 'Starting…' : 'Start draft'}
+                <ArrowRight size={16} aria-hidden="true" />
+              </Button>
             {/if}
           </div>
           {#if isHost && !bothOnline}
@@ -368,7 +321,7 @@
           <RoomManageActions
             showRemove={isHost && !!rival}
             busy={controller.busy}
-            onremove={removeOpponent}
+            onremove={() => void controller.removeGuest()}
             onleave={leaveRoom}
           />
         </Panel>
@@ -618,7 +571,6 @@
                 rematchReady={controller.successorRoomId !== null}
                 onrematch={() => void controller.requestRematch()}
                 onconfirmrematch={() => void controller.confirmRematch()}
-                showRematch={!lobbyId}
               />
             {:else}
               <Panel

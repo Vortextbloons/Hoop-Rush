@@ -34,9 +34,7 @@ export const rewriteWorkerRequestSchema = z.discriminatedUnion('type', [
   rewriteSimulateRegularRequestSchema,
   rewriteSimulatePlayoffRequestSchema,
 ]);
-export type RewriteWorkerRequest = z.infer<typeof rewriteWorkerRequestSchema>;
 export type RewriteWorkerRegularRequest = z.infer<typeof rewriteSimulateRegularRequestSchema>;
-export type RewriteWorkerPlayoffRequest = z.infer<typeof rewriteSimulatePlayoffRequestSchema>;
 
 export const rewriteWorkerLatestSchema = z.object({
   slot: z.number().int().min(0).max(82),
@@ -46,7 +44,6 @@ export const rewriteWorkerLatestSchema = z.object({
   opponentPoints: z.number().int().nonnegative(),
   won: z.boolean(),
 });
-export type RewriteWorkerLatest = z.infer<typeof rewriteWorkerLatestSchema>;
 
 export const rewriteWorkerProgressSchema = rewriteWorkerBase.extend({
   type: z.literal('rewrite-progress'),
@@ -54,27 +51,24 @@ export const rewriteWorkerProgressSchema = rewriteWorkerBase.extend({
   total: z.number().int().nonnegative(),
   latest: rewriteWorkerLatestSchema.optional(),
 });
-export type RewriteWorkerProgressMessage = z.infer<typeof rewriteWorkerProgressSchema>;
 
 /** Progress handed to callers: the wire envelope minus routing fields. */
 export interface RewriteProgress {
   readonly completed: number;
   readonly total: number;
-  readonly latest?: RewriteWorkerLatest;
+  readonly latest?: z.infer<typeof rewriteWorkerLatestSchema>;
 }
 
 export const rewriteWorkerSimulatedSchema = rewriteWorkerBase.extend({
   type: z.literal('rewrite-simulated'),
   state: rewriteRunStateSchema,
 });
-export type RewriteWorkerSimulatedMessage = z.infer<typeof rewriteWorkerSimulatedSchema>;
 
 export const rewriteWorkerErrorSchema = rewriteWorkerBase.extend({
   type: z.literal('rewrite-error'),
   code: z.string().min(1).max(64),
   message: z.string().min(1).max(512),
 });
-export type RewriteWorkerErrorMessage = z.infer<typeof rewriteWorkerErrorSchema>;
 
 export const rewriteWorkerMessageSchema = z.discriminatedUnion('type', [
   rewriteWorkerProgressSchema,

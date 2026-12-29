@@ -205,36 +205,6 @@
   text-transform: uppercase;
 }
 
-.scoreboard-panel {
-  position: relative;
-  overflow: hidden;
-  border-radius: var(--radius);
-  background: var(--color-surface-1);
-}
-
-.scoreboard-panel::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    linear-gradient(
-      90deg,
-      transparent 49.5%,
-      color-mix(in oklab, var(--color-primary) 12%, transparent) 49.5%,
-      color-mix(in oklab, var(--color-primary) 12%, transparent) 50.5%,
-      transparent 50.5%
-    ),
-    linear-gradient(
-      0deg,
-      transparent 49.5%,
-      color-mix(in oklab, var(--color-primary) 8%, transparent) 49.5%,
-      color-mix(in oklab, var(--color-primary) 8%, transparent) 50.5%,
-      transparent 50.5%
-    );
-  opacity: 0.35;
-}
-
 .road-strip {
   position: relative;
   padding: 0.75rem 1rem;

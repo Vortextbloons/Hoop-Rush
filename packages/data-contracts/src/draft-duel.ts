@@ -53,9 +53,6 @@ export {
   DRAFT_DUEL_SEED_VERSION,
   DRAFT_DUEL_CATALOG_FAMILY,
   DRAFT_DUEL_TAPE_VERSION,
-  DRAFT_DUEL_CONSIDERATION_TTL_MS,
-  DRAFT_DUEL_CONSIDERATION_PER_SECOND,
-  DRAFT_DUEL_REACTION_MIN_INTERVAL_MS,
   DRAFT_DUEL_MAX_GENERATION_ATTEMPTS,
 } from './draft-duel-versions.ts';
 
@@ -457,27 +454,6 @@ export const draftDuelStandoutSchema = z.object({
 });
 export type DraftDuelStandout = z.infer<typeof draftDuelStandoutSchema>;
 
-export const draftDuelTransientEventSchema = z.discriminatedUnion('kind', [
-  z.object({
-    kind: z.literal('consideration'),
-    roomId: idSchema,
-    participantId: draftDuelParticipantIdSchema,
-    pickOrdinal: z.number().int().min(0).max(9),
-    playerId: playerIdSchema,
-    playerVersionId: playerVersionIdSchema,
-    sentAtMs: z.number().int().nonnegative(),
-  }),
-  z.object({
-    kind: z.literal('reaction'),
-    roomId: idSchema,
-    participantId: draftDuelParticipantIdSchema,
-    pickOrdinal: z.number().int().min(0).max(9),
-    reaction: z.enum(['hype', 'clap', 'cold', 'wow']),
-    sentAtMs: z.number().int().nonnegative(),
-  }),
-]);
-export type DraftDuelTransientEvent = z.infer<typeof draftDuelTransientEventSchema>;
-
 /**
  * A participant's durable view of a Draft Duel room.
  *
@@ -545,13 +521,6 @@ export interface DraftDuelMultiplayerTransport extends SharedRoomTransport<
     snapshot: DraftDuelRoomSnapshot;
     commands: DraftDuelCommand[];
   }>;
-  subscribeTransient(
-    roomId: string,
-    handler: (event: DraftDuelTransientEvent) => void,
-  ): {
-    unsubscribe: () => void;
-  };
-  publishTransient(roomId: string, event: DraftDuelTransientEvent): Promise<boolean>;
   refetch(roomId: string, afterOrdinal: number): Promise<DraftDuelCommand[]>;
   submitCommand(
     command: Omit<DraftDuelCommand, 'ordinal'> & {

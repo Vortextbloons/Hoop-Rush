@@ -88,7 +88,6 @@ export function overallRingColor(ovr: number): string {
 }
 
 export type RewriteAwardBoard = ReturnType<typeof rewriteAwards>['awards'][number];
-export type RewriteLeaderboard = ReturnType<typeof rewriteLeaderboards>[number];
 export type RewriteTeamStats = ReturnType<typeof rewriteTeamStats>;
 
 export const REWRITE_EMPHASIS_OPTIONS: readonly {

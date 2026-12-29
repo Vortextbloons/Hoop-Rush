@@ -27,16 +27,6 @@ export function gamecastPlaybackStep(total: number, speed: GamecastSpeed): numbe
   return Math.max(1, Math.ceil((total * speed) / 100));
 }
 
-/** Cursor for an elapsed clock, clamped to the tape's last frame. */
-export function gamecastBroadcastCursor(
-  elapsedMs: number,
-  total: number,
-  speed: GamecastSpeed,
-): number {
-  const step = gamecastPlaybackStep(total, speed);
-  return Math.min(total, Math.floor(elapsedMs / GAMECAST_TICK_MS) * step);
-}
-
 function zeroLine(): GameTapeStatLine {
   return [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 }

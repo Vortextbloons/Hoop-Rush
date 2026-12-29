@@ -50,6 +50,7 @@ import {
   type RoomLogFacts,
 } from '@hoop-rush/engine';
 import { otherSeriesParticipant } from '../multiplayer/series-coordinator.ts';
+import { DeadlineRecovery } from '../multiplayer/deadline-recovery.ts';
 import type { TickScheduler } from '../runtime/index.ts';
 import { ordinalTimeoutCommandId } from '../multiplayer/in-memory-transport-support.ts';
 import type { RoomSessionRepository } from '../multiplayer/room-lifecycle.ts';
@@ -94,7 +95,6 @@ export interface FixedFiveRoomSessionSnapshot {
   assets: FixedFiveSessionAssets | null;
   assetsError: string | null;
   selfId: FixedFiveParticipantId;
-  lobbyId: string | null;
   phase: FixedFiveRoomPhase;
   canRematch: boolean;
   simStarted: boolean;
@@ -275,8 +275,6 @@ export interface FixedFiveRoomSessionDeps {
   ) => Promise<FixedFiveWorkerTeam>;
   loadMembership: (roomId: string) => FixedFiveRoomMembership | null;
   saveMembership: (membership: FixedFiveRoomMembership) => void;
-  loadLobbyId: (roomId: string) => string | null;
-  removeLobbyGuest: (lobbyId: string) => Promise<unknown>;
   now: () => number;
   newCommandId: () => string;
   friendlyError: (error: unknown) => string;
@@ -331,7 +329,7 @@ export class FixedFiveRoomSession extends RoomSession<
   private readonly verificationFlow: FixedFiveVerificationFlow;
   private readonly sessionDeps: FixedFiveRoomSessionDeps;
   private readonly roomIdValue: string;
-  private readonly submittedTimeouts = new Set<string>();
+  private readonly deadlineRecovery = new DeadlineRecovery();
 
   private loading = true;
   private noticeAtMs = 0;
@@ -346,7 +344,6 @@ export class FixedFiveRoomSession extends RoomSession<
   private assets: FixedFiveSessionAssets | null = null;
   private assetsError: string | null = null;
   private selfId: FixedFiveParticipantId = 'p1';
-  private lobbyId: string | null = null;
   private effectivePhase: FixedFiveRoomPhase = 'lobby';
   private lastOrdinal = -1;
 
@@ -457,7 +454,7 @@ export class FixedFiveRoomSession extends RoomSession<
     this.broadcastStartPending = null;
     this.prevSnapshot = null;
     this.receiptProbeDone = false;
-    this.submittedTimeouts.clear();
+    this.deadlineRecovery.reset();
   }
 
   protected afterResume(): boolean {
@@ -557,11 +554,22 @@ export class FixedFiveRoomSession extends RoomSession<
     const now = this.sessionDeps.now();
     if (now - this.lastPeriodicResolveAtMs < PERIODIC_RESOLVE_TIMEOUT_MS) return;
     this.lastPeriodicResolveAtMs = now;
-    void this.sessionDeps.transport
-      .resolveTimeout(this.roomIdValue)
-      .catch(() => null)
-      .then(() => this.syncFromServer())
-      .catch(() => {});
+    const room = this.snapshot;
+    if (!room) return;
+    const deadline = room.deadline;
+    if (deadline && now < Date.parse(deadline.deadlineAt)) {
+      void this.syncFromServer().catch(() => {});
+      return;
+    }
+    void this.deadlineRecovery.resolve({
+      cursor: deadline?.cursor ?? 'periodic',
+      current: () => !this.isDisposed(),
+      now: this.sessionDeps.now,
+      retryMs: this.retryMs,
+      commit: () => Promise.resolve(),
+      resolveTimeout: () => this.sessionDeps.transport.resolveTimeout(this.roomIdValue),
+      sync: () => this.syncFromServer(),
+    });
   }
 
   private handleSnapshot(snapshot: FixedFiveRoomSnapshot): void {
@@ -610,7 +618,6 @@ export class FixedFiveRoomSession extends RoomSession<
       assets: this.assets,
       assetsError: this.assetsError,
       selfId: this.selfId,
-      lobbyId: this.lobbyId,
       phase: this.effectivePhase,
       canRematch: this.canRematchNow(),
       duelBroadcast: this.isDuelBroadcast(),
@@ -645,7 +652,6 @@ export class FixedFiveRoomSession extends RoomSession<
 
   async start(): Promise<void> {
     if (this.disposed || this.attachment?.current()) return;
-    this.lobbyId = this.sessionDeps.loadLobbyId(this.roomIdValue);
     this.verificationFlow.restore();
     const membership = this.sessionDeps.loadMembership(this.roomIdValue);
     if (membership) this.selfId = membership.participantId;
@@ -1025,10 +1031,7 @@ export class FixedFiveRoomSession extends RoomSession<
     this.error = null;
     await this.withBusyAction('remove', async () => {
       try {
-        const snapshot = this.lobbyId
-          ? (await this.sessionDeps.removeLobbyGuest(this.lobbyId),
-            (await this.sessionDeps.transport.resume(this.roomIdValue)).snapshot)
-          : await this.sessionDeps.transport.removeGuest(this.roomIdValue, 'p2');
+        const snapshot = await this.sessionDeps.transport.removeGuest(this.roomIdValue, 'p2');
         if (this.isDisposed()) return;
         this.applySnapshot(snapshot);
         this.recomputePhase();
@@ -1559,11 +1562,12 @@ export class FixedFiveRoomSession extends RoomSession<
       return;
     }
     const deadline = room.deadline;
-    if (!deadline || this.sessionDeps.now() < Date.parse(deadline.deadlineAt)) return;
+    if (!deadline) return;
+    const now = this.sessionDeps.now();
+    if (now < Date.parse(deadline.deadlineAt)) return;
     const { participantId: participant, pickOrdinal: ordinal } = deadline;
     if (participant !== this.selfId) return;
-    const key = `${participant}:${String(ordinal)}`;
-    if (this.submittedTimeouts.has(key)) return;
+    if (!this.deadlineRecovery.due(deadline.cursor, now)) return;
     if (
       this.commands.some(
         (command) =>
@@ -1584,42 +1588,60 @@ export class FixedFiveRoomSession extends RoomSession<
       pickOrdinal: ordinal,
       seedPath: pick.seedPath,
     };
-    this.submittedTimeouts.add(key);
-    try {
-      const stored = await this.sessionDeps.transport.commitFallback(
-        this.roomIdValue,
-        deadline.cursor,
-        payload,
-        room.revision,
-      );
-      const currentRoom = this.snapshot;
-      if (this.isDisposed() || !currentRoom) return;
-      if (stored.revision > currentRoom.revision) {
-        this.snapshot = { ...currentRoom, revision: stored.revision };
-      }
-      if (!stored.stored) {
-        this.submittedTimeouts.delete(key);
-        this.publish();
-        return;
-      }
-      await this.sessionDeps.transport.resolveTimeout(this.roomIdValue);
-      await this.sync();
-    } catch (e) {
-      this.submittedTimeouts.delete(key);
-      if (isMissingFunctionError(e)) {
-        this.verificationFlow.markReceiptsUnsupported();
-        this.submittedTimeouts.add(key);
-        void this.sendCommand(payload, {
-          actor: participant,
-          commandId: ordinalTimeoutCommandId(deadline.cursor, ordinal),
-        });
-        return;
-      }
-      if (!this.isDisposed()) {
-        this.error = this.sessionDeps.friendlyError(e);
-        this.publish();
-      }
-    }
+    let stored = false;
+    let fallback = false;
+    await this.deadlineRecovery.resolve({
+      cursor: deadline.cursor,
+      current: () => !this.isDisposed(),
+      now: this.sessionDeps.now,
+      retryMs: this.retryMs,
+      commit: async () => {
+        try {
+          const result = await this.sessionDeps.transport.commitFallback(
+            this.roomIdValue,
+            deadline.cursor,
+            payload,
+            room.revision,
+          );
+          const currentRoom = this.snapshot;
+          if (this.isDisposed() || !currentRoom) return;
+          if (result.revision > currentRoom.revision) {
+            this.snapshot = { ...currentRoom, revision: result.revision };
+          }
+          stored = result.stored;
+          if (!stored) this.publish();
+        } catch (error) {
+          if (isMissingFunctionError(error)) {
+            fallback = true;
+            this.verificationFlow.markReceiptsUnsupported();
+            void this.sendCommand(payload, {
+              actor: participant,
+              commandId: ordinalTimeoutCommandId(deadline.cursor, ordinal),
+            });
+            return;
+          }
+          if (!this.isDisposed()) {
+            this.error = this.sessionDeps.friendlyError(error);
+            this.publish();
+          }
+          throw error;
+        }
+      },
+      resolveTimeout: async () => {
+        if (fallback) return { accepted: true };
+        if (!stored) return null;
+        try {
+          return await this.sessionDeps.transport.resolveTimeout(this.roomIdValue);
+        } catch (error) {
+          if (!this.isDisposed()) {
+            this.error = this.sessionDeps.friendlyError(error);
+            this.publish();
+          }
+          throw error;
+        }
+      },
+      sync: () => (stored ? this.sync() : Promise.resolve()),
+    });
   }
 
   private newCommandId(provided?: string): CommandId {

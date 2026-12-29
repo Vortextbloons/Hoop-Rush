@@ -5,7 +5,7 @@ import {
   playerVersionId,
   type Position,
 } from '@hoop-rush/data-contracts';
-import { NBA_ROOT, PUBLIC_DATA, REPO_ROOT } from '../config.ts';
+import { NBA_ROOT, PUBLIC_DATA } from '../config.ts';
 import { readJson, sha256Hex, writeJsonCompact } from '../json.ts';
 import { normalizePositionLabels, primaryPositionForSource } from '../positions/normalize.ts';
 
@@ -759,5 +759,3 @@ export function writeRewriteCatalog(): {
     bytes: Buffer.byteLength(text, 'utf8'),
   };
 }
-
-export const REWRITE_CATALOG_REPO_ROOT = REPO_ROOT;

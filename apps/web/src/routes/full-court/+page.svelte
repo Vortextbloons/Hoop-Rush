@@ -37,11 +37,7 @@
   import FullCourtWarRoom from '#lib/features/full-court/FullCourtWarRoom.svelte';
   import { loadFullCourtArt, type FullCourtArt } from '#lib/features/full-court/full-court-art.js';
   import { FullCourtController } from '#lib/features/full-court/full-court-controller.svelte.js';
-  import type { FullCourtMatchupEditorContext } from '#lib/features/full-court/full-court-matchup-presenter.js';
-  import {
-    fullCourtNextUserFixture,
-    fullCourtPlayoffAdaptationRead,
-  } from '#lib/features/full-court/full-court-season-presenter.js';
+  import { fullCourtNextUserFixture } from '#lib/features/full-court/full-court-season-presenter.js';
   import { openService } from '#lib/service-state.js';
 
   let controller = $state.raw<FullCourtController | null>(null);
@@ -60,7 +56,7 @@
   let dirtyCoachingRunId = $state<string | null>(null);
   let coachingWorkspace = $state<'plan' | 'rotation'>('plan');
   let rosterProfileId = $state<string | null>(null);
-  let warRoomTab = $state<'all' | 'fit' | 'camp' | 'film' | 'matchups'>('all');
+  let warRoomTab = $state<'all' | 'fit' | 'camp' | 'film'>('all');
   let nextVariant = $state<FullCourtVariant>('standard');
   let nextChaos = $state(false);
   const variantOptions: readonly { value: FullCourtVariant; label: string }[] = [
@@ -112,11 +108,6 @@
   const season = $derived(current?.season);
   const playoff = $derived(current?.playoffs?.view ?? null);
   const playoffPreview = $derived(current?.nextPlayoffPreview() ?? null);
-  const opponentAdjustment = $derived(
-    playoffPreview?.adaptation == null
-      ? null
-      : fullCourtPlayoffAdaptationRead(playoffPreview.adaptation),
-  );
   const league = $derived(season?.lock.season);
   const userTeam = $derived(league?.teams.find((team) => team.teamId === league.userTeamId));
   const rosterProfilePlayer = $derived(
@@ -181,27 +172,12 @@
   const swapOpen = $derived(
     playoff === null && (season?.checkpoint.completedThroughSlot ?? 0) === 0,
   );
-  const allHealth = $derived(
-    current?.playoffs?.checkpoint.healthByTeam ?? season?.checkpoint.healthByTeam ?? null,
-  );
-  const matchupContext = $derived.by((): FullCourtMatchupEditorContext | null => {
-    if (!current || !season || !userTeam || !nextUserFixture) return null;
-    const opponentTeam = season.lock.season.teams.find(
-      (team) => team.teamId === nextUserFixture.opponentTeamId,
+  const nextOpponentTeam = $derived.by(() => {
+    if (!season || !nextUserFixture) return null;
+    return (
+      season.lock.season.teams.find((team) => team.teamId === nextUserFixture.opponentTeamId) ??
+      null
     );
-    if (!opponentTeam) return null;
-    return {
-      fixture: nextUserFixture,
-      userTeam,
-      opponentTeam,
-      userHealth: allHealth?.[userTeam.teamId] ?? null,
-      opponentHealth: allHealth?.[opponentTeam.teamId] ?? null,
-      restingPlayerIds: current.restingPlayerIds,
-      coachingPlan: season.coaching,
-      assignments: current.defensiveMatchupAssignments,
-      forGameId: current.defensiveMatchupsForGameId,
-      forOpponentId: current.defensiveMatchupsOpponentId,
-    };
   });
   const leagueThreePointShare = $derived.by(() => {
     const shares = (season?.lock.season.teams ?? [])
@@ -414,7 +390,7 @@
             {defaultRotation}
             plan={season.coaching}
             bind:workspace={coachingWorkspace}
-            opponent={matchupContext?.opponentTeam ?? null}
+            opponent={nextOpponentTeam}
             {leagueThreePointShare}
             readOnly={playoff !== null && playoff.userOutcome.status !== 'pending'}
             health={health ?? null}
@@ -450,11 +426,6 @@
         </div>
       {/if}
       {#if section === 'war-room'}
-        {#if opponentAdjustment !== null}
-          <Alert class="mb-4" title={`Opponent adjustment: ${opponentAdjustment.settingLabel}`}>
-            {opponentAdjustment.reasonLabel}. {opponentAdjustment.detailLabel}
-          </Alert>
-        {/if}
         {#if draft && current.index}
           <FullCourtWarRoom
             {draft}
@@ -464,7 +435,6 @@
             busy={current.busy}
             practiceOpen={playoff === null && season.checkpoint.completedThroughSlot === 0}
             practice={current.practice}
-            {matchupContext}
             {art}
             index={current.index}
             {filmCreditAvailable}
@@ -474,8 +444,6 @@
             {swapOpen}
             onFilmExploitChange={(exploit) => current.setFilmExploit(exploit)}
             onSwapPlayer={(outId, inId) => void current.swapPlayer(outId, inId)}
-            onMatchupsChange={(assignments) => current.setDefensiveMatchups(assignments)}
-            onResetMatchups={() => current.clearDefensiveMatchups()}
             onRunPractice={(opponentTeamId) => void current.runPractice(opponentTeamId)}
           />
         {/if}
@@ -549,12 +517,6 @@
             coachingWorkspace = 'rotation';
             selectSection('strategy');
           }}
-          onEditMatchups={matchupContext === null
-            ? undefined
-            : () => {
-                warRoomTab = 'matchups';
-                selectSection('war-room');
-              }}
           coachingDirty={dirtyCoachingRunId === season.lock.season.runId}
         />
       {/if}

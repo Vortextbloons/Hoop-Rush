@@ -20,7 +20,6 @@ const ENGINE_SIM_MODULES = [
   'packages/engine/src/sim/wasm-runtime.ts',
   'packages/engine/src/sim/game.ts',
   'packages/engine/src/sim/tape.ts',
-  'packages/engine/src/sim/wasm-game.ts',
   'packages/engine/src/modes/full-court/game.ts',
   'packages/engine/src/modes/havoc/core/battle-wasm.ts',
   'packages/engine/src/modes/havoc/core/battle-game.ts',
@@ -111,7 +110,7 @@ export default defineConfig({
     tailwindcss(),
   ],
   optimizeDeps: {
-    include: ['bits-ui', '@supabase/supabase-js', 'dexie'],
+    include: ['bits-ui', '@supabase/supabase-js', 'dexie', 'svelte/internal/init-operations'],
     exclude: ['@hoop-rush/engine', '@hoop-rush/data-contracts', '@hoop-rush/persistence'],
   },
   environments: {

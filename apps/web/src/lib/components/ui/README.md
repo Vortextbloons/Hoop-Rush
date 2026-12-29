@@ -32,7 +32,7 @@ repeating button, panel, badge, and segmented-control markup.
 | `Meter.svelte`            | `role="meter"` bar                   | Clamped fill or multi-segment `segments` array with optional animated `markerPercent`.                                                                                                                                                           |
 | `ConfirmDialog.svelte`    | blocking confirm modal               | Built on `DialogShell` + `Button` (`tone="primary \| danger"`, `loading`, `zLayer`).                                                                                                                                                             |
 | `StepIndicator.svelte`    | `<ol>` progress indicator            | `steps` with `complete \| current \| upcoming`, `variant="horizontal \| chips"`, `aria-current="step"`.                                                                                                                                          |
-| `TogglePill.svelte`       | chrome toggle pill                   | Shared pill button backing `ArenaSoundToggle` and `LiteModeToggle`.                                                                                                                                                                              |
+| `TogglePill.svelte`       | chrome toggle pill                   | Shared pill button backing `LiteModeToggle`.                                                                                                                                                                              |
 | `FilterBar.svelte`        | search + pill filter bar             | Composes `TextField` + scrollable 44px-friendly mobile pill chips + optional `countLabel` and `trailing` snippet.                                                                                                                                |
 
 `types.ts` exports the shared `ButtonTone`, `ButtonSize`, and `BadgeTone`
@@ -141,8 +141,7 @@ their own table or box score, such as the Havoc championship:
 `CourtCanvas.svelte` (`basketball/`) draws the shared five-man court — wood,
 key, arc, rim, and the five slot spots from `COURT_SLOT_POSITIONS` in
 `#lib/player-positions.js` — and hands each slot's index, label, and spot to
-its `slot` snippet. `LineupCourt`, `CapRushLineup` (mirrored), and Full
-Court's `TeamCourtPreview` compose it and keep only their slot content;
+its `slot` snippet. `LineupCourt` and `CapRushLineup` (mirrored) compose it and keep only their slot content;
 surface differences are CSS variables (`--court-slot-width`,
 `--court-min-height-sm`, one-off geometry) set on the canvas, mirroring the
 `PlayerStatsSection` theming above. `slotIdPrefix` keeps

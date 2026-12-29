@@ -104,28 +104,6 @@ export const roomCommandReceiptShape = {
   revision: nonnegativeIntegerSchema,
 };
 
-export const durableRoomErrorCodeValues = [
-  'authorization',
-  'membership',
-  'phase',
-  'turn',
-  'stale-revision',
-  'expiry',
-  'rate-limit',
-  'duplicate-command',
-  'invalid-code',
-  'code-expired',
-  'room-full',
-  'outdated-room',
-  'payload-too-large',
-  'illegal-move',
-  'claim-taken',
-  'not-ready',
-  'already-locked',
-  'generation-failed',
-  'integrity-failed',
-] as const;
-
 export const tapeStatFieldValues = [
   'points',
   'fieldGoalMakes',

@@ -1,9 +1,8 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import type { HavocHistoryState } from './havoc-history-state.svelte.js';
-  import HavocComparisonView from './HavocComparisonView.svelte';
   import HavocReportView from './HavocReportView.svelte';
-  import HavocTierBadge from './HavocTierBadge.svelte';
+  import RarityTierBadge from '#lib/components/RarityTierBadge.svelte';
   import HavocSquadReport from './HavocSquadReport.svelte';
   import HavocAbilityReport from './HavocAbilityReport.svelte';
   import HavocLineupLock from './HavocLineupLock.svelte';
@@ -148,7 +147,7 @@
                     <span class="font-display text-sm font-extrabold tracking-tight uppercase">
                       {slot.nickname}
                     </span>
-                    <HavocTierBadge tier={slot.tier} size="sm" />
+                    <RarityTierBadge tier={slot.tier} size="sm" />
                   </p>
                   <p class="text-xs text-muted-foreground">
                     {slot.displayName} · Overall {slot.overall}
@@ -166,8 +165,6 @@
       <div class="mt-4">
         {#if report !== null}
           <HavocReportView {report} />
-        {:else if comparisonComplete && comparison !== null}
-          <HavocComparisonView {comparison} />
         {:else}
           <Panel as="section" padding="md">
             <SectionHeading title="Report unavailable" level={2} size="sm" />

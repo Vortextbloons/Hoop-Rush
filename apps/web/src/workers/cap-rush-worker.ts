@@ -21,32 +21,34 @@ const cancelledRequests = new Set<string>();
 const PROGRESS_INTERVAL_MS = 250;
 const YIELD_INTERVAL_MS = 8;
 
-/**
- * Locked inputs are immutable for a run and dominate the request payload
- * (~1 MB). The first request hydrates this cache; later requests reference the
- * run id and avoid re-validating the whole lock. A recreated worker starts
- * empty and hydrates again from the next payload.
- */
-let hydratedLock: CapRushLockedInputs | null = null;
-
-function hydrateLockedInputs(request: {
-  readonly locked?: CapRushLockedInputs;
-  readonly runId?: string;
-}): CapRushLockedInputs | null {
-  if (request.locked !== undefined) {
-    hydratedLock = request.locked;
-    return hydratedLock;
-  }
-  return hydratedLock?.runId === request.runId ? hydratedLock : null;
-}
+// Locked inputs are immutable and ~1 MB: hydrate once, later jobs reference the run id.
+const locks = new worker.LockCache<CapRushLockedInputs>();
 
 const post = worker.createParsedMessagePoster(capRushWorkerMessageSchema);
-const postError = worker.createGameErrorPoster(
+const postError = worker.createErrorPoster(
   capRushWorkerMessageSchema,
   CAP_RUSH_WORKER_WIRE_SCHEMA_VERSION,
+  'type',
   'cap-rush-error',
+  { gameNumber: true },
 );
 const errorMessage = (error: unknown): string => worker.workerErrorMessage(error, FAILURE_MESSAGE);
+
+function lockedFor(
+  request: { readonly locked?: CapRushLockedInputs; readonly runId?: string },
+  requestId: string,
+): CapRushLockedInputs | null {
+  try {
+    return locks.require(
+      request.locked?.runId ?? request.runId ?? '',
+      request.locked,
+      'the worker has not hydrated this run; send the locked inputs again',
+    );
+  } catch (error) {
+    postError(requestId, 'lock-missing', errorMessage(error), null);
+    return null;
+  }
+}
 
 function postComplete(
   requestId: string,
@@ -381,16 +383,8 @@ worker.listenForWorkerRequests(
         cancelledRequests.add(request.requestId);
         return;
       case 'cap-rush-simulate': {
-        const locked = hydrateLockedInputs(request);
-        if (locked === null) {
-          postError(
-            request.requestId,
-            'lock-missing',
-            'the worker has not hydrated this run; send the locked inputs again',
-            null,
-          );
-          return;
-        }
+        const locked = lockedFor(request, request.requestId);
+        if (locked === null) return;
         const signal = { cancelled: false };
         void simulate({ ...request, locked }, signal).catch((error: unknown) => {
           postError(request.requestId, 'internal', errorMessage(error), null);
@@ -398,16 +392,8 @@ worker.listenForWorkerRequests(
         return;
       }
       case 'cap-rush-playoffs': {
-        const locked = hydrateLockedInputs(request);
-        if (locked === null) {
-          postError(
-            request.requestId,
-            'lock-missing',
-            'the worker has not hydrated this run; send the locked inputs again',
-            null,
-          );
-          return;
-        }
+        const locked = lockedFor(request, request.requestId);
+        if (locked === null) return;
         const signal = { cancelled: false };
         void simulatePlayoffs({ ...request, locked }, signal).catch((error: unknown) => {
           postError(request.requestId, 'internal', errorMessage(error), null);

@@ -2,7 +2,7 @@
   import type { Snippet } from 'svelte';
   import { ChevronDown } from '@lucide/svelte';
   import HavocMutationList from '#lib/features/havoc/HavocMutationList.svelte';
-  import HavocTierBadge from '#lib/features/havoc/HavocTierBadge.svelte';
+  import RarityTierBadge from '#lib/components/RarityTierBadge.svelte';
   import PlayerFace from '#lib/components/PlayerFace.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
@@ -72,7 +72,7 @@
       <div class="min-w-0 flex-1">
         <div class="flex flex-wrap items-center gap-2">
           <span class="ui-label">Latest purchase</span>
-          <HavocTierBadge tier={latestReceipt.tier} size="sm" />
+          <RarityTierBadge tier={latestReceipt.tier} size="sm" />
         </div>
         <p class="mt-1 min-w-0 text-sm font-bold">
           <span class="font-mono text-[10px] text-primary">{latestReceipt.slot}</span>
@@ -131,7 +131,7 @@
                 {receipt.mutationNames}
               </span>
             </span>
-            <HavocTierBadge tier={receipt.tier} size="sm" />
+            <RarityTierBadge tier={receipt.tier} size="sm" />
             <ChevronDown
               size={14}
               class="receipt-chevron shrink-0 text-muted-foreground"

@@ -169,10 +169,6 @@ function createHarness(overrides: Partial<FixedFiveRoomSessionDeps> = {}): Harne
     saveMembership: (membership) => {
       memberships.push(membership);
     },
-    loadLobbyId: () => null,
-    removeLobbyGuest: () => {
-      throw new Error('unexpected lobby remove');
-    },
     now: () => clock.now,
     newCommandId: () => `command-id-${String((commandSequence += 1))}`,
     friendlyError: (error) => (error instanceof Error ? error.message : String(error)),

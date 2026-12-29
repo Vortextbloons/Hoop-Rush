@@ -32,14 +32,15 @@ export interface MultiplayerModeAdapter {
   loadRoom: () => Promise<Component<{ roomId: string }>>;
   loadLastRoomId: () => string | null;
   settingsSchema: z.ZodType<MultiplayerSetup>;
-  loadVersions: () => Promise<MultiplayerMatchSettings['versions']>;
   startSettings: (
     format: MultiplayerFormatId,
     settings: MultiplayerSetup,
   ) => Promise<MultiplayerMatchSettings>;
+  createRoom: (settings: MultiplayerMatchSettings) => Promise<{ roomId: string; code: string }>;
+  previewRoom: (code: string) => Promise<{ phase: string }>;
+  joinRoom: (code: string) => Promise<{ roomId: string; code: string }>;
   resume: (roomId: string) => Promise<void>;
   inviteLink: (code: string) => string;
-  createRoomSession: (roomId: string) => { dispose(): void };
   pickTimer: (settings: MultiplayerSetup, format: MultiplayerFormatId) => string;
 }
 /** Destinations a solo mode's home card may resume or deep-link into. */

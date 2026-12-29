@@ -7,7 +7,6 @@ export {
   type HavocMultiplayerSessionAssets,
   type HavocMultiplayerSessionDeps,
   type HavocMultiplayerSessionView,
-  type ReactionKey,
 } from './session.ts';
 
 export {

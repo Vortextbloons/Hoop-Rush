@@ -15,7 +15,6 @@
   havocMultiplayerRoomSettingsSchema,
   havocMultiplayerRoomSnapshotSchema,
   havocMultiplayerSeriesSnapshotSchema,
-  havocMultiplayerTransientEventSchema,
   havocMultiplayerVerificationReceiptSchema,
   type HavocMultiplayerCommand,
   type HavocMultiplayerCommandPayload,
@@ -32,7 +31,6 @@
   type HavocMultiplayerRoomSnapshot,
   type HavocMultiplayerSeriesGame,
   type HavocMultiplayerSeriesSnapshot,
-  type HavocMultiplayerTransientEvent,
   type HavocMultiplayerTransport,
   type HavocMultiplayerVerificationReceipt,
   havocCardIdSchema,
@@ -283,7 +281,6 @@ interface RoomRecord
   extends
     InMemoryRoomRecord<
       HavocMultiplayerRoomSnapshot,
-      HavocMultiplayerTransientEvent,
       HavocMultiplayerVerificationReceipt,
       FallbackCommitment
     >,
@@ -307,7 +304,6 @@ export function createInMemoryHavocMultiplayerTransport(options: {
   const clock = options.clock;
   const store = createInMemoryRoomStore<
     HavocMultiplayerRoomSnapshot,
-    HavocMultiplayerTransientEvent,
     HavocMultiplayerVerificationReceipt,
     FallbackCommitment,
     RoomRecord
@@ -861,7 +857,6 @@ export function createInMemoryHavocMultiplayerTransport(options: {
   });
   const mechanics = createRoomTransportMechanics<
     HavocMultiplayerRoomSnapshot,
-    HavocMultiplayerTransientEvent,
     HavocMultiplayerVerificationReceipt,
     FallbackCommitment,
     RoomRecord,
@@ -893,10 +888,6 @@ export function createInMemoryHavocMultiplayerTransport(options: {
         const revision = record.commandRevisions[index];
         return revision !== undefined && revision > afterRevision;
       }),
-    parseTransient: (event) => {
-      const parsed = havocMultiplayerTransientEventSchema.safeParse(event);
-      return parsed.success ? parsed.data : null;
-    },
     receiptSchema: havocMultiplayerVerificationReceiptSchema,
     verificationOptions: { touch: true },
     buildFallback: ({ record, cursor, payload, deadline }) => {

@@ -83,7 +83,6 @@
     onEditGamePlan,
     onOpenPlayoffs,
     onEditRotation,
-    onEditMatchups,
     coachingDirty = false,
     draft = null,
     index = null,
@@ -112,7 +111,6 @@
     onEditGamePlan?: () => void;
     onOpenPlayoffs?: () => void;
     onEditRotation?: () => void;
-    onEditMatchups?: () => void;
     coachingDirty?: boolean;
     draft?: FullCourtDraftState | null;
     index?: FullCourtCatalogIndex | null;
@@ -121,6 +119,7 @@
   const manifestState = useFullCourtManifest();
   let showAllLineups = $state(false);
   let impactView = $state<'players' | 'fives'>('players');
+  let impactOrder = $state<'rate' | 'seasonValue'>('rate');
   let impactPlayerId = $state<string | null>(null);
 
   let selectedTeamId = $state<string | null>(null);
@@ -558,14 +557,9 @@
           {@render matchupSide(nextUserFixture.awayTeamId, 'Away')}
         </div>
         {@render homeActions()}
-        {#if onEditMatchups || (onEditRotation && gameDayReadiness.warnings.length > 0)}
+        {#if onEditRotation && gameDayReadiness.warnings.length > 0}
           <div class="mt-2 flex flex-wrap gap-2">
-            {#if onEditRotation && gameDayReadiness.warnings.length > 0}
-              <Button size="sm" tone="secondary" onclick={onEditRotation}>Review rotation</Button>
-            {/if}
-            {#if onEditMatchups}
-              <Button size="sm" tone="secondary" onclick={onEditMatchups}>Set matchups</Button>
-            {/if}
+            <Button size="sm" tone="secondary" onclick={onEditRotation}>Review rotation</Button>
           </div>
         {/if}
       </div>
@@ -676,6 +670,7 @@
     {art}
     variant="live"
     bind:impactView
+    bind:impactOrder
     bind:showAllLineups
     bind:impactPlayerId
   />

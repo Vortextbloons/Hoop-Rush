@@ -2,7 +2,6 @@ import type {
   FullCourtTactics,
   RewriteCoaching,
   RewriteEmphasis,
-  RewriteScenario,
   RewriteSystemId,
 } from '@hoop-rush/data-contracts';
 export interface RewriteSystemPreset {
@@ -120,14 +119,4 @@ export function rewriteUserEffectsFor(
     developmentShooterVersion:
       coaching.trainingFocus === 'shooting' ? options.developmentShooterVersion : null,
   };
-}
-
-export const REWRITE_BALANCED_TACTICS: FullCourtTactics = {
-  pace: 'balanced',
-  offense: 'balanced',
-  defense: 'balanced',
-};
-
-export function rewriteSystemLabel(scenario: RewriteScenario, systemId: RewriteSystemId): string {
-  return systemId === scenario.nativeSystem ? scenario.coachSystemLabel : systemId;
 }

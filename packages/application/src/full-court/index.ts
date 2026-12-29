@@ -43,7 +43,6 @@ export {
   FULL_COURT_REVIEW_SLOTS,
   fullCourtNextReviewSlot,
   fullCourtNextUserFixture,
-  fullCourtPlayoffAdjustmentChanged,
   fullCourtRegularSeasonInjuryStop,
   fullCourtSlotOptions,
   fullCourtUserSeries,

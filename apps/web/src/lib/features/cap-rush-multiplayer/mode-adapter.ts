@@ -3,9 +3,16 @@ import { capRushMultiplayerSetupSchema } from '@hoop-rush/data-contracts';
 import type { MultiplayerModeAdapter, SettingsChoice } from '#lib/modes/types.js';
 import { multiplayerInviteLink } from '../multiplayer/invite-link.js';
 import { loadCapRushMultiplayerVersionLocks } from './cap-rush-multiplayer-assets.js';
-import { CapRushMultiplayerController } from './cap-rush-multiplayer-controller.svelte.js';
 import { getCapRushMultiplayerTransport } from './cap-rush-multiplayer-transport.js';
 const LAST_ROOM_KEY = 'hoop-rush:cap-rush-multiplayer:last-room';
+
+function rememberRoom(roomId: string): void {
+  try {
+    localStorage.setItem(LAST_ROOM_KEY, roomId);
+  } catch {
+    // Storage is optional; the room still opens.
+  }
+}
 
 const settingsFields: readonly SettingsChoice[] = [
   {
@@ -39,7 +46,6 @@ export const capRushMultiplayerModeAdapter: MultiplayerModeAdapter = {
     }
   },
   settingsSchema: capRushMultiplayerSetupSchema,
-  loadVersions: loadCapRushMultiplayerVersionLocks,
   async startSettings(_format, setup) {
     const parsed = capRushMultiplayerSetupSchema.parse(setup);
     return {
@@ -48,15 +54,26 @@ export const capRushMultiplayerModeAdapter: MultiplayerModeAdapter = {
       versions: await loadCapRushMultiplayerVersionLocks(),
     };
   },
+  async createRoom(settings) {
+    if (settings.gameKind !== 'cap-rush') throw new Error('invalid-settings');
+    const transport = getCapRushMultiplayerTransport();
+    const membership = await transport.create({ variant: settings.variant });
+    rememberRoom(membership.roomId);
+    return { roomId: membership.roomId, code: membership.code };
+  },
+  async previewRoom(code) {
+    const snapshot = await getCapRushMultiplayerTransport().preview(code);
+    return { phase: snapshot.phase };
+  },
+  async joinRoom(code) {
+    const membership = await getCapRushMultiplayerTransport().join(code);
+    rememberRoom(membership.roomId);
+    return { roomId: membership.roomId, code: membership.code };
+  },
   async resume(roomId) {
     await getCapRushMultiplayerTransport().resume(roomId);
-    try {
-      localStorage.setItem(LAST_ROOM_KEY, roomId);
-    } catch {
-      // Storage is optional; the room still opens.
-    }
+    rememberRoom(roomId);
   },
   inviteLink: multiplayerInviteLink,
-  createRoomSession: (roomId) => new CapRushMultiplayerController(roomId),
   pickTimer: () => '60s picks',
 };

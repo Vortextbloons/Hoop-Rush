@@ -95,16 +95,6 @@
     "format": "string",
     "verbose": "flag"
   },
-  "bracket generate": {
-    "field": "string",
-    "seed": "string",
-    "games-per-pair": "string",
-    "min-score": "string",
-    "data-version": "string",
-    "out": "string",
-    "format": "string",
-    "verbose": "flag"
-  },
   "benchmark": {
     "fixture": "string",
     "samples": "string",
@@ -150,20 +140,6 @@
     "workers": "string",
     "output": "string",
     "manifest": "string",
-    "format": "string",
-    "verbose": "flag"
-  },
-  "calibrate three-point": {
-    "write": "flag",
-    "manifest": "string",
-    "output": "string",
-    "format": "string",
-    "verbose": "flag"
-  },
-  "combine docs": {
-    "input": "string",
-    "output": "string",
-    "exceptions": "string",
     "format": "string",
     "verbose": "flag"
   },

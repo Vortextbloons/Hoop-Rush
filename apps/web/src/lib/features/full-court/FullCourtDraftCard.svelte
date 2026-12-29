@@ -4,7 +4,7 @@
   import { bucketClass, bucketLabel } from '#lib/features/cap-rush/cap-rush-presentation.js';
   import { formatMillions } from '#lib/format.js';
   import type { FullCourtArt } from './full-court-art.js';
-  import FullCourtCapPill from './FullCourtCapPill.svelte';
+  import CapStatusBadge from '#lib/components/CapStatusBadge.svelte';
   import type { FullCourtCatalogRow } from './full-court-draft-presentation.js';
   import FullCourtPortrait from './FullCourtPortrait.svelte';
   import FullCourtRating from './FullCourtRating.svelte';
@@ -87,7 +87,7 @@
           {formatMillions(row.salaryDollars)}
         </p>
       </div>
-      <FullCourtCapPill status={row.statusAfterPick} class="shrink-0" />
+      <CapStatusBadge status={row.statusAfterPick} class="shrink-0" />
     </div>
   </button>
 </article>

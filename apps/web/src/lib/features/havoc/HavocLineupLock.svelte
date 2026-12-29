@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { HavocLineupSlotView } from '@hoop-rush/application/havoc';
   import PlayerArt from '#lib/components/PlayerArt.svelte';
-  import HavocTierBadge from './HavocTierBadge.svelte';
+  import RarityTierBadge from '#lib/components/RarityTierBadge.svelte';
   import HavocMutationList from './HavocMutationList.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
@@ -39,7 +39,7 @@
         <div class="lineup-identity">
           <div class="lineup-meta">
             <span class="lineup-position">{slot.slot}</span>
-            <HavocTierBadge tier={slot.tier} size="sm" />
+            <RarityTierBadge tier={slot.tier} size="sm" />
           </div>
           <h3 class="lineup-name">{slot.displayName}</h3>
           <p class="lineup-nickname">{slot.nickname}</p>

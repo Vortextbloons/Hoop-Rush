@@ -18,7 +18,9 @@
     ShieldQuestion,
     Sparkles,
   } from '@lucide/svelte';
+  import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
+  import Panel from '#lib/components/ui/Panel.svelte';
   import Meter from '#lib/components/ui/Meter.svelte';
   import TeamBadge from '#lib/components/TeamBadge.svelte';
   import {
@@ -162,11 +164,19 @@
   );
 </script>
 
-<div class="rw-coaching">
-  <div class="rw-coaching-top">
-    <section class="rw-coach-card" aria-labelledby="rw-coach-title">
-      <div class="rw-coach-head">
-        <div class="rw-coach-mark" aria-hidden="true">
+<div class="grid gap-4 text-[#f8f9fb]">
+  <div class="grid gap-4 min-[900px]:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+    <Panel
+      as="section"
+      padding="md"
+      class="rw-coach-card grid content-start gap-3"
+      aria-labelledby="rw-coach-title"
+    >
+      <div class="flex items-center gap-3.5">
+        <div
+          class="grid h-14 w-14 flex-none place-items-center rounded-[0.22rem] border border-[color-mix(in_oklab,var(--rw-accent)_55%,rgb(255_255_255/0.14))] bg-[color-mix(in_oklab,var(--rw-accent)_20%,#14151c)] font-display text-[1.35rem] font-extrabold tracking-[0.03em] text-white"
+          aria-hidden="true"
+        >
           {scenario.coachName
             .split(/\s+/)
             .map((part) => part[0] ?? '')
@@ -174,31 +184,48 @@
             .slice(0, 3)}
         </div>
         <div>
-          <p class="rw-kicker">Head coach · {scenario.seasonKey}</p>
-          <h2 id="rw-coach-title" class="rw-coach-name">{scenario.coachName}</h2>
-          <p class="rw-coach-sub">
-            <span class="rw-native-tag">
+          <p class="bcast-kicker">Head coach · {scenario.seasonKey}</p>
+          <h2
+            id="rw-coach-title"
+            class="mt-0.5 mb-0 font-display text-[clamp(1.8rem,3vw,2.3rem)] leading-none font-extrabold tracking-[0.01em] uppercase"
+          >
+            {scenario.coachName}
+          </h2>
+          <p
+            class="mt-1.5 mb-0 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[0.78rem] text-[#b2b8c4]"
+          >
+            <Badge
+              tone="positive"
+              class="border-[rgb(139_216_180/0.35)] bg-[rgb(139_216_180/0.08)] text-[0.54rem] text-[#4ade80]"
+            >
               <BadgeCheck size={13} aria-hidden="true" /> Native system
-            </span>
+            </Badge>
             {systemName(scenario.nativeSystem)} · {scenario.teamName}
           </p>
         </div>
       </div>
-      <p class="rw-coach-note">
+      <p class="m-0 text-[0.78rem] leading-[1.55] text-[#959ca9]">
         The real coach and system are the preset. You can switch archetypes at an Identity Fit cost;
         win the title in a non-native system to earn the Revisionist stamp.
       </p>
-    </section>
+    </Panel>
 
-    <section class="rw-gauges-card" aria-labelledby="rw-gauges-title">
-      <div class="rw-card-head">
+    <Panel as="section" padding="md" aria-labelledby="rw-gauges-title">
+      <div class="bcast-panel-head">
         <div>
-          <p class="rw-kicker">System execution</p>
-          <h2 id="rw-gauges-title" class="rw-card-title">Two separate gauges</h2>
+          <p class="bcast-kicker">System execution</p>
+          <h2
+            id="rw-gauges-title"
+            class="mt-0.5 font-display text-[1.5rem] leading-none font-extrabold tracking-[0.015em] uppercase"
+          >
+            Two separate gauges
+          </h2>
         </div>
       </div>
-      <div class="rw-gauge-row">
-        <div class="rw-gauge-head">
+      <div>
+        <div
+          class="mb-1.5 flex flex-wrap items-baseline justify-between gap-2 font-mono text-[0.62rem] font-bold tracking-[0.07em] text-[#c4cfd9] uppercase [&>strong]:font-display [&>strong]:text-[1.35rem] [&>strong]:leading-none [&>strong]:tracking-normal [&>strong]:text-[#f8f9fb]"
+        >
           <span>Identity Fit</span>
           <strong>{Math.round(displayFit)}%</strong>
         </div>
@@ -209,13 +236,15 @@
           valueText={`${Math.round(displayFit)} percent`}
           tone={displayFit >= 85 ? 'positive' : displayFit >= 65 ? 'accent' : 'warning'}
         />
-        <p class="rw-gauge-note">
+        <p class="mt-1.5 mb-0 text-[0.74rem] leading-[1.5] text-[#8c93a1]">
           How naturally this roster matches {systemName(draft.systemId)}. Low fit adds turnovers and
           hurts shot quality until the team adjusts.
         </p>
       </div>
-      <div class="rw-gauge-row">
-        <div class="rw-gauge-head">
+      <div class="mt-3.5 border-t border-white/[0.07] pt-3.5">
+        <div
+          class="mb-1.5 flex flex-wrap items-baseline justify-between gap-2 font-mono text-[0.62rem] font-bold tracking-[0.07em] text-[#c4cfd9] uppercase [&>strong]:font-display [&>strong]:text-[1.35rem] [&>strong]:leading-none [&>strong]:tracking-normal [&>strong]:text-[#f8f9fb]"
+        >
           <span>Playbook Mastery / Peak Form</span>
           <strong>{Math.round(displayMastery)}%</strong>
         </div>
@@ -226,47 +255,75 @@
           valueText={`${Math.round(displayMastery)} percent`}
           tone={displayMastery >= 95 ? 'positive' : displayMastery >= 65 ? 'primary' : 'accent'}
         />
-        <p class="rw-gauge-note">
+        <p class="mt-1.5 mb-0 text-[0.74rem] leading-[1.5] text-[#8c93a1]">
           Cohesion built through games together. Injuries and lineup shakeups dip it. Win a title at
           95%+ for the Peak Form achievement.
         </p>
       </div>
-    </section>
+    </Panel>
   </div>
 
-  <section class="rw-system-card" aria-labelledby="rw-system-title">
-    <div class="rw-card-head">
+  <Panel as="section" padding="md" aria-labelledby="rw-system-title">
+    <div class="bcast-panel-head">
       <div>
-        <p class="rw-kicker">Team system</p>
-        <h3 id="rw-system-title" class="rw-card-title">Choose the archetype</h3>
+        <p class="bcast-kicker">Team system</p>
+        <h3
+          id="rw-system-title"
+          class="mt-0.5 font-display text-[1.5rem] leading-none font-extrabold tracking-[0.015em] uppercase"
+        >
+          Choose the archetype
+        </h3>
       </div>
-      <span class="rw-card-icon" aria-hidden="true"><ShieldQuestion size={16} /></span>
+      <span
+        class="grid h-8 w-8 flex-none place-items-center rounded-[0.18rem] border border-white/15 bg-[#111218] text-[#9ca3b0]"
+        aria-hidden="true"
+      >
+        <ShieldQuestion size={16} />
+      </span>
     </div>
-    <div class="rw-system-grid" role="group" aria-label="Team system archetype">
+    <div
+      class="grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(10rem,1fr))]"
+      role="group"
+      aria-label="Team system archetype"
+    >
       {#each REWRITE_SYSTEMS as system (system.id)}
         {@const selected = draft.systemId === system.id}
         {@const native = system.id === scenario.nativeSystem}
         <button
           type="button"
-          class="rw-system-option"
+          class="grid cursor-pointer gap-0.5 rounded-[0.2rem] border border-white/15 bg-[#111218] px-3 py-2.5 text-left text-[#b2b8c4] transition-colors outline-none hover:border-white/35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-ring)] data-[selected=true]:border-[#d4f536] data-[selected=true]:bg-[rgb(212_245_54/0.14)] data-[selected=true]:text-white"
           aria-pressed={selected}
           data-selected={selected ? 'true' : undefined}
           onclick={() => setSystem(system.id)}
         >
-          <span class="rw-system-option-top">
-            <strong>{system.name}</strong>
-            {#if native}<em>Native</em>{/if}
+          <span class="flex items-center justify-between gap-1.5">
+            <strong
+              class="font-display text-[1.02rem] leading-[1.1] font-bold tracking-[0.03em] uppercase"
+            >
+              {system.name}
+            </strong>
+            {#if native}<em
+                class="rounded-full bg-[rgb(139_216_180/0.12)] px-1.5 py-0.5 font-mono text-[0.5rem] font-bold tracking-[0.05em] text-[#4ade80] not-italic uppercase"
+              >
+                Native
+              </em>{/if}
           </span>
-          <span class="rw-system-option-tag">{system.tagline}</span>
+          <span class="text-[0.68rem] leading-[1.35] text-[#899aa9]">{system.tagline}</span>
         </button>
       {/each}
     </div>
     {#if !isNativeDraft}
-      <div class="rw-revisionist-callout">
+      <div
+        class="mt-3 flex items-start gap-2 rounded-[0.2rem] border border-[color-mix(in_oklab,var(--rw-accent)_52%,rgb(255_255_255/0.14))] bg-[color-mix(in_oklab,var(--rw-accent)_11%,#111218)] px-3 py-2.5 text-[#f1e7dc] data-[native=true]:border-[rgb(139_216_180/0.32)] data-[native=true]:bg-[rgb(139_216_180/0.07)] data-[native=true]:text-[#86efac] [&>svg]:mt-0.5 [&>svg]:flex-none"
+      >
         <Sparkles size={16} aria-hidden="true" />
         <div>
-          <p class="rw-revisionist-title">Going rogue: {systemName(draft.systemId)}</p>
-          <p class="rw-revisionist-copy">
+          <p
+            class="m-0 font-display text-[1.05rem] leading-[1.1] font-bold tracking-[0.03em] uppercase"
+          >
+            Going rogue: {systemName(draft.systemId)}
+          </p>
+          <p class="mt-0.5 mb-0 text-[0.76rem] leading-[1.5] text-[#b8beca]">
             This is not {scenario.coachName}’s {systemName(scenario.nativeSystem)} system. Identity Fit
             drops to {Math.round(displayFit)}% and the team pays early execution penalties until it
             adjusts. Win the championship anyway for the Revisionist stamp and end-of-season
@@ -275,34 +332,56 @@
         </div>
       </div>
     {:else if draft.systemId !== run.coaching.systemId}
-      <div class="rw-revisionist-callout" data-native="true">
+      <div
+        class="mt-3 flex items-start gap-2 rounded-[0.2rem] border border-[color-mix(in_oklab,var(--rw-accent)_52%,rgb(255_255_255/0.14))] bg-[color-mix(in_oklab,var(--rw-accent)_11%,#111218)] px-3 py-2.5 text-[#f1e7dc] data-[native=true]:border-[rgb(139_216_180/0.32)] data-[native=true]:bg-[rgb(139_216_180/0.07)] data-[native=true]:text-[#86efac] [&>svg]:mt-0.5 [&>svg]:flex-none"
+        data-native="true"
+      >
         <BadgeCheck size={16} aria-hidden="true" />
-        <p class="rw-revisionist-copy">
+        <p class="mt-0.5 mb-0 text-[0.76rem] leading-[1.5] text-[#b8beca]">
           Back to {scenario.coachName}’s native {systemName(scenario.nativeSystem)}. Identity Fit
           returns to its high starting level.
         </p>
       </div>
     {/if}
-  </section>
+  </Panel>
 
-  <section class="rw-sliders-card" aria-labelledby="rw-sliders-title">
-    <div class="rw-card-head">
+  <Panel as="section" padding="md" aria-labelledby="rw-sliders-title">
+    <div class="bcast-panel-head">
       <div>
-        <p class="rw-kicker">Gameplan · five sliders</p>
-        <h3 id="rw-sliders-title" class="rw-card-title">Set the team’s identity</h3>
+        <p class="bcast-kicker">Gameplan · five sliders</p>
+        <h3
+          id="rw-sliders-title"
+          class="mt-0.5 font-display text-[1.5rem] leading-none font-extrabold tracking-[0.015em] uppercase"
+        >
+          Set the team’s identity
+        </h3>
       </div>
-      <span class="rw-card-icon" aria-hidden="true"><SlidersHorizontal size={16} /></span>
+      <span
+        class="grid h-8 w-8 flex-none place-items-center rounded-[0.18rem] border border-white/15 bg-[#111218] text-[#9ca3b0]"
+        aria-hidden="true"
+      >
+        <SlidersHorizontal size={16} />
+      </span>
     </div>
-    <div class="rw-slider-list">
+    <div
+      class="grid gap-4 min-[900px]:grid-cols-2 min-[900px]:gap-x-6 min-[900px]:[&>*:last-child]:col-span-full"
+    >
       {#each preview.sliders as slider (slider.id)}
-        <div class="rw-slider-row">
-          <div class="rw-slider-top">
-            <label class="rw-slider-label" for={`rw-slider-${slider.id}`}>{slider.label}</label>
-            <span class="rw-slider-value">{slider.value} / 4</span>
+        <div class="grid gap-1 rounded-[0.2rem] border border-white/10 bg-[#111218] px-3 py-3">
+          <div class="flex items-baseline justify-between gap-3">
+            <label
+              class="font-display text-[1.08rem] leading-none font-bold tracking-[0.035em] text-[#f8f9fb] uppercase"
+              for={`rw-slider-${slider.id}`}
+            >
+              {slider.label}
+            </label>
+            <span class="font-mono text-[0.68rem] font-bold text-[#f8f9fb]">
+              {slider.value} / 4
+            </span>
           </div>
           <input
             id={`rw-slider-${slider.id}`}
-            class="ui-range rw-range"
+            class="ui-range mt-0.5"
             type="range"
             min="0"
             max="4"
@@ -312,87 +391,121 @@
             aria-valuetext={`${slider.value} of 4`}
             oninput={(event) => setSlider(slider.id, Number(event.currentTarget.value))}
           />
-          <div class="rw-slider-ends" aria-hidden="true">
+          <div
+            class="flex justify-between gap-3 font-mono text-[0.55rem] font-bold tracking-[0.04em] text-[#737b8b] uppercase"
+            aria-hidden="true"
+          >
             <span>{slider.lowLabel}</span>
             <span>{slider.highLabel}</span>
           </div>
-          <p class="rw-slider-effect">
-            <strong>Predicted effect:</strong>
+          <p class="mt-1 mb-0 text-[0.75rem] leading-[1.45] text-[#c4c9d4]">
+            <strong class="font-semibold text-[#f8f9fb]">Predicted effect:</strong>
             {slider.predictedEffect}
           </p>
-          <p class="rw-slider-tradeoff">{slider.tradeoff}</p>
+          <p class="m-0 text-[0.71rem] leading-[1.45] text-[#858c9b]">{slider.tradeoff}</p>
         </div>
       {/each}
     </div>
-  </section>
+  </Panel>
 
-  <div class="rw-coaching-grid">
-    <section class="rw-emphasis-card" aria-labelledby="rw-default-emphasis-title">
-      <div class="rw-card-head">
+  <div class="grid gap-4 min-[960px]:grid-cols-2 min-[960px]:items-start">
+    <Panel as="section" padding="md" aria-labelledby="rw-default-emphasis-title">
+      <div class="bcast-panel-head">
         <div>
-          <p class="rw-kicker">Default point of emphasis</p>
-          <h3 id="rw-default-emphasis-title" class="rw-card-title">Sim 10 stays fast</h3>
+          <p class="bcast-kicker">Default point of emphasis</p>
+          <h3
+            id="rw-default-emphasis-title"
+            class="mt-0.5 font-display text-[1.5rem] leading-none font-extrabold tracking-[0.015em] uppercase"
+          >
+            Sim 10 stays fast
+          </h3>
         </div>
-        <span class="rw-card-icon" aria-hidden="true"><Target size={16} /></span>
+        <span
+          class="grid h-8 w-8 flex-none place-items-center rounded-[0.18rem] border border-white/15 bg-[#111218] text-[#9ca3b0]"
+          aria-hidden="true"
+        >
+          <Target size={16} />
+        </span>
       </div>
-      <p class="rw-card-desc">
+      <p class="mb-3 text-[0.78rem] leading-[1.5] text-[#959ca9]">
         Applies automatically during Sim 10 stretches. Override it below for one opponent when you
         want a specific matchup call.
       </p>
-      <div class="rw-focus-options" role="group" aria-label="Default point of emphasis">
+      <div class="grid gap-1.5" role="group" aria-label="Default point of emphasis">
         {#each REWRITE_EMPHASIS_OPTIONS as option (option.value)}
           <button
             type="button"
-            class="rw-focus-option"
+            class="grid cursor-pointer gap-0.5 rounded-[0.2rem] border border-white/15 bg-[#111218] px-2.5 py-2 text-left text-[#b2b8c4] transition-colors outline-none hover:border-white/35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-ring)] data-[selected=true]:border-[#d4f536] data-[selected=true]:bg-[rgb(212_245_54/0.12)] data-[selected=true]:text-white"
             aria-pressed={draft.defaultEmphasis === option.value}
             data-selected={draft.defaultEmphasis === option.value ? 'true' : undefined}
             onclick={() => mutate((next) => (next.defaultEmphasis = option.value))}
           >
-            <strong>{option.label}</strong>
-            <span>{option.hint}</span>
+            <strong
+              class="font-display text-base leading-[1.1] font-bold tracking-[0.03em] uppercase"
+            >
+              {option.label}
+            </strong>
+            <span class="text-[0.72rem] leading-[1.4] text-[#8c93a1]">{option.hint}</span>
           </button>
         {/each}
       </div>
 
-      <div class="rw-matchup-override">
-        <div class="rw-matchup-override-head">
+      <div class="mt-3.5 border-t border-white/[0.07] pt-3.5">
+        <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
           <div>
-            <p class="rw-kicker">Next-opponent override</p>
+            <p class="bcast-kicker">Next-opponent override</p>
             {#if fixture !== null && opponent !== null}
-              <p class="rw-matchup-override-title">
+              <p
+                class="mt-0.5 mb-0 flex items-center gap-1.5 font-display text-[1.18rem] leading-[1.1] font-bold tracking-[0.03em] uppercase"
+              >
                 {fixture.userHome ? 'vs' : '@'}
                 {opponent.displayName}
                 <TeamBadge team={opponent} size="sm" />
               </p>
             {:else}
-              <p class="rw-matchup-override-title">No game on the schedule</p>
+              <p
+                class="mt-0.5 mb-0 flex items-center gap-1.5 font-display text-[1.18rem] leading-[1.1] font-bold tracking-[0.03em] uppercase"
+              >
+                No game on the schedule
+              </p>
             {/if}
           </div>
           {#if overrideActive}
-            <button type="button" class="rw-link-btn" onclick={() => void onSetEmphasis(null)}>
+            <Button
+              tone="ghost"
+              size="sm"
+              class="min-h-8 border-0 bg-transparent font-mono text-[0.62rem] font-bold tracking-[0.06em] text-[#b2b8c4] uppercase underline underline-offset-[3px] hover:text-white"
+              onclick={() => void onSetEmphasis(null)}
+            >
               Clear override
-            </button>
+            </Button>
           {/if}
         </div>
         {#if fixture !== null}
-          <p class="rw-matchup-override-active">
+          <p class="mt-2 mb-0 flex flex-wrap items-center gap-1.5 text-[0.76rem] text-[#b2b8c4]">
             Effective call:
-            <strong>{emphasisLabel(effectiveEmphasis)}</strong>
+            <strong class="text-[#f8f9fb]">{emphasisLabel(effectiveEmphasis)}</strong>
             {#if overrideActive}
-              <span class="rw-override-tag">one-game override</span>
+              <Badge
+                class="border-transparent bg-[color-mix(in_oklab,var(--rw-accent)_28%,#1d1f28)] text-[0.52rem] text-white"
+              >
+                one-game override
+              </Badge>
             {:else}
-              <span class="rw-default-tag">from default</span>
+              <Badge class="border-transparent bg-[#252834] text-[0.52rem] text-[#9ca3b0]">
+                from default
+              </Badge>
             {/if}
           </p>
           <div
-            class="rw-emphasis-options"
+            class="mt-2 flex flex-wrap gap-1.5"
             role="group"
             aria-label="Next opponent emphasis override"
           >
             {#each REWRITE_EMPHASIS_OPTIONS as option (option.value)}
               <button
                 type="button"
-                class="rw-emphasis-pill"
+                class="min-h-8 cursor-pointer rounded-[0.4rem] border border-white/15 bg-[#1d1f28] px-2 py-1 font-display text-[0.84rem] font-bold tracking-[0.03em] text-[#b2b8c4] uppercase transition-colors outline-none hover:border-white/35 hover:text-[#f8f9fb] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-ring)] disabled:opacity-50 data-[active=true]:border-[#d4f536] data-[active=true]:bg-[#d4f536] data-[active=true]:text-[#0b0d10]"
                 aria-pressed={overrideActive && effectiveEmphasis === option.value}
                 data-active={overrideActive && effectiveEmphasis === option.value
                   ? 'true'
@@ -409,42 +522,58 @@
               </button>
             {/each}
           </div>
-          <p class="rw-card-desc rw-override-note">
+          <p class="mt-2 mb-0 text-[0.7rem] leading-[1.5] text-[#959ca9]">
             Overrides apply to this opponent only and clear automatically after the game.
           </p>
         {/if}
       </div>
-    </section>
+    </Panel>
 
-    <section class="rw-training-card" aria-labelledby="rw-training-focus-title">
-      <div class="rw-card-head">
+    <Panel as="section" padding="md" aria-labelledby="rw-training-focus-title">
+      <div class="bcast-panel-head">
         <div>
-          <p class="rw-kicker">Standing training focus</p>
-          <h3 id="rw-training-focus-title" class="rw-card-title">Between games</h3>
+          <p class="bcast-kicker">Standing training focus</p>
+          <h3
+            id="rw-training-focus-title"
+            class="mt-0.5 font-display text-[1.5rem] leading-none font-extrabold tracking-[0.015em] uppercase"
+          >
+            Between games
+          </h3>
         </div>
-        <span class="rw-card-icon" aria-hidden="true"><Dumbbell size={16} /></span>
+        <span
+          class="grid h-8 w-8 flex-none place-items-center rounded-[0.18rem] border border-white/15 bg-[#111218] text-[#9ca3b0]"
+          aria-hidden="true"
+        >
+          <Dumbbell size={16} />
+        </span>
       </div>
-      <p class="rw-card-desc">
+      <p class="mb-3 text-[0.78rem] leading-[1.5] text-[#959ca9]">
         Stays active across single games and Sim 10 stretches. Every focus trades a team boost for
         cumulative training load.
       </p>
-      <div class="rw-focus-options" role="group" aria-label="Standing training focus">
+      <div class="grid gap-1.5" role="group" aria-label="Standing training focus">
         {#each REWRITE_FOCUS_OPTIONS as option (option.value)}
           <button
             type="button"
-            class="rw-focus-option"
+            class="grid cursor-pointer gap-0.5 rounded-[0.2rem] border border-white/15 bg-[#111218] px-2.5 py-2 text-left text-[#b2b8c4] transition-colors outline-none hover:border-white/35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-ring)] data-[selected=true]:border-[#d4f536] data-[selected=true]:bg-[rgb(212_245_54/0.12)] data-[selected=true]:text-white"
             aria-pressed={draft.trainingFocus === option.value}
             data-selected={draft.trainingFocus === option.value ? 'true' : undefined}
             onclick={() => setFocus(option.value)}
           >
-            <strong>{option.label}</strong>
-            <span>{option.hint}</span>
+            <strong
+              class="font-display text-base leading-[1.1] font-bold tracking-[0.03em] uppercase"
+            >
+              {option.label}
+            </strong>
+            <span class="text-[0.72rem] leading-[1.4] text-[#8c93a1]">{option.hint}</span>
           </button>
         {/each}
       </div>
 
-      <div class="rw-training-readout">
-        <div class="rw-gauge-head">
+      <div class="mt-3.5 rounded-[0.2rem] border border-white/10 bg-[#111218] px-3 py-3">
+        <div
+          class="mb-1.5 flex flex-wrap items-baseline justify-between gap-2 font-mono text-[0.62rem] font-bold tracking-[0.07em] text-[#c4cfd9] uppercase [&>strong]:font-display [&>strong]:text-[1.35rem] [&>strong]:leading-none [&>strong]:tracking-normal [&>strong]:text-[#f8f9fb]"
+        >
           <span>Cumulative training load · {focusLabel(draft.trainingFocus)}</span>
           <strong>{Math.round(trainingLoad)} / 100</strong>
         </div>
@@ -455,23 +584,30 @@
           valueText={`${Math.round(trainingLoad)} out of 100`}
           tone={trainingLoad >= 75 ? 'negative' : trainingLoad >= 55 ? 'warning' : 'positive'}
         />
-        <p class="rw-gauge-note">{trainingLabel(trainingLoad)}. {preview.focus.fatigueNote}</p>
+        <p class="mt-1.5 mb-0 text-[0.74rem] leading-[1.5] text-[#8c93a1]">
+          {trainingLabel(trainingLoad)}. {preview.focus.fatigueNote}
+        </p>
         {#if preview.focus.trainingLoad !== trainingLoad}
-          <p class="rw-training-projection">
-            Predicted next step: <strong>{Math.round(preview.focus.trainingLoad)} / 100</strong>
+          <p class="mt-1.5 mb-0 text-[0.74rem] text-[#b2b8c4]">
+            Predicted next step: <strong class="text-[#f8f9fb]">
+              {Math.round(preview.focus.trainingLoad)} / 100
+            </strong>
             with
             {focusLabel(draft.trainingFocus)}.
           </p>
         {/if}
       </div>
 
-      <div class="rw-dev-player">
-        <label class="rw-slider-label" for="rw-development-player">
+      <div class="mt-3.5 grid gap-1.5 border-t border-white/[0.07] pt-3.5">
+        <label
+          class="font-display text-[1.08rem] leading-none font-bold tracking-[0.035em] text-[#f8f9fb] uppercase"
+          for="rw-development-player"
+        >
           Development player (optional)
         </label>
         <select
           id="rw-development-player"
-          class="rw-select"
+          class="min-h-10 w-full rounded-[0.18rem] border border-white/15 bg-[#111218] px-2.5 py-2 text-[0.8rem] text-[#f8f9fb] outline-none focus-visible:outline-2 focus-visible:outline-[var(--color-ring)]"
           value={draft.developmentPlayerId ?? ''}
           onchange={(event) =>
             mutate((next) => {
@@ -487,25 +623,33 @@
             </option>
           {/each}
         </select>
-        <p class="rw-card-desc rw-override-note">
+        <p class="mt-2 mb-0 text-[0.7rem] leading-[1.5] text-[#959ca9]">
           Name one player to prioritize in training. {scenario.characterName} is the obvious place to
           start in {scenario.seasonKey}.
         </p>
       </div>
-    </section>
+    </Panel>
   </div>
 
-  <div class="rw-save-bar" data-dirty={dirty ? 'true' : undefined}>
-    <div class="rw-save-status">
+  <div
+    class="sticky bottom-3 z-[5] flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded border border-white/15 bg-[rgb(16_17_22/0.95)] px-3.5 py-3 shadow-[0_16px_36px_-20px_rgb(0_0_0/0.8)] backdrop-blur-md data-[dirty=true]:border-[color-mix(in_oklab,var(--rw-accent)_58%,rgb(255_255_255/0.14))]"
+    data-dirty={dirty ? 'true' : undefined}
+  >
+    <div
+      class="flex items-center gap-1.5 font-mono text-[0.64rem] font-bold tracking-[0.04em] text-[#b2b8c4] uppercase"
+    >
       {#if dirty}
-        <span class="rw-save-dot" aria-hidden="true"></span>
+        <span
+          class="h-2 w-2 rounded-full bg-[var(--rw-accent)] shadow-[0_0_0_3px_color-mix(in_oklab,var(--rw-accent)_24%,transparent)]"
+          aria-hidden="true"
+        ></span>
         <span>{dirtyLabel} · preview shown before locking</span>
       {:else}
         <BadgeCheck size={15} aria-hidden="true" />
         <span>Coaching plan locked in</span>
       {/if}
     </div>
-    <div class="rw-save-actions">
+    <div class="flex flex-wrap gap-1.5">
       {#if dirty}
         <Button tone="ghost" disabled={saving || busy} onclick={resetDraft}>
           <RotateCcw size={14} aria-hidden="true" /> Reset
@@ -524,52 +668,9 @@
 </div>
 
 <style>
-  .rw-kicker {
-    margin: 0;
-    color: #959ca9;
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
-    font-weight: 700;
-    letter-spacing: 0.11em;
-    line-height: 1.4;
-    text-transform: uppercase;
-  }
-
-  .rw-coaching {
-    display: grid;
-    gap: 1rem;
-    color: #f8f9fb;
-  }
-
-  .rw-coaching-top {
-    display: grid;
-    gap: 1rem;
-  }
-
-  @media (min-width: 900px) {
-    .rw-coaching-top {
-      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-    }
-  }
-
-  .rw-coach-card,
-  .rw-gauges-card,
-  .rw-system-card,
-  .rw-sliders-card,
-  .rw-emphasis-card,
-  .rw-training-card {
-    min-width: 0;
-    padding: 1.05rem 1.1rem;
-    border: 1px solid rgba(255, 255, 255, 0.11);
-    border-radius: 0.28rem;
-    background: #16171d;
-  }
-
+  /* Coach card only: team-accent lit surface (Panel supplies the shared chrome) */
   .rw-coach-card {
-    display: grid;
-    gap: 0.8rem;
-    align-content: start;
-    border-color: color-mix(in oklab, var(--rw-accent) 32%, rgba(255, 255, 255, 0.11));
+    border-color: color-mix(in oklab, var(--rw-accent) 32%, rgb(255 255 255 / 0.11));
     background:
       radial-gradient(
         90% 100% at 100% 0%,
@@ -577,628 +678,5 @@
         transparent 55%
       ),
       #16171d;
-  }
-
-  .rw-coach-head {
-    display: flex;
-    align-items: center;
-    gap: 0.85rem;
-  }
-
-  .rw-coach-mark {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 3.6rem;
-    height: 3.6rem;
-    border: 1px solid color-mix(in oklab, var(--rw-accent) 55%, rgba(255, 255, 255, 0.14));
-    border-radius: 0.22rem;
-    background: color-mix(in oklab, var(--rw-accent) 20%, #14151c);
-    color: #fff;
-    font-family: var(--font-display);
-    font-size: 1.35rem;
-    font-weight: 800;
-    letter-spacing: 0.03em;
-  }
-
-  .rw-coach-name {
-    margin: 0.2rem 0 0;
-    font-family: var(--font-display);
-    font-size: clamp(1.8rem, 3vw, 2.3rem);
-    font-weight: 800;
-    letter-spacing: 0.01em;
-    line-height: 1;
-    text-transform: uppercase;
-  }
-
-  .rw-coach-sub {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.3rem 0.45rem;
-    margin: 0.4rem 0 0;
-    color: #b2b8c4;
-    font-size: 0.78rem;
-  }
-
-  .rw-native-tag {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    padding: 0.14rem 0.4rem;
-    border: 1px solid rgb(139 216 180 / 0.35);
-    border-radius: 999px;
-    color: #4ade80;
-    background: rgb(139 216 180 / 0.08);
-    font-family: var(--font-mono);
-    font-size: 0.54rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-  }
-
-  .rw-coach-note {
-    margin: 0;
-    color: #959ca9;
-    font-size: 0.78rem;
-    line-height: 1.55;
-  }
-
-  .rw-card-head {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 0.75rem;
-    margin-bottom: 0.75rem;
-  }
-
-  .rw-card-title {
-    margin: 0.2rem 0 0;
-    font-family: var(--font-display);
-    font-size: 1.5rem;
-    font-weight: 800;
-    letter-spacing: 0.015em;
-    line-height: 1;
-    text-transform: uppercase;
-  }
-
-  .rw-card-icon {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 2rem;
-    height: 2rem;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 0.18rem;
-    color: #9ca3b0;
-    background: #111218;
-  }
-
-  .rw-card-desc {
-    margin: 0 0 0.7rem;
-    color: #959ca9;
-    font-size: 0.78rem;
-    line-height: 1.5;
-  }
-
-  .rw-gauge-row + .rw-gauge-row {
-    margin-top: 0.9rem;
-    padding-top: 0.85rem;
-    border-top: 1px solid rgba(255, 255, 255, 0.07);
-  }
-
-  .rw-gauge-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.5rem;
-    margin-bottom: 0.35rem;
-    color: #c4cfd9;
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
-    font-weight: 700;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
-  }
-
-  .rw-gauge-head strong {
-    color: #f8f9fb;
-    font-family: var(--font-display);
-    font-size: 1.35rem;
-    line-height: 1;
-    letter-spacing: 0;
-  }
-
-  .rw-gauge-note {
-    margin: 0.4rem 0 0;
-    color: #8c93a1;
-    font-size: 0.74rem;
-    line-height: 1.5;
-  }
-
-  .rw-system-grid {
-    display: grid;
-    gap: 0.5rem;
-    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-  }
-
-  .rw-system-option {
-    display: grid;
-    gap: 0.2rem;
-    padding: 0.65rem 0.7rem;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 0.2rem;
-    background: #111218;
-    color: #b2b8c4;
-    text-align: left;
-    cursor: pointer;
-    outline: none;
-    transition:
-      border-color 150ms ease,
-      background-color 150ms ease;
-  }
-
-  .rw-system-option:hover {
-    border-color: rgba(255, 255, 255, 0.32);
-  }
-
-  .rw-system-option:focus-visible {
-    outline: 2px solid var(--color-ring);
-    outline-offset: 2px;
-  }
-
-  .rw-system-option[data-selected='true'] {
-    border-color: #d4f536;
-    background: rgb(212 245 54 / 0.14);
-    color: #fff;
-  }
-
-  .rw-system-option-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.4rem;
-  }
-
-  .rw-system-option-top strong {
-    font-family: var(--font-display);
-    font-size: 1.02rem;
-    font-weight: 700;
-    letter-spacing: 0.03em;
-    line-height: 1.1;
-    text-transform: uppercase;
-  }
-
-  .rw-system-option-top em {
-    padding: 0.1rem 0.3rem;
-    border-radius: 999px;
-    background: rgb(139 216 180 / 0.12);
-    color: #4ade80;
-    font-family: var(--font-mono);
-    font-size: 0.5rem;
-    font-style: normal;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-  }
-
-  .rw-system-option-tag {
-    color: #899aa9;
-    font-size: 0.68rem;
-    line-height: 1.35;
-  }
-
-  .rw-revisionist-callout {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.55rem;
-    margin-top: 0.75rem;
-    padding: 0.7rem 0.8rem;
-    border: 1px solid color-mix(in oklab, var(--rw-accent) 52%, rgba(255, 255, 255, 0.14));
-    border-radius: 0.2rem;
-    background: color-mix(in oklab, var(--rw-accent) 11%, #111218);
-    color: #f1e7dc;
-  }
-
-  .rw-revisionist-callout[data-native='true'] {
-    border-color: rgb(139 216 180 / 0.32);
-    background: rgb(139 216 180 / 0.07);
-    color: #86efac;
-  }
-
-  .rw-revisionist-callout :global(svg) {
-    flex: none;
-    margin-top: 0.14rem;
-  }
-
-  .rw-revisionist-title {
-    margin: 0;
-    font-family: var(--font-display);
-    font-size: 1.05rem;
-    font-weight: 700;
-    letter-spacing: 0.03em;
-    line-height: 1.1;
-    text-transform: uppercase;
-  }
-
-  .rw-revisionist-copy {
-    margin: 0.2rem 0 0;
-    color: #b8beca;
-    font-size: 0.76rem;
-    line-height: 1.5;
-  }
-
-  .rw-slider-list {
-    display: grid;
-    gap: 0.95rem;
-  }
-
-  @media (min-width: 900px) {
-    .rw-slider-list {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      column-gap: 1.5rem;
-    }
-    .rw-slider-row:last-child {
-      grid-column: 1 / -1;
-    }
-  }
-
-  .rw-slider-row {
-    display: grid;
-    gap: 0.3rem;
-    padding: 0.75rem 0.8rem;
-    border: 1px solid rgba(255, 255, 255, 0.09);
-    border-radius: 0.2rem;
-    background: #111218;
-  }
-
-  .rw-slider-top {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.75rem;
-  }
-
-  .rw-slider-label {
-    color: #f8f9fb;
-    font-family: var(--font-display);
-    font-size: 1.08rem;
-    font-weight: 700;
-    letter-spacing: 0.035em;
-    line-height: 1;
-    text-transform: uppercase;
-  }
-
-  .rw-slider-value {
-    color: #f8f9fb;
-    font-family: var(--font-mono);
-    font-size: 0.68rem;
-    font-weight: 700;
-  }
-
-  .rw-range {
-    margin-top: 0.2rem;
-  }
-
-  .rw-slider-ends {
-    display: flex;
-    justify-content: space-between;
-    gap: 0.75rem;
-    color: #737b8b;
-    font-family: var(--font-mono);
-    font-size: 0.55rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-  }
-
-  .rw-slider-effect {
-    margin: 0.25rem 0 0;
-    color: #c4c9d4;
-    font-size: 0.75rem;
-    line-height: 1.45;
-  }
-
-  .rw-slider-effect strong {
-    color: #f8f9fb;
-    font-weight: 600;
-  }
-
-  .rw-slider-tradeoff {
-    margin: 0;
-    color: #858c9b;
-    font-size: 0.71rem;
-    line-height: 1.45;
-  }
-
-  .rw-coaching-grid {
-    display: grid;
-    gap: 1rem;
-  }
-
-  @media (min-width: 960px) {
-    .rw-coaching-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      align-items: start;
-    }
-  }
-
-  .rw-focus-options {
-    display: grid;
-    gap: 0.45rem;
-  }
-
-  .rw-focus-option {
-    display: grid;
-    gap: 0.15rem;
-    padding: 0.58rem 0.68rem;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 0.2rem;
-    background: #111218;
-    color: #b2b8c4;
-    text-align: left;
-    cursor: pointer;
-    outline: none;
-    transition:
-      border-color 150ms ease,
-      background-color 150ms ease;
-  }
-
-  .rw-focus-option:hover {
-    border-color: rgba(255, 255, 255, 0.32);
-  }
-
-  .rw-focus-option:focus-visible {
-    outline: 2px solid var(--color-ring);
-    outline-offset: 2px;
-  }
-
-  .rw-focus-option[data-selected='true'] {
-    border-color: #d4f536;
-    background: rgb(212 245 54 / 0.12);
-    color: #fff;
-  }
-
-  .rw-focus-option strong {
-    font-family: var(--font-display);
-    font-size: 1rem;
-    font-weight: 700;
-    letter-spacing: 0.03em;
-    line-height: 1.1;
-    text-transform: uppercase;
-  }
-
-  .rw-focus-option span {
-    color: #8c93a1;
-    font-size: 0.72rem;
-    line-height: 1.4;
-  }
-
-  .rw-matchup-override {
-    margin-top: 0.9rem;
-    padding-top: 0.85rem;
-    border-top: 1px solid rgba(255, 255, 255, 0.07);
-  }
-
-  .rw-matchup-override-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 0.4rem 0.75rem;
-  }
-
-  .rw-matchup-override-title {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-    margin: 0.2rem 0 0;
-    font-family: var(--font-display);
-    font-size: 1.18rem;
-    font-weight: 700;
-    letter-spacing: 0.03em;
-    line-height: 1.1;
-    text-transform: uppercase;
-  }
-
-  .rw-matchup-override-active {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.35rem;
-    margin: 0.5rem 0 0;
-    color: #b2b8c4;
-    font-size: 0.76rem;
-  }
-
-  .rw-matchup-override-active strong {
-    color: #f8f9fb;
-  }
-
-  .rw-override-tag,
-  .rw-default-tag {
-    padding: 0.12rem 0.35rem;
-    border-radius: 999px;
-    font-family: var(--font-mono);
-    font-size: 0.52rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-  }
-
-  .rw-override-tag {
-    background: color-mix(in oklab, var(--rw-accent) 28%, #1d1f28);
-    color: #fff;
-  }
-
-  .rw-default-tag {
-    background: #252834;
-    color: #9ca3b0;
-  }
-
-  .rw-emphasis-options {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem;
-    margin-top: 0.55rem;
-  }
-
-  .rw-emphasis-pill {
-    min-height: 2rem;
-    padding: 0.3rem 0.55rem;
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    border-radius: 0.4rem;
-    background: #1d1f28;
-    color: #b2b8c4;
-    font-family: var(--font-display);
-    font-size: 0.84rem;
-    font-weight: 700;
-    letter-spacing: 0.03em;
-    text-transform: uppercase;
-    cursor: pointer;
-    outline: none;
-    transition:
-      border-color 150ms ease,
-      background-color 150ms ease,
-      color 150ms ease;
-  }
-
-  .rw-emphasis-pill:hover:not(:disabled) {
-    border-color: rgba(255, 255, 255, 0.32);
-    color: #f8f9fb;
-  }
-
-  .rw-emphasis-pill:focus-visible {
-    outline: 2px solid var(--color-ring);
-    outline-offset: 2px;
-  }
-
-  .rw-emphasis-pill[data-active='true'] {
-    border-color: #d4f536;
-    background: #d4f536;
-    color: #0b0d10;
-  }
-
-  .rw-override-note {
-    margin: 0.5rem 0 0;
-    font-size: 0.7rem;
-  }
-
-  .rw-training-readout {
-    margin-top: 0.85rem;
-    padding: 0.75rem 0.8rem;
-    border: 1px solid rgba(255, 255, 255, 0.09);
-    border-radius: 0.2rem;
-    background: #111218;
-  }
-
-  .rw-training-projection {
-    margin: 0.4rem 0 0;
-    color: #b2b8c4;
-    font-size: 0.74rem;
-  }
-
-  .rw-training-projection strong {
-    color: #f8f9fb;
-  }
-
-  .rw-dev-player {
-    display: grid;
-    gap: 0.35rem;
-    margin-top: 0.85rem;
-    padding-top: 0.85rem;
-    border-top: 1px solid rgba(255, 255, 255, 0.07);
-  }
-
-  .rw-select {
-    width: 100%;
-    min-height: 2.5rem;
-    padding: 0.45rem 0.65rem;
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    border-radius: 0.18rem;
-    background: #111218;
-    color: #f8f9fb;
-    font-size: 0.8rem;
-    outline: none;
-  }
-
-  .rw-select:focus-visible {
-    outline: 2px solid var(--color-ring);
-    outline-offset: 2px;
-  }
-
-  .rw-link-btn {
-    min-height: 2rem;
-    padding: 0.25rem 0.1rem;
-    border: 0;
-    background: transparent;
-    color: #b2b8c4;
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    text-decoration: underline;
-    text-underline-offset: 3px;
-    cursor: pointer;
-    outline: none;
-  }
-
-  .rw-link-btn:hover {
-    color: #fff;
-  }
-
-  .rw-link-btn:focus-visible {
-    outline: 2px solid var(--color-ring);
-    outline-offset: 2px;
-    border-radius: 0.25rem;
-  }
-
-  .rw-save-bar {
-    position: sticky;
-    bottom: 0.75rem;
-    z-index: 5;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.65rem 1rem;
-    padding: 0.75rem 0.9rem;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 0.25rem;
-    background: rgb(16 17 22 / 0.95);
-    box-shadow: 0 16px 36px -20px rgb(0 0 0 / 0.8);
-    backdrop-filter: blur(8px);
-  }
-
-  .rw-save-bar[data-dirty='true'] {
-    border-color: color-mix(in oklab, var(--rw-accent) 58%, rgba(255, 255, 255, 0.14));
-  }
-
-  .rw-save-status {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-    color: #b2b8c4;
-    font-family: var(--font-mono);
-    font-size: 0.64rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-  }
-
-  .rw-save-dot {
-    width: 0.5rem;
-    height: 0.5rem;
-    border-radius: 999px;
-    background: var(--rw-accent);
-    box-shadow: 0 0 0 3px color-mix(in oklab, var(--rw-accent) 24%, transparent);
-  }
-
-  .rw-save-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.45rem;
   }
 </style>

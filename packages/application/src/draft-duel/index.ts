@@ -8,7 +8,6 @@ export {
   type DraftDuelSessionAssets,
   type DraftDuelSessionDeps,
   type DraftDuelSessionView,
-  type ReactionKey,
 } from './session.ts';
 
 export {

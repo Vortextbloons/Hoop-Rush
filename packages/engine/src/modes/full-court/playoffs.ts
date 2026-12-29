@@ -16,7 +16,6 @@ import {
   havocInstanceSeed,
   seasonDigestHex,
   seedSchema,
-  type FullCourtPlayoffAdaptation,
   type FullCourtPlayoffCheckpoint,
   type FullCourtPlayoffScore,
   type FullCourtSeasonCheckpoint,
@@ -41,9 +40,8 @@ import {
 import type { EngineContext } from '../../sim/kernel.ts';
 import { adjustedAnchors, adjustedTendencies } from '../shared/playoff-performance.ts';
 import { withFullCourtCoaching } from './coaching.ts';
-import { checkFullCourtGameResult, type FullCourtTeamGameInput } from './game.ts';
+import { checkFullCourtGameResult } from './game.ts';
 import { runFullCourtGameWithHealth, type FullCourtGameHealthOutcome } from './health.ts';
-import { fixtureFullCourtDefensiveMatchups } from './matchups.ts';
 import {
   fullCourtFilmAvailablePlayoffs,
   fullCourtInsuranceAvailablePlayoffs,
@@ -51,13 +49,6 @@ import {
   withFullCourtPerkTeamEffects,
   type FullCourtPerkEffects,
 } from './perks.ts';
-import {
-  fullCourtPlayoffAdaptationForTeam,
-  fullCourtPlayoffAdaptationsEqual,
-  fullCourtPlayoffGameEvidence,
-  fullCourtPlayoffMatchupAdaptations,
-  fullCourtPlayoffSeriesEvidenceCount,
-} from './playoff-adaptation.ts';
 import { buildFullCourtGameLineupsFromFacts } from './report.ts';
 import type { FullCourtRegularSeason } from './regular-season.ts';
 import { fullCourtScoreOutcome } from './score.ts';
@@ -71,7 +62,6 @@ import {
   type FullCourtStandings,
   type FullCourtStandingsRow,
 } from './standings.ts';
-import { resolveFullCourtTactics } from './tactics.ts';
 
 const ROUND_GAP_DAYS = 3;
 const SERIES_GAME_GAP_DAYS = 2;
@@ -113,21 +103,6 @@ export interface FullCourtPlayoffOpponentPreview {
   readonly userSide: 'home' | 'away';
   readonly opponentTeamId: string;
   readonly priorPlayedGames: number;
-  readonly adaptation: FullCourtPlayoffAdaptation | null;
-}
-
-function applyAiAdaptation(
-  team: FullCourtTeamGameInput,
-  adaptation: FullCourtPlayoffAdaptation | undefined,
-): FullCourtTeamGameInput {
-  if (adaptation === undefined) return team;
-  return {
-    ...team,
-    tactics: {
-      ...resolveFullCourtTactics(team.tactics),
-      defense: adaptation.defense,
-    },
-  };
 }
 
 type ResolvedGame = Exclude<FullCourtGameHealthOutcome, { kind: 'rest-conflict' }>;
@@ -324,23 +299,6 @@ function playoffState(lock: FullCourtPlayoffLock, previous: FullCourtPlayoffChec
     ) {
       throw new Error(`Full Court playoff score does not match the bracket for ${game.gameId}`);
     }
-    if (game.outcome.kind === 'forfeit') {
-      if (game.evidence !== undefined || game.adaptations !== undefined) {
-        throw new Error(`Forfeit playoff game cannot carry adaptation data for ${game.gameId}`);
-      }
-    } else if (game.evidence !== undefined || game.adaptations !== undefined) {
-      const expectedAdaptations = fullCourtPlayoffMatchupAdaptations({
-        seriesGames: selected.games,
-        homeTeamId: plan.homeTeamId,
-        awayTeamId: plan.awayTeamId,
-        userTeamId: season.userTeamId,
-      });
-      if (!fullCourtPlayoffAdaptationsEqual(game.adaptations, expectedAdaptations)) {
-        throw new Error(
-          `Full Court playoff adaptation does not match series evidence for ${game.gameId}`,
-        );
-      }
-    }
     selected.games.push(game);
     lastDay = game.dayOffset;
     expectedDays.set(game.homeTeamId, game.dayOffset);
@@ -449,18 +407,7 @@ export function fullCourtUserNextPlayoffMatchup(input: {
     awaySeed: plan.awaySeed,
     userSide: plan.userSide,
     opponentTeamId,
-    priorPlayedGames: fullCourtPlayoffSeriesEvidenceCount(
-      userSeries.games,
-      opponentTeamId,
-      userTeamId,
-    ),
-    adaptation:
-      fullCourtPlayoffAdaptationForTeam({
-        seriesGames: userSeries.games,
-        adaptingTeamId: opponentTeamId,
-        opponentTeamId: userTeamId,
-        userTeamId,
-      }) ?? null,
+    priorPlayedGames: userSeries.games.filter((game) => game.outcome.kind === 'played').length,
   };
 }
 
@@ -579,12 +526,6 @@ function runPlayoffFixture(
   const home = season.teams.find((team) => team.teamId === fixture.homeTeamId);
   const away = season.teams.find((team) => team.teamId === fixture.awayTeamId);
   if (home === undefined || away === undefined) throw new Error('Missing Full Court playoff team');
-  const adaptations = fullCourtPlayoffMatchupAdaptations({
-    seriesGames: series.games,
-    homeTeamId: fixture.homeTeamId,
-    awayTeamId: fixture.awayTeamId,
-    userTeamId: season.userTeamId,
-  });
   const leadingWins = Math.max(
     capRushSeriesWins(series, series.highTeamId),
     capRushSeriesWins(series, series.lowTeamId),
@@ -615,19 +556,15 @@ function runPlayoffFixture(
           insurance: insuranceAvailable,
           ...(filmAvailable ? {} : { filmExploit: undefined }),
         };
-  const userDefensiveMatchups =
-    side === null
-      ? undefined
-      : fixtureFullCourtDefensiveMatchups(
-          options.defensiveMatchups,
-          fixture.gameId,
-          side === 'home' ? away.teamId : home.teamId,
-        );
+  const coachingOptions = {
+    rotation: options.rotation,
+    tactics: options.tactics,
+    rules: options.rules,
+    hierarchy: options.hierarchy,
+  };
   const homeTeam = withFullCourtPlayoffEffects(
     withFullCourtPerkTeamEffects(
-      side === 'home'
-        ? withFullCourtCoaching(home, { ...options, defensiveMatchups: userDefensiveMatchups })
-        : applyAiAdaptation(home, adaptations?.home),
+      side === 'home' ? withFullCourtCoaching(home, coachingOptions) : home,
       perkEffects,
       side === 'home' ? 'user' : 'opponent',
     ),
@@ -635,9 +572,7 @@ function runPlayoffFixture(
   );
   const awayTeam = withFullCourtPlayoffEffects(
     withFullCourtPerkTeamEffects(
-      side === 'away'
-        ? withFullCourtCoaching(away, { ...options, defensiveMatchups: userDefensiveMatchups })
-        : applyAiAdaptation(away, adaptations?.away),
+      side === 'away' ? withFullCourtCoaching(away, coachingOptions) : away,
       perkEffects,
       side === 'away' ? 'user' : 'opponent',
     ),
@@ -690,12 +625,10 @@ function runPlayoffFixture(
   ) {
     return { kind: 'decision', reason: 'confirm-forfeit', fixture };
   }
-  let evidence: FullCourtPlayoffScore['evidence'];
   if (game.kind === 'played') {
     const failures = checkFullCourtGameResult(game.result);
     if (failures.length > 0)
       throw new Error(`Full Court playoff accounting: ${failures.join(', ')}`);
-    evidence = fullCourtPlayoffGameEvidence(game.result);
   }
   const userLineups =
     side !== null && game.kind === 'played' && game.lineupFacts != null
@@ -712,12 +645,7 @@ function runPlayoffFixture(
     dayOffset: fixture.dayOffset,
     homeTeamId: fixture.homeTeamId,
     awayTeamId: fixture.awayTeamId,
-    outcome: fullCourtScoreOutcome(game, side !== null, userLineups, true, {
-      usedDefensiveMatchups:
-        userDefensiveMatchups !== undefined && userDefensiveMatchups.assignments.length > 0,
-    }),
-    ...(game.kind === 'played' && evidence !== undefined ? { evidence } : {}),
-    ...(game.kind === 'played' && adaptations !== undefined ? { adaptations } : {}),
+    outcome: fullCourtScoreOutcome(game, side !== null, userLineups, true, {}),
   };
   const winnerTeamId = winnerOf(score, series.highTeamId);
   if (winnerTeamId === null) throw new Error('Missing Full Court playoff winner');

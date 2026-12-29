@@ -232,22 +232,12 @@
     .rw-ceremony-grid > *,
     .rw-ceremony-teams-grid > *,
     .rw-br-body > *,
-    .rw-br-grid > *,
-    .bcast-awards-grid > *,
-    .bcast-lineups-grid > *
+    .rw-br-grid > *
   ) {
   min-width: 0;
 }
 
-.broadcast-root
-  :where(
-    .rw-report-lower,
-    .rw-ceremony-grid,
-    .rw-ceremony-teams-grid,
-    .rw-br-grid,
-    .bcast-awards-grid,
-    .bcast-lineups-grid
-  ) {
+.broadcast-root :where(.rw-report-lower, .rw-ceremony-grid, .rw-ceremony-teams-grid, .rw-br-grid) {
   grid-template-columns: minmax(0, 1fr);
 }
 

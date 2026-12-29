@@ -6,11 +6,13 @@
     "hoop-rush": "./src/index.ts"
   },
   "scripts": {
-    "check": "tsc --noEmit --incremental",
-    "lint": "prettier --cache --check src eslint.config.js && eslint --cache src eslint.config.js",
+    "check": "bun check --no-script --incremental --no-pretty",
+    "lint": "bun fmt --check . && eslint --quiet --cache src eslint.config.js",
+    "lint:fix": "bun fmt --write . && eslint --fix src eslint.config.js",
     "test": "bun test --watch --isolate --timeout 30000",
-    "test:run": "bun test --isolate --timeout 30000",
-    "test:quick": "bun test --isolate --timeout 30000 --path-ignore-patterns \"**/*generator*\" --path-ignore-patterns \"**/*integration*\"",
+    "test:run": "bun test --isolate --parallel=4 --timeout 30000",
+    "test:changed": "bun test --isolate --changed --parallel=4 --timeout 30000",
+    "test:quick": "bun run test:run"
     "hoop-rush": "bun src/index.ts",
     "gen-fixtures": "bun src/gen-fixtures.ts",
     "gen-collection-catalog": "bun src/gen-collection-catalog.ts"

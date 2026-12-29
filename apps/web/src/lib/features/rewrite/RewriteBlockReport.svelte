@@ -65,15 +65,20 @@
   const loadTone = $derived(loadPct >= 75 ? 'negative' : loadPct >= 50 ? 'warning' : 'positive');
 </script>
 
-<section class="rw-br" aria-label={title}>
+<section
+  class="flex h-full max-h-full min-h-0 flex-col overflow-hidden rounded-[0.3rem] border border-white/20 border-t-[3px] border-t-[#d4f536] bg-[#121319] text-[#f8f9fb]"
+  aria-label={title}
+>
   <!-- Broadcast Modal Header with Stretch Summary -->
-  <header class="rw-br-head">
+  <header
+    class="flex flex-none flex-wrap items-center justify-between gap-x-4 gap-y-2.5 border-b border-white/10 bg-[linear-gradient(95deg,color-mix(in_oklab,var(--rw-accent,#1968b8)_22%,#15161e)_0%,#14151c_55%)] px-4.5 py-3.5"
+  >
     <div class="rw-br-head-left">
       <p class="bcast-kicker">
         SIMULATION REPORT
         {#if report.games.length > 1}
           · <span
-            class="rw-br-span"
+            class="data-[good=false]:text-[#f87171] data-[good=true]:text-[#4ade80]"
             data-good={stretchStats.wins >= stretchStats.losses ? 'true' : 'false'}
           >
             {stretchStats.wins}–{stretchStats.losses} STRETCH
@@ -81,28 +86,39 @@
           · AVG {stretchStats.avgMargin >= 0 ? '+' : ''}{stretchStats.avgMargin.toFixed(1)}
         {/if}
       </p>
-      <div class="rw-br-title-row">
-        <h3 class="rw-br-title">{title}</h3>
+      <div class="mt-0.5 flex flex-wrap items-center gap-2.5">
+        <h3
+          class="m-0 font-display text-[clamp(1.55rem,3vw,2rem)] leading-[0.95] font-extrabold uppercase"
+        >
+          {title}
+        </h3>
         {#if report.games.length > 1}
-          <div class="rw-br-dots" aria-hidden="true">
+          <div class="inline-flex gap-1" aria-hidden="true">
             {#each report.games as g (g.game.gameId)}
-              <i data-won={g.won ? 'true' : 'false'}></i>
+              <i
+                class="inline-block h-2 w-2 rounded-[0.12rem] data-[won=false]:bg-[#dc2626] data-[won=true]:bg-[#22c55e]"
+                data-won={g.won ? 'true' : 'false'}
+              ></i>
             {/each}
           </div>
         {/if}
       </div>
     </div>
 
-    <div class="rw-br-head-right">
+    <div class="flex items-center gap-3">
       {#if lastGame}
-        <div class="rw-br-rec">
-          <span>{isPlayoff ? 'SERIES' : 'SEASON'}</span>
-          <strong>{lastGame.record.wins}–{lastGame.record.losses}</strong>
+        <div class="grid justify-items-end leading-none">
+          <span class="font-mono text-[0.48rem] font-extrabold tracking-[0.1em] text-[#6e7584]">
+            {isPlayoff ? 'SERIES' : 'SEASON'}
+          </span>
+          <strong class="mt-0.5 font-display text-[1.7rem] font-extrabold tabular-nums">
+            {lastGame.record.wins}–{lastGame.record.losses}
+          </strong>
         </div>
       {/if}
       <button
         type="button"
-        class="rw-br-close"
+        class="grid h-8.5 w-8.5 cursor-pointer place-items-center rounded-[0.2rem] border border-white/20 bg-transparent text-[#9ca3b0] hover:bg-white/10 hover:text-white"
         aria-label="Close simulation report"
         onclick={onDismiss}
       >
@@ -112,9 +128,12 @@
   </header>
 
   <!-- Scrollable Modal Body -->
-  <div class="rw-br-body">
+  <div class="grid min-h-0 flex-[1_1_auto] content-start gap-3.5 overflow-y-auto px-4.5 py-3.5">
     {#if report.newMilestones.length > 0}
-      <ul class="rw-br-milestones" aria-label="Milestones">
+      <ul
+        class="m-0 flex flex-wrap gap-1.5 p-0 list-none [&>li]:inline-flex [&>li]:items-center [&>li]:gap-1.5 [&>li]:rounded-[0.2rem] [&>li]:border [&>li]:border-[rgb(245_184_46/0.45)] [&>li]:bg-[rgb(245_184_46/0.12)] [&>li]:px-2.5 [&>li]:py-1 [&>li]:font-mono [&>li]:text-[0.6rem] [&>li]:font-extrabold [&>li]:text-[#fde047]"
+        aria-label="Milestones"
+      >
         {#each report.newMilestones as milestone (milestone)}
           <li><Trophy size={13} aria-hidden="true" /> {milestone}</li>
         {/each}
@@ -122,7 +141,7 @@
     {/if}
 
     {#if report.games.length > 0}
-      <div class="rw-br-games">
+      <div class="grid overflow-hidden rounded-[0.24rem] border border-white/10">
         {#each report.games as entry (entry.game.gameId)}
           {@const side = userSideOf(entry.game, scenario.teamId)}
           {@const opp = teamOf(scenario, entry.opponentTeamId)}
@@ -166,7 +185,7 @@
     {/if}
 
     <div
-      class="rw-br-grid"
+      class="rw-br-grid grid gap-3 min-[720px]:grid-cols-2 min-[720px]:items-stretch data-[empty-inj=true]:min-[720px]:grid-cols-1"
       data-empty-inj={report.injuries.length === 0 && report.tiredPlayers.length === 0
         ? 'true'
         : undefined}
@@ -187,18 +206,24 @@
         </header>
 
         {#if report.injuries.length === 0}
-          <p class="rw-br-empty rw-br-clean">
+          <p class="m-0 text-[0.74rem] font-semibold text-[#4ade80]">
             No new injuries from this stretch. Roster stays intact.
           </p>
         {:else}
-          <ul class="rw-br-inj-list">
+          <ul
+            class="m-0 grid list-none gap-1 p-0 [&>li]:flex [&>li]:items-center [&>li]:justify-between [&>li]:gap-2.5 [&>li]:rounded-[0.18rem] [&>li]:border-l-[2.5px] [&>li]:border-l-[#3b4052] [&>li]:bg-[#161820] [&>li]:px-2 [&>li]:py-1.5 [&>li[data-user=true]]:border-l-[#ef4444] [&>li[data-user=true]]:bg-[rgb(239_68_68/0.12)]"
+          >
             {#each report.injuries as injury (injury.playerName + injury.teamName)}
               <li data-user={injury.isUserTeam ? 'true' : undefined}>
-                <div class="rw-br-inj-copy">
-                  <strong>{injury.playerName}</strong>
-                  <span>{injury.teamName} · {injury.label}</span>
+                <div class="grid min-w-0 leading-[1.18]">
+                  <strong class="text-[0.76rem] text-[#f8f9fb]">{injury.playerName}</strong>
+                  <span class="font-mono text-[0.52rem] text-[#8c93a5] uppercase">
+                    {injury.teamName} · {injury.label}
+                  </span>
                 </div>
-                <span class="rw-br-out-badge">
+                <span
+                  class="flex-none rounded-[0.14rem] bg-[rgb(239_68_68/0.18)] px-1.5 py-0.5 font-mono text-[0.56rem] font-extrabold text-[#f87171]"
+                >
                   {injury.gamesRemaining}G
                 </span>
               </li>
@@ -207,9 +232,13 @@
         {/if}
 
         {#if report.tiredPlayers.length > 0}
-          <div class="rw-br-tired">
-            <span class="rw-br-sub">HEAVY LEGS</span>
-            <div class="rw-br-tired-chips">
+          <div class="grid gap-1 border-t border-white/[0.08] pt-2">
+            <span class="font-mono text-[0.5rem] font-extrabold tracking-[0.08em] text-[#f59e0b]">
+              HEAVY LEGS
+            </span>
+            <div
+              class="flex flex-wrap gap-1 [&>span]:rounded-[0.14rem] [&>span]:bg-[rgb(245_158_11/0.14)] [&>span]:px-1.5 [&>span]:py-0.5 [&>span]:text-[0.64rem] [&>span]:text-[#fcd34d]"
+            >
               {#each report.tiredPlayers as player (player.playerName)}
                 <span>{player.playerName} <b>{Math.round(player.fatigue)}%</b></span>
               {/each}
@@ -226,20 +255,27 @@
           </span>
         </header>
 
-        <div class="rw-br-meters">
-          <div class="rw-br-meter-card">
+        <div class="grid grid-cols-3 gap-1.5">
+          <div
+            class="grid gap-0.5 rounded-[0.18rem] border border-white/[0.08] bg-[#161820] px-2 py-2 [&>span]:font-mono [&>span]:text-[0.46rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[#6e7584] [&>strong]:font-display [&>strong]:text-[1.35rem] [&>strong]:leading-none [&>strong]:font-extrabold"
+          >
             <span>IDENTITY FIT</span>
             <strong>{Math.round(report.identityFit)}%</strong>
             <Meter size="sm" value={report.identityFit} tone="primary" />
           </div>
-          <div class="rw-br-meter-card">
+          <div
+            class="grid gap-0.5 rounded-[0.18rem] border border-white/[0.08] bg-[#161820] px-2 py-2 [&>span]:font-mono [&>span]:text-[0.46rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[#6e7584] [&>strong]:font-display [&>strong]:text-[1.35rem] [&>strong]:leading-none [&>strong]:font-extrabold"
+          >
             <span>MASTERY</span>
             <strong>{Math.round(report.mastery)}%</strong>
-            <span class="rw-br-meter-sky">
+            <span class="block" style="--color-primary:#38bdf8">
               <Meter size="sm" value={report.mastery} tone="primary" />
             </span>
           </div>
-          <div class="rw-br-meter-card" title={trainingLabel(report.trainingLoad)}>
+          <div
+            class="grid gap-0.5 rounded-[0.18rem] border border-white/[0.08] bg-[#161820] px-2 py-2 [&>span]:font-mono [&>span]:text-[0.46rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[#6e7584] [&>strong]:font-display [&>strong]:text-[1.35rem] [&>strong]:leading-none [&>strong]:font-extrabold"
+            title={trainingLabel(report.trainingLoad)}
+          >
             <span>LOAD</span>
             <strong>{Math.round(report.trainingLoad)}</strong>
             <Meter size="sm" value={loadPct} tone={loadTone} />
@@ -247,14 +283,19 @@
         </div>
 
         {#if report.races.length > 0}
-          <ul class="rw-br-race-list">
+          <ul
+            class="m-0 grid list-none gap-1 border-t border-white/[0.08] px-0 pt-1.5 pb-0 [&>li]:flex [&>li]:items-center [&>li]:justify-between [&>li]:gap-2.5 [&>li]:rounded-[0.16rem] [&>li]:bg-[#161820] [&>li]:px-2 [&>li]:py-1.5"
+          >
             {#each report.races as race (race.id)}
               <li>
-                <div class="rw-br-race-copy">
-                  <strong>{race.leader}</strong>
-                  <span>{race.title}</span>
+                <div class="grid leading-[1.15]">
+                  <strong class="text-[0.76rem]">{race.leader}</strong>
+                  <span class="font-mono text-[0.5rem] text-[#7c8494] uppercase">{race.title}</span>
                 </div>
-                <span class="rw-br-move" data-move={race.movement}>
+                <span
+                  class="inline-flex items-center gap-0.5 rounded-[0.14rem] bg-[#232632] px-1.5 py-0.5 font-mono text-[0.5rem] font-extrabold text-[#9ca3b0] data-[move=down]:bg-[rgb(239_68_68/0.18)] data-[move=down]:text-[#f87171] data-[move=new]:bg-[rgb(212_245_54/0.2)] data-[move=new]:text-[#d4f536] data-[move=up]:bg-[rgb(34_197_94/0.18)] data-[move=up]:text-[#4ade80]"
+                  data-move={race.movement}
+                >
                   {#if race.movement === 'up'}
                     <ArrowUp size={11} aria-hidden="true" /> RISING
                   {:else if race.movement === 'down'}
@@ -274,406 +315,22 @@
   </div>
 
   <!-- Sticky Action Footer -->
-  <footer class="rw-br-foot">
-    <span class="rw-br-foot-hint">Press Esc or click outside to close</span>
+  <footer
+    class="flex flex-none flex-wrap items-center justify-between gap-3 border-t border-white/10 bg-[#0d0e13] px-4.5 py-3 max-[520px]:justify-end"
+  >
+    <span class="font-mono text-[0.54rem] font-bold text-[#6e7584] max-[520px]:hidden">
+      Press Esc or click outside to close
+    </span>
     <Button tone="primary" onclick={onDismiss}>Continue</Button>
   </footer>
 </section>
 
 <style>
-  .rw-br {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    max-height: 100%;
-    min-height: 0;
-    overflow: hidden;
-    border: 1px solid rgb(255 255 255 / 0.16);
-    border-top: 3px solid #d4f536;
-    border-radius: 0.3rem;
-    background: #121319;
-    color: #f8f9fb;
-  }
-
-  /* Header */
-  .rw-br-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.65rem 1rem;
-    padding: 0.85rem 1.05rem;
-    border-bottom: 1px solid rgb(255 255 255 / 0.1);
-    background: linear-gradient(
-      95deg,
-      color-mix(in oklab, var(--rw-accent, #1968b8) 22%, #15161e) 0%,
-      #14151c 55%
-    );
-    flex: none;
-  }
-
-  .rw-br-span[data-good='true'] {
-    color: #4ade80;
-  }
-  .rw-br-span[data-good='false'] {
-    color: #f87171;
-  }
-
-  .rw-br-title-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.65rem;
-    margin-top: 0.14rem;
-  }
-
-  .rw-br-title {
-    margin: 0;
-    font-family: var(--font-display);
-    font-size: clamp(1.55rem, 3vw, 2rem);
-    font-weight: 800;
-    line-height: 0.95;
-    text-transform: uppercase;
-  }
-
-  .rw-br-dots {
-    display: inline-flex;
-    gap: 0.22rem;
-  }
-
-  .rw-br-dots i {
-    display: inline-block;
-    width: 0.55rem;
-    height: 0.55rem;
-    border-radius: 0.12rem;
-  }
-
-  .rw-br-dots i[data-won='true'] {
-    background: #22c55e;
-  }
-  .rw-br-dots i[data-won='false'] {
-    background: #dc2626;
-  }
-
-  .rw-br-head-right {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-  }
-
-  .rw-br-rec {
-    display: grid;
-    justify-items: end;
-    line-height: 1;
-  }
-
-  .rw-br-rec span {
-    color: #6e7584;
-    font-family: var(--font-mono);
-    font-size: 0.48rem;
-    font-weight: 800;
-    letter-spacing: 0.1em;
-  }
-
-  .rw-br-rec strong {
-    margin-top: 0.1rem;
-    font-family: var(--font-display);
-    font-size: 1.7rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .rw-br-close {
-    display: grid;
-    place-items: center;
-    width: 2.1rem;
-    height: 2.1rem;
-    border: 1px solid rgb(255 255 255 / 0.16);
-    border-radius: 0.2rem;
-    background: transparent;
-    color: #9ca3b0;
-    cursor: pointer;
-  }
-  .rw-br-close:hover {
-    background: rgb(255 255 255 / 0.1);
-    color: #ffffff;
-  }
-
-  /* Scrollable Body */
-  .rw-br-body {
-    display: grid;
-    align-content: start;
-    flex: 1 1 auto;
-    gap: 0.85rem;
-    padding: 0.9rem 1.05rem;
-    overflow-y: auto;
-    min-height: 0;
-  }
-
-  .rw-br-milestones {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .rw-br-milestones li {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 0.3rem 0.6rem;
-    border: 1px solid rgb(245 184 46 / 0.45);
-    border-radius: 0.2rem;
-    background: rgb(245 184 46 / 0.12);
-    color: #fde047;
-    font-family: var(--font-mono);
-    font-size: 0.6rem;
-    font-weight: 800;
-  }
-
-  /* Games Table */
-  .rw-br-games {
-    display: grid;
-    border: 1px solid rgb(255 255 255 / 0.11);
-    border-radius: 0.24rem;
-    overflow: hidden;
-  }
-
-  /* Lower 2-Column Grid */
-  .rw-br-grid {
-    display: grid;
-    gap: 0.75rem;
-  }
-
+  /* Lower grid columns live here so the broadcast narrow-screen safety
+     (:where(.rw-br-grid)) still wins below 720px without fighting utilities. */
   @media (min-width: 720px) {
-    .rw-br-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      align-items: stretch;
-    }
     .rw-br-grid[data-empty-inj='true'] {
       grid-template-columns: minmax(0, 1fr);
-    }
-  }
-
-  .rw-br-clean {
-    color: #4ade80 !important;
-    font-weight: 600;
-  }
-
-  .rw-br-empty {
-    margin: 0;
-    color: #7c8494;
-    font-size: 0.74rem;
-  }
-
-  .rw-br-meter-sky {
-    display: block;
-    --color-primary: #38bdf8;
-  }
-
-  /* Injury Wire */
-  .rw-br-inj-list {
-    display: grid;
-    gap: 0.28rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .rw-br-inj-list li {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.6rem;
-    padding: 0.36rem 0.5rem;
-    border-radius: 0.18rem;
-    border-left: 2.5px solid #3b4052;
-    background: #161820;
-  }
-
-  .rw-br-inj-list li[data-user='true'] {
-    border-left-color: #ef4444;
-    background: rgb(239 68 68 / 0.12);
-  }
-
-  .rw-br-inj-copy {
-    display: grid;
-    min-width: 0;
-    line-height: 1.18;
-  }
-
-  .rw-br-inj-copy strong {
-    font-size: 0.76rem;
-    color: #f8f9fb;
-  }
-
-  .rw-br-inj-copy span {
-    color: #8c93a5;
-    font-family: var(--font-mono);
-    font-size: 0.52rem;
-    text-transform: uppercase;
-  }
-
-  .rw-br-out-badge {
-    flex: none;
-    padding: 0.14rem 0.38rem;
-    border-radius: 0.14rem;
-    background: rgb(239 68 68 / 0.18);
-    color: #f87171;
-    font-family: var(--font-mono);
-    font-size: 0.56rem;
-    font-weight: 800;
-  }
-
-  .rw-br-tired {
-    display: grid;
-    gap: 0.32rem;
-    padding-top: 0.45rem;
-    border-top: 1px solid rgb(255 255 255 / 0.08);
-  }
-
-  .rw-br-sub {
-    color: #f59e0b;
-    font-family: var(--font-mono);
-    font-size: 0.5rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-  }
-
-  .rw-br-tired-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.3rem;
-  }
-
-  .rw-br-tired-chips span {
-    padding: 0.16rem 0.42rem;
-    border-radius: 0.14rem;
-    background: rgb(245 158 11 / 0.14);
-    color: #fcd34d;
-    font-size: 0.64rem;
-  }
-
-  /* Mini Meters */
-  .rw-br-meters {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.45rem;
-  }
-
-  .rw-br-meter-card {
-    display: grid;
-    gap: 0.16rem;
-    padding: 0.48rem 0.55rem;
-    border: 1px solid rgb(255 255 255 / 0.08);
-    border-radius: 0.18rem;
-    background: #161820;
-  }
-
-  .rw-br-meter-card span {
-    color: #6e7584;
-    font-family: var(--font-mono);
-    font-size: 0.46rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-  }
-
-  .rw-br-meter-card strong {
-    font-family: var(--font-display);
-    font-size: 1.35rem;
-    font-weight: 800;
-    line-height: 1;
-  }
-
-  /* Award Movement */
-  .rw-br-race-list {
-    display: grid;
-    gap: 0.28rem;
-    margin: 0;
-    padding: 0.4rem 0 0;
-    border-top: 1px solid rgb(255 255 255 / 0.08);
-    list-style: none;
-  }
-
-  .rw-br-race-list li {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.6rem;
-    padding: 0.34rem 0.48rem;
-    border-radius: 0.16rem;
-    background: #161820;
-  }
-
-  .rw-br-race-copy {
-    display: grid;
-    line-height: 1.15;
-  }
-
-  .rw-br-race-copy strong {
-    font-size: 0.76rem;
-  }
-
-  .rw-br-race-copy span {
-    color: #7c8494;
-    font-family: var(--font-mono);
-    font-size: 0.5rem;
-    text-transform: uppercase;
-  }
-
-  .rw-br-move {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.2rem;
-    padding: 0.14rem 0.38rem;
-    border-radius: 0.14rem;
-    background: #232632;
-    color: #9ca3b0;
-    font-family: var(--font-mono);
-    font-size: 0.5rem;
-    font-weight: 800;
-  }
-
-  .rw-br-move[data-move='up'] {
-    background: rgb(34 197 94 / 0.18);
-    color: #4ade80;
-  }
-  .rw-br-move[data-move='down'] {
-    background: rgb(239 68 68 / 0.18);
-    color: #f87171;
-  }
-  .rw-br-move[data-move='new'] {
-    background: rgb(212 245 54 / 0.2);
-    color: #d4f536;
-  }
-
-  /* Sticky Footer */
-  .rw-br-foot {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    padding: 0.72rem 1.05rem;
-    border-top: 1px solid rgb(255 255 255 / 0.1);
-    background: #0d0e13;
-    flex: none;
-  }
-
-  .rw-br-foot-hint {
-    color: #6e7584;
-    font-family: var(--font-mono);
-    font-size: 0.54rem;
-    font-weight: 700;
-  }
-
-  @media (max-width: 520px) {
-    .rw-br-foot-hint {
-      display: none;
-    }
-    .rw-br-foot {
-      justify-content: flex-end;
     }
   }
 </style>

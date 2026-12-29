@@ -53,13 +53,13 @@ imports engine, never the reverse.
   and the room controller that composes `FixedFiveRoomSession`.
 - `havoc-multiplayer/`: Havoc room views, presenter, transport, runner, and
   `createHavocMultiplayerSession` browser composition.
-- `multiplayer/`: shared lobby transport, layout-owned lobby context,
-  `MultiplayerLobby`, `RoomShell`, lazy room loading, and error/invite helpers.
-  Polling and navigation intents come from the one `LobbySession` owned by
-  the root layout. Room views consume it and never start lobby timers.
+- `multiplayer/`: direct room creation/join entry (`MultiplayerLobby`),
+  `RoomShell`, lazy room loading, shared room presentation, and error/invite
+  helpers. Players create or join a mode room directly and enter its room lobby
+  phase; there is no shared pre-room lobby.
 - `src/lib/modes/catalog.ts`: explicit typed registration for discovery,
   formats, routes, and lazy mode adapters. Settings schemas and IDs live in
-  data-contracts. Keep mode-specific branches out of the shared lobby and shell.
+  data-contracts. Keep mode-specific branches out of the shared entry and shell.
   Adding or retiring a mode follows the ordered cross-package checklist in
   `Docs/architecture/mode-support.md`; retirement must not delete profile
   achievement ids, Supabase migrations, or stored history rows.

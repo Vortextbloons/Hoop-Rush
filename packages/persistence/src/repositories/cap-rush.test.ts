@@ -897,7 +897,7 @@ describe('cap rush repository', () => {
     expect(await db.profiles.get('profile-keep')).toBeDefined();
   });
 
-  it('lists league results from score rows without parsing boxes and backfills old saves', async () => {
+  it('derives league results from stored games without validating boxes', async () => {
     const { index, state } = await startLockedRun(repository, { league: true });
     if (state.locked === null) throw new Error('missing locked inputs');
     const leagueGames = simulateCapRushLeagueSlot({
@@ -917,56 +917,37 @@ describe('cap rush repository', () => {
     expect(outcome.result.status).toBe('accepted');
     await repository.applyOutcome(prepareCommandCommit({ outcome, command, leagueGames }));
 
-    const scores = await db.capRushLeagueResults.where('runId').equals(state.runId).toArray();
-    expect(scores).toHaveLength(leagueGames.length);
-    for (const row of scores) {
-      expect('box' in row.result).toBe(false);
-      expect(JSON.stringify(row).length).toBeLessThan(2_000);
+    const results = await repository.listLeagueResults(state.runId);
+    expect(results).toHaveLength(leagueGames.length);
+    for (const result of results) {
+      expect('box' in result).toBe(false);
     }
-    expect(await repository.listLeagueResults(state.runId)).toHaveLength(leagueGames.length);
 
     const first = leagueGames[0];
     if (first === undefined) throw new Error('missing league game');
     expect(await repository.readLeagueGame(state.runId, first.gameId)).toEqual(first);
 
-    // A full box malformed for the list projection proves listing does not
-    // deserialize boxes while score rows are complete.
+    // A malformed full box proves listing projects results without
+    // validating boxes, while opening the box still fails.
     const gameRow = await db.capRushLeagueGames.get([state.runId, first.gameId]);
     if (gameRow === undefined) throw new Error('missing stored league game');
     await db.capRushLeagueGames.put({
       ...gameRow,
       game: { ...gameRow.game, box: null },
     } as never);
-    expect(await repository.listLeagueResults(state.runId)).toHaveLength(leagueGames.length);
+    expect(await repository.listLeagueResults(state.runId)).toEqual(results);
     await expect(repository.readLeagueGame(state.runId, first.gameId)).rejects.toMatchObject({
       code: 'malformed',
     });
     await db.capRushLeagueGames.put(gameRow);
 
-    // Emulate a version-15 save: full boxes exist without score rows. The
-    // first read returns the projected results and caches them for next time.
-    await db.capRushLeagueResults.clear();
-    const legacyResults = await repository.listLeagueResults(state.runId);
-    expect(legacyResults).toHaveLength(leagueGames.length);
-    expect(await db.capRushLeagueResults.count()).toBe(leagueGames.length);
-    expect(await repository.listLeagueResults(state.runId)).toEqual(legacyResults);
-
-    // A partly migrated save (some score rows, more full boxes) must not hide
-    // the legacy results behind a matching prefix.
-    const scoresAgain = await db.capRushLeagueResults.where('runId').equals(state.runId).toArray();
-    await db.capRushLeagueResults.clear();
-    await db.capRushLeagueResults.bulkPut(scoresAgain.slice(0, 5));
-    expect(await repository.listLeagueResults(state.runId)).toHaveLength(leagueGames.length);
-    expect(await db.capRushLeagueResults.count()).toBe(leagueGames.length);
-
-    // The aggregate is authoritative: a missing box must not make complete
-    // score rows look stale and trigger a projection over the remaining boxes.
+    // Results derive from the games table alone: removing a stored game
+    // removes its result, with no cached projection left behind.
     await db.capRushLeagueGames.delete([state.runId, first.gameId]);
-    expect(await repository.listLeagueResults(state.runId)).toHaveLength(leagueGames.length);
-    expect(await db.capRushLeagueResults.count()).toBe(leagueGames.length);
+    expect(await repository.listLeagueResults(state.runId)).toHaveLength(leagueGames.length - 1);
   });
 
-  it('rolls back boxes, score rows, aggregate, and the receipt when the score write fails', async () => {
+  it('rolls back boxes and the receipt when the league write fails', async () => {
     const { index, state } = await startLockedRun(repository, { league: true });
     if (state.locked === null) throw new Error('missing locked inputs');
     const bundle = acceptBundle(index, state, 1);
@@ -982,23 +963,22 @@ describe('cap rush repository', () => {
     const outcome = applyCapRushCommand(state, command, { index });
     expect(outcome.result.status).toBe('accepted');
     const failWrite = vi
-      .spyOn(db.capRushLeagueResults, 'bulkPut')
-      .mockRejectedValueOnce(new Error('score save failed'));
+      .spyOn(db.capRushLeagueGames, 'bulkPut')
+      .mockRejectedValueOnce(new Error('league save failed'));
     await expect(
       repository.applyOutcome(
         prepareCommandCommit({ outcome, command, game: bundle.game, leagueGames }),
       ),
-    ).rejects.toThrow('score save failed');
+    ).rejects.toThrow('league save failed');
     failWrite.mockRestore();
     expect(await repository.readRunGame(state.runId, 1)).toBeNull();
     expect(await db.capRushLeagueGames.where('runId').equals(state.runId).count()).toBe(0);
-    expect(await db.capRushLeagueResults.where('runId').equals(state.runId).count()).toBe(0);
     expect(await repository.readLeagueAggregate(state.runId)).toBeNull();
     expect(await repository.loadActiveDraft()).toEqual(state);
     expect(await repository.loadCommandResult(command.commandId)).toBeNull();
   });
 
-  it('clears locked inputs and score rows with the active run', async () => {
+  it('clears locked inputs and league games with the active run', async () => {
     const run = await startLockedRun(repository, { league: true });
     if (run.state.locked === null) throw new Error('missing locked inputs');
     const leagueGames = simulateCapRushLeagueSlot({
@@ -1018,10 +998,12 @@ describe('cap rush repository', () => {
     expect(outcome.result.status).toBe('accepted');
     await repository.applyOutcome(prepareCommandCommit({ outcome, command, leagueGames }));
     expect(await db.capRushLockedInputs.count()).toBe(1);
-    expect(await db.capRushLeagueResults.count()).toBe(leagueGames.length);
+    expect(await db.capRushLeagueGames.where('runId').equals(run.state.runId).count()).toBe(
+      leagueGames.length,
+    );
     await repository.clearActiveDraft();
     expect(await db.capRushLockedInputs.count()).toBe(0);
-    expect(await db.capRushLeagueResults.count()).toBe(0);
+    expect(await db.capRushLeagueGames.where('runId').equals(run.state.runId).count()).toBe(0);
   });
 
   it('retains completed league and playoff rows when clearing a finalized run', async () => {
@@ -1051,9 +1033,6 @@ describe('cap rush repository', () => {
     expect(await db.capRushActive.get(CAP_RUSH_ACTIVE_DRAFT_RECORD_ID)).toBeUndefined();
     expect(await db.capRushLockedInputs.count()).toBe(0);
     expect(await db.capRushLeagueGames.where('runId').equals(run.state.runId).count()).toBe(
-      leagueGames.length,
-    );
-    expect(await db.capRushLeagueResults.where('runId').equals(run.state.runId).count()).toBe(
       leagueGames.length,
     );
     expect(await db.capRushPlayoffGames.where('runId').equals(run.state.runId).count()).toBe(1);

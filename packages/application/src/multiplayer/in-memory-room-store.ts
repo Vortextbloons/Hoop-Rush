@@ -3,14 +3,13 @@ import { createSeededRng } from '../runtime/seeded-rng.ts';
 export type InMemoryRandomSource =
   { seed: string } | { rng: () => number } | { bytes: (length: number) => Uint8Array };
 
-export interface InMemoryRoomRecord<Snapshot, Event, Receipt, Fallback extends { cursor: string }> {
+export interface InMemoryRoomRecord<Snapshot, Receipt, Fallback extends { cursor: string }> {
   snapshot: Snapshot;
   commandIds: Set<string>;
   code: string;
   codeExpiresAt: number;
   updatedAt: number;
   subscribers: Set<(snapshot: Snapshot) => void>;
-  transientSubscribers: Set<(event: Event) => void>;
   verificationChallenge: string | null;
   receipts: Map<string, Receipt>;
   fallback: Fallback | null;
@@ -64,10 +63,9 @@ export interface InMemoryRoomStoreOptions<
 
 export interface InMemoryRoomStore<
   Snapshot extends InMemoryRoomSnapshot,
-  Event,
   Receipt extends { challenge: string; receiptDigest: string },
   Fallback extends { cursor: string },
-  Record extends InMemoryRoomRecord<Snapshot, Event, Receipt, Fallback>,
+  Record extends InMemoryRoomRecord<Snapshot, Receipt, Fallback>,
 > {
   readonly clock: () => number;
   add(roomId: string, record: Record): void;
@@ -86,8 +84,6 @@ export interface InMemoryRoomStore<
   roomByCode(code: string): Record;
   joinableRoom(code: string): Record;
   subscribe(roomId: string, handler: (snapshot: Snapshot) => void): { unsubscribe: () => void };
-  subscribeTransient(roomId: string, handler: (event: Event) => void): { unsubscribe: () => void };
-  publishTransient(roomId: string, event: Event): boolean;
   rotateCode(record: Record): string;
   retireCode(record: Record): void;
   verificationChallenge(record: Record): string;
@@ -114,13 +110,12 @@ export interface InMemoryRoomStore<
 
 export function createInMemoryRoomStore<
   Snapshot extends InMemoryRoomSnapshot,
-  Event,
   Receipt extends { challenge: string; receiptDigest: string },
   Fallback extends { cursor: string },
-  Record extends InMemoryRoomRecord<Snapshot, Event, Receipt, Fallback>,
+  Record extends InMemoryRoomRecord<Snapshot, Receipt, Fallback>,
 >(
   options: InMemoryRoomStoreOptions<Snapshot, Fallback>,
-): InMemoryRoomStore<Snapshot, Event, Receipt, Fallback, Record> {
+): InMemoryRoomStore<Snapshot, Receipt, Fallback, Record> {
   const clock = options.clock;
   const random = options.random;
   const randomBytes = 'bytes' in random ? random.bytes : undefined;
@@ -262,24 +257,6 @@ export function createInMemoryRoomStore<
       if (!record) return { unsubscribe: () => {} };
       record.subscribers.add(handler);
       return { unsubscribe: () => record.subscribers.delete(handler) };
-    },
-    subscribeTransient(roomId, handler) {
-      const record = rooms.get(roomId);
-      if (!record) return { unsubscribe: () => {} };
-      record.transientSubscribers.add(handler);
-      return { unsubscribe: () => record.transientSubscribers.delete(handler) };
-    },
-    publishTransient(roomId, event) {
-      const record = rooms.get(roomId);
-      if (!record) return false;
-      for (const handler of record.transientSubscribers) {
-        try {
-          handler(event);
-        } catch {
-          continue;
-        }
-      }
-      return true;
     },
     rotateCode,
     retireCode(record) {

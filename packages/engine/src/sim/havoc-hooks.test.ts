@@ -74,7 +74,6 @@ describe('havoc sim hooks: evidence handling', () => {
       300,
       prep,
       0,
-      0,
       { shooterEvidence: evidenceFor(['three-point-accuracy']) },
     );
     expect(authoritative).not.toBe(ordinary);

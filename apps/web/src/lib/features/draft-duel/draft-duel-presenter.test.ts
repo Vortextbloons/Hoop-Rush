@@ -47,7 +47,9 @@ function mocked<T>(value: T): T & ReturnType<typeof mock> {
 
 async function advanceTimers(milliseconds: number): Promise<void> {
   vi.advanceTimersByTime(milliseconds);
-  await Promise.resolve();
+  // A tick kicks off a multi-hop async chain (submit, sync, publish); one
+  // microtask yield cannot drain it, so yield until the queue settles.
+  for (let turn = 0; turn < 200; turn += 1) await Promise.resolve();
 }
 
 type SessionLifecycle = {
@@ -314,21 +316,6 @@ describe('Draft Duel ready check progression', () => {
     expect(controller.phase).toBe('lineup-showdown');
   });
 
-  function stubManualRaf(): () => void {
-    const scheduled: FrameRequestCallback[] = [];
-    stubGlobal(
-      'requestAnimationFrame',
-      vi.fn((callback: FrameRequestCallback) => {
-        scheduled.push(callback);
-        return scheduled.length;
-      }),
-    );
-    return () => {
-      const frame = scheduled.at(-1);
-      if (frame) frame(Date.now());
-    };
-  }
-
   function applyBroadcastSnapshot(startedAtMs: number): void {
     const lifecycle = session as unknown as SessionLifecycle;
     const current = controller.snapshot;
@@ -346,22 +333,20 @@ describe('Draft Duel ready check progression', () => {
   }
 
   it('resumes broadcast progress from wall clock when attaching mid-broadcast', () => {
-    const tick = stubManualRaf();
     applyBroadcastSnapshot(Date.now() - DRAFT_DUEL_BROADCAST_MS / 2);
-    tick();
+    session.beginPlayback();
+    session.advancePlayback(0);
     expect(controller.progress).toBeCloseTo(0.5, 5);
   });
 
   it('advances broadcast playback uniformly at a fixed rate', () => {
-    const tick = stubManualRaf();
     applyBroadcastSnapshot(Date.now());
-    expect(globalThis.requestAnimationFrame).toHaveBeenCalledTimes(1);
-    tick();
+    session.beginPlayback();
     expect(controller.progress).toBe(0);
 
     for (let frame = 0; frame < 4; frame++) {
       vi.advanceTimersByTime(1000);
-      tick();
+      session.advancePlayback(1000);
     }
     expect(controller.progress).toBeCloseTo(0.5, 5);
   });
@@ -434,8 +419,10 @@ describe('Draft Duel ready check progression', () => {
 
     await advanceTimers(250);
 
-    expect(controller.phase).toBe('broadcasting');
-    expect(controller.currentBroadcast?.gameNumber).toBe(1);
+    await waitFor(() => {
+      expect(controller.phase).toBe('broadcasting');
+      expect(controller.currentBroadcast?.gameNumber).toBe(1);
+    });
   });
 
   it('waits for the opponent until the 60-second fallback', async () => {
@@ -445,8 +432,10 @@ describe('Draft Duel ready check progression', () => {
 
     await advanceTimers(250);
 
-    expect(controller.phase).toBe('broadcasting');
-    expect(controller.currentBroadcast?.gameNumber).toBe(1);
+    await waitFor(() => {
+      expect(controller.phase).toBe('broadcasting');
+      expect(controller.currentBroadcast?.gameNumber).toBe(1);
+    });
   });
 
   it('does not start while only the opponent is ready', async () => {
@@ -468,7 +457,9 @@ describe('Draft Duel ready check progression', () => {
     expect(controller.phase).toBe('preparing-game');
     await advanceTimers(5000);
 
-    expect(controller.phase).toBe('broadcasting');
+    await waitFor(() => {
+      expect(controller.phase).toBe('broadcasting');
+    });
   });
 
   async function prepareSecondGame(options: { peerResult?: boolean; progress?: number } = {}) {
@@ -601,15 +592,11 @@ describe('Draft Duel ready check progression', () => {
       peerResult: false,
       progress: 0,
     });
-    (controller as unknown as { stopPlayback: () => void }).stopPlayback();
-    const cancel = vi.fn();
-    stubGlobal('cancelAnimationFrame', cancel);
-    const tick = stubManualRaf();
-    (controller as unknown as { startPlayback: () => void }).startPlayback();
-    tick();
+    session.beginPlayback();
+    session.advancePlayback(0);
     for (let frame = 0; frame < 3; frame++) {
       vi.advanceTimersByTime(1000);
-      tick();
+      session.advancePlayback(1000);
     }
     expect(controller.progress).toBeCloseTo(0.375, 5);
 
@@ -627,12 +614,11 @@ describe('Draft Duel ready check progression', () => {
       expect(controller.phase).toBe('game-results');
     });
     expect(controller.showingBroadcast).toBe(true);
-    expect(cancel).not.toHaveBeenCalled();
     expect(controller.awaitingContinue).toBe(true);
 
     for (let frame = 0; frame < 5; frame++) {
       vi.advanceTimersByTime(1000);
-      tick();
+      session.advancePlayback(1000);
     }
     expect(controller.progress).toBe(1);
     await waitFor(async () => {
@@ -714,70 +700,68 @@ describe('Draft Duel ready check progression', () => {
     ['confirm-result', 'network'],
     ['propose-result', 'rejection'],
     ['confirm-result', 'rejection'],
-  ] as const)(
-    'retries Game 2 %s after %s failure without marking it verified',
-    async (kind, failure) => {
-      const { lifecycle } = await prepareSecondGame();
-      const originalSubmit = transport.submitCommand.bind(transport);
-      let failed = false;
-      vi.spyOn(transport, 'submitCommand').mockImplementation(async (command) => {
-        if (!failed && command.payload.kind === kind) {
-          failed = true;
-          if (failure === 'rejection') {
-            return {
-              roomId,
-              commandId: command.commandId,
-              ordinal: 0,
-              accepted: false,
-              rejectionCode: 'not-ready',
-              revision: 0,
-            };
-          }
-          throw new Error('temporary result failure');
+  ] as const)('retries Game 2 %s after %s failure', async (kind, failure) => {
+    const { lifecycle } = await prepareSecondGame();
+    const originalSubmit = transport.submitCommand.bind(transport);
+    let failed = false;
+    vi.spyOn(transport, 'submitCommand').mockImplementation(async (command) => {
+      if (!failed && command.payload.kind === kind) {
+        failed = true;
+        if (failure === 'rejection') {
+          return {
+            roomId,
+            commandId: command.commandId,
+            ordinal: 0,
+            accepted: false,
+            rejectionCode: 'not-ready',
+            revision: 0,
+          };
         }
-        return originalSubmit(command);
-      });
-      session.beginPlayback();
-      session.advancePlayback(DRAFT_DUEL_BROADCAST_MS);
-      controller.continueAfterGame();
-      lifecycle.maybeProposeOrConfirm();
-      await advanceTimers(0);
-      await waitFor(() => {
-        expect(failed).toBe(true);
-      });
-      const flow = (
-        session as unknown as {
-          seriesFlow: { proposals: Set<number>; confirmations: Set<number> };
-        }
-      ).seriesFlow;
-      await waitFor(() => {
-        expect((kind === 'propose-result' ? flow.proposals : flow.confirmations).has(2)).toBe(
-          false,
-        );
-      });
+        throw new Error('temporary result failure');
+      }
+      return originalSubmit(command);
+    });
+    session.beginPlayback();
+    session.advancePlayback(DRAFT_DUEL_BROADCAST_MS);
+    controller.continueAfterGame();
+    lifecycle.maybeProposeOrConfirm();
+    await advanceTimers(0);
+    await waitFor(() => {
+      expect(failed).toBe(true);
+    });
+    const flow = (
+      session as unknown as {
+        seriesFlow: { proposals: Set<number>; confirmations: Set<number> };
+      }
+    ).seriesFlow;
+    await waitFor(() => {
+      expect((kind === 'propose-result' ? flow.proposals : flow.confirmations).has(2)).toBe(false);
+    });
+    // Verify-before-watch: once both proposals match, the verified verdict
+    // is recorded before the confirm-result command lands, so a failed
+    // confirm still reads verified; a failed propose records nothing.
+    expect(
+      controller.verification.some(
+        (entry) => entry.gameNumber === 2 && entry.status === 'verified',
+      ),
+    ).toBe(kind === 'confirm-result');
+    await advanceTimers(5000);
+    lifecycle.maybeProposeOrConfirm();
+    await waitFor(async () => {
+      const commands = await transport.refetch(roomId, -1);
       expect(
-        controller.verification.some(
-          (entry) => entry.gameNumber === 2 && entry.status === 'verified',
+        commands.filter(
+          (command) =>
+            command.actorParticipantId === 'p1' &&
+            command.payload.kind === kind &&
+            command.payload.gameNumber === 2,
         ),
-      ).toBe(false);
-      await advanceTimers(5000);
-      lifecycle.maybeProposeOrConfirm();
-      await waitFor(async () => {
-        const commands = await transport.refetch(roomId, -1);
-        expect(
-          commands.filter(
-            (command) =>
-              command.actorParticipantId === 'p1' &&
-              command.payload.kind === kind &&
-              command.payload.gameNumber === 2,
-          ),
-        ).toHaveLength(1);
-        expect(controller.verification.find((entry) => entry.gameNumber === 2)?.status).toBe(
-          'verified',
-        );
-      });
-    },
-  );
+      ).toHaveLength(1);
+      expect(controller.verification.find((entry) => entry.gameNumber === 2)?.status).toBe(
+        'verified',
+      );
+    });
+  });
 
   it('shows the current picker offers to both viewers and keeps spectators inactive', () => {
     const lifecycle = session as unknown as SessionLifecycle;

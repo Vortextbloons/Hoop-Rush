@@ -1,12 +1,11 @@
 import { expect, test } from 'bun:test';
-import type { FullCourtCoachingRule } from '@hoop-rush/data-contracts';
+import type { FullCourtCoachingRule, FullCourtTapeEvent } from '@hoop-rush/data-contracts';
 import {
   buildFullCourtGameReport,
   createEngineContext,
   fullCourtRegularSeasonGameInput,
   simulateRecordedFullCourtGame,
   unitNameForPlayerIds,
-  type FullCourtTapeEvent,
 } from '@hoop-rush/engine';
 import {
   fullCourtTestInput,
@@ -16,41 +15,78 @@ import { render } from 'svelte/server';
 import FullCourtGamecast from './FullCourtGamecast.svelte';
 import {
   fullCourtBestLineup,
-  fullCourtGamecastFrames,
-  fullCourtLiveBoxFold,
+  fullCourtGamecastFold,
   fullCourtPossessionCursor,
+  fullCourtRecapGame,
   fullCourtRotationSummary,
   fullCourtSubstitutionReasonLabel,
 } from './full-court-gamecast.ts';
 import { fullCourtTestSeasonLock } from './full-court-test-support.ts';
 
-test('labels an in-game injury substitution', () => {
-  expect(fullCourtSubstitutionReasonLabel('injury')).toBe('injury');
-});
+type Fixture = ReturnType<typeof fullCourtTestSeasonLock>['season']['games'][number];
+type Simulated = ReturnType<typeof simulateRecordedFullCourtGame>;
 
-test('projects a recorded game to the final score and recorded active fives', () => {
-  const { season } = fullCourtTestSeasonLock();
-  const fixture = season.games[0];
-  if (fixture === undefined) throw new Error('Expected an opening fixture');
+function playedGameFor(fixture: Fixture, { result, tape }: Simulated) {
+  const health = (teamId: string) => ({
+    version: 'full-court-health-v1' as const,
+    teamId,
+    throughDay: fixture.dayOffset,
+    players: {},
+  });
+  return {
+    kind: 'played' as const,
+    result,
+    tape,
+    health: { home: health(fixture.homeTeamId), away: health(fixture.awayTeamId) },
+    injuries: [],
+  };
+}
+
+function simulateFixture(
+  season: ReturnType<typeof fullCourtTestSeasonLock>['season'],
+  fixture: Fixture,
+) {
   const input = fullCourtRegularSeasonGameInput(season, fixture.gameId);
-  const { result, tape } = simulateRecordedFullCourtGame(input, createEngineContext());
-  const frames = fullCourtGamecastFrames(result, tape);
-  expect(frames).toHaveLength(tape.length + 1);
-  expect(frames[0]).toMatchObject({ homeScore: 0, awayScore: 0, clockSeconds: 720 });
-  expect(frames.at(-1)).toMatchObject({
+  return { input, ...simulateRecordedFullCourtGame(input, createEngineContext()) };
+}
+
+const { season } = fullCourtTestSeasonLock();
+const openingFixture = season.games[0];
+if (openingFixture === undefined) throw new Error('Expected an opening fixture');
+const opening = { fixture: openingFixture, ...simulateFixture(season, openingFixture) };
+const userFixture = season.games.find(
+  (game) => game.homeTeamId === season.userTeamId || game.awayTeamId === season.userTeamId,
+);
+if (userFixture === undefined) throw new Error('Expected a user fixture');
+const user = {
+  fixture: userFixture,
+  ...simulateFixture(season, userFixture),
+  side: userFixture.homeTeamId === season.userTeamId ? ('home' as const) : ('away' as const),
+};
+
+test('projects the recorded tape to active fives and possession cursors', () => {
+  const { result, tape } = opening;
+  const fold = fullCourtGamecastFold({ result, tape });
+  expect(fold.viewAt(0).frame).toMatchObject({ homeScore: 0, awayScore: 0, clockSeconds: 720 });
+  expect(fold.viewAt(tape.length).frame).toMatchObject({
     homeScore: result.home.box.points,
     awayScore: result.away.box.points,
     clockSeconds: 0,
   });
-  const homeIds = new Set<string>(result.home.players.map((player) => player.playerId));
-  const awayIds = new Set<string>(result.away.players.map((player) => player.playerId));
+  const homeIds = new Set(result.home.players.map((player) => player.playerId));
+  const awayIds = new Set(result.away.players.map((player) => player.playerId));
+  let hasSubstitutionCaption = false;
   for (const [index, event] of tape.entries()) {
-    if (event.kind !== 'trip') continue;
-    expect(frames[index + 1]).toMatchObject({ homeUnit: event.homeUnit, awayUnit: event.awayUnit });
-    expect(event.homeUnit.every((id) => homeIds.has(id))).toBe(true);
-    expect(event.awayUnit.every((id) => awayIds.has(id))).toBe(true);
+    const frame = fold.viewAt(index + 1).frame;
+    if (event.kind === 'substitution') {
+      hasSubstitutionCaption ||= frame.caption?.includes(' replaces ') === true;
+    } else if (event.kind === 'trip') {
+      expect(frame).toMatchObject({ homeUnit: event.homeUnit, awayUnit: event.awayUnit });
+      expect(event.homeUnit.every((id) => homeIds.has(id))).toBe(true);
+      expect(event.awayUnit.every((id) => awayIds.has(id))).toBe(true);
+    }
   }
-  expect(frames.some((frame) => frame.caption?.includes(' replaces '))).toBe(true);
+  expect(hasSubstitutionCaption).toBe(true);
 
   const completed = tape.flatMap((event, index) =>
     event.kind === 'trip' && event.ended ? [index + 1] : [],
@@ -58,74 +94,38 @@ test('projects a recorded game to the final score and recorded active fives', ()
   expect(completed.length).toBeGreaterThan(2);
   let cursor = 0;
   for (const next of completed) {
-    expect(fullCourtPossessionCursor(frames, cursor, 1)).toBe(next);
-    expect(fullCourtPossessionCursor(frames, next, -1)).toBe(cursor);
-    expect(frames[next]?.homeUnit).toHaveLength(5);
-    expect(frames[next]?.awayUnit).toHaveLength(5);
-    expect(frames[next]?.caption).toBeTruthy();
+    expect(fullCourtPossessionCursor(tape, cursor, 1)).toBe(next);
+    expect(fullCourtPossessionCursor(tape, next, -1)).toBe(cursor);
+    expect(fold.viewAt(next).frame.homeUnit).toHaveLength(5);
+    expect(fold.viewAt(next).frame.awayUnit).toHaveLength(5);
     cursor = next;
   }
-  expect(fullCourtPossessionCursor(frames, cursor, 1)).toBe(frames.length - 1);
+  expect(fullCourtPossessionCursor(tape, cursor, 1)).toBe(tape.length);
 });
 
-test('matches a named unit only for the recorded five', () => {
-  const { season } = fullCourtTestSeasonLock();
-  const fixture = season.games[0];
-  if (fixture === undefined) throw new Error('Expected an opening fixture');
-  const input = fullCourtRegularSeasonGameInput(season, fixture.gameId);
+test('matches named units only for the recorded five', () => {
+  const { input } = opening;
   const openingFive = input.home.roster.slice(0, 5).map((player) => player.playerId);
   const unit = { name: 'Opening Five', playerIds: openingFive };
-  const { result, tape } = simulateRecordedFullCourtGame(
-    {
-      ...input,
-      home: {
-        ...input.home,
-        rotation: { ...input.home.rotation, units: [unit] },
-      },
-    },
+  const { result } = simulateRecordedFullCourtGame(
+    { ...input, home: { ...input.home, rotation: { ...input.home.rotation, units: [unit] } } },
     createEngineContext(),
   );
-  const homeRosterIds = result.home.players.map((player) => player.playerId);
-  expect(unitNameForPlayerIds(result.home.units, homeRosterIds, openingFive)).toBe('Opening Five');
+  const homeIds = result.home.players.map((player) => player.playerId);
+  expect(unitNameForPlayerIds(result.home.units, homeIds, openingFive)).toBe('Opening Five');
   expect(
-    unitNameForPlayerIds(result.home.units, homeRosterIds, [
+    unitNameForPlayerIds(result.home.units, homeIds, [
       ...openingFive.slice(0, 4),
       result.home.players[5]?.playerId ?? '',
     ]),
   ).toBeNull();
-
-  const health = {
-    home: {
-      version: 'full-court-health-v1' as const,
-      teamId: fixture.homeTeamId,
-      throughDay: fixture.dayOffset,
-      players: {},
-    },
-    away: {
-      version: 'full-court-health-v1' as const,
-      teamId: fixture.awayTeamId,
-      throughDay: fixture.dayOffset,
-      players: {},
-    },
-  };
-  const body = render(FullCourtGamecast, {
-    props: {
-      game: { kind: 'played', result, tape, health, injuries: [] },
-      userTeamId: season.userTeamId,
-      label: 'Game 1 of 82',
-      onclose: () => {},
-    },
-  }).body;
-  expect(body).toContain('Next possession');
-  expect(body).toContain('Play-by-play feed');
-  expect(body).toContain('Game 1 of 82');
 });
 
-test('records coaching-rule substitutions in the same order as the summary', () => {
-  const { season } = fullCourtTestSeasonLock();
-  const fixture = season.games[0];
-  if (fixture === undefined) throw new Error('Expected an opening fixture');
-  const input = fullCourtRegularSeasonGameInput(season, fixture.gameId);
+test('labels substitution reasons and maps coach-rule tape captions', () => {
+  expect(fullCourtSubstitutionReasonLabel('injury')).toBe('injury');
+  expect(fullCourtSubstitutionReasonLabel('coach-rule')).toBe('coach rule');
+  expect(fullCourtSubstitutionReasonLabel('minute-target')).toBe('minute target');
+  const { input } = opening;
   const ids = input.home.roster.map((player) => player.playerId);
   const rules: FullCourtCoachingRule[] = [
     {
@@ -137,153 +137,98 @@ test('records coaching-rule substitutions in the same order as the summary', () 
     },
   ];
   const { result, tape } = simulateRecordedFullCourtGame(
-    {
-      ...input,
-      home: {
-        ...input.home,
-        rotation: { startingFive: ids.slice(0, 5), rules },
-      },
-    },
+    { ...input, home: { ...input.home, rotation: { startingFive: ids.slice(0, 5), rules } } },
     createEngineContext(),
   );
-  const frames = fullCourtGamecastFrames(result, tape);
-  expect(frames).toHaveLength(tape.length + 1);
-  const ruleFrames = frames.filter((frame) => frame.caption?.includes('coach rule'));
-  const incoming = rules[0]?.kind === 'closing-lineup' ? rules[0].lineup : [];
-  const starters = new Set<string>(ids.slice(0, 5));
-  const missing = incoming.filter((id) => !starters.has(id)).length;
-  expect(missing).toBeGreaterThan(0);
-  expect(ruleFrames.length).toBeGreaterThanOrEqual(missing);
-  expect(frames.at(-1)).toMatchObject({
+  const coachTape = tape.map((event) =>
+    event.kind === 'substitution' ? { ...event, reason: 'coach-rule' as const } : event,
+  );
+  const fold = fullCourtGamecastFold({ result, tape: coachTape });
+  let substitutions = 0;
+  for (const [index, event] of coachTape.entries()) {
+    if (event.kind !== 'substitution') continue;
+    substitutions += 1;
+    expect(fold.viewAt(index + 1).frame.caption).toContain('coach rule');
+  }
+  expect(substitutions).toBeGreaterThan(0);
+  const finalFrame = fold.viewAt(coachTape.length).frame;
+  expect(finalFrame).toMatchObject({
     homeScore: result.home.box.points,
     awayScore: result.away.box.points,
   });
-  // The final projected five matches the final recorded lineup stint.
-  const lastStint = result.home.stints.at(-1);
-  expect(lastStint?.playerIds.length).toBe(5);
-  expect(frames.at(-1)?.homeUnit).toEqual(lastStint?.playerIds);
+  expect(finalFrame.homeUnit).toEqual(result.home.stints.at(-1)?.playerIds);
 });
 
 test('captions simultaneous split scoring from signed tape events', () => {
-  const homeRoster = fullCourtTestRoster('gc-home', 8);
-  const awayRoster = fullCourtTestRoster('gc-away', 8);
   const { result } = simulateRecordedFullCourtGame(
-    fullCourtTestInput({ seed: 'gc-split-score', homeRoster, awayRoster }),
+    fullCourtTestInput({
+      seed: 'gc-split-score',
+      homeRoster: fullCourtTestRoster('gc-home', 8),
+      awayRoster: fullCourtTestRoster('gc-away', 8),
+    }),
     createEngineContext(),
   );
-  const homeUnit = result.home.stints[0]?.playerIds ?? [];
-  const awayUnit = result.away.stints[0]?.playerIds ?? [];
+  const base = {
+    kind: 'trip' as const,
+    period: 0,
+    secondsElapsed: 20,
+    offense: 0 as const,
+    ended: true,
+    nextPossessionStart: 'madeBasket' as const,
+    homeUnit: result.home.stints[0]?.playerIds ?? [],
+    awayUnit: result.away.stints[0]?.playerIds ?? [],
+  };
   const framedTape: FullCourtTapeEvent[] = [
-    {
-      kind: 'trip',
-      period: 0,
-      clockSeconds: 700,
-      secondsElapsed: 20,
-      offense: 0,
-      ended: true,
-      nextPossessionStart: 'madeBasket',
-      homeScore: 1,
-      awayScore: 1,
-      homeUnit,
-      awayUnit,
-    },
-    {
-      kind: 'trip',
-      period: 0,
-      clockSeconds: 680,
-      secondsElapsed: 20,
-      offense: 1,
-      ended: true,
-      nextPossessionStart: 'madeBasket',
-      homeScore: 0,
-      awayScore: 1,
-      homeUnit,
-      awayUnit,
-    },
+    { ...base, clockSeconds: 700, homeScore: 1, awayScore: 1 },
+    { ...base, clockSeconds: 680, offense: 1, homeScore: 0, awayScore: 1 },
   ];
-  const frames = fullCourtGamecastFrames(result, framedTape);
-  expect(frames[1]?.caption).toBe(
+  const fold = fullCourtGamecastFold({ result, tape: framedTape });
+  expect(fold.viewAt(1).frame.caption).toBe(
     `${result.home.displayName} scores 1 point · ${result.away.displayName} scores 1 point`,
   );
-  expect(frames[2]?.caption).toBe(`${result.home.displayName} loses 1 point`);
+  expect(fold.viewAt(2).frame.caption).toBe(`${result.home.displayName} loses 1 point`);
 });
 
-test('opens the broadcast at tipoff and folds per-player lines as the cursor advances', () => {
-  const { season } = fullCourtTestSeasonLock();
-  const fixture = season.games.find(
-    (game) => game.homeTeamId === season.userTeamId || game.awayTeamId === season.userTeamId,
-  );
-  if (fixture === undefined) throw new Error('Expected a user fixture');
-  const input = fullCourtRegularSeasonGameInput(season, fixture.gameId);
-  const { result, tape } = simulateRecordedFullCourtGame(input, createEngineContext());
-  const userSide = fixture.homeTeamId === season.userTeamId ? 'home' : 'away';
-  const game = {
-    kind: 'played' as const,
-    result,
-    tape,
-    health: {
-      home: {
-        version: 'full-court-health-v1' as const,
-        teamId: fixture.homeTeamId,
-        throughDay: fixture.dayOffset,
-        players: {},
-      },
-      away: {
-        version: 'full-court-health-v1' as const,
-        teamId: fixture.awayTeamId,
-        throughDay: fixture.dayOffset,
-        players: {},
-      },
-    },
-    injuries: [],
-  };
-
-  // The tape carries per-player deltas so a broadcast can show a live box.
-  const tripDeltas = tape.flatMap((event) => (event.kind === 'trip' ? [event.deltas] : []));
-  expect(tripDeltas.some((deltas) => deltas !== undefined)).toBe(true);
-
-  const fold = fullCourtLiveBoxFold(game);
-  expect(fold.linesAt(0).home.every((line) => line.points === 0)).toBe(true);
-
-  // Halfway through, the live lines are a strict prefix of the final box.
-  const halfway = fold.linesAt(Math.floor(tape.length / 2));
-  const finalLines = fold.linesAt(tape.length);
-  for (const [index, line] of finalLines.home.entries()) {
+test('opens the broadcast at tipoff and folds live lines as the cursor advances', () => {
+  const { result, tape, side } = user;
+  const game = playedGameFor(user.fixture, { result, tape });
+  expect(tape.some((event) => event.kind === 'trip' && event.deltas !== undefined)).toBe(true);
+  const fold = fullCourtGamecastFold(game);
+  expect(fold.viewAt(0).box.home.every((line) => line.points === 0)).toBe(true);
+  const halfwayCount = Math.floor(tape.length / 2);
+  const halfway = fold.viewAt(halfwayCount).box;
+  const finalBox = fold.viewAt(tape.length).box;
+  for (const [index, line] of finalBox.home.entries()) {
     expect(halfway.home[index]?.points ?? 0).toBeLessThanOrEqual(line.points);
   }
-  expect(finalLines.home.reduce((total, line) => total + line.points, 0)).toBe(
+  expect(finalBox.home.reduce((total, line) => total + line.points, 0)).toBe(
     result.home.box.points,
   );
-  expect(finalLines.away.reduce((total, line) => total + line.points, 0)).toBe(
+  expect(finalBox.away.reduce((total, line) => total + line.points, 0)).toBe(
     result.away.box.points,
   );
-  // A backward seek rebuilds identically instead of drifting.
-  expect(fold.linesAt(1).home.map((line) => line.points)).toEqual(
-    fullCourtLiveBoxFold(game)
-      .linesAt(1)
-      .home.map((line) => line.points),
-  );
+  expect(
+    fullCourtGamecastFold(game)
+      .viewAt(1)
+      .box.home.map((line) => line.points),
+  ).toEqual(fold.viewAt(1).box.home.map((line) => line.points));
 
-  // Each advance must publish new line objects. Reusing the mutated objects
-  // left the keyed rows frozen until the final frame swapped in the result box.
-  const beforeTick = fold.linesAt(Math.floor(tape.length / 4));
-  const previousIds = new Map(beforeTick.home.map((line) => [line.playerId, line] as const));
-  const afterTick = fold.linesAt(Math.floor(tape.length / 2));
-  for (const line of afterTick.home) {
-    expect(line).not.toBe(previousIds.get(line.playerId));
-  }
+  const beforeTick = fold.viewAt(Math.floor(tape.length / 4)).box;
+  const previousById = new Map(beforeTick.home.map((line) => [line.playerId, line] as const));
+  const afterTick = fold.viewAt(halfwayCount).box;
+  for (const line of afterTick.home) expect(line).not.toBe(previousById.get(line.playerId));
   expect(afterTick.home.reduce((total, line) => total + line.points, 0)).toBeGreaterThan(
     beforeTick.home.reduce((total, line) => total + line.points, 0),
   );
-
-  const report = buildFullCourtGameReport({
-    kind: 'played',
-    gameId: fixture.gameId,
-    userSide,
-    result,
-    tape,
-  });
-  expect(report.status).toBe('played');
+  expect(
+    buildFullCourtGameReport({
+      kind: 'played',
+      gameId: user.fixture.gameId,
+      userSide: side,
+      result,
+      tape,
+    }).status,
+  ).toBe('played');
 
   const body = render(FullCourtGamecast, {
     props: {
@@ -294,37 +239,35 @@ test('opens the broadcast at tipoff and folds per-player lines as the cursor adv
       onclose: () => {},
     },
   }).body;
-  expect(body).toContain('Full Court gamecast');
-  expect(body).toContain('Game 1 of 82');
-  expect(body).toContain('vs Opponent');
-  expect(body).toContain('Skip to final');
-  expect(body).toContain('Pause');
-  expect(body).toContain('Skip and continue');
+  for (const text of [
+    'Full Court gamecast',
+    'Game 1 of 82',
+    'vs Opponent',
+    'Next possession',
+    'Play-by-play feed',
+    'Skip to final',
+    'Pause',
+    'Skip and continue',
+  ]) {
+    expect(body).toContain(text);
+  }
 });
 
-test('summarizes the recorded rotation and qualifies its lineups for the recap', () => {
-  const { season } = fullCourtTestSeasonLock();
-  const fixture = season.games[0];
-  if (fixture === undefined) throw new Error('Expected an opening fixture');
-  const input = fullCourtRegularSeasonGameInput(season, fixture.gameId);
-  const { result, tape } = simulateRecordedFullCourtGame(input, createEngineContext());
+test('summarizes rotation and lineup evidence for the shared recap', () => {
+  const { fixture, result, tape } = opening;
   const userSide = result.home.teamId === season.userTeamId ? 0 : 1;
   const team = userSide === 0 ? result.home : result.away;
   const summary = fullCourtRotationSummary(team, userSide, tape);
-
   expect(summary.substitutions.length).toBeGreaterThan(0);
   const firstSubstitution = summary.firstSubstitution;
-  expect(firstSubstitution).not.toBeNull();
   if (firstSubstitution === null) throw new Error('Expected a recorded substitution');
   expect(summary.reasonSummary).toContain(
     fullCourtSubstitutionReasonLabel(firstSubstitution.reason),
   );
-  expect(summary.playersUsed).toBeGreaterThan(0);
   expect(summary.starterMinutes + summary.benchMinutes).toBeCloseTo(
     team.players.reduce((total, player) => total + player.minutes, 0),
     5,
   );
-
   const report = buildFullCourtGameReport({
     kind: 'played',
     gameId: fixture.gameId,
@@ -335,9 +278,10 @@ test('summarizes the recorded rotation and qualifies its lineups for the recap',
   expect(report.status).toBe('played');
   if (report.status === 'played') {
     const best = fullCourtBestLineup(report.lineupRows);
-    if (best !== null) {
-      expect(best.sampleMet).toBe(true);
-      expect(best.netRatingPer100).not.toBeNull();
-    }
+    if (best !== null) expect(best.netRatingPer100).not.toBeNull();
   }
+  const recap = fullCourtRecapGame({ result }, team.teamId);
+  expect(recap.output.gameNumber).toBe(result.gameNumber);
+  expect(recap.output.result.home.players).toHaveLength(result.home.players.length);
+  expect(recap.players[result.home.players[0]?.playerId ?? '']?.displayName).toBeDefined();
 });

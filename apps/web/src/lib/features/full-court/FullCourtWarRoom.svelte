@@ -1,6 +1,5 @@
 <script lang="ts">
   import type {
-    FullCourtDefensiveMatchupAssignment,
     FullCourtDraftState,
     FullCourtFilmExploit,
     FullCourtPracticeReport,
@@ -22,17 +21,15 @@
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
   import StatTile from '#lib/components/ui/StatTile.svelte';
   import { formatMillions } from '#lib/format.js';
-  import FullCourtDefensiveMatchupsPanel from './FullCourtDefensiveMatchupsPanel.svelte';
   import FullCourtFilmRoomPanel from './FullCourtFilmRoomPanel.svelte';
   import FullCourtFrontOfficePanel from './FullCourtFrontOfficePanel.svelte';
   import FullCourtRosterFitPanel from './FullCourtRosterFitPanel.svelte';
   import FullCourtTrainingCampPanel from './FullCourtTrainingCampPanel.svelte';
   import type { FullCourtArt } from './full-court-art.ts';
-  import type { FullCourtMatchupEditorContext } from './full-court-matchup-presenter.ts';
   import { FULL_COURT_PERK_PRESENTATION } from './full-court-perks.js';
   import { fullCourtChaosThemeLabel } from './full-court-draft-presentation.js';
 
-  type WarRoomTab = 'all' | 'fit' | 'camp' | 'film' | 'matchups';
+  type WarRoomTab = 'all' | 'fit' | 'camp' | 'film';
 
   let showAllOpponents = $state(false);
 
@@ -84,9 +81,6 @@
     practiceOpen = false,
     practice = null,
     onRunPractice = () => undefined,
-    matchupContext = null,
-    onMatchupsChange,
-    onResetMatchups,
     art = null,
     index = null,
     filmCreditAvailable = false,
@@ -105,9 +99,6 @@
     practiceOpen?: boolean;
     practice?: FullCourtPracticeReport | null;
     onRunPractice?: (opponentTeamId?: string) => void;
-    matchupContext?: FullCourtMatchupEditorContext | null;
-    onMatchupsChange?: (assignments: readonly FullCourtDefensiveMatchupAssignment[]) => void;
-    onResetMatchups?: () => void;
     art?: FullCourtArt | null;
     index?: FullCourtCatalogIndex | null;
     filmCreditAvailable?: boolean;
@@ -134,9 +125,7 @@
       (kind) => FULL_COURT_PERK_PRESENTATION[kind].title,
     ),
   );
-  const shownTab = $derived(
-    activeTab === 'matchups' && matchupContext === null ? 'all' : activeTab,
-  );
+  const shownTab = $derived(activeTab);
   const warRoomTabOptions = $derived.by(() => {
     const base: { value: WarRoomTab; label: string }[] = [
       { value: 'all', label: 'All' },
@@ -144,9 +133,6 @@
       { value: 'camp', label: 'Training Camp' },
       { value: 'film', label: 'Opponent Film' },
     ];
-    if (matchupContext !== null) {
-      base.push({ value: 'matchups', label: 'Matchups' });
-    }
     return base;
   });
   const leagueOpponents = $derived(
@@ -339,16 +325,4 @@
       {/if}
     </Panel>
   </div>
-
-  {#if matchupContext !== null}
-    <div hidden={shownTab !== 'all' && shownTab !== 'matchups'}>
-      <FullCourtDefensiveMatchupsPanel
-        context={matchupContext}
-        {art}
-        {busy}
-        {onMatchupsChange}
-        {onResetMatchups}
-      />
-    </div>
-  {/if}
 </div>

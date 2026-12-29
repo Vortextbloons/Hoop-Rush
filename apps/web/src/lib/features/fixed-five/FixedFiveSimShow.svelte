@@ -1,6 +1,5 @@
 <script lang="ts">
   import type { FixedFiveRoomMode, FixedFiveWorkerResultEntry } from '@hoop-rush/data-contracts';
-  import { arenaGameResult, arenaLeaderChange, arenaStreak } from '#lib/arena-sound.js';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SimulationProgress from '#lib/components/screens/SimulationProgress.svelte';
@@ -33,26 +32,6 @@
   const visible = $derived(entries);
   const completed = $derived(visible.length);
   const pct = $derived(Math.min(100, (completed / Math.max(1, total)) * 100));
-  let lastSoundFor = $state(0);
-  $effect(() => {
-    if (visible.length <= lastSoundFor) {
-      lastSoundFor = visible.length;
-      return;
-    }
-    const latest = visible[visible.length - 1];
-    if (latest) {
-      const g = latest.game;
-      let won: boolean | null = null;
-      if (latest.tag === 'h2h') won = selfId === 'p1' ? g.winner === 'home' : g.winner === 'away';
-      else if (latest.tag === selfId) won = g.winner === 'home';
-      else if (latest.tag === 'duel') {
-        const homeIsSelf = g.home.teamId === selfId;
-        won = homeIsSelf ? g.winner === 'home' : g.winner === 'away';
-      }
-      if (won !== null) arenaGameResult(won);
-    }
-    lastSoundFor = visible.length;
-  });
   const streak = $derived.by((): { side: 'you' | 'opp' | null; count: number } => {
     let side: 'you' | 'opp' | null = null;
     let count = 0;
@@ -85,35 +64,6 @@
   const momentum = $derived.by(() => {
     if (isDuel) return duelScore.p1 - duelScore.p2;
     return sharedLive.p1Diff - sharedLive.p2Diff;
-  });
-  let lastStreakSoundKey = $state<string | null>(null);
-  $effect(() => {
-    const current = streak;
-    if (current.side === null || current.count < 3) return;
-    const key = `${current.side}:${current.count}`;
-    if (lastStreakSoundKey === key) return;
-    if (current.count === 3 || current.count % 5 === 0) {
-      lastStreakSoundKey = key;
-      try {
-        arenaStreak(current.count);
-      } catch {}
-    }
-  });
-  let lastMomentumSign = $state(0);
-  $effect(() => {
-    const sign = momentum > 0 ? 1 : momentum < 0 ? -1 : 0;
-    if (lastMomentumSign === 0) {
-      lastMomentumSign = sign;
-      return;
-    }
-    if (sign !== 0 && sign !== lastMomentumSign) {
-      lastMomentumSign = sign;
-      try {
-        arenaLeaderChange();
-      } catch {}
-    } else if (sign !== 0) {
-      lastMomentumSign = sign;
-    }
   });
   interface DuelDot {
     winner: 'p1' | 'p2' | null;

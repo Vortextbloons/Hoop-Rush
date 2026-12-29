@@ -51,7 +51,6 @@
   import DraftRoundCard from '#lib/components/draft/DraftRoundCard.svelte';
   import ClassicRollReel from '#lib/components/classic/ClassicRollReel.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
-  import { arenaDraftPick, arenaError } from '#lib/arena-sound.js';
   import {
     DraftSlotPickerState,
     loadManifestAndIndex,
@@ -368,25 +367,16 @@
         const saved = await persist(next);
         if (!mounted) return;
         draft = saved;
-        try {
-          arenaDraftPick(false);
-        } catch {}
         void launchRun(next);
       } else {
         spinning = true;
         picker.close();
         await applyRoll(next, 'both');
         if (!mounted) return;
-        try {
-          arenaDraftPick(false);
-        } catch {}
       }
     } catch (error) {
       spinning = false;
       starting = false;
-      try {
-        arenaError();
-      } catch {}
       actionError = errorMessageOf(error);
     }
   }

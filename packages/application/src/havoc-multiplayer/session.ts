@@ -25,7 +25,6 @@ import {
   type HavocMultiplayerRoomSnapshot,
   type HavocMultiplayerSeriesGame,
   type HavocMultiplayerSeriesSnapshot,
-  type HavocMultiplayerTransientEvent,
   type HavocMultiplayerTransport,
   type HavocMultiplayerVariant,
   type HavocMultiplayerVerificationReceipt,
@@ -65,8 +64,6 @@ import { SeriesRoomSession } from '../multiplayer/series-room-session.ts';
 
 const AUTO_START_RETRY_MS = 5000;
 const GAME_READY_WINDOW_MS = HAVOC_MULTIPLAYER_GAME_READY_TIMEOUT_MS;
-
-export type ReactionKey = 'hype' | 'clap' | 'cold' | 'wow';
 
 export interface HavocMultiplayerSessionAssets {
   catalog: HavocCatalog;
@@ -235,7 +232,6 @@ export class HavocMultiplayerSession extends SeriesRoomSession<
     storedVerification: HavocMultiplayerActiveState;
     completed: HavocMultiplayerCompletionRecap;
     membership: HavocMultiplayerRoomMembership;
-    transient: HavocMultiplayerTransientEvent;
   },
   HavocMultiplayerSessionDeps
 > {
@@ -342,33 +338,6 @@ export class HavocMultiplayerSession extends SeriesRoomSession<
       kind: 'reroll',
       turnOrdinal: draft.turnOrdinal,
       offerId: draft.offer.offerId,
-    });
-  }
-
-  async consider(card: HavocDraftCard | null): Promise<void> {
-    const draft = this.draft;
-    if (!this.roomId || !this.participantId || !draft || !card) return;
-    if (draft.status !== 'drafting' || draft.offer === null) return;
-    await this.deps.transport.publishTransient(this.roomId, {
-      kind: 'consideration',
-      participantId: this.participantId,
-      turnOrdinal: draft.turnOrdinal,
-      offerId: draft.offer.offerId,
-      cardId: card.cardId,
-      sentAtMs: this.deps.now(),
-    });
-  }
-
-  async react(reaction: ReactionKey): Promise<void> {
-    const draft = this.draft;
-    if (!this.roomId || !this.participantId || !draft) return;
-    if (draft.status !== 'drafting') return;
-    await this.deps.transport.publishTransient(this.roomId, {
-      kind: 'reaction',
-      participantId: this.participantId,
-      turnOrdinal: draft.turnOrdinal,
-      reaction,
-      sentAtMs: this.deps.now(),
     });
   }
 

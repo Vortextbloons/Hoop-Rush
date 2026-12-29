@@ -250,54 +250,86 @@
     <span>{userStatus}</span>
   {/snippet}
   {#snippet footer()}
-    <div class="rw-ticker" aria-label="Franchise status ticker">
-      <div class="rw-ticker-left">
+    <div
+      class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 overflow-x-auto rounded-[0.2rem] border border-[var(--rw-line)] bg-[#090a0e] px-3 py-2 font-mono text-[0.58rem] font-bold tracking-[0.05em]"
+      aria-label="Franchise status ticker"
+    >
+      <div
+        class="flex items-center gap-x-3.5 gap-y-1 whitespace-nowrap [&>span]:text-[var(--rw-muted)] [&_b]:text-white"
+      >
         <span>REC <b>{userRow?.wins ?? 0}–{userRow?.losses ?? 0}</b></span>
         <span>FIT <b>{Math.round(run.identityFit)}%</b></span>
         <span>MASTERY <b>{Math.round(run.playbookMastery)}%</b></span>
-        <span class:rw-ticker-warn={injuredCount > 0}>
+        <span class={injuredCount > 0 ? '[&>b]:text-[#ef4444]' : undefined}>
           OUT <b>{injuredCount}</b>
         </span>
       </div>
-      <div class="rw-ticker-right">
+      <div class="flex items-center gap-x-3.5 gap-y-1 whitespace-nowrap">
         {#if scoringLeaders.length > 0}
-          <span class="rw-ticker-kicker">LEADERS</span>
+          <span
+            class="rounded-[0.12rem] bg-[var(--rw-lime)] px-1 py-0.5 text-[0.5rem] font-extrabold text-[#0b0d10]"
+          >
+            LEADERS
+          </span>
           {#each scoringLeaders as entry (entry.rank)}
-            <span class="rw-ticker-item">
+            <span
+              class="text-[#c9ced8] [&>em]:text-[var(--rw-real)] [&>em]:not-italic [&>b]:text-white"
+            >
               <em>{entry.rank}</em>
               {entry.name} <b>{entry.displayValue}</b>
             </span>
           {/each}
         {:else if fixture !== null}
-          <span class="rw-ticker-kicker">NEXT</span>
-          <span class="rw-ticker-item">
+          <span
+            class="rounded-[0.12rem] bg-[var(--rw-lime)] px-1 py-0.5 text-[0.5rem] font-extrabold text-[#0b0d10]"
+          >
+            NEXT
+          </span>
+          <span
+            class="text-[#c9ced8] [&>em]:text-[var(--rw-real)] [&>em]:not-italic [&>b]:text-white"
+          >
             {fixture.userHome ? 'VS' : '@'}
             {fixture.opponentAbbreviation} · {fixture.label}
           </span>
         {:else}
-          <span class="rw-ticker-item">{userStatus}</span>
+          <span
+            class="text-[#c9ced8] [&>em]:text-[var(--rw-real)] [&>em]:not-italic [&>b]:text-white"
+          >
+            {userStatus}
+          </span>
         {/if}
       </div>
     </div>
   {/snippet}
 
   <!-- Compact History Pace Bar -->
-  <div class="rw-hub-pace" aria-label="History tracker">
-    <span class="rw-pace-label">VS HISTORY</span>
-    <span class="rw-pace-sim">
+  <div
+    class="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-[0.2rem] border border-[var(--rw-line-soft)] bg-[#121319] px-3 py-1.5 font-mono text-[0.58rem] font-bold tracking-[0.05em]"
+    aria-label="History tracker"
+  >
+    <span class="text-[var(--rw-dim)]">VS HISTORY</span>
+    <span
+      class="text-[var(--rw-ink)] [&>b]:text-[var(--rw-lime)] [&>em]:text-[var(--rw-muted)] [&>em]:not-italic"
+    >
       YOU <b>{tracker.wins}–{tracker.losses}</b>
       {#if tracker.gamesPlayed > 0}
         <em>({Math.round(tracker.winPace)}W PACE)</em>
       {/if}
     </span>
-    <div class="rw-pace-track" aria-hidden="true">
+    <div
+      class="relative h-1.5 min-w-16 flex-[1_1_6rem] rounded-full bg-[#232630]"
+      aria-hidden="true"
+    >
       <span
-        class="rw-pace-fill"
+        class="block h-full rounded-full bg-[linear-gradient(90deg,#94e829,#d4f536)] transition-[width] duration-[260ms]"
         style:width={`${tracker.gamesPlayed === 0 ? 0 : Math.min(100, (tracker.winPace / 82) * 100)}%`}
       ></span>
-      <i style:left={`${Math.min(100, (tracker.realWins / 82) * 100)}%`}></i>
+      <i
+        class="absolute -top-[0.18rem] -bottom-[0.18rem] w-0.5 bg-[var(--rw-real)] shadow-[0_0_0_2px_#121319]"
+        style:left={`${Math.min(100, (tracker.realWins / 82) * 100)}%`}
+      ></i>
     </div>
-    <span class="rw-pace-real">
+    <span class="text-[var(--rw-real)]">
       REAL <b>{tracker.realWins}–{tracker.realLosses}</b>
     </span>
   </div>
@@ -333,7 +365,7 @@
           Results from the games you just simulated. Press Escape or use Continue to close.
         </Dialog.Description>
       {/snippet}
-      <div class="rw-report-wrap" style={themeVars(scenario)}>
+      <div class="flex min-h-0 flex-[1_1_auto] flex-col" style={themeVars(scenario)}>
         <RewriteBlockReport
           {scenario}
           report={controller.blockReport}
@@ -347,7 +379,7 @@
     id={`rw-hub-panel-${tab}`}
     role="tabpanel"
     aria-labelledby={`rw-hub-tab-${tab}`}
-    class="rw-hub-panel"
+    class="min-w-0"
   >
     {#if tab === 'calendar'}
       <RewriteCalendar
@@ -391,10 +423,12 @@
         runs={controller.runs}
         onOpenReport={(runId) => void controller.openRun(runId)}
       />
-      <div class="rw-hub-danger-zone">
+      <div
+        class="mt-3.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded border border-red-500/30 bg-red-500/[0.08] px-3.5 py-3"
+      >
         <div>
-          <p class="rw-kicker">Run management</p>
-          <p class="rw-hub-danger-copy">
+          <p class="bcast-kicker">Run management</p>
+          <p class="mt-0.5 mb-0 text-[0.74rem] leading-[1.45] text-[var(--rw-muted)]">
             Abandoning deletes this active save and its season. Completed reports for this scenario
             stay on the shelf.
           </p>
@@ -414,23 +448,36 @@
   {#if controller.simulating && controller.progress !== null}
     {@const p = controller.progress}
     {@const pct = p.total > 0 ? Math.min(100, (p.completed / p.total) * 100) : 0}
-    <div class="rw-sim-dock" role="status" aria-live="polite">
-      <div class="rw-sim-dock-main">
-        <div class="rw-sim-dock-top">
-          <span class="rw-sim-dock-live">
-            <i></i>
+    <div
+      class="sticky bottom-2.5 z-[var(--z-dock,30)] flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded-[0.28rem] border-[1.5px] border-[#d4f536] bg-[rgb(12_13_18/0.96)] px-3.5 py-2.5 shadow-[0_18px_40px_-12px_rgb(0_0_0/0.9),0_0_0_1px_rgb(212_245_54/0.2)] backdrop-blur-md"
+      role="status"
+      aria-live="polite"
+    >
+      <div class="grid min-w-0 flex-[1_1_15rem] gap-1.5">
+        <div
+          class="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 font-mono text-[0.58rem] font-extrabold tracking-[0.08em]"
+        >
+          <span class="inline-flex items-center gap-1.5 text-[#d4f536]">
+            <i
+              class="h-2 w-2 animate-[rw-live-pulse_900ms_ease-in-out_infinite_alternate] rounded-full bg-[#d4f536]"
+            ></i>
             SIMULATING · {dateLabel}
           </span>
-          <span class="rw-sim-dock-rec">
+          <span class="text-white">
             {userRow?.wins ?? 0}–{userRow?.losses ?? 0}
           </span>
-          <span class="rw-sim-dock-count">{p.completed} / {p.total}</span>
+          <span class="ml-auto text-[var(--rw-muted)]">{p.completed} / {p.total}</span>
         </div>
-        <div class="rw-sim-dock-track">
-          <span style:width={`${pct}%`}></span>
+        <div class="h-1.5 overflow-hidden rounded-full bg-[#232632]">
+          <span
+            class="block h-full rounded-full bg-[linear-gradient(90deg,#94e829,#d4f536)] transition-[width] duration-150"
+            style:width={`${pct}%`}
+          ></span>
         </div>
         {#if p.latest}
-          <div class="rw-sim-dock-latest">
+          <div
+            class="flex items-center gap-1.5 font-mono text-[0.6rem] text-[#dcdfe6] [&>b]:rounded-[0.12rem] [&>b]:px-1 [&>b]:py-0.5 [&>b]:text-[0.54rem] [&>b]:font-extrabold [&>b]:text-white [&>b]:data-[won=false]:bg-[#b91c1c] [&>b]:data-[won=true]:bg-[#16a34a] [&>strong]:tabular-nums [&>strong]:text-white"
+          >
             <b data-won={p.latest.won ? 'true' : 'false'}>{p.latest.won ? 'W' : 'L'}</b>
             <span>
               {p.latest.slot > 0 ? `G${p.latest.slot}` : 'PLAYOFFS'} vs {p.latest
@@ -440,26 +487,28 @@
           </div>
         {/if}
       </div>
-      <div class="rw-sim-dock-controls">
-        <button
-          type="button"
-          class="rw-sim-speed"
+      <div class="flex items-center gap-1.5">
+        <Button
+          size="sm"
+          tone="secondary"
+          class="min-h-[2.2rem] font-mono text-[0.58rem] data-[fast=true]:border-[#d4f536] data-[fast=true]:bg-[rgb(212_245_54/0.18)] data-[fast=true]:text-[#d4f536]"
           data-fast={controller.simSpeed === 'fast' ? 'true' : undefined}
           onclick={() =>
             controller.setSimSpeed(controller.simSpeed === 'normal' ? 'fast' : 'normal')}
         >
           <FastForward size={13} aria-hidden="true" />
           {controller.simSpeed === 'fast' ? 'FAST' : '1×'}
-        </button>
-        <button
-          type="button"
-          class="rw-sim-stop"
+        </Button>
+        <Button
+          tone="danger"
+          size="sm"
+          class="min-h-[2.2rem] border-[#ef4444] bg-[#dc2626] font-display text-[0.86rem] font-extrabold tracking-[0.06em] text-white hover:bg-[#ef4444] disabled:cursor-wait"
           disabled={controller.stopRequested}
           onclick={() => controller.requestStopSim()}
         >
           <Square size={11} aria-hidden="true" />
           {controller.stopRequested ? 'STOPPING' : 'STOP'}
-        </button>
+        </Button>
       </div>
     </div>
   {/if}
@@ -492,14 +541,6 @@
     max-height: calc(100dvh - 2rem);
     overflow: hidden;
   }
-
-  .rw-report-wrap {
-    display: flex;
-    flex-direction: column;
-    flex: 1 1 auto;
-    min-height: 0;
-  }
-
   /* Narrow hub tabs scroll horizontally: fade the clipped edges so the
      scrollable row reads as scrollable instead of ending abruptly. */
   @media (max-width: 760px) {
@@ -520,156 +561,6 @@
       );
     }
   }
-
-  .rw-kicker {
-    margin: 0;
-    color: var(--rw-muted);
-    font-family: var(--font-mono);
-    font-size: 0.6rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-  }
-
-  /* History Pace Strip */
-  .rw-hub-pace {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.35rem 0.75rem;
-    padding: 0.42rem 0.75rem;
-    border: 1px solid var(--rw-line-soft);
-    border-radius: 0.2rem;
-    background: #121319;
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-  }
-
-  .rw-pace-label {
-    color: var(--rw-dim);
-  }
-
-  .rw-pace-sim {
-    color: var(--rw-ink);
-  }
-
-  .rw-pace-sim b {
-    color: var(--rw-lime);
-  }
-
-  .rw-pace-sim em {
-    color: var(--rw-muted);
-    font-style: normal;
-  }
-
-  .rw-pace-real {
-    color: var(--rw-real);
-  }
-
-  .rw-pace-track {
-    position: relative;
-    flex: 1 1 6rem;
-    min-width: 4rem;
-    height: 0.36rem;
-    border-radius: 999px;
-    background: #232630;
-  }
-
-  .rw-pace-fill {
-    display: block;
-    height: 100%;
-    border-radius: 999px;
-    background: linear-gradient(90deg, #94e829, #d4f536);
-    transition: width 260ms var(--ease-out, ease-out);
-  }
-
-  .rw-pace-track i {
-    position: absolute;
-    top: -0.18rem;
-    bottom: -0.18rem;
-    width: 2px;
-    background: var(--rw-real);
-    box-shadow: 0 0 0 2px #121319;
-  }
-
-  .rw-hub-panel {
-    min-width: 0;
-  }
-
-  .rw-hub-danger-zone {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.65rem 1rem;
-    margin-top: 0.9rem;
-    padding: 0.8rem 0.9rem;
-    border: 1px solid rgb(239 68 68 / 0.3);
-    border-radius: 0.25rem;
-    background: rgb(239 68 68 / 0.08);
-  }
-
-  .rw-hub-danger-copy {
-    margin: 0.2rem 0 0;
-    color: var(--rw-muted);
-    font-size: 0.74rem;
-    line-height: 1.45;
-  }
-
-  .rw-sim-dock {
-    position: sticky;
-    bottom: 0.65rem;
-    z-index: var(--z-dock, 30);
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.65rem 1rem;
-    padding: 0.7rem 0.9rem;
-    border: 1.5px solid #d4f536;
-    border-radius: 0.28rem;
-    background: rgb(12 13 18 / 0.96);
-    box-shadow:
-      0 18px 40px -12px rgb(0 0 0 / 0.9),
-      0 0 0 1px rgb(212 245 54 / 0.2);
-    backdrop-filter: blur(8px);
-  }
-
-  .rw-sim-dock-main {
-    display: grid;
-    gap: 0.35rem;
-    flex: 1 1 15rem;
-    min-width: 0;
-  }
-
-  .rw-sim-dock-top {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.45rem 0.85rem;
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-  }
-
-  .rw-sim-dock-live {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    color: #d4f536;
-  }
-
-  .rw-sim-dock-live i {
-    width: 0.45rem;
-    height: 0.45rem;
-    border-radius: 999px;
-    background: #d4f536;
-    animation: rw-live-pulse 900ms ease-in-out infinite alternate;
-  }
-
   @keyframes rw-live-pulse {
     from {
       opacity: 0.35;
@@ -679,174 +570,5 @@
       opacity: 1;
       transform: scale(1.15);
     }
-  }
-
-  .rw-sim-dock-rec {
-    color: #ffffff;
-  }
-
-  .rw-sim-dock-count {
-    margin-left: auto;
-    color: var(--rw-muted);
-  }
-
-  .rw-sim-dock-track {
-    height: 0.38rem;
-    border-radius: 999px;
-    background: #232632;
-    overflow: hidden;
-  }
-
-  .rw-sim-dock-track span {
-    display: block;
-    height: 100%;
-    border-radius: 999px;
-    background: linear-gradient(90deg, #94e829, #d4f536);
-    transition: width 160ms ease-out;
-  }
-
-  .rw-sim-dock-latest {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-    font-family: var(--font-mono);
-    font-size: 0.6rem;
-    color: #dcdfe6;
-  }
-
-  .rw-sim-dock-latest b {
-    padding: 0.08rem 0.3rem;
-    border-radius: 0.12rem;
-    font-size: 0.54rem;
-    font-weight: 800;
-  }
-
-  .rw-sim-dock-latest b[data-won='true'] {
-    background: #16a34a;
-    color: #ffffff;
-  }
-
-  .rw-sim-dock-latest b[data-won='false'] {
-    background: #b91c1c;
-    color: #ffffff;
-  }
-
-  .rw-sim-dock-latest strong {
-    color: #ffffff;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .rw-sim-dock-controls {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-  }
-
-  .rw-sim-speed {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-    min-height: 2.2rem;
-    padding: 0.3rem 0.65rem;
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    border-radius: 0.2rem;
-    background: #1b1d26;
-    color: #f8f9fb;
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 800;
-    cursor: pointer;
-  }
-
-  .rw-sim-speed[data-fast='true'] {
-    border-color: #d4f536;
-    background: rgb(212 245 54 / 0.18);
-    color: #d4f536;
-  }
-
-  .rw-sim-stop {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.32rem;
-    min-height: 2.2rem;
-    padding: 0.3rem 0.8rem;
-    border: 1px solid #ef4444;
-    border-radius: 0.2rem;
-    background: #dc2626;
-    color: #ffffff;
-    font-family: var(--font-display);
-    font-size: 0.86rem;
-    font-weight: 800;
-    letter-spacing: 0.06em;
-    cursor: pointer;
-  }
-
-  .rw-sim-stop:hover:not(:disabled) {
-    background: #ef4444;
-  }
-
-  .rw-sim-stop:disabled {
-    opacity: 0.6;
-    cursor: wait;
-  }
-
-  /* Broadcast Bottom Ticker Bar */
-  .rw-ticker {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.35rem 1rem;
-    padding: 0.48rem 0.75rem;
-    border: 1px solid var(--rw-line);
-    border-radius: 0.2rem;
-    background: #090a0e;
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    overflow-x: auto;
-  }
-
-  .rw-ticker-left,
-  .rw-ticker-right {
-    display: flex;
-    align-items: center;
-    gap: 0.35rem 0.85rem;
-    white-space: nowrap;
-  }
-
-  .rw-ticker-left span {
-    color: var(--rw-muted);
-  }
-
-  .rw-ticker-left b {
-    color: #ffffff;
-  }
-
-  .rw-ticker-warn b {
-    color: #ef4444;
-  }
-
-  .rw-ticker-kicker {
-    padding: 0.08rem 0.3rem;
-    border-radius: 0.12rem;
-    background: var(--rw-lime);
-    color: #0b0d10;
-    font-size: 0.5rem;
-    font-weight: 800;
-  }
-
-  .rw-ticker-item {
-    color: #c9ced8;
-  }
-
-  .rw-ticker-item em {
-    color: var(--rw-real);
-    font-style: normal;
-  }
-
-  .rw-ticker-item b {
-    color: #ffffff;
   }
 </style>

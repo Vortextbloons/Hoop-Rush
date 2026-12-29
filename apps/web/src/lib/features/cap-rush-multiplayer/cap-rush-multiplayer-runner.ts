@@ -22,6 +22,7 @@ import {
   OneShotWorkerRunner,
   type OneShotWorkerErrorMessages,
 } from '#lib/workers/one-shot-worker.js';
+import { LockCache } from '#lib/workers/worker-protocol.js';
 import { applyCapRushMultiplayerStatePatch } from './cap-rush-multiplayer-patch.js';
 import workerUrl from '../../../workers/cap-rush-multiplayer-worker.ts?worker&url';
 
@@ -231,9 +232,8 @@ export class CapRushMultiplayerProjectionRejection extends Error {
 
 export class CapRushMultiplayerRunner {
   private generation = 0;
-  private hydratedKey: string | null = null;
-  private cachedState: CapRushMultiplayerState | null = null;
-  private cachedDigest: string | null = null;
+  private readonly hydratedEnv = new LockCache<boolean>();
+  private readonly cachedState = new LockCache<CapRushMultiplayerState>();
   private readonly slotRunners: CapRushMultiplayerRunner[] = [];
   private readonly options: {
     timeoutMs?: number;
@@ -289,9 +289,8 @@ export class CapRushMultiplayerRunner {
         throw error;
       // A worker crash, timeout, cache loss, or a patch that failed validation drops the
       // hydrated catalog and cached state. Rehydrate and retry once with a full snapshot.
-      this.hydratedKey = null;
-      this.cachedState = null;
-      this.cachedDigest = null;
+      this.hydratedEnv.clear();
+      this.cachedState.clear();
       return this.projectOnce(input, true);
     }
   }
@@ -300,19 +299,19 @@ export class CapRushMultiplayerRunner {
     input: CapRushMultiplayerProjectionInput,
     snapshot: boolean,
   ): Promise<CapRushMultiplayerProjectionResult> {
-    if (this.hydratedKey !== environmentKey(input.environment))
+    if (!this.hydratedEnv.has(environmentKey(input.environment)))
       await this.hydrate(input.environment);
     this.generation += 1;
     for (const runner of this.slotRunners) runner.dispose();
+    const cachedDigest = this.cachedState.lockKey;
     const reuseDigest =
       !input.verifyLog &&
       !snapshot &&
-      this.cachedState !== null &&
-      this.cachedDigest !== null &&
+      cachedDigest !== null &&
       (input.baseDigest === undefined
-        ? input.state === this.cachedState
-        : input.baseDigest === this.cachedDigest)
-        ? this.cachedDigest
+        ? input.state === this.cachedState.peek(cachedDigest)
+        : input.baseDigest === cachedDigest)
+        ? cachedDigest
         : null;
     const payload: CapRushMultiplayerWorkerProjectInput =
       reuseDigest !== null
@@ -345,26 +344,19 @@ export class CapRushMultiplayerRunner {
   ): CapRushMultiplayerProjectionResult {
     let state = response.state;
     if (state === undefined) {
-      if (
-        this.cachedState === null ||
-        baseDigest === null ||
-        this.cachedDigest !== baseDigest ||
-        response.baseDigest !== baseDigest ||
-        response.patch === undefined
-      )
+      const base = baseDigest === null ? undefined : this.cachedState.peek(baseDigest);
+      if (base === undefined || response.baseDigest !== baseDigest || response.patch === undefined)
         throw new Error('cap rush multiplayer projection patch base diverged');
-      state = applyCapRushMultiplayerStatePatch(this.cachedState, response.patch);
+      state = applyCapRushMultiplayerStatePatch(base, response.patch);
     }
-    this.cachedState = state;
-    this.cachedDigest = response.stateDigest;
+    this.cachedState.set(response.stateDigest, state);
     return { state, stateDigest: response.stateDigest };
   }
 
   private async hydrate(environment: CapRushMultiplayerEnvironment): Promise<void> {
     await this.transport.run({ environment });
-    this.hydratedKey = environmentKey(environment);
-    this.cachedState = null;
-    this.cachedDigest = null;
+    this.hydratedEnv.set(environmentKey(environment), true);
+    this.cachedState.clear();
   }
 
   async verifyLog(

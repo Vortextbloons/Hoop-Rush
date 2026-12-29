@@ -462,10 +462,6 @@ export function rewriteGameplanPreview(
 
 export { REWRITE_DEFAULT_GAMEPLAN };
 
-export function clampGameplanValue(value: number): number {
-  return clamp(Math.round(value), 0, 4);
-}
-
 /**
  * Applies a coaching change to a run (the command the web layer issues before
  * persisting). Changing system re-derives identity fit from games played and

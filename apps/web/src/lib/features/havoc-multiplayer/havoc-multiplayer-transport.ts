@@ -13,7 +13,6 @@ import {
   havocMultiplayerRoomSettingsSchema,
   havocMultiplayerRoomSnapshotSchema,
   havocMultiplayerSeriesSnapshotSchema,
-  havocMultiplayerTransientEventSchema,
   havocMultiplayerVariantSchema,
   havocMultiplayerVersionLocksSchema,
   havocMultiplayerVerificationReceiptSchema,
@@ -454,7 +453,6 @@ export function createHavocMultiplayerTransport(
       commandColumns: COMMAND_COLUMNS,
       syncMode: 'havoc',
       topic: (roomId) => `havoc-multiplayer-room-${roomId}`,
-      transientTopic: (roomId) => `havoc-multiplayer:${roomId}`,
       codeSchema: havocMultiplayerRoomCodeSchema,
       commandSchema: havocMultiplayerCommandSchema,
       commandSchemaVersion: HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION,
@@ -489,7 +487,6 @@ export function createHavocMultiplayerTransport(
       verificationReceiptId: (receipt) => (receipt as { receiptId: string }).receiptId,
       timeoutReceipt: (timeout) => makeTimeoutReceiptWithoutOrdinal(timeout),
       parsePhase: (value) => havocMultiplayerPhaseSchema.parse(value),
-      transientEventSchema: havocMultiplayerTransientEventSchema,
       sync: async (client, roomId, afterOrdinal) => {
         const cached = acceptedLog?.roomId === roomId ? acceptedLog.rows : [];
         const cursor = afterOrdinal >= 0 && cached.length === afterOrdinal + 1 ? afterOrdinal : -1;

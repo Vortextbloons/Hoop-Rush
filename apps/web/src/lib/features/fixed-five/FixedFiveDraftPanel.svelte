@@ -21,7 +21,6 @@
   import DraftSlotPickerHost from '#lib/components/draft/DraftSlotPickerHost.svelte';
   import { DraftSlotPickerState } from '#lib/draft-setup.svelte.js';
   import FixedFiveTurnTakeover from '#lib/features/fixed-five/FixedFiveTurnTakeover.svelte';
-  import { arenaPickSlam } from '#lib/arena-sound.js';
   import { poolSortLabel, sortDraftRows, type DraftPresentation } from '#lib/draft-presentation.js';
   import {
     heuristicDraftPoolReport,
@@ -543,7 +542,6 @@
       const latest = myPicks[myPicks.length - 1];
       if (latest) {
         slamName = displayNameOf(latest.playerId);
-        arenaPickSlam();
       }
     }
     lastSlamCount = count;

@@ -4,7 +4,6 @@ import {
   commandIdSchema,
   contentHashSchema,
   defaultHavocMultiplayerVersionLocks,
-  havocMultiplayerTransientEventSchema,
   havocMultiplayerVerificationReceiptSchema,
   idSchema,
   seedSchema,
@@ -464,45 +463,6 @@ describe('havoc multiplayer supabase transport protocol pins', () => {
     await waitFor(() => {
       expect(channel?.unsubscribed).toBe(true);
       expect(harness.removedChannels).toContain(`havoc-multiplayer-room-${ROOM_ID}`);
-    });
-  });
-
-  it('transient broadcasts use the private havoc topic and event name', async () => {
-    const { harness, transport } = setupTransport();
-    const events: unknown[] = [];
-    const subscription = transport.subscribeTransient(ROOM_ID, (event) => {
-      events.push(event);
-    });
-    await waitFor(() => {
-      expect(harness.channels).toHaveLength(1);
-    });
-    const channel = harness.channels[0];
-    expect(channel?.topic).toBe(`havoc-multiplayer:${ROOM_ID}`);
-    expect(channel?.options).toEqual({ config: { private: true, broadcast: { self: false } } });
-    expect(channel?.broadcastHandlers.map((handler) => handler.event)).toEqual(['transient']);
-
-    const event = havocMultiplayerTransientEventSchema.parse({
-      kind: 'reaction',
-      participantId: 'p1',
-      turnOrdinal: 2,
-      reaction: 'hype',
-      sentAtMs: 1_700_000_000_000,
-    });
-    const published = await transport.publishTransient(ROOM_ID, event);
-    expect(published).toBe(true);
-    expect(harness.broadcastSends).toEqual([
-      {
-        topic: `havoc-multiplayer:${ROOM_ID}`,
-        message: { type: 'broadcast', event: 'transient', payload: event },
-      },
-    ]);
-
-    channel?.triggerBroadcast(event);
-    expect(events).toEqual([event]);
-
-    subscription.unsubscribe();
-    await waitFor(() => {
-      expect(channel?.unsubscribed).toBe(true);
     });
   });
 

@@ -16,6 +16,7 @@
     type PlayerStatsSort,
   } from '#lib/components/player-stats-table.js';
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
+  import Panel from '#lib/components/ui/Panel.svelte';
   import PlayerFace from '#lib/components/PlayerFace.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import { formatPct, formatSigned, tierLabel } from './rewrite-presentation.js';
@@ -265,17 +266,25 @@
   ]);
 </script>
 
-<div class="rw-tstats">
-  <header class="rw-ts-hero">
-    <div class="rw-ts-team">
+<div class="grid gap-3.5 text-[var(--rw-ink)]">
+  <header
+    class="flex flex-wrap items-center justify-between gap-x-5 gap-y-3.5 rounded border border-[var(--rw-line)] bg-[linear-gradient(95deg,color-mix(in_oklab,var(--rw-accent)_22%,#15161e)_0%,#14151c_55%)] px-4 py-3.5"
+  >
+    <div class="flex items-center gap-3">
       <TeamLogo {team} seasonKey={scenario.seasonKey} size="lg" eager className="rw-logo" />
       <div>
-        <p class="rw-kicker">TEAM STATS &amp; BOX TOTALS · {scenario.seasonKey}</p>
-        <h2 class="rw-ts-title">{team.displayName}</h2>
-        <p class="rw-ts-sub">
+        <p class="bcast-kicker">TEAM STATS &amp; BOX TOTALS · {scenario.seasonKey}</p>
+        <h2
+          class="mt-0.5 mb-0 font-display text-[clamp(1.5rem,3vw,2.2rem)] leading-[0.95] font-extrabold uppercase"
+        >
+          {team.displayName}
+        </h2>
+        <p
+          class="mt-1 mb-0 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-mono text-[0.58rem] font-bold text-[var(--rw-muted)] [&>b]:text-[var(--rw-dim)]"
+        >
           <span>{stats.games} GP</span>
           <b>·</b>
-          <span class="rw-gold">REAL {team.realWins}–{team.realLosses}</span>
+          <span class="text-[var(--rw-real)]">REAL {team.realWins}–{team.realLosses}</span>
           <b>·</b>
           <span>HOME {stats.homeWins}–{stats.homeLosses}</span>
           <b>·</b>
@@ -284,20 +293,28 @@
       </div>
     </div>
 
-    <div class="rw-ts-quick">
-      <div class="rw-ts-kpi">
+    <div class="flex flex-wrap gap-2">
+      <div
+        class="grid min-w-[4.2rem] justify-items-center rounded-[0.22rem] border border-[var(--rw-line)] bg-[#101116] px-2.5 py-1.5 leading-none [&>span]:font-mono [&>span]:text-[0.48rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:mt-0.5 [&>strong]:font-display [&>strong]:text-[1.35rem] [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[strk=down]:text-[#f87171] [&>strong]:data-[strk=up]:text-[#4ade80]"
+      >
         <span>W–L</span>
         <strong>{stats.wins}–{stats.losses}</strong>
       </div>
-      <div class="rw-ts-kpi">
+      <div
+        class="grid min-w-[4.2rem] justify-items-center rounded-[0.22rem] border border-[var(--rw-line)] bg-[#101116] px-2.5 py-1.5 leading-none [&>span]:font-mono [&>span]:text-[0.48rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:mt-0.5 [&>strong]:font-display [&>strong]:text-[1.35rem] [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[strk=down]:text-[#f87171] [&>strong]:data-[strk=up]:text-[#4ade80]"
+      >
         <span>PCT</span>
         <strong>{winPctLabel}</strong>
       </div>
-      <div class="rw-ts-kpi">
+      <div
+        class="grid min-w-[4.2rem] justify-items-center rounded-[0.22rem] border border-[var(--rw-line)] bg-[#101116] px-2.5 py-1.5 leading-none [&>span]:font-mono [&>span]:text-[0.48rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:mt-0.5 [&>strong]:font-display [&>strong]:text-[1.35rem] [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[strk=down]:text-[#f87171] [&>strong]:data-[strk=up]:text-[#4ade80]"
+      >
         <span>LAST 10</span>
         <strong>{lastTen.wins}–{lastTen.losses}</strong>
       </div>
-      <div class="rw-ts-kpi">
+      <div
+        class="grid min-w-[4.2rem] justify-items-center rounded-[0.22rem] border border-[var(--rw-line)] bg-[#101116] px-2.5 py-1.5 leading-none [&>span]:font-mono [&>span]:text-[0.48rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:mt-0.5 [&>strong]:font-display [&>strong]:text-[1.35rem] [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[strk=down]:text-[#f87171] [&>strong]:data-[strk=up]:text-[#4ade80]"
+      >
         <span>STREAK</span>
         <strong
           data-strk={userRow && userRow.streak > 0
@@ -312,111 +329,159 @@
     </div>
   </header>
 
-  <section class="rw-ts-tiles" aria-label="Team per-game averages">
-    <div class="rw-ts-tile">
+  <section
+    class="grid grid-cols-3 gap-1.5 min-[640px]:grid-cols-6 min-[1080px]:grid-cols-12"
+    aria-label="Team per-game averages"
+  >
+    <div
+      class="grid gap-0.5 rounded-[0.22rem] border border-[var(--rw-line)] bg-[var(--rw-bg-elev)] px-2 py-2 text-center [&>span]:font-mono [&>span]:text-[0.48rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:font-display [&>strong]:text-[1.25rem] [&>strong]:leading-none [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[sign=down]:text-[#f87171] [&>strong]:data-[sign=up]:text-[#4ade80]"
+    >
       <span>PPG</span><strong>{stats.games === 0 ? '—' : ppg.toFixed(1)}</strong>
     </div>
-    <div class="rw-ts-tile">
+    <div
+      class="grid gap-0.5 rounded-[0.22rem] border border-[var(--rw-line)] bg-[var(--rw-bg-elev)] px-2 py-2 text-center [&>span]:font-mono [&>span]:text-[0.48rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:font-display [&>strong]:text-[1.25rem] [&>strong]:leading-none [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[sign=down]:text-[#f87171] [&>strong]:data-[sign=up]:text-[#4ade80]"
+    >
       <span>OPP PPG</span><strong>{stats.games === 0 ? '—' : oppPpg.toFixed(1)}</strong>
     </div>
-    <div class="rw-ts-tile">
+    <div
+      class="grid gap-0.5 rounded-[0.22rem] border border-[var(--rw-line)] bg-[var(--rw-bg-elev)] px-2 py-2 text-center [&>span]:font-mono [&>span]:text-[0.48rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:font-display [&>strong]:text-[1.25rem] [&>strong]:leading-none [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[sign=down]:text-[#f87171] [&>strong]:data-[sign=up]:text-[#4ade80]"
+    >
       <span>NET RTG</span>
       <strong data-sign={stats.netRtg > 0 ? 'up' : stats.netRtg < 0 ? 'down' : undefined}>
         {stats.games === 0 ? '—' : formatSigned(stats.netRtg)}
       </strong>
     </div>
-    <div class="rw-ts-tile">
+    <div
+      class="grid gap-0.5 rounded-[0.22rem] border border-[var(--rw-line)] bg-[var(--rw-bg-elev)] px-2 py-2 text-center [&>span]:font-mono [&>span]:text-[0.48rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:font-display [&>strong]:text-[1.25rem] [&>strong]:leading-none [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[sign=down]:text-[#f87171] [&>strong]:data-[sign=up]:text-[#4ade80]"
+    >
       <span>REB</span><strong>
         {rosterStats.totals.games === 0 ? '—' : rosterStats.totals.reboundsPerGame.toFixed(1)}
       </strong>
     </div>
-    <div class="rw-ts-tile">
+    <div
+      class="grid gap-0.5 rounded-[0.22rem] border border-[var(--rw-line)] bg-[var(--rw-bg-elev)] px-2 py-2 text-center [&>span]:font-mono [&>span]:text-[0.48rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:font-display [&>strong]:text-[1.25rem] [&>strong]:leading-none [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[sign=down]:text-[#f87171] [&>strong]:data-[sign=up]:text-[#4ade80]"
+    >
       <span>AST</span><strong>
         {rosterStats.totals.games === 0 ? '—' : rosterStats.totals.assistsPerGame.toFixed(1)}
       </strong>
     </div>
-    <div class="rw-ts-tile">
+    <div
+      class="grid gap-0.5 rounded-[0.22rem] border border-[var(--rw-line)] bg-[var(--rw-bg-elev)] px-2 py-2 text-center [&>span]:font-mono [&>span]:text-[0.48rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:font-display [&>strong]:text-[1.25rem] [&>strong]:leading-none [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[sign=down]:text-[#f87171] [&>strong]:data-[sign=up]:text-[#4ade80]"
+    >
       <span>FG%</span><strong>
         {rosterStats.totals.games === 0 ? '—' : formatPct(rosterStats.totals.fieldGoalPct, 1)}
       </strong>
     </div>
-    <div class="rw-ts-tile">
+    <div
+      class="grid gap-0.5 rounded-[0.22rem] border border-[var(--rw-line)] bg-[var(--rw-bg-elev)] px-2 py-2 text-center [&>span]:font-mono [&>span]:text-[0.48rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:font-display [&>strong]:text-[1.25rem] [&>strong]:leading-none [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[sign=down]:text-[#f87171] [&>strong]:data-[sign=up]:text-[#4ade80]"
+    >
       <span>3P%</span><strong>
         {rosterStats.totals.games === 0 ? '—' : formatPct(rosterStats.totals.threePointPct, 1)}
       </strong>
     </div>
-    <div class="rw-ts-tile">
+    <div
+      class="grid gap-0.5 rounded-[0.22rem] border border-[var(--rw-line)] bg-[var(--rw-bg-elev)] px-2 py-2 text-center [&>span]:font-mono [&>span]:text-[0.48rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:font-display [&>strong]:text-[1.25rem] [&>strong]:leading-none [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[sign=down]:text-[#f87171] [&>strong]:data-[sign=up]:text-[#4ade80]"
+    >
       <span>FT%</span><strong>
         {rosterStats.totals.games === 0 ? '—' : formatPct(rosterStats.totals.freeThrowPct, 1)}
       </strong>
     </div>
-    <div class="rw-ts-tile">
+    <div
+      class="grid gap-0.5 rounded-[0.22rem] border border-[var(--rw-line)] bg-[var(--rw-bg-elev)] px-2 py-2 text-center [&>span]:font-mono [&>span]:text-[0.48rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:font-display [&>strong]:text-[1.25rem] [&>strong]:leading-none [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[sign=down]:text-[#f87171] [&>strong]:data-[sign=up]:text-[#4ade80]"
+    >
       <span>STL</span><strong>
         {rosterStats.totals.games === 0 ? '—' : rosterStats.totals.stealsPerGame.toFixed(1)}
       </strong>
     </div>
-    <div class="rw-ts-tile">
+    <div
+      class="grid gap-0.5 rounded-[0.22rem] border border-[var(--rw-line)] bg-[var(--rw-bg-elev)] px-2 py-2 text-center [&>span]:font-mono [&>span]:text-[0.48rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:font-display [&>strong]:text-[1.25rem] [&>strong]:leading-none [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[sign=down]:text-[#f87171] [&>strong]:data-[sign=up]:text-[#4ade80]"
+    >
       <span>BLK</span><strong>
         {rosterStats.totals.games === 0 ? '—' : rosterStats.totals.blocksPerGame.toFixed(1)}
       </strong>
     </div>
-    <div class="rw-ts-tile">
+    <div
+      class="grid gap-0.5 rounded-[0.22rem] border border-[var(--rw-line)] bg-[var(--rw-bg-elev)] px-2 py-2 text-center [&>span]:font-mono [&>span]:text-[0.48rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:font-display [&>strong]:text-[1.25rem] [&>strong]:leading-none [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[sign=down]:text-[#f87171] [&>strong]:data-[sign=up]:text-[#4ade80]"
+    >
       <span>TOV</span><strong>
         {rosterStats.totals.games === 0 ? '—' : rosterStats.totals.turnoversPerGame.toFixed(1)}
       </strong>
     </div>
-    <div class="rw-ts-tile">
+    <div
+      class="grid gap-0.5 rounded-[0.22rem] border border-[var(--rw-line)] bg-[var(--rw-bg-elev)] px-2 py-2 text-center [&>span]:font-mono [&>span]:text-[0.48rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:font-display [&>strong]:text-[1.25rem] [&>strong]:leading-none [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[sign=down]:text-[#f87171] [&>strong]:data-[sign=up]:text-[#4ade80]"
+    >
       <span>PACE</span><strong>{stats.games === 0 ? '—' : stats.pace.toFixed(1)}</strong>
     </div>
   </section>
 
-  <section class="rw-ts-panel" aria-label="Simulated vs real team ratings">
-    <div class="rw-ts-panel-head">
+  <Panel as="section" padding="sm" class="grid gap-3" aria-label="Simulated vs real team ratings">
+    <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
       <div>
-        <p class="rw-kicker">PROFILE COMPARISON</p>
-        <h3>Your Team vs Real {scenario.seasonKey}</h3>
+        <p class="bcast-kicker">PROFILE COMPARISON</p>
+        <h3 class="mt-0.5 mb-0 font-display text-[1.32rem] leading-none font-extrabold uppercase">
+          Your Team vs Real {scenario.seasonKey}
+        </h3>
       </div>
-      <div class="rw-ts-legend">
-        <span><i data-k="sim"></i>YOUR SIM</span>
-        <span><i data-k="real"></i>REAL</span>
+      <div
+        class="flex gap-3.5 font-mono text-[0.54rem] font-extrabold text-[var(--rw-muted)] [&>span]:inline-flex [&>span]:items-center [&>span]:gap-1.5 [&_i]:inline-block [&_i]:h-1.5 [&_i]:w-2.5 [&_i]:rounded-full"
+      >
+        <span><i class="bg-[#d4f536]" data-k="sim"></i>YOUR SIM</span>
+        <span><i class="bg-[#f5b82e]" data-k="real"></i>REAL</span>
       </div>
     </div>
 
-    <div class="rw-cmp-grid">
+    <div class="grid gap-2.5 [grid-template-columns:repeat(auto-fit,minmax(12rem,1fr))]">
       {#each compareRows as r (r.label)}
-        <div class="rw-cmp-card">
-          <div class="rw-cmp-top">
-            <span class="rw-cmp-label">{r.label}</span>
-            <div class="rw-cmp-vals">
+        <div
+          class="grid gap-1.5 rounded-[0.22rem] border border-[var(--rw-line-soft)] bg-[#111218] px-3 py-2.5"
+        >
+          <div class="flex items-baseline justify-between gap-2">
+            <span
+              class="font-mono text-[0.54rem] font-extrabold tracking-[0.08em] text-[var(--rw-dim)]"
+            >
+              {r.label}
+            </span>
+            <div
+              class="flex items-baseline gap-1.5 font-mono text-[0.56rem] [&>strong]:font-display [&>strong]:text-[1.15rem] [&>strong]:leading-none [&>strong]:font-extrabold [&>strong]:text-white [&>strong]:data-[better=false]:text-[#f87171] [&>strong]:data-[better=true]:text-[#4ade80]"
+            >
               <strong
                 data-better={r.better === true ? 'true' : r.better === false ? 'false' : undefined}
               >
                 {r.sim}
               </strong>
-              <span class="rw-gold">vs {r.real}</span>
+              <span class="text-[var(--rw-real)]">vs {r.real}</span>
             </div>
           </div>
-          <div class="rw-cmp-bars" aria-hidden="true">
-            <div class="rw-cmp-track">
-              <span class="rw-cmp-sim" style:width={`${stats.games === 0 ? 0 : r.simPct}%`}></span>
+          <div class="grid gap-1" aria-hidden="true">
+            <div class="h-1.5 overflow-hidden rounded-full bg-[#232632]">
+              <span
+                class="block h-full rounded-full bg-[#d4f536]"
+                style:width={`${stats.games === 0 ? 0 : r.simPct}%`}
+              ></span>
             </div>
-            <div class="rw-cmp-track">
-              <span class="rw-cmp-real" style:width={`${r.realPct}%`}></span>
+            <div class="h-1.5 overflow-hidden rounded-full bg-[#232632]">
+              <span class="block h-full rounded-full bg-[#f5b82e]" style:width={`${r.realPct}%`}
+              ></span>
             </div>
           </div>
         </div>
       {/each}
     </div>
-  </section>
+  </Panel>
 
-  <section class="rw-ts-panel" aria-labelledby="rw-ts-players-title">
-    <div class="rw-ts-panel-head">
+  <Panel as="section" padding="sm" class="grid gap-3" aria-labelledby="rw-ts-players-title">
+    <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
       <div>
-        <p class="rw-kicker">
+        <p class="bcast-kicker inline-flex items-center gap-1.5">
           <BarChart3 size={12} aria-hidden="true" />
           PLAYER STATS · TAP HEADER TO SORT
         </p>
-        <h3 id="rw-ts-players-title">{team.displayName} Roster Ledger</h3>
+        <h3
+          id="rw-ts-players-title"
+          class="mt-0.5 mb-0 font-display text-[1.32rem] leading-none font-extrabold uppercase"
+        >
+          {team.displayName} Roster Ledger
+        </h3>
       </div>
     </div>
 
@@ -481,319 +546,21 @@
         </span>
       {/snippet}
     </PlayerStatsSection>
-  </section>
+  </Panel>
 </div>
 
 <style>
-  .rw-kicker {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    margin: 0;
-    color: var(--rw-dim);
-    font-family: var(--font-mono);
-    font-size: 0.54rem;
-    font-weight: 800;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-  }
-
-  .rw-gold {
-    color: var(--rw-real) !important;
-  }
-
-  .rw-tstats {
-    display: grid;
-    gap: 0.85rem;
-    color: var(--rw-ink);
-  }
-
-  .rw-ts-hero {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.85rem 1.25rem;
-    padding: 0.85rem 1rem;
-    border: 1px solid var(--rw-line);
-    border-radius: 0.28rem;
-    background: linear-gradient(
-      95deg,
-      color-mix(in oklab, var(--rw-accent) 22%, #15161e) 0%,
-      #14151c 55%
-    );
-  }
-
-  .rw-ts-team {
-    display: flex;
-    align-items: center;
-    gap: 0.8rem;
-  }
-
-  .rw-ts-title {
-    margin: 0.1rem 0 0;
-    font-family: var(--font-display);
-    font-size: clamp(1.5rem, 3vw, 2.2rem);
-    font-weight: 800;
-    line-height: 0.95;
-    text-transform: uppercase;
-  }
-
-  .rw-ts-sub {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.2rem 0.45rem;
-    margin: 0.25rem 0 0;
-    color: var(--rw-muted);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 700;
-  }
-
-  .rw-ts-sub b {
-    color: var(--rw-dim);
-  }
-
-  .rw-ts-quick {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-  }
-
-  .rw-ts-kpi {
-    display: grid;
-    justify-items: center;
-    min-width: 4.2rem;
-    padding: 0.4rem 0.65rem;
-    border: 1px solid var(--rw-line);
-    border-radius: 0.22rem;
-    background: #101116;
-    line-height: 1;
-  }
-
-  .rw-ts-kpi span {
-    color: var(--rw-dim);
-    font-family: var(--font-mono);
-    font-size: 0.48rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-  }
-
-  .rw-ts-kpi strong {
-    margin-top: 0.16rem;
-    font-family: var(--font-display);
-    font-size: 1.35rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .rw-ts-kpi strong[data-strk='up'] {
-    color: #4ade80;
-  }
-  .rw-ts-kpi strong[data-strk='down'] {
-    color: #f87171;
-  }
-
-  .rw-ts-tiles {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.4rem;
-  }
-
-  @media (min-width: 640px) {
-    .rw-ts-tiles {
-      grid-template-columns: repeat(6, minmax(0, 1fr));
-    }
-  }
-
-  @media (min-width: 1080px) {
-    .rw-ts-tiles {
-      grid-template-columns: repeat(12, minmax(0, 1fr));
-    }
-  }
-
-  .rw-ts-tile {
-    display: grid;
-    gap: 0.12rem;
-    padding: 0.52rem 0.55rem;
-    border: 1px solid var(--rw-line);
-    border-radius: 0.22rem;
-    background: var(--rw-bg-elev);
-    text-align: center;
-  }
-
-  .rw-ts-tile span {
-    color: var(--rw-dim);
-    font-family: var(--font-mono);
-    font-size: 0.48rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-  }
-
-  .rw-ts-tile strong {
-    font-family: var(--font-display);
-    font-size: 1.25rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-    line-height: 1;
-  }
-
-  .rw-ts-tile strong[data-sign='up'] {
-    color: #4ade80;
-  }
-  .rw-ts-tile strong[data-sign='down'] {
-    color: #f87171;
-  }
-
-  .rw-ts-panel {
-    display: grid;
-    gap: 0.75rem;
-    min-width: 0;
-    padding: 0.9rem 1rem;
-    border: 1px solid var(--rw-line);
-    border-radius: 0.28rem;
-    background: var(--rw-bg-elev);
-  }
-
-  .rw-ts-panel-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 0.55rem 1rem;
-  }
-
-  .rw-ts-panel-head h3 {
-    margin: 0.12rem 0 0;
-    font-family: var(--font-display);
-    font-size: 1.32rem;
-    font-weight: 800;
-    line-height: 1;
-    text-transform: uppercase;
-  }
-
-  .rw-ts-legend {
-    display: flex;
-    gap: 0.85rem;
-    font-family: var(--font-mono);
-    font-size: 0.54rem;
-    font-weight: 800;
-    color: var(--rw-muted);
-  }
-
-  .rw-ts-legend span {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-  }
-
-  .rw-ts-legend i {
-    display: inline-block;
-    width: 0.65rem;
-    height: 0.3rem;
-    border-radius: 999px;
-  }
-
-  .rw-ts-legend i[data-k='sim'] {
-    background: #d4f536;
-  }
-  .rw-ts-legend i[data-k='real'] {
-    background: #f5b82e;
-  }
-
-  .rw-cmp-grid {
-    display: grid;
-    gap: 0.6rem;
-    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-  }
-
-  .rw-cmp-card {
-    display: grid;
-    gap: 0.42rem;
-    padding: 0.6rem 0.72rem;
-    border: 1px solid var(--rw-line-soft);
-    border-radius: 0.22rem;
-    background: #111218;
-  }
-
-  .rw-cmp-top {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.5rem;
-  }
-
-  .rw-cmp-label {
-    color: var(--rw-dim);
-    font-family: var(--font-mono);
-    font-size: 0.54rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-  }
-
-  .rw-cmp-vals {
-    display: flex;
-    align-items: baseline;
-    gap: 0.35rem;
-    font-family: var(--font-mono);
-    font-size: 0.56rem;
-  }
-
-  .rw-cmp-vals strong {
-    color: #ffffff;
-    font-family: var(--font-display);
-    font-size: 1.15rem;
-    font-weight: 800;
-    line-height: 1;
-  }
-
-  .rw-cmp-vals strong[data-better='true'] {
-    color: #4ade80;
-  }
-  .rw-cmp-vals strong[data-better='false'] {
-    color: #f87171;
-  }
-
-  .rw-cmp-bars {
-    display: grid;
-    gap: 0.22rem;
-  }
-
-  .rw-cmp-track {
-    height: 0.32rem;
-    border-radius: 999px;
-    background: #232632;
-    overflow: hidden;
-  }
-
-  .rw-cmp-sim {
-    display: block;
-    height: 100%;
-    background: #d4f536;
-    border-radius: 999px;
-  }
-
-  .rw-cmp-real {
-    display: block;
-    height: 100%;
-    background: #f5b82e;
-    border-radius: 999px;
-  }
-
-  /* Selected-player highlight over the shared stats table. */
+  /* Selected-player highlight over the shared stats table (unique lime row). */
   :global(.rw-row-selected) {
     background: #d4f536 !important;
     color: #0b0d10 !important;
   }
-
   :global(.rw-row-selected th),
   :global(.rw-row-selected td),
   :global(.rw-row-selected .ui-stats-player-name),
   :global(.rw-row-selected .ui-stats-player-meta) {
     color: #0b0d10 !important;
   }
-
   :global(.rw-row-selected .rw-face) {
     border-color: #0b0d10 !important;
   }

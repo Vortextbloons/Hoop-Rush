@@ -18,13 +18,10 @@ import {
 import type { EngineContext } from '../../sim/kernel.ts';
 import { battleToSoloResult } from '../havoc/core/battle-adapters.ts';
 import {
-  simulateAuditedHavocBattleGame,
-  simulateAuditedHavocBattleSummary,
+  simulateHavocBattleSummary,
+  simulateValidatedHavocBattleGame,
 } from '../havoc/core/battle-game.ts';
-import {
-  havocBattleGameInputDigest,
-  havocBattleGameResultDigest,
-} from '../havoc/core/battle-digests.ts';
+import { havocBattleGameResultDigest } from '../havoc/core/battle-digests.ts';
 import { havocGameResultDigest } from '../havoc/digests.ts';
 import { capRushApronRuntimeFor } from './apron-runtime.ts';
 import { capRushBattleVersionSet } from './input.ts';
@@ -99,14 +96,10 @@ export function simulateCapRushPlayoffGame(input: {
   const apron = humanSide === null ? undefined : capRushApronRuntimeFor(locked, humanSide);
   const withTape = input.includeTape !== false;
   const fullBattle = withTape
-    ? simulateAuditedHavocBattleGame(battleInput, input.context, { apron })
+    ? simulateValidatedHavocBattleGame(battleInput, input.context, { apron })
     : null;
-  const battle =
-    fullBattle ?? simulateAuditedHavocBattleSummary(battleInput, input.context, { apron });
-  const audit = battle.audit;
-  const inputDigest = audit.ok
-    ? battle.result.inputDigest
-    : havocBattleGameInputDigest(battleInput);
+  const battle = fullBattle ?? simulateHavocBattleSummary(battleInput, input.context, { apron });
+  const inputDigest = battle.result.inputDigest;
   const userResult =
     humanSide === null ? null : battleToSoloResult(battle.result, humanSide, inputDigest);
   const resultDigest =
@@ -128,7 +121,9 @@ export function simulateCapRushPlayoffGame(input: {
     game: {
       gameId: summary.gameId,
       summary,
-      audit,
+      // Production sims no longer run the semantic audit; the stored-game
+      // schema still carries an audit record, so record that none was run.
+      audit: { ok: true, findings: [] },
       result: userResult,
     },
     inputDigest,

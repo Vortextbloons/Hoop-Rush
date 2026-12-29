@@ -11,7 +11,8 @@ export interface RoomSessionTransport<TSnapshot, TMembership, TTransient> {
     onSnapshot: () => void,
     onError: (error: unknown) => void,
   ): { unsubscribe: () => void };
-  subscribeTransient(
+  /** Optional only for Fixed Five's stub transport; no room subscribes. */
+  subscribeTransient?(
     roomId: string,
     listener: (event: TTransient) => void,
   ): { unsubscribe: () => void };

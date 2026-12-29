@@ -261,11 +261,13 @@ function must<T>(value: T | null | undefined, label: string): T {
   return value;
 }
 
-let scheduledFrames: FrameRequestCallback[] = [];
+function beginPlayback(h: Harness): void {
+  h.session.beginPlayback();
+  h.session.advancePlayback(0);
+}
 
-function tickFrame(): void {
-  const frame = scheduledFrames.at(-1);
-  if (frame) frame(Date.now());
+function advancePlayback(h: Harness, deltaMs: number): void {
+  h.session.advancePlayback(deltaMs);
 }
 
 async function createHarness(seed: string): Promise<Harness> {
@@ -386,7 +388,7 @@ async function reachBroadcast(h: Harness, gameNumber: number): Promise<void> {
 async function finishPlayback(h: Harness): Promise<void> {
   for (let frame = 0; frame < 9; frame += 1) {
     vi.advanceTimersByTime(1000);
-    tickFrame();
+    advancePlayback(h, 1000);
     await flushMicrotasks();
   }
   await waitFor(() => h.presenter.progress >= 1);
@@ -420,13 +422,9 @@ describe('havoc multiplayer presenter flow', () => {
     vi.useFakeTimers();
     setSystemTime(new Date(START_MS));
     commandCounter = 0;
-    scheduledFrames = [];
     stubGlobal(
       'requestAnimationFrame',
-      vi.fn((callback: FrameRequestCallback) => {
-        scheduledFrames.push(callback);
-        return scheduledFrames.length;
-      }),
+      vi.fn(() => 1),
     );
     stubGlobal('cancelAnimationFrame', vi.fn());
   });
@@ -479,11 +477,11 @@ describe('havoc multiplayer presenter flow', () => {
     await reachBroadcast(h, 1);
     const output = must(h.presenter.currentOutput, 'game one output');
     expect(h.presenter.currentBroadcast?.durationMs).toBe(HAVOC_MULTIPLAYER_BROADCAST_MS);
-    tickFrame();
+    beginPlayback(h);
     expect(h.presenter.progress).toBe(0);
     for (let frame = 0; frame < 4; frame += 1) {
       vi.advanceTimersByTime(1000);
-      tickFrame();
+      advancePlayback(h, 1000);
       await flushMicrotasks();
     }
     expect(h.presenter.progress).toBeCloseTo(0.5, 5);
@@ -541,11 +539,11 @@ describe('havoc multiplayer presenter flow', () => {
     await completeDraft(h);
     await reachBroadcast(h, 1);
     const output = must(h.presenter.currentOutput, 'game one output');
-    tickFrame();
+    beginPlayback(h);
     await flushMicrotasks();
     for (let frame = 0; frame < 4; frame += 1) {
       vi.advanceTimersByTime(1000);
-      tickFrame();
+      advancePlayback(h, 1000);
       await flushMicrotasks();
     }
     expect(h.presenter.progress).toBeCloseTo(0.5, 5);

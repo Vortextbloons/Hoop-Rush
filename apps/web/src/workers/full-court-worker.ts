@@ -21,42 +21,27 @@ import * as worker from '../lib/workers/worker-protocol';
 const engineContext = createEngineContext();
 const FAILURE_MESSAGE = 'unknown full court worker failure';
 
-/**
- * Locked inputs are immutable for a run and dominate the request payload. The
- * first job hydrates these copies; later jobs reference them by run and digest
- * so the main thread does not clone the league for every slot or game. A
- * recreated worker starts empty and hydrates again from the next payload.
- */
-let hydratedSeason: FullCourtSeasonLock | null = null;
-let hydratedPlayoffs: FullCourtPlayoffLock | null = null;
-
-class LockMissingError extends Error {}
+// Locked inputs are immutable and dominate the payload: hydrate once per run/digest.
+const seasonLocks = new worker.LockCache<FullCourtSeasonLock>();
+const playoffLocks = new worker.LockCache<FullCourtPlayoffLock>();
 
 const post = worker.createParsedMessagePoster(fullCourtWorkerMessageSchema);
-const postError = worker.createCodedErrorPoster(
+const postError = worker.createErrorPoster(
   fullCourtWorkerMessageSchema,
   FULL_COURT_WORKER_WIRE_SCHEMA_VERSION,
+  'type',
   'full-court-error',
-  FAILURE_MESSAGE,
+  { fallback: FAILURE_MESSAGE },
 );
+
+const seasonMissing = 'the worker has not hydrated this run; send the locked season again';
 
 function seasonLockFor(input: {
   readonly runId: string;
   readonly lockDigest: string;
   readonly lock?: FullCourtWorkerSeasonLock;
 }): FullCourtSeasonLock {
-  if (input.lock !== undefined) {
-    hydratedSeason = input.lock;
-    return input.lock;
-  }
-  if (
-    hydratedSeason !== null &&
-    hydratedSeason.season.runId === input.runId &&
-    hydratedSeason.digest === input.lockDigest
-  ) {
-    return hydratedSeason;
-  }
-  throw new LockMissingError('the worker has not hydrated this run; send the locked season again');
+  return seasonLocks.require(`${input.runId}:${input.lockDigest}`, input.lock, seasonMissing);
 }
 
 function playoffLockFor(input: {
@@ -66,23 +51,17 @@ function playoffLockFor(input: {
 }): FullCourtPlayoffLock {
   const payload = input.playoffLock;
   if (payload === undefined) {
-    if (
-      hydratedPlayoffs !== null &&
-      hydratedPlayoffs.seasonLock.season.runId === input.runId &&
-      hydratedPlayoffs.digest === input.lockDigest
-    ) {
-      return hydratedPlayoffs;
-    }
-    throw new LockMissingError(
+    return playoffLocks.require(
+      `${input.runId}:${input.lockDigest}`,
+      undefined,
       'the worker has not hydrated this run; send the locked playoff inputs again',
     );
   }
   const seasonLock =
     payload.seasonLock ??
     seasonLockFor({ runId: input.runId, lockDigest: payload.seasonLockDigest });
-  // The runner marks the season hydrated after a successful playoff bootstrap,
-  // so the worker must remember a season lock supplied with that payload too.
-  hydratedSeason = seasonLock;
+  // The runner marks the season hydrated after a playoff bootstrap too.
+  seasonLocks.set(`${input.runId}:${payload.seasonLockDigest}`, seasonLock);
   const lock: FullCourtPlayoffLock = {
     digest: payload.digest,
     seasonLock,
@@ -91,13 +70,20 @@ function playoffLockFor(input: {
     regularScores: payload.regularScores,
     firstGameDay: payload.firstGameDay,
   };
-  hydratedPlayoffs = lock;
+  playoffLocks.set(`${input.runId}:${payload.digest}`, lock);
   return lock;
 }
 
 worker.listenForWorkerRequests(
   fullCourtWorkerRequestSchema,
   (request) => {
+    const reply = (type: string, fields: Record<string, unknown>): void =>
+      post({
+        schemaVersion: FULL_COURT_WORKER_WIRE_SCHEMA_VERSION,
+        type,
+        requestId: request.requestId,
+        ...fields,
+      });
     try {
       if (request.type === 'full-court-simulate-slot') {
         const lock = seasonLockFor(request);
@@ -107,12 +93,7 @@ worker.listenForWorkerRequests(
           engineContext,
           request.options,
         );
-        post({
-          schemaVersion: FULL_COURT_WORKER_WIRE_SCHEMA_VERSION,
-          type: 'full-court-slot-result',
-          requestId: request.requestId,
-          outcome,
-        });
+        reply('full-court-slot-result', { outcome });
         return;
       }
       if (request.type === 'full-court-simulate-user-slot') {
@@ -123,12 +104,7 @@ worker.listenForWorkerRequests(
           engineContext,
           request.options,
         );
-        post({
-          schemaVersion: FULL_COURT_WORKER_WIRE_SCHEMA_VERSION,
-          type: 'full-court-user-slot-result',
-          requestId: request.requestId,
-          outcome,
-        });
+        reply('full-court-user-slot-result', { outcome });
         return;
       }
       if (request.type === 'full-court-simulate-ai-games') {
@@ -139,12 +115,7 @@ worker.listenForWorkerRequests(
           request.gameIds,
           engineContext,
         );
-        post({
-          schemaVersion: FULL_COURT_WORKER_WIRE_SCHEMA_VERSION,
-          type: 'full-court-ai-games-result',
-          requestId: request.requestId,
-          chunk,
-        });
+        reply('full-court-ai-games-result', { chunk });
         return;
       }
       if (request.type === 'full-court-simulate-practice') {
@@ -158,12 +129,7 @@ worker.listenForWorkerRequests(
           },
           engineContext,
         );
-        post({
-          schemaVersion: FULL_COURT_WORKER_WIRE_SCHEMA_VERSION,
-          type: 'full-court-practice-result',
-          requestId: request.requestId,
-          report,
-        });
+        reply('full-court-practice-result', { report });
         return;
       }
       const lock = playoffLockFor(request);
@@ -174,12 +140,7 @@ worker.listenForWorkerRequests(
           engineContext,
           request.aiOffset,
         );
-        post({
-          schemaVersion: FULL_COURT_WORKER_WIRE_SCHEMA_VERSION,
-          type: 'full-court-prepared-game-result',
-          requestId: request.requestId,
-          result,
-        });
+        reply('full-court-prepared-game-result', { result });
         return;
       }
       const outcome = simulateFullCourtPlayoffGame(
@@ -188,16 +149,11 @@ worker.listenForWorkerRequests(
         engineContext,
         request.options,
       );
-      post({
-        schemaVersion: FULL_COURT_WORKER_WIRE_SCHEMA_VERSION,
-        type: 'full-court-game-result',
-        requestId: request.requestId,
-        outcome,
-      });
+      reply('full-court-game-result', { outcome });
     } catch (error) {
       postError(
         request.requestId,
-        error instanceof LockMissingError ? 'lock-missing' : 'internal',
+        error instanceof worker.LockMissingError ? 'lock-missing' : 'internal',
         error,
       );
     }

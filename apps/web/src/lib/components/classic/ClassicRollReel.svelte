@@ -7,13 +7,6 @@
   import { onDestroy, untrack } from 'svelte';
   import TeamLogo from '../TeamLogo.svelte';
   import { LITE_TOGGLE_EVENT, isLiteMode } from '#lib/device-capabilities.js';
-  import {
-    arenaReelLock,
-    arenaReelSettle,
-    arenaReelSpin,
-    arenaReelTick,
-    type ArenaSpotlight,
-  } from '#lib/arena-sound.js';
   const REEL_ROW_HEIGHT_PX = 108;
   const TRAVEL_ROWS = 30;
   const LITE_TRAVEL_ROWS = 10;
@@ -36,7 +29,6 @@
     roundLabel = '',
     reducedMotion,
     spinDurationMs,
-    sound = true,
     onSettled,
   }: {
     manifest: HoopRushManifest;
@@ -52,7 +44,6 @@
     roundLabel?: string;
     reducedMotion?: boolean;
     spinDurationMs?: number;
-    sound?: boolean;
     onSettled: () => void;
   } = $props();
   let selfDetectedReduced = $state(detectReducedMotion());
@@ -77,7 +68,6 @@
   let pulseKey = $state(0);
   let spinTimer: ReturnType<typeof setTimeout> | null = null;
   let resultTimer: ReturnType<typeof setTimeout> | null = null;
-  let tickTimer: ReturnType<typeof setInterval> | null = null;
   let firstRun = true;
   let activeKey: string | null = $state(null);
   let pendingKey: string | null = $state(null);
@@ -142,26 +132,6 @@
       clearTimeout(resultTimer);
       resultTimer = null;
     }
-    stopTicks();
-  }
-  function stopTicks() {
-    if (tickTimer !== null) {
-      clearInterval(tickTimer);
-      tickTimer = null;
-    }
-  }
-  function startTicks() {
-    stopTicks();
-    const useSound = untrack(() => sound);
-    if (!useSound) return;
-    try {
-      arenaReelTick();
-    } catch {}
-    tickTimer = setInterval(() => {
-      try {
-        arenaReelTick();
-      } catch {}
-    }, 130);
   }
   function startSpin(key: string) {
     const params = untrack(() => ({
@@ -209,17 +179,10 @@
       params.reduced || (!franchiseStrip && !eraStrip)
         ? CROSSFADE_MS
         : Math.max(franchiseDuration, eraDuration);
-    if (sound) {
-      try {
-        arenaReelSpin(spotlight as ArenaSpotlight);
-      } catch {}
-      if (!params.reduced && !params.lite && (franchiseStrip || eraStrip)) startTicks();
-    }
     spinTimer = setTimeout(settle, duration);
   }
   function settle() {
     spinTimer = null;
-    stopTicks();
     franchiseSpinning = false;
     eraSpinning = false;
     franchiseFading = false;
@@ -227,11 +190,6 @@
     pulseKey += 1;
     announced = announceText;
     phase = 'settled';
-    if (sound) {
-      try {
-        arenaReelLock(spotlight as ArenaSpotlight);
-      } catch {}
-    }
     const reduced = reducedMotion ?? selfDetectedReduced;
     resultTimer = setTimeout(finish, reduced || lite ? CROSSFADE_MS : RESULT_MS);
   }
@@ -247,11 +205,6 @@
       return;
     }
     phase = 'idle';
-    if (sound) {
-      try {
-        arenaReelSettle();
-      } catch {}
-    }
     onSettled();
   }
   $effect(() => {

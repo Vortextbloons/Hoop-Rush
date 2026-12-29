@@ -103,10 +103,6 @@ function createHarness(): {
     saveMembership: (membership) => {
       memberships.push(membership);
     },
-    loadLobbyId: () => null,
-    removeLobbyGuest: () => {
-      throw new Error('unexpected lobby remove');
-    },
     now: () => Date.now(),
     newCommandId: () => `command-id-${String((commandSequence += 1))}`,
     friendlyError: (error) => (error instanceof Error ? error.message : String(error)),

@@ -61,13 +61,14 @@ describe('mobile touch targets', () => {
     expect(body).toContain('Leave room');
   });
 
-  test('manage actions, room nav and shell lobby link reach 44px on mobile', async () => {
+  test('manage actions, room nav and shell copy actions reach 44px on mobile', async () => {
     const manage = await sourceOf('./RoomManageActions.svelte');
     expect(manage).toMatch(/min-height:\s*44px/);
     const nav = await sourceOf('./RoomNav.svelte');
     expect(nav).toMatch(/min-height:\s*44px/);
     const shell = await sourceOf('./RoomShell.svelte');
-    expect(shell).toMatch(/min-h-11[\s\S]{0,300}Room lobby/);
+    expect(shell).toContain('min-h-11 md:min-h-9');
+    expect(shell).toContain('Copy code');
   });
 });
 

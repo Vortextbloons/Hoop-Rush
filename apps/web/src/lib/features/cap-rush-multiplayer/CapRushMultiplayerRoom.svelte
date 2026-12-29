@@ -9,7 +9,6 @@
   import RoomNav from '../multiplayer/RoomNav.svelte';
   import RoomGateState from '../multiplayer/RoomGateState.svelte';
   import RoomNotices from '../multiplayer/RoomNotices.svelte';
-  import MultiplayerLobbyLink from '../multiplayer/MultiplayerLobbyLink.svelte';
   import CapRushAuctionBoard from './CapRushAuctionBoard.svelte';
   import CapRushBroadcast from './CapRushBroadcast.svelte';
   import CapRushFranchiseReveal from './CapRushFranchiseReveal.svelte';
@@ -21,8 +20,6 @@
   import { capRushMultiplayerBindingId } from './cap-rush-multiplayer-achievements.js';
   import { seatLabel, seatOrder } from './cap-rush-multiplayer-presentation.js';
   import { variantLabel } from '../cap-rush/cap-rush-presentation.js';
-  import { loadLobbyId } from '#lib/features/multiplayer/multiplayer-lobby.js';
-  import { RoomLobbyAutoStart } from '#lib/features/multiplayer/lobby-auto-start.svelte.js';
   import Panel from '#lib/components/ui/Panel.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
@@ -31,7 +28,6 @@
 
   let { roomId }: { roomId: string } = $props();
   const controller = new CapRushMultiplayerController(untrack(() => roomId));
-  const lobbyId = untrack(() => loadLobbyId(roomId));
   const bindingId = untrack(() => capRushMultiplayerBindingId(roomId));
 
   onMount(() => {
@@ -94,22 +90,6 @@
                   : game.phase,
   );
   const summary = $derived(variantLabel(variant));
-
-  // Shared-lobby matches start once both seats are present. Direct invites keep
-  // the explicit Start recruitment button in the room's own lobby.
-  const autoStart = new RoomLobbyAutoStart(
-    () =>
-      lobbyId && game !== null
-        ? {
-            sharedLobby: true,
-            isHost: controller.isHost,
-            bothOnline,
-            phase: game.phase,
-            roomKey: roomId,
-          }
-        : null,
-    () => controller.startLeague(),
-  );
 </script>
 
 <div class="px-3 pb-8 sm:px-6">
@@ -168,7 +148,7 @@
               class="inline-flex min-h-11 items-center font-bold text-primary"
               href={resolve('/multiplayer')}
             >
-              Return to the lobby
+              Back to multiplayer
             </a>
           </div>
         </RoomGateState>
@@ -233,23 +213,13 @@
 
           {#if controller.isHost}
             <div class="flex flex-col gap-2">
-              {#if lobbyId && !autoStart.failed}
-                <p class="text-xs text-muted-foreground" role="status">
-                  {bothOnline
-                    ? 'Starting the recruitment for both players…'
-                    : 'Recruitment starts automatically once your opponent is online.'}
-                </p>
-              {:else}
-                <Button
-                  class="w-fit"
-                  disabled={controller.busy || !bothOnline}
-                  onclick={() => {
-                    void autoStart.retry(roomId);
-                  }}
-                >
-                  {autoStart.failed ? 'Retry start' : 'Start recruitment'}
-                </Button>
-              {/if}
+              <Button
+                class="w-fit"
+                disabled={controller.busy || !bothOnline}
+                onclick={() => void controller.startLeague()}
+              >
+                {controller.busy ? 'Starting…' : 'Start recruitment'}
+              </Button>
               {#if !bothOnline}
                 <p class="text-xs text-muted-foreground" role="status">
                   Waiting for your opponent to come online.
@@ -344,21 +314,18 @@
             art={controller.art}
             onreviewgame={(gameId) => controller.reviewGame(gameId)}
           />
-          <MultiplayerLobbyLink {roomId} completed />
-          {#if !lobbyId}
-            <a
-              class="inline-flex min-h-11 w-fit items-center justify-center rounded-xl border border-border bg-surface-2 px-4 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              href={resolve('/multiplayer')}
-            >
-              Return to the lobby
-            </a>
-          {/if}
+          <a
+            class="inline-flex min-h-11 w-fit items-center justify-center rounded-xl border border-border bg-surface-2 px-4 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            href={resolve('/multiplayer')}
+          >
+            Back to multiplayer
+          </a>
         </div>
       {:else}
         <RoomGateState
           eyebrow="Cap Rush room"
           title="This room is closed"
-          description={`The room ended with phase ${game.phase}. Start a new room from the multiplayer lobby.`}
+          description={`The room ended with phase ${game.phase}. Start a new room from Multiplayer.`}
         />
       {/if}
     {/snippet}

@@ -1,6 +1,5 @@
 import {
   type EraSimulationProfile,
-  type FullCourtDefensiveMatchups,
   type FullCourtGameResult as FullCourtGameResultContract,
   type FullCourtLineupStint as FullCourtLineupStintContract,
   type FullCourtOffensiveHierarchy,
@@ -68,11 +67,6 @@ import {
   type FullCourtStaggeringInput,
 } from './rotation.ts';
 import {
-  activeDefensiveMatchupSignature,
-  applyFullCourtDefensiveMatchupsToPrep,
-  resolveFullCourtDefensiveMatchups,
-} from './matchups.ts';
-import {
   applyFullCourtTacticsToPrep,
   fullCourtPaceMultiplier,
   fullCourtPressureEnergyScale,
@@ -106,8 +100,6 @@ export interface FullCourtTeamGameInput {
   readonly tactics?: FullCourtTactics;
   /** Optional per-player offensive hierarchy; absent leaves opportunity weights untouched. */
   readonly hierarchy?: FullCourtOffensiveHierarchy;
-  /** Optional per-fixture defensive matchup assignments; absent leaves default coverage unchanged. */
-  readonly defensiveMatchups?: FullCourtDefensiveMatchups;
 }
 
 export interface FullCourtGameInput {
@@ -409,11 +401,8 @@ class RotationRuntime {
   readonly tactics: FullCourtTactics;
   private readonly opponentDefense: FullCourtTactics['defense'];
   private readonly hierarchy: FullCourtOffensiveHierarchy | undefined;
-  private readonly resolvedMatchups: ReadonlyMap<string, string> | null;
-  private currentMatchupKey = '';
   private readonly playerCache: Array<Map<number, SimulationPlayer>>;
   private readonly prepCache = new Map<number | string, LineupState>();
-  private readonly matchupPrepCache = new Map<string, LineupState>();
 
   constructor(
     plan: FullCourtRotationPlan,
@@ -424,7 +413,6 @@ class RotationRuntime {
     tactics: FullCourtTactics,
     opponentDefense: FullCourtTactics['defense'],
     hierarchy: FullCourtOffensiveHierarchy | undefined,
-    resolvedMatchups: ReadonlyMap<string, string> | null,
   ) {
     this.plan = plan;
     this.side = side;
@@ -434,7 +422,6 @@ class RotationRuntime {
     this.tactics = tactics;
     this.opponentDefense = opponentDefense;
     this.hierarchy = hierarchy;
-    this.resolvedMatchups = resolvedMatchups;
     this.slots = [...plan.startingSlots];
     this.energy = [...plan.startingEnergy];
     this.playedSeconds = plan.roster.map(() => 0);
@@ -489,11 +476,6 @@ class RotationRuntime {
 
   activePlayerIds(): readonly string[] {
     return this.slots.map((index) => this.playerAt(index).playerId);
-  }
-
-  /** True when manual defensive assignments can change the prepared lineup. */
-  hasResolvedMatchups(): boolean {
-    return this.resolvedMatchups !== null;
   }
 
   private lineupKey(): number | string {
@@ -572,44 +554,13 @@ class RotationRuntime {
    * or fatigue level changed, so the kernel reuses one prepared layout across
    * ordinary trips.
    */
-  refreshLineup(opponentActivePlayerIds?: readonly string[]): boolean {
+  refreshLineup(): boolean {
     const key = this.lineupKey();
-    if (this.resolvedMatchups === null) {
-      if (key !== this.lineup.key) {
-        this.lineup = this.buildLineup(key);
-        return true;
-      }
-      return false;
-    }
-    const active =
-      opponentActivePlayerIds === undefined
-        ? null
-        : activeDefensiveMatchupSignature(
-            this.slots,
-            this.plan.roster,
-            opponentActivePlayerIds,
-            this.resolvedMatchups,
-          );
-    const nextMatchupKey = active?.key ?? '';
-    if (key === this.lineup.key && nextMatchupKey === this.currentMatchupKey) return false;
-    const base = this.buildLineup(key);
-    if (active === null) {
-      this.lineup = base;
-      this.currentMatchupKey = '';
+    if (key !== this.lineup.key) {
+      this.lineup = this.buildLineup(key);
       return true;
     }
-    const cacheKey = `${String(key)}|${active.key}`;
-    let matched = this.matchupPrepCache.get(cacheKey);
-    if (matched === undefined) {
-      matched = {
-        ...base,
-        prep: applyFullCourtDefensiveMatchupsToPrep(base.prep, active.pairs),
-      };
-      this.matchupPrepCache.set(cacheKey, matched);
-    }
-    this.lineup = matched;
-    this.currentMatchupKey = active.key;
-    return true;
+    return false;
   }
 
   snapshot(): FullCourtRotationSnapshot {
@@ -755,18 +706,6 @@ export function runFullCourtGame(
     input.profile,
     fullCourtPaceMultiplier([homeTactics, awayTactics]),
   );
-  const homeMatchups = resolveFullCourtDefensiveMatchups({
-    ownRoster: homePlan.roster,
-    opponentTeamId: input.away.teamId,
-    opponentRoster: awayPlan.roster,
-    matchups: input.home.defensiveMatchups,
-  });
-  const awayMatchups = resolveFullCourtDefensiveMatchups({
-    ownRoster: awayPlan.roster,
-    opponentTeamId: input.home.teamId,
-    opponentRoster: homePlan.roster,
-    matchups: input.away.defensiveMatchups,
-  });
   const home = new RotationRuntime(
     homePlan,
     0,
@@ -776,7 +715,6 @@ export function runFullCourtGame(
     homeTactics,
     awayTactics.defense,
     input.home.hierarchy,
-    homeMatchups,
   );
   const away = new RotationRuntime(
     awayPlan,
@@ -787,7 +725,6 @@ export function runFullCourtGame(
     awayTactics,
     homeTactics.defense,
     input.away.hierarchy,
-    awayMatchups,
   );
   const runtimes: readonly [RotationRuntime, RotationRuntime] = [home, away];
   refreshLineups(runtimes);
@@ -821,7 +758,6 @@ export function runFullCourtGame(
     state,
     profile,
     [home.lineup.team, away.lineup.team],
-    undefined,
     effects,
     [home.lineup.prep, away.lineup.prep],
   );
@@ -1408,12 +1344,8 @@ function applySwap(
 
 function refreshLineups(runtimes: readonly [RotationRuntime, RotationRuntime]): boolean {
   const [home, away] = runtimes;
-  const homeChanged = home.refreshLineup(
-    home.hasResolvedMatchups() ? away.activePlayerIds() : undefined,
-  );
-  const awayChanged = away.refreshLineup(
-    away.hasResolvedMatchups() ? home.activePlayerIds() : undefined,
-  );
+  const homeChanged = home.refreshLineup();
+  const awayChanged = away.refreshLineup();
   return homeChanged || awayChanged;
 }
 
@@ -1473,7 +1405,6 @@ function teamResult(runtime: RotationRuntime, recorder: GameRecorder): FullCourt
       blocks: line.blocks,
       turnovers: line.turnovers,
       fouls: line.fouls,
-      ...(line.deepFours === undefined ? {} : { deepFours: line.deepFours }),
       diagnostics: line.diagnostics,
       energyRemaining: Math.round(energy * 1000) / 1000,
       fatigueLevel: fatigueLevelOf(energy),

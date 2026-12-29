@@ -7,7 +7,6 @@ import {
   capRushDraftStateSchema,
   capRushDigestSchema,
   capRushHistoryEntrySchema,
-  capRushLeagueAggregateSchema,
   capRushLeagueGameIdSchema,
   capRushLeagueGameSchema,
   capRushLeagueResultSchema,
@@ -291,26 +290,6 @@ export const storedCapRushLeagueGameResultRowSchema = z
     }
   });
 
-/**
- * Compact league score row. `listLeagueResults` reads these (a few hundred
- * bytes each) instead of deserializing 1,148 full box scores. Full boxes stay
- * in `capRushLeagueGames` for on-demand reads.
- */
-export const storedCapRushLeagueScoreRowSchema = z
-  .object({
-    saveSchemaVersion: z.literal(CAP_RUSH_SAVE_SCHEMA_VERSION),
-    runId: idSchema,
-    gameId: capRushLeagueGameIdSchema,
-    result: capRushLeagueResultSchema,
-    updatedAtIso: isoDateSchema,
-  })
-  .superRefine((row, ctx) => {
-    if (row.result.gameId !== row.gameId) {
-      ctx.addIssue({ code: 'custom', message: 'stored league score id does not match its row' });
-    }
-  });
-export type StoredCapRushLeagueScoreRow = z.infer<typeof storedCapRushLeagueScoreRowSchema>;
-
 export const storedCapRushHistoryRowSchema = capRushHistoryEntrySchema
   .safeExtend({ saveSchemaVersion: z.literal(CAP_RUSH_SAVE_SCHEMA_VERSION) })
   .superRefine((row, ctx) => {
@@ -333,20 +312,3 @@ export const storedCapRushReportRowSchema = z
     }
   });
 export type StoredCapRushReportRow = z.infer<typeof storedCapRushReportRowSchema>;
-
-export const storedCapRushLeagueAggregateRowSchema = z
-  .object({
-    saveSchemaVersion: z.literal(CAP_RUSH_SAVE_SCHEMA_VERSION),
-    runId: idSchema,
-    aggregate: capRushLeagueAggregateSchema,
-    updatedAtIso: isoDateSchema,
-  })
-  .superRefine((row, ctx) => {
-    if (row.aggregate.games !== row.aggregate.gameIds.length) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'league aggregate game count disagrees with its ids',
-      });
-    }
-  });
-export type StoredCapRushLeagueAggregateRow = z.infer<typeof storedCapRushLeagueAggregateRowSchema>;

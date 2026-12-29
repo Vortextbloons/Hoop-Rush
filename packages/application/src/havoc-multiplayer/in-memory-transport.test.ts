@@ -18,7 +18,6 @@ import {
   type HavocMultiplayerCommandReceipt,
   type HavocMultiplayerParticipantId,
   type HavocMultiplayerRoomSnapshot,
-  type HavocMultiplayerTransientEvent,
   type Id,
   type PlayerId,
 } from '@hoop-rush/data-contracts';
@@ -930,56 +929,6 @@ describe('in-memory Havoc multiplayer transport', () => {
     const completed = await transport.complete(roomId, receiptDigest);
     expect(completed.completed).toBe(true);
     expect(completed.phase).toBe('championship');
-  });
-
-  it('delivers transient events only to subscribers of the owning room', async () => {
-    const transport = createInMemoryHavocMultiplayerTransport({
-      clock: () => 1_700_000_000_000,
-      random: { seed: 'transient' },
-    });
-    const roomA = await transport.create({ versions: locks() });
-    const roomB = await transport.create({ versions: locks() });
-    const receivedA: string[] = [];
-    const receivedB: string[] = [];
-    const subscriptionA = transport.subscribeTransient(roomA.snapshot.roomId, (event) => {
-      receivedA.push(event.kind);
-    });
-    transport.subscribeTransient(roomB.snapshot.roomId, (event) => {
-      receivedB.push(event.kind);
-    });
-
-    const event = {
-      kind: 'consideration' as const,
-      participantId: 'p1' as const,
-      turnOrdinal: 0,
-      offerId: `hvo-${'a'.repeat(32)}`,
-      cardId: `hvc-${'b'.repeat(32)}`,
-      sentAtMs: 1,
-    };
-    expect(await transport.publishTransient(roomA.snapshot.roomId, event)).toBe(true);
-    expect(receivedA).toEqual(['consideration']);
-    expect(receivedB).toEqual([]);
-
-    expect(await transport.publishTransient('missing-room', event)).toBe(false);
-    expect(
-      await transport.publishTransient(roomA.snapshot.roomId, {
-        kind: 'nope',
-      } as unknown as HavocMultiplayerTransientEvent),
-    ).toBe(false);
-
-    const reaction = {
-      kind: 'reaction' as const,
-      participantId: 'p2' as const,
-      turnOrdinal: 0,
-      reaction: 'hype' as const,
-      sentAtMs: 2,
-    };
-    expect(await transport.publishTransient(roomA.snapshot.roomId, reaction)).toBe(true);
-    expect(receivedA).toEqual(['consideration', 'reaction']);
-
-    subscriptionA.unsubscribe();
-    expect(await transport.publishTransient(roomA.snapshot.roomId, event)).toBe(true);
-    expect(receivedA).toEqual(['consideration', 'reaction']);
   });
 
   it('refetches commands after a revision', async () => {

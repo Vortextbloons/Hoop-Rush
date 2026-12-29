@@ -46,9 +46,6 @@ export function checkGameResult(result: GameResult): string[] {
     if (accounting.makesExceed.includes('freeThrow')) {
       failures.push(`${side}: free-throw makes exceed attempts`);
     }
-    if (accounting.makesExceed.includes('deepFour')) {
-      failures.push(`${side}: deep-four makes exceed attempts`);
-    }
     if (accounting.assistsExceedMade) failures.push(`${side}: assists exceed made field goals`);
     if (!accounting.reboundBucketsOk) {
       failures.push(`${side}: rebound buckets do not sum to total`);

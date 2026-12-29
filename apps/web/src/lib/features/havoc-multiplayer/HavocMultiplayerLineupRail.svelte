@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { HavocMultiplayerDraftPick } from '@hoop-rush/data-contracts';
   import PlayerArt from '#lib/components/PlayerArt.svelte';
-  import HavocTierBadge from '#lib/features/havoc/HavocTierBadge.svelte';
+  import RarityTierBadge from '#lib/components/RarityTierBadge.svelte';
   import { havocLineupSlotsFromPicks } from '@hoop-rush/application/havoc';
   import { mutationEntriesSummary } from '#lib/features/havoc/havoc-presentation.js';
   import Panel from '#lib/components/ui/Panel.svelte';
@@ -44,7 +44,7 @@
           />
           <div class="hm-rail-body">
             <div class="hm-rail-meta">
-              <span class="hm-rail-slot">{slot.slot}</span><HavocTierBadge
+              <span class="hm-rail-slot">{slot.slot}</span><RarityTierBadge
                 tier={slot.tier}
                 size="sm"
               />

@@ -3,7 +3,6 @@ import { capRushCommands } from './cap-rush.ts';
 import { dataCommands } from './data.ts';
 import { havocCommands } from './havoc.ts';
 import { simCommands } from './sim.ts';
-import { docsCommands } from './docs.ts';
 import { projectionCommands } from './projection.ts';
 import { importCommands } from './import.ts';
 import { helpReport, type CommandSpec } from './core.ts';
@@ -18,7 +17,6 @@ for (const commands of [
   dataCommands,
   havocCommands,
   simCommands,
-  docsCommands,
   projectionCommands,
   importCommands,
 ]) {
@@ -43,14 +41,11 @@ sim batch
 sim season
 sim challenge
 bracket audit
-bracket generate
 benchmark
 replay
 calibrate run
 calibrate sensitivity
 calibrate ratings
-calibrate three-point
-combine docs
 projection base
 projection build
 projection calibrate-base

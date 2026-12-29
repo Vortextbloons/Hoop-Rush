@@ -207,37 +207,3 @@ export function enumerateHavocBundles(
   }
   return bundles;
 }
-
-export function havocBundleIsCompatible(
-  bundle: HavocCompatibleBundle,
-  definitions: readonly HavocMutationDefinition[],
-): boolean {
-  const byId = new Map(definitions.map((definition) => [definition.mutationId, definition]));
-  const resolved: HavocMutationDefinition[] = [];
-  for (const mutationId of bundle.mutationIds) {
-    const definition = byId.get(mutationId);
-    if (definition === undefined) return false;
-    resolved.push(definition);
-  }
-  if (bundle.tier === 1) {
-    if (resolved.length !== 3) return false;
-    if (resolved.some((definition) => definition.tier !== 1)) return false;
-  } else if (bundle.tier === 2) {
-    if (resolved.length !== 2) return false;
-    const tierTwoCount = resolved.filter((definition) => definition.tier === 2).length;
-    if (tierTwoCount !== 1) return false;
-  } else {
-    if (resolved.length !== 1) return false;
-    if (resolved[0]?.tier !== 3) return false;
-  }
-  for (let first = 0; first < resolved.length; first += 1) {
-    for (let second = first + 1; second < resolved.length; second += 1) {
-      const left = resolved[first];
-      const right = resolved[second];
-      if (left === undefined || right === undefined) return false;
-      if (havocDefinitionsConflict(left, right)) return false;
-    }
-  }
-  if (havocBundleSpecialistCategories(bundle, definitions).length === 0) return false;
-  return true;
-}

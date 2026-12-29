@@ -2,7 +2,6 @@ import { pickU, s } from './core.ts';
 import { hasOption } from '../args.ts';
 import { calibrateOverall } from '../commands/calibrate-overall.ts';
 import { calibrateRatings } from '../commands/calibrate-ratings.ts';
-import { calibrateThreePoint } from '../commands/calibrate-three-point.ts';
 import { calibrateRun, calibrateSensitivity } from '../commands/calibrate.ts';
 
 import type { CommandSpec } from './core.ts';
@@ -72,19 +71,5 @@ export const calibrateCommands: CommandSpec[] = [
       calibrateRatings(
         pickU(args, ['samples', 'workers', 'output', 'manifest', 'player', 'report']),
       ),
-  },
-  {
-    name: 'calibrate three-point',
-    options: { write: 'flag', manifest: 'string', output: 'string' },
-    help: `  calibrate three-point  Fit the conservative three-point reconstruction model and freeze
-                         the versioned three-point-targets artifact.
-                          --samples N --workers N --out <path> --validate <path>`,
-    run: (args) =>
-      calibrateThreePoint({
-        write: hasOption(args, 'write'),
-        format: s(args, 'format'),
-        manifest: s(args, 'manifest'),
-        output: s(args, 'output'),
-      }),
   },
 ];

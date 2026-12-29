@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import { Clock, ShieldAlert, ShieldCheck } from '@lucide/svelte';
   import type { HoopRushManifest, PlayerBoxScore, TeamResult } from '@hoop-rush/data-contracts';
   import PlayerFace from '#lib/components/PlayerFace.svelte';
@@ -26,7 +27,7 @@
     series = null,
     seasonBroadcast = false,
     localParticipantId,
-    verification,
+    verification = null,
     readyCountdownMs,
     localReady,
     opponentReady = false,
@@ -36,12 +37,15 @@
     onreplay = null,
     players = {},
     manifest = null,
+    showSeries = true,
+    extras = null,
   }: {
     output: GamecastRecordedGame;
     series?: GamecastSeries | null;
     seasonBroadcast?: boolean;
     localParticipantId: GamecastParticipantId;
-    verification: GamecastVerification;
+    /** Null for local/single-player recaps that have no peer verification. */
+    verification?: GamecastVerification | null;
     readyCountdownMs: number | null;
     localReady: boolean;
     opponentReady?: boolean;
@@ -52,6 +56,9 @@
     onreplay?: (() => void) | null;
     players?: Record<string, GamecastPlayer>;
     manifest?: HoopRushManifest | null;
+    showSeries?: boolean;
+    /** Mode-specific recap details (e.g. Full Court rotation evidence). */
+    extras?: Snippet | null;
   } = $props();
 
   function playerOf(playerId: string): GamecastPlayer | null {
@@ -166,7 +173,8 @@
   }
 
   const verificationView = $derived.by(
-    (): { tone: string; badgeTone: BadgeTone; label: string; detail: string } => {
+    (): { tone: string; badgeTone: BadgeTone; label: string; detail: string } | null => {
+      if (verification === null) return null;
       if (verification === 'verified') {
         return {
           tone: 'verified',
@@ -236,9 +244,8 @@
     <p class="ui-label" data-tone="muted">
       {seasonBroadcast
         ? `Head-to-head · Game ${String(output.gameNumber)}`
-        : `Game ${String(output.gameNumber)}`} · {verification === 'verified'
-        ? 'verified result'
-        : 'provisional result'}
+        : `Game ${String(output.gameNumber)}`}{#if verification !== null}
+        · {verification === 'verified' ? 'verified result' : 'provisional result'}{/if}
     </p>
     <h3>
       {#if verification === 'mismatch'}
@@ -254,24 +261,30 @@
       <span class="score-dash" aria-hidden="true">–</span>
       <span data-score="opponent">{opponentTeam.box.points}</span>
     </p>
-    {#if !seasonBroadcast}
+    {#if !seasonBroadcast && showSeries}
       <p class="series">
         Series: You {localSeriesWins} <span aria-hidden="true">–</span>
         {opponentSeriesWins} Opp · {seriesMessage}
       </p>
     {/if}
 
-    <Badge tone={verificationView.badgeTone} class="mt-2" data-verification={verificationView.tone}>
-      {#if verificationView.tone === 'verified'}
-        <ShieldCheck size={14} aria-hidden="true" />
-      {:else if verificationView.tone === 'mismatch'}
-        <ShieldAlert size={14} aria-hidden="true" />
-      {:else}
-        <Clock size={14} aria-hidden="true" />
-      {/if}
-      <span>{verificationView.label}</span>
-    </Badge>
-    <p class="badge-detail">{verificationView.detail}</p>
+    {#if verificationView !== null}
+      <Badge
+        tone={verificationView.badgeTone}
+        class="mt-2"
+        data-verification={verificationView.tone}
+      >
+        {#if verificationView.tone === 'verified'}
+          <ShieldCheck size={14} aria-hidden="true" />
+        {:else if verificationView.tone === 'mismatch'}
+          <ShieldAlert size={14} aria-hidden="true" />
+        {:else}
+          <Clock size={14} aria-hidden="true" />
+        {/if}
+        <span>{verificationView.label}</span>
+      </Badge>
+      <p class="badge-detail">{verificationView.detail}</p>
+    {/if}
   </header>
 
   <div class="box-grid">
@@ -329,6 +342,10 @@
       </section>
     {/each}
   </div>
+
+  {#if extras !== null}
+    <div class="extras">{@render extras()}</div>
+  {/if}
 
   <footer class="ready">
     {#if seasonBroadcast}
@@ -486,6 +503,12 @@
 
   .box-scroll {
     overflow-x: auto;
+  }
+
+  .extras {
+    display: grid;
+    gap: 0.75rem;
+    padding: 0 0.85rem 0.85rem;
   }
 
   .ready {

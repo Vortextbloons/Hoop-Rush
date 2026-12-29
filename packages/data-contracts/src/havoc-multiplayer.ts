@@ -519,33 +519,6 @@ export type HavocMultiplayerVerificationReceipt = z.infer<
   typeof havocMultiplayerVerificationReceiptSchema
 >;
 
-export const havocMultiplayerTransientEventSchema = z.discriminatedUnion('kind', [
-  z.object({
-    kind: z.literal('consideration'),
-    participantId: havocMultiplayerParticipantIdSchema,
-    turnOrdinal: z
-      .number()
-      .int()
-      .min(0)
-      .max(HAVOC_MULTIPLAYER_TURNS - 1),
-    offerId: havocOfferIdSchema,
-    cardId: havocCardIdSchema,
-    sentAtMs: z.number().int().nonnegative(),
-  }),
-  z.object({
-    kind: z.literal('reaction'),
-    participantId: havocMultiplayerParticipantIdSchema,
-    turnOrdinal: z
-      .number()
-      .int()
-      .min(0)
-      .max(HAVOC_MULTIPLAYER_TURNS - 1),
-    reaction: z.enum(['hype', 'clap', 'cold', 'wow']),
-    sentAtMs: z.number().int().nonnegative(),
-  }),
-]);
-export type HavocMultiplayerTransientEvent = z.infer<typeof havocMultiplayerTransientEventSchema>;
-
 const havocMultiplayerRoomIdSchema = z.string().min(1).max(64);
 const havocMultiplayerGameNumberSchema = z
   .number()
@@ -622,13 +595,6 @@ export interface HavocMultiplayerTransport extends SharedRoomTransport<
     commands: HavocMultiplayerCommand[];
     commandCount: number;
   }>;
-  subscribeTransient(
-    roomId: string,
-    handler: (event: HavocMultiplayerTransientEvent) => void,
-  ): {
-    unsubscribe: () => void;
-  };
-  publishTransient(roomId: string, event: HavocMultiplayerTransientEvent): Promise<boolean>;
   refetch(roomId: string, afterRevision: number): Promise<HavocMultiplayerCommand[]>;
   submitCommand(command: HavocMultiplayerCommand): Promise<HavocMultiplayerCommandReceipt>;
 }

@@ -33,7 +33,6 @@ import {
   seedCompletedDraft,
   seedPlayoffReadyDraft,
 } from './full-court-controller-test-support.ts';
-import { fullCourtWorkerRequestSchema } from './full-court-worker-protocol.ts';
 import {
   openTestDatabasePair,
   resetIndexedDb,
@@ -712,7 +711,7 @@ describe('FullCourtController single-game broadcast', () => {
   });
 
   test('restores the next-game plan, clears it after the user game, and skips AI-only playoff games ahead', async () => {
-    const { first } = openFullCourtTestPair('fc-controller-matchups');
+    const { first } = openFullCourtTestPair('fc-controller-next-game-plan');
     const worker = createFullCourtTestWorker();
 
     try {
@@ -734,86 +733,15 @@ describe('FullCourtController single-game broadcast', () => {
       if (userTeam === undefined || slot1Fixture === undefined) {
         throw new Error('Missing opening fixture');
       }
-      const slot1OpponentId =
-        slot1Fixture.homeTeamId === userTeam.teamId
-          ? slot1Fixture.awayTeamId
-          : slot1Fixture.homeTeamId;
-      const slot1Opponent = lock.season.teams.find((team) => team.teamId === slot1OpponentId);
-      if (slot1Opponent === undefined) throw new Error('Missing opening opponent');
-      const opp0 = slot1Opponent.roster[0];
-      const opp1 = slot1Opponent.roster[1];
-      const usr0 = userTeam.roster[0];
-      const usr1 = userTeam.roster[1];
-      const usr2 = userTeam.roster[2];
-      if (!opp0 || !opp1 || !usr0 || !usr1 || !usr2) {
-        throw new Error('Missing test roster players');
-      }
-
-      expect(
-        controller.setDefensiveMatchups([
-          { opponentPlayerId: 'not-on-opponent', defenderPlayerId: usr0.playerId },
-        ]),
-      ).toBe(false);
-      expect(controller.error).toContain('opponent roster');
-
-      expect(
-        controller.setDefensiveMatchups([
-          {
-            opponentPlayerId: opp0.playerId,
-            defenderPlayerId: usr2.playerId,
-          },
-          {
-            opponentPlayerId: opp1.playerId,
-            defenderPlayerId: usr2.playerId,
-          },
-        ]),
-      ).toBe(false);
-      expect(controller.error).toContain('at most one assigned opponent');
-
-      const assignment = {
-        opponentPlayerId: opp0.playerId,
-        defenderPlayerId: usr2.playerId,
-      };
-      expect(controller.setDefensiveMatchups([assignment])).toBe(true);
-      expect(controller.defensiveMatchupsForGameId).toBe(slot1Fixture.gameId);
-      expect(controller.defensiveMatchupsOpponentId).toBe(slot1OpponentId);
       const restingPlayer = userTeam.roster.at(-1);
       if (restingPlayer === undefined) throw new Error('Missing test bench player');
       controller.setRestingPlayers([restingPlayer.playerId]);
       await controller.load();
-      expect(controller.defensiveMatchupAssignments).toEqual([assignment]);
       expect(controller.restingPlayerIds).toEqual([restingPlayer.playerId]);
       expect(controller.restingForGameId).toBe(slot1Fixture.gameId);
 
-      const checkpoint = controller.season?.checkpoint;
-      if (checkpoint === undefined) throw new Error('Missing season checkpoint');
-      const protocolCheck = fullCourtWorkerRequestSchema.safeParse({
-        schemaVersion: 1,
-        type: 'full-court-simulate-slot',
-        requestId: 'req-matchup-1',
-        runId: lock.season.runId,
-        lockDigest: lock.digest,
-        checkpoint,
-        options: {
-          defensiveMatchups: {
-            gameId: slot1Fixture.gameId,
-            opponentTeamId: slot1OpponentId,
-            assignments: [assignment],
-          },
-        },
-      });
-      expect(protocolCheck.success).toBe(true);
-
       await controller.advance(2);
       const slotCalls = worker.simulateSlotMock.mock.calls.map((call) => call[2]);
-      expect(slotCalls[0]?.defensiveMatchups).toEqual({
-        gameId: slot1Fixture.gameId,
-        opponentTeamId: slot1OpponentId,
-        assignments: [assignment],
-      });
-      expect(slotCalls[1]?.defensiveMatchups).toBeUndefined();
-      expect(controller.defensiveMatchupAssignments).toEqual([]);
-      expect(controller.defensiveMatchupsForGameId).toBeNull();
       expect(slotCalls[0]?.restingPlayerIds).toEqual([restingPlayer.playerId]);
       expect(
         await repositoriesFor(first).fullCourtNextGamePlanRepository.load(lock.season.runId),
@@ -877,31 +805,9 @@ describe('FullCourtController single-game broadcast', () => {
 
       const preview = controller.nextPlayoffPreview();
       if (preview === null) throw new Error('Missing playoff preview');
-      const playoffOpp = lock.season.teams.find((team) => team.teamId === preview.opponentTeamId);
-      const playoffOpp0 = playoffOpp?.roster[0];
-      if (playoffOpp0 === undefined) throw new Error('Missing playoff opponent starter');
-      const playoffAssignment = {
-        opponentPlayerId: playoffOpp0.playerId,
-        defenderPlayerId: usr1.playerId,
-      };
-      expect(controller.setDefensiveMatchups([playoffAssignment])).toBe(true);
-      expect(controller.defensiveMatchupsForGameId).toBe(preview.gameId);
+      expect(preview.priorPlayedGames).toBe(0);
 
-      const playoffCallsBefore = worker.simulateGameMock.mock.calls.length;
       await controller.advance(1);
-      const userAdvanceCalls = worker.simulateGameMock.mock.calls
-        .slice(playoffCallsBefore)
-        .map((call) => call[2]);
-      expect(
-        userAdvanceCalls.slice(0, -1).every((options) => options?.defensiveMatchups === undefined),
-      ).toBe(true);
-      expect(userAdvanceCalls.at(-1)?.defensiveMatchups).toEqual({
-        gameId: preview.gameId,
-        opponentTeamId: preview.opponentTeamId,
-        assignments: [playoffAssignment],
-      });
-      expect(controller.defensiveMatchupAssignments).toEqual([]);
-      expect(controller.defensiveMatchupsForGameId).toBeNull();
       controller.dispose();
     } finally {
       first.close();
@@ -1240,7 +1146,7 @@ describe('FullCourtController decision-aware simulation stops', () => {
       expect(userGames).toHaveLength(2);
       expect(games.length).toBeGreaterThan(userGames.length);
       const stopKind = controller.notice?.stop.kind;
-      expect(stopKind === 'game-limit' || stopKind === 'opponent-adjustment').toBe(true);
+      expect(stopKind).toBe('game-limit');
       expect(controller.latestGame?.tape).toBeNull();
       controller.dispose();
     } finally {

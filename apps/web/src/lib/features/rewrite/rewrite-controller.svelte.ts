@@ -953,12 +953,3 @@ function summaryHintFor(state: RewriteRunState, scenario: RewriteScenario): Rewr
     champion: summary.champion,
   };
 }
-
-export function scenarioTeamForRun(
-  run: RewriteRunState,
-  catalog: RewriteCatalog | null,
-): { readonly scenario: RewriteScenario; readonly teamName: string } | null {
-  const scenario = catalog?.scenarios.find((entry) => entry.id === run.scenarioId) ?? null;
-  if (scenario === null) return null;
-  return { scenario, teamName: teamOf(scenario, scenario.teamId).displayName };
-}

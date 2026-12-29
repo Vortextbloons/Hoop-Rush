@@ -465,62 +465,6 @@ describe('in-memory Draft Duel transport', () => {
     expect(await transport.resolveTimeout(roomId)).toBeNull();
   });
 
-  it('delivers transient events only to subscribers of the owning room', async () => {
-    const transport = createInMemoryDraftDuelTransport({
-      clock: () => 1_700_000_000_000,
-      random: { seed: 'draft-duel-transient' },
-    });
-    const roomA = await transport.create({
-      fairness: 'fair',
-      presentation: 'ratings',
-      versions: locks(),
-    });
-    const roomB = await transport.create({
-      fairness: 'unfair',
-      presentation: 'ball-knowledge',
-      versions: locks(),
-    });
-    const receivedA: string[] = [];
-    const receivedB: string[] = [];
-    const subscriptionA = transport.subscribeTransient(roomA.snapshot.roomId, (event) => {
-      receivedA.push(event.kind);
-    });
-    transport.subscribeTransient(roomB.snapshot.roomId, (event) => {
-      receivedB.push(event.kind);
-    });
-
-    const event = {
-      kind: 'consideration' as const,
-      roomId: roomA.snapshot.roomId,
-      participantId: 'p1' as const,
-      pickOrdinal: 0,
-      playerId: playerIdSchema.parse('player-0'),
-      playerVersionId: playerVersion('a'),
-      sentAtMs: 1,
-    };
-    expect(await transport.publishTransient(roomA.snapshot.roomId, event)).toBe(true);
-    expect(receivedA).toEqual(['consideration']);
-    expect(receivedB).toEqual([]);
-
-    expect(
-      await transport.publishTransient(roomA.snapshot.roomId, {
-        ...event,
-        roomId: roomB.snapshot.roomId,
-      }),
-    ).toBe(false);
-    expect(receivedA).toEqual(['consideration']);
-
-    expect(
-      await transport.publishTransient(roomA.snapshot.roomId, {
-        kind: 'nope',
-      } as unknown as typeof event),
-    ).toBe(false);
-
-    subscriptionA.unsubscribe();
-    expect(await transport.publishTransient(roomA.snapshot.roomId, event)).toBe(true);
-    expect(receivedA).toEqual(['consideration']);
-  });
-
   it('rematches into a successor room with a fresh seed and no carry-over claims', async () => {
     const transport = createInMemoryDraftDuelTransport({
       clock: () => 1_700_000_000_000,

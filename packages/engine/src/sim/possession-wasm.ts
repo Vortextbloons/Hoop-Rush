@@ -36,10 +36,6 @@ import {
   POSSESSION_DYNAMIC_PERIOD_INDEX,
   POSSESSION_DYNAMIC_PERSONAL_FOULS_OFFSET,
   POSSESSION_DYNAMIC_POSSESSION_START_INDEX,
-  POSSESSION_DYNAMIC_RACE_AWAY,
-  POSSESSION_DYNAMIC_RACE_DECIDED,
-  POSSESSION_DYNAMIC_RACE_HOME,
-  POSSESSION_DYNAMIC_RACE_TARGET,
   POSSESSION_DYNAMIC_RNG_STATE,
   POSSESSION_DYNAMIC_SECONDS_REMAINING,
   POSSESSION_DYNAMIC_SHOT_CLOCK,
@@ -67,9 +63,6 @@ import {
   POSSESSION_OUTPUT_PERSONAL_FOULS_OFFSET,
   POSSESSION_OUTPUT_PERIOD_FOULS,
   POSSESSION_OUTPUT_POSSESSION_START_INDEX,
-  POSSESSION_OUTPUT_RACE_AWAY,
-  POSSESSION_OUTPUT_RACE_DECIDED,
-  POSSESSION_OUTPUT_RACE_HOME,
   POSSESSION_OUTPUT_RNG_STATE,
   POSSESSION_OUTPUT_SECONDS_REMAINING,
   POSSESSION_OUTPUT_SHOT_CLOCK,
@@ -78,8 +71,6 @@ import {
   POSSESSION_STAT_ASSISTS,
   POSSESSION_STAT_BLOCKS,
   POSSESSION_STAT_CONTESTED_SHOTS,
-  POSSESSION_STAT_DEEP_ATTEMPTS,
-  POSSESSION_STAT_DEEP_MAKES,
   POSSESSION_STAT_DEFENSIVE_REBOUND_CHANCES,
   POSSESSION_STAT_DEFENSIVE_REBOUNDS,
   POSSESSION_STAT_FIELDS,
@@ -877,29 +868,21 @@ function buildStatic(ctx: TripContext, directToWasm: boolean): StaticLayout {
   buffer[15] = C.bonusFoulsRegulation;
   buffer[16] = C.bonusFoulsOvertime;
   buffer[17] = C.fouledShotMakeScale;
-  buffer[18] = ctx.homeCourt?.homeDefenseShotAdjustment ?? 0;
-  buffer[19] = ctx.homeCourt?.awayTurnoverPressureAdjustment ?? 0;
-  buffer[20] = ctx.havoc !== undefined ? 1 : 0;
-  buffer[21] = ctx.gameRule === 'twenty-second-clock' ? 1 : 0;
-  buffer[22] = ctx.gameRule === 'deep-four' ? 1 : 0;
-  buffer[23] = ctx.race !== undefined ? 1 : 0;
-  buffer[24] = ctx.effects !== undefined ? 1 : 0;
-  buffer[25] = ctx.apron !== undefined ? 1 : 0;
-  buffer[26] = profile.parameters.offensiveReboundRate;
-  buffer[27] = C.offensiveReboundScale;
-  buffer[28] = C.offensiveReboundRange;
-  buffer[29] = C.offensiveReboundRimBonus;
-  buffer[30] = C.offensiveReboundPerimeterPenalty;
-  buffer[31] = 0.2;
-  buffer[32] = 0.75;
-  buffer[33] = 4;
-  buffer[34] = ctx.disqualificationLimit ?? 0;
-  buffer[35] = counts[0];
-  buffer[36] = counts[1];
-  buffer[37] = struckKeys[0] === null ? 0 : 1;
-  buffer[38] = struckKeys[1] === null ? 0 : 1;
-  buffer[39] = internalRng ? 1 : 0;
-  length = 40;
+  buffer[18] = ctx.havoc !== undefined ? 1 : 0;
+  buffer[19] = ctx.effects !== undefined ? 1 : 0;
+  buffer[20] = ctx.apron !== undefined ? 1 : 0;
+  buffer[21] = profile.parameters.offensiveReboundRate;
+  buffer[22] = C.offensiveReboundScale;
+  buffer[23] = C.offensiveReboundRange;
+  buffer[24] = C.offensiveReboundRimBonus;
+  buffer[25] = C.offensiveReboundPerimeterPenalty;
+  buffer[26] = ctx.disqualificationLimit ?? 0;
+  buffer[27] = counts[0];
+  buffer[28] = counts[1];
+  buffer[29] = struckKeys[0] === null ? 0 : 1;
+  buffer[30] = struckKeys[1] === null ? 0 : 1;
+  buffer[31] = internalRng ? 1 : 0;
+  length = 32;
   const pickTables = new Map<number, PickTableEntry>();
   const table = (value: WeightedPickTable, items: readonly unknown[]): void => {
     if (!internalRng) pickTables.set(length, { items, table: value });
@@ -919,7 +902,6 @@ function buildStatic(ctx: TripContext, directToWasm: boolean): StaticLayout {
     const defensePrep = preps[other];
     const shooters = counts[other];
     const keyOf = (player: SimulationPlayer): string => prep.keyOf(player);
-    const awayPressure = side === 1 ? (ctx.homeCourt?.awayTurnoverPressureAdjustment ?? 0) : 0;
 
     if (ctx.havoc === undefined) {
       const cached = buildCachedTeamTables(team, prep, profile, ctx.passingAnchorFactor);
@@ -947,7 +929,7 @@ function buildStatic(ctx: TripContext, directToWasm: boolean): StaticLayout {
           defensePrep.pressure,
           eraPoss,
           profile,
-          awayPressure,
+          0,
           effectsAdjustment,
         );
         buffer[turnoverStart + i] = prob;
@@ -993,7 +975,7 @@ function buildStatic(ctx: TripContext, directToWasm: boolean): StaticLayout {
               defensePrep.pressure,
               eraPoss,
               profile,
-              awayPressure,
+              0,
               effectsAdjustment,
               variants[variant]?.(player),
             ),
@@ -1514,12 +1496,7 @@ function writeDynamic(runtime: Runtime, offense: SideIndex): void {
     wasmRuntime().input_ptr() + layout.dynamicOffset * 8,
     POSSESSION_DYNAMIC_DOUBLES,
   );
-  let clock = -1;
-  if (ctx.havoc !== undefined) clock = ctx.havoc.fullShotClock(offense);
-  else if (ctx.gameRule === 'twenty-second-clock') clock = 20;
-  const race = ctx.race;
-  const decided =
-    race === undefined ? 0 : race.decided === 'home' ? 1 : race.decided === 'away' ? 2 : 0;
+  const clock = ctx.havoc !== undefined ? ctx.havoc.fullShotClock(offense) : -1;
   values[POSSESSION_DYNAMIC_OFFENSE] = offense;
   values[POSSESSION_DYNAMIC_SECONDS_REMAINING] = ctx.state.secondsRemaining;
   values[POSSESSION_DYNAMIC_PERIOD_INDEX] = ctx.state.periodIndex;
@@ -1528,10 +1505,6 @@ function writeDynamic(runtime: Runtime, offense: SideIndex): void {
   values[POSSESSION_DYNAMIC_POSSESSION_START_INDEX] =
     POSSESSION_START_INDEX.get(ctx.possessionStart) ?? -1;
   values[POSSESSION_DYNAMIC_SHOT_CLOCK] = clock;
-  values[POSSESSION_DYNAMIC_RACE_DECIDED] = decided;
-  values[POSSESSION_DYNAMIC_RACE_HOME] = race?.home ?? 0;
-  values[POSSESSION_DYNAMIC_RACE_AWAY] = race?.away ?? 0;
-  values[POSSESSION_DYNAMIC_RACE_TARGET] = race?.target ?? 0;
   values[POSSESSION_DYNAMIC_RNG_STATE] = layout.internalRng ? (ctx.rng.getState?.() ?? 0) >>> 0 : 0;
   for (const side of [0, 1] as const) {
     const forced = ctx.apron?.forcedActor(ctx.teams[side]) ?? null;
@@ -1590,8 +1563,6 @@ function applyTeam(team: RecorderSide, data: Float64Array, offset: number): void
     team.zoneAttempts[zone] += data[offset + POSSESSION_STAT_ZONE_ATTEMPTS + index] ?? 0;
     team.zoneMakes[zone] += data[offset + POSSESSION_STAT_ZONE_MAKES + index] ?? 0;
   }
-  team.deepAttempts += data[offset + POSSESSION_STAT_DEEP_ATTEMPTS] ?? 0;
-  team.deepMakes += data[offset + POSSESSION_STAT_DEEP_MAKES] ?? 0;
 }
 
 function applyPlayer(player: RecorderPlayer, data: Float64Array, offset: number): void {
@@ -1619,8 +1590,6 @@ function applyPlayer(player: RecorderPlayer, data: Float64Array, offset: number)
     player.zoneAttempts[zone] += data[offset + POSSESSION_STAT_ZONE_ATTEMPTS + index] ?? 0;
     player.zoneMakes[zone] += data[offset + POSSESSION_STAT_ZONE_MAKES + index] ?? 0;
   }
-  player.deepAttempts += data[offset + POSSESSION_STAT_DEEP_ATTEMPTS] ?? 0;
-  player.deepMakes += data[offset + POSSESSION_STAT_DEEP_MAKES] ?? 0;
 }
 
 function applyOutput(runtime: Runtime, output: Float64Array): void {
@@ -1640,13 +1609,6 @@ function applyOutput(runtime: Runtime, output: Float64Array): void {
     ctx.shotClock = target;
   } else {
     delete ctx.shotClock;
-  }
-  const race = ctx.race;
-  if (race !== undefined) {
-    race.home = output[POSSESSION_OUTPUT_RACE_HOME] ?? race.home;
-    race.away = output[POSSESSION_OUTPUT_RACE_AWAY] ?? race.away;
-    const decided = output[POSSESSION_OUTPUT_RACE_DECIDED] ?? 0;
-    race.decided = decided === 1 ? 'home' : decided === 2 ? 'away' : null;
   }
   let cursor = POSSESSION_OUTPUT_PERSONAL_FOULS_OFFSET;
   for (const side of [0, 1] as const) {

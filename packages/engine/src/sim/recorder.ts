@@ -34,8 +34,6 @@ export interface RecorderPlayer {
   blocks: number;
   turnovers: number;
   fouls: number;
-  deepMakes: number;
-  deepAttempts: number;
   zoneAttempts: Record<ShotZone, number>;
   zoneMakes: Record<ShotZone, number>;
   assistOpportunities: number;
@@ -59,8 +57,6 @@ export interface RecorderSide {
   blocks: number;
   turnovers: number;
   fouls: number;
-  deepMakes: number;
-  deepAttempts: number;
   shotClockViolations: number;
   possessions: number;
   freeThrowTrips: number;
@@ -89,8 +85,6 @@ export function createRecorderSide(): RecorderSide {
     turnovers: 0,
     fouls: 0,
     possessions: 0,
-    deepMakes: 0,
-    deepAttempts: 0,
     shotClockViolations: 0,
     freeThrowTrips: 0,
     reboundOpportunities: 0,
@@ -126,8 +120,6 @@ export class GameRecorder {
         blocks: 0,
         turnovers: 0,
         fouls: 0,
-        deepMakes: 0,
-        deepAttempts: 0,
         zoneAttempts: createZoneCounters(),
         zoneMakes: createZoneCounters(),
         assistOpportunities: 0,
@@ -196,7 +188,6 @@ export class GameRecorder {
     made: boolean,
     three: boolean,
     assisted: boolean,
-    deep = false,
   ): void {
     const player = this.playerAt(side, slot);
     const team = this.sides[side];
@@ -211,21 +202,13 @@ export class GameRecorder {
       team.zoneMakes[zone] += 1;
       if (assisted) team.assistedFieldGoals += 1;
       else team.unassistedFieldGoals += 1;
-      const points = deep ? 4 : three ? 3 : 2;
+      const points = three ? 3 : 2;
       player.points += points;
       team.points += points;
       const lastPeriod = team.periodPoints.length - 1;
       team.periodPoints[lastPeriod] = (team.periodPoints[lastPeriod] ?? 0) + points;
     }
-    if (deep) {
-      player.deepAttempts += 1;
-      team.deepAttempts += 1;
-      if (made) {
-        player.deepMakes += 1;
-        team.deepMakes += 1;
-      }
-    }
-    if (three && !deep) {
+    if (three) {
       player.threeAttempts += 1;
       team.threeAttempts += 1;
       if (made) {
@@ -366,25 +349,19 @@ export class GameRecorder {
     blocks: number;
     turnovers: number;
     fouls: number;
-    deepFours?: { made: number; attempted: number };
     diagnostics: PlayerDiagnostics;
   } {
     const p = this.playerAtRosterIndex(side, rosterIndex);
-    const base = playerBoxBase(p);
     return {
       seconds: p.seconds,
       minutes: p.seconds / 60,
-      ...base,
-      ...(p.deepAttempts > 0 || p.deepMakes > 0
-        ? { deepFours: { made: p.deepMakes, attempted: p.deepAttempts } }
-        : {}),
+      ...playerBoxBase(p),
     };
   }
   seasonTeamBox(
     side: SideIndex,
     teamId: string,
   ): Omit<TeamBoxScore, 'diagnostics'> & {
-    deepFours?: { made: number; attempted: number };
     shotClockViolations: number;
     diagnostics: TeamDiagnostics;
   } {
@@ -392,9 +369,6 @@ export class GameRecorder {
     return {
       ...buildTeamBoxBase(t, teamId),
       shotClockViolations: t.shotClockViolations,
-      ...(t.deepAttempts > 0 || t.deepMakes > 0
-        ? { deepFours: { made: t.deepMakes, attempted: t.deepAttempts } }
-        : {}),
       diagnostics: teamDiagnostics(t, this.players[side]),
     };
   }

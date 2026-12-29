@@ -8,13 +8,13 @@ export const POSSESSION_HOOK_DOUBLES = 64;
 export const POSSESSION_STAT_FIELDS = 40;
 export const POSSESSION_MAX_UNITS = 11;
 export const POSSESSION_MAX_PLAYERS_PER_SIDE = 10;
-export const POSSESSION_STATIC_HEADER_DOUBLES = 40;
-export const POSSESSION_DYNAMIC_HEADER_DOUBLES = 16;
-export const POSSESSION_DYNAMIC_PERSONAL_FOULS_OFFSET = 16;
-export const POSSESSION_DYNAMIC_EVIDENCE_BASE_OFFSET = 16;
-export const POSSESSION_DYNAMIC_DOUBLES = 56;
-export const POSSESSION_OUTPUT_HEADER_DOUBLES = 19;
-export const POSSESSION_OUTPUT_PERSONAL_FOULS_OFFSET = 19;
+export const POSSESSION_STATIC_HEADER_DOUBLES = 32;
+export const POSSESSION_DYNAMIC_HEADER_DOUBLES = 12;
+export const POSSESSION_DYNAMIC_PERSONAL_FOULS_OFFSET = 12;
+export const POSSESSION_DYNAMIC_EVIDENCE_BASE_OFFSET = 12;
+export const POSSESSION_DYNAMIC_DOUBLES = 52;
+export const POSSESSION_OUTPUT_HEADER_DOUBLES = 16;
+export const POSSESSION_OUTPUT_PERSONAL_FOULS_OFFSET = 16;
 export const POSSESSION_HOOK_SHOT_PLAN_DOUBLES = 28;
 export const POSSESSION_HOOK_FOUL_DOUBLES = 8;
 export const BATTLE_EVENT_FIELDS = 25;
@@ -59,28 +59,20 @@ export const POSSESSION_STATIC_FOUL_AVOIDANCE_FLOOR = 14;
 export const POSSESSION_STATIC_BONUS_FOULS_REGULATION = 15;
 export const POSSESSION_STATIC_BONUS_FOULS_OVERTIME = 16;
 export const POSSESSION_STATIC_FOULED_SHOT_MAKE_SCALE = 17;
-export const POSSESSION_STATIC_HOME_DEFENSE_SHOT_ADJUSTMENT = 18;
-export const POSSESSION_STATIC_AWAY_TURNOVER_PRESSURE_ADJUSTMENT = 19;
-export const POSSESSION_STATIC_HAS_HAVOC = 20;
-export const POSSESSION_STATIC_IS_TWENTY_SECOND_CLOCK = 21;
-export const POSSESSION_STATIC_IS_DEEP_FOUR = 22;
-export const POSSESSION_STATIC_HAS_RACE = 23;
-export const POSSESSION_STATIC_HAS_EFFECTS = 24;
-export const POSSESSION_STATIC_HAS_APRON = 25;
-export const POSSESSION_STATIC_OFFENSIVE_REBOUND_RATE = 26;
-export const POSSESSION_STATIC_OFFENSIVE_REBOUND_SCALE = 27;
-export const POSSESSION_STATIC_OFFENSIVE_REBOUND_RANGE = 28;
-export const POSSESSION_STATIC_OFFENSIVE_REBOUND_RIM_BONUS = 29;
-export const POSSESSION_STATIC_OFFENSIVE_REBOUND_PERIMETER_PENALTY = 30;
-export const POSSESSION_STATIC_DEEP_FOUR_SPLIT = 31;
-export const POSSESSION_STATIC_DEEP_FOUR_MAKE_SCALE = 32;
-export const POSSESSION_STATIC_DEEP_FOUR_FREE_THROW_MISS = 33;
-export const POSSESSION_STATIC_DISQUALIFICATION_LIMIT = 34;
-export const POSSESSION_STATIC_HOME_COUNT = 35;
-export const POSSESSION_STATIC_AWAY_COUNT = 36;
-export const POSSESSION_STATIC_HOME_STRUCK_FLAG = 37;
-export const POSSESSION_STATIC_AWAY_STRUCK_FLAG = 38;
-export const POSSESSION_STATIC_INTERNAL_RNG_FLAG = 39;
+export const POSSESSION_STATIC_HAS_HAVOC = 18;
+export const POSSESSION_STATIC_HAS_EFFECTS = 19;
+export const POSSESSION_STATIC_HAS_APRON = 20;
+export const POSSESSION_STATIC_OFFENSIVE_REBOUND_RATE = 21;
+export const POSSESSION_STATIC_OFFENSIVE_REBOUND_SCALE = 22;
+export const POSSESSION_STATIC_OFFENSIVE_REBOUND_RANGE = 23;
+export const POSSESSION_STATIC_OFFENSIVE_REBOUND_RIM_BONUS = 24;
+export const POSSESSION_STATIC_OFFENSIVE_REBOUND_PERIMETER_PENALTY = 25;
+export const POSSESSION_STATIC_DISQUALIFICATION_LIMIT = 26;
+export const POSSESSION_STATIC_HOME_COUNT = 27;
+export const POSSESSION_STATIC_AWAY_COUNT = 28;
+export const POSSESSION_STATIC_HOME_STRUCK_FLAG = 29;
+export const POSSESSION_STATIC_AWAY_STRUCK_FLAG = 30;
+export const POSSESSION_STATIC_INTERNAL_RNG_FLAG = 31;
 
 export const POSSESSION_DYNAMIC_OFFENSE = 0;
 export const POSSESSION_DYNAMIC_SECONDS_REMAINING = 1;
@@ -88,13 +80,9 @@ export const POSSESSION_DYNAMIC_PERIOD_INDEX = 2;
 export const POSSESSION_DYNAMIC_PERIOD_FOULS = 3;
 export const POSSESSION_DYNAMIC_POSSESSION_START_INDEX = 5;
 export const POSSESSION_DYNAMIC_SHOT_CLOCK = 6;
-export const POSSESSION_DYNAMIC_RACE_DECIDED = 7;
-export const POSSESSION_DYNAMIC_RACE_HOME = 8;
-export const POSSESSION_DYNAMIC_RACE_AWAY = 9;
-export const POSSESSION_DYNAMIC_RACE_TARGET = 10;
-export const POSSESSION_DYNAMIC_FORCED_ACTOR = 11;
-export const POSSESSION_DYNAMIC_PASS_INTERCEPTION_CHANCE = 13;
-export const POSSESSION_DYNAMIC_RNG_STATE = 15;
+export const POSSESSION_DYNAMIC_FORCED_ACTOR = 7;
+export const POSSESSION_DYNAMIC_PASS_INTERCEPTION_CHANCE = 9;
+export const POSSESSION_DYNAMIC_RNG_STATE = 11;
 
 export const POSSESSION_OUTPUT_ENDED = 0;
 export const POSSESSION_OUTPUT_PERIOD_ENDED = 1;
@@ -109,10 +97,7 @@ export const POSSESSION_OUTPUT_SHOOTER = 10;
 export const POSSESSION_OUTPUT_DEFENDER_VALID = 11;
 export const POSSESSION_OUTPUT_DEFENDER = 12;
 export const POSSESSION_OUTPUT_TRIP_REBOUNDS = 13;
-export const POSSESSION_OUTPUT_RACE_HOME = 15;
-export const POSSESSION_OUTPUT_RACE_AWAY = 16;
-export const POSSESSION_OUTPUT_RACE_DECIDED = 17;
-export const POSSESSION_OUTPUT_RNG_STATE = 18;
+export const POSSESSION_OUTPUT_RNG_STATE = 15;
 
 export const POSSESSION_STAT_POINTS = 0;
 export const POSSESSION_STAT_FIELD_GOAL_MAKES = 1;
@@ -141,9 +126,7 @@ export const POSSESSION_STAT_CONTESTED_SHOTS = 23;
 export const POSSESSION_STAT_SHOT_CLOCK_VIOLATIONS = 24;
 export const POSSESSION_STAT_ZONE_ATTEMPTS = 25;
 export const POSSESSION_STAT_ZONE_MAKES = 30;
-export const POSSESSION_STAT_DEEP_ATTEMPTS = 35;
-export const POSSESSION_STAT_DEEP_MAKES = 36;
-export const POSSESSION_STAT_RESERVED = 37;
+export const POSSESSION_STAT_RESERVED = 35;
 
 export const POSSESSION_HOOK_SHOT_PLAN_DEFENDER_SLOT = 0;
 export const POSSESSION_HOOK_SHOT_PLAN_CONTEST_SCALE = 1;
@@ -285,28 +268,20 @@ export const POSSESSION_STATIC_FIELD_OFFSETS = {
   bonusFoulsRegulation: 15,
   bonusFoulsOvertime: 16,
   fouledShotMakeScale: 17,
-  homeDefenseShotAdjustment: 18,
-  awayTurnoverPressureAdjustment: 19,
-  hasHavoc: 20,
-  isTwentySecondClock: 21,
-  isDeepFour: 22,
-  hasRace: 23,
-  hasEffects: 24,
-  hasApron: 25,
-  offensiveReboundRate: 26,
-  offensiveReboundScale: 27,
-  offensiveReboundRange: 28,
-  offensiveReboundRimBonus: 29,
-  offensiveReboundPerimeterPenalty: 30,
-  deepFourSplit: 31,
-  deepFourMakeScale: 32,
-  deepFourFreeThrowMiss: 33,
-  disqualificationLimit: 34,
-  homeCount: 35,
-  awayCount: 36,
-  homeStruckFlag: 37,
-  awayStruckFlag: 38,
-  internalRngFlag: 39,
+  hasHavoc: 18,
+  hasEffects: 19,
+  hasApron: 20,
+  offensiveReboundRate: 21,
+  offensiveReboundScale: 22,
+  offensiveReboundRange: 23,
+  offensiveReboundRimBonus: 24,
+  offensiveReboundPerimeterPenalty: 25,
+  disqualificationLimit: 26,
+  homeCount: 27,
+  awayCount: 28,
+  homeStruckFlag: 29,
+  awayStruckFlag: 30,
+  internalRngFlag: 31,
 } as const;
 export type PossessionStaticField = keyof typeof POSSESSION_STATIC_FIELD_OFFSETS;
 
@@ -317,13 +292,9 @@ export const POSSESSION_DYNAMIC_FIELD_OFFSETS = {
   periodFouls: 3,
   possessionStartIndex: 5,
   shotClock: 6,
-  raceDecided: 7,
-  raceHome: 8,
-  raceAway: 9,
-  raceTarget: 10,
-  forcedActor: 11,
-  passInterceptionChance: 13,
-  rngState: 15,
+  forcedActor: 7,
+  passInterceptionChance: 9,
+  rngState: 11,
 } as const;
 export type PossessionDynamicField = keyof typeof POSSESSION_DYNAMIC_FIELD_OFFSETS;
 
@@ -341,10 +312,7 @@ export const POSSESSION_OUTPUT_FIELD_OFFSETS = {
   defenderValid: 11,
   defender: 12,
   tripRebounds: 13,
-  raceHome: 15,
-  raceAway: 16,
-  raceDecided: 17,
-  rngState: 18,
+  rngState: 15,
 } as const;
 export type PossessionOutputField = keyof typeof POSSESSION_OUTPUT_FIELD_OFFSETS;
 
@@ -376,9 +344,7 @@ export const POSSESSION_STAT_FIELD_OFFSETS = {
   shotClockViolations: 24,
   zoneAttempts: 25,
   zoneMakes: 30,
-  deepAttempts: 35,
-  deepMakes: 36,
-  reserved: 37,
+  reserved: 35,
 } as const;
 export type PossessionStatField = keyof typeof POSSESSION_STAT_FIELD_OFFSETS;
 

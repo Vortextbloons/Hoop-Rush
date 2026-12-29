@@ -119,7 +119,6 @@ interface RoomRecord
   extends
     InMemoryRoomRecord<
       FixedFiveRoomSnapshot,
-      never,
       FixedFiveVerificationReceipt,
       InMemoryFallbackCommitment<FixedFiveCommandPayload>
     >,
@@ -133,7 +132,6 @@ export function createInMemoryFixedFiveTransport(options: {
   const clock = options.clock;
   const store = createInMemoryRoomStore<
     FixedFiveRoomSnapshot,
-    never,
     FixedFiveVerificationReceipt,
     InMemoryFallbackCommitment<FixedFiveCommandPayload>,
     RoomRecord
@@ -667,7 +665,6 @@ export function createInMemoryFixedFiveTransport(options: {
   }
   const mechanics = createRoomTransportMechanics<
     FixedFiveRoomSnapshot,
-    never,
     FixedFiveVerificationReceipt,
     InMemoryFallbackCommitment<FixedFiveCommandPayload>,
     RoomRecord,

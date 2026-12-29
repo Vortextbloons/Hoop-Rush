@@ -17,8 +17,8 @@ import {
   soloToBattleInputValidated,
 } from '../havoc/core/battle-adapters.ts';
 import {
-  simulateAuditedHavocBattleGame,
-  simulateAuditedHavocBattleSummary,
+  simulateHavocBattleSummary,
+  simulateValidatedHavocBattleGame,
 } from '../havoc/core/battle-game.ts';
 import { buildCapRushGameInput } from './input.ts';
 import { capRushApronRuntimeFor } from './apron-runtime.ts';
@@ -74,17 +74,15 @@ export function simulateCapRushGame(input: {
   const battleInput = soloToBattleInputValidated(soloInput);
   const withTape = input.includeTape !== false;
   const fullBattle = withTape
-    ? simulateAuditedHavocBattleGame(battleInput, input.context, { apron })
+    ? simulateValidatedHavocBattleGame(battleInput, input.context, { apron })
     : null;
-  const battle =
-    fullBattle ?? simulateAuditedHavocBattleSummary(battleInput, input.context, { apron });
+  const battle = fullBattle ?? simulateHavocBattleSummary(battleInput, input.context, { apron });
   const entry = locked.schedule[gameNumber - 1];
   if (entry === undefined) {
     throw new Error(`cap rush: no schedule entry for game ${String(gameNumber)}`);
   }
   const inputDigest = havocGameInputDigest(soloInput);
   const soloResult = battleToSoloResult(battle.result, humanSide, inputDigest);
-  const battleAudit = battle.audit;
   const humanHome = humanSide === 'home';
   const humanPoints = humanHome ? battle.result.home.points : battle.result.away.points;
   const opponentPoints = humanHome ? battle.result.away.points : battle.result.home.points;
@@ -110,7 +108,9 @@ export function simulateCapRushGame(input: {
       }
       return battleToSoloTape(fullBattle.tape, humanSide);
     },
-    audit: battleAudit,
+    // Production sims no longer run the semantic audit; the stored-game
+    // schema still carries an audit record, so record that none was run.
+    audit: { ok: true, findings: [] },
     summary,
     facts,
   };

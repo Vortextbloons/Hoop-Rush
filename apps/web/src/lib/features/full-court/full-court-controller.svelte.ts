@@ -24,15 +24,12 @@ import {
   FULL_COURT_DEFAULT_COACHING_PLAN,
   FULL_COURT_NEXT_GAME_PLAN_SCHEMA_VERSION,
   canonicalJson,
-  fullCourtDefensiveMatchupsSchema,
   idSchema,
   seasonDigestHex,
   type FullCourtBlueprint,
   type FullCourtCampFocus,
   type FullCourtCoachingPlan,
   type FullCourtCommand,
-  type FullCourtDefensiveMatchupAssignment,
-  type FullCourtDefensiveMatchups,
   type FullCourtDraftState,
   type FullCourtFilmExploit,
   type FullCourtPlayoffCheckpoint,
@@ -54,7 +51,6 @@ import {
   fullCourtTrainingCampSeed,
   fullCourtUserNextPlayoffMatchup,
   lockFullCourtPlayoffs,
-  validateFullCourtDefensiveMatchups,
   type FullCourtCatalogIndex,
   type FullCourtGameHealthOutcome,
   type FullCourtPerkEffects,
@@ -147,9 +143,6 @@ export class FullCourtController {
   stopRequested = $state(false);
   restingPlayerIds = $state.raw<readonly string[]>([]);
   restingForGameId = $state.raw<string | null>(null);
-  defensiveMatchupAssignments = $state.raw<readonly FullCourtDefensiveMatchupAssignment[]>([]);
-  defensiveMatchupsForGameId = $state.raw<string | null>(null);
-  defensiveMatchupsOpponentId = $state.raw<string | null>(null);
 
   #disposed = false;
   #assets: Awaited<ReturnType<typeof loadFullCourtAssets>> | null = null;
@@ -309,7 +302,6 @@ export class FullCourtController {
       this.pendingForfeit = false;
       this.#progression.reset();
       this.#clearRest();
-      this.#clearDefensiveMatchups();
     });
   }
 
@@ -450,99 +442,6 @@ export class FullCourtController {
     this.restingForGameId = null;
   }
 
-  #clearDefensiveMatchups(): void {
-    this.defensiveMatchupAssignments = [];
-    this.defensiveMatchupsForGameId = null;
-    this.defensiveMatchupsOpponentId = null;
-  }
-
-  /**
-   * Defensive matchup assignments stay pinned to the next user fixture and
-   * opponent, validate against both locked rosters, and clear once played.
-   */
-  setDefensiveMatchups(assignments: readonly FullCourtDefensiveMatchupAssignment[]): boolean {
-    return this.#setDefensiveMatchups(assignments, true);
-  }
-
-  #setDefensiveMatchups(
-    assignments: readonly FullCourtDefensiveMatchupAssignment[],
-    persist: boolean,
-  ): boolean {
-    const season = this.season;
-    const fixture = this.#nextUserFixture();
-    const userTeam = this.#userTeam();
-    if (season === null || fixture === null || userTeam === undefined) {
-      if (assignments.length > 0) {
-        this.error = 'No Full Court game is ready for defensive matchup assignments.';
-      }
-      this.#clearDefensiveMatchups();
-      return assignments.length === 0;
-    }
-    const opponentTeamId = fixture.opponentTeamId;
-    const opponentTeam = season.lock.season.teams.find((team) => team.teamId === opponentTeamId);
-    if (opponentTeam === undefined) {
-      this.#clearDefensiveMatchups();
-      this.error = 'The next opponent roster is unavailable.';
-      return false;
-    }
-    if (assignments.length === 0) {
-      this.#clearDefensiveMatchups();
-      if (season.checkpoint.completedThroughSlot === 0) this.practice = null;
-      this.error = null;
-      if (persist) this.#saveNextGamePlan(fixture);
-      return true;
-    }
-    const candidate = fullCourtDefensiveMatchupsSchema.safeParse({
-      gameId: fixture.gameId,
-      opponentTeamId,
-      assignments,
-    });
-    if (!candidate.success) {
-      this.error = candidate.error.issues[0]?.message ?? 'Invalid defensive matchup assignment.';
-      return false;
-    }
-    const errors = validateFullCourtDefensiveMatchups({
-      userRoster: userTeam.roster,
-      opponentTeamId,
-      opponentRoster: opponentTeam.roster,
-      gameId: fixture.gameId,
-      matchups: candidate.data,
-    });
-    if (errors.length > 0) {
-      this.error = errors[0] ?? 'Invalid defensive matchup assignment.';
-      return false;
-    }
-    this.defensiveMatchupsForGameId = fixture.gameId;
-    this.defensiveMatchupsOpponentId = opponentTeamId;
-    this.defensiveMatchupAssignments = candidate.data.assignments.map((entry) => ({ ...entry }));
-    if (season.checkpoint.completedThroughSlot === 0) this.practice = null;
-    this.error = null;
-    if (persist) this.#saveNextGamePlan(fixture);
-    return true;
-  }
-
-  clearDefensiveMatchups(): void {
-    this.#setDefensiveMatchups([], true);
-  }
-
-  #activeDefensiveMatchupsFor(
-    gameId: string,
-    opponentTeamId: string,
-  ): FullCourtDefensiveMatchups | undefined {
-    if (
-      this.defensiveMatchupsForGameId !== gameId ||
-      this.defensiveMatchupsOpponentId !== opponentTeamId ||
-      this.defensiveMatchupAssignments.length === 0
-    ) {
-      return undefined;
-    }
-    return {
-      gameId,
-      opponentTeamId,
-      assignments: [...this.defensiveMatchupAssignments],
-    };
-  }
-
   #saveNextGamePlan(fixture: FullCourtUserFixture): void {
     const season = this.season;
     if (season === null) return;
@@ -550,18 +449,16 @@ export class FullCourtController {
     const opponentTeamId = fixture.opponentTeamId;
     const gameId = fixture.gameId;
     const restingPlayerIds = this.restingForGameId === gameId ? [...this.restingPlayerIds] : [];
-    const defensiveMatchups = this.#activeDefensiveMatchupsFor(gameId, opponentTeamId);
     const repository = this.#repositories.fullCourtNextGamePlanRepository;
     this.#nextGamePlanWrite = this.#nextGamePlanWrite
       .then(() =>
-        restingPlayerIds.length === 0 && defensiveMatchups === undefined
+        restingPlayerIds.length === 0
           ? repository.clear(runId, gameId)
           : repository.save(runId, {
               schemaVersion: FULL_COURT_NEXT_GAME_PLAN_SCHEMA_VERSION,
               gameId,
               opponentTeamId,
               restingPlayerIds,
-              defensiveMatchups,
             }),
       )
       .catch((error: unknown) => {
@@ -577,12 +474,8 @@ export class FullCourtController {
     if (plan === null || this.#isDisposed()) return;
     const fixture = this.#nextUserFixture();
     if (fixture?.gameId !== plan.gameId || fixture.opponentTeamId !== plan.opponentTeamId) return;
+    // Legacy saved plans may carry manual defensive matchups; they are ignored.
     this.#setRestingPlayers(plan.restingPlayerIds, false);
-    if (plan.defensiveMatchups !== undefined) {
-      const restError = this.error;
-      this.#setDefensiveMatchups(plan.defensiveMatchups.assignments, false);
-      this.error ??= restError;
-    }
   }
 
   async #clearCommittedGamePlan(
@@ -592,8 +485,7 @@ export class FullCourtController {
   ): Promise<void> {
     if (gameId === null) return;
     if (plan.restGameId === gameId) this.#clearRest();
-    if (plan.matchupGameId === gameId) this.#clearDefensiveMatchups();
-    if (plan.restGameId !== gameId && plan.matchupGameId !== gameId) return;
+    if (plan.restGameId !== gameId) return;
     try {
       await this.#repositories.fullCourtNextGamePlanRepository.clear(runId, gameId);
     } catch (error) {
@@ -750,15 +642,6 @@ export class FullCourtController {
         throw new Error('Training camp practice is unavailable in this worker.');
       }
       this.#practiceRunCount += 1;
-      const fixture = fullCourtNextUserFixture(
-        season.lock,
-        checkpoint,
-        this.playoffs?.view ?? null,
-      );
-      const defensiveMatchups =
-        fixture === null
-          ? undefined
-          : this.#activeDefensiveMatchupsFor(fixture.gameId, opponentTeamId);
       const report = await simulatePractice(season.lock, {
         seed: fullCourtTrainingCampSeed(
           season.lock.season.runSeed,
@@ -770,7 +653,6 @@ export class FullCourtController {
           tactics: season.coaching.tactics,
           rules: season.coaching.rules,
           hierarchy: season.coaching.hierarchy,
-          ...(defensiveMatchups === undefined ? {} : { defensiveMatchups }),
         },
       });
       if (this.#isDisposed()) return;
@@ -840,14 +722,6 @@ export class FullCourtController {
       if (this.restingForGameId !== null && this.restingForGameId !== nextFixture?.gameId) {
         this.#clearRest();
       }
-      const nextOpponentId = nextFixture?.opponentTeamId ?? null;
-      if (
-        this.defensiveMatchupsForGameId !== null &&
-        (this.defensiveMatchupsForGameId !== nextFixture?.gameId ||
-          this.defensiveMatchupsOpponentId !== nextOpponentId)
-      ) {
-        this.#clearDefensiveMatchups();
-      }
       if (nextFixture !== null && this.restingPlayerIds.length > 0) {
         const readiness = this.#gameDayReadiness(nextFixture, this.restingPlayerIds);
         if (readiness?.restConflict === true) {
@@ -858,9 +732,6 @@ export class FullCourtController {
       const pinned: FullCourtPinnedGamePlan = {
         restGameId: this.restingForGameId,
         restingPlayerIds: this.restingPlayerIds,
-        matchupGameId: this.defensiveMatchupsForGameId,
-        matchupOpponentId: this.defensiveMatchupsOpponentId,
-        matchupAssignments: this.defensiveMatchupAssignments,
       };
       const { lock } = season;
       const previousGame = this.latestGame;
@@ -981,7 +852,6 @@ export class FullCourtController {
     this.practice = null;
     this.playback = null;
     this.#clearRest();
-    this.#clearDefensiveMatchups();
     if (draft?.stage !== 'complete') {
       this.season = null;
       this.playoffs = null;

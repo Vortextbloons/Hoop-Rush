@@ -8,7 +8,6 @@ declare
   v_ff uuid := gen_random_uuid();
   v_dd uuid := gen_random_uuid();
   v_hm uuid := gen_random_uuid();
-  v_lobby uuid := gen_random_uuid();
   v_policy record;
   v_topic record;
   v_allowed boolean;
@@ -23,8 +22,6 @@ begin
   insert into public.fixed_five_room_members(room_id, uid, participant_id) values (v_ff, v_uid, 'p1');
   insert into public.draft_duel_room_members(room_id, uid, participant_id) values (v_dd, v_uid, 'p1');
   insert into public.havoc_multiplayer_room_members(room_id, uid, participant_id) values (v_hm, v_uid, 'p1');
-  insert into public.multiplayer_lobbies(id, code, host_uid)
-    values (v_lobby, multiplayer_private.allocate_code(), v_uid);
 
   foreach v_actor in array array[v_uid, v_outsider] loop
     perform set_config('request.jwt.claim.sub', v_actor::text, true);
@@ -33,8 +30,7 @@ begin
       ('havoc-multiplayer', v_hm, 'hm members read room transient channel', 'hm members send room transient channel'),
       ('profile-fixed-five', v_ff, 'fixed five members read profile presence', 'fixed five members send profile presence'),
       ('profile-draft-duel', v_dd, 'draft duel members read profile presence', 'draft duel members send profile presence'),
-      ('profile-havoc-multiplayer', v_hm, 'havoc members read profile presence', 'havoc members send profile presence'),
-      ('profile-lobby', v_lobby, 'lobby members read profile presence', 'lobby members send profile presence')
+      ('profile-havoc-multiplayer', v_hm, 'havoc members read profile presence', 'havoc members send profile presence')
     ) as topics(prefix, room_id, read_policy, send_policy) loop
       perform set_config('realtime.topic', v_topic.prefix || ':' || v_topic.room_id::text, true);
       for v_policy in select policyname, coalesce(qual, with_check) as expression
@@ -63,6 +59,6 @@ begin
 end;
 $test$;
 select pass('private topic policies allow only matching members and safely reject other topics');
-select is((select count(*)::integer from pg_policies where schemaname = 'realtime' and tablename = 'messages'), 12, 'all twelve private topic policies are exercised');
+select is((select count(*)::integer from pg_policies where schemaname = 'realtime' and tablename = 'messages'), 10, 'all ten private topic policies are exercised');
 select * from finish();
 rollback;

@@ -18,7 +18,6 @@ import type { MultiplayerModeAdapter, SettingsChoice } from '#lib/modes/types.js
 import { knowledgeField } from '#lib/modes/settings-fields.js';
 import { loadLastFixedFiveRoomId, saveFixedFiveMembership } from './fixed-five-identity';
 import { getFixedFiveTransport } from './fixed-five-transport';
-import { FixedFiveRoomController } from './fixed-five-room-controller.svelte';
 import { multiplayerInviteLink } from '../multiplayer/invite-link';
 
 const settingsFields: readonly SettingsChoice[] = [
@@ -66,7 +65,6 @@ export const fixedFiveModeAdapter: MultiplayerModeAdapter = {
     ),
   loadLastRoomId: loadLastFixedFiveRoomId,
   settingsSchema: fixedFiveSetupSchema,
-  loadVersions,
   async startSettings(format, setup) {
     const settings = fixedFiveSetupSchema.parse(setup);
     return {
@@ -76,12 +74,31 @@ export const fixedFiveModeAdapter: MultiplayerModeAdapter = {
       versions: await loadVersions(),
     };
   },
+  async createRoom(settings) {
+    if (settings.gameKind !== 'fixed-five') throw new Error('invalid-settings');
+    const created = await getFixedFiveTransport().create({
+      mode: settings.mode,
+      sourceMode: settings.sourceMode,
+      variant: settings.variant,
+      versions: settings.versions,
+    });
+    saveFixedFiveMembership(created.membership);
+    return { roomId: created.snapshot.roomId, code: created.code };
+  },
+  async previewRoom(code) {
+    const snapshot = await getFixedFiveTransport().preview(code);
+    return { phase: snapshot.phase };
+  },
+  async joinRoom(code) {
+    const joined = await getFixedFiveTransport().join(code);
+    saveFixedFiveMembership(joined.membership);
+    return { roomId: joined.snapshot.roomId, code: joined.membership.code };
+  },
   async resume(roomId) {
     const { membership } = await getFixedFiveTransport().resume(roomId);
     saveFixedFiveMembership(membership);
   },
   inviteLink: multiplayerInviteLink,
-  createRoomSession: (roomId) => new FixedFiveRoomController({ roomId }),
   pickTimer: (settings, format) => {
     const timeoutMs = fixedFiveTimeoutMsForMode(roomMode(format, settings));
     return timeoutMs % 60_000 === 0

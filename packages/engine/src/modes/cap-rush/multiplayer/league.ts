@@ -10,7 +10,7 @@ import type {
 } from '@hoop-rush/data-contracts';
 import { capRushLeagueGameSchema } from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../../../sim/kernel.ts';
-import { simulateAuditedHavocBattleGame } from '../../havoc/core/battle-game.ts';
+import { simulateValidatedHavocBattleGame } from '../../havoc/core/battle-game.ts';
 import { havocBattleGameResultDigest } from '../../havoc/core/battle-digests.ts';
 import { capRushBoxOf } from '../league-simulation.ts';
 import { buildCapRushConferenceStandings } from '../conference-standings.ts';
@@ -67,17 +67,9 @@ export function capRushMultiplayerSimulateGame(input: {
     homeTeamId: input.entry.homeTeamId,
     awayTeamId: input.entry.awayTeamId,
   });
-  const battle = simulateAuditedHavocBattleGame(battleInput, input.context, {
+  const battle = simulateValidatedHavocBattleGame(battleInput, input.context, {
     apron: apron?.hooks,
   });
-  const audit = battle.audit;
-  if (!audit.ok) {
-    throw new Error(
-      `cap rush multiplayer: game ${input.entry.gameId} failed accounting: ${audit.findings
-        .map((finding) => finding.message)
-        .join('; ')}`,
-    );
-  }
   const game = capRushLeagueGameSchema.parse({
     gameId: input.entry.gameId,
     slot: input.entry.slot,

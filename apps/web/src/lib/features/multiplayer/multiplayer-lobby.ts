@@ -1,27 +1,17 @@
-import {
-  multiplayerLobbyCommandSchema,
-  type MultiplayerLobby,
-  type MultiplayerLobbyCommand,
-} from '@hoop-rush/data-contracts';
-import { multiplayerMode, modeCatalog } from '#lib/modes/catalog.js';
-import { createRealtimeRoomRegistry, getMultiplayerClient } from '#lib/supabase-runtime.js';
+import type { MultiplayerGameKind } from '@hoop-rush/data-contracts';
+import { modeCatalog, multiplayerFormats } from '#lib/modes/catalog.js';
+import type { MultiplayerModeAdapter } from '#lib/modes/types.js';
 
-const lobbyRegistry = createRealtimeRoomRegistry({
-  label: 'Lobby',
-  roomsTable: 'multiplayer_lobbies',
-  topic: (lobbyId) => `multiplayer-lobby-${lobbyId}`,
-  getClient: getMultiplayerClient,
-});
+export type LobbyView = 'choose' | 'create' | 'join';
 
-export function subscribeLobby(
-  lobbyId: string,
-  onChange: () => void,
-  onError: (error: Error) => void,
-): () => void {
-  return lobbyRegistry.subscribe(lobbyId, onChange, onError).unsubscribe;
+export function initialLobbyView(options: {
+  hasCode: boolean;
+  hasFormat: boolean;
+  showChooser: boolean;
+}): LobbyView {
+  if (options.hasCode) return 'join';
+  return options.hasFormat || !options.showChooser ? 'create' : 'choose';
 }
-
-export type MultiplayerGameKind = NonNullable<MultiplayerLobby['gameKind']>;
 
 export const multiplayerGameKindLabels = Object.fromEntries(
   modeCatalog.flatMap((mode) =>
@@ -29,36 +19,55 @@ export const multiplayerGameKindLabels = Object.fromEntries(
   ),
 ) as Record<MultiplayerGameKind, string>;
 
-export async function lobbyCommand(command: MultiplayerLobbyCommand): Promise<unknown> {
-  const client = await getMultiplayerClient();
-  const response = await client.rpc('multiplayer_lobby_command', {
-    p_command: multiplayerLobbyCommandSchema.parse(command),
-  });
-  if (response.error) throw new Error(response.error.message);
-  const data: unknown = response.data;
-  return data;
+interface RoomAdapter {
+  gameKind: MultiplayerGameKind;
+  adapter: MultiplayerModeAdapter;
 }
 
-export function rememberLobby(lobby: MultiplayerLobby): void {
-  try {
-    localStorage.setItem('hoop-rush:multiplayer:last-lobby', lobby.id);
-    if (lobby.gameRoomId)
-      localStorage.setItem(`hoop-rush:multiplayer:lobby:${lobby.gameRoomId}`, lobby.id);
-  } catch {}
-}
-export function loadLobbyId(roomId?: string): string | null {
-  try {
-    const value = localStorage.getItem(
-      roomId ? `hoop-rush:multiplayer:lobby:${roomId}` : 'hoop-rush:multiplayer:last-lobby',
-    );
-    return value && /^[0-9a-f-]{36}$/i.test(value) ? value : null;
-  } catch {
-    return null;
+async function roomAdapters(): Promise<RoomAdapter[]> {
+  const seen = new Set<MultiplayerGameKind>();
+  const entries: RoomAdapter[] = [];
+  for (const format of multiplayerFormats()) {
+    const multiplayer = format.mode.multiplayer;
+    if (!multiplayer || seen.has(multiplayer.gameKind)) continue;
+    seen.add(multiplayer.gameKind);
+    entries.push({ gameKind: multiplayer.gameKind, adapter: await multiplayer.load() });
   }
+  return entries;
 }
-export async function resumeMultiplayerGame(
-  gameKind: MultiplayerGameKind,
-  roomId: string,
-): Promise<void> {
-  await (await multiplayerMode(gameKind).load()).resume(roomId);
+
+function isUnknownCode(error: unknown): boolean {
+  return error instanceof Error && error.message.includes('invalid-code');
+}
+
+export async function previewMultiplayerRoom(
+  code: string,
+): Promise<{ gameKind: MultiplayerGameKind; phase: string }> {
+  let lastError: unknown = new Error('invalid-code');
+  for (const { gameKind, adapter } of await roomAdapters()) {
+    try {
+      const { phase } = await adapter.previewRoom(code);
+      return { gameKind, phase };
+    } catch (error) {
+      lastError = error;
+      if (!isUnknownCode(error)) throw error;
+    }
+  }
+  throw lastError;
+}
+
+export async function joinMultiplayerRoom(
+  code: string,
+): Promise<{ gameKind: MultiplayerGameKind; roomId: string; code: string }> {
+  let lastError: unknown = new Error('invalid-code');
+  for (const { gameKind, adapter } of await roomAdapters()) {
+    try {
+      const joined = await adapter.joinRoom(code);
+      return { gameKind, ...joined };
+    } catch (error) {
+      lastError = error;
+      if (!isUnknownCode(error)) throw error;
+    }
+  }
+  throw lastError;
 }

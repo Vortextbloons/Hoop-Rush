@@ -8,7 +8,6 @@ import {
   type FullCourtSeasonScore,
 } from '@hoop-rush/data-contracts';
 import {
-  fullCourtPlayoffAdaptationForTeam,
   type FullCourtPerkEffects,
   type FullCourtPlayoffLock,
   type FullCourtSeasonLock,
@@ -18,7 +17,6 @@ import type { FullCourtPlayoffAdvanceResult } from './playoffs.ts';
 import {
   fullCourtFixtureOpponent,
   fullCourtNextReviewSlot,
-  fullCourtPlayoffAdjustmentChanged,
   fullCourtRegularSeasonInjuryStop,
   fullCourtSlotOptions,
   fullCourtUserSeries,
@@ -397,39 +395,6 @@ export class FullCourtAdvanceSession {
             won: capRushSeriesWinner(series) === userTeamId,
             userWins: capRushSeriesWins(series, userTeamId),
             opponentWins: capRushSeriesWins(series, opponentTeamId),
-          },
-        };
-      }
-
-      const followingUserGame = nextView.nextUserGame;
-      const followingOpponentId =
-        followingUserGame === null ? null : fullCourtFixtureOpponent(followingUserGame);
-      const adaptation =
-        series === null || followingOpponentId === null
-          ? null
-          : (fullCourtPlayoffAdaptationForTeam({
-              seriesGames: series.games,
-              adaptingTeamId: followingOpponentId,
-              opponentTeamId: userTeamId,
-              userTeamId,
-            }) ?? null);
-      const opponentSide = fixture.userSide === 'home' ? 'away' : 'home';
-      const applied = outcome.checkpoint.games.at(-1)?.adaptations?.[opponentSide];
-      if (
-        request.options.ignoreOpponentAdjustment !== true &&
-        adaptation !== null &&
-        followingUserGame !== null &&
-        followingOpponentId !== null &&
-        fullCourtPlayoffAdjustmentChanged(applied, adaptation)
-      ) {
-        return {
-          kind: 'finished',
-          stop: {
-            kind: 'opponent-adjustment',
-            round: followingUserGame.round,
-            opponentTeamId: followingOpponentId,
-            gameOrdinal: followingUserGame.gameOrdinal,
-            adaptation,
           },
         };
       }

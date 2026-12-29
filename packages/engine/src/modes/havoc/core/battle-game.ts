@@ -191,7 +191,13 @@ export function simulateValidatedHavocBattleGame(
   options: HavocBattleOptions = {},
 ): { result: HavocBattleResult; tape: HavocBattleTape } {
   const battle = buildRun(input, context, options);
-  return { result: battle.result, tape: havocBattleTapeSchema.parse(battle.tape) };
+  let tape: HavocBattleTape | undefined;
+  return {
+    result: battle.result,
+    get tape() {
+      return (tape ??= havocBattleTapeSchema.parse(battle.tape));
+    },
+  };
 }
 
 export function simulateAuditedHavocBattleGame(
@@ -209,6 +215,19 @@ export function simulateAuditedHavocBattleGame(
       return (tape ??= havocBattleTapeSchema.parse(battle.tape));
     },
   };
+}
+
+/**
+ * Production bulk path: same seeded result as {@link simulateAuditedHavocBattleSummary}
+ * without the semantic audit replay. The audited variant stays available for
+ * tests and parity tooling.
+ */
+export function simulateHavocBattleSummary(
+  input: HavocBattleInput,
+  context: EngineContext,
+  options: HavocBattleOptions = {},
+): { result: HavocBattleResult } {
+  return { result: buildCompactRun(input, context, options).result };
 }
 
 /**

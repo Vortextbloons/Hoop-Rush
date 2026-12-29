@@ -9,13 +9,15 @@ import {
   type CapRushWorkerRequest,
   type CapRushLockedInputs,
 } from '@hoop-rush/data-contracts';
+import type { WorkerLike } from '#lib/workers/streaming-worker.js';
+import { LockCache } from '#lib/workers/worker-protocol.js';
 
 type Job = Extract<CapRushWorkerRequest, { type: 'cap-rush-simulate' | 'cap-rush-playoffs' }>;
 
 export class CapRushParallelWorker {
   onmessage: ((event: MessageEvent<unknown>) => void) | null = null;
   onerror: ((event: ErrorEvent) => void) | null = null;
-  private workers: Worker[] = [];
+  private workers: WorkerLike[] = [];
   private job: Job | null = null;
   private delivered = 0;
   private cursor = 0;
@@ -26,17 +28,13 @@ export class CapRushParallelWorker {
   private readonly games = new Map<number, CapRushWorkerGameMessage>();
   private readonly league = new Map<number, Map<number, CapRushLeagueGame[]>>();
   private readonly playoffs = new Map<string, CapRushWorkerPlayoffGameMessage>();
-  /**
-   * The wrapper forwards one validated lock per lane worker. Later jobs only
-   * carry `runId`; a lane recreated after a cancel/error is hydrated again from
-   * the cached copy instead of asking the main thread to clone another 1 MB.
-   */
+  // One validated lock copy forwarded per lane; lanes track the run they hydrated.
   private locked: CapRushLockedInputs | null = null;
-  private readonly hydratedLanes = new Set<number>();
+  private readonly laneLocks: LockCache<CapRushLockedInputs>[] = [];
   private singleRequestId: string | null = null;
 
   constructor(
-    private readonly createWorker: () => Worker,
+    private readonly createWorker: () => WorkerLike,
     private readonly parallelism: number,
   ) {}
 
@@ -53,7 +51,8 @@ export class CapRushParallelWorker {
     }
     const runId = request.runId ?? request.locked?.runId;
     if (request.locked !== undefined) {
-      if (request.locked.runId !== this.locked?.runId) this.hydratedLanes.clear();
+      if (request.locked.runId !== this.locked?.runId)
+        this.laneLocks.forEach((cache) => cache.clear());
       this.locked = request.locked;
     }
     const locked = this.locked?.runId === runId ? this.locked : null;
@@ -131,7 +130,7 @@ export class CapRushParallelWorker {
       if (worker === undefined) {
         worker = this.createWorker();
         this.workers[lane] = worker;
-        this.hydratedLanes.delete(lane);
+        this.laneLocks[lane]?.clear();
       }
       worker.onmessage = (event: MessageEvent<unknown>) => {
         if (generation !== this.generation) return;
@@ -162,12 +161,12 @@ export class CapRushParallelWorker {
   private laneRequest(request: Job, lane: number): Job {
     const { locked: supplied, ...reference } = request;
     const runId = reference.runId ?? supplied?.runId;
-    if (runId === undefined || this.locked?.runId !== runId) return request;
-    if (!this.hydratedLanes.has(lane)) {
-      this.hydratedLanes.add(lane);
-      return { ...reference, runId, locked: this.locked };
-    }
-    return { ...reference, runId };
+    const locked = this.locked;
+    if (runId === undefined || locked?.runId !== runId) return request;
+    const cache = (this.laneLocks[lane] ??= new LockCache<CapRushLockedInputs>());
+    if (cache.has(runId)) return { ...reference, runId };
+    cache.set(runId, locked);
+    return { ...reference, runId, locked };
   }
 
   private accept(message: CapRushWorkerMessage, lane: number): void {
@@ -301,7 +300,7 @@ export class CapRushParallelWorker {
     this.generation += 1;
     for (const worker of this.workers) worker.terminate();
     this.workers = [];
-    this.hydratedLanes.clear();
+    this.laneLocks.forEach((cache) => cache.clear());
     this.singleRequestId = null;
   }
 

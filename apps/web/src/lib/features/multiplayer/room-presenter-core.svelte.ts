@@ -1,6 +1,6 @@
 import type { Id } from '@hoop-rush/data-contracts';
 import type { RoomConnection } from '@hoop-rush/application/multiplayer';
-import { rematchRequested, RoomPlaybackLoop } from './room-presenter-plumbing.js';
+import { rematchRequested } from './room-presenter-plumbing.js';
 
 /** The room command fields rematch selectors need, shared by both modes. */
 export interface RoomPresenterCommand {
@@ -42,13 +42,11 @@ export interface RoomPresenterSession<TView extends RoomPresenterView> {
   followRematch(): Promise<Id | null>;
   removeGuest(): Promise<void>;
   continueAfterGame(): void;
-  beginPlayback(): void;
-  advancePlayback(advanceMs: number): void;
 }
 
 /**
- * Reactive owner for the session-to-view state, subscriptions, ready/rematch
- * commands, and replay playback shared by the room presenters. Modes keep
+ * Reactive owner for the session-to-view state, subscriptions, and ready/rematch
+ * commands shared by the room presenters. Modes keep
  * their own selectors and gamecast folds, and map their mode-specific fields
  * in `mirrorView`.
  */
@@ -73,8 +71,6 @@ export abstract class RoomPresenterCore<
   private commands = $state.raw<readonly RoomPresenterCommand[]>([]);
   private errorState = $state<string | null>(null);
   private unsubscribe: (() => void) | null = null;
-  private readonly playback = new RoomPlaybackLoop();
-  private previousBroadcastGame: number | null = null;
   protected disposed = false;
   myRematchRequested = $derived(rematchRequested(this.commands, this.participantId, true));
   rivalRematchRequested = $derived(rematchRequested(this.commands, this.participantId, false));
@@ -134,12 +130,10 @@ export abstract class RoomPresenterCore<
 
   async leaveRoom(): Promise<void> {
     await this.session.leaveRoom();
-    this.stopPlayback();
   }
 
   dispose(): void {
     this.disposed = true;
-    this.stopPlayback();
     this.unsubscribe?.();
     this.unsubscribe = null;
     this.session.dispose();
@@ -174,32 +168,5 @@ export abstract class RoomPresenterCore<
     this.readyCountdownMs = view.readyCountdownMs;
     this.deadlineMsLeft = view.deadlineMsLeft;
     this.mirrorView(view);
-    const broadcastGame = view.snapshot?.broadcast?.gameNumber ?? null;
-    const broadcastChanged = broadcastGame !== null && broadcastGame !== this.previousBroadcastGame;
-    // Record the game before starting: begin/advance publish synchronously, and
-    // the reentrant mirror must not start a second frame loop.
-    this.previousBroadcastGame = broadcastGame;
-    if (broadcastChanged) this.startPlayback();
-    if (view.snapshot?.broadcast == null && this.playback.active) {
-      this.stopPlayback();
-    }
-  }
-
-  private stopPlayback(): void {
-    this.playback.stop();
-  }
-
-  private startPlayback(): void {
-    this.playback.start({
-      isDisposed: () => this.disposed,
-      hasBroadcast: () => this.previousBroadcastGame !== null,
-      beginPlayback: () => {
-        this.session.beginPlayback();
-      },
-      advancePlayback: (advanceMs) => {
-        this.session.advancePlayback(advanceMs);
-      },
-      progress: () => this.session.getSnapshot().progress,
-    });
   }
 }

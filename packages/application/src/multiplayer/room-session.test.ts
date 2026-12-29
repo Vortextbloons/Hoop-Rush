@@ -54,7 +54,6 @@ class SyncOnlySession extends RoomSession<
     completed: never;
     resultRow: never;
     membership: TestMembership;
-    transient: never;
   },
   TestDeps
 > {
@@ -115,7 +114,6 @@ function createHarness(stored: { seed: number } | null = null) {
           membership: { participantId: 'p1' as const, roomId: 'room-1', code: '0000' },
         }),
       subscribe: () => ({ unsubscribe: () => {} }),
-      subscribeTransient: () => ({ unsubscribe: () => {} }),
       sync: () => Promise.resolve({ snapshot, commands: [command], commandCount: 1 }),
     },
     repository: {

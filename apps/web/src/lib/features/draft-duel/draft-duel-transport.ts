@@ -8,7 +8,6 @@ import {
   draftDuelRoomSettingsSchema,
   draftDuelRoomSnapshotSchema,
   draftDuelSeriesSnapshotSchema,
-  draftDuelTransientEventSchema,
   draftDuelVerificationReceiptSchema,
   type DraftDuelCommandReceipt,
   type DraftDuelMemberSnapshot,
@@ -16,7 +15,6 @@ import {
   type DraftDuelParticipantId,
   type DraftDuelRoomCode,
   type DraftDuelRoomSnapshot,
-  type DraftDuelTransientEvent,
   type Id,
 } from '@hoop-rush/data-contracts';
 import { randomBytes } from '#lib/ids.js';
@@ -217,8 +215,6 @@ export function createDraftDuelTransport(
         makeOrdinalReceipt(command.roomId, result, commandId, true),
       receiptSchema: draftDuelVerificationReceiptSchema,
       parsePhase: (value) => draftDuelRoomPhaseSchema.parse(value),
-      transientEventSchema: draftDuelTransientEventSchema,
-      transientRoomId: (event: DraftDuelTransientEvent) => event.roomId,
     },
     getClient,
   );

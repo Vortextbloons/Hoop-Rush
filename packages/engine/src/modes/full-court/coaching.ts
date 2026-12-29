@@ -1,7 +1,6 @@
 import type {
   FullCourtCoachingPlan,
   FullCourtCoachingRule,
-  FullCourtDefensiveMatchups,
   FullCourtFoulTroubleRule,
   FullCourtOffensiveHierarchy,
   FullCourtTactics,
@@ -170,18 +169,11 @@ export function withFullCourtCoaching(
     /** Retired conditional rules are accepted for saved-plan compatibility and ignored. */
     readonly rules?: readonly FullCourtCoachingRule[];
     readonly hierarchy?: FullCourtOffensiveHierarchy;
-    readonly defensiveMatchups?: FullCourtDefensiveMatchups;
   },
 ): FullCourtTeamGameInput {
-  const { rotation, tactics, hierarchy, defensiveMatchups } = options;
+  const { rotation, tactics, hierarchy } = options;
   const activeRotation = rotationWithoutRetiredRules(rotation);
-  const activeMatchups = defensiveMatchups?.assignments.length ? defensiveMatchups : undefined;
-  if (
-    activeRotation === undefined &&
-    tactics === undefined &&
-    hierarchy === undefined &&
-    activeMatchups === undefined
-  ) {
+  if (activeRotation === undefined && tactics === undefined && hierarchy === undefined) {
     return team;
   }
   if (hierarchy !== undefined) {
@@ -192,6 +184,5 @@ export function withFullCourtCoaching(
     ...(activeRotation === undefined ? {} : { rotation: activeRotation }),
     ...(tactics === undefined ? {} : { tactics }),
     ...(hierarchy === undefined ? {} : { hierarchy }),
-    ...(activeMatchups === undefined ? {} : { defensiveMatchups: activeMatchups }),
   };
 }

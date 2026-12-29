@@ -19,56 +19,100 @@ export function workerErrorMessage(error: unknown, fallback?: string): string {
   return error instanceof Error ? error.message : fallback;
 }
 
-export function createSimpleErrorPoster(
-  schema: { parse: (value: unknown) => unknown },
+type ErrorPosterSchema = { parse: (value: unknown) => unknown };
+
+export function createErrorPoster(
+  schema: ErrorPosterSchema,
   schemaVersion: number,
-  type: string,
-): (requestId: string, message: string) => void {
-  return (requestId, message) => {
+  discriminator: 'type' | 'kind',
+  name: string,
+  options: { code?: boolean; fallback?: string; gameNumber?: boolean; maxLength?: number } = {},
+): (requestId: string, code: string, error: unknown, gameNumber?: number | null) => void {
+  return (requestId, code, error, gameNumber = null) => {
     self.postMessage(
-      schema.parse({ schemaVersion, type, requestId, message: message.slice(0, 512) }),
+      schema.parse({
+        schemaVersion,
+        [discriminator]: name,
+        requestId,
+        ...(options.code === false ? {} : { code }),
+        message: workerErrorMessage(error, options.fallback).slice(0, options.maxLength ?? 512),
+        ...(options.gameNumber ? { gameNumber } : {}),
+      }),
     );
   };
 }
 
-export function createCodedErrorPoster(
-  schema: { parse: (value: unknown) => unknown },
+// Compat aliases for workers outside this cleanup; new code uses createErrorPoster.
+export const createSimpleErrorPoster = (
+  schema: ErrorPosterSchema,
+  schemaVersion: number,
+  type: string,
+): ((requestId: string, message: string) => void) => {
+  const post = createErrorPoster(schema, schemaVersion, 'type', type, { code: false });
+  return (requestId, message) => post(requestId, '', message);
+};
+
+export const createCodedErrorPoster = (
+  schema: ErrorPosterSchema,
   schemaVersion: number,
   type: string,
   fallback: string,
-): (requestId: string, code: string, error: unknown) => void {
-  return (requestId, code, error) => {
-    const message = workerErrorMessage(error, fallback);
-    self.postMessage(
-      schema.parse({ schemaVersion, type, requestId, code, message: message.slice(0, 512) }),
-    );
-  };
-}
+) => createErrorPoster(schema, schemaVersion, 'type', type, { fallback });
 
-export function createGameErrorPoster(
-  schema: { parse: (value: unknown) => unknown },
+export const createGameErrorPoster = (
+  schema: ErrorPosterSchema,
   schemaVersion: number,
   type: string,
-): (requestId: string, code: string, message: string, gameNumber: number | null) => void {
-  return (requestId, code, message, gameNumber) => {
-    const truncated = message.slice(0, 512);
-    self.postMessage(
-      schema.parse({ schemaVersion, type, requestId, code, message: truncated, gameNumber }),
-    );
-  };
-}
+) => createErrorPoster(schema, schemaVersion, 'type', type, { gameNumber: true });
 
-export function createKindErrorPoster(
-  schema: { parse: (value: unknown) => unknown },
+export const createKindErrorPoster = (
+  schema: ErrorPosterSchema,
   schemaVersion: number,
   kind: string,
   maxLength = 512,
-): (requestId: string, code: string, message: string) => void {
-  return (requestId, code, message) => {
-    self.postMessage(
-      schema.parse({ schemaVersion, kind, requestId, code, message: message.slice(0, maxLength) }),
-    );
-  };
+) => createErrorPoster(schema, schemaVersion, 'kind', kind, { maxLength });
+
+export class LockMissingError extends Error {}
+
+/**
+ * Single-entry cache keyed by lock key. Workers store the hydrated lock;
+ * runners store `true` for a key the worker already holds.
+ */
+export class LockCache<T> {
+  private entry: { readonly lockKey: string; readonly value: T } | null = null;
+
+  get lockKey(): string | null {
+    return this.entry?.lockKey ?? null;
+  }
+
+  get current(): T | undefined {
+    return this.entry?.value;
+  }
+
+  has(lockKey: string): boolean {
+    return this.entry?.lockKey === lockKey;
+  }
+
+  peek(lockKey: string): T | undefined {
+    return this.has(lockKey) ? this.entry?.value : undefined;
+  }
+
+  set(lockKey: string, value: T): void {
+    this.entry = { lockKey, value };
+  }
+
+  clear(): void {
+    this.entry = null;
+  }
+
+  require(lockKey: string, supplied?: T, missingMessage?: string): T {
+    if (supplied !== undefined) this.set(lockKey, supplied);
+    const value = this.peek(lockKey);
+    if (value === undefined) {
+      throw new LockMissingError(missingMessage ?? `worker has not hydrated lock ${lockKey}`);
+    }
+    return value;
+  }
 }
 
 export function normalizeSimulationError(message: string): string {

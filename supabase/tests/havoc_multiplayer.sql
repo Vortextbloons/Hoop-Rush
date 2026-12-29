@@ -7,7 +7,7 @@
 -- scratch table, so pgTAP state is never role-switched.
 
 begin;
-select plan(196);
+select plan(183);
 
 create function public.hm_pgtap_has_policy(p_schema text, p_table text, p_policy text)
 returns boolean
@@ -1199,24 +1199,6 @@ select 'join_c', public.havoc_multiplayer_room_join(
 reset role;
 select is((select value from public.hm_pgtap_ctx where name = 'join_c'), 'p2', 'guest joins room C');
 
--- Legacy lobby lookup: a raw havoc code resolves through multiplayer_lobby_command.
-set local role authenticated;
-select public.hm_pgtap_claim((select value from public.hm_pgtap_ctx where name = 'uid_stranger'));
-insert into public.hm_pgtap_ctx (name, value)
-select 'legacy_c', public.multiplayer_lobby_command(
-  jsonb_build_object('kind', 'preview', 'code', (select value from public.hm_pgtap_ctx where name = 'code_c')))::text;
-reset role;
-select is(
-  (select value::jsonb->>'legacy' from public.hm_pgtap_ctx where name = 'legacy_c'),
-  'true', 'a raw havoc code resolves through the lobby legacy lookup');
-select is(
-  (select value::jsonb->>'gameKind' from public.hm_pgtap_ctx where name = 'legacy_c'),
-  'havoc', 'the legacy lookup reports the havoc game kind');
-select is(
-  (select value::jsonb->>'gameRoomId' from public.hm_pgtap_ctx where name = 'legacy_c'),
-  (select value from public.hm_pgtap_ctx where name = 'room_c'),
-  'the legacy lookup returns the havoc room id');
-
 set local role authenticated;
 do $$
 declare
@@ -1275,92 +1257,7 @@ select is(
   (select count(*)::int from public.havoc_multiplayer_rooms where id = (select value::uuid from public.hm_pgtap_ctx where name = 'room_c')),
   0, 'cron deletes rooms after the retention window');
 
--- 16. Lobby create/join/start for havoc (fresh seats).
-set local role authenticated;
-select public.hm_pgtap_claim((select value from public.hm_pgtap_ctx where name = 'uid_e1'));
-with created as (
-  select public.multiplayer_lobby_command('{"kind":"create"}'::jsonb) as r
-)
-insert into public.hm_pgtap_ctx (name, value)
-select 'lobby_e', r->>'id' from created
-union all
-select 'lobby_code_e', r->>'code' from created
-union all
-select 'lobby_rev_e', r->>'revision' from created;
-reset role;
-select matches(
-  (select value from public.hm_pgtap_ctx where name = 'lobby_code_e'),
-  '^[0-9]{4}$', 'a havoc lobby gets a four-digit code');
-
-set local role authenticated;
-select public.hm_pgtap_claim((select value from public.hm_pgtap_ctx where name = 'uid_e2'));
-insert into public.hm_pgtap_ctx (name, value)
-select 'lobby_join_e', public.multiplayer_lobby_command(
-  jsonb_build_object('kind', 'join', 'code', (select value from public.hm_pgtap_ctx where name = 'lobby_code_e')))::text;
-reset role;
-select is(
-  (select value::jsonb->>'participantId' from public.hm_pgtap_ctx where name = 'lobby_join_e'),
-  'p2', 'guest joins the havoc lobby without a mode');
-
-set local role authenticated;
-select public.hm_pgtap_claim((select value from public.hm_pgtap_ctx where name = 'uid_e1'));
-with started as (
-  select public.multiplayer_lobby_command(jsonb_build_object(
-    'kind', 'start',
-    'lobbyId', (select value from public.hm_pgtap_ctx where name = 'lobby_e'),
-    'expectedRevision', 1,
-    'settings', jsonb_build_object(
-      'gameKind', 'havoc',
-      'versions', (select value::jsonb from public.hm_pgtap_ctx where name = 'versions')))) as r
-)
-insert into public.hm_pgtap_ctx (name, value)
-select 'lobby_start_e', r::text from started;
-reset role;
-select is(
-  (select value::jsonb->>'gameKind' from public.hm_pgtap_ctx where name = 'lobby_start_e'),
-  'havoc', 'the lobby switches to the havoc game kind');
-select is(
-  (select value::jsonb->>'code' from public.hm_pgtap_ctx where name = 'lobby_start_e'),
-  (select value from public.hm_pgtap_ctx where name = 'lobby_code_e'),
-  'the havoc room inherits the lobby code');
-select is(
-  (select count(*)::int from public.havoc_multiplayer_room_members
-    where room_id = ((select value::jsonb->>'gameRoomId' from public.hm_pgtap_ctx where name = 'lobby_start_e')::uuid)
-      and uid = (select value::uuid from public.hm_pgtap_ctx where name = 'uid_e1')
-      and participant_id = 'p1'),
-  1, 'the lobby host lands in the havoc room as p1');
-select is(
-  (select count(*)::int from public.havoc_multiplayer_room_members
-    where room_id = ((select value::jsonb->>'gameRoomId' from public.hm_pgtap_ctx where name = 'lobby_start_e')::uuid)
-      and uid = (select value::uuid from public.hm_pgtap_ctx where name = 'uid_e2')
-      and participant_id = 'p2'),
-  1, 'the lobby guest lands in the havoc room as p2');
-select is(
-  (select code from public.havoc_multiplayer_rooms
-    where id = ((select value::jsonb->>'gameRoomId' from public.hm_pgtap_ctx where name = 'lobby_start_e')::uuid)),
-  (select value from public.hm_pgtap_ctx where name = 'lobby_code_e'),
-  'the havoc room copies the lobby code and expiry');
-
-set local role authenticated;
-select public.hm_pgtap_claim((select value from public.hm_pgtap_ctx where name = 'uid_e1'));
-insert into public.hm_pgtap_ctx (name, value)
-select 'lobby_remove_e', public.multiplayer_lobby_command(
-  jsonb_build_object('kind', 'remove-guest', 'lobbyId', (select value from public.hm_pgtap_ctx where name = 'lobby_e')))::text;
-reset role;
-select is(
-  (select value::jsonb->>'guestJoined' from public.hm_pgtap_ctx where name = 'lobby_remove_e'),
-  'false', 'removing the havoc opponent clears the lobby seat');
-select isnt(
-  (select value::jsonb->>'code' from public.hm_pgtap_ctx where name = 'lobby_remove_e'),
-  (select value from public.hm_pgtap_ctx where name = 'lobby_code_e'),
-  'removing the havoc opponent rotates the invite code');
-select is(
-  (select count(*)::int from public.havoc_multiplayer_room_members
-    where room_id = ((select value::jsonb->>'gameRoomId' from public.hm_pgtap_ctx where name = 'lobby_remove_e')::uuid)
-      and uid = (select value::uuid from public.hm_pgtap_ctx where name = 'uid_e2')),
-  0, 'the removed opponent loses the havoc seat');
-
--- 17. Unauthorized access.
+-- 16. Unauthorized access.
 set local role authenticated;
 select public.hm_pgtap_claim((select value from public.hm_pgtap_ctx where name = 'uid_stranger'));
 insert into public.hm_pgtap_ctx (name, value)

@@ -23,6 +23,7 @@ import {
 } from '@hoop-rush/engine';
 import { newRequestId } from '#lib/ids.js';
 import { StreamingWorkerRunner } from '#lib/workers/streaming-worker.js';
+import { LockCache } from '#lib/workers/worker-protocol.js';
 import {
   FULL_COURT_WORKER_WIRE_SCHEMA_VERSION,
   fullCourtWorkerMessageSchema,
@@ -71,19 +72,12 @@ function defaultWorker(): Worker {
   });
 }
 
-interface HydratedSeason {
-  readonly runId: string;
-  readonly digest: Seed;
-}
-
-interface HydratedPlayoffs extends HydratedSeason {
-  readonly seasonDigest: Seed;
-}
+const lockKey = (...parts: readonly string[]): string => parts.join(':');
 
 interface AuxLane {
   readonly transport: StreamingWorkerRunner<FullCourtWorkerMessage>;
-  hydratedSeason: HydratedSeason | null;
-  hydratedPlayoffs: HydratedPlayoffs | null;
+  readonly season: LockCache<boolean>;
+  readonly playoffs: LockCache<boolean>;
 }
 
 interface PreparedPlayoffGame {
@@ -96,8 +90,8 @@ class BrowserFullCourtWorkerRunner implements FullCourtWorkerRunner {
   private readonly transport: StreamingWorkerRunner<FullCourtWorkerMessage>;
   private readonly lanes: AuxLane[] = [];
   private readonly nextRequestId: () => string;
-  private hydratedSeason: HydratedSeason | null = null;
-  private hydratedPlayoffs: HydratedPlayoffs | null = null;
+  private readonly seasonCache = new LockCache<boolean>();
+  private readonly playoffCache = new LockCache<boolean>();
   private readonly preparedPlayoffs = new Map<string, PreparedPlayoffGame>();
   private awaitingPreparedPlayoff = false;
   private generation = 0;
@@ -122,8 +116,8 @@ class BrowserFullCourtWorkerRunner implements FullCourtWorkerRunner {
       for (let index = 0; index < auxCount; index += 1) {
         this.lanes.push({
           transport: createTransport(),
-          hydratedSeason: null,
-          hydratedPlayoffs: null,
+          season: new LockCache<boolean>(),
+          playoffs: new LockCache<boolean>(),
         });
       }
     }
@@ -169,7 +163,7 @@ class BrowserFullCourtWorkerRunner implements FullCourtWorkerRunner {
     }
     const runId = lock.season.runId;
     const generation = this.generation;
-    const includeUserLock = !this.seasonIsHydrated(runId, lock.digest);
+    const includeUserLock = !this.seasonCache.has(lockKey(runId, lock.digest));
     const userRequest: FullCourtWorkerUserSlotRequestInput = {
       schemaVersion: FULL_COURT_WORKER_WIRE_SCHEMA_VERSION,
       type: 'full-court-simulate-user-slot',
@@ -195,9 +189,7 @@ class BrowserFullCourtWorkerRunner implements FullCourtWorkerRunner {
       const start = Math.ceil((laneIndex * aiGameIds.length) / activeLanes);
       const end = Math.ceil(((laneIndex + 1) * aiGameIds.length) / activeLanes);
       const lane = laneIndex === activeLanes - 1 ? undefined : this.lanes[laneIndex];
-      const includeLaneLock =
-        lane !== undefined &&
-        (lane.hydratedSeason?.runId !== runId || lane.hydratedSeason.digest !== lock.digest);
+      const includeLaneLock = lane !== undefined && !lane.season.has(lockKey(runId, lock.digest));
       const gameIds = aiGameIds.slice(start, end);
       const healthByTeam: FullCourtSeasonCheckpoint['healthByTeam'] = {};
       for (const fixture of entries) {
@@ -232,12 +224,11 @@ class BrowserFullCourtWorkerRunner implements FullCourtWorkerRunner {
       aiPromises.push(
         this.runOnTransport(lane.transport, aiRequest, completeOf).then(
           (chunk) => {
-            if (this.generation === generation)
-              lane.hydratedSeason = { runId, digest: lock.digest };
+            if (this.generation === generation) lane.season.set(lockKey(runId, lock.digest), true);
             return chunk;
           },
           (error: unknown) => {
-            if (this.generation === generation) lane.hydratedSeason = null;
+            if (this.generation === generation) lane.season.clear();
             throw error;
           },
         ),
@@ -253,7 +244,7 @@ class BrowserFullCourtWorkerRunner implements FullCourtWorkerRunner {
       }
       await settledAi;
       if (this.generation === generation) {
-        for (const lane of this.lanes) lane.hydratedSeason = null;
+        for (const lane of this.lanes) lane.season.clear();
       }
     };
     const userOutcome = await userJob.catch(async (error: unknown) => {
@@ -282,7 +273,7 @@ class BrowserFullCourtWorkerRunner implements FullCourtWorkerRunner {
     options: FullCourtSeasonSlotOptions,
   ): Promise<FullCourtSeasonSlotOutcome> {
     const runId = lock.season.runId;
-    const includeLock = !this.seasonIsHydrated(runId, lock.digest);
+    const includeLock = !this.seasonCache.has(lockKey(runId, lock.digest));
     const request: FullCourtWorkerSlotRequestInput = {
       schemaVersion: FULL_COURT_WORKER_WIRE_SCHEMA_VERSION,
       type: 'full-court-simulate-slot',
@@ -307,7 +298,7 @@ class BrowserFullCourtWorkerRunner implements FullCourtWorkerRunner {
     },
   ): Promise<FullCourtPracticeReport> {
     const runId = lock.season.runId;
-    const includeLock = !this.seasonIsHydrated(runId, lock.digest);
+    const includeLock = !this.seasonCache.has(lockKey(runId, lock.digest));
     const request: FullCourtWorkerPracticeRequestInput = {
       schemaVersion: FULL_COURT_WORKER_WIRE_SCHEMA_VERSION,
       type: 'full-court-simulate-practice',
@@ -437,14 +428,12 @@ class BrowserFullCourtWorkerRunner implements FullCourtWorkerRunner {
   ): Promise<T> {
     const runId = lock.seasonLock.season.runId;
     const seasonDigest = lock.seasonLock.digest;
-    const season = lane === undefined ? this.hydratedSeason : lane.hydratedSeason;
-    const playoffs = lane === undefined ? this.hydratedPlayoffs : lane.hydratedPlayoffs;
-    const includeSeason = season?.runId !== runId || season.digest !== seasonDigest;
-    const includePlayoffs =
-      includeSeason ||
-      playoffs?.runId !== runId ||
-      playoffs.digest !== lock.digest ||
-      playoffs.seasonDigest !== seasonDigest;
+    const season = lane === undefined ? this.seasonCache : lane.season;
+    const playoffs = lane === undefined ? this.playoffCache : lane.playoffs;
+    const sKey = lockKey(runId, seasonDigest);
+    const pKey = lockKey(runId, lock.digest, seasonDigest);
+    const includeSeason = !season.has(sKey);
+    const includePlayoffs = includeSeason || !playoffs.has(pKey);
     const playoffLock: FullCourtWorkerPlayoffPayloadInput = {
       digest: lock.digest,
       seasonLockDigest: seasonDigest,
@@ -470,21 +459,21 @@ class BrowserFullCourtWorkerRunner implements FullCourtWorkerRunner {
       return this.runOnTransport(lane.transport, request, completeOf).then(
         (result) => {
           if (this.generation === generation) {
-            lane.hydratedSeason = { runId, digest: seasonDigest };
-            lane.hydratedPlayoffs = { runId, digest: lock.digest, seasonDigest };
+            lane.season.set(sKey, true);
+            lane.playoffs.set(pKey, true);
           }
           return result;
         },
         (error: unknown) => {
-          lane.hydratedSeason = null;
-          lane.hydratedPlayoffs = null;
+          lane.season.clear();
+          lane.playoffs.clear();
           throw error;
         },
       );
     }
     return this.runJob(request, completeOf, () => {
-      this.hydratedSeason = { runId, digest: seasonDigest };
-      this.hydratedPlayoffs = { runId, digest: lock.digest, seasonDigest };
+      season.set(sKey, true);
+      playoffs.set(pKey, true);
     });
   }
 
@@ -507,8 +496,8 @@ class BrowserFullCourtWorkerRunner implements FullCourtWorkerRunner {
   ): Promise<T> {
     const { runId, lockDigest: digest } = request;
     return this.runJob(request, completeOf, () => {
-      this.hydratedSeason = { runId, digest };
-      if (this.hydratedPlayoffs?.runId !== runId) this.hydratedPlayoffs = null;
+      this.seasonCache.set(lockKey(runId, digest), true);
+      if (this.playoffCache.lockKey?.startsWith(`${runId}:`) !== true) this.playoffCache.clear();
     });
   }
 
@@ -554,17 +543,13 @@ class BrowserFullCourtWorkerRunner implements FullCourtWorkerRunner {
     });
   }
 
-  private seasonIsHydrated(runId: string, digest: Seed): boolean {
-    return this.hydratedSeason?.runId === runId && this.hydratedSeason.digest === digest;
-  }
-
   private clearHydration(): void {
-    this.hydratedSeason = null;
-    this.hydratedPlayoffs = null;
+    this.seasonCache.clear();
+    this.playoffCache.clear();
     this.preparedPlayoffs.clear();
     for (const lane of this.lanes) {
-      lane.hydratedSeason = null;
-      lane.hydratedPlayoffs = null;
+      lane.season.clear();
+      lane.playoffs.clear();
     }
   }
 }

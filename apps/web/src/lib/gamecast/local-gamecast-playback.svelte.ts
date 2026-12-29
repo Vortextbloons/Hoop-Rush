@@ -111,6 +111,16 @@ export class LocalGamecastPlayback {
     this.lifecycle.setSpeed(speed);
   }
 
+  /** Jump to a revealed-count cursor, clamped to the tape. */
+  seek(cursor: number): void {
+    this.lifecycle.seek(cursor);
+  }
+
+  /** Forward-only timeline scrub, matching the shared broadcast cadence. */
+  scrub(cursor: number): void {
+    this.lifecycle.scrub(cursor);
+  }
+
   /** Jump this screen to the final frame; the room timeline is unaffected. */
   skip(): void {
     this.lifecycle.skip();

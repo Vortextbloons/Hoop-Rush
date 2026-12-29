@@ -32,7 +32,7 @@
       </Alert>
       <div class="flex flex-wrap items-center gap-3">
         <Button tone="secondary" onclick={() => (attempt += 1)}>Try again</Button>
-        <ActionLink href={resolve('/multiplayer')}>Back to the lobby</ActionLink>
+        <ActionLink href={resolve('/multiplayer')}>Back to multiplayer</ActionLink>
       </div>
     </div>
   {/await}

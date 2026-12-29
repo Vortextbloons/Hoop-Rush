@@ -32,11 +32,6 @@ import {
   encodeTeamPickTables,
 } from '../../../sim/possession-tables.ts';
 import { eraPossEstimatePerTrip, turnoverProbability } from '../../../sim/security.ts';
-import {
-  DEEP_FOUR_FT_MISS,
-  DEEP_FOUR_MAKE_SCALE,
-  DEEP_FOUR_SPLIT,
-} from '../../../sim/evolution-rules.ts';
 import { createRng, type Rng, type WeightedPickTable } from '../../../sim/rng.ts';
 import { contestPenalty } from '../../../sim/shooting.ts';
 import {
@@ -555,16 +550,11 @@ function battleConstantFields(profile: EraSimulationProfile): readonly number[] 
     C.bonusFoulsRegulation,
     C.bonusFoulsOvertime,
     C.fouledShotMakeScale,
-    0,
-    0,
     profile.parameters.offensiveReboundRate,
     C.offensiveReboundScale,
     C.offensiveReboundRange,
     C.offensiveReboundRimBonus,
     C.offensiveReboundPerimeterPenalty,
-    DEEP_FOUR_SPLIT,
-    DEEP_FOUR_MAKE_SCALE,
-    DEEP_FOUR_FT_MISS,
   ];
   constantFieldsCache.set(profile, fields);
   return fields;

@@ -1,13 +1,9 @@
 <script lang="ts">
-  import { Dialog } from 'bits-ui';
   import { resolve } from '$app/paths';
   import { ArrowRight } from '@lucide/svelte';
   import type { HavocResultState } from './havoc-result-state.svelte.js';
-  import HavocComparisonView from './HavocComparisonView.svelte';
   import HavocLineupLock from './HavocLineupLock.svelte';
   import HavocSquadReport from './HavocSquadReport.svelte';
-  import HavocComparisonChart from './HavocComparisonChart.svelte';
-  import HavocGameDetail from './HavocGameDetail.svelte';
   import AchievementReveal from '#lib/features/profile/AchievementReveal.svelte';
   import { havocRecordLabel, havocDeltaTitle, formatSignedPoints } from './havoc-presentation';
   import Button from '#lib/components/ui/Button.svelte';
@@ -15,20 +11,16 @@
   import ActionRow from '#lib/components/ui/ActionRow.svelte';
   import PageShell from '#lib/components/ui/PageShell.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
-  import Disclosure from '#lib/components/ui/Disclosure.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
   import StatTile from '#lib/components/ui/StatTile.svelte';
   import ResultScreen from '#lib/components/screens/ResultScreen.svelte';
   import ResultHero from '#lib/components/screens/ResultHero.svelte';
-  import DialogShell from '#lib/components/DialogShell.svelte';
   import SimulationProgress from '#lib/components/screens/SimulationProgress.svelte';
   let { state: resultState }: { state: HavocResultState } = $props();
   const run = $derived(resultState.run);
   const comparison = $derived(resultState.comparison);
-  let gameDetailsOpen = $state(false);
-  let selectedGame = $state<number | null>(null);
   const completed = $derived(
     resultState.progress?.variant === 'normal'
       ? resultState.progress.gamesCompleted
@@ -182,16 +174,6 @@
           />
         </StatGrid>
         <HavocSquadReport {comparison} lineup={run.lineup} />
-        <Disclosure summary="Your season, game by game · 82 matched results">
-          <HavocComparisonChart
-            {comparison}
-            {selectedGame}
-            onSelect={(gameNumber) => {
-              selectedGame = gameNumber;
-              gameDetailsOpen = true;
-            }}
-          />
-        </Disclosure>
       {:else}
         <HavocLineupLock slots={run.lineup} />
       {/if}
@@ -207,12 +189,6 @@
         {/snippet}
       </ActionRow>
 
-      {#if comparison !== null && resultState.comparisonComplete}
-        <div class="mt-6">
-          <HavocComparisonView {comparison} showChart={false} />
-        </div>
-      {/if}
-
       <div>
         <ActionLink tone="ghost" href={resolve('/havoc/history/[runId]', { runId: run.runId })}>
           Open full saved report
@@ -223,25 +199,3 @@
   {#if resultState.error !== null}<Alert class="mt-4" tone="danger">{resultState.error}</Alert>{/if}
   {#if resultState.notice !== null}<Alert class="mt-4" tone="info">{resultState.notice}</Alert>{/if}
 </PageShell>
-<DialogShell
-  open={gameDetailsOpen}
-  onOpenChange={(value) => (gameDetailsOpen = value)}
-  size="lg"
-  layout="center"
-  zLayer="top"
-  closeLabel="Close"
-  contentClass="havoc-world"
->
-  {#snippet header()}
-    <Dialog.Title class="font-display text-xl font-extrabold tracking-tight uppercase">
-      Game {selectedGame} comparison
-    </Dialog.Title>
-    <Dialog.Description class="mt-2 text-xs text-muted-foreground">
-      The same matchup, with and without powers.
-    </Dialog.Description>
-  {/snippet}
-
-  {#if comparison !== null && selectedGame !== null}
-    <HavocGameDetail {comparison} gameNumber={selectedGame} />
-  {/if}
-</DialogShell>

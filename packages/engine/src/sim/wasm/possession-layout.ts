@@ -46,7 +46,7 @@ export const POSSESSION_TRIP_LAYOUT = {
   // and read in order by `run_trip` in possession.rs. `dynamicOffset` is the
   // field overwritten with the total static length after encoding.
   staticHeader: {
-    doubles: 40,
+    doubles: 32,
     fields: [
       { name: 'version' },
       { name: 'dynamicOffset' },
@@ -66,12 +66,7 @@ export const POSSESSION_TRIP_LAYOUT = {
       { name: 'bonusFoulsRegulation' },
       { name: 'bonusFoulsOvertime' },
       { name: 'fouledShotMakeScale' },
-      { name: 'homeDefenseShotAdjustment' },
-      { name: 'awayTurnoverPressureAdjustment' },
       { name: 'hasHavoc' },
-      { name: 'isTwentySecondClock' },
-      { name: 'isDeepFour' },
-      { name: 'hasRace' },
       { name: 'hasEffects' },
       { name: 'hasApron' },
       { name: 'offensiveReboundRate' },
@@ -79,9 +74,6 @@ export const POSSESSION_TRIP_LAYOUT = {
       { name: 'offensiveReboundRange' },
       { name: 'offensiveReboundRimBonus' },
       { name: 'offensiveReboundPerimeterPenalty' },
-      { name: 'deepFourSplit' },
-      { name: 'deepFourMakeScale' },
-      { name: 'deepFourFreeThrowMiss' },
       { name: 'disqualificationLimit' },
       { name: 'homeCount' },
       { name: 'awayCount' },
@@ -94,7 +86,7 @@ export const POSSESSION_TRIP_LAYOUT = {
   // foul section and the evidence-state section follow it with offsets that
   // depend on the two side counts (see generated section constants).
   dynamicHeader: {
-    doubles: 16,
+    doubles: 12,
     fields: [
       { name: 'offense' },
       { name: 'secondsRemaining' },
@@ -102,10 +94,6 @@ export const POSSESSION_TRIP_LAYOUT = {
       { name: 'periodFouls', count: 2 },
       { name: 'possessionStartIndex' },
       { name: 'shotClock' },
-      { name: 'raceDecided' },
-      { name: 'raceHome' },
-      { name: 'raceAway' },
-      { name: 'raceTarget' },
       { name: 'forcedActor', count: 2 },
       { name: 'passInterceptionChance', count: 2 },
       { name: 'rngState' },
@@ -114,7 +102,7 @@ export const POSSESSION_TRIP_LAYOUT = {
   // Output header written by `Trip::write_output` in possession.rs and read
   // by `applyOutput` in possession-wasm.ts; personal fouls follow it.
   outputHeader: {
-    doubles: 19,
+    doubles: 16,
     fields: [
       { name: 'ended' },
       { name: 'periodEnded' },
@@ -129,9 +117,6 @@ export const POSSESSION_TRIP_LAYOUT = {
       { name: 'defenderValid' },
       { name: 'defender' },
       { name: 'tripRebounds', count: 2 },
-      { name: 'raceHome' },
-      { name: 'raceAway' },
-      { name: 'raceDecided' },
       { name: 'rngState' },
     ],
   },
@@ -167,9 +152,7 @@ export const POSSESSION_TRIP_LAYOUT = {
       { name: 'shotClockViolations' },
       { name: 'zoneAttempts', count: 5 },
       { name: 'zoneMakes', count: 5 },
-      { name: 'deepAttempts' },
-      { name: 'deepMakes' },
-      { name: 'reserved', count: 3 },
+      { name: 'reserved', count: 5 },
     ],
   },
   // `hook_shot_plan` output view (28 doubles of the 64-double hook buffer).

@@ -27,7 +27,7 @@ gathers intent, the engine owns basketball rules, adapters own I/O.
 @hoop-rush/application/fixed-five fixed-five room session + command policy/retry helpers
 @hoop-rush/application/havoc    havoc session + run/history view contract
 @hoop-rush/application/havoc-multiplayer havoc room session and ports
-@hoop-rush/application/multiplayer lobby, room lifecycle, commands, and series coordination
+@hoop-rush/application/multiplayer room lifecycle, commands, and series coordination
 ```
 
 ## Current exports
@@ -43,9 +43,7 @@ gathers intent, the engine owns basketball rules, adapters own I/O.
   `FixedFiveCheckpointWriter` owns the durable command cursor and snapshot key.
   Failed writes remain pending for the next sync and surface through the session.
 
-- `LobbySession` owns lobby commands, one coalesced two-second refresh loop,
-  validated snapshots, membership recovery ports, and navigation intents.
-  `RoomLifecycle` scopes delayed work and subscriptions with attachment
+- `RoomLifecycle` scopes delayed work and subscriptions with attachment
   generations. `SeriesCoordinator` shares readiness, playback, game jobs, and
   proposal/confirmation tracking across Draft Duel, Havoc, and Fixed Five Duel.
   Their adapters retain deterministic replay, inputs, digests, audits, timeout

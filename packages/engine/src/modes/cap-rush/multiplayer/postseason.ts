@@ -22,7 +22,7 @@ import {
   capRushSeriesWinner,
 } from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../../../sim/kernel.ts';
-import { simulateAuditedHavocBattleGame } from '../../havoc/core/battle-game.ts';
+import { simulateValidatedHavocBattleGame } from '../../havoc/core/battle-game.ts';
 import { havocBattleGameResultDigest } from '../../havoc/core/battle-digests.ts';
 import {
   capRushConferenceFinalsMvp,
@@ -137,17 +137,9 @@ export function simulateCapRushMultiplayerPlayoffGame(input: {
     homeTeamId: input.plan.homeTeamId,
     awayTeamId: input.plan.awayTeamId,
   });
-  const battle = simulateAuditedHavocBattleGame(battleInput, input.context, {
+  const battle = simulateValidatedHavocBattleGame(battleInput, input.context, {
     apron: apron?.hooks,
   });
-  const audit = battle.audit;
-  if (!audit.ok) {
-    throw new Error(
-      `cap rush multiplayer: playoff game failed accounting: ${audit.findings
-        .map((finding) => finding.message)
-        .join('; ')}`,
-    );
-  }
   const homeTeam =
     input.plan.homeTeamId === input.locked.seats.p1.franchise.franchiseId
       ? input.locked.seats.p1.team

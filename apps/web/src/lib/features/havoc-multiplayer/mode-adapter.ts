@@ -1,7 +1,6 @@
 import type { Component } from 'svelte';
 import { havocSetupSchema } from '@hoop-rush/data-contracts';
 import type { MultiplayerModeAdapter, SettingsChoice } from '#lib/modes/types.js';
-import { createHavocMultiplayerSession } from './havoc-multiplayer-session';
 import { loadHavocMultiplayerVersionLocks } from './havoc-multiplayer-assets';
 import { getHavocMultiplayerTransport } from './havoc-multiplayer-transport';
 import {
@@ -29,7 +28,6 @@ export const havocModeAdapter: MultiplayerModeAdapter = {
     ).then((module) => module.default),
   loadLastRoomId: loadLastHavocMultiplayerRoomId,
   settingsSchema: havocSetupSchema,
-  loadVersions: loadHavocMultiplayerVersionLocks,
   async startSettings(_format, setup) {
     return {
       gameKind: 'havoc',
@@ -37,11 +35,28 @@ export const havocModeAdapter: MultiplayerModeAdapter = {
       versions: await loadHavocMultiplayerVersionLocks(),
     };
   },
+  async createRoom(settings) {
+    if (settings.gameKind !== 'havoc') throw new Error('invalid-settings');
+    const created = await getHavocMultiplayerTransport().create({
+      variant: settings.variant,
+      versions: settings.versions,
+    });
+    saveHavocMultiplayerMembership(created.membership);
+    return { roomId: created.snapshot.roomId, code: created.code };
+  },
+  async previewRoom(code) {
+    const snapshot = await getHavocMultiplayerTransport().preview(code);
+    return { phase: snapshot.phase };
+  },
+  async joinRoom(code) {
+    const joined = await getHavocMultiplayerTransport().join(code);
+    saveHavocMultiplayerMembership(joined.membership);
+    return { roomId: joined.snapshot.roomId, code: joined.snapshot.code };
+  },
   async resume(roomId) {
     const { membership } = await getHavocMultiplayerTransport().resume(roomId);
     saveHavocMultiplayerMembership(membership);
   },
   inviteLink: inviteLinkForHavocMultiplayerCode,
-  createRoomSession: () => createHavocMultiplayerSession(),
   pickTimer: () => '60s picks',
 };

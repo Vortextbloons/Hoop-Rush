@@ -22,18 +22,13 @@ import {
 } from '../shared/playoff-performance.ts';
 
 export {
-  NEUTRAL_PLAYOFF_APPLIED as NEUTRAL_CAP_RUSH_PLAYOFF_APPLIED,
-  PLAYOFF_ATTEMPTS_SHARE as CAP_RUSH_PLAYOFF_ATTEMPTS_SHARE,
   PLAYOFF_EFFECT_FORMULA as CAP_RUSH_PLAYOFF_FORMULA,
   PLAYOFF_EFFECT_STRENGTH as CAP_RUSH_PLAYOFF_EFFECT_STRENGTH,
   adjustedAnchors,
   adjustedTendencies,
   playoffAppliedOf as capRushPlayoffAppliedOf,
   playoffEffectOf as capRushPlayoffEffectOf,
-  playoffIsNeutral as capRushPlayoffIsNeutral,
-  playoffObservedOf as capRushPlayoffObservedOf,
   playoffSampleWeight as capRushPlayoffSampleWeight,
-  playoffStatLine as capRushPlayoffStatLine,
 } from '../shared/playoff-performance.ts';
 
 /**

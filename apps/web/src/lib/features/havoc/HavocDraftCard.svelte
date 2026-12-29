@@ -3,7 +3,7 @@
   import { REQUIRED_RATING_KEYS, HAVOC_TENDENCY_FIELDS } from '@hoop-rush/data-contracts';
   import PlayerArt from '#lib/components/PlayerArt.svelte';
   import HavocMutationList from './HavocMutationList.svelte';
-  import HavocTierBadge from './HavocTierBadge.svelte';
+  import RarityTierBadge from '#lib/components/RarityTierBadge.svelte';
   import {
     mutationNameOf,
     mutationDescriptionOf,
@@ -47,7 +47,7 @@
   data-havoc-tier={card.tier}
 >
   <header class="h-card-top">
-    <span class="h-eyebrow">{card.slot} · {card.source.originalOverall} OVR</span><HavocTierBadge
+    <span class="h-eyebrow">{card.slot} · {card.source.originalOverall} OVR</span><RarityTierBadge
       tier={card.tier}
     />
   </header>

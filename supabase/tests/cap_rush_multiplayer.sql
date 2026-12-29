@@ -2,7 +2,7 @@
 -- Run with: supabase test db
 
 begin;
-select plan(49);
+select plan(47);
 
 -- 1. Schema and policies.
 select has_table('public', 'cap_rush_multiplayer_rooms', 'rooms exist');
@@ -208,21 +208,7 @@ select is(
   (select jsonb_array_length(value::jsonb->'commands') from public.cr_pgtap_ctx where name = 'sync_later'),
   1, 'sync after an ordinal returns only later commands');
 
--- 6. Legacy lobby lookup.
-set local role authenticated;
-select public.cr_pgtap_claim('33333333-3333-3333-3333-333333333333');
-insert into public.cr_pgtap_ctx (name, value)
-select 'legacy', public.multiplayer_lobby_command(
-  jsonb_build_object('kind', 'preview',
-    'code', (select value::jsonb->>'code' from public.cr_pgtap_ctx where name = 'created')))::text;
-reset role;
-select is((select value::jsonb->>'gameKind' from public.cr_pgtap_ctx where name = 'legacy'), 'cap-rush', 'legacy lookup resolves cap-rush');
-select is(
-  (select value::jsonb->>'gameRoomId' from public.cr_pgtap_ctx where name = 'legacy'),
-  (select value::jsonb->>'roomId' from public.cr_pgtap_ctx where name = 'created'),
-  'legacy lookup returns the room id');
-
--- 7. Verification and completion.
+-- 6. Verification and completion.
 set local role authenticated;
 select public.cr_pgtap_claim('11111111-1111-1111-1111-111111111111');
 insert into public.cr_pgtap_ctx (name, value)

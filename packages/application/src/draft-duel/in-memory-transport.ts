@@ -10,7 +10,6 @@ import {
   draftDuelCommandPayloadSchema,
   draftDuelRoomCodeSchema,
   draftDuelRoomSettingsSchema,
-  draftDuelTransientEventSchema,
   draftDuelVerificationReceiptSchema,
   type DraftDuelCommand,
   type DraftDuelCommandPayload,
@@ -23,7 +22,6 @@ import {
   type DraftDuelRoomSettings,
   type DraftDuelRoomSnapshot,
   type DraftDuelSeriesSnapshot,
-  type DraftDuelTransientEvent,
   type DraftDuelVerificationReceipt,
   commandIdSchema,
   contentHashSchema,
@@ -105,7 +103,6 @@ interface RoomRecord
   extends
     InMemoryRoomRecord<
       DraftDuelRoomSnapshot,
-      DraftDuelTransientEvent,
       DraftDuelVerificationReceipt,
       InMemoryFallbackCommitment<DraftDuelCommandPayload>
     >,
@@ -115,9 +112,7 @@ interface RoomRecord
   rematchRequests: Set<DraftDuelParticipantId>;
 }
 
-export interface InMemoryDraftDuelTransport extends DraftDuelMultiplayerTransport {
-  publishTransient(roomId: string, event: DraftDuelTransientEvent): Promise<boolean>;
-}
+export type InMemoryDraftDuelTransport = DraftDuelMultiplayerTransport;
 
 export function createInMemoryDraftDuelTransport(options: {
   clock: () => number;
@@ -126,7 +121,6 @@ export function createInMemoryDraftDuelTransport(options: {
   const clock = options.clock;
   const store = createInMemoryRoomStore<
     DraftDuelRoomSnapshot,
-    DraftDuelTransientEvent,
     DraftDuelVerificationReceipt,
     InMemoryFallbackCommitment<DraftDuelCommandPayload>,
     RoomRecord
@@ -538,7 +532,6 @@ export function createInMemoryDraftDuelTransport(options: {
 
   const mechanics = createRoomTransportMechanics<
     DraftDuelRoomSnapshot,
-    DraftDuelTransientEvent,
     DraftDuelVerificationReceipt,
     InMemoryFallbackCommitment<DraftDuelCommandPayload>,
     RoomRecord,
@@ -558,10 +551,6 @@ export function createInMemoryDraftDuelTransport(options: {
     }),
     syncCommands: (record, afterOrdinal) =>
       record.commands.filter((command) => command.ordinal > afterOrdinal),
-    parseTransient: (event, roomId) => {
-      const parsed = draftDuelTransientEventSchema.safeParse(event);
-      return parsed.success && parsed.data.roomId === roomId ? parsed.data : null;
-    },
     receiptSchema: draftDuelVerificationReceiptSchema,
     verificationOptions: { touch: true },
     buildFallback: ({ record, cursor, payload, deadline }) => {

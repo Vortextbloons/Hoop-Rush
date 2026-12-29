@@ -138,7 +138,6 @@ export function allocateInMemoryRoom(
 
 export function baseRoomRecord<
   Snapshot,
-  Event,
   Receipt extends { challenge: string; receiptDigest: string },
   Fallback extends { cursor: string },
 >(input: {
@@ -146,7 +145,7 @@ export function baseRoomRecord<
   code: string;
   codeExpiresAt: number;
   now: number;
-}): InMemoryRoomRecord<Snapshot, Event, Receipt, Fallback> {
+}): InMemoryRoomRecord<Snapshot, Receipt, Fallback> {
   return {
     snapshot: input.snapshot,
     commandIds: new Set(),
@@ -154,7 +153,6 @@ export function baseRoomRecord<
     codeExpiresAt: input.codeExpiresAt,
     updatedAt: input.now,
     subscribers: new Set(),
-    transientSubscribers: new Set(),
     verificationChallenge: null,
     receipts: new Map(),
     fallback: null,
@@ -169,16 +167,15 @@ export interface InMemoryTransportMechanicsOptions<
     members: Array<{ participantId: RoomParticipantId; online: boolean }>;
     successorRoomId: string | null;
   },
-  Event,
   Receipt extends { challenge: string; receiptDigest: string },
   Fallback extends { cursor: string },
-  Record extends InMemoryRoomRecord<Snapshot, Event, Receipt, Fallback>,
+  Record extends InMemoryRoomRecord<Snapshot, Receipt, Fallback>,
   Command,
   Payload,
   CommandReceipt,
   Code extends string,
 > {
-  store: InMemoryRoomStore<Snapshot, Event, Receipt, Fallback, Record>;
+  store: InMemoryRoomStore<Snapshot, Receipt, Fallback, Record>;
   clock: () => number;
   markOnline: (
     snapshot: Snapshot,
@@ -193,7 +190,6 @@ export interface InMemoryTransportMechanicsOptions<
   syncCommands: (record: Record, afterOrdinal: number) => Command[];
   syncCommandCount?: (record: Record) => number;
   refetchCommands?: (record: Record, afterOrdinal: number) => Command[];
-  parseTransient?: (event: Event, roomId: string) => Event | null;
   receiptSchema: SafeParsedSchema<Receipt>;
   verificationOptions?: { touch?: boolean; foreignReceiptMessage?: string };
   buildFallback: (input: {
@@ -224,10 +220,9 @@ export function createRoomTransportMechanics<
     members: Array<{ participantId: RoomParticipantId; online: boolean }>;
     successorRoomId: string | null;
   },
-  Event,
   Receipt extends { challenge: string; receiptDigest: string },
   Fallback extends { cursor: string },
-  Record extends InMemoryRoomRecord<Snapshot, Event, Receipt, Fallback>,
+  Record extends InMemoryRoomRecord<Snapshot, Receipt, Fallback>,
   Command,
   Payload,
   CommandReceipt,
@@ -235,7 +230,6 @@ export function createRoomTransportMechanics<
 >(
   options: InMemoryTransportMechanicsOptions<
     Snapshot,
-    Event,
     Receipt,
     Fallback,
     Record,
@@ -301,14 +295,6 @@ export function createRoomTransportMechanics<
       roomId: string,
       handler: (snapshot: Snapshot) => void,
     ): { unsubscribe: () => void } => store.subscribe(roomId, handler),
-    subscribeTransient: (
-      roomId: string,
-      handler: (event: Event) => void,
-    ): { unsubscribe: () => void } => store.subscribeTransient(roomId, handler),
-    publishTransient: (roomId: string, event: Event): Promise<boolean> => {
-      const parsed = options.parseTransient ? options.parseTransient(event, roomId) : event;
-      return Promise.resolve(parsed === null ? false : store.publishTransient(roomId, parsed));
-    },
     refetch: async (roomId: string, afterOrdinal: number): Promise<Command[]> => {
       await Promise.resolve();
       const commands = options.refetchCommands ?? options.syncCommands;

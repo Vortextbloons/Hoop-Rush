@@ -14,7 +14,7 @@
   import Panel from '#lib/components/ui/Panel.svelte';
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
   import StatTile from '#lib/components/ui/StatTile.svelte';
-  import FullCourtSimTicker from './FullCourtSimTicker.svelte';
+  import SimTicker from '#lib/components/screens/SimTicker.svelte';
   import FullCourtSimulationControls from './FullCourtSimulationControls.svelte';
   import type { FullCourtArt } from './full-court-art.js';
   import { useFullCourtManifest } from './full-court-manifest.svelte.ts';
@@ -201,12 +201,7 @@
 </script>
 
 {#snippet simTickerPanel()}
-  <FullCourtSimTicker
-    ticks={simTicker}
-    {userTeamId}
-    teams={teamsById}
-    manifest={manifestState.manifest}
-  />
+  <SimTicker ticks={simTicker} {userTeamId} teams={teamsById} manifest={manifestState.manifest} />
 {/snippet}
 
 {#snippet otherChampion()}

@@ -12,7 +12,7 @@
   import HavocMutationList from '#lib/features/havoc/HavocMutationList.svelte';
   import PlayerArt from '#lib/components/PlayerArt.svelte';
   import PlayerStatsControls from '#lib/components/basketball/PlayerStatsControls.svelte';
-  import HavocTierBadge from '#lib/features/havoc/HavocTierBadge.svelte';
+  import RarityTierBadge from '#lib/components/RarityTierBadge.svelte';
   import { perGameText, ratioPct, trueShootingPct } from '#lib/format.js';
   import GamecastBattleBox from '#lib/gamecast/GamecastBattleBox.svelte';
   import { gamecastBattleFinalBoxes } from '#lib/gamecast/gamecast-battle-view.js';
@@ -46,7 +46,6 @@
     rematchReady,
     onrematch,
     onconfirmrematch,
-    showRematch = true,
   }: {
     series: HavocMultiplayerSeriesSnapshot;
     mvp: HavocMultiplayerSeriesMvp | null;
@@ -59,7 +58,6 @@
     rematchReady: boolean;
     onrematch: () => void;
     onconfirmrematch: () => void;
-    showRematch?: boolean;
   } = $props();
 
   const championIsLocal = $derived(series.champion === localParticipantId);
@@ -193,7 +191,7 @@
         {#if mvpPick}
           <div class="hm-mvp-powers">
             <HavocMutationList mutations={mvpPick.card.mutations} compact />
-            <HavocTierBadge tier={mvpPick.card.tier} />
+            <RarityTierBadge tier={mvpPick.card.tier} />
           </div>
         {:else}
           <p class="hm-no-mvp">The drafted lineup is no longer available in this room.</p>
@@ -329,35 +327,35 @@
     {/each}
   </section>
 
-  {#if showRematch}<footer class="hm-rematch">
-      {#if rematchReady}
-        <p class="hm-rematch-note" role="status">
-          <RefreshCcw size={14} aria-hidden="true" /> Rematch room ready — moving you over…
-        </p>
-      {:else if rivalRematchRequested && !myRematchRequested}
-        <p class="hm-rematch-note" role="status">Your opponent wants a rematch.</p>
-        <Button
-          type="button"
-          data-havoc-multiplayer-confirm-rematch
-          disabled={rematchBusy}
-          onclick={onconfirmrematch}
-        >
-          <Handshake size={16} aria-hidden="true" /> Accept rematch
-        </Button>
-      {:else if myRematchRequested}
-        <p class="hm-rematch-note" role="status">Waiting for your opponent to accept…</p>
-      {:else}
-        <p class="hm-rematch-note">Run it back with the same squads?</p>
-        <Button
-          type="button"
-          data-havoc-multiplayer-request-rematch
-          disabled={rematchBusy}
-          onclick={onrematch}
-        >
-          <RefreshCcw size={16} aria-hidden="true" /> Request rematch
-        </Button>
-      {/if}
-    </footer>{/if}
+  <footer class="hm-rematch">
+    {#if rematchReady}
+      <p class="hm-rematch-note" role="status">
+        <RefreshCcw size={14} aria-hidden="true" /> Rematch room ready — moving you over…
+      </p>
+    {:else if rivalRematchRequested && !myRematchRequested}
+      <p class="hm-rematch-note" role="status">Your opponent wants a rematch.</p>
+      <Button
+        type="button"
+        data-havoc-multiplayer-confirm-rematch
+        disabled={rematchBusy}
+        onclick={onconfirmrematch}
+      >
+        <Handshake size={16} aria-hidden="true" /> Accept rematch
+      </Button>
+    {:else if myRematchRequested}
+      <p class="hm-rematch-note" role="status">Waiting for your opponent to accept…</p>
+    {:else}
+      <p class="hm-rematch-note">Run it back with the same squads?</p>
+      <Button
+        type="button"
+        data-havoc-multiplayer-request-rematch
+        disabled={rematchBusy}
+        onclick={onrematch}
+      >
+        <RefreshCcw size={16} aria-hidden="true" /> Request rematch
+      </Button>
+    {/if}
+  </footer>
 </ResultScreen>
 
 <style>

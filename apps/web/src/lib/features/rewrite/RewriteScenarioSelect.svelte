@@ -10,7 +10,9 @@
     Sparkles,
     Trophy,
   } from '@lucide/svelte';
+  import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
+  import Panel from '#lib/components/ui/Panel.svelte';
   import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
   import PlayerFace from '#lib/components/PlayerFace.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
@@ -116,22 +118,40 @@
   }
 </script>
 
-<div class="rw-shelf" style={themeVars(featuredScenario)}>
+<div class="grid gap-5 pb-4 text-[var(--rw-ink)]" style={themeVars(featuredScenario)}>
   <!-- Top Broadcast Wordmark Bar (MyNBA ERAS vibe) -->
-  <header class="rw-eras-topbar">
-    <div class="rw-eras-brand">
-      <span class="rw-eras-emblem">
-        <em>REWRITE</em>
-        <b>ERAS</b>
+  <header class="flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
+    <div class="flex flex-wrap items-center gap-x-4.5 gap-y-2.5">
+      <span class="inline-flex flex-col items-start leading-[0.85]">
+        <em
+          class="font-display text-[1.55rem] font-extrabold tracking-[0.02em] text-red-500 italic"
+        >
+          REWRITE
+        </em>
+        <b
+          class="mt-0.5 -skew-x-[10deg] bg-[#1968b8] px-1.5 py-0.5 font-display text-[0.92rem] font-extrabold tracking-[0.14em] text-white"
+        >
+          ERAS
+        </b>
       </span>
-      <p class="rw-eras-tagline">
+      <p class="m-0 max-w-136 text-[0.84rem] leading-[1.45] font-medium text-[var(--rw-muted)]">
         Take over a real NBA franchise in an iconic season. Fixed roster. Real league. Different
         ending.
       </p>
     </div>
-    <div class="rw-eras-key" aria-label="Color key">
-      <span class="rw-key-pill" data-tone="real"><i></i>REAL HISTORY</span>
-      <span class="rw-key-pill" data-tone="sim"><i></i>YOUR SIM</span>
+    <div class="flex flex-wrap gap-x-3.5 gap-y-2" aria-label="Color key">
+      <span
+        class="inline-flex items-center gap-1.5 font-mono text-[0.58rem] font-extrabold tracking-[0.08em] [&>i]:h-[0.2rem] [&>i]:w-3 [&>i]:rounded-[1px] [&>i]:bg-current text-[var(--rw-real)]"
+        data-tone="real"
+      >
+        <i></i>REAL HISTORY
+      </span>
+      <span
+        class="inline-flex items-center gap-1.5 font-mono text-[0.58rem] font-extrabold tracking-[0.08em] [&>i]:h-[0.2rem] [&>i]:w-3 [&>i]:rounded-[1px] [&>i]:bg-current text-[var(--rw-sim)]"
+        data-tone="sim"
+      >
+        <i></i>YOUR SIM
+      </span>
     </div>
   </header>
 
@@ -139,18 +159,22 @@
   {#if activeRun !== null && activeScenario !== null}
     {@const team = teamOf(activeScenario, activeScenario.teamId)}
     <section
-      class="rw-continue"
+      class="relative flex flex-wrap items-center gap-x-4 gap-y-3 overflow-hidden rounded-[0.3rem] border border-[color-mix(in_oklab,var(--rw-accent)_55%,rgb(255_255_255/0.14))] bg-[linear-gradient(95deg,color-mix(in_oklab,var(--rw-accent)_26%,#14161e)_0%,#16171d_55%)] py-3 pr-3.5 pl-5"
       style={themeVars(activeScenario)}
       aria-label="Active Rewrite season"
     >
-      <div class="rw-continue-accent" aria-hidden="true"></div>
+      <div class="absolute inset-y-0 left-0 w-1 bg-[var(--rw-lime)]" aria-hidden="true"></div>
       <TeamLogo {team} seasonKey={activeScenario.seasonKey} size="md" eager className="rw-logo" />
-      <div class="rw-continue-copy">
-        <p class="rw-continue-kicker">
+      <div class="min-w-0 flex-[1_1_13rem]">
+        <p
+          class="m-0 font-mono text-[0.56rem] font-extrabold tracking-[0.1em] text-[var(--rw-lime)]"
+        >
           {activeRun.status === 'completed' ? 'REPORT READY' : 'ACTIVE FRANCHISE'} · {activeScenario.seasonKey}
         </p>
-        <h2 class="rw-continue-title">{team.displayName}</h2>
-        <p class="rw-continue-meta">
+        <h2 class="mt-0.5 mb-0 font-display text-[1.35rem] leading-none font-extrabold uppercase">
+          {team.displayName}
+        </h2>
+        <p class="mt-1 mb-0 text-[0.74rem] text-[var(--rw-muted)] [&_strong]:text-[var(--rw-ink)]">
           {activeScenario.coachName} · {systemName(activeRun.systemId)} · {activeProgress(
             activeRun,
           )}
@@ -181,47 +205,89 @@
     itemStyle={(scenario) => themeVars(scenario)}
   >
     {#snippet featured()}
-      <div class="rw-stage-inner">
-        <div class="rw-stage-copy">
-          <div class="rw-stage-badges">
-            <span class="rw-stage-stamp" data-stamp={featuredStamp.state}>
+      <div
+        class="relative z-[1] grid gap-5 p-[clamp(1.15rem,3vw,2.35rem)] min-[860px]:min-h-[23.5rem] min-[860px]:grid-cols-[minmax(0,1.15fr)_minmax(18rem,0.95fr)] min-[860px]:items-center min-[860px]:pb-[1.8rem]"
+      >
+        <div class="grid min-w-0 content-center gap-3.5">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <Badge
+              class="rounded-[0.16rem] border-transparent px-2 py-0.5 text-[0.58rem] tracking-[0.1em] data-[stamp=in-progress]:bg-[#1968b8] data-[stamp=in-progress]:text-white data-[stamp=matched]:bg-[var(--rw-real)] data-[stamp=matched]:text-[#0b0d10] data-[stamp=rewrote]:bg-[var(--rw-lime)] data-[stamp=rewrote]:text-[#0b0d10]"
+              data-stamp={featuredStamp.state}
+            >
               {stampLabel(featuredStamp.state)}
-            </span>
+            </Badge>
             {#if featuredStamp.revisionist}
-              <span class="rw-stage-rev">
+              <Badge
+                tone="primary"
+                class="rounded-[0.16rem] border-transparent bg-[#d4f536] px-2 py-0.5 text-[0.56rem] tracking-[0.08em] text-[#0b0d10]"
+              >
                 <Sparkles size={11} aria-hidden="true" /> REVISIONIST
-              </span>
+              </Badge>
             {/if}
-            <span class="rw-stage-conf">
+            <span class="font-mono text-[0.62rem] font-bold tracking-[0.08em] text-white/70">
               {featuredScenario.conference === 'east' ? 'EASTERN' : 'WESTERN'} · {featuredScenario.seasonKey}
             </span>
           </div>
 
-          <h1 class="rw-stage-title">{featuredTeam.displayName}</h1>
-          <p class="rw-stage-directive">{featuredScenario.directiveTitle}</p>
-          <p class="rw-stage-desc">
+          <h1
+            class="m-0 font-display text-[clamp(2.6rem,6.2vw,4.4rem)] leading-[0.88] font-extrabold tracking-[-0.015em] text-[#e8f532] uppercase [text-shadow:0_4px_24px_rgb(0_0_0/0.45)]"
+          >
+            {featuredTeam.displayName}
+          </h1>
+          <p
+            class="-mt-1 mb-0 font-display text-[clamp(1.25rem,2.6vw,1.7rem)] leading-[1.05] font-extrabold tracking-[0.03em] text-white uppercase"
+          >
+            {featuredScenario.directiveTitle}
+          </p>
+          <p class="m-0 max-w-136 text-[0.9rem] leading-[1.55] text-white/85 [&_strong]:text-white">
             {featuredScenario.directiveDescription} Led by
             <strong>{featuredScenario.characterName}</strong>
             — {featuredScenario.characterNote}
           </p>
 
-          <div class="rw-stage-stats">
-            <div class="rw-stage-stat">
-              <span>REAL BENCHMARK</span>
-              <strong class="rw-gold">
+          <div class="grid max-w-136 grid-cols-3 gap-2 max-[520px]:grid-cols-2">
+            <div
+              class="grid gap-0.5 rounded-[0.22rem] border border-white/15 bg-[rgb(11_13_18/0.56)] px-2.5 py-2 backdrop-blur-md"
+            >
+              <span class="font-mono text-[0.5rem] font-bold tracking-[0.08em] text-white/60">
+                REAL BENCHMARK
+              </span>
+              <strong
+                class="overflow-hidden font-display text-[1.1rem] leading-[1.05] font-extrabold whitespace-nowrap text-ellipsis uppercase text-[var(--rw-real)]"
+              >
                 {featuredScenario.realWins}–{featuredScenario.realLosses}
               </strong>
-              <em>{playoffFinishLabel(featuredScenario.realPlayoffFinish)}</em>
+              <em class="font-mono text-[0.55rem] text-white/70 not-italic">
+                {playoffFinishLabel(featuredScenario.realPlayoffFinish)}
+              </em>
             </div>
-            <div class="rw-stage-stat">
-              <span>HEAD COACH</span>
-              <strong>{featuredScenario.coachName}</strong>
-              <em>{systemName(featuredScenario.nativeSystem)}</em>
+            <div
+              class="grid gap-0.5 rounded-[0.22rem] border border-white/15 bg-[rgb(11_13_18/0.56)] px-2.5 py-2 backdrop-blur-md"
+            >
+              <span class="font-mono text-[0.5rem] font-bold tracking-[0.08em] text-white/60">
+                HEAD COACH
+              </span>
+              <strong
+                class="overflow-hidden font-display text-[1.1rem] leading-[1.05] font-extrabold whitespace-nowrap text-ellipsis uppercase"
+              >
+                {featuredScenario.coachName}
+              </strong>
+              <em class="font-mono text-[0.55rem] text-white/70 not-italic">
+                {systemName(featuredScenario.nativeSystem)}
+              </em>
             </div>
-            <div class="rw-stage-stat">
-              <span>FRANCHISE STAR</span>
-              <strong>{featuredScenario.realStar.displayName}</strong>
-              <em>
+            <div
+              class="grid gap-0.5 rounded-[0.22rem] border border-white/15 bg-[rgb(11_13_18/0.56)] px-2.5 py-2 backdrop-blur-md"
+            >
+              <span class="font-mono text-[0.5rem] font-bold tracking-[0.08em] text-white/60">
+                FRANCHISE STAR
+              </span>
+              <strong
+                class="overflow-hidden font-display text-[1.1rem] leading-[1.05] font-extrabold whitespace-nowrap text-ellipsis uppercase"
+              >
+                {featuredScenario.realStar.displayName}
+              </strong>
+              <em class="font-mono text-[0.55rem] text-white/70 not-italic">
                 {featuredScenario.realStar.ppg.toFixed(1)} / {featuredScenario.realStar.rpg.toFixed(
                   1,
                 )}
@@ -230,7 +296,7 @@
             </div>
           </div>
 
-          <div class="rw-stage-actions">
+          <div class="mt-0.5 flex flex-wrap gap-2">
             {#if featuredActiveRun !== null}
               <Button
                 tone="primary"
@@ -269,8 +335,13 @@
           </div>
         </div>
 
-        <div class="rw-stage-visual" aria-hidden="true">
-          <div class="rw-stage-logo-bg">
+        <div
+          class="relative flex min-h-62 items-end justify-center min-[860px]:-mb-[1.8rem] min-[860px]:min-h-84"
+          aria-hidden="true"
+        >
+          <div
+            class="absolute top-1 right-2 scale-[1.15] opacity-[0.92] [filter:drop-shadow(0_10px_28px_rgb(0_0_0/0.65))]"
+          >
             <TeamLogo
               team={featuredTeam}
               seasonKey={featuredScenario.seasonKey}
@@ -280,7 +351,9 @@
             />
           </div>
           {#if featuredStar !== null}
-            <div class="rw-stage-cutout">
+            <div
+              class="relative z-[1] flex h-[clamp(14.5rem,30vw,21.5rem)] w-[min(19rem,78%)] items-end justify-center"
+            >
               <PlayerFace
                 player={featuredStar}
                 size="fill"
@@ -291,9 +364,15 @@
               />
             </div>
           {/if}
-          <div class="rw-stage-star-plate">
-            <strong>{featuredScenario.realStar.displayName}</strong>
-            <span>
+          <div
+            class="absolute bottom-2.5 left-1/2 z-[2] grid justify-items-center rounded-[0.2rem] border border-white/20 bg-[rgb(11_13_18/0.86)] px-3 py-1.5 whitespace-nowrap backdrop-blur-md [transform:translateX(-50%)]"
+          >
+            <strong
+              class="font-display text-base leading-none font-extrabold tracking-[0.04em] uppercase"
+            >
+              {featuredScenario.realStar.displayName}
+            </strong>
+            <span class="mt-0.5 font-mono text-[0.55rem] font-bold text-[var(--rw-lime)]">
               {featuredScenario.realStar.ppg.toFixed(1)} PPG · {featuredScenario.seasonKey}
             </span>
           </div>
@@ -305,7 +384,10 @@
       {@const team = teamOf(scenario, scenario.teamId)}
       {@const stamp = scenarioStampForRuns(runs, scenario.id)}
       {@const star = findPlayer(scenario, scenario.realStar.playerId)?.player ?? null}
-      <div class="rw-era-card-media" aria-hidden="true">
+      <div
+        class="relative h-[6.2rem] overflow-hidden bg-[radial-gradient(85%_95%_at_50%_100%,color-mix(in_oklab,var(--rw-accent)_62%,#181a24)_0%,#10121a_88%)]"
+        aria-hidden="true"
+      >
         {#if star !== null}
           <PlayerFace
             player={star}
@@ -316,60 +398,93 @@
             class="rw-face"
           />
         {/if}
-        <span class="rw-era-card-logo">
+        <span class="absolute top-1.5 left-1.5 z-[2]">
           <TeamLogo {team} seasonKey={scenario.seasonKey} size="sm" className="rw-logo" />
         </span>
         {#if stamp.state !== 'unplayed'}
-          <span class="rw-era-card-dot" data-stamp={stamp.state}></span>
+          <span
+            class="absolute top-2 right-2 z-[2] h-2 w-2 rounded-full border border-[#0b0d10] bg-[var(--rw-dim)] data-[stamp=in-progress]:bg-sky-400 data-[stamp=matched]:bg-[var(--rw-real)] data-[stamp=rewrote]:bg-[var(--rw-lime)]"
+            data-stamp={stamp.state}
+          ></span>
         {/if}
       </div>
-      <div class="rw-era-card-caption">
-        <span class="rw-era-card-year">{scenario.seasonKey}</span>
-        <strong>{eraLabel(scenario)}</strong>
+      <div class="grid gap-0.5 bg-[#0d0e13] px-2 py-1.5">
+        <span class="font-mono text-[0.52rem] font-bold text-[var(--rw-muted)]">
+          {scenario.seasonKey}
+        </span>
+        <strong
+          class="overflow-hidden font-display text-[0.94rem] leading-none font-extrabold tracking-[0.02em] whitespace-nowrap text-ellipsis uppercase"
+        >
+          {eraLabel(scenario)}
+        </strong>
       </div>
     {/snippet}
 
     <!-- Compact Compare Matrix (All 7 Eras at a Glance) -->
-    <section class="rw-matrix-section" aria-labelledby="rw-matrix-heading">
-      <div class="rw-strip-head">
-        <h2 id="rw-matrix-heading" class="rw-strip-title">All Scenarios at a Glance</h2>
-        <span class="rw-strip-hint">Every era unlocked from day one</span>
+    <section class="grid gap-2.5" aria-labelledby="rw-matrix-heading">
+      <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5">
+        <h2
+          id="rw-matrix-heading"
+          class="m-0 font-display text-[1.25rem] font-extrabold tracking-[0.05em] text-[var(--rw-ink)] uppercase"
+        >
+          All Scenarios at a Glance
+        </h2>
+        <span
+          class="font-mono text-[0.58rem] font-bold tracking-[0.06em] text-[var(--rw-dim)] uppercase"
+        >
+          Every era unlocked from day one
+        </span>
       </div>
-      <div class="rw-matrix-grid">
+      <div class="grid gap-2.5 min-[680px]:grid-cols-2 min-[1060px]:grid-cols-3">
         {#each catalog.scenarios as scenario (scenario.id)}
           {@const team = teamOf(scenario, scenario.teamId)}
           {@const stamp = scenarioStampForRuns(runs, scenario.id)}
           {@const selected = scenario.id === featuredScenario.id}
-          <article
-            class="rw-matrix-card"
+          <Panel
+            as="article"
+            padding="sm"
+            class="grid gap-2 border-t-[3px] border-t-[var(--rw-accent)] data-[selected=true]:border-white/35 data-[selected=true]:border-t-[var(--rw-lime)] data-[selected=true]:bg-[#1c1e27]"
             data-selected={selected ? 'true' : undefined}
             style={themeVars(scenario)}
           >
-            <div class="rw-matrix-top">
+            <div class="flex items-center gap-2.5">
               <TeamLogo {team} seasonKey={scenario.seasonKey} size="md" className="rw-logo" />
-              <div class="rw-matrix-copy">
-                <span class="rw-matrix-year">{scenario.seasonKey}</span>
-                <h3>{team.displayName}</h3>
+              <div class="min-w-0 flex-1">
+                <span class="block font-mono text-[0.54rem] font-bold text-[var(--rw-muted)]">
+                  {scenario.seasonKey}
+                </span>
+                <h3
+                  class="mt-0.5 mb-0 overflow-hidden font-display text-[1.15rem] leading-none font-extrabold whitespace-nowrap text-ellipsis uppercase"
+                >
+                  {team.displayName}
+                </h3>
               </div>
-              <span class="rw-matrix-stamp" data-stamp={stamp.state}>
+              <Badge
+                class="rounded-[0.15rem] border-transparent px-1.5 py-0.5 text-[0.5rem] tracking-[0.06em] whitespace-nowrap data-[stamp=in-progress]:bg-[#1968b8] data-[stamp=in-progress]:text-white data-[stamp=matched]:bg-[var(--rw-real)] data-[stamp=matched]:text-[#0b0d10] data-[stamp=rewrote]:bg-[var(--rw-lime)] data-[stamp=rewrote]:text-[#0b0d10]"
+                data-stamp={stamp.state}
+              >
                 {stampLabel(stamp.state)}
-              </span>
+              </Badge>
             </div>
-            <p class="rw-matrix-directive">{scenario.directiveTitle}</p>
-            <div class="rw-matrix-facts">
+            <p class="m-0 text-[0.78rem] leading-[1.35] font-semibold text-[#d6dae3]">
+              {scenario.directiveTitle}
+            </p>
+            <div
+              class="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[0.56rem] font-bold text-[var(--rw-muted)] [&>span]:inline-flex [&>span]:items-center [&>span]:gap-1"
+            >
               <span>
                 <Archive size={12} aria-hidden="true" /> Real
-                <b class="rw-gold">{scenario.realWins}–{scenario.realLosses}</b>
+                <b class="text-[var(--rw-real)]">{scenario.realWins}–{scenario.realLosses}</b>
               </span>
               <span>{playoffFinishLabel(scenario.realPlayoffFinish)}</span>
               {#if stamp.attemptCount > 0}
                 <span><Clock3 size={12} aria-hidden="true" /> {stamp.attemptCount}x</span>
               {/if}
             </div>
-            <div class="rw-matrix-actions">
-              <button
-                type="button"
-                class="rw-matrix-btn"
+            <div class="mt-0.5 flex gap-1.5">
+              <Button
+                size="sm"
+                class="min-h-[2.15rem] flex-1 font-display text-[0.84rem] font-extrabold tracking-[0.05em] uppercase hover:border-[var(--rw-lime)] hover:bg-[var(--rw-lime)] hover:text-[#0b0d10]"
                 onclick={() => {
                   selectEra(scenario.id);
                   requestStart(scenario);
@@ -378,47 +493,61 @@
               >
                 {stamp.bestRunId && stamp.state !== 'in-progress' ? 'Replay' : 'Play Era'}
                 <ArrowRight size={13} aria-hidden="true" />
-              </button>
+              </Button>
               {#if stamp.bestRunId && stamp.state !== 'in-progress'}
-                <button
-                  type="button"
-                  class="rw-matrix-btn rw-matrix-btn-ghost"
+                <Button
+                  size="sm"
+                  tone="secondary"
+                  class="min-h-[2.15rem] flex-none bg-transparent font-display text-[0.84rem] font-extrabold tracking-[0.05em] uppercase"
                   onclick={() => onresume(stamp.bestRunId!)}
                 >
                   <Trophy size={13} aria-hidden="true" /> Report
-                </button>
+                </Button>
               {/if}
             </div>
-          </article>
+          </Panel>
         {/each}
       </div>
     </section>
 
     <!-- Saved Completed Record Book -->
     {#if completedRuns.length > 0}
-      <section class="rw-history-section" aria-labelledby="rw-shelf-history-title">
-        <div class="rw-strip-head">
-          <h2 id="rw-shelf-history-title" class="rw-strip-title">Your Rewritten Record Book</h2>
-          <span class="rw-strip-hint">Tap any run to open full report</span>
+      <section class="grid gap-2.5" aria-labelledby="rw-shelf-history-title">
+        <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5">
+          <h2
+            id="rw-shelf-history-title"
+            class="m-0 font-display text-[1.25rem] font-extrabold tracking-[0.05em] text-[var(--rw-ink)] uppercase"
+          >
+            Your Rewritten Record Book
+          </h2>
+          <span
+            class="font-mono text-[0.58rem] font-bold tracking-[0.06em] text-[var(--rw-dim)] uppercase"
+          >
+            Tap any run to open full report
+          </span>
         </div>
-        <div class="rw-history-strip">
+        <div class="grid gap-2 min-[700px]:grid-cols-2">
           {#each completedRuns.slice(0, 6) as run (run.runId)}
             {@const scenario = catalog.scenarios.find((entry) => entry.id === run.scenarioId)}
             {#if scenario}
               {@const team = teamOf(scenario, scenario.teamId)}
               <button
                 type="button"
-                class="rw-history-chip"
+                class="flex cursor-pointer items-center gap-2.5 rounded border border-[var(--rw-line)] bg-[var(--rw-bg-elev)] px-3 py-2.5 text-left text-[var(--rw-ink)] transition-colors hover:border-[var(--rw-lime)] hover:bg-[var(--rw-bg-hover)]"
                 style={themeVars(scenario)}
                 onclick={() => onresume(run.runId)}
               >
                 <TeamLogo {team} seasonKey={scenario.seasonKey} size="sm" className="rw-logo" />
-                <span class="rw-history-chip-year">
+                <span
+                  class="font-display text-[1.5rem] leading-none font-extrabold text-[var(--rw-real)]"
+                >
                   {scenarioYearParts(scenario.seasonKey).start}
                 </span>
-                <span class="rw-history-chip-copy">
-                  <strong>{team.displayName}</strong>
-                  <span>
+                <span class="grid min-w-0 flex-1">
+                  <strong class="font-display text-base font-extrabold uppercase">
+                    {team.displayName}
+                  </strong>
+                  <span class="font-mono text-[0.56rem] font-bold text-[var(--rw-muted)]">
                     {recordOf(run)} · {run.grade === 'rewrote'
                       ? 'REWROTE'
                       : run.grade === 'matched'
@@ -436,7 +565,9 @@
       </section>
     {/if}
 
-    <p class="rw-shelf-footnote">
+    <p
+      class="m-0 flex items-center gap-1.5 border-t border-[var(--rw-line-soft)] pt-3 text-[0.74rem] leading-[1.45] text-[var(--rw-dim)]"
+    >
       <ShieldCheck size={14} aria-hidden="true" />
       No drafts, signings, trades, or scripted injuries. Real rosters, real schedules, health driven by
       minutes, back-to-backs, and rest.
@@ -459,722 +590,3 @@
   {busy}
   onConfirm={confirmStart}
 />
-
-<style>
-  .rw-shelf {
-    display: grid;
-    gap: 1.25rem;
-    padding-bottom: 1rem;
-    color: var(--rw-ink);
-  }
-
-  .rw-gold {
-    color: var(--rw-real);
-  }
-
-  /* Top Brand Bar */
-  .rw-eras-topbar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem 1.25rem;
-  }
-
-  .rw-eras-brand {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.65rem 1.1rem;
-  }
-
-  .rw-eras-emblem {
-    display: inline-flex;
-    flex-direction: column;
-    align-items: flex-start;
-    line-height: 0.85;
-  }
-
-  .rw-eras-emblem em {
-    color: #ef4444;
-    font-family: var(--font-display);
-    font-size: 1.55rem;
-    font-style: italic;
-    font-weight: 800;
-    letter-spacing: 0.02em;
-  }
-
-  .rw-eras-emblem b {
-    margin-top: 0.08rem;
-    padding: 0.12rem 0.45rem;
-    background: #1968b8;
-    color: #ffffff;
-    font-family: var(--font-display);
-    font-size: 0.92rem;
-    font-weight: 800;
-    letter-spacing: 0.14em;
-    transform: skewX(-10deg);
-  }
-
-  .rw-eras-tagline {
-    max-width: 34rem;
-    margin: 0;
-    color: var(--rw-muted);
-    font-size: 0.84rem;
-    font-weight: 500;
-    line-height: 1.45;
-  }
-
-  .rw-eras-key {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem 0.9rem;
-  }
-
-  .rw-key-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-  }
-
-  .rw-key-pill i {
-    width: 0.75rem;
-    height: 0.2rem;
-    border-radius: 1px;
-    background: currentColor;
-  }
-
-  .rw-key-pill[data-tone='real'] {
-    color: var(--rw-real);
-  }
-  .rw-key-pill[data-tone='sim'] {
-    color: var(--rw-sim);
-  }
-
-  /* Resume Banner */
-  .rw-continue {
-    position: relative;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.75rem 1rem;
-    padding: 0.75rem 0.95rem 0.75rem 1.2rem;
-    border: 1px solid color-mix(in oklab, var(--rw-accent) 55%, rgb(255 255 255 / 0.14));
-    border-radius: 0.3rem;
-    background: linear-gradient(
-      95deg,
-      color-mix(in oklab, var(--rw-accent) 26%, #14161e) 0%,
-      #16171d 55%
-    );
-    overflow: hidden;
-  }
-
-  .rw-continue-accent {
-    position: absolute;
-    inset: 0 auto 0 0;
-    width: 4px;
-    background: var(--rw-lime);
-  }
-
-  .rw-continue-copy {
-    flex: 1 1 13rem;
-    min-width: 0;
-  }
-
-  .rw-continue-kicker {
-    margin: 0;
-    color: var(--rw-lime);
-    font-family: var(--font-mono);
-    font-size: 0.56rem;
-    font-weight: 800;
-    letter-spacing: 0.1em;
-  }
-
-  .rw-continue-title {
-    margin: 0.1rem 0 0;
-    font-family: var(--font-display);
-    font-size: 1.35rem;
-    font-weight: 800;
-    line-height: 1;
-    text-transform: uppercase;
-  }
-
-  .rw-continue-meta {
-    margin: 0.22rem 0 0;
-    color: var(--rw-muted);
-    font-size: 0.74rem;
-  }
-
-  .rw-continue-meta strong {
-    color: var(--rw-ink);
-  }
-
-  .rw-stage-inner {
-    position: relative;
-    z-index: 1;
-    display: grid;
-    gap: 1.25rem;
-    padding: clamp(1.15rem, 3vw, 2.35rem);
-  }
-
-  @media (min-width: 860px) {
-    .rw-stage-inner {
-      grid-template-columns: minmax(0, 1.15fr) minmax(18rem, 0.95fr);
-      align-items: center;
-      min-height: 23.5rem;
-      padding-bottom: 1.8rem;
-    }
-  }
-
-  .rw-stage-copy {
-    display: grid;
-    gap: 0.85rem;
-    align-content: center;
-    min-width: 0;
-  }
-
-  .rw-stage-badges {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.45rem;
-  }
-
-  .rw-stage-stamp {
-    padding: 0.2rem 0.5rem;
-    border-radius: 0.16rem;
-    background: rgb(255 255 255 / 0.14);
-    color: #f8f9fb;
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 800;
-    letter-spacing: 0.1em;
-  }
-
-  .rw-stage-stamp[data-stamp='rewrote'] {
-    background: var(--rw-lime);
-    color: #0b0d10;
-  }
-
-  .rw-stage-stamp[data-stamp='matched'] {
-    background: var(--rw-real);
-    color: #0b0d10;
-  }
-
-  .rw-stage-stamp[data-stamp='in-progress'] {
-    background: #1968b8;
-    color: #ffffff;
-  }
-
-  .rw-stage-rev {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.28rem;
-    padding: 0.2rem 0.48rem;
-    border-radius: 0.16rem;
-    background: #d4f536;
-    color: #0b0d10;
-    font-family: var(--font-mono);
-    font-size: 0.56rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-  }
-
-  .rw-stage-conf {
-    color: rgb(255 255 255 / 0.72);
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-  }
-
-  .rw-stage-title {
-    margin: 0;
-    color: #e8f532;
-    font-family: var(--font-display);
-    font-size: clamp(2.6rem, 6.2vw, 4.4rem);
-    font-weight: 800;
-    letter-spacing: -0.015em;
-    line-height: 0.88;
-    text-transform: uppercase;
-    text-shadow: 0 4px 24px rgb(0 0 0 / 0.45);
-  }
-
-  .rw-stage-directive {
-    margin: -0.25rem 0 0;
-    color: #ffffff;
-    font-family: var(--font-display);
-    font-size: clamp(1.25rem, 2.6vw, 1.7rem);
-    font-weight: 800;
-    letter-spacing: 0.03em;
-    line-height: 1.05;
-    text-transform: uppercase;
-  }
-
-  .rw-stage-desc {
-    max-width: 34rem;
-    margin: 0;
-    color: rgb(248 249 251 / 0.84);
-    font-size: 0.9rem;
-    line-height: 1.55;
-  }
-
-  .rw-stage-desc strong {
-    color: #ffffff;
-  }
-
-  .rw-stage-stats {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.55rem;
-    max-width: 34rem;
-  }
-
-  @media (max-width: 520px) {
-    .rw-stage-stats {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
-  .rw-stage-stat {
-    display: grid;
-    gap: 0.12rem;
-    padding: 0.52rem 0.65rem;
-    border: 1px solid rgb(255 255 255 / 0.14);
-    border-radius: 0.22rem;
-    background: rgb(11 13 18 / 0.56);
-    backdrop-filter: blur(6px);
-  }
-
-  .rw-stage-stat span {
-    color: rgb(255 255 255 / 0.58);
-    font-family: var(--font-mono);
-    font-size: 0.5rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-  }
-
-  .rw-stage-stat strong {
-    font-family: var(--font-display);
-    font-size: 1.1rem;
-    font-weight: 800;
-    line-height: 1.05;
-    text-transform: uppercase;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .rw-stage-stat em {
-    color: rgb(255 255 255 / 0.72);
-    font-family: var(--font-mono);
-    font-size: 0.55rem;
-    font-style: normal;
-  }
-
-  .rw-stage-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.55rem;
-    margin-top: 0.2rem;
-  }
-
-  /* Visual hero right side — transparent cutout + floating logo */
-  .rw-stage-visual {
-    position: relative;
-    display: flex;
-    align-items: flex-end;
-    justify-content: center;
-    min-height: 15.5rem;
-  }
-
-  @media (min-width: 860px) {
-    .rw-stage-visual {
-      min-height: 21rem;
-      margin-bottom: -1.8rem;
-    }
-  }
-
-  .rw-stage-logo-bg {
-    position: absolute;
-    top: 0.25rem;
-    right: 0.5rem;
-    opacity: 0.92;
-    transform: scale(1.15);
-    filter: drop-shadow(0 10px 28px rgb(0 0 0 / 0.65));
-  }
-
-  .rw-stage-cutout {
-    position: relative;
-    z-index: 1;
-    width: min(19rem, 78%);
-    height: clamp(14.5rem, 30vw, 21.5rem);
-    display: flex;
-    align-items: flex-end;
-    justify-content: center;
-  }
-
-  .rw-stage-star-plate {
-    position: absolute;
-    z-index: 2;
-    left: 50%;
-    bottom: 0.65rem;
-    display: grid;
-    justify-items: center;
-    padding: 0.35rem 0.8rem;
-    border: 1px solid rgb(255 255 255 / 0.2);
-    border-radius: 0.2rem;
-    background: rgb(11 13 18 / 0.86);
-    transform: translateX(-50%);
-    white-space: nowrap;
-    backdrop-filter: blur(6px);
-  }
-
-  .rw-stage-star-plate strong {
-    font-family: var(--font-display);
-    font-size: 1rem;
-    font-weight: 800;
-    letter-spacing: 0.04em;
-    line-height: 1;
-    text-transform: uppercase;
-  }
-
-  .rw-stage-star-plate span {
-    margin-top: 0.12rem;
-    color: var(--rw-lime);
-    font-family: var(--font-mono);
-    font-size: 0.55rem;
-    font-weight: 700;
-  }
-
-  .rw-matrix-section,
-  .rw-history-section {
-    display: grid;
-    gap: 0.65rem;
-  }
-
-  .rw-strip-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.4rem 1rem;
-  }
-
-  .rw-strip-title {
-    margin: 0;
-    color: var(--rw-ink);
-    font-family: var(--font-display);
-    font-size: 1.25rem;
-    font-weight: 800;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-  }
-
-  .rw-strip-hint {
-    color: var(--rw-dim);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-
-  .rw-era-card-media {
-    position: relative;
-    height: 6.2rem;
-    overflow: hidden;
-    background: radial-gradient(
-      85% 95% at 50% 100%,
-      color-mix(in oklab, var(--rw-accent) 62%, #181a24) 0%,
-      #10121a 88%
-    );
-  }
-
-  .rw-era-card-logo {
-    position: absolute;
-    top: 0.35rem;
-    left: 0.35rem;
-    z-index: 2;
-  }
-
-  .rw-era-card-dot {
-    position: absolute;
-    top: 0.45rem;
-    right: 0.45rem;
-    z-index: 2;
-    width: 0.55rem;
-    height: 0.55rem;
-    border-radius: 999px;
-    border: 1px solid #0b0d10;
-    background: var(--rw-dim);
-  }
-
-  .rw-era-card-dot[data-stamp='rewrote'] {
-    background: var(--rw-lime);
-  }
-  .rw-era-card-dot[data-stamp='matched'] {
-    background: var(--rw-real);
-  }
-  .rw-era-card-dot[data-stamp='in-progress'] {
-    background: #38bdf8;
-  }
-
-  .rw-era-card-caption {
-    display: grid;
-    gap: 0.08rem;
-    padding: 0.42rem 0.5rem;
-    background: #0d0e13;
-  }
-
-  .rw-era-card-year {
-    font-family: var(--font-mono);
-    font-size: 0.52rem;
-    font-weight: 700;
-    color: var(--rw-muted);
-  }
-
-  .rw-era-card-caption strong {
-    font-family: var(--font-display);
-    font-size: 0.94rem;
-    font-weight: 800;
-    line-height: 1;
-    letter-spacing: 0.02em;
-    text-transform: uppercase;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  /* Matrix Cards */
-  .rw-matrix-grid {
-    display: grid;
-    gap: 0.65rem;
-  }
-
-  @media (min-width: 680px) {
-    .rw-matrix-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
-  @media (min-width: 1060px) {
-    .rw-matrix-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-  }
-
-  .rw-matrix-card {
-    display: grid;
-    gap: 0.55rem;
-    padding: 0.85rem;
-    border: 1px solid var(--rw-line);
-    border-top: 3px solid var(--rw-accent);
-    border-radius: 0.25rem;
-    background: var(--rw-bg-elev);
-  }
-
-  .rw-matrix-card[data-selected='true'] {
-    border-color: rgb(255 255 255 / 0.35);
-    border-top-color: var(--rw-lime);
-    background: #1c1e27;
-  }
-
-  .rw-matrix-top {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-  }
-
-  .rw-matrix-copy {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .rw-matrix-year {
-    display: block;
-    color: var(--rw-muted);
-    font-family: var(--font-mono);
-    font-size: 0.54rem;
-    font-weight: 700;
-  }
-
-  .rw-matrix-copy h3 {
-    margin: 0.06rem 0 0;
-    font-family: var(--font-display);
-    font-size: 1.15rem;
-    font-weight: 800;
-    line-height: 1;
-    text-transform: uppercase;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .rw-matrix-stamp {
-    padding: 0.16rem 0.36rem;
-    border-radius: 0.15rem;
-    background: rgb(255 255 255 / 0.08);
-    color: var(--rw-muted);
-    font-family: var(--font-mono);
-    font-size: 0.5rem;
-    font-weight: 800;
-    letter-spacing: 0.06em;
-    white-space: nowrap;
-  }
-
-  .rw-matrix-stamp[data-stamp='rewrote'] {
-    background: var(--rw-lime);
-    color: #0b0d10;
-  }
-  .rw-matrix-stamp[data-stamp='matched'] {
-    background: var(--rw-real);
-    color: #0b0d10;
-  }
-  .rw-matrix-stamp[data-stamp='in-progress'] {
-    background: #1968b8;
-    color: #ffffff;
-  }
-
-  .rw-matrix-directive {
-    margin: 0;
-    color: #d6dae3;
-    font-size: 0.78rem;
-    font-weight: 600;
-    line-height: 1.35;
-  }
-
-  .rw-matrix-facts {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.3rem 0.7rem;
-    color: var(--rw-muted);
-    font-family: var(--font-mono);
-    font-size: 0.56rem;
-    font-weight: 700;
-  }
-
-  .rw-matrix-facts span {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-  }
-
-  .rw-matrix-actions {
-    display: flex;
-    gap: 0.45rem;
-    margin-top: 0.15rem;
-  }
-
-  .rw-matrix-btn {
-    display: inline-flex;
-    flex: 1;
-    align-items: center;
-    justify-content: center;
-    gap: 0.3rem;
-    min-height: 2.15rem;
-    padding: 0.35rem 0.65rem;
-    border: 1px solid rgb(255 255 255 / 0.18);
-    border-radius: 0.2rem;
-    background: #242733;
-    color: #ffffff;
-    font-family: var(--font-display);
-    font-size: 0.84rem;
-    font-weight: 800;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    cursor: pointer;
-    transition:
-      background-color 140ms ease,
-      color 140ms ease;
-  }
-
-  .rw-matrix-btn:hover:not(:disabled) {
-    background: var(--rw-lime);
-    border-color: var(--rw-lime);
-    color: #0b0d10;
-  }
-
-  .rw-matrix-btn-ghost {
-    flex: 0 0 auto;
-    background: transparent;
-  }
-
-  /* Saved History Strip */
-  .rw-history-strip {
-    display: grid;
-    gap: 0.55rem;
-  }
-
-  @media (min-width: 700px) {
-    .rw-history-strip {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
-  .rw-history-chip {
-    display: flex;
-    align-items: center;
-    gap: 0.7rem;
-    padding: 0.65rem 0.8rem;
-    border: 1px solid var(--rw-line);
-    border-radius: 0.25rem;
-    background: var(--rw-bg-elev);
-    color: var(--rw-ink);
-    text-align: left;
-    cursor: pointer;
-    transition:
-      border-color 140ms ease,
-      background-color 140ms ease;
-  }
-
-  .rw-history-chip:hover {
-    border-color: var(--rw-lime);
-    background: var(--rw-bg-hover);
-  }
-
-  .rw-history-chip-year {
-    color: var(--rw-real);
-    font-family: var(--font-display);
-    font-size: 1.5rem;
-    font-weight: 800;
-    line-height: 1;
-  }
-
-  .rw-history-chip-copy {
-    display: grid;
-    flex: 1;
-    min-width: 0;
-  }
-
-  .rw-history-chip-copy strong {
-    font-family: var(--font-display);
-    font-size: 1rem;
-    font-weight: 800;
-    text-transform: uppercase;
-  }
-
-  .rw-history-chip-copy span {
-    color: var(--rw-muted);
-    font-family: var(--font-mono);
-    font-size: 0.56rem;
-    font-weight: 700;
-  }
-
-  .rw-shelf-footnote {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-    margin: 0;
-    padding-top: 0.8rem;
-    border-top: 1px solid var(--rw-line-soft);
-    color: var(--rw-dim);
-    font-size: 0.74rem;
-    line-height: 1.45;
-  }
-</style>

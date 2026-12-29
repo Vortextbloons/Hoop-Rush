@@ -14,6 +14,7 @@ import {
 } from '@hoop-rush/data-contracts';
 import { CapRushParallelWorker } from './cap-rush-parallel-worker';
 import { StreamingWorkerRunner } from '#lib/workers/streaming-worker.js';
+import { LockCache } from '#lib/workers/worker-protocol.js';
 
 export interface CapRushRunnerHandlers {
   onGame: (message: CapRushWorkerGameMessage) => void | Promise<void>;
@@ -50,13 +51,9 @@ function defaultWorker(): Worker {
 
 export class CapRushRunner {
   private readonly transport: StreamingWorkerRunner<CapRushWorkerMessage>;
-  /**
-   * A worker keeps the validated lock it hydrated for a run. The first job on
-   * a worker (or after a failure replaced it) carries the lock; every later
-   * job only references the run id. A handler/worker/validation failure
-   * terminates the worker, so the next job hydrates it again.
-   */
-  private hydratedRunId: string | null = null;
+  // Key (run id) the current worker has hydrated; failure terminates the
+  // worker, so the next job must carry the lock again (see runJob).
+  private readonly hydrated = new LockCache<boolean>();
   private workerGeneration = 0;
 
   constructor(options: CapRushRunnerOptions = {}) {
@@ -66,9 +63,7 @@ export class CapRushRunner {
     const parallelism = Math.min(8, Math.max(1, Math.floor(requestedWorkers || 1)));
     this.transport = new StreamingWorkerRunner({
       createWorker:
-        parallelism > 1
-          ? () => new CapRushParallelWorker(createWorker, parallelism) as unknown as Worker
-          : createWorker,
+        parallelism > 1 ? () => new CapRushParallelWorker(createWorker, parallelism) : createWorker,
       responseSchema: capRushWorkerMessageSchema,
       invalidMessage: 'cap rush worker sent an unrecognised message',
       crashed: 'cap rush worker crashed',
@@ -193,12 +188,10 @@ export class CapRushRunner {
             enqueue(() => input.stream?.handle(message));
         },
       });
-      if (this.workerGeneration === generation) this.hydratedRunId = input.runId;
+      if (this.workerGeneration === generation) this.hydrated.set(input.runId, true);
       return result;
     } catch (error) {
-      // Every failing path terminates the worker, so the next job must carry
-      // the locked inputs again.
-      if (this.workerGeneration === generation) this.hydratedRunId = null;
+      if (this.workerGeneration === generation) this.hydrated.clear();
       throw error;
     }
   }
@@ -207,13 +200,14 @@ export class CapRushRunner {
     runId: CapRushLockedInputs['runId'];
     locked?: CapRushLockedInputs;
   } {
-    const includeLocked = this.hydratedRunId !== locked.runId;
-    return includeLocked ? { runId: locked.runId, locked } : { runId: locked.runId };
+    return this.hydrated.has(locked.runId)
+      ? { runId: locked.runId }
+      : { runId: locked.runId, locked };
   }
 
   destroy(): void {
     this.workerGeneration += 1;
-    this.hydratedRunId = null;
+    this.hydrated.clear();
     this.transport.dispose('cap rush runner destroyed');
   }
 }

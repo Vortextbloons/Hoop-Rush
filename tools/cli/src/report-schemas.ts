@@ -1,6 +1,4 @@
 ﻿import { z } from 'zod';
-import { reconstructionHoldoutSchema, reconstructionPriorsSchema } from '@hoop-rush/data-contracts';
-
 export const simGameReportSchema = z.object({
   schemaVersion: z.literal(1),
   command: z.literal('sim game'),
@@ -125,49 +123,6 @@ export const calibrateSensitivityReportSchema = z.object({
   engineVersion: z.string().min(1).max(64),
   pass: z.boolean(),
   metrics: z.array(sensitivityMetricSchema),
-});
-export const threePointCalibrateReportSchema = z.object({
-  schemaVersion: z.literal(1),
-  command: z.literal('calibrate three-point'),
-  artifactVersion: z.string().min(1).max(64),
-  written: z.boolean(),
-  artifactPath: z.string().min(1),
-  cohortSize: z.object({
-    rows: z.number().int().nonnegative(),
-    accuracyRows: z.number().int().nonnegative(),
-    attemptRows: z.number().int().nonnegative(),
-  }),
-  gates: z.object({
-    meanBiasNonPositiveAccuracy: z.boolean(),
-    meanBiasNonPositiveTranslatedAttemptRate: z.boolean(),
-    floorBelowEstablished: z.boolean(),
-  }),
-  floors: z.object({
-    floor: z.number().min(0).max(1),
-    zoneFloors: z.object({
-      cornerThree: z.number().min(0).max(1),
-      aboveBreakThree: z.number().min(0).max(1),
-    }),
-  }),
-  ratingMapping: z.object({
-    points: z
-      .array(z.object({ accuracy: z.number().min(0).max(1), rating: z.number().min(0).max(100) }))
-      .min(2),
-    clampMin: z.number().min(0).max(100),
-    clampMax: z.number().min(0).max(100),
-  }),
-  regularization: z.object({
-    lambda: z.number().nonnegative(),
-    maxIterations: z.number().int().positive(),
-    convergenceTolerance: z.number().positive(),
-  }),
-  priors: reconstructionPriorsSchema,
-  fitCohort: z.object({
-    seasons: z.array(z.string().min(1).max(16)).length(5),
-    description: z.string().min(1).max(256),
-  }),
-  holdout: reconstructionHoldoutSchema,
-  generatedBy: z.string().min(1).max(256),
 });
 export const simChallengeReportSchema = z.object({
   schemaVersion: z.literal(1),
@@ -357,23 +312,3 @@ export const capRushBenchmarkReportSchema = z.object({
   baselineComparison: benchmarkBaselineComparisonSchema,
 });
 export type CapRushBenchmarkReport = z.infer<typeof capRushBenchmarkReportSchema>;
-export const bracketGenerateReportSchema = z.object({
-  schemaVersion: z.literal(1),
-  command: z.literal('bracket generate'),
-  seed: z.string().min(1).max(64),
-  generationVersion: z.string().min(1).max(64),
-  dataVersion: z.string().min(1).max(64),
-  bracketVersion: z.string().min(1).max(64),
-  scheduleVersion: z.string().min(1).max(64),
-  contentHash: z.string().regex(/^[0-9a-f]{64}$/),
-  opponents: z.array(
-    z.object({
-      opponentId: z.string().min(1).max(64),
-      teamId: z.string().min(1).max(64),
-      winRate: z.number().min(0).max(1),
-      percentile: z.number().min(0).max(1),
-      players: z.array(z.string().min(1).max(64)),
-    }),
-  ),
-  schedule: z.array(z.string().min(1).max(64)),
-});

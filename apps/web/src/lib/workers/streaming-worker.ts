@@ -1,5 +1,12 @@
+export interface WorkerLike {
+  onmessage: ((event: MessageEvent<unknown>) => void) | null;
+  onerror: ((event: ErrorEvent) => void) | null;
+  postMessage(message: unknown): void;
+  terminate(): void;
+}
+
 export interface StreamingWorkerSpec<TMessage extends { requestId: string }> {
-  createWorker(): Worker;
+  createWorker(): WorkerLike;
   responseSchema: {
     safeParse(
       value: unknown,
@@ -29,7 +36,7 @@ export interface StreamingWorkerJob<TMessage, TComplete> {
 
 interface ActiveStream {
   requestId: string;
-  worker: Worker;
+  worker: WorkerLike;
   queue: Promise<void>;
   handlerError: Error | null;
   cancelled: boolean;
@@ -44,7 +51,7 @@ function asError(error: unknown): Error {
 }
 
 export class StreamingWorkerRunner<TMessage extends { requestId: string }> {
-  private worker: Worker | null = null;
+  private worker: WorkerLike | null = null;
   private active: ActiveStream | null = null;
 
   constructor(private readonly spec: StreamingWorkerSpec<TMessage>) {}

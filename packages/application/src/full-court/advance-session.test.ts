@@ -205,9 +205,6 @@ function emptyPinnedPlan(): FullCourtAdvanceRequest['pinned'] {
   return {
     restGameId: null,
     restingPlayerIds: [],
-    matchupGameId: null,
-    matchupOpponentId: null,
-    matchupAssignments: [],
   };
 }
 
@@ -406,7 +403,7 @@ describe('FullCourtAdvanceSession regular season', () => {
     expect(await session.advance(regularRequest({ count: 1 }))).toEqual({ kind: 'stale' });
   });
 
-  test('applies pinned rest and matchups only to the captured fixture', async () => {
+  test('applies pinned rest only to the captured fixture', async () => {
     const calls: FullCourtSeasonSlotOptions[] = [];
     const seen = observer();
     const session = new FullCourtAdvanceSession({
@@ -424,17 +421,12 @@ describe('FullCourtAdvanceSession regular season', () => {
         pinned: {
           restGameId: 'game-1',
           restingPlayerIds: ['player-1'],
-          matchupGameId: 'game-1',
-          matchupOpponentId: 'opponent',
-          matchupAssignments: [{ opponentPlayerId: 'opp-1', defenderPlayerId: 'player-2' }],
         },
       }),
     );
 
     expect(calls[0]?.restingPlayerIds).toEqual(['player-1']);
-    expect(calls[0]?.defensiveMatchups?.gameId).toBe('game-1');
     expect(calls[1]?.restingPlayerIds).toBeUndefined();
-    expect(calls[1]?.defensiveMatchups).toBeUndefined();
     expect(seen.cleared).toEqual([{ gameId: 'game-1' }, { gameId: 'game-2' }]);
   });
 

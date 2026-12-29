@@ -1,6 +1,9 @@
+<script module lang="ts">
+  const rememberedSettings = new Map<string, Record<string, string>>();
+</script>
+
 <script lang="ts">
   import { onMount } from 'svelte';
-  import RoomShell from './RoomShell.svelte';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { staticAsset } from '#lib/asset-url.js';
@@ -8,14 +11,13 @@
   import type { MultiplayerFormatId, MultiplayerSetup } from '@hoop-rush/data-contracts';
   import { isMultiplayerConfigured } from '#lib/supabase-runtime.js';
   import {
-    loadLobbyId,
-    multiplayerGameKindLabels,
-  } from '#lib/features/multiplayer/multiplayer-lobby.js';
-  import {
-    getLobbyCoordinator,
     initialLobbyView,
+    joinMultiplayerRoom,
+    multiplayerGameKindLabels,
+    previewMultiplayerRoom,
     type LobbyView,
-  } from '#lib/features/multiplayer/lobby-context.svelte.js';
+  } from '#lib/features/multiplayer/multiplayer-lobby.js';
+  import { friendlyMultiplayerError } from '#lib/features/multiplayer/errors.js';
   import { multiplayerFormats } from '#lib/modes/catalog.js';
   import SettingsChoices from '#lib/modes/SettingsChoices.svelte';
   import type { MultiplayerModeAdapter } from '#lib/modes/types.js';
@@ -27,22 +29,11 @@
     initialFormat,
     showChooser = true,
   }: { initialFormat?: MultiplayerFormatId; showChooser?: boolean } = $props();
-  const coordinator = getLobbyCoordinator();
   let loadingSettings = $state(false);
+  let working = $state(false);
   let localError = $state<string | null>(null);
-  const lobby = $derived(coordinator.snapshot.lobby);
-  const busy = $derived(coordinator.snapshot.busy || loadingSettings);
-  const error = $derived(localError ?? coordinator.snapshot.error);
-  const preview = $derived.by(() => {
-    const result = coordinator.snapshot.preview;
-    return result
-      ? result.legacy
-        ? `${multiplayerGameKindLabels[result.gameKind]} room`
-        : `Shared lobby · ${result.guestJoined ? '2 players' : 'Waiting for an opponent'}`
-      : null;
-  });
+  let preview = $state<string | null>(null);
   let view = $state<LobbyView>('choose');
-  let lastLobbyId = $state<string | null>(null);
   let lastRoomId = $state<string | null>(null);
   let matchFormat = $state<MultiplayerFormatId>('season');
   let settings = $state<MultiplayerSetup>({});
@@ -50,22 +41,23 @@
   let code = $state('');
   const formats = multiplayerFormats();
   const selectedFormat = $derived(formats.find((item) => item.id === matchFormat)!);
+  const busy = $derived(loadingSettings || working);
   let selectionGeneration = 0;
   let mounted = false;
   async function selectFormat(nextFormat: MultiplayerFormatId) {
     const generation = ++selectionGeneration;
     matchFormat = nextFormat;
-    coordinator.localFormat = nextFormat;
     view = 'create';
     localError = null;
+    preview = null;
     loadingSettings = true;
     try {
-      const nextAdapter = await formats
-        .find((item) => item.id === nextFormat)!
-        .mode.multiplayer!.load();
+      const format = formats.find((item) => item.id === nextFormat)!;
+      const nextAdapter = await format.mode.multiplayer!.load();
       if (generation !== selectionGeneration) return;
       adapter = nextAdapter;
-      const saved = coordinator.localSettings.get(selectedFormat.mode.multiplayer!.gameKind);
+      const kind = format.mode.multiplayer!.gameKind;
+      const saved = rememberedSettings.get(kind);
       settings = { ...nextAdapter.defaults, ...(saved ?? {}) };
       lastRoomId = nextAdapter.loadLastRoomId();
     } catch (cause) {
@@ -78,28 +70,27 @@
   function switchView(nextView: LobbyView) {
     view = nextView;
     localError = null;
+    preview = null;
+  }
+  function openCreate() {
+    if (busy) return;
+    switchView('create');
   }
   function updateSettings(value: MultiplayerSetup) {
     settings = value;
-    coordinator.localSettings.set(selectedFormat.mode.multiplayer!.gameKind, { ...value });
+    rememberedSettings.set(selectedFormat.mode.multiplayer!.gameKind, { ...value });
   }
   onMount(() => {
     mounted = true;
-    lastLobbyId = loadLobbyId();
     const params = new URLSearchParams(window.location.search);
     const formatParam = formats.find((item) => item.id === params.get('format'));
-    void selectFormat(formatParam?.id ?? initialFormat ?? coordinator.localFormat ?? 'season');
-    view = initialLobbyView({
-      hasLobby: lobby !== null || params.has('lobby'),
+    const initialView = initialLobbyView({
       hasCode: params.has('code'),
       hasFormat: formatParam !== undefined,
       showChooser,
     });
-    const lobbyParam = params.get('lobby');
-    if (lobbyParam) {
-      view = 'create';
-      void coordinator.session.attach(lobbyParam);
-    }
+    void selectFormat(formatParam?.id ?? initialFormat ?? 'season');
+    view = initialView;
     const codeParam = params.get('code');
     if (codeParam && /^[0-9]{4}$/.test(codeParam)) {
       code = codeParam;
@@ -110,35 +101,31 @@
       selectionGeneration++;
     };
   });
-  async function createRoom() {
-    await coordinator.session.create();
-    if (mounted) view = 'create';
-  }
   async function startCreate() {
-    if (!adapter || !lobby) return;
+    if (!adapter || busy) return;
     localError = null;
-    loadingSettings = true;
+    const selectedAdapter = adapter;
+    const format = selectedFormat;
+    const selectedSettings = { ...settings };
     const generation = selectionGeneration;
     const current = () => mounted && generation === selectionGeneration;
-    const selectedAdapter = adapter;
-    const selectedSettings = { ...settings };
-    const format = matchFormat;
+    working = true;
     try {
-      await coordinator.prepareMatch(
-        () => selectedAdapter.startSettings(format, selectedSettings),
-        current,
-      );
+      const nextSettings = await selectedAdapter.startSettings(format.id, selectedSettings);
+      if (!current()) return;
+      const created = await selectedAdapter.createRoom(nextSettings);
+      if (!current()) return;
+      await goto(resolve(format.mode.multiplayer!.routeId, { roomId: created.roomId }));
     } catch (cause) {
-      if (current())
-        localError = cause instanceof Error ? cause.message : 'Could not create the match.';
+      if (current()) localError = friendlyMultiplayerError(cause);
     } finally {
-      if (current()) loadingSettings = false;
+      if (current()) working = false;
     }
   }
   function cleanCode() {
     code = code.replace(/\D/g, '').slice(0, 4);
     localError = null;
-    coordinator.session.clearPreview();
+    preview = null;
   }
   function handleCodePaste(event: ClipboardEvent & { currentTarget: HTMLInputElement }) {
     const text = event.clipboardData?.getData('text') ?? '';
@@ -148,34 +135,60 @@
     const end = event.currentTarget.selectionEnd ?? start;
     code = (code.slice(0, start) + text + code.slice(end)).replace(/\D/g, '').slice(0, 4);
     localError = null;
-    coordinator.session.clearPreview();
+    preview = null;
   }
   async function doPreview() {
     cleanCode();
-    if (code.length === 4) await coordinator.session.preview(code);
+    if (code.length === 4 && !working) {
+      localError = null;
+      preview = null;
+      working = true;
+      try {
+        const result = await previewMultiplayerRoom(code);
+        if (mounted) preview = `${multiplayerGameKindLabels[result.gameKind]} room`;
+      } catch (cause) {
+        if (mounted) localError = friendlyMultiplayerError(cause);
+      } finally {
+        if (mounted) working = false;
+      }
+    }
   }
   async function doJoin() {
     cleanCode();
-    if (code.length === 4) {
-      await coordinator.session.join(code);
-      if (mounted) view = 'create';
+    if (code.length === 4 && !working) {
+      localError = null;
+      working = true;
+      const submitted = code;
+      try {
+        const joined = await joinMultiplayerRoom(submitted);
+        if (!mounted) return;
+        const routeId = formats.find((item) => item.mode.multiplayer?.gameKind === joined.gameKind)!
+          .mode.multiplayer!.routeId;
+        await goto(resolve(routeId, { roomId: joined.roomId }));
+      } catch (cause) {
+        if (mounted) localError = friendlyMultiplayerError(cause);
+      } finally {
+        if (mounted) working = false;
+      }
     }
   }
   async function resumeLast() {
-    if (lastLobbyId) {
-      view = 'create';
-      await coordinator.session.attach(lastLobbyId, { followCurrent: true });
-    } else if (lastRoomId)
-      await coordinator.resumeRoom(selectedFormat.mode.multiplayer?.gameKind ?? null, lastRoomId);
-  }
-  async function leaveLobby() {
-    await coordinator.session.leave();
-    if (!mounted) return;
-    if (!coordinator.snapshot.lobby) {
-      localStorage.removeItem('hoop-rush:multiplayer:last-lobby');
-      lastLobbyId = null;
-      view = 'choose';
-      await goto(resolve('/multiplayer'));
+    if (!adapter || !lastRoomId || busy) return;
+    localError = null;
+    const selectedAdapter = adapter;
+    const format = selectedFormat;
+    const roomId = lastRoomId;
+    const generation = selectionGeneration;
+    const current = () => mounted && generation === selectionGeneration;
+    working = true;
+    try {
+      await selectedAdapter.resume(roomId);
+      if (!current()) return;
+      await goto(resolve(format.mode.multiplayer!.routeId, { roomId }));
+    } catch (cause) {
+      if (current()) localError = friendlyMultiplayerError(cause);
+    } finally {
+      if (current()) working = false;
     }
   }
 </script>
@@ -193,17 +206,15 @@
   <PageHeader
     class="mb-7 md:mb-10"
     eyebrow="Multiplayer · Live rooms"
-    title={lobby
-      ? 'Your lobby'
-      : view === 'choose'
-        ? 'Play together'
-        : view === 'join'
-          ? 'Join a room'
-          : 'Choose your match'}
+    title={view === 'choose'
+      ? 'Play together'
+      : view === 'join'
+        ? 'Join a room'
+        : 'Choose your match'}
     description="One room. Every mode. Play again with the same opponent."
   >
     {#snippet actions()}
-      {#if lastRoomId || lastLobbyId}
+      {#if lastRoomId}
         <div
           class="flex items-center gap-4 rounded-xl border border-line-soft bg-card p-4.5 max-[760px]:p-3.5"
         >
@@ -216,7 +227,7 @@
               Get back in the game
             </p>
           </div>
-          <Button size="sm" onclick={resumeLast}>
+          <Button size="sm" disabled={busy} onclick={resumeLast}>
             Resume <ArrowRight size={16} aria-hidden="true" />
           </Button>
         </div>
@@ -224,42 +235,10 @@
     {/snippet}
   </PageHeader>
 
-  {#if lobby}
-    <RoomShell
-      roomId={lobby.gameRoomId ?? lobby.id}
-      lobbyId={lobby.id}
-      title="Room lobby"
-      phase={lobby.canStart ? 'Choose next match' : 'Match in progress'}
-      summary={lobby.guestJoined
-        ? 'Your opponent is in the lobby.'
-        : 'Share this code with your opponent.'}
-      code={lobby.code}
-      participantId={lobby.participantId}
-      members={[{ participantId: 'p1' }, ...(lobby.guestJoined ? [{ participantId: 'p2' }] : [])]}
-      connection={coordinator.snapshot.connection}
-    >
-      {#if !lobby.canStart && lobby.gameKind && lobby.gameRoomId}
-        <Button size="sm" onclick={() => coordinator.session.resume()}>Return to match</Button>
-      {/if}
-      {#if lobby.participantId === 'p1' && lobby.guestJoined}
-        <Button
-          tone="secondary"
-          size="sm"
-          disabled={busy || !lobby.canStart}
-          onclick={() => coordinator.session.removeOpponent()}
-        >
-          Remove opponent
-        </Button>
-      {/if}
-      <Button tone="secondary" size="sm" disabled={busy} onclick={leaveLobby}>Leave lobby</Button>
-    </RoomShell>
-  {/if}
   <div
-    class={view !== 'create' || lobby?.participantId === 'p2'
-      ? 'match-layout entry-layout mx-auto max-w-[520px]'
-      : 'match-layout'}
+    class={view !== 'create' ? 'match-layout entry-layout mx-auto max-w-[520px]' : 'match-layout'}
   >
-    {#if view === 'create' && (!lobby || lobby.participantId === 'p1')}
+    {#if view === 'create'}
       <div>
         <div class="mb-4.5 flex items-center justify-between gap-3">
           <h2 class="font-display text-[17px] font-extrabold tracking-wide uppercase">
@@ -285,7 +264,7 @@
               ]}
               cta={matchFormat === item.id ? 'Selected' : 'Choose format'}
               selected={matchFormat === item.id}
-              disabled={busy || (lobby !== null && !lobby.canStart)}
+              disabled={busy}
               onclick={() => selectFormat(item.id)}
             />
           {/each}
@@ -300,14 +279,14 @@
       class="overflow-hidden rounded-xl border border-line-strong border-t-2 border-t-primary bg-card min-[1200px]:sticky min-[1200px]:top-6"
       aria-label="Match setup"
     >
-      {#if !lobby && view !== 'choose'}
+      {#if view !== 'choose'}
         <div class="grid grid-cols-2 border-b border-line-soft" aria-label="Room action">
           <button
             type="button"
             aria-pressed={view === 'create'}
             class={`flex items-center justify-center gap-1.5 border-b-2 px-2.5 py-4 text-xs font-semibold ${view === 'create' ? 'border-primary bg-surface-2 text-foreground' : 'border-transparent text-muted-foreground'}`}
             disabled={busy}
-            onclick={createRoom}
+            onclick={openCreate}
           >
             Create a room
           </button>
@@ -325,24 +304,18 @@
       <div class="p-5.5 max-[1199px]:p-4.5 max-[760px]:p-5.5">
         {#if view === 'choose'}
           <p class="ui-label">Multiplayer</p>
-          <h2 class="font-display text-2xl font-extrabold">Meet in the lobby</h2>
+          <h2 class="font-display text-2xl font-extrabold">Pick your matchup</h2>
           <p class="mt-2 mb-6 text-[13px] leading-[1.7] text-muted-foreground">
             Create a room to choose a game, or join any mode with your opponent’s code.
           </p>
           <div class="mt-6 grid gap-3">
-            <Button class="w-full" onclick={createRoom}>
+            <Button class="w-full" disabled={busy} onclick={openCreate}>
               Create a room <ArrowRight size={18} aria-hidden="true" />
             </Button>
             <Button tone="secondary" class="w-full" onclick={() => switchView('join')}>
               Join a room <LogIn size={18} aria-hidden="true" />
             </Button>
           </div>
-        {:else if lobby?.participantId === 'p2'}
-          <p class="ui-label">Same room · Next match</p>
-          <h2 class="font-display text-2xl font-extrabold">Waiting for your host</h2>
-          <p class="mt-2 mb-6 text-[13px] leading-[1.7] text-muted-foreground">
-            Your host chooses the next match. You’ll enter the next match together.
-          </p>
         {:else if view === 'create'}
           <p class="ui-label">Configure your match</p>
           <div class="mt-4.5 mb-5.5 flex items-center gap-3.5">
@@ -361,7 +334,7 @@
               fields={adapter.settingsFields}
               value={settings}
               onchange={updateSettings}
-              disabled={busy || (lobby !== null && !lobby.canStart)}
+              disabled={busy}
             />
           {/if}
           {@const matchRules = [
@@ -384,27 +357,12 @@
               </div>
             {/each}
           </dl>
-          <Button
-            class="w-full"
-            onclick={lobby ? startCreate : createRoom}
-            disabled={busy ||
-              !adapter ||
-              (lobby !== null && (!lobby.canStart || !lobby.guestJoined))}
-          >
-            {busy
-              ? 'Please wait…'
-              : lobby
-                ? lobby.guestJoined
-                  ? 'Start match'
-                  : 'Waiting for your opponent…'
-                : 'Create room'}<ArrowRight size={18} aria-hidden="true" />
+          <Button class="w-full" onclick={startCreate} disabled={busy || !adapter}>
+            {busy ? 'Please wait…' : 'Create room'}<ArrowRight size={18} aria-hidden="true" />
           </Button>
           <p class="mt-3 text-center text-[10px] leading-[1.5] text-muted-foreground">
-            {lobby
-              ? lobby.guestJoined
-                ? 'Both players drop straight into the draft — no second start needed.'
-                : 'Share the room code, then start the match once your opponent is in.'
-              : 'Keep this room code to play every mode with the same opponent.'}
+            You’ll land in the room lobby with a 4-digit code to share. Start once your opponent
+            joins.
           </p>
         {:else}
           <p class="ui-label">Meet on the court</p>
@@ -459,7 +417,7 @@
             </p>
           {/if}
         {/if}
-        {#if error}<Alert tone="danger">{error}</Alert>{/if}
+        {#if localError}<Alert tone="danger">{localError}</Alert>{/if}
         {#if !isMultiplayerConfigured()}
           <p class="mt-4 border-t border-line-soft pt-3.5 text-[11px] text-muted-foreground">
             Online rooms are unavailable in this setup. Solo Classic and Sandbox are ready to play.

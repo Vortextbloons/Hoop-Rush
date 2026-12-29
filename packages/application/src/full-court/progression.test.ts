@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import {
   FULL_COURT_DEFAULT_COACHING_PLAN,
   FULL_COURT_SEASON_SAVE_SCHEMA_VERSION,
-  type FullCourtPlayoffAdaptation,
   type FullCourtSeasonCheckpoint,
   type FullCourtSeasonScore,
 } from '@hoop-rush/data-contracts';
@@ -10,7 +9,6 @@ import type { FullCourtSeasonLock, FullCourtSeasonSlotOutcome } from '@hoop-rush
 import {
   fullCourtNextReviewSlot,
   fullCourtNextUserFixture,
-  fullCourtPlayoffAdjustmentChanged,
   fullCourtRegularSeasonInjuryStop,
   fullCourtSlotOptions,
   fullCourtUserSeries,
@@ -72,9 +70,6 @@ function pinned(overrides: Partial<FullCourtPinnedGamePlan> = {}): FullCourtPinn
   return {
     restGameId: null,
     restingPlayerIds: [],
-    matchupGameId: null,
-    matchupOpponentId: null,
-    matchupAssignments: [],
     ...overrides,
   };
 }
@@ -155,13 +150,10 @@ test('only reports injuries that affect the next fixture', () => {
   expect(fullCourtRegularSeasonInjuryStop(simulatedStep([]), base)).toBeNull();
 });
 
-test('applies rest and matchup pins only to the captured game', () => {
+test('applies rest pins only to the captured game', () => {
   const plan = pinned({
     restGameId: 'game-1',
     restingPlayerIds: ['player-1'],
-    matchupGameId: 'game-1',
-    matchupOpponentId: 'opponent',
-    matchupAssignments: [{ opponentPlayerId: 'opp-1', defenderPlayerId: 'player-2' }],
   });
 
   const matching = fullCourtSlotOptions({
@@ -172,11 +164,6 @@ test('applies rest and matchup pins only to the captured game', () => {
     record: true,
   });
   expect(matching.restingPlayerIds).toEqual(['player-1']);
-  expect(matching.defensiveMatchups).toEqual({
-    gameId: 'game-1',
-    opponentTeamId: 'opponent',
-    assignments: [{ opponentPlayerId: 'opp-1', defenderPlayerId: 'player-2' }],
-  });
   expect(matching.acceptForfeit).toBe(true);
   expect(matching.record).toBe(true);
 
@@ -188,28 +175,13 @@ test('applies rest and matchup pins only to the captured game', () => {
     record: false,
   });
   expect(different.restingPlayerIds).toBeUndefined();
-  expect(different.defensiveMatchups).toBeUndefined();
 });
 
-test('finds the latest user series and detects defense changes', () => {
+test('finds the latest user series', () => {
   const series = [
     { seriesId: 's1', highTeamId: 'user', lowTeamId: 'a' },
     { seriesId: 's2', highTeamId: 'b', lowTeamId: 'c' },
     { seriesId: 's3', highTeamId: 'd', lowTeamId: 'user' },
   ];
   expect(fullCourtUserSeries(series as never, 'user')?.seriesId).toBe('s3');
-
-  const pressure: FullCourtPlayoffAdaptation = {
-    defense: 'pressure',
-    reason: 'persistent-inside-scoring',
-    observedShareBps: 5_000,
-    thresholdShareBps: 4_500,
-    sampleGames: 3,
-    windowGames: 5,
-  };
-  const paint: FullCourtPlayoffAdaptation = { ...pressure, defense: 'protect-paint' };
-  expect(fullCourtPlayoffAdjustmentChanged(undefined, pressure)).toBe(true);
-  expect(fullCourtPlayoffAdjustmentChanged(pressure, pressure)).toBe(false);
-  expect(fullCourtPlayoffAdjustmentChanged(pressure, paint)).toBe(true);
-  expect(fullCourtPlayoffAdjustmentChanged(pressure, undefined)).toBe(false);
 });

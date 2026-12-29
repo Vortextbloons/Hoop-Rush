@@ -10,21 +10,19 @@ import {
   type FeatureContext,
   type ReconstructionRow,
 } from './rows.ts';
-export function featureContextFromArtifact(
-  artifact: ThreePointReconstructionArtifact,
-): FeatureContext {
+function featureContextFromArtifact(artifact: ThreePointReconstructionArtifact): FeatureContext {
   return {
     ftPriors: artifact.priors.ftPriors,
     twoPctMeans: artifact.position2pMeans,
     missingDefaults: artifact.missingDefaults,
   };
 }
-export interface PosteriorPrediction {
+interface PosteriorPrediction {
   mean: number;
   stdDev: number;
   conservative: number;
 }
-export function posteriorPrediction(
+function posteriorPrediction(
   coefficients: readonly number[],
   covariance: readonly (readonly number[])[],
   x: readonly number[],
@@ -43,7 +41,7 @@ export function posteriorPrediction(
   const conservative = sigmoid(logit + z * stdDev);
   return { mean, stdDev, conservative };
 }
-export interface ReconstructedProfileResult {
+interface ReconstructedProfileResult {
   profile: ReconstructedThreePointProfile;
   sourceFields: string[];
 }
@@ -146,6 +144,6 @@ export function ratingFromAccuracy(
   }
   return last.rating;
 }
-export function round6(value: number): number {
+function round6(value: number): number {
   return Math.round(value * 1e6) / 1e6;
 }

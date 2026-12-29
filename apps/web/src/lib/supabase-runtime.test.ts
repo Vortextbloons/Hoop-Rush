@@ -6,7 +6,6 @@ import {
 } from '#lib/testing/fake-supabase-client.js';
 import {
   fetchRoomRows,
-  publishTransientPayload,
   readRoomParticipant,
   resolveRoomTimeout,
   rpcChallenge,
@@ -226,58 +225,5 @@ describe('supabase runtime RPC decoders', () => {
     await expect(
       resolveRoomTimeout({ client, rpc: 'demo_timeout_resolve', roomId: ROOM_ID }),
     ).rejects.toThrow();
-  });
-});
-
-describe('transient broadcast senders', () => {
-  it('reuses one subscribed channel while a room stays active', async () => {
-    const { harness, client } = setup();
-    const channelsBefore = harness.channels.length;
-
-    for (let index = 0; index < 4; index += 1) {
-      await expect(
-        publishTransientPayload(() => Promise.resolve(client), 'sender:steady', 'transient', {
-          index,
-        }),
-      ).resolves.toBe(true);
-    }
-
-    expect(harness.channels.length).toBe(channelsBefore + 1);
-    expect(harness.authCalls.filter((call) => call === 'setAuth')).toHaveLength(1);
-  });
-
-  it('keeps at most three sender channels and releases the rest', async () => {
-    const { harness, client } = setup();
-    const getClient = () => Promise.resolve(client);
-
-    for (let index = 0; index < 9; index += 1) {
-      await expect(
-        publishTransientPayload(getClient, `sender:bounded:${String(index)}`, 'transient', {
-          index,
-        }),
-      ).resolves.toBe(true);
-    }
-
-    const live = harness.channels.filter((channel) => !channel.unsubscribed);
-    expect(live.length).toBe(3);
-    expect(harness.removedChannels.length).toBeGreaterThan(0);
-    expect(harness.broadcastSends).toHaveLength(9);
-  });
-
-  it('recreates a released sender and still publishes to that room', async () => {
-    const { harness, client } = setup();
-    const getClient = () => Promise.resolve(client);
-
-    for (let index = 0; index < 6; index += 1) {
-      await publishTransientPayload(getClient, `sender:recreate:${String(index)}`, 'transient', {});
-    }
-    await expect(
-      publishTransientPayload(getClient, 'sender:recreate:0', 'transient', { again: true }),
-    ).resolves.toBe(true);
-
-    expect(harness.broadcastSends.at(-1)).toEqual({
-      topic: 'sender:recreate:0',
-      message: { type: 'broadcast', event: 'transient', payload: { again: true } },
-    });
   });
 });

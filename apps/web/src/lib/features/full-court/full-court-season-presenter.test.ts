@@ -3,14 +3,9 @@ import {
   FULL_COURT_HEALTH_VERSION,
   fullCourtTeamHealthSchema,
   seedSchema,
-  type FullCourtPlayoffAdaptation,
   type FullCourtPlayoffScore,
 } from '@hoop-rush/data-contracts';
-import {
-  createFullCourtSeasonCheckpoint,
-  fullCourtPlayoffView,
-  type FullCourtPlayoffSeries,
-} from '@hoop-rush/engine';
+import { createFullCourtSeasonCheckpoint, fullCourtPlayoffView } from '@hoop-rush/engine';
 import {
   FULL_COURT_REVIEW_SLOTS,
   fullCourtGameDayReadiness,
@@ -18,7 +13,6 @@ import {
   fullCourtHomeControls,
   fullCourtNextReviewSlot,
   fullCourtNextUserFixture,
-  fullCourtPlayoffAdjustmentChanged,
   fullCourtResultOf,
   fullCourtSeriesGames,
   fullCourtSimulationNotice,
@@ -153,7 +147,6 @@ describe('full court home controls', () => {
     expect(controls.secondary).toHaveLength(1);
     expect(controls.secondary[0]).toMatchObject({
       label: 'Sim series',
-      ignoreOpponentAdjustment: true,
     });
     expect(controls.status).toBe('');
   });
@@ -408,7 +401,6 @@ describe('full court simulation interruptions', () => {
     expect(controls.primary?.stopAtInjury).toBeUndefined();
     expect(controls.secondary[0]?.label).toBe('Sim series');
     expect(controls.secondary[0]?.count).toBe(7);
-    expect(controls.secondary[0]?.ignoreOpponentAdjustment).toBe(true);
   });
 
   test('preserves batch options when a home action becomes an advance call', () => {
@@ -425,7 +417,6 @@ describe('full court simulation interruptions', () => {
     expect(fullCourtHomeActionOptions(series)).toEqual({
       stopAtInjury: undefined,
       stopAtReview: undefined,
-      ignoreOpponentAdjustment: true,
     });
   });
 
@@ -438,73 +429,6 @@ describe('full court simulation interruptions', () => {
     });
     expect(controls.primary).toMatchObject({ kind: 'start-playoffs' });
     expect(controls.secondary).toEqual([]);
-  });
-});
-
-describe('full court stored playoff adaptations', () => {
-  const adaptation: FullCourtPlayoffAdaptation = {
-    defense: 'protect-paint',
-    reason: 'persistent-inside-scoring',
-    sampleGames: 2,
-    windowGames: 2,
-    observedShareBps: 5_000,
-    thresholdShareBps: 4_600,
-  };
-
-  test('reads the opponent adjustment stored on each series game', () => {
-    const played: FullCourtPlayoffScore = {
-      gameId: 'fcp-1-0-3',
-      dayOffset: 180,
-      homeTeamId: 'lal',
-      awayTeamId: 'bos',
-      winnerTeamId: 'lal',
-      outcome: { kind: 'played', homePoints: 100, awayPoints: 95 },
-      adaptations: { home: adaptation },
-      evidence: {
-        home: {
-          fieldGoalAttempts: 100,
-          rimAttempts: 60,
-          leadUsageCentis: 4_000,
-          teamUsageCentis: 12_000,
-        },
-        away: {
-          fieldGoalAttempts: 100,
-          rimAttempts: 38,
-          leadUsageCentis: 4_000,
-          teamUsageCentis: 12_000,
-        },
-      },
-    };
-    const series: FullCourtPlayoffSeries = {
-      seriesId: 'fcs-1-0',
-      round: 1,
-      seriesSlot: 0,
-      highSeed: 1,
-      lowSeed: 8,
-      highTeamId: 'lal',
-      lowTeamId: 'bos',
-      games: [played],
-    };
-
-    expect(fullCourtSeriesGames(series, 'bos')[0]?.opponentAdaptation).toEqual(adaptation);
-    expect(fullCourtSeriesGames(series, 'bos')[0]?.adjustmentResponse).toBe(
-      'Your rim share was 38% this game, after 50% in the prior sample.',
-    );
-    expect(fullCourtSeriesGames(series, 'lal')[0]?.opponentAdaptation).toBeNull();
-  });
-
-  test('treats a new or changed opponent setting as an adjustment, not a repeat', () => {
-    expect(fullCourtPlayoffAdjustmentChanged(undefined, adaptation)).toBe(true);
-    expect(fullCourtPlayoffAdjustmentChanged(null, adaptation)).toBe(true);
-    expect(fullCourtPlayoffAdjustmentChanged(adaptation, adaptation)).toBe(false);
-    expect(
-      fullCourtPlayoffAdjustmentChanged(adaptation, {
-        ...adaptation,
-        defense: 'pressure',
-        reason: 'persistent-opportunity-concentration',
-      }),
-    ).toBe(true);
-    expect(fullCourtPlayoffAdjustmentChanged(adaptation, undefined)).toBe(false);
   });
 });
 
@@ -552,31 +476,7 @@ describe('full court stop notices', () => {
     ).toMatchObject({ title: 'Next opponent: opponent' });
   });
 
-  test('explains an adjusted opponent and a finished bracket', () => {
-    const adaptation: FullCourtPlayoffAdaptation = {
-      defense: 'pressure',
-      reason: 'persistent-opportunity-concentration',
-      sampleGames: 2,
-      windowGames: 2,
-      observedShareBps: 2_800,
-      thresholdShareBps: 2_600,
-    };
-    const adjustmentNotice = fullCourtSimulationNotice(
-      {
-        kind: 'opponent-adjustment',
-        round: 1,
-        opponentTeamId: 'opponent',
-        gameOrdinal: 3,
-        adaptation,
-      },
-      teamNameOf,
-      playerNameOf,
-    );
-    expect(adjustmentNotice).toMatchObject({
-      tone: 'warning',
-      title: 'Opponent adjusted: Pressure',
-    });
-    expect(adjustmentNotice.message).toContain('Game 3');
+  test('explains a finished bracket', () => {
     expect(
       fullCourtSimulationNotice(
         { kind: 'playoffs-complete', championTeamId: 'opponent', userTeamId },

@@ -233,7 +233,6 @@ export function makeProbability(
   action: ActionType,
   periodSecondsRemaining: number,
   prep: ShotPrep,
-  homeCourtAdjustment = 0,
   effectsAdjustment = 0,
   havoc?: HavocShotProbabilityAdjustments,
 ): number {
@@ -264,7 +263,6 @@ export function makeProbability(
     quality +
     latePenalty +
     calibration +
-    homeCourtAdjustment +
     effectsAdjustment;
   return Math.min(0.97, Math.max(floor, Math.max(0.03, raw)));
 }

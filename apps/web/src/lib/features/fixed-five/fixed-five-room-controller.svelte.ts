@@ -12,7 +12,6 @@ import {
   type PlayersIndexEntry,
   type SlotIndex,
 } from '@hoop-rush/data-contracts';
-import { arenaWin } from '#lib/arena-sound.js';
 import { isLiteMode } from '#lib/device-capabilities.js';
 import { PlaybackCadence, presentationIntervalMs } from '#lib/playback-cadence.js';
 import { presentationForVariant } from '#lib/draft-presentation.js';
@@ -48,8 +47,6 @@ import {
 } from '@hoop-rush/application/fixed-five';
 import { buildSimulationTeam } from './fixed-five-room-state';
 import { getFixedFiveTransport } from './fixed-five-transport';
-import { lobbyCommand, loadLobbyId } from '../multiplayer/multiplayer-lobby';
-import { LobbyAutoStart } from '../multiplayer/lobby-auto-start';
 import { visibilityTickScheduler } from '../multiplayer/visibility-tick-scheduler';
 import type { GamecastPlayer } from '#lib/gamecast/gamecast-types.js';
 
@@ -74,8 +71,6 @@ function defaultSessionDeps(roomId: string): FixedFiveRoomSessionDeps {
     saveMembership: (membership) => {
       saveFixedFiveMembership(membership);
     },
-    loadLobbyId: (id) => loadLobbyId(id),
-    removeLobbyGuest: (lobbyId) => lobbyCommand({ kind: 'remove-guest', lobbyId }),
     now: () => Date.now(),
     newCommandId: () => newRequestId(),
     friendlyError: (error) => friendlyFixedFiveJoinError(error),
@@ -125,7 +120,6 @@ export class FixedFiveRoomController {
   assets = $state.raw<FixedFiveAssets | null>(null);
   assetsError = $state<string | null>(null);
   selfId = $state<'p1' | 'p2'>('p1');
-  lobbyId = $state<string | null>(null);
   simStarted = $state(false);
   simDone = $state(false);
   simError = $state<string | null>(null);
@@ -365,10 +359,8 @@ export class FixedFiveRoomController {
   private readonly deps: FixedFiveRoomControllerDeps;
   private readonly sessionDeps: FixedFiveRoomSessionDeps;
   private readonly session: FixedFiveRoomSession;
-  private readonly autoStart = new LobbyAutoStart();
   private unsubscribe: (() => void) | null = null;
   private disposed = false;
-  private winPlayed = false;
   private tickTimer: ReturnType<typeof setInterval> | null = null;
   private playbackRaf: number | null = null;
   private playbackLastFrameMs = 0;
@@ -402,28 +394,6 @@ export class FixedFiveRoomController {
   async retryLoad(): Promise<void> {
     if (this.disposed) return;
     await this.session.retryStart();
-  }
-
-  /**
-   * Start a match created by the shared lobby once both seats are present, so
-   * the host does not have to press "Start draft" a second time after already
-   * choosing the settings and starting from the lobby. Direct-invite rooms have
-   * no lobby id and keep the explicit button.
-   */
-  async maybeAutoStart(): Promise<void> {
-    if (this.disposed || !this.lobbyId || !this.assets) return;
-    const key = this.roomId;
-    if (
-      !this.autoStart.shouldStart({
-        sharedLobby: true,
-        isHost: this.selfId === 'p1',
-        bothOnline: this.opponent?.online === true,
-        phase: this.phase,
-        roomKey: key,
-      })
-    )
-      return;
-    await this.autoStart.run(key, () => this.startDraft());
   }
 
   dispose(): void {
@@ -551,7 +521,6 @@ export class FixedFiveRoomController {
     this.assets = next.assets;
     this.assetsError = next.assetsError;
     this.selfId = next.selfId;
-    this.lobbyId = next.lobbyId;
     this.simStarted = next.simStarted;
     this.simDone = next.simDone;
     this.simError = next.simError;
@@ -599,11 +568,6 @@ export class FixedFiveRoomController {
       this.lastBroadcastGame = null;
       this.stopPlayback();
     }
-    if (this.phase === 'completed' && this.localResult && !this.winPlayed) {
-      this.winPlayed = true;
-      arenaWin();
-    }
-    void this.maybeAutoStart();
   }
 
   private stopPlayback(): void {

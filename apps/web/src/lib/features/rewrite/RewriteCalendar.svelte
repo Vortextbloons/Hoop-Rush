@@ -326,11 +326,15 @@
   }
 </script>
 
-<div class="rw-calendar">
+<div class="grid gap-2.5 text-[var(--rw-ink)]">
   <!-- Unified NBA 2K Game-Day Command Strip -->
-  <header class="rw-cal-banner">
-    <div class="rw-cal-banner-left">
-      <p class="rw-cal-kicker">
+  <header
+    class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded border border-[var(--rw-line)] bg-[var(--rw-bg-elev)] px-3.5 py-3"
+  >
+    <div class="grid min-w-0 gap-1">
+      <p
+        class="m-0 inline-flex items-center gap-1.5 font-display text-[1.08rem] leading-[1.05] font-extrabold tracking-[0.04em] text-[var(--rw-ink)] uppercase"
+      >
         <CalendarDays size={14} aria-hidden="true" />
         <span>
           {#if fixture !== null}
@@ -344,7 +348,9 @@
           {/if}
         </span>
       </p>
-      <div class="rw-cal-banner-ranks">
+      <div
+        class="flex flex-wrap gap-x-3.5 gap-y-1 font-mono text-[0.58rem] font-bold tracking-[0.06em] text-[var(--rw-muted)] [&_strong]:text-white"
+      >
         <span>POWER: <strong>#{overallRank}</strong></span>
         <span>
           {scenario.conference === 'east' ? 'EAST' : 'WEST'}:
@@ -359,7 +365,7 @@
       </div>
     </div>
 
-    <div class="rw-cal-banner-actions">
+    <div class="flex flex-wrap gap-1.5">
       {#if fixture?.phase === 'playoff'}
         <Button tone="primary" size="sm" loading={simulating} onclick={onSimPlayoff}>
           <Trophy size={14} aria-hidden="true" /> Sim Playoff Game
@@ -405,7 +411,10 @@
   >
     {#snippet offDay(cell)}
       {@const kind = offDayKind(cell.key)}
-      <div class="rw-cal-off-badge" data-kind={kind}>
+      <div
+        class="grid h-9.5 w-9.5 place-items-center rounded-[0.22rem] bg-white/[0.055] text-white/35 data-[kind=practice]:border data-[kind=practice]:border-white/[0.12] data-[kind=practice]:bg-white/[0.09] data-[kind=practice]:text-white/65"
+        data-kind={kind}
+      >
         {#if kind === 'practice'}
           {#if focusMeta.kind === 'film'}
             <Film size={22} strokeWidth={1.6} />
@@ -434,27 +443,39 @@
 
   <!-- Focused Inline Matchup / Emphasis / Box-Score Strip -->
   {#if selectedEntry !== null && selectedOpponent !== null}
-    <section class="rw-cal-ins" aria-label="Selected matchup">
-      <div class="rw-cal-ins-top">
-        <div class="rw-cal-ins-match">
+    <section
+      class="grid gap-2.5 rounded-[0.24rem] border border-[rgb(212_245_54/0.36)] bg-[linear-gradient(135deg,#1b1d26_0%,#121319_100%)] px-3.5 py-3"
+      aria-label="Selected matchup"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
+        <div class="flex min-w-0 items-center gap-2.5">
           <TeamLogo team={userTeam} seasonKey={scenario.seasonKey} size="md" />
-          <div class="rw-cal-ins-copy">
-            <span class="rw-cal-ins-kicker">
+          <div class="grid min-w-0 leading-[1.08]">
+            <span
+              class="font-mono text-[0.54rem] font-extrabold tracking-[0.08em] text-[var(--rw-lime)]"
+            >
               {selectedEntry.dateLabel} · GAME {selectedEntry.slot} OF 82 · {selectedEntry.isHome
                 ? 'HOME'
                 : 'AWAY'}
             </span>
-            <h3 class="rw-cal-ins-title">
+            <h3
+              class="mt-0.5 mb-0 font-display text-[clamp(1.25rem,2.8vw,1.65rem)] leading-none font-extrabold uppercase"
+            >
               {selectedEntry.isHome ? 'VS' : '@'}
               {selectedOpponent.displayName}
             </h3>
             {#if selectedResult !== null}
-              <p class="rw-cal-ins-score" data-won={selectedResult.won ? 'true' : 'false'}>
+              <p
+                class="mt-0.5 mb-0 flex items-baseline gap-1.5 data-[won=false]:[&>b]:text-[#f87171] data-[won=true]:[&>b]:text-[#4ade80] [&>b]:font-mono [&>b]:text-[0.56rem] [&>b]:font-extrabold [&>strong]:font-display [&>strong]:text-[1.3rem] [&>strong]:font-extrabold"
+                data-won={selectedResult.won ? 'true' : 'false'}
+              >
                 <b>{selectedResult.won ? 'WIN' : 'LOSS'}</b>
                 <strong>{selectedResult.userPoints}–{selectedResult.opponentPoints}</strong>
               </p>
             {:else}
-              <p class="rw-cal-ins-real">
+              <p
+                class="mt-0.5 mb-0 font-mono text-[0.58rem] text-[var(--rw-muted)] [&>span]:font-bold [&>span]:text-[var(--rw-real)]"
+              >
                 Real {scenario.seasonKey}:
                 <span>{selectedOpponent.realWins}–{selectedOpponent.realLosses}</span>
               </p>
@@ -463,7 +484,7 @@
           <TeamLogo team={selectedOpponent} seasonKey={scenario.seasonKey} size="md" />
         </div>
 
-        <div class="rw-cal-ins-actions">
+        <div class="flex flex-wrap items-center gap-1.5">
           {#if selectedEntry.isNextGame}
             <Button tone="primary" size="sm" loading={simulating} onclick={onSimNext}>
               <Play size={14} aria-hidden="true" /> Tip Off
@@ -493,7 +514,7 @@
           {/if}
           <button
             type="button"
-            class="rw-cal-ins-close"
+            class="grid h-[1.9rem] w-[1.9rem] cursor-pointer place-items-center rounded-[0.18rem] border border-[var(--rw-line)] bg-transparent text-[var(--rw-muted)] hover:border-[var(--rw-line-strong)] hover:text-white"
             aria-label="Hide matchup bar"
             onclick={() => (inspectorDismissed = true)}
           >
@@ -504,15 +525,25 @@
 
       <!-- Compact Point of Emphasis only for Next Game -->
       {#if selectedEntry.isNextGame}
-        <div class="rw-cal-emp-row">
-          <span class="rw-cal-emp-label">EMPHASIS</span>
-          <div class="rw-cal-emp-bar" role="group" aria-label="Game emphasis">
+        <div
+          class="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 border-t border-[var(--rw-line-soft)] pt-2"
+        >
+          <span
+            class="font-mono text-[0.54rem] font-extrabold tracking-[0.09em] text-[var(--rw-dim)]"
+          >
+            EMPHASIS
+          </span>
+          <div
+            class="flex flex-wrap gap-0.5 rounded-[0.2rem] border border-[var(--rw-line)] bg-[#0d0e13] p-0.5"
+            role="group"
+            aria-label="Game emphasis"
+          >
             {#each REWRITE_EMPHASIS_OPTIONS as option (option.value)}
               {@const active = effectiveEmphasis === option.value}
               {@const isDefault = option.value === run.coaching.defaultEmphasis}
               <button
                 type="button"
-                class="rw-cal-emp-btn"
+                class="cursor-pointer rounded-[0.14rem] border-0 bg-transparent px-2 py-1 font-display text-[0.76rem] font-extrabold tracking-[0.04em] text-[var(--rw-muted)] uppercase hover:bg-white/[0.08] hover:text-white data-[active=true]:bg-[#d4f536] data-[active=true]:text-[#0b0d10]"
                 data-active={active ? 'true' : undefined}
                 onclick={() => onSetEmphasis(isDefault && overrideActive ? null : option.value)}
               >
@@ -521,13 +552,19 @@
             {/each}
           </div>
           {#if overrideActive}
-            <button type="button" class="rw-cal-emp-reset" onclick={() => onSetEmphasis(null)}>
+            <button
+              type="button"
+              class="ml-auto cursor-pointer border-0 bg-transparent p-0 font-mono text-[0.54rem] font-extrabold tracking-[0.08em] text-[var(--rw-lime)] uppercase underline"
+              onclick={() => onSetEmphasis(null)}
+            >
               Reset ({emphasisLabel(run.coaching.defaultEmphasis)})
             </button>
           {/if}
         </div>
         {#if restWarning !== null}
-          <p class="rw-cal-rest-warn">
+          <p
+            class="m-0 flex items-center gap-1.5 font-mono text-[0.58rem] font-bold text-[#fcd34d]"
+          >
             <ShieldAlert size={13} aria-hidden="true" />
             {restWarning}
           </p>
@@ -539,8 +576,12 @@
         {@const g = selectedEntry.playedGame}
         {@const uQ = g.homeTeamId === scenario.teamId ? g.home.quarters : g.away.quarters}
         {@const oQ = g.homeTeamId === scenario.teamId ? g.away.quarters : g.home.quarters}
-        <div class="rw-cal-box">
-          <div class="rw-cal-qs">
+        <div
+          class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-[var(--rw-line-soft)] pt-2"
+        >
+          <div
+            class="flex flex-wrap gap-1 [&>span]:inline-flex [&>span]:items-baseline [&>span]:gap-1 [&>span]:rounded-[0.16rem] [&>span]:border [&>span]:border-[var(--rw-line-soft)] [&>span]:bg-[#101116] [&>span]:px-1.5 [&>span]:py-0.5 [&>span]:font-mono [&>span]:text-[0.58rem] [&_em]:text-[var(--rw-dim)] [&_em]:not-italic [&_b]:text-white [&_i]:text-[var(--rw-muted)] [&_i]:not-italic"
+          >
             {#each uQ as pts, i (i)}
               <span>
                 <em>{i < 4 ? `Q${i + 1}` : `OT${i - 3}`}</em>
@@ -550,10 +591,12 @@
             {/each}
           </div>
           {#if selectedStars.length > 0}
-            <div class="rw-cal-stars">
+            <div class="flex flex-wrap gap-x-3.5 gap-y-1.5">
               {#each selectedStars as star (star.playerId)}
                 {@const face = findPlayer(scenario, star.playerId)?.player ?? null}
-                <div class="rw-cal-star">
+                <div
+                  class="inline-flex items-center gap-1.5 text-[0.72rem] text-[var(--rw-muted)] [&_strong]:text-white"
+                >
                   {#if face}
                     <PlayerFace player={face} size="xs" ring="soft" legacyMask />
                   {/if}
@@ -568,390 +611,44 @@
   {/if}
 
   <!-- Bottom 2K Status + Key Strip -->
-  <div class="rw-cal-legend">
-    <div class="rw-cal-status-facts">
+  <div
+    class="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 rounded-[0.2rem] border border-[var(--rw-line)] bg-[#0a0b0f] px-3 py-2"
+  >
+    <div
+      class="flex flex-wrap gap-x-4 gap-y-1 font-mono text-[0.6rem] font-bold text-[var(--rw-muted)] [&>span>b]:text-white"
+    >
       <span>Record: <b>{userStanding?.wins ?? 0}–{userStanding?.losses ?? 0}</b></span>
       <span>Fit: <b>{Math.round(run.identityFit)}%</b></span>
       <span>Mastery: <b>{Math.round(run.playbookMastery)}%</b></span>
-      <span>Health: <b class="rw-cal-health">{rosterHealthyPct}%</b></span>
+      <span>Health: <b style="color:#4ade80">{rosterHealthyPct}%</b></span>
       <span>Focus: <b>{focusMeta.label}</b></span>
     </div>
-    <div class="rw-cal-keys">
-      <span class="rw-cal-key"><i style="background:#7f0d2b"></i> AWAY</span>
-      <span class="rw-cal-key"><i style="background:#0a4482"></i> HOME</span>
-      <span class="rw-cal-key">
+    <div class="flex flex-wrap items-center gap-x-3.5 gap-y-1.5">
+      <span
+        class="inline-flex items-center gap-1 font-mono text-[0.56rem] font-extrabold tracking-[0.08em] text-[var(--rw-muted)] [&>i]:inline-block [&>i]:h-2.5 [&>i]:w-2.5 [&>i]:rounded-[0.08rem]"
+      >
+        <i style="background:#7f0d2b"></i> AWAY
+      </span>
+      <span
+        class="inline-flex items-center gap-1 font-mono text-[0.56rem] font-extrabold tracking-[0.08em] text-[var(--rw-muted)] [&>i]:inline-block [&>i]:h-2.5 [&>i]:w-2.5 [&>i]:rounded-[0.08rem]"
+      >
+        <i style="background:#0a4482"></i> HOME
+      </span>
+      <span
+        class="inline-flex items-center gap-1 font-mono text-[0.56rem] font-extrabold tracking-[0.08em] text-[var(--rw-muted)] [&>i]:inline-block [&>i]:h-2.5 [&>i]:w-2.5 [&>i]:rounded-[0.08rem]"
+      >
         <i style="background:transparent;border:2px solid #d4f536"></i> NEXT
       </span>
-      <span class="rw-cal-key"><i style="background:#22c55e"></i> W</span>
-      <span class="rw-cal-key"><i style="background:#ef4444"></i> L</span>
+      <span
+        class="inline-flex items-center gap-1 font-mono text-[0.56rem] font-extrabold tracking-[0.08em] text-[var(--rw-muted)] [&>i]:inline-block [&>i]:h-2.5 [&>i]:w-2.5 [&>i]:rounded-[0.08rem]"
+      >
+        <i style="background:#22c55e"></i> W
+      </span>
+      <span
+        class="inline-flex items-center gap-1 font-mono text-[0.56rem] font-extrabold tracking-[0.08em] text-[var(--rw-muted)] [&>i]:inline-block [&>i]:h-2.5 [&>i]:w-2.5 [&>i]:rounded-[0.08rem]"
+      >
+        <i style="background:#ef4444"></i> L
+      </span>
     </div>
   </div>
 </div>
-
-<style>
-  .rw-calendar {
-    display: grid;
-    gap: 0.65rem;
-    color: var(--rw-ink);
-  }
-
-  .rw-cal-banner {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.65rem 1rem;
-    padding: 0.72rem 0.9rem;
-    border: 1px solid var(--rw-line);
-    border-radius: 0.24rem;
-    background: var(--rw-bg-elev);
-  }
-
-  .rw-cal-banner-left {
-    display: grid;
-    gap: 0.22rem;
-    min-width: 0;
-  }
-
-  .rw-cal-kicker {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    margin: 0;
-    color: var(--rw-ink);
-    font-family: var(--font-display);
-    font-size: 1.08rem;
-    font-weight: 800;
-    letter-spacing: 0.04em;
-    line-height: 1.05;
-    text-transform: uppercase;
-  }
-
-  .rw-cal-banner-ranks {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem 0.9rem;
-    color: var(--rw-muted);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-  }
-
-  .rw-cal-banner-ranks strong {
-    color: #ffffff;
-  }
-
-  .rw-cal-banner-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.42rem;
-  }
-
-  /* Off-day (training/rest) badge rendered through the shared calendar's snippet */
-  .rw-cal-off-badge {
-    display: grid;
-    place-items: center;
-    width: 2.35rem;
-    height: 2.35rem;
-    border-radius: 0.22rem;
-    background: rgb(255 255 255 / 0.055);
-    color: rgb(255 255 255 / 0.36);
-  }
-
-  .rw-cal-off-badge[data-kind='practice'] {
-    color: rgb(255 255 255 / 0.65);
-    background: rgb(255 255 255 / 0.09);
-    border: 1px solid rgb(255 255 255 / 0.12);
-  }
-
-  /* Inline Matchup Strip */
-  .rw-cal-ins {
-    display: grid;
-    gap: 0.6rem;
-    padding: 0.75rem 0.9rem;
-    border: 1px solid rgb(212 245 54 / 0.36);
-    border-radius: 0.24rem;
-    background: linear-gradient(135deg, #1b1d26 0%, #121319 100%);
-  }
-
-  .rw-cal-ins-top {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.65rem 1rem;
-  }
-
-  .rw-cal-ins-match {
-    display: flex;
-    align-items: center;
-    gap: 0.7rem;
-    min-width: 0;
-  }
-
-  .rw-cal-ins-copy {
-    display: grid;
-    line-height: 1.08;
-    min-width: 0;
-  }
-
-  .rw-cal-ins-kicker {
-    color: var(--rw-lime);
-    font-family: var(--font-mono);
-    font-size: 0.54rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-  }
-
-  .rw-cal-ins-title {
-    margin: 0.1rem 0 0;
-    font-family: var(--font-display);
-    font-size: clamp(1.25rem, 2.8vw, 1.65rem);
-    font-weight: 800;
-    line-height: 1;
-    text-transform: uppercase;
-  }
-
-  .rw-cal-ins-score {
-    display: flex;
-    align-items: baseline;
-    gap: 0.45rem;
-    margin: 0.18rem 0 0;
-  }
-
-  .rw-cal-ins-score b {
-    font-family: var(--font-mono);
-    font-size: 0.56rem;
-    font-weight: 800;
-  }
-  .rw-cal-ins-score[data-won='true'] b {
-    color: #4ade80;
-  }
-  .rw-cal-ins-score[data-won='false'] b {
-    color: #f87171;
-  }
-  .rw-cal-ins-score strong {
-    font-family: var(--font-display);
-    font-size: 1.3rem;
-    font-weight: 800;
-  }
-
-  .rw-cal-ins-real {
-    margin: 0.18rem 0 0;
-    color: var(--rw-muted);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-  }
-  .rw-cal-ins-real span {
-    color: var(--rw-real);
-    font-weight: 700;
-  }
-
-  .rw-cal-ins-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.4rem;
-  }
-
-  .rw-cal-ins-close {
-    display: grid;
-    place-items: center;
-    width: 1.9rem;
-    height: 1.9rem;
-    border: 1px solid var(--rw-line);
-    border-radius: 0.18rem;
-    background: transparent;
-    color: var(--rw-muted);
-    cursor: pointer;
-  }
-  .rw-cal-ins-close:hover {
-    color: #ffffff;
-    border-color: var(--rw-line-strong);
-  }
-
-  /* Compact Emphasis Row */
-  .rw-cal-emp-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.4rem 0.7rem;
-    padding-top: 0.55rem;
-    border-top: 1px solid var(--rw-line-soft);
-  }
-
-  .rw-cal-emp-label {
-    color: var(--rw-dim);
-    font-family: var(--font-mono);
-    font-size: 0.54rem;
-    font-weight: 800;
-    letter-spacing: 0.09em;
-  }
-
-  .rw-cal-emp-bar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.16rem;
-    padding: 0.14rem;
-    border: 1px solid var(--rw-line);
-    border-radius: 0.2rem;
-    background: #0d0e13;
-  }
-
-  .rw-cal-emp-btn {
-    padding: 0.24rem 0.56rem;
-    border: 0;
-    border-radius: 0.14rem;
-    background: transparent;
-    color: var(--rw-muted);
-    font-family: var(--font-display);
-    font-size: 0.76rem;
-    font-weight: 800;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    cursor: pointer;
-  }
-  .rw-cal-emp-btn:hover:not([data-active='true']) {
-    color: #ffffff;
-    background: rgb(255 255 255 / 0.08);
-  }
-  .rw-cal-emp-btn[data-active='true'] {
-    background: #d4f536;
-    color: #0b0d10;
-  }
-
-  .rw-cal-emp-reset {
-    margin-left: auto;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: var(--rw-lime);
-    font-family: var(--font-mono);
-    font-size: 0.54rem;
-    font-weight: 800;
-    text-transform: uppercase;
-    cursor: pointer;
-    text-decoration: underline;
-  }
-
-  .rw-cal-rest-warn {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    margin: 0;
-    color: #fcd34d;
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 700;
-  }
-
-  /* Compact Played Box */
-  .rw-cal-box {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.55rem 1rem;
-    padding-top: 0.55rem;
-    border-top: 1px solid var(--rw-line-soft);
-  }
-
-  .rw-cal-qs {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.3rem;
-  }
-
-  .rw-cal-qs span {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 0.25rem;
-    padding: 0.2rem 0.45rem;
-    border: 1px solid var(--rw-line-soft);
-    border-radius: 0.16rem;
-    background: #101116;
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-  }
-  .rw-cal-qs em {
-    color: var(--rw-dim);
-    font-style: normal;
-  }
-  .rw-cal-qs b {
-    color: #ffffff;
-  }
-  .rw-cal-qs i {
-    color: var(--rw-muted);
-    font-style: normal;
-  }
-
-  .rw-cal-stars {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.45rem 0.9rem;
-  }
-  .rw-cal-star {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.38rem;
-    font-size: 0.72rem;
-    color: var(--rw-muted);
-  }
-  .rw-cal-star strong {
-    color: #ffffff;
-  }
-
-  /* Bottom Status Bar */
-  .rw-cal-legend {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem 1.25rem;
-    padding: 0.5rem 0.8rem;
-    border: 1px solid var(--rw-line);
-    border-radius: 0.2rem;
-    background: #0a0b0f;
-  }
-
-  .rw-cal-status-facts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem 1rem;
-    color: var(--rw-muted);
-    font-family: var(--font-mono);
-    font-size: 0.6rem;
-    font-weight: 700;
-  }
-  .rw-cal-status-facts b {
-    color: #ffffff;
-  }
-  .rw-cal-health {
-    color: #4ade80 !important;
-  }
-
-  .rw-cal-keys {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.45rem 0.85rem;
-  }
-
-  .rw-cal-key {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.32rem;
-    color: var(--rw-muted);
-    font-family: var(--font-mono);
-    font-size: 0.56rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-  }
-  .rw-cal-key i {
-    display: inline-block;
-    width: 0.62rem;
-    height: 0.62rem;
-    border-radius: 0.08rem;
-  }
-</style>

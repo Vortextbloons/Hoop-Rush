@@ -150,22 +150,6 @@
   margin: 7px 0 10px;
 }
 
-.invite-code {
-  font-family: var(--font-mono);
-  font-size: clamp(40px, 5vw, 62px);
-  font-weight: 700;
-  letter-spacing: 0.18em;
-  line-height: 1;
-  padding: 28px 0;
-  user-select: all;
-}
-
-.invite-actions {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
 .lobby-settings {
   border-top: 2px solid var(--color-primary);
   padding: 24px;
@@ -244,18 +228,6 @@
   background: var(--color-positive);
 }
 
-.lobby-manage button {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--color-muted-foreground);
-  font-size: 11px;
-}
-
-.lobby-manage button:hover {
-  color: var(--color-foreground);
-}
-
 .room-empty {
   display: flex;
   align-items: flex-start;
@@ -301,9 +273,5 @@
   .invite-body,
   .lobby-settings {
     padding: 20px;
-  }
-  .invite-actions > button {
-    flex: 1;
-    padding-inline: 10px;
   }
 }

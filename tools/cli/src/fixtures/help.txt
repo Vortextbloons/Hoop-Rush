@@ -65,10 +65,6 @@ Commands:
                          strength percentiles and median, schedule counts and repeats,
                          and schedule regeneration.
                          --input <path>   Manifest path (default apps/web/static/data/manifest.json)
-  bracket generate       (dev) Author the frozen bracket from packaged NBA data and
-                         commit it with the manifest. Deterministic under --seed.
-                         --seed <hex> --games-per-pair N (default 12)
-                         --min-score N (default 45) --field shared|cap-rush
   benchmark              Measure pool cold/cached, warm single-game, and 82-game throughput.
                          --fixture <id> (default equal) --samples N (default 50)
                          --seed-from N --workers N
@@ -84,16 +80,6 @@ Commands:
                          --samples N (default 2000)  --profile <path>  --era <eraId>
   calibrate ratings      Generate the deterministic paired-simulation Ratings v3 artifact.
                           --samples N (default 256) --workers N --output <path>
-  calibrate three-point  Fit the conservative three-point reconstruction model and freeze
-                         the versioned three-point-targets artifact.
-                          --samples N --workers N --out <path> --validate <path>
-  combine docs           Combine every markdown file under the docs directory
-                         into one file in the docs root (outside subfolders).
-                         --input <dir>        Docs directory (default Docs/)
-                         --output <path>      Combined file (default <dir>/combined.md)
-                         --exceptions <path>  Exclusion list, one relative path per
-                                              line, # comments allowed (default
-                                              <dir>/combine-exceptions.txt)
   projection base
                         --fixture --manifest --model --era --reference --format --verbose
                         (no help entry yet)

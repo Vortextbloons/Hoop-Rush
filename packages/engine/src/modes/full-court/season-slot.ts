@@ -28,7 +28,6 @@ import { checkFullCourtGameResult, FULL_COURT_SEED_VERSION } from './game.ts';
 import { runFullCourtGameWithHealth, type FullCourtGameHealthOutcome } from './health.ts';
 import { FULL_COURT_INJURY_VERSION } from './injuries.ts';
 import type { FullCourtLeagueGame } from './league.ts';
-import { fixtureFullCourtDefensiveMatchups } from './matchups.ts';
 import {
   fullCourtFilmAvailable,
   fullCourtInsuranceAvailable,
@@ -257,11 +256,7 @@ function playSlotFixture(
 ): FullCourtGameHealthOutcome {
   const { season } = lock;
   const input = fullCourtRegularSeasonGameInput(season, fixture.gameId);
-  const opponentTeamId = userSide === 'home' ? fixture.awayTeamId : fixture.homeTeamId;
   const opponentSide = userSide === 'home' ? 'away' : 'home';
-  const defensiveMatchups = isUserGame
-    ? fixtureFullCourtDefensiveMatchups(options.defensiveMatchups, fixture.gameId, opponentTeamId)
-    : undefined;
   const insuranceAvailable =
     isUserGame &&
     options.perkEffects?.insurance === true &&
@@ -285,8 +280,10 @@ function playSlotFixture(
         ...input,
         [userSide]: withFullCourtPerkTeamEffects(
           withFullCourtCoaching(input[userSide], {
-            ...options,
-            defensiveMatchups,
+            rotation: options.rotation,
+            tactics: options.tactics,
+            rules: options.rules,
+            hierarchy: options.hierarchy,
           }),
           perkEffects,
           'user',
@@ -377,7 +374,6 @@ function checkedScoreFor(
   game: FullCourtGameHealthOutcome,
   isUserGame: boolean,
   userLineups: ReturnType<typeof buildFullCourtGameLineupsFromFacts> | undefined,
-  usedDefensiveMatchups = false,
 ): FullCourtSeasonScore {
   if (game.kind === 'rest-conflict') throw new Error(`Invalid AI rotation for ${fixture.gameId}`);
   if (game.kind === 'played') {
@@ -390,9 +386,7 @@ function checkedScoreFor(
   }
   return fullCourtSeasonScoreSchema.parse({
     ...fixture,
-    outcome: fullCourtScoreOutcome(game, isUserGame, userLineups, true, {
-      usedDefensiveMatchups,
-    }),
+    outcome: fullCourtScoreOutcome(game, isUserGame, userLineups, true, {}),
   });
 }
 
@@ -425,20 +419,7 @@ function playUserSlot(
     return { kind: 'decision', reason: 'confirm-forfeit', fixture: userFixture };
   }
   const userLineups = userLineupsOf(userGame, userFixture.gameId, userSide);
-  const opponentTeamId = userSide === 'home' ? userFixture.awayTeamId : userFixture.homeTeamId;
-  const usedDefensiveMatchups =
-    fixtureFullCourtDefensiveMatchups(
-      options.defensiveMatchups,
-      userFixture.gameId,
-      opponentTeamId,
-    ) !== undefined;
-  const userScore = checkedScoreFor(
-    userFixture,
-    userGame,
-    true,
-    userLineups,
-    usedDefensiveMatchups,
-  );
+  const userScore = checkedScoreFor(userFixture, userGame, true, userLineups);
   const perkRuntime = appliedPerkRuntime(checkpoint, userGame, userSide, slot, options);
   return {
     kind: 'user-ready',

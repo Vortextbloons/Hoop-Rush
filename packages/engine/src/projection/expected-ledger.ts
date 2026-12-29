@@ -379,7 +379,6 @@ function computeSide(input: {
       action,
       REGULATION_START_SECONDS,
       shotPrepAt(shotPrepByIndex, prep, shooter, shooterIndex),
-      0,
       input.adjustments?.make,
     );
     const foulPKey = (shooterIndex * playerCount + defenderIndex) * zoneCount + zoneIndex;

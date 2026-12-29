@@ -11,16 +11,14 @@
   import RoomNotices from '#lib/features/multiplayer/RoomNotices.svelte';
   import RoomReadyHint from '#lib/features/multiplayer/RoomReadyHint.svelte';
   import RoomGateState from '#lib/features/multiplayer/RoomGateState.svelte';
-  import { getLobbyCoordinator } from '#lib/features/multiplayer/lobby-context.svelte.js';
   import { onDestroy, onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { ArrowRight, Clock, LockKeyhole, Scale, Shuffle, Sparkles, Users } from '@lucide/svelte';
-  import MultiplayerLobbyLink from '#lib/features/multiplayer/MultiplayerLobbyLink.svelte';
   import type { DraftDuelCard, DraftDuelOfferedPick } from '@hoop-rush/data-contracts';
   import { DraftDuelPresenter } from '#lib/features/draft-duel/draft-duel-presenter.svelte.js';
   import DraftBoard from '#lib/features/draft-duel/DraftBoard.svelte';
-  import DraftSlotDialog from '#lib/features/draft-duel/DraftSlotDialog.svelte';
+  import SlotPickerDialog from '#lib/components/draft/SlotPickerDialog.svelte';
   import RosterRail from '#lib/features/draft-duel/RosterRail.svelte';
   import GamecastSeriesTracker from '#lib/gamecast/GamecastSeriesTracker.svelte';
   import GamecastLocalReplay from '#lib/gamecast/GamecastLocalReplay.svelte';
@@ -28,15 +26,11 @@
   import GamecastRecap from '#lib/gamecast/GamecastRecap.svelte';
   import { draftDuelGamecastPlayers } from '#lib/features/draft-duel/draft-duel-card-view.js';
   import ChampionshipView from '#lib/features/draft-duel/ChampionshipView.svelte';
-  import { loadLobbyId } from '#lib/features/multiplayer/multiplayer-lobby.js';
-  import { RoomLobbyAutoStart } from '#lib/features/multiplayer/lobby-auto-start.svelte.js';
   import { SLOT_LABELS } from '#lib/player-positions.js';
   import { gameVerificationOf } from '#lib/features/multiplayer/room-presenter-plumbing.js';
 
   let { roomId }: { roomId: string } = $props();
   const controller = new DraftDuelPresenter();
-  const lobbyCoordinator = getLobbyCoordinator();
-  let lobbyId = $state<string | null>(null);
   let pendingSelection = $state<{ pick: DraftDuelOfferedPick; ordinal: number } | null>(null);
   const pendingPick = $derived(
     pendingSelection?.ordinal === controller.draft?.pickOrdinal && controller.activeTurn
@@ -70,7 +64,6 @@
   let followingRematch = false;
 
   onMount(() => {
-    lobbyId = loadLobbyId(roomId);
     void controller.attach(roomId);
   });
   onDestroy(() => {
@@ -206,7 +199,7 @@
 
   $effect(() => {
     const successor = controller.successorRoomId;
-    if (lobbyId || !successor || successor === roomId || followingRematch) return;
+    if (!successor || successor === roomId || followingRematch) return;
     followingRematch = true;
     void controller.followRematch().then((next) => {
       if (next) {
@@ -217,37 +210,9 @@
     });
   });
 
-  // Shared-lobby matches start once both seats are present, so the host does
-  // not repeat the start they already made in the lobby. Direct invites keep
-  // the explicit Start draft button, and a failed automatic start offers one.
-  const autoStart = new RoomLobbyAutoStart(
-    () =>
-      lobbyId
-        ? {
-            sharedLobby: true,
-            isHost: controller.participantId === 'p1',
-            bothOnline,
-            phase: controller.phase,
-            roomKey: roomId,
-          }
-        : null,
-    () => controller.startDraft(),
-  );
-
   async function leaveRoom(): Promise<void> {
     await controller.leaveRoom();
     await goto(resolve('draft-duel/'));
-  }
-  async function removeOpponent(): Promise<void> {
-    if (!lobbyId) {
-      await controller.removeGuest();
-      return;
-    }
-    try {
-      await lobbyCoordinator.session.removeOpponent();
-    } catch (error) {
-      controller.error = error instanceof Error ? error.message : 'Could not remove opponent.';
-    }
   }
 </script>
 
@@ -298,10 +263,6 @@
     />
 
     <RoomStages labels={['Lobby', 'Draft your five', 'Series', 'Champion']} current={stageIndex} />
-
-    {#if controller.phase === 'championship'}
-      <MultiplayerLobbyLink {roomId} completed />
-    {/if}
 
     <RoomNotices
       notice={controller.notice}
@@ -359,33 +320,19 @@
             </p>
           </div>
           {#if isHost}
-            {#if lobbyId && !autoStart.failed}
-              <p class="m-0 text-sm text-muted-foreground" role="status">
-                {bothOnline
-                  ? 'Starting the draft for both players…'
-                  : 'The draft starts automatically once your opponent is online.'}
-              </p>
-            {:else}
-              <Button
-                class="mb-2.5 w-full"
-                onclick={() => {
-                  void autoStart.retry(roomId);
-                }}
-                disabled={controller.busy || !bothOnline}
-              >
-                {controller.busy
-                  ? 'Starting draft…'
-                  : autoStart.failed
-                    ? 'Retry start'
-                    : 'Start draft'}
-                <ArrowRight size={18} aria-hidden="true" />
-              </Button>
-            {/if}
+            <Button
+              class="mb-2.5 w-full"
+              onclick={() => void controller.startDraft()}
+              disabled={controller.busy || !bothOnline}
+            >
+              {controller.busy ? 'Starting draft…' : 'Start draft'}
+              <ArrowRight size={18} aria-hidden="true" />
+            </Button>
           {/if}
           <RoomManageActions
             showRemove={isHost && !!rivalMember}
             busy={controller.busy}
-            onremove={removeOpponent}
+            onremove={() => void controller.removeGuest()}
             onleave={leaveRoom}
             class="mt-3"
           />
@@ -446,14 +393,14 @@
             {/if}
           </div>
         </div>
-        <DraftSlotDialog
+        <SlotPickerDialog
           card={pendingPick?.card ?? activeMoveCard}
           manifest={controller.assets?.manifest ?? null}
           roster={rosterCards}
           legalSlots={pendingPick ? (pendingPick.legalSlots ?? []) : moveSlots}
           moving={pendingPick === null && activeMoveCard !== null}
           moveLabels={pendingPick === null ? moveLabels : {}}
-          onplace={(slotIndex) => {
+          onplaceSlot={(slotIndex) => {
             if (pendingPick) {
               const pick = pendingPick;
               pendingSelection = null;
@@ -675,7 +622,6 @@
           rematchConfirmed={controller.successorRoomId !== null}
           onrematch={() => controller.requestRematch()}
           onconfirmrematch={() => controller.confirmRematch()}
-          showRematch={!lobbyId}
         />
       </Panel>
     {:else if controller.phase === 'expired'}

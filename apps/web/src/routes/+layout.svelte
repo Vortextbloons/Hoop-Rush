@@ -5,30 +5,12 @@
   import { Home, Users, Swords, CircleUserRound } from '@lucide/svelte';
   import '../app.css';
   import { ModeWatcher } from 'mode-watcher';
-  import ArenaSoundToggle from '#lib/components/ArenaSoundToggle.svelte';
   import BottomNav from '#lib/components/BottomNav.svelte';
   import LiteModeToggle from '#lib/components/LiteModeToggle.svelte';
-  import { initArenaSoundForLiteMode } from '#lib/arena-sound.js';
   import { deferIdle, initLiteMode, isLiteMode } from '#lib/device-capabilities.js';
   import { isNavItemActive, type NavItem } from '#lib/nav-items.js';
-  import { goto } from '$app/navigation';
-  import { onDestroy } from 'svelte';
-  import {
-    LobbyCoordinator,
-    setLobbyCoordinator,
-  } from '#lib/features/multiplayer/lobby-context.svelte.js';
-  import { multiplayerMode, modeNavigation } from '#lib/modes/catalog.js';
+  import { modeNavigation } from '#lib/modes/catalog.js';
   let { children } = $props();
-  const lobbyCoordinator = new LobbyCoordinator(async (intent) => {
-    if (intent.kind === 'game') {
-      if (page.params.roomId === intent.roomId) return;
-      await goto(resolve(multiplayerMode(intent.gameKind).routeId, { roomId: intent.roomId }));
-    } else {
-      await goto(resolve(`/multiplayer?lobby=${intent.lobbyId}`));
-    }
-  });
-  setLobbyCoordinator(lobbyCoordinator);
-  onDestroy(() => lobbyCoordinator.dispose());
   const homeHref = resolve('/');
   const navItems: NavItem[] = [
     { id: 'home', label: 'Home', href: '/', icon: Home },
@@ -51,7 +33,6 @@
   $effect(() => {
     if (!browser) return;
     initLiteMode();
-    initArenaSoundForLiteMode();
   });
   $effect(() => {
     if (!browser || isMultiplayerLobby || routeId === '/') return;
@@ -83,11 +64,6 @@
   });
 </script>
 
-<svelte:window
-  onfocus={() => lobbyCoordinator.refresh()}
-  ononline={() => lobbyCoordinator.refresh()}
-/>
-
 <svelte:head>
   <meta name="color-scheme" content="dark light" />
   <title>Hoop Rush — make yours never</title>
@@ -115,7 +91,6 @@
       </span>
     </a>
     <div class="flex shrink-0 items-center gap-2">
-      <ArenaSoundToggle />
       <LiteModeToggle />
       {#if showBottomNav}
         <nav aria-label="Main navigation" class="hidden items-center gap-1 md:flex">

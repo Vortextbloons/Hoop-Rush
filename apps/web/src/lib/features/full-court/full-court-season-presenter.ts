@@ -4,7 +4,6 @@ import {
   NBA_PLAYOFF_SERIES_MAX_GAMES,
   capRushConferenceRoundName,
   franchiseAbbreviation,
-  type FullCourtPlayoffAdaptation,
   type FullCourtSeasonCheckpoint,
   type FullCourtSeasonScore,
   type FullCourtTeamHealth,
@@ -24,7 +23,6 @@ export {
   FULL_COURT_REVIEW_SLOTS,
   fullCourtNextReviewSlot,
   fullCourtNextUserFixture,
-  fullCourtPlayoffAdjustmentChanged,
   fullCourtUserSeries,
   type FullCourtAdvanceOptions,
   type FullCourtPlayoffView,
@@ -64,9 +62,6 @@ export interface FullCourtSeriesGameView extends FullCourtResultView {
   readonly gameId: string;
   readonly gameOrdinal: number;
   readonly userHome: boolean;
-  /** The opponent's stored adjustment for this game, when one was applied. */
-  readonly opponentAdaptation: FullCourtPlayoffAdaptation | null;
-  readonly adjustmentResponse: string | null;
 }
 
 export type FullCourtHomeActionKind = 'sim' | 'start-playoffs';
@@ -92,7 +87,6 @@ export function fullCourtHomeActionOptions(action: FullCourtHomeAction): FullCou
   return {
     stopAtInjury: action.stopAtInjury,
     stopAtReview: action.stopAtReview,
-    ignoreOpponentAdjustment: action.ignoreOpponentAdjustment,
   };
 }
 
@@ -180,20 +174,6 @@ export function fullCourtSeriesGames(
   return series.games.map((game, index) => {
     const result = fullCourtResultOf(game, userTeamId);
     const userHome = game.homeTeamId === userTeamId;
-    const opponentSide = userHome ? 'away' : 'home';
-    const opponentAdaptation = game.adaptations?.[opponentSide] ?? null;
-    const evidence = game.evidence?.[userHome ? 'home' : 'away'];
-    let adjustmentResponse: string | null = null;
-    if (opponentAdaptation !== null && evidence !== undefined) {
-      const inside = opponentAdaptation.reason === 'persistent-inside-scoring';
-      const basisPoints = inside
-        ? (evidence.rimAttempts / evidence.fieldGoalAttempts) * 10_000
-        : (evidence.leadUsageCentis / evidence.teamUsageCentis) * 10_000;
-      const metric = inside ? 'rim share' : 'lead-player opportunity share';
-      const current = formatBpsPercent(Math.round(basisPoints));
-      const previous = formatBpsPercent(opponentAdaptation.observedShareBps);
-      adjustmentResponse = `Your ${metric} was ${current} this game, after ${previous} in the prior sample.`;
-    }
     return {
       gameId: game.gameId,
       gameOrdinal: index + 1,
@@ -201,8 +181,6 @@ export function fullCourtSeriesGames(
       userHome,
       won: game.winnerTeamId === userTeamId,
       compactLabel: result.doubleForfeit ? 'Double forfeit' : result.compactLabel,
-      opponentAdaptation,
-      adjustmentResponse,
     };
   });
 }
@@ -460,7 +438,7 @@ export function fullCourtHomeControls(input: {
         primary: sim('Play next game', 1),
         secondary: [
           userAlive
-            ? sim('Sim series', NBA_PLAYOFF_SERIES_MAX_GAMES, { ignoreOpponentAdjustment: true })
+            ? sim('Sim series', NBA_PLAYOFF_SERIES_MAX_GAMES)
             : sim(
                 'Sim rest of bracket',
                 (NBA_PLAYOFF_TEAM_COUNT - 1) * NBA_PLAYOFF_SERIES_MAX_GAMES,
@@ -516,38 +494,6 @@ export function fullCourtHomeControls(input: {
   );
 }
 
-export interface FullCourtPlayoffAdaptationRead {
-  readonly settingLabel: string;
-  readonly reasonLabel: string;
-  readonly detailLabel: string;
-}
-
-function formatBpsPercent(bps: number): string {
-  const pct = bps / 100;
-  return `${Number.isInteger(pct) ? String(pct) : pct.toFixed(1)}%`;
-}
-
-export function fullCourtPlayoffAdaptationRead(
-  adaptation: FullCourtPlayoffAdaptation,
-): FullCourtPlayoffAdaptationRead {
-  const settingLabel = adaptation.defense === 'protect-paint' ? 'Protect paint' : 'Pressure';
-  const observed = formatBpsPercent(adaptation.observedShareBps);
-  const threshold = formatBpsPercent(adaptation.thresholdShareBps);
-  if (adaptation.reason === 'persistent-inside-scoring') {
-    return {
-      settingLabel,
-      reasonLabel: 'Persistent inside scoring',
-      detailLabel: `${observed} rim share across ${String(adaptation.sampleGames)} played games (threshold ${threshold}).`,
-    };
-  }
-  return {
-    settingLabel,
-    reasonLabel: 'Persistent opportunity concentration',
-    detailLabel: `${observed} lead-player opportunity share across ${String(adaptation.sampleGames)} played games (threshold ${threshold}).`,
-  };
-}
-
-/** True when the opponent's next-game adjustment is new or has changed setting. */
 export interface FullCourtSimulationNotice {
   readonly stop: FullCourtSimulationStop;
   readonly tone: 'info' | 'success' | 'warning';
@@ -600,16 +546,7 @@ export function fullCourtSimulationNotice(
         stop,
         tone: 'info',
         title: `Next opponent: ${opponent}`,
-        message: `${capRushConferenceRoundName(stop.round)}. Set matchups, rest, and tactics before Game ${String(stop.gameOrdinal)}.`,
-      };
-    }
-    case 'opponent-adjustment': {
-      const read = fullCourtPlayoffAdaptationRead(stop.adaptation);
-      return {
-        stop,
-        tone: 'warning',
-        title: `Opponent adjusted: ${read.settingLabel}`,
-        message: `${read.reasonLabel} (${read.detailLabel}). They will use it in Game ${String(stop.gameOrdinal)}. Adjust your plan, then continue.`,
+        message: `${capRushConferenceRoundName(stop.round)}. Set rest and tactics before Game ${String(stop.gameOrdinal)}.`,
       };
     }
     case 'game-limit':

@@ -14,8 +14,8 @@ import {
   havocGameResultDigest,
   havocGameSummaryOf,
   havocGameTapeDigest,
-  simulateAuditedHavocGame,
-  simulateAuditedHavocSummaryGame,
+  simulateHavocGame,
+  simulateHavocSummaryGame,
 } from '@hoop-rush/engine';
 import * as worker from '../lib/workers/worker-protocol';
 
@@ -55,16 +55,7 @@ async function runTape(request: HavocWorkerTapeRequest): Promise<void> {
       gameNumber: request.gameNumber,
       variant: request.variant,
     });
-    const { result, tape, audit } = simulateAuditedHavocGame(input, engineContext);
-    if (!audit.ok) {
-      postError(
-        request.requestId,
-        'audit-failure',
-        audit.findings.map((finding) => `${finding.code}: ${finding.message}`).join('; '),
-        request.gameNumber,
-      );
-      return;
-    }
+    const { result, tape } = simulateHavocGame(input, engineContext);
     const resultDigest = havocGameResultDigest(result);
     post({
       schemaVersion: HAVOC_WORKER_WIRE_SCHEMA_VERSION,
@@ -103,16 +94,7 @@ async function runSimulation(request: HavocWorkerSimulateRequest): Promise<void>
           gameNumber,
           variant: request.variant,
         });
-        const { result, audit } = simulateAuditedHavocSummaryGame(input, engineContext);
-        if (!audit.ok) {
-          postError(
-            request.requestId,
-            'audit-failure',
-            audit.findings.map((finding) => `${finding.code}: ${finding.message}`).join('; '),
-            gameNumber,
-          );
-          return;
-        }
+        const { result } = simulateHavocSummaryGame(input, engineContext);
         const resultDigest = havocGameResultDigest(result);
         batch.push({
           variant: request.variant,

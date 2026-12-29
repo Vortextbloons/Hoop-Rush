@@ -28,7 +28,7 @@
     type CapRushReport,
   } from '@hoop-rush/data-contracts';
   import { capRushPostseasonPlayerStats, havocMutationDefinitionOf } from '@hoop-rush/engine';
-  import HavocTierBadge from '#lib/features/havoc/HavocTierBadge.svelte';
+  import RarityTierBadge from '#lib/components/RarityTierBadge.svelte';
   import AchievementReveal from '#lib/features/profile/AchievementReveal.svelte';
   import CapRushBracket from './CapRushBracket.svelte';
   import { loadCapRushArt, type CapRushArt } from './cap-rush-art.js';
@@ -544,7 +544,7 @@
                   spin.purchase === 'standard' ? 'Mutation Spark' : 'Mutation Surge'
                 } · ${formatMillions(spin.priceDollars)}`}
               >
-                <HavocTierBadge tier={spin.tier} size="sm" />
+                <RarityTierBadge tier={spin.tier} size="sm" />
                 {#if spinTarget !== null}
                   <p class="mt-3 font-bold text-primary">
                     {spinTarget.adjustments > 0 ? '+' : ''}{spinTarget.adjustments} direct mutation points

@@ -5,13 +5,6 @@
   import type { ChallengeRun, HoopRushManifest, PeakPlayerSeason } from '@hoop-rush/data-contracts';
   import type { RouteId } from '$app/types';
   import { clearDataLoaderCaches, getManifest } from '#lib/data.js';
-  import {
-    arenaBlockComplete,
-    arenaError,
-    arenaGameResult,
-    arenaSimTick,
-    arenaStreak,
-  } from '#lib/arena-sound.js';
   import { loadRunPlayersById } from './sandbox-lineup';
   import { ChallengeRunPresenter } from './challenge-session.svelte.js';
   import ChallengeOverlay from './challenge-overlay.svelte';
@@ -31,10 +24,8 @@
   let retryCount = $state(0);
   let announcedCount = 0;
   const ANNOUNCEMENT_EVERY = 10;
-  let winStreak = 0;
-  let soundGameNumber = 0;
-  let soundRunId: string | null = null;
-  let errorSoundFor: string | null = null;
+  let announcedGameNumber = 0;
+  let announcementRunId: string | null = null;
   let finalePlayedFor: string | null = null;
   $effect(() => {
     if (!browser) return;
@@ -70,52 +61,24 @@
   $effect(() => {
     const current = presenter.run;
     if (!browser || !current) return;
-    if (soundRunId !== current.runId) {
-      soundRunId = current.runId;
-      soundGameNumber = 0;
-      winStreak = 0;
+    if (announcementRunId !== current.runId) {
+      announcementRunId = current.runId;
+      announcedGameNumber = 0;
       announcedCount = 0;
     }
-    while (soundGameNumber < current.games.length) {
-      const result = current.games[soundGameNumber];
-      soundGameNumber += 1;
+    while (announcedGameNumber < current.games.length) {
+      announcedGameNumber += 1;
       announcedCount += 1;
-      if (result === undefined) continue;
-      try {
-        arenaSimTick();
-      } catch {}
-      try {
-        const won = result.winner === 'home';
-        winStreak = won ? winStreak + 1 : 0;
-        if (won && (winStreak === 3 || (winStreak > 3 && winStreak % 5 === 0))) {
-          arenaStreak(winStreak);
-        } else if (soundGameNumber % ANNOUNCEMENT_EVERY === 0) {
-          arenaGameResult(won);
-        }
-      } catch {}
       if (announcedCount % ANNOUNCEMENT_EVERY === 0) {
         announceProgress(current);
       }
     }
   });
   $effect(() => {
-    if (!browser) return;
-    if (presenter.phase !== 'error' || presenter.error === null) return;
-    if (errorSoundFor === presenter.error) return;
-    errorSoundFor = presenter.error;
-    try {
-      arenaError();
-    } catch {}
-  });
-  $effect(() => {
     const current = presenter.run;
     if (!browser || presenter.phase !== 'finished' || !current) return;
     if (finalePlayedFor !== current.runId) {
       finalePlayedFor = current.runId;
-      try {
-        const record = current.aggregates.team;
-        arenaBlockComplete({ wins: record.wins, losses: record.losses });
-      } catch {}
     }
     void goto(resolve(resultHrefFor(current) as any));
   });
@@ -196,9 +159,6 @@
       {modeLabel}
       draftHref={draftPath}
       {resultHref}
-      fastSim={presenter.fastSim}
-      reducedMotion={presenter.reducedMotion}
-      onFastSimChange={(enabled) => presenter.setFastSim(enabled)}
       onCancel={() => presenter.cancel()}
       onResume={() => presenter.resume()}
     />

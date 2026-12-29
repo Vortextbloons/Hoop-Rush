@@ -17,7 +17,6 @@ import {
   type DraftDuelSeriesMvp,
   type DraftDuelSeriesSnapshot,
   type DraftDuelStandout,
-  type DraftDuelTransientEvent,
   type CommandId,
   type DraftDuelVersionLocks,
   type EraSimulationProfile,
@@ -48,8 +47,6 @@ import { SeriesRoomSession } from '../multiplayer/series-room-session.ts';
 
 const AUTO_START_RETRY_MS = 5000;
 const GAME_READY_WINDOW_MS = 60_000;
-
-export type ReactionKey = 'hype' | 'clap' | 'cold' | 'wow';
 
 export interface DraftDuelSessionAssets {
   catalog: DraftDuelCatalog;
@@ -190,7 +187,6 @@ export class DraftDuelSession extends SeriesRoomSession<
     storedVerification: DraftDuelActiveState;
     completed: DraftDuelCompletionRecap;
     membership: DraftDuelRoomMembership;
-    transient: DraftDuelTransientEvent;
   },
   DraftDuelSessionDeps
 > {
@@ -300,32 +296,6 @@ export class DraftDuelSession extends SeriesRoomSession<
       playerId: card.playerId,
       playerVersionId: card.playerVersionId,
       slotIndex,
-    });
-  }
-
-  async consider(card: DraftDuelCard | null): Promise<void> {
-    if (!this.roomId || !this.participantId || !this.draft) return;
-    if (!card) return;
-    await this.deps.transport.publishTransient(this.roomId, {
-      kind: 'consideration',
-      roomId: this.roomId,
-      participantId: this.participantId,
-      pickOrdinal: this.draft.pickOrdinal,
-      playerId: card.playerId,
-      playerVersionId: card.playerVersionId,
-      sentAtMs: this.deps.now(),
-    });
-  }
-
-  async react(reaction: ReactionKey): Promise<void> {
-    if (!this.roomId || !this.participantId || !this.draft) return;
-    await this.deps.transport.publishTransient(this.roomId, {
-      kind: 'reaction',
-      roomId: this.roomId,
-      participantId: this.participantId,
-      pickOrdinal: this.draft.pickOrdinal,
-      reaction,
-      sentAtMs: this.deps.now(),
     });
   }
 

@@ -5,6 +5,7 @@ import {
   HOOP_RUSH_DATABASE_STORES,
   HOOP_RUSH_DATABASE_STORES_V15,
   HOOP_RUSH_DATABASE_STORES_V24,
+  HOOP_RUSH_DATABASE_STORES_V33,
   HoopRushDatabase,
 } from './dexie.ts';
 import {
@@ -32,13 +33,13 @@ async function expectModeTablesEmpty(db: HoopRushDatabase): Promise<void> {
 }
 
 describe('storage namespace', () => {
-  it('opens the current namespace at version 33 with every store', async () => {
+  it('opens the current namespace at version 34 with every store', async () => {
     resetIndexedDb();
     const db = new HoopRushDatabase(testDatabaseName('namespace-new'));
     await db.open();
     expect(HOOP_RUSH_DATABASE_NAME).toBe('hoop-rush-saves-v2');
     expect(db.name).not.toBe(LEGACY_DATABASE_NAME);
-    expect(db.verno).toBe(33);
+    expect(db.verno).toBe(34);
     const tableNames = db.tables.map((table) => table.name).sort();
     expect(tableNames).toEqual(Object.keys(HOOP_RUSH_DATABASE_STORES).sort());
     expect(tableNames).toContain('fullCourtActive');
@@ -60,7 +61,7 @@ describe('storage namespace', () => {
 
     const current = new HoopRushDatabase(name);
     await current.open();
-    expect(current.verno).toBe(33);
+    expect(current.verno).toBe(34);
     expect(await current.table('profileSelection').get('selection')).toEqual({
       id: 'selection',
       profileId: 'v15-profile',
@@ -113,7 +114,7 @@ describe('storage namespace', () => {
 
     const current = new HoopRushDatabase(name);
     await current.open();
-    expect(current.verno).toBe(33);
+    expect(current.verno).toBe(34);
     expect(await current.table('profiles').get('v24-profile')).toEqual({
       id: 'v24-profile',
       displayName: 'V24 Profile',
@@ -128,6 +129,36 @@ describe('storage namespace', () => {
     await expectModeTablesEmpty(current);
     expect(current.tables.map((table) => table.name)).not.toContain('fullCourtWatchedReplays');
     expect(await current.fullCourtActive.count()).toBe(0);
+    current.close();
+  });
+
+  it('drops only the duplicated Cap Rush league tables at version 34 and keeps profiles and runs', async () => {
+    resetIndexedDb();
+    const name = testDatabaseName('v33-upgrade');
+    const old = new Dexie(name);
+    old.version(33).stores(HOOP_RUSH_DATABASE_STORES_V33);
+    await old.open();
+    await old.table('profiles').put({ id: 'v33-profile', displayName: 'V33 Profile' });
+    await old.table('profileGames').put({ id: 'v33-game', profileId: 'v33-profile' });
+    await old
+      .table('capRushLeagueGames')
+      .put({ runId: 'run', gameId: 'crl-01', game: { gameId: 'crl-01' } });
+    await old.table('capRushLeagueResults').put({ runId: 'run', gameId: 'crl-01' });
+    await old.table('capRushLeagueAggregates').put({ runId: 'run' });
+    old.close();
+
+    const current = new HoopRushDatabase(name);
+    await current.open();
+    expect(current.verno).toBe(34);
+    const tableNames = current.tables.map((table) => table.name);
+    expect(tableNames).not.toContain('capRushLeagueResults');
+    expect(tableNames).not.toContain('capRushLeagueAggregates');
+    expect(await current.table('profiles').get('v33-profile')).toEqual({
+      id: 'v33-profile',
+      displayName: 'V33 Profile',
+    });
+    expect(await current.table('profileGames').get('v33-game')).toBeDefined();
+    expect(await current.capRushLeagueGames.count()).toBe(1);
     current.close();
   });
 
@@ -168,7 +199,7 @@ describe('storage namespace', () => {
       old.close();
       const current = new HoopRushDatabase(name);
       await current.open();
-      expect(current.verno).toBe(33);
+      expect(current.verno).toBe(34);
       for (const table of current.tables) expect(await table.count()).toBe(0);
       await current.table('capRushMultiplayerActive').put({ roomId: 'new-room' });
       current.close();

@@ -54,8 +54,6 @@
     rematchConfirmed,
     onrematch,
     onconfirmrematch,
-    onlobby = null,
-    showRematch = true,
   }: {
     series: DraftDuelSeriesSnapshot;
     mvp: DraftDuelSeriesMvp | null;
@@ -70,8 +68,6 @@
     rematchConfirmed: boolean;
     onrematch: () => void;
     onconfirmrematch: () => void;
-    onlobby?: (() => void) | null;
-    showRematch?: boolean;
   } = $props();
 
   interface RecapGame {
@@ -447,9 +443,7 @@
     >
       <ActionRow>
         {#snippet primary()}
-          {#if onlobby}
-            <Button tone="primary" onclick={onlobby}>Back to lobby</Button>
-          {:else if rematchConfirmed}
+          {#if rematchConfirmed}
             <p
               class="m-0 text-sm font-semibold text-positive max-[640px]:text-balance"
               data-state="confirmed"
@@ -475,11 +469,11 @@
           {/if}
         {/snippet}
         {#snippet secondary()}
-          {#if !onlobby && !rematchConfirmed && rematchRequested}
+          {#if !rematchConfirmed && rematchRequested}
             <Button tone="primary" disabled={rematchBusy} onclick={onconfirmrematch}>
               {rematchBusy ? 'Preparing rematch…' : 'Confirm rematch'}
             </Button>
-          {:else if !onlobby && !rematchConfirmed && !rematchRequested && !localRematchRequested}
+          {:else if !rematchConfirmed && !rematchRequested && !localRematchRequested}
             <Button tone="primary" disabled={rematchBusy} onclick={onrematch}>
               <Repeat size={15} aria-hidden="true" />
               {rematchBusy ? 'Requesting rematch…' : 'Request rematch'}
@@ -495,7 +489,7 @@
   aria-label="Series results and champion"
   eyebrow="Series complete"
   {title}
-  footer={showRematch ? rematchFooter : null}
+  footer={rematchFooter}
 >
   {#snippet hero()}
     <ResultHero

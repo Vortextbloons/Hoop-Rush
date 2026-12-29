@@ -40,16 +40,33 @@ export const draftDuelModeAdapter: MultiplayerModeAdapter = {
     ),
   loadLastRoomId: loadLastDraftDuelRoomId,
   settingsSchema: draftDuelSetupSchema,
-  loadVersions,
   async startSettings(_format, setup) {
     const settings = draftDuelSetupSchema.parse(setup);
     return { gameKind: 'draft-duel', ...settings, versions: await loadVersions() };
+  },
+  async createRoom(settings) {
+    if (settings.gameKind !== 'draft-duel') throw new Error('invalid-settings');
+    const created = await getDraftDuelTransport().create({
+      fairness: settings.fairness,
+      presentation: settings.variant,
+      versions: settings.versions,
+    });
+    saveDraftDuelMembership(created.membership);
+    return { roomId: created.snapshot.roomId, code: created.code };
+  },
+  async previewRoom(code) {
+    const snapshot = await getDraftDuelTransport().preview(code);
+    return { phase: snapshot.phase };
+  },
+  async joinRoom(code) {
+    const joined = await getDraftDuelTransport().join(code);
+    saveDraftDuelMembership(joined.membership);
+    return { roomId: joined.snapshot.roomId, code: joined.snapshot.code ?? joined.membership.code };
   },
   async resume(roomId) {
     const { membership } = await getDraftDuelTransport().resume(roomId);
     saveDraftDuelMembership(membership);
   },
   inviteLink: inviteLinkForDraftDuelCode,
-  createRoomSession: () => createDraftDuelSession(),
   pickTimer: () => '60s picks',
 };

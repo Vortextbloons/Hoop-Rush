@@ -9,7 +9,6 @@
   import RoomManageActions from '#lib/features/multiplayer/RoomManageActions.svelte';
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
   import { onMount, untrack } from 'svelte';
-  import MultiplayerLobbyLink from '#lib/features/multiplayer/MultiplayerLobbyLink.svelte';
   import { resolve } from '$app/paths';
   import { staticAsset } from '#lib/asset-url.js';
   import { ArrowRight, Users, Clock, LockKeyhole, ShieldCheck } from '@lucide/svelte';
@@ -156,9 +155,7 @@
       verified={controller.resultVerified}
       modeDetail={controller.modeDetailLabel}
       receiptDigest={controller.verificationReceipt?.receiptDigest ?? null}
-      onRematch={phase === 'completed' && !controller.lobbyId
-        ? () => void controller.rematchAction()
-        : null}
+      onRematch={phase === 'completed' ? () => void controller.rematchAction() : null}
       rematchWaiting={controller.rematchWaiting}
       rematchLabel={controller.rematchLabel}
       rematchBusy={controller.rematchBusy}
@@ -218,10 +215,6 @@
         labels={['Lobby', 'Draft your five', 'Play', 'Results']}
         current={controller.stageIndex}
       />
-    {/if}
-
-    {#if phase === 'completed'}
-      <MultiplayerLobbyLink {roomId} completed />
     {/if}
 
     {#if controller.error}
@@ -624,7 +617,7 @@
     {:else if phase === 'completed' && localResult}
       <div class="mt-6 flex flex-col gap-4">
         {@render results()}
-        {#if !controller.lobbyId && !controller.canRematch}
+        {#if !controller.canRematch}
           <p class="text-xs text-muted-foreground">
             Both players need to agree to a rematch. This result stays saved.
           </p>

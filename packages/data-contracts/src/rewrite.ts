@@ -21,7 +21,6 @@ export const REWRITE_SCENARIO_IDS = [
   '2023-24-spurs',
 ] as const;
 export const rewriteScenarioIdSchema = z.enum(REWRITE_SCENARIO_IDS);
-export type RewriteScenarioId = z.infer<typeof rewriteScenarioIdSchema>;
 
 export const REWRITE_SYSTEM_IDS = [
   'inside-out',
@@ -128,7 +127,6 @@ export const rewriteTeamColorsSchema = z.object({
     .regex(/^#[0-9a-fA-F]{6}$/)
     .max(7),
 });
-export type RewriteTeamColors = z.infer<typeof rewriteTeamColorsSchema>;
 
 export const rewriteTeamRealStatsSchema = z.object({
   pace: z.number().min(0).max(200),
@@ -141,7 +139,6 @@ export const rewriteTeamRealStatsSchema = z.object({
   awayWins: nonnegativeInt,
   awayLosses: nonnegativeInt,
 });
-export type RewriteTeamRealStats = z.infer<typeof rewriteTeamRealStatsSchema>;
 
 export const rewriteLeagueTeamSchema = z.object({
   teamId: franchiseIdSchema,
@@ -265,7 +262,6 @@ export const rewriteTeamGameBoxSchema = z.object({
   quarters: z.array(z.number().int().nonnegative()).max(12),
   players: z.array(rewritePlayerBoxSchema).max(24),
 });
-export type RewriteTeamGameBox = z.infer<typeof rewriteTeamGameBoxSchema>;
 
 function teamBoxIssues(
   context: z.core.$RefinementCtx,
@@ -353,14 +349,12 @@ export const rewritePlayerHealthSchema = z.object({
   totalMinutes: z.number().min(0),
   gamesPlayed: nonnegativeInt,
 });
-export type RewritePlayerHealth = z.infer<typeof rewritePlayerHealthSchema>;
 
 export const rewriteTeamHealthSchema = z.object({
   teamId: idString,
   players: z.record(idString, rewritePlayerHealthSchema),
   trainingLoad: z.number().min(0).max(100),
 });
-export type RewriteTeamHealth = z.infer<typeof rewriteTeamHealthSchema>;
 
 export const rewriteSeriesGameSchema = z.object({
   gameId: z.string().min(1).max(80),
@@ -372,7 +366,6 @@ export const rewriteSeriesGameSchema = z.object({
   awayPoints: nonnegativeInt,
   winnerTeamId: idString,
 });
-export type RewriteSeriesGame = z.infer<typeof rewriteSeriesGameSchema>;
 
 export const rewritePlayoffSeriesSchema = z
   .object({
@@ -410,7 +403,6 @@ export const rewritePlayoffStateSchema = z.object({
   championTeamId: idString.nullable(),
   userFinish: rewritePlayoffFinishSchema.nullable(),
 });
-export type RewritePlayoffState = z.infer<typeof rewritePlayoffStateSchema>;
 
 export const rewriteRunStateSchema = z
   .object({

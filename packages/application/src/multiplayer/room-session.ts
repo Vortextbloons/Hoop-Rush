@@ -119,7 +119,6 @@ export interface RoomSessionModel {
   completed: unknown;
   resultRow: unknown;
   membership: { participantId: SeriesParticipantId };
-  transient: unknown;
 }
 
 export abstract class RoomSession<
@@ -127,7 +126,7 @@ export abstract class RoomSession<
   TDeps extends RoomSessionDeps<
     TMode['membership'],
     TMode['snapshot'],
-    TMode['transient'],
+    never,
     TMode['command'],
     TMode['storedVerification'],
     TMode['completed'],
@@ -135,7 +134,7 @@ export abstract class RoomSession<
   >,
 > {
   protected readonly deps: TDeps;
-  protected readonly events: SessionEvents<TMode['transient']>;
+  protected readonly events: SessionEvents<never>;
   protected readonly lifecycle: RoomLifecycle;
   protected attachment: RoomAttachment | null = null;
   private readonly synchronization = new RoomSynchronization<TMode['snapshot'], TMode['command']>();
@@ -164,7 +163,7 @@ export abstract class RoomSession<
     this.deps = deps;
     this.retryMs = config.retryMs;
     this.readyWindowMs = config.readyWindowMs;
-    this.events = new SessionEvents<TMode['transient']>();
+    this.events = new SessionEvents<never>();
     this.lifecycle = new RoomLifecycle(() => {
       this.publish();
     });
@@ -272,10 +271,6 @@ export abstract class RoomSession<
     return this.events.subscribe(listener);
   }
 
-  subscribeTransient(listener: (event: TMode['transient']) => void): () => void {
-    return this.events.subscribeTransient(listener);
-  }
-
   refresh(): Promise<void> {
     return this.lifecycle.reconnect();
   }
@@ -344,13 +339,6 @@ export abstract class RoomSession<
           },
         ).unsubscribe,
       );
-      this.lifecycle.track(
-        attachment,
-        transport.subscribeTransient(roomId, (event) => {
-          if (!attachment.current()) return;
-          this.emitTransient(event);
-        }).unsubscribe,
-      );
       await this.syncFromServer();
       if (!attachment.current()) return;
       this.lifecycle.connected(attachment);
@@ -389,10 +377,6 @@ export abstract class RoomSession<
 
   protected publish(): void {
     if (!this.disposed) this.events.publish();
-  }
-
-  protected emitTransient(event: TMode['transient']): void {
-    this.events.emitTransient(event);
   }
 
   protected currentBroadcast(): SeriesBroadcast | null {

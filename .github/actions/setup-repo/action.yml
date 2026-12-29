@@ -4,9 +4,11 @@ description: Install the pinned Bun runtime and dependencies for CI jobs.
 runs:
   using: composite
   steps:
-    - uses: oven-sh/setup-bun@v2
+    - uses: oven-sh/setup-bun@v2.2.0
+      with:
+        bun-version: 1.5.0
 
-    - uses: actions/cache@v4
+    - uses: actions/cache@v6
       with:
         path: ~/.bun/install/cache
         key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}

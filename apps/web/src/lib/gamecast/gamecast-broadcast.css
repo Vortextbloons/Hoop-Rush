@@ -192,19 +192,12 @@
   color: var(--bc-fg);
 }
 
-.bc-possession,
-.bc-plays {
+.bc-possession {
   font-family: var(--font-mono);
   font-size: 10px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--bc-muted);
-}
-
-@media (max-width: 700px) {
-  .bc-plays {
-    display: none;
-  }
 }
 
 .bc-quarters {
@@ -501,10 +494,6 @@
 
 .bc-feed-line[data-tags='false'] {
   grid-template-columns: auto auto minmax(0, 1fr) auto;
-}
-
-.bc-ability-line {
-  grid-template-columns: auto auto minmax(0, 1fr);
 }
 
 .bc-ability-detail {

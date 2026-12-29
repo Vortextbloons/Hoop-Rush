@@ -67,9 +67,7 @@ import {
   type StoredCapRushDraftProgressRow,
   type StoredCapRushGameRow,
   type StoredCapRushHistoryRow,
-  type StoredCapRushLeagueAggregateRow,
   type StoredCapRushLeagueGameRow,
-  type StoredCapRushLeagueScoreRow,
   type StoredCapRushLockedInputsRow,
   type StoredCapRushPlaybackCursorRow,
   type StoredCapRushPlaybackEvidenceRow,
@@ -202,11 +200,32 @@ export const HOOP_RUSH_DATABASE_STORES_V32: Record<string, string> = {
  * Version 33 adds the Rewrite solo-mode tables. The upgrade adds the new
  * stores only; every older table and its rows are preserved.
  */
-export const HOOP_RUSH_DATABASE_STORES: Record<string, string> = {
+export const HOOP_RUSH_DATABASE_STORES_V33: Record<string, string> = {
   ...HOOP_RUSH_DATABASE_STORES_V32,
   rewriteRuns: 'runId, updatedAtIso',
   rewriteActive: 'recordId',
 };
+
+/**
+ * Version 34 drops the duplicated Cap Rush league score and aggregate tables.
+ * League results and aggregates now derive from `capRushLeagueGames` on read,
+ * so the upgrade removes only those two stores in place: every Cap Rush run
+ * row and every profile store keeps its records.
+ */
+export const HOOP_RUSH_DATABASE_STORES_V34: Record<string, string | null> = {
+  ...HOOP_RUSH_DATABASE_STORES_V33,
+  // Dexie keeps a store omitted from a later version; only an explicit
+  // null drops the table created by the version-15/24 layouts.
+  capRushLeagueResults: null,
+  capRushLeagueAggregates: null,
+};
+
+export const HOOP_RUSH_DATABASE_STORES: Record<string, string> = (() => {
+  const stores = { ...HOOP_RUSH_DATABASE_STORES_V33 };
+  delete stores.capRushLeagueResults;
+  delete stores.capRushLeagueAggregates;
+  return stores;
+})();
 
 const GAME_MODE_SAVE_TABLES = [
   'active',
@@ -322,8 +341,6 @@ export class HoopRushDatabase extends Dexie {
   capRushPlayoffGames!: Table<StoredCapRushPlayoffGameRow, [string, string]>;
   capRushLeagueGames!: Table<StoredCapRushLeagueGameRow, [string, string]>;
   capRushLockedInputs!: EntityTable<StoredCapRushLockedInputsRow, 'runId'>;
-  capRushLeagueResults!: Table<StoredCapRushLeagueScoreRow, [string, string]>;
-  capRushLeagueAggregates!: EntityTable<StoredCapRushLeagueAggregateRow, 'runId'>;
   capRushPlaybackEvidence!: Table<StoredCapRushPlaybackEvidenceRow, [string, string]>;
   capRushPlaybackCursors!: Table<StoredCapRushPlaybackCursorRow, [string, string]>;
   capRushMultiplayerActive!: EntityTable<StoredCapRushMultiplayerActiveRow, 'roomId'>;
@@ -361,7 +378,8 @@ export class HoopRushDatabase extends Dexie {
       .stores(HOOP_RUSH_DATABASE_STORES_V32)
       .upgrade((transaction) => clearStores(transaction, FULL_COURT_SAVE_TABLES));
     this.version(32).stores(HOOP_RUSH_DATABASE_STORES_V32);
-    this.version(33).stores(HOOP_RUSH_DATABASE_STORES);
+    this.version(33).stores(HOOP_RUSH_DATABASE_STORES_V33);
+    this.version(34).stores(HOOP_RUSH_DATABASE_STORES_V34);
   }
 }
 function individualPlayerLines(

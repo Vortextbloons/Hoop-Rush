@@ -43,13 +43,13 @@ describe('possession trip layout parity with the previous hand-written offsets',
   });
 
   it('pins the derived section sizes and offsets', () => {
-    expect(POSSESSION_STATIC_HEADER_DOUBLES).toBe(40);
-    expect(POSSESSION_DYNAMIC_HEADER_DOUBLES).toBe(16);
-    expect(POSSESSION_DYNAMIC_PERSONAL_FOULS_OFFSET).toBe(16);
-    expect(POSSESSION_DYNAMIC_EVIDENCE_BASE_OFFSET).toBe(16);
-    expect(POSSESSION_DYNAMIC_DOUBLES).toBe(16 + 2 * 10 + 2 * 10);
-    expect(POSSESSION_OUTPUT_HEADER_DOUBLES).toBe(19);
-    expect(POSSESSION_OUTPUT_PERSONAL_FOULS_OFFSET).toBe(19);
+    expect(POSSESSION_STATIC_HEADER_DOUBLES).toBe(32);
+    expect(POSSESSION_DYNAMIC_HEADER_DOUBLES).toBe(12);
+    expect(POSSESSION_DYNAMIC_PERSONAL_FOULS_OFFSET).toBe(12);
+    expect(POSSESSION_DYNAMIC_EVIDENCE_BASE_OFFSET).toBe(12);
+    expect(POSSESSION_DYNAMIC_DOUBLES).toBe(12 + 2 * 10 + 2 * 10);
+    expect(POSSESSION_OUTPUT_HEADER_DOUBLES).toBe(16);
+    expect(POSSESSION_OUTPUT_PERSONAL_FOULS_OFFSET).toBe(16);
     expect(POSSESSION_HOOK_SHOT_PLAN_DOUBLES).toBe(28);
     expect(POSSESSION_HOOK_FOUL_DOUBLES).toBe(8);
   });
@@ -74,28 +74,20 @@ describe('possession trip layout parity with the previous hand-written offsets',
       bonusFoulsRegulation: 15,
       bonusFoulsOvertime: 16,
       fouledShotMakeScale: 17,
-      homeDefenseShotAdjustment: 18,
-      awayTurnoverPressureAdjustment: 19,
-      hasHavoc: 20,
-      isTwentySecondClock: 21,
-      isDeepFour: 22,
-      hasRace: 23,
-      hasEffects: 24,
-      hasApron: 25,
-      offensiveReboundRate: 26,
-      offensiveReboundScale: 27,
-      offensiveReboundRange: 28,
-      offensiveReboundRimBonus: 29,
-      offensiveReboundPerimeterPenalty: 30,
-      deepFourSplit: 31,
-      deepFourMakeScale: 32,
-      deepFourFreeThrowMiss: 33,
-      disqualificationLimit: 34,
-      homeCount: 35,
-      awayCount: 36,
-      homeStruckFlag: 37,
-      awayStruckFlag: 38,
-      internalRngFlag: 39,
+      hasHavoc: 18,
+      hasEffects: 19,
+      hasApron: 20,
+      offensiveReboundRate: 21,
+      offensiveReboundScale: 22,
+      offensiveReboundRange: 23,
+      offensiveReboundRimBonus: 24,
+      offensiveReboundPerimeterPenalty: 25,
+      disqualificationLimit: 26,
+      homeCount: 27,
+      awayCount: 28,
+      homeStruckFlag: 29,
+      awayStruckFlag: 30,
+      internalRngFlag: 31,
     });
   });
 
@@ -107,13 +99,9 @@ describe('possession trip layout parity with the previous hand-written offsets',
       periodFouls: 3,
       possessionStartIndex: 5,
       shotClock: 6,
-      raceDecided: 7,
-      raceHome: 8,
-      raceAway: 9,
-      raceTarget: 10,
-      forcedActor: 11,
-      passInterceptionChance: 13,
-      rngState: 15,
+      forcedActor: 7,
+      passInterceptionChance: 9,
+      rngState: 11,
     });
   });
 
@@ -132,10 +120,7 @@ describe('possession trip layout parity with the previous hand-written offsets',
       defenderValid: 11,
       defender: 12,
       tripRebounds: 13,
-      raceHome: 15,
-      raceAway: 16,
-      raceDecided: 17,
-      rngState: 18,
+      rngState: 15,
     });
   });
 
@@ -168,9 +153,7 @@ describe('possession trip layout parity with the previous hand-written offsets',
       shotClockViolations: 24,
       zoneAttempts: 25,
       zoneMakes: 30,
-      deepAttempts: 35,
-      deepMakes: 36,
-      reserved: 37,
+      reserved: 35,
     });
   });
 
@@ -208,8 +191,8 @@ describe('possession trip layout parity with the previous hand-written offsets',
       'pub const HOOK_CAPACITY: usize = 64;',
       'pub const STAT_FIELDS: usize = 40;',
       'pub const MAX_UNITS: usize = 11;',
-      'pub const POSSESSION_DYNAMIC_PERSONAL_FOULS_OFFSET: usize = 16;',
-      'pub const POSSESSION_OUTPUT_PERSONAL_FOULS_OFFSET: usize = 19;',
+      'pub const POSSESSION_DYNAMIC_PERSONAL_FOULS_OFFSET: usize = 12;',
+      'pub const POSSESSION_OUTPUT_PERSONAL_FOULS_OFFSET: usize = 16;',
       'pub const POSSESSION_STAT_ZONE_ATTEMPTS: usize = 25;',
       'pub const POSSESSION_STAT_ZONE_MAKES: usize = 30;',
       'pub const POSSESSION_HOOK_SHOT_PLAN_REACH_BLOCK_POINT_DELTA: usize = 18;',

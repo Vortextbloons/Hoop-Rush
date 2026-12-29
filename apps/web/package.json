@@ -6,13 +6,15 @@
     "dev": "vite dev --host",
     "build": "vite build",
     "preview": "vite preview",
-    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
-    "check:watch": "svelte-kit sync && svelte-check --incremental --watch --tsconfig ./tsconfig.json",
-    "lint": "prettier --cache --check src eslint.config.js && eslint --cache .",
+    "check": "svelte-kit sync && svelte-check --output machine --threshold error --tsconfig ./tsconfig.json",
+    "check:watch": "svelte-kit sync && svelte-check --incremental --watch --output machine --threshold error --tsconfig ./tsconfig.json",
+    "lint": "bun fmt --check . && eslint --quiet --cache .",
+    "lint:fix": "bun fmt --write . && eslint --fix .",
     "test": "bun test --watch --isolate --preload ./bun-test-preload.ts",
-    "test:run": "bun test --isolate --preload ./bun-test-preload.ts",
-    "test:quick": "bun test --isolate --preload ./bun-test-preload.ts --path-ignore-patterns \"**/*generator*\" --path-ignore-patterns \"**/*integration*\"",
-    "test:unit": "bun test --isolate --preload ./bun-test-preload.ts src/lib"
+    "test:run": "bun test --isolate --parallel=4 --preload ./bun-test-preload.ts",
+    "test:changed": "bun test --isolate --changed --parallel=4 --preload ./bun-test-preload.ts",
+    "test:quick": "bun run test:run",
+    "test:unit": "bun test --isolate --parallel=4 --preload ./bun-test-preload.ts src/lib"
   },
   "dependencies": {
     "@hoop-rush/application": "workspace:*",
@@ -21,12 +23,9 @@
     "@hoop-rush/persistence": "workspace:*",
     "@lucide/svelte": "^1.96.0",
     "@supabase/supabase-js": "^2.121.0",
-    "@tensorflow/tfjs": "4.22.0",
-    "@upscalerjs/esrgan-slim": "1.0.0",
     "bits-ui": "^2.24.4",
     "dexie": "^4.4.7",
     "mode-watcher": "^1.1.0",
-    "upscaler": "1.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

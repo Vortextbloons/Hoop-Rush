@@ -1,7 +1,6 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import { ArrowLeft } from '@lucide/svelte';
-  import ArenaSoundToggle from '#lib/components/ArenaSoundToggle.svelte';
 
   let { target, label }: { target: 'multiplayer/' | 'draft-duel/'; label: string } = $props();
 </script>
@@ -11,8 +10,6 @@
     <ArrowLeft size={15} aria-hidden="true" />
     {label}
   </a>
-
-  <ArenaSoundToggle />
 </div>
 
 <style>

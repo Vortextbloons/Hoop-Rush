@@ -3,12 +3,7 @@ import { z } from 'zod';
 import {
   HAVOC_GAME_BATCH_LIMIT,
   HAVOC_GAME_COUNT,
-  HAVOC_MUTATION_CATALOG_VERSION,
-  HAVOC_REPORT_VERSION,
-  HAVOC_RULES_VERSION,
-  HAVOC_COMPARISON_VERSION,
   HAVOC_SAVE_SCHEMA_VERSION,
-  HAVOC_SEED_DERIVATION_VERSION,
   HavocLoadError,
   canonicalJson,
   freezeHavocLockedInputs,
@@ -196,26 +191,68 @@ function HAVOC_SCOPED_TABLES(db: HoopRushDatabase): Table<unknown>[] {
   ] as Table<unknown>[];
 }
 
-function collectHavocVersionStrings(value: unknown, out: string[]): void {
-  if (typeof value === 'string') {
-    if (
-      value.startsWith('havoc-rules-') ||
-      value.startsWith('havoc-mutations-') ||
-      value.startsWith('havoc-seeds-') ||
-      value.startsWith('havoc-comparison-') ||
-      value.startsWith('havoc-report-')
-    ) {
-      out.push(value);
+interface ZodIssueLike {
+  readonly code?: unknown;
+  readonly values?: unknown;
+  readonly expected?: unknown;
+  readonly path?: unknown;
+  readonly errors?: unknown;
+}
+
+function collectIssues(
+  issues: readonly ZodIssueLike[],
+  prefix: readonly unknown[],
+  out: { issue: ZodIssueLike; path: readonly unknown[] }[],
+): void {
+  for (const issue of issues) {
+    const path = [...prefix, ...(Array.isArray(issue.path) ? issue.path : [])];
+    out.push({ issue, path });
+    if (Array.isArray(issue.errors)) {
+      collectIssues(issue.errors as ZodIssueLike[], path, out);
     }
-    return;
   }
-  if (Array.isArray(value)) {
-    for (const entry of value) collectHavocVersionStrings(entry, out);
-    return;
+}
+
+function valueAtPath(row: unknown, path: readonly unknown[]): unknown {
+  let value: unknown = row;
+  for (const segment of path) {
+    if (typeof value !== 'object' || value === null) return undefined;
+    value = (value as Record<string, unknown>)[segment as string];
   }
-  if (typeof value === 'object' && value !== null) {
-    for (const entry of Object.values(value)) collectHavocVersionStrings(entry, out);
+  return value;
+}
+
+/**
+ * Diagnostics for version-literal mismatches (for example a stale
+ * `rulesVersion` or `mutationCatalogVersion`). Those mean a balance patch
+ * changed scoring since the save was written, so the caller reports
+ * `unsupported` instead of `corrupt`; every other failure stays corrupt.
+ */
+function versionLiteralDiagnostics(row: unknown, error: unknown): string[] {
+  const issues = (error as { issues?: unknown } | null)?.issues;
+  if (!Array.isArray(issues)) return [];
+  const collected: { issue: ZodIssueLike; path: readonly unknown[] }[] = [];
+  collectIssues(issues as ZodIssueLike[], [], collected);
+  const diagnostics = new Set<string>();
+  for (const { issue, path } of collected) {
+    if (issue.code !== 'invalid_value' && issue.code !== 'invalid_literal') continue;
+    const leaf = path[path.length - 1];
+    if (typeof leaf !== 'string' || !/version/i.test(leaf)) continue;
+    const expectedValues = Array.isArray(issue.values)
+      ? issue.values
+      : issue.expected === undefined
+        ? []
+        : [issue.expected];
+    for (const expected of expectedValues) {
+      if (typeof expected !== 'string') continue;
+      const received = valueAtPath(row, path);
+      const at = path.map((segment) => String(segment)).join('.');
+      diagnostics.add(
+        `${at}: ${received === undefined ? 'missing' : String(received)} does not match current ${expected}`,
+      );
+    }
   }
+  return [...diagnostics];
 }
 
 function parseStored<T>(schema: z.ZodType<T>, row: unknown, label: string): T {
@@ -226,19 +263,10 @@ function parseStored<T>(schema: z.ZodType<T>, row: unknown, label: string): T {
   );
   const parsed = schema.safeParse(row);
   if (!parsed.success) {
-    const seen: string[] = [];
-    collectHavocVersionStrings(row, seen);
-    const current = new Set([
-      HAVOC_RULES_VERSION,
-      HAVOC_MUTATION_CATALOG_VERSION,
-      HAVOC_SEED_DERIVATION_VERSION,
-      HAVOC_COMPARISON_VERSION,
-      HAVOC_REPORT_VERSION,
-    ]);
-    const stale = [...new Set(seen)].filter((version) => !current.has(version));
+    const stale = versionLiteralDiagnostics(row, parsed.error);
     if (stale.length > 0) {
       throw new HavocPersistenceLoadError('unsupported', [
-        `${label}: stored version ${stale.join(', ')} does not match current ${HAVOC_RULES_VERSION}/${HAVOC_MUTATION_CATALOG_VERSION}; a balance patch changed scoring so older runs cannot be replayed — discard the stale active run to start fresh (${parsed.error.message})`,
+        `${label}: stored version ${stale.join('; ')}; a balance patch changed scoring so older runs cannot be replayed — discard the stale active run to start fresh (${parsed.error.message})`,
       ]);
     }
     throw new HavocPersistenceLoadError('corrupt', [`${label}: ${parsed.error.message}`]);

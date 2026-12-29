@@ -9,7 +9,6 @@ import {
   fetchRoomRows,
   parseRoomCommandRows,
   parseRoomCode,
-  publishTransientPayload,
   readRoomParticipant,
   readRoomSync,
   resolveRoomTimeout,
@@ -18,7 +17,6 @@ import {
   rpcCommandResult,
   rpcRoomPayload,
   submitRoomVerification,
-  subscribeTransientPayloads,
   type RoomCommandRow,
 } from '#lib/supabase-runtime.js';
 
@@ -230,7 +228,6 @@ export interface RoomTransportDescriptor<
   Command,
   Receipt,
   Phase,
-  TransientEvent = never,
   Extra = undefined,
   Sync = { snapshot: Snapshot; commands: Command[] },
 > {
@@ -247,7 +244,6 @@ export interface RoomTransportDescriptor<
   /** Protocol mode passed to `multiplayer_room_sync`. */
   syncMode: 'fixed-five' | 'draft-duel' | 'havoc';
   topic?: (roomId: string) => string;
-  transientTopic?: (roomId: string) => string;
   codeSchema: CodeSchema<Code>;
   commandSchema: ParseSchema<Command>;
   commandSchemaVersion?: number;
@@ -270,9 +266,6 @@ export interface RoomTransportDescriptor<
   verificationReceiptId?: (receipt: unknown) => string;
   timeoutReceipt?: (timeout: RoomTimeoutResult) => Receipt;
   parsePhase: (value: string) => Phase;
-  transientEventSchema?: SafeParseSchema<TransientEvent>;
-  /** When set, transient events are scoped to a room (Havoc events carry no room id). */
-  transientRoomId?: (event: TransientEvent) => string;
   /** Fixed-five removes guests through its own RPC; the others submit a command. */
   guestRemoval?: 'command' | 'rpc';
   /** Havoc keeps a command-log cache and reports commandCount, so it overrides sync. */
@@ -287,7 +280,6 @@ export function createRoomTransport<
   Command,
   Receipt,
   Phase,
-  TransientEvent = never,
   Extra = undefined,
   Sync = { snapshot: Snapshot; commands: Command[] },
 >(
@@ -299,7 +291,6 @@ export function createRoomTransport<
     Command,
     Receipt,
     Phase,
-    TransientEvent,
     Extra,
     Sync
   >,
@@ -308,8 +299,6 @@ export function createRoomTransport<
   const rpc = (name: string): string => `${descriptor.rpcPrefix}_${name}`;
   const topicPrefix = descriptor.rpcPrefix.replace('_', '-');
   const topic = descriptor.topic ?? ((roomId: string) => `${topicPrefix}-room-${roomId}`);
-  const transientTopic =
-    descriptor.transientTopic ?? ((roomId: string) => `${topicPrefix}:${roomId}`);
   const commandColumns =
     descriptor.commandColumns ?? 'command_id, ordinal, actor_participant_id, payload';
   const commandSchemaVersion = descriptor.commandSchemaVersion ?? 1;
@@ -451,32 +440,6 @@ export function createRoomTransport<
     },
     subscribe(roomId: string, handler: () => void, onError?: (error: Error) => void) {
       return registry.subscribe(roomId, handler, onError);
-    },
-    subscribeTransient(roomId: string, handler: (event: TransientEvent) => void) {
-      if (!descriptor.transientEventSchema) return { unsubscribe: () => {} };
-      const schema = descriptor.transientEventSchema;
-      return subscribeTransientPayloads({
-        getClient,
-        topic: transientTopic(roomId),
-        event: 'transient',
-        onPayload: (payload) => {
-          const parsed = schema.safeParse(payload);
-          if (!parsed.success) return;
-          if (descriptor.transientRoomId?.(parsed.data) !== undefined) {
-            if (descriptor.transientRoomId(parsed.data) !== roomId) return;
-          }
-          handler(parsed.data);
-        },
-      });
-    },
-    async publishTransient(roomId: string, event: TransientEvent) {
-      if (!descriptor.transientEventSchema) return false;
-      const parsed = descriptor.transientEventSchema.safeParse(event);
-      if (!parsed.success) return false;
-      if (descriptor.transientRoomId?.(parsed.data) !== undefined) {
-        if (descriptor.transientRoomId(parsed.data) !== roomId) return false;
-      }
-      return publishTransientPayload(getClient, transientTopic(roomId), 'transient', parsed.data);
     },
     async refetch(roomId: string, afterOrdinal: number) {
       const client = await getClient();

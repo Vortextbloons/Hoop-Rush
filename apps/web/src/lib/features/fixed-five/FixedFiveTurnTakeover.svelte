@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { arenaRivalTurn, arenaYourTurn } from '#lib/arena-sound.js';
   let {
     turn,
     label = '',
@@ -13,17 +12,6 @@
     total?: number;
     mode?: string;
   } = $props();
-
-  let lastTurn = $state<string | null>(null);
-
-  $effect(() => {
-    if (turn && turn !== lastTurn) {
-      lastTurn = turn;
-      if (turn === 'you') arenaYourTurn();
-      else arenaRivalTurn();
-    }
-    if (!turn) lastTurn = null;
-  });
 </script>
 
 {#if turn}

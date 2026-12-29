@@ -7,7 +7,6 @@ import {
 } from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../../sim/kernel.ts';
 import { simulateFullCourtGame, type FullCourtGameInput } from './game.ts';
-import { fixtureFullCourtDefensiveMatchups } from './matchups.ts';
 import type { FullCourtRegularSeason } from './regular-season.ts';
 import { FULL_COURT_TIRED_ENERGY } from './rotation.ts';
 
@@ -47,16 +46,6 @@ function practiceGameInput(
   if (opponent === undefined || opponent.teamId === userTeam.teamId) {
     throw new Error('Training camp needs a distinct practice opponent');
   }
-  const defensiveMatchups =
-    input.defensiveMatchups !== undefined &&
-    input.defensiveMatchups.opponentTeamId === opponent.teamId &&
-    input.defensiveMatchups.assignments.length > 0
-      ? fixtureFullCourtDefensiveMatchups(
-          { ...input.defensiveMatchups, gameId: undefined },
-          'practice',
-          opponent.teamId,
-        )
-      : undefined;
   return {
     schemaVersion: 1,
     seed: input.seed,
@@ -72,7 +61,6 @@ function practiceGameInput(
       },
       ...(input.tactics === undefined ? {} : { tactics: input.tactics }),
       ...(input.hierarchy === undefined ? {} : { hierarchy: input.hierarchy }),
-      ...(defensiveMatchups === undefined ? {} : { defensiveMatchups }),
     },
     away: opponent,
   };

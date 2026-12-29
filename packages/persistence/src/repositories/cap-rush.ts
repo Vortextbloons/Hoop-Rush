@@ -16,16 +16,13 @@ import type {
   Id,
 } from '@hoop-rush/data-contracts';
 import {
-  CAP_RUSH_RULES_VERSION,
   CAP_RUSH_SAVE_SCHEMA_VERSION,
-  CAP_RUSH_SALARY_CURVE_VERSION,
   canonicalJson,
   capRushCommandResultSchema,
   capRushCommandSchema,
   capRushConferenceStandingsEntries,
   capRushDraftStateSchema,
   capRushLeagueGameSchema,
-  capRushLeagueResultOf,
   capRushReportSchema,
   capRushStoredGameSchema,
   capRushStoredPlayoffGameSchema,
@@ -48,10 +45,8 @@ import {
   storedCapRushDraftProgressRowSchema,
   storedCapRushGameRowSchema,
   storedCapRushHistoryRowSchema,
-  storedCapRushLeagueAggregateRowSchema,
   storedCapRushLeagueGameResultRowSchema,
   storedCapRushLeagueGameRowSchema,
-  storedCapRushLeagueScoreRowSchema,
   storedCapRushLockedInputsRowSchema,
   storedCapRushPlaybackCursorRowSchema,
   storedCapRushPlaybackEvidenceRowSchema,
@@ -182,9 +177,81 @@ function isReadableSaveSchemaVersion(row: unknown): boolean {
   return saveSchemaVersionOf(row) === CAP_RUSH_SAVE_SCHEMA_VERSION;
 }
 
+interface ZodIssueLike {
+  readonly code?: unknown;
+  readonly values?: unknown;
+  readonly expected?: unknown;
+  readonly path?: unknown;
+  readonly errors?: unknown;
+}
+
+function collectIssues(
+  issues: readonly ZodIssueLike[],
+  prefix: readonly unknown[],
+  out: { issue: ZodIssueLike; path: readonly unknown[] }[],
+): void {
+  for (const issue of issues) {
+    const path = [...prefix, ...(Array.isArray(issue.path) ? issue.path : [])];
+    out.push({ issue, path });
+    if (Array.isArray(issue.errors)) {
+      collectIssues(issue.errors as ZodIssueLike[], path, out);
+    }
+  }
+}
+
+function valueAtPath(row: unknown, path: readonly unknown[]): unknown {
+  let value: unknown = row;
+  for (const segment of path) {
+    if (typeof value !== 'object' || value === null) return undefined;
+    value = (value as Record<string, unknown>)[segment as string];
+  }
+  return value;
+}
+
+/**
+ * Diagnostics for version-literal mismatches (for example a stale
+ * `rulesVersion`, `salaryCurveVersion`, or postseason `version`). Those mean
+ * the save predates the current format, so the caller reports `unsupported`
+ * instead of `malformed`; every other parse failure stays malformed.
+ */
+function versionLiteralDiagnostics(row: unknown, error: unknown): string[] {
+  const issues = (error as { issues?: unknown } | null)?.issues;
+  if (!Array.isArray(issues)) return [];
+  const collected: { issue: ZodIssueLike; path: readonly unknown[] }[] = [];
+  collectIssues(issues as ZodIssueLike[], [], collected);
+  const diagnostics = new Set<string>();
+  for (const { issue, path } of collected) {
+    if (issue.code !== 'invalid_value' && issue.code !== 'invalid_literal') continue;
+    const leaf = path[path.length - 1];
+    if (typeof leaf !== 'string' || !/version/i.test(leaf)) continue;
+    const expectedValues = Array.isArray(issue.values)
+      ? issue.values
+      : issue.expected === undefined
+        ? []
+        : [issue.expected];
+    for (const expected of expectedValues) {
+      if (typeof expected !== 'string') continue;
+      const received = valueAtPath(row, path);
+      const at = path.map((segment) => String(segment)).join('.');
+      diagnostics.add(
+        `${at}: ${received === undefined ? 'missing' : String(received)} does not match current ${expected}`,
+      );
+    }
+  }
+  return [...diagnostics];
+}
+
+function parseWithVersionMapping<T>(schema: ParseableSchema<T>, row: unknown, label: string): T {
+  const parsed = schema.safeParse(row);
+  if (parsed.success) return parsed.data;
+  const stale = versionLiteralDiagnostics(row, parsed.error);
+  if (stale.length > 0) throw unsupported(`${label}: ${stale.join('; ')}`);
+  throw malformed(`${label}: ${parsed.error.message}`);
+}
+
 function parseStored<T>(schema: ParseableSchema<T>, row: unknown, label: string): T {
   assertSaveSchemaVersion(row, CAP_RUSH_SAVE_SCHEMA_VERSION, unsupported);
-  return parseRecord(schema, row, label, malformed);
+  return parseWithVersionMapping(schema, row, label);
 }
 
 function invariant(condition: unknown, message: string): asserts condition {
@@ -204,54 +271,6 @@ function capRushLockedInputsDigest(locked: CapRushLockedInputs): string {
   return seasonDigestHex(`${CAP_RUSH_LOCKED_INPUTS_DIGEST_PREFIX}\u0000${canonicalJson(locked)}`);
 }
 
-/**
- * Returns the stable format problems that older Cap Rush saves report as
- * unsupported rather than malformed. Applied to the stored draft before parsing
- * and to the hydrated draft after parsing.
- */
-function assertSupportedDraftFormat(
-  draft: unknown,
-  options: { lockedIsReference?: boolean } = {},
-): void {
-  if (typeof draft !== 'object' || draft === null) return;
-  const value = draft as Record<string, unknown>;
-  const postseason = value.postseason;
-  if (
-    typeof postseason === 'object' &&
-    postseason !== null &&
-    'version' in postseason &&
-    postseason.version === 'cap-rush-postseason-v1'
-  ) {
-    throw unsupported('active cap rush draft uses an unsupported postseason format');
-  }
-  const locked = value.locked;
-  if (
-    options.lockedIsReference !== true &&
-    typeof locked === 'object' &&
-    locked !== null &&
-    !('leagueSchedule' in locked)
-  ) {
-    throw unsupported('active cap rush draft uses an unsupported league format');
-  }
-  const versionSet = value.versionSet;
-  if (typeof versionSet === 'object' && versionSet !== null) {
-    if (
-      'salaryCurveVersion' in versionSet &&
-      typeof versionSet.salaryCurveVersion === 'string' &&
-      versionSet.salaryCurveVersion !== CAP_RUSH_SALARY_CURVE_VERSION
-    ) {
-      throw unsupported('active cap rush draft uses an unsupported salary curve version');
-    }
-    if (
-      'rulesVersion' in versionSet &&
-      typeof versionSet.rulesVersion === 'string' &&
-      versionSet.rulesVersion !== CAP_RUSH_RULES_VERSION
-    ) {
-      throw unsupported('active cap rush draft uses an unsupported rules version');
-    }
-  }
-}
-
 export class DexieCapRushRepository {
   private readonly db: HoopRushDatabase;
   constructor(db: HoopRushDatabase) {
@@ -268,15 +287,6 @@ export class DexieCapRushRepository {
     const row: unknown = await this.db.capRushActive.get(CAP_RUSH_ACTIVE_DRAFT_RECORD_ID);
     if (row === undefined) return null;
     assertSaveSchemaVersion(row, CAP_RUSH_SAVE_SCHEMA_VERSION, unsupported);
-    if (typeof row === 'object' && row !== null && 'draft' in row) {
-      // Version literals inside the draft would fail parsing as "malformed";
-      // report the same stale-version cases as unsupported before that.
-      // The reference cannot answer the league-format check; the hydrated draft
-      // below is checked again with the full locked subtree available.
-      assertSupportedDraftFormat((row as { draft?: unknown }).draft, {
-        lockedIsReference: true,
-      });
-    }
     const parsed = parseStored(
       storedCapRushDraftProgressRowSchema,
       row,
@@ -292,7 +302,11 @@ export class DexieCapRushRepository {
   private async hydrateDraft(parsed: StoredCapRushDraftProgressRow): Promise<CapRushDraftState> {
     const reference = parsed.draft.locked;
     if (reference === null) {
-      return parseRecord(capRushDraftStateSchema, parsed.draft, 'active cap rush draft', malformed);
+      return parseWithVersionMapping(
+        capRushDraftStateSchema,
+        parsed.draft,
+        'active cap rush draft',
+      );
     }
     const stored = await getParsedRecord(this.db.capRushLockedInputs, parsed.runId, (row) =>
       parseStored(
@@ -310,8 +324,7 @@ export class DexieCapRushRepository {
       throw malformed('stored cap rush locked inputs do not match the saved draft');
     }
     const draft = { ...parsed.draft, locked: stored.locked };
-    assertSupportedDraftFormat(draft);
-    return parseRecord(capRushDraftStateSchema, draft, 'active cap rush draft', malformed);
+    return parseWithVersionMapping(capRushDraftStateSchema, draft, 'active cap rush draft');
   }
 
   private readonly lockedDigests = new WeakMap<object, string>();
@@ -595,9 +608,7 @@ export class DexieCapRushRepository {
         this.db.capRushPlaybackCursors,
         this.db.capRushPlayoffGames,
         this.db.capRushLeagueGames,
-        this.db.capRushLeagueResults,
         this.db.capRushLockedInputs,
-        this.db.capRushLeagueAggregates,
         this.db.capRushHistory,
         this.db.capRushReports,
         this.db.profileBindings,
@@ -716,31 +727,6 @@ export class DexieCapRushRepository {
                   updatedAtIso: now,
                 }),
               ),
-            );
-            // Keep a compact score row beside every full box so schedule and
-            // standings reads never deserialize the box-score table.
-            await this.db.capRushLeagueResults.bulkPut(
-              leagueGames.map((leagueGame) =>
-                storedCapRushLeagueScoreRowSchema.parse({
-                  saveSchemaVersion: CAP_RUSH_SAVE_SCHEMA_VERSION,
-                  runId: result.runId,
-                  gameId: leagueGame.gameId,
-                  result: capRushLeagueResultOf(leagueGame),
-                  updatedAtIso: now,
-                }),
-              ),
-            );
-            // Fold the same commit into the compact aggregate so summary views
-            // never need to load these boxes again.
-            const existingAggregate =
-              (await this.readLeagueAggregate(result.runId)) ?? capRushEmptyLeagueAggregate();
-            await this.db.capRushLeagueAggregates.put(
-              storedCapRushLeagueAggregateRowSchema.parse({
-                saveSchemaVersion: CAP_RUSH_SAVE_SCHEMA_VERSION,
-                runId: result.runId,
-                aggregate: capRushFoldLeagueAggregate(existingAggregate, leagueGames),
-                updatedAtIso: now,
-              }),
             );
           }
           const profileBindingId = `cap-rush:${result.runId}`;
@@ -921,9 +907,7 @@ export class DexieCapRushRepository {
         this.db.capRushPlaybackEvidence,
         this.db.capRushPlayoffGames,
         this.db.capRushLeagueGames,
-        this.db.capRushLeagueResults,
         this.db.capRushLockedInputs,
-        this.db.capRushLeagueAggregates,
         this.db.capRushReports,
         this.db.capRushHistory,
       ],
@@ -944,8 +928,6 @@ export class DexieCapRushRepository {
         if (completed) return;
         await this.db.capRushPlayoffGames.where('runId').equals(runId).delete();
         await this.db.capRushLeagueGames.where('runId').equals(runId).delete();
-        await this.db.capRushLeagueResults.where('runId').equals(runId).delete();
-        await this.db.capRushLeagueAggregates.delete(runId as Id);
       },
     );
   }
@@ -980,68 +962,23 @@ export class DexieCapRushRepository {
   }
 
   /**
-   * Compact league results for schedules, standings and records.
-   *
-   * This reads only the keys and scores the views need. Full box scores stay
-   * in the league-game table and load through {@link readLeagueGame} when a
-   * caller actually opens one.
+   * Compact league results for schedules, standings and records, projected
+   * from the stored league games. The projection schema strips each box
+   * score before validation, so listing never validates a full box; a
+   * caller that opens one still loads it through {@link readLeagueGame}.
    */
   async listLeagueResults(runId: string): Promise<CapRushLeagueResult[]> {
-    const tables = [
-      this.db.capRushLeagueGames,
-      this.db.capRushLeagueResults,
-      this.db.capRushLeagueAggregates,
-    ];
-    const scores = await this.db.transaction('r', tables, async () => {
-      const scoreRows = this.db.capRushLeagueResults.where('runId').equals(runId);
-      const scoreCount = await scoreRows.count();
-      // The aggregate's fold count is the authoritative game count for current
-      // saves; legacy saves without an aggregate still compare against boxes.
-      const aggregate = await this.readLeagueAggregate(runId);
-      const gameCount =
-        aggregate?.games ?? (await this.db.capRushLeagueGames.where('runId').equals(runId).count());
-      return scoreCount === gameCount ? scoreRows.toArray() : null;
-    });
-    if (scores !== null) {
-      return scores
-        .map(
-          (row) =>
-            parseStored(storedCapRushLeagueScoreRowSchema, row, `cap rush league score ${runId}`)
-              .result,
-        )
-        .sort((left, right) => left.slot - right.slot || left.gameId.localeCompare(right.gameId));
-    }
-    // Saves written before score rows existed still resume: project the full
-    // boxes once and cache the projection in the same transaction so a
-    // concurrent abandon cannot leave orphan score rows behind.
-    return this.db.transaction('rw', tables, async () => {
-      const rows = await this.db.capRushLeagueGames.where('runId').equals(runId).toArray();
-      const results = rows
-        .map((row) =>
+    const rows = await this.db.capRushLeagueGames.where('runId').equals(runId).toArray();
+    return rows
+      .map(
+        (row) =>
           parseStored(
             storedCapRushLeagueGameResultRowSchema,
             row,
             `cap rush league result ${runId}`,
-          ),
-        )
-        .map((row) => row.game)
-        .sort((left, right) => left.slot - right.slot || left.gameId.localeCompare(right.gameId));
-      if (results.length > 0) {
-        const updatedAtIso = new Date().toISOString();
-        await this.db.capRushLeagueResults.bulkPut(
-          results.map((result) =>
-            storedCapRushLeagueScoreRowSchema.parse({
-              saveSchemaVersion: CAP_RUSH_SAVE_SCHEMA_VERSION,
-              runId,
-              gameId: result.gameId,
-              result,
-              updatedAtIso,
-            }),
-          ),
-        );
-      }
-      return results;
-    });
+          ).game,
+      )
+      .sort((left, right) => left.slot - right.slot || left.gameId.localeCompare(right.gameId));
   }
 
   async readLeagueGame(runId: string, gameId: string): Promise<CapRushLeagueGame | null> {
@@ -1053,14 +990,22 @@ export class DexieCapRushRepository {
     return stored?.game ?? null;
   }
 
+  /**
+   * The league aggregate folded from every stored league game, in slot
+   * order. Returns null when the run has no league games yet, matching the
+   * previous stored-aggregate contract. Only the report build reads this,
+   * so folding the boxes here costs one pass per finalized season.
+   */
   async readLeagueAggregate(runId: string): Promise<CapRushLeagueAggregate | null> {
-    const row: unknown = await this.db.capRushLeagueAggregates.get(asRunId(runId));
-    if (row === undefined) return null;
-    return parseStored(
-      storedCapRushLeagueAggregateRowSchema,
-      row,
-      `cap rush league aggregate ${runId}`,
-    ).aggregate;
+    const rows = await this.db.capRushLeagueGames.where('runId').equals(runId).toArray();
+    if (rows.length === 0) return null;
+    const games = rows
+      .map(
+        (row) =>
+          parseStored(storedCapRushLeagueGameRowSchema, row, `cap rush league game ${runId}`).game,
+      )
+      .sort((left, right) => left.slot - right.slot || left.gameId.localeCompare(right.gameId));
+    return capRushFoldLeagueAggregate(capRushEmptyLeagueAggregate(), games);
   }
 
   async readRunGame(runId: string, gameNumber: number): Promise<CapRushStoredGame | null> {

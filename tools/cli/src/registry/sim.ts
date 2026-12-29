@@ -2,7 +2,6 @@ import { pickU, s } from './core.ts';
 import { hasOption, parseOption } from '../args.ts';
 import { benchmark } from '../commands/benchmark.ts';
 import { bracketAudit } from '../commands/bracket-audit.ts';
-import { bracketGenerate } from '../commands/bracket-generate.ts';
 import { simChallenge } from '../commands/challenge.ts';
 import { DEFAULT_MANIFEST } from '../commands/data-loader.ts';
 import { simSeason } from '../commands/diagnose.ts';
@@ -86,31 +85,6 @@ export const simCommands: CommandSpec[] = [
                          --input <path>   Manifest path (default apps/web/static/data/manifest.json)`,
     run: (args) =>
       bracketAudit(parseOption(args, 'input', DEFAULT_MANIFEST), hasOption(args, 'verbose')),
-  },
-  {
-    name: 'bracket generate',
-    options: {
-      field: 'string',
-      seed: 'string',
-      'games-per-pair': 'string',
-      'min-score': 'string',
-      'data-version': 'string',
-      out: 'string',
-    },
-    help: `  bracket generate       (dev) Author the frozen bracket from packaged NBA data and
-                         commit it with the manifest. Deterministic under --seed.
-                         --seed <hex> --games-per-pair N (default 12)
-                         --min-score N (default 45) --field shared|cap-rush`,
-    run: (args) =>
-      bracketGenerate({
-        field: s(args, 'field'),
-        seed: s(args, 'seed'),
-        'games-per-pair': s(args, 'games-per-pair'),
-        'min-score': s(args, 'min-score'),
-        'data-version': s(args, 'data-version'),
-        out: s(args, 'out'),
-        verbose: hasOption(args, 'verbose'),
-      }),
   },
   {
     name: 'benchmark',

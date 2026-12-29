@@ -15,6 +15,7 @@ import {
 import {
   simulateAuditedHavocBattleGame,
   simulateAuditedHavocBattleSummary,
+  simulateHavocBattleSummary,
   simulateValidatedHavocBattleGame,
 } from '../core/battle-game.ts';
 import { auditHavocSoloIdentity } from './audit.ts';
@@ -45,6 +46,12 @@ function simulateAuditedSoloBattle(rawInput: HavocGameInput, context: EngineCont
 function simulateAuditedSoloBattleSummary(rawInput: HavocGameInput, context: EngineContext) {
   const { input, battleInput, soloInputDigest } = soloInputsOf(rawInput);
   const simulation = simulateAuditedHavocBattleSummary(battleInput, context);
+  return { input, simulation, soloInputDigest };
+}
+
+function simulateSoloBattleSummary(rawInput: HavocGameInput, context: EngineContext) {
+  const { input, battleInput, soloInputDigest } = soloInputsOf(rawInput);
+  const simulation = simulateHavocBattleSummary(battleInput, context);
   return { input, simulation, soloInputDigest };
 }
 
@@ -95,6 +102,17 @@ export function simulateHavocGame(
   context: EngineContext,
 ): { result: HavocGameResult; tape: HavocGameTape } {
   return soloSimulationOf(simulateSoloBattle(rawInput, context));
+}
+
+/**
+ * Production bulk path: same seeded result as {@link simulateAuditedHavocSummaryGame}
+ * without the semantic audit replay.
+ */
+export function simulateHavocSummaryGame(
+  rawInput: HavocGameInput,
+  context: EngineContext,
+): { result: HavocGameResult } {
+  return { result: soloResultOf(simulateSoloBattleSummary(rawInput, context)) };
 }
 
 export function simulateAuditedHavocGame(

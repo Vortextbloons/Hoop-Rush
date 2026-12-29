@@ -37,10 +37,9 @@ export type {
 export interface SeriesRoomTransport<
   TSnapshot,
   TMembership,
-  TTransient,
   TPayload,
   TCommand,
-> extends RoomSyncTransport<TSnapshot, TMembership, TTransient, TCommand> {
+> extends RoomSyncTransport<TSnapshot, TMembership, never, TCommand> {
   submitCommand(command: TCommand): Promise<RecoveredCommandReceipt>;
   commitFallback(
     roomId: string,
@@ -59,7 +58,6 @@ export interface SeriesRoomTransport<
 export interface SeriesRoomSessionDeps<
   TMembership extends { participantId: SeriesParticipantId },
   TSnapshot,
-  TTransient,
   TPayload,
   TCommand,
   TStoredVerification,
@@ -68,13 +66,13 @@ export interface SeriesRoomSessionDeps<
 > extends RoomSessionDeps<
   TMembership,
   TSnapshot,
-  TTransient,
+  never,
   TCommand,
   TStoredVerification,
   TCompleted,
   TResultRow
 > {
-  transport: SeriesRoomTransport<TSnapshot, TMembership, TTransient, TPayload, TCommand>;
+  transport: SeriesRoomTransport<TSnapshot, TMembership, TPayload, TCommand>;
   rememberRematch?: (previousRoomId: string, membership: TMembership) => Promise<void>;
 }
 
@@ -96,7 +94,6 @@ export abstract class SeriesRoomSession<
   TDeps extends SeriesRoomSessionDeps<
     TMode['membership'],
     TMode['snapshot'],
-    TMode['transient'],
     TMode['payload'],
     TMode['command'],
     TMode['storedVerification'],

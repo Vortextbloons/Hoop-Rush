@@ -27,17 +27,6 @@ export function rewriteTeamOf(scenario: RewriteScenario, teamId: string): Rewrit
   return team;
 }
 
-export function rewritePlayerOf(
-  scenario: RewriteScenario,
-  teamId: string,
-  playerId: string,
-): RewritePlayer {
-  const team = rewriteTeamOf(scenario, teamId);
-  const player = team.roster.find((candidate) => candidate.playerId === playerId);
-  if (player === undefined) throw new Error(`rewrite: unknown player ${playerId} on ${teamId}`);
-  return player;
-}
-
 export function realMinutesPerGame(player: RewritePlayer): number {
   return player.anchors?.minutesPerGame ?? player.stamina.historicalMpg;
 }

@@ -335,12 +335,7 @@ struct Constants {
     bonus_regulation: f64,
     bonus_overtime: f64,
     fouled_shot_scale: f64,
-    home_defense: f64,
-    away_turnover: f64,
     has_havoc: bool,
-    twenty_second: bool,
-    deep_four: bool,
-    has_race: bool,
     has_effects: bool,
     has_apron: bool,
     off_rebound_rate: f64,
@@ -348,9 +343,6 @@ struct Constants {
     off_rebound_range: f64,
     off_rebound_rim_bonus: f64,
     off_rebound_perimeter_penalty: f64,
-    deep_four_split: f64,
-    deep_four_make_scale: f64,
-    deep_four_ft_miss: usize,
     disqualification_limit: f64,
     internal_rng: bool,
 }
@@ -653,10 +645,6 @@ struct Trip<'a> {
     defender: i32,
     trip_rebounds: [f64; 2],
     stats: [[[f64; STAT_FIELDS]; MAX_UNITS]; 2],
-    race_decided: usize,
-    race_home: f64,
-    race_away: f64,
-    race_target: f64,
     evidence_base: usize,
     done: bool,
     ended: bool,
@@ -1045,21 +1033,6 @@ impl Trip<'_> {
         self.ended = ended;
         self.period_ended = period_ended;
     }
-    fn race_points(&mut self, side: usize, points: f64) {
-        if !self.c.has_race || self.race_decided != 0 {
-            return;
-        }
-        if side == 0 {
-            self.race_home += points;
-        } else {
-            self.race_away += points;
-        }
-        if self.race_home >= self.race_target {
-            self.race_decided = 1;
-        } else if self.race_away >= self.race_target {
-            self.race_decided = 2;
-        }
-    }
     fn sample_havoc(&mut self) {
         if self.remaining < self.c.min_start {
             self.finish_plain(false, true);
@@ -1115,40 +1088,6 @@ impl Trip<'_> {
             }
             self.dead = consumed >= self.started_remaining - self.c.min_start;
         }
-        self.phase_security();
-    }
-    fn sample_twenty(&mut self) {
-        if self.remaining < self.c.min_start {
-            self.finish_plain(false, true);
-            return;
-        }
-        let offense = self.offense;
-        let clock = self.clock.unwrap_or(0.0);
-        let raw = self.c.mean_trip * (0.6 + self.rng.next() * 0.8);
-        let planned = (raw * 20.0 / 24.0).max(self.c.min_trip);
-        if planned > clock && planned <= self.remaining {
-            let table = self.teams[offense].initiator;
-            let handler = self.rng.pick(table);
-            self.handler = handler as i32;
-            let seconds = clock.min(self.remaining);
-            self.consume(seconds);
-            self.clock = Some(0.0);
-            self.add(offense, handler + 1, 12);
-            self.team_add(offense, 24);
-            self.team_add(offense, 15);
-            self.possession_start = START_DEAD;
-            let period_ended = self.remaining <= 0.0;
-            self.finish_end(true, period_ended);
-            return;
-        }
-        let consumed = self.consume(planned.min(self.remaining));
-        let clock = self.clock.unwrap_or(0.0) - consumed;
-        self.clock = Some(clock.max(0.0));
-        if self.remaining <= 0.0 {
-            self.finish_plain(false, true);
-            return;
-        }
-        self.dead = consumed >= self.started_remaining - self.c.min_start;
         self.phase_security();
     }
     fn sample_generic(&mut self) {
@@ -1491,23 +1430,6 @@ impl Trip<'_> {
         let zones = self.teams[offense].zones;
         let offset = (shooter * 7 + action) * 6;
         let zone = self.rng.pick(&zones[offset..offset + 6]);
-        let deep = self.c.deep_four && zone == 4 && self.rng.chance(self.c.deep_four_split);
-        let mut rule_scale = if deep {
-            self.c.deep_four_make_scale
-        } else {
-            1.0
-        };
-        if self.c.twenty_second {
-            if let Some(clock) = self.clock {
-                let pressure = if clock >= 4.0 {
-                    1.0
-                } else {
-                    let clamped = clock.max(0.0);
-                    1.0 - 0.1 * (1.0 - clamped / 4.0)
-                };
-                rule_scale *= pressure;
-            }
-        }
         let mut plan = if self.c.has_havoc {
             self.host_plan(offense, defense, shooter, zone, action, passed)
         } else {
@@ -1570,7 +1492,7 @@ impl Trip<'_> {
                 make_delta,
             );
             probability *= self.c.fouled_shot_scale;
-            let made = self.rng.chance(probability * rule_scale);
+            let made = self.rng.chance(probability);
             let awards = self.call_foul(
                 defender,
                 defense,
@@ -1581,29 +1503,8 @@ impl Trip<'_> {
                 false,
                 zone as i32,
             );
-            self.field_goal_attempt(offense, shooter, zone, made, three, passed, deep);
+            self.field_goal_attempt(offense, shooter, zone, made, three, passed);
             self.havoc_record(plan, offense, shooter, made, three, passed, zone);
-            if made {
-                self.race_points(
-                    offense,
-                    if deep {
-                        4.0
-                    } else if three {
-                        3.0
-                    } else {
-                        2.0
-                    },
-                );
-            }
-            if self.race_decided != 0 {
-                self.possession_start = START_DEAD;
-                return Outcome {
-                    continues: false,
-                    live_rebound_end: false,
-                    shooter: shooter as i32,
-                    defender: defender as i32,
-                };
-            }
             let technical = awards.technical;
             let extra = awards.double_or_nothing;
             let bonus_attempts = awards.bonus_attempts + technical;
@@ -1620,13 +1521,7 @@ impl Trip<'_> {
                 )
             } else {
                 self.team_add(defense, 14);
-                let attempts = awards.free_throws.max(if deep {
-                    self.c.deep_four_ft_miss
-                } else if three {
-                    3
-                } else {
-                    2
-                });
+                let attempts = awards.free_throws.max(if three { 3 } else { 2 });
                 self.resolve_free_throws(
                     offense,
                     defense,
@@ -1666,7 +1561,7 @@ impl Trip<'_> {
             if self.c.has_havoc {
                 self.host_block(defense, defender, shooter);
             }
-            self.field_goal_attempt(offense, shooter, zone, false, three, passed, deep);
+            self.field_goal_attempt(offense, shooter, zone, false, three, passed);
             self.havoc_record(plan, offense, shooter, false, three, passed, zone);
             return self.rebound_after_miss(
                 offense,
@@ -1699,21 +1594,9 @@ impl Trip<'_> {
         } else {
             base_probability
         };
-        let made = self.rng.chance(shot_probability * rule_scale);
-        self.field_goal_attempt(offense, shooter, zone, made, three, passed, deep);
+        let made = self.rng.chance(shot_probability);
+        self.field_goal_attempt(offense, shooter, zone, made, three, passed);
         self.havoc_record(plan, offense, shooter, made, three, passed, zone);
-        if made {
-            self.race_points(
-                offense,
-                if deep {
-                    4.0
-                } else if three {
-                    3.0
-                } else {
-                    2.0
-                },
-            );
-        }
         if made {
             self.credit_assist(offense, shooter, initiator, action, zone, passed);
             self.possession_start = START_MADE;
@@ -1785,14 +1668,9 @@ impl Trip<'_> {
         } else {
             0.0
         };
-        let home = if defense == 0 {
-            self.c.home_defense
-        } else {
-            0.0
-        };
         let effects = self.teams[offense].make_adjustment[shooter * 2 + defense];
         let raw =
-            base + skill + contest + era + spacing + quality + late + calibration + home + effects;
+            base + skill + contest + era + spacing + quality + late + calibration + effects;
         0.97_f64.min(floor.max(0.03_f64.max(raw)))
     }
     fn field_goal_attempt(
@@ -1803,7 +1681,6 @@ impl Trip<'_> {
         made: bool,
         three: bool,
         passed: bool,
-        deep: bool,
     ) {
         let unit = player + 1;
         self.add(side, unit, 2);
@@ -1812,24 +1689,9 @@ impl Trip<'_> {
             self.add(side, unit, 1);
             self.add(side, unit, 30 + zone);
             self.team_add(side, if passed { 18 } else { 19 });
-            self.points(
-                side,
-                unit,
-                if deep {
-                    4.0
-                } else if three {
-                    3.0
-                } else {
-                    2.0
-                },
-            );
+            self.points(side, unit, if three { 3.0 } else { 2.0 });
         }
-        if deep {
-            self.add(side, unit, 35);
-            if made {
-                self.add(side, unit, 36);
-            }
-        } else if three {
+        if three {
             self.add(side, unit, 4);
             if made {
                 self.add(side, unit, 3);
@@ -1885,9 +1747,6 @@ impl Trip<'_> {
             live_rebound_end: false,
         };
         for index in 0..attempts {
-            if self.race_decided != 0 {
-                break;
-            }
             let last = index == attempts - 1;
             let made = self.rng.chance(probability);
             self.add(offense, shooter + 1, 6);
@@ -1900,7 +1759,6 @@ impl Trip<'_> {
                 self.host_free_throw(offense, shooter, made, bonus);
             }
             if made {
-                self.race_points(offense, 1.0);
                 continue;
             }
             if last {
@@ -2080,9 +1938,6 @@ impl Trip<'_> {
         output[POSSESSION_OUTPUT_DEFENDER] = self.defender.max(0) as f64;
         output[POSSESSION_OUTPUT_TRIP_REBOUNDS] = self.trip_rebounds[0];
         output[POSSESSION_OUTPUT_TRIP_REBOUNDS + 1] = self.trip_rebounds[1];
-        output[POSSESSION_OUTPUT_RACE_HOME] = self.race_home;
-        output[POSSESSION_OUTPUT_RACE_AWAY] = self.race_away;
-        output[POSSESSION_OUTPUT_RACE_DECIDED] = self.race_decided as f64;
         output[POSSESSION_OUTPUT_RNG_STATE] = self.rng.state as f64;
         let mut cursor = POSSESSION_OUTPUT_PERSONAL_FOULS_OFFSET;
         for side in 0..2 {
@@ -2127,12 +1982,7 @@ pub extern "C" fn run_trip() -> u32 {
         bonus_regulation: reader.f(),
         bonus_overtime: reader.f(),
         fouled_shot_scale: reader.f(),
-        home_defense: reader.f(),
-        away_turnover: reader.f(),
         has_havoc: reader.f() != 0.0,
-        twenty_second: reader.f() != 0.0,
-        deep_four: reader.f() != 0.0,
-        has_race: reader.f() != 0.0,
         has_effects: reader.f() != 0.0,
         has_apron: reader.f() != 0.0,
         off_rebound_rate: reader.f(),
@@ -2140,9 +1990,6 @@ pub extern "C" fn run_trip() -> u32 {
         off_rebound_range: reader.f(),
         off_rebound_rim_bonus: reader.f(),
         off_rebound_perimeter_penalty: reader.f(),
-        deep_four_split: reader.f(),
-        deep_four_make_scale: reader.f(),
-        deep_four_ft_miss: reader.f() as usize,
         disqualification_limit: reader.f(),
         internal_rng: false,
     };
@@ -2213,10 +2060,6 @@ pub extern "C" fn run_trip() -> u32 {
         defender: -1,
         trip_rebounds: [0.0, 0.0],
         stats: [[[0.0; STAT_FIELDS]; MAX_UNITS]; 2],
-        race_decided: dynamic[POSSESSION_DYNAMIC_RACE_DECIDED] as usize,
-        race_home: dynamic[POSSESSION_DYNAMIC_RACE_HOME],
-        race_away: dynamic[POSSESSION_DYNAMIC_RACE_AWAY],
-        race_target: dynamic[POSSESSION_DYNAMIC_RACE_TARGET],
         evidence_base,
         done: false,
         ended: false,
@@ -2224,8 +2067,6 @@ pub extern "C" fn run_trip() -> u32 {
     };
     if c.has_havoc {
         trip.sample_havoc();
-    } else if c.twenty_second && trip.clock.is_some() {
-        trip.sample_twenty();
     } else {
         trip.sample_generic();
     }
@@ -2488,12 +2329,7 @@ impl Battle {
                 bonus_regulation: 0.0,
                 bonus_overtime: 0.0,
                 fouled_shot_scale: 0.0,
-                home_defense: 0.0,
-                away_turnover: 0.0,
                 has_havoc: false,
-                twenty_second: false,
-                deep_four: false,
-                has_race: false,
                 has_effects: false,
                 has_apron: false,
                 off_rebound_rate: 0.0,
@@ -2501,9 +2337,6 @@ impl Battle {
                 off_rebound_range: 0.0,
                 off_rebound_rim_bonus: 0.0,
                 off_rebound_perimeter_penalty: 0.0,
-                deep_four_split: 0.0,
-                deep_four_make_scale: 0.0,
-                deep_four_ft_miss: 0,
                 disqualification_limit: 0.0,
                 internal_rng: false,
             },
@@ -2952,21 +2785,13 @@ pub extern "C" fn battle_init(handle: u32, length: u32) -> u32 {
         bonus_regulation: r.f(),
         bonus_overtime: r.f(),
         fouled_shot_scale: r.f(),
-        home_defense: r.f(),
-        away_turnover: r.f(),
         off_rebound_rate: r.f(),
         off_rebound_scale: r.f(),
         off_rebound_range: r.f(),
         off_rebound_rim_bonus: r.f(),
         off_rebound_perimeter_penalty: r.f(),
-        deep_four_split: r.f(),
-        deep_four_make_scale: r.f(),
-        deep_four_ft_miss: r.f() as usize,
         disqualification_limit: 0.0,
         has_havoc: true,
-        twenty_second: false,
-        deep_four: false,
-        has_race: false,
         has_effects: false,
         has_apron: flags & 16 != 0,
         internal_rng: flags & 1 == 0,
@@ -5608,7 +5433,6 @@ pub extern "C" fn battle_trip(handle: u32, offense: u32, seconds: f64) -> u32 {
     dynamic[POSSESSION_DYNAMIC_PERIOD_FOULS + 1] = battle.period_fouls[1];
     dynamic[POSSESSION_DYNAMIC_POSSESSION_START_INDEX] = battle.possession_start as f64;
     dynamic[POSSESSION_DYNAMIC_SHOT_CLOCK] = battle.clock.map_or(-1.0, |clock| clock);
-    dynamic[POSSESSION_DYNAMIC_RACE_DECIDED] = 0.0;
     dynamic[POSSESSION_DYNAMIC_RNG_STATE] = battle.rng_state as f64;
     for side in 0..2 {
         let forced = {
@@ -5695,10 +5519,6 @@ pub extern "C" fn battle_trip(handle: u32, offense: u32, seconds: f64) -> u32 {
         defender: -1,
         trip_rebounds: [0.0, 0.0],
         stats: [[[0.0; STAT_FIELDS]; MAX_UNITS]; 2],
-        race_decided: 0,
-        race_home: 0.0,
-        race_away: 0.0,
-        race_target: 0.0,
         evidence_base,
         done: false,
         ended: false,

@@ -194,7 +194,6 @@ export {
   fullCourtPlayerIdsOnRoster,
   fullCourtScoringOptionsConflict,
 } from './modes/full-court/coaching.ts';
-export { validateFullCourtDefensiveMatchups } from './modes/full-court/matchups.ts';
 export {
   projectFullCourtRotation,
   unitNameForPlayerIds,
@@ -277,6 +276,8 @@ export { fullCourtTeamPlayerStats } from './modes/full-court/score.ts';
 export {
   FULL_COURT_IMPACT_MIN_POSSESSIONS,
   buildFullCourtImpact,
+  type FullCourtImpactComponent,
+  type FullCourtImpactModelKey,
   type FullCourtImpactRow,
 } from './modes/full-court/impact.ts';
 export {
@@ -298,7 +299,6 @@ export {
   type FullCourtPlayoffOpponentPreview,
   type FullCourtPlayoffSeries,
 } from './modes/full-court/playoffs.ts';
-export { fullCourtPlayoffAdaptationForTeam } from './modes/full-court/playoff-adaptation.ts';
 export * from './profile.ts';
 export { evaluateRunAchievements } from './achievements/classic.ts';
 export {

@@ -58,7 +58,7 @@
     type FullCourtCatalogSort,
   } from './full-court-draft-presentation.js';
   import FullCourtAbandonRun from './FullCourtAbandonRun.svelte';
-  import FullCourtCapPill from './FullCourtCapPill.svelte';
+  import CapStatusBadge from '#lib/components/CapStatusBadge.svelte';
   import FullCourtDraftCard from './FullCourtDraftCard.svelte';
   import FullCourtPortrait from './FullCourtPortrait.svelte';
   import FullCourtRating from './FullCourtRating.svelte';
@@ -467,7 +467,7 @@
           {#if isSandbox}
             <Badge tone="neutral">No salary cap</Badge>
           {:else}
-            <FullCourtCapPill status={summary.status} class="lg:mt-1" />
+            <CapStatusBadge status={summary.status} class="lg:mt-1" />
           {/if}
         </div>
 
@@ -871,7 +871,7 @@
                       {formatMillions(row.salaryDollars)}
                     </p>
                   </div>
-                  <FullCourtCapPill status={row.statusAfterPick} class="shrink-0" />
+                  <CapStatusBadge status={row.statusAfterPick} class="shrink-0" />
                 </div>
                 <StatGrid class="mt-3" columns={2} mobile={2}>
                   {#each signingTiles as tile (tile.label)}

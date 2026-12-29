@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Lock, LockOpen, Minus, Plus } from '@lucide/svelte';
+  import type { SimulationPlayer } from '@hoop-rush/data-contracts';
   import { formatPositions } from '#lib/player-positions.js';
   import Button from '#lib/components/ui/Button.svelte';
   import type { FullCourtArt } from './full-court-art.ts';
@@ -7,10 +8,13 @@
     FULL_COURT_MAX_PLAYER_MINUTES,
     FULL_COURT_MINUTE_TOTAL,
     clampFullCourtPlayerMinutes,
+    replaceFullCourtLineupSlot,
     type FullCourtTeamMinutesRow,
   } from './full-court-coaching-presenter.ts';
   import FullCourtMeter from './FullCourtMeter.svelte';
+  import FullCourtPlayerPicker from './FullCourtPlayerPicker.svelte';
   import FullCourtPortrait from './FullCourtPortrait.svelte';
+  import FullCourtSelect from './FullCourtSelect.svelte';
 
   let {
     groups,
@@ -24,6 +28,11 @@
     onMinutes,
     onToggleLock,
     onSit,
+    roster = [],
+    onSelectStarter = undefined,
+    closingFive = null,
+    onToggleClosingFive = undefined,
+    onClosingFiveChange = undefined,
   }: {
     groups: readonly { label: string; rows: readonly FullCourtTeamMinutesRow[]; total: number }[];
     summary: string;
@@ -36,6 +45,11 @@
     onMinutes: (playerId: string, minutes: number) => void;
     onToggleLock: (playerId: string) => void;
     onSit: (playerId: string) => void;
+    roster?: readonly SimulationPlayer[];
+    onSelectStarter?: (slot: number, playerId: string) => void;
+    closingFive?: readonly string[] | null;
+    onToggleClosingFive?: (enabled: boolean) => void;
+    onClosingFiveChange?: (playerIds: string[]) => void;
   } = $props();
 
   const lockedSet = $derived(new Set(lockedIds));
@@ -58,6 +72,17 @@
   } as const;
   const STEP_CLASS =
     'grid size-8 shrink-0 place-items-center rounded-md border border-line-soft bg-surface-2 text-muted-foreground outline-none hover:border-primary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40';
+  const CLOSING_SLOTS = [0, 1, 2, 3, 4] as const;
+  const SHARE_TRACK_STYLE =
+    'background-image: repeating-linear-gradient(to right, transparent 0 calc(25% - 1px), color-mix(in srgb, var(--color-line-soft) 85%, transparent) calc(25% - 1px) 25%)';
+
+  let activeStarterSlot = $state<number | null>(null);
+  const activeStarter = $derived(
+    activeStarterSlot === null
+      ? null
+      : (groups.flatMap((group) => group.rows).find((row) => row.starterSlot === activeStarterSlot)
+          ?.player ?? null),
+  );
 
   function roleLabel(row: FullCourtTeamMinutesRow): string {
     if (row.starterSlot !== null) return `Starter ${String(row.starterSlot + 1)}`;
@@ -85,6 +110,18 @@
     aria-live="polite"
   >
     {summary}
+  </p>
+  <p class="ui-micro mt-1 flex flex-wrap items-center gap-2.5" aria-hidden="true">
+    <span class="inline-flex items-center gap-1.5">
+      <i class="block h-2 w-3 rounded-full bg-gradient-to-r from-primary to-accent"></i>Starter
+    </span>
+    <span class="inline-flex items-center gap-1.5">
+      <i class="block h-2 w-3 rounded-full bg-line-strong"></i>Bench
+    </span>
+    <span class="inline-flex items-center gap-1.5">
+      <i class="block h-2 w-3 rounded-full ring-1 ring-accent/75 ring-inset"></i>Closer
+    </span>
+    <span class="ml-auto">0–48 min share</span>
   </p>
 </div>
 
@@ -151,6 +188,16 @@
                     ariaLabel={`Cumulative workload for ${row.player.displayName}: ${String(row.cumulativeLoad)}%`}
                   />
                   <span class="ui-micro tabular-nums {LOAD_TEXT[load]}">{row.cumulativeLoad}%</span>
+                </span>
+                <span class="mt-1 flex items-center gap-1.5" aria-hidden="true">
+                  <FullCourtMeter
+                    percent={(row.minutes / FULL_COURT_MAX_PLAYER_MINUTES) * 100}
+                    trackClass="h-2 flex-1"
+                    trackStyle={SHARE_TRACK_STYLE}
+                    fillClass={`${row.starterSlot !== null ? 'bg-gradient-to-r from-primary to-accent' : 'bg-line-strong'}${row.closer ? ' ring-1 ring-accent/75 ring-inset' : ''}`}
+                    ariaHidden
+                  />
+                  <span class="ui-micro tabular-nums">{row.minutes}</span>
                 </span>
                 {#if row.projection !== null}
                   {@const projection = row.projection}
@@ -294,6 +341,18 @@
                     <LockOpen size={13} aria-hidden="true" />
                   {/if}
                 </button>
+                {#if row.starterSlot !== null && onSelectStarter !== undefined}
+                  <Button
+                    type="button"
+                    tone="ghost"
+                    size="sm"
+                    disabled={locked}
+                    aria-label={`Swap ${row.player.displayName}, starter ${row.starterSlot + 1}`}
+                    onclick={() => (activeStarterSlot = row.starterSlot)}
+                  >
+                    Swap
+                  </Button>
+                {/if}
                 {#if row.starterSlot === null && !row.closer && row.minutes > 0}
                   <Button
                     type="button"
@@ -314,3 +373,55 @@
     </section>
   {/each}
 </div>
+
+{#if activeStarterSlot !== null && !locked && onSelectStarter !== undefined}
+  <FullCourtPlayerPicker
+    players={roster}
+    {art}
+    label={`Change Starter ${activeStarterSlot + 1}`}
+    selectedId={activeStarter?.playerId ?? null}
+    onSelect={(playerId) => {
+      if (activeStarterSlot === null) return;
+      onSelectStarter?.(activeStarterSlot, playerId);
+      activeStarterSlot = null;
+    }}
+    onClose={() => (activeStarterSlot = null)}
+  />
+{/if}
+
+{#if onToggleClosingFive !== undefined}
+  <div class="mt-4 border-t border-line-soft pt-3">
+    <label class="flex items-center gap-2 text-sm font-semibold">
+      <input
+        type="checkbox"
+        class="size-4 accent-primary"
+        checked={closingFive !== null}
+        disabled={locked}
+        onchange={(event) => onToggleClosingFive?.(event.currentTarget.checked)}
+      />
+      Set a closing five
+    </label>
+    <p class="mt-1 text-[11px] leading-snug text-muted-foreground">
+      Optional. Used in late, close games.
+    </p>
+    {#if closingFive !== null && onClosingFiveChange !== undefined}
+      <div class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
+        {#each CLOSING_SLOTS as slot (slot)}
+          <FullCourtSelect
+            label={`Closer ${slot + 1}`}
+            value={closingFive[slot] ?? ''}
+            disabled={locked}
+            onchange={(playerId) =>
+              onClosingFiveChange?.(replaceFullCourtLineupSlot(closingFive, slot, playerId))}
+          >
+            {#each roster as player (player.playerId)}
+              <option value={player.playerId}>
+                {player.displayName} · {formatPositions(player.positions)}
+              </option>
+            {/each}
+          </FullCourtSelect>
+        {/each}
+      </div>
+    {/if}
+  </div>
+{/if}
