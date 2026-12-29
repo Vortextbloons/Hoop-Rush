@@ -25,6 +25,8 @@ import {
   pickStarters,
   playoffHomeTeamId,
   realMinutesPerGame,
+  recoverRewriteFatigue,
+  rewriteGameStrain,
   rewriteTeamOf,
   round1,
   round2,
@@ -306,12 +308,21 @@ interface SimulatedGameOutcome {
   involvesUser: boolean;
 }
 
-function lastGameDayBefore(state: RewriteRunState, teamId: string): number | null {
-  let last: number | null = null;
-  for (const game of state.games) {
-    if (game.homeTeamId === teamId || game.awayTeamId === teamId) last = game.dayOffset;
+function recoverBeforeTipoff(
+  state: RewriteRunState,
+  teamId: string,
+  dayOffset: number,
+  userTeamId: string,
+): number {
+  const previous = state.games.findLast(
+    (game) => game.homeTeamId === teamId || game.awayTeamId === teamId,
+  );
+  const gapDays = previous === undefined ? 0 : Math.max(0, dayOffset - previous.dayOffset);
+  const recoveryFocus = teamId === userTeamId && state.coaching.trainingFocus === 'recovery';
+  for (const health of Object.values(state.health[teamId]?.players ?? {})) {
+    health.fatigue = recoverRewriteFatigue(health.fatigue, gapDays, recoveryFocus);
   }
-  return last;
+  return gapDays;
 }
 
 /**
@@ -352,10 +363,18 @@ function simulateOneGame(
     descriptor.awayTeamId,
     descriptor.awayTeamId === userTeamId,
   );
-  const lastDays = {
-    home: lastGameDayBefore(state, descriptor.homeTeamId),
-    away: lastGameDayBefore(state, descriptor.awayTeamId),
-  };
+  const homeGap = recoverBeforeTipoff(
+    state,
+    descriptor.homeTeamId,
+    descriptor.dayOffset,
+    userTeamId,
+  );
+  const awayGap = recoverBeforeTipoff(
+    state,
+    descriptor.awayTeamId,
+    descriptor.dayOffset,
+    userTeamId,
+  );
   const trainingLoadBefore = state.health[userTeamId]?.trainingLoad ?? 20;
 
   let homeInput = teamInput(state, homeSide);
@@ -472,10 +491,9 @@ function simulateOneGame(
     state,
     scenario,
     descriptor,
-    result,
     [
-      { side: homeSide, box: homeBox, lastDay: lastDays.home },
-      { side: awaySide, box: awayBox, lastDay: lastDays.away },
+      { side: homeSide, box: homeBox, gapDays: homeGap },
+      { side: awaySide, box: awayBox, gapDays: awayGap },
     ],
     trainingLoadBefore,
   );
@@ -486,11 +504,10 @@ function applyPostGameHealth(
   state: RewriteRunState,
   scenario: RewriteScenario,
   descriptor: GameDescriptor,
-  result: RewriteGameResult,
   sides: ReadonlyArray<{
     side: SelectedSide;
     box: RewriteGameResult['home'];
-    lastDay: number | null;
+    gapDays: number;
   }>,
   trainingLoadBefore: number,
 ): string[] {
@@ -498,19 +515,11 @@ function applyPostGameHealth(
   const injuryRng = createRng(
     havocInstanceSeed(state.runSeed, 'rewrite-injury-v1', descriptor.gameId),
   );
-  for (const { side, box, lastDay } of sides) {
+  for (const { side, box, gapDays } of sides) {
     const teamHealth = state.health[side.team.teamId];
     if (teamHealth === undefined) continue;
     const isUser = side.team.teamId === scenario.teamId;
-    const gapDays = lastDay === null ? 0 : Math.max(0, descriptor.dayOffset - lastDay);
     const focus = state.coaching.trainingFocus;
-    const recoveryRate = isUser
-      ? focus === 'recovery'
-        ? 14
-        : focus === 'conditioning'
-          ? 10
-          : 9
-      : 10;
     const gainFactor = isUser
       ? (focus === 'conditioning'
           ? 0.88
@@ -528,10 +537,8 @@ function applyPostGameHealth(
       if (health === undefined) continue;
       const minutes = minutesByPlayer.get(player.playerId) ?? 0;
       const wasInjured = side.injuredAtStart.has(player.playerId);
-      const recovery = minutes > 0 ? gapDays * recoveryRate : gapDays * recoveryRate * 1.5;
-      let gain = minutes * 1.05 * gainFactor;
-      if (gapDays === 1 && minutes > 24) gain += 5;
-      health.fatigue = round2(clamp(health.fatigue + gain - recovery, 0, 100));
+      const gain = rewriteGameStrain(player, minutes) * gainFactor;
+      health.fatigue = round2(clamp(health.fatigue + gain, 0, 100));
       if (minutes > 0) {
         health.gamesPlayed += 1;
         health.totalMinutes = round2(health.totalMinutes + minutes);

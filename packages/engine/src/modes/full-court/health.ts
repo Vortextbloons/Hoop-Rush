@@ -428,16 +428,21 @@ export function fullCourtAvailabilityForGame(
     .team.availability;
 }
 
+export function staminaStrainScale(rating: number | undefined): number {
+  return rating === undefined ? 1 : clamp(1 - (rating - 75) * 0.01, 0.75, 1.35);
+}
+
+export function excessWorkloadMinutes(minutes: number, historicalMpg: number): number {
+  return Math.max(0, minutes - Math.max(18, historicalMpg) - 1);
+}
+
 function playerStrainFactor(
   playerId: string,
   playerVersionId: string | undefined,
   staminaRating: number | undefined,
   injuryProfiles: FullCourtHealthProfileSet | undefined,
 ): number {
-  const staminaScale =
-    staminaRating === undefined
-      ? 1
-      : Math.max(0.75, Math.min(1.35, 1 - (staminaRating - 75) * 0.01));
+  const staminaScale = staminaStrainScale(staminaRating);
   const rate =
     playerVersionId === undefined
       ? undefined
@@ -475,8 +480,10 @@ export function fullCourtAddWorkload(
           intensity,
       ),
     );
-    const normalMinutes = Math.max(18, rosterPlayer?.anchors?.minutesPerGame ?? 32);
-    const excessMinutes = Math.max(0, player.seconds / 60 - normalMinutes - 1);
+    const excessMinutes = excessWorkloadMinutes(
+      player.seconds / 60,
+      rosterPlayer?.anchors?.minutesPerGame ?? 32,
+    );
     const strainFactor = playerStrainFactor(
       player.playerId,
       rosterPlayer?.playerVersionId,

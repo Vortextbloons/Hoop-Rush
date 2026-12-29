@@ -29,6 +29,7 @@ import {
   rewriteTeamStats,
 } from './index.ts';
 import { createEngineContext } from '../../sim/kernel.ts';
+import { recoverRewriteFatigue, rewriteGameStrain } from './internal.ts';
 
 const RUN_SEED = seedSchema.parse('0123456789abcdef0123456789abcdef');
 const NOW = '2026-01-01T00:00:00.000Z';
@@ -378,6 +379,31 @@ describe('rewrite run creation and coaching', () => {
 });
 
 describe('rewrite simulation', () => {
+  test('stamina and usual minutes separately affect strain at the same workload', () => {
+    const player = fixtureScenario().teams[0]?.roster[0];
+    if (!player) throw new Error('missing fixture player');
+    const withWorkload = (historicalMpg: number, rating: number) => ({
+      ...player,
+      anchors: undefined,
+      stamina: { ...player.stamina, historicalMpg, rating },
+    });
+    const starter = withWorkload(36, 90);
+    const normal = rewriteGameStrain(starter, 36);
+    expect(rewriteGameStrain(withWorkload(36, 65), 36)).toBeGreaterThan(normal);
+    expect(rewriteGameStrain(withWorkload(22, 90), 36)).toBeGreaterThan(normal);
+    expect(rewriteGameStrain(starter, 0)).toBe(0);
+    let fatigue = 0;
+    for (let game = 0; game < 82; game += 1) {
+      fatigue = recoverRewriteFatigue(fatigue, 3, false) + normal;
+    }
+    expect(fatigue).toBeLessThan(35);
+    expect(recoverRewriteFatigue(fatigue, 1, false) + normal).toBeGreaterThan(35);
+    expect(recoverRewriteFatigue(fatigue, 1, true)).toBeLessThan(
+      recoverRewriteFatigue(fatigue, 1, false),
+    );
+    expect(recoverRewriteFatigue(100, 14, false)).toBe(0);
+  });
+
   test('simulates regular slots deterministically and updates fatigue and standings', () => {
     const scenario = fixtureScenario();
     const state = createRewriteRun({
@@ -429,6 +455,19 @@ describe('rewrite simulation', () => {
     );
     expect(second.state.completedRegularSlots).toBe(2);
     expect(second.state.games).toHaveLength(30);
+
+    // Three nights clear light fatigue before the next game's rotation is decided.
+    const rested = rewriteRunStateSchema.parse(first.state);
+    for (const team of Object.values(rested.health)) {
+      for (const player of Object.values(team.players)) player.fatigue = 0;
+    }
+    const light = structuredClone(rested);
+    for (const team of Object.values(light.health)) {
+      for (const player of Object.values(team.players)) player.fatigue = 10;
+    }
+    const resume = (run: RewriteRunState) =>
+      advanceRewriteRegular(run, scenario, DEFAULT_ERA_SIM_PROFILE, createEngineContext(), 1);
+    expect(resume(light)).toEqual(resume(rested));
 
     const standings = rewriteStandings(second.state, scenario);
     expect(standings.east).toHaveLength(15);

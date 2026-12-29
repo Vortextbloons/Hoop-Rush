@@ -7,6 +7,7 @@ import {
   type RewriteScenario,
 } from '@hoop-rush/data-contracts';
 import { canPlay } from '../../domain/positions.ts';
+import { excessWorkloadMinutes, staminaStrainScale } from '../full-court/health.ts';
 
 export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -39,6 +40,23 @@ export function rewritePlayerOf(
 
 export function realMinutesPerGame(player: RewritePlayer): number {
   return player.anchors?.minutesPerGame ?? player.stamina.historicalMpg;
+}
+
+export function rewriteGameStrain(player: RewritePlayer, minutes: number): number {
+  const excess = excessWorkloadMinutes(minutes, realMinutesPerGame(player));
+  return (minutes * 0.69 + excess * 1.65) * staminaStrainScale(player.stamina.rating);
+}
+
+export function recoverRewriteFatigue(
+  fatigue: number,
+  days: number,
+  recoveryFocus: boolean,
+): number {
+  // Each night clears a share of accumulated strain plus a small amount of residual fatigue.
+  for (let day = 0; day < days && fatigue > 0; day += 1) {
+    fatigue = Math.max(0, fatigue * (recoveryFocus ? 0.68 : 0.76) - 2);
+  }
+  return round2(fatigue);
 }
 
 export function realPointsPerGame(player: RewritePlayer): number {
