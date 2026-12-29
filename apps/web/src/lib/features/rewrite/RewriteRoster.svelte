@@ -32,12 +32,19 @@
     run,
     busy = false,
     onSetTier,
+    onSetMinutes = undefined,
+    onResetMinutes = undefined,
   }: {
     scenario: RewriteScenario;
     run: RewriteRunState;
     busy?: boolean;
     onSetTier: (playerId: string, tier: RewriteTier) => void;
+    onSetMinutes?: (playerId: string, minutes: number) => void;
+    onResetMinutes?: () => void;
   } = $props();
+
+  const pinnedTargets = $derived(run.coaching.minuteTargets ?? {});
+  const pinnedCount = $derived(Object.keys(pinnedTargets).length);
 
   const team = $derived(userTeamOf(scenario));
   const plan = $derived(minutePlanFor(scenario, run.coaching));
@@ -407,10 +414,22 @@
     <section class="rw-panel rw-table-panel" aria-labelledby="rw-roster-table-title">
       <div class="rw-card-head">
         <div>
-          <p class="rw-kicker">TAP ANY ROW TO INSPECT</p>
+          <p class="rw-kicker">DRAG SLIDERS OR TAP – / + TO ADJUST MINUTES</p>
           <h3 id="rw-roster-table-title" class="rw-card-title">Rotation Board</h3>
         </div>
-        <span class="rw-card-icon" aria-hidden="true"><Activity size={16} /></span>
+        <div class="rw-board-head-right">
+          {#if pinnedCount > 0 && onResetMinutes}
+            <button
+              type="button"
+              class="rw-reset-mins-btn"
+              disabled={busy}
+              onclick={() => onResetMinutes()}
+            >
+              Reset Auto ({pinnedCount})
+            </button>
+          {/if}
+          <span class="rw-card-icon" aria-hidden="true"><Activity size={16} /></span>
+        </div>
       </div>
 
       <div class="rw-roster-table-wrap">
@@ -431,6 +450,8 @@
             {#each rosterRows as row (row.player.playerId)}
               {@const selected = selectedRow?.player.playerId === row.player.playerId}
               {@const delta = Math.round(row.minutesDelta)}
+              {@const currentMin = Math.round(row.expectedMinutes)}
+              {@const isPinned = pinnedTargets[row.player.playerId] !== undefined}
               <tr
                 data-warning={row.warning?.kind}
                 data-out={row.injuryGames > 0 ? 'true' : undefined}
@@ -485,14 +506,60 @@
                   </div>
                 </td>
                 <td>
-                  <div class="rw-min-bar-cell">
-                    <div class="rw-min-track">
-                      <span
-                        class="rw-min-fill"
-                        style:width={`${Math.min(100, (row.expectedMinutes / 40) * 100)}%`}
-                      ></span>
-                    </div>
-                    <strong class="rw-min-val">{Math.round(row.expectedMinutes)}</strong>
+                  <div
+                    class="rw-min-ctrl"
+                    data-pinned={isPinned ? 'true' : undefined}
+                    role="presentation"
+                    onclick={(event) => event.stopPropagation()}
+                  >
+                    {#if onSetMinutes}
+                      <button
+                        type="button"
+                        class="rw-min-step"
+                        aria-label={`Decrease minutes for ${row.player.displayName}`}
+                        disabled={busy || currentMin <= 0}
+                        onclick={() =>
+                          onSetMinutes(row.player.playerId, Math.max(0, currentMin - 1))}
+                      >
+                        –
+                      </button>
+                      <input
+                        type="range"
+                        class="rw-min-slider"
+                        min="0"
+                        max="40"
+                        step="1"
+                        value={currentMin}
+                        style={`--rw-min-pct:${(currentMin / 40) * 100}%`}
+                        aria-label={`Minutes for ${row.player.displayName}`}
+                        disabled={busy}
+                        onchange={(event) =>
+                          onSetMinutes(row.player.playerId, Number(event.currentTarget.value))}
+                      />
+                      <button
+                        type="button"
+                        class="rw-min-step"
+                        aria-label={`Increase minutes for ${row.player.displayName}`}
+                        disabled={busy || currentMin >= 40}
+                        onclick={() =>
+                          onSetMinutes(row.player.playerId, Math.min(40, currentMin + 1))}
+                      >
+                        +
+                      </button>
+                    {:else}
+                      <div class="rw-min-track">
+                        <span
+                          class="rw-min-fill"
+                          style:width={`${Math.min(100, (row.expectedMinutes / 40) * 100)}%`}
+                        ></span>
+                      </div>
+                    {/if}
+                    <strong
+                      class="rw-min-val"
+                      title={isPinned ? 'Pinned target' : 'Auto-allocated'}
+                    >
+                      {currentMin}{#if isPinned}<i class="rw-pin-dot" aria-hidden="true"></i>{/if}
+                    </strong>
                     {#if delta > 1}
                       <span class="rw-delta rw-delta-up"><ArrowUp size={10} />{delta}</span>
                     {:else if delta < -1}
@@ -530,9 +597,9 @@
 
       <p class="rw-panel-note">
         <HeartPulse size={13} aria-hidden="true" />
-        Minutes auto-allocate to 240 from role tiers (<strong>Star</strong> ↑ ·
-        <strong>Rotation</strong> · <strong>Bench</strong> ↓) + Development Focus — exact minute
-        sliders aren’t in Rewrite yet.
+        Use the sliders or <strong>– / +</strong> to pin exact target minutes (0–40). Unpinned
+        teammates automatically absorb the remainder to keep total team minutes at 240. Changing a
+        player’s tier releases their manual pin.
         {#if plan.warnings.length === 0}
           <span class="rw-ok-inline"
             ><ShieldCheck size={13} aria-hidden="true" /> All roles aligned.</span
@@ -1331,11 +1398,184 @@
     opacity: 0.55;
   }
 
-  .rw-min-bar-cell {
+  .rw-board-head-right {
     display: flex;
     align-items: center;
-    gap: 0.4rem;
-    min-width: 7.5rem;
+    gap: 0.5rem;
+  }
+
+  .rw-reset-mins-btn {
+    padding: 0.3rem 0.62rem;
+    border: 1px solid rgb(212 245 54 / 0.45);
+    border-radius: 0.2rem;
+    background: rgb(212 245 54 / 0.12);
+    color: #d4f536;
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+
+  .rw-reset-mins-btn:hover:not(:disabled) {
+    background: #d4f536;
+    color: #0b0d10;
+  }
+
+  .rw-min-ctrl {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-width: 11.4rem;
+  }
+
+  .rw-min-step {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 1.4rem;
+    height: 1.4rem;
+    border: 1px solid rgb(255 255 255 / 0.22);
+    border-radius: 0.16rem;
+    background: #0a0b0f;
+    color: #f8f9fb;
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    font-weight: 800;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .rw-min-step:hover:not(:disabled) {
+    border-color: #d4f536;
+    color: #d4f536;
+  }
+
+  .rw-min-step:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  .rw-min-slider {
+    --rw-min-pct: 50%;
+    flex: 1;
+    min-width: 4.6rem;
+    height: 1.25rem;
+    margin: 0;
+    background: transparent;
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+  }
+
+  .rw-min-slider::-webkit-slider-runnable-track {
+    height: 0.42rem;
+    border: 1px solid rgb(255 255 255 / 0.18);
+    border-radius: 999px;
+    background: linear-gradient(
+      to right,
+      #f8f9fb 0 var(--rw-min-pct),
+      #0a0b0f var(--rw-min-pct) 100%
+    );
+  }
+
+  .rw-min-slider::-webkit-slider-thumb {
+    box-sizing: border-box;
+    width: 0.88rem;
+    height: 0.88rem;
+    margin-top: -0.27rem;
+    border: 2px solid #0b0d10;
+    border-radius: 999px;
+    background: #d4f536;
+    appearance: none;
+    -webkit-appearance: none;
+  }
+
+  .rw-min-slider::-moz-range-track {
+    height: 0.42rem;
+    border: 1px solid rgb(255 255 255 / 0.18);
+    border-radius: 999px;
+    background: #0a0b0f;
+  }
+
+  .rw-min-slider::-moz-range-progress {
+    height: 0.42rem;
+    border-radius: 999px;
+    background: #f8f9fb;
+  }
+
+  .rw-min-slider::-moz-range-thumb {
+    width: 0.88rem;
+    height: 0.88rem;
+    border: 2px solid #0b0d10;
+    border-radius: 999px;
+    background: #d4f536;
+  }
+
+  .rw-min-ctrl[data-pinned='true'] .rw-min-slider::-webkit-slider-runnable-track {
+    background: linear-gradient(
+      to right,
+      #d4f536 0 var(--rw-min-pct),
+      #0a0b0f var(--rw-min-pct) 100%
+    );
+  }
+
+  .rw-min-ctrl[data-pinned='true'] .rw-min-slider::-moz-range-progress {
+    background: #d4f536;
+  }
+
+  .rw-pin-dot {
+    display: inline-block;
+    width: 0.3rem;
+    height: 0.3rem;
+    margin-left: 0.12rem;
+    border-radius: 999px;
+    background: #d4f536;
+    vertical-align: super;
+  }
+
+  .rw-roster-table tbody tr[data-selected='true'] .rw-min-step {
+    border-color: rgb(11 13 16 / 0.4);
+    background: rgb(11 13 16 / 0.14);
+    color: #0b0d10;
+  }
+
+  .rw-roster-table tbody tr[data-selected='true'] .rw-min-step:hover:not(:disabled) {
+    background: #0b0d10;
+    color: #d4f536;
+  }
+
+  .rw-roster-table tbody tr[data-selected='true'] .rw-min-slider::-webkit-slider-runnable-track {
+    border-color: rgb(11 13 16 / 0.32);
+    background: linear-gradient(
+      to right,
+      #0b0d10 0 var(--rw-min-pct),
+      rgb(11 13 16 / 0.2) var(--rw-min-pct) 100%
+    );
+  }
+
+  .rw-roster-table tbody tr[data-selected='true'] .rw-min-slider::-webkit-slider-thumb {
+    border-color: #d4f536;
+    background: #0b0d10;
+  }
+
+  .rw-roster-table tbody tr[data-selected='true'] .rw-min-slider::-moz-range-track {
+    border-color: rgb(11 13 16 / 0.32);
+    background: rgb(11 13 16 / 0.2);
+  }
+
+  .rw-roster-table tbody tr[data-selected='true'] .rw-min-slider::-moz-range-progress {
+    background: #0b0d10;
+  }
+
+  .rw-roster-table tbody tr[data-selected='true'] .rw-min-slider::-moz-range-thumb {
+    border-color: #d4f536;
+    background: #0b0d10;
+  }
+
+  .rw-roster-table tbody tr[data-selected='true'] .rw-pin-dot {
+    background: #0b0d10;
   }
 
   .rw-min-track {
@@ -1356,10 +1596,11 @@
 
   .rw-min-val {
     font-family: var(--font-mono);
-    font-size: 0.68rem;
+    font-size: 0.7rem;
     font-weight: 800;
-    min-width: 1.25rem;
+    min-width: 1.85rem;
     text-align: right;
+    white-space: nowrap;
   }
 
   .rw-delta {

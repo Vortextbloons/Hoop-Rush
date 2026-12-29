@@ -276,10 +276,37 @@ export class RewriteController {
   async setTier(playerId: string, tier: RewriteTier): Promise<void> {
     const run = this.activeRun;
     if (run === null) return;
+    // Changing a player's role tier releases any manual minute pin for that player.
+    const nextTargets =
+      run.coaching.minuteTargets === undefined ? undefined : { ...run.coaching.minuteTargets };
+    if (nextTargets !== undefined) delete nextTargets[playerId];
     await this.saveCoaching({
       ...run.coaching,
       tiers: { ...run.coaching.tiers, [playerId]: tier },
+      ...(nextTargets !== undefined && Object.keys(nextTargets).length > 0
+        ? { minuteTargets: nextTargets }
+        : {}),
     });
+  }
+
+  async setPlayerMinutes(playerId: string, minutes: number): Promise<void> {
+    const run = this.activeRun;
+    if (run === null) return;
+    const clamped = Math.round(Math.min(40, Math.max(0, minutes)));
+    const nextTargets: Record<string, number> = { ...(run.coaching.minuteTargets ?? {}) };
+    nextTargets[playerId] = clamped;
+    await this.saveCoaching({
+      ...run.coaching,
+      minuteTargets: nextTargets,
+    });
+  }
+
+  async resetMinutes(): Promise<void> {
+    const run = this.activeRun;
+    if (run === null || !run.coaching.minuteTargets) return;
+    const { minuteTargets: _dropped, ...rest } = run.coaching;
+    void _dropped;
+    await this.saveCoaching(rest);
   }
 
   async setEmphasisOverride(emphasis: RewriteEmphasis | null): Promise<void> {

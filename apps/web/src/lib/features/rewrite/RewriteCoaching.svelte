@@ -67,6 +67,9 @@
       ...coaching,
       gameplan: { ...coaching.gameplan },
       tiers: { ...coaching.tiers },
+      ...(coaching.minuteTargets === undefined
+        ? {}
+        : { minuteTargets: { ...coaching.minuteTargets } }),
     };
   }
 

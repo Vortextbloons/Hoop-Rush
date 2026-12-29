@@ -289,6 +289,8 @@
         {run}
         busy={controller.busy || controller.simulating}
         onSetTier={(playerId, tier) => void controller.setTier(playerId, tier)}
+        onSetMinutes={(playerId, minutes) => void controller.setPlayerMinutes(playerId, minutes)}
+        onResetMinutes={() => void controller.resetMinutes()}
       />
     {:else if tab === 'stats'}
       <RewriteTeamStats {scenario} {run} />

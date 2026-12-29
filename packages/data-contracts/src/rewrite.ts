@@ -230,6 +230,8 @@ export const rewriteCoachingSchema = z.object({
   trainingFocus: rewriteFocusSchema,
   developmentPlayerId: idString.nullable(),
   tiers: z.record(idString, rewriteTierSchema),
+  /** Optional per-player target minutes (0..40). Unlocked players absorb the remainder to 240. */
+  minuteTargets: z.record(idString, z.number().int().min(0).max(40)).optional(),
 });
 export type RewriteCoaching = z.infer<typeof rewriteCoachingSchema>;
 

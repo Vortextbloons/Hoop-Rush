@@ -129,8 +129,20 @@ export function rewriteRotationForPlayers(
   players: readonly RewritePlayer[],
   coaching: RewriteCoaching,
 ): RewriteRotationSelection {
+  const overrides = coaching.minuteTargets;
+  const hasOverrides = overrides !== undefined && Object.keys(overrides).length > 0;
   const prioritized = [...players].sort(
     (left, right) =>
+      Number(
+        hasOverrides &&
+          overrides[right.playerId] !== undefined &&
+          (overrides[right.playerId] ?? 0) > 0,
+      ) -
+        Number(
+          hasOverrides &&
+            overrides[left.playerId] !== undefined &&
+            (overrides[left.playerId] ?? 0) > 0,
+        ) ||
       TIER_RANK[coaching.tiers[left.playerId] ?? 'bench'] -
         TIER_RANK[coaching.tiers[right.playerId] ?? 'bench'] ||
       realMinutesPerGame(right) - realMinutesPerGame(left) ||
@@ -138,23 +150,58 @@ export function rewriteRotationForPlayers(
       (left.playerId < right.playerId ? -1 : 1),
   );
   const active = prioritized.slice(0, 12);
-  const weights = active.map((player) => minuteWeight(player, coaching));
-  const allocation = allocateMinutes(weights, 240, 36);
-  // Every active player must project for at least one minute.
-  for (let index = 0; index < allocation.length; index += 1) {
-    if ((allocation[index] ?? 0) > 0) continue;
-    let donor = -1;
-    for (let candidate = 0; candidate < allocation.length; candidate += 1) {
-      if (
-        (allocation[candidate] ?? 0) > 1 &&
-        (donor === -1 || (allocation[candidate] ?? 0) > (allocation[donor] ?? 0))
-      ) {
-        donor = candidate;
-      }
+  let allocation: number[];
+  if (hasOverrides) {
+    // Honor manually pinned minute targets (clamped 0..40), then distribute remaining
+    // minutes proportionally among unpinned active players so the team always totals 240.
+    const pinned: Array<number | null> = active.map((player) => {
+      const value = overrides[player.playerId];
+      if (value === undefined || !Number.isFinite(value)) return null;
+      return Math.round(clamp(value, 0, 40));
+    });
+    const pinnedSum = pinned.reduce<number>((sum, value) => sum + (value ?? 0), 0);
+    const unlockedIndices = active
+      .map((_, index) => index)
+      .filter((index) => pinned[index] === null);
+    if (pinnedSum >= 240 || unlockedIndices.length === 0) {
+      // Normalize proportionally so team minutes stay exact at 240.
+      const targetWeights = active.map((player, index) => {
+        const pin = pinned[index] ?? null;
+        if (pin !== null) return pin;
+        return minuteWeight(player, coaching);
+      });
+      allocation = allocateMinutes(targetWeights, 240, 40);
+    } else {
+      const remaining = 240 - pinnedSum;
+      const unlockedWeights = unlockedIndices.map((index) => {
+        const player = active[index];
+        return player ? minuteWeight(player, coaching) : 1;
+      });
+      const unlockedAlloc = allocateMinutes(unlockedWeights, remaining, 36);
+      allocation = pinned.map((value) => value ?? 0);
+      unlockedIndices.forEach((slotIndex, allocIndex) => {
+        allocation[slotIndex] = unlockedAlloc[allocIndex] ?? 0;
+      });
     }
-    if (donor === -1) break;
-    allocation[donor] = (allocation[donor] ?? 0) - 1;
-    allocation[index] = 1;
+  } else {
+    const weights = active.map((player) => minuteWeight(player, coaching));
+    allocation = allocateMinutes(weights, 240, 36);
+    // Every active player must project for at least one minute.
+    for (let index = 0; index < allocation.length; index += 1) {
+      if ((allocation[index] ?? 0) > 0) continue;
+      let donor = -1;
+      for (let candidate = 0; candidate < allocation.length; candidate += 1) {
+        if (
+          (allocation[candidate] ?? 0) > 1 &&
+          (donor === -1 || (allocation[candidate] ?? 0) > (allocation[donor] ?? 0))
+        ) {
+          donor = candidate;
+        }
+      }
+      if (donor === -1) break;
+      allocation[donor] = (allocation[donor] ?? 0) - 1;
+      allocation[index] = 1;
+    }
   }
   const minuteTargets: Record<string, number> = {};
   for (const player of players) minuteTargets[player.playerId] = 0;
