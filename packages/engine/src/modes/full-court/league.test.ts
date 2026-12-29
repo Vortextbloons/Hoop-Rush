@@ -9,7 +9,11 @@ import {
 import { buildCapRushTestCatalog } from '@hoop-rush/test-fixtures';
 import { NBA_LEAGUE_RULES } from '../../league/nba.ts';
 import { buildLeagueSchedule } from '../../league/schedule.ts';
-import { buildFullCourtHistoricalField, buildFullCourtLeagueSchedule } from './league.ts';
+import {
+  buildFullCourtChaosField,
+  buildFullCourtHistoricalField,
+  buildFullCourtLeagueSchedule,
+} from './league.ts';
 
 const runSeed = seedSchema.parse('0123456789abcdef');
 const field = CAP_RUSH_FRANCHISE_ALIGNMENT.map(({ franchiseId }) => ({
@@ -61,6 +65,70 @@ test('historical rotations prefer their anchor and fill from neighboring franchi
       runSeed,
     }),
   ).toEqual(teams);
+});
+
+test('chaos field draws themed, league-wide distinct rosters deterministically', () => {
+  const catalog = buildCapRushTestCatalog();
+  const chaosField = field.slice(0, 4);
+  const teams = buildFullCourtChaosField({ catalog, field: chaosField, runSeed });
+  expect(teams).toHaveLength(4);
+
+  const people = teams.flatMap((team) => team.players.map((player) => player.playerId));
+  expect(new Set(people).size).toBe(people.length);
+  for (const team of teams) {
+    expect(team.players.length).toBeGreaterThanOrEqual(10);
+    expect(team.players.length).toBeLessThanOrEqual(12);
+    expect(new Set(team.players.map((player) => player.playerId)).size).toBe(team.players.length);
+    expect(team.starterVersionIds).toEqual(
+      team.players.slice(0, 5).map((player) => player.playerVersionId),
+    );
+    if (team.theme === 'all-centers') {
+      expect(team.players.every((player) => player.positions.playable.includes('C'))).toBe(true);
+    }
+    if (team.theme === 'all-guards') {
+      expect(
+        team.players.every(
+          (player) =>
+            player.positions.playable.includes('PG') || player.positions.playable.includes('SG'),
+        ),
+      ).toBe(true);
+    }
+    const stars = team.players.filter((player) => player.summaryRatings.overallRating >= 90).length;
+    expect(stars).toBeLessThanOrEqual(3);
+  }
+
+  expect(buildFullCourtChaosField({ catalog, field: chaosField, runSeed })).toEqual(teams);
+  expect(
+    buildFullCourtChaosField({
+      catalog: { ...catalog, candidates: [...catalog.candidates].reverse() },
+      field: chaosField,
+      runSeed,
+    }),
+  ).toEqual(teams);
+
+  const firstPlayer = teams[0]?.players[0];
+  if (firstPlayer === undefined) throw new Error('Expected a chaos roster player');
+  const excluded = new Set([firstPlayer.playerId]);
+  const withoutStar = buildFullCourtChaosField({
+    catalog,
+    field: chaosField.slice(0, 1),
+    runSeed,
+    excludePlayerIds: excluded,
+  });
+  expect(withoutStar[0]?.players.some((player) => excluded.has(player.playerId))).toBe(false);
+});
+
+test('chaos themes vary across seeds', () => {
+  const catalog = buildCapRushTestCatalog();
+  const themes = new Set<string>();
+  const oneTeam = [{ teamId: 'lakers', displayName: 'Los Angeles Lakers' }];
+  for (let index = 0; index < 40; index += 1) {
+    const seed = seedSchema.parse(index.toString(16).padStart(16, '0'));
+    const [team] = buildFullCourtChaosField({ catalog, field: oneTeam, runSeed: seed });
+    if (team === undefined) throw new Error('Expected a chaos opponent');
+    themes.add(team.theme);
+  }
+  expect(themes.size).toBeGreaterThanOrEqual(3);
 });
 
 test('calendar preserves every neutral league fixture and gives each franchise deterministic rest days', () => {

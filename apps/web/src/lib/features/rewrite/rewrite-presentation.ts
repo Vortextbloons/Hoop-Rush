@@ -27,6 +27,7 @@ import {
 } from '@hoop-rush/engine';
 
 export {
+  buildRewriteSchedule,
   computeRewriteMinutePlan,
   rewriteAwards,
   rewriteFidelity,
@@ -39,6 +40,74 @@ export {
   rewriteStoryMoments,
   rewriteTeamStats,
 } from '@hoop-rush/engine';
+
+export type { RewriteScheduleGame } from '@hoop-rush/engine';
+
+/** Convert a Rewrite season key ("1995-96") + dayOffset (0..250+) into an authentic NBA calendar date. */
+export function rewriteCalendarDate(seasonKey: string, dayOffset: number): Date {
+  const startYear = Number.parseInt(seasonKey.split('-')[0] ?? '2024', 10) || 2024;
+  // Opening night falls around October 24 of the season start year.
+  const date = new Date(Date.UTC(startYear, 9, 24));
+  date.setUTCDate(date.getUTCDate() + dayOffset);
+  return date;
+}
+
+export function formatRewriteShortDate(seasonKey: string, dayOffset: number): string {
+  const date = rewriteCalendarDate(seasonKey, dayOffset);
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  return `${months[date.getUTCMonth()] ?? 'Oct'} ${date.getUTCDate()}`;
+}
+
+export function formatRewriteMonthYear(seasonKey: string, dayOffset: number): string {
+  const date = rewriteCalendarDate(seasonKey, dayOffset);
+  const months = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ];
+  return `${months[date.getUTCMonth()] ?? 'October'} ${date.getUTCFullYear()}`;
+}
+
+export function rewriteMonthKey(seasonKey: string, dayOffset: number): string {
+  const date = rewriteCalendarDate(seasonKey, dayOffset);
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+export function overallTone(ovr: number): 'elite' | 'star' | 'solid' | 'role' {
+  if (ovr >= 90) return 'elite';
+  if (ovr >= 82) return 'star';
+  if (ovr >= 74) return 'solid';
+  return 'role';
+}
+
+export function overallRingColor(ovr: number): string {
+  if (ovr >= 90) return '#d4f536';
+  if (ovr >= 82) return '#4ade80';
+  if (ovr >= 74) return '#f5b82e';
+  return '#94a3b8';
+}
 
 export type RewriteAwardBoard = ReturnType<typeof rewriteAwards>['awards'][number];
 export type RewriteLeaderboard = ReturnType<typeof rewriteLeaderboards>[number];

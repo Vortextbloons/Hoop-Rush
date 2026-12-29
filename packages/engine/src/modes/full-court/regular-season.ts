@@ -5,6 +5,7 @@ import {
   type CapRushCatalogSource,
   type CapRushPlayoffApplied,
   type EraSimulationProfile,
+  type FullCourtChaosTheme,
   type FullCourtDraftState,
   type FullCourtSeasonTeam as FullCourtSeasonTeamContract,
   type SeasonDraftCandidate,
@@ -22,8 +23,10 @@ import { fullCourtEffectiveRatings, fullCourtPayrollDollars } from './draft-econ
 import type { FullCourtGameInput } from './game.ts';
 import { runFullCourtGameWithHealth, type FullCourtGameHealthOptions } from './health.ts';
 import {
+  buildFullCourtChaosField,
   buildFullCourtHistoricalField,
   buildFullCourtLeagueSchedule,
+  type FullCourtHistoricalTeam,
   type FullCourtLeagueGame,
 } from './league.ts';
 import { planFullCourtOpponent } from './opponent-planning.ts';
@@ -104,12 +107,23 @@ export function buildFullCourtRegularSeason(input: {
   const runSeed = draft.runSeed;
   const games = buildFullCourtLeagueSchedule({ field, runSeed });
   const assignment = assignLeagueFranchise({ field, runSeed, rules: NBA_LEAGUE_RULES });
-  const opponents = buildFullCourtHistoricalField({
-    field: field.filter((team) => team.teamId !== assignment.franchiseId),
-    catalog,
-    runSeed,
-    variedStrength: draft.opponentVersion !== undefined,
-  });
+  const opponentField = field.filter((team) => team.teamId !== assignment.franchiseId);
+  const opponents: readonly (FullCourtHistoricalTeam & {
+    readonly theme?: FullCourtChaosTheme;
+  })[] =
+    draft.chaos === true
+      ? buildFullCourtChaosField({
+          field: opponentField,
+          catalog,
+          runSeed,
+          excludePlayerIds: new Set(chosen.map((player) => player.playerId)),
+        })
+      : buildFullCourtHistoricalField({
+          field: opponentField,
+          catalog,
+          runSeed,
+          variedStrength: draft.opponentVersion !== undefined,
+        });
   const apronPayrollDollars =
     draft.variant === 'sandbox' ? 0 : fullCourtPayrollDollars(draft.picks);
   const userRoster = simulationRoster(chosen, apronPayrollDollars, draft.money);
@@ -135,6 +149,7 @@ export function buildFullCourtRegularSeason(input: {
         teamId: team.teamId,
         displayName: team.displayName,
         anchorSeason: team.seasonKey,
+        ...(team.theme === undefined ? {} : { chaosTheme: team.theme }),
         roster,
         rotation: { startingFive },
         availability: staminaAvailability(team.players),

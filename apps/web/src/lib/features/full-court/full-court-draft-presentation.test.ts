@@ -30,6 +30,7 @@ import {
   fullCourtPickReasonLabel,
   fullCourtProfileReferences,
   fullCourtSigningImpact,
+  fullCourtChaosThemeLabel,
   fullCourtVariantLabel,
 } from './full-court-draft-presentation.ts';
 
@@ -311,6 +312,13 @@ describe('full court sandbox presentation', () => {
   it('labels Sandbox and caps the roster at ten while finishing at six', () => {
     const setupValue = sandboxSetup();
     expect(fullCourtVariantLabel(setupValue.state)).toBe('Full Court Sandbox');
+    expect(fullCourtVariantLabel({ ...setupValue.state, chaos: true })).toBe(
+      'Full Court Sandbox · Chaos',
+    );
+    expect(fullCourtVariantLabel({ ...setupValue.state, variant: 'standard', chaos: true })).toBe(
+      'Full Court Standard · Chaos',
+    );
+    expect(fullCourtChaosThemeLabel('all-centers')).toBe('Chaos · All centers');
     const empty = fullCourtDraftSummary(setupValue.state, setupValue.index);
     expect(empty.maximumRosterSize).toBe(FULL_COURT_SANDBOX_MAX_ROSTER_SIZE);
     expect(empty.canPick).toBe(true);

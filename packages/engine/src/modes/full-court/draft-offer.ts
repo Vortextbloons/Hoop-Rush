@@ -83,12 +83,13 @@ function drawBucketPlayer(input: {
 /**
  * Draws a positionless eight-card offer (ten with Extra Board) for the current
  * Full Court round with varied per-round star odds and shuffled card order.
+ * Chaos boards are all-wildcard: every slot draws the full draftable range.
  */
 export function drawFullCourtRoundOffer(input: {
   readonly index: FullCourtCatalogIndex;
   readonly state: Pick<
     FullCourtDraftState,
-    'runSeed' | 'picks' | 'money' | 'spending' | 'stage' | 'pool' | 'reports'
+    'runSeed' | 'picks' | 'money' | 'spending' | 'stage' | 'pool' | 'reports' | 'chaos'
   >;
   readonly round: number;
   /** Second Opinion redraws; zero keeps the original board. */
@@ -96,6 +97,7 @@ export function drawFullCourtRoundOffer(input: {
 }): FullCourtRoundOffer | undefined {
   if (input.state.stage !== 'drafting') return undefined;
   const reroll = input.reroll ?? 0;
+  const chaos = input.state.chaos === true;
   const extraBoard = input.state.reports?.some((report) => report.kind === 'extra-board') === true;
   const assessState = input.state as FullCourtDraftState;
   const excluded = new Set(input.state.picks.map((pick) => pick.player.playerId));
@@ -105,14 +107,16 @@ export function drawFullCourtRoundOffer(input: {
   for (let attempt = 0; attempt < MAX_OFFER_ATTEMPTS; attempt += 1) {
     const attemptExcluded = new Set(excluded);
     const drawn: { bucket: CapRushBucket; player: CapRushSourcePlayer }[] = [];
-    const recipe = roundBucketRecipe(
-      havocInstanceSeed(
-        input.state.runSeed,
-        OFFER_SEED_PURPOSE,
-        `r${String(input.round)}-x${String(reroll)}-a${String(attempt)}-recipe`,
-      ),
-      extraBoard,
-    );
+    const recipe = chaos
+      ? Array.from({ length: extraBoard ? 10 : 8 }, () => BUCKET_RULES.wildcard)
+      : roundBucketRecipe(
+          havocInstanceSeed(
+            input.state.runSeed,
+            OFFER_SEED_PURPOSE,
+            `r${String(input.round)}-x${String(reroll)}-a${String(attempt)}-recipe`,
+          ),
+          extraBoard,
+        );
 
     for (const [slot, rule] of recipe.entries()) {
       const seed = havocInstanceSeed(

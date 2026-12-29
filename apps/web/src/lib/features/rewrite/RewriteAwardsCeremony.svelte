@@ -179,7 +179,7 @@
 <style>
   .rw-kicker {
     margin: 0;
-    color: #93a2b1;
+    color: #959ca9;
     font-family: var(--font-mono);
     font-size: 0.62rem;
     font-weight: 700;
@@ -204,7 +204,7 @@
 
   .rw-ceremony-title {
     margin: 0.2rem 0 0;
-    color: #f3efe6;
+    color: #f8f9fb;
     font-family: var(--font-display);
     font-size: clamp(1.7rem, 3vw, 2.3rem);
     font-weight: 800;
@@ -217,7 +217,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    color: #9eacba;
+    color: #9ca3b0;
     font-family: var(--font-mono);
     font-size: 0.6rem;
     font-weight: 700;
@@ -246,9 +246,9 @@
   .rw-lineup-card {
     min-width: 0;
     padding: 0.9rem 0.95rem;
-    border: 1px solid #26323e;
-    border-radius: 0.7rem;
-    background: linear-gradient(160deg, #121a22 0%, #0d141b 80%);
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    border-radius: 0.25rem;
+    background: linear-gradient(160deg, #191b23 0%, #111218 80%);
     animation: rw-award-in 420ms var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
     animation-delay: calc(var(--rw-award-index, 0) * 40ms);
   }
@@ -271,10 +271,10 @@
   }
 
   .rw-award-card[data-decided='true'] {
-    border-color: color-mix(in oklab, #e7b04b 38%, #26323e);
+    border-color: color-mix(in oklab, #f5b82e 38%, rgba(255, 255, 255, 0.11));
     background:
-      radial-gradient(100% 100% at 100% 0%, rgb(231 176 75 / 0.09) 0%, transparent 52%),
-      linear-gradient(160deg, #121a22 0%, #0d141b 80%);
+      radial-gradient(100% 100% at 100% 0%, rgb(245 184 46 / 0.09) 0%, transparent 52%),
+      linear-gradient(160deg, #191b23 0%, #111218 80%);
   }
 
   .rw-award-card[data-user='true'] {
@@ -290,7 +290,7 @@
 
   .rw-award-title {
     margin: 0;
-    color: #f3efe6;
+    color: #f8f9fb;
     font-family: var(--font-display);
     font-size: 1.25rem;
     font-weight: 800;
@@ -301,7 +301,7 @@
 
   .rw-award-subtitle {
     margin: 0.22rem 0 0;
-    color: #8f9eac;
+    color: #8c93a1;
     font-size: 0.71rem;
     line-height: 1.4;
   }
@@ -312,10 +312,10 @@
     align-items: center;
     gap: 0.25rem;
     padding: 0.2rem 0.45rem;
-    border: 1px solid rgb(231 176 75 / 0.45);
+    border: 1px solid rgb(245 184 46 / 0.45);
     border-radius: 999px;
-    background: rgb(231 176 75 / 0.08);
-    color: #f0cf91;
+    background: rgb(245 184 46 / 0.08);
+    color: #fde047;
     font-family: var(--font-mono);
     font-size: 0.52rem;
     font-weight: 700;
@@ -324,14 +324,14 @@
   }
 
   .rw-award-seal[data-pending='true'] {
-    border-color: #2d3d4b;
+    border-color: rgba(255, 255, 255, 0.16);
     background: transparent;
-    color: #8192a2;
+    color: #7c8494;
   }
 
   .rw-award-pending {
     margin: 0.75rem 0 0;
-    color: #8192a2;
+    color: #7c8494;
     font-size: 0.76rem;
     line-height: 1.5;
   }
@@ -342,9 +342,9 @@
     gap: 0.75rem;
     margin-top: 0.8rem;
     padding: 0.65rem 0.7rem;
-    border-left: 2px solid #e7b04b;
+    border-left: 2px solid #f5b82e;
     background: rgb(255 255 255 / 0.035);
-    color: #e7b04b;
+    color: #f5b82e;
   }
 
   .rw-award-winner-copy {
@@ -355,7 +355,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    color: #e7b04b;
+    color: #f5b82e;
     font-family: var(--font-mono);
     font-size: 0.54rem;
     font-weight: 700;
@@ -376,7 +376,7 @@
 
   .rw-award-winner-line {
     margin: 0.3rem 0 0;
-    color: #d5dde5;
+    color: #dcdfe6;
     font-family: var(--font-mono);
     font-size: 0.62rem;
     font-variant-numeric: tabular-nums;
@@ -385,7 +385,7 @@
 
   .rw-award-summary {
     margin: 0.55rem 0 0;
-    color: #9eacba;
+    color: #9ca3b0;
     font-size: 0.75rem;
     line-height: 1.5;
   }
@@ -393,11 +393,11 @@
   .rw-award-finalists {
     margin-top: 0.65rem;
     padding-top: 0.55rem;
-    border-top: 1px solid #1f2b36;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
   }
 
   .rw-award-finalists-label {
-    color: #8293a3;
+    color: #7c8494;
     font-family: var(--font-mono);
     font-size: 0.52rem;
     font-weight: 700;
@@ -418,12 +418,12 @@
     grid-template-columns: 1rem 1.5rem minmax(0, 1fr);
     gap: 0.4rem;
     align-items: center;
-    color: #b7c3ce;
+    color: #b2b8c4;
     font-size: 0.72rem;
   }
 
   .rw-finalist-rank {
-    color: #7f90a0;
+    color: #737b8b;
     font-family: var(--font-mono);
     font-size: 0.58rem;
   }
@@ -444,19 +444,19 @@
 
   .rw-finalist-name {
     overflow: hidden;
-    color: #e7edf2;
+    color: #f1f3f7;
     font-weight: 600;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   .rw-finalist-team {
-    color: #8f9eac;
+    color: #8c93a1;
     font-size: 0.66rem;
   }
 
   .rw-finalist-line {
-    color: #8293a3;
+    color: #7c8494;
     font-family: var(--font-mono);
     font-size: 0.56rem;
     line-height: 1.4;
@@ -497,8 +497,8 @@
     place-items: center;
     height: 1.35rem;
     border-radius: 0.25rem;
-    background: #1a2631;
-    color: #e7b04b;
+    background: #252834;
+    color: #f5b82e;
     font-family: var(--font-mono);
     font-size: 0.56rem;
     font-weight: 800;
@@ -512,7 +512,7 @@
 
   .rw-lineup-copy strong {
     overflow: hidden;
-    color: #f3efe6;
+    color: #f8f9fb;
     font-size: 0.8rem;
     font-weight: 700;
     text-overflow: ellipsis;
@@ -521,7 +521,7 @@
 
   .rw-lineup-copy span {
     overflow: hidden;
-    color: #8f9eac;
+    color: #8c93a1;
     font-family: var(--font-mono);
     font-size: 0.55rem;
     text-overflow: ellipsis;
@@ -529,7 +529,7 @@
   }
 
   .rw-lineup-score {
-    color: #b7c3ce;
+    color: #b2b8c4;
     font-family: var(--font-mono);
     font-size: 0.6rem;
     font-variant-numeric: tabular-nums;

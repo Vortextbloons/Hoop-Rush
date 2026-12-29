@@ -5,17 +5,12 @@
     RewriteScenario,
   } from '@hoop-rush/data-contracts';
   import {
-    Activity,
-    ArrowRight,
     CalendarDays,
     ChevronRight,
     FastForward,
-    Flame,
     Gauge,
-    History,
     Play,
     ShieldAlert,
-    Sparkles,
     Trophy,
   } from '@lucide/svelte';
   import Button from '#lib/components/ui/Button.svelte';
@@ -28,7 +23,6 @@
     REWRITE_EMPHASIS_OPTIONS,
     emphasisLabel,
     findPlayer,
-    formatOne,
     formatSigned,
     lastTenRecord,
     recentUserGames,
@@ -57,6 +51,7 @@
     onSetEmphasis,
     onGoCoaching,
     onGoLeague,
+    onGoCalendar = undefined,
   }: {
     scenario: RewriteScenario;
     run: RewriteRunState;
@@ -68,6 +63,7 @@
     onSetEmphasis: (emphasis: RewriteEmphasis | null) => void;
     onGoCoaching: () => void;
     onGoLeague: () => void;
+    onGoCalendar?: () => void;
   } = $props();
 
   const userTeam = $derived(userTeamOf(scenario));
@@ -95,7 +91,7 @@
   );
   const recent = $derived(recentUserGames(run, scenario, 10));
   const lastTen = $derived(lastTenRecord(run, scenario));
-  const moments = $derived([...rewriteStoryMoments(run, scenario)].slice(-3).reverse());
+  const moments = $derived([...rewriteStoryMoments(run, scenario)].slice(-4).reverse());
   const userHealth = $derived(run.health[scenario.teamId]);
   const userStats = $derived(rewriteTeamStats(run, scenario.teamId));
   const opponentStats = $derived(
@@ -138,7 +134,7 @@
       return `${tiredStars.join(' and ')} ${tiredStars.length === 1 ? 'is' : 'are'} carrying heavy legs. Consider Light / Recovery or lower their minutes.`;
     }
     if (isBackToBack) {
-      return 'Back-to-back on the calendar. Watch the fatigue meters before the tip.';
+      return 'Back-to-back on the calendar. Check fatigue meters before tipping off.';
     }
     return null;
   });
@@ -153,7 +149,7 @@
     return teamOf(scenario, opponentId);
   });
   const latestStars = $derived(
-    latestGame === null ? [] : topPerformers(latestGame, scenario.teamId, scenario, 2),
+    latestGame === null ? [] : topPerformers(latestGame, scenario.teamId, scenario, 3),
   );
 
   const simFill = $derived(
@@ -163,133 +159,171 @@
   const regularRemaining = $derived(Math.max(0, 82 - run.completedRegularSlots));
   const showBracket = $derived(run.completedRegularSlots >= 82 || run.playoffs.series.length > 0);
 
-  function statOrDash(value: number, games: number, digits = 1): string {
-    return games === 0 ? '—' : value.toFixed(digits);
+  // Build head-to-head comparison metrics with normalized tug-of-war shares
+  const matchupMetrics = $derived.by(() => {
+    if (!opponentStats) return [];
+    const hasUser = userStats.games > 0;
+    const hasOpp = opponentStats.games > 0;
+    const share = (a: number, b: number, lowerIsBetter = false): number => {
+      if (!hasUser || !hasOpp) return 50;
+      if (lowerIsBetter) {
+        const diff = b - a;
+        return Math.min(82, Math.max(18, 50 + diff * 2.2));
+      }
+      const diff = a - b;
+      return Math.min(82, Math.max(18, 50 + diff * 2.2));
+    };
+    return [
+      {
+        label: 'PACE',
+        left: hasUser ? userStats.pace.toFixed(1) : '—',
+        right: hasOpp ? opponentStats.pace.toFixed(1) : '—',
+        leftWins: hasUser && hasOpp && userStats.pace > opponentStats.pace,
+        rightWins: hasUser && hasOpp && opponentStats.pace > userStats.pace,
+        pct: share(userStats.pace, opponentStats.pace),
+      },
+      {
+        label: 'OFF RTG',
+        left: hasUser ? userStats.offRtg.toFixed(1) : '—',
+        right: hasOpp ? opponentStats.offRtg.toFixed(1) : '—',
+        leftWins: hasUser && hasOpp && userStats.offRtg > opponentStats.offRtg,
+        rightWins: hasUser && hasOpp && opponentStats.offRtg > userStats.offRtg,
+        pct: share(userStats.offRtg, opponentStats.offRtg),
+      },
+      {
+        label: 'DEF RTG',
+        left: hasUser ? userStats.defRtg.toFixed(1) : '—',
+        right: hasOpp ? opponentStats.defRtg.toFixed(1) : '—',
+        leftWins: hasUser && hasOpp && userStats.defRtg < opponentStats.defRtg,
+        rightWins: hasUser && hasOpp && opponentStats.defRtg < userStats.defRtg,
+        pct: share(userStats.defRtg, opponentStats.defRtg, true),
+      },
+      {
+        label: 'NET RTG',
+        left: hasUser ? formatSigned(userStats.netRtg) : '—',
+        right: hasOpp ? formatSigned(opponentStats.netRtg) : '—',
+        leftWins: hasUser && hasOpp && userStats.netRtg > opponentStats.netRtg,
+        rightWins: hasUser && hasOpp && opponentStats.netRtg > userStats.netRtg,
+        pct: share(userStats.netRtg, opponentStats.netRtg),
+      },
+    ];
+  });
+
+  function opponentRealShort(opp: { realWins: number; realLosses: number }): string {
+    return `${opp.realWins}–${opp.realLosses} real`;
   }
 </script>
 
-<div class="rw-overview">
-  <div class="rw-overview-main">
-    <section class="rw-next-card" aria-labelledby="rw-next-title">
-      <div class="rw-next-head">
-        <div>
-          <p class="rw-kicker">
-            {#if fixture === null}
-              Season status
-            {:else if fixture.phase === 'playoff'}
-              Postseason · {fixture.label}
-            {:else}
-              Next game · {fixture.label}
-            {/if}
-          </p>
-          <h2 id="rw-next-title" class="rw-next-title">
-            {#if fixture === null}
-              {run.completedRegularSlots >= 82 ? 'Postseason awaits' : 'No fixture scheduled'}
-            {:else}
-              {fixture.userHome ? 'vs' : '@'} {opponentTeam?.displayName}
-            {/if}
-          </h2>
-        </div>
-        {#if fixture !== null && opponentTeam !== null}
-          <div class="rw-next-matchup" aria-hidden="true">
-            <RewriteTeamLogo team={userTeam} seasonKey={scenario.seasonKey} size="md" />
-            <span class="rw-next-vs">{fixture.userHome ? 'vs' : '@'}</span>
-            <RewriteTeamLogo team={opponentTeam} seasonKey={scenario.seasonKey} size="md" />
-          </div>
-        {/if}
-      </div>
-
+<div class="rw-ov">
+  <div class="rw-ov-main">
+    <!-- Broadcast Next Game Matchup Card -->
+    <section
+      class="rw-matchup-card"
+      data-venue={fixture?.userHome ? 'home' : 'away'}
+      aria-labelledby="rw-next-title"
+    >
       {#if fixture !== null && opponentTeam !== null}
-        <div class="rw-next-meta-row">
-          <span class="rw-next-meta">
-            <CalendarDays size={13} aria-hidden="true" />
-            {fixture.phase === 'playoff'
-              ? (fixture.seriesSummary ?? 'Win or go home')
-              : `Game ${fixture.slot} of 82`}
-          </span>
-          <span class="rw-next-meta">
-            <RewriteTeamLogo team={userTeam} seasonKey={scenario.seasonKey} size="xs" />
-            {userTeam.abbreviation}
-            <span class="rw-next-meta-sep">·</span>
-            {userStandingsRow ? `${userStandingsRow.wins}–${userStandingsRow.losses}` : '0–0'}
-          </span>
-          <span class="rw-next-meta">
-            <RewriteTeamLogo team={opponentTeam} seasonKey={scenario.seasonKey} size="xs" />
-            {opponentTeam.abbreviation}
-            <span class="rw-next-meta-sep">·</span>
-            {opponentTeam.realWins}–{opponentTeam.realLosses} in real life
+        <div class="rw-mc-top">
+          <div class="rw-mc-eyebrow">
+            <span class="rw-mc-badge" data-venue={fixture.userHome ? 'home' : 'away'}>
+              {fixture.phase === 'playoff' ? 'POSTSEASON' : fixture.userHome ? 'HOME' : 'AWAY'}
+            </span>
+            <span class="rw-mc-meta">
+              {fixture.phase === 'playoff'
+                ? `${fixture.label} · ${fixture.seriesSummary ?? 'Win or go home'}`
+                : `GAME ${fixture.slot} OF 82 · ${fixture.label}`}
+            </span>
+          </div>
+          <span class="rw-mc-seed">
+            {scenario.conference === 'east' ? 'EAST' : 'WEST'} #{userStandingsRow?.seed ?? 1}
           </span>
         </div>
 
-        <div class="rw-tendency-compare" aria-label="Team tendencies comparison">
-          <div class="rw-tendency-row rw-tendency-head">
-            <span>Matchup pulse</span>
-            <span>{userTeam.abbreviation}</span>
-            <span>{opponentTeam.abbreviation}</span>
-          </div>
-          <div class="rw-tendency-row">
-            <span>Pace</span>
-            <strong>{statOrDash(userStats.pace, userStats.games)}</strong>
-            <strong>{statOrDash(opponentStats?.pace ?? 0, opponentStats?.games ?? 0)}</strong>
-          </div>
-          <div class="rw-tendency-row">
-            <span>Offense</span>
-            <strong>{statOrDash(userStats.offRtg, userStats.games)}</strong>
-            <strong>{statOrDash(opponentStats?.offRtg ?? 0, opponentStats?.games ?? 0)}</strong>
-          </div>
-          <div class="rw-tendency-row">
-            <span>Defense</span>
-            <strong>{statOrDash(userStats.defRtg, userStats.games)}</strong>
-            <strong>{statOrDash(opponentStats?.defRtg ?? 0, opponentStats?.games ?? 0)}</strong>
-          </div>
-          <div class="rw-tendency-row">
-            <span>Net rating</span>
-            <strong class="rw-sim-ink"
-              >{userStats.games === 0 ? '—' : formatSigned(userStats.netRtg)}</strong
-            >
-            <strong
-              >{opponentStats === null || opponentStats.games === 0
-                ? '—'
-                : formatSigned(opponentStats.netRtg)}</strong
-            >
-          </div>
-        </div>
-
-        <div class="rw-emphasis">
-          <div class="rw-emphasis-head">
-            <div>
-              <p class="rw-emphasis-label">Point of emphasis for this game</p>
-              <p class="rw-emphasis-hint">{effectiveHint}</p>
+        <!-- Symmetrical Broadcast Team Versus Strip -->
+        <div class="rw-mc-versus">
+          <div class="rw-mc-side rw-mc-side-user">
+            <RewriteTeamLogo team={userTeam} seasonKey={scenario.seasonKey} size="lg" eager />
+            <div class="rw-mc-side-copy">
+              <span class="rw-mc-abbr">{userTeam.abbreviation}</span>
+              <strong class="rw-mc-name">{userTeam.displayName}</strong>
+              <span class="rw-mc-rec">
+                {userStandingsRow ? `${userStandingsRow.wins}–${userStandingsRow.losses}` : '0–0'}
+              </span>
             </div>
+          </div>
+
+          <div class="rw-mc-center" aria-hidden="true">
+            <span class="rw-mc-vs">{fixture.userHome ? 'VS' : 'AT'}</span>
+            <h2 id="rw-next-title" class="sr-only">
+              {fixture.userHome ? 'vs' : '@'}
+              {opponentTeam.displayName}
+            </h2>
+          </div>
+
+          <div class="rw-mc-side rw-mc-side-opp">
+            <div class="rw-mc-side-copy rw-mc-side-copy-right">
+              <span class="rw-mc-abbr">{opponentTeam.abbreviation}</span>
+              <strong class="rw-mc-name">{opponentTeam.displayName}</strong>
+              <span class="rw-mc-rec rw-gold">{opponentRealShort(opponentTeam)}</span>
+            </div>
+            <RewriteTeamLogo team={opponentTeam} seasonKey={scenario.seasonKey} size="lg" eager />
+          </div>
+        </div>
+
+        <!-- Head-to-Head Tug-of-War Stats (no dead empty space!) -->
+        <div class="rw-h2h" aria-label="Team ratings comparison">
+          {#each matchupMetrics as m (m.label)}
+            <div class="rw-h2h-row">
+              <strong class="rw-h2h-val" data-lead={m.leftWins ? 'true' : undefined}
+                >{m.left}</strong
+              >
+              <div class="rw-h2h-mid">
+                <span class="rw-h2h-label">{m.label}</span>
+                <div class="rw-h2h-bar" aria-hidden="true">
+                  <span
+                    class="rw-h2h-left"
+                    style:width={`${m.pct}%`}
+                    data-lead={m.leftWins ? 'true' : undefined}
+                  ></span>
+                  <span
+                    class="rw-h2h-right"
+                    style:width={`${100 - m.pct}%`}
+                    data-lead={m.rightWins ? 'true' : undefined}
+                  ></span>
+                </div>
+              </div>
+              <strong class="rw-h2h-val rw-h2h-val-r" data-lead={m.rightWins ? 'true' : undefined}
+                >{m.right}</strong
+              >
+            </div>
+          {/each}
+        </div>
+
+        <!-- Connected Broadcast Emphasis Selector -->
+        <div class="rw-emp">
+          <div class="rw-emp-head">
+            <span class="rw-emp-title">POINT OF EMPHASIS</span>
+            <span class="rw-emp-hint">{effectiveHint}</span>
             {#if overrideActive}
-              <button type="button" class="rw-link-btn" onclick={() => onSetEmphasis(null)}>
-                Use default ({emphasisLabel(run.coaching.defaultEmphasis)})
+              <button type="button" class="rw-inline-reset" onclick={() => onSetEmphasis(null)}>
+                Reset to {emphasisLabel(run.coaching.defaultEmphasis)}
               </button>
             {/if}
           </div>
-          <div class="rw-emphasis-options" role="group" aria-label="Point of emphasis override">
+          <div class="rw-emp-bar" role="group" aria-label="Point of emphasis override">
             {#each REWRITE_EMPHASIS_OPTIONS as option (option.value)}
+              {@const active = effectiveEmphasis === option.value}
+              {@const isDefault = option.value === run.coaching.defaultEmphasis}
               <button
                 type="button"
-                class="rw-emphasis-pill"
-                aria-pressed={overrideActive
-                  ? effectiveEmphasis === option.value
-                  : effectiveEmphasis === option.value &&
-                    option.value === run.coaching.defaultEmphasis}
-                data-active={effectiveEmphasis === option.value ? 'true' : undefined}
-                data-override={overrideActive && effectiveEmphasis === option.value
-                  ? 'true'
-                  : undefined}
-                onclick={() =>
-                  onSetEmphasis(
-                    option.value === run.coaching.defaultEmphasis && overrideActive
-                      ? null
-                      : option.value,
-                  )}
+                class="rw-emp-btn"
+                aria-pressed={active}
+                data-active={active ? 'true' : undefined}
+                onclick={() => onSetEmphasis(isDefault && overrideActive ? null : option.value)}
               >
-                {option.label}
-                {#if option.value === run.coaching.defaultEmphasis}
-                  <span class="rw-emphasis-default-tag">default</span>
+                <span>{option.label}</span>
+                {#if isDefault}
+                  <em class="rw-emp-def">DEFAULT</em>
                 {/if}
               </button>
             {/each}
@@ -297,47 +331,59 @@
         </div>
 
         {#if restSuggestion !== null}
-          <p class="rw-rest-note">
+          <p class="rw-rest-banner">
             <ShieldAlert size={14} aria-hidden="true" />
-            {restSuggestion}
+            <span>{restSuggestion}</span>
           </p>
         {/if}
 
-        <div class="rw-next-actions">
-          {#if fixture.phase === 'playoff'}
-            <Button tone="primary" loading={simulating} onclick={onSimPlayoff}>
-              <Play size={16} aria-hidden="true" /> Sim next playoff game
-            </Button>
-          {:else}
-            <Button tone="primary" loading={simulating} onclick={onSimNext}>
-              <Play size={16} aria-hidden="true" /> Sim next game
-            </Button>
-            <Button
-              tone="secondary"
-              disabled={simulating || regularRemaining === 0}
-              onclick={onSimTen}
-            >
-              <FastForward size={16} aria-hidden="true" /> Sim 10
-            </Button>
-          {/if}
-          <button type="button" class="rw-link-btn" onclick={onGoCoaching}>
-            <Gauge size={14} aria-hidden="true" /> Adjust coaching
-          </button>
+        <!-- Crisp Action Footer -->
+        <div class="rw-mc-actions">
+          <div class="rw-mc-sim-group">
+            {#if fixture.phase === 'playoff'}
+              <Button tone="primary" loading={simulating} onclick={onSimPlayoff}>
+                <Play size={16} aria-hidden="true" /> Sim Playoff Game
+              </Button>
+            {:else}
+              <Button tone="primary" loading={simulating} onclick={onSimNext}>
+                <Play size={16} aria-hidden="true" /> Sim Next Game
+              </Button>
+              <Button
+                tone="secondary"
+                disabled={simulating || regularRemaining === 0}
+                onclick={onSimTen}
+              >
+                <FastForward size={15} aria-hidden="true" /> Sim 10
+              </Button>
+            {/if}
+          </div>
+
+          <div class="rw-mc-util-group">
+            <button type="button" class="rw-util-btn" onclick={onGoCoaching}>
+              <Gauge size={13} aria-hidden="true" /> Coaching
+            </button>
+            {#if onGoCalendar}
+              <button type="button" class="rw-util-btn" onclick={onGoCalendar}>
+                <CalendarDays size={13} aria-hidden="true" /> Calendar
+              </button>
+            {/if}
+          </div>
         </div>
       {:else if run.status === 'active' && run.completedRegularSlots >= 82}
+        <h2 id="rw-next-title" class="rw-card-title">Postseason Awaits</h2>
         <p class="rw-empty-copy">
-          The bracket is catching up around your series. Advance the postseason to sync the other
-          series and set your next matchup.
+          The bracket is catching up around your series. Advance to sync other matchups and set your
+          next game.
         </p>
-        <div class="rw-next-actions">
+        <div class="rw-mc-actions">
           <Button tone="primary" loading={simulating} onclick={onSimPlayoff}>
-            <Play size={16} aria-hidden="true" /> Advance postseason
+            <Play size={16} aria-hidden="true" /> Advance Postseason
           </Button>
         </div>
       {:else}
+        <h2 id="rw-next-title" class="rw-card-title">Season Complete</h2>
         <p class="rw-empty-copy">
-          The season is complete. Open the season report for the awards ceremony, fidelity grade,
-          and Real vs Sim comparison.
+          Open the season report for the awards ceremony, fidelity grade, and Real vs Sim ledger.
         </p>
       {/if}
 
@@ -349,20 +395,18 @@
                 ? 'playoff game'
                 : `${progress?.total ?? (regularRemaining >= 10 ? 10 : regularRemaining)} games`}…
             </span>
-            <span class="rw-sim-progress-count">
-              {progress?.completed ?? 0} / {progress?.total ?? 1}
-            </span>
+            <span>{progress?.completed ?? 0} / {progress?.total ?? 1}</span>
           </div>
           <Meter
             value={progress?.completed ?? 0}
             max={Math.max(1, progress?.total ?? 1)}
             ariaLabel="Simulation progress"
-            tone="accent"
+            tone="primary"
             size="sm"
           />
           {#if progress?.latest}
             <p class="rw-sim-progress-latest">
-              Game {progress.latest.slot}: {progress.latest.won ? 'W' : 'L'} vs
+              G{progress.latest.slot}: {progress.latest.won ? 'W' : 'L'} vs
               {progress.latest.opponentAbbreviation} · {progress.latest.userPoints}–{progress.latest
                 .opponentPoints}
             </p>
@@ -371,120 +415,141 @@
       {/if}
     </section>
 
+    <!-- Broadcast Last Game Box Score Card -->
     {#if latestGame !== null && latestResult !== null && latestOpponent !== null && !simulating}
-      <section class="rw-last-game" aria-label="Most recent game">
-        <div class="rw-last-game-score">
-          <span class="rw-last-result" data-won={latestResult.won ? 'true' : 'false'}>
-            {latestResult.won ? 'W' : 'L'}
-          </span>
-          <div>
-            <p class="rw-kicker">
-              Last time out · {latestGame.phase === 'playoff'
-                ? 'Playoffs'
-                : `Game ${latestGame.slot}`}
-            </p>
-            <p class="rw-last-line">
-              <strong>{latestResult.userPoints}–{latestResult.opponentPoints}</strong>
-              <span
-                >{latestGame.homeTeamId === scenario.teamId ? 'vs' : '@'}
-                {latestOpponent.displayName}</span
-              >
+      {@const userHome = latestGame.homeTeamId === scenario.teamId}
+      {@const userQuarters = userHome ? latestGame.home.quarters : latestGame.away.quarters}
+      {@const oppQuarters = userHome ? latestGame.away.quarters : latestGame.home.quarters}
+      <section
+        class="rw-panel rw-last"
+        data-won={latestResult.won ? 'true' : 'false'}
+        aria-label="Most recent game"
+      >
+        <div class="rw-last-head">
+          <div class="rw-last-title-row">
+            <span class="rw-wl-pill" data-won={latestResult.won ? 'true' : 'false'}>
+              {latestResult.won ? 'WIN' : 'LOSS'}
+            </span>
+            <span class="rw-kicker">
+              LAST GAME · {latestGame.phase === 'playoff' ? 'PLAYOFFS' : `GAME ${latestGame.slot}`}
               {#if latestGame.overtimePeriods > 0}
-                <span class="rw-ot-tag">{latestGame.overtimePeriods}OT</span>
-              {/if}
-            </p>
+                · {latestGame.overtimePeriods}OT{/if}
+            </span>
+          </div>
+          <div class="rw-last-score-inline">
+            <RewriteTeamLogo team={userTeam} seasonKey={scenario.seasonKey} size="sm" />
+            <strong class:rw-dim-score={!latestResult.won}>{latestResult.userPoints}</strong>
+            <span class="rw-score-sep">–</span>
+            <strong class:rw-dim-score={latestResult.won}>{latestResult.opponentPoints}</strong>
+            <RewriteTeamLogo team={latestOpponent} seasonKey={scenario.seasonKey} size="sm" />
           </div>
         </div>
-        <div class="rw-last-quarters" aria-label="Quarter scores">
-          {#each latestGame.home.quarters as _, index (index)}
-            <span class="rw-quarter-cell">
-              <em>Q{index + 1}</em>
-              <b
-                >{latestGame.homeTeamId === scenario.teamId
-                  ? latestGame.home.quarters[index]
-                  : latestGame.away.quarters[index]}</b
-              >
-              <i
-                >{latestGame.homeTeamId === scenario.teamId
-                  ? latestGame.away.quarters[index]
-                  : latestGame.home.quarters[index]}</i
-              >
-            </span>
-          {/each}
+
+        <!-- Clean Box-Score Linescore Table -->
+        <div class="rw-linescore-wrap">
+          <table class="rw-linescore">
+            <thead>
+              <tr>
+                <th scope="col">TEAM</th>
+                {#each userQuarters as _, i (i)}
+                  <th scope="col">{i < 4 ? `Q${i + 1}` : `OT${i - 3}`}</th>
+                {/each}
+                <th scope="col" class="rw-ls-total">T</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class:rw-ls-win={latestResult.won}>
+                <th scope="row">{userTeam.abbreviation}</th>
+                {#each userQuarters as pts, i (i)}
+                  <td>{pts}</td>
+                {/each}
+                <td class="rw-ls-total">{latestResult.userPoints}</td>
+              </tr>
+              <tr class:rw-ls-win={!latestResult.won}>
+                <th scope="row">{latestOpponent.abbreviation}</th>
+                {#each oppQuarters as pts, i (i)}
+                  <td>{pts}</td>
+                {/each}
+                <td class="rw-ls-total">{latestResult.opponentPoints}</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
+
         {#if latestStars.length > 0}
-          <div class="rw-last-stars">
+          <div class="rw-last-performers">
             {#each latestStars as star (star.playerId)}
               {@const found = findPlayer(scenario, star.playerId)?.player ?? null}
-              <span class="rw-last-star">
+              <div class="rw-perf-chip">
                 {#if found}
-                  <RewritePlayerFace player={found} size="xs" ring="soft" />
+                  <RewritePlayerFace player={found} size="sm" ring="soft" />
                 {/if}
-                <span><strong>{star.displayName}</strong> {star.line}</span>
-              </span>
+                <div class="rw-perf-copy">
+                  <strong>{star.displayName}</strong>
+                  <span>{star.line}</span>
+                </div>
+              </div>
             {/each}
           </div>
         {/if}
       </section>
     {/if}
 
-    <section class="rw-ledger-card" aria-labelledby="rw-ledger-title">
-      <div class="rw-card-head">
+    <!-- History Pace Line -->
+    <section class="rw-panel" aria-labelledby="rw-ledger-title">
+      <div class="rw-panel-head">
         <div>
-          <p class="rw-kicker">History tracker</p>
-          <h3 id="rw-ledger-title" class="rw-card-title">The pace line</h3>
+          <p class="rw-kicker">HISTORY TRACKER</p>
+          <h3 id="rw-ledger-title" class="rw-card-title">Pace vs Real {scenario.seasonKey}</h3>
         </div>
-        <span class="rw-card-icon" aria-hidden="true"><History size={16} /></span>
+        <span
+          class="rw-pace-delta"
+          data-sign={tracker.delta > 0.5 ? 'up' : tracker.delta < -0.5 ? 'down' : 'even'}
+        >
+          {#if tracker.gamesPlayed === 0}
+            0G
+          {:else}
+            {formatSigned(tracker.delta)}W VS REAL
+          {/if}
+        </span>
       </div>
-      <div class="rw-ledger-rows">
-        <div class="rw-ledger-row rw-ledger-sim">
-          <div class="rw-ledger-row-head">
-            <span class="rw-ledger-label">You · {scenario.seasonKey}</span>
+
+      <div class="rw-ledger">
+        <div class="rw-ledger-row">
+          <div class="rw-ledger-meta">
+            <span>YOU · {userTeam.abbreviation}</span>
             <strong>{tracker.wins}–{tracker.losses}</strong>
           </div>
-          <div class="rw-ledger-track" aria-hidden="true">
-            <span class="rw-ledger-fill rw-ledger-fill-sim" style:width={`${simFill}%`}></span>
-            <span class="rw-ledger-real-tick" style:left={`${realMarker}%`}></span>
+          <div class="rw-ledger-track">
+            <span class="rw-ledger-fill rw-ledger-sim" style:width={`${simFill}%`}></span>
+            <i class="rw-ledger-mark" style:left={`${realMarker}%`}></i>
           </div>
-          <p class="rw-ledger-note">
-            {#if tracker.gamesPlayed === 0}
-              Season not started
-            {:else}
-              Pacing for <strong class="rw-sim-ink">{Math.round(tracker.winPace)}</strong> wins
-              {#if tracker.delta > 0}
-                · <span class="rw-sim-ink">{formatSigned(tracker.delta)} vs real pace</span>
-              {:else if tracker.delta < 0}
-                · <span class="rw-negative-ink">{formatSigned(tracker.delta)} vs real pace</span>
-              {:else}
-                · level with real pace
-              {/if}
-            {/if}
-          </p>
+          <span class="rw-ledger-sub">
+            {tracker.gamesPlayed === 0
+              ? 'Season not started'
+              : `Pacing ${Math.round(tracker.winPace)} wins`}
+          </span>
         </div>
-        <div class="rw-ledger-row rw-ledger-real">
-          <div class="rw-ledger-row-head">
-            <span class="rw-ledger-label">Real {scenario.seasonKey} · {userTeam.displayName}</span>
-            <strong>{tracker.realWins}–{tracker.realLosses}</strong>
+
+        <div class="rw-ledger-row">
+          <div class="rw-ledger-meta">
+            <span class="rw-gold">REAL {scenario.seasonKey}</span>
+            <strong class="rw-gold">{tracker.realWins}–{tracker.realLosses}</strong>
           </div>
-          <div class="rw-ledger-track" aria-hidden="true">
-            <span class="rw-ledger-fill rw-ledger-fill-real" style:width={`${realMarker}%`}></span>
+          <div class="rw-ledger-track">
+            <span class="rw-ledger-fill rw-ledger-real" style:width={`${realMarker}%`}></span>
           </div>
-          <p class="rw-ledger-note">
-            <span class="rw-real-ink">Gold</span> is real history ·
-            <span class="rw-sim-ink">white</span> is your simulation
-          </p>
         </div>
       </div>
     </section>
 
     {#if showBracket}
-      <section class="rw-card" aria-labelledby="rw-bracket-title">
-        <div class="rw-card-head">
+      <section class="rw-panel" aria-labelledby="rw-bracket-title">
+        <div class="rw-panel-head">
           <div>
-            <p class="rw-kicker">Postseason</p>
-            <h3 id="rw-bracket-title" class="rw-card-title">Bracket</h3>
+            <p class="rw-kicker">POSTSEASON</p>
+            <h3 id="rw-bracket-title" class="rw-card-title">Playoff Bracket</h3>
           </div>
-          <span class="rw-card-icon" aria-hidden="true"><Trophy size={16} /></span>
         </div>
         <RewriteBracket
           {scenario}
@@ -494,23 +559,22 @@
       </section>
     {/if}
 
-    <section class="rw-card" aria-labelledby="rw-story-title">
-      <div class="rw-card-head">
+    <!-- Season Story Ledger -->
+    <section class="rw-panel" aria-labelledby="rw-story-title">
+      <div class="rw-panel-head">
         <div>
-          <p class="rw-kicker">Season story</p>
-          <h3 id="rw-story-title" class="rw-card-title">What has happened so far</h3>
+          <p class="rw-kicker">SEASON WIRE</p>
+          <h3 id="rw-story-title" class="rw-card-title">Recent Headlines</h3>
         </div>
-        <span class="rw-card-icon" aria-hidden="true"><Sparkles size={16} /></span>
       </div>
       {#if moments.length === 0}
         <p class="rw-empty-copy">
-          Story moments collect as the season unfolds: comebacks, breakouts, streaks, and
-          record-chase nights.
+          Comebacks, breakouts, streaks, and record-chase nights collect here as the season unfolds.
         </p>
       {:else}
         <ul class="rw-story-list">
           {#each moments as moment (moment.gameId + moment.kind + moment.title)}
-            <li class="rw-story-item" data-kind={moment.kind}>
+            <li class="rw-story-item">
               <span class="rw-story-tag">{moment.gameLabel}</span>
               <div>
                 <p class="rw-story-title">{moment.title}</p>
@@ -523,26 +587,27 @@
     </section>
   </div>
 
-  <aside class="rw-overview-side">
-    <section class="rw-card" aria-labelledby="rw-form-title">
-      <div class="rw-card-head">
+  <!-- RIGHT BROADCAST RAIL -->
+  <aside class="rw-ov-side">
+    <!-- Last 10 Compact Form -->
+    <section class="rw-panel" aria-labelledby="rw-form-title">
+      <div class="rw-panel-head">
         <div>
-          <p class="rw-kicker">Last 10</p>
-          <h3 id="rw-form-title" class="rw-card-title">
+          <p class="rw-kicker">RECENT FORM · LAST 10</p>
+          <h3 id="rw-form-title" class="rw-card-title rw-form-big">
             {lastTen.wins}–{lastTen.losses}
           </h3>
         </div>
-        <span class="rw-card-icon" aria-hidden="true"><Flame size={16} /></span>
       </div>
       {#if recent.length === 0}
-        <p class="rw-empty-copy">No games played yet. Your first result lands here.</p>
+        <p class="rw-empty-copy">No games played yet.</p>
       {:else}
-        <div class="rw-form-pills" aria-label="Recent results, oldest to newest">
+        <div class="rw-form-strip" aria-label="Recent results">
           {#each [...recent].reverse() as game (game.gameId)}
             {@const result = userGameResult(game, scenario.teamId)}
             {#if result}
               <span
-                class="rw-form-pill"
+                class="rw-form-dot"
                 data-won={result.won ? 'true' : 'false'}
                 title={`${result.userPoints}–${result.opponentPoints}`}
               >
@@ -552,18 +617,19 @@
           {/each}
         </div>
         <ul class="rw-form-list">
-          {#each recent.slice(0, 4) as game (game.gameId)}
+          {#each recent.slice(0, 5) as game (game.gameId)}
             {@const result = userGameResult(game, scenario.teamId)}
-            {@const opponentId =
-              game.homeTeamId === scenario.teamId ? game.awayTeamId : game.homeTeamId}
+            {@const oppId = game.homeTeamId === scenario.teamId ? game.awayTeamId : game.homeTeamId}
+            {@const opp = teamOf(scenario, oppId)}
             {#if result}
-              <li>
-                <span class="rw-form-opponent">
-                  {game.homeTeamId === scenario.teamId ? 'vs' : '@'}
-                  {teamOf(scenario, opponentId).abbreviation}
+              <li data-won={result.won ? 'true' : 'false'}>
+                <RewriteTeamLogo team={opp} seasonKey={scenario.seasonKey} size="xs" />
+                <span class="rw-form-opp">
+                  <em>{game.homeTeamId === scenario.teamId ? 'vs' : '@'}</em>
+                  {opp.abbreviation}
                 </span>
                 <span class="rw-form-score" data-won={result.won ? 'true' : 'false'}>
-                  {result.won ? 'W' : 'L'}
+                  <b>{result.won ? 'W' : 'L'}</b>
                   {result.userPoints}–{result.opponentPoints}
                 </span>
               </li>
@@ -573,111 +639,125 @@
       {/if}
     </section>
 
-    <section class="rw-card" aria-labelledby="rw-awards-title">
-      <div class="rw-card-head">
+    <!-- Live Award Board WITH Player Portraits! -->
+    <section class="rw-panel" aria-labelledby="rw-awards-title">
+      <div class="rw-panel-head">
         <div>
-          <p class="rw-kicker">Live races</p>
-          <h3 id="rw-awards-title" class="rw-card-title">Award board</h3>
+          <p class="rw-kicker">LIVE RACES</p>
+          <h3 id="rw-awards-title" class="rw-card-title">Award Board</h3>
         </div>
-        <span class="rw-card-icon" aria-hidden="true"><Trophy size={16} /></span>
+        <Trophy size={16} class="rw-head-glyph" aria-hidden="true" />
       </div>
       <div class="rw-race-list">
         {#each featuredAwards as award (award.id)}
           {@const leader = award.winner ?? award.candidates[0] ?? null}
           {#if leader}
-            <div class="rw-race-item">
-              <div class="rw-race-head">
-                <span class="rw-race-title">{award.title}</span>
-                {#if leader.isUserTeam}
-                  <span class="rw-race-user">Your team</span>
+            {@const face = findPlayer(scenario, leader.playerId)?.player ?? null}
+            <div class="rw-race-item" data-user={leader.isUserTeam ? 'true' : undefined}>
+              <div class="rw-race-face">
+                {#if face}
+                  <RewritePlayerFace
+                    player={face}
+                    size="sm"
+                    ring={leader.isUserTeam ? 'lime' : 'soft'}
+                  />
                 {/if}
               </div>
-              <p class="rw-race-leader">{leader.displayName}</p>
-              <p class="rw-race-line">{leader.statLine}</p>
-              <p class="rw-race-summary">{leader.summary}</p>
+              <div class="rw-race-copy">
+                <div class="rw-race-head">
+                  <span class="rw-race-label">{award.title}</span>
+                  {#if leader.isUserTeam}
+                    <span class="rw-race-you">YOUR TEAM</span>
+                  {/if}
+                </div>
+                <p class="rw-race-name">{leader.displayName}</p>
+                <p class="rw-race-stat">{leader.statLine}</p>
+              </div>
             </div>
           {/if}
         {/each}
       </div>
-      <button type="button" class="rw-link-btn rw-link-btn-wide" onclick={onGoLeague}>
-        View every award and leaderboard <ChevronRight size={14} aria-hidden="true" />
+      <button type="button" class="rw-panel-cta" onclick={onGoLeague}>
+        <span>ALL AWARDS &amp; LEADERS</span>
+        <ChevronRight size={14} aria-hidden="true" />
       </button>
     </section>
 
-    <section class="rw-card" aria-labelledby="rw-standings-title">
-      <div class="rw-card-head">
+    <!-- Standings Snapshot -->
+    <section class="rw-panel" aria-labelledby="rw-standings-title">
+      <div class="rw-panel-head">
         <div>
           <p class="rw-kicker">
-            {scenario.conference === 'east' ? 'Eastern' : 'Western'} Conference
+            {scenario.conference === 'east' ? 'EASTERN' : 'WESTERN'} CONFERENCE
           </p>
-          <h3 id="rw-standings-title" class="rw-card-title">Standings snapshot</h3>
+          <h3 id="rw-standings-title" class="rw-card-title">Standings</h3>
         </div>
-        <span class="rw-card-icon" aria-hidden="true"><Activity size={16} /></span>
       </div>
-      <div class="rw-standings-mini" role="table" aria-label="Conference standings snapshot">
-        <div class="rw-standings-mini-row rw-standings-mini-head" role="row">
+      <div class="rw-st-table" role="table" aria-label="Conference standings snapshot">
+        <div class="rw-st-row rw-st-head" role="row">
           <span role="columnheader">#</span>
-          <span role="columnheader">Team</span>
-          <span role="columnheader" class="rw-sim-ink">Sim</span>
-          <span role="columnheader" class="rw-real-ink">Real</span>
+          <span role="columnheader">TEAM</span>
+          <span role="columnheader">SIM</span>
+          <span role="columnheader" class="rw-gold">REAL</span>
         </div>
         {#each standingsSnapshot as row (row.teamId)}
           <div
-            class="rw-standings-mini-row"
+            class="rw-st-row"
             role="row"
             data-user={row.isUserTeam ? 'true' : undefined}
             data-cutoff={row.seed === 8 ? 'true' : undefined}
           >
-            <span role="cell" class="rw-standings-seed">{row.seed}</span>
-            <span role="cell" class="rw-standings-team">
+            <span role="cell" class="rw-st-seed">{row.seed}</span>
+            <span role="cell" class="rw-st-team">
               <RewriteTeamLogo
                 team={teamOf(scenario, row.teamId)}
                 seasonKey={scenario.seasonKey}
                 size="xs"
               />
-              <span class="rw-standings-abbr">{row.abbreviation}</span>
-              <span class="rw-standings-name">{row.displayName}</span>
+              <strong>{row.abbreviation}</strong>
             </span>
-            <span role="cell" class="rw-standings-sim">{row.wins}–{row.losses}</span>
-            <span role="cell" class="rw-standings-real">{row.realWins}–{row.realLosses}</span>
+            <span role="cell" class="rw-st-sim">{row.wins}–{row.losses}</span>
+            <span role="cell" class="rw-st-real">{row.realWins}–{row.realLosses}</span>
           </div>
         {/each}
       </div>
-      <button type="button" class="rw-link-btn rw-link-btn-wide" onclick={onGoLeague}>
-        Full standings <ChevronRight size={14} aria-hidden="true" />
+      <button type="button" class="rw-panel-cta" onclick={onGoLeague}>
+        <span>FULL STANDINGS</span>
+        <ChevronRight size={14} aria-hidden="true" />
       </button>
     </section>
 
-    <section class="rw-card rw-training-summary" aria-labelledby="rw-training-title">
-      <div class="rw-card-head">
+    <!-- Team Condition Summary -->
+    <section class="rw-panel" aria-labelledby="rw-training-title">
+      <div class="rw-panel-head">
         <div>
-          <p class="rw-kicker">Team condition</p>
-          <h3 id="rw-training-title" class="rw-card-title">
+          <p class="rw-kicker">TEAM CONDITION</p>
+          <h3 id="rw-training-title" class="rw-card-title rw-cond-title">
             {trainingLabel(userHealth?.trainingLoad ?? 0)}
           </h3>
         </div>
-        <span class="rw-card-icon" aria-hidden="true"><Gauge size={16} /></span>
       </div>
-      <dl class="rw-condition-grid">
-        <div>
-          <dt>Identity Fit</dt>
-          <dd>{Math.round(run.identityFit)}%</dd>
+      <div class="rw-cond-grid">
+        <div class="rw-cond-cell">
+          <span>IDENTITY FIT</span>
+          <strong>{Math.round(run.identityFit)}%</strong>
         </div>
-        <div>
-          <dt>Playbook Mastery</dt>
-          <dd>{Math.round(run.playbookMastery)}%</dd>
+        <div class="rw-cond-cell">
+          <span>MASTERY</span>
+          <strong>{Math.round(run.playbookMastery)}%</strong>
         </div>
-        <div>
-          <dt>Training load</dt>
-          <dd>{Math.round(userHealth?.trainingLoad ?? 0)} / 100</dd>
+        <div class="rw-cond-cell">
+          <span>LOAD</span>
+          <strong>{Math.round(userHealth?.trainingLoad ?? 0)}/100</strong>
         </div>
-        <div>
-          <dt>Current system</dt>
-          <dd>{systemName(run.coaching.systemId)}</dd>
+        <div class="rw-cond-cell">
+          <span>SYSTEM</span>
+          <strong class="rw-cond-sys">{systemName(run.coaching.systemId)}</strong>
         </div>
-      </dl>
-      <button type="button" class="rw-link-btn rw-link-btn-wide" onclick={onGoCoaching}>
-        Open coaching <ArrowRight size={14} aria-hidden="true" />
+      </div>
+      <button type="button" class="rw-panel-cta" onclick={onGoCoaching}>
+        <span>OPEN COACHING</span>
+        <ChevronRight size={14} aria-hidden="true" />
       </button>
     </section>
   </aside>
@@ -686,605 +766,752 @@
 <style>
   .rw-kicker {
     margin: 0;
-    color: #93a2b1;
+    color: var(--rw-dim);
     font-family: var(--font-mono);
-    font-size: 0.62rem;
-    font-weight: 700;
-    letter-spacing: 0.11em;
-    line-height: 1.4;
+    font-size: 0.56rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
     text-transform: uppercase;
   }
 
-  .rw-sim-ink {
-    color: #f5f1e8;
+  .rw-gold {
+    color: var(--rw-real) !important;
   }
 
-  .rw-real-ink {
-    color: #e7b04b;
-  }
-
-  .rw-negative-ink {
-    color: #f08a7a;
-  }
-
-  .rw-overview {
+  .rw-ov {
     display: grid;
-    gap: 1.1rem;
+    gap: 0.85rem;
+    color: var(--rw-ink);
   }
 
   @media (min-width: 1024px) {
-    .rw-overview {
-      grid-template-columns: minmax(0, 1.55fr) minmax(19rem, 0.9fr);
+    .rw-ov {
+      grid-template-columns: minmax(0, 1.62fr) minmax(19rem, 0.92fr);
       align-items: start;
     }
   }
 
-  .rw-overview-main,
-  .rw-overview-side {
+  .rw-ov-main,
+  .rw-ov-side {
     display: grid;
-    gap: 1.1rem;
+    gap: 0.85rem;
     min-width: 0;
   }
 
-  .rw-next-card,
-  .rw-card,
-  .rw-last-game {
+  /* Shared Clean Broadcast Panel */
+  .rw-panel {
     min-width: 0;
-    border: 1px solid #26323e;
-    border-radius: 0.8rem;
-    background: #10161d;
-    color: #f3efe6;
+    padding: 0.95rem 1rem;
+    border: 1px solid var(--rw-line);
+    border-radius: 0.25rem;
+    background: var(--rw-bg-elev);
   }
 
-  .rw-next-card {
-    display: grid;
-    gap: 0.9rem;
-    padding: 1.25rem;
-    border-color: color-mix(in oklab, var(--rw-accent) 28%, #26323e);
-    background:
-      radial-gradient(
-        90% 100% at 100% 0%,
-        color-mix(in oklab, var(--rw-accent) 13%, transparent) 0%,
-        transparent 48%
-      ),
-      #10161d;
-  }
-
-  .rw-next-head {
+  .rw-panel-head {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-  }
-
-  .rw-next-title {
-    margin: 0.25rem 0 0;
-    color: #f5f1e8;
-    font-family: var(--font-display);
-    font-size: clamp(2rem, 4vw, 2.9rem);
-    font-weight: 800;
-    letter-spacing: 0.008em;
-    line-height: 0.95;
-    text-transform: uppercase;
-  }
-
-  .rw-next-matchup {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
-    padding: 0.35rem 0.55rem;
-    border: 1px solid #2b3946;
-    border-radius: 0.5rem;
-    background: rgb(8 13 18 / 0.45);
-  }
-
-  .rw-next-vs {
-    color: #93a2b1;
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
-    font-weight: 700;
-    text-transform: uppercase;
-  }
-
-  .rw-next-meta-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.45rem 1rem;
-    align-items: center;
-  }
-
-  .rw-next-meta {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    color: #b7c3ce;
-    font-size: 0.76rem;
-  }
-
-  .rw-next-meta-sep {
-    color: #596a7a;
-  }
-
-  .rw-tendency-compare {
-    display: grid;
-    gap: 1px;
-    overflow: hidden;
-    border: 1px solid #24313d;
-    border-radius: 0.55rem;
-    background: #24313d;
-  }
-
-  .rw-tendency-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 4rem 4rem;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.42rem 0.65rem;
-    background: #0d141b;
-    color: #b8c4cf;
-    font-size: 0.76rem;
-    text-align: right;
-  }
-
-  .rw-tendency-row span:first-child {
-    text-align: left;
-  }
-
-  .rw-tendency-row strong {
-    color: #e7edf2;
-    font-family: var(--font-display);
-    font-size: 1.02rem;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: 0.02em;
-  }
-
-  .rw-tendency-head {
-    color: #8c9baa;
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 700;
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
-  }
-
-  .rw-emphasis {
-    display: grid;
-    gap: 0.55rem;
-    padding: 0.75rem 0.8rem;
-    border: 1px solid #23303c;
-    border-radius: 0.55rem;
-    background: rgb(8 13 18 / 0.42);
-  }
-
-  .rw-emphasis-head {
-    display: flex;
-    flex-wrap: wrap;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 0.4rem 0.75rem;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
   }
 
-  .rw-emphasis-label {
-    margin: 0;
-    color: #f3efe6;
+  .rw-card-title {
+    margin: 0.15rem 0 0;
+    color: var(--rw-ink);
     font-family: var(--font-display);
-    font-size: 1rem;
-    font-weight: 700;
-    letter-spacing: 0.035em;
+    font-size: 1.35rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
     line-height: 1;
     text-transform: uppercase;
   }
 
-  .rw-emphasis-hint {
-    margin: 0.25rem 0 0;
-    color: #9eacba;
-    font-size: 0.74rem;
-    line-height: 1.45;
-  }
-
-  .rw-emphasis-options {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem;
-  }
-
-  .rw-emphasis-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-    min-height: 2rem;
-    padding: 0.3rem 0.55rem;
-    border: 1px solid #2c3a47;
-    border-radius: 0.4rem;
-    background: #131c25;
-    color: #b9c5d0;
-    font-family: var(--font-display);
-    font-size: 0.84rem;
-    font-weight: 700;
-    letter-spacing: 0.03em;
-    text-transform: uppercase;
-    cursor: pointer;
-    outline: none;
-    transition:
-      border-color 150ms ease,
-      background-color 150ms ease,
-      color 150ms ease;
-  }
-
-  .rw-emphasis-pill:hover {
-    border-color: #46596b;
-    color: #f3efe6;
-  }
-
-  .rw-emphasis-pill:focus-visible {
-    outline: 2px solid var(--color-ring);
-    outline-offset: 2px;
-  }
-
-  .rw-emphasis-pill[data-active='true'] {
-    border-color: color-mix(in oklab, var(--rw-accent) 65%, white 12%);
-    background: color-mix(in oklab, var(--rw-accent) 22%, #131c25);
-    color: #fff;
-  }
-
-  .rw-emphasis-pill[data-override='true'] {
-    box-shadow: 0 0 0 1px color-mix(in oklab, var(--rw-accent) 55%, transparent);
-  }
-
-  .rw-emphasis-default-tag {
-    color: #93a2b1;
-    font-family: var(--font-mono);
-    font-size: 0.5rem;
-    letter-spacing: 0.06em;
-  }
-
-  .rw-link-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.35rem;
-    min-height: 2rem;
-    padding: 0.25rem 0.1rem;
-    border: 0;
-    background: transparent;
-    color: #b9c5d0;
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    cursor: pointer;
-    outline: none;
-    text-decoration: underline;
-    text-decoration-color: transparent;
-    text-underline-offset: 3px;
-    transition:
-      color 150ms ease,
-      text-decoration-color 150ms ease;
-  }
-
-  .rw-link-btn:hover {
-    color: #fff;
-    text-decoration-color: currentColor;
-  }
-
-  .rw-link-btn:focus-visible {
-    outline: 2px solid var(--color-ring);
-    outline-offset: 2px;
-    border-radius: 0.25rem;
-  }
-
-  .rw-link-btn-wide {
-    justify-content: space-between;
-    width: 100%;
-    margin-top: 0.55rem;
-    padding-top: 0.55rem;
-    border-top: 1px solid #1e2a35;
-    text-decoration: none;
-  }
-
-  .rw-rest-note {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.45rem;
-    margin: 0;
-    padding: 0.55rem 0.65rem;
-    border: 1px solid rgb(231 176 75 / 0.32);
-    border-radius: 0.45rem;
-    background: rgb(231 176 75 / 0.07);
-    color: #efd59e;
-    font-size: 0.76rem;
-    line-height: 1.45;
-  }
-
-  .rw-rest-note :global(svg) {
-    flex: none;
-    margin-top: 0.1rem;
-  }
-
-  .rw-next-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-    padding-top: 0.15rem;
+  :global(.rw-head-glyph) {
+    color: var(--rw-real);
+    opacity: 0.85;
   }
 
   .rw-empty-copy {
     margin: 0;
-    color: #93a2b1;
-    font-size: 0.8rem;
-    line-height: 1.55;
+    color: var(--rw-muted);
+    font-size: 0.78rem;
+    line-height: 1.5;
   }
 
+  /* HERO MATCHUP CARD */
+  .rw-matchup-card {
+    display: grid;
+    gap: 0.95rem;
+    padding: 1rem 1.1rem;
+    border: 1px solid var(--rw-line-strong);
+    border-top: 3px solid #1968b8;
+    border-radius: 0.28rem;
+    background:
+      radial-gradient(60% 80% at 8% 0%, rgb(25 104 184 / 0.16) 0%, transparent 65%),
+      linear-gradient(180deg, #1a1c24 0%, #13141a 100%);
+  }
+
+  .rw-matchup-card[data-venue='away'] {
+    border-top-color: #b91c43;
+    background:
+      radial-gradient(60% 80% at 92% 0%, rgb(185 28 67 / 0.18) 0%, transparent 65%),
+      linear-gradient(180deg, #1a1c24 0%, #13141a 100%);
+  }
+
+  .rw-mc-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.45rem;
+  }
+
+  .rw-mc-eyebrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .rw-mc-badge {
+    padding: 0.14rem 0.45rem;
+    border-radius: 0.14rem;
+    font-family: var(--font-mono);
+    font-size: 0.54rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    background: #1968b8;
+    color: #ffffff;
+  }
+
+  .rw-mc-badge[data-venue='away'] {
+    background: #b91c43;
+  }
+
+  .rw-mc-meta,
+  .rw-mc-seed {
+    color: var(--rw-muted);
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+  }
+
+  /* Broadcast Versus Banner */
+  .rw-mc-versus {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 0.85rem;
+    border: 1px solid var(--rw-line-soft);
+    border-radius: 0.22rem;
+    background: rgb(10 11 15 / 0.55);
+  }
+
+  .rw-mc-side {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+  }
+
+  .rw-mc-side-opp {
+    justify-content: flex-end;
+  }
+
+  .rw-mc-side-copy {
+    display: grid;
+    min-width: 0;
+    line-height: 1.08;
+  }
+
+  .rw-mc-side-copy-right {
+    justify-items: end;
+    text-align: right;
+  }
+
+  .rw-mc-abbr {
+    color: var(--rw-muted);
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+  }
+
+  .rw-mc-name {
+    font-family: var(--font-display);
+    font-size: clamp(1.1rem, 2.3vw, 1.55rem);
+    font-weight: 800;
+    text-transform: uppercase;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 560px) {
+    .rw-mc-name {
+      display: none;
+    }
+    .rw-mc-abbr {
+      color: #ffffff;
+      font-family: var(--font-display);
+      font-size: 1.35rem;
+      line-height: 1;
+    }
+  }
+
+  .rw-mc-rec {
+    margin-top: 0.16rem;
+    color: #dcdfe6;
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    font-weight: 700;
+  }
+
+  .rw-mc-center {
+    display: grid;
+    place-items: center;
+  }
+
+  .rw-mc-vs {
+    padding: 0.2rem 0.48rem;
+    border: 1px solid var(--rw-line-strong);
+    border-radius: 0.16rem;
+    color: var(--rw-muted);
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+  }
+
+  /* Head-to-Head Tug-of-War Bars */
+  .rw-h2h {
+    display: grid;
+    gap: 0.52rem;
+    padding: 0.75rem 0.9rem;
+    border: 1px solid var(--rw-line-soft);
+    border-radius: 0.22rem;
+    background: #111218;
+  }
+
+  .rw-h2h-row {
+    display: grid;
+    grid-template-columns: 3.4rem minmax(0, 1fr) 3.4rem;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .rw-h2h-val {
+    font-family: var(--font-display);
+    font-size: 1.15rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: var(--rw-muted);
+    line-height: 1;
+  }
+
+  .rw-h2h-val-r {
+    text-align: right;
+  }
+
+  .rw-h2h-val[data-lead='true'] {
+    color: #ffffff;
+  }
+
+  .rw-h2h-mid {
+    display: grid;
+    gap: 0.22rem;
+  }
+
+  .rw-h2h-label {
+    color: var(--rw-dim);
+    font-family: var(--font-mono);
+    font-size: 0.52rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-align: center;
+  }
+
+  .rw-h2h-bar {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    height: 0.42rem;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .rw-h2h-bar::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: -1px;
+    bottom: -1px;
+    width: 2px;
+    background: rgb(255 255 255 / 0.35);
+    transform: translateX(-50%);
+  }
+
+  .rw-h2h-left,
+  .rw-h2h-right {
+    display: block;
+    height: 100%;
+    background: #252834;
+    border-radius: 999px;
+    transition: width 240ms ease;
+  }
+
+  .rw-h2h-left {
+    justify-self: end;
+  }
+
+  .rw-h2h-right {
+    justify-self: start;
+  }
+
+  .rw-h2h-left[data-lead='true'] {
+    background: var(--rw-lime);
+  }
+
+  .rw-h2h-right[data-lead='true'] {
+    background: #60a5fa;
+  }
+
+  /* Connected Emphasis Bar */
+  .rw-emp {
+    display: grid;
+    gap: 0.45rem;
+  }
+
+  .rw-emp-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.3rem 0.7rem;
+  }
+
+  .rw-emp-title {
+    color: var(--rw-ink);
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+  }
+
+  .rw-emp-hint {
+    color: var(--rw-muted);
+    font-size: 0.72rem;
+  }
+
+  .rw-inline-reset {
+    margin-left: auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--rw-lime);
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .rw-emp-bar {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.16rem;
+    padding: 0.2rem;
+    border: 1px solid var(--rw-line);
+    border-radius: 0.24rem;
+    background: #0d0e13;
+  }
+
+  @media (max-width: 640px) {
+    .rw-emp-bar {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .rw-emp-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.08rem;
+    min-height: 2.35rem;
+    padding: 0.32rem 0.4rem;
+    border: 0;
+    border-radius: 0.16rem;
+    background: transparent;
+    color: var(--rw-muted);
+    font-family: var(--font-display);
+    font-size: 0.8rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    line-height: 1.05;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition:
+      background-color 120ms ease,
+      color 120ms ease;
+  }
+
+  .rw-emp-btn:hover:not([data-active='true']) {
+    background: rgb(255 255 255 / 0.06);
+    color: #f8f9fb;
+  }
+
+  .rw-emp-btn[data-active='true'] {
+    background: #d4f536;
+    color: #0b0d10;
+  }
+
+  .rw-emp-def {
+    color: var(--rw-dim);
+    font-family: var(--font-mono);
+    font-size: 0.45rem;
+    font-style: normal;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+  }
+
+  .rw-emp-btn[data-active='true'] .rw-emp-def {
+    color: rgb(11 13 16 / 0.65);
+  }
+
+  /* Rest Banner */
+  .rw-rest-banner {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0.52rem 0.7rem;
+    border-left: 3px solid var(--rw-warn);
+    border-radius: 0.16rem;
+    background: rgb(245 158 11 / 0.1);
+    color: #fcd34d;
+    font-size: 0.74rem;
+    line-height: 1.4;
+  }
+
+  /* Matchup Action Bar */
+  .rw-mc-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem 1rem;
+    padding-top: 0.25rem;
+  }
+
+  .rw-mc-sim-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .rw-mc-util-group {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .rw-util-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.32rem;
+    min-height: 2.15rem;
+    padding: 0.32rem 0.6rem;
+    border: 1px solid var(--rw-line);
+    border-radius: 0.2rem;
+    background: transparent;
+    color: var(--rw-muted);
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition:
+      color 120ms ease,
+      border-color 120ms ease;
+  }
+
+  .rw-util-btn:hover {
+    color: #ffffff;
+    border-color: var(--rw-line-strong);
+  }
+
+  /* Sim Progress */
   .rw-sim-progress {
     display: grid;
     gap: 0.4rem;
-    padding: 0.7rem 0.8rem;
-    border: 1px solid #2a3947;
-    border-radius: 0.5rem;
-    background: #0c1319;
+    padding: 0.65rem 0.75rem;
+    border: 1px solid rgb(212 245 54 / 0.3);
+    border-radius: 0.2rem;
+    background: #0d0e13;
   }
 
   .rw-sim-progress-head {
     display: flex;
     justify-content: space-between;
-    gap: 0.75rem;
-    color: #d6dee6;
-    font-size: 0.78rem;
-    font-weight: 600;
-  }
-
-  .rw-sim-progress-count {
     font-family: var(--font-mono);
-    font-size: 0.68rem;
-    color: #a5b3c0;
+    font-size: 0.62rem;
+    font-weight: 700;
+    color: #dcdfe6;
   }
 
   .rw-sim-progress-latest {
     margin: 0;
-    color: #93a2b1;
+    color: var(--rw-muted);
     font-family: var(--font-mono);
-    font-size: 0.62rem;
-    text-transform: uppercase;
+    font-size: 0.58rem;
   }
 
-  .rw-last-game {
+  /* Last Game Box Score Card */
+  .rw-last {
     display: grid;
-    gap: 0.65rem;
-    padding: 0.95rem 1.05rem;
+    gap: 0.75rem;
+    border-left: 3px solid var(--rw-good);
   }
 
-  .rw-last-game-score {
+  .rw-last[data-won='false'] {
+    border-left-color: var(--rw-bad);
+  }
+
+  .rw-last-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+  }
+
+  .rw-last-title-row {
     display: flex;
     align-items: center;
-    gap: 0.65rem;
+    gap: 0.5rem;
   }
 
-  .rw-last-result {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 2.1rem;
-    height: 2.1rem;
-    border-radius: 0.4rem;
-    background: #1c2833;
-    color: #f5f1e8;
-    font-family: var(--font-display);
-    font-size: 1.2rem;
-    font-weight: 800;
-  }
-
-  .rw-last-result[data-won='true'] {
-    background: #1f6b4a;
-  }
-
-  .rw-last-result[data-won='false'] {
-    background: #6a2a2a;
-  }
-
-  .rw-last-line {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.4rem;
-    margin: 0.15rem 0 0;
-    color: #b7c3ce;
-    font-size: 0.8rem;
-  }
-
-  .rw-last-line strong {
-    color: #f5f1e8;
-    font-family: var(--font-display);
-    font-size: 1.25rem;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .rw-ot-tag {
-    padding: 0.1rem 0.3rem;
-    border-radius: 999px;
-    background: #263542;
-    color: #d5dde5;
+  .rw-wl-pill {
+    padding: 0.14rem 0.45rem;
+    border-radius: 0.14rem;
     font-family: var(--font-mono);
-    font-size: 0.55rem;
-    font-weight: 700;
+    font-size: 0.54rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
   }
 
-  .rw-last-quarters {
+  .rw-wl-pill[data-won='true'] {
+    background: #16a34a;
+    color: #ffffff;
+  }
+
+  .rw-wl-pill[data-won='false'] {
+    background: #b91c1c;
+    color: #ffffff;
+  }
+
+  .rw-last-score-inline {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem;
+    align-items: center;
+    gap: 0.45rem;
+    font-family: var(--font-display);
+    font-size: 1.55rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
   }
 
-  .rw-quarter-cell {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 0.25rem;
-    padding: 0.24rem 0.42rem;
-    border: 1px solid #24313d;
-    border-radius: 0.35rem;
-    background: #0c1319;
+  .rw-dim-score {
+    color: var(--rw-dim);
+  }
+
+  .rw-score-sep {
+    color: var(--rw-dim);
+    font-size: 0.9em;
+  }
+
+  .rw-linescore-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--rw-line-soft);
+    border-radius: 0.2rem;
+    background: #111218;
+  }
+
+  .rw-linescore {
+    width: 100%;
+    border-collapse: collapse;
     font-family: var(--font-mono);
     font-size: 0.64rem;
     font-variant-numeric: tabular-nums;
   }
 
-  .rw-quarter-cell em {
-    color: #718393;
-    font-style: normal;
+  .rw-linescore th,
+  .rw-linescore td {
+    padding: 0.4rem 0.55rem;
+    text-align: center;
+    border-bottom: 1px solid var(--rw-line-soft);
   }
 
-  .rw-quarter-cell b {
-    color: #f5f1e8;
-    font-weight: 700;
+  .rw-linescore tbody tr:last-child th,
+  .rw-linescore tbody tr:last-child td {
+    border-bottom: 0;
   }
 
-  .rw-quarter-cell i {
-    color: #8a99a8;
-    font-style: normal;
+  .rw-linescore thead th {
+    color: var(--rw-dim);
+    font-size: 0.54rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
   }
 
-  .rw-last-stars {
-    display: grid;
-    gap: 0.3rem;
-    color: #9eacba;
-    font-size: 0.74rem;
+  .rw-linescore th:first-child {
+    text-align: left;
+    color: var(--rw-ink);
+    font-weight: 800;
   }
 
-  .rw-last-star {
+  .rw-linescore td {
+    color: var(--rw-muted);
+  }
+
+  .rw-linescore tr.rw-ls-win td {
+    color: #ffffff;
+  }
+
+  .rw-ls-total {
+    font-weight: 800 !important;
+    color: #ffffff !important;
+    border-left: 1px solid var(--rw-line-soft);
+  }
+
+  .rw-last-performers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .rw-perf-chip {
     display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
+    gap: 0.5rem;
+    padding: 0.35rem 0.6rem 0.35rem 0.35rem;
+    border: 1px solid var(--rw-line-soft);
+    border-radius: 0.22rem;
+    background: #111218;
   }
 
-  .rw-last-stars strong {
-    color: #e7edf2;
+  .rw-perf-copy {
+    display: grid;
+    line-height: 1.18;
+  }
+
+  .rw-perf-copy strong {
+    font-size: 0.74rem;
     font-weight: 700;
+    color: #f8f9fb;
   }
 
-  .rw-card {
-    display: grid;
-    gap: 0.75rem;
-    align-content: start;
-    padding: 1rem 1.05rem;
+  .rw-perf-copy span {
+    color: var(--rw-muted);
+    font-family: var(--font-mono);
+    font-size: 0.54rem;
   }
 
-  .rw-card-head {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 0.75rem;
-  }
-
-  .rw-card-title {
-    margin: 0.2rem 0 0;
-    color: #f3efe6;
-    font-family: var(--font-display);
-    font-size: 1.5rem;
+  /* Pace Line */
+  .rw-pace-delta {
+    padding: 0.16rem 0.42rem;
+    border-radius: 0.14rem;
+    background: #232632;
+    color: var(--rw-muted);
+    font-family: var(--font-mono);
+    font-size: 0.54rem;
     font-weight: 800;
-    letter-spacing: 0.015em;
-    line-height: 1;
-    text-transform: uppercase;
   }
 
-  .rw-card-icon {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 2rem;
-    height: 2rem;
-    border: 1px solid #2a3845;
-    border-radius: 0.45rem;
-    color: #9eacba;
-    background: #0d141b;
+  .rw-pace-delta[data-sign='up'] {
+    background: rgb(34 197 94 / 0.16);
+    color: #4ade80;
   }
 
-  .rw-ledger-rows {
+  .rw-pace-delta[data-sign='down'] {
+    background: rgb(239 68 68 / 0.16);
+    color: #f87171;
+  }
+
+  .rw-ledger {
     display: grid;
-    gap: 0.75rem;
+    gap: 0.7rem;
   }
 
   .rw-ledger-row {
     display: grid;
-    gap: 0.35rem;
+    gap: 0.28rem;
   }
 
-  .rw-ledger-row-head {
+  .rw-ledger-meta {
     display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
     justify-content: space-between;
-    gap: 0.5rem;
-  }
-
-  .rw-ledger-label {
-    color: #aebbc7;
+    align-items: baseline;
     font-family: var(--font-mono);
-    font-size: 0.65rem;
+    font-size: 0.6rem;
     font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
+    color: var(--rw-muted);
   }
 
-  .rw-ledger-row-head strong {
+  .rw-ledger-meta strong {
     font-family: var(--font-display);
-    font-size: 1.55rem;
-    font-variant-numeric: tabular-nums;
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: #ffffff;
     line-height: 1;
-  }
-
-  .rw-ledger-sim .rw-ledger-row-head strong {
-    color: #f5f1e8;
-  }
-
-  .rw-ledger-real .rw-ledger-row-head strong {
-    color: #e7b04b;
   }
 
   .rw-ledger-track {
     position: relative;
-    height: 0.55rem;
-    overflow: visible;
+    height: 0.45rem;
     border-radius: 999px;
-    background: #1a2631;
+    background: #252834;
   }
 
   .rw-ledger-fill {
     display: block;
     height: 100%;
     border-radius: 999px;
-    transition: width 320ms var(--ease-out, ease-out);
   }
 
-  .rw-ledger-fill-sim {
-    background: #f5f1e8;
+  .rw-ledger-sim {
+    background: linear-gradient(90deg, #94e829, #d4f536);
   }
 
-  .rw-ledger-fill-real {
-    background: #e7b04b;
+  .rw-ledger-real {
+    background: #f5b82e;
   }
 
-  .rw-ledger-real-tick {
+  .rw-ledger-mark {
     position: absolute;
-    top: -0.22rem;
-    bottom: -0.22rem;
+    top: -0.18rem;
+    bottom: -0.18rem;
     width: 2px;
-    border-radius: 999px;
-    background: #e7b04b;
-    box-shadow: 0 0 0 2px #10161d;
+    background: #f5b82e;
+    box-shadow: 0 0 0 2px #16171d;
   }
 
-  .rw-ledger-note {
-    margin: 0;
-    color: #93a2b1;
-    font-size: 0.76rem;
-    line-height: 1.45;
+  .rw-ledger-sub {
+    color: var(--rw-dim);
+    font-family: var(--font-mono);
+    font-size: 0.54rem;
   }
 
+  /* Headlines */
   .rw-story-list {
     display: grid;
-    gap: 0.75rem;
+    gap: 0.6rem;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -1295,284 +1522,338 @@
     grid-template-columns: auto minmax(0, 1fr);
     gap: 0.65rem;
     align-items: start;
+    padding-bottom: 0.55rem;
+    border-bottom: 1px solid var(--rw-line-soft);
+  }
+
+  .rw-story-item:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
   }
 
   .rw-story-tag {
-    padding: 0.2rem 0.4rem;
-    border: 1px solid #2e3d4b;
-    border-radius: 0.3rem;
-    color: #aebbc7;
+    padding: 0.16rem 0.36rem;
+    border-radius: 0.14rem;
+    background: #232632;
+    color: var(--rw-lime);
     font-family: var(--font-mono);
-    font-size: 0.56rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
+    font-size: 0.52rem;
+    font-weight: 800;
     white-space: nowrap;
   }
 
   .rw-story-title {
     margin: 0;
-    color: #eef2f6;
-    font-size: 0.84rem;
+    font-size: 0.8rem;
     font-weight: 700;
-    line-height: 1.35;
+    color: #f8f9fb;
   }
 
   .rw-story-detail {
-    margin: 0.15rem 0 0;
-    color: #93a2b1;
-    font-size: 0.76rem;
-    line-height: 1.45;
+    margin: 0.12rem 0 0;
+    color: var(--rw-muted);
+    font-size: 0.72rem;
   }
 
-  .rw-form-pills {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.3rem;
+  /* RIGHT RAIL: FORM */
+  .rw-form-big {
+    font-size: 1.7rem;
   }
 
-  .rw-form-pill {
+  .rw-form-strip {
+    display: grid;
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    gap: 0.22rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .rw-form-dot {
     display: grid;
     place-items: center;
-    width: 1.7rem;
-    height: 1.7rem;
-    border-radius: 0.35rem;
-    background: #1a2631;
-    color: #d5dde5;
-    font-family: var(--font-display);
-    font-size: 0.9rem;
+    height: 1.3rem;
+    border-radius: 0.14rem;
+    font-family: var(--font-mono);
+    font-size: 0.52rem;
     font-weight: 800;
-    line-height: 1;
   }
 
-  .rw-form-pill[data-won='true'] {
-    background: #1f6b4a;
-    color: #fff;
+  .rw-form-dot[data-won='true'] {
+    background: #16a34a;
+    color: #ffffff;
   }
 
-  .rw-form-pill[data-won='false'] {
-    background: #59262a;
-    color: #f0c9c5;
+  .rw-form-dot[data-won='false'] {
+    background: rgb(239 68 68 / 0.26);
+    color: #fca5a5;
   }
 
   .rw-form-list {
     display: grid;
-    gap: 0.35rem;
+    gap: 0.28rem;
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
   .rw-form-list li {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.75rem;
-    color: #93a2b1;
-    font-size: 0.76rem;
+    display: grid;
+    grid-template-columns: 1.45rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.32rem 0.45rem;
+    border-left: 2px solid #2e3240;
+    border-radius: 0.14rem;
+    background: #111218;
   }
 
-  .rw-form-opponent {
+  .rw-form-list li[data-won='true'] {
+    border-left-color: #22c55e;
+  }
+
+  .rw-form-list li[data-won='false'] {
+    border-left-color: #dc2626;
+  }
+
+  .rw-form-opp {
     font-family: var(--font-display);
-    font-size: 0.95rem;
-    font-weight: 700;
+    font-size: 0.92rem;
+    font-weight: 800;
     letter-spacing: 0.03em;
-    color: #d5dde5;
+  }
+
+  .rw-form-opp em {
+    margin-right: 0.22rem;
+    color: var(--rw-dim);
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
+    font-style: normal;
   }
 
   .rw-form-score {
     font-family: var(--font-mono);
-    font-size: 0.68rem;
+    font-size: 0.62rem;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
+    color: #dcdfe6;
   }
 
-  .rw-form-score[data-won='true'] {
-    color: #8bd8b4;
+  .rw-form-score[data-won='true'] b {
+    color: #4ade80;
+    margin-right: 0.25rem;
   }
 
-  .rw-form-score[data-won='false'] {
-    color: #d99b97;
+  .rw-form-score[data-won='false'] b {
+    color: #f87171;
+    margin-right: 0.25rem;
   }
 
+  /* AWARD BOARD WITH FACES */
   .rw-race-list {
     display: grid;
-    gap: 0.75rem;
+    gap: 0.5rem;
   }
 
   .rw-race-item {
-    padding-bottom: 0.7rem;
-    border-bottom: 1px solid #1f2b36;
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.48rem 0.55rem;
+    border: 1px solid var(--rw-line-soft);
+    border-radius: 0.22rem;
+    background: #111218;
   }
 
-  .rw-race-item:last-child {
-    padding-bottom: 0;
-    border-bottom: 0;
+  .rw-race-item[data-user='true'] {
+    border-color: rgb(212 245 54 / 0.4);
+    background: rgb(212 245 54 / 0.06);
+  }
+
+  .rw-race-copy {
+    min-width: 0;
+    flex: 1;
   }
 
   .rw-race-head {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 0.4rem;
     justify-content: space-between;
+    gap: 0.35rem;
   }
 
-  .rw-race-title {
-    color: #93a2b1;
+  .rw-race-label {
+    color: var(--rw-dim);
     font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 700;
+    font-size: 0.5rem;
+    font-weight: 800;
     letter-spacing: 0.08em;
     text-transform: uppercase;
   }
 
-  .rw-race-user {
-    padding: 0.12rem 0.35rem;
-    border-radius: 999px;
-    background: #1c2b38;
-    color: #d5dde5;
+  .rw-race-you {
+    padding: 0.08rem 0.28rem;
+    border-radius: 0.12rem;
+    background: var(--rw-lime);
+    color: #0b0d10;
     font-family: var(--font-mono);
-    font-size: 0.53rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
+    font-size: 0.46rem;
+    font-weight: 800;
   }
 
-  .rw-race-leader {
-    margin: 0.25rem 0 0;
-    color: #f3efe6;
+  .rw-race-name {
+    margin: 0.12rem 0 0;
     font-family: var(--font-display);
-    font-size: 1.2rem;
+    font-size: 1.08rem;
     font-weight: 800;
-    letter-spacing: 0.01em;
     line-height: 1;
     text-transform: uppercase;
-  }
-
-  .rw-race-line {
-    margin: 0.22rem 0 0;
-    color: #c9d2db;
-    font-family: var(--font-mono);
-    font-size: 0.64rem;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .rw-race-summary {
-    margin: 0.22rem 0 0;
-    color: #8f9eac;
-    font-size: 0.72rem;
-    line-height: 1.4;
-  }
-
-  .rw-standings-mini {
-    display: grid;
-    gap: 1px;
     overflow: hidden;
-    border-radius: 0.45rem;
-    background: #1b2731;
-  }
-
-  .rw-standings-mini-row {
-    display: grid;
-    grid-template-columns: 1.35rem minmax(0, 1fr) 3.3rem 3.3rem;
-    align-items: center;
-    gap: 0.4rem;
-    padding: 0.42rem 0.5rem;
-    background: #0e151c;
-    color: #b8c4cf;
-    font-size: 0.75rem;
-    text-align: right;
-  }
-
-  .rw-standings-mini-row[data-user='true'] {
-    background: color-mix(in oklab, var(--rw-accent) 17%, #0e151c);
-    color: #fff;
-  }
-
-  .rw-standings-mini-row[data-cutoff='true'] {
-    box-shadow: inset 0 -1px 0 color-mix(in oklab, #e7b04b 40%, transparent);
-  }
-
-  .rw-standings-mini-head {
-    color: #8292a2;
-    font-family: var(--font-mono);
-    font-size: 0.55rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
-  .rw-standings-seed {
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
-    color: #7f90a0;
-    text-align: center;
-  }
-
-  .rw-standings-team {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 0.4rem;
-    min-width: 0;
-    text-align: left;
-  }
-
-  .rw-standings-abbr {
-    flex: none;
-    color: #f3efe6;
-    font-family: var(--font-display);
-    font-size: 0.9rem;
-    font-weight: 800;
-    letter-spacing: 0.04em;
-  }
-
-  .rw-standings-name {
-    overflow: hidden;
-    color: #8f9eac;
-    font-size: 0.7rem;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .rw-standings-sim {
-    color: #f5f1e8;
+  .rw-race-stat {
+    margin: 0.16rem 0 0;
+    color: var(--rw-muted);
     font-family: var(--font-mono);
-    font-size: 0.66rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
+    font-size: 0.54rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  .rw-standings-real {
-    color: #e7b04b;
-    font-family: var(--font-mono);
-    font-size: 0.66rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
+  /* STANDINGS MINI */
+  .rw-st-table {
+    display: grid;
+    gap: 1px;
+    overflow: hidden;
+    border: 1px solid var(--rw-line-soft);
+    border-radius: 0.2rem;
+    background: var(--rw-line-soft);
   }
 
-  .rw-condition-grid {
+  .rw-st-row {
+    display: grid;
+    grid-template-columns: 1.4rem minmax(0, 1fr) 3rem 3rem;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.38rem 0.5rem;
+    background: #111218;
+    font-family: var(--font-mono);
+    font-size: 0.6rem;
+    text-align: right;
+  }
+
+  .rw-st-head {
+    color: var(--rw-dim);
+    font-size: 0.5rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+  }
+
+  .rw-st-row[data-user='true'] {
+    background: rgb(212 245 54 / 0.14);
+    box-shadow: inset 3px 0 0 var(--rw-lime);
+    color: #ffffff;
+  }
+
+  .rw-st-row[data-cutoff='true'] {
+    box-shadow: inset 0 -1.5px 0 rgb(245 184 46 / 0.48);
+  }
+
+  .rw-st-seed {
+    color: var(--rw-dim);
+    text-align: center;
+  }
+
+  .rw-st-team {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    text-align: left;
+  }
+
+  .rw-st-team strong {
+    font-family: var(--font-display);
+    font-size: 0.88rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+  }
+
+  .rw-st-sim {
+    color: #f8f9fb;
+    font-weight: 700;
+  }
+
+  .rw-st-real {
+    color: var(--rw-real);
+    font-weight: 700;
+  }
+
+  /* CONDITION */
+  .rw-cond-title {
+    font-size: 1.15rem;
+  }
+
+  .rw-cond-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.65rem 0.85rem;
-    margin: 0;
+    gap: 0.45rem;
   }
 
-  .rw-condition-grid dt {
-    color: #8b9baa;
+  .rw-cond-cell {
+    display: grid;
+    gap: 0.1rem;
+    padding: 0.45rem 0.55rem;
+    border: 1px solid var(--rw-line-soft);
+    border-radius: 0.18rem;
+    background: #111218;
+  }
+
+  .rw-cond-cell span {
+    color: var(--rw-dim);
     font-family: var(--font-mono);
-    font-size: 0.55rem;
-    font-weight: 700;
+    font-size: 0.48rem;
+    font-weight: 800;
     letter-spacing: 0.08em;
-    text-transform: uppercase;
   }
 
-  .rw-condition-grid dd {
-    margin: 0.15rem 0 0;
-    color: #f3efe6;
+  .rw-cond-cell strong {
     font-family: var(--font-display);
-    font-size: 1.05rem;
-    font-weight: 700;
-    line-height: 1.1;
+    font-size: 1.1rem;
+    font-weight: 800;
+    line-height: 1.05;
+  }
+
+  .rw-cond-sys {
+    font-size: 0.88rem !important;
+  }
+
+  /* Panel Footer CTA */
+  .rw-panel-cta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    margin-top: 0.7rem;
+    padding: 0.5rem 0.6rem;
+    border: 1px solid var(--rw-line-soft);
+    border-radius: 0.2rem;
+    background: #111218;
+    color: var(--rw-muted);
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
+    font-weight: 800;
+    letter-spacing: 0.07em;
+    cursor: pointer;
+    transition:
+      background-color 120ms ease,
+      color 120ms ease,
+      border-color 120ms ease;
+  }
+
+  .rw-panel-cta:hover {
+    background: #1f222d;
+    border-color: var(--rw-line-strong);
+    color: #ffffff;
   }
 </style>

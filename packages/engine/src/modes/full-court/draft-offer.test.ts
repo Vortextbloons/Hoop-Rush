@@ -60,4 +60,20 @@ describe('drawFullCourtRoundOffer', () => {
     expect(starCounts.size).toBeGreaterThan(1);
     expect(foundNonDescending).toBe(true);
   });
+
+  it('chaos boards are all-wildcard and deterministic', () => {
+    const setup = fullCourtTestSetup();
+    const chaosState = { ...setup.state, chaos: true as const };
+    const first = drawFullCourtRoundOffer({ index: setup.index, state: chaosState, round: 0 });
+    const second = drawFullCourtRoundOffer({ index: setup.index, state: chaosState, round: 0 });
+    expect(first).toEqual(second);
+    expect(first?.cards).toHaveLength(8);
+    expect(first?.cards.every((card) => card.bucket === 'wildcard')).toBe(true);
+    expect(new Set(first?.cards.map((card) => card.player.playerId)).size).toBe(8);
+    expect(first?.cards.map((card) => card.player.playerVersionId)).not.toEqual(
+      drawFullCourtRoundOffer({ index: setup.index, state: setup.state, round: 0 })?.cards.map(
+        (card) => card.player.playerVersionId,
+      ),
+    );
+  });
 });

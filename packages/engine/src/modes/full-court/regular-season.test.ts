@@ -1,19 +1,30 @@
 import { expect, test } from 'bun:test';
 import {
   CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
+  CAP_RUSH_FRANCHISE_ALIGNMENT,
   FULL_COURT_DEFAULT_COACHING_PLAN,
+  FULL_COURT_DEFAULT_MONEY,
   FULL_COURT_HEALTH_PROFILE_VERSION,
   FULL_COURT_HEALTH_VERSION,
+  commandIdSchema,
   contentHashSchema,
   fullCourtCoachingPlanSchema,
   fullCourtSeasonCheckpointSchema,
+  idSchema,
+  seedSchema,
   type FullCourtCoachingRule,
   type FullCourtHealthProfileSet,
   type FullCourtSeasonScore,
 } from '@hoop-rush/data-contracts';
-import { DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
+import {
+  DEFAULT_ERA_SIM_PROFILE,
+  buildCapRushTestCatalog,
+  capRushTestCatalogSource,
+} from '@hoop-rush/test-fixtures';
 import { createEngineContext } from '../../sim/kernel.ts';
 import { defaultFullCourtCoachingRotation } from './coaching.ts';
+import { fullCourtDraftIndexOf } from './draft-catalog.ts';
+import { applyFullCourtCommand, createFullCourtDraftState } from './draft-commands.ts';
 import { fullCourtEffectiveRatings, fullCourtPayrollDollars } from './draft-economy.ts';
 import { fullCourtTestPreparedSeason as preparedSeason } from './draft-test-support.ts';
 import { checkFullCourtGameResult } from './game.ts';
@@ -58,6 +69,93 @@ test('sandbox skips apron rating penalties even when payroll exceeds both aprons
   const catalogRatings = chosen.map((player) => player.detailedRatings);
   expect(userRatings(regular)).not.toEqual(catalogRatings);
   expect(userRatings(sandbox)).toEqual(catalogRatings);
+});
+
+test('chaos drafts build a themed, distinct opponent league for both variants', () => {
+  const catalog = buildCapRushTestCatalog({
+    overalls: [70, 72, 74, 76, 78, 80],
+    positions: Array.from(
+      { length: 64 },
+      (_, index) => ['PG', 'SG', 'SF', 'PF', 'C'][index % 5] ?? 'PG',
+    ),
+  });
+  const catalogSource = capRushTestCatalogSource(catalog);
+  const index = fullCourtDraftIndexOf(catalog, catalogSource);
+  const field = CAP_RUSH_FRANCHISE_ALIGNMENT.map(({ franchiseId }) => ({
+    teamId: franchiseId,
+    displayName: franchiseId,
+  }));
+  let draft = createFullCourtDraftState(
+    {
+      command: 'create-full-court-draft',
+      commandId: commandIdSchema.parse('cmd-chaos-create'),
+      runId: idSchema.parse('run-chaos-season'),
+      runSeed: seedSchema.parse('c4105abcdef01234'),
+      variant: 'standard',
+      chaos: true,
+      catalog: catalogSource,
+      money: { ...FULL_COURT_DEFAULT_MONEY, capLineDollars: 0, firstApronDollars: 0 },
+    },
+    index,
+    { pool: 'open' },
+  );
+  const picks = catalog.candidates
+    .filter((player) => player.summaryRatings.overallRating === 70)
+    .slice(0, 6);
+  for (const player of picks) {
+    const outcome = applyFullCourtCommand(
+      draft,
+      {
+        command: 'pick-full-court-player',
+        commandId: commandIdSchema.parse(`cmd-chaos-pick-${String(draft.revision)}`),
+        runId: draft.runId,
+        expectedRevision: draft.revision,
+        playerVersionId: player.playerVersionId,
+      },
+      { index },
+    );
+    expect(outcome.result.status).toBe('accepted');
+    draft = outcome.state;
+  }
+  draft = applyFullCourtCommand(
+    draft,
+    {
+      command: 'finish-full-court-draft',
+      commandId: commandIdSchema.parse('cmd-chaos-finish'),
+      runId: draft.runId,
+      expectedRevision: draft.revision,
+    },
+    { index },
+  ).state;
+
+  for (const variant of ['standard', 'sandbox'] as const) {
+    const season = buildFullCourtRegularSeason({
+      draft: { ...draft, variant },
+      field,
+      catalog,
+      catalogSource,
+      profile: DEFAULT_ERA_SIM_PROFILE,
+    });
+    expect(season.teams).toHaveLength(30);
+    const userTeam = season.teams.find((team) => team.teamId === season.userTeamId);
+    expect(userTeam?.chaosTheme).toBeUndefined();
+    const opponents = season.teams.filter((team) => team.teamId !== season.userTeamId);
+    expect(opponents.every((team) => team.chaosTheme !== undefined)).toBe(true);
+    const opponentIds = opponents.flatMap((team) => team.roster.map((player) => player.playerId));
+    expect(new Set(opponentIds).size).toBe(opponentIds.length);
+    const userIds = new Set(userTeam?.roster.map((player) => player.playerId) ?? []);
+    expect(opponentIds.some((playerId) => userIds.has(playerId))).toBe(false);
+    expect(lockFullCourtRegularSeason(season).season.teams).toHaveLength(30);
+
+    const rebuilt = buildFullCourtRegularSeason({
+      draft: { ...draft, variant },
+      field,
+      catalog,
+      catalogSource,
+      profile: DEFAULT_ERA_SIM_PROFILE,
+    });
+    expect(rebuilt.teams).toEqual(season.teams);
+  }
 });
 
 test('indexes every fixture and future day set for the locked season', () => {

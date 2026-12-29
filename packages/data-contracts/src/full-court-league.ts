@@ -64,10 +64,21 @@ export const fullCourtRotationPlanInputSchema = z.object({
 });
 export type FullCourtRotationPlanInput = z.infer<typeof fullCourtRotationPlanInputSchema>;
 
+export const fullCourtChaosThemeSchema = z.enum([
+  'balanced',
+  'all-centers',
+  'all-guards',
+  'chuckers',
+  'brick-wall',
+]);
+export type FullCourtChaosTheme = z.infer<typeof fullCourtChaosThemeSchema>;
+
 export const fullCourtSeasonTeamSchema = z.object({
   teamId: z.string().min(1).max(64),
   displayName: z.string().min(1).max(96),
   anchorSeason: seasonKeySchema.nullable(),
+  /** Chaos-league roster theme; absent outside chaos runs. */
+  chaosTheme: fullCourtChaosThemeSchema.optional(),
   roster: z
     .array(simulationPlayerSchema)
     .min(FULL_COURT_MIN_ROSTER_SIZE)

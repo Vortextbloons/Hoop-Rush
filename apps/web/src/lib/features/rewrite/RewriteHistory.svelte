@@ -7,14 +7,22 @@
     Flame,
     History,
     RotateCcw,
+    ShieldAlert,
     Sparkles,
+    TrendingUp,
     Trophy,
+    Zap,
   } from '@lucide/svelte';
   import Button from '#lib/components/ui/Button.svelte';
+  import RewritePlayerFace from './RewritePlayerFace.svelte';
+  import RewriteTeamLogo from './RewriteTeamLogo.svelte';
   import {
+    findPlayer,
+    formatSigned,
     gradeTone,
     playoffFinishLabel,
     rewriteFidelity,
+    rewriteHistoryTracker,
     rewriteStoryMoments,
     scenarioYearParts,
     systemName,
@@ -34,13 +42,31 @@
   } = $props();
 
   const team = $derived(userTeamOf(scenario));
-  const moments = $derived([...rewriteStoryMoments(run, scenario)].reverse());
+  const year = $derived(scenarioYearParts(scenario.seasonKey));
+  const tracker = $derived(rewriteHistoryTracker(run, scenario));
+  const realStarPlayer = $derived(findPlayer(scenario, scenario.realStar.playerId)?.player ?? null);
+  const allMoments = $derived([...rewriteStoryMoments(run, scenario)].reverse());
+
+  type MomentFilter = 'all' | 'streak' | 'breakout' | 'comeback' | 'record-chase' | 'playoff';
+  let momentFilter = $state<MomentFilter>('all');
+
+  const filteredMoments = $derived(
+    momentFilter === 'all'
+      ? allMoments
+      : allMoments.filter((m) =>
+          momentFilter === 'playoff'
+            ? m.kind === 'playoff' || m.kind === 'championship'
+            : m.kind === momentFilter,
+        ),
+  );
+
   const otherRuns = $derived(
     runs
       .filter((entry) => entry.scenarioId === scenario.id && entry.runId !== run.runId)
       .sort((left, right) => right.updatedAtIso.localeCompare(left.updatedAtIso)),
   );
   const completedAttempts = $derived(otherRuns.filter((entry) => entry.status === 'completed'));
+  const activeOthersCount = $derived(otherRuns.filter((entry) => entry.status === 'active').length);
 
   function recordOf(entry: RewriteRunState): string {
     const fidelity = rewriteFidelity(entry, scenario);
@@ -50,276 +76,521 @@
   function momentLabel(kind: string): string {
     switch (kind) {
       case 'comeback':
-        return 'Comeback';
+        return 'COMEBACK';
       case 'injury-crisis':
-        return 'Next man up';
+        return 'NEXT MAN UP';
       case 'breakout':
-        return 'Breakout';
+        return 'BREAKOUT';
       case 'record-chase':
-        return 'Record chase';
+        return 'RECORD CHASE';
       case 'streak':
-        return 'Streak';
+        return 'STREAK';
       case 'shootout':
-        return 'Shootout';
+        return 'SHOOTOUT';
       case 'playoff':
-        return 'Playoffs';
+        return 'PLAYOFFS';
       default:
-        return 'Championship';
+        return 'CHAMPIONSHIP';
     }
+  }
+
+  function filterCount(filter: MomentFilter): number {
+    if (filter === 'all') return allMoments.length;
+    if (filter === 'playoff') {
+      return allMoments.filter((m) => m.kind === 'playoff' || m.kind === 'championship').length;
+    }
+    return allMoments.filter((m) => m.kind === filter).length;
   }
 </script>
 
-<div class="rw-history">
-  <section class="rw-history-main" aria-labelledby="rw-history-story-title">
-    <div class="rw-card-head">
+<div class="rw-hist">
+  <!-- Dramatic Top Broadcast Banner: Your Run vs Real History -->
+  <header class="rw-h-hero">
+    <div class="rw-h-hero-left">
+      <RewriteTeamLogo {team} seasonKey={scenario.seasonKey} size="lg" eager />
       <div>
-        <p class="rw-kicker">Season story · {scenario.seasonKey}</p>
-        <h2 id="rw-history-story-title" class="rw-card-title">The season, in facts</h2>
+        <p class="rw-kicker">FRANCHISE ARCHIVE &amp; TIMELINE · {scenario.seasonKey}</p>
+        <h2 class="rw-h-title">{team.displayName}</h2>
+        <p class="rw-h-sub">
+          {scenario.directiveTitle} ·
+          <span class="rw-gold"
+            >Benchmark: {scenario.realWins}–{scenario.realLosses} ({playoffFinishLabel(
+              scenario.realPlayoffFinish,
+            )})</span
+          >
+        </p>
       </div>
-      <span class="rw-card-icon" aria-hidden="true"><Sparkles size={16} /></span>
     </div>
-    <p class="rw-card-desc">
-      Only what happened on the floor: comebacks, breakouts, streaks, record-chase nights, and
-      playoff moments. No scripted storylines.
-    </p>
-    {#if moments.length === 0}
-      <div class="rw-history-empty">
-        <History size={22} aria-hidden="true" />
-        <p>
-          Story moments collect as you play. Sim a game or a ten-game block to start the ledger.
-        </p>
-      </div>
-    {:else}
-      <ol class="rw-timeline">
-        {#each moments as moment, index (moment.gameId + moment.kind + moment.title + index)}
-          <li class="rw-timeline-item" data-kind={moment.kind}>
-            <span class="rw-timeline-dot" aria-hidden="true"></span>
-            <div class="rw-timeline-copy">
-              <div class="rw-timeline-head">
-                <span class="rw-timeline-kind">{momentLabel(moment.kind)}</span>
-                <span class="rw-timeline-when">{moment.gameLabel}</span>
-              </div>
-              <p class="rw-timeline-title">{moment.title}</p>
-              <p class="rw-timeline-detail">{moment.detail}</p>
-            </div>
-          </li>
-        {/each}
-      </ol>
-    {/if}
-  </section>
 
-  <aside class="rw-history-side">
-    <section class="rw-history-card" aria-labelledby="rw-attempts-title">
-      <div class="rw-card-head">
-        <div>
-          <p class="rw-kicker">Completed attempts</p>
-          <h2 id="rw-attempts-title" class="rw-card-title">This scenario’s record book</h2>
-        </div>
-        <span class="rw-card-icon" aria-hidden="true"><Trophy size={16} /></span>
+    <div class="rw-h-kpis">
+      <div class="rw-h-kpi">
+        <span>YOU</span>
+        <strong>{tracker.wins}–{tracker.losses}</strong>
       </div>
-      {#if completedAttempts.length === 0}
-        <p class="rw-history-copy">
-          No completed seasons for {team.displayName}
-          {scenario.seasonKey} yet. Finish this run to stamp the scenario card and unlock its report here.
-        </p>
+      <div class="rw-h-kpi">
+        <span>PACE</span>
+        <strong class="rw-lime">
+          {tracker.gamesPlayed === 0 ? '—' : `${Math.round(tracker.winPace)}W`}
+        </strong>
+      </div>
+      <div class="rw-h-kpi">
+        <span>VS REAL</span>
+        <strong data-sign={tracker.delta > 0.5 ? 'up' : tracker.delta < -0.5 ? 'down' : undefined}>
+          {tracker.gamesPlayed === 0 ? '—' : formatSigned(tracker.delta)}
+        </strong>
+      </div>
+      <div class="rw-h-kpi">
+        <span>MOMENTS</span>
+        <strong>{allMoments.length}</strong>
+      </div>
+    </div>
+  </header>
+
+  <div class="rw-h-layout">
+    <!-- LEFT: Rich Broadcast Story Ledger -->
+    <section class="rw-h-main" aria-labelledby="rw-history-story-title">
+      <div class="rw-h-panel-head">
+        <div>
+          <p class="rw-kicker">SEASON STORY · {scenario.seasonKey}</p>
+          <h3 id="rw-history-story-title" class="rw-h-card-title">The Season, In Facts</h3>
+        </div>
+        <span class="rw-h-count">{filteredMoments.length} ENTRIES</span>
+      </div>
+
+      <!-- Filter Chips -->
+      {#if allMoments.length > 0}
+        <div class="rw-h-filters" role="group" aria-label="Filter season moments">
+          {#each [{ id: 'all', label: 'All' }, { id: 'streak', label: 'Streaks' }, { id: 'breakout', label: 'Breakouts' }, { id: 'comeback', label: 'Comebacks' }, { id: 'record-chase', label: 'Records' }, { id: 'playoff', label: 'Playoffs' }] as f (f.id)}
+            {@const count = filterCount(f.id as MomentFilter)}
+            {#if f.id === 'all' || count > 0}
+              <button
+                type="button"
+                class="rw-h-filter"
+                data-active={momentFilter === f.id ? 'true' : undefined}
+                onclick={() => (momentFilter = f.id as MomentFilter)}
+              >
+                {f.label} <em>{count}</em>
+              </button>
+            {/if}
+          {/each}
+        </div>
+      {/if}
+
+      {#if filteredMoments.length === 0}
+        <div class="rw-h-empty">
+          <History size={24} aria-hidden="true" />
+          <p>
+            {allMoments.length === 0
+              ? 'Moments collect as you play. Sim a game or stretch on the Calendar to start your franchise ledger.'
+              : 'No moments match that filter yet.'}
+          </p>
+        </div>
       {:else}
-        <ul class="rw-attempt-list">
-          {#each completedAttempts as entry (entry.runId)}
-            {@const fidelity = rewriteFidelity(entry, scenario)}
-            <li class="rw-attempt">
-              <div class="rw-attempt-top">
-                <span class="rw-attempt-record">{recordOf(entry)}</span>
-                <span class="rw-attempt-grade" data-tone={gradeTone(fidelity.grade)}>
-                  {fidelity.grade === 'rewrote'
-                    ? 'Rewrote'
-                    : fidelity.grade === 'matched'
-                      ? 'Matched'
-                      : 'Fell short'}
+        <ol class="rw-tl">
+          {#each filteredMoments as moment, index (moment.gameId + moment.kind + moment.title + index)}
+            <li class="rw-tl-item" data-kind={moment.kind}>
+              <div class="rw-tl-rail" aria-hidden="true">
+                <span class="rw-tl-node">
+                  {#if moment.kind === 'streak'}
+                    <Flame size={12} />
+                  {:else if moment.kind === 'breakout'}
+                    <Zap size={12} />
+                  {:else if moment.kind === 'comeback'}
+                    <TrendingUp size={12} />
+                  {:else if moment.kind === 'championship' || moment.kind === 'playoff'}
+                    <Crown size={12} />
+                  {:else if moment.kind === 'injury-crisis'}
+                    <ShieldAlert size={12} />
+                  {:else}
+                    <Trophy size={12} />
+                  {/if}
                 </span>
               </div>
-              <p class="rw-attempt-meta">
-                {playoffFinishLabel(fidelity.playoffFinish)}
-                {#if fidelity.champion}
-                  · <Crown size={11} aria-hidden="true" /> Champion{/if}
-                {#if fidelity.revisionist}
-                  · Revisionist{/if}
-              </p>
-              <p class="rw-attempt-meta">
-                {systemName(entry.coaching.systemId)} · {new Date(
-                  entry.updatedAtIso,
-                ).toLocaleDateString()}
-              </p>
-              <Button tone="secondary" size="sm" onclick={() => onOpenReport(entry.runId)}>
-                <Archive size={14} aria-hidden="true" /> Open report
-              </Button>
+              <article class="rw-tl-card">
+                <div class="rw-tl-top">
+                  <span class="rw-tl-badge" data-kind={moment.kind}>
+                    {momentLabel(moment.kind)}
+                  </span>
+                  <span class="rw-tl-when">{moment.gameLabel}</span>
+                </div>
+                <h4 class="rw-tl-title">{moment.title}</h4>
+                <p class="rw-tl-detail">{moment.detail}</p>
+              </article>
             </li>
           {/each}
-        </ul>
-      {/if}
-      {#if otherRuns.some((entry) => entry.status === 'active')}
-        <p class="rw-history-note">
-          <Clock3 size={13} aria-hidden="true" />
-          {otherRuns.filter((entry) => entry.status === 'active').length} other season(s) for this scenario
-          are saved on the shelf.
-        </p>
+        </ol>
       {/if}
     </section>
 
-    <section class="rw-history-card rw-history-archive" aria-labelledby="rw-archive-title">
-      <div class="rw-card-head">
-        <div>
-          <p class="rw-kicker">Real {scenario.seasonKey}</p>
-          <h2 id="rw-archive-title" class="rw-card-title">The history on the wall</h2>
+    <!-- RIGHT: Dramatic Gold-Lit Benchmark Poster + Record Book -->
+    <aside class="rw-h-side">
+      <!-- Real History Poster Card (with transparent cutout star!) -->
+      <section class="rw-wall" aria-labelledby="rw-archive-title">
+        <div class="rw-wall-stage">
+          <div class="rw-wall-bg" aria-hidden="true">
+            <span class="rw-wall-year-ghost">{year.start}</span>
+          </div>
+          <div class="rw-wall-copy">
+            <span class="rw-wall-kicker">REAL {scenario.seasonKey} BENCHMARK</span>
+            <h3 id="rw-archive-title" class="rw-wall-title">History on the Wall</h3>
+            <div class="rw-wall-star-name">
+              <span>FRANCHISE STAR</span>
+              <strong>{scenario.realStar.displayName}</strong>
+            </div>
+            <div class="rw-wall-pills">
+              <span><strong>{scenario.realStar.ppg.toFixed(1)}</strong> <em>PTS</em></span>
+              <span><strong>{scenario.realStar.rpg.toFixed(1)}</strong> <em>REB</em></span>
+              <span><strong>{scenario.realStar.apg.toFixed(1)}</strong> <em>AST</em></span>
+            </div>
+          </div>
+          {#if realStarPlayer !== null}
+            <div class="rw-wall-cutout" aria-hidden="true">
+              <RewritePlayerFace player={realStarPlayer} size="fill" variant="cutout" eager />
+            </div>
+          {/if}
         </div>
-        <span class="rw-card-icon" aria-hidden="true"><Flame size={16} /></span>
-      </div>
-      <dl class="rw-archive-facts">
-        <div>
-          <dt>Real record</dt>
-          <dd class="rw-real-ink">{scenario.realWins}–{scenario.realLosses}</dd>
+
+        <div class="rw-wall-body">
+          <dl class="rw-wall-facts">
+            <div>
+              <dt>REAL RECORD</dt>
+              <dd class="rw-gold">{scenario.realWins}–{scenario.realLosses}</dd>
+            </div>
+            <div>
+              <dt>PLAYOFF FINISH</dt>
+              <dd class="rw-gold">{playoffFinishLabel(scenario.realPlayoffFinish)}</dd>
+            </div>
+            <div>
+              <dt>PLAYOFF W–L</dt>
+              <dd class="rw-gold">{scenario.realPlayoffWins}–{scenario.realPlayoffLosses}</dd>
+            </div>
+            <div>
+              <dt>FIRST ROUND</dt>
+              <dd>Best of {scenario.firstRoundBestOf}</dd>
+            </div>
+          </dl>
+
+          <p class="rw-wall-summary">
+            {scenario.benchmarkSummary}. Beat the win total or playoff finish to rewrite history.
+            {#if scenario.realChampion}
+              A more dominant championship run also counts.
+            {/if}
+          </p>
+
+          <div class="rw-wall-directive">
+            <RotateCcw size={15} aria-hidden="true" />
+            <div>
+              <span class="rw-wall-dir-kicker">DIRECTIVE</span>
+              <p>
+                <strong>{scenario.directiveTitle}.</strong>
+                {scenario.directiveDescription}
+              </p>
+            </div>
+          </div>
         </div>
-        <div>
-          <dt>Playoff finish</dt>
-          <dd class="rw-real-ink">{playoffFinishLabel(scenario.realPlayoffFinish)}</dd>
+      </section>
+
+      <!-- Completed Attempts Record Book -->
+      <section class="rw-h-book" aria-labelledby="rw-attempts-title">
+        <div class="rw-h-panel-head">
+          <div>
+            <p class="rw-kicker">SCENARIO RECORD BOOK</p>
+            <h3 id="rw-attempts-title" class="rw-h-card-title">Completed Runs</h3>
+          </div>
+          <span class="rw-h-count">{completedAttempts.length} SAVED</span>
         </div>
-        <div>
-          <dt>Playoff record</dt>
-          <dd class="rw-real-ink">{scenario.realPlayoffWins}–{scenario.realPlayoffLosses}</dd>
-        </div>
-        <div>
-          <dt>First round</dt>
-          <dd>Best of {scenario.firstRoundBestOf}</dd>
-        </div>
-        <div>
-          <dt>Real star</dt>
-          <dd>{scenario.realStar.displayName}</dd>
-        </div>
-        <div>
-          <dt>Star line</dt>
-          <dd class="rw-real-ink">
-            {scenario.realStar.ppg.toFixed(1)} / {scenario.realStar.rpg.toFixed(1)} / {scenario.realStar.apg.toFixed(
-              1,
-            )}
-          </dd>
-        </div>
-      </dl>
-      <p class="rw-history-copy">
-        {scenario.benchmarkSummary}. Beat the win total or the playoff finish to rewrite history.
-        {#if scenario.realChampion}
-          Winning the title with a more dominant postseason also counts.
+
+        {#if completedAttempts.length === 0}
+          <div class="rw-book-empty">
+            <Trophy size={20} aria-hidden="true" />
+            <p>
+              No completed runs for <strong>{team.displayName} {scenario.seasonKey}</strong> yet. Finish
+              this season to stamp your card and unlock its full report here.
+            </p>
+          </div>
+        {:else}
+          <ul class="rw-attempts">
+            {#each completedAttempts as entry (entry.runId)}
+              {@const fidelity = rewriteFidelity(entry, scenario)}
+              <li class="rw-attempt" data-tone={gradeTone(fidelity.grade)}>
+                <div class="rw-attempt-top">
+                  <strong class="rw-attempt-rec">{recordOf(entry)}</strong>
+                  <span class="rw-attempt-stamp" data-tone={gradeTone(fidelity.grade)}>
+                    {fidelity.grade === 'rewrote'
+                      ? 'REWROTE'
+                      : fidelity.grade === 'matched'
+                        ? 'MATCHED'
+                        : 'FELL SHORT'}
+                  </span>
+                </div>
+                <p class="rw-attempt-meta">
+                  {playoffFinishLabel(fidelity.playoffFinish)}
+                  {#if fidelity.champion}
+                    · <Crown size={11} aria-hidden="true" /> Champion
+                  {/if}
+                  {#if fidelity.revisionist}
+                    · <Sparkles size={11} aria-hidden="true" /> Revisionist
+                  {/if}
+                </p>
+                <p class="rw-attempt-date">
+                  {systemName(entry.coaching.systemId)} · {new Date(
+                    entry.updatedAtIso,
+                  ).toLocaleDateString()}
+                </p>
+                <Button tone="secondary" size="sm" onclick={() => onOpenReport(entry.runId)}>
+                  <Archive size={13} aria-hidden="true" /> Open Report
+                </Button>
+              </li>
+            {/each}
+          </ul>
         {/if}
-      </p>
-      <div class="rw-history-callout">
-        <RotateCcw size={15} aria-hidden="true" />
-        <p>
-          <strong>{scenario.directiveTitle}.</strong>
-          {scenario.directiveDescription}
-        </p>
-      </div>
-    </section>
-  </aside>
+
+        {#if activeOthersCount > 0}
+          <p class="rw-book-note">
+            <Clock3 size={13} aria-hidden="true" />
+            {activeOthersCount} other active {activeOthersCount === 1 ? 'run' : 'runs'} for this scenario
+            saved on the shelf.
+          </p>
+        {/if}
+      </section>
+    </aside>
+  </div>
 </div>
 
 <style>
   .rw-kicker {
     margin: 0;
-    color: #93a2b1;
+    color: var(--rw-dim);
     font-family: var(--font-mono);
-    font-size: 0.62rem;
-    font-weight: 700;
-    letter-spacing: 0.11em;
-    line-height: 1.4;
+    font-size: 0.56rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
     text-transform: uppercase;
   }
 
-  .rw-real-ink {
-    color: #e7b04b !important;
+  .rw-gold {
+    color: var(--rw-real) !important;
   }
 
-  .rw-history {
+  .rw-lime {
+    color: var(--rw-lime) !important;
+  }
+
+  .rw-hist {
     display: grid;
-    gap: 1rem;
-    color: #f3efe6;
+    gap: 0.85rem;
+    color: var(--rw-ink);
   }
 
-  @media (min-width: 1000px) {
-    .rw-history {
-      grid-template-columns: minmax(0, 1.4fr) minmax(18rem, 0.85fr);
+  /* HERO BANNER */
+  .rw-h-hero {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.85rem 1.25rem;
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--rw-line);
+    border-radius: 0.28rem;
+    background:
+      radial-gradient(
+        60% 120% at 8% 0%,
+        color-mix(in oklab, var(--rw-accent) 24%, transparent) 0%,
+        transparent 65%
+      ),
+      #14151c;
+  }
+
+  .rw-h-hero-left {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    min-width: 0;
+  }
+
+  .rw-h-title {
+    margin: 0.1rem 0 0;
+    font-family: var(--font-display);
+    font-size: clamp(1.5rem, 3vw, 2.2rem);
+    font-weight: 800;
+    line-height: 0.96;
+    text-transform: uppercase;
+  }
+
+  .rw-h-sub {
+    margin: 0.22rem 0 0;
+    color: var(--rw-muted);
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    font-weight: 700;
+  }
+
+  .rw-h-kpis {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .rw-h-kpi {
+    display: grid;
+    justify-items: center;
+    min-width: 4.3rem;
+    padding: 0.42rem 0.65rem;
+    border: 1px solid var(--rw-line);
+    border-radius: 0.22rem;
+    background: #0e0f14;
+    line-height: 1;
+  }
+
+  .rw-h-kpi span {
+    color: var(--rw-dim);
+    font-family: var(--font-mono);
+    font-size: 0.48rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+  }
+
+  .rw-h-kpi strong {
+    margin-top: 0.16rem;
+    font-family: var(--font-display);
+    font-size: 1.3rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .rw-h-kpi strong[data-sign='up'] {
+    color: #4ade80;
+  }
+  .rw-h-kpi strong[data-sign='down'] {
+    color: #f87171;
+  }
+
+  /* LAYOUT */
+  .rw-h-layout {
+    display: grid;
+    gap: 0.85rem;
+  }
+
+  @media (min-width: 1024px) {
+    .rw-h-layout {
+      grid-template-columns: minmax(0, 1.35fr) minmax(20rem, 0.92fr);
       align-items: start;
     }
   }
 
-  .rw-history-main,
-  .rw-history-side {
+  .rw-h-main,
+  .rw-h-book {
+    min-width: 0;
+    padding: 0.95rem 1rem;
+    border: 1px solid var(--rw-line);
+    border-radius: 0.28rem;
+    background: var(--rw-bg-elev);
+  }
+
+  .rw-h-side {
     display: grid;
-    gap: 1rem;
+    gap: 0.85rem;
     min-width: 0;
   }
 
-  .rw-history-main,
-  .rw-history-card {
-    padding: 1.05rem 1.1rem;
-    border: 1px solid #26323e;
-    border-radius: 0.8rem;
-    background: #10161d;
-  }
-
-  .rw-card-head {
+  .rw-h-panel-head {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
     gap: 0.75rem;
-    margin-bottom: 0.6rem;
+    margin-bottom: 0.7rem;
   }
 
-  .rw-card-title {
-    margin: 0.2rem 0 0;
+  .rw-h-card-title {
+    margin: 0.12rem 0 0;
     font-family: var(--font-display);
-    font-size: clamp(1.4rem, 2.6vw, 1.85rem);
+    font-size: 1.38rem;
     font-weight: 800;
-    letter-spacing: 0.015em;
     line-height: 1;
     text-transform: uppercase;
   }
 
-  .rw-card-icon {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 2rem;
-    height: 2rem;
-    border: 1px solid #2a3845;
-    border-radius: 0.45rem;
-    color: #9eacba;
-    background: #0d141b;
+  .rw-h-count {
+    padding: 0.16rem 0.42rem;
+    border-radius: 0.14rem;
+    background: #232632;
+    color: var(--rw-muted);
+    font-family: var(--font-mono);
+    font-size: 0.5rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
   }
 
-  .rw-card-desc {
-    margin: 0 0 0.85rem;
-    color: #93a2b1;
-    font-size: 0.78rem;
-    line-height: 1.5;
+  /* Filter Chips */
+  .rw-h-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    margin-bottom: 0.85rem;
   }
 
-  .rw-history-empty {
+  .rw-h-filter {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.32rem;
+    padding: 0.28rem 0.58rem;
+    border: 1px solid var(--rw-line);
+    border-radius: 0.2rem;
+    background: #101116;
+    color: var(--rw-muted);
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition:
+      background-color 120ms ease,
+      color 120ms ease,
+      border-color 120ms ease;
+  }
+
+  .rw-h-filter em {
+    font-style: normal;
+    opacity: 0.7;
+  }
+
+  .rw-h-filter:hover:not([data-active='true']) {
+    color: #f8f9fb;
+    border-color: var(--rw-line-strong);
+  }
+
+  .rw-h-filter[data-active='true'] {
+    border-color: #ffffff;
+    background: #ffffff;
+    color: #0b0d10;
+  }
+
+  /* Empty */
+  .rw-h-empty,
+  .rw-book-empty {
     display: grid;
     justify-items: center;
     gap: 0.5rem;
     padding: 1.5rem 1rem;
-    border: 1px dashed #2b3946;
-    border-radius: 0.6rem;
-    color: #8f9eac;
+    border: 1px dashed var(--rw-line-strong);
+    border-radius: 0.24rem;
+    background: #101116;
+    color: var(--rw-muted);
     text-align: center;
   }
 
-  .rw-history-empty p {
+  .rw-h-empty p,
+  .rw-book-empty p {
     max-width: 24rem;
     margin: 0;
-    font-size: 0.8rem;
-    line-height: 1.55;
+    font-size: 0.78rem;
+    line-height: 1.5;
   }
 
-  .rw-timeline {
+  /* RICH TIMELINE */
+  .rw-tl {
     display: grid;
     gap: 0;
     margin: 0;
@@ -327,105 +598,378 @@
     list-style: none;
   }
 
-  .rw-timeline-item {
-    position: relative;
+  .rw-tl-item {
     display: grid;
-    grid-template-columns: 1.1rem minmax(0, 1fr);
+    grid-template-columns: 1.85rem minmax(0, 1fr);
     gap: 0.65rem;
-    padding-bottom: 1rem;
+    padding-bottom: 0.7rem;
   }
 
-  .rw-timeline-item:last-child {
+  .rw-tl-item:last-child {
     padding-bottom: 0;
   }
 
-  .rw-timeline-item::before {
-    content: '';
-    position: absolute;
-    top: 0.55rem;
-    bottom: -0.2rem;
-    left: 0.32rem;
-    width: 1px;
-    background: #263440;
+  .rw-tl-rail {
+    position: relative;
+    display: flex;
+    justify-content: center;
   }
 
-  .rw-timeline-item:last-child::before {
+  .rw-tl-rail::before {
+    content: '';
+    position: absolute;
+    top: 1.5rem;
+    bottom: -0.7rem;
+    width: 1.5px;
+    background: rgb(255 255 255 / 0.12);
+  }
+
+  .rw-tl-item:last-child .rw-tl-rail::before {
     display: none;
   }
 
-  .rw-timeline-dot {
+  .rw-tl-node {
     position: relative;
     z-index: 1;
-    width: 0.7rem;
-    height: 0.7rem;
-    margin-top: 0.25rem;
-    border: 2px solid #10161d;
+    display: grid;
+    place-items: center;
+    width: 1.65rem;
+    height: 1.65rem;
+    margin-top: 0.18rem;
     border-radius: 999px;
-    background: #7e92a5;
-    box-shadow: 0 0 0 1px #3a4a59;
+    border: 1.5px solid #3f4659;
+    background: #111218;
+    color: #c8cdd8;
   }
 
-  .rw-timeline-item[data-kind='championship'] .rw-timeline-dot {
-    background: #e7b04b;
-    box-shadow: 0 0 0 1px rgb(231 176 75 / 0.6);
+  .rw-tl-item[data-kind='streak'] .rw-tl-node {
+    border-color: #22c55e;
+    color: #4ade80;
+    background: rgb(34 197 94 / 0.14);
+  }
+  .rw-tl-item[data-kind='breakout'] .rw-tl-node {
+    border-color: #d4f536;
+    color: #d4f536;
+    background: rgb(212 245 54 / 0.14);
+  }
+  .rw-tl-item[data-kind='comeback'] .rw-tl-node {
+    border-color: #38bdf8;
+    color: #38bdf8;
+    background: rgb(56 189 248 / 0.14);
+  }
+  .rw-tl-item[data-kind='record-chase'] .rw-tl-node,
+  .rw-tl-item[data-kind='championship'] .rw-tl-node {
+    border-color: #f5b82e;
+    color: #f5b82e;
+    background: rgb(245 184 46 / 0.14);
+  }
+  .rw-tl-item[data-kind='injury-crisis'] .rw-tl-node {
+    border-color: #ef4444;
+    color: #f87171;
+    background: rgb(239 68 68 / 0.14);
   }
 
-  .rw-timeline-item[data-kind='comeback'] .rw-timeline-dot,
-  .rw-timeline-item[data-kind='record-chase'] .rw-timeline-dot {
-    background: var(--rw-accent);
-    box-shadow: 0 0 0 1px color-mix(in oklab, var(--rw-accent) 60%, transparent);
+  .rw-tl-card {
+    display: grid;
+    gap: 0.24rem;
+    padding: 0.62rem 0.78rem;
+    border: 1px solid var(--rw-line-soft);
+    border-left: 3px solid #3f4659;
+    border-radius: 0.22rem;
+    background: #111218;
   }
 
-  .rw-timeline-head {
+  .rw-tl-item[data-kind='streak'] .rw-tl-card {
+    border-left-color: #22c55e;
+  }
+  .rw-tl-item[data-kind='breakout'] .rw-tl-card {
+    border-left-color: #d4f536;
+  }
+  .rw-tl-item[data-kind='comeback'] .rw-tl-card {
+    border-left-color: #38bdf8;
+  }
+  .rw-tl-item[data-kind='record-chase'] .rw-tl-card,
+  .rw-tl-item[data-kind='championship'] .rw-tl-card {
+    border-left-color: #f5b82e;
+  }
+  .rw-tl-item[data-kind='injury-crisis'] .rw-tl-card {
+    border-left-color: #ef4444;
+  }
+
+  .rw-tl-top {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
+    align-items: center;
+    justify-content: space-between;
     gap: 0.35rem 0.6rem;
   }
 
-  .rw-timeline-kind {
-    color: #e7b04b;
+  .rw-tl-badge {
+    padding: 0.1rem 0.34rem;
+    border-radius: 0.14rem;
+    background: #232632;
+    color: #dcdfe6;
+    font-family: var(--font-mono);
+    font-size: 0.48rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+  }
+
+  .rw-tl-badge[data-kind='streak'] {
+    background: rgb(34 197 94 / 0.18);
+    color: #4ade80;
+  }
+  .rw-tl-badge[data-kind='breakout'] {
+    background: rgb(212 245 54 / 0.2);
+    color: #d4f536;
+  }
+  .rw-tl-badge[data-kind='comeback'] {
+    background: rgb(56 189 248 / 0.18);
+    color: #7dd3fc;
+  }
+  .rw-tl-badge[data-kind='record-chase'],
+  .rw-tl-badge[data-kind='championship'] {
+    background: rgb(245 184 46 / 0.18);
+    color: #fde047;
+  }
+
+  .rw-tl-when {
+    color: var(--rw-dim);
     font-family: var(--font-mono);
     font-size: 0.56rem;
     font-weight: 700;
-    letter-spacing: 0.08em;
+  }
+
+  .rw-tl-title {
+    margin: 0.08rem 0 0;
+    color: #ffffff;
+    font-family: var(--font-display);
+    font-size: 1.16rem;
+    font-weight: 800;
+    line-height: 1.05;
     text-transform: uppercase;
   }
 
-  .rw-timeline-when {
-    color: #7f90a0;
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
+  .rw-tl-detail {
+    margin: 0;
+    color: var(--rw-muted);
+    font-size: 0.76rem;
+    line-height: 1.45;
   }
 
-  .rw-timeline-title {
-    margin: 0.25rem 0 0;
-    color: #f3efe6;
+  /* GOLD-LIT HISTORY ON THE WALL POSTER CARD */
+  .rw-wall {
+    overflow: hidden;
+    border: 1px solid rgb(245 184 46 / 0.45);
+    border-radius: 0.3rem;
+    background: #14151c;
+    box-shadow: 0 14px 32px -18px rgb(0 0 0 / 0.85);
+  }
+
+  .rw-wall-stage {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 7.5rem;
+    align-items: end;
+    gap: 0.4rem;
+    padding: 0.9rem 0.7rem 0.75rem 0.95rem;
+    min-height: 9.8rem;
+    overflow: hidden;
+    border-bottom: 2px solid #f5b82e;
+    background:
+      radial-gradient(85% 130% at 88% 100%, rgb(245 184 46 / 0.42) 0%, transparent 66%),
+      linear-gradient(125deg, #1b1812 0%, #0f1015 100%);
+  }
+
+  .rw-wall-bg {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+
+  .rw-wall-year-ghost {
+    position: absolute;
+    left: 0.35rem;
+    bottom: -0.22em;
+    color: rgb(245 184 46 / 0.08);
+    font-family: var(--font-display);
+    font-size: 6.2rem;
+    font-weight: 800;
+    line-height: 0.8;
+    user-select: none;
+  }
+
+  .rw-wall-copy {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    gap: 0.32rem;
+    align-self: stretch;
+    align-content: start;
+  }
+
+  .rw-wall-kicker {
+    color: var(--rw-real);
+    font-family: var(--font-mono);
+    font-size: 0.52rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+  }
+
+  .rw-wall-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 1.55rem;
+    font-weight: 800;
+    line-height: 0.95;
+    text-transform: uppercase;
+  }
+
+  .rw-wall-star-name {
+    display: grid;
+    margin-top: 0.25rem;
+  }
+
+  .rw-wall-star-name span {
+    color: var(--rw-dim);
+    font-family: var(--font-mono);
+    font-size: 0.48rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+  }
+
+  .rw-wall-star-name strong {
     font-family: var(--font-display);
     font-size: 1.15rem;
-    font-weight: 700;
-    letter-spacing: 0.02em;
-    line-height: 1.1;
+    font-weight: 800;
+    color: #fde047;
+    line-height: 1.05;
     text-transform: uppercase;
   }
 
-  .rw-timeline-detail {
-    margin: 0.22rem 0 0;
-    color: #a3b1be;
-    font-size: 0.78rem;
+  .rw-wall-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.28rem;
+    margin-top: 0.1rem;
+  }
+
+  .rw-wall-pills span {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.18rem;
+    padding: 0.2rem 0.4rem;
+    border: 1px solid rgb(245 184 46 / 0.3);
+    border-radius: 0.16rem;
+    background: rgb(9 10 14 / 0.72);
+    line-height: 1;
+  }
+
+  .rw-wall-pills strong {
+    color: #ffffff;
+    font-family: var(--font-display);
+    font-size: 0.98rem;
+    font-weight: 800;
+  }
+
+  .rw-wall-pills em {
+    color: var(--rw-real);
+    font-family: var(--font-mono);
+    font-size: 0.46rem;
+    font-style: normal;
+    font-weight: 800;
+  }
+
+  .rw-wall-cutout {
+    position: relative;
+    z-index: 1;
+    height: 8.6rem;
+    margin-bottom: -0.75rem;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+
+  .rw-wall-body {
+    display: grid;
+    gap: 0.75rem;
+    padding: 0.85rem 0.95rem;
+  }
+
+  .rw-wall-facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.45rem;
+    margin: 0;
+  }
+
+  .rw-wall-facts div {
+    padding: 0.45rem 0.55rem;
+    border: 1px solid var(--rw-line-soft);
+    border-radius: 0.18rem;
+    background: #101116;
+  }
+
+  .rw-wall-facts dt {
+    color: var(--rw-dim);
+    font-family: var(--font-mono);
+    font-size: 0.48rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+  }
+
+  .rw-wall-facts dd {
+    margin: 0.12rem 0 0;
+    font-family: var(--font-display);
+    font-size: 1.15rem;
+    font-weight: 800;
+    line-height: 1.05;
+  }
+
+  .rw-wall-summary {
+    margin: 0;
+    color: var(--rw-muted);
+    font-size: 0.75rem;
     line-height: 1.5;
   }
 
-  .rw-history-copy {
-    margin: 0;
-    color: #93a2b1;
-    font-size: 0.78rem;
-    line-height: 1.55;
+  .rw-wall-directive {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.55rem;
+    padding: 0.62rem 0.72rem;
+    border-left: 3px solid var(--rw-lime);
+    border-radius: 0.18rem;
+    background: rgb(212 245 54 / 0.08);
+    color: #e4e7ee;
   }
 
-  .rw-attempt-list {
+  .rw-wall-directive :global(svg) {
+    flex: none;
+    margin-top: 0.15rem;
+    color: var(--rw-lime);
+  }
+
+  .rw-wall-dir-kicker {
+    display: block;
+    color: var(--rw-lime);
+    font-family: var(--font-mono);
+    font-size: 0.48rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+  }
+
+  .rw-wall-directive p {
+    margin: 0.12rem 0 0;
+    font-size: 0.74rem;
+    line-height: 1.45;
+  }
+
+  /* RECORD BOOK ATTEMPTS */
+  .rw-attempts {
     display: grid;
-    gap: 0.65rem;
+    gap: 0.55rem;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -433,11 +977,19 @@
 
   .rw-attempt {
     display: grid;
-    gap: 0.35rem;
-    padding: 0.7rem 0.75rem;
-    border: 1px solid #22303c;
-    border-radius: 0.55rem;
-    background: #0d141b;
+    gap: 0.28rem;
+    padding: 0.7rem 0.78rem;
+    border: 1px solid var(--rw-line);
+    border-left: 3px solid #6e7584;
+    border-radius: 0.22rem;
+    background: #101116;
+  }
+
+  .rw-attempt[data-tone='positive'] {
+    border-left-color: #d4f536;
+  }
+  .rw-attempt[data-tone='accent'] {
+    border-left-color: #f5b82e;
   }
 
   .rw-attempt-top {
@@ -447,118 +999,56 @@
     gap: 0.5rem;
   }
 
-  .rw-attempt-record {
-    color: #f5f1e8;
+  .rw-attempt-rec {
     font-family: var(--font-display);
     font-size: 1.5rem;
     font-weight: 800;
-    font-variant-numeric: tabular-nums;
     line-height: 1;
   }
 
-  .rw-attempt-grade {
-    padding: 0.15rem 0.4rem;
-    border: 1px solid #2f3f4d;
-    border-radius: 999px;
-    color: #a9b7c4;
+  .rw-attempt-stamp {
+    padding: 0.14rem 0.38rem;
+    border-radius: 0.14rem;
+    background: #232632;
+    color: var(--rw-muted);
     font-family: var(--font-mono);
-    font-size: 0.54rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
+    font-size: 0.5rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
   }
 
-  .rw-attempt-grade[data-tone='accent'] {
-    border-color: rgb(231 176 75 / 0.45);
-    color: #f0cf91;
+  .rw-attempt-stamp[data-tone='positive'] {
+    background: #d4f536;
+    color: #0b0d10;
   }
-
-  .rw-attempt-grade[data-tone='positive'] {
-    border-color: rgb(139 216 180 / 0.45);
-    color: #a8d8bf;
-  }
-
-  .rw-attempt-grade[data-tone='negative'] {
-    border-color: rgb(217 155 151 / 0.4);
-    color: #d99b97;
+  .rw-attempt-stamp[data-tone='accent'] {
+    background: #f5b82e;
+    color: #0b0d10;
   }
 
   .rw-attempt-meta {
     display: inline-flex;
     align-items: center;
-    gap: 0.25rem;
+    gap: 0.28rem;
     margin: 0;
-    color: #8f9eac;
-    font-size: 0.72rem;
+    color: #dcdfe6;
+    font-size: 0.74rem;
+    font-weight: 600;
   }
 
-  .rw-attempt :global(.ui-btn) {
-    justify-self: start;
-    margin-top: 0.2rem;
-  }
-
-  .rw-history-note {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.4rem;
-    margin: 0.75rem 0 0;
-    padding-top: 0.65rem;
-    border-top: 1px solid #1f2b36;
-    color: #8f9eac;
-    font-size: 0.72rem;
-    line-height: 1.45;
-  }
-
-  .rw-archive-facts {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.65rem 0.85rem;
-    margin: 0 0 0.8rem;
-  }
-
-  .rw-archive-facts dt {
-    color: #8b9baa;
+  .rw-attempt-date {
+    margin: 0 0 0.25rem;
+    color: var(--rw-dim);
     font-family: var(--font-mono);
-    font-size: 0.55rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-size: 0.56rem;
   }
 
-  .rw-archive-facts dd {
-    margin: 0.15rem 0 0;
-    color: #f3efe6;
-    font-family: var(--font-display);
-    font-size: 1.08rem;
-    font-weight: 700;
-    line-height: 1.1;
-  }
-
-  .rw-history-callout {
+  .rw-book-note {
     display: flex;
-    align-items: flex-start;
-    gap: 0.5rem;
-    margin-top: 0.8rem;
-    padding: 0.65rem 0.75rem;
-    border: 1px solid color-mix(in oklab, var(--rw-accent) 40%, #26323e);
-    border-radius: 0.55rem;
-    background: color-mix(in oklab, var(--rw-accent) 9%, #0d141b);
-    color: #c9d4de;
-  }
-
-  .rw-history-callout :global(svg) {
-    flex: none;
-    margin-top: 0.15rem;
-    color: #f3efe6;
-  }
-
-  .rw-history-callout p {
-    margin: 0;
-    font-size: 0.75rem;
-    line-height: 1.5;
-  }
-
-  .rw-history-callout strong {
-    color: #f3efe6;
+    align-items: center;
+    gap: 0.38rem;
+    margin: 0.65rem 0 0;
+    color: var(--rw-muted);
+    font-size: 0.7rem;
   }
 </style>

@@ -30,6 +30,7 @@
   import type { FullCourtArt } from './full-court-art.ts';
   import type { FullCourtMatchupEditorContext } from './full-court-matchup-presenter.ts';
   import { FULL_COURT_PERK_PRESENTATION } from './full-court-perks.js';
+  import { fullCourtChaosThemeLabel } from './full-court-draft-presentation.js';
 
   type WarRoomTab = 'all' | 'fit' | 'camp' | 'film' | 'matchups';
 
@@ -160,7 +161,10 @@
       .map((team) => ({
         teamId: team.teamId,
         displayName: team.displayName,
-        seasonKey: team.anchorSeason ?? 'Historical',
+        seasonKey:
+          team.chaosTheme !== undefined
+            ? fullCourtChaosThemeLabel(team.chaosTheme)
+            : (team.anchorSeason ?? 'Historical'),
         players: team.roster.map((player) => ({
           overall:
             player.overall ??

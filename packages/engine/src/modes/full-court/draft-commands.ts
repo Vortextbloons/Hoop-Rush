@@ -108,11 +108,12 @@ export function createFullCourtDraftState(
   const parsed = fullCourtCreateDraftCommandSchema.parse(command);
   assertCatalogSourceMatches(index.catalog.source, parsed.catalog);
   const sandbox = parsed.variant === 'sandbox';
+  const chaos = parsed.chaos === true;
   const money = parsed.money ?? (sandbox ? FULL_COURT_SANDBOX_MONEY : FULL_COURT_DEFAULT_MONEY);
   const pool =
     sandbox || options.pool === 'open'
       ? undefined
-      : createFullCourtDraftPool({ runSeed: parsed.runSeed, index, money });
+      : createFullCourtDraftPool({ runSeed: parsed.runSeed, index, money, chaos });
   if (!sandbox) {
     const minimumPayroll = fullCourtMinimumCompletionDollars(
       index,
@@ -133,6 +134,7 @@ export function createFullCourtDraftState(
     revision: 1,
     runSeed: parsed.runSeed,
     variant: parsed.variant,
+    ...(chaos ? { chaos: true as const } : {}),
     catalog: parsed.catalog,
     money,
     opponentVersion: FULL_COURT_OPPONENT_VERSION,

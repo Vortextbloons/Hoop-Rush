@@ -21,8 +21,10 @@ import { createRewriteWorkerRunner } from './rewrite-worker-runner.js';
 import { loadRewriteCatalog } from './rewrite-catalog.js';
 import { getEraSimulationProfile, getManifest } from '#lib/data.js';
 import { errorMessageOf } from '#lib/errors.js';
+import { isLiteMode } from '#lib/device-capabilities.js';
 import { newSeasonId, randomUUID, seasonRootSeed } from '#lib/ids.js';
 import { getPersistence, type Persistence } from '#lib/persistence.js';
+import { sleep } from '#lib/sleep.js';
 import { findPlayer, teamOf, teamName, userGameResult } from './rewrite-presentation.js';
 
 export interface RewriteBlockGame {
@@ -85,6 +87,9 @@ export class RewriteController {
   activeRun = $state.raw<RewriteRunState | null>(null);
   busy = $state(false);
   simulating = $state(false);
+  simSpeed = $state<'normal' | 'fast'>('normal');
+  stopRequested = $state(false);
+  simTargetSlot = $state<number | null>(null);
   progress = $state.raw<RewriteProgress | null>(null);
   blockReport = $state.raw<RewriteBlockReport | null>(null);
   error = $state<string | null>(null);
@@ -132,6 +137,14 @@ export class RewriteController {
 
   clearBlockReport(): void {
     this.blockReport = null;
+  }
+
+  setSimSpeed(speed: 'normal' | 'fast'): void {
+    this.simSpeed = speed;
+  }
+
+  requestStopSim(): void {
+    if (this.simulating) this.stopRequested = true;
   }
 
   async load(): Promise<void> {
@@ -297,33 +310,132 @@ export class RewriteController {
   }
 
   async simulateRegular(count: 1 | 10): Promise<void> {
+    const run = this.activeRun;
+    if (run === null) return;
+    await this.simulateRegularToSlot(Math.min(82, run.completedRegularSlots + count));
+  }
+
+  /**
+   * Simulates regular-season games one slot at a time using the same deterministic
+   * worker call so the Calendar, Record, Date, and History Pace bar advance live
+   * like NBA 2K MyNBA, with clean Stop/Pause and safe mid-run persistence.
+   */
+  async simulateRegularToSlot(targetSlot: number): Promise<void> {
     if (this.busy || this.simulating) return;
     const run = this.activeRun;
     const scenario = this.activeScenario();
     if (run === null || scenario === null) return;
     if (run.status !== 'active' || run.completedRegularSlots >= 82) return;
+
+    const clampedTarget = Math.min(
+      82,
+      Math.max(run.completedRegularSlots + 1, Math.floor(targetSlot)),
+    );
+    const total = clampedTarget - run.completedRegularSlots;
+    if (total <= 0) return;
+
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
     this.simulating = true;
+    this.stopRequested = false;
+    this.simTargetSlot = clampedTarget;
     this.error = null;
-    this.progress = { completed: 0, total: count };
+    this.progress = { completed: 0, total };
     this.blockReport = null;
+
+    const before = run;
+    let current = run;
+    let completed = 0;
+
     try {
       const profile = await this.#profileFor(scenario);
       const worker = (this.#worker ??= this.#createWorker());
-      const before = run;
-      const next = await worker.simulateRegular(run, scenario, profile, count, (progress) => {
-        if (!this.#disposed) this.progress = progress;
-      });
-      const report = buildBlockReport(before, next, scenario, 'regular');
-      await this.#persist(next);
-      if (this.#disposed) return;
-      this.activeRun = next;
-      this.upsertRun(next);
-      this.blockReport = report;
-      if (next.status === 'completed') await this.#awardAchievements(next, scenario);
+
+      while (current.completedRegularSlots < clampedTarget && current.status === 'active') {
+        if (this.#disposed || this.stopRequested) break;
+        const gamesBefore = current.games.length;
+        const slot = current.completedRegularSlots + 1;
+        const next = await worker.simulateRegular(current, scenario, profile, 1);
+        completed += 1;
+        current = next;
+
+        const userGame = current.games
+          .slice(gamesBefore)
+          .find(
+            (game) => game.homeTeamId === scenario.teamId || game.awayTeamId === scenario.teamId,
+          );
+        const userHome = userGame?.homeTeamId === scenario.teamId;
+        const opponentId =
+          userGame === undefined ? null : userHome ? userGame.awayTeamId : userGame.homeTeamId;
+        const opponent =
+          opponentId === null
+            ? undefined
+            : scenario.teams.find((team) => team.teamId === opponentId);
+
+        if (!this.#disposed) {
+          this.activeRun = current;
+          this.upsertRun(current);
+          this.progress = {
+            completed,
+            total,
+            ...(userGame === undefined || opponent === undefined
+              ? {}
+              : {
+                  latest: {
+                    slot,
+                    userGameId: userGame.gameId,
+                    opponentAbbreviation: opponent.abbreviation,
+                    userPoints: userHome ? userGame.homePoints : userGame.awayPoints,
+                    opponentPoints: userHome ? userGame.awayPoints : userGame.homePoints,
+                    won: userHome
+                      ? userGame.homePoints > userGame.awayPoints
+                      : userGame.awayPoints > userGame.homePoints,
+                  },
+                }),
+          };
+        }
+
+        // Periodic checkpoint on long stretches so reloading never loses progress
+        if (completed % 5 === 0 || current.completedRegularSlots >= clampedTarget) {
+          await this.#persist(current);
+        }
+
+        // Pace multi-game stretches so the calendar ticks visibly like NBA 2K
+        if (
+          total > 1 &&
+          current.completedRegularSlots < clampedTarget &&
+          !this.stopRequested &&
+          !this.#disposed &&
+          this.simSpeed === 'normal' &&
+          !isLiteMode() &&
+          !reducedMotion
+        ) {
+          const delayMs = total <= 10 ? 260 : total <= 25 ? 170 : 100;
+          await sleep(delayMs);
+        }
+      }
+
+      if (current !== before) {
+        await this.#persist(current);
+        if (!this.#disposed) {
+          this.activeRun = current;
+          this.upsertRun(current);
+          this.blockReport = buildBlockReport(before, current, scenario, 'regular');
+          if (current.status === 'completed') await this.#awardAchievements(current, scenario);
+        }
+      }
     } catch (error) {
+      if (current !== before) {
+        await this.#persist(current).catch(() => undefined);
+      }
       if (!this.#disposed) this.error = errorMessageOf(error);
     } finally {
       this.simulating = false;
+      this.stopRequested = false;
+      this.simTargetSlot = null;
       this.progress = null;
     }
   }
@@ -468,20 +580,24 @@ function buildBlockReport(
       (game.phase === 'playoff' &&
         (game.homeTeamId === userTeamId || game.awayTeamId === userTeamId)),
   );
-  let wins = 0;
-  let losses = 0;
-  for (const game of after.games) {
+  let runWins = 0;
+  let runLosses = 0;
+  for (const game of before.games) {
     if (game.phase !== 'regular') continue;
     const result = userGameResult(game, userTeamId);
     if (result === null) continue;
-    if (result.won) wins += 1;
-    else losses += 1;
+    if (result.won) runWins += 1;
+    else runLosses += 1;
   }
   const games: RewriteBlockGame[] = [];
   for (const game of userGames) {
     const side = game.homeTeamId === userTeamId ? 'home' : 'away';
     const result = userGameResult(game, userTeamId);
     if (result === null) continue;
+    if (game.phase === 'regular') {
+      if (result.won) runWins += 1;
+      else runLosses += 1;
+    }
     const opponentTeamId = side === 'home' ? game.awayTeamId : game.homeTeamId;
     const opponent = teamOf(scenario, opponentTeamId);
     games.push({
@@ -493,7 +609,7 @@ function buildBlockReport(
       won: result.won,
       userPoints: result.userPoints,
       opponentPoints: result.opponentPoints,
-      record: { wins, losses },
+      record: { wins: runWins, losses: runLosses },
       roundLabel: roundLabelOf(game),
     });
   }

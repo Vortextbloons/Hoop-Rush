@@ -8,10 +8,12 @@
     HeartPulse,
     Minus,
     Trophy,
+    X,
   } from '@lucide/svelte';
   import Button from '#lib/components/ui/Button.svelte';
+  import RewriteTeamLogo from './RewriteTeamLogo.svelte';
   import type { RewriteBlockReport } from './rewrite-controller.svelte.js';
-  import { topPerformers, trainingLabel, userSideOf } from './rewrite-presentation.js';
+  import { teamOf, topPerformers, trainingLabel, userSideOf } from './rewrite-presentation.js';
 
   let {
     scenario,
@@ -39,10 +41,29 @@
       <h3 class="rw-report-title">{title}</h3>
     </div>
     {#if lastGame}
-      <div class="rw-report-record">
-        <span class="rw-kicker">Season record</span>
-        <strong>{lastGame.record.wins}–{lastGame.record.losses}</strong>
+      <div class="rw-report-head-right">
+        <div class="rw-report-record">
+          <span class="rw-kicker">Season record</span>
+          <strong>{lastGame.record.wins}–{lastGame.record.losses}</strong>
+        </div>
+        <button
+          type="button"
+          class="rw-report-close"
+          aria-label="Close simulation report"
+          onclick={onDismiss}
+        >
+          <X size={18} aria-hidden="true" />
+        </button>
       </div>
+    {:else}
+      <button
+        type="button"
+        class="rw-report-close"
+        aria-label="Close simulation report"
+        onclick={onDismiss}
+      >
+        <X size={18} aria-hidden="true" />
+      </button>
     {/if}
   </div>
 
@@ -58,10 +79,12 @@
     <div class="rw-report-games">
       {#each userGames as entry (entry.game.gameId)}
         {@const side = userSideOf(entry.game, scenario.teamId)}
+        {@const opp = teamOf(scenario, entry.opponentTeamId)}
         {@const star = topPerformers(entry.game, scenario.teamId, scenario, 1)[0] ?? null}
         <div class="rw-report-game" data-result={entry.won ? 'win' : 'loss'}>
           <span class="rw-report-result">{entry.won ? 'W' : 'L'}</span>
           <span class="rw-report-opponent">
+            <RewriteTeamLogo team={opp} seasonKey={scenario.seasonKey} size="xs" />
             <span class="rw-report-vs">{side === 'home' ? 'vs' : '@'}</span>
             {entry.opponentAbbreviation}
             {#if entry.roundLabel}
@@ -165,20 +188,20 @@
     display: grid;
     gap: 1rem;
     padding: 1.25rem;
-    border: 1px solid color-mix(in oklab, var(--rw-accent, #f97316) 36%, #26323e);
-    border-radius: 0.85rem;
+    border: 1px solid color-mix(in oklab, var(--rw-accent, #f97316) 36%, rgba(255, 255, 255, 0.11));
+    border-radius: 0.3rem;
     background: linear-gradient(
       140deg,
-      color-mix(in oklab, var(--rw-accent, #f97316) 9%, #101820) 0%,
-      #101820 45%,
-      #0d141b 100%
+      color-mix(in oklab, var(--rw-accent, #f97316) 9%, #16171d) 0%,
+      #16171d 45%,
+      #111218 100%
     );
-    color: #f3efe6;
+    color: #f8f9fb;
   }
 
   .rw-kicker {
     margin: 0;
-    color: #93a2b1;
+    color: #959ca9;
     font-family: var(--font-mono);
     font-size: 0.62rem;
     font-weight: 700;
@@ -204,13 +227,39 @@
     text-transform: uppercase;
   }
 
+  .rw-report-head-right {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .rw-report-close {
+    display: grid;
+    place-items: center;
+    width: 2.15rem;
+    height: 2.15rem;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 0.2rem;
+    background: transparent;
+    color: #9ca3b0;
+    cursor: pointer;
+    transition:
+      background-color 120ms ease,
+      color 120ms ease;
+  }
+
+  .rw-report-close:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: #ffffff;
+  }
+
   .rw-report-record {
     display: grid;
     justify-items: end;
   }
 
   .rw-report-record strong {
-    color: #f5f1e8;
+    color: #f8f9fb;
     font-family: var(--font-display);
     font-size: 1.9rem;
     line-height: 0.95;
@@ -230,10 +279,10 @@
     align-items: center;
     gap: 0.35rem;
     padding: 0.35rem 0.6rem;
-    border: 1px solid color-mix(in oklab, #e7b04b 45%, #26323e);
+    border: 1px solid color-mix(in oklab, #f5b82e 45%, rgba(255, 255, 255, 0.11));
     border-radius: 999px;
-    color: #f6d99e;
-    background: rgb(231 176 75 / 0.08);
+    color: #fde047;
+    background: rgb(245 184 46 / 0.08);
     font-size: 0.74rem;
     font-weight: 600;
   }
@@ -242,9 +291,9 @@
     display: grid;
     gap: 1px;
     overflow: hidden;
-    border: 1px solid #23303c;
-    border-radius: 0.6rem;
-    background: #23303c;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 0.22rem;
+    background: rgba(255, 255, 255, 0.09);
   }
 
   .rw-report-game {
@@ -253,7 +302,7 @@
     align-items: center;
     gap: 0.65rem;
     padding: 0.55rem 0.7rem;
-    background: #0e151c;
+    background: #13141a;
     font-size: 0.8rem;
   }
 
@@ -276,31 +325,31 @@
     font-family: var(--font-display);
     font-size: 0.95rem;
     font-weight: 800;
-    background: #1a2733;
-    color: #f5f1e8;
+    background: #252834;
+    color: #f8f9fb;
   }
 
   .rw-report-game[data-result='win'] .rw-report-result {
-    background: #1f6b4a;
+    background: #16a34a;
   }
 
   .rw-report-game[data-result='loss'] .rw-report-result {
-    background: #6a2a2a;
+    background: #b91c1c;
   }
 
   .rw-report-opponent {
     display: inline-flex;
-    align-items: baseline;
+    align-items: center;
     gap: 0.35rem;
     font-family: var(--font-display);
     font-size: 1.02rem;
     font-weight: 700;
     letter-spacing: 0.03em;
-    color: #f3efe6;
+    color: #f8f9fb;
   }
 
   .rw-report-vs {
-    color: #8796a5;
+    color: #828998;
     font-family: var(--font-mono);
     font-size: 0.64rem;
     font-weight: 700;
@@ -309,9 +358,9 @@
 
   .rw-report-round {
     padding: 0.1rem 0.35rem;
-    border: 1px solid #344352;
+    border: 1px solid rgba(255, 255, 255, 0.2);
     border-radius: 999px;
-    color: #a9b7c4;
+    color: #a1a7b4;
     font-family: var(--font-mono);
     font-size: 0.54rem;
     font-weight: 700;
@@ -323,17 +372,17 @@
     font-family: var(--font-display);
     font-size: 1.1rem;
     font-variant-numeric: tabular-nums;
-    color: #c6d0da;
+    color: #c4c9d4;
   }
 
   .rw-report-score strong {
-    color: #f5f1e8;
+    color: #f8f9fb;
     font-size: 1.25rem;
   }
 
   .rw-report-star {
     overflow: hidden;
-    color: #93a2b1;
+    color: #959ca9;
     font-size: 0.72rem;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -360,9 +409,9 @@
 
   .rw-report-panel {
     padding: 0.85rem 0.95rem;
-    border: 1px solid #23303c;
-    border-radius: 0.65rem;
-    background: rgb(9 14 20 / 0.42);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 0.24rem;
+    background: rgb(10 11 15 / 0.58);
   }
 
   .rw-report-panel-title {
@@ -370,7 +419,7 @@
     align-items: center;
     gap: 0.4rem;
     margin: 0 0 0.55rem;
-    color: #d5dde5;
+    color: #dcdfe6;
     font-family: var(--font-mono);
     font-size: 0.62rem;
     font-weight: 700;
@@ -380,7 +429,7 @@
 
   .rw-report-empty {
     margin: 0;
-    color: #8b9aa9;
+    color: #858c9b;
     font-size: 0.78rem;
   }
 
@@ -414,19 +463,19 @@
   }
 
   .rw-report-list-main strong {
-    color: #e7edf2;
+    color: #f1f3f7;
     font-weight: 700;
   }
 
   .rw-report-list-main span {
-    color: #8d9caa;
+    color: #8c93a1;
   }
 
   .rw-report-list-meta {
     display: inline-flex;
     align-items: center;
     gap: 0.25rem;
-    color: #b7c3ce;
+    color: #b2b8c4;
     font-family: var(--font-mono);
     font-size: 0.62rem;
     text-transform: uppercase;
@@ -434,7 +483,7 @@
 
   .rw-report-subtitle {
     margin: 0.75rem 0 0.35rem;
-    color: #93a2b1;
+    color: #959ca9;
     font-family: var(--font-mono);
     font-size: 0.58rem;
     font-weight: 700;
@@ -451,8 +500,8 @@
   .rw-tired-chip {
     padding: 0.22rem 0.45rem;
     border-radius: 999px;
-    background: #1b2630;
-    color: #d5dde5;
+    background: #242733;
+    color: #dcdfe6;
     font-size: 0.7rem;
   }
 
@@ -464,7 +513,7 @@
   }
 
   .rw-report-form dt {
-    color: #8b9aa9;
+    color: #858c9b;
     font-family: var(--font-mono);
     font-size: 0.55rem;
     font-weight: 700;
@@ -474,7 +523,7 @@
 
   .rw-report-form dd {
     margin: 0.12rem 0 0;
-    color: #f3efe6;
+    color: #f8f9fb;
     font-family: var(--font-display);
     font-size: 0.95rem;
     font-weight: 700;
@@ -483,7 +532,7 @@
 
   .rw-report-races {
     padding-top: 0.55rem;
-    border-top: 1px solid #23303c;
+    border-top: 1px solid rgba(255, 255, 255, 0.09);
   }
 
   .rw-report-actions {

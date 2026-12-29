@@ -266,6 +266,7 @@ export class FullCourtController {
   startDraft(
     variant: FullCourtVariant = 'standard',
     runSeed: Seed = seasonRootSeed(),
+    chaos = false,
   ): Promise<void> {
     return this.#act(async () => {
       if (this.#assets === null) return;
@@ -278,6 +279,7 @@ export class FullCourtController {
         runId,
         runSeed,
         variant,
+        ...(chaos ? { chaos: true as const } : {}),
         catalog: this.#assets.catalogSource,
       });
       await this.#repositories.fullCourtDraftRepository.saveActiveRunId(runId);

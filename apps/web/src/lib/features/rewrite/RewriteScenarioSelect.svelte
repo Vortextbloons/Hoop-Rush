@@ -3,6 +3,8 @@
   import {
     Archive,
     ArrowRight,
+    ChevronLeft,
+    ChevronRight,
     Clock3,
     RotateCcw,
     ShieldCheck,
@@ -40,6 +42,7 @@
   } = $props();
 
   let pendingScenario = $state<RewriteScenario | null>(null);
+  let selectedId = $state<string | null>(null);
 
   const activeRun = $derived(
     activeRunId === null ? null : (runs.find((run) => run.runId === activeRunId) ?? null),
@@ -51,6 +54,50 @@
   );
   const activeInProgress = $derived(activeRun?.status === 'active');
   const completedRuns = $derived(runs.filter((run) => run.status === 'completed'));
+
+  const featuredScenario = $derived(
+    (selectedId !== null ? catalog.scenarios.find((s) => s.id === selectedId) : null) ??
+      activeScenario ??
+      catalog.scenarios[1] ??
+      catalog.scenarios[0]!,
+  );
+  const featuredIndex = $derived(
+    Math.max(
+      0,
+      catalog.scenarios.findIndex((s) => s.id === featuredScenario.id),
+    ),
+  );
+  const featuredTeam = $derived(teamOf(featuredScenario, featuredScenario.teamId));
+  const featuredYear = $derived(scenarioYearParts(featuredScenario.seasonKey));
+  const featuredStamp = $derived(scenarioStampSummary(runs, featuredScenario));
+  const featuredStar = $derived(
+    findPlayer(featuredScenario, featuredScenario.realStar.playerId)?.player ?? null,
+  );
+  const featuredActiveRun = $derived(
+    runs.find((run) => run.scenarioId === featuredScenario.id && run.status === 'active') ?? null,
+  );
+
+  function selectEra(scenarioId: string): void {
+    selectedId = scenarioId;
+  }
+
+  function stepEra(delta: -1 | 1): void {
+    const count = catalog.scenarios.length;
+    if (count === 0) return;
+    const next = (featuredIndex + delta + count) % count;
+    const target = catalog.scenarios[next];
+    if (target) selectedId = target.id;
+  }
+
+  function handleKeydown(event: KeyboardEvent): void {
+    if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      stepEra(1);
+    } else if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      stepEra(-1);
+    }
+  }
 
   function requestStart(scenario: RewriteScenario): void {
     if (busy) return;
@@ -68,17 +115,17 @@
   }
 
   function stampLabel(status: ReturnType<typeof scenarioStampSummary>['state']): string {
-    if (status === 'matched') return 'Matched history';
-    if (status === 'rewrote') return 'Rewrote history';
-    if (status === 'fell-short') return 'Fell short';
-    if (status === 'in-progress') return 'In progress';
-    return 'Unplayed';
+    if (status === 'matched') return 'MATCHED';
+    if (status === 'rewrote') return 'REWROTE';
+    if (status === 'fell-short') return 'FELL SHORT';
+    if (status === 'in-progress') return 'IN PROGRESS';
+    return 'OPEN ERA';
   }
 
   function activeProgress(run: RewriteRunState): string {
-    if (run.status === 'completed') return 'Season complete';
-    if (run.completedRegularSlots >= 82) return 'Postseason';
-    return `Game ${String(run.completedRegularSlots + 1)} of 82`;
+    if (run.status === 'completed') return 'SEASON COMPLETE';
+    if (run.completedRegularSlots >= 82) return 'POSTSEASON';
+    return `GAME ${String(run.completedRegularSlots + 1)} OF 82`;
   }
 
   function recordOf(run: RewriteRunState, scenario: RewriteScenario): string {
@@ -94,45 +141,45 @@
     }
     return `${String(wins)}–${String(losses)}`;
   }
+
+  function eraLabel(scenario: RewriteScenario): string {
+    const last = scenario.teamName.split(' ').at(-1) ?? scenario.teamName;
+    return `${scenarioYearParts(scenario.seasonKey).start} ${last}`;
+  }
 </script>
 
-<div class="rw-shelf" style="--rw-real: #e7b04b; --rw-sim: #f5f1e8">
-  <header class="rw-shelf-hero">
-    <div class="rw-shelf-hero-copy">
-      <p class="rw-kicker"><span>Rewrite</span> · Solo coaching mode</p>
-      <h1 class="rw-shelf-title">
-        Same team.<br />Same season.<br /><span class="rw-title-sim">Different ending.</span>
-      </h1>
-      <p class="rw-shelf-lede">
-        Take over a real NBA team in a real season. The roster is fixed. The league is real. Coach
-        them through 82 games and the playoffs, then see how your season measures up to what
-        actually happened.
+<div class="rw-shelf" style={themeVars(featuredScenario)}>
+  <!-- Top Broadcast Wordmark Bar (MyNBA ERAS vibe) -->
+  <header class="rw-eras-topbar">
+    <div class="rw-eras-brand">
+      <span class="rw-eras-emblem">
+        <em>REWRITE</em>
+        <b>ERAS</b>
+      </span>
+      <p class="rw-eras-tagline">
+        Take over a real NBA franchise in an iconic season. Fixed roster. Real league. Different
+        ending.
       </p>
-      <div class="rw-shelf-legend" aria-label="Color key">
-        <span class="rw-legend-item rw-legend-real"><i></i>Gold is real history</span>
-        <span class="rw-legend-item rw-legend-sim"><i></i>White is your simulation</span>
-      </div>
     </div>
-    <div class="rw-shelf-hero-mark" aria-hidden="true">
-      <span class="rw-hero-year">82</span>
-      <span class="rw-hero-year-label">games<br />plus<br />playoffs</span>
+    <div class="rw-eras-key" aria-label="Color key">
+      <span class="rw-key-pill" data-tone="real"><i></i>REAL HISTORY</span>
+      <span class="rw-key-pill" data-tone="sim"><i></i>YOUR SIM</span>
     </div>
   </header>
 
+  <!-- Active Season Quick-Resume Banner -->
   {#if activeRun !== null && activeScenario !== null}
     {@const team = teamOf(activeScenario, activeScenario.teamId)}
-    {@const year = scenarioYearParts(activeScenario.seasonKey)}
     <section
       class="rw-continue"
       style={themeVars(activeScenario)}
       aria-label="Active Rewrite season"
     >
-      <div class="rw-continue-stripe" aria-hidden="true"></div>
-      <div class="rw-continue-year" aria-hidden="true">{year.start}<span>–{year.end}</span></div>
-      <RewriteTeamLogo {team} seasonKey={activeScenario.seasonKey} size="lg" eager />
+      <div class="rw-continue-accent" aria-hidden="true"></div>
+      <RewriteTeamLogo {team} seasonKey={activeScenario.seasonKey} size="md" eager />
       <div class="rw-continue-copy">
-        <p class="rw-kicker">
-          {activeRun.status === 'completed' ? 'Season report ready' : 'Run in progress'}
+        <p class="rw-continue-kicker">
+          {activeRun.status === 'completed' ? 'REPORT READY' : 'ACTIVE FRANCHISE'} · {activeScenario.seasonKey}
         </p>
         <h2 class="rw-continue-title">{team.displayName}</h2>
         <p class="rw-continue-meta">
@@ -140,148 +187,247 @@
             activeRun,
           )}
           {#if activeRun.completedRegularSlots > 0 && activeRun.status === 'active'}
-            · <span class="rw-sim-ink">{recordOf(activeRun, activeScenario)}</span>
+            · <strong>{recordOf(activeRun, activeScenario)}</strong>
           {/if}
         </p>
       </div>
-      <div class="rw-continue-actions">
-        <Button tone="primary" loading={busy} onclick={() => onresume(activeRun.runId)}>
-          {activeRun.status === 'completed' ? 'Open season report' : 'Resume season'}
-          <ArrowRight size={16} aria-hidden="true" />
-        </Button>
-      </div>
+      <Button tone="primary" size="sm" loading={busy} onclick={() => onresume(activeRun.runId)}>
+        {activeRun.status === 'completed' ? 'Open Report' : 'Continue'}
+        <ArrowRight size={15} aria-hidden="true" />
+      </Button>
     </section>
   {/if}
 
-  <section aria-labelledby="rw-scenario-heading" class="rw-shelf-section">
-    <div class="rw-section-head">
-      <div>
-        <p class="rw-kicker">The shelf · six open scenarios</p>
-        <h2 id="rw-scenario-heading" class="rw-section-title">
-          Pick the history you want to rewrite
-        </h2>
-      </div>
-      <p class="rw-section-note">
-        Every scenario is open from day one. Stamps mark your best finish; replays never erase them.
-      </p>
+  <!-- Featured Era Cinematic Stage (Screenshot 2 centerpiece) -->
+  <section
+    class="rw-stage"
+    style={themeVars(featuredScenario)}
+    aria-label={`Featured era: ${featuredScenario.seasonKey} ${featuredTeam.displayName}`}
+  >
+    <div class="rw-stage-bg" aria-hidden="true">
+      <span class="rw-stage-mesh"></span>
+      <span class="rw-stage-glow"></span>
+      <span class="rw-stage-year-ghost">{featuredYear.start}</span>
     </div>
 
-    <div class="rw-scenario-grid">
+    <div class="rw-stage-inner">
+      <div class="rw-stage-copy">
+        <div class="rw-stage-badges">
+          <span class="rw-stage-stamp" data-stamp={featuredStamp.state}>
+            {stampLabel(featuredStamp.state)}
+          </span>
+          {#if featuredStamp.revisionist}
+            <span class="rw-stage-rev"><Sparkles size={11} aria-hidden="true" /> REVISIONIST</span>
+          {/if}
+          <span class="rw-stage-conf">
+            {featuredScenario.conference === 'east' ? 'EASTERN' : 'WESTERN'} · {featuredScenario.seasonKey}
+          </span>
+        </div>
+
+        <h1 class="rw-stage-title">{featuredTeam.displayName}</h1>
+        <p class="rw-stage-directive">{featuredScenario.directiveTitle}</p>
+        <p class="rw-stage-desc">
+          {featuredScenario.directiveDescription} Led by
+          <strong>{featuredScenario.characterName}</strong>
+          — {featuredScenario.characterNote}
+        </p>
+
+        <div class="rw-stage-stats">
+          <div class="rw-stage-stat">
+            <span>REAL BENCHMARK</span>
+            <strong class="rw-gold">
+              {featuredScenario.realWins}–{featuredScenario.realLosses}
+            </strong>
+            <em>{playoffFinishLabel(featuredScenario.realPlayoffFinish)}</em>
+          </div>
+          <div class="rw-stage-stat">
+            <span>HEAD COACH</span>
+            <strong>{featuredScenario.coachName}</strong>
+            <em>{systemName(featuredScenario.nativeSystem)}</em>
+          </div>
+          <div class="rw-stage-stat">
+            <span>FRANCHISE STAR</span>
+            <strong>{featuredScenario.realStar.displayName}</strong>
+            <em>
+              {featuredScenario.realStar.ppg.toFixed(1)} / {featuredScenario.realStar.rpg.toFixed(
+                1,
+              )}
+              / {featuredScenario.realStar.apg.toFixed(1)}
+            </em>
+          </div>
+        </div>
+
+        <div class="rw-stage-actions">
+          {#if featuredActiveRun !== null}
+            <Button tone="primary" loading={busy} onclick={() => onresume(featuredActiveRun.runId)}>
+              Resume {featuredTeam.displayName.split(' ').at(-1)}
+              <ArrowRight size={17} aria-hidden="true" />
+            </Button>
+            <Button tone="secondary" disabled={busy} onclick={() => requestStart(featuredScenario)}>
+              <RotateCcw size={15} aria-hidden="true" /> New Run
+            </Button>
+          {:else if featuredStamp.best !== null && featuredStamp.state !== 'in-progress'}
+            <Button tone="primary" loading={busy} onclick={() => requestStart(featuredScenario)}>
+              Replay Era
+              <RotateCcw size={16} aria-hidden="true" />
+            </Button>
+            <Button tone="secondary" onclick={() => onresume(featuredStamp.best!.runId)}>
+              <Trophy size={15} aria-hidden="true" /> Best Report
+            </Button>
+          {:else}
+            <Button
+              tone="primary"
+              loading={busy && pendingScenario?.id === featuredScenario.id}
+              disabled={busy}
+              onclick={() => requestStart(featuredScenario)}
+            >
+              Continue · Play Era
+              <ArrowRight size={17} aria-hidden="true" />
+            </Button>
+          {/if}
+        </div>
+      </div>
+
+      <div class="rw-stage-visual" aria-hidden="true">
+        <div class="rw-stage-logo-bg">
+          <RewriteTeamLogo
+            team={featuredTeam}
+            seasonKey={featuredScenario.seasonKey}
+            size="hero"
+            eager
+          />
+        </div>
+        {#if featuredStar !== null}
+          <div class="rw-stage-cutout">
+            <RewritePlayerFace player={featuredStar} size="fill" variant="cutout" eager />
+          </div>
+        {/if}
+        <div class="rw-stage-star-plate">
+          <strong>{featuredScenario.realStar.displayName}</strong>
+          <span>{featuredScenario.realStar.ppg.toFixed(1)} PPG · {featuredScenario.seasonKey}</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="rw-stage-arrows" aria-hidden="true">
+      <button type="button" class="rw-stage-arrow" tabindex="-1" onclick={() => stepEra(-1)}>
+        <ChevronLeft size={20} />
+      </button>
+      <button type="button" class="rw-stage-arrow" tabindex="-1" onclick={() => stepEra(1)}>
+        <ChevronRight size={20} />
+      </button>
+    </div>
+  </section>
+
+  <!-- Horizontal Era Selector Strip (Screenshot 2 bottom thumbnails) -->
+  <section aria-labelledby="rw-strip-heading" class="rw-strip-section">
+    <div class="rw-strip-head">
+      <h2 id="rw-strip-heading" class="rw-strip-title">
+        Select Era · {catalog.scenarios.length} Open
+      </h2>
+      <span class="rw-strip-hint">Tap or use ← / → arrows</span>
+    </div>
+
+    <div
+      class="rw-era-strip"
+      role="listbox"
+      aria-label="Choose a Rewrite era"
+      tabindex="0"
+      onkeydown={handleKeydown}
+    >
       {#each catalog.scenarios as scenario, index (scenario.id)}
         {@const team = teamOf(scenario, scenario.teamId)}
-        {@const year = scenarioYearParts(scenario.seasonKey)}
         {@const stamp = scenarioStampSummary(runs, scenario)}
-        {@const activeHere = activeRun?.scenarioId === scenario.id && activeRun.status === 'active'}
-        {@const starPlayer = findPlayer(scenario, scenario.realStar.playerId)?.player ?? null}
-        <article
-          class="rw-ticket"
+        {@const star = findPlayer(scenario, scenario.realStar.playerId)?.player ?? null}
+        {@const selected = scenario.id === featuredScenario.id}
+        <button
+          type="button"
+          role="option"
+          aria-selected={selected}
+          class="rw-era-card"
+          data-selected={selected ? 'true' : undefined}
           data-stamp={stamp.state}
-          style="{themeVars(scenario)}; --rw-ticket-index: {index}"
+          style={themeVars(scenario)}
+          onclick={() => selectEra(scenario.id)}
         >
-          <div class="rw-ticket-rail" aria-hidden="true"></div>
-          <div class="rw-ticket-top">
-            <div class="rw-ticket-year" aria-label={`${scenario.seasonKey} season`}>
-              <span class="rw-ticket-year-main">{year.start}</span>
-              <span class="rw-ticket-year-end">–{year.end}</span>
-            </div>
-            <div class="rw-ticket-stamp-wrap">
-              <span class="rw-stamp" data-stamp={stamp.state}>
-                {stampLabel(stamp.state)}
-              </span>
-              {#if stamp.revisionist}
-                <span class="rw-revisionist">Revisionist</span>
-              {/if}
-            </div>
-          </div>
-
-          <div class="rw-ticket-team">
-            <RewriteTeamLogo {team} seasonKey={scenario.seasonKey} size="lg" eager={index < 2} />
-            <div class="rw-ticket-team-copy">
-              <p class="rw-ticket-conference">
-                {scenario.conference === 'east' ? 'Eastern Conference' : 'Western Conference'}
-              </p>
-              <h3 class="rw-ticket-team-name">{team.displayName}</h3>
-              <p class="rw-ticket-character">
-                <strong>{scenario.characterName}</strong> · {scenario.characterNote}
-              </p>
-            </div>
-            {#if starPlayer !== null}
-              <div class="rw-ticket-face" aria-hidden="true">
-                <RewritePlayerFace player={starPlayer} size="fill" eager={index < 2} />
-                <span>{scenario.realStar.ppg.toFixed(1)} PPG</span>
-              </div>
+          <div class="rw-era-card-media" aria-hidden="true">
+            {#if star !== null}
+              <RewritePlayerFace player={star} size="fill" variant="cutout" eager={index < 3} />
+            {/if}
+            <span class="rw-era-card-logo">
+              <RewriteTeamLogo {team} seasonKey={scenario.seasonKey} size="sm" />
+            </span>
+            {#if stamp.state !== 'unplayed'}
+              <span class="rw-era-card-dot" data-stamp={stamp.state}></span>
             {/if}
           </div>
-
-          <div class="rw-ticket-directive">
-            <p class="rw-kicker">Directive</p>
-            <p class="rw-directive-title">{scenario.directiveTitle}</p>
-            <p class="rw-directive-desc">{scenario.directiveDescription}</p>
+          <div class="rw-era-card-caption">
+            <span class="rw-era-card-year">{scenario.seasonKey}</span>
+            <strong>{eraLabel(scenario)}</strong>
           </div>
+        </button>
+      {/each}
+    </div>
+  </section>
 
-          <dl class="rw-ticket-facts">
-            <div>
-              <dt>Head coach</dt>
-              <dd>{scenario.coachName}</dd>
+  <!-- Compact Compare Matrix (All 6 Eras at a Glance) -->
+  <section class="rw-matrix-section" aria-labelledby="rw-matrix-heading">
+    <div class="rw-strip-head">
+      <h2 id="rw-matrix-heading" class="rw-strip-title">All Scenarios at a Glance</h2>
+      <span class="rw-strip-hint">Every era unlocked from day one</span>
+    </div>
+    <div class="rw-matrix-grid">
+      {#each catalog.scenarios as scenario (scenario.id)}
+        {@const team = teamOf(scenario, scenario.teamId)}
+        {@const stamp = scenarioStampSummary(runs, scenario)}
+        {@const selected = scenario.id === featuredScenario.id}
+        <article
+          class="rw-matrix-card"
+          data-selected={selected ? 'true' : undefined}
+          style={themeVars(scenario)}
+        >
+          <div class="rw-matrix-top">
+            <RewriteTeamLogo {team} seasonKey={scenario.seasonKey} size="md" />
+            <div class="rw-matrix-copy">
+              <span class="rw-matrix-year">{scenario.seasonKey}</span>
+              <h3>{team.displayName}</h3>
             </div>
-            <div>
-              <dt>System</dt>
-              <dd>{systemName(scenario.nativeSystem)}</dd>
-            </div>
-          </dl>
-
-          <div class="rw-ticket-benchmark">
-            <span class="rw-benchmark-icon" aria-hidden="true"><Archive size={14} /></span>
-            <div>
-              <p class="rw-benchmark-label">Real {scenario.seasonKey} benchmark</p>
-              <p class="rw-benchmark-line">
-                <span class="rw-real-ink">{scenario.realWins}–{scenario.realLosses}</span>
-                <span class="rw-benchmark-sep">·</span>
-                <span class="rw-real-ink">{playoffFinishLabel(scenario.realPlayoffFinish)}</span>
-              </p>
-              <p class="rw-benchmark-summary">{scenario.benchmarkSummary}</p>
-            </div>
+            <span class="rw-matrix-stamp" data-stamp={stamp.state}>
+              {stampLabel(stamp.state)}
+            </span>
           </div>
-
-          <div class="rw-ticket-perforation" aria-hidden="true"></div>
-
-          <div class="rw-ticket-actions">
-            {#if stamp.best !== null && stamp.state !== 'in-progress'}
-              <div class="rw-ticket-action-row">
-                <Button tone="secondary" onclick={() => onresume(stamp.best!.runId)}>
-                  <Trophy size={15} aria-hidden="true" /> Open best report
-                </Button>
-                <Button
-                  tone={activeHere ? 'primary' : 'ghost'}
-                  disabled={busy}
-                  onclick={() => requestStart(scenario)}
-                >
-                  <RotateCcw size={15} aria-hidden="true" /> Replay
-                </Button>
-              </div>
-              {#if stamp.attemptCount > 1}
-                <p class="rw-ticket-attempts">{stamp.attemptCount} completed attempts</p>
-              {/if}
-            {:else if activeHere}
-              <Button tone="primary" loading={busy} onclick={() => onresume(activeRun!.runId)}>
-                Resume season <ArrowRight size={16} aria-hidden="true" />
-              </Button>
-            {:else}
-              <Button
-                tone="primary"
-                loading={busy && pendingScenario?.id === scenario.id}
-                disabled={busy}
-                onclick={() => requestStart(scenario)}
+          <p class="rw-matrix-directive">{scenario.directiveTitle}</p>
+          <div class="rw-matrix-facts">
+            <span
+              ><Archive size={12} aria-hidden="true" /> Real
+              <b class="rw-gold">{scenario.realWins}–{scenario.realLosses}</b></span
+            >
+            <span>{playoffFinishLabel(scenario.realPlayoffFinish)}</span>
+            {#if stamp.attemptCount > 0}
+              <span><Clock3 size={12} aria-hidden="true" /> {stamp.attemptCount}x</span>
+            {/if}
+          </div>
+          <div class="rw-matrix-actions">
+            <button
+              type="button"
+              class="rw-matrix-btn"
+              onclick={() => {
+                selectEra(scenario.id);
+                requestStart(scenario);
+              }}
+              disabled={busy}
+            >
+              {stamp.best && stamp.state !== 'in-progress' ? 'Replay' : 'Play Era'}
+              <ArrowRight size={13} aria-hidden="true" />
+            </button>
+            {#if stamp.best && stamp.state !== 'in-progress'}
+              <button
+                type="button"
+                class="rw-matrix-btn rw-matrix-btn-ghost"
+                onclick={() => onresume(stamp.best!.runId)}
               >
-                Take over the {team.displayName.split(' ').at(-1)}
-                <ArrowRight size={16} aria-hidden="true" />
-              </Button>
-              {#if stamp.attemptCount > 0}
-                <p class="rw-ticket-attempts">
-                  <Clock3 size={12} aria-hidden="true" />
-                  {stamp.attemptCount} previous {stamp.attemptCount === 1 ? 'attempt' : 'attempts'}
-                </p>
-              {/if}
+                <Trophy size={13} aria-hidden="true" /> Report
+              </button>
             {/if}
           </div>
         </article>
@@ -289,14 +435,12 @@
     </div>
   </section>
 
+  <!-- Saved Completed Record Book -->
   {#if completedRuns.length > 0}
-    <section class="rw-shelf-history" aria-labelledby="rw-shelf-history-title">
-      <div class="rw-section-head">
-        <div>
-          <p class="rw-kicker">Completed seasons</p>
-          <h2 id="rw-shelf-history-title" class="rw-section-title">Your rewritten record book</h2>
-        </div>
-        <p class="rw-section-note">Every finished season stays here and reopens its full report.</p>
+    <section class="rw-history-section" aria-labelledby="rw-shelf-history-title">
+      <div class="rw-strip-head">
+        <h2 id="rw-shelf-history-title" class="rw-strip-title">Your Rewritten Record Book</h2>
+        <span class="rw-strip-hint">Tap any run to open full report</span>
       </div>
       <div class="rw-history-strip">
         {#each completedRuns.slice(0, 6) as run (run.runId)}
@@ -314,15 +458,15 @@
               <span class="rw-history-chip-year">{scenarioYearParts(scenario.seasonKey).start}</span
               >
               <span class="rw-history-chip-copy">
-                <span class="rw-history-chip-team">{team.displayName}</span>
-                <span class="rw-history-chip-meta">
+                <strong>{team.displayName}</strong>
+                <span>
                   {recordOf(run, scenario)} · {stamp.grade?.grade === 'rewrote'
-                    ? 'Rewrote'
+                    ? 'REWROTE'
                     : stamp.grade?.grade === 'matched'
-                      ? 'Matched'
-                      : 'Fell short'}
+                      ? 'MATCHED'
+                      : 'FELL SHORT'}
                   {#if stamp.grade?.revisionist}
-                    · Revisionist{/if}
+                    · REV{/if}
                 </span>
               </span>
               <Sparkles size={14} aria-hidden="true" />
@@ -335,8 +479,8 @@
 
   <p class="rw-shelf-footnote">
     <ShieldCheck size={14} aria-hidden="true" />
-    No drafts, signings, or trades. No scripted injuries. Health comes from minutes, back-to-backs, and
-    rest.
+    No drafts, signings, trades, or scripted injuries. Real rosters, real schedules, health driven by
+    minutes, back-to-backs, and rest.
   </p>
 </div>
 
@@ -358,678 +502,801 @@
 
 <style>
   .rw-shelf {
-    --rw-panel: #10161d;
-    --rw-panel-2: #151d26;
-    --rw-line: #26323e;
-    --rw-line-soft: #1c2732;
-    --rw-paper: #f3efe6;
-    --rw-muted: #9ba8b5;
     display: grid;
-    gap: 2.5rem;
-    padding-bottom: 2rem;
-    color: var(--rw-paper);
+    gap: 1.25rem;
+    padding-bottom: 1rem;
+    color: var(--rw-ink);
   }
 
-  .rw-kicker {
-    margin: 0;
-    color: var(--rw-muted);
-    font-family: var(--font-mono);
-    font-size: 0.66rem;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-    line-height: 1.4;
-    text-transform: uppercase;
-  }
-
-  .rw-shelf-hero {
-    position: relative;
-    display: grid;
-    gap: 1.5rem;
-    overflow: hidden;
-    padding: 0.5rem 0 0.25rem;
-  }
-
-  @media (min-width: 900px) {
-    .rw-shelf-hero {
-      grid-template-columns: minmax(0, 1fr) auto;
-      align-items: end;
-      padding-top: 1.25rem;
-    }
-  }
-
-  .rw-shelf-hero-copy {
-    max-width: 46rem;
-  }
-
-  .rw-shelf-title {
-    margin: 0.85rem 0 0;
-    color: var(--rw-paper);
-    font-family: var(--font-display);
-    font-size: clamp(3rem, 8vw, 6.2rem);
-    font-weight: 800;
-    letter-spacing: -0.015em;
-    line-height: 0.84;
-    text-transform: uppercase;
-  }
-
-  .rw-title-sim {
-    color: var(--rw-sim);
-    -webkit-text-stroke: 1px color-mix(in oklab, var(--rw-sim) 70%, transparent);
-    text-shadow: 0 0 32px rgb(245 241 232 / 0.12);
-  }
-
-  .rw-shelf-lede {
-    max-width: 38rem;
-    margin: 1.35rem 0 0;
-    color: #c6d0da;
-    font-size: 0.98rem;
-    line-height: 1.65;
-  }
-
-  .rw-shelf-legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem 1.25rem;
-    margin-top: 1.25rem;
-    font-family: var(--font-mono);
-    font-size: 0.66rem;
-    font-weight: 700;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
-  }
-
-  .rw-legend-item {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-  }
-
-  .rw-legend-item i {
-    width: 1.2rem;
-    height: 0.2rem;
-    border-radius: 999px;
-    background: currentColor;
-  }
-
-  .rw-legend-real {
+  .rw-gold {
     color: var(--rw-real);
   }
 
-  .rw-legend-sim {
+  /* Top Brand Bar */
+  .rw-eras-topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1.25rem;
+  }
+
+  .rw-eras-brand {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.65rem 1.1rem;
+  }
+
+  .rw-eras-emblem {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-start;
+    line-height: 0.85;
+  }
+
+  .rw-eras-emblem em {
+    color: #ef4444;
+    font-family: var(--font-display);
+    font-size: 1.55rem;
+    font-style: italic;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+  }
+
+  .rw-eras-emblem b {
+    margin-top: 0.08rem;
+    padding: 0.12rem 0.45rem;
+    background: #1968b8;
+    color: #ffffff;
+    font-family: var(--font-display);
+    font-size: 0.92rem;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    transform: skewX(-10deg);
+  }
+
+  .rw-eras-tagline {
+    max-width: 34rem;
+    margin: 0;
+    color: var(--rw-muted);
+    font-size: 0.84rem;
+    font-weight: 500;
+    line-height: 1.45;
+  }
+
+  .rw-eras-key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 0.9rem;
+  }
+
+  .rw-key-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+  }
+
+  .rw-key-pill i {
+    width: 0.75rem;
+    height: 0.2rem;
+    border-radius: 1px;
+    background: currentColor;
+  }
+
+  .rw-key-pill[data-tone='real'] {
+    color: var(--rw-real);
+  }
+  .rw-key-pill[data-tone='sim'] {
     color: var(--rw-sim);
   }
 
-  .rw-shelf-hero-mark {
-    display: flex;
-    align-items: flex-end;
-    gap: 0.6rem;
-    padding-bottom: 0.35rem;
-    color: #66788a;
-    user-select: none;
-  }
-
-  .rw-hero-year {
-    font-family: var(--font-display);
-    font-size: clamp(5rem, 12vw, 9.5rem);
-    font-weight: 800;
-    letter-spacing: -0.04em;
-    line-height: 0.75;
-    color: transparent;
-    -webkit-text-stroke: 1px #3c4b5b;
-  }
-
-  .rw-hero-year-label {
-    padding-bottom: 0.35rem;
-    font-family: var(--font-mono);
-    font-size: 0.65rem;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-    line-height: 1.5;
-    text-transform: uppercase;
-  }
-
+  /* Resume Banner */
   .rw-continue {
     position: relative;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 1rem 1.5rem;
-    overflow: hidden;
-    padding: 1.1rem 1.25rem 1.1rem 1.5rem;
-    border: 1px solid color-mix(in oklab, var(--rw-accent) 38%, var(--rw-line));
-    border-radius: 0.75rem;
+    gap: 0.75rem 1rem;
+    padding: 0.75rem 0.95rem 0.75rem 1.2rem;
+    border: 1px solid color-mix(in oklab, var(--rw-accent) 55%, rgb(255 255 255 / 0.14));
+    border-radius: 0.3rem;
     background: linear-gradient(
-      100deg,
-      color-mix(in oklab, var(--rw-accent) 18%, #0e151c) 0%,
-      #101820 54%,
-      #0e151c 100%
+      95deg,
+      color-mix(in oklab, var(--rw-accent) 26%, #14161e) 0%,
+      #16171d 55%
     );
+    overflow: hidden;
   }
 
-  .rw-continue-stripe {
+  .rw-continue-accent {
     position: absolute;
     inset: 0 auto 0 0;
-    width: 0.35rem;
-    background: linear-gradient(
-      180deg,
-      var(--rw-accent),
-      color-mix(in oklab, var(--rw-accent-2) 80%, black)
-    );
-  }
-
-  .rw-continue-year {
-    font-family: var(--font-display);
-    font-size: 2.6rem;
-    font-weight: 800;
-    letter-spacing: -0.02em;
-    line-height: 0.9;
-    color: var(--rw-paper);
-  }
-
-  .rw-continue-year span {
-    color: var(--rw-muted);
-    font-size: 0.55em;
+    width: 4px;
+    background: var(--rw-lime);
   }
 
   .rw-continue-copy {
-    flex: 1 1 16rem;
+    flex: 1 1 13rem;
     min-width: 0;
   }
 
-  .rw-continue-title {
-    margin: 0.15rem 0 0;
-    font-family: var(--font-display);
-    font-size: 1.9rem;
+  .rw-continue-kicker {
+    margin: 0;
+    color: var(--rw-lime);
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
     font-weight: 800;
-    letter-spacing: 0.01em;
+    letter-spacing: 0.1em;
+  }
+
+  .rw-continue-title {
+    margin: 0.1rem 0 0;
+    font-family: var(--font-display);
+    font-size: 1.35rem;
+    font-weight: 800;
     line-height: 1;
     text-transform: uppercase;
   }
 
   .rw-continue-meta {
-    margin: 0.35rem 0 0;
-    color: #c4ced8;
-    font-size: 0.82rem;
-  }
-
-  .rw-sim-ink {
-    color: var(--rw-sim);
-    font-weight: 700;
-  }
-
-  .rw-real-ink {
-    color: var(--rw-real);
-    font-weight: 700;
-  }
-
-  .rw-continue-actions {
-    display: flex;
-    flex: none;
-    gap: 0.5rem;
-  }
-
-  .rw-shelf-section {
-    display: grid;
-    gap: 1.25rem;
-  }
-
-  .rw-section-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: end;
-    justify-content: space-between;
-    gap: 0.75rem 2rem;
-  }
-
-  .rw-section-title {
-    margin: 0.3rem 0 0;
-    font-family: var(--font-display);
-    font-size: clamp(1.85rem, 3vw, 2.5rem);
-    font-weight: 800;
-    letter-spacing: 0.005em;
-    line-height: 1;
-    text-transform: uppercase;
-  }
-
-  .rw-section-note {
-    max-width: 24rem;
-    margin: 0;
+    margin: 0.22rem 0 0;
     color: var(--rw-muted);
-    font-size: 0.82rem;
-    line-height: 1.55;
+    font-size: 0.74rem;
   }
 
-  .rw-scenario-grid {
-    display: grid;
-    gap: 1.15rem;
+  .rw-continue-meta strong {
+    color: var(--rw-ink);
   }
 
-  @media (min-width: 760px) {
-    .rw-scenario-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
-  .rw-ticket {
+  /* Cinematic Featured Era Stage */
+  .rw-stage {
     position: relative;
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
     overflow: hidden;
-    padding: 1.35rem 1.35rem 1.2rem 1.65rem;
-    border: 1px solid var(--rw-line);
-    border-radius: 0.85rem;
+    border: 1px solid rgb(255 255 255 / 0.14);
+    border-radius: 0.35rem;
+    background: #10121c;
+    box-shadow: 0 24px 60px -24px rgb(0 0 0 / 0.9);
+  }
+
+  .rw-stage-bg {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+
+  .rw-stage-mesh {
+    position: absolute;
+    inset: 0;
     background:
       radial-gradient(
-        120% 80% at 0% 0%,
-        color-mix(in oklab, var(--rw-accent) 13%, transparent) 0%,
-        transparent 52%
+        70% 110% at 78% 42%,
+        color-mix(in oklab, var(--rw-accent) 62%, transparent) 0%,
+        color-mix(in oklab, var(--rw-accent-2) 28%, transparent) 48%,
+        transparent 80%
       ),
-      linear-gradient(180deg, #121a22 0%, #0f151c 100%);
-    box-shadow: 0 18px 40px -30px rgb(0 0 0 / 0.7);
-    animation: rw-ticket-in 420ms var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
-    animation-delay: calc(var(--rw-ticket-index, 0) * 55ms);
+      linear-gradient(
+        115deg,
+        #0b0e1e 0%,
+        #101630 42%,
+        color-mix(in oklab, var(--rw-accent) 28%, #0e1018) 100%
+      );
   }
 
-  @keyframes rw-ticket-in {
-    from {
-      opacity: 0;
-      transform: translateY(10px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .rw-ticket {
-      animation: none;
-    }
-  }
-
-  .rw-ticket-rail {
+  .rw-stage-glow {
     position: absolute;
-    inset: 0 auto 0 0;
-    width: 0.42rem;
-    background: linear-gradient(
-      180deg,
-      var(--rw-accent) 0%,
-      color-mix(in oklab, var(--rw-accent) 62%, #000) 62%,
-      var(--rw-accent-2) 100%
+    inset: -30% -10% auto auto;
+    width: 65%;
+    height: 160%;
+    background: repeating-linear-gradient(
+      -28deg,
+      rgb(255 255 255 / 0.03) 0 18px,
+      transparent 18px 46px
     );
+    mask-image: radial-gradient(circle at 70% 50%, black 15%, transparent 72%);
+    -webkit-mask-image: radial-gradient(circle at 70% 50%, black 15%, transparent 72%);
   }
 
-  .rw-ticket-top {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 0.75rem;
-  }
-
-  .rw-ticket-year {
-    display: flex;
-    align-items: flex-start;
-    color: var(--rw-paper);
+  .rw-stage-year-ghost {
+    position: absolute;
+    right: 2%;
+    bottom: -0.22em;
+    color: rgb(255 255 255 / 0.045);
     font-family: var(--font-display);
-    font-variant-numeric: tabular-nums;
-    line-height: 0.8;
-  }
-
-  .rw-ticket-year-main {
-    font-size: clamp(3.7rem, 7vw, 5rem);
+    font-size: clamp(8rem, 22vw, 17rem);
     font-weight: 800;
-    letter-spacing: -0.035em;
+    line-height: 0.78;
+    letter-spacing: -0.04em;
+    user-select: none;
   }
 
-  .rw-ticket-year-end {
-    margin-top: 0.12em;
-    color: var(--rw-muted);
-    font-size: clamp(1.7rem, 3vw, 2.2rem);
-    font-weight: 700;
-    letter-spacing: -0.01em;
+  .rw-stage-inner {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    gap: 1.25rem;
+    padding: clamp(1.15rem, 3vw, 2.35rem);
   }
 
-  .rw-ticket-stamp-wrap {
+  @media (min-width: 860px) {
+    .rw-stage-inner {
+      grid-template-columns: minmax(0, 1.15fr) minmax(18rem, 0.95fr);
+      align-items: center;
+      min-height: 23.5rem;
+      padding-bottom: 1.8rem;
+    }
+  }
+
+  .rw-stage-copy {
+    display: grid;
+    gap: 0.85rem;
+    align-content: center;
+    min-width: 0;
+  }
+
+  .rw-stage-badges {
     display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 0.4rem;
-    padding-top: 0.15rem;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
   }
 
-  .rw-stamp {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 1.8rem;
-    padding: 0.25rem 0.65rem;
-    border: 2px solid #435263;
-    border-radius: 0.28rem;
-    color: #7d8e9f;
+  .rw-stage-stamp {
+    padding: 0.2rem 0.5rem;
+    border-radius: 0.16rem;
+    background: rgb(255 255 255 / 0.14);
+    color: #f8f9fb;
     font-family: var(--font-mono);
-    font-size: 0.6rem;
+    font-size: 0.58rem;
     font-weight: 800;
     letter-spacing: 0.1em;
-    text-align: center;
-    text-transform: uppercase;
-    transform: rotate(-2.5deg);
   }
 
-  .rw-stamp[data-stamp='matched'],
-  .rw-stamp[data-stamp='rewrote'] {
-    border-color: var(--rw-sim);
-    color: var(--rw-sim);
-    background: rgb(245 241 232 / 0.06);
+  .rw-stage-stamp[data-stamp='rewrote'] {
+    background: var(--rw-lime);
+    color: #0b0d10;
   }
 
-  .rw-stamp[data-stamp='rewrote'] {
-    box-shadow:
-      0 0 0 2px #0f151c,
-      0 0 0 3px var(--rw-sim);
+  .rw-stage-stamp[data-stamp='matched'] {
+    background: var(--rw-real);
+    color: #0b0d10;
   }
 
-  .rw-stamp[data-stamp='in-progress'] {
-    border-style: dashed;
-    border-color: var(--rw-accent);
-    color: var(--rw-paper);
+  .rw-stage-stamp[data-stamp='in-progress'] {
+    background: #1968b8;
+    color: #ffffff;
   }
 
-  .rw-stamp[data-stamp='fell-short'] {
-    border-color: #5b6673;
-    color: #a9b4bf;
-  }
-
-  .rw-revisionist {
-    padding: 0.2rem 0.45rem;
-    border: 1px solid color-mix(in oklab, var(--rw-accent) 70%, white);
-    border-radius: 999px;
-    color: #fff;
-    background: color-mix(in oklab, var(--rw-accent) 52%, #0b1016);
+  .rw-stage-rev {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.28rem;
+    padding: 0.2rem 0.48rem;
+    border-radius: 0.16rem;
+    background: #d4f536;
+    color: #0b0d10;
     font-family: var(--font-mono);
     font-size: 0.56rem;
     font-weight: 800;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
+    letter-spacing: 0.08em;
   }
 
-  .rw-ticket-team {
-    display: flex;
-    align-items: center;
-    gap: 0.9rem;
-    margin-top: 1.15rem;
-  }
-
-  .rw-ticket-team-copy {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .rw-ticket-face {
-    position: relative;
-    flex: none;
-    width: 4.4rem;
-    height: 5rem;
-    overflow: hidden;
-    border: 1px solid color-mix(in oklab, var(--rw-accent) 55%, #33424f);
-    border-radius: 0.55rem;
-    background: radial-gradient(
-      90% 90% at 50% 0%,
-      color-mix(in oklab, var(--rw-accent) 45%, #1a2631) 0%,
-      #0d141b 80%
-    );
-    box-shadow: 0 8px 18px -10px rgb(0 0 0 / 0.75);
-  }
-
-  .rw-ticket-face :global(.rw-face) {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-  }
-
-  .rw-ticket-face :global(.rw-face > div) {
-    border-radius: 0;
-    background: transparent;
-  }
-
-  .rw-ticket-face :global(.rw-face img) {
-    object-position: center 10%;
-    background: linear-gradient(180deg, #e3eaf0 0%, #bcc9d4 100%);
-    transform: scale(1.12);
-  }
-
-  .rw-ticket-face :global(.rw-face-fallback),
-  .rw-ticket-face :global(.rw-face span.absolute) {
-    background: transparent;
-    color: #fff;
-    font-size: 1.2rem;
-  }
-
-  .rw-ticket-face > span {
-    position: absolute;
-    right: 0.25rem;
-    bottom: 0.25rem;
-    left: 0.25rem;
-    z-index: 2;
-    padding: 0.12rem 0.2rem;
-    border-radius: 0.22rem;
-    background: rgb(8 13 18 / 0.82);
-    color: #f5f1e8;
+  .rw-stage-conf {
+    color: rgb(255 255 255 / 0.72);
     font-family: var(--font-mono);
-    font-size: 0.5rem;
-    font-weight: 800;
-    letter-spacing: 0.02em;
-    text-align: center;
-    text-transform: uppercase;
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
   }
 
-  .rw-ticket-conference {
+  .rw-stage-title {
     margin: 0;
-    color: var(--rw-muted);
-    font-family: var(--font-mono);
-    font-size: 0.6rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-  }
-
-  .rw-ticket-team-name {
-    margin: 0.1rem 0 0;
-    color: var(--rw-paper);
+    color: #e8f532;
     font-family: var(--font-display);
-    font-size: 1.85rem;
+    font-size: clamp(2.6rem, 6.2vw, 4.4rem);
     font-weight: 800;
-    letter-spacing: 0.01em;
-    line-height: 1;
+    letter-spacing: -0.015em;
+    line-height: 0.88;
     text-transform: uppercase;
+    text-shadow: 0 4px 24px rgb(0 0 0 / 0.45);
   }
 
-  .rw-ticket-character {
-    margin: 0.35rem 0 0;
-    color: #c5cfd9;
-    font-size: 0.8rem;
-    line-height: 1.4;
-  }
-
-  .rw-ticket-character strong {
-    color: var(--rw-paper);
-    font-weight: 700;
-  }
-
-  .rw-ticket-directive {
-    margin-top: 1.05rem;
-    padding: 0.85rem 0.95rem;
-    border-left: 2px solid color-mix(in oklab, var(--rw-accent) 80%, white 10%);
-    background: linear-gradient(90deg, rgb(255 255 255 / 0.045), transparent 85%);
-  }
-
-  .rw-directive-title {
-    margin: 0.25rem 0 0;
-    color: var(--rw-paper);
+  .rw-stage-directive {
+    margin: -0.25rem 0 0;
+    color: #ffffff;
     font-family: var(--font-display);
-    font-size: 1.35rem;
+    font-size: clamp(1.25rem, 2.6vw, 1.7rem);
     font-weight: 800;
-    letter-spacing: 0.015em;
+    letter-spacing: 0.03em;
     line-height: 1.05;
     text-transform: uppercase;
   }
 
-  .rw-directive-desc {
-    margin: 0.35rem 0 0;
-    color: #b7c3cf;
-    font-size: 0.8rem;
-    line-height: 1.5;
-  }
-
-  .rw-ticket-facts {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.75rem;
-    margin: 0.95rem 0 0;
-  }
-
-  .rw-ticket-facts dt {
-    color: var(--rw-muted);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-  }
-
-  .rw-ticket-facts dd {
-    margin: 0.15rem 0 0;
-    color: var(--rw-paper);
-    font-family: var(--font-display);
-    font-size: 1.08rem;
-    font-weight: 700;
-    letter-spacing: 0.02em;
-    line-height: 1.15;
-    text-transform: uppercase;
-  }
-
-  .rw-ticket-benchmark {
-    display: flex;
-    gap: 0.65rem;
-    margin-top: 1rem;
-    padding-top: 0.85rem;
-    border-top: 1px solid var(--rw-line-soft);
-  }
-
-  .rw-benchmark-icon {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 1.75rem;
-    height: 1.75rem;
-    border-radius: 0.35rem;
-    color: var(--rw-real);
-    background: rgb(231 176 75 / 0.09);
-    border: 1px solid rgb(231 176 75 / 0.24);
-  }
-
-  .rw-benchmark-label {
+  .rw-stage-desc {
+    max-width: 34rem;
     margin: 0;
-    color: var(--rw-muted);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
+    color: rgb(248 249 251 / 0.84);
+    font-size: 0.9rem;
+    line-height: 1.55;
   }
 
-  .rw-benchmark-line {
+  .rw-stage-desc strong {
+    color: #ffffff;
+  }
+
+  .rw-stage-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.55rem;
+    max-width: 34rem;
+  }
+
+  @media (max-width: 520px) {
+    .rw-stage-stats {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .rw-stage-stat {
+    display: grid;
+    gap: 0.12rem;
+    padding: 0.52rem 0.65rem;
+    border: 1px solid rgb(255 255 255 / 0.14);
+    border-radius: 0.22rem;
+    background: rgb(11 13 18 / 0.56);
+    backdrop-filter: blur(6px);
+  }
+
+  .rw-stage-stat span {
+    color: rgb(255 255 255 / 0.58);
+    font-family: var(--font-mono);
+    font-size: 0.5rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+  }
+
+  .rw-stage-stat strong {
+    font-family: var(--font-display);
+    font-size: 1.1rem;
+    font-weight: 800;
+    line-height: 1.05;
+    text-transform: uppercase;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .rw-stage-stat em {
+    color: rgb(255 255 255 / 0.72);
+    font-family: var(--font-mono);
+    font-size: 0.55rem;
+    font-style: normal;
+  }
+
+  .rw-stage-actions {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.35rem;
-    margin: 0.2rem 0 0;
+    gap: 0.55rem;
+    margin-top: 0.2rem;
+  }
+
+  /* Visual hero right side — transparent cutout + floating logo */
+  .rw-stage-visual {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    min-height: 15.5rem;
+  }
+
+  @media (min-width: 860px) {
+    .rw-stage-visual {
+      min-height: 21rem;
+      margin-bottom: -1.8rem;
+    }
+  }
+
+  .rw-stage-logo-bg {
+    position: absolute;
+    top: 0.25rem;
+    right: 0.5rem;
+    opacity: 0.92;
+    transform: scale(1.15);
+    filter: drop-shadow(0 10px 28px rgb(0 0 0 / 0.65));
+  }
+
+  .rw-stage-cutout {
+    position: relative;
+    z-index: 1;
+    width: min(19rem, 78%);
+    height: clamp(14.5rem, 30vw, 21.5rem);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+
+  .rw-stage-star-plate {
+    position: absolute;
+    z-index: 2;
+    left: 50%;
+    bottom: 0.65rem;
+    display: grid;
+    justify-items: center;
+    padding: 0.35rem 0.8rem;
+    border: 1px solid rgb(255 255 255 / 0.2);
+    border-radius: 0.2rem;
+    background: rgb(11 13 18 / 0.86);
+    transform: translateX(-50%);
+    white-space: nowrap;
+    backdrop-filter: blur(6px);
+  }
+
+  .rw-stage-star-plate strong {
     font-family: var(--font-display);
-    font-size: 1.25rem;
+    font-size: 1rem;
     font-weight: 800;
-    letter-spacing: 0.02em;
+    letter-spacing: 0.04em;
     line-height: 1;
     text-transform: uppercase;
   }
 
-  .rw-benchmark-sep {
-    color: #5f6d7b;
-  }
-
-  .rw-benchmark-summary {
-    margin: 0.3rem 0 0;
-    color: #aeb9c4;
-    font-size: 0.76rem;
-    line-height: 1.45;
-  }
-
-  .rw-ticket-perforation {
-    position: relative;
-    height: 1px;
-    margin: 1.15rem -1.35rem 0 -1.65rem;
-    border-top: 1px dashed #2c3946;
-  }
-
-  .rw-ticket-perforation::before,
-  .rw-ticket-perforation::after {
-    content: '';
-    position: absolute;
-    top: -0.55rem;
-    width: 1rem;
-    height: 1rem;
-    border: 1px solid var(--rw-line);
-    border-radius: 999px;
-    background: var(--color-background, #0b0f14);
-  }
-
-  .rw-ticket-perforation::before {
-    left: -0.5rem;
-  }
-
-  .rw-ticket-perforation::after {
-    right: -0.5rem;
-  }
-
-  .rw-ticket-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.6rem;
-    margin-top: 0.95rem;
-  }
-
-  .rw-ticket-action-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.45rem;
-  }
-
-  .rw-ticket-attempts {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    margin: 0;
-    color: var(--rw-muted);
+  .rw-stage-star-plate span {
+    margin-top: 0.12rem;
+    color: var(--rw-lime);
     font-family: var(--font-mono);
-    font-size: 0.6rem;
+    font-size: 0.55rem;
+    font-weight: 700;
+  }
+
+  .rw-stage-arrows {
+    display: none;
+  }
+
+  @media (min-width: 860px) {
+    .rw-stage-arrows {
+      position: absolute;
+      inset: 50% 0.65rem auto 0.65rem;
+      z-index: 3;
+      display: flex;
+      justify-content: space-between;
+      transform: translateY(-50%);
+      pointer-events: none;
+    }
+  }
+
+  .rw-stage-arrow {
+    display: grid;
+    place-items: center;
+    width: 2.3rem;
+    height: 2.3rem;
+    border: 1px solid rgb(255 255 255 / 0.24);
+    border-radius: 999px;
+    background: rgb(11 13 18 / 0.65);
+    color: #ffffff;
+    cursor: pointer;
+    pointer-events: auto;
+    transition: background-color 140ms ease;
+  }
+
+  .rw-stage-arrow:hover {
+    background: #ffffff;
+    color: #0b0d10;
+  }
+
+  /* Horizontal Era Selector Strip */
+  .rw-strip-section,
+  .rw-matrix-section,
+  .rw-history-section {
+    display: grid;
+    gap: 0.65rem;
+  }
+
+  .rw-strip-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.4rem 1rem;
+  }
+
+  .rw-strip-title {
+    margin: 0;
+    color: var(--rw-ink);
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .rw-strip-hint {
+    color: var(--rw-dim);
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
   }
 
-  .rw-shelf-history {
+  .rw-era-strip {
     display: grid;
-    gap: 1rem;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(9.5rem, 1fr);
+    gap: 0.6rem;
+    overflow-x: auto;
+    padding: 0.25rem 0.15rem 0.45rem;
+    scroll-snap-type: x proximity;
+    outline: none;
   }
 
-  .rw-history-strip {
+  .rw-era-strip:focus-visible {
+    outline: 2px solid var(--rw-lime);
+    outline-offset: 2px;
+    border-radius: 0.25rem;
+  }
+
+  .rw-era-card {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 0;
+    border: 2px solid rgb(255 255 255 / 0.12);
+    border-radius: 0.22rem;
+    background: #14151c;
+    color: #9ca3b0;
+    text-align: left;
+    cursor: pointer;
+    scroll-snap-align: start;
+    filter: grayscale(0.92) brightness(0.72);
+    transition:
+      filter 180ms ease,
+      border-color 180ms ease,
+      transform 180ms ease;
+  }
+
+  .rw-era-card:hover {
+    filter: grayscale(0.25) brightness(0.95);
+    border-color: rgb(255 255 255 / 0.45);
+  }
+
+  .rw-era-card[data-selected='true'] {
+    border: 3px solid #ffffff;
+    color: #ffffff;
+    filter: none;
+    transform: translateY(-3px);
+    box-shadow: 0 12px 24px -10px rgb(0 0 0 / 0.85);
+  }
+
+  .rw-era-card-media {
+    position: relative;
+    height: 6.2rem;
+    overflow: hidden;
+    background: radial-gradient(
+      85% 95% at 50% 100%,
+      color-mix(in oklab, var(--rw-accent) 62%, #181a24) 0%,
+      #10121a 88%
+    );
+  }
+
+  .rw-era-card-logo {
+    position: absolute;
+    top: 0.35rem;
+    left: 0.35rem;
+    z-index: 2;
+  }
+
+  .rw-era-card-dot {
+    position: absolute;
+    top: 0.45rem;
+    right: 0.45rem;
+    z-index: 2;
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 999px;
+    border: 1px solid #0b0d10;
+    background: var(--rw-dim);
+  }
+
+  .rw-era-card-dot[data-stamp='rewrote'] {
+    background: var(--rw-lime);
+  }
+  .rw-era-card-dot[data-stamp='matched'] {
+    background: var(--rw-real);
+  }
+  .rw-era-card-dot[data-stamp='in-progress'] {
+    background: #38bdf8;
+  }
+
+  .rw-era-card-caption {
+    display: grid;
+    gap: 0.08rem;
+    padding: 0.42rem 0.5rem;
+    background: #0d0e13;
+  }
+
+  .rw-era-card-year {
+    font-family: var(--font-mono);
+    font-size: 0.52rem;
+    font-weight: 700;
+    color: var(--rw-muted);
+  }
+
+  .rw-era-card-caption strong {
+    font-family: var(--font-display);
+    font-size: 0.94rem;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Matrix Cards */
+  .rw-matrix-grid {
     display: grid;
     gap: 0.65rem;
+  }
+
+  @media (min-width: 680px) {
+    .rw-matrix-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (min-width: 1060px) {
+    .rw-matrix-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  .rw-matrix-card {
+    display: grid;
+    gap: 0.55rem;
+    padding: 0.85rem;
+    border: 1px solid var(--rw-line);
+    border-top: 3px solid var(--rw-accent);
+    border-radius: 0.25rem;
+    background: var(--rw-bg-elev);
+  }
+
+  .rw-matrix-card[data-selected='true'] {
+    border-color: rgb(255 255 255 / 0.35);
+    border-top-color: var(--rw-lime);
+    background: #1c1e27;
+  }
+
+  .rw-matrix-top {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  .rw-matrix-copy {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .rw-matrix-year {
+    display: block;
+    color: var(--rw-muted);
+    font-family: var(--font-mono);
+    font-size: 0.54rem;
+    font-weight: 700;
+  }
+
+  .rw-matrix-copy h3 {
+    margin: 0.06rem 0 0;
+    font-family: var(--font-display);
+    font-size: 1.15rem;
+    font-weight: 800;
+    line-height: 1;
+    text-transform: uppercase;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .rw-matrix-stamp {
+    padding: 0.16rem 0.36rem;
+    border-radius: 0.15rem;
+    background: rgb(255 255 255 / 0.08);
+    color: var(--rw-muted);
+    font-family: var(--font-mono);
+    font-size: 0.5rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+  }
+
+  .rw-matrix-stamp[data-stamp='rewrote'] {
+    background: var(--rw-lime);
+    color: #0b0d10;
+  }
+  .rw-matrix-stamp[data-stamp='matched'] {
+    background: var(--rw-real);
+    color: #0b0d10;
+  }
+  .rw-matrix-stamp[data-stamp='in-progress'] {
+    background: #1968b8;
+    color: #ffffff;
+  }
+
+  .rw-matrix-directive {
+    margin: 0;
+    color: #d6dae3;
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  .rw-matrix-facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem 0.7rem;
+    color: var(--rw-muted);
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
+    font-weight: 700;
+  }
+
+  .rw-matrix-facts span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .rw-matrix-actions {
+    display: flex;
+    gap: 0.45rem;
+    margin-top: 0.15rem;
+  }
+
+  .rw-matrix-btn {
+    display: inline-flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+    min-height: 2.15rem;
+    padding: 0.35rem 0.65rem;
+    border: 1px solid rgb(255 255 255 / 0.18);
+    border-radius: 0.2rem;
+    background: #242733;
+    color: #ffffff;
+    font-family: var(--font-display);
+    font-size: 0.84rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition:
+      background-color 140ms ease,
+      color 140ms ease;
+  }
+
+  .rw-matrix-btn:hover:not(:disabled) {
+    background: var(--rw-lime);
+    border-color: var(--rw-lime);
+    color: #0b0d10;
+  }
+
+  .rw-matrix-btn-ghost {
+    flex: 0 0 auto;
+    background: transparent;
+  }
+
+  /* Saved History Strip */
+  .rw-history-strip {
+    display: grid;
+    gap: 0.55rem;
   }
 
   @media (min-width: 700px) {
@@ -1041,34 +1308,28 @@
   .rw-history-chip {
     display: flex;
     align-items: center;
-    gap: 0.8rem;
-    padding: 0.75rem 0.9rem;
+    gap: 0.7rem;
+    padding: 0.65rem 0.8rem;
     border: 1px solid var(--rw-line);
-    border-radius: 0.65rem;
-    background: var(--rw-panel);
-    color: var(--rw-paper);
+    border-radius: 0.25rem;
+    background: var(--rw-bg-elev);
+    color: var(--rw-ink);
     text-align: left;
     cursor: pointer;
-    outline: none;
     transition:
-      border-color 150ms ease,
-      background-color 150ms ease;
+      border-color 140ms ease,
+      background-color 140ms ease;
   }
 
   .rw-history-chip:hover {
-    border-color: color-mix(in oklab, var(--rw-accent) 65%, var(--rw-line));
-    background: var(--rw-panel-2);
-  }
-
-  .rw-history-chip:focus-visible {
-    outline: 2px solid var(--color-ring);
-    outline-offset: 2px;
+    border-color: var(--rw-lime);
+    background: var(--rw-bg-hover);
   }
 
   .rw-history-chip-year {
-    color: var(--rw-accent);
+    color: var(--rw-real);
     font-family: var(--font-display);
-    font-size: 1.65rem;
+    font-size: 1.5rem;
     font-weight: 800;
     line-height: 1;
   }
@@ -1077,44 +1338,31 @@
     display: grid;
     flex: 1;
     min-width: 0;
-    gap: 0.1rem;
   }
 
-  .rw-history-chip-team {
-    overflow: hidden;
+  .rw-history-chip-copy strong {
     font-family: var(--font-display);
-    font-size: 1.05rem;
-    font-weight: 700;
-    letter-spacing: 0.02em;
-    text-overflow: ellipsis;
+    font-size: 1rem;
+    font-weight: 800;
     text-transform: uppercase;
-    white-space: nowrap;
   }
 
-  .rw-history-chip-meta {
+  .rw-history-chip-copy span {
     color: var(--rw-muted);
     font-family: var(--font-mono);
-    font-size: 0.6rem;
+    font-size: 0.56rem;
     font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
   }
 
   .rw-shelf-footnote {
     display: flex;
-    align-items: flex-start;
-    gap: 0.5rem;
+    align-items: center;
+    gap: 0.45rem;
     margin: 0;
-    padding-top: 1.1rem;
+    padding-top: 0.8rem;
     border-top: 1px solid var(--rw-line-soft);
-    color: var(--rw-muted);
-    font-size: 0.78rem;
-    line-height: 1.5;
-  }
-
-  .rw-shelf-footnote :global(svg) {
-    flex: none;
-    margin-top: 0.15rem;
-    color: #73879b;
+    color: var(--rw-dim);
+    font-size: 0.74rem;
+    line-height: 1.45;
   }
 </style>

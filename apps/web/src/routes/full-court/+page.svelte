@@ -18,6 +18,7 @@
   import PageHeader from '#lib/components/ui/PageHeader.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
+  import TogglePill from '#lib/components/ui/TogglePill.svelte';
   import ServiceErrorPanel from '#lib/components/ServiceErrorPanel.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import FullCourtAbandonRun from '#lib/features/full-court/FullCourtAbandonRun.svelte';
@@ -61,12 +62,13 @@
   let rosterProfileId = $state<string | null>(null);
   let warRoomTab = $state<'all' | 'fit' | 'camp' | 'film' | 'matchups'>('all');
   let nextVariant = $state<FullCourtVariant>('standard');
+  let nextChaos = $state(false);
   const variantOptions: readonly { value: FullCourtVariant; label: string }[] = [
     { value: 'standard', label: 'Regular' },
     { value: 'sandbox', label: 'Sandbox' },
   ];
   function startRun(instance: FullCourtController): void {
-    void instance.startDraft(nextVariant);
+    void instance.startDraft(nextVariant, undefined, nextChaos);
   }
 
   function selectSection(value: typeof section) {
@@ -641,13 +643,32 @@
             Regular: sign six to twelve players within the salary cap and War Chest.
           {/if}
         </p>
+        <div class="mt-3">
+          <TogglePill
+            active={nextChaos}
+            aria-label="Chaos mode"
+            onclick={() => (nextChaos = !nextChaos)}
+          >
+            Chaos{nextChaos ? ' · On' : ' · Off'}
+          </TogglePill>
+          <p class="mt-2 text-[11px] leading-snug text-muted-foreground">
+            {#if nextChaos}
+              Chaos applies to either format: every opponent is a random themed roster from any era
+              — all centers, all guards, chuckers, brick walls — and {#if nextVariant === 'standard'}your
+                draft board is pure wildcard with no guaranteed star.{:else}your open-catalog draft
+                is unchanged.{/if}
+            {:else}
+              Chaos off: historical opponent rosters from real franchise seasons.
+            {/if}
+          </p>
+        </div>
         <Button
           class="mt-4"
           tone="primary"
           loading={current.busy}
           onclick={() => startRun(current)}
         >
-          Start {nextVariant === 'sandbox' ? 'Sandbox' : 'Regular'} draft
+          Start {nextVariant === 'sandbox' ? 'Sandbox' : 'Regular'}{nextChaos ? ' Chaos' : ''} draft
         </Button>
       </Panel>
     {/if}

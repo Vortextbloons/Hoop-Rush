@@ -1,13 +1,17 @@
 <script lang="ts">
-  import type {
-    RewritePlayer,
-    RewriteRunState,
-    RewriteScenario,
-    RewriteTier,
-  } from '@hoop-rush/data-contracts';
+  import type { RewriteRunState, RewriteScenario, RewriteTier } from '@hoop-rush/data-contracts';
   import { rewritePlayerIdentityFit } from '@hoop-rush/engine';
-  import { Activity, AlertTriangle, CircleDot, HeartPulse, ShieldCheck } from '@lucide/svelte';
+  import {
+    Activity,
+    AlertTriangle,
+    ArrowDown,
+    ArrowUp,
+    CircleDot,
+    HeartPulse,
+    ShieldCheck,
+  } from '@lucide/svelte';
   import Meter from '#lib/components/ui/Meter.svelte';
+  import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
   import CourtCanvas from '#lib/components/basketball/CourtCanvas.svelte';
   import { formatPositions } from '#lib/player-positions.js';
   import RewritePlayerFace from './RewritePlayerFace.svelte';
@@ -17,6 +21,7 @@
     fatigueTone,
     freshnessLabel,
     minutePlanFor,
+    overallRingColor,
     playerOf,
     tierLabel,
     userTeamOf,
@@ -40,6 +45,8 @@
   const warningsByPlayer = $derived(
     new Map(plan.warnings.map((warning) => [warning.playerId, warning])),
   );
+
+  let viewMode = $state<'rotations' | 'court'>('rotations');
 
   const rosterRows = $derived.by(() => {
     const tierOrder: Record<RewriteTier, number> = { star: 0, rotation: 1, bench: 2 };
@@ -72,8 +79,49 @@
       );
   });
 
+  // Minutes per position balance bars (Screenshot 5 inspiration)
+  const POSITIONS = ['PG', 'SG', 'SF', 'PF', 'C'] as const;
+  const positionMinutes = $derived.by(() => {
+    const totals: Record<string, { primary: number; secondary: number; count: number }> = {
+      PG: { primary: 0, secondary: 0, count: 0 },
+      SG: { primary: 0, secondary: 0, count: 0 },
+      SF: { primary: 0, secondary: 0, count: 0 },
+      PF: { primary: 0, secondary: 0, count: 0 },
+      C: { primary: 0, secondary: 0, count: 0 },
+    };
+    for (const row of rosterRows) {
+      const playable = row.player.positions.playable;
+      const primaryPos = playable[0] ?? 'SF';
+      if (totals[primaryPos]) {
+        totals[primaryPos].primary += row.expectedMinutes;
+        totals[primaryPos].count += 1;
+      }
+      for (const sec of playable.slice(1)) {
+        if (totals[sec]) totals[sec].secondary += row.expectedMinutes;
+      }
+    }
+    return POSITIONS.map((pos) => {
+      const data = totals[pos] ?? { primary: 0, secondary: 0, count: 0 };
+      const balanced = data.primary >= 40 && data.primary <= 56;
+      return {
+        pos,
+        primary: Math.round(data.primary),
+        secondary: Math.round(data.secondary),
+        count: data.count,
+        balanced,
+        pct: Math.min(100, (data.primary / 72) * 100),
+      };
+    });
+  });
+
   const starterPlayers = $derived(
     plan.starters.map((playerId) => playerOf(team, playerId) ?? null),
+  );
+  const injuredCount = $derived(rosterRows.filter((row) => row.injuryGames > 0).length);
+  const avgFatigue = $derived(
+    rosterRows.length === 0
+      ? 0
+      : Math.round(rosterRows.reduce((s, r) => s + r.fatigue, 0) / rosterRows.length),
   );
 
   let selectedPlayerId = $state<string | null>(null);
@@ -86,7 +134,7 @@
     const r = row.player.detailedRatings;
     return [
       {
-        label: 'Scoring touch',
+        label: 'Scoring',
         value: Math.round((r.insideScoring + r.closeShot + r.midrange + r.threePoint) / 4),
       },
       { label: 'Playmaking', value: Math.round((r.passing + r.ballHandling + r.offensiveIq) / 3) },
@@ -106,189 +154,171 @@
     selectedPlayerId = playerId;
   }
 
-  function systemFitNote(fit: number): string {
-    if (fit >= 85) return 'Natural fit for the system';
-    if (fit >= 72) return 'Comfortable, some edges to sharpen';
-    return 'Still learning the system';
-  }
-
-  function fatigueNote(fatigue: number): string {
-    return `${freshnessLabel(fatigue)} · ${Math.round(fatigue)}%`;
+  function attrColor(value: number): string {
+    if (value >= 88) return '#d4f536';
+    if (value >= 78) return '#22c55e';
+    if (value >= 66) return '#f5b82e';
+    return '#6b7280';
   }
 </script>
 
 <div class="rw-roster">
-  <div class="rw-roster-top">
+  <!-- Compact Franchise Status Header (Screenshot 4 top bar) -->
+  <div class="rw-roster-topbar">
     <div class="rw-roster-team">
       <RewriteTeamLogo {team} seasonKey={scenario.seasonKey} size="md" eager />
       <div>
-        <p class="rw-kicker">Inherited roster · {scenario.seasonKey}</p>
+        <p class="rw-kicker">ROSTER & ROTATIONS · {scenario.seasonKey}</p>
         <h2 class="rw-roster-title">{team.displayName}</h2>
       </div>
     </div>
-    <div class="rw-roster-gauge">
-      <div class="rw-roster-gauge-head">
-        <span>Team Identity Fit</span>
-        <strong>{Math.round(run.identityFit)}%</strong>
-      </div>
-      <Meter
-        value={run.identityFit}
-        max={100}
-        ariaLabel="Team identity fit"
-        valueText={`${Math.round(run.identityFit)} percent`}
-        tone="primary"
-      />
-      <p class="rw-roster-gauge-note">
-        {run.coaching.systemId === scenario.nativeSystem
-          ? `${scenario.coachName}’s native system. This roster already speaks it.`
-          : `Learning ${run.coaching.systemId.replaceAll('-', ' ')} on the fly. Early turnovers and shot quality will soften as fit climbs.`}
-      </p>
-    </div>
-  </div>
 
-  <div class="rw-roster-warnings" aria-live="polite">
-    {#if plan.warnings.length === 0}
-      <p class="rw-roster-ok">
-        <ShieldCheck size={15} aria-hidden="true" /> Minute tiers line up with real-season roles. No expectation
-        flags.
-      </p>
-    {:else}
-      <p class="rw-roster-warn-head">
-        <AlertTriangle size={15} aria-hidden="true" /> Expectation flags
-      </p>
-      <ul class="rw-roster-warn-list">
-        {#each plan.warnings as warning (warning.playerId)}
-          <li data-kind={warning.kind}>
-            <strong>{playerOf(team, warning.playerId)?.displayName ?? warning.playerId}</strong>
-            <span>{warning.message}</span>
-            <em
-              >{Math.round(warning.expectedMinutes)} min vs {Math.round(warning.realMinutes)} real</em
-            >
-          </li>
+    <div class="rw-roster-chips">
+      <span class="rw-chip">FIT <b>{Math.round(run.identityFit)}%</b></span>
+      <span class="rw-chip">AVG FATIGUE <b>{avgFatigue}%</b></span>
+      <span class="rw-chip" class:rw-chip-warn={injuredCount > 0}>
+        INJURED <b>{injuredCount}</b>
+      </span>
+      <span class="rw-chip rw-chip-pos">
+        {#each positionMinutes as p, i (p.pos)}
+          {p.pos}:<b>{p.count}</b>{#if i < positionMinutes.length - 1}&nbsp;{/if}
         {/each}
-      </ul>
-    {/if}
+      </span>
+    </div>
+
+    <SegmentedControl
+      label="Roster view"
+      value={viewMode}
+      options={[
+        { value: 'rotations', label: 'Rotations' },
+        { value: 'court', label: 'Court View' },
+      ]}
+      onchange={(next) => (viewMode = next)}
+    />
   </div>
 
+  <!-- Selected Player Hero Inspector (Screenshots 4 & 5!) -->
   {#if selectedRow !== null}
     {@const selected = selectedRow}
-    <section class="rw-player-hero" aria-label={`Selected player: ${selected.player.displayName}`}>
-      <div class="rw-player-portrait">
-        <RewritePlayerFace player={selected.player} size="fill" eager />
-        <span class="rw-player-portrait-tier" data-tier={selected.tier}
-          >{tierLabel(selected.tier)}</span
-        >
+    {@const ovr = selected.player.summaryRatings.overallRating}
+    {@const ringColor = overallRingColor(ovr)}
+    <section class="rw-hero" aria-label={`Selected player: ${selected.player.displayName}`}>
+      <div class="rw-hero-portrait">
+        <RewritePlayerFace player={selected.player} size="fill" variant="cutout" eager />
+        <span class="rw-hero-tier" data-tier={selected.tier}>{tierLabel(selected.tier)}</span>
       </div>
-      <div class="rw-player-hero-main">
-        <div class="rw-player-hero-id">
-          <div class="rw-player-hero-name-wrap">
-            <p class="rw-player-hero-kicker">
-              {team.abbreviation} · {scenario.seasonKey}
-              {#if selected.player.isRookie}<span class="rw-rookie-tag">Rookie</span>{/if}
+
+      <div class="rw-hero-main">
+        <div class="rw-hero-top">
+          <div class="rw-hero-id">
+            <p class="rw-hero-kicker">
+              {team.abbreviation} · {formatPositions(selected.player.positions.playable)}
+              {#if selected.player.isRookie}<span class="rw-tag">ROOKIE</span>{/if}
               {#if run.coaching.developmentPlayerId === selected.player.playerId}
-                <span class="rw-dev-tag">Development focus</span>
+                <span class="rw-tag rw-tag-lime">DEV FOCUS</span>
+              {/if}
+              {#if selected.injuryGames > 0}
+                <span class="rw-tag rw-tag-red">
+                  OUT {selected.injuryGames}G
+                </span>
               {/if}
             </p>
-            <h3 class="rw-player-hero-name">{selected.player.displayName}</h3>
-            <p class="rw-player-hero-bio">
-              {formatPositions(selected.player.positions.playable)}
-              <span>·</span> Age {selected.player.age}
-              <span>·</span>
-              {heightLabel(selected.player.heightInches)}
-              {#if selected.player.weightLbs !== null}
-                <span>·</span> {selected.player.weightLbs} lbs
-              {/if}
+            <h3 class="rw-hero-name">{selected.player.displayName}</h3>
+            <p class="rw-hero-vitals">
+              HT <b>{heightLabel(selected.player.heightInches)}</b>
+              <span>/</span>
+              WT <b>{selected.player.weightLbs ?? '—'}</b>
+              <span>/</span>
+              AGE <b>{selected.player.age}</b>
+              <span>/</span>
+              FIT <b>{selected.fit}%</b>
             </p>
           </div>
+
           <div
             class="rw-ovr-ring"
-            aria-label={`Overall rating ${selected.player.summaryRatings.overallRating}`}
+            style={`--rw-ring-color:${ringColor}; --rw-ring-pct:${Math.min(100, Math.max(20, ovr))}%`}
+            aria-label={`Overall rating ${ovr}`}
           >
-            <span class="rw-ovr-ring-label">OVR</span>
-            <strong>{selected.player.summaryRatings.overallRating}</strong>
+            <div class="rw-ovr-inner">
+              <span>OVR</span>
+              <strong>{ovr}</strong>
+            </div>
           </div>
         </div>
-        <div class="rw-player-hero-stats">
-          <div class="rw-hero-stat">
-            <span>Projected minutes</span>
-            <strong>{Math.round(selected.expectedMinutes)}</strong>
-            <em>Real baseline {selected.realMinutes.toFixed(1)}</em>
-          </div>
-          <div class="rw-hero-stat">
-            <span>Identity Fit</span>
-            <strong>{selected.fit}%</strong>
-            <em>{systemFitNote(selected.fit)}</em>
-          </div>
-          <div class="rw-hero-stat">
-            <span>Condition</span>
-            <strong>{freshnessLabel(selected.fatigue)}</strong>
-            <em
-              >{selected.injuryGames > 0
-                ? `${selected.injuryLabel ?? 'Injured'} · out ${selected.injuryGames}g`
-                : `Fatigue ${Math.round(selected.fatigue)}%`}</em
-            >
-          </div>
-          <div class="rw-hero-stat">
-            <span>Projected role</span>
-            <strong>{tierLabel(selected.tier)}</strong>
-            <em
-              >{selected.player.anchors
-                ? `${selected.player.anchors.pointsPerGame.toFixed(1)} PPG real`
-                : '—'}</em
-            >
-          </div>
-        </div>
-        <div class="rw-player-attrs" aria-label="Key attributes">
+
+        <div class="rw-hero-attrs" aria-label="Key attributes">
           {#each keyAttributes as attr (attr.label)}
             <div class="rw-attr">
               <span class="rw-attr-label">{attr.label}</span>
-              <div class="rw-attr-track"><span style:width={`${attr.value}%`}></span></div>
-              <span class="rw-attr-value">{attr.value}</span>
+              <div class="rw-attr-track">
+                <span style:width={`${attr.value}%`} style:background={attrColor(attr.value)}
+                ></span>
+              </div>
+              <span class="rw-attr-val">{attr.value}</span>
             </div>
           {/each}
         </div>
       </div>
-      <div class="rw-player-hero-side">
-        <dl class="rw-player-side-facts">
-          <div>
-            <dt>Usage</dt>
-            <dd>{selected.player.tendencies.usageRate.toFixed(1)}%</dd>
-          </div>
-          <div>
-            <dt>3PT rate</dt>
-            <dd>{selected.player.tendencies.threePointRate.toFixed(0)}%</dd>
-          </div>
-          <div>
-            <dt>Real minutes</dt>
-            <dd class="rw-real-ink">{selected.realMinutes.toFixed(1)}</dd>
-          </div>
-          <div>
-            <dt>Real scoring</dt>
-            <dd class="rw-real-ink">
-              {selected.player.anchors ? selected.player.anchors.pointsPerGame.toFixed(1) : '—'}
-            </dd>
-          </div>
-        </dl>
-        {#if selected.warning}
-          <p class="rw-player-hero-warning">
-            <AlertTriangle size={13} aria-hidden="true" />
-            {selected.warning.message}
-          </p>
-        {:else}
-          <p class="rw-player-hero-ok">
-            <ShieldCheck size={13} aria-hidden="true" /> In line with real-season expectations.
-          </p>
-        {/if}
-      </div>
+
+      <aside class="rw-hero-stats">
+        <div class="rw-hero-stat">
+          <span>MIN / REAL</span>
+          <strong>
+            {Math.round(selected.expectedMinutes)}
+            <em>/ {selected.realMinutes.toFixed(1)}</em>
+          </strong>
+        </div>
+        <div class="rw-hero-stat">
+          <span>CONDITION</span>
+          <strong data-tone={fatigueTone(selected.fatigue)}>
+            {freshnessLabel(selected.fatigue)}
+          </strong>
+        </div>
+        <div class="rw-hero-stat">
+          <span>REAL PPG</span>
+          <strong class="rw-gold">
+            {selected.player.anchors ? selected.player.anchors.pointsPerGame.toFixed(1) : '—'}
+          </strong>
+        </div>
+        <div class="rw-hero-stat">
+          <span>USG / 3PT</span>
+          <strong>
+            {selected.player.tendencies.usageRate.toFixed(0)}% / {selected.player.tendencies.threePointRate.toFixed(
+              0,
+            )}%
+          </strong>
+        </div>
+      </aside>
     </section>
   {/if}
 
-  <div class="rw-roster-layout">
-    <section class="rw-court-card" aria-labelledby="rw-court-title">
+  <!-- Expectation flags strip -->
+  {#if plan.warnings.length > 0}
+    <div class="rw-warn-strip" aria-live="polite">
+      <p class="rw-warn-head">
+        <AlertTriangle size={14} aria-hidden="true" /> ROTATION FLAGS ({plan.warnings.length})
+      </p>
+      <div class="rw-warn-items">
+        {#each plan.warnings as warning (warning.playerId)}
+          <button type="button" class="rw-warn-chip" onclick={() => selectPlayer(warning.playerId)}>
+            <strong>{playerOf(team, warning.playerId)?.displayName ?? warning.playerId}</strong>
+            <span
+              >{Math.round(warning.expectedMinutes)}m vs {Math.round(warning.realMinutes)}m real</span
+            >
+          </button>
+        {/each}
+      </div>
+    </div>
+  {/if}
+
+  {#if viewMode === 'court'}
+    <!-- Court View -->
+    <section class="rw-panel rw-court-panel" aria-labelledby="rw-court-title">
       <div class="rw-card-head">
         <div>
-          <p class="rw-kicker">Auto starting five</p>
-          <h3 id="rw-court-title" class="rw-card-title">On the floor</h3>
+          <p class="rw-kicker">AUTO STARTING FIVE</p>
+          <h3 id="rw-court-title" class="rw-card-title">On the Floor</h3>
         </div>
         <span class="rw-card-icon" aria-hidden="true"><CircleDot size={16} /></span>
       </div>
@@ -296,7 +326,7 @@
         <CourtCanvas
           ariaLabel="Projected starting five on the court"
           class="rw-court"
-          style="--court-radius: 0.65rem; --court-min-height: 360px; --court-min-height-sm: 440px; --court-slot-width: 86px; --court-slot-width-sm: 104px; --court-band-inset: 12%; --court-line: rgba(255,255,255,0.52); --court-key-line: rgba(255,255,255,0.42);"
+          style="--court-radius: 0.35rem; --court-min-height: 360px; --court-min-height-sm: 440px; --court-slot-width: 90px; --court-slot-width-sm: 112px; --court-band-inset: 12%; --court-line: rgba(255,255,255,0.58); --court-key-line: rgba(255,255,255,0.46);"
         >
           {#snippet slot({ index, label })}
             {@const player = starterPlayers[index] ?? null}
@@ -314,15 +344,24 @@
                 onclick={() => selectPlayer(player.playerId)}
               >
                 <div class="rw-court-monogram">
-                  <RewritePlayerFace {player} size="court" ring="strong" eager />
+                  <RewritePlayerFace
+                    {player}
+                    size="court"
+                    ring={selectedRow?.player.playerId === player.playerId ? 'lime' : 'strong'}
+                    eager
+                  />
                   <em>{label}</em>
                 </div>
                 <span class="rw-court-name">{player.displayName}</span>
                 <span class="rw-court-meta">
-                  {tierLabel(tier)} · {Math.round(plan.expectedMinutes[player.playerId] ?? 0)} min
+                  {player.summaryRatings.overallRating} OVR · {Math.round(
+                    plan.expectedMinutes[player.playerId] ?? 0,
+                  )}M
                 </span>
                 {#if (healthEntry?.injuryGamesRemaining ?? 0) > 0}
                   <span class="rw-court-out">OUT {healthEntry?.injuryGamesRemaining}</span>
+                {:else if tier === 'star'}
+                  <span class="rw-court-star">STAR</span>
                 {/if}
               </button>
             {:else}
@@ -333,27 +372,56 @@
           {/snippet}
         </CourtCanvas>
       </div>
-      <p class="rw-court-note">
-        Starters are chosen from your minute tiers and positional fit. The coach handles foul
-        trouble and tired legs automatically.
+      <p class="rw-panel-note">
+        Starters are set automatically from your minute tiers and positional fit. Tap any starter to
+        inspect their attributes above.
       </p>
     </section>
+  {:else}
+    <!-- Minutes Per Position Balance Bars (Screenshot 5!) -->
+    <section class="rw-panel rw-pos-panel" aria-labelledby="rw-pos-title">
+      <div class="rw-pos-head">
+        <h3 id="rw-pos-title" class="rw-pos-title">MINUTES PER POSITION</h3>
+        <span class="rw-pos-legend">TARGET: 48 MIN PRIMARY</span>
+      </div>
+      <div class="rw-pos-grid">
+        {#each positionMinutes as p (p.pos)}
+          <div class="rw-pos-row">
+            <span class="rw-pos-label">{p.pos}</span>
+            <div class="rw-pos-track">
+              <span
+                class="rw-pos-fill"
+                data-balanced={p.balanced ? 'true' : 'false'}
+                style:width={`${p.pct}%`}
+              ></span>
+              <i class="rw-pos-target" style:left="66.6%"></i>
+            </div>
+            <span class="rw-pos-num">{p.primary}</span>
+            <span class="rw-pos-sec" title="Secondary eligible minutes">{p.secondary} SEC</span>
+          </div>
+        {/each}
+      </div>
+    </section>
 
-    <section class="rw-roster-table-card" aria-labelledby="rw-roster-table-title">
+    <!-- Volt-Lime Highlighted Rotation Board (Screenshots 4 & 5!) -->
+    <section class="rw-panel rw-table-panel" aria-labelledby="rw-roster-table-title">
       <div class="rw-card-head">
         <div>
-          <p class="rw-kicker">Minute tiers & fatigue</p>
-          <h3 id="rw-roster-table-title" class="rw-card-title">Rotation board</h3>
+          <p class="rw-kicker">TAP ANY ROW TO INSPECT</p>
+          <h3 id="rw-roster-table-title" class="rw-card-title">Rotation Board</h3>
         </div>
         <span class="rw-card-icon" aria-hidden="true"><Activity size={16} /></span>
       </div>
+
       <div class="rw-roster-table-wrap">
         <table class="rw-roster-table">
           <thead>
             <tr>
-              <th scope="col">Player</th>
+              <th scope="col">Name</th>
+              <th scope="col">Pos</th>
+              <th scope="col" class="rw-center">OVR</th>
               <th scope="col">Tier</th>
-              <th scope="col" class="rw-num">Min</th>
+              <th scope="col">Minutes</th>
               <th scope="col" class="rw-num">Real</th>
               <th scope="col">Fatigue</th>
               <th scope="col" class="rw-num">Fit</th>
@@ -361,33 +429,38 @@
           </thead>
           <tbody>
             {#each rosterRows as row (row.player.playerId)}
+              {@const selected = selectedRow?.player.playerId === row.player.playerId}
+              {@const delta = Math.round(row.minutesDelta)}
               <tr
                 data-warning={row.warning?.kind}
                 data-out={row.injuryGames > 0 ? 'true' : undefined}
-                data-selected={selectedRow?.player.playerId === row.player.playerId
-                  ? 'true'
-                  : undefined}
+                data-selected={selected ? 'true' : undefined}
                 onclick={() => selectPlayer(row.player.playerId)}
               >
                 <th scope="row">
                   <div class="rw-player-row">
-                    <RewritePlayerFace player={row.player} size="sm" ring="soft" />
+                    <RewritePlayerFace
+                      player={row.player}
+                      size="sm"
+                      ring={selected ? 'none' : 'soft'}
+                    />
                     <div class="rw-player-cell">
                       <span class="rw-player-name">
                         {row.player.displayName}
-                        {#if row.player.isRookie}<em class="rw-rookie-tag">R</em>{/if}
+                        {#if row.player.isRookie}<em class="rw-rookie">R</em>{/if}
                       </span>
                       <span class="rw-player-meta">
-                        {formatPositions(row.player.positions.playable)} · age {row.player.age}
+                        age {row.player.age}
                         {#if row.injuryGames > 0}
-                          · <strong class="rw-out-ink"
-                            >{row.injuryLabel ?? 'Out'} ({row.injuryGames}g)</strong
+                          · <b class="rw-out-ink">{row.injuryLabel ?? 'OUT'} ({row.injuryGames}G)</b
                           >
                         {/if}
                       </span>
                     </div>
                   </div>
                 </th>
+                <td class="rw-pos-col">{row.player.positions.playable[0] ?? 'SF'}</td>
+                <td class="rw-center rw-ovr-col">{row.player.summaryRatings.overallRating}</td>
                 <td>
                   <div
                     class="rw-tier-group"
@@ -401,20 +474,35 @@
                         aria-pressed={row.tier === option.value}
                         data-active={row.tier === option.value ? 'true' : undefined}
                         disabled={busy}
-                        onclick={() => onSetTier(row.player.playerId, option.value)}
+                        onclick={(event) => {
+                          event.stopPropagation();
+                          onSetTier(row.player.playerId, option.value);
+                        }}
                       >
                         {option.label}
                       </button>
                     {/each}
                   </div>
                 </td>
-                <td class="rw-num rw-min-cell">
-                  <strong>{Math.round(row.expectedMinutes)}</strong>
-                  {#if row.warning}
-                    <span class="rw-flag" title={row.warning.message}>
-                      <AlertTriangle size={11} aria-hidden="true" />
-                    </span>
-                  {/if}
+                <td>
+                  <div class="rw-min-bar-cell">
+                    <div class="rw-min-track">
+                      <span
+                        class="rw-min-fill"
+                        style:width={`${Math.min(100, (row.expectedMinutes / 40) * 100)}%`}
+                      ></span>
+                    </div>
+                    <strong class="rw-min-val">{Math.round(row.expectedMinutes)}</strong>
+                    {#if delta > 1}
+                      <span class="rw-delta rw-delta-up"><ArrowUp size={10} />{delta}</span>
+                    {:else if delta < -1}
+                      <span class="rw-delta rw-delta-down"
+                        ><ArrowDown size={10} />{Math.abs(delta)}</span
+                      >
+                    {:else}
+                      <span class="rw-delta rw-delta-flat" aria-hidden="true"></span>
+                    {/if}
+                  </div>
                 </td>
                 <td class="rw-num rw-real-min">{row.realMinutes.toFixed(1)}</td>
                 <td>
@@ -425,550 +513,442 @@
                       size="sm"
                       tone={fatigueTone(row.fatigue)}
                       ariaLabel={`Fatigue for ${row.player.displayName}`}
-                      valueText={fatigueNote(row.fatigue)}
+                      valueText={`${freshnessLabel(row.fatigue)} ${Math.round(row.fatigue)}%`}
                     />
                     <span class="rw-fatigue-label" data-tone={fatigueTone(row.fatigue)}>
+                      <i class="rw-fatigue-dot" aria-hidden="true"></i>
                       {freshnessLabel(row.fatigue)}
                     </span>
                   </div>
                 </td>
-                <td class="rw-num rw-fit-cell">
-                  <span data-low={row.fit < 70 ? 'true' : undefined}>{row.fit}%</span>
-                </td>
+                <td class="rw-num rw-fit-col">{row.fit}%</td>
               </tr>
             {/each}
           </tbody>
         </table>
       </div>
-      <p class="rw-table-note">
+
+      <p class="rw-panel-note">
         <HeartPulse size={13} aria-hidden="true" />
-        Real minutes are the expectation baseline. Stars far below their real workload or bench players
-        far above it are flagged.
+        Minutes auto-allocate to 240 from role tiers (<strong>Star</strong> ↑ ·
+        <strong>Rotation</strong> · <strong>Bench</strong> ↓) + Development Focus — exact minute
+        sliders aren’t in Rewrite yet.
+        {#if plan.warnings.length === 0}
+          <span class="rw-ok-inline"
+            ><ShieldCheck size={13} aria-hidden="true" /> All roles aligned.</span
+          >
+        {/if}
       </p>
     </section>
-  </div>
+  {/if}
 </div>
 
 <style>
   .rw-kicker {
     margin: 0;
-    color: #93a2b1;
+    color: var(--rw-muted);
     font-family: var(--font-mono);
-    font-size: 0.62rem;
+    font-size: 0.58rem;
     font-weight: 700;
-    letter-spacing: 0.11em;
-    line-height: 1.4;
+    letter-spacing: 0.1em;
     text-transform: uppercase;
+  }
+
+  .rw-gold {
+    color: var(--rw-real) !important;
   }
 
   .rw-roster {
     display: grid;
-    gap: 1rem;
-    color: #f3efe6;
+    gap: 0.75rem;
+    color: var(--rw-ink);
   }
 
-  .rw-roster-top {
+  /* Top Bar */
+  .rw-roster-topbar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 1rem 1.5rem;
-    padding: 1rem 1.15rem;
-    border: 1px solid #26323e;
-    border-radius: 0.8rem;
-    background: #10161d;
+    gap: 0.65rem 1rem;
+    padding: 0.7rem 0.9rem;
+    border: 1px solid var(--rw-line);
+    border-radius: 0.25rem;
+    background: var(--rw-bg-elev);
   }
 
   .rw-roster-team {
     display: flex;
     align-items: center;
-    gap: 0.8rem;
+    gap: 0.65rem;
   }
 
   .rw-roster-title {
-    margin: 0.2rem 0 0;
+    margin: 0.1rem 0 0;
     font-family: var(--font-display);
-    font-size: clamp(1.5rem, 3vw, 2rem);
+    font-size: 1.45rem;
     font-weight: 800;
-    letter-spacing: 0.012em;
     line-height: 1;
     text-transform: uppercase;
   }
 
-  .rw-roster-gauge {
-    flex: 1 1 17rem;
-    max-width: 26rem;
-  }
-
-  .rw-roster-gauge-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.75rem;
-    margin-bottom: 0.3rem;
-    color: #b7c3ce;
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
-  .rw-roster-gauge-head strong {
-    color: #f5f1e8;
-    font-family: var(--font-display);
-    font-size: 1.25rem;
-    line-height: 1;
-  }
-
-  .rw-roster-gauge-note {
-    margin: 0.35rem 0 0;
-    color: #8f9eac;
-    font-size: 0.72rem;
-    line-height: 1.45;
-  }
-
-  .rw-roster-warnings {
-    padding: 0.75rem 0.9rem;
-    border: 1px solid #26323e;
-    border-radius: 0.7rem;
-    background: #0e151c;
-  }
-
-  .rw-roster-ok {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-    margin: 0;
-    color: #a8d8bf;
-    font-size: 0.78rem;
-  }
-
-  .rw-roster-warn-head {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    margin: 0 0 0.45rem;
-    color: #efd59e;
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
-  .rw-roster-warn-list {
-    display: grid;
-    gap: 0.4rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .rw-roster-warn-list li {
+  .rw-roster-chips {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.3rem 0.55rem;
-    font-size: 0.76rem;
-    color: #b7c3ce;
-  }
-
-  .rw-roster-warn-list strong {
-    color: #f3efe6;
-  }
-
-  .rw-roster-warn-list em {
-    color: #e7b04b;
+    gap: 0.35rem 0.65rem;
+    color: var(--rw-muted);
     font-family: var(--font-mono);
-    font-size: 0.62rem;
-    font-style: normal;
+    font-size: 0.58rem;
     font-weight: 700;
-    text-transform: uppercase;
   }
 
-  .rw-player-hero {
-    display: grid;
-    gap: 1rem;
-    padding: 1rem 1.1rem;
-    border: 1px solid color-mix(in oklab, var(--rw-accent) 34%, #26323e);
-    border-radius: 0.85rem;
-    background:
-      radial-gradient(
-        70% 110% at 0% 0%,
-        color-mix(in oklab, var(--rw-accent) 24%, transparent) 0%,
-        transparent 55%
-      ),
-      linear-gradient(160deg, #131c25 0%, #0d141b 100%);
+  .rw-chip {
+    padding: 0.22rem 0.48rem;
+    border: 1px solid var(--rw-line-soft);
+    border-radius: 0.18rem;
+    background: #111218;
   }
 
-  @media (min-width: 900px) {
-    .rw-player-hero {
-      grid-template-columns: 9.5rem minmax(0, 1fr) minmax(11rem, 0.55fr);
-      align-items: stretch;
+  .rw-chip b {
+    color: #ffffff;
+  }
+
+  .rw-chip-warn b {
+    color: var(--rw-bad);
+  }
+
+  @media (max-width: 640px) {
+    .rw-chip-pos {
+      display: none;
     }
   }
 
-  .rw-player-portrait {
+  /* Selected Player Hero Banner */
+  .rw-hero {
+    display: grid;
+    gap: 0.9rem;
+    padding: 0.9rem 1rem;
+    border: 1px solid var(--rw-line-strong);
+    border-radius: 0.3rem;
+    background:
+      radial-gradient(
+        60% 120% at 8% 10%,
+        color-mix(in oklab, var(--rw-accent) 28%, transparent) 0%,
+        transparent 62%
+      ),
+      linear-gradient(135deg, #1b1d25 0%, #111218 100%);
+  }
+
+  @media (min-width: 880px) {
+    .rw-hero {
+      grid-template-columns: 9.5rem minmax(0, 1fr) 11.5rem;
+      align-items: center;
+    }
+  }
+
+  .rw-hero-portrait {
     position: relative;
-    min-height: 11rem;
-    overflow: hidden;
-    border: 1px solid color-mix(in oklab, var(--rw-accent) 50%, #33424f);
-    border-radius: 0.8rem;
+    height: 10.5rem;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    border-bottom: 2px solid var(--rw-lime);
     background: radial-gradient(
-      90% 90% at 50% 0%,
-      color-mix(in oklab, var(--rw-accent) 45%, #1a2631) 0%,
-      #0d141b 78%
+      85% 95% at 50% 85%,
+      color-mix(in oklab, var(--rw-accent) 34%, #222530) 0%,
+      transparent 76%
     );
+    overflow: hidden;
   }
 
-  .rw-player-portrait :global(.rw-face) {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
-    background: transparent;
-  }
-
-  .rw-player-portrait :global(.rw-face > div) {
-    border-radius: 0;
-    background: transparent;
-  }
-
-  .rw-player-portrait :global(.rw-face img) {
-    object-position: center 12%;
-    background: linear-gradient(180deg, #dfe7ee 0%, #b7c4cf 100%);
-    transform: scale(1.1);
-  }
-
-  .rw-player-portrait :global(.rw-face-fallback),
-  .rw-player-portrait :global(.rw-face span.absolute) {
-    font-size: 2rem;
-    background: transparent;
-    color: #fff;
-  }
-
-  .rw-player-portrait-tier {
+  .rw-hero-tier {
     position: absolute;
     z-index: 2;
-    bottom: 0.5rem;
-    left: 50%;
-    padding: 0.2rem 0.5rem;
-    border: 1px solid rgb(255 255 255 / 0.28);
-    border-radius: 999px;
-    background: rgb(9 14 20 / 0.82);
-    color: #f5f1e8;
+    bottom: 0.35rem;
+    left: 0.35rem;
+    padding: 0.14rem 0.42rem;
+    border-radius: 0.14rem;
+    background: #0b0d10;
+    color: #f8f9fb;
     font-family: var(--font-mono);
-    font-size: 0.54rem;
+    font-size: 0.52rem;
     font-weight: 800;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    transform: translateX(-50%);
-    backdrop-filter: blur(4px);
   }
 
-  .rw-player-portrait-tier[data-tier='star'] {
-    border-color: color-mix(in oklab, var(--rw-accent) 70%, white 20%);
-    background: color-mix(in oklab, var(--rw-accent) 60%, #0b1117);
+  .rw-hero-tier[data-tier='star'] {
+    background: var(--rw-lime);
+    color: #0b0d10;
   }
 
-  .rw-player-hero-main {
+  .rw-hero-main {
     display: grid;
-    gap: 0.75rem;
-    align-content: start;
+    gap: 0.7rem;
     min-width: 0;
   }
 
-  .rw-player-hero-id {
+  .rw-hero-top {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
-    gap: 0.85rem;
+    gap: 0.75rem;
   }
 
-  .rw-player-hero-name-wrap {
+  .rw-hero-id {
     min-width: 0;
   }
 
-  .rw-player-hero-kicker {
+  .rw-hero-kicker {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.35rem;
     margin: 0;
-    color: #9eacba;
+    color: var(--rw-muted);
     font-family: var(--font-mono);
-    font-size: 0.6rem;
+    font-size: 0.58rem;
     font-weight: 700;
     letter-spacing: 0.08em;
-    text-transform: uppercase;
   }
 
-  .rw-dev-tag {
-    padding: 0.12rem 0.35rem;
-    border: 1px solid color-mix(in oklab, var(--rw-accent) 55%, #2c3a47);
-    border-radius: 999px;
-    color: #fff;
-    background: color-mix(in oklab, var(--rw-accent) 24%, #131c25);
-  }
-
-  .rw-player-hero-name {
-    margin: 0.25rem 0 0;
-    color: #fff;
-    font-family: var(--font-display);
-    font-size: clamp(1.9rem, 3.8vw, 2.8rem);
+  .rw-tag {
+    padding: 0.08rem 0.32rem;
+    border-radius: 0.14rem;
+    background: #252834;
+    color: #f8f9fb;
+    font-size: 0.5rem;
     font-weight: 800;
-    letter-spacing: 0.008em;
-    line-height: 0.92;
+  }
+
+  .rw-tag-lime {
+    background: var(--rw-lime);
+    color: #0b0d10;
+  }
+
+  .rw-tag-red {
+    background: var(--rw-bad);
+    color: #ffffff;
+  }
+
+  .rw-hero-name {
+    margin: 0.15rem 0 0;
+    font-family: var(--font-display);
+    font-size: clamp(1.85rem, 4vw, 2.85rem);
+    font-weight: 800;
+    line-height: 0.9;
     text-transform: uppercase;
   }
 
-  .rw-player-hero-bio {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.25rem 0.45rem;
-    margin: 0.4rem 0 0;
-    color: #b7c3ce;
-    font-size: 0.78rem;
+  .rw-hero-vitals {
+    margin: 0.35rem 0 0;
+    color: var(--rw-muted);
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    font-weight: 700;
   }
 
-  .rw-player-hero-bio span {
-    color: #5d7082;
+  .rw-hero-vitals b {
+    color: #ffffff;
   }
 
+  .rw-hero-vitals span {
+    margin-inline: 0.25rem;
+    color: var(--rw-dim);
+  }
+
+  /* Signature OVR Ring Gauge (Screenshot 4) */
   .rw-ovr-ring {
-    display: grid;
     flex: none;
+    display: grid;
     place-items: center;
-    width: 4.4rem;
-    height: 4.4rem;
+    width: 4.9rem;
+    height: 4.9rem;
     border-radius: 999px;
-    background:
-      radial-gradient(circle at center, #101820 0 58%, transparent 60%),
-      conic-gradient(var(--rw-accent) 0 78%, #2a3845 78% 100%);
-    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+    background: conic-gradient(
+      var(--rw-ring-color) 0 var(--rw-ring-pct),
+      #2a2d3a var(--rw-ring-pct) 100%
+    );
+    padding: 0.42rem;
+    box-shadow: 0 8px 20px -8px rgb(0 0 0 / 0.8);
   }
 
-  .rw-ovr-ring-label {
-    align-self: end;
-    color: #9eacba;
+  .rw-ovr-inner {
+    display: grid;
+    place-items: center;
+    align-content: center;
+    width: 100%;
+    height: 100%;
+    border-radius: 999px;
+    background: #14151c;
+    line-height: 1;
+  }
+
+  .rw-ovr-inner span {
+    color: var(--rw-muted);
     font-family: var(--font-mono);
     font-size: 0.5rem;
-    font-weight: 700;
+    font-weight: 800;
     letter-spacing: 0.08em;
-    line-height: 1;
-    text-transform: uppercase;
   }
 
-  .rw-ovr-ring strong {
-    align-self: start;
-    color: #fff;
+  .rw-ovr-inner strong {
+    color: #ffffff;
     font-family: var(--font-display);
-    font-size: 1.65rem;
+    font-size: 1.85rem;
     font-weight: 800;
-    line-height: 0.95;
   }
 
-  .rw-player-hero-stats {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0.5rem;
-  }
-
-  @media (max-width: 620px) {
-    .rw-player-hero-stats {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
-  .rw-hero-stat {
-    display: grid;
-    gap: 0.12rem;
-    padding: 0.52rem 0.58rem;
-    border: 1px solid #22303c;
-    border-radius: 0.45rem;
-    background: rgb(8 13 18 / 0.5);
-  }
-
-  .rw-hero-stat span {
-    color: #8596a6;
-    font-family: var(--font-mono);
-    font-size: 0.5rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-
-  .rw-hero-stat strong {
-    color: #f5f1e8;
-    font-family: var(--font-display);
-    font-size: 1.15rem;
-    font-weight: 800;
-    line-height: 1;
-    text-transform: uppercase;
-  }
-
-  .rw-hero-stat em {
-    overflow: hidden;
-    color: #93a2b1;
-    font-size: 0.64rem;
-    font-style: normal;
-    line-height: 1.35;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .rw-player-attrs {
+  .rw-hero-attrs {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.35rem 0.9rem;
+    gap: 0.35rem 1rem;
   }
 
   @media (max-width: 520px) {
-    .rw-player-attrs {
+    .rw-hero-attrs {
       grid-template-columns: 1fr;
     }
   }
 
   .rw-attr {
     display: grid;
-    grid-template-columns: 6.4rem minmax(0, 1fr) 1.7rem;
+    grid-template-columns: 5.8rem minmax(0, 1fr) 1.7rem;
     align-items: center;
     gap: 0.45rem;
   }
 
   .rw-attr-label {
-    color: #a6b3bf;
-    font-size: 0.68rem;
+    color: var(--rw-muted);
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
+    font-weight: 700;
+    text-transform: uppercase;
   }
 
   .rw-attr-track {
-    height: 0.32rem;
-    overflow: hidden;
+    height: 0.34rem;
     border-radius: 999px;
-    background: #1b2731;
+    background: #272a36;
+    overflow: hidden;
   }
 
   .rw-attr-track span {
     display: block;
     height: 100%;
     border-radius: 999px;
-    background: linear-gradient(90deg, color-mix(in oklab, var(--rw-accent) 70%, #fff 8%), #f5f1e8);
   }
 
-  .rw-attr-value {
-    color: #e7edf2;
+  .rw-attr-val {
+    color: #ffffff;
     font-family: var(--font-mono);
     font-size: 0.62rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
+    font-weight: 800;
     text-align: right;
   }
 
-  .rw-player-hero-side {
-    display: grid;
-    align-content: start;
-    gap: 0.65rem;
-    padding-left: 0.9rem;
-    border-left: 1px solid #1f2b36;
-  }
-
-  @media (max-width: 899px) {
-    .rw-player-hero-side {
-      padding-top: 0.75rem;
-      padding-left: 0;
-      border-top: 1px solid #1f2b36;
-      border-left: 0;
-    }
-  }
-
-  .rw-player-side-facts {
+  .rw-hero-stats {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.55rem 0.75rem;
-    margin: 0;
+    gap: 0.45rem;
   }
 
-  .rw-player-side-facts dt {
-    color: #8596a6;
+  .rw-hero-stat {
+    display: grid;
+    gap: 0.1rem;
+    padding: 0.45rem 0.55rem;
+    border: 1px solid var(--rw-line-soft);
+    border-radius: 0.2rem;
+    background: #101116;
+  }
+
+  .rw-hero-stat span {
+    color: var(--rw-dim);
     font-family: var(--font-mono);
-    font-size: 0.52rem;
-    font-weight: 700;
-    letter-spacing: 0.07em;
+    font-size: 0.48rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+  }
+
+  .rw-hero-stat strong {
+    font-family: var(--font-display);
+    font-size: 1.08rem;
+    font-weight: 800;
+    line-height: 1.05;
     text-transform: uppercase;
   }
 
-  .rw-player-side-facts dd {
-    margin: 0.12rem 0 0;
-    color: #f3efe6;
-    font-family: var(--font-display);
-    font-size: 1.12rem;
-    font-weight: 800;
-    line-height: 1;
+  .rw-hero-stat strong em {
+    color: var(--rw-muted);
+    font-size: 0.72em;
+    font-style: normal;
   }
 
-  .rw-player-hero-warning,
-  .rw-player-hero-ok {
+  .rw-hero-stat strong[data-tone='positive'] {
+    color: var(--rw-good);
+  }
+  .rw-hero-stat strong[data-tone='warning'] {
+    color: var(--rw-warn);
+  }
+  .rw-hero-stat strong[data-tone='negative'] {
+    color: var(--rw-bad);
+  }
+
+  /* Warning strip */
+  .rw-warn-strip {
     display: flex;
-    align-items: flex-start;
-    gap: 0.4rem;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem 0.85rem;
+    padding: 0.55rem 0.75rem;
+    border: 1px solid rgb(245 158 11 / 0.35);
+    border-radius: 0.25rem;
+    background: rgb(245 158 11 / 0.09);
+  }
+
+  .rw-warn-head {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
     margin: 0;
-    padding: 0.5rem 0.55rem;
-    border-radius: 0.4rem;
-    font-size: 0.7rem;
-    line-height: 1.45;
+    color: var(--rw-warn);
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    font-weight: 800;
   }
 
-  .rw-player-hero-warning {
-    border: 1px solid rgb(231 176 75 / 0.32);
-    background: rgb(231 176 75 / 0.07);
-    color: #efd59e;
+  .rw-warn-items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
   }
 
-  .rw-player-hero-ok {
-    border: 1px solid rgb(139 216 180 / 0.25);
-    background: rgb(139 216 180 / 0.06);
-    color: #a8d8bf;
-  }
-
-  .rw-player-hero-warning :global(svg),
-  .rw-player-hero-ok :global(svg) {
-    flex: none;
-    margin-top: 0.12rem;
-  }
-
-  .rw-roster-table tbody tr {
+  .rw-warn-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.2rem 0.5rem;
+    border: 1px solid rgb(245 158 11 / 0.35);
+    border-radius: 0.16rem;
+    background: #16171d;
+    color: #f8f9fb;
+    font-size: 0.68rem;
     cursor: pointer;
   }
 
-  .rw-roster-table tbody tr[data-selected='true'] {
-    background: color-mix(in oklab, var(--rw-accent) 15%, #0e151c);
-    box-shadow: inset 3px 0 0 var(--rw-accent);
+  .rw-warn-chip span {
+    color: var(--rw-warn);
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
   }
 
-  .rw-roster-layout {
-    display: grid;
-    gap: 1rem;
-  }
-
-  @media (min-width: 1024px) {
-    .rw-roster-layout {
-      grid-template-columns: minmax(20rem, 0.9fr) minmax(0, 1.45fr);
-      align-items: start;
-    }
-  }
-
-  .rw-court-card,
-  .rw-roster-table-card {
+  /* Shared Panels */
+  .rw-panel {
     min-width: 0;
-    padding: 1rem 1.05rem;
-    border: 1px solid #26323e;
-    border-radius: 0.8rem;
-    background: #10161d;
+    padding: 0.9rem 1rem;
+    border: 1px solid var(--rw-line);
+    border-radius: 0.28rem;
+    background: var(--rw-bg-elev);
   }
 
   .rw-card-head {
@@ -976,34 +956,492 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: 0.75rem;
-    margin-bottom: 0.75rem;
+    margin-bottom: 0.7rem;
   }
 
   .rw-card-title {
-    margin: 0.2rem 0 0;
+    margin: 0.12rem 0 0;
     font-family: var(--font-display);
-    font-size: 1.5rem;
+    font-size: 1.35rem;
     font-weight: 800;
-    letter-spacing: 0.015em;
     line-height: 1;
     text-transform: uppercase;
   }
 
   .rw-card-icon {
     display: grid;
-    flex: none;
     place-items: center;
-    width: 2rem;
-    height: 2rem;
-    border: 1px solid #2a3845;
-    border-radius: 0.45rem;
-    color: #9eacba;
-    background: #0d141b;
+    width: 1.9rem;
+    height: 1.9rem;
+    border: 1px solid var(--rw-line);
+    border-radius: 0.2rem;
+    color: var(--rw-muted);
+    background: #111218;
   }
 
+  /* Minutes Per Position Balance Bars (Screenshot 5) */
+  .rw-pos-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.4rem;
+    margin-bottom: 0.55rem;
+  }
+
+  .rw-pos-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 1.12rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+  }
+
+  .rw-pos-legend {
+    color: var(--rw-dim);
+    font-family: var(--font-mono);
+    font-size: 0.54rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+  }
+
+  .rw-pos-grid {
+    display: grid;
+    gap: 0.45rem;
+  }
+
+  .rw-pos-row {
+    display: grid;
+    grid-template-columns: 2.1rem minmax(0, 1fr) 2.2rem 3.4rem;
+    align-items: center;
+    gap: 0.65rem;
+  }
+
+  .rw-pos-label {
+    color: var(--rw-ink);
+    font-family: var(--font-display);
+    font-size: 0.92rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+  }
+
+  .rw-pos-track {
+    position: relative;
+    height: 0.45rem;
+    border-radius: 999px;
+    background: #272a36;
+  }
+
+  .rw-pos-fill {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    transition: width 240ms ease;
+  }
+
+  .rw-pos-fill[data-balanced='true'] {
+    background: linear-gradient(90deg, #16a34a, #4ade80);
+  }
+
+  .rw-pos-fill[data-balanced='false'] {
+    background: linear-gradient(90deg, #d97706, #f59e0b);
+  }
+
+  .rw-pos-target {
+    position: absolute;
+    top: -0.2rem;
+    bottom: -0.2rem;
+    width: 2px;
+    background: rgb(255 255 255 / 0.55);
+  }
+
+  .rw-pos-num {
+    color: #ffffff;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 800;
+    text-align: right;
+  }
+
+  .rw-pos-sec {
+    color: var(--rw-dim);
+    font-family: var(--font-mono);
+    font-size: 0.52rem;
+    font-weight: 700;
+    text-align: right;
+  }
+
+  /* Rotation Table with Electric Volt-Lime Active Row (Screenshots 4 & 5!) */
+  .rw-roster-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--rw-line);
+    border-radius: 0.22rem;
+  }
+
+  .rw-roster-table {
+    width: 100%;
+    min-width: 44rem;
+    border-collapse: collapse;
+    font-size: 0.76rem;
+  }
+
+  .rw-roster-table thead th {
+    padding: 0.52rem 0.55rem;
+    border-bottom: 1px solid var(--rw-line-strong);
+    background: #0d0e13;
+    color: var(--rw-muted);
+    font-family: var(--font-mono);
+    font-size: 0.54rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-align: left;
+    text-transform: uppercase;
+  }
+
+  .rw-roster-table tbody tr {
+    cursor: pointer;
+    border-bottom: 1px solid rgb(255 255 255 / 0.11);
+    background: #171922;
+    transition: background-color 110ms ease;
+  }
+
+  .rw-roster-table tbody tr:nth-child(even):not([data-selected='true']):not([data-out='true']) {
+    background: #12141b;
+  }
+
+  .rw-roster-table tbody tr:hover:not([data-selected='true']) {
+    background: #232735;
+  }
+
+  .rw-roster-table tbody tr[data-out='true']:not([data-selected='true']) {
+    background: rgb(239 68 68 / 0.13);
+  }
+
+  /* SIGNATURE ELECTRIC LIME ACTIVE ROW — crisp separation for every child */
+  .rw-roster-table tbody tr[data-selected='true'] {
+    background: #d4f536 !important;
+    color: #0b0d10 !important;
+    border-bottom: 2px solid #0b0d10 !important;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.45);
+  }
+
+  .rw-roster-table tbody tr[data-selected='true'] :global(.rw-face) {
+    border: 2px solid #0b0d10 !important;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
+  }
+
+  .rw-roster-table tbody tr[data-selected='true'] th,
+  .rw-roster-table tbody tr[data-selected='true'] td,
+  .rw-roster-table tbody tr[data-selected='true'] .rw-player-name,
+  .rw-roster-table tbody tr[data-selected='true'] .rw-player-meta,
+  .rw-roster-table tbody tr[data-selected='true'] .rw-ovr-col,
+  .rw-roster-table tbody tr[data-selected='true'] .rw-pos-col,
+  .rw-roster-table tbody tr[data-selected='true'] .rw-min-val,
+  .rw-roster-table tbody tr[data-selected='true'] .rw-real-min,
+  .rw-roster-table tbody tr[data-selected='true'] .rw-fit-col {
+    color: #0b0d10 !important;
+  }
+
+  .rw-roster-table tbody tr[data-selected='true'] .rw-min-track {
+    background: rgb(11 13 16 / 0.22);
+    border: 1px solid rgb(11 13 16 / 0.28);
+  }
+
+  .rw-roster-table tbody tr[data-selected='true'] .rw-min-fill {
+    background: #0b0d10;
+  }
+
+  .rw-roster-table tbody tr[data-selected='true'] .rw-tier-group {
+    border: 1.5px solid rgb(11 13 16 / 0.35);
+    background: rgb(11 13 16 / 0.14);
+  }
+
+  .rw-roster-table tbody tr[data-selected='true'] .rw-tier-pill {
+    color: rgb(11 13 16 / 0.85);
+    font-weight: 800;
+  }
+
+  .rw-roster-table
+    tbody
+    tr[data-selected='true']
+    .rw-tier-pill:hover:not(:disabled):not([data-active='true']) {
+    background: rgb(11 13 16 / 0.14);
+    color: #0b0d10;
+  }
+
+  .rw-roster-table tbody tr[data-selected='true'] .rw-tier-pill[data-active='true'] {
+    background: #0b0d10;
+    color: #d4f536;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+  }
+
+  /* Keep semantic fatigue bar colors vividly visible inside a dark capsule on the lime row */
+  .rw-roster-table tbody tr[data-selected='true'] :global(.ui-meter-track) {
+    background: #0b0d10 !important;
+    height: 0.52rem !important;
+    padding: 1.5px !important;
+    border-radius: 999px !important;
+  }
+
+  .rw-roster-table tbody tr[data-selected='true'] .rw-fatigue-label {
+    background: #0b0d10;
+    padding: 0.12rem 0.38rem;
+    border-radius: 0.16rem;
+    width: fit-content;
+  }
+
+  .rw-roster-table tbody tr[data-selected='true'] .rw-fatigue-label[data-tone='positive'] {
+    color: #4ade80 !important;
+  }
+
+  .rw-roster-table tbody tr[data-selected='true'] .rw-fatigue-label[data-tone='accent'],
+  .rw-roster-table tbody tr[data-selected='true'] .rw-fatigue-label[data-tone='warning'] {
+    color: #fbbf24 !important;
+  }
+
+  .rw-roster-table tbody tr[data-selected='true'] .rw-fatigue-label[data-tone='negative'] {
+    color: #f87171 !important;
+  }
+
+  .rw-roster-table tbody th,
+  .rw-roster-table tbody td {
+    padding: 0.45rem 0.55rem;
+    text-align: left;
+    vertical-align: middle;
+  }
+
+  .rw-roster-table .rw-num {
+    text-align: right;
+  }
+
+  .rw-roster-table .rw-center {
+    text-align: center;
+  }
+
+  .rw-player-row {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+  }
+
+  .rw-player-cell {
+    display: grid;
+    min-width: 8.5rem;
+  }
+
+  .rw-player-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-weight: 700;
+    line-height: 1.15;
+  }
+
+  .rw-rookie {
+    display: inline-grid;
+    place-items: center;
+    width: 0.95rem;
+    height: 0.95rem;
+    border-radius: 0.14rem;
+    background: #272a36;
+    color: #d4f536;
+    font-family: var(--font-mono);
+    font-size: 0.5rem;
+    font-style: normal;
+    font-weight: 800;
+  }
+
+  .rw-player-meta {
+    color: var(--rw-muted);
+    font-family: var(--font-mono);
+    font-size: 0.54rem;
+  }
+
+  .rw-out-ink {
+    color: var(--rw-bad);
+  }
+
+  .rw-pos-col {
+    color: var(--rw-muted);
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    font-weight: 800;
+  }
+
+  .rw-ovr-col {
+    font-family: var(--font-display);
+    font-size: 1.12rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .rw-tier-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.15rem;
+    padding: 0.18rem;
+    border: 1px solid rgb(255 255 255 / 0.18);
+    border-radius: 0.26rem;
+    background: #0a0b0f;
+  }
+
+  .rw-tier-pill {
+    min-height: 1.6rem;
+    padding: 0.18rem 0.52rem;
+    border: 0;
+    border-radius: 0.18rem;
+    background: transparent;
+    color: #8c93a5;
+    font-family: var(--font-display);
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    line-height: 1;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition:
+      background-color 120ms ease,
+      color 120ms ease;
+  }
+
+  .rw-tier-pill:hover:not(:disabled):not([data-active='true']) {
+    background: rgb(255 255 255 / 0.09);
+    color: #f8f9fb;
+  }
+
+  .rw-tier-pill:focus-visible {
+    outline: 2px solid var(--rw-lime);
+    outline-offset: 1px;
+  }
+
+  .rw-tier-pill[data-active='true'] {
+    background: #3b4257;
+    color: #ffffff;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22);
+  }
+
+  .rw-tier-pill:first-child[data-active='true'] {
+    background: rgb(212 245 54 / 0.22);
+    color: #d4f536;
+    box-shadow: inset 0 0 0 1px rgb(212 245 54 / 0.65);
+  }
+
+  .rw-tier-pill:disabled {
+    cursor: wait;
+    opacity: 0.55;
+  }
+
+  .rw-min-bar-cell {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-width: 7.5rem;
+  }
+
+  .rw-min-track {
+    flex: 1;
+    height: 0.42rem;
+    border: 1px solid rgb(255 255 255 / 0.14);
+    border-radius: 999px;
+    background: #0a0b0f;
+    overflow: hidden;
+  }
+
+  .rw-min-fill {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: #f8f9fb;
+  }
+
+  .rw-min-val {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 800;
+    min-width: 1.25rem;
+    text-align: right;
+  }
+
+  .rw-delta {
+    display: inline-flex;
+    align-items: center;
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
+    font-weight: 800;
+    min-width: 1.85rem;
+    flex: none;
+  }
+
+  .rw-delta-flat {
+    visibility: hidden;
+  }
+
+  .rw-delta-up {
+    color: var(--rw-good);
+  }
+
+  .rw-delta-down {
+    color: var(--rw-bad);
+  }
+
+  .rw-roster-table tbody tr[data-selected='true'] .rw-delta-up,
+  .rw-roster-table tbody tr[data-selected='true'] .rw-delta-down {
+    color: #0b0d10;
+  }
+
+  .rw-real-min {
+    color: var(--rw-real);
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    font-weight: 700;
+  }
+
+  .rw-fatigue-cell {
+    display: grid;
+    gap: 0.24rem;
+    min-width: 5.5rem;
+  }
+
+  .rw-fatigue-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-family: var(--font-mono);
+    font-size: 0.52rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--rw-muted);
+  }
+
+  .rw-fatigue-dot {
+    display: inline-block;
+    width: 0.38rem;
+    height: 0.38rem;
+    border-radius: 999px;
+    background: currentColor;
+  }
+
+  .rw-fatigue-label[data-tone='positive'] {
+    color: var(--rw-good);
+  }
+  .rw-fatigue-label[data-tone='warning'] {
+    color: var(--rw-warn);
+  }
+  .rw-fatigue-label[data-tone='negative'] {
+    color: var(--rw-bad);
+  }
+
+  .rw-fit-col {
+    font-family: var(--font-display);
+    font-size: 0.96rem;
+    font-weight: 800;
+  }
+
+  /* Court */
   .rw-court-wrap {
     overflow: hidden;
-    border-radius: 0.65rem;
+    border-radius: 0.25rem;
   }
 
   .rw-court-player {
@@ -1013,25 +1451,9 @@
     padding: 0;
     border: 0;
     background: transparent;
-    color: #fff;
-    font: inherit;
-    text-align: center;
-    text-shadow: 0 1px 2px rgb(0 0 0 / 0.65);
+    color: #ffffff;
     cursor: pointer;
-    outline: none;
-  }
-
-  .rw-court-player:focus-visible .rw-court-monogram {
-    outline: 3px solid var(--color-ring);
-    outline-offset: 3px;
-    border-radius: 999px;
-  }
-
-  .rw-court-player[data-selected='true'] .rw-court-monogram :global(.rw-face) {
-    border-color: #f5f1e8;
-    box-shadow:
-      0 0 0 3px color-mix(in oklab, var(--rw-accent) 70%, white 10%),
-      0 6px 16px rgb(27 14 2 / 0.5);
+    text-shadow: 0 1px 3px rgb(0 0 0 / 0.8);
   }
 
   .rw-court-monogram {
@@ -1045,286 +1467,69 @@
     top: -0.45rem;
     left: -0.5rem;
     padding: 0.1rem 0.28rem;
-    border-radius: 0.22rem;
-    background: #f5f1e8;
-    color: #10161d;
+    border-radius: 0.14rem;
+    background: #d4f536;
+    color: #0b0d10;
     font-family: var(--font-mono);
     font-size: 0.5rem;
     font-style: normal;
     font-weight: 800;
-    letter-spacing: 0.04em;
     text-shadow: none;
   }
 
   .rw-court-name {
-    max-width: 6.5rem;
+    max-width: 6.8rem;
     overflow: hidden;
     font-family: var(--font-display);
-    font-size: 0.78rem;
-    font-weight: 700;
-    letter-spacing: 0.03em;
-    line-height: 1.05;
-    text-align: center;
+    font-size: 0.82rem;
+    font-weight: 800;
     text-overflow: ellipsis;
     text-transform: uppercase;
     white-space: nowrap;
   }
 
   .rw-court-meta {
-    color: #f1e9db;
     font-family: var(--font-mono);
     font-size: 0.52rem;
     font-weight: 700;
-    letter-spacing: 0.03em;
-    text-align: center;
-    text-transform: uppercase;
+    color: #f8f9fb;
   }
 
-  .rw-court-out {
-    padding: 0.08rem 0.25rem;
-    border-radius: 0.2rem;
-    background: #6a2a2a;
-    color: #fff;
+  .rw-court-out,
+  .rw-court-star {
+    padding: 0.08rem 0.3rem;
+    border-radius: 0.12rem;
     font-family: var(--font-mono);
     font-size: 0.48rem;
     font-weight: 800;
     text-shadow: none;
   }
 
-  .rw-court-player[data-out='true'] .rw-court-monogram {
-    filter: grayscale(0.65);
-    opacity: 0.86;
+  .rw-court-out {
+    background: #ef4444;
+    color: #ffffff;
   }
 
-  .rw-court-player[data-out='true'] .rw-court-monogram em {
-    filter: none;
+  .rw-court-star {
+    background: #d4f536;
+    color: #0b0d10;
   }
 
-  .rw-court-note {
-    margin: 0.65rem 0 0;
-    color: #8f9eac;
-    font-size: 0.72rem;
-    line-height: 1.5;
-  }
-
-  .rw-roster-table-wrap {
-    overflow-x: auto;
-    border: 1px solid #22303c;
-    border-radius: 0.55rem;
-  }
-
-  .rw-roster-table {
-    width: 100%;
-    min-width: 40rem;
-    border-collapse: collapse;
-    font-size: 0.76rem;
-  }
-
-  .rw-roster-table thead th {
-    padding: 0.55rem 0.55rem;
-    border-bottom: 1px solid #24313d;
-    background: #0c1319;
-    color: #8293a3;
-    font-family: var(--font-mono);
-    font-size: 0.55rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-align: left;
-    text-transform: uppercase;
-    white-space: nowrap;
-  }
-
-  .rw-roster-table tbody th,
-  .rw-roster-table tbody td {
-    padding: 0.52rem 0.55rem;
-    border-bottom: 1px solid #1b2731;
-    text-align: left;
-    vertical-align: middle;
-  }
-
-  .rw-roster-table tbody tr:last-child th,
-  .rw-roster-table tbody tr:last-child td {
-    border-bottom: 0;
-  }
-
-  .rw-roster-table tbody tr[data-out='true'] {
-    background: rgb(106 42 42 / 0.12);
-  }
-
-  .rw-roster-table tbody tr[data-warning] {
-    background: rgb(231 176 75 / 0.05);
-  }
-
-  .rw-roster-table .rw-num {
-    text-align: right;
-  }
-
-  .rw-player-row {
+  .rw-panel-note {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.55rem;
+    gap: 0.35rem 0.65rem;
+    margin: 0.65rem 0 0;
+    color: var(--rw-muted);
+    font-size: 0.72rem;
   }
 
-  .rw-player-cell {
-    display: grid;
-    gap: 0.12rem;
-    min-width: 9rem;
-  }
-
-  .rw-player-name {
+  .rw-ok-inline {
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
-    color: #f3efe6;
+    gap: 0.25rem;
+    color: var(--rw-good);
     font-weight: 700;
-    line-height: 1.2;
-  }
-
-  .rw-rookie-tag {
-    display: inline-grid;
-    place-items: center;
-    width: 1rem;
-    height: 1rem;
-    border-radius: 0.2rem;
-    background: #263542;
-    color: #c9d4de;
-    font-family: var(--font-mono);
-    font-size: 0.52rem;
-    font-style: normal;
-    font-weight: 800;
-  }
-
-  .rw-player-meta {
-    color: #8495a5;
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    line-height: 1.35;
-  }
-
-  .rw-out-ink {
-    color: #f08a7a;
-  }
-
-  .rw-tier-group {
-    display: flex;
-    flex-wrap: nowrap;
-    gap: 0.18rem;
-  }
-
-  .rw-tier-pill {
-    min-height: 1.65rem;
-    padding: 0.18rem 0.38rem;
-    border: 1px solid #2b3946;
-    border-radius: 0.3rem;
-    background: #131c25;
-    color: #8c9dac;
-    font-family: var(--font-display);
-    font-size: 0.68rem;
-    font-weight: 700;
-    letter-spacing: 0.03em;
-    text-transform: uppercase;
-    cursor: pointer;
-    outline: none;
-    transition:
-      background-color 150ms ease,
-      border-color 150ms ease,
-      color 150ms ease;
-  }
-
-  .rw-tier-pill:hover:not(:disabled) {
-    color: #f3efe6;
-    border-color: #46596b;
-  }
-
-  .rw-tier-pill:focus-visible {
-    outline: 2px solid var(--color-ring);
-    outline-offset: 1px;
-  }
-
-  .rw-tier-pill[data-active='true'] {
-    border-color: color-mix(in oklab, var(--rw-accent) 70%, white 12%);
-    background: color-mix(in oklab, var(--rw-accent) 24%, #131c25);
-    color: #fff;
-  }
-
-  .rw-tier-pill:disabled {
-    cursor: wait;
-    opacity: 0.55;
-  }
-
-  .rw-min-cell {
-    color: #f5f1e8;
-    font-family: var(--font-display);
-    font-size: 1rem;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-
-  .rw-flag {
-    display: inline-flex;
-    margin-left: 0.18rem;
-    color: #efd59e;
-    vertical-align: -1px;
-  }
-
-  .rw-real-min {
-    color: #e7b04b;
-    font-family: var(--font-mono);
-    font-size: 0.65rem;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .rw-fatigue-cell {
-    display: grid;
-    gap: 0.2rem;
-    min-width: 5.5rem;
-  }
-
-  .rw-fatigue-label {
-    font-family: var(--font-mono);
-    font-size: 0.55rem;
-    font-weight: 700;
-    letter-spacing: 0.03em;
-    text-transform: uppercase;
-    color: #a5b3c0;
-  }
-
-  .rw-fatigue-label[data-tone='positive'] {
-    color: #8bd8b4;
-  }
-
-  .rw-fatigue-label[data-tone='warning'] {
-    color: #efd59e;
-  }
-
-  .rw-fatigue-label[data-tone='negative'] {
-    color: #f08a7a;
-  }
-
-  .rw-fit-cell span {
-    color: #e7edf2;
-    font-family: var(--font-display);
-    font-size: 0.95rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .rw-fit-cell span[data-low='true'] {
-    color: #efd59e;
-  }
-
-  .rw-table-note {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.4rem;
-    margin: 0.65rem 0 0;
-    color: #8f9eac;
-    font-size: 0.72rem;
-    line-height: 1.5;
-  }
-
-  .rw-table-note :global(svg) {
-    flex: none;
-    margin-top: 0.15rem;
   }
 </style>

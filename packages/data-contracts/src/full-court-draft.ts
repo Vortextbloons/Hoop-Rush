@@ -377,6 +377,8 @@ export const fullCourtDraftStateSchema = z
     revision: z.number().int().nonnegative(),
     runSeed: seedSchema,
     variant: fullCourtVariantSchema,
+    /** Chaos toggle: applies to both variants. Absent on legacy saves means off. */
+    chaos: z.boolean().optional(),
     catalog: capRushCatalogSourceSchema,
     money: fullCourtMoneyConfigSchema,
     opponentVersion: z.literal(FULL_COURT_OPPONENT_VERSION).optional(),
@@ -509,6 +511,7 @@ export const fullCourtCreateDraftCommandSchema = z.object({
   ...runCommandCreateIdentityShape,
   runSeed: seedSchema,
   variant: fullCourtVariantSchema,
+  chaos: z.boolean().optional(),
   catalog: capRushCatalogSourceSchema,
   money: fullCourtMoneyConfigSchema.optional(),
 });

@@ -55,6 +55,48 @@ describe('createFullCourtDraftPool', () => {
     expect(cheapestSix).toBeLessThanOrEqual(FULL_COURT_DEFAULT_MONEY.startingWarChestDollars);
   });
 
+  it('chaos pool is a uniform random draw with no guaranteed star and a shuffled order', () => {
+    const catalog = buildCapRushTestCatalog();
+    const index = fullCourtDraftIndexOf(catalog, capRushTestCatalogSource(catalog));
+    const first = createFullCourtDraftPool({
+      runSeed: '0123456789abcdef',
+      index,
+      money: FULL_COURT_DEFAULT_MONEY,
+      chaos: true,
+    });
+    const second = createFullCourtDraftPool({
+      runSeed: '0123456789abcdef',
+      index,
+      money: FULL_COURT_DEFAULT_MONEY,
+      chaos: true,
+    });
+    expect(first).toEqual(second);
+    expect(first.playerVersionIds.length).toBeGreaterThanOrEqual(FULL_COURT_POOL_MIN_SIZE);
+    expect(first.playerVersionIds.length).toBeLessThanOrEqual(FULL_COURT_POOL_MAX_SIZE);
+
+    const players = fullCourtEligibleCandidates(index, { pool: first });
+    expect(new Set(players.map((p) => p.playerId)).size).toBe(players.length);
+    const salaries = players.map((p) => fullCourtSalaryDollarsOf(p)).sort((a, b) => a - b);
+    const cheapestSix = salaries.slice(0, 6).reduce((sum, salary) => sum + salary, 0);
+    expect(cheapestSix).toBeLessThanOrEqual(FULL_COURT_DEFAULT_MONEY.hardLimitDollars);
+
+    // No curated star-first opening: across seeds the leadoff overall varies widely.
+    const leadoffs = new Set<number>();
+    for (let indexSeed = 0; indexSeed < 12; indexSeed += 1) {
+      const pool = createFullCourtDraftPool({
+        runSeed: indexSeed.toString(16).padStart(16, '0'),
+        index,
+        money: FULL_COURT_DEFAULT_MONEY,
+        chaos: true,
+      });
+      const [leadoff] = fullCourtEligibleCandidates(index, { pool });
+      if (leadoff === undefined) throw new Error('Expected a chaos pool leadoff');
+      leadoffs.add(leadoff.originalOverall);
+      expect(pool.playerVersionIds).not.toEqual(first.playerVersionIds);
+    }
+    expect(leadoffs.size).toBeGreaterThan(3);
+  });
+
   it('degrades gracefully when a catalog has no 95+ OVR players', () => {
     const catalog = buildCapRushTestCatalog({ overalls: [88, 84, 80, 76, 72, 68, 64, 60] });
     const index = fullCourtDraftIndexOf(catalog, capRushTestCatalogSource(catalog));

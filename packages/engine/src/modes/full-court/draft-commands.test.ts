@@ -799,3 +799,38 @@ describe('full court sandbox draft', () => {
     expect(overAllowance.reason).toBe('cash');
   });
 });
+
+describe('full court chaos draft', () => {
+  it('pins chaos on standard drafts with a chaos pool and all-wildcard offers', () => {
+    const setup = fullCourtTestSetup();
+    const chaos = createFullCourtDraftState({ ...setup.createCommand, chaos: true }, setup.index);
+    expect(chaos.chaos).toBe(true);
+    expect(chaos.pool).toBeDefined();
+    expect(chaos.offer?.cards).toHaveLength(8);
+    expect(chaos.offer?.cards.every((card) => card.bucket === 'wildcard')).toBe(true);
+    expect(fullCourtDraftStateSchema.safeParse(chaos).success).toBe(true);
+
+    const normal = setup.state;
+    expect(normal.chaos).toBeUndefined();
+    expect(chaos.pool?.playerVersionIds).not.toEqual(normal.pool?.playerVersionIds);
+  });
+
+  it('pins chaos on sandbox drafts without changing sandbox money or roster limits', () => {
+    const setup = fullCourtTestSetup();
+    const chaos = createFullCourtDraftState(
+      { ...setup.createCommand, variant: 'sandbox', chaos: true },
+      setup.index,
+    );
+    expect(chaos.chaos).toBe(true);
+    expect(chaos.variant).toBe('sandbox');
+    expect(chaos.money).toEqual(FULL_COURT_SANDBOX_MONEY);
+    expect(chaos.pool).toBeUndefined();
+    expect(chaos.offer).toBeUndefined();
+  });
+
+  it('legacy draft states without chaos still parse', () => {
+    const setup = fullCourtTestSetup();
+    const legacy = JSON.parse(JSON.stringify(setup.state)) as unknown;
+    expect(fullCourtDraftStateSchema.safeParse(legacy).success).toBe(true);
+  });
+});

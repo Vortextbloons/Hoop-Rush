@@ -1,7 +1,7 @@
 <script lang="ts">
-  import type { RewriteTeam } from '@hoop-rush/data-contracts';
+  import { resolveLogoUrlsWithHistorical, type RewriteTeam } from '@hoop-rush/data-contracts';
   import { onMount } from 'svelte';
-  import TeamLogo from '#lib/components/TeamLogo.svelte';
+  import { useImageFallback } from '#lib/use-image-fallback.svelte.js';
   import RewriteTeamBadge from './RewriteTeamBadge.svelte';
   import {
     loadRewriteArt,
@@ -25,6 +25,7 @@
   } = $props();
 
   let art = $state.raw<RewriteArt | null>(null);
+  let loadedSrc = $state('');
 
   onMount(() => {
     let active = true;
@@ -44,23 +45,46 @@
   const logoCandidates = $derived(
     art === null ? [] : rewriteTeamLogoCandidates(art.manifest, team.teamId, seasonKey),
   );
+  const urls = $derived(
+    art === null || externalId === null
+      ? []
+      : resolveLogoUrlsWithHistorical(art.manifest, team.teamId, externalId, logoCandidates),
+  );
+  const fallback = useImageFallback({
+    urls: () => urls,
+    key: () => `${team.teamId}:${seasonKey}:${externalId ?? ''}`,
+  });
+
+  const activeSrc = $derived(fallback.src);
+  const isLoaded = $derived(Boolean(activeSrc) && loadedSrc === activeSrc);
   const badgeSize = $derived(size === 'xs' || size === 'sm' ? 'sm' : size === 'md' ? 'md' : 'lg');
+  const isLegacyRaster = $derived(activeSrc.toLowerCase().endsWith('.gif'));
+
+  function handleError(): void {
+    loadedSrc = '';
+    fallback.onError();
+  }
 </script>
 
-<span class={['rw-logo', className]} data-size={size}>
-  <RewriteTeamBadge {team} size={badgeSize} class="rw-logo-fallback" />
-  {#if art !== null && externalId !== null}
-    <span class="rw-logo-crest">
-      <TeamLogo
-        manifest={art.manifest}
-        franchiseId={team.teamId}
-        teamExternalId={externalId}
-        {logoCandidates}
-        alt=""
-        className="h-full w-full"
-        {eager}
-      />
-    </span>
+<span class={['rw-logo', className]} data-size={size} data-loaded={isLoaded ? 'true' : undefined}>
+  {#if !isLoaded}
+    <RewriteTeamBadge {team} size={badgeSize} class="rw-logo-fallback" />
+  {/if}
+  {#if activeSrc}
+    <img
+      src={activeSrc}
+      alt=""
+      width="64"
+      height="64"
+      class={['rw-logo-img', isLegacyRaster && 'rw-logo-img-legacy']}
+      data-visible={isLoaded ? 'true' : 'false'}
+      loading={eager ? 'eager' : 'lazy'}
+      fetchpriority={eager ? 'high' : 'auto'}
+      decoding="async"
+      referrerpolicy="no-referrer"
+      onload={() => (loadedSrc = activeSrc)}
+      onerror={handleError}
+    />
   {/if}
 </span>
 
@@ -73,16 +97,17 @@
     justify-content: center;
     width: 2.5rem;
     height: 2.5rem;
+    background: transparent;
   }
 
   .rw-logo[data-size='xs'] {
-    width: 1.35rem;
-    height: 1.35rem;
+    width: 1.45rem;
+    height: 1.45rem;
   }
 
   .rw-logo[data-size='sm'] {
-    width: 1.75rem;
-    height: 1.75rem;
+    width: 1.85rem;
+    height: 1.85rem;
   }
 
   .rw-logo[data-size='md'] {
@@ -96,18 +121,16 @@
   }
 
   .rw-logo[data-size='xl'] {
-    width: 4.6rem;
-    height: 4.6rem;
+    width: 4.75rem;
+    height: 4.75rem;
   }
 
   .rw-logo[data-size='hero'] {
-    width: 5.6rem;
-    height: 5.6rem;
+    width: 6rem;
+    height: 6rem;
   }
 
   .rw-logo :global(.rw-logo-fallback) {
-    position: absolute;
-    inset: 0;
     width: 100%;
     height: 100%;
   }
@@ -116,26 +139,32 @@
     font-size: 0.42em;
   }
 
-  .rw-logo-crest {
+  .rw-logo-img {
     position: absolute;
     inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    overflow: hidden;
-    padding: 11%;
-    border: 1px solid rgb(255 255 255 / 0.22);
-    border-radius: 0.42rem;
-    background: #f4f0e7;
-    box-shadow: 0 4px 12px -6px rgb(0 0 0 / 0.65);
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    opacity: 0;
+    background: transparent;
+    filter: drop-shadow(0 2px 6px rgb(0 0 0 / 0.55));
+    transition: opacity 180ms ease;
+    pointer-events: none;
+    user-select: none;
   }
 
-  .rw-logo[data-size='xs'] .rw-logo-crest,
-  .rw-logo[data-size='hero'] .rw-logo-crest {
-    border-radius: 0.36rem;
+  .rw-logo-img[data-visible='true'] {
+    opacity: 1;
   }
 
-  .rw-logo-crest :global(img) {
-    filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.12));
+  .rw-logo-img-legacy {
+    border-radius: 0.35rem;
+    filter: drop-shadow(0 2px 6px rgb(0 0 0 / 0.55));
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .rw-logo-img {
+      transition: none;
+    }
   }
 </style>

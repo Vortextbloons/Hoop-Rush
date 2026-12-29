@@ -1,6 +1,7 @@
 import type {
   CapRushPayrollStatus,
   CapRushSourcePlayer,
+  FullCourtChaosTheme,
   FullCourtDraftState,
   FullCourtMoneyConfig,
   Position,
@@ -75,7 +76,20 @@ export function fullCourtDraftSummary(
 }
 
 export function fullCourtVariantLabel(draft: FullCourtDraftState): string {
-  return draft.variant === 'sandbox' ? 'Full Court Sandbox' : 'Full Court Standard';
+  const base = draft.variant === 'sandbox' ? 'Full Court Sandbox' : 'Full Court Standard';
+  return draft.chaos === true ? `${base} · Chaos` : base;
+}
+
+const CHAOS_THEME_LABELS: Readonly<Record<FullCourtChaosTheme, string>> = {
+  balanced: 'Chaos · Mixed bag',
+  'all-centers': 'Chaos · All centers',
+  'all-guards': 'Chaos · All guards',
+  chuckers: 'Chaos · Chuckers',
+  'brick-wall': 'Chaos · Brick wall',
+};
+
+export function fullCourtChaosThemeLabel(theme: FullCourtChaosTheme): string {
+  return CHAOS_THEME_LABELS[theme];
 }
 
 export interface FullCourtCatalogRow {

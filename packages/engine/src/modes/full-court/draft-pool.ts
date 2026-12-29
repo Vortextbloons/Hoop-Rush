@@ -181,15 +181,36 @@ function mixCuratedOpeningOrder(
 /**
  * Builds a deterministic, versioned, finite draft pool of distinct players with broad
  * OVR/position/affordability distribution and a mixed curated opening order.
+ *
+ * Chaos pools skip tier quotas, the guaranteed star, and the curated order: a uniform
+ * random draw of distinct people across the full draftable range, still affordability-guarded
+ * so the cap draft can always complete a legal roster.
  */
 export function createFullCourtDraftPool(input: {
   readonly runSeed: string;
   readonly index: FullCourtCatalogIndex;
   readonly money: FullCourtMoneyConfig;
+  readonly chaos?: boolean;
 }): FullCourtDraftPool {
   const groups = groupDistinctPlayers(input.index);
   if (groups.length < FULL_COURT_MIN_ROSTER_SIZE) {
     throw new Error('The Full Court catalog and budget cannot fill a legal six-player roster');
+  }
+
+  if (input.chaos === true) {
+    const chaosRng = createRng(`${FULL_COURT_POOL_VERSION}\u0000chaos\u0000${input.runSeed}`);
+    const representatives = groups.map((versions) => {
+      const first = versions[0];
+      if (first === undefined) throw new Error('A Full Court pool player has no catalog versions');
+      return versions.length === 1 ? first : chaosRng.pick(versions);
+    });
+    const targetSize = Math.min(FULL_COURT_POOL_TARGET_SIZE, representatives.length);
+    const selected = shuffle(representatives, chaosRng).slice(0, targetSize);
+    const affordable = ensurePoolAffordability(selected, input.index, input.money, null);
+    return fullCourtDraftPoolSchema.parse({
+      poolVersion: FULL_COURT_POOL_VERSION,
+      playerVersionIds: shuffle(affordable, chaosRng).map((player) => player.playerVersionId),
+    });
   }
 
   const rng = createRng(`${FULL_COURT_POOL_VERSION}\u0000${input.runSeed}`);
