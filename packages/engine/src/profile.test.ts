@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { PROFILE_SAVE_SCHEMA_VERSION, playerProfileSchema } from '@hoop-rush/data-contracts';
-import { applyProfileGame } from './profile.ts';
+import { applyAchievementUnlocks, applyProfileGame, applyProfileMatch } from './profile.ts';
 
 const baseProfile = playerProfileSchema.parse({
   saveSchemaVersion: PROFILE_SAVE_SCHEMA_VERSION,
@@ -30,5 +30,53 @@ describe('applyProfileGame', () => {
     expect(profile.multiplayerStreak).toBe(0);
     expect(profile.achievements).not.toContain('built-different');
     expect(profile.achievements).toContain('first-multiplayer-win');
+  });
+});
+
+describe('applyProfileMatch', () => {
+  test('unlocks built-different at five straight multiplayer wins and resets on a loss', () => {
+    let profile = baseProfile;
+    for (let match = 1; match <= 4; match += 1) {
+      const result = applyProfileMatch(profile, { won: true });
+      profile = result.profile;
+      expect(result.unlocked).toEqual([]);
+    }
+    const fifth = applyProfileMatch(profile, { won: true });
+    profile = fifth.profile;
+    expect(fifth.unlocked).toEqual(['built-different']);
+    expect(profile.multiplayerStreak).toBe(5);
+    expect(profile.achievements).toContain('built-different');
+
+    const sixth = applyProfileMatch(profile, { won: true });
+    expect(sixth.unlocked).toEqual([]);
+
+    const loss = applyProfileMatch(sixth.profile, { won: false });
+    expect(loss.profile.multiplayerStreak).toBe(0);
+    expect(loss.unlocked).toEqual([]);
+    expect(loss.profile.achievements).toContain('built-different');
+  });
+});
+
+describe('applyAchievementUnlocks', () => {
+  test('keeps the first moment and skips already-earned achievements', () => {
+    const first = { id: 'wilt-chamberlain-mode' as const, evidence: '101 points' };
+    const repeated = { id: 'wilt-chamberlain-mode' as const, evidence: '103 points' };
+    const other = { id: 'brodie-mode' as const, evidence: 'Triple-double' };
+
+    const applied = applyAchievementUnlocks(baseProfile, [first, repeated, other]);
+    expect(applied.unlocked).toEqual(['wilt-chamberlain-mode', 'brodie-mode']);
+    expect(applied.profile.achievements).toEqual(['wilt-chamberlain-mode', 'brodie-mode']);
+    expect(applied.profile.achievementMoments).toEqual([first, other]);
+
+    const retried = applyAchievementUnlocks(applied.profile, [repeated]);
+    expect(retried.unlocked).toEqual([]);
+    expect(retried.profile.achievementMoments).toEqual([first, other]);
+  });
+
+  test('records no moments when nothing is earned', () => {
+    const applied = applyAchievementUnlocks(baseProfile, []);
+    expect(applied.unlocked).toEqual([]);
+    expect(applied.profile.achievements).toEqual([]);
+    expect(applied.profile.achievementMoments).toEqual([]);
   });
 });

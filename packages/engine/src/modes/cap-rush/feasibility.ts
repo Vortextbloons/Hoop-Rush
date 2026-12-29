@@ -5,13 +5,11 @@ import {
   CAP_RUSH_OFFER_SIZE,
   POSITIONS,
 } from '@hoop-rush/data-contracts';
+import type { SlotSalaryOption } from '../shared/catalog.ts';
 import type { CapRushCatalogIndex } from './catalog.ts';
 import { CapRushCatalogCoverageError } from './errors.ts';
 
-export interface CapRushSlotSalaryOption {
-  readonly playerId: string;
-  readonly salaryDollars: number;
-}
+export type CapRushSlotSalaryOption = SlotSalaryOption;
 
 export interface CapRushCompletionInput {
   readonly index: CapRushCatalogIndex;

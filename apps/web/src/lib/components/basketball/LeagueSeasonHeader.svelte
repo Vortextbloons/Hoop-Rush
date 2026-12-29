@@ -70,11 +70,11 @@
 </Panel>
 
 <style>
-  .record-bump[data-result='win'] {
+  :global(.record-bump[data-result='win']) {
     animation: record-bump-win 280ms ease-out;
   }
 
-  .record-bump[data-result='loss'] {
+  :global(.record-bump[data-result='loss']) {
     animation: record-bump-loss 280ms ease-out;
   }
 

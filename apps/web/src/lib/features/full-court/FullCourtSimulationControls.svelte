@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { FastForward, Play, ShieldAlert, SkipForward, Trophy } from '@lucide/svelte';
   import type { Snippet } from 'svelte';
+  import SimulationProgress from '#lib/components/screens/SimulationProgress.svelte';
   import SimulationStatus from '#lib/components/screens/SimulationStatus.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Button from '#lib/components/ui/Button.svelte';
@@ -129,6 +130,9 @@
   {#if simulating}
     {#if ticker}
       {@render ticker()}
+    {/if}
+    {#if simProgress !== null && simProgress.total > 0}
+      <SimulationProgress class="mb-2" progress={simProgress} label="Simulating games" />
     {/if}
     <SimulationStatus
       class={regular ? '' : 'w-full'}

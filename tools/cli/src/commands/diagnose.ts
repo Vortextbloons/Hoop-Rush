@@ -1,16 +1,13 @@
 import { classifyArchetype, createEngineContext } from '@hoop-rush/engine';
-import type { GameResult, SimulationPlayer } from '@hoop-rush/data-contracts';
+import type { EraSimulationProfile, GameResult, SimulationPlayer } from '@hoop-rush/data-contracts';
 import { makeReport, type CliReport } from '../report.ts';
 import { simDiagnoseReportSchema, simSeasonReportSchema } from '../report-schemas.ts';
 import { buildInput, fixtureSeed, loadFixture, runSingleGame, UsageError } from './sim.ts';
-import { loadPackagedData, PackagedData } from './data-loader.ts';
+import { createPackagedData } from './data-loader.ts';
 import { parseCount } from '../args.ts';
-function loadProfile(): {
-  profile: ReturnType<PackagedData['eraProfile']>;
-  packaged: ReturnType<typeof loadPackagedData>;
-} {
-  const packaged = loadPackagedData();
-  return { profile: new PackagedData(packaged.manifest, packaged.dir).eraProfile(), packaged };
+import { round1, round2, round3 } from '../stats.ts';
+function loadProfile(): EraSimulationProfile {
+  return createPackagedData().eraProfile();
 }
 interface PlayerAccumulator {
   side: 'home' | 'away';
@@ -129,7 +126,7 @@ export function simDiagnose(args: {
   if (args.profile !== undefined) {
     throw new UsageError('--profile is not supported for sim diagnose (packaged profile is used)');
   }
-  const { profile } = loadProfile();
+  const profile = loadProfile();
   const fixture = loadFixture(fixtureId);
   const players = new Map<string, PlayerAccumulator>();
   let teamPossessions = 0;
@@ -250,7 +247,7 @@ export function simSeason(args: {
   if (args.profile !== undefined) {
     throw new UsageError('--profile is not supported for sim season (packaged profile is used)');
   }
-  const { profile } = loadProfile();
+  const profile = loadProfile();
   const fixture = loadFixture(fixtureId);
   const allSeasons: Array<{
     season: number;
@@ -442,13 +439,4 @@ function zoneMixRows(acc: PlayerAccumulator): Array<{
       pct: round3((acc.zoneMakes[zone] ?? 0) / Math.max(1, attempts)),
     }))
     .sort((a, b) => b.attempts - a.attempts);
-}
-function round1(value: number): number {
-  return Math.round(value * 10) / 10;
-}
-function round2(value: number): number {
-  return Math.round(value * 100) / 100;
-}
-function round3(value: number): number {
-  return Math.round(value * 1000) / 1000;
 }

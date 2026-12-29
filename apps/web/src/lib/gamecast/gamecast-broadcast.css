@@ -1,36 +1,36 @@
 .broadcast {
   --bc-accent: var(--color-primary);
-  --bc-opp: hsl(212 90% 62%);
+  --bc-opp: var(--color-opponent);
   --bc-board-bg: var(--color-card);
   --bc-panel-bg: var(--color-surface-1);
   --bc-border: var(--color-line-soft);
   --bc-strong-line: var(--color-line-strong);
   --bc-muted: var(--color-muted-foreground);
   --bc-fg: var(--color-foreground);
-  --bc-score-idle: #f5f3ef;
+  --bc-score-idle: var(--color-foreground);
   --bc-inset: var(--color-surface-3);
   --bc-feed-line-bg: var(--color-surface-2);
   --bc-progress-fill: linear-gradient(
     90deg,
     var(--bc-accent),
-    color-mix(in srgb, var(--bc-accent) 55%, white)
+    color-mix(in oklab, var(--bc-accent) 55%, white)
   );
   display: grid;
   gap: 12px;
 }
 
 .broadcast.bc-theme-havoc {
-  --bc-accent: #ffd782;
-  --bc-board-bg: #20294c;
-  --bc-panel-bg: #20294c;
-  --bc-border: #465273;
-  --bc-strong-line: #465273;
-  --bc-muted: #aab9db;
-  --bc-fg: #f2f4ff;
-  --bc-score-idle: #f2f4ff;
-  --bc-inset: #111831;
-  --bc-feed-line-bg: #303c63;
-  --bc-progress-fill: linear-gradient(90deg, #679dff, hsl(212 90% 62%));
+  --bc-accent: var(--h-gold);
+  --bc-board-bg: var(--h-surface-1);
+  --bc-panel-bg: var(--h-surface-1);
+  --bc-border: var(--h-line);
+  --bc-strong-line: var(--h-line);
+  --bc-muted: var(--h-muted-soft);
+  --bc-fg: var(--h-paper);
+  --bc-score-idle: var(--h-paper);
+  --bc-inset: var(--h-inset);
+  --bc-feed-line-bg: var(--h-surface-2);
+  --bc-progress-fill: linear-gradient(90deg, var(--h-blue), var(--color-opponent));
 }
 
 .broadcast.bc-theme-havoc .bc-team.opp .bc-score {
@@ -648,9 +648,32 @@
   }
 }
 
+@keyframes bc-feed-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.bc-feed-line.latest {
+  animation: bc-feed-in var(--duration-base, 220ms) var(--ease-out, ease-out);
+}
+
+.bc-progress-fill {
+  transition: width 100ms linear;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bc-score,
-  .bc-live-dot {
+  .bc-live-dot,
+  .bc-feed-line.latest {
     animation: none;
+  }
+  .bc-progress-fill {
+    transition: none;
   }
 }

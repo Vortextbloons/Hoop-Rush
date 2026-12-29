@@ -5,15 +5,9 @@
   import type { HoopRushManifest, PeakPlayerSeason } from '@hoop-rush/data-contracts';
   import PlayerFace from './PlayerFace.svelte';
   import IconButton from './ui/IconButton.svelte';
-  import { SLOT_LABELS, SLOT_INDEXES } from '#lib/player-positions.js';
+  import CourtCanvas from './basketball/CourtCanvas.svelte';
+  import { SLOT_LABELS } from '#lib/player-positions.js';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
-  const SLOT_POSITIONS = [
-    { left: 50, top: 77 },
-    { left: 22, top: 55 },
-    { left: 78, top: 55 },
-    { left: 34, top: 29 },
-    { left: 66, top: 29 },
-  ] as const;
   let {
     slots,
     manifest,
@@ -80,138 +74,58 @@
     {/snippet}
   </SectionHeading>
   <div class="px-1.5 sm:p-3">
-    <div class="court" role="group" aria-label="Your five on the court">
-      <span class="court-arc" aria-hidden="true"></span>
-      <span class="court-rim" aria-hidden="true"></span>
-      {#each SLOT_INDEXES as i (i)}
-        {@const player = slots[i] ?? null}
-        {@const position = SLOT_POSITIONS[i]}
-        {@const label = SLOT_LABELS[i]}
-        <div class="slot" id="court-slot-{i}" style="left: {position.left}%; top: {position.top}%">
-          {#if player}
-            <span class="relative block">
-              <button
-                type="button"
-                aria-label={`Move ${player.displayName} to another position`}
-                onclick={() => onmove(player)}
-                class="block h-14 w-14 rounded-full border-[3px] border-white/90 bg-[#20242c] shadow-[0_6px_16px_rgba(35,19,5,0.3)] outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-ring lg:h-16 lg:w-16"
-              >
-                <PlayerFace
-                  {player}
-                  {manifest}
-                  size="court"
-                  fallbackInitials={player.firstName[0]! + player.lastName[0]!}
-                />
-              </button>
-              <span
-                class="absolute top-[-4px] left-[-6px] rounded bg-primary px-1 py-px font-mono text-[9px] font-bold text-primary-foreground"
-              >
-                {label}
-              </span>
-              {#if allowRemove}
-                <IconButton
-                  label={`Remove ${player.displayName}`}
-                  onclick={() => onremove(i)}
-                  class="absolute top-[-8px] right-[-8px] z-10 h-6 w-6 border-border bg-background text-xs font-bold"
-                >
-                  ×
-                </IconButton>
-              {/if}
-            </span>
-            <span class="slot-name">{player.displayName}</span>
-          {:else}
-            <span
-              class="grid h-14 w-14 place-items-center rounded-full border-2 border-dashed border-white/80 font-display text-xl font-bold text-white/80 lg:h-16 lg:w-16"
+    <CourtCanvas
+      ariaLabel="Your five on the court"
+      slotIdPrefix="court-slot-"
+      style="--court-radius-mobile: 0; --court-min-height-lg: 480px"
+    >
+      {#snippet slot({ index, label })}
+        {@const player = slots[index] ?? null}
+        {#if player}
+          <span class="relative block">
+            <button
+              type="button"
+              aria-label={`Move ${player.displayName} to another position`}
+              onclick={() => onmove(player)}
+              class="block h-14 w-14 rounded-full border-[3px] border-white/90 bg-[#20242c] shadow-[0_6px_16px_rgba(35,19,5,0.3)] outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-ring lg:h-16 lg:w-16"
             >
-              +
+              <PlayerFace
+                {player}
+                {manifest}
+                size="court"
+                fallbackInitials={player.firstName[0]! + player.lastName[0]!}
+              />
+            </button>
+            <span
+              class="absolute top-[-4px] left-[-6px] rounded bg-primary px-1 py-px font-mono text-[9px] font-bold text-primary-foreground"
+            >
+              {label}
             </span>
-            <span class="slot-name">Open {label}</span>
-          {/if}
-        </div>
-      {/each}
-    </div>
+            {#if allowRemove}
+              <IconButton
+                label={`Remove ${player.displayName}`}
+                onclick={() => onremove(index)}
+                class="absolute top-[-8px] right-[-8px] z-10 h-6 w-6 border-border bg-background text-xs font-bold"
+              >
+                ×
+              </IconButton>
+            {/if}
+          </span>
+          <span class="slot-name">{player.displayName}</span>
+        {:else}
+          <span
+            class="grid h-14 w-14 place-items-center rounded-full border-2 border-dashed border-white/80 font-display text-xl font-bold text-white/80 lg:h-16 lg:w-16"
+          >
+            +
+          </span>
+          <span class="slot-name">Open {label}</span>
+        {/if}
+      {/snippet}
+    </CourtCanvas>
   </div>
 </div>
 
 <style>
-  .court {
-    position: relative;
-    min-height: 300px;
-    overflow: hidden;
-    border-radius: 0;
-    background: var(--color-court-wood);
-    background-image: repeating-linear-gradient(
-      90deg,
-      rgba(255, 255, 255, 0.07) 0 2px,
-      transparent 2px 64px
-    );
-    box-shadow: inset 0 0 70px rgba(78, 39, 6, 0.28);
-  }
-  @media (min-width: 640px) {
-    .court {
-      min-height: 410px;
-      border-radius: 0.625rem;
-    }
-  }
-  @media (min-width: 1024px) {
-    .court {
-      min-height: 480px;
-    }
-  }
-  .court::before {
-    content: '';
-    position: absolute;
-    left: 8%;
-    right: 8%;
-    top: -2px;
-    height: 65%;
-    border: 2px solid rgba(255, 255, 255, 0.68);
-    border-top: 0;
-  }
-  .court::after {
-    content: '';
-    position: absolute;
-    left: 50%;
-    top: -70px;
-    width: 150px;
-    height: 225px;
-    transform: translateX(-50%);
-    border: 2px solid rgba(255, 255, 255, 0.68);
-    border-radius: 0 0 85px 85px;
-  }
-  .court-arc {
-    position: absolute;
-    left: 17%;
-    top: -42%;
-    width: 66%;
-    height: 88%;
-    border: 2px solid rgba(255, 255, 255, 0.68);
-    border-radius: 50%;
-  }
-  .court-rim {
-    position: absolute;
-    z-index: 2;
-    left: 50%;
-    top: 73px;
-    width: 52px;
-    height: 12px;
-    transform: translateX(-50%);
-    border: 3px solid var(--color-court-rim);
-    border-radius: 50%;
-  }
-  .slot {
-    position: absolute;
-    width: 80px;
-    transform: translate(-50%, -50%);
-    text-align: center;
-    scroll-margin-top: 3rem;
-    scroll-margin-bottom: 5.5rem;
-  }
-  @media (min-width: 640px) {
-    .slot {
-      width: 104px;
-    }
-  }
   .slot-name {
     display: block;
     margin-top: 5px;

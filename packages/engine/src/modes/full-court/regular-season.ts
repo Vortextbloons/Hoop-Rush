@@ -15,8 +15,8 @@ import {
 import { NBA_LEAGUE_RULES } from '../../league/nba.ts';
 import { assignLeagueFranchise, type LeagueFieldTeam } from '../../league/schedule.ts';
 import type { EngineContext } from '../../sim/kernel.ts';
-import { assertCapRushCatalogSourceMatches } from '../cap-rush/catalog.ts';
-import { capRushPlayoffEffectOf, capRushPlayoffIsNeutral } from '../cap-rush/playoff.ts';
+import { assertCatalogSourceMatches } from '../shared/catalog.ts';
+import { playoffEffectOf, playoffIsNeutral } from '../shared/playoff-performance.ts';
 import { fullCourtDraftIndexOf, fullCourtSalaryDollarsOf } from './draft-catalog.ts';
 import { fullCourtEffectiveRatings, fullCourtPayrollDollars } from './draft-economy.ts';
 import type { FullCourtGameInput } from './game.ts';
@@ -81,7 +81,7 @@ export function buildFullCourtRegularSeason(input: {
     throw new Error('A confirmed Full Court roster is required to start the season');
   }
   const profile = eraSimulationProfileSchema.parse(input.profile);
-  assertCapRushCatalogSourceMatches(catalogSource, draft.catalog);
+  assertCatalogSourceMatches(catalogSource, draft.catalog);
   const index = fullCourtDraftIndexOf(catalog, catalogSource);
   const candidates = new Map(
     catalog.candidates.map((candidate) => [candidate.playerVersionId, candidate]),
@@ -145,12 +145,12 @@ export function buildFullCourtRegularSeason(input: {
   for (const candidate of [...chosen, ...opponents.flatMap((team) => team.players)]) {
     if (candidate.playoffPerformance === undefined) continue;
     if (Object.hasOwn(playoffEffects, candidate.playerVersionId)) continue;
-    const applied = capRushPlayoffEffectOf({
+    const applied = playoffEffectOf({
       profile: candidate.playoffPerformance,
       authoritativeChannels: [],
       observedFieldGoalAttemptsPerGame: candidate.anchors?.fieldGoalAttemptsPerGame ?? null,
     });
-    if (!capRushPlayoffIsNeutral(applied)) {
+    if (!playoffIsNeutral(applied)) {
       playoffEffects[candidate.playerVersionId] = applied;
     }
   }

@@ -7,7 +7,8 @@ import {
   seedSchema,
 } from '@hoop-rush/data-contracts';
 import { buildCapRushTestCatalog } from '@hoop-rush/test-fixtures';
-import { buildCapRushLeagueSchedule } from '../cap-rush/league-schedule.ts';
+import { NBA_LEAGUE_RULES } from '../../league/nba.ts';
+import { buildLeagueSchedule } from '../../league/schedule.ts';
 import { buildFullCourtHistoricalField, buildFullCourtLeagueSchedule } from './league.ts';
 
 const runSeed = seedSchema.parse('0123456789abcdef');
@@ -62,7 +63,7 @@ test('historical rotations prefer their anchor and fill from neighboring franchi
   ).toEqual(teams);
 });
 
-test('calendar preserves every Cap Rush fixture and gives each franchise deterministic rest days', () => {
+test('calendar preserves every neutral league fixture and gives each franchise deterministic rest days', () => {
   const games = buildFullCourtLeagueSchedule({ field, runSeed });
   expect(games).toHaveLength(1230);
   expect(
@@ -72,7 +73,13 @@ test('calendar preserves every Cap Rush fixture and gives each franchise determi
       homeTeamId,
       awayTeamId,
     })),
-  ).toEqual([...buildCapRushLeagueSchedule({ field, runSeed }).games]);
+  ).toEqual([
+    ...buildLeagueSchedule({
+      field,
+      runSeed,
+      rules: { ...NBA_LEAGUE_RULES, label: 'cap rush' },
+    }).games,
+  ]);
   expect(buildFullCourtLeagueSchedule({ field: [...field].reverse(), runSeed })).toEqual(games);
   for (const team of field) {
     const days = games

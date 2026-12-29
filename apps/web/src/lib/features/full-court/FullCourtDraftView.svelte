@@ -40,8 +40,8 @@
   import StatTile from '#lib/components/ui/StatTile.svelte';
   import { teamLabelFor } from '#lib/branding.js';
   import { formatPositions } from '#lib/player-positions.js';
-  import { buildPlayerProfile, defaultSlotForPositions } from '#lib/players/player-profile.js';
-  import { sourcePlayerProfileInput } from '#lib/players/source-player-profile.js';
+  import { buildSourcePlayerProfile } from '#lib/players/source-player-profile.js';
+  import PlayerTraitChips from '#lib/components/basketball/PlayerTraitChips.svelte';
   import { formatMillions } from '#lib/format.js';
   import { loadFullCourtArt, type FullCourtArt } from './full-court-art.js';
   import {
@@ -306,7 +306,7 @@
     if (player === undefined) return null;
     return {
       player,
-      view: profileFor(player),
+      view: buildSourcePlayerProfile(player, teamLabel(player), fullCourtProfileReferences(index)),
       face: art?.faceFor(player) ?? null,
       salaryDollars: fullCourtSalaryDollarsOf(player),
       signed: draft.picks.some((pick) => pick.player.playerVersionId === player.playerVersionId),
@@ -319,29 +319,14 @@
     )?.row ?? null,
   );
   const inspectedProfile = $derived(
-    !scoutingOwned || inspectedRow === null ? null : profileFor(inspectedRow.player),
+    !scoutingOwned || inspectedRow === null
+      ? null
+      : buildSourcePlayerProfile(
+          inspectedRow.player,
+          teamLabel(inspectedRow.player),
+          fullCourtProfileReferences(index),
+        ),
   );
-  const inspectedChips = $derived(inspectedProfile === null ? [] : traitChips(inspectedProfile));
-
-  function traitChips(profile: ReturnType<typeof buildPlayerProfile>) {
-    return [
-      ...profile.strengths
-        .slice(0, 3)
-        .map((trait) => ({ label: trait.label, tone: 'good' as const })),
-      ...profile.weaknesses
-        .slice(0, 3)
-        .map((trait) => ({ label: trait.label, tone: 'bad' as const })),
-    ];
-  }
-
-  function profileFor(player: CapRushSourcePlayer) {
-    const slot = defaultSlotForPositions(player.positions, player.physical.heightInches);
-    const reference = fullCourtProfileReferences(index).forSlot(slot) ?? null;
-    return buildPlayerProfile(
-      sourcePlayerProfileInput(player, teamLabel(player), { slot }),
-      reference,
-    );
-  }
 
   function updateSearch(value: string): void {
     search = value;
@@ -952,19 +937,7 @@
                       >
                         {inspectedProfile.archetype}
                       </p>
-                      {#if inspectedChips.length > 0}
-                        <div class="flex flex-wrap items-start gap-1">
-                          {#each inspectedChips as chip (chip.label)}
-                            <span
-                              class="shrink-0 rounded border px-1.5 py-0.5 font-mono text-[8px] leading-tight font-bold tracking-[0.04em] uppercase {chip.tone ===
-                              'good'
-                                ? 'border-positive/40 bg-positive/10 text-positive'
-                                : 'border-negative/45 bg-negative/10 text-negative'}"
-                              >{chip.label}</span
-                            >
-                          {/each}
-                        </div>
-                      {/if}
+                      <PlayerTraitChips profile={inspectedProfile} />
                     </div>
                   </Disclosure>
                 {:else}

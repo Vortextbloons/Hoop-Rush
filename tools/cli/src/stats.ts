@@ -1,3 +1,49 @@
+export function roundTo(value: number, digits: number): number {
+  const factor = 10 ** digits;
+  return Math.round(value * factor) / factor;
+}
+export function round1(value: number): number {
+  return roundTo(value, 1);
+}
+export function round2(value: number): number {
+  return roundTo(value, 2);
+}
+export function round3(value: number): number {
+  return roundTo(value, 3);
+}
+export function round4(value: number): number {
+  return roundTo(value, 4);
+}
+export function formatPercent(value: number, digits = 1): string {
+  return `${(value * 100).toFixed(digits)}%`;
+}
+export interface Spread {
+  mean: number;
+  min: number;
+  max: number;
+  stddev: number;
+}
+export function spread(values: readonly number[]): Spread {
+  if (values.length === 0) return { mean: 0, min: 0, max: 0, stddev: 0 };
+  const first = values[0] ?? 0;
+  let sum = 0;
+  let min = first;
+  let max = first;
+  for (const value of values) {
+    sum += value;
+    if (value < min) min = value;
+    if (value > max) max = value;
+  }
+  const meanValue = sum / values.length;
+  let squared = 0;
+  for (const value of values) squared += (value - meanValue) * (value - meanValue);
+  return {
+    mean: round3(meanValue),
+    min: round3(min),
+    max: round3(max),
+    stddev: round3(Math.sqrt(squared / values.length)),
+  };
+}
 export function mean(values: readonly number[]): number {
   if (values.length === 0) return 0;
   let sum = 0;

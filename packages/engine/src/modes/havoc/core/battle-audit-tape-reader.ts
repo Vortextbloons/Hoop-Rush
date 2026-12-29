@@ -5,7 +5,10 @@ import type {
   HavocHomeAway,
 } from '@hoop-rush/data-contracts';
 import type { SideIndex } from '../../../sim/recorder.ts';
-import { BATTLE_LEDGER_EVENT } from './battle-ledger.ts';
+import {
+  BATTLE_EVENT_KIND_NAMES,
+  BATTLE_EVENT_KINDS,
+} from '../../../sim/wasm/possession-layout.gen.ts';
 import type {
   AuditFoulState,
   AuditHandle,
@@ -18,47 +21,10 @@ import type {
 type TapeEvent = HavocBattleTape['events'][number];
 type TapeScoring = HavocBattleTape['scoring'][number];
 
-const TAPE_KIND_CODES: ReadonlyMap<string, number> = new Map<string, number>([
-  ['period-start', BATTLE_LEDGER_EVENT.periodStart],
-  ['period-end', BATTLE_LEDGER_EVENT.periodEnd],
-  ['possession-start', BATTLE_LEDGER_EVENT.possessionStart],
-  ['shot-attempt', BATTLE_LEDGER_EVENT.shotAttempt],
-  ['free-throw-attempt', BATTLE_LEDGER_EVENT.freeThrowAttempt],
-  ['rebound', BATTLE_LEDGER_EVENT.rebound],
-  ['assist', BATTLE_LEDGER_EVENT.assist],
-  ['steal', BATTLE_LEDGER_EVENT.steal],
-  ['block', BATTLE_LEDGER_EVENT.block],
-  ['turnover', BATTLE_LEDGER_EVENT.turnover],
-  ['turnover-cancelled', BATTLE_LEDGER_EVENT.turnoverCancelled],
-  ['foul', BATTLE_LEDGER_EVENT.foul],
-  ['substitution', BATTLE_LEDGER_EVENT.substitution],
-  ['shot-clock-violation', BATTLE_LEDGER_EVENT.shotClockViolation],
-  ['extra-possession', BATTLE_LEDGER_EVENT.extraPossession],
-  ['clone', BATTLE_LEDGER_EVENT.clone],
-  ['time-lord', BATTLE_LEDGER_EVENT.timeLord],
-  ['body-snatcher', BATTLE_LEDGER_EVENT.bodySnatcher],
-  ['great-equalizer', BATTLE_LEDGER_EVENT.greatEqualizer],
-  ['four-point-dunk', BATTLE_LEDGER_EVENT.fourPointDunk],
-  ['golden-assist', BATTLE_LEDGER_EVENT.goldenAssist],
-  ['heat-check', BATTLE_LEDGER_EVENT.heatCheck],
-  ['putback', BATTLE_LEDGER_EVENT.putback],
-  ['and-one-bonus', BATTLE_LEDGER_EVENT.andOneBonus],
-  ['double-or-nothing-foul', BATTLE_LEDGER_EVENT.doubleOrNothingFoul],
-  ['possession-refund', BATTLE_LEDGER_EVENT.possessionRefund],
-  ['rebound-loop', BATTLE_LEDGER_EVENT.reboundLoop],
-  ['bounty', BATTLE_LEDGER_EVENT.bounty],
-  ['foul-relief', BATTLE_LEDGER_EVENT.foulRelief],
-  ['roulette', BATTLE_LEDGER_EVENT.roulette],
-  ['buzzer-bandit', BATTLE_LEDGER_EVENT.buzzerBandit],
-  ['charity-casino', BATTLE_LEDGER_EVENT.charityCasino],
-  ['fusion-dance', BATTLE_LEDGER_EVENT.fusionDance],
-  ['darwinism', BATTLE_LEDGER_EVENT.darwinism],
-  ['cold-blooded', BATTLE_LEDGER_EVENT.coldBlooded],
-  ['triple-threat', BATTLE_LEDGER_EVENT.tripleThreat],
-  ['oops-all-centers', BATTLE_LEDGER_EVENT.oopsAllCenters],
-  ['hostile-takeover', BATTLE_LEDGER_EVENT.hostileTakeover],
-  ['game-end', BATTLE_LEDGER_EVENT.gameEnd],
-]);
+const TAPE_EVENT_KIND_IDS = Object.values(BATTLE_EVENT_KINDS);
+const TAPE_KIND_CODES: ReadonlyMap<string, number> = new Map<string, number>(
+  BATTLE_EVENT_KIND_NAMES.map((name, index) => [name, TAPE_EVENT_KIND_IDS[index] ?? index + 1]),
+);
 
 export function createTapeAuditReader(
   input: HavocBattleInput,

@@ -90,7 +90,7 @@ import {
   type HavocLockSources,
   type HavocStoredGame,
 } from '@hoop-rush/engine';
-import { DEFAULT_MANIFEST, PackagedData, loadPackagedData } from './commands/data-loader.ts';
+import { createPackagedData, DEFAULT_MANIFEST } from './commands/data-loader.ts';
 
 export const HAVOC_CLI_ERA_ID = '2010s';
 export const HAVOC_CLI_REPORT_DIGEST_PREFIX = 'havoc-cli-report-v1';
@@ -166,20 +166,19 @@ export function havocVersionSetOf(input: {
 }
 
 export function loadHavocCliAssets(manifestPath: string = DEFAULT_MANIFEST): HavocCliAssets {
-  const packaged = loadPackagedData(manifestPath);
-  const data = new PackagedData(packaged.manifest, packaged.dir);
+  const data = createPackagedData(manifestPath);
   const catalog = data.draftCatalog();
   const bracket = data.bracket();
   const profile = data.eraProfile(HAVOC_CLI_ERA_ID);
-  const catalogEntry = packaged.manifest.draftCatalog;
+  const catalogEntry = data.manifest.draftCatalog;
   if (catalogEntry === undefined) {
     throw new HavocCliError('assets', `manifest ${manifestPath} has no draft catalog entry`);
   }
-  const bracketRef = packaged.manifest.bracket;
+  const bracketRef = data.manifest.bracket;
   if (bracketRef === undefined) {
     throw new HavocCliError('assets', `manifest ${manifestPath} has no bracket entry`);
   }
-  const profileRef = packaged.manifest.eraSimulationProfiles.find(
+  const profileRef = data.manifest.eraSimulationProfiles.find(
     (entry) => entry.eraId === HAVOC_CLI_ERA_ID,
   );
   if (profileRef === undefined) {

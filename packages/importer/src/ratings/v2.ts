@@ -291,7 +291,8 @@ function per36(total: number | null, minutes: number): number | null {
   return (total * 36) / minutes;
 }
 export function derivePlayerRecord(input: DerivationInput): DerivedRecord {
-  input = { ...input, stats: seasonStatsEvidenceSchema.parse(input.stats) };
+  const stats = seasonStatsEvidenceSchema.parse(input.stats);
+  input = { ...input, stats };
   const totals = seasonTotals(input.stats);
   const { gamesPlayed: gp, minutes } = totals;
   const position = positionGroup(input.position);
@@ -448,7 +449,19 @@ export function derivePlayerRecord(input: DerivationInput): DerivedRecord {
   };
   const threePctShrunk = shrunkRate(tpm, tpa, ratePriors.threePointPctPrior);
   const ftPctShrunk = shrunkRate(ftm, fta, ratePriors.freeThrowPctPrior);
-  const attributeEstimates = estimateAttributes(input, reconstructedThreePoint);
+  const zones = stats.shotZones;
+  const zoneMatches = (total: number, expected: number) =>
+    Math.abs(total - expected) <= Math.max(3, expected * 0.05);
+  const useZones =
+    zones !== undefined &&
+    fga !== null &&
+    fgm !== null &&
+    zoneMatches(zones.insideFga + zones.closeFga + zones.midFga, fga - (tpa ?? 0)) &&
+    zoneMatches(zones.insideFgm + zones.closeFgm + zones.midFgm, fgm - (tpm ?? 0));
+  const attributeEstimates = estimateAttributes(
+    useZones ? { ...input, stats: { ...stats, ...zones } } : input,
+    reconstructedThreePoint,
+  );
   if (reconstructedThreePoint !== undefined && reconstructionArtifact !== undefined) {
     attributeEstimates.threePoint.value = ratingFromAccuracy(
       reconstructionArtifact,

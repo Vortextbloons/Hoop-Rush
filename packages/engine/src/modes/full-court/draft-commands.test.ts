@@ -27,6 +27,7 @@ import {
   fullCourtPlayerOf,
   fullCourtSalaryDollarsOf,
 } from './draft-catalog.ts';
+import { adaptSourceCatalog, buildCatalogIndex } from '../shared/catalog.ts';
 import { fullCourtStateDigest } from './state-digest.ts';
 import { fullCourtTestSetup, type FullCourtTestSetup } from './draft-test-support.ts';
 
@@ -109,6 +110,27 @@ describe('full court create', () => {
     expect(() => fullCourtDraftIndexOf(setup.catalog, differentSource)).toThrow(
       /catalog source mismatch/,
     );
+  });
+
+  it('rejects commands against a mismatched catalog instead of throwing', () => {
+    const setup = fullCourtTestSetup();
+    const mismatched = buildCatalogIndex(
+      adaptSourceCatalog(setup.catalog, { ...setup.source, catalogHash: 'f'.repeat(64) }, true),
+      fullCourtSalaryDollarsOf,
+    );
+    const outcome = applyFullCourtCommand(
+      setup.state,
+      {
+        command: 'finish-full-court-draft',
+        commandId: commandIdSchema.parse('cmd-catalog-mismatch'),
+        runId: setup.state.runId,
+        expectedRevision: setup.state.revision,
+      },
+      { index: mismatched },
+    );
+    expect(outcome.result.status).toBe('rejected');
+    expect(outcome.result.rejection?.code).toBe('catalog-mismatch');
+    expect(outcome.state).toBe(setup.state);
   });
 
   it('rejects a budget that cannot afford the starting roster', () => {

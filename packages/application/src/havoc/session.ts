@@ -73,6 +73,7 @@ import type {
   HavocRunnerPort,
 } from './ports.ts';
 import { prepareCommandCommit } from '@hoop-rush/data-contracts';
+import { errorMessage, LazyAsyncValue, SessionEvents } from '../runtime/index.ts';
 
 interface HavocAssets {
   catalog: HavocCatalog;
@@ -89,16 +90,12 @@ export interface HavocSessionOptions {
   ids: HavocIdPort;
 }
 
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : 'unknown havoc service failure';
-}
-
 export class HavocSession implements HavocService {
   private readonly repository: HavocRunRepositoryPort;
   private readonly runner: HavocRunnerPort;
   private readonly assets: HavocAssetPort;
   private readonly ids: HavocIdPort;
-  private readonly listeners = new Set<(event: HavocServiceEvent) => void>();
+  private readonly events = new SessionEvents<HavocServiceEvent>();
   private run: HavocRunState | null = null;
   private lastRunId: string | null = null;
   private lastAcceptedResult: HavocCommandResult | null = null;
@@ -108,7 +105,7 @@ export class HavocSession implements HavocService {
     variant: HavocVariant;
     result: HavocGameResult;
   } | null = null;
-  private assetsPromise: Promise<HavocAssets> | null = null;
+  private readonly assetsCache = new LazyAsyncValue<HavocAssets>(() => this.buildAssets());
 
   constructor(options: HavocSessionOptions) {
     this.repository = options.repository;
@@ -118,10 +115,7 @@ export class HavocSession implements HavocService {
   }
 
   subscribe(listener: (event: HavocServiceEvent) => void): () => void {
-    this.listeners.add(listener);
-    return () => {
-      this.listeners.delete(listener);
-    };
+    return this.events.subscribeTransient(listener);
   }
 
   getSnapshot(): HavocActiveSnapshot {
@@ -196,7 +190,7 @@ export class HavocSession implements HavocService {
       if (active !== null) {
         throw new HavocServiceError('invalid-phase', 'an active havoc run already exists');
       }
-      const assets = await this.loadAssets();
+      const assets = await this.assetsCache.get();
       const runId = this.ids.newRunId();
       const command = havocCreateDraftCommandSchema.parse({
         schemaVersion: HAVOC_SCHEMA_VERSION,
@@ -291,7 +285,7 @@ export class HavocSession implements HavocService {
       if (state.locked === null) {
         throw new HavocServiceError('invalid-phase', 'the lineup is not locked');
       }
-      const assets = await this.loadAssets();
+      const assets = await this.assetsCache.get();
       this.assertSupportedVersion(state, assets);
       if (input.variant === 'normal' && state.havocCursor < HAVOC_GAME_COUNT) {
         throw new HavocServiceError(
@@ -367,7 +361,10 @@ export class HavocSession implements HavocService {
         complete = await this.runner.startBatch(request, handlers);
       } catch (error) {
         if (error instanceof HavocServiceError) throw error;
-        throw new HavocServiceError('simulation', messageOf(error));
+        throw new HavocServiceError(
+          'simulation',
+          errorMessage(error, 'unknown havoc service failure'),
+        );
       }
       const nextState = this.requireRun();
       const nextCursor = input.variant === 'havoc' ? nextState.havocCursor : nextState.normalCursor;
@@ -396,7 +393,7 @@ export class HavocSession implements HavocService {
       if (state.locked === null) {
         throw new HavocServiceError('invalid-phase', 'the lineup is not locked');
       }
-      const assets = await this.loadAssets();
+      const assets = await this.assetsCache.get();
       this.assertSupportedVersion(state, assets);
       const cursor = input.variant === 'havoc' ? state.havocCursor : state.normalCursor;
       if (input.gameNumber !== cursor + 1) {
@@ -510,7 +507,7 @@ export class HavocSession implements HavocService {
       }
       const existing = await this.repository.readComparison(state.runId);
       if (existing !== null) return existing;
-      const assets = await this.loadAssets();
+      const assets = await this.assetsCache.get();
       this.assertSupportedVersion(state, assets);
       const havocGames = await this.storedGames(state.runId, 'havoc');
       const normalGames = await this.storedGames(state.runId, 'normal');
@@ -594,7 +591,7 @@ export class HavocSession implements HavocService {
 
   dispose(): void {
     this.runner.dispose();
-    this.listeners.clear();
+    this.events.dispose();
   }
 
   private throwLocked(): HavocLockedInputs {
@@ -665,7 +662,7 @@ export class HavocSession implements HavocService {
 
   private async acceptStreamedGames(games: readonly HavocWorkerGameResult[]): Promise<void> {
     const state = this.requireRun();
-    const assets = await this.loadAssets();
+    const assets = await this.assetsCache.get();
     this.assertSupportedVersion(state, assets);
     const environment = createHavocCommandEnvironment(assets.catalog);
     const lockSources = { bracket: assets.bracket, profile: assets.profile };
@@ -760,7 +757,7 @@ export class HavocSession implements HavocService {
     return this.guard(async () => {
       const state = this.requireRun();
       const command = build(state);
-      const assets = await this.loadAssets();
+      const assets = await this.assetsCache.get();
       this.assertSupportedVersion(state, assets);
       const environment = createHavocCommandEnvironment(assets.catalog);
       const outcome = ApplyHavocCommand(state, command, environment, {
@@ -778,13 +775,6 @@ export class HavocSession implements HavocService {
       }
       return applied;
     });
-  }
-
-  private loadAssets(): Promise<HavocAssets> {
-    if (this.assetsPromise === null) {
-      this.assetsPromise = this.buildAssets();
-    }
-    return this.assetsPromise;
   }
 
   private async buildAssets(): Promise<HavocAssets> {
@@ -866,9 +856,7 @@ export class HavocSession implements HavocService {
   }
 
   private emit(event: HavocServiceEvent): void {
-    for (const listener of this.listeners) {
-      listener(event);
-    }
+    this.events.emitTransient(event);
   }
 
   private async guard<T>(work: () => Promise<T>): Promise<T> {
@@ -877,9 +865,12 @@ export class HavocSession implements HavocService {
     } catch (error) {
       if (error instanceof HavocServiceError) throw error;
       if (error instanceof HavocLoadError && error.code === 'unsupported') {
-        throw new HavocServiceError('unsupported-version', messageOf(error));
+        throw new HavocServiceError(
+          'unsupported-version',
+          errorMessage(error, 'unknown havoc service failure'),
+        );
       }
-      throw new HavocServiceError('storage', messageOf(error));
+      throw new HavocServiceError('storage', errorMessage(error, 'unknown havoc service failure'));
     }
   }
 }

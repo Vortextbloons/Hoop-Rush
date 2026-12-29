@@ -46,7 +46,23 @@ const countFields = [
   'distanceMiles',
 ] as const;
 
+const zoneCount = z.number().int().nonnegative();
+export const shotZoneSchema = z
+  .object({
+    insideFgm: zoneCount,
+    insideFga: zoneCount,
+    closeFgm: zoneCount,
+    closeFga: zoneCount,
+    midFgm: zoneCount,
+    midFga: zoneCount,
+  })
+  .refine(
+    (row) =>
+      row.insideFgm <= row.insideFga && row.closeFgm <= row.closeFga && row.midFgm <= row.midFga,
+  );
+
 export const seasonStatsEvidenceSchema = z.looseObject({
+  shotZones: shotZoneSchema.optional(),
   gamesPlayed: z.number().int().nonnegative().optional(),
   minutes: z.number().nonnegative().nullable().optional(),
   ...Object.fromEntries(

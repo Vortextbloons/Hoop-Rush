@@ -61,6 +61,58 @@ export function recordGameConfirmation(
   };
 }
 
+/**
+ * Rejection spellings shared by the ordinal-numbered rooms (Fixed Five and
+ * Draft Duel). Invalid identities fail their full-envelope check as
+ * `illegal-move`, and a duplicate command ID replays the original receipt
+ * regardless of actor or payload, so the actor/payload mismatch rows are
+ * currently unreachable; they are kept here so normalization stays in one
+ * place when the modes converge.
+ */
+export const ORDINAL_ROOM_REJECTION_CODES: CommandRejectionCodes = {
+  'invalid-command-id': 'illegal-move',
+  'payload-too-large': 'payload-too-large',
+  'actor-mismatch': 'membership',
+  'payload-mismatch': 'duplicate-command',
+  'stale-revision': 'stale-revision',
+  'illegal-payload': 'illegal-move',
+};
+
+export function hasMatchingReceiptPair(
+  receipts: ReadonlyMap<string, { resultDigest: string; receiptDigest: string }>,
+  receiptId: string,
+): boolean {
+  const receipt = receipts.get(receiptId);
+  if (!receipt) return false;
+  const digests = new Set<string>();
+  for (const entry of receipts.values()) {
+    if (entry.resultDigest === receipt.resultDigest) digests.add(entry.receiptDigest);
+  }
+  return digests.size >= 2;
+}
+
+export type BroadcastReadiness = 'ready' | 'auto' | 'blocked';
+
+export function broadcastReadiness(input: {
+  readyCount: number;
+  auto: boolean | undefined;
+  nowMs: number;
+  updatedAtMs: number;
+  idleMs: number;
+}): BroadcastReadiness {
+  if (input.readyCount >= 2) return 'ready';
+  return input.auto === true && input.nowMs - input.updatedAtMs >= input.idleMs
+    ? 'auto'
+    : 'blocked';
+}
+
+export function membersReadyForGame<Member extends { nextGameReady: number | null }>(
+  members: readonly Member[],
+  gameNumber: number,
+): Member[] {
+  return members.map((member) => ({ ...member, nextGameReady: gameNumber }));
+}
+
 export function verifiedGameResult(
   votes: InMemoryGameVotes,
 ): { gameNumber: number; resultDigest: string } | null {

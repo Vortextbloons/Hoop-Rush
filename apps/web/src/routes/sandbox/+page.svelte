@@ -15,7 +15,7 @@
   } from '@hoop-rush/data-contracts';
   import { validateLineup } from '@hoop-rush/engine';
   import { errorMessageOf } from '#lib/errors.js';
-  import { clearDataLoaderCaches, getManifest, getPlayersIndex, getPool } from '#lib/data.js';
+  import { clearDataLoaderCaches, getPool } from '#lib/data.js';
   import { resolvePlayerRefs } from '#lib/player-refs.js';
   import { generateSeed, parseSandboxUrl } from '#lib/sandbox-url.js';
   import { startSandboxRun } from '#lib/features/challenge/start-challenge-run.js';
@@ -42,9 +42,10 @@
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import {
     DraftSlotPickerState,
-    loadSlotPickerDialog,
+    loadManifestAndIndex,
     useDraftLineupRefs,
   } from '#lib/draft-setup.svelte.js';
+  import DraftSlotPickerHost from '#lib/components/draft/DraftSlotPickerHost.svelte';
   import { planPlayerMove } from '#lib/draft-slots.js';
   import ActionLink from '#lib/components/ui/ActionLink.svelte';
   import PageHeader from '#lib/components/ui/PageHeader.svelte';
@@ -85,45 +86,41 @@
   let lastVisible: IndexRow[] = [];
   let lastVisibleKey = '';
   let pageScoreGen = 0;
-  let dataGen = 0;
   const picker = new DraftSlotPickerState(() => mounted);
   let franchiseFilter = $state('');
   let eraFilter = $state('');
+  let cancelSandboxLoad: (() => void) | null = null;
   function loadSandboxData() {
     manifestError = null;
     indexError = null;
     manifest = null;
     index = null;
-    const gen = ++dataGen;
-    let cancelled = false;
+    cancelSandboxLoad?.();
     let restored = false;
     function maybeRestore(): void {
-      if (restored || cancelled || gen !== dataGen || manifest === null || index === null) return;
+      if (restored || manifest === null || index === null) return;
       restored = true;
       restoreUrlState(manifest, index);
     }
-    getManifest().then(
-      (m) => {
-        if (cancelled || gen !== dataGen) return;
-        manifest = m;
+    cancelSandboxLoad = loadManifestAndIndex({
+      onManifest: (loaded) => {
+        manifest = loaded;
         maybeRestore();
       },
-      (error: unknown) => {
-        if (!cancelled && gen === dataGen) manifestError = errorMessageOf(error);
-      },
-    );
-    getPlayersIndex().then(
-      (ix) => {
-        if (cancelled || gen !== dataGen) return;
-        index = ix;
+      onIndex: (loaded) => {
+        index = loaded;
         maybeRestore();
       },
-      (error: unknown) => {
-        if (!cancelled && gen === dataGen) indexError = errorMessageOf(error);
+      onManifestError: (message) => {
+        manifestError = message;
       },
-    );
+      onIndexError: (message) => {
+        indexError = message;
+      },
+    });
     return () => {
-      cancelled = true;
+      cancelSandboxLoad?.();
+      cancelSandboxLoad = null;
     };
   }
   $effect(() => loadSandboxData());
@@ -485,18 +482,12 @@
     {/if}
   {/if}
 
-  {#if picker.player}
-    {#await loadSlotPickerDialog() then { default: SlotPickerDialog }}
-      <p class="px-4 py-3 font-mono text-xs text-muted-foreground">Opening lineup picker…</p>
-      <SlotPickerDialog
-        player={picker.player}
-        {slots}
-        manifest={manifest!}
-        presentation="sandbox"
-        allowDisplacement
-        onplace={placePlayer}
-        onclose={() => picker.close()}
-      />
-    {/await}
-  {/if}
+  <DraftSlotPickerHost
+    player={picker.player}
+    {slots}
+    manifest={manifest!}
+    presentation="sandbox"
+    onplace={placePlayer}
+    onclose={() => picker.close()}
+  />
 </PageShell>

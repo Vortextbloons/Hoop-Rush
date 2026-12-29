@@ -7,9 +7,9 @@
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import PlayerProfileDialog from '#lib/components/PlayerProfileDialog.svelte';
   import type { ProfileTab } from '#lib/components/PlayerProfileSheet.svelte';
-  import { buildPlayerProfile, defaultSlotForPositions } from '#lib/players/player-profile.js';
   import type { PlayerProfileReferences } from '#lib/players/player-profile.js';
-  import { sourcePlayerProfileInput } from '#lib/players/source-player-profile.js';
+  import { buildSourcePlayerProfile } from '#lib/players/source-player-profile.js';
+  import PlayerTraitChips from '#lib/components/basketball/PlayerTraitChips.svelte';
   import { formatMillions } from '#lib/format.js';
   import type { CapRushArt } from './cap-rush-art.ts';
   import {
@@ -54,28 +54,14 @@
   );
   const apronStrip = $derived(capRushApronStrip(apron));
 
-  const profile = $derived.by(() => {
-    const slot =
-      card.slot ?? defaultSlotForPositions(player.positions, player.physical.heightInches);
-    const reference = references?.forSlot(slot) ?? null;
-    return buildPlayerProfile(
-      sourcePlayerProfileInput(
-        player,
-        team?.abbreviation ?? franchiseAbbreviation(player.franchiseId),
-        { slot },
-      ),
-      reference,
-    );
-  });
-
-  const chips = $derived([
-    ...profile.strengths
-      .slice(0, 3)
-      .map((trait) => ({ label: trait.label, tone: 'good' as const })),
-    ...profile.weaknesses
-      .slice(0, 3)
-      .map((trait) => ({ label: trait.label, tone: 'bad' as const })),
-  ]);
+  const profile = $derived(
+    buildSourcePlayerProfile(
+      player,
+      team?.abbreviation ?? franchiseAbbreviation(player.franchiseId),
+      references,
+      { slot: card.slot },
+    ),
+  );
 
   // Two disclosure steps: the card stays a nameplate, "Playstyle" adds the
   // archetype and trait chips, and the sheet holds the full rating spread.
@@ -196,18 +182,7 @@
       >
         {profile.archetype}
       </p>
-      {#if chips.length > 0}
-        <div class="flex w-full flex-wrap items-start gap-1">
-          {#each chips as chip (chip.label)}
-            <span
-              class="shrink-0 rounded border px-1 py-0.5 font-mono text-[7.5px] leading-tight font-bold uppercase tracking-[0.04em] {chip.tone ===
-              'good'
-                ? 'border-positive/40 bg-positive/10 text-positive'
-                : 'border-negative/45 bg-negative/10 text-negative'}">{chip.label}</span
-            >
-          {/each}
-        </div>
-      {/if}
+      <PlayerTraitChips {profile} />
       <button
         type="button"
         class="min-h-0 justify-self-center rounded border border-accent/40 bg-accent/10 px-2.5 py-1 font-mono text-[7.5px] leading-tight font-bold uppercase tracking-[0.07em] text-accent outline-none transition-colors hover:bg-accent/20 focus-visible:ring-2 focus-visible:ring-ring"

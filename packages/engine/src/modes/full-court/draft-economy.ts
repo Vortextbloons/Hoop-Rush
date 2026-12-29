@@ -13,7 +13,7 @@ import {
   FULL_COURT_MIN_ROSTER_SIZE,
   fullCourtRosterLimit,
 } from '@hoop-rush/data-contracts';
-import { capRushEffectiveRatings } from '../cap-rush/salary.ts';
+import { effectiveRatings, payrollStatusFor } from '../shared/salary.ts';
 import type { FullCourtCatalogIndex } from './draft-catalog.ts';
 import { fullCourtMinimumCompletionDollars } from './draft-catalog.ts';
 
@@ -45,31 +45,22 @@ export function fullCourtWarChestDollars(state: {
 
 /**
  * Payroll alone selects the apron; the hard payroll limit and the War Chest are separate
- * constraints. Thresholds come from the draft's pinned money config, and the status names
- * match Cap Rush so its apron reductions apply unchanged.
+ * constraints. Thresholds come from the draft's pinned money config.
  */
 export function fullCourtPayrollStatus(
   payrollDollars: number,
   money: FullCourtMoneyConfig,
 ): CapRushPayrollStatus {
-  if (!Number.isInteger(payrollDollars) || payrollDollars < 0) {
-    throw new Error(
-      `full court payroll must be a nonnegative integer dollar amount (got ${String(payrollDollars)})`,
-    );
-  }
-  if (payrollDollars <= money.capLineDollars) return 'under-cap';
-  if (payrollDollars <= money.firstApronDollars) return 'first-apron';
-  if (payrollDollars <= money.hardLimitDollars) return 'second-apron';
-  return 'illegal';
+  return payrollStatusFor(payrollDollars, money);
 }
 
-/** Full Court's pinned payroll feeds the shared Cap Rush apron reduction curve. */
+/** Full Court's pinned payroll feeds the shared apron reduction curve. */
 export function fullCourtEffectiveRatings(
   ratings: SimulationRatings,
   payrollDollars: number,
   money: FullCourtMoneyConfig,
 ): SimulationRatings {
-  return capRushEffectiveRatings(ratings, payrollDollars, {
+  return effectiveRatings(ratings, payrollDollars, {
     capLineDollars: money.capLineDollars,
     hardLimitDollars: money.hardLimitDollars,
   });

@@ -45,6 +45,43 @@ describe('statistical attribute evidence', () => {
     expect(missing.midrange.confidence).toBe('low');
   });
 
+  it('uses reconciled shot splits for skills without changing shot selection', () => {
+    const shotZones = {
+      insideFgm: 300,
+      insideFga: 410,
+      closeFgm: 70,
+      closeFga: 230,
+      midFgm: 100,
+      midFga: 300,
+    };
+    const base = derivePlayerRecord(input);
+    const measured = derivePlayerRecord({ ...input, stats: starterStats({ shotZones }) });
+    expect(measured.ratings.insideScoring).toBeGreaterThan(base.ratings.insideScoring);
+    expect(measured.ratings.closeShot).toBeLessThan(base.ratings.closeShot);
+    expect(measured.ratings.threePoint).toBe(base.ratings.threePoint);
+    expect(measured.tendencies.rimFrequency).toBe(base.tendencies.rimFrequency);
+    expect(measured.tendencies.shortMidFrequency).toBe(base.tendencies.shortMidFrequency);
+    expect(measured.tendencies.longMidFrequency).toBe(base.tendencies.longMidFrequency);
+    expect(measured.tendencies.threePointRate).toBe(base.tendencies.threePointRate);
+    const mismatched = derivePlayerRecord({
+      ...input,
+      stats: starterStats({ shotZones: { ...shotZones, insideFga: 800 } }),
+    });
+    expect(mismatched.ratings).toEqual(base.ratings);
+  });
+
+  it('uses defensive honors once and keeps perimeter evidence meaningful', () => {
+    const defender = (honors: string[], steals: number) =>
+      estimateAttributes({ ...input, stats: starterStats({ honors, steals }) });
+    const first = defender(['DEF1'], 100);
+    expect(first.defensiveIq.value).toBeGreaterThan(defender([], 100).defensiveIq.value);
+    expect(first.perimeterDefense.fields).toContain('honors');
+    expect(first.perimeterDefense.value).toBeLessThan(
+      defender(['DEF1'], 160).perimeterDefense.value,
+    );
+    expect(first).toEqual(defender(['DEF2', 'DEF1'], 100));
+  });
+
   it('requires creation evidence for high usage to imply strong ball handling', () => {
     const estimate = (assists: number) =>
       estimateAttributes({

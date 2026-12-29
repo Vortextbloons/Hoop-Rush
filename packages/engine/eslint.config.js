@@ -1,5 +1,31 @@
 import tseslint from 'typescript-eslint';
 import { sharedEslintBase } from '../../eslint.base.config.js';
+const domainImports = [
+  { group: ['*svelte*'], message: 'Engine domain must not import Svelte' },
+  { group: ['*dexie*'], message: 'Engine domain must not import persistence' },
+  { group: ['node:*'], message: 'Engine domain must not import Node APIs' },
+  { group: ['*worker*'], message: 'Engine domain must not import workers' },
+  {
+    group: ['*supabase*'],
+    message: 'Engine domain must not import network services',
+  },
+  {
+    group: ['*fetch*', '*browser*'],
+    message: 'Engine domain must not import network/browser APIs',
+  },
+];
+const leagueBoundary = {
+  group: ['../cap-rush/**', '**/cap-rush/**'],
+  message: 'Use shared league logic instead of importing Cap Rush internals.',
+};
+const restrictImports = (...patterns) => ({
+  'no-restricted-imports': ['error', { patterns }],
+});
+
+const testSupport = {
+  group: ['**/*-test-support*', '**/test-helpers*', '**/testing/**'],
+  message: 'Engine test support modules may only be imported by test files.',
+};
 export default tseslint.config(
   ...sharedEslintBase(import.meta.dirname),
   {
@@ -25,25 +51,8 @@ export default tseslint.config(
     },
   },
   {
-    files: ['src/**'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            {
-              group: ['**/*-test-support*', '**/test-helpers*', '**/testing/**'],
-              message: 'Engine test support modules may only be imported by test files.',
-            },
-          ],
-        },
-      ],
-    },
-  },
-  {
     files: ['src/**/*.test.ts'],
     rules: {
-      'no-restricted-imports': 'off',
       'no-restricted-properties': [
         'error',
         {
@@ -60,6 +69,11 @@ export default tseslint.config(
     },
   },
   {
+    files: ['src/**'],
+    ignores: ['src/**/*.test.ts'],
+    rules: restrictImports(testSupport),
+  },
+  {
     files: [
       'src/sim/**',
       'src/domain/**',
@@ -69,26 +83,14 @@ export default tseslint.config(
       'src/bracket/**',
       'src/challenge/**',
     ],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            { group: ['*svelte*'], message: 'Engine domain must not import Svelte' },
-            { group: ['*dexie*'], message: 'Engine domain must not import persistence' },
-            { group: ['node:*'], message: 'Engine domain must not import Node APIs' },
-            { group: ['*worker*'], message: 'Engine domain must not import workers' },
-            {
-              group: ['*supabase*'],
-              message: 'Engine domain must not import network services',
-            },
-            {
-              group: ['*fetch*', '*browser*'],
-              message: 'Engine domain must not import network/browser APIs',
-            },
-          ],
-        },
-      ],
-    },
+    rules: restrictImports(...domainImports),
+  },
+  {
+    files: ['src/modes/{full-court,shared}/**'],
+    rules: restrictImports(...domainImports, leagueBoundary, testSupport),
+  },
+  {
+    files: ['src/modes/{full-court,shared}/**/*.test.ts'],
+    rules: restrictImports(...domainImports, leagueBoundary),
   },
 );

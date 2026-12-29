@@ -8,6 +8,31 @@ import {
   BATTLE_LEDGER_SCORING_SOURCES,
   type HavocBattleLedger,
 } from './battle-ledger.ts';
+import {
+  BATTLE_EVENT_KIND,
+  BATTLE_EVENT_SEQUENCE,
+  BATTLE_EVENT_GAME_NUMBER,
+  BATTLE_EVENT_PAYLOAD0,
+  BATTLE_EVENT_PAYLOAD2,
+  BATTLE_EVENT_PAYLOAD3,
+  BATTLE_EVENT_PAYLOAD4,
+  BATTLE_SCORING_SEQUENCE,
+  BATTLE_SCORING_GAME_NUMBER,
+  BATTLE_SCORING_PERIOD,
+  BATTLE_SCORING_SIDE,
+  BATTLE_SCORING_KIND,
+  BATTLE_SCORING_ACTOR_INDEX,
+  BATTLE_SCORING_BENEFICIARY_INDEX,
+  BATTLE_SCORING_NOMINAL_POINTS,
+  BATTLE_SCORING_POINTS,
+  BATTLE_SCORING_ORIGINAL_EVENT_SEQUENCE,
+  BATTLE_SCORING_ADDEND_COUNT,
+  BATTLE_SCORING_MULTIPLIER_COUNT,
+  BATTLE_SCORING_OWNER_COUNT,
+  BATTLE_SCORING_OWNERS,
+  BATTLE_SCORING_ADDENDS,
+  BATTLE_SCORING_MULTIPLIERS,
+} from '../../../sim/wasm/possession-layout.gen.ts';
 import type {
   AuditFoulState,
   AuditHandle,
@@ -44,17 +69,19 @@ export function createLedgerAuditReader(
   return {
     eventCount,
     scoringCount,
-    eventKind: (record) => events[record * BATTLE_LEDGER_EVENT_FIELDS] ?? 0,
-    eventSequence: (record) => events[record * BATTLE_LEDGER_EVENT_FIELDS + 1] ?? 0,
-    eventGameNumber: (record) => events[record * BATTLE_LEDGER_EVENT_FIELDS + 2] ?? 0,
+    eventKind: (record) => events[record * BATTLE_LEDGER_EVENT_FIELDS + BATTLE_EVENT_KIND] ?? 0,
+    eventSequence: (record) =>
+      events[record * BATTLE_LEDGER_EVENT_FIELDS + BATTLE_EVENT_SEQUENCE] ?? 0,
+    eventGameNumber: (record) =>
+      events[record * BATTLE_LEDGER_EVENT_FIELDS + BATTLE_EVENT_GAME_NUMBER] ?? 0,
     eventNumber: (record, field) => events[record * BATTLE_LEDGER_EVENT_FIELDS + field] ?? 0,
     eventFlag: (record, field) => (events[record * BATTLE_LEDGER_EVENT_FIELDS + field] ?? 0) !== 0,
     eventHandle: (record, field) => events[record * BATTLE_LEDGER_EVENT_FIELDS + field] ?? 0,
     eventSide: (record, field) =>
       ledgerSide(events[record * BATTLE_LEDGER_EVENT_FIELDS + field] ?? 0),
     eventOutcome: (record) => {
-      const kind = events[record * BATTLE_LEDGER_EVENT_FIELDS] ?? 0;
-      const outcome = events[record * BATTLE_LEDGER_EVENT_FIELDS + 5] ?? 0;
+      const kind = events[record * BATTLE_LEDGER_EVENT_FIELDS + BATTLE_EVENT_KIND] ?? 0;
+      const outcome = events[record * BATTLE_LEDGER_EVENT_FIELDS + BATTLE_EVENT_PAYLOAD0] ?? 0;
       switch (kind) {
         case BATTLE_LEDGER_EVENT.clone:
           return outcome === 0 ? 'entered' : 'exited';
@@ -86,46 +113,70 @@ export function createLedgerAuditReader(
     },
     substitutionReason: () => 'foul-out',
     foulShootingShooter: (record) => {
-      const shooting = (events[record * BATTLE_LEDGER_EVENT_FIELDS + 7] ?? 0) !== 0;
-      const shooterIndex = events[record * BATTLE_LEDGER_EVENT_FIELDS + 8] ?? 0;
+      const shooting =
+        (events[record * BATTLE_LEDGER_EVENT_FIELDS + BATTLE_EVENT_PAYLOAD2] ?? 0) !== 0;
+      const shooterIndex = events[record * BATTLE_LEDGER_EVENT_FIELDS + BATTLE_EVENT_PAYLOAD3] ?? 0;
       return shooting && shooterIndex >= 0 ? shooterIndex : null;
     },
-    coldBloodedScoringSequence: (record) => events[record * BATTLE_LEDGER_EVENT_FIELDS + 9] ?? 0,
+    coldBloodedScoringSequence: (record) =>
+      events[record * BATTLE_LEDGER_EVENT_FIELDS + BATTLE_EVENT_PAYLOAD4] ?? 0,
     possessionId: (record) => {
-      const possessionId = events[record * BATTLE_LEDGER_EVENT_FIELDS + 8] ?? 0;
+      const possessionId = events[record * BATTLE_LEDGER_EVENT_FIELDS + BATTLE_EVENT_PAYLOAD3] ?? 0;
       return possessionId < 0 ? null : possessionId;
     },
-    scoringSequence: (record) => scoring[record * BATTLE_LEDGER_SCORING_FIELDS] ?? 0,
-    scoringGameNumber: (record) => scoring[record * BATTLE_LEDGER_SCORING_FIELDS + 1] ?? 0,
-    scoringSide: (record) => ledgerSide(scoring[record * BATTLE_LEDGER_SCORING_FIELDS + 5] ?? 0),
+    scoringSequence: (record) =>
+      scoring[record * BATTLE_LEDGER_SCORING_FIELDS + BATTLE_SCORING_SEQUENCE] ?? 0,
+    scoringGameNumber: (record) =>
+      scoring[record * BATTLE_LEDGER_SCORING_FIELDS + BATTLE_SCORING_GAME_NUMBER] ?? 0,
+    scoringSide: (record) =>
+      ledgerSide(scoring[record * BATTLE_LEDGER_SCORING_FIELDS + BATTLE_SCORING_SIDE] ?? 0),
     scoringIsBonus: (record) =>
-      (scoring[record * BATTLE_LEDGER_SCORING_FIELDS + 6] ?? 0) ===
+      (scoring[record * BATTLE_LEDGER_SCORING_FIELDS + BATTLE_SCORING_KIND] ?? 0) ===
       BATTLE_LEDGER_SCORING_KIND.bonus,
-    scoringActor: (record) => scoring[record * BATTLE_LEDGER_SCORING_FIELDS + 7] ?? 0,
+    scoringActor: (record) =>
+      scoring[record * BATTLE_LEDGER_SCORING_FIELDS + BATTLE_SCORING_ACTOR_INDEX] ?? 0,
     scoringOriginalEventSequence: (record) => {
-      const originalSequence = scoring[record * BATTLE_LEDGER_SCORING_FIELDS + 11] ?? 0;
+      const originalSequence =
+        scoring[record * BATTLE_LEDGER_SCORING_FIELDS + BATTLE_SCORING_ORIGINAL_EVENT_SEQUENCE] ??
+        0;
       return originalSequence >= 0 ? originalSequence : null;
     },
     scoringBeneficiary: (record) => {
-      const beneficiaryIndex = scoring[record * BATTLE_LEDGER_SCORING_FIELDS + 8] ?? 0;
+      const beneficiaryIndex =
+        scoring[record * BATTLE_LEDGER_SCORING_FIELDS + BATTLE_SCORING_BENEFICIARY_INDEX] ?? 0;
       return beneficiaryIndex >= 0 ? beneficiaryIndex : null;
     },
-    scoringNominal: (record) => scoring[record * BATTLE_LEDGER_SCORING_FIELDS + 9] ?? 0,
-    scoringPoints: (record) => scoring[record * BATTLE_LEDGER_SCORING_FIELDS + 10] ?? 0,
-    scoringPeriod: (record) => scoring[record * BATTLE_LEDGER_SCORING_FIELDS + 2] ?? 0,
-    scoringAddendCount: (record) => scoring[record * BATTLE_LEDGER_SCORING_FIELDS + 12] ?? 0,
+    scoringNominal: (record) =>
+      scoring[record * BATTLE_LEDGER_SCORING_FIELDS + BATTLE_SCORING_NOMINAL_POINTS] ?? 0,
+    scoringPoints: (record) =>
+      scoring[record * BATTLE_LEDGER_SCORING_FIELDS + BATTLE_SCORING_POINTS] ?? 0,
+    scoringPeriod: (record) =>
+      scoring[record * BATTLE_LEDGER_SCORING_FIELDS + BATTLE_SCORING_PERIOD] ?? 0,
+    scoringAddendCount: (record) =>
+      scoring[record * BATTLE_LEDGER_SCORING_FIELDS + BATTLE_SCORING_ADDEND_COUNT] ?? 0,
     scoringAddendSource: (record, index) =>
-      ledgerScoringSourceName(scoring[record * BATTLE_LEDGER_SCORING_FIELDS + 20 + index * 2] ?? 0),
+      ledgerScoringSourceName(
+        scoring[record * BATTLE_LEDGER_SCORING_FIELDS + BATTLE_SCORING_ADDENDS + index * 2] ?? 0,
+      ),
     scoringAddendPoints: (record, index) =>
-      scoring[record * BATTLE_LEDGER_SCORING_FIELDS + 21 + index * 2] ?? 0,
-    scoringMultiplierCount: (record) => scoring[record * BATTLE_LEDGER_SCORING_FIELDS + 13] ?? 0,
+      scoring[record * BATTLE_LEDGER_SCORING_FIELDS + BATTLE_SCORING_ADDENDS + 1 + index * 2] ?? 0,
+    scoringMultiplierCount: (record) =>
+      scoring[record * BATTLE_LEDGER_SCORING_FIELDS + BATTLE_SCORING_MULTIPLIER_COUNT] ?? 0,
     scoringMultiplierSource: (record, index) =>
-      ledgerScoringSourceName(scoring[record * BATTLE_LEDGER_SCORING_FIELDS + 36 + index * 2] ?? 0),
+      ledgerScoringSourceName(
+        scoring[record * BATTLE_LEDGER_SCORING_FIELDS + BATTLE_SCORING_MULTIPLIERS + index * 2] ??
+          0,
+      ),
     scoringMultiplierFactor: (record, index) =>
-      (scoring[record * BATTLE_LEDGER_SCORING_FIELDS + 37 + index * 2] ?? 0) === 3 ? 3 : 2,
-    scoringOwnerCount: (record) => scoring[record * BATTLE_LEDGER_SCORING_FIELDS + 14] ?? 0,
+      (scoring[
+        record * BATTLE_LEDGER_SCORING_FIELDS + BATTLE_SCORING_MULTIPLIERS + 1 + index * 2
+      ] ?? 0) === 3
+        ? 3
+        : 2,
+    scoringOwnerCount: (record) =>
+      scoring[record * BATTLE_LEDGER_SCORING_FIELDS + BATTLE_SCORING_OWNER_COUNT] ?? 0,
     scoringOwner: (record, index) =>
-      scoring[record * BATTLE_LEDGER_SCORING_FIELDS + 15 + index] ?? 0,
+      scoring[record * BATTLE_LEDGER_SCORING_FIELDS + BATTLE_SCORING_OWNERS + index] ?? 0,
     sideIndexOf: (side: AuditSide): SideIndex | undefined => (side === 0 ? 0 : 1),
     sideLabel: (side) => (side === 0 ? 'home' : 'away'),
     teamSide: (side) => side,

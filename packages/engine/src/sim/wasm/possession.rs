@@ -2242,20 +2242,7 @@ pub extern "C" fn run_trip() -> u32 {
 // final numeric records into the frozen wire contracts.
 // ---------------------------------------------------------------------------
 
-const BATTLE_SCRATCH_DOUBLES: usize = 65_536;
 const BATTLE_SCRATCH_BYTES: usize = 1_048_576;
-const MAX_PARTICIPANTS: usize = 40;
-const MUTATION_COUNT: usize = 46;
-const RATING_COUNT: usize = 18;
-const TENDENCY_COUNT: usize = 23;
-const CHANNEL_COUNT: usize = 9;
-const EVENT_FIELDS: usize = 25;
-const SCORING_FIELDS: usize = 44;
-const ROLLUP_FIELDS: usize = 15;
-const HIGHLIGHT_FIELDS: usize = 6;
-const PARTICIPANT_RECORD_FIELDS: usize = 50;
-const MAX_ROLLUPS: usize = 40;
-const MAX_HIGHLIGHTS: usize = 16;
 const HAVOC_PERSONAL_FOUL_LIMIT: i32 = 6;
 
 static mut BATTLE_SCRATCH: [f64; BATTLE_SCRATCH_DOUBLES] = [0.0; BATTLE_SCRATCH_DOUBLES];
@@ -2321,55 +2308,7 @@ const HAVOC_COLD_BLOOD_MAX_BONUS: f64 = 5.0;
 const HAVOC_COLD_BLOOD_OPPONENT_GIFT: f64 = 1.0;
 const HAVOC_TRIPLE_THREAT_BONUS: f64 = 6.0;
 
-const EV_PERIOD_START: usize = 1;
-const EV_PERIOD_END: usize = 2;
-const EV_POSSESSION_START: usize = 3;
-const EV_SHOT_ATTEMPT: usize = 4;
-const EV_FREE_THROW_ATTEMPT: usize = 5;
-const EV_REBOUND: usize = 6;
-const EV_ASSIST: usize = 7;
-const EV_STEAL: usize = 8;
-const EV_BLOCK: usize = 9;
-const EV_TURNOVER: usize = 10;
-const EV_TURNOVER_CANCELLED: usize = 11;
-const EV_FOUL: usize = 12;
-const EV_SUBSTITUTION: usize = 13;
-const EV_SHOT_CLOCK_VIOLATION: usize = 14;
-const EV_EXTRA_POSSESSION: usize = 15;
-const EV_CLONE: usize = 16;
-const EV_TIME_LORD: usize = 17;
-const EV_BODY_SNATCHER: usize = 18;
-const EV_GREAT_EQUALIZER: usize = 19;
-const EV_FOUR_POINT_DUNK: usize = 20;
-const EV_GOLDEN_ASSIST: usize = 21;
-const EV_HEAT_CHECK: usize = 22;
-const EV_PUTBACK: usize = 23;
-const EV_AND_ONE_BONUS: usize = 24;
-const EV_DOUBLE_OR_NOTHING_FOUL: usize = 25;
-const EV_POSSESSION_REFUND: usize = 26;
-const EV_REBOUND_LOOP: usize = 27;
-const EV_BOUNTY: usize = 28;
-const EV_FOUL_RELIEF: usize = 29;
-const EV_ROULETTE: usize = 30;
-const EV_BUZZER_BANDIT: usize = 31;
-const EV_CHARITY_CASINO: usize = 32;
-const EV_FUSION_DANCE: usize = 33;
-const EV_DARWINISM: usize = 34;
-const EV_COLD_BLOODED: usize = 35;
-const EV_TRIPLE_THREAT: usize = 36;
-const EV_OOPS_ALL_CENTERS: usize = 37;
-const EV_HOSTILE_TAKEOVER: usize = 38;
-const EV_GAME_END: usize = 39;
 
-const ROLLUP_TRIGGERS: usize = 0;
-const ROLLUP_POINTS_DELTA: usize = 1;
-const ROLLUP_FREE_THROWS: usize = 2;
-const ROLLUP_TURNOVERS_CANCELLED: usize = 3;
-const ROLLUP_EXTRA_EARNED: usize = 4;
-const ROLLUP_EXTRA_USED: usize = 5;
-const ROLLUP_EXTRA_EXPIRED: usize = 6;
-const ROLLUP_SWAP_POINTS: usize = 7;
-const ROLLUP_RATING_CHANGES: usize = 8;
 
 struct Participant {
     team: usize,
@@ -2425,7 +2364,7 @@ struct Participant {
     triple_threat_zones: u8,
     takeover_with: i32,
     takeover_by: i32,
-    rollup: [[f64; 9]; MUTATION_COUNT],
+    rollup: [[f64; ROLLUP_COUNTER_FIELDS]; MUTATION_COUNT],
     stats: [f64; STAT_FIELDS],
     personal_fouls: f64,
 }
@@ -2434,7 +2373,7 @@ impl Participant {
     fn has(&self, mutation: usize) -> bool {
         self.mutations & (1u64 << mutation) != 0
     }
-    fn rollup(&mut self, mutation: usize) -> Option<&mut [f64; 9]> {
+    fn rollup(&mut self, mutation: usize) -> Option<&mut [f64; ROLLUP_COUNTER_FIELDS]> {
         if self.has(mutation) {
             Some(&mut self.rollup[mutation])
         } else {
@@ -2665,12 +2604,12 @@ impl Battle {
     fn push_event(&mut self, kind: usize) -> usize {
         let sequence = self.event_seq;
         let mut record = [0.0; EVENT_FIELDS];
-        record[0] = kind as f64;
-        record[1] = sequence as f64;
-        record[2] = self.game_number as f64;
-        record[3] = self.period as f64;
-        record[4] = self.clock_seconds();
-        record[11] = self.possession_id as f64;
+        record[BATTLE_EVENT_KIND] = kind as f64;
+        record[BATTLE_EVENT_SEQUENCE] = sequence as f64;
+        record[BATTLE_EVENT_GAME_NUMBER] = self.game_number as f64;
+        record[BATTLE_EVENT_PERIOD] = self.period as f64;
+        record[BATTLE_EVENT_CLOCK_SECONDS] = self.clock_seconds();
+        record[BATTLE_EVENT_POSSESSION_ID] = self.possession_id as f64;
         self.events.push(record);
         self.event_seq = self.event_seq.wrapping_add(1);
         sequence as usize
@@ -2683,17 +2622,19 @@ impl Battle {
     fn push_scoring(&mut self, entry: [f64; SCORING_FIELDS]) -> usize {
         let sequence = self.score_seq;
         let mut record = entry;
-        record[0] = sequence as f64;
-        record[1] = self.game_number as f64;
-        record[2] = self.period as f64;
-        record[3] = self.clock_seconds();
-        record[4] = self.possession_id as f64;
+        record[BATTLE_SCORING_SEQUENCE] = sequence as f64;
+        record[BATTLE_SCORING_GAME_NUMBER] = self.game_number as f64;
+        record[BATTLE_SCORING_PERIOD] = self.period as f64;
+        record[BATTLE_SCORING_CLOCK_SECONDS] = self.clock_seconds();
+        record[BATTLE_SCORING_POSSESSION_ID] = self.possession_id as f64;
         self.scoring.push(record);
-        if record[6] == 0.0 || record[6] == 1.0 {
-            if let Some(actor) = self.participant_mut(record[7] as i32) {
+        if record[BATTLE_SCORING_KIND] == SCORING_KIND_FIELD_GOAL as f64
+            || record[BATTLE_SCORING_KIND] == SCORING_KIND_FREE_THROW as f64
+        {
+            if let Some(actor) = self.participant_mut(record[BATTLE_SCORING_ACTOR_INDEX] as i32) {
                 if actor.swap_with >= 0 {
                     if let Some(counters) = actor.rollup(MUT_BODY_SNATCHER) {
-                        counters[ROLLUP_SWAP_POINTS] += record[10];
+                        counters[ROLLUP_SWAP_POINTS] += record[BATTLE_SCORING_POINTS];
                     }
                 }
             }
@@ -2712,42 +2653,31 @@ impl Battle {
     fn side_points(&self, side: usize) -> f64 {
         self.scoring
             .iter()
-            .filter(|entry| entry[5] as usize == side)
-            .map(|entry| entry[10])
+            .filter(|entry| entry[BATTLE_SCORING_SIDE] as usize == side)
+            .map(|entry| entry[BATTLE_SCORING_POINTS])
             .fold(0.0, |total, points| total + points)
     }
     fn participant_points(&self, index: usize) -> f64 {
         self.scoring
             .iter()
-            .filter(|entry| entry[7] as usize == index && entry[6] as usize != 3)
-            .map(|entry| entry[10])
+            .filter(|entry| entry[BATTLE_SCORING_ACTOR_INDEX] as usize == index && entry[BATTLE_SCORING_KIND] as usize != SCORING_KIND_BONUS)
+            .map(|entry| entry[BATTLE_SCORING_POINTS])
             .fold(0.0, |total, points| total + points)
     }
     fn team_bonus_points(&self, side: usize) -> f64 {
         self.scoring
             .iter()
-            .filter(|entry| entry[5] as usize == side && entry[6] as usize == 3)
-            .map(|entry| entry[10])
+            .filter(|entry| entry[BATTLE_SCORING_SIDE] as usize == side && entry[BATTLE_SCORING_KIND] as usize == SCORING_KIND_BONUS)
+            .map(|entry| entry[BATTLE_SCORING_POINTS])
             .fold(0.0, |total, points| total + points)
     }
 }
 
 fn mutation_of_source(source: usize) -> usize {
-    match source {
-        0 => MUT_BASKETBALL_ROULETTE,
-        1 => MUT_FOUR_POINT_DUNK,
-        2 => MUT_REVERSE_BASKETBALL,
-        3 => MUT_GOLDEN_ASSIST,
-        4 => MUT_DOUBLE_OR_NOTHING,
-        5 => MUT_HEAT_CHECK,
-        6 => MUT_SECOND_CHANCE_JACKPOT,
-        7 => MUT_THE_BOUNTY,
-        8 => MUT_BUZZER_BANDIT,
-        9 => MUT_CHARITY_CASINO,
-        10 => MUT_COLD_BLOODED,
-        11 => MUT_TRIPLE_THREAT,
-        _ => MUT_GROWTH_SPURT,
-    }
+    MUTATION_OF_SCORING_SOURCE
+        .get(source)
+        .copied()
+        .unwrap_or(MUT_GROWTH_SPURT)
 }
 
 fn battle_ptr(handle: u32) -> Option<&'static mut Battle> {
@@ -2976,9 +2906,6 @@ impl BattleReader {
     }
 }
 
-const BATTLE_MAGIC: f64 = 7.0;
-const BATTLE_VERSION: f64 = 1.0;
-
 fn battle_scratch() -> &'static mut [f64] {
     unsafe {
         core::slice::from_raw_parts_mut(
@@ -3158,13 +3085,13 @@ pub extern "C" fn battle_init(handle: u32, length: u32) -> u32 {
             triple_threat_zones: 0,
             takeover_with: -1,
             takeover_by: -1,
-            rollup: [[0.0; 9]; MUTATION_COUNT],
+            rollup: [[0.0; ROLLUP_COUNTER_FIELDS]; MUTATION_COUNT],
             stats: [0.0; STAT_FIELDS],
             personal_fouls: 0.0,
         });
 
         battle.teams[team].participants.push(index);
-        if kind == 0 {
+        if kind == PARTICIPANT_KIND_STARTER {
             let participant = &mut battle.participants[index];
             participant.active = true;
             participant.started = true;
@@ -3353,9 +3280,9 @@ fn battle_shot_clock_violation(handle: u32, side: usize, limit: f64, remaining: 
         battle.seconds = remaining;
         let sequence = battle.push_event(EV_SHOT_CLOCK_VIOLATION);
         let possession = battle.possession_id;
-        battle.set_event(sequence, 5, possession as f64);
-        battle.set_event(sequence, 6, side as f64);
-        battle.set_event(sequence, 7, limit.max(1.0).round());
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, possession as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, side as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD2, limit.max(1.0).round());
     }
 }
 
@@ -3397,17 +3324,17 @@ fn battle_turnover(handle: u32, offense: usize, handler: usize, cancelled: bool)
         return;
     }
     let sequence = battle.push_event(EV_TURNOVER);
-    battle.set_event(sequence, 5, index as f64);
-    battle.set_event(sequence, 6, offense as f64);
+    battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, index as f64);
+    battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, offense as f64);
     if cancelled {
         let cancelled_sequence = battle.push_event(EV_TURNOVER_CANCELLED);
-        battle.set_event(cancelled_sequence, 5, index as f64);
-        battle.set_event(cancelled_sequence, 6, offense as f64);
-        battle.set_event(cancelled_sequence, 7, sequence as f64);
+        battle.set_event(cancelled_sequence, BATTLE_EVENT_PAYLOAD0, index as f64);
+        battle.set_event(cancelled_sequence, BATTLE_EVENT_PAYLOAD1, offense as f64);
+        battle.set_event(cancelled_sequence, BATTLE_EVENT_PAYLOAD2, sequence as f64);
         let refund = battle.push_event(EV_POSSESSION_REFUND);
-        battle.set_event(refund, 5, index as f64);
-        battle.set_event(refund, 6, offense as f64);
-        battle.set_event(refund, 7, sequence as f64);
+        battle.set_event(refund, BATTLE_EVENT_PAYLOAD0, index as f64);
+        battle.set_event(refund, BATTLE_EVENT_PAYLOAD1, offense as f64);
+        battle.set_event(refund, BATTLE_EVENT_PAYLOAD2, sequence as f64);
     }
     if let Some(participant) = battle.participant_mut(index) {
         participant.putback_armed_at = -1;
@@ -3420,8 +3347,8 @@ fn battle_steal(handle: u32, defense: usize, stealer: usize) {
     };
     let index = battle_active_participant(battle, defense, stealer);
     let sequence = battle.push_event(EV_STEAL);
-    battle.set_event(sequence, 5, index as f64);
-    battle.set_event(sequence, 6, defense as f64);
+    battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, index as f64);
+    battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, defense as f64);
 }
 
 fn zone_defense_skill(battle: &Battle, index: usize, zone: usize) -> f64 {
@@ -3737,7 +3664,7 @@ fn battle_foul(
     }
     let technical_free_throws = if battle
         .participant(fouler_index)
-        .is_some_and(|value| value.kind == 1 && value.committed_fouls >= HAVOC_PERSONAL_FOUL_LIMIT)
+        .is_some_and(|value| value.kind == PARTICIPANT_KIND_REPLACEMENT && value.committed_fouls >= HAVOC_PERSONAL_FOUL_LIMIT)
     {
         1
     } else {
@@ -3753,12 +3680,12 @@ fn battle_foul(
         -1
     };
     let foul_sequence = battle.push_event(EV_FOUL);
-    battle.set_event(foul_sequence, 5, fouler_index as f64);
-    battle.set_event(foul_sequence, 6, fouler_side as f64);
-    battle.set_event(foul_sequence, 7, shooting as u32 as f64);
-    battle.set_event(foul_sequence, 8, shooter_instance as f64);
-    battle.set_event(foul_sequence, 9, free_throws_awarded as f64);
-    battle.set_event(foul_sequence, 10, technical_free_throws as f64);
+    battle.set_event(foul_sequence, BATTLE_EVENT_PAYLOAD0, fouler_index as f64);
+    battle.set_event(foul_sequence, BATTLE_EVENT_PAYLOAD1, fouler_side as f64);
+    battle.set_event(foul_sequence, BATTLE_EVENT_PAYLOAD2, shooting as u32 as f64);
+    battle.set_event(foul_sequence, BATTLE_EVENT_PAYLOAD3, shooter_instance as f64);
+    battle.set_event(foul_sequence, BATTLE_EVENT_PAYLOAD4, free_throws_awarded as f64);
+    battle.set_event(foul_sequence, BATTLE_EVENT_PAYLOAD5, technical_free_throws as f64);
     if and_one_shooter >= 0 {
         if let Some(participant) = battle.participant_mut(and_one_shooter) {
             if let Some(counters) = participant.rollup(MUT_AND_ONE_MACHINE) {
@@ -3767,10 +3694,10 @@ fn battle_foul(
             }
         }
         let sequence = battle.push_event(EV_AND_ONE_BONUS);
-        battle.set_event(sequence, 5, and_one_shooter as f64);
-        battle.set_event(sequence, 6, offense_side as f64);
-        battle.set_event(sequence, 7, foul_sequence as f64);
-        battle.set_event(sequence, 8, 1.0);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, and_one_shooter as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, offense_side as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD2, foul_sequence as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD3, 1.0);
     }
     if double_free_throws > 0 {
         if let Some(owner) = double_owners.first().copied() {
@@ -3781,10 +3708,10 @@ fn battle_foul(
                 }
             }
             let sequence = battle.push_event(EV_DOUBLE_OR_NOTHING_FOUL);
-            battle.set_event(sequence, 5, owner as f64);
-            battle.set_event(sequence, 6, fouler_side as f64);
-            battle.set_event(sequence, 7, foul_sequence as f64);
-            battle.set_event(sequence, 8, double_free_throws as f64);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, owner as f64);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, fouler_side as f64);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD2, foul_sequence as f64);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD3, double_free_throws as f64);
         }
     }
     if shooting && shooter_slot >= 0 {
@@ -3807,10 +3734,10 @@ fn battle_foul(
             }
             if relief_after >= 0 {
                 let sequence = battle.push_event(EV_FOUL_RELIEF);
-                battle.set_event(sequence, 5, shooter_index as f64);
-                battle.set_event(sequence, 6, offense_side as f64);
-                battle.set_event(sequence, 7, foul_sequence as f64);
-                battle.set_event(sequence, 8, relief_after as f64);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, shooter_index as f64);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, offense_side as f64);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD2, foul_sequence as f64);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD3, relief_after as f64);
             }
         }
     }
@@ -3824,11 +3751,11 @@ fn battle_foul(
 }
 
 struct FieldGoalValue {
-    addends: [(usize, f64); 8],
+    addends: [(usize, f64); BATTLE_SCORING_MAX_ADDENDS],
     addend_count: usize,
-    multipliers: [(usize, f64); 4],
+    multipliers: [(usize, f64); BATTLE_SCORING_MAX_MULTIPLIERS],
     multiplier_count: usize,
-    contributions: [(usize, f64); 8],
+    contributions: [(usize, f64); BATTLE_SCORING_MAX_CONTRIBUTIONS],
     contribution_count: usize,
     points: f64,
 }
@@ -3849,11 +3776,11 @@ fn battle_field_goal_value(
 ) -> FieldGoalValue {
     let mut value = nominal;
     let mut result = FieldGoalValue {
-        addends: [(0, 0.0); 8],
+        addends: [(0, 0.0); BATTLE_SCORING_MAX_ADDENDS],
         addend_count: 0,
-        multipliers: [(0, 0.0); 4],
+        multipliers: [(0, 0.0); BATTLE_SCORING_MAX_MULTIPLIERS],
         multiplier_count: 0,
-        contributions: [(0, 0.0); 8],
+        contributions: [(0, 0.0); BATTLE_SCORING_MAX_CONTRIBUTIONS],
         contribution_count: 0,
         points: 0.0,
     };
@@ -3867,16 +3794,16 @@ fn battle_field_goal_value(
         }};
     }
     if let Some(rolled) = roulette {
-        add!(0, rolled - nominal);
+        add!(SCORING_SOURCE_ROULETTE, rolled - nominal);
     }
     if reverse {
-        add!(2, if three { -2.0 } else { 1.0 });
+        add!(SCORING_SOURCE_REVERSE_BASKETBALL, if three { -2.0 } else { 1.0 });
     }
     if cold_blood_bonus > 0.0 {
-        add!(10, cold_blood_bonus);
+        add!(SCORING_SOURCE_COLD_BLOODED, cold_blood_bonus);
     }
     if triple_threat_bonus > 0.0 {
-        add!(11, triple_threat_bonus);
+        add!(SCORING_SOURCE_TRIPLE_THREAT, triple_threat_bonus);
     }
     macro_rules! multiply {
         ($source:expr, $factor:expr) => {{
@@ -3888,18 +3815,18 @@ fn battle_field_goal_value(
         }};
     }
     if heat_check {
-        multiply!(5, 2.0);
+        multiply!(SCORING_SOURCE_HEAT_CHECK, 2.0);
     } else if putback {
-        multiply!(6, 2.0);
+        multiply!(SCORING_SOURCE_SECOND_CHANCE_JACKPOT, 2.0);
     } else if bounty {
-        multiply!(7, 3.0);
+        multiply!(SCORING_SOURCE_THE_BOUNTY, 3.0);
     } else if double_or_nothing {
-        multiply!(4, 2.0);
+        multiply!(SCORING_SOURCE_DOUBLE_OR_NOTHING, 2.0);
     } else if buzzer {
-        multiply!(8, 2.0);
+        multiply!(SCORING_SOURCE_BUZZER_BANDIT, 2.0);
     }
     if four_point_dunk {
-        add!(1, 1.0);
+        add!(SCORING_SOURCE_FOUR_POINT_DUNK, 1.0);
     }
     result.points = value;
     result
@@ -3938,12 +3865,12 @@ fn battle_field_goal(
     let shooter_active = shooter_state.active;
     let nominal = if three { 3.0 } else { 2.0 };
     let shot_sequence = battle.push_event(EV_SHOT_ATTEMPT);
-    battle.set_event(shot_sequence, 5, shooter_index as f64);
-    battle.set_event(shot_sequence, 6, offense as f64);
-    battle.set_event(shot_sequence, 7, zone as f64);
-    battle.set_event(shot_sequence, 8, shot_kind as f64);
-    battle.set_event(shot_sequence, 9, made as u32 as f64);
-    battle.set_event(shot_sequence, 10, nominal);
+    battle.set_event(shot_sequence, BATTLE_EVENT_PAYLOAD0, shooter_index as f64);
+    battle.set_event(shot_sequence, BATTLE_EVENT_PAYLOAD1, offense as f64);
+    battle.set_event(shot_sequence, BATTLE_EVENT_PAYLOAD2, zone as f64);
+    battle.set_event(shot_sequence, BATTLE_EVENT_PAYLOAD3, shot_kind as f64);
+    battle.set_event(shot_sequence, BATTLE_EVENT_PAYLOAD4, made as u32 as f64);
+    battle.set_event(shot_sequence, BATTLE_EVENT_PAYLOAD5, nominal);
     let putback_valid = putback_arg && !passed;
     let putback_arm = battle
         .participant(shooter_index)
@@ -4029,19 +3956,20 @@ fn battle_field_goal(
         );
         let mut owner_ids: Vec<usize> = Vec::new();
         let mut attributions: Vec<(i32, usize, f64)> = Vec::new();
-        for index in 0..value.contribution_count.min(8) {
+        for index in 0..value.contribution_count.min(BATTLE_SCORING_MAX_CONTRIBUTIONS) {
             let (source, points) = value.contributions[index];
-            let owners: Vec<usize> = if source == 2 {
-                reverse_owners.clone()
-            } else if matches!(source, 0 | 1 | 5 | 6 | 7 | 8 | 10 | 11) {
-                vec![shooter_index as usize]
-            } else {
-                double_owners.clone()
-            };
+            let owners: Vec<usize> =
+                if SCORING_SOURCE_OWNER_KIND[source] == SCORING_OWNER_REVERSE {
+                    reverse_owners.clone()
+                } else if SCORING_SOURCE_OWNER_KIND[source] == SCORING_OWNER_SHOOTER {
+                    vec![shooter_index as usize]
+                } else {
+                    double_owners.clone()
+                };
             let Some(primary) = owners.first().copied() else {
                 continue;
             };
-            if source == 2 || source == 4 {
+            if SCORING_SOURCE_ALL_OWNERS[source] {
                 for owner in &owners {
                     if !owner_ids.contains(owner) {
                         owner_ids.push(*owner);
@@ -4053,28 +3981,28 @@ fn battle_field_goal(
             attributions.push((primary as i32, source, points));
         }
         let mut entry = [0.0; SCORING_FIELDS];
-        entry[5] = offense as f64;
-        entry[6] = 0.0;
-        entry[7] = shooter_index as f64;
-        entry[8] = -1.0;
-        entry[9] = nominal;
-        entry[10] = value.points;
-        entry[11] = shot_sequence as f64;
-        entry[12] = value.addend_count as f64;
-        entry[13] = value.multiplier_count as f64;
-        for index in 0..value.addend_count.min(8) {
+        entry[BATTLE_SCORING_SIDE] = offense as f64;
+        entry[BATTLE_SCORING_KIND] = SCORING_KIND_FIELD_GOAL as f64;
+        entry[BATTLE_SCORING_ACTOR_INDEX] = shooter_index as f64;
+        entry[BATTLE_SCORING_BENEFICIARY_INDEX] = -1.0;
+        entry[BATTLE_SCORING_NOMINAL_POINTS] = nominal;
+        entry[BATTLE_SCORING_POINTS] = value.points;
+        entry[BATTLE_SCORING_ORIGINAL_EVENT_SEQUENCE] = shot_sequence as f64;
+        entry[BATTLE_SCORING_ADDEND_COUNT] = value.addend_count as f64;
+        entry[BATTLE_SCORING_MULTIPLIER_COUNT] = value.multiplier_count as f64;
+        for index in 0..value.addend_count.min(BATTLE_SCORING_MAX_ADDENDS) {
             let (source, points) = value.addends[index];
-            entry[20 + index * 2] = source as f64;
-            entry[21 + index * 2] = points;
+            entry[BATTLE_SCORING_ADDENDS + index * 2] = source as f64;
+            entry[BATTLE_SCORING_ADDENDS + 1 + index * 2] = points;
         }
-        for index in 0..value.multiplier_count.min(4) {
+        for index in 0..value.multiplier_count.min(BATTLE_SCORING_MAX_MULTIPLIERS) {
             let (source, factor) = value.multipliers[index];
-            entry[36 + index * 2] = source as f64;
-            entry[37 + index * 2] = factor;
+            entry[BATTLE_SCORING_MULTIPLIERS + index * 2] = source as f64;
+            entry[BATTLE_SCORING_MULTIPLIERS + 1 + index * 2] = factor;
         }
-        entry[14] = owner_ids.len() as f64;
-        for (index, owner) in owner_ids.iter().take(5).enumerate() {
-            entry[15 + index] = *owner as f64;
+        entry[BATTLE_SCORING_OWNER_COUNT] = owner_ids.len() as f64;
+        for (index, owner) in owner_ids.iter().take(BATTLE_SCORING_MAX_OWNERS).enumerate() {
+            entry[BATTLE_SCORING_OWNERS + index] = *owner as f64;
         }
         scoring_sequence = battle.push_scoring(entry) as i32;
         for (owner, source, points) in attributions {
@@ -4083,46 +4011,46 @@ fn battle_field_goal(
         if buzzer_qualifies {
             battle_rollup_trigger(battle, shooter_index, MUT_BUZZER_BANDIT);
             let sequence = battle.push_event(EV_BUZZER_BANDIT);
-            battle.set_event(sequence, 5, 0.0);
-            battle.set_event(sequence, 6, shooter_index as f64);
-            battle.set_event(sequence, 7, shooter_index as f64);
-            battle.set_event(sequence, 8, offense as f64);
-            battle.set_event(sequence, 9, shot_clock_tenths as f64);
-            battle.set_event(sequence, 10, scoring_sequence as f64);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, 0.0);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, shooter_index as f64);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD2, shooter_index as f64);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD3, offense as f64);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD4, shot_clock_tenths as f64);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD5, scoring_sequence as f64);
         }
     } else {
         if let Some(penalty_owner) = double_owners.first().copied() {
             let opponent = 1 - offense;
             let mut entry = [0.0; SCORING_FIELDS];
-            entry[5] = opponent as f64;
-            entry[6] = 3.0;
-            entry[7] = shooter_index as f64;
-            entry[8] = -1.0;
-            entry[10] = HAVOC_DOUBLE_MISS_GIFT;
-            entry[11] = shot_sequence as f64;
-            entry[12] = 1.0;
-            entry[20] = 4.0;
-            entry[21] = HAVOC_DOUBLE_MISS_GIFT;
-            entry[14] = double_owners.len() as f64;
-            for (index, owner) in double_owners.iter().take(5).enumerate() {
-                entry[15 + index] = *owner as f64;
+            entry[BATTLE_SCORING_SIDE] = opponent as f64;
+            entry[BATTLE_SCORING_KIND] = SCORING_KIND_BONUS as f64;
+            entry[BATTLE_SCORING_ACTOR_INDEX] = shooter_index as f64;
+            entry[BATTLE_SCORING_BENEFICIARY_INDEX] = -1.0;
+            entry[BATTLE_SCORING_POINTS] = HAVOC_DOUBLE_MISS_GIFT;
+            entry[BATTLE_SCORING_ORIGINAL_EVENT_SEQUENCE] = shot_sequence as f64;
+            entry[BATTLE_SCORING_ADDEND_COUNT] = 1.0;
+            entry[BATTLE_SCORING_ADDENDS] = SCORING_SOURCE_DOUBLE_OR_NOTHING as f64;
+            entry[BATTLE_SCORING_ADDENDS + 1] = HAVOC_DOUBLE_MISS_GIFT;
+            entry[BATTLE_SCORING_OWNER_COUNT] = double_owners.len() as f64;
+            for (index, owner) in double_owners.iter().take(BATTLE_SCORING_MAX_OWNERS).enumerate() {
+                entry[BATTLE_SCORING_OWNERS + index] = *owner as f64;
             }
             battle.push_scoring(entry);
-            battle.attribute(penalty_owner as i32, 4, -HAVOC_DOUBLE_MISS_GIFT);
+            battle.attribute(penalty_owner as i32, SCORING_SOURCE_DOUBLE_OR_NOTHING, -HAVOC_DOUBLE_MISS_GIFT);
         }
         if buzzer_qualifies {
             let mut entry = [0.0; SCORING_FIELDS];
-            entry[5] = offense as f64;
-            entry[6] = 2.0;
-            entry[7] = shooter_index as f64;
-            entry[8] = -1.0;
-            entry[10] = HAVOC_BUZZER_MISS_PENALTY;
-            entry[11] = shot_sequence as f64;
-            entry[12] = 1.0;
-            entry[20] = 8.0;
-            entry[21] = HAVOC_BUZZER_MISS_PENALTY;
-            entry[14] = 1.0;
-            entry[15] = shooter_index as f64;
+            entry[BATTLE_SCORING_SIDE] = offense as f64;
+            entry[BATTLE_SCORING_KIND] = SCORING_KIND_ADJUSTMENT as f64;
+            entry[BATTLE_SCORING_ACTOR_INDEX] = shooter_index as f64;
+            entry[BATTLE_SCORING_BENEFICIARY_INDEX] = -1.0;
+            entry[BATTLE_SCORING_POINTS] = HAVOC_BUZZER_MISS_PENALTY;
+            entry[BATTLE_SCORING_ORIGINAL_EVENT_SEQUENCE] = shot_sequence as f64;
+            entry[BATTLE_SCORING_ADDEND_COUNT] = 1.0;
+            entry[BATTLE_SCORING_ADDENDS] = SCORING_SOURCE_BUZZER_BANDIT as f64;
+            entry[BATTLE_SCORING_ADDENDS + 1] = HAVOC_BUZZER_MISS_PENALTY;
+            entry[BATTLE_SCORING_OWNER_COUNT] = 1.0;
+            entry[BATTLE_SCORING_OWNERS] = shooter_index as f64;
             let penalty_sequence = battle.push_scoring(entry);
             if let Some(participant) = battle.participant_mut(shooter_index) {
                 if let Some(counters) = participant.rollup(MUT_BUZZER_BANDIT) {
@@ -4131,12 +4059,12 @@ fn battle_field_goal(
                 }
             }
             let sequence = battle.push_event(EV_BUZZER_BANDIT);
-            battle.set_event(sequence, 5, 1.0);
-            battle.set_event(sequence, 6, shooter_index as f64);
-            battle.set_event(sequence, 7, shooter_index as f64);
-            battle.set_event(sequence, 8, offense as f64);
-            battle.set_event(sequence, 9, shot_clock_tenths as f64);
-            battle.set_event(sequence, 10, penalty_sequence as f64);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, 1.0);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, shooter_index as f64);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD2, shooter_index as f64);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD3, offense as f64);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD4, shot_clock_tenths as f64);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD5, penalty_sequence as f64);
         }
     }
     battle_field_goal_after(
@@ -4209,26 +4137,26 @@ fn battle_field_goal_after(
                 .participant(shooter_index)
                 .map_or(0.0, |participant| participant.darwinism_decay);
             let sequence = battle.push_event(EV_DARWINISM);
-            battle.set_event(sequence, 5, primary as f64);
-            battle.set_event(sequence, 6, battle.participants[primary].team as f64);
-            battle.set_event(sequence, 7, shooter_index as f64);
-            battle.set_event(sequence, 8, decay);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, primary as f64);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, battle.participants[primary].team as f64);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD2, shooter_index as f64);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD3, decay);
             battle.darwinism_dirty = true;
         }
     }
     if four_point_dunk {
         battle_rollup_trigger(battle, shooter_index, MUT_FOUR_POINT_DUNK);
         let sequence = battle.push_event(EV_FOUR_POINT_DUNK);
-        battle.set_event(sequence, 5, shooter_index as f64);
-        battle.set_event(sequence, 6, offense as f64);
-        battle.set_event(sequence, 7, scoring_sequence.max(0) as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, shooter_index as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, offense as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD2, scoring_sequence.max(0) as f64);
     }
     if putback_arm >= 0 {
         let sequence = battle.push_event(EV_PUTBACK);
-        battle.set_event(sequence, 5, if putback_valid && made { 1.0 } else { 2.0 });
-        battle.set_event(sequence, 6, shooter_index as f64);
-        battle.set_event(sequence, 7, offense as f64);
-        battle.set_event(sequence, 8, putback_arm as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, if putback_valid && made { 1.0 } else { 2.0 });
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, shooter_index as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD2, offense as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD3, putback_arm as f64);
         battle.set_event(
             sequence,
             9,
@@ -4250,11 +4178,11 @@ fn battle_field_goal_after(
         }
         battle.participants[mate].putback_armed_at = -1;
         let sequence = battle.push_event(EV_PUTBACK);
-        battle.set_event(sequence, 5, 2.0);
-        battle.set_event(sequence, 6, mate as f64);
-        battle.set_event(sequence, 7, offense as f64);
-        battle.set_event(sequence, 8, arm as f64);
-        battle.set_event(sequence, 9, -1.0);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, 2.0);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, mate as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD2, offense as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD3, arm as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD4, -1.0);
     }
     if has_heat {
         if made {
@@ -4268,10 +4196,10 @@ fn battle_field_goal_after(
                     }
                 }
                 let sequence = battle.push_event(EV_HEAT_CHECK);
-                battle.set_event(sequence, 5, 1.0);
-                battle.set_event(sequence, 6, shooter_index as f64);
-                battle.set_event(sequence, 7, offense as f64);
-                battle.set_event(sequence, 8, scoring_sequence as f64);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, 1.0);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, shooter_index as f64);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD2, offense as f64);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD3, scoring_sequence as f64);
             } else {
                 let streak = battle
                     .participant(shooter_index)
@@ -4289,10 +4217,10 @@ fn battle_field_goal_after(
                 if armed {
                     battle_rollup_trigger(battle, shooter_index, MUT_HEAT_CHECK);
                     let sequence = battle.push_event(EV_HEAT_CHECK);
-                    battle.set_event(sequence, 5, 0.0);
-                    battle.set_event(sequence, 6, shooter_index as f64);
-                    battle.set_event(sequence, 7, offense as f64);
-                    battle.set_event(sequence, 8, -1.0);
+                    battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, 0.0);
+                    battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, shooter_index as f64);
+                    battle.set_event(sequence, BATTLE_EVENT_PAYLOAD2, offense as f64);
+                    battle.set_event(sequence, BATTLE_EVENT_PAYLOAD3, -1.0);
                 }
             }
         } else {
@@ -4308,10 +4236,10 @@ fn battle_field_goal_after(
             }
             if was_armed {
                 let sequence = battle.push_event(EV_HEAT_CHECK);
-                battle.set_event(sequence, 5, 2.0);
-                battle.set_event(sequence, 6, shooter_index as f64);
-                battle.set_event(sequence, 7, offense as f64);
-                battle.set_event(sequence, 8, -1.0);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, 2.0);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, shooter_index as f64);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD2, offense as f64);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD3, -1.0);
             }
         }
     }
@@ -4324,20 +4252,20 @@ fn battle_field_goal_after(
             }
         }
         let sequence = battle.push_event(EV_BOUNTY);
-        battle.set_event(sequence, 5, 1.0);
-        battle.set_event(sequence, 6, shooter_index as f64);
-        battle.set_event(sequence, 7, offense as f64);
-        battle.set_event(sequence, 8, -1.0);
-        battle.set_event(sequence, 9, scoring_sequence as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, 1.0);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, shooter_index as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD2, offense as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD3, -1.0);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD4, scoring_sequence as f64);
     }
     if let Some((ordinal, rolled)) = roulette {
         battle_rollup_trigger(battle, shooter_index, MUT_BASKETBALL_ROULETTE);
         let sequence = battle.push_event(EV_ROULETTE);
-        battle.set_event(sequence, 5, shooter_index as f64);
-        battle.set_event(sequence, 6, offense as f64);
-        battle.set_event(sequence, 7, ordinal as f64);
-        battle.set_event(sequence, 8, rolled as f64);
-        battle.set_event(sequence, 9, nominal);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, shooter_index as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, offense as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD2, ordinal as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD3, rolled as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD4, nominal);
         battle.set_event(
             sequence,
             10,
@@ -4361,11 +4289,11 @@ fn battle_field_goal_after(
             }
             if cold_blood_bonus > 0.0 {
                 let sequence = battle.push_event(EV_COLD_BLOODED);
-                battle.set_event(sequence, 5, 1.0);
-                battle.set_event(sequence, 6, shooter_index as f64);
-                battle.set_event(sequence, 7, offense as f64);
-                battle.set_event(sequence, 8, streak as f64);
-                battle.set_event(sequence, 9, scoring_sequence as f64);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, 1.0);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, shooter_index as f64);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD2, offense as f64);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD3, streak as f64);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD4, scoring_sequence as f64);
             }
         } else {
             let streak = battle
@@ -4378,25 +4306,25 @@ fn battle_field_goal_after(
                 }
             }
             let sequence = battle.push_event(EV_COLD_BLOODED);
-            battle.set_event(sequence, 5, 0.0);
-            battle.set_event(sequence, 6, shooter_index as f64);
-            battle.set_event(sequence, 7, offense as f64);
-            battle.set_event(sequence, 8, streak as f64);
-            battle.set_event(sequence, 9, -1.0);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, 0.0);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, shooter_index as f64);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD2, offense as f64);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD3, streak as f64);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD4, -1.0);
             if streak % 2 == 0 {
                 let opponent = 1 - offense;
                 let mut entry = [0.0; SCORING_FIELDS];
-                entry[5] = opponent as f64;
-                entry[6] = 3.0;
-                entry[7] = shooter_index as f64;
-                entry[8] = -1.0;
-                entry[10] = HAVOC_COLD_BLOOD_OPPONENT_GIFT;
-                entry[11] = shot_sequence as f64;
-                entry[12] = 1.0;
-                entry[20] = 10.0;
-                entry[21] = HAVOC_COLD_BLOOD_OPPONENT_GIFT;
-                entry[14] = 1.0;
-                entry[15] = shooter_index as f64;
+                entry[BATTLE_SCORING_SIDE] = opponent as f64;
+                entry[BATTLE_SCORING_KIND] = SCORING_KIND_BONUS as f64;
+                entry[BATTLE_SCORING_ACTOR_INDEX] = shooter_index as f64;
+                entry[BATTLE_SCORING_BENEFICIARY_INDEX] = -1.0;
+                entry[BATTLE_SCORING_POINTS] = HAVOC_COLD_BLOOD_OPPONENT_GIFT;
+                entry[BATTLE_SCORING_ORIGINAL_EVENT_SEQUENCE] = shot_sequence as f64;
+                entry[BATTLE_SCORING_ADDEND_COUNT] = 1.0;
+                entry[BATTLE_SCORING_ADDENDS] = SCORING_SOURCE_COLD_BLOODED as f64;
+                entry[BATTLE_SCORING_ADDENDS + 1] = HAVOC_COLD_BLOOD_OPPONENT_GIFT;
+                entry[BATTLE_SCORING_OWNER_COUNT] = 1.0;
+                entry[BATTLE_SCORING_OWNERS] = shooter_index as f64;
                 let gift_sequence = battle.push_scoring(entry);
                 if let Some(counters) = battle
                     .participant_mut(shooter_index)
@@ -4405,11 +4333,11 @@ fn battle_field_goal_after(
                     counters[ROLLUP_POINTS_DELTA] -= HAVOC_COLD_BLOOD_OPPONENT_GIFT;
                 }
                 let sequence = battle.push_event(EV_COLD_BLOODED);
-                battle.set_event(sequence, 5, 3.0);
-                battle.set_event(sequence, 6, shooter_index as f64);
-                battle.set_event(sequence, 7, offense as f64);
-                battle.set_event(sequence, 8, streak as f64);
-                battle.set_event(sequence, 9, gift_sequence as f64);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, 3.0);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, shooter_index as f64);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD2, offense as f64);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD3, streak as f64);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD4, gift_sequence as f64);
             }
         }
     }
@@ -4436,11 +4364,11 @@ fn battle_field_goal_after(
                     participant.triple_threat_zones = 0;
                 }
                 let sequence = battle.push_event(EV_TRIPLE_THREAT);
-                battle.set_event(sequence, 5, 3.0);
-                battle.set_event(sequence, 6, shooter_index as f64);
-                battle.set_event(sequence, 7, offense as f64);
-                battle.set_event(sequence, 8, shot_class as f64);
-                battle.set_event(sequence, 9, -1.0);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, 3.0);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, shooter_index as f64);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD2, offense as f64);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD3, shot_class as f64);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD4, -1.0);
             }
         } else if shot_class >= 0 && (zones & (1 << shot_class)) == 0 {
             if triple_threat_completes {
@@ -4452,21 +4380,21 @@ fn battle_field_goal_after(
                     }
                 }
                 let sequence = battle.push_event(EV_TRIPLE_THREAT);
-                battle.set_event(sequence, 5, 1.0);
-                battle.set_event(sequence, 6, shooter_index as f64);
-                battle.set_event(sequence, 7, offense as f64);
-                battle.set_event(sequence, 8, shot_class as f64);
-                battle.set_event(sequence, 9, scoring_sequence as f64);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, 1.0);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, shooter_index as f64);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD2, offense as f64);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD3, shot_class as f64);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD4, scoring_sequence as f64);
             } else {
                 if let Some(participant) = battle.participant_mut(shooter_index) {
                     participant.triple_threat_zones |= 1 << shot_class;
                 }
                 let sequence = battle.push_event(EV_TRIPLE_THREAT);
-                battle.set_event(sequence, 5, 0.0);
-                battle.set_event(sequence, 6, shooter_index as f64);
-                battle.set_event(sequence, 7, offense as f64);
-                battle.set_event(sequence, 8, shot_class as f64);
-                battle.set_event(sequence, 9, -1.0);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, 0.0);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, shooter_index as f64);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD2, offense as f64);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD3, shot_class as f64);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD4, -1.0);
             }
         }
     }
@@ -4483,72 +4411,72 @@ fn battle_free_throw(handle: u32, side: usize, shooter_slot: usize, made: bool, 
     };
     let charity = shooter_state.active && shooter_state.has(MUT_CHARITY_CASINO);
     let attempt_sequence = battle.push_event(EV_FREE_THROW_ATTEMPT);
-    battle.set_event(attempt_sequence, 5, shooter_index as f64);
-    battle.set_event(attempt_sequence, 6, side as f64);
-    battle.set_event(attempt_sequence, 7, made as u32 as f64);
-    battle.set_event(attempt_sequence, 8, bonus as u32 as f64);
+    battle.set_event(attempt_sequence, BATTLE_EVENT_PAYLOAD0, shooter_index as f64);
+    battle.set_event(attempt_sequence, BATTLE_EVENT_PAYLOAD1, side as f64);
+    battle.set_event(attempt_sequence, BATTLE_EVENT_PAYLOAD2, made as u32 as f64);
+    battle.set_event(attempt_sequence, BATTLE_EVENT_PAYLOAD3, bonus as u32 as f64);
     let double_owners = battle.active_owners(side, MUT_DOUBLE_OR_NOTHING);
     if made {
         let mut entry = [0.0; SCORING_FIELDS];
-        entry[5] = side as f64;
-        entry[6] = 1.0;
-        entry[7] = shooter_index as f64;
-        entry[8] = -1.0;
-        entry[9] = 1.0;
-        entry[10] = if charity { 3.0 } else { 1.0 };
-        entry[11] = attempt_sequence as f64;
-        entry[12] = if charity { 1.0 } else { 0.0 };
-        entry[14] = if charity { 1.0 } else { 0.0 };
+        entry[BATTLE_SCORING_SIDE] = side as f64;
+        entry[BATTLE_SCORING_KIND] = SCORING_KIND_FREE_THROW as f64;
+        entry[BATTLE_SCORING_ACTOR_INDEX] = shooter_index as f64;
+        entry[BATTLE_SCORING_BENEFICIARY_INDEX] = -1.0;
+        entry[BATTLE_SCORING_NOMINAL_POINTS] = 1.0;
+        entry[BATTLE_SCORING_POINTS] = if charity { 3.0 } else { 1.0 };
+        entry[BATTLE_SCORING_ORIGINAL_EVENT_SEQUENCE] = attempt_sequence as f64;
+        entry[BATTLE_SCORING_ADDEND_COUNT] = if charity { 1.0 } else { 0.0 };
+        entry[BATTLE_SCORING_OWNER_COUNT] = if charity { 1.0 } else { 0.0 };
         if charity {
-            entry[20] = 9.0;
-            entry[21] = 2.0;
-            entry[15] = shooter_index as f64;
+            entry[BATTLE_SCORING_ADDENDS] = SCORING_SOURCE_CHARITY_CASINO as f64;
+            entry[BATTLE_SCORING_ADDENDS + 1] = 2.0;
+            entry[BATTLE_SCORING_OWNERS] = shooter_index as f64;
         }
         let scoring_sequence = battle.push_scoring(entry);
         if charity {
             battle_rollup_trigger(battle, shooter_index, MUT_CHARITY_CASINO);
-            battle.attribute(shooter_index, 9, 2.0);
+            battle.attribute(shooter_index, SCORING_SOURCE_CHARITY_CASINO, 2.0);
             let sequence = battle.push_event(EV_CHARITY_CASINO);
-            battle.set_event(sequence, 5, 0.0);
-            battle.set_event(sequence, 6, shooter_index as f64);
-            battle.set_event(sequence, 7, side as f64);
-            battle.set_event(sequence, 8, scoring_sequence as f64);
-            battle.set_event(sequence, 9, -1.0);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, 0.0);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, shooter_index as f64);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD2, side as f64);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD3, scoring_sequence as f64);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD4, -1.0);
         }
     } else {
         if let Some(primary) = double_owners.first().copied() {
             let opponent = 1 - side;
             let mut entry = [0.0; SCORING_FIELDS];
-            entry[5] = opponent as f64;
-            entry[6] = 3.0;
-            entry[7] = shooter_index as f64;
-            entry[8] = -1.0;
-            entry[10] = HAVOC_DOUBLE_MISS_GIFT;
-            entry[11] = attempt_sequence as f64;
-            entry[12] = 1.0;
-            entry[20] = 4.0;
-            entry[21] = HAVOC_DOUBLE_MISS_GIFT;
-            entry[14] = double_owners.len() as f64;
-            for (index, owner) in double_owners.iter().take(5).enumerate() {
-                entry[15 + index] = *owner as f64;
+            entry[BATTLE_SCORING_SIDE] = opponent as f64;
+            entry[BATTLE_SCORING_KIND] = SCORING_KIND_BONUS as f64;
+            entry[BATTLE_SCORING_ACTOR_INDEX] = shooter_index as f64;
+            entry[BATTLE_SCORING_BENEFICIARY_INDEX] = -1.0;
+            entry[BATTLE_SCORING_POINTS] = HAVOC_DOUBLE_MISS_GIFT;
+            entry[BATTLE_SCORING_ORIGINAL_EVENT_SEQUENCE] = attempt_sequence as f64;
+            entry[BATTLE_SCORING_ADDEND_COUNT] = 1.0;
+            entry[BATTLE_SCORING_ADDENDS] = SCORING_SOURCE_DOUBLE_OR_NOTHING as f64;
+            entry[BATTLE_SCORING_ADDENDS + 1] = HAVOC_DOUBLE_MISS_GIFT;
+            entry[BATTLE_SCORING_OWNER_COUNT] = double_owners.len() as f64;
+            for (index, owner) in double_owners.iter().take(BATTLE_SCORING_MAX_OWNERS).enumerate() {
+                entry[BATTLE_SCORING_OWNERS + index] = *owner as f64;
             }
             battle.push_scoring(entry);
-            battle.attribute(primary as i32, 4, -HAVOC_DOUBLE_MISS_GIFT);
+            battle.attribute(primary as i32, SCORING_SOURCE_DOUBLE_OR_NOTHING, -HAVOC_DOUBLE_MISS_GIFT);
         }
         if charity {
             let opponent = 1 - side;
             let mut entry = [0.0; SCORING_FIELDS];
-            entry[5] = opponent as f64;
-            entry[6] = 3.0;
-            entry[7] = shooter_index as f64;
-            entry[8] = -1.0;
-            entry[10] = 2.0;
-            entry[11] = attempt_sequence as f64;
-            entry[12] = 1.0;
-            entry[20] = 9.0;
-            entry[21] = 2.0;
-            entry[14] = 1.0;
-            entry[15] = shooter_index as f64;
+            entry[BATTLE_SCORING_SIDE] = opponent as f64;
+            entry[BATTLE_SCORING_KIND] = SCORING_KIND_BONUS as f64;
+            entry[BATTLE_SCORING_ACTOR_INDEX] = shooter_index as f64;
+            entry[BATTLE_SCORING_BENEFICIARY_INDEX] = -1.0;
+            entry[BATTLE_SCORING_POINTS] = 2.0;
+            entry[BATTLE_SCORING_ORIGINAL_EVENT_SEQUENCE] = attempt_sequence as f64;
+            entry[BATTLE_SCORING_ADDEND_COUNT] = 1.0;
+            entry[BATTLE_SCORING_ADDENDS] = SCORING_SOURCE_CHARITY_CASINO as f64;
+            entry[BATTLE_SCORING_ADDENDS + 1] = 2.0;
+            entry[BATTLE_SCORING_OWNER_COUNT] = 1.0;
+            entry[BATTLE_SCORING_OWNERS] = shooter_index as f64;
             let bonus_sequence = battle.push_scoring(entry);
             if let Some(participant) = battle.participant_mut(shooter_index) {
                 if let Some(counters) = participant.rollup(MUT_CHARITY_CASINO) {
@@ -4557,11 +4485,11 @@ fn battle_free_throw(handle: u32, side: usize, shooter_slot: usize, made: bool, 
                 }
             }
             let sequence = battle.push_event(EV_CHARITY_CASINO);
-            battle.set_event(sequence, 5, 1.0);
-            battle.set_event(sequence, 6, shooter_index as f64);
-            battle.set_event(sequence, 7, side as f64);
-            battle.set_event(sequence, 8, -1.0);
-            battle.set_event(sequence, 9, bonus_sequence as f64);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, 1.0);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, shooter_index as f64);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD2, side as f64);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD3, -1.0);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD4, bonus_sequence as f64);
         }
     }
 }
@@ -4573,9 +4501,9 @@ fn battle_assist(handle: u32, offense: usize, assister_slot: usize, scorer_slot:
     let passer_index = battle_active_participant(battle, offense, assister_slot);
     let receiver_index = battle_active_participant(battle, offense, scorer_slot);
     let assist_sequence = battle.push_event(EV_ASSIST);
-    battle.set_event(assist_sequence, 5, passer_index as f64);
-    battle.set_event(assist_sequence, 6, receiver_index as f64);
-    battle.set_event(assist_sequence, 7, offense as f64);
+    battle.set_event(assist_sequence, BATTLE_EVENT_PAYLOAD0, passer_index as f64);
+    battle.set_event(assist_sequence, BATTLE_EVENT_PAYLOAD1, receiver_index as f64);
+    battle.set_event(assist_sequence, BATTLE_EVENT_PAYLOAD2, offense as f64);
     let golden = battle
         .participant(passer_index)
         .is_some_and(|value| value.has(MUT_GOLDEN_ASSIST));
@@ -4593,23 +4521,23 @@ fn battle_assist(handle: u32, offense: usize, assister_slot: usize, scorer_slot:
     }
     battle_rollup_trigger(battle, passer_index, MUT_GOLDEN_ASSIST);
     let mut entry = [0.0; SCORING_FIELDS];
-    entry[5] = offense as f64;
-    entry[6] = 2.0;
-    entry[7] = passer_index as f64;
-    entry[8] = receiver_index as f64;
-    entry[10] = 1.0;
-    entry[11] = assist_sequence as f64;
-    entry[12] = 1.0;
-    entry[20] = 3.0;
-    entry[21] = 1.0;
-    entry[14] = 1.0;
-    entry[15] = passer_index as f64;
+    entry[BATTLE_SCORING_SIDE] = offense as f64;
+    entry[BATTLE_SCORING_KIND] = SCORING_KIND_ADJUSTMENT as f64;
+    entry[BATTLE_SCORING_ACTOR_INDEX] = passer_index as f64;
+    entry[BATTLE_SCORING_BENEFICIARY_INDEX] = receiver_index as f64;
+    entry[BATTLE_SCORING_POINTS] = 1.0;
+    entry[BATTLE_SCORING_ORIGINAL_EVENT_SEQUENCE] = assist_sequence as f64;
+    entry[BATTLE_SCORING_ADDEND_COUNT] = 1.0;
+    entry[BATTLE_SCORING_ADDENDS] = SCORING_SOURCE_GOLDEN_ASSIST as f64;
+    entry[BATTLE_SCORING_ADDENDS + 1] = 1.0;
+    entry[BATTLE_SCORING_OWNER_COUNT] = 1.0;
+    entry[BATTLE_SCORING_OWNERS] = passer_index as f64;
     let scoring_sequence = battle.push_scoring(entry);
-    battle.attribute(passer_index, 3, 1.0);
+    battle.attribute(passer_index, SCORING_SOURCE_GOLDEN_ASSIST, 1.0);
     let sequence = battle.push_event(EV_GOLDEN_ASSIST);
-    battle.set_event(sequence, 5, passer_index as f64);
-    battle.set_event(sequence, 6, offense as f64);
-    battle.set_event(sequence, 7, scoring_sequence as f64);
+    battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, passer_index as f64);
+    battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, offense as f64);
+    battle.set_event(sequence, BATTLE_EVENT_PAYLOAD2, scoring_sequence as f64);
 }
 
 fn battle_rebound(handle: u32, side: usize, rebounder_slot: usize, offensive: bool) {
@@ -4618,9 +4546,9 @@ fn battle_rebound(handle: u32, side: usize, rebounder_slot: usize, offensive: bo
     };
     let index = battle_active_participant(battle, side, rebounder_slot);
     let rebounder_sequence = battle.push_event(EV_REBOUND);
-    battle.set_event(rebounder_sequence, 5, index as f64);
-    battle.set_event(rebounder_sequence, 6, side as f64);
-    battle.set_event(rebounder_sequence, 7, offensive as u32 as f64);
+    battle.set_event(rebounder_sequence, BATTLE_EVENT_PAYLOAD0, index as f64);
+    battle.set_event(rebounder_sequence, BATTLE_EVENT_PAYLOAD1, side as f64);
+    battle.set_event(rebounder_sequence, BATTLE_EVENT_PAYLOAD2, offensive as u32 as f64);
     if !offensive {
         return;
     }
@@ -4642,16 +4570,16 @@ fn battle_rebound(handle: u32, side: usize, rebounder_slot: usize, offensive: bo
                 }
             }
             let sequence = battle.push_event(EV_REBOUND_LOOP);
-            battle.set_event(sequence, 5, index as f64);
-            battle.set_event(sequence, 6, side as f64);
-            battle.set_event(sequence, 7, count as f64);
-            battle.set_event(sequence, 8, 1.0);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, index as f64);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, side as f64);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD2, count as f64);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD3, 1.0);
             battle.teams[side].extra_queue.push(index);
             let queued = battle.push_event(EV_EXTRA_POSSESSION);
-            battle.set_event(queued, 5, 0.0);
-            battle.set_event(queued, 6, index as f64);
-            battle.set_event(queued, 7, side as f64);
-            battle.set_event(queued, 8, -1.0);
+            battle.set_event(queued, BATTLE_EVENT_PAYLOAD0, 0.0);
+            battle.set_event(queued, BATTLE_EVENT_PAYLOAD1, index as f64);
+            battle.set_event(queued, BATTLE_EVENT_PAYLOAD2, side as f64);
+            battle.set_event(queued, BATTLE_EVENT_PAYLOAD3, -1.0);
         }
     }
     if has_jackpot {
@@ -4659,11 +4587,11 @@ fn battle_rebound(handle: u32, side: usize, rebounder_slot: usize, offensive: bo
             participant.putback_armed_at = rebounder_sequence as i32;
         }
         let sequence = battle.push_event(EV_PUTBACK);
-        battle.set_event(sequence, 5, 0.0);
-        battle.set_event(sequence, 6, index as f64);
-        battle.set_event(sequence, 7, side as f64);
-        battle.set_event(sequence, 8, rebounder_sequence as f64);
-        battle.set_event(sequence, 9, -1.0);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, 0.0);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, index as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD2, side as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD3, rebounder_sequence as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD4, -1.0);
     }
 }
 
@@ -4673,7 +4601,7 @@ fn battle_bounty_target(battle: &Battle, side: usize) -> i32 {
         .participants
         .iter()
         .copied()
-        .filter(|index| battle.participants[*index].kind == 0)
+        .filter(|index| battle.participants[*index].kind == PARTICIPANT_KIND_STARTER)
         .collect();
     ranked_battle_starters(battle, &starters)
         .first()
@@ -4713,9 +4641,9 @@ fn battle_block(handle: u32, defense: usize, blocker_slot: usize, shooter_slot: 
     let blocker_index = battle_active_participant(battle, defense, blocker_slot);
     let shooter_index = battle_active_participant(battle, 1 - defense, shooter_slot);
     let sequence = battle.push_event(EV_BLOCK);
-    battle.set_event(sequence, 5, blocker_index as f64);
-    battle.set_event(sequence, 6, shooter_index as f64);
-    battle.set_event(sequence, 7, defense as f64);
+    battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, blocker_index as f64);
+    battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, shooter_index as f64);
+    battle.set_event(sequence, BATTLE_EVENT_PAYLOAD2, defense as f64);
     let has_bounty = battle
         .participant(blocker_index)
         .is_some_and(|value| value.has(MUT_THE_BOUNTY) && !value.bounty_armed);
@@ -4733,11 +4661,11 @@ fn battle_block(handle: u32, defense: usize, blocker_slot: usize, shooter_slot: 
             }
         }
         let sequence = battle.push_event(EV_BOUNTY);
-        battle.set_event(sequence, 5, 0.0);
-        battle.set_event(sequence, 6, blocker_index as f64);
-        battle.set_event(sequence, 7, defense as f64);
-        battle.set_event(sequence, 8, shooter_index as f64);
-        battle.set_event(sequence, 9, -1.0);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, 0.0);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, blocker_index as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD2, defense as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD3, shooter_index as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD4, -1.0);
     }
 }
 
@@ -4861,7 +4789,7 @@ fn battle_rebuild_profiles(handle: u32) {
                 tendencies = owner.base_tendencies;
             }
         }
-        if battle.teams[team].centers_owner >= 0 && kind != 2 {
+        if battle.teams[team].centers_owner >= 0 && kind != PARTICIPANT_KIND_CLONE {
             height = 87.0;
             ratings[16] = ratings[16].max(95.0);
             ratings[11] = ratings[11].max(95.0);
@@ -4927,7 +4855,7 @@ fn battle_rebuild_active(handle: u32) {
                 .copied()
                 .find(|index| {
                     let participant = &battle.participants[*index];
-                    participant.active && participant.kind != 2 && participant.slot_index == slot
+                    participant.active && participant.kind != PARTICIPANT_KIND_CLONE && participant.slot_index == slot
                 })
             {
                 active.push(index);
@@ -4935,7 +4863,7 @@ fn battle_rebuild_active(handle: u32) {
         }
         for index in battle.teams[side].participants.clone() {
             let participant = &battle.participants[index];
-            if participant.active && participant.kind == 2 {
+            if participant.active && participant.kind == PARTICIPANT_KIND_CLONE {
                 active.push(index);
             }
         }
@@ -4975,22 +4903,22 @@ fn battle_recompute_equalizer(handle: u32, tipoff: bool) -> bool {
         let sequence = battle.push_event(EV_GREAT_EQUALIZER);
         battle.set_event(
             sequence,
-            5,
+            BATTLE_EVENT_PAYLOAD0,
             if battle.equalizer_applied[side] {
                 1.0
             } else {
                 0.0
             },
         );
-        battle.set_event(sequence, 6, owner as f64);
-        battle.set_event(sequence, 7, capped.len().min(10) as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, owner as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD2, capped.len().min(10) as f64);
         for (index, id) in capped.iter().take(10).enumerate() {
             let participant_index = battle
                 .participants
                 .iter()
                 .position(|participant| participant.instance == *id)
                 .unwrap_or(0);
-            battle.set_event(sequence, 8 + index, participant_index as f64);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD3 + index, participant_index as f64);
         }
         battle.equalizer_applied[side] = true;
     }
@@ -5012,10 +4940,10 @@ fn battle_recompute_time_lord(handle: u32, owner_exit: bool) -> bool {
             continue;
         }
         let sequence = battle.push_event(EV_TIME_LORD);
-        battle.set_event(sequence, 5, side as f64);
-        battle.set_event(sequence, 6, limits[side]);
-        battle.set_event(sequence, 7, limits[side].min(14.0));
-        battle.set_event(sequence, 8, if owner_exit { 1.0 } else { 0.0 });
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, side as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, limits[side]);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD2, limits[side].min(14.0));
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD3, if owner_exit { 1.0 } else { 0.0 });
         if owner_exit {
             if let Some(clock) = battle.clock {
                 battle.clock = Some(clock.min(limits[side]));
@@ -5050,10 +4978,10 @@ fn battle_end_powers_for(battle: &mut Battle, index: usize) {
             value.fusion_owner = -1;
         }
         let sequence = battle.push_event(EV_FUSION_DANCE);
-        battle.set_event(sequence, 5, 1.0);
-        battle.set_event(sequence, 6, index as f64);
-        battle.set_event(sequence, 7, donor as f64);
-        battle.set_event(sequence, 8, side as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, 1.0);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, index as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD2, donor as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD3, side as f64);
     }
     let swap = battle.participants[index].swap_with;
     if swap >= 0 {
@@ -5064,10 +4992,10 @@ fn battle_end_powers_for(battle: &mut Battle, index: usize) {
             value.swapped_by = -1;
         }
         let sequence = battle.push_event(EV_BODY_SNATCHER);
-        battle.set_event(sequence, 5, 1.0);
-        battle.set_event(sequence, 6, index as f64);
-        battle.set_event(sequence, 7, swap as f64);
-        battle.set_event(sequence, 8, side as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, 1.0);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, index as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD2, swap as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD3, side as f64);
     }
 }
 
@@ -5078,7 +5006,7 @@ fn battle_remove_clone(battle: &mut Battle, team: usize, owner: i32, fouled_out:
         .copied()
         .find(|index| {
             let participant = &battle.participants[*index];
-            participant.kind == 2 && participant.owner == owner && participant.active
+            participant.kind == PARTICIPANT_KIND_CLONE && participant.owner == owner && participant.active
         });
     let Some(clone) = clone else {
         return;
@@ -5086,11 +5014,11 @@ fn battle_remove_clone(battle: &mut Battle, team: usize, owner: i32, fouled_out:
     battle.participants[clone].active = false;
     battle.participants[clone].clone_exited = true;
     let sequence = battle.push_event(EV_CLONE);
-    battle.set_event(sequence, 5, 1.0);
-    battle.set_event(sequence, 6, owner as f64);
-    battle.set_event(sequence, 7, clone as f64);
-    battle.set_event(sequence, 8, team as f64);
-    battle.set_event(sequence, 9, if fouled_out { 1.0 } else { 0.0 });
+    battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, 1.0);
+    battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, owner as f64);
+    battle.set_event(sequence, BATTLE_EVENT_PAYLOAD2, clone as f64);
+    battle.set_event(sequence, BATTLE_EVENT_PAYLOAD3, team as f64);
+    battle.set_event(sequence, BATTLE_EVENT_PAYLOAD4, if fouled_out { 1.0 } else { 0.0 });
 }
 
 fn battle_process_exits_inner(battle: &mut Battle) -> bool {
@@ -5110,7 +5038,7 @@ fn battle_process_exits_inner(battle: &mut Battle) -> bool {
             if !active || charged < HAVOC_PERSONAL_FOUL_LIMIT {
                 continue;
             }
-            if kind == 0 && !replaced {
+            if kind == PARTICIPANT_KIND_STARTER && !replaced {
                 let replacement =
                     battle.teams[team_index]
                         .participants
@@ -5118,7 +5046,7 @@ fn battle_process_exits_inner(battle: &mut Battle) -> bool {
                         .copied()
                         .find(|candidate| {
                             let participant = &battle.participants[*candidate];
-                            participant.kind == 1 && participant.owner == index as i32
+                            participant.kind == PARTICIPANT_KIND_REPLACEMENT && participant.owner == index as i32
                         });
                 battle.participants[index].active = false;
                 battle.participants[index].replaced = true;
@@ -5130,13 +5058,13 @@ fn battle_process_exits_inner(battle: &mut Battle) -> bool {
                     index
                 };
                 let sequence = battle.push_event(EV_SUBSTITUTION);
-                battle.set_event(sequence, 5, index as f64);
-                battle.set_event(sequence, 6, in_index as f64);
-                battle.set_event(sequence, 7, 0.0);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, index as f64);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, in_index as f64);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD2, 0.0);
                 battle_end_powers_for(battle, index);
                 battle_remove_clone(battle, team_index, index as i32, false);
                 changed = true;
-            } else if kind == 2 {
+            } else if kind == PARTICIPANT_KIND_CLONE {
                 battle_remove_clone(battle, team_index, owner, true);
                 changed = true;
             }
@@ -5156,7 +5084,7 @@ pub extern "C" fn battle_tipoff(handle: u32) -> u32 {
                 let participant = &battle.participants[index];
                 (participant.kind, participant.owner)
             };
-            if kind != 2 || owner < 0 {
+            if kind != PARTICIPANT_KIND_CLONE || owner < 0 {
                 continue;
             }
             let owner_active = battle.participant(owner).is_some_and(|value| value.active);
@@ -5170,11 +5098,11 @@ pub extern "C" fn battle_tipoff(handle: u32) -> u32 {
             battle.participants[index].started = true;
             battle_rollup_trigger(battle, owner, MUT_CLONE_ARMY);
             let sequence = battle.push_event(EV_CLONE);
-            battle.set_event(sequence, 5, 0.0);
-            battle.set_event(sequence, 6, owner as f64);
-            battle.set_event(sequence, 7, index as f64);
-            battle.set_event(sequence, 8, side as f64);
-            battle.set_event(sequence, 9, -1.0);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, 0.0);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, owner as f64);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD2, index as f64);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD3, side as f64);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD4, -1.0);
         }
     }
     for side in 0..2 {
@@ -5184,7 +5112,7 @@ pub extern "C" fn battle_tipoff(handle: u32) -> u32 {
             .copied()
             .find(|index| {
                 let participant = &battle.participants[*index];
-                participant.kind == 0 && participant.has(MUT_FUSION_DANCE)
+                participant.kind == PARTICIPANT_KIND_STARTER && participant.has(MUT_FUSION_DANCE)
             });
         let Some(owner) = owner else { continue };
         let starters: Vec<usize> = battle.teams[side]
@@ -5193,7 +5121,7 @@ pub extern "C" fn battle_tipoff(handle: u32) -> u32 {
             .copied()
             .filter(|index| {
                 let participant = &battle.participants[*index];
-                participant.kind == 0 && *index != owner
+                participant.kind == PARTICIPANT_KIND_STARTER && *index != owner
             })
             .collect();
         let donor = {
@@ -5213,17 +5141,17 @@ pub extern "C" fn battle_tipoff(handle: u32) -> u32 {
         battle.participants[donor].fusion_owner = owner as i32;
         battle_rollup_trigger(battle, owner as i32, MUT_FUSION_DANCE);
         let sequence = battle.push_event(EV_FUSION_DANCE);
-        battle.set_event(sequence, 5, 0.0);
-        battle.set_event(sequence, 6, owner as f64);
-        battle.set_event(sequence, 7, donor as f64);
-        battle.set_event(sequence, 8, side as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, 0.0);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, owner as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD2, donor as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD3, side as f64);
     }
     for side in 0..2 {
         let opponents: Vec<usize> = battle.teams[1 - side]
             .participants
             .iter()
             .copied()
-            .filter(|index| battle.participants[*index].kind == 0)
+            .filter(|index| battle.participants[*index].kind == PARTICIPANT_KIND_STARTER)
             .collect();
         let ranked = ranked_battle_starters(battle, &opponents);
         let owners: Vec<usize> = battle.teams[side]
@@ -5232,7 +5160,7 @@ pub extern "C" fn battle_tipoff(handle: u32) -> u32 {
             .copied()
             .filter(|index| {
                 let participant = &battle.participants[*index];
-                participant.kind == 0 && participant.has(MUT_BODY_SNATCHER)
+                participant.kind == PARTICIPANT_KIND_STARTER && participant.has(MUT_BODY_SNATCHER)
             })
             .collect();
         for (ordinal, owner) in owners.iter().enumerate() {
@@ -5243,10 +5171,10 @@ pub extern "C" fn battle_tipoff(handle: u32) -> u32 {
             battle.participants[target].swapped_by = *owner as i32;
             battle_rollup_trigger(battle, *owner as i32, MUT_BODY_SNATCHER);
             let sequence = battle.push_event(EV_BODY_SNATCHER);
-            battle.set_event(sequence, 5, 0.0);
-            battle.set_event(sequence, 6, *owner as f64);
-            battle.set_event(sequence, 7, target as f64);
-            battle.set_event(sequence, 8, side as f64);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, 0.0);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, *owner as f64);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD2, target as f64);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD3, side as f64);
         }
         let takeover_owner = battle.teams[side]
             .participants
@@ -5254,14 +5182,14 @@ pub extern "C" fn battle_tipoff(handle: u32) -> u32 {
             .copied()
             .find(|index| {
                 let participant = &battle.participants[*index];
-                participant.kind == 0 && participant.has(MUT_HOSTILE_TAKEOVER)
+                participant.kind == PARTICIPANT_KIND_STARTER && participant.has(MUT_HOSTILE_TAKEOVER)
             });
         if let Some(owner) = takeover_owner {
             let own_starters: Vec<usize> = battle.teams[side]
                 .participants
                 .iter()
                 .copied()
-                .filter(|index| battle.participants[*index].kind == 0)
+                .filter(|index| battle.participants[*index].kind == PARTICIPANT_KIND_STARTER)
                 .collect();
             let mut lowest = own_starters.clone();
             lowest.sort_by(|left, right| {
@@ -5292,11 +5220,11 @@ pub extern "C" fn battle_tipoff(handle: u32) -> u32 {
                 battle.participants[to].takeover_by = from as i32;
                 battle_rollup_trigger(battle, owner as i32, MUT_HOSTILE_TAKEOVER);
                 let sequence = battle.push_event(EV_HOSTILE_TAKEOVER);
-                battle.set_event(sequence, 5, 0.0);
-                battle.set_event(sequence, 6, owner as f64);
-                battle.set_event(sequence, 7, side as f64);
-                battle.set_event(sequence, 8, from as f64);
-                battle.set_event(sequence, 9, to as f64);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, 0.0);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, owner as f64);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD2, side as f64);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD3, from as f64);
+                battle.set_event(sequence, BATTLE_EVENT_PAYLOAD4, to as f64);
             }
         }
     }
@@ -5307,7 +5235,7 @@ pub extern "C" fn battle_tipoff(handle: u32) -> u32 {
             .copied()
             .find(|index| {
                 let participant = &battle.participants[*index];
-                participant.kind == 0 && participant.has(MUT_OOPS_ALL_CENTERS)
+                participant.kind == PARTICIPANT_KIND_STARTER && participant.has(MUT_OOPS_ALL_CENTERS)
             });
         let Some(owner) = owner else { continue };
         battle.teams[side].centers_owner = owner as i32;
@@ -5315,23 +5243,23 @@ pub extern "C" fn battle_tipoff(handle: u32) -> u32 {
             .participants
             .iter()
             .copied()
-            .filter(|index| battle.participants[*index].kind == 0)
+            .filter(|index| battle.participants[*index].kind == PARTICIPANT_KIND_STARTER)
             .map(|index| battle.participants[index].instance.clone())
             .collect();
         resized.sort();
         battle_rollup_trigger(battle, owner as i32, MUT_OOPS_ALL_CENTERS);
         let sequence = battle.push_event(EV_OOPS_ALL_CENTERS);
-        battle.set_event(sequence, 5, 0.0);
-        battle.set_event(sequence, 6, owner as f64);
-        battle.set_event(sequence, 7, side as f64);
-        battle.set_event(sequence, 8, resized.len().min(10) as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, 0.0);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, owner as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD2, side as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD3, resized.len().min(10) as f64);
         for (index, id) in resized.iter().take(10).enumerate() {
             let participant_index = battle
                 .participants
                 .iter()
                 .position(|participant| participant.instance == *id)
                 .unwrap_or(0);
-            battle.set_event(sequence, 9 + index, participant_index as f64);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD4 + index, participant_index as f64);
         }
     }
     battle_rebuild_all(handle);
@@ -5363,7 +5291,7 @@ pub extern "C" fn battle_open(handle: u32) -> u32 {
         unsafe { if rng_chance(0.5) != 0 { 0 } else { 1 } }
     };
     let event = battle.push_event(EV_PERIOD_START);
-    battle.set_event(event, 4, 0.0);
+    battle.set_event(event, BATTLE_EVENT_CLOCK_SECONDS, 0.0);
     offense
 }
 
@@ -5379,7 +5307,7 @@ pub extern "C" fn battle_begin_period(handle: u32, period: u32, _seconds: f64) -
     battle.teams[0].period_points.push(0.0);
     battle.teams[1].period_points.push(0.0);
     let event = battle.push_event(EV_PERIOD_START);
-    battle.set_event(event, 4, 0.0);
+    battle.set_event(event, BATTLE_EVENT_CLOCK_SECONDS, 0.0);
     0
 }
 
@@ -5391,8 +5319,8 @@ pub extern "C" fn battle_end_period(handle: u32) -> f64 {
     let home = battle.side_points(0);
     let away = battle.side_points(1);
     let sequence = battle.push_event(EV_PERIOD_END);
-    battle.set_event(sequence, 5, home);
-    battle.set_event(sequence, 6, away);
+    battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, home);
+    battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, away);
     home - away
 }
 
@@ -5406,8 +5334,8 @@ pub extern "C" fn battle_begin_possession(handle: u32, possession_id: u32, offen
 
     battle.coverage.valid = false;
     let sequence = battle.push_event(EV_POSSESSION_START);
-    battle.set_event(sequence, 5, possession_id as f64);
-    battle.set_event(sequence, 6, offense as f64);
+    battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, possession_id as f64);
+    battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, offense as f64);
     let aprons = battle.aprons.clone();
     for apron in aprons {
         apron_begin(apron as u32, offense);
@@ -5422,10 +5350,10 @@ pub extern "C" fn battle_begin_possession(handle: u32, possession_id: u32, offen
                     battle.participants[index].heat_armed_at = -1;
                     battle.participants[index].fg_streak = 0;
                     let event = battle.push_event(EV_HEAT_CHECK);
-                    battle.set_event(event, 5, 2.0);
-                    battle.set_event(event, 6, index as f64);
-                    battle.set_event(event, 7, team_index as f64);
-                    battle.set_event(event, 8, -1.0);
+                    battle.set_event(event, BATTLE_EVENT_PAYLOAD0, 2.0);
+                    battle.set_event(event, BATTLE_EVENT_PAYLOAD1, index as f64);
+                    battle.set_event(event, BATTLE_EVENT_PAYLOAD2, team_index as f64);
+                    battle.set_event(event, BATTLE_EVENT_PAYLOAD3, -1.0);
                 }
             }
             let participant = &battle.participants[index];
@@ -5436,11 +5364,11 @@ pub extern "C" fn battle_begin_possession(handle: u32, possession_id: u32, offen
                     battle.participants[index].bounty_armed = false;
                     battle.participants[index].bounty_armed_at = -1;
                     let event = battle.push_event(EV_BOUNTY);
-                    battle.set_event(event, 5, 2.0);
-                    battle.set_event(event, 6, index as f64);
-                    battle.set_event(event, 7, team_index as f64);
-                    battle.set_event(event, 8, -1.0);
-                    battle.set_event(event, 9, -1.0);
+                    battle.set_event(event, BATTLE_EVENT_PAYLOAD0, 2.0);
+                    battle.set_event(event, BATTLE_EVENT_PAYLOAD1, index as f64);
+                    battle.set_event(event, BATTLE_EVENT_PAYLOAD2, team_index as f64);
+                    battle.set_event(event, BATTLE_EVENT_PAYLOAD3, -1.0);
+                    battle.set_event(event, BATTLE_EVENT_PAYLOAD4, -1.0);
                 }
             }
         }
@@ -5461,11 +5389,11 @@ fn battle_end_possession_inner(handle: u32, offense: usize) {
         }
         battle.participants[index].putback_armed_at = -1;
         let sequence = battle.push_event(EV_PUTBACK);
-        battle.set_event(sequence, 5, 2.0);
-        battle.set_event(sequence, 6, index as f64);
-        battle.set_event(sequence, 7, team_index as f64);
-        battle.set_event(sequence, 8, arm as f64);
-        battle.set_event(sequence, 9, -1.0);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, 2.0);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, index as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD2, team_index as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD3, arm as f64);
+        battle.set_event(sequence, BATTLE_EVENT_PAYLOAD4, -1.0);
     }
     battle.coverage.valid = false;
     battle.rushed_extra_side = -1;
@@ -5512,10 +5440,10 @@ pub extern "C" fn battle_expire_extra(handle: u32) {
                 }
             }
             let sequence = battle.push_event(EV_EXTRA_POSSESSION);
-            battle.set_event(sequence, 5, 2.0);
-            battle.set_event(sequence, 6, owner as f64);
-            battle.set_event(sequence, 7, side as f64);
-            battle.set_event(sequence, 8, -1.0);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, 2.0);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, owner as f64);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD2, side as f64);
+            battle.set_event(sequence, BATTLE_EVENT_PAYLOAD3, -1.0);
         }
     }
 }
@@ -5537,10 +5465,10 @@ pub extern "C" fn battle_consume_extra(handle: u32, side: u32) -> i32 {
     }
     battle.rushed_extra_side = side as i32;
     let sequence = battle.push_event(EV_EXTRA_POSSESSION);
-    battle.set_event(sequence, 5, 1.0);
-    battle.set_event(sequence, 6, owner as f64);
-    battle.set_event(sequence, 7, side as f64);
-    battle.set_event(sequence, 8, battle.possession_id as f64 + 1.0);
+    battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, 1.0);
+    battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, owner as f64);
+    battle.set_event(sequence, BATTLE_EVENT_PAYLOAD2, side as f64);
+    battle.set_event(sequence, BATTLE_EVENT_PAYLOAD3, battle.possession_id as f64 + 1.0);
     owner
 }
 
@@ -5844,7 +5772,7 @@ fn battle_round_court_seconds(battle: &Battle, game_seconds: f64) -> (Vec<f64>, 
             .iter()
             .enumerate()
             .filter(|(_, participant)| {
-                participant.team == side && participant.kind != 2 && participant.slot_index == slot
+                participant.team == side && participant.kind != PARTICIPANT_KIND_CLONE && participant.slot_index == slot
             })
             .map(|(index, _)| index)
             .collect();
@@ -5872,7 +5800,7 @@ fn battle_round_court_seconds(battle: &Battle, game_seconds: f64) -> (Vec<f64>, 
         .participants
         .iter()
         .enumerate()
-        .filter(|(_, participant)| participant.kind == 2 && participant.started)
+        .filter(|(_, participant)| participant.kind == PARTICIPANT_KIND_CLONE && participant.started)
         .map(|(index, _)| seconds[index])
         .sum();
     (seconds, clone_seconds)
@@ -5884,23 +5812,23 @@ fn battle_highlights(battle: &Battle) -> Vec<[f64; HIGHLIGHT_FIELDS]> {
         if highlights.len() >= MAX_HIGHLIGHTS {
             break;
         }
-        let addend_count = entry[12] as usize;
-        let multiplier_count = entry[13] as usize;
+        let addend_count = entry[BATTLE_SCORING_ADDEND_COUNT] as usize;
+        let multiplier_count = entry[BATTLE_SCORING_MULTIPLIER_COUNT] as usize;
         if addend_count == 0 && multiplier_count == 0 {
             continue;
         }
         let source = if addend_count > 0 {
-            entry[20] as usize
+            entry[BATTLE_SCORING_ADDENDS] as usize
         } else {
-            entry[36] as usize
+            entry[BATTLE_SCORING_MULTIPLIERS] as usize
         };
         let mut record = [0.0; HIGHLIGHT_FIELDS];
-        record[0] = 0.0;
-        record[1] = entry[2];
-        record[2] = entry[3];
-        record[3] = entry[7];
-        record[4] = mutation_of_source(source) as f64;
-        record[5] = entry[10] - entry[9];
+        record[BATTLE_HIGHLIGHT_RECORD_KIND] = BATTLE_HIGHLIGHT_KIND_MUTATION as f64;
+        record[BATTLE_HIGHLIGHT_RECORD_PERIOD] = entry[BATTLE_SCORING_PERIOD];
+        record[BATTLE_HIGHLIGHT_RECORD_CLOCK_SECONDS] = entry[BATTLE_SCORING_CLOCK_SECONDS];
+        record[BATTLE_HIGHLIGHT_RECORD_PARTICIPANT_INDEX] = entry[BATTLE_SCORING_ACTOR_INDEX];
+        record[BATTLE_HIGHLIGHT_RECORD_MUTATION_INDEX] = mutation_of_source(source) as f64;
+        record[BATTLE_HIGHLIGHT_RECORD_POINTS_DELTA] = entry[BATTLE_SCORING_POINTS] - entry[BATTLE_SCORING_NOMINAL_POINTS];
         highlights.push(record);
     }
     for team_index in 0..2 {
@@ -5912,26 +5840,26 @@ fn battle_highlights(battle: &Battle) -> Vec<[f64; HIGHLIGHT_FIELDS]> {
             if highlights.len() >= MAX_HIGHLIGHTS {
                 break;
             }
-            let fouled_out = (participant.kind == 0 && participant.replaced)
-                || (participant.kind == 2 && participant.clone_exited);
+            let fouled_out = (participant.kind == PARTICIPANT_KIND_STARTER && participant.replaced)
+                || (participant.kind == PARTICIPANT_KIND_CLONE && participant.clone_exited);
             if fouled_out {
                 let mut record = [0.0; HIGHLIGHT_FIELDS];
-                record[0] = 1.0;
-                record[1] = battle.period as f64;
-                record[2] = 0.0;
-                record[3] = index as f64;
-                record[4] = -1.0;
-                record[5] = 0.0;
+                record[BATTLE_HIGHLIGHT_RECORD_KIND] = BATTLE_HIGHLIGHT_KIND_FOUL_OUT as f64;
+                record[BATTLE_HIGHLIGHT_RECORD_PERIOD] = battle.period as f64;
+                record[BATTLE_HIGHLIGHT_RECORD_CLOCK_SECONDS] = 0.0;
+                record[BATTLE_HIGHLIGHT_RECORD_PARTICIPANT_INDEX] = index as f64;
+                record[BATTLE_HIGHLIGHT_RECORD_MUTATION_INDEX] = -1.0;
+                record[BATTLE_HIGHLIGHT_RECORD_POINTS_DELTA] = 0.0;
                 highlights.push(record);
             }
         }
     }
     let mut totals = [[0.0f64; 40]; 2];
     for entry in &battle.scoring {
-        let side = entry[5] as usize;
-        let period = entry[2] as usize - 1;
+        let side = entry[BATTLE_SCORING_SIDE] as usize;
+        let period = entry[BATTLE_SCORING_PERIOD] as usize - 1;
         if side < 2 && period < 40 {
-            totals[side][period] += entry[10];
+            totals[side][period] += entry[BATTLE_SCORING_POINTS];
         }
     }
     for side in 0..2 {
@@ -5944,12 +5872,12 @@ fn battle_highlights(battle: &Battle) -> Vec<[f64; HIGHLIGHT_FIELDS]> {
             .position(|value| *value < 0.0)
         {
             let mut record = [0.0; HIGHLIGHT_FIELDS];
-            record[0] = 2.0;
-            record[1] = position as f64 + 1.0;
-            record[2] = 0.0;
-            record[3] = -1.0;
-            record[4] = -1.0;
-            record[5] = totals[side][position];
+            record[BATTLE_HIGHLIGHT_RECORD_KIND] = BATTLE_HIGHLIGHT_KIND_NEGATIVE_SCORE as f64;
+            record[BATTLE_HIGHLIGHT_RECORD_PERIOD] = position as f64 + 1.0;
+            record[BATTLE_HIGHLIGHT_RECORD_CLOCK_SECONDS] = 0.0;
+            record[BATTLE_HIGHLIGHT_RECORD_PARTICIPANT_INDEX] = -1.0;
+            record[BATTLE_HIGHLIGHT_RECORD_MUTATION_INDEX] = -1.0;
+            record[BATTLE_HIGHLIGHT_RECORD_POINTS_DELTA] = totals[side][position];
             highlights.push(record);
         }
     }
@@ -5965,9 +5893,9 @@ pub extern "C" fn battle_finalize(handle: u32, game_seconds: f64) -> u32 {
     let home = battle.side_points(0);
     let away = battle.side_points(1);
     let sequence = battle.push_event(EV_GAME_END);
-    battle.set_event(sequence, 5, home);
-    battle.set_event(sequence, 6, away);
-    battle.set_event(sequence, 7, if home > away { 0.0 } else { 1.0 });
+    battle.set_event(sequence, BATTLE_EVENT_PAYLOAD0, home);
+    battle.set_event(sequence, BATTLE_EVENT_PAYLOAD1, away);
+    battle.set_event(sequence, BATTLE_EVENT_PAYLOAD2, if home > away { 0.0 } else { 1.0 });
     let (seconds, _clone_seconds) = battle_round_court_seconds(battle, game_seconds);
     let highlights = battle_highlights(battle);
     let rollups: Vec<[f64; ROLLUP_FIELDS]> = {
@@ -5990,23 +5918,25 @@ pub extern "C" fn battle_finalize(handle: u32, game_seconds: f64) -> u32 {
                     }
                     let counters = participant.rollup[mutation];
                     let mut record = [0.0; ROLLUP_FIELDS];
-                    record[0] = index as f64;
-                    record[1] = mutation as f64;
-                    record[2] = side as f64;
-                    for field in 0..9 {
-                        record[3 + field] = counters[field];
+                    record[BATTLE_ROLLUP_RECORD_OWNER_INDEX] = index as f64;
+                    record[BATTLE_ROLLUP_RECORD_MUTATION_INDEX] = mutation as f64;
+                    record[BATTLE_ROLLUP_RECORD_SIDE] = side as f64;
+                    for field in 0..ROLLUP_COUNTER_FIELDS {
+                        record[BATTLE_ROLLUP_RECORD_COUNTERS + field] = counters[field];
                     }
-                    record[12] = if mutation == MUT_BODY_SNATCHER || mutation == MUT_FUSION_DANCE {
-                        active_seconds
-                    } else {
-                        0.0
-                    };
-                    record[13] = if mutation == MUT_THE_GREAT_EQUALIZER {
-                        active_seconds
-                    } else {
-                        0.0
-                    };
-                    record[14] = active_seconds;
+                    record[BATTLE_ROLLUP_RECORD_SWAP_SECONDS] =
+                        if mutation == MUT_BODY_SNATCHER || mutation == MUT_FUSION_DANCE {
+                            active_seconds
+                        } else {
+                            0.0
+                        };
+                    record[BATTLE_ROLLUP_RECORD_CAP_SECONDS] =
+                        if mutation == MUT_THE_GREAT_EQUALIZER {
+                            active_seconds
+                        } else {
+                            0.0
+                        };
+                    record[BATTLE_ROLLUP_RECORD_ACTIVE_SECONDS] = active_seconds;
                     records.push(record);
                     if records.len() >= MAX_ROLLUPS {
                         break;
@@ -6024,52 +5954,54 @@ pub extern "C" fn battle_finalize(handle: u32, game_seconds: f64) -> u32 {
     };
     let scratch = battle_scratch();
     let mut cursor;
-    scratch[0] = 2.0;
-    scratch[1] = battle.participants.len() as f64;
-    scratch[2] = rollups.len() as f64;
-    scratch[3] = highlights.len() as f64;
-    scratch[4] = battle.events.len() as f64;
-    scratch[5] = battle.scoring.len() as f64;
-    scratch[6] = battle.period as f64;
-    scratch[7] = 44.0;
-    scratch[8] = PARTICIPANT_RECORD_FIELDS as f64;
-    scratch[9] = ROLLUP_FIELDS as f64;
-    scratch[10] = HIGHLIGHT_FIELDS as f64;
-    cursor = 16;
+    scratch[BATTLE_OUTPUT_TEAM_COUNT] = 2.0;
+    scratch[BATTLE_OUTPUT_PARTICIPANT_COUNT] = battle.participants.len() as f64;
+    scratch[BATTLE_OUTPUT_ROLLUP_COUNT] = rollups.len() as f64;
+    scratch[BATTLE_OUTPUT_HIGHLIGHT_COUNT] = highlights.len() as f64;
+    scratch[BATTLE_OUTPUT_EVENT_COUNT] = battle.events.len() as f64;
+    scratch[BATTLE_OUTPUT_SCORING_COUNT] = battle.scoring.len() as f64;
+    scratch[BATTLE_OUTPUT_PERIOD] = battle.period as f64;
+    scratch[BATTLE_OUTPUT_TEAM_RECORD_FIELDS] = TEAM_RECORD_FIELDS as f64;
+    scratch[BATTLE_OUTPUT_PARTICIPANT_RECORD_FIELDS] = PARTICIPANT_RECORD_FIELDS as f64;
+    scratch[BATTLE_OUTPUT_ROLLUP_FIELDS] = ROLLUP_FIELDS as f64;
+    scratch[BATTLE_OUTPUT_HIGHLIGHT_FIELDS] = HIGHLIGHT_FIELDS as f64;
+    cursor = BATTLE_OUTPUT_HEADER_DOUBLES;
     for side in 0..2 {
         let base = cursor;
         let stats = battle.teams[side].stats;
-        scratch[base] = side as f64;
-        scratch[base + 1] = battle.side_points(side);
+        scratch[base + BATTLE_TEAM_RECORD_SIDE] = side as f64;
+        scratch[base + BATTLE_TEAM_RECORD_POINTS] = battle.side_points(side);
         for field in 0..STAT_FIELDS {
-            scratch[base + 2 + field] = stats[field];
+            scratch[base + BATTLE_TEAM_RECORD_STATS + field] = stats[field];
         }
-        scratch[base + 42] = battle.team_bonus_points(side);
-        scratch[base + 43] = 5.0 * game_seconds
+        scratch[base + BATTLE_TEAM_RECORD_TEAM_BONUS_POINTS] = battle.team_bonus_points(side);
+        scratch[base + BATTLE_TEAM_RECORD_COURT_SECONDS] = 5.0 * game_seconds
             + battle
                 .participants
                 .iter()
                 .enumerate()
-                .filter(|(_, p)| p.team == side && p.kind == 2 && p.started)
+                .filter(|(_, p)| p.team == side && p.kind == PARTICIPANT_KIND_CLONE && p.started)
                 .map(|(i, _)| seconds[i])
                 .sum::<f64>();
-        cursor += 44;
+        cursor += TEAM_RECORD_FIELDS;
     }
     for index in 0..battle.participants.len() {
         let participant = &battle.participants[index];
         let base = cursor;
-        scratch[base] = index as f64;
-        scratch[base + 1] = participant.kind as f64;
-        scratch[base + 2] = participant.slot_index as f64;
-        scratch[base + 3] = participant.owner as f64;
-        scratch[base + 4] = seconds[index];
-        scratch[base + 5] = participant.charged_fouls as f64;
-        scratch[base + 6] = participant.started as u32 as f64;
-        scratch[base + 7] = participant.replaced as u32 as f64;
-        scratch[base + 8] = participant.clone_exited as u32 as f64;
-        scratch[base + 9] = battle.participant_points(index);
+        scratch[base + BATTLE_PARTICIPANT_RECORD_PARTICIPANT_INDEX] = index as f64;
+        scratch[base + BATTLE_PARTICIPANT_RECORD_KIND] = participant.kind as f64;
+        scratch[base + BATTLE_PARTICIPANT_RECORD_SLOT_INDEX] = participant.slot_index as f64;
+        scratch[base + BATTLE_PARTICIPANT_RECORD_OWNER_INDEX] = participant.owner as f64;
+        scratch[base + BATTLE_PARTICIPANT_RECORD_ACTIVE_SECONDS] = seconds[index];
+        scratch[base + BATTLE_PARTICIPANT_RECORD_CHARGED_FOULS] =
+            participant.charged_fouls as f64;
+        scratch[base + BATTLE_PARTICIPANT_RECORD_STARTED] = participant.started as u32 as f64;
+        scratch[base + BATTLE_PARTICIPANT_RECORD_REPLACED] = participant.replaced as u32 as f64;
+        scratch[base + BATTLE_PARTICIPANT_RECORD_CLONE_EXITED] =
+            participant.clone_exited as u32 as f64;
+        scratch[base + BATTLE_PARTICIPANT_RECORD_POINTS] = battle.participant_points(index);
         for field in 0..STAT_FIELDS {
-            scratch[base + 10 + field] = participant.stats[field];
+            scratch[base + BATTLE_PARTICIPANT_RECORD_STATS + field] = participant.stats[field];
         }
         cursor += PARTICIPANT_RECORD_FIELDS;
     }
@@ -6094,8 +6026,8 @@ pub extern "C" fn battle_finalize(handle: u32, game_seconds: f64) -> u32 {
             scratch[cursor] = battle
                 .scoring
                 .iter()
-                .filter(|entry| entry[5] as usize == side && entry[2] as usize == period + 1)
-                .map(|entry| entry[10])
+                .filter(|entry| entry[BATTLE_SCORING_SIDE] as usize == side && entry[BATTLE_SCORING_PERIOD] as usize == period + 1)
+                .map(|entry| entry[BATTLE_SCORING_POINTS])
                 .fold(0.0, |total, points| total + points);
             cursor += 1;
         }

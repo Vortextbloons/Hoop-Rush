@@ -57,6 +57,9 @@ import {
 import { HoopRushDatabase } from './dexie.ts';
 import { DexieProfileRepository } from './profile.ts';
 import {
+  assertExpectedRevision,
+  assertOutcomeIdentity,
+  assertOutcomeRevisions,
   classifyAdvance,
   readStoredCommand,
   SaveConflictError,
@@ -542,10 +545,11 @@ export class DexieHavocRepository {
 
   async applyOutcome(input: HavocApplyOutcomeInput): Promise<HavocCommandResult> {
     const result = parseInput(havocCommandResultSchema, input.outcome.result, 'outcome result');
-    invariant(
-      input.expectedRevision === result.revisionBefore,
-      'commit expected revision does not match the outcome receipt',
-    );
+    assertExpectedRevision({
+      expectedRevision: input.expectedRevision,
+      revisionBefore: result.revisionBefore,
+      fail: integrityError,
+    });
     const command =
       input.command === undefined
         ? null
@@ -556,35 +560,28 @@ export class DexieHavocRepository {
       result.status === 'accepted',
     );
     const state = parsedState.state;
-    invariant(
-      command === null ||
-        (command.commandId === result.commandId && command.runId === result.runId),
-      'command envelope does not match the outcome result',
-    );
-    invariant(
-      state.runId === result.runId,
-      'outcome state run id does not match the outcome result',
-    );
-    const accepted = result.status === 'accepted';
-    if (accepted) {
-      invariant(
-        result.revisionAfter > result.revisionBefore,
-        'accepted commands must advance the run revision',
-      );
-      invariant(
-        state.revision === result.revisionAfter,
-        'accepted outcome state revision does not match the outcome result',
-      );
-    } else {
-      invariant(
-        result.revisionAfter === result.revisionBefore,
-        'rejected commands must not change the run revision',
-      );
-      invariant(
-        state.revision === result.revisionBefore,
-        'rejected outcome state revision does not match the outcome result',
-      );
-    }
+    assertOutcomeIdentity({
+      result,
+      commandId: command?.commandId ?? null,
+      commandRunId: command?.runId ?? null,
+      stateRunId: state.runId,
+      messages: {
+        envelope: 'command envelope does not match the outcome result',
+        stateRun: 'outcome state run id does not match the outcome result',
+      },
+      fail: integrityError,
+    });
+    const accepted = assertOutcomeRevisions({
+      result,
+      stateRevision: state.revision,
+      messages: {
+        acceptedAdvance: 'accepted commands must advance the run revision',
+        acceptedState: 'accepted outcome state revision does not match the outcome result',
+        rejected: 'rejected commands must not change the run revision',
+        rejectedState: 'rejected outcome state revision does not match the outcome result',
+      },
+      fail: integrityError,
+    });
     const game = input.game === undefined ? null : parseGameArtifact(input.game);
     const tape = input.tape === undefined ? null : parseTapeArtifact(input.tape);
     const comparison = parseOptionalRecord(
@@ -718,15 +715,10 @@ export class DexieHavocRepository {
           await this.db.havocGames.put(storedGameOf(result.runId, game, now));
           const bindingId = `havoc:${result.runId}`;
           if (game.result.variant === 'havoc' && (await this.db.profileBindings.get(bindingId))) {
-            const side = game.result.humanSide;
-            await new DexieProfileRepository(this.db).recordGame(
+            await this.recordProfileGame(
+              new DexieProfileRepository(this.db),
               bindingId,
-              String(game.result.gameNumber),
-              {
-                won: game.result.winner === side,
-                multiplayer: false,
-                players: game.result[side].participants,
-              },
+              game.result,
             );
           }
         }
@@ -753,18 +745,15 @@ export class DexieHavocRepository {
         if (finishedHavoc || completedComparison) {
           const bindingId = `havoc:${result.runId}`;
           if (await this.db.profileBindings.get(bindingId)) {
-            const havocGames = finishedHavoc ? await this.listRunGames(result.runId, 'havoc') : [];
-            const facts = havocAchievementFactsFromRun({
-              totals: acceptedState.havocAggregate,
-              starters: finishedHavoc ? (acceptedState.locked?.human.starters ?? []) : [],
-              havocGames: havocGames.map((gameResult) => ({ result: gameResult })),
-              comparison: completedComparison,
-            });
-            await new DexieProfileRepository(this.db).awardAchievements(
+            await this.awardHavocCompletion({
+              profiles: new DexieProfileRepository(this.db),
               bindingId,
-              finishedHavoc ? 'season' : 'comparison',
-              evaluateHavocAchievements(facts),
-            );
+              runId: result.runId,
+              state: acceptedState,
+              eventId: finishedHavoc ? 'season' : 'comparison',
+              comparison: completedComparison,
+              includeSeasonGames: finishedHavoc,
+            });
           }
         }
         if (archiveSnapshot || targetCompleted !== null) {
@@ -898,22 +887,18 @@ export class DexieHavocRepository {
       if (variant === 'havoc' && (await this.db.profileBindings.get(bindingId))) {
         const profiles = new DexieProfileRepository(this.db);
         for (const commit of commits) {
-          const side = commit.game.result.humanSide;
-          await profiles.recordGame(bindingId, String(commit.game.result.gameNumber), {
-            won: commit.game.result.winner === side,
-            multiplayer: false,
-            players: commit.game.result[side].participants,
-          });
+          await this.recordProfileGame(profiles, bindingId, commit.game.result);
         }
         if (finalCursor === HAVOC_GAME_COUNT) {
-          const havocGames = await this.listRunGames(runId, 'havoc');
-          const facts = havocAchievementFactsFromRun({
-            totals: acceptedState.havocAggregate,
-            starters: acceptedState.locked?.human.starters ?? [],
-            havocGames: havocGames.map((gameResult) => ({ result: gameResult })),
+          await this.awardHavocCompletion({
+            profiles,
+            bindingId,
+            runId,
+            state: acceptedState,
+            eventId: 'season',
             comparison: null,
+            includeSeasonGames: true,
           });
-          await profiles.awardAchievements(bindingId, 'season', evaluateHavocAchievements(facts));
         }
       }
 
@@ -1028,6 +1013,50 @@ export class DexieHavocRepository {
     return parsed === null
       ? null
       : { state: await this.hydrateState(parsed.state), report: parsed.report };
+  }
+
+  private async recordProfileGame(
+    profiles: DexieProfileRepository,
+    bindingId: string,
+    result: HavocGameResult,
+  ): Promise<void> {
+    const side = result.humanSide;
+    await profiles.recordGame(bindingId, String(result.gameNumber), {
+      won: result.winner === side,
+      multiplayer: false,
+      players: result[side].participants,
+    });
+  }
+
+  /**
+   * Awards the season/comparison achievements for a finished Havoc run.
+   * Season facts need the stored games (read inside the caller's transaction,
+   * after the final game row was written); a comparison-only award evaluates
+   * against the completed comparison alone.
+   */
+  private async awardHavocCompletion(input: {
+    profiles: DexieProfileRepository;
+    bindingId: string;
+    runId: string;
+    state: HavocRunState;
+    eventId: 'season' | 'comparison';
+    comparison: HavocComparison | null | undefined;
+    includeSeasonGames: boolean;
+  }): Promise<void> {
+    const havocGames = input.includeSeasonGames
+      ? await this.listRunGames(input.runId, 'havoc')
+      : [];
+    const facts = havocAchievementFactsFromRun({
+      totals: input.state.havocAggregate,
+      starters: input.includeSeasonGames ? (input.state.locked?.human.starters ?? []) : [],
+      havocGames: havocGames.map((gameResult) => ({ result: gameResult })),
+      comparison: input.comparison,
+    });
+    await input.profiles.awardAchievements(
+      input.bindingId,
+      input.eventId,
+      evaluateHavocAchievements(facts),
+    );
   }
 
   private readCommandRow(commandId: string): Promise<StoredHavocCommandRow | null> {

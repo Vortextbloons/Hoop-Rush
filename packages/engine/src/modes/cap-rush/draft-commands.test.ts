@@ -7,6 +7,7 @@ import {
   capRushDraftStateSchema,
   commandIdSchema,
 } from '@hoop-rush/data-contracts';
+import { adaptCapRushCatalog, buildCapRushCatalogIndex } from './catalog.ts';
 import { applyCapRushCommand } from './draft-commands.ts';
 import { capRushOfferLegalCardIds } from './feasibility.ts';
 import { generateCapRushOffer } from './offers.ts';
@@ -206,6 +207,26 @@ describe('cap rush five-round draft', () => {
     expect(outcome.result.status).toBe('rejected');
     expect(outcome.result.rejection?.code).toBe('stale-revision');
     expect(outcome.state).toBe(setup.state);
+  });
+
+  it('throws when the loaded catalog source differs from the draft', () => {
+    const setup = capRushTestSetup({});
+    const mismatched = buildCapRushCatalogIndex(
+      adaptCapRushCatalog(setup.catalog, { ...setup.source, catalogHash: 'f'.repeat(64) }),
+    );
+    expect(() =>
+      applyCapRushCommand(
+        setup.state,
+        {
+          command: 'choose-cap-rush-position',
+          commandId: commandIdSchema.parse('cmd-catalog-mismatch'),
+          runId: setup.state.runId,
+          expectedRevision: setup.state.revision,
+          slot: 'PG',
+        },
+        { index: mismatched },
+      ),
+    ).toThrow(/catalog source mismatch/);
   });
 
   it('rejects choosing a position while an offer is open', () => {

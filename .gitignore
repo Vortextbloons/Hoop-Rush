@@ -23,7 +23,9 @@ opencode.json
 opencode.jsonc
 .opencode/
 .opencodeignore
-scripts/code-size/
+scripts/code-size/*
+!scripts/code-size/measure.py
+!scripts/code-size/test_measure.py
 # Dependencies
 node_modules/
 

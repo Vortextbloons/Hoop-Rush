@@ -55,6 +55,7 @@ import {
 import { otherSeriesParticipant, SeriesCoordinator } from '../multiplayer/series-coordinator.ts';
 import { PendingReadyCoordinator } from '../multiplayer/pending-ready.ts';
 import { CoalescedTask, intervalTickScheduler, type TickScheduler } from '../runtime/index.ts';
+import { ordinalTimeoutCommandId } from '../multiplayer/in-memory-transport-support.ts';
 import { RoomLifecycle, type RoomAttachment } from '../multiplayer/room-lifecycle.ts';
 import { isDuelBroadcastRoom, isShared82BroadcastRoom } from './room-capabilities.ts';
 import { submitFixedFiveCommand } from './command-submit.ts';
@@ -1537,7 +1538,7 @@ export class FixedFiveRoomSession {
         this.submittedTimeouts.add(key);
         void this.sendCommand(payload, {
           actor: participant,
-          commandId: `timeout-${deadline.cursor}-${String(ordinal)}`,
+          commandId: ordinalTimeoutCommandId(deadline.cursor, ordinal),
         });
         return;
       }

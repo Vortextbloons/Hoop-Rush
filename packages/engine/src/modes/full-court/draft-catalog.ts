@@ -7,21 +7,21 @@ import type {
   SeasonDraftCatalog,
 } from '@hoop-rush/data-contracts';
 import {
-  assertCapRushCatalogSourceMatches,
-  adaptCapRushCatalog,
-  buildCapRushCatalogIndex,
-  type CapRushCatalogIndex,
-} from '../cap-rush/catalog.ts';
+  assertCatalogSourceMatches,
+  adaptSourceCatalog,
+  buildCatalogIndex,
+  type SourceCatalogIndex,
+} from '../shared/catalog.ts';
 import { CAP_RUSH_MAX_OVERALL, CAP_RUSH_MIN_OVERALL } from '@hoop-rush/data-contracts';
-import { capRushSalaryDollars } from '../cap-rush/salary.ts';
+import { playerSalaryDollars } from '../shared/salary.ts';
 import { compareStrings } from '../../domain/math.ts';
 
 /**
- * Full Court drafts from the same validated historical catalog as Cap Rush, so it reuses
- * that index for player records and version identity. Full Court limits draft
- * eligibility to its run pool when one is stored in the draft.
+ * Full Court drafts from the same validated historical catalog, so it reuses
+ * the shared catalog index for player records and version identity. Full Court
+ * limits draft eligibility to its run pool when one is stored in the draft.
  */
-export type FullCourtCatalogIndex = CapRushCatalogIndex;
+export type FullCourtCatalogIndex = SourceCatalogIndex;
 
 export interface FullCourtSalaryPerson {
   readonly playerId: PlayerId;
@@ -39,17 +39,14 @@ const poolVersionSets = new WeakMap<FullCourtDraftPool, ReadonlySet<PlayerVersio
 
 export function fullCourtDraftIndexOf(
   catalog: SeasonDraftCatalog,
-  source: CapRushCatalogIndex['catalog']['source'],
+  source: SourceCatalogIndex['catalog']['source'],
 ): FullCourtCatalogIndex {
   let index = fullCourtIndexes.get(catalog);
   if (index === undefined) {
-    index = buildCapRushCatalogIndex(
-      adaptCapRushCatalog(catalog, source, true),
-      fullCourtSalaryDollarsOf,
-    );
+    index = buildCatalogIndex(adaptSourceCatalog(catalog, source, true), fullCourtSalaryDollarsOf);
     fullCourtIndexes.set(catalog, index);
   }
-  assertCapRushCatalogSourceMatches(index.catalog.source, source);
+  assertCatalogSourceMatches(index.catalog.source, source);
   return index;
 }
 
@@ -94,9 +91,9 @@ export function fullCourtEligibleCandidates(
   return eligible;
 }
 
-/** Cap Rush's salary curve and era adjustment, reused unchanged. */
+/** Shared salary curve and era adjustment, with the overall clamped to the draftable range. */
 export function fullCourtSalaryDollarsOf(player: CapRushSourcePlayer): number {
-  return capRushSalaryDollars(
+  return playerSalaryDollars(
     Math.max(CAP_RUSH_MIN_OVERALL, Math.min(CAP_RUSH_MAX_OVERALL, player.originalOverall)),
     player.seasonKey,
   );

@@ -1,86 +1,67 @@
 import type { CommandOutcome } from '@hoop-rush/data-contracts';
 
-interface CommandResultSchema<Result> {
-  parse(value: unknown): Result;
+interface CommandRef {
+  readonly commandId: string;
+  readonly runId: string;
 }
 
-interface CommandResultContext<State extends { readonly revision: number }, Result> {
-  readonly state: State;
-  readonly command: { readonly commandId: string; readonly runId: string };
+type RevisionError = 'run-mismatch' | 'phase-mismatch' | 'stale-revision';
+
+export function createCommandOutcome<
+  State extends { readonly runId: string; readonly revision: number },
+  Result,
+  Code extends string,
+>(binding: {
   readonly schemaVersion: number;
-  readonly resultSchema: CommandResultSchema<Result>;
+  readonly resultSchema: { parse(value: unknown): Result };
   readonly stateDigest: (state: State) => string;
-}
-
-export function rejectedCommandOutcome<State extends { readonly revision: number }, Result>(
-  input: CommandResultContext<State, Result> & {
-    readonly code: string;
-    readonly message: string;
-  },
-): CommandOutcome<State, Result> {
-  const result = input.resultSchema.parse({
-    schemaVersion: input.schemaVersion,
-    commandId: input.command.commandId,
-    runId: input.command.runId,
-    status: 'rejected',
-    revisionBefore: input.state.revision,
-    revisionAfter: input.state.revision,
-    stateDigest: input.stateDigest(input.state),
-    rejection: { code: input.code, message: input.message },
-  });
-  return { state: input.state, result };
-}
-
-export function acceptedCommandOutcome<State extends { readonly revision: number }, Result>(
-  input: CommandResultContext<State, Result> & { readonly nextState: State },
-): CommandOutcome<State, Result> {
-  const result = input.resultSchema.parse({
-    schemaVersion: input.schemaVersion,
-    commandId: input.command.commandId,
-    runId: input.command.runId,
-    status: 'accepted',
-    revisionBefore: input.state.revision,
-    revisionAfter: input.nextState.revision,
-    stateDigest: input.stateDigest(input.nextState),
-    rejection: null,
-  });
-  return { state: input.nextState, result };
-}
-
-interface CommandState {
-  readonly runId: string;
-  readonly revision: number;
-}
-
-interface CommandIdentity {
-  readonly command: string;
-  readonly runId: string;
-  readonly expectedRevision?: number;
-}
-
-export function validateCommandRunAndRevision<Outcome>(input: {
-  readonly state: CommandState;
-  readonly command: CommandIdentity;
-  readonly createCommand?: { readonly command: string; readonly message: string };
-  readonly reject: (
-    code: 'run-mismatch' | 'phase-mismatch' | 'stale-revision',
-    message: string,
-  ) => Outcome;
-}): Outcome | null {
-  if (input.command.runId !== input.state.runId) {
-    return input.reject(
-      'run-mismatch',
-      `command targets run ${input.command.runId}, active state is ${input.state.runId}`,
-    );
+}) {
+  function outcome(
+    state: State,
+    command: CommandRef,
+    next: State,
+    rejection: { code: Code | RevisionError; message: string } | null,
+  ): CommandOutcome<State, Result> {
+    const result = binding.resultSchema.parse({
+      schemaVersion: binding.schemaVersion,
+      commandId: command.commandId,
+      runId: command.runId,
+      status: rejection ? 'rejected' : 'accepted',
+      revisionBefore: state.revision,
+      revisionAfter: next.revision,
+      stateDigest: binding.stateDigest(next),
+      rejection,
+    });
+    return { state: next, result };
   }
-  if (input.createCommand !== undefined && input.command.command === input.createCommand.command) {
-    return input.reject('phase-mismatch', input.createCommand.message);
-  }
-  if (input.command.expectedRevision !== input.state.revision) {
-    return input.reject(
-      'stale-revision',
-      `expected revision ${String(input.command.expectedRevision)}, current revision ${String(input.state.revision)}`,
-    );
-  }
-  return null;
+
+  return {
+    accept: (state: State, command: CommandRef, next: State) => outcome(state, command, next, null),
+    reject: (state: State, command: CommandRef, code: Code, message: string) =>
+      outcome(state, command, state, { code, message }),
+    validateRunAndRevision(
+      state: State,
+      command: CommandRef & { readonly command: string; readonly expectedRevision?: number },
+      createCommand?: { readonly command: string; readonly message: string },
+    ) {
+      const reject = (code: RevisionError, message: string) =>
+        outcome(state, command, state, { code, message });
+      if (command.runId !== state.runId) {
+        return reject(
+          'run-mismatch',
+          `command targets run ${command.runId}, active state is ${state.runId}`,
+        );
+      }
+      if (createCommand && command.command === createCommand.command) {
+        return reject('phase-mismatch', createCommand.message);
+      }
+      if (command.expectedRevision !== state.revision) {
+        return reject(
+          'stale-revision',
+          `expected revision ${String(command.expectedRevision)}, current revision ${String(state.revision)}`,
+        );
+      }
+      return null;
+    },
+  };
 }

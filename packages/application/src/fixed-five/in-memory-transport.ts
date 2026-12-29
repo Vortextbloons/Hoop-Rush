@@ -31,18 +31,19 @@ import {
   commandReceipt,
   createRoomTransportMechanics,
   nowIso,
+  ordinalTimeoutCommandId,
   otherParticipantId,
-  patchMember,
+  withMemberPatch,
 } from '../multiplayer/in-memory-transport-support.ts';
-import {
-  type CommandRejectionCodes,
-  type SafeParsedSchema,
-} from '../multiplayer/command-admission.ts';
+import { type SafeParsedSchema } from '../multiplayer/command-admission.ts';
 import { isDuelBroadcastRoom, isShared82BroadcastRoom } from './room-capabilities.ts';
 import {
   autopickFallback,
+  broadcastReadiness,
   createRoomCommandRouter,
   emptyGameVotes,
+  membersReadyForGame,
+  ORDINAL_ROOM_REJECTION_CODES,
   recordGameConfirmation,
   recordGameProposal,
   verifiedGameResult,
@@ -52,22 +53,9 @@ import {
 } from '../multiplayer/in-memory-series-room.ts';
 
 /**
- * Fixed Five's published rejection codes, mapped from the shared admission
- * reasons. The 'invalid-command-id', 'actor-mismatch', and 'payload-mismatch'
- * spellings exist in Fixed Five's error-code enum but are unreachable today:
- * invalid identities fail the full-envelope check as 'illegal-move', and a
- * duplicate command ID replays the original receipt regardless of actor or
- * payload (see `applyCommand`). Milestone 3 owns normalizing those
- * divergences deliberately.
+ * Fixed Five publishes the shared ordinal-room rejection codes (see
+ * `ORDINAL_ROOM_REJECTION_CODES` in the multiplayer series room).
  */
-const FIXED_FIVE_REJECTION_CODES: CommandRejectionCodes = {
-  'invalid-command-id': 'illegal-move',
-  'payload-too-large': 'payload-too-large',
-  'actor-mismatch': 'membership',
-  'payload-mismatch': 'duplicate-command',
-  'stale-revision': 'stale-revision',
-  'illegal-payload': 'illegal-move',
-};
 
 /**
  * Fixed Five validates command identity inside its full-envelope schema, after
@@ -368,8 +356,16 @@ export function createInMemoryFixedFiveTransport(options: {
       const readyCount = record.snapshot.members.filter(
         (member) => member.nextGameReady === payload.gameNumber,
       ).length;
-      if (readyCount < 2) {
-        if (payload.auto !== true || clock() - record.updatedAt < 60_000) return 'not-ready';
+      if (
+        broadcastReadiness({
+          readyCount,
+          auto: payload.auto,
+          nowMs: clock(),
+          updatedAtMs: record.updatedAt,
+          idleMs: 60_000,
+        }) === 'blocked'
+      ) {
+        return 'not-ready';
       }
       const gameNumber = payload.gameNumber;
       pendingBroadcast = (current) => {
@@ -377,7 +373,7 @@ export function createInMemoryFixedFiveTransport(options: {
         let members = current.snapshot.members;
         const ready = members.filter((member) => member.nextGameReady === gameNumber).length;
         if (ready < 2) {
-          members = members.map((member) => ({ ...member, nextGameReady: gameNumber }));
+          members = membersReadyForGame(members, gameNumber);
         }
         current.snapshot = {
           ...current.snapshot,
@@ -564,7 +560,7 @@ export function createInMemoryFixedFiveTransport(options: {
         return parsed.success ? { success: true, data: parsed.data.payload } : { success: false };
       },
     }),
-    codes: FIXED_FIVE_REJECTION_CODES,
+    codes: ORDINAL_ROOM_REJECTION_CODES,
     maxPayloadBytes: FIXED_FIVE_ENVELOPE_MAX_BYTES,
     rejectionReceipt: (record, commandId, rejectionCode) =>
       commandReceipt(
@@ -687,14 +683,8 @@ export function createInMemoryFixedFiveTransport(options: {
   >({
     store,
     clock,
-    markOnline: (snapshot, participantId, online, atIso) => ({
-      ...snapshot,
-      members: patchMember(
-        snapshot.members,
-        participantId,
-        online ? { online, lastSeenAt: atIso } : { online },
-      ),
-    }),
+    markOnline: (snapshot, participantId, online, atIso) =>
+      withMemberPatch(snapshot, participantId, online ? { online, lastSeenAt: atIso } : { online }),
     removeGuest: (snapshot, nextCode) => ({
       ...snapshot,
       code: nextCode,
@@ -717,7 +707,7 @@ export function createInMemoryFixedFiveTransport(options: {
       }),
     deadlineAt: (deadline) => deadline.deadlineAt,
     timeoutCommandId: (deadline, commitment) =>
-      `timeout-${deadline.cursor}-${String(commitment.pickOrdinal)}`,
+      ordinalTimeoutCommandId(deadline.cursor, commitment.pickOrdinal),
     submitTimeout: (record, commitment, commandId) =>
       applyCommand({
         schemaVersion: 1,

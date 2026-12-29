@@ -15,7 +15,6 @@ import {
   LINEUP_STRUCTURE,
   PROJECTION_SLOTS,
   seedFromString,
-  seedSchema,
   type EraSimulationProfile,
   type PeakPlayerSeason,
   type ProjectionModelArtifact,
@@ -23,10 +22,11 @@ import {
   type SimulationPlayer,
   type SimulationTeam,
 } from '@hoop-rush/data-contracts';
-import { parseCount, UsageError } from '../args.ts';
+import { parseCount, parseSeed, UsageError } from '../args.ts';
 import { makeReport, type CliReport } from '../report.ts';
 import { draftFitBenchmarkReportSchema } from '../report-schemas.ts';
-import { loadPackagedData, PackagedData } from './data-loader.ts';
+import { mean } from '../stats.ts';
+import { createPackagedData } from './data-loader.ts';
 
 type OverallLineup = [
   PeakPlayerSeason,
@@ -246,17 +246,6 @@ function strategyMetric(measurement: ReturnType<typeof evaluateLineupStrength>):
   return { wins, games, winRate: games === 0 ? 0 : wins / games };
 }
 
-function average(values: readonly number[]): number {
-  return values.reduce((sum, value) => sum + value, 0) / Math.max(1, values.length);
-}
-
-function parseSeed(value: string | undefined): string {
-  const seed = value ?? seedFromString('draft-fit-benchmark-v1');
-  const parsed = seedSchema.safeParse(seed);
-  if (!parsed.success) throw new UsageError('--seed must be hex (at least 16 characters)');
-  return parsed.data;
-}
-
 export function draftFitBenchmark(args: {
   manifest?: string;
   seed?: string;
@@ -275,11 +264,13 @@ export function draftFitBenchmark(args: {
   if (refineTopN > DRAFT_FIT_REFINE_MAX) {
     throw new UsageError(`--refine-top must be <= ${String(DRAFT_FIT_REFINE_MAX)}`);
   }
-  const seed = parseSeed(args.seed);
-  const loaded = loadPackagedData(args.manifest);
-  const data = new PackagedData(loaded.manifest, loaded.dir);
+  const seed = parseSeed(
+    args.seed ?? seedFromString('draft-fit-benchmark-v1'),
+    '--seed must be hex (at least 16 characters)',
+  );
+  const data = createPackagedData(args.manifest);
   const model = data.projectionModel();
-  const refs = loaded.manifest.pools
+  const refs = data.manifest.pools
     .filter((entry) => args.era === undefined || entry.eraId === args.era)
     .filter((entry) => args.franchise === undefined || entry.franchiseId === args.franchise)
     .map((entry) => ({ franchiseId: entry.franchiseId, eraId: entry.eraId }))
@@ -370,7 +361,7 @@ export function draftFitBenchmark(args: {
     refineTopN,
     eligiblePools: refs.length,
     engineVersion: context.engineVersion,
-    dataVersion: loaded.manifest.dataVersion,
+    dataVersion: data.manifest.dataVersion,
     modelVersion: model.modelVersion,
     rows: rows.map((row) => ({
       roll: row.roll,
@@ -403,18 +394,18 @@ export function draftFitBenchmark(args: {
         wins: baselineWins,
         games: gamesPlayed,
         winRate: baselineWinRate,
-        averageRollWinRate: average(rows.map((row) => row.baseline.metric.winRate)),
+        averageRollWinRate: mean(rows.map((row) => row.baseline.metric.winRate)),
       },
       suggested: {
         wins: suggestedWins,
         games: gamesPlayed,
         winRate: suggestedWinRate,
-        averageRollWinRate: average(rows.map((row) => row.suggested.metric.winRate)),
+        averageRollWinRate: mean(rows.map((row) => row.suggested.metric.winRate)),
       },
       suggestedBetterRolls,
       highestOverallBetterRolls: baselineBetterRolls,
       tiedRolls,
-      averageWinRateDelta: average(rows.map((row) => row.deltaWinRate)),
+      averageWinRateDelta: mean(rows.map((row) => row.deltaWinRate)),
       winner:
         suggestedWinRate > baselineWinRate
           ? 'suggested'
@@ -425,7 +416,7 @@ export function draftFitBenchmark(args: {
   });
   const details = [
     `seed ${seed} · ${String(rolls)} rolls · ${String(games)} games per benchmark tier · refine top ${String(refineTopN)}`,
-    `eligible pools: ${String(refs.length)} · engine ${context.engineVersion} · data ${loaded.manifest.dataVersion} · model ${model.modelVersion}`,
+    `eligible pools: ${String(refs.length)} · engine ${context.engineVersion} · data ${data.manifest.dataVersion} · model ${model.modelVersion}`,
     ...rows.map((row) => {
       const baselineNames = row.baseline.lineup.map((player) => player.displayName).join(' / ');
       const suggestedNames = row.suggested.lineup.map((player) => player.displayName).join(' / ');

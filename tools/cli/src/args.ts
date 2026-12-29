@@ -1,4 +1,21 @@
+import { seedSchema, type Seed } from '@hoop-rush/data-contracts';
+
 export class UsageError extends Error {}
+export function parseSeed(raw: string, invalidMessage?: string): Seed {
+  const parsed = seedSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new UsageError(invalidMessage ?? `--seed must be hex (got "${raw}")`);
+  }
+  return parsed.data;
+}
+export function requireSeed(
+  raw: string | null | undefined,
+  missingMessage: string,
+  invalidMessage?: string,
+): Seed {
+  if (raw === undefined || raw === null) throw new UsageError(missingMessage);
+  return parseSeed(raw, invalidMessage);
+}
 export function parseCount(value: string | undefined, option: string, fallback: number): number {
   if (value === undefined) return fallback;
   if (!/^\d+$/.test(value)) {

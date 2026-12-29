@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { roomParticipantIdSchema } from './multiplayer-room.ts';
 import { versionLockTailShape } from './schema-primitives.ts';
 import {
   CAP_RUSH_HARD_LIMIT_DOLLARS,
@@ -31,7 +32,7 @@ export const CAP_RUSH_MULTIPLAYER_HARD_LIMIT_DOLLARS = CAP_RUSH_HARD_LIMIT_DOLLA
 export const CAP_RUSH_MULTIPLAYER_BLOCK_ENDPOINTS = [20, 40, 60, 82] as const;
 export const CAP_RUSH_MULTIPLAYER_BLOCK_COUNT = CAP_RUSH_MULTIPLAYER_BLOCK_ENDPOINTS.length;
 
-export const capRushMultiplayerSeatIdSchema = z.enum(['p1', 'p2']);
+export const capRushMultiplayerSeatIdSchema = roomParticipantIdSchema;
 export type CapRushMultiplayerSeatId = z.infer<typeof capRushMultiplayerSeatIdSchema>;
 
 export const capRushMultiplayerVariantSchema = capRushVariantSchema;

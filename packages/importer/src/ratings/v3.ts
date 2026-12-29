@@ -130,7 +130,7 @@ export function productionEvidence(
   const score = clamp(
     50 +
       (points - 22) * 0.75 +
-      (creation - 4.5) * 1.6 +
+      (creation - 4.5) * 1.25 +
       (rebounds - 2) * 1 +
       security +
       scoringSurplus * 1.5,
@@ -180,9 +180,9 @@ export function offensiveAbilityFor(
   const security =
     0.5 * ratings.ballHandling + 0.5 * clamp(100 - (tendencies.turnoverRate - 5) * 5, 0, 100);
   return (
-    0.55 * scoring +
-    0.24 * creation +
-    0.1 * security +
+    0.62 * scoring +
+    0.2 * creation +
+    0.07 * security +
     0.07 * ratings.offensiveIq +
     0.04 * ratings.offensiveRebound
   );
@@ -448,7 +448,7 @@ export function deriveRatingProfile(input: RatingProfileInput): DerivedRatingPro
   const combined = combineDomainValues(offensiveValue, defensiveValue);
   const rawBeforeRecognition = combined.score;
   const specializationContribution =
-    -Math.max(0, defensiveValue - 60) * 0.15 * clamp((75 - offensiveValue) / 15, 0, 1);
+    -Math.max(0, defensiveValue - 60) * 0.08 * clamp((75 - offensiveValue) / 15, 0, 1);
   const abilityContribution =
     combined.offenseWeight * offensiveAbility * (1 - production.weight) +
     combined.defenseWeight * defensiveValue;
@@ -503,6 +503,10 @@ export function deriveRatingProfile(input: RatingProfileInput): DerivedRatingPro
   const recognitionContribution = (offenseAward + defenseAward) * recognitionWeight;
   const minutesPerGame =
     production.sampleGames > 0 ? production.sampleMinutes / production.sampleGames : 0;
+  const roleContribution =
+    production.sampleGames > 0
+      ? -Math.min(10, Math.max(0, rawBeforeRecognition - 55) * clamp(1 - minutesPerGame / 30, 0, 1))
+      : 0;
   const teamRecordWeight = Math.min(1, minutesPerGame / 30) * production.shrinkage;
   const teamWinPct = input.teamWinPct;
   const teamRecordContribution =
@@ -513,6 +517,7 @@ export function deriveRatingProfile(input: RatingProfileInput): DerivedRatingPro
     rawBeforeRecognition +
       synergyContribution +
       weaknessContribution +
+      roleContribution +
       specializationContribution +
       impactContribution +
       recognitionContribution +
@@ -526,6 +531,7 @@ export function deriveRatingProfile(input: RatingProfileInput): DerivedRatingPro
     postseasonContribution +
     synergyContribution +
     weaknessContribution +
+    roleContribution +
     specializationContribution +
     impactContribution +
     recognitionContribution +
@@ -563,6 +569,7 @@ export function deriveRatingProfile(input: RatingProfileInput): DerivedRatingPro
       eraContribution,
       synergyContribution,
       weaknessContribution,
+      roleContribution,
       specializationContribution,
       impactContribution,
       postseasonWeight,

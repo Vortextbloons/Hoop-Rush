@@ -1,4 +1,11 @@
 import type { HavocMutationId, HavocScoringSource } from '@hoop-rush/data-contracts';
+import {
+  BATTLE_SCORING_SOURCE_ALL_OWNERS,
+  BATTLE_SCORING_SOURCE_INDEX,
+  BATTLE_SCORING_SOURCE_MUTATION_IDS,
+  BATTLE_SCORING_SOURCE_OWNERS,
+  BATTLE_SCORING_SOURCES,
+} from '../../../sim/wasm/possession-layout.gen.ts';
 
 export interface HavocFieldGoalValueInput {
   nominal: 2 | 3;
@@ -70,25 +77,13 @@ export function fieldGoalAttributions<T extends { instanceId: string }>(
     if (!ownerIds.includes(participant.instanceId)) ownerIds.push(participant.instanceId);
   };
   for (const contribution of contributions) {
+    const sourceIndex = BATTLE_SCORING_SOURCE_INDEX[contribution.source];
+    const ownerKind = BATTLE_SCORING_SOURCE_OWNERS[sourceIndex];
     const owners =
-      contribution.source === 'reverse-basketball'
-        ? reverseOwners
-        : contribution.source === 'roulette' ||
-            contribution.source === 'four-point-dunk' ||
-            contribution.source === 'second-chance-jackpot' ||
-            contribution.source === 'the-bounty' ||
-            contribution.source === 'heat-check' ||
-            contribution.source === 'cold-blooded' ||
-            contribution.source === 'triple-threat' ||
-            contribution.source === 'buzzer-bandit'
-          ? [shooter]
-          : doubleOwners;
+      ownerKind === 'reverse' ? reverseOwners : ownerKind === 'shooter' ? [shooter] : doubleOwners;
     const primary = owners[0];
     if (primary === undefined) continue;
-    if (
-      contribution.source === 'reverse-basketball' ||
-      contribution.source === 'double-or-nothing'
-    ) {
+    if (BATTLE_SCORING_SOURCE_ALL_OWNERS[sourceIndex]) {
       for (const owner of owners) pushOwner(owner);
     } else {
       pushOwner(primary);
@@ -102,17 +97,10 @@ export function fieldGoalAttributions<T extends { instanceId: string }>(
   return { ownerIds, attributions };
 }
 
-export const HAVOC_SCORING_SOURCE_MUTATION: Record<HavocScoringSource, HavocMutationId> = {
-  roulette: 'basketball-roulette',
-  'four-point-dunk': 'four-point-dunk',
-  'reverse-basketball': 'reverse-basketball',
-  'golden-assist': 'golden-assist',
-  'double-or-nothing': 'double-or-nothing',
-  'heat-check': 'heat-check',
-  'second-chance-jackpot': 'second-chance-jackpot',
-  'the-bounty': 'the-bounty',
-  'buzzer-bandit': 'buzzer-bandit',
-  'charity-casino': 'charity-casino',
-  'cold-blooded': 'cold-blooded',
-  'triple-threat': 'triple-threat',
-};
+export const HAVOC_SCORING_SOURCE_MUTATION: Record<HavocScoringSource, HavocMutationId> =
+  Object.fromEntries(
+    BATTLE_SCORING_SOURCES.map((source, index) => [
+      source,
+      BATTLE_SCORING_SOURCE_MUTATION_IDS[index] ?? source,
+    ]),
+  ) as Record<HavocScoringSource, HavocMutationId>;

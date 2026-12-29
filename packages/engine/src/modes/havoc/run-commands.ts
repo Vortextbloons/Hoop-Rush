@@ -13,24 +13,9 @@ import {
   acceptHavocCommand,
   applyHavocDraftCommand,
   rejectHavocCommand,
+  validateHavocRunAndRevision as validateRunAndRevision,
   type HavocCommandEnvironment,
 } from './draft-commands.ts';
-import { validateCommandRunAndRevision } from '../command-result.ts';
-
-function validateRunAndRevision(
-  state: HavocRunState,
-  command:
-    | HavocAcceptGameCommand
-    | HavocAcceptNormalGameCommand
-    | HavocCompleteComparisonCommand
-    | HavocAbandonRunCommand,
-): HavocCommandOutcome | null {
-  return validateCommandRunAndRevision<HavocCommandOutcome>({
-    state,
-    command,
-    reject: (code, message) => rejectHavocCommand(state, command, code, message),
-  });
-}
 
 function isFinished(state: HavocRunState): boolean {
   return state.completionState === 'complete' || state.completionState === 'abandoned';

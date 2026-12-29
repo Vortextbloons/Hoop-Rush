@@ -5,6 +5,14 @@ import type {
 } from '@hoop-rush/data-contracts';
 import { HAVOC_PERSONAL_FOUL_LIMIT, havocScoringSourceSchema } from '@hoop-rush/data-contracts';
 import { BATTLE_LEDGER_EVENT } from './battle-ledger.ts';
+import {
+  BATTLE_EVENT_PAYLOAD0,
+  BATTLE_EVENT_PAYLOAD1,
+  BATTLE_EVENT_PAYLOAD2,
+  BATTLE_EVENT_PAYLOAD3,
+  BATTLE_EVENT_PAYLOAD4,
+  BATTLE_EVENT_PAYLOAD5,
+} from '../../../sim/wasm/possession-layout.gen.ts';
 import { HAVOC_SCORING_SOURCE_MUTATION } from './battle-scoring.ts';
 import type {
   AuditFoulState,
@@ -87,17 +95,20 @@ export function auditBattleSemanticStream(
     const kind = reader.eventKind(record);
     if (kind === BATTLE_LEDGER_EVENT.freeThrowAttempt) {
       freeThrowAttempts.set(reader.eventSequence(record), {
-        made: reader.eventFlag(record, 7),
-        shooter: reader.eventHandle(record, 5),
+        made: reader.eventFlag(record, BATTLE_EVENT_PAYLOAD2),
+        shooter: reader.eventHandle(record, BATTLE_EVENT_PAYLOAD0),
       });
     } else if (kind === BATTLE_LEDGER_EVENT.shotAttempt) {
       shotAttempts.set(reader.eventSequence(record), {
-        made: reader.eventFlag(record, 9),
-        shooter: reader.eventHandle(record, 5),
+        made: reader.eventFlag(record, BATTLE_EVENT_PAYLOAD4),
+        shooter: reader.eventHandle(record, BATTLE_EVENT_PAYLOAD0),
       });
     }
     if (kind === BATTLE_LEDGER_EVENT.possessionStart) {
-      possessionOffense.set(reader.eventNumber(record, 5), reader.eventSide(record, 6));
+      possessionOffense.set(
+        reader.eventNumber(record, BATTLE_EVENT_PAYLOAD0),
+        reader.eventSide(record, BATTLE_EVENT_PAYLOAD1),
+      );
     }
   }
 
@@ -328,83 +339,86 @@ export function auditBattleSemanticStream(
       case BATTLE_LEDGER_EVENT.gameEnd:
         break;
       case BATTLE_LEDGER_EVENT.possessionStart:
-        if (reader.sideIndexOf(reader.eventSide(record, 6)) === undefined) {
+        if (reader.sideIndexOf(reader.eventSide(record, BATTLE_EVENT_PAYLOAD1)) === undefined) {
           fail('event', 'possession offense side unknown');
         }
         break;
       case BATTLE_LEDGER_EVENT.shotAttempt: {
-        const shooterHandle = reader.eventHandle(record, 5);
+        const shooterHandle = reader.eventHandle(record, BATTLE_EVENT_PAYLOAD0);
         const shooter = requireActive(shooterHandle, 'actor-eligibility');
-        const sideToken = reader.eventSide(record, 6);
+        const sideToken = reader.eventSide(record, BATTLE_EVENT_PAYLOAD1);
         if (shooter !== null && shooter.sideIndex !== reader.sideIndexOf(sideToken)) {
           fail('actor-eligibility', 'shot shooter is on the wrong side');
         }
-        const made = reader.eventFlag(record, 9);
+        const made = reader.eventFlag(record, BATTLE_EVENT_PAYLOAD4);
         const team = teamOf(sideToken);
         team.fga += 1;
         if (made) team.fgm += 1;
-        if (reader.eventNumber(record, 10) === 3) {
+        if (reader.eventNumber(record, BATTLE_EVENT_PAYLOAD5) === 3) {
           team.tpa += 1;
           if (made) team.tpm += 1;
         }
         break;
       }
       case BATTLE_LEDGER_EVENT.freeThrowAttempt: {
-        const shooter = requireActive(reader.eventHandle(record, 5), 'actor-eligibility');
-        const sideToken = reader.eventSide(record, 6);
+        const shooter = requireActive(
+          reader.eventHandle(record, BATTLE_EVENT_PAYLOAD0),
+          'actor-eligibility',
+        );
+        const sideToken = reader.eventSide(record, BATTLE_EVENT_PAYLOAD1);
         if (shooter !== null && shooter.sideIndex !== reader.sideIndexOf(sideToken)) {
           fail('actor-eligibility', 'free-throw shooter is on the wrong side');
         }
-        const made = reader.eventFlag(record, 7);
+        const made = reader.eventFlag(record, BATTLE_EVENT_PAYLOAD2);
         const team = teamOf(sideToken);
         team.fta += 1;
         if (made) team.ftm += 1;
         break;
       }
       case BATTLE_LEDGER_EVENT.rebound: {
-        const handle = reader.eventHandle(record, 5);
+        const handle = reader.eventHandle(record, BATTLE_EVENT_PAYLOAD0);
         const rebounder = requireActive(handle, 'actor-eligibility');
-        const sideToken = reader.eventSide(record, 6);
+        const sideToken = reader.eventSide(record, BATTLE_EVENT_PAYLOAD1);
         if (rebounder !== null && rebounder.sideIndex !== reader.sideIndexOf(sideToken)) {
           fail('actor-eligibility', 'rebounder is on the wrong side');
         }
         const counts = playerOf(handle);
         counts.rebounds += 1;
-        if (reader.eventFlag(record, 7)) counts.oreb += 1;
+        if (reader.eventFlag(record, BATTLE_EVENT_PAYLOAD2)) counts.oreb += 1;
         else counts.dreb += 1;
         break;
       }
       case BATTLE_LEDGER_EVENT.assist: {
-        const assisterHandle = reader.eventHandle(record, 5);
-        const scorerHandle = reader.eventHandle(record, 6);
+        const assisterHandle = reader.eventHandle(record, BATTLE_EVENT_PAYLOAD0);
+        const scorerHandle = reader.eventHandle(record, BATTLE_EVENT_PAYLOAD1);
         requireActive(assisterHandle, 'actor-eligibility');
         requireActive(scorerHandle, 'actor-eligibility');
         if (assisterHandle === scorerHandle) fail('assists', 'assist credited to the scorer');
         playerOf(assisterHandle).assists += 1;
-        teamOf(reader.eventSide(record, 7)).assists += 1;
+        teamOf(reader.eventSide(record, BATTLE_EVENT_PAYLOAD2)).assists += 1;
         break;
       }
       case BATTLE_LEDGER_EVENT.steal: {
-        const handle = reader.eventHandle(record, 5);
+        const handle = reader.eventHandle(record, BATTLE_EVENT_PAYLOAD0);
         requireActive(handle, 'actor-eligibility');
         playerOf(handle).steals += 1;
-        teamOf(reader.eventSide(record, 6)).steals += 1;
+        teamOf(reader.eventSide(record, BATTLE_EVENT_PAYLOAD1)).steals += 1;
         break;
       }
       case BATTLE_LEDGER_EVENT.block: {
-        const blockerHandle = reader.eventHandle(record, 5);
+        const blockerHandle = reader.eventHandle(record, BATTLE_EVENT_PAYLOAD0);
         requireActive(blockerHandle, 'actor-eligibility');
-        requireActive(reader.eventHandle(record, 6), 'actor-eligibility');
+        requireActive(reader.eventHandle(record, BATTLE_EVENT_PAYLOAD1), 'actor-eligibility');
         playerOf(blockerHandle).blocks += 1;
-        teamOf(reader.eventSide(record, 7)).blocks += 1;
+        teamOf(reader.eventSide(record, BATTLE_EVENT_PAYLOAD2)).blocks += 1;
         break;
       }
       case BATTLE_LEDGER_EVENT.turnover: {
-        const handle = reader.eventHandle(record, 5);
+        const handle = reader.eventHandle(record, BATTLE_EVENT_PAYLOAD0);
         requireActive(handle, 'actor-eligibility');
         turnedOver.add(sequence);
         playerOf(handle).turnovers += 1;
-        const sideToken = reader.eventSide(record, 6);
+        const sideToken = reader.eventSide(record, BATTLE_EVENT_PAYLOAD1);
         turnoversBySequence.set(sequence, { side: sideToken, player: handle });
         addCount(turnoverSide, sideToken);
         if (cancelled.has(sequence)) {
@@ -414,7 +428,7 @@ export function auditBattleSemanticStream(
         break;
       }
       case BATTLE_LEDGER_EVENT.turnoverCancelled: {
-        const originalSequence = reader.eventNumber(record, 7);
+        const originalSequence = reader.eventNumber(record, BATTLE_EVENT_PAYLOAD2);
         if (!turnedOver.has(originalSequence)) {
           fail('turnovers', 'turnover cancellation references no recorded turnover');
         }
@@ -429,7 +443,7 @@ export function auditBattleSemanticStream(
         break;
       }
       case BATTLE_LEDGER_EVENT.foul: {
-        const foulerHandle = reader.eventHandle(record, 5);
+        const foulerHandle = reader.eventHandle(record, BATTLE_EVENT_PAYLOAD0);
         const fouler = reader.participant(foulerHandle);
         if (fouler === undefined) {
           fail(
@@ -439,7 +453,7 @@ export function auditBattleSemanticStream(
           break;
         }
         requireActive(foulerHandle, 'actor-eligibility');
-        const sideToken = reader.eventSide(record, 6);
+        const sideToken = reader.eventSide(record, BATTLE_EVENT_PAYLOAD1);
         const sideIndex = reader.sideIndexOf(sideToken);
         if (fouler.sideIndex !== sideIndex) {
           fail('fouls', 'fouler is on the wrong side');
@@ -451,7 +465,7 @@ export function auditBattleSemanticStream(
         }
         state.committed += 1;
         state.charged += 1;
-        if (reader.eventNumber(record, 10) === 1) {
+        if (reader.eventNumber(record, BATTLE_EVENT_PAYLOAD5) === 1) {
           if (state.committed < HAVOC_PERSONAL_FOUL_LIMIT) {
             fail('fouls', 'technical free throw before the sixth personal foul');
           }
@@ -481,27 +495,27 @@ export function auditBattleSemanticStream(
         break;
       }
       case BATTLE_LEDGER_EVENT.foulRelief: {
-        const ownerHandle = reader.eventHandle(record, 5);
+        const ownerHandle = reader.eventHandle(record, BATTLE_EVENT_PAYLOAD0);
         const state = foulStates.get(ownerHandle);
         if (state === undefined) {
           fail('fouls', 'foul relief without a prior foul');
           break;
         }
         if (state.charged > 0) state.charged -= 1;
-        if (state.charged !== reader.eventNumber(record, 8)) {
+        if (state.charged !== reader.eventNumber(record, BATTLE_EVENT_PAYLOAD3)) {
           fail('fouls', 'foul relief charge count disagrees with the replay');
         }
         break;
       }
       case BATTLE_LEDGER_EVENT.substitution: {
-        const outHandle = reader.eventHandle(record, 5);
+        const outHandle = reader.eventHandle(record, BATTLE_EVENT_PAYLOAD0);
         const activeOut = active.has(outHandle) ? reader.participant(outHandle) : undefined;
         if (activeOut === undefined) {
           fail('actor-eligibility', 'substitution removes an inactive participant');
         } else {
           active.delete(outHandle);
         }
-        const inHandle = reader.eventHandle(record, 6);
+        const inHandle = reader.eventHandle(record, BATTLE_EVENT_PAYLOAD1);
         const incoming = reader.participant(inHandle);
         if (incoming === undefined) {
           fail('actor-eligibility', 'substitution adds an unknown participant');
@@ -527,8 +541,8 @@ export function auditBattleSemanticStream(
       }
       case BATTLE_LEDGER_EVENT.clone: {
         const outcome = reader.eventOutcome(record);
-        const ownerHandle = reader.eventHandle(record, 6);
-        const cloneHandle = reader.eventHandle(record, 7);
+        const ownerHandle = reader.eventHandle(record, BATTLE_EVENT_PAYLOAD1);
+        const cloneHandle = reader.eventHandle(record, BATTLE_EVENT_PAYLOAD2);
         if (outcome === 'entered') {
           if (cloneEntered.has(cloneHandle)) fail('clones', 'clone entered twice');
           cloneEntered.add(cloneHandle);
@@ -551,14 +565,14 @@ export function auditBattleSemanticStream(
         break;
       }
       case BATTLE_LEDGER_EVENT.shotClockViolation: {
-        const limit = reader.eventNumber(record, 7);
+        const limit = reader.eventNumber(record, BATTLE_EVENT_PAYLOAD2);
         if (limit < 1 || limit > 60) fail('clock', 'invalid shot clock limit');
-        addCount(clockViolationSide, reader.eventSide(record, 6));
+        addCount(clockViolationSide, reader.eventSide(record, BATTLE_EVENT_PAYLOAD1));
         break;
       }
       case BATTLE_LEDGER_EVENT.extraPossession: {
-        const ownerHandle = reader.eventHandle(record, 6);
-        const sideToken = reader.eventSide(record, 7);
+        const ownerHandle = reader.eventHandle(record, BATTLE_EVENT_PAYLOAD1);
+        const sideToken = reader.eventSide(record, BATTLE_EVENT_PAYLOAD2);
         const key = reader.extraPossessionKey(sideToken, ownerHandle);
         const outcome = reader.eventOutcome(record);
         if (outcome === 'queued') {
@@ -583,10 +597,10 @@ export function auditBattleSemanticStream(
         break;
       }
       case BATTLE_LEDGER_EVENT.reboundLoop: {
-        const ownerHandle = reader.eventHandle(record, 5);
-        const sideToken = reader.eventSide(record, 6);
+        const ownerHandle = reader.eventHandle(record, BATTLE_EVENT_PAYLOAD0);
+        const sideToken = reader.eventSide(record, BATTLE_EVENT_PAYLOAD1);
         const key = reader.extraPossessionKey(sideToken, ownerHandle);
-        addCount(grantCounts, key, reader.eventNumber(record, 8));
+        addCount(grantCounts, key, reader.eventNumber(record, BATTLE_EVENT_PAYLOAD3));
         const owner = reader.participant(ownerHandle);
         if (owner === undefined || !owner.mutations.has('rebound-loop')) {
           fail('extra-possessions', 'rebound loop owner does not own rebound-loop');
@@ -594,7 +608,7 @@ export function auditBattleSemanticStream(
         break;
       }
       case BATTLE_LEDGER_EVENT.timeLord: {
-        const sideToken = reader.eventSide(record, 5);
+        const sideToken = reader.eventSide(record, BATTLE_EVENT_PAYLOAD0);
         const sideIndex = reader.sideIndexOf(sideToken);
         if (sideIndex === undefined) {
           fail('time-lord', 'time-lord event side is unknown');
@@ -609,7 +623,7 @@ export function auditBattleSemanticStream(
           else opposingOwner = true;
         }
         const expected = ownOwner ? 30 : opposingOwner ? 12 : 24;
-        const fullSeconds = reader.eventNumber(record, 6);
+        const fullSeconds = reader.eventNumber(record, BATTLE_EVENT_PAYLOAD1);
         if (fullSeconds !== expected) {
           fail(
             'time-lord',
@@ -619,8 +633,8 @@ export function auditBattleSemanticStream(
         break;
       }
       case BATTLE_LEDGER_EVENT.bodySnatcher: {
-        const owner = reader.participant(reader.eventHandle(record, 6));
-        const target = reader.participant(reader.eventHandle(record, 7));
+        const owner = reader.participant(reader.eventHandle(record, BATTLE_EVENT_PAYLOAD1));
+        const target = reader.participant(reader.eventHandle(record, BATTLE_EVENT_PAYLOAD2));
         if (owner === undefined || !owner.mutations.has('body-snatcher')) {
           fail('body-snatcher', 'body-snatcher owner does not own the mutation');
         }
@@ -633,13 +647,13 @@ export function auditBattleSemanticStream(
         break;
       }
       case BATTLE_LEDGER_EVENT.greatEqualizer: {
-        const owner = reader.participant(reader.eventHandle(record, 6));
+        const owner = reader.participant(reader.eventHandle(record, BATTLE_EVENT_PAYLOAD1));
         if (owner === undefined || !owner.mutations.has('the-great-equalizer')) {
           fail('equalizer', 'equalizer owner does not own the mutation');
         }
-        const cappedCount = reader.eventNumber(record, 7);
+        const cappedCount = reader.eventNumber(record, BATTLE_EVENT_PAYLOAD2);
         for (let index = 0; index < cappedCount; index += 1) {
-          const cappedHandle = reader.eventHandle(record, 8 + index);
+          const cappedHandle = reader.eventHandle(record, BATTLE_EVENT_PAYLOAD3 + index);
           const capped = reader.participant(cappedHandle);
           if (capped === undefined) {
             fail('equalizer', `capped participant ${reader.instanceId(cappedHandle)} unknown`);
@@ -651,11 +665,11 @@ export function auditBattleSemanticStream(
       }
       case BATTLE_LEDGER_EVENT.fourPointDunk:
       case BATTLE_LEDGER_EVENT.andOneBonus:
-        requireActive(reader.eventHandle(record, 5), 'actor-eligibility');
+        requireActive(reader.eventHandle(record, BATTLE_EVENT_PAYLOAD0), 'actor-eligibility');
         break;
       case BATTLE_LEDGER_EVENT.doubleOrNothingFoul: {
-        const foulSequence = reader.eventNumber(record, 7);
-        const sideToken = reader.eventSide(record, 6);
+        const foulSequence = reader.eventNumber(record, BATTLE_EVENT_PAYLOAD2);
+        const sideToken = reader.eventSide(record, BATTLE_EVENT_PAYLOAD1);
         const foul = foulOwners.get(foulSequence);
         if (foul === undefined) {
           fail('double-or-nothing', 'extra free throw references no recorded foul');
@@ -667,7 +681,7 @@ export function auditBattleSemanticStream(
             fail('double-or-nothing', 'extra free throw without an active Double or Nothing owner');
           }
         }
-        const ownerHandle = reader.eventHandle(record, 5);
+        const ownerHandle = reader.eventHandle(record, BATTLE_EVENT_PAYLOAD0);
         const owner = requireActive(ownerHandle, 'actor-eligibility');
         if (owner !== null) {
           if (!owner.mutations.has('double-or-nothing')) {
@@ -681,20 +695,20 @@ export function auditBattleSemanticStream(
         break;
       }
       case BATTLE_LEDGER_EVENT.goldenAssist:
-        requireActive(reader.eventHandle(record, 5), 'actor-eligibility');
+        requireActive(reader.eventHandle(record, BATTLE_EVENT_PAYLOAD0), 'actor-eligibility');
         break;
       case BATTLE_LEDGER_EVENT.heatCheck:
       case BATTLE_LEDGER_EVENT.putback:
       case BATTLE_LEDGER_EVENT.bounty:
-        requireActive(reader.eventHandle(record, 6), 'actor-eligibility');
+        requireActive(reader.eventHandle(record, BATTLE_EVENT_PAYLOAD1), 'actor-eligibility');
         break;
       case BATTLE_LEDGER_EVENT.possessionRefund:
       case BATTLE_LEDGER_EVENT.roulette:
-        requireActive(reader.eventHandle(record, 5), 'actor-eligibility');
+        requireActive(reader.eventHandle(record, BATTLE_EVENT_PAYLOAD0), 'actor-eligibility');
         break;
       case BATTLE_LEDGER_EVENT.buzzerBandit: {
-        const ownerHandle = reader.eventHandle(record, 6);
-        const shooterHandle = reader.eventHandle(record, 7);
+        const ownerHandle = reader.eventHandle(record, BATTLE_EVENT_PAYLOAD1);
+        const shooterHandle = reader.eventHandle(record, BATTLE_EVENT_PAYLOAD2);
         const owner = requireActive(ownerHandle, 'actor-eligibility');
         requireActive(shooterHandle, 'actor-eligibility');
         if (owner !== null && !owner.mutations.has('buzzer-bandit')) {
@@ -706,15 +720,18 @@ export function auditBattleSemanticStream(
         break;
       }
       case BATTLE_LEDGER_EVENT.charityCasino: {
-        const owner = requireActive(reader.eventHandle(record, 6), 'actor-eligibility');
+        const owner = requireActive(
+          reader.eventHandle(record, BATTLE_EVENT_PAYLOAD1),
+          'actor-eligibility',
+        );
         if (owner !== null && !owner.mutations.has('charity-casino')) {
           fail('charity-casino', 'charity casino event without the mutation');
         }
         break;
       }
       case BATTLE_LEDGER_EVENT.fusionDance: {
-        const owner = reader.participant(reader.eventHandle(record, 6));
-        const donor = reader.participant(reader.eventHandle(record, 7));
+        const owner = reader.participant(reader.eventHandle(record, BATTLE_EVENT_PAYLOAD1));
+        const donor = reader.participant(reader.eventHandle(record, BATTLE_EVENT_PAYLOAD2));
         if (owner === undefined || !owner.mutations.has('fusion-dance')) {
           fail('fusion-dance', 'fusion dance owner does not own the mutation');
         }
@@ -727,16 +744,16 @@ export function auditBattleSemanticStream(
         break;
       }
       case BATTLE_LEDGER_EVENT.darwinism: {
-        const ownerHandle = reader.eventHandle(record, 5);
+        const ownerHandle = reader.eventHandle(record, BATTLE_EVENT_PAYLOAD0);
         const owner = requireActive(ownerHandle, 'actor-eligibility');
         if (owner !== null && !owner.mutations.has('basketball-darwinism')) {
           fail('darwinism', 'darwinism event without the mutation');
         }
-        requireActive(reader.eventHandle(record, 7), 'actor-eligibility');
+        requireActive(reader.eventHandle(record, BATTLE_EVENT_PAYLOAD2), 'actor-eligibility');
         break;
       }
       case BATTLE_LEDGER_EVENT.coldBlooded: {
-        const ownerHandle = reader.eventHandle(record, 6);
+        const ownerHandle = reader.eventHandle(record, BATTLE_EVENT_PAYLOAD1);
         const owner = reader.participant(ownerHandle);
         if (owner === undefined || !owner.mutations.has('cold-blooded')) {
           fail('cold-blooded', 'cold blooded event without the mutation');
@@ -751,7 +768,7 @@ export function auditBattleSemanticStream(
           if (
             !hasPenaltyEntry ||
             penaltySide === NOT_BONUS ||
-            penaltySide === reader.eventSide(record, 7)
+            penaltySide === reader.eventSide(record, BATTLE_EVENT_PAYLOAD2)
           ) {
             fail('cold-blooded', 'cold blooded penalty is not an opposing bonus');
           }
@@ -759,7 +776,7 @@ export function auditBattleSemanticStream(
         break;
       }
       case BATTLE_LEDGER_EVENT.tripleThreat: {
-        const ownerHandle = reader.eventHandle(record, 6);
+        const ownerHandle = reader.eventHandle(record, BATTLE_EVENT_PAYLOAD1);
         const owner = reader.participant(ownerHandle);
         if (owner === undefined || !owner.mutations.has('triple-threat')) {
           fail('triple-threat', 'triple threat event without the mutation');
@@ -771,22 +788,22 @@ export function auditBattleSemanticStream(
         break;
       }
       case BATTLE_LEDGER_EVENT.oopsAllCenters: {
-        const owner = reader.participant(reader.eventHandle(record, 6));
+        const owner = reader.participant(reader.eventHandle(record, BATTLE_EVENT_PAYLOAD1));
         if (owner === undefined || !owner.mutations.has('oops-all-centers')) {
           fail('oops-all-centers', 'oops all centers event without the mutation');
         }
-        if (reader.eventNumber(record, 8) !== 5) {
+        if (reader.eventNumber(record, BATTLE_EVENT_PAYLOAD3) !== 5) {
           fail('oops-all-centers', 'oops all centers must resize all five starters');
         }
         break;
       }
       case BATTLE_LEDGER_EVENT.hostileTakeover: {
-        const owner = reader.participant(reader.eventHandle(record, 6));
+        const owner = reader.participant(reader.eventHandle(record, BATTLE_EVENT_PAYLOAD1));
         if (owner === undefined || !owner.mutations.has('hostile-takeover')) {
           fail('hostile-takeover', 'hostile takeover event without the mutation');
         }
-        const from = reader.participant(reader.eventHandle(record, 8));
-        const to = reader.participant(reader.eventHandle(record, 9));
+        const from = reader.participant(reader.eventHandle(record, BATTLE_EVENT_PAYLOAD3));
+        const to = reader.participant(reader.eventHandle(record, BATTLE_EVENT_PAYLOAD4));
         if (from === undefined || to === undefined) {
           fail('hostile-takeover', 'hostile takeover references an unknown participant');
         } else if (owner !== undefined) {

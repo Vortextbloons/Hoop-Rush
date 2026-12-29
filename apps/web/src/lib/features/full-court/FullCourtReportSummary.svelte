@@ -1,6 +1,5 @@
 <script lang="ts">
   import type {
-    FullCourtAwardsBoard,
     FullCourtNotableMoment,
     FullCourtPlayerSeasonRow,
     FullCourtStandingsRow,
@@ -11,23 +10,17 @@
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
   import StatTile from '#lib/components/ui/StatTile.svelte';
   import type { FullCourtHistoryEntryView } from './full-court-history-presentation.ts';
-  import type { FullCourtArt } from './full-court-art.ts';
   import FullCourtGameMomentsStrip from './FullCourtGameMomentsStrip.svelte';
-  import FullCourtReportHardware from './FullCourtReportHardware.svelte';
 
   let {
     entry,
     rosterStats,
     userRow,
-    awards,
-    art = null,
     topMoments = [],
   }: {
     entry: FullCourtHistoryEntryView;
     rosterStats: readonly FullCourtPlayerSeasonRow[];
     userRow: FullCourtStandingsRow | null;
-    awards: FullCourtAwardsBoard;
-    art?: FullCourtArt | null;
     topMoments?: readonly FullCourtNotableMoment[];
   } = $props();
 
@@ -41,8 +34,6 @@
     wins + losses === 0 ? 0 : Math.round((wins / (wins + losses)) * 1000) / 10,
   );
 </script>
-
-<FullCourtReportHardware {awards} {art} />
 
 <Panel as="section" padding="md" aria-label="Season results">
   <SectionHeading

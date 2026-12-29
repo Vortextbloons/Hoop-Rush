@@ -14,6 +14,21 @@ import { gameTapeEventSchema } from './game-tape.ts';
 import { lineupSchema } from './lineup.ts';
 import { simulationPlayerSchema } from './simulation.ts';
 import { playerVersionIdSchema } from './season-identity.ts';
+import {
+  leavePayloadSchema,
+  receiptDigestSchema,
+  rematchConfirmPayloadSchema,
+  rematchRequestPayloadSchema,
+  roomBroadcastSchema,
+  roomCodeSchema,
+  roomDeadlineSchema,
+  roomMemberBaseShape,
+  roomMembershipSchema,
+  roomParticipantIdSchema,
+  roomSeriesGameSchema,
+  stringVersionLocksSchema,
+  type SharedRoomTransport,
+} from './multiplayer-room.ts';
 import { roomCommandReceiptShape } from './schema-primitives.ts';
 import { CLASSIC_ROLL_VERSION } from './versions.ts';
 import {
@@ -54,23 +69,23 @@ export const fixedFiveRoomPhaseSchema = z.enum([
   'expired',
 ]);
 export type FixedFiveRoomPhase = z.infer<typeof fixedFiveRoomPhaseSchema>;
-export const fixedFiveParticipantIdSchema = z.enum(['p1', 'p2']);
+export const fixedFiveParticipantIdSchema = roomParticipantIdSchema;
 export type FixedFiveParticipantId = z.infer<typeof fixedFiveParticipantIdSchema>;
-export const fixedFiveRoomCodeSchema = z.string().regex(/^[0-9]{4}$/);
+export const fixedFiveRoomCodeSchema = roomCodeSchema;
 export type FixedFiveRoomCode = z.infer<typeof fixedFiveRoomCodeSchema>;
-export const fixedFiveVersionLocksSchema = z.object({
-  dataVersion: z.string().min(1).max(64),
-  ratingVersion: z.string().min(1).max(64),
-  positionNormalizationVersion: z.string().min(1).max(64),
-  engineVersion: z.string().min(1).max(64),
-  bracketVersion: z.string().min(1).max(64),
-  scheduleVersion: z.string().min(1).max(64),
-  seedDerivationVersion: z.string().min(1).max(64),
-  classicRollVersion: z.string().min(1).max(64),
-  profileVersion: z.string().min(1).max(64),
-  multiplayerVersion: z.string().min(1).max(64),
-  autopickVersion: z.string().min(1).max(64),
-});
+export const fixedFiveVersionLocksSchema = stringVersionLocksSchema([
+  'dataVersion',
+  'ratingVersion',
+  'positionNormalizationVersion',
+  'engineVersion',
+  'bracketVersion',
+  'scheduleVersion',
+  'seedDerivationVersion',
+  'classicRollVersion',
+  'profileVersion',
+  'multiplayerVersion',
+  'autopickVersion',
+] as const);
 export type FixedFiveVersionLocks = z.infer<typeof fixedFiveVersionLocksSchema>;
 export function defaultFixedFiveVersionLocks(
   overrides: Partial<FixedFiveVersionLocks>,
@@ -191,15 +206,9 @@ export const fixedFiveConfirmResultPayloadSchema = z.object({
   resultDigest: contentHashSchema,
   verified: z.boolean(),
 });
-export const fixedFiveRematchRequestPayloadSchema = z.object({
-  kind: z.literal('rematch-request'),
-});
-export const fixedFiveRematchConfirmPayloadSchema = z.object({
-  kind: z.literal('rematch-confirm'),
-});
-export const fixedFiveLeavePayloadSchema = z.object({
-  kind: z.literal('leave'),
-});
+export const fixedFiveRematchRequestPayloadSchema = rematchRequestPayloadSchema;
+export const fixedFiveRematchConfirmPayloadSchema = rematchConfirmPayloadSchema;
+export const fixedFiveLeavePayloadSchema = leavePayloadSchema;
 export const fixedFiveRemoveGuestPayloadSchema = z.object({
   kind: z.literal('remove-guest'),
   targetParticipantId: fixedFiveParticipantIdSchema,
@@ -243,29 +252,15 @@ export const fixedFiveCommandReceiptSchema = z.object({
 });
 export type FixedFiveCommandReceipt = z.infer<typeof fixedFiveCommandReceiptSchema>;
 export const fixedFiveMemberSnapshotSchema = z.object({
-  participantId: fixedFiveParticipantIdSchema,
-  online: z.boolean(),
-  ready: z.boolean(),
+  ...roomMemberBaseShape,
   picksCommitted: z.number().int().min(0).max(10),
   locked: z.boolean(),
   nextGameReady: z.number().int().min(0).max(7).nullable().default(null),
   lastSeenAt: z.string().min(1).max(64).nullable(),
 });
 export type FixedFiveMemberSnapshot = z.infer<typeof fixedFiveMemberSnapshotSchema>;
-export const fixedFiveDeadlineSchema = z.object({
-  roomId: idSchema,
-  cursor: z.string().min(1).max(128),
-  participantId: fixedFiveParticipantIdSchema,
-  deadlineAt: z.string().min(1).max(64),
-  fallback: fixedFiveCommandPayloadSchema.nullable(),
-  pickOrdinal: z.number().int().nonnegative(),
-});
-export const fixedFiveDuelSeriesGameSchema = z.object({
-  gameNumber: z.number().int().min(1).max(7),
-  homeParticipantId: fixedFiveParticipantIdSchema,
-  awayParticipantId: fixedFiveParticipantIdSchema,
-  winner: fixedFiveParticipantIdSchema,
-});
+export const fixedFiveDeadlineSchema = roomDeadlineSchema(fixedFiveCommandPayloadSchema);
+export const fixedFiveDuelSeriesGameSchema = roomSeriesGameSchema;
 export const fixedFiveDuelSeriesSchema = z.object({
   games: z.array(fixedFiveDuelSeriesGameSchema).max(7),
   p1Wins: z.number().int().min(0).max(4),
@@ -273,11 +268,7 @@ export const fixedFiveDuelSeriesSchema = z.object({
   currentGameNumber: z.number().int().min(1).max(7).nullable(),
   champion: fixedFiveParticipantIdSchema.nullable(),
 });
-export const fixedFiveBroadcastSchema = z.object({
-  gameNumber: z.number().int().min(1).max(82),
-  startedAtIso: z.string().min(1).max(64),
-  durationMs: z.number().int().positive(),
-});
+export const fixedFiveBroadcastSchema = roomBroadcastSchema(82);
 export type FixedFiveBroadcast = z.infer<typeof fixedFiveBroadcastSchema>;
 export const fixedFiveShared82BroadcastStateSchema = z
   .object({
@@ -322,11 +313,7 @@ export const fixedFiveRoomSnapshotSchema = z.object({
   createdAt: z.string().min(1).max(64),
 });
 export type FixedFiveRoomSnapshot = z.infer<typeof fixedFiveRoomSnapshotSchema>;
-export const fixedFiveRoomMembershipSchema = z.object({
-  roomId: idSchema,
-  participantId: fixedFiveParticipantIdSchema,
-  code: fixedFiveRoomCodeSchema,
-});
+export const fixedFiveRoomMembershipSchema = roomMembershipSchema;
 export type FixedFiveRoomMembership = z.infer<typeof fixedFiveRoomMembershipSchema>;
 export const fixedFiveLineupEntrySchema = z.object({
   lineup: lineupSchema,
@@ -419,7 +406,7 @@ export const fixedFiveCompetitionRunSchema = z.object({
   result: fixedFiveCompetitionResultSchema,
 });
 export type FixedFiveCompetitionRun = z.infer<typeof fixedFiveCompetitionRunSchema>;
-const receiptHexSchema = z.string().regex(/^[0-9a-f]{64}$/);
+const receiptHexSchema = receiptDigestSchema;
 export const fixedFiveReceiptGameSeedSchema = z.object({
   gameNumber: z.number().int().min(1).max(82),
   seed: seedSchema,
@@ -459,24 +446,16 @@ export const fixedFiveMultiplayerErrorCodeSchema = z.enum([
   'not-ready',
   'already-locked',
 ]);
-export interface FixedFiveMultiplayerTransport {
-  create(
-    settings: Omit<FixedFiveRoomSettings, 'schemaVersion' | 'timerPolicyVersion'> &
-      Partial<Pick<FixedFiveRoomSettings, 'schemaVersion' | 'timerPolicyVersion'>>,
-  ): Promise<{
-    snapshot: FixedFiveRoomSnapshot;
-    code: FixedFiveRoomCode;
-    membership: FixedFiveRoomMembership;
-  }>;
-  preview(code: string): Promise<FixedFiveRoomSnapshot>;
-  join(code: string): Promise<{
-    snapshot: FixedFiveRoomSnapshot;
-    membership: FixedFiveRoomMembership;
-  }>;
-  resume(roomId: string): Promise<{
-    snapshot: FixedFiveRoomSnapshot;
-    membership: FixedFiveRoomMembership;
-  }>;
+export interface FixedFiveMultiplayerTransport extends SharedRoomTransport<
+  FixedFiveRoomSnapshot,
+  FixedFiveRoomMembership,
+  FixedFiveRoomPhase,
+  Omit<FixedFiveRoomSettings, 'schemaVersion' | 'timerPolicyVersion'> &
+    Partial<Pick<FixedFiveRoomSettings, 'schemaVersion' | 'timerPolicyVersion'>>,
+  FixedFiveCommandPayload,
+  FixedFiveVerificationReceipt,
+  FixedFiveCommandReceipt
+> {
   snapshot(roomId: string): Promise<FixedFiveRoomSnapshot>;
   sync(
     roomId: string,
@@ -485,13 +464,6 @@ export interface FixedFiveMultiplayerTransport {
     snapshot: FixedFiveRoomSnapshot;
     commands: FixedFiveCommand[];
   }>;
-  subscribe(
-    roomId: string,
-    handler: () => void,
-    onError?: (error: Error) => void,
-  ): {
-    unsubscribe: () => void;
-  };
   refetch(roomId: string, afterOrdinal: number): Promise<FixedFiveCommand[]>;
   submitCommand(
     command: Omit<FixedFiveCommand, 'ordinal'> & {
@@ -499,45 +471,6 @@ export interface FixedFiveMultiplayerTransport {
       expectedRevision?: number;
     },
   ): Promise<FixedFiveCommandReceipt>;
-  verificationChallenge(roomId: string): Promise<string>;
-  submitVerification(
-    roomId: string,
-    receipt: FixedFiveVerificationReceipt,
-    expectedRevision?: number,
-  ): Promise<{
-    receiptId: string;
-    revision: number;
-  }>;
-  commitFallback(
-    roomId: string,
-    cursor: string,
-    payload: FixedFiveCommandPayload,
-    expectedRevision?: number,
-  ): Promise<{
-    stored: boolean;
-    revision: number;
-  }>;
-  resolveTimeout(roomId: string): Promise<FixedFiveCommandReceipt | null>;
-  removeGuest(
-    roomId: string,
-    targetParticipantId: FixedFiveParticipantId,
-  ): Promise<FixedFiveRoomSnapshot>;
-  leave(roomId: string, participantId: FixedFiveParticipantId): Promise<void>;
-  rematch(roomId: string): Promise<{
-    snapshot: FixedFiveRoomSnapshot;
-    code: FixedFiveRoomCode;
-  }>;
-  complete(
-    roomId: string,
-    receiptId: string,
-  ): Promise<{
-    completed: boolean;
-    phase: FixedFiveRoomPhase;
-  }>;
-  fail(roomId: string): Promise<{
-    failed: boolean;
-    phase: FixedFiveRoomPhase;
-  }>;
 }
 export function fixedFiveTimeoutMsForMode(mode: FixedFiveRoomMode): number {
   if (mode === 'sandbox-shared-82') return 5 * 60 * 1000;

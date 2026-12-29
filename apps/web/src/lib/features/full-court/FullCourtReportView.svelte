@@ -101,8 +101,6 @@
       {entry}
       {rosterStats}
       {userRow}
-      awards={data.awards}
-      {art}
       topMoments={moments.userMoments.slice(0, 3)}
     />
     <FullCourtReportRoster {data} {moments} {art} />

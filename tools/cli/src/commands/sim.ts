@@ -17,8 +17,9 @@ import {
 import { makeReport, type CliReport } from '../report.ts';
 import { simBatchReportSchema, simGameReportSchema } from '../report-schemas.ts';
 import { simFixtureSchema, type SimFixture } from '../fixture-schema.ts';
-import { parseCount, UsageError } from '../args.ts';
-import { loadPackagedData, PackagedData, loadProfileFile } from './data-loader.ts';
+import { parseCount, requireSeed, UsageError } from '../args.ts';
+import { formatPercent, round3 } from '../stats.ts';
+import { createPackagedData, resolveEraProfile } from './data-loader.ts';
 export { UsageError };
 const FIXTURES_DIR = new URL('../fixtures/', import.meta.url).pathname
   .replace(/^\/([A-Za-z]:)/, '$1')
@@ -114,16 +115,9 @@ export function runSingleGame(input: GameSimulationInput): {
 export function simGame(args: { input?: string; seed?: string; profile?: string }): CliReport {
   const fixtureId = args.input;
   if (!fixtureId) throw new UsageError('sim game requires --input <fixture-id>');
-  const rawSeed = args.seed;
-  if (rawSeed === undefined) throw new UsageError('sim game requires --seed <hex>');
-  const parsedSeed = seedSchema.safeParse(rawSeed);
-  if (!parsedSeed.success) throw new UsageError(`--seed must be hex (got "${rawSeed}")`);
-  const seed = parsedSeed.data;
+  const seed = requireSeed(args.seed, 'sim game requires --seed <hex>');
   const fixture = loadFixture(fixtureId);
-  const packaged = loadPackagedData();
-  const profile = args.profile
-    ? loadProfileFile(args.profile)
-    : new PackagedData(packaged.manifest, packaged.dir).eraProfile();
+  const profile = resolveEraProfile(createPackagedData(), args.profile);
   const input = buildInput({ fixture, profile, seed, variant: false });
   const { result, timingMs } = runSingleGame(input);
   const invariants = checkGameResult(result);
@@ -137,7 +131,7 @@ export function simGame(args: { input?: string; seed?: string; profile?: string 
     fixture: fixtureId,
     result: JSON.parse(JSON.stringify(result)) as unknown,
     invariants,
-    timingMs: Math.round(timingMs * 1000) / 1000,
+    timingMs: round3(timingMs),
   });
   const details = [
     `${fixture.home.displayName} ${String(result.home.box.points)} - ${String(result.away.box.points)} ${fixture.away.displayName} (winner: ${result.winner}${result.overtimePeriods > 0 ? `, ${String(result.overtimePeriods)} OT` : ''})`,
@@ -167,10 +161,7 @@ export async function simBatch(args: {
   const count = seedTo - seedFrom + 1;
   if (count < 1) throw new UsageError('--seed-to must be >= --seed-from');
   const fixture = loadFixture(fixtureId);
-  const packaged = loadPackagedData();
-  const profile = args.profile
-    ? loadProfileFile(args.profile)
-    : new PackagedData(packaged.manifest, packaged.dir).eraProfile();
+  const profile = resolveEraProfile(createPackagedData(), args.profile);
   const chunks = chunkRange(seedFrom, seedTo, workers);
   const aggregate = {
     games: 0,
@@ -224,7 +215,7 @@ export async function simBatch(args: {
   });
   const details = [
     `fixture ${fixtureId} · ${String(aggregate.games)} games · seeds ${String(seedFrom)}..${String(seedTo)} · workers ${String(workers)}`,
-    `home ${String(aggregate.homeWins)} · away ${String(aggregate.awayWins)} · OT ${String(aggregate.overtime)} · home rate ${(payload.homeWinRate * 100).toFixed(1)}%`,
+    `home ${String(aggregate.homeWins)} · away ${String(aggregate.awayWins)} · OT ${String(aggregate.overtime)} · home rate ${formatPercent(payload.homeWinRate)}`,
     `avg points ${payload.averagePoints.toFixed(1)} · possessions ${payload.averagePossessions.toFixed(1)} · margin ${payload.averageMargin.toFixed(1)}`,
     `invariant failures ${String(aggregate.invariantFailures)}`,
   ];

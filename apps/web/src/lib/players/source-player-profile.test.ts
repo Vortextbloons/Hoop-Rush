@@ -4,7 +4,11 @@ import {
   playerVersionId,
   type CapRushSourcePlayer,
 } from '@hoop-rush/data-contracts';
-import { sourcePlayerProfileInput, sourcePlayerProfileSamples } from './source-player-profile.ts';
+import {
+  buildSourcePlayerProfile,
+  sourcePlayerProfileInput,
+  sourcePlayerProfileSamples,
+} from './source-player-profile.ts';
 
 function sourcePlayer(): CapRushSourcePlayer {
   return capRushSourcePlayerSchema.parse({
@@ -106,6 +110,58 @@ describe('source player profile adapter', () => {
 
     expect(input.slot).toBe('SG');
     expect(input.stats?.points).toBe(21.4);
+  });
+
+  it('builds the full profile view in one step, defaulting the slot by size', () => {
+    const view = buildSourcePlayerProfile(sourcePlayer(), 'LAL', null);
+
+    expect(view.displayName).toBe('Adapter Player');
+    expect(view.franchiseLabel).toBe('LAL');
+    expect(view.overall).toBe(84);
+    expect(view.positionsLabel).toBe('PG/SG');
+    expect(view.cohort).toBeNull();
+    expect(view.production).toBeNull();
+  });
+
+  it('looks the cohort up by the resolved slot', () => {
+    const seen: string[] = [];
+    const references = {
+      forSlot(slot: string) {
+        seen.push(slot);
+        return null;
+      },
+    };
+
+    buildSourcePlayerProfile(sourcePlayer(), 'LAL', references);
+    expect(seen).toEqual(['PG']);
+
+    buildSourcePlayerProfile(sourcePlayer(), 'LAL', references, { slot: 'SG' });
+    expect(seen).toEqual(['PG', 'SG']);
+  });
+
+  it('passes season production through to the Stats tab groups', () => {
+    const view = buildSourcePlayerProfile(sourcePlayer(), 'LAL', null, {
+      stats: {
+        gamesPlayed: 82,
+        minutes: 34,
+        points: 21.4,
+        rebounds: 4.8,
+        assists: 6.1,
+        steals: 1.5,
+        blocks: 0.3,
+        turnovers: 2.6,
+        fgPct: 0.47,
+        threePct: 0.38,
+        ftPct: 0.81,
+        tsPct: 0.58,
+        efgPct: 0.52,
+        usageRate: 26.4,
+        per: 18.2,
+        boxPlusMinus: 3.1,
+      },
+    });
+
+    expect(view.production?.[0]?.rows).toContainEqual({ label: 'Points', value: '21.4' });
   });
 
   it('builds percentile samples from the same catalog pool', () => {

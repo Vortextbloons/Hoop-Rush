@@ -16,7 +16,7 @@ import { canonicalEquals, getParsedRecord } from './support.ts';
  *
  * What deliberately stays in each repository:
  *
- *   - the table set (Havoc touches profile tables, Cap Rush does not);
+ *   - the table set, including profile tables for atomic awards;
  *   - artifact shape (Havoc: game + tape + comparison + report; Cap Rush:
  *     game/playoff/league/report + playback evidence);
  *   - the replay match test (Havoc also compares an outcome digest);
@@ -119,4 +119,89 @@ export async function readStoredCommand<Row, Key extends string>(input: {
   parse: (row: unknown) => Row;
 }): Promise<Row | null> {
   return getParsedRecord(input.table, input.commandId, input.parse);
+}
+
+/** The receipt fields every single-player command commit validates the same way. */
+export interface OutcomeReceiptShape {
+  readonly commandId: string;
+  readonly runId: string;
+  readonly status: string;
+  readonly revisionBefore: number;
+  readonly revisionAfter: number;
+}
+
+export interface ReceiptMessages {
+  readonly envelope: string;
+  readonly stateRun: string;
+  readonly acceptedAdvance: string;
+  readonly acceptedState: string;
+  readonly rejected: string;
+  readonly rejectedState?: string;
+}
+
+/**
+ * The expected revision a commit declares must agree with its outcome receipt
+ * before anything else about the commit is trusted.
+ */
+export function assertExpectedRevision(input: {
+  expectedRevision: number;
+  revisionBefore: number;
+  fail: (message: string) => Error;
+}): void {
+  if (input.expectedRevision !== input.revisionBefore) {
+    throw input.fail('commit expected revision does not match the outcome receipt');
+  }
+}
+
+/**
+ * The command envelope and the outcome state must belong to the run the
+ * receipt names. `commandId`/`commandRunId` are null when a commit carries no
+ * command envelope (Havoc outcome-only replays).
+ */
+export function assertOutcomeIdentity(input: {
+  result: Pick<OutcomeReceiptShape, 'commandId' | 'runId'>;
+  commandId: string | null;
+  commandRunId: string | null;
+  stateRunId: string;
+  messages: Pick<ReceiptMessages, 'envelope' | 'stateRun'>;
+  fail: (message: string) => Error;
+}): void {
+  if (
+    input.commandId !== null &&
+    (input.commandId !== input.result.commandId || input.commandRunId !== input.result.runId)
+  ) {
+    throw input.fail(input.messages.envelope);
+  }
+  if (input.stateRunId !== input.result.runId) {
+    throw input.fail(input.messages.stateRun);
+  }
+}
+
+/**
+ * Revision accounting shared by every outcome commit: accepted commands
+ * advance the head and the state lands on the new revision; rejected commands
+ * change neither. Returns whether the receipt was accepted.
+ */
+export function assertOutcomeRevisions(input: {
+  result: OutcomeReceiptShape;
+  stateRevision: number;
+  messages: Omit<ReceiptMessages, 'envelope' | 'stateRun'>;
+  fail: (message: string) => Error;
+}): boolean {
+  if (input.result.status === 'accepted') {
+    if (!(input.result.revisionAfter > input.result.revisionBefore)) {
+      throw input.fail(input.messages.acceptedAdvance);
+    }
+    if (input.stateRevision !== input.result.revisionAfter) {
+      throw input.fail(input.messages.acceptedState);
+    }
+    return true;
+  }
+  if (input.result.revisionAfter !== input.result.revisionBefore) {
+    throw input.fail(input.messages.rejected);
+  }
+  if (input.stateRevision !== input.result.revisionBefore) {
+    throw input.fail(input.messages.rejectedState ?? input.messages.rejected);
+  }
+  return false;
 }

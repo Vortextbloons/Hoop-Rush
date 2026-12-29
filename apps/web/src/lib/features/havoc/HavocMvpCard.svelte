@@ -12,7 +12,7 @@
   const formula = $derived(havocMvpFormulaLabel(comparison.mvpIndexWeights));
 </script>
 
-<MvpCard label="Your Havoc MVP" name={mvp.displayName} slot={mvp.slot} data-havoc-mvp>
+<MvpCard label="Your Havoc MVP" name={mvp.displayName} position={mvp.slot} data-havoc-mvp>
   {#snippet portrait()}
     <PlayerArt
       playerId={mvp.playerId}

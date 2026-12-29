@@ -9,7 +9,6 @@ import {
 } from '@hoop-rush/engine';
 import type { SimulationPlayer } from '@hoop-rush/data-contracts';
 import {
-  DEFAULT_ERA_ID,
   POSITION_SLOTS,
   franchiseIdSchema,
   idSchema,
@@ -30,7 +29,7 @@ import {
 } from '../report-schemas.ts';
 import { buildInput, fixtureSeed, loadFixture, runSingleGame, UsageError } from './sim.ts';
 import { lineupForTeam } from './challenge.ts';
-import { loadPackagedData, PackagedData, loadProfileFile } from './data-loader.ts';
+import { createPackagedData, resolveEraProfile } from './data-loader.ts';
 import { parseCount } from '../args.ts';
 export function leagueAverageTeam(pool: FranchiseEraPool): SimulationTeam {
   const usage = pool.players.map((p) => Math.max(0.01, p.tendencies.usageRate));
@@ -274,11 +273,8 @@ export function calibrateRun(args: {
   const challengeSamples = parseCount(args['challenge-samples'], '--challenge-samples', 25);
   const opponentGames = parseCount(args['opponent-games'], '--opponent-games', 60);
   const allowSkipped = args['allow-skipped'] === true;
-  const packaged = loadPackagedData(args.manifest);
-  const data = new PackagedData(packaged.manifest, packaged.dir);
-  const profile = args.profile
-    ? loadProfileFile(args.profile)
-    : data.eraProfile(args.era ?? DEFAULT_ERA_ID);
+  const data = createPackagedData(args.manifest);
+  const profile = resolveEraProfile(data, args.profile, args.era);
   const pool = data.pool('lakers', profile.eraId);
   const average = leagueAverageTeam(pool);
   const { strong, weak } = poolStrengthLineups(pool);
@@ -648,11 +644,8 @@ export function calibrateSensitivity(args: {
   era?: string;
 }): CliReport {
   const samples = parseCount(args.samples, '--samples', 2000);
-  const packaged = loadPackagedData(args.manifest);
-  const data = new PackagedData(packaged.manifest, packaged.dir);
-  const profile = args.profile
-    ? loadProfileFile(args.profile)
-    : data.eraProfile(args.era ?? DEFAULT_ERA_ID);
+  const data = createPackagedData(args.manifest);
+  const profile = resolveEraProfile(data, args.profile, args.era);
   const metrics = SENSITIVITY_FAMILIES.map((family) => {
     const fixture = loadFixture(family.id);
     const base = sampleMetric(family.id, profile, fixture, false, samples);

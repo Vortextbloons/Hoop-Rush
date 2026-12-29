@@ -17,7 +17,7 @@
   import { classic, createEngineContext } from '@hoop-rush/engine';
   import { Dialog } from 'bits-ui';
   import { errorMessageOf } from '#lib/errors.js';
-  import { clearDataLoaderCaches, getManifest, getPlayersIndex } from '#lib/data.js';
+  import { clearDataLoaderCaches } from '#lib/data.js';
   import {
     buildClassicCatalog,
     classicDraftSeed,
@@ -55,9 +55,10 @@
   import { arenaDraftPick, arenaError } from '#lib/arena-sound.js';
   import {
     DraftSlotPickerState,
-    loadSlotPickerDialog,
+    loadManifestAndIndex,
     useDraftLineupRefs,
   } from '#lib/draft-setup.svelte.js';
+  import DraftSlotPickerHost from '#lib/components/draft/DraftSlotPickerHost.svelte';
   import ActionLink from '#lib/components/ui/ActionLink.svelte';
   import PageHeader from '#lib/components/ui/PageHeader.svelte';
   import PageShell from '#lib/components/ui/PageShell.svelte';
@@ -110,7 +111,7 @@
       unregister = null;
     };
   });
-  let dataGen = 0;
+  let cancelDataLoad: (() => void) | null = null;
   function loadClassicData() {
     manifestError = null;
     indexError = null;
@@ -119,40 +120,41 @@
     index = null;
     draft = null;
     draftLoaded = false;
-    const gen = ++dataGen;
+    cancelDataLoad?.();
+    const cancelManifestIndex = loadManifestAndIndex({
+      onManifest: (loaded) => {
+        manifest = loaded;
+      },
+      onIndex: (loaded) => {
+        index = loaded;
+      },
+      onManifestError: (message) => {
+        manifestError = message;
+      },
+      onIndexError: (message) => {
+        indexError = message;
+      },
+    });
     let cancelled = false;
-    getManifest().then(
-      (m) => {
-        if (cancelled || gen !== dataGen) return;
-        manifest = m;
-      },
-      (error: unknown) => {
-        if (!cancelled && gen === dataGen) manifestError = errorMessageOf(error);
-      },
-    );
-    getPlayersIndex().then(
-      (ix) => {
-        if (cancelled || gen !== dataGen) return;
-        index = ix;
-      },
-      (error: unknown) => {
-        if (!cancelled && gen === dataGen) indexError = errorMessageOf(error);
-      },
-    );
     loadClassicDraftState().then(
       (saved) => {
-        if (cancelled || gen !== dataGen) return;
+        if (cancelled) return;
         draft = saved;
         draftLoaded = true;
       },
       (error: unknown) => {
-        if (cancelled || gen !== dataGen) return;
+        if (cancelled) return;
         draftError = errorMessageOf(error);
         draftLoaded = true;
       },
     );
-    return () => {
+    cancelDataLoad = () => {
       cancelled = true;
+      cancelManifestIndex();
+    };
+    return () => {
+      cancelDataLoad?.();
+      cancelDataLoad = null;
     };
   }
   $effect(() => loadClassicData());
@@ -665,20 +667,14 @@
     {/if}
   {/if}
 
-  {#if picker.player}
-    {#await loadSlotPickerDialog() then { default: SlotPickerDialog }}
-      <p class="px-4 py-3 font-mono text-xs text-muted-foreground">Opening lineup picker…</p>
-      <SlotPickerDialog
-        player={picker.player}
-        {slots}
-        manifest={manifest!}
-        {presentation}
-        allowDisplacement
-        onplace={placePlayer}
-        onclose={() => picker.close()}
-      />
-    {/await}
-  {/if}
+  <DraftSlotPickerHost
+    player={picker.player}
+    {slots}
+    manifest={manifest!}
+    {presentation}
+    onplace={placePlayer}
+    onclose={() => picker.close()}
+  />
 
   <Dialog.Root
     open={guardOpen}

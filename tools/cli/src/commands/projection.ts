@@ -35,15 +35,14 @@ import {
 } from '@hoop-rush/engine';
 import { parseCount } from '../args.ts';
 import { makeReport, type CliReport } from '../report.ts';
-import { PackagedData, REPO_ROOT, loadPackagedData } from './data-loader.ts';
+import { createPackagedData, PackagedData, REPO_ROOT } from './data-loader.ts';
 import { readJson, sha256Hex } from '../io.ts';
 import { mean } from '../stats.ts';
 const STATIC_DATA = resolve(REPO_ROOT, 'apps/web/static/data');
 const PROJECTION_DIR = resolve(STATIC_DATA, 'projection');
 const MANIFEST_PATH = resolve(STATIC_DATA, 'manifest.json');
 function loadData(manifestPath: string | null | undefined): PackagedData {
-  const loaded = loadPackagedData(manifestPath ?? undefined);
-  return new PackagedData(loaded.manifest, loaded.dir);
+  return createPackagedData(manifestPath ?? undefined);
 }
 function lineupInput(players: readonly SimulationPlayer[]): BaseFiveProjectionInput['lineup'] {
   if (players.length !== 5) {

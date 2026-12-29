@@ -14,6 +14,17 @@ import {
   havocOfferIdSchema,
 } from './havoc-draft.ts';
 import { havocClaimKeySchema } from './havoc-profile.ts';
+import {
+  leavePayloadSchema,
+  rematchConfirmPayloadSchema,
+  rematchRequestPayloadSchema,
+  roomCodeSchema,
+  roomMemberBaseShape,
+  roomMembershipSchema,
+  roomParticipantIdSchema,
+  stringVersionLockFields,
+  type SharedRoomTransport,
+} from './multiplayer-room.ts';
 import { durableRoomErrorCodeValues } from './schema-primitives.ts';
 import { havocBattleResultSchema, havocBattleTapeSchema } from './havoc-battle.ts';
 import {
@@ -40,9 +51,9 @@ export function havocOverallInCuratedBand(
   return originalOverall >= bounds.minOverall && originalOverall <= bounds.maxOverall;
 }
 
-export const havocMultiplayerParticipantIdSchema = z.enum(['p1', 'p2']);
+export const havocMultiplayerParticipantIdSchema = roomParticipantIdSchema;
 export type HavocMultiplayerParticipantId = z.infer<typeof havocMultiplayerParticipantIdSchema>;
-export const havocMultiplayerRoomCodeSchema = z.string().regex(/^[0-9]{4}$/);
+export const havocMultiplayerRoomCodeSchema = roomCodeSchema;
 export type HavocMultiplayerRoomCode = z.infer<typeof havocMultiplayerRoomCodeSchema>;
 export const havocMultiplayerPhaseSchema = z.enum([
   'lobby',
@@ -60,12 +71,14 @@ export type HavocMultiplayerPhase = z.infer<typeof havocMultiplayerPhaseSchema>;
 export const havocMultiplayerVersionLocksSchema = z.object({
   schemaVersion: z.literal(HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION),
   multiplayerVersion: z.literal(HAVOC_MULTIPLAYER_VERSION),
-  engineVersion: z.string().min(1).max(64),
-  rulesVersion: z.string().min(1).max(64),
-  mutationCatalogVersion: z.string().min(1).max(64),
-  profileVersion: z.string().min(1).max(64),
-  dataVersion: z.string().min(1).max(64),
-  catalogVersion: z.string().min(1).max(64),
+  ...stringVersionLockFields([
+    'engineVersion',
+    'rulesVersion',
+    'mutationCatalogVersion',
+    'profileVersion',
+    'dataVersion',
+    'catalogVersion',
+  ] as const),
   catalogHash: contentHashSchema,
   profileHash: contentHashSchema,
 });
@@ -278,15 +291,9 @@ export const havocMultiplayerConfirmResultPayloadSchema = z.object({
   resultDigest: havocDigestSchema,
   tapeDigest: havocDigestSchema,
 });
-export const havocMultiplayerRematchRequestPayloadSchema = z.object({
-  kind: z.literal('rematch-request'),
-});
-export const havocMultiplayerRematchConfirmPayloadSchema = z.object({
-  kind: z.literal('rematch-confirm'),
-});
-export const havocMultiplayerLeavePayloadSchema = z.object({
-  kind: z.literal('leave'),
-});
+export const havocMultiplayerRematchRequestPayloadSchema = rematchRequestPayloadSchema;
+export const havocMultiplayerRematchConfirmPayloadSchema = rematchConfirmPayloadSchema;
+export const havocMultiplayerLeavePayloadSchema = leavePayloadSchema;
 export const havocMultiplayerRemoveGuestPayloadSchema = z.object({
   kind: z.literal('remove-guest'),
   targetParticipantId: havocMultiplayerParticipantIdSchema,
@@ -356,10 +363,8 @@ export const havocMultiplayerCommandReceiptSchema = z
 export type HavocMultiplayerCommandReceipt = z.infer<typeof havocMultiplayerCommandReceiptSchema>;
 
 export const havocMultiplayerMemberSnapshotSchema = z.object({
-  participantId: havocMultiplayerParticipantIdSchema,
+  ...roomMemberBaseShape,
   displayName: z.string().min(1).max(64),
-  online: z.boolean(),
-  ready: z.boolean(),
   nextGameReady: z.number().int().min(0).max(HAVOC_MULTIPLAYER_SERIES_GAMES).nullable(),
 });
 export type HavocMultiplayerMemberSnapshot = z.infer<typeof havocMultiplayerMemberSnapshotSchema>;
@@ -500,11 +505,7 @@ export const havocMultiplayerRoomSnapshotSchema = z.object({
 });
 export type HavocMultiplayerRoomSnapshot = z.infer<typeof havocMultiplayerRoomSnapshotSchema>;
 
-export const havocMultiplayerRoomMembershipSchema = z.object({
-  roomId: idSchema,
-  participantId: havocMultiplayerParticipantIdSchema,
-  code: havocMultiplayerRoomCodeSchema,
-});
+export const havocMultiplayerRoomMembershipSchema = roomMembershipSchema;
 export type HavocMultiplayerRoomMembership = z.infer<typeof havocMultiplayerRoomMembershipSchema>;
 
 export const havocMultiplayerVerificationReceiptSchema = z.object({
@@ -607,21 +608,15 @@ export const havocMultiplayerCompletionRecapSchema = z.object({
 });
 export type HavocMultiplayerCompletionRecap = z.infer<typeof havocMultiplayerCompletionRecapSchema>;
 
-export interface HavocMultiplayerTransport {
-  create(settings: HavocMultiplayerRoomSettingsInput): Promise<{
-    snapshot: HavocMultiplayerRoomSnapshot;
-    code: HavocMultiplayerRoomCode;
-    membership: HavocMultiplayerRoomMembership;
-  }>;
-  preview(code: string): Promise<HavocMultiplayerRoomSnapshot>;
-  join(code: string): Promise<{
-    snapshot: HavocMultiplayerRoomSnapshot;
-    membership: HavocMultiplayerRoomMembership;
-  }>;
-  resume(roomId: string): Promise<{
-    snapshot: HavocMultiplayerRoomSnapshot;
-    membership: HavocMultiplayerRoomMembership;
-  }>;
+export interface HavocMultiplayerTransport extends SharedRoomTransport<
+  HavocMultiplayerRoomSnapshot,
+  HavocMultiplayerRoomMembership,
+  HavocMultiplayerPhase,
+  HavocMultiplayerRoomSettingsInput,
+  HavocMultiplayerCommandPayload,
+  HavocMultiplayerVerificationReceipt,
+  HavocMultiplayerCommandReceipt
+> {
   sync(
     roomId: string,
     afterOrdinal?: number,
@@ -630,13 +625,6 @@ export interface HavocMultiplayerTransport {
     commands: HavocMultiplayerCommand[];
     commandCount: number;
   }>;
-  subscribe(
-    roomId: string,
-    handler: () => void,
-    onError?: (error: Error) => void,
-  ): {
-    unsubscribe: () => void;
-  };
   subscribeTransient(
     roomId: string,
     handler: (event: HavocMultiplayerTransientEvent) => void,
@@ -646,43 +634,4 @@ export interface HavocMultiplayerTransport {
   publishTransient(roomId: string, event: HavocMultiplayerTransientEvent): Promise<boolean>;
   refetch(roomId: string, afterRevision: number): Promise<HavocMultiplayerCommand[]>;
   submitCommand(command: HavocMultiplayerCommand): Promise<HavocMultiplayerCommandReceipt>;
-  commitFallback(
-    roomId: string,
-    cursor: string,
-    payload: HavocMultiplayerCommandPayload,
-    expectedRevision?: number,
-  ): Promise<{
-    stored: boolean;
-    revision: number;
-  }>;
-  resolveTimeout(roomId: string): Promise<HavocMultiplayerCommandReceipt | null>;
-  removeGuest(
-    roomId: string,
-    targetParticipantId: HavocMultiplayerParticipantId,
-  ): Promise<HavocMultiplayerRoomSnapshot>;
-  leave(roomId: string, participantId: HavocMultiplayerParticipantId): Promise<void>;
-  rematch(roomId: string): Promise<{
-    snapshot: HavocMultiplayerRoomSnapshot;
-    code: HavocMultiplayerRoomCode;
-  }>;
-  verificationChallenge(roomId: string): Promise<string>;
-  submitVerification(
-    roomId: string,
-    receipt: HavocMultiplayerVerificationReceipt,
-    expectedRevision?: number,
-  ): Promise<{
-    receiptId: string;
-    revision: number;
-  }>;
-  complete(
-    roomId: string,
-    receiptId: string,
-  ): Promise<{
-    completed: boolean;
-    phase: HavocMultiplayerPhase;
-  }>;
-  fail(roomId: string): Promise<{
-    failed: boolean;
-    phase: HavocMultiplayerPhase;
-  }>;
 }

@@ -5,6 +5,8 @@ import {
   buildPlayerProfileReferences,
   defaultSlotForPositions,
   PROFILE_RATING_GROUPS,
+  traitChipsOf,
+  type PlayerProfileView,
   type ProfileSample,
 } from './player-profile.ts';
 
@@ -391,6 +393,18 @@ describe('player profile traits', () => {
     expect(['Interior force', 'Anchor big', 'Glass specialist']).toContain(view.archetype);
   });
 
+  it('recognizes a high-volume scoring center without playmaker IQ', () => {
+    const view = profileOf(
+      {
+        ratings: ratings({ offensiveIq: 50, passing: 49 }),
+        tendencies: tendencies({ usageRate: 35, shotRate: 42 }),
+      },
+      [...samples, ...cohort(60, 'C')],
+      { positions: ['C'], slot: 'C' },
+    );
+    expect(view.archetype).toBe('Scoring big');
+  });
+
   it('names a playmaking big for a center with elite passing and engine usage', () => {
     const view = profileOf(
       {
@@ -741,5 +755,41 @@ describe('player profile shares', () => {
     );
     expect(view.workload).toBeNull();
     expect(view.summary.length).toBeGreaterThan(0);
+  });
+});
+
+describe('traitChipsOf', () => {
+  function viewWith(
+    strengths: readonly string[],
+    weaknesses: readonly string[],
+  ): PlayerProfileView {
+    const trait = (label: string) => ({ label, phrase: label.toLowerCase(), percentile: 0.9 });
+    return {
+      strengths: strengths.map(trait),
+      weaknesses: weaknesses.map(trait),
+    } as unknown as PlayerProfileView;
+  }
+
+  it('lists strengths before weaknesses with tone markers', () => {
+    const chips = traitChipsOf(viewWith(['Rim protector'], ['Loose handle']));
+
+    expect(chips).toEqual([
+      { label: 'Rim protector', tone: 'good' },
+      { label: 'Loose handle', tone: 'bad' },
+    ]);
+  });
+
+  it('caps each tone at three by default', () => {
+    const chips = traitChipsOf(viewWith(['A', 'B', 'C', 'D', 'E'], ['F', 'G', 'H', 'I']));
+
+    expect(chips.map((chip) => chip.label)).toEqual(['A', 'B', 'C', 'F', 'G', 'H']);
+  });
+
+  it('honours a custom per-tone limit and empty profiles', () => {
+    expect(traitChipsOf(viewWith(['A', 'B'], ['C']), 1)).toEqual([
+      { label: 'A', tone: 'good' },
+      { label: 'C', tone: 'bad' },
+    ]);
+    expect(traitChipsOf(viewWith([], []))).toEqual([]);
   });
 });

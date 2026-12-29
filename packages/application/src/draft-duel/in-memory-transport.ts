@@ -42,16 +42,20 @@ import {
   createRoomTransportMechanics,
   homeGameFor,
   nowIso,
+  ordinalTimeoutCommandId,
   otherParticipantId,
-  patchMember,
   pickerFor,
   seedByteParity,
+  withMemberPatch,
 } from '../multiplayer/in-memory-transport-support.ts';
-import type { CommandRejectionCodes } from '../multiplayer/command-admission.ts';
 import {
   autopickFallback,
+  broadcastReadiness,
   createRoomCommandRouter,
   emptyGameVotes,
+  hasMatchingReceiptPair,
+  membersReadyForGame,
+  ORDINAL_ROOM_REJECTION_CODES,
   recordGameConfirmation,
   recordGameProposal,
   verifiedGameResult,
@@ -61,18 +65,9 @@ import {
 } from '../multiplayer/in-memory-series-room.ts';
 
 /**
- * Draft Duel's published rejection codes, mapped from the shared admission
- * reasons. Milestone 3 owns normalizing these across modes; until then this
- * table is the only place Draft Duel's spelling lives.
+ * Draft Duel publishes the shared ordinal-room rejection codes (see
+ * `ORDINAL_ROOM_REJECTION_CODES` in the multiplayer series room).
  */
-const DRAFT_DUEL_REJECTION_CODES: CommandRejectionCodes = {
-  'invalid-command-id': 'illegal-move',
-  'payload-too-large': 'payload-too-large',
-  'actor-mismatch': 'membership',
-  'payload-mismatch': 'duplicate-command',
-  'stale-revision': 'stale-revision',
-  'illegal-payload': 'illegal-move',
-};
 
 export function draftDuelFirstPickerFor(rootSeed: string): DraftDuelParticipantId {
   return seedByteParity(rootSeed, 0) ? 'p1' : 'p2';
@@ -98,14 +93,6 @@ function idleMember(participantId: DraftDuelParticipantId): DraftDuelMemberSnaps
     locked: false,
     lastSeenAt: null,
   };
-}
-
-function memberWith(
-  snapshot: DraftDuelRoomSnapshot,
-  participantId: DraftDuelParticipantId,
-  patch: Partial<DraftDuelMemberSnapshot>,
-): DraftDuelRoomSnapshot {
-  return { ...snapshot, members: patchMember(snapshot.members, participantId, patch) };
 }
 
 interface DraftState {
@@ -271,7 +258,7 @@ export function createInMemoryDraftDuelTransport(options: {
       })),
     admissionOrdinal: (command) => command.ordinal,
     payloadSchema: () => draftDuelCommandPayloadSchema,
-    codes: DRAFT_DUEL_REJECTION_CODES,
+    codes: ORDINAL_ROOM_REJECTION_CODES,
     maxPayloadBytes: DRAFT_DUEL_ENVELOPE_MAX_BYTES,
     rejectionReceipt: (record, commandId, rejectionCode) =>
       rejection(record.snapshot.roomId, commandId, rejectionCode, record.snapshot.revision),
@@ -295,7 +282,7 @@ export function createInMemoryDraftDuelTransport(options: {
       if (phase === 'integrity-failed' || phase === 'expired') return 'phase';
       if (payload.kind === 'ready') {
         if (phase !== 'lobby') return 'phase';
-        record.snapshot = memberWith(record.snapshot, actor, {
+        record.snapshot = withMemberPatch(record.snapshot, actor, {
           ready: payload.ready,
           lastSeenAt: nowIso(clock),
         });
@@ -381,7 +368,7 @@ export function createInMemoryDraftDuelTransport(options: {
         ) {
           return 'illegal-move';
         }
-        const timeoutCommandId = `timeout-${deadline.cursor}-${String(deadline.pickOrdinal)}`;
+        const timeoutCommandId = ordinalTimeoutCommandId(deadline.cursor, deadline.pickOrdinal);
         if (commandId !== timeoutCommandId) return 'illegal-move';
         if (draftState.claimedPlayers.includes(payload.playerId)) {
           return 'claim-taken';
@@ -400,7 +387,7 @@ export function createInMemoryDraftDuelTransport(options: {
           return 'phase';
         }
         if (payload.gameNumber !== series.currentGameNumber) return 'turn';
-        record.snapshot = memberWith(record.snapshot, actor, {
+        record.snapshot = withMemberPatch(record.snapshot, actor, {
           nextGameReady: payload.ready ? payload.gameNumber : null,
           lastSeenAt: nowIso(clock),
         });
@@ -414,15 +401,18 @@ export function createInMemoryDraftDuelTransport(options: {
         const readyCount = record.snapshot.members.filter(
           (member) => member.nextGameReady === payload.gameNumber,
         ).length;
-        if (readyCount < 2) {
-          const autoStart = payload.auto === true && clock() - record.updatedAt >= 60_000;
-          if (!autoStart) return 'not-ready';
+        const readiness = broadcastReadiness({
+          readyCount,
+          auto: payload.auto,
+          nowMs: clock(),
+          updatedAtMs: record.updatedAt,
+          idleMs: 60_000,
+        });
+        if (readiness === 'blocked') return 'not-ready';
+        if (readiness === 'auto') {
           record.snapshot = {
             ...record.snapshot,
-            members: record.snapshot.members.map((member) => ({
-              ...member,
-              nextGameReady: payload.gameNumber,
-            })),
+            members: membersReadyForGame(record.snapshot.members, payload.gameNumber),
           };
         }
         record.snapshot = {
@@ -475,12 +465,12 @@ export function createInMemoryDraftDuelTransport(options: {
           return 'not-ready';
         }
       } else if (payload.kind === 'leave') {
-        record.snapshot = memberWith(record.snapshot, actor, { online: false });
+        record.snapshot = withMemberPatch(record.snapshot, actor, { online: false });
       } else {
         if (phase !== 'lobby') return 'phase';
         if (actor !== 'p1') return 'membership';
         const nextCode = store.rotateCode(record);
-        record.snapshot = memberWith(record.snapshot, 'p2', idleMember('p2'));
+        record.snapshot = withMemberPatch(record.snapshot, 'p2', idleMember('p2'));
         record.snapshot = {
           ...record.snapshot,
           code: nextCode,
@@ -575,9 +565,9 @@ export function createInMemoryDraftDuelTransport(options: {
     store,
     clock,
     markOnline: (snapshot, participantId, online, atIso) =>
-      memberWith(snapshot, participantId, online ? { online, lastSeenAt: atIso } : { online }),
+      withMemberPatch(snapshot, participantId, online ? { online, lastSeenAt: atIso } : { online }),
     removeGuest: (snapshot, nextCode) => ({
-      ...memberWith(snapshot, 'p2', idleMember('p2')),
+      ...withMemberPatch(snapshot, 'p2', idleMember('p2')),
       code: nextCode,
       codeActive: true,
     }),
@@ -605,7 +595,7 @@ export function createInMemoryDraftDuelTransport(options: {
     },
     deadlineAt: (deadline) => deadline.deadlineAt,
     timeoutCommandId: (deadline, commitment) =>
-      `timeout-${deadline.cursor}-${String(commitment.pickOrdinal)}`,
+      ordinalTimeoutCommandId(deadline.cursor, commitment.pickOrdinal),
     submitTimeout: (record, commitment, commandId) =>
       applyCommand({
         schemaVersion: 1,
@@ -650,11 +640,7 @@ export function createInMemoryDraftDuelTransport(options: {
       if (phase !== 'championship') return { completed: false, phase };
       const receipt = record.receipts.get(receiptId);
       if (!receipt) return { completed: false, phase };
-      const matching = [...record.receipts.values()].filter(
-        (entry) => entry.resultDigest === receipt.resultDigest,
-      );
-      const digestCount = new Set(matching.map((entry) => entry.receiptDigest)).size;
-      if (digestCount < 2) return { completed: false, phase };
+      if (!hasMatchingReceiptPair(record.receipts, receiptId)) return { completed: false, phase };
       record.snapshot = {
         ...record.snapshot,
         confirmedDigest: contentHashSchema.parse(receipt.resultDigest),

@@ -1,9 +1,12 @@
 import type { CapRushSourcePlayer } from '@hoop-rush/data-contracts';
 import {
+  buildPlayerProfile,
   defaultSlotForPositions,
   type PlayerProfileInput,
+  type PlayerProfileReferences,
   type PlayerProfileStatGroup,
   type PlayerProfileStats,
+  type PlayerProfileView,
   type ProfileSample,
 } from '#lib/players/player-profile.js';
 
@@ -40,6 +43,26 @@ export function sourcePlayerProfileInput(
     ...(options.stats === undefined ? {} : { stats: options.stats }),
     ...(options.postseason === undefined ? {} : { postseason: options.postseason }),
   };
+}
+
+/**
+ * The one-step profile every catalog-backed surface builds: resolve the
+ * comparison slot, look up its cohort percentiles, and build the view.
+ * Modes pass the franchise label their surface already resolved (the team
+ * abbreviation, or the era-aware team label) and their pool references.
+ */
+export function buildSourcePlayerProfile(
+  player: CapRushSourcePlayer,
+  franchiseLabel: string,
+  references: PlayerProfileReferences | null,
+  options: SourcePlayerProfileOptions = {},
+): PlayerProfileView {
+  const slot =
+    options.slot ?? defaultSlotForPositions(player.positions, player.physical.heightInches);
+  return buildPlayerProfile(
+    sourcePlayerProfileInput(player, franchiseLabel, { ...options, slot }),
+    references?.forSlot(slot) ?? null,
+  );
 }
 
 /** Percentile samples for any catalog pool, so every mode ranks against its owner. */

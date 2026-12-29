@@ -176,7 +176,7 @@ export function calibrateOverallScale(
   >();
   const eraSamples = new Map<string, number[]>();
   const threePointReconstruction = loadThreePointReconstructionArtifact();
-  const seasons = [...DEFAULT_SEASONS].sort();
+  const seasons = DEFAULT_SEASONS.filter((season) => season <= '2025-26').sort();
   for (const season of seasons) {
     const directory = join(NBA_ROOT, season);
     const stats = z
@@ -221,6 +221,7 @@ export function calibrateOverallScale(
           (diagnostics.synergyContribution ?? 0) +
           (diagnostics.weaknessContribution ?? 0) +
           (diagnostics.specializationContribution ?? 0) +
+          (diagnostics.roleContribution ?? 0) +
           (diagnostics.impactContribution ?? 0) +
           diagnostics.recognitionContribution +
           (diagnostics.teamRecordContribution ?? 0),

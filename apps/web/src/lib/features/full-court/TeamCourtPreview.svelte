@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { formatPositions, SLOT_LABELS, SLOT_NAMES } from '#lib/player-positions.js';
+  import { formatPositions, SLOT_NAMES } from '#lib/player-positions.js';
+  import CourtCanvas from '#lib/components/basketball/CourtCanvas.svelte';
   import FullCourtPortrait from './FullCourtPortrait.svelte';
   import type { FullCourtArt } from './full-court-art.ts';
   import type { FullCourtTeamMinutesRow } from './full-court-coaching-presenter.ts';
@@ -20,14 +21,6 @@
     art?: FullCourtArt | null;
   } = $props();
 
-  const SLOT_POSITIONS = [
-    { left: 50, top: 76 },
-    { left: 21, top: 55 },
-    { left: 79, top: 55 },
-    { left: 33, top: 29 },
-    { left: 67, top: 29 },
-  ] as const;
-
   const bySlot = $derived(new Map(starters.map((row) => [row.starterSlot ?? -1, row])));
   const focusHandler = $derived(readOnly ? null : onFocusSlot);
   const benchMinutes = $derived(bench.reduce((total, row) => total + row.minutes, 0));
@@ -41,24 +34,17 @@
 </script>
 
 <div class="court-shell">
-  <div class="court" role="group" aria-label="Starting five on the court">
-    <span class="court-arc" aria-hidden="true"></span>
-    <span class="court-rim" aria-hidden="true"></span>
-    <span class="court-key" aria-hidden="true"></span>
-
-    {#each SLOT_POSITIONS as position, slot (slot)}
-      {@const row = bySlot.get(slot)}
-      {@const label = SLOT_LABELS[slot] ?? ''}
-      <div
-        class="slot"
-        data-focused={focusedSlot === slot ? 'true' : undefined}
-        style:left={`${position.left}%`}
-        style:top={`${position.top}%`}
-      >
+  <CourtCanvas
+    ariaLabel="Starting five on the court"
+    style="--court-band-inset: 9%; --court-band-height: 62%; --court-arc-left: 19%; --court-arc-top: -38%; --court-arc-width: 62%; --court-arc-height: 84%; --court-key-top: 0; --court-key-width: 34%; --court-key-height: 46%; --court-key-radius: 60px; --court-rim-top: 70px; --court-rim-width: 50px; --court-rim-height: 10px; --court-slot-width: 84px; --court-min-height-sm: 380px; --court-radius: 0.75rem"
+  >
+    {#snippet slot({ index, label })}
+      {@const row = bySlot.get(index)}
+      <div class="slot-inner" data-focused={focusedSlot === index ? 'true' : undefined}>
         {#if row !== undefined}
           {@const tone = row.health?.tone ?? 'available'}
           {@const focus = focusHandler}
-          {@const jersey = focus === null ? null : `Change ${SLOT_NAMES[slot] ?? label}`}
+          {@const jersey = focus === null ? null : `Change ${SLOT_NAMES[index] ?? label}`}
           {#if focus === null}
             <span class="portrait" data-tone={tone} aria-hidden="true">
               <FullCourtPortrait player={row.player} {art} size="court" />
@@ -68,9 +54,9 @@
               type="button"
               class="portrait portrait-button outline-none focus-visible:ring-2 focus-visible:ring-ring"
               data-tone={tone}
-              aria-label={`${jersey ?? label} · ${describe(row, slot)}`}
-              aria-pressed={focusedSlot === slot}
-              onclick={() => focus(slot)}
+              aria-label={`${jersey ?? label} · ${describe(row, index)}`}
+              aria-pressed={focusedSlot === index}
+              onclick={() => focus(index)}
             >
               <FullCourtPortrait player={row.player} {art} size="court" />
             </button>
@@ -88,8 +74,8 @@
           <span class="slot-name">Open {label}</span>
         {/if}
       </div>
-    {/each}
-  </div>
+    {/snippet}
+  </CourtCanvas>
 
   {#if bench.length > 0}
     <section class="bench-rail" aria-label="Bench rotation">
@@ -143,67 +129,6 @@
     --court-ink: #241406;
     min-width: 0;
   }
-  .court {
-    position: relative;
-    min-height: 300px;
-    overflow: hidden;
-    border-radius: 0.75rem;
-    background: var(--color-court-wood);
-    background-image: repeating-linear-gradient(
-      90deg,
-      var(--court-grain) 0 2px,
-      transparent 2px 64px
-    );
-    box-shadow: inset 0 0 70px var(--court-shade);
-  }
-  .court::before {
-    content: '';
-    position: absolute;
-    left: 9%;
-    right: 9%;
-    top: -2px;
-    height: 62%;
-    border: 2px solid var(--court-line);
-    border-top: 0;
-  }
-  .court-arc {
-    position: absolute;
-    left: 19%;
-    top: -38%;
-    width: 62%;
-    height: 84%;
-    border: 2px solid var(--court-line);
-    border-radius: 50%;
-  }
-  .court-key {
-    position: absolute;
-    left: 50%;
-    top: 0;
-    width: 34%;
-    height: 46%;
-    transform: translateX(-50%);
-    border: 2px solid var(--court-line-soft);
-    border-top: 0;
-    border-radius: 0 0 60px 60px;
-  }
-  .court-rim {
-    position: absolute;
-    z-index: 2;
-    left: 50%;
-    top: 70px;
-    width: 50px;
-    height: 10px;
-    transform: translateX(-50%);
-    border: 3px solid var(--color-court-rim);
-    border-radius: 50%;
-  }
-  .slot {
-    position: absolute;
-    z-index: 3;
-    width: 84px;
-    transform: translate(-50%, -50%);
-    text-align: center;
-  }
   .portrait {
     box-sizing: content-box;
     display: grid;
@@ -248,7 +173,7 @@
   .portrait[data-tone='fatigued'] {
     border-color: var(--color-accent);
   }
-  .slot[data-focused='true'] .portrait {
+  .slot-inner[data-focused='true'] .portrait {
     box-shadow:
       0 0 0 3px color-mix(in srgb, var(--color-primary) 55%, transparent),
       0 8px 18px color-mix(in srgb, #231309 35%, transparent);
@@ -399,12 +324,6 @@
     letter-spacing: 0.06em;
   }
   @media (min-width: 640px) {
-    .court {
-      min-height: 380px;
-    }
-    .slot {
-      width: 104px;
-    }
     .portrait {
       width: 3.5rem;
       height: 3.5rem;

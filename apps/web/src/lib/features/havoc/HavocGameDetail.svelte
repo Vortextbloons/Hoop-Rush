@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { HavocComparison } from '@hoop-rush/data-contracts';
-  import { havocPeriodLabel, mutationNameOf } from './havoc-presentation';
+  import { formatHavocClock, havocPeriodLabel, mutationNameOf } from './havoc-presentation';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
   import StatTile from '#lib/components/ui/StatTile.svelte';
@@ -96,7 +96,7 @@
         <ul class="mt-1 flex flex-col gap-1">
           {#each game.highlights as highlight, index (index)}
             <li class="text-xs">
-              {havocPeriodLabel(highlight.period)} · {highlight.clockSeconds}s ·
+              {havocPeriodLabel(highlight.period)} · {formatHavocClock(highlight.clockSeconds)} ·
               {#if highlight.kind === 'mutation' && highlight.mutationId !== null}
                 <span class="font-semibold">{mutationNameOf(highlight.mutationId)}</span> —
                 {nameOf(highlight.instanceId)} ({highlight.pointsDelta >= 0

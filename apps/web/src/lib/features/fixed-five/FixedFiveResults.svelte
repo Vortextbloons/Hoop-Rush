@@ -554,21 +554,11 @@
                         {r.seasonKey} · {formatPositions(r.positionsPlayable)}
                       </span>
                     </span>
-                    <span class="flex shrink-0 items-center gap-2">
-                      <span class="font-mono text-sm font-bold tabular-nums">
-                        {ppgByPlayerId.has(r.playerId)
-                          ? `${ppgByPlayerId.get(r.playerId)!.toFixed(1)} `
-                          : '— '}
-                        <span class="text-[10px] font-normal text-muted-foreground">PPG</span>
-                      </span>
-                      <span class="flex items-end gap-[2px]" aria-hidden="true">
-                        {#each [5, 8, 11, 14] as barHeight (barHeight)}
-                          <span
-                            class="inline-block w-[3px] rounded-sm bg-muted-foreground/60"
-                            style="height: {barHeight}px"
-                          ></span>
-                        {/each}
-                      </span>
+                    <span class="shrink-0 font-mono text-sm font-bold tabular-nums">
+                      {ppgByPlayerId.has(r.playerId)
+                        ? `${ppgByPlayerId.get(r.playerId)!.toFixed(1)} `
+                        : '— '}
+                      <span class="text-[10px] font-normal text-muted-foreground">PPG</span>
                     </span>
                   {:else}
                     <span class="text-sm text-muted-foreground">Slot {i + 1} — unknown</span>

@@ -52,6 +52,22 @@ export function patchMember<Member extends { participantId: string }>(
   );
 }
 
+export function withMemberPatch<Snapshot extends { members: readonly { participantId: string }[] }>(
+  snapshot: Snapshot,
+  participantId: Snapshot['members'][number]['participantId'],
+  patch: Partial<Snapshot['members'][number]>,
+): Snapshot {
+  return { ...snapshot, members: patchMember(snapshot.members, participantId, patch) };
+}
+
+export function ordinalTimeoutCommandId(cursor: string, pickOrdinal: number): string {
+  return `timeout-${cursor}-${String(pickOrdinal)}`;
+}
+
+export function cursorTimeoutCommandId(cursor: string): string {
+  return `timeout-${cursor}`;
+}
+
 export function commandReceipt<
   RoomId extends string,
   CommandId extends string,

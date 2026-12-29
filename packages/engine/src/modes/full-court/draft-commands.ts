@@ -34,7 +34,7 @@ import {
   fullCourtRosterLimit,
   seasonDigestHex,
 } from '@hoop-rush/data-contracts';
-import { assertCapRushCatalogSourceMatches } from '../cap-rush/catalog.ts';
+import { assertCatalogSourceMatches } from '../shared/catalog.ts';
 import {
   fullCourtAssessPick,
   fullCourtAssessPurchase,
@@ -106,7 +106,7 @@ export function createFullCourtDraftState(
   options: CreateFullCourtDraftOptions = {},
 ): FullCourtDraftState {
   const parsed = fullCourtCreateDraftCommandSchema.parse(command);
-  assertCapRushCatalogSourceMatches(index.catalog.source, parsed.catalog);
+  assertCatalogSourceMatches(index.catalog.source, parsed.catalog);
   const sandbox = parsed.variant === 'sandbox';
   const money = parsed.money ?? (sandbox ? FULL_COURT_SANDBOX_MONEY : FULL_COURT_DEFAULT_MONEY);
   const pool =

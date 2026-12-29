@@ -54,7 +54,14 @@ import {
 } from '@hoop-rush/engine';
 import { parseCount, UsageError } from '../args.ts';
 import { EXIT_USAGE_OR_DATA_ERROR, makeReport, type CliReport } from '../report.ts';
-import { mean, median, pearsonCorrelation as rawPearsonCorrelation, percentile } from '../stats.ts';
+import {
+  formatPercent,
+  mean,
+  median,
+  pearsonCorrelation as rawPearsonCorrelation,
+  percentile,
+  round4,
+} from '../stats.ts';
 import {
   HAVOC_CLI_CALIBRATION_BASE,
   HAVOC_CLI_DEFAULT_FULL_SHOT_CLOCK_SECONDS,
@@ -92,10 +99,6 @@ export const havocCliDistributionSchema = z.object({
   mean: z.number(),
 });
 export type HavocCliDistribution = z.infer<typeof havocCliDistributionSchema>;
-
-function round4(value: number): number {
-  return Math.round(value * 10000) / 10000;
-}
 
 export function distributionOf(values: readonly number[]): HavocCliDistribution {
   if (values.length === 0) {
@@ -1529,7 +1532,7 @@ function renderLineupStats(label: string, stats: HavocCliLineupStats): string {
 }
 
 function renderRate(value: number | null): string {
-  return value === null ? 'n/a' : `${(value * 100).toFixed(1)}%`;
+  return value === null ? 'n/a' : formatPercent(value);
 }
 
 function renderMultiplayerStats(label: string, stats: HavocCliMultiplayerStats): string {

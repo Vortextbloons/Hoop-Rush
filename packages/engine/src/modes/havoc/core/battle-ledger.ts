@@ -1,79 +1,31 @@
 import type { HavocParticipantKind } from '@hoop-rush/data-contracts';
+import {
+  BATTLE_EVENT_FIELDS,
+  BATTLE_EVENT_KINDS,
+  BATTLE_SCORING_FIELDS,
+  BATTLE_SCORING_KINDS,
+  BATTLE_SCORING_SOURCES,
+} from '../../../sim/wasm/possession-layout.gen.ts';
 
 /**
  * Numeric layout of the shared possession kernel's event and scoring records.
  * `battle-wasm.ts` decodes these into typed tape objects for playback; games
- * without playback audit the same records in place instead.
+ * without playback audit the same records in place instead. The widths and
+ * identifiers are single-sourced in `sim/wasm/possession-layout.ts` and
+ * generated into `possession-layout.gen.ts`; this module re-exports them
+ * under the ledger names its audit readers already use.
  */
-export const BATTLE_LEDGER_EVENT_FIELDS = 25;
-export const BATTLE_LEDGER_SCORING_FIELDS = 44;
+export const BATTLE_LEDGER_EVENT_FIELDS = BATTLE_EVENT_FIELDS;
+export const BATTLE_LEDGER_SCORING_FIELDS = BATTLE_SCORING_FIELDS;
 
 /** Kernel event kind numbers, matching `decodeEvents` in `battle-wasm.ts`. */
-export const BATTLE_LEDGER_EVENT = {
-  periodStart: 1,
-  periodEnd: 2,
-  possessionStart: 3,
-  shotAttempt: 4,
-  freeThrowAttempt: 5,
-  rebound: 6,
-  assist: 7,
-  steal: 8,
-  block: 9,
-  turnover: 10,
-  turnoverCancelled: 11,
-  foul: 12,
-  substitution: 13,
-  shotClockViolation: 14,
-  extraPossession: 15,
-  clone: 16,
-  timeLord: 17,
-  bodySnatcher: 18,
-  greatEqualizer: 19,
-  fourPointDunk: 20,
-  goldenAssist: 21,
-  heatCheck: 22,
-  putback: 23,
-  andOneBonus: 24,
-  doubleOrNothingFoul: 25,
-  possessionRefund: 26,
-  reboundLoop: 27,
-  bounty: 28,
-  foulRelief: 29,
-  roulette: 30,
-  buzzerBandit: 31,
-  charityCasino: 32,
-  fusionDance: 33,
-  darwinism: 34,
-  coldBlooded: 35,
-  tripleThreat: 36,
-  oopsAllCenters: 37,
-  hostileTakeover: 38,
-  gameEnd: 39,
-} as const;
+export const BATTLE_LEDGER_EVENT = BATTLE_EVENT_KINDS;
 
 /** Kernel scoring entry kinds, matching `decodeScoring` in `battle-wasm.ts`. */
-export const BATTLE_LEDGER_SCORING_KIND = {
-  fieldGoal: 0,
-  freeThrow: 1,
-  adjustment: 2,
-  bonus: 3,
-} as const;
+export const BATTLE_LEDGER_SCORING_KIND = BATTLE_SCORING_KINDS;
 
 /** Kernel scoring source index order, matching `decodeScoring`. */
-export const BATTLE_LEDGER_SCORING_SOURCES = [
-  'roulette',
-  'four-point-dunk',
-  'reverse-basketball',
-  'golden-assist',
-  'double-or-nothing',
-  'heat-check',
-  'second-chance-jackpot',
-  'the-bounty',
-  'buzzer-bandit',
-  'charity-casino',
-  'cold-blooded',
-  'triple-threat',
-] as const;
+export const BATTLE_LEDGER_SCORING_SOURCES = BATTLE_SCORING_SOURCES;
 
 /**
  * Participant identity exactly as the kernel indexes it in the numeric ledger:

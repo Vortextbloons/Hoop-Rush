@@ -39,7 +39,7 @@ import {
   type PlayoffGamePlan,
 } from '../../league/playoffs.ts';
 import type { EngineContext } from '../../sim/kernel.ts';
-import { adjustedAnchors, adjustedTendencies } from '../cap-rush/playoff.ts';
+import { adjustedAnchors, adjustedTendencies } from '../shared/playoff-performance.ts';
 import { withFullCourtCoaching } from './coaching.ts';
 import { checkFullCourtGameResult, type FullCourtTeamGameInput } from './game.ts';
 import { runFullCourtGameWithHealth, type FullCourtGameHealthOutcome } from './health.ts';

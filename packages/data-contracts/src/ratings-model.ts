@@ -116,6 +116,7 @@ export const overallDiagnosticsSchema = z.union([
     eraContribution: z.number().min(-4).max(4).optional(),
     synergyContribution: z.number().min(0).max(2.5).optional(),
     weaknessContribution: z.number().min(-3).max(0).optional(),
+    roleContribution: z.number().min(-10).max(0).optional(),
     specializationContribution: z.number().min(-6).max(0).optional(),
     impactContribution: z.number().min(-2).max(2).optional(),
     teamRecordContribution: z.number().min(-1).max(1).optional(),
@@ -161,6 +162,7 @@ export const ratingProfileSchema = z
                 (diagnostics.synergyContribution ?? 0) +
                 (diagnostics.weaknessContribution ?? 0) +
                 (diagnostics.specializationContribution ?? 0) +
+                (diagnostics.roleContribution ?? 0) +
                 (diagnostics.impactContribution ?? 0) +
                 (diagnostics.teamRecordContribution ?? 0) +
                 (diagnostics.clampContribution ?? 0)

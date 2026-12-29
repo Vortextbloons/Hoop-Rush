@@ -40,6 +40,7 @@ import {
 import { createRng, type Rng, type WeightedPickTable } from '../../../sim/rng.ts';
 import { contestPenalty } from '../../../sim/shooting.ts';
 import {
+  BATTLE_LEDGER_EVENT,
   BATTLE_LEDGER_EVENT_FIELDS,
   BATTLE_LEDGER_SCORING_FIELDS,
   BATTLE_LEDGER_SCORING_SOURCES,
@@ -54,6 +55,109 @@ import {
   buildShotVariants,
 } from '../../../sim/possession-wasm.ts';
 import { POSSESSION_WASM_BYTES } from '../../../sim/wasm/possession-wasm.gen.ts';
+import {
+  BATTLE_EVENT_FIELDS,
+  BATTLE_SCORING_FIELDS,
+  BATTLE_PARTICIPANT_RECORD_FIELDS,
+  BATTLE_TEAM_RECORD_FIELDS,
+  BATTLE_ROLLUP_FIELDS,
+  BATTLE_HIGHLIGHT_FIELDS,
+  BATTLE_PARTICIPANT_SPEC_FIELDS,
+  BATTLE_OUTPUT_HEADER_DOUBLES,
+  BATTLE_SCRATCH_DOUBLES,
+  BATTLE_MAGIC,
+  BATTLE_VERSION,
+  POSSESSION_STAT_FIELD_GOAL_MAKES,
+  POSSESSION_STAT_FIELD_GOAL_ATTEMPTS,
+  POSSESSION_STAT_THREE_MAKES,
+  POSSESSION_STAT_THREE_ATTEMPTS,
+  POSSESSION_STAT_FREE_THROW_MAKES,
+  POSSESSION_STAT_FREE_THROW_ATTEMPTS,
+  POSSESSION_STAT_OFFENSIVE_REBOUNDS,
+  POSSESSION_STAT_DEFENSIVE_REBOUNDS,
+  POSSESSION_STAT_ASSISTS,
+  POSSESSION_STAT_STEALS,
+  POSSESSION_STAT_BLOCKS,
+  POSSESSION_STAT_TURNOVERS,
+  POSSESSION_STAT_FOULS,
+  POSSESSION_STAT_TEAM_REBOUNDS,
+  BATTLE_OUTPUT_TEAM_COUNT,
+  BATTLE_OUTPUT_PARTICIPANT_COUNT,
+  BATTLE_OUTPUT_ROLLUP_COUNT,
+  BATTLE_OUTPUT_HIGHLIGHT_COUNT,
+  BATTLE_EVENT_KIND,
+  BATTLE_EVENT_SEQUENCE,
+  BATTLE_EVENT_GAME_NUMBER,
+  BATTLE_EVENT_PERIOD,
+  BATTLE_EVENT_CLOCK_SECONDS,
+  BATTLE_EVENT_PAYLOAD0,
+  BATTLE_EVENT_PAYLOAD1,
+  BATTLE_EVENT_PAYLOAD2,
+  BATTLE_EVENT_PAYLOAD3,
+  BATTLE_EVENT_PAYLOAD4,
+  BATTLE_EVENT_PAYLOAD5,
+  BATTLE_EVENT_POSSESSION_ID,
+  BATTLE_SCORING_SEQUENCE,
+  BATTLE_SCORING_GAME_NUMBER,
+  BATTLE_SCORING_PERIOD,
+  BATTLE_SCORING_CLOCK_SECONDS,
+  BATTLE_SCORING_POSSESSION_ID,
+  BATTLE_SCORING_SIDE,
+  BATTLE_SCORING_KIND,
+  BATTLE_SCORING_ACTOR_INDEX,
+  BATTLE_SCORING_BENEFICIARY_INDEX,
+  BATTLE_SCORING_NOMINAL_POINTS,
+  BATTLE_SCORING_POINTS,
+  BATTLE_SCORING_ORIGINAL_EVENT_SEQUENCE,
+  BATTLE_SCORING_ADDEND_COUNT,
+  BATTLE_SCORING_MULTIPLIER_COUNT,
+  BATTLE_SCORING_OWNER_COUNT,
+  BATTLE_SCORING_OWNERS,
+  BATTLE_SCORING_ADDENDS,
+  BATTLE_SCORING_MULTIPLIERS,
+  BATTLE_PARTICIPANT_RECORD_ACTIVE_SECONDS,
+  BATTLE_PARTICIPANT_RECORD_CHARGED_FOULS,
+  BATTLE_PARTICIPANT_RECORD_STARTED,
+  BATTLE_PARTICIPANT_RECORD_POINTS,
+  BATTLE_PARTICIPANT_RECORD_STATS,
+  BATTLE_TEAM_RECORD_POINTS,
+  BATTLE_TEAM_RECORD_STATS,
+  BATTLE_TEAM_RECORD_TEAM_BONUS_POINTS,
+  BATTLE_TEAM_RECORD_COURT_SECONDS,
+  BATTLE_ROLLUP_RECORD_OWNER_INDEX,
+  BATTLE_ROLLUP_RECORD_MUTATION_INDEX,
+  BATTLE_ROLLUP_RECORD_SIDE,
+  BATTLE_ROLLUP_RECORD_COUNTERS,
+  BATTLE_ROLLUP_RECORD_SWAP_SECONDS,
+  BATTLE_ROLLUP_RECORD_CAP_SECONDS,
+  BATTLE_ROLLUP_RECORD_ACTIVE_SECONDS,
+  BATTLE_ROLLUP_COUNTER_TRIGGERS,
+  BATTLE_ROLLUP_COUNTER_POINTS_DELTA,
+  BATTLE_ROLLUP_COUNTER_FREE_THROWS,
+  BATTLE_ROLLUP_COUNTER_TURNOVERS_CANCELLED,
+  BATTLE_ROLLUP_COUNTER_EXTRA_EARNED,
+  BATTLE_ROLLUP_COUNTER_EXTRA_USED,
+  BATTLE_ROLLUP_COUNTER_EXTRA_EXPIRED,
+  BATTLE_ROLLUP_COUNTER_SWAP_POINTS,
+  BATTLE_ROLLUP_COUNTER_RATING_CHANGES,
+  BATTLE_HIGHLIGHT_RECORD_KIND,
+  BATTLE_HIGHLIGHT_RECORD_PERIOD,
+  BATTLE_HIGHLIGHT_RECORD_CLOCK_SECONDS,
+  BATTLE_HIGHLIGHT_RECORD_PARTICIPANT_INDEX,
+  BATTLE_HIGHLIGHT_RECORD_MUTATION_INDEX,
+  BATTLE_HIGHLIGHT_RECORD_POINTS_DELTA,
+  BATTLE_PARTICIPANT_SPEC_HEIGHT,
+  BATTLE_PARTICIPANT_SPEC_WEIGHT,
+  BATTLE_PARTICIPANT_SPEC_RATINGS,
+  BATTLE_PARTICIPANT_SPEC_TENDENCIES,
+  BATTLE_PARTICIPANT_SPEC_EVIDENCE_MASK,
+  BATTLE_PARTICIPANT_SPEC_SLOT_INDEX,
+  BATTLE_PARTICIPANT_SPEC_REBOUND_SCALE,
+  BATTLE_PARTICIPANT_SPEC_REACH_UNITS,
+  BATTLE_SCORING_KIND_NAMES,
+  BATTLE_HIGHLIGHT_KIND_NAMES,
+  BATTLE_PARTICIPANT_KINDS,
+} from '../../../sim/wasm/possession-layout.gen.ts';
 
 const CHANNELS = havocAuthoritativeChannelSchema.options;
 const MUTATION_INDEX = new Map<HavocMutationId, number>(
@@ -362,7 +466,7 @@ function initializeBattle(
     }));
     const externalRng = context.rngFactory !== createRng;
     const values: number[] = [];
-    values.push(7, 1);
+    values.push(BATTLE_MAGIC, BATTLE_VERSION);
     values.push(input.gameNumber);
     values.push(seed);
     values.push((externalRng ? 1 : 0) | (apronSpecs.length > 0 ? 16 : 0));
@@ -385,10 +489,7 @@ function initializeBattle(
       const participant = binding.participant;
       const physical = participant.effective.physical;
       const mutations = mutationBits(participant);
-      values.push(
-        binding.side,
-        participant.kind === 'starter' ? 0 : participant.kind === 'replacement' ? 1 : 2,
-      );
+      values.push(binding.side, BATTLE_PARTICIPANT_KINDS[participant.kind]);
       values.push(POSITIONS.indexOf(participant.slot));
       values.push(
         participant.ownerInstanceId === null
@@ -479,9 +580,6 @@ interface PreparedSide {
   readonly evidenceByPlayer: Map<SimulationPlayer, HavocEvidence | undefined>;
   readonly changesEvidence: boolean;
 }
-
-const PARTICIPANT_SPEC_FIELDS = 52;
-const PARTICIPANT_RECORD_FIELDS = 50;
 
 /**
  * A team's battle layout block. Every number outside the turnover and
@@ -664,7 +762,7 @@ function bindingsFromSpec(
       throw new Error('havoc battle: missing participant binding');
     }
     bindings.push(binding);
-    cursor += PARTICIPANT_SPEC_FIELDS;
+    cursor += BATTLE_PARTICIPANT_SPEC_FIELDS;
   }
   return bindings;
 }
@@ -725,21 +823,27 @@ function preparedSide(
     if (binding === undefined) {
       throw new Error('havoc battle: missing participant binding');
     }
-    const base = cursor + 1;
+    const base = cursor;
     const source = binding.participant.source;
-    const heightInches = spec[base] ?? 78;
-    const weightLbs = spec[base + 1] ?? 215;
+    const heightInches = spec[base + BATTLE_PARTICIPANT_SPEC_HEIGHT] ?? 78;
+    const weightLbs = spec[base + BATTLE_PARTICIPANT_SPEC_WEIGHT] ?? 215;
     const ratings = Object.fromEntries(
-      REQUIRED_RATING_KEYS.map((key, field) => [key, spec[base + 5 + field] ?? 0]),
+      REQUIRED_RATING_KEYS.map((key, field) => [
+        key,
+        spec[base + BATTLE_PARTICIPANT_SPEC_RATINGS + field] ?? 0,
+      ]),
     ) as SimulationPlayer['ratings'];
     const tendencyFields = Object.keys(binding.participant.effective.tendencies) as Array<
       keyof SimulationPlayer['tendencies']
     >;
     const tendencies = Object.fromEntries(
-      tendencyFields.map((key, field) => [key, spec[base + 23 + field] ?? 0]),
+      tendencyFields.map((key, field) => [
+        key,
+        spec[base + BATTLE_PARTICIPANT_SPEC_TENDENCIES + field] ?? 0,
+      ]),
     ) as SimulationPlayer['tendencies'];
-    const mask = spec[base + 46] ?? 0;
-    const slotIndex = spec[base + 47] ?? 0;
+    const mask = spec[base + BATTLE_PARTICIPANT_SPEC_EVIDENCE_MASK] ?? 0;
+    const slotIndex = spec[base + BATTLE_PARTICIPANT_SPEC_SLOT_INDEX] ?? 0;
     const player: SimulationPlayer = {
       playerId: source.playerId,
       ...(source.playerVersionId === null ? {} : { playerVersionId: source.playerVersionId }),
@@ -760,10 +864,10 @@ function preparedSide(
     evidence.set(player, {
       isAuthoritative: (channel) => (mask & (1 << CHANNELS.indexOf(channel))) !== 0,
     });
-    scale.set(player, spec[base + 48] ?? 1);
-    reach.set(player, spec[base + 49] ?? 0);
+    scale.set(player, spec[base + BATTLE_PARTICIPANT_SPEC_REBOUND_SCALE] ?? 1);
+    reach.set(player, spec[base + BATTLE_PARTICIPANT_SPEC_REACH_UNITS] ?? 0);
     slots.set(player, slotIndex);
-    cursor = base + PARTICIPANT_SPEC_FIELDS - 1;
+    cursor = base + BATTLE_PARTICIPANT_SPEC_FIELDS;
   }
   const team: SimulationTeam = {
     teamId: teamInput.teamId,
@@ -1001,7 +1105,7 @@ function scoringSourceName(source: number): HavocScoringSource {
 function decodeEvents(handle: number, bindings: readonly ParticipantBinding[]): HavocBattleEvent[] {
   const count = battleKernel().battle_event_count(handle);
   const pointer = battleKernel().battle_event_ptr(handle);
-  const records = memoryView(pointer, count * 25, Float64Array);
+  const records = memoryView(pointer, count * BATTLE_EVENT_FIELDS, Float64Array);
   const instance = (index: number): string => {
     const binding = bindings[index];
     return binding?.participant.instanceId ?? '';
@@ -1009,417 +1113,459 @@ function decodeEvents(handle: number, bindings: readonly ParticipantBinding[]): 
   const side = (value: number): 'home' | 'away' => sideName(value);
   const events: HavocBattleEvent[] = [];
   for (let record = 0; record < count; record += 1) {
-    const base = record * 25;
+    const base = record * BATTLE_EVENT_FIELDS;
     const value = (field: number): number => records[base + field] ?? 0;
-    const kind = value(0);
+    const kind = value(BATTLE_EVENT_KIND);
     const common = {
-      sequence: value(1),
-      gameNumber: value(2),
-      period: value(3),
-      clockSeconds: value(4),
+      sequence: value(BATTLE_EVENT_SEQUENCE),
+      gameNumber: value(BATTLE_EVENT_GAME_NUMBER),
+      period: value(BATTLE_EVENT_PERIOD),
+      clockSeconds: value(BATTLE_EVENT_CLOCK_SECONDS),
     };
     let event: HavocBattleEvent;
     switch (kind) {
-      case 1:
+      case BATTLE_LEDGER_EVENT.periodStart:
         event = { ...common, kind: 'period-start' };
         break;
-      case 2:
-        event = { ...common, kind: 'period-end', homeScore: value(5), awayScore: value(6) };
+      case BATTLE_LEDGER_EVENT.periodEnd:
+        event = {
+          ...common,
+          kind: 'period-end',
+          homeScore: value(BATTLE_EVENT_PAYLOAD0),
+          awayScore: value(BATTLE_EVENT_PAYLOAD1),
+        };
         break;
-      case 3:
+      case BATTLE_LEDGER_EVENT.possessionStart:
         event = {
           ...common,
           kind: 'possession-start',
-          possessionId: value(5),
-          offenseSide: side(value(6)),
+          possessionId: value(BATTLE_EVENT_PAYLOAD0),
+          offenseSide: side(value(BATTLE_EVENT_PAYLOAD1)),
         };
         break;
-      case 4:
+      case BATTLE_LEDGER_EVENT.shotAttempt:
         event = {
           ...common,
           kind: 'shot-attempt',
-          possessionId: value(11),
-          shooterInstanceId: instance(value(5)),
-          side: side(value(6)),
-          zone: shotZoneName(value(7)),
-          shotKind: shotKindName(value(8)),
-          made: value(9) !== 0,
-          nominalPoints: value(10) === 3 ? 3 : 2,
+          possessionId: value(BATTLE_EVENT_POSSESSION_ID),
+          shooterInstanceId: instance(value(BATTLE_EVENT_PAYLOAD0)),
+          side: side(value(BATTLE_EVENT_PAYLOAD1)),
+          zone: shotZoneName(value(BATTLE_EVENT_PAYLOAD2)),
+          shotKind: shotKindName(value(BATTLE_EVENT_PAYLOAD3)),
+          made: value(BATTLE_EVENT_PAYLOAD4) !== 0,
+          nominalPoints: value(BATTLE_EVENT_PAYLOAD5) === 3 ? 3 : 2,
         };
         break;
-      case 5:
+      case BATTLE_LEDGER_EVENT.freeThrowAttempt:
         event = {
           ...common,
           kind: 'free-throw-attempt',
-          possessionId: value(11),
-          shooterInstanceId: instance(value(5)),
-          side: side(value(6)),
-          made: value(7) !== 0,
-          bonus: value(8) !== 0,
+          possessionId: value(BATTLE_EVENT_POSSESSION_ID),
+          shooterInstanceId: instance(value(BATTLE_EVENT_PAYLOAD0)),
+          side: side(value(BATTLE_EVENT_PAYLOAD1)),
+          made: value(BATTLE_EVENT_PAYLOAD2) !== 0,
+          bonus: value(BATTLE_EVENT_PAYLOAD3) !== 0,
         };
         break;
-      case 6:
+      case BATTLE_LEDGER_EVENT.rebound:
         event = {
           ...common,
           kind: 'rebound',
-          possessionId: value(11),
-          playerInstanceId: instance(value(5)),
-          side: side(value(6)),
-          offensive: value(7) !== 0,
+          possessionId: value(BATTLE_EVENT_POSSESSION_ID),
+          playerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD0)),
+          side: side(value(BATTLE_EVENT_PAYLOAD1)),
+          offensive: value(BATTLE_EVENT_PAYLOAD2) !== 0,
         };
         break;
-      case 7:
+      case BATTLE_LEDGER_EVENT.assist:
         event = {
           ...common,
           kind: 'assist',
-          possessionId: value(11),
-          assisterInstanceId: instance(value(5)),
-          scorerInstanceId: instance(value(6)),
-          side: side(value(7)),
+          possessionId: value(BATTLE_EVENT_POSSESSION_ID),
+          assisterInstanceId: instance(value(BATTLE_EVENT_PAYLOAD0)),
+          scorerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD1)),
+          side: side(value(BATTLE_EVENT_PAYLOAD2)),
         };
         break;
-      case 8:
+      case BATTLE_LEDGER_EVENT.steal:
         event = {
           ...common,
           kind: 'steal',
-          possessionId: value(11),
-          stealerInstanceId: instance(value(5)),
-          side: side(value(6)),
+          possessionId: value(BATTLE_EVENT_POSSESSION_ID),
+          stealerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD0)),
+          side: side(value(BATTLE_EVENT_PAYLOAD1)),
         };
         break;
-      case 9:
+      case BATTLE_LEDGER_EVENT.block:
         event = {
           ...common,
           kind: 'block',
-          possessionId: value(11),
-          blockerInstanceId: instance(value(5)),
-          shooterInstanceId: instance(value(6)),
-          side: side(value(7)),
+          possessionId: value(BATTLE_EVENT_POSSESSION_ID),
+          blockerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD0)),
+          shooterInstanceId: instance(value(BATTLE_EVENT_PAYLOAD1)),
+          side: side(value(BATTLE_EVENT_PAYLOAD2)),
         };
         break;
-      case 10:
+      case BATTLE_LEDGER_EVENT.turnover:
         event = {
           ...common,
           kind: 'turnover',
-          possessionId: value(11),
-          playerInstanceId: instance(value(5)),
-          side: side(value(6)),
+          possessionId: value(BATTLE_EVENT_POSSESSION_ID),
+          playerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD0)),
+          side: side(value(BATTLE_EVENT_PAYLOAD1)),
         };
         break;
-      case 11:
+      case BATTLE_LEDGER_EVENT.turnoverCancelled:
         event = {
           ...common,
           kind: 'turnover-cancelled',
-          possessionId: value(11),
-          playerInstanceId: instance(value(5)),
-          side: side(value(6)),
-          originalSequence: value(7),
+          possessionId: value(BATTLE_EVENT_POSSESSION_ID),
+          playerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD0)),
+          side: side(value(BATTLE_EVENT_PAYLOAD1)),
+          originalSequence: value(BATTLE_EVENT_PAYLOAD2),
         };
         break;
-      case 12:
+      case BATTLE_LEDGER_EVENT.foul:
         event = {
           ...common,
           kind: 'foul',
-          possessionId: value(11),
-          foulerInstanceId: instance(value(5)),
-          side: side(value(6)),
-          shooting: value(7) !== 0,
-          shooterInstanceId: value(8) < 0 ? null : instance(value(8)),
-          freeThrowsAwarded: value(9),
-          technicalFreeThrows: value(10),
+          possessionId: value(BATTLE_EVENT_POSSESSION_ID),
+          foulerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD0)),
+          side: side(value(BATTLE_EVENT_PAYLOAD1)),
+          shooting: value(BATTLE_EVENT_PAYLOAD2) !== 0,
+          shooterInstanceId:
+            value(BATTLE_EVENT_PAYLOAD3) < 0 ? null : instance(value(BATTLE_EVENT_PAYLOAD3)),
+          freeThrowsAwarded: value(BATTLE_EVENT_PAYLOAD4),
+          technicalFreeThrows: value(BATTLE_EVENT_PAYLOAD5),
         };
         break;
-      case 13:
+      case BATTLE_LEDGER_EVENT.substitution:
         event = {
           ...common,
           kind: 'substitution',
-          outInstanceId: instance(value(5)),
-          inInstanceId: instance(value(6)),
+          outInstanceId: instance(value(BATTLE_EVENT_PAYLOAD0)),
+          inInstanceId: instance(value(BATTLE_EVENT_PAYLOAD1)),
           reason: 'foul-out',
         };
         break;
-      case 14:
+      case BATTLE_LEDGER_EVENT.shotClockViolation:
         event = {
           ...common,
           kind: 'shot-clock-violation',
-          possessionId: value(5),
-          offenseSide: side(value(6)),
-          limitSeconds: value(7),
+          possessionId: value(BATTLE_EVENT_PAYLOAD0),
+          offenseSide: side(value(BATTLE_EVENT_PAYLOAD1)),
+          limitSeconds: value(BATTLE_EVENT_PAYLOAD2),
         };
         break;
-      case 15:
+      case BATTLE_LEDGER_EVENT.extraPossession:
         event = {
           ...common,
           kind: 'extra-possession',
-          outcome: value(5) === 0 ? 'queued' : value(5) === 1 ? 'started' : 'expired',
-          ownerInstanceId: instance(value(6)),
-          side: side(value(7)),
-          possessionId: value(8) < 0 ? null : value(8),
+          outcome:
+            value(BATTLE_EVENT_PAYLOAD0) === 0
+              ? 'queued'
+              : value(BATTLE_EVENT_PAYLOAD0) === 1
+                ? 'started'
+                : 'expired',
+          ownerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD1)),
+          side: side(value(BATTLE_EVENT_PAYLOAD2)),
+          possessionId: value(BATTLE_EVENT_PAYLOAD3) < 0 ? null : value(BATTLE_EVENT_PAYLOAD3),
         };
         break;
-      case 16:
+      case BATTLE_LEDGER_EVENT.clone:
         event = {
           ...common,
           kind: 'clone',
-          outcome: value(5) === 0 ? 'entered' : 'exited',
-          ownerInstanceId: instance(value(6)),
-          cloneInstanceId: instance(value(7)),
-          side: side(value(8)),
-          reason: value(9) < 0 ? null : value(9) === 0 ? 'owner-exited' : 'fouled-out',
+          outcome: value(BATTLE_EVENT_PAYLOAD0) === 0 ? 'entered' : 'exited',
+          ownerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD1)),
+          cloneInstanceId: instance(value(BATTLE_EVENT_PAYLOAD2)),
+          side: side(value(BATTLE_EVENT_PAYLOAD3)),
+          reason:
+            value(BATTLE_EVENT_PAYLOAD4) < 0
+              ? null
+              : value(BATTLE_EVENT_PAYLOAD4) === 0
+                ? 'owner-exited'
+                : 'fouled-out',
         };
         break;
-      case 17:
+      case BATTLE_LEDGER_EVENT.timeLord:
         event = {
           ...common,
           kind: 'time-lord',
-          side: side(value(5)),
-          fullSeconds: value(6),
-          reboundSeconds: value(7),
-          source: value(8) === 0 ? 'tipoff' : 'owner-exit',
+          side: side(value(BATTLE_EVENT_PAYLOAD0)),
+          fullSeconds: value(BATTLE_EVENT_PAYLOAD1),
+          reboundSeconds: value(BATTLE_EVENT_PAYLOAD2),
+          source: value(BATTLE_EVENT_PAYLOAD3) === 0 ? 'tipoff' : 'owner-exit',
         };
         break;
-      case 18:
+      case BATTLE_LEDGER_EVENT.bodySnatcher:
         event = {
           ...common,
           kind: 'body-snatcher',
-          outcome: value(5) === 0 ? 'applied' : 'ended',
-          ownerInstanceId: instance(value(6)),
-          targetInstanceId: instance(value(7)),
-          side: side(value(8)),
+          outcome: value(BATTLE_EVENT_PAYLOAD0) === 0 ? 'applied' : 'ended',
+          ownerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD1)),
+          targetInstanceId: instance(value(BATTLE_EVENT_PAYLOAD2)),
+          side: side(value(BATTLE_EVENT_PAYLOAD3)),
         };
         break;
-      case 19: {
-        const capped = Array.from({ length: value(7) }, (_v, index) => instance(value(8 + index)));
+      case BATTLE_LEDGER_EVENT.greatEqualizer: {
+        const capped = Array.from({ length: value(BATTLE_EVENT_PAYLOAD2) }, (_v, index) =>
+          instance(value(BATTLE_EVENT_PAYLOAD3 + index)),
+        );
         event = {
           ...common,
           kind: 'great-equalizer',
-          outcome: value(5) === 0 ? 'applied' : 'updated',
-          ownerInstanceId: instance(value(6)),
+          outcome: value(BATTLE_EVENT_PAYLOAD0) === 0 ? 'applied' : 'updated',
+          ownerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD1)),
           cappedInstanceIds: capped,
         };
         break;
       }
-      case 20:
+      case BATTLE_LEDGER_EVENT.fourPointDunk:
         event = {
           ...common,
           kind: 'four-point-dunk',
-          shooterInstanceId: instance(value(5)),
-          side: side(value(6)),
-          scoringSequence: value(7),
+          shooterInstanceId: instance(value(BATTLE_EVENT_PAYLOAD0)),
+          side: side(value(BATTLE_EVENT_PAYLOAD1)),
+          scoringSequence: value(BATTLE_EVENT_PAYLOAD2),
         };
         break;
-      case 21:
+      case BATTLE_LEDGER_EVENT.goldenAssist:
         event = {
           ...common,
           kind: 'golden-assist',
-          assisterInstanceId: instance(value(5)),
-          side: side(value(6)),
-          scoringSequence: value(7),
+          assisterInstanceId: instance(value(BATTLE_EVENT_PAYLOAD0)),
+          side: side(value(BATTLE_EVENT_PAYLOAD1)),
+          scoringSequence: value(BATTLE_EVENT_PAYLOAD2),
         };
         break;
-      case 22:
+      case BATTLE_LEDGER_EVENT.heatCheck:
         event = {
           ...common,
           kind: 'heat-check',
-          outcome: value(5) === 0 ? 'armed' : value(5) === 1 ? 'consumed' : 'expired',
-          ownerInstanceId: instance(value(6)),
-          side: side(value(7)),
-          scoringSequence: value(8) < 0 ? null : value(8),
+          outcome:
+            value(BATTLE_EVENT_PAYLOAD0) === 0
+              ? 'armed'
+              : value(BATTLE_EVENT_PAYLOAD0) === 1
+                ? 'consumed'
+                : 'expired',
+          ownerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD1)),
+          side: side(value(BATTLE_EVENT_PAYLOAD2)),
+          scoringSequence: value(BATTLE_EVENT_PAYLOAD3) < 0 ? null : value(BATTLE_EVENT_PAYLOAD3),
         };
         break;
-      case 23:
+      case BATTLE_LEDGER_EVENT.putback:
         event = {
           ...common,
           kind: 'putback',
-          outcome: value(5) === 0 ? 'armed' : value(5) === 1 ? 'consumed' : 'lost',
-          ownerInstanceId: instance(value(6)),
-          side: side(value(7)),
-          reboundSequence: value(8) < 0 ? null : value(8),
-          scoringSequence: value(9) < 0 ? null : value(9),
+          outcome:
+            value(BATTLE_EVENT_PAYLOAD0) === 0
+              ? 'armed'
+              : value(BATTLE_EVENT_PAYLOAD0) === 1
+                ? 'consumed'
+                : 'lost',
+          ownerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD1)),
+          side: side(value(BATTLE_EVENT_PAYLOAD2)),
+          reboundSequence: value(BATTLE_EVENT_PAYLOAD3) < 0 ? null : value(BATTLE_EVENT_PAYLOAD3),
+          scoringSequence: value(BATTLE_EVENT_PAYLOAD4) < 0 ? null : value(BATTLE_EVENT_PAYLOAD4),
         };
         break;
-      case 24:
+      case BATTLE_LEDGER_EVENT.andOneBonus:
         event = {
           ...common,
           kind: 'and-one-bonus',
-          shooterInstanceId: instance(value(5)),
-          side: side(value(6)),
-          foulSequence: value(7),
-          bonusFreeThrows: value(8) === 2 ? 2 : 1,
+          shooterInstanceId: instance(value(BATTLE_EVENT_PAYLOAD0)),
+          side: side(value(BATTLE_EVENT_PAYLOAD1)),
+          foulSequence: value(BATTLE_EVENT_PAYLOAD2),
+          bonusFreeThrows: value(BATTLE_EVENT_PAYLOAD3) === 2 ? 2 : 1,
         };
         break;
-      case 25:
+      case BATTLE_LEDGER_EVENT.doubleOrNothingFoul:
         event = {
           ...common,
           kind: 'double-or-nothing-foul',
-          ownerInstanceId: instance(value(5)),
-          side: side(value(6)),
-          foulSequence: value(7),
+          ownerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD0)),
+          side: side(value(BATTLE_EVENT_PAYLOAD1)),
+          foulSequence: value(BATTLE_EVENT_PAYLOAD2),
           freeThrowsGranted: 1,
         };
         break;
-      case 26:
+      case BATTLE_LEDGER_EVENT.possessionRefund:
         event = {
           ...common,
           kind: 'possession-refund',
-          ownerInstanceId: instance(value(5)),
-          side: side(value(6)),
-          turnoverSequence: value(7),
+          ownerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD0)),
+          side: side(value(BATTLE_EVENT_PAYLOAD1)),
+          turnoverSequence: value(BATTLE_EVENT_PAYLOAD2),
         };
         break;
-      case 27:
+      case BATTLE_LEDGER_EVENT.reboundLoop:
         event = {
           ...common,
           kind: 'rebound-loop',
-          ownerInstanceId: instance(value(5)),
-          side: side(value(6)),
-          reboundOrdinal: value(7),
-          granted: value(8),
+          ownerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD0)),
+          side: side(value(BATTLE_EVENT_PAYLOAD1)),
+          reboundOrdinal: value(BATTLE_EVENT_PAYLOAD2),
+          granted: value(BATTLE_EVENT_PAYLOAD3),
         };
         break;
-      case 28:
+      case BATTLE_LEDGER_EVENT.bounty:
         event = {
           ...common,
           kind: 'bounty',
-          outcome: value(5) === 0 ? 'armed' : value(5) === 1 ? 'consumed' : 'expired',
-          ownerInstanceId: instance(value(6)),
-          side: side(value(7)),
-          blockedInstanceId: value(8) < 0 ? null : instance(value(8)),
-          scoringSequence: value(9) < 0 ? null : value(9),
+          outcome:
+            value(BATTLE_EVENT_PAYLOAD0) === 0
+              ? 'armed'
+              : value(BATTLE_EVENT_PAYLOAD0) === 1
+                ? 'consumed'
+                : 'expired',
+          ownerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD1)),
+          side: side(value(BATTLE_EVENT_PAYLOAD2)),
+          blockedInstanceId:
+            value(BATTLE_EVENT_PAYLOAD3) < 0 ? null : instance(value(BATTLE_EVENT_PAYLOAD3)),
+          scoringSequence: value(BATTLE_EVENT_PAYLOAD4) < 0 ? null : value(BATTLE_EVENT_PAYLOAD4),
         };
         break;
-      case 29:
+      case BATTLE_LEDGER_EVENT.foulRelief:
         event = {
           ...common,
           kind: 'foul-relief',
-          ownerInstanceId: instance(value(5)),
-          side: side(value(6)),
-          foulSequence: value(7),
-          chargedFoulsAfter: value(8),
+          ownerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD0)),
+          side: side(value(BATTLE_EVENT_PAYLOAD1)),
+          foulSequence: value(BATTLE_EVENT_PAYLOAD2),
+          chargedFoulsAfter: value(BATTLE_EVENT_PAYLOAD3),
         };
         break;
-      case 30:
+      case BATTLE_LEDGER_EVENT.roulette:
         event = {
           ...common,
           kind: 'roulette',
-          ownerInstanceId: instance(value(5)),
-          side: side(value(6)),
-          attemptOrdinal: value(7),
-          rolled: value(8),
-          nominal: value(9) === 3 ? 3 : 2,
-          scoringSequence: value(10) < 0 ? null : value(10),
+          ownerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD0)),
+          side: side(value(BATTLE_EVENT_PAYLOAD1)),
+          attemptOrdinal: value(BATTLE_EVENT_PAYLOAD2),
+          rolled: value(BATTLE_EVENT_PAYLOAD3),
+          nominal: value(BATTLE_EVENT_PAYLOAD4) === 3 ? 3 : 2,
+          scoringSequence: value(BATTLE_EVENT_PAYLOAD5) < 0 ? null : value(BATTLE_EVENT_PAYLOAD5),
         };
         break;
-      case 31:
+      case BATTLE_LEDGER_EVENT.buzzerBandit:
         event = {
           ...common,
           kind: 'buzzer-bandit',
-          outcome: value(5) === 0 ? 'doubled' : 'penalized',
-          ownerInstanceId: instance(value(6)),
-          shooterInstanceId: instance(value(7)),
-          side: side(value(8)),
-          shotClockTenths: value(9),
-          scoringSequence: value(10) < 0 ? null : value(10),
+          outcome: value(BATTLE_EVENT_PAYLOAD0) === 0 ? 'doubled' : 'penalized',
+          ownerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD1)),
+          shooterInstanceId: instance(value(BATTLE_EVENT_PAYLOAD2)),
+          side: side(value(BATTLE_EVENT_PAYLOAD3)),
+          shotClockTenths: value(BATTLE_EVENT_PAYLOAD4),
+          scoringSequence: value(BATTLE_EVENT_PAYLOAD5) < 0 ? null : value(BATTLE_EVENT_PAYLOAD5),
         };
         break;
-      case 32:
+      case BATTLE_LEDGER_EVENT.charityCasino:
         event = {
           ...common,
           kind: 'charity-casino',
-          outcome: value(5) === 0 ? 'made' : 'missed',
-          ownerInstanceId: instance(value(6)),
-          side: side(value(7)),
-          scoringSequence: value(8) < 0 ? null : value(8),
-          bonusSequence: value(9) < 0 ? null : value(9),
+          outcome: value(BATTLE_EVENT_PAYLOAD0) === 0 ? 'made' : 'missed',
+          ownerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD1)),
+          side: side(value(BATTLE_EVENT_PAYLOAD2)),
+          scoringSequence: value(BATTLE_EVENT_PAYLOAD3) < 0 ? null : value(BATTLE_EVENT_PAYLOAD3),
+          bonusSequence: value(BATTLE_EVENT_PAYLOAD4) < 0 ? null : value(BATTLE_EVENT_PAYLOAD4),
         };
         break;
-      case 33:
+      case BATTLE_LEDGER_EVENT.fusionDance:
         event = {
           ...common,
           kind: 'fusion-dance',
-          outcome: value(5) === 0 ? 'applied' : 'ended',
-          ownerInstanceId: instance(value(6)),
-          donorInstanceId: instance(value(7)),
-          side: side(value(8)),
+          outcome: value(BATTLE_EVENT_PAYLOAD0) === 0 ? 'applied' : 'ended',
+          ownerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD1)),
+          donorInstanceId: instance(value(BATTLE_EVENT_PAYLOAD2)),
+          side: side(value(BATTLE_EVENT_PAYLOAD3)),
         };
         break;
-      case 34:
+      case BATTLE_LEDGER_EVENT.darwinism:
         event = {
           ...common,
           kind: 'darwinism',
-          ownerInstanceId: instance(value(5)),
-          side: side(value(6)),
-          shooterInstanceId: instance(value(7)),
-          shooterDecayAfter: value(8),
+          ownerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD0)),
+          side: side(value(BATTLE_EVENT_PAYLOAD1)),
+          shooterInstanceId: instance(value(BATTLE_EVENT_PAYLOAD2)),
+          shooterDecayAfter: value(BATTLE_EVENT_PAYLOAD3),
         };
         break;
-      case 35:
+      case BATTLE_LEDGER_EVENT.coldBlooded:
         event = {
           ...common,
           kind: 'cold-blooded',
           outcome:
-            value(5) === 0
+            value(BATTLE_EVENT_PAYLOAD0) === 0
               ? 'armed'
-              : value(5) === 1
+              : value(BATTLE_EVENT_PAYLOAD0) === 1
                 ? 'consumed'
-                : value(5) === 2
+                : value(BATTLE_EVENT_PAYLOAD0) === 2
                   ? 'reset'
                   : 'penalty',
-          ownerInstanceId: instance(value(6)),
-          side: side(value(7)),
-          missStreak: value(8),
-          scoringSequence: value(9) < 0 ? null : value(9),
+          ownerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD1)),
+          side: side(value(BATTLE_EVENT_PAYLOAD2)),
+          missStreak: value(BATTLE_EVENT_PAYLOAD3),
+          scoringSequence: value(BATTLE_EVENT_PAYLOAD4) < 0 ? null : value(BATTLE_EVENT_PAYLOAD4),
         };
         break;
-      case 36:
+      case BATTLE_LEDGER_EVENT.tripleThreat:
         event = {
           ...common,
           kind: 'triple-threat',
           outcome:
-            value(5) === 0
+            value(BATTLE_EVENT_PAYLOAD0) === 0
               ? 'progress'
-              : value(5) === 1
+              : value(BATTLE_EVENT_PAYLOAD0) === 1
                 ? 'earned'
-                : value(5) === 2
+                : value(BATTLE_EVENT_PAYLOAD0) === 2
                   ? 'consumed'
                   : 'reset',
-          ownerInstanceId: instance(value(6)),
-          side: side(value(7)),
+          ownerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD1)),
+          side: side(value(BATTLE_EVENT_PAYLOAD2)),
           shotClass:
-            value(8) < 0 ? null : value(8) === 0 ? 'rim' : value(8) === 1 ? 'midrange' : 'three',
-          scoringSequence: value(9) < 0 ? null : value(9),
+            value(BATTLE_EVENT_PAYLOAD3) < 0
+              ? null
+              : value(BATTLE_EVENT_PAYLOAD3) === 0
+                ? 'rim'
+                : value(BATTLE_EVENT_PAYLOAD3) === 1
+                  ? 'midrange'
+                  : 'three',
+          scoringSequence: value(BATTLE_EVENT_PAYLOAD4) < 0 ? null : value(BATTLE_EVENT_PAYLOAD4),
         };
         break;
-      case 37: {
-        const resized = Array.from({ length: value(8) }, (_v, index) => instance(value(9 + index)));
+      case BATTLE_LEDGER_EVENT.oopsAllCenters: {
+        const resized = Array.from({ length: value(BATTLE_EVENT_PAYLOAD3) }, (_v, index) =>
+          instance(value(BATTLE_EVENT_PAYLOAD4 + index)),
+        );
         event = {
           ...common,
           kind: 'oops-all-centers',
           outcome: 'applied',
-          ownerInstanceId: instance(value(6)),
-          side: side(value(7)),
+          ownerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD1)),
+          side: side(value(BATTLE_EVENT_PAYLOAD2)),
           resizedInstanceIds: resized,
         };
         break;
       }
-      case 38:
+      case BATTLE_LEDGER_EVENT.hostileTakeover:
         event = {
           ...common,
           kind: 'hostile-takeover',
           outcome: 'applied',
-          ownerInstanceId: instance(value(6)),
-          side: side(value(7)),
-          fromInstanceId: instance(value(8)),
-          toInstanceId: instance(value(9)),
+          ownerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD1)),
+          side: side(value(BATTLE_EVENT_PAYLOAD2)),
+          fromInstanceId: instance(value(BATTLE_EVENT_PAYLOAD3)),
+          toInstanceId: instance(value(BATTLE_EVENT_PAYLOAD4)),
         };
         break;
-      case 39:
+      case BATTLE_LEDGER_EVENT.gameEnd:
         event = {
           ...common,
           kind: 'game-end',
-          homeScore: value(5),
-          awayScore: value(6),
-          winner: value(7) === 0 ? 'home' : 'away',
+          homeScore: value(BATTLE_EVENT_PAYLOAD0),
+          awayScore: value(BATTLE_EVENT_PAYLOAD1),
+          winner: value(BATTLE_EVENT_PAYLOAD2) === 0 ? 'home' : 'away',
         };
         break;
       default:
@@ -1436,41 +1582,49 @@ function decodeScoring(
 ): HavocBattleScoringEntry[] {
   const count = battleKernel().battle_scoring_count(handle);
   const pointer = battleKernel().battle_scoring_ptr(handle);
-  const records = memoryView(pointer, count * 44, Float64Array);
+  const records = memoryView(pointer, count * BATTLE_SCORING_FIELDS, Float64Array);
   const instance = (index: number): string => bindings[index]?.participant.instanceId ?? '';
   const entries: HavocBattleScoringEntry[] = [];
   for (let record = 0; record < count; record += 1) {
-    const base = record * 44;
+    const base = record * BATTLE_SCORING_FIELDS;
     const value = (field: number): number => records[base + field] ?? 0;
-    const kinds = ['field-goal', 'free-throw', 'adjustment', 'bonus'] as const;
-    const addends = Array.from({ length: value(12) }, (_v, index) => ({
-      source: scoringSourceName(value(20 + index * 2)),
-      points: value(21 + index * 2),
+    const kinds = BATTLE_SCORING_KIND_NAMES;
+    const addends = Array.from({ length: value(BATTLE_SCORING_ADDEND_COUNT) }, (_v, index) => ({
+      source: scoringSourceName(value(BATTLE_SCORING_ADDENDS + index * 2)),
+      points: value(BATTLE_SCORING_ADDENDS + 1 + index * 2),
     }));
     const multipliers: HavocBattleScoringEntry['multipliers'] = Array.from(
-      { length: value(13) },
+      { length: value(BATTLE_SCORING_MULTIPLIER_COUNT) },
       (_v, index) => ({
-        source: scoringSourceName(value(36 + index * 2)),
-        factor: value(37 + index * 2) === 3 ? 3 : 2,
+        source: scoringSourceName(value(BATTLE_SCORING_MULTIPLIERS + index * 2)),
+        factor: value(BATTLE_SCORING_MULTIPLIERS + 1 + index * 2) === 3 ? 3 : 2,
       }),
     );
-    const owners = Array.from({ length: value(14) }, (_v, index) => instance(value(15 + index)));
+    const owners = Array.from({ length: value(BATTLE_SCORING_OWNER_COUNT) }, (_v, index) =>
+      instance(value(BATTLE_SCORING_OWNERS + index)),
+    );
     entries.push({
-      sequence: value(0),
-      gameNumber: value(1),
-      period: value(2),
-      clockSeconds: value(3),
-      possessionId: value(4),
-      side: sideName(value(5)),
-      kind: kinds[value(6)] ?? 'adjustment',
-      actorInstanceId: instance(value(7)),
-      beneficiaryInstanceId: value(8) < 0 ? null : instance(value(8)),
-      nominalPoints: value(9),
+      sequence: value(BATTLE_SCORING_SEQUENCE),
+      gameNumber: value(BATTLE_SCORING_GAME_NUMBER),
+      period: value(BATTLE_SCORING_PERIOD),
+      clockSeconds: value(BATTLE_SCORING_CLOCK_SECONDS),
+      possessionId: value(BATTLE_SCORING_POSSESSION_ID),
+      side: sideName(value(BATTLE_SCORING_SIDE)),
+      kind: kinds[value(BATTLE_SCORING_KIND)] ?? 'adjustment',
+      actorInstanceId: instance(value(BATTLE_SCORING_ACTOR_INDEX)),
+      beneficiaryInstanceId:
+        value(BATTLE_SCORING_BENEFICIARY_INDEX) < 0
+          ? null
+          : instance(value(BATTLE_SCORING_BENEFICIARY_INDEX)),
+      nominalPoints: value(BATTLE_SCORING_NOMINAL_POINTS),
       addends,
       multipliers,
-      points: value(10),
+      points: value(BATTLE_SCORING_POINTS),
       owners,
-      originalEventSequence: value(11) < 0 ? null : value(11),
+      originalEventSequence:
+        value(BATTLE_SCORING_ORIGINAL_EVENT_SEQUENCE) < 0
+          ? null
+          : value(BATTLE_SCORING_ORIGINAL_EVENT_SEQUENCE),
     });
   }
   return entries;
@@ -1502,33 +1656,34 @@ function decodeTeam(
   periods: number[][],
 ): HavocTeamResult {
   const value = (field: number): number => teamRecord[field] ?? 0;
-  const stats = (field: number): number => value(2 + field);
-  const points = value(1);
-  const fgm = stats(1);
-  const fga = stats(2);
-  const tpm = stats(3);
-  const tpa = stats(4);
-  const ftm = stats(5);
-  const fta = stats(6);
+  const stats = (field: number): number => value(BATTLE_TEAM_RECORD_STATS + field);
+  const points = value(BATTLE_TEAM_RECORD_POINTS);
+  const fgm = stats(POSSESSION_STAT_FIELD_GOAL_MAKES);
+  const fga = stats(POSSESSION_STAT_FIELD_GOAL_ATTEMPTS);
+  const tpm = stats(POSSESSION_STAT_THREE_MAKES);
+  const tpa = stats(POSSESSION_STAT_THREE_ATTEMPTS);
+  const ftm = stats(POSSESSION_STAT_FREE_THROW_MAKES);
+  const fta = stats(POSSESSION_STAT_FREE_THROW_ATTEMPTS);
   const nominal = (fgm - tpm) * 2 + tpm * 3 + ftm;
   const teamInput = side === 0 ? input.home : input.away;
   const lines = [];
   for (
     let record = 0;
-    record < participantRecords.length / PARTICIPANT_RECORD_FIELDS;
+    record < participantRecords.length / BATTLE_PARTICIPANT_RECORD_FIELDS;
     record += 1
   ) {
-    const base = record * PARTICIPANT_RECORD_FIELDS;
+    const base = record * BATTLE_PARTICIPANT_RECORD_FIELDS;
     const participant = bindings[record]?.participant;
     if (participant === undefined || bindings[record]?.side !== side) continue;
-    if ((participantRecords[base + 6] ?? 0) === 0) continue;
-    const stat = (field: number): number => participantRecords[base + 10 + field] ?? 0;
-    const playerPoints = participantRecords[base + 9] ?? 0;
-    const playerFgm = stat(1);
-    const playerTpm = stat(3);
-    const playerFtm = stat(5);
+    if ((participantRecords[base + BATTLE_PARTICIPANT_RECORD_STARTED] ?? 0) === 0) continue;
+    const stat = (field: number): number =>
+      participantRecords[base + BATTLE_PARTICIPANT_RECORD_STATS + field] ?? 0;
+    const playerPoints = participantRecords[base + BATTLE_PARTICIPANT_RECORD_POINTS] ?? 0;
+    const playerFgm = stat(POSSESSION_STAT_FIELD_GOAL_MAKES);
+    const playerTpm = stat(POSSESSION_STAT_THREE_MAKES);
+    const playerFtm = stat(POSSESSION_STAT_FREE_THROW_MAKES);
     const playerNominal = (playerFgm - playerTpm) * 2 + playerTpm * 3 + playerFtm;
-    const secondsPlayed = participantRecords[base + 4] ?? 0;
+    const secondsPlayed = participantRecords[base + BATTLE_PARTICIPANT_RECORD_ACTIVE_SECONDS] ?? 0;
     lines.push({
       instanceId: participant.instanceId,
       kind: participant.kind,
@@ -1540,16 +1695,23 @@ function decodeTeam(
       secondsPlayed,
       minutes: Math.round(secondsPlayed / 60),
       points: playerPoints,
-      fieldGoals: { made: playerFgm, attempted: stat(2) },
-      threes: { made: playerTpm, attempted: stat(4) },
-      freeThrows: { made: stat(5), attempted: stat(6) },
-      rebounds: { total: stat(7) + stat(8), offensive: stat(7), defensive: stat(8) },
-      assists: stat(9),
-      steals: stat(10),
-      blocks: stat(11),
-      turnovers: stat(12),
-      fouls: stat(13),
-      chargedFouls: participantRecords[base + 5] ?? 0,
+      fieldGoals: { made: playerFgm, attempted: stat(POSSESSION_STAT_FIELD_GOAL_ATTEMPTS) },
+      threes: { made: playerTpm, attempted: stat(POSSESSION_STAT_THREE_ATTEMPTS) },
+      freeThrows: {
+        made: stat(POSSESSION_STAT_FREE_THROW_MAKES),
+        attempted: stat(POSSESSION_STAT_FREE_THROW_ATTEMPTS),
+      },
+      rebounds: {
+        total: stat(POSSESSION_STAT_OFFENSIVE_REBOUNDS) + stat(POSSESSION_STAT_DEFENSIVE_REBOUNDS),
+        offensive: stat(POSSESSION_STAT_OFFENSIVE_REBOUNDS),
+        defensive: stat(POSSESSION_STAT_DEFENSIVE_REBOUNDS),
+      },
+      assists: stat(POSSESSION_STAT_ASSISTS),
+      steals: stat(POSSESSION_STAT_STEALS),
+      blocks: stat(POSSESSION_STAT_BLOCKS),
+      turnovers: stat(POSSESSION_STAT_TURNOVERS),
+      fouls: stat(POSSESSION_STAT_FOULS),
+      chargedFouls: participantRecords[base + BATTLE_PARTICIPANT_RECORD_CHARGED_FOULS] ?? 0,
       adjustments: playerPoints - playerNominal,
     });
   }
@@ -1562,20 +1724,23 @@ function decodeTeam(
     threes: { made: tpm, attempted: tpa },
     freeThrows: { made: ftm, attempted: fta },
     rebounds: {
-      total: stats(7) + stats(8) + stats(14),
-      offensive: stats(7),
-      defensive: stats(8),
-      team: stats(14),
+      total:
+        stats(POSSESSION_STAT_OFFENSIVE_REBOUNDS) +
+        stats(POSSESSION_STAT_DEFENSIVE_REBOUNDS) +
+        stats(POSSESSION_STAT_TEAM_REBOUNDS),
+      offensive: stats(POSSESSION_STAT_OFFENSIVE_REBOUNDS),
+      defensive: stats(POSSESSION_STAT_DEFENSIVE_REBOUNDS),
+      team: stats(POSSESSION_STAT_TEAM_REBOUNDS),
     },
-    assists: stats(9),
-    steals: stats(10),
-    blocks: stats(11),
-    turnovers: stats(12),
-    fouls: stats(13),
+    assists: stats(POSSESSION_STAT_ASSISTS),
+    steals: stats(POSSESSION_STAT_STEALS),
+    blocks: stats(POSSESSION_STAT_BLOCKS),
+    turnovers: stats(POSSESSION_STAT_TURNOVERS),
+    fouls: stats(POSSESSION_STAT_FOULS),
     adjustments: points - nominal,
-    teamBonusPoints: value(42),
+    teamBonusPoints: value(BATTLE_TEAM_RECORD_TEAM_BONUS_POINTS),
     periods: periods[side] ?? [],
-    courtSeconds: value(43),
+    courtSeconds: value(BATTLE_TEAM_RECORD_COURT_SECONDS),
     participants: lines,
   };
 }
@@ -1586,24 +1751,27 @@ function decodeCoreOutput(
   overtimePeriods: number,
 ): BattleCoreOutput {
   const pointer = battleKernel().battle_output_ptr();
-  const output = memoryView(pointer, 65536, Float64Array);
+  const output = memoryView(pointer, BATTLE_SCRATCH_DOUBLES, Float64Array);
   const header = (field: number): number => output[field] ?? 0;
-  const teamCount = header(0);
-  const participantCount = header(1);
-  const rollupCount = header(2);
-  const highlightCount = header(3);
-  let cursor = 16;
-  const teamRecords = output.subarray(cursor, cursor + teamCount * 44);
-  cursor += teamCount * 44;
+  const teamCount = header(BATTLE_OUTPUT_TEAM_COUNT);
+  const participantCount = header(BATTLE_OUTPUT_PARTICIPANT_COUNT);
+  const rollupCount = header(BATTLE_OUTPUT_ROLLUP_COUNT);
+  const highlightCount = header(BATTLE_OUTPUT_HIGHLIGHT_COUNT);
+  let cursor = BATTLE_OUTPUT_HEADER_DOUBLES;
+  const teamRecords = output.subarray(cursor, cursor + teamCount * BATTLE_TEAM_RECORD_FIELDS);
+  cursor += teamCount * BATTLE_TEAM_RECORD_FIELDS;
   const participantRecords = output.subarray(
     cursor,
-    cursor + participantCount * PARTICIPANT_RECORD_FIELDS,
+    cursor + participantCount * BATTLE_PARTICIPANT_RECORD_FIELDS,
   );
-  cursor += participantCount * PARTICIPANT_RECORD_FIELDS;
-  const rollupRecords = output.subarray(cursor, cursor + rollupCount * 15);
-  cursor += rollupCount * 15;
-  const highlightRecords = output.subarray(cursor, cursor + highlightCount * 6);
-  cursor += highlightCount * 6;
+  cursor += participantCount * BATTLE_PARTICIPANT_RECORD_FIELDS;
+  const rollupRecords = output.subarray(cursor, cursor + rollupCount * BATTLE_ROLLUP_FIELDS);
+  cursor += rollupCount * BATTLE_ROLLUP_FIELDS;
+  const highlightRecords = output.subarray(
+    cursor,
+    cursor + highlightCount * BATTLE_HIGHLIGHT_FIELDS,
+  );
+  cursor += highlightCount * BATTLE_HIGHLIGHT_FIELDS;
   const periods: number[][] = [[], []];
   for (let side = 0; side < 2; side += 1) {
     const sideIndex = output[cursor] ?? 0;
@@ -1616,44 +1784,57 @@ function decodeCoreOutput(
   }
   const rollups: HavocBattleMutationRollup[] = [];
   for (let record = 0; record < rollupCount; record += 1) {
-    const base = record * 15;
+    const base = record * BATTLE_ROLLUP_FIELDS;
     const value = (field: number): number => rollupRecords[base + field] ?? 0;
-    const owner = bindings[value(0)]?.participant;
+    const owner = bindings[value(BATTLE_ROLLUP_RECORD_OWNER_INDEX)]?.participant;
     if (owner === undefined) continue;
     rollups.push({
       ownerInstanceId: owner.instanceId,
-      mutationId: HAVOC_MUTATION_IDS[value(1)] ?? 'growth-spurt',
-      side: sideName(value(2)),
-      triggers: value(3),
-      pointsDelta: value(4),
-      freeThrowsGranted: value(5),
-      turnoversCancelled: value(6),
-      extraPossessionsEarned: value(7),
-      extraPossessionsUsed: value(8),
-      extraPossessionsExpired: value(9),
-      swapPoints: value(10),
-      swapSeconds: value(12),
-      capSeconds: value(13),
-      activeSeconds: value(14),
-      ratingChanges: value(11),
+      mutationId: HAVOC_MUTATION_IDS[value(BATTLE_ROLLUP_RECORD_MUTATION_INDEX)] ?? 'growth-spurt',
+      side: sideName(value(BATTLE_ROLLUP_RECORD_SIDE)),
+      triggers: value(BATTLE_ROLLUP_RECORD_COUNTERS + BATTLE_ROLLUP_COUNTER_TRIGGERS),
+      pointsDelta: value(BATTLE_ROLLUP_RECORD_COUNTERS + BATTLE_ROLLUP_COUNTER_POINTS_DELTA),
+      freeThrowsGranted: value(BATTLE_ROLLUP_RECORD_COUNTERS + BATTLE_ROLLUP_COUNTER_FREE_THROWS),
+      turnoversCancelled: value(
+        BATTLE_ROLLUP_RECORD_COUNTERS + BATTLE_ROLLUP_COUNTER_TURNOVERS_CANCELLED,
+      ),
+      extraPossessionsEarned: value(
+        BATTLE_ROLLUP_RECORD_COUNTERS + BATTLE_ROLLUP_COUNTER_EXTRA_EARNED,
+      ),
+      extraPossessionsUsed: value(BATTLE_ROLLUP_RECORD_COUNTERS + BATTLE_ROLLUP_COUNTER_EXTRA_USED),
+      extraPossessionsExpired: value(
+        BATTLE_ROLLUP_RECORD_COUNTERS + BATTLE_ROLLUP_COUNTER_EXTRA_EXPIRED,
+      ),
+      swapPoints: value(BATTLE_ROLLUP_RECORD_COUNTERS + BATTLE_ROLLUP_COUNTER_SWAP_POINTS),
+      swapSeconds: value(BATTLE_ROLLUP_RECORD_SWAP_SECONDS),
+      capSeconds: value(BATTLE_ROLLUP_RECORD_CAP_SECONDS),
+      activeSeconds: value(BATTLE_ROLLUP_RECORD_ACTIVE_SECONDS),
+      ratingChanges: value(BATTLE_ROLLUP_RECORD_COUNTERS + BATTLE_ROLLUP_COUNTER_RATING_CHANGES),
     });
   }
-  const highlightKinds = ['mutation', 'foul-out', 'negative-score'] as const;
+  const highlightKinds = BATTLE_HIGHLIGHT_KIND_NAMES;
   const highlights: HavocHighlight[] = [];
   for (let record = 0; record < highlightCount; record += 1) {
-    const base = record * 6;
+    const base = record * BATTLE_HIGHLIGHT_FIELDS;
     const value = (field: number): number => highlightRecords[base + field] ?? 0;
     highlights.push({
-      kind: highlightKinds[value(0)] ?? 'mutation',
-      period: value(1),
-      clockSeconds: value(2),
-      instanceId: value(3) < 0 ? null : (bindings[value(3)]?.participant.instanceId ?? null),
-      mutationId: value(4) < 0 ? null : (HAVOC_MUTATION_IDS[value(4)] ?? null),
-      pointsDelta: value(5),
+      kind: highlightKinds[value(BATTLE_HIGHLIGHT_RECORD_KIND)] ?? 'mutation',
+      period: value(BATTLE_HIGHLIGHT_RECORD_PERIOD),
+      clockSeconds: value(BATTLE_HIGHLIGHT_RECORD_CLOCK_SECONDS),
+      instanceId:
+        value(BATTLE_HIGHLIGHT_RECORD_PARTICIPANT_INDEX) < 0
+          ? null
+          : (bindings[value(BATTLE_HIGHLIGHT_RECORD_PARTICIPANT_INDEX)]?.participant.instanceId ??
+            null),
+      mutationId:
+        value(BATTLE_HIGHLIGHT_RECORD_MUTATION_INDEX) < 0
+          ? null
+          : (HAVOC_MUTATION_IDS[value(BATTLE_HIGHLIGHT_RECORD_MUTATION_INDEX)] ?? null),
+      pointsDelta: value(BATTLE_HIGHLIGHT_RECORD_POINTS_DELTA),
     });
   }
-  const homeRecord = teamRecords.subarray(0, 44);
-  const awayRecord = teamRecords.subarray(44, 88);
+  const homeRecord = teamRecords.subarray(0, BATTLE_TEAM_RECORD_FIELDS);
+  const awayRecord = teamRecords.subarray(BATTLE_TEAM_RECORD_FIELDS, BATTLE_TEAM_RECORD_FIELDS * 2);
   return {
     home: decodeTeam(input, bindings, 0, homeRecord, participantRecords, periods),
     away: decodeTeam(input, bindings, 1, awayRecord, participantRecords, periods),

@@ -8,14 +8,14 @@ import type {
 import { parseCount, UsageError } from '../args.ts';
 import { makeReport, type CliReport } from '../report.ts';
 import { simChallengeAverageReportSchema } from '../report-schemas.ts';
-import { prepareChallenge } from './challenge.ts';
+import { round3, spread, type Spread } from '../stats.ts';
+import {
+  challengeNameWidth,
+  formatChallengeTable,
+  prepareChallenge,
+  type ChallengeTableRow,
+} from './challenge.ts';
 export const CHALLENGE_AVERAGE_ATTEMPTS = 10;
-interface Spread {
-  mean: number;
-  min: number;
-  max: number;
-  stddev: number;
-}
 interface PlayerSpread {
   gamesPlayed: Spread;
   minutes: Spread;
@@ -41,30 +41,6 @@ interface PlayerSpread {
   freeThrows: {
     made: Spread;
     attempted: Spread;
-  };
-}
-function round3(value: number): number {
-  return Math.round(value * 1000) / 1000;
-}
-function spread(values: readonly number[]): Spread {
-  if (values.length === 0) return { mean: 0, min: 0, max: 0, stddev: 0 };
-  const first = values[0] ?? 0;
-  let sum = 0;
-  let min = first;
-  let max = first;
-  for (const value of values) {
-    sum += value;
-    if (value < min) min = value;
-    if (value > max) max = value;
-  }
-  const mean = sum / values.length;
-  let squared = 0;
-  for (const value of values) squared += (value - mean) * (value - mean);
-  return {
-    mean: round3(mean),
-    min: round3(min),
-    max: round3(max),
-    stddev: round3(Math.sqrt(squared / values.length)),
   };
 }
 function playerSpread(
@@ -182,66 +158,34 @@ export function simChallengeAverage(args: {
       threes: stats.threes,
       freeThrows: stats.freeThrows,
     })),
-    timingMs: Math.round(timingMs * 1000) / 1000,
+    timingMs: round3(timingMs),
     invariantFailures: 0,
   });
   const displayName = new Map<string, string>(
     players.map((player) => [player.playerId, player.displayName]),
   );
-  const nameWidth = Math.max(
-    6,
-    ...payload.playerAverages.map((p) => (displayName.get(p.playerId) ?? p.playerId).length),
-  );
-  const padName = (value: string) => value.padEnd(nameWidth);
-  const padNum = (value: number | string, width: number) => String(value).padStart(width);
-  const padAvg = (value: number, width: number) => value.toFixed(1).padStart(width);
-  const shots = (made: number, attempted: number, width: number) =>
-    `${String(made)}/${String(attempted)}`.padStart(width);
   const avg = (value: number, games: number) => (games > 0 ? value / games : 0);
-  const pct = (made: number, attempted: number) =>
-    attempted > 0 ? `${((made / attempted) * 100).toFixed(1)}%` : '-';
-  const padPct = (made: number, attempted: number, width: number) =>
-    pct(made, attempted).padStart(width);
   const meanGames = payload.record.gamesPlayed.mean;
   const teamPoints = teamSpread(teamRows, (row) => row.points);
-  const header = [
-    padName('Player'),
-    padNum('GP', 3),
-    padNum('MPG', 5),
-    padNum('PPG', 5),
-    padNum('RPG', 5),
-    padNum('APG', 5),
-    padNum('SPG', 5),
-    padNum('BPG', 5),
-    padNum('TPG', 5),
-    padNum('FPG', 5),
-    'FG'.padStart(8),
-    'FG%'.padStart(6),
-    '3P'.padStart(7),
-    '3P%'.padStart(6),
-    'FT'.padStart(8),
-    'FT%'.padStart(6),
-  ].join('  ');
-  const playerLines = payload.playerAverages.map((p) =>
-    [
-      padName(displayName.get(p.playerId) ?? p.playerId),
-      padNum(Math.round(p.gamesPlayed.mean), 3),
-      padAvg(avg(p.minutes.mean, meanGames), 5),
-      padAvg(avg(p.points.mean, meanGames), 5),
-      padAvg(avg(p.rebounds.total.mean, meanGames), 5),
-      padAvg(avg(p.assists.mean, meanGames), 5),
-      padAvg(avg(p.steals.mean, meanGames), 5),
-      padAvg(avg(p.blocks.mean, meanGames), 5),
-      padAvg(avg(p.turnovers.mean, meanGames), 5),
-      padAvg(avg(p.fouls.mean, meanGames), 5),
-      shots(Math.round(p.fieldGoals.made.mean), Math.round(p.fieldGoals.attempted.mean), 8),
-      padPct(p.fieldGoals.made.mean, p.fieldGoals.attempted.mean, 6),
-      shots(Math.round(p.threes.made.mean), Math.round(p.threes.attempted.mean), 7),
-      padPct(p.threes.made.mean, p.threes.attempted.mean, 6),
-      shots(Math.round(p.freeThrows.made.mean), Math.round(p.freeThrows.attempted.mean), 8),
-      padPct(p.freeThrows.made.mean, p.freeThrows.attempted.mean, 6),
-    ].join('  '),
-  );
+  const rows: ChallengeTableRow[] = payload.playerAverages.map((p) => ({
+    name: displayName.get(p.playerId) ?? p.playerId,
+    gamesPlayed: Math.round(p.gamesPlayed.mean),
+    perGame: [
+      avg(p.minutes.mean, meanGames),
+      avg(p.points.mean, meanGames),
+      avg(p.rebounds.total.mean, meanGames),
+      avg(p.assists.mean, meanGames),
+      avg(p.steals.mean, meanGames),
+      avg(p.blocks.mean, meanGames),
+      avg(p.turnovers.mean, meanGames),
+      avg(p.fouls.mean, meanGames),
+    ],
+    fieldGoals: { made: p.fieldGoals.made.mean, attempted: p.fieldGoals.attempted.mean },
+    threes: { made: p.threes.made.mean, attempted: p.threes.attempted.mean },
+    freeThrows: { made: p.freeThrows.made.mean, attempted: p.freeThrows.attempted.mean },
+  }));
+  const nameWidth = challengeNameWidth(rows.map((row) => row.name));
+  const padName = (value: string) => value.padEnd(nameWidth);
   const totals = payload.playerAverages.reduce(
     (acc, p) => {
       acc.minutes += p.minutes.mean;
@@ -274,24 +218,22 @@ export function simChallengeAverage(args: {
       freeThrows: { made: 0, attempted: 0 },
     },
   );
-  const totalsLine = [
-    padName('Totals'),
-    padNum(Math.round(meanGames), 3),
-    padNum(totals.minutes.toFixed(1), 5),
-    padNum(totals.points.toFixed(1), 5),
-    padNum(totals.rebounds.toFixed(1), 5),
-    padNum(totals.assists.toFixed(1), 5),
-    padNum(totals.steals.toFixed(1), 5),
-    padNum(totals.blocks.toFixed(1), 5),
-    padNum(totals.turnovers.toFixed(1), 5),
-    padNum(totals.fouls.toFixed(1), 5),
-    shots(Math.round(totals.fieldGoals.made), Math.round(totals.fieldGoals.attempted), 8),
-    padPct(totals.fieldGoals.made, totals.fieldGoals.attempted, 6),
-    shots(Math.round(totals.threes.made), Math.round(totals.threes.attempted), 7),
-    padPct(totals.threes.made, totals.threes.attempted, 6),
-    shots(Math.round(totals.freeThrows.made), Math.round(totals.freeThrows.attempted), 8),
-    padPct(totals.freeThrows.made, totals.freeThrows.attempted, 6),
-  ].join('  ');
+  const tableLines = formatChallengeTable(rows, {
+    gamesPlayed: Math.round(meanGames),
+    stats: [
+      totals.minutes.toFixed(1),
+      totals.points.toFixed(1),
+      totals.rebounds.toFixed(1),
+      totals.assists.toFixed(1),
+      totals.steals.toFixed(1),
+      totals.blocks.toFixed(1),
+      totals.turnovers.toFixed(1),
+      totals.fouls.toFixed(1),
+    ],
+    fieldGoals: totals.fieldGoals,
+    threes: totals.threes,
+    freeThrows: totals.freeThrows,
+  });
   const fmtSpread = (s: Spread) =>
     `${s.mean.toFixed(1)} ±${s.stddev.toFixed(1)} [${s.min.toFixed(1)}–${s.max.toFixed(1)}]`;
   const spreadLines = payload.playerAverages.map((p) =>
@@ -308,9 +250,7 @@ export function simChallengeAverage(args: {
     `record ${payload.record.wins.mean.toFixed(1)}-${payload.record.losses.mean.toFixed(1)} (min ${payload.record.wins.min.toFixed(0)}-${payload.record.losses.min.toFixed(0)}, max ${payload.record.wins.max.toFixed(0)}-${payload.record.losses.max.toFixed(0)}) · wins sd ${payload.record.wins.stddev.toFixed(2)} · outcomes ${String(outcomes.perfect)} perfect / ${String(outcomes.eliminated)} eliminated`,
     `engine ${payload.engineVersion} · data ${payload.dataVersion} · profile ${payload.profileVersion} · bracket ${payload.bracketVersion} · schedule ${payload.scheduleVersion} · era ${eraId} · seed ${seed}`,
     `team: ${meanGames.toFixed(1)} games · ${payload.teamPossessions.mean.toFixed(1)} possessions (sd ${payload.teamPossessions.stddev.toFixed(1)})`,
-    header,
-    ...playerLines,
-    totalsLine,
+    ...tableLines,
     `spread (season totals · mean ±sd [min–max])`,
     ...spreadLines,
     `  TEAM  W ${fmtSpread(payload.record.wins)}  PTS ${fmtSpread(teamPoints)}  POSS ${fmtSpread(payload.teamPossessions)}`,

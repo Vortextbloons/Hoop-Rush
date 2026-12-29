@@ -1,4 +1,20 @@
-import type { CapRushVariant, Position } from '@hoop-rush/data-contracts';
+import {
+  evaluateIndividualGameAchievements,
+  evaluateIndividualSeasonAchievements,
+  type IndividualAchievement,
+  type IndividualGamePlayerLine,
+} from './individual.ts';
+import type {
+  CapRushVariant,
+  Position,
+  CapRushDraftState,
+  CapRushStoredGame,
+  CapRushStoredPlayoffGame,
+  CapRushLeagueGame,
+  CapRushReport,
+  CapRushTeamBox,
+  HavocGameResult,
+} from '@hoop-rush/data-contracts';
 import { POSITIONS } from '@hoop-rush/data-contracts';
 
 /**
@@ -310,4 +326,106 @@ export function evaluateCapRushAchievements(facts: CapRushAchievementFacts): Cap
   }
 
   return unlocks;
+}
+
+function havocIndividualLines(result: HavocGameResult): IndividualGamePlayerLine[] {
+  return result[result.humanSide].participants.map((line) => ({
+    playerId: line.sourcePlayerId,
+    displayName: line.displayName,
+    points: line.points,
+    rebounds: line.rebounds,
+    assists: line.assists,
+    steals: line.steals,
+    blocks: line.blocks,
+    turnovers: line.turnovers,
+    fieldGoals: line.fieldGoals,
+    threes: line.threes,
+  }));
+}
+
+interface CapRushProfileAwards {
+  readonly individual: IndividualAchievement[];
+  readonly season: IndividualAchievement[] | null;
+  readonly championship: ReturnType<typeof evaluateCapRushAchievements> | null;
+}
+
+export function capRushProfileAwards(input: {
+  state: CapRushDraftState;
+  game: CapRushStoredGame | null;
+  playoffGame: CapRushStoredPlayoffGame | null;
+  leagueGames: readonly CapRushLeagueGame[];
+  report: CapRushReport | null;
+}): CapRushProfileAwards {
+  const individual: IndividualAchievement[] = [];
+  for (const result of [input.game?.result, input.playoffGame?.result]) {
+    if (result) {
+      individual.push(
+        ...evaluateIndividualGameAchievements({
+          mode: 'cap-rush',
+          players: havocIndividualLines(result),
+        }),
+      );
+    }
+  }
+  const userTeamId = input.state.locked?.human.teamId ?? null;
+  if (userTeamId !== null) {
+    for (const leagueGame of input.leagueGames) {
+      const team =
+        leagueGame.box.home.teamId === userTeamId
+          ? leagueGame.box.home
+          : leagueGame.box.away.teamId === userTeamId
+            ? leagueGame.box.away
+            : null;
+      if (team !== null) {
+        individual.push(
+          ...evaluateIndividualGameAchievements({
+            mode: 'cap-rush',
+            players: capRushBoxIndividualLines(team),
+          }),
+        );
+      }
+    }
+  }
+  const season =
+    input.report === null
+      ? null
+      : evaluateIndividualSeasonAchievements({
+          mode: 'cap-rush',
+          players: input.report.players.map((player) => ({
+            playerId: player.playerId,
+            displayName: player.displayName,
+            gamesPlayed: player.gamesPlayed,
+            points: player.points,
+            rebounds: player.rebounds,
+            assists: player.assists,
+            fieldGoals: {
+              made: player.fieldGoalsMade,
+              attempted: player.fieldGoalsAttempted,
+            },
+          })),
+        });
+  const championship =
+    input.report?.postseason &&
+    input.state.postseason?.championTeamId === input.state.locked?.human.teamId &&
+    input.state.locked !== null
+      ? evaluateCapRushAchievements(
+          capRushAchievementFactsFromReport(input.report, input.state.locked.human.starters),
+        )
+      : null;
+  return { individual, season, championship };
+}
+
+function capRushBoxIndividualLines(team: CapRushTeamBox): IndividualGamePlayerLine[] {
+  return team.participants.map((line) => ({
+    playerId: line.playerId,
+    displayName: line.displayName,
+    points: line.points,
+    rebounds: { total: line.rebounds, offensive: line.offensiveRebounds },
+    assists: line.assists,
+    steals: line.steals,
+    blocks: line.blocks,
+    turnovers: line.turnovers,
+    fieldGoals: { made: line.fieldGoalsMade, attempted: line.fieldGoalsAttempted },
+    threes: { made: line.threesMade, attempted: line.threesAttempted },
+  }));
 }

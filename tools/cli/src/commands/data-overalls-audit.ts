@@ -2,6 +2,7 @@ import { type PeakPlayerSeason } from '@hoop-rush/data-contracts';
 import { makeReport, type CliReport } from '../report.ts';
 import { overallsAuditReportSchema } from '../report-schemas.ts';
 import { loadOverallRows, manifestErrorReport } from './data-overalls.ts';
+import { round2 } from '../stats.ts';
 
 interface DataOverallsAuditOptions {
   input: string;
@@ -12,10 +13,6 @@ export const MINUTES_FLOOR_OVERALL = 60;
 export const YOY_CLIFF_DELTA = 15;
 export const CANON_STRETCH_GAP = 20;
 export const TOP_BAND_MIN = 97;
-
-function round2(value: number): number {
-  return Math.round(value * 100) / 100;
-}
 
 function quantile(sorted: readonly number[], p: number): number | null {
   if (sorted.length === 0) return null;

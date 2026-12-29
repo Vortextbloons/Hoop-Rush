@@ -60,6 +60,17 @@ export function loadPackagedData(manifestPath: string = DEFAULT_MANIFEST): {
   }
   return { manifest: parsed.data, dir: dirname(manifestPath) };
 }
+export function createPackagedData(manifestPath: string = DEFAULT_MANIFEST): PackagedData {
+  const packaged = loadPackagedData(manifestPath);
+  return new PackagedData(packaged.manifest, packaged.dir);
+}
+export function resolveEraProfile(
+  data: PackagedData,
+  profilePath: string | undefined,
+  eraId?: string,
+): EraSimulationProfile {
+  return profilePath ? loadProfileFile(profilePath) : data.eraProfile(eraId ?? DEFAULT_ERA_ID);
+}
 export class PackagedData {
   readonly manifest: HoopRushManifest;
   readonly dir: string;

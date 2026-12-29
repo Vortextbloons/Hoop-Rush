@@ -1,1 +1,1 @@
-export const DATA_VERSION = 'm26-ratings-v6.8';
+export const DATA_VERSION = 'm26-ratings-v6.9';

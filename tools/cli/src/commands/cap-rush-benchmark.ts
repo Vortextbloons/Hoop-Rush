@@ -48,7 +48,7 @@ import {
 } from '../benchmark-support.ts';
 import { EXIT_USAGE_OR_DATA_ERROR, makeReport, type CliReport } from '../report.ts';
 import { capRushBenchmarkReportSchema, type CapRushBenchmarkReport } from '../report-schemas.ts';
-import { loadPackagedData, PackagedData, REPO_ROOT } from './data-loader.ts';
+import { createPackagedData, REPO_ROOT } from './data-loader.ts';
 
 type Policy = 'balanced' | 'premium';
 const POLICIES: readonly Policy[] = ['balanced', 'premium'];
@@ -101,8 +101,8 @@ function errorMessage(error: unknown): string {
 }
 
 function bootstrap() {
-  const { manifest, dir } = loadPackagedData();
-  const data = new PackagedData(manifest, dir);
+  const data = createPackagedData();
+  const { manifest, dir } = data;
   const catalog = data.draftCatalogWithPlayoffs();
   const profile = data.eraProfile('2010s');
   const bracketEntry = manifest.bracket;

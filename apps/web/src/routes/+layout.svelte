@@ -69,6 +69,18 @@
       void import('#lib/data.js').then(({ warmPlayersIndex }) => warmPlayersIndex());
     }
   }
+  $effect(() => {
+    if (!browser) return;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (!meta) return;
+    if (isHavoc) {
+      meta.setAttribute('content', '#141b39');
+    } else if (document.documentElement.classList.contains('light')) {
+      meta.setAttribute('content', '#f8f7f4');
+    } else {
+      meta.setAttribute('content', '#0f1115');
+    }
+  });
 </script>
 
 <svelte:window
@@ -83,7 +95,7 @@
 
 <ModeWatcher />
 
-<header class="border-b border-border/70" class:havoc-header={isHavoc}>
+<header class="border-b border-border/70" class:havoc-theme={isHavoc} class:havoc-header={isHavoc}>
   <div class="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-3 sm:px-6">
     <a
       href={homeHref}
@@ -128,7 +140,7 @@
   </div>
 </header>
 
-<main class="min-w-0 overflow-x-clip" class:havoc-main={isHavoc}>
+<main class="min-w-0 overflow-x-clip" class:havoc-theme={isHavoc} class:havoc-main={isHavoc}>
   {@render children()}
 </main>
 
@@ -138,18 +150,11 @@
 
 <style>
   .havoc-header {
-    background: #141b39;
-    border-color: #465273;
-    --color-foreground: #f2f4ff;
-    --color-primary: #ffd782;
-    --color-muted-foreground: #c1cae4;
-    --color-surface-2: #303c63;
-    --color-card: #20294c;
-    --color-border: #465273;
-    --color-ring: #f290c5;
-    color: #f2f4ff;
+    background: var(--h-ink);
+    border-color: var(--h-line);
+    color: var(--h-paper);
   }
   .havoc-main {
-    background: #141b39;
+    background: var(--h-ink);
   }
 </style>

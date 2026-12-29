@@ -1,5 +1,4 @@
 import {
-  commandIdSchema,
   DRAFT_DUEL_AUTOPICK_VERSION,
   draftDuelBroadcastSchema,
   draftDuelCommandPayloadSchema,
@@ -28,7 +27,16 @@ import {
   parseRoomCode,
   roomPreviewFields,
 } from '#lib/supabase-runtime.js';
-import { createRoomTransport, type RoomTransportOptions } from '#lib/room-transport.js';
+import {
+  createRoomTransport,
+  decodeMemberPair,
+  decodeOrdinalRoomDeadline,
+  makeOrdinalReceipt,
+  makeTimeoutReceipt,
+  previewTimestamps,
+  readyGameOrNull,
+  type RoomTransportOptions,
+} from '#lib/room-transport.js';
 
 interface DraftDuelRoomRow {
   id: Id;
@@ -89,7 +97,7 @@ function memberFromRow(row: DraftDuelMemberRow): DraftDuelMemberSnapshot | null 
     participantId: row.participant_id,
     online: row.online,
     ready: row.ready,
-    nextGameReady: row.next_game_ready === 0 ? null : row.next_game_ready,
+    nextGameReady: readyGameOrNull(row.next_game_ready),
     locked: row.locked,
     lastSeenAt: row.last_seen_at,
   };
@@ -99,28 +107,18 @@ function roomRowToSnapshot(
   row: DraftDuelRoomRow,
   memberRows: DraftDuelMemberRow[],
 ): DraftDuelRoomSnapshot {
-  const byId = new Map<DraftDuelParticipantId, DraftDuelMemberSnapshot>();
-  for (const memberRow of memberRows) {
-    const member = memberFromRow(memberRow);
-    if (member) byId.set(member.participantId, member);
-  }
-  const members: DraftDuelRoomSnapshot['members'] = [
-    byId.get('p1') ?? memberFallback('p1'),
-    byId.get('p2') ?? memberFallback('p2'),
-  ];
+  const members = decodeMemberPair(memberRows, memberFromRow, memberFallback);
   const phase = draftDuelRoomPhaseSchema.parse(row.phase);
-  let deadline: DraftDuelRoomSnapshot['deadline'] = null;
-  if (row.deadline_at) {
-    const fallback = draftDuelCommandPayloadSchema.safeParse(row.deadline_fallback);
-    deadline = {
-      roomId: row.id,
-      cursor: row.deadline_cursor ?? 'lobby',
-      participantId: row.deadline_participant === 'p2' ? 'p2' : 'p1',
-      deadlineAt: row.deadline_at,
-      fallback: fallback.success ? fallback.data : null,
-      pickOrdinal: row.deadline_pick_ordinal ?? 0,
-    };
-  }
+  const deadline = decodeOrdinalRoomDeadline({
+    roomId: row.id,
+    deadlineAt: row.deadline_at,
+    cursor: row.deadline_cursor,
+    participant: row.deadline_participant,
+    fallback: row.deadline_fallback,
+    pickOrdinal: row.deadline_pick_ordinal,
+    fallbackSchema: draftDuelCommandPayloadSchema,
+    participantOf: (value): DraftDuelParticipantId => (value === 'p2' ? 'p2' : 'p1'),
+  });
   const settings = draftDuelRoomSettingsSchema.parse({
     schemaVersion: 1,
     fairness: row.fairness,
@@ -169,6 +167,7 @@ function previewSnapshot(code: string, record: Record<string, unknown>): DraftDu
     typeof record['phase'] === 'string' ? record['phase'] : 'lobby',
   );
   const preview = roomPreviewFields(record);
+  const timestamps = previewTimestamps(preview);
   return {
     roomId: preview.roomId,
     code: parseRoomCode(code, draftDuelRoomCodeSchema),
@@ -185,8 +184,8 @@ function previewSnapshot(code: string, record: Record<string, unknown>): DraftDu
     resultDigest: null,
     confirmedDigest: null,
     successorRoomId: null,
-    expiresAt: preview.expiresAt ?? new Date(Date.now() + 15 * 60 * 1000).toISOString(),
-    createdAt: preview.createdAt ?? new Date().toISOString(),
+    expiresAt: timestamps.expiresAt,
+    createdAt: timestamps.createdAt,
   };
 }
 
@@ -233,18 +232,12 @@ export function createDraftDuelTransport(
         p_versions: settingsInput.versions,
       }),
       resumeCode: (snapshot) => snapshot.code ?? draftDuelRoomCodeSchema.parse('0000'),
-      receipt: (command, result, commandId): DraftDuelCommandReceipt => ({
-        roomId: command.roomId as Id,
-        commandId: result.commandId ? commandIdSchema.parse(result.commandId) : commandId,
-        ordinal: result.ordinal ?? -1,
-        accepted: result.accepted,
-        rejectionCode: result.rejectionCode ?? null,
-        revision: result.revision ?? 0,
-      }),
+      receipt: (command, result, commandId): DraftDuelCommandReceipt =>
+        makeOrdinalReceipt(command.roomId, result, commandId, true),
       receiptSchema: draftDuelVerificationReceiptSchema,
       verificationReceiptId: (receipt) => (receipt as { receiptDigest: string }).receiptDigest,
       timeoutAcceptedField: 'accepted',
-      timeoutReceipt: (timeout) => ({ ...timeout, accepted: true, rejectionCode: null }),
+      timeoutReceipt: (timeout) => makeTimeoutReceipt(timeout),
       parsePhase: (value) => draftDuelRoomPhaseSchema.parse(value),
       completeFallbackPhase: 'championship',
       failFallbackPhase: 'championship',

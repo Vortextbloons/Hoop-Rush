@@ -3,6 +3,7 @@ import type {
   SimulationRatings,
   SimulationTendencies,
 } from '@hoop-rush/data-contracts';
+import { initialsOf } from '#lib/branding.js';
 
 export type RatingKey = keyof SimulationRatings;
 export type TendencyKey = keyof SimulationTendencies;
@@ -423,15 +424,7 @@ export interface PlayerProfileStats {
 }
 
 export function profileInitials(displayName: string): string {
-  const parts = displayName
-    .trim()
-    .split(/\s+/)
-    .filter((part) => part.length > 0);
-  const first = parts[0];
-  if (first === undefined) return '?';
-  const last = parts[parts.length - 1];
-  if (parts.length === 1 || last === undefined) return first.slice(0, 2).toUpperCase();
-  return `${first[0] ?? ''}${last[0] ?? ''}`.toUpperCase();
+  return initialsOf(displayName);
 }
 
 function heightLabel(heightInches: number | null): string | null {
@@ -577,7 +570,7 @@ const STRENGTH_RULES: readonly TraitRule[] = [
     signal: { tendencies: ['usageRate'] },
     test: (c) =>
       c.tendency('usageRate') >= 0.8 &&
-      c.rating('offensiveIq') >= 0.6 &&
+      (c.rating('offensiveIq') >= 0.6 || c.tendency('shotRate') >= 0.9) &&
       c.tendencies.usageRate >= 22,
   },
   {
@@ -1320,7 +1313,11 @@ function archetypeOf(
   );
   const tied = adjusted.filter((entry) => best !== null && entry.score === best.score);
   const floor = isGuard ? 'Rotation guard' : isBig ? 'Rotation big' : 'Rotation wing';
-  if (best === null || best.score <= 0) return floor;
+  if (best === null || best.score <= 0) {
+    if (isBig && has('High-usage engine')) return 'Scoring big';
+    if (has('Owns the glass')) return 'Glass specialist';
+    return floor;
+  }
   if (tendencies.usageRate >= 30) {
     const scoring = adjusted
       .filter((entry) => SCORING_ARCHETYPES.has(entry.label))
@@ -1485,4 +1482,28 @@ export function buildPlayerProfile(
     cohort:
       reference === null ? null : { label: reference.cohortLabel, size: reference.sampleSize },
   };
+}
+
+export interface PlayerProfileTraitChip {
+  readonly label: string;
+  readonly tone: 'good' | 'bad';
+}
+
+/**
+ * The compact strength/weakness chips draft cards show before opening the
+ * full profile sheet: strengths first, then weaknesses, capped per tone so a
+ * card stays scannable.
+ */
+export function traitChipsOf(
+  profile: PlayerProfileView,
+  perTone = 3,
+): readonly PlayerProfileTraitChip[] {
+  return [
+    ...profile.strengths
+      .slice(0, perTone)
+      .map((trait) => ({ label: trait.label, tone: 'good' as const })),
+    ...profile.weaknesses
+      .slice(0, perTone)
+      .map((trait) => ({ label: trait.label, tone: 'bad' as const })),
+  ];
 }

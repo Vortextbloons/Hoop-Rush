@@ -4,35 +4,10 @@
  * branching inside primitives.
  */
 .havoc-world {
-  --h-blue: #679dff;
-  --h-pink: #f290c5;
-  --h-gold: #ffd782;
-  --h-ink: #141b39;
-  --h-paper: #f2f4ff;
-
-  /* Tailwind aliases used by Havoc markup. */
-  --color-surface-1: #20294c;
-  --color-surface-2: #303c63;
-  --color-surface-3: #303c63;
-  --color-card: #20294c;
-  --color-border: #465273;
-  --color-line-soft: #3c486b;
-  --color-line-strong: #465273;
-  --color-muted-foreground: #c1cae4;
-  --color-foreground: #f2f4ff;
-  --color-primary: #ffd782;
-  --color-primary-foreground: #141b39;
-  --color-accent: #ffd782;
-  --color-positive: #8bceaf;
-  --color-negative: #f290c5;
-  --color-destructive: #f290c5;
-  --color-destructive-foreground: #141b39;
-  --destructive: #f290c5;
-
-  /* Shared panel, control, and feedback tokens. */
+  /* Shared panel, control, and feedback tokens (palette comes from havoc-tokens.css). */
   --ui-focus: var(--h-pink);
-  --ui-panel-bg: #20294c;
-  --ui-panel-line: #465273;
+  --ui-panel-bg: var(--h-surface-1);
+  --ui-panel-line: var(--h-line);
   --ui-panel-radius: 22px;
   --ui-panel-padding-md: 24px;
   --ui-control-bg: var(--h-gold);
@@ -48,14 +23,14 @@
   --ui-primary-bg: var(--h-gold);
   --ui-primary-fg: var(--h-ink);
   --ui-primary-border: transparent;
-  --ui-secondary-bg: #303c63;
+  --ui-secondary-bg: var(--h-surface-2);
   --ui-secondary-fg: var(--h-paper);
   --ui-secondary-border: transparent;
-  --ui-badge-bg: #303c63;
-  --ui-badge-border: #465273;
-  --ui-badge-fg: #c1cae4;
-  --ui-alert-bg: #20294c;
-  --ui-alert-border: #465273;
+  --ui-badge-bg: var(--h-surface-2);
+  --ui-badge-border: var(--h-line);
+  --ui-badge-fg: var(--h-muted);
+  --ui-alert-bg: var(--h-surface-1);
+  --ui-alert-border: var(--h-line);
   --ui-alert-icon: var(--h-blue);
   --ui-result-hero-accent: var(--h-gold);
   --ui-result-hero-score-color: var(--h-gold);
@@ -63,7 +38,7 @@
 
   color: var(--h-paper);
   min-height: calc(100svh - 64px);
-  background: radial-gradient(ellipse at 85% 5%, #394779 0, transparent 48%), #141b39;
+  background: radial-gradient(ellipse at 85% 5%, var(--h-glow) 0, transparent 48%), var(--h-ink);
 }
 .havoc-world :is(button, a, summary):focus-visible {
   outline: 3px solid var(--h-pink);

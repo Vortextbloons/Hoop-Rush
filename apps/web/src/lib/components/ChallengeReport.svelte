@@ -474,29 +474,9 @@
                       {SLOT_LABELS[index] ?? `Slot ${index + 1}`} · {row.aggregate.gamesPlayed} games
                     </span>
                   </span>
-                  <span class="flex shrink-0 items-center gap-2">
-                    <span class="font-mono text-sm font-bold tabular-nums">
-                      {perGameValue(row.aggregate.points, row.aggregate.gamesPlayed)}
-                      <span class="text-[10px] font-normal text-muted-foreground">PPG</span>
-                    </span>
-                    <span class="flex items-end gap-[2px]" aria-hidden="true">
-                      <span
-                        class="inline-block w-[3px] rounded-sm bg-muted-foreground/60"
-                        style="height: 5px"
-                      ></span>
-                      <span
-                        class="inline-block w-[3px] rounded-sm bg-muted-foreground/60"
-                        style="height: 8px"
-                      ></span>
-                      <span
-                        class="inline-block w-[3px] rounded-sm bg-muted-foreground/60"
-                        style="height: 11px"
-                      ></span>
-                      <span
-                        class="inline-block w-[3px] rounded-sm bg-muted-foreground/60"
-                        style="height: 14px"
-                      ></span>
-                    </span>
+                  <span class="shrink-0 font-mono text-sm font-bold tabular-nums">
+                    {perGameValue(row.aggregate.points, row.aggregate.gamesPlayed)}
+                    <span class="text-[10px] font-normal text-muted-foreground">PPG</span>
                   </span>
                 </li>
               {/each}

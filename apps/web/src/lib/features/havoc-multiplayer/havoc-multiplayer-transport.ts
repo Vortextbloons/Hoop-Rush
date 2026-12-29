@@ -41,9 +41,14 @@ import {
   parseRoomCode,
   parseRoomCommandRows,
   readRoomSync,
-  stringField,
+  roomPreviewFields,
 } from '#lib/supabase-runtime.js';
-import { createRoomTransport, type RoomTransportOptions } from '#lib/room-transport.js';
+import {
+  createRoomTransport,
+  decodeMemberPair,
+  readyGameOrNull,
+  type RoomTransportOptions,
+} from '#lib/room-transport.js';
 import {
   loadHavocMultiplayerDraftAssets,
   type HavocMultiplayerDraftAssets,
@@ -120,13 +125,29 @@ function participantOf(value: unknown): HavocMultiplayerParticipantId | null {
   return value === 'p1' || value === 'p2' ? value : null;
 }
 
-function memberFallback(participantId: HavocMultiplayerParticipantId) {
+function memberFallback(
+  participantId: HavocMultiplayerParticipantId,
+): HavocMultiplayerRoomSnapshot['members'][number] {
   return {
     participantId,
     displayName: participantId === 'p1' ? 'Host' : 'Guest',
     online: false,
     ready: false,
     nextGameReady: null,
+  };
+}
+
+function memberFromRow(
+  row: HavocMultiplayerMemberRow,
+): HavocMultiplayerRoomSnapshot['members'][number] | null {
+  const participantId = participantOf(row.participant_id);
+  if (participantId === null) return null;
+  return {
+    participantId,
+    displayName: participantId === 'p1' ? 'Host' : 'Guest',
+    online: row.online,
+    ready: row.ready,
+    nextGameReady: readyGameOrNull(row.next_game_ready),
   };
 }
 
@@ -237,25 +258,7 @@ function roomRowToSnapshot(
   memberRows: readonly HavocMultiplayerMemberRow[],
   draft: HavocMultiplayerDraftState | null,
 ): HavocMultiplayerRoomSnapshot {
-  const byId = new Map<
-    HavocMultiplayerParticipantId,
-    HavocMultiplayerRoomSnapshot['members'][number]
-  >();
-  for (const memberRow of memberRows) {
-    const participantId = participantOf(memberRow.participant_id);
-    if (participantId === null) continue;
-    byId.set(participantId, {
-      participantId,
-      displayName: participantId === 'p1' ? 'Host' : 'Guest',
-      online: memberRow.online,
-      ready: memberRow.ready,
-      nextGameReady: memberRow.next_game_ready === 0 ? null : memberRow.next_game_ready,
-    });
-  }
-  const members: HavocMultiplayerRoomSnapshot['members'] = [
-    byId.get('p1') ?? memberFallback('p1'),
-    byId.get('p2') ?? memberFallback('p2'),
-  ];
+  const members = decodeMemberPair(memberRows, memberFromRow, memberFallback);
   const phase = havocMultiplayerPhaseSchema.parse(row.phase);
   const versions = havocMultiplayerVersionLocksSchema.parse(row.versions);
   const settings = havocMultiplayerRoomSettingsSchema.parse({
@@ -339,12 +342,12 @@ function previewSnapshot(
   const phase = havocMultiplayerPhaseSchema.parse(
     typeof record['phase'] === 'string' ? record['phase'] : 'lobby',
   );
-  const revision = typeof record['revision'] === 'number' ? record['revision'] : 0;
+  const preview = roomPreviewFields(record);
   return havocMultiplayerRoomSnapshotSchema.parse({
-    roomId: idSchema.parse(stringField(record, 'room_id')),
+    roomId: preview.roomId,
     code: parseRoomCode(code, havocMultiplayerRoomCodeSchema),
     phase,
-    revision,
+    revision: preview.revision,
     settings: havocMultiplayerRoomSettingsSchema.parse({
       schemaVersion: HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION,
       variant,

@@ -68,10 +68,14 @@ Record-level schemas live here; domain schemas live in
   envelopes, parse helpers, scoped compound-index reads and deletes, command
   receipt comparison, command-row dedupe planning, verified-preserving result
   upserts, and revision/digest guards. `repositories/save-envelope.ts` owns the
-  shared compare-and-swap commit order (`classifyAdvance`) and the
-  `SaveLoadError`, `SaveConflictError`, and `SaveStaleError` bases that mode
-  repositories extend; table sets and artifact shapes stay per mode. Extend
-  these instead of duplicating.
+  shared compare-and-swap commit order (`classifyAdvance`), the shared outcome
+  receipt validation (`assertExpectedRevision`, `assertOutcomeIdentity`,
+  `assertOutcomeRevisions`), and the `SaveLoadError`, `SaveConflictError`, and
+  `SaveStaleError` bases that mode repositories extend; table sets and artifact
+  shapes stay per mode. Extend these instead of duplicating. Profile achievement
+  math (`applyProfileGame`, `applyProfileMatch`, `applyAchievementUnlocks`)
+  lives in `@hoop-rush/engine` (`src/profile.ts`); repositories only record
+  results idempotently inside the owning transaction.
 
 ## Testing
 

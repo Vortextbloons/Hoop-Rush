@@ -7,12 +7,9 @@ import {
 import { makeReport, EXIT_USAGE_OR_DATA_ERROR, type CliReport } from '../report.ts';
 import { defenseBpmCorrelationReportSchema } from '../report-schemas.ts';
 import { tryReadJson } from '../io.ts';
-import { pearsonCorrelation } from '../stats.ts';
+import { pearsonCorrelation, round4 } from '../stats.ts';
 interface DefenseBpmCorrelationOptions {
   input: string;
-}
-function round4(value: number): number {
-  return Math.round(value * 10000) / 10000;
 }
 export function defenseBpmCorrelation(options: DefenseBpmCorrelationOptions): CliReport {
   const rawManifest = tryReadJson(options.input);

@@ -22,7 +22,16 @@ import {
   parseRoomCode,
   roomPreviewFields,
 } from '#lib/supabase-runtime.js';
-import { createRoomTransport, type RoomTransportOptions } from '#lib/room-transport.js';
+import {
+  createRoomTransport,
+  decodeMemberPair,
+  decodeOrdinalRoomDeadline,
+  makeOrdinalReceipt,
+  makeTimeoutReceipt,
+  previewTimestamps,
+  readyGameFromRow,
+  type RoomTransportOptions,
+} from '#lib/room-transport.js';
 
 interface FixedFiveRoomRow {
   id: Id;
@@ -91,12 +100,7 @@ function memberFromRow(row: FixedFiveMemberRow): FixedFiveMemberSnapshot | null 
     ready: row.ready,
     picksCommitted: row.picks_committed,
     locked: row.locked,
-    nextGameReady:
-      typeof row.next_game_ready === 'number' &&
-      row.next_game_ready >= 1 &&
-      row.next_game_ready <= 7
-        ? row.next_game_ready
-        : null,
+    nextGameReady: readyGameFromRow(row.next_game_ready, 7),
     lastSeenAt: row.last_seen_at,
   };
 }
@@ -105,28 +109,18 @@ function roomRowToSnapshot(
   row: FixedFiveRoomRow,
   memberRows: FixedFiveMemberRow[],
 ): FixedFiveRoomSnapshot {
-  const byId = new Map<FixedFiveParticipantId, FixedFiveMemberSnapshot>();
-  for (const memberRow of memberRows) {
-    const member = memberFromRow(memberRow);
-    if (member) byId.set(member.participantId, member);
-  }
-  const members: FixedFiveRoomSnapshot['members'] = [
-    byId.get('p1') ?? memberFallback('p1'),
-    byId.get('p2') ?? memberFallback('p2'),
-  ];
+  const members = decodeMemberPair(memberRows, memberFromRow, memberFallback);
   const phase = fixedFiveRoomPhaseSchema.parse(row.phase);
-  let deadline: FixedFiveRoomSnapshot['deadline'] = null;
-  if (row.deadline_at) {
-    const fallback = fixedFiveCommandPayloadSchema.safeParse(row.deadline_fallback);
-    deadline = {
-      roomId: row.id,
-      cursor: row.deadline_cursor ?? 'lobby',
-      participantId: row.deadline_participant === 'p2' ? 'p2' : 'p1',
-      deadlineAt: row.deadline_at,
-      fallback: fallback.success ? fallback.data : null,
-      pickOrdinal: row.deadline_pick_ordinal ?? 0,
-    };
-  }
+  const deadline = decodeOrdinalRoomDeadline({
+    roomId: row.id,
+    deadlineAt: row.deadline_at,
+    cursor: row.deadline_cursor,
+    participant: row.deadline_participant,
+    fallback: row.deadline_fallback,
+    pickOrdinal: row.deadline_pick_ordinal,
+    fallbackSchema: fixedFiveCommandPayloadSchema,
+    participantOf: (value): FixedFiveParticipantId => (value === 'p2' ? 'p2' : 'p1'),
+  });
   const settings = fixedFiveRoomSettingsSchema.parse({
     schemaVersion: 1,
     mode: row.mode,
@@ -174,6 +168,7 @@ function previewSnapshot(code: string, record: Record<string, unknown>): FixedFi
     typeof record['phase'] === 'string' ? record['phase'] : 'lobby',
   );
   const preview = roomPreviewFields(record);
+  const timestamps = previewTimestamps(preview);
   return {
     roomId: preview.roomId,
     code: parseRoomCode(code, fixedFiveRoomCodeSchema),
@@ -192,8 +187,8 @@ function previewSnapshot(code: string, record: Record<string, unknown>): FixedFi
     resultDigest: null,
     confirmedDigest: null,
     successorRoomId: null,
-    expiresAt: preview.expiresAt ?? new Date(Date.now() + 15 * 60 * 1000).toISOString(),
-    createdAt: preview.createdAt ?? new Date().toISOString(),
+    expiresAt: timestamps.expiresAt,
+    createdAt: timestamps.createdAt,
   };
 }
 
@@ -248,23 +243,12 @@ export function createFixedFiveTransport(
         p_actor: command.actorParticipantId,
         p_payload: command.payload,
       }),
-      receipt: (command, result, commandId): FixedFiveCommandReceipt => ({
-        roomId: command.roomId as Id,
-        commandId,
-        ordinal: result.ordinal ?? -1,
-        accepted: result.accepted,
-        rejectionCode: result.rejectionCode ?? null,
-        revision: result.revision ?? 0,
-      }),
+      receipt: (command, result, commandId): FixedFiveCommandReceipt =>
+        makeOrdinalReceipt(command.roomId, result, commandId, false),
       receiptSchema: fixedFiveVerificationReceiptSchema,
       verificationReceiptId: (receipt) => (receipt as { receiptDigest: string }).receiptDigest,
       timeoutAcceptedField: 'resolved',
-      timeoutReceipt: (timeout) => ({
-        ...timeout,
-        ordinal: -1,
-        accepted: true,
-        rejectionCode: null,
-      }),
+      timeoutReceipt: (timeout) => makeTimeoutReceipt(timeout, -1),
       parsePhase: (value) => fixedFiveRoomPhaseSchema.parse(value),
       completeFallbackPhase: 'awaiting-confirmation',
       failFallbackPhase: 'awaiting-confirmation',

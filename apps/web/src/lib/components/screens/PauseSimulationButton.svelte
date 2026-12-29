@@ -11,5 +11,5 @@
   onclick={onStop}
 >
   <X size={15} aria-hidden="true" />
-  {stopping ? 'Pausing?' : 'Pause'}
+  {stopping ? 'Pausing…' : 'Pause'}
 </button>

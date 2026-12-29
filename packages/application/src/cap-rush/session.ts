@@ -71,6 +71,7 @@ import {
 } from './contract.ts';
 import type { CapRushAssetPort, CapRushDraftRepositoryPort, CapRushIdPort } from './ports.ts';
 import { prepareCommandCommit } from '@hoop-rush/data-contracts';
+import { errorMessage, LazyAsyncValue } from '../runtime/index.ts';
 
 interface CapRushAssets {
   readonly index: CapRushCatalogIndex;
@@ -83,10 +84,6 @@ export interface CapRushSessionOptions {
   readonly repository: CapRushDraftRepositoryPort;
   readonly assets: CapRushAssetPort;
   readonly ids: CapRushIdPort;
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : 'unknown cap rush service failure';
 }
 
 const OUTDATED_SAVE_MESSAGE =
@@ -106,9 +103,10 @@ export class CapRushSession implements CapRushService {
   private readonly assets: CapRushAssetPort;
   private readonly ids: CapRushIdPort;
   private draft: CapRushDraftState | null = null;
-  private loaded: CapRushAssets | null = null;
-  private assetsPromise: Promise<CapRushAssets> | null = null;
-  private playoffLockSources: Promise<CapRushLockSources> | null = null;
+  private readonly assetsCache = new LazyAsyncValue<CapRushAssets>(() => this.buildAssets());
+  private readonly playoffLockSourcesCache = new LazyAsyncValue<CapRushLockSources>(() =>
+    this.buildPlayoffLockSources(),
+  );
 
   constructor(options: CapRushSessionOptions) {
     this.repository = options.repository;
@@ -127,7 +125,7 @@ export class CapRushSession implements CapRushService {
         this.draft = null;
         return { draft: null };
       }
-      const assets = await this.loadAssets();
+      const assets = await this.assetsCache.get();
       this.assertSupportedVersion(state, assets.versionSet);
       this.draft = state;
       return this.getSnapshot();
@@ -136,7 +134,10 @@ export class CapRushSession implements CapRushService {
       if (isUnsupportedSaveError(error)) {
         throw new CapRushServiceError('unsupported-version', OUTDATED_SAVE_MESSAGE);
       }
-      throw new CapRushServiceError('storage', messageOf(error));
+      throw new CapRushServiceError(
+        'storage',
+        errorMessage(error, 'unknown cap rush service failure'),
+      );
     }
   }
 
@@ -146,7 +147,7 @@ export class CapRushSession implements CapRushService {
       if (active !== null) {
         throw new CapRushServiceError('invalid-phase', 'an active cap rush draft already exists');
       }
-      const assets = await this.loadAssets();
+      const assets = await this.assetsCache.get();
       const command = capRushCreateDraftCommandSchema.parse({
         command: 'create-cap-rush-draft',
         commandId: this.ids.newCommandId(),
@@ -182,7 +183,10 @@ export class CapRushSession implements CapRushService {
       this.draft = state;
     } catch (error) {
       if (error instanceof CapRushServiceError) throw error;
-      throw new CapRushServiceError('command', messageOf(error));
+      throw new CapRushServiceError(
+        'command',
+        errorMessage(error, 'unknown cap rush service failure'),
+      );
     }
   }
 
@@ -399,7 +403,7 @@ export class CapRushSession implements CapRushService {
       throw new CapRushServiceError('invalid-phase', 'there is no active cap rush postseason');
     }
     try {
-      const assets = await this.loadAssets();
+      const assets = await this.assetsCache.get();
       this.assertSupportedVersion(state, assets.versionSet);
       const command = capRushFinalizePostseasonCommandSchema.parse({
         command: 'finalize-cap-rush-postseason',
@@ -435,7 +439,10 @@ export class CapRushSession implements CapRushService {
       return report;
     } catch (error) {
       if (error instanceof CapRushServiceError) throw error;
-      throw new CapRushServiceError('command', messageOf(error));
+      throw new CapRushServiceError(
+        'command',
+        errorMessage(error, 'unknown cap rush service failure'),
+      );
     }
   }
 
@@ -463,50 +470,37 @@ export class CapRushSession implements CapRushService {
   }
 
   async loadReport(runId: string): Promise<CapRushReport | null> {
-    try {
-      return await this.repository.readReport(runId);
-    } catch (error) {
-      throw new CapRushServiceError('storage', messageOf(error));
-    }
+    return this.storage(() => this.repository.readReport(runId));
   }
 
   async listHistory(): Promise<readonly CapRushHistoryEntry[]> {
-    try {
-      return await this.repository.listHistory();
-    } catch (error) {
-      throw new CapRushServiceError('storage', messageOf(error));
-    }
+    return this.storage(() => this.repository.listHistory());
   }
 
   async listRunGames(runId: string): Promise<readonly CapRushStoredGame[]> {
-    try {
-      return await this.repository.listRunGames(runId);
-    } catch (error) {
-      throw new CapRushServiceError('storage', messageOf(error));
-    }
+    return this.storage(() => this.repository.listRunGames(runId));
   }
 
   async listPlayoffGames(runId: string): Promise<readonly CapRushStoredPlayoffGame[]> {
-    try {
-      return await this.repository.listPlayoffGames(runId);
-    } catch (error) {
-      throw new CapRushServiceError('storage', messageOf(error));
-    }
+    return this.storage(() => this.repository.listPlayoffGames(runId));
   }
 
   async listLeagueResults(runId: string): Promise<readonly CapRushLeagueResult[]> {
-    try {
-      return await this.repository.listLeagueResults(runId);
-    } catch (error) {
-      throw new CapRushServiceError('storage', messageOf(error));
-    }
+    return this.storage(() => this.repository.listLeagueResults(runId));
   }
 
   async readLeagueGame(runId: string, gameId: string): Promise<CapRushLeagueGame | null> {
+    return this.storage(() => this.repository.readLeagueGame(runId, gameId));
+  }
+
+  private async storage<T>(work: () => Promise<T>): Promise<T> {
     try {
-      return await this.repository.readLeagueGame(runId, gameId);
+      return await work();
     } catch (error) {
-      throw new CapRushServiceError('storage', messageOf(error));
+      throw new CapRushServiceError(
+        'storage',
+        errorMessage(error, 'unknown cap rush service failure'),
+      );
     }
   }
 
@@ -519,7 +513,10 @@ export class CapRushSession implements CapRushService {
       await this.repository.clearActiveDraft();
       this.draft = null;
     } catch (error) {
-      throw new CapRushServiceError('storage', messageOf(error));
+      throw new CapRushServiceError(
+        'storage',
+        errorMessage(error, 'unknown cap rush service failure'),
+      );
     }
   }
 
@@ -537,14 +534,14 @@ export class CapRushSession implements CapRushService {
       throw new CapRushServiceError('invalid-phase', 'there is no active cap rush draft');
     }
     try {
-      const assets = await this.loadAssets();
+      const assets = await this.assetsCache.get();
       this.assertSupportedVersion(state, assets.versionSet);
       const command = build(state);
       const outcome = applyCapRushCommand(state, command, {
         index: assets.index,
         lockSources:
           command.command === 'lock-cap-rush-lineup'
-            ? await this.loadPlayoffLockSources(assets)
+            ? await this.playoffLockSourcesCache.get()
             : assets.lockSources,
       });
       const accepted = outcome.result.status === 'accepted';
@@ -571,13 +568,16 @@ export class CapRushSession implements CapRushService {
       this.draft = outcome.state;
     } catch (error) {
       if (error instanceof CapRushServiceError) throw error;
-      throw new CapRushServiceError('command', messageOf(error));
+      throw new CapRushServiceError(
+        'command',
+        errorMessage(error, 'unknown cap rush service failure'),
+      );
     }
   }
 
   private buildView(): CapRushDraftView | null {
     const state = this.draft;
-    const assets = this.loaded;
+    const assets = this.assetsCache.peek();
     if (state === null || assets === null) return null;
     const payrollDollars = state.picks.reduce((total, pick) => total + pick.card.salaryDollars, 0);
     const pickBySlot = new Map(state.picks.map((pick) => [pick.slot, pick]));
@@ -694,45 +694,25 @@ export class CapRushSession implements CapRushService {
     }
   }
 
-  private loadPlayoffLockSources(assets: CapRushAssets): Promise<CapRushLockSources> {
-    if (this.playoffLockSources !== null) return this.playoffLockSources;
+  private async buildPlayoffLockSources(): Promise<CapRushLockSources> {
+    const assets = await this.assetsCache.get();
     const { lockSources } = assets;
     const { historicalCatalog } = lockSources;
-    if (historicalCatalog === undefined) return Promise.resolve(lockSources);
-    const promise = (async () => {
-      try {
-        const profiles = await this.assets.loadPlayoffProfiles?.(assets.manifest);
-        return profiles == null
-          ? lockSources
-          : {
-              ...lockSources,
-              historicalCatalog: applySeasonPlayoffProfiles(historicalCatalog, profiles),
-            };
-      } catch (error) {
-        throw new CapRushServiceError('catalog', messageOf(error));
-      }
-    })();
-    this.playoffLockSources = promise;
-    promise.catch(() => {
-      if (this.playoffLockSources === promise) this.playoffLockSources = null;
-    });
-    return promise;
-  }
-
-  private loadAssets(): Promise<CapRushAssets> {
-    if (this.loaded !== null) return Promise.resolve(this.loaded);
-    if (this.assetsPromise !== null) return this.assetsPromise;
-    this.assetsPromise = this.buildAssets().then(
-      (assets) => {
-        this.loaded = assets;
-        return assets;
-      },
-      (error: unknown) => {
-        this.assetsPromise = null;
-        throw error;
-      },
-    );
-    return this.assetsPromise;
+    if (historicalCatalog === undefined) return lockSources;
+    try {
+      const profiles = await this.assets.loadPlayoffProfiles?.(assets.manifest);
+      return profiles == null
+        ? lockSources
+        : {
+            ...lockSources,
+            historicalCatalog: applySeasonPlayoffProfiles(historicalCatalog, profiles),
+          };
+    } catch (error) {
+      throw new CapRushServiceError(
+        'catalog',
+        errorMessage(error, 'unknown cap rush service failure'),
+      );
+    }
   }
 
   private async buildAssets(): Promise<CapRushAssets> {

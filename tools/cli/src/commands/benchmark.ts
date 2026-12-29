@@ -6,7 +6,7 @@ import { eraIdSchema, franchiseIdSchema, idSchema } from '@hoop-rush/data-contra
 import { EXIT_USAGE_OR_DATA_ERROR, makeReport, type CliReport } from '../report.ts';
 import { benchmarkReportSchema } from '../report-schemas.ts';
 import { compareTimedBaselines, timingStats, type TimedMetric } from '../benchmark-support.ts';
-import { loadPackagedData, PackagedData, REPO_ROOT } from './data-loader.ts';
+import { createPackagedData, PackagedData, REPO_ROOT } from './data-loader.ts';
 import { lineupForTeam, resolveUserTeam } from './challenge.ts';
 import { buildInput, chunkRange, fixtureSeed, loadFixture, runSingleGame } from './sim.ts';
 import { parseCount } from '../args.ts';
@@ -31,20 +31,19 @@ export function benchmark(args: {
   const seedFrom = parseCount(args['seed-from'], '--seed-from', 0);
   const workers = Math.max(1, parseCount(args.workers, '--workers', 1));
   const context = createEngineContext();
-  const packaged = loadPackagedData();
-  const data = new PackagedData(packaged.manifest, packaged.dir);
+  const data = createPackagedData();
   const profile = data.eraProfile();
   const bracket = data.bracket();
   const fixture = loadFixture(fixtureId);
   const heapBeforeMb = process.memoryUsage().heapUsed / 1024 / 1024;
   const poolColdSamples: number[] = [];
   for (let i = 0; i < samples; i += 1) {
-    const coldData = new PackagedData(packaged.manifest, packaged.dir);
+    const coldData = new PackagedData(data.manifest, data.dir);
     const started = performance.now();
     coldData.pool('lakers', '1990s');
     poolColdSamples.push(performance.now() - started);
   }
-  const cachedData = new PackagedData(packaged.manifest, packaged.dir);
+  const cachedData = new PackagedData(data.manifest, data.dir);
   cachedData.pool('lakers', '1990s');
   const poolCachedSamples: number[] = [];
   for (let i = 0; i < samples; i += 1) {
@@ -113,7 +112,7 @@ export function benchmark(args: {
     process.arch,
     String(cpus().length),
     context.engineVersion,
-    packaged.manifest.dataVersion,
+    data.manifest.dataVersion,
     profile.profileVersion,
     bracket.bracketVersion,
     bracket.scheduleVersion,
@@ -129,7 +128,7 @@ export function benchmark(args: {
       fingerprint,
     },
     engineVersion: context.engineVersion,
-    dataVersion: packaged.manifest.dataVersion,
+    dataVersion: data.manifest.dataVersion,
     profileVersion: profile.profileVersion,
     bracketVersion: bracket.bracketVersion,
     scheduleVersion: bracket.scheduleVersion,

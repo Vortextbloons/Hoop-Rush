@@ -16,8 +16,11 @@ export function interiorScoringScore(player: SimulationPlayer): number {
 }
 export function classifyArchetype(player: SimulationPlayer): Archetype {
   const t = player.tendencies;
-  if (t.usageRate >= 28 && creationScore(player) >= 0.6) return 'primaryCreator';
-  if (t.usageRate >= 21) return 'secondaryCreator';
+  const creation = creationScore(player);
+  const distributor = player.ratings.passing >= 80 && t.passRate >= 15;
+  if (creation >= 0.68 && (t.usageRate >= 28 || distributor)) return 'primaryCreator';
+  if (t.usageRate >= 21 && t.postUpRate >= 15) return 'postAnchor';
+  if (creation >= 0.6 && (t.usageRate >= 21 || distributor)) return 'secondaryCreator';
   if (t.threePointRate >= 25 && spacingScore(player) >= 0.55) return 'floorSpacer';
   if (t.rimFrequency >= 40 && interiorScoringScore(player) >= 0.55) return 'rimRunner';
   if (t.postUpRate >= 15) return 'postAnchor';

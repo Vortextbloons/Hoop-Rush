@@ -13,7 +13,12 @@ import {
   type ProfileBinding,
   type ProfileGame,
 } from '@hoop-rush/data-contracts';
-import { applyProfileGame, type ProfileGameFacts } from '@hoop-rush/engine';
+import {
+  applyAchievementUnlocks,
+  applyProfileGame,
+  applyProfileMatch,
+  type ProfileGameFacts,
+} from '@hoop-rush/engine';
 import type { HoopRushDatabase } from './dexie.ts';
 
 export type ProfileCommand = {
@@ -269,21 +274,7 @@ export class DexieProfileRepository {
   }
 
   async recordMatch(bindingId: string, won: boolean) {
-    return this.recordOnce(bindingId, 'match', (profile) => {
-      const multiplayerStreak = won ? profile.multiplayerStreak + 1 : 0;
-      const unlocked =
-        multiplayerStreak >= 5 && !profile.achievements.includes('built-different')
-          ? ['built-different' as const]
-          : [];
-      return {
-        profile: {
-          ...profile,
-          multiplayerStreak,
-          achievements: [...profile.achievements, ...unlocked],
-        },
-        unlocked,
-      };
-    });
+    return this.recordOnce(bindingId, 'match', (profile) => applyProfileMatch(profile, { won }));
   }
 
   async awardAchievements(
@@ -293,22 +284,9 @@ export class DexieProfileRepository {
   ) {
     if (candidates.length === 0) return [];
     const awards = candidates.map((candidate) => achievementUnlockSchema.parse(candidate));
-    return this.recordOnce(bindingId, `achievement:${eventId}`, (profile) => {
-      const earned = new Set(profile.achievements);
-      const moments = awards.filter(({ id }) => {
-        if (earned.has(id)) return false;
-        earned.add(id);
-        return true;
-      });
-      return {
-        profile: {
-          ...profile,
-          achievements: [...earned],
-          achievementMoments: [...(profile.achievementMoments ?? []), ...moments],
-        },
-        unlocked: moments.map(({ id }) => id),
-      };
-    });
+    return this.recordOnce(bindingId, `achievement:${eventId}`, (profile) =>
+      applyAchievementUnlocks(profile, awards),
+    );
   }
 
   private async recordOnce(

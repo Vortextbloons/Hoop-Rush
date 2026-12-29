@@ -29,7 +29,7 @@ import {
   observedTeamRecord,
 } from './overall-evidence.ts';
 import { loadThreePointReconstructionArtifact } from '../reconstruction/artifact.ts';
-import { seasonStatsEvidenceSchema } from './season-evidence.ts';
+import { seasonStatsEvidenceSchema, shotZoneSchema } from './season-evidence.ts';
 const rosterPlayerSchema = z.looseObject({
   externalId: z.string().nullable().optional(),
   position: z.string().nullable().optional(),
@@ -108,9 +108,20 @@ function seasonContext(season: string): SeasonContext {
 }
 export function loadEvidenceMap(outDir: string): Map<string, Record<string, unknown>> {
   const path = join(outDir, 'evidence.json');
-  if (!fileExists(path)) return new Map();
-  const data = z.record(z.string().min(1), seasonStatsEvidenceSchema).parse(readJson(path));
-  return new Map(Object.entries(data));
+  const data = fileExists(path)
+    ? z.record(z.string().min(1), seasonStatsEvidenceSchema).parse(readJson(path))
+    : {};
+  const rows = new Map<string, Record<string, unknown>>(Object.entries(data));
+  const zonePath = join(outDir, 'shot-zones.json');
+  if (fileExists(zonePath)) {
+    const zones = z
+      .record(z.string().min(1), z.object({ shotZones: shotZoneSchema }))
+      .parse(readJson(zonePath));
+    for (const [id, { shotZones }] of Object.entries(zones)) {
+      rows.set(id, { ...rows.get(id), shotZones });
+    }
+  }
+  return rows;
 }
 export function computeForSeason(season: string, force = false, overallOnly = false): void {
   const out = ensureOutputDir(season);

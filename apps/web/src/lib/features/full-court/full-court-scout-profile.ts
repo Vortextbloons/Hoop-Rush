@@ -12,12 +12,8 @@ import {
 } from '@hoop-rush/engine';
 import { teamLabelFor } from '#lib/branding.js';
 import { trueShootingRate } from '#lib/format.js';
-import {
-  buildPlayerProfile,
-  defaultSlotForPositions,
-  type PlayerProfileStats,
-} from '#lib/players/player-profile.js';
-import { sourcePlayerProfileInput } from '#lib/players/source-player-profile.js';
+import type { PlayerProfileStats } from '#lib/players/player-profile.js';
+import { buildSourcePlayerProfile } from '#lib/players/source-player-profile.js';
 import { fullCourtProfileReferences } from './full-court-draft-presentation.ts';
 
 type FullCourtGameLine = FullCourtGameResult['home']['players'][number];
@@ -96,17 +92,12 @@ export function fullCourtScoutProfile(
   manifest: HoopRushManifest | null,
   stats: PlayerProfileStats | null = null,
 ) {
-  const slot = defaultSlotForPositions(player.positions, player.physical.heightInches);
-  const reference = fullCourtProfileReferences(index).forSlot(slot) ?? null;
   const label =
     manifest === null
       ? franchiseAbbreviation(player.franchiseId)
       : teamLabelFor(manifest, player.franchiseId, player.eraId);
   return {
-    profile: buildPlayerProfile(
-      sourcePlayerProfileInput(player, label, { slot, stats }),
-      reference,
-    ),
+    profile: buildSourcePlayerProfile(player, label, fullCourtProfileReferences(index), { stats }),
     report: fullCourtScoutPlayer(player),
   };
 }

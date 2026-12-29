@@ -57,6 +57,113 @@ export interface RoomTimeoutResult {
   revision: number;
 }
 
+export function decodeMemberPair<Row, Member extends { participantId: RoomParticipantId }>(
+  rows: readonly Row[],
+  fromRow: (row: Row) => Member | null,
+  fallback: (participantId: RoomParticipantId) => Member,
+): [Member, Member] {
+  const byId = new Map<RoomParticipantId, Member>();
+  for (const row of rows) {
+    const member = fromRow(row);
+    if (member) byId.set(member.participantId, member);
+  }
+  return [byId.get('p1') ?? fallback('p1'), byId.get('p2') ?? fallback('p2')];
+}
+
+/** Fixed Five member rows store a nullable ready game; out-of-range reads as not ready. */
+export function readyGameFromRow(value: unknown, maxGameNumber: number): number | null {
+  return typeof value === 'number' && value >= 1 && value <= maxGameNumber ? value : null;
+}
+
+/** Draft Duel/Havoc rows store `0` for not ready and pass other values through. */
+export function readyGameOrNull(value: number): number | null {
+  return value === 0 ? null : value;
+}
+
+export function decodeOrdinalRoomDeadline<Participant extends string, Fallback>(input: {
+  roomId: Id;
+  deadlineAt: string | null;
+  cursor: string | null;
+  participant: string | null;
+  fallback: unknown;
+  pickOrdinal: number | null;
+  fallbackSchema: SafeParseSchema<Fallback>;
+  participantOf: (value: string | null) => Participant;
+}): {
+  roomId: Id;
+  cursor: string;
+  participantId: Participant;
+  deadlineAt: string;
+  fallback: Fallback | null;
+  pickOrdinal: number;
+} | null {
+  if (!input.deadlineAt) return null;
+  const fallback = input.fallbackSchema.safeParse(input.fallback);
+  return {
+    roomId: input.roomId,
+    cursor: input.cursor ?? 'lobby',
+    participantId: input.participantOf(input.participant),
+    deadlineAt: input.deadlineAt,
+    fallback: fallback.success ? fallback.data : null,
+    pickOrdinal: input.pickOrdinal ?? 0,
+  };
+}
+
+export function previewTimestamps(
+  preview: { expiresAt: string | null; createdAt: string | null },
+  now: () => number = Date.now,
+): { expiresAt: string; createdAt: string } {
+  return {
+    expiresAt: preview.expiresAt ?? new Date(now() + 15 * 60 * 1000).toISOString(),
+    createdAt: preview.createdAt ?? new Date(now()).toISOString(),
+  };
+}
+
+export function makeOrdinalReceipt(
+  roomId: string,
+  result: RoomCommandResult,
+  commandId: CommandId,
+  preferResultCommandId: boolean,
+): {
+  roomId: Id;
+  commandId: CommandId;
+  ordinal: number;
+  accepted: boolean;
+  rejectionCode: string | null;
+  revision: number;
+} {
+  return {
+    roomId: roomId as Id,
+    commandId:
+      preferResultCommandId && result.commandId
+        ? commandIdSchema.parse(result.commandId)
+        : commandId,
+    ordinal: result.ordinal ?? -1,
+    accepted: result.accepted,
+    rejectionCode: result.rejectionCode ?? null,
+    revision: result.revision ?? 0,
+  };
+}
+
+export function makeTimeoutReceipt(
+  timeout: RoomTimeoutResult,
+  ordinalOverride?: number,
+): {
+  roomId: Id;
+  commandId: CommandId;
+  ordinal: number;
+  accepted: boolean;
+  rejectionCode: string | null;
+  revision: number;
+} {
+  return {
+    ...timeout,
+    ordinal: ordinalOverride ?? timeout.ordinal,
+    accepted: true,
+    rejectionCode: null,
+  };
+}
+
 type CodeSchema<Code> = {
   parse(value: string): Code;
   safeParse(value: string): { success: true; data: Code } | { success: false };

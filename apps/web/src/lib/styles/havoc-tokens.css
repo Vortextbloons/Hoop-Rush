@@ -1,0 +1,44 @@
+/*
+ * Single source of truth for the Havoc mode palette.
+ * Applied via .havoc-world (pages), .havoc-theme (chrome header/main), and
+ * .bc-theme-havoc (broadcasts) so Havoc keeps its distinct navy/gold/pink
+ * identity as a pure CSS-token skin with zero duplicated hex values.
+ */
+:is(.havoc-world, .havoc-theme, .bc-theme-havoc) {
+  --h-blue: #679dff;
+  --h-pink: #f290c5;
+  --h-gold: #ffd782;
+  --h-ink: #141b39;
+  --h-paper: #f2f4ff;
+  --h-surface-1: #20294c;
+  --h-surface-2: #303c63;
+  --h-inset: #111831;
+  --h-line-soft: #3c486b;
+  --h-line: #465273;
+  --h-muted: #c1cae4;
+  --h-muted-soft: #aab9db;
+  --h-positive: #8bceaf;
+  --h-glow: #394779;
+
+  --color-background: var(--h-ink);
+  --color-surface-1: var(--h-surface-1);
+  --color-surface-2: var(--h-surface-2);
+  --color-surface-3: var(--h-surface-2);
+  --color-card: var(--h-surface-1);
+  --color-popover: var(--h-surface-1);
+  --color-border: var(--h-line);
+  --color-line-soft: var(--h-line-soft);
+  --color-line-strong: var(--h-line);
+  --color-muted-foreground: var(--h-muted);
+  --color-foreground: var(--h-paper);
+  --color-primary: var(--h-gold);
+  --color-primary-foreground: var(--h-ink);
+  --color-accent: var(--h-gold);
+  --color-accent-foreground: var(--h-ink);
+  --color-positive: var(--h-positive);
+  --color-negative: var(--h-pink);
+  --color-destructive: var(--h-pink);
+  --color-destructive-foreground: var(--h-ink);
+  --color-ring: var(--h-pink);
+  --destructive: var(--h-pink);
+}

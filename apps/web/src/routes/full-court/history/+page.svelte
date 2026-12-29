@@ -1,11 +1,9 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import { onMount } from 'svelte';
-  import ActionLink from '#lib/components/ui/ActionLink.svelte';
-  import EmptyState from '#lib/components/ui/EmptyState.svelte';
-  import PageHeader from '#lib/components/ui/PageHeader.svelte';
-  import PageShell from '#lib/components/ui/PageShell.svelte';
-  import FullCourtRunSummary from '#lib/features/full-court/FullCourtRunSummary.svelte';
+  import HistoryEntryCard from '#lib/components/basketball/HistoryEntryCard.svelte';
+  import LeagueHistoryList from '#lib/components/basketball/LeagueHistoryList.svelte';
+  import Badge from '#lib/components/ui/Badge.svelte';
   import { errorMessageOf } from '#lib/errors.js';
   import {
     presentFullCourtHistoryEntry,
@@ -42,53 +40,57 @@
   <title>Full Court History · Hoop Rush</title>
 </svelte:head>
 
-<PageShell as="section" width="lg" padding="md" aria-label="Full Court history">
-  <PageHeader
-    eyebrow="Full Court · History"
-    title="Completed seasons."
-    description="Finished Full Court runs with their variant, roster, coaching strategy, economy, playoff finish, and achievements."
-  >
-    {#snippet actions()}
-      <ActionLink href={resolve('/full-court')} tone="secondary">Full Court home</ActionLink>
-      <ActionLink href={resolve('/profile')} tone="secondary">Profile</ActionLink>
-    {/snippet}
-  </PageHeader>
-
-  <div class="mt-4">
-    {#if loading}
-      <EmptyState
-        kind="loading"
-        title="Loading history"
-        message="Reading your completed Full Court runs…"
-      />
-    {:else if error !== null && entries.length === 0}
-      <EmptyState kind="error" title="History unavailable" message={error} />
-    {:else if entries.length === 0}
-      <EmptyState
-        kind="empty"
-        title="No completed Full Court runs yet"
-        message="Complete the 82-game regular season and playoffs in Full Court to archive a run here."
+<LeagueHistoryList
+  eyebrow="Full Court · History"
+  title="Completed seasons."
+  description="Finished Full Court runs with their record, cap status, playoff finish, and strategy."
+  ariaLabel="Full Court history"
+  homeHref={resolve('/full-court')}
+  homeLabel="Full Court home"
+  {loading}
+  loadingMessage="Reading your completed Full Court runs…"
+  {error}
+  hasEntries={entries.length > 0}
+  emptyTitle="No completed Full Court runs yet"
+  emptyMessage="Complete the 82-game regular season and playoffs in Full Court to archive a run here."
+  emptyActionLabel="Open Full Court"
+>
+  <ul class="flex flex-col gap-2">
+    {#each entries as entry (entry.runId)}
+      <HistoryEntryCard
+        href={resolve('/full-court/report/[runId]', { runId: entry.runId })}
+        accent="primary"
       >
-        {#snippet actions()}
-          <ActionLink href={resolve('/full-court')}>Open Full Court</ActionLink>
+        {#snippet title()}
+          <span class="font-display text-3xl font-extrabold tracking-tight tabular-nums">
+            {entry.regularRecordLabel}
+          </span>
         {/snippet}
-      </EmptyState>
-    {:else}
-      <ul class="flex flex-col gap-4">
-        {#each entries as entry (entry.runId)}
-          <li class="space-y-2">
-            <FullCourtRunSummary {entry} />
-            <div class="flex flex-wrap gap-2 px-1">
-              <ActionLink
-                href={resolve('/full-court/report/[runId]', { runId: entry.runId })}
-                size="sm"
-              >
-                Open final report
-              </ActionLink>
-            </div>
-          </li>
-        {/each}
-      </ul>
-    {/if}
-  </div>
-</PageShell>
+        {#snippet badges()}
+          <Badge tone={entry.playoffTone} class="px-2 py-0.5 text-[9px]">{entry.playoffLabel}</Badge
+          >
+          <Badge class="px-2 py-0.5 text-[9px] {entry.capStatusClass}">{entry.capStatusLabel}</Badge
+          >
+          {#if entry.achievements.length > 0}
+            <Badge tone="accent" class="px-2 py-0.5 text-[9px]">
+              {entry.achievements.length} award{entry.achievements.length === 1 ? '' : 's'}
+            </Badge>
+          {/if}
+        {/snippet}
+        {#snippet meta()}
+          <span class="uppercase">
+            {entry.teamName} · {entry.variantLabel} · {entry.payrollLabel} payroll ·
+            {entry.pointDiffLabel} diff · {entry.completedDateLabel}
+          </span>
+        {/snippet}
+        {#snippet trailing()}
+          <span
+            class="inline-flex rounded-lg border border-line-soft bg-surface-1 px-3 py-2 font-mono text-[10px] font-bold text-foreground uppercase"
+          >
+            Open report →
+          </span>
+        {/snippet}
+      </HistoryEntryCard>
+    {/each}
+  </ul>
+</LeagueHistoryList>

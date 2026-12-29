@@ -19,6 +19,21 @@ import {
   roomCommandReceiptShape,
   tapeStatFieldValues,
 } from './schema-primitives.ts';
+import {
+  leavePayloadSchema,
+  receiptDigestSchema,
+  rematchConfirmPayloadSchema,
+  rematchRequestPayloadSchema,
+  roomBroadcastSchema,
+  roomCodeSchema,
+  roomDeadlineSchema,
+  roomMemberBaseShape,
+  roomMembershipSchema,
+  roomParticipantIdSchema,
+  roomSeriesGameSchema,
+  stringVersionLockFields,
+  type SharedRoomTransport,
+} from './multiplayer-room.ts';
 import { simulationPlayerSchema, simulationTeamSchema } from './simulation.ts';
 import {
   DRAFT_DUEL_AUTOPICK_VERSION,
@@ -52,9 +67,9 @@ export const draftDuelFairnessSchema = z.enum(['fair', 'unfair']);
 export type DraftDuelFairness = z.infer<typeof draftDuelFairnessSchema>;
 export const draftDuelPresentationSchema = z.enum(['ratings', 'ball-knowledge']);
 export type DraftDuelPresentation = z.infer<typeof draftDuelPresentationSchema>;
-export const draftDuelParticipantIdSchema = z.enum(['p1', 'p2']);
+export const draftDuelParticipantIdSchema = roomParticipantIdSchema;
 export type DraftDuelParticipantId = z.infer<typeof draftDuelParticipantIdSchema>;
-export const draftDuelRoomCodeSchema = z.string().regex(/^[0-9]{4}$/);
+export const draftDuelRoomCodeSchema = roomCodeSchema;
 export type DraftDuelRoomCode = z.infer<typeof draftDuelRoomCodeSchema>;
 export const draftDuelRoomPhaseSchema = z.enum([
   'lobby',
@@ -69,17 +84,19 @@ export const draftDuelRoomPhaseSchema = z.enum([
 ]);
 export type DraftDuelRoomPhase = z.infer<typeof draftDuelRoomPhaseSchema>;
 export const draftDuelVersionLocksSchema = z.object({
-  dataVersion: z.string().min(1).max(64),
-  ratingsVersion: z.string().min(1).max(64),
-  catalogVersion: z.string().min(1).max(64),
+  ...stringVersionLockFields([
+    'dataVersion',
+    'ratingsVersion',
+    'catalogVersion',
+    'playerVersionIdVersion',
+    'engineVersion',
+    'profileVersion',
+    'seedDerivationVersion',
+    'multiplayerVersion',
+    'autopickVersion',
+  ] as const),
   catalogHash: contentHashSchema,
-  playerVersionIdVersion: z.string().min(1).max(64),
   positionNormalizationVersion: positionNormalizationVersionSchema,
-  engineVersion: z.string().min(1).max(64),
-  profileVersion: z.string().min(1).max(64),
-  seedDerivationVersion: z.string().min(1).max(64),
-  multiplayerVersion: z.string().min(1).max(64),
-  autopickVersion: z.string().min(1).max(64),
 });
 export type DraftDuelVersionLocks = z.infer<typeof draftDuelVersionLocksSchema>;
 export function defaultDraftDuelVersionLocks(
@@ -256,15 +273,9 @@ export const draftDuelConfirmResultPayloadSchema = z.object({
   resultDigest: contentHashSchema,
   verified: z.boolean(),
 });
-export const draftDuelRematchRequestPayloadSchema = z.object({
-  kind: z.literal('rematch-request'),
-});
-export const draftDuelRematchConfirmPayloadSchema = z.object({
-  kind: z.literal('rematch-confirm'),
-});
-export const draftDuelLeavePayloadSchema = z.object({
-  kind: z.literal('leave'),
-});
+export const draftDuelRematchRequestPayloadSchema = rematchRequestPayloadSchema;
+export const draftDuelRematchConfirmPayloadSchema = rematchConfirmPayloadSchema;
+export const draftDuelLeavePayloadSchema = leavePayloadSchema;
 export const draftDuelRemoveGuestPayloadSchema = z.object({
   kind: z.literal('remove-guest'),
   targetParticipantId: draftDuelParticipantIdSchema,
@@ -300,29 +311,15 @@ export const draftDuelCommandReceiptSchema = z.object({
 });
 export type DraftDuelCommandReceipt = z.infer<typeof draftDuelCommandReceiptSchema>;
 export const draftDuelMemberSnapshotSchema = z.object({
-  participantId: draftDuelParticipantIdSchema,
-  online: z.boolean(),
-  ready: z.boolean(),
+  ...roomMemberBaseShape,
   nextGameReady: z.number().int().min(0).max(7).nullable(),
   locked: z.boolean(),
   lastSeenAt: z.string().min(1).max(64).nullable(),
 });
 export type DraftDuelMemberSnapshot = z.infer<typeof draftDuelMemberSnapshotSchema>;
-export const draftDuelDeadlineSchema = z.object({
-  roomId: idSchema,
-  cursor: z.string().min(1).max(128),
-  participantId: draftDuelParticipantIdSchema,
-  deadlineAt: z.string().min(1).max(64),
-  fallback: draftDuelCommandPayloadSchema.nullable(),
-  pickOrdinal: z.number().int().nonnegative(),
-});
+export const draftDuelDeadlineSchema = roomDeadlineSchema(draftDuelCommandPayloadSchema);
 
-export const draftDuelSeriesGameSchema = z.object({
-  gameNumber: z.number().int().min(1).max(7),
-  homeParticipantId: draftDuelParticipantIdSchema,
-  awayParticipantId: draftDuelParticipantIdSchema,
-  winner: draftDuelParticipantIdSchema,
-});
+export const draftDuelSeriesGameSchema = roomSeriesGameSchema;
 export type DraftDuelSeriesGame = z.infer<typeof draftDuelSeriesGameSchema>;
 export const draftDuelSeriesSnapshotSchema = z.object({
   homeWinner: draftDuelParticipantIdSchema,
@@ -333,11 +330,7 @@ export const draftDuelSeriesSnapshotSchema = z.object({
   champion: draftDuelParticipantIdSchema.nullable(),
 });
 export type DraftDuelSeriesSnapshot = z.infer<typeof draftDuelSeriesSnapshotSchema>;
-export const draftDuelBroadcastSchema = z.object({
-  gameNumber: z.number().int().min(1).max(7),
-  startedAtIso: z.string().min(1).max(64),
-  durationMs: z.number().int().positive(),
-});
+export const draftDuelBroadcastSchema = roomBroadcastSchema(7);
 export const draftDuelRoomSnapshotSchema = z.object({
   roomId: idSchema,
   code: draftDuelRoomCodeSchema.nullable(),
@@ -359,11 +352,7 @@ export const draftDuelRoomSnapshotSchema = z.object({
 });
 export type DraftDuelRoomSnapshot = z.infer<typeof draftDuelRoomSnapshotSchema>;
 
-export const draftDuelRoomMembershipSchema = z.object({
-  roomId: idSchema,
-  participantId: draftDuelParticipantIdSchema,
-  code: draftDuelRoomCodeSchema,
-});
+export const draftDuelRoomMembershipSchema = roomMembershipSchema;
 export type DraftDuelRoomMembership = z.infer<typeof draftDuelRoomMembershipSchema>;
 
 export const draftDuelPartiallyVerifiedSchema = z.object({
@@ -525,7 +514,7 @@ export const draftDuelCompletionRecapSchema = z.object({
 export type DraftDuelCompletionRecap = z.infer<typeof draftDuelCompletionRecapSchema>;
 export const draftDuelMultiplayerErrorCodeSchema = z.enum(durableRoomErrorCodeValues);
 
-const receiptHexSchema = z.string().regex(/^[0-9a-f]{64}$/);
+const receiptHexSchema = receiptDigestSchema;
 export const draftDuelReceiptGameSeedSchema = z.object({
   gameNumber: z.number().int().min(1).max(7),
   seed: seedSchema,
@@ -544,24 +533,16 @@ export const draftDuelVerificationReceiptSchema = z.object({
 });
 export type DraftDuelVerificationReceipt = z.infer<typeof draftDuelVerificationReceiptSchema>;
 
-export interface DraftDuelMultiplayerTransport {
-  create(
-    settings: Omit<DraftDuelRoomSettings, 'schemaVersion' | 'timerPolicyVersion'> &
-      Partial<Pick<DraftDuelRoomSettings, 'schemaVersion' | 'timerPolicyVersion'>>,
-  ): Promise<{
-    snapshot: DraftDuelRoomSnapshot;
-    code: DraftDuelRoomCode;
-    membership: DraftDuelRoomMembership;
-  }>;
-  preview(code: string): Promise<DraftDuelRoomSnapshot>;
-  join(code: string): Promise<{
-    snapshot: DraftDuelRoomSnapshot;
-    membership: DraftDuelRoomMembership;
-  }>;
-  resume(roomId: string): Promise<{
-    snapshot: DraftDuelRoomSnapshot;
-    membership: DraftDuelRoomMembership;
-  }>;
+export interface DraftDuelMultiplayerTransport extends SharedRoomTransport<
+  DraftDuelRoomSnapshot,
+  DraftDuelRoomMembership,
+  DraftDuelRoomPhase,
+  Omit<DraftDuelRoomSettings, 'schemaVersion' | 'timerPolicyVersion'> &
+    Partial<Pick<DraftDuelRoomSettings, 'schemaVersion' | 'timerPolicyVersion'>>,
+  DraftDuelCommandPayload,
+  DraftDuelVerificationReceipt,
+  DraftDuelCommandReceipt
+> {
   sync(
     roomId: string,
     afterOrdinal: number,
@@ -569,13 +550,6 @@ export interface DraftDuelMultiplayerTransport {
     snapshot: DraftDuelRoomSnapshot;
     commands: DraftDuelCommand[];
   }>;
-  subscribe(
-    roomId: string,
-    handler: () => void,
-    onError?: (error: Error) => void,
-  ): {
-    unsubscribe: () => void;
-  };
   subscribeTransient(
     roomId: string,
     handler: (event: DraftDuelTransientEvent) => void,
@@ -590,43 +564,4 @@ export interface DraftDuelMultiplayerTransport {
       expectedRevision?: number;
     },
   ): Promise<DraftDuelCommandReceipt>;
-  verificationChallenge(roomId: string): Promise<string>;
-  submitVerification(
-    roomId: string,
-    receipt: DraftDuelVerificationReceipt,
-    expectedRevision?: number,
-  ): Promise<{
-    receiptId: string;
-    revision: number;
-  }>;
-  commitFallback(
-    roomId: string,
-    cursor: string,
-    payload: DraftDuelCommandPayload,
-    expectedRevision?: number,
-  ): Promise<{
-    stored: boolean;
-    revision: number;
-  }>;
-  resolveTimeout(roomId: string): Promise<DraftDuelCommandReceipt | null>;
-  removeGuest(
-    roomId: string,
-    targetParticipantId: DraftDuelParticipantId,
-  ): Promise<DraftDuelRoomSnapshot>;
-  leave(roomId: string, participantId: DraftDuelParticipantId): Promise<void>;
-  rematch(roomId: string): Promise<{
-    snapshot: DraftDuelRoomSnapshot;
-    code: DraftDuelRoomCode;
-  }>;
-  complete(
-    roomId: string,
-    receiptId: string,
-  ): Promise<{
-    completed: boolean;
-    phase: DraftDuelRoomPhase;
-  }>;
-  fail(roomId: string): Promise<{
-    failed: boolean;
-    phase: DraftDuelRoomPhase;
-  }>;
 }

@@ -9,6 +9,7 @@ import {
   type StoredRunRecord,
 } from '@hoop-rush/data-contracts';
 import { acceptGameResult, challengeRunProgressDigest } from '@hoop-rush/engine';
+import { SessionEvents } from '../runtime/index.ts';
 import type {
   ChallengeAssetPort,
   ChallengeClockPort,
@@ -48,7 +49,7 @@ export class ChallengeSession {
   private readonly job: ChallengeJobPort;
   private readonly assets: ChallengeAssetPort;
   private readonly clock: ChallengeClockPort;
-  private readonly listeners = new Set<() => void>();
+  private readonly events = new SessionEvents<never>();
   private run: ChallengeRun | null = null;
   private profile: EraSimulationProfile | null = null;
   private phase: ChallengePhase = 'idle';
@@ -73,13 +74,10 @@ export class ChallengeSession {
     };
   }
   subscribe(listener: () => void): () => void {
-    this.listeners.add(listener);
-    return () => {
-      this.listeners.delete(listener);
-    };
+    return this.events.subscribe(listener);
   }
   private emit(): void {
-    for (const listener of this.listeners) listener();
+    this.events.publish();
   }
   private isDisposed(): boolean {
     return this.disposed;
@@ -230,7 +228,7 @@ export class ChallengeSession {
     this.disposed = true;
     this.invalidate();
     this.job.dispose();
-    this.listeners.clear();
+    this.events.dispose();
   }
   private invalidate(): number {
     this.execution?.reveal?.clear();

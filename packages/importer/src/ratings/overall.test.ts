@@ -150,6 +150,15 @@ describe('total ability overall', () => {
     });
   });
 
+  it('discounts extrapolated bench value without changing per-possession production', () => {
+    const full = starterStats({ gamesPlayed: 40, minutes: 1200 });
+    const starter = derive({ stats: full }).profile;
+    const bench = derive({ stats: { ...full, gamesPlayed: 80 } }).profile;
+    expect(bench.production.score).toBe(starter.production.score);
+    expect(bench.rawOverallScore).toBeLessThan(starter.rawOverallScore);
+    expect(ratingProfileSchema.safeParse(bench).success).toBe(true);
+  });
+
   it('rewards creation, offensive rebounding and turnover security at fixed scoring', () => {
     const baseline = productionEvidence(input.stats, 100, 0.36).score;
     for (const stats of [

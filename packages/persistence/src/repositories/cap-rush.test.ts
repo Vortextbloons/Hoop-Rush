@@ -70,6 +70,7 @@ import {
   capRushReportCommandError,
 } from './cap-rush.ts';
 import { HOOP_RUSH_DATABASE_STORES, HoopRushDatabase } from './dexie.ts';
+import { DexieProfileRepository } from './profile.ts';
 import {
   resetIndexedDb,
   restoreIndexedDb,
@@ -349,6 +350,29 @@ describe('cap rush repository', () => {
     expect(replay).toEqual(first);
     expect(await repository.listRunGames(run.state.runId)).toHaveLength(gamesAfterFirst.length);
     expect(await db.capRushCommands.count()).toBe(commandsAfterFirst);
+  });
+
+  it('replaying an accepted game does not re-award profile achievements', async () => {
+    const run = await startLockedRun(repository);
+    const profiles = new DexieProfileRepository(db);
+    await profiles.initialize(crypto.randomUUID());
+    const bindingId = `cap-rush:${run.state.runId}`;
+    await profiles.bind(bindingId);
+    const bundle = acceptBundle(run.index, run.state, 1);
+    const outcome = { state: bundle.state, result: bundle.result };
+
+    await repository.applyOutcome(
+      prepareCommandCommit({ outcome, command: bundle.command, game: bundle.game }),
+    );
+    const profileAfterFirst = await profiles.loadBound(bindingId);
+    const receiptsAfterFirst = await db.profileGames.count();
+
+    await repository.applyOutcome(
+      prepareCommandCommit({ outcome, command: bundle.command, game: bundle.game }),
+    );
+
+    expect(await profiles.loadBound(bindingId)).toEqual(profileAfterFirst);
+    expect(await db.profileGames.count()).toBe(receiptsAfterFirst);
   });
 
   it('persists the created draft and resumes it', async () => {

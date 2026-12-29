@@ -13,7 +13,6 @@ import {
   FIXED_SANDBOX_ERA,
   LINEUP_STRUCTURE,
   playerIdSchema,
-  seedSchema,
   simulationTeamSchema,
   type ChallengeRun,
   type EraSimulationProfile,
@@ -23,10 +22,16 @@ import {
   type SimulationPlayer,
   type SimulationTeam,
 } from '@hoop-rush/data-contracts';
-import { UsageError } from '../args.ts';
+import { requireSeed, UsageError } from '../args.ts';
 import { makeReport, type CliReport } from '../report.ts';
 import { simChallengeReportSchema } from '../report-schemas.ts';
-import { loadPackagedData, PackagedData, loadBracketFile, loadProfileFile } from './data-loader.ts';
+import { formatPercent, round3 } from '../stats.ts';
+import {
+  createPackagedData,
+  loadBracketFile,
+  PackagedData,
+  resolveEraProfile,
+} from './data-loader.ts';
 import { loadFixture } from './sim.ts';
 export function resolveUserTeam(lineup: string): SimulationTeam {
   if (lineup.endsWith('.json') || lineup.includes('/') || lineup.includes('\\')) {
@@ -283,15 +288,10 @@ export function prepareChallenge(
       `${commandLabel} requires --lineup <playerId[,playerId@franchise/era] or Name[,Name@Franchise/era]>`,
     );
   }
-  const rawSeed = args.seed;
-  if (rawSeed === undefined) throw new UsageError(`${commandLabel} requires --seed <hex>`);
-  const parsedSeed = seedSchema.safeParse(rawSeed);
-  if (!parsedSeed.success) throw new UsageError(`--seed must be hex (got "${rawSeed}")`);
-  const seed = parsedSeed.data;
+  const seed = requireSeed(args.seed, `${commandLabel} requires --seed <hex>`);
   const eraId = args.era ?? FIXED_SANDBOX_ERA;
-  const packaged = loadPackagedData(args.manifest);
-  const data = new PackagedData(packaged.manifest, packaged.dir);
-  const profile = args.profile ? loadProfileFile(args.profile) : data.eraProfile(eraId);
+  const data = createPackagedData(args.manifest);
+  const profile = resolveEraProfile(data, args.profile, eraId);
   const bracket = args.bracket ? loadBracketFile(args.bracket) : data.bracket();
   const resolved = resolvePoolLineup(lineupSpec, data);
   const players = resolved.map((player) => toSimulationPlayer(player));
@@ -329,6 +329,82 @@ export function prepareChallenge(
     bracket,
   };
   return { lineupSpec, seed, eraId, creation, profile, context };
+}
+export interface ChallengeTableRow {
+  name: string;
+  gamesPlayed: number;
+  perGame: readonly [number, number, number, number, number, number, number, number];
+  fieldGoals: { made: number; attempted: number };
+  threes: { made: number; attempted: number };
+  freeThrows: { made: number; attempted: number };
+}
+export interface ChallengeTableTotals {
+  gamesPlayed: number;
+  stats: readonly string[];
+  fieldGoals: { made: number; attempted: number };
+  threes: { made: number; attempted: number };
+  freeThrows: { made: number; attempted: number };
+}
+export function challengeNameWidth(names: readonly string[]): number {
+  return Math.max(6, ...names.map((name) => name.length));
+}
+export function formatChallengeTable(
+  rows: readonly ChallengeTableRow[],
+  totals: ChallengeTableTotals,
+): string[] {
+  const nameWidth = challengeNameWidth(rows.map((row) => row.name));
+  const padName = (value: string) => value.padEnd(nameWidth);
+  const padNum = (value: number | string, width: number) => String(value).padStart(width);
+  const padAvg = (value: number, width: number) => value.toFixed(1).padStart(width);
+  const shots = (made: number, attempted: number, width: number) =>
+    `${String(Math.round(made))}/${String(Math.round(attempted))}`.padStart(width);
+  const padPct = (made: number, attempted: number, width: number) =>
+    (attempted > 0 ? formatPercent(made / attempted) : '-').padStart(width);
+  const shootingCells = (
+    fieldGoals: ChallengeTableRow['fieldGoals'],
+    threes: ChallengeTableRow['threes'],
+    freeThrows: ChallengeTableRow['freeThrows'],
+  ) => [
+    shots(fieldGoals.made, fieldGoals.attempted, 8),
+    padPct(fieldGoals.made, fieldGoals.attempted, 6),
+    shots(threes.made, threes.attempted, 7),
+    padPct(threes.made, threes.attempted, 6),
+    shots(freeThrows.made, freeThrows.attempted, 8),
+    padPct(freeThrows.made, freeThrows.attempted, 6),
+  ];
+  const header = [
+    padName('Player'),
+    padNum('GP', 3),
+    padNum('MPG', 5),
+    padNum('PPG', 5),
+    padNum('RPG', 5),
+    padNum('APG', 5),
+    padNum('SPG', 5),
+    padNum('BPG', 5),
+    padNum('TPG', 5),
+    padNum('FPG', 5),
+    'FG'.padStart(8),
+    'FG%'.padStart(6),
+    '3P'.padStart(7),
+    '3P%'.padStart(6),
+    'FT'.padStart(8),
+    'FT%'.padStart(6),
+  ].join('  ');
+  const playerLines = rows.map((row) =>
+    [
+      padName(row.name),
+      padNum(row.gamesPlayed, 3),
+      ...row.perGame.map((value) => padAvg(value, 5)),
+      ...shootingCells(row.fieldGoals, row.threes, row.freeThrows),
+    ].join('  '),
+  );
+  const totalsLine = [
+    padName('Totals'),
+    padNum(totals.gamesPlayed, 3),
+    ...totals.stats.map((value) => padNum(value, 5)),
+    ...shootingCells(totals.fieldGoals, totals.threes, totals.freeThrows),
+  ].join('  ');
+  return [header, ...playerLines, totalsLine];
 }
 export function simChallenge(args: {
   lineup?: string;
@@ -386,26 +462,30 @@ export function simChallenge(args: {
       freeThrows: player.freeThrows,
     })),
     teamPossessions: run.aggregates.team.possessions,
-    timingMs: Math.round(timingMs * 1000) / 1000,
+    timingMs: round3(timingMs),
     invariantFailures: 0,
   });
   const displayName = new Map<string, string>(
     run.players.map((player) => [player.playerId, player.displayName]),
   );
-  const nameWidth = Math.max(
-    6,
-    ...payload.playerTotals.map((p) => (displayName.get(p.playerId) ?? p.playerId).length),
-  );
-  const padName = (value: string) => value.padEnd(nameWidth);
-  const padNum = (value: number | string, width: number) => String(value).padStart(width);
-  const padAvg = (value: number, width: number) => value.toFixed(1).padStart(width);
-  const shots = (made: number, attempted: number, width: number) =>
-    `${String(made)}/${String(attempted)}`.padStart(width);
   const avg = (value: number, games: number) => (games > 0 ? value / games : 0);
-  const pct = (made: number, attempted: number) =>
-    attempted > 0 ? `${((made / attempted) * 100).toFixed(1)}%` : '-';
-  const padPct = (made: number, attempted: number, width: number) =>
-    pct(made, attempted).padStart(width);
+  const rows: ChallengeTableRow[] = payload.playerTotals.map((p) => ({
+    name: displayName.get(p.playerId) ?? p.playerId,
+    gamesPlayed: p.gamesPlayed,
+    perGame: [
+      avg(p.minutes, p.gamesPlayed),
+      avg(p.points, p.gamesPlayed),
+      avg(p.rebounds, p.gamesPlayed),
+      avg(p.assists, p.gamesPlayed),
+      avg(p.steals, p.gamesPlayed),
+      avg(p.blocks, p.gamesPlayed),
+      avg(p.turnovers, p.gamesPlayed),
+      avg(p.fouls, p.gamesPlayed),
+    ],
+    fieldGoals: p.fieldGoals,
+    threes: p.threes,
+    freeThrows: p.freeThrows,
+  }));
   const totals = payload.playerTotals.reduce(
     (acc, p) => {
       acc.gamesPlayed += p.gamesPlayed;
@@ -440,70 +520,28 @@ export function simChallenge(args: {
       freeThrows: { made: 0, attempted: 0 },
     },
   );
-  const header = [
-    padName('Player'),
-    padNum('GP', 3),
-    padNum('MPG', 5),
-    padNum('PPG', 5),
-    padNum('RPG', 5),
-    padNum('APG', 5),
-    padNum('SPG', 5),
-    padNum('BPG', 5),
-    padNum('TPG', 5),
-    padNum('FPG', 5),
-    'FG'.padStart(8),
-    'FG%'.padStart(6),
-    '3P'.padStart(7),
-    '3P%'.padStart(6),
-    'FT'.padStart(8),
-    'FT%'.padStart(6),
-  ].join('  ');
-  const playerLines = payload.playerTotals.map((p) =>
-    [
-      padName(displayName.get(p.playerId) ?? p.playerId),
-      padNum(p.gamesPlayed, 3),
-      padAvg(avg(p.minutes, p.gamesPlayed), 5),
-      padAvg(avg(p.points, p.gamesPlayed), 5),
-      padAvg(avg(p.rebounds, p.gamesPlayed), 5),
-      padAvg(avg(p.assists, p.gamesPlayed), 5),
-      padAvg(avg(p.steals, p.gamesPlayed), 5),
-      padAvg(avg(p.blocks, p.gamesPlayed), 5),
-      padAvg(avg(p.turnovers, p.gamesPlayed), 5),
-      padAvg(avg(p.fouls, p.gamesPlayed), 5),
-      shots(p.fieldGoals.made, p.fieldGoals.attempted, 8),
-      padPct(p.fieldGoals.made, p.fieldGoals.attempted, 6),
-      shots(p.threes.made, p.threes.attempted, 7),
-      padPct(p.threes.made, p.threes.attempted, 6),
-      shots(p.freeThrows.made, p.freeThrows.attempted, 8),
-      padPct(p.freeThrows.made, p.freeThrows.attempted, 6),
-    ].join('  '),
-  );
-  const totalsLine = [
-    padName('Totals'),
-    padNum(totals.gamesPlayed, 3),
-    padNum(totals.minutes, 5),
-    padNum(totals.points, 5),
-    padNum(totals.rebounds, 5),
-    padNum(totals.assists, 5),
-    padNum(totals.steals, 5),
-    padNum(totals.blocks, 5),
-    padNum(totals.turnovers, 5),
-    padNum(totals.fouls, 5),
-    shots(totals.fieldGoals.made, totals.fieldGoals.attempted, 8),
-    padPct(totals.fieldGoals.made, totals.fieldGoals.attempted, 6),
-    shots(totals.threes.made, totals.threes.attempted, 7),
-    padPct(totals.threes.made, totals.threes.attempted, 6),
-    shots(totals.freeThrows.made, totals.freeThrows.attempted, 8),
-    padPct(totals.freeThrows.made, totals.freeThrows.attempted, 6),
-  ].join('  ');
+  const tableLines = formatChallengeTable(rows, {
+    gamesPlayed: totals.gamesPlayed,
+    stats: [
+      String(totals.minutes),
+      String(totals.points),
+      String(totals.rebounds),
+      String(totals.assists),
+      String(totals.steals),
+      String(totals.blocks),
+      String(totals.turnovers),
+      String(totals.fouls),
+    ],
+    fieldGoals: totals.fieldGoals,
+    threes: totals.threes,
+    freeThrows: totals.freeThrows,
+  });
   const details = [
     `record ${String(payload.record.wins)}-${String(payload.record.losses)} · outcome ${payload.outcome}${payload.firstLossGameNumber !== null ? ` · first loss game ${String(payload.firstLossGameNumber)}` : ''}`,
     `first attempt · seed ${payload.chosenSeed}`,
     `engine ${payload.engineVersion} · data ${payload.dataVersion} · profile ${payload.profileVersion} · bracket ${payload.bracketVersion} · schedule ${payload.scheduleVersion} · era ${eraId} · seed ${seed}`,
     `team: ${String(payload.record.gamesPlayed)} games · ${String(payload.teamPossessions)} possessions`,
-    header,
-    ...playerLines,
-    totalsLine,
+    ...tableLines,
     `${timingMs.toFixed(1)} ms`,
   ];
   return makeReport('sim challenge', { lineup: lineupSpec, seed }, { details, payload });

@@ -30,15 +30,21 @@ symbols. No Cargo dependencies or wasm-bindgen installation are required.
 Temporary compiled files are removed after generation.
 
 The possession-trip ABI offsets (capacities, static/dynamic/output headers,
-the 40-field stat block, and the shot-plan/foul hook views) are declared once
-in `packages/engine/src/sim/wasm/possession-layout.ts`. Regenerate the
+the 40-field stat block, and the shot-plan/foul hook views) and the battle
+kernel wire format (event/scoring/participant/team/rollup/highlight record
+widths and offsets, the finalize output header, the participant team spec,
+event/scoring/highlight/participant kind ids, and the scoring-source order
+with its mutation and owner mapping) are declared once in
+`packages/engine/src/sim/wasm/possession-layout.ts`. Regenerate the
 TypeScript constants and the Rust const block `possession.rs` includes with
 `bun scripts/sim-wasm/generate-possession-layout.ts` (add `--check` to verify
 without writing), and commit the layout with both generated files. The
 possession source hash in `build.ts` folds in `possession-layout.gen.rs`, so
 a stale layout block is caught by `bun scripts/sim-wasm/build.ts --check`
-and `wasm-build.test.ts`. Encoding order, RNG, reconstruction, and hook
-interpretation stay hand-written in the bindings.
+and `wasm-build.test.ts`; `battle-wire-layout.test.ts` pins the battle
+widths, offsets, identifiers, and mappings to their previous hand-written
+values. Encoding order, RNG, reconstruction, and hook interpretation stay
+hand-written in the bindings.
 
 Commit `packages/engine/src/sim/wasm/game.rs` and the generated
 `game-wasm.gen.ts` together, and the shared trip `possession.rs` with

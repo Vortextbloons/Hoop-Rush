@@ -1,6 +1,7 @@
 import type {
   HavocCatalog,
   HavocCommandRejectionCode,
+  HavocCommandResult,
   HavocCreateDraftCommand,
   HavocDraftPick,
   HavocDraftState,
@@ -31,7 +32,7 @@ import { GenerateHavocOffer } from './offers.ts';
 import { buildHavocLockedInputs } from './opponents.ts';
 import { zeroHavocSeasonAggregate } from './aggregate.ts';
 import { HavocStateDigest } from './state-digest.ts';
-import { acceptedCommandOutcome, rejectedCommandOutcome } from '../command-result.ts';
+import { createCommandOutcome } from '../command-result.ts';
 
 export interface HavocCommandEnvironment extends HavocDraftEnvironment {
   readonly catalog?: HavocCatalog;
@@ -53,42 +54,15 @@ export function createHavocCommandEnvironment(
   };
 }
 
-export interface HavocCommandIdentity {
-  readonly commandId: string;
-  readonly runId: string;
-}
-
-export function rejectHavocCommand(
-  state: HavocRunState,
-  command: HavocCommandIdentity,
-  code: HavocCommandRejectionCode,
-  message: string,
-): HavocCommandOutcome {
-  return rejectedCommandOutcome({
-    state,
-    command,
-    schemaVersion: HAVOC_SCHEMA_VERSION,
-    resultSchema: havocCommandResultSchema,
-    stateDigest: HavocStateDigest,
-    code,
-    message,
-  });
-}
-
-export function acceptHavocCommand(
-  state: HavocRunState,
-  command: HavocCommandIdentity,
-  nextState: HavocRunState,
-): HavocCommandOutcome {
-  return acceptedCommandOutcome({
-    state,
-    command,
-    schemaVersion: HAVOC_SCHEMA_VERSION,
-    resultSchema: havocCommandResultSchema,
-    stateDigest: HavocStateDigest,
-    nextState,
-  });
-}
+export const {
+  reject: rejectHavocCommand,
+  accept: acceptHavocCommand,
+  validateRunAndRevision: validateHavocRunAndRevision,
+} = createCommandOutcome<HavocRunState, HavocCommandResult, HavocCommandRejectionCode>({
+  schemaVersion: HAVOC_SCHEMA_VERSION,
+  resultSchema: havocCommandResultSchema,
+  stateDigest: HavocStateDigest,
+});
 
 function requireHavocCatalog(
   environment: HavocCommandEnvironment,

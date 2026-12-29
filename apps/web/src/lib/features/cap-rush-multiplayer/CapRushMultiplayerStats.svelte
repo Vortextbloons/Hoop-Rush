@@ -76,7 +76,7 @@
     return totals ? String(total) : (total / Math.max(1, games)).toFixed(1);
   }
   function pct(made: number, attempted: number) {
-    return attempted ? ((100 * made) / attempted).toFixed(1) + '%' : '?';
+    return attempted ? ((100 * made) / attempted).toFixed(1) + '%' : '—';
   }
   type AggregatedLine = CapRushBoxParticipant & { games: number };
   const statColumns: PlayerStatColumn<AggregatedLine>[] = [

@@ -23,7 +23,7 @@ import {
   slotGroupOf,
 } from '@hoop-rush/data-contracts';
 import { makeReport, type CliReport } from '../report.ts';
-import { loadPackagedData, PackagedData } from './data-loader.ts';
+import { createPackagedData } from './data-loader.ts';
 import { parseCount } from '../args.ts';
 import { fixtureSeed } from './sim.ts';
 import { DEFAULT_RATINGS_MODEL_ARTIFACT } from '@hoop-rush/importer';
@@ -293,9 +293,8 @@ export function calibrateRatings(args: {
       { samples },
       { failures: ['--samples must be positive'] },
     );
-  const packaged = loadPackagedData(args.manifest);
-  const data = new PackagedData(packaged.manifest, packaged.dir);
-  const output = args.output ?? join(packaged.dir, 'ratings-model.json');
+  const data = createPackagedData(args.manifest);
+  const output = args.output ?? join(data.dir, 'ratings-model.json');
   const existing = ratingsModelArtifactSchema.safeParse(
     (() => {
       try {
@@ -311,7 +310,7 @@ export function calibrateRatings(args: {
     existing.data.modelVersion === RATING_MODEL_VERSION
       ? existing.data
       : DEFAULT_RATINGS_MODEL_ARTIFACT;
-  const pools = packaged.manifest.pools
+  const pools = data.manifest.pools
     .map((entry) => data.pool(entry.franchiseId, entry.eraId))
     .filter((pool) => pool.players.length >= 5);
   const playerAdjustments: NonNullable<RatingsModelArtifact['playerAdjustments']> = {};
@@ -420,7 +419,7 @@ export function calibrateRatings(args: {
         {
           modelVersion: RATING_MODEL_VERSION,
           engineVersion: ENGINE_VERSION,
-          dataVersion: packaged.manifest.dataVersion,
+          dataVersion: data.manifest.dataVersion,
           samples,
           seedVersion: artifact.seedVersion,
           contextImpacts,

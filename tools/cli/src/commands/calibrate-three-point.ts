@@ -11,7 +11,7 @@ import {
   writeThreePointReconstructionArtifact,
 } from '@hoop-rush/importer';
 import { makeReport, type CliReport } from '../report.ts';
-import { loadPackagedData } from './data-loader.ts';
+import { createPackagedData } from './data-loader.ts';
 import { threePointCalibrateReportSchema } from '../report-schemas.ts';
 export function calibrateThreePoint(args: {
   write?: boolean;
@@ -19,8 +19,9 @@ export function calibrateThreePoint(args: {
   manifest?: string;
   output?: string;
 }): CliReport {
-  const packaged = loadPackagedData(args.manifest);
-  const output = args.output ?? join(packaged.dir, 'three-point-reconstruction-v1.json');
+  const output =
+    args.output ??
+    join(createPackagedData(args.manifest).dir, 'three-point-reconstruction-v1.json');
   const rows = loadCohortRows();
   const { artifact, gates } = fitThreePointReconstruction(rows);
   const accuracyRows = rows.filter((row) => row.tpa !== null && row.tpa > 0).length;

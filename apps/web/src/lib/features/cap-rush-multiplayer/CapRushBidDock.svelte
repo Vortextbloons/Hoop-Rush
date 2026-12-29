@@ -120,7 +120,7 @@
 
     {#if adjustable}
       <div class="grid grid-cols-4 gap-1.5" aria-label="Adjust bid amount">
-        {#each [{ delta: -100000, label: '?$100K' }, { delta: 100000, label: '+$100K' }, { delta: 500000, label: '+$500K' }, { delta: 1000000, label: '+$1M' }] as step (step.delta)}
+        {#each [{ delta: -100000, label: '−$100K' }, { delta: 100000, label: '+$100K' }, { delta: 500000, label: '+$500K' }, { delta: 1000000, label: '+$1M' }] as step (step.delta)}
           <button
             type="button"
             class="min-h-12 touch-manipulation rounded-xl border border-border bg-surface-2 px-1 font-mono text-xs font-bold tabular-nums outline-none hover:border-primary active:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
@@ -140,7 +140,7 @@
         onclick={onopensheet}
       >
         <p class="font-mono text-[8px] font-bold tracking-[0.08em] text-muted-foreground uppercase">
-          Your total ? tap amount to edit
+          Your total · tap amount to edit
         </p>
         {#if pending}
           <p

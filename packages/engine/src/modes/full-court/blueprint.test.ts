@@ -9,6 +9,7 @@ import {
   type SimulationPlayer,
 } from '@hoop-rush/data-contracts';
 import { buildSimulationPlayer } from '@hoop-rush/test-fixtures';
+import { classifyArchetype } from '../../domain/archetypes.ts';
 import {
   buildFullCourtBlueprintHierarchy,
   resolveFullCourtBlueprintHierarchy,
@@ -46,6 +47,24 @@ function makePlayer(options: {
     },
   };
 }
+
+it('distinguishes pass-first organizers from high-usage post scorers', () => {
+  const player = buildSimulationPlayer();
+  expect(
+    classifyArchetype({
+      ...player,
+      ratings: { ...player.ratings, passing: 87, ballHandling: 66, offensiveIq: 79 },
+      tendencies: { ...player.tendencies, usageRate: 20.6, passRate: 21 },
+    }),
+  ).toBe('primaryCreator');
+  expect(
+    classifyArchetype({
+      ...player,
+      ratings: { ...player.ratings, passing: 61, ballHandling: 68, offensiveIq: 60 },
+      tendencies: { ...player.tendencies, usageRate: 31, passRate: 8, postUpRate: 26 },
+    }),
+  ).toBe('postAnchor');
+});
 
 function makeBlueprint(
   name: string,

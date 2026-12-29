@@ -9,6 +9,7 @@
     children,
     size = 'md',
     layout = 'sheet',
+    zLayer = 'default',
     grabHandle = false,
     showClose = true,
     closeLabel = 'Close',
@@ -28,6 +29,7 @@
     children: Snippet;
     size?: 'sm' | 'md' | 'lg' | 'xl';
     layout?: 'sheet' | 'center';
+    zLayer?: 'default' | 'top';
     grabHandle?: boolean;
     showClose?: boolean;
     closeLabel?: string;
@@ -60,9 +62,13 @@
 
 <Dialog.Root {open} {onOpenChange}>
   <Dialog.Portal>
-    <Dialog.Overlay class={['fixed inset-0 z-50 bg-black/60 backdrop-blur-sm', overlayClass]} />
+    <Dialog.Overlay
+      data-layer={zLayer === 'top' ? 'top' : undefined}
+      class={['ui-dialog-overlay', overlayClass]}
+    />
     <Dialog.Content
       data-testid={contentTestId ?? undefined}
+      data-layer={zLayer === 'top' ? 'top' : undefined}
       class={[
         layout === 'center' ? 'ui-dialog-center' : 'ui-dialog-sheet',
         sizeClass,

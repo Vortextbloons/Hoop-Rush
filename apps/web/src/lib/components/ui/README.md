@@ -130,6 +130,32 @@ section unstyled inside an existing mode panel.
 their own table or box score, such as the Havoc championship:
 `<PlayerStatsControls valuesLabel="Season values" {values} {onvalueschange} />`.
 
+`CourtCanvas.svelte` (`basketball/`) draws the shared five-man court — wood,
+key, arc, rim, and the five slot spots from `COURT_SLOT_POSITIONS` in
+`#lib/player-positions.js` — and hands each slot's index, label, and spot to
+its `slot` snippet. `LineupCourt`, `CapRushLineup` (mirrored), and Full
+Court's `TeamCourtPreview` compose it and keep only their slot content;
+surface differences are CSS variables (`--court-slot-width`,
+`--court-min-height-sm`, one-off geometry) set on the canvas, mirroring the
+`PlayerStatsSection` theming above. `slotIdPrefix` keeps
+`court-slot-{index}` scroll/focus targets working.
+
+`PlayerTraitChips.svelte` (`basketball/`) renders the compact
+strength/weakness chips below a draft card's nameplate from a
+`PlayerProfileView` via `traitChipsOf` in `#lib/players/player-profile.js`.
+Catalog-backed surfaces build that view with `buildSourcePlayerProfile` in
+`#lib/players/source-player-profile.js` (slot resolution + cohort lookup +
+`buildPlayerProfile` in one call) instead of hand-rolling the same derived
+in every card, lineup, and inspector.
+
+Cap Rush must not hand-roll the Cap Roulette mutation workspace twice:
+`CapRushSpinDecision.svelte` and `CapRushSpinReceipts.svelte` (with view
+types in `cap-rush-spin-workspace.ts`) under `features/cap-rush/` own the
+budget tiles, target/purchase pickers, closed states, and receipt history
+for both the solo draft board and the multiplayer preparation room. Each
+parent maps its domain objects into the shared views and keeps its own
+heading, skip/lock actions, and placement.
+
 ## Result screens
 
 `src/lib/components/screens/` holds the shared final-report frame. Modes keep

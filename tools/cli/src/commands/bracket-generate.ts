@@ -30,11 +30,11 @@ import {
 } from '@hoop-rush/data-contracts';
 import { makeReport, EXIT_USAGE_OR_DATA_ERROR, type CliReport } from '../report.ts';
 import { bracketGenerateReportSchema } from '../report-schemas.ts';
-import { loadPackagedData, PackagedData, REPO_ROOT } from './data-loader.ts';
+import { createPackagedData, REPO_ROOT } from './data-loader.ts';
 import { opponent, pools } from '@hoop-rush/importer';
 import { createRng, shuffle } from '@hoop-rush/engine';
 import { UsageError } from './sim.ts';
-import { parseCount } from '../args.ts';
+import { parseCount, parseSeed } from '../args.ts';
 import { readJson, sha256Hex } from '../io.ts';
 import { resolvePoolLineup } from './challenge.ts';
 
@@ -526,12 +526,7 @@ export function bracketGenerate(args: {
     throw new UsageError('--field must be shared or cap-rush');
   }
   const field = args.field ?? 'shared';
-  const rawSeed = args.seed ?? COMMITTED_GENERATION_SEED;
-  const parsedSeed = seedSchema.safeParse(rawSeed);
-  if (!parsedSeed.success) {
-    throw new UsageError(`--seed must be hex (got "${rawSeed}")`);
-  }
-  const seed = parsedSeed.data;
+  const seed = parseSeed(args.seed ?? COMMITTED_GENERATION_SEED);
   const gamesPerPair = parseCount(args['games-per-pair'], '--games-per-pair', 12);
   if (gamesPerPair < MIN_BRACKET_PAIRS) {
     throw new UsageError(
@@ -542,9 +537,8 @@ export function bracketGenerate(args: {
   const dataVersion = args['data-version'];
   const difficulty: DifficultyProfile = { ...SINGLE_DIFFICULTY };
   const generationVersion = field === 'cap-rush' ? 'cap-rush-field-v1' : GENERATION_VERSION;
-  const packaged = loadPackagedData();
-  const manifest = packaged.manifest;
-  const data = new PackagedData(packaged.manifest, packaged.dir);
+  const data = createPackagedData();
+  const manifest = data.manifest;
   const profile = data.eraProfile();
   const context = createEngineContext();
   const reference = resolvePoolLineup(

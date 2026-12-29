@@ -64,17 +64,21 @@ import {
   baseRoomRecord,
   commandReceiptWithoutOrdinal,
   createRoomTransportMechanics,
+  cursorTimeoutCommandId,
   homeGameFor,
   nowIso,
   otherParticipantId,
-  patchMember,
   pickerFor,
   seedByteParity,
+  withMemberPatch,
 } from '../multiplayer/in-memory-transport-support.ts';
 import { type CommandRejectionCodes } from '../multiplayer/command-admission.ts';
 import {
+  broadcastReadiness,
   createRoomCommandRouter,
   emptyGameVotes,
+  hasMatchingReceiptPair,
+  membersReadyForGame,
   recordGameConfirmation,
   recordGameProposal,
   type InMemoryCommandRoom,
@@ -224,14 +228,6 @@ function idleMember(participantId: HavocMultiplayerParticipantId): HavocMultipla
     ready: false,
     nextGameReady: null,
   };
-}
-
-function memberWith(
-  snapshot: HavocMultiplayerRoomSnapshot,
-  participantId: HavocMultiplayerParticipantId,
-  patch: Partial<HavocMultiplayerMemberSnapshot>,
-): HavocMultiplayerRoomSnapshot {
-  return { ...snapshot, members: patchMember(snapshot.members, participantId, patch) };
 }
 
 function withSeriesGame(
@@ -610,7 +606,7 @@ export function createInMemoryHavocMultiplayerTransport(options: {
       if (phase === 'integrity-failed') return 'invalid-phase';
       if (payload.kind === 'ready') {
         if (phase !== 'lobby') return 'invalid-phase';
-        record.snapshot = memberWith(record.snapshot, actor, { ready: true });
+        record.snapshot = withMemberPatch(record.snapshot, actor, { ready: true });
       } else if (payload.kind === 'start') {
         if (phase !== 'lobby') return 'invalid-phase';
         if (actor !== 'p1') return 'not-a-member';
@@ -715,7 +711,7 @@ export function createInMemoryHavocMultiplayerTransport(options: {
           !commitment ||
           commitment.cursor !== deadline.cursor ||
           commitment.turnOrdinal !== payload.turnOrdinal ||
-          commandId !== `timeout-${deadline.cursor}`
+          commandId !== cursorTimeoutCommandId(deadline.cursor)
         ) {
           return 'command-conflict';
         }
@@ -738,7 +734,7 @@ export function createInMemoryHavocMultiplayerTransport(options: {
           return 'invalid-phase';
         }
         if (payload.gameNumber !== current) return 'wrong-turn';
-        record.snapshot = memberWith(record.snapshot, actor, {
+        record.snapshot = withMemberPatch(record.snapshot, actor, {
           nextGameReady: payload.gameNumber,
         });
         if (phase !== 'preparing-game') {
@@ -755,17 +751,18 @@ export function createInMemoryHavocMultiplayerTransport(options: {
         const readyCount = record.snapshot.members.filter(
           (member) => member.nextGameReady === payload.gameNumber,
         ).length;
-        if (readyCount < 2) {
-          const autoStart =
-            payload.auto === true &&
-            clock() - record.updatedAt >= HAVOC_MULTIPLAYER_GAME_READY_TIMEOUT_MS;
-          if (!autoStart) return 'deadline-passed';
+        const readiness = broadcastReadiness({
+          readyCount,
+          auto: payload.auto,
+          nowMs: clock(),
+          updatedAtMs: record.updatedAt,
+          idleMs: HAVOC_MULTIPLAYER_GAME_READY_TIMEOUT_MS,
+        });
+        if (readiness === 'blocked') return 'deadline-passed';
+        if (readiness === 'auto') {
           record.snapshot = {
             ...record.snapshot,
-            members: record.snapshot.members.map((member) => ({
-              ...member,
-              nextGameReady: payload.gameNumber,
-            })),
+            members: membersReadyForGame(record.snapshot.members, payload.gameNumber),
           };
         }
         record.snapshot = {
@@ -857,7 +854,7 @@ export function createInMemoryHavocMultiplayerTransport(options: {
           };
         }
       } else {
-        record.snapshot = memberWith(record.snapshot, actor, { online: false });
+        record.snapshot = withMemberPatch(record.snapshot, actor, { online: false });
       }
       return null;
     },
@@ -876,9 +873,9 @@ export function createInMemoryHavocMultiplayerTransport(options: {
     store,
     clock,
     markOnline: (snapshot, participantId, online) =>
-      memberWith(snapshot, participantId, { online }),
+      withMemberPatch(snapshot, participantId, { online }),
     removeGuest: (snapshot, nextCode) => ({
-      ...memberWith(snapshot, 'p2', idleMember('p2')),
+      ...withMemberPatch(snapshot, 'p2', idleMember('p2')),
       code: nextCode,
     }),
     beforeJoin: (record) => {
@@ -934,7 +931,7 @@ export function createInMemoryHavocMultiplayerTransport(options: {
       };
     },
     deadlineAt: (deadline) => deadline.at,
-    timeoutCommandId: (deadline) => `timeout-${deadline.cursor}`,
+    timeoutCommandId: (deadline) => cursorTimeoutCommandId(deadline.cursor),
     submitTimeout: (record, commitment, commandId) =>
       applyCommand({
         schemaVersion: HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION,
@@ -991,11 +988,7 @@ export function createInMemoryHavocMultiplayerTransport(options: {
       if (phase !== 'championship') return { completed: false, phase };
       const receipt = record.receipts.get(receiptId);
       if (!receipt) return { completed: false, phase };
-      const matching = [...record.receipts.values()].filter(
-        (entry) => entry.resultDigest === receipt.resultDigest,
-      );
-      const digestCount = new Set(matching.map((entry) => entry.receiptDigest)).size;
-      if (digestCount < 2) return { completed: false, phase };
+      if (!hasMatchingReceiptPair(record.receipts, receiptId)) return { completed: false, phase };
       record.updatedAt = clock();
       return { completed: true, phase: record.snapshot.phase };
     },

@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import './lib/styles/foundations.css';
+@import './lib/styles/havoc-tokens.css';
 @import './lib/styles/rooms.css';
 
 @property --spin-start {
@@ -44,6 +45,43 @@
   --color-ring: hsl(13 100% 62%);
 
   --radius: 0.625rem;
+  --radius-xs: 0.375rem;
+  --radius-sm: 0.5rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-pill: 999px;
+
+  --text-3xs: 0.5rem;
+  --text-2xs: 0.5625rem;
+  --text-xs-tight: 0.625rem;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.16);
+  --shadow-overlay: 0 24px 60px -12px rgb(0 0 0 / 0.48);
+  --shadow-sticky-x: 4px 0 8px -4px rgb(0 0 0 / 0.4);
+
+  --z-sticky: 20;
+  --z-dock: 30;
+  --z-nav: 40;
+  --z-dialog: 50;
+  --z-overlay-top: 60;
+
+  --duration-fast: 150ms;
+  --duration-base: 220ms;
+  --duration-pop: 340ms;
+  --duration-slow: 360ms;
+  --ease-standard: ease;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --color-opponent: hsl(212 90% 62%);
+  --color-chart-4: hsl(208 92% 68%);
+  --color-rarity-rare: hsl(208 82% 62%);
+  --color-rarity-epic: hsl(276 72% 68%);
+  --color-rarity-legendary: hsl(42 92% 60%);
+  --color-rarity-mythic: hsl(340 86% 64%);
+  --color-tier-1: #37b7cc;
+  --color-tier-2: #e8ad38;
+  --color-tier-3: #b39ae8;
 
   --color-surface-1: hsl(222 20% 9%);
   --color-surface-2: hsl(222 18% 12%);
@@ -97,6 +135,11 @@
   --color-positive: hsl(150 60% 36%);
   --color-negative: hsl(0 72% 50%);
   --destructive: hsl(0 72% 50%);
+  --color-opponent: hsl(212 82% 44%);
+  --color-chart-4: hsl(208 78% 44%);
+  --shadow-card: 0 1px 3px rgb(15 23 42 / 0.08);
+  --shadow-overlay: 0 24px 60px -12px rgb(15 23 42 / 0.24);
+  --shadow-sticky-x: 4px 0 8px -4px rgb(15 23 42 / 0.14);
 }
 
 @layer base {
@@ -241,21 +284,52 @@
   border-width: 0;
 }
 
-[data-lite] [class*='backdrop-blur'] {
+[data-lite] [class*='backdrop-blur'],
+[data-lite] .ui-dialog-overlay,
+[data-lite] .h-result-overlay {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
 
-[data-lite] [class*='shadow-'] {
+[data-lite] [class*='shadow-'],
+[data-lite] .ui-panel,
+[data-lite] .ui-dialog-sheet,
+[data-lite] .ui-dialog-center,
+[data-lite] .h-result-dialog,
+[data-lite] .h-card {
   box-shadow: none !important;
 }
 
-[data-lite] [class*='animate-'] {
+[data-lite] [class*='animate-'],
+[data-lite] .ui-loading-bar,
+[data-lite] .ui-dialog-sheet,
+[data-lite] .ui-dialog-center,
+[data-lite] .ui-dialog-overlay,
+[data-lite] .bc-score,
+[data-lite] .bc-live-dot,
+[data-lite] .latest-receipt,
+[data-lite] .sweep {
   animation: none !important;
+}
+
+[data-lite],
+[data-lite] * {
+  transition-duration: 0ms !important;
 }
 
 [data-lite] {
   scroll-behavior: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 [data-virtual-row] {
