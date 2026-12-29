@@ -1,8 +1,10 @@
 import type {
   HavocAuthoritativeChannel,
+  HavocEvent,
   HavocGameInput,
   HavocMutationId,
   HavocParticipant,
+  HavocScoringEntry,
   HavocTeamInput,
   Position,
   SimulationRatings,
@@ -87,6 +89,52 @@ export interface ScenarioSlot {
   };
   authoritativeChannels?: HavocAuthoritativeChannel[];
   clone?: boolean;
+}
+
+export function scenarioSlot(
+  slot: ScenarioSlot['slot'],
+  mutations: ScenarioSlot['mutations'],
+  overrides: Partial<ScenarioSlot> = {},
+): ScenarioSlot {
+  return { slot, mutations, ratings: RIM_ATTACK, tendencies: HIGH_USAGE, ...overrides };
+}
+
+export function plainSlots(): ScenarioSlot[] {
+  return [
+    { slot: 'PG', mutations: [], ratings: RIM_ATTACK, tendencies: HIGH_USAGE },
+    { slot: 'SG', mutations: [], ratings: RIM_ATTACK, tendencies: HIGH_USAGE },
+    { slot: 'SF', mutations: [], ratings: RIM_ATTACK, tendencies: HIGH_USAGE },
+    { slot: 'PF', mutations: [], ratings: RIM_ATTACK, tendencies: HIGH_USAGE },
+    { slot: 'C', mutations: [], ratings: RIM_ATTACK, tendencies: HIGH_USAGE },
+  ];
+}
+
+export function humanSlotMutation(
+  slot: ScenarioSlot['slot'],
+  mutation: ScenarioSlot['mutations'][number],
+): ScenarioSlot[] {
+  return plainSlots().map((entry) =>
+    entry.slot === slot ? scenarioSlot(slot, [mutation]) : entry,
+  );
+}
+
+export function sourceWith(
+  overrides: {
+    ratings?: Partial<SimulationRatings>;
+    tendencies?: Partial<SimulationTendencies>;
+    heightInches?: number | null;
+  } = {},
+) {
+  return buildHavocSourcePlayer({
+    profile: {
+      ratings: { ...SIMULATION_RATINGS, ...overrides.ratings },
+      tendencies: { ...SIMULATION_TENDENCIES, ...overrides.tendencies },
+    },
+    physical: {
+      heightInches: overrides.heightInches === undefined ? 76 : overrides.heightInches,
+      weightLbs: 200,
+    },
+  });
 }
 
 export function scenarioInstanceId(index: number): string {
@@ -186,6 +234,15 @@ export interface ScenarioRun {
   inputDigest: string;
   resultDigest: string;
   tapeDigest: string;
+}
+
+export function eventsOf(run: ScenarioRun, kind: HavocEvent['kind']): HavocEvent[] {
+  return run.tape.events.filter((event) => event.kind === kind);
+}
+
+export function entryOf(run: ScenarioRun, sequence: number | null): HavocScoringEntry | undefined {
+  if (sequence === null) return undefined;
+  return run.tape.scoring.find((entry) => entry.sequence === sequence);
 }
 
 export interface ScenarioOptions {

@@ -21,10 +21,12 @@ function isFinished(state: HavocRunState): boolean {
   return state.completionState === 'complete' || state.completionState === 'abandoned';
 }
 
-function applyAcceptHavocGame(
+type AcceptGameCommand = HavocAcceptGameCommand | HavocAcceptNormalGameCommand;
+
+function beginAcceptGame(
   state: HavocRunState,
-  command: HavocAcceptGameCommand,
-): HavocCommandOutcome {
+  command: AcceptGameCommand,
+): HavocCommandOutcome | null {
   const mismatch = validateRunAndRevision(state, command);
   if (mismatch !== null) return mismatch;
   if (state.phase !== 'run' || state.locked === null) {
@@ -32,34 +34,35 @@ function applyAcceptHavocGame(
       state,
       command,
       'phase-mismatch',
-      'accept-havoc-game requires a locked run',
+      `${command.command} requires a locked run`,
     );
   }
   if (isFinished(state)) {
     return rejectHavocCommand(state, command, 'already-complete', 'the run is no longer active');
   }
-  if (state.havocCursor >= HAVOC_GAME_COUNT) {
-    return rejectHavocCommand(
-      state,
-      command,
-      'already-complete',
-      'all 82 havoc games are already accepted',
-    );
-  }
-  if (command.summary.variant !== 'havoc') {
+  return null;
+}
+
+function validateAcceptGameProgress(
+  state: HavocRunState,
+  command: AcceptGameCommand,
+  variant: 'havoc' | 'normal',
+  cursor: number,
+): HavocCommandOutcome | null {
+  if (command.summary.variant !== variant) {
     return rejectHavocCommand(
       state,
       command,
       'phase-mismatch',
-      'accept-havoc-game requires a havoc variant summary',
+      `${command.command} requires a ${variant} variant summary`,
     );
   }
-  if (command.cursor !== state.havocCursor + 1) {
+  if (command.cursor !== cursor + 1) {
     return rejectHavocCommand(
       state,
       command,
       'cursor-mismatch',
-      `expected havoc cursor ${String(state.havocCursor + 1)}, got ${String(command.cursor)}`,
+      `expected ${variant} cursor ${String(cursor + 1)}, got ${String(command.cursor)}`,
     );
   }
   if (command.summary.gameNumber !== command.cursor) {
@@ -70,6 +73,25 @@ function applyAcceptHavocGame(
       `summary game ${String(command.summary.gameNumber)} does not match cursor ${String(command.cursor)}`,
     );
   }
+  return null;
+}
+
+function applyAcceptHavocGame(
+  state: HavocRunState,
+  command: HavocAcceptGameCommand,
+): HavocCommandOutcome {
+  const mismatch = beginAcceptGame(state, command);
+  if (mismatch !== null) return mismatch;
+  if (state.havocCursor >= HAVOC_GAME_COUNT) {
+    return rejectHavocCommand(
+      state,
+      command,
+      'already-complete',
+      'all 82 havoc games are already accepted',
+    );
+  }
+  const progressMismatch = validateAcceptGameProgress(state, command, 'havoc', state.havocCursor);
+  if (progressMismatch !== null) return progressMismatch;
   const havocAggregate = FoldHavocAggregate(state.havocAggregate, command.summary);
   const havocCursor = state.havocCursor + 1;
   return acceptHavocCommand(state, command, {
@@ -85,19 +107,8 @@ function applyAcceptHavocNormalGame(
   state: HavocRunState,
   command: HavocAcceptNormalGameCommand,
 ): HavocCommandOutcome {
-  const mismatch = validateRunAndRevision(state, command);
+  const mismatch = beginAcceptGame(state, command);
   if (mismatch !== null) return mismatch;
-  if (state.phase !== 'run' || state.locked === null) {
-    return rejectHavocCommand(
-      state,
-      command,
-      'phase-mismatch',
-      'accept-havoc-normal-game requires a locked run',
-    );
-  }
-  if (isFinished(state)) {
-    return rejectHavocCommand(state, command, 'already-complete', 'the run is no longer active');
-  }
   if (state.comparisonStatus === 'unsupported') {
     return rejectHavocCommand(
       state,
@@ -122,30 +133,8 @@ function applyAcceptHavocNormalGame(
       'all 82 normal games are already accepted',
     );
   }
-  if (command.summary.variant !== 'normal') {
-    return rejectHavocCommand(
-      state,
-      command,
-      'phase-mismatch',
-      'accept-havoc-normal-game requires a normal variant summary',
-    );
-  }
-  if (command.cursor !== state.normalCursor + 1) {
-    return rejectHavocCommand(
-      state,
-      command,
-      'cursor-mismatch',
-      `expected normal cursor ${String(state.normalCursor + 1)}, got ${String(command.cursor)}`,
-    );
-  }
-  if (command.summary.gameNumber !== command.cursor) {
-    return rejectHavocCommand(
-      state,
-      command,
-      'cursor-mismatch',
-      `summary game ${String(command.summary.gameNumber)} does not match cursor ${String(command.cursor)}`,
-    );
-  }
+  const progressMismatch = validateAcceptGameProgress(state, command, 'normal', state.normalCursor);
+  if (progressMismatch !== null) return progressMismatch;
   const normalAggregate = FoldHavocAggregate(state.normalAggregate, command.summary);
   const normalCursor = state.normalCursor + 1;
   return acceptHavocCommand(state, command, {

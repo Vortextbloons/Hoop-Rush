@@ -450,14 +450,7 @@ function auditPoolContent(
   let poolVersionNoted = false;
   for (const player of pool.players) {
     const rawOverall = pools.rawOverallScoreFor(player, player.summaryRatings);
-    const recomputed = pools.selectionScore(
-      rawOverall,
-      player.summaryRatings.offenseRating,
-      player.summaryRatings.defenseRating,
-      player.stats.usageRate,
-      player.eligibility.teamMinutes,
-      player.eligibility.teamGames,
-    );
+    const recomputed = pools.selectionScore(rawOverall);
     if (Math.abs(recomputed - player.selectionScore) > 1e-9) {
       failures.push(
         `pools: ${key} ${player.displayName} selectionScore not reproducible (packaged ${String(player.selectionScore)}, recomputed ${String(recomputed)})`,

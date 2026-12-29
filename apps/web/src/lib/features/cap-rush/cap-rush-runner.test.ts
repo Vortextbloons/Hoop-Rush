@@ -8,34 +8,8 @@ import {
   type CapRushLockedInputs,
   type CapRushWorkerMessage,
 } from '@hoop-rush/data-contracts';
+import { FakeWorker } from '#lib/testing/fake-worker.js';
 import { CapRushRunner, type CapRushRunnerHandlers } from './cap-rush-runner';
-
-class FakeWorker {
-  onmessage: ((event: MessageEvent<unknown>) => void) | null = null;
-  onerror: ((event: ErrorEvent) => void) | null = null;
-  posted: unknown[] = [];
-  terminated = false;
-
-  postMessage(message: unknown): void {
-    this.posted.push(message);
-  }
-
-  terminate(): void {
-    this.terminated = true;
-  }
-
-  emit(message: unknown): void {
-    this.onmessage?.({ data: message } as MessageEvent<unknown>);
-  }
-
-  crash(): void {
-    this.onerror?.({ error: new Error('worker crashed') } as ErrorEvent);
-  }
-
-  asWorker(): Worker {
-    return this as unknown as Worker;
-  }
-}
 
 const LOCKED = { runId: 'run-runner-test' } as CapRushLockedInputs;
 const OTHER_LOCKED = { runId: 'run-runner-other' } as CapRushLockedInputs;

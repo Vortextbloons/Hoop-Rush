@@ -1,7 +1,18 @@
 import type { FullCourtSeasonScore } from '@hoop-rush/data-contracts';
 import type { FullCourtPlayerSeasonRow } from './awards.ts';
-import type { FullCourtReportedPlayer } from './report.ts';
+import {
+  addLineupTotals,
+  emptyLineupTotals,
+  lineupPossessions,
+  rawLineupNetRatingPer100,
+  type FullCourtLineupTotals,
+} from './lineup-facts.ts';
 import { fitRidge, type RidgeRow } from './impact-regression.ts';
+import {
+  forEachFullCourtPlayerStatLine,
+  fullCourtUserGameView,
+  type FullCourtReportedPlayer,
+} from './report.ts';
 
 export const FULL_COURT_IMPACT_MIN_POSSESSIONS = 300;
 const IMPACT_CALIBRATION_SCALE = 0.9;
@@ -66,44 +77,10 @@ export interface FullCourtImpactInput {
 interface PlayerTotals {
   readonly column: number;
   readonly sharedPossessions: Map<string, number>;
-  readonly on: Margin;
-  readonly off: Margin;
+  readonly on: FullCourtLineupTotals;
+  readonly off: FullCourtLineupTotals;
   games: number;
   readonly form: number[];
-}
-
-interface Margin {
-  pointsFor: number;
-  pointsAgainst: number;
-  offensivePossessions: number;
-  defensivePossessions: number;
-}
-
-const emptyMargin = (): Margin => ({
-  pointsFor: 0,
-  pointsAgainst: 0,
-  offensivePossessions: 0,
-  defensivePossessions: 0,
-});
-
-function addMargin(total: Margin, game: Margin): void {
-  total.pointsFor += game.pointsFor;
-  total.pointsAgainst += game.pointsAgainst;
-  total.offensivePossessions += game.offensivePossessions;
-  total.defensivePossessions += game.defensivePossessions;
-}
-
-function possessions(margin: Margin): number {
-  return (margin.offensivePossessions + margin.defensivePossessions) / 2;
-}
-
-function netRating(margin: Margin): number | null {
-  if (margin.offensivePossessions === 0 || margin.defensivePossessions === 0) return null;
-  return (
-    100 *
-    (margin.pointsFor / margin.offensivePossessions -
-      margin.pointsAgainst / margin.defensivePossessions)
-  );
 }
 
 function tenth(value: number): number {
@@ -195,13 +172,9 @@ const IMPACT_PILLARS: readonly ImpactPillarConfig[] = [
   },
 ] as const;
 
-interface PairObservation {
+interface PairObservation extends FullCourtLineupTotals {
   readonly players: readonly string[];
   readonly defenders: readonly string[];
-  readonly pointsFor: number;
-  readonly pointsAgainst: number;
-  readonly offensivePossessions: number;
-  readonly defensivePossessions: number;
   readonly fgaFor: number;
   readonly ftaFor: number;
   readonly fgaAgainst: number;
@@ -359,46 +332,44 @@ function buildDecayedBoxRows(
     if (score.outcome.kind !== 'played' || score.outcome.playerStats === undefined) continue;
     foundPerGame = true;
     const weight = Math.exp(-Math.max(0, maxSlot - score.slot) / tau);
-    for (const side of ['home', 'away'] as const) {
-      for (const line of score.outcome.playerStats[side]) {
-        let entry = totals.get(line.playerId);
-        if (entry === undefined) {
-          entry = {
-            playerId: line.playerId,
-            positions: metadata.get(line.playerId)?.positions ?? [],
-            minutes: 0,
-            weightSum: 0,
-            points: 0,
-            fga: 0,
-            fta: 0,
-            tpm: 0,
-            tpa: 0,
-            assists: 0,
-            turnovers: 0,
-            offRebounds: 0,
-            defRebounds: 0,
-            steals: 0,
-            blocks: 0,
-            fouls: 0,
-          };
-          totals.set(line.playerId, entry);
-        }
-        entry.minutes += weight * (line.seconds / 60);
-        entry.weightSum += weight;
-        entry.points += weight * line.points;
-        entry.fga += weight * line.fga;
-        entry.fta += weight * line.fta;
-        entry.tpm += weight * line.tpm;
-        entry.tpa += weight * line.tpa;
-        entry.assists += weight * line.assists;
-        entry.turnovers += weight * line.turnovers;
-        entry.offRebounds += weight * line.offRebounds;
-        entry.defRebounds += weight * line.defRebounds;
-        entry.steals += weight * line.steals;
-        entry.blocks += weight * line.blocks;
-        entry.fouls += weight * line.fouls;
+    forEachFullCourtPlayerStatLine(score, (_teamId, line) => {
+      let entry = totals.get(line.playerId);
+      if (entry === undefined) {
+        entry = {
+          playerId: line.playerId,
+          positions: metadata.get(line.playerId)?.positions ?? [],
+          minutes: 0,
+          weightSum: 0,
+          points: 0,
+          fga: 0,
+          fta: 0,
+          tpm: 0,
+          tpa: 0,
+          assists: 0,
+          turnovers: 0,
+          offRebounds: 0,
+          defRebounds: 0,
+          steals: 0,
+          blocks: 0,
+          fouls: 0,
+        };
+        totals.set(line.playerId, entry);
       }
-    }
+      entry.minutes += weight * (line.seconds / 60);
+      entry.weightSum += weight;
+      entry.points += weight * line.points;
+      entry.fga += weight * line.fga;
+      entry.fta += weight * line.fta;
+      entry.tpm += weight * line.tpm;
+      entry.tpa += weight * line.tpa;
+      entry.assists += weight * line.assists;
+      entry.turnovers += weight * line.turnovers;
+      entry.offRebounds += weight * line.offRebounds;
+      entry.defRebounds += weight * line.defRebounds;
+      entry.steals += weight * line.steals;
+      entry.blocks += weight * line.blocks;
+      entry.fouls += weight * line.fouls;
+    });
   }
   if (!foundPerGame) return [...playerRows];
   return Array.from(totals.values(), (entry) => ({
@@ -679,15 +650,16 @@ function fitImpactPillar(input: {
 export function buildFullCourtImpact(input: FullCourtImpactInput): FullCourtImpactSummary {
   const games: GameObservation[] = input.regularScores.flatMap((score) => {
     const { outcome } = score;
-    const side = score.homeTeamId === input.userTeamId ? 'home' : 'away';
     if (
       (score.homeTeamId !== input.userTeamId && score.awayTeamId !== input.userTeamId) ||
-      outcome.kind !== 'played' ||
-      outcome.lineups?.side !== side ||
-      outcome.lineups.pairs.length === 0
+      outcome.kind !== 'played'
     )
       return [];
-    const opponent = side === 'home' ? score.awayTeamId : score.homeTeamId;
+    const { userSide: side, opponentTeamId: opponent } = fullCourtUserGameView(
+      score,
+      input.userTeamId,
+    );
+    if (outcome.lineups?.side !== side || outcome.lineups.pairs.length === 0) return [];
     return [
       {
         slot: score.slot,
@@ -695,6 +667,7 @@ export function buildFullCourtImpact(input: FullCourtImpactInput): FullCourtImpa
         pairs: outcome.lineups.pairs.map((pair) =>
           side === 'home'
             ? {
+                seconds: 0,
                 players: pair.homePlayerIds,
                 defenders: pair.awayPlayerIds,
                 pointsFor: pair.homePoints,
@@ -707,6 +680,7 @@ export function buildFullCourtImpact(input: FullCourtImpactInput): FullCourtImpa
                 ftaAgainst: pair.awayFta,
               }
             : {
+                seconds: 0,
                 players: pair.awayPlayerIds,
                 defenders: pair.homePlayerIds,
                 pointsFor: pair.awayPoints,
@@ -726,27 +700,28 @@ export function buildFullCourtImpact(input: FullCourtImpactInput): FullCourtImpa
 
   const pairs = games.flatMap((game) => game.pairs);
   const maxSlot = games.reduce((latest, game) => Math.max(latest, game.slot), 0);
-  const league = emptyMargin();
+  const league = emptyLineupTotals();
   let totalShotVolume = 0;
   let totalShotPoints = 0;
   for (const pair of pairs) {
-    addMargin(league, pair);
+    addLineupTotals(league, pair);
     totalShotVolume += pair.fgaFor + 0.44 * pair.ftaFor + pair.fgaAgainst + 0.44 * pair.ftaAgainst;
     totalShotPoints += pair.pointsFor + pair.pointsAgainst;
   }
-  const recordedPace = emptyMargin();
+  const recordedPace = emptyLineupTotals();
   for (const { outcome } of input.regularScores) {
     if (outcome.kind !== 'played' || outcome.achievementFacts === undefined) continue;
-    addMargin(recordedPace, {
+    addLineupTotals(recordedPace, {
+      seconds: 0,
       pointsFor: outcome.homePoints,
       pointsAgainst: outcome.awayPoints,
       offensivePossessions: outcome.achievementFacts.possessions.home,
       defensivePossessions: outcome.achievementFacts.possessions.away,
     });
   }
-  const baseline = possessions(recordedPace) > 0 ? recordedPace : league;
+  const baseline = lineupPossessions(recordedPace) > 0 ? recordedPace : league;
   const pointsPerPossession =
-    (baseline.pointsFor + baseline.pointsAgainst) / Math.max(1, 2 * possessions(baseline));
+    (baseline.pointsFor + baseline.pointsAgainst) / Math.max(1, 2 * lineupPossessions(baseline));
   const pointsPerTsa =
     totalShotVolume > 0 ? totalShotPoints / totalShotVolume : pointsPerPossession;
 
@@ -777,8 +752,8 @@ export function buildFullCourtImpact(input: FullCourtImpactInput): FullCourtImpa
       {
         column,
         sharedPossessions: new Map(),
-        on: emptyMargin(),
-        off: emptyMargin(),
+        on: emptyLineupTotals(),
+        off: emptyLineupTotals(),
         games: 0,
         form: [],
       },
@@ -786,10 +761,10 @@ export function buildFullCourtImpact(input: FullCourtImpactInput): FullCourtImpa
   );
 
   for (const game of games) {
-    const gameTotal = emptyMargin();
-    const onByPlayer = new Map<PlayerTotals, Margin>();
+    const gameTotal = emptyLineupTotals();
+    const onByPlayer = new Map<PlayerTotals, FullCourtLineupTotals>();
     for (const pair of game.pairs) {
-      addMargin(gameTotal, pair);
+      addLineupTotals(gameTotal, pair);
       for (const id of pair.players) {
         const total = totals.get(id);
         if (total === undefined) continue;
@@ -797,45 +772,46 @@ export function buildFullCourtImpact(input: FullCourtImpactInput): FullCourtImpa
           if (teammateId === id) continue;
           total.sharedPossessions.set(
             teammateId,
-            (total.sharedPossessions.get(teammateId) ?? 0) + possessions(pair),
+            (total.sharedPossessions.get(teammateId) ?? 0) + lineupPossessions(pair),
           );
         }
-        const on = onByPlayer.get(total) ?? emptyMargin();
-        addMargin(on, pair);
+        const on = onByPlayer.get(total) ?? emptyLineupTotals();
+        addLineupTotals(on, pair);
         onByPlayer.set(total, on);
       }
     }
     for (const [total, on] of onByPlayer) {
       total.games += 1;
-      addMargin(total.on, on);
-      addMargin(total.off, {
+      addLineupTotals(total.on, on);
+      addLineupTotals(total.off, {
+        seconds: 0,
         pointsFor: gameTotal.pointsFor - on.pointsFor,
         pointsAgainst: gameTotal.pointsAgainst - on.pointsAgainst,
         offensivePossessions: gameTotal.offensivePossessions - on.offensivePossessions,
         defensivePossessions: gameTotal.defensivePossessions - on.defensivePossessions,
       });
-      const net = netRating(on);
+      const net = rawLineupNetRatingPer100(on);
       if (net !== null) total.form.push(tenth(net));
     }
   }
 
   const teammateSeparation = Array.from(totals.values(), (total) => {
-    const exposure = possessions(total.on);
+    const exposure = lineupPossessions(total.on);
     let separation = exposure;
     for (const [teammateId, shared] of total.sharedPossessions) {
       const teammate = totals.get(teammateId);
       if (teammate !== undefined) {
         separation = Math.min(
           separation,
-          Math.max(0, exposure + possessions(teammate.on) - 2 * shared),
+          Math.max(0, exposure + lineupPossessions(teammate.on) - 2 * shared),
         );
       }
     }
     return separation;
   });
   const independentPossessions = Array.from(totals.values(), (total, column) => {
-    const exposure = possessions(total.on);
-    return Math.min(exposure, possessions(total.off), teammateSeparation[column] ?? exposure);
+    const exposure = lineupPossessions(total.on);
+    return Math.min(exposure, lineupPossessions(total.off), teammateSeparation[column] ?? exposure);
   });
 
   const pillarFits = IMPACT_PILLARS.map((config) => {
@@ -886,10 +862,10 @@ export function buildFullCourtImpact(input: FullCourtImpactInput): FullCourtImpa
       pillarFits.length;
     const offense = tenth(rawOffense);
     const defense = tenth(rawDefense);
-    const onNet = netRating(total.on);
-    const offNet = netRating(total.off);
-    const exposure = possessions(total.on);
-    const offExposure = possessions(total.off);
+    const onNet = rawLineupNetRatingPer100(total.on);
+    const offNet = rawLineupNetRatingPer100(total.off);
+    const exposure = lineupPossessions(total.on);
+    const offExposure = lineupPossessions(total.off);
     const support = Math.max(0, independentPossessions[column] ?? 0);
     const sampleMet = support >= FULL_COURT_IMPACT_MIN_POSSESSIONS;
     const inseparable =

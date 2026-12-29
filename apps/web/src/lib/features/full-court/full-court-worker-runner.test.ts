@@ -27,30 +27,8 @@ import {
   type FullCourtWorkerMessage,
 } from './full-court-worker-protocol';
 import { createFullCourtWorkerRunner } from './full-court-worker-runner';
+import { FakeWorker } from '#lib/testing/fake-worker.js';
 import { fullCourtTestPlayoffLock, fullCourtTestSeasonLock } from './full-court-test-support';
-
-class FakeWorker {
-  onmessage: ((event: MessageEvent<unknown>) => void) | null = null;
-  onerror: ((event: ErrorEvent) => void) | null = null;
-  posted: unknown[] = [];
-  terminated = false;
-
-  postMessage(message: unknown): void {
-    this.posted.push(message);
-  }
-
-  terminate(): void {
-    this.terminated = true;
-  }
-
-  emit(message: unknown): void {
-    this.onmessage?.({ data: message } as MessageEvent<unknown>);
-  }
-
-  asWorker(): Worker {
-    return this as unknown as Worker;
-  }
-}
 
 const LOCK = fullCourtTestSeasonLock();
 const PLAYOFFS = fullCourtTestPlayoffLock(LOCK);

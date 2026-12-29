@@ -4,6 +4,7 @@ import type {
   CapRushCommand,
   CapRushDraftState,
   CapRushFinalizeSeasonCommand,
+  CapRushLeagueScheduleEntry,
 } from '@hoop-rush/data-contracts';
 import {
   CAP_RUSH_CONFERENCE_AI_GAMES,
@@ -24,6 +25,41 @@ export type CapRushSeasonCommand = Extract<
   CapRushCommand,
   { command: 'accept-cap-rush-game' | 'accept-cap-rush-league-games' | 'finalize-cap-rush-season' }
 >;
+
+function validateLeagueSlotGames(
+  state: CapRushDraftState,
+  command: CapRushCommand,
+  slot: number,
+  expected: readonly CapRushLeagueScheduleEntry[],
+  gameIds: readonly string[],
+): CapRushCommandOutcome | null {
+  const expectedIds = expected.map((game) => game.gameId).sort();
+  const suppliedIds = [...gameIds].sort();
+  if (
+    expectedIds.length !== suppliedIds.length ||
+    expectedIds.some((gameId, index) => suppliedIds[index] !== gameId)
+  ) {
+    return rejectCapRushCommand(
+      state,
+      command,
+      'digest-mismatch',
+      'the background league games do not match the accepted slot',
+    );
+  }
+  const slotPrefix = `crl-${String(slot).padStart(2, '0')}-`;
+  for (const gameId of gameIds) {
+    if (!gameId.startsWith(slotPrefix)) {
+      return rejectCapRushCommand(
+        state,
+        command,
+        'digest-mismatch',
+        'a background league game belongs to another slot',
+      );
+    }
+  }
+  return null;
+}
+
 function applyAcceptGame(
   state: CapRushDraftState,
   command: CapRushAcceptGameCommand,
@@ -81,31 +117,10 @@ function applyAcceptGame(
   }
   let leagueGamesAccepted = state.season.leagueGamesAccepted ?? 0;
   if (state.locked.leagueSchedule !== undefined && command.leagueGameIds !== undefined) {
-    const expected = capRushLeagueSlotGames(state.locked, command.cursor);
     const supplied = command.leagueGameIds;
-    const expectedIds = expected.map((game) => game.gameId).sort();
-    const suppliedIds = [...supplied].sort();
-    if (
-      expectedIds.length !== suppliedIds.length ||
-      expectedIds.some((gameId, index) => suppliedIds[index] !== gameId)
-    ) {
-      return rejectCapRushCommand(
-        state,
-        command,
-        'digest-mismatch',
-        'the background league games do not match the accepted slot',
-      );
-    }
-    for (const gameId of supplied) {
-      if (!gameId.startsWith(`crl-${String(command.cursor).padStart(2, '0')}-`)) {
-        return rejectCapRushCommand(
-          state,
-          command,
-          'digest-mismatch',
-          'a background league game belongs to another slot',
-        );
-      }
-    }
+    const expected = capRushLeagueSlotGames(state.locked, command.cursor);
+    const mismatch = validateLeagueSlotGames(state, command, command.cursor, expected, supplied);
+    if (mismatch !== null) return mismatch;
     leagueGamesAccepted += supplied.length;
   }
   const aggregate = capRushFoldAggregate(state.season.aggregate, command.summary);
@@ -171,29 +186,9 @@ function applyAcceptLeagueGames(
     );
   }
   const expected = capRushLeagueSlotGames(state.locked, command.slot);
-  const expectedIds = expected.map((game) => game.gameId).sort();
-  const suppliedIds = [...command.leagueGameIds].sort();
-  if (
-    expectedIds.length !== suppliedIds.length ||
-    expectedIds.some((gameId, index) => suppliedIds[index] !== gameId)
-  ) {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'digest-mismatch',
-      'the background league games do not match the accepted slot',
-    );
-  }
-  for (const gameId of command.leagueGameIds) {
-    if (!gameId.startsWith(`crl-${String(command.slot).padStart(2, '0')}-`)) {
-      return rejectCapRushCommand(
-        state,
-        command,
-        'digest-mismatch',
-        'a background league game belongs to another slot',
-      );
-    }
-  }
+  const supplied = command.leagueGameIds;
+  const slotMismatch = validateLeagueSlotGames(state, command, command.slot, expected, supplied);
+  if (slotMismatch !== null) return slotMismatch;
   const nextState = capRushDraftStateSchema.parse({
     ...state,
     revision: state.revision + 1,

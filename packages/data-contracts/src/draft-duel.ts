@@ -14,11 +14,7 @@ import {
 import { positionNormalizationVersionSchema, positionUnionSchema } from './positions.ts';
 import { gameResultSchema } from './result.ts';
 import { playerVersionIdSchema } from './season-identity.ts';
-import {
-  durableRoomErrorCodeValues,
-  roomCommandReceiptShape,
-  tapeStatFieldValues,
-} from './schema-primitives.ts';
+import { roomCommandReceiptShape, tapeStatFieldValues } from './schema-primitives.ts';
 import {
   leavePayloadSchema,
   receiptDigestSchema,
@@ -512,7 +508,6 @@ export const draftDuelCompletionRecapSchema = z.object({
   games: z.number().int().min(1).max(7),
 });
 export type DraftDuelCompletionRecap = z.infer<typeof draftDuelCompletionRecapSchema>;
-export const draftDuelMultiplayerErrorCodeSchema = z.enum(durableRoomErrorCodeValues);
 
 const receiptHexSchema = receiptDigestSchema;
 export const draftDuelReceiptGameSeedSchema = z.object({

@@ -579,11 +579,7 @@ export function rawOverallScoreFor(
   }
   return safeFloat(summary?.overallRating);
 }
-export function selectionScore(
-  peakScore: number,
-  ...legacyInputs: [number, number, number | null, number, number]
-): number {
-  void legacyInputs;
+export function selectionScore(peakScore: number): number {
   return Math.round(peakScore * 10000) / 10000;
 }
 export type Candidate = {
@@ -602,14 +598,7 @@ export function candidateKey(candidate: Candidate): readonly number[] {
   const minutes = Math.trunc(numFrom(stint.minutes));
   const games = Math.trunc(numFrom(stint.gamesPlayed));
   return [
-    selectionScore(
-      rawOverallScoreFor(candidate.player, summary),
-      safeFloat(summary?.offenseRating),
-      safeFloat(summary?.defenseRating),
-      nullableFrom(candidate.stats.usageRate),
-      minutes,
-      games,
-    ),
+    selectionScore(rawOverallScoreFor(candidate.player, summary)),
     minutes,
     games,
     -seasonStart,
@@ -1225,14 +1214,7 @@ export function computePool(
         teamGames,
         teamMinutes,
       },
-      selectionScore: selectionScore(
-        rawOverallScoreFor(player, summary),
-        safeFloat(summary?.offenseRating),
-        safeFloat(summary?.defenseRating),
-        nullableFrom(stats.usageRate),
-        teamMinutes,
-        teamGames,
-      ),
+      selectionScore: selectionScore(rawOverallScoreFor(player, summary)),
       selectionScoreVersion: SELECTION_SCORE_VERSION,
       stats: buildStats(stats),
       historicalTeamIdentity: {

@@ -97,6 +97,7 @@ import type { StoredFullCourtCoaching } from '../schemas/full-court-coaching-rec
 import type { StoredFullCourtBlueprint } from '../schemas/full-court-blueprint-record.ts';
 import type { StoredFullCourtHistory } from '../schemas/full-court-history-record.ts';
 import type { StoredFullCourtNextGamePlan } from '../schemas/full-court-next-game-plan-record.ts';
+import type { StoredRewriteActive, StoredRewriteRun } from '../schemas/rewrite-record.ts';
 import { getParsedRecord, listCompletedHistory } from './support.ts';
 import { DexieProfileRepository } from './profile.ts';
 const ACTIVE_RECORD_ID = 'active';
@@ -193,8 +194,18 @@ export const HOOP_RUSH_DATABASE_STORES_V25: Record<string, string> = {
  * Version 31 drops Full Court saves for the paired-lineup score contract, and
  * version 32 removes the retired Hoop Legacy tables from the save layout.
  */
-export const HOOP_RUSH_DATABASE_STORES: Record<string, string> = {
+export const HOOP_RUSH_DATABASE_STORES_V32: Record<string, string> = {
   ...HOOP_RUSH_DATABASE_STORES_V25,
+};
+
+/**
+ * Version 33 adds the Rewrite solo-mode tables. The upgrade adds the new
+ * stores only; every older table and its rows are preserved.
+ */
+export const HOOP_RUSH_DATABASE_STORES: Record<string, string> = {
+  ...HOOP_RUSH_DATABASE_STORES_V32,
+  rewriteRuns: 'runId, updatedAtIso',
+  rewriteActive: 'recordId',
 };
 
 const GAME_MODE_SAVE_TABLES = [
@@ -330,6 +341,8 @@ export class HoopRushDatabase extends Dexie {
   fullCourtHistory!: EntityTable<StoredFullCourtHistory, 'runId'>;
   fullCourtNextGamePlans!: EntityTable<StoredFullCourtNextGamePlan, 'runId'>;
   fullCourtActive!: EntityTable<StoredFullCourtActive, 'recordId'>;
+  rewriteRuns!: EntityTable<StoredRewriteRun, 'runId'>;
+  rewriteActive!: EntityTable<StoredRewriteActive, 'recordId'>;
   constructor(name = HOOP_RUSH_DATABASE_NAME) {
     super(name);
     // Versions below 15 are unsupported and reset. Version 15 keeps that reset
@@ -345,9 +358,10 @@ export class HoopRushDatabase extends Dexie {
       .stores(HOOP_RUSH_DATABASE_STORES_V25)
       .upgrade((transaction) => clearStores(transaction, GAME_MODE_SAVE_TABLES));
     this.version(31)
-      .stores(HOOP_RUSH_DATABASE_STORES)
+      .stores(HOOP_RUSH_DATABASE_STORES_V32)
       .upgrade((transaction) => clearStores(transaction, FULL_COURT_SAVE_TABLES));
-    this.version(32).stores(HOOP_RUSH_DATABASE_STORES);
+    this.version(32).stores(HOOP_RUSH_DATABASE_STORES_V32);
+    this.version(33).stores(HOOP_RUSH_DATABASE_STORES);
   }
 }
 function individualPlayerLines(

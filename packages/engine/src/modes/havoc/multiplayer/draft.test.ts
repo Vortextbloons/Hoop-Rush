@@ -11,32 +11,20 @@ import type {
 } from '@hoop-rush/data-contracts';
 import {
   HAVOC_CURATED_RECIPE,
-  PLAYER_VERSION_ID_VERSION,
-  POSITION_NORMALIZATION_VERSION,
   POSITIONS,
-  RATINGS_VERSION,
-  SEASON_DRAFT_CATALOG_VERSION,
-  SEASON_DURABILITY_VERSION,
-  SEASON_STAMINA_VERSION,
   canonicalJson,
   havocMultiplayerDraftStateSchema,
   havocMultiplayerGameSeed,
   havocOverallInCuratedBand,
   playerIdSchema,
-  playerVersionId,
-  seasonDraftCatalogSchema,
-  seasonDraftCandidateSchema,
   seasonDigestHex,
   seasonKeySchema,
-  seedFromString,
-  seedSchema,
 } from '@hoop-rush/data-contracts';
 import { havocMultiplayerByteDraw } from './seed-parity.ts';
 import {
   buildHavocCard,
   buildHavocSourcePlayer,
   buildHavocVersionSet,
-  buildSeasonDraftCandidate,
 } from '@hoop-rush/test-fixtures';
 import { HavocCatalogCoverageError } from '../api.ts';
 import { AdaptHavocCatalog } from '../catalog.ts';
@@ -46,6 +34,10 @@ import {
   buildHavocCatalogSource,
   buildHavocEraProfileFixture,
   buildHavocEnvironmentFixture,
+  customCandidate,
+  customCatalog,
+  fillerCandidates,
+  testSeed,
 } from '../havoc-test-support.ts';
 import type {
   HavocMultiplayerDraftCommandPayload,
@@ -70,90 +62,12 @@ const environment = buildHavocEnvironmentFixture(fixture.adapted);
 const STANDARD = defaultHavocMultiplayerDraftSettings();
 const CURATED = defaultHavocMultiplayerDraftSettings('curated');
 
-function testSeed(value: string): Seed {
-  return seedSchema.parse(seedFromString(value));
-}
-
-function customCandidate(input: {
-  readonly playerId: string;
-  readonly seasonKey: string;
-  readonly franchiseId: string;
-  readonly index: number;
-  readonly playable: readonly [Position, ...Position[]];
-  readonly overall: number;
-}): SeasonDraftCandidate {
-  const base = buildSeasonDraftCandidate({
-    franchiseId: input.franchiseId,
-    eraId: '1990s',
-    index: input.index,
-  });
-  return seasonDraftCandidateSchema.parse({
-    ...base,
-    playerId: playerIdSchema.parse(input.playerId),
-    playerVersionId: playerVersionId(input.playerId, input.franchiseId, '1990s', input.seasonKey),
-    seasonKey: seasonKeySchema.parse(input.seasonKey),
-    displayName: input.playerId,
-    positions: {
-      primary: input.playable[0],
-      secondary: [],
-      playable: [...input.playable],
-      normalizationVersion: base.positions.normalizationVersion,
-    },
-    summaryRatings: {
-      overallRating: input.overall,
-      offenseRating: input.overall,
-      defenseRating: input.overall,
-    },
-  });
-}
-
-function customCatalog(candidates: readonly SeasonDraftCandidate[]): SeasonDraftCatalog {
-  const first = candidates[0];
-  if (first === undefined) throw new Error('custom catalog requires a candidate');
-  return seasonDraftCatalogSchema.parse({
-    schemaVersion: 1,
-    catalogVersion: SEASON_DRAFT_CATALOG_VERSION,
-    dataVersion: `m10-${RATINGS_VERSION}`,
-    ratingsVersion: RATINGS_VERSION,
-    positionNormalizationVersion: POSITION_NORMALIZATION_VERSION,
-    playerVersionIdVersion: PLAYER_VERSION_ID_VERSION,
-    staminaVersion: SEASON_STAMINA_VERSION,
-    durabilityVersion: SEASON_DURABILITY_VERSION,
-    pools: [
-      {
-        franchiseId: first.franchiseId,
-        eraId: first.eraId,
-        playerVersionIds: candidates.map((candidate) => candidate.playerVersionId),
-      },
-    ],
-    candidates: [...candidates],
-  });
-}
-
 function adaptedFixture(catalog: SeasonDraftCatalog): {
   readonly adapted: HavocCatalog;
   readonly environment: HavocMultiplayerDraftEnvironment;
 } {
   const adapted = AdaptHavocCatalog(catalog, buildHavocCatalogSource(catalog));
   return { adapted, environment: buildHavocEnvironmentFixture(adapted) };
-}
-
-function fillerCandidates(
-  prefix: string,
-  slots: readonly (readonly [Position, ...Position[]])[],
-  baseIndex: number,
-  baseOverall: number,
-): SeasonDraftCandidate[] {
-  return slots.map((playable, index) =>
-    customCandidate({
-      playerId: `${prefix}-${String(index)}`,
-      seasonKey: '1995-96',
-      franchiseId: index % 2 === 0 ? 'lakers' : 'celtics',
-      index: baseIndex + index,
-      playable,
-      overall: baseOverall + index,
-    }),
-  );
 }
 
 const POSITION_FILLERS: readonly (readonly [Position, ...Position[]])[] = [

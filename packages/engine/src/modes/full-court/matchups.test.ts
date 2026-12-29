@@ -1,26 +1,13 @@
 import { describe, expect, it } from 'bun:test';
 import type { FullCourtDefensiveMatchups, SimulationPlayer } from '@hoop-rush/data-contracts';
-import {
-  DEFAULT_ERA_SIM_PROFILE,
-  buildCapRushTestCatalog,
-  capRushTestCatalogSource,
-  seedFromString,
-} from '@hoop-rush/test-fixtures';
+import { seedFromString } from '@hoop-rush/test-fixtures';
 import {
   CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
-  CAP_RUSH_FRANCHISE_ALIGNMENT,
-  FULL_COURT_DEFAULT_MONEY,
   FULL_COURT_HEALTH_VERSION,
-  commandIdSchema,
-  franchiseIdSchema,
-  fullCourtCreateDraftCommandSchema,
-  playerVersionId,
-  seedSchema,
 } from '@hoop-rush/data-contracts';
 import { createEngineContext } from '../../sim/kernel.ts';
 import { prepareTeam } from '../../sim/prepare.ts';
-import { applyFullCourtCommand, createFullCourtDraftState } from './draft-commands.ts';
-import { fullCourtDraftIndexOf } from './draft-catalog.ts';
+import { fullCourtTestSeasonLock } from './draft-test-support.ts';
 import {
   checkFullCourtGameResult,
   fullCourtGameDigest,
@@ -45,7 +32,6 @@ import {
   lockFullCourtPlayoffs,
   simulateFullCourtPlayoffGame,
 } from './playoffs.ts';
-import { buildFullCourtRegularSeason } from './regular-season.ts';
 import {
   createFullCourtSeasonCheckpoint,
   lockFullCourtRegularSeason,
@@ -88,70 +74,6 @@ function contestCount(
     result[side].players.find((player) => player.playerId === playerId)?.diagnostics
       .contestedShots ?? 0
   );
-}
-
-function buildTestSeasonLock() {
-  const field = CAP_RUSH_FRANCHISE_ALIGNMENT.map(({ franchiseId }) => ({
-    teamId: franchiseId,
-    displayName: franchiseId,
-  }));
-  const base = buildCapRushTestCatalog({ overalls: [70, 71, 72, 73, 74, 75] });
-  const catalog = {
-    ...base,
-    candidates: field.flatMap(({ teamId }) =>
-      base.candidates.map((player) => ({
-        ...player,
-        franchiseId: franchiseIdSchema.parse(teamId),
-        playerVersionId: playerVersionId(player.playerId, teamId, player.eraId, player.seasonKey),
-      })),
-    ),
-  };
-  const catalogSource = capRushTestCatalogSource(catalog);
-  const index = fullCourtDraftIndexOf(catalog, catalogSource);
-  let draft = createFullCourtDraftState(
-    fullCourtCreateDraftCommandSchema.parse({
-      command: 'create-full-court-draft',
-      commandId: commandIdSchema.parse('fc-matchups-create'),
-      runId: 'fc-matchups-run',
-      runSeed: seedSchema.parse(seedFromString('fc-matchups-season')),
-      variant: 'standard',
-      catalog: catalogSource,
-      money: { ...FULL_COURT_DEFAULT_MONEY, capLineDollars: 0, firstApronDollars: 0 },
-    }),
-    index,
-    { pool: 'open' },
-  );
-  for (const candidate of base.candidates.filter((player) => player.positions.primary === 'PG')) {
-    draft = applyFullCourtCommand(
-      draft,
-      {
-        command: 'pick-full-court-player',
-        commandId: commandIdSchema.parse(`fc-matchups-pick-${String(draft.revision)}`),
-        runId: draft.runId,
-        expectedRevision: draft.revision,
-        playerVersionId: candidate.playerVersionId,
-      },
-      { index },
-    ).state;
-  }
-  draft = applyFullCourtCommand(
-    draft,
-    {
-      command: 'finish-full-court-draft',
-      commandId: commandIdSchema.parse('fc-matchups-finish'),
-      runId: draft.runId,
-      expectedRevision: draft.revision,
-    },
-    { index },
-  ).state;
-  const season = buildFullCourtRegularSeason({
-    draft,
-    field,
-    catalog,
-    catalogSource,
-    profile: DEFAULT_ERA_SIM_PROFILE,
-  });
-  return lockFullCourtRegularSeason(season);
 }
 
 describe('full court defensive matchups', () => {
@@ -499,7 +421,12 @@ describe('full court defensive matchups', () => {
   });
 
   it('applies matchups only to matching regular-season and playoff user fixtures', () => {
-    const lock = buildTestSeasonLock();
+    const lock = fullCourtTestSeasonLock({
+      runId: 'fc-matchups-run',
+      runSeed: seedFromString('fc-matchups-season'),
+      commandPrefix: 'fc-matchups-',
+      createCommandId: 'fc-matchups-create',
+    });
     const checkpoint = createFullCourtSeasonCheckpoint(lock);
     const userTeam = must(lock.season.teams.find((team) => team.teamId === lock.season.userTeamId));
     const slot1UserFixture = must(

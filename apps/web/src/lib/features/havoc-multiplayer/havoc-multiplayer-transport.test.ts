@@ -31,6 +31,7 @@ import {
   type FakeSupabaseHarness,
   type RecordedSelectQuery,
 } from '#lib/testing/fake-supabase-client.js';
+import { waitFor } from '#lib/testing/wait-for.js';
 import {
   createHavocMultiplayerTransport,
   type HavocMultiplayerTransportOptions,
@@ -38,20 +39,6 @@ import {
 
 const mockState: { harness: FakeSupabaseHarness | null } = { harness: null };
 (globalThis as { __hoopRushFakeSupabase?: typeof mockState }).__hoopRushFakeSupabase = mockState;
-
-async function waitFor(callback: () => void | Promise<void>): Promise<void> {
-  let lastError: unknown = null;
-  for (let attempt = 0; attempt < 1000; attempt += 1) {
-    try {
-      await callback();
-      return;
-    } catch (error) {
-      lastError = error;
-      await Promise.resolve();
-    }
-  }
-  throw lastError;
-}
 
 void mock.module('@supabase/supabase-js', () => ({
   createClient: (url: string, key: string, options?: unknown) => {

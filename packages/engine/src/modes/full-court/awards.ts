@@ -13,6 +13,7 @@ import {
   type CountingStats,
   type MutableCountingStats,
 } from '../../league/player-stats.ts';
+import { forEachFullCourtPlayerStatLine } from './report.ts';
 import type { FullCourtStandings } from './standings.ts';
 
 export interface FullCourtAwardsTeamInput {
@@ -198,9 +199,7 @@ export function buildFullCourtPlayerSeasonStats(input: {
   };
 
   for (const score of input.scores) {
-    if (score.outcome.kind !== 'played' || score.outcome.playerStats === undefined) continue;
-    for (const line of score.outcome.playerStats.home) recordLine(score.homeTeamId, line);
-    for (const line of score.outcome.playerStats.away) recordLine(score.awayTeamId, line);
+    forEachFullCourtPlayerStatLine(score, recordLine);
   }
 
   return [...accumulators.values()]

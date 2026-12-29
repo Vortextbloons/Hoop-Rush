@@ -18,8 +18,6 @@ import {
   havocComparisonSchema,
   havocCreateDraftCommandSchema,
   havocDigestSchema,
-  havocDraftCardSchema,
-  havocDraftPickSchema,
   havocGameSummarySchema,
   havocLockLineupCommandSchema,
   havocMutationEntrySchema,
@@ -27,7 +25,6 @@ import {
   havocReportSchema,
   havocRerollOfferCommandSchema,
   havocSeasonAggregateSchema,
-  havocSourcePlayerSchema,
   havocTierSchema,
   havocVariantSchema,
   havocVersionSetSchema,
@@ -51,8 +48,6 @@ import {
   type HavocGameSummary,
   type HavocGameTape,
   type HavocLockedInputs,
-  type HavocMutationEntry,
-  type HavocMutationId,
   type HavocMutationRollup,
   type HavocReport,
   type HavocRunState,
@@ -71,17 +66,13 @@ import {
   ENGINE_VERSION,
   FoldHavocAggregate,
   HavocSimulationExhaustedError,
-  applyHavocMutationPackage,
   buildHavocGameInput,
-  buildHavocLockedInputs,
   createEngineContext,
   createHavocCommandEnvironment,
-  havocBundleIsCompatible,
   havocGameInputDigest,
   havocGameResultDigest,
   havocGameSummaryOf,
   havocGameTapeDigest,
-  HAVOC_MUTATION_DEFINITIONS,
   compareHavocSeasons,
   deriveHavocReport,
   simulateAuditedHavocGame,
@@ -94,8 +85,6 @@ import { createPackagedData, DEFAULT_MANIFEST } from './commands/data-loader.ts'
 
 export const HAVOC_CLI_ERA_ID = '2010s';
 export const HAVOC_CLI_REPORT_DIGEST_PREFIX = 'havoc-cli-report-v1';
-export const HAVOC_CLI_CALIBRATION_BASE = 'hoop-rush/havoc/calibrate-v1';
-export const HAVOC_CLI_DEFAULT_FULL_SHOT_CLOCK_SECONDS = 24;
 
 export class HavocCliError extends Error {
   readonly code: string;
@@ -225,10 +214,6 @@ export interface HavocCliDraftReplay {
   readonly commands: readonly HavocCommand[];
   readonly rerollRoundUsed: number | null;
   readonly plan: HavocCliDraftPlan;
-}
-
-export function havocCliRunIdOf(seed: Seed): string {
-  return idSchema.parse(`havoc-cli-${seed.slice(0, 16)}`);
 }
 
 function havocCliCommandId(seed: Seed, suffix: string): string {
@@ -389,123 +374,6 @@ export function havocCliLineupOf(picks: readonly HavocDraftPick[]): HavocCliLine
     },
     originalOverall: pick.card.source.originalOverall,
   }));
-}
-
-export interface HavocCliConstructedSlot {
-  readonly slot: Position;
-  readonly tier: 1 | 2 | 3;
-  readonly mutationIds: readonly HavocMutationId[];
-}
-
-export function materializeHavocCliPackage(
-  mutationIds: readonly HavocMutationId[],
-): HavocMutationEntry[] {
-  return mutationIds.map((mutationId) =>
-    mutationId === 'growth-spurt' ? { mutationId, sampledHeightDelta: 8 } : { mutationId },
-  );
-}
-
-export function assertHavocCliPackageCompatible(
-  tier: 1 | 2 | 3,
-  mutationIds: readonly HavocMutationId[],
-): void {
-  if (mutationIds.length === 0) return;
-  if (!havocBundleIsCompatible({ tier, mutationIds }, HAVOC_MUTATION_DEFINITIONS)) {
-    throw new HavocCliError(
-      'constructed-package',
-      `constructed tier ${String(tier)} package [${mutationIds.join(', ')}] is not a compatible mutation bundle`,
-    );
-  }
-}
-
-function compareStrings(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0;
-}
-
-export function buildConstructedHavocLockedInputs(input: {
-  readonly catalog: HavocCatalog;
-  readonly runId: string;
-  readonly runSeed: Seed;
-  readonly versionSet: HavocVersionSet;
-  readonly bracket: OpponentBracket;
-  readonly profile: EraSimulationProfile;
-  readonly slots: readonly HavocCliConstructedSlot[];
-  readonly label: string;
-}): HavocLockedInputs {
-  const usedClaims = new Set<string>();
-  const picks: HavocDraftPick[] = [];
-  for (const [index, slotSpec] of input.slots.entries()) {
-    const expected = POSITIONS[index];
-    if (slotSpec.slot !== expected) {
-      throw new HavocCliError(
-        'constructed-lineup',
-        `constructed slot ${String(index)} must be ${String(expected)} (got ${slotSpec.slot})`,
-      );
-    }
-    assertHavocCliPackageCompatible(slotSpec.tier, slotSpec.mutationIds);
-    const candidates = input.catalog.candidates
-      .filter(
-        (candidate) =>
-          candidate.positions.includes(slotSpec.slot) &&
-          candidate.seasonKey !== null &&
-          !usedClaims.has(`${candidate.playerId}::${String(candidate.seasonKey)}`),
-      )
-      .sort(
-        (left, right) =>
-          right.originalOverall - left.originalOverall ||
-          compareStrings(left.playerVersionId ?? '', right.playerVersionId ?? '') ||
-          compareStrings(left.playerId, right.playerId),
-      );
-    const candidate = candidates[0];
-    if (candidate === undefined || candidate.seasonKey === null) {
-      throw new HavocCliError(
-        'constructed-lineup',
-        `catalog has no eligible constructed candidate for ${slotSpec.slot}`,
-      );
-    }
-    usedClaims.add(`${candidate.playerId}::${candidate.seasonKey}`);
-    const mutations = materializeHavocCliPackage(slotSpec.mutationIds);
-    const source = havocSourcePlayerSchema.parse(candidate);
-    const effective = applyHavocMutationPackage(source, mutations, { slot: slotSpec.slot });
-    const card = havocDraftCardSchema.parse({
-      cardId: `hvc-${seasonDigestHex(
-        canonicalJson({
-          label: input.label,
-          slot: slotSpec.slot,
-          playerVersionId: candidate.playerVersionId,
-          tier: slotSpec.tier,
-          mutations,
-        }),
-      )}`,
-      offerId: `hvo-${seasonDigestHex(canonicalJson({ label: input.label, slot: slotSpec.slot }))}`,
-      cardIndex: 0,
-      slot: slotSpec.slot,
-      tier: slotSpec.tier,
-      source,
-      mutations,
-      effective,
-      nickname: `${input.label} ${slotSpec.slot}`,
-    });
-    picks.push(
-      havocDraftPickSchema.parse({
-        pickOrdinal: index,
-        slot: slotSpec.slot,
-        claimKey: havocClaimKeySchema.parse({
-          playerId: candidate.playerId,
-          seasonKey: candidate.seasonKey,
-        }),
-        card,
-      }),
-    );
-  }
-  return buildHavocLockedInputs({
-    runId: input.runId,
-    runSeed: input.runSeed,
-    versionSet: input.versionSet,
-    picks,
-    bracket: input.bracket,
-    profile: input.profile,
-  });
 }
 
 export interface HavocCliGameEntry {

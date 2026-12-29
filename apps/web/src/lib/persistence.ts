@@ -15,6 +15,7 @@ import {
   createFullCourtNextGamePlanRepository,
   createFullCourtPlayoffRepository,
   createFullCourtSeasonRepository,
+  createRewriteRepository,
 } from '@hoop-rush/persistence';
 
 export interface Persistence {
@@ -33,6 +34,7 @@ export interface Persistence {
   fullCourtCoachingRepository: ReturnType<typeof createFullCourtCoachingRepository>;
   fullCourtHistoryRepository: ReturnType<typeof createFullCourtHistoryRepository>;
   fullCourtNextGamePlanRepository: ReturnType<typeof createFullCourtNextGamePlanRepository>;
+  rewriteRepository: ReturnType<typeof createRewriteRepository>;
   profileRepository: DexieProfileRepository;
 }
 
@@ -57,6 +59,7 @@ export function getPersistence(): Persistence {
       fullCourtCoachingRepository: createFullCourtCoachingRepository(db),
       fullCourtHistoryRepository: createFullCourtHistoryRepository(db),
       fullCourtNextGamePlanRepository: createFullCourtNextGamePlanRepository(db),
+      rewriteRepository: createRewriteRepository(db),
       profileRepository: new DexieProfileRepository(db),
     };
   }

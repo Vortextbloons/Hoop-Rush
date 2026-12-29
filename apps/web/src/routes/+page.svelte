@@ -9,6 +9,7 @@
     FullCourtDraftStage,
     HavocCompletionState,
     HoopRushManifest,
+    RewriteRunState,
   } from '@hoop-rush/data-contracts';
   import { franchiseAbbreviation } from '@hoop-rush/data-contracts';
   import { getManifest, warmPlayersIndex } from '#lib/data.js';
@@ -38,7 +39,9 @@
   let capRushStage = $state<CapRushDraftState['stage'] | null>(null);
   let havocStage = $state<HavocCompletionState | null>(null);
   let fullCourtStage = $state<FullCourtDraftStage | null>(null);
+  let rewriteRun = $state.raw<RewriteRunState | null>(null);
   type SavedEntryPath =
+    | 'rewrite/'
     | 'classic/'
     | 'classic/challenge/'
     | 'sandbox/challenge/'
@@ -53,6 +56,18 @@
     const entries: Partial<
       Record<string, { href: SavedEntryPath; label: string; progress?: string }>
     > = {};
+    if (rewriteRun !== null) {
+      entries.rewrite = {
+        href: 'rewrite/',
+        label: rewriteRun.status === 'completed' ? 'View season report' : 'Resume rewrite',
+        progress:
+          rewriteRun.status === 'completed'
+            ? 'Season complete'
+            : rewriteRun.completedRegularSlots >= 82
+              ? 'Postseason'
+              : `Game ${String(rewriteRun.completedRegularSlots + 1)} of 82`,
+      };
+    }
     if (classicDraft?.status === 'drafting') {
       entries.classic = {
         href: 'classic/',
@@ -129,8 +144,9 @@
             capRushRepository,
             havocRepository,
             fullCourtDraftRepository,
+            rewriteRepository,
           } = getPersistence();
-          const [checkpoint, completed, draft, capRush, havoc, fullCourt] =
+          const [checkpoint, completed, draft, capRush, havoc, fullCourt, rewrite] =
             await Promise.allSettled([
               challengeRepository.loadActiveRunCheckpoint(),
               challengeRepository.listCompletedRuns(3),
@@ -140,6 +156,10 @@
               Promise.resolve().then(async () => {
                 const runId = await fullCourtDraftRepository.loadActiveRunId();
                 return runId === null ? null : fullCourtDraftRepository.load(runId);
+              }),
+              Promise.resolve().then(async () => {
+                const runId = await rewriteRepository.loadActiveRunId();
+                return runId === null ? null : rewriteRepository.loadRun(runId);
               }),
             ]);
           if (cancelled) return;
@@ -157,6 +177,7 @@
           if (capRush.status === 'fulfilled') capRushStage = capRush.value?.stage ?? null;
           if (havoc.status === 'fulfilled') havocStage = havoc.value?.completionState ?? null;
           if (fullCourt.status === 'fulfilled') fullCourtStage = fullCourt.value?.stage ?? null;
+          if (rewrite.status === 'fulfilled') rewriteRun = rewrite.value ?? null;
         })
         .catch(() => {});
     });

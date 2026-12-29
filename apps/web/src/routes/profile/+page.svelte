@@ -40,6 +40,7 @@
     { category: 'individual', name: 'Individual' },
     { category: 'cap-rush', name: 'Cap Rush' },
     { category: 'havoc', name: 'Hoop Havoc' },
+    { category: 'rewrite', name: 'Rewrite' },
     { category: 'full-court-roster', name: 'Full Court · Roster Construction' },
     { category: 'full-court-coaching', name: 'Full Court · Coaching' },
     { category: 'full-court-injuries', name: 'Full Court · Injuries & Adversity' },

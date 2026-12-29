@@ -27,12 +27,13 @@ import {
 } from '@hoop-rush/data-contracts';
 import {
   accumulateLeagueAppearance,
+  compareLeagueValueRanking,
   emptyLeaguePlayerTotals,
+  leagueBaselineTrueShooting,
+  leagueValueRanking,
 } from '../../challenge/league-value.ts';
 import { capRushHavocBoxScore, capRushPlayerBoxScore } from './box-score.ts';
-import { capRushLeaguePlayerKey } from './league-aggregate.ts';
-
-const CONSISTENCY_PENALTY = 0.08;
+import { capRushLeaguePlayerKey, capRushLeaguePlayerTotals } from './league-aggregate.ts';
 
 function userTeamResult(game: CapRushStoredGame): HavocTeamResult {
   return game.summary.humanHome ? game.result.home : game.result.away;
@@ -239,9 +240,8 @@ export function capRushLeagueMvp(input: {
     }
     for (const player of input.leagueAggregate.players) {
       const key = capRushLeaguePlayerKey(player.teamId, player.playerId);
-      const { displayName, ...rest } = player;
-      const base = emptyLeaguePlayerTotals(player.teamId, player.playerId);
-      totals.set(key, { ...rest, playerId: base.playerId, teamId: base.teamId });
+      const { displayName, ...rest } = capRushLeaguePlayerTotals(player);
+      totals.set(key, rest);
       names.set(key, displayName);
     }
   } else if (input.leagueGames !== undefined) {
@@ -276,63 +276,23 @@ export function capRushLeagueMvp(input: {
   if (totals.size === 0) {
     return { leagueBaselineTs: 0.5, mvp: null, hasMutationScoring };
   }
-  let leaguePoints = 0;
-  let leagueShots = 0;
-  for (const entry of totals.values()) {
-    leaguePoints += entry.totalPoints;
-    leagueShots += entry.totalShots;
-  }
-  const leagueBaselineTs = leagueShots > 0 ? leaguePoints / (2 * leagueShots) : 0.5;
+  const leagueBaselineTs = leagueBaselineTrueShooting(totals.values());
 
   const ranked: Array<CapRushMvpEntry & { averageCombined: number }> = [];
   for (const [key, entry] of totals) {
     if (entry.games <= 0) continue;
-    const meanValue = (entry.totalValueBase - leagueBaselineTs * entry.totalShots) / entry.games;
-    const variance = Math.max(
-      0,
-      (entry.totalValueBaseSquared -
-        2 * leagueBaselineTs * entry.totalValueShots +
-        leagueBaselineTs * leagueBaselineTs * entry.totalShotsSquared) /
-        entry.games -
-        meanValue * meanValue,
-    );
-    const standardDeviation = Math.sqrt(variance);
-    const isUserTeam = entry.teamId === input.locked.human.teamId;
     const slot = slots.get(key);
     ranked.push({
       playerId: entry.playerId,
       displayName: names.get(key) ?? entry.playerId,
       teamId: entry.teamId,
       teamName: teamNames.get(entry.teamId) ?? entry.teamId,
-      isUserTeam,
+      isUserTeam: entry.teamId === input.locked.human.teamId,
       slot: slot === undefined ? null : (slot as CapRushMvpEntry['slot']),
-      appearances: entry.games,
-      mvpScore: meanValue - CONSISTENCY_PENALTY * standardDeviation,
-      averageGameScore: entry.totalGameScore / entry.games,
-      averageEfficiency: entry.totalTrueShooting / entry.games,
-      consistency: standardDeviation,
-      averagePoints: entry.totalPoints / entry.games,
-      averageRebounds: entry.totalRebounds / entry.games,
-      averageAssists: entry.totalAssists / entry.games,
-      averageSteals: entry.totalSteals / entry.games,
-      averageBlocks: entry.totalBlocks / entry.games,
-      averageCombined:
-        (entry.totalRebounds + entry.totalAssists + entry.totalSteals + entry.totalBlocks) /
-        entry.games,
+      ...leagueValueRanking(entry, leagueBaselineTs),
     });
   }
-  ranked.sort((left, right) => {
-    if (right.mvpScore !== left.mvpScore) return right.mvpScore - left.mvpScore;
-    if (right.averageGameScore !== left.averageGameScore) {
-      return right.averageGameScore - left.averageGameScore;
-    }
-    if (right.averagePoints !== left.averagePoints) return right.averagePoints - left.averagePoints;
-    if (right.averageCombined !== left.averageCombined) {
-      return right.averageCombined - left.averageCombined;
-    }
-    const teamOrder = left.teamId.localeCompare(right.teamId);
-    return teamOrder !== 0 ? teamOrder : left.playerId.localeCompare(right.playerId);
-  });
+  ranked.sort(compareLeagueValueRanking);
   const winner = ranked[0];
   if (winner === undefined) {
     return { leagueBaselineTs, mvp: null, hasMutationScoring };

@@ -1,0 +1,673 @@
+import { describe, expect, test } from 'bun:test';
+import {
+  rewriteRunStateSchema,
+  rewriteScenarioSchema,
+  seedSchema,
+  type RewriteGameResult,
+  type RewritePlayerBox,
+  type RewriteRunState,
+  type RewriteScenario,
+} from '@hoop-rush/data-contracts';
+import { DEFAULT_ERA_SIM_PROFILE, buildSeasonDraftCandidate } from '@hoop-rush/test-fixtures';
+import {
+  advanceRewritePlayoffs,
+  advanceRewriteRegular,
+  buildRewriteSchedule,
+  computeRewriteMinutePlan,
+  createRewriteRun,
+  evaluateRewriteAchievements,
+  rewriteAwards,
+  rewriteFidelity,
+  rewriteGameplanPreview,
+  rewriteHistoryTracker,
+  rewriteLeaderboards,
+  rewriteNextUserFixture,
+  rewritePlayoffDayOffset,
+  rewritePlayerIdentityFit,
+  rewriteStandings,
+  rewriteStoryMoments,
+  rewriteTeamStats,
+} from './index.ts';
+import { createEngineContext } from '../../sim/kernel.ts';
+
+const RUN_SEED = seedSchema.parse('0123456789abcdef0123456789abcdef');
+const NOW = '2026-01-01T00:00:00.000Z';
+const TEAM_COUNT = 30;
+const ROSTER_SIZE = 10;
+
+function fixtureScenario(teamCount = TEAM_COUNT): RewriteScenario {
+  const teams = Array.from({ length: teamCount }, (_, teamIndex) => {
+    const teamId = `team-${String(teamIndex).padStart(2, '0')}`;
+    const roster: RewriteScenario['teams'][number]['roster'] = Array.from(
+      { length: ROSTER_SIZE },
+      (_, playerIndex) => ({
+        ...buildSeasonDraftCandidate({
+          franchiseId: teamId,
+          eraId: '1990s',
+          index: playerIndex,
+        }),
+        age: 21 + playerIndex,
+        isRookie: playerIndex >= 8,
+      }),
+    );
+    const realWins = teamIndex === 0 ? 67 : Math.max(18, 58 - teamIndex);
+    const color = `#${((teamIndex * 7919 + 0x12345) % 0xffffff).toString(16).padStart(6, '0')}`;
+    return {
+      teamId,
+      displayName: `Team ${String(teamIndex)}`,
+      abbreviation: `T${String(teamIndex)}`,
+      conference: teamIndex < Math.ceil(teamCount / 2) ? ('east' as const) : ('west' as const),
+      colors: { primary: color, secondary: '#101010' },
+      realWins,
+      realLosses: 82 - realWins,
+      realWinPct: realWins / 82,
+      realStats: {
+        pace: 96 + (teamIndex % 5),
+        offRtg: 108 + (teamIndex % 7),
+        defRtg: 110 - (teamIndex % 6),
+        netRtg: 108 + (teamIndex % 7) - (110 - (teamIndex % 6)),
+        benchScoring: 28 + (teamIndex % 9),
+        homeWins: Math.ceil(realWins / 2),
+        homeLosses: Math.floor((82 - realWins) / 2),
+        awayWins: Math.floor(realWins / 2),
+        awayLosses: Math.ceil((82 - realWins) / 2),
+      },
+      roster,
+    };
+  });
+  const star = teams[0]?.roster[0];
+  if (star === undefined) throw new Error('fixture star missing');
+  return rewriteScenarioSchema.parse({
+    id: '1995-96-bulls',
+    seasonKey: '1995-96',
+    eraId: '1990s',
+    teamId: teams[0]?.teamId,
+    teamName: teams[0]?.displayName,
+    city: 'Chicago',
+    abbreviation: 'T0',
+    colors: teams[0]?.colors,
+    conference: 'east',
+    characterName: 'The Star',
+    characterNote: 'fixture',
+    coachName: 'Fixture Coach',
+    nativeSystem: 'triangle',
+    coachSystemLabel: 'Triangle',
+    directiveTitle: 'Win it again',
+    directiveDescription: 'fixture',
+    benchmarkSummary: 'fixture',
+    realWins: 67,
+    realLosses: 15,
+    realPlayoffWins: 15,
+    realPlayoffLosses: 3,
+    realPlayoffPointDifferential: 120,
+    realPlayoffFinish: 'champion',
+    realChampion: true,
+    firstRoundBestOf: 7,
+    realStar: {
+      playerId: star.playerId,
+      displayName: star.displayName,
+      ppg: star.anchors?.pointsPerGame ?? 20,
+      rpg: star.anchors?.reboundsPerGame ?? 6,
+      apg: star.anchors?.assistsPerGame ?? 4,
+    },
+    fidelityMarginWins: 3,
+    teams,
+  });
+}
+
+function fakePlayerBox(playerId: string, points: number): RewritePlayerBox {
+  return {
+    playerId,
+    started: true,
+    seconds: 1800,
+    points,
+    rebounds: 0,
+    offRebounds: 0,
+    assists: 0,
+    steals: 0,
+    blocks: 0,
+    turnovers: 0,
+    fouls: 0,
+    fgm: 0,
+    fga: 0,
+    tpm: 0,
+    tpa: 0,
+    ftm: 0,
+    fta: 0,
+  };
+}
+
+function fakeRegularGame(
+  slot: number,
+  homeTeamId: string,
+  awayTeamId: string,
+  homePoints: number,
+  awayPoints: number,
+): RewriteGameResult {
+  return {
+    gameId: `fake-${String(slot)}-${homeTeamId}-${awayTeamId}`,
+    phase: 'regular',
+    slot,
+    round: null,
+    seriesId: null,
+    gameOrdinal: null,
+    dayOffset: slot * 3,
+    homeTeamId,
+    awayTeamId,
+    homePoints,
+    awayPoints,
+    overtimePeriods: 0,
+    largestDeficit: { home: 0, away: 0 },
+    home: {
+      teamId: homeTeamId,
+      displayName: homeTeamId,
+      points: homePoints,
+      quarters: [homePoints],
+      players: [fakePlayerBox('fake-home', homePoints)],
+    },
+    away: {
+      teamId: awayTeamId,
+      displayName: awayTeamId,
+      points: awayPoints,
+      quarters: [awayPoints],
+      players: [fakePlayerBox('fake-away', awayPoints)],
+    },
+  };
+}
+
+function fakePlayoffGame(
+  round: number,
+  ordinal: number,
+  homeTeamId: string,
+  awayTeamId: string,
+  winnerTeamId: string,
+): RewriteGameResult {
+  const homePoints = winnerTeamId === homeTeamId ? 110 : 100;
+  const awayPoints = winnerTeamId === awayTeamId ? 110 : 100;
+  return {
+    ...fakeRegularGame(0, homeTeamId, awayTeamId, homePoints, awayPoints),
+    gameId: `rw-r${String(round)}-fake-g${String(ordinal)}`,
+    phase: 'playoff',
+    round,
+    seriesId: `r${String(round)}-fake`,
+    gameOrdinal: ordinal,
+    dayOffset: rewritePlayoffDayOffset(round, ordinal),
+  };
+}
+
+describe('rewrite schedule', () => {
+  test('plays 82 games per team with balanced pairs, homes, and back-to-back days', () => {
+    const scenario = fixtureScenario();
+    const { games } = buildRewriteSchedule(scenario, RUN_SEED);
+    const perTeam = new Map<string, number>();
+    const homePerTeam = new Map<string, number>();
+    const pairCounts = new Map<string, number>();
+    const slotTeams = new Map<number, Map<string, number>>();
+    const ids = new Set<string>();
+    for (const game of games) {
+      expect(game.gameId.length).toBeLessThanOrEqual(80);
+      ids.add(game.gameId);
+      perTeam.set(game.homeTeamId, (perTeam.get(game.homeTeamId) ?? 0) + 1);
+      perTeam.set(game.awayTeamId, (perTeam.get(game.awayTeamId) ?? 0) + 1);
+      homePerTeam.set(game.homeTeamId, (homePerTeam.get(game.homeTeamId) ?? 0) + 1);
+      const key = [game.homeTeamId, game.awayTeamId].sort().join('|');
+      pairCounts.set(key, (pairCounts.get(key) ?? 0) + 1);
+      const inSlot = slotTeams.get(game.slot) ?? new Map<string, number>();
+      inSlot.set(game.homeTeamId, (inSlot.get(game.homeTeamId) ?? 0) + 1);
+      inSlot.set(game.awayTeamId, (inSlot.get(game.awayTeamId) ?? 0) + 1);
+      slotTeams.set(game.slot, inSlot);
+      if (game.slot === 11) expect(game.dayOffset).toBe(31);
+      if (game.slot === 1) expect(game.dayOffset).toBe(3);
+    }
+    expect(ids.size).toBe(games.length);
+    expect(games.length).toBe(1230);
+    for (const team of scenario.teams) {
+      expect(perTeam.get(team.teamId)).toBe(82);
+      expect(homePerTeam.get(team.teamId) ?? 0).toBe(41);
+    }
+    for (const count of pairCounts.values()) {
+      expect(count).toBeGreaterThanOrEqual(2);
+      expect(count).toBeLessThanOrEqual(4);
+    }
+    for (const inSlot of slotTeams.values()) {
+      expect(inSlot.size).toBe(30);
+      for (const count of inSlot.values()) expect(count).toBe(1);
+    }
+    const again = buildRewriteSchedule(scenario, RUN_SEED);
+    expect(again.games).toEqual(games);
+  });
+
+  test('odd league sizes still play exactly 82 with doubleheaders', () => {
+    for (const teamCount of [23, 29]) {
+      const scenario = fixtureScenario(teamCount);
+      const { games } = buildRewriteSchedule(scenario, RUN_SEED);
+      const perTeam = new Map<string, number>();
+      const homePerTeam = new Map<string, number>();
+      for (const game of games) {
+        perTeam.set(game.homeTeamId, (perTeam.get(game.homeTeamId) ?? 0) + 1);
+        perTeam.set(game.awayTeamId, (perTeam.get(game.awayTeamId) ?? 0) + 1);
+        homePerTeam.set(game.homeTeamId, (homePerTeam.get(game.homeTeamId) ?? 0) + 1);
+      }
+      expect(new Set(games.map((game) => game.slot)).size).toBe(82);
+      for (const team of scenario.teams) {
+        expect(perTeam.get(team.teamId)).toBe(82);
+        expect(homePerTeam.get(team.teamId) ?? 0).toBe(41);
+      }
+    }
+  });
+});
+
+describe('rewrite run creation and coaching', () => {
+  test('creates a deterministic schema-valid run with native defaults', () => {
+    const scenario = fixtureScenario();
+    const first = createRewriteRun({
+      runId: 'rewrite-test-run',
+      runSeed: RUN_SEED,
+      scenario,
+      nowIso: NOW,
+    });
+    const second = createRewriteRun({
+      runId: 'rewrite-test-run',
+      runSeed: RUN_SEED,
+      scenario,
+      nowIso: NOW,
+    });
+    expect(second).toEqual(first);
+    expect(rewriteRunStateSchema.parse(first)).toEqual(first);
+    expect(first.coaching.systemId).toBe('triangle');
+    expect(first.coaching.gameplan.runSets).toBe(4);
+    expect(first.identityFit).toBe(92);
+    expect(first.playbookMastery).toBe(35);
+    expect(first.completedRegularSlots).toBe(0);
+    const userTeam = scenario.teams[0];
+    if (userTeam === undefined) throw new Error('missing user team');
+    expect(Object.keys(first.coaching.tiers)).toHaveLength(userTeam.roster.length);
+    expect(Object.values(first.coaching.tiers).filter((tier) => tier === 'star')).toHaveLength(2);
+    expect(Object.keys(first.health)).toHaveLength(30);
+    for (const team of scenario.teams) {
+      expect(Object.keys(first.health[team.teamId]?.players ?? {})).toHaveLength(
+        team.roster.length,
+      );
+    }
+  });
+
+  test('minute plan sums to 240 with five starters and flags misuse', () => {
+    const scenario = fixtureScenario();
+    const state = createRewriteRun({
+      runId: 'rewrite-plan-run',
+      runSeed: RUN_SEED,
+      scenario,
+      nowIso: NOW,
+    });
+    const plan = computeRewriteMinutePlan(scenario, state.coaching);
+    const total = Object.values(plan.minuteTargets).reduce((sum, value) => sum + value, 0);
+    expect(total).toBe(240);
+    expect(plan.starters).toHaveLength(5);
+    expect(new Set(plan.starters).size).toBe(5);
+    const positive = Object.values(plan.minuteTargets).filter((value) => value > 0);
+    expect(positive.length).toBeGreaterThanOrEqual(5);
+    expect(positive.length).toBeLessThanOrEqual(12);
+    for (const playerId of plan.starters) {
+      expect(plan.minuteTargets[playerId] ?? 0).toBeGreaterThan(0);
+    }
+
+    const warned = structuredClone(scenario);
+    const userTeam = warned.teams[0];
+    if (userTeam === undefined) throw new Error('missing user team');
+    for (const [index, player] of userTeam.roster.entries()) {
+      if (player.anchors === undefined) continue;
+      player.anchors = {
+        ...player.anchors,
+        minutesPerGame: index === 0 ? 10 : 2,
+      };
+    }
+    const benchPlan = computeRewriteMinutePlan(warned, {
+      ...state.coaching,
+      tiers: Object.fromEntries(
+        userTeam.roster.map((player) => [player.playerId, 'bench' as const]),
+      ),
+    });
+    expect(
+      benchPlan.warnings.some(
+        (warning) =>
+          warning.playerId === userTeam.roster[0]?.playerId && warning.kind === 'bench-overused',
+      ),
+    ).toBe(true);
+  });
+
+  test('gameplan preview describes the native preset', () => {
+    const scenario = fixtureScenario();
+    const state = createRewriteRun({
+      runId: 'rewrite-preview-run',
+      runSeed: RUN_SEED,
+      scenario,
+      nowIso: NOW,
+    });
+    const preview = rewriteGameplanPreview(scenario, state.coaching);
+    expect(preview.system.isNative).toBe(true);
+    expect(preview.system.identityFit).toBeGreaterThanOrEqual(90);
+    expect(preview.sliders.map((slider) => slider.id)).toEqual([
+      'pace',
+      'helpDefense',
+      'crashBoards',
+      'runSets',
+      'defensiveAggression',
+    ]);
+    const runSets = preview.sliders.find((slider) => slider.id === 'runSets');
+    expect(runSets?.value).toBe(4);
+    expect(preview.focus.id).toBe('conditioning');
+    expect(preview.focus.trainingLoad).toBeLessThan(0);
+  });
+
+  test('player identity fit stays within 0..100 and tracks the team meter', () => {
+    const scenario = fixtureScenario();
+    const state = createRewriteRun({
+      runId: 'rewrite-fit-run',
+      runSeed: RUN_SEED,
+      scenario,
+      nowIso: NOW,
+    });
+    for (const player of scenario.teams[0]?.roster ?? []) {
+      const fit = rewritePlayerIdentityFit(scenario, state, player.playerId);
+      expect(fit).toBeGreaterThanOrEqual(0);
+      expect(fit).toBeLessThanOrEqual(100);
+    }
+    expect(rewritePlayerIdentityFit(scenario, state, 'missing-player')).toBe(92);
+  });
+});
+
+describe('rewrite simulation', () => {
+  test('simulates regular slots deterministically and updates fatigue and standings', () => {
+    const scenario = fixtureScenario();
+    const state = createRewriteRun({
+      runId: 'rewrite-sim-run',
+      runSeed: RUN_SEED,
+      scenario,
+      nowIso: NOW,
+    });
+    const first = advanceRewriteRegular(
+      state,
+      scenario,
+      DEFAULT_ERA_SIM_PROFILE,
+      createEngineContext(),
+      1,
+    );
+    expect(first.simulatedSlots).toBe(1);
+    expect(first.state.completedRegularSlots).toBe(1);
+    expect(first.state.games).toHaveLength(15);
+    expect(rewriteRunStateSchema.parse(first.state)).toEqual(first.state);
+    for (const game of first.state.games) {
+      const homeSum = game.home.players.reduce((sum, player) => sum + player.points, 0);
+      const awaySum = game.away.players.reduce((sum, player) => sum + player.points, 0);
+      expect(homeSum).toBe(game.homePoints);
+      expect(awaySum).toBe(game.awayPoints);
+    }
+    const userHealth = first.state.health[scenario.teamId];
+    const maxFatigue = Math.max(
+      ...Object.values(userHealth?.players ?? {}).map((player) => player.fatigue),
+    );
+    expect(maxFatigue).toBeGreaterThan(0);
+    const fixture = rewriteNextUserFixture(first.state, scenario);
+    expect(fixture?.slot).toBe(2);
+
+    const replay = advanceRewriteRegular(
+      state,
+      scenario,
+      DEFAULT_ERA_SIM_PROFILE,
+      createEngineContext(),
+      1,
+    );
+    expect(replay.state).toEqual(first.state);
+
+    const second = advanceRewriteRegular(
+      first.state,
+      scenario,
+      DEFAULT_ERA_SIM_PROFILE,
+      createEngineContext(),
+      1,
+    );
+    expect(second.state.completedRegularSlots).toBe(2);
+    expect(second.state.games).toHaveLength(30);
+
+    const standings = rewriteStandings(second.state, scenario);
+    expect(standings.east).toHaveLength(15);
+    expect(standings.east[0]?.seed).toBe(1);
+    expect(standings.east.filter((row) => row.qualified)).toHaveLength(8);
+    for (const row of [...standings.east, ...standings.west]) {
+      expect(row.wins + row.losses).toBe(row.gamesPlayed);
+    }
+    const tracker = rewriteHistoryTracker(second.state, scenario);
+    expect(tracker.gamesPlayed).toBe(2);
+    expect(tracker.winPace).toBeGreaterThanOrEqual(0);
+    const stats = rewriteTeamStats(second.state, scenario.teamId);
+    expect(stats.games).toBe(2);
+    expect(stats.pointsFor).toBeGreaterThan(0);
+    expect(stats.pace).toBeGreaterThan(0);
+
+    const boards = rewriteLeaderboards(second.state, scenario);
+    const pointsBoard = boards.find((board) => board.id === 'points-per-game');
+    expect(pointsBoard?.entries.length ?? 0).toBeGreaterThan(0);
+    const boardValues = (pointsBoard?.entries ?? []).map((entry) => entry.value);
+    expect(boardValues[0] ?? 0).toBeGreaterThanOrEqual(boardValues[1] ?? 0);
+
+    const { awards } = rewriteAwards(second.state, scenario);
+    const mvp = awards.find((award) => award.id === 'mvp');
+    expect(mvp?.candidates.length ?? 0).toBeGreaterThan(0);
+    expect(mvp?.winner ?? null).toBeNull();
+    const finalsMvp = awards.find((award) => award.id === 'finals-mvp');
+    expect(finalsMvp?.decided).toBe(false);
+    expect(finalsMvp?.candidates).toHaveLength(0);
+    const allLeague = awards.find((award) => award.id === 'all-league');
+    expect(allLeague?.candidates.length ?? 0).toBeGreaterThan(0);
+    expect(allLeague?.candidates.length).toBeLessThanOrEqual(5);
+
+    expect(rewriteStoryMoments(second.state, scenario).length).toBeGreaterThan(0);
+  }, 60_000);
+
+  test('seeds playoffs from standings and advances a full round of series games', () => {
+    const scenario = fixtureScenario();
+    const state = createRewriteRun({
+      runId: 'rewrite-playoff-run',
+      runSeed: RUN_SEED,
+      scenario,
+      nowIso: NOW,
+    });
+    state.completedRegularSlots = 82;
+    const eastTeams = scenario.teams.filter((team) => team.conference === 'east');
+    let slot = 1;
+    for (const opponent of eastTeams) {
+      if (opponent.teamId === scenario.teamId) continue;
+      state.games.push(fakeRegularGame(slot, scenario.teamId, opponent.teamId, 110, 90));
+      slot += 1;
+    }
+    const next = advanceRewritePlayoffs(
+      state,
+      scenario,
+      DEFAULT_ERA_SIM_PROFILE,
+      createEngineContext(),
+    ).state;
+    expect(next.playoffs.series.filter((series) => series.round === 1)).toHaveLength(8);
+    for (const series of next.playoffs.series) {
+      expect(series.games).toHaveLength(1);
+    }
+    expect(next.games.filter((game) => game.phase === 'playoff')).toHaveLength(8);
+    expect(rewriteRunStateSchema.parse(next)).toEqual(next);
+  }, 60_000);
+
+  test('never strands the user without a next playoff fixture between rounds', () => {
+    const scenario = fixtureScenario();
+    let state = createRewriteRun({
+      runId: 'rewrite-playoff-strand-run',
+      runSeed: RUN_SEED,
+      scenario,
+      nowIso: NOW,
+    });
+    state.completedRegularSlots = 82;
+    const eastTeams = scenario.teams.filter((team) => team.conference === 'east');
+    let slot = 1;
+    for (const opponent of eastTeams) {
+      if (opponent.teamId === scenario.teamId) continue;
+      state.games.push(fakeRegularGame(slot, scenario.teamId, opponent.teamId, 110, 90));
+      slot += 1;
+    }
+    let steps = 0;
+    while (state.status !== 'completed' && steps < 32) {
+      state = advanceRewritePlayoffs(
+        state,
+        scenario,
+        DEFAULT_ERA_SIM_PROFILE,
+        createEngineContext(),
+      ).state;
+      steps += 1;
+      if (state.status === 'completed') break;
+      const fixture = rewriteNextUserFixture(state, scenario);
+      expect(fixture).not.toBeNull();
+      if (fixture !== null) expect(fixture.phase).toBe('playoff');
+    }
+    expect(state.status).toBe('completed');
+    expect(state.playoffs.championTeamId).not.toBeNull();
+    expect(state.playoffs.userFinish).not.toBeNull();
+    expect(rewriteRunStateSchema.parse(state)).toEqual(state);
+  }, 60_000);
+
+  test('completes the finals from a constructed deciding game', () => {
+    const scenario = fixtureScenario();
+    const state = createRewriteRun({
+      runId: 'rewrite-finals-run',
+      runSeed: RUN_SEED,
+      scenario,
+      nowIso: NOW,
+    });
+    state.completedRegularSlots = 82;
+    const userTeamId = scenario.teamId;
+    const westTeam = scenario.teams.find((team) => team.conference === 'west');
+    if (westTeam === undefined) throw new Error('missing west team');
+    const pattern: Array<[string, string]> = [
+      [userTeamId, westTeam.teamId],
+      [userTeamId, westTeam.teamId],
+      [westTeam.teamId, userTeamId],
+      [westTeam.teamId, userTeamId],
+      [userTeamId, westTeam.teamId],
+      [westTeam.teamId, userTeamId],
+    ];
+    const winners = [
+      userTeamId,
+      westTeam.teamId,
+      userTeamId,
+      westTeam.teamId,
+      userTeamId,
+      westTeam.teamId,
+    ];
+    const seriesGames = pattern.map(([home, away], index) => {
+      const winner = winners[index] ?? home;
+      const game = fakePlayoffGame(4, index + 1, home, away, winner);
+      state.games.push(game);
+      return {
+        gameId: game.gameId,
+        gameOrdinal: index + 1,
+        homeTeamId: home,
+        awayTeamId: away,
+        dayOffset: game.dayOffset,
+        homePoints: game.homePoints,
+        awayPoints: game.awayPoints,
+        winnerTeamId: winner,
+      };
+    });
+    state.playoffs = {
+      series: [
+        {
+          seriesId: 'r4-f0',
+          round: 4,
+          seriesSlot: 0,
+          highSeed: 1,
+          lowSeed: 1,
+          highTeamId: userTeamId,
+          lowTeamId: westTeam.teamId,
+          games: seriesGames,
+        },
+      ],
+      championTeamId: null,
+      userFinish: null,
+    };
+    const next = advanceRewritePlayoffs(
+      state,
+      scenario,
+      DEFAULT_ERA_SIM_PROFILE,
+      createEngineContext(),
+    ).state;
+    expect(next.status).toBe('completed');
+    expect(next.playoffs.championTeamId).not.toBeNull();
+    expect(next.games.filter((game) => game.phase === 'playoff')).toHaveLength(7);
+    if (next.playoffs.championTeamId === userTeamId) {
+      expect(next.playoffs.userFinish).toBe('champion');
+    } else {
+      expect(next.playoffs.userFinish).toBe('finals');
+    }
+    expect(next.completedAtIso).toBe(NOW);
+  }, 60_000);
+});
+
+describe('rewrite fidelity and achievements', () => {
+  function fabricatedState(scenario: RewriteScenario): RewriteRunState {
+    return createRewriteRun({
+      runId: 'rewrite-fidelity-run',
+      runSeed: RUN_SEED,
+      scenario,
+      nowIso: NOW,
+    });
+  }
+
+  test('grades rewrote, matched, and fell-short finishes', () => {
+    const scenario = fixtureScenario();
+    // Rewrote: more wins than a lowered real mark.
+    const rewroteScenario = { ...scenario, realWins: 2, realLosses: 80 };
+    const rewroteState = fabricatedState(rewroteScenario);
+    const opponentId = rewroteScenario.teams[1]?.teamId ?? '';
+    for (let slot = 1; slot <= 3; slot += 1) {
+      rewroteState.games.push(fakeRegularGame(slot, rewroteScenario.teamId, opponentId, 110, 90));
+    }
+    const rewrote = rewriteFidelity(rewroteState, rewroteScenario);
+    expect(rewrote.grade).toBe('rewrote');
+    expect(rewrote.stamp).toBe('rewrote');
+
+    // Matched: within the margin of the real wins.
+    const matchedScenario = { ...scenario, realWins: 5, realLosses: 77 };
+    const matchedState = fabricatedState(matchedScenario);
+    for (let slot = 1; slot <= 4; slot += 1) {
+      matchedState.games.push(fakeRegularGame(slot, matchedScenario.teamId, opponentId, 110, 90));
+    }
+    const matched = rewriteFidelity(matchedState, matchedScenario);
+    expect(matched.grade).toBe('matched');
+    expect(matched.stamp).toBe('matched');
+
+    // Fell short: well below the real wins.
+    const shortState = fabricatedState(scenario);
+    shortState.games.push(fakeRegularGame(1, scenario.teamId, opponentId, 90, 110));
+    shortState.games.push(fakeRegularGame(2, scenario.teamId, opponentId, 90, 110));
+    const fellShort = rewriteFidelity(shortState, scenario);
+    expect(fellShort.grade).toBe('fell-short');
+    expect(fellShort.stamp).toBeNull();
+    expect(fellShort.directiveMet).toBe(false);
+  });
+
+  test('revisionist champion unlocks takeover achievements', () => {
+    const scenario = fixtureScenario();
+    const fabricated = fabricatedState(scenario);
+    const state: RewriteRunState = fabricated;
+    state.status = 'completed';
+    state.completedRegularSlots = 82;
+    state.coaching = { ...state.coaching, systemId: 'pace-and-space' };
+    state.playoffs = { series: [], championTeamId: scenario.teamId, userFinish: 'champion' };
+    const fidelity = rewriteFidelity(state, scenario);
+    expect(fidelity.champion).toBe(true);
+    expect(fidelity.revisionist).toBe(true);
+    expect(fidelity.banner).toBe(true);
+    const ids = evaluateRewriteAchievements(state, scenario).map((unlock) => unlock.id);
+    expect(ids).toContain('rewrite-takeover');
+    expect(ids).toContain('rewrite-revisionist');
+    expect(ids).toContain('rewrite-banner');
+    for (const unlock of evaluateRewriteAchievements(state, scenario)) {
+      expect(unlock.evidence.length).toBeLessThanOrEqual(250);
+    }
+  });
+});

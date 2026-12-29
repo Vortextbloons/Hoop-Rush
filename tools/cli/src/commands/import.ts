@@ -7,6 +7,7 @@ import {
   manifest,
   pools,
   ratings,
+  rewriteCatalog,
   runPythonFetch,
 } from '@hoop-rush/importer';
 import { makeReport, EXIT_USAGE_OR_DATA_ERROR, type CliReport } from '../report.ts';
@@ -144,6 +145,29 @@ export function importFullCourtHealth(args: {
     );
   }
 }
+export function importRewriteCatalog(): CliReport {
+  try {
+    const result = rewriteCatalog.writeRewriteCatalog();
+    return makeReport(
+      'import rewrite-catalog',
+      {},
+      {
+        details: [
+          `wrote ${result.path}`,
+          `${String(result.scenarioCount)} scenarios, ${String(result.playerCount)} players, ${String(Math.round(result.bytes / 1024))} KB`,
+          `sha256 ${result.contentHash}`,
+        ],
+      },
+    );
+  } catch (error) {
+    return usageFailure(
+      'import rewrite-catalog',
+      {},
+      `rewrite catalog failed: ${(error as Error).message}`,
+    );
+  }
+}
+
 export function importManifest(): CliReport {
   try {
     manifest.run();

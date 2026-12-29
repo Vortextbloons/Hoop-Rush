@@ -6,40 +6,16 @@ import type {
   ChallengeJobEvents,
   ChallengeJobSimulationInput,
 } from '@hoop-rush/application/challenge';
+import { FakeWorker } from '#lib/testing/fake-worker.js';
 import { ChallengeWorkerJob } from './challenge-job';
 
-class FakeWorker {
-  onmessage: ((event: MessageEvent<unknown>) => void) | null = null;
-  onerror: ((event: ErrorEvent) => void) | null = null;
-  posted: { requestId?: string; type?: string }[] = [];
-  terminated = false;
+type PostedRequest = { requestId?: string; type?: string };
 
-  postMessage(message: unknown): void {
-    this.posted.push(message as { requestId?: string; type?: string });
-  }
-
-  terminate(): void {
-    this.terminated = true;
-  }
-
-  emit(message: unknown): void {
-    this.onmessage?.({ data: message } as MessageEvent<unknown>);
-  }
-
-  crash(): void {
-    this.onerror?.(new Event('error') as ErrorEvent);
-  }
-
-  asWorker(): Worker {
-    return this as unknown as Worker;
-  }
-}
-
-function buildHarness(): { job: ChallengeWorkerJob; workers: FakeWorker[] } {
-  const workers: FakeWorker[] = [];
+function buildHarness(): { job: ChallengeWorkerJob; workers: FakeWorker<PostedRequest>[] } {
+  const workers: FakeWorker<PostedRequest>[] = [];
   const job = new ChallengeWorkerJob({
     createWorker: () => {
-      const worker = new FakeWorker();
+      const worker = new FakeWorker<PostedRequest>();
       workers.push(worker);
       return worker.asWorker();
     },
@@ -47,7 +23,7 @@ function buildHarness(): { job: ChallengeWorkerJob; workers: FakeWorker[] } {
   return { job, workers };
 }
 
-function workerAt(workers: FakeWorker[], index: number): FakeWorker {
+function workerAt(workers: FakeWorker<PostedRequest>[], index: number): FakeWorker<PostedRequest> {
   const worker = workers[index];
   if (worker === undefined) throw new Error(`missing fake worker ${String(index)}`);
   return worker;

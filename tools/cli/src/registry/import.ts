@@ -7,6 +7,7 @@ import {
   importManifest,
   importPools,
   importRatings,
+  importRewriteCatalog,
   importRunAll,
 } from '../commands/import.ts';
 
@@ -73,6 +74,13 @@ export const importCommands: CommandSpec[] = [
                          cached derivation, or reuse a matching pinned asset when
                          local evidence is absent. --profiles <path> --evidence <path>`,
     run: (args) => importFullCourtHealth(pick(args, ['profiles', 'evidence'])),
+  },
+  {
+    name: 'import rewrite-catalog',
+    options: {},
+    help: `  import rewrite-catalog Package the six Rewrite scenarios with real rosters,
+                         era rules, historical team names, and real benchmarks`,
+    run: () => importRewriteCatalog(),
   },
   {
     name: 'import freeze',

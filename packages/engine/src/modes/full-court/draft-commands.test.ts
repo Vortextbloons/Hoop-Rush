@@ -29,55 +29,14 @@ import {
 } from './draft-catalog.ts';
 import { adaptSourceCatalog, buildCatalogIndex } from '../shared/catalog.ts';
 import { fullCourtStateDigest } from './state-digest.ts';
-import { fullCourtTestSetup, type FullCourtTestSetup } from './draft-test-support.ts';
-
-function commandId(prefix: string, revision: number) {
-  return commandIdSchema.parse(`${prefix}-${String(revision)}`);
-}
-
-function cheapest(setup: FullCourtTestSetup, overall = 60, slot = 'PG') {
-  const player = (setup.index.bySlot.get(slot as never) ?? []).find(
-    (entry) => entry.originalOverall === overall,
-  );
-  if (player === undefined) throw new Error(`missing ${slot} ${String(overall)}`);
-  return { player, salaryDollars: fullCourtSalaryDollarsOf(player) };
-}
-
-function pick(
-  setup: FullCourtTestSetup,
-  state: FullCourtDraftState,
-  overall = 60,
-  slot = 'PG',
-): FullCourtDraftState {
-  const { player } = cheapest(setup, overall, slot);
-  const outcome = applyFullCourtCommand(
-    state,
-    {
-      command: 'pick-full-court-player',
-      commandId: commandId(`cmd-pick-${String(state.revision)}`, state.revision),
-      runId: state.runId,
-      expectedRevision: state.revision,
-      playerVersionId: player.playerVersionId,
-    },
-    { index: setup.index },
-  );
-  expect(outcome.result.status).toBe('accepted');
-  return outcome.state;
-}
-
-function sixPickState(setup: FullCourtTestSetup, money = FULL_COURT_DEFAULT_MONEY) {
-  let state = createFullCourtDraftState({ ...setup.createCommand, money }, setup.index);
-  const entries: Array<{ slot: string; overall: number }> = [
-    { slot: 'PG', overall: 60 },
-    { slot: 'SG', overall: 60 },
-    { slot: 'SF', overall: 60 },
-    { slot: 'PF', overall: 60 },
-    { slot: 'C', overall: 60 },
-    { slot: 'PG', overall: 62 },
-  ];
-  for (const entry of entries) state = pick(setup, state, entry.overall, entry.slot);
-  return state;
-}
+import {
+  cheapest,
+  commandId,
+  pick,
+  sixPickState,
+  fullCourtTestSetup,
+  type FullCourtTestSetup,
+} from './draft-test-support.ts';
 
 describe('full court create', () => {
   it('creates a drafting state with no picks and no spending', () => {

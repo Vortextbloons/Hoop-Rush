@@ -138,9 +138,6 @@ export const HAVOC_SPECIALIST_CATEGORY_TENDENCIES: Readonly<
   athleticism: ['transitionRate', 'cutRate'],
 };
 
-export const HAVOC_SCORING_RATING_FIELDS: readonly HavocRatingField[] =
-  HAVOC_SPECIALIST_CATEGORY_RATINGS.scoring;
-
 export const havocProfileOperationSchema = z.discriminatedUnion('op', [
   z.object({
     op: z.literal('raise-rating'),

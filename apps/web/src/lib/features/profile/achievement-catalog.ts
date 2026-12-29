@@ -1,8 +1,10 @@
 import {
   FULL_COURT_ACHIEVEMENT_CATALOG,
+  REWRITE_ACHIEVEMENT_CATALOG,
   type AchievementUnlock,
   type FullCourtAchievementCategory,
   type FullCourtAchievementId,
+  type RewriteAchievementId,
 } from '@hoop-rush/data-contracts';
 import {
   ArrowDown,
@@ -73,7 +75,8 @@ export type AchievementCategory =
   | 'full-court-coaching'
   | 'full-court-injuries'
   | 'full-court-championship'
-  | 'full-court-front-office';
+  | 'full-court-front-office'
+  | 'rewrite';
 
 export type AchievementRarity = 'rare' | 'epic' | 'legendary' | 'mythic';
 
@@ -106,6 +109,43 @@ function fullCourtEntry<const Icon extends Component<{ class?: string }>>(
     rarity: definition.rarity,
   } as const;
 }
+
+const REWRITE_ACHIEVEMENT_ICONS: Record<RewriteAchievementId, typeof Trophy> = {
+  'rewrite-takeover': Trophy,
+  'rewrite-matched-history': CalendarCheck,
+  'rewrite-rewrote-history': Sparkles,
+  'rewrite-record-breaker': TrendingUp,
+  'rewrite-peak-title': Crown,
+  'rewrite-revisionist': RefreshCcw,
+  'rewrite-rookie-of-the-year': Star,
+  'rewrite-banner': Landmark,
+  'rewrite-coach-of-the-year': ClipboardList,
+  'rewrite-dominant-postseason': Flame,
+};
+
+function rewriteEntry<const Id extends RewriteAchievementId>(id: Id) {
+  const definition = REWRITE_ACHIEVEMENT_CATALOG[id];
+  return {
+    name: definition.name,
+    description: definition.description,
+    category: 'rewrite',
+    icon: REWRITE_ACHIEVEMENT_ICONS[id],
+    rarity: definition.rarity,
+  } as const;
+}
+
+const rewriteCatalog = {
+  'rewrite-takeover': rewriteEntry('rewrite-takeover'),
+  'rewrite-matched-history': rewriteEntry('rewrite-matched-history'),
+  'rewrite-rewrote-history': rewriteEntry('rewrite-rewrote-history'),
+  'rewrite-record-breaker': rewriteEntry('rewrite-record-breaker'),
+  'rewrite-peak-title': rewriteEntry('rewrite-peak-title'),
+  'rewrite-revisionist': rewriteEntry('rewrite-revisionist'),
+  'rewrite-rookie-of-the-year': rewriteEntry('rewrite-rookie-of-the-year'),
+  'rewrite-banner': rewriteEntry('rewrite-banner'),
+  'rewrite-coach-of-the-year': rewriteEntry('rewrite-coach-of-the-year'),
+  'rewrite-dominant-postseason': rewriteEntry('rewrite-dominant-postseason'),
+} satisfies Record<RewriteAchievementId, AchievementCatalogEntry>;
 
 const fullCourtCatalog = {
   'bench-mob': fullCourtEntry('bench-mob', Sparkles),
@@ -541,4 +581,5 @@ export const achievementCatalog = {
     icon: Repeat2,
   },
   ...fullCourtCatalog,
+  ...rewriteCatalog,
 } satisfies Record<AchievementUnlock['id'], AchievementCatalogEntry>;

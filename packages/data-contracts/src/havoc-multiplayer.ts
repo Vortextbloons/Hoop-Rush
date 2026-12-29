@@ -25,7 +25,6 @@ import {
   stringVersionLockFields,
   type SharedRoomTransport,
 } from './multiplayer-room.ts';
-import { durableRoomErrorCodeValues } from './schema-primitives.ts';
 import { havocBattleResultSchema, havocBattleTapeSchema } from './havoc-battle.ts';
 import {
   HAVOC_CURATED_RATING_BANDS,
@@ -546,8 +545,6 @@ export const havocMultiplayerTransientEventSchema = z.discriminatedUnion('kind',
   }),
 ]);
 export type HavocMultiplayerTransientEvent = z.infer<typeof havocMultiplayerTransientEventSchema>;
-
-export const havocMultiplayerErrorCodeSchema = z.enum(durableRoomErrorCodeValues);
 
 const havocMultiplayerRoomIdSchema = z.string().min(1).max(64);
 const havocMultiplayerGameNumberSchema = z

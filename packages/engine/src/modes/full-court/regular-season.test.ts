@@ -1,28 +1,21 @@
 import { expect, test } from 'bun:test';
 import {
-  CAP_RUSH_FRANCHISE_ALIGNMENT,
   CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
-  FULL_COURT_DEFAULT_MONEY,
   FULL_COURT_DEFAULT_COACHING_PLAN,
   FULL_COURT_HEALTH_PROFILE_VERSION,
   FULL_COURT_HEALTH_VERSION,
-  commandIdSchema,
   contentHashSchema,
-  franchiseIdSchema,
   fullCourtCoachingPlanSchema,
   fullCourtSeasonCheckpointSchema,
-  playerVersionId,
   type FullCourtCoachingRule,
   type FullCourtHealthProfileSet,
   type FullCourtSeasonScore,
 } from '@hoop-rush/data-contracts';
-import { DEFAULT_ERA_SIM_PROFILE, capRushTestCatalogSource } from '@hoop-rush/test-fixtures';
+import { DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
 import { createEngineContext } from '../../sim/kernel.ts';
 import { defaultFullCourtCoachingRotation } from './coaching.ts';
 import { fullCourtEffectiveRatings, fullCourtPayrollDollars } from './draft-economy.ts';
-import { fullCourtDraftIndexOf } from './draft-catalog.ts';
-import { applyFullCourtCommand, createFullCourtDraftState } from './draft-commands.ts';
-import { fullCourtTestSetup } from './draft-test-support.ts';
+import { fullCourtTestPreparedSeason as preparedSeason } from './draft-test-support.ts';
 import { checkFullCourtGameResult } from './game.ts';
 import {
   buildFullCourtRegularSeason,
@@ -48,70 +41,6 @@ import {
   type FullCourtSeasonLock,
   type FullCourtSeasonSlotOptions,
 } from './season-slot.ts';
-
-function preparedSeason() {
-  const setup = fullCourtTestSetup({ overalls: [70, 71, 72, 73, 74, 75] });
-  const field = CAP_RUSH_FRANCHISE_ALIGNMENT.map(({ franchiseId }) => ({
-    teamId: franchiseId,
-    displayName: franchiseId,
-  }));
-  const catalog = {
-    ...setup.catalog,
-    candidates: field.flatMap(({ teamId }) =>
-      setup.catalog.candidates.map((player) => ({
-        ...player,
-        franchiseId: franchiseIdSchema.parse(teamId),
-        playerVersionId: playerVersionId(player.playerId, teamId, player.eraId, player.seasonKey),
-      })),
-    ),
-  };
-  const catalogSource = capRushTestCatalogSource(catalog);
-  const index = fullCourtDraftIndexOf(catalog, catalogSource);
-  let draft = createFullCourtDraftState(
-    {
-      ...setup.createCommand,
-      catalog: catalogSource,
-      money: { ...FULL_COURT_DEFAULT_MONEY, capLineDollars: 0, firstApronDollars: 0 },
-    },
-    index,
-    { pool: 'open' },
-  );
-  const chosen = setup.catalog.candidates.filter((player) => player.positions.primary === 'PG');
-  for (const candidate of chosen) {
-    const outcome = applyFullCourtCommand(
-      draft,
-      {
-        command: 'pick-full-court-player',
-        commandId: commandIdSchema.parse(`pick-${String(draft.revision)}`),
-        runId: draft.runId,
-        expectedRevision: draft.revision,
-        playerVersionId: candidate.playerVersionId,
-      },
-      { index },
-    );
-    expect(outcome.result.status).toBe('accepted');
-    draft = outcome.state;
-  }
-  draft = applyFullCourtCommand(
-    draft,
-    {
-      command: 'finish-full-court-draft',
-      commandId: commandIdSchema.parse('finish'),
-      runId: draft.runId,
-      expectedRevision: draft.revision,
-    },
-    { index },
-  ).state;
-
-  const season = buildFullCourtRegularSeason({
-    draft,
-    field,
-    catalog,
-    catalogSource,
-    profile: DEFAULT_ERA_SIM_PROFILE,
-  });
-  return { season, chosen, draft, field, catalog, catalogSource };
-}
 
 test('sandbox skips apron rating penalties even when payroll exceeds both aprons', () => {
   const { draft, field, catalog, catalogSource, chosen, season: regular } = preparedSeason();

@@ -18,30 +18,8 @@ import {
   simulateHavocGame,
 } from '@hoop-rush/engine';
 import { buildHavocGameResult, buildHavocLockedInputs } from '@hoop-rush/test-fixtures';
+import { FakeWorker } from '#lib/testing/fake-worker.js';
 import { HavocRunner, type HavocBatchHandlers } from './havoc-runner';
-
-class FakeWorker {
-  onmessage: ((event: MessageEvent<unknown>) => void) | null = null;
-  onerror: (() => void) | null = null;
-  posted: unknown[] = [];
-  terminated = false;
-
-  postMessage(message: unknown): void {
-    this.posted.push(message);
-  }
-
-  terminate(): void {
-    this.terminated = true;
-  }
-
-  emit(message: unknown): void {
-    this.onmessage?.({ data: message } as MessageEvent<unknown>);
-  }
-
-  asWorker(): Worker {
-    return this as unknown as Worker;
-  }
-}
 
 function buildRequest(overrides: Record<string, unknown> = {}): HavocWorkerSimulateRequest {
   return havocWorkerSimulateRequestSchema.parse({

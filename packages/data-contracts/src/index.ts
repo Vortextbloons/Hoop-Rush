@@ -113,3 +113,6 @@ export * from './cap-rush-multiplayer-worker.ts';
 export { ROOM_PROTOCOL_VERSION, describeLegacyRoomRejection } from './multiplayer-protocol.ts';
 
 export * from './command-commit.ts';
+export * from './rewrite.ts';
+export * from './rewrite-achievements.ts';
+export * from './loaders/rewrite-catalog.ts';

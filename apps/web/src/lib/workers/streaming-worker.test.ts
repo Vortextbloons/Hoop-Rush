@@ -1,38 +1,12 @@
 /* eslint-disable @typescript-eslint/await-thenable, @typescript-eslint/no-confusing-void-expression -- bun-types@1.4.4 declares .resolves/.rejects matchers as void; Bun docs require awaiting them */
 import { describe, expect, it } from 'bun:test';
+import { FakeWorker } from '#lib/testing/fake-worker.js';
 import { StreamingWorkerRunner, type StreamingWorkerSpec } from './streaming-worker.js';
 
 interface StubMessage {
   requestId: string;
   kind: 'tick' | 'done' | 'fail';
   value?: number;
-}
-
-class FakeWorker {
-  onmessage: ((event: MessageEvent<unknown>) => void) | null = null;
-  onerror: ((event: ErrorEvent) => void) | null = null;
-  posted: unknown[] = [];
-  terminated = false;
-
-  postMessage(message: unknown): void {
-    this.posted.push(message);
-  }
-
-  terminate(): void {
-    this.terminated = true;
-  }
-
-  emit(data: unknown): void {
-    this.onmessage?.({ data } as MessageEvent<unknown>);
-  }
-
-  crash(): void {
-    this.onerror?.(new Event('error') as ErrorEvent);
-  }
-
-  asWorker(): Worker {
-    return this as unknown as Worker;
-  }
 }
 
 function stubSpec(overrides: Partial<StreamingWorkerSpec<StubMessage>> = {}): {

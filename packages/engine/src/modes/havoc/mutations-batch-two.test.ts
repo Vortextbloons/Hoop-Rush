@@ -1,19 +1,14 @@
-import { RIM_ATTACK } from './runtime-test-support.ts';
 import { describe, expect, it } from 'bun:test';
-import type {
-  HavocEvent,
-  HavocScoringEntry,
-  SimulationRatings,
-  SimulationTendencies,
-} from '@hoop-rush/data-contracts';
-import { SIMULATION_RATINGS, SIMULATION_TENDENCIES } from '@hoop-rush/data-contracts';
+import type { SimulationTendencies } from '@hoop-rush/data-contracts';
 import { applyHavocMutationPackage } from './transform.ts';
-import { buildHavocSourcePlayer } from '@hoop-rush/test-fixtures';
 import {
+  RIM_ATTACK,
   buildScenarioTeam,
+  entryOf,
+  eventsOf,
   runScenario,
   searchScenario,
-  type ScenarioRun,
+  sourceWith,
   type ScenarioSlot,
 } from './runtime-test-support.ts';
 
@@ -52,30 +47,6 @@ function slot(
 
 function plainSlots(): ScenarioSlot[] {
   return [slot('PG', []), slot('SG', []), slot('SF', []), slot('PF', []), slot('C', [])];
-}
-
-function sourceWith(
-  overrides: {
-    ratings?: Partial<SimulationRatings>;
-    tendencies?: Partial<SimulationTendencies>;
-  } = {},
-) {
-  return buildHavocSourcePlayer({
-    profile: {
-      ratings: { ...SIMULATION_RATINGS, ...overrides.ratings },
-      tendencies: { ...SIMULATION_TENDENCIES, ...overrides.tendencies },
-    },
-    physical: { heightInches: 76, weightLbs: 200 },
-  });
-}
-
-function eventsOf(run: ScenarioRun, kind: HavocEvent['kind']): HavocEvent[] {
-  return run.tape.events.filter((event) => event.kind === kind);
-}
-
-function entryOf(run: ScenarioRun, sequence: number | null): HavocScoringEntry | undefined {
-  if (sequence === null) return undefined;
-  return run.tape.scoring.find((entry) => entry.sequence === sequence);
 }
 
 describe('new tier-1 mutations', () => {

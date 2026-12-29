@@ -14,7 +14,6 @@ import {
   type FixedFiveCommandReceipt,
   type FixedFiveMultiplayerTransport,
   type FixedFiveParticipantId,
-  type FixedFiveRoomMembership,
   type FixedFiveRoomSettings,
   type FixedFiveRoomSnapshot,
   type FixedFiveVerificationReceipt,
@@ -22,14 +21,11 @@ import {
   contentHashSchema,
 } from '@hoop-rush/data-contracts';
 import {
-  createInMemoryRoomStore,
-  type InMemoryRoomRecord,
-} from '../multiplayer/in-memory-room-store.ts';
+  createInMemoryRoomRuntime,
+  type InMemoryRuntimeRecord,
+} from '../multiplayer/in-memory-room-runtime.ts';
 import {
-  allocateInMemoryRoom,
-  baseRoomRecord,
   commandReceipt,
-  createRoomTransportMechanics,
   nowIso,
   ordinalTimeoutCommandId,
   otherParticipantId,
@@ -40,14 +36,12 @@ import { isDuelBroadcastRoom, isShared82BroadcastRoom } from './room-capabilitie
 import {
   autopickFallback,
   broadcastReadiness,
-  createRoomCommandRouter,
   emptyGameVotes,
   membersReadyForGame,
   ORDINAL_ROOM_REJECTION_CODES,
   recordGameConfirmation,
   recordGameProposal,
   verifiedGameResult,
-  type InMemoryCommandRoom,
   type InMemoryFallbackCommitment,
   type InMemoryGameVotes,
 } from '../multiplayer/in-memory-series-room.ts';
@@ -109,45 +103,23 @@ function sandboxPickerForSnapshot(
   if (!snapshot.rootSeed) throw new Error('sandbox snake room is missing a root seed');
   return sandboxPicker(snapshot.rootSeed, pickOrdinal);
 }
-type FixedFiveOutboundCommand = Omit<FixedFiveCommand, 'ordinal'> & {
-  ordinal?: number;
-  expectedRevision?: number;
-};
-
-interface RoomRecord
-  extends
-    InMemoryRoomRecord<
-      FixedFiveRoomSnapshot,
-      never,
-      FixedFiveVerificationReceipt,
-      InMemoryFallbackCommitment<FixedFiveCommandPayload>
-    >,
-    InMemoryCommandRoom<FixedFiveRoomSnapshot, FixedFiveCommand> {
+interface FixedFiveFields {
   gameState: InMemoryGameVotes;
 }
+
+type RoomRecord = InMemoryRuntimeRecord<
+  FixedFiveRoomSnapshot,
+  never,
+  FixedFiveVerificationReceipt,
+  InMemoryFallbackCommitment<FixedFiveCommandPayload>,
+  FixedFiveCommand,
+  FixedFiveFields
+>;
 export function createInMemoryFixedFiveTransport(options: {
   clock: () => number;
   random: { seed: string } | { rng: () => number } | { bytes: (length: number) => Uint8Array };
 }): FixedFiveMultiplayerTransport {
   const clock = options.clock;
-  const store = createInMemoryRoomStore<
-    FixedFiveRoomSnapshot,
-    never,
-    FixedFiveVerificationReceipt,
-    InMemoryFallbackCommitment<FixedFiveCommandPayload>,
-    RoomRecord
-  >({
-    clock,
-    random: options.random,
-    roomIdPrefix: 'ff-',
-    codeTtlMs: FIXED_FIVE_CODE_TTL_MS,
-    codeSchema: fixedFiveRoomCodeSchema,
-    challengePrefix: 'ff-challenge-',
-    challengeBytes: 24,
-    codeExhaustedMessage: 'in-memory fixed-five: code space exhausted',
-    clearCode: (snapshot) =>
-      snapshot.codeActive ? { ...snapshot, codeActive: false, code: null } : snapshot,
-  });
   function touchDeadline(record: RoomRecord, payload: FixedFiveCommandPayload): void {
     const { snapshot } = record;
     const sandboxSnake = isSandboxSnakeRoom(snapshot.settings);
@@ -450,299 +422,271 @@ export function createInMemoryFixedFiveTransport(options: {
   type CreateInput = Omit<FixedFiveRoomSettings, 'schemaVersion' | 'timerPolicyVersion'> &
     Partial<Pick<FixedFiveRoomSettings, 'schemaVersion' | 'timerPolicyVersion'>>;
 
-  async function createRoom(settingsInput: CreateInput): Promise<{
-    snapshot: FixedFiveRoomSnapshot;
-    code: string;
-    membership: FixedFiveRoomMembership;
-  }> {
-    await Promise.resolve();
-    const now = store.claimCreateSlot();
-    const settings: FixedFiveRoomSettings = {
-      schemaVersion: FIXED_FIVE_ROOM_SCHEMA_VERSION,
-      timerPolicyVersion: 'fixed-five-autopick-v1',
-      ...settingsInput,
-      versions: settingsInput.versions,
-    };
-    const { roomId, code, rootSeed, codeExpiresAt, createdAt, expiresAt } = allocateInMemoryRoom(
-      store,
-      24 * 60 * 60 * 1000,
-      now,
-    );
-    const timeoutMs = fixedFiveTimeoutMsForMode(settings.mode);
-    const deadlineAt = new Date(now + timeoutMs).toISOString();
-    const snapshot: FixedFiveRoomSnapshot = {
-      roomId,
-      code,
-      codeActive: true,
-      settings,
-      phase: 'lobby',
-      revision: 0,
-      commandCount: 0,
-      digest: null,
-      members: [
-        {
-          participantId: 'p1',
-          online: true,
-          ready: false,
-          picksCommitted: 0,
-          locked: false,
-          nextGameReady: null,
-          lastSeenAt: createdAt,
-        },
-        {
-          participantId: 'p2',
-          online: false,
-          ready: false,
-          picksCommitted: 0,
-          locked: false,
-          nextGameReady: null,
-          lastSeenAt: null,
-        },
-      ],
-      rootSeed,
-      deadline: {
-        roomId,
-        cursor: 'lobby',
-        participantId: 'p1',
-        deadlineAt,
-        fallback: { kind: 'ready', ready: true },
-        pickOrdinal: 0,
-      },
-      series: null,
-      broadcast: null,
-      seasonBroadcast: null,
-      resultDigest: null,
-      confirmedDigest: null,
-      successorRoomId: null,
-      expiresAt,
-      createdAt,
-    };
-    const record: RoomRecord = {
-      ...baseRoomRecord({ snapshot, code, codeExpiresAt, now }),
-      commands: [],
-      commandRevisions: [],
-      payloadHashes: new Map(),
-      gameState: emptyGameVotes(),
-    };
-    store.add(roomId, record);
-    const membership: FixedFiveRoomMembership = { roomId, participantId: 'p1', code };
-    return { snapshot, code, membership };
-  }
-
-  const applyCommandCore = createRoomCommandRouter<
-    FixedFiveRoomSnapshot,
-    FixedFiveParticipantId,
-    FixedFiveCommand['commandId'],
-    FixedFiveCommand,
-    FixedFiveCommandPayload,
-    FixedFiveCommandReceipt,
-    string,
-    RoomRecord
-  >({
-    store,
-    clock,
-    commandIdSchema: fixedFiveCommandIdSchema,
-    accepted: (record) =>
-      record.commands.map((entry) => ({
-        commandId: entry.commandId,
-        actor: entry.actorParticipantId,
-        ordinal: entry.ordinal,
-      })),
-    admissionOrdinal: (command) => command.ordinal,
-    payloadSchema: (record, command): SafeParsedSchema<FixedFiveCommandPayload> => ({
-      safeParse: (value: unknown) => {
-        const parsed = fixedFiveCommandSchema.safeParse({
-          ...command,
-          payload: value,
-          ordinal: command.ordinal ?? record.commands.length,
-          schemaVersion: 1 as const,
-        });
-        return parsed.success ? { success: true, data: parsed.data.payload } : { success: false };
-      },
-    }),
-    codes: ORDINAL_ROOM_REJECTION_CODES,
-    maxPayloadBytes: FIXED_FIVE_ENVELOPE_MAX_BYTES,
-    rejectionReceipt: (record, commandId, rejectionCode) =>
-      commandReceipt(
-        record.snapshot.roomId,
-        commandId,
-        -1,
-        rejectionCode,
-        record.snapshot.revision,
-      ),
-    acceptedReceipt: (record, commandId, ordinal, revision) =>
-      commandReceipt(record.snapshot.roomId, commandId, ordinal ?? -1, null, revision),
-    onAdmissionRejected: ({ record, command, reason }) => {
-      if (reason === 'actor-mismatch' || reason === 'payload-mismatch') {
-        const existing = record.commands.find((c) => c.commandId === command.commandId);
-        return commandReceipt(
-          record.snapshot.roomId,
-          command.commandId,
-          existing?.ordinal ?? -1,
-          null,
-          record.snapshot.revision,
-        );
-      }
-      return null;
-    },
-    buildCommand: ({ record, commandId, actor, payload, ordinal }) => ({
-      schemaVersion: 1,
-      roomId: record.snapshot.roomId,
-      commandId,
-      ordinal,
-      actorParticipantId: actor,
-      payload,
-    }),
-    updateSnapshot: ({ record, revision }) => ({
-      ...record.snapshot,
-      commandCount: record.commands.length,
-      revision,
-      digest: null,
-    }),
-    applyPayload: ({ record, actor, payload }) => {
-      const sandboxSnake = isSandboxSnakeRoom(record.snapshot.settings);
-      const repositionAware = isRepositionAwareRoom(record.snapshot.settings);
-      if (
-        payload.kind === 'duel-reposition' &&
-        (record.snapshot.settings.mode !== 'duel' || !repositionAware)
-      ) {
-        return 'illegal-move';
-      }
-      if (payload.kind === 'sandbox-reposition' && sandboxSnake && !repositionAware) {
-        return 'illegal-move';
-      }
-      const pickedPayload =
-        payload.kind === 'sandbox-place' || payload.kind === 'timeout-autopick' ? payload : null;
-      if (sandboxSnake && pickedPayload) {
-        const priorPicks = record.commands.filter(
-          (entry) =>
-            entry.payload.kind === 'sandbox-place' || entry.payload.kind === 'timeout-autopick',
-        );
-        if (
-          priorPicks.some((entry) => {
-            if (
-              entry.payload.kind !== 'sandbox-place' &&
-              entry.payload.kind !== 'timeout-autopick'
-            ) {
-              return false;
-            }
-            if (entry.payload.playerId === pickedPayload.playerId) return true;
-            return (
-              !repositionAware &&
-              entry.actorParticipantId === actor &&
-              entry.payload.slotIndex === pickedPayload.slotIndex
-            );
-          })
-        ) {
-          return 'illegal-move';
-        }
-      }
-      if (
-        sandboxSnake &&
-        pickedPayload?.kind === 'sandbox-place' &&
-        record.snapshot.deadline &&
-        record.snapshot.deadline.participantId !== actor
-      ) {
-        return 'turn';
-      }
-      return planBroadcastCommand(record, { actorParticipantId: actor, payload });
-    },
-    afterSnapshot: ({ record, command }) => {
-      touchDeadline(record, command.payload);
-    },
-    afterAccepted: ({ record, command }) => {
-      if (
-        isDuelBroadcastRoom(record.snapshot.settings) &&
-        record.snapshot.series === null &&
-        duelDraftPickCount(record.commands) >= 10
-      ) {
-        initializeDuelSeries(record);
-      }
-      if (pendingBroadcast) {
-        const apply = pendingBroadcast;
-        pendingBroadcast = null;
-        apply(record, command);
-      }
-    },
-  });
-
-  async function applyCommand(command: FixedFiveOutboundCommand): Promise<FixedFiveCommandReceipt> {
-    await Promise.resolve();
-    return applyCommandCore(command);
-  }
-  const mechanics = createRoomTransportMechanics<
+  const runtime = createInMemoryRoomRuntime<
     FixedFiveRoomSnapshot,
     never,
     FixedFiveVerificationReceipt,
     InMemoryFallbackCommitment<FixedFiveCommandPayload>,
-    RoomRecord,
     FixedFiveCommand,
-    FixedFiveCommandPayload,
     FixedFiveCommandReceipt,
+    FixedFiveFields,
+    CreateInput,
+    undefined,
+    FixedFiveRoomSettings,
     string
   >({
-    store,
     clock,
-    markOnline: (snapshot, participantId, online, atIso) =>
-      withMemberPatch(snapshot, participantId, online ? { online, lastSeenAt: atIso } : { online }),
-    removeGuest: (snapshot, nextCode) => ({
-      ...snapshot,
-      code: nextCode,
-      codeActive: true,
-    }),
-    touchOnRemoveGuest: false,
-    findForSync: (roomId) => store.find(roomId),
-    syncCommands: (record, afterOrdinal) =>
-      record.commands.filter((command) => command.ordinal > afterOrdinal),
-    receiptSchema: fixedFiveVerificationReceiptSchema,
-    verificationOptions: {
-      foreignReceiptMessage: 'verification: receipt does not belong to the room',
+    random: options.random,
+    profile: {
+      roomIdPrefix: 'ff-',
+      codeTtlMs: FIXED_FIVE_CODE_TTL_MS,
+      codeSchema: fixedFiveRoomCodeSchema,
+      challengePrefix: 'ff-challenge-',
+      challengeBytes: 24,
+      codeExhaustedMessage: 'in-memory fixed-five: code space exhausted',
+      retentionMs: 24 * 60 * 60 * 1000,
+      clearCode: (snapshot) =>
+        snapshot.codeActive ? { ...snapshot, codeActive: false, code: null } : snapshot,
     },
-    buildFallback: ({ cursor, payload, deadline }) =>
-      autopickFallback({
-        cursor,
-        payload,
-        deadline,
-        payloadSchema: fixedFiveCommandPayloadSchema,
+    prepareCreate: (settingsInput): FixedFiveRoomSettings => ({
+      schemaVersion: FIXED_FIVE_ROOM_SCHEMA_VERSION,
+      timerPolicyVersion: 'fixed-five-autopick-v1',
+      ...settingsInput,
+      versions: settingsInput.versions,
+    }),
+    buildRoom: ({ prepared: settings, allocation }) => {
+      const { now, roomId, code, rootSeed, createdAt, expiresAt } = allocation;
+      const timeoutMs = fixedFiveTimeoutMsForMode(settings.mode);
+      const deadlineAt = new Date(now + timeoutMs).toISOString();
+      const snapshot: FixedFiveRoomSnapshot = {
+        roomId,
+        code,
+        codeActive: true,
+        settings,
+        phase: 'lobby',
+        revision: 0,
+        commandCount: 0,
+        digest: null,
+        members: [
+          {
+            participantId: 'p1',
+            online: true,
+            ready: false,
+            picksCommitted: 0,
+            locked: false,
+            nextGameReady: null,
+            lastSeenAt: createdAt,
+          },
+          {
+            participantId: 'p2',
+            online: false,
+            ready: false,
+            picksCommitted: 0,
+            locked: false,
+            nextGameReady: null,
+            lastSeenAt: null,
+          },
+        ],
+        rootSeed,
+        deadline: {
+          roomId,
+          cursor: 'lobby',
+          participantId: 'p1',
+          deadlineAt,
+          fallback: { kind: 'ready', ready: true },
+          pickOrdinal: 0,
+        },
+        series: null,
+        broadcast: null,
+        seasonBroadcast: null,
+        resultDigest: null,
+        confirmedDigest: null,
+        successorRoomId: null,
+        expiresAt,
+        createdAt,
+      };
+      const fields: FixedFiveFields = { gameState: emptyGameVotes() };
+      return { snapshot, fields };
+    },
+    commands: () => ({
+      commandIdSchema: fixedFiveCommandIdSchema,
+      accepted: (record) =>
+        record.commands.map((entry) => ({
+          commandId: entry.commandId,
+          actor: entry.actorParticipantId,
+          ordinal: entry.ordinal,
+        })),
+      admissionOrdinal: (command) => command.ordinal,
+      payloadSchema: (record, command): SafeParsedSchema<FixedFiveCommandPayload> => ({
+        safeParse: (value: unknown) => {
+          const parsed = fixedFiveCommandSchema.safeParse({
+            ...command,
+            payload: value,
+            ordinal: command.ordinal ?? record.commands.length,
+            schemaVersion: 1 as const,
+          });
+          return parsed.success ? { success: true, data: parsed.data.payload } : { success: false };
+        },
       }),
-    deadlineAt: (deadline) => deadline.deadlineAt,
-    timeoutCommandId: (deadline, commitment) =>
-      ordinalTimeoutCommandId(deadline.cursor, commitment.pickOrdinal),
-    submitTimeout: (record, commitment, commandId) =>
-      applyCommand({
+      codes: ORDINAL_ROOM_REJECTION_CODES,
+      maxPayloadBytes: FIXED_FIVE_ENVELOPE_MAX_BYTES,
+      rejectionReceipt: (record, commandId, rejectionCode) =>
+        commandReceipt(
+          record.snapshot.roomId,
+          commandId,
+          -1,
+          rejectionCode,
+          record.snapshot.revision,
+        ),
+      acceptedReceipt: (record, commandId, ordinal, revision) =>
+        commandReceipt(record.snapshot.roomId, commandId, ordinal ?? -1, null, revision),
+      onAdmissionRejected: ({ record, command, reason }) => {
+        if (reason === 'actor-mismatch' || reason === 'payload-mismatch') {
+          const existing = record.commands.find((c) => c.commandId === command.commandId);
+          return commandReceipt(
+            record.snapshot.roomId,
+            command.commandId,
+            existing?.ordinal ?? -1,
+            null,
+            record.snapshot.revision,
+          );
+        }
+        return null;
+      },
+      buildCommand: ({ record, commandId, actor, payload, ordinal }) => ({
         schemaVersion: 1,
         roomId: record.snapshot.roomId,
-        commandId: commandIdSchema.parse(commandId),
-        actorParticipantId: commitment.participantId,
-        payload: commitment.payload,
+        commandId,
+        ordinal,
+        actorParticipantId: actor,
+        payload,
       }),
-    rematch: {
-      phase: 'completed',
-      reuseSuccessor: false,
-      touch: false,
-      create: async (record) => {
-        const created = await createRoom({
-          mode: record.snapshot.settings.mode,
-          sourceMode: record.snapshot.settings.sourceMode,
-          variant: record.snapshot.settings.variant,
-          versions: record.snapshot.settings.versions,
-        });
-        return { snapshot: created.snapshot, code: created.code };
+      updateSnapshot: ({ record, revision }) => ({
+        ...record.snapshot,
+        commandCount: record.commands.length,
+        revision,
+        digest: null,
+      }),
+      applyPayload: ({ record, actor, payload }) => {
+        const sandboxSnake = isSandboxSnakeRoom(record.snapshot.settings);
+        const repositionAware = isRepositionAwareRoom(record.snapshot.settings);
+        if (
+          payload.kind === 'duel-reposition' &&
+          (record.snapshot.settings.mode !== 'duel' || !repositionAware)
+        ) {
+          return 'illegal-move';
+        }
+        if (payload.kind === 'sandbox-reposition' && sandboxSnake && !repositionAware) {
+          return 'illegal-move';
+        }
+        const pickedPayload =
+          payload.kind === 'sandbox-place' || payload.kind === 'timeout-autopick' ? payload : null;
+        if (sandboxSnake && pickedPayload) {
+          const priorPicks = record.commands.filter(
+            (entry) =>
+              entry.payload.kind === 'sandbox-place' || entry.payload.kind === 'timeout-autopick',
+          );
+          if (
+            priorPicks.some((entry) => {
+              if (
+                entry.payload.kind !== 'sandbox-place' &&
+                entry.payload.kind !== 'timeout-autopick'
+              ) {
+                return false;
+              }
+              if (entry.payload.playerId === pickedPayload.playerId) return true;
+              return (
+                !repositionAware &&
+                entry.actorParticipantId === actor &&
+                entry.payload.slotIndex === pickedPayload.slotIndex
+              );
+            })
+          ) {
+            return 'illegal-move';
+          }
+        }
+        if (
+          sandboxSnake &&
+          pickedPayload?.kind === 'sandbox-place' &&
+          record.snapshot.deadline &&
+          record.snapshot.deadline.participantId !== actor
+        ) {
+          return 'turn';
+        }
+        return planBroadcastCommand(record, { actorParticipantId: actor, payload });
       },
-    },
-  });
-
-  return {
-    ...mechanics,
-    create: createRoom,
-    async snapshot(roomId) {
-      await Promise.resolve();
-      return store.require(roomId).snapshot;
-    },
-    submitCommand: applyCommand,
-    async complete(roomId, receiptId) {
-      await Promise.resolve();
-      const record = store.require(roomId);
+      afterSnapshot: ({ record, command }) => {
+        touchDeadline(record, command.payload);
+      },
+      afterAccepted: ({ record, command }) => {
+        if (
+          isDuelBroadcastRoom(record.snapshot.settings) &&
+          record.snapshot.series === null &&
+          duelDraftPickCount(record.commands) >= 10
+        ) {
+          initializeDuelSeries(record);
+        }
+        if (pendingBroadcast) {
+          const apply = pendingBroadcast;
+          pendingBroadcast = null;
+          apply(record, command);
+        }
+      },
+    }),
+    mechanics: (ctx) => ({
+      markOnline: (snapshot, participantId, online, atIso) =>
+        withMemberPatch(
+          snapshot,
+          participantId,
+          online ? { online, lastSeenAt: atIso } : { online },
+        ),
+      removeGuest: (snapshot, nextCode) => ({
+        ...snapshot,
+        code: nextCode,
+        codeActive: true,
+      }),
+      touchOnRemoveGuest: false,
+      findForSync: (roomId) => ctx.store.find(roomId),
+      syncCommands: (record, afterOrdinal) =>
+        record.commands.filter((command) => command.ordinal > afterOrdinal),
+      receiptSchema: fixedFiveVerificationReceiptSchema,
+      verificationOptions: {
+        foreignReceiptMessage: 'verification: receipt does not belong to the room',
+      },
+      buildFallback: ({ cursor, payload, deadline }) =>
+        autopickFallback({
+          cursor,
+          payload,
+          deadline,
+          payloadSchema: fixedFiveCommandPayloadSchema,
+        }),
+      deadlineAt: (deadline) => deadline.deadlineAt,
+      timeoutCommandId: (deadline, commitment) =>
+        ordinalTimeoutCommandId(deadline.cursor, commitment.pickOrdinal),
+      submitTimeout: (record, commitment, commandId) =>
+        ctx.submitCommand({
+          schemaVersion: 1,
+          roomId: record.snapshot.roomId,
+          commandId: commandIdSchema.parse(commandId),
+          actorParticipantId: commitment.participantId,
+          payload: commitment.payload,
+        }),
+      rematch: {
+        phase: 'completed',
+        reuseSuccessor: false,
+        touch: false,
+        create: async (record) => {
+          const created = await ctx.createRoom({
+            mode: record.snapshot.settings.mode,
+            sourceMode: record.snapshot.settings.sourceMode,
+            variant: record.snapshot.settings.variant,
+            versions: record.snapshot.settings.versions,
+          });
+          return { snapshot: created.snapshot, code: created.code };
+        },
+      },
+    }),
+    complete: (record, receiptId) => {
       if (record.snapshot.phase === 'completed')
         return { completed: true, phase: record.snapshot.phase };
       if (record.snapshot.phase === 'integrity-failed' || record.snapshot.phase === 'expired')
@@ -770,12 +714,9 @@ export function createInMemoryFixedFiveTransport(options: {
         codeActive: false,
         revision: record.snapshot.revision + 1,
       };
-      store.emit(record);
       return { completed: true, phase: record.snapshot.phase };
     },
-    async fail(roomId) {
-      await Promise.resolve();
-      const record = store.require(roomId);
+    fail: (record) => {
       if (record.snapshot.phase === 'integrity-failed')
         return { failed: true, phase: record.snapshot.phase };
       if (record.snapshot.phase === 'completed' || record.snapshot.phase === 'expired')
@@ -806,8 +747,9 @@ export function createInMemoryFixedFiveTransport(options: {
         codeActive: false,
         revision: record.snapshot.revision + 1,
       };
-      store.emit(record);
       return { failed: true, phase: record.snapshot.phase };
     },
-  };
+  });
+
+  return runtime;
 }

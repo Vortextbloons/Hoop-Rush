@@ -3,6 +3,8 @@ import {
   FULL_COURT_MAX_GAME_LINEUP_FACTS,
   FULL_COURT_MAX_GAME_LINEUP_PAIRS,
   type FullCourtGameLineups,
+  type FullCourtPlayerGameStats,
+  type FullCourtSeasonScore,
 } from '@hoop-rush/data-contracts';
 import type {
   FullCourtGameLineupFacts,
@@ -14,10 +16,14 @@ import type {
 } from './game.ts';
 import { checkFullCourtGameResult } from './game.ts';
 import {
+  addLineupTotals,
   applyLineupPairDeltas,
+  emptyLineupTotals,
   lineupFactKey,
   lineupPairAccumulatorFor,
   lineupPairFactOf,
+  lineupPossessions,
+  rawLineupNetRatingPer100,
   type FullCourtLineupPairAccumulator,
   type FullCourtLineupRowAccumulator,
 } from './lineup-facts.ts';
@@ -42,6 +48,59 @@ export type FullCourtReportSide = 'home' | 'away';
 
 function oppositeSide(side: FullCourtReportSide): FullCourtReportSide {
   return side === 'home' ? 'away' : 'home';
+}
+
+type FullCourtScoreLike = Pick<FullCourtSeasonScore, 'homeTeamId' | 'awayTeamId' | 'outcome'>;
+
+export interface FullCourtUserGameView {
+  readonly userSide: FullCourtReportSide;
+  readonly opponentTeamId: string;
+  /** Zero for forfeits; played games carry the recorded side totals. */
+  readonly userPoints: number;
+  readonly opponentPoints: number;
+  /** Null only for a double forfeit; forfeits resolve to wins or losses otherwise. */
+  readonly won: boolean | null;
+}
+
+/** Orients a score for a participating user team; callers filter non-user games first. */
+export function fullCourtUserGameView(
+  score: FullCourtScoreLike,
+  userTeamId: string,
+): FullCourtUserGameView {
+  const userSide: FullCourtReportSide = score.homeTeamId === userTeamId ? 'home' : 'away';
+  const opponentTeamId = userSide === 'home' ? score.awayTeamId : score.homeTeamId;
+  if (score.outcome.kind === 'played') {
+    const userPoints = userSide === 'home' ? score.outcome.homePoints : score.outcome.awayPoints;
+    const opponentPoints =
+      userSide === 'home' ? score.outcome.awayPoints : score.outcome.homePoints;
+    return {
+      userSide,
+      opponentTeamId,
+      userPoints,
+      opponentPoints,
+      won: userPoints > opponentPoints,
+    };
+  }
+  const userForfeit = score.outcome.losingSides.includes(userSide);
+  const opponentForfeit = score.outcome.losingSides.includes(oppositeSide(userSide));
+  return {
+    userSide,
+    opponentTeamId,
+    userPoints: 0,
+    opponentPoints: 0,
+    won: userForfeit ? (opponentForfeit ? null : false) : true,
+  };
+}
+
+/** Visits home then away box lines for a played score that carries player stats. */
+export function forEachFullCourtPlayerStatLine(
+  score: FullCourtScoreLike,
+  visit: (teamId: string, line: FullCourtPlayerGameStats) => void,
+): void {
+  const { outcome } = score;
+  if (outcome.kind !== 'played' || outcome.playerStats === undefined) return;
+  for (const line of outcome.playerStats.home) visit(score.homeTeamId, line);
+  for (const line of outcome.playerStats.away) visit(score.awayTeamId, line);
 }
 
 /** Stable unordered identity for an on-court unit: sorted player ids joined with `|`. */
@@ -73,15 +132,9 @@ export function fullCourtLineupCoreRow(
     }
     return { playerId, displayName };
   });
-  const pacePossessions = (input.offensivePossessions + input.defensivePossessions) / 2;
-  const netRatingPer100 =
-    input.offensivePossessions === 0 || input.defensivePossessions === 0
-      ? null
-      : roundToTenth(
-          (input.pointsFor / input.offensivePossessions -
-            input.pointsAgainst / input.defensivePossessions) *
-            100,
-        );
+  const pacePossessions = lineupPossessions(input);
+  const rawNetRatingPer100 = rawLineupNetRatingPer100(input);
+  const netRatingPer100 = rawNetRatingPer100 === null ? null : roundToTenth(rawNetRatingPer100);
   return {
     key,
     playerIds: input.playerIds,
@@ -267,11 +320,7 @@ function accumulatorFor(
   const created: RowAccumulator = {
     playerIds: sorted,
     key,
-    seconds: 0,
-    offensivePossessions: 0,
-    defensivePossessions: 0,
-    pointsFor: 0,
-    pointsAgainst: 0,
+    ...emptyLineupTotals(),
   };
   rows.set(key, created);
   return created;
@@ -431,22 +480,8 @@ function verifyRows(
         );
       }
     }
-    const totals = rows.reduce(
-      (sum, row) => ({
-        seconds: sum.seconds + row.seconds,
-        offensivePossessions: sum.offensivePossessions + row.offensivePossessions,
-        defensivePossessions: sum.defensivePossessions + row.defensivePossessions,
-        pointsFor: sum.pointsFor + row.pointsFor,
-        pointsAgainst: sum.pointsAgainst + row.pointsAgainst,
-      }),
-      {
-        seconds: 0,
-        offensivePossessions: 0,
-        defensivePossessions: 0,
-        pointsFor: 0,
-        pointsAgainst: 0,
-      },
-    );
+    const totals = emptyLineupTotals();
+    for (const row of rows) addLineupTotals(totals, row);
     const failures: string[] = [];
     if (totals.seconds !== team.liveSeconds) failures.push('lineup seconds');
     if (totals.offensivePossessions !== team.box.possessions)
@@ -648,6 +683,8 @@ function lineupSummary(
   const lineupRows = lineupRowsOf(result, side, rows, threshold);
   const retained = lineupRows.slice(0, maxLineups);
   const dropped = lineupRows.slice(maxLineups);
+  const omittedTotals = emptyLineupTotals();
+  for (const row of dropped) addLineupTotals(omittedTotals, row);
   return {
     version: FULL_COURT_LINEUP_SUMMARY_VERSION,
     side,
@@ -666,11 +703,7 @@ function lineupSummary(
     })),
     omitted: {
       lineups: dropped.length,
-      seconds: dropped.reduce((total, row) => total + row.seconds, 0),
-      offensivePossessions: dropped.reduce((total, row) => total + row.offensivePossessions, 0),
-      defensivePossessions: dropped.reduce((total, row) => total + row.defensivePossessions, 0),
-      pointsFor: dropped.reduce((total, row) => total + row.pointsFor, 0),
-      pointsAgainst: dropped.reduce((total, row) => total + row.pointsAgainst, 0),
+      ...omittedTotals,
     },
     ...pairSummary,
   };

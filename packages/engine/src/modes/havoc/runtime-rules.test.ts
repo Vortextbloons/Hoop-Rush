@@ -1,17 +1,16 @@
-import { HIGH_USAGE } from './runtime-test-support.ts';
-import { RIM_ATTACK } from './runtime-test-support.ts';
 import { describe, expect, it } from 'bun:test';
-import type {
-  HavocEvent,
-  HavocScoringEntry,
-  SimulationRatings,
-  SimulationTendencies,
-} from '@hoop-rush/data-contracts';
+import type { SimulationRatings, SimulationTendencies } from '@hoop-rush/data-contracts';
 import {
+  HIGH_USAGE,
+  RIM_ATTACK,
   buildScenarioTeam,
+  entryOf,
+  eventsOf,
+  humanSlotMutation,
+  plainSlots,
   runScenario,
+  scenarioSlot,
   searchScenario,
-  type ScenarioRun,
   type ScenarioSlot,
 } from './runtime-test-support.ts';
 
@@ -21,42 +20,6 @@ const FOUL_MAGNET: Partial<SimulationTendencies> = {
   shotRate: 30,
   foulRate: 20,
 };
-
-function scenarioSlot(
-  slot: ScenarioSlot['slot'],
-  mutations: ScenarioSlot['mutations'],
-  overrides: Partial<ScenarioSlot> = {},
-): ScenarioSlot {
-  return { slot, mutations, ratings: RIM_ATTACK, tendencies: HIGH_USAGE, ...overrides };
-}
-
-function plainSlots(): ScenarioSlot[] {
-  return [
-    { slot: 'PG', mutations: [], ratings: RIM_ATTACK, tendencies: HIGH_USAGE },
-    { slot: 'SG', mutations: [], ratings: RIM_ATTACK, tendencies: HIGH_USAGE },
-    { slot: 'SF', mutations: [], ratings: RIM_ATTACK, tendencies: HIGH_USAGE },
-    { slot: 'PF', mutations: [], ratings: RIM_ATTACK, tendencies: HIGH_USAGE },
-    { slot: 'C', mutations: [], ratings: RIM_ATTACK, tendencies: HIGH_USAGE },
-  ];
-}
-
-function humanSlotMutation(
-  slot: ScenarioSlot['slot'],
-  mutation: ScenarioSlot['mutations'][number],
-): ScenarioSlot[] {
-  return plainSlots().map((entry) =>
-    entry.slot === slot ? scenarioSlot(slot, [mutation]) : entry,
-  );
-}
-
-function eventsOf(run: ScenarioRun, kind: HavocEvent['kind']): HavocEvent[] {
-  return run.tape.events.filter((event) => event.kind === kind);
-}
-
-function entryOf(run: ScenarioRun, sequence: number | null): HavocScoringEntry | undefined {
-  if (sequence === null) return undefined;
-  return run.tape.scoring.find((entry) => entry.sequence === sequence);
-}
 
 describe('havoc tier-2 rules', () => {
   it('cancels the first turnover of a half without an opposing steal', () => {

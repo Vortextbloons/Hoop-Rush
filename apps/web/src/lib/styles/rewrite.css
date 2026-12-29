@@ -1,0 +1,113 @@
+.rw-mode-root {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(1rem, 2.4vw, 2rem);
+  border: 1px solid #1f2b37;
+  border-radius: 1.05rem;
+  color-scheme: dark;
+  color: #f3efe6;
+  --rw-paper: #f3efe6;
+  --rw-muted: #9ba8b5;
+  --rw-real: #e7b04b;
+  --rw-sim: #f5f1e8;
+  --color-background: #0b1117;
+  --color-foreground: #f3efe6;
+  --color-card: #10161d;
+  --color-card-foreground: #f3efe6;
+  --color-popover: #0d141b;
+  --color-popover-foreground: #f3efe6;
+  --color-secondary: #151d26;
+  --color-secondary-foreground: #f3efe6;
+  --color-muted: #151d26;
+  --color-muted-foreground: #9ba8b5;
+  --color-surface-1: #10161d;
+  --color-surface-2: #151d26;
+  --color-surface-3: #1c2833;
+  --color-border: #26323e;
+  --color-line-soft: #26323e;
+  --color-line-strong: #33424f;
+  --color-border-strong: #33424f;
+  background:
+    radial-gradient(70% 38% at 50% -8%, rgb(231 176 75 / 0.07) 0%, transparent 62%),
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.018) 0 1px, transparent 1px 72px),
+    linear-gradient(180deg, #0b1117 0%, #090e13 100%);
+  box-shadow: 0 24px 60px -34px rgb(0 0 0 / 0.8);
+}
+
+.rw-mode-root::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: -1;
+  height: 3px;
+  background: linear-gradient(
+    90deg,
+    #e7b04b 0%,
+    #e7b04b 18%,
+    transparent 18%,
+    transparent 82%,
+    #f5f1e8 82%,
+    #f5f1e8 100%
+  );
+  opacity: 0.55;
+}
+
+/*
+ * Single-column grids keep their implicit track at minmax(auto, 1fr), which
+ * lets wide children (tab strips, long matchup rows, tables) push past the
+ * viewport on narrow screens. Component media queries still win on desktop.
+ */
+.rw-mode-root
+  :where(
+    .rw-shelf,
+    .rw-hub,
+    .rw-overview,
+    .rw-overview-main,
+    .rw-overview-side,
+    .rw-roster,
+    .rw-roster-layout,
+    .rw-coaching,
+    .rw-coaching-top,
+    .rw-coaching-grid,
+    .rw-league,
+    .rw-league-grid,
+    .rw-history,
+    .rw-history-main,
+    .rw-history-side,
+    .rw-report-page,
+    .rw-report-lower,
+    .rw-ceremony
+  ) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.rw-mode-root
+  :where(
+    .rw-shelf > *,
+    .rw-hub > *,
+    .rw-overview > *,
+    .rw-overview-main > *,
+    .rw-overview-side > *,
+    .rw-roster > *,
+    .rw-coaching > *,
+    .rw-league > *,
+    .rw-history > *,
+    .rw-report-page > *,
+    .rw-ceremony > *
+  ) {
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .rw-mode-root {
+    border-radius: 0.75rem;
+    padding: 0.95rem 0.85rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rw-mode-root * {
+    scroll-behavior: auto !important;
+  }
+}

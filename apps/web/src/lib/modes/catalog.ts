@@ -4,6 +4,14 @@ import type { ModeDefinition } from './types';
 
 export const modeCatalog: readonly ModeDefinition[] = [
   {
+    id: 'rewrite',
+    label: 'Rewrite',
+    description:
+      'Same team. Same season. Different ending. Take over a real NBA team, coach their actual 82-game season and playoffs, and get graded against what really happened.',
+    discovery: { homeOrder: 0, navigationOrder: 0, cta: 'Start a rewrite', accent: true },
+    solo: { href: '/rewrite', warmPlayersIndex: true },
+  },
+  {
     id: 'classic',
     label: 'Classic',
     description: '5 rounds. Each assigns a franchise + decade. One reroll each, then build.',

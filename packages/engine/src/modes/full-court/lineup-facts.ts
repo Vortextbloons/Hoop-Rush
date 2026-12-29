@@ -1,14 +1,58 @@
 import { FULL_COURT_TAPE_STAT_FIELDS } from '@hoop-rush/data-contracts';
 import type { FullCourtLineupPairFactRow, FullCourtTapePlayerDelta } from './game.ts';
 
-export interface FullCourtLineupRowAccumulator {
-  readonly key: string;
-  readonly playerIds: readonly string[];
+export interface FullCourtLineupTotals {
   seconds: number;
   offensivePossessions: number;
   defensivePossessions: number;
   pointsFor: number;
   pointsAgainst: number;
+}
+
+export interface FullCourtLineupRowAccumulator extends FullCourtLineupTotals {
+  readonly key: string;
+  readonly playerIds: readonly string[];
+}
+
+export function emptyLineupTotals(): FullCourtLineupTotals {
+  return {
+    seconds: 0,
+    offensivePossessions: 0,
+    defensivePossessions: 0,
+    pointsFor: 0,
+    pointsAgainst: 0,
+  };
+}
+
+export function addLineupTotals(
+  target: FullCourtLineupTotals,
+  source: FullCourtLineupTotals,
+): void {
+  target.seconds += source.seconds;
+  target.offensivePossessions += source.offensivePossessions;
+  target.defensivePossessions += source.defensivePossessions;
+  target.pointsFor += source.pointsFor;
+  target.pointsAgainst += source.pointsAgainst;
+}
+
+export function lineupPossessions(
+  totals: Pick<FullCourtLineupTotals, 'offensivePossessions' | 'defensivePossessions'>,
+): number {
+  return (totals.offensivePossessions + totals.defensivePossessions) / 2;
+}
+
+export function rawLineupNetRatingPer100(
+  totals: Pick<
+    FullCourtLineupTotals,
+    'offensivePossessions' | 'defensivePossessions' | 'pointsFor' | 'pointsAgainst'
+  >,
+): number | null {
+  if (totals.offensivePossessions === 0 || totals.defensivePossessions === 0) return null;
+  return (
+    (totals.pointsFor / totals.offensivePossessions -
+      totals.pointsAgainst / totals.defensivePossessions) *
+    100
+  );
 }
 
 export interface FullCourtLineupPairAccumulator {

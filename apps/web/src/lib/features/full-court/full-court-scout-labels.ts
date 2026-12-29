@@ -1,27 +1,7 @@
 import type { SimulationRatings, SimulationTendencies } from '@hoop-rush/data-contracts';
+import { PROFILE_RATING_LABELS } from '#lib/players/player-profile.js';
 
 export type ScoutField = keyof SimulationRatings | keyof SimulationTendencies;
-
-const RATING_LABELS: Readonly<Record<keyof SimulationRatings, string>> = {
-  insideScoring: 'Inside',
-  closeShot: 'Close',
-  midrange: 'Midrange',
-  threePoint: 'Three',
-  freeThrow: 'Free throw',
-  ballHandling: 'Handle',
-  passing: 'Passing',
-  offensiveIq: 'Off. IQ',
-  offensiveRebound: 'Off. reb',
-  defensiveRebound: 'Def. reb',
-  perimeterDefense: 'Perimeter',
-  interiorDefense: 'Interior',
-  steal: 'Steal',
-  block: 'Block',
-  defensiveIq: 'Def. IQ',
-  speed: 'Speed',
-  strength: 'Strength',
-  vertical: 'Vertical',
-};
 
 const TENDENCY_LABELS: Readonly<Record<keyof SimulationTendencies, string>> = {
   usageRate: 'Usage',
@@ -56,7 +36,7 @@ export function isScoutTendency(field: ScoutField): boolean {
 export function scoutFieldLabel(field: ScoutField): string {
   return field in TENDENCY_LABELS
     ? TENDENCY_LABELS[field as keyof SimulationTendencies]
-    : RATING_LABELS[field as keyof SimulationRatings];
+    : PROFILE_RATING_LABELS[field as keyof SimulationRatings];
 }
 
 /** Tendencies are rates, ratings stay on their 0–100 scale. */

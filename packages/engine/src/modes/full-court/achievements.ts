@@ -16,7 +16,7 @@ import {
   type SimulationPlayer,
 } from '@hoop-rush/data-contracts';
 import type { FullCourtAwardsBoard, FullCourtPlayerSeasonRow } from './awards.ts';
-import { fullCourtLineupKey } from './report.ts';
+import { fullCourtLineupKey, fullCourtUserGameView } from './report.ts';
 import type {
   FullCourtPostseasonUserOutcome,
   FullCourtSeasonBenchSummary,
@@ -121,51 +121,6 @@ interface LeagueTeamTotals {
   statsComplete: boolean;
 }
 
-function userSideOf(homeTeamId: string, awayTeamId: string, userTeamId: string): Side | null {
-  if (homeTeamId === userTeamId) return 'home';
-  if (awayTeamId === userTeamId) return 'away';
-  return null;
-}
-
-function winnerOf(outcome: FullCourtSeasonScore['outcome']) {
-  if (outcome.kind === 'played') {
-    return outcome.homePoints > outcome.awayPoints ? 'home' : 'away';
-  }
-  if (outcome.losingSides.length === 2) return null;
-  return outcome.losingSides[0] === 'home' ? 'away' : 'home';
-}
-
-function teamPointsOf(outcome: FullCourtSeasonScore['outcome'], side: Side): number {
-  if (outcome.kind !== 'played') return 0;
-  return side === 'home' ? outcome.homePoints : outcome.awayPoints;
-}
-
-function opponentPointsOf(outcome: FullCourtSeasonScore['outcome'], side: Side): number {
-  if (outcome.kind !== 'played') return 0;
-  return side === 'home' ? outcome.awayPoints : outcome.homePoints;
-}
-
-function playerStatsOf(
-  outcome: FullCourtSeasonScore['outcome'],
-  side: Side,
-): readonly FullCourtPlayerGameStats[] {
-  if (outcome.kind !== 'played' || outcome.playerStats === undefined) return [];
-  return outcome.playerStats[side];
-}
-
-function benchPointsOf(outcome: FullCourtSeasonScore['outcome'], side: Side): number | null {
-  if (outcome.kind !== 'played' || outcome.benchPoints === undefined) return null;
-  return outcome.benchPoints[side];
-}
-
-function factsOf(outcome: FullCourtSeasonScore['outcome']): FullCourtAchievementFacts | undefined {
-  return outcome.kind === 'played' ? outcome.achievementFacts : undefined;
-}
-
-function lineupsOf(outcome: FullCourtSeasonScore['outcome']): FullCourtGameLineups | undefined {
-  return outcome.kind === 'played' ? outcome.lineups : undefined;
-}
-
 function toUserGame(
   gameId: string,
   gameNumber: number,
@@ -179,8 +134,9 @@ function toUserGame(
   outcome: FullCourtSeasonScore['outcome'],
   userTeamId: string,
 ): UserGame | null {
-  const side = userSideOf(homeTeamId, awayTeamId, userTeamId);
-  if (side === null) return null;
+  if (homeTeamId !== userTeamId && awayTeamId !== userTeamId) return null;
+  const view = fullCourtUserGameView({ homeTeamId, awayTeamId, outcome }, userTeamId);
+  const playedOutcome = outcome.kind === 'played' ? outcome : null;
   return {
     gameId,
     gameNumber,
@@ -189,15 +145,15 @@ function toUserGame(
     round,
     seriesId,
     seriesOrdinal,
-    side,
-    won: winnerOf(outcome) === side,
-    played: outcome.kind === 'played',
-    teamPoints: teamPointsOf(outcome, side),
-    opponentPoints: opponentPointsOf(outcome, side),
-    playerStats: playerStatsOf(outcome, side),
-    benchPoints: benchPointsOf(outcome, side),
-    facts: factsOf(outcome),
-    lineups: lineupsOf(outcome),
+    side: view.userSide,
+    won: view.won === true,
+    played: playedOutcome !== null,
+    teamPoints: view.userPoints,
+    opponentPoints: view.opponentPoints,
+    playerStats: playedOutcome?.playerStats?.[view.userSide] ?? [],
+    benchPoints: playedOutcome?.benchPoints?.[view.userSide] ?? null,
+    facts: playedOutcome?.achievementFacts,
+    lineups: playedOutcome?.lineups,
   };
 }
 

@@ -12,6 +12,7 @@ const PLAYMAKING_WEIGHTS = {
   assistOpportunity: 0.25,
 } as const;
 const TEAM_BONUS = { win: 0.75, loss: -0.75 } as const;
+const CONSISTENCY_PENALTY = 0.08;
 
 export function shotsUsed(box: PlayerBoxScore): number {
   return box.fieldGoals.attempted + 0.44 * box.freeThrows.attempted;
@@ -51,6 +52,63 @@ export function mvpValue(box: PlayerBoxScore, baselineTs: number, won: boolean):
     (diagnostics ? PLAYMAKING_WEIGHTS.assistOpportunity * diagnostics.assistOpportunities : 0) +
     (won ? TEAM_BONUS.win : TEAM_BONUS.loss)
   );
+}
+
+export function leagueBaselineTrueShooting(totals: Iterable<LeaguePlayerTotals>): number {
+  let leaguePoints = 0;
+  let leagueShots = 0;
+  for (const entry of totals) {
+    leaguePoints += entry.totalPoints;
+    leagueShots += entry.totalShots;
+  }
+  return leagueShots > 0 ? leaguePoints / (2 * leagueShots) : 0.5;
+}
+
+export function leagueValueRanking(entry: LeaguePlayerTotals, baselineTs: number) {
+  const appearances = entry.games;
+  const meanValue = (entry.totalValueBase - baselineTs * entry.totalShots) / appearances;
+  const variance = Math.max(
+    0,
+    (entry.totalValueBaseSquared -
+      2 * baselineTs * entry.totalValueShots +
+      baselineTs * baselineTs * entry.totalShotsSquared) /
+      appearances -
+      meanValue * meanValue,
+  );
+  const standardDeviation = Math.sqrt(variance);
+  return {
+    appearances,
+    mvpScore: meanValue - CONSISTENCY_PENALTY * standardDeviation,
+    averageGameScore: entry.totalGameScore / appearances,
+    averageEfficiency: entry.totalTrueShooting / appearances,
+    consistency: standardDeviation,
+    averagePoints: entry.totalPoints / appearances,
+    averageRebounds: entry.totalRebounds / appearances,
+    averageAssists: entry.totalAssists / appearances,
+    averageSteals: entry.totalSteals / appearances,
+    averageBlocks: entry.totalBlocks / appearances,
+    averageCombined:
+      (entry.totalRebounds + entry.totalAssists + entry.totalSteals + entry.totalBlocks) /
+      appearances,
+  };
+}
+
+export type LeagueValueRanking = ReturnType<typeof leagueValueRanking>;
+
+export function compareLeagueValueRanking(
+  a: LeagueValueRanking & { playerId: string; teamId: string },
+  b: LeagueValueRanking & { playerId: string; teamId: string },
+): number {
+  if (b.mvpScore !== a.mvpScore) return b.mvpScore - a.mvpScore;
+  if (b.averageGameScore !== a.averageGameScore) {
+    return b.averageGameScore - a.averageGameScore;
+  }
+  if (b.averagePoints !== a.averagePoints) return b.averagePoints - a.averagePoints;
+  if (b.averageCombined !== a.averageCombined) {
+    return b.averageCombined - a.averageCombined;
+  }
+  const teamOrder = a.teamId.localeCompare(b.teamId);
+  return teamOrder !== 0 ? teamOrder : a.playerId.localeCompare(b.playerId);
 }
 
 export function emptyLeaguePlayerTotals(teamId: string, playerId: string): LeaguePlayerTotals {

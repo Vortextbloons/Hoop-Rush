@@ -7,24 +7,10 @@ import type {
 } from '@hoop-rush/data-contracts';
 import {
   HAVOC_OFFER_TARGET_RADIUS,
-  PLAYER_VERSION_ID_VERSION,
-  POSITION_NORMALIZATION_VERSION,
-  RATINGS_VERSION,
-  SEASON_DRAFT_CATALOG_VERSION,
-  SEASON_DURABILITY_VERSION,
-  SEASON_STAMINA_VERSION,
   havocClaimKeyOf,
   havocDraftCardSeed,
   havocDraftOfferSchema,
-  playerIdSchema,
-  playerVersionId,
-  seasonDraftCatalogSchema,
-  seasonDraftCandidateSchema,
-  seasonKeySchema,
-  seedFromString,
-  seedSchema,
 } from '@hoop-rush/data-contracts';
-import { buildSeasonDraftCandidate } from '@hoop-rush/test-fixtures';
 import { createRng } from '../../sim/rng.ts';
 import { HavocCatalogCoverageError } from './api.ts';
 import { AdaptHavocCatalog } from './catalog.ts';
@@ -33,6 +19,10 @@ import {
   buildHavocCatalogFixture,
   buildHavocCatalogSource,
   buildHavocEnvironmentFixture,
+  customCandidate,
+  customCatalog,
+  fillerCandidates,
+  testSeed,
 } from './havoc-test-support.ts';
 import { havocMutationDefinitionOf } from './mutations.ts';
 import { GenerateHavocOffer, drawHavocCardTier, enumerateHavocOverallWindows } from './offers.ts';
@@ -42,82 +32,13 @@ const environment = buildHavocEnvironmentFixture(fixture.adapted);
 
 const SLOT_ORDER: readonly Position[] = ['PG', 'SG', 'SF', 'PF', 'C'];
 
-function testSeed(value: string): Seed {
-  return seedSchema.parse(seedFromString(value));
-}
-
-function customCandidate(input: {
-  readonly playerId: string;
-  readonly seasonKey: string;
-  readonly franchiseId: string;
-  readonly index: number;
-  readonly playable: readonly [Position, ...Position[]];
-  readonly overall: number;
-}): SeasonDraftCandidate {
-  const base = buildSeasonDraftCandidate({
-    franchiseId: input.franchiseId,
-    eraId: '1990s',
-    index: input.index,
-  });
-  return seasonDraftCandidateSchema.parse({
-    ...base,
-    playerId: playerIdSchema.parse(input.playerId),
-    playerVersionId: playerVersionId(input.playerId, input.franchiseId, '1990s', input.seasonKey),
-    seasonKey: seasonKeySchema.parse(input.seasonKey),
-    displayName: input.playerId,
-    positions: {
-      primary: input.playable[0],
-      secondary: [],
-      playable: [...input.playable],
-      normalizationVersion: base.positions.normalizationVersion,
-    },
-    summaryRatings: {
-      overallRating: input.overall,
-      offenseRating: input.overall,
-      defenseRating: input.overall,
-    },
-  });
-}
-
-function customCatalog(candidates: readonly SeasonDraftCandidate[]): SeasonDraftCatalog {
-  const first = candidates[0];
-  if (first === undefined) throw new Error('custom catalog requires a candidate');
-  return seasonDraftCatalogSchema.parse({
-    schemaVersion: 1,
-    catalogVersion: SEASON_DRAFT_CATALOG_VERSION,
-    dataVersion: `m10-${RATINGS_VERSION}`,
-    ratingsVersion: RATINGS_VERSION,
-    positionNormalizationVersion: POSITION_NORMALIZATION_VERSION,
-    playerVersionIdVersion: PLAYER_VERSION_ID_VERSION,
-    staminaVersion: SEASON_STAMINA_VERSION,
-    durabilityVersion: SEASON_DURABILITY_VERSION,
-    pools: [
-      {
-        franchiseId: first.franchiseId,
-        eraId: first.eraId,
-        playerVersionIds: candidates.map((candidate) => candidate.playerVersionId),
-      },
-    ],
-    candidates: [...candidates],
-  });
-}
-
 function fillerClaims(): SeasonDraftCandidate[] {
-  const slots: readonly [Position, ...Position[]][] = [
-    ['SG', 'SF', 'PF', 'C'],
-    ['SF', 'PF', 'C'],
-    ['PF', 'C'],
-    ['C'],
-  ];
-  return slots.map((playable, index) =>
-    customCandidate({
-      playerId: `p-fill-${String(index)}`,
-      seasonKey: '1995-96',
-      franchiseId: 'lakers',
-      index: index + 10,
-      playable,
-      overall: 70,
-    }),
+  return fillerCandidates(
+    'p-fill',
+    [['SG', 'SF', 'PF', 'C'], ['SF', 'PF', 'C'], ['PF', 'C'], ['C']],
+    10,
+    70,
+    { franchise: 'lakers', overallStep: 0 },
   );
 }
 
@@ -151,15 +72,12 @@ function generateOffer(overrides: {
 }
 
 function allTierClaims(): SeasonDraftCandidate[] {
-  return Array.from({ length: 6 }, (_value, index) =>
-    customCandidate({
-      playerId: `p-weak-${String(index)}`,
-      seasonKey: '1995-96',
-      franchiseId: 'lakers',
-      index: index + 20,
-      playable: ['PG', 'SG', 'SF', 'PF', 'C'],
-      overall: 1,
-    }),
+  return fillerCandidates(
+    'p-weak',
+    Array.from({ length: 6 }, () => ['PG', 'SG', 'SF', 'PF', 'C'] as const),
+    20,
+    1,
+    { franchise: 'lakers', overallStep: 0 },
   );
 }
 

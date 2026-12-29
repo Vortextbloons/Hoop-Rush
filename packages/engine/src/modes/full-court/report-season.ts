@@ -12,9 +12,17 @@ import {
   FULL_COURT_LINEUP_SAMPLE_POSSESSIONS,
   fullCourtLineupKey,
   fullCourtLineupCoreRow,
+  fullCourtUserGameView,
   type FullCourtCompletedGameFacts,
   type FullCourtReportedPlayer,
+  type FullCourtUserGameView,
 } from './report.ts';
+import {
+  addLineupTotals,
+  emptyLineupTotals,
+  lineupPossessions,
+  type FullCourtLineupTotals,
+} from './lineup-facts.ts';
 
 /**
  * Bounded season-completion summary for Full Court.
@@ -245,10 +253,8 @@ export interface FullCourtSeasonStatsInput {
 interface UserRegularGame {
   readonly gameId: string;
   readonly slot: number;
-  readonly userSide: 'home' | 'away';
-  readonly opponentTeamId: string;
   readonly outcome: FullCourtSeasonScore['outcome'];
-  readonly userPoints: number | null;
+  readonly view: FullCourtUserGameView;
 }
 
 interface DerivedSeries {
@@ -278,8 +284,7 @@ function userRegularGames(input: {
       throw new Error(`Full Court summary: duplicate regular-season game ${score.gameId}`);
     }
     seen.add(score.gameId);
-    const isHome = score.homeTeamId === input.userTeamId;
-    if (!isHome && score.awayTeamId !== input.userTeamId) continue;
+    if (score.homeTeamId !== input.userTeamId && score.awayTeamId !== input.userTeamId) continue;
     if (bySlot.has(score.slot)) {
       throw new Error(
         `Full Court summary: ${input.userTeamId} has two games in slot ${String(score.slot)}`,
@@ -288,15 +293,8 @@ function userRegularGames(input: {
     bySlot.set(score.slot, {
       gameId: score.gameId,
       slot: score.slot,
-      userSide: isHome ? 'home' : 'away',
-      opponentTeamId: isHome ? score.awayTeamId : score.homeTeamId,
       outcome: score.outcome,
-      userPoints:
-        score.outcome.kind === 'played'
-          ? isHome
-            ? score.outcome.homePoints
-            : score.outcome.awayPoints
-          : null,
+      view: fullCourtUserGameView(score, input.userTeamId),
     });
   }
   return [...bySlot.values()].sort((left, right) => left.slot - right.slot);
@@ -314,12 +312,10 @@ function summarizeRegular(games: readonly UserRegularGame[]): FullCourtSeasonReg
   let pointsAgainst = 0;
 
   for (const game of games) {
+    const { view } = game;
     if (game.outcome.kind === 'played') {
       playedGames += 1;
-      const userPoints =
-        game.userSide === 'home' ? game.outcome.homePoints : game.outcome.awayPoints;
-      const opponentPoints =
-        game.userSide === 'home' ? game.outcome.awayPoints : game.outcome.homePoints;
+      const { userPoints, opponentPoints } = view;
       pointsFor += userPoints;
       pointsAgainst += opponentPoints;
       if (userPoints > opponentPoints) wins += 1;
@@ -329,8 +325,8 @@ function summarizeRegular(games: readonly UserRegularGame[]): FullCourtSeasonReg
     }
 
     forfeitGames += 1;
-    const userForfeit = game.outcome.losingSides.includes(game.userSide);
-    const opponentSide = game.userSide === 'home' ? 'away' : 'home';
+    const userForfeit = game.outcome.losingSides.includes(view.userSide);
+    const opponentSide = view.userSide === 'home' ? 'away' : 'home';
     const opponentForfeit = game.outcome.losingSides.includes(opponentSide);
     if (!userForfeit && !opponentForfeit) {
       throw new Error(`Full Court summary: forfeit ${game.gameId} does not include a played side`);
@@ -631,18 +627,14 @@ function summarizeBench(
   const playedRegular = new Map(
     regularGames
       .filter((game) => game.outcome.kind === 'played')
-      .map((game) => [game.gameId, game.userPoints ?? 0]),
+      .map((game) => [game.gameId, game.view.userPoints]),
   );
   const playedPlayoff = new Map(
     playoffGames
       .filter((game) => game.outcome.kind === 'played')
-      .map((game) => {
-        if (game.outcome.kind !== 'played') return [game.gameId, 0] as const;
-        return [
-          game.gameId,
-          game.homeTeamId === input.userTeamId ? game.outcome.homePoints : game.outcome.awayPoints,
-        ] as const;
-      }),
+      .map(
+        (game) => [game.gameId, fullCourtUserGameView(game, input.userTeamId).userPoints] as const,
+      ),
   );
 
   const seen = new Set<string>();
@@ -743,59 +735,35 @@ function userPlayoffGames(
         throw new Error(`Full Court stats: duplicate playoff game ${score.gameId}`);
       }
       seen.add(score.gameId);
-      const side =
-        score.homeTeamId === userTeamId ? 'home' : score.awayTeamId === userTeamId ? 'away' : null;
-      if (side !== null) {
-        gameNumber += 1;
-        games.push({ score, side, gameNumber });
-      }
+      if (score.homeTeamId !== userTeamId && score.awayTeamId !== userTeamId) continue;
+      gameNumber += 1;
+      games.push({
+        score,
+        side: fullCourtUserGameView(score, userTeamId).userSide,
+        gameNumber,
+      });
     }
   }
   return games;
 }
 
-interface LineupAccumulator {
+interface LineupAccumulator extends FullCourtLineupTotals {
   readonly playerIds: readonly string[];
   readonly names: Map<string, string>;
   readonly games: Set<string>;
-  seconds: number;
-  offensivePossessions: number;
-  defensivePossessions: number;
-  pointsFor: number;
-  pointsAgainst: number;
 }
 
-type ImpactTotals = Pick<
-  LineupAccumulator,
-  'seconds' | 'offensivePossessions' | 'defensivePossessions' | 'pointsFor' | 'pointsAgainst'
->;
-
-function impactTotals(): ImpactTotals {
-  return {
-    seconds: 0,
-    offensivePossessions: 0,
-    defensivePossessions: 0,
-    pointsFor: 0,
-    pointsAgainst: 0,
-  };
-}
-
-function addImpactTotals(target: ImpactTotals, source: ImpactTotals): void {
-  target.seconds += source.seconds;
-  target.offensivePossessions += source.offensivePossessions;
-  target.defensivePossessions += source.defensivePossessions;
-  target.pointsFor += source.pointsFor;
-  target.pointsAgainst += source.pointsAgainst;
-}
-
-function impactSample(totals: ImpactTotals, sampleThreshold: number): FullCourtPlayerImpactSample {
+function impactSample(
+  totals: FullCourtLineupTotals,
+  sampleThreshold: number,
+): FullCourtPlayerImpactSample {
   const offense =
     totals.offensivePossessions > 0 ? (totals.pointsFor * 100) / totals.offensivePossessions : null;
   const defense =
     totals.defensivePossessions > 0
       ? (totals.pointsAgainst * 100) / totals.defensivePossessions
       : null;
-  const possessions = (totals.offensivePossessions + totals.defensivePossessions) / 2;
+  const possessions = lineupPossessions(totals);
   return {
     minutes: totals.seconds / 60,
     possessions,
@@ -826,8 +794,8 @@ function lineupSummaryOf(
     {
       player: FullCourtReportedPlayer;
       games: number;
-      on: ImpactTotals;
-      off: ImpactTotals;
+      on: FullCourtLineupTotals;
+      off: FullCourtLineupTotals;
     }
   >();
   let impactGames = 0;
@@ -855,12 +823,12 @@ function lineupSummaryOf(
       for (const player of participants.values()) {
         let entry = impactByPlayer.get(player.playerId);
         if (entry === undefined) {
-          entry = { player, games: 0, on: impactTotals(), off: impactTotals() };
+          entry = { player, games: 0, on: emptyLineupTotals(), off: emptyLineupTotals() };
           impactByPlayer.set(player.playerId, entry);
         }
         entry.games += 1;
         for (const fact of lineups.lineups) {
-          addImpactTotals(fact.playerIds.includes(player.playerId) ? entry.on : entry.off, fact);
+          addLineupTotals(fact.playerIds.includes(player.playerId) ? entry.on : entry.off, fact);
         }
       }
     }
@@ -872,11 +840,7 @@ function lineupSummaryOf(
           playerIds: [...fact.playerIds],
           names: new Map(),
           games: new Set(),
-          seconds: 0,
-          offensivePossessions: 0,
-          defensivePossessions: 0,
-          pointsFor: 0,
-          pointsAgainst: 0,
+          ...emptyLineupTotals(),
         };
         accumulators.set(key, accumulator);
       }
@@ -888,18 +852,10 @@ function lineupSummaryOf(
         accumulator.names.set(player.playerId, player.displayName);
       }
       accumulator.games.add(game.score.gameId);
-      accumulator.seconds += fact.seconds;
-      accumulator.offensivePossessions += fact.offensivePossessions;
-      accumulator.defensivePossessions += fact.defensivePossessions;
-      accumulator.pointsFor += fact.pointsFor;
-      accumulator.pointsAgainst += fact.pointsAgainst;
+      addLineupTotals(accumulator, fact);
     }
     omitted.lineups += lineups.omitted.lineups;
-    omitted.seconds += lineups.omitted.seconds;
-    omitted.offensivePossessions += lineups.omitted.offensivePossessions;
-    omitted.defensivePossessions += lineups.omitted.defensivePossessions;
-    omitted.pointsFor += lineups.omitted.pointsFor;
-    omitted.pointsAgainst += lineups.omitted.pointsAgainst;
+    addLineupTotals(omitted, lineups.omitted);
     if (lineups.omitted.lineups > 0) omitted.games += 1;
   }
 
@@ -964,7 +920,7 @@ export function buildFullCourtSeasonStats(
   const allGames: CompletedGameScore[] = [
     ...regularGames.map((game) => ({
       score: { gameId: game.gameId, outcome: game.outcome },
-      side: game.userSide,
+      side: game.view.userSide,
       gameNumber: game.slot,
     })),
     ...playoffGames,

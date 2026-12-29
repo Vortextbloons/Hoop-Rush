@@ -18,41 +18,15 @@ import {
 } from '@hoop-rush/engine';
 import { buildEraSimulationProfile, buildLegalSimulationTeam } from '@hoop-rush/test-fixtures';
 import type { FixedFiveRunnerEvent } from '@hoop-rush/application/fixed-five';
+import { FakeWorker } from '#lib/testing/fake-worker.js';
 import { FixedFiveRunner } from './fixed-five-runner';
-
-class FakeWorker {
-  onmessage: ((event: MessageEvent<unknown>) => void) | null = null;
-  onerror: ((event: ErrorEvent) => void) | null = null;
-  posted: FixedFiveWorkerRequest[] = [];
-  terminated = false;
-
-  postMessage(message: unknown): void {
-    this.posted.push(message as FixedFiveWorkerRequest);
-  }
-
-  terminate(): void {
-    this.terminated = true;
-  }
-
-  emit(message: unknown): void {
-    this.onmessage?.({ data: message } as MessageEvent<unknown>);
-  }
-
-  crash(): void {
-    this.onerror?.(new Event('error') as ErrorEvent);
-  }
-
-  asWorker(): Worker {
-    return this as unknown as Worker;
-  }
-}
 
 function buildHarness(): {
   runner: FixedFiveRunner;
-  workers: FakeWorker[];
+  workers: FakeWorker<FixedFiveWorkerRequest>[];
   events: FixedFiveRunnerEvent[];
 } {
-  const workers: FakeWorker[] = [];
+  const workers: FakeWorker<FixedFiveWorkerRequest>[] = [];
   const events: FixedFiveRunnerEvent[] = [];
   const runner = new FixedFiveRunner(
     (event) => {
@@ -60,7 +34,7 @@ function buildHarness(): {
     },
     {
       createWorker: () => {
-        const worker = new FakeWorker();
+        const worker = new FakeWorker<FixedFiveWorkerRequest>();
         workers.push(worker);
         return worker.asWorker();
       },
@@ -69,7 +43,10 @@ function buildHarness(): {
   return { runner, workers, events };
 }
 
-function workerAt(workers: FakeWorker[], index: number): FakeWorker {
+function workerAt(
+  workers: FakeWorker<FixedFiveWorkerRequest>[],
+  index: number,
+): FakeWorker<FixedFiveWorkerRequest> {
   const worker = workers[index];
   if (worker === undefined) throw new Error(`missing fake worker ${String(index)}`);
   return worker;

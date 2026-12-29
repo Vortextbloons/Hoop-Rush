@@ -19,6 +19,15 @@ interface PlayerAccumulator extends LeaguePlayerTotals {
   displayName: string;
 }
 
+/** Rehydrate one stored aggregate player row into league-value totals plus its display name. */
+export function capRushLeaguePlayerTotals(
+  player: CapRushLeagueAggregate['players'][number],
+): PlayerAccumulator {
+  const { displayName, ...rest } = player;
+  const base = emptyLeaguePlayerTotals(player.teamId, player.playerId);
+  return { ...rest, playerId: base.playerId, teamId: base.teamId, displayName };
+}
+
 export function capRushEmptyLeagueAggregate(): CapRushLeagueAggregate {
   return {
     version: CAP_RUSH_LEAGUE_AGGREGATE_VERSION,
@@ -52,14 +61,10 @@ export function capRushFoldLeagueAggregate(
   );
   const players = new Map<string, PlayerAccumulator>();
   for (const player of aggregate.players) {
-    const { displayName, ...rest } = player;
-    const base = emptyLeaguePlayerTotals(player.teamId, player.playerId);
-    players.set(capRushLeaguePlayerKey(player.teamId, player.playerId), {
-      ...rest,
-      playerId: base.playerId,
-      teamId: base.teamId,
-      displayName,
-    });
+    players.set(
+      capRushLeaguePlayerKey(player.teamId, player.playerId),
+      capRushLeaguePlayerTotals(player),
+    );
   }
   const gameIds = [...aggregate.gameIds];
   const seen = new Set(gameIds);

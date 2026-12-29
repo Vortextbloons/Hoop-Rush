@@ -1,20 +1,8 @@
 import { describe, expect, it } from 'bun:test';
-import type {
-  HavocGameResult,
-  HavocHighlight,
-  HavocLockedInputs,
-  HavocMutationRollup,
-  HavocParticipant,
-  HavocParticipantLine,
-  HavocStatLine,
-  HavocTeamResult,
-} from '@hoop-rush/data-contracts';
+import type { HavocLockedInputs } from '@hoop-rush/data-contracts';
 import {
-  HAVOC_MUTATION_CATALOG_VERSION,
   HAVOC_MVP_INDEX_WEIGHTS,
-  HAVOC_RULES_VERSION,
   canonicalJson,
-  havocGameResultSchema,
   havocGameSeed,
   seasonDigestHex,
 } from '@hoop-rush/data-contracts';
@@ -27,183 +15,18 @@ import type { HavocStoredGame } from './api.ts';
 import { compareHavocSeasons, havocProductionIndex, havocSeasonTotalsOf } from './comparison.ts';
 import { havocGameResultDigest } from './digests.ts';
 import { createEngineContext } from '../../sim/kernel.ts';
+import {
+  GAME_COUNT,
+  buildStoredSet,
+  mutationRollup,
+  syntheticStoredGame,
+  zeroLine,
+} from './havoc-test-support.ts';
 import { buildHavocGameInput } from './input.ts';
 import { simulateHavocGame } from './game.ts';
 
-const GAME_COUNT = 82;
-
-function zeroLine(): HavocStatLine {
-  return {
-    secondsPlayed: 0,
-    minutes: 0,
-    points: 0,
-    fieldGoals: { made: 0, attempted: 0 },
-    threes: { made: 0, attempted: 0 },
-    freeThrows: { made: 0, attempted: 0 },
-    rebounds: { total: 0, offensive: 0, defensive: 0 },
-    assists: 0,
-    steals: 0,
-    blocks: 0,
-    turnovers: 0,
-    fouls: 0,
-    chargedFouls: 0,
-    adjustments: 0,
-  };
-}
-
-function lineFor(
-  participant: HavocParticipant,
-  overrides?: Partial<HavocStatLine>,
-): HavocParticipantLine {
-  return {
-    instanceId: participant.instanceId,
-    kind: participant.kind,
-    slot: participant.slot,
-    ownerInstanceId: participant.ownerInstanceId,
-    sourcePlayerId: participant.source.playerId,
-    sourcePlayerVersionId: participant.source.playerVersionId,
-    displayName: participant.source.displayName,
-    ...zeroLine(),
-    ...overrides,
-  };
-}
-
-export interface SyntheticSpec {
-  humanScore: number;
-  opponentScore: number;
-  humanAdjustments?: number;
-  lines?: Record<string, Partial<HavocStatLine>>;
-  rollups?: HavocMutationRollup[];
-  highlights?: HavocHighlight[];
-}
-
-function syntheticStoredGame(
-  locked: HavocLockedInputs,
-  gameNumber: number,
-  variant: 'havoc' | 'normal',
-  spec: SyntheticSpec,
-): HavocStoredGame {
-  const entry = locked.schedule[gameNumber - 1];
-  if (entry === undefined)
-    throw new Error(`test: no schedule entry for game ${String(gameNumber)}`);
-  const humanSide = entry.humanHome ? 'home' : 'away';
-  const humanParticipants = [
-    ...locked.human.starters,
-    ...locked.human.replacements.filter(
-      (participant) => spec.lines?.[participant.instanceId] !== undefined,
-    ),
-    ...locked.human.clones.filter(
-      (participant) => spec.lines?.[participant.instanceId] !== undefined,
-    ),
-  ];
-  const humanLines = humanParticipants.map((participant) =>
-    lineFor(participant, spec.lines?.[participant.instanceId]),
-  );
-  const opponent = locked.opponents.find((candidate) => candidate.opponentId === entry.opponentId);
-  if (opponent === undefined) throw new Error('test: unknown opponent');
-  const opponentLines = opponent.team.starters.map((participant) => lineFor(participant));
-  const humanTeam: HavocTeamResult = {
-    side: humanSide,
-    teamId: locked.human.teamId,
-    displayName: locked.human.displayName,
-    points: spec.humanScore,
-    fieldGoals: { made: 0, attempted: 0 },
-    threes: { made: 0, attempted: 0 },
-    freeThrows: { made: 0, attempted: 0 },
-    rebounds: { total: 0, offensive: 0, defensive: 0, team: 0 },
-    assists: 0,
-    steals: 0,
-    blocks: 0,
-    turnovers: 0,
-    fouls: 0,
-    adjustments: spec.humanAdjustments ?? 0,
-    teamBonusPoints: 0,
-    periods: [spec.humanScore, 0, 0, 0],
-    courtSeconds: 5 * 48 * 60,
-    participants: humanLines,
-  };
-  const opponentTeam: HavocTeamResult = {
-    side: humanSide === 'home' ? 'away' : 'home',
-    teamId: opponent.team.teamId,
-    displayName: opponent.team.displayName,
-    points: spec.opponentScore,
-    fieldGoals: { made: 0, attempted: 0 },
-    threes: { made: 0, attempted: 0 },
-    freeThrows: { made: 0, attempted: 0 },
-    rebounds: { total: 0, offensive: 0, defensive: 0, team: 0 },
-    assists: 0,
-    steals: 0,
-    blocks: 0,
-    turnovers: 0,
-    fouls: 0,
-    adjustments: 0,
-    teamBonusPoints: 0,
-    periods: [spec.opponentScore, 0, 0, 0],
-    courtSeconds: 5 * 48 * 60,
-    participants: opponentLines,
-  };
-  const home = humanSide === 'home' ? humanTeam : opponentTeam;
-  const away = humanSide === 'home' ? opponentTeam : humanTeam;
-  const result: HavocGameResult = havocGameResultSchema.parse({
-    schemaVersion: 1,
-    gameNumber,
-    variant,
-    seed: havocGameSeed(locked.runSeed, gameNumber),
-    engineVersion: 'm3-engine-v24',
-    rulesVersion: HAVOC_RULES_VERSION,
-    mutationCatalogVersion: HAVOC_MUTATION_CATALOG_VERSION,
-    profileVersion: locked.profile.profileVersion,
-    dataVersion: locked.versionSet.dataVersion,
-    humanSide,
-    home,
-    away,
-    winner:
-      spec.humanScore > spec.opponentScore ? humanSide : humanSide === 'home' ? 'away' : 'home',
-    overtimePeriods: 0,
-    inputDigest: 'a'.repeat(32),
-    rollups: spec.rollups ?? [],
-    highlights: spec.highlights ?? [],
-  });
-  return { gameNumber, result, resultDigest: havocGameResultDigest(result) };
-}
-
-function buildStoredSet(
-  locked: HavocLockedInputs,
-  variant: 'havoc' | 'normal',
-  specFor: (gameNumber: number) => SyntheticSpec,
-): HavocStoredGame[] {
-  return Array.from({ length: GAME_COUNT }, (_value, index) =>
-    syntheticStoredGame(locked, index + 1, variant, specFor(index + 1)),
-  );
-}
-
-function defaultSpec(): SyntheticSpec {
+function defaultSpec() {
   return { humanScore: 100, opponentScore: 90 };
-}
-
-function mutationRollup(
-  mutationId: HavocMutationRollup['mutationId'],
-  ownerInstanceId: string,
-  overrides: Partial<HavocMutationRollup> = {},
-): HavocMutationRollup {
-  return {
-    ownerInstanceId,
-    mutationId,
-    side: 'human',
-    triggers: 0,
-    pointsDelta: 0,
-    freeThrowsGranted: 0,
-    turnoversCancelled: 0,
-    extraPossessionsEarned: 0,
-    extraPossessionsUsed: 0,
-    extraPossessionsExpired: 0,
-    swapPoints: 0,
-    swapSeconds: 0,
-    capSeconds: 0,
-    activeSeconds: 0,
-    ratingChanges: 0,
-    ...overrides,
-  };
 }
 
 function cloneLocked(): HavocLockedInputs {

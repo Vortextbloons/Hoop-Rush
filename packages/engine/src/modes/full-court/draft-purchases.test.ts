@@ -25,55 +25,13 @@ import {
 } from './draft-economy.ts';
 import { fullCourtSalaryDollarsOf } from './draft-catalog.ts';
 import { fullCourtStateDigest } from './state-digest.ts';
-import { fullCourtTestSetup, type FullCourtTestSetup } from './draft-test-support.ts';
-
-function commandId(prefix: string, revision: number) {
-  return commandIdSchema.parse(`${prefix}-${String(revision)}`);
-}
-
-function cheapest(setup: FullCourtTestSetup, overall = 60, slot = 'PG') {
-  const player = (setup.index.bySlot.get(slot as never) ?? []).find(
-    (entry) => entry.originalOverall === overall,
-  );
-  if (player === undefined) throw new Error(`missing ${slot} ${String(overall)}`);
-  return player;
-}
-
-function pick(
-  setup: FullCourtTestSetup,
-  state: FullCourtDraftState,
-  overall = 60,
-  slot = 'PG',
-): FullCourtDraftState {
-  const player = cheapest(setup, overall, slot);
-  const outcome = applyFullCourtCommand(
-    state,
-    {
-      command: 'pick-full-court-player',
-      commandId: commandId(`cmd-pick-${String(state.revision)}`, state.revision),
-      runId: state.runId,
-      expectedRevision: state.revision,
-      playerVersionId: player.playerVersionId,
-    },
-    { index: setup.index },
-  );
-  expect(outcome.result.status).toBe('accepted');
-  return outcome.state;
-}
-
-function sixPickState(setup: FullCourtTestSetup, money = FULL_COURT_DEFAULT_MONEY) {
-  let state = createFullCourtDraftState({ ...setup.createCommand, money }, setup.index);
-  const entries: Array<{ slot: string; overall: number }> = [
-    { slot: 'PG', overall: 60 },
-    { slot: 'SG', overall: 60 },
-    { slot: 'SF', overall: 60 },
-    { slot: 'PF', overall: 60 },
-    { slot: 'C', overall: 60 },
-    { slot: 'PG', overall: 62 },
-  ];
-  for (const entry of entries) state = pick(setup, state, entry.overall, entry.slot);
-  return state;
-}
+import {
+  cheapest,
+  commandId,
+  sixPickState,
+  fullCourtTestSetup,
+  type FullCourtTestSetup,
+} from './draft-test-support.ts';
 
 function finish(setup: FullCourtTestSetup, state: FullCourtDraftState): FullCourtDraftState {
   const outcome = applyFullCourtCommand(
@@ -146,7 +104,7 @@ describe('full court report purchases', () => {
 
   it('charges one scouting receipt without touching payroll', () => {
     const setup = fullCourtTestSetup();
-    const player = cheapest(setup);
+    const { player } = cheapest(setup);
     const payrollBefore = fullCourtPayrollDollars(setup.state.picks);
     const digestBefore = fullCourtStateDigest(setup.state);
     const outcome = buy(setup, setup.state, {
@@ -180,7 +138,7 @@ describe('full court report purchases', () => {
     const setup = fullCourtTestSetup();
     const target: FullCourtReportTarget = {
       kind: 'player-scouting',
-      playerVersionId: cheapest(setup).playerVersionId,
+      playerVersionId: cheapest(setup).player.playerVersionId,
     };
     const first = buy(setup, setup.state, target);
     expect(first.result.status).toBe('accepted');
@@ -195,7 +153,7 @@ describe('full court report purchases', () => {
     const setup = fullCourtTestSetup();
     const first = buy(setup, setup.state, {
       kind: 'player-scouting',
-      playerVersionId: cheapest(setup).playerVersionId,
+      playerVersionId: cheapest(setup).player.playerVersionId,
     });
     const reused = applyFullCourtCommand(
       first.state,
@@ -206,7 +164,7 @@ describe('full court report purchases', () => {
         expectedRevision: first.state.revision,
         target: {
           kind: 'player-scouting',
-          playerVersionId: cheapest(setup, 62).playerVersionId,
+          playerVersionId: cheapest(setup, 62).player.playerVersionId,
         },
       },
       { index: setup.index },
@@ -219,7 +177,7 @@ describe('full court report purchases', () => {
     const setup = fullCourtTestSetup();
     const target: FullCourtReportTarget = {
       kind: 'player-scouting',
-      playerVersionId: cheapest(setup).playerVersionId,
+      playerVersionId: cheapest(setup).player.playerVersionId,
     };
     const first = buy(setup, setup.state, target);
     const retry = applyFullCourtCommand(
@@ -246,7 +204,7 @@ describe('full court report purchases', () => {
     const state = createFullCourtDraftState({ ...setup.createCommand, money }, setup.index);
     const outcome = buy(setup, state, {
       kind: 'player-scouting',
-      playerVersionId: cheapest(setup).playerVersionId,
+      playerVersionId: cheapest(setup).player.playerVersionId,
     });
     expect(outcome.result.status).toBe('rejected');
     expect(outcome.result.rejection?.code).toBe('budget-rejected');
@@ -347,7 +305,8 @@ describe('full court report purchases', () => {
     expect(before).toBe('second-apron');
     const outcome = buy(setup, state, {
       kind: 'player-scouting',
-      playerVersionId: state.picks[0]?.player.playerVersionId ?? cheapest(setup).playerVersionId,
+      playerVersionId:
+        state.picks[0]?.player.playerVersionId ?? cheapest(setup).player.playerVersionId,
     });
     expect(outcome.result.status).toBe('accepted');
     expect(fullCourtPayrollDollars(outcome.state.picks)).toBe(fullCourtPayrollDollars(state.picks));
@@ -360,7 +319,7 @@ describe('full court report purchases', () => {
     const setup = fullCourtTestSetup();
     const target: FullCourtReportTarget = {
       kind: 'player-scouting',
-      playerVersionId: cheapest(setup).playerVersionId,
+      playerVersionId: cheapest(setup).player.playerVersionId,
     };
     const left = buy(setup, setup.state, target).state;
     const right = buy(setup, setup.state, target).state;
@@ -400,7 +359,7 @@ describe('full court report purchases', () => {
     const setup = fullCourtTestSetup();
     const bought = buy(setup, setup.state, {
       kind: 'player-scouting',
-      playerVersionId: cheapest(setup).playerVersionId,
+      playerVersionId: cheapest(setup).player.playerVersionId,
     }).state;
     const parsed = fullCourtDraftStateSchema.safeParse({ ...bought, spending: [] });
     expect(parsed.success).toBe(false);
@@ -408,7 +367,7 @@ describe('full court report purchases', () => {
 
   it('keeps report salary arithmetic out of the pick ledger', () => {
     const setup = fullCourtTestSetup();
-    const player = cheapest(setup);
+    const { player } = cheapest(setup);
     const bought = buy(setup, setup.state, {
       kind: 'player-scouting',
       playerVersionId: player.playerVersionId,

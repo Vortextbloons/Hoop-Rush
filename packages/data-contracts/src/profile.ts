@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { FULL_COURT_ACHIEVEMENT_IDS } from './full-court-achievements.ts';
+import { REWRITE_ACHIEVEMENT_IDS } from './rewrite-achievements.ts';
 
 export const PROFILE_SAVE_SCHEMA_VERSION = 1;
 export const legacyAchievementIdSchema = z.enum([
@@ -72,6 +73,7 @@ export const collectionAchievementIdSchema = z.enum([
   'season-sweep',
   'the-finals-rematch',
   ...FULL_COURT_ACHIEVEMENT_IDS,
+  ...REWRITE_ACHIEVEMENT_IDS,
 ]);
 export const achievementIdSchema = z.enum([
   ...legacyAchievementIdSchema.options,

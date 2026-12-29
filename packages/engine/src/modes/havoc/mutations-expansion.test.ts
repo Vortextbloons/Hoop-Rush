@@ -1,27 +1,20 @@
-import { HIGH_USAGE } from './runtime-test-support.ts';
-import { RIM_ATTACK } from './runtime-test-support.ts';
 import { describe, expect, it } from 'bun:test';
 import type {
-  HavocEvent,
   HavocPickCardCommand,
   HavocRerollOfferCommand,
-  HavocScoringEntry,
   HavocSpecialistCategory,
-  SimulationRatings,
   SimulationTendencies,
 } from '@hoop-rush/data-contracts';
 import {
   HAVOC_SCHEMA_VERSION,
   HAVOC_SPECIALIST_CATEGORY_TENDENCIES,
   REQUIRED_RATING_KEYS,
-  SIMULATION_RATINGS,
-  SIMULATION_TENDENCIES,
   havocPickCardCommandSchema,
   havocRerollOfferCommandSchema,
   seedFromString,
   seedSchema,
 } from '@hoop-rush/data-contracts';
-import { buildFixtureBracket, buildHavocSourcePlayer } from '@hoop-rush/test-fixtures';
+import { buildFixtureBracket } from '@hoop-rush/test-fixtures';
 import { applyHavocMutationPackage } from './transform.ts';
 import { enumerateHavocBundles } from './compatibility.ts';
 import { HAVOC_MUTATION_DEFINITIONS } from './mutations.ts';
@@ -36,9 +29,16 @@ import {
   buildHavocEraProfileFixture,
 } from './havoc-test-support.ts';
 import {
+  HIGH_USAGE,
   buildScenarioTeam,
+  entryOf,
+  eventsOf,
+  humanSlotMutation,
+  plainSlots,
   runScenario,
+  scenarioSlot,
   searchScenario,
+  sourceWith,
   type ScenarioRun,
   type ScenarioSlot,
 } from './runtime-test-support.ts';
@@ -58,66 +58,11 @@ const SPECIALIST_CATEGORY_FIELDS: Record<HavocSpecialistCategory, readonly strin
   athleticism: ['speed', 'strength', 'vertical'],
 };
 
-function scenarioSlot(
-  slot: ScenarioSlot['slot'],
-  mutations: ScenarioSlot['mutations'],
-  overrides: Partial<ScenarioSlot> = {},
-): ScenarioSlot {
-  return { slot, mutations, ratings: RIM_ATTACK, tendencies: HIGH_USAGE, ...overrides };
-}
-
-function plainSlots(): ScenarioSlot[] {
-  return [
-    { slot: 'PG', mutations: [], ratings: RIM_ATTACK, tendencies: HIGH_USAGE },
-    { slot: 'SG', mutations: [], ratings: RIM_ATTACK, tendencies: HIGH_USAGE },
-    { slot: 'SF', mutations: [], ratings: RIM_ATTACK, tendencies: HIGH_USAGE },
-    { slot: 'PF', mutations: [], ratings: RIM_ATTACK, tendencies: HIGH_USAGE },
-    { slot: 'C', mutations: [], ratings: RIM_ATTACK, tendencies: HIGH_USAGE },
-  ];
-}
-
-function humanSlotMutation(
-  slot: ScenarioSlot['slot'],
-  mutation: ScenarioSlot['mutations'][number],
-): ScenarioSlot[] {
-  return plainSlots().map((entry) =>
-    entry.slot === slot ? scenarioSlot(slot, [mutation]) : entry,
-  );
-}
-
-function eventsOf(run: ScenarioRun, kind: HavocEvent['kind']): HavocEvent[] {
-  return run.tape.events.filter((event) => event.kind === kind);
-}
-
 function decayDeltaOf(run: ScenarioRun, shooterInstanceId: string): number {
   const human = run.input.home.side === 'human' ? run.result.home : run.result.away;
   return human.participants.some((participant) => participant.instanceId === shooterInstanceId)
     ? 3
     : 5;
-}
-
-function entryOf(run: ScenarioRun, sequence: number | null): HavocScoringEntry | undefined {
-  if (sequence === null) return undefined;
-  return run.tape.scoring.find((entry) => entry.sequence === sequence);
-}
-
-function sourceWith(
-  overrides: {
-    ratings?: Partial<SimulationRatings>;
-    tendencies?: Partial<SimulationTendencies>;
-    heightInches?: number | null;
-  } = {},
-) {
-  return buildHavocSourcePlayer({
-    profile: {
-      ratings: { ...SIMULATION_RATINGS, ...overrides.ratings },
-      tendencies: { ...SIMULATION_TENDENCIES, ...overrides.tendencies },
-    },
-    physical: {
-      heightInches: overrides.heightInches === undefined ? 76 : overrides.heightInches,
-      weightLbs: 200,
-    },
-  });
 }
 
 describe('new tier-1 transformations', () => {

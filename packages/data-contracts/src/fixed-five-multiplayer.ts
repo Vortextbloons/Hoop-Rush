@@ -269,7 +269,6 @@ export const fixedFiveDuelSeriesSchema = z.object({
   champion: fixedFiveParticipantIdSchema.nullable(),
 });
 export const fixedFiveBroadcastSchema = roomBroadcastSchema(82);
-export type FixedFiveBroadcast = z.infer<typeof fixedFiveBroadcastSchema>;
 export const fixedFiveShared82BroadcastStateSchema = z
   .object({
     eligibleGameNumbers: z.array(z.number().int().min(1).max(82)).min(1).max(82),
@@ -426,26 +425,6 @@ export const fixedFiveVerificationReceiptSchema = z.object({
   receiptDigest: receiptHexSchema,
 });
 export type FixedFiveVerificationReceipt = z.infer<typeof fixedFiveVerificationReceiptSchema>;
-export const fixedFiveMultiplayerErrorCodeSchema = z.enum([
-  'authorization',
-  'membership',
-  'phase',
-  'turn',
-  'stale-revision',
-  'expiry',
-  'rate-limit',
-  'duplicate-command',
-  'invalid-code',
-  'code-expired',
-  'room-full',
-  'outdated-room',
-  'payload-too-large',
-  'illegal-move',
-  'reroll-exhausted',
-  'claim-taken',
-  'not-ready',
-  'already-locked',
-]);
 export interface FixedFiveMultiplayerTransport extends SharedRoomTransport<
   FixedFiveRoomSnapshot,
   FixedFiveRoomMembership,

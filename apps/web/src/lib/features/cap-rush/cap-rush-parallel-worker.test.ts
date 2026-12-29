@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import {
   CAP_RUSH_WORKER_WIRE_SCHEMA_VERSION,
   capRushPlayoffGameSeed,
-  type CapRushWorkerMessage,
   type CapRushWorkerRequest,
   type CapRushPlayoffGamePlan,
 } from '@hoop-rush/data-contracts';
@@ -12,33 +11,18 @@ import {
   simulateCapRushLeagueSlot,
   simulateCapRushPlayoffGame,
 } from '@hoop-rush/engine';
+import { FakeWorker } from '#lib/testing/fake-worker.js';
 import { CapRushRunner } from './cap-rush-runner';
 import { lockedRun } from './cap-rush-runner-test-support';
 
-class FakeWorker {
-  onmessage: ((event: MessageEvent<unknown>) => void) | null = null;
-  onerror: ((event: ErrorEvent) => void) | null = null;
-  requests: CapRushWorkerRequest[] = [];
-  terminated = false;
-  postMessage(request: CapRushWorkerRequest): void {
-    this.requests.push(request);
-  }
-  terminate(): void {
-    this.terminated = true;
-  }
-  emit(message: CapRushWorkerMessage): void {
-    this.onmessage?.({ data: message } as MessageEvent<unknown>);
-  }
-}
-
 function harness(parallelism = 2) {
-  const workers: FakeWorker[] = [];
+  const workers: FakeWorker<CapRushWorkerRequest>[] = [];
   const runner = new CapRushRunner({
     parallelism,
     createWorker: () => {
-      const worker = new FakeWorker();
+      const worker = new FakeWorker<CapRushWorkerRequest>();
       workers.push(worker);
-      return worker as unknown as Worker;
+      return worker.asWorker();
     },
   });
   const lane = (index: number) => {
@@ -77,13 +61,13 @@ test.each([2, 4])(
           },
         },
       });
-      expect(lane(0).requests[0]).toMatchObject({
+      expect(lane(0).posted[0]).toMatchObject({
         partition: 0,
         partitionCount,
         locked,
         runId: locked.runId,
       });
-      expect(lane(1).requests[0]).toMatchObject({
+      expect(lane(1).posted[0]).toMatchObject({
         partition: 1,
         leagueOnly: true,
         locked,
@@ -147,8 +131,8 @@ test.each([2, 4])(
         handlers: { onGame: () => {} },
       });
       for (const partition of partitions) {
-        expect(lane(partition).requests[1]).toMatchObject({ runId: locked.runId });
-        expect(lane(partition).requests[1]).not.toHaveProperty('locked');
+        expect(lane(partition).posted[1]).toMatchObject({ runId: locked.runId });
+        expect(lane(partition).posted[1]).not.toHaveProperty('locked');
       }
       runner.cancel();
       expect(await next).toMatchObject({ cancelled: true });
@@ -162,7 +146,7 @@ test.each([2, 4])(
         handlers: { onGame: () => {} },
       });
       for (const partition of partitions)
-        expect(lane(partitionCount + partition).requests[0]).toMatchObject({
+        expect(lane(partitionCount + partition).posted[0]).toMatchObject({
           locked,
           runId: locked.runId,
         });
@@ -201,7 +185,7 @@ test('parallel cancellation and crashes settle and terminate both workers', asyn
         handlers: { onGame: () => {} },
       })
       .catch((error: unknown) => error);
-    lane(2).onerror?.({} as ErrorEvent);
+    lane(2).crash();
     expect(await failed).toBeInstanceOf(Error);
     expect(workers.every((worker) => worker.terminated)).toBe(true);
   } finally {
@@ -223,7 +207,7 @@ test('forwards cancellation to the single lane used for a watched game', async (
     });
     expect(workers).toHaveLength(1);
     runner.cancel();
-    expect(lane(0).requests[1]).toEqual({ ...base, type: 'cap-rush-cancel' });
+    expect(lane(0).posted[1]).toEqual({ ...base, type: 'cap-rush-cancel' });
     lane(0).emit({
       ...base,
       type: 'cap-rush-complete',
@@ -271,8 +255,8 @@ test('independent playoff series run together and preserve the requested order',
         },
       },
     });
-    expect(lane(0).requests[0]).toMatchObject({ games: [games[0], games[2]] });
-    expect(lane(1).requests[0]).toMatchObject({ games: [games[1]] });
+    expect(lane(0).posted[0]).toMatchObject({ games: [games[0], games[2]] });
+    expect(lane(1).posted[0]).toMatchObject({ games: [games[1]] });
     for (const index of [1, 0, 2]) {
       const plan = games[index];
       if (plan === undefined) throw new Error('missing plan');

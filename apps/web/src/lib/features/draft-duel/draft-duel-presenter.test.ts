@@ -25,6 +25,7 @@ import { createEngineContext, simulateRecordedGame } from '@hoop-rush/engine';
 import * as engine from '@hoop-rush/engine';
 import { buildLegalSimulationTeam, DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
 import type { RoomAttachment, RoomLifecycle } from '@hoop-rush/application/multiplayer';
+import { waitFor } from '#lib/testing/wait-for.js';
 import type { DraftDuelAssets } from './draft-duel-assets';
 import { DraftDuelPresenter } from './draft-duel-presenter.svelte.js';
 import { createDraftDuelSession, type DraftDuelSession } from './draft-duel-session';
@@ -39,20 +40,6 @@ function stubGlobal(name: string, value: unknown): void {
 function unstubAllGlobals(): void {
   for (const [name, original] of stubbedGlobals.splice(0))
     (globalThis as Record<string, unknown>)[name] = original;
-}
-
-async function waitFor(callback: () => void | Promise<void>): Promise<void> {
-  let lastError: unknown = null;
-  for (let attempt = 0; attempt < 1000; attempt += 1) {
-    try {
-      await callback();
-      return;
-    } catch (error) {
-      lastError = error;
-      await Promise.resolve();
-    }
-  }
-  throw lastError;
 }
 
 function mocked<T>(value: T): T & ReturnType<typeof mock> {

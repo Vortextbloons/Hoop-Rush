@@ -60,6 +60,7 @@ import ratings
 import pools
 import era-profile
 import full-court-health
+import rewrite-catalog
 import manifest
 import freeze
 import run-all`.split('\n');

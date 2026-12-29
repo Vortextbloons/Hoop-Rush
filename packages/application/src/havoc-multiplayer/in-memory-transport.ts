@@ -26,8 +26,7 @@
   type HavocMultiplayerDraftState,
   type HavocMultiplayerMemberSnapshot,
   type HavocMultiplayerParticipantId,
-  type HavocMultiplayerRoomCode,
-  type HavocMultiplayerRoomMembership,
+  type HavocMultiplayerRoomSettings,
   type HavocMultiplayerRoomSettingsInput,
   type HavocMultiplayerRoomSnapshot,
   type HavocMultiplayerSeriesGame,
@@ -54,16 +53,13 @@
   canonicalJson,
   seasonDigestHex,
 } from '@hoop-rush/data-contracts';
+import { roomError } from '../multiplayer/in-memory-room-store.ts';
 import {
-  createInMemoryRoomStore,
-  roomError,
-  type InMemoryRoomRecord,
-} from '../multiplayer/in-memory-room-store.ts';
+  createInMemoryRoomRuntime,
+  type InMemoryRuntimeRecord,
+} from '../multiplayer/in-memory-room-runtime.ts';
 import {
-  allocateInMemoryRoom,
-  baseRoomRecord,
   commandReceiptWithoutOrdinal,
-  createRoomTransportMechanics,
   cursorTimeoutCommandId,
   homeGameFor,
   nowIso,
@@ -75,13 +71,11 @@ import {
 import { type CommandRejectionCodes } from '../multiplayer/command-admission.ts';
 import {
   broadcastReadiness,
-  createRoomCommandRouter,
   emptyGameVotes,
   hasMatchingReceiptPair,
   membersReadyForGame,
   recordGameConfirmation,
   recordGameProposal,
-  type InMemoryCommandRoom,
   type InMemoryGameConfirmation,
   type InMemoryGameVotes,
 } from '../multiplayer/in-memory-series-room.ts';
@@ -279,20 +273,22 @@ interface FallbackCommitment {
   payload: HavocMultiplayerCommandPayload;
 }
 
-interface RoomRecord
-  extends
-    InMemoryRoomRecord<
-      HavocMultiplayerRoomSnapshot,
-      HavocMultiplayerTransientEvent,
-      HavocMultiplayerVerificationReceipt,
-      FallbackCommitment
-    >,
-    InMemoryCommandRoom<HavocMultiplayerRoomSnapshot, HavocMultiplayerCommand> {
+interface HavocFields {
   rootSeed: string;
-  expiresAt: number;
   gameVotes: InMemoryGameVotes;
   rematchRequests: Set<HavocMultiplayerParticipantId>;
 }
+
+type RoomRecord = InMemoryRuntimeRecord<
+  HavocMultiplayerRoomSnapshot,
+  HavocMultiplayerTransientEvent,
+  HavocMultiplayerVerificationReceipt,
+  FallbackCommitment,
+  HavocMultiplayerCommand,
+  HavocFields
+>;
+
+type HavocCreateContext = { p1: boolean; p2: boolean };
 
 type CreateInput = HavocMultiplayerRoomSettingsInput;
 
@@ -305,22 +301,6 @@ export function createInMemoryHavocMultiplayerTransport(options: {
   random: { seed: string } | { rng: () => number } | { bytes: (length: number) => Uint8Array };
 }): InMemoryHavocMultiplayerTransport {
   const clock = options.clock;
-  const store = createInMemoryRoomStore<
-    HavocMultiplayerRoomSnapshot,
-    HavocMultiplayerTransientEvent,
-    HavocMultiplayerVerificationReceipt,
-    FallbackCommitment,
-    RoomRecord
-  >({
-    clock,
-    random: options.random,
-    roomIdPrefix: 'hm-',
-    codeTtlMs: HAVOC_MULTIPLAYER_CODE_TTL_MS,
-    codeSchema: havocMultiplayerRoomCodeSchema,
-    challengePrefix: '',
-    challengeBytes: 32,
-    codeExhaustedMessage: 'in-memory havoc multiplayer: code space exhausted',
-  });
 
   function rejection(
     roomId: string,
@@ -514,327 +494,440 @@ export function createInMemoryHavocMultiplayerTransport(options: {
     return denied && [...byGame.values()].some((digests) => digests.size >= 2);
   }
 
-  function createRoomRecord(
-    settingsInput: CreateInput,
-    memberOnline?: { p1: boolean; p2: boolean },
-  ): {
-    snapshot: HavocMultiplayerRoomSnapshot;
-    code: HavocMultiplayerRoomCode;
-    membership: HavocMultiplayerRoomMembership;
-  } {
-    const now = store.claimCreateSlot();
-    const settings = havocMultiplayerRoomSettingsSchema.parse({
-      schemaVersion: settingsInput.schemaVersion ?? HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION,
-      variant: settingsInput.variant,
-      versions: settingsInput.versions,
-    });
-    const { roomId, code, rootSeed, codeExpiresAt } = allocateInMemoryRoom(
-      store,
-      HAVOC_MULTIPLAYER_ROOM_RETENTION_MS,
-      now,
-    );
-    const snapshot = havocMultiplayerRoomSnapshotSchema.parse({
-      roomId,
-      code,
-      phase: 'lobby',
-      revision: 0,
-      settings,
-      members: [
-        { ...idleMember('p1'), online: memberOnline?.p1 ?? true },
-        { ...idleMember('p2'), online: memberOnline?.p2 ?? false },
-      ],
-      draft: null,
-      series: null,
-      broadcast: null,
-      deadline: null,
-      successorRoomId: null,
-    });
-    const record: RoomRecord = {
-      ...baseRoomRecord({ snapshot, code, codeExpiresAt, now }),
-      commands: [],
-      commandRevisions: [],
-      payloadHashes: new Map(),
-      rootSeed,
-      expiresAt: now + HAVOC_MULTIPLAYER_ROOM_RETENTION_MS,
-      gameVotes: emptyGameVotes(),
-      rematchRequests: new Set(),
-    };
-    store.add(roomId, record);
-    return { snapshot, code, membership: { roomId, participantId: 'p1', code } };
-  }
-
-  function recordFor(roomId: string): RoomRecord {
-    return store.require(roomId);
-  }
-
-  const applyCommand = createRoomCommandRouter<
+  const runtime = createInMemoryRoomRuntime<
     HavocMultiplayerRoomSnapshot,
-    HavocMultiplayerParticipantId,
-    HavocMultiplayerCommand['commandId'],
+    HavocMultiplayerTransientEvent,
+    HavocMultiplayerVerificationReceipt,
+    FallbackCommitment,
     HavocMultiplayerCommand,
-    HavocMultiplayerCommandPayload,
     HavocMultiplayerCommandReceipt,
-    HavocMultiplayerCommandRejectionCode,
-    RoomRecord
+    HavocFields,
+    CreateInput,
+    HavocCreateContext,
+    HavocMultiplayerRoomSettings,
+    HavocMultiplayerCommandRejectionCode
   >({
-    store,
     clock,
-    commandIdSchema,
-    accepted: (record) =>
-      record.commands.map((entry) => ({
-        commandId: entry.commandId,
-        actor: entry.actorParticipantId,
-        ordinal: null,
-      })),
-    payloadSchema: () => havocMultiplayerCommandPayloadSchema,
-    codes: HAVOC_MULTIPLAYER_REJECTION_CODES,
-    rejectionReceipt: (record, commandId, rejectionCode) =>
-      rejection(record.snapshot.roomId, commandId, rejectionCode, record.snapshot.revision),
-    acceptedReceipt: (record, commandId, _ordinal, revision) =>
-      commandReceiptWithoutOrdinal(record.snapshot.roomId, commandId, null, revision),
-    buildCommand: ({ record, commandId, actor, payload }) => ({
-      schemaVersion: HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION,
-      roomId: record.snapshot.roomId,
-      commandId,
-      actorParticipantId: actor,
-      payload,
-    }),
-    updateSnapshot: ({ record, revision }) => ({ ...record.snapshot, revision }),
-    applyPayload: ({ record, commandId, actor, payload, payloadHash }) => {
-      const phase = record.snapshot.phase;
-      if (phase === 'expired') return 'expired';
-      if (phase === 'integrity-failed') return 'invalid-phase';
-      if (payload.kind === 'ready') {
-        if (phase !== 'lobby') return 'invalid-phase';
-        record.snapshot = withMemberPatch(record.snapshot, actor, { ready: true });
-      } else if (payload.kind === 'start') {
-        if (phase !== 'lobby') return 'invalid-phase';
-        if (actor !== 'p1') return 'not-a-member';
-        if (!record.snapshot.members.every((member) => member.online)) {
-          return 'invalid-phase';
-        }
-        const firstPicker = havocMultiplayerFirstPickerFor(record.rootSeed);
-        record.snapshot = {
-          ...record.snapshot,
-          phase: 'drafting',
-          draft: havocMultiplayerDraftStateSchema.parse({
-            schemaVersion: HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION,
-            revision: 0,
-            rootSeed: seedSchema.parse(record.rootSeed),
-            firstPicker,
-            turnOrdinal: 0,
-            activeParticipantId: firstPicker,
-            offer: syntheticHavocOffer({
-              rootSeed: record.rootSeed,
-              participantId: firstPicker,
-              turnOrdinal: 0,
-              offerIndex: 0,
-            }),
-            rerollsUsed: { p1: 0, p2: 0 },
-            picks: [],
-            claimedPlayerIds: [],
-            status: 'drafting',
-          }),
-          series: createHavocSeries(record.rootSeed),
-          deadline: null,
-        };
-        stageDraftDeadline(record);
-      } else if (payload.kind === 'pick') {
-        const draft = record.snapshot.draft;
-        if (phase !== 'drafting' || !draft || draft.status !== 'drafting' || draft.offer === null) {
-          return 'invalid-phase';
-        }
-        if (payload.turnOrdinal !== draft.turnOrdinal || actor !== draft.activeParticipantId) {
-          return 'wrong-turn';
-        }
-        if (payload.offerId !== draft.offer.offerId) return 'offer-mismatch';
-        const card = draft.offer.cards.find((candidate) => candidate.cardId === payload.cardId);
-        if (card === undefined) return 'card-unavailable';
-        if (
-          payload.claimKey.playerId !== card.source.playerId ||
-          payload.claimKey.seasonKey !== card.source.seasonKey
-        ) {
-          return 'offer-mismatch';
-        }
-        if (draft.claimedPlayerIds.includes(card.source.playerId)) return 'claim-taken';
-        applyDraftPick(record, card);
-      } else if (payload.kind === 'reroll') {
-        const draft = record.snapshot.draft;
-        if (phase !== 'drafting' || !draft || draft.status !== 'drafting' || draft.offer === null) {
-          return 'invalid-phase';
-        }
-        if (payload.turnOrdinal !== draft.turnOrdinal || actor !== draft.activeParticipantId) {
-          return 'wrong-turn';
-        }
-        if (payload.offerId !== draft.offer.offerId) return 'offer-mismatch';
-        if (draft.rerollsUsed[actor] >= HAVOC_MULTIPLAYER_REROLLS_PER_PARTICIPANT) {
-          return 'reroll-unavailable';
-        }
-        const rerollsUsed: HavocMultiplayerDraftState['rerollsUsed'] =
-          actor === 'p1'
-            ? { p1: 1, p2: draft.rerollsUsed.p2 }
-            : { p1: draft.rerollsUsed.p1, p2: 1 };
-        record.fallback = null;
-        record.snapshot = {
-          ...record.snapshot,
-          draft: havocMultiplayerDraftStateSchema.parse({
-            ...draft,
-            revision: draft.revision + 1,
-            offer: syntheticHavocOffer({
-              rootSeed: record.rootSeed,
-              participantId: actor,
-              turnOrdinal: draft.turnOrdinal,
-              offerIndex: 1,
-            }),
-            rerollsUsed,
-          }),
-          deadline: record.snapshot.deadline
-            ? { ...record.snapshot.deadline, fallback: null }
-            : null,
-        };
-      } else if (payload.kind === 'timeout-pick') {
-        const draft = record.snapshot.draft;
-        const deadline = record.snapshot.deadline;
-        if (phase !== 'drafting' || !draft || draft.status !== 'drafting' || draft.offer === null) {
-          return 'invalid-phase';
-        }
-        if (!deadline || clock() < Date.parse(deadline.at)) return 'deadline-passed';
-        if (
-          payload.turnOrdinal !== draft.turnOrdinal ||
-          actor !== deadline.participantId ||
-          actor !== draft.activeParticipantId
-        ) {
-          return 'wrong-turn';
-        }
-        const commitment = record.fallback;
-        if (
-          !commitment ||
-          commitment.cursor !== deadline.cursor ||
-          commitment.turnOrdinal !== payload.turnOrdinal ||
-          commandId !== cursorTimeoutCommandId(deadline.cursor)
-        ) {
-          return 'command-conflict';
-        }
-        if (payload.offerId !== draft.offer.offerId) return 'offer-mismatch';
-        const card = draft.offer.cards.find((candidate) => candidate.cardId === payload.cardId);
-        if (card === undefined || canonicalJson(commitment.payload) !== payloadHash) {
-          return 'command-conflict';
-        }
-        if (draft.claimedPlayerIds.includes(card.source.playerId)) return 'claim-taken';
-        if (card.source.seasonKey === null) return 'card-unavailable';
-        applyDraftPick(record, card);
-      } else if (payload.kind === 'ready-next-game') {
-        const series = record.snapshot.series;
-        const current = series ? currentGameNumberOf(series) : null;
-        if (
-          !series ||
-          current === null ||
-          (phase !== 'lineup-showdown' && phase !== 'preparing-game' && phase !== 'game-results')
-        ) {
-          return 'invalid-phase';
-        }
-        if (payload.gameNumber !== current) return 'wrong-turn';
-        record.snapshot = withMemberPatch(record.snapshot, actor, {
-          nextGameReady: payload.gameNumber,
-        });
-        if (phase !== 'preparing-game') {
-          record.snapshot = { ...record.snapshot, phase: 'preparing-game' };
-        }
-        record.snapshot = withSeriesGame(record.snapshot, payload.gameNumber, (game) =>
-          game.status === 'scheduled' ? { ...game, status: 'ready' } : game,
-        );
-      } else if (payload.kind === 'broadcast-start') {
-        const series = record.snapshot.series;
-        const current = series ? currentGameNumberOf(series) : null;
-        if (!series || current === null || phase !== 'preparing-game') return 'invalid-phase';
-        if (payload.gameNumber !== current) return 'wrong-turn';
-        const readyCount = record.snapshot.members.filter(
-          (member) => member.nextGameReady === payload.gameNumber,
-        ).length;
-        const readiness = broadcastReadiness({
-          readyCount,
-          auto: payload.auto,
-          nowMs: clock(),
-          updatedAtMs: record.updatedAt,
-          idleMs: HAVOC_MULTIPLAYER_GAME_READY_TIMEOUT_MS,
-        });
-        if (readiness === 'blocked') return 'deadline-passed';
-        if (readiness === 'auto') {
+    random: options.random,
+    profile: {
+      roomIdPrefix: 'hm-',
+      codeTtlMs: HAVOC_MULTIPLAYER_CODE_TTL_MS,
+      codeSchema: havocMultiplayerRoomCodeSchema,
+      challengePrefix: '',
+      challengeBytes: 32,
+      codeExhaustedMessage: 'in-memory havoc multiplayer: code space exhausted',
+      retentionMs: HAVOC_MULTIPLAYER_ROOM_RETENTION_MS,
+    },
+    prepareCreate: (settingsInput): HavocMultiplayerRoomSettings =>
+      havocMultiplayerRoomSettingsSchema.parse({
+        schemaVersion: settingsInput.schemaVersion ?? HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION,
+        variant: settingsInput.variant,
+        versions: settingsInput.versions,
+      }),
+    buildRoom: ({ prepared: settings, allocation, context }) => {
+      const { roomId, code, rootSeed } = allocation;
+      const snapshot: HavocMultiplayerRoomSnapshot = havocMultiplayerRoomSnapshotSchema.parse({
+        roomId,
+        code,
+        phase: 'lobby',
+        revision: 0,
+        settings,
+        members: [
+          { ...idleMember('p1'), online: context?.p1 ?? true },
+          { ...idleMember('p2'), online: context?.p2 ?? false },
+        ],
+        draft: null,
+        series: null,
+        broadcast: null,
+        deadline: null,
+        successorRoomId: null,
+      });
+      const fields: HavocFields = {
+        rootSeed,
+        gameVotes: emptyGameVotes(),
+        rematchRequests: new Set(),
+      };
+      return { snapshot, fields };
+    },
+    commands: (ctx) => ({
+      commandIdSchema,
+      accepted: (record) =>
+        record.commands.map((entry) => ({
+          commandId: entry.commandId,
+          actor: entry.actorParticipantId,
+          ordinal: null,
+        })),
+      payloadSchema: () => havocMultiplayerCommandPayloadSchema,
+      codes: HAVOC_MULTIPLAYER_REJECTION_CODES,
+      rejectionReceipt: (record, commandId, rejectionCode) =>
+        rejection(record.snapshot.roomId, commandId, rejectionCode, record.snapshot.revision),
+      acceptedReceipt: (record, commandId, _ordinal, revision) =>
+        commandReceiptWithoutOrdinal(record.snapshot.roomId, commandId, null, revision),
+      buildCommand: ({ record, commandId, actor, payload }) => ({
+        schemaVersion: HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION,
+        roomId: record.snapshot.roomId,
+        commandId,
+        actorParticipantId: actor,
+        payload,
+      }),
+      updateSnapshot: ({ record, revision }) => ({ ...record.snapshot, revision }),
+      applyPayload: ({ record, commandId, actor, payload, payloadHash }) => {
+        const phase = record.snapshot.phase;
+        if (phase === 'expired') return 'expired';
+        if (phase === 'integrity-failed') return 'invalid-phase';
+        if (payload.kind === 'ready') {
+          if (phase !== 'lobby') return 'invalid-phase';
+          record.snapshot = withMemberPatch(record.snapshot, actor, { ready: true });
+        } else if (payload.kind === 'start') {
+          if (phase !== 'lobby') return 'invalid-phase';
+          if (actor !== 'p1') return 'not-a-member';
+          if (!record.snapshot.members.every((member) => member.online)) {
+            return 'invalid-phase';
+          }
+          const firstPicker = havocMultiplayerFirstPickerFor(record.rootSeed);
           record.snapshot = {
             ...record.snapshot,
-            members: membersReadyForGame(record.snapshot.members, payload.gameNumber),
+            phase: 'drafting',
+            draft: havocMultiplayerDraftStateSchema.parse({
+              schemaVersion: HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION,
+              revision: 0,
+              rootSeed: seedSchema.parse(record.rootSeed),
+              firstPicker,
+              turnOrdinal: 0,
+              activeParticipantId: firstPicker,
+              offer: syntheticHavocOffer({
+                rootSeed: record.rootSeed,
+                participantId: firstPicker,
+                turnOrdinal: 0,
+                offerIndex: 0,
+              }),
+              rerollsUsed: { p1: 0, p2: 0 },
+              picks: [],
+              claimedPlayerIds: [],
+              status: 'drafting',
+            }),
+            series: createHavocSeries(record.rootSeed),
+            deadline: null,
           };
+          stageDraftDeadline(record);
+        } else if (payload.kind === 'pick') {
+          const draft = record.snapshot.draft;
+          if (
+            phase !== 'drafting' ||
+            !draft ||
+            draft.status !== 'drafting' ||
+            draft.offer === null
+          ) {
+            return 'invalid-phase';
+          }
+          if (payload.turnOrdinal !== draft.turnOrdinal || actor !== draft.activeParticipantId) {
+            return 'wrong-turn';
+          }
+          if (payload.offerId !== draft.offer.offerId) return 'offer-mismatch';
+          const card = draft.offer.cards.find((candidate) => candidate.cardId === payload.cardId);
+          if (card === undefined) return 'card-unavailable';
+          if (
+            payload.claimKey.playerId !== card.source.playerId ||
+            payload.claimKey.seasonKey !== card.source.seasonKey
+          ) {
+            return 'offer-mismatch';
+          }
+          if (draft.claimedPlayerIds.includes(card.source.playerId)) return 'claim-taken';
+          applyDraftPick(record, card);
+        } else if (payload.kind === 'reroll') {
+          const draft = record.snapshot.draft;
+          if (
+            phase !== 'drafting' ||
+            !draft ||
+            draft.status !== 'drafting' ||
+            draft.offer === null
+          ) {
+            return 'invalid-phase';
+          }
+          if (payload.turnOrdinal !== draft.turnOrdinal || actor !== draft.activeParticipantId) {
+            return 'wrong-turn';
+          }
+          if (payload.offerId !== draft.offer.offerId) return 'offer-mismatch';
+          if (draft.rerollsUsed[actor] >= HAVOC_MULTIPLAYER_REROLLS_PER_PARTICIPANT) {
+            return 'reroll-unavailable';
+          }
+          const rerollsUsed: HavocMultiplayerDraftState['rerollsUsed'] =
+            actor === 'p1'
+              ? { p1: 1, p2: draft.rerollsUsed.p2 }
+              : { p1: draft.rerollsUsed.p1, p2: 1 };
+          record.fallback = null;
+          record.snapshot = {
+            ...record.snapshot,
+            draft: havocMultiplayerDraftStateSchema.parse({
+              ...draft,
+              revision: draft.revision + 1,
+              offer: syntheticHavocOffer({
+                rootSeed: record.rootSeed,
+                participantId: actor,
+                turnOrdinal: draft.turnOrdinal,
+                offerIndex: 1,
+              }),
+              rerollsUsed,
+            }),
+            deadline: record.snapshot.deadline
+              ? { ...record.snapshot.deadline, fallback: null }
+              : null,
+          };
+        } else if (payload.kind === 'timeout-pick') {
+          const draft = record.snapshot.draft;
+          const deadline = record.snapshot.deadline;
+          if (
+            phase !== 'drafting' ||
+            !draft ||
+            draft.status !== 'drafting' ||
+            draft.offer === null
+          ) {
+            return 'invalid-phase';
+          }
+          if (!deadline || clock() < Date.parse(deadline.at)) return 'deadline-passed';
+          if (
+            payload.turnOrdinal !== draft.turnOrdinal ||
+            actor !== deadline.participantId ||
+            actor !== draft.activeParticipantId
+          ) {
+            return 'wrong-turn';
+          }
+          const commitment = record.fallback;
+          if (
+            !commitment ||
+            commitment.cursor !== deadline.cursor ||
+            commitment.turnOrdinal !== payload.turnOrdinal ||
+            commandId !== cursorTimeoutCommandId(deadline.cursor)
+          ) {
+            return 'command-conflict';
+          }
+          if (payload.offerId !== draft.offer.offerId) return 'offer-mismatch';
+          const card = draft.offer.cards.find((candidate) => candidate.cardId === payload.cardId);
+          if (card === undefined || canonicalJson(commitment.payload) !== payloadHash) {
+            return 'command-conflict';
+          }
+          if (draft.claimedPlayerIds.includes(card.source.playerId)) return 'claim-taken';
+          if (card.source.seasonKey === null) return 'card-unavailable';
+          applyDraftPick(record, card);
+        } else if (payload.kind === 'ready-next-game') {
+          const series = record.snapshot.series;
+          const current = series ? currentGameNumberOf(series) : null;
+          if (
+            !series ||
+            current === null ||
+            (phase !== 'lineup-showdown' && phase !== 'preparing-game' && phase !== 'game-results')
+          ) {
+            return 'invalid-phase';
+          }
+          if (payload.gameNumber !== current) return 'wrong-turn';
+          record.snapshot = withMemberPatch(record.snapshot, actor, {
+            nextGameReady: payload.gameNumber,
+          });
+          if (phase !== 'preparing-game') {
+            record.snapshot = { ...record.snapshot, phase: 'preparing-game' };
+          }
+          record.snapshot = withSeriesGame(record.snapshot, payload.gameNumber, (game) =>
+            game.status === 'scheduled' ? { ...game, status: 'ready' } : game,
+          );
+        } else if (payload.kind === 'broadcast-start') {
+          const series = record.snapshot.series;
+          const current = series ? currentGameNumberOf(series) : null;
+          if (!series || current === null || phase !== 'preparing-game') return 'invalid-phase';
+          if (payload.gameNumber !== current) return 'wrong-turn';
+          const readyCount = record.snapshot.members.filter(
+            (member) => member.nextGameReady === payload.gameNumber,
+          ).length;
+          const readiness = broadcastReadiness({
+            readyCount,
+            auto: payload.auto,
+            nowMs: clock(),
+            updatedAtMs: record.updatedAt,
+            idleMs: HAVOC_MULTIPLAYER_GAME_READY_TIMEOUT_MS,
+          });
+          if (readiness === 'blocked') return 'deadline-passed';
+          if (readiness === 'auto') {
+            record.snapshot = {
+              ...record.snapshot,
+              members: membersReadyForGame(record.snapshot.members, payload.gameNumber),
+            };
+          }
+          record.snapshot = {
+            ...record.snapshot,
+            phase: 'broadcasting',
+            broadcast: {
+              gameNumber: payload.gameNumber,
+              durationMs: HAVOC_MULTIPLAYER_BROADCAST_MS,
+              startedAt: nowIso(clock),
+            },
+            members: record.snapshot.members.map((member) => ({
+              ...member,
+              nextGameReady: null,
+            })),
+          };
+          record.snapshot = withSeriesGame(record.snapshot, payload.gameNumber, (game) => ({
+            ...game,
+            status: 'broadcast',
+          }));
+        } else if (payload.kind === 'propose-result') {
+          const series = record.snapshot.series;
+          const current = series ? currentGameNumberOf(series) : null;
+          if (
+            !series ||
+            current === null ||
+            (phase !== 'broadcasting' && phase !== 'game-results')
+          ) {
+            return 'invalid-phase';
+          }
+          if (payload.gameNumber !== current) return 'wrong-turn';
+          recordGameProposal(record.gameVotes, actor, payload);
+          record.snapshot = {
+            ...record.snapshot,
+            phase: phase === 'broadcasting' ? 'game-results' : phase,
+          };
+          record.snapshot = withSeriesGame(record.snapshot, payload.gameNumber, (game) => ({
+            ...game,
+            status: 'proposed',
+            winner: payload.winner,
+            inputDigest: payload.inputDigest,
+            resultDigest: payload.resultDigest,
+            tapeDigest: payload.tapeDigest,
+          }));
+        } else if (payload.kind === 'confirm-result') {
+          const series = record.snapshot.series;
+          const current = series ? currentGameNumberOf(series) : null;
+          if (
+            !series ||
+            current === null ||
+            (phase !== 'broadcasting' && phase !== 'game-results')
+          ) {
+            return 'invalid-phase';
+          }
+          if (payload.gameNumber !== current) return 'wrong-turn';
+          const hasProposal = record.commands.some(
+            (entry) =>
+              entry.payload.kind === 'propose-result' &&
+              entry.payload.gameNumber === payload.gameNumber &&
+              entry.payload.resultDigest === payload.resultDigest,
+          );
+          if (!hasProposal) return 'command-conflict';
+          recordGameConfirmation(record.gameVotes, actor, payload);
+          record.snapshot = {
+            ...record.snapshot,
+            phase: phase === 'broadcasting' ? 'game-results' : phase,
+          };
+          resolveConfirmations(record, payload.gameNumber);
+        } else if (payload.kind === 'rematch-request') {
+          if (phase !== 'championship') return 'invalid-phase';
+          record.rematchRequests.add(actor);
+        } else if (payload.kind === 'rematch-confirm') {
+          if (phase !== 'championship') return 'invalid-phase';
+          if (
+            record.snapshot.successorRoomId === null &&
+            ![...record.rematchRequests].some((requester) => requester !== actor)
+          ) {
+            return 'command-conflict';
+          }
+          if (record.snapshot.successorRoomId === null) {
+            const successor = ctx.createRoom(
+              {
+                variant: record.snapshot.settings.variant,
+                versions: record.snapshot.settings.versions,
+              },
+              {
+                p1:
+                  record.snapshot.members.find((member) => member.participantId === 'p1')?.online ??
+                  true,
+                p2:
+                  record.snapshot.members.find((member) => member.participantId === 'p2')?.online ??
+                  false,
+              },
+            );
+            record.snapshot = {
+              ...record.snapshot,
+              successorRoomId: successor.snapshot.roomId,
+            };
+          }
+        } else {
+          record.snapshot = withMemberPatch(record.snapshot, actor, { online: false });
         }
-        record.snapshot = {
-          ...record.snapshot,
-          phase: 'broadcasting',
-          broadcast: {
-            gameNumber: payload.gameNumber,
-            durationMs: HAVOC_MULTIPLAYER_BROADCAST_MS,
-            startedAt: nowIso(clock),
-          },
-          members: record.snapshot.members.map((member) => ({
-            ...member,
-            nextGameReady: null,
-          })),
-        };
-        record.snapshot = withSeriesGame(record.snapshot, payload.gameNumber, (game) => ({
-          ...game,
-          status: 'broadcast',
-        }));
-      } else if (payload.kind === 'propose-result') {
-        const series = record.snapshot.series;
-        const current = series ? currentGameNumberOf(series) : null;
-        if (!series || current === null || (phase !== 'broadcasting' && phase !== 'game-results')) {
-          return 'invalid-phase';
-        }
-        if (payload.gameNumber !== current) return 'wrong-turn';
-        recordGameProposal(record.gameVotes, actor, payload);
-        record.snapshot = {
-          ...record.snapshot,
-          phase: phase === 'broadcasting' ? 'game-results' : phase,
-        };
-        record.snapshot = withSeriesGame(record.snapshot, payload.gameNumber, (game) => ({
-          ...game,
-          status: 'proposed',
-          winner: payload.winner,
-          inputDigest: payload.inputDigest,
-          resultDigest: payload.resultDigest,
-          tapeDigest: payload.tapeDigest,
-        }));
-      } else if (payload.kind === 'confirm-result') {
-        const series = record.snapshot.series;
-        const current = series ? currentGameNumberOf(series) : null;
-        if (!series || current === null || (phase !== 'broadcasting' && phase !== 'game-results')) {
-          return 'invalid-phase';
-        }
-        if (payload.gameNumber !== current) return 'wrong-turn';
-        const hasProposal = record.commands.some(
-          (entry) =>
-            entry.payload.kind === 'propose-result' &&
-            entry.payload.gameNumber === payload.gameNumber &&
-            entry.payload.resultDigest === payload.resultDigest,
-        );
-        if (!hasProposal) return 'command-conflict';
-        recordGameConfirmation(record.gameVotes, actor, payload);
-        record.snapshot = {
-          ...record.snapshot,
-          phase: phase === 'broadcasting' ? 'game-results' : phase,
-        };
-        resolveConfirmations(record, payload.gameNumber);
-      } else if (payload.kind === 'rematch-request') {
-        if (phase !== 'championship') return 'invalid-phase';
-        record.rematchRequests.add(actor);
-      } else if (payload.kind === 'rematch-confirm') {
-        if (phase !== 'championship') return 'invalid-phase';
+        return null;
+      },
+    }),
+    mechanics: (ctx) => ({
+      markOnline: (snapshot, participantId, online) =>
+        withMemberPatch(snapshot, participantId, { online }),
+      removeGuest: (snapshot, nextCode) => ({
+        ...withMemberPatch(snapshot, 'p2', idleMember('p2')),
+        code: nextCode,
+      }),
+      beforeJoin: (record) => {
         if (
-          record.snapshot.successorRoomId === null &&
-          ![...record.rematchRequests].some((requester) => requester !== actor)
+          record.snapshot.phase === 'championship' ||
+          record.snapshot.phase === 'integrity-failed'
         ) {
-          return 'command-conflict';
+          throw roomError('room-full', 'room-full', false);
         }
-        if (record.snapshot.successorRoomId === null) {
-          const successor = createRoomRecord(
+      },
+      syncCommands: (record, afterOrdinal) => record.commands.slice(afterOrdinal + 1),
+      syncCommandCount: (record) => record.commands.length,
+      refetchCommands: (record, afterRevision) =>
+        record.commands.filter((_, index) => {
+          const revision = record.commandRevisions[index];
+          return revision !== undefined && revision > afterRevision;
+        }),
+      parseTransient: (event) => {
+        const parsed = havocMultiplayerTransientEventSchema.safeParse(event);
+        return parsed.success ? parsed.data : null;
+      },
+      receiptSchema: havocMultiplayerVerificationReceiptSchema,
+      verificationOptions: { touch: true },
+      buildFallback: ({ record, cursor, payload, deadline }) => {
+        const parsed = havocMultiplayerCommandPayloadSchema.safeParse(payload);
+        const draft = record.snapshot.draft;
+        const timeoutPick =
+          parsed.success && parsed.data.kind === 'timeout-pick' ? parsed.data : null;
+        if (
+          !timeoutPick ||
+          !draft ||
+          draft.offer === null ||
+          timeoutPick.turnOrdinal !== draft.turnOrdinal ||
+          timeoutPick.offerId !== draft.offer.offerId ||
+          !draft.offer.cards.some((card) => card.cardId === timeoutPick.cardId)
+        ) {
+          throw roomError(
+            'commit-fallback: payload must match the deadline timeout-pick',
+            'illegal-move',
+            false,
+          );
+        }
+        record.snapshot = {
+          ...record.snapshot,
+          deadline: { ...deadline, fallback: timeoutPick },
+        };
+        record.updatedAt = clock();
+        return {
+          cursor,
+          participantId: deadline.participantId,
+          turnOrdinal: timeoutPick.turnOrdinal,
+          payload: timeoutPick,
+        };
+      },
+      deadlineAt: (deadline) => deadline.at,
+      timeoutCommandId: (deadline) => cursorTimeoutCommandId(deadline.cursor),
+      submitTimeout: (record, commitment, commandId) =>
+        ctx.submitCommand({
+          schemaVersion: HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION,
+          roomId: record.snapshot.roomId,
+          commandId: commandIdSchema.parse(commandId),
+          actorParticipantId: commitment.participantId,
+          payload: commitment.payload,
+        }),
+      rematch: {
+        phase: 'championship',
+        reuseSuccessor: true,
+        touch: true,
+        create: (record) => {
+          const created = ctx.createRoom(
             {
               variant: record.snapshot.settings.variant,
               versions: record.snapshot.settings.versions,
@@ -848,139 +941,11 @@ export function createInMemoryHavocMultiplayerTransport(options: {
                 false,
             },
           );
-          record.snapshot = {
-            ...record.snapshot,
-            successorRoomId: successor.snapshot.roomId,
-          };
-        }
-      } else {
-        record.snapshot = withMemberPatch(record.snapshot, actor, { online: false });
-      }
-      return null;
-    },
-  });
-  const mechanics = createRoomTransportMechanics<
-    HavocMultiplayerRoomSnapshot,
-    HavocMultiplayerTransientEvent,
-    HavocMultiplayerVerificationReceipt,
-    FallbackCommitment,
-    RoomRecord,
-    HavocMultiplayerCommand,
-    HavocMultiplayerCommandPayload,
-    HavocMultiplayerCommandReceipt,
-    HavocMultiplayerRoomCode
-  >({
-    store,
-    clock,
-    markOnline: (snapshot, participantId, online) =>
-      withMemberPatch(snapshot, participantId, { online }),
-    removeGuest: (snapshot, nextCode) => ({
-      ...withMemberPatch(snapshot, 'p2', idleMember('p2')),
-      code: nextCode,
-    }),
-    beforeJoin: (record) => {
-      if (
-        record.snapshot.phase === 'championship' ||
-        record.snapshot.phase === 'integrity-failed'
-      ) {
-        throw roomError('room-full', 'room-full', false);
-      }
-    },
-    syncCommands: (record, afterOrdinal) => record.commands.slice(afterOrdinal + 1),
-    syncCommandCount: (record) => record.commands.length,
-    refetchCommands: (record, afterRevision) =>
-      record.commands.filter((_, index) => {
-        const revision = record.commandRevisions[index];
-        return revision !== undefined && revision > afterRevision;
-      }),
-    parseTransient: (event) => {
-      const parsed = havocMultiplayerTransientEventSchema.safeParse(event);
-      return parsed.success ? parsed.data : null;
-    },
-    receiptSchema: havocMultiplayerVerificationReceiptSchema,
-    verificationOptions: { touch: true },
-    buildFallback: ({ record, cursor, payload, deadline }) => {
-      const parsed = havocMultiplayerCommandPayloadSchema.safeParse(payload);
-      const draft = record.snapshot.draft;
-      const timeoutPick =
-        parsed.success && parsed.data.kind === 'timeout-pick' ? parsed.data : null;
-      if (
-        !timeoutPick ||
-        !draft ||
-        draft.offer === null ||
-        timeoutPick.turnOrdinal !== draft.turnOrdinal ||
-        timeoutPick.offerId !== draft.offer.offerId ||
-        !draft.offer.cards.some((card) => card.cardId === timeoutPick.cardId)
-      ) {
-        throw roomError(
-          'commit-fallback: payload must match the deadline timeout-pick',
-          'illegal-move',
-          false,
-        );
-      }
-      record.snapshot = {
-        ...record.snapshot,
-        deadline: { ...deadline, fallback: timeoutPick },
-      };
-      record.updatedAt = clock();
-      return {
-        cursor,
-        participantId: deadline.participantId,
-        turnOrdinal: timeoutPick.turnOrdinal,
-        payload: timeoutPick,
-      };
-    },
-    deadlineAt: (deadline) => deadline.at,
-    timeoutCommandId: (deadline) => cursorTimeoutCommandId(deadline.cursor),
-    submitTimeout: (record, commitment, commandId) =>
-      applyCommand({
-        schemaVersion: HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION,
-        roomId: record.snapshot.roomId,
-        commandId: commandIdSchema.parse(commandId),
-        actorParticipantId: commitment.participantId,
-        payload: commitment.payload,
-      }),
-    rematch: {
-      phase: 'championship',
-      reuseSuccessor: true,
-      touch: true,
-      create: (record) => {
-        const created = createRoomRecord(
-          {
-            variant: record.snapshot.settings.variant,
-            versions: record.snapshot.settings.versions,
-          },
-          {
-            p1:
-              record.snapshot.members.find((member) => member.participantId === 'p1')?.online ??
-              true,
-            p2:
-              record.snapshot.members.find((member) => member.participantId === 'p2')?.online ??
-              false,
-          },
-        );
-        return { snapshot: created.snapshot, code: created.code };
+          return { snapshot: created.snapshot, code: created.code };
+        },
       },
-    },
-  });
-
-  return {
-    ...mechanics,
-    async create(settingsInput) {
-      await Promise.resolve();
-      return createRoomRecord(settingsInput);
-    },
-    async sync(roomId, afterOrdinal = -1) {
-      const synced = await mechanics.sync(roomId, afterOrdinal);
-      return { ...synced, commandCount: synced.commandCount ?? 0 };
-    },
-    async submitCommand(command) {
-      await Promise.resolve();
-      return applyCommand(command);
-    },
-    async complete(roomId, receiptId) {
-      await Promise.resolve();
-      const record = recordFor(roomId);
+    }),
+    complete: (record, receiptId) => {
       const phase = record.snapshot.phase;
       if (phase === 'integrity-failed' || phase === 'expired') {
         return { completed: false, phase };
@@ -992,32 +957,26 @@ export function createInMemoryHavocMultiplayerTransport(options: {
       record.updatedAt = clock();
       return { completed: true, phase: record.snapshot.phase };
     },
-    async fail(roomId) {
-      await Promise.resolve();
-      const record = recordFor(roomId);
+    fail: (record) => {
       const phase = record.snapshot.phase;
       if (phase === 'integrity-failed') return { failed: true, phase };
       if (phase === 'expired') return { failed: false, phase };
       if (!hasIntegrityMismatch(record)) return { failed: false, phase };
       failRoom(record);
       record.updatedAt = clock();
-      store.emit(record);
       return { failed: true, phase: record.snapshot.phase };
     },
-    async expireRooms() {
-      await Promise.resolve();
-      const now = clock();
-      const expired: HavocMultiplayerRoomSnapshot[] = [];
-      store.pruneExpiredCodes();
-      for (const record of store.all()) {
-        if (record.expiresAt <= now && record.snapshot.phase !== 'expired') {
-          record.snapshot = { ...record.snapshot, phase: 'expired', deadline: null };
-          record.updatedAt = now;
-          store.emit(record);
-          expired.push(record.snapshot);
-        }
-      }
-      return expired;
+    expire: (record) => {
+      if (record.snapshot.phase === 'expired') return;
+      record.snapshot = { ...record.snapshot, phase: 'expired', deadline: null };
+    },
+  });
+
+  return {
+    ...runtime,
+    async sync(roomId, afterOrdinal = -1) {
+      const synced = await runtime.sync(roomId, afterOrdinal);
+      return { ...synced, commandCount: synced.commandCount ?? 0 };
     },
   };
 }

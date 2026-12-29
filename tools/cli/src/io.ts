@@ -11,13 +11,6 @@ export function readJson(path: string): unknown {
     throw new Error(`cannot read ${path}: ${(error as Error).message}`);
   }
 }
-export function tryReadJson(path: string): unknown {
-  try {
-    return JSON.parse(readFileSync(path, 'utf8')) as unknown;
-  } catch {
-    return null;
-  }
-}
 export function atomicWriteFileSync(target: string, content: string): void {
   mkdirSync(dirname(target), { recursive: true });
   const tmp = `${target}.tmp-${String(Date.now())}-${String(Math.random()).slice(2)}`;
