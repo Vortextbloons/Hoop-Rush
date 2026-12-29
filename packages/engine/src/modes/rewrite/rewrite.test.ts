@@ -650,6 +650,37 @@ describe('rewrite fidelity and achievements', () => {
     expect(fellShort.directiveMet).toBe(false);
   });
 
+  test('peak-form title and 70-win record breaker follow the spec criteria', () => {
+    const base = fixtureScenario();
+    const scenario: RewriteScenario = { ...base, realWins: 72, realLosses: 10 };
+    const state = fabricatedState(scenario);
+    const opponentId = scenario.teams[1]?.teamId ?? '';
+    for (let slot = 1; slot <= 73; slot += 1) {
+      state.games.push(fakeRegularGame(slot, scenario.teamId, opponentId, 110, 90));
+    }
+    state.completedRegularSlots = 73;
+    state.coaching = { ...state.coaching, systemId: scenario.nativeSystem };
+    state.playoffs = { series: [], championTeamId: scenario.teamId, userFinish: 'champion' };
+    state.playbookMastery = 94;
+    state.status = 'completed';
+    const belowPeak = evaluateRewriteAchievements(state, scenario).map((unlock) => unlock.id);
+    expect(belowPeak).toContain('rewrite-record-breaker');
+    expect(belowPeak).not.toContain('rewrite-peak-title');
+
+    state.playbookMastery = 96;
+    const atPeak = evaluateRewriteAchievements(state, scenario).map((unlock) => unlock.id);
+    expect(atPeak).toContain('rewrite-peak-title');
+
+    const lowRealScenario: RewriteScenario = { ...base, realWins: 67, realLosses: 15 };
+    const lowRealState = fabricatedState(lowRealScenario);
+    for (let slot = 1; slot <= 68; slot += 1) {
+      lowRealState.games.push(fakeRegularGame(slot, lowRealScenario.teamId, opponentId, 110, 90));
+    }
+    expect(
+      evaluateRewriteAchievements(lowRealState, lowRealScenario).map((unlock) => unlock.id),
+    ).not.toContain('rewrite-record-breaker');
+  });
+
   test('revisionist champion unlocks takeover achievements', () => {
     const scenario = fixtureScenario();
     const fabricated = fabricatedState(scenario);

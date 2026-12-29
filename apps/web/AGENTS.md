@@ -37,6 +37,12 @@ imports engine, never the reverse.
   (`fullCourtDraftRepository.loadActiveRunId` / `saveActiveRunId` /
   `clearActiveRunId`), not localStorage. Opening a run is read-only;
   `startSeason()`, `startPlayoffs()`, and `finishRun()` are explicit.
+- `rewrite/`: solo Rewrite mode — six historical scenarios, franchise hub
+  (overview, roster, coaching, league, history), season report with awards
+  ceremony and Real vs Sim comparison, static catalog/art loaders, browser
+  controller, and the Rewrite worker runner. Saves live in Dexie
+  `rewriteRuns`/`rewriteActive` (v33). The catalog is generated with
+  `bun run hoop-rush import rewrite-catalog`.
 - `cap-rush-multiplayer/`: Cap Rush room views, auction draft controller,
   presenter, transport, runner, and derived state.
 - `havoc/`: havoc views, presenters, runner (transport), and service

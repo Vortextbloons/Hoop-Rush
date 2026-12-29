@@ -393,7 +393,7 @@ export function rewriteGameplanPreview(
       id: coaching.systemId,
       name: system?.name ?? coaching.systemId,
       isNative,
-      identityFit: isNative ? 92 : 45,
+      identityFit: isNative ? 92 : 40,
       playbookMastery: 35,
     },
     sliders,

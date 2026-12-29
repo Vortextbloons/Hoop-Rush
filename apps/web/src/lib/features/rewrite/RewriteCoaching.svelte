@@ -84,11 +84,11 @@
   const displayFit = $derived.by(() => {
     if (!systemChanged) return run.identityFit;
     if (isNativeDraft) return 92;
-    return preview.system.identityFit;
+    return Math.round((40 + (run.completedRegularSlots / 82) * 48) * 10) / 10;
   });
   const displayMastery = $derived.by(() => {
     if (!systemChanged) return run.playbookMastery;
-    return preview.system.playbookMastery;
+    return Math.round(Math.max(20, run.playbookMastery * 0.55) * 10) / 10;
   });
   const overrideActive = $derived(
     fixture !== null &&
@@ -267,9 +267,9 @@
           <p class="rw-revisionist-title">Going rogue: {systemName(draft.systemId)}</p>
           <p class="rw-revisionist-copy">
             This is not {scenario.coachName}’s {systemName(scenario.nativeSystem)} system. Identity Fit
-            drops to {Math.round(preview.system.identityFit)}% and the team pays early execution
-            penalties until it adjusts. Win the championship anyway for the Revisionist stamp and
-            end-of-season callout.
+            drops to {Math.round(displayFit)}% and the team pays early execution penalties until it
+            adjusts. Win the championship anyway for the Revisionist stamp and end-of-season
+            callout.
           </p>
         </div>
       </div>

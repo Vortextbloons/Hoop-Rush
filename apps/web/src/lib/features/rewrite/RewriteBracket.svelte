@@ -69,22 +69,22 @@
                 class="rw-bracket-team"
                 data-won={winner === entry.highTeamId || undefined}
                 style={teamAccentStyle(high)}
+                title={high.displayName}
               >
                 <span class="rw-bracket-seed">{entry.highSeed}</span>
                 <RewriteTeamLogo team={high} seasonKey={scenario.seasonKey} size="xs" />
                 <span class="rw-bracket-abbr">{high.abbreviation}</span>
-                <span class="rw-bracket-name">{high.displayName}</span>
                 <span class="rw-bracket-wins">{highWins}</span>
               </div>
               <div
                 class="rw-bracket-team"
                 data-won={winner === entry.lowTeamId || undefined}
                 style={teamAccentStyle(low)}
+                title={low.displayName}
               >
                 <span class="rw-bracket-seed">{entry.lowSeed}</span>
                 <RewriteTeamLogo team={low} seasonKey={scenario.seasonKey} size="xs" />
                 <span class="rw-bracket-abbr">{low.abbreviation}</span>
-                <span class="rw-bracket-name">{low.displayName}</span>
                 <span class="rw-bracket-wins">{lowWins}</span>
               </div>
             </div>
@@ -167,9 +167,9 @@
 
   .rw-bracket-team {
     display: grid;
-    grid-template-columns: 1.1rem 1.35rem 1.9rem minmax(0, 1fr) auto;
+    grid-template-columns: 1.1rem 1.35rem minmax(0, 1fr) auto;
     align-items: center;
-    gap: 0.35rem;
+    gap: 0.4rem;
     padding: 0.38rem 0.45rem 0.38rem 0.35rem;
     color: #aab7c4;
     font-size: 0.72rem;
@@ -194,15 +194,9 @@
 
   .rw-bracket-abbr {
     font-family: var(--font-display);
-    font-size: 0.86rem;
+    font-size: 0.98rem;
     font-weight: 800;
-    letter-spacing: 0.04em;
-  }
-
-  .rw-bracket-name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    letter-spacing: 0.05em;
   }
 
   .rw-bracket-wins {
