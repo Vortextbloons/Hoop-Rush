@@ -271,14 +271,3 @@ export function nextUnfinishedPlayoffSeries<Series extends PlayoffSeriesEvidence
       (left, right) => left.games.length - right.games.length || left.seriesSlot - right.seriesSlot,
     )[0];
 }
-
-export function nextPlayoffFixtureWithId(input: {
-  readonly series: PlayoffSeriesLike;
-  readonly seed: Seed;
-  readonly userTeamId: string;
-  readonly finalsRound: number;
-  readonly gameIdOf: (plan: PlayoffGamePlan) => string;
-}): PlayoffGamePlan & { readonly gameId: string } {
-  const plan = nextPlayoffGamePlan(input);
-  return { ...plan, gameId: input.gameIdOf(plan) };
-}

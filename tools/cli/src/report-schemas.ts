@@ -1,6 +1,5 @@
 ﻿import { z } from 'zod';
 import { reconstructionHoldoutSchema, reconstructionPriorsSchema } from '@hoop-rush/data-contracts';
-import { DRAFT_FIT_REFINE_MAX } from '@hoop-rush/engine';
 
 export const simGameReportSchema = z.object({
   schemaVersion: z.literal(1),
@@ -31,53 +30,6 @@ export const simBatchReportSchema = z.object({
   averagePossessions: z.number(),
   averageMargin: z.number(),
   invariantFailures: z.number().int().nonnegative(),
-});
-export const simDiagnoseReportSchema = z.object({
-  schemaVersion: z.literal(1),
-  command: z.literal('sim diagnose'),
-  fixture: z.string().min(1).max(64),
-  samples: z.number().int().nonnegative(),
-  engineVersion: z.string().min(1).max(64),
-  profileVersion: z.string().min(1).max(64),
-  players: z.array(
-    z.object({
-      playerId: z.string().min(1).max(64),
-      displayName: z.string().min(1).max(96),
-      archetype: z.string().min(1).max(32),
-      games: z.number().int().nonnegative(),
-      pointsPerGame: z.number(),
-      usagePerGame: z.number(),
-      usageShare: z.number(),
-      teamId: z.string().min(1).max(64),
-      side: z.enum(['home', 'away']),
-      fieldGoalPct: z.number(),
-      threePointRate: z.number(),
-      freeThrowRate: z.number(),
-      assistsPerGame: z.number(),
-      assistConversion: z.number(),
-      assistOpportunitiesPerGame: z.number(),
-      offensiveReboundPct: z.number(),
-      defensiveReboundPct: z.number(),
-      contestedPerGame: z.number(),
-      stealsPerGame: z.number(),
-      turnoversPerGame: z.number(),
-      topZone: z.string().min(1).max(32),
-      zoneMix: z.array(
-        z.object({
-          zone: z.string().min(1).max(16),
-          attempts: z.number().int(),
-          makes: z.number().int(),
-          pct: z.number(),
-        }),
-      ),
-    }),
-  ),
-  team: z.object({
-    averagePointsPerGame: z.number(),
-    averagePossessionsPerGame: z.number(),
-    averageTeamMissesPerGame: z.number(),
-  }),
-  spread: z.object({ topToLastUsageRatio: z.number() }),
 });
 export const simSeasonReportSchema = z.object({
   schemaVersion: z.literal(1),
@@ -267,62 +219,6 @@ export const simChallengeReportSchema = z.object({
   timingMs: z.number().nonnegative(),
   invariantFailures: z.number().int().nonnegative(),
 });
-const cliSpreadSchema = z.object({
-  mean: z.number().nonnegative(),
-  min: z.number().nonnegative(),
-  max: z.number().nonnegative(),
-  stddev: z.number().nonnegative(),
-});
-const madeAttemptedSpreadSchema = z.object({
-  made: cliSpreadSchema,
-  attempted: cliSpreadSchema,
-});
-export const simChallengeAverageReportSchema = z.object({
-  schemaVersion: z.literal(1),
-  command: z.literal('sim challenge-average'),
-  lineup: z.string().min(1).max(320),
-  seed: z.string().min(1).max(64),
-  eraId: z.string().min(1).max(64),
-  attempts: z.number().int().positive(),
-  engineVersion: z.string().min(1).max(64),
-  dataVersion: z.string().min(1).max(64),
-  profileVersion: z.string().min(1).max(64),
-  bracketVersion: z.string().min(1).max(64),
-  scheduleVersion: z.string().min(1).max(64),
-  outcomes: z.object({
-    perfect: z.number().int().nonnegative(),
-    eliminated: z.number().int().nonnegative(),
-  }),
-  record: z.object({
-    wins: cliSpreadSchema,
-    losses: cliSpreadSchema,
-    gamesPlayed: cliSpreadSchema,
-  }),
-  teamPossessions: cliSpreadSchema,
-  playerAverages: z.array(
-    z.object({
-      playerId: z.string().min(1).max(64),
-      gamesPlayed: cliSpreadSchema,
-      minutes: cliSpreadSchema,
-      points: cliSpreadSchema,
-      rebounds: z.object({
-        total: cliSpreadSchema,
-        offensive: cliSpreadSchema,
-        defensive: cliSpreadSchema,
-      }),
-      assists: cliSpreadSchema,
-      steals: cliSpreadSchema,
-      blocks: cliSpreadSchema,
-      turnovers: cliSpreadSchema,
-      fouls: cliSpreadSchema,
-      fieldGoals: madeAttemptedSpreadSchema,
-      threes: madeAttemptedSpreadSchema,
-      freeThrows: madeAttemptedSpreadSchema,
-    }),
-  ),
-  timingMs: z.number().nonnegative(),
-  invariantFailures: z.number().int().nonnegative(),
-});
 export const bracketAuditReportSchema = z.object({
   schemaVersion: z.literal(1),
   command: z.literal('bracket audit'),
@@ -461,67 +357,6 @@ export const capRushBenchmarkReportSchema = z.object({
   baselineComparison: benchmarkBaselineComparisonSchema,
 });
 export type CapRushBenchmarkReport = z.infer<typeof capRushBenchmarkReportSchema>;
-const draftFitBenchmarkPlayerSchema = z.object({
-  slot: z.enum(['PG', 'SG', 'SF', 'PF', 'C']),
-  playerId: z.string().min(1).max(64),
-  displayName: z.string().min(1).max(96),
-  overall: z.number().int().min(0).max(100),
-});
-const draftFitBenchmarkMetricSchema = z.object({
-  wins: z.number().int().nonnegative(),
-  games: z.number().int().positive(),
-  winRate: z.number().min(0).max(1),
-});
-const draftFitBenchmarkPickSchema = z.object({
-  pick: z.number().int().positive(),
-  playerId: z.string().min(1).max(64),
-  displayName: z.string().min(1).max(96),
-  overall: z.number().int().min(0).max(100),
-  recommendedSlot: z.enum(['PG', 'SG', 'SF', 'PF', 'C']).nullable(),
-  netDelta: z.number().nullable(),
-  worstNetDelta: z.number().nullable(),
-  tier: z.enum(['best', 'strong', 'solid', 'situational', 'poor']),
-  refined: z.boolean(),
-});
-export const draftFitBenchmarkReportSchema = z.object({
-  schemaVersion: z.literal(1),
-  command: z.literal('benchmark draft-fit'),
-  seed: z.string().regex(/^[0-9a-f]{16,64}$/),
-  rolls: z.number().int().positive(),
-  gamesPerBenchmark: z.number().int().positive(),
-  refineTopN: z.number().int().nonnegative().max(DRAFT_FIT_REFINE_MAX),
-  eligiblePools: z.number().int().positive(),
-  engineVersion: z.string().min(1).max(64),
-  dataVersion: z.string().min(1).max(64),
-  modelVersion: z.string().min(1).max(64),
-  rows: z.array(
-    z.object({
-      roll: z.number().int().positive(),
-      franchiseId: z.string().min(1).max(64),
-      eraId: z.string().min(1).max(64),
-      baseline: z.object({
-        lineup: z.array(draftFitBenchmarkPlayerSchema).length(5),
-        metric: draftFitBenchmarkMetricSchema,
-      }),
-      suggested: z.object({
-        lineup: z.array(draftFitBenchmarkPlayerSchema).length(5),
-        picks: z.array(draftFitBenchmarkPickSchema).length(5),
-        metric: draftFitBenchmarkMetricSchema,
-      }),
-      deltaWinRate: z.number(),
-      winner: z.enum(['highest-overall', 'suggested', 'tie']),
-    }),
-  ),
-  summary: z.object({
-    highestOverall: draftFitBenchmarkMetricSchema.extend({ averageRollWinRate: z.number() }),
-    suggested: draftFitBenchmarkMetricSchema.extend({ averageRollWinRate: z.number() }),
-    suggestedBetterRolls: z.number().int().nonnegative(),
-    highestOverallBetterRolls: z.number().int().nonnegative(),
-    tiedRolls: z.number().int().nonnegative(),
-    averageWinRateDelta: z.number(),
-    winner: z.enum(['highest-overall', 'suggested', 'tie']),
-  }),
-});
 export const bracketGenerateReportSchema = z.object({
   schemaVersion: z.literal(1),
   command: z.literal('bracket generate'),
@@ -541,108 +376,4 @@ export const bracketGenerateReportSchema = z.object({
     }),
   ),
   schedule: z.array(z.string().min(1).max(64)),
-});
-const overallsDistributionBandSchema = z.object({
-  label: z.string().min(1),
-  targetPercent: z.number().min(0).max(100),
-  count: z.number().int().nonnegative(),
-  percentage: z.number().min(0).max(100),
-  median: z.number().min(0).max(100).nullable(),
-  min: z.number().min(0).max(100),
-  max: z.number().min(0).max(100),
-});
-const overallsDistributionEraSchema = z.object({
-  count: z.number().int().nonnegative(),
-  bands: z.array(overallsDistributionBandSchema),
-});
-export const overallsDistributionReportSchema = z.object({
-  schemaVersion: z.literal(1),
-  command: z.literal('data overalls-distribution'),
-  dataVersion: z.string().min(1).max(64),
-  cohortVersion: z.string().min(1).max(64),
-  total: z.number().int().nonnegative(),
-  overall: z.object({
-    median: z.number().min(0).max(100).nullable(),
-    range: z.tuple([z.number().min(0).max(100), z.number().min(0).max(100)]),
-    min: z.number().min(0).max(100),
-    max: z.number().min(0).max(100),
-    sample: z.number().int().nonnegative(),
-  }),
-  bands: z.array(overallsDistributionBandSchema),
-  perEra: z.record(z.string().min(1), overallsDistributionEraSchema),
-});
-const defenseBpmEraSchema = z.object({
-  eraId: z.string().min(1),
-  sample: z.number().int().nonnegative(),
-  correlation: z.number().min(-1).max(1).nullable(),
-});
-export const defenseBpmCorrelationReportSchema = z.object({
-  schemaVersion: z.literal(1),
-  command: z.literal('data defense-bpm-correlation'),
-  dataVersion: z.string().min(1).max(64),
-  totalRows: z.number().int().nonnegative(),
-  sample: z.number().int().nonnegative(),
-  excluded: z.number().int().nonnegative(),
-  correlation: z.number().min(-1).max(1).nullable(),
-  pass: z.boolean(),
-  perEra: z.array(defenseBpmEraSchema),
-});
-const overallsAuditFlagSchema = z.object({
-  displayName: z.string().min(1).max(96),
-  playerExternalId: z.string().min(1).max(64),
-  seasonKey: z.string().min(1).max(16),
-  franchiseId: z.string().min(1).max(64),
-  eraId: z.string().min(1).max(24),
-  overall: z.number().int().min(0).max(100),
-  rawOverallScore: z.number().nullable(),
-  canonicalOverall: z.number().int().min(0).max(100).nullable(),
-  minutes: z.number().int().nonnegative(),
-  games: z.number().int().nonnegative(),
-  productionScore: z.number().nullable(),
-  productionWeight: z.number().nullable(),
-  productionConfidence: z.string().min(1).max(16).nullable(),
-});
-const overallsAuditYoyFlagSchema = overallsAuditFlagSchema.extend({
-  previousSeasonKey: z.string().min(1).max(16),
-  previousOverall: z.number().int().min(0).max(100),
-  delta: z.number().int(),
-});
-export const overallsAuditReportSchema = z.object({
-  schemaVersion: z.literal(1),
-  command: z.literal('data overalls-audit'),
-  dataVersion: z.string().min(1).max(64),
-  total: z.number().int().nonnegative(),
-  rowsWithoutRawOverall: z.number().int().nonnegative(),
-  raw: z.object({
-    min: z.number().nullable(),
-    max: z.number().nullable(),
-    mean: z.number().nullable(),
-    median: z.number().nullable(),
-    p10: z.number().nullable(),
-    p25: z.number().nullable(),
-    p75: z.number().nullable(),
-    p90: z.number().nullable(),
-    p95: z.number().nullable(),
-    p99: z.number().nullable(),
-  }),
-  floorViolations: z.array(overallsAuditFlagSchema),
-  lowConfidenceTop: z.array(overallsAuditFlagSchema),
-  canonStretch: z.array(overallsAuditFlagSchema.extend({ stretch: z.number().int() })),
-  yoyCliffs: z.array(overallsAuditYoyFlagSchema),
-});
-export const positionsCoverageReportSchema = z.object({
-  schemaVersion: z.literal(1),
-  command: z.literal('data positions-coverage'),
-  dataVersion: z.string().min(1).max(64),
-  total: z.number().int().nonnegative(),
-  primary: z.record(z.string().min(1), z.number().int().nonnegative()),
-  playable: z.record(z.string().min(1), z.number().int().nonnegative()),
-  sourceLabels: z.record(z.string().min(1), z.number().int().nonnegative()),
-  perEra: z.record(
-    z.string().min(1),
-    z.object({
-      count: z.number().int().nonnegative(),
-      primary: z.record(z.string().min(1), z.number().int().nonnegative()),
-    }),
-  ),
 });

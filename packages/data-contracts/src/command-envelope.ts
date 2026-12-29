@@ -23,10 +23,3 @@ export function workerEnvelopeShape<TSchemaVersion extends number, TType extends
     requestId: boundedString64Schema,
   };
 }
-
-export function advancesOneRevision(receipt: {
-  readonly revisionBefore: number;
-  readonly revisionAfter: number;
-}): boolean {
-  return receipt.revisionAfter === receipt.revisionBefore + 1;
-}

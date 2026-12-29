@@ -3,11 +3,9 @@ import { hasOption, parseOption } from '../args.ts';
 import { benchmark } from '../commands/benchmark.ts';
 import { bracketAudit } from '../commands/bracket-audit.ts';
 import { bracketGenerate } from '../commands/bracket-generate.ts';
-import { simChallengeAverage } from '../commands/challenge-average.ts';
 import { simChallenge } from '../commands/challenge.ts';
 import { DEFAULT_MANIFEST } from '../commands/data-loader.ts';
-import { simDiagnose, simSeason } from '../commands/diagnose.ts';
-import { draftFitBenchmark } from '../commands/draft-fit-benchmark.ts';
+import { simSeason } from '../commands/diagnose.ts';
 import { replay } from '../commands/replay.ts';
 import { simBatch, simGame } from '../commands/sim.ts';
 
@@ -47,14 +45,6 @@ export const simCommands: CommandSpec[] = [
       simBatch(pickU(args, ['fixture', 'seed-from', 'seed-to', 'samples', 'workers', 'profile'])),
   },
   {
-    name: 'sim diagnose',
-    options: { fixture: 'string', samples: 'string', profile: 'string' },
-    help: `  sim diagnose           Aggregate per-player usage, shot-mix, assist, rebound, and
-                         contest data across a seeded batch of games.
-                          --fixture <id> (default equal) --samples N (default 200)`,
-    run: (args) => simDiagnose(pickU(args, ['fixture', 'samples', 'profile'])),
-  },
-  {
     name: 'sim season',
     options: { fixture: 'string', samples: 'string', profile: 'string' },
     help: `  sim season             Simulate 82-game seasons and check per-game shooting
@@ -85,28 +75,6 @@ export const simCommands: CommandSpec[] = [
                          --profile <path>      Override the packaged era profile
                          --bracket <path>      Override the packaged bracket artifact`,
     run: (args) => simChallenge(pickU(args, ['lineup', 'seed', 'era', 'profile', 'bracket'])),
-  },
-  {
-    name: 'sim challenge-average',
-    options: {
-      lineup: 'string',
-      seed: 'string',
-      reruns: 'string',
-      era: 'string',
-      profile: 'string',
-      bracket: 'string',
-    },
-    help: `  sim challenge-average  Run N complete 82-game challenges against the frozen bracket and
-                         report the mean of every stat across attempts (plus min/max/sd).
-                         Use this to debug variance across different seeds.
-                         --lineup <ref[,...]>  Five players in G,G,F,F,C slot order
-                         --seed <hex>          Run seed (required)
-                         --reruns N            Attempts to average (default 10)
-                         --era <eraId>         Simulation era (default 2010s)
-                         --profile <path>      Override the packaged era profile
-                         --bracket <path>      Override the packaged bracket artifact`,
-    run: (args) =>
-      simChallengeAverage(pickU(args, ['lineup', 'seed', 'reruns', 'era', 'profile', 'bracket'])),
   },
   {
     name: 'bracket audit',
@@ -171,36 +139,6 @@ export const simCommands: CommandSpec[] = [
         profile: s(args, 'profile'),
         baseline: s(args, 'baseline'),
         'write-baseline': s(args, 'write-baseline'),
-      }),
-  },
-  {
-    name: 'benchmark draft-fit',
-    options: {
-      manifest: 'string',
-      seed: 'string',
-      samples: 'string',
-      games: 'string',
-      'refine-top': 'string',
-      era: 'string',
-      franchise: 'string',
-    },
-    help: `  benchmark draft-fit     Compare legal highest-Overall and projected-suggestion fives
-                          across deterministic random franchise/decade rolls.
-                           --samples N       Number of rolls (default 10)
-                           --games N         Games per benchmark tier (default 10)
-                           --seed <hex>      Roll seed (default derived)
-                           --refine-top N    Projected candidates to refine (default 96)
-                           --era <id> --franchise <id>  Optional pool filters`,
-    run: (args) =>
-      draftFitBenchmark({
-        manifest: s(args, 'manifest'),
-        seed: s(args, 'seed'),
-        samples: s(args, 'samples'),
-        games: s(args, 'games'),
-        'refine-top': s(args, 'refine-top'),
-        era: s(args, 'era'),
-        franchise: s(args, 'franchise'),
-        verbose: hasOption(args, 'verbose'),
       }),
   },
   {

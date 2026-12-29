@@ -375,8 +375,6 @@ export const fullCourtWorkerErrorSchema = fullCourtWorkerBase.extend({
   code: z.enum(['lock-missing', 'internal']),
   message: z.string().min(1).max(512),
 });
-export type FullCourtWorkerErrorMessage = z.infer<typeof fullCourtWorkerErrorSchema>;
-
 export const fullCourtWorkerUserSlotResultSchema = fullCourtWorkerBase.extend({
   type: z.literal('full-court-user-slot-result'),
   outcome: userSlotOutcomeSchema,

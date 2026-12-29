@@ -32,7 +32,6 @@ export const workerErrorMessageSchema = z.object({
   ...workerEnvelopeShape(WORKER_WIRE_SCHEMA_VERSION, 'error'),
   message: z.string().min(1).max(512),
 });
-export type WorkerErrorMessage = z.infer<typeof workerErrorMessageSchema>;
 export const workerMessageSchema = z.discriminatedUnion('type', [
   workerResultsMessageSchema,
   workerCompleteMessageSchema,

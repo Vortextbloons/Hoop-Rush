@@ -27,9 +27,6 @@ export function parseCount(value: string | undefined, option: string, fallback: 
   }
   return parsed;
 }
-export interface SeedRangeOptionBag {
-  workers?: string | null;
-}
 export interface ParsedArgs {
   command: string[];
   positional: string[];

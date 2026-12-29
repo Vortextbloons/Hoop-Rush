@@ -13,34 +13,6 @@ Commands:
                          simulation profiles, and opponent artifacts.
                          --input <path>   Manifest path (default apps/web/static/data/manifest.json)
                          --verbose        Show per-artifact hash verification details
-  data overalls-compare  Compare a saved baseline with the current packaged pools.
-                          --baseline <path> --output <path>
-  data overalls          Show packaged detailed, summary, and selection Overalls.
-                          --franchise <id> Filter by franchise id
-                          --era <id>       Filter by era id
-                          --player <text>  Filter by player name
-                          --limit <n>      Maximum rows (default 50, max 1000)
-  data overalls-distribution
-                         Frozen-scale Overall distribution over every
-                         packaged franchise-era row: band counts/percentages
-                         vs reference targets, medians, min/max, and per-era breakdowns.
-                          --input <path>   Manifest path (default apps/web/static/data/manifest.json)
-  data overalls-audit    Raw vs canonical vs final Overall audit: raw
-                         distribution, minutes-floor violations (>=1500 min
-                         below 60 Overall), low-confidence 97+ flags, canonical
-                         stretch, and year-over-year cliffs (>=15).
-                          --input <path>   Manifest path (default apps/web/static/data/manifest.json)
-  data positions-coverage
-                         Primary/playable/source-label coverage by era.
-                         Fails when PG primaries are zero or PF primaries
-                         are below 1% (source labels collapse PG/PF).
-                          --input <path>   Manifest path (default apps/web/static/data/manifest.json)
-  data defense-bpm-correlation
-                         Pearson correlation between packaged defenseRating
-                         and the raw source season box plus/minus (matched by
-                         playerExternalId and season). Passes when the sample
-                         is >= 1000 rows and r <= 0.92.
-                          --input <path>   Manifest path (default apps/web/static/data/manifest.json)
   data coverage          Field availability, provenance, confidence, and playable
                          status by season, era, franchise, and pool.
                           --input <path>   Manifest path (default apps/web/static/data/manifest.json)
@@ -60,8 +32,8 @@ Commands:
   havoc audit
                         --input --manifest --format --verbose
                         (no help entry yet)
-  havoc calibrate
-                        --seed-count --holdout-count --mechanism --games --multiplayer --manifest --format --verbose
+  cap-rush benchmark
+                        --samples --policy --baseline --write-baseline --format --verbose
                         (no help entry yet)
   sim game               Simulate one game from a fixture with an explicit seed.
                           --input <fixture-id>   equal|strong-medium|strong-weak (default none)
@@ -72,9 +44,6 @@ Commands:
                           --seed-from N --seed-to N   Inclusive seed range
                           --samples N           Convenience for seed-to = seed-from + N - 1
                           --workers N           Chunks; results never depend on the count
-  sim diagnose           Aggregate per-player usage, shot-mix, assist, rebound, and
-                         contest data across a seeded batch of games.
-                          --fixture <id> (default equal) --samples N (default 200)
   sim season             Simulate 82-game seasons and check per-game shooting
                          variance against independent per-shot binomial draws.
                           --fixture <id> (default equal) --samples N (default 1, max 10)
@@ -91,15 +60,6 @@ Commands:
                                                packaged era profile)
                          --profile <path>      Override the packaged era profile
                          --bracket <path>      Override the packaged bracket artifact
-  sim challenge-average  Run N complete 82-game challenges against the frozen bracket and
-                         report the mean of every stat across attempts (plus min/max/sd).
-                         Use this to debug variance across different seeds.
-                         --lineup <ref[,...]>  Five players in G,G,F,F,C slot order
-                         --seed <hex>          Run seed (required)
-                         --reruns N            Attempts to average (default 10)
-                         --era <eraId>         Simulation era (default 2010s)
-                         --profile <path>      Override the packaged era profile
-                         --bracket <path>      Override the packaged bracket artifact
   bracket audit          Validate the frozen 30-team bracket and 82-game schedule:
                          schema/hash/versions, legal balanced lineups, duplicates,
                          strength percentiles and median, schedule counts and repeats,
@@ -107,20 +67,13 @@ Commands:
                          --input <path>   Manifest path (default apps/web/static/data/manifest.json)
   bracket generate       (dev) Author the frozen bracket from packaged NBA data and
                          commit it with the manifest. Deterministic under --seed.
-                         --seed <hex> --proposals N (default 32) --samples N (default 32, min 32)
-                         --min-score N (default 45)
+                         --seed <hex> --games-per-pair N (default 12)
+                         --min-score N (default 45) --field shared|cap-rush
   benchmark              Measure pool cold/cached, warm single-game, and 82-game throughput.
                          --fixture <id> (default equal) --samples N (default 50)
                          --seed-from N --workers N
                          --baseline <path> Compare matched fingerprints at 125% + noise.
                          --write-baseline <path> Write a versioned JSON baseline.
-  benchmark draft-fit     Compare legal highest-Overall and projected-suggestion fives
-                          across deterministic random franchise/decade rolls.
-                           --samples N       Number of rolls (default 10)
-                           --games N         Games per benchmark tier (default 10)
-                           --seed <hex>      Roll seed (default derived)
-                           --refine-top N    Projected candidates to refine (default 96)
-                           --era <id> --franchise <id>  Optional pool filters
   replay                 Reproduce a saved game input and compare with an expected result.
                          --input <game-input.json> --expected <game-result.json>
   calibrate run          Compare seeded batches against the frozen era profile targets.

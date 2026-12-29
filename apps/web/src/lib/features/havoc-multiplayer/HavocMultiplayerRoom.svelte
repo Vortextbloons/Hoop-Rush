@@ -19,7 +19,7 @@
   import { HAVOC_MULTIPLAYER_SHOWDOWN_MS } from '@hoop-rush/data-contracts';
   import type { ReactionKey } from '@hoop-rush/application/havoc-multiplayer';
   import HavocLineupLock from '#lib/features/havoc/HavocLineupLock.svelte';
-  import { HavocMultiplayerController } from '#lib/features/havoc-multiplayer/havoc-multiplayer-controller.svelte.js';
+  import { HavocMultiplayerPresenter } from '#lib/features/havoc-multiplayer/havoc-multiplayer-presenter.svelte.js';
   import { RoomLobbyAutoStart } from '#lib/features/multiplayer/lobby-auto-start.svelte.js';
   import HavocMultiplayerBroadcast from '#lib/features/havoc-multiplayer/HavocMultiplayerBroadcast.svelte';
   import HavocMultiplayerChampionship from '#lib/features/havoc-multiplayer/HavocMultiplayerChampionship.svelte';
@@ -53,7 +53,7 @@
 
   let { roomId }: { roomId: string } = $props();
   let lobbyId = $state<string | null>(null);
-  const controller = new HavocMultiplayerController();
+  const controller = new HavocMultiplayerPresenter();
   const lobbyCoordinator = getLobbyCoordinator();
   let reducedMotion = $state(false);
   let wideLayout = $state(false);

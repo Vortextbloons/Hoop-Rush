@@ -39,17 +39,12 @@ import {
   type GamecastBattlePlaybackItem,
   type GamecastBattleVisibleState,
 } from '#lib/gamecast/gamecast-battle-playback.js';
-import {
-  RoomPresenterCore,
-  type RoomReaction,
-} from '#lib/features/multiplayer/room-presenter-core.svelte.js';
+import { RoomPresenterCore } from '#lib/features/multiplayer/room-presenter-core.svelte.js';
 
 export interface HavocMultiplayerConsideration {
   displayName: string;
   seasonKey: string | null;
 }
-
-export type HavocMultiplayerReaction = RoomReaction<HavocMultiplayerParticipantId, ReactionKey>;
 
 const EMPTY_ABILITY_FEED: GamecastBattleAbilityFeed = { lines: [], count: 0 };
 

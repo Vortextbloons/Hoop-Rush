@@ -188,13 +188,6 @@ export function apronPenaltyTitle(status: CapRushPayrollStatus): string {
   }
 }
 
-export interface ApronImpactRow {
-  readonly label: string;
-  readonly original: number;
-  readonly effective: number;
-  readonly reduction: number;
-}
-
 export type CapRushCountingField =
   | 'points'
   | 'rebounds'

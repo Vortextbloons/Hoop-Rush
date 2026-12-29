@@ -51,7 +51,7 @@ import type {
   HavocMultiplayerSession,
   HavocMultiplayerSessionAssets,
 } from '@hoop-rush/application/havoc-multiplayer';
-import { HavocMultiplayerController } from './havoc-multiplayer-controller.svelte.js';
+import { HavocMultiplayerPresenter } from './havoc-multiplayer-presenter.svelte.js';
 import { createHavocMultiplayerSession } from './havoc-multiplayer-session';
 
 const START_MS = Date.parse('2026-10-14T12:00:00.000Z');
@@ -231,7 +231,7 @@ interface Harness {
   repository: FakeHavocMultiplayerRepository;
   runner: FakeHavocRunner;
   session: HavocMultiplayerSession;
-  presenter: HavocMultiplayerController;
+  presenter: HavocMultiplayerPresenter;
   assets: HavocMultiplayerSessionAssets;
   roomId: Id;
   code: HavocMultiplayerRoomCode;
@@ -288,7 +288,7 @@ async function createHarness(seed: string): Promise<Harness> {
       membership = saved;
     },
   });
-  const presenter = new HavocMultiplayerController(session);
+  const presenter = new HavocMultiplayerPresenter(session);
   const created = await presenter.createRoom();
   if (created === null) throw new Error('room creation failed');
   await presenter.joinRoom(created.code);

@@ -182,8 +182,6 @@ export const capRushCommandRejectionCodeSchema = z.enum([
   'postseason-complete',
   'abandoned',
 ]);
-export type CapRushCommandRejectionCode = z.infer<typeof capRushCommandRejectionCodeSchema>;
-
 export const capRushCommandResultSchema = z.object({
   schemaVersion: z.literal(CAP_RUSH_SCHEMA_VERSION),
   commandId: commandIdSchema,

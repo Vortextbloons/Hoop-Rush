@@ -209,8 +209,6 @@ export const fullCourtNamedUnitSchema = z.object({
   playerIds: z.array(playerRefSchema).length(FULL_COURT_MIN_ROTATION_PLAYERS),
   plannedMinutes: z.number().int().min(1).max(FULL_COURT_UNIT_MINUTE_BUDGET).optional(),
 });
-export type FullCourtNamedUnit = z.infer<typeof fullCourtNamedUnitSchema>;
-
 export const fullCourtNamedUnitsSchema = z
   .array(fullCourtNamedUnitSchema)
   .max(

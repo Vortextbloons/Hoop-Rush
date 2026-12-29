@@ -150,8 +150,6 @@ export const havocWorkerErrorCodeSchema = z.enum([
   'cancelled',
   'internal',
 ]);
-export type HavocWorkerErrorCode = z.infer<typeof havocWorkerErrorCodeSchema>;
-
 export const havocWorkerErrorMessageSchema = z.object({
   ...workerEnvelopeShape(HAVOC_WORKER_WIRE_SCHEMA_VERSION, 'havoc-error'),
   code: havocWorkerErrorCodeSchema,

@@ -13,43 +13,6 @@
     "format": "string",
     "verbose": "flag"
   },
-  "data overalls-compare": {
-    "input": "string",
-    "baseline": "string",
-    "output": "string",
-    "allow-input-changes": "flag",
-    "format": "string",
-    "verbose": "flag"
-  },
-  "data overalls": {
-    "input": "string",
-    "franchise": "string",
-    "era": "string",
-    "player": "string",
-    "limit": "string",
-    "format": "string",
-    "verbose": "flag"
-  },
-  "data overalls-distribution": {
-    "input": "string",
-    "format": "string",
-    "verbose": "flag"
-  },
-  "data overalls-audit": {
-    "input": "string",
-    "format": "string",
-    "verbose": "flag"
-  },
-  "data positions-coverage": {
-    "input": "string",
-    "format": "string",
-    "verbose": "flag"
-  },
-  "data defense-bpm-correlation": {
-    "input": "string",
-    "format": "string",
-    "verbose": "flag"
-  },
   "data coverage": {
     "input": "string",
     "franchise": "string",
@@ -85,13 +48,11 @@
     "format": "string",
     "verbose": "flag"
   },
-  "havoc calibrate": {
-    "seed-count": "string",
-    "holdout-count": "string",
-    "mechanism": "string",
-    "games": "string",
-    "multiplayer": "flag",
-    "manifest": "string",
+  "cap-rush benchmark": {
+    "samples": "string",
+    "policy": "string",
+    "baseline": "string",
+    "write-baseline": "string",
     "format": "string",
     "verbose": "flag"
   },
@@ -113,13 +74,6 @@
     "format": "string",
     "verbose": "flag"
   },
-  "sim diagnose": {
-    "fixture": "string",
-    "samples": "string",
-    "profile": "string",
-    "format": "string",
-    "verbose": "flag"
-  },
   "sim season": {
     "fixture": "string",
     "samples": "string",
@@ -136,25 +90,15 @@
     "format": "string",
     "verbose": "flag"
   },
-  "sim challenge-average": {
-    "lineup": "string",
-    "seed": "string",
-    "reruns": "string",
-    "era": "string",
-    "profile": "string",
-    "bracket": "string",
-    "format": "string",
-    "verbose": "flag"
-  },
   "bracket audit": {
     "input": "string",
     "format": "string",
     "verbose": "flag"
   },
   "bracket generate": {
+    "field": "string",
     "seed": "string",
-    "proposals": "string",
-    "samples": "string",
+    "games-per-pair": "string",
     "min-score": "string",
     "data-version": "string",
     "out": "string",
@@ -170,17 +114,6 @@
     "profile": "string",
     "baseline": "string",
     "write-baseline": "string",
-    "format": "string",
-    "verbose": "flag"
-  },
-  "benchmark draft-fit": {
-    "manifest": "string",
-    "seed": "string",
-    "samples": "string",
-    "games": "string",
-    "refine-top": "string",
-    "era": "string",
-    "franchise": "string",
     "format": "string",
     "verbose": "flag"
   },
@@ -301,13 +234,13 @@
     "format": "string",
     "verbose": "flag"
   },
-  "import manifest": {
-    "format": "string",
-    "verbose": "flag"
-  },
   "import full-court-health": {
     "profiles": "string",
     "evidence": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
+  "import manifest": {
     "format": "string",
     "verbose": "flag"
   },

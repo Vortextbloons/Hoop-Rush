@@ -28,7 +28,7 @@
   } from '@lucide/svelte';
   import MultiplayerLobbyLink from '#lib/features/multiplayer/MultiplayerLobbyLink.svelte';
   import type { DraftDuelCard, DraftDuelOfferedPick } from '@hoop-rush/data-contracts';
-  import { DraftDuelController } from '#lib/features/draft-duel/draft-duel-controller.svelte.js';
+  import { DraftDuelPresenter } from '#lib/features/draft-duel/draft-duel-presenter.svelte.js';
   import DraftBoard from '#lib/features/draft-duel/DraftBoard.svelte';
   import DraftSlotDialog from '#lib/features/draft-duel/DraftSlotDialog.svelte';
   import RosterRail from '#lib/features/draft-duel/RosterRail.svelte';
@@ -46,7 +46,7 @@
   import Alert from '#lib/components/ui/Alert.svelte';
 
   let { roomId }: { roomId: string } = $props();
-  const controller = new DraftDuelController();
+  const controller = new DraftDuelPresenter();
   const lobbyCoordinator = getLobbyCoordinator();
   let lobbyId = $state<string | null>(null);
   let pendingSelection = $state<{ pick: DraftDuelOfferedPick; ordinal: number } | null>(null);

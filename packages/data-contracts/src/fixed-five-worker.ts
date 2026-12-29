@@ -133,7 +133,6 @@ export const fixedFiveWorkerErrorSchema = z.object({
   ...workerEnvelopeShape(FIXED_FIVE_WORKER_WIRE_VERSION, 'fixed-five-error'),
   message: z.string().min(1).max(512),
 });
-export type FixedFiveWorkerError = z.infer<typeof fixedFiveWorkerErrorSchema>;
 export const fixedFiveWorkerVerifiedSchema = z.object({
   ...workerEnvelopeShape(FIXED_FIVE_WORKER_WIRE_VERSION, 'fixed-five-verified'),
   receipt: fixedFiveVerificationReceiptSchema,

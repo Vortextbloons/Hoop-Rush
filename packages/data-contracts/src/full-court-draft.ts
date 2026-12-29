@@ -595,8 +595,6 @@ export const fullCourtCommandRejectionCodeSchema = z.enum([
   'perk-not-offered',
   'swap-unavailable',
 ]);
-export type FullCourtCommandRejectionCode = z.infer<typeof fullCourtCommandRejectionCodeSchema>;
-
 export const fullCourtCommandResultSchema = z.object({
   schemaVersion: z.literal(FULL_COURT_DRAFT_SCHEMA_VERSION),
   commandId: commandIdSchema,

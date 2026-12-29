@@ -24,10 +24,6 @@ export const HAVOC_TIER_COLORS: Record<HavocTier, string> = {
   3: '#B39AE8',
 };
 
-export function havocTierLabel(tier: HavocTier): string {
-  return `Tier ${String(tier)}`;
-}
-
 export function havocRecordLabel(wins: number, losses: number): string {
   return `${String(wins)}–${String(losses)}`;
 }

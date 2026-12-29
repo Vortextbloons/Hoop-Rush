@@ -34,10 +34,6 @@ export function countingStatsOf(source: CountingStats): MutableCountingStats {
   return statMap((field) => source[field]);
 }
 
-export function sumCountingStats(left: CountingStats, right: CountingStats): MutableCountingStats {
-  return statMap((field) => left[field] + right[field]);
-}
-
 export function addCountingStats(target: MutableCountingStats, source: CountingStats): void {
   for (const field of COUNTING_STAT_FIELDS) target[field] += source[field];
 }

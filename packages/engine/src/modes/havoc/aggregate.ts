@@ -4,11 +4,6 @@ import type {
   HavocStatLine,
 } from '@hoop-rush/data-contracts';
 
-export type HavocProductionLine = Pick<
-  HavocStatLine,
-  'points' | 'rebounds' | 'assists' | 'steals' | 'blocks' | 'turnovers'
->;
-
 export function zeroHavocSeasonAggregate(): HavocSeasonAggregate {
   return { games: 0, wins: 0, losses: 0, pointsFor: 0, pointsAgainst: 0, adjustments: 0 };
 }

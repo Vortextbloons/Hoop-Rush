@@ -155,8 +155,6 @@ export const capRushWorkerErrorCodeSchema = z.enum([
   'lock-missing',
   'internal',
 ]);
-export type CapRushWorkerErrorCode = z.infer<typeof capRushWorkerErrorCodeSchema>;
-
 export const capRushWorkerErrorMessageSchema = capRushWorkerBase.extend({
   type: z.literal('cap-rush-error'),
   code: capRushWorkerErrorCodeSchema,

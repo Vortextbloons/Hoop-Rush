@@ -40,7 +40,7 @@ describe('shared stats helpers', () => {
     expect(formatPercent(0.25, 2)).toBe('25.00%');
   });
 
-  test('spread matches the challenge-average summary statistics', () => {
+  test('spread matches the summary statistics', () => {
     expect(spread([])).toEqual({ mean: 0, min: 0, max: 0, stddev: 0 });
     expect(spread([1, 2, 3])).toEqual({ mean: 2, min: 1, max: 3, stddev: 0.816 });
   });

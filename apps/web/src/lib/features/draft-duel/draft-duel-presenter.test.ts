@@ -26,7 +26,7 @@ import * as engine from '@hoop-rush/engine';
 import { buildLegalSimulationTeam, DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
 import type { RoomAttachment, RoomLifecycle } from '@hoop-rush/application/multiplayer';
 import type { DraftDuelAssets } from './draft-duel-assets';
-import { DraftDuelController } from './draft-duel-controller.svelte.js';
+import { DraftDuelPresenter } from './draft-duel-presenter.svelte.js';
 import { createDraftDuelSession, type DraftDuelSession } from './draft-duel-session';
 
 const stubbedGlobals: Array<[string, unknown]> = [];
@@ -103,7 +103,7 @@ function emitTransient(session: DraftDuelSession, event: DraftDuelTransientEvent
 
 describe('Draft Duel ready check progression', () => {
   let session: DraftDuelSession;
-  let controller: DraftDuelController;
+  let controller: DraftDuelPresenter;
   let transport: DraftDuelMultiplayerTransport;
   let unsubscribe: () => void;
   let roomId: Id;
@@ -169,7 +169,7 @@ describe('Draft Duel ready check progression', () => {
         complete: async () => {},
       },
     });
-    controller = new DraftDuelController(session);
+    controller = new DraftDuelPresenter(session);
     const lifecycle = session as unknown as SessionLifecycle;
     lifecycle.participantId = 'p1';
     lifecycle.roomId = roomId;

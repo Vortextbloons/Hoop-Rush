@@ -30,34 +30,21 @@ for (const commands of [
   }
 }
 
-export const COMMAND_ORDER: readonly string[] = `calibrate impact
-calibrate overall
+export const COMMAND_ORDER: readonly string[] = `calibrate overall
 data validate
-data overalls-compare
-data overalls
-data overalls-distribution
-data overalls-audit
-data positions-coverage
-data defense-bpm-correlation
 data coverage
 data lineage-audit
 data derive
 havoc simulate
 havoc audit
-havoc calibrate
-cap-rush season
-cap-rush coverage
 cap-rush benchmark
 sim game
 sim batch
-sim diagnose
 sim season
 sim challenge
-sim challenge-average
 bracket audit
 bracket generate
 benchmark
-benchmark draft-fit
 replay
 calibrate run
 calibrate sensitivity
