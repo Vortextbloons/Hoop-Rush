@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  playerIdSchema,
   rewriteRunStateSchema,
   rewriteScenarioSchema,
   seedSchema,
@@ -29,7 +30,7 @@ import {
   rewriteTeamStats,
 } from './index.ts';
 import { createEngineContext } from '../../sim/kernel.ts';
-import { recoverRewriteFatigue, rewriteGameStrain } from './internal.ts';
+import { recoverRewriteFatigue, rewriteCpuRotation, rewriteGameStrain } from './internal.ts';
 
 const RUN_SEED = seedSchema.parse('0123456789abcdef0123456789abcdef');
 const NOW = '2026-01-01T00:00:00.000Z';
@@ -379,6 +380,25 @@ describe('rewrite run creation and coaching', () => {
 });
 
 describe('rewrite simulation', () => {
+  test('CPU rotations protect established workloads and discount one-game outliers', () => {
+    const base = fixtureScenario().teams[0]?.roster[0];
+    if (!base?.anchors) throw new Error('missing fixture anchors');
+    const anchors = base.anchors;
+    const roster = [35, 34, 32, 31, 28, 27, 26, 26, 23, 22, 35].map((minutesPerGame, index) => ({
+      ...base,
+      playerId: playerIdSchema.parse(`p-rotation-${String(index)}`),
+      anchors: { ...anchors, minutesPerGame, gamesPlayed: index === 10 ? 1 : 60 },
+    }));
+    const { selected, allocation } = rewriteCpuRotation(roster);
+    expect(selected.map((player) => player.playerId)).not.toContain('p-rotation-10');
+    expect(allocation.slice(0, 5)).toEqual([35, 34, 32, 31, 28]);
+    expect(allocation.reduce((sum, minutes) => sum + minutes, 0)).toBe(240);
+    expect(rewriteCpuRotation(roster.slice(0, 5)).allocation).toEqual([48, 48, 48, 48, 48]);
+    const depleted = rewriteCpuRotation(roster.slice(1, 9)).allocation;
+    expect(depleted.reduce((sum, minutes) => sum + minutes, 0)).toBe(240);
+    expect(Math.max(...depleted)).toBeLessThanOrEqual(38);
+  });
+
   test('stamina and usual minutes separately affect strain at the same workload', () => {
     const player = fixtureScenario().teams[0]?.roster[0];
     if (!player) throw new Error('missing fixture player');

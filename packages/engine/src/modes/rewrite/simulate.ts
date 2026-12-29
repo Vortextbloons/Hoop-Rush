@@ -17,7 +17,6 @@ import { checkFullCourtGameResult, runFullCourtGame } from '../full-court/game.t
 import type { FullCourtGameInput, FullCourtTeamGameInput } from '../full-court/game.ts';
 import { rewriteRotationForPlayers } from './coaching.ts';
 import {
-  allocateMinutes,
   clamp,
   computeRewriteStandings,
   finishForLostRound,
@@ -26,6 +25,7 @@ import {
   playoffHomeTeamId,
   realMinutesPerGame,
   recoverRewriteFatigue,
+  rewriteCpuRotation,
   rewriteGameStrain,
   rewriteTeamOf,
   round1,
@@ -197,18 +197,7 @@ function selectSide(
       starterOut,
     };
   }
-  const ranked = [...eligible].sort(
-    (left, right) =>
-      realMinutesPerGame(right) - realMinutesPerGame(left) ||
-      overallOf(right) - overallOf(left) ||
-      (left.playerId < right.playerId ? -1 : 1),
-  );
-  const selected = ranked.slice(0, 10);
-  const allocation = allocateMinutes(
-    selected.map((player) => realMinutesPerGame(player)),
-    240,
-    38,
-  );
+  const { selected, allocation } = rewriteCpuRotation(eligible);
   ensurePositiveMinutes(allocation);
   const minuteTargets: Record<string, number> = {};
   selected.forEach((player, index) => {

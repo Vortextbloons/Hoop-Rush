@@ -144,6 +144,38 @@ export function allocateMinutes(weights: readonly number[], total = 240, cap = 3
   return result;
 }
 
+export function rewriteCpuRotation(eligible: readonly RewritePlayer[]) {
+  const rotation = eligible
+    .map((player) => {
+      // A handful of spot starts should not establish a season-long starter role.
+      const games = player.anchors?.gamesPlayed ?? 20;
+      const confidence = Math.sqrt(clamp(games / 20, 0, 1));
+      return { player, minutes: clamp(realMinutesPerGame(player) * confidence, 1, 44) };
+    })
+    .sort(
+      (left, right) =>
+        right.minutes - left.minutes ||
+        overallOf(right.player) - overallOf(left.player) ||
+        (left.player.playerId < right.player.playerId ? -1 : 1),
+    )
+    .slice(0, 10);
+  const weights = rotation.map(({ minutes }) => minutes);
+  const total = weights.reduce((sum, minutes) => sum + minutes, 0);
+  const cap = Math.max(38, Math.ceil(weights[0] ?? 0));
+  // Full-season averages include games where teammates were missing. When all
+  // are available, fit the bench into the minutes left by the five main roles.
+  const core = weights.slice(0, 5);
+  const coreMinutes = Math.round(core.reduce((sum, minutes) => sum + minutes, 0));
+  const allocation =
+    total > 240
+      ? [
+          ...allocateMinutes(core, coreMinutes, cap),
+          ...allocateMinutes(weights.slice(5), 240 - coreMinutes, cap),
+        ]
+      : allocateMinutes(weights, 240, cap);
+  return { selected: rotation.map(({ player }) => player), allocation };
+}
+
 /** Greedy positional five from a ranked list (best first), slots PG..C. */
 export function pickStarters(
   ranked: readonly { playerId: string; positions: { playable: readonly string[] } }[],
