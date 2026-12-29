@@ -1,6 +1,5 @@
 import type {
   CapRushCommand,
-  CapRushCommandRejectionCode,
   CapRushCommandResult,
   CommandOutcome,
   CapRushDraftState,
@@ -22,11 +21,7 @@ export interface CapRushCommandEnvironment {
 
 export type CapRushCommandOutcome = CommandOutcome<CapRushDraftState, CapRushCommandResult>;
 
-const outcome = createCommandOutcome<
-  CapRushDraftState,
-  CapRushCommandResult,
-  CapRushCommandRejectionCode
->({
+const outcome = createCommandOutcome({
   schemaVersion: CAP_RUSH_SCHEMA_VERSION,
   resultSchema: capRushCommandResultSchema,
   stateDigest: capRushStateDigest,

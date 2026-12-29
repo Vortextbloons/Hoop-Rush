@@ -12,11 +12,9 @@
   } from '@hoop-rush/data-contracts';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import type { CapRushArt } from '../cap-rush/cap-rush-art.js';
-  import {
-    capStatusClass,
-    capStatusShortLabel,
-    initialsOf,
-  } from '../cap-rush/cap-rush-presentation.js';
+  import { capStatusShortLabel, initialsOf } from '../cap-rush/cap-rush-presentation.js';
+  import CapBar from '#lib/components/CapBar.svelte';
+  import CapStatusBadge from '#lib/components/CapStatusBadge.svelte';
   import { formatMillions } from '#lib/format.js';
   import {
     exactMoney,
@@ -84,44 +82,23 @@
             {name}
           </p>
         </div>
-        <span
-          class="shrink-0 rounded-full border px-1.5 py-0.5 font-mono text-[8px] font-bold uppercase {capStatusClass(
-            summary.status,
-          )}">{capStatusShortLabel(summary.status)}</span
-        >
+        <CapStatusBadge
+          status={summary.status}
+          label={capStatusShortLabel(summary.status)}
+          class="shrink-0 px-1.5 py-0.5 text-[8px]"
+        />
       </div>
 
       <div class="mt-3 min-w-0">
-        <div
-          class="relative h-2.5 overflow-hidden rounded-full bg-surface-3"
-          role="meter"
-          aria-label={`${name} salary committed`}
-          aria-valuemin={0}
-          aria-valuemax={CAP_RUSH_MULTIPLAYER_HARD_LIMIT_DOLLARS}
-          aria-valuenow={Math.min(
-            CAP_RUSH_MULTIPLAYER_HARD_LIMIT_DOLLARS,
-            Math.max(0, summary.payrollDollars),
-          )}
-          aria-valuetext={`${exactMoney(summary.payrollDollars)} committed, ${exactMoney(summary.headroomDollars)} remaining`}
-        >
-          <span
-            class="absolute inset-y-0 left-0 bg-positive/70"
-            style:width={`${(CAP_RUSH_CAP_LINE_DOLLARS / CAP_RUSH_MULTIPLAYER_HARD_LIMIT_DOLLARS) * 100}%`}
-          ></span>
-          <span
-            class="absolute inset-y-0 bg-accent/70"
-            style:left={`${(CAP_RUSH_CAP_LINE_DOLLARS / CAP_RUSH_MULTIPLAYER_HARD_LIMIT_DOLLARS) * 100}%`}
-            style:width={`${((CAP_RUSH_FIRST_APRON_DOLLARS - CAP_RUSH_CAP_LINE_DOLLARS) / CAP_RUSH_MULTIPLAYER_HARD_LIMIT_DOLLARS) * 100}%`}
-          ></span>
-          <span
-            class="absolute inset-y-0 right-0 bg-primary/70"
-            style:width={`${((CAP_RUSH_MULTIPLAYER_HARD_LIMIT_DOLLARS - CAP_RUSH_FIRST_APRON_DOLLARS) / CAP_RUSH_MULTIPLAYER_HARD_LIMIT_DOLLARS) * 100}%`}
-          ></span>
-          <span
-            class="salary-marker absolute inset-y-0 w-0.5 bg-foreground shadow-[0_0_8px_rgba(255,255,255,0.65)]"
-            style:left={`clamp(0px, calc(${Math.min(100, Math.max(0, (summary.payrollDollars / CAP_RUSH_MULTIPLAYER_HARD_LIMIT_DOLLARS) * 100))}% - 1px), calc(100% - 2px))`}
-          ></span>
-        </div>
+        <CapBar
+          payrollDollars={summary.payrollDollars}
+          hardLimitDollars={CAP_RUSH_MULTIPLAYER_HARD_LIMIT_DOLLARS}
+          capLineDollars={CAP_RUSH_CAP_LINE_DOLLARS}
+          firstApronDollars={CAP_RUSH_FIRST_APRON_DOLLARS}
+          ariaLabel={`${name} salary committed`}
+          valueText={`${exactMoney(summary.payrollDollars)} committed, ${exactMoney(summary.headroomDollars)} remaining`}
+          size="lg"
+        />
         <div class="mt-1 flex justify-between gap-1 font-mono text-[8px] text-muted-foreground">
           <span>$0</span>
           <span>Cap {formatMillions(CAP_RUSH_CAP_LINE_DOLLARS)}</span>
@@ -185,9 +162,6 @@
 </section>
 
 <style>
-  .salary-marker {
-    transition: left 240ms ease-out;
-  }
   .signing-chip {
     animation: signing-chip 320ms ease-out;
   }
@@ -215,9 +189,6 @@
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .salary-marker {
-      transition: none;
-    }
     .signing-chip,
     .signing-note {
       animation: none;

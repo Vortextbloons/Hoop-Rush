@@ -6,6 +6,9 @@
     CapRushMultiplayerSeatId,
   } from '@hoop-rush/data-contracts';
   import RoomShell from '../multiplayer/RoomShell.svelte';
+  import RoomNav from '../multiplayer/RoomNav.svelte';
+  import RoomGateState from '../multiplayer/RoomGateState.svelte';
+  import RoomNotices from '../multiplayer/RoomNotices.svelte';
   import MultiplayerLobbyLink from '../multiplayer/MultiplayerLobbyLink.svelte';
   import CapRushAuctionBoard from './CapRushAuctionBoard.svelte';
   import CapRushBroadcast from './CapRushBroadcast.svelte';
@@ -110,6 +113,7 @@
 </script>
 
 <div class="px-3 pb-8 sm:px-6">
+  <RoomNav target="multiplayer/" label="Multiplayer" />
   <RoomShell
     compactMobile
     {roomId}
@@ -138,9 +142,7 @@
           Your connection to this room was interrupted. The room is kept — nothing was lost.
         </Alert>
       {:else if game !== null && game.phase !== 'lobby' && game.phase !== 'completed' && !opponentOnline}
-        <p class="mb-3 text-xs text-muted-foreground" role="status">
-          Your opponent is offline. Their seat is kept and your match resumes when they return.
-        </p>
+        <RoomNotices rivalOffline />
       {/if}
       {#if controller.broadcast}
         <CapRushBroadcast
@@ -156,10 +158,9 @@
           onclose={() => controller.closeBroadcast()}
         />
       {:else if game === null && controller.error}
-        <Panel as="section" padding="none" class="p-4">
-          <SectionHeading title="Room unavailable" level={2} />
-          <Alert class="mt-1" tone="danger">{controller.error}</Alert>
-          <div class="mt-3 flex flex-wrap items-center gap-3">
+        <RoomGateState eyebrow="Cap Rush room" title="Room unavailable">
+          <Alert tone="danger">{controller.error}</Alert>
+          <div class="flex flex-wrap items-center gap-3">
             <Button disabled={controller.loading} onclick={() => void controller.retryLoad()}>
               {controller.loading ? 'Retrying…' : 'Try again'}
             </Button>
@@ -168,17 +169,14 @@
               href={resolve('/multiplayer')}>Return to the lobby</a
             >
           </div>
-        </Panel>
+        </RoomGateState>
       {:else if game === null}
-        <div class="flex flex-col gap-3 py-6" role="status" aria-label="Opening the room">
-          <div
-            class="h-8 w-48 animate-pulse rounded-lg bg-surface-2 motion-reduce:animate-none"
-          ></div>
-          <div
-            class="h-40 w-full animate-pulse rounded-2xl bg-surface-2 motion-reduce:animate-none"
-          ></div>
-          <p class="text-sm text-muted-foreground">Opening the room…</p>
-        </div>
+        <RoomGateState
+          loading
+          eyebrow="Cap Rush room"
+          title="Opening your room"
+          description="Opening the room…"
+        />
       {:else if game.phase === 'lobby'}
         <Panel as="section" padding="none" class="flex min-w-0 flex-col gap-4 p-4 sm:p-5">
           <SectionHeading
@@ -353,12 +351,11 @@
           {/if}
         </div>
       {:else}
-        <Panel as="section" padding="none" class="p-5">
-          <SectionHeading title="This room is closed" level={2} />
-          <p class="mt-1 text-sm text-muted-foreground">
-            The room ended with phase {game.phase}. Start a new room from the multiplayer lobby.
-          </p>
-        </Panel>
+        <RoomGateState
+          eyebrow="Cap Rush room"
+          title="This room is closed"
+          description={`The room ended with phase ${game.phase}. Start a new room from the multiplayer lobby.`}
+        />
       {/if}
     {/snippet}
   </RoomShell>

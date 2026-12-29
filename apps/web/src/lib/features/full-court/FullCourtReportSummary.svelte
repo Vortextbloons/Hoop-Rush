@@ -9,6 +9,7 @@
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
   import StatTile from '#lib/components/ui/StatTile.svelte';
+  import type { FullCourtArt } from './full-court-art.ts';
   import type { FullCourtHistoryEntryView } from './full-court-history-presentation.ts';
   import FullCourtGameMomentsStrip from './FullCourtGameMomentsStrip.svelte';
 
@@ -16,11 +17,13 @@
     entry,
     rosterStats,
     userRow,
+    art = null,
     topMoments = [],
   }: {
     entry: FullCourtHistoryEntryView;
     rosterStats: readonly FullCourtPlayerSeasonRow[];
     userRow: FullCourtStandingsRow | null;
+    art?: FullCourtArt | null;
     topMoments?: readonly FullCourtNotableMoment[];
   } = $props();
 

@@ -173,6 +173,7 @@
       {#if player !== null}
         <button
           type="button"
+          tabindex={-1}
           class="slot-name outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
           aria-label={`${player.displayName} details`}
           onclick={() => (selectedId = player.playerVersionId)}

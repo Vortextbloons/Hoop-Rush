@@ -7,11 +7,13 @@
   import RoomNotices from '#lib/features/multiplayer/RoomNotices.svelte';
   import RoomReadyHint from '#lib/features/multiplayer/RoomReadyHint.svelte';
   import RoomGateState from '#lib/features/multiplayer/RoomGateState.svelte';
+  import RoomManageActions from '#lib/features/multiplayer/RoomManageActions.svelte';
+  import Disclosure from '#lib/components/ui/Disclosure.svelte';
   import { onMount, untrack } from 'svelte';
   import MultiplayerLobbyLink from '#lib/features/multiplayer/MultiplayerLobbyLink.svelte';
   import { resolve } from '$app/paths';
   import { staticAsset } from '#lib/asset-url.js';
-  import { ArrowRight, Users, Clock, LockKeyhole, LogOut, ShieldCheck } from '@lucide/svelte';
+  import { ArrowRight, Users, Clock, LockKeyhole, ShieldCheck } from '@lucide/svelte';
   import FixedFiveScoreboard from '#lib/features/fixed-five/FixedFiveScoreboard.svelte';
   import FixedFiveDraftPanel from '#lib/features/fixed-five/FixedFiveDraftPanel.svelte';
   import FixedFiveSimShow from '#lib/features/fixed-five/FixedFiveSimShow.svelte';
@@ -175,16 +177,16 @@
     />
 
     {#if controller.notice || (replay && replay.skipped > 0)}
-      <details
-        class="my-4 text-[11px] leading-[1.7] text-muted-foreground [&>summary]:w-fit [&>summary]:cursor-pointer [&>p]:mt-2"
-      >
-        <summary>Room activity</summary>{#if controller.notice}<p>
+      <Disclosure summary="Room activity" class="my-4">
+        {#if controller.notice}<p class="text-[11px] leading-[1.7] text-muted-foreground">
             {controller.notice}
-          </p>{/if}{#if replay && replay.skipped > 0}<p>
+          </p>{/if}{#if replay && replay.skipped > 0}<p
+            class="mt-2 text-[11px] leading-[1.7] text-muted-foreground"
+          >
             {replay.skipped} draft update{replay.skipped === 1 ? ' was' : 's were'} skipped because it
             could not be applied.
           </p>{/if}
-      </details>
+      </Disclosure>
     {/if}
 
     {#if phase !== 'lobby' && phase !== 'completed' && phase !== 'awaiting-confirmation' && phase !== 'integrity-failed' && phase !== 'expired'}
@@ -253,23 +255,13 @@
                   ? 'Loading players…'
                   : 'Start draft'}<ArrowRight size={18} aria-hidden="true" /></Button
             >{/if}
-          <div class="mt-5.5 flex justify-between gap-3.5">
-            {#if selfId === 'p1' && controller.opponent}<button
-                type="button"
-                class="inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-muted-foreground hover:text-foreground disabled:cursor-default disabled:opacity-45"
-                onclick={() => void controller.removeGuest()}
-                disabled={controller.busyAction !== null}
-                >{controller.busyAction === 'remove' ? 'Removing…' : 'Remove opponent'}</button
-              >{/if}<button
-              type="button"
-              class="inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-muted-foreground hover:text-foreground disabled:cursor-default disabled:opacity-45"
-              onclick={() => void controller.leaveRoom()}
-              disabled={controller.leaveBusy}
-            >
-              <LogOut size={14} aria-hidden="true" />
-              {controller.leaveBusy ? 'Leaving…' : 'Leave room'}
-            </button>
-          </div>
+          <RoomManageActions
+            class="mt-5.5"
+            showRemove={selfId === 'p1' && !!controller.opponent}
+            busy={controller.busyAction !== null || controller.leaveBusy}
+            onremove={() => void controller.removeGuest()}
+            onleave={() => void controller.leaveRoom()}
+          />
         </div>
       </div>
     {:else if phase === 'drafting' && (!replay || !assets)}
@@ -571,17 +563,14 @@
             receiptDigest={controller.verificationReceipt?.receiptDigest ?? null}
           />
         {/if}
-        <details
-          class="my-4 text-[11px] leading-[1.7] text-muted-foreground [&>summary]:w-fit [&>summary]:cursor-pointer [&>p]:mt-2"
-        >
-          <summary>Verification details</summary>
-          <p>
+        <Disclosure summary="Verification details" class="my-4">
+          <p class="text-[11px] leading-[1.7] text-muted-foreground">
             Receipt {receiptShort ?? 'pending'} · proposals {facts.proposals.length} · confirmations
             {facts.confirms.length}{controller.reranMismatch ? ' · mismatch rerun done' : ''}. Both
             clients replay every game from the accepted command log and store a verification
             receipt; the room locks only after the matching confirmations.
           </p>
-        </details>
+        </Disclosure>
       </div>
     {:else if phase === 'completed' && localResult}
       <div class="mt-6 flex flex-col gap-4">

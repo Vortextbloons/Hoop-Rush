@@ -27,7 +27,7 @@
       oninput={(event) => onsearch(event.currentTarget.value)}
       placeholder="Search players…"
       aria-label="Search players by name"
-      class="h-10 w-full rounded-lg bg-surface-2 pr-3 pl-9 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      class="draft-filter-search h-10 w-full rounded-lg bg-surface-2 pr-3 pl-9 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
     />
   </div>
   <div
@@ -39,7 +39,7 @@
       type="button"
       aria-pressed={position === null}
       onclick={() => onposition(null)}
-      class="shrink-0 rounded-md px-2.5 py-1 text-xs font-bold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring {position ===
+      class="draft-filter-pill min-h-9 shrink-0 touch-manipulation rounded-md px-2.5 py-1 text-xs font-bold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring {position ===
       null
         ? 'bg-primary text-primary-foreground'
         : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'}"
@@ -51,7 +51,7 @@
         type="button"
         aria-pressed={position === index}
         onclick={() => onposition(position === index ? null : index)}
-        class="shrink-0 rounded-md px-2.5 py-1 text-xs font-bold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring {position ===
+        class="draft-filter-pill min-h-9 shrink-0 touch-manipulation rounded-md px-2.5 py-1 text-xs font-bold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring {position ===
         index
           ? 'bg-primary text-primary-foreground'
           : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'}"
@@ -61,3 +61,15 @@
     {/each}
   </div>
 </div>
+
+<style>
+  @media (pointer: coarse) {
+    .draft-filter-pill {
+      min-height: 2.75rem;
+      padding-inline: 0.875rem;
+    }
+    .draft-filter-search {
+      min-height: 2.75rem;
+    }
+  }
+</style>

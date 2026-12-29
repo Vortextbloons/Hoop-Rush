@@ -50,7 +50,7 @@ describe('shared room row decoding', () => {
       participantOf: (value: string | null): 'p1' | 'p2' => (value === 'p2' ? 'p2' : 'p1'),
     };
     expect(decodeOrdinalRoomDeadline(base)).toEqual({
-      roomId: 'room-1',
+      roomId: idSchema.parse('room-1'),
       cursor: 'lobby',
       participantId: 'p2',
       deadlineAt: '2026-01-01T00:00:00.000Z',
@@ -92,7 +92,7 @@ describe('shared room row decoding', () => {
     expect(
       makeOrdinalReceipt('room-1', { ...result, commandId: undefined }, commandId, true),
     ).toEqual({
-      roomId: 'room-1',
+      roomId: idSchema.parse('room-1'),
       commandId,
       ordinal: 4,
       accepted: true,

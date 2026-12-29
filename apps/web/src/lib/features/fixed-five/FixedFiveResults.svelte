@@ -31,6 +31,7 @@
   import ResultHero from '#lib/components/screens/ResultHero.svelte';
   import ResultScreen from '#lib/components/screens/ResultScreen.svelte';
   import SeriesRecap from '#lib/components/screens/SeriesRecap.svelte';
+  import Tabs from '#lib/components/ui/Tabs.svelte';
   import type { ComparisonRow } from '#lib/components/ui/types.js';
   let {
     mode,
@@ -374,26 +375,12 @@
     tab = 'team';
     document.getElementById('fixed-five-match-tabs')?.scrollIntoView({ behavior: 'smooth' });
   }
-  function handleTabKey(event: KeyboardEvent): void {
-    const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
-    if (!keys.includes(event.key)) return;
-    event.preventDefault();
-    const button = event.currentTarget as HTMLButtonElement;
-    const buttons = Array.from(
-      button.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? [],
-    );
-    const index = buttons.indexOf(button);
-    const next =
-      event.key === 'Home'
-        ? 0
-        : event.key === 'End'
-          ? buttons.length - 1
-          : (index + (event.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length;
-    const ids = ['overview', 'games', 'players', 'team'] as const;
-    if (!ids[next] || !buttons[next]) return;
-    tab = ids[next];
-    buttons[next].focus();
-  }
+  const tabOptions: readonly { value: typeof tab; label: string }[] = [
+    { value: 'overview', label: 'Overview' },
+    { value: 'games', label: 'Games' },
+    { value: 'players', label: 'Players' },
+    { value: 'team', label: 'Team stats' },
+  ];
 </script>
 
 {#snippet resultBadges()}
@@ -483,131 +470,381 @@
     </div>
   {/if}
 
-  <div
-    id="fixed-five-match-tabs"
-    class="flex gap-6 overflow-x-auto border-y border-border/60 px-4 sm:px-6"
-    role="tablist"
-    aria-label="Match sections"
-  >
-    {#each [['overview', 'Overview'], ['games', 'Games'], ['players', 'Players'], ['team', 'Team stats']] as [id, label] (id)}
-      <button
-        type="button"
-        role="tab"
-        aria-selected={tab === id}
-        id={`match-tab-${id}`}
-        aria-controls="fixed-five-result-panel"
-        tabindex={tab === id ? 0 : -1}
-        onkeydown={handleTabKey}
-        onclick={() => (tab = id as typeof tab)}
-        class="border-b-2 py-3 font-mono text-xs font-bold tracking-widest uppercase {tab === id
-          ? 'border-primary text-primary'
-          : 'border-transparent text-muted-foreground hover:text-foreground'}"
-      >
-        {label}
-      </button>
-    {/each}
+  <div id="fixed-five-match-tabs" class="border-y border-border/60 px-4 sm:px-6">
+    <Tabs
+      label="Match sections"
+      value={tab}
+      options={tabOptions}
+      onchange={(next) => (tab = next)}
+      variant="underline"
+      idPrefix="match"
+    />
   </div>
 
-  <div
-    role="tabpanel"
-    id="fixed-five-result-panel"
-    aria-labelledby={`match-tab-${tab}`}
-    tabindex="0"
-  >
-    {#if tab === 'overview'}
-      <div
-        class="grid gap-4 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:items-stretch"
-      >
-        {#each ['p1', 'p2'] as const as pid, pi (pid)}
-          {@const rows = pid === 'p1' ? p1Rows : p2Rows}
-          {@const isYou = pid === selfId}
-          {#if pi === 1}
-            <div class="hidden items-center lg:flex" aria-hidden="true">
-              <span
-                class="grid h-10 w-10 place-items-center rounded-full border border-line-soft bg-surface-1 font-mono text-xs font-bold text-muted-foreground"
-                >VS</span
-              >
-            </div>
-          {/if}
-          <Panel
-            as="section"
-            padding="none"
-            aria-label={isYou ? 'Your five' : 'Opponent five'}
-            class="p-4"
-          >
-            <h3 class="ui-label">
-              {isYou ? 'Your five' : 'Opponent five'}
-            </h3>
-            <ul class="mt-2 flex flex-col divide-y divide-border/60">
-              {#each rows as r, i (i)}
-                <li class="flex min-w-0 items-center gap-3 py-2.5">
-                  {#if r}
-                    <PlayerFace
-                      player={r}
-                      {manifest}
-                      size="sm"
-                      fallbackInitials={r.firstName[0]! + r.lastName[0]!}
-                    />
-                    <span class="min-w-0 flex-1">
-                      <span class="block truncate text-sm font-bold">{r.displayName}</span>
-                      <span class="block truncate font-mono text-[10px] text-muted-foreground">
-                        {r.seasonKey} · {formatPositions(r.positionsPlayable)}
+  <div id="fixed-five-result-panel">
+    <div
+      role="tabpanel"
+      id={`match-panel-${tab}`}
+      aria-labelledby={`match-tab-${tab}`}
+      tabindex="0"
+    >
+      {#if tab === 'overview'}
+        <div
+          class="grid gap-4 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:items-stretch"
+        >
+          {#each ['p1', 'p2'] as const as pid, pi (pid)}
+            {@const rows = pid === 'p1' ? p1Rows : p2Rows}
+            {@const isYou = pid === selfId}
+            {#if pi === 1}
+              <div class="hidden items-center lg:flex" aria-hidden="true">
+                <span
+                  class="grid h-10 w-10 place-items-center rounded-full border border-line-soft bg-surface-1 font-mono text-xs font-bold text-muted-foreground"
+                  >VS</span
+                >
+              </div>
+            {/if}
+            <Panel
+              as="section"
+              padding="none"
+              aria-label={isYou ? 'Your five' : 'Opponent five'}
+              class="p-4"
+            >
+              <h3 class="ui-label">
+                {isYou ? 'Your five' : 'Opponent five'}
+              </h3>
+              <ul class="mt-2 flex flex-col divide-y divide-border/60">
+                {#each rows as r, i (i)}
+                  <li class="flex min-w-0 items-center gap-3 py-2.5">
+                    {#if r}
+                      <PlayerFace
+                        player={r}
+                        {manifest}
+                        size="sm"
+                        fallbackInitials={r.firstName[0]! + r.lastName[0]!}
+                      />
+                      <span class="min-w-0 flex-1">
+                        <span class="block truncate text-sm font-bold">{r.displayName}</span>
+                        <span class="block truncate font-mono text-[10px] text-muted-foreground">
+                          {r.seasonKey} · {formatPositions(r.positionsPlayable)}
+                        </span>
                       </span>
-                    </span>
-                    <span class="shrink-0 font-mono text-sm font-bold tabular-nums">
-                      {ppgByPlayerId.has(r.playerId)
-                        ? `${ppgByPlayerId.get(r.playerId)!.toFixed(1)} `
-                        : '— '}
-                      <span class="text-[10px] font-normal text-muted-foreground">PPG</span>
-                    </span>
-                  {:else}
-                    <span class="text-sm text-muted-foreground">Slot {i + 1} — unknown</span>
-                  {/if}
+                      <span class="shrink-0 font-mono text-sm font-bold tabular-nums">
+                        {ppgByPlayerId.has(r.playerId)
+                          ? `${ppgByPlayerId.get(r.playerId)!.toFixed(1)} `
+                          : '— '}
+                        <span class="text-[10px] font-normal text-muted-foreground">PPG</span>
+                      </span>
+                    {:else}
+                      <span class="text-sm text-muted-foreground">Slot {i + 1} — unknown</span>
+                    {/if}
+                  </li>
+                {/each}
+              </ul>
+            </Panel>
+          {/each}
+        </div>
+
+        <div class="grid gap-4 px-4 pb-4 sm:px-6 sm:pb-6 lg:grid-cols-3">
+          {#if mvp && mvp.entry}
+            <MvpCard
+              label="Series MVP"
+              aria-label="Series MVP"
+              name={mvp.entry.displayName}
+              team={formatPositions(mvp.entry.positionsPlayable)}
+              position={mvp.pid === selfId ? 'You' : 'Opponent'}
+              stats={[
+                { label: 'PPG', value: perGameText(mvp.line.points, mvp.line.games) },
+                { label: 'REB', value: perGameText(mvp.line.rebounds, mvp.line.games) },
+                { label: 'AST', value: perGameText(mvp.line.assists, mvp.line.games) },
+              ]}
+            >
+              {#snippet portrait()}
+                {@const entry = mvp?.entry}
+                {#if entry}
+                  <PlayerFace
+                    player={entry}
+                    {manifest}
+                    size="md"
+                    fallbackInitials={entry.firstName[0]! + entry.lastName[0]!}
+                  />
+                {/if}
+              {/snippet}
+            </MvpCard>
+          {:else}
+            <Panel as="section" padding="none" aria-label="Series MVP" class="p-4">
+              <h3 class="ui-label">Series MVP</h3>
+              {#if statsState === 'building'}
+                <EmptyState
+                  class="mt-3"
+                  kind="loading"
+                  surface="none"
+                  title="Finding the series MVP…"
+                />
+              {:else}
+                <EmptyState class="mt-3" surface="none" title="MVP needs simulated games.">
+                  {#snippet actions()}
+                    {#if onRebuildStats}
+                      <Button size="sm" onclick={onRebuildStats}>Build player stats</Button>
+                    {/if}
+                  {/snippet}
+                </EmptyState>
+              {/if}
+            </Panel>
+          {/if}
+
+          <Panel as="section" padding="none" aria-label="Series comparison" class="p-4">
+            <h3 class="ui-label">Series comparison</h3>
+            {#if comparisonRows}
+              <ComparisonTable class="mt-2" rows={comparisonRows} rightLabel="Opponent" />
+            {:else}
+              <EmptyState class="mt-3" surface="none" title="Comparison needs simulated games." />
+            {/if}
+          </Panel>
+
+          <Panel as="section" padding="none" aria-label="Series summary" class="p-4">
+            <h3 class="ui-label">Series summary</h3>
+            {@const summaryRows = [
+              { icon: Calendar, label: 'Date', value: summaryDate },
+              { icon: Gamepad2, label: 'Mode', value: modeDetailLabel },
+              {
+                icon: Clock,
+                label: 'Games',
+                value: duel
+                  ? `${duel.stoppedAtGame} played · first to 4`
+                  : '82 per side · H2H mirrored',
+              },
+              {
+                icon: Trophy,
+                label: 'Winner',
+                value: youWon ? `You (${youWins}–${oppWins})` : `Opponent (${oppWins}–${youWins})`,
+              },
+            ]}
+            <ul class="mt-3 flex flex-col gap-3 text-sm">
+              {#each summaryRows as row (row.label)}
+                <li class="flex items-center gap-3">
+                  <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-surface-3">
+                    <row.icon class="h-4 w-4 text-muted-foreground" />
+                  </span>
+                  <span>
+                    <span class="block font-mono text-[10px] text-muted-foreground uppercase"
+                      >{row.label}</span
+                    >
+                    <span class="font-semibold">{row.value}</span>
+                  </span>
                 </li>
               {/each}
             </ul>
           </Panel>
-        {/each}
-      </div>
+        </div>
 
-      <div class="grid gap-4 px-4 pb-4 sm:px-6 sm:pb-6 lg:grid-cols-3">
-        {#if mvp && mvp.entry}
-          <MvpCard
-            label="Series MVP"
-            aria-label="Series MVP"
-            name={mvp.entry.displayName}
-            team={formatPositions(mvp.entry.positionsPlayable)}
-            position={mvp.pid === selfId ? 'You' : 'Opponent'}
-            stats={[
-              { label: 'PPG', value: perGameText(mvp.line.points, mvp.line.games) },
-              { label: 'REB', value: perGameText(mvp.line.rebounds, mvp.line.games) },
-              { label: 'AST', value: perGameText(mvp.line.assists, mvp.line.games) },
+        <div class="px-4 pb-4 sm:px-6 sm:pb-6">
+          <Disclosure summary="Match details" meta="Click to view technical details">
+            {#if digest}
+              <p class="truncate font-mono text-[11px] text-muted-foreground" title={digest}>
+                Digest: {digest.slice(0, 16)}…{digest.slice(-8)}
+              </p>
+              <p class="mt-1 break-all font-mono text-[11px] text-muted-foreground">{digest}</p>
+            {:else}
+              <p class="font-mono text-[11px] text-muted-foreground">No digest recorded yet.</p>
+            {/if}
+            <p class="mt-2 font-mono text-[11px] text-muted-foreground">
+              Wins → differential → seeded tie-break · both clients simulate locally and confirm the
+              digest.
+            </p>
+          </Disclosure>
+        </div>
+      {:else if tab === 'games'}
+        <div class="p-4 sm:p-6">
+          {#if duel || h2hScores.length > 0}
+            <ol
+              class="grid gap-3 sm:grid-cols-2"
+              aria-label={duel ? 'All series games' : 'Head-to-head games'}
+            >
+              {#each gameRows as g (g.gameNumber)}
+                <Panel as="li" padding="none" class="border-primary/25 p-4">
+                  <div class="flex items-center justify-between">
+                    <span class="font-mono text-xs text-muted-foreground">
+                      {duel ? `Game ${g.gameNumber}` : `H2H · Game ${g.gameNumber}`}
+                    </span>
+                    <span
+                      class="font-mono text-xs font-bold tracking-widest uppercase {g.won
+                        ? 'text-positive'
+                        : 'text-primary'}">{g.won ? 'Win' : 'Loss'}</span
+                    >
+                  </div>
+                  <p class="font-display mt-2 text-3xl font-extrabold tabular-nums">
+                    {#if g.youScore !== null && g.oppScore !== null}
+                      {g.youScore} <span class="text-muted-foreground">-</span> {g.oppScore}
+                    {:else}
+                      <span class={g.won ? 'text-positive' : 'text-primary'}
+                        >{g.won ? 'W' : 'L'}</span
+                      >
+                    {/if}
+                  </p>
+                  <p class="mt-1 font-mono text-[11px] text-muted-foreground uppercase">
+                    You · Opp · Final
+                  </p>
+                  {#if g.youScore === null}
+                    <p class="mt-1 text-xs text-muted-foreground">
+                      Score streams in once the simulated games rebuild on this device.
+                    </p>
+                  {/if}
+                </Panel>
+              {/each}
+            </ol>
+            {#if duel && duelScores.every((g) => g.youScore === null)}
+              <p class="mt-3 text-xs text-muted-foreground">
+                Scores need the simulated games, which are not on this device yet. Win/loss comes
+                from the verified result.
+              </p>
+            {/if}
+            {#if !duel}
+              <p class="mt-3 text-xs text-muted-foreground">
+                Head-to-head games simulate once and mirror into both records. The remaining
+                gauntlet games run against the shared bracket.
+              </p>
+            {/if}
+          {:else if shared && youShared && oppShared}
+            {@const sides = [
+              { label: 'You', shared: youShared },
+              { label: 'Opponent', shared: oppShared },
             ]}
+            <div class="grid gap-3 sm:grid-cols-2">
+              {#each sides as side (side.label)}
+                <Panel padding="none" class="p-4 text-center">
+                  <p class="font-mono text-[11px] text-muted-foreground uppercase">{side.label}</p>
+                  <p class="font-display mt-1 text-4xl font-extrabold tabular-nums">
+                    {side.shared.wins}<span class="text-muted-foreground">–</span>{side.shared
+                      .losses}
+                  </p>
+                  <p class="mt-1 font-mono text-[11px] text-muted-foreground">
+                    Diff {side.shared.differential >= 0 ? '+' : ''}{side.shared.differential} · H2H {side
+                      .shared.h2hWins}
+                  </p>
+                </Panel>
+              {/each}
+            </div>
+            <p class="mt-3 text-xs text-muted-foreground">
+              Per-game scores rebuild on this device after the simulated games stream back.
+            </p>
+          {/if}
+        </div>
+      {:else if tab === 'players'}
+        <div class="p-4 sm:p-6">
+          <PlayerStatsSection
+            surface="none"
+            ariaLabel="Player stats, both fives"
+            title="Player stats · both fives"
+            sideLabel="Stats side"
+            sideOptions={statsSideOptions}
+            side={statsSide}
+            onsidechange={(next) => (statsSide = next)}
+            rows={statsRows}
+            columns={statsColumns}
+            rowKey={(row) => row.entry?.playerId ?? `slot-${row.slotIndex}`}
+            tableClass="min-w-[54rem] font-mono"
+            caption={`${statsSide === 'you' ? 'Your five' : 'Opponent five'} series player stats`}
           >
-            {#snippet portrait()}
-              {@const entry = mvp?.entry}
-              {#if entry}
-                <PlayerFace
-                  player={entry}
-                  {manifest}
-                  size="md"
-                  fallbackInitials={entry.firstName[0]! + entry.lastName[0]!}
+            {#snippet identity(row)}
+              <span class="ui-stats-player">
+                {#if row.entry}
+                  <PlayerFace
+                    player={row.entry}
+                    {manifest}
+                    size="sm"
+                    fallbackInitials={row.entry.firstName[0]! + row.entry.lastName[0]!}
+                  />
+                  <span class="ui-stats-player-text">
+                    <span class="ui-stats-player-name">{row.entry.displayName}</span>
+                    <span class="ui-stats-player-meta">
+                      {row.line ? `${row.line.games} games` : 'no games'}
+                    </span>
+                  </span>
+                {:else}
+                  <span class="ui-stats-player-meta">Slot {row.slotIndex + 1}</span>
+                {/if}
+              </span>
+            {/snippet}
+            {#snippet cards()}
+              {#each statsRows ?? [] as row (row.slotIndex)}
+                {@const line = row.line}
+                <article class="min-w-0 rounded-lg border border-border bg-surface-1 px-4 py-3">
+                  <div class="flex items-start gap-3">
+                    {#if row.entry}
+                      <PlayerFace
+                        player={row.entry}
+                        {manifest}
+                        size="sm"
+                        fallbackInitials={row.entry.firstName[0]! + row.entry.lastName[0]!}
+                      />
+                    {/if}
+                    <div class="min-w-0 flex-1">
+                      <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0 flex-1">
+                          <p class="truncate text-sm font-bold">
+                            {row.entry?.displayName ?? `Slot ${row.slotIndex + 1}`}
+                          </p>
+                          <p class="font-mono text-[10px] text-muted-foreground">
+                            {line ? `${line.games} games` : 'no games'}
+                          </p>
+                        </div>
+                        {#if line}
+                          <p class="shrink-0 font-mono text-sm font-bold tabular-nums">
+                            {statValue(line.points, line.games)} PTS
+                          </p>
+                        {/if}
+                      </div>
+                    </div>
+                  </div>
+                  {#if line}
+                    <div
+                      class="mt-3 grid min-w-0 grid-cols-2 gap-x-4 text-xs font-mono tabular-nums"
+                    >
+                      {#each cardStatColumns(line) as column, columnIndex (columnIndex)}
+                        <div class="min-w-0 divide-y divide-border/40">
+                          {#each column as [label, value] (label)}
+                            <div class="flex items-center justify-between gap-2 py-1.5">
+                              <span class="text-muted-foreground">{label}</span>
+                              <span class="font-semibold text-foreground">{value}</span>
+                            </div>
+                          {/each}
+                        </div>
+                      {/each}
+                    </div>
+                  {/if}
+                </article>
+              {/each}
+            {/snippet}
+            {#snippet empty()}
+              {#if statsState === 'building'}
+                <EmptyState
+                  kind="loading"
+                  surface="none"
+                  title="Building player stats from the simulated games…"
                 />
+              {:else}
+                <EmptyState
+                  surface="none"
+                  title="Stats need the simulated games, which are not on this device."
+                >
+                  {#snippet actions()}
+                    {#if onRebuildStats}
+                      <Button size="sm" onclick={onRebuildStats}>Build player stats</Button>
+                    {/if}
+                  {/snippet}
+                </EmptyState>
               {/if}
             {/snippet}
-          </MvpCard>
-        {:else}
-          <Panel as="section" padding="none" aria-label="Series MVP" class="p-4">
-            <h3 class="ui-label">Series MVP</h3>
-            {#if statsState === 'building'}
-              <EmptyState
-                class="mt-3"
-                kind="loading"
-                surface="none"
-                title="Finding the series MVP…"
-              />
+          </PlayerStatsSection>
+        </div>
+      {:else}
+        <div class="grid gap-4 p-4 sm:p-6 lg:grid-cols-2">
+          <Panel as="section" padding="none" aria-label="Team comparison detail" class="p-4">
+            <h3 class="ui-label">Team comparison</h3>
+            {#if comparisonRows}
+              <ComparisonTable class="mt-2" rows={comparisonRows} rightLabel="Opponent" />
             {:else}
-              <EmptyState class="mt-3" surface="none" title="MVP needs simulated games.">
+              <EmptyState class="mt-3" surface="none" title="Comparison needs simulated games.">
                 {#snippet actions()}
                   {#if onRebuildStats}
                     <Button size="sm" onclick={onRebuildStats}>Build player stats</Button>
@@ -616,293 +853,35 @@
               </EmptyState>
             {/if}
           </Panel>
-        {/if}
-
-        <Panel as="section" padding="none" aria-label="Series comparison" class="p-4">
-          <h3 class="ui-label">Series comparison</h3>
-          {#if comparisonRows}
-            <ComparisonTable class="mt-2" rows={comparisonRows} rightLabel="Opponent" />
-          {:else}
-            <EmptyState class="mt-3" surface="none" title="Comparison needs simulated games." />
-          {/if}
-        </Panel>
-
-        <Panel as="section" padding="none" aria-label="Series summary" class="p-4">
-          <h3 class="ui-label">Series summary</h3>
-          {@const summaryRows = [
-            { icon: Calendar, label: 'Date', value: summaryDate },
-            { icon: Gamepad2, label: 'Mode', value: modeDetailLabel },
-            {
-              icon: Clock,
-              label: 'Games',
-              value: duel
-                ? `${duel.stoppedAtGame} played · first to 4`
-                : '82 per side · H2H mirrored',
-            },
-            {
-              icon: Trophy,
-              label: 'Winner',
-              value: youWon ? `You (${youWins}–${oppWins})` : `Opponent (${oppWins}–${youWins})`,
-            },
-          ]}
-          <ul class="mt-3 flex flex-col gap-3 text-sm">
-            {#each summaryRows as row (row.label)}
-              <li class="flex items-center gap-3">
-                <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-surface-3">
-                  <row.icon class="h-4 w-4 text-muted-foreground" />
-                </span>
-                <span>
-                  <span class="block font-mono text-[10px] text-muted-foreground uppercase"
-                    >{row.label}</span
-                  >
-                  <span class="font-semibold">{row.value}</span>
-                </span>
+          <Panel as="section" padding="none" aria-label="Verification" class="p-4">
+            <h3 class="ui-label">Verification</h3>
+            <ul class="mt-3 flex flex-col gap-2 font-mono text-[11px] text-muted-foreground">
+              <li class="flex items-center gap-2">
+                <ShieldCheck class="h-4 w-4" />
+                {verified
+                  ? 'Verified locally against the accepted command log'
+                  : 'Verification receipt pending'}
               </li>
-            {/each}
-          </ul>
-        </Panel>
-      </div>
-
-      <div class="px-4 pb-4 sm:px-6 sm:pb-6">
-        <Disclosure summary="Match details" meta="Click to view technical details">
-          {#if digest}
-            <p class="truncate font-mono text-[11px] text-muted-foreground" title={digest}>
-              Digest: {digest.slice(0, 16)}…{digest.slice(-8)}
-            </p>
-            <p class="mt-1 break-all font-mono text-[11px] text-muted-foreground">{digest}</p>
-          {:else}
-            <p class="font-mono text-[11px] text-muted-foreground">No digest recorded yet.</p>
-          {/if}
-          <p class="mt-2 font-mono text-[11px] text-muted-foreground">
-            Wins → differential → seeded tie-break · both clients simulate locally and confirm the
-            digest.
-          </p>
-        </Disclosure>
-      </div>
-    {:else if tab === 'games'}
-      <div class="p-4 sm:p-6">
-        {#if duel || h2hScores.length > 0}
-          <ol
-            class="grid gap-3 sm:grid-cols-2"
-            aria-label={duel ? 'All series games' : 'Head-to-head games'}
-          >
-            {#each gameRows as g (g.gameNumber)}
-              <Panel as="li" padding="none" class="border-primary/25 p-4">
-                <div class="flex items-center justify-between">
-                  <span class="font-mono text-xs text-muted-foreground">
-                    {duel ? `Game ${g.gameNumber}` : `H2H · Game ${g.gameNumber}`}
-                  </span>
-                  <span
-                    class="font-mono text-xs font-bold tracking-widest uppercase {g.won
-                      ? 'text-positive'
-                      : 'text-primary'}">{g.won ? 'Win' : 'Loss'}</span
-                  >
-                </div>
-                <p class="font-display mt-2 text-3xl font-extrabold tabular-nums">
-                  {#if g.youScore !== null && g.oppScore !== null}
-                    {g.youScore} <span class="text-muted-foreground">-</span> {g.oppScore}
-                  {:else}
-                    <span class={g.won ? 'text-positive' : 'text-primary'}>{g.won ? 'W' : 'L'}</span
-                    >
-                  {/if}
-                </p>
-                <p class="mt-1 font-mono text-[11px] text-muted-foreground uppercase">
-                  You · Opp · Final
-                </p>
-                {#if g.youScore === null}
-                  <p class="mt-1 text-xs text-muted-foreground">
-                    Score streams in once the simulated games rebuild on this device.
-                  </p>
-                {/if}
-              </Panel>
-            {/each}
-          </ol>
-          {#if duel && duelScores.every((g) => g.youScore === null)}
-            <p class="mt-3 text-xs text-muted-foreground">
-              Scores need the simulated games, which are not on this device yet. Win/loss comes from
-              the verified result.
-            </p>
-          {/if}
-          {#if !duel}
-            <p class="mt-3 text-xs text-muted-foreground">
-              Head-to-head games simulate once and mirror into both records. The remaining gauntlet
-              games run against the shared bracket.
-            </p>
-          {/if}
-        {:else if shared && youShared && oppShared}
-          {@const sides = [
-            { label: 'You', shared: youShared },
-            { label: 'Opponent', shared: oppShared },
-          ]}
-          <div class="grid gap-3 sm:grid-cols-2">
-            {#each sides as side (side.label)}
-              <Panel padding="none" class="p-4 text-center">
-                <p class="font-mono text-[11px] text-muted-foreground uppercase">{side.label}</p>
-                <p class="font-display mt-1 text-4xl font-extrabold tabular-nums">
-                  {side.shared.wins}<span class="text-muted-foreground">–</span>{side.shared.losses}
-                </p>
-                <p class="mt-1 font-mono text-[11px] text-muted-foreground">
-                  Diff {side.shared.differential >= 0 ? '+' : ''}{side.shared.differential} · H2H {side
-                    .shared.h2hWins}
-                </p>
-              </Panel>
-            {/each}
-          </div>
-          <p class="mt-3 text-xs text-muted-foreground">
-            Per-game scores rebuild on this device after the simulated games stream back.
-          </p>
-        {/if}
-      </div>
-    {:else if tab === 'players'}
-      <div class="p-4 sm:p-6">
-        <PlayerStatsSection
-          surface="none"
-          ariaLabel="Player stats, both fives"
-          title="Player stats · both fives"
-          sideLabel="Stats side"
-          sideOptions={statsSideOptions}
-          side={statsSide}
-          onsidechange={(next) => (statsSide = next)}
-          rows={statsRows}
-          columns={statsColumns}
-          rowKey={(row) => row.entry?.playerId ?? `slot-${row.slotIndex}`}
-          tableClass="min-w-[54rem] font-mono"
-          caption={`${statsSide === 'you' ? 'Your five' : 'Opponent five'} series player stats`}
-        >
-          {#snippet identity(row)}
-            <span class="ui-stats-player">
-              {#if row.entry}
-                <PlayerFace
-                  player={row.entry}
-                  {manifest}
-                  size="sm"
-                  fallbackInitials={row.entry.firstName[0]! + row.entry.lastName[0]!}
-                />
-                <span class="ui-stats-player-text">
-                  <span class="ui-stats-player-name">{row.entry.displayName}</span>
-                  <span class="ui-stats-player-meta">
-                    {row.line ? `${row.line.games} games` : 'no games'}
-                  </span>
-                </span>
+              <li>Mode · {modeDetailLabel}</li>
+              {#if digest}
+                <li class="break-all" title={digest}>Digest · {digest}</li>
               {:else}
-                <span class="ui-stats-player-meta">Slot {row.slotIndex + 1}</span>
+                <li>No digest recorded yet.</li>
               {/if}
-            </span>
-          {/snippet}
-          {#snippet cards()}
-            {#each statsRows ?? [] as row (row.slotIndex)}
-              {@const line = row.line}
-              <article class="min-w-0 rounded-lg border border-border bg-surface-1 px-4 py-3">
-                <div class="flex items-start gap-3">
-                  {#if row.entry}
-                    <PlayerFace
-                      player={row.entry}
-                      {manifest}
-                      size="sm"
-                      fallbackInitials={row.entry.firstName[0]! + row.entry.lastName[0]!}
-                    />
-                  {/if}
-                  <div class="min-w-0 flex-1">
-                    <div class="flex items-start justify-between gap-3">
-                      <div class="min-w-0 flex-1">
-                        <p class="truncate text-sm font-bold">
-                          {row.entry?.displayName ?? `Slot ${row.slotIndex + 1}`}
-                        </p>
-                        <p class="font-mono text-[10px] text-muted-foreground">
-                          {line ? `${line.games} games` : 'no games'}
-                        </p>
-                      </div>
-                      {#if line}
-                        <p class="shrink-0 font-mono text-sm font-bold tabular-nums">
-                          {statValue(line.points, line.games)} PTS
-                        </p>
-                      {/if}
-                    </div>
-                  </div>
-                </div>
-                {#if line}
-                  <div class="mt-3 grid min-w-0 grid-cols-2 gap-x-4 text-xs font-mono tabular-nums">
-                    {#each cardStatColumns(line) as column, columnIndex (columnIndex)}
-                      <div class="min-w-0 divide-y divide-border/40">
-                        {#each column as [label, value] (label)}
-                          <div class="flex items-center justify-between gap-2 py-1.5">
-                            <span class="text-muted-foreground">{label}</span>
-                            <span class="font-semibold text-foreground">{value}</span>
-                          </div>
-                        {/each}
-                      </div>
-                    {/each}
-                  </div>
-                {/if}
-              </article>
-            {/each}
-          {/snippet}
-          {#snippet empty()}
-            {#if statsState === 'building'}
-              <EmptyState
-                kind="loading"
-                surface="none"
-                title="Building player stats from the simulated games…"
-              />
-            {:else}
-              <EmptyState
-                surface="none"
-                title="Stats need the simulated games, which are not on this device."
-              >
-                {#snippet actions()}
-                  {#if onRebuildStats}
-                    <Button size="sm" onclick={onRebuildStats}>Build player stats</Button>
-                  {/if}
-                {/snippet}
-              </EmptyState>
-            {/if}
-          {/snippet}
-        </PlayerStatsSection>
-      </div>
-    {:else}
-      <div class="grid gap-4 p-4 sm:p-6 lg:grid-cols-2">
-        <Panel as="section" padding="none" aria-label="Team comparison detail" class="p-4">
-          <h3 class="ui-label">Team comparison</h3>
-          {#if comparisonRows}
-            <ComparisonTable class="mt-2" rows={comparisonRows} rightLabel="Opponent" />
-          {:else}
-            <EmptyState class="mt-3" surface="none" title="Comparison needs simulated games.">
-              {#snippet actions()}
-                {#if onRebuildStats}
-                  <Button size="sm" onclick={onRebuildStats}>Build player stats</Button>
-                {/if}
-              {/snippet}
-            </EmptyState>
-          {/if}
-        </Panel>
-        <Panel as="section" padding="none" aria-label="Verification" class="p-4">
-          <h3 class="ui-label">Verification</h3>
-          <ul class="mt-3 flex flex-col gap-2 font-mono text-[11px] text-muted-foreground">
-            <li class="flex items-center gap-2">
-              <ShieldCheck class="h-4 w-4" />
-              {verified
-                ? 'Verified locally against the accepted command log'
-                : 'Verification receipt pending'}
-            </li>
-            <li>Mode · {modeDetailLabel}</li>
-            {#if digest}
-              <li class="break-all" title={digest}>Digest · {digest}</li>
-            {:else}
-              <li>No digest recorded yet.</li>
-            {/if}
-            {#if receiptDigest}
-              <li class="break-all" title={receiptDigest}>Receipt · {receiptDigest}</li>
-            {/if}
-            {#if shared}
-              <li>Tie-break · {shared.tiebreakPath}</li>
-              <li>Ranking · {shared.ranking.join(' → ')}</li>
-            {/if}
-            {#if duel}
-              <li>First to 4 · stopped at game {duel.stoppedAtGame}</li>
-            {/if}
-          </ul>
-        </Panel>
-      </div>
-    {/if}
+              {#if receiptDigest}
+                <li class="break-all" title={receiptDigest}>Receipt · {receiptDigest}</li>
+              {/if}
+              {#if shared}
+                <li>Tie-break · {shared.tiebreakPath}</li>
+                <li>Ranking · {shared.ranking.join(' → ')}</li>
+              {/if}
+              {#if duel}
+                <li>First to 4 · stopped at game {duel.stoppedAtGame}</li>
+              {/if}
+            </ul>
+          </Panel>
+        </div>
+      {/if}
+    </div>
   </div>
 </ResultScreen>

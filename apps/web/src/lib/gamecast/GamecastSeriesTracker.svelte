@@ -107,12 +107,12 @@
   <header class="tracker-head">
     <div class="wins">
       <div class="wins-lane" data-side="local" data-leading={localWins > opponentWins}>
-        <span class="wins-num">{localWins}</span>
+        {#key localWins}<span class="wins-num">{localWins}</span>{/key}
         <span class="ui-micro">You</span>
       </div>
       <span class="wins-dash" aria-hidden="true">–</span>
       <div class="wins-lane" data-side="opponent" data-leading={opponentWins > localWins}>
-        <span class="wins-num">{opponentWins}</span>
+        {#key opponentWins}<span class="wins-num">{opponentWins}</span>{/key}
         <span class="ui-micro">Opp</span>
       </div>
     </div>
@@ -173,11 +173,22 @@
   }
 
   .wins-num {
+    display: inline-block;
     font-family: var(--font-display);
     font-size: 2rem;
     font-weight: 800;
     line-height: 1;
     font-variant-numeric: tabular-nums;
+    animation: win-bump var(--duration-pop, 340ms) var(--ease-out, ease-out);
+  }
+
+  @keyframes win-bump {
+    0% {
+      transform: scale(1.35);
+    }
+    100% {
+      transform: scale(1);
+    }
   }
 
   .wins-dash {
@@ -245,5 +256,28 @@
     font-size: 1.05rem;
     font-weight: 800;
     line-height: 1;
+  }
+
+  .chip[data-state='played'] .chip-result {
+    display: inline-block;
+    animation: chip-pop var(--duration-base, 220ms) var(--ease-out, ease-out);
+  }
+
+  @keyframes chip-pop {
+    0% {
+      opacity: 0.4;
+      transform: scale(1.4);
+    }
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .wins-num,
+    .chip[data-state='played'] .chip-result {
+      animation: none;
+    }
   }
 </style>

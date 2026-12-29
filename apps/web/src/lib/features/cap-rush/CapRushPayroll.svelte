@@ -5,12 +5,12 @@
     CAP_RUSH_FIRST_APRON_DOLLARS,
   } from '@hoop-rush/data-contracts';
   import Panel from '#lib/components/ui/Panel.svelte';
+  import CapBar from '#lib/components/CapBar.svelte';
+  import CapStatusBadge from '#lib/components/CapStatusBadge.svelte';
   import {
     apronPenaltyRows,
     apronPenaltyTitle,
     apronPressurePercent,
-    capStatusClass,
-    capStatusLabel,
   } from './cap-rush-presentation.ts';
   import { formatMillions } from '#lib/format.js';
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
@@ -19,7 +19,6 @@
   let { view }: { view: CapRushDraftView } = $props();
 
   const payroll = $derived(view.payrollDollars);
-  const pct = $derived(Math.min(100, (payroll / view.hardLimitDollars) * 100));
   const capPct = $derived((CAP_RUSH_CAP_LINE_DOLLARS / view.hardLimitDollars) * 100);
   const firstApronPct = $derived((CAP_RUSH_FIRST_APRON_DOLLARS / view.hardLimitDollars) * 100);
   const penaltyRows = $derived(apronPenaltyRows(view.payrollDollars));
@@ -37,33 +36,19 @@
           {formatMillions(payroll)}
         </p>
       </div>
-      <span
-        class="inline-flex items-center rounded-full border px-2.5 py-1 font-mono text-[9px] font-bold tracking-[0.1em] uppercase lg:mt-1 {capStatusClass(
-          view.status,
-        )}">{capStatusLabel(view.status)}</span
-      >
+      <CapStatusBadge status={view.status} class="shrink-0 px-2.5 py-1 text-[9px] lg:mt-1" />
     </div>
 
     <div class="min-w-0">
-      <div class="relative h-2.5 w-full overflow-hidden rounded-full bg-surface-3">
-        <span class="absolute inset-y-0 left-0 bg-positive/70" style:width={`${capPct}%`}></span>
-        <span
-          class="absolute inset-y-0 bg-accent/70"
-          style:left={`${capPct}%`}
-          style:width={`${firstApronPct - capPct}%`}
-        ></span>
-        <span
-          class="absolute inset-y-0 bg-primary/70"
-          style:left={`${firstApronPct}%`}
-          style:width={`${100 - firstApronPct}%`}
-        ></span>
-        {#if pct > 0}
-          <span
-            class="absolute inset-y-0 w-0.5 bg-foreground shadow-[0_0_8px_rgba(255,255,255,0.65)]"
-            style:left={`calc(${pct}% - 1px)`}
-          ></span>
-        {/if}
-      </div>
+      <CapBar
+        payrollDollars={payroll}
+        hardLimitDollars={view.hardLimitDollars}
+        capLineDollars={CAP_RUSH_CAP_LINE_DOLLARS}
+        firstApronDollars={CAP_RUSH_FIRST_APRON_DOLLARS}
+        ariaLabel="Player payroll"
+        valueText={`${formatMillions(payroll)} of ${formatMillions(view.hardLimitDollars)} hard limit`}
+        size="lg"
+      />
       <div
         class="mt-1.5 flex font-mono text-[8px] tracking-[0.04em] text-muted-foreground uppercase sm:text-[9px]"
       >

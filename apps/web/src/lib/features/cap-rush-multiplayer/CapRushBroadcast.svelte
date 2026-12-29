@@ -13,6 +13,8 @@
   import { GamecastBattlePlaybackStream } from '#lib/gamecast/gamecast-battle-stream.js';
   import { gamecastBattleFinalBoxes } from '#lib/gamecast/gamecast-battle-view.js';
   import Panel from '#lib/components/ui/Panel.svelte';
+  import Button from '#lib/components/ui/Button.svelte';
+  import GamecastPlaybackControls from '#lib/gamecast/GamecastPlaybackControls.svelte';
 
   let {
     art = null,
@@ -187,22 +189,11 @@
           {@render teamIdentity(localSide === 'home' ? 'away' : 'home')}
         </h2>
       </div>
-      <div class="flex items-center gap-2">
-        <button
-          type="button"
-          class="inline-flex min-h-11 items-center justify-center rounded-lg border border-border bg-surface-2 px-3 text-xs font-semibold"
-          onclick={togglePlayback}
-        >
-          {playing ? 'Pause' : 'Resume'}
-        </button>
-        <button
-          type="button"
-          class="inline-flex min-h-11 items-center justify-center rounded-lg border border-border bg-surface-2 px-3 text-xs font-semibold"
-          onclick={onclose}
-        >
-          Close
-        </button>
-      </div>
+      <GamecastPlaybackControls paused={!playing} complete={false} ontoggle={togglePlayback}>
+        {#snippet trailing()}
+          <Button size="sm" tone="secondary" onclick={onclose}>Close</Button>
+        {/snippet}
+      </GamecastPlaybackControls>
     </header>
 
     <GamecastBattleBroadcast {teamIdentity} theme="duel" {result} {frame} {progress} {localSide} />

@@ -285,8 +285,7 @@
 }
 
 [data-lite] [class*='backdrop-blur'],
-[data-lite] .ui-dialog-overlay,
-[data-lite] .h-result-overlay {
+[data-lite] .ui-dialog-overlay {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
@@ -295,7 +294,6 @@
 [data-lite] .ui-panel,
 [data-lite] .ui-dialog-sheet,
 [data-lite] .ui-dialog-center,
-[data-lite] .h-result-dialog,
 [data-lite] .h-card {
   box-shadow: none !important;
 }

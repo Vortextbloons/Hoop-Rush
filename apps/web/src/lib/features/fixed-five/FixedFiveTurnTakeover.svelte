@@ -98,6 +98,21 @@
   }
   .turn-rail .current {
     background: var(--color-accent);
+    animation: current-pip 1.6s ease-in-out infinite;
+  }
+  @keyframes current-pip {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.5;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .turn-rail .current {
+      animation: none;
+    }
   }
   @media (max-width: 640px) {
     .turn-status {

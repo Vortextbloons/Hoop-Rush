@@ -77,8 +77,6 @@ interface PlayerStaticPrep {
   readonly zonePrep: ZonePrep;
   readonly twoPointAnchor: number | null;
   readonly pressure: number;
-  readonly demand: FinishingDemand;
-  readonly finishingWeight: number;
   readonly actionWeightsBySlot: Map<number, number[]>;
   readonly actionPickTablesBySlot: Map<number, ActionStartTables>;
 }
@@ -98,8 +96,6 @@ function playerStaticPrepFor(
   readonly zonePrep: ZonePrep;
   readonly twoPointAnchor: number | null;
   readonly pressure: number;
-  readonly demand: FinishingDemand;
-  readonly finishingWeight: number;
   readonly actionWeights: number[];
   readonly actionPickTables: ActionStartTables;
 } {
@@ -107,17 +103,11 @@ function playerStaticPrepFor(
   if (evidence !== undefined) {
     const weights = actionWeights(player, positionModifiers);
     const prep = zonePrep(player, profile, evidence);
-    const demand = finishingDemand(player, evidence);
-    const allocation = ENGINE_CONSTANTS.offensiveAllocation;
     return {
       freeThrowP: freeThrowProbability(player, profile, evidence),
       zonePrep: prep,
       twoPointAnchor: twoPointAnchorFactor(player, profile, prep.blend, evidence),
       pressure: defenderPressure(player),
-      demand,
-      finishingWeight:
-        (demand.attemptsPer36 / allocation.neutralAttemptsPer36) **
-        allocation.finishingDemandExponent,
       actionWeights: weights,
       actionPickTables: buildActionStartTables(weights),
     };
@@ -130,17 +120,11 @@ function playerStaticPrepFor(
   let cached = byPlayer.get(player);
   if (cached === undefined) {
     const prep = zonePrep(player, profile, undefined);
-    const demand = finishingDemand(player, undefined);
-    const allocation = ENGINE_CONSTANTS.offensiveAllocation;
     cached = {
       freeThrowP: freeThrowProbability(player, profile, undefined),
       zonePrep: prep,
       twoPointAnchor: twoPointAnchorFactor(player, profile, prep.blend, undefined),
       pressure: defenderPressure(player),
-      demand,
-      finishingWeight:
-        (demand.attemptsPer36 / allocation.neutralAttemptsPer36) **
-        allocation.finishingDemandExponent,
       actionWeightsBySlot: new Map(),
       actionPickTablesBySlot: new Map(),
     };
@@ -159,8 +143,6 @@ function playerStaticPrepFor(
     zonePrep: cached.zonePrep,
     twoPointAnchor: cached.twoPointAnchor,
     pressure: cached.pressure,
-    demand: cached.demand,
-    finishingWeight: cached.finishingWeight,
     actionWeights: weights,
     actionPickTables: tables,
   };
@@ -186,6 +168,7 @@ export function prepareTeam(
   const passPByPlayer = new Map<string, number[]>();
   const positionModifiersByPlayer = new Map<string, PositionResponsibilityModifiers>();
   const freeThrowP: number[] = [];
+  const allocation = ENGINE_CONSTANTS.offensiveAllocation;
   const demands: FinishingDemand[] = [];
   const finishingWeights: number[] = [];
   let pressureTotal = 0;
@@ -206,8 +189,12 @@ export function prepareTeam(
     freeThrowP.push(p.freeThrowP);
     zonePrepByPlayer.set(key, p.zonePrep);
     twoPointAnchorByPlayer.set(key, p.twoPointAnchor);
-    demands.push(p.demand);
-    finishingWeights.push(p.finishingWeight);
+    const demand = finishingDemand(player, evidence);
+    demands.push(demand);
+    finishingWeights.push(
+      (demand.attemptsPer36 / allocation.neutralAttemptsPer36) **
+        allocation.finishingDemandExponent,
+    );
     pressureTotal += p.pressure;
     stealTotal += player.ratings.steal;
   }

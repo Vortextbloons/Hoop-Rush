@@ -122,7 +122,7 @@
     right: 0;
     bottom: 0;
     padding: 3px;
-    background: #eef2ff;
+    background: var(--color-foreground);
     border-radius: 7px;
   }
   .large .h-team-crest {

@@ -21,7 +21,7 @@ export interface GamecastVisibleState {
  * percent of the tape, so 4x finishes in about two and a half seconds.
  */
 export const GAMECAST_TICK_MS = 100;
-export type GamecastSpeed = 2 | 4;
+export type GamecastSpeed = 1 | 2 | 4;
 
 export function gamecastPlaybackStep(total: number, speed: GamecastSpeed): number {
   return Math.max(1, Math.ceil((total * speed) / 100));

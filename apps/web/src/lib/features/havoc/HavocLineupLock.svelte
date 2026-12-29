@@ -72,7 +72,7 @@
   .lineup-count {
     font-family: var(--font-mono);
     font-size: 11px;
-    color: #aab9db;
+    color: var(--h-muted-soft);
   }
   .lineup-list {
     display: grid;
@@ -93,16 +93,16 @@
     gap: 10px 12px;
     min-width: 0;
     padding: 14px;
-    border: 1px solid #3e4a6c;
+    border: 1px solid var(--h-line);
     border-radius: 12px;
-    background: #141b39;
+    background: var(--h-ink);
   }
   .lineup-portrait {
     width: 56px;
     height: 64px;
     overflow: hidden;
     border-radius: 8px;
-    background: #20294c;
+    background: var(--h-surface-1);
   }
   .lineup-portrait :global(.h-player-art) {
     width: 100%;
@@ -120,7 +120,7 @@
     margin-bottom: 6px;
   }
   .lineup-position {
-    color: #679dff;
+    color: var(--h-blue);
     font-family: var(--font-mono);
     font-size: 10px;
     font-weight: 800;
@@ -136,7 +136,7 @@
   }
   .lineup-nickname {
     margin-top: 5px;
-    color: #aab9db;
+    color: var(--h-muted-soft);
     font-size: 12px;
     line-height: 1.45;
     overflow-wrap: anywhere;
@@ -144,18 +144,18 @@
   .lineup-abilities {
     grid-column: 1 / -1;
     padding-top: 10px;
-    border-top: 1px solid #3e4a6c;
+    border-top: 1px solid var(--h-line);
     font-size: 12px;
   }
   .lineup-abilities summary {
-    color: #c1cae4;
+    color: var(--h-muted);
     cursor: pointer;
   }
   .lineup-abilities summary span {
     margin-left: 6px;
     padding: 1px 6px;
     border-radius: 5px;
-    background: #303c63;
+    background: var(--h-surface-2);
     font-family: var(--font-mono);
     font-size: 10px;
   }
@@ -167,13 +167,13 @@
   }
   .lineup-rules summary {
     cursor: pointer;
-    color: #c1cae4;
+    color: var(--h-muted);
   }
   .lineup-rules p {
     margin-top: 8px;
   }
   summary:focus-visible {
-    outline: 2px solid #ffd782;
+    outline: 2px solid var(--h-gold);
     outline-offset: 4px;
     border-radius: 3px;
   }

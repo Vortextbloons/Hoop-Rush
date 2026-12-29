@@ -48,6 +48,7 @@
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
   import StatTile from '#lib/components/ui/StatTile.svelte';
+  import Tabs from '#lib/components/ui/Tabs.svelte';
   type PeakPlayer = PeakPlayerSeason;
   let {
     manifest,
@@ -307,26 +308,12 @@
     tab = 'team';
     document.getElementById('season-report-tabs')?.scrollIntoView({ behavior: 'smooth' });
   }
-  function handleTabKey(event: KeyboardEvent): void {
-    const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
-    if (!keys.includes(event.key)) return;
-    event.preventDefault();
-    const button = event.currentTarget as HTMLButtonElement;
-    const buttons = Array.from(
-      button.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? [],
-    );
-    const index = buttons.indexOf(button);
-    const next =
-      event.key === 'Home'
-        ? 0
-        : event.key === 'End'
-          ? buttons.length - 1
-          : (index + (event.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length;
-    const ids = ['overview', 'games', 'players', 'team'] as const;
-    if (!ids[next] || !buttons[next]) return;
-    tab = ids[next];
-    buttons[next].focus();
-  }
+  const tabOptions: readonly { value: typeof tab; label: string }[] = [
+    { value: 'overview', label: 'Overview' },
+    { value: 'games', label: 'Games' },
+    { value: 'players', label: 'Players' },
+    { value: 'team', label: 'Team stats' },
+  ];
 </script>
 
 {#snippet resultBadges()}
@@ -426,62 +413,413 @@
     </div>
   {/if}
 
-  <div
-    id="season-report-tabs"
-    class="flex gap-6 overflow-x-auto border-y border-border/60 px-4 sm:px-6"
-    role="tablist"
-    aria-label="Season sections"
-  >
-    {#each [['overview', 'Overview'], ['games', 'Games'], ['players', 'Players'], ['team', 'Team stats']] as [id, label] (id)}
-      <button
-        type="button"
-        role="tab"
-        aria-selected={tab === id}
-        id={`season-tab-${id}`}
-        aria-controls="season-result-panel"
-        tabindex={tab === id ? 0 : -1}
-        onkeydown={handleTabKey}
-        onclick={() => (tab = id as typeof tab)}
-        class="border-b-2 py-3 font-mono text-xs font-bold tracking-widest uppercase {tab === id
-          ? 'border-primary text-primary'
-          : 'border-transparent text-muted-foreground hover:text-foreground'}"
-      >
-        {label}
-      </button>
-    {/each}
+  <div id="season-report-tabs" class="border-y border-border/60 px-4 sm:px-6">
+    <Tabs
+      label="Season sections"
+      value={tab}
+      options={tabOptions}
+      onchange={(next) => (tab = next)}
+      variant="underline"
+      idPrefix="season"
+    />
   </div>
 
-  <div role="tabpanel" id="season-result-panel" aria-labelledby={`season-tab-${tab}`} tabindex="0">
-    {#if tab === 'overview'}
-      <div class="p-4 sm:p-6">
-        <Panel as="section" padding="none" aria-label="Your five" class="p-4">
-          <h3 class="ui-label">Your five</h3>
-          {#if seasonTable.length > 0}
-            <ul class="mt-2 flex flex-col divide-y divide-border/60">
-              {#each seasonTable as row, index (row.aggregate.playerId)}
-                <li class="flex min-w-0 items-center gap-3 py-2.5">
-                  {#if manifest}
-                    <PlayerFace
-                      player={row.player}
-                      {manifest}
-                      size="sm"
-                      fallbackInitials={row.player.firstName[0]! + row.player.lastName[0]!}
-                    />
-                  {/if}
-                  <span class="min-w-0 flex-1">
-                    <span class="block truncate text-sm font-bold">{row.player.displayName}</span>
-                    <span class="block truncate font-mono text-[10px] text-muted-foreground">
-                      {SLOT_LABELS[index] ?? `Slot ${index + 1}`} · {row.aggregate.gamesPlayed} games
+  <div id="season-result-panel">
+    <div
+      role="tabpanel"
+      id={`season-panel-${tab}`}
+      aria-labelledby={`season-tab-${tab}`}
+      tabindex="0"
+    >
+      {#if tab === 'overview'}
+        <div class="p-4 sm:p-6">
+          <Panel as="section" padding="none" aria-label="Your five" class="p-4">
+            <h3 class="ui-label">Your five</h3>
+            {#if seasonTable.length > 0}
+              <ul class="mt-2 flex flex-col divide-y divide-border/60">
+                {#each seasonTable as row, index (row.aggregate.playerId)}
+                  <li class="flex min-w-0 items-center gap-3 py-2.5">
+                    {#if manifest}
+                      <PlayerFace
+                        player={row.player}
+                        {manifest}
+                        size="sm"
+                        fallbackInitials={row.player.firstName[0]! + row.player.lastName[0]!}
+                      />
+                    {/if}
+                    <span class="min-w-0 flex-1">
+                      <span class="block truncate text-sm font-bold">{row.player.displayName}</span>
+                      <span class="block truncate font-mono text-[10px] text-muted-foreground">
+                        {SLOT_LABELS[index] ?? `Slot ${index + 1}`} · {row.aggregate.gamesPlayed} games
+                      </span>
                     </span>
-                  </span>
-                  <span class="shrink-0 font-mono text-sm font-bold tabular-nums">
-                    {perGameValue(row.aggregate.points, row.aggregate.gamesPlayed)}
-                    <span class="text-[10px] font-normal text-muted-foreground">PPG</span>
-                  </span>
-                </li>
-              {/each}
-            </ul>
+                    <span class="shrink-0 font-mono text-sm font-bold tabular-nums">
+                      {perGameValue(row.aggregate.points, row.aggregate.gamesPlayed)}
+                      <span class="text-[10px] font-normal text-muted-foreground">PPG</span>
+                    </span>
+                  </li>
+                {/each}
+              </ul>
+            {:else}
+              <EmptyState
+                class="mt-3"
+                kind="loading"
+                surface="none"
+                title="Loading player details…"
+              />
+            {/if}
+          </Panel>
+        </div>
+
+        <div class="grid gap-4 px-4 pb-4 sm:px-6 sm:pb-6 lg:grid-cols-3">
+          {#if mvp}
+            <MvpCard
+              label="League MVP"
+              aria-label="League MVP"
+              name={mvp.playerName}
+              team={mvp.teamName}
+              position={`${mvp.isUserTeam ? 'Your five' : 'Opponent'} · ${mvp.appearances} games`}
+              stats={[
+                { label: 'PPG', value: oneDecimal(mvp.averagePoints) },
+                { label: 'REB', value: oneDecimal(mvp.averageRebounds) },
+                { label: 'AST', value: oneDecimal(mvp.averageAssists) },
+              ]}
+            >
+              {#snippet portrait()}
+                {#if mvpFace && manifest}
+                  <PlayerFace
+                    player={mvpFace}
+                    {manifest}
+                    size="md"
+                    fallbackInitials={mvp.playerName.slice(0, 2).toUpperCase()}
+                  />
+                {/if}
+              {/snippet}
+            </MvpCard>
           {:else}
+            <MvpCard label="League MVP" aria-label="League MVP" emptyCopy="No games recorded yet" />
+          {/if}
+
+          <Panel as="section" padding="none" aria-label="Season comparison" class="p-4">
+            <h3 class="ui-label">Season comparison</h3>
+            {#if record}
+              <ComparisonTable
+                class="mt-2"
+                rightLabel="Opp avg"
+                rows={[
+                  {
+                    label: 'Points per game',
+                    left: perGameValue(record.points, gamesPlayed),
+                    right: oneDecimal(opponentPointsPerGame),
+                  },
+                  {
+                    label: 'FG%',
+                    left: ratioPct(record.fieldGoals.made, record.fieldGoals.attempted),
+                    right: ratioPct(opponentTotals.fgm, opponentTotals.fga),
+                  },
+                  {
+                    label: '3P%',
+                    left: ratioPct(record.threes.made, record.threes.attempted),
+                    right: ratioPct(opponentTotals.tpm, opponentTotals.tpa),
+                  },
+                  {
+                    label: 'TS%',
+                    left: trueShootingPct(
+                      record.points,
+                      record.fieldGoals.attempted,
+                      record.freeThrows.attempted,
+                    ),
+                    right: trueShootingPct(
+                      opponentTotals.points,
+                      opponentTotals.fga,
+                      opponentTotals.fta,
+                    ),
+                  },
+                  {
+                    label: 'Rebounds per game',
+                    left: perGameValue(record.rebounds.total, gamesPlayed),
+                    right: perGameValue(opponentTotals.reb, gamesPlayed),
+                  },
+                  {
+                    label: 'Turnovers per game',
+                    left: perGameValue(record.turnovers, gamesPlayed),
+                    right: perGameValue(opponentTotals.tov, gamesPlayed),
+                  },
+                ]}
+              />
+            {/if}
+          </Panel>
+
+          <Panel as="section" padding="none" aria-label="Season summary" class="p-4">
+            <h3 class="ui-label">Season summary</h3>
+            <ul class="mt-3 flex flex-col gap-3 text-sm">
+              <li class="flex items-center gap-3">
+                <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-surface-3"
+                  ><Gamepad2 class="h-4 w-4 text-muted-foreground" /></span
+                >
+                <span
+                  ><span class="block font-mono text-[10px] text-muted-foreground uppercase"
+                    >Mode</span
+                  ><span class="font-semibold">{modeLabel}</span></span
+                >
+              </li>
+              <li class="flex items-center gap-3">
+                <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-surface-3"
+                  ><Calendar class="h-4 w-4 text-muted-foreground" /></span
+                >
+                <span
+                  ><span class="block font-mono text-[10px] text-muted-foreground uppercase"
+                    >Season</span
+                  ><span class="font-semibold"
+                    >{franchiseLabel(run.franchiseId)} · {era?.label ?? run.eraId}</span
+                  ></span
+                >
+              </li>
+              <li class="flex items-center gap-3">
+                <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-surface-3"
+                  ><ShieldCheck class="h-4 w-4 text-muted-foreground" /></span
+                >
+                <span
+                  ><span class="block font-mono text-[10px] text-muted-foreground uppercase"
+                    >Games</span
+                  ><span class="font-semibold">{gamesPlayed} played</span></span
+                >
+              </li>
+              <li class="flex items-center gap-3">
+                <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-surface-3"
+                  ><Trophy class="h-4 w-4 text-muted-foreground" /></span
+                >
+                <span
+                  ><span class="block font-mono text-[10px] text-muted-foreground uppercase"
+                    >Record</span
+                  ><span class="font-semibold"
+                    >{#if record}{record.wins}–{record.losses}{run.outcome === 'perfect'
+                        ? ' · perfect'
+                        : ''}{:else}—{/if}</span
+                  ></span
+                >
+              </li>
+            </ul>
+          </Panel>
+        </div>
+
+        <div class="px-4 pb-4 sm:px-6 sm:pb-6">
+          <Disclosure summary="Season details" meta="Click to view technical details">
+            <p class="truncate font-mono text-[11px] text-muted-foreground" title={run.runSeed}>
+              Seed: {run.runSeed.slice(0, 16)}…{run.runSeed.slice(-8)}
+            </p>
+            <p class="mt-1 break-all font-mono text-[11px] text-muted-foreground">{run.runSeed}</p>
+            <p class="mt-2 font-mono text-[11px] text-muted-foreground">
+              Data {run.versions.dataVersion} · Engine {run.versions.engineVersion} · Bracket {run
+                .versions.bracketVersion}
+            </p>
+          </Disclosure>
+        </div>
+      {:else if tab === 'games'}
+        <div class="p-4 sm:p-6">
+          <Panel padding="none" class="p-3 sm:p-4">
+            <GameStrip {run} games={run.games} compact />
+          </Panel>
+          {#if firstLoss}
+            <section
+              aria-labelledby="first-loss-heading"
+              class="mt-4 rounded-xl border border-destructive/30 bg-destructive/5 p-4 sm:p-5"
+            >
+              <div class="flex flex-wrap items-baseline justify-between gap-2">
+                <SectionHeading
+                  title="First loss"
+                  headingId="first-loss-heading"
+                  level={2}
+                  size="md"
+                >
+                  {#snippet actions()}
+                    <span class="font-mono text-[10px] text-muted-foreground"
+                      >Game {firstLoss.game.gameNumber}</span
+                    >
+                  {/snippet}
+                </SectionHeading>
+              </div>
+              <p class="mt-2 text-sm font-semibold">
+                {firstLoss.opponentName} won {firstLoss.game.away.box.points}–{firstLoss.game.home
+                  .box.points}.
+              </p>
+              {#if firstLoss.game.facts.length > 0}
+                <ul class="mt-3 grid gap-2 text-xs text-muted-foreground sm:grid-cols-2">
+                  {#each firstLoss.game.facts as fact (fact.kind)}
+                    <li class="rounded-lg border border-border bg-card p-3">
+                      {factCopy(fact, firstLoss.opponentName, firstLoss.game)}
+                    </li>
+                  {/each}
+                </ul>
+              {:else}
+                <EmptyState class="mt-3" title="No clear factor recorded" surface="none" />
+              {/if}
+            </section>
+          {/if}
+        </div>
+      {:else if tab === 'players'}
+        <section aria-label="Your five, season table" class="min-w-0 p-4 sm:p-6">
+          <PlayerStatsSection
+            surface="none"
+            ariaLabel="Your five, season table"
+            title="Your five · season"
+            rows={seasonStatsRows}
+            columns={seasonStatsColumns}
+            rowKey={(row) => row.aggregate.playerId}
+            caption="Per-game season averages for the five drafted players"
+            tableClass="min-w-[1080px] text-sm"
+            statCellClass="font-mono"
+          >
+            {#snippet identity(row)}
+              <span class="ui-stats-player">
+                {#if row.player && manifest}
+                  <PlayerFace
+                    player={row.player}
+                    {manifest}
+                    size="sm"
+                    fallbackInitials={row.player.firstName[0]! + row.player.lastName[0]!}
+                  />
+                  <span class="ui-stats-player-text">
+                    <span class="ui-stats-player-name">{row.player.displayName}</span>
+                    <span class="ui-stats-player-meta">{SLOT_LABELS[row.index]}</span>
+                  </span>
+                {:else}
+                  <span class="ui-stats-player-text">
+                    <span class="ui-stats-player-name">{row.aggregate.playerId}</span>
+                    <span class="ui-stats-player-meta">{SLOT_LABELS[row.index]}</span>
+                  </span>
+                {/if}
+              </span>
+            {/snippet}
+            {#snippet empty()}
+              <EmptyState kind="loading" surface="none" title="Loading season table…" />
+            {/snippet}
+            {#snippet cards()}
+              {#each seasonStatsRows ?? [] as row (row.aggregate.playerId)}
+                {@const aggregate = row.aggregate}
+                {@const raw = row.raw}
+                {@const index = row.index}
+                <article class="min-w-0 rounded-lg border border-border bg-surface-1 px-4 py-3">
+                  <div class="flex items-start gap-3">
+                    {#if row.player && manifest}
+                      <PlayerFace
+                        player={row.player}
+                        {manifest}
+                        size="sm"
+                        fallbackInitials={row.player.firstName[0]! + row.player.lastName[0]!}
+                      />
+                    {/if}
+                    <div class="min-w-0 flex-1">
+                      <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0 flex-1">
+                          <p class="truncate text-sm font-bold">
+                            {row.player?.displayName ?? aggregate.playerId}
+                          </p>
+                          <p class="font-mono text-[10px] text-muted-foreground">
+                            {SLOT_LABELS[index]} · {aggregate.gamesPlayed} games
+                          </p>
+                        </div>
+                        <p class="shrink-0 font-mono text-sm font-bold tabular-nums">
+                          {formatAggregateStat(aggregate.points)} PTS
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="mt-3 grid min-w-0 grid-cols-2 gap-x-4 text-xs font-mono tabular-nums">
+                    <div class="min-w-0 divide-y divide-border/40">
+                      <div class="flex items-center justify-between gap-2 py-1.5">
+                        <span class="text-muted-foreground">FGA</span>
+                        <span class="font-semibold text-foreground">
+                          {formatAggregateStat(aggregate.fieldGoals.attempted)}
+                        </span>
+                      </div>
+                      <div class="flex items-center justify-between gap-2 py-1.5">
+                        <span class="text-muted-foreground">3PA</span>
+                        <span class="font-semibold text-foreground">
+                          {formatAggregateStat(aggregate.threes.attempted)}
+                        </span>
+                      </div>
+                      <div class="flex items-center justify-between gap-2 py-1.5">
+                        <span class="text-muted-foreground">FTA</span>
+                        <span class="font-semibold text-foreground">
+                          {formatAggregateStat(aggregate.freeThrows.attempted)}
+                        </span>
+                      </div>
+                      <div class="flex items-center justify-between gap-2 py-1.5">
+                        <span class="text-muted-foreground">TS%</span>
+                        <span class="font-semibold text-foreground">
+                          {trueShootingPct(
+                            raw.points,
+                            raw.fieldGoals.attempted,
+                            raw.freeThrows.attempted,
+                          )}
+                        </span>
+                      </div>
+                      <div class="flex items-center justify-between gap-2 py-1.5">
+                        <span class="text-muted-foreground">REB</span>
+                        <span class="font-semibold text-foreground">
+                          {formatAggregateStat(aggregate.rebounds.total)}
+                        </span>
+                      </div>
+                      <div class="flex items-center justify-between gap-2 py-1.5">
+                        <span class="text-muted-foreground">STL</span>
+                        <span class="font-semibold text-foreground">
+                          {formatAggregateStat(aggregate.steals)}
+                        </span>
+                      </div>
+                    </div>
+                    <div class="min-w-0 divide-y divide-border/40">
+                      <div class="flex items-center justify-between gap-2 py-1.5">
+                        <span class="text-muted-foreground">FG%</span>
+                        <span class="font-semibold text-foreground">
+                          {ratioPct(raw.fieldGoals.made, raw.fieldGoals.attempted)}
+                        </span>
+                      </div>
+                      <div class="flex items-center justify-between gap-2 py-1.5">
+                        <span class="text-muted-foreground">3P%</span>
+                        <span class="font-semibold text-foreground">
+                          {ratioPct(raw.threes.made, raw.threes.attempted)}
+                        </span>
+                      </div>
+                      <div class="flex items-center justify-between gap-2 py-1.5">
+                        <span class="text-muted-foreground">FT%</span>
+                        <span class="font-semibold text-foreground">
+                          {ratioPct(raw.freeThrows.made, raw.freeThrows.attempted)}
+                        </span>
+                      </div>
+                      <div class="flex items-center justify-between gap-2 py-1.5">
+                        <span class="text-muted-foreground">USG%</span>
+                        <span class="font-semibold text-foreground">
+                          {usagePct(raw, aggregates!.team)}
+                        </span>
+                      </div>
+                      <div class="flex items-center justify-between gap-2 py-1.5">
+                        <span class="text-muted-foreground">AST</span>
+                        <span class="font-semibold text-foreground">
+                          {formatAggregateStat(aggregate.assists)}
+                        </span>
+                      </div>
+                      <div class="flex items-center justify-between gap-2 py-1.5">
+                        <span class="text-muted-foreground">BLK</span>
+                        <span class="font-semibold text-foreground">
+                          {formatAggregateStat(aggregate.blocks)}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <div
+                    class="flex items-center justify-between gap-2 border-t border-border/40 py-1.5 text-xs font-mono tabular-nums"
+                  >
+                    <span class="text-muted-foreground">TOV</span>
+                    <span class="font-semibold text-foreground">
+                      {formatAggregateStat(aggregate.turnovers)}
+                    </span>
+                  </div>
+                </article>
+              {/each}
+            {/snippet}
+          </PlayerStatsSection>
+          {#if byId === null}
             <EmptyState
               class="mt-3"
               kind="loading"
@@ -489,473 +827,127 @@
               title="Loading player details…"
             />
           {/if}
-        </Panel>
-      </div>
-
-      <div class="grid gap-4 px-4 pb-4 sm:px-6 sm:pb-6 lg:grid-cols-3">
-        {#if mvp}
-          <MvpCard
-            label="League MVP"
-            aria-label="League MVP"
-            name={mvp.playerName}
-            team={mvp.teamName}
-            position={`${mvp.isUserTeam ? 'Your five' : 'Opponent'} · ${mvp.appearances} games`}
-            stats={[
-              { label: 'PPG', value: oneDecimal(mvp.averagePoints) },
-              { label: 'REB', value: oneDecimal(mvp.averageRebounds) },
-              { label: 'AST', value: oneDecimal(mvp.averageAssists) },
-            ]}
-          >
-            {#snippet portrait()}
-              {#if mvpFace && manifest}
-                <PlayerFace
-                  player={mvpFace}
-                  {manifest}
-                  size="md"
-                  fallbackInitials={mvp.playerName.slice(0, 2).toUpperCase()}
-                />
-              {/if}
-            {/snippet}
-          </MvpCard>
-        {:else}
-          <MvpCard label="League MVP" aria-label="League MVP" emptyCopy="No games recorded yet" />
-        {/if}
-
-        <Panel as="section" padding="none" aria-label="Season comparison" class="p-4">
-          <h3 class="ui-label">Season comparison</h3>
+        </section>
+      {:else}
+        <div class="flex flex-col gap-4 p-4 sm:p-6">
           {#if record}
-            <ComparisonTable
-              class="mt-2"
-              rightLabel="Opp avg"
-              rows={[
-                {
-                  label: 'Points per game',
-                  left: perGameValue(record.points, gamesPlayed),
-                  right: oneDecimal(opponentPointsPerGame),
-                },
-                {
-                  label: 'FG%',
-                  left: ratioPct(record.fieldGoals.made, record.fieldGoals.attempted),
-                  right: ratioPct(opponentTotals.fgm, opponentTotals.fga),
-                },
-                {
-                  label: '3P%',
-                  left: ratioPct(record.threes.made, record.threes.attempted),
-                  right: ratioPct(opponentTotals.tpm, opponentTotals.tpa),
-                },
-                {
-                  label: 'TS%',
-                  left: trueShootingPct(
-                    record.points,
-                    record.fieldGoals.attempted,
-                    record.freeThrows.attempted,
-                  ),
-                  right: trueShootingPct(
-                    opponentTotals.points,
-                    opponentTotals.fga,
-                    opponentTotals.fta,
-                  ),
-                },
-                {
-                  label: 'Rebounds per game',
-                  left: perGameValue(record.rebounds.total, gamesPlayed),
-                  right: perGameValue(opponentTotals.reb, gamesPlayed),
-                },
-                {
-                  label: 'Turnovers per game',
-                  left: perGameValue(record.turnovers, gamesPlayed),
-                  right: perGameValue(opponentTotals.tov, gamesPlayed),
-                },
-              ]}
-            />
-          {/if}
-        </Panel>
-
-        <Panel as="section" padding="none" aria-label="Season summary" class="p-4">
-          <h3 class="ui-label">Season summary</h3>
-          <ul class="mt-3 flex flex-col gap-3 text-sm">
-            <li class="flex items-center gap-3">
-              <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-surface-3"
-                ><Gamepad2 class="h-4 w-4 text-muted-foreground" /></span
-              >
-              <span
-                ><span class="block font-mono text-[10px] text-muted-foreground uppercase"
-                  >Mode</span
-                ><span class="font-semibold">{modeLabel}</span></span
-              >
-            </li>
-            <li class="flex items-center gap-3">
-              <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-surface-3"
-                ><Calendar class="h-4 w-4 text-muted-foreground" /></span
-              >
-              <span
-                ><span class="block font-mono text-[10px] text-muted-foreground uppercase"
-                  >Season</span
-                ><span class="font-semibold"
-                  >{franchiseLabel(run.franchiseId)} · {era?.label ?? run.eraId}</span
-                ></span
-              >
-            </li>
-            <li class="flex items-center gap-3">
-              <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-surface-3"
-                ><ShieldCheck class="h-4 w-4 text-muted-foreground" /></span
-              >
-              <span
-                ><span class="block font-mono text-[10px] text-muted-foreground uppercase"
-                  >Games</span
-                ><span class="font-semibold">{gamesPlayed} played</span></span
-              >
-            </li>
-            <li class="flex items-center gap-3">
-              <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-surface-3"
-                ><Trophy class="h-4 w-4 text-muted-foreground" /></span
-              >
-              <span
-                ><span class="block font-mono text-[10px] text-muted-foreground uppercase"
-                  >Record</span
-                ><span class="font-semibold"
-                  >{#if record}{record.wins}–{record.losses}{run.outcome === 'perfect'
-                      ? ' · perfect'
-                      : ''}{:else}—{/if}</span
-                ></span
-              >
-            </li>
-          </ul>
-        </Panel>
-      </div>
-
-      <div class="px-4 pb-4 sm:px-6 sm:pb-6">
-        <Disclosure summary="Season details" meta="Click to view technical details">
-          <p class="truncate font-mono text-[11px] text-muted-foreground" title={run.runSeed}>
-            Seed: {run.runSeed.slice(0, 16)}…{run.runSeed.slice(-8)}
-          </p>
-          <p class="mt-1 break-all font-mono text-[11px] text-muted-foreground">{run.runSeed}</p>
-          <p class="mt-2 font-mono text-[11px] text-muted-foreground">
-            Data {run.versions.dataVersion} · Engine {run.versions.engineVersion} · Bracket {run
-              .versions.bracketVersion}
-          </p>
-        </Disclosure>
-      </div>
-    {:else if tab === 'games'}
-      <div class="p-4 sm:p-6">
-        <Panel padding="none" class="p-3 sm:p-4">
-          <GameStrip {run} games={run.games} compact />
-        </Panel>
-        {#if firstLoss}
-          <section
-            aria-labelledby="first-loss-heading"
-            class="mt-4 rounded-xl border border-destructive/30 bg-destructive/5 p-4 sm:p-5"
-          >
-            <div class="flex flex-wrap items-baseline justify-between gap-2">
-              <SectionHeading title="First loss" headingId="first-loss-heading" level={2} size="md">
+            <Panel as="section" aria-label="Season snapshot" padding="md">
+              <SectionHeading title="Season snapshot" level={2} size="md">
                 {#snippet actions()}
                   <span class="font-mono text-[10px] text-muted-foreground"
-                    >Game {firstLoss.game.gameNumber}</span
+                    >{gamesPlayed} games</span
                   >
                 {/snippet}
               </SectionHeading>
-            </div>
-            <p class="mt-2 text-sm font-semibold">
-              {firstLoss.opponentName} won {firstLoss.game.away.box.points}–{firstLoss.game.home.box
-                .points}.
-            </p>
-            {#if firstLoss.game.facts.length > 0}
-              <ul class="mt-3 grid gap-2 text-xs text-muted-foreground sm:grid-cols-2">
-                {#each firstLoss.game.facts as fact (fact.kind)}
-                  <li class="rounded-lg border border-border bg-card p-3">
-                    {factCopy(fact, firstLoss.opponentName, firstLoss.game)}
-                  </li>
-                {/each}
-              </ul>
-            {:else}
-              <EmptyState class="mt-3" title="No clear factor recorded" surface="none" />
-            {/if}
-          </section>
-        {/if}
-      </div>
-    {:else if tab === 'players'}
-      <section aria-label="Your five, season table" class="min-w-0 p-4 sm:p-6">
-        <PlayerStatsSection
-          surface="none"
-          ariaLabel="Your five, season table"
-          title="Your five · season"
-          rows={seasonStatsRows}
-          columns={seasonStatsColumns}
-          rowKey={(row) => row.aggregate.playerId}
-          caption="Per-game season averages for the five drafted players"
-          tableClass="min-w-[1080px] text-sm"
-          statCellClass="font-mono"
-        >
-          {#snippet identity(row)}
-            <span class="ui-stats-player">
-              {#if row.player && manifest}
-                <PlayerFace
-                  player={row.player}
-                  {manifest}
-                  size="sm"
-                  fallbackInitials={row.player.firstName[0]! + row.player.lastName[0]!}
+              <StatGrid class="mt-4" columns={5} mobile={2}>
+                <StatTile
+                  label="Your PPG"
+                  size="md"
+                  surface="tile"
+                  value={perGameValue(record.points, gamesPlayed)}
                 />
-                <span class="ui-stats-player-text">
-                  <span class="ui-stats-player-name">{row.player.displayName}</span>
-                  <span class="ui-stats-player-meta">{SLOT_LABELS[row.index]}</span>
-                </span>
-              {:else}
-                <span class="ui-stats-player-text">
-                  <span class="ui-stats-player-name">{row.aggregate.playerId}</span>
-                  <span class="ui-stats-player-meta">{SLOT_LABELS[row.index]}</span>
-                </span>
-              {/if}
-            </span>
-          {/snippet}
-          {#snippet empty()}
-            <EmptyState kind="loading" surface="none" title="Loading season table…" />
-          {/snippet}
-          {#snippet cards()}
-            {#each seasonStatsRows ?? [] as row (row.aggregate.playerId)}
-              {@const aggregate = row.aggregate}
-              {@const raw = row.raw}
-              {@const index = row.index}
-              <article class="min-w-0 rounded-lg border border-border bg-surface-1 px-4 py-3">
-                <div class="flex items-start gap-3">
-                  {#if row.player && manifest}
-                    <PlayerFace
-                      player={row.player}
-                      {manifest}
-                      size="sm"
-                      fallbackInitials={row.player.firstName[0]! + row.player.lastName[0]!}
-                    />
-                  {/if}
-                  <div class="min-w-0 flex-1">
-                    <div class="flex items-start justify-between gap-3">
-                      <div class="min-w-0 flex-1">
-                        <p class="truncate text-sm font-bold">
-                          {row.player?.displayName ?? aggregate.playerId}
-                        </p>
-                        <p class="font-mono text-[10px] text-muted-foreground">
-                          {SLOT_LABELS[index]} · {aggregate.gamesPlayed} games
-                        </p>
-                      </div>
-                      <p class="shrink-0 font-mono text-sm font-bold tabular-nums">
-                        {formatAggregateStat(aggregate.points)} PTS
-                      </p>
-                    </div>
-                  </div>
-                </div>
-                <div class="mt-3 grid min-w-0 grid-cols-2 gap-x-4 text-xs font-mono tabular-nums">
-                  <div class="min-w-0 divide-y divide-border/40">
-                    <div class="flex items-center justify-between gap-2 py-1.5">
-                      <span class="text-muted-foreground">FGA</span>
-                      <span class="font-semibold text-foreground">
-                        {formatAggregateStat(aggregate.fieldGoals.attempted)}
-                      </span>
-                    </div>
-                    <div class="flex items-center justify-between gap-2 py-1.5">
-                      <span class="text-muted-foreground">3PA</span>
-                      <span class="font-semibold text-foreground">
-                        {formatAggregateStat(aggregate.threes.attempted)}
-                      </span>
-                    </div>
-                    <div class="flex items-center justify-between gap-2 py-1.5">
-                      <span class="text-muted-foreground">FTA</span>
-                      <span class="font-semibold text-foreground">
-                        {formatAggregateStat(aggregate.freeThrows.attempted)}
-                      </span>
-                    </div>
-                    <div class="flex items-center justify-between gap-2 py-1.5">
-                      <span class="text-muted-foreground">TS%</span>
-                      <span class="font-semibold text-foreground">
-                        {trueShootingPct(
-                          raw.points,
-                          raw.fieldGoals.attempted,
-                          raw.freeThrows.attempted,
-                        )}
-                      </span>
-                    </div>
-                    <div class="flex items-center justify-between gap-2 py-1.5">
-                      <span class="text-muted-foreground">REB</span>
-                      <span class="font-semibold text-foreground">
-                        {formatAggregateStat(aggregate.rebounds.total)}
-                      </span>
-                    </div>
-                    <div class="flex items-center justify-between gap-2 py-1.5">
-                      <span class="text-muted-foreground">STL</span>
-                      <span class="font-semibold text-foreground">
-                        {formatAggregateStat(aggregate.steals)}
-                      </span>
-                    </div>
-                  </div>
-                  <div class="min-w-0 divide-y divide-border/40">
-                    <div class="flex items-center justify-between gap-2 py-1.5">
-                      <span class="text-muted-foreground">FG%</span>
-                      <span class="font-semibold text-foreground">
-                        {ratioPct(raw.fieldGoals.made, raw.fieldGoals.attempted)}
-                      </span>
-                    </div>
-                    <div class="flex items-center justify-between gap-2 py-1.5">
-                      <span class="text-muted-foreground">3P%</span>
-                      <span class="font-semibold text-foreground">
-                        {ratioPct(raw.threes.made, raw.threes.attempted)}
-                      </span>
-                    </div>
-                    <div class="flex items-center justify-between gap-2 py-1.5">
-                      <span class="text-muted-foreground">FT%</span>
-                      <span class="font-semibold text-foreground">
-                        {ratioPct(raw.freeThrows.made, raw.freeThrows.attempted)}
-                      </span>
-                    </div>
-                    <div class="flex items-center justify-between gap-2 py-1.5">
-                      <span class="text-muted-foreground">USG%</span>
-                      <span class="font-semibold text-foreground">
-                        {usagePct(raw, aggregates!.team)}
-                      </span>
-                    </div>
-                    <div class="flex items-center justify-between gap-2 py-1.5">
-                      <span class="text-muted-foreground">AST</span>
-                      <span class="font-semibold text-foreground">
-                        {formatAggregateStat(aggregate.assists)}
-                      </span>
-                    </div>
-                    <div class="flex items-center justify-between gap-2 py-1.5">
-                      <span class="text-muted-foreground">BLK</span>
-                      <span class="font-semibold text-foreground">
-                        {formatAggregateStat(aggregate.blocks)}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-                <div
-                  class="flex items-center justify-between gap-2 border-t border-border/40 py-1.5 text-xs font-mono tabular-nums"
-                >
-                  <span class="text-muted-foreground">TOV</span>
-                  <span class="font-semibold text-foreground">
-                    {formatAggregateStat(aggregate.turnovers)}
-                  </span>
-                </div>
-              </article>
-            {/each}
-          {/snippet}
-        </PlayerStatsSection>
-        {#if byId === null}
-          <EmptyState class="mt-3" kind="loading" surface="none" title="Loading player details…" />
-        {/if}
-      </section>
-    {:else}
-      <div class="flex flex-col gap-4 p-4 sm:p-6">
-        {#if record}
-          <Panel as="section" aria-label="Season snapshot" padding="md">
-            <SectionHeading title="Season snapshot" level={2} size="md">
-              {#snippet actions()}
-                <span class="font-mono text-[10px] text-muted-foreground">{gamesPlayed} games</span>
-              {/snippet}
-            </SectionHeading>
-            <StatGrid class="mt-4" columns={5} mobile={2}>
-              <StatTile
-                label="Your PPG"
-                size="md"
-                surface="tile"
-                value={perGameValue(record.points, gamesPlayed)}
-              />
-              <StatTile
-                label="Opponent PPG"
-                size="md"
-                surface="tile"
-                value={oneDecimal(opponentPointsPerGame)}
-              />
-              <StatTile
-                label="Point diff"
-                size="md"
-                surface="tile"
-                value={`${pointDifferential >= 0 ? '+' : ''}${perGameValue(pointDifferential, gamesPlayed)}`}
-              />
-              <StatTile
-                label="Pace"
-                size="md"
-                surface="tile"
-                value={perGameValue(record.possessions, gamesPlayed)}
-              />
-              <StatTile
-                label="Rebounds/G"
-                size="md"
-                surface="tile"
-                value={perGameValue(record.rebounds.total, gamesPlayed)}
-              />
-            </StatGrid>
-            <div class="mt-3 grid gap-2 font-mono text-xs sm:grid-cols-5">
-              <p>
-                <span class="text-muted-foreground">FG</span>
-                {ratioPct(record.fieldGoals.made, record.fieldGoals.attempted)}
-              </p>
-              <p>
-                <span class="text-muted-foreground">3P</span>
-                {ratioPct(record.threes.made, record.threes.attempted)}
-              </p>
-              <p>
-                <span class="text-muted-foreground">FT</span>
-                {ratioPct(record.freeThrows.made, record.freeThrows.attempted)}
-              </p>
-              <p>
-                <span class="text-muted-foreground">TS%</span>
-                {trueShootingPct(
-                  record.points,
-                  record.fieldGoals.attempted,
-                  record.freeThrows.attempted,
-                )}
-              </p>
-              <p>
-                <span class="text-muted-foreground">TOV/G</span>
-                {perGameValue(record.turnovers, gamesPlayed)}
-              </p>
-            </div>
-          </Panel>
-        {/if}
+                <StatTile
+                  label="Opponent PPG"
+                  size="md"
+                  surface="tile"
+                  value={oneDecimal(opponentPointsPerGame)}
+                />
+                <StatTile
+                  label="Point diff"
+                  size="md"
+                  surface="tile"
+                  value={`${pointDifferential >= 0 ? '+' : ''}${perGameValue(pointDifferential, gamesPlayed)}`}
+                />
+                <StatTile
+                  label="Pace"
+                  size="md"
+                  surface="tile"
+                  value={perGameValue(record.possessions, gamesPlayed)}
+                />
+                <StatTile
+                  label="Rebounds/G"
+                  size="md"
+                  surface="tile"
+                  value={perGameValue(record.rebounds.total, gamesPlayed)}
+                />
+              </StatGrid>
+              <div class="mt-3 grid gap-2 font-mono text-xs sm:grid-cols-5">
+                <p>
+                  <span class="text-muted-foreground">FG</span>
+                  {ratioPct(record.fieldGoals.made, record.fieldGoals.attempted)}
+                </p>
+                <p>
+                  <span class="text-muted-foreground">3P</span>
+                  {ratioPct(record.threes.made, record.threes.attempted)}
+                </p>
+                <p>
+                  <span class="text-muted-foreground">FT</span>
+                  {ratioPct(record.freeThrows.made, record.freeThrows.attempted)}
+                </p>
+                <p>
+                  <span class="text-muted-foreground">TS%</span>
+                  {trueShootingPct(
+                    record.points,
+                    record.fieldGoals.attempted,
+                    record.freeThrows.attempted,
+                  )}
+                </p>
+                <p>
+                  <span class="text-muted-foreground">TOV/G</span>
+                  {perGameValue(record.turnovers, gamesPlayed)}
+                </p>
+              </div>
+            </Panel>
+          {/if}
 
-        <Panel as="section" aria-label="How your five won" padding="md">
-          <SectionHeading title="How your five won" level={2} size="md" />
-          <ul class="mt-3 grid gap-2 text-sm sm:grid-cols-2">
-            <li class="rounded-lg border border-border bg-surface-1 p-3">
-              <span class="font-semibold"
-                >{explanation.turnoverBattleWins} of {run.games.length} games</span
-              >
-              <span class="text-muted-foreground"> &nbsp;you won the turnover battle.</span>
-            </li>
-            <li class="rounded-lg border border-border bg-surface-1 p-3">
-              <span class="font-semibold">{netRatingLabel}</span>
-              <span class="text-muted-foreground"> net points per 100 possessions.</span>
-            </li>
-            {#if explanation.zoneAdvantage}
+          <Panel as="section" aria-label="How your five won" padding="md">
+            <SectionHeading title="How your five won" level={2} size="md" />
+            <ul class="mt-3 grid gap-2 text-sm sm:grid-cols-2">
               <li class="rounded-lg border border-border bg-surface-1 p-3">
                 <span class="font-semibold"
-                  >Your advantage came primarily {zoneName(explanation.zoneAdvantage.zone)}.</span
+                  >{explanation.turnoverBattleWins} of {run.games.length} games</span
                 >
-                <span class="text-muted-foreground">
-                  &nbsp;You shot {zonePctLabel(explanation.zoneAdvantage.pct)} to your opponents'
-                  {zonePctLabel(explanation.zoneAdvantage.opponentPct)} on {explanation.zoneAdvantage.attempts.toLocaleString()}
-                  {zoneNoun(explanation.zoneAdvantage.zone)} attempts.
-                </span>
+                <span class="text-muted-foreground"> &nbsp;you won the turnover battle.</span>
               </li>
-            {/if}
-            {#if explanation.opponentOffensiveReboundRate >= 0.3}
               <li class="rounded-lg border border-border bg-surface-1 p-3">
-                <span class="font-semibold">This lineup was weak on the defensive glass.</span>
-                <span class="text-muted-foreground">
-                  &nbsp;Opponents grabbed {percentOneDecimal(
-                    explanation.opponentOffensiveReboundRate,
-                  )} of their own misses.
-                </span>
+                <span class="font-semibold">{netRatingLabel}</span>
+                <span class="text-muted-foreground"> net points per 100 possessions.</span>
               </li>
-            {/if}
-            {#if explanation.usageLeader}
-              <li class="rounded-lg border border-border bg-surface-1 p-3">
-                <span class="font-semibold">{usageLeaderName}</span>
-                <span class="text-muted-foreground">
-                  &nbsp;consumed {(explanation.usageLeader.usageShare * 100).toFixed(0)}% of
-                  estimated usage.
-                </span>
-              </li>
-            {/if}
-          </ul>
-        </Panel>
-      </div>
-    {/if}
+              {#if explanation.zoneAdvantage}
+                <li class="rounded-lg border border-border bg-surface-1 p-3">
+                  <span class="font-semibold"
+                    >Your advantage came primarily {zoneName(explanation.zoneAdvantage.zone)}.</span
+                  >
+                  <span class="text-muted-foreground">
+                    &nbsp;You shot {zonePctLabel(explanation.zoneAdvantage.pct)} to your opponents'
+                    {zonePctLabel(explanation.zoneAdvantage.opponentPct)} on {explanation.zoneAdvantage.attempts.toLocaleString()}
+                    {zoneNoun(explanation.zoneAdvantage.zone)} attempts.
+                  </span>
+                </li>
+              {/if}
+              {#if explanation.opponentOffensiveReboundRate >= 0.3}
+                <li class="rounded-lg border border-border bg-surface-1 p-3">
+                  <span class="font-semibold">This lineup was weak on the defensive glass.</span>
+                  <span class="text-muted-foreground">
+                    &nbsp;Opponents grabbed {percentOneDecimal(
+                      explanation.opponentOffensiveReboundRate,
+                    )} of their own misses.
+                  </span>
+                </li>
+              {/if}
+              {#if explanation.usageLeader}
+                <li class="rounded-lg border border-border bg-surface-1 p-3">
+                  <span class="font-semibold">{usageLeaderName}</span>
+                  <span class="text-muted-foreground">
+                    &nbsp;consumed {(explanation.usageLeader.usageShare * 100).toFixed(0)}% of
+                    estimated usage.
+                  </span>
+                </li>
+              {/if}
+            </ul>
+          </Panel>
+        </div>
+      {/if}
+    </div>
   </div>
 </ResultScreen>

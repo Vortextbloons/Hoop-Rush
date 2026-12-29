@@ -176,7 +176,7 @@
     align-items: center;
     gap: 7px;
     padding: 5px 12px;
-    border: 1px solid #465273;
+    border: 1px solid var(--h-line, var(--color-border));
     border-radius: 999px;
     font-family: var(--font-mono);
     font-size: 10px;
@@ -185,19 +185,19 @@
     text-transform: uppercase;
   }
   .hm-badge[data-tone='pending'] {
-    border-color: rgb(255 215 130 / 55%);
-    background: rgb(255 215 130 / 10%);
-    color: #ffd782;
+    border-color: color-mix(in srgb, var(--h-gold, var(--color-primary)) 55%, transparent);
+    background: color-mix(in srgb, var(--h-gold, var(--color-primary)) 10%, transparent);
+    color: var(--h-gold, var(--color-primary));
   }
   .hm-badge[data-tone='verified'] {
-    border-color: rgb(139 206 175 / 55%);
-    background: rgb(139 206 175 / 10%);
-    color: #8bceaf;
+    border-color: color-mix(in srgb, var(--h-positive, var(--color-positive)) 55%, transparent);
+    background: color-mix(in srgb, var(--h-positive, var(--color-positive)) 10%, transparent);
+    color: var(--h-positive, var(--color-positive));
   }
   .hm-badge[data-tone='mismatch'] {
-    border-color: rgb(242 144 197 / 55%);
-    background: rgb(242 144 197 / 10%);
-    color: #f290c5;
+    border-color: color-mix(in srgb, var(--h-pink, var(--color-negative)) 55%, transparent);
+    background: color-mix(in srgb, var(--h-pink, var(--color-negative)) 10%, transparent);
+    color: var(--h-pink, var(--color-negative));
   }
   .hm-results-footer {
     display: flex;
@@ -206,9 +206,9 @@
     justify-content: space-between;
     gap: 10px 16px;
     padding: 14px;
-    border: 1px solid #465273;
+    border: 1px solid var(--h-line, var(--color-border));
     border-radius: 16px;
-    background: #141b39;
+    background: var(--h-ink, var(--color-background));
   }
   .hm-ready-copy {
     min-width: 0;
@@ -225,10 +225,10 @@
     margin: 4px 0 0;
     font-family: var(--font-mono);
     font-size: 11px;
-    color: #c1cae4;
+    color: var(--h-muted, var(--color-muted-foreground));
   }
   .hm-countdown strong {
-    color: #f2f4ff;
+    color: var(--h-paper, var(--color-foreground));
   }
   .hm-results-footer :global(.ui-btn) {
     min-width: 12rem;

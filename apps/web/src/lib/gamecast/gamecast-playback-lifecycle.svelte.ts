@@ -1,5 +1,10 @@
 import { GAMECAST_TICK_MS, gamecastPlaybackStep } from './gamecast-playback.js';
 
+/** Playback speeds offered by the broadcast controls. Defaults to `4`. */
+export type GamecastPlaybackSpeed = 1 | 2 | 4;
+
+const PLAYBACK_SPEEDS: readonly GamecastPlaybackSpeed[] = [1, 2, 4];
+
 interface GamecastPlaybackSource {
   /** Steps used to derive each tick; usually the tape length. */
   readonly total: number;
@@ -29,7 +34,7 @@ export interface GamecastPlaybackLifecycleOptions {
 
 export class GamecastPlaybackLifecycle {
   paused = $state(false);
-  readonly speed = 4;
+  speed = $state<GamecastPlaybackSpeed>(4);
   private timer: ReturnType<typeof setInterval> | null = null;
 
   constructor(
@@ -96,6 +101,11 @@ export class GamecastPlaybackLifecycle {
 
   resume(): void {
     this.paused = false;
+  }
+
+  /** Sets the reveal speed (1×, 2×, or 4×). Unknown values are ignored. */
+  setSpeed(speed: GamecastPlaybackSpeed): void {
+    if (PLAYBACK_SPEEDS.includes(speed)) this.speed = speed;
   }
 
   /** Timeline scrubbing is forward-only, matching the live broadcast. */

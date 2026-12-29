@@ -6,11 +6,9 @@
   import { errorMessageOf } from '#lib/errors.js';
   import { clearDataLoaderCaches, getManifest } from '#lib/data.js';
   import { challengeRepository } from './challenge-repo';
-  import ActionLink from '#lib/components/ui/ActionLink.svelte';
+  import LeagueHistoryList from '#lib/components/basketball/LeagueHistoryList.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
-  import PageHeader from '#lib/components/ui/PageHeader.svelte';
   import HistoryList from './challenge-history-list.svelte';
-  import PageShell from '#lib/components/ui/PageShell.svelte';
   let {
     mode,
     eyebrow,
@@ -63,30 +61,28 @@
   const continueHref = $derived(active?.mode === mode ? `/${mode}/challenge` : null);
 </script>
 
-<PageShell as="section" width="lg" padding="md">
-  <PageHeader
-    {eyebrow}
-    title="Challenge history"
-    description="Every completed run with its final record and lineup."
-  >
-    {#snippet actions()}
-      <ActionLink href={resolve('/')} tone="ghost" size="sm">Back</ActionLink>
-    {/snippet}
-  </PageHeader>
-
+<!-- HistoryList handles the mode-specific empty action and active checkpoint. -->
+<LeagueHistoryList
+  {eyebrow}
+  title="Challenge history"
+  description="Every completed run with its final record and lineup."
+  homeHref={resolve('/')}
+  homeLabel="Back"
+  {loading}
+  loadingMessage="Reading completed runs…"
+  error={null}
+  hasEntries={true}
+  emptyTitle="No completed challenges yet."
+  emptyMessage="Complete a challenge to archive your first run here."
+  emptyActionLabel={mode === 'sandbox' ? 'Start a sandbox challenge' : 'Start a classic challenge'}
+>
   {#if error}
-    <div class="mt-8">
-      <EmptyState
-        kind="error"
-        title="History unavailable"
-        message={`Failed to load challenge history: ${error}`}
-        retry={retryHistory}
-      />
-    </div>
-  {:else if loading}
-    <div class="mt-8">
-      <EmptyState kind="loading" title="Loading history" message="Reading completed runs…" />
-    </div>
+    <EmptyState
+      kind="error"
+      title="History unavailable"
+      message={`Failed to load challenge history: ${error}`}
+      retry={retryHistory}
+    />
   {:else}
     <HistoryList
       {manifest}
@@ -99,4 +95,4 @@
       {continueHref}
     />
   {/if}
-</PageShell>
+</LeagueHistoryList>

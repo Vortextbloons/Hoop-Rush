@@ -388,7 +388,7 @@
   }
   .hm-no-mvp {
     font-size: 13px;
-    color: #c1cae4;
+    color: var(--h-muted, var(--color-muted-foreground));
   }
   .hm-games-scroll {
     overflow-x: auto;
@@ -416,11 +416,12 @@
     font-weight: 700;
     letter-spacing: 0.12em;
     text-transform: uppercase;
-    color: #aab9db;
-    border-bottom: 1px solid #3c486b;
+    color: var(--h-muted-soft, var(--color-muted-foreground));
+    border-bottom: 1px solid var(--h-line-soft, var(--color-line-soft));
   }
   tbody tr {
-    border-top: 1px solid rgb(60 72 107 / 55%);
+    border-top: 1px solid
+      color-mix(in srgb, var(--h-line-soft, var(--color-line-soft)) 55%, transparent);
   }
   tbody tr:first-child {
     border-top: 0;
@@ -432,9 +433,9 @@
     justify-content: space-between;
     gap: 10px 16px;
     padding: 14px;
-    border: 1px solid #465273;
+    border: 1px solid var(--h-line, var(--color-border));
     border-radius: 16px;
-    background: #141b39;
+    background: var(--h-ink, var(--color-background));
   }
   .hm-rematch-note {
     display: flex;
@@ -442,6 +443,6 @@
     gap: 8px;
     margin: 0;
     font-size: 13px;
-    color: #c1cae4;
+    color: var(--h-muted, var(--color-muted-foreground));
   }
 </style>

@@ -2,7 +2,7 @@
   import { resolve } from '$app/paths';
   import { onDestroy } from 'svelte';
   import { SvelteMap } from 'svelte/reactivity';
-  import { ArrowRight, Search } from '@lucide/svelte';
+  import { ArrowRight } from '@lucide/svelte';
   import type {
     HoopRushManifest,
     PlayoffPerformance,
@@ -43,6 +43,10 @@
   import RosterComparison from '#lib/components/RosterComparison.svelte';
   import RosterTable from '#lib/components/RosterTable.svelte';
   import PageShell from '#lib/components/ui/PageShell.svelte';
+  import PageHeader from '#lib/components/ui/PageHeader.svelte';
+  import ActionLink from '#lib/components/ui/ActionLink.svelte';
+  import Button from '#lib/components/ui/Button.svelte';
+  import FilterBar from '#lib/components/ui/FilterBar.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import PlayerProfileDialog from '#lib/components/PlayerProfileDialog.svelte';
   import type { ProfileTab } from '#lib/components/PlayerProfileSheet.svelte';
@@ -72,6 +76,10 @@
     { id: 'position', label: 'Position' },
   ];
   const POSITION_OPTIONS = DETAILED_POSITIONS;
+  const POSITION_FILTER_OPTIONS = [
+    { value: 'all', label: 'All' },
+    ...POSITION_OPTIONS.map((pos) => ({ value: pos, label: pos })),
+  ];
   const DEFAULT_PAGE_SIZE = 120;
   const LITE_PAGE_SIZE = 60;
   const SEARCH_DEBOUNCE_MS = 150;
@@ -446,21 +454,18 @@
   padding="lg"
   class={compareSelection.length > 0 ? 'pb-40 md:pb-10' : 'pb-24 md:pb-10'}
 >
-  <div class="flex items-end justify-between gap-4">
-    <div>
-      <h1
-        class="font-display mt-2 text-3xl font-extrabold tracking-tight uppercase sm:text-4xl md:text-5xl"
+  <PageHeader eyebrow="Roster" title="Player database">
+    {#snippet actions()}
+      <ActionLink
+        href={resolve('sandbox/')}
+        tone="ghost"
+        size="sm"
+        class="hidden shrink-0 sm:inline-flex"
       >
-        Player database
-      </h1>
-    </div>
-    <a
-      href={resolve('sandbox/')}
-      class="hidden shrink-0 items-center gap-1.5 font-mono text-xs text-muted-foreground underline-offset-4 hover:underline sm:inline-flex"
-    >
-      Draft a lineup <ArrowRight class="h-3.5 w-3.5" />
-    </a>
-  </div>
+        Draft a lineup <ArrowRight class="h-3.5 w-3.5" />
+      </ActionLink>
+    {/snippet}
+  </PageHeader>
 
   {#if manifestError}
     <div class="mt-8">
@@ -503,51 +508,20 @@
     {:else}
       <div class="mt-8 flex flex-col gap-4 rounded-xl bg-surface-1 p-2 sm:p-3">
         <div class="flex flex-col gap-2">
-          <div class="relative">
-            <Search
-              class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-            />
-            <input
-              type="search"
-              bind:value={searchInput}
-              placeholder="Search players…"
-              aria-label="Search players by name"
-              class="h-11 w-full rounded-lg bg-surface-2 pr-3 pl-9 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
-            />
-          </div>
-          <div
-            class="flex items-center gap-1 overflow-x-auto pb-0.5"
-            role="group"
-            aria-label="Filter by position"
-          >
-            <button
-              type="button"
-              aria-pressed={positionFilter === null}
-              onclick={() => (positionFilter = null)}
-              class="shrink-0 rounded-md px-2.5 py-1.5 text-xs font-bold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring {positionFilter ===
-              null
-                ? 'bg-primary text-primary-foreground'
-                : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'}"
-            >
-              All
-            </button>
-            {#each POSITION_OPTIONS as pos (pos)}
-              <button
-                type="button"
-                aria-pressed={positionFilter === pos}
-                onclick={() => (positionFilter = positionFilter === pos ? null : pos)}
-                class="shrink-0 rounded-md px-2.5 py-1.5 text-xs font-bold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring {positionFilter ===
-                pos
-                  ? 'bg-primary text-primary-foreground'
-                  : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'}"
-              >
-                {pos}
-              </button>
-            {/each}
-            <span class="ml-auto shrink-0 pl-1 text-xs text-muted-foreground">
-              {filteredRows.length.toLocaleString()} players
-            </span>
-          </div>
+          <FilterBar
+            bind:search={searchInput}
+            searchLabel="Search players by name"
+            searchPlaceholder="Search players…"
+            options={POSITION_FILTER_OPTIONS}
+            value={positionFilter ?? 'all'}
+            onchange={(value) =>
+              (positionFilter =
+                value === 'all' || positionFilter === value
+                  ? null
+                  : (value as NonNullable<typeof positionFilter>))}
+            optionsLabel="Filter by position"
+            countLabel={`${filteredRows.length.toLocaleString()} players`}
+          />
           <div
             class="flex items-center gap-1 overflow-x-auto pb-0.5"
             role="group"
@@ -587,13 +561,14 @@
             <p class="text-xs text-destructive">
               Detailed stats unavailable. Basic player info is still available.
             </p>
-            <button
-              type="button"
+            <Button
+              tone="secondary"
+              size="sm"
               onclick={() => void ensureDetails()}
-              class="self-start rounded-md border border-destructive/40 px-3 py-1.5 font-mono text-xs font-bold text-destructive outline-none transition-colors hover:border-destructive focus-visible:ring-2 focus-visible:ring-ring sm:self-auto"
+              class="self-start border-destructive/40 text-destructive hover:border-destructive sm:self-auto"
             >
               Retry
-            </button>
+            </Button>
           </div>
         {/if}
 

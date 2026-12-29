@@ -1,4 +1,4 @@
-<script lang="ts" generics="T extends string">
+<script module lang="ts">
   import type { Snippet } from 'svelte';
 
   export interface TabOption<V extends string = string> {
@@ -8,7 +8,9 @@
     readonly badge?: string | number | null;
     readonly icon?: Snippet;
   }
+</script>
 
+<script lang="ts" generics="T extends string">
   let {
     label,
     value,

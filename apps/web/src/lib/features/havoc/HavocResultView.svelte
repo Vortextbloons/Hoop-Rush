@@ -22,6 +22,8 @@
   import StatTile from '#lib/components/ui/StatTile.svelte';
   import ResultScreen from '#lib/components/screens/ResultScreen.svelte';
   import ResultHero from '#lib/components/screens/ResultHero.svelte';
+  import DialogShell from '#lib/components/DialogShell.svelte';
+  import SimulationProgress from '#lib/components/screens/SimulationProgress.svelte';
   let { state: resultState }: { state: HavocResultState } = $props();
   const run = $derived(resultState.run);
   const comparison = $derived(resultState.comparison);
@@ -68,16 +70,11 @@
         size="lg"
         align="start"
       />
-      <div
-        class="h-meter"
-        role="progressbar"
-        aria-label="Report preparation"
-        aria-valuemin={0}
-        aria-valuemax={82}
-        aria-valuenow={completed}
-      >
-        <div style:width={`${(completed / 82) * 100}%`}></div>
-      </div>
+      <SimulationProgress
+        label="Report preparation"
+        progress={{ completed, total: 82 }}
+        class="mt-6 mb-2.5"
+      />
 
       <p class="text-sm text-muted-foreground" data-havoc-comparison-progress>{completed} / 82</p>
       <ActionRow class="mt-4">
@@ -223,23 +220,25 @@
   {#if resultState.error !== null}<Alert class="mt-4" tone="danger">{resultState.error}</Alert>{/if}
   {#if resultState.notice !== null}<Alert class="mt-4" tone="info">{resultState.notice}</Alert>{/if}
 </PageShell>
-<Dialog.Root bind:open={gameDetailsOpen}>
-  <Dialog.Portal>
-    <Dialog.Overlay class="h-result-overlay" />
-    <Dialog.Content class="havoc-world h-result-dialog">
-      <header class="flex flex-wrap items-start justify-between gap-3">
-        <Dialog.Title class="font-display text-xl font-extrabold tracking-tight uppercase"
-          >Game {selectedGame} comparison</Dialog.Title
-        ><Dialog.Close class="ui-btn" data-tone="secondary">Close</Dialog.Close>
-      </header>
+<DialogShell
+  open={gameDetailsOpen}
+  onOpenChange={(value) => (gameDetailsOpen = value)}
+  size="lg"
+  layout="center"
+  zLayer="top"
+  closeLabel="Close"
+  contentClass="havoc-world"
+>
+  {#snippet header()}
+    <Dialog.Title class="font-display text-xl font-extrabold tracking-tight uppercase">
+      Game {selectedGame} comparison
+    </Dialog.Title>
+    <Dialog.Description class="mt-2 text-xs text-muted-foreground">
+      The same matchup, with and without powers.
+    </Dialog.Description>
+  {/snippet}
 
-      <Dialog.Description class="mt-2 text-xs text-muted-foreground"
-        >The same matchup, with and without powers.</Dialog.Description
-      >
-
-      {#if comparison !== null && selectedGame !== null}
-        <HavocGameDetail {comparison} gameNumber={selectedGame} />
-      {/if}
-    </Dialog.Content>
-  </Dialog.Portal>
-</Dialog.Root>
+  {#if comparison !== null && selectedGame !== null}
+    <HavocGameDetail {comparison} gameNumber={selectedGame} />
+  {/if}
+</DialogShell>

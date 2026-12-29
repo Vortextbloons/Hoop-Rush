@@ -8,6 +8,7 @@
     setLiteModePreference,
     type LiteModePreference,
   } from '#lib/device-capabilities.js';
+  import TogglePill from '#lib/components/ui/TogglePill.svelte';
 
   let { className = '' }: { className?: string } = $props();
   let active = $state(false);
@@ -36,16 +37,14 @@
   const label = $derived(active ? 'Lite mode on' : 'Lite mode off');
 </script>
 
-<button
-  type="button"
+<TogglePill
+  {active}
   onclick={toggle}
   aria-pressed={active}
   aria-label={`${label}. Toggles reduced effects for lower-end devices.`}
   title={`${label} — reduces animations, blur and shadows`}
-  class="inline-flex min-w-10 items-center justify-center gap-1.5 rounded-full border border-line-soft bg-card px-3 py-1.5 font-mono text-[11px] font-bold tracking-widest uppercase outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring sm:min-w-[6.5rem] {active
-    ? 'text-accent'
-    : 'text-muted-foreground'} {className}"
+  class="min-w-10 sm:min-w-[6.5rem] {className}"
 >
   <Zap class="h-3.5 w-3.5" aria-hidden="true" />
   <span class="hidden sm:inline">{active ? 'Lite on' : 'Lite off'}</span>
-</button>
+</TogglePill>

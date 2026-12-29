@@ -146,17 +146,7 @@
 
 <style>
   :global(.latest-receipt) {
-    animation: receipt-in 500ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  }
-  @keyframes receipt-in {
-    from {
-      opacity: 0;
-      transform: translateY(6px);
-    }
-    to {
-      opacity: 1;
-      transform: none;
-    }
+    animation: ui-receipt-in 500ms var(--ease-out, ease-out) both;
   }
   :global(.receipt-chevron) {
     transition: transform 150ms ease;

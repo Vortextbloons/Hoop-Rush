@@ -13,7 +13,7 @@ export const roomMembershipSchema = z.object({
   code: roomCodeSchema,
 });
 
-export function roomDeadlineSchema<Fallback extends z.ZodTypeAny>(fallbackSchema: Fallback) {
+export function roomDeadlineSchema<Fallback extends z.ZodType>(fallbackSchema: Fallback) {
   return z.object({
     roomId: idSchema,
     cursor: z.string().min(1).max(128),

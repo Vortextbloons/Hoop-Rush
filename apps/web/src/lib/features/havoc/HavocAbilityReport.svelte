@@ -21,7 +21,7 @@
       {#each comparison.mutations as power (power.mutationId)}
         <Panel as="li" padding="md" data-havoc-ability={power.mutationId}>
           <div class="flex items-center gap-3">
-            <Zap size={18} color="#ffd782" />
+            <Zap size={18} class="text-primary" />
             <h3 class="h-subtitle">{mutationNameOf(power.mutationId)}</h3>
             <span class="h-copy text-xs ml-auto"
               >{power.ownerCount} {power.ownerCount === 1 ? 'player' : 'players'}</span
@@ -104,17 +104,17 @@
     gap: 12px;
   }
   .h-ability-effects dt {
-    color: #c1cae4;
+    color: var(--h-muted, var(--color-muted-foreground));
     font-size: 11px;
   }
   .h-ability-effects dd {
     font-family: var(--font-display);
     font-size: 1.8rem;
-    color: #ffd782;
+    color: var(--h-gold, var(--color-primary));
     font-weight: 800;
   }
   .h-ability-effects .negative {
-    color: #f290c5;
+    color: var(--h-pink, var(--color-negative));
   }
   @media (max-width: 760px) {
     .h-ability-list {

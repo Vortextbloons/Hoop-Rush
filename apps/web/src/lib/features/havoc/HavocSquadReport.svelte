@@ -25,6 +25,7 @@
   import type { PlayerStatColumn } from '#lib/components/player-stats-table.js';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
+  import DialogShell from '#lib/components/DialogShell.svelte';
   let {
     comparison,
     lineup,
@@ -225,147 +226,137 @@
     </PlayerStatsTable>
   </div>
 </Panel>
-<Dialog.Root bind:open={detailsOpen}>
-  <Dialog.Portal>
-    <Dialog.Overlay class="h-result-overlay" />
-    <Dialog.Content class="havoc-world h-result-dialog">
-      {#if selectedPlayer !== undefined}
-        {@const player = selectedPlayer}
-        <header class="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <p class="ui-label">{player.slot} / Season comparison</p>
-            <Dialog.Title class="mt-2 font-display text-2xl font-extrabold tracking-tight uppercase"
-              >{player.displayName}</Dialog.Title
-            >
-          </div>
-          <Dialog.Close class="ui-btn" data-tone="secondary" aria-label="Close player details"
-            >Close</Dialog.Close
+<DialogShell
+  open={detailsOpen}
+  onOpenChange={(value) => (detailsOpen = value)}
+  size="lg"
+  layout="center"
+  zLayer="top"
+  closeLabel="Close player details"
+  contentClass="havoc-world"
+>
+  {#snippet header()}
+    {#if selectedPlayer !== undefined}
+      <p class="ui-label">{selectedPlayer.slot} / Season comparison</p>
+      <Dialog.Title class="mt-2 font-display text-2xl font-extrabold tracking-tight uppercase">
+        {selectedPlayer.displayName}
+      </Dialog.Title>
+      <Dialog.Description class="mt-2 text-xs text-muted-foreground">
+        Per-game averages over 82 games, including this position's replacements and clones.
+      </Dialog.Description>
+    {/if}
+  {/snippet}
+  {#if selectedPlayer !== undefined}
+    {@const player = selectedPlayer}
+    <div class="h-stat-columns" aria-hidden="true">
+      <span>Per game</span><span>Havoc</span><span>Normal</span><span>Change</span>
+    </div>
+    <dl>
+      {#each stats as stat (stat.key)}{@const delta = player.deltas[stat.key]}
+        <div class="h-stat-columns" data-havoc-stat={stat.key}>
+          <dt>{stat.label}</dt>
+          <dd class="h-powered">{average(total(player.havoc.combined, stat.key))}</dd>
+          <dd>{average(total(player.normal.combined, stat.key))}</dd>
+          <dd
+            class:better={stat.key === 'turnovers' ? delta < 0 : delta > 0}
+            class:worse={stat.key === 'turnovers' ? delta > 0 : delta < 0}
           >
-        </header>
-        <Dialog.Description class="mt-2 text-xs text-muted-foreground"
-          >Per-game averages over 82 games, including this position's replacements and clones.</Dialog.Description
+            {change(delta)}
+          </dd>
+        </div>{/each}
+      {#each shooting as stat (stat.label)}
+        {@const delta = shootingChange(player.havoc.combined, player.normal.combined, stat.key)}
+        <div class="h-stat-columns">
+          <dt>{stat.label}</dt>
+          <dd class="h-powered">{percent(player.havoc.combined, stat.key)}</dd>
+          <dd>{percent(player.normal.combined, stat.key)}</dd>
+          <dd class:better={delta !== null && delta > 0} class:worse={delta !== null && delta < 0}>
+            {delta === null ? '—' : `${delta > 0 ? '+' : ''}${delta.toFixed(1)} pp`}
+          </dd>
+        </div>{/each}
+      <div class="h-stat-columns" data-havoc-stat="trueShooting">
+        <dt>TS%</dt>
+        <dd class="h-powered">{trueShootingLabel(player.havoc.combined)}</dd>
+        <dd>{trueShootingLabel(player.normal.combined)}</dd>
+        <dd
+          class:better={(trueShootingChange(player.havoc.combined, player.normal.combined) ?? 0) >
+            0}
+          class:worse={(trueShootingChange(player.havoc.combined, player.normal.combined) ?? 0) < 0}
         >
-        <div class="h-stat-columns" aria-hidden="true">
-          <span>Per game</span><span>Havoc</span><span>Normal</span><span>Change</span>
-        </div>
-        <dl>
-          {#each stats as stat (stat.key)}{@const delta = player.deltas[stat.key]}
-            <div class="h-stat-columns" data-havoc-stat={stat.key}>
-              <dt>{stat.label}</dt>
-              <dd class="h-powered">{average(total(player.havoc.combined, stat.key))}</dd>
-              <dd>{average(total(player.normal.combined, stat.key))}</dd>
-              <dd
-                class:better={stat.key === 'turnovers' ? delta < 0 : delta > 0}
-                class:worse={stat.key === 'turnovers' ? delta > 0 : delta < 0}
-              >
-                {change(delta)}
-              </dd>
-            </div>{/each}
-          {#each shooting as stat (stat.label)}
-            {@const delta = shootingChange(player.havoc.combined, player.normal.combined, stat.key)}
-            <div class="h-stat-columns">
-              <dt>{stat.label}</dt>
-              <dd class="h-powered">{percent(player.havoc.combined, stat.key)}</dd>
-              <dd>{percent(player.normal.combined, stat.key)}</dd>
-              <dd
-                class:better={delta !== null && delta > 0}
-                class:worse={delta !== null && delta < 0}
-              >
-                {delta === null ? '—' : `${delta > 0 ? '+' : ''}${delta.toFixed(1)} pp`}
-              </dd>
-            </div>{/each}
-          <div class="h-stat-columns" data-havoc-stat="trueShooting">
-            <dt>TS%</dt>
-            <dd class="h-powered">{trueShootingLabel(player.havoc.combined)}</dd>
-            <dd>{trueShootingLabel(player.normal.combined)}</dd>
-            <dd
-              class:better={(trueShootingChange(player.havoc.combined, player.normal.combined) ??
-                0) > 0}
-              class:worse={(trueShootingChange(player.havoc.combined, player.normal.combined) ??
-                0) < 0}
-            >
-              {trueShootingChangeLabel(player.havoc.combined, player.normal.combined)}
-            </dd>
-          </div>
-          <div class="h-stat-columns" data-havoc-stat="usage">
-            <dt>USG%</dt>
-            <dd class="h-powered">{usageShare(player.havoc.combined, havocTeamUsage)}</dd>
-            <dd>{usageShare(player.normal.combined, normalTeamUsage)}</dd>
-            <dd>{usageChange(player.havoc.combined, player.normal.combined)}</dd>
-          </div>
-        </dl>
+          {trueShootingChangeLabel(player.havoc.combined, player.normal.combined)}
+        </dd>
+      </div>
+      <div class="h-stat-columns" data-havoc-stat="usage">
+        <dt>USG%</dt>
+        <dd class="h-powered">{usageShare(player.havoc.combined, havocTeamUsage)}</dd>
+        <dd>{usageShare(player.normal.combined, normalTeamUsage)}</dd>
+        <dd>{usageChange(player.havoc.combined, player.normal.combined)}</dd>
+      </div>
+    </dl>
 
-        <SectionHeading class="mt-6" title="Player powers" level={3} size="sm" />
-        <p class="mt-2 text-xs leading-relaxed text-muted-foreground">
-          Direct power points count recorded score adjustments. Shared abilities show totals across
-          their owners.
-        </p>
-        <ul class="h-player-powers mt-3">
-          {#each selectedSource?.mutations ?? [] as entry (entry.mutationId)}
-            {@const power = comparison.mutations.find(
-              (value) => value.mutationId === entry.mutationId,
-            )}
-            <li>
-              <details>
-                <summary
-                  >{mutationNameOf(
-                    entry.mutationId,
-                  )}{#if power !== undefined && mutationTierOf(entry.mutationId) !== 1}<span
-                      class="text-xs leading-relaxed text-muted-foreground"
-                    >
-                      · {formatSignedPoints(power.pointsDelta)} direct pts{power.ownerCount > 1
-                        ? ' across all owners'
-                        : ''}</span
-                    >{/if}</summary
+    <SectionHeading class="mt-6" title="Player powers" level={3} size="sm" />
+    <p class="mt-2 text-xs leading-relaxed text-muted-foreground">
+      Direct power points count recorded score adjustments. Shared abilities show totals across
+      their owners.
+    </p>
+    <ul class="h-player-powers mt-3">
+      {#each selectedSource?.mutations ?? [] as entry (entry.mutationId)}
+        {@const power = comparison.mutations.find((value) => value.mutationId === entry.mutationId)}
+        <li>
+          <details>
+            <summary
+              >{mutationNameOf(
+                entry.mutationId,
+              )}{#if power !== undefined && mutationTierOf(entry.mutationId) !== 1}<span
+                  class="text-xs leading-relaxed text-muted-foreground"
                 >
-                <p class="text-xs leading-relaxed text-muted-foreground">
-                  {mutationDescriptionOf(entry.mutationId)}
-                </p>
-                {#if mutationDownsideOf(entry.mutationId)}<p
-                    class="text-xs leading-relaxed text-muted-foreground"
-                  >
-                    Tradeoff: {mutationDownsideOf(entry.mutationId)}
-                  </p>{/if}
-                {#if power !== undefined && mutationTierOf(entry.mutationId) !== 1}
-                  <p class="mt-2 text-xs leading-relaxed text-muted-foreground">
-                    {power.triggers} activations · {power.freeThrowsGranted} bonus free throws · {power.turnoversCancelled}
-                    turnovers saved · {power.extraPossessionsUsed}/{power.extraPossessionsEarned} extra
-                    possessions used · {power.extraPossessionsExpired} expired · {power.swapSeconds}s
-                    ratings swapped · {power.capSeconds}s ratings capped.
-                  </p>
-                  {#if power.swapPoints !== 0}<p
-                      class="text-xs leading-relaxed text-muted-foreground"
-                    >
-                      {formatSignedPoints(power.swapPoints)} points scored in the stolen body.
-                    </p>{/if}
-                  {#if power.ownerCount > 1}<p
-                      class="text-xs leading-relaxed text-muted-foreground"
-                    >
-                      Shared ability: these are combined totals for all {power.ownerCount} owners.
-                    </p>{/if}
-                {/if}
-              </details>
-            </li>
-          {/each}
-        </ul>
-
-        {#if comparison.mvp.slot === player.slot}
-          <details class="mt-2">
-            <summary>How the MVP was chosen</summary>
+                  · {formatSignedPoints(power.pointsDelta)} direct pts{power.ownerCount > 1
+                    ? ' across all owners'
+                    : ''}</span
+                >{/if}</summary
+            >
             <p class="text-xs leading-relaxed text-muted-foreground">
-              Production index: {comparison.mvp.havocIndex} with powers / {comparison.mvp
-                .normalIndex} without powers ({formatSignedPoints(comparison.mvp.gain)} gain).
+              {mutationDescriptionOf(entry.mutationId)}
             </p>
-            <p class="text-xs leading-relaxed text-muted-foreground">
-              {havocMvpFormulaLabel(comparison.mvpIndexWeights)}. Highest gain wins; ties use the
-              Havoc index, then draft order. Includes replacements and clones.
-            </p>
+            {#if mutationDownsideOf(entry.mutationId)}<p
+                class="text-xs leading-relaxed text-muted-foreground"
+              >
+                Tradeoff: {mutationDownsideOf(entry.mutationId)}
+              </p>{/if}
+            {#if power !== undefined && mutationTierOf(entry.mutationId) !== 1}
+              <p class="mt-2 text-xs leading-relaxed text-muted-foreground">
+                {power.triggers} activations · {power.freeThrowsGranted} bonus free throws · {power.turnoversCancelled}
+                turnovers saved · {power.extraPossessionsUsed}/{power.extraPossessionsEarned} extra possessions
+                used · {power.extraPossessionsExpired} expired · {power.swapSeconds}s ratings
+                swapped · {power.capSeconds}s ratings capped.
+              </p>
+              {#if power.swapPoints !== 0}<p class="text-xs leading-relaxed text-muted-foreground">
+                  {formatSignedPoints(power.swapPoints)} points scored in the stolen body.
+                </p>{/if}
+              {#if power.ownerCount > 1}<p class="text-xs leading-relaxed text-muted-foreground">
+                  Shared ability: these are combined totals for all {power.ownerCount} owners.
+                </p>{/if}
+            {/if}
           </details>
-        {/if}
-      {/if}
-    </Dialog.Content>
-  </Dialog.Portal>
-</Dialog.Root>
+        </li>
+      {/each}
+    </ul>
+
+    {#if comparison.mvp.slot === player.slot}
+      <details class="mt-2">
+        <summary>How the MVP was chosen</summary>
+        <p class="text-xs leading-relaxed text-muted-foreground">
+          Production index: {comparison.mvp.havocIndex} with powers / {comparison.mvp.normalIndex} without
+          powers ({formatSignedPoints(comparison.mvp.gain)} gain).
+        </p>
+        <p class="text-xs leading-relaxed text-muted-foreground">
+          {havocMvpFormulaLabel(comparison.mvpIndexWeights)}. Highest gain wins; ties use the Havoc
+          index, then draft order. Includes replacements and clones.
+        </p>
+      </details>
+    {/if}
+  {/if}
+</DialogShell>
 
 <style>
   .h-box-score {
@@ -397,13 +388,13 @@
   .h-box-delta {
     display: block;
     font-size: 10px;
-    color: #aab9db;
+    color: var(--h-muted-soft);
   }
   .better {
-    color: #8bceaf;
+    color: var(--h-positive);
   }
   .worse {
-    color: #f290c5;
+    color: var(--h-pink);
   }
   .h-player-button {
     width: 100%;
@@ -416,7 +407,7 @@
     cursor: pointer;
   }
   .h-player-button:hover {
-    background: #303c63;
+    background: var(--h-surface-2);
   }
   .h-player-name {
     display: block;
@@ -425,7 +416,7 @@
   }
   .h-player-caption {
     display: block;
-    color: #c1cae4;
+    color: var(--h-muted);
     font-size: 10px;
     margin-top: 3px;
   }
@@ -435,7 +426,7 @@
     align-items: center;
     gap: 8px;
     padding: 8px 0;
-    border-bottom: 1px solid #465273;
+    border-bottom: 1px solid var(--h-line);
     font-size: 13px;
     font-variant-numeric: tabular-nums;
   }
@@ -445,18 +436,18 @@
   .h-stat-columns[aria-hidden] {
     margin-top: 16px;
     font-size: 10px;
-    color: #c1cae4;
+    color: var(--h-muted);
   }
   .h-stat-columns dt {
-    color: #c1cae4;
+    color: var(--h-muted);
     font-size: 11px;
   }
   .h-powered {
-    color: #ffd782;
+    color: var(--h-gold);
     font-weight: 700;
   }
   .h-player-powers > li {
-    border-bottom: 1px solid #465273;
+    border-bottom: 1px solid var(--h-line);
   }
   @media (max-width: 600px) {
     .h-mobile-hint {

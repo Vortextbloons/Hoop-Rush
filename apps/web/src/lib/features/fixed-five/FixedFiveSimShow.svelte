@@ -3,6 +3,7 @@
   import { arenaGameResult, arenaLeaderChange, arenaStreak } from '#lib/arena-sound.js';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
+  import SimulationProgress from '#lib/components/screens/SimulationProgress.svelte';
   let {
     mode,
     progress = null,
@@ -218,7 +219,7 @@
       >
     </span>
     <span class="scorebug-mid">
-      <span class="live-pill" role="status">
+      <span class="live-pill" role="status" data-live={completed < total}>
         <span class="live-dot" aria-hidden="true"></span>
         {completed}/{total}
       </span>
@@ -338,9 +339,7 @@
         </p>
         <p class="font-mono text-xs font-bold tabular-nums">{pct.toFixed(0)}%</p>
       </div>
-      <div class="sim-bar mt-2" aria-hidden="true">
-        <div class="sim-bar-fill" style={`width: ${pct}%`}></div>
-      </div>
+      <SimulationProgress class="mt-2" label="Games revealed" progress={{ completed, total }} />
     </div>
 
     {#if h2hPendingGame !== null}
@@ -472,6 +471,20 @@
     border-radius: 50%;
     background: var(--color-primary);
   }
+  .live-pill[data-live='true'] .live-dot {
+    animation: live-dot-pulse 1.4s ease-in-out infinite;
+  }
+  @keyframes live-dot-pulse {
+    0%,
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.45;
+      transform: scale(0.8);
+    }
+  }
   .streak {
     font-size: 10px;
     color: var(--color-accent);
@@ -504,17 +517,6 @@
     grid-template-columns: 1fr 1fr;
     gap: 16px;
     padding: 10px 0;
-  }
-  .sim-bar {
-    height: 5px;
-    border-radius: 3px;
-    overflow: hidden;
-    background: var(--color-muted);
-  }
-  .sim-bar-fill {
-    height: 100%;
-    background: var(--color-primary);
-    transition: width 250ms;
   }
   .duel-dot {
     display: grid;
@@ -585,8 +587,8 @@
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .sim-bar-fill {
-      transition: none;
+    .live-pill[data-live='true'] .live-dot {
+      animation: none;
     }
   }
 </style>

@@ -63,7 +63,11 @@
 <figure class="min-w-0" data-havoc-comparison-chart>
   <figcaption class="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
     <span class="inline-flex items-center gap-1.5">
-      <span aria-hidden="true" class="inline-block h-2 w-4 rounded-full bg-[#37B7CC]"></span>
+      <span
+        aria-hidden="true"
+        class="inline-block h-2 w-4 rounded-full"
+        style="background-color: var(--color-tier-1)"
+      ></span>
       Havoc points
     </span>
     <span class="inline-flex items-center gap-1.5">
@@ -142,7 +146,12 @@
         stroke-width="1.5"
         stroke-dasharray="4 3"
       />
-      <polyline points={havocPolyline} fill="none" stroke="#37B7CC" stroke-width="2" />
+      <polyline
+        points={havocPolyline}
+        fill="none"
+        style="stroke: var(--color-tier-1)"
+        stroke-width="2"
+      />
       <line
         x1={plotLeft}
         y1={deltaCenter}

@@ -1,7 +1,6 @@
 import type {
   CommandOutcome,
   FullCourtCommand,
-  FullCourtCommandRejectionCode,
   FullCourtCommandResult,
   FullCourtDraftState,
 } from '@hoop-rush/data-contracts';
@@ -21,11 +20,7 @@ export interface FullCourtCommandEnvironment {
 
 export type FullCourtCommandOutcome = CommandOutcome<FullCourtDraftState, FullCourtCommandResult>;
 
-const outcome = createCommandOutcome<
-  FullCourtDraftState,
-  FullCourtCommandResult,
-  FullCourtCommandRejectionCode
->({
+const outcome = createCommandOutcome({
   schemaVersion: FULL_COURT_DRAFT_SCHEMA_VERSION,
   resultSchema: fullCourtCommandResultSchema,
   stateDigest: fullCourtStateDigest,

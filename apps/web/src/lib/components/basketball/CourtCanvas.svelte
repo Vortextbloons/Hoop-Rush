@@ -42,7 +42,7 @@
     {@const position = positions[index]!}
     <div
       class="court-slot"
-      tabindex={slotIdPrefix === null ? undefined : -1}
+      tabindex="-1"
       id={slotIdPrefix === null ? undefined : `${slotIdPrefix}${index}`}
       style:left={`${position.left}%`}
       style:top={`${position.top}%`}

@@ -1,12 +1,14 @@
-<script lang="ts" generics="T extends string">
-  import { Search } from '@lucide/svelte';
-  import type { Snippet } from 'svelte';
-  import TextField from './TextField.svelte';
-
+<script module lang="ts">
   export interface FilterOption<V extends string = string> {
     readonly value: V;
     readonly label: string;
   }
+</script>
+
+<script lang="ts" generics="T extends string">
+  import { Search } from '@lucide/svelte';
+  import type { Snippet } from 'svelte';
+  import TextField from './TextField.svelte';
 
   let {
     search = $bindable(''),

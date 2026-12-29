@@ -9,13 +9,13 @@ type RevisionError = 'run-mismatch' | 'phase-mismatch' | 'stale-revision';
 
 export function createCommandOutcome<
   State extends { readonly runId: string; readonly revision: number },
-  Result,
-  Code extends string,
+  Result extends { rejection: { code: string } | null },
 >(binding: {
   readonly schemaVersion: number;
   readonly resultSchema: { parse(value: unknown): Result };
   readonly stateDigest: (state: State) => string;
 }) {
+  type Code = NonNullable<Result['rejection']>['code'];
   function outcome(
     state: State,
     command: CommandRef,
@@ -39,11 +39,11 @@ export function createCommandOutcome<
     accept: (state: State, command: CommandRef, next: State) => outcome(state, command, next, null),
     reject: (state: State, command: CommandRef, code: Code, message: string) =>
       outcome(state, command, state, { code, message }),
-    validateRunAndRevision(
+    validateRunAndRevision: (
       state: State,
       command: CommandRef & { readonly command: string; readonly expectedRevision?: number },
       createCommand?: { readonly command: string; readonly message: string },
-    ) {
+    ) => {
       const reject = (code: RevisionError, message: string) =>
         outcome(state, command, state, { code, message });
       if (command.runId !== state.runId) {

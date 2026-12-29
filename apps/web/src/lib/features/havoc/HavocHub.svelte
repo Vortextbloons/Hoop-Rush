@@ -13,6 +13,7 @@
   import Panel from '#lib/components/ui/Panel.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
+  import SimulationProgress from '#lib/components/screens/SimulationProgress.svelte';
   let {
     hub,
     onOpenResult,
@@ -100,16 +101,11 @@
           <p class="ui-label" data-havoc-progress-label>{completed} / {total}</p>
         {/snippet}
       </SectionHeading>
-      <div
-        class="h-meter"
-        role="progressbar"
-        aria-label="Saved games across both seasons"
-        aria-valuemin={0}
-        aria-valuemax={total}
-        aria-valuenow={completed}
-      >
-        <div style:width={`${Math.min(100, (completed / total) * 100)}%`}></div>
-      </div>
+      <SimulationProgress
+        class="mt-6 mb-2.5"
+        label="Saved games across both seasons"
+        progress={{ completed, total }}
+      />
       <p class="text-xs text-muted-foreground">
         {finalizing && hub.busy
           ? 'All games are saved. Preparing your comparison and MVP.'

@@ -9,6 +9,8 @@
     type CapRushLockedInputs,
   } from '@hoop-rush/data-contracts';
   import PlayerFace from '#lib/components/PlayerFace.svelte';
+  import PlayerStatsTable from '#lib/components/PlayerStatsTable.svelte';
+  import type { PlayerStatColumn } from '#lib/components/player-stats-table.js';
   import LeagueTeamHeader from '#lib/components/basketball/LeagueTeamHeader.svelte';
   import DialogShell from '#lib/components/DialogShell.svelte';
   import type { CapRushArt } from './cap-rush-art.ts';
@@ -69,6 +71,43 @@
   const salaries = $derived(
     isUserTeam ? new Map(locked.picks.map((pick) => [pick.slot, pick.salaryDollars])) : null,
   );
+  type RosterStarter = NonNullable<typeof team>['starters'][number];
+  const rosterColumns = $derived.by((): readonly PlayerStatColumn<RosterStarter>[] => {
+    const columns: PlayerStatColumn<RosterStarter>[] = [
+      { key: 'pos', label: 'Pos', align: 'center', value: (row) => row.slot },
+      {
+        key: 'season',
+        label: 'Season',
+        align: 'center',
+        hideBelow: 'sm',
+        value: (row) =>
+          row.source.seasonKey ??
+          art?.opponentMetadataFor(row.source)?.seasonKey ??
+          teamSeason ??
+          '\u2014',
+      },
+      {
+        key: 'ovr',
+        label: 'OVR',
+        align: 'end',
+        value: (row) =>
+          isUserTeam
+            ? row.source.originalOverall
+            : (art?.opponentMetadataFor(row.source)?.overall ??
+              (row.source.overallSource === 'catalog' ? row.source.originalOverall : '\u2014')),
+      },
+    ];
+    if (isUserTeam) {
+      columns.push({
+        key: 'salary',
+        label: 'Salary',
+        align: 'end',
+        hideBelow: 'sm',
+        value: (row) => formatMillions(salaries?.get(row.slot) ?? 0),
+      });
+    }
+    return columns;
+  });
   const leagueResults = $derived(new Map(leagueGames.map((game) => [game.gameId, game])));
   const schedule = $derived.by(() => {
     if (locked.leagueSchedule === undefined) return [];
@@ -150,82 +189,51 @@
   </div>
 
   <section aria-label="Roster" class="rounded-xl border border-line-soft">
-    <table class="w-full border-collapse text-left">
-      <thead>
-        <tr class="font-mono text-[9px] tracking-[0.08em] text-muted-foreground uppercase">
-          <th scope="col" class="px-3 py-2 font-bold">Player</th>
-          <th scope="col" class="px-2 py-2 text-center font-bold">Pos</th>
-          <th scope="col" class="hidden px-2 py-2 text-center font-bold sm:table-cell">Season</th>
-          <th scope="col" class="px-2 py-2 text-right font-bold">OVR</th>
-          {#if isUserTeam}
-            <th scope="col" class="hidden px-2 py-2 text-right font-bold sm:table-cell">Salary</th>
-          {/if}
-        </tr>
-      </thead>
-      <tbody>
-        {#each team?.starters ?? [] as starter (starter.instanceId)}
-          {@const metadata = isUserTeam ? null : (art?.opponentMetadataFor(starter.source) ?? null)}
+    <div class="overflow-x-auto">
+      <PlayerStatsTable
+        caption="Team roster"
+        rows={team?.starters ?? []}
+        columns={rosterColumns}
+        rowKey={(row) => row.instanceId}
+        tableClass="w-full border-collapse text-left"
+      >
+        {#snippet identity(starter)}
           {@const face = art === null ? null : art.faceForPlayerId(starter.source.playerId)}
           {@const playoffRow = capRushPlayoffRowFor(locked, starter.source.playerVersionId)}
-          <tr class="border-t border-line-soft/60">
-            <th scope="row" class="px-3 py-1.5 text-left">
-              <span class="flex min-w-0 items-center gap-2">
-                {#if face !== null && art !== null}
-                  <PlayerFace
-                    player={face}
-                    manifest={art.manifest}
-                    size="sm"
-                    fallbackInitials={initialsOf(starter.source.displayName)}
-                  />
-                {:else}
-                  <span
-                    class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-surface-3 font-display text-[8px] font-bold"
-                    >{initialsOf(starter.source.displayName)}</span
-                  >
-                {/if}
-                {#if playoffRow !== null}
-                  <button
-                    type="button"
-                    class="min-w-0 truncate rounded text-left text-[11px] font-semibold underline-offset-2 outline-none hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-                    title={`${starter.source.displayName} playoff adjustment`}
-                    onclick={() => (selectedPlayerVersionId = starter.source.playerVersionId)}
-                  >
-                    {starter.source.displayName}
-                  </button>
-                  <CapRushPlayoffMark row={playoffRow} status={playoffStatus} size="sm" />
-                {:else}
-                  <span
-                    class="min-w-0 truncate text-[11px] font-semibold"
-                    title={starter.source.displayName}>{starter.source.displayName}</span
-                  >
-                {/if}
-              </span>
-            </th>
-            <td class="px-2 py-1.5 text-center font-mono text-[10px]">{starter.slot}</td>
-            <td
-              class="hidden px-2 py-1.5 text-center font-mono text-[9px] text-muted-foreground sm:table-cell"
-            >
-              {starter.source.seasonKey ?? metadata?.seasonKey ?? teamSeason ?? '\u2014'}
-            </td>
-            <td class="px-2 py-1.5 text-right font-mono text-[10px] tabular-nums">
-              {isUserTeam
-                ? starter.source.originalOverall
-                : (metadata?.overall ??
-                  (starter.source.overallSource === 'catalog'
-                    ? starter.source.originalOverall
-                    : '\u2014'))}
-            </td>
-            {#if isUserTeam}
-              <td
-                class="hidden px-2 py-1.5 text-right font-mono text-[10px] tabular-nums sm:table-cell"
+          <span class="flex min-w-0 items-center gap-2">
+            {#if face !== null && art !== null}
+              <PlayerFace
+                player={face}
+                manifest={art.manifest}
+                size="sm"
+                fallbackInitials={initialsOf(starter.source.displayName)}
+              />
+            {:else}
+              <span
+                class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-surface-3 font-display text-[8px] font-bold"
+                >{initialsOf(starter.source.displayName)}</span
               >
-                {formatMillions(salaries?.get(starter.slot) ?? 0)}
-              </td>
             {/if}
-          </tr>
-        {/each}
-      </tbody>
-    </table>
+            {#if playoffRow !== null}
+              <button
+                type="button"
+                class="min-w-0 truncate rounded text-left text-[11px] font-semibold underline-offset-2 outline-none hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                title={`${starter.source.displayName} playoff adjustment`}
+                onclick={() => (selectedPlayerVersionId = starter.source.playerVersionId)}
+              >
+                {starter.source.displayName}
+              </button>
+              <CapRushPlayoffMark row={playoffRow} status={playoffStatus} size="sm" />
+            {:else}
+              <span
+                class="min-w-0 truncate text-[11px] font-semibold"
+                title={starter.source.displayName}>{starter.source.displayName}</span
+              >
+            {/if}
+          </span>
+        {/snippet}
+      </PlayerStatsTable>
+    </div>
   </section>
 
   <Panel as="section" padding="none" aria-label="Playoff performance coverage" class="p-3">

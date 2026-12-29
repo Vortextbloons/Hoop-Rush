@@ -4,6 +4,7 @@
   import { X } from '@lucide/svelte';
   import DialogShell from '#lib/components/DialogShell.svelte';
   import PlayerFace from '#lib/components/PlayerFace.svelte';
+  import Tabs from '#lib/components/ui/Tabs.svelte';
   import type { HoopRushManifest, PlayersIndexEntry } from '@hoop-rush/data-contracts';
   import type { PlayerApronView } from '#lib/players/player-apron.js';
   import { apronTierLabel } from '#lib/players/player-apron.js';
@@ -95,12 +96,24 @@
     }));
   }
 
+  const TAB_LABELS: Record<ProfileTab, string> = {
+    details: 'Details',
+    production: 'Stats',
+    tendencies: 'Tendencies',
+    ratings: 'Ratings',
+    scouting: 'Scouting',
+    apron: 'Apron',
+  };
+  const tabOptions = $derived(
+    availableTabs.map((entry) => ({ value: entry, label: TAB_LABELS[entry] })),
+  );
+
   const SHOT_ZONE_TONES = [
     'var(--color-primary)',
     'color-mix(in oklab, var(--color-primary) 70%, var(--color-accent))',
     'var(--color-accent)',
-    'color-mix(in oklab, var(--color-positive) 65%, var(--color-chart-4, #6bb8ff))',
-    'color-mix(in oklab, var(--color-chart-4, #6bb8ff) 70%, var(--color-surface-3))',
+    'color-mix(in oklab, var(--color-positive) 65%, var(--color-chart-4))',
+    'color-mix(in oklab, var(--color-chart-4) 70%, var(--color-surface-3))',
   ];
 </script>
 
@@ -209,45 +222,27 @@
       </div>
     {/if}
 
-    <div
-      class="relative grid border-t border-border/50"
-      style:grid-template-columns="repeat({availableTabs.length}, minmax(0, 1fr))"
-      role="tablist"
-      aria-label="Player profile sections"
-    >
-      {#each availableTabs as entry (entry)}
-        <button
-          type="button"
-          role="tab"
-          aria-selected={active === entry}
-          class="relative min-h-11 px-1 pb-2 pt-2 font-mono text-[9px] font-bold tracking-[0.08em] uppercase outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring {active ===
-          entry
-            ? 'border-b-2 border-primary text-foreground'
-            : 'border-b-2 border-transparent text-muted-foreground hover:text-foreground'}"
-          onclick={() => (tab = entry)}
-        >
-          {entry === 'details' ? 'Details' : null}
-          {entry === 'production' ? 'Stats' : null}
-          {entry === 'tendencies' ? 'Tendencies' : null}
-          {entry === 'ratings' ? 'Ratings' : null}
-          {entry === 'scouting' ? 'Scouting' : null}
-          {entry === 'apron' ? 'Apron' : null}
-          {#if entry === 'apron'}
-            <span
-              class="ml-1 inline-block h-1 w-1 rounded-full align-middle {apronApplied
-                ? 'bg-negative'
-                : 'bg-accent'}"
-              aria-hidden="true"
-            ></span>
-          {/if}
-        </button>
-      {/each}
+    <div class="relative border-t border-border/50">
+      <Tabs
+        label="Player profile sections"
+        value={active}
+        options={tabOptions}
+        onchange={(value) => (tab = value)}
+        variant="underline"
+        fullWidth
+        idPrefix="player-profile"
+      />
     </div>
   </div>
 
   <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3.5 sm:px-5">
     {#if active === 'details'}
-      <div class="grid gap-3.5">
+      <div
+        class="grid gap-3.5"
+        role="tabpanel"
+        id="player-profile-panel-details"
+        aria-labelledby="player-profile-tab-details"
+      >
         <div class="flex items-center gap-2">
           <span class="font-mono text-[9px] font-bold tracking-[0.12em] text-accent uppercase"
             >{profile.archetype}</span
@@ -365,7 +360,12 @@
         {/if}
       </div>
     {:else if active === 'production' && profile.production !== null}
-      <div class="grid gap-3.5">
+      <div
+        class="grid gap-3.5"
+        role="tabpanel"
+        id="player-profile-panel-production"
+        aria-labelledby="player-profile-tab-production"
+      >
         {#each profile.production as group (group.title)}
           <section>
             <div class="mb-1.5 flex items-baseline justify-between gap-2">
@@ -411,7 +411,12 @@
         </p>
       </div>
     {:else if active === 'tendencies'}
-      <div class="grid gap-4">
+      <div
+        class="grid gap-4"
+        role="tabpanel"
+        id="player-profile-panel-tendencies"
+        aria-labelledby="player-profile-tab-tendencies"
+      >
         {#if profile.shotDiet !== null}
           <section>
             <div class="mb-1.5 flex items-baseline justify-between gap-2">
@@ -428,7 +433,9 @@
                   class="grid place-items-center font-mono text-[8px] font-bold"
                   style:flex={zone.share}
                   style:background={SHOT_ZONE_TONES[index] ?? SHOT_ZONE_TONES[0]}
-                  style:color={index === 4 ? 'var(--color-foreground)' : '#06080c'}
+                  style:color={index === 4
+                    ? 'var(--color-foreground)'
+                    : 'var(--color-primary-foreground)'}
                 >
                   {Math.round(zone.share * 100)}
                 </div>
@@ -510,7 +517,12 @@
         {/if}
       </div>
     {:else if active === 'ratings'}
-      <div class="grid gap-3">
+      <div
+        class="grid gap-3"
+        role="tabpanel"
+        id="player-profile-panel-ratings"
+        aria-labelledby="player-profile-tab-ratings"
+      >
         {#each profile.ratingGroups as group (group.title)}
           <section>
             <div class="mb-1.5 flex items-baseline justify-between gap-2">
@@ -559,9 +571,20 @@
         </p>
       </div>
     {:else if active === 'scouting' && scouting !== null}
-      {@render scouting()}
+      <div
+        role="tabpanel"
+        id="player-profile-panel-scouting"
+        aria-labelledby="player-profile-tab-scouting"
+      >
+        {@render scouting()}
+      </div>
     {:else if active === 'apron' && apron !== null && apron.status.kind !== 'none'}
-      <div class="grid gap-3">
+      <div
+        class="grid gap-3"
+        role="tabpanel"
+        id="player-profile-panel-apron"
+        aria-labelledby="player-profile-tab-apron"
+      >
         <div
           class="rounded-lg border px-3 py-2.5 {apronApplied
             ? 'border-negative/40 bg-negative/[0.07]'

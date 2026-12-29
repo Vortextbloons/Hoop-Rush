@@ -1,7 +1,5 @@
 import type {
   HavocCatalog,
-  HavocCommandRejectionCode,
-  HavocCommandResult,
   HavocCreateDraftCommand,
   HavocDraftPick,
   HavocDraftState,
@@ -58,7 +56,7 @@ export const {
   reject: rejectHavocCommand,
   accept: acceptHavocCommand,
   validateRunAndRevision: validateHavocRunAndRevision,
-} = createCommandOutcome<HavocRunState, HavocCommandResult, HavocCommandRejectionCode>({
+} = createCommandOutcome({
   schemaVersion: HAVOC_SCHEMA_VERSION,
   resultSchema: havocCommandResultSchema,
   stateDigest: HavocStateDigest,

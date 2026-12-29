@@ -2,7 +2,6 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import type { RouteId } from './$types';
-  import { X } from '@lucide/svelte';
   import type {
     ClassicDraftState,
     ClassicPick,
@@ -15,7 +14,7 @@
   } from '@hoop-rush/data-contracts';
   import { franchiseAbbreviation, resolveEraTeamIdentity } from '@hoop-rush/data-contracts';
   import { classic, createEngineContext } from '@hoop-rush/engine';
-  import { Dialog } from 'bits-ui';
+  import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
   import { errorMessageOf } from '#lib/errors.js';
   import { clearDataLoaderCaches } from '#lib/data.js';
   import {
@@ -676,50 +675,16 @@
     onclose={() => picker.close()}
   />
 
-  <Dialog.Root
+  <ConfirmDialog
     open={guardOpen}
     onOpenChange={(open) => {
       if (!open) guardOpen = false;
     }}
-  >
-    <Dialog.Portal>
-      <Dialog.Overlay class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm" />
-      <Dialog.Content
-        class="fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[85dvh] w-full overflow-y-auto rounded-t-2xl border-t border-border bg-card p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl shadow-black/40 outline-none sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border sm:pb-4"
-      >
-        <div class="flex items-start justify-between gap-3">
-          <Dialog.Title
-            class="font-display truncate text-lg font-extrabold tracking-tight uppercase"
-          >
-            Leave the draft?
-          </Dialog.Title>
-          <Dialog.Close
-            aria-label="Cancel"
-            class="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <X class="h-4 w-4" />
-          </Dialog.Close>
-        </div>
-        <p class="mt-2 text-sm text-muted-foreground">
-          Leaving now discards this draft and its rerolls.
-        </p>
-        <div class="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-end">
-          <button
-            type="button"
-            onclick={() => (guardOpen = false)}
-            class="inline-flex items-center justify-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring hover:border-line-strong"
-          >
-            Stay
-          </button>
-          <button
-            type="button"
-            onclick={discardAndLeave}
-            class="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            Leave and discard
-          </button>
-        </div>
-      </Dialog.Content>
-    </Dialog.Portal>
-  </Dialog.Root>
+    title="Leave the draft?"
+    description="Leaving now discards this draft and its rerolls."
+    confirmLabel="Leave and discard"
+    cancelLabel="Stay"
+    tone="primary"
+    onConfirm={discardAndLeave}
+  />
 </PageShell>

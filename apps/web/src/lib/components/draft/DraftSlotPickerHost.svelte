@@ -38,7 +38,7 @@
     />
   {:catch}
     <p role="alert" class="px-4 py-3 text-sm text-negative">
-      Couldn?t load the lineup picker. Check your connection and select the player again.
+      The lineup picker failed to load. Check your connection and select the player again.
       <button type="button" class="underline" onclick={onclose}>Dismiss</button>
     </p>
   {/await}

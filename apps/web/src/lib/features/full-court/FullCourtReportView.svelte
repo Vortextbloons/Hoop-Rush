@@ -101,6 +101,7 @@
       {entry}
       {rosterStats}
       {userRow}
+      {art}
       topMoments={moments.userMoments.slice(0, 3)}
     />
     <FullCourtReportRoster {data} {moments} {art} />

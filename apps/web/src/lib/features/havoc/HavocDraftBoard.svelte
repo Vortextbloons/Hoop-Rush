@@ -114,17 +114,17 @@
     align-items: center;
     padding: 12px;
     border-radius: 12px;
-    background: #20294c;
-    color: #aab9db;
+    background: var(--h-surface-1);
+    color: var(--h-muted-soft);
     font-size: 12px;
     font-weight: 800;
   }
   .h-draft-progress li[aria-current='step'] {
-    outline: 2px solid #ffd782;
-    color: #ffd782;
+    outline: 2px solid var(--h-gold);
+    color: var(--h-gold);
   }
   .h-draft-progress .chosen {
-    background: #679dff;
-    color: #141b39;
+    background: var(--h-blue);
+    color: var(--h-ink);
   }
 </style>

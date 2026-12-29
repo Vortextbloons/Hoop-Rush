@@ -17,6 +17,7 @@
   import { formatPositions } from '#lib/player-positions.js';
   import PlayerFace from './PlayerFace.svelte';
   import TeamLogo from './TeamLogo.svelte';
+  import Button from '#lib/components/ui/Button.svelte';
   let {
     items,
     columns,
@@ -174,7 +175,7 @@
                 scope="col"
                 class="border-b border-border px-2 py-3 text-xs font-bold tracking-[0.1em] whitespace-nowrap text-muted-foreground uppercase {col.key ===
                 'player'
-                  ? 'sticky left-10 z-20 min-w-[180px] bg-card pl-3 shadow-[4px_0_8px_-4px_rgba(0,0,0,0.4)]'
+                  ? 'sticky left-10 z-20 min-w-[180px] bg-card pl-3 [box-shadow:var(--shadow-sticky-x)]'
                   : ''} {col.numeric ? 'text-right' : ''} {hideClass(col.hideBelow)}"
               >
                 {#if col.sort}
@@ -244,7 +245,7 @@
                   </label>
                 </td>
                 <td
-                  class="sticky left-10 z-10 min-w-[180px] bg-card px-3 py-3 shadow-[4px_0_8px_-4px_rgba(0,0,0,0.4)] group-hover:bg-surface-2"
+                  class="sticky left-10 z-10 min-w-[180px] bg-card px-3 py-3 [box-shadow:var(--shadow-sticky-x)] group-hover:bg-surface-2"
                 >
                   <div class="flex min-w-0 items-center gap-2.5">
                     <PlayerFace
@@ -433,12 +434,8 @@
     <span class="text-xs text-muted-foreground">
       Showing {visiblePlayers.toLocaleString()} of {filteredCount.toLocaleString()} players
     </span>
-    <button
-      type="button"
-      onclick={onShowMore}
-      class="rounded-md bg-surface-2 px-3 py-1.5 text-xs font-bold text-foreground transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring hover:bg-surface-3"
-    >
+    <Button tone="secondary" size="sm" onclick={onShowMore}>
       {moreLabel}
-    </button>
+    </Button>
   </div>
 {/if}

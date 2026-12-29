@@ -45,14 +45,15 @@
   aria-label="82-game strip"
 >
   {#each cells as cell (cell.gameNumber)}
+    {@const cellLabel =
+      cell.result === undefined
+        ? `Game ${cell.gameNumber} upcoming`
+        : `Game ${cell.gameNumber} vs ${opponentName(cell.gameNumber)}: ${cell.result.home.box.points}-${cell.result.away.box.points} ${cell.won ? 'W' : 'L'}`}
     <li>
-      <button
-        type="button"
-        tabindex="-1"
-        aria-hidden={cell.result === undefined}
-        title={cell.result === undefined
-          ? `Game ${cell.gameNumber} upcoming`
-          : `Game ${cell.gameNumber} vs ${opponentName(cell.gameNumber)}: ${cell.result?.home.box.points ?? 0}-${cell.result?.away.box.points ?? 0} ${cell.won ? 'W' : 'L'}`}
+      <span
+        role="img"
+        aria-label={cellLabel}
+        title={cellLabel}
         class="block aspect-square w-full rounded-[3px] {cell.result === undefined
           ? 'bg-surface-3/70'
           : cell.isFirstLoss
@@ -60,7 +61,7 @@
             : cell.won
               ? 'bg-primary/80'
               : 'bg-destructive/70'}"
-      ></button>
+      ></span>
     </li>
   {/each}
 </ol>

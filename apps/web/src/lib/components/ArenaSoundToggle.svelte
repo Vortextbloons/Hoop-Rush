@@ -8,6 +8,7 @@
     toggleArenaMuted,
   } from '#lib/arena-sound.js';
   import { LITE_TOGGLE_EVENT } from '#lib/device-capabilities.js';
+  import TogglePill from '#lib/components/ui/TogglePill.svelte';
 
   let { className = '' }: { className?: string } = $props();
   let muted = $state(false);
@@ -47,12 +48,12 @@
   }
 </script>
 
-<button
-  type="button"
-  onclick={toggle}
+<TogglePill
+  active={!muted}
   aria-pressed={!muted}
+  onclick={toggle}
   title={muted ? 'Unmute arena sound' : 'Mute arena sound'}
-  class="sr-hide-lite inline-flex min-w-10 items-center justify-center gap-1.5 rounded-full border border-line-soft bg-card px-3 py-1.5 font-mono text-[11px] font-bold tracking-widest uppercase text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring sm:min-w-[7.5rem] {className}"
+  class="sr-hide-lite min-w-10 sm:min-w-[7.5rem] {className}"
 >
   {#if muted}
     <VolumeX class="h-3.5 w-3.5" aria-hidden="true" />
@@ -61,4 +62,4 @@
     <Volume2 class="h-3.5 w-3.5" aria-hidden="true" />
     <span class="hidden sm:inline">Sound on</span>
   {/if}
-</button>
+</TogglePill>

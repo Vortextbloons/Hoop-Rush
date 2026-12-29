@@ -24,6 +24,7 @@
   import Alert from '#lib/components/ui/Alert.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import Button from '#lib/components/ui/Button.svelte';
+  import StepIndicator, { type StepItem } from '#lib/components/ui/StepIndicator.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
   import { loadCapRushProfileReferences } from './cap-rush-profile-references.ts';
   import type { PlayerProfileReferences } from '#lib/players/player-profile.js';
@@ -79,6 +80,17 @@
   const complete = $derived(draft.stage === 'complete');
   const filledBySlot = $derived(new Map(view.slots.map((slot) => [slot.slot, slot.player])));
   const pickedSlots = $derived(new Set(draft.picks.map((pick) => pick.slot)));
+  const progressSteps = $derived.by<StepItem[]>(() =>
+    POSITIONS.map((slot) => ({
+      id: slot,
+      label: slot,
+      state: pickedSlots.has(slot)
+        ? 'complete'
+        : !complete && draft.stage === 'review-offer' && offer?.slot === slot
+          ? 'current'
+          : 'upcoming',
+    })),
+  );
   const spin = $derived(view.spin);
   const receipts = $derived(
     spin?.state.status === 'purchased'
@@ -255,27 +267,12 @@
         </p>
       {/if}
     </div>
-    <ol class="flex gap-1 sm:gap-1.5" aria-label="Draft progress">
-      {#each POSITIONS as slot, index (slot)}
-        {@const filled = pickedSlots.has(slot)}
-        {@const current = !complete && draft.stage === 'review-offer' && offer?.slot === slot}
-        <li
-          class="flex flex-col items-center gap-0.5 rounded-lg border px-2 py-1 font-mono text-[8px] font-bold tracking-[0.08em] sm:gap-1 sm:px-2.5 sm:py-1.5 sm:text-[9px] {filled
-            ? 'border-primary bg-primary text-primary-foreground'
-            : current
-              ? 'border-accent text-accent'
-              : 'border-line-soft text-muted-foreground'}"
-          aria-current={current ? 'step' : undefined}
-        >
-          <span>{slot}</span>
-          {#if filled}
-            <Check size={11} aria-hidden="true" />
-          {:else}
-            <span class="text-[7px] opacity-70 sm:text-[8px]">{index + 1}</span>
-          {/if}
-        </li>
-      {/each}
-    </ol>
+    <StepIndicator
+      steps={progressSteps}
+      variant="chips"
+      ariaLabel="Draft progress"
+      class="shrink-0"
+    />
   </header>
 
   <div class="mt-4 space-y-3">

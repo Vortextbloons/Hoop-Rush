@@ -29,6 +29,7 @@
   } from './cap-rush-multiplayer-presentation.js';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
+  import PlayoffSeriesWins from '#lib/components/screens/PlayoffSeriesWins.svelte';
 
   let {
     state: game,
@@ -294,18 +295,21 @@
                       className="h-10 w-10"
                     />{/if}
                   <div class="min-w-0 flex-1">
+                    {#if seedOf(teamId) !== null}
+                      <p class="font-mono text-[9px] text-muted-foreground uppercase">
+                        Seed {seedOf(teamId)}
+                      </p>
+                    {/if}
                     <p class="font-display text-lg leading-tight font-extrabold uppercase">
                       {teamName(teamId)}
                     </p>
-                    {#if wins >= 4}<p class="font-mono text-[9px] font-bold text-accent uppercase">
+                    {#if wins >= 4}<p
+                        class="font-mono text-[9px] font-bold text-positive uppercase"
+                      >
                         Series won
                       </p>{/if}
                   </div>
-                  <span
-                    class="font-display text-4xl leading-none font-extrabold tabular-nums {wins >= 4
-                      ? 'text-accent'
-                      : 'text-foreground'}">{wins}</span
-                  >
+                  <PlayoffSeriesWins {wins} won={wins >= 4} />
                 </div>
                 {#if index === 0}<span
                     class="hidden text-center font-mono text-[10px] text-muted-foreground uppercase sm:order-2 sm:block"

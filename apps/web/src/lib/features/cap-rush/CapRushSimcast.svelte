@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import GamecastLiveLayout from '#lib/gamecast/GamecastLiveLayout.svelte';
-  import GameScoreboard from '#lib/components/GameScoreboard.svelte';
+  import GamecastScoreboardHeader from '#lib/gamecast/GamecastScoreboardHeader.svelte';
+  import GamecastFeed, { type BroadcastFeedRow } from '#lib/gamecast/GamecastFeed.svelte';
   import PlayerFace from '#lib/components/PlayerFace.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import { initialsOf } from '#lib/branding.js';
@@ -184,6 +185,41 @@
     playbackWindow.possessions.home + playbackWindow.possessions.away,
   );
   const feed = $derived(playbackWindow.feed);
+  const feedRows = $derived.by((): BroadcastFeedRow[] =>
+    feed.map((item) => {
+      const side =
+        item.scoring?.side ??
+        (item.event !== null && 'side' in item.event
+          ? item.event.side
+          : item.event?.kind === 'possession-start'
+            ? item.event.offenseSide
+            : null);
+      return {
+        key: item.key,
+        period: item.period,
+        clockSeconds: item.clockSeconds,
+        side: side === localSide ? ('local' as const) : ('opponent' as const),
+        team: side === null ? 'Game' : side === localSide ? 'You' : 'Opp',
+        tag:
+          item.scoring?.kind === 'adjustment'
+            ? 'ADJ'
+            : item.scoring?.kind === 'bonus'
+              ? 'BONUS'
+              : item.event?.kind === 'possession-start'
+                ? 'POSS'
+                : item.scoring !== null
+                  ? 'PTS'
+                  : 'PLAY',
+        summary:
+          item.event !== null
+            ? havocEventTextOf(item.event, context)
+            : item.scoring !== null
+              ? `${context.playerName(item.scoring.actorInstanceId)} ${item.scoring.kind}`
+              : '',
+        points: item.scoring?.points ?? 0,
+      };
+    }),
+  );
 
   const apronFacts = $derived.by(() => {
     if (playback === null) return [];
@@ -203,68 +239,53 @@
   feedCountLabel={`${possessionTotal} possessions`}
 >
   {#snippet scoreboard()}
-    <GameScoreboard
+    <GamecastScoreboardHeader
       teams={[
-        { key: 'local', label: 'You', score: localBox?.score ?? 0 },
-        { key: 'opponent', label: 'Opponent', score: opponentBox?.score ?? 0 },
+        {
+          key: 'local',
+          label: 'You',
+          score: localBox?.score ?? 0,
+          side: localBox?.side,
+        },
+        {
+          key: 'opponent',
+          label: 'Opponent',
+          score: opponentBox?.score ?? 0,
+          side: opponentBox?.side,
+        },
       ]}
+      {leader}
+      complete={finished}
+      {paused}
+      clockText={`${havocPeriodLabel(visible.period)} · ${formatHavocClock(visible.clockSeconds)}`}
+      note={finished
+        ? null
+        : possession?.kind === 'possession-start'
+          ? `${possession.offenseSide === localSide ? 'Your' : 'Opponent'} possession`
+          : 'Tip-off soon'}
+      quarterPips={{ count: 4, current: visible.period }}
       label="Cap Rush game score"
-      class="bc-board"
     >
-      {#snippet team(entry)}
+      {#snippet teamIdentity(side, entry)}
+        {entry.label} &middot; {side ?? ''}
+      {/snippet}
+      {#snippet teamDetail(_side, entry)}
         {@const box = entry.key === 'local' ? localBox : opponentBox}
         {@const teamId =
           playback === null || box === undefined ? '' : playback.result[box.side].teamId}
         {@const identity = art?.teamFor(teamId)}
-        <div
-          class={entry.key === 'local' ? 'bc-team you' : 'bc-team opp'}
-          data-leading={entry.key === leader}
-        >
-          <span class="bc-team-label">{entry.label} &middot; {box?.side ?? ''}</span>
-          <span class="simcast-team-name">
-            {#if identity && art}<TeamLogo
-                manifest={art.manifest}
-                franchiseId={identity.franchiseId}
-                teamExternalId={identity.teamExternalId}
-                alt=""
-                className="h-6 w-6"
-              />{/if}
-            {box?.displayName ?? ''}
-          </span>
-          {#if entry.key === leader}<span class="bc-leader">{finished ? 'Winner' : 'Leading'}</span
-            >{:else}<span class="bc-leader invisible" aria-hidden="true">Leading</span>{/if}
-          {#key entry.score}<span class="bc-score">{entry.score}</span>{/key}
-        </div>
+        <span class="simcast-team-name">
+          {#if identity && art}<TeamLogo
+              manifest={art.manifest}
+              franchiseId={identity.franchiseId}
+              teamExternalId={identity.teamExternalId}
+              alt=""
+              className="h-6 w-6"
+            />{/if}
+          {box?.displayName ?? ''}
+        </span>
       {/snippet}
-      {#snippet status()}
-        <div class="bc-center">
-          <span class="bc-live" data-tone={finished ? 'final' : 'live'}
-            ><span class="bc-live-dot" aria-hidden="true"></span>{finished
-              ? 'Final'
-              : paused
-                ? 'Paused'
-                : 'Live'}</span
-          >
-          <span class="bc-clock"
-            >{havocPeriodLabel(visible.period)} &middot; {formatHavocClock(
-              visible.clockSeconds,
-            )}</span
-          >
-          {#if !finished}<span class="bc-possession"
-              >{possession?.kind === 'possession-start'
-                ? `${possession.offenseSide === localSide ? 'Your' : 'Opponent'} possession`
-                : 'Tip-off soon'}</span
-            >{/if}
-          <span class="bc-quarters" aria-hidden="true"
-            >{#each [1, 2, 3, 4] as quarter (quarter)}<span
-                class="bc-quarter"
-                class:done={quarter < visible.period}
-                class:now={quarter === visible.period}
-              ></span>{/each}</span
-          >
-        </div>
-      {/snippet}
-    </GameScoreboard>
+    </GamecastScoreboardHeader>
   {/snippet}
 
   {#snippet content()}
@@ -274,15 +295,11 @@
         complete={finished}
         ontoggle={() => playbackClock.toggle()}
         onskip={() => playbackClock.skip()}
+        speed={playbackClock.speed}
+        onspeedchange={(next) => playbackClock.setSpeed(next)}
         skipDisabled={controller.playbackSaving}
         size="md"
-      >
-        {#snippet trailing()}
-          <span class="font-mono text-xs text-muted-foreground uppercase"
-            >{playbackClock.speed}× speed</span
-          >
-        {/snippet}
-      </GamecastPlaybackControls>
+      />
       {#if finished}
         <button
           class="min-h-11 rounded-xl border border-primary px-4 font-bold text-primary"
@@ -342,67 +359,18 @@
         </ol>
       </Panel>
     {/if}
-    <section class="bc-feed" aria-label="Play-by-play feed">
-      <header class="bc-feed-head">
-        <h3>Live feed</h3>
-        <span class="bc-feed-count">{possessionTotal} possessions</span>
-      </header>
-      {#if feed.length > 0}
-        <ul class="bc-feed-list" aria-live="polite">
-          {#each feed as item, index (item.key)}
-            {@const side =
-              item.scoring?.side ??
-              (item.event !== null && 'side' in item.event
-                ? item.event.side
-                : item.event?.kind === 'possession-start'
-                  ? item.event.offenseSide
-                  : null)}
-            <li
-              class="bc-feed-line"
-              class:latest={index === 0}
-              data-offense={side === localSide ? 'local' : 'opponent'}
-            >
-              <span class="bc-feed-clock"
-                >{havocPeriodLabel(item.period)} {formatHavocClock(item.clockSeconds)}</span
-              >
-              <span class="bc-feed-team" data-side={side === localSide ? 'local' : 'opponent'}
-                >{side === null ? 'Game' : side === localSide ? 'You' : 'Opp'}</span
-              >
-              <span class="bc-feed-tag" data-points={(item.scoring?.points ?? 0) > 0 ? 'yes' : 'no'}
-                >{item.scoring?.kind === 'adjustment'
-                  ? 'ADJ'
-                  : item.scoring?.kind === 'bonus'
-                    ? 'BONUS'
-                    : item.event?.kind === 'possession-start'
-                      ? 'POSS'
-                      : item.scoring !== null
-                        ? 'PTS'
-                        : 'PLAY'}</span
-              >
-              <span class="bc-feed-summary"
-                >{item.event !== null
-                  ? havocEventTextOf(item.event, context)
-                  : item.scoring !== null
-                    ? `${context.playerName(item.scoring.actorInstanceId)} ${item.scoring.kind}`
-                    : ''}</span
-              >
-              {#if item.scoring !== null}<span
-                  class="bc-feed-pts"
-                  data-negative={item.scoring.points < 0}
-                  >{item.scoring.points > 0 ? '+' : ''}{item.scoring.points}</span
-                >{/if}
-            </li>
-          {/each}
-        </ul>
-      {:else}<p class="bc-feed-empty">Waiting for the first possession&hellip;</p>{/if}
-    </section>
+    <GamecastFeed
+      rows={feedRows}
+      countLabel={`${possessionTotal} possessions`}
+      emptyMessage="Waiting for the first possession…"
+      fixedHeight="236px"
+      periodLabel={havocPeriodLabel}
+      clockLabel={formatHavocClock}
+    />
   {/snippet}
 </GamecastLiveLayout>
 
 <style>
-  .bc-feed-pts[data-negative='true'] {
-    color: var(--color-negative);
-  }
   .simcast-team-name {
     display: flex;
     align-items: center;
@@ -410,9 +378,5 @@
     font-size: 12px;
     font-weight: 600;
     color: var(--color-muted-foreground);
-  }
-  .bc-feed-list,
-  .bc-feed-empty {
-    height: 236px;
   }
 </style>

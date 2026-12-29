@@ -8,7 +8,8 @@
     type FullCourtGameResult,
   } from '@hoop-rush/engine';
   import type { FullCourtDraftState } from '@hoop-rush/data-contracts';
-  import GamecastFeed, { type BroadcastFeedRow } from '#lib/gamecast/GamecastFeed.svelte';
+  import type { BroadcastFeedRow } from '#lib/gamecast/GamecastFeed.svelte';
+  import GamecastScoreboardHeader from '#lib/gamecast/GamecastScoreboardHeader.svelte';
   import GamecastLiveLayout from '#lib/gamecast/GamecastLiveLayout.svelte';
   import GamecastLivePanels, {
     type GamecastLivePanelRow,
@@ -25,7 +26,6 @@
   import { gamecastLiveScore } from '#lib/gamecast/gamecast-live-score.js';
   import { ArrowUpRight } from '@lucide/svelte';
   import { onMount } from 'svelte';
-  import GameScoreboard from '#lib/components/GameScoreboard.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import PlayerStatsSection from '#lib/components/basketball/PlayerStatsSection.svelte';
   import type { PlayerStatColumn, PlayerStatsTotals } from '#lib/components/player-stats-table.js';
@@ -159,7 +159,6 @@
     },
   }));
   const paused = $derived(playback.paused);
-  const speed = playback.speed;
 
   // Reading a profile should not advance the tape underneath the dialog. Hold
   // the play state the reader had and give it back when the sheet closes.
@@ -396,75 +395,49 @@
   <GamecastLiveLayout
     label="Full Court gamecast"
     progress={finished ? 1 : progress}
+    {feed}
     feedCountLabel={`${frame?.possession ?? 0} ${frame?.possession === 1 ? 'possession' : 'possessions'}`}
   >
     {#snippet scoreboard()}
-      <GameScoreboard
+      <GamecastScoreboardHeader
         teams={[
-          { key: 'local', label: 'You', score: userScore },
-          { key: 'opponent', label: 'Opponent', score: opponentScore },
+          { key: 'local', label: 'You', score: userScore, side: userSide },
+          {
+            key: 'opponent',
+            label: 'Opponent',
+            score: opponentScore,
+            side: homeIsUser ? 'away' : 'home',
+          },
         ]}
+        {leader}
+        complete={finished}
+        {paused}
+        clockText={`${gamecastPeriodLabel((frame?.period ?? 0) + 1)} · ${clockLabel(frame?.clockSeconds ?? 720)}`}
+        note={finished ? null : (possession ?? 'Tip-off soon')}
+        quarterPips={{ count: 4, current: (frame?.period ?? 0) + 1 }}
         label={`${label} score`}
-        class="bc-board"
       >
-        {#snippet team(entry)}
+        {#snippet teamIdentity(side, entry)}
+          {entry.label} &middot; {side ?? ''}
+        {/snippet}
+        {#snippet teamDetail(_side, entry)}
           {@const team =
             entry.key === 'local' ? userTeam : game.result[homeIsUser ? 'away' : 'home']}
           {@const identity = art === null ? null : art.teamFor(team.teamId)}
-          <div
-            class={entry.key === 'local' ? 'bc-team you' : 'bc-team opp'}
-            data-leading={entry.key === leader}
-          >
-            <span class="bc-team-label"
-              >{entry.key === 'local' ? 'You' : 'Opponent'} &middot;
-              {entry.key === 'local' ? userSide : homeIsUser ? 'away' : 'home'}</span
-            >
-            <span class="simcast-team-name">
-              {#if identity !== null && art !== null}
-                <TeamLogo
-                  manifest={art.manifest}
-                  franchiseId={identity.franchiseId}
-                  teamExternalId={identity.teamExternalId}
-                  alt=""
-                  className="h-6 w-6"
-                />
-              {/if}
-              {team.displayName}
-            </span>
-            {#if entry.key === leader}
-              <span class="bc-leader">{finished ? 'Winner' : 'Leading'}</span>
-            {:else}
-              <span class="bc-leader invisible" aria-hidden="true">Leading</span>
+          <span class="simcast-team-name">
+            {#if identity !== null && art !== null}
+              <TeamLogo
+                manifest={art.manifest}
+                franchiseId={identity.franchiseId}
+                teamExternalId={identity.teamExternalId}
+                alt=""
+                className="h-6 w-6"
+              />
             {/if}
-            {#key entry.score}<span class="bc-score">{entry.score}</span>{/key}
-          </div>
+            {team.displayName}
+          </span>
         {/snippet}
-        {#snippet status()}
-          <div class="bc-center">
-            <span class="bc-live" data-tone={finished ? 'final' : 'live'}>
-              <span class="bc-live-dot" aria-hidden="true"></span>
-              {finished ? 'Final' : paused ? 'Paused' : 'Live'}
-            </span>
-            <span class="bc-clock">
-              {gamecastPeriodLabel((frame?.period ?? 0) + 1)}
-              &middot;
-              {clockLabel(frame?.clockSeconds ?? 720)}
-            </span>
-            {#if !finished}
-              <span class="bc-possession">{possession ?? 'Tip-off soon'}</span>
-            {/if}
-            <span class="bc-quarters" aria-hidden="true">
-              {#each [1, 2, 3, 4] as quarter (quarter)}
-                <span
-                  class="bc-quarter"
-                  class:done={quarter < (frame?.period ?? 0) + 1}
-                  class:now={quarter === (frame?.period ?? 0) + 1}
-                ></span>
-              {/each}
-            </span>
-          </div>
-        {/snippet}
-      </GameScoreboard>
+      </GamecastScoreboardHeader>
     {/snippet}
 
     {#snippet content()}
@@ -482,12 +455,10 @@
             ontoggle={() => playback.toggle()}
             onskip={() => playback.skip()}
             onreplay={() => playback.replay()}
+            speed={playback.speed}
+            onspeedchange={(next) => playback.setSpeed(next)}
             size="md"
-          >
-            {#snippet trailing()}
-              <span class="font-mono text-xs text-muted-foreground uppercase">{speed}× speed</span>
-            {/snippet}
-          </GamecastPlaybackControls>
+          />
         </div>
         <p class="min-w-0 text-xs text-muted-foreground">
           <span class="ui-label" data-tone="muted">{label}</span>
@@ -743,11 +714,6 @@
       {/if}
     </details>
   {/if}
-
-  <GamecastFeed
-    rows={feed}
-    countLabel={`${frame?.possession ?? 0} ${frame?.possession === 1 ? 'possession' : 'possessions'}`}
-  />
 </div>
 
 {#if canOpenProfile && index !== null}

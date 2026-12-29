@@ -5,6 +5,7 @@
     type HoopRushManifest,
   } from '@hoop-rush/data-contracts';
   import type { PeakPlayerSeason } from '@hoop-rush/data-contracts';
+  import { playerFaceSizeClass, type PlayerFaceSize } from './player-face-size.js';
   type HeadshotPlayer = Pick<PeakPlayerSeason, 'playerId' | 'playerExternalId' | 'altIds'>;
   const HEADSHOT_TIMEOUT_MS = 15000;
   let {
@@ -16,7 +17,7 @@
   }: {
     player: HeadshotPlayer;
     manifest: HoopRushManifest;
-    size?: 'xs' | 'sm' | 'md' | 'court' | 'xl';
+    size?: PlayerFaceSize;
     eager?: boolean;
     fallbackInitials: string;
   } = $props();
@@ -52,17 +53,7 @@
     }
     attempt = urls.length;
   }
-  const faceClass = $derived(
-    size === 'xs'
-      ? 'h-6 w-6 rounded-full text-[9px]'
-      : size === 'sm'
-        ? 'h-9 w-9 rounded-md text-xs'
-        : size === 'court'
-          ? 'h-12 w-12 rounded-full text-xs lg:h-14 lg:w-14 lg:text-sm'
-          : size === 'xl'
-            ? 'h-20 w-20 rounded-2xl text-xl md:h-24 md:w-24'
-            : 'h-12 w-12 rounded-lg text-sm',
-  );
+  const faceClass = $derived(playerFaceSizeClass(size));
 </script>
 
 <div class="relative shrink-0 overflow-hidden bg-surface-3 {faceClass}">

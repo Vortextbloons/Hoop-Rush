@@ -16,6 +16,7 @@
   import StatTile from '#lib/components/ui/StatTile.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
+  import SimulationProgress from '#lib/components/screens/SimulationProgress.svelte';
 
   type StepAction = 'watch-h2h' | null;
 
@@ -203,19 +204,11 @@
             </p>
           </div>
         </div>
-        <div
-          class="mt-4 h-3 overflow-hidden rounded-full bg-surface-2"
-          role="progressbar"
-          aria-label="Shared season progress"
-          aria-valuemin={0}
-          aria-valuemax={CAP_RUSH_GAME_COUNT}
-          aria-valuenow={season.frontierSlot}
-        >
-          <div
-            class="h-full origin-left rounded-full bg-primary will-change-transform"
-            style:transform={`scaleX(${progress / 100})`}
-          ></div>
-        </div>
+        <SimulationProgress
+          class="mt-4"
+          label="Shared season progress"
+          progress={{ completed: Math.floor(displayedSlot), total: CAP_RUSH_GAME_COUNT }}
+        />
         <div
           class="ui-micro mt-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 tabular-nums"
         >

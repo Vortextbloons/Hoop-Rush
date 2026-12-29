@@ -7,13 +7,15 @@
   import RoomNotices from '#lib/features/multiplayer/RoomNotices.svelte';
   import RoomReadyHint from '#lib/features/multiplayer/RoomReadyHint.svelte';
   import RoomGateState from '#lib/features/multiplayer/RoomGateState.svelte';
+  import RoomNav from '#lib/features/multiplayer/RoomNav.svelte';
+  import ReactionBar from '#lib/features/multiplayer/ReactionBar.svelte';
   import { getLobbyCoordinator } from '#lib/features/multiplayer/lobby-context.svelte.js';
   import { onDestroy, onMount } from 'svelte';
   import MultiplayerLobbyLink from '#lib/features/multiplayer/MultiplayerLobbyLink.svelte';
   import { loadLobbyId } from '#lib/features/multiplayer/multiplayer-lobby.js';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
-  import { ArrowLeft, ArrowRight, Clock, LogOut, Shuffle } from '@lucide/svelte';
+  import { ArrowRight, Clock, LogOut, Shuffle } from '@lucide/svelte';
   import { HAVOC_MULTIPLAYER_SHOWDOWN_MS } from '@hoop-rush/data-contracts';
   import type { ReactionKey } from '@hoop-rush/application/havoc-multiplayer';
   import HavocLineupLock from '#lib/features/havoc/HavocLineupLock.svelte';
@@ -236,12 +238,7 @@
 {/snippet}
 
 <PageShell as="section" width="full" padding="lg" class="hm-room">
-  <a
-    href={resolve('/multiplayer')}
-    class="mb-6 inline-flex items-center gap-2 text-[13px] text-muted-foreground hover:text-foreground"
-  >
-    <ArrowLeft size={15} aria-hidden="true" /> Multiplayer
-  </a>
+  <RoomNav target="multiplayer/" label="Multiplayer" />
 
   {#if !controller.snapshot && !controller.error}
     <RoomGateState
@@ -474,27 +471,12 @@
                 >
               </div>
 
-              <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Reactions">
-                {#each REACTIONS as reaction (reaction.key)}
-                  <button
-                    type="button"
-                    class="grid min-h-11 min-w-11 cursor-pointer place-items-center rounded-xl border border-line-strong bg-surface-2 text-lg hover:border-primary disabled:cursor-default disabled:opacity-50"
-                    disabled={controller.muted}
-                    aria-label={reaction.label}
-                    onclick={() => void controller.react(reaction.key)}
-                  >
-                    <span aria-hidden="true">{reaction.glyph}</span>
-                  </button>
-                {/each}
-                <button
-                  type="button"
-                  class="grid min-h-11 cursor-pointer place-items-center rounded-xl border border-line-strong bg-surface-2 px-3 text-[11px] font-bold tracking-widest text-muted-foreground uppercase hover:border-primary disabled:cursor-default"
-                  aria-pressed={controller.muted}
-                  onclick={() => controller.setMuted(!controller.muted)}
-                >
-                  {controller.muted ? 'Unmute' : 'Mute'}
-                </button>
-              </div>
+              <ReactionBar
+                muted={controller.muted}
+                disabled={controller.muted}
+                onreact={(reaction) => void controller.react(reaction)}
+                onmute={(muted) => controller.setMuted(muted)}
+              />
             </Panel>
           {:else if phase === 'lineup-showdown'}
             <Panel as="section" padding="md" class="grid gap-3.5" aria-label="Lineup showdown">

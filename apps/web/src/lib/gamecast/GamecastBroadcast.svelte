@@ -14,7 +14,7 @@
   } from './GamecastLivePanels.svelte';
   import type { BroadcastFeedRow } from './GamecastFeed.svelte';
   import PlayerFace from '#lib/components/PlayerFace.svelte';
-  import GameScoreboard from '#lib/components/GameScoreboard.svelte';
+  import GamecastScoreboardHeader from './GamecastScoreboardHeader.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import { SLOT_LABELS } from '#lib/player-positions.js';
   import { formatClock } from '#lib/format.js';
@@ -181,51 +181,19 @@
   feedCountLabel={`${feed.length} ${feed.length === 1 ? 'possession' : 'possessions'}`}
 >
   {#snippet scoreboard()}
-    <GameScoreboard
+    <GamecastScoreboardHeader
       teams={[
         { key: 'local', label: 'You', score: localScore },
         { key: 'opponent', label: 'Opponent', score: opponentScore },
       ]}
+      {leader}
+      {complete}
+      clockText={`${periodLabel} · ${clockLabel}`}
+      clockAriaLive="polite"
+      note={complete ? null : (possession ?? 'Tip-off soon')}
+      quarterPips={{ count: 4, current: lastTrip?.period ?? 1 }}
       label={`Game ${String(output.gameNumber)} score`}
-      class="bc-board"
-    >
-      {#snippet team(entry)}
-        <div
-          class={entry.key === 'local' ? 'bc-team you' : 'bc-team opp'}
-          data-leading={entry.key === leader}
-        >
-          <span class="bc-team-label">{entry.label}</span>
-          {#if entry.key === leader}<span class="bc-leader">{complete ? 'Winner' : 'Leading'}</span
-            >{/if}
-          {#key entry.score}
-            <span class="bc-score" data-score={entry.key === 'local' ? 'local' : 'opponent'}>
-              {entry.score}
-            </span>
-          {/key}
-        </div>
-      {/snippet}
-      {#snippet status()}
-        <div class="bc-center">
-          <span class="bc-live" data-tone={complete ? 'final' : 'live'}>
-            <span class="bc-live-dot" aria-hidden="true"></span>
-            {complete ? 'Final' : 'Live'}
-          </span>
-          <span class="bc-clock" aria-live="polite">{periodLabel} · {clockLabel}</span>
-          {#if !complete}
-            <span class="bc-possession">{possession ?? 'Tip-off soon'}</span>
-          {/if}
-          <span class="bc-quarters" aria-hidden="true">
-            {#each [1, 2, 3, 4] as quarter (quarter)}
-              <span
-                class="bc-quarter"
-                class:done={quarter < (lastTrip?.period ?? 1)}
-                class:now={quarter === (lastTrip?.period ?? 1)}
-              ></span>
-            {/each}
-          </span>
-        </div>
-      {/snippet}
-    </GameScoreboard>
+    />
   {/snippet}
 
   {#snippet content()}

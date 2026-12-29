@@ -2,6 +2,8 @@
   import { capRushConferenceRoundName } from '@hoop-rush/data-contracts';
   import LeagueBracket from '#lib/components/basketball/LeagueBracket.svelte';
   import LeagueFinishPanel from '#lib/components/basketball/LeagueFinishPanel.svelte';
+  import SeriesRecap from '#lib/components/screens/SeriesRecap.svelte';
+  import type { SeriesRecapGame } from '#lib/components/ui/types.js';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
@@ -45,6 +47,21 @@
   function seriesWins(series: (typeof userSeries)[number], teamId: string): number {
     return series.games.filter((game) => game.winnerTeamId === teamId).length;
   }
+
+  const recapGames = $derived.by((): SeriesRecapGame[] =>
+    userSeries.map((series) => {
+      const opponentId = series.highTeamId === userTeamId ? series.lowTeamId : series.highTeamId;
+      const won = seriesWins(series, userTeamId);
+      const lost = seriesWins(series, opponentId);
+      return {
+        gameNumber: series.round,
+        won: won > lost,
+        score: `${won}–${lost}`,
+        standout: capRushConferenceRoundName(series.round),
+        note: `vs ${teamNameOf(opponentId)}`,
+      };
+    }),
+  );
 
   const finishCopy = $derived(
     entry.playoffStatus === 'champion'
@@ -102,68 +119,6 @@
 {#if userSeries.length > 0}
   <Panel as="section" padding="md" aria-label="Your series">
     <SectionHeading eyebrow="Your path" title="Series by series" level={2} size="md" />
-    <ul class="mt-3 flex flex-col gap-1.5">
-      {#each userSeries as series (series.seriesId)}
-        {@const opponentId =
-          series.highTeamId === userTeamId ? series.lowTeamId : series.highTeamId}
-        {@const won = seriesWins(series, userTeamId)}
-        {@const lost = seriesWins(series, opponentId)}
-        {@const advanced = won > lost}
-        <li class="series-row" data-won={advanced}>
-          <span class="series-round">{capRushConferenceRoundName(series.round)}</span>
-          <span class="series-opponent">
-            vs {teamNameOf(opponentId)}
-          </span>
-          <span class="series-score" data-won={advanced}>{won}–{lost}</span>
-        </li>
-      {/each}
-    </ul>
+    <SeriesRecap class="mt-3" games={recapGames} label="Your series" />
   </Panel>
 {/if}
-
-<style>
-  .series-row {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    padding: 0.5rem 0.7rem;
-    border: 1px solid var(--color-line-soft);
-    border-left: 3px solid var(--color-line-strong);
-    border-radius: 0.6rem;
-    background: var(--color-surface-1);
-  }
-  .series-row[data-won='true'] {
-    border-left-color: var(--color-positive);
-  }
-  .series-row[data-won='false'] {
-    border-left-color: var(--color-negative);
-  }
-  .series-round {
-    flex: none;
-    color: var(--color-muted-foreground);
-    font-family: var(--font-mono);
-    font-size: 0.6rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-  .series-opponent {
-    min-width: 0;
-    flex: 1;
-    overflow: hidden;
-    font-size: 0.8rem;
-    font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .series-score {
-    flex: none;
-    font-family: var(--font-display);
-    font-size: 1.05rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-  }
-  .series-score[data-won='true'] {
-    color: var(--color-positive);
-  }
-</style>

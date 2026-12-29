@@ -171,14 +171,14 @@
     display: grid;
     gap: 12px;
     grid-template-columns: 1fr;
-    --box-border: #465273;
-    --box-card: #20294c;
+    --box-border: var(--h-line, var(--color-line-strong));
+    --box-card: var(--h-surface-1, var(--color-surface-1));
     --box-head: transparent;
-    --box-line: #3c486b;
-    --box-muted: #aab9db;
-    --box-accent: #679dff;
-    --box-opponent: hsl(212 90% 62%);
-    --box-highlight: #ffd782;
+    --box-line: var(--h-line-soft, var(--color-line-soft));
+    --box-muted: var(--h-muted-soft, var(--color-muted-foreground));
+    --box-accent: var(--h-blue, var(--color-primary));
+    --box-opponent: var(--color-opponent);
+    --box-highlight: var(--h-gold, var(--color-primary));
   }
   .hm-boxes[data-theme='duel'] {
     --box-border: var(--color-line-soft);
@@ -191,7 +191,7 @@
     --box-line: var(--color-line-soft);
     --box-muted: var(--color-muted-foreground);
     --box-accent: var(--color-primary);
-    --box-opponent: hsl(212 90% 62%);
+    --box-opponent: var(--color-opponent);
     --box-highlight: var(--color-primary);
   }
   @container havoc-boxes (min-width: 76rem) {

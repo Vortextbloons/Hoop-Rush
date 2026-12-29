@@ -17,7 +17,13 @@
   } from '#lib/features/profile/profile.js';
   import ActionLink from '#lib/components/ui/ActionLink.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
+  import Button from '#lib/components/ui/Button.svelte';
+  import Disclosure from '#lib/components/ui/Disclosure.svelte';
+  import PageHeader from '#lib/components/ui/PageHeader.svelte';
+  import PageShell from '#lib/components/ui/PageShell.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
+  import Select from '#lib/components/ui/Select.svelte';
+  import TextField from '#lib/components/ui/TextField.svelte';
 
   let profile = $state<PlayerProfile | null>(null);
   let name = $state('');
@@ -82,22 +88,25 @@
 
 <svelte:head><title>Profile | Hoop Rush</title></svelte:head>
 
-<div class="mx-auto max-w-6xl px-4 py-10 pb-28 sm:px-6">
-  <p class="text-sm font-bold uppercase tracking-widest text-primary">Your basketball career</p>
-  <h1 class="mt-2 font-display text-4xl font-extrabold">Player profile</h1>
-  <p class="mt-2 text-muted-foreground">Keep your identity and achievements on this device.</p>
-  <div class="mt-4 flex flex-wrap gap-2">
-    <ActionLink href={resolve('/full-court/history')} tone="secondary" size="sm">
-      Full Court history
-    </ActionLink>
-  </div>
+<PageShell width="xl" padding="xl" class="pb-28">
+  <PageHeader
+    eyebrow="Your basketball career"
+    title="Player profile"
+    description="Keep your identity and achievements on this device."
+  >
+    {#snippet actions()}
+      <ActionLink href={resolve('/full-court/history')} tone="secondary" size="sm">
+        Full Court history
+      </ActionLink>
+    {/snippet}
+  </PageHeader>
   {#if error}<Alert class="mt-4" tone="danger">{error}</Alert>{/if}
   {#if profile}
     <div class="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-      <section class="rounded-3xl border border-border bg-card p-6">
+      <Panel as="section" padding="lg">
         <div
           class="mt-6 rounded-2xl border-2 p-6"
-          class:border-yellow-400={profile.border === 'gold'}
+          class:border-accent={profile.border === 'gold'}
           class:border-border={profile.border === 'classic'}
         >
           <div class="flex items-center gap-4">
@@ -112,9 +121,11 @@
             </div>
             <div>
               <h2
-                class="font-display text-2xl font-bold"
-                class:text-blue-400={profile.nameColor === 'blue'}
-                class:text-orange-400={profile.nameColor === 'orange'}
+                class="font-display text-2xl font-bold {profile.nameColor === 'blue'
+                  ? 'text-[var(--color-chart-4)]'
+                  : profile.nameColor === 'orange'
+                    ? 'text-primary'
+                    : ''}"
               >
                 {profile.name}
               </h2>
@@ -146,8 +157,8 @@
             </p>
           {/if}
         </div>
-      </section>
-      <section class="rounded-3xl border border-border bg-card p-6">
+      </Panel>
+      <Panel as="section" padding="lg">
         <h2 class="font-display text-2xl font-bold">Customize</h2>
         <form
           class="mt-5 grid gap-4 sm:grid-cols-2"
@@ -168,75 +179,73 @@
               );
           }}
         >
-          <label class="grid gap-1 text-sm font-semibold"
-            >Display name<input
-              class="rounded-lg border border-border bg-background p-3"
-              minlength="3"
-              maxlength="16"
-              bind:value={name}
-              required
-            /></label
+          <TextField label="Display name" bind:value={name} minlength={3} maxlength={16} required />
+          <Select
+            label="Avatar"
+            value={avatar}
+            onchange={(event) => (avatar = event.currentTarget.value as PlayerProfile['avatar'])}
           >
-          <label class="grid gap-1 text-sm font-semibold"
-            >Avatar<select
-              class="rounded-lg border border-border bg-background p-3"
-              bind:value={avatar}
-              ><option value="initials">Initials</option><option value="ball">Basketball</option
-              ><option value="crown" disabled={!profile.achievements.includes('built-different')}
-                >Crown</option
-              ></select
-            ></label
+            <option value="initials">Initials</option>
+            <option value="ball">Basketball</option>
+            <option value="crown" disabled={!profile.achievements.includes('built-different')}
+              >Crown</option
+            >
+          </Select>
+          <Select
+            label="Border"
+            value={border}
+            onchange={(event) => (border = event.currentTarget.value as PlayerProfile['border'])}
           >
-          <label class="grid gap-1 text-sm font-semibold"
-            >Border<select
-              class="rounded-lg border border-border bg-background p-3"
-              bind:value={border}
-              ><option value="classic">Classic</option><option
-                value="gold"
-                disabled={!profile.achievements.includes('built-different')}>Gold</option
-              ></select
-            ></label
+            <option value="classic">Classic</option>
+            <option value="gold" disabled={!profile.achievements.includes('built-different')}
+              >Gold</option
+            >
+          </Select>
+          <Select
+            label="Name color"
+            value={nameColor}
+            onchange={(event) =>
+              (nameColor = event.currentTarget.value as PlayerProfile['nameColor'])}
           >
-          <label class="grid gap-1 text-sm font-semibold"
-            >Name color<select
-              class="rounded-lg border border-border bg-background p-3"
-              bind:value={nameColor}
-              ><option value="white">White</option><option value="orange">Orange</option><option
-                value="blue"
-                disabled={!profile.achievements.includes('hands-off')}>Blue</option
-              ></select
-            ></label
+            <option value="white">White</option>
+            <option value="orange">Orange</option>
+            <option value="blue" disabled={!profile.achievements.includes('hands-off')}>Blue</option
+            >
+          </Select>
+          <Select
+            label="Title"
+            value={title}
+            onchange={(event) => (title = event.currentTarget.value as PlayerProfile['title'])}
           >
-          <label class="grid gap-1 text-sm font-semibold"
-            >Title<select
-              class="rounded-lg border border-border bg-background p-3"
-              bind:value={title}
-              >{#each titleOptions as option (option.value)}
-                <option
-                  value={option.value}
-                  disabled={option.achievementId !== null &&
-                    !profile.achievements.includes(option.achievementId)}
-                >
-                  {option.name}
-                </option>
-              {/each}</select
-            ></label
+            {#each titleOptions as option (option.value)}
+              <option
+                value={option.value}
+                disabled={option.achievementId !== null &&
+                  !profile.achievements.includes(option.achievementId)}
+              >
+                {option.name}
+              </option>
+            {/each}
+          </Select>
+          <Select
+            label="Featured achievement"
+            value={featured ?? ''}
+            onchange={(event) =>
+              (featured =
+                event.currentTarget.value === ''
+                  ? null
+                  : (event.currentTarget.value as PlayerProfile['featuredAchievement']))}
           >
-          <label class="grid gap-1 text-sm font-semibold"
-            >Featured achievement<select
-              class="rounded-lg border border-border bg-background p-3"
-              bind:value={featured}
-              ><option value={null}>None</option>{#each profile.achievements as id (id)}<option
-                  value={id}>{achievements[id].name}</option
-                >{/each}</select
-            ></label
-          >
-          <button
-            class="rounded-lg bg-primary px-4 py-3 font-bold text-primary-foreground sm:col-span-2"
-            disabled={busy}>Save changes</button
-          >
+            <option value="">None</option>
+            {#each profile.achievements as id (id)}
+              <option value={id}>{achievements[id].name}</option>
+            {/each}
+          </Select>
+          <Button type="submit" tone="primary" disabled={busy} class="sm:col-span-2">
+            Save changes
+          </Button>
         </form>
-      </section>
+      </Panel>
     </div>
     <section class="mt-10">
       <div class="flex items-end justify-between gap-4">
@@ -298,9 +307,8 @@
         </ul>
       {/each}
       {#if legacyAchievementIdSchema.options.some((id) => earned.has(id))}
-        <details class="ui-panel mt-8 p-4" data-padding="none">
-          <summary class="cursor-pointer font-semibold">Earlier badges</summary>
-          <ul class="mt-3 flex flex-wrap gap-3">
+        <Disclosure summary="Earlier badges" class="mt-8">
+          <ul class="flex flex-wrap gap-3">
             {#each legacyAchievementIdSchema.options.filter((id) => earned.has(id)) as id (id)}
               <li class="flex items-center gap-2 text-sm">
                 <Trophy class="size-4 text-primary" aria-hidden="true" />
@@ -308,8 +316,8 @@
               </li>
             {/each}
           </ul>
-        </details>
+        </Disclosure>
       {/if}
     </section>
   {/if}
-</div>
+</PageShell>

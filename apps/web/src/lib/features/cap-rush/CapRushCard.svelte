@@ -10,12 +10,13 @@
   import type { PlayerProfileReferences } from '#lib/players/player-profile.js';
   import { buildSourcePlayerProfile } from '#lib/players/source-player-profile.js';
   import PlayerTraitChips from '#lib/components/basketball/PlayerTraitChips.svelte';
+  import RatingBadge from '#lib/components/RatingBadge.svelte';
+  import CapStatusBadge from '#lib/components/CapStatusBadge.svelte';
   import { formatMillions } from '#lib/format.js';
   import type { CapRushArt } from './cap-rush-art.ts';
   import {
     bucketClass,
     bucketLabel,
-    capStatusClass,
     capStatusLabel,
     capStatusShortLabel,
     initialsOf,
@@ -123,10 +124,7 @@
           <p class="min-w-0 truncate font-display text-xs leading-tight font-extrabold sm:text-sm">
             {player.displayName}
           </p>
-          <span
-            class="shrink-0 font-mono text-[10px] font-bold text-muted-foreground tabular-nums"
-            aria-label={`Overall ${String(player.originalOverall)}`}>{player.originalOverall}</span
-          >
+          <RatingBadge value={player.originalOverall} size="sm" class="shrink-0" />
         </div>
         <p
           class="mt-0.5 flex min-w-0 items-center gap-1 font-mono text-[8px] text-muted-foreground"
@@ -200,14 +198,11 @@
       >
         {formatMillions(card.salaryDollars)}
       </p>
-      <span
-        class="inline-flex shrink-0 rounded-full border px-1.5 py-0.5 font-mono text-[8px] font-bold uppercase tracking-[0.06em] {capStatusClass(
-          status,
-        )}"
-      >
-        <span class="sm:hidden">{capStatusShortLabel(status)}</span>
-        <span class="hidden sm:inline">{capStatusLabel(status)}</span>
-      </span>
+      <CapStatusBadge
+        {status}
+        shortLabel={capStatusShortLabel(status)}
+        class="shrink-0 px-1.5 py-0.5 text-[8px]"
+      />
     </div>
     {#if entry.signing.legal && entry.signing.projectedPayroll !== null}
       <p class="mt-1 font-mono text-[8px] leading-snug text-muted-foreground">

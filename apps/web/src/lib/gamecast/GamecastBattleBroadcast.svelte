@@ -11,8 +11,8 @@
   import { gamecastBattleAbilityLines } from '#lib/gamecast/gamecast-battle-playback.js';
   import type { GamecastBattlePlaybackFrame } from '#lib/gamecast/gamecast-battle-stream.js';
   import GamecastLiveLayout from './GamecastLiveLayout.svelte';
-  import GameScoreboard from '#lib/components/GameScoreboard.svelte';
-  import EmptyState from '#lib/components/ui/EmptyState.svelte';
+  import GamecastScoreboardHeader from './GamecastScoreboardHeader.svelte';
+  import GamecastFeed, { type BroadcastFeedRow } from './GamecastFeed.svelte';
 
   let {
     result,
@@ -26,7 +26,7 @@
     progress,
     minimal = false,
     theme = 'havoc',
-    teamIdentity,
+    teamIdentity: teamIdentitySnippet,
   }: {
     result: import('@hoop-rush/data-contracts').HavocBattleResult;
     gameNumber?: number;
@@ -93,9 +93,23 @@
     })),
   );
 
-  function feedPoints(points: number): string {
-    return points > 0 ? `+${points}` : String(points);
-  }
+  const abilityRows = $derived.by((): BroadcastFeedRow[] =>
+    [...abilities].reverse().map((line) => ({
+      key: line.key,
+      period: line.period,
+      clockSeconds: line.clockSeconds,
+      side:
+        line.side === null
+          ? null
+          : line.side === localSide
+            ? ('local' as const)
+            : ('opponent' as const),
+      team: line.side === null ? 'Game' : line.side === localSide ? 'You' : 'Opp',
+      tag: line.ability,
+      summary: line.summary,
+      points: 0,
+    })),
+  );
 </script>
 
 <section data-gamecast-battle-broadcast={gameNumber} data-minimal={minimal} data-theme={theme}>
@@ -113,83 +127,59 @@
     feedClockLabel={formatHavocClock}
   >
     {#snippet scoreboard()}
-      <GameScoreboard
+      <GamecastScoreboardHeader
         teams={[
-          { key: 'local', label: 'You', score: localBox?.score ?? 0 },
-          { key: 'opponent', label: 'Opponent', score: opponentBox?.score ?? 0 },
+          {
+            key: 'local',
+            label: 'You',
+            score: localBox?.score ?? 0,
+            side: localSide,
+            bonusPoints: localBox?.bonusPoints,
+          },
+          {
+            key: 'opponent',
+            label: 'Opponent',
+            score: opponentBox?.score ?? 0,
+            side: localSide === 'home' ? 'away' : 'home',
+            bonusPoints: opponentBox?.bonusPoints,
+          },
         ]}
+        {leader}
+        {complete}
+        clockText={`${periodLabel} · ${clockLabel}`}
+        clockAriaLive="polite"
+        note={`${visible.events.length + visible.scoring.length} plays shown`}
         label={gameNumber === undefined ? 'Game score' : `Game ${gameNumber} score`}
-        class="bc-board"
       >
-        {#snippet team(entry)}
-          {@const box = entry.key === 'local' ? localBox : opponentBox}
-          {@const homeAway =
-            entry.key === 'local' ? localSide : localSide === 'home' ? 'away' : 'home'}
-          <div
-            class={entry.key === 'local' ? 'bc-team you' : 'bc-team opp'}
-            data-leading={entry.key === leader}
-          >
-            <span class="bc-team-label" data-side={entry.key}
-              >{#if teamIdentity}{@render teamIdentity(homeAway)}{:else}{entry.label}{/if}</span
-            >
-            {#if entry.key === leader}<span class="bc-leader"
-                >{complete ? 'Winner' : 'Leading'}</span
-              >{/if}
-            {#key box?.score}
-              <span class="bc-score" data-negative={(box?.score ?? 0) < 0}>{box?.score ?? 0}</span>
-            {/key}
-            {#if box && box.bonusPoints !== 0}
-              <span class="bc-team-bonus">Bonus {feedPoints(box.bonusPoints)}</span>
-            {/if}
-          </div>
+        {#snippet teamIdentity(side, entry)}
+          {#if teamIdentitySnippet && side}{@render teamIdentitySnippet(
+              side,
+            )}{:else}{entry.label}{/if}
         {/snippet}
-        {#snippet status()}
-          <div class="bc-center">
-            <span class="bc-live" data-tone={complete ? 'final' : 'live'}>
-              <span class="bc-live-dot" aria-hidden="true"></span>
-              {complete ? 'Final' : 'Live'}
-            </span>
-            <span class="bc-clock" aria-live="polite">{periodLabel} · {clockLabel}</span>
-            <span class="bc-plays"
-              >{visible.events.length + visible.scoring.length} plays shown</span
-            >
-          </div>
-        {/snippet}
-      </GameScoreboard>
+      </GamecastScoreboardHeader>
     {/snippet}
 
     {#snippet content()}
       {#if !minimal}
-        <GamecastBattleBox {teamIdentity} {boxes} {localSide} {theme} />
+        <GamecastBattleBox teamIdentity={teamIdentitySnippet} {boxes} {localSide} {theme} />
       {/if}
 
-      <section class="bc-feed" aria-label="Ability activations">
-        <header class="bc-feed-head">
-          <h3>Ability activations</h3>
-          <span class="bc-feed-count">{abilityCount} events</span>
-        </header>
-        {#if abilities.length === 0}
-          <EmptyState title="No ability activations yet" surface="none" />
-        {:else}
-          <ol class="bc-feed-list" aria-live="polite">
-            {#each [...abilities].reverse() as line (line.key)}
-              {@const side =
-                line.side === null ? null : line.side === localSide ? 'local' : 'opponent'}
-              <li class="bc-feed-line bc-ability-line" data-offense={side} data-side={side}>
-                <span class="bc-feed-clock"
-                  >{havocPeriodLabel(line.period)} {formatHavocClock(line.clockSeconds)}</span
-                >
-                <span class="bc-feed-team" data-side={side}
-                  >{side === null ? 'Game' : side === 'local' ? 'You' : 'Opp'}</span
-                >
-                <div class="bc-ability-detail">
-                  <strong>{line.ability}</strong><span>{line.summary}</span>
-                </div>
-              </li>
-            {/each}
-          </ol>
-        {/if}
-      </section>
+      <GamecastFeed
+        rows={abilityRows}
+        title="Ability activations"
+        label="Ability activations"
+        countLabel={`${abilityCount} events`}
+        emptyMessage="No ability activations yet"
+        showTags={false}
+        periodLabel={havocPeriodLabel}
+        clockLabel={formatHavocClock}
+      >
+        {#snippet item(line)}
+          <div class="bc-ability-detail">
+            <strong>{line.tag}</strong><span>{line.summary}</span>
+          </div>
+        {/snippet}
+      </GamecastFeed>
     {/snippet}
   </GamecastLiveLayout>
 </section>
