@@ -12,6 +12,9 @@ import {
 import { checkGameResult, gameResultDigest } from './invariants.ts';
 import { fnv1a32 } from './rng.ts';
 import { createGameBatchSimulator, simulateGame, type TripObservation } from './game.ts';
+import { ENGINE_CONSTANTS } from './constants.ts';
+import { expectedNonShootingFouls } from './fouls.ts';
+import { stealProbability, turnoverProbability } from './security.ts';
 import { createEngineContext } from './kernel.ts';
 declare const process: {
   env: Record<string, string | undefined>;
@@ -21,10 +24,29 @@ function run(seed: string) {
   const input = buildGameSimulationInput({ seed: seedSchema.parse(seedFromString(seed)) });
   return simulateGame(input, ctx);
 }
+it('preserves neutral turnover and steal rates as offensive fouls change', () => {
+  const { profile } = buildGameSimulationInput();
+  const player = buildSimulationPlayer();
+  const total = profile.parameters.turnoverPerPossession;
+  const handler = {
+    ...player,
+    ratings: { ...player.ratings, ballHandling: 65, passing: 65 },
+    tendencies: { ...player.tendencies, turnoverRate: total * 100 },
+  };
+  for (const shootingFoulShare of [0.5, 0.8]) {
+    const era = { ...profile, parameters: { ...profile.parameters, shootingFoulShare } };
+    const eligible = turnoverProbability(handler, ENGINE_CONSTANTS.turnoverNeutralPressure, 1, era);
+    const fouls =
+      (1 - eligible) * expectedNonShootingFouls(era) * ENGINE_CONSTANTS.offensiveFoulShare;
+    const steals = eligible * stealProbability(ENGINE_CONSTANTS.stealNeutralAbility, era);
+    expect(eligible + fouls).toBeCloseTo(total, 8);
+    expect(steals / total).toBeCloseTo(era.parameters.stealShareOfTurnovers, 8);
+  }
+});
 describe('game determinism and golden replay', () => {
   it('is stable across identical inputs (golden digest)', () => {
     const result = run('golden-1');
-    expect(fnv1a32(gameResultDigest(result))).toBe(GOLDEN_EQUAL_FIXTURE_V28_HASH);
+    expect(fnv1a32(gameResultDigest(result))).toBe(GOLDEN_EQUAL_FIXTURE_V29_HASH);
   });
   it('is stable for the strong-vs-weak fixture (golden digest)', () => {
     const { strong, weak } = buildStrongWeakFixture();
@@ -33,7 +55,7 @@ describe('game determinism and golden replay', () => {
       home: strong,
       away: weak,
     });
-    expect(fnv1a32(gameResultDigest(simulateGame(input, ctx)))).toBe(GOLDEN_STRONG_WEAK_V28_HASH);
+    expect(fnv1a32(gameResultDigest(simulateGame(input, ctx)))).toBe(GOLDEN_STRONG_WEAK_V29_HASH);
   });
   it('batch preparation preserves complete results and observations across seeds, teams, and profiles', () => {
     const simulate = createGameBatchSimulator(ctx);
@@ -204,5 +226,5 @@ describe('lineup strength across fixtures', () => {
     assert(homeWins, awayWins);
   });
 });
-const GOLDEN_EQUAL_FIXTURE_V28_HASH = 3089467359;
-const GOLDEN_STRONG_WEAK_V28_HASH = 3029338457;
+const GOLDEN_EQUAL_FIXTURE_V29_HASH = 2225847146;
+const GOLDEN_STRONG_WEAK_V29_HASH = 3276688998;

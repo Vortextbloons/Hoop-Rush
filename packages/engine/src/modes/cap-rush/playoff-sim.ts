@@ -17,7 +17,10 @@ import {
 } from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../../sim/kernel.ts';
 import { battleToSoloResult } from '../havoc/core/battle-adapters.ts';
-import { simulateAuditedHavocBattleGame } from '../havoc/core/battle-game.ts';
+import {
+  simulateAuditedHavocBattleGame,
+  simulateAuditedHavocBattleSummary,
+} from '../havoc/core/battle-game.ts';
 import {
   havocBattleGameInputDigest,
   havocBattleGameResultDigest,
@@ -50,6 +53,7 @@ export function simulateCapRushPlayoffGame(input: {
   readonly locked: CapRushLockedInputs;
   readonly plan: CapRushPlayoffGamePlan;
   readonly context: EngineContext;
+  readonly includeTape?: boolean;
 }): CapRushPlayoffSimulation {
   const { locked, plan } = input;
   if (plan.homeTeamId === plan.awayTeamId) {
@@ -93,7 +97,12 @@ export function simulateCapRushPlayoffGame(input: {
     versionSet: capRushBattleVersionSet(locked),
   });
   const apron = humanSide === null ? undefined : capRushApronRuntimeFor(locked, humanSide);
-  const battle = simulateAuditedHavocBattleGame(battleInput, input.context, { apron });
+  const withTape = input.includeTape !== false;
+  const fullBattle = withTape
+    ? simulateAuditedHavocBattleGame(battleInput, input.context, { apron })
+    : null;
+  const battle =
+    fullBattle ?? simulateAuditedHavocBattleSummary(battleInput, input.context, { apron });
   const audit = battle.audit;
   const inputDigest = audit.ok
     ? battle.result.inputDigest
@@ -126,7 +135,10 @@ export function simulateCapRushPlayoffGame(input: {
     resultDigest,
     battleInput,
     get tape() {
-      return battle.tape;
+      if (fullBattle === null) {
+        throw new Error('cap rush playoffs: tape was not requested for this simulation');
+      }
+      return fullBattle.tape;
     },
     facts,
   };

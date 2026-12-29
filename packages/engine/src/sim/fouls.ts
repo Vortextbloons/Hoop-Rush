@@ -34,6 +34,17 @@ export function nonShootingFoulProbability(profile: EraSimulationProfile): numbe
   const p = profile.parameters;
   return Math.min(0.3, Math.max(0.01, p.foulsPerPossession * (1 - p.shootingFoulShare)));
 }
+export function expectedNonShootingFouls(profile: EraSimulationProfile): number {
+  const nsfPerTrip = nonShootingFoulProbability(profile);
+  const defensiveShare = 1 - ENGINE_CONSTANTS.offensiveFoulShare;
+  const continuationPerCheck = nsfPerTrip * defensiveShare;
+  const continuationGeometric =
+    1 +
+    continuationPerCheck +
+    continuationPerCheck * continuationPerCheck +
+    continuationPerCheck * continuationPerCheck * continuationPerCheck;
+  return nsfPerTrip * continuationGeometric;
+}
 export function foulAvoidanceFactor(personalFouls: number): number {
   const trouble = Math.max(0, personalFouls - ENGINE_CONSTANTS.foulTroubleStart);
   const penalty = ENGINE_CONSTANTS.foulAvoidancePerFoulSquared * trouble * trouble;

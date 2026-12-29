@@ -299,6 +299,7 @@ function playSlotFixture(
       home: checkpoint.healthByTeam[fixture.homeTeamId],
       away: checkpoint.healthByTeam[fixture.awayTeamId],
     },
+    healthValidated: true,
     ...(lock.injuryProfiles === undefined
       ? {}
       : {
@@ -516,6 +517,7 @@ function assembleReadySlot(
   { checkpoint, slot, entries, userFixture }: ReadySlot,
   userOutcome: FullCourtUserSlotOutcome,
   aiChunks: readonly FullCourtAiGameChunk[],
+  skipRedundantParse = false,
 ): FullCourtSeasonSlotOutcome {
   if (userOutcome.kind === 'season-complete') {
     throw new Error('The completed Full Court slot cannot accept a user result');
@@ -550,7 +552,7 @@ function assembleReadySlot(
   }
 
   const addScore = (raw: FullCourtSeasonScore): void => {
-    const score = fullCourtSeasonScoreSchema.parse(raw);
+    const score = skipRedundantParse ? raw : fullCourtSeasonScoreSchema.parse(raw);
     const fixture = fixturesById.get(score.gameId);
     if (fixture === undefined) {
       throw new Error(`Full Court score ${score.gameId} is not part of slot ${String(slot)}`);
@@ -576,7 +578,7 @@ function assembleReadySlot(
     if (expectedDay === undefined) {
       throw new Error(`Full Court health references ${teamId}, which is not in this slot`);
     }
-    const parsed = fullCourtTeamHealthSchema.parse(health);
+    const parsed = skipRedundantParse ? health : fullCourtTeamHealthSchema.parse(health);
     if (parsed.teamId !== teamId || parsed.throughDay !== expectedDay) {
       throw new Error(`Full Court health for ${teamId} does not match the locked calendar`);
     }
@@ -648,9 +650,9 @@ export function simulateFullCourtSeasonSlot(
   if (validated.kind === 'season-complete') return validated;
   const userOutcome = playUserSlot(lock, validated, context, options);
   if (userOutcome.kind !== 'user-ready') {
-    return assembleReadySlot(validated, userOutcome, []);
+    return assembleReadySlot(validated, userOutcome, [], true);
   }
   const aiFixtures = validated.entries.filter((fixture) => fixture !== validated.userFixture);
   const aiChunk = playAiFixtures(lock, validated, aiFixtures, context);
-  return assembleReadySlot(validated, userOutcome, [aiChunk]);
+  return assembleReadySlot(validated, userOutcome, [aiChunk], true);
 }

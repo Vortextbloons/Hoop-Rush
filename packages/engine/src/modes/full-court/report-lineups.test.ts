@@ -162,9 +162,9 @@ describe('Full Court compact lineups', () => {
       },
       {
         name: 'technical fouls',
-        seed: 'lineup-stuck-6',
+        seed: 'parity-stuck-4',
         input: fullCourtTestInput({
-          seed: 'lineup-stuck-6',
+          seed: 'parity-stuck-4',
           homeRoster: fullCourtTestRoster('parity-stuck', 5, () => ({
             rating: 74,
             foulRate: 100,
@@ -173,9 +173,9 @@ describe('Full Court compact lineups', () => {
       },
       {
         name: 'overtime',
-        seed: 'ot-1',
+        seed: 'ot-101',
         input: fullCourtTestInput({
-          seed: 'ot-1',
+          seed: 'ot-101',
           homeRoster: fullCourtTestRoster('parity-ot-home', 10),
           awayRoster: fullCourtTestRoster('parity-ot-away', 10, () => ({ rating: 71 })),
         }),
@@ -239,7 +239,7 @@ describe('Full Court compact lineups', () => {
       foulRate: 100,
     }));
     const { result, tape } = simulateRecordedFullCourtGame(
-      fullCourtTestInput({ seed: 'lineup-stuck-0', homeRoster: roster }),
+      fullCourtTestInput({ seed: 'lineup-stuck-9', homeRoster: roster }),
       ctx,
     );
     expect(tape.some((event) => event.kind === 'technical')).toBe(true);

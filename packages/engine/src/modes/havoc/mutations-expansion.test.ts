@@ -90,8 +90,10 @@ function eventsOf(run: ScenarioRun, kind: HavocEvent['kind']): HavocEvent[] {
 }
 
 function decayDeltaOf(run: ScenarioRun, shooterInstanceId: string): number {
-  const human = run.input.home.side === 'human' ? run.input.home : run.input.away;
-  return human.starters.some((participant) => participant.instanceId === shooterInstanceId) ? 3 : 5;
+  const human = run.input.home.side === 'human' ? run.result.home : run.result.away;
+  return human.participants.some((participant) => participant.instanceId === shooterInstanceId)
+    ? 3
+    : 5;
 }
 
 function entryOf(run: ScenarioRun, sequence: number | null): HavocScoringEntry | undefined {
@@ -581,8 +583,8 @@ describe('fusion dance runtime', () => {
   it('keeps fusion through a donor exit and ends it when the owner exits', () => {
     const human = buildScenarioTeam('human', fusionSlots());
     for (const [seed, ownerExits] of [
-      ['havoc-fusion-donor-98', false],
-      ['havoc-fusion-owner-48', true],
+      ['fusion-v29-171', false],
+      ['fusion-v29-15', true],
     ] as const) {
       const { tape } = runScenario(human, away, seed);
       const applied = tape.events.find(

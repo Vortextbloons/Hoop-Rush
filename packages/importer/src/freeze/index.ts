@@ -110,7 +110,10 @@ export function freezeTargets(reportPath: string, eraId = '1990s', profilePath?:
     throw new Error(`report is for era ${payload.eraId}, not ${eraId}`);
   }
   const observed = new Map<string, number>();
-  for (const metric of payload.metrics) observed.set(metric.key, metric.observed);
+  for (const metric of payload.metrics) {
+    if (metric.key === 'stealsPerGame' || metric.key === 'stealShareOfTurnovers') continue;
+    observed.set(metric.key, metric.observed);
+  }
   const profileRaw = readJson(resolved);
   const profileParsed = frozenProfileSchema.safeParse(profileRaw);
   if (!profileParsed.success) {

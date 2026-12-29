@@ -183,6 +183,7 @@ describe('FullCourtLineupLab coverage captions', () => {
     });
     expect(players).toContain('1 of 2 regular-season played games recorded');
     expect(players).not.toContain('1 of 3 regular-season played games');
+    expect(players).toContain('not reconciled to team point differential');
 
     const fives = renderedText({
       impact,

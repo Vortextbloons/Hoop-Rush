@@ -91,8 +91,9 @@ export function immutableCanonicalSchema<T extends object>(schema: z.ZodType<T>)
   ]);
 }
 
+const encodedKeyCache = new Map<string, string>();
+
 export function canonicalJson(value: unknown): string {
-  const keys = new Map<string, string>();
   return encode(value);
 
   function encode(value: unknown): string {
@@ -102,22 +103,33 @@ export function canonicalJson(value: unknown): string {
       if (cached !== undefined) return cached;
     }
     if (Array.isArray(value)) {
-      return `[${value.map((entry) => encode(entry)).join(',')}]`;
+      let out = '[';
+      for (let i = 0; i < value.length; i += 1) {
+        if (i > 0) out += ',';
+        out += encode(value[i]);
+      }
+      return `${out}]`;
     }
     if (typeof value === 'object') {
       const record = value as Record<string, unknown>;
-      const parts: string[] = [];
-      for (const key of Object.keys(record).sort()) {
+      const keys = Object.keys(record).sort();
+      let out = '{';
+      let first = true;
+      for (let i = 0; i < keys.length; i += 1) {
+        const key = keys[i];
+        if (key === undefined) continue;
         const entry = record[key];
         if (entry === undefined) continue;
-        let encodedKey = keys.get(key);
+        let encodedKey = encodedKeyCache.get(key);
         if (encodedKey === undefined) {
           encodedKey = JSON.stringify(key);
-          keys.set(key, encodedKey);
+          if (encodedKeyCache.size < 4096) encodedKeyCache.set(key, encodedKey);
         }
-        parts.push(`${encodedKey}:${encode(entry)}`);
+        if (!first) out += ',';
+        first = false;
+        out += `${encodedKey}:${encode(entry)}`;
       }
-      return `{${parts.join(',')}}`;
+      return `${out}}`;
     }
     return JSON.stringify(value);
   }

@@ -6,7 +6,10 @@ import { fitRidge, type RidgeRow } from './impact-regression.ts';
 export const FULL_COURT_IMPACT_MIN_POSSESSIONS = 300;
 const PLAYER_PENALTY = 2600;
 const OPPONENT_PENALTY = 12000;
-const BOX_PRIOR_SCALE = 0.65;
+const DEFENSE_PENALTY_SCALE = 1.5;
+const OFFENSE_BOX_PRIOR_SCALE = 0.7;
+const DEFENSE_BOX_PRIOR_SCALE = 1.3;
+const IMPACT_CALIBRATION_SCALE = 0.9;
 const ESTIMATED_POSSESSIONS_PER_MINUTE = 2;
 
 export interface FullCourtImpactFactor {
@@ -20,12 +23,19 @@ export interface FullCourtImpactRow {
   readonly games: number;
   readonly possessions: number;
   readonly offPossessions: number;
+  /** Possessions on or off the floor that separate a player from every teammate. */
+  readonly independentPossessions: number;
   readonly sampleMet: boolean;
+  /** True when floor time is large but a teammate overlaps nearly all of it. */
+  readonly inseparable: boolean;
   /** Estimated points of net impact per 100 possessions. */
   readonly index: number;
   readonly offense: number;
   readonly defense: number;
-  /** Estimated points of net impact over recorded possessions. */
+  /**
+   * Cumulative estimate: impact rate applied to recorded on-court possessions.
+   * Player values overlap on the floor and are not a team point decomposition.
+   */
   readonly seasonValue: number;
   readonly onOff: number | null;
   readonly factors: readonly FullCourtImpactFactor[];
@@ -107,7 +117,7 @@ const boxFactors = [
     key: 'creation',
     label: 'Assists',
     rate: (r: FullCourtPlayerSeasonRow) => r.assists,
-    offense: 0.65,
+    offense: 0.3,
     defense: 0,
   },
   {
@@ -130,28 +140,28 @@ const boxFactors = [
     label: 'Steals',
     rate: (r: FullCourtPlayerSeasonRow) => r.steals,
     offense: 0,
-    defense: 1.2,
+    defense: 2,
   },
   {
     key: 'blocks',
     label: 'Blocks',
     rate: (r: FullCourtPlayerSeasonRow) => r.blocks,
     offense: 0,
-    defense: 0.7,
+    defense: 1.8,
   },
   {
     key: 'defensive-glass',
     label: 'Defensive glass',
     rate: (r: FullCourtPlayerSeasonRow) => r.defRebounds,
     offense: 0,
-    defense: 0.15,
+    defense: 0.45,
   },
   {
     key: 'fouls',
     label: 'Foul avoidance',
     rate: (r: FullCourtPlayerSeasonRow) => -r.fouls,
     offense: 0,
-    defense: 0.3,
+    defense: 0.15,
   },
 ] as const;
 
@@ -203,12 +213,22 @@ function buildBoxProfile(rows: readonly FullCourtPlayerSeasonRow[], pointsPerPos
       });
       return [
         row.playerId,
-        { offense: offense * BOX_PRIOR_SCALE, defense: defense * BOX_PRIOR_SCALE, factors },
+        {
+          offense: offense * OFFENSE_BOX_PRIOR_SCALE,
+          defense: defense * DEFENSE_BOX_PRIOR_SCALE,
+          factors,
+        },
       ];
     }),
   );
 }
 
+/**
+ * Estimates player impact from recorded box-score priors and a regularized
+ * lineup-pair regression. Player values are not constrained to reconcile with
+ * the team's net scoring margin; opponent and lineup context remain outside
+ * individual values, and low-separation rotations lean on the box prior.
+ */
 export function buildFullCourtImpact(input: FullCourtImpactInput): FullCourtImpactSummary {
   const games = input.regularScores.flatMap((score) => {
     const { outcome } = score;
@@ -308,15 +328,17 @@ export function buildFullCourtImpact(input: FullCourtImpactInput): FullCourtImpa
             (total.sharedPossessions.get(teammateId) ?? 0) + possessions(pair),
           );
         }
-        offensePrior += box.get(id)?.offense ?? 0;
-        defensePrior += box.get(id)?.defense ?? 0;
+        const profile = box.get(id);
+        offensePrior += profile?.offense ?? 0;
+        defensePrior += profile?.defense ?? 0;
         const on = onByPlayer.get(total) ?? emptyMargin();
         addMargin(on, pair);
         onByPlayer.set(total, on);
       }
       for (const id of pair.defenders) {
-        offensePrior -= box.get(id)?.defense ?? 0;
-        defensePrior -= box.get(id)?.offense ?? 0;
+        const profile = box.get(id);
+        offensePrior -= profile?.defense ?? 0;
+        defensePrior -= profile?.offense ?? 0;
       }
       if (pair.offensivePossessions > 0) {
         offenseRows.push({
@@ -356,43 +378,60 @@ export function buildFullCourtImpact(input: FullCourtImpactInput): FullCourtImpa
     0,
   ];
   const offenseFit = fitRidge(offenseRows, penalties).coefficients;
-  const independentPossessions = Array.from(totals.values(), (total) => {
+  const teammateSeparation = Array.from(totals.values(), (total) => {
     const exposure = possessions(total.on);
-    let support = Math.min(exposure, possessions(total.off));
+    let separation = exposure;
     for (const [teammateId, shared] of total.sharedPossessions) {
       const teammate = totals.get(teammateId);
       if (teammate !== undefined) {
-        support = Math.min(support, exposure + possessions(teammate.on) - 2 * shared);
+        separation = Math.min(
+          separation,
+          Math.max(0, exposure + possessions(teammate.on) - 2 * shared),
+        );
       }
     }
-    return support;
+    return separation;
+  });
+  const independentPossessions = Array.from(totals.values(), (total, column) => {
+    const exposure = possessions(total.on);
+    return Math.min(exposure, possessions(total.off), teammateSeparation[column] ?? exposure);
   });
   const defensePenalties = penalties.map((penalty, column) => {
     const support = independentPossessions[column];
     return support === undefined
       ? penalty
-      : penalty * Math.max(1, penalty / Math.max(FULL_COURT_IMPACT_MIN_POSSESSIONS, support));
+      : DEFENSE_PENALTY_SCALE *
+          penalty *
+          Math.max(1, penalty / Math.max(FULL_COURT_IMPACT_MIN_POSSESSIONS, support));
   });
   const defenseFit = fitRidge(defenseRows, defensePenalties).coefficients;
   const rows = Array.from(totals, ([id, total]): FullCourtImpactRow => {
     const profile = box.get(id);
     const { column } = total;
-    const rawOffense = (profile?.offense ?? 0) + (offenseFit[column] ?? 0);
-    const rawDefense = (profile?.defense ?? 0) + (defenseFit[column] ?? 0);
+    const rawOffense =
+      IMPACT_CALIBRATION_SCALE * ((profile?.offense ?? 0) + (offenseFit[column] ?? 0));
+    const rawDefense =
+      IMPACT_CALIBRATION_SCALE * ((profile?.defense ?? 0) + (defenseFit[column] ?? 0));
     const offense = tenth(rawOffense);
     const defense = tenth(rawDefense);
     const onNet = netRating(total.on);
     const offNet = netRating(total.off);
     const exposure = possessions(total.on);
     const offExposure = possessions(total.off);
-    const sampleMet = (independentPossessions[column] ?? 0) >= FULL_COURT_IMPACT_MIN_POSSESSIONS;
+    const support = Math.max(0, independentPossessions[column] ?? 0);
+    const sampleMet = support >= FULL_COURT_IMPACT_MIN_POSSESSIONS;
+    const inseparable =
+      exposure >= FULL_COURT_IMPACT_MIN_POSSESSIONS &&
+      (teammateSeparation[column] ?? exposure) < FULL_COURT_IMPACT_MIN_POSSESSIONS;
     const rawIndex = rawOffense + rawDefense;
     return {
       player: { playerId: id, displayName: playerRows.get(id)?.displayName ?? id },
       games: total.games,
       possessions: Math.round(exposure),
       offPossessions: Math.round(offExposure),
+      independentPossessions: Math.round(support),
       sampleMet,
+      inseparable,
       index: tenth(rawIndex),
       offense,
       defense,

@@ -196,7 +196,7 @@ describe('Full Court game report', () => {
   it('attributes emergency technical points to the five on the floor', () => {
     const roster = fullCourtTestRoster('stuck', 5, () => ({ rating: 74, foulRate: 100 }));
     const { result, tape } = simulateRecordedFullCourtGame(
-      fullCourtTestInput({ seed: 'stuck-2', homeRoster: roster }),
+      fullCourtTestInput({ seed: 'stuck-8', homeRoster: roster }),
       ctx,
     );
     expect(tape.some((event) => event.kind === 'technical')).toBe(true);

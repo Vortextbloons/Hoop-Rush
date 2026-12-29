@@ -112,8 +112,10 @@
         <p class="max-w-prose text-xs text-muted-foreground">
           {impact.gamesRecorded} of {regularSeasonPlayedGames} regular-season played games recorded. Impact
           estimates points per 100 possessions using box scores and lineup results, adjusted for team
-          performance. * Provisional with fewer than {FULL_COURT_IMPACT_MIN_POSSESSIONS}
-          possessions on or off the court, or too few possessions apart from a teammate.
+          performance. Season value is cumulative (rate × recorded possessions), not a team total: players
+          overlap on the floor and values are not reconciled to team point differential. * Provisional
+          with fewer than {FULL_COURT_IMPACT_MIN_POSSESSIONS} independent possessions on or off the court,
+          or apart from a teammate. Inseparable rotations lean on the box-score prior.
         </p>
         <SegmentedControl
           label="Rank players by"

@@ -252,6 +252,8 @@ describe('Full Court impact index', () => {
     for (const row of result.rows) {
       expect(Math.abs(row.index - row.offense - row.defense)).toBeLessThan(0.11);
       expect(row.sampleMet).toBe(true);
+      expect(row.inseparable).toBe(false);
+      expect(row.independentPossessions).toBeGreaterThanOrEqual(300);
       expect(row.seasonValue).toBeCloseTo((row.index * row.possessions) / 100, -1);
       expect(row.form).toHaveLength(20);
       expect(row.factors).toHaveLength(8);
@@ -296,7 +298,9 @@ describe('Full Court impact index', () => {
     expect(result.rows.find((row) => row.player.playerId === 'luka')).toMatchObject({
       possessions: 400,
       offPossessions: 400,
+      independentPossessions: 0,
       sampleMet: false,
+      inseparable: true,
     });
   });
 
@@ -332,7 +336,11 @@ describe('Full Court impact index', () => {
     });
     const guard = result.rows.find((row) => row.player.playerId === 'luka');
     const center = result.rows.find((row) => row.player.playerId === 'mourning');
-    expect(guard).toMatchObject({ sampleMet: false });
+    expect(guard).toMatchObject({
+      independentPossessions: 100,
+      sampleMet: false,
+      inseparable: true,
+    });
     expect(center?.defense ?? -Infinity).toBeGreaterThan(guard?.defense ?? Infinity);
   });
 
@@ -523,7 +531,21 @@ describe('Full Court impact index', () => {
         return { ...row, points: 1900, games: 78, fga: 1500, fta: 500, assists: 320, tsPct: 0.56 };
       }
       if (row.playerId === 'bench') {
-        return { ...row, points: 780, games: 78, fga: 580, fta: 100, assists: 220, tsPct: 0.63 };
+        return {
+          ...row,
+          points: 780,
+          games: 78,
+          rebounds: 120,
+          offRebounds: 30,
+          defRebounds: 90,
+          steals: 24,
+          blocks: 12,
+          fouls: 48,
+          fga: 580,
+          fta: 100,
+          assists: 220,
+          tsPct: 0.63,
+        };
       }
       return row;
     });
@@ -538,6 +560,32 @@ describe('Full Court impact index', () => {
     expect(reserve).toBeDefined();
     if (scorer === undefined || reserve === undefined) return;
     expect(scorer.index).toBeGreaterThan(reserve.index);
+  });
+
+  it('credits recorded defensive events in the box prior', () => {
+    const regularScores = season(8);
+    const baseRows = rows.map((row) =>
+      row.playerId === 'luka' ? { ...row, steals: 60, blocks: 20, defRebounds: 200 } : row,
+    );
+    const boostedRows = baseRows.map((row) =>
+      row.playerId === 'luka' ? { ...row, steals: 140, blocks: 140, defRebounds: 400 } : row,
+    );
+    const base = buildFullCourtImpact({
+      userTeamId: USER,
+      regularScores,
+      playerRows: baseRows,
+    });
+    const boosted = buildFullCourtImpact({
+      userTeamId: USER,
+      regularScores,
+      playerRows: boostedRows,
+    });
+    const baseDefense = base.rows.find((row) => row.player.playerId === 'luka')?.defense;
+    const boostedDefense = boosted.rows.find((row) => row.player.playerId === 'luka')?.defense;
+    expect(baseDefense).toBeDefined();
+    expect(boostedDefense).toBeDefined();
+    if (baseDefense === undefined || boostedDefense === undefined) return;
+    expect(boostedDefense).toBeGreaterThan(baseDefense);
   });
 
   it('does not score missed games against an injured player', () => {

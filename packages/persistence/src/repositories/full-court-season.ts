@@ -130,12 +130,15 @@ export class DexieFullCourtSeasonRepository {
     );
   }
 
-  private async scoresOfSlot(runId: string, slot: number): Promise<FullCourtSeasonScore[]> {
+  private slotScoreRange(runId: string, slot: number) {
     const prefix = `crl-${String(slot).padStart(2, '0')}-`;
-    const rows = await this.db.fullCourtSeasonScores
+    return this.db.fullCourtSeasonScores
       .where('[runId+gameId]')
-      .between([runId, prefix], [runId, `${prefix}\uffff`])
-      .toArray();
+      .between([runId, prefix], [runId, `${prefix}\uffff`]);
+  }
+
+  private async scoresOfSlot(runId: string, slot: number): Promise<FullCourtSeasonScore[]> {
+    const rows = await this.slotScoreRange(runId, slot).toArray();
     return sortScores(
       rows.filter((row) => row.score.slot === slot).map((row) => parseScoreRecord(row).score),
     );
@@ -215,11 +218,13 @@ export class DexieFullCourtSeasonRepository {
             `Full Court season lock digest does not match the checkpoint for ${validated.runId}`,
           );
         }
-        const storedScores = await this.scoresOfSlot(
-          validated.runId,
-          validated.completedThroughSlot,
-        );
         const sameSlot = validated.completedThroughSlot === previous.completedThroughSlot;
+        const storedScores = sameSlot
+          ? await this.scoresOfSlot(validated.runId, validated.completedThroughSlot)
+          : [];
+        const storedScoreCount = sameSlot
+          ? storedScores.length
+          : await this.slotScoreRange(validated.runId, validated.completedThroughSlot).count();
         const decision = classifyAdvance({
           stored: sameSlot ? existing : null,
           incoming: { checkpoint: validated, scores: validatedScores },
@@ -273,7 +278,7 @@ export class DexieFullCourtSeasonRepository {
             error: error instanceof Error ? error : new Error(String(error)),
           };
         }
-        if (storedScores.length > 0) {
+        if (storedScoreCount > 0) {
           return {
             kind: 'rejected',
             error: new SaveConflictError(
@@ -282,22 +287,18 @@ export class DexieFullCourtSeasonRepository {
           };
         }
         await fullCourtSeasonScores.bulkPut(
-          validatedScores.map((score) =>
-            fullCourtSeasonScoreRecordSchema.parse({
-              saveSchemaVersion: FULL_COURT_SEASON_SAVE_SCHEMA_VERSION,
-              runId: validated.runId,
-              gameId: score.gameId,
-              score,
-            }),
-          ),
-        );
-        await fullCourtSeasonCheckpoints.put(
-          fullCourtSeasonCheckpointRecordSchema.parse({
+          validatedScores.map((score) => ({
             saveSchemaVersion: FULL_COURT_SEASON_SAVE_SCHEMA_VERSION,
             runId: validated.runId,
-            checkpoint: validated,
-          }),
+            gameId: score.gameId,
+            score,
+          })),
         );
+        await fullCourtSeasonCheckpoints.put({
+          saveSchemaVersion: FULL_COURT_SEASON_SAVE_SCHEMA_VERSION,
+          runId: validated.runId,
+          checkpoint: validated,
+        });
         return { kind: 'committed' };
       },
     );

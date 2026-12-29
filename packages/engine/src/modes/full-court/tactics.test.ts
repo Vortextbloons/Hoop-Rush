@@ -28,7 +28,7 @@ import {
 const ctx = createEngineContext();
 const homeRoster = fullCourtTestRoster('tactics-home', 5, () => ({ rating: 76 }));
 const awayRoster = fullCourtTestRoster('tactics-away', 5, () => ({ rating: 76 }));
-const SEEDS = Array.from({ length: 128 }, (_value, index) => `tactics-${String(index)}`);
+const SEEDS = Array.from({ length: 512 }, (_value, index) => `tactics-${String(index)}`);
 
 const BALANCED: FullCourtTactics = {
   pace: 'balanced',
@@ -667,7 +667,7 @@ describe('full court tactics game behavior', () => {
   }, 30_000);
 
   it('moves interior offenses toward the rim and away from threes', () => {
-    const deltas = tacticalDeltas(INTERIOR, BALANCED, 128);
+    const deltas = tacticalDeltas(INTERIOR, BALANCED, 512);
     expect(deltas.home.rimAttempts).toBeGreaterThan(4.5);
     expect(deltas.home.threeShare).toBeLessThan(-0.03);
     expect(deltas.home.threeAttempts).toBeLessThan(-2);

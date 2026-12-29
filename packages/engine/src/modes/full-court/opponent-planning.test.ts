@@ -118,7 +118,8 @@ test('opponent plans are deterministic and improve the projected matchup', () =>
 
   const context = createEngineContext();
   let pairedGain = 0;
-  for (let index = 0; index < 24; index++) {
+  const samples = 128;
+  for (let index = 0; index < samples; index++) {
     const seed = fullCourtTestSeed(`loadout-${String(index)}`);
     const baselineGame = simulateFullCourtGame({ ...input, seed, home }, context);
     const plannedGame = simulateFullCourtGame({ ...input, seed, home: planned }, context);
@@ -127,7 +128,7 @@ test('opponent plans are deterministic and improve the projected matchup', () =>
       plannedGame.away.box.points -
       (baselineGame.home.box.points - baselineGame.away.box.points);
   }
-  expect(pairedGain / 24).toBeGreaterThan(0);
+  expect(pairedGain / samples).toBeGreaterThan(0);
 });
 
 test('fixture planning chooses available starters and preserves replay parity', () => {

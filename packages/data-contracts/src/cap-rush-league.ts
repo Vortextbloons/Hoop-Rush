@@ -5,6 +5,7 @@ import { positionSchema } from './positions.ts';
 import { capRushDigestSchema } from './cap-rush-versions.ts';
 import { NBA_REGULAR_SEASON_GAMES_PER_TEAM, NBA_TEAM_COUNT } from './nba-league-format.ts';
 import { capRushParticipantCountingShape, leagueValueTotalsShape } from './schema-primitives.ts';
+import { immutableCanonicalSchema } from './season-hash.ts';
 
 export const CAP_RUSH_LEAGUE_VERSION = 'cap-rush-league-v1';
 export const CAP_RUSH_TAKEOVER_TEAMS = NBA_TEAM_COUNT;
@@ -358,7 +359,7 @@ export const capRushStandingsResultSchema = z
 export type CapRushStandingsResult = z.infer<typeof capRushStandingsResultSchema>;
 export type CapRushStandingsGame = CapRushStandingsResult;
 
-export const capRushConferenceStandingsSchema = z.object({
+const capRushConferenceStandingsValueSchema = z.object({
   version: z.literal(CAP_RUSH_LEAGUE_VERSION),
   format: z.literal('conference'),
   west: capRushConferenceTableSchema,
@@ -366,7 +367,10 @@ export const capRushConferenceStandingsSchema = z.object({
   qualifiedTeamIds: z.array(z.string().min(1).max(64)).length(16),
   games: z.array(capRushStandingsResultSchema).length(CAP_RUSH_CONFERENCE_GAMES),
 });
-export type CapRushConferenceStandings = z.infer<typeof capRushConferenceStandingsSchema>;
+export const capRushConferenceStandingsSchema = immutableCanonicalSchema(
+  capRushConferenceStandingsValueSchema,
+);
+export type CapRushConferenceStandings = z.infer<typeof capRushConferenceStandingsValueSchema>;
 
 export function capRushConferenceStandingsEntries(
   standings: CapRushConferenceStandings,

@@ -508,13 +508,13 @@ describe('full court playoff adaptation', () => {
         break;
       }
       const outcome = simulateFullCourtPlayoffGame(playoffs, checkpoint, context, {
-        tactics: { pace: 'balanced', offense: 'interior', defense: 'balanced' },
+        tactics: { pace: 'fast', offense: 'interior', defense: 'pressure' },
       });
       if (outcome.kind !== 'simulated') throw new Error('Expected simulated playoff step');
       if (step < 8) {
         // Retry on same checkpoint must produce exact same checkpoint and result.
         const retry = simulateFullCourtPlayoffGame(playoffs, structuredClone(checkpoint), context, {
-          tactics: { pace: 'balanced', offense: 'interior', defense: 'balanced' },
+          tactics: { pace: 'fast', offense: 'interior', defense: 'pressure' },
         });
         expect(retry).toEqual(outcome);
       }
@@ -555,7 +555,7 @@ describe('full court playoff adaptation', () => {
     for (let step = 0; step < 16; step += 1) {
       const next = fullCourtPlayoffView(playoffs, checkpoint).nextGame;
       const outcome = simulateFullCourtPlayoffGame(playoffs, checkpoint, context, {
-        tactics: { pace: 'balanced', offense: 'interior', defense: 'balanced' },
+        tactics: { pace: 'fast', offense: 'interior', defense: 'pressure' },
       });
       if (outcome.kind !== 'simulated') throw new Error('Expected simulated game 3');
       checkpoint = outcome.checkpoint;

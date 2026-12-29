@@ -10,7 +10,7 @@ export interface PositionResponsibilityModifiers {
   rimProtection: number;
 }
 
-export const ENGINE_VERSION = 'm3-engine-v28';
+export const ENGINE_VERSION = 'm3-engine-v29';
 
 export const ENGINE_CONSTANTS = {
   version: ENGINE_VERSION,
@@ -78,17 +78,16 @@ export const ENGINE_CONSTANTS = {
   } as const,
 
   turnoverObservedBlend: 0.62,
-  turnoverNeutralTendency: 0.14,
-  turnoverNeutralPressure: 0.671,
-  turnoverNeutralHandling: 0.22,
-  turnoverNeutralPassing: 0.12,
+  turnoverNeutralPressure: 0.63,
+  turnoverNeutralHandling: 0.3,
+  turnoverNeutralPassing: 0.15,
   turnoverPressureWeight: 0.12,
-  turnoverHandlingWeight: 0.05,
-  turnoverPassingWeight: 0.03,
+  turnoverHandlingWeight: 0.03,
+  turnoverPassingWeight: 0.02,
   turnoverMin: 0.03,
   turnoverMax: 0.3,
 
-  stealNeutralAbility: 67,
+  stealNeutralAbility: 61,
   blockRimMax: 0.14,
   blockMidMax: 0.07,
   blockThreeMax: 0.04,
@@ -102,7 +101,6 @@ export const ENGINE_CONSTANTS = {
   fouledShotMakeScale: 0.95,
   observedFoulDrawBlend: 0.7,
   offensiveFoulShare: 0.32,
-  offensiveFoulTurnoverOffset: 0.029,
   foulTroubleStart: 2,
   foulAvoidancePerFoulSquared: 0.18,
   foulAvoidanceFloor: 0.1,

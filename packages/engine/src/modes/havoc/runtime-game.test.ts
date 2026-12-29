@@ -86,7 +86,7 @@ describe('havoc runtime smoke', () => {
     }
   });
 
-  it('pins default 24/24 results and tapes under engine v28', () => {
+  it('pins default 24/24 results and tapes under engine v29', () => {
     const context = createEngineContext();
     const fixture = simulateHavocGame(buildFixtureGameInput(), context);
     expect(havocGameResultDigest(fixture.result)).toBe(DEFAULT_HAVOC_RESULT_DIGEST);
@@ -111,9 +111,9 @@ describe('havoc runtime smoke', () => {
   });
 });
 
-const DEFAULT_HAVOC_RESULT_DIGEST = '77e9a1c12526804506ca48f7e672a6b1';
-const DEFAULT_HAVOC_TAPE_DIGEST = '43c72708fab720b48887fd32f60998b8';
-const LOCKED_HAVOC_RESULT_DIGEST = '4d1d7967da03996391361e95ec5ae3f7';
-const LOCKED_HAVOC_TAPE_DIGEST = '24429d054ca374c989d82f2bcabccdf5';
-const LOCKED_NORMAL_RESULT_DIGEST = 'a3e3db481b27e8e451349132bb063fd8';
-const LOCKED_NORMAL_TAPE_DIGEST = '2f1355c526e13e119252e81749152e95';
+const DEFAULT_HAVOC_RESULT_DIGEST = '5890c65f1d20200bb2ad2bc15f76fd8f';
+const DEFAULT_HAVOC_TAPE_DIGEST = '9474eeec5c5b69f01e8bbad6bb91619c';
+const LOCKED_HAVOC_RESULT_DIGEST = '5b62e438ffed5c1c5d4bc9e258d99ac8';
+const LOCKED_HAVOC_TAPE_DIGEST = '3a1528b5d2ac2f71f9f54a4396c5e025';
+const LOCKED_NORMAL_RESULT_DIGEST = '11e15d4ffe260b83f992c2f54a2c2a1f';
+const LOCKED_NORMAL_TAPE_DIGEST = 'dab41355b06756093289685f0b97ee65';

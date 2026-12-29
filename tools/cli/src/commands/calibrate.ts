@@ -194,6 +194,7 @@ interface MetricAccumulator {
   dreb: number;
   ast: number;
   tov: number;
+  steals: number;
   pf: number;
   possessions: number;
   closeGames: number;
@@ -215,6 +216,7 @@ function newAccumulator(): MetricAccumulator {
     dreb: 0,
     ast: 0,
     tov: 0,
+    steals: 0,
     pf: 0,
     possessions: 0,
     closeGames: 0,
@@ -243,6 +245,7 @@ function accumulate(
   acc.dreb += b.rebounds.defensive;
   acc.ast += b.assists;
   acc.tov += b.turnovers;
+  acc.steals += other.steals;
   acc.pf += b.fouls;
   acc.possessions += b.possessions;
   const margin = Math.abs(b.points - other.points);
@@ -466,6 +469,26 @@ function buildMetrics(
     metric('freeThrowPct', equal.ftm / Math.max(1, equal.fta), t.freeThrowPct, n),
     metric('turnoversPerGame', perGame(equal.tov), t.turnoversPerGame, n),
     metric('turnoversPerPossession', equal.tov / possEst, t.turnoversPerPossession, n),
+    metric(
+      'stealsPerGame',
+      perGame(equal.steals),
+      {
+        value: t.turnoversPerGame.value * profile.parameters.stealShareOfTurnovers,
+        tolerance: t.turnoversPerGame.tolerance * profile.parameters.stealShareOfTurnovers,
+        minimumSample: t.turnoversPerGame.minimumSample,
+      },
+      n,
+    ),
+    metric(
+      'stealShareOfTurnovers',
+      equal.steals / Math.max(1, equal.tov),
+      {
+        value: profile.parameters.stealShareOfTurnovers,
+        tolerance: 0.04,
+        minimumSample: t.turnoversPerGame.minimumSample,
+      },
+      n,
+    ),
     metric('offensiveReboundsPerGame', perGame(equal.oreb), t.offensiveReboundsPerGame, n),
     metric('offensiveReboundRate', equal.oreb / orebTotal, t.offensiveReboundRate, n),
     metric('assistsPerGame', perGame(equal.ast), t.assistsPerGame, n),

@@ -118,7 +118,7 @@ class BrowserFullCourtWorkerRunner implements FullCourtWorkerRunner {
       typeof navigator !== 'undefined' &&
       navigator.hardwareConcurrency > 2
     ) {
-      const auxCount = Math.min(5, navigator.hardwareConcurrency - 2);
+      const auxCount = Math.min(7, navigator.hardwareConcurrency - 2);
       for (let index = 0; index < auxCount; index += 1) {
         this.lanes.push({
           transport: createTransport(),

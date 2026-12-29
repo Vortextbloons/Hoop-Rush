@@ -205,12 +205,14 @@ async function simulate(
       return;
     }
 
+    const wantTape = request.includeTape === true && request.count === 1;
     let simulation;
     try {
       simulation = simulateCapRushGame({
         locked: request.locked,
         gameNumber,
         context: engineContext,
+        includeTape: wantTape,
       });
     } catch (error) {
       postError(request.requestId, 'internal', errorMessage(error), gameNumber);
@@ -261,7 +263,7 @@ async function simulate(
       audit: simulation.audit,
       result: simulation.result,
       ...(leagueGames === undefined ? {} : { leagueGames }),
-      ...(request.includeTape && request.count === 1
+      ...(wantTape
         ? { playback: { input: simulation.input, tape: simulation.tape, facts: simulation.facts } }
         : {}),
     });
@@ -326,12 +328,14 @@ async function simulatePlayoffs(
       postPlayoffsComplete(true);
       return;
     }
+    const wantTape = request.includeTape === true && request.games.length === 1;
     let simulation;
     try {
       simulation = simulateCapRushPlayoffGame({
         locked: request.locked,
         plan,
         context: engineContext,
+        includeTape: wantTape,
       });
     } catch (error) {
       postError(request.requestId, 'internal', errorMessage(error), null);
@@ -352,9 +356,7 @@ async function simulatePlayoffs(
       type: 'cap-rush-playoff-game',
       requestId: request.requestId,
       game: simulation.game,
-      ...(request.includeTape &&
-      request.games.length === 1 &&
-      simulation.game.summary.userSide !== null
+      ...(wantTape && simulation.game.summary.userSide !== null
         ? {
             playback: {
               input: simulation.battleInput,

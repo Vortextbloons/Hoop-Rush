@@ -73,6 +73,7 @@ export class CapRushSeasonController {
   private aiLeagueGames: CapRushLeagueResult[] = [];
   private aiLeagueGameIds = new Set<string>();
   private userLeagueGames = new Map<string, CapRushLeagueResult>();
+  private suppressLeaguePublish = false;
   private playbackPersistTimer: ReturnType<typeof setTimeout> | null = null;
   private playbackPersistPromise: Promise<void> | null = null;
   private playbackPersistedAtMs = 0;
@@ -177,6 +178,7 @@ export class CapRushSeasonController {
     this.cancelling = false;
     this.error = null;
     this.notice = null;
+    this.suppressLeaguePublish = true;
     try {
       const backfill = this.leagueBackfill(view, start);
       const complete = await this.runner.simulate({
@@ -201,6 +203,7 @@ export class CapRushSeasonController {
         },
       });
       if (this.isDestroyed()) return false;
+      this.suppressLeaguePublish = false;
       await this.load();
       if (this.isDestroyed()) return false;
       if (complete.cancelled) {
@@ -209,6 +212,7 @@ export class CapRushSeasonController {
       }
       const report = await this.service.finalizeSeason();
       if (this.isDestroyed()) return false;
+      this.suppressLeaguePublish = false;
       await this.load();
       if (this.isDestroyed()) return false;
       if (report === null) return false;
@@ -218,6 +222,7 @@ export class CapRushSeasonController {
       if (!this.isDestroyed()) this.error = errorMessageOf(error);
       return false;
     } finally {
+      this.suppressLeaguePublish = false;
       if (!this.isDestroyed()) {
         this.busy = false;
         this.cancelling = false;
@@ -599,6 +604,7 @@ export class CapRushSeasonController {
   }
 
   private publishLeagueGames(): void {
+    if (this.suppressLeaguePublish) return;
     this.leagueGames = [...this.aiLeagueGames, ...this.userLeagueGames.values()];
   }
 

@@ -585,9 +585,9 @@ function completedSeason() {
 
 test('pins the regular-season and playoff seed digests', () => {
   const { lock, regular, scores } = completedSeason();
-  expect(String(lock.digest)).toBe('5224cfccb6981e10ce23415e14c63a5c');
+  expect(String(lock.digest)).toBe('31af64d15c41a165ded8928b788555e1');
   expect(String(lockFullCourtPlayoffs(lock, regular, scores).digest)).toBe(
-    '0c91dc13f807606f1d023875bcec82e3',
+    '3f1384596dabd2c5f9bed667a64a36e9',
   );
 });
 

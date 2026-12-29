@@ -3,6 +3,7 @@ import type {
   SimulationPlayer,
   SimulationTeam,
 } from '@hoop-rush/data-contracts';
+import { expectedNonShootingFouls } from './fouls.ts';
 import type { Rng } from './rng.ts';
 import type { HavocEvidence } from './havoc-runtime.ts';
 import { ENGINE_CONSTANTS } from './constants.ts';
@@ -31,6 +32,10 @@ export function eraPossEstimatePerTrip(profile: EraSimulationProfile): number | 
   const possEstimate = fga + 0.44 * fta + tov;
   return possEstimate / poss;
 }
+function eligibleTurnoverRate(totalRate: number, profile: EraSimulationProfile): number {
+  const foulRate = expectedNonShootingFouls(profile) * ENGINE_CONSTANTS.offensiveFoulShare;
+  return (totalRate - foulRate) / (1 - foulRate);
+}
 export function turnoverProbability(
   handler: SimulationPlayer,
   pressure: number,
@@ -47,22 +52,27 @@ export function turnoverProbability(
   const handling = (handler.ratings.ballHandling - 50) / 50;
   const passing = (handler.ratings.passing - 50) / 100;
   const observedBlend = evidence?.isAuthoritative('turnover-blend') ? 1 : c.turnoverObservedBlend;
-  const raw =
+  const totalRate =
     eraBase * (1 - observedBlend) +
     tendencyPerTrip * observedBlend +
     (pressure - c.turnoverNeutralPressure) * c.turnoverPressureWeight -
     (handling - c.turnoverNeutralHandling) * c.turnoverHandlingWeight -
     (passing - c.turnoverNeutralPassing) * c.turnoverPassingWeight +
     extraPressure +
-    effectsAdjustment -
-    c.offensiveFoulTurnoverOffset;
+    effectsAdjustment;
+  const raw = eligibleTurnoverRate(totalRate, profile);
   return Math.min(c.turnoverMax, Math.max(c.turnoverMin, raw));
 }
-export function isSteal(rng: Rng, stealAbility: number, profile: EraSimulationProfile): boolean {
+export function stealProbability(stealAbility: number, profile: EraSimulationProfile): number {
+  const totalRate = profile.parameters.turnoverPerPossession;
+  const eligible = Math.max(ENGINE_CONSTANTS.turnoverMin, eligibleTurnoverRate(totalRate, profile));
   const p =
-    profile.parameters.stealShareOfTurnovers *
+    ((profile.parameters.stealShareOfTurnovers * totalRate) / eligible) *
     (1 + (stealAbility - ENGINE_CONSTANTS.stealNeutralAbility) / 100);
-  return rng.chance(Math.min(0.9, Math.max(0.3, p)));
+  return Math.min(0.9, Math.max(0.3, p));
+}
+export function isSteal(rng: Rng, stealAbility: number, profile: EraSimulationProfile): boolean {
+  return rng.chance(stealProbability(stealAbility, profile));
 }
 export function stealerWeights(defense: SimulationTeam): number[] {
   return defense.players.map((d) =>

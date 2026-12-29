@@ -1,6 +1,6 @@
 import type { EraSimulationProfile, SimulationPlayer } from '@hoop-rush/data-contracts';
 import { SHOT_ZONES } from '../domain/zones.ts';
-import { ENGINE_CONSTANTS as C } from './constants.ts';
+import { stealProbability } from './security.ts';
 import { freeThrowProbability } from './fouls.ts';
 import type { TeamPrep } from './prepare.ts';
 import type { WeightedPickTable } from './rng.ts';
@@ -43,16 +43,7 @@ export function encodeTeamPickTables(
   });
   table(prep.freeThrowShooterPickTable, players);
   data.push(prep.offensiveReboundMean, prep.defensiveReboundMean, prep.spacing, prep.pressure);
-  data.push(
-    Math.min(
-      0.9,
-      Math.max(
-        0.3,
-        profile.parameters.stealShareOfTurnovers *
-          (1 + (prep.stealAbility - C.stealNeutralAbility) / 100),
-      ),
-    ),
-  );
+  data.push(stealProbability(prep.stealAbility, profile));
 }
 
 /**

@@ -15,7 +15,7 @@ import { offensiveReboundProbability } from './rebounding.ts';
 import type { EngineContext } from './kernel.ts';
 import { usageOf, type SideIndex } from './recorder.ts';
 import { fnv1a32, type WeightedPickTable } from './rng.ts';
-import { eraPossEstimatePerTrip, turnoverProbability } from './security.ts';
+import { eraPossEstimatePerTrip, stealProbability, turnoverProbability } from './security.ts';
 import { blockProbability, contestPenalty, shotComponents } from './shooting.ts';
 import { ACTION_TYPES, type ActionType, type PossessionStartType } from './usage.ts';
 import { SHOT_ZONES } from '../domain/zones.ts';
@@ -154,14 +154,7 @@ export function prepareWasmGame(
         eraPossEstimatePerTrip(input.profile) ?? 1,
         input.profile,
       );
-    data[cursor++] = Math.min(
-      0.9,
-      Math.max(
-        0.3,
-        input.profile.parameters.stealShareOfTurnovers *
-          (1 + (prep.stealAbility - C.stealNeutralAbility) / 100),
-      ),
-    );
+    data[cursor++] = stealProbability(prep.stealAbility, input.profile);
     for (const zone of SHOT_ZONES)
       data[cursor++] = offensiveReboundProbability(
         prep.offensiveReboundMean,

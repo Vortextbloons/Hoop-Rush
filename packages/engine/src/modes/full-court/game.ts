@@ -1,5 +1,4 @@
 import {
-  FULL_COURT_TAPE_STAT_FIELDS,
   type EraSimulationProfile,
   type FullCourtDefensiveMatchups,
   type FullCourtGameResult as FullCourtGameResultContract,
@@ -30,7 +29,11 @@ import type { EffectsHook } from '../../game/effects.ts';
 import { freeThrowProbability } from '../../sim/fouls.ts';
 import { auditSideAccounting } from '../../sim/accounting-core.ts';
 import type { EngineContext } from '../../sim/kernel.ts';
-import { markTeamPrepContentStable } from '../../sim/possession-wasm.ts';
+import {
+  eraProfileContentId,
+  markTeamPrepContentStable,
+  simulationPlayerContentId,
+} from '../../sim/possession-wasm.ts';
 import {
   createGameState,
   createTripContext,
@@ -369,6 +372,18 @@ class LineupFactTracker {
   }
 }
 
+const SHARED_PREP_CACHE_LIMIT = 4096;
+const SHARED_PREP_CACHE = new Map<string, TeamPrep>();
+
+function fullCourtTacticsCacheKey(
+  tactics: FullCourtTactics,
+  opponentDefense: FullCourtTactics['defense'],
+  hierarchy: FullCourtOffensiveHierarchy | undefined,
+): string | null {
+  if (hierarchy !== undefined) return null;
+  return `${tactics.offense}|${tactics.defense}|${tactics.ballMovement === true ? '1' : '0'}|${opponentDefense}`;
+}
+
 /**
  * One side's live state: the five on the floor, exact playing time, energy,
  * fouls, and the lineup preparation the possession kernel currently sees.
@@ -509,16 +524,46 @@ class RotationRuntime {
       displayName: this.displayName,
       players,
     };
-    const rawPrep = prepareTeam(team, this.profile);
-    const prep = applyFullCourtTacticsToPrep(
-      rawPrep,
-      players,
-      this.profile,
-      this.tactics,
-      this.opponentDefense,
-      this.hierarchy,
-    );
-    if (prep === rawPrep) markTeamPrepContentStable(prep);
+    const tacticsKey = fullCourtTacticsCacheKey(this.tactics, this.opponentDefense, this.hierarchy);
+    let sharedKey: string | null = null;
+    let prep: TeamPrep | undefined;
+    if (tacticsKey !== null) {
+      let idKey = `${String(eraProfileContentId(this.profile))}|${tacticsKey}|`;
+      for (let i = 0; i < players.length; i += 1) {
+        const player = players[i];
+        if (i > 0) idKey += ',';
+        idKey += player === undefined ? '' : String(simulationPlayerContentId(player));
+      }
+      sharedKey = idKey;
+      prep = SHARED_PREP_CACHE.get(sharedKey);
+      if (prep !== undefined) {
+        SHARED_PREP_CACHE.delete(sharedKey);
+        SHARED_PREP_CACHE.set(sharedKey, prep);
+      }
+    }
+    if (prep === undefined) {
+      const rawPrep = prepareTeam(team, this.profile);
+      prep = applyFullCourtTacticsToPrep(
+        rawPrep,
+        players,
+        this.profile,
+        this.tactics,
+        this.opponentDefense,
+        this.hierarchy,
+      );
+      if (tacticsKey !== null) {
+        markTeamPrepContentStable(prep, prep === rawPrep ? '' : tacticsKey);
+        if (sharedKey !== null) {
+          SHARED_PREP_CACHE.set(sharedKey, prep);
+          if (SHARED_PREP_CACHE.size > SHARED_PREP_CACHE_LIMIT) {
+            const oldest = SHARED_PREP_CACHE.keys().next().value;
+            if (oldest !== undefined) SHARED_PREP_CACHE.delete(oldest);
+          }
+        }
+      } else if (prep === rawPrep) {
+        markTeamPrepContentStable(prep);
+      }
+    }
     const lineup: LineupState = {
       players,
       team,
@@ -1115,13 +1160,17 @@ interface FoulCharge {
  * own tape event, so the next trip never repeats them.
  */
 class TripDeltaTracker {
-  #previous: [number[][], number[][]] = [[], []];
+  readonly #previous: readonly [Int32Array, Int32Array];
   readonly #playerIds: readonly [
     readonly SimulationPlayer['playerId'][],
     readonly SimulationPlayer['playerId'][],
   ];
 
   constructor(rosters: readonly [readonly SimulationPlayer[], readonly SimulationPlayer[]]) {
+    this.#previous = [
+      new Int32Array(rosters[0].length * 14),
+      new Int32Array(rosters[1].length * 14),
+    ];
     this.#playerIds = [
       rosters[0].map((player) => player.playerId),
       rosters[1].map((player) => player.playerId),
@@ -1129,40 +1178,83 @@ class TripDeltaTracker {
   }
 
   capture(recorder: GameRecorder): readonly FullCourtTapePlayerDelta[] | undefined {
-    const deltas: FullCourtTapePlayerDelta[] = [];
-    for (const side of [0, 1] as const) {
-      const players = recorder.players[side];
-      const previous = this.#previous[side];
-      const ids = this.#playerIds[side];
+    let deltas: FullCourtTapePlayerDelta[] | undefined;
+    for (let side = 0; side < 2; side += 1) {
+      const players = recorder.players[side as 0 | 1];
+      const prev = this.#previous[side as 0 | 1];
+      const ids = this.#playerIds[side as 0 | 1];
       for (let index = 0; index < players.length; index += 1) {
         const player = players[index];
         const playerId = ids[index];
         if (player === undefined || playerId === undefined) continue;
-        const current = FULL_COURT_TAPE_STAT_FIELDS.map((field) => player[field]);
-        const prior = previous[index] ?? [];
-        const delta = (position: number): number =>
-          (current[position] ?? 0) - (prior[position] ?? 0);
+        const base = index * 14;
+        const c0 = player.points;
+        const c1 = player.fieldGoalMakes;
+        const c2 = player.fieldGoalAttempts;
+        const c3 = player.threeMakes;
+        const c4 = player.threeAttempts;
+        const c5 = player.freeThrowMakes;
+        const c6 = player.freeThrowAttempts;
+        const c7 = player.offensiveRebounds;
+        const c8 = player.defensiveRebounds;
+        const c9 = player.assists;
+        const c10 = player.steals;
+        const c11 = player.blocks;
+        const c12 = player.turnovers;
+        const c13 = player.fouls;
+        if (
+          c0 === prev[base] &&
+          c1 === prev[base + 1] &&
+          c2 === prev[base + 2] &&
+          c3 === prev[base + 3] &&
+          c4 === prev[base + 4] &&
+          c5 === prev[base + 5] &&
+          c6 === prev[base + 6] &&
+          c7 === prev[base + 7] &&
+          c8 === prev[base + 8] &&
+          c9 === prev[base + 9] &&
+          c10 === prev[base + 10] &&
+          c11 === prev[base + 11] &&
+          c12 === prev[base + 12] &&
+          c13 === prev[base + 13]
+        ) {
+          continue;
+        }
         const line: FullCourtTapePlayerDelta['line'] = [
-          delta(0),
-          delta(1),
-          delta(2),
-          delta(3),
-          delta(4),
-          delta(5),
-          delta(6),
-          delta(7),
-          delta(8),
-          delta(9),
-          delta(10),
-          delta(11),
-          delta(12),
-          delta(13),
+          c0 - (prev[base] ?? 0),
+          c1 - (prev[base + 1] ?? 0),
+          c2 - (prev[base + 2] ?? 0),
+          c3 - (prev[base + 3] ?? 0),
+          c4 - (prev[base + 4] ?? 0),
+          c5 - (prev[base + 5] ?? 0),
+          c6 - (prev[base + 6] ?? 0),
+          c7 - (prev[base + 7] ?? 0),
+          c8 - (prev[base + 8] ?? 0),
+          c9 - (prev[base + 9] ?? 0),
+          c10 - (prev[base + 10] ?? 0),
+          c11 - (prev[base + 11] ?? 0),
+          c12 - (prev[base + 12] ?? 0),
+          c13 - (prev[base + 13] ?? 0),
         ];
-        previous[index] = current;
-        if (line.some((value) => value !== 0)) deltas.push({ playerId, line });
+        prev[base] = c0;
+        prev[base + 1] = c1;
+        prev[base + 2] = c2;
+        prev[base + 3] = c3;
+        prev[base + 4] = c4;
+        prev[base + 5] = c5;
+        prev[base + 6] = c6;
+        prev[base + 7] = c7;
+        prev[base + 8] = c8;
+        prev[base + 9] = c9;
+        prev[base + 10] = c10;
+        prev[base + 11] = c11;
+        prev[base + 12] = c12;
+        prev[base + 13] = c13;
+        if (deltas === undefined) deltas = [];
+        deltas.push({ playerId, line });
       }
     }
-    return deltas.length > 0 ? deltas : undefined;
+    return deltas;
   }
 }
 

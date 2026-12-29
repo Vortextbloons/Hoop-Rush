@@ -303,6 +303,8 @@ export interface FullCourtGameHealthOptions {
   readonly futureGameDays?: Readonly<Partial<Record<Side, readonly number[]>>>;
   /** Run-perk recovery and injury modifiers, user side only. */
   readonly perkHealth?: Readonly<Partial<Record<Side, FullCourtPerkHealth>>>;
+  /** Internal fast path when callers already parsed health via Zod. */
+  readonly healthValidated?: boolean;
 }
 
 export type FullCourtGameHealthOutcome =
@@ -330,8 +332,14 @@ export function fullCourtPrepareTeamHealth(
   previous: FullCourtTeamHealth | undefined,
   restIds: readonly string[] | undefined,
   perk?: FullCourtPerkHealth,
+  healthValidated = false,
 ) {
-  const snapshot = previous === undefined ? undefined : fullCourtTeamHealthSchema.parse(previous);
+  const snapshot =
+    previous === undefined
+      ? undefined
+      : healthValidated
+        ? previous
+        : fullCourtTeamHealthSchema.parse(previous);
   if (
     snapshot !== undefined &&
     (snapshot.teamId !== team.teamId || snapshot.throughDay >= dayOffset)
@@ -531,6 +539,7 @@ export function runFullCourtGameWithHealth(
     options.health?.home,
     options.restingPlayerIds?.home,
     options.perkHealth?.home,
+    options.healthValidated === true,
   );
   const away = fullCourtPrepareTeamHealth(
     game.away,
@@ -538,6 +547,7 @@ export function runFullCourtGameWithHealth(
     options.health?.away,
     options.restingPlayerIds?.away,
     options.perkHealth?.away,
+    options.healthValidated === true,
   );
   const prepared = { home: seasonWornTeam(home), away: seasonWornTeam(away) };
   const sides = ['home', 'away'] as const;

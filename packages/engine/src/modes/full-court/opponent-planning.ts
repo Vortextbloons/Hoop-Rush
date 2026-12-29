@@ -51,6 +51,76 @@ function projectedLineups(
   }));
 }
 
+interface MatchupPrepCache {
+  readonly basePreps: WeakMap<
+    EraSimulationProfile,
+    WeakMap<readonly SimulationTeam['players'][number][], ReturnType<typeof prepareTeam>>
+  >;
+  readonly tacticalPreps: WeakMap<
+    ReturnType<typeof prepareTeam>,
+    Map<string, ReturnType<typeof prepareTeam>>
+  >;
+}
+
+function cachedPreparedTeam(
+  cache: MatchupPrepCache | undefined,
+  team: SimulationTeam,
+  profile: EraSimulationProfile,
+): ReturnType<typeof prepareTeam> {
+  if (cache === undefined) return prepareTeam(team, profile);
+  let byPlayers = cache.basePreps.get(profile);
+  if (byPlayers === undefined) {
+    byPlayers = new WeakMap();
+    cache.basePreps.set(profile, byPlayers);
+  }
+  let prep = byPlayers.get(team.players);
+  if (prep === undefined) {
+    prep = prepareTeam(team, profile);
+    byPlayers.set(team.players, prep);
+  }
+  return prep;
+}
+
+function cachedTacticalPrep(
+  cache: MatchupPrepCache | undefined,
+  team: SimulationTeam,
+  profile: EraSimulationProfile,
+  ownTactics: FullCourtTactics,
+  opponentDefense: FullCourtTactics['defense'],
+  hierarchy: FullCourtTeamGameInput['hierarchy'],
+): ReturnType<typeof prepareTeam> {
+  const base = cachedPreparedTeam(cache, team, profile);
+  if (cache === undefined || hierarchy !== undefined) {
+    return applyFullCourtTacticsToPrep(
+      base,
+      team.players,
+      profile,
+      ownTactics,
+      opponentDefense,
+      hierarchy,
+    );
+  }
+  const key = `${ownTactics.offense}|${ownTactics.defense}|${ownTactics.ballMovement === true ? '1' : '0'}|${opponentDefense}`;
+  let byKey = cache.tacticalPreps.get(base);
+  if (byKey === undefined) {
+    byKey = new Map();
+    cache.tacticalPreps.set(base, byKey);
+  }
+  let prep = byKey.get(key);
+  if (prep === undefined) {
+    prep = applyFullCourtTacticsToPrep(
+      base,
+      team.players,
+      profile,
+      ownTactics,
+      opponentDefense,
+      hierarchy,
+    );
+    byKey.set(key, prep);
+  }
+  return prep;
+}
+
 function projectExpectedMatchup(
   home: FullCourtTeamGameInput,
   homeTactics: FullCourtTactics,
@@ -59,30 +129,17 @@ function projectExpectedMatchup(
   awayTactics: FullCourtTactics,
   awayLineups: readonly SimulationTeam[],
   baseProfile: EraSimulationProfile,
+  prepCache?: MatchupPrepCache,
 ): { readonly home: number; readonly away: number } {
   const profile = fullCourtProfiledPace(
     baseProfile,
     fullCourtPaceMultiplier([homeTactics, awayTactics]),
   );
   const homePreps = homeLineups.map((team) =>
-    applyFullCourtTacticsToPrep(
-      prepareTeam(team, profile),
-      team.players,
-      profile,
-      homeTactics,
-      awayTactics.defense,
-      home.hierarchy,
-    ),
+    cachedTacticalPrep(prepCache, team, profile, homeTactics, awayTactics.defense, home.hierarchy),
   );
   const awayPreps = awayLineups.map((team) =>
-    applyFullCourtTacticsToPrep(
-      prepareTeam(team, profile),
-      team.players,
-      profile,
-      awayTactics,
-      homeTactics.defense,
-      away.hierarchy,
-    ),
+    cachedTacticalPrep(prepCache, team, profile, awayTactics, homeTactics.defense, away.hierarchy),
   );
   const adjustments = [
     {
@@ -184,9 +241,13 @@ export function planFullCourtOpponent<T extends FullCourtTeamGameInput>(
     });
   const baseline = resolveFullCourtTactics(team.tactics);
   const automatic = resolveRotationPlan(team.roster, {}, team.availability);
-  const marginOf = (candidate: T): number => {
+  const prepCache: MatchupPrepCache = {
+    basePreps: new WeakMap(),
+    tacticalPreps: new WeakMap(),
+  };
+  const marginOf = (candidate: T, precomputedLineups?: readonly SimulationTeam[]): number => {
     const candidateTactics = resolveFullCourtTactics(candidate.tactics);
-    const candidateLineups = projectedLineups(candidate, candidateTactics);
+    const candidateLineups = precomputedLineups ?? projectedLineups(candidate, candidateTactics);
     let total = 0;
     for (const entry of opponents) {
       const result = projectExpectedMatchup(
@@ -197,22 +258,29 @@ export function planFullCourtOpponent<T extends FullCourtTeamGameInput>(
         entry.tactics,
         entry.lineups,
         profile,
+        prepCache,
       );
       total += result.home - result.away;
     }
     return total / opponents.length;
   };
   let best = team;
-  let bestMargin = marginOf(team);
+  let bestLineups = projectedLineups(team, baseline);
+  let bestMargin = marginOf(team, bestLineups);
   const startingFive = automatic.startingSlots.map((index) => {
     const player = team.roster[index];
     if (player === undefined) throw new Error('Automatic lineup has an invalid rotation slot');
     return player.playerId;
   });
   const alternative = { ...team, rotation: { ...team.rotation, startingFive } };
-  const alternativeMargin = marginOf(alternative);
+  const alternativeLineups = projectedLineups(
+    alternative,
+    resolveFullCourtTactics(alternative.tactics),
+  );
+  const alternativeMargin = marginOf(alternative, alternativeLineups);
   if (alternativeMargin > bestMargin + 0.5) {
     best = alternative;
+    bestLineups = alternativeLineups;
     bestMargin = alternativeMargin;
   }
   const focusedMinutes = allocateSeconds(
@@ -231,9 +299,11 @@ export function planFullCourtOpponent<T extends FullCourtTeamGameInput>(
       ),
     },
   };
-  const focusedMargin = marginOf(focused);
+  const focusedLineups = projectedLineups(focused, resolveFullCourtTactics(focused.tactics));
+  const focusedMargin = marginOf(focused, focusedLineups);
   if (focusedMargin > bestMargin + 0.5) {
     best = focused;
+    bestLineups = focusedLineups;
     bestMargin = focusedMargin;
   }
   const tactics: FullCourtTactics[] = [
@@ -244,9 +314,12 @@ export function planFullCourtOpponent<T extends FullCourtTeamGameInput>(
     { ...baseline, defense: 'pressure' },
   ];
   const rotationChoice = best;
+  const baseExertion = fullCourtPressureEnergyScale(baseline);
   for (const tactic of tactics) {
     const candidate = { ...rotationChoice, tactics: tactic };
-    const margin = marginOf(candidate);
+    const precomputed =
+      fullCourtPressureEnergyScale(tactic) === baseExertion ? bestLineups : undefined;
+    const margin = marginOf(candidate, precomputed);
     if (margin > bestMargin + 0.5) {
       best = candidate;
       bestMargin = margin;

@@ -13,14 +13,14 @@ import { REGULATION_PERIOD_SECONDS } from '../sim/clock.ts';
 import {
   freeThrowProbability,
   freeThrowsForZone,
-  nonShootingFoulProbability,
+  expectedNonShootingFouls,
   shootingFoulProbability,
 } from '../sim/fouls.ts';
 import { assistProbabilityPure } from '../sim/possession.ts';
 import type { TeamPrep } from '../sim/prepare.ts';
 import { positionMatchWeight } from '../sim/position-responsibilities.ts';
 import { offensiveReboundProbability } from '../sim/rebounding.ts';
-import { eraPossEstimatePerTrip, turnoverProbability } from '../sim/security.ts';
+import { eraPossEstimatePerTrip, stealProbability, turnoverProbability } from '../sim/security.ts';
 import {
   blockProbability,
   contestPenalty,
@@ -92,16 +92,6 @@ interface PlayerAgg {
   turnovers: number;
   rebounds: number;
   fouls: number;
-}
-export function expectedStealShare(stealAbility: number, profile: EraSimulationProfile): number {
-  return Math.min(
-    0.9,
-    Math.max(
-      0.3,
-      profile.parameters.stealShareOfTurnovers *
-        (1 + (stealAbility - ENGINE_CONSTANTS.stealNeutralAbility) / 100),
-    ),
-  );
 }
 interface LedgerMatchup {
   team: SimulationTeam;
@@ -196,18 +186,9 @@ function computeSide(input: {
   );
   const turnoverRate = Math.min(1, Math.max(0, turnoverMass));
   const noTurnover = 1 - turnoverRate;
-  const nsfPerTrip = nonShootingFoulProbability(profile);
-  const defensiveShare = 1 - ENGINE_CONSTANTS.offensiveFoulShare;
-  const continuationPerCheck = nsfPerTrip * defensiveShare;
-  const continuationGeometric =
-    1 +
-    continuationPerCheck +
-    continuationPerCheck * continuationPerCheck +
-    continuationPerCheck * continuationPerCheck * continuationPerCheck;
-  const expectedNsfPerTrip = nsfPerTrip * continuationGeometric;
-  const offensiveFoulProbGivenNoTurnover =
-    nsfPerTrip * ENGINE_CONSTANTS.offensiveFoulShare * continuationGeometric;
-  const offensiveFoulTurnoverRate = noTurnover * offensiveFoulProbGivenNoTurnover;
+  const expectedNsfPerTrip = expectedNonShootingFouls(profile);
+  const offensiveFoulTurnoverRate =
+    noTurnover * expectedNsfPerTrip * ENGINE_CONSTANTS.offensiveFoulShare;
   const nonShootingFoulRate = noTurnover * expectedNsfPerTrip;
   const shotMass = (noTurnover - offensiveFoulTurnoverRate) * 100;
   const foulerShares = normalizedWeights(prep.foulerWeights);
@@ -596,13 +577,13 @@ function computeSide(input: {
     fouls: internal.fouls * scale + nonShootingFoulRate,
     secondChancePoints: internal.points * (scale - 1),
   };
-  const stealShare = expectedStealShare(opponentPrep.stealAbility, profile);
-  const securityTurnovers = turnoverRate * 100;
+  const expectedSteals = turnoverRate * 100 * stealProbability(opponentPrep.stealAbility, profile);
+  const stealShare = ledger.turnovers > 0 ? expectedSteals / ledger.turnovers : 0;
   const turnoverCauses: ProjectionTurnoverCauses = {
     stealShare,
     nonStealShare: 1 - stealShare,
-    expectedSteals: securityTurnovers * stealShare,
-    expectedOther: ledger.turnovers - securityTurnovers * stealShare,
+    expectedSteals,
+    expectedOther: ledger.turnovers - expectedSteals,
   };
   const usageTotal = playerAgg.reduce(
     (sum, player) =>

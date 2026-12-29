@@ -63,7 +63,7 @@ export class CapRushRunner {
     const createWorker = options.createWorker ?? defaultWorker;
     const reportedCores = typeof navigator === 'undefined' ? 1 : navigator.hardwareConcurrency;
     const requestedWorkers = options.parallelism ?? reportedCores - 1;
-    const parallelism = Math.min(4, Math.max(1, Math.floor(requestedWorkers || 1)));
+    const parallelism = Math.min(8, Math.max(1, Math.floor(requestedWorkers || 1)));
     this.transport = new StreamingWorkerRunner({
       createWorker:
         parallelism > 1

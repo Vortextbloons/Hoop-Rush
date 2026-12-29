@@ -141,11 +141,32 @@ interface CachedTeamTables {
 }
 
 const teamTablesCache = new WeakMap<TeamPrep, CachedTeamTables>();
-const TEAM_TABLES_CONTENT_LIMIT = 512;
+const TEAM_TABLES_CONTENT_LIMIT = 4096;
 const teamTablesContentCache = new Map<string, CachedTeamTables>();
-const contentStablePreps = new WeakSet<TeamPrep>();
+const contentStablePreps = new WeakMap<TeamPrep, string>();
 const profileContentIds = new WeakMap<EraSimulationProfile, number>();
 const playerContentIds = new WeakMap<SimulationPlayer, number>();
+const playerBlockCache = new WeakMap<
+  SimulationPlayer,
+  { readonly value: Float64Array; readonly max: Float64Array }
+>();
+const playerShotBaseCache = new WeakMap<
+  EraSimulationProfile,
+  WeakMap<SimulationPlayer, { readonly anchor: number | null; readonly data: Float64Array }>
+>();
+const playerAssistPasserCache = new WeakMap<
+  EraSimulationProfile,
+  WeakMap<SimulationPlayer, Float64Array>
+>();
+const playerFinisherCache = new WeakMap<SimulationPlayer, Float64Array>();
+const playerContestCache = new WeakMap<SimulationPlayer, Map<number, Float64Array>>();
+const shootingFoulCache = new WeakMap<
+  EraSimulationProfile,
+  WeakMap<SimulationPlayer, WeakMap<SimulationPlayer, Float64Array>>
+>();
+const staticScratch = new Float64Array(POSSESSION_INPUT_DOUBLES);
+const assistZoneFactors = new Float64Array(SHOT_ZONES.map(assistZoneFactor));
+const assistActionFactors = new Float64Array(ACTION_TYPES.map(assistActionFactor));
 let nextContentId = 1;
 
 function contentIdOf<T extends object>(ids: WeakMap<T, number>, value: T): number {
@@ -158,13 +179,27 @@ function contentIdOf<T extends object>(ids: WeakMap<T, number>, value: T): numbe
 }
 
 /**
+ * Returns a stable numeric identity for a player object within this process.
+ * Used by cross-game caches that must distinguish fatigued player projections.
+ */
+export function simulationPlayerContentId(player: SimulationPlayer): number {
+  return contentIdOf(playerContentIds, player);
+}
+
+/**
+ * Returns a stable numeric identity for a profile object within this process.
+ */
+export function eraProfileContentId(profile: EraSimulationProfile): number {
+  return contentIdOf(profileContentIds, profile);
+}
+
+/**
  * Marks a preparation whose tables depend only on the content key below.
  * Full Court marks the lineups its tactics, hierarchy, and matchup projections
- * left untouched; a rewritten preparation changes tables without changing player
- * identity, so it must build fresh instead of sharing the content cache.
+ * left untouched (or passes `extraKey` encoding the deterministic modifiers).
  */
-export function markTeamPrepContentStable(prep: TeamPrep): void {
-  contentStablePreps.add(prep);
+export function markTeamPrepContentStable(prep: TeamPrep, extraKey = ''): void {
+  contentStablePreps.set(prep, extraKey);
 }
 
 function teamTablesContentKey(
@@ -172,24 +207,231 @@ function teamTablesContentKey(
   prep: TeamPrep,
   profile: EraSimulationProfile,
   passingAnchorFactor: number,
+  extraKey: string,
 ): string {
-  const ids: number[] = [];
-  for (const player of team.players) ids.push(contentIdOf(playerContentIds, player));
-  return [
-    String(contentIdOf(profileContentIds, profile)),
-    String(passingAnchorFactor),
-    String(prep.spacing),
-    prep.responsibilitySlots.join(','),
-    String(team.players.length),
-    ids.join(','),
-  ].join('|');
+  const players = team.players;
+  let key = `${String(contentIdOf(profileContentIds, profile))}|${String(passingAnchorFactor)}|${String(prep.spacing)}|${extraKey}|${String(players.length)}|`;
+  for (let i = 0; i < players.length; i += 1) {
+    if (i > 0) key += ',';
+    key += String(prep.responsibilitySlots[i] ?? i);
+  }
+  key += '|';
+  for (let i = 0; i < players.length; i += 1) {
+    const player = players[i];
+    if (i > 0) key += ',';
+    key += player === undefined ? '' : String(contentIdOf(playerContentIds, player));
+  }
+  return key;
 }
+
+function blockTablesForPlayer(player: SimulationPlayer): {
+  readonly value: Float64Array;
+  readonly max: Float64Array;
+} {
+  const cached = playerBlockCache.get(player);
+  if (cached !== undefined) return cached;
+  const cells = ACTION_TYPES.length * SHOT_ZONES.length;
+  const value = new Float64Array(cells);
+  const max = new Float64Array(cells);
+  for (let actionIndex = 0; actionIndex < ACTION_TYPES.length; actionIndex += 1) {
+    const action = ACTION_TYPES[actionIndex];
+    if (action === undefined) continue;
+    for (let zoneIndex = 0; zoneIndex < SHOT_ZONES.length; zoneIndex += 1) {
+      const zone = SHOT_ZONES[zoneIndex];
+      if (zone === undefined) continue;
+      const components = blockComponents(player, zone, action, undefined);
+      const cell = actionIndex * SHOT_ZONES.length + zoneIndex;
+      value[cell] = components[0];
+      max[cell] = components[1];
+    }
+  }
+  const entry = { value, max };
+  playerBlockCache.set(player, entry);
+  return entry;
+}
+
+/**
+ * Caches the 6 spacing-independent shot components (base, skill, era, quality,
+ * calibration, floor) for one `(profile, player, twoPointAnchor)` tuple.
+ * Spacing only enters component 3 for two-point zones and is applied on copy.
+ */
+function shotBaseDataForPlayer(
+  player: SimulationPlayer,
+  profile: EraSimulationProfile,
+  anchor: number | null,
+): Float64Array {
+  let byPlayer = playerShotBaseCache.get(profile);
+  if (byPlayer === undefined) {
+    byPlayer = new WeakMap();
+    playerShotBaseCache.set(profile, byPlayer);
+  }
+  const existing = byPlayer.get(player);
+  if (existing !== undefined && existing.anchor === anchor) return existing.data;
+  const actionCount = ACTION_TYPES.length;
+  const zoneCount = SHOT_ZONES.length;
+  const cells = actionCount * zoneCount;
+  const data = new Float64Array(cells * 7);
+  for (let actionIndex = 0; actionIndex < actionCount; actionIndex += 1) {
+    const action = ACTION_TYPES[actionIndex];
+    if (action === undefined) continue;
+    for (let zoneIndex = 0; zoneIndex < zoneCount; zoneIndex += 1) {
+      const zone = SHOT_ZONES[zoneIndex];
+      if (zone === undefined) continue;
+      const cell = actionIndex * zoneCount + zoneIndex;
+      const values = shotComponents(player, profile, zone, action, 0.5, anchor, undefined);
+      for (let component = 0; component < 7; component += 1) {
+        data[component * cells + cell] = values[component] ?? 0;
+      }
+    }
+  }
+  byPlayer.set(player, { anchor, data });
+  return data;
+}
+
+function assistPasserFactorsForPlayer(
+  player: SimulationPlayer,
+  profile: EraSimulationProfile,
+): Float64Array {
+  let byPlayer = playerAssistPasserCache.get(profile);
+  if (byPlayer === undefined) {
+    byPlayer = new WeakMap();
+    playerAssistPasserCache.set(profile, byPlayer);
+  }
+  let cached = byPlayer.get(player);
+  if (cached === undefined) {
+    const base = assistPasserBase(profile, player, undefined);
+    const passing = 0.5 + (player.ratings.passing - 50) / 100;
+    const actionCount = ACTION_TYPES.length;
+    const zoneCount = SHOT_ZONES.length;
+    cached = new Float64Array(actionCount * zoneCount);
+    for (let actionIndex = 0; actionIndex < actionCount; actionIndex += 1) {
+      const actionFactor = base * (assistActionFactors[actionIndex] ?? 1) * passing;
+      for (let zoneIndex = 0; zoneIndex < zoneCount; zoneIndex += 1) {
+        cached[actionIndex * zoneCount + zoneIndex] =
+          actionFactor * (assistZoneFactors[zoneIndex] ?? 1);
+      }
+    }
+    byPlayer.set(player, cached);
+  }
+  return cached;
+}
+
+function finisherFactorsForPlayer(player: SimulationPlayer): Float64Array {
+  let cached = playerFinisherCache.get(player);
+  if (cached === undefined) {
+    cached = new Float64Array(SHOT_ZONES.length);
+    for (let zoneIndex = 0; zoneIndex < SHOT_ZONES.length; zoneIndex += 1) {
+      const zone = SHOT_ZONES[zoneIndex];
+      if (zone === undefined) continue;
+      cached[zoneIndex] = 0.9 + 0.2 * (zoneSkillRating(player, zone) / 100);
+    }
+    playerFinisherCache.set(player, cached);
+  }
+  return cached;
+}
+
+function contestPenaltiesForPlayer(
+  defender: SimulationPlayer,
+  responsibilitySlot: number,
+): Float64Array {
+  let bySlot = playerContestCache.get(defender);
+  if (bySlot === undefined) {
+    bySlot = new Map();
+    playerContestCache.set(defender, bySlot);
+  }
+  let cached = bySlot.get(responsibilitySlot);
+  if (cached === undefined) {
+    cached = new Float64Array(SHOT_ZONES.length);
+    for (let zoneIndex = 0; zoneIndex < SHOT_ZONES.length; zoneIndex += 1) {
+      const zone = SHOT_ZONES[zoneIndex];
+      if (zone === undefined) continue;
+      cached[zoneIndex] = contestPenalty(defender, zone, responsibilitySlot);
+    }
+    bySlot.set(responsibilitySlot, cached);
+  }
+  return cached;
+}
+
+function shootingFoulRatesForPair(
+  shooter: SimulationPlayer,
+  defender: SimulationPlayer,
+  profile: EraSimulationProfile,
+): Float64Array {
+  let byShooter = shootingFoulCache.get(profile);
+  if (byShooter === undefined) {
+    byShooter = new WeakMap();
+    shootingFoulCache.set(profile, byShooter);
+  }
+  let byDefender = byShooter.get(shooter);
+  if (byDefender === undefined) {
+    byDefender = new WeakMap();
+    byShooter.set(shooter, byDefender);
+  }
+  let rates = byDefender.get(defender);
+  if (rates === undefined) {
+    rates = new Float64Array(SHOT_ZONES.length);
+    for (let zoneIndex = 0; zoneIndex < SHOT_ZONES.length; zoneIndex += 1) {
+      const zone = SHOT_ZONES[zoneIndex];
+      if (zone === undefined) continue;
+      rates[zoneIndex] = shootingFoulProbability(shooter, defender, zone, profile);
+    }
+    byDefender.set(defender, rates);
+  }
+  return rates;
+}
+
+class Float64Writer {
+  buffer: Float64Array;
+  length = 0;
+
+  constructor(initialCapacity: number) {
+    this.buffer = new Float64Array(initialCapacity);
+  }
+
+  private ensure(extra: number): void {
+    const required = this.length + extra;
+    if (required <= this.buffer.length) return;
+    const grown = new Float64Array(Math.max(required, this.buffer.length * 2));
+    grown.set(this.buffer.subarray(0, this.length));
+    this.buffer = grown;
+  }
+
+  push(...values: number[]): number {
+    this.ensure(values.length);
+    for (let i = 0; i < values.length; i += 1) {
+      this.buffer[this.length + i] = values[i] ?? 0;
+    }
+    this.length += values.length;
+    return this.length;
+  }
+
+  pushTable(value: WeightedPickTable): void {
+    const weights = value.weights;
+    this.ensure(1 + weights.length);
+    this.buffer[this.length] = value.total;
+    for (let i = 0; i < weights.length; i += 1) {
+      this.buffer[this.length + 1 + i] = weights[i] ?? 0;
+    }
+    this.length += 1 + weights.length;
+  }
+
+  reserve(extra: number): void {
+    this.ensure(extra);
+  }
+
+  finish(): Float64Array {
+    return this.buffer.slice(0, this.length);
+  }
+}
+
+const pickScratchWriter = new Float64Writer(256);
+const restScratchWriter = new Float64Writer(8192);
 
 interface StaticLayout {
   readonly prep: readonly [TeamPrep, TeamPrep];
   readonly struck: readonly [string | null, string | null];
   readonly hasHavoc: boolean;
-  readonly data: Float64Array;
+  readonly data: Float64Array | null;
   readonly dynamicOffset: number;
   readonly count: readonly [number, number];
   readonly internalRng: boolean;
@@ -391,9 +633,11 @@ function buildCachedTeamTables(
   ) {
     return existing;
   }
-  const contentKey = contentStablePreps.has(prep)
-    ? teamTablesContentKey(team, prep, profile, passingAnchorFactor)
-    : null;
+  const extraKey = contentStablePreps.get(prep);
+  const contentKey =
+    extraKey !== undefined
+      ? teamTablesContentKey(team, prep, profile, passingAnchorFactor, extraKey)
+      : null;
   if (contentKey !== null) {
     const shared = teamTablesContentCache.get(contentKey);
     if (shared !== undefined) {
@@ -408,90 +652,126 @@ function buildCachedTeamTables(
   }
   const keyOf = (player: SimulationPlayer): string => prep.keyOf(player);
   const count = team.players.length;
-  const pickData: number[] = [];
+  pickScratchWriter.length = 0;
   const pickTables: RelativePickTable[] = [];
   const pushPick = (value: WeightedPickTable, items: readonly unknown[]): void => {
-    pickTables.push({ offset: pickData.length, entry: { items, table: value } });
-    pickData.push(value.total, ...value.weights);
+    pickTables.push({ offset: pickScratchWriter.length, entry: { items, table: value } });
+    pickScratchWriter.pushTable(value);
   };
-  encodeTeamPickTables(pickData, pushPick, prep, team.players, profile);
+  encodeTeamPickTables(pickScratchWriter, pushPick, prep, team.players, profile);
 
-  const restData: number[] = [];
+  const actionCount = ACTION_TYPES.length;
+  const zoneCount = SHOT_ZONES.length;
+  const perPlayerCells = actionCount * zoneCount;
+  const cellCount = count * perPlayerCells;
+  restScratchWriter.length = 0;
   const restTables: RelativePickTable[] = [];
   const pushRest = (value: WeightedPickTable, items: readonly unknown[]): void => {
-    restTables.push({ offset: restData.length, entry: { items, table: value } });
-    restData.push(value.total, ...value.weights);
+    restTables.push({ offset: restScratchWriter.length, entry: { items, table: value } });
+    restScratchWriter.pushTable(value);
   };
-  encodeTeamActionAndShotTables(restData, pushRest, prep, team.players, keyOf, 'possession');
-  for (const [slot, defender] of team.players.entries()) {
-    for (const zone of SHOT_ZONES) {
-      restData.push(contestPenalty(defender, zone, prep.responsibilitySlots[slot]));
-    }
-  }
-  const shotArrays = Array.from({ length: 7 }, () => new Array<number>(count * 7 * 5));
-  for (const [playerIndex, player] of team.players.entries()) {
-    const anchor = prep.twoPointAnchor.get(keyOf(player)) ?? null;
-    for (const [actionIndex, action] of ACTION_TYPES.entries()) {
-      for (const [zoneIndex, zone] of SHOT_ZONES.entries()) {
-        const index = (playerIndex * 7 + actionIndex) * 5 + zoneIndex;
-        const values = shotComponents(
-          player,
-          profile,
-          zone,
-          action,
-          prep.spacing,
-          anchor,
-          undefined,
-        );
-        for (let component = 0; component < 7; component += 1) {
-          const array = shotArrays[component];
-          if (array !== undefined) array[index] = values[component] ?? 0;
-        }
-      }
-    }
-  }
-  for (let component = 0; component < 7; component += 1) {
-    restData.push(...(shotArrays[component] ?? []));
-  }
-  for (let component = 0; component < 7; component += 1) {
-    restData.push(...(shotArrays[component] ?? []));
-  }
-  for (const player of team.players) {
-    restData.push(prep.twoPointAnchor.get(keyOf(player)) ?? -1);
-  }
-  const blockCount = count * 7 * 5;
-  const blockValue = new Array<number>(blockCount);
-  const blockMax = new Array<number>(blockCount);
-  for (const [playerIndex, player] of team.players.entries()) {
-    for (const [actionIndex, action] of ACTION_TYPES.entries()) {
-      for (const [zoneIndex, zone] of SHOT_ZONES.entries()) {
-        const index = (playerIndex * 7 + actionIndex) * 5 + zoneIndex;
-        const components = blockComponents(player, zone, action, undefined);
-        blockValue[index] = components[0];
-        blockMax[index] = components[1];
-      }
-    }
-  }
-  restData.push(...blockValue, ...blockValue, ...blockMax, ...blockMax);
-
-  const assistData = new Float64Array(count * count * ACTION_TYPES.length * SHOT_ZONES.length);
-  const finishers = team.players.map((shooter) =>
-    SHOT_ZONES.map((zone) => 0.9 + 0.2 * (zoneSkillRating(shooter, zone) / 100)),
+  encodeTeamActionAndShotTables(
+    restScratchWriter,
+    pushRest,
+    prep,
+    team.players,
+    keyOf,
+    'possession',
   );
-  const zoneFactors = SHOT_ZONES.map(assistZoneFactor);
-  const anchorDivisor = Math.max(1e-9, passingAnchorFactor);
-  let assistIndex = 0;
-  for (const passer of team.players) {
-    const base = assistPasserBase(profile, passer, undefined);
-    const passing = (0.5 + (passer.ratings.passing - 50) / 100) / anchorDivisor;
-    const actions = ACTION_TYPES.map((action) => base * assistActionFactor(action));
-    for (const finishing of finishers) {
-      for (const action of actions) {
-        for (let zone = 0; zone < SHOT_ZONES.length; zone += 1) {
-          assistData[assistIndex] =
-            action * (zoneFactors[zone] ?? 1) * (finishing[zone] ?? 1) * passing;
-          assistIndex += 1;
+  restScratchWriter.reserve(count * zoneCount + 18 * cellCount + count);
+  const contestBuf = restScratchWriter.buffer;
+  for (let slot = 0; slot < count; slot += 1) {
+    const defender = team.players[slot];
+    if (defender === undefined) continue;
+    const responsibilitySlot = prep.responsibilitySlots[slot] ?? slot;
+    contestBuf.set(
+      contestPenaltiesForPlayer(defender, responsibilitySlot),
+      restScratchWriter.length,
+    );
+    restScratchWriter.length += zoneCount;
+  }
+  const shotStart = restScratchWriter.length;
+  const shotBuf = restScratchWriter.buffer;
+  const spacingBonus = (prep.spacing - 0.5) * C.spacingBonusScale;
+  const twoPointStart = 0;
+  const threePointStart = 3;
+  for (let playerIndex = 0; playerIndex < count; playerIndex += 1) {
+    const player = team.players[playerIndex];
+    if (player === undefined) continue;
+    const anchor = prep.twoPointAnchor.get(keyOf(player)) ?? null;
+    const baseData = shotBaseDataForPlayer(player, profile, anchor);
+    const offset = playerIndex * perPlayerCells;
+    for (let component = 0; component < 7; component += 1) {
+      const dst0 = shotStart + component * cellCount + offset;
+      const dst1 = dst0 + 7 * cellCount;
+      const srcBase = component * perPlayerCells;
+      if (component === 3) {
+        for (let actionIndex = 0; actionIndex < actionCount; actionIndex += 1) {
+          const aOff = actionIndex * zoneCount;
+          for (let zoneIndex = twoPointStart; zoneIndex < threePointStart; zoneIndex += 1) {
+            shotBuf[dst0 + aOff + zoneIndex] = spacingBonus;
+            shotBuf[dst1 + aOff + zoneIndex] = spacingBonus;
+          }
+          for (let zoneIndex = threePointStart; zoneIndex < zoneCount; zoneIndex += 1) {
+            shotBuf[dst0 + aOff + zoneIndex] = 0;
+            shotBuf[dst1 + aOff + zoneIndex] = 0;
+          }
         }
+      } else {
+        const slice = baseData.subarray(srcBase, srcBase + perPlayerCells);
+        shotBuf.set(slice, dst0);
+        shotBuf.set(slice, dst1);
+      }
+    }
+  }
+  restScratchWriter.length = shotStart + 14 * cellCount;
+  for (let playerIndex = 0; playerIndex < count; playerIndex += 1) {
+    const player = team.players[playerIndex];
+    restScratchWriter.buffer[restScratchWriter.length] =
+      player === undefined ? -1 : (prep.twoPointAnchor.get(keyOf(player)) ?? -1);
+    restScratchWriter.length += 1;
+  }
+  const blockStart = restScratchWriter.length;
+  const blockBuf = restScratchWriter.buffer;
+  for (let playerIndex = 0; playerIndex < count; playerIndex += 1) {
+    const player = team.players[playerIndex];
+    if (player === undefined) continue;
+    const block = blockTablesForPlayer(player);
+    const offset = playerIndex * perPlayerCells;
+    blockBuf.set(block.value, blockStart + offset);
+    blockBuf.set(block.value, blockStart + cellCount + offset);
+    blockBuf.set(block.max, blockStart + 2 * cellCount + offset);
+    blockBuf.set(block.max, blockStart + 3 * cellCount + offset);
+  }
+  restScratchWriter.length = blockStart + 4 * cellCount;
+
+  const assistData = new Float64Array(count * count * perPlayerCells);
+  const anchorDivisor = 1 / Math.max(1e-9, passingAnchorFactor);
+  let assistIndex = 0;
+  const finishers: (Float64Array | undefined)[] = new Array<Float64Array | undefined>(count);
+  for (let s = 0; s < count; s += 1) {
+    const shooter = team.players[s];
+    if (shooter !== undefined) finishers[s] = finisherFactorsForPlayer(shooter);
+  }
+  for (let p = 0; p < count; p += 1) {
+    const passer = team.players[p];
+    if (passer === undefined) continue;
+    const passerFactors = assistPasserFactorsForPlayer(passer, profile);
+    for (let s = 0; s < count; s += 1) {
+      const finishing = finishers[s];
+      if (finishing === undefined) continue;
+      const f0 = (finishing[0] ?? 1) * anchorDivisor;
+      const f1 = (finishing[1] ?? 1) * anchorDivisor;
+      const f2 = (finishing[2] ?? 1) * anchorDivisor;
+      const f3 = (finishing[3] ?? 1) * anchorDivisor;
+      const f4 = (finishing[4] ?? 1) * anchorDivisor;
+      for (let cell = 0; cell < perPlayerCells; cell += 5) {
+        assistData[assistIndex] = (passerFactors[cell] ?? 0) * f0;
+        assistData[assistIndex + 1] = (passerFactors[cell + 1] ?? 0) * f1;
+        assistData[assistIndex + 2] = (passerFactors[cell + 2] ?? 0) * f2;
+        assistData[assistIndex + 3] = (passerFactors[cell + 3] ?? 0) * f3;
+        assistData[assistIndex + 4] = (passerFactors[cell + 4] ?? 0) * f4;
+        assistIndex += 5;
       }
     }
   }
@@ -500,9 +780,9 @@ function buildCachedTeamTables(
     profile,
     players: team.players,
     passingAnchorFactor,
-    pickData: new Float64Array(pickData),
+    pickData: pickScratchWriter.finish(),
     pickTables,
-    restData: new Float64Array(restData),
+    restData: restScratchWriter.finish(),
     restTables,
     assistData,
   };
@@ -536,7 +816,7 @@ function canUseInternalRng(ctx: TripContext): boolean {
   );
 }
 
-function buildStatic(ctx: TripContext): StaticLayout {
+function buildStatic(ctx: TripContext, directToWasm: boolean): StaticLayout {
   const profile = ctx.profile;
   const teams: readonly [SimulationTeam, SimulationTeam] = ctx.teams;
   const preps: [TeamPrep, TeamPrep] = [ctx.preps[0], ctx.preps[1]];
@@ -556,14 +836,14 @@ function buildStatic(ctx: TripContext): StaticLayout {
     adjustedPreps[side] = prepareTeam(pool, profile, { aggregateDivisor: 5 });
   }
   const eraPoss = eraPossEstimatePerTrip(profile) ?? 1;
-  let buffer = new Float64Array(4096);
+  const buffer = directToWasm
+    ? inputView(wasmRuntime().input_ptr(), POSSESSION_INPUT_DOUBLES)
+    : staticScratch;
   let length = 0;
   const append = (values: readonly number[] | Float64Array): number => {
     const end = length + values.length;
     if (end > buffer.length) {
-      const grown = new Float64Array(Math.max(end, buffer.length * 2));
-      grown.set(buffer);
-      buffer = grown;
+      throw new Error('possession: preparation overflow');
     }
     buffer.set(values, length);
     length = end;
@@ -579,48 +859,47 @@ function buildStatic(ctx: TripContext): StaticLayout {
       return append(values);
     },
   };
-  append([
-    1,
-    0,
-    meanTripSeconds(profile),
-    eraPoss,
-    ctx.passingAnchorFactor,
-    C.minimumStartSeconds,
-    C.minimumTripSeconds,
-    C.shotClockSeconds,
-    C.inboundConsumption,
-    C.continuationConsumption,
-    nonShootingFoulProbability(profile),
-    C.offensiveFoulShare,
-    C.foulTroubleStart,
-    C.foulAvoidancePerFoulSquared,
-    C.foulAvoidanceFloor,
-    C.bonusFoulsRegulation,
-    C.bonusFoulsOvertime,
-    C.fouledShotMakeScale,
-    ctx.homeCourt?.homeDefenseShotAdjustment ?? 0,
-    ctx.homeCourt?.awayTurnoverPressureAdjustment ?? 0,
-    ctx.havoc !== undefined ? 1 : 0,
-    ctx.gameRule === 'twenty-second-clock' ? 1 : 0,
-    ctx.gameRule === 'deep-four' ? 1 : 0,
-    ctx.race !== undefined ? 1 : 0,
-    ctx.effects !== undefined ? 1 : 0,
-    ctx.apron !== undefined ? 1 : 0,
-    profile.parameters.offensiveReboundRate,
-    C.offensiveReboundScale,
-    C.offensiveReboundRange,
-    C.offensiveReboundRimBonus,
-    C.offensiveReboundPerimeterPenalty,
-    0.2,
-    0.75,
-    4,
-    ctx.disqualificationLimit ?? 0,
-    counts[0],
-    counts[1],
-    struckKeys[0] === null ? 0 : 1,
-    struckKeys[1] === null ? 0 : 1,
-    internalRng ? 1 : 0,
-  ]);
+  buffer[0] = 1;
+  buffer[1] = 0;
+  buffer[2] = meanTripSeconds(profile);
+  buffer[3] = eraPoss;
+  buffer[4] = ctx.passingAnchorFactor;
+  buffer[5] = C.minimumStartSeconds;
+  buffer[6] = C.minimumTripSeconds;
+  buffer[7] = C.shotClockSeconds;
+  buffer[8] = C.inboundConsumption;
+  buffer[9] = C.continuationConsumption;
+  buffer[10] = nonShootingFoulProbability(profile);
+  buffer[11] = C.offensiveFoulShare;
+  buffer[12] = C.foulTroubleStart;
+  buffer[13] = C.foulAvoidancePerFoulSquared;
+  buffer[14] = C.foulAvoidanceFloor;
+  buffer[15] = C.bonusFoulsRegulation;
+  buffer[16] = C.bonusFoulsOvertime;
+  buffer[17] = C.fouledShotMakeScale;
+  buffer[18] = ctx.homeCourt?.homeDefenseShotAdjustment ?? 0;
+  buffer[19] = ctx.homeCourt?.awayTurnoverPressureAdjustment ?? 0;
+  buffer[20] = ctx.havoc !== undefined ? 1 : 0;
+  buffer[21] = ctx.gameRule === 'twenty-second-clock' ? 1 : 0;
+  buffer[22] = ctx.gameRule === 'deep-four' ? 1 : 0;
+  buffer[23] = ctx.race !== undefined ? 1 : 0;
+  buffer[24] = ctx.effects !== undefined ? 1 : 0;
+  buffer[25] = ctx.apron !== undefined ? 1 : 0;
+  buffer[26] = profile.parameters.offensiveReboundRate;
+  buffer[27] = C.offensiveReboundScale;
+  buffer[28] = C.offensiveReboundRange;
+  buffer[29] = C.offensiveReboundRimBonus;
+  buffer[30] = C.offensiveReboundPerimeterPenalty;
+  buffer[31] = 0.2;
+  buffer[32] = 0.75;
+  buffer[33] = 4;
+  buffer[34] = ctx.disqualificationLimit ?? 0;
+  buffer[35] = counts[0];
+  buffer[36] = counts[1];
+  buffer[37] = struckKeys[0] === null ? 0 : 1;
+  buffer[38] = struckKeys[1] === null ? 0 : 1;
+  buffer[39] = internalRng ? 1 : 0;
+  length = 40;
   const pickTables = new Map<number, PickTableEntry>();
   const table = (value: WeightedPickTable, items: readonly unknown[]): void => {
     if (!internalRng) pickTables.set(length, { items, table: value });
@@ -650,8 +929,12 @@ function buildStatic(ctx: TripContext): StaticLayout {
         }
       }
       append(cached.pickData);
-      const turnoverValues: number[] = [];
-      for (const player of team.players) {
+      const teamPlayers = team.players;
+      const teamCount = teamPlayers.length;
+      const turnoverStart = length;
+      for (let i = 0; i < teamCount; i += 1) {
+        const player = teamPlayers[i];
+        if (player === undefined) continue;
         const effectsAdjustment =
           ctx.effects !== undefined
             ? ctx.effects.turnoverAdjustment({
@@ -659,29 +942,34 @@ function buildStatic(ctx: TripContext): StaticLayout {
                 offenseSide: side,
               }) / 1000000
             : 0;
-        turnoverValues.push(
-          turnoverProbability(
-            player,
-            defensePrep.pressure,
-            eraPoss,
-            profile,
-            awayPressure,
-            effectsAdjustment,
-          ),
+        const prob = turnoverProbability(
+          player,
+          defensePrep.pressure,
+          eraPoss,
+          profile,
+          awayPressure,
+          effectsAdjustment,
         );
+        buffer[turnoverStart + i] = prob;
+        buffer[turnoverStart + teamCount + i] = prob;
       }
-      data.push(...turnoverValues, ...turnoverValues);
+      length = turnoverStart + teamCount * 2;
       if (!internalRng) {
         for (const rel of cached.restTables) {
           pickTables.set(length + rel.offset, rel.entry);
         }
       }
       append(cached.restData);
-      for (const shooter of team.players) {
-        for (const defender of teams[other].players) {
-          for (const zone of SHOT_ZONES) {
-            data.push(shootingFoulProbability(shooter, defender, zone, profile));
-          }
+      const defenders = teams[other].players;
+      for (let shooterIdx = 0; shooterIdx < teamCount; shooterIdx += 1) {
+        const shooter = teamPlayers[shooterIdx];
+        if (shooter === undefined) continue;
+        for (let defIdx = 0; defIdx < defenders.length; defIdx += 1) {
+          const defender = defenders[defIdx];
+          if (defender === undefined) continue;
+          const rates = shootingFoulRatesForPair(shooter, defender, profile);
+          buffer.set(rates, length);
+          length += SHOT_ZONES.length;
         }
       }
       append(cached.assistData);
@@ -793,7 +1081,7 @@ function buildStatic(ctx: TripContext): StaticLayout {
     prep: preps,
     struck: struckKeys,
     hasHavoc: ctx.havoc !== undefined,
-    data: buffer.slice(0, length),
+    data: directToWasm ? null : buffer.slice(0, length),
     dynamicOffset,
     count: counts,
     internalRng,
@@ -1166,8 +1454,10 @@ function createRuntime(ctx: TripContext, recorder: GameRecorder): Runtime {
   };
 }
 function loadStatic(runtime: Runtime, layout: StaticLayout): void {
-  const target = inputView(wasmRuntime().input_ptr(), layout.data.length);
-  target.set(layout.data);
+  if (layout.data !== null) {
+    const target = inputView(wasmRuntime().input_ptr(), layout.data.length);
+    target.set(layout.data);
+  }
   runtime.current = layout;
   loadedLayout = layout;
 }
@@ -1176,19 +1466,41 @@ function cacheEntry(runtime: Runtime): StaticLayout {
   const ctx = runtime.ctx;
   const struck: readonly [string | null, string | null] =
     ctx.apron === undefined ? NO_STRUCK : [struckKeyOf(ctx, 0), struckKeyOf(ctx, 1)];
+  const hasHavoc = ctx.havoc !== undefined;
+  const internalRng = canUseInternalRng(ctx);
+  if (
+    !hasHavoc &&
+    ctx.apron === undefined &&
+    runtime.current !== null &&
+    loadedLayout === runtime.current &&
+    runtime.current.prep[0] === ctx.preps[0] &&
+    runtime.current.prep[1] === ctx.preps[1] &&
+    runtime.current.struck[0] === struck[0] &&
+    runtime.current.struck[1] === struck[1] &&
+    !runtime.current.hasHavoc &&
+    runtime.current.internalRng === internalRng
+  ) {
+    return runtime.current;
+  }
+  if (!hasHavoc && ctx.apron === undefined) {
+    const layout = buildStatic(ctx, true);
+    runtime.current = layout;
+    loadedLayout = layout;
+    return layout;
+  }
   for (const entry of runtime.entries) {
     if (
       entry.prep[0] === ctx.preps[0] &&
       entry.prep[1] === ctx.preps[1] &&
       entry.struck[0] === struck[0] &&
       entry.struck[1] === struck[1] &&
-      entry.hasHavoc === (ctx.havoc !== undefined) &&
-      entry.internalRng === canUseInternalRng(ctx)
+      entry.hasHavoc === hasHavoc &&
+      entry.internalRng === internalRng
     ) {
       return entry;
     }
   }
-  const layout = buildStatic(ctx);
+  const layout = buildStatic(ctx, false);
   runtime.entries.push(layout);
   if (runtime.entries.length > 64) runtime.entries.shift();
   return layout;

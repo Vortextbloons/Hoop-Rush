@@ -16,7 +16,10 @@ import {
   battleToSoloTape,
   soloToBattleInputValidated,
 } from '../havoc/core/battle-adapters.ts';
-import { simulateAuditedHavocBattleGame } from '../havoc/core/battle-game.ts';
+import {
+  simulateAuditedHavocBattleGame,
+  simulateAuditedHavocBattleSummary,
+} from '../havoc/core/battle-game.ts';
 import { buildCapRushGameInput } from './input.ts';
 import { capRushApronRuntimeFor } from './apron-runtime.ts';
 import type { CapRushApronFact } from '@hoop-rush/data-contracts';
@@ -62,13 +65,19 @@ export function simulateCapRushGame(input: {
   readonly locked: CapRushLockedInputs;
   readonly gameNumber: number;
   readonly context: EngineContext;
+  readonly includeTape?: boolean;
 }): CapRushGameSimulation {
   const { locked, gameNumber } = input;
   const soloInput = buildCapRushGameInput({ locked, gameNumber });
   const humanSide = soloInput.humanSide;
   const apron = capRushApronRuntimeFor(locked, humanSide);
   const battleInput = soloToBattleInputValidated(soloInput);
-  const battle = simulateAuditedHavocBattleGame(battleInput, input.context, { apron });
+  const withTape = input.includeTape !== false;
+  const fullBattle = withTape
+    ? simulateAuditedHavocBattleGame(battleInput, input.context, { apron })
+    : null;
+  const battle =
+    fullBattle ?? simulateAuditedHavocBattleSummary(battleInput, input.context, { apron });
   const entry = locked.schedule[gameNumber - 1];
   if (entry === undefined) {
     throw new Error(`cap rush: no schedule entry for game ${String(gameNumber)}`);
@@ -96,7 +105,10 @@ export function simulateCapRushGame(input: {
     input: soloInput,
     result: soloResult,
     get tape() {
-      return battleToSoloTape(battle.tape, humanSide);
+      if (fullBattle === null) {
+        throw new Error('cap rush: tape was not requested for this simulation');
+      }
+      return battleToSoloTape(fullBattle.tape, humanSide);
     },
     audit: battleAudit,
     summary,

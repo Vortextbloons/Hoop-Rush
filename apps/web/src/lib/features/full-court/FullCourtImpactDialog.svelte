@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Dialog } from 'bits-ui';
-  import type { FullCourtImpactRow } from '@hoop-rush/engine';
+  import { FULL_COURT_IMPACT_MIN_POSSESSIONS, type FullCourtImpactRow } from '@hoop-rush/engine';
   import Badge from '#lib/components/ui/Badge.svelte';
   import DialogShell from '#lib/components/DialogShell.svelte';
   import FullCourtPortrait from './FullCourtPortrait.svelte';
@@ -37,11 +37,16 @@
         <Dialog.Title class="text-xl font-semibold">{view.player.displayName}</Dialog.Title>
         <Dialog.Description class="text-sm text-muted-foreground">
           Impact report · {view.games}
-          {view.games === 1 ? 'game' : 'games'} · {view.possessions.toLocaleString()} possessions
+          {view.games === 1 ? 'game' : 'games'} · {view.possessions.toLocaleString()} possessions ·
+          {view.independentPossessions.toLocaleString()} independent
         </Dialog.Description>
       </div>
       <Badge tone={view.sampleMet ? 'primary' : 'neutral'} class="ml-auto shrink-0">
-        {view.sampleMet ? 'Qualified sample' : 'Provisional'}
+        {view.inseparable
+          ? 'Inseparable rotation'
+          : view.sampleMet
+            ? 'Qualified sample'
+            : 'Provisional'}
       </Badge>
     </div>
   {/snippet}
@@ -67,10 +72,20 @@
         </dd>
       </div>
     </dl>
+    {#if view.inseparable}
+      <p class="text-xs text-muted-foreground">
+        This player shares nearly all recorded floor time with a teammate, so lineup results cannot
+        reliably separate their contributions. The estimate leans on the box-score prior.
+      </p>
+    {/if}
     <p class="text-xs text-muted-foreground">
       Impact estimates points added or lost per 100 possessions versus an average rotation player.
-      Season value applies that rate to all recorded possessions. Raw on/off compares team net
-      rating with the player on and off the floor in games they played.
+      Season value is cumulative (impact rate × recorded on-court possessions), not WAR or a share
+      of team scoring. Players overlap on every possession, so values are not additive and are not
+      reconciled to the team's net scoring margin; opponent and lineup context remain outside player
+      values. Raw on/off compares team net rating with the player on and off the floor in games they
+      played. Fewer than {FULL_COURT_IMPACT_MIN_POSSESSIONS} independent possessions leaves the estimate
+      provisional.
     </p>
   </div>
 </DialogShell>

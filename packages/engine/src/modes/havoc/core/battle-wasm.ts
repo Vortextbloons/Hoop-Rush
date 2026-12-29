@@ -274,8 +274,13 @@ function scratch(length: number): Float64Array {
 }
 
 const encoder = new TextEncoder();
+const encodedInternCache = new Map<string, Uint8Array>();
 function intern(handle: number, value: string): number {
-  const bytes = encoder.encode(value);
+  let bytes = encodedInternCache.get(value);
+  if (bytes === undefined) {
+    bytes = encoder.encode(value);
+    if (encodedInternCache.size < 4096) encodedInternCache.set(value, bytes);
+  }
   const capacity = battleKernel().battle_string_scratch_capacity();
   if (bytes.length > capacity) throw new Error('havoc battle: string table overflow');
   new Uint8Array(
@@ -426,9 +431,13 @@ function initializeBattle(
   }
 }
 
-function battleConstantFields(profile: EraSimulationProfile): number[] {
+const constantFieldsCache = new WeakMap<EraSimulationProfile, readonly number[]>();
+
+function battleConstantFields(profile: EraSimulationProfile): readonly number[] {
+  const cached = constantFieldsCache.get(profile);
+  if (cached !== undefined) return cached;
   const eraPoss = eraPossEstimatePerTrip(profile) ?? 1;
-  return [
+  const fields = [
     meanTripSeconds(profile),
     eraPoss,
     0.5 + (profile.parameters.assistAnchorRating - 50) / 100,
@@ -456,6 +465,8 @@ function battleConstantFields(profile: EraSimulationProfile): number[] {
     DEEP_FOUR_MAKE_SCALE,
     DEEP_FOUR_FT_MISS,
   ];
+  constantFieldsCache.set(profile, fields);
+  return fields;
 }
 
 interface PreparedSide {
@@ -481,9 +492,41 @@ const PARTICIPANT_RECORD_FIELDS = 50;
  * exactly those two cell ranges and nothing else.
  */
 interface TeamBlockTemplate {
-  readonly data: readonly number[];
+  readonly data: Float64Array;
   readonly turnoverStart: number;
   readonly foulStart: number;
+}
+
+const battleFoulCache = new WeakMap<
+  EraSimulationProfile,
+  WeakMap<SimulationPlayer, WeakMap<SimulationPlayer, Float64Array>>
+>();
+
+function battleShootingFoulRates(
+  shooter: SimulationPlayer,
+  defender: SimulationPlayer,
+  profile: EraSimulationProfile,
+): Float64Array {
+  let byShooter = battleFoulCache.get(profile);
+  if (byShooter === undefined) {
+    byShooter = new WeakMap();
+    battleFoulCache.set(profile, byShooter);
+  }
+  let byDefender = byShooter.get(shooter);
+  if (byDefender === undefined) {
+    byDefender = new WeakMap();
+    byShooter.set(shooter, byDefender);
+  }
+  let rates = byDefender.get(defender);
+  if (rates === undefined) {
+    rates = new Float64Array(SHOT_ZONES.length);
+    for (let z = 0; z < SHOT_ZONES.length; z += 1) {
+      const zone = SHOT_ZONES[z];
+      if (zone !== undefined) rates[z] = shootingFoulProbability(shooter, defender, zone, profile);
+    }
+    byDefender.set(defender, rates);
+  }
+  return rates;
 }
 
 /**
@@ -866,22 +909,21 @@ function buildBattleTeamBlock(
     encodeStruckTables(data, table, adjusted.prep, adjusted.pool, team.players, shooters);
   }
   if (recordTemplate !== undefined && adjusted === undefined) {
-    recordTemplate({ data: data.slice(), turnoverStart, foulStart });
+    recordTemplate({ data: Float64Array.from(data), turnoverStart, foulStart });
   }
   return data;
 }
 
 /**
- * Fast path for a cached template: copy the team's numbers and rewrite the two
- * regions that depend on the opponent. Produces exactly the array
- * `buildBattleTeamBlock` would have built, without re-deriving the team's
- * 5,799 team-local values.
+ * Fast path for a cached template: copy the team's numbers into Wasm scratch
+ * and rewrite the two regions that depend on the opponent. Produces exactly
+ * what `buildBattleTeamBlock` would have built, with zero heap allocation.
  */
-function applyTeamBlockTemplate(
+function applyTeamBlockTemplateToWasm(
   template: TeamBlockTemplate,
   prepared: PreparedSide,
   books: [PreparedSideResult, PreparedSideResult],
-): number[] {
+): Float64Array {
   const team = prepared.team;
   const defense = books[(1 - prepared.side) as 0 | 1];
   const defensePrep = defense.prepared.prep;
@@ -892,31 +934,33 @@ function applyTeamBlockTemplate(
     books[prepared.side].evidence.get(player);
   const variants = [evidenceOf, () => ALL_AUTHORITATIVE] as const;
 
-  const data = template.data.slice();
+  const data = scratch(template.data.length);
+  data.set(template.data);
+  const players = team.players;
   for (let variant = 0; variant < variantCount; variant += 1) {
-    const base = template.turnoverStart + variant * team.players.length;
-    team.players.forEach((player, index) => {
+    const base = template.turnoverStart + variant * players.length;
+    const ev = variants[variant];
+    for (let index = 0; index < players.length; index += 1) {
+      const player = players[index];
+      if (player === undefined) continue;
       data[base + index] = turnoverProbabilityFor(
         player,
         defensePrep.pressure,
         profile,
-        variants[variant]?.(player),
+        ev?.(player),
       );
-    });
+    }
   }
-  const shooters = defense.prepared.team.players.length;
-  for (let shooterIndex = 0; shooterIndex < team.players.length; shooterIndex += 1) {
-    const shooter = team.players[shooterIndex];
+  const defenders = defense.prepared.team.players;
+  const shooters = defenders.length;
+  for (let shooterIndex = 0; shooterIndex < players.length; shooterIndex += 1) {
+    const shooter = players[shooterIndex];
     if (shooter === undefined) continue;
     for (let defenderSlot = 0; defenderSlot < shooters; defenderSlot += 1) {
-      const defender = defense.prepared.team.players[defenderSlot];
+      const defender = defenders[defenderSlot];
       if (defender === undefined) continue;
-      for (let zoneIndex = 0; zoneIndex < SHOT_ZONES.length; zoneIndex += 1) {
-        const zone = SHOT_ZONES[zoneIndex];
-        if (zone === undefined) continue;
-        data[template.foulStart + (shooterIndex * shooters + defenderSlot) * 5 + zoneIndex] =
-          shootingFoulProbability(shooter, defender, zone, profile);
-      }
+      const rates = battleShootingFoulRates(shooter, defender, profile);
+      data.set(rates, template.foulStart + (shooterIndex * shooters + defenderSlot) * 5);
     }
   }
   return data;
@@ -1690,7 +1734,8 @@ export class HavocBattleWasmSimulation {
   private seconds = 720;
   private possessionId = 0;
   private books?: [PreparedSideResult, PreparedSideResult];
-  private normalBlocks?: [number[], number[]];
+  private normalBlocks?: [number[] | null, number[] | null];
+  private normalBlockTemplates?: [TeamBlockTemplate | null, TeamBlockTemplate | null];
   private struck: [number, number] = [-1, -1];
   private struckInstalled: [boolean, boolean] = [false, false];
 
@@ -1753,27 +1798,31 @@ export class HavocBattleWasmSimulation {
     preparedBooks[1].defensePrep = books[0].prepared.prep;
     for (const side of [0, 1] as const) {
       const prepared = preparedBooks[side];
-      const normal = this.battleTeamBlock(side, prepared, books);
-      this.normalBlocks ??= [[], []];
-      this.normalBlocks[side] = normal;
-      this.writeLayout(side, 0, normal);
+      this.installNormalBlock(side, prepared, books);
       this.struckInstalled[side] = false;
     }
   }
 
   /**
-   * Builds (or reuses) a side's normal layout block. Everything outside the
-   * turnover and shooting-foul regions is derived from this side alone, so the
-   * block is cached under the side's own content and reused across opponents,
-   * seeds, and games. Custom-RNG runs keep the full build because they register
+   * Builds (or reuses) a side's normal layout block. When a template hits, it
+   * writes directly into Wasm scratch so no 6,000-element JS array is
+   * allocated. Custom-RNG runs keep the full build because they register
    * pick-table offsets while writing.
    */
-  private battleTeamBlock(
+  private installNormalBlock(
     side: 0 | 1,
     prepared: PreparedSide,
     books: [PreparedSideResult, PreparedSideResult],
-  ): number[] {
-    if (collectPickTables) return buildBattleTeamBlock(prepared, books);
+  ): void {
+    this.normalBlocks ??= [null, null];
+    this.normalBlockTemplates ??= [null, null];
+    if (collectPickTables) {
+      const normal = buildBattleTeamBlock(prepared, books);
+      this.normalBlocks[side] = normal;
+      this.normalBlockTemplates[side] = null;
+      this.writeLayout(side, 0, normal);
+      return;
+    }
     const opposingCount = books[(1 - side) as 0 | 1].prepared.team.players.length;
     const changesEvidence = books[0].prepared.changesEvidence || books[1].prepared.changesEvidence;
     const key = [
@@ -1782,13 +1831,27 @@ export class HavocBattleWasmSimulation {
       changesEvidence ? 'e' : 'p',
     ].join('#');
     const template = readTeamBlockTemplate(key);
-    if (template !== undefined) return applyTeamBlockTemplate(template, prepared, books);
+    if (template !== undefined) {
+      const written = applyTeamBlockTemplateToWasm(template, prepared, books);
+      this.normalBlocks[side] = null;
+      this.normalBlockTemplates[side] = template;
+      const status = battleKernel().battle_install_layout(
+        this.init.handle,
+        side,
+        0,
+        written.length,
+      );
+      if (status !== 0) throw new Error(`havoc battle: layout install failed (${String(status)})`);
+      return;
+    }
     let recorded: TeamBlockTemplate | undefined;
     const normal = buildBattleTeamBlock(prepared, books, undefined, (value) => {
       recorded = value;
     });
     if (recorded !== undefined) storeTeamBlockTemplate(key, recorded);
-    return normal;
+    this.normalBlocks[side] = normal;
+    this.normalBlockTemplates[side] = recorded ?? null;
+    this.writeLayout(side, 0, normal);
   }
 
   private ensureStruckLayouts(): number {
@@ -1827,10 +1890,26 @@ export class HavocBattleWasmSimulation {
     });
     const struck = buildAdjustedSection(prepared, books, { prep: adjustedPrep, pool });
     const base = this.normalBlocks?.[side];
-    if (base === undefined) {
-      throw new Error('havoc battle: base layout is unavailable for the struck variant');
+    const template = this.normalBlockTemplates?.[side];
+    if (base !== undefined && base !== null) {
+      this.writeLayout(side, 1, [...base.slice(0, base.length - 2), ...struck]);
+      return;
     }
-    this.writeLayout(side, 1, [...base.slice(0, base.length - 2), ...struck]);
+    if (template !== undefined && template !== null) {
+      const written = applyTeamBlockTemplateToWasm(template, prepared, books);
+      const baseLen = written.length - 2;
+      const combined = scratch(baseLen + struck.length);
+      combined.set(struck, baseLen);
+      const status = battleKernel().battle_install_layout(
+        this.init.handle,
+        side,
+        1,
+        baseLen + struck.length,
+      );
+      if (status !== 0) throw new Error(`havoc battle: layout install failed (${String(status)})`);
+      return;
+    }
+    throw new Error('havoc battle: base layout is unavailable for the struck variant');
   }
 
   private writeLayout(side: 0 | 1, struck: 0 | 1, data: readonly number[]): void {
