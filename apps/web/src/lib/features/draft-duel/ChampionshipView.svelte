@@ -419,7 +419,7 @@
   );
 </script>
 
-{#snippet playerFace(playerId: PlayerId, displayName: string, size: 'sm' | 'md')}
+{#snippet playerFace(playerId: PlayerId, displayName: string, size: 'sm' | 'md' | 'fill')}
   {#if manifest && cards[playerId]?.playerExternalId}
     <PlayerFace
       player={faceOf(playerId)}
@@ -429,9 +429,11 @@
     />
   {:else}
     <span
-      class={size === 'md'
-        ? 'grid h-12 w-12 flex-none place-items-center rounded-lg bg-surface-3 font-display text-[0.85rem] font-extrabold text-muted-foreground'
-        : 'grid h-9 w-9 flex-none place-items-center rounded-md bg-surface-3 font-display text-[0.68rem] font-extrabold text-muted-foreground'}
+      class={size === 'fill'
+        ? 'grid h-full w-full flex-none place-items-center font-display text-2xl font-extrabold text-muted-foreground'
+        : size === 'md'
+          ? 'grid h-12 w-12 flex-none place-items-center rounded-lg bg-surface-3 font-display text-[0.85rem] font-extrabold text-muted-foreground'
+          : 'grid h-9 w-9 flex-none place-items-center rounded-md bg-surface-3 font-display text-[0.68rem] font-extrabold text-muted-foreground'}
     >
       {initialsOf(displayName)}
     </span>
@@ -520,7 +522,7 @@
       >
         {#snippet portrait()}
           {#if mvp !== null}
-            {@render playerFace(mvp.playerId, mvp.displayName, 'md')}
+            {@render playerFace(mvp.playerId, mvp.displayName, 'fill')}
           {/if}
         {/snippet}
       </MvpCard>

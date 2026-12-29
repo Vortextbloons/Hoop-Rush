@@ -490,7 +490,7 @@
                   <PlayerFace
                     player={mvpFace}
                     {manifest}
-                    size="md"
+                    size="fill"
                     fallbackInitials={mvp.playerName.slice(0, 2).toUpperCase()}
                   />
                 {/if}

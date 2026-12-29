@@ -95,7 +95,7 @@
           {/snippet}
           {#snippet portrait()}
             {#if card.candidate !== null}
-              <FullCourtPortrait player={card.candidate.player} {art} size="xl" eager />
+              <FullCourtPortrait player={card.candidate.player} {art} size="fill" eager />
             {/if}
           {/snippet}
         </MvpCard>

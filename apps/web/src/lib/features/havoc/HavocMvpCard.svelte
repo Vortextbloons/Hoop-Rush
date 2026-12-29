@@ -18,6 +18,7 @@
       playerId={mvp.playerId}
       playerVersionId={mvp.playerVersionId}
       displayName={mvp.displayName}
+      fill
     />
   {/snippet}
 </MvpCard>

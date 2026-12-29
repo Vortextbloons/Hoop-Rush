@@ -185,6 +185,7 @@
                 displayName={mvpPick.card.source.displayName}
                 franchiseId={mvpPick.card.source.franchiseId}
                 seasonKey={mvpPick.card.source.seasonKey}
+                fill
               />
             {/if}
           {/snippet}

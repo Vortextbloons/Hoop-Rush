@@ -69,7 +69,10 @@
         alt=""
         width={intrinsicSize}
         height={intrinsicSize}
-        class="h-full w-full origin-top scale-[1.2] object-cover object-top"
+        class={[
+          'h-full w-full origin-top object-cover object-top',
+          size === 'fill' ? 'scale-[1.08]' : 'scale-[1.2]',
+        ]}
         loading={eager ? 'eager' : 'lazy'}
         fetchpriority={eager ? 'high' : 'auto'}
         decoding="async"

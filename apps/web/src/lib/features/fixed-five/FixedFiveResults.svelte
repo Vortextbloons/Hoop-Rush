@@ -564,7 +564,7 @@
                   <PlayerFace
                     player={entry}
                     {manifest}
-                    size="md"
+                    size="fill"
                     fallbackInitials={entry.firstName[0]! + entry.lastName[0]!}
                   />
                 {/if}

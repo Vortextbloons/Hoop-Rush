@@ -19,6 +19,7 @@
     seasonKey,
     large = false,
     compact = false,
+    fill = false,
   }: {
     playerId?: string;
     playerVersionId?: string | null;
@@ -27,6 +28,7 @@
     seasonKey?: string | null;
     large?: boolean;
     compact?: boolean;
+    fill?: boolean;
   } = $props();
   let manifest = $state.raw<HoopRushManifest | null>(null);
   let faceIndex = $state.raw<PlayerFaceIndex | null>(null);
@@ -57,18 +59,24 @@
   });
 </script>
 
-<div class="h-player-art" class:large class:compact data-player-version={playerVersionId}>
+<div
+  class="h-player-art"
+  class:large
+  class:compact
+  class:fill
+  data-player-version={playerVersionId}
+>
   {#if manifest && player}
     <PlayerFace
       {manifest}
       {player}
-      size={compact ? 'sm' : 'xl'}
+      size={fill ? 'fill' : compact ? 'sm' : 'xl'}
       fallbackInitials={initialsOf(displayName)}
     />
   {:else}
     <span class="h-initials" aria-hidden="true">{initialsOf(displayName)}</span>
   {/if}
-  {#if manifest && team && !compact}
+  {#if manifest && team && !compact && !fill}
     <span class="h-team-crest">
       <TeamLogo
         {manifest}
@@ -103,6 +111,19 @@
   .compact {
     width: 36px;
     height: 36px;
+  }
+  .fill {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    border-radius: 9999px;
+  }
+  .fill :global(> div) {
+    border-radius: 9999px;
+  }
+  .fill .h-initials {
+    font-size: 1.25rem;
+    opacity: 0.75;
   }
   .compact .h-initials {
     font-size: 0.875rem;
