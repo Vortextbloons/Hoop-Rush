@@ -190,7 +190,6 @@ Every component forwards `class` and arbitrary attributes to its root.
 | `ResultHero.svelte`      | Large score with `tone="default \| champion \| defeat"`, optional `caption`, `meta`, `secondary`, and `badges`. |
 | `MvpCard.svelte`         | Player name, team, slot, up to four stats, optional `portrait` snippet, and `emptyCopy` when no player exists.  |
 | `ComparisonTable.svelte` | `rows` of `{ label, left, right, note?, highlight?, bold? }` with configurable column labels.                   |
-| `ScheduleGrid.svelte`    | Schedule cells (`upcoming \| win \| loss \| neutral`) with optional selection; `onselect(key)` fires.           |
 | `BoxScorePanel.svelte`   | Team scores plus optional per-period table; the default snippet holds the mode's own stat columns.              |
 | `SeriesRecap.svelte`     | Per-game score rows with W/L, optional OT flag and standout line; `onselect(gameNumber)` fires.                 |
 

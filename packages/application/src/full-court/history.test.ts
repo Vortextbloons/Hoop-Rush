@@ -67,7 +67,12 @@ test('returns null before finals finish and reconciles teamBonusPoints + Bench M
   // Bench scored 50 against 66 starter + 4 teamBonus = 120 team points; >=50 triggers Bench Mob.
   expect(first?.achievements).toContain('bench-mob');
   expect(first?.achievementEvidence?.['bench-mob']).toContain('Bench scored');
-  expect(first?.bench.gamesRecorded).toBeGreaterThan(0);
+  expect(first?.regularSeason).toMatchObject({
+    wins: CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
+    losses: 0,
+    pointDifferential: 30 * CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
+  });
+  expect(first?.bench.gamesRecorded).toBe(CAP_RUSH_CONFERENCE_GAMES_PER_TEAM);
   expect(first?.seasonFacts.teams).toHaveLength(30);
   expect(first?.seasonFacts.versions.catalogAssetHash).toMatch(/^[0-9a-f]{64}$/);
   expect(first?.seasonFacts.versions.profileDigest).toMatch(/^[0-9a-f]{64}$/);

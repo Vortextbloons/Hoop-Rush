@@ -6,6 +6,7 @@ import type {
 } from '@hoop-rush/data-contracts';
 import type { FullCourtCompletedGameFacts } from './report.ts';
 import {
+  buildFullCourtCompletedSeason,
   buildFullCourtSeasonStats,
   buildFullCourtSeasonSummary,
   type FullCourtSeriesFacts,
@@ -88,6 +89,24 @@ function regularScores(): FullCourtSeasonScore[] {
     );
   }
   return scores;
+}
+
+function regularScoresWithBench(): FullCourtSeasonScore[] {
+  return regularScores().map((score) => {
+    if (score.outcome.kind !== 'played') return score;
+    const userHome = score.homeTeamId === USER;
+    const userPoints = userHome ? score.outcome.homePoints : score.outcome.awayPoints;
+    const opponentPoints = userHome ? score.outcome.awayPoints : score.outcome.homePoints;
+    const userBench = score.slot === 2 ? 60 : 20;
+    const benchPoints = userHome ? { home: userBench, away: 10 } : { home: 10, away: userBench };
+    const starterPoints = userHome
+      ? { home: userPoints - userBench, away: opponentPoints - 10 }
+      : { home: opponentPoints - 10, away: userPoints - userBench };
+    return {
+      ...score,
+      outcome: { ...score.outcome, benchPoints, benchPlayers: { home: 4, away: 4 }, starterPoints },
+    };
+  });
 }
 
 function benchGame(input: {
@@ -426,6 +445,50 @@ describe('Full Court season completion summary', () => {
       comebackFromThreeOne: false,
     });
     expect(result.achievements).toEqual([]);
+  });
+});
+
+describe('Full Court completed season derivation', () => {
+  it('recovers bench facts from scores and agrees with standalone stats', () => {
+    const scores = regularScoresWithBench();
+    const completed = buildFullCourtCompletedSeason({
+      runId: 'run-1',
+      userTeamId: USER,
+      variant: 'standard',
+      regularScores: scores,
+      series: [comebackSeries()],
+    });
+
+    expect(completed.summary.regularSeason).toMatchObject({
+      wins: 60,
+      losses: 22,
+      playedGames: 79,
+      pointsFor: 7700,
+      pointsAgainst: 7310,
+      pointDifferential: 390,
+    });
+    expect(completed.summary.bench).toMatchObject({
+      gamesRecorded: 79,
+      gamesExpected: 86,
+      coverageComplete: false,
+      totalBenchPoints: 1620,
+      averageBenchPoints: 20.5,
+    });
+    expect(completed.summary.bench?.bestGame?.gameId).toBe('fc-2');
+    expect(completed.summary.achievements.map((achievement) => achievement.id)).toEqual([
+      'bench-mob',
+      'the-chess-match',
+    ]);
+    expect(completed.stats.regular).toEqual(completed.summary.regularSeason);
+    expect(completed.stats.bench).toEqual(completed.summary.bench);
+    expect(completed.stats.playoff).toEqual({ playedGames: 7, forfeitGames: 0 });
+
+    const standaloneStats = buildFullCourtSeasonStats({
+      userTeamId: USER,
+      regularScores: scores,
+      series: [comebackSeries()],
+    });
+    expect(completed.stats).toEqual(standaloneStats);
   });
 });
 

@@ -33,33 +33,6 @@
 
   let showAllOpponents = $state(false);
 
-  const FILM_FINDING_LABELS = {
-    'three-point-volume': 'Three-point volume',
-    'rim-oriented': 'Rim oriented',
-    'post-up-volume': 'Post-up volume',
-    'isolation-volume': 'Isolation volume',
-    'pick-and-roll-volume': 'Pick-and-roll volume',
-    'pressure-defense': 'Pressure defense',
-    'shot-blocking': 'Shot blocking',
-    'foul-prone': 'Foul prone',
-    'offensive-glass-pressure': 'Offensive glass pressure',
-  } as const;
-
-  const ZONE_LABELS = {
-    rim: 'Rim',
-    'short-mid': 'Short mid',
-    'long-mid': 'Long mid',
-    'corner-three': 'Corner 3',
-    'above-break-three': 'Above break',
-  } as const;
-
-  const USAGE_LABELS = {
-    low: 'Low',
-    balanced: 'Balanced',
-    high: 'High',
-    heavy: 'Heavy',
-  } as const;
-
   const WEAKNESS_LABELS: Readonly<Record<FullCourtOpponentWeaknessCode, string>> = {
     'no-spacing': 'No spacing',
     'thin-spacing': 'Thin spacing',

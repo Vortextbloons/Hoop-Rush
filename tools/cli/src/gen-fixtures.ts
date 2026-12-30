@@ -114,9 +114,6 @@ export function buildSensitivityFixture(fixtureId: string): SimFixture {
   }
   return fixture;
 }
-export function buildSensitivityFixtures(): SimFixture[] {
-  return SENSITIVITY_FIXTURE_IDS.map((id) => buildSensitivityFixture(id));
-}
 function main(): void {
   mkdirSync(FIXTURES_DIR, { recursive: true });
   write('equal.json', {

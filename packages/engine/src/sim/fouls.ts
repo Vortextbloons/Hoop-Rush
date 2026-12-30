@@ -45,11 +45,6 @@ export function expectedNonShootingFouls(profile: EraSimulationProfile): number 
     continuationPerCheck * continuationPerCheck * continuationPerCheck;
   return nsfPerTrip * continuationGeometric;
 }
-export function foulAvoidanceFactor(personalFouls: number): number {
-  const trouble = Math.max(0, personalFouls - ENGINE_CONSTANTS.foulTroubleStart);
-  const penalty = ENGINE_CONSTANTS.foulAvoidancePerFoulSquared * trouble * trouble;
-  return Math.max(ENGINE_CONSTANTS.foulAvoidanceFloor, 1 - penalty);
-}
 export function foulerWeights(defense: SimulationTeam): number[] {
   return defense.players.map((d) =>
     Math.max(

@@ -8,6 +8,7 @@ import {
 import {
   createFullCourtSeasonCheckpoint,
   fullCourtPlayoffView,
+  fullCourtStandings,
   type FullCourtPlayoffSeries,
 } from '@hoop-rush/engine';
 import {
@@ -20,6 +21,9 @@ import {
   fullCourtResultOf,
   fullCourtSeriesGames,
   fullCourtSimulationNotice,
+  fullCourtStandingsByTeam,
+  fullCourtTeamNameOf,
+  fullCourtTeamsById,
 } from './full-court-season-presenter';
 import { fullCourtTestPlayoffLock, fullCourtTestSeasonLock } from './full-court-test-support';
 
@@ -42,6 +46,54 @@ test('shows a double forfeit as a loss from either regular-season perspective', 
       opponentPoints: null,
     });
   }
+});
+
+test('rejects a result that does not include the user team', () => {
+  expect(() => fullCourtResultOf(game, 'nyg')).toThrow(
+    'Full Court result does not include the user team',
+  );
+});
+
+test('orients played scores and single forfeits with null forfeit points for the UI', () => {
+  const played: FullCourtPlayoffScore = {
+    ...game,
+    winnerTeamId: game.homeTeamId,
+    outcome: { kind: 'played', homePoints: 110, awayPoints: 98 },
+  };
+  expect(fullCourtResultOf(played, game.homeTeamId)).toMatchObject({
+    won: true,
+    forfeit: false,
+    userPoints: 110,
+    opponentPoints: 98,
+    scoreLabel: '110–98',
+  });
+  expect(fullCourtResultOf(played, game.awayTeamId)).toMatchObject({
+    won: false,
+    userPoints: 98,
+    opponentPoints: 110,
+    scoreLabel: '98–110',
+  });
+
+  const homeForfeit: FullCourtPlayoffScore = {
+    ...game,
+    outcome: { kind: 'forfeit', losingSides: ['home'] },
+  };
+  expect(fullCourtResultOf(homeForfeit, game.homeTeamId)).toMatchObject({
+    won: false,
+    forfeit: true,
+    doubleForfeit: false,
+    userPoints: null,
+    opponentPoints: null,
+    scoreLabel: 'Forfeit',
+    compactLabel: 'FF',
+  });
+  expect(fullCourtResultOf(homeForfeit, game.awayTeamId)).toMatchObject({
+    won: true,
+    forfeit: true,
+    userPoints: null,
+    opponentPoints: null,
+    scoreLabel: 'Opponent forfeit',
+  });
 });
 
 test('shows the recorded series winner even when the home team and away team both forfeit', () => {
@@ -73,6 +125,22 @@ const userFixtureOf = (slot: number) =>
     (game) =>
       game.slot === slot && (game.homeTeamId === userTeamId || game.awayTeamId === userTeamId),
   );
+
+describe('full court team and standings lookups', () => {
+  test('indexes teams by id and falls back to the id for unknown names', () => {
+    const teamsById = fullCourtTeamsById(lock.season.teams);
+    expect(teamsById.size).toBe(lock.season.teams.length);
+    expect(fullCourtTeamNameOf(teamsById, userTeamId)).toBe(teamNameOf(userTeamId));
+    expect(fullCourtTeamNameOf(teamsById, 'missing-team')).toBe('missing-team');
+  });
+
+  test('indexes both conference standings by team', () => {
+    const standings = fullCourtStandings(lock.season.teams, []);
+    const rowByTeam = fullCourtStandingsByTeam(standings);
+    expect(rowByTeam.size).toBe(lock.season.teams.length);
+    expect(rowByTeam.get(userTeamId)?.teamId).toBe(userTeamId);
+  });
+});
 
 describe('full court home controls', () => {
   test('offers the opening regular-season actions before any game is played', () => {

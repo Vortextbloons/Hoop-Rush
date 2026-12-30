@@ -5,6 +5,7 @@ import {
   HOOP_RUSH_DATABASE_STORES,
   HOOP_RUSH_DATABASE_STORES_V15,
   HOOP_RUSH_DATABASE_STORES_V24,
+  HOOP_RUSH_DATABASE_STORES_V25,
   HOOP_RUSH_DATABASE_STORES_V33,
   HoopRushDatabase,
 } from './dexie.ts';
@@ -15,6 +16,30 @@ import {
 } from '../testing/repo-test-support.ts';
 
 const LEGACY_DATABASE_NAME = 'hoop-rush-saves';
+/** The retired Hoop Legacy store specs a representative v30 database carries. */
+const HOOP_LEGACY_V30_STORES: Record<string, string> = {
+  hoopLegacyUniverses: 'universeId',
+  hoopLegacyGameFacts: '[universeId+fixtureId], universeId, [universeId+scheduleOrder]',
+  hoopLegacyCommands: 'commandId, universeId',
+  hoopLegacyDrafts: '[universeId+draftId], universeId',
+  hoopLegacySeasons: 'universeId',
+  hoopLegacyPlayoffGames: '[universeId+gameId], universeId, [universeId+seasonKey]',
+  hoopLegacySeasonSummaries: '[universeId+seasonKey], universeId',
+  hoopLegacySeasonEditions: '[universeId+seasonKey], universeId',
+  hoopLegacyUniverseLibrary: 'universeId, updatedAtIso',
+};
+const HOOP_LEGACY_V30_ROWS: Record<string, Record<string, unknown>> = {
+  hoopLegacyUniverses: { universeId: 'legacy-universe' },
+  hoopLegacyGameFacts: { universeId: 'legacy-universe', fixtureId: 'fixture-1' },
+  hoopLegacyCommands: { commandId: 'legacy-command', universeId: 'legacy-universe' },
+  hoopLegacyDrafts: { universeId: 'legacy-universe', draftId: 'draft-1' },
+  hoopLegacySeasons: { universeId: 'legacy-universe' },
+  hoopLegacyPlayoffGames: { universeId: 'legacy-universe', gameId: 'game-1' },
+  hoopLegacySeasonSummaries: { universeId: 'legacy-universe', seasonKey: '2026' },
+  hoopLegacySeasonEditions: { universeId: 'legacy-universe', seasonKey: '2026' },
+  hoopLegacyUniverseLibrary: { universeId: 'legacy-universe' },
+};
+
 const PROFILE_TABLES = new Set([
   'profiles',
   'archivedProfiles',
@@ -158,6 +183,54 @@ describe('storage namespace', () => {
     });
     expect(await current.table('profileGames').get('v33-game')).toBeDefined();
     expect(await current.capRushLeagueGames.count()).toBe(1);
+    current.close();
+  });
+
+  it('physically drops the retired Hoop Legacy stores on the v30-to-current upgrade', async () => {
+    resetIndexedDb();
+    const name = testDatabaseName('v30-hoop-legacy-upgrade');
+    const old = new Dexie(name);
+    old.version(30).stores({ ...HOOP_RUSH_DATABASE_STORES_V25, ...HOOP_LEGACY_V30_STORES });
+    await old.open();
+    for (const tableName of Object.keys(HOOP_LEGACY_V30_STORES)) {
+      expect(old.tables.map((table) => table.name)).toContain(tableName);
+      await old.table(tableName).put(HOOP_LEGACY_V30_ROWS[tableName]);
+    }
+    await old.table('profiles').put({ id: 'v30-profile', displayName: 'V30 Profile' });
+    await old.table('profileSelection').put({ id: 'selection', profileId: 'v30-profile' });
+    await old.table('havocActiveRuns').put({ recordId: 'active', runId: 'supported-run' });
+    await old.table('fullCourtDrafts').put({ runId: 'full-court-run' });
+    await old.table('fullCourtSeasonCheckpoints').put({ runId: 'full-court-run' });
+    old.close();
+
+    const current = new HoopRushDatabase(name);
+    await current.open();
+    expect(current.verno).toBe(34);
+    const declaredNames = current.tables.map((table) => table.name);
+    // backendDB() is the underlying IndexedDB database, including any
+    // stores Dexie no longer declares.
+    const underlyingStoreNames = current.backendDB().objectStoreNames;
+    expect(underlyingStoreNames.contains('profiles')).toBe(true);
+    expect(underlyingStoreNames.contains('havocActiveRuns')).toBe(true);
+    for (const tableName of Object.keys(HOOP_LEGACY_V30_STORES)) {
+      expect(declaredNames).not.toContain(tableName);
+      expect(underlyingStoreNames.contains(tableName)).toBe(false);
+    }
+    expect(await current.table('profiles').get('v30-profile')).toEqual({
+      id: 'v30-profile',
+      displayName: 'V30 Profile',
+    });
+    expect(await current.table('profileSelection').get('selection')).toEqual({
+      id: 'selection',
+      profileId: 'v30-profile',
+    });
+    expect(await current.table('havocActiveRuns').get('active')).toEqual({
+      recordId: 'active',
+      runId: 'supported-run',
+    });
+    // The existing v31 policy clears Full Court saves and keeps the rest.
+    expect(await current.fullCourtDrafts.count()).toBe(0);
+    expect(await current.fullCourtSeasonCheckpoints.count()).toBe(0);
     current.close();
   });
 

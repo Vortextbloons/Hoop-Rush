@@ -24,8 +24,17 @@ import { validateLeagueSchedule } from '../../league/schedule.ts';
 import { ENGINE_VERSION } from '../../sim/constants.ts';
 import type { EngineContext } from '../../sim/kernel.ts';
 import { withFullCourtCoaching } from './coaching.ts';
-import { checkFullCourtGameResult, FULL_COURT_SEED_VERSION } from './game.ts';
-import { runFullCourtGameWithHealth, type FullCourtGameHealthOutcome } from './health.ts';
+import {
+  checkFullCourtGameResult,
+  FULL_COURT_SEED_VERSION,
+  type FullCourtGameInput,
+  type FullCourtTeamGameInput,
+} from './game.ts';
+import {
+  runFullCourtGameWithHealth,
+  type FullCourtGameHealthOptions,
+  type FullCourtGameHealthOutcome,
+} from './health.ts';
 import { FULL_COURT_INJURY_VERSION } from './injuries.ts';
 import type { FullCourtLeagueGame } from './league.ts';
 import {
@@ -245,70 +254,87 @@ function validatedSlotContext(
   return { kind: 'ready', checkpoint, slot, entries, userFixture, userSide };
 }
 
-function playSlotFixture(
-  lock: FullCourtSeasonLock,
-  checkpoint: FullCourtSeasonCheckpoint,
-  fixture: FullCourtLeagueGame,
-  isUserGame: boolean,
-  userSide: 'home' | 'away',
+/**
+ * Phase-neutral inputs for one Full Court fixture. The caller supplies the
+ * game input, the user side (null for an AI game), whether its insurance and
+ * film charges are currently available, and its health context; everything
+ * that follows from there is shared between the regular season and playoffs.
+ */
+export interface FullCourtFixtureRunInput {
+  readonly gameId: string;
+  readonly dayOffset: number;
+  readonly input: FullCourtGameInput;
+  readonly userSide: 'home' | 'away' | null;
+  readonly insuranceAvailable: boolean;
+  readonly filmAvailable: boolean;
+  readonly health: FullCourtGameHealthOptions['health'];
+  readonly healthValidated?: boolean;
+  readonly injuryProfiles?: FullCourtGameHealthOptions['injuryProfiles'];
+  readonly futureGameDays?: FullCourtGameHealthOptions['futureGameDays'];
+  readonly opponentPlanningSide?: 'home' | 'away';
+  /** Applied after coaching and perk effects, so playoff adjustments stay last. */
+  readonly afterPerkTeamEffects?: (team: FullCourtTeamGameInput) => FullCourtTeamGameInput;
+  readonly accountingErrorPrefix: string;
+}
+
+export type FullCourtFixtureRunOutcome =
+  | { readonly kind: 'decision'; readonly reason: 'rest-conflict' | 'confirm-forfeit' }
+  | {
+      readonly kind: 'resolved';
+      readonly game: ResolvedGame;
+      readonly outcome: FullCourtSeasonScore['outcome'];
+    };
+
+export function playFullCourtFixture(
+  run: FullCourtFixtureRunInput,
   context: EngineContext,
   options: FullCourtSeasonSlotOptions,
-): FullCourtGameHealthOutcome {
-  const { season } = lock;
-  const input = fullCourtRegularSeasonGameInput(season, fixture.gameId);
-  const opponentSide = userSide === 'home' ? 'away' : 'home';
-  const insuranceAvailable =
-    isUserGame &&
-    options.perkEffects?.insurance === true &&
-    fullCourtInsuranceAvailable(checkpoint.perkRuntime?.insuranceUsedSlot, fixture.slot);
-  const filmAvailable =
-    isUserGame &&
-    options.perkEffects?.filmExploit !== undefined &&
-    fullCourtFilmAvailable(checkpoint.perkRuntime?.filmUsedSlot, fixture.slot);
-  const perkEffects: FullCourtPerkEffects | undefined = isUserGame
-    ? {
-        ...options.perkEffects,
-        ...(options.perkEffects?.homeFortress === true && userSide === 'home'
-          ? { homeFortress: true }
-          : { homeFortress: false }),
-        insurance: insuranceAvailable,
-        ...(filmAvailable ? {} : { filmExploit: undefined }),
-      }
-    : undefined;
-  const game = isUserGame
-    ? {
-        ...input,
-        [userSide]: withFullCourtPerkTeamEffects(
-          withFullCourtCoaching(input[userSide], {
-            rotation: options.rotation,
-            tactics: options.tactics,
-            rules: options.rules,
-            hierarchy: options.hierarchy,
-          }),
-          perkEffects,
-          'user',
-        ),
-        [opponentSide]: withFullCourtPerkTeamEffects(input[opponentSide], perkEffects, 'opponent'),
-      }
-    : input;
-  return runFullCourtGameWithHealth(game, fixture.dayOffset, context, {
-    health: {
-      home: checkpoint.healthByTeam[fixture.homeTeamId],
-      away: checkpoint.healthByTeam[fixture.awayTeamId],
-    },
-    healthValidated: true,
-    ...(lock.injuryProfiles === undefined
+): FullCourtFixtureRunOutcome {
+  const { userSide } = run;
+  const perkEffects: FullCourtPerkEffects | undefined =
+    userSide === null
+      ? undefined
+      : {
+          ...options.perkEffects,
+          homeFortress: options.perkEffects?.homeFortress === true && userSide === 'home',
+          insurance: run.insuranceAvailable,
+          ...(run.filmAvailable ? {} : { filmExploit: undefined }),
+        };
+  const coaching = {
+    rotation: options.rotation,
+    tactics: options.tactics,
+    rules: options.rules,
+    hierarchy: options.hierarchy,
+  };
+  const prepareTeam = (
+    team: FullCourtTeamGameInput,
+    side: 'home' | 'away',
+  ): FullCourtTeamGameInput => {
+    const coached = side === userSide ? withFullCourtCoaching(team, coaching) : team;
+    const perked = withFullCourtPerkTeamEffects(
+      coached,
+      perkEffects,
+      side === userSide ? 'user' : 'opponent',
+    );
+    return run.afterPerkTeamEffects === undefined ? perked : run.afterPerkTeamEffects(perked);
+  };
+  const gameInput: FullCourtGameInput = {
+    ...run.input,
+    home: prepareTeam(run.input.home, 'home'),
+    away: prepareTeam(run.input.away, 'away'),
+  };
+  const game = runFullCourtGameWithHealth(gameInput, run.dayOffset, context, {
+    health: run.health,
+    ...(run.healthValidated === true ? { healthValidated: true } : {}),
+    ...(run.injuryProfiles === undefined
+      ? {}
+      : { injuryProfiles: run.injuryProfiles, futureGameDays: run.futureGameDays }),
+    ...(userSide === null
       ? {}
       : {
-          injuryProfiles: lock.injuryProfiles,
-          futureGameDays: {
-            home: fullCourtFutureDaysOf(season, fixture, fixture.homeTeamId),
-            away: fullCourtFutureDaysOf(season, fixture, fixture.awayTeamId),
-          },
-        }),
-    ...(isUserGame
-      ? {
-          opponentPlanningSide: opponentSide,
+          ...(run.opponentPlanningSide === undefined
+            ? {}
+            : { opponentPlanningSide: run.opponentPlanningSide }),
           restingPlayerIds: { [userSide]: options.restingPlayerIds },
           // Summaries need compact lineup facts, not a playback tape. The tape
           // is built only when a watched replay was requested.
@@ -321,9 +347,87 @@ function playSlotFixture(
                   [userSide]: fullCourtPerkHealth(perkEffects, 'user', userSide === 'home'),
                 },
               }),
-        }
-      : {}),
+        }),
   });
+  if (game.kind === 'rest-conflict') return { kind: 'decision', reason: 'rest-conflict' };
+  if (
+    game.kind === 'forfeit' &&
+    userSide !== null &&
+    game.sides.includes(userSide) &&
+    options.acceptForfeit !== true
+  ) {
+    return { kind: 'decision', reason: 'confirm-forfeit' };
+  }
+  if (game.kind === 'played') {
+    const failures = checkFullCourtGameResult(game.result);
+    if (failures.length > 0) {
+      throw new Error(`${run.accountingErrorPrefix}${failures.join(', ')}`);
+    }
+  }
+  const userLineups =
+    userSide !== null && game.kind === 'played' && game.lineupFacts != null
+      ? buildFullCourtGameLineupsFromFacts({
+          kind: 'played',
+          gameId: run.gameId,
+          userSide,
+          result: game.result,
+          facts: game.lineupFacts,
+        })
+      : undefined;
+  return {
+    kind: 'resolved',
+    game:
+      userSide !== null && game.kind === 'played' && options.record !== true
+        ? { ...game, tape: null }
+        : game,
+    outcome: fullCourtScoreOutcome(game, userSide !== null, userLineups, true, {}),
+  };
+}
+
+function playSlotFixture(
+  lock: FullCourtSeasonLock,
+  checkpoint: FullCourtSeasonCheckpoint,
+  fixture: FullCourtLeagueGame,
+  isUserGame: boolean,
+  userSide: 'home' | 'away',
+  context: EngineContext,
+  options: FullCourtSeasonSlotOptions,
+): FullCourtFixtureRunOutcome {
+  const { season } = lock;
+  return playFullCourtFixture(
+    {
+      gameId: fixture.gameId,
+      dayOffset: fixture.dayOffset,
+      input: fullCourtRegularSeasonGameInput(season, fixture.gameId),
+      userSide: isUserGame ? userSide : null,
+      insuranceAvailable:
+        isUserGame &&
+        options.perkEffects?.insurance === true &&
+        fullCourtInsuranceAvailable(checkpoint.perkRuntime?.insuranceUsedSlot, fixture.slot),
+      filmAvailable:
+        isUserGame &&
+        options.perkEffects?.filmExploit !== undefined &&
+        fullCourtFilmAvailable(checkpoint.perkRuntime?.filmUsedSlot, fixture.slot),
+      health: {
+        home: checkpoint.healthByTeam[fixture.homeTeamId],
+        away: checkpoint.healthByTeam[fixture.awayTeamId],
+      },
+      healthValidated: true,
+      ...(lock.injuryProfiles === undefined
+        ? {}
+        : {
+            injuryProfiles: lock.injuryProfiles,
+            futureGameDays: {
+              home: fullCourtFutureDaysOf(season, fixture, fixture.homeTeamId),
+              away: fullCourtFutureDaysOf(season, fixture, fixture.awayTeamId),
+            },
+          }),
+      opponentPlanningSide: isUserGame ? (userSide === 'home' ? 'away' : 'home') : undefined,
+      accountingErrorPrefix: `Full Court game ${fixture.gameId} failed accounting: `,
+    },
+    context,
+    options,
+  );
 }
 
 function appliedPerkRuntime(
@@ -354,42 +458,6 @@ function appliedPerkRuntime(
   return next;
 }
 
-function userLineupsOf(
-  game: FullCourtGameHealthOutcome,
-  gameId: string,
-  userSide: 'home' | 'away',
-): ReturnType<typeof buildFullCourtGameLineupsFromFacts> | undefined {
-  if (game.kind !== 'played' || game.lineupFacts == null) return undefined;
-  return buildFullCourtGameLineupsFromFacts({
-    kind: 'played',
-    gameId,
-    userSide,
-    result: game.result,
-    facts: game.lineupFacts,
-  });
-}
-
-function checkedScoreFor(
-  fixture: FullCourtLeagueGame,
-  game: FullCourtGameHealthOutcome,
-  isUserGame: boolean,
-  userLineups: ReturnType<typeof buildFullCourtGameLineupsFromFacts> | undefined,
-): FullCourtSeasonScore {
-  if (game.kind === 'rest-conflict') throw new Error(`Invalid AI rotation for ${fixture.gameId}`);
-  if (game.kind === 'played') {
-    const failures = checkFullCourtGameResult(game.result);
-    if (failures.length > 0) {
-      throw new Error(
-        `Full Court game ${fixture.gameId} failed accounting: ${failures.join(', ')}`,
-      );
-    }
-  }
-  return fullCourtSeasonScoreSchema.parse({
-    ...fixture,
-    outcome: fullCourtScoreOutcome(game, isUserGame, userLineups, true, {}),
-  });
-}
-
 export function simulateFullCourtUserSlot(
   lock: FullCourtSeasonLock,
   previous: FullCourtSeasonCheckpoint,
@@ -407,34 +475,22 @@ function playUserSlot(
   context: EngineContext,
   options: FullCourtSeasonSlotOptions,
 ): FullCourtUserSlotOutcome {
-  const userGame = playSlotFixture(lock, checkpoint, userFixture, true, userSide, context, options);
-  if (userGame.kind === 'rest-conflict') {
-    return { kind: 'decision', reason: 'rest-conflict', fixture: userFixture };
+  const userRun = playSlotFixture(lock, checkpoint, userFixture, true, userSide, context, options);
+  if (userRun.kind === 'decision') {
+    return { kind: 'decision', reason: userRun.reason, fixture: userFixture };
   }
-  if (
-    userGame.kind === 'forfeit' &&
-    userGame.sides.includes(userSide) &&
-    options.acceptForfeit !== true
-  ) {
-    return { kind: 'decision', reason: 'confirm-forfeit', fixture: userFixture };
-  }
-  const userLineups = userLineupsOf(userGame, userFixture.gameId, userSide);
-  const userScore = checkedScoreFor(userFixture, userGame, true, userLineups);
-  const perkRuntime = appliedPerkRuntime(checkpoint, userGame, userSide, slot, options);
+  const perkRuntime = appliedPerkRuntime(checkpoint, userRun.game, userSide, slot, options);
   return {
     kind: 'user-ready',
     slot,
     userGameId: userFixture.gameId,
-    userScore,
+    userScore: fullCourtSeasonScoreSchema.parse({ ...userFixture, outcome: userRun.outcome }),
     healthByTeam: {
-      [userFixture.homeTeamId]: userGame.health.home,
-      [userFixture.awayTeamId]: userGame.health.away,
+      [userFixture.homeTeamId]: userRun.game.health.home,
+      [userFixture.awayTeamId]: userRun.game.health.away,
     },
     ...(perkRuntime === undefined ? {} : { perkRuntime }),
-    userGame:
-      userGame.kind === 'played' && options.record !== true
-        ? { ...userGame, tape: null }
-        : userGame,
+    userGame: userRun.game,
   };
 }
 
@@ -469,11 +525,11 @@ function playAiFixtures(
   const healthByTeam: FullCourtSeasonCheckpoint['healthByTeam'] = {};
   const scores: FullCourtSeasonScore[] = [];
   for (const fixture of fixtures) {
-    const game = playSlotFixture(lock, checkpoint, fixture, false, userSide, context, {});
-    if (game.kind === 'rest-conflict') throw new Error(`Invalid AI rotation for ${fixture.gameId}`);
-    healthByTeam[fixture.homeTeamId] = game.health.home;
-    healthByTeam[fixture.awayTeamId] = game.health.away;
-    scores.push(checkedScoreFor(fixture, game, false, undefined));
+    const run = playSlotFixture(lock, checkpoint, fixture, false, userSide, context, {});
+    if (run.kind === 'decision') throw new Error(`Invalid AI rotation for ${fixture.gameId}`);
+    healthByTeam[fixture.homeTeamId] = run.game.health.home;
+    healthByTeam[fixture.awayTeamId] = run.game.health.away;
+    scores.push(fullCourtSeasonScoreSchema.parse({ ...fixture, outcome: run.outcome }));
   }
   return { scores, healthByTeam };
 }

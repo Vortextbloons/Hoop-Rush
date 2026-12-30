@@ -4,7 +4,6 @@ import type {
   SimulationTeam,
 } from '@hoop-rush/data-contracts';
 import { expectedNonShootingFouls } from './fouls.ts';
-import type { Rng } from './rng.ts';
 import type { HavocEvidence } from './havoc-runtime.ts';
 import { ENGINE_CONSTANTS } from './constants.ts';
 export function defenderPressure(defender: SimulationPlayer): number {
@@ -70,9 +69,6 @@ export function stealProbability(stealAbility: number, profile: EraSimulationPro
     ((profile.parameters.stealShareOfTurnovers * totalRate) / eligible) *
     (1 + (stealAbility - ENGINE_CONSTANTS.stealNeutralAbility) / 100);
   return Math.min(0.9, Math.max(0.3, p));
-}
-export function isSteal(rng: Rng, stealAbility: number, profile: EraSimulationProfile): boolean {
-  return rng.chance(stealProbability(stealAbility, profile));
 }
 export function stealerWeights(defense: SimulationTeam): number[] {
   return defense.players.map((d) =>

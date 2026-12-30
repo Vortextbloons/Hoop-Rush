@@ -73,9 +73,10 @@ Record-level schemas live here; domain schemas live in
 - **Validate on read**: records parse with Zod at read time, and reconciliation
   audits detect drift. Do not silently accept malformed records.
 - **Shared repository helpers**: `repositories/support.ts` owns record
-  envelopes, parse helpers, scoped compound-index reads and deletes, command
-  receipt comparison, command-row dedupe planning, verified-preserving result
-  upserts, and revision/digest guards; it also owns version-literal
+  envelopes, parse helpers, scoped compound-index reads and deletes, canonical
+  JSON equality (`canonicalEquals`, also used for command receipts),
+  command-row dedupe planning, verified-preserving result upserts, and
+  revision/digest guards; it also owns version-literal
   diagnostics and versioned record parsing (`parseVersionedRecord`), which
   classify stale-format saves as `unsupported` instead of `corrupt`.
   `repositories/save-envelope.ts` owns the

@@ -41,8 +41,8 @@ schemas live here; domain schemas stay in `@hoop-rush/data-contracts`. See
 - **Validate on read**: records parse with Zod at read time. Readers raise
   unsupported-version errors and never silently rewrite a record.
 - `repositories/support.ts` owns shared record envelopes, parse helpers, scoped
-  compound-index reads and deletes, command receipt comparison, and
-  revision/digest guards.
+  compound-index reads and deletes, canonical JSON equality (including command
+  receipt comparison), and revision/digest guards.
 - `repositories/save-envelope.ts` owns the order and preconditions of a save
   commit: envelope version checks, stored-command reads, replay classification,
   and the compact progress summary. It does not own commit *contents*; table

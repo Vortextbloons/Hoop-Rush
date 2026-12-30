@@ -60,7 +60,6 @@ import {
 import {
   assertSaveSchemaVersion,
   canonicalEquals,
-  commandReceiptMatches,
   getParsedRecord,
   loadActiveRunId as loadActivePointerRunId,
   parseRecord,
@@ -198,7 +197,7 @@ export class DexieFullCourtDraftRepository {
       (value) => parseDraftRecord(fullCourtDraftCommandRecordSchema, value),
     );
     if (row === null) return null;
-    if (!commandReceiptMatches(row.command, command)) {
+    if (!canonicalEquals(row.command, command)) {
       throw new SaveConflictError(
         `Full Court command ${command.commandId} was reused with a different payload`,
       );

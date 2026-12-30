@@ -185,11 +185,12 @@ export const HOOP_RUSH_DATABASE_STORES_V25: Record<string, string> = {
  * `hoopLegacyDrafts`, `hoopLegacySeasons`, `hoopLegacyPlayoffGames`,
  * `hoopLegacySeasonSummaries`, `hoopLegacySeasonEditions`, and
  * `hoopLegacyUniverseLibrary`, formerly Dexie versions 26-30), so fresh
- * databases never create them and no code reads them. Omitting a store does
- * not drop it, though: a database that already carries those tables keeps
- * them as unused stores until an explicit `null` tombstone in a future
- * version removes them. This published v32 spec is deliberately left
- * unchanged rather than retroactively rewritten with tombstones.
+ * databases never create them and no code reads them. Dexie drops every
+ * object store absent from an upgrading version's schema, so omitting these
+ * stores deletes the tables (and their rows) when a pre-v31 database upgrades
+ * through v31; an explicit `null` is only the spelled-out form of the same
+ * deletion. This published v32 spec is deliberately left unchanged rather
+ * than retroactively rewritten.
  */
 export const HOOP_RUSH_DATABASE_STORES_V32: Record<string, string> = {
   ...HOOP_RUSH_DATABASE_STORES_V25,
@@ -213,8 +214,9 @@ export const HOOP_RUSH_DATABASE_STORES_V33: Record<string, string> = {
  */
 export const HOOP_RUSH_DATABASE_STORES_V34: Record<string, string | null> = {
   ...HOOP_RUSH_DATABASE_STORES_V33,
-  // Dexie keeps a store omitted from a later version; only an explicit
-  // null drops the table created by the version-15/24 layouts.
+  // Dexie deletes a store absent from a later version's schema during
+  // upgrade; the explicit nulls spell out the tables created by the
+  // version-15/24 layouts that v34 drops.
   capRushLeagueResults: null,
   capRushLeagueAggregates: null,
 };
@@ -320,7 +322,8 @@ export class HoopRushDatabase extends Dexie {
     // behavior; version 25 drops every older game-mode save while preserving
     // the profile stores. Version 31 drops old Full Court saves. Version 32
     // stops declaring the retired Hoop Legacy tables (see the v32 layout note
-    // above); it does not physically drop tables a pre-v31 database carries.
+    // above), which makes Dexie physically drop those tables — rows included —
+    // when a pre-v31 database upgrades through v31.
     this.version(15)
       .stores(HOOP_RUSH_DATABASE_STORES_V15)
       .upgrade((transaction) =>

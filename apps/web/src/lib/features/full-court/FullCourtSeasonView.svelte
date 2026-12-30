@@ -17,7 +17,6 @@
     type FullCourtCatalogIndex,
     type FullCourtSeasonLock,
   } from '@hoop-rush/engine';
-  import { franchiseIdentityOf } from '#lib/branding.js';
   import { recordLabel } from '#lib/format.js';
   import LeagueScoringPanel from '#lib/components/basketball/LeagueScoringPanel.svelte';
   import LeagueStandings from '#lib/components/basketball/LeagueStandings.svelte';
@@ -48,6 +47,8 @@
     fullCourtHomeControls,
     fullCourtNextUserFixture,
     fullCourtResultOf,
+    fullCourtStandingsByTeam,
+    fullCourtTeamsById,
     fullCourtUserSchedule,
     type FullCourtAdvanceOptions,
     type FullCourtHomeAction,
@@ -124,7 +125,7 @@
    */
   let scoutSheetOpen = $state(false);
 
-  const teamsById = $derived(new Map(lock.season.teams.map((team) => [team.teamId, team])));
+  const teamsById = $derived(fullCourtTeamsById(lock.season.teams));
   const userTeamId = $derived(lock.season.userTeamId);
   const userTeam = $derived(teamsById.get(userTeamId) ?? null);
   const userTeamName = $derived(userTeam?.displayName ?? userTeamId);
@@ -162,9 +163,7 @@
     }
     return { pointsFor, pointsAgainst, playedGames, pointDifferential: pointsFor - pointsAgainst };
   });
-  const rowByTeam = $derived(
-    new Map([...standings.west, ...standings.east].map((row) => [row.teamId, row])),
-  );
+  const rowByTeam = $derived(fullCourtStandingsByTeam(standings));
   const selectedTeam = $derived(
     selectedTeamId === null ? null : (teamsById.get(selectedTeamId) ?? null),
   );
@@ -173,11 +172,7 @@
   );
   const userRow = $derived(rowByTeam.get(userTeamId) ?? null);
   const recordText = $derived(recordLabel(userRow?.wins ?? 0, userRow?.losses ?? 0));
-  const userIdentity = $derived(
-    manifestState.manifest === null
-      ? null
-      : franchiseIdentityOf(manifestState.manifest, userTeamId),
-  );
+  const userIdentity = $derived(manifestState.identityOf(userTeamId));
   const userConferenceName = $derived(
     userRow === null ? null : CAP_RUSH_CONFERENCE_NAMES[userRow.conference],
   );
@@ -203,7 +198,7 @@
   );
 
   function opponentTeamOf(opponentId: string): TeamIdentity | null {
-    const identity = identityOf(opponentId);
+    const identity = manifestState.identityOf(opponentId);
     if (identity === null) return null;
     return {
       teamId: identity.franchiseId,
@@ -353,10 +348,6 @@
     }),
   );
 
-  function teamName(teamId: string): string {
-    return teamsById.get(teamId)?.displayName ?? teamId;
-  }
-
   function runHomeAction(action: FullCourtHomeAction): void {
     if (busy || pendingForfeit) return;
     if (action.kind === 'start-playoffs') {
@@ -376,12 +367,6 @@
     };
   });
 
-  function identityOf(teamId: string) {
-    return manifestState.manifest === null
-      ? null
-      : franchiseIdentityOf(manifestState.manifest, teamId);
-  }
-
   function signed(value: number): string {
     return value > 0 ? `+${String(value)}` : String(value);
   }
@@ -398,7 +383,7 @@
 
 {#snippet gameInspector()}
   {#if selectedCell !== null && selectedCalendarGame !== null}
-    {@const opponentIdentity = identityOf(selectedCell.opponentId)}
+    {@const opponentIdentity = manifestState.identityOf(selectedCell.opponentId)}
     <div
       class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line-soft pt-3"
       aria-label="Selected game"

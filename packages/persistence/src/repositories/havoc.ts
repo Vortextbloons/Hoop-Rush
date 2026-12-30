@@ -67,7 +67,6 @@ import {
 } from './save-envelope.ts';
 import {
   canonicalEquals,
-  commandReceiptMatches,
   compoundRangeRows,
   deleteWhereEquals,
   getParsedRecord,
@@ -627,11 +626,11 @@ export class DexieHavocRepository {
          */
         matches: (row, incoming) => {
           if (incoming.command !== null && row.command !== null) {
-            return commandReceiptMatches(incoming.command, row.command);
+            return canonicalEquals(incoming.command, row.command);
           }
           return (
             row.outcomeDigest === incoming.outcomeDigest ||
-            commandReceiptMatches(row.result, incoming.result)
+            canonicalEquals(row.result, incoming.result)
           );
         },
       });
@@ -759,29 +758,14 @@ export class DexieHavocRepository {
       for (const commit of commits) {
         const existing = await this.readCommandRow(commit.result.commandId);
         if (existing === null) continue;
-        const replay = classifyAdvance({
-          stored: existing,
-          incoming: commit,
-          expectedHead: commit.result.revisionBefore,
-          currentHead: existing.result.revisionBefore,
-          payloadOf: (row) => [row.command, row.result],
-          incomingPayloadOf: (incoming) => [incoming.command, incoming.result],
-          resultOf: (row) => row.result,
-          matches: (row, incoming) =>
-            commandReceiptMatches(row.command, incoming.command) &&
-            commandReceiptMatches(row.result, incoming.result),
-        });
-        if (replay.kind === 'new') {
-          throw integrityError(`stored command ${commit.result.commandId} disappeared`);
-        }
-        if (replay.kind === 'conflict') {
+        if (
+          !canonicalEquals(existing.command, commit.command) ||
+          !canonicalEquals(existing.result, commit.result)
+        ) {
           throw new HavocCommandConflictError(commit.result.commandId);
         }
-        if (replay.kind === 'stale') {
-          throw integrityError(`stored command ${commit.result.commandId} lost its revision`);
-        }
         existingCount += 1;
-        replayResult = replay.result;
+        replayResult = existing.result;
       }
       if (existingCount > 0) {
         invariant(
@@ -800,16 +784,7 @@ export class DexieHavocRepository {
       const currentHead = targetActive
         ? active.state.revision
         : (targetCompleted?.state.revision ?? 0);
-      const decision = classifyAdvance({
-        stored: null,
-        incoming: last,
-        expectedHead: input.expectedRevision,
-        currentHead,
-        payloadOf: (row: typeof last) => row,
-        incomingPayloadOf: (incoming) => incoming,
-        resultOf: (row) => row.result,
-      });
-      if (decision.kind === 'stale') {
+      if (input.expectedRevision !== currentHead) {
         throw new HavocStaleRevisionError(
           last.result.commandId,
           input.expectedRevision,

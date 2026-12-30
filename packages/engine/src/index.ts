@@ -213,7 +213,11 @@ export {
   fullCourtLeagueWeaknesses,
   type FullCourtOpponentWeaknessCode,
 } from './modes/full-court/opponent-film.ts';
-export { buildFullCourtGameLineups, buildFullCourtGameReport } from './modes/full-court/report.ts';
+export {
+  buildFullCourtGameLineups,
+  buildFullCourtGameReport,
+  fullCourtUserGameView,
+} from './modes/full-court/report.ts';
 export {
   buildFullCourtAwards,
   buildFullCourtPlayerSeasonStats,
@@ -224,6 +228,7 @@ export {
 } from './modes/full-court/awards.ts';
 export { evaluateFullCourtAchievements } from './modes/full-court/achievements.ts';
 export {
+  buildFullCourtCompletedSeason,
   buildFullCourtSeasonStats,
   buildFullCourtSeasonSummary,
   fullCourtCompletedGameScoreFacts,

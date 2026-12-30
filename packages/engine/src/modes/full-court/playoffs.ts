@@ -39,21 +39,12 @@ import {
 } from '../../league/playoffs.ts';
 import type { EngineContext } from '../../sim/kernel.ts';
 import { adjustedAnchors, adjustedTendencies } from '../shared/playoff-performance.ts';
-import { withFullCourtCoaching } from './coaching.ts';
-import { checkFullCourtGameResult } from './game.ts';
-import { runFullCourtGameWithHealth, type FullCourtGameHealthOutcome } from './health.ts';
-import {
-  fullCourtFilmAvailablePlayoffs,
-  fullCourtInsuranceAvailablePlayoffs,
-  fullCourtPerkHealth,
-  withFullCourtPerkTeamEffects,
-  type FullCourtPerkEffects,
-} from './perks.ts';
-import { buildFullCourtGameLineupsFromFacts } from './report.ts';
+import type { FullCourtGameHealthOutcome } from './health.ts';
+import { fullCourtFilmAvailablePlayoffs, fullCourtInsuranceAvailablePlayoffs } from './perks.ts';
 import type { FullCourtRegularSeason } from './regular-season.ts';
-import { fullCourtScoreOutcome } from './score.ts';
 import {
   frozenCopy,
+  playFullCourtFixture,
   type FullCourtSeasonLock,
   type FullCourtSeasonSlotOptions,
 } from './season-slot.ts';
@@ -547,50 +538,22 @@ function runPlayoffFixture(
     side !== null &&
     options.perkEffects?.filmExploit !== undefined &&
     fullCourtFilmAvailablePlayoffs(checkpoint.perkRuntime?.filmUsedSeriesIds, fixture.seriesId);
-  const perkEffects: FullCourtPerkEffects | undefined =
-    side === null
-      ? undefined
-      : {
-          ...options.perkEffects,
-          homeFortress: options.perkEffects?.homeFortress === true && side === 'home',
-          insurance: insuranceAvailable,
-          ...(filmAvailable ? {} : { filmExploit: undefined }),
-        };
-  const coachingOptions = {
-    rotation: options.rotation,
-    tactics: options.tactics,
-    rules: options.rules,
-    hierarchy: options.hierarchy,
-  };
-  const homeTeam = withFullCourtPlayoffEffects(
-    withFullCourtPerkTeamEffects(
-      side === 'home' ? withFullCourtCoaching(home, coachingOptions) : home,
-      perkEffects,
-      side === 'home' ? 'user' : 'opponent',
-    ),
-    season.playoffEffects,
-  );
-  const awayTeam = withFullCourtPlayoffEffects(
-    withFullCourtPerkTeamEffects(
-      side === 'away' ? withFullCourtCoaching(away, coachingOptions) : away,
-      perkEffects,
-      side === 'away' ? 'user' : 'opponent',
-    ),
-    season.playoffEffects,
-  );
-  const game = runFullCourtGameWithHealth(
+  const result = playFullCourtFixture(
     {
-      schemaVersion: 1,
-      seed: fixture.seed,
-      gameNumber: NBA_REGULAR_SEASON_GAMES_PER_TEAM + playoffGameIndex + 1,
-      dataVersion: season.catalog.dataVersion,
-      profile: season.profile,
-      home: homeTeam,
-      away: awayTeam,
-    },
-    fixture.dayOffset,
-    context,
-    {
+      gameId: fixture.gameId,
+      dayOffset: fixture.dayOffset,
+      input: {
+        schemaVersion: 1,
+        seed: fixture.seed,
+        gameNumber: NBA_REGULAR_SEASON_GAMES_PER_TEAM + playoffGameIndex + 1,
+        dataVersion: season.catalog.dataVersion,
+        profile: season.profile,
+        home,
+        away,
+      },
+      userSide: side,
+      insuranceAvailable,
+      filmAvailable,
       health: {
         home: checkpoint.healthByTeam[home.teamId],
         away: checkpoint.healthByTeam[away.teamId],
@@ -598,60 +561,25 @@ function runPlayoffFixture(
       ...(injuryProfiles === undefined
         ? {}
         : { injuryProfiles, futureGameDays: { home: futureDays, away: futureDays } }),
-      ...(side === null
-        ? {}
-        : {
-            restingPlayerIds: { [side]: options.restingPlayerIds },
-            // Summaries need compact lineup facts, not a playback tape. The tape
-            // only reaches the caller when a watch replay was requested.
-            record: options.record === true,
-            lineupFacts: true,
-            ...(perkEffects === undefined
-              ? {}
-              : {
-                  perkHealth: {
-                    [side]: fullCourtPerkHealth(perkEffects, 'user', side === 'home'),
-                  },
-                }),
-          }),
+      afterPerkTeamEffects: (team) => withFullCourtPlayoffEffects(team, season.playoffEffects),
+      accountingErrorPrefix: 'Full Court playoff accounting: ',
     },
+    context,
+    options,
   );
-  if (game.kind === 'rest-conflict') return { kind: 'decision', reason: 'rest-conflict', fixture };
-  if (
-    game.kind === 'forfeit' &&
-    side !== null &&
-    game.sides.includes(side) &&
-    options.acceptForfeit !== true
-  ) {
-    return { kind: 'decision', reason: 'confirm-forfeit', fixture };
-  }
-  if (game.kind === 'played') {
-    const failures = checkFullCourtGameResult(game.result);
-    if (failures.length > 0)
-      throw new Error(`Full Court playoff accounting: ${failures.join(', ')}`);
-  }
-  const userLineups =
-    side !== null && game.kind === 'played' && game.lineupFacts != null
-      ? buildFullCourtGameLineupsFromFacts({
-          kind: 'played',
-          gameId: fixture.gameId,
-          userSide: side,
-          result: game.result,
-          facts: game.lineupFacts,
-        })
-      : undefined;
+  if (result.kind === 'decision') return { kind: 'decision', reason: result.reason, fixture };
   const score: Omit<FullCourtPlayoffScore, 'winnerTeamId'> = {
     gameId: fixture.gameId,
     dayOffset: fixture.dayOffset,
     homeTeamId: fixture.homeTeamId,
     awayTeamId: fixture.awayTeamId,
-    outcome: fullCourtScoreOutcome(game, side !== null, userLineups, true, {}),
+    outcome: result.outcome,
   };
   const winnerTeamId = winnerOf(score, series.highTeamId);
   if (winnerTeamId === null) throw new Error('Missing Full Court playoff winner');
   let perkRuntime = checkpoint.perkRuntime;
-  if (side !== null && game.kind === 'played') {
-    if (game.shieldedSides?.includes(side) === true && insuranceAvailable) {
+  if (side !== null && result.game.kind === 'played') {
+    if (result.game.shieldedSides?.includes(side) === true && insuranceAvailable) {
       perkRuntime = { ...(perkRuntime ?? {}), insuranceUsedPlayoffGame: playoffGameIndex };
     }
     if (options.perkEffects?.filmExploit !== undefined && filmAvailable) {
@@ -663,10 +591,7 @@ function runPlayoffFixture(
   }
   return {
     kind: 'simulated',
-    game:
-      side !== null && game.kind === 'played' && options.record !== true
-        ? { ...game, tape: null }
-        : game,
+    game: result.game,
     score: { ...score, winnerTeamId },
     perkRuntime,
   };

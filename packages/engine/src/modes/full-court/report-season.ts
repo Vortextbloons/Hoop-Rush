@@ -258,6 +258,18 @@ interface UserRegularGame {
   readonly view: FullCourtUserGameView;
 }
 
+export interface FullCourtCompletedSeasonInput extends Omit<
+  FullCourtSeasonCompletionInput,
+  'completedGames'
+> {
+  readonly sampleThreshold?: number;
+}
+
+export interface FullCourtCompletedSeason {
+  readonly summary: FullCourtSeasonSummary;
+  readonly stats: FullCourtSeasonStatsSummary;
+}
+
 interface DerivedSeries {
   readonly input: FullCourtSeriesFacts;
   readonly games: readonly FullCourtPlayoffScore[];
@@ -455,12 +467,13 @@ function comebackFromThreeOne(
   );
 }
 
-function summarizePostseason(input: FullCourtSeasonCompletionInput): {
+function summarizePostseason(
+  derived: readonly DerivedSeries[],
+  input: Pick<FullCourtSeasonCompletionInput, 'userTeamId' | 'championTeamId'>,
+): {
   readonly summary: FullCourtPostseasonSummary;
   readonly chessMatch: FullCourtUserSeriesSummary | null;
-} | null {
-  if (input.series === undefined) return null;
-  const derived = input.series.map(deriveSeries);
+} {
   const userSeries = derived
     .filter(
       (series) =>
@@ -617,30 +630,29 @@ function validCompletedGame(
 }
 
 function summarizeBench(
-  input: Pick<FullCourtSeasonCompletionInput, 'completedGames' | 'userTeamId'>,
+  completedGames: readonly FullCourtCompletedGameFacts[] | undefined,
+  userTeamId: string,
   regularGames: readonly UserRegularGame[],
-  playoffGames: readonly Pick<
+  playoffScores: readonly Pick<
     FullCourtPlayoffScore,
     'gameId' | 'homeTeamId' | 'awayTeamId' | 'outcome'
   >[],
 ): FullCourtSeasonBenchSummary | null {
-  if (input.completedGames === undefined) return null;
+  if (completedGames === undefined) return null;
   const playedRegular = new Map(
     regularGames
       .filter((game) => game.outcome.kind === 'played')
       .map((game) => [game.gameId, game.view.userPoints]),
   );
   const playedPlayoff = new Map(
-    playoffGames
+    playoffScores
       .filter((game) => game.outcome.kind === 'played')
-      .map(
-        (game) => [game.gameId, fullCourtUserGameView(game, input.userTeamId).userPoints] as const,
-      ),
+      .map((game) => [game.gameId, fullCourtUserGameView(game, userTeamId).userPoints] as const),
   );
 
   const seen = new Set<string>();
   const facts: FullCourtCompletedGameFacts[] = [];
-  for (const fact of input.completedGames) {
+  for (const fact of completedGames) {
     if (seen.has(fact.gameId)) {
       throw new Error(`Full Court summary: duplicate completed game ${fact.gameId}`);
     }
@@ -716,21 +728,18 @@ interface UserPlayoffGame {
 }
 
 function userPlayoffGames(
-  series: readonly FullCourtSeriesFacts[] | undefined,
+  derived: readonly DerivedSeries[],
   userTeamId: string,
 ): UserPlayoffGame[] {
-  if (series === undefined) return [];
-  const derived = series
-    .map(deriveSeries)
-    .sort(
-      (left, right) =>
-        left.input.round - right.input.round ||
-        left.input.seriesId.localeCompare(right.input.seriesId),
-    );
+  const ordered = [...derived].sort(
+    (left, right) =>
+      left.input.round - right.input.round ||
+      left.input.seriesId.localeCompare(right.input.seriesId),
+  );
   const games: UserPlayoffGame[] = [];
   const seen = new Set<string>();
   let gameNumber = NBA_REGULAR_SEASON_GAMES_PER_TEAM;
-  for (const entry of derived) {
+  for (const entry of ordered) {
     for (const score of entry.games) {
       if (seen.has(score.gameId)) {
         throw new Error(`Full Court stats: duplicate playoff game ${score.gameId}`);
@@ -746,6 +755,30 @@ function userPlayoffGames(
     }
   }
   return games;
+}
+
+/** Shared derivation behind standalone stats and the completed-season bundle. */
+function deriveSeasonGames(input: {
+  readonly userTeamId: string;
+  readonly regularScores: readonly FullCourtSeasonScore[];
+  readonly series?: readonly FullCourtSeriesFacts[] | undefined;
+}) {
+  const regularGames = userRegularGames(input);
+  const derivedSeries = input.series === undefined ? null : input.series.map(deriveSeries);
+  const playoffGames =
+    derivedSeries === null ? [] : userPlayoffGames(derivedSeries, input.userTeamId);
+  const allGames: CompletedGameScore[] = [
+    ...regularGames.map((game): CompletedGameScore => ({
+      score: { gameId: game.gameId, outcome: game.outcome },
+      side: game.view.userSide,
+      gameNumber: game.slot,
+    })),
+    ...playoffGames,
+  ];
+  const completedGames = allGames
+    .map(fullCourtCompletedGameScoreFacts)
+    .filter((fact): fact is FullCourtCompletedGameFacts => fact !== null);
+  return { regularGames, derivedSeries, playoffGames, allGames, completedGames };
 }
 
 interface LineupAccumulator extends FullCourtLineupTotals {
@@ -909,41 +942,42 @@ function lineupSummaryOf(
   };
 }
 
-export function buildFullCourtSeasonStats(
+function seasonStatsOf(
   input: FullCourtSeasonStatsInput,
-): FullCourtSeasonStatsSummary {
-  const sampleThreshold = input.sampleThreshold ?? FULL_COURT_LINEUP_SAMPLE_POSSESSIONS;
+  sampleThreshold: number,
+): {
+  readonly stats: FullCourtSeasonStatsSummary;
+  readonly derivedSeries: readonly DerivedSeries[] | null;
+} {
   if (!Number.isSafeInteger(sampleThreshold) || sampleThreshold < 0) {
     throw new Error('Full Court stats: sample threshold must be a nonnegative integer');
   }
-  const regularGames = userRegularGames(input);
-  const playoffGames = userPlayoffGames(input.series, input.userTeamId);
-  const allGames: CompletedGameScore[] = [
-    ...regularGames.map((game) => ({
-      score: { gameId: game.gameId, outcome: game.outcome },
-      side: game.view.userSide,
-      gameNumber: game.slot,
-    })),
-    ...playoffGames,
-  ];
-  const facts = allGames
-    .map(fullCourtCompletedGameScoreFacts)
-    .filter((fact): fact is FullCourtCompletedGameFacts => fact !== null);
-  const bench = summarizeBench(
-    { completedGames: facts, userTeamId: input.userTeamId },
-    regularGames,
-    playoffGames.map((game) => game.score),
-  );
-  const lineups = lineupSummaryOf(allGames, sampleThreshold);
+  const derived = deriveSeasonGames(input);
   return {
-    regular: summarizeRegular(regularGames),
-    playoff: {
-      playedGames: playoffGames.filter((game) => game.score.outcome.kind === 'played').length,
-      forfeitGames: playoffGames.filter((game) => game.score.outcome.kind === 'forfeit').length,
+    derivedSeries: derived.derivedSeries,
+    stats: {
+      regular: summarizeRegular(derived.regularGames),
+      playoff: {
+        playedGames: derived.playoffGames.filter((game) => game.score.outcome.kind === 'played')
+          .length,
+        forfeitGames: derived.playoffGames.filter((game) => game.score.outcome.kind === 'forfeit')
+          .length,
+      },
+      bench: summarizeBench(
+        derived.completedGames,
+        input.userTeamId,
+        derived.regularGames,
+        derived.playoffGames.map((game) => game.score),
+      ),
+      lineups: lineupSummaryOf(derived.allGames, sampleThreshold),
     },
-    bench,
-    lineups,
   };
+}
+
+export function buildFullCourtSeasonStats(
+  input: FullCourtSeasonStatsInput,
+): FullCourtSeasonStatsSummary {
+  return seasonStatsOf(input, input.sampleThreshold ?? FULL_COURT_LINEUP_SAMPLE_POSSESSIONS).stats;
 }
 
 function buildSummaryText(input: {
@@ -994,23 +1028,17 @@ function buildSummaryText(input: {
   return text;
 }
 
-export function buildFullCourtSeasonSummary(
-  input: FullCourtSeasonCompletionInput,
-): FullCourtSeasonSummary {
-  const variant = fullCourtVariantSchema.parse(input.variant);
-  const regularGames = userRegularGames(input);
-  const regularSeason = summarizeRegular(regularGames);
-  const postseason = summarizePostseason(input);
-  const playoffGames =
-    input.series === undefined
-      ? []
-      : input.series.flatMap((series) =>
-          series.games.filter(
-            (game) => game.homeTeamId === input.userTeamId || game.awayTeamId === input.userTeamId,
-          ),
-        );
-  const bench = summarizeBench(input, regularGames, playoffGames);
-
+function assembleSeasonSummary(input: {
+  readonly runId: string;
+  readonly variant: FullCourtVariant;
+  readonly regularSeason: FullCourtSeasonRegularSummary;
+  readonly postseason: {
+    readonly summary: FullCourtPostseasonSummary;
+    readonly chessMatch: FullCourtUserSeriesSummary | null;
+  } | null;
+  readonly bench: FullCourtSeasonBenchSummary | null;
+}): FullCourtSeasonSummary {
+  const { regularSeason, postseason, bench, variant } = input;
   const achievements: FullCourtSeasonAchievement[] = [];
   if (regularSeason.complete && bench !== null && bench.benchMobGame !== null) {
     const game = bench.benchMobGame;
@@ -1057,5 +1085,44 @@ export function buildFullCourtSeasonSummary(
       postseason: postseason?.summary ?? null,
       achievements,
     }),
+  };
+}
+
+export function buildFullCourtSeasonSummary(
+  input: FullCourtSeasonCompletionInput,
+): FullCourtSeasonSummary {
+  const variant = fullCourtVariantSchema.parse(input.variant);
+  const regularGames = userRegularGames(input);
+  const regularSeason = summarizeRegular(regularGames);
+  const derivedSeries = input.series === undefined ? null : input.series.map(deriveSeries);
+  const postseason = derivedSeries === null ? null : summarizePostseason(derivedSeries, input);
+  const playoffScores = (derivedSeries ?? []).flatMap((series) =>
+    series.games.filter(
+      (game) => game.homeTeamId === input.userTeamId || game.awayTeamId === input.userTeamId,
+    ),
+  );
+  const bench = summarizeBench(input.completedGames, input.userTeamId, regularGames, playoffScores);
+  return assembleSeasonSummary({ runId: input.runId, variant, regularSeason, postseason, bench });
+}
+
+/** Summary + stats for a finished run, recovering bench facts from scores. */
+export function buildFullCourtCompletedSeason(
+  input: FullCourtCompletedSeasonInput,
+): FullCourtCompletedSeason {
+  const variant = fullCourtVariantSchema.parse(input.variant);
+  const { stats, derivedSeries } = seasonStatsOf(
+    input,
+    input.sampleThreshold ?? FULL_COURT_LINEUP_SAMPLE_POSSESSIONS,
+  );
+  const postseason = derivedSeries === null ? null : summarizePostseason(derivedSeries, input);
+  return {
+    summary: assembleSeasonSummary({
+      runId: input.runId,
+      variant,
+      regularSeason: stats.regular,
+      postseason,
+      bench: stats.bench,
+    }),
+    stats,
   };
 }

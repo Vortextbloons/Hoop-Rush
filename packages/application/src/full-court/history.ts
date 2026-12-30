@@ -12,15 +12,12 @@ import {
   type FullCourtHistoryRecord,
   type FullCourtHistorySeasonFacts,
   type FullCourtPlayoffCheckpoint,
-  type FullCourtSeasonScore,
 } from '@hoop-rush/data-contracts';
 import {
   ENGINE_VERSION,
   buildFullCourtAwards,
-  buildFullCourtSeasonStats,
-  buildFullCourtSeasonSummary,
+  buildFullCourtCompletedSeason,
   evaluateFullCourtAchievements,
-  fullCourtCompletedGameScoreFacts,
   fullCourtPlayoffSeeds,
   fullCourtPlayoffView,
   type FullCourtPlayoffLock,
@@ -70,17 +67,6 @@ function versionPins(
   });
 }
 
-function completedGameFacts(
-  score: Pick<FullCourtSeasonScore, 'gameId' | 'homeTeamId' | 'awayTeamId' | 'outcome'>,
-  gameNumber: number,
-  teamId: string,
-) {
-  const side = score.homeTeamId === teamId ? 'home' : score.awayTeamId === teamId ? 'away' : null;
-  const facts =
-    side === null ? null : fullCourtCompletedGameScoreFacts({ score, side, gameNumber });
-  return facts === null ? [] : [facts];
-}
-
 export function fullCourtHistoryFromSeason(
   input: FullCourtHistorySource & { readonly completedAtIso: string },
 ): FullCourtHistoryRecord | null {
@@ -93,23 +79,15 @@ export function fullCourtHistoryFromSeason(
   )
     return null;
   const { runId, userTeamId, teams } = lock.seasonLock.season;
-  const userPlayoffGames = checkpoint.games.filter(
-    (score) => score.homeTeamId === userTeamId || score.awayTeamId === userTeamId,
-  );
-  const summary = buildFullCourtSeasonSummary({
+  const completed = buildFullCourtCompletedSeason({
     runId,
     userTeamId,
     variant: draft.variant,
     regularScores: lock.regularScores,
     series: view.series,
     championTeamId: view.championTeamId,
-    completedGames: [
-      ...lock.regularScores.flatMap((score) => completedGameFacts(score, score.slot, userTeamId)),
-      ...userPlayoffGames.flatMap((score, index) =>
-        completedGameFacts(score, NBA_REGULAR_SEASON_GAMES_PER_TEAM + index + 1, userTeamId),
-      ),
-    ],
   });
+  const { summary, stats: seasonStats } = completed;
   if (!summary.completion.complete || summary.postseason === null) return null;
 
   const { standings } = lock;
@@ -122,11 +100,6 @@ export function fullCourtHistoryFromSeason(
     completedSlots: NBA_REGULAR_SEASON_GAMES_PER_TEAM,
     playoffGames,
     championTeamId: view.championTeamId,
-  });
-  const seasonStats = buildFullCourtSeasonStats({
-    userTeamId,
-    regularScores: lock.regularScores,
-    series: view.series,
   });
   const achievements = mergeAchievements(
     summary.achievements.map((achievement) => ({

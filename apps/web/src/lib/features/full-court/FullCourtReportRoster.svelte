@@ -17,20 +17,13 @@
 
   const userRows = $derived(data.playerRows.filter((row) => row.teamId === data.userTeamId));
 
-  const scoring = $derived.by(() => {
-    let pointsFor = 0;
-    let pointsAgainst = 0;
-    let games = 0;
-    for (const score of data.regularScores) {
-      if (score.homeTeamId !== data.userTeamId && score.awayTeamId !== data.userTeamId) continue;
-      if (score.outcome.kind !== 'played') continue;
-      const userHome = score.homeTeamId === data.userTeamId;
-      pointsFor += userHome ? score.outcome.homePoints : score.outcome.awayPoints;
-      pointsAgainst += userHome ? score.outcome.awayPoints : score.outcome.homePoints;
-      games += 1;
-    }
-    return { pointsFor, pointsAgainst, games, net: pointsFor - pointsAgainst };
-  });
+  const seasonStats = $derived(
+    buildFullCourtSeasonStats({
+      userTeamId: data.userTeamId,
+      regularScores: data.regularScores,
+      series: data.bracket.series,
+    }),
+  );
   let impactView = $state<'players' | 'fives'>('players');
   let impactOrder = $state<'rate' | 'seasonValue'>('rate');
   let impactPlayerId = $state<string | null>(null);
@@ -42,23 +35,16 @@
       playerRows: data.playerRows,
     }),
   );
-  const seasonStats = $derived(
-    buildFullCourtSeasonStats({
-      userTeamId: data.userTeamId,
-      regularScores: data.regularScores,
-      series: data.bracket.series,
-    }),
-  );
 </script>
 
 <LeagueScoringPanel
-  pointsFor={scoring.pointsFor}
-  pointsAgainst={scoring.pointsAgainst}
-  games={scoring.games}
+  pointsFor={seasonStats.regular.pointsFor}
+  pointsAgainst={seasonStats.regular.pointsAgainst}
+  games={seasonStats.regular.playedGames}
   ariaLabel="Full Court season scoring"
 >
   {#snippet actions()}
-    <Badge tone="neutral">{scoring.games} games recorded</Badge>
+    <Badge tone="neutral">{seasonStats.regular.playedGames} games recorded</Badge>
   {/snippet}
 </LeagueScoringPanel>
 

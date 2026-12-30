@@ -4,7 +4,6 @@ import type {
   SimulationPlayer,
   SimulationTeam,
 } from '@hoop-rush/data-contracts';
-import type { Rng } from './rng.ts';
 import type { HavocEvidence } from './havoc-runtime.ts';
 import { ENGINE_CONSTANTS, type PositionResponsibilityModifiers } from './constants.ts';
 export function teamMean(
@@ -26,10 +25,6 @@ export function teamMean(
     }, 0) / Math.max(1e-9, divisor)
   );
 }
-export interface ReboundResult {
-  offensive: boolean;
-  team: boolean;
-}
 export function offensiveReboundProbability(
   offMean: number,
   defMean: number,
@@ -45,19 +40,6 @@ export function offensiveReboundProbability(
   const base =
     profile.parameters.offensiveReboundRate + ratio * c.offensiveReboundScale + zoneAdjust;
   return Math.min(0.45, Math.max(0.12, base));
-}
-export function resolveRebound(
-  rng: Rng,
-  offMean: number,
-  defMean: number,
-  zone: ShotZone,
-  profile: EraSimulationProfile,
-  deadBall: boolean,
-): ReboundResult {
-  if (deadBall) return { offensive: false, team: true };
-  const p = offensiveReboundProbability(offMean, defMean, zone, profile);
-  if (rng.chance(p)) return { offensive: true, team: false };
-  return { offensive: false, team: false };
 }
 export function rebounderWeights(
   team: SimulationTeam,

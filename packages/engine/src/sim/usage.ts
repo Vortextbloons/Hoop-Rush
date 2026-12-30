@@ -253,22 +253,6 @@ export function defenderBase(
     pickTables,
   };
 }
-export function pickDefender(
-  team: SimulationTeam,
-  zone: ShotZone,
-  rng: Rng,
-  base: DefenderBase,
-  shooterSlot: number,
-): SimulationPlayer {
-  const zoneIndex = ZONE_INDEX[zone];
-  const table = base.pickTables[zoneIndex]?.[shooterSlot];
-  if (table === undefined) return rng.pick(team.players);
-  return rng.weightedPickTable(team.players, table);
-}
-const ZONE_INDEX = Object.fromEntries(SHOT_ZONES.map((zone, index) => [zone, index])) as Record<
-  ShotZone,
-  number
->;
 export function threePointTarget(
   shooter: SimulationPlayer,
   profile: EraSimulationProfile,
@@ -408,9 +392,6 @@ export function applyZonePulls(
   }
   weights[1] = (weights[1] ?? 0) * (action === 'postUp' ? 1.05 : 1);
   return weights;
-}
-export function pickZone(action: ActionType, prep: ZonePrep, rng: Rng): ShotZone {
-  return rng.weightedPickTable(SHOT_ZONES, prep.actionPickTables[action]);
 }
 export function isThreePointZone(zone: ShotZone): boolean {
   return zone === 'cornerThree' || zone === 'aboveBreakThree';

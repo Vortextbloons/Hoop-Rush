@@ -9,7 +9,6 @@
     capRushSeriesWins,
     type FullCourtSeasonCheckpoint,
   } from '@hoop-rush/data-contracts';
-  import { franchiseIdentityOf } from '#lib/branding.js';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
@@ -22,6 +21,9 @@
   import {
     fullCourtHomeControls,
     fullCourtSeriesGames,
+    fullCourtStandingsByTeam,
+    fullCourtTeamNameOf,
+    fullCourtTeamsById,
     fullCourtUserSeries,
     type FullCourtAdvanceOptions,
     type FullCourtPlayoffView,
@@ -66,12 +68,10 @@
 
   const manifestState = useFullCourtManifest();
 
-  const teamsById = $derived(new Map(lock.season.teams.map((team) => [team.teamId, team])));
+  const teamsById = $derived(fullCourtTeamsById(lock.season.teams));
   const userTeamId = $derived(lock.season.userTeamId);
-  const userTeamName = $derived(teamName(userTeamId));
-  const rowByTeam = $derived(
-    new Map([...standings.west, ...standings.east].map((row) => [row.teamId, row])),
-  );
+  const userTeamName = $derived(fullCourtTeamNameOf(teamsById, userTeamId));
+  const rowByTeam = $derived(fullCourtStandingsByTeam(standings));
   const userRow = $derived(rowByTeam.get(userTeamId) ?? null);
   const played = $derived(
     Math.min(NBA_REGULAR_SEASON_GAMES_PER_TEAM, checkpoint.completedThroughSlot),
@@ -133,18 +133,8 @@
         ),
   );
 
-  function teamName(teamId: string): string {
-    return teamsById.get(teamId)?.displayName ?? teamId;
-  }
-
   function seedOf(teamId: string): number {
     return rowByTeam.get(teamId)?.seed ?? 0;
-  }
-
-  function identityOf(teamId: string) {
-    return manifestState.manifest === null
-      ? null
-      : franchiseIdentityOf(manifestState.manifest, teamId);
   }
 
   const headline = $derived.by(() => {
@@ -154,7 +144,9 @@
         : `The bracket opens after ${String(NBA_REGULAR_SEASON_GAMES_PER_TEAM)} games`;
     }
     if (championId !== null) {
-      return isChampion ? 'Champions.' : `${teamName(championId)} take the title`;
+      return isChampion
+        ? 'Champions.'
+        : `${fullCourtTeamNameOf(teamsById, championId)} take the title`;
     }
     if (playoff.userOutcome.status === 'not-qualified') return 'The field closed without you';
     if (playoff.userOutcome.status === 'eliminated') {
@@ -204,7 +196,7 @@
 
 {#snippet otherChampion()}
   {#if championId !== null}
-    {@const identity = identityOf(championId)}
+    {@const identity = manifestState.identityOf(championId)}
     <Panel padding="md" class="border-accent/40" role="status">
       <p class="ui-label text-accent">Champion</p>
       <div class="mt-2 flex items-center gap-3">
@@ -218,7 +210,7 @@
           />
         {/if}
         <h2 class="font-display text-xl font-extrabold tracking-tight uppercase">
-          {teamName(championId)}
+          {fullCourtTeamNameOf(teamsById, championId)}
         </h2>
       </div>
       <StatGrid class="mt-3" columns={3} mobile={3}>
@@ -287,9 +279,9 @@
   {seriesFallback}
   manifest={manifestState.manifest}
   {userTeamId}
-  teamNameOf={teamName}
+  teamNameOf={(teamId) => fullCourtTeamNameOf(teamsById, teamId)}
   teamSeedOf={seedOf}
-  teamIdentityOf={identityOf}
+  teamIdentityOf={manifestState.identityOf}
   winsNeeded={NBA_PLAYOFF_SERIES_WINS}
   actions={postseasonActions}
 >

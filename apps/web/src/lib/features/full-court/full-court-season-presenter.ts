@@ -6,10 +6,17 @@ import {
   franchiseAbbreviation,
   type FullCourtSeasonCheckpoint,
   type FullCourtSeasonScore,
+  type FullCourtSeasonTeam,
   type FullCourtTeamHealth,
   type SimulationPlayer,
 } from '@hoop-rush/data-contracts';
-import { type FullCourtPlayoffSeries, type FullCourtSeasonLock } from '@hoop-rush/engine';
+import {
+  fullCourtUserGameView,
+  type FullCourtPlayoffSeries,
+  type FullCourtSeasonLock,
+  type FullCourtStandings,
+  type FullCourtStandingsRow,
+} from '@hoop-rush/engine';
 
 import {
   fullCourtNextReviewSlot,
@@ -94,21 +101,47 @@ export function fullCourtHomeActionOptions(action: FullCourtHomeAction): FullCou
 
 type ScoreWithOutcome = Pick<FullCourtSeasonScore, 'homeTeamId' | 'awayTeamId' | 'outcome'>;
 
+/** Indexes the locked field by team id for the season and postseason screens. */
+export function fullCourtTeamsById(
+  teams: readonly FullCourtSeasonTeam[],
+): Map<string, FullCourtSeasonTeam> {
+  return new Map(teams.map((team) => [team.teamId, team]));
+}
+
+/** Display name for a locked team, falling back to the id when unknown. */
+export function fullCourtTeamNameOf(
+  teamsById: ReadonlyMap<string, FullCourtSeasonTeam>,
+  teamId: string,
+): string {
+  return teamsById.get(teamId)?.displayName ?? teamId;
+}
+
+/** Indexes both conference tables by team id for the season and postseason screens. */
+export function fullCourtStandingsByTeam(
+  standings: FullCourtStandings,
+): Map<string, FullCourtStandingsRow> {
+  return new Map([...standings.west, ...standings.east].map((row) => [row.teamId, row]));
+}
+
+/**
+ * Orients a score for the user team through the engine view. The engine treats
+ * a non-home team as away, so participation is rejected here first. Forfeits
+ * keep null points for the UI (the engine reports zero), and a double forfeit
+ * is a regular-season loss (`won: null` from the engine becomes false).
+ */
 export function fullCourtResultOf(
   score: ScoreWithOutcome,
   userTeamId: string,
 ): FullCourtResultView {
-  const userHome = score.homeTeamId === userTeamId;
-  const userAway = score.awayTeamId === userTeamId;
-  if (!userHome && !userAway) {
+  if (score.homeTeamId !== userTeamId && score.awayTeamId !== userTeamId) {
     throw new Error('Full Court result does not include the user team');
   }
+  const view = fullCourtUserGameView(score, userTeamId);
   if (score.outcome.kind === 'played') {
-    const userPoints = userHome ? score.outcome.homePoints : score.outcome.awayPoints;
-    const opponentPoints = userHome ? score.outcome.awayPoints : score.outcome.homePoints;
+    const { userPoints, opponentPoints } = view;
     const label = `${String(userPoints)}–${String(opponentPoints)}`;
     return {
-      won: userPoints > opponentPoints,
+      won: view.won ?? false,
       forfeit: false,
       doubleForfeit: false,
       userPoints,
@@ -117,15 +150,15 @@ export function fullCourtResultOf(
       compactLabel: label,
     };
   }
-  const lost = score.outcome.losingSides.includes(userHome ? 'home' : 'away');
-  const doubleForfeit = score.outcome.losingSides.length === 2;
+  const doubleForfeit = view.won === null;
+  const won = view.won ?? false;
   return {
-    won: doubleForfeit ? false : !lost,
+    won,
     forfeit: true,
     doubleForfeit,
     userPoints: null,
     opponentPoints: null,
-    scoreLabel: doubleForfeit ? 'Double forfeit' : lost ? 'Forfeit' : 'Opponent forfeit',
+    scoreLabel: doubleForfeit ? 'Double forfeit' : won ? 'Opponent forfeit' : 'Forfeit',
     compactLabel: doubleForfeit ? 'DF' : 'FF',
   };
 }
@@ -135,7 +168,7 @@ export function fullCourtUserSchedule(
   scores: readonly FullCourtSeasonScore[],
 ): FullCourtScheduleCell[] {
   const { userTeamId, teams, games } = lock.season;
-  const teamById = new Map(teams.map((team) => [team.teamId, team]));
+  const teamById = fullCourtTeamsById(teams);
   const fixtureBySlot = new Map(
     games
       .filter((game) => game.homeTeamId === userTeamId || game.awayTeamId === userTeamId)

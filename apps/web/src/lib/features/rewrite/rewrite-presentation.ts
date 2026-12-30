@@ -14,10 +14,8 @@ import {
 import { rewriteAwards, rewriteTeamStats } from '@hoop-rush/engine';
 import type { RewriteRunSummary } from '@hoop-rush/persistence';
 import {
-  formatSeasonMonthYearFromDate,
   formatSeasonShortDateFromDate,
   seasonCalendarDateFromKey,
-  seasonMonthKeyFromDate,
 } from '#lib/season-calendar-dates.js';
 
 export {
@@ -41,14 +39,6 @@ export function rewriteCalendarDate(seasonKey: string, dayOffset: number): Date 
 
 export function formatRewriteShortDate(seasonKey: string, dayOffset: number): string {
   return formatSeasonShortDateFromDate(rewriteCalendarDate(seasonKey, dayOffset));
-}
-
-export function formatRewriteMonthYear(seasonKey: string, dayOffset: number): string {
-  return formatSeasonMonthYearFromDate(rewriteCalendarDate(seasonKey, dayOffset));
-}
-
-export function rewriteMonthKey(seasonKey: string, dayOffset: number): string {
-  return seasonMonthKeyFromDate(rewriteCalendarDate(seasonKey, dayOffset));
 }
 
 export function overallRingColor(ovr: number): string {

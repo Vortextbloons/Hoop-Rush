@@ -400,6 +400,29 @@ test('retries a stale retry-safe command against the refreshed revision with the
   session.dispose();
 });
 
+test('replays a duplicate from the accepted payload snapshot before stale checks', async () => {
+  const room = await createSessionTestRoom();
+  const { transport, roomId } = room;
+  const payload: { kind: 'ready'; ready: boolean } = { kind: 'ready', ready: true };
+  const accepted = await transport.submitCommand({
+    roomId,
+    commandId: 'snapshot-ready',
+    actorParticipantId: 'p1',
+    expectedRevision: 0,
+    payload,
+  });
+  expect(accepted).toMatchObject({ accepted: true, ordinal: 0, revision: 1 });
+  payload.ready = false;
+  const replayed = await transport.submitCommand({
+    roomId,
+    commandId: 'snapshot-ready',
+    actorParticipantId: 'p1',
+    expectedRevision: 0,
+    payload: { kind: 'ready', ready: true },
+  });
+  expect(replayed).toMatchObject({ accepted: true, ordinal: 0, rejectionCode: null });
+});
+
 function sessionState() {
   return {
     ...createCapRushMultiplayerState(null),

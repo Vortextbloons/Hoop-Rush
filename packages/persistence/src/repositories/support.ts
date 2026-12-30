@@ -217,10 +217,6 @@ export async function deleteWhereEquals<T, TKey, TInsertType>(
   return table.where(index).equals(value).delete();
 }
 
-export function commandReceiptMatches(storedCommand: unknown, incomingCommand: unknown): boolean {
-  return canonicalJson(storedCommand) === canonicalJson(incomingCommand);
-}
-
 export function canonicalEquals(left: unknown, right: unknown): boolean {
   return canonicalJson(left) === canonicalJson(right);
 }

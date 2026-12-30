@@ -1,4 +1,4 @@
-import type { GameTapeEvent, GameTapeStatLine } from '@hoop-rush/data-contracts';
+import type { GameTapeStatLine } from '@hoop-rush/data-contracts';
 import type { GamecastRecordedGame } from './gamecast-types';
 
 const LINE_LENGTH = 15;
@@ -67,13 +67,6 @@ export function gamecastRevealedCount<T>(
     count += 1;
   }
   return count;
-}
-
-export function gamecastVisibleEventCount(
-  tape: readonly GameTapeEvent[],
-  progress: number,
-): number {
-  return gamecastRevealedCount(tape, progress, (item) => item.kind === 'trip');
 }
 
 export function gamecastVisibleState(

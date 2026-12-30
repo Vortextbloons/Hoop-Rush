@@ -31,7 +31,7 @@ import { makeStoredParser } from './save-envelope.ts';
 import {
   appendRoomCommandRows,
   averageDraftOverall,
-  commandReceiptMatches,
+  canonicalEquals,
   deleteWhereEquals,
   getParsedRecord,
   listCompletedHistory,
@@ -57,7 +57,7 @@ function commandRowMatches(
   stored: StoredHavocMultiplayerCommandRow,
   incoming: StoredHavocMultiplayerCommandRow,
 ): boolean {
-  return commandReceiptMatches(
+  return canonicalEquals(
     [stored.commandId, stored.actorParticipantId, stored.payload],
     [incoming.commandId, incoming.actorParticipantId, incoming.payload],
   );

@@ -76,11 +76,6 @@ export function formatSeasonMonthYear(startYear: number, dayOffset: number): str
   return formatSeasonMonthYearFromDate(seasonCalendarDate(startYear, dayOffset));
 }
 
-/** "Oct" for a calendar date. */
-export function seasonShortMonthFromDate(date: Date): string {
-  return SEASON_MONTH_SHORT[date.getUTCMonth()] ?? 'Oct';
-}
-
 /** `YYYY-MM` month key for a calendar date. */
 export function seasonMonthKeyFromDate(date: Date): string {
   return `${String(date.getUTCFullYear())}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
